@@ -132,6 +132,21 @@
 .bww-hint.is-online {
   color: rgba(127, 216, 255, 0.85);
 }
+/* 语言切换：短按钮不参与文案翻译，中/EN 两种语言下都能认出来 */
+.bww-lang {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid rgba(216, 180, 90, 0.45);
+  border-radius: 3px;
+  background: rgba(8, 18, 28, 0.55);
+  color: #f4e7cb;
+  font: inherit;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.bww-lang:hover {
+  background: rgba(216, 180, 90, 0.22);
+}
 
 /* 小鲸宝对话 */
 .bww-pet-bubble {

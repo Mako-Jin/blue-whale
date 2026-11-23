@@ -9,6 +9,7 @@
 
 import { useEffect, useRef } from 'react';
 import { createWorld } from './world/city';
+import { getUiLanguage, languageButtonText } from './world/uiLang';
 
 /** 基座经 qiankun props 注入的能力（缺省时按独立站点运行） */
 export interface AppProps {
@@ -77,6 +78,15 @@ export default function App({ getToken, getPermissions }: AppProps) {
             同屏 — 人
           </div>
           <div className="bww-hint">皇城 · 内城 · 外城 · 八方宫署</div>
+          <button
+            data-action="lang"
+            className="bww-lang"
+            type="button"
+            title="中 / EN"
+            aria-label="中 / EN"
+          >
+            {languageButtonText(getUiLanguage())}
+          </button>
         </div>
       </header>
 

@@ -1762,6 +1762,9 @@ importers:
 
   platform-apps/whale-world:
     dependencies:
+      '@bluewhale/whale-auth':
+        specifier: workspace:*
+        version: link:../../shared-packages/whale-auth
       '@bluewhale/whale-common-theme':
         specifier: workspace:*
         version: link:../../shared-packages/whale-common-theme
@@ -1808,6 +1811,9 @@ importers:
       vite:
         specifier: ^6.0.0
         version: 6.4.4(@types/node@22.20.5)
+      vitest:
+        specifier: 2.1.9
+        version: 2.1.9(@types/node@22.20.5)(jsdom@25.0.1)
 
   shared-packages/http:
     dependencies:

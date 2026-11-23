@@ -59,6 +59,12 @@ import { createScreenLayer } from './screen';
 import type { ScreenHandle } from './screen';
 import { mountScreenPage, type ScreenPageHandle } from './screenpage';
 import {
+  getUiLanguage,
+  languageButtonText,
+  setUiLanguage,
+  subscribeUiLanguage,
+} from './uiLang';
+import {
   PURCHASE_ORDER_PAGE,
   HUB_HALLS_PAGE,
   LOGIN_HISTORY_PAGE,
@@ -3107,6 +3113,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   uiRoot.querySelectorAll('[data-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const a = btn.dataset.action;
+      if (a === 'lang') {
+        // 切换只写共享偏好并广播；刷新统一由下面的订阅完成，避免两处重复拉接口
+        setUiLanguage(getUiLanguage() === 'en-US' ? 'zh-CN' : 'en-US');
+      }
       if (a === 'weather') {
         world.weather = (world.weather + 1) % 4;
         audio.setWeather(world.weather);
@@ -4077,6 +4087,61 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* 文库（S7/T7.9）：外城九处的收官一处 */
   let wenkuScreen: ScreenHandle | null = null;
   let wenkuPage: ScreenPageHandle | null = null;
+
+  /**
+   * 语言切换后只刷新数据层，不重建 3D / CSS3D 场景。
+   *
+   * <p>重建会让 CSS3DRenderer 的 transform 缓存与屏风落点全部失效（老坑），
+   * 而且 30 路概览要重新鉴权。这里重新拉契约概览 + 已挂载屏风页即可：
+   * 服务端出口按新语言返回，前端排版由 currentLocale() 取到新值。</p>
+   */
+  const screenPages = (): ScreenPageHandle[] =>
+    [
+      hubuPage,
+      shushuPage,
+      shumiPage,
+      duzhiPage,
+      cangshuPage,
+      shichenPage,
+      zhengshiPage,
+      kaogongPage,
+      tongzhengPage,
+      qijuPage,
+      gongbuPage,
+      libuPage,
+      libuRitualPage,
+      bingbuPage,
+      xingtanPage,
+      jiangzuoPage,
+      yingzaoPage,
+      mengfuPage,
+      xuanfuPage,
+      hanlinPage,
+      shiboPage,
+      yuefangPage,
+      yingxiPage,
+      qingyiPage,
+      youyiPage,
+      chuanxinPage,
+      yutuPage,
+      guanxingPage,
+      zhinangPage,
+      wenkuPage,
+    ].filter((page): page is ScreenPageHandle => page !== null);
+
+  cleanups.push(
+    subscribeUiLanguage((language) => {
+      document.documentElement.lang = language;
+      uiRoot.querySelectorAll('[data-action="lang"]').forEach((button) => {
+        button.textContent = languageButtonText(language);
+      });
+      showToast(language === 'en-US' ? 'Language · English' : '语言 · 中文');
+      hallOverview?.refresh();
+      screenPages().forEach((page) => {
+        void page.refresh();
+      });
+    }),
+  );
 
   /**
    * 坊的屏风落位：从布局数据现算，不手抄坐标。

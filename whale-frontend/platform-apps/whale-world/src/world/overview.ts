@@ -15,6 +15,7 @@
  */
 
 import type { HallData } from './datahall';
+import { currentLocale, languageHeaders } from './uiLang';
 import type { GlyphMetric, GlyphState, GlyphTone } from './metrics';
 import type { OverviewFormat, OverviewKpi, OverviewSnapshot } from './overview.types';
 
@@ -149,11 +150,14 @@ function hallTone(metrics: GlyphMetric[], state: GlyphState): GlyphTone {
 }
 
 /** 快照 → 牌坊/厅上的若干行指标 */
-export function toGlyphMetrics(snapshot: OverviewSnapshot | null): GlyphMetric[] {
+export function toGlyphMetrics(
+  snapshot: OverviewSnapshot | null,
+  locale: string = currentLocale(),
+): GlyphMetric[] {
   if (!snapshot) return [];
   return (snapshot.kpis ?? []).map((kpi) => ({
     label: kpi.label,
-    value: formatKpiValue(kpi),
+    value: formatKpiValue(kpi, locale),
     tone: kpi.tone ?? 'flat',
   }));
 }
@@ -168,9 +172,10 @@ export function toHallData(
   result: OverviewResult,
   fallbackName: string,
   fallbackSub: string,
+  locale: string = currentLocale(),
 ): HallData {
   const snapshot = result.snapshot;
-  const metrics = toGlyphMetrics(snapshot);
+  const metrics = toGlyphMetrics(snapshot, locale);
   const state = result.state;
   return {
     nodeKey: result.nodeKey,
@@ -258,7 +263,12 @@ export async function fetchOverview(
   try {
     const response = await fetch(spec.path, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      // 带语言头：服务端 OverviewController 出口按请求语言本地化，缓存里始终是中文
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        ...languageHeaders(),
+      },
       credentials: 'omit',
       signal: controller.signal,
     });

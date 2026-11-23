@@ -20,6 +20,7 @@
  */
 
 import { fetchOverview, formatKpiValue, formatValue, type OverviewResult } from './overview';
+import { currentLocale, languageHeaders } from './uiLang';
 import type { OverviewChart, OverviewSnapshot } from './overview.types';
 import type { ScreenColumn, ScreenListPageSpec } from './screenpages';
 import type { ScreenTone } from './screen';
@@ -249,7 +250,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     try {
       const response = await fetch(`${path}${query}`, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+          ...languageHeaders(),
+        },
         credentials: 'omit',
         signal: controller.signal,
       });
@@ -402,7 +407,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       for (const kpi of kpis.slice(0, 4)) {
         const card = h('div', 'bwsp-kpi');
         card.dataset.tone = kpi.tone ?? 'flat';
-        const value = h('b', 'bwsp-kpi-value', formatKpiValue(kpi));
+        const value = h('b', 'bwsp-kpi-value', formatKpiValue(kpi, currentLocale()));
         const label = h(
           'span',
           'bwsp-kpi-label',
@@ -454,7 +459,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       row.append(
         h('span', 'bwsp-barlabel', category),
         track,
-        h('span', 'bwsp-barval', formatValue(chart.format, value)),
+        h('span', 'bwsp-barval', formatValue(chart.format, value, currentLocale())),
       );
       wrap.appendChild(row);
     });
@@ -548,7 +553,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       const item = h('span', 'bwsp-legend-item');
       item.append(
         h('i', 'bwsp-dot'),
-        h('span', '', `${category} ${formatValue(chart.format, values[index] ?? 0)}`),
+        h('span', '', `${category} ${formatValue(chart.format, values[index] ?? 0, currentLocale())}`),
       );
       legend.appendChild(item);
     });
@@ -644,7 +649,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       case 'money':
       case 'count':
       case 'percent':
-        return formatValue(column.format, num(value));
+        return formatValue(column.format, num(value), currentLocale());
       case 'date':
         return typeof value === 'string' && value.length >= 10 ? value.slice(0, 10) : '—';
       /* 日期+时分：登录历史这类"同一天很多条"的表只显示日期等于没有时间信息，
