@@ -16,3 +16,4 @@ export * from './types';
 export * from './language';
 export * from './translate';
 export * from './createI18n';
+export * from './documentTitle';

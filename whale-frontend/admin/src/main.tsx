@@ -6,7 +6,9 @@ import { App as AntdApp } from 'antd';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import App from './App';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
 import { I18nProvider, AntdLocaleProvider } from './i18n';
+import { tt } from './i18n/t';
 import { bootstrapAuth } from './api/token';
 import { setReauthPrompt } from './api/client';
 import { promptReauth } from './api/reauth';
@@ -40,3 +42,7 @@ bootstrapAuth(API_BASE).finally(() => {
     </React.StrictMode>,
   );
 });
+
+// 标签页标题：独立运行时跟随语言；嵌入基座时共享包内部放手（改标题会波及基座
+// 与其他子应用）。静态 index.html 只放语言中立的品牌串，避免首屏闪中文。
+bindDocumentTitle(() => tt('app.title'));
