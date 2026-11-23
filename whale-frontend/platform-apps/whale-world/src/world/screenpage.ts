@@ -342,8 +342,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         const spec = pagesByKey.get(link.key);
         return {
           key: link.key,
-          // 概览下发的 label 已由服务端按请求语言本地化，不能再过 t()（否则英文再查中文表）
-          label: link.label || (spec ? t(spec.title) : link.key),
+          /* 概览下发的 label 正常已由服务端按请求语言本地化，但调试注入的演示快照、
+             以及尚未接 i18n 的新服务会原样送中文上来。t() 对英文是恒等映射
+             （查不到即原文），所以统一过一遍既能兜住这两种情况，
+             又不会把服务端已经译好的标签二次翻译。 */
+          label: link.label ? t(link.label) : spec ? t(spec.title) : link.key,
           enabled: Boolean(spec) && !lacksPermission(spec?.permission, options),
         };
       });
@@ -406,10 +409,14 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         const card = h('div', 'bwsp-kpi');
         card.dataset.tone = kpi.tone ?? 'flat';
         const value = h('b', 'bwsp-kpi-value', formatKpiValue(kpi, currentLocale()));
+        /* 标签与提示词一律过 t()：正常链路里后端已按请求 Locale 出串，
+           但调试注入的演示数据、以及尚未接 i18n 的新服务会把中文原样送上来——
+           屏风是 1000px 的横屏，卡片上留一行「营收 · 未关闭」特别扎眼。
+           英文进英文出（查不到即原文），重复翻译无害。 */
         const label = h(
           'span',
           'bwsp-kpi-label',
-          kpi.hint ? `${kpi.label} · ${kpi.hint}` : kpi.label,
+          kpi.hint ? `${t(kpi.label)} · ${t(kpi.hint)}` : t(kpi.label),
         );
         card.append(value, label);
         kpiBox.appendChild(card);
@@ -429,8 +436,8 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     }
     chartBox.hidden = false;
     const head = h('div', 'bwsp-chart-head');
-    head.append(h('span', 'bwsp-chart-title', chart.title));
-    if (overview?.state === 'stale') head.append(h('span', 'bwsp-badge', '陈旧'));
+    head.append(h('span', 'bwsp-chart-title', t(chart.title)));
+    if (overview?.state === 'stale') head.append(h('span', 'bwsp-badge', t('陈旧')));
     chartBox.appendChild(head);
     if (chart.type === 'line') {
       chartBox.appendChild(lineChart(chart));
@@ -455,7 +462,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       bar.style.width = `${Math.max(2, (Math.abs(value) / max) * 100)}%`;
       track.appendChild(bar);
       row.append(
-        h('span', 'bwsp-barlabel', category),
+        h('span', 'bwsp-barlabel', t(category)),
         track,
         h('span', 'bwsp-barval', formatValue(chart.format, value, currentLocale())),
       );
@@ -506,7 +513,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     const wrap = h('div', 'bwsp-linewrap');
     wrap.appendChild(svg);
     const labels = h('div', 'bwsp-barlabels');
-    for (const category of chart.categories) labels.appendChild(h('span', '', category));
+    for (const category of chart.categories) labels.appendChild(h('span', '', t(category)));
     wrap.appendChild(labels);
     if (series.length > 1) {
       const legend = h('div', 'bwsp-legend');
@@ -514,7 +521,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         const entry = h('span', 'bwsp-legend-item');
         const dot = h('i', 'bwsp-dot');
         dot.style.background = palette[index % palette.length];
-        entry.append(dot, h('span', '', item.name));
+        entry.append(dot, h('span', '', t(item.name)));
         legend.appendChild(entry);
       });
       wrap.appendChild(legend);
@@ -551,7 +558,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       const item = h('span', 'bwsp-legend-item');
       item.append(
         h('i', 'bwsp-dot'),
-        h('span', '', `${category} ${formatValue(chart.format, values[index] ?? 0, currentLocale())}`),
+        h('span', '', `${t(category)} ${formatValue(chart.format, values[index] ?? 0, currentLocale())}`),
       );
       legend.appendChild(item);
     });
@@ -1209,7 +1216,8 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         currency: 'CNY',
         totalAmount: amount,
         receivedAmount: index % 3 === 0 ? amount : amount / 2,
-        remark: index === 0 ? '演示数据：首行带备注' : '',
+        // 备注会走 `备注：{remark}` 模板显示，读起来像界面词而不是业务数据，跟着语言走
+        remark: index === 0 ? t('演示数据：首行带备注') : '',
         lines,
       };
     });

@@ -165,6 +165,78 @@ if (npc) {
 /* 8. HUD 与 3D 标签（NPC 名牌 / 传送门名牌 / 委托标记） */
 await collect('hud');
 
+/* 9. 屏风页：贴着屏风打开的是一整套真业务页（页签 / KPI / 图表 / 表头 / 分页），
+   它是城里字最多的一块界面，之前一直没被扫到。注入演示快照是为了连"后端没本地化"
+   的那条路径一起测——真实链路由服务端按 Accept-Language 出串，这里测的是兜底。 */
+const scanPlanar = (scope) =>
+  page.evaluate((scopeName) => {
+    const CJK = /[\u4e00-\u9fff]/;
+    const root = document.getElementById('bww-planar');
+    if (!root) {
+      return [];
+    }
+    const seen = new Set();
+    const hits = [];
+    const push = (text, tag, sel) => {
+      const t = text.replace(/\s+/g, ' ').trim();
+      if (!t || !CJK.test(t) || seen.has(t)) {
+        return;
+      }
+      seen.add(t);
+      hits.push({ scope: scopeName, tag, sel, text: t.slice(0, 90) });
+    };
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      const el = node.parentElement;
+      if (el && el.getClientRects().length > 0) {
+        push(node.nodeValue || '', el.tagName.toLowerCase(), `.${el.className || ''}`);
+      }
+      node = walker.nextNode();
+    }
+    for (const el of root.querySelectorAll('[title],[aria-label],[placeholder]')) {
+      for (const attr of ['title', 'aria-label', 'placeholder']) {
+        push(el.getAttribute(attr) || '', `${el.tagName.toLowerCase()}@${attr}`,
+          `.${el.className || ''}`);
+      }
+    }
+    return hits;
+  }, scope);
+
+for (const id of ['shumi', 'shibo']) {
+  // enter() 返回 void，只能按"探针存在"判断可用性
+  const ok = await page.evaluate((sid) => {
+    if (typeof window.__bwwScreenOpen !== 'function') {
+      return false;
+    }
+    window.__bwwScreenOpen(sid);
+    return true;
+  }, id);
+  if (!ok) {
+    console.log(`\n[skip] 屏风页 ${id} 打不开（__bwwScreenOpen 不可用）`);
+    continue;
+  }
+  await page.waitForTimeout(700);
+  await collect(`screen-${id}-degraded`);
+  await page.evaluate((sid) => window.__bwwScreenMock?.(sid), id);
+  await page.waitForTimeout(1300);
+  await collect(`screen-${id}-mock`);
+  /* 详情区是最容易漏的一块（字段名走 t()、值按数据口径原样） */
+  await page.evaluate(() => {
+    const row = document.querySelector('#bww-planar .bwsp-row');
+    row?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await page.waitForTimeout(1200);
+  const detailHits = await scanPlanar(`screen-${id}-detail`);
+  all.push(...detailHits);
+  console.log(`--- screen-${id}-detail：${detailHits.length} 命中`);
+  for (const h of detailHits) {
+    console.log(`  [${h.tag}] ${h.sel}  ${h.text}`);
+  }
+  await page.evaluate(() => window.__bwwScreenExit?.());
+  await page.waitForTimeout(500);
+}
+
 /* 8. 画布烤字：DOM 扫不到（舆图司地面舆图），只能比对像素指纹。
    先等它稳定（未登录时会重试三次，每次重画都会改指纹），再记英文态的指纹，
    切回中文后重读：指纹不变就说明 relabel 没接上——数据一字未动，

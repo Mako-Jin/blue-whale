@@ -447,6 +447,22 @@ def main() -> int:
     if "languageButtonText(" not in app:
         errors.append("[App] HUD 语言切换按钮没有 languageButtonText() 文案")
 
+    # 浏览器标签页标题：静态 index.html 只能是语言中立的品牌串，真正的语言化在
+    # 独立启动分支里做——嵌入基座时改 document.title 会把整个后台的标签名换掉
+    scanned += 1
+    entry = strip_comments(read(SRC.parent / "main.tsx"))
+    if "document.title" not in entry or "ct('蓝鲸城')" not in entry:
+        errors.append("[main] 独立页标题未接入词表（英文界面标签页仍是中文）")
+    if "__POWERED_BY_QIANKUN__" not in entry:
+        errors.append("[main] 标题同步缺少独立/嵌入判定，嵌入基座时会覆盖后台标题")
+    scanned += 1
+    html = read(SRC.parent.parent / "index.html")
+    title = re.search(r"<title>([^<]*)</title>", html)
+    if not title:
+        errors.append("[index.html] 缺少 <title>，门禁失效")
+    elif CJK.search(title.group(1)):
+        errors.append(f"[index.html] 静态标题含中文（首屏会闪中文）: {title.group(1)}")
+
     city = strip_comments(read(CITY))
     scanned += 1
     for token in ("setUiLanguage(", "subscribeUiLanguage(", "hallOverview?.refresh()",
@@ -475,6 +491,15 @@ def main() -> int:
         "t(item.label)",
         "t(spec.searchPlaceholder)",
         "tf('共 {total} 条 · 第 {page}/{pages} 页'",
+        # 概览区的动态字段：后端正常已本地化，但调试注入的演示快照与新服务会送中文上来。
+        # t() 对英文是恒等映射，所以这里统一过一遍既兜底又不会二次翻译。
+        "t(kpi.label)",
+        "t(kpi.hint)",
+        "t(chart.title)",
+        "t(category)",
+        "t(item.name)",
+        "t(link.label)",
+        "t('陈旧')",
     )
     for token in render_tokens:
         if token not in sp:

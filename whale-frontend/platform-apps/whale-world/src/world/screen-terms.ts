@@ -495,6 +495,13 @@ export const SCREEN_TERMS: Record<string, string> = {
   '未关闭': 'Open',
   '辅料': 'Auxiliary material',
   '青铜锭': 'Bronze ingot',
+
+  // ---- 调试注入的演示快照（?debug=1）----
+  // 这几条只出现在 mock 数据里，但屏风是 1000px 横屏，截图评审时一眼就看到；
+  // 业务流水（供应商名、物料名）仍按数据口径原样，不进词表。
+  经营驾驶舱: 'Operations cockpit',
+  '本期 营收 / 成本 / 利润': 'Revenue / cost / profit this period',
+  '演示数据：首行带备注': 'Demo data: the first row carries a remark',
 };
 
 /**

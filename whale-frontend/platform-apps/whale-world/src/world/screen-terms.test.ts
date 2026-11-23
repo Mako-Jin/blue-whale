@@ -85,6 +85,29 @@ describe('tf', () => {
   });
 });
 
+describe('概览区动态字段', () => {
+  it('KPI 标签、陈旧徽标、演示快照跟着语言走', () => {
+    stubLanguage('en-US');
+    expect(t('营收')).toBe('Revenue');
+    expect(t('未关闭')).toBe('Open');
+    expect(t('陈旧')).toBe('Stale');
+    expect(t('经营驾驶舱')).toBe('Operations cockpit');
+    expect(t('本期 营收 / 成本 / 利润')).toBe('Revenue / cost / profit this period');
+    expect(t('演示数据：首行带备注')).toBe('Demo data: the first row carries a remark');
+  });
+
+  it('服务端已本地化的英文标签过 t() 保持原样，不会被二次翻译', () => {
+    stubLanguage('en-US');
+    expect(t('Revenue')).toBe('Revenue');
+    expect(t('Login history')).toBe('Login history');
+  });
+
+  it('中文界面原样返回', () => {
+    stubLanguage(null);
+    expect(t('经营驾驶舱')).toBe('经营驾驶舱');
+  });
+});
+
 describe('词表自身', () => {
   it('没有空译文', () => {
     const empty = Object.entries(SCREEN_TERMS)

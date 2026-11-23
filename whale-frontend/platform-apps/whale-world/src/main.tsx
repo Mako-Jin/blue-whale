@@ -5,6 +5,8 @@ import { ThemeProvider } from '@bluewhale/whale-common-theme';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import App from './App';
+import { ct } from './world/city-terms';
+import { subscribeUiLanguage } from './world/uiLang';
 import './index.css';
 import './world-ui.css';
 // 屏风系统（S2）：3D 城里的真 DOM 界面，样式独立于 2D 后台的 UI 体系
@@ -40,6 +42,14 @@ function render(props?: QiankunProps) {
 
 if (!(window as unknown as { __POWERED_BY_QIANKUN__?: boolean }).__POWERED_BY_QIANKUN__) {
   render();
+  /* 浏览器标签页标题只在独立页（直接开 /world/）时归本应用；作为微前端嵌进基座时
+     document.title 是基座的，改了会把整个后台的标签名换成「蓝鲸城 3D」。
+     静态 index.html 里的标题是语言中立的品牌串，真正的语言化在这里做。 */
+  const syncTitle = () => {
+    document.title = `${ct('蓝鲸城')} · 3D`;
+  };
+  syncTitle();
+  subscribeUiLanguage(syncTitle);
 }
 
 export async function bootstrap() {}
