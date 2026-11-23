@@ -1,6 +1,7 @@
 // FormRenderer 文件运行时：上传/下载的默认 fetch 实现（multipart 上传、字节流下载触发浏览器保存）
 
 import type { FormRendererProps, WhaleUploadedFile } from './types';
+import { chromeText } from '../../locale/chrome';
 
 /** 文件上传/下载运行时配置 */
 export interface FileRuntime {
@@ -25,7 +26,7 @@ export async function defaultUpload(file: File, runtime: FileRuntime): Promise<W
     body,
   });
   if (!response.ok) {
-    throw new Error(`上传失败（HTTP ${response.status}）`);
+    throw new Error(chromeText('attachment.uploadFailedHttp', { status: response.status }));
   }
   const result = (await response.json()) as {
     code?: number;
@@ -33,7 +34,7 @@ export async function defaultUpload(file: File, runtime: FileRuntime): Promise<W
     data?: { id?: string | number; originalName?: string; fileSize?: number };
   };
   if (result.code !== 0 || !result.data || result.data.id === undefined) {
-    throw new Error(result.message || '上传失败');
+    throw new Error(result.message || chromeText('attachment.uploadFailed'));
   }
   return {
     id: String(result.data.id),
@@ -51,7 +52,7 @@ export async function defaultDownload(
     headers: buildAuthHeaders(runtime.authToken),
   });
   if (!response.ok) {
-    throw new Error(`下载失败（HTTP ${response.status}）`);
+    throw new Error(chromeText('attachment.downloadFailedHttp', { status: response.status }));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

@@ -11,6 +11,8 @@ import {
   type Ref,
 } from 'react';
 
+import { chromeText } from '../locale/chrome';
+
 /** 分页请求参数 */
 export interface PageParams {
   current: number;
@@ -144,7 +146,7 @@ export function ProTable<T extends object, Q extends object = Record<string, nev
             pageSize: size,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => chromeText('table.total', { count }),
           }}
           onChange={(pagination) => {
             const nextCurrent = pagination.current ?? 1;

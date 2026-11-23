@@ -2,6 +2,7 @@
 
 import { Button, Form, Space, type FormInstance } from 'antd';
 import { useEffect, type ReactNode } from 'react';
+import { chromeText } from '../locale/chrome';
 
 export interface SearchFormItem {
   /** 表单字段名（Form.Item name），不传则视为纯展示项 */
@@ -62,9 +63,9 @@ export function SearchForm({
       <Form.Item>
         <Space>
           <Button type="primary" htmlType="submit" loading={loading}>
-            查询
+            {chromeText('search.submit')}
           </Button>
-          <Button onClick={handleReset}>重置</Button>
+          <Button onClick={handleReset}>{chromeText('search.reset')}</Button>
           {extra}
         </Space>
       </Form.Item>

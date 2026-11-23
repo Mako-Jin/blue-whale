@@ -13,9 +13,11 @@ import { menuPermissionMessages } from './menuPermission';
 import { messageMessages } from './message';
 import { musicMessages } from './music';
 import { payMessages } from './pay';
+import { roleMessages } from './role';
 import { systemAuthMessages } from './systemAuth';
 import { systemOpsMessages } from './systemOps';
 import { tenantMessages } from './tenant';
+import { userMessages } from './user';
 import { videoMessages } from './video';
 import { videoCatalogMessages } from './videoCatalog';
 
@@ -38,6 +40,8 @@ const zhCN = {
   ...videoCatalogMessages.zh,
   ...payMessages.zh,
   ...demoMessages.zh,
+  ...userMessages.zh,
+  ...roleMessages.zh,
 };
 
 /** 文案键 */
@@ -62,6 +66,8 @@ const enUS: Record<MessageKey, string> = {
   ...videoCatalogMessages.en,
   ...payMessages.en,
   ...demoMessages.en,
+  ...userMessages.en,
+  ...roleMessages.en,
 };
 
 /** 全部语言字典 */

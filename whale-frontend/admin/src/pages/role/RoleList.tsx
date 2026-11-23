@@ -25,6 +25,7 @@ import {
   usePermission,
   type ProTableRef,
 } from '@bluewhale/whale-ui';
+import { useI18n } from '../../i18n';
 import {
   assignRolePermissions,
   createRole,
@@ -46,15 +47,16 @@ interface RoleFormValues {
 
 type RoleQuery = { keyword?: string };
 
-const STATUS_OPTIONS = [
-  { value: 1, label: '启用' },
-  { value: 0, label: '停用' },
-];
-
 export default function RoleList() {
   const { message } = App.useApp();
   const { has } = usePermission();
+  const { t } = useI18n();
   const tableRef = useRef<ProTableRef>(null);
+
+  const statusOptions = [
+    { value: 1, label: t('role.status.enabled') },
+    { value: 0, label: t('role.status.disabled') },
+  ];
 
   const [keyword, setKeyword] = useState<string | undefined>(undefined);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -81,10 +83,10 @@ export default function RoleList() {
   const handleDelete = async (row: RoleVO) => {
     try {
       await deleteRole(row.id);
-      message.success('角色已删除');
+      message.success(t('role.msg.deleted'));
       tableRef.current?.reload();
     } catch (error) {
-      showError(error, '删除失败');
+      showError(error, t('role.msg.deleteFailed'));
     }
   };
 
@@ -97,7 +99,7 @@ export default function RoleList() {
           sortNo: values.sortNo,
           status: values.status,
         });
-        message.success('角色已更新');
+        message.success(t('role.msg.updated'));
       } else {
         await createRole({
           roleCode: values.roleCode ?? '',
@@ -106,12 +108,12 @@ export default function RoleList() {
           sortNo: values.sortNo,
           status: values.status,
         });
-        message.success('角色已创建');
+        message.success(t('role.msg.created'));
       }
       setEditorOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      showError(error, editRecord ? '更新失败' : '创建失败');
+      showError(error, t(editRecord ? 'role.msg.updateFailed' : 'role.msg.createFailed'));
       throw error;
     }
   };
@@ -124,7 +126,7 @@ export default function RoleList() {
     try {
       setCheckedPermIds(await getRolePermissionIds(row.id));
     } catch (error) {
-      showError(error, '读取已分配权限失败');
+      showError(error, t('role.msg.permLoadFailed'));
     } finally {
       setPermLoading(false);
     }
@@ -137,10 +139,10 @@ export default function RoleList() {
     setPermSaving(true);
     try {
       await assignRolePermissions(permRecord.id, checkedPermIds);
-      message.success('权限已分配');
+      message.success(t('role.msg.permsAssigned'));
       setPermOpen(false);
     } catch (error) {
-      showError(error, '分配权限失败');
+      showError(error, t('role.msg.assignFailed'));
     } finally {
       setPermSaving(false);
     }
@@ -148,42 +150,46 @@ export default function RoleList() {
 
   const columns: TableProps<RoleVO>['columns'] = [
     { title: 'ID', dataIndex: 'id', width: 80 },
-    { title: '角色编码', dataIndex: 'roleCode', width: 180 },
+    { title: t('role.col.roleCode'), dataIndex: 'roleCode', width: 180 },
     {
-      title: '角色名称',
+      title: t('role.col.roleName'),
       dataIndex: 'roleName',
       width: 220,
       render: (value: string | undefined, row) => (
         <Space size={4} wrap>
           <span>{value}</span>
           {row.builtIn && (
-            <Tooltip title="内置角色：不可删除、不可改名">
-              <Tag color="gold">内置</Tag>
+            <Tooltip title={t('role.tip.builtIn')}>
+              <Tag color="gold">{t('role.tag.builtIn')}</Tag>
             </Tooltip>
           )}
           {row.threeAdmin && (
-            <Tooltip title="三员分立角色：权限集由内置职责矩阵决定，且与其他两员互斥">
-              <Tag color="purple">三员</Tag>
+            <Tooltip title={t('role.tip.threeAdmin')}>
+              <Tag color="purple">{t('role.tag.threeAdmin')}</Tag>
             </Tooltip>
           )}
         </Space>
       ),
     },
     {
-      title: '描述',
+      title: t('role.col.description'),
       dataIndex: 'description',
       render: (value: string | undefined) => value ?? '-',
     },
-    { title: '排序', dataIndex: 'sortNo', width: 80 },
+    { title: t('role.col.sort'), dataIndex: 'sortNo', width: 80 },
     {
-      title: '状态',
+      title: t('role.col.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: number | undefined) =>
-        value === 1 ? <Tag color="green">启用</Tag> : <Tag color="red">停用</Tag>,
+        value === 1 ? (
+          <Tag color="green">{t('role.status.enabled')}</Tag>
+        ) : (
+          <Tag color="red">{t('role.status.disabled')}</Tag>
+        ),
     },
     {
-      title: '操作',
+      title: t('role.col.action'),
       key: 'action',
       width: 260,
       render: (_, row) => (
@@ -197,33 +203,32 @@ export default function RoleList() {
               setEditorOpen(true);
             }}
           >
-            编辑
+            {t('role.action.edit')}
           </AuthButton>
           <AuthButton
             perm="sys:role:assign"
             type="link"
             size="small"
             disabled={row.threeAdmin}
-            title={
-              row.threeAdmin
-                ? '三员角色权限集由内置职责矩阵决定，手工调整会破坏职责分离'
-                : undefined
-            }
+            title={row.threeAdmin ? t('role.tip.threeAdminAssign') : undefined}
             onClick={() => void openAssignPermissions(row)}
           >
-            分配权限
+            {t('role.action.assignPermissions')}
           </AuthButton>
           {has('sys:role:delete') &&
             (row.builtIn ? (
-              <Tooltip title="内置角色不允许删除（删除三员或租户管理员会让职责分离缺岗）">
+              <Tooltip title={t('role.tip.builtInDelete')}>
                 <Button type="link" size="small" danger disabled>
-                  删除
+                  {t('role.action.delete')}
                 </Button>
               </Tooltip>
             ) : (
-              <Popconfirm title="确认删除该角色？" onConfirm={() => void handleDelete(row)}>
+              <Popconfirm
+                title={t('role.confirm.delete')}
+                onConfirm={() => void handleDelete(row)}
+              >
                 <Button type="link" size="small" danger>
-                  删除
+                  {t('role.action.delete')}
                 </Button>
               </Popconfirm>
             ))}
@@ -237,18 +242,18 @@ export default function RoleList() {
       <ProTable<RoleVO, RoleQuery>
         ref={tableRef}
         rowKey="id"
-        title="角色列表"
+        title={t('role.list.title')}
         columns={columns}
         request={pageRoles}
         params={{ keyword }}
-        onError={(error) => showError(error, '角色列表加载失败')}
+        onError={(error) => showError(error, t('role.msg.loadFailed'))}
         search={
           <SearchForm
             items={[
               {
                 name: 'keyword',
-                label: '关键字',
-                element: <Input allowClear placeholder="角色编码 / 名称" />,
+                label: t('role.search.keyword'),
+                element: <Input allowClear placeholder={t('role.search.keywordPlaceholder')} />,
               },
             ]}
             onSearch={(values) => setKeyword((values.keyword as string) || undefined)}
@@ -264,14 +269,18 @@ export default function RoleList() {
               setEditorOpen(true);
             }}
           >
-            新增角色
+            {t('role.action.create')}
           </AuthButton>
         }
       />
 
       <FormModal<RoleFormValues>
         open={editorOpen}
-        title={editRecord ? `编辑角色：${editRecord.roleName}` : '新增角色'}
+        title={
+          editRecord
+            ? t('role.form.editTitle', { name: editRecord.roleName })
+            : t('role.form.createTitle')
+        }
         form={editorForm}
         initialValues={editRecord ?? undefined}
         onOk={handleSubmit}
@@ -279,28 +288,33 @@ export default function RoleList() {
       >
         <Form.Item
           name="roleCode"
-          label="角色编码"
-          rules={editRecord ? [] : [{ required: true, message: '请输入角色编码' }]}
+          label={t('role.form.roleCode')}
+          rules={
+            editRecord ? [] : [{ required: true, message: t('role.form.roleCodeRequired') }]
+          }
         >
-          <Input placeholder="如 ROLE_AUDITOR" disabled={Boolean(editRecord)} />
+          <Input
+            placeholder={t('role.form.roleCodePlaceholder')}
+            disabled={Boolean(editRecord)}
+          />
         </Form.Item>
         <Form.Item
           name="roleName"
-          label="角色名称"
-          rules={[{ required: true, message: '请输入角色名称' }]}
-          extra={editRecord?.builtIn ? '内置角色名称是职责标识，不允许修改' : undefined}
+          label={t('role.form.roleName')}
+          rules={[{ required: true, message: t('role.form.roleNameRequired') }]}
+          extra={editRecord?.builtIn ? t('role.form.roleNameLocked') : undefined}
         >
           <Input disabled={Boolean(editRecord?.builtIn)} />
         </Form.Item>
-        <Form.Item name="description" label="描述">
+        <Form.Item name="description" label={t('role.form.description')}>
           <Input.TextArea rows={2} />
         </Form.Item>
-        <Form.Item name="sortNo" label="排序" initialValue={1}>
+        <Form.Item name="sortNo" label={t('role.form.sort')} initialValue={1}>
           <InputNumber min={0} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="status" label="状态" initialValue={1}>
+        <Form.Item name="status" label={t('role.form.status')} initialValue={1}>
           <Select
-            options={STATUS_OPTIONS.map((option) => ({
+            options={statusOptions.map((option) => ({
               ...option,
               // 三员停用等于让职责分离岗位失效，后端同样拒绝
               disabled: option.value === 0 && Boolean(editRecord?.threeAdmin),
@@ -311,7 +325,7 @@ export default function RoleList() {
 
       <Modal
         open={permOpen}
-        title={`分配权限：${permRecord?.roleName ?? ''}`}
+        title={t('role.perm.title', { name: permRecord?.roleName ?? '' })}
         width={640}
         onOk={() => void handleAssignPermissions()}
         onCancel={() => setPermOpen(false)}
@@ -329,13 +343,16 @@ export default function RoleList() {
             onChange: (keys) => setCheckedPermIds(keys as string[]),
           }}
           columns={[
-            { title: '权限编码', dataIndex: 'permCode', width: 200 },
-            { title: '权限名称', dataIndex: 'permName' },
-            { title: '类型', dataIndex: 'permType', width: 80 },
+            { title: t('role.perm.col.code'), dataIndex: 'permCode', width: 200 },
+            { title: t('role.perm.col.name'), dataIndex: 'permName' },
+            { title: t('role.perm.col.type'), dataIndex: 'permType', width: 80 },
           ]}
         />
         <div className="admin-hint">
-          已选 {checkedPermIds.length} / {allPermissions.length}
+          {t('role.perm.checked', {
+            checked: checkedPermIds.length,
+            total: allPermissions.length,
+          })}
         </div>
       </Modal>
     </>

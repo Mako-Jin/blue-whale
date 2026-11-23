@@ -3,6 +3,7 @@
 // 凭证 5 分钟窗口内复用——窗口内第二个危险操作不会再弹窗。
 
 import { Input, Modal, message } from 'antd';
+import { tt } from '../i18n/t';
 import { ApiError, post } from './client';
 
 /** 单飞：并发多个 428 共用同一次弹窗与同一凭证 */
@@ -28,27 +29,25 @@ function openDialog(): Promise<string | null> {
   return new Promise((resolve) => {
     let password = '';
     Modal.confirm({
-      title: '确认身份',
+      title: tt('reauth.title'),
       width: 420,
       content: (
         <div>
-          <p style={{ marginBottom: 12, color: 'rgba(0,0,0,0.65)' }}>
-            该操作属于危险操作，需要重新验证当前密码（验证后 5 分钟内有效）。
-          </p>
+          <p style={{ marginBottom: 12, color: 'rgba(0,0,0,0.65)' }}>{tt('reauth.hint')}</p>
           <Input.Password
             autoFocus
-            placeholder="当前登录密码"
+            placeholder={tt('reauth.passwordPlaceholder')}
             onChange={(e) => {
               password = e.target.value;
             }}
           />
         </div>
       ),
-      okText: '验证',
-      cancelText: '取消',
+      okText: tt('reauth.ok'),
+      cancelText: tt('reauth.cancel'),
       onOk: async () => {
         if (!password) {
-          message.warning('请输入当前密码');
+          message.warning(tt('reauth.passwordRequired'));
           throw new Error('empty-password');
         }
         try {
@@ -57,7 +56,7 @@ function openDialog(): Promise<string | null> {
           });
           resolve(data.token);
         } catch (error) {
-          message.error(error instanceof ApiError ? error.message : '验证失败，请重试');
+          message.error(error instanceof ApiError ? error.message : tt('reauth.failed'));
           // 抛出使 Modal 不关闭，用户可修正口令后重试
           throw error;
         }

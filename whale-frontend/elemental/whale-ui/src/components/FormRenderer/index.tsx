@@ -12,6 +12,7 @@ import type { FileRuntime } from './fileRuntime';
 import { isFieldDisabled, isFieldRequired, isFieldVisible } from './linkage';
 import { isLayoutWidget, resolveFieldExtras, toExternalValues, toInternalValues } from './values';
 import type { FormRendererProps, WhaleFormFieldConfig } from './types';
+import { chromeText } from '../../locale/chrome';
 
 export type {
   WhaleFormId,
@@ -91,9 +92,12 @@ export function FormRenderer({
                   ? {
                       required: true,
                       type: 'array' as const,
-                      message: `请填写${field.fieldLabel}`,
+                      message: chromeText('validate.fill', { label: field.fieldLabel }),
                     }
-                  : { required: true, message: `请输入${field.fieldLabel}` },
+                  : {
+                      required: true,
+                      message: chromeText('validate.input', { label: field.fieldLabel }),
+                    },
               ]
             : undefined
         }

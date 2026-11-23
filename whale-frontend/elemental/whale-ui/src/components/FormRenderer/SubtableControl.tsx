@@ -14,6 +14,7 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import type { WhaleFormFieldConfig, WhaleFormSubField } from './types';
+import { chromeText } from '../../locale/chrome';
 
 /** 子表行值（键为子字段 key） */
 type SubtableRow = Record<string, unknown>;
@@ -128,7 +129,7 @@ export function SubtableControl({
 
   if (children.length === 0) {
     return (
-      <Typography.Text type="secondary">子表未配置子字段，请在设计器属性面板中添加</Typography.Text>
+      <Typography.Text type="secondary">{chromeText('subtable.noFields')}</Typography.Text>
     );
   }
 
@@ -148,7 +149,7 @@ export function SubtableControl({
       renderSubCell(child, row[child.key], disabled, (cell) => updateCell(index, child.key, cell)),
   }));
   columns.push({
-    title: '操作',
+    title: chromeText('subtable.action'),
     key: '__action',
     width: 72,
     render: (_value: unknown, _row: SubtableRow, index: number) => (
@@ -159,14 +160,17 @@ export function SubtableControl({
         disabled={disabled}
         onClick={() => onChange?.(rows.filter((_, i) => i !== index))}
       >
-        删除
+        {chromeText('common.delete')}
       </Button>
     ),
   });
 
-  const hint = [minRows > 0 ? `至少 ${minRows} 行` : '', maxRows > 0 ? `最多 ${maxRows} 行` : '']
+  const hint = [
+    minRows > 0 ? chromeText('subtable.minRows', { min: minRows }) : '',
+    maxRows > 0 ? chromeText('subtable.maxRows', { max: maxRows }) : '',
+  ]
     .filter(Boolean)
-    .join('，');
+    .join(chromeText('common.listSep'));
 
   return (
     <div>
@@ -177,7 +181,7 @@ export function SubtableControl({
         rowKey={(_row, index) => `row-${index ?? 0}`}
         columns={columns}
         dataSource={rows}
-        locale={{ emptyText: '暂无明细' }}
+        locale={{ emptyText: chromeText('subtable.none') }}
         scroll={{ x: Math.max(children.length * 160, 400) }}
       />
       <Space style={{ marginTop: 8 }} wrap>
@@ -187,7 +191,7 @@ export function SubtableControl({
           disabled={disabled || (maxRows > 0 && rows.length >= maxRows)}
           onClick={() => onChange?.([...rows, {}])}
         >
-          新增行
+          {chromeText('subtable.addRow')}
         </Button>
         {hint ? <Typography.Text type="secondary">{hint}</Typography.Text> : null}
       </Space>

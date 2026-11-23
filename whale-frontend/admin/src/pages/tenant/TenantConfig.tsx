@@ -25,10 +25,8 @@ interface ConfigFormValues {
   configValue: string;
 }
 
-/** 常用配置键提示（当前仅通知域有消费方；新增域在此登记后页面给出建议项） */
-const KEY_HINTS: ReadonlyArray<{ key: string; label: string }> = [
-  { key: 'notify.twin.alert', label: '孪生告警站内信/邮件偏好（message 解析）' },
-];
+/** 常用配置键（当前仅通知域有消费方；新增域在此登记后页面给出建议项） */
+const KEY_HINTS: readonly string[] = ['notify.twin.alert'];
 
 /** 解析并格式化 JSON，非法时返回 null（仅用于展示美化） */
 function prettyJson(raw: string): string | null {
@@ -214,7 +212,7 @@ export default function TenantConfigList() {
               editingKey
                 ? t('tenant.config.keyImmutable')
                 : t('tenant.config.keyHints', {
-                    keys: KEY_HINTS.map((item) => item.key).join(' / '),
+                    keys: KEY_HINTS.join(' / '),
                   })
             }
           >

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button, Result } from 'antd';
+import { chromeText } from '../locale/chrome';
 
 /**
  * 全局错误边界（P0-2 修复）。
@@ -42,7 +43,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     // 组件级错误必须留痕：audit SDK 的 window.onerror 不覆盖 React 渲染异常
-    console.error('[ErrorBoundary] 渲染异常已捕获:', error, info.componentStack);
+    // 开发者日志（控制台）：不进词表
+    console.error('[ErrorBoundary] render error captured:', error, info.componentStack);
     this.props.onError?.(error, info);
   }
 
@@ -60,11 +62,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <Result
           status="error"
-          title="页面出现异常"
-          subTitle={error.message || '渲染过程中发生未知错误，请重试'}
+          title={chromeText('error.title')}
+          subTitle={error.message || chromeText('error.hint')}
           extra={
             <Button type="primary" onClick={this.handleReset}>
-              {this.props.resetText ?? '重新加载'}
+              {this.props.resetText ?? chromeText('common.reload')}
             </Button>
           }
         />

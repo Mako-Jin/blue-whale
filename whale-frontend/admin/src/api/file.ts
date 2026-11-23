@@ -2,6 +2,7 @@
 // 上传/下载走原生 fetch：上传不能手动设置 Content-Type（需保留浏览器生成的 boundary），
 // 下载需要读取二进制 blob，统一 HTTP 客户端只解析 JSON 信封，故不复用。
 
+import { tt } from '../i18n/t';
 import { del, get, type PageResult, type Result } from './client';
 import { getToken } from './token';
 
@@ -85,7 +86,7 @@ export async function uploadFile(file: File, bucket?: string): Promise<FileUploa
   });
   const payload = (await response.json().catch(() => null)) as Result<FileUploadVO> | null;
   if (!response.ok || !payload || payload.code !== 0) {
-    throw new Error(payload?.message ?? `上传失败（HTTP ${response.status}）`);
+    throw new Error(payload?.message ?? tt('file.uploadFailedHttp', { status: response.status }));
   }
   return payload.data;
 }
@@ -97,7 +98,7 @@ export async function downloadFile(id: string, filename?: string): Promise<void>
     headers: authHeaders(),
   });
   if (!response.ok) {
-    throw new Error(`下载失败（HTTP ${response.status}）`);
+    throw new Error(tt('file.downloadFailedHttp', { status: response.status }));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

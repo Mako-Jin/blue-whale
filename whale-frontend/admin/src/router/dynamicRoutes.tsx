@@ -2,6 +2,7 @@
 // 菜单为空时 getDynamicRoutes / getSidebarItems 均返回 []，调用方回退到静态导航
 
 import { Result } from 'antd';
+import { useI18n } from '../i18n';
 import type { MenuProps } from 'antd';
 import type { ComponentType } from 'react';
 import type { RouteObject } from 'react-router-dom';
@@ -152,7 +153,10 @@ type ComponentKey = keyof typeof COMPONENT_MAP;
 /** 未匹配到已注册组件时的占位页——渲染在布局内容区，保证不崩溃 */
 // eslint-disable-next-line react-refresh/only-export-components -- 内部占位组件，不对外导出
 function UnmatchedPage() {
-  return <Result status="404" title="页面未配置" subTitle="该菜单未匹配到已注册的页面组件" />;
+  const { t } = useI18n();
+  return (
+    <Result status="404" title={t('nav.unmatchedTitle')} subTitle={t('nav.unmatchedSub')} />
+  );
 }
 
 /** visible=0 隐藏、status=0 停用；字段缺省视为可见/启用 */

@@ -2,6 +2,7 @@
 // 权限码：sys:login:history:list(2411) / sys:login:history:export(2412)
 // （V22 种子曾写 sys:loginhistory:*，与代码注解不一致，V29 已就地修正）
 
+import { tt } from '../i18n/t';
 import { get, type PageResult } from './client';
 import { getToken } from './token';
 
@@ -65,7 +66,7 @@ export async function exportLoginHistories(
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) {
-    throw new Error(`导出失败（HTTP ${response.status}）`);
+    throw new Error(tt('systemAuth.loginHistory.exportFailedHttp', { status: response.status }));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

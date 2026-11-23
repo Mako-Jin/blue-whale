@@ -1,6 +1,7 @@
 // 档案管理 API（经网关 → whale-archive /archive）
 // 下载需要读取二进制 blob，统一 HTTP 客户端只解析 JSON 信封，故单独走原生 fetch。
 
+import { tt } from '../i18n/t';
 import { del, get, post, put, type PageResult } from './client';
 import { getToken } from './token';
 
@@ -325,7 +326,7 @@ export async function fetchItemPreviewUrl(itemId: string, file: ArchiveFileVO): 
     headers: authHeaders(),
   });
   if (!response.ok) {
-    throw new Error(`预览失败（HTTP ${response.status}）`);
+    throw new Error(tt('archive.file.previewFailedHttp', { status: response.status }));
   }
   const blob = await response.blob();
   return URL.createObjectURL(blob);
@@ -338,7 +339,7 @@ export async function downloadItemFile(itemId: string, file: ArchiveFileVO): Pro
     headers: authHeaders(),
   });
   if (!response.ok) {
-    throw new Error(`下载失败（HTTP ${response.status}）`);
+    throw new Error(tt('archive.file.downloadFailedHttp', { status: response.status }));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

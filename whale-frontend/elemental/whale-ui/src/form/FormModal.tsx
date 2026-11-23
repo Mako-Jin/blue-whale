@@ -2,6 +2,7 @@
 
 import { Form, Modal, type FormInstance } from 'antd';
 import { useEffect, useState, type ReactNode } from 'react';
+import { chromeText } from '../locale/chrome';
 
 export interface FormModalProps<V extends object> {
   open: boolean;
@@ -27,7 +28,8 @@ export function FormModal<V extends object>({
   onCancel,
   children,
   width = 520,
-  okText = '确定',
+  // 不写死默认值：调用方没传时按当前语言取，避免英文界面弹窗写「确定」
+  okText,
 }: FormModalProps<V>) {
   const [submitting, setSubmitting] = useState(false);
 
@@ -65,7 +67,7 @@ export function FormModal<V extends object>({
       open={open}
       title={title}
       width={width}
-      okText={okText}
+      okText={okText ?? chromeText('common.ok')}
       confirmLoading={submitting}
       onOk={() => {
         void handleOk();

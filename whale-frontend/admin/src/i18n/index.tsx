@@ -85,7 +85,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 export function useI18n(): I18nContextValue {
   const context = useContext(I18nContext);
   if (!context) {
-    throw new Error('useI18n 必须在 I18nProvider 内使用');
+    // 开发者错误：只有写组件的人会看到，不进词典
+    throw new Error('useI18n must be used inside an I18nProvider');
   }
   return context;
 }

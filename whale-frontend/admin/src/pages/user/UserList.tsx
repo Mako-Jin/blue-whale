@@ -26,6 +26,7 @@ import {
   usePermission,
   type ProTableRef,
 } from '@bluewhale/whale-ui';
+import { useI18n } from '../../i18n';
 import { treeDepts, type DeptVO } from '../../api/dept';
 import { pageRoles, type RoleVO } from '../../api/role';
 import {
@@ -54,11 +55,6 @@ interface UserFormValues {
 
 type UserQuery = { keyword?: string };
 
-const STATUS_OPTIONS = [
-  { value: 1, label: '启用' },
-  { value: 0, label: '停用' },
-];
-
 function flattenDepts(nodes: DeptVO[], acc: DeptVO[] = []): DeptVO[] {
   nodes.forEach((node) => {
     acc.push(node);
@@ -72,7 +68,13 @@ function flattenDepts(nodes: DeptVO[], acc: DeptVO[] = []): DeptVO[] {
 export default function UserList() {
   const { message } = App.useApp();
   const { has } = usePermission();
+  const { t } = useI18n();
   const tableRef = useRef<ProTableRef>(null);
+
+  const statusOptions = [
+    { value: 1, label: t('user.status.enabled') },
+    { value: 0, label: t('user.status.disabled') },
+  ];
 
   const [keyword, setKeyword] = useState<string | undefined>(undefined);
   const [depts, setDepts] = useState<DeptVO[]>([]);
@@ -122,20 +124,20 @@ export default function UserList() {
   const handleToggleStatus = async (row: UserVO, status: number) => {
     try {
       await changeUserStatus(row.id, status);
-      message.success(status === 1 ? '用户已启用' : '用户已停用');
+      message.success(t(status === 1 ? 'user.msg.enabled' : 'user.msg.disabled'));
       tableRef.current?.reload();
     } catch (error) {
-      showError(error, '状态变更失败');
+      showError(error, t('user.msg.statusFailed'));
     }
   };
 
   const handleDelete = async (row: UserVO) => {
     try {
       await deleteUser(row.id);
-      message.success('用户已删除');
+      message.success(t('user.msg.deleted'));
       tableRef.current?.reload();
     } catch (error) {
-      showError(error, '删除失败');
+      showError(error, t('user.msg.deleteFailed'));
     }
   };
 
@@ -150,7 +152,7 @@ export default function UserList() {
           deptId: values.deptId,
           status: values.status,
         });
-        message.success('用户已更新');
+        message.success(t('user.msg.updated'));
       } else {
         await createUser({
           username: values.username ?? '',
@@ -161,12 +163,12 @@ export default function UserList() {
           deptId: values.deptId,
           status: values.status,
         });
-        message.success('用户已创建');
+        message.success(t('user.msg.created'));
       }
       setEditorOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      showError(error, editRecord ? '更新失败' : '创建失败');
+      showError(error, t(editRecord ? 'user.msg.updateFailed' : 'user.msg.createFailed'));
       throw error;
     }
   };
@@ -182,7 +184,7 @@ export default function UserList() {
       setResetResult(result);
       tableRef.current?.reload();
     } catch (error) {
-      showError(error, '重置密码失败');
+      showError(error, t('user.msg.resetFailed'));
     } finally {
       setResetLoading(false);
     }
@@ -195,7 +197,7 @@ export default function UserList() {
     try {
       setCheckedRoleIds(await getUserRoleIds(row.id));
     } catch (error) {
-      showError(error, '读取已分配角色失败');
+      showError(error, t('user.msg.rolesLoadFailed'));
     }
   };
 
@@ -206,11 +208,11 @@ export default function UserList() {
     setAssignSaving(true);
     try {
       await assignUserRoles(assignRecord.id, checkedRoleIds);
-      message.success('角色已分配');
+      message.success(t('user.msg.rolesAssigned'));
       setAssignOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      showError(error, '分配角色失败');
+      showError(error, t('user.msg.assignFailed'));
     } finally {
       setAssignSaving(false);
     }
@@ -218,31 +220,31 @@ export default function UserList() {
 
   const columns: TableProps<UserVO>['columns'] = [
     { title: 'ID', dataIndex: 'id', width: 80 },
-    { title: '用户名', dataIndex: 'username', width: 140 },
+    { title: t('user.col.username'), dataIndex: 'username', width: 140 },
     {
-      title: '昵称',
+      title: t('user.col.nickname'),
       dataIndex: 'nickname',
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '手机号',
+      title: t('user.col.phone'),
       dataIndex: 'phone',
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '邮箱',
+      title: t('user.col.email'),
       dataIndex: 'email',
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '部门',
+      title: t('user.col.dept'),
       dataIndex: 'deptId',
       width: 140,
       render: (value: string | undefined) =>
         deptOptions.find((option) => option.value === value)?.label ?? '-',
     },
     {
-      title: '状态',
+      title: t('user.col.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: number | undefined, row) => (
@@ -254,13 +256,13 @@ export default function UserList() {
       ),
     },
     {
-      title: '创建时间',
+      title: t('user.col.createTime'),
       dataIndex: 'createTime',
       width: 180,
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('user.col.action'),
       key: 'action',
       width: 300,
       render: (_, row) => (
@@ -274,7 +276,7 @@ export default function UserList() {
               setEditorOpen(true);
             }}
           >
-            编辑
+            {t('user.action.edit')}
           </AuthButton>
           <AuthButton
             perm="sys:user:resetpwd"
@@ -285,7 +287,7 @@ export default function UserList() {
               setResetOpen(true);
             }}
           >
-            重置密码
+            {t('user.action.resetPassword')}
           </AuthButton>
           <AuthButton
             perm="sys:user:assign"
@@ -293,12 +295,15 @@ export default function UserList() {
             size="small"
             onClick={() => void openAssignRoles(row)}
           >
-            分配角色
+            {t('user.action.assignRoles')}
           </AuthButton>
           {has('sys:user:delete') && (
-            <Popconfirm title="确认删除该用户？" onConfirm={() => void handleDelete(row)}>
+            <Popconfirm
+              title={t('user.confirm.delete')}
+              onConfirm={() => void handleDelete(row)}
+            >
               <Button type="link" size="small" danger>
-                删除
+                {t('user.action.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -312,18 +317,18 @@ export default function UserList() {
       <ProTable<UserVO, UserQuery>
         ref={tableRef}
         rowKey="id"
-        title="用户列表"
+        title={t('user.list.title')}
         columns={columns}
         request={pageUsers}
         params={{ keyword }}
-        onError={(error) => showError(error, '用户列表加载失败')}
+        onError={(error) => showError(error, t('user.msg.loadFailed'))}
         search={
           <SearchForm
             items={[
               {
                 name: 'keyword',
-                label: '关键字',
-                element: <Input allowClear placeholder="用户名 / 昵称 / 手机号" />,
+                label: t('user.search.keyword'),
+                element: <Input allowClear placeholder={t('user.search.keywordPlaceholder')} />,
               },
             ]}
             onSearch={(values) => setKeyword((values.keyword as string) || undefined)}
@@ -339,14 +344,18 @@ export default function UserList() {
               setEditorOpen(true);
             }}
           >
-            新增用户
+            {t('user.action.create')}
           </AuthButton>
         }
       />
 
       <FormModal<UserFormValues>
         open={editorOpen}
-        title={editRecord ? `编辑用户：${editRecord.username}` : '新增用户'}
+        title={
+          editRecord
+            ? t('user.form.editTitle', { name: editRecord.username })
+            : t('user.form.createTitle')
+        }
         form={editorForm}
         initialValues={editRecord ?? undefined}
         onOk={handleSubmit}
@@ -355,75 +364,72 @@ export default function UserList() {
         {!editRecord && (
           <Form.Item
             name="username"
-            label="用户名"
-            rules={[{ required: true, message: '请输入用户名' }]}
+            label={t('user.form.username')}
+            rules={[{ required: true, message: t('user.form.usernameRequired') }]}
           >
-            <Input placeholder="登录账号" />
+            <Input placeholder={t('user.form.usernamePlaceholder')} />
           </Form.Item>
         )}
         <Form.Item
           name="password"
-          label={editRecord ? '密码（留空则不修改）' : '密码'}
+          label={t(editRecord ? 'user.form.passwordEdit' : 'user.form.password')}
           rules={
             editRecord
-              ? [{ min: 12, message: '密码至少 12 位' }]
+              ? [{ min: 12, message: t('user.form.passwordMin') }]
               : [
-                  { required: true, message: '请输入密码' },
-                  { min: 12, message: '密码至少 12 位' },
+                  { required: true, message: t('user.form.passwordRequired') },
+                  { min: 12, message: t('user.form.passwordMin') },
                 ]
           }
         >
           <Input.Password
-            placeholder={editRecord ? '留空表示不修改' : '至少 12 位，含大小写字母、数字和特殊字符'}
+            placeholder={t(
+              editRecord ? 'user.form.passwordPlaceholderEdit' : 'user.form.passwordPlaceholder',
+            )}
           />
         </Form.Item>
-        <Form.Item name="nickname" label="昵称">
+        <Form.Item name="nickname" label={t('user.form.nickname')}>
           <Input />
         </Form.Item>
-        <Form.Item name="phone" label="手机号">
+        <Form.Item name="phone" label={t('user.form.phone')}>
           <Input />
         </Form.Item>
-        <Form.Item name="email" label="邮箱">
+        <Form.Item name="email" label={t('user.form.email')}>
           <Input />
         </Form.Item>
-        <Form.Item name="deptId" label="部门">
-          <Select allowClear options={deptOptions} placeholder="请选择部门" />
+        <Form.Item name="deptId" label={t('user.form.dept')}>
+          <Select allowClear options={deptOptions} placeholder={t('user.form.deptPlaceholder')} />
         </Form.Item>
-        <Form.Item name="status" label="状态" initialValue={1}>
-          <Select options={STATUS_OPTIONS} />
+        <Form.Item name="status" label={t('user.form.status')} initialValue={1}>
+          <Select options={statusOptions} />
         </Form.Item>
       </FormModal>
 
       <Modal
         open={resetOpen}
-        title={`重置密码：${resetRecord?.username ?? ''}`}
-        okText="确认重置"
+        title={t('user.reset.title', { name: resetRecord?.username ?? '' })}
+        okText={t('user.reset.ok')}
         confirmLoading={resetLoading}
         onOk={() => void handleResetPassword()}
         onCancel={() => setResetOpen(false)}
       >
-        <p style={{ margin: 0 }}>
-          系统将生成一次性临时口令，仅在本次操作结果中展示一次；该账号下次登录时必须修改口令。
-        </p>
+        <p style={{ margin: 0 }}>{t('user.reset.hint')}</p>
       </Modal>
 
       <Modal
         open={resetResult !== null}
-        title="一次性临时口令（仅展示一次）"
+        title={t('user.reset.resultTitle')}
         footer={
           <Button type="primary" onClick={() => setResetResult(null)}>
-            我已保存
+            {t('user.reset.saved')}
           </Button>
         }
         onCancel={() => setResetResult(null)}
       >
-        <Alert
-          type="warning"
-          showIcon
-          message="请立即通过安全渠道告知用户，关闭本窗口后将无法再次查看该口令。"
-        />
+        <Alert type="warning" showIcon message={t('user.reset.warning')} />
         <div style={{ marginTop: 16 }}>
-          账号：<Typography.Text strong>{resetResult?.username}</Typography.Text>
+          {t('user.reset.account')}
+          <Typography.Text strong>{resetResult?.username}</Typography.Text>
         </div>
         <div style={{ marginTop: 8 }}>
           <Typography.Text copyable={{ text: resetResult?.temporaryPassword ?? '' }} code>
@@ -434,7 +440,7 @@ export default function UserList() {
 
       <Modal
         open={assignOpen}
-        title={`分配角色：${assignRecord?.username ?? ''}`}
+        title={t('user.assign.title', { name: assignRecord?.username ?? '' })}
         onOk={() => void handleAssignRoles()}
         onCancel={() => setAssignOpen(false)}
         confirmLoading={assignSaving}
@@ -452,21 +458,19 @@ export default function UserList() {
                 <Tag style={{ marginLeft: 8 }}>{role.roleCode}</Tag>
                 {role.threeAdmin && (
                   <Tag color="purple" style={{ marginLeft: 4 }}>
-                    三员
+                    {t('user.assign.threeAdminTag')}
                   </Tag>
                 )}
                 {conflict && (
                   <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
-                    已持有其他三员角色，互斥不可选
+                    {t('user.assign.conflict')}
                   </Typography.Text>
                 )}
               </Checkbox>
             );
           })}
         </Checkbox.Group>
-        <div className="admin-hint">
-          三员互斥：系统管理员 / 安全管理员 / 安全审计员，同一用户最多持有其中一个。
-        </div>
+        <div className="admin-hint">{t('user.assign.hint')}</div>
       </Modal>
     </>
   );

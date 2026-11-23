@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Button, Space, Typography } from 'antd';
 import { defaultDownload, defaultUpload, type FileRuntime } from './fileRuntime';
 import type { WhaleFormFieldConfig, WhaleUploadedFile } from './types';
+import { chromeText } from '../../locale/chrome';
 
 /** 文件大小展示（B / KB / MB） */
 function formatSize(size?: number): string {
@@ -54,7 +55,7 @@ export function AttachmentControl({
     const selected = Array.from(files);
     const allowed = limit > 0 ? selected.slice(0, Math.max(limit - ids.length, 0)) : selected;
     if (allowed.length < selected.length) {
-      setError(`最多允许上传 ${limit} 个文件`);
+      setError(chromeText('attachment.tooMany', { limit }));
     } else {
       setError(null);
     }
@@ -79,7 +80,7 @@ export function AttachmentControl({
       });
       onChange?.([...ids, ...uploaded.map((item) => item.id)]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '上传失败');
+      setError(e instanceof Error ? e.message : chromeText('attachment.uploadFailed'));
     } finally {
       setUploading(false);
     }
@@ -94,7 +95,7 @@ export function AttachmentControl({
       }
       await defaultDownload(file, runtime);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '下载失败');
+      setError(e instanceof Error ? e.message : chromeText('attachment.downloadFailed'));
     }
   };
 
@@ -102,11 +103,13 @@ export function AttachmentControl({
     <div>
       <Space direction="vertical" size={4} style={{ width: '100%' }}>
         {ids.length === 0 ? (
-          <Typography.Text type="secondary">暂无附件</Typography.Text>
+          <Typography.Text type="secondary">{chromeText('attachment.none')}</Typography.Text>
         ) : (
           ids.map((id) => (
             <Space key={id} size={8} wrap>
-              <Typography.Text>{meta[id]?.name ?? `文件 #${id}`}</Typography.Text>
+              <Typography.Text>
+                {meta[id]?.name ?? chromeText('attachment.fileId', { id })}
+              </Typography.Text>
               {meta[id]?.size ? (
                 <Typography.Text type="secondary">{formatSize(meta[id]?.size)}</Typography.Text>
               ) : null}
@@ -116,7 +119,7 @@ export function AttachmentControl({
                 disabled={disabled}
                 onClick={() => void handleDownload(id)}
               >
-                下载
+                {chromeText('common.download')}
               </Button>
               <Button
                 size="small"
@@ -125,7 +128,7 @@ export function AttachmentControl({
                 disabled={disabled}
                 onClick={() => onChange?.(ids.filter((item) => item !== id))}
               >
-                删除
+                {chromeText('common.delete')}
               </Button>
             </Space>
           ))
@@ -137,11 +140,17 @@ export function AttachmentControl({
             loading={uploading}
             onClick={() => inputRef.current?.click()}
           >
-            上传文件
+            {chromeText('attachment.upload')}
           </Button>
-          {limit > 0 ? <Typography.Text type="secondary">最多 {limit} 个</Typography.Text> : null}
+          {limit > 0 ? (
+            <Typography.Text type="secondary">
+              {chromeText('attachment.limit', { limit })}
+            </Typography.Text>
+          ) : null}
           {field.accept ? (
-            <Typography.Text type="secondary">支持类型：{field.accept}</Typography.Text>
+            <Typography.Text type="secondary">
+              {chromeText('attachment.accept', { accept: field.accept })}
+            </Typography.Text>
           ) : null}
         </Space>
         {error ? <Typography.Text type="danger">{error}</Typography.Text> : null}

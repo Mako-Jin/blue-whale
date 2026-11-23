@@ -123,6 +123,9 @@ importers:
       '@ant-design/v5-patch-for-react-19':
         specifier: ^1.0.3
         version: 1.0.3(antd@5.29.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@bluewhale/whale-auth':
+        specifier: workspace:*
+        version: link:../../shared-packages/whale-auth
       '@bluewhale/whale-common-theme':
         specifier: workspace:*
         version: link:../../shared-packages/whale-common-theme
