@@ -3,10 +3,12 @@ package com.bluewhale.overview;
 import com.bluewhale.common.i18n.CommonMessageResolver;
 import com.bluewhale.overview.model.OverviewAlert;
 import com.bluewhale.overview.model.OverviewChart;
+import com.bluewhale.overview.model.OverviewFormat;
 import com.bluewhale.overview.model.OverviewKpi;
 import com.bluewhale.overview.model.OverviewLink;
 import com.bluewhale.overview.model.OverviewSeries;
 import com.bluewhale.overview.model.OverviewSnapshot;
+import com.bluewhale.overview.support.Overviews;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -17,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,7 +34,9 @@ import java.util.regex.Pattern;
  *
  * <p>中文请求直接短路返回原对象，零拷贝、零行为变化。动态说明（告警长句、口径 hint、
  * 降级 note）的中文原文里含运行时数字，先用中文模板反向匹配抽出参数，再按请求语言
- * 渲染词条；未命中词条时原样回落中文，不会变成半截英文。</p>
+ * 渲染词条；未命中词条时原样回落中文，不会变成半截英文。已排版的数值串（1.2万、
+ * 42秒）按同一套 Locale 重载反解成 K/M、s/min/h/d，保证概览出口的英文数字与前端
+ * {@code overview.ts#formatValue} 的英文口径一致。</p>
  *
  * @author BlueWhale
  */
@@ -45,6 +50,12 @@ public final class OverviewLocalizer {
 
     /** {n} 占位符 */
     private static final Pattern SLOT = Pattern.compile("\\{\\d+\\}");
+
+    /** 已按中文口径排版的数值（万/亿），英文请求要换成 K/M */
+    private static final Pattern ZH_SCALE = Pattern.compile("(¥?)(-?\\d[\\d,]*(?:\\.\\d+)?)(万|亿)");
+
+    /** 已按中文口径排版的时长（天/小时/分钟/秒），英文请求要换成 d/h/min/s */
+    private static final Pattern ZH_DURATION = Pattern.compile("(\\d+(?:\\.\\d+)?)(天|小时|分钟|秒)");
 
     /** 已按字面量长度降序的动态模板：长模板优先，避免短模板抢匹配 */
     private static final List<DynamicTemplate> DYNAMIC_TEMPLATES = loadDynamicTemplates();
@@ -161,7 +172,7 @@ public final class OverviewLocalizer {
             // 1. 静态文案：中文原文即键，精确命中直接返回
             String exact = RESOLVER.resolve(value, null, locale, value);
             if (!exact.equals(value)) {
-                return exact;
+                return localizeNumbers(exact, locale);
             }
             // 2. 动态文案：渲染值反向匹配中文模板，抽出参数后按请求语言重渲染
             for (DynamicTemplate item : DYNAMIC_TEMPLATES) {
@@ -171,13 +182,13 @@ public final class OverviewLocalizer {
                 }
                 Object[] args = new Object[matcher.groupCount()];
                 for (int i = 0; i < args.length; i++) {
-                    args[i] = exactText(matcher.group(i + 1), locale);
+                    args[i] = localizeNumbers(exactText(matcher.group(i + 1), locale), locale);
                 }
                 String rendered = RESOLVER.resolve(item.template(), args, locale, value);
                 // 未命中目标语言词条时 RESOLVER 返回兜底原文，不当成译文
-                return rendered.equals(value) ? value : rendered;
+                return localizeNumbers(rendered.equals(value) ? value : rendered, locale);
             }
-            return value;
+            return localizeNumbers(value, locale);
         } catch (RuntimeException ex) {
             // 词条里若出现未转义的 MessageFormat 元字符，不能让概览整体 500
             return value;
@@ -200,6 +211,86 @@ public final class OverviewLocalizer {
         } catch (RuntimeException ex) {
             return value;
         }
+    }
+
+    /**
+     * 把已按中文口径排版的数值串换成英文口径。
+     *
+     * <p>provider 在异步线程排好版后才进缓存，出口拿不到裸值，只能从「1.2万」「42秒」
+     * 这类文本反解单位再重排。只匹配数字紧邻单位的写法，「7 天」这种口径句里的数字
+     * 不会被误改。中文或未命中原样返回。</p>
+     *
+     * @param text   文案，可空
+     * @param locale 请求语言
+     * @return 英文请求下换成 K/M/B 与 s/min/h/d 的文本
+     */
+    private static String localizeNumbers(String text, Locale locale) {
+        if (text == null || text.isBlank() || !isEnglishLocale(locale)) {
+            return text;
+        }
+        String scaled = ZH_SCALE.matcher(text).replaceAll(match -> replaceScale(match, locale));
+        return ZH_DURATION.matcher(scaled).replaceAll(match -> replaceDuration(match, locale));
+    }
+
+    /**
+     * 万/亿数值换成 K/M。
+     *
+     * @param match  正则匹配
+     * @param locale 请求语言
+     * @return 替换文本；数值解析失败时返回原文
+     */
+    private static String replaceScale(MatchResult match, Locale locale) {
+        Double value = parseNumber(match.group(2));
+        if (value == null) {
+            return match.group(0);
+        }
+        double raw = "亿".equals(match.group(3)) ? value * 1e8 : value * 1e4;
+        return match.group(1) + Overviews.formatValue(OverviewFormat.COUNT, raw, locale);
+    }
+
+    /**
+     * 天/小时/分钟/秒换成 d/h/min/s。
+     *
+     * @param match  正则匹配
+     * @param locale 请求语言
+     * @return 替换文本；数值解析失败时返回原文
+     */
+    private static String replaceDuration(MatchResult match, Locale locale) {
+        Double value = parseNumber(match.group(1));
+        if (value == null) {
+            return match.group(0);
+        }
+        long seconds = switch (match.group(2)) {
+            case "天" -> Math.round(value * 86_400);
+            case "小时" -> Math.round(value * 3_600);
+            case "分钟" -> Math.round(value * 60);
+            default -> Math.round(value);
+        };
+        return Overviews.formatValue(OverviewFormat.DURATION, seconds, locale);
+    }
+
+    /**
+     * 解析已排版的数字（可能带千分位）。
+     *
+     * @param text 数字文本
+     * @return 数值；解析失败返回 {@code null}
+     */
+    private static Double parseNumber(String text) {
+        try {
+            return Double.valueOf(text.replace(",", ""));
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * 是否按英文排版（与 {@code Overviews} 内部判定同口径，不暴露公共 API）。
+     *
+     * @param locale 请求语言，可空
+     * @return 英文返回 {@code true}
+     */
+    private static boolean isEnglishLocale(Locale locale) {
+        return locale != null && "en".equalsIgnoreCase(locale.getLanguage());
     }
 
     /**

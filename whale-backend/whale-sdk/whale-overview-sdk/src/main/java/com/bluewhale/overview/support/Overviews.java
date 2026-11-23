@@ -49,6 +49,11 @@ public final class Overviews {
     /** 「万」的折算阈值 */
     private static final double WAN = 1e4;
 
+    /** 英文 K / M / B 的折算阈值 */
+    private static final double THOUSAND = 1e3;
+    private static final double MILLION = 1e6;
+    private static final double BILLION = 1e9;
+
     /** 一小时 / 一天 / 一分钟的秒数，供时长排版用 */
     private static final int SECONDS_PER_MINUTE = 60;
 
@@ -254,13 +259,28 @@ public final class Overviews {
      * @return 可直接显示的文本（不含单位）
      */
     public static String formatValue(OverviewFormat format, double value) {
+        return formatValue(format, value, null);
+    }
+
+    /**
+     * 按契约口径排版一个裸数值（指定语言）。
+     *
+     * <p>英文与中文只在<b>单位</b>上不同：中文按万/亿与秒/分钟/小时/天，
+     * 英文按 K/M/B 与 s/min/h/d；金额前缀 ¥ 与百分比乘 100 两种语言一致。</p>
+     *
+     * @param format 排版口径，{@code null} 视为计数
+     * @param value  裸数值
+     * @param locale 语言，{@code null} 或非英文按中文排版
+     * @return 可直接显示的文本（不含单位）
+     */
+    public static String formatValue(OverviewFormat format, double value, Locale locale) {
         OverviewFormat safe = format == null ? OverviewFormat.COUNT : format;
         return switch (safe) {
-            case MONEY -> money(value);
+            case MONEY -> money(value, locale);
             case PERCENT -> String.format(Locale.CHINA, "%.1f%%", value * 100);
-            case DURATION -> duration(value);
+            case DURATION -> duration(value, locale);
             case TEXT -> plain(value);
-            case COUNT -> scale(value);
+            case COUNT -> scale(value, locale);
         };
     }
 
@@ -274,13 +294,34 @@ public final class Overviews {
      * @return 可直接显示的文本；指标为空时返回 {@code —}
      */
     public static String formatKpi(OverviewKpi kpi) {
+        return formatKpi(kpi, null);
+    }
+
+    /**
+     * 按契约口径排版一个指标（指定语言）。
+     *
+     * @param kpi    指标，可空
+     * @param locale 语言，{@code null} 或非英文按中文排版
+     * @return 可直接显示的文本；指标为空时返回 {@code —}
+     */
+    public static String formatKpi(OverviewKpi kpi, Locale locale) {
         if (kpi == null) {
             return "—";
         }
-        String text = formatValue(kpi.format(), kpi.value());
+        String text = formatValue(kpi.format(), kpi.value(), locale);
         return kpi.format() == OverviewFormat.COUNT && kpi.unit() != null && !kpi.unit().isBlank()
                 ? text + kpi.unit()
                 : text;
+    }
+
+    /**
+     * 是否按英文排版。仅按语言判断，不用国家/地区，避免 en-CN 这类组合漏判。
+     *
+     * @param locale 语言，可空
+     * @return 英文返回 {@code true}
+     */
+    private static boolean isEnglish(Locale locale) {
+        return locale != null && "en".equalsIgnoreCase(locale.getLanguage());
     }
 
     /**
@@ -289,18 +330,31 @@ public final class Overviews {
      * @param value 金额
      * @return 文本
      */
-    private static String money(double value) {
-        return "¥" + scale(value);
+    private static String money(double value, Locale locale) {
+        return "¥" + scale(value, locale);
     }
 
     /**
-     * 计数排版：万 / 亿折算，其余千分位
+     * 计数排版：中文万 / 亿、英文 K / M / B 折算，其余千分位。
      *
-     * @param value 数值
+     * @param value  数值
+     * @param locale 语言
      * @return 文本
      */
-    private static String scale(double value) {
+    private static String scale(double value, Locale locale) {
         double abs = Math.abs(value);
+        if (isEnglish(locale)) {
+            if (abs >= BILLION) {
+                return String.format(Locale.US, "%.1fB", value / BILLION);
+            }
+            if (abs >= MILLION) {
+                return String.format(Locale.US, "%.1fM", value / MILLION);
+            }
+            if (abs >= THOUSAND) {
+                return String.format(Locale.US, "%.1fK", value / THOUSAND);
+            }
+            return String.format(Locale.US, "%,d", Math.round(value));
+        }
         if (abs >= YI) {
             return String.format(Locale.CHINA, "%.2f亿", value / YI);
         }
@@ -311,13 +365,26 @@ public final class Overviews {
     }
 
     /**
-     * 时长排版：天 / 小时 / 分钟 / 秒
+     * 时长排版：中文天 / 小时 / 分钟 / 秒，英文 d / h / min / s。
      *
      * @param seconds 秒数
+     * @param locale  语言
      * @return 文本
      */
-    private static String duration(double seconds) {
+    private static String duration(double seconds, Locale locale) {
         long safe = Math.max(0L, Math.round(seconds));
+        if (isEnglish(locale)) {
+            if (safe >= SECONDS_PER_DAY) {
+                return String.format(Locale.US, "%.1fd", (double) safe / SECONDS_PER_DAY);
+            }
+            if (safe >= SECONDS_PER_HOUR) {
+                return String.format(Locale.US, "%.1fh", (double) safe / SECONDS_PER_HOUR);
+            }
+            if (safe >= SECONDS_PER_MINUTE) {
+                return Math.round((double) safe / SECONDS_PER_MINUTE) + "min";
+            }
+            return safe + "s";
+        }
         if (safe >= SECONDS_PER_DAY) {
             return String.format(Locale.CHINA, "%.1f天", (double) safe / SECONDS_PER_DAY);
         }

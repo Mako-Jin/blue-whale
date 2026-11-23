@@ -30,18 +30,38 @@ const timeLabel = (ms: number): string => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-/** 千分位 + 万/亿折算 */
-const formatCount = (value: number): string => {
+/**
+ * 是否按英文口径排版。
+ *
+ * 前端当前还没有语言切换设施，调用方不传 locale 时一律中文；等 i18n 落地后由调用方
+ * 显式传入，别在这里读 navigator.language —— 浏览器语言不等于用户选的业务语言。
+ */
+const isEnglishLocale = (locale?: string): boolean => /^en\b/i.test(locale ?? '');
+
+/** 千分位 + 中文万/亿、英文 K/M/B 折算 */
+const formatCount = (value: number, locale?: string): string => {
   const n = Number(value);
+  if (isEnglishLocale(locale)) {
+    if (Math.abs(n) >= 1e9) return `${(n / 1e9).toFixed(1)}B`;
+    if (Math.abs(n) >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+    if (Math.abs(n) >= 1e3) return `${(n / 1e3).toFixed(1)}K`;
+    return n.toLocaleString('en-US');
+  }
   if (Math.abs(n) >= 1e8) return `${(n / 1e8).toFixed(2)}亿`;
   if (Math.abs(n) >= 1e4) return `${(n / 1e4).toFixed(1)}万`;
   return n.toLocaleString('zh-CN');
 };
 
-/** 金额：￥ + 万/亿折算 */
-const formatMoney = (value: number): string => {
+/** 金额：¥ 前缀两种语言一致，折算口径随 locale（小额仍取整，与中文旧行为一致） */
+const formatMoney = (value: number, locale?: string): string => {
   const n = Number(value);
   const abs = Math.abs(n);
+  if (isEnglishLocale(locale)) {
+    if (abs >= 1e9) return `¥${(n / 1e9).toFixed(1)}B`;
+    if (abs >= 1e6) return `¥${(n / 1e6).toFixed(1)}M`;
+    if (abs >= 1e3) return `¥${(n / 1e3).toFixed(1)}K`;
+    return `¥${Math.round(n).toLocaleString('en-US')}`;
+  }
   if (abs >= 1e8) return `¥${(n / 1e8).toFixed(2)}亿`;
   if (abs >= 1e4) return `¥${(n / 1e4).toFixed(1)}万`;
   return `¥${Math.round(n).toLocaleString('zh-CN')}`;
@@ -55,37 +75,48 @@ const formatMoney = (value: number): string => {
  */
 const formatPercent = (ratio: number): string => `${(Number(ratio) * 100).toFixed(1)}%`;
 
-/** 时长：秒 → 可读文本 */
-const formatDuration = (seconds: number): string => {
+/** 时长：秒 → 可读文本（中文天/小时/分钟/秒，英文 d/h/min/s） */
+const formatDuration = (seconds: number, locale?: string): string => {
   const s = Math.max(0, Math.round(Number(seconds)));
+  if (isEnglishLocale(locale)) {
+    if (s >= 86400) return `${(s / 86400).toFixed(1)}d`;
+    if (s >= 3600) return `${(s / 3600).toFixed(1)}h`;
+    if (s >= 60) return `${Math.round(s / 60)}min`;
+    return `${s}s`;
+  }
   if (s >= 86400) return `${(s / 86400).toFixed(1)}天`;
   if (s >= 3600) return `${(s / 3600).toFixed(1)}小时`;
   if (s >= 60) return `${Math.round(s / 60)}分钟`;
   return `${s}秒`;
 };
 
-/** 按契约的 format 排版一个裸数值（屏风页的表格与图表也用它，保证全城一套口径） */
-export function formatValue(format: OverviewFormat, value: number): string {
+/**
+ * 按契约的 format 排版一个裸数值（屏风页的表格与图表也用它，保证全城一套口径）。
+ *
+ * locale 不传时保持中文旧行为；传入英文时与服务端 Overviews.formatValue(format,value,locale)
+ * 逐条对齐：中文万/亿 ↔ 英文 K/M/B，中文时长单位 ↔ 英文 d/h/min/s，¥ 与 % 不变。
+ */
+export function formatValue(format: OverviewFormat, value: number, locale?: string): string {
   const n = num(value);
   switch (format) {
     case 'money':
-      return formatMoney(n);
+      return formatMoney(n, locale);
     case 'percent':
       return formatPercent(n);
     case 'duration':
-      return formatDuration(n);
+      return formatDuration(n, locale);
     case 'text':
       return String(n);
     case 'count':
     default:
-      return formatCount(n);
+      return formatCount(n, locale);
   }
 }
 
 /** 按契约的 format 排版一个数值 */
-export function formatKpiValue(kpi: OverviewKpi): string {
+export function formatKpiValue(kpi: OverviewKpi, locale?: string): string {
   const value = num(kpi.value);
-  const text = formatValue(kpi.format, value);
+  const text = formatValue(kpi.format, value, locale);
   // 只有计数类追加单位（「件」「人」）；money/percent 已自带符号，再拼会出现 ￥12万 元
   return kpi.format === 'count' ? `${text}${kpi.unit ?? ''}` : text;
 }

@@ -175,4 +175,35 @@ class OverviewLocalizerTest {
                 .isEqualTo("4 work items are overdue and still open; scheduling must intervene");
         assertThat(source.alerts().get(0).text()).isEqualTo("有 4 件工作项拖过期限仍未完成，调度要介入");
     }
+
+    @Test
+    @DisplayName("已排版的中文数值串在英文出口换算成 K/M 与 s/min/h/d")
+    void shouldLocalizeFormattedNumbers() {
+        assertThat(OverviewLocalizer.text("1.2万", Locale.US)).isEqualTo("12.0K");
+        assertThat(OverviewLocalizer.text("1.23亿", Locale.US)).isEqualTo("123.0M");
+        assertThat(OverviewLocalizer.text("¥8.6万", Locale.US)).isEqualTo("¥86.0K");
+        assertThat(OverviewLocalizer.text("42秒", Locale.US)).isEqualTo("42s");
+        assertThat(OverviewLocalizer.text("5分钟", Locale.US)).isEqualTo("5min");
+        assertThat(OverviewLocalizer.text("2.0小时", Locale.US)).isEqualTo("2.0h");
+        assertThat(OverviewLocalizer.text("2.0天", Locale.US)).isEqualTo("2.0d");
+        // 中文请求与无上下文都不换算
+        assertThat(OverviewLocalizer.text("1.2万", Locale.SIMPLIFIED_CHINESE)).isEqualTo("1.2万");
+        assertThat(OverviewLocalizer.text("1.2万", null)).isEqualTo("1.2万");
+    }
+
+    @Test
+    @DisplayName("口径句里带空格的数字不被误当成已排版数值")
+    void shouldNotTouchSpacedNumbersInProse() {
+        assertThat(OverviewLocalizer.text("超过 24 小时未支付，回调可能丢失", Locale.US))
+                .isEqualTo("超过 24 小时未支付，回调可能丢失");
+        assertThat(OverviewLocalizer.text("3 笔支付单超过 24 小时未支付，回调可能丢失", Locale.US))
+                .isEqualTo("3 payment orders unpaid for over 24 hours; callbacks may be lost");
+    }
+
+    @Test
+    @DisplayName("动态模板抽出的已排版数值参数按英文口径重排")
+    void shouldLocalizeFormattedNumberInDynamicText() {
+        assertThat(OverviewLocalizer.text("按加权管道测算，本月目标还差 ¥8.6万", Locale.US))
+                .isEqualTo("Weighted pipeline shows a gap of ¥86.0K to the target for this month");
+    }
 }

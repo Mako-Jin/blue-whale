@@ -6,6 +6,8 @@ import com.bluewhale.overview.support.Overviews;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Locale;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -62,6 +64,37 @@ class OverviewFormatTest {
     }
 
     @Test
+    @DisplayName("英文计数：K / M / B 折算，与前端 overview.ts 英文分支逐条对齐")
+    void shouldFormatCountInEnglish() {
+        assertThat(Overviews.formatValue(OverviewFormat.COUNT, 999, Locale.US)).isEqualTo("999");
+        assertThat(Overviews.formatValue(OverviewFormat.COUNT, 1234, Locale.US)).isEqualTo("1.2K");
+        assertThat(Overviews.formatValue(OverviewFormat.COUNT, 12_345, Locale.US)).isEqualTo("12.3K");
+        assertThat(Overviews.formatValue(OverviewFormat.COUNT, 123_456_789, Locale.US)).isEqualTo("123.5M");
+        assertThat(Overviews.formatValue(OverviewFormat.COUNT, 2_500_000_000d, Locale.US)).isEqualTo("2.5B");
+    }
+
+    @Test
+    @DisplayName("英文金额与时长：¥ 前缀保留，单位换 s/min/h/d")
+    void shouldFormatMoneyAndDurationInEnglish() {
+        assertThat(Overviews.formatValue(OverviewFormat.MONEY, 860, Locale.US)).isEqualTo("¥860");
+        assertThat(Overviews.formatValue(OverviewFormat.MONEY, 86_400, Locale.US)).isEqualTo("¥86.4K");
+        assertThat(Overviews.formatValue(OverviewFormat.MONEY, 250_000_000, Locale.US)).isEqualTo("¥250.0M");
+        assertThat(Overviews.formatValue(OverviewFormat.DURATION, 42, Locale.US)).isEqualTo("42s");
+        assertThat(Overviews.formatValue(OverviewFormat.DURATION, 300, Locale.US)).isEqualTo("5min");
+        assertThat(Overviews.formatValue(OverviewFormat.DURATION, 7_200, Locale.US)).isEqualTo("2.0h");
+        assertThat(Overviews.formatValue(OverviewFormat.DURATION, 172_800, Locale.US)).isEqualTo("2.0d");
+    }
+
+    @Test
+    @DisplayName("百分比两种语言同口径；旧两参签名保持中文不变")
+    void shouldKeepPercentAndLegacySignature() {
+        assertThat(Overviews.formatValue(OverviewFormat.PERCENT, 0.82, Locale.US)).isEqualTo("82.0%");
+        assertThat(Overviews.formatValue(OverviewFormat.PERCENT, 0.008, Locale.US)).isEqualTo("0.8%");
+        assertThat(Overviews.formatValue(OverviewFormat.COUNT, 12_345)).isEqualTo("1.2万");
+        assertThat(Overviews.formatValue(OverviewFormat.DURATION, 300)).isEqualTo("5分钟");
+    }
+
+    @Test
     @DisplayName("formatKpi：只有计数类追加单位（金额再拼单位会变成 ￥12万元）")
     void shouldAppendUnitOnlyForCount() {
         OverviewKpi orders = new OverviewKpi("orders", "订单", 88, OverviewFormat.COUNT, "件", null, null, null);
@@ -70,5 +103,8 @@ class OverviewFormatTest {
         assertThat(Overviews.formatKpi(orders)).isEqualTo("88件");
         assertThat(Overviews.formatKpi(revenue)).isEqualTo("¥8.8万");
         assertThat(Overviews.formatKpi(null)).isEqualTo("—");
+        // 单位字段由出口本地化，formatKpi 只负责数值口径
+        assertThat(Overviews.formatKpi(orders, Locale.US)).isEqualTo("88件");
+        assertThat(Overviews.formatKpi(revenue, Locale.US)).isEqualTo("¥88.0K");
     }
 }
