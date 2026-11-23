@@ -6,10 +6,17 @@
 //
 // HUD 覆盖层的 DOM 与事件由 world/city.ts 托管；本组件只负责结构与生命周期：
 // 挂载时 createWorld(host)，卸载时 dispose（three 场景 / 事件 / raf 全量回收）。
+//
+// 文案口径：静态标签走 city-terms 的 ct()（中文原文即键），随语言切换重渲染；
+// **随状态变化的四块牌子（天象 / 时节 / 时辰 / 声音）与两条交互提示条留空**，
+// 由 city.ts 填——React 若持有它们的 JSX 文案，语言切换重渲染会把
+// "天象：雨"刷回 JSX 里的"天象：晴"，这是最难查的一类回退。
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createWorld } from './world/city';
-import { getUiLanguage, languageButtonText } from './world/uiLang';
+import { ct } from './world/city-terms';
+import { getUiLanguage, languageButtonText, subscribeUiLanguage } from './world/uiLang';
+import type { WorldLanguage } from './world/uiLang';
 
 /** 基座经 qiankun props 注入的能力（缺省时按独立站点运行） */
 export interface AppProps {
@@ -26,6 +33,11 @@ export default function App({ getToken, getPermissions }: AppProps) {
   tokenRef.current = getToken;
   const permRef = useRef(getPermissions);
   permRef.current = getPermissions;
+
+  /* 静态 HUD 文案跟着语言走：订阅共享偏好后重渲染一次，ct() 读的是同一份偏好，
+     所以不需要把整张词表搬进 React state——切语言只是"重算一遍标签"。 */
+  const [language, setLanguage] = useState<WorldLanguage>(getUiLanguage);
+  useEffect(() => subscribeUiLanguage((next) => setLanguage(next)), []);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -67,17 +79,16 @@ export default function App({ getToken, getPermissions }: AppProps) {
         <div className="bww-brand">
           <div className="bww-seal">鲸</div>
           <div>
-            <h1>蓝鲸城</h1>
+            <h1>{ct('蓝鲸城')}</h1>
             <p>BlueWhale City · Digital Realm</p>
           </div>
         </div>
         <div className="bww-meta">
+          {/* 时间 / 日期 / 在线人数由 city.ts 的 updateHUD 每帧重写 */}
           <div id="bww-hud-time">—</div>
           <div id="bww-hud-date">—</div>
-          <div id="bww-hud-online" className="bww-hint">
-            同屏 — 人
-          </div>
-          <div className="bww-hint">皇城 · 内城 · 外城 · 八方宫署</div>
+          <div id="bww-hud-online" className="bww-hint" />
+          <div className="bww-hint">{ct('皇城 · 内城 · 外城 · 八方宫署')}</div>
           <button
             data-action="lang"
             className="bww-lang"
@@ -85,28 +96,29 @@ export default function App({ getToken, getPermissions }: AppProps) {
             title="中 / EN"
             aria-label="中 / EN"
           >
-            {languageButtonText(getUiLanguage())}
+            {languageButtonText(language)}
           </button>
         </div>
       </header>
 
       <div className="bww-map-panel" id="bww-map-panel">
         <div className="bww-map-head">
-          <span>城 图</span>
+          <span>{ct('城图')}</span>
           <i>BLUEWHALE CITY</i>
         </div>
         <canvas className="bww-minimap" id="bww-minimap" width="180" height="180" />
         <div className="bww-map-legend">
           <span>
-            <i className="lg-player" />你
+            <i className="lg-player" />
+            {ct('你')}
           </span>
           <span>
             <i className="lg-npc" />
-            城民
+            {ct('城民')}
           </span>
           <span>
             <i className="lg-peer" />
-            在线
+            {ct('在线')}
           </span>
         </div>
       </div>
@@ -115,7 +127,7 @@ export default function App({ getToken, getPermissions }: AppProps) {
       <div className="bww-quest" id="bww-quest" />
 
       <div className="bww-pet-bubble" id="bww-pet-bubble">
-        <div className="bww-who">小鲸宝</div>
+        <div className="bww-who">{ct('小鲸宝')}</div>
         <div className="bww-bubble-body" id="bww-pet-text">
           ……
         </div>
@@ -124,62 +136,54 @@ export default function App({ getToken, getPermissions }: AppProps) {
       {/* 导览进度条：只在导览中显示，写清第几站、下一站叫什么、怎么退出 */}
       <div className="bww-guide" id="bww-guide" />
 
-      <div className="bww-portal-hint" id="bww-portal-hint">
-        按 <b>E</b> 打开传送门
-      </div>
+      {/* 两条交互提示条留空：文案随"最近的是屏风 / 传送门 / 城门楼"变，由 city.ts 填 */}
+      <div className="bww-portal-hint" id="bww-portal-hint" />
 
-      <div className="bww-talk-hint" id="bww-talk-hint">
-        按 <b>F</b> 交谈
-      </div>
+      <div className="bww-talk-hint" id="bww-talk-hint" />
 
       <div className="bww-help">
         <div>
           <kbd>W</kbd>
           <kbd>A</kbd>
           <kbd>S</kbd>
-          <kbd>D</kbd> 行走&ensp;<kbd>Shift</kbd> 疾行&ensp;<kbd>右键</kbd> 点地自动寻路&ensp;
-          <kbd>Esc</kbd> 停步
+          <kbd>D</kbd> {ct('行走')}&ensp;<kbd>Shift</kbd> {ct('疾行')}&ensp;
+          <kbd>{ct('右键')}</kbd> {ct('点地自动寻路')}&ensp;<kbd>Esc</kbd> {ct('停步')}
         </div>
         <div>
-          拖拽 转视角&ensp;滚轮 远近&ensp;<kbd>E</kbd> 传送&ensp;<kbd>F</kbd> 交谈&ensp;<kbd>T</kbd>{' '}
-          问小鲸宝&ensp;<kbd>G</kbd> 导览&ensp;<kbd>Q</kbd> 喊话&ensp;<kbd>N</kbd> 静音&ensp;
-          <kbd>C</kbd> 形象&ensp;<kbd>M</kbd> 城图&ensp;<kbd>V</kbd> 数据厅&ensp;<kbd>R</kbd> 复位
+          {ct('拖拽')} {ct('转视角')}&ensp;{ct('滚轮')} {ct('远近')}&ensp;<kbd>E</kbd>{' '}
+          {ct('传送')}&ensp;<kbd>F</kbd> {ct('交谈')}&ensp;<kbd>T</kbd> {ct('问小鲸宝')}&ensp;
+          <kbd>G</kbd> {ct('导览')}&ensp;<kbd>Q</kbd> {ct('喊话')}&ensp;<kbd>N</kbd>{' '}
+          {ct('静音')}&ensp;<kbd>C</kbd> {ct('形象')}&ensp;<kbd>M</kbd> {ct('城图')}&ensp;
+          <kbd>V</kbd> {ct('数据厅')}&ensp;<kbd>R</kbd> {ct('复位')}
         </div>
       </div>
 
       <div className="bww-toolbar">
         <button data-action="char" type="button">
-          录名入城 · C
+          {ct('录名入城 · C')}
         </button>
         <button data-action="say" type="button">
-          同城喊话 · Q
+          {ct('同城喊话 · Q')}
         </button>
         <button data-action="pet" type="button">
-          问小鲸宝 · T
+          {ct('问小鲸宝 · T')}
         </button>
         <button data-action="guide" type="button">
-          带路导览 · G
+          {ct('带路导览 · G')}
         </button>
         <button data-action="map" type="button">
-          城图显隐 · M
+          {ct('城图显隐 · M')}
         </button>
-        <button data-action="weather" type="button">
-          天象：晴
-        </button>
-        <button data-action="season" type="button">
-          时节：秋
-        </button>
-        <button data-action="speed" type="button">
-          时辰：常速
-        </button>
+        {/* 四块状态牌子留空：由 city.ts 的 refreshToolbarLabels() 按当前状态与语言填 */}
+        <button data-action="weather" type="button" />
+        <button data-action="season" type="button" />
+        <button data-action="speed" type="button" />
         <button data-action="portal" type="button">
-          传送门 · E
+          {ct('传送门 · E')}
         </button>
-        <button data-action="sound" type="button">
-          声：开
-        </button>
+        <button data-action="sound" type="button" />
         <button data-action="reset" type="button">
-          视角复位 · R
+          {ct('视角复位 · R')}
         </button>
       </div>
 
@@ -192,11 +196,11 @@ export default function App({ getToken, getPermissions }: AppProps) {
       <div className="bww-portal-panel" id="bww-portal-panel">
         <div className="bww-panel-inner">
           <div className="bww-panel-head">
-            <h2>传 送 门</h2>
+            <h2>{ct('传送门')}</h2>
             <span>PORTAL NETWORK</span>
           </div>
           <div className="bww-panel-sub">
-            点卡片城内瞬移 · 点「进入」前往对应 2D 宫殿 · 也可按数字键 1–9
+            {ct('点卡片城内瞬移 · 点「进入」前往对应 2D 宫殿 · 也可按数字键 1–9')}
           </div>
           <div className="bww-portal-list" id="bww-portal-list" />
         </div>
@@ -211,7 +215,7 @@ export default function App({ getToken, getPermissions }: AppProps) {
 
       <div className="bww-loading" id="bww-loading">
         <div className="bww-load-inner">
-          <div className="bww-load-title">蓝鲸城</div>
+          <div className="bww-load-title">{ct('蓝鲸城')}</div>
           <div className="bww-load-sub">BlueWhale City</div>
           <div className="bww-load-line" />
         </div>

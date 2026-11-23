@@ -75,6 +75,13 @@ export interface ScreenSpec {
   enterDistance?: number;
   /** 内容挂载：拿到内容区元素，返回清理函数 */
   mount?: (body: HTMLElement) => void | (() => void);
+  /**
+   * 内容区文案重绘：语言切换时调用一次（业务页由 screenpage 自己重绘，不用它）。
+   *
+   * <p>只给"正文是静态说明文字"的屏风（如入城须知）用——这类屏风没有数据层，
+   * 关掉重开才能换语言，等于让玩家重走一遍。</p>
+   */
+  relabelBody?: (body: HTMLElement) => void;
 }
 
 /** 业务层拿到的屏风句柄 */
@@ -115,6 +122,13 @@ export interface ScreenLayerOptions {
   getFollowPose: () => { position: THREE.Vector3; target: THREE.Vector3 };
   /** 屏风内容滚动/输入时回调，供主循环暂停行走 */
   onDomFocus?: (focused: boolean) => void;
+  /**
+   * 题头文案解析：把 spec 里的原文按当前语言渲染。
+   *
+   * <p>屏风题头是 `殿名 · 页名` 的拼接串，语言切换后必须整块重绘。
+   * 这里只给"原文进、译文出"的纯函数，屏风层不认识 i18n，也不持有原文副本之外的状态。</p>
+   */
+  resolveLabel?: (text: string) => string;
 }
 
 export interface ScreenLayerHandle {
@@ -130,6 +144,15 @@ export interface ScreenLayerHandle {
   updateCamera: (dt: number) => void;
   /** 当前已进入的屏风 id */
   engagedId: () => string | null;
+  /**
+   * 换一套题头解析函数并就地重绘所有屏风的题头。
+   *
+   * <p>语言切换只能改文案，不能重建屏风：CSS3DRenderer 的 transform 缓存在
+   * 退出贴脸态时是坏的（老坑），重建还意味着 30 路概览要重新鉴权。</p>
+   *
+   * @param resolve 原文 → 当前语言的纯函数
+   */
+  relabelTitles: (resolve: (text: string) => string) => void;
   /**
    * 找出离给定位置最近、且在半径内的可进入屏风。
    * 主循环每帧调它，用来决定"要不要显示按 E 进入的提示"。
@@ -180,12 +203,21 @@ class Screen {
   private readonly worldFacing: number;
   private readonly spec: ScreenSpec;
 
+  /** 题头原文（spec 给的或后改的），语言切换时按它重绘 */
+  private titleZh: string;
+  private subZh: string;
+  /** 题头解析函数：原文进、当前语言的文案出 */
+  private resolveLabel: (text: string) => string;
+
   /** 是否已被搬到平面化层（编辑态/贴脸态） */
   planarized = false;
 
-  constructor(spec: ScreenSpec) {
+  constructor(spec: ScreenSpec, resolveLabel: (text: string) => string = (text) => text) {
     this.spec = spec;
     this.id = spec.id;
+    this.titleZh = spec.title ?? '';
+    this.subZh = spec.subtitle ?? '';
+    this.resolveLabel = resolveLabel;
     const size = SCREEN_SIZES[spec.size ?? 'medium'];
     this.worldPosition = new THREE.Vector3(...spec.position);
     this.worldFacing = spec.facing ?? 0;
@@ -215,10 +247,10 @@ class Screen {
     head.className = 'bws-head';
     const titleEl = document.createElement('span');
     titleEl.className = 'bws-title';
-    titleEl.textContent = spec.title ?? '';
+    titleEl.textContent = this.resolveLabel(this.titleZh);
     const subEl = document.createElement('i');
     subEl.className = 'bws-sub';
-    subEl.textContent = spec.subtitle ?? '';
+    subEl.textContent = this.resolveLabel(this.subZh);
     const lamp = document.createElement('span');
     lamp.className = 'bws-lamp';
     lamp.dataset.tone = spec.tone ?? 'idle';
@@ -306,10 +338,28 @@ class Screen {
   }
 
   setTitle(title: string, subtitle?: string): void {
-    this.titleEl.textContent = title;
+    this.titleZh = title;
     if (subtitle !== undefined) {
-      this.subEl.textContent = subtitle;
+      this.subZh = subtitle;
     }
+    this.paintTitle();
+  }
+
+  /**
+   * 换一套题头解析函数并就地重绘。
+   *
+   * @param resolve 原文 → 当前语言的纯函数
+   */
+  setLabelResolver(resolve: (text: string) => string): void {
+    this.resolveLabel = resolve;
+    this.paintTitle();
+  }
+
+  /** 按当前解析函数把题头原文画上去 */
+  private paintTitle(): void {
+    this.titleEl.textContent = this.resolveLabel(this.titleZh);
+    this.subEl.textContent = this.resolveLabel(this.subZh);
+    this.spec.relabelBody?.(this.body);
   }
 
   /** 进入前的业务校验：无权限时只远观 */
@@ -394,6 +444,8 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   occluderRoot.appendChild(occluder.domElement);
 
   const screens = new Map<string, Screen>();
+  /** 题头解析函数（语言切换时整体换掉，新加的屏风也用它） */
+  let resolveLabel: (text: string) => string = options.resolveLabel ?? ((text) => text);
   /** 进入屏风时压暗背景的遮罩：在过场一开始就淡入，比"到了才暗"自然 */
   const dimEl = document.getElementById('bww-screen-dim');
   /**
@@ -670,7 +722,7 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   }
 
   function add(spec: ScreenSpec): ScreenHandle {
-    const screen = new Screen(spec);
+    const screen = new Screen(spec, resolveLabel);
     screens.set(spec.id, screen);
     css3dScene.add(screen.object);
     screen.resetFoot();
@@ -680,6 +732,18 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     clickHandlers.set(spec.id, clickHandler);
 
     return makeHandle(screen);
+  }
+
+  /**
+   * 换一套题头解析函数并就地重绘所有屏风。
+   *
+   * @param resolve 原文 → 当前语言的纯函数
+   */
+  function relabelTitles(resolve: (text: string) => string): void {
+    resolveLabel = resolve;
+    for (const screen of screens.values()) {
+      screen.setLabelResolver(resolve);
+    }
   }
 
   function setOccluders(objects: THREE.Object3D[]): void {
@@ -752,6 +816,7 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
       applyTransition(performance.now());
     },
     engagedId: () => engaged,
+    relabelTitles,
     nearest: (x, z, radius) => {
       let best: Screen | null = null;
       let bestDist = radius;

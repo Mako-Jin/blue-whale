@@ -1,0 +1,175 @@
+// 城名与城内文案词表单测：钉死中文原样、英文查表、拼接串逐段解析、殿名按 nodeKey 取。
+// 词表完整性（覆盖全部节点、无空译文、译文无中文、模板占位符两侧一致）也在这里兜一层。
+
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { UI_LANG_STORAGE_KEY } from '@bluewhale/whale-auth';
+import rawCityLayout from './city-layout.json';
+import {
+  CITY_NODE_LABELS,
+  CITY_TEMPLATES,
+  CITY_TERMS,
+  cityName,
+  citySub,
+  ct,
+  ctf,
+  guideLine,
+} from './city-terms';
+
+type Listener = (event: Event) => void;
+
+/** 只桩掉语言偏好读取所需的两个宿主对象（词条本身是纯函数） */
+function stubLanguage(stored: string | null) {
+  const store = new Map<string, string>();
+  if (stored) {
+    store.set(UI_LANG_STORAGE_KEY, stored);
+  }
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+  });
+
+  const listeners = new Map<string, Set<Listener>>();
+  vi.stubGlobal('window', {
+    addEventListener: (type: string, listener: Listener) => {
+      if (!listeners.has(type)) {
+        listeners.set(type, new Set());
+      }
+      listeners.get(type)!.add(listener);
+    },
+    removeEventListener: (type: string, listener: Listener) => {
+      listeners.get(type)?.delete(listener);
+    },
+    dispatchEvent: (event: Event) => {
+      listeners.get(event.type)?.forEach((listener) => listener(event));
+      return true;
+    },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('ct', () => {
+  it('中文界面原样返回，即使词表里有译文', () => {
+    stubLanguage(null);
+    expect(ct('声：静')).toBe('声：静');
+    expect(ct('户部 · 采购台账')).toBe('户部 · 采购台账');
+  });
+
+  it('英文界面固定词查表', () => {
+    stubLanguage('en-US');
+    expect(ct('声：静')).toBe('Muted');
+    expect(ct('雾')).toBe('Fog');
+    expect(ct('午')).toBe('Wu');
+  });
+
+  it('拼接串逐段解析：殿名走城名表、页名走屏风页词表', () => {
+    stubLanguage('en-US');
+    expect(ct('户部 · 采购台账')).toBe('Ministry of Revenue · Purchase ledger');
+    expect(ct('数枢殿 · 总控')).toBe('Hall of the Pivot · Command center');
+  });
+
+  it('历史写法（工部坊）与布局名（工部）解析到同一个英文名', () => {
+    stubLanguage('en-US');
+    expect(ct('工部')).toBe('Ministry of Works');
+    expect(ct('工部坊 · 生产工单')).toBe('Ministry of Works · Production order');
+  });
+
+  it('未收录文案回落中文原文，不返回空串', () => {
+    stubLanguage('en-US');
+    expect(ct('这条文案故意没有词条')).toBe('这条文案故意没有词条');
+    expect(ct('')).toBe('');
+  });
+});
+
+describe('ctf', () => {
+  it('英文界面整句换模板并填充占位符', () => {
+    stubLanguage('en-US');
+    expect(ctf('导览 {step}/{total}', { step: 2, total: 9 })).toBe('Tour 2/9');
+    expect(ctf('已传送至 · {name}', { name: 'Ministry of Revenue' })).toBe(
+      'Teleported to · Ministry of Revenue',
+    );
+  });
+
+  it('中文界面直接用原文模板，行为与加 i18n 之前一致', () => {
+    stubLanguage(null);
+    expect(ctf('导览 {step}/{total}', { step: 2, total: 9 })).toBe('导览 2/9');
+  });
+
+  it('占位符缺值时填空串，不把 undefined 印到屏上', () => {
+    stubLanguage('en-US');
+    expect(ctf('下一站 · {name}', {})).toBe('Next · ');
+  });
+});
+
+describe('cityName / citySub', () => {
+  it('中文界面返回布局里的中文名', () => {
+    stubLanguage(null);
+    expect(cityName('hubu-hall', '户部')).toBe('户部');
+    expect(citySub('hubu-hall', 'ERP · 企业资源')).toBe('ERP · 企业资源');
+  });
+
+  it('英文界面按 nodeKey 取英文名，不依赖中文名', () => {
+    stubLanguage('en-US');
+    expect(cityName('hubu-hall', '户部')).toBe('Ministry of Revenue');
+    expect(citySub('hubu-hall', 'ERP · 企业资源')).toBe('ERP · Enterprise resources');
+  });
+
+  it('未登记的节点回落原文，不显示 nodeKey', () => {
+    stubLanguage('en-US');
+    expect(cityName('nope-hall', '未知殿')).toBe('未知殿');
+  });
+});
+
+describe('guideLine', () => {
+  it('收录的殿给英文讲解词', () => {
+    stubLanguage('en-US');
+    expect(guideLine('hubu-hall', '这里是户部……', 'Ministry of Revenue', 'ERP')).toContain(
+      'Ministry of Revenue',
+    );
+  });
+
+  it('未收录的殿用英文句式现拼，不把中文塞进英文句子', () => {
+    stubLanguage('en-US');
+    const line = guideLine('wenku-stage', '这里是文库……', 'Archive Vault', 'ARCHIVE · Archival');
+    expect(line).toBe('This is the Archive Vault, in charge of Archival.');
+  });
+
+  it('中文界面原样返回中文讲解词', () => {
+    stubLanguage(null);
+    expect(guideLine('hubu-hall', '这里是户部……', '户部', 'ERP')).toBe('这里是户部……');
+  });
+});
+
+describe('词表自身', () => {
+  it('city-layout.json 的每个节点都有英文名与副题', () => {
+    const data = rawCityLayout as unknown as { buildings: Array<{ nodeKey: string }> };
+    const missing = data.buildings
+      .map((node) => node.nodeKey)
+      .filter((key) => !CITY_NODE_LABELS[key]);
+    expect(missing).toEqual([]);
+  });
+
+  it('没有空译文、英文译文里不含中文', () => {
+    const cjk = /[\u4e00-\u9fff]/;
+    for (const [key, label] of Object.entries(CITY_NODE_LABELS)) {
+      expect(label.name.trim(), key).not.toBe('');
+      expect(label.sub.trim(), key).not.toBe('');
+      expect(cjk.test(label.name), `${key} -> ${label.name}`).toBe(false);
+      expect(cjk.test(label.sub), `${key} -> ${label.sub}`).toBe(false);
+    }
+    for (const [zh, en] of Object.entries(CITY_TERMS)) {
+      expect(en.trim(), zh).not.toBe('');
+      expect(cjk.test(en), `${zh} -> ${en}`).toBe(false);
+    }
+  });
+
+  it('模板的占位符两侧一致，避免英文漏参数', () => {
+    for (const [zh, en] of Object.entries(CITY_TEMPLATES)) {
+      const slots = (text: string) => (text.match(/\{(\w+)\}/g) ?? []).sort();
+      expect(slots(en), `${zh} -> ${en}`).toEqual(slots(zh));
+    }
+  });
+});

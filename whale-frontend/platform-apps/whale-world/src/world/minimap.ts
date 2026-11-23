@@ -16,6 +16,7 @@
 
 import { CITY_GEOMETRY } from './layout';
 import { LANDMARK_GATES, WALL_OPENINGS } from './landmarks';
+import { ct } from './city-terms';
 
 export interface MinimapState {
   player: { x: number; z: number; yaw: number };
@@ -28,6 +29,8 @@ export interface MinimapState {
 export interface MinimapHandle {
   render: (state: MinimapState) => void;
   resize: () => void;
+  /** 重绘静态底图（语言切换后指北字要从「北」变「N」） */
+  redraw: () => void;
   /** 派生尺度快照（e2e 断言"城图尺度 = 布局数据"，不必去读画布像素） */
   geometry: () => MinimapGeometry;
   dispose: () => void;
@@ -149,7 +152,7 @@ export function createMinimap(canvas: HTMLCanvasElement): MinimapHandle {
     bctx.fill();
     bctx.font = '10px "Songti SC", "SimSun", serif';
     bctx.textAlign = 'left';
-    bctx.fillText('北', 15, 12);
+    bctx.fillText(ct('北'), 15, 12);
 
     // 边框
     bctx.strokeStyle = 'rgba(216, 180, 90, 0.28)';
@@ -238,6 +241,7 @@ export function createMinimap(canvas: HTMLCanvasElement): MinimapHandle {
       ctx.restore();
     },
     resize,
+    redraw: drawBase,
     geometry: () => ({
       half: HALF,
       outer: OUTER,

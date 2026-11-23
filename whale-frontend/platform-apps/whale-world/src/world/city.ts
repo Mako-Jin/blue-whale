@@ -36,6 +36,7 @@ import { mountSayPanel } from './saypanel';
 import { createWorldAudio } from './audio';
 import type { GroundKind } from './audio';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
+import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
@@ -324,6 +325,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       position: followPos.clone(),
       target: followTarget.clone(),
     }),
+    // 屏风题头是「殿名 · 页名」的拼接串，语言切换只重绘题头、不重建场景
+    resolveLabel: ct,
   });
 
   const hemi = new THREE.HemisphereLight(0x9fc7ff, 0x2c2a20, 0.2);
@@ -1590,6 +1593,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const p = createPortal(MAIN_PORTAL.x, MAIN_PORTAL.z, MAIN_PORTAL.color, 0);
     scene.add(p.group);
     portals.push({
+      nodeKey: MAIN_PORTAL.nodeKey,
       name: MAIN_PORTAL.name,
       sub: MAIN_PORTAL.sub,
       x: MAIN_PORTAL.x,
@@ -1605,6 +1609,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const p = createPortal(pal.portal.x, pal.portal.z, pal.portal.color, pal.yaw);
     scene.add(p.group);
     portals.push({
+      nodeKey: pal.nodeKey,
       name: pal.name,
       sub: pal.sub,
       x: pal.portal.x,
@@ -2180,12 +2185,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   function toggleSound(): void {
     const muted = audio.toggleMuted();
     showToast(
-      muted ? '城中已静音' : '城中已开声',
-      muted ? '按 N 或点「声」恢复' : '钟声 · 雨声 · 脚步声',
+      ct(muted ? '城中已静音' : '城中已开声'),
+      ct(muted ? '按 N 或点「声」恢复' : '钟声 · 雨声 · 脚步声'),
     );
-    uiRoot.querySelectorAll('[data-action="sound"]').forEach((b) => {
-      b.textContent = muted ? '声：静' : '声：开';
-    });
+    refreshToolbarLabels();
   }
 
   /* ---- 同城喊话：气泡层（面板要等频道建好才能发送，放在 channel 之后） ---- */
@@ -2213,7 +2216,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           if (sent) {
             audio.speak();
           } else {
-            showToast('喊话未发出', '尚未连上同城频道，稍后再试');
+            showToast(ct('喊话未发出'), ct('尚未连上同城频道，稍后再试'));
           }
         },
         onOpenChange: (open) => {
@@ -2337,7 +2340,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         saveProfile(p);
         // 联机时让别人也看到新形象（单机模式内部直接忽略）
         channel.setSelf({ name: p.name, robe: p.robe });
-        showToast('形象已存档', `${p.name} · 城民`);
+        showToast(ct('形象已存档'), `${p.name} · ${ct('城民')}`);
       },
     });
   }
@@ -2371,7 +2374,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     return tone;
   };
-  const palaceName = (nodeKey) => PALACES.find((p) => p.nodeKey === nodeKey)?.name ?? nodeKey;
+  const palaceName = (nodeKey) => {
+    const palace = PALACES.find((p) => p.nodeKey === nodeKey);
+    return cityName(nodeKey, palace?.name ?? nodeKey);
+  };
   /* 契约概览（S4）覆盖：只替换登记在 OVERVIEW_HALLS 里的殿，其余仍是 S3 的 metrics 口径。
      概览没数时不覆盖——回落 metrics，而不是把厅变成空壳（宁可显示旧口径的真数）。 */
   const overviewHallData = new Map();
@@ -2404,7 +2410,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const renderHallHint = (nodeKey) => {
     if (nodeKey === null) return;
     const hallName = palaceName(nodeKey);
-    showToast(hallName + ' · 数据厅', '← → 切厅 · Esc 出厅 · 30s 自动刷新');
+    showToast(`${hallName} · ${ct('数据厅')}`, '← → 切厅 · Esc 出厅 · 30s 自动刷新');
   };
 
   const metrics = createWorldMetrics(PALACES, {
@@ -2525,7 +2531,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     const npc = nearestNpc();
     if (!npc) {
-      showToast('四下无人', '走近城民再按 F 交谈');
+      showToast(ct('四下无人'), ct('走近城民再按 F 交谈'));
       return;
     }
     const persona = npcPersona(npc.def);
@@ -2608,7 +2614,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     const npc = npcChat?.isOpen() ? null : nearestNpc();
     if (npc) {
-      talkHint.innerHTML = `按 <b>F</b> 与 <span>${npc.def.name}</span> 交谈`;
+      talkHint.innerHTML = ctf('按 <b>F</b> 与 {name} 交谈', {
+        name: `<span>${npc.def.name}</span>`,
+      });
       talkHint.classList.add('bww-show');
     } else {
       talkHint.classList.remove('bww-show');
@@ -2886,7 +2894,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
            但先补一句解释——否则站在门洞里按 E 弹出一张殿宇清单，
            会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
         if (nearbyGate) {
-          showToast(`城门楼 · ${nearbyGate.spec.name}`, nearbyGate.spec.duty);
+          showToast(
+            ctf('城门楼 · {name}', { name: ct(nearbyGate.spec.name) }),
+            ct(nearbyGate.spec.duty),
+          );
         }
         togglePortalPanel();
       }
@@ -2962,7 +2973,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       whale.position.set(out.x + 4, 4, out.z + 3);
       cam.dist = 13;
       cam.pitch = 0.55;
-      showToast(`已传送至 · ${portal.name}`, portal.sub);
+      showToast(
+        ctf('已传送至 · {name}', { name: cityName(portal.nodeKey, portal.name) }),
+        citySub(portal.nodeKey, portal.sub),
+      );
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         teleporting = false;
@@ -3020,22 +3034,54 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ---- 带路导览：小鲸宝领着绕八方宫署走一圈，最后进数枢殿 ---- */
   // 站点顺序直接用 PALACES 的既有顺序（就是传送门数字键 2–9 的顺序，天然是绕环一圈），
   // 末尾补数枢殿：八殿是并列的业务入口，先走完再看总账才讲得通。
-  const GUIDE_STOPS = [
+  //
+  // 站点表存**原文**（中文），显示用的 name/line 每次按当前语言现算：
+  // 语言切换只改这两项，导览进度（第几站、走没走完）不受影响。
+  const GUIDE_STOPS_ZH = [
     ...PALACES.map((p) => ({
       nodeKey: p.nodeKey,
-      name: p.name,
-      line: GUIDE_LINES[p.nodeKey] ?? fallbackLine(p.name, p.sub),
+      zhName: p.name,
+      zhSub: p.sub,
+      zhLine: GUIDE_LINES[p.nodeKey] ?? fallbackLine(p.name, p.sub),
       x: p.portal.x,
       z: p.portal.z,
     })),
     {
       nodeKey: MAIN_PORTAL.nodeKey,
-      name: MAIN_PORTAL.name,
-      line: GUIDE_LINES[MAIN_PORTAL.nodeKey] ?? fallbackLine(MAIN_PORTAL.name, MAIN_PORTAL.sub),
+      zhName: MAIN_PORTAL.name,
+      zhSub: MAIN_PORTAL.sub,
+      zhLine: GUIDE_LINES[MAIN_PORTAL.nodeKey] ?? fallbackLine(MAIN_PORTAL.name, MAIN_PORTAL.sub),
       x: MAIN_PORTAL.x,
       z: MAIN_PORTAL.z,
     },
   ];
+  const GUIDE_STOPS = GUIDE_STOPS_ZH.map((stop) => ({
+    nodeKey: stop.nodeKey,
+    name: cityName(stop.nodeKey, stop.zhName),
+    line: guideLine(
+      stop.nodeKey,
+      stop.zhLine,
+      cityName(stop.nodeKey, stop.zhName),
+      citySub(stop.nodeKey, stop.zhSub),
+    ),
+    x: stop.x,
+    z: stop.z,
+  }));
+
+  /** 按当前语言重写站点名与讲解词（就地改，导览进度不动） */
+  function relabelGuideStops() {
+    GUIDE_STOPS_ZH.forEach((stop, i) => {
+      const target = GUIDE_STOPS[i];
+      target.name = cityName(stop.nodeKey, stop.zhName);
+      target.line = guideLine(
+        stop.nodeKey,
+        stop.zhLine,
+        target.name,
+        citySub(stop.nodeKey, stop.zhSub),
+      );
+    });
+  }
+
   const guide = createGuide(GUIDE_STOPS);
 
   function renderGuideHud() {
@@ -3051,7 +3097,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 文案写「下一站」而不是只写站名：到站瞬间进度已经指向下一站，而鲸鱼还在讲这一站，
     // 只写站名会出现「鲸鱼讲兵部、面板写翰林院」的错位，加个动词就不会误读了。
     const step = Math.min(s.index + 1, s.total);
-    guideHud.innerHTML = `<b>导览 ${step}/${s.total}</b><span>下一站 · ${s.name}</span><i>按 G 结束</i>`;
+    guideHud.innerHTML = `<b>${ctf('导览 {step}/{total}', { step, total: s.total })}</b><span>${ctf(
+      '下一站 · {name}',
+      { name: s.name },
+    )}</span><i>${ct('按 G 结束')}</i>`;
     guideHud.classList.add('bww-show');
   }
 
@@ -3059,12 +3108,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (guide.isActive()) {
       guide.stop();
       renderGuideHud();
-      whaleSay('那就先到这儿。主公想再走，按 G 唤我。');
+      whaleSay(ct('那就先到这儿。主公想再走，按 G 唤我。'));
       return;
     }
     const intro = guide.start();
     if (intro) {
-      whaleSay(intro);
+      whaleSay(ct(intro));
     }
     renderGuideHud();
   }
@@ -3076,9 +3125,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const btn = document.createElement('button');
       btn.className = 'bww-portal-item';
       btn.innerHTML = `<span class="bww-pi-idx">${i + 1}</span>
-      <span class="bww-pi-name">${p.name}</span>
-      <span class="bww-pi-sub">${p.sub}</span>
-      <button type="button" class="bww-pi-enter">进入 ›</button>`;
+      <span class="bww-pi-name">${cityName(p.nodeKey, p.name)}</span>
+      <span class="bww-pi-sub">${citySub(p.nodeKey, p.sub)}</span>
+      <button type="button" class="bww-pi-enter">${ct('进入 ›')}</button>`;
       btn.style.setProperty('--pc', `#${new THREE.Color(p.color).getHexString()}`);
       btn.addEventListener('click', () => teleportTo(p));
       const enterBtn = btn.querySelector('.bww-pi-enter');
@@ -3089,7 +3138,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           if (opts.poweredByQiankun) {
             opts.navigate(p.route);
           } else {
-            showToast('独立运行模式', '2D 宫殿跳转需在平台基座内访问 /world');
+            showToast(
+              ct('独立运行模式'),
+              ct('2D 宫殿跳转需在平台基座内访问 /world'),
+            );
           }
         });
       }
@@ -3109,9 +3161,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const portalLabels = portals.map((p) => {
     const el = document.createElement('div');
     el.className = 'bww-plabel';
-    el.textContent = p.name;
+    const label = cityName(p.nodeKey, p.name);
+    el.textContent = label;
     document.getElementById('bww-labels').appendChild(el);
-    return { el, pos: new THREE.Vector3(p.x, 7.4, p.z), name: p.name };
+    return { el, pos: new THREE.Vector3(p.x, 7.4, p.z), nodeKey: p.nodeKey, zhName: p.name, name: label };
   });
 
   /* 工具栏 */
@@ -3125,22 +3178,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       if (a === 'weather') {
         world.weather = (world.weather + 1) % 4;
         audio.setWeather(world.weather);
-        showToast(`天象 · ${WEATHER[world.weather]}`);
-        uiRoot.querySelectorAll('[data-action="weather"]').forEach((b) => {
-          b.textContent = `天象：${WEATHER[world.weather]}`;
-        });
+        showToast(ctf('天象 · {weather}', { weather: ct(WEATHER[world.weather]) }));
+        refreshToolbarLabels();
       }
       if (a === 'season') {
         world.season = (world.season + 1) % 4;
-        showToast(`时节 · ${SEASONS[world.season]}`);
-        document.querySelectorAll('[data-action="season"]').forEach((b) => {
-          b.textContent = `时节：${SEASONS[world.season]}`;
-        });
+        showToast(ctf('时节 · {season}', { season: ct(SEASONS[world.season]) }));
+        refreshToolbarLabels();
         applySeason();
       }
       if (a === 'speed') {
         world.daySpeed = world.daySpeed > 1 / 100 ? 1 / 900 : 1 / 150;
-        showToast(world.daySpeed > 1 / 300 ? '时辰 · 常速' : '时辰 · 疾行');
+        showToast(ct(world.daySpeed > 1 / 300 ? '时辰 · 常速' : '时辰 · 疾行'));
+        refreshToolbarLabels();
       }
       if (a === 'portal') togglePortalPanel();
       if (a === 'pet') talkToPet();
@@ -3169,10 +3219,24 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
   });
 
-  // 静音偏好存在 localStorage，按钮文案得跟上；否则重进页面写着"声：开"其实还是静音
-  uiRoot.querySelectorAll('[data-action="sound"]').forEach((b) => {
-    b.textContent = audio.isMuted() ? '声：静' : '声：开';
-  });
+  /* 工具栏四块牌子（天象 / 时节 / 时辰 / 声音）的状态文案由城里托管：
+     React 只留空按钮，避免语言切换重渲染时把"天象：雨"刷回 JSX 里的"天象：晴"。
+     静音偏好存在 localStorage，重进页面时按钮也得跟上，否则写着"声：开"其实还是静音。 */
+  function refreshToolbarLabels(): void {
+    uiRoot.querySelectorAll('[data-action="weather"]').forEach((b) => {
+      b.textContent = ctf('天象：{weather}', { weather: ct(WEATHER[world.weather]) });
+    });
+    uiRoot.querySelectorAll('[data-action="season"]').forEach((b) => {
+      b.textContent = ctf('时节：{season}', { season: ct(SEASONS[world.season]) });
+    });
+    uiRoot.querySelectorAll('[data-action="speed"]').forEach((b) => {
+      b.textContent = ct(world.daySpeed > 1 / 300 ? '时辰：常速' : '时辰：疾行');
+    });
+    uiRoot.querySelectorAll('[data-action="sound"]').forEach((b) => {
+      b.textContent = ct(audio.isMuted() ? '声：静' : '声：开');
+    });
+  }
+  refreshToolbarLabels();
 
   function applySeason() {
     const c = vegetation.colorSeason[world.season];
@@ -3450,13 +3514,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const from = { x: player.pos.x, z: player.pos.z };
     const direct = Math.hypot(x - from.x, z - from.z);
     if (direct < 1.2) {
-      showToast('就在脚下', '点远一点的地方');
+      showToast(ct('就在脚下'), ct('点远一点的地方'));
       return false;
     }
 
     const path = nav.findPath(from, { x, z });
     if (!path || path.points.length === 0) {
-      showToast('过不去', '那道墙后面得先走城门');
+      showToast(ct('过不去'), ct('那道墙后面得先走城门'));
       return false;
     }
 
@@ -3472,9 +3536,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
     const dist = Math.round(Math.hypot(path.goal.x - from.x, path.goal.z - from.z));
     if (path.adjusted) {
-      showToast('已改道', `落点站不住，改到 ${Math.round(dist)} 米外的空地`);
+      showToast(ct('已改道'), ctf('落点站不住，改到 {dist} 米外的空地', { dist: Math.round(dist) }));
     } else {
-      showToast('自动寻路中', `${dist} 米 · 按方向键或 Esc 中断`);
+      showToast(ct('自动寻路中'), ctf('{dist} 米 · 按方向键或 Esc 中断', { dist }));
     }
     return true;
   }
@@ -3489,7 +3553,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     autoWalk.index = 0;
     autoWalk.idle = 0;
     if (reason) {
-      showToast('已停止', reason);
+      showToast(ct('已停止'), ct(reason));
     }
     return true;
   }
@@ -3502,7 +3566,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     autoWalk.active = false;
     autoWalk.points = [];
     autoWalk.index = 0;
-    showToast('已抵达', '到了，主公');
+    showToast(ct('已抵达'), ct('到了，主公'));
   }
 
   /**
@@ -3722,7 +3786,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         whaleSay(tick.signal.stop.line);
         renderGuideHud();
         if (tick.signal.kind === 'done') {
-          showToast('导览结束', '八方宫署走完，往后主公自己认路');
+          showToast(ct('导览结束'), ct('八方宫署走完，往后主公自己认路'));
         }
       }
     }
@@ -3761,7 +3825,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (whaleTimer <= 0) {
       whaleTimer = 16 + Math.random() * 12;
       if (Math.random() < 0.7)
-        whaleSay(WHALE_LINES[Math.floor(Math.random() * WHALE_LINES.length)]);
+        whaleSay(ct(WHALE_LINES[Math.floor(Math.random() * WHALE_LINES.length)]));
     }
   }
 
@@ -3803,15 +3867,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
     if (nearbyScreen) {
-      const title = nearbyScreen.el.querySelector('.bws-title')?.textContent ?? '屏风';
+      const title = nearbyScreen.el.querySelector('.bws-title')?.textContent ?? ct('屏风');
       portalHint.classList.add('bww-show');
-      portalHint.innerHTML = `按 <b>E</b> 或点击进入 · <span>${title}</span>`;
+      portalHint.innerHTML = ctf('按 <b>E</b> 或点击进入 · {title}', {
+        title: `<span>${title}</span>`,
+      });
       nearbyGate = null;
       return;
     }
     if (nearestPortal && nearestPortalDist < 7) {
       portalHint.classList.add('bww-show');
-      portalHint.innerHTML = `按 <b>E</b> 打开传送门 · <span>${nearestPortal.name}</span>`;
+      portalHint.innerHTML = ctf('按 <b>E</b> 打开传送门 · {name}', {
+        name: `<span>${cityName(nearestPortal.nodeKey, nearestPortal.name)}</span>`,
+      });
       nearbyGate = null;
       return;
     }
@@ -3821,7 +3889,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (nearbyGate) {
       const hint = gateHintText(nearbyGate.spec);
       portalHint.classList.add('bww-show');
-      portalHint.innerHTML = `${hint.lead} · <span>${hint.name}</span>`;
+      portalHint.innerHTML = `${ct(hint.lead)} · <span>${ct(hint.name)}</span>`;
       return;
     }
     portalHint.classList.remove('bww-show');
@@ -3851,12 +3919,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const hh = Math.floor(totalH);
     const mm = Math.floor((totalH - hh) * 60);
     const sc = SHICHEN[Math.floor(((hh + 1) % 24) / 2)];
-    hudTime.textContent = `${sc}时 · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    const w = WEATHER[world.weather];
-    hudDate.textContent = `${SEASONS[world.season]} · ${w}`;
+    hudTime.textContent = ctf('{chen}时 · {time}', {
+      chen: ct(sc),
+      time: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
+    });
+    const w = ct(WEATHER[world.weather]);
+    // 季候与天象都是单词，语序在两种语言里一致；靠 ct 换值即可，不必再套模板
+    hudDate.textContent = `${ct(SEASONS[world.season])} · ${w}`;
     if (hudOnline) {
-      const net = channel.mode === 'local' ? '单机模拟' : '联机';
-      hudOnline.textContent = `同屏 ${channel.peers.length + 1} 人 · NPC ${npcs.list.length} · ${net}`;
+      const net = ct(channel.mode === 'local' ? '单机模拟' : '联机');
+      hudOnline.textContent = ctf('同屏 {count} 人 · NPC {npc} · {net}', {
+        count: channel.peers.length + 1,
+        npc: npcs.list.length,
+        net,
+      });
       hudOnline.classList.toggle('is-online', channel.mode === 'ws');
     }
   }
@@ -4107,7 +4183,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       uiRoot.querySelectorAll('[data-action="lang"]').forEach((button) => {
         button.textContent = languageButtonText(language);
       });
-      showToast(language === 'en-US' ? 'Language · English' : '语言 · 中文');
+      /* 文案就地重绘：题头、城名、导览词、工具栏、HUD 时钟、城图指北。
+         全部是纯文本替换，不碰几何、不重建 CSS3DObject（重建会让落点与
+         transform 缓存一起失效）。 */
+      screens.relabelTitles(ct);
+      portalLabels.forEach((item) => {
+        item.name = cityName(item.nodeKey, item.zhName);
+        item.el.textContent = item.name;
+      });
+      buildPortalList();
+      relabelGuideStops();
+      renderGuideHud();
+      refreshToolbarLabels();
+      updateHUD();
+      minimap?.redraw();
+      showToast(language === 'en-US' ? 'Language · English' : ct('语言 · 中文'));
       relabelScreenPages();
       hallOverview?.refresh();
       void refreshScreenPages();
@@ -4146,6 +4236,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     };
   }
 
+  /** 入城须知正文（挂载与语言切换共用一份，避免两处文案各改各的） */
+  function renderNoticeBody(body: HTMLElement): void {
+    body.innerHTML = `
+          <p style="margin:0 0 .5em">${ct('城中殿坊皆可查看。走近立屏，<b>点击</b>或按 <b>E</b> 入内。')}</p>
+          <p style="margin:0;color:rgba(96,74,42,.85);font-size:.92em">
+            ${ct('皇城九殿司中枢，内城十二坊理业务，外城九处备游观。')}
+          </p>`;
+  }
+
   function setupScreens() {
     try {
       screens.add({
@@ -4156,13 +4255,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         title: '入城须知',
         subtitle: 'NOTICE',
         tone: 'good',
-        mount: (body) => {
-          body.innerHTML = `
-          <p style="margin:0 0 .5em">城中殿坊皆可查看。走近立屏，<b>点击</b>或按 <b>E</b> 入内。</p>
-          <p style="margin:0;color:rgba(96,74,42,.85);font-size:.92em">
-            皇城九殿司中枢，内城十二坊理业务，外城九处备游观。
-          </p>`;
-        },
+        mount: renderNoticeBody,
+        // 正文是静态说明文字：切语言时就地重写，不让玩家关掉重开
+        relabelBody: renderNoticeBody,
       });
 
       /* 数枢殿总控屏（S5/T5.1）：屏风里是真业务页 —— 概览与表格都来自
@@ -5637,7 +5732,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   animate();
   setTimeout(() => {
     document.getElementById('bww-loading').classList.add('bww-done');
-    whaleSay('主公，欢迎回城。我是小鲸宝，跟着我走。');
+    whaleSay(ct('主公，欢迎回城。我是小鲸宝，跟着我走。'));
   }, 700);
   setTimeout(() => {
     document.getElementById('bww-loading').style.display = 'none';
@@ -5650,7 +5745,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         return;
       }
       charPanel?.open();
-      showToast('初次入城', '录个姓名与形貌 · 按 C 可随时重录');
+      showToast(ct('初次入城'), ct('录个姓名与形貌 · 按 C 可随时重录'));
     }, 2100);
   }
 

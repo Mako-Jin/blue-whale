@@ -29,6 +29,7 @@ OVERVIEW = SRC / "overview.ts"
 SCREENPAGE = SRC / "screenpage.ts"
 SCREENPAGES = SRC / "screenpages.ts"
 SCREEN_TERMS = SRC / "screen-terms.ts"
+CITY_TERMS_FILE = SRC / "city-terms.ts"
 CITY = SRC / "city.ts"
 APP = WORLD / "src/App.tsx"
 PKG = WORLD / "package.json"
@@ -187,6 +188,95 @@ def term_entries() -> dict:
     return entries
 
 
+def layout_data() -> dict:
+    """读 city-layout.json（节点表是城名的唯一数据源）。"""
+    path = SRC / "city-layout.json"
+    if not path.is_file():
+        return {}
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError:
+        return {}
+
+
+def layout_node_keys() -> list:
+    """布局里全部 nodeKey。"""
+    return [node.get("nodeKey", "") for node in layout_data().get("buildings") or []]
+
+
+def layout_name_index(labels: dict) -> dict:
+    """中文殿名 → 英文殿名（布局名 + 题头历史变体）。"""
+    index = {}
+    names = {
+        node.get("nodeKey", ""): node.get("name", "")
+        for node in layout_data().get("buildings") or []
+    }
+    for key, label in labels.items():
+        zh = names.get(key)
+        if zh:
+            index[zh] = label["name"]
+        for alias in label["alias"]:
+            index[alias] = label["name"]
+    return index
+
+
+def city_terms() -> tuple:
+    """解析 city-terms.ts：节点英文名、固定词表、导览讲解词。"""
+    src = read(CITY_TERMS_FILE)
+    labels = {}
+    start = src.find("CITY_NODE_LABELS")
+    end = src.find("};", start)
+    if start >= 0 and end > start:
+        for match in re.finditer(r"'([\w-]+)':\s*\{([^}]*)\}", src[start:end]):
+            body = match.group(2)
+            name = re.search(r"name:\s*'([^']*)'", body)
+            sub = re.search(r"sub:\s*'([^']*)'", body)
+            alias = re.search(r"alias:\s*\[([^\]]*)\]", body)
+            labels[match.group(1)] = {
+                "name": name.group(1) if name else "",
+                "sub": sub.group(1) if sub else "",
+                "alias": re.findall(r"'([^']*)'", alias.group(1)) if alias else [],
+            }
+
+    def entries_of(const_name: str) -> dict:
+        block_start = src.find(const_name)
+        if block_start < 0:
+            return {}
+        block_end = src.find("};", block_start)
+        body = src[block_start:block_end if block_end > 0 else len(src)]
+        found = {}
+        for match in re.finditer(
+            r"^\s*(?:'([^']+)'|([\w\u4e00-\u9fff]+)):\s*'((?:[^'\\]|\\.)*)',?\s*$",
+            body,
+            flags=re.M,
+        ):
+            found[match.group(1) or match.group(2)] = match.group(3)
+        return found
+
+    terms = entries_of("CITY_TERMS")
+    templates = entries_of("CITY_TEMPLATES")
+    terms.update(templates)
+    guide = entries_of("GUIDE_LINES_EN")
+    return labels, terms, guide
+
+
+def screen_titles() -> list:
+    """city.ts 里屏风规格的 title / subtitle 字面量（含中文的才算）。"""
+    src = strip_comments(read(CITY))
+    values = re.findall(r"\b(?:title|subtitle):\s*'([^']*)'", src)
+    return sorted({value for value in values if CJK.search(value)})
+
+
+def guide_stop_keys() -> list:
+    """guide.ts 的 GUIDE_LINES 登记的 nodeKey。"""
+    src = strip_comments(read(SRC / "guide.ts"))
+    start = src.find("GUIDE_LINES")
+    end = src.find("};", start)
+    if start < 0 or end < 0:
+        return []
+    return re.findall(r"^\s*'([\w-]+)':", src[start:end], flags=re.M)
+
+
 def main() -> int:
     errors = []
     scanned = 0
@@ -262,9 +352,12 @@ def main() -> int:
 
     app = read(APP)
     scanned += 1
-    for token in ('data-action="lang"', "languageButtonText(getUiLanguage())"):
-        if token not in app:
-            errors.append(f"[App] HUD 语言切换按钮缺少 {token}")
+    # 按钮文案必须由"当前语言"驱动：直接读一次 getUiLanguage 也行，
+    # 但接了订阅后读的是订阅来的 language，两种写法都接受，缺按钮才判失败。
+    if 'data-action="lang"' not in app:
+        errors.append("[App] HUD 语言切换按钮缺少 data-action=\"lang\"")
+    if "languageButtonText(" not in app:
+        errors.append("[App] HUD 语言切换按钮没有 languageButtonText() 文案")
 
     city = strip_comments(read(CITY))
     scanned += 1
@@ -316,13 +409,84 @@ def main() -> int:
         for key in chinese_en[:10]:
             errors.append(f"[terms] 英文译文仍含中文: {key} -> {entries[key]}")
 
+    # ---- 城本体文案（city-terms）：殿名按 nodeKey 覆盖、题头逐段可解析、导览词齐全 ----
+    labels, city_entries, guide_en = city_terms()
+    scanned += 1
+    if not labels or not city_entries or not guide_en:
+        errors.append(
+            f"[city] 城名词表解析为空（labels={len(labels)}, terms={len(city_entries)}, "
+            f"guide={len(guide_en)}），门禁失效"
+        )
+    else:
+        node_keys = layout_node_keys()
+        scanned += 1
+        if not node_keys:
+            errors.append("[city] city-layout.json 没读到节点，门禁失效")
+        missing_nodes = [key for key in node_keys if key not in labels]
+        for key in missing_nodes[:10]:
+            errors.append(f"[city] 节点缺英文名: {key}")
+        extra_nodes = [key for key in labels if key not in node_keys]
+        for key in extra_nodes[:10]:
+            errors.append(f"[city] 词表里有布局数据没有的节点: {key}")
+        for key, label in labels.items():
+            if not label["name"].strip() or not label["sub"].strip():
+                errors.append(f"[city] 节点英文名/副题为空: {key}")
+            if CJK.search(label["name"]) or CJK.search(label["sub"]):
+                errors.append(f"[city] 节点英文里仍含中文: {key}")
+
+        # 屏风题头：`殿名 · 页名` 逐段必须能解析到英文
+        titles = screen_titles()
+        scanned += 1
+        if not titles:
+            errors.append("[city] 没扫到屏风题头，门禁失效")
+        name_index = layout_name_index(labels)
+        unresolved = []
+        for text in titles:
+            for part in text.split(" · "):
+                part = part.strip()
+                if not part or not CJK.search(part):
+                    continue
+                if part in city_entries or part in name_index or part in entries:
+                    continue
+                unresolved.append(f"{text} -> {part}")
+        for item in unresolved[:15]:
+            errors.append(f"[city] 题头片段缺英文词条: {item}")
+
+        # 导览讲解词：guide.ts 里登记的每一站都必须有英文
+        scanned += 1
+        guide_keys = guide_stop_keys()
+        if not guide_keys:
+            errors.append("[guide] 没扫到导览站点，门禁失效")
+        for key in guide_keys:
+            if key not in guide_en:
+                errors.append(f"[city] 导览讲解词缺英文: {key}")
+
+    # 切换链路：题头 / 城名 / 导览 / 工具栏 / 城图必须就地重绘，且不重建场景
+    scanned += 1
+    for token in ("relabelTitles(ct)", "portalLabels.forEach", "relabelGuideStops()",
+                  "refreshToolbarLabels()", "minimap?.redraw()",
+                  "relabelBody: renderNoticeBody"):
+        if token not in city:
+            errors.append(f"[city] 语言切换缺少就地重绘: {token}")
+
+    app = read(APP)
+    scanned += 1
+    for token in ("ct('录名入城 · C')", "subscribeUiLanguage", "languageButtonText(language)"):
+        if token not in app:
+            errors.append(f"[App] 静态 HUD 文案未接词表: {token}")
+    # 四块状态牌子必须留空交给 city.ts：React 持有文案会在切语言时刷回旧值
+    for action in ("weather", "season", "speed", "sound"):
+        if f'<button data-action="{action}" type="button" />' not in app:
+            errors.append(f"[App] 动态牌子 data-action={action} 必须留空（由 city.ts 填）")
+
     if errors:
         print(f"[FAIL] 蓝鲸城语言设施扫描 {scanned} 项，问题 {len(errors)} 处：")
         for item in errors[:30]:
             print("  " + item)
         return 1
     print(f"[PASS] 蓝鲸城语言设施扫描 {scanned} 项：统一请求出口、排版 locale、"
-          f"自注册页表、切换刷新链路、{len(literals)} 条数据文案词条齐备")
+          f"自注册页表、切换刷新链路、{len(literals)} 条数据文案词条、"
+          f"{len(labels)} 座殿坊 + {len(titles)} 条题头 + {len(guide_en)} 段导览词齐备")
     return 0
 
 
