@@ -10,6 +10,12 @@ spring:
     name: whale-pm
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  # Spring Framework 7 的 ApiVersionStrategy：只注册解析器、不设 default 时 required 默认为 true，
+  # 会把无版本段的请求（如概览端点）拦成 "API version is required"。
+  # 显式关掉：版本化接口照旧按段匹配，无版本段的请求放行后按原路径匹配。
+  mvc:
+    apiversion:
+      required: false
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/bluewhale_pm?useUnicode=true&characterEncoding=utf8&connectionCollation=utf8mb4_general_ci&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
