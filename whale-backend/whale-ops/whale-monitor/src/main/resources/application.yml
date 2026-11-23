@@ -185,3 +185,9 @@ whale:
           name: 智囊院
           url: http://bw-agent:8090/agent/overview
           permission: sys:agent:chat
+        # 文库：外城九处的收官一处。归档是低频账，屏风上的四个数里只有
+        # "待整理"与"同步失败"两笔欠账会自己变坏，其余都是存量。
+        - nodeKey: wenku-stage
+          name: 文库
+          url: http://bw-archive:8093/archive/overview
+          permission: sys:archive:item:list

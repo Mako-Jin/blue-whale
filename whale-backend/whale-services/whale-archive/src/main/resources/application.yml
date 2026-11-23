@@ -63,6 +63,14 @@ whale:
     enabled: true
     auto-init: true
     module-scan-enabled: true
+  # 文库概览：GET /archive/overview 供城内屏风与数枢殿总控共用。
+  # ttl 30s：屏风 60s 刷新一次、总控 30s 轮询，缓存比轮询略长才不会每次穿透到库。
+  # timeout 2s：七次条目 count + 一次同步失败 count + 七次按日归档 count，
+  # 全是索引列范围扫描（archived_at 有索引），超过 2s 说明库已经不正常，早点降级。
+  overview:
+    base-path: /archive/overview
+    ttl: 30s
+    timeout: 2s
   archive:
     # 归档快照与锁定文件所在的对象存储桶
     bucket: ${WHALE_ARCHIVE_BUCKET:whale-archive}
