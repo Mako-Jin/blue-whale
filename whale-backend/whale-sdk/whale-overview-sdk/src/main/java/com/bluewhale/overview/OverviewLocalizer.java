@@ -8,8 +8,17 @@ import com.bluewhale.overview.model.OverviewLink;
 import com.bluewhale.overview.model.OverviewSeries;
 import com.bluewhale.overview.model.OverviewSnapshot;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 概览快照出口本地化。
@@ -20,8 +29,9 @@ import java.util.Locale;
  * 出口按字段值直接查 {@code i18n/common} 词条（中文原文即键），命中则换成当前语言，
  * 未命中原样返回。</p>
  *
- * <p>中文请求直接短路返回原对象，零拷贝、零行为变化；动态说明（告警长句、口径 hint、
- * 降级 note）本批没有词条，自动回落到中文，不会变成半截英文。</p>
+ * <p>中文请求直接短路返回原对象，零拷贝、零行为变化。动态说明（告警长句、口径 hint、
+ * 降级 note）的中文原文里含运行时数字，先用中文模板反向匹配抽出参数，再按请求语言
+ * 渲染词条；未命中词条时原样回落中文，不会变成半截英文。</p>
  *
  * @author BlueWhale
  */
@@ -30,10 +40,85 @@ public final class OverviewLocalizer {
     /** 公共词条解析器（i18n/common，随 starter 分发） */
     private static final CommonMessageResolver RESOLVER = new CommonMessageResolver();
 
+    /** 动态模板注册表（中文原文即键，含 {0} 占位）；随 core 词条包分发 */
+    private static final String DYNAMIC_REGISTRY = "i18n/common/overview-dynamic-templates.txt";
+
+    /** {n} 占位符 */
+    private static final Pattern SLOT = Pattern.compile("\\{\\d+\\}");
+
+    /** 已按字面量长度降序的动态模板：长模板优先，避免短模板抢匹配 */
+    private static final List<DynamicTemplate> DYNAMIC_TEMPLATES = loadDynamicTemplates();
+
     /**
      * 工具类不实例化。
      */
     private OverviewLocalizer() {
+    }
+
+    /**
+     * 加载动态模板并编译反向匹配正则。
+     *
+     * @return 模板列表；注册表缺失时返回空列表（退化为仅静态本地化）
+     */
+    private static List<DynamicTemplate> loadDynamicTemplates() {
+        List<DynamicTemplate> result = new ArrayList<>();
+        try (InputStream in = OverviewLocalizer.class.getClassLoader().getResourceAsStream(DYNAMIC_REGISTRY)) {
+            if (in == null) {
+                return result;
+            }
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    String template = line.trim();
+                    if (!template.isEmpty() && SLOT.matcher(template).find()) {
+                        result.add(new DynamicTemplate(template, compile(template)));
+                    }
+                }
+            }
+        } catch (IOException ex) {
+            return result;
+        }
+        // 字面量越长越具体，优先命中（"{0}{1} 人" 不能抢走 "已开始学 {0} 人"）
+        result.sort(Comparator.comparingInt((DynamicTemplate item) -> literalLength(item.template())).reversed());
+        return result;
+    }
+
+    /**
+     * 把中文模板编成正则：字面量原样转义，{n} 变为捕获组。
+     *
+     * @param template 中文模板
+     * @return 反向匹配正则
+     */
+    private static Pattern compile(String template) {
+        StringBuilder regex = new StringBuilder("^");
+        int pos = 0;
+        Matcher matcher = SLOT.matcher(template);
+        while (matcher.find()) {
+            regex.append(Pattern.quote(template.substring(pos, matcher.start())));
+            regex.append("(.*?)");
+            pos = matcher.end();
+        }
+        regex.append(Pattern.quote(template.substring(pos)));
+        return Pattern.compile(regex.append("$").toString());
+    }
+
+    /**
+     * 模板中字面字符数，用于给更具体的模板更高优先级。
+     *
+     * @param template 中文模板
+     * @return 字面字符数
+     */
+    private static int literalLength(String template) {
+        return SLOT.matcher(template).replaceAll("").length();
+    }
+
+    /**
+     * 动态模板与其反向正则。
+     *
+     * @param template 中文模板
+     * @param pattern  反向匹配正则
+     */
+    private record DynamicTemplate(String template, Pattern pattern) {
     }
 
     /**
@@ -73,9 +158,46 @@ public final class OverviewLocalizer {
             return value;
         }
         try {
-            return RESOLVER.resolve(value, null, locale, value);
+            // 1. 静态文案：中文原文即键，精确命中直接返回
+            String exact = RESOLVER.resolve(value, null, locale, value);
+            if (!exact.equals(value)) {
+                return exact;
+            }
+            // 2. 动态文案：渲染值反向匹配中文模板，抽出参数后按请求语言重渲染
+            for (DynamicTemplate item : DYNAMIC_TEMPLATES) {
+                Matcher matcher = item.pattern().matcher(value);
+                if (!matcher.matches()) {
+                    continue;
+                }
+                Object[] args = new Object[matcher.groupCount()];
+                for (int i = 0; i < args.length; i++) {
+                    args[i] = exactText(matcher.group(i + 1), locale);
+                }
+                String rendered = RESOLVER.resolve(item.template(), args, locale, value);
+                // 未命中目标语言词条时 RESOLVER 返回兜底原文，不当成译文
+                return rendered.equals(value) ? value : rendered;
+            }
+            return value;
         } catch (RuntimeException ex) {
             // 词条里若出现未转义的 MessageFormat 元字符，不能让概览整体 500
+            return value;
+        }
+    }
+
+    /**
+     * 只做精确词条替换，不再递归匹配动态模板（避免短模板误吞长句里的片段）。
+     *
+     * @param value  中文原文
+     * @param locale 请求语言
+     * @return 命中译文时返回译文，否则返回原文
+     */
+    private static String exactText(String value, Locale locale) {
+        if (value == null || value.isBlank()) {
+            return value;
+        }
+        try {
+            return RESOLVER.resolve(value, null, locale, value);
+        } catch (RuntimeException ex) {
             return value;
         }
     }

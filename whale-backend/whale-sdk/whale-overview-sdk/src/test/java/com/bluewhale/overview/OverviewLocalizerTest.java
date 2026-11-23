@@ -127,7 +127,52 @@ class OverviewLocalizerTest {
                 .isEqualTo("The music hall is empty: not a single track in the library");
         assertThat(OverviewLocalizer.text("还没有登记合同，盟府暂时无账可理", Locale.US))
                 .isEqualTo("No contracts registered; the alliance office has no accounts to handle");
-        // 动态拼接（"有 N 条..."）本批未键化，须回落中文原文
+        // 与词条模板不匹配的动态句须回落中文原文，不能出现半截英文
         assertThat(OverviewLocalizer.text("3 单已收款未发货", Locale.US)).isEqualTo("3 单已收款未发货");
+    }
+
+    @Test
+    @DisplayName("动态文案按中文模板反向匹配参数，再按请求语言渲染")
+    void shouldLocalizeDynamicText() {
+        assertThat(OverviewLocalizer.text("有 3 件工作项拖过期限仍未完成，调度要介入", Locale.US))
+                .isEqualTo("3 work items are overdue and still open; scheduling must intervene");
+        assertThat(OverviewLocalizer.text("有 2 份合同 30 天内到期，续签要提前谈", Locale.US))
+                .isEqualTo("2 contracts expire within 30 days; negotiate renewals early");
+        assertThat(OverviewLocalizer.text("有 3 件工作项拖过期限仍未完成，调度要介入",
+                Locale.SIMPLIFIED_CHINESE)).isEqualTo("有 3 件工作项拖过期限仍未完成，调度要介入");
+    }
+
+    @Test
+    @DisplayName("多参数动态文案按占位顺序替换，数字不做千分位分组")
+    void shouldLocalizeDynamicTextWithMultipleSlots() {
+        assertThat(OverviewLocalizer.text("今日任务失败 2 次，涉及 5 个任务", Locale.US))
+                .isEqualTo("2 task failures today, involving 5 tasks");
+        assertThat(OverviewLocalizer.text("待办超时 1234 个，最久已超时 12 小时", Locale.US))
+                .isEqualTo("1234 overdue to-dos, the oldest by 12 hours");
+        assertThat(OverviewLocalizer.text("近 7 日 42 条", Locale.US))
+                .isEqualTo("42 in the last 7 days");
+    }
+
+    @Test
+    @DisplayName("短模板不抢长模板：字面量更具体的模板优先命中")
+    void shouldPreferSpecificDynamicTemplate() {
+        assertThat(OverviewLocalizer.text("已开始学 8 人", Locale.US))
+                .isEqualTo("8 people have started learning");
+        assertThat(OverviewLocalizer.text("启用 6 台", Locale.US))
+                .isEqualTo("6 enabled");
+    }
+
+    @Test
+    @DisplayName("快照里的动态告警与 hint 按语言渲染，原快照仍保留中文")
+    void shouldLocalizeDynamicAlertInSnapshot() {
+        OverviewSnapshot source = Overviews.builder("pm", "pm-hall", "营造司")
+                .alert(OverviewAlertLevel.CRITICAL, "有 4 件工作项拖过期限仍未完成，调度要介入", 4)
+                .build();
+
+        OverviewSnapshot localized = OverviewLocalizer.localize(source, Locale.US);
+
+        assertThat(localized.alerts().get(0).text())
+                .isEqualTo("4 work items are overdue and still open; scheduling must intervene");
+        assertThat(source.alerts().get(0).text()).isEqualTo("有 4 件工作项拖过期限仍未完成，调度要介入");
     }
 }

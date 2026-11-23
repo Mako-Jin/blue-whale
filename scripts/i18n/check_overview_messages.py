@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""概览静态展示文案 i18n 门禁。
+"""概览展示文案 i18n 门禁。
 
-校验 31 个 OverviewProvider 中的静态文案都在 i18n/common 三份词条包里：
+校验 OverviewProvider 中的文案都在 i18n/common 三份词条包里：
 - label：title/subtitle/kpi.label/unit/chart.title/categories/series.name/link.label；
 - note/hint/alert：note(...) 口径长句、count/money/percent/kpi/decorate 的 hint、
-  OverviewAlert 文本等纯静态拼接值（含动态数字的拼接另行模板化，不在此门禁范围）。
+  OverviewAlert 文本等纯静态拼接值；
+- dynamic：含运行时数字的拼接，按「字面量保留 + 表达式位换 {n}」提取中文模板，
+  与 overview-dynamic-templates.txt 双向核对，保证出口能反向匹配并渲染英文。
 
 逐条规则：
 
 1. 中文原文即键，默认包与 zh_CN 的值必须逐字等于键；
 2. en_US 的值必须存在、无中文、且与中文不同；
-3. 扫描对象为 0 时判失败（防止路径写错导致门禁静默全绿）。
+3. 三类扫描对象任一为 0、或注册表与源码不一致时判失败（防静默全绿）。
 
 用法：python scripts/i18n/check_overview_messages.py
 """
@@ -163,6 +165,77 @@ def static_concat(arg):
     return "".join(parts)
 
 
+def dynamic_concat(arg):
+    """把混合「字符串字面量 + 运行时表达式」的 + 拼接求成中文模板。
+
+    字面量保留原文，表达式位按出现顺序换成 {0}/{1}。只在顶层切 + ，避免字面量内部的
+    +（如「成功 + 失败」）被误当成拼接符。返回 None 表示这段没有动态位或解析失败。
+    """
+    text = arg.strip()
+    if not text:
+        return None
+    segs = []
+    pos = 0
+    in_str = False
+    escaped = False
+    for i, ch in enumerate(text):
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "+":
+            segs.append(text[pos:i].strip())
+            pos = i + 1
+    segs.append(text[pos:].strip())
+    if len(segs) < 2:
+        return None
+    parts = []
+    slot = 0
+    for seg in segs:
+        piece = literal(seg)
+        if piece is None:
+            parts.append("{" + str(slot) + "}")
+            slot += 1
+        else:
+            parts.append(piece)
+    return "".join(parts) if slot else None
+
+
+def extract_dynamic():
+    """提取 note/hint/alert/subtitle 里的动态中文模板。"""
+    dynamic = set()
+    files = [p for p in BACKEND.rglob("*OverviewProvider.java") if "src/test" not in str(p)]
+    for path in files:
+        src = strip_comments(path.read_text(encoding="utf-8"))
+        patterns = (
+            (r"(?:\.note|\.alert|Overviews\.(?:count|money|percent|kpi|decorate))\s*\(", NOTE_ARG),
+            (r"\.subtitle\s*\(", {0}),
+        )
+        for regex, arg_index in patterns:
+            for match in re.finditer(regex, src):
+                opened = src.index("(", match.start())
+                closed = match_paren(src, opened)
+                if closed < 0:
+                    continue
+                args = split_args(src[opened + 1:closed])
+                # 两套索引口径：note/alert/工厂用方法名，subtitle 固定第 0 位
+                indices = arg_index if regex.startswith(r"\.subtitle") else arg_index.get(
+                    match.group(0).rstrip(" (").split(".")[-1], set())
+                for idx in indices:
+                    if idx >= len(args):
+                        continue
+                    value = dynamic_concat(args[idx])
+                    if value is not None and CJK.search(value):
+                        dynamic.add(value)
+    return dynamic, len(files)
+
+
 def extract_labels():
     labels = set()
     files = [p for p in BACKEND.rglob("*OverviewProvider.java") if "src/test" not in str(p)]
@@ -277,10 +350,11 @@ def load_properties(path):
 def main():
     labels, file_count = extract_labels()
     notes = extract_notes()
-    # 两类都要求非空：任一扫描路径写错导致 0 对象，都不能静默全绿
-    if not labels or not notes or file_count == 0:
+    dynamic, _ = extract_dynamic()
+    # 三类都要求非空：任一扫描路径写错导致 0 对象，都不能静默全绿
+    if not labels or not notes or not dynamic or file_count == 0:
         print(f"[FAIL] 概览文案扫描为空（label={len(labels)}, note={len(notes)}, "
-              f"provider={file_count}），门禁失效")
+              f"dynamic={len(dynamic)}, provider={file_count}），门禁失效")
         return 1
 
     default = load_properties(BUNDLE / "messages.properties")
@@ -288,7 +362,19 @@ def main():
     en = load_properties(BUNDLE / "messages_en_US.properties")
 
     errors = []
-    all_messages = labels | notes
+    # 运行时注册表必须与源码提取结果一致：漏一条则英文请求漏译，多一条则保留脏词条
+    registry_path = BUNDLE / "overview-dynamic-templates.txt"
+    registry = set()
+    if not registry_path.exists():
+        errors.append("[registry] 缺 overview-dynamic-templates.txt")
+    else:
+        registry = {line for line in registry_path.read_text(encoding="utf-8").splitlines() if line.strip()}
+        for item in sorted(dynamic - registry):
+            errors.append(f"[registry] 源码有模板但注册表缺失: {item}")
+        for item in sorted(registry - dynamic):
+            errors.append(f"[registry] 注册表多余模板: {item}")
+
+    all_messages = labels | notes | dynamic
     for label in sorted(all_messages):
         for name, bundle in (("default", default), ("zh_CN", zh)):
             if label not in bundle:
@@ -307,14 +393,15 @@ def main():
                 errors.append(f"[en_US] 未翻译: {label}")
 
     if errors:
-        print(f"[FAIL] 概览静态文案 {len(all_messages)} 条"
-              f"（label {len(labels)} + note/hint/alert {len(notes)}），问题 {len(errors)} 处：")
+        print(f"[FAIL] 概览文案 {len(all_messages)} 条"
+              f"（label {len(labels)} + note/hint/alert {len(notes)} + dynamic {len(dynamic)}），"
+              f"问题 {len(errors)} 处：")
         for item in errors[:30]:
             print("  " + item)
         return 1
-    print(f"[PASS] 概览静态文案 {len(all_messages)} 条"
-          f"（label {len(labels)} + note/hint/alert {len(notes)}），"
-          f"{file_count} 个 provider，三份词条齐备且英文无中文")
+    print(f"[PASS] 概览文案 {len(all_messages)} 条"
+          f"（label {len(labels)} + note/hint/alert {len(notes)} + dynamic {len(dynamic)}），"
+          f"{file_count} 个 provider，三份词条齐备、英文无中文且动态注册表同步")
     return 0
 
 
