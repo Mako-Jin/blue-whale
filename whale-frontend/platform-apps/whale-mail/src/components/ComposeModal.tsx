@@ -29,6 +29,8 @@ import {
   type MailMessage,
   type UploadedFile,
 } from '../api/mail';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 /** 邮箱格式（与后端 @Email 校验保持一致的宽松口径） */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,6 +85,7 @@ export default function ComposeModal({
   onClose,
   onChanged,
 }: ComposeModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<ComposeFormValues>();
   const [sending, setSending] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -106,7 +109,9 @@ export default function ComposeModal({
       return;
     }
     if (replyTo) {
-      const quoted = replyTo.bodyText ? `\n\n----- 原始邮件 -----\n${replyTo.bodyText}` : '';
+      const quoted = replyTo.bodyText
+        ? `\n\n${tt('compose.quoteHeader')}\n${replyTo.bodyText}`
+        : '';
       form.setFieldsValue({
         accountId: replyTo ? (defaultAccountId ?? accounts[0]?.id) : undefined,
         to: splitAddresses(replyTo.fromAddr),
@@ -159,7 +164,7 @@ export default function ComposeModal({
         const uploaded = await uploadAttachment(file);
         setAttachmentFiles((prev) => [...prev, uploaded]);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : `附件 ${file.name} 上传失败`);
+        toast.error(err instanceof Error ? err.message : tt('compose.msg.uploadFailed', { name: file.name }));
       } finally {
         setUploading(false);
       }
@@ -188,11 +193,11 @@ export default function ComposeModal({
       } else {
         await createDraft(payload);
       }
-      toast.success('草稿已保存');
+      toast.success(tt('compose.msg.draftSaved'));
       onChanged();
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '草稿保存失败');
+      toast.error(err instanceof Error ? err.message : tt('compose.msg.draftSaveFailed'));
     } finally {
       setSaving(false);
     }
@@ -227,14 +232,14 @@ export default function ComposeModal({
         try {
           await removeDraft(draft.id);
         } catch {
-          toast.warning('邮件已发出，但本地草稿清理失败，可在草稿箱手动删除');
+          toast.warning(tt('compose.msg.draftCleanupFailed'));
         }
       }
-      toast.success('邮件已发送');
+      toast.success(tt('compose.msg.sent'));
       onChanged();
       onClose();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '发送失败');
+      toast.error(err instanceof Error ? err.message : tt('compose.msg.sendFailed'));
     } finally {
       setSending(false);
     }
@@ -243,18 +248,18 @@ export default function ComposeModal({
   return (
     <Modal
       open={open}
-      title={draft ? '编辑草稿' : replyTo ? '回复' : '写邮件'}
+      title={draft ? t('compose.title.edit') : replyTo ? t('compose.title.reply') : t('compose.title.new')}
       width={760}
       onCancel={onClose}
       maskClosable={false}
       footer={
         <Space>
-          <Button onClick={onClose}>取消</Button>
+          <Button onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={saving} onClick={handleSaveDraft}>
-            存草稿
+            {t('compose.saveDraft')}
           </Button>
           <Button type="primary" loading={sending} onClick={handleSend}>
-            发送
+            {t('compose.send')}
           </Button>
         </Space>
       }
@@ -263,17 +268,17 @@ export default function ComposeModal({
         type="warning"
         showIcon
         style={{ marginBottom: 16 }}
-        message="正文为纯文本发送；草稿不保存附件"
-        description="附件在发送时随邮件发出，但「存草稿」不会保留附件引用——需要保留请直接发送。"
+        message={t('compose.notice.title')}
+        description={t('compose.notice.desc')}
       />
       <Form form={form} layout="vertical" requiredMark={false}>
         <Form.Item
           name="accountId"
-          label="发件账号"
-          rules={[{ required: true, message: '请选择发件账号' }]}
+          label={t('compose.from')}
+          rules={[{ required: true, message: t('compose.from.required') }]}
         >
           <Select
-            placeholder="选择发件邮箱"
+            placeholder={t('compose.from.placeholder')}
             options={accounts.map((item) => ({
               value: item.id,
               label: item.displayName ? `${item.displayName} <${item.email}>` : item.email,
@@ -282,23 +287,23 @@ export default function ComposeModal({
         </Form.Item>
         <Form.Item
           name="to"
-          label="收件人"
+          label={t('compose.to')}
           rules={[
-            { required: true, message: '至少填写一个收件人' },
+            { required: true, message: t('compose.to.required') },
             {
               validator: (_, value: string[] | undefined) => {
                 const list = value ?? [];
                 if (list.length === 0) {
-                  return Promise.reject(new Error('至少填写一个收件人'));
+                  return Promise.reject(new Error(t('compose.to.required')));
                 }
                 const bad = list.filter((item) => !EMAIL_PATTERN.test(item.trim()));
                 return bad.length > 0
-                  ? Promise.reject(new Error(`地址格式不正确：${bad.join('、')}`))
+                  ? Promise.reject(new Error(t('compose.to.invalid', { list: bad.join(t('common.listSep')) })))
                   : Promise.resolve();
               },
             },
           ]}
-          tooltip="输入后按回车添加，可粘贴多个地址（逗号或分号分隔）"
+          tooltip={t('compose.to.tooltip')}
         >
           <Select
             mode="tags"
@@ -307,27 +312,27 @@ export default function ComposeModal({
           />
         </Form.Item>
         <Space style={{ width: '100%' }} size={16}>
-          <Form.Item name="cc" label="抄送" style={{ flex: 1 }}>
-            <Select mode="tags" placeholder="可选" tokenSeparators={[',', ';', '，', '；']} />
+          <Form.Item name="cc" label={t('compose.cc')} style={{ flex: 1 }}>
+            <Select mode="tags" placeholder={t('common.optional')} tokenSeparators={[',', ';', '，', '；']} />
           </Form.Item>
-          <Form.Item name="bcc" label="密送" style={{ flex: 1 }}>
-            <Select mode="tags" placeholder="可选" tokenSeparators={[',', ';', '，', '；']} />
+          <Form.Item name="bcc" label={t('compose.bcc')} style={{ flex: 1 }}>
+            <Select mode="tags" placeholder={t('common.optional')} tokenSeparators={[',', ';', '，', '；']} />
           </Form.Item>
         </Space>
-        <Form.Item name="subject" label="主题">
-          <Input placeholder="邮件主题" maxLength={512} />
+        <Form.Item name="subject" label={t('compose.subject')}>
+          <Input placeholder={t('compose.subject.placeholder')} maxLength={512} />
         </Form.Item>
-        <Form.Item name="body" label="正文">
-          <Input.TextArea placeholder="邮件正文" autoSize={{ minRows: 10, maxRows: 18 }} />
+        <Form.Item name="body" label={t('compose.body')}>
+          <Input.TextArea placeholder={t('compose.body.placeholder')} autoSize={{ minRows: 10, maxRows: 18 }} />
         </Form.Item>
-        <Form.Item label="附件" tooltip="单个 25MB、单封合计 50MB">
+        <Form.Item label={t('compose.attachment')} tooltip={t('compose.attachment.limit')}>
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
             <Space wrap>
               <Upload multiple showUploadList={false} beforeUpload={handleBeforeUpload}>
-                <Button loading={uploading}>添加附件</Button>
+                <Button loading={uploading}>{t('compose.attachment.add')}</Button>
               </Upload>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                选择后立即上传；发送时才随邮件投递
+                {t('compose.attachment.hint')}
               </Typography.Text>
             </Space>
             {attachmentFiles.length > 0 ? (
@@ -340,7 +345,7 @@ export default function ComposeModal({
                       setAttachmentFiles((prev) => prev.filter((item) => item.id !== file.id))
                     }
                   >
-                    {file.originalName ?? file.fileName ?? '附件'}
+                    {file.originalName ?? file.fileName ?? t('compose.attachment.fallback')}
                   </Tag>
                 ))}
               </Space>

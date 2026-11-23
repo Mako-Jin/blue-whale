@@ -39,6 +39,8 @@ import {
   type MailRule,
   type MailRuleSaveCommand,
 } from '../api/mail';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 /** 规则表单值（开关用布尔，提交前再归一） */
 interface RuleFormValues extends MailRuleSaveCommand {
@@ -48,10 +50,16 @@ interface RuleFormValues extends MailRuleSaveCommand {
   actionFlagged: boolean;
 }
 
-/** 把多值条件渲染成标签，空条件显示为「不限」 */
-function renderCondition(value?: string | null): string {
+/**
+ * 把多值条件渲染成标签，空条件显示为「不限」。
+ *
+ * @param value 原始条件
+ * @param anyLabel 空条件的文案（由调用方按当前语言传入）
+ * @returns 渲染文本
+ */
+function renderCondition(value: string | null | undefined, anyLabel: string): string {
   if (!value) {
-    return '不限';
+    return anyLabel;
   }
   return value
     .split(',')
@@ -62,6 +70,7 @@ function renderCondition(value?: string | null): string {
 
 /** 规则面板 */
 export default function RulePanel() {
+  const { t } = useI18n();
   const [accounts, setAccounts] = useState<MailAccount[]>([]);
   const [accountId, setAccountId] = useState<number | undefined>();
   const [folders, setFolders] = useState<MailFolder[]>([]);
@@ -78,7 +87,7 @@ export default function RulePanel() {
       setAccounts(list);
       setAccountId((prev) => prev ?? list[0]?.id);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '账号列表加载失败');
+      toast.error(err instanceof Error ? err.message : tt('rule.msg.accountLoadFailed'));
     }
   }, []);
 
@@ -93,7 +102,7 @@ export default function RulePanel() {
       // 回收站不进下拉：规则不允许把邮件静默丢进回收站，后端也会拒
       setFolders(folderList.filter((item) => item.folderCode !== 'TRASH'));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '规则加载失败');
+      toast.error(err instanceof Error ? err.message : tt('rule.msg.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -151,11 +160,11 @@ export default function RulePanel() {
         accountId,
         actionFolderId: values.actionFolderId ?? undefined,
       });
-      toast.success(editing ? '规则已更新' : '规则已创建');
+      toast.success(editing ? t('rule.msg.updated') : t('rule.msg.created'));
       setOpen(false);
       await loadRules();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存失败');
+      toast.error(err instanceof Error ? err.message : tt('rule.msg.saveFailed'));
     }
   };
 
@@ -165,7 +174,7 @@ export default function RulePanel() {
       await setRuleEnabled(rule.id, enabled);
       setRows((prev) => prev.map((item) => (item.id === rule.id ? { ...item, enabled } : item)));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '状态更新失败');
+      toast.error(err instanceof Error ? err.message : tt('rule.msg.toggleFailed'));
     }
   };
 
@@ -173,10 +182,10 @@ export default function RulePanel() {
   const handleRemove = async (rule: MailRule) => {
     try {
       await removeRule(rule.id);
-      toast.success('规则已删除');
+      toast.success(tt('rule.msg.deleted'));
       await loadRules();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '删除失败');
+      toast.error(err instanceof Error ? err.message : tt('rule.msg.deleteFailed'));
     }
   };
 
@@ -186,15 +195,15 @@ export default function RulePanel() {
     try {
       const result = await applyRules(accountId);
       if (result.scanned === 0) {
-        toast.info('收件箱里没有可套用规则的邮件');
+        toast.info(tt('rule.msg.backfillNoMatch'));
       } else if (result.changed === 0) {
-        toast.success(`检查 ${result.scanned} 封，没有需要改动的邮件`);
+        toast.success(tt('rule.msg.backfillNothing', { scanned: result.scanned }));
       } else {
-        toast.success(`检查 ${result.scanned} 封，改写 ${result.changed} 封`);
+        toast.success(tt('rule.msg.backfillDone', { scanned: result.scanned, changed: result.changed }));
       }
       await loadRules();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '回填失败');
+      toast.error(err instanceof Error ? err.message : tt('rule.msg.backfillFailed'));
     } finally {
       setApplying(false);
     }
@@ -202,59 +211,67 @@ export default function RulePanel() {
 
   const columns: ColumnsType<MailRule> = [
     {
-      title: '顺序',
+      title: t('rule.col.order'),
       dataIndex: 'sortNo',
       width: 70,
       render: (value: number) => <Typography.Text type="secondary">{value}</Typography.Text>,
     },
     {
-      title: '规则',
+      title: t('rule.col.rule'),
       dataIndex: 'name',
       render: (_, row) => (
         <Space direction="vertical" size={2}>
           <Typography.Text strong>{row.name}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            发件人 {renderCondition(row.matchFrom)} · 主题 {renderCondition(row.matchSubject)}
+            {t('rule.cond.from', { value: renderCondition(row.matchFrom, t('rule.any')) })}
+            {t('rule.cond.sep')}
+            {t('rule.cond.subject', {
+              value: renderCondition(row.matchSubject, t('rule.any')),
+            })}
           </Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            收件人 {renderCondition(row.matchTo)}
-            {row.onlyWithAttachment ? ' · 仅含附件' : ''}
+            {t('rule.cond.to', { value: renderCondition(row.matchTo, t('rule.any')) })}
+            {row.onlyWithAttachment ? t('rule.cond.attachmentOnly') : ''}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: '动作',
+      title: t('rule.col.action'),
       key: 'actions',
       width: 240,
       render: (_, row) => (
         <Space size={4} wrap>
           {row.actionFolderId ? (
-            <Tag color="blue">归入 {row.actionFolderName ?? '已下线文件夹'}</Tag>
+            <Tag color="blue">
+              {t('rule.action.move', {
+                folder: row.actionFolderName ?? t('rule.action.folderOffline'),
+              })}
+            </Tag>
           ) : null}
-          {row.actionMarkSeen ? <Tag>标记已读</Tag> : null}
-          {row.actionFlagged ? <Tag>加星标</Tag> : null}
+          {row.actionMarkSeen ? <Tag>{t('rule.action.markSeen')}</Tag> : null}
+          {row.actionFlagged ? <Tag>{t('rule.action.starred')}</Tag> : null}
         </Space>
       ),
     },
     {
-      title: '命中',
+      title: t('rule.col.hits'),
       dataIndex: 'hitCount',
       width: 130,
       render: (value: number, row) => (
         <Tooltip
           title={
             row.lastHitTime
-              ? `最近 ${dayjs(row.lastHitTime).format('YYYY-MM-DD HH:mm')}`
-              : '尚未命中'
+              ? t('rule.hits.recent', { time: dayjs(row.lastHitTime).format('YYYY-MM-DD HH:mm') })
+              : t('rule.hits.never')
           }
         >
-          <span>{value} 封</span>
+          <span>{t('rule.hits.count', { count: value })}</span>
         </Tooltip>
       ),
     },
     {
-      title: '启用',
+      title: t('rule.col.enabled'),
       dataIndex: 'enabled',
       width: 80,
       render: (value: boolean, row) => (
@@ -266,23 +283,23 @@ export default function RulePanel() {
       ),
     },
     {
-      title: '操作',
+      title: t('rule.col.ops'),
       key: 'ops',
       width: 130,
       render: (_, row) => (
         <Space size={4}>
           <Button size="small" type="link" onClick={() => openForm(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title="删除后已归类的邮件不会自动移回，确定删除该规则？"
-            okText="删除"
+            title={t('rule.delete.confirm')}
+            okText={t('common.delete')}
             okButtonProps={{ danger: true }}
-            cancelText="取消"
+            cancelText={t('common.cancel')}
             onConfirm={() => handleRemove(row)}
           >
             <Button size="small" type="link" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -296,27 +313,22 @@ export default function RulePanel() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="规则只调整本平台的归类，不会移动服务器上的邮件"
-        description={
-          <span>
-            归类后的邮件在平台里落在目标文件夹，但服务器上仍在原处——手机客户端或第三方 IMAP
-            客户端看到的还是原来的位置。正文与附件不受影响：回源位置记在单独的字段上，不随归类改变。
-          </span>
-        }
+        message={t('rule.notice.title')}
+        description={<span>{t('rule.notice.desc')}</span>}
       />
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
           style={{ width: 240 }}
-          placeholder="选择邮箱账号"
+          placeholder={t('rule.account.placeholder')}
           value={accountId}
           onChange={(value) => setAccountId(value)}
           options={accounts.map((item) => ({ label: item.email, value: item.id }))}
         />
         <Button type="primary" onClick={() => openForm()}>
-          新建规则
+          {t('rule.new')}
         </Button>
         <Button loading={applying} onClick={handleApply}>
-          应用到收件箱存量
+          {t('rule.backfill')}
         </Button>
       </Space>
       <Table<MailRule>
@@ -330,69 +342,73 @@ export default function RulePanel() {
           emptyText: (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="还没有规则。规则按顺序执行，第一条命中即停。"
+              description={t('rule.empty')}
             />
           ),
         }}
       />
       <Modal
         open={open}
-        title={editing ? '编辑规则' : '新建规则'}
+        title={editing ? t('rule.dialog.edit') : t('rule.dialog.new')}
         width={680}
         onCancel={() => setOpen(false)}
         onOk={handleSubmit}
-        okText="保存"
+        okText={t('common.save')}
         destroyOnClose
       >
         <Form form={form} layout="vertical" requiredMark={false}>
           <Space style={{ width: '100%' }} size={16}>
             <Form.Item
               name="name"
-              label="规则名称"
+              label={t('rule.name')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请输入规则名称' }]}
+              rules={[{ required: true, message: t('rule.name.required') }]}
             >
-              <Input placeholder="发票邮件归档" maxLength={64} />
+              <Input placeholder={t('rule.name.placeholder')} maxLength={64} />
             </Form.Item>
             <Form.Item
               name="sortNo"
-              label="优先级"
+              label={t('rule.priority')}
               style={{ width: 130 }}
-              tooltip="数字小的先执行，命中第一条即停"
+              tooltip={t('rule.priority.tip')}
             >
               <InputNumber min={1} max={9999} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            条件之间是「同时满足」；同一个框里填多个值用英文逗号分隔，任一命中即可
+            {t('rule.cond.hint')}
           </Typography.Text>
-          <Form.Item name="matchFrom" label="发件人包含" style={{ marginTop: 8 }}>
+          <Form.Item name="matchFrom" label={t('rule.matchFrom')} style={{ marginTop: 8 }}>
             <Input placeholder="finance@example.com, noreply@invoice.com" maxLength={190} />
           </Form.Item>
-          <Form.Item name="matchSubject" label="主题包含">
-            <Input placeholder="发票, 对账单" maxLength={255} />
+          <Form.Item name="matchSubject" label={t('rule.matchSubject')}>
+            <Input placeholder={t('rule.matchSubject.placeholder')} maxLength={255} />
           </Form.Item>
-          <Form.Item name="matchTo" label="收件人或抄送包含">
+          <Form.Item name="matchTo" label={t('rule.matchTo')}>
             <Input placeholder="team@example.com" maxLength={190} />
           </Form.Item>
-          <Form.Item name="onlyWithAttachment" label="仅匹配带附件的邮件" valuePropName="checked">
+          <Form.Item
+            name="onlyWithAttachment"
+            label={t('rule.onlyWithAttachment')}
+            valuePropName="checked"
+          >
             <Switch />
           </Form.Item>
-          <Form.Item name="actionFolderId" label="归入文件夹">
+          <Form.Item name="actionFolderId" label={t('rule.actionFolder')}>
             <Select
               allowClear
-              placeholder="不移动（只做标记）"
+              placeholder={t('rule.actionFolder.placeholder')}
               options={folders.map((item) => ({ label: item.name, value: item.id }))}
             />
           </Form.Item>
           <Space size={32}>
-            <Form.Item name="actionMarkSeen" label="标记为已读" valuePropName="checked">
+            <Form.Item name="actionMarkSeen" label={t('rule.actionMarkSeen')} valuePropName="checked">
               <Switch />
             </Form.Item>
-            <Form.Item name="actionFlagged" label="加星标" valuePropName="checked">
+            <Form.Item name="actionFlagged" label={t('rule.actionFlagged')} valuePropName="checked">
               <Switch />
             </Form.Item>
-            <Form.Item name="enabled" label="立即启用" valuePropName="checked">
+            <Form.Item name="enabled" label={t('rule.enabled')} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Space>

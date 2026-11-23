@@ -14,6 +14,8 @@ import { Alert, Button, Empty, Space, Spin, Tag, Typography, message as toast } 
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import { downloadAttachment, type MailAttachment, type MailMessage } from '../api/mail';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 /** 附件大小格式化 */
 function formatSize(bytes?: number | null): string {
@@ -29,15 +31,12 @@ function formatSize(bytes?: number | null): string {
   return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
-/** 退信类型的中文说明：HARD 重试无用，SOFT 通常可稍后重发 */
-function bounceLabel(type?: string | null): string {
-  if (type === 'HARD') {
-    return '永久失败';
+/** 退信类型的词典键：HARD 重试无用，SOFT 通常可稍后重发 */
+function bounceKey(type?: string | null): 'HARD' | 'SOFT' | 'UNKNOWN' {
+  if (type === 'HARD' || type === 'SOFT') {
+    return type;
   }
-  if (type === 'SOFT') {
-    return '临时失败';
-  }
-  return '未知';
+  return 'UNKNOWN';
 }
 
 /**
@@ -98,6 +97,7 @@ export default function MailReader({
   onDelete,
   onReply,
 }: MailReaderProps) {
+  const { t } = useI18n();
   const [allowImages, setAllowImages] = useState(false);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
 
@@ -111,7 +111,7 @@ export default function MailReader({
    */
   const handleDownload = async (item: MailAttachment) => {
     if (!item.fileId) {
-      toast.warning('该附件超出单封容量上限，未缓存内容，无法下载');
+      toast.warning(tt('reader.attach.tooLarge'));
       return;
     }
     setDownloadingId(item.id);
@@ -126,7 +126,7 @@ export default function MailReader({
       link.remove();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '附件下载失败');
+      toast.error(err instanceof Error ? err.message : tt('reader.attach.downloadFailed'));
     } finally {
       setDownloadingId(null);
     }
@@ -142,7 +142,7 @@ export default function MailReader({
       <div
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}
       >
-        <Spin tip="正在读取邮件正文…">
+        <Spin tip={t('reader.loading')}>
           <div style={{ width: 200, height: 60 }} />
         </Spin>
       </div>
@@ -154,7 +154,7 @@ export default function MailReader({
       <div
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}
       >
-        <Empty description="从左侧选择一封邮件查看" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        <Empty description={t('reader.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
       </div>
     );
   }
@@ -169,26 +169,26 @@ export default function MailReader({
       >
         <Space style={{ width: '100%', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <Typography.Title level={5} style={{ margin: 0, flex: 1 }}>
-            {message.subject || '(无主题)'}
+            {message.subject || t('reader.noSubject')}
           </Typography.Title>
           <Space size={4}>
             <Button size="small" type="text" onClick={() => onToggleFlag(message)}>
-              {message.flagged === 1 ? '★ 取消星标' : '☆ 加星标'}
+              {message.flagged === 1 ? t('reader.flag.on') : t('reader.flag.off')}
             </Button>
             <Button size="small" type="text" onClick={() => onToggleSeen(message)}>
-              {message.seen === 1 ? '标为未读' : '标为已读'}
+              {message.seen === 1 ? t('reader.markUnread') : t('reader.markRead')}
             </Button>
             <Button size="small" type="text" onClick={() => onReply(message)}>
-              回复
+              {t('reader.reply')}
             </Button>
             <Button size="small" type="text" danger onClick={() => onDelete(message)}>
-              删除
+              {t('common.delete')}
             </Button>
           </Space>
         </Space>
         <div style={{ marginTop: 8, color: '#57606a', fontSize: 13, lineHeight: 1.8 }}>
           <div>
-            发件人：
+            {t('reader.from')}
             {message.fromName
               ? `${message.fromName} <${message.fromAddr ?? ''}>`
               : message.fromAddr || '-'}
@@ -197,8 +197,8 @@ export default function MailReader({
             </span>
             <span style={{ marginLeft: 16 }}>{formatSize(message.sizeBytes)}</span>
           </div>
-          <div>收件人：{message.toAddrs || '-'}</div>
-          {message.ccAddrs ? <div>抄送：{message.ccAddrs}</div> : null}
+          <div>{t('reader.to')}{message.toAddrs || '-'}</div>
+          {message.ccAddrs ? <div>{t('reader.cc')}{message.ccAddrs}</div> : null}
         </div>
       </div>
 
@@ -209,28 +209,35 @@ export default function MailReader({
           type="error"
           showIcon
           banner
-          message={`这是一封退信通知：${bounces.length} 个收件人未送达`}
+          message={t('reader.bounce.alert', { count: bounces.length })}
           description={
             <div style={{ fontSize: 12, lineHeight: 1.8 }}>
-              {bounces.map((item) => (
-                <div key={item.id}>
-                  <Typography.Text strong>{item.recipient}</Typography.Text>
-                  <Tag
-                    color={item.bounceType === 'HARD' ? 'red' : 'orange'}
-                    style={{ marginLeft: 8 }}
-                  >
-                    {bounceLabel(item.bounceType)}
-                  </Tag>
-                  {item.statusCode ? (
-                    <span style={{ marginLeft: 8 }}>{item.statusCode}</span>
-                  ) : null}
-                  {item.diagnostic ? (
-                    <div style={{ color: '#57606a', wordBreak: 'break-all' }}>
-                      {item.diagnostic}
-                    </div>
-                  ) : null}
-                </div>
-              ))}
+              {bounces.map((item) => {
+                const kind = bounceKey(item.bounceType);
+                return (
+                  <div key={item.id}>
+                    <Typography.Text strong>{item.recipient}</Typography.Text>
+                    <Tag
+                      color={item.bounceType === 'HARD' ? 'red' : 'orange'}
+                      style={{ marginLeft: 8 }}
+                    >
+                      {kind === 'HARD'
+                        ? t('reader.bounce.hard')
+                        : kind === 'SOFT'
+                          ? t('reader.bounce.soft')
+                          : t('reader.bounce.unknown')}
+                    </Tag>
+                    {item.statusCode ? (
+                      <span style={{ marginLeft: 8 }}>{item.statusCode}</span>
+                    ) : null}
+                    {item.diagnostic ? (
+                      <div style={{ color: '#57606a', wordBreak: 'break-all' }}>
+                        {item.diagnostic}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           }
         />
@@ -243,9 +250,9 @@ export default function MailReader({
           banner
           message={
             <span>
-              为保护隐私，远程图片已默认屏蔽（图片可用于追踪已读）。
+              {t('reader.images.blocked')}
               <Button type="link" size="small" onClick={() => setAllowImages(true)}>
-                显示图片
+                {t('reader.images.show')}
               </Button>
             </span>
           }
@@ -256,7 +263,7 @@ export default function MailReader({
         {message.bodyHtml ? (
           // sandbox 留空即「全部权限关闭」：不执行脚本、不同源、不弹窗（popup 由 base target 触发）
           <iframe
-            title="邮件正文"
+            title={t('reader.body.title')}
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             srcDoc={srcDoc}
             style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
@@ -277,7 +284,7 @@ export default function MailReader({
             ) : (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="这封邮件没有可显示的正文（可能是纯附件邮件或正文回源失败）"
+                description={t('reader.body.empty')}
               />
             )}
           </div>
@@ -287,7 +294,9 @@ export default function MailReader({
       {attachments.length > 0 ? (
         <div style={{ padding: '10px 20px', borderTop: '1px solid #f0f0f0', flex: '0 0 auto' }}>
           <Space wrap size={8}>
-            <Typography.Text type="secondary">附件 {attachments.length} 个：</Typography.Text>
+            <Typography.Text type="secondary">
+              {t('reader.attach.count', { count: attachments.length })}
+            </Typography.Text>
             {attachments.map((item) => (
               <Tag
                 key={item.id}
@@ -298,8 +307,11 @@ export default function MailReader({
                   }
                 }}
               >
-                {item.fileName || '未命名'}（{formatSize(item.sizeBytes)}）
-                {downloadingId === item.id ? ' 下载中…' : ''}
+                {t('reader.attach.item', {
+                  name: item.fileName || t('reader.attach.unnamed'),
+                  size: formatSize(item.sizeBytes),
+                })}
+                {downloadingId === item.id ? ` ${t('reader.attach.downloading')}` : ''}
               </Tag>
             ))}
           </Space>

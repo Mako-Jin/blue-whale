@@ -7,6 +7,9 @@ import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import App from './App';
 import { setPlatformHostProps } from './api/client';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
+import { AntdLocaleProvider, I18nProvider } from './i18n';
+import { tt } from './i18n/t';
 import './index.css';
 
 // 前端日志与审计接入：console 开发者日志 + 全局事件审计（REQ-SEC-006 通道③④）
@@ -21,13 +24,17 @@ function render(props?: { container?: HTMLElement }) {
   root = ReactDOM.createRoot(mountNode);
   root.render(
     <React.StrictMode>
-      <ThemeProvider>
-        <AntdApp>
-          <ErrorBoundary>
-            <App />
-          </ErrorBoundary>
-        </AntdApp>
-      </ThemeProvider>
+      <I18nProvider>
+        <ThemeProvider>
+          <AntdLocaleProvider>
+            <AntdApp>
+              <ErrorBoundary>
+                <App />
+              </ErrorBoundary>
+            </AntdApp>
+          </AntdLocaleProvider>
+        </ThemeProvider>
+      </I18nProvider>
     </React.StrictMode>,
   );
 }
@@ -35,6 +42,10 @@ function render(props?: { container?: HTMLElement }) {
 if (!(window as unknown as { __POWERED_BY_QIANKUN__?: boolean }).__POWERED_BY_QIANKUN__) {
   render();
 }
+
+// 标签页标题：独立运行时跟随语言，嵌入基座时共享包内部直接放手（改标题会把
+// 基座与其他子应用的标签名一起换掉）。判定与订阅都在共享包里，这里只给当前标题。
+bindDocumentTitle(() => tt('layout.title'));
 
 export async function bootstrap() {}
 

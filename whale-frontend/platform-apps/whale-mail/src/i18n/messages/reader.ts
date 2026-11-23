@@ -1,0 +1,63 @@
+// 邮件阅读区文案。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const readerMessages = defineMessages(
+  {
+    'reader.loading': '正在读取邮件正文…',
+    'reader.empty': '从左侧选择一封邮件查看',
+    'reader.noSubject': '(无主题)',
+    'reader.flag.on': '★ 取消星标',
+    'reader.flag.off': '☆ 加星标',
+    'reader.markUnread': '标为未读',
+    'reader.markRead': '标为已读',
+    'reader.reply': '回复',
+    'reader.from': '发件人：',
+    'reader.to': '收件人：',
+    'reader.cc': '抄送：',
+    'reader.bounce.alert': '这是一封退信通知：{count} 个收件人未送达',
+    'reader.bounce.hard': '永久失败',
+    'reader.bounce.soft': '临时失败',
+    'reader.bounce.unknown': '未知',
+    'reader.images.blocked': '为保护隐私，远程图片已默认屏蔽（图片可用于追踪已读）。',
+    'reader.images.show': '显示图片',
+    'reader.body.title': '邮件正文',
+    'reader.body.empty': '这封邮件没有可显示的正文（可能是纯附件邮件或正文回源失败）',
+    'reader.attach.count': '附件 {count} 个：',
+    'reader.attach.item': '{name}（{size}）',
+    'reader.attach.unnamed': '未命名',
+    'reader.attach.downloading': '下载中…',
+    'reader.attach.tooLarge': '该附件超出单封容量上限，未缓存内容，无法下载',
+    'reader.attach.downloadFailed': '附件下载失败',
+  },
+  {
+    'reader.loading': 'Loading message body…',
+    'reader.empty': 'Select a message on the left to read it',
+    'reader.noSubject': '(no subject)',
+    'reader.flag.on': '★ Unstar',
+    'reader.flag.off': '☆ Star',
+    'reader.markUnread': 'Mark as unread',
+    'reader.markRead': 'Mark as read',
+    'reader.reply': 'Reply',
+    'reader.from': 'From:',
+    'reader.to': 'To:',
+    'reader.cc': 'Cc:',
+    'reader.bounce.alert': 'This is a bounce notice: {count} recipient(s) not delivered',
+    'reader.bounce.hard': 'Permanent failure',
+    'reader.bounce.soft': 'Temporary failure',
+    'reader.bounce.unknown': 'Unknown',
+    'reader.images.blocked':
+      'Remote images are blocked by default for privacy (images can be used to track reads).',
+    'reader.images.show': 'Show images',
+    'reader.body.title': 'Message body',
+    'reader.body.empty':
+      'This message has no displayable body (it may be attachment-only or the body could not be fetched)',
+    'reader.attach.count': 'Attachments ({count}):',
+    'reader.attach.item': '{name} ({size})',
+    'reader.attach.unnamed': 'Unnamed',
+    'reader.attach.downloading': 'downloading…',
+    'reader.attach.tooLarge':
+      'This attachment exceeds the per-message size limit and was not cached, so it cannot be downloaded',
+    'reader.attach.downloadFailed': 'Failed to download attachment',
+  },
+);

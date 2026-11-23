@@ -48,6 +48,8 @@ import {
 } from '../api/mail';
 import ComposeModal from '../components/ComposeModal';
 import MailReader from '../components/MailReader';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 /** 每页条数 */
 const PAGE_SIZE = 20;
@@ -81,6 +83,7 @@ const PANE_STYLE: CSSProperties = {
 
 /** 邮箱主界面 */
 export default function MailPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const fidParam = searchParams.get('fid');
@@ -137,7 +140,7 @@ export default function MailPage() {
       setAccounts(list);
       setAccountId((prev) => prev ?? list[0]?.id);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '邮箱账号加载失败');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.accountLoadFailed'));
     } finally {
       setAccountLoaded(true);
     }
@@ -152,7 +155,7 @@ export default function MailPage() {
       // 在平台里永远看不见
       setFolders(await listFolders(accountId));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '文件夹加载失败');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.folderLoadFailed'));
     }
   }, [accountId]);
 
@@ -191,7 +194,7 @@ export default function MailPage() {
         setDrafts([]);
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '邮件列表加载失败');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.listLoadFailed'));
       setRows([]);
       setDrafts([]);
     } finally {
@@ -238,7 +241,7 @@ export default function MailPage() {
         }
       } catch (err) {
         if (!cancelled) {
-          toast.error(err instanceof Error ? err.message : '邮件详情加载失败');
+          toast.error(err instanceof Error ? err.message : tt('mail.msg.detailLoadFailed'));
         }
       } finally {
         if (!cancelled) {
@@ -289,10 +292,12 @@ export default function MailPage() {
     setSyncing(true);
     try {
       const added = await syncAccount(accountId);
-      toast.success(added > 0 ? `同步完成，新增 ${added} 封` : '同步完成，没有新邮件');
+      toast.success(
+        added > 0 ? t('mail.msg.syncDone', { count: added }) : t('mail.msg.syncNoNew'),
+      );
       await Promise.all([loadList(), loadFolders(), loadUnread()]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '同步失败，请检查账号凭据与服务器连通性');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.syncFailed'));
     } finally {
       setSyncing(false);
     }
@@ -310,7 +315,7 @@ export default function MailPage() {
         prev.map((row) => (row.id === target.id ? { ...row, flagged: next ? 1 : 0 } : row)),
       );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '星标操作失败');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.flagFailed'));
     }
   };
 
@@ -325,7 +330,7 @@ export default function MailPage() {
       );
       void loadUnread();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '已读状态更新失败');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.seenFailed'));
     }
   };
 
@@ -333,12 +338,12 @@ export default function MailPage() {
   const handleDelete = async (target: MailMessage) => {
     try {
       await removeMessage(target.id);
-      toast.success('已移入回收站');
+      toast.success(tt('mail.msg.movedTrash'));
       setDetail(null);
       setSearchParams(folderParams());
       await Promise.all([loadList(), loadFolders(), loadUnread()]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '删除失败');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.deleteFailed'));
     }
   };
 
@@ -346,10 +351,10 @@ export default function MailPage() {
   const handleDeleteDraft = async (draft: MailDraft) => {
     try {
       await removeDraft(draft.id);
-      toast.success('草稿已删除');
+      toast.success(tt('mail.msg.draftDeleted'));
       await loadList();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '草稿删除失败');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.draftDeleteFailed'));
     }
   };
 
@@ -370,14 +375,18 @@ export default function MailPage() {
       void loadUnread();
       const changes: string[] = [];
       if (result.added > 0) {
-        changes.push(`新增 ${result.added}`);
+        changes.push(t('mail.msg.folderAdded', { count: result.added }));
       }
       if (result.removed > 0) {
-        changes.push(`下线 ${result.removed}`);
+        changes.push(t('mail.msg.folderRemoved', { count: result.removed }));
       }
-      toast.success(changes.length > 0 ? `文件夹已更新：${changes.join('、')}` : '文件夹已是最新');
+      toast.success(
+        changes.length > 0
+          ? t('mail.msg.folderUpdated', { changes: changes.join(t('common.listSep')) })
+          : t('mail.msg.folderUpToDate'),
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '文件夹刷新失败，请检查 IMAP 连接');
+      toast.error(err instanceof Error ? err.message : tt('mail.msg.folderRefreshFailed'));
     } finally {
       setRefreshing(false);
     }
@@ -434,11 +443,11 @@ export default function MailPage() {
     return (
       <Result
         status="info"
-        title="还没有绑定邮箱账号"
-        subTitle="绑定后即可在这里收发邮件。凭据不落库，只保存配置中心里的键名。"
+        title={t('mail.bind.title')}
+        subTitle={t('mail.bind.desc')}
         extra={
           <Button type="primary" onClick={() => navigate('/account')}>
-            去绑定账号
+            {t('mail.bind.action')}
           </Button>
         }
       />
@@ -451,19 +460,19 @@ export default function MailPage() {
       <div style={{ ...PANE_STYLE, width: 180, flex: '0 0 180px' }}>
         <div style={{ padding: 12, borderBottom: '1px solid #f0f0f0' }}>
           <Button type="primary" block onClick={() => openCompose()}>
-            写邮件
+            {t('mail.compose')}
           </Button>
         </div>
         <div style={{ flex: 1, overflow: 'auto', padding: 8 }}>
           {folders.length === 0 ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无文件夹" />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('mail.folder.empty')} />
           ) : (
             <>
               {systemFolders.map(renderFolder)}
               {customFolders.length > 0 ? (
                 <>
                   <Divider plain style={{ margin: '10px 0 4px', fontSize: 12, color: '#8c8c8c' }}>
-                    我的文件夹
+                    {t('mail.folder.title')}
                   </Divider>
                   {customFolders.map(renderFolder)}
                 </>
@@ -473,11 +482,11 @@ export default function MailPage() {
         </div>
         <div style={{ padding: 8, borderTop: '1px solid #f0f0f0', display: 'flex', gap: 6 }}>
           <Button style={{ flex: 1 }} loading={syncing} onClick={handleSync}>
-            同步邮件
+            {t('mail.sync')}
           </Button>
-          <Tooltip title="探测服务器上的新文件夹">
+          <Tooltip title={t('mail.refresh.tip')}>
             <Button loading={refreshing} onClick={handleRefreshFolders}>
-              刷新
+              {t('mail.refresh')}
             </Button>
           </Tooltip>
         </div>
@@ -488,7 +497,7 @@ export default function MailPage() {
         <div style={{ padding: 8, borderBottom: '1px solid #f0f0f0' }}>
           <Input.Search
             allowClear
-            placeholder="搜索主题 / 发件人 / 正文"
+            placeholder={t('mail.search.placeholder')}
             value={keywordInput}
             onChange={(event) => setKeywordInput(event.target.value)}
             onSearch={(value) => {
@@ -508,8 +517,8 @@ export default function MailPage() {
                 setScope(value as 'FOLDER' | 'ALL');
               }}
               options={[
-                { label: '当前文件夹', value: 'FOLDER' },
-                { label: '全部文件夹', value: 'ALL' },
+                { label: t('mail.scope.folder'), value: 'FOLDER' },
+                { label: t('mail.scope.all'), value: 'ALL' },
               ]}
             />
           ) : null}
@@ -524,8 +533,8 @@ export default function MailPage() {
                 setDraftSource(value as 'LOCAL' | 'SERVER');
               }}
               options={[
-                { label: '本机草稿', value: 'LOCAL' },
-                { label: '服务器', value: 'SERVER' },
+                { label: t('mail.source.local'), value: 'LOCAL' },
+                { label: t('mail.source.server'), value: 'SERVER' },
               ]}
             />
           ) : null}
@@ -541,7 +550,7 @@ export default function MailPage() {
               <Empty
                 style={{ marginTop: 48 }}
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="没有本机草稿"
+                description={t('mail.draft.empty')}
               />
             ) : (
               drafts.map((draft) => (
@@ -556,7 +565,7 @@ export default function MailPage() {
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                     <Typography.Text strong ellipsis style={{ flex: 1 }}>
-                      {draft.subject || '(无主题)'}
+                      {draft.subject || t('mail.noSubject')}
                     </Typography.Text>
                     <Typography.Text
                       type="secondary"
@@ -566,7 +575,10 @@ export default function MailPage() {
                     </Typography.Text>
                   </div>
                   <div style={{ marginTop: 4, fontSize: 12, color: '#8c8c8c' }}>
-                    <span style={{ marginRight: 8 }}>收件人：{draft.toAddrs || '(未填写)'}</span>
+                    <span style={{ marginRight: 8 }}>
+                      {t('mail.to.prefix')}
+                      {draft.toAddrs || t('mail.to.missing')}
+                    </span>
                     <Button
                       type="link"
                       size="small"
@@ -577,7 +589,7 @@ export default function MailPage() {
                         void handleDeleteDraft(draft);
                       }}
                     >
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </div>
                 </div>
@@ -587,7 +599,7 @@ export default function MailPage() {
             <Empty
               style={{ marginTop: 48 }}
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="这个文件夹没有邮件"
+              description={t('mail.list.empty')}
             />
           ) : (
             rows.map((row) => {
@@ -610,7 +622,7 @@ export default function MailPage() {
                       ellipsis
                       style={{ flex: 1, fontSize: 13 }}
                     >
-                      {row.fromName || row.fromAddr || '(未知发件人)'}
+                      {row.fromName || row.fromAddr || t('mail.sender.unknown')}
                     </Typography.Text>
                     <Typography.Text
                       type="secondary"
@@ -624,7 +636,7 @@ export default function MailPage() {
                       ellipsis
                       style={{ fontSize: 13, fontWeight: row.seen !== 1 ? 600 : 400 }}
                     >
-                      {row.subject || '(无主题)'}
+                      {row.subject || t('mail.noSubject')}
                     </Typography.Text>
                   </div>
                   <div
@@ -673,7 +685,7 @@ export default function MailPage() {
               height: '100%',
             }}
           >
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="点击左侧草稿继续编辑" />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('mail.draft.pick')} />
           </div>
         ) : (
           <MailReader

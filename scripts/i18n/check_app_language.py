@@ -1,0 +1,141 @@
+"""2D 业务子应用的前端语言门禁（按应用登记）。
+
+27 个业务子应用原先一个都没有 `i18n` 目录。逐个接进来的过程里，最容易出事的不是
+"还有多少行没翻"，而是**翻了却没人守**：某次改需求顺手加一句中文，界面第二天
+又出现半句中文，而所有单测、构建、e2e 都还是绿的。
+
+所以这里按"已迁移应用清单"跑同构检查，规则与 `check_admin_language.py` 共用
+`langscan.py`：中英键一致、聚合不漏模块、机制只在共享包、界面零写死中文、
+以及**每个应用必须有英文态零中文的回归测试**（没有测试的迁移等于没迁）。
+
+清单是白名单而不是"扫全目录"：未迁移的应用现在就满是中文，把它们一起扫进来
+只会让门禁永远红着，红久了就没人看了。迁一个登记一个。
+
+用法：
+    python scripts/i18n/check_app_language.py            # 检查清单内全部
+    python scripts/i18n/check_app_language.py whale-mail # 只查一个
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from langscan import (  # noqa: E402
+    CJK,
+    chinese_lines,
+    check_aggregation,
+    check_document_title,
+    check_message_modules,
+    check_provider,
+    check_tt_entry,
+    has_shared_dependency,
+    read,
+    report,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+APPS_DIR = ROOT / "whale-frontend/platform-apps"
+SHARED_I18N_PKG = "@bluewhale/whale-common-i18n"
+
+# 已完成 i18n 收口、纳入门禁的应用目录名。新迁一个就在这里加一行。
+MIGRATED = (
+    "whale-mail",
+)
+
+
+def check_app(app: str, errors) -> tuple:
+    """检查单个应用，返回 (界面文件数, 文案模块数, tt() 使用点数)。"""
+    base = APPS_DIR / app
+    src = base / "src"
+    i18n = src / "i18n"
+    messages = i18n / "messages"
+
+    if not src.is_dir():
+        errors.append(f"[{app}] 找不到应用源码目录：{src}")
+        return 0, 0, 0
+    if not messages.is_dir():
+        errors.append(f"[{app}] 没有 i18n/messages 词典目录，语言门禁无从校验")
+        return 0, 0, 0
+
+    # ---- 1. 界面文案不得写死中文 ----
+    files = [
+        p
+        for p in src.rglob("*")
+        if p.suffix in (".ts", ".tsx")
+        and ".test." not in p.name
+        and not p.relative_to(src).as_posix().startswith(("i18n/", "test/"))
+    ]
+    if not files:
+        errors.append(f"[{app}] 没有扫到任何界面文件，门禁失效（路径写错了？）")
+    for rel, line, text in chinese_lines(src, skip_dirs=("i18n/", "test/")):
+        errors.append(f"[{app}/{rel}:{line}] 界面文案写死中文，应走 t(): {text[:60]}")
+
+    # ---- 2. 依赖必须来自共享包 ----
+    if not has_shared_dependency(base / "package.json", SHARED_I18N_PKG):
+        errors.append(f"[{app}] package.json 未依赖 {SHARED_I18N_PKG}")
+
+    # ---- 3. 非组件模块出口 + 机制只在共享包 ----
+    check_tt_entry(i18n, errors, SHARED_I18N_PKG, label=app)
+    check_provider(i18n, errors, label=app)
+
+    # ---- 4. 中英键一致 + 聚合不漏模块 ----
+    module_count = check_message_modules(messages, errors, label=app)
+    check_aggregation(messages, errors, label=app)
+
+    # ---- 5. 必须有英文态零中文的回归测试 ----
+    # 只查"存在 .test.tsx"会被随便一个渲染测试骗过，所以要求测试里同时出现
+    # en-US 与 CJK 正则——这两样齐了，才算真的在断言"零中文"
+    regression = []
+    for path in src.rglob("*.test.ts*"):
+        body = read(path)
+        if "en-US" in body and ("u4e00" in body or CJK.pattern in body):
+            regression.append(path)
+    if not regression:
+        errors.append(
+            f"[{app}] 缺少英文态零中文的回归测试（测试里需同时出现 en-US 与 CJK 正则）"
+        )
+
+    # ---- 6. tt() 真的用起来了 ----
+    tt_users = sum(
+        1 for path in files if "'../i18n/t'" in read(path) or "'../../i18n/t'" in read(path)
+    )
+    if tt_users == 0:
+        errors.append(f"[{app}] 没有任何非组件模块使用 tt()，API 错误仍会抛中文")
+
+    # ---- 7. 浏览器标签标题：静态中立 + 独立运行时跟随语言 ----
+    check_document_title(base, errors, SHARED_I18N_PKG, label=app)
+
+    return len(files), module_count, tt_users
+
+
+def main() -> int:
+    if not APPS_DIR.is_dir():
+        print(f"[FAIL] 找不到业务子应用目录：{APPS_DIR}")
+        return 1
+
+    apps = sys.argv[1:] or list(MIGRATED)
+    unknown = [a for a in apps if a not in MIGRATED]
+    if unknown:
+        # 传了清单外的应用就直接拒：要么忘了登记，要么目录名写错，两种都该当场发现
+        print(f"[FAIL] 以下应用未在 MIGRATED 清单登记：{', '.join(unknown)}")
+        return 1
+    if not apps:
+        print("[FAIL] MIGRATED 清单为空，门禁失效")
+        return 1
+
+    errors = []
+    rows = []
+    for app in apps:
+        files, modules, tt_users = check_app(app, errors)
+        rows.append(f"{app}({files} 文件/{modules} 模块/{tt_users} 处 tt())")
+
+    return report(
+        errors,
+        f"业务子应用语言门禁扫描 {len(apps)} 个应用",
+        "、".join(rows),
+    )
+
+
+if __name__ == "__main__":
+    sys.exit(main())

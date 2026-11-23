@@ -35,12 +35,15 @@ import {
   type MailAccountSaveCommand,
 } from '../api/mail';
 import RulePanel from '../components/RulePanel';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 /** 账号表单值 */
 type AccountFormValues = MailAccountSaveCommand;
 
 /** 账号设置页 */
 export default function AccountPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MailAccount[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncingId, setSyncingId] = useState<number | null>(null);
@@ -53,7 +56,7 @@ export default function AccountPage() {
     try {
       setRows(await listAccounts());
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '账号列表加载失败');
+      toast.error(err instanceof Error ? err.message : tt('account.msg.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -95,15 +98,15 @@ export default function AccountPage() {
     try {
       if (editing) {
         await updateAccount(editing.id, values);
-        toast.success('账号已更新');
+        toast.success(tt('account.msg.updated'));
       } else {
         await createAccount(values);
-        toast.success('账号已绑定');
+        toast.success(tt('account.msg.bound'));
       }
       setOpen(false);
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存失败');
+      toast.error(err instanceof Error ? err.message : tt('account.msg.saveFailed'));
     }
   };
 
@@ -111,10 +114,10 @@ export default function AccountPage() {
   const handleRemove = async (account: MailAccount) => {
     try {
       await removeAccount(account.id);
-      toast.success('已解绑');
+      toast.success(tt('account.msg.unbound'));
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '解绑失败');
+      toast.error(err instanceof Error ? err.message : tt('account.msg.unbindFailed'));
     }
   };
 
@@ -123,10 +126,12 @@ export default function AccountPage() {
     setSyncingId(account.id);
     try {
       const added = await syncAccount(account.id);
-      toast.success(added > 0 ? `同步完成，新增 ${added} 封` : '同步完成，没有新邮件');
+      toast.success(
+        added > 0 ? t('account.msg.syncDone', { count: added }) : t('account.msg.syncNoNew'),
+      );
       await load();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '同步失败');
+      toast.error(err instanceof Error ? err.message : tt('account.msg.syncFailed'));
     } finally {
       setSyncingId(null);
     }
@@ -134,19 +139,19 @@ export default function AccountPage() {
 
   const columns: ColumnsType<MailAccount> = [
     {
-      title: '邮箱',
+      title: t('account.col.email'),
       dataIndex: 'email',
       render: (_, row) => (
         <Space direction="vertical" size={0}>
           <Typography.Text strong>{row.email}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {row.displayName || '未设置显示名'}
+            {row.displayName || t('account.displayName.missing')}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: '协议端点',
+      title: t('account.col.endpoint'),
       dataIndex: 'imapHost',
       render: (_, row) => (
         <Space direction="vertical" size={0}>
@@ -160,38 +165,46 @@ export default function AccountPage() {
       ),
     },
     {
-      title: '类型',
+      title: t('account.col.type'),
       dataIndex: 'accountType',
       width: 90,
       render: (value: string | null) =>
-        value === 'SHARED' ? <Tag color="blue">共享</Tag> : <Tag>个人</Tag>,
+        value === 'SHARED' ? (
+          <Tag color="blue">{t('account.type.shared')}</Tag>
+        ) : (
+          <Tag>{t('account.type.personal')}</Tag>
+        ),
     },
     {
-      title: '定时同步',
+      title: t('account.col.sync'),
       dataIndex: 'syncEnabled',
       width: 100,
       render: (value: number | null) =>
-        value === 1 ? <Tag color="green">开启</Tag> : <Tag color="default">关闭</Tag>,
+        value === 1 ? (
+          <Tag color="green">{t('account.sync.on')}</Tag>
+        ) : (
+          <Tag color="default">{t('account.sync.off')}</Tag>
+        ),
     },
     {
-      title: '最近同步',
+      title: t('account.col.lastSync'),
       dataIndex: 'lastSyncTime',
       width: 170,
       render: (value: string | null) =>
         value ? (
           dayjs(value).format('YYYY-MM-DD HH:mm')
         ) : (
-          <Typography.Text type="secondary">从未</Typography.Text>
+          <Typography.Text type="secondary">{t('account.sync.never')}</Typography.Text>
         ),
     },
     {
-      title: '操作',
+      title: t('account.col.ops'),
       key: 'actions',
       width: 200,
       render: (_, row) => (
         <Space size={4}>
           <Button size="small" type="link" onClick={() => openForm(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Button
             size="small"
@@ -199,17 +212,17 @@ export default function AccountPage() {
             loading={syncingId === row.id}
             onClick={() => handleSync(row)}
           >
-            同步
+            {t('account.sync.action')}
           </Button>
           <Popconfirm
-            title="解绑后本地索引与草稿会一并清理，确定继续？"
-            okText="解绑"
+            title={t('account.unbind.confirm')}
+            okText={t('account.unbind')}
             okButtonProps={{ danger: true }}
-            cancelText="取消"
+            cancelText={t('common.cancel')}
             onConfirm={() => handleRemove(row)}
           >
             <Button size="small" type="link" danger>
-              解绑
+              {t('account.unbind')}
             </Button>
           </Popconfirm>
         </Space>
@@ -223,13 +236,13 @@ export default function AccountPage() {
         items={[
           {
             key: 'account',
-            label: '邮箱账号',
+            label: t('account.tab.account'),
             children: (
               <Card
-                title="邮箱账号"
+                title={t('account.tab.account')}
                 extra={
                   <Button type="primary" onClick={() => openForm()}>
-                    绑定账号
+                    {t('account.bind')}
                   </Button>
                 }
                 style={{ borderRadius: 8 }}
@@ -238,12 +251,12 @@ export default function AccountPage() {
                   type="info"
                   showIcon
                   style={{ marginBottom: 16 }}
-                  message="凭据只存「引用键」，不存密码"
+                  message={t('account.notice.title')}
                   description={
                     <span>
-                      例如填 <Typography.Text code>mail.credential.zhangsan</Typography.Text>，
-                      其值由部署侧注入到环境变量或配置中心。填错会导致同步与发信报「凭据解析失败」，
-                      而不是静默用空密码连接。
+                      {t('account.notice.before')}
+                      <Typography.Text code>mail.credential.zhangsan</Typography.Text>
+                      {t('account.notice.after')}
                     </span>
                   }
                 />
@@ -254,59 +267,59 @@ export default function AccountPage() {
                   columns={columns}
                   dataSource={rows}
                   pagination={false}
-                  locale={{ emptyText: '还没有绑定邮箱账号' }}
+                  locale={{ emptyText: t('account.empty') }}
                 />
               </Card>
             ),
           },
-          { key: 'rule', label: '收信规则', children: <RulePanel /> },
+          { key: 'rule', label: t('account.tab.rule'), children: <RulePanel /> },
         ]}
       />
 
       <Modal
         open={open}
-        title={editing ? '编辑邮箱账号' : '绑定邮箱账号'}
+        title={editing ? t('account.dialog.edit') : t('account.dialog.bind')}
         width={640}
         onCancel={() => setOpen(false)}
         onOk={handleSubmit}
-        okText={editing ? '保存' : '绑定'}
+        okText={editing ? t('common.save') : t('account.okBind')}
         destroyOnClose
       >
         <Form form={form} layout="vertical" requiredMark={false}>
           <Form.Item
             name="email"
-            label="邮箱地址"
+            label={t('account.email')}
             rules={[
-              { required: true, message: '请输入邮箱地址' },
-              { type: 'email', message: '邮箱地址格式不正确' },
+              { required: true, message: t('account.email.required') },
+              { type: 'email', message: t('account.email.invalid') },
             ]}
           >
             <Input placeholder="zhangsan@example.com" maxLength={190} />
           </Form.Item>
           <Space style={{ width: '100%' }} size={16}>
-            <Form.Item name="displayName" label="发件显示名" style={{ flex: 1 }}>
-              <Input placeholder="张三" maxLength={96} />
+            <Form.Item name="displayName" label={t('account.displayName')} style={{ flex: 1 }}>
+              <Input placeholder={t('account.displayName.placeholder')} maxLength={96} />
             </Form.Item>
-            <Form.Item name="accountType" label="账号类型" style={{ width: 160 }}>
+            <Form.Item name="accountType" label={t('account.accountType')} style={{ width: 160 }}>
               <Input placeholder="PERSONAL / SHARED" maxLength={16} />
             </Form.Item>
           </Space>
           <Form.Item
             name="secretRef"
-            label="凭据引用"
-            tooltip="配置中心或环境变量里的键名，不是密码本身"
-            rules={[{ required: !editing, message: '请输入凭据引用键名' }]}
+            label={t('account.credential')}
+            tooltip={t('account.credential.tip')}
+            rules={[{ required: !editing, message: t('account.credential.required') }]}
           >
             <Input placeholder="mail.credential.zhangsan" maxLength={190} />
           </Form.Item>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            留空协议端点则使用全局默认（WHALE_MAIL_IMAP_HOST / WHALE_MAIL_SMTP_HOST）
+            {t('account.endpoint.hint')}
           </Typography.Text>
           <Space style={{ width: '100%', marginTop: 8 }} size={16}>
-            <Form.Item name="imapHost" label="IMAP 主机" style={{ flex: 1 }}>
+            <Form.Item name="imapHost" label={t('account.imapHost')} style={{ flex: 1 }}>
               <Input placeholder="imap.example.com" maxLength={128} />
             </Form.Item>
-            <Form.Item name="imapPort" label="IMAP 端口" style={{ width: 140 }}>
+            <Form.Item name="imapPort" label={t('account.imapPort')} style={{ width: 140 }}>
               <InputNumber min={1} max={65535} style={{ width: '100%' }} placeholder="993" />
             </Form.Item>
             <Form.Item
@@ -319,10 +332,10 @@ export default function AccountPage() {
             </Form.Item>
           </Space>
           <Space style={{ width: '100%' }} size={16}>
-            <Form.Item name="smtpHost" label="SMTP 主机" style={{ flex: 1 }}>
+            <Form.Item name="smtpHost" label={t('account.smtpHost')} style={{ flex: 1 }}>
               <Input placeholder="smtp.example.com" maxLength={128} />
             </Form.Item>
-            <Form.Item name="smtpPort" label="SMTP 端口" style={{ width: 140 }}>
+            <Form.Item name="smtpPort" label={t('account.smtpPort')} style={{ width: 140 }}>
               <InputNumber min={1} max={65535} style={{ width: '100%' }} placeholder="465" />
             </Form.Item>
             <Form.Item
@@ -334,7 +347,7 @@ export default function AccountPage() {
               <Switch />
             </Form.Item>
           </Space>
-          <Form.Item name="syncEnabled" label="参与定时同步" valuePropName="checked">
+          <Form.Item name="syncEnabled" label={t('account.syncEnabled')} valuePropName="checked">
             <Switch />
           </Form.Item>
         </Form>
