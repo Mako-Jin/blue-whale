@@ -1957,13 +1957,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   scene.add(npcs.group);
 
   const npcLabels = new Map();
+  /** 名牌写的是人，语言一换就得重写；元素留着，只改文本 */
+  function paintNpcLabels(): void {
+    for (const n of npcs.list) {
+      const el = npcLabels.get(n.def.id);
+      if (!el) {
+        continue;
+      }
+      el.innerHTML = `<b>${ct(n.def.name)}</b><span>${ct(n.def.role)}</span>`;
+    }
+  }
   for (const n of npcs.list) {
     const el = document.createElement('div');
     el.className = 'bww-nlabel';
-    el.innerHTML = `<b>${n.def.name}</b><span>${n.def.role}</span>`;
     labelsRoot.appendChild(el);
     npcLabels.set(n.def.id, el);
   }
+  paintNpcLabels();
 
   /* ---- 城民委托 ----
    * 状态机自己管存档（localStorage），这里只管三件事：把玩家位置喂进去、
@@ -2024,9 +2034,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     questHud.innerHTML = list
       .map((item) => {
-        const goal = item.nextStep ? item.nextStep.label : '回去向委托人复命';
+        const goal = item.nextStep ? ct(item.nextStep.label) : ct('回去向委托人复命');
         return `<div class="bww-quest-row${item.nextStep ? '' : ' is-ready'}" data-quest-row="${item.quest.id}">
-        <div class="bww-quest-row-top"><b>${item.quest.title}</b><i>${item.done}/${item.total}</i></div>
+        <div class="bww-quest-row-top"><b>${ct(item.quest.title)}</b><i>${item.done}/${item.total}</i></div>
         <div class="bww-quest-row-goal">${goal}</div>
         <div class="bww-quest-row-dist" data-quest-dist="${item.quest.id}">—</div>
       </div>`;
@@ -2076,7 +2086,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
       const d = Math.hypot(player.pos.x - tx, player.pos.z - tz);
       // 可交时不再报"还差多少米"，那句话已经没意义了
-      row.el.textContent = step ? `还差 ${Math.round(d)} 米` : `委托人 ${Math.round(d)} 米外`;
+      // 距离每秒重算四遍，所以走 ctf 直接换模板 + 填数，不经过词表里再登记一条带数字的句子
+      row.el.textContent = step
+        ? ctf('还差 {dist} 米', { dist: Math.round(d) })
+        : ctf('委托人 {dist} 米外', { dist: Math.round(d) });
     }
   }
 
@@ -2088,7 +2101,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   function questGiverName(npcId) {
-    return npcs.list.find((n) => n.def.id === npcId)?.def.name ?? '委托人';
+    const name = npcs.list.find((n) => n.def.id === npcId)?.def.name;
+    return ct(name ?? '委托人');
   }
 
   /** 交给问话面板的委托卡（面板只画，不做判断） */
@@ -2097,30 +2111,34 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     return quests.forGiver(npcId).map((def) => {
       const state = quests.stateOf(def.id);
       const view = list.find((v) => v.quest.id === def.id);
+      /* actionId 与 actionLabel 分开：文案随语言变（Accept / 接下此事），
+         协议不能变——拿显示文案当动作标识，切一次语言按钮就点不动了。 */
       if (state === 'available') {
         return {
           id: def.id,
-          title: def.title,
+          title: ct(def.title),
           state: 'offer',
-          text: def.offer,
-          action: '接下此事',
+          text: ct(def.offer),
+          actionLabel: ct('接下此事'),
+          actionId: 'accept',
         };
       }
       if (state === 'ready') {
         return {
           id: def.id,
-          title: def.title,
+          title: ct(def.title),
           state: 'ready',
-          text: def.report,
-          action: '回禀',
+          text: ct(def.report),
+          actionLabel: ct('回禀'),
+          actionId: 'report',
           done: view ? view.done : def.steps.length,
           total: def.steps.length,
         };
       }
-      const next = view && view.nextStep ? `还差：${view.nextStep.label}` : '';
+      const next = view && view.nextStep ? ctf('还差：{label}', { label: ct(view.nextStep.label) }) : '';
       return {
         id: def.id,
-        title: def.title,
+        title: ct(def.title),
         state: 'active',
         text: next,
         done: view ? view.done : 0,
@@ -2134,16 +2152,25 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (!def) {
       return;
     }
-    if (action === '接下此事') {
+    if (action === 'accept') {
       quests.accept(questId);
-      showToast(`接下委托 · ${def.title}`, `${def.steps.length} 处要走 · 右键点地即可前往`);
-      npcChat?.say('路上留神。都走完了回来找我。');
-      whaleSay(`接着了：${def.title}。头一处是「${def.steps[0].label}」。`);
-    } else if (action === '回禀') {
+      showToast(
+        ctf('接下委托 · {title}', { title: ct(def.title) }),
+        ctf('{count} 处要走 · 右键点地即可前往', { count: def.steps.length }),
+      );
+      npcChat?.say(ct('路上留神。都走完了回来找我。'));
+      whaleSay(ctf('接着了：{title}。头一处是「{label}」。', {
+        title: ct(def.title),
+        label: ct(def.steps[0].label),
+      }));
+    } else if (action === 'report') {
       quests.complete(questId);
-      npcChat?.say(def.done);
-      showToast(`委托已成 · ${def.title}`, def.reward);
-      whaleSay(`${questGiverName(npcId)}把「${def.reward}」给主公了。`);
+      npcChat?.say(ct(def.done));
+      showToast(ctf('委托已成 · {title}', { title: ct(def.title) }), ct(def.reward));
+      whaleSay(ctf('{name}把「{reward}」给主公了。', {
+        name: questGiverName(npcId),
+        reward: ct(def.reward),
+      }));
     }
     syncQuestUi();
   }
@@ -2153,9 +2180,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const events = quests.tick(player.pos.x, player.pos.z);
     for (const ev of events) {
       if (ev.kind === 'step') {
-        showToast(`委托 · ${ev.quest.title}`, `${ev.label} ✓`);
+        showToast(ctf('委托 · {title}', { title: ct(ev.quest.title) }), `${ct(ev.label)} ✓`);
       } else {
-        showToast(`委托可回禀 · ${ev.quest.title}`, `回去找${questGiverName(ev.quest.giver)}复命`);
+        showToast(
+          ctf('委托可回禀 · {title}', { title: ct(ev.quest.title) }),
+          ctf('回去找{name}复命', { name: questGiverName(ev.quest.giver) }),
+        );
       }
     }
     if (events.length > 0) {
@@ -2258,9 +2288,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     scene.add(rig.group);
     const el = document.createElement('div');
     el.className = 'bww-nlabel is-peer';
-    el.innerHTML = `<b>${peer.name}</b><span>在线</span>`;
+    el.innerHTML = `<b>${peer.name}</b><span>${ct('在线')}</span>`;
     labelsRoot.appendChild(el);
     return { peer, rig, el };
+  }
+
+  /** 名牌上的「在线」是界面词，人要留着（别人起的名字不该被翻译）；切语言只换这一处 */
+  function paintPeerLabels(): void {
+    for (const item of peerRigs.values()) {
+      item.el.innerHTML = `<b>${item.peer.name}</b><span>${ct('在线')}</span>`;
+    }
   }
 
   function syncPeerRigs(dt) {
@@ -4194,6 +4231,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       buildPortalList();
       relabelGuideStops();
       renderGuideHud();
+      paintNpcLabels();
+      paintPeerLabels();
+      renderQuestHud();
+      npcChat?.relabel();
       refreshToolbarLabels();
       updateHUD();
       minimap?.redraw();

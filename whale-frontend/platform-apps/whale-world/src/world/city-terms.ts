@@ -16,6 +16,7 @@
 
 import { getUiLanguage } from './uiLang';
 import { t as screenText } from './screen-terms';
+import { QUEST_TERMS, QUEST_TEMPLATES } from './quest-terms';
 import rawCityLayout from './city-layout.json';
 
 /** 一座殿坊的英文名与副题（中文名由 city-layout.json 提供，不在这里抄第二份） */
@@ -223,9 +224,104 @@ export const CITY_TERMS: Record<string, string> = {
   已停止寻路: 'Auto-walk cancelled',
   '路上受阻，先停下': 'Blocked on the way — stopping',
   已切回手动: 'Back to manual control',
-  接下此事: 'Accept',
-  回禀: 'Report back',
-  回去向委托人复命: 'Return to the client',
+
+  // ---- 城民（姓名 / 身份 / 驻守地）----
+  // 姓名按音译，身份与地名按意译：英文界面里「Han Wu · Gatekeeper」比原文可读。
+  // 驻守地写作「城域·地点」且用无空格的分隔点，整串登记——按 ` · ` 切会剩下半句。
+  卫临: 'Wei Lin',
+  沈文昭: 'Shen Wenzhao',
+  陈九: 'Chen Jiu',
+  苏婉: 'Su Wan',
+  老栾: 'Lao Luan',
+  韩五: 'Han Wu',
+  御前侍卫: 'Imperial Guard',
+  户部主事: 'Revenue Clerk',
+  货郎: 'Peddler',
+  女官: 'Palace Official',
+  更夫: 'Night Watchman',
+  门吏: 'Gatekeeper',
+  引路灵兽: 'Guide Spirit',
+  '皇城·御道': 'Royal City · Imperial Way',
+  '内城·户部': 'Inner City · Revenue',
+  '外城·市集': 'Outer City · Market',
+  '皇城·典籍阁': 'Royal City · Archives Pavilion',
+  '外城·更楼': 'Outer City · Drum Tower',
+  '外城·正门': 'Outer City · Main Gate',
+  全城: 'City-wide',
+
+  // ---- 城民台词（走近时说的话，也是 AI 未接入时的兜底池）----
+  '御道清静，主公慢行。': 'The Imperial Way is quiet — walk slowly, my lord.',
+  '夜里巡城，灯影最配这城墙。': 'Patrolling at night, lamplight suits these walls best.',
+  '城门钥在我这儿，要出城说一声。': 'The gate key is with me — say the word if you need to leave.',
+  '户部的账已平了三成，剩下的明日再核。': 'Three tenths of the Revenue ledgers are balanced; the rest tomorrow.',
+  '仓里新到的粮，数目对得上。': 'The new grain in the storehouse — the numbers add up.',
+  '城里的买卖，如今都走市舶司的账。': 'All city trade now runs through the Maritime Trade ledger.',
+  '南城来的绢，摸一摸就知道好坏。': 'Silk from the south side — one touch tells good from poor.',
+  '主公要买什么？我这儿都是实在货。': 'What will you buy, my lord? Everything here is honest goods.',
+  '雪天路滑，担子可不好挑。': 'Snow makes the road slippery — a heavy pole is hard work.',
+  '典籍阁的卷册，我已按序归好了。': 'The volumes in the Archives Pavilion are filed in order.',
+  '皇城里的灯，比别处暖一些。': 'The lamps in the Royal City are warmer than elsewhere.',
+  '公主要在数枢殿议事么？我把灯挑亮。':
+    'Will you hold council at the Hall of the Pivot, my lord? I will trim the lamps bright.',
+  '天干物燥，小心火烛。': 'Dry weather — mind the candles.',
+  '更鼓敲过三巡，主公早些歇息。': 'The drum has sounded three times — rest early, my lord.',
+  '冬夜风硬，城头的旗都冻住了。': 'Winter wind is hard; the flags on the wall are frozen stiff.',
+  '外城门申时落锁，主公留意时辰。': 'The Outer City gate locks at the Shen hour — watch the time, my lord.',
+  '传送到八方宫署，比走快得多。': 'Teleporting to the eight bureaus is far quicker than walking.',
+  '这条御道，直通数枢殿。': 'This Imperial Way runs straight to the Hall of the Pivot.',
+  '主公想问什么？城里的账、路上的人、殿里的文书，我都能去看一眼。':
+    'What would you like to know, my lord? City ledgers, people on the road, papers in the halls — I can look into any of them.',
+  '我游得快，主公稍等，我去各殿打听一圈。':
+    'I swim fast — wait a moment, my lord, I will ask around the halls.',
+  '这条路我熟——御道直走，尽头就是数枢殿。':
+    'I know this way — straight down the Imperial Way, the far end is the Hall of the Pivot.',
+  '眼下连不上中枢，我先陪主公走一走。': 'The hub is out of reach just now; let me walk with you a while, my lord.',
+
+  // ---- 城民台词里的 AI 动作（工具编码 → 动作，面板显示「正在…」）----
+  检索知识库: 'Searching the knowledge base',
+  查业务数据: 'Querying business data',
+  查指标: 'Checking metrics',
+  翻文档: 'Reading documents',
+  查平台状态: 'Checking platform status',
+  查设备: 'Checking devices',
+  查设备历史: 'Checking device history',
+  看孪生场景: 'Viewing the twin scene',
+  查库: 'Querying the database',
+  查配置: 'Checking config',
+  查代码: 'Searching the code',
+  查运行时: 'Checking runtime',
+  翻文件: 'Browsing files',
+  翻档案: 'Reading archives',
+
+  // ---- 问话面板外壳（静态文案 + 三种状态说明）----
+  离开: 'Leave',
+  问: 'Ask',
+  '问一句…': 'Ask something…',
+  'Enter 发问 · Esc 离开 · 他会去库里查，不是随口答':
+    'Enter to ask · Esc to leave · he checks the records rather than improvising',
+  已接入知识中枢: 'Knowledge hub connected',
+  'whale-agent · 可查业务数据': 'whale-agent · can query business data',
+  'AI 未接入': 'AI offline',
+  未接入: 'Offline',
+  未登录: 'Not signed in',
+  '本地台词 · 未接中枢': 'Local lines · hub offline',
+  '正在回话…': 'Replying…',
+  '正在思忖…': 'Thinking…',
+  展开全文: 'Show all',
+  收起: 'Collapse',
+  模型不可用: 'Model unavailable',
+  '模型暂时不可用，以上为知识中枢检索到的资料摘要。':
+    'The model is unavailable; the above is a summary retrieved from the knowledge hub.',
+  '（……他想了想，没说什么。）': '(…he thinks for a moment and says nothing.)',
+  '（主公，账房的门我没钥匙——当前账号没有问数的权限。）':
+    '(My lord, I have no key to the counting house — this account lacks permission to query data.)',
+  '（这一趟跑得太久了，怕是路上出了岔子，主公稍后再问？）':
+    '(This trip has taken too long — something may have gone wrong on the way. Ask again later, my lord?)',
+  '（眼下还连不上中枢，我先按老规矩回话。）':
+    '(The hub is unreachable for now — I will answer the old way.)',
+  // 这两个是 brain 判 offline 时写进 reason 的原因串，会原样出现在徽标与说明里
+  '未登录（无访问令牌）': 'Not signed in (no access token)',
+  '登录已失效（401）': 'Session expired (401)',
 
   // ---- 小鲸宝的闲聊（整句，不做拼装） ----
   '主公，皇城里的「数枢殿」今日灯火通明。': 'My lord, the Hall of the Pivot is brightly lit today.',
@@ -285,16 +381,22 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '{name} · 通道非殿': '{name} · Gateway, not a hall',
   '已传送至 · {name}': 'Teleported to · {name}',
   '城门楼 · {name}': 'Gate tower · {name}',
-  '委托 · {title}': 'Quest · {title}',
-  '{count} 处要走 · 右键点地即可前往': '{count} stops · right-click the ground to go',
-  '委托已成 · {title}': 'Quest complete · {title}',
-  '委托可回禀 · {title}': 'Quest ready · {title}',
-  '回去找{name}复命': 'Report back to {name}',
-  '还差 {dist} 米': '{dist} m to go',
-  '委托人 {dist} 米外': 'Client {dist} m away',
-  '还差：{label}': '{label} to go',
   '落点站不住，改到 {dist} 米外的空地': 'Spot blocked — moved to open ground {dist} m away',
   '{dist} 米 · 按方向键或 Esc 中断': '{dist} m · arrow keys or Esc to stop',
+  // ---- 问话面板 ----
+  '问{name}一句…': 'Ask {name} something…',
+  '正在{label}…': '{label}…',
+  '接入问数需要登录且具备 ask 权限（{reason}）。':
+    'Querying needs sign-in and the ask permission ({reason}).',
+  'AI 未接入（{reason}）：先按本地台词应答。': 'AI offline ({reason}) — answering with local lines.',
+  '中枢连接已降级（{reason}），此后面板走本地台词。':
+    'Hub connection degraded ({reason}); this panel now uses local lines.',
+  '（中枢那头出了岔子：{message}）': '(Something went wrong at the hub: {message})',
+  '缺少权限 {perm}': 'Missing permission {perm}',
+  '离开（Esc）': 'Leave (Esc)',
+  '问答服务异常 HTTP {status}': 'Chat service error HTTP {status}',
+  '模型未按要求作答': 'The model did not reply as required',
+  问答中断: 'Chat interrupted',
 };
 
 /**
@@ -320,7 +422,10 @@ function compose(text: string): string {
  * @returns 英文；未收录走屏风页词表，仍未收录返回原文
  */
 function resolve(text: string): string {
-  return CITY_TERMS[text] ?? NODE_NAME_INDEX[text] ?? screenText(text);
+  // 顺序：城本体 → 委托 → 殿名索引 → 屏风页词表 → 原文。
+  // 委托词表排在殿名之前，是因为委托里的奖励名带 ` · `（「门吏的腰牌 · 过正门不必再验」），
+  // 整串登记在委托表里，先命中才不会被子串切分。
+  return CITY_TERMS[text] ?? QUEST_TERMS[text] ?? NODE_NAME_INDEX[text] ?? screenText(text);
 }
 
 /**
@@ -335,7 +440,7 @@ export function ct(text: string): string {
   if (!text || getUiLanguage() !== 'en-US') {
     return text;
   }
-  const exact = CITY_TERMS[text] ?? CITY_TEMPLATES[text];
+  const exact = CITY_TERMS[text] ?? QUEST_TERMS[text] ?? CITY_TEMPLATES[text] ?? QUEST_TEMPLATES[text];
   if (exact) {
     return exact;
   }
@@ -350,7 +455,8 @@ export function ct(text: string): string {
  * @returns 渲染后的文案
  */
 export function ctf(pattern: string, vars: Record<string, string | number>): string {
-  const template = getUiLanguage() === 'en-US' ? (CITY_TEMPLATES[pattern] ?? pattern) : pattern;
+  const template =
+    getUiLanguage() === 'en-US' ? (CITY_TEMPLATES[pattern] ?? QUEST_TEMPLATES[pattern] ?? pattern) : pattern;
   return template.replace(/\{(\w+)\}/g, (_, key: string) => String(vars[key] ?? ''));
 }
 

@@ -12,6 +12,7 @@
  * ========================================================================== */
 
 import type { BrainError, BrainPersona, WorldBrain } from './brain';
+import { ct, ctf } from './city-terms';
 
 export interface NpcChatPersona extends BrainPersona {
   /** 开口第一句（本地台词，任何人设都应自带，保证离线也有内容） */
@@ -28,8 +29,15 @@ export interface NpcChatQuestCard {
   state: 'offer' | 'active' | 'ready';
   /** 正文：可接时是他托付的那几句，进行中是还差什么，可交时是"可以复命了" */
   text: string;
-  /** 按钮文案；不给就只显示不可点的进度条 */
-  action?: string;
+  /** 按钮文案（随语言变）；不给就只显示不可点的进度条 */
+  actionLabel?: string;
+  /**
+   * 按钮动作标识（accept / report），与文案分开。
+   *
+   * <p>不能拿 `actionLabel` 当协议：切到英文后按钮写着 Accept，回调里
+   * 还在比 `=== '接下此事'`，点下去毫无反应且不报错。</p>
+   */
+  actionId?: 'accept' | 'report';
   /** 进度（已完成/总数），进行中与可交时显示 */
   done?: number;
   total?: number;
@@ -41,8 +49,8 @@ export interface NpcChatOptions {
   onOpenChange?: (open: boolean, persona: NpcChatPersona | null) => void;
   /** 取该 NPC 身上的委托卡；不给则面板不显示委托区 */
   quests?: (npcId: string) => NpcChatQuestCard[];
-  /** 点了委托按钮；action 与卡片的 action 一致 */
-  onQuestAction?: (npcId: string, questId: string, action: string) => void;
+  /** 点了委托按钮；actionId 与卡片的 actionId 一致 */
+  onQuestAction?: (npcId: string, questId: string, actionId: 'accept' | 'report') => void;
 }
 
 export interface NpcChatHandle {
@@ -57,10 +65,15 @@ export interface NpcChatHandle {
   refreshQuests: () => void;
   /** 以当前 NPC 的口吻补一句（交付后接一句收尾话） */
   say: (text: string) => void;
+  /**
+   * 语言切换：重绘外壳与委托卡。
+   *
+   * <p>只换静态文案与按钮，不重建 DOM——输入框里的草稿、已滚动的对话位置都保住；
+   * 已有的气泡是"说过的话"，不回头改写。</p>
+   */
+  relabel: () => void;
   destroy: () => void;
 }
-
-const CLOSE_LABEL = '离开';
 
 /** 超过这个字数就折叠，否则 3000 字的检索摘要会把整块屏幕占满 */
 const LONG_ANSWER = 620;
@@ -119,16 +132,16 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
           <span class="bww-chat-role">—</span>
         </div>
         <div class="bww-chat-badge" data-state="wait">···</div>
-        <button type="button" class="bww-chat-close" title="${CLOSE_LABEL}（Esc）">✕</button>
+        <button type="button" class="bww-chat-close" title="${ctf('离开（Esc）', {})}">✕</button>
       </div>
       <div class="bww-chat-quest"></div>
       <div class="bww-chat-log"></div>
       <div class="bww-chat-state"></div>
       <form class="bww-chat-form">
-        <input class="bww-chat-input" type="text" maxlength="200" autocomplete="off" placeholder="问一句…" />
-        <button type="submit" class="bww-chat-send">问</button>
+        <input class="bww-chat-input" type="text" maxlength="200" autocomplete="off" placeholder="${ct('问一句…')}" />
+        <button type="submit" class="bww-chat-send">${ct('问')}</button>
       </form>
-      <div class="bww-chat-foot">Enter 发问 · Esc 离开 · 他会去库里查，不是随口答</div>
+      <div class="bww-chat-foot">${ct('Enter 发问 · Esc 离开 · 他会去库里查，不是随口答')}</div>
     </div>`;
 
   const $ = <T extends Element>(sel: string): T => {
@@ -137,6 +150,28 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
       throw new Error(`npcchat: 缺少元素 ${sel}`);
     }
     return el as T;
+  };
+
+  /**
+   * 还原 brain 给的降级/异常原因。
+   *
+   * <p>brain 是纯逻辑模块，原因串就按中文常量产（「未登录（无访问令牌）」这类）；
+   * 其中「缺少权限 CODE」「问答服务异常 HTTP 502」是拼装串，词表按模板收，
+   * 所以在这里按形状还原——brain 不必反过来依赖界面词表。</p>
+   */
+  const reasonText = (raw: string): string => {
+    if (!raw) {
+      return '';
+    }
+    const perm = /^缺少权限 (.+)$/.exec(raw);
+    if (perm) {
+      return ctf('缺少权限 {perm}', { perm: perm[1] });
+    }
+    const http = /^问答服务异常 HTTP (\d+)$/.exec(raw);
+    if (http) {
+      return ctf('问答服务异常 HTTP {status}', { status: http[1] });
+    }
+    return ct(raw);
   };
 
   const nameEl = $<HTMLElement>('.bww-chat-name');
@@ -149,6 +184,7 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
   const inputEl = $<HTMLInputElement>('.bww-chat-input');
   const sendEl = $<HTMLButtonElement>('.bww-chat-send');
   const closeEl = $<HTMLButtonElement>('.bww-chat-close');
+  const footEl = $<HTMLElement>('.bww-chat-foot');
 
   let persona: NpcChatPersona | null = null;
   let opened = false;
@@ -163,12 +199,12 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
   const setBadge = () => {
     if (offline()) {
       badgeEl.dataset.state = 'off';
-      badgeEl.textContent = 'AI 未接入';
-      badgeEl.title = brain.reason || '未接入';
+      badgeEl.textContent = ct('AI 未接入');
+      badgeEl.title = reasonText(brain.reason) || ct('未接入');
     } else {
       badgeEl.dataset.state = 'on';
-      badgeEl.textContent = '已接入知识中枢';
-      badgeEl.title = 'whale-agent · 可查业务数据';
+      badgeEl.textContent = ct('已接入知识中枢');
+      badgeEl.title = ct('whale-agent · 可查业务数据');
     }
   };
 
@@ -233,9 +269,10 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
           card.state !== 'offer' && total > 0
             ? `<div class="bww-quest-bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div>`
             : '';
-        const tag = card.state === 'offer' ? '委托' : card.state === 'ready' ? '可回禀' : '进行中';
-        const btn = card.action
-          ? `<button type="button" class="bww-quest-act" data-quest="${escText(card.id)}" data-quest-action="${escText(card.action)}">${escText(card.action)}</button>`
+        const tag =
+          card.state === 'offer' ? ct('委托') : card.state === 'ready' ? ct('可回禀') : ct('进行中');
+        const btn = card.actionLabel && card.actionId
+          ? `<button type="button" class="bww-quest-act" data-quest="${escText(card.id)}" data-quest-action="${card.actionId}">${escText(card.actionLabel)}</button>`
           : '';
         return `<div class="bww-quest-card is-${card.state}">
           <div class="bww-quest-top"><b>${escText(card.title)}</b><i class="bww-quest-tag">${tag}</i></div>
@@ -251,7 +288,8 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
         const npcId = persona?.id;
         const questId = btn.dataset.quest;
         const action = btn.dataset.questAction;
-        if (!npcId || !questId || !action) {
+        // data-* 取出来的是 string，动作只有两种：其余值当没点（协议收窄在类型上也写死）
+        if (!npcId || !questId || (action !== 'accept' && action !== 'report')) {
           return;
         }
         options.onQuestAction?.(npcId, questId, action);
@@ -264,26 +302,26 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
     const kind = (error as BrainError | null)?.kind;
     const message = error instanceof Error ? error.message : String(error);
     if (kind === 'denied') {
-      return '（主公，账房的门我没钥匙——当前账号没有问数的权限。）';
+      return ct('（主公，账房的门我没钥匙——当前账号没有问数的权限。）');
     }
     if (kind === 'timeout') {
-      return '（这一趟跑得太久了，怕是路上出了岔子，主公稍后再问？）';
+      return ct('（这一趟跑得太久了，怕是路上出了岔子，主公稍后再问？）');
     }
     if (kind === 'offline') {
-      return '（眼下还连不上中枢，我先按老规矩回话。）';
+      return ct('（眼下还连不上中枢，我先按老规矩回话。）');
     }
-    return `（中枢那头出了岔子：${message}）`;
+    return ctf('（中枢那头出了岔子：{message}）', { message: reasonText(message) });
   };
 
   /** 离线兜底：从台词池挑一句，保证"问了总有回应" */
   const fallbackLine = (): string => {
     const lines = persona?.lines ?? [];
     if (lines.length === 0) {
-      return '（……他想了想，没说什么。）';
+      return ct('（……他想了想，没说什么。）');
     }
     const seen = Number(container.dataset.fallbackIndex ?? '0');
     container.dataset.fallbackIndex = String(seen + 1);
-    return lines[seen % lines.length];
+    return ct(lines[seen % lines.length]);
   };
 
   async function ask(raw: string) {
@@ -297,13 +335,15 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
     // 未接入：不浪费一次必然 403 的请求，直接本地台词 + 一次性说明
     if (offline()) {
       busy = true;
-      setState('本地台词 · 未接中枢');
+      setState(ct('本地台词 · 未接中枢'));
       await new Promise((resolve) => setTimeout(resolve, 240));
       if (destroyed) {
         return;
       }
       pushBubble('npc', fallbackLine());
-      note(`接入问数需要登录且具备 ask 权限（${brain.reason || '未登录'}）。`);
+      note(ctf('接入问数需要登录且具备 ask 权限（{reason}）。', {
+        reason: reasonText(brain.reason) || ct('未登录'),
+      }));
       setState('');
       busy = false;
       return;
@@ -311,7 +351,7 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
 
     busy = true;
     sendEl.disabled = true;
-    setState('正在思忖…');
+    setState(ct('正在思忖…'));
     const body = pushBubble('npc', '');
     body.classList.add('is-pending');
     abort = new AbortController();
@@ -321,12 +361,13 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
         question: text,
         signal: abort.signal,
         onTool: (label) => {
-          setState(`正在${label}…`);
+          // label 是 brain 给的中文动作（「查业务数据」），要换语言就得过一遍词表
+          setState(ctf('正在{label}…', { label: ct(label) }));
         },
         onDelta: (piece) => {
           body.textContent += piece;
           body.classList.remove('is-pending');
-          setState('正在回话…');
+          setState(ct('正在回话…'));
           scrollToEnd();
         },
       });
@@ -338,10 +379,10 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
         const more = document.createElement('button');
         more.type = 'button';
         more.className = 'bww-chat-more';
-        more.textContent = '展开全文';
+        more.textContent = ct('展开全文');
         more.addEventListener('click', () => {
           const expanded = body.classList.toggle('is-expanded');
-          more.textContent = expanded ? '收起' : '展开全文';
+          more.textContent = expanded ? ct('收起') : ct('展开全文');
         });
         body.parentElement?.appendChild(more);
       } else {
@@ -350,7 +391,7 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
       }
       scrollToEnd();
       if (reply.degraded) {
-        note('模型暂时不可用，以上为知识中枢检索到的资料摘要。');
+        note(ct('模型暂时不可用，以上为知识中枢检索到的资料摘要。'));
       }
       setState('');
     } catch (error) {
@@ -363,7 +404,9 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
         setState('');
         if (offline()) {
           setBadge();
-          note(`中枢连接已降级（${brain.reason}），此后面板走本地台词。`);
+          note(ctf('中枢连接已降级（{reason}），此后面板走本地台词。', {
+            reason: reasonText(brain.reason),
+          }));
         }
       }
     } finally {
@@ -394,18 +437,21 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
     container.dataset.fallbackIndex = '0';
     noteSeen.clear();
     logEl.innerHTML = '';
-    nameEl.textContent = next.name;
-    roleEl.textContent = next.place ? `${next.role} · ${next.place}` : next.role;
-    inputEl.placeholder = `问${next.name}一句…`;
+    nameEl.textContent = ct(next.name);
+    roleEl.textContent = next.place ? `${ct(next.role)} · ${ct(next.place)}` : ct(next.role);
+    inputEl.placeholder = ctf('问{name}一句…', { name: ct(next.name) });
     setBadge();
     container.classList.add('bww-open');
     opened = true;
     if (next.greeting) {
-      pushBubble('npc', next.greeting);
+      // greeting 可能是 NPC 的寒暄，也可能是委托的"可以复命了"，两者都在词表里
+      pushBubble('npc', ct(next.greeting));
     }
     renderQuests();
     if (offline()) {
-      note(`AI 未接入（${brain.reason || '未登录'}）：先按本地台词应答。`);
+      note(ctf('AI 未接入（{reason}）：先按本地台词应答。', {
+        reason: reasonText(brain.reason) || ct('未登录'),
+      }));
     }
     options.onOpenChange?.(true, next);
     setTimeout(() => {
@@ -431,6 +477,25 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
     setState('');
   }
 
+  /** 语言切换：外壳文案 + 委托卡就地重绘 */
+  function relabel() {
+    if (destroyed) {
+      return;
+    }
+    closeEl.title = ctf('离开（Esc）', {});
+    sendEl.textContent = ct('问');
+    footEl.textContent = ct('Enter 发问 · Esc 离开 · 他会去库里查，不是随口答');
+    if (persona) {
+      nameEl.textContent = ct(persona.name);
+      roleEl.textContent = persona.place
+        ? `${ct(persona.role)} · ${ct(persona.place)}`
+        : ct(persona.role);
+      inputEl.placeholder = ctf('问{name}一句…', { name: ct(persona.name) });
+    }
+    setBadge();
+    renderQuests();
+  }
+
   return {
     open,
     close,
@@ -440,6 +505,7 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
       void ask(text);
     },
     refreshQuests: renderQuests,
+    relabel,
     say: (text: string) => {
       if (opened && text) {
         pushBubble('npc', text);

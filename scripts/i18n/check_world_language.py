@@ -30,6 +30,10 @@ SCREENPAGE = SRC / "screenpage.ts"
 SCREENPAGES = SRC / "screenpages.ts"
 SCREEN_TERMS = SRC / "screen-terms.ts"
 CITY_TERMS_FILE = SRC / "city-terms.ts"
+QUEST_TERMS_FILE = SRC / "quest-terms.ts"
+QUESTS_FILE = SRC / "quests.ts"
+NPC_FILE = SRC / "npc.ts"
+NPCCHAT_FILE = SRC / "npcchat.ts"
 CITY = SRC / "city.ts"
 APP = WORLD / "src/App.tsx"
 PKG = WORLD / "package.json"
@@ -260,6 +264,70 @@ def city_terms() -> tuple:
     return labels, terms, guide
 
 
+def const_entries(path: Path, const_name: str) -> dict:
+    """解析一个 `const XXX: Record<string, string> = {...}` 词表（键可为带引号或裸标识符）。"""
+    src = read(path)
+    start = src.find(const_name)
+    if start < 0:
+        return {}
+    end = src.find("\n};", start)
+    body = src[start:end if end > 0 else len(src)]
+    entries = {}
+    for match in re.finditer(
+        r"^\s*(?:'([^']+)'|([\w\u4e00-\u9fff]+)):\s*'((?:[^'\\]|\\.)*)',?\s*$",
+        body,
+        flags=re.M,
+    ):
+        entries[match.group(1) or match.group(2)] = match.group(3)
+    return entries
+
+
+def quest_entries() -> tuple:
+    """委托词表：固定词 + 模板（模板单独返回，供占位符校验用）。"""
+    terms = const_entries(QUEST_TERMS_FILE, "QUEST_TERMS")
+    templates = const_entries(QUEST_TERMS_FILE, "QUEST_TEMPLATES")
+    return terms, templates
+
+
+def chinese_literals(path: Path) -> set:
+    """文件里的中文单引号字面量（已剥注释）。"""
+    src = strip_comments(read(path))
+    return {v for v in re.findall(r"'((?:[^'\\]|\\.)*)'", src) if CJK.search(v)}
+
+
+def unguarded_literals(path: Path) -> set:
+    """中文单引号字面量，且**没有**紧跟在 ct( / ctf( 之后。
+
+    <p>「中文原文即键」有个副作用：渲染点上的裸中文往往也是词表的键
+    （「收起」既是 key 又是它自己的译文），光比对"在不在词表里"抓不到
+    "忘了包 ct()"——所以这里查的是**位置**：中文必须作为 ct/ctf 的第一个实参出现。</p>
+    """
+    src = strip_comments(read(path))
+    bad = set()
+    for match in re.finditer(r"'((?:[^'\\]|\\.)*)'", src):
+        text = match.group(1)
+        if not CJK.search(text):
+            continue
+        head = src[max(0, match.start() - 12):match.start()].rstrip()
+        if head.endswith("ct(") or head.endswith("ctf("):
+            continue
+        bad.add(text)
+    return bad
+
+
+def npc_display_texts() -> set:
+    """城民对外文案：姓名 / 身份 / 驻守地 / 开场白 / 台词池。
+
+    <p>刻意只取这几个字段：`brief` 是喂给模型的职责说明，属于提示词，
+    不随界面语言变——把它算进"必须翻译"会逼着把提示词也译掉。</p>
+    """
+    src = strip_comments(read(NPC_FILE))
+    texts = set(re.findall(r"\b(?:name|role|place|greeting):\s*'((?:[^'\\]|\\.)*)'", src))
+    for match in re.finditer(r"\blines://s*//[(.*?)//]", src, flags=re.S):
+        texts.update(re.findall(r"'((?:[^'\\]|\\.)*)'", match.group(1)))
+    return {text for text in texts if CJK.search(text)}
+
+
 def screen_titles() -> list:
     """city.ts 里屏风规格的 title / subtitle 字面量（含中文的才算）。"""
     src = strip_comments(read(CITY))
@@ -461,11 +529,72 @@ def main() -> int:
             if key not in guide_en:
                 errors.append(f"[city] 导览讲解词缺英文: {key}")
 
+    # ---- 城民往来：委托 / 城民身份与台词 / 问话面板，所有中文都必须有译文 ----
+    # 这三处是"最短路径上的长句"：进屋第一句话、托付的整段、面板的按钮，
+    # 漏一句就是整屏中文里夹一段英文，比全中文更显眼。
+    q_terms, q_templates = quest_entries()
+    scanned += 1
+    if not q_terms or not q_templates:
+        errors.append(
+            f"[quest] 委托词表解析为空（terms={len(q_terms)}, templates={len(q_templates)}），门禁失效"
+        )
+    else:
+        quest_texts = chinese_literals(QUESTS_FILE)
+        scanned += 1
+        if not quest_texts:
+            errors.append("[quest] quests.ts 没扫到中文文案，门禁失效")
+        for text in sorted(quest_texts):
+            if text not in q_terms:
+                errors.append(f"[quest] 委托文案缺英文: {text}")
+        for key, value in {**q_terms, **q_templates}.items():
+            if not value.strip():
+                errors.append(f"[quest] 委托译文为空: {key}")
+            if CJK.search(value):
+                errors.append(f"[quest] 委托英文仍含中文: {key}")
+        holes = lambda text: sorted(re.findall(r"\{(\w+)\}", text))
+        for key, value in q_templates.items():
+            if holes(key) != holes(value):
+                errors.append(f"[quest] 模板占位符两侧不一致: {key} -> {value}")
+
+        npc_texts = npc_display_texts()
+        scanned += 1
+        if not npc_texts:
+            errors.append("[npc] npc.ts 没扫到城民文案，门禁失效")
+        for text in sorted(npc_texts):
+            if text not in city_entries:
+                errors.append(f"[npc] 城民文案缺英文: {text}")
+
+        chat_texts = chinese_literals(NPCCHAT_FILE)
+        scanned += 1
+        if not chat_texts:
+            errors.append("[npcchat] 没扫到中文文案，门禁失效")
+        known = set(city_entries) | set(q_terms) | set(q_templates)
+        for text in sorted(chat_texts):
+            if text not in known:
+                errors.append(f"[npcchat] 面板文案缺英文: {text}")
+        # 词表里有还不够：渲染点上没包 ct() 的中文照样印出中文
+        for text in sorted(unguarded_literals(NPCCHAT_FILE)):
+            errors.append(f"[npcchat] 中文未过 ct()/ctf(): {text}")
+
+    # 委托/城民的接线点：文案换语言后必须就地重绘，动作标识不能是显示文案
+    scanned += 1
+    for token in ("paintNpcLabels()", "npcChat?.relabel()", "ct(item.quest.title)",
+                  "ctf('还差 {dist} 米'", "actionId: 'accept'", "ctf('委托可回禀 · {title}'"):
+        if token not in city:
+            errors.append(f"[city] 城民往来未接词表: {token}")
+    chat_src = strip_comments(read(NPCCHAT_FILE))
+    scanned += 1
+    for token in ("ct(next.name)", "ctf('问{name}一句…'", "card.actionId",
+                  "reasonText(brain.reason)", "relabel,"):
+        if token not in chat_src:
+            errors.append(f"[npcchat] 面板未接词表: {token}")
+
     # 切换链路：题头 / 城名 / 导览 / 工具栏 / 城图必须就地重绘，且不重建场景
     scanned += 1
     for token in ("relabelTitles(ct)", "portalLabels.forEach", "relabelGuideStops()",
                   "refreshToolbarLabels()", "minimap?.redraw()",
-                  "relabelBody: renderNoticeBody"):
+                  "relabelBody: renderNoticeBody", "paintNpcLabels()", "paintPeerLabels()",
+                  "renderQuestHud()"):
         if token not in city:
             errors.append(f"[city] 语言切换缺少就地重绘: {token}")
 
@@ -486,7 +615,9 @@ def main() -> int:
         return 1
     print(f"[PASS] 蓝鲸城语言设施扫描 {scanned} 项：统一请求出口、排版 locale、"
           f"自注册页表、切换刷新链路、{len(literals)} 条数据文案词条、"
-          f"{len(labels)} 座殿坊 + {len(titles)} 条题头 + {len(guide_en)} 段导览词齐备")
+          f"{len(labels)} 座殿坊 + {len(titles)} 条题头 + {len(guide_en)} 段导览词、"
+          f"{len(q_terms)} 条委托词 + {len(q_templates)} 条委托模板、"
+          f"{len(npc_texts)} 条城民文案齐备")
     return 0
 
 
