@@ -8,10 +8,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +42,7 @@ class OverviewControllerTest {
 
     @AfterEach
     void tearDown() {
+        LocaleContextHolder.resetLocaleContext();
         service.destroy();
     }
 
@@ -60,6 +63,31 @@ class OverviewControllerTest {
         assertThat(result.getCode()).isZero();
         assertThat(result.getData().state().getValue()).isEqualTo("live");
         assertThat(result.getData().nodeKey()).isEqualTo("hubu-hall");
+    }
+
+    @Test
+    @DisplayName("英文请求：出口翻译，切回中文仍拿到中文原文（缓存未被串味）")
+    void shouldLocalizeSnapshotWithoutPollutingCache() {
+        LocaleContextHolder.setLocale(Locale.US);
+        Result<OverviewSnapshot> english = controller.overview(null, request("sys:erp:bi:cockpit:list"));
+        assertThat(english.getData().title()).isEqualTo("Ministry of Revenue");
+        assertThat(english.getData().kpis().get(0).label()).isEqualTo("Revenue");
+
+        LocaleContextHolder.setLocale(Locale.SIMPLIFIED_CHINESE);
+        Result<OverviewSnapshot> chinese = controller.overview(null, request("sys:erp:bi:cockpit:list"));
+        assertThat(chinese.getData().title()).isEqualTo("户部");
+        assertThat(chinese.getData().kpis().get(0).label()).isEqualTo("营收");
+    }
+
+    @Test
+    @DisplayName("英文请求：节点清单标题也按语言翻译")
+    void shouldLocalizeNodeTitle() {
+        LocaleContextHolder.setLocale(Locale.US);
+
+        Result<List<OverviewNodeVO>> result = controller.nodes();
+
+        assertThat(result.getData()).hasSize(1);
+        assertThat(result.getData().get(0).title()).isEqualTo("Ministry of Revenue");
     }
 
     @Test

@@ -825,7 +825,9 @@ def check_biz():
         if en.exists():
             for line in en.read_text(encoding="utf-8").splitlines():
                 s = line.strip()
-                if s and not s.startswith("#") and "=" in s and HAN.search(s):
+                # 只校验等号右边的值：概览静态 label 以中文原文为键（中文键是合法设计），
+                # 不能用整行判断，否则会把「中文键 = 英文值」误报成未翻译。
+                if s and not s.startswith("#") and "=" in s and HAN.search(s.split("=", 1)[1]):
                     problems.append(f"{en}: 英文词条含中文: {s[:70]}")
     if problems:
         print(f"业务异常 i18n 校验失败：{len(problems)} 项")

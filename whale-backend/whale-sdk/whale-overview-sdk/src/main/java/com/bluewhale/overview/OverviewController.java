@@ -9,12 +9,14 @@ import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.overview.model.OverviewSnapshot;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -53,7 +55,9 @@ public class OverviewController {
             HttpServletRequest request) {
         OverviewProvider provider = overviewService.resolve(node);
         requirePermission(request, provider);
-        return Result.ok(overviewService.load(contextOf(request), provider));
+        OverviewSnapshot snapshot = overviewService.load(contextOf(request), provider);
+        // 缓存里始终存中文原文：只在这个请求出口按语言替换，避免中英文结果共用缓存串味
+        return Result.ok(OverviewLocalizer.localize(snapshot, requestLocale()));
     }
 
     /**
@@ -67,9 +71,20 @@ public class OverviewController {
     @GetMapping("/nodes")
     public Result<List<OverviewNodeVO>> nodes() {
         return Result.ok(overviewService.providers().stream()
-                .map(provider -> new OverviewNodeVO(provider.service(), provider.nodeKey(), provider.title(),
+                .map(provider -> new OverviewNodeVO(provider.service(), provider.nodeKey(),
+                        OverviewLocalizer.text(provider.title(), requestLocale()),
                         provider.permissionCode()))
                 .toList());
+    }
+
+    /**
+     * 当前请求语言；无语言上下文（未挂过滤器）时返回 null，由本地化器按中文短路，
+     * 避免 JVM 默认语言是英文时中文用户看到英文。
+     *
+     * @return 请求语言，可空
+     */
+    private Locale requestLocale() {
+        return LocaleContextHolder.getLocaleContext() == null ? null : LocaleContextHolder.getLocale();
     }
 
     /**
