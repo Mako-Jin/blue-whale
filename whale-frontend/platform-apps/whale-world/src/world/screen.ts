@@ -211,6 +211,8 @@ class Screen {
 
   /** 是否已被搬到平面化层（编辑态/贴脸态） */
   planarized = false;
+  /** 脚注当前是否处于"贴脸"态（语言切换时按这个状态重画脚注） */
+  private focusOn = false;
 
   constructor(spec: ScreenSpec, resolveLabel: (text: string) => string = (text) => text) {
     this.spec = spec;
@@ -360,6 +362,8 @@ class Screen {
     this.titleEl.textContent = this.resolveLabel(this.titleZh);
     this.subEl.textContent = this.resolveLabel(this.subZh);
     this.spec.relabelBody?.(this.body);
+    // 脚注也是要给人读的：切语言时不能只换题头，留半句中文在最下边
+    this.paintFoot();
   }
 
   /** 进入前的业务校验：无权限时只远观 */
@@ -376,20 +380,33 @@ class Screen {
   }
 
   setFocus(on: boolean): void {
+    this.focusOn = on;
     this.el.dataset.focus = String(on);
     this.el.classList.toggle('is-active', on);
-    this.foot.innerHTML = on
-      ? '<span><kbd>Esc</kbd> 退出屏风 · 内容可滚动</span><span>CLOSE</span>'
-      : '<span><kbd>E</kbd> 或点击进入</span><span>OPEN</span>';
+    this.paintFoot();
+  }
+
+  /**
+   * 按当前语言与贴脸状态重画脚注。
+   *
+   * <p>键位标签（{@code <kbd>}）不进词表：它教的是键盘上的那个字母，不该跟着语言变。
+   * 只有祈使句与状态词走 {@link resolveLabel}。</p>
+   */
+  private paintFoot(): void {
+    const t = this.resolveLabel;
+    if (!this.focusOn && this.spec.enterable === false) {
+      this.foot.innerHTML = `<span>${t('尚未接入')}</span><span>OFFLINE</span>`;
+      return;
+    }
+    this.foot.innerHTML = this.focusOn
+      ? `<span><kbd>Esc</kbd> ${t('退出屏风 · 内容可滚动')}</span><span>CLOSE</span>`
+      : `<span><kbd>E</kbd> ${t('或点击进入')}</span><span>OPEN</span>`;
   }
 
   /** 未进入时的脚注：给个"能进"的提示，而不是一块死板 */
   resetFoot(): void {
-    if (this.spec.enterable === false) {
-      this.foot.innerHTML = '<span>尚未接入</span><span>OFFLINE</span>';
-      return;
-    }
-    this.setFocus(false);
+    this.focusOn = false;
+    this.paintFoot();
   }
 
   destroy(): void {

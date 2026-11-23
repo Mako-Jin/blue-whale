@@ -25,6 +25,7 @@
 
 import type { PalaceSpec } from './layout';
 import { tf } from './screen-terms';
+import { getUiLanguage } from './uiLang';
 import { worldGet } from './worldApi';
 
 /** 单个数值的语气：决定牌上那行字的颜色 */
@@ -81,12 +82,32 @@ const num = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
+/**
+ * 牌面数字的进位口径。
+ *
+ * <p>中文按「万 / 亿」，英文按「K / M / B」——`13.6万` 在英文界面上是纯中文残留，
+ * 而 `136K` 才是同一数量级的英文写法。币种符号不译：金额是人民币，
+ * 换成 `$` 会读成另一个数。</p>
+ */
 const formatCount = (value: unknown): string => {
   const n = num(value);
-  if (Math.abs(n) >= 1e8) {
+  const abs = Math.abs(n);
+  if (getUiLanguage() === 'en-US') {
+    if (abs >= 1e9) {
+      return `${(n / 1e9).toFixed(2)}B`;
+    }
+    if (abs >= 1e6) {
+      return `${(n / 1e6).toFixed(1)}M`;
+    }
+    if (abs >= 1e3) {
+      return `${(n / 1e3).toFixed(1)}K`;
+    }
+    return n.toLocaleString('en-US');
+  }
+  if (abs >= 1e8) {
     return `${(n / 1e8).toFixed(2)}亿`;
   }
-  if (Math.abs(n) >= 1e4) {
+  if (abs >= 1e4) {
     return `${(n / 1e4).toFixed(1)}万`;
   }
   return n.toLocaleString('zh-CN');
@@ -95,6 +116,18 @@ const formatCount = (value: unknown): string => {
 const formatMoney = (value: unknown): string => {
   const n = num(value);
   const abs = Math.abs(n);
+  if (getUiLanguage() === 'en-US') {
+    if (abs >= 1e9) {
+      return `¥${(n / 1e9).toFixed(2)}B`;
+    }
+    if (abs >= 1e6) {
+      return `¥${(n / 1e6).toFixed(1)}M`;
+    }
+    if (abs >= 1e3) {
+      return `¥${(n / 1e3).toFixed(1)}K`;
+    }
+    return `¥${Math.round(n).toLocaleString('en-US')}`;
+  }
   if (abs >= 1e8) {
     return `¥${(n / 1e8).toFixed(2)}亿`;
   }

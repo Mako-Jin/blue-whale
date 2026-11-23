@@ -462,6 +462,43 @@ function paintDonut(slot: CardSlot, metrics: GlyphMetric[]): void {
   });
 }
 
+/**
+ * 按可用宽度自适应字号地写字。
+ *
+ * <p>画布文字原来一律 `slice(0, N)` 截断：中文 N 个字刚好排满，英文 N 个字母
+ * 就被砍成「Minist」「ENTERPRISE RESOUR」。这里改成量宽缩字号——宁可小一号，
+ * 也不把词切一半。中文名 3~4 字与英文 76px 下的原视觉都不变。</p>
+ *
+ * @param ctx      画布上下文
+ * @param text     已翻译好的文案
+ * @param x        基线横坐标（与 ctx.textAlign 一致）
+ * @param y        基线纵坐标（与 ctx.textBaseline 一致）
+ * @param maxWidth 可用宽度（像素）
+ * @param size     起始字号
+ * @param family   字体族
+ * @param weight   字重
+ * @param minSize  字号下限，再小就宁可挤（再缩就读不清了）
+ */
+function fillFit(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  size: number,
+  family: string,
+  weight: string,
+  minSize = 18,
+): void {
+  let px = size;
+  ctx.font = `${weight} ${px}px ${family}`;
+  while (px > minSize && ctx.measureText(text).width > maxWidth) {
+    px -= 1;
+    ctx.font = `${weight} ${px}px ${family}`;
+  }
+  ctx.fillText(text, x, y);
+}
+
 function paintPlaque(slot: CardSlot, name: string, sub: string): void {
   const ctx = slot.canvas.getContext('2d');
   if (!ctx) return;
@@ -485,12 +522,10 @@ function paintPlaque(slot: CardSlot, name: string, sub: string): void {
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `600 76px ${FONT}`;
   ctx.fillStyle = '#e8c86a';
-  ctx.fillText(ct(name).slice(0, 6), W / 2, H / 2 - 8);
-  ctx.font = `22px ${SANS}`;
+  fillFit(ctx, ct(name), W / 2, H / 2 - 8, W - 140, 76, FONT, '600', 40);
   ctx.fillStyle = 'rgba(232, 200, 106, 0.62)';
-  ctx.fillText((ct(sub) || 'DATA HALL').toUpperCase().slice(0, 24), W / 2, H / 2 + 52);
+  fillFit(ctx, (ct(sub) || 'DATA HALL').toUpperCase(), W / 2, H / 2 + 52, W - 140, 22, SANS, '400', 13);
   ctx.textBaseline = 'alphabetic';
 }
 

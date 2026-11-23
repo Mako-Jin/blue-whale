@@ -15,6 +15,7 @@
  */
 
 import * as THREE from 'three';
+import { ct } from './city-terms';
 import type { WorldSay } from './net';
 
 /** 气泡存活时长（毫秒） */
@@ -105,7 +106,9 @@ export function createSpeech(root: HTMLElement, opts: SpeechOptions): SpeechHand
       el.className = `bww-speech${message.mine ? ' is-me' : ''}`;
       const who = document.createElement('span');
       who.className = 'bww-speech-who';
-      who.textContent = message.mine ? '我' : message.name;
+      /* 发言人标签要翻译（「我」是界面词），说话内容不翻译——那是别人真正说的话。
+         系统生成的本地闲话已在 net.ts 出串时过了 ct()。 */
+      who.textContent = message.mine ? ct('我') : ct(message.name);
       const body = document.createElement('span');
       body.className = 'bww-speech-body';
       body.textContent = text;

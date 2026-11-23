@@ -111,7 +111,7 @@ export async function analyzePhoto(file: File): Promise<PhotoColors> {
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     bitmap.close();
-    throw new Error('当前浏览器不支持 2D 画布');
+    throw new Error('This browser has no 2D canvas support');
   }
 
   // 居中裁成正方形，保证人脸区域采样比例稳定

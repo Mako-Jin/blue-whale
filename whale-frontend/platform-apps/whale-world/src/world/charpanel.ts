@@ -74,7 +74,7 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
       <div class="bww-cp-stage">
         <canvas class="bww-cp-canvas"></canvas>
         <div class="bww-cp-tag">
-          <strong data-cp-nameview>${params.name}</strong>
+          <strong data-cp-nameview>${ct(params.name)}</strong>
           <span><i data-cp-text="城民"></i> · BlueWhale</span>
         </div>
       </div>
@@ -157,7 +157,8 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
 
   /** 同步所有控件的选中态与数值显示 */
   const sync = () => {
-    nameView.textContent = params.name;
+    // 名牌是界面展示，默认名「无名氏」要跟着语言；输入框里仍是数据原文
+    nameView.textContent = ct(params.name);
     nameInput.value = params.name;
     beardInput.checked = params.beard;
 
@@ -256,7 +257,8 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
   const onNameInput = () => {
     const v = nameInput.value.trim().slice(0, 8);
     params = { ...params, name: v || DEFAULT_AVATAR.name };
-    nameView.textContent = params.name;
+    // 清空即回落默认名：默认名是界面给的，跟着语言走；用户自己写的名字不动
+    nameView.textContent = v ? params.name : ct(params.name);
     opts.onChange(params);
   };
   nameInput.addEventListener('input', onNameInput);

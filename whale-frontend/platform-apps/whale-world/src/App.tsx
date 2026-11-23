@@ -77,7 +77,11 @@ export default function App({ getToken, getPermissions }: AppProps) {
 
       <header className="bww-hud">
         <div className="bww-brand">
-          <div className="bww-seal">鲸</div>
+          {/* 印面是纹章，但纹章上的字也是给人读的：英文界面给 Whale，
+              五字母塞不进 46px 方章，靠 data-latin 收字号 */}
+          <div className="bww-seal" data-latin={language === 'en-US'}>
+            {ct('鲸')}
+          </div>
           <div>
             <h1>{ct('蓝鲸城')}</h1>
             <p>BlueWhale City · Digital Realm</p>
@@ -89,12 +93,13 @@ export default function App({ getToken, getPermissions }: AppProps) {
           <div id="bww-hud-date">—</div>
           <div id="bww-hud-online" className="bww-hint" />
           <div className="bww-hint">{ct('皇城 · 内城 · 外城 · 八方宫署')}</div>
+          {/* 按钮面只写当前语言（中 / EN），提示语才是"点了会变成什么" */}
           <button
             data-action="lang"
             className="bww-lang"
             type="button"
-            title="中 / EN"
-            aria-label="中 / EN"
+            title={ct(language === 'en-US' ? '切换到中文' : '切换到英文')}
+            aria-label={ct(language === 'en-US' ? '切换到中文' : '切换到英文')}
           >
             {languageButtonText(language)}
           </button>

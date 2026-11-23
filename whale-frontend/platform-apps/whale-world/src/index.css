@@ -94,6 +94,11 @@
   color: var(--bww-gold);
   text-shadow: 0 0 12px rgba(216, 180, 90, 0.5);
 }
+/* 英文字面更长：46px 方章里 20px 会溢出，收字号并去掉字距 */
+.bww-seal[data-latin='true'] {
+  font-size: 11px;
+  letter-spacing: 0.5px;
+}
 .bww-brand h1 {
   margin: 0;
   font-size: 22px;

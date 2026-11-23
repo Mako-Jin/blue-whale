@@ -20,6 +20,8 @@
  * ticket，再用 `?ticket=` 升级连接。
  * ========================================================================== */
 
+import { ct } from './city-terms';
+
 export interface PeerState {
   id: string;
   name: string;
@@ -522,7 +524,8 @@ export function createWorldChannel(opts: WorldChannelOptions = {}): WorldChannel
           emitSay({
             from: speaker.id,
             name: speaker.name,
-            text: LOCAL_SAY_LINES[Math.floor(Math.random() * LOCAL_SAY_LINES.length)],
+            // 本地假路人说的是系统台词，出串时按当前语言翻译一次；真人发的话不过词表
+            text: ct(LOCAL_SAY_LINES[Math.floor(Math.random() * LOCAL_SAY_LINES.length)]),
             x: speaker.x,
             z: speaker.z,
             at: now(),

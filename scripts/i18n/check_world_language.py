@@ -39,6 +39,11 @@ SAYPANEL_FILE = SRC / "saypanel.ts"
 DATAHALL_FILE = SRC / "datahall.ts"
 GLYPHS_FILE = SRC / "glyphs.ts"
 STAGESCREEN_FILE = SRC / "stagescreen.ts"
+MAPGROUND_FILE = SRC / "mapground.ts"
+SPEECH_FILE = SRC / "speech.ts"
+NET_FILE = SRC / "net.ts"
+SCREEN_FILE = SRC / "screen.ts"
+LANDMARKS_FILE = SRC / "landmarks.ts"
 
 # 屋内四件 + 实体牌面：文字大多烤在 canvas 纹理或 HTML 模板里，
 # 切语言只能整块重画（relabel），所以既要查词条齐全，也要查重绘入口存在。
@@ -607,7 +612,10 @@ def main() -> int:
     # ---- 屋内四件与实体牌面：录名入城 / 同城喊话 / 数据厅 / 殿前牌坊 / 影戏院 ----
     # 这一层的文字比屏风页更"沉"：要么烤进 CanvasTexture（数据厅、牌坊、幕布），
     # 要么写在建面板时的 innerHTML 里。漏一处就是面板里夹着一行中文，且不会报错。
-    panel_known = set(city_entries) | set(q_terms) | set(q_templates) | set(entries)
+    panel_known = (
+        set(city_entries) | set(q_terms) | set(q_templates) | set(entries)
+        | set(const_entries(SCREEN_TERMS, "SCREEN_TEMPLATES"))
+    )
     # '万'/'亿' 是 parseValue 的数字后缀，不是界面文案——译了反而解析不出数值
     parse_only = {"万", "亿"}
     for path, label in PANEL_FILES:
@@ -639,7 +647,8 @@ def main() -> int:
     # 渲染点必须真的过 ct/ctf：光有词条不够（裸中文在词表里也是它自己的 key）
     char_src = strip_comments(read(CHARPANEL_FILE))
     scanned += 1
-    for token in ("ct(el.dataset.cpText", "ctf('已取色：肤 {skin} · 衣 {robe}'"):
+    for token in ("ct(el.dataset.cpText", "ctf('已取色：肤 {skin} · 衣 {robe}'",
+                  "ct(params.name)"):
         if token not in char_src:
             errors.append(f"[charpanel] 文案未过 ct()/ctf(): {token}")
     say_src = strip_comments(read(SAYPANEL_FILE))
@@ -662,18 +671,92 @@ def main() -> int:
     if "ct(SHOWS[" not in stage_src:
         errors.append("[stagescreen] 片名未过 ct()")
 
+    # ---- 环境与联机层：地面舆图 / 喊话气泡 / 假路人 / 屏风脚注 / 语言按钮 / 默认名 ----
+    # 这一层最容易被漏：舆图是画布烤字、气泡是瞬时 DOM，扫不到就是一行中文贴在
+    # 英文界面上；假路人的名字是系统起的，不翻就像英文界面里站着四个中文名。
+    layer_files = (
+        (MAPGROUND_FILE, "mapground", set()),
+        (SPEECH_FILE, "speech", set()),
+        (NET_FILE, "net", {"[world] 服务端拒绝帧"}),
+        (LANDMARKS_FILE, "landmarks", set()),
+        # KPI 标签与口径说明不画在面板上，而是烤进牌坊与数据厅的画布纹理：
+        # 漏一条就是英文界面的牌坊上写着「营收」「待我审批」
+        (SRC / "metrics.ts", "metrics", set()),
+        (OVERVIEW, "overview", set()),
+    )
+    # 屏风模板表也要算进来：'刷新于 {time}' 这类说明由 tf() 渲染，走的是 SCREEN_TEMPLATES
+    screen_templates = const_entries(SCREEN_TERMS, "SCREEN_TEMPLATES")
+    layer_known = (
+        set(city_entries) | set(q_terms) | set(q_templates) | set(entries) | set(screen_templates)
+    )
+    for path, label, allow in layer_files:
+        texts = chinese_literals(path)
+        scanned += 1
+        if not texts:
+            errors.append(f"[{label}] 没扫到中文文案，门禁失效")
+        for text in sorted(texts - allow - parse_only):
+            if text not in layer_known:
+                errors.append(f"[{label}] 文案缺英文: {text}")
+
+    scanned += 1
+    for path, label, tokens in (
+        (MAPGROUND_FILE, "mapground",
+         ("ct('舆图司 · 疆界图')", "ctf('共 {count} 围 · 按真实经纬度缩绘'", "ct('北')",
+          "relabel(): void {")),
+        (SPEECH_FILE, "speech", ("ct('我')", "ct(message.name)")),
+        (NET_FILE, "net", ("ct(LOCAL_SAY_LINES[",)),
+        (SCREEN_FILE, "screen",
+         ("t('退出屏风 · 内容可滚动')", "t('或点击进入')", "t('尚未接入')")),
+    ):
+        src = strip_comments(read(path))
+        for token in tokens:
+            if token not in src:
+                errors.append(f"[{label}] 渲染点未接词表: {token}")
+
+    # 牌面数字的进位口径：中文万/亿、英文 K/M/B——`13.6万` 在英文界面上是纯中文残留
+    scanned += 1
+    metrics_src = strip_comments(read(SRC / "metrics.ts"))
+    if "getUiLanguage() === 'en-US'" not in metrics_src:
+        errors.append("[metrics] 牌面数字未按语言进位，英文界面会出现「13.6万」")
+
+    scanned += 1
+    hall_paint = strip_comments(read(DATAHALL_FILE))
+    if "function fillFit(" not in hall_paint or "fillFit(ctx, ct(name)" not in hall_paint:
+        errors.append("[datahall] 匾额未按可用宽度自适应字号，英文殿名会被截成「Minist」")
+
+    # 词表兜底：城界面也要能查到屏风页的状态词（'无此殿凭据' 在舆图与屏风页共用）
+    scanned += 1
+    if "SCREEN_TERMS[text]" not in strip_comments(read(CITY_TERMS_FILE)):
+        errors.append("[city] ct() 未兜底到屏风词表，舆图状态词会漏翻")
+
+    scanned += 1
+    for token in ("ct(peer.name)", "ct(item.peer.name)", "yutuGround?.relabel()",
+                  "ct(n.def.lines[", "ct(npc.def.name)"):
+        if token not in city:
+            errors.append(f"[city] 名牌/台词/舆图未接词表或重绘: {token}")
+
+    # 模板占位符两侧必须一致：写错一个 {name} 就是整句露一个生占位符
+    scanned += 1
+    city_templates = const_entries(CITY_TERMS_FILE, "CITY_TEMPLATES")
+    if not city_templates:
+        errors.append("[city] CITY_TEMPLATES 解析为空，门禁失效")
+    for key, value in city_templates.items():
+        if sorted(re.findall(r"\{(\w+)\}", key)) != sorted(re.findall(r"\{(\w+)\}", value)):
+            errors.append(f"[city] 模板占位符两侧不一致: {key} -> {value}")
+
     # 切换链路：题头 / 城名 / 导览 / 工具栏 / 城图必须就地重绘，且不重建场景
     scanned += 1
     for token in ("relabelTitles(ct)", "portalLabels.forEach", "relabelGuideStops()",
                   "refreshToolbarLabels()", "minimap?.redraw()",
                   "relabelBody: renderNoticeBody", "paintNpcLabels()", "paintPeerLabels()",
-                  "renderQuestHud()"):
+                  "renderQuestHud()", "yutuGround?.relabel()"):
         if token not in city:
             errors.append(f"[city] 语言切换缺少就地重绘: {token}")
 
     app = read(APP)
     scanned += 1
-    for token in ("ct('录名入城 · C')", "subscribeUiLanguage", "languageButtonText(language)"):
+    for token in ("ct('录名入城 · C')", "subscribeUiLanguage", "languageButtonText(language)",
+                  "ct('鲸')", "ct(language === 'en-US' ? '切换到中文' : '切换到英文')"):
         if token not in app:
             errors.append(f"[App] 静态 HUD 文案未接词表: {token}")
     # 四块状态牌子必须留空交给 city.ts：React 持有文案会在切语言时刷回旧值

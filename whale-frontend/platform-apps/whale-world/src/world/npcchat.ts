@@ -147,7 +147,7 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
   const $ = <T extends Element>(sel: string): T => {
     const el = container.querySelector(sel);
     if (!el) {
-      throw new Error(`npcchat: 缺少元素 ${sel}`);
+      throw new Error(`npcchat: missing element ${sel}`);
     }
     return el as T;
   };

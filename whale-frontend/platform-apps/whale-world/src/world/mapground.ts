@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { ct, ctf } from './city-terms';
+import { getUiLanguage } from './uiLang';
 import { worldGet } from './worldApi';
 
 /**
@@ -97,6 +99,8 @@ export interface MapGroundHandle {
    * @param note 说明文字（写进探针，也画在图上）
    */
   setMode(mode: MapGroundMode, note?: string): void;
+  /** 按当前语言重画（数据不动，只重写字；语言切换时由 city.ts 调） */
+  relabel(): void;
   /**
    * 状态探针（e2e 无法"看"，只能读状态）
    *
@@ -302,10 +306,10 @@ function paintMap(ctx: CanvasRenderingContext2D, fences: MapFenceShape[], note: 
     ctx.font = '700 44px "Noto Serif SC", "Songti SC", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(note || '舆图未收', CANVAS_W / 2, CANVAS_H / 2 - 10);
+    ctx.fillText(note ? ct(note) : ct('舆图未收'), CANVAS_W / 2, CANVAS_H / 2 - 10);
     ctx.font = '400 20px "Noto Serif SC", "Songti SC", serif';
     ctx.fillStyle = 'rgba(92, 70, 38, 0.34)';
-    ctx.fillText('围栏台账里还没有可画的一笔', CANVAS_W / 2, CANVAS_H / 2 + 42);
+    ctx.fillText(ct('围栏台账里还没有可画的一笔'), CANVAS_W / 2, CANVAS_H / 2 + 42);
     paintCartouche(ctx, 0);
     return;
   }
@@ -345,7 +349,10 @@ function paintMap(ctx: CanvasRenderingContext2D, fences: MapFenceShape[], note: 
       fence.fenceType === 'CIRCLE'
         ? project(Number(fence.centerLng), Number(fence.centerLat))
         : project(fence.points?.[0]?.lng ?? 0, fence.points?.[0]?.lat ?? 0);
-    const label = fence.name.length > LABEL_CHARS ? `${fence.name.slice(0, LABEL_CHARS)}…` : fence.name;
+    /* 截断口径按语言分：中文 7 字就顶到围栏边，英文 7 个字母才半截，
+       同一块画布上英文可以多放几个字符而不压到别的图形 */
+    const limit = getUiLanguage() === 'en-US' ? LABEL_CHARS * 2 : LABEL_CHARS;
+    const label = fence.name.length > limit ? `${fence.name.slice(0, limit)}…` : fence.name;
     ctx.font = '600 19px "Noto Serif SC", "Songti SC", serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -385,7 +392,7 @@ function paintCompass(ctx: CanvasRenderingContext2D): void {
   ctx.font = '600 16px "Noto Serif SC", "Songti SC", serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(92, 70, 38, 0.75)';
-  ctx.fillText('北', cx, cy + 24);
+  ctx.fillText(ct('北'), cx, cy + 24);
 }
 
 /**
@@ -399,10 +406,16 @@ function paintCartouche(ctx: CanvasRenderingContext2D, count: number): void {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = 'rgba(70, 54, 30, 0.86)';
-  ctx.fillText('舆图司 · 疆界图', 40, 66);
+  ctx.fillText(ct('舆图司 · 疆界图'), 40, 66);
   ctx.font = '400 15px "Noto Serif SC", "Songti SC", serif';
   ctx.fillStyle = 'rgba(92, 70, 38, 0.6)';
-  ctx.fillText(count > 0 ? `共 ${count} 围 · 按真实经纬度缩绘` : '尚无围栏 · 空图', 40, 92);
+  ctx.fillText(
+    count > 0
+      ? ctf('共 {count} 围 · 按真实经纬度缩绘', { count })
+      : ct('尚无围栏 · 空图'),
+    40,
+    92,
+  );
 }
 
 /**
@@ -418,7 +431,8 @@ export function createMapGround(width: number, depth: number): MapGroundHandle {
   canvas.height = CANVAS_H;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('2D canvas 不可用：地面舆图无法绘制');
+    /* 开发者错误（环境不支持画布），不进词表：这类文案只有看控制台的人需要读懂 */
+    throw new Error('2D canvas unavailable: cannot paint the ground map');
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -436,6 +450,8 @@ export function createMapGround(width: number, depth: number): MapGroundHandle {
 
   let mode: MapGroundMode = 'empty';
   let note = '舆图未收';
+  /** 上一次画的围栏：语言切换时按它重画，不必再取一次数 */
+  let lastFences: MapFenceShape[] = [];
   let drawn = 0;
   let circles = 0;
   let polygons = 0;
@@ -475,6 +491,30 @@ export function createMapGround(width: number, depth: number): MapGroundHandle {
     return Number(Math.sqrt(Math.max(0, sumSq / count - mean * mean)).toFixed(2));
   }
 
+  /**
+   * 整张画布的内容指纹。
+   *
+   * <p>{@link contrast} 只能说明"纸上有东西"，说不出"东西换没换"。语言切换后
+   * 数据一字未动、只有文字变了，围栏数与对比度都一模一样；e2e 要断言"确实重画了"，
+   * 只能比对像素指纹。</p>
+   *
+   * @returns 采样哈希（同内容同值，任何一处像素变化都会变）
+   */
+  function digest(): number {
+    let hash = 0;
+    const step = 39;
+    for (let y = step; y < CANVAS_H; y += step) {
+      for (let x = step; x < CANVAS_W; x += step) {
+        const data = ctx?.getImageData(x, y, 1, 1).data;
+        if (!data) {
+          continue;
+        }
+        hash = (hash * 31 + data[0] + data[1] * 3 + data[2] * 7) % 2147483647;
+      }
+    }
+    return hash;
+  }
+
   /* 首帧先画一张"未收"，等数据到了再覆盖：地面不能是一块白板 */
   paintMap(ctx, [], note);
 
@@ -490,6 +530,7 @@ export function createMapGround(width: number, depth: number): MapGroundHandle {
       drawn = Math.min(fences.length, MAX_FENCES);
       mode = fences.length > 0 ? 'live' : 'empty';
       note = fences.length > 0 ? '' : '舆图未收';
+      lastFences = fences;
       paintMap(ctx, fences, note);
       texture.needsUpdate = true;
     },
@@ -503,7 +544,15 @@ export function createMapGround(width: number, depth: number): MapGroundHandle {
       polygons = 0;
       vertices = 0;
       drawn = 0;
+      lastFences = [];
       paintMap(ctx, [], note);
+      texture.needsUpdate = true;
+    },
+    relabel(): void {
+      if (disposed) {
+        return;
+      }
+      paintMap(ctx, lastFences, note);
       texture.needsUpdate = true;
     },
     probe() {
@@ -516,6 +565,7 @@ export function createMapGround(width: number, depth: number): MapGroundHandle {
         width: CANVAS_W,
         height: CANVAS_H,
         contrast: contrast(),
+        digest: digest(),
         note,
         drawn,
       };

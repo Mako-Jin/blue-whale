@@ -15,7 +15,7 @@
 // 殿名段走本表、页名段走屏风页词表，新增一坊不必再补一条"坊名 · 页名"。
 
 import { getUiLanguage } from './uiLang';
-import { t as screenText } from './screen-terms';
+import { SCREEN_TERMS, t as screenText } from './screen-terms';
 import { QUEST_TERMS, QUEST_TEMPLATES } from './quest-terms';
 import rawCityLayout from './city-layout.json';
 
@@ -137,6 +137,16 @@ export const CITY_TERMS: Record<string, string> = {
   '通道，不是殿：全城的请求都从这道门入城——鉴权、限流、路由都在这儿。':
     'A passage, not a hall: every request enters the city here — auth, rate limiting and routing.',
   通道非殿: 'Gateway, not a hall',
+  // 门楼的方位副题与内城门名：目前只在城图/地标表里留着（尚未画到屏上），
+  // 但词条先补齐——将来城图上标门名时不会突然冒出一行中文
+  '正南 · 御道入口': 'Due south · Imperial Way entrance',
+  '正北 · 临江': 'Due north · Riverside',
+  '正东 · 日出': 'Due east · Sunrise',
+  '正西 · 津渡': 'Due west · Ferry crossing',
+  '内城 · 南': 'Inner city · South',
+  '内城 · 北': 'Inner city · North',
+  内城南门: 'Inner South Gate',
+  内城北门: 'Inner North Gate',
 
   // ---- HUD 固定词 ----
   蓝鲸城: 'BlueWhale City',
@@ -450,6 +460,85 @@ export const CITY_TERMS: Record<string, string> = {
   '《夜市灯影》': 'Lanterns of the Night Market',
   '《海上来客》': 'A Guest from the Sea',
   '《归潮》': 'Returning Tide',
+  // ---- 屏风脚注（贴脸 / 未贴脸 / 未接入三种态）----
+  或点击进入: 'or click to enter',
+  '退出屏风 · 内容可滚动': 'Leave the screen · content scrolls',
+  尚未接入: 'Not connected yet',
+
+  // ---- 城头印面（品牌纹章上的字）----
+  鲸: 'Whale',
+
+  // ---- 同城喊话 ----
+  我: 'Me',
+  // 本地模拟的假路人：名字是系统起的，随语言换；真人昵称查不到词条就原样保留
+  云中客: 'Cloudfarer',
+  阿箬: 'Aruo',
+  南风: 'Southwind',
+  长乐: 'Changle',
+  行者: 'Wanderer',
+  过客: 'Wayfarer',
+  '主公万安。': 'Peace be with you, my lord.',
+  '今日城里热闹得很。': 'The city is busy today.',
+  '听说户部在盘账，走一趟看看？': 'Word is the Revenue Ministry is balancing the books — shall we look?',
+  '数枢殿的灯还亮着呢。': 'The lights are still on at the Data Hall.',
+  '这雨要下到几时…': 'How long will this rain last…',
+  '刚从市舶司回来，货都出清了。': 'Just back from the Shipping Office — all goods cleared.',
+  '兵部那边好像响了号子。': 'Sounded like a horn from the War Ministry.',
+  '御道上风大，主公慢行。': 'Windy on the Imperial Way, my lord — walk steady.',
+
+  // ---- 语言切换按钮的提示语（按钮面只写当前语言）----
+  切换到英文: 'Switch to English',
+  切换到中文: 'Switch to Chinese',
+
+  // ---- 默认名（未录名时的占位，玩家自己起的名字不走词表）----
+  无名氏: 'Nameless',
+
+  // ---- 殿坊副题片段（布局数据里 `业务缩写 · 中文说明` 的后半段）----
+  // 数据厅匾额与 KPI 角标用 hall.sub 原文，按 ` · ` 切段后逐段解析；
+  // 漏一段就是英文界面的匾额下面挂着「企业资源」。
+  核心数据: 'Core data',
+  皇城: 'Royal City',
+  皇城西: 'west Royal City',
+  皇城东: 'east Royal City',
+  档案: 'Records',
+  历法: 'Calendar',
+  企业资源: 'Enterprise resources',
+  智能制造: 'Smart manufacturing',
+  协同办公: 'Collaboration',
+  客户经营: 'Customer relations',
+  物联感知: 'Device sensing',
+  文档知识: 'Documents & knowledge',
+  学习培训: 'Learning & training',
+  商城交易: 'Marketplace',
+  产品数据: 'Product data',
+  工程项目: 'Projects',
+  合同印章: 'Contracts & seals',
+  党务党建: 'Party affairs',
+  权限认证: 'Authentication',
+  支付结算: 'Payments',
+  文件存储: 'File storage',
+  定时任务: 'Scheduled jobs',
+  工作流: 'Workflow',
+  表单引擎: 'Form engine',
+  消息通知: 'Notifications',
+  审计留痕: 'Audit trail',
+  音乐工坊: 'Music studio',
+  影像放映: 'Screenings',
+  议事公论: 'Council & debate',
+  驿站传书: 'Courier mail',
+  即时传信: 'Instant messaging',
+  舆图与疆界: 'Maps & territory',
+  星象与孪生: 'Astronomy & twins',
+  问策与谋士: 'Counsel & advisors',
+  归档与销毁: 'Archive & disposal',
+
+  // ---- 舆图司地面舆图（画布烤字，切语言整张重画）----
+  舆图未收: 'Map not received',
+  舆图未接通: 'Map service unreachable',
+  未名围栏: 'Unnamed fence',
+  '舆图司 · 疆界图': 'Yutu Office · Territory map',
+  '尚无围栏 · 空图': 'No fences yet · empty map',
+  '围栏台账里还没有可画的一笔': 'Nothing to draw in the fence ledger yet',
 };
 
 /** 参数化整句（中文模板即键，`{name}` 为占位符） */
@@ -487,11 +576,13 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '离开（Esc）': 'Leave (Esc)',
   '问答服务异常 HTTP {status}': 'Chat service error HTTP {status}',
   '模型未按要求作答': 'The model did not reply as required',
+  '共 {count} 围 · 按真实经纬度缩绘': '{count} fences · drawn to true lat/long',
   // ---- 面板与数据厅 ----
   '{count} 次采样': '{count} samples',
   '峰值 {max}': 'Peak {max}',
   '已取色：肤 {skin} · 衣 {robe}': 'Colors picked — skin {skin} · robe {robe}',
   问答中断: 'Chat interrupted',
+
 };
 
 /**
@@ -520,7 +611,15 @@ function resolve(text: string): string {
   // 顺序：城本体 → 委托 → 殿名索引 → 屏风页词表 → 原文。
   // 委托词表排在殿名之前，是因为委托里的奖励名带 ` · `（「门吏的腰牌 · 过正门不必再验」），
   // 整串登记在委托表里，先命中才不会被子串切分。
-  return CITY_TERMS[text] ?? QUEST_TERMS[text] ?? NODE_NAME_INDEX[text] ?? screenText(text);
+  // 模板表也要兜一次：`ERP · 企业资源` 的后半段是固定词，落在模板表里
+  // （ctf 的固定短语也走那张表），不兜就会在匾额上留下一截中文。
+  return (
+    CITY_TERMS[text] ??
+    QUEST_TERMS[text] ??
+    NODE_NAME_INDEX[text] ??
+    CITY_TEMPLATES[text] ??
+    screenText(text)
+  );
 }
 
 /**
@@ -535,7 +634,14 @@ export function ct(text: string): string {
   if (!text || getUiLanguage() !== 'en-US') {
     return text;
   }
-  const exact = CITY_TERMS[text] ?? QUEST_TERMS[text] ?? CITY_TEMPLATES[text] ?? QUEST_TEMPLATES[text];
+  const exact =
+    CITY_TERMS[text] ??
+    QUEST_TERMS[text] ??
+    CITY_TEMPLATES[text] ??
+    QUEST_TEMPLATES[text] ??
+    /* 最后兜到屏风页词表：'无此殿凭据'这类状态词两边共用，
+       不重复维护两份，也不会因为"城里没有这条"而在舆图上漏翻 */
+    SCREEN_TERMS[text];
   if (exact) {
     return exact;
   }

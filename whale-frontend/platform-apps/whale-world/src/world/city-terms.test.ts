@@ -217,3 +217,64 @@ describe('屋内面板与实体牌面', () => {
     expect(ct('《鲸背上的城》')).toBe('The City on the Whale’s Back');
   });
 });
+
+describe('殿坊副题片段', () => {
+  it('布局数据的 `缩写 · 中文说明` 两段都能翻（数据厅匾额副题）', () => {
+    stubLanguage('en-US');
+    expect(ct('ERP · 企业资源')).toBe('ERP · Enterprise resources');
+    expect(ct('TWIN · 星象与孪生')).toBe('TWIN · Astronomy & twins');
+  });
+
+  it('中文界面原样返回，不做二次加工', () => {
+    stubLanguage(null);
+    expect(ct('ERP · 企业资源')).toBe('ERP · 企业资源');
+  });
+});
+
+describe('环境与联机层', () => {
+  it('城界面能查到屏风词表的状态词（舆图与屏风页共用一份）', () => {
+    stubLanguage('en-US');
+    expect(ct('无此殿凭据')).toBe('No credential');
+  });
+
+  it('地面舆图的题记、指北与空图说明都有英文', () => {
+    stubLanguage('en-US');
+    expect(ct('舆图司 · 疆界图')).toBe('Yutu Office · Territory map');
+    expect(ct('北')).toBe('N');
+    expect(ct('舆图未收')).toBe('Map not received');
+    expect(ct('尚无围栏 · 空图')).toBe('No fences yet · empty map');
+    expect(ctf('共 {count} 围 · 按真实经纬度缩绘', { count: 12 })).toBe(
+      '12 fences · drawn to true lat/long',
+    );
+  });
+
+  it('系统起的假路人与默认名跟语言走，真人昵称查不到词条就原样保留', () => {
+    stubLanguage('en-US');
+    expect(ct('云中客')).toBe('Cloudfarer');
+    expect(ct('无名氏')).toBe('Nameless');
+    expect(ct('行者')).toBe('Wanderer');
+    expect(ct('张三')).toBe('张三');
+  });
+
+  it('喊话气泡的发言人标签与本地闲话有英文', () => {
+    stubLanguage('en-US');
+    expect(ct('我')).toBe('Me');
+    expect(ct('主公万安。')).toBe('Peace be with you, my lord.');
+    expect(ct('这雨要下到几时…')).toBe('How long will this rain last…');
+  });
+
+  it('语言切换按钮的提示语说明"点了会变成什么"', () => {
+    stubLanguage('en-US');
+    expect(ct('切换到中文')).toBe('Switch to Chinese');
+    expect(ct('切换到英文')).toBe('Switch to English');
+    stubLanguage(null);
+    expect(ct('切换到英文')).toBe('切换到英文');
+  });
+
+  it('屏风脚注三种态都有英文（贴脸 / 未贴脸 / 未接入）', () => {
+    stubLanguage('en-US');
+    expect(ct('或点击进入')).toBe('or click to enter');
+    expect(ct('退出屏风 · 内容可滚动')).toBe('Leave the screen · content scrolls');
+    expect(ct('尚未接入')).toBe('Not connected yet');
+  });
+});

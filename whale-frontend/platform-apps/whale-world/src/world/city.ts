@@ -1083,7 +1083,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   buildWallSide(OUTER, 10, 3.2, 'z', -1, GATE_HALF.outer * 2, 9.2, cityGroup);
   buildWallSide(OUTER, 10, 3.2, 'z', 1, GATE_HALF.outer * 2, 9.2, cityGroup);
   /* 四座外城门：指北针以 -Z 为北（小地图口径），故南 +Z、北 -Z、东 +X、西 -X。
-   * yaw 必须把门楼局部 +Z 转到"门外"，匾额与檐灯才朝向城外。 */
+   * yaw 必须把门楼局部 +Z 转到"门外"，匾额与檐灯才朝向城外。
+   *
+   * 匾额题字**刻意不随界面语言变**：繁体门名是建筑本体的一部分，就像故宫的匾额
+   * 不会因为导览语言换成英文而改写；英文名走提示条、传送门面板与城图（见
+   * city-terms 的『南薰門 → Nanxun Gate』）。四字竖排改横向英文会撑破匾面。 */
   buildGateTower(0, OUTER, 0, 1.0, 'roofOuter', '南薰門');
   buildGateTower(0, -OUTER, Math.PI, 1.0, 'roofOuter', '望江門');
   buildGateTower(OUTER, 0, Math.PI / 2, 1.0, 'roofOuter', '朝陽門');
@@ -2288,15 +2292,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     scene.add(rig.group);
     const el = document.createElement('div');
     el.className = 'bww-nlabel is-peer';
-    el.innerHTML = `<b>${peer.name}</b><span>${ct('在线')}</span>`;
+    el.innerHTML = `<b>${ct(peer.name)}</b><span>${ct('在线')}</span>`;
     labelsRoot.appendChild(el);
     return { peer, rig, el };
   }
 
-  /** 名牌上的「在线」是界面词，人要留着（别人起的名字不该被翻译）；切语言只换这一处 */
+  /**
+   * 重画他人名牌。
+   *
+   * <p>名字**照常过 ct()**：系统给的假路人（云中客 / 阿箬）在词表里有英文名，
+   * 真人昵称查不到词条就原样保留——「查不到即原文」这条规则让两者共用一条路径，
+   * 不必给 PeerState 加一个 "isFake" 标记。</p>
+   */
   function paintPeerLabels(): void {
     for (const item of peerRigs.values()) {
-      item.el.innerHTML = `<b>${item.peer.name}</b><span>${ct('在线')}</span>`;
+      item.el.innerHTML = `<b>${ct(item.peer.name)}</b><span>${ct('在线')}</span>`;
     }
   }
 
@@ -2615,7 +2625,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           say.className = 'bww-nlabel-say';
           el.appendChild(say);
         }
-        say.textContent = n.def.lines[Math.floor(Math.random() * n.def.lines.length)];
+        /* 走近时城民自己嘟囔的那句也要翻译：词条在 city-terms（lines 与身份同表） */
+        say.textContent = ct(n.def.lines[Math.floor(Math.random() * n.def.lines.length)]);
         el.classList.add('is-talking');
         const timer = window.setTimeout(() => {
           el.classList.remove('is-talking');
@@ -2655,7 +2666,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const npc = npcChat?.isOpen() ? null : nearestNpc();
     if (npc) {
       talkHint.innerHTML = ctf('按 <b>F</b> 与 {name} 交谈', {
-        name: `<span>${npc.def.name}</span>`,
+        name: `<span>${ct(npc.def.name)}</span>`,
       });
       talkHint.classList.add('bww-show');
     } else {
@@ -4245,6 +4256,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       refreshToolbarLabels();
       updateHUD();
       minimap?.redraw();
+      yutuGround?.relabel();
       showToast(language === 'en-US' ? 'Language · English' : ct('语言 · 中文'));
       relabelScreenPages();
       hallOverview?.refresh();
@@ -5845,6 +5857,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         const demo = [];
         for (let n = 0; n < keys.length; n++) {
           const key = keys[n];
+          const revenue = 12.4 + n * 0.7 + k * 0.3;
           demo.push({
             nodeKey: key,
             name: palaceName(key),
@@ -5854,7 +5867,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
             note: '演示数据',
             updatedAt: Date.now(),
             metrics: [
-              { label: '营收', value: `${(12.4 + n * 0.7 + k * 0.3).toFixed(1)}万`, tone: 'good' },
+              // 演示值也按语言给单位：截图评审时「13.6万」会让英文界面显得没收口
+              {
+                label: '营收',
+                value:
+                  getUiLanguage() === 'en-US'
+                    ? `${Math.round(revenue * 10)}K`
+                    : `${revenue.toFixed(1)}万`,
+                tone: 'good',
+              },
               { label: '订单', value: `${2840 + n * 137}`, tone: 'flat' },
               { label: '预警', value: `${n % 3}`, tone: n % 3 > 0 ? 'warn' : 'good' },
               { label: '达成', value: `${(88 + n).toFixed(1)}%`, tone: 'good' },

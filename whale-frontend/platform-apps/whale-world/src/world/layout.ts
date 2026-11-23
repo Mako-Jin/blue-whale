@@ -247,7 +247,7 @@ export const SIDE_HALLS: HallSpec[] = royalHalls.map((b) => ({
 
 const mainNode = buildings.find((b) => b.portal?.main);
 if (!mainNode) {
-  throw new Error('city-layout.json 缺少主传送门（portal.main）定义');
+  throw new Error('city-layout.json is missing the main portal (portal.main)');
 }
 
 /** 皇城主殿（数枢殿，核心数据入口） */
