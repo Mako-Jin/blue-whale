@@ -30,6 +30,11 @@ MESSAGES = I18N / "messages"
 UI_LIB = ROOT / "whale-frontend/elemental/whale-ui/src"
 UI_LIB_LOCALE = UI_LIB / "locale"
 
+# 共享 i18n 包：Provider / hook / 语言读写的唯一实现。27 个 2D 子应用都从这里取，
+# 各写一份就会出现语言键、持久化键、广播事件三处漂移
+SHARED_I18N = ROOT / "whale-frontend/shared-packages/whale-common-i18n"
+SHARED_I18N_PKG = "@bluewhale/whale-common-i18n"
+
 CJK = re.compile(r"[\u4e00-\u9fff]")
 
 # 英文译文里允许保留中文的键：语言自称。切换器上「中文」在任何语言下都写「中文」——
@@ -139,10 +144,41 @@ def main() -> int:
         errors.append("[t.ts] 缺少非组件模块的翻译出口 i18n/t.ts")
     else:
         body = strip_comments(read(entry))
-        if "detectLanguage()" not in body or "translate(" not in body:
+        # 现读语言有两条合法实现：共享包 createTranslator，或手写 detectLanguage() + translate()
+        reads_now = "createTranslator(" in body or (
+            "detectLanguage()" in body and "translate(" in body
+        )
+        if not reads_now:
             errors.append("[t.ts] tt() 未按当前语言现读，API 层弹窗会冻在初始语言")
-        if "export function tt(" not in body:
+        if not re.search(r"export (const|function) tt\b", body):
             errors.append("[t.ts] 缺少导出的 tt()")
+        if "createTranslator(" in body and SHARED_I18N_PKG not in body:
+            errors.append("[t.ts] createTranslator 必须来自共享包 @bluewhale/whale-common-i18n")
+
+    # ---- 2b. 机制只在共享包里：应用层不许再写一份 Provider / 语言读写 ----
+    # 这条挡的是"迁移完又把实现抄回来"——抄回来的代价是两个 localStorage 键、
+    # 两套广播事件，基座切了语言本应用不跟，而且门禁其他项都还是绿的
+    scanned += 1
+    shared_pkg = SHARED_I18N / "src/createI18n.tsx"
+    if not shared_pkg.exists():
+        errors.append(f"[shared-i18n] 找不到共享 i18n 包实现：{shared_pkg}")
+    else:
+        provider = I18N / "index.tsx"
+        if not provider.exists():
+            errors.append("[i18n] 缺少 i18n/index.tsx")
+        else:
+            body = strip_comments(read(provider))
+            if "createI18n(" not in body:
+                errors.append("[i18n] index.tsx 未使用共享包 createI18n，又在自建 Provider")
+            if "createContext(" in body or "localStorage" in body:
+                errors.append("[i18n] index.tsx 出现 createContext / localStorage，语言机制应只在共享包")
+        for name in ("createContext(", "localStorage.setItem"):
+            for path in sorted(I18N.glob("*.ts*")):
+                if path.name == "index.tsx" or ".test." in path.name:
+                    continue
+                if name in strip_comments(read(path)):
+                    rel = path.relative_to(I18N).as_posix()
+                    errors.append(f"[i18n/{rel}] 出现 {name}，语言机制应只在共享包")
 
     scanned += 1
     chrome = UI_LIB_LOCALE / "chrome.ts"
