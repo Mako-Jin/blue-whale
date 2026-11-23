@@ -100,4 +100,34 @@ class OverviewLocalizerTest {
 
         assertThat(OverviewLocalizer.localize(source, Locale.US).title()).isNotEqualTo(source.title());
     }
+
+    @Test
+    @DisplayName("note/hint 静态口径文案按语言翻译（含 = 号的键也要命中）")
+    void shouldLocalizeStaticNotesAndHints() {
+        // 含 "=" 的中文键在 properties 里以 \= 转义存储，解析器须能反查命中
+        assertThat(OverviewLocalizer.text("近 24h · biz_status=0", Locale.US))
+                .isEqualTo("Last 24h - biz_status=0");
+        assertThat(OverviewLocalizer.text("按根文件计", Locale.US)).isEqualTo("Counted by root file");
+        assertThat(OverviewLocalizer.text("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）", Locale.US))
+                .isEqualTo("No tenant context recognized; showing empty figures only "
+                        + "(please access with the tenant header from the gateway)");
+
+        OverviewSnapshot localized = OverviewLocalizer.localize(
+                Overviews.builder("audit", "audit-hall", "数枢殿")
+                        .note("口径：MES 综合看板快照")
+                        .build(),
+                Locale.US);
+        assertThat(localized.notes()).containsExactly("Definition: MES overview dashboard snapshot");
+    }
+
+    @Test
+    @DisplayName("静态告警文本按语言翻译，动态告警回落中文")
+    void shouldLocalizeStaticAlertText() {
+        assertThat(OverviewLocalizer.text("乐坊还是空的：曲库一支曲子都没有", Locale.US))
+                .isEqualTo("The music hall is empty: not a single track in the library");
+        assertThat(OverviewLocalizer.text("还没有登记合同，盟府暂时无账可理", Locale.US))
+                .isEqualTo("No contracts registered; the alliance office has no accounts to handle");
+        // 动态拼接（"有 N 条..."）本批未键化，须回落中文原文
+        assertThat(OverviewLocalizer.text("3 单已收款未发货", Locale.US)).isEqualTo("3 单已收款未发货");
+    }
 }

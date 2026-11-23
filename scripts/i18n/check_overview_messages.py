@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """概览静态展示文案 i18n 门禁。
 
-校验 30 个 OverviewProvider 中的静态 label（title/subtitle/kpi.label/unit/
-chart.title/categories/series.name/link.label）都在 i18n/common 三份词条包里：
+校验 31 个 OverviewProvider 中的静态文案都在 i18n/common 三份词条包里：
+- label：title/subtitle/kpi.label/unit/chart.title/categories/series.name/link.label；
+- note/hint/alert：note(...) 口径长句、count/money/percent/kpi/decorate 的 hint、
+  OverviewAlert 文本等纯静态拼接值（含动态数字的拼接另行模板化，不在此门禁范围）。
+
+逐条规则：
 
 1. 中文原文即键，默认包与 zh_CN 的值必须逐字等于键；
 2. en_US 的值必须存在、无中文、且与中文不同；
@@ -114,6 +118,51 @@ def literal(arg):
     return match.group(1).replace('\\"', '"').replace("\\\\", "\\")
 
 
+# note/hint/alert 字段：方法 -> 文案实参下标（0 基）
+NOTE_ARG = {
+    "note": {0}, "alert": {1},
+    "count": {4}, "money": {4}, "percent": {4}, "kpi": {5}, "decorate": {3},
+}
+
+
+def static_concat(arg):
+    """把「纯字符串字面量用 + 拼接」的实参求值为整值；含任何非字面量则返回 None。
+
+    note 口径长句常写成多行 `"甲" + "乙"`，出口读到的是拼好的整值，
+    因此键必须取拼接结果，不能取单行片段。只在**顶层**切 + ：字面量内部也可能含
+    `+`（如「成功 + 失败」），用正则裸扫会把这种纯静态句误判成动态而漏掉。
+    """
+    text = arg.strip()
+    if not text:
+        return None
+    parts = []
+    pos = 0
+    in_str = False
+    escaped = False
+    for i, ch in enumerate(text):
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "+":
+            piece = literal(text[pos:i])
+            if piece is None:
+                return None
+            parts.append(piece)
+            pos = i + 1
+    tail = literal(text[pos:])
+    if tail is None:
+        return None
+    parts.append(tail)
+    return "".join(parts)
+
+
 def extract_labels():
     labels = set()
     files = [p for p in BACKEND.rglob("*OverviewProvider.java") if "src/test" not in str(p)]
@@ -174,6 +223,34 @@ def extract_labels():
     return labels, len(files)
 
 
+def extract_notes():
+    """提取 note/hint/alert 的纯静态文案值（多行字面量拼接求整值）。"""
+    notes = set()
+    files = [p for p in BACKEND.rglob("*OverviewProvider.java") if "src/test" not in str(p)]
+    for path in files:
+        src = strip_comments(path.read_text(encoding="utf-8"))
+        for match in re.finditer(
+                r"(?:\.note|\.alert|Overviews\.(?:count|money|percent|kpi|decorate))\s*\(", src):
+            method = match.group(0).rstrip(" (").split(".")[-1]
+            opened = src.index("(", match.start())
+            closed = match_paren(src, opened)
+            if closed < 0:
+                continue
+            args = split_args(src[opened + 1:closed])
+            for idx in NOTE_ARG.get(method, set()):
+                if idx >= len(args):
+                    continue
+                value = static_concat(args[idx])
+                if value is not None and CJK.search(value):
+                    notes.add(value)
+    return notes
+
+
+def unescape_key(key):
+    r"""反转义 properties 键里的 \ （空格/等号/冒号等分隔符都需转义写入）。"""
+    return re.sub(r"\\(.)", lambda m: m.group(1), key)
+
+
 def load_properties(path):
     props = {}
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -192,15 +269,18 @@ def load_properties(path):
             i += 1
         if index < 0:
             continue
-        key = line[:index].replace("\\ ", " ")
+        key = unescape_key(line[:index])
         props[key] = line[index + 1:]
     return props
 
 
 def main():
     labels, file_count = extract_labels()
-    if not labels or file_count == 0:
-        print(f"[FAIL] 未扫描到概览静态 label（provider 文件 {file_count} 个），门禁失效")
+    notes = extract_notes()
+    # 两类都要求非空：任一扫描路径写错导致 0 对象，都不能静默全绿
+    if not labels or not notes or file_count == 0:
+        print(f"[FAIL] 概览文案扫描为空（label={len(labels)}, note={len(notes)}, "
+              f"provider={file_count}），门禁失效")
         return 1
 
     default = load_properties(BUNDLE / "messages.properties")
@@ -208,7 +288,8 @@ def main():
     en = load_properties(BUNDLE / "messages_en_US.properties")
 
     errors = []
-    for label in sorted(labels):
+    all_messages = labels | notes
+    for label in sorted(all_messages):
         for name, bundle in (("default", default), ("zh_CN", zh)):
             if label not in bundle:
                 errors.append(f"[{name}] 缺键: {label}")
@@ -226,11 +307,14 @@ def main():
                 errors.append(f"[en_US] 未翻译: {label}")
 
     if errors:
-        print(f"[FAIL] 概览静态 label {len(labels)} 条，问题 {len(errors)} 处：")
+        print(f"[FAIL] 概览静态文案 {len(all_messages)} 条"
+              f"（label {len(labels)} + note/hint/alert {len(notes)}），问题 {len(errors)} 处：")
         for item in errors[:30]:
             print("  " + item)
         return 1
-    print(f"[PASS] 概览静态 label {len(labels)} 条，{file_count} 个 provider，三份词条齐备且英文无中文")
+    print(f"[PASS] 概览静态文案 {len(all_messages)} 条"
+          f"（label {len(labels)} + note/hint/alert {len(notes)}），"
+          f"{file_count} 个 provider，三份词条齐备且英文无中文")
     return 0
 
 
