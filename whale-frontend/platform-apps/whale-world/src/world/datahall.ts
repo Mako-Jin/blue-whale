@@ -20,6 +20,7 @@
 
 import * as THREE from 'three';
 import type { GlyphMetric, GlyphState, GlyphTone } from './metrics';
+import { ct, ctf } from './city-terms';
 
 /* ---------------------------------------------------------------- 常量 */
 
@@ -107,6 +108,8 @@ export interface DataHallHandle {
   setData: (halls: HallData[]) => void;
   /** 键盘：← → 切厅、Esc 出厅。返回是否消费了该键 */
   handleKey: (code: string) => boolean;
+  /** 语言切换：整厅重绘（文字烤进纹理，只能重画，不能改 DOM） */
+  relabel: () => void;
   /** 导出某张卡的位图（PNG dataURL），仅供 e2e 排查"画没画出来" */
   faceOf: (kind: string, index?: number) => string | null;
   dispose: () => void;
@@ -213,7 +216,7 @@ function paintKpi(slot: CardSlot, hall: HallData, index: number): void {
   ctx.textBaseline = 'alphabetic';
   ctx.font = `600 20px ${SANS}`;
   ctx.fillStyle = 'rgba(216, 180, 90, 0.72)';
-  ctx.fillText((hall.sub || 'HALL').split('·')[0].trim().toUpperCase().slice(0, 14), 30, 50);
+  ctx.fillText((ct(hall.sub) || 'HALL').split('·')[0].trim().toUpperCase().slice(0, 14), 30, 50);
 
   // 状态圆点
   ctx.beginPath();
@@ -226,10 +229,10 @@ function paintKpi(slot: CardSlot, hall: HallData, index: number): void {
     ctx.textAlign = 'center';
     ctx.font = `600 42px ${FONT}`;
     ctx.fillStyle = STATE_COLOR[hall.state];
-    ctx.fillText(STATE_LABEL[hall.state], TEX_KPI_W / 2, TEX_KPI_H / 2 + 6);
+    ctx.fillText(ct(STATE_LABEL[hall.state]), TEX_KPI_W / 2, TEX_KPI_H / 2 + 6);
     ctx.font = `19px ${FONT}`;
     ctx.fillStyle = 'rgba(236, 223, 196, 0.5)';
-    ctx.fillText(hall.note || '等待问询', TEX_KPI_W / 2, TEX_KPI_H / 2 + 44);
+    ctx.fillText(ct(hall.note) || ct('等待问询'), TEX_KPI_W / 2, TEX_KPI_H / 2 + 44);
     return;
   }
 
@@ -248,7 +251,7 @@ function paintKpi(slot: CardSlot, hall: HallData, index: number): void {
   // 指标名
   ctx.font = `22px ${FONT}`;
   ctx.fillStyle = 'rgba(236, 223, 196, 0.78)';
-  ctx.fillText(metric.label, TEX_KPI_W / 2, 202);
+  ctx.fillText(ct(metric.label), TEX_KPI_W / 2, 202);
 }
 
 function paintLine(slot: CardSlot, values: number[], tone: GlyphTone, label: string): void {
@@ -261,11 +264,11 @@ function paintLine(slot: CardSlot, values: number[], tone: GlyphTone, label: str
   ctx.textAlign = 'left';
   ctx.font = `600 24px ${FONT}`;
   ctx.fillStyle = '#f0d79b';
-  ctx.fillText('趋 势', 30, 48);
+  ctx.fillText(ct('趋 势'), 30, 48);
   ctx.textAlign = 'right';
   ctx.font = `16px ${SANS}`;
   ctx.fillStyle = 'rgba(236, 223, 196, 0.5)';
-  ctx.fillText(`${values.length} 次采样`, W - 28, 46);
+  ctx.fillText(ctf('{count} 次采样', { count: values.length }), W - 28, 46);
 
   const x0 = 46;
   const y0 = 74;
@@ -287,7 +290,7 @@ function paintLine(slot: CardSlot, values: number[], tone: GlyphTone, label: str
     ctx.textAlign = 'center';
     ctx.font = `22px ${FONT}`;
     ctx.fillStyle = 'rgba(236, 223, 196, 0.45)';
-    ctx.fillText('等待采样', W / 2, y0 + ph / 2);
+    ctx.fillText(ct('等待采样'), W / 2, y0 + ph / 2);
     return;
   }
 
@@ -327,10 +330,10 @@ function paintLine(slot: CardSlot, values: number[], tone: GlyphTone, label: str
   ctx.textAlign = 'left';
   ctx.font = `18px ${FONT}`;
   ctx.fillStyle = 'rgba(236, 223, 196, 0.66)';
-  ctx.fillText(label.slice(0, 12), 30, H - 24);
+  ctx.fillText(ct(label).slice(0, 12), 30, H - 24);
   ctx.textAlign = 'right';
   ctx.fillStyle = 'rgba(216, 180, 90, 0.66)';
-  ctx.fillText(`峰值 ${max}`, W - 28, H - 24);
+  ctx.fillText(ctf('峰值 {max}', { max }), W - 28, H - 24);
 }
 
 function paintBar(slot: CardSlot, metrics: GlyphMetric[]): void {
@@ -343,14 +346,14 @@ function paintBar(slot: CardSlot, metrics: GlyphMetric[]): void {
   ctx.textAlign = 'left';
   ctx.font = `600 24px ${FONT}`;
   ctx.fillStyle = '#f0d79b';
-  ctx.fillText('对 比', 30, 48);
+  ctx.fillText(ct('对 比'), 30, 48);
 
   const valid = metrics.slice(0, 5);
   if (valid.length === 0) {
     ctx.textAlign = 'center';
     ctx.font = `22px ${FONT}`;
     ctx.fillStyle = 'rgba(236, 223, 196, 0.45)';
-    ctx.fillText('无可比数据', W / 2, H / 2);
+    ctx.fillText(ct('无可比数据'), W / 2, H / 2);
     return;
   }
 
@@ -390,7 +393,7 @@ function paintBar(slot: CardSlot, metrics: GlyphMetric[]): void {
     ctx.fillText(m.value.slice(0, 7), x + barW / 2, y - 8);
     ctx.font = `16px ${FONT}`;
     ctx.fillStyle = 'rgba(236, 223, 196, 0.55)';
-    ctx.fillText(m.label.slice(0, 5), x + barW / 2, H - 22);
+    ctx.fillText(ct(m.label).slice(0, 5), x + barW / 2, H - 22);
   });
 }
 
@@ -404,7 +407,7 @@ function paintDonut(slot: CardSlot, metrics: GlyphMetric[]): void {
   ctx.textAlign = 'left';
   ctx.font = `600 24px ${FONT}`;
   ctx.fillStyle = '#f0d79b';
-  ctx.fillText('构 成', 30, 48);
+  ctx.fillText(ct('构 成'), 30, 48);
 
   const valid = metrics.filter((m) => parseValue(m.value) > 0).slice(0, 6);
   const cx = 150;
@@ -416,7 +419,7 @@ function paintDonut(slot: CardSlot, metrics: GlyphMetric[]): void {
     ctx.textAlign = 'center';
     ctx.font = `22px ${FONT}`;
     ctx.fillStyle = 'rgba(236, 223, 196, 0.45)';
-    ctx.fillText('无可占比数据', W / 2, H / 2);
+    ctx.fillText(ct('无可占比数据'), W / 2, H / 2);
     return;
   }
 
@@ -444,7 +447,7 @@ function paintDonut(slot: CardSlot, metrics: GlyphMetric[]): void {
   ctx.fillText(String(valid.length), cx, cy + 4);
   ctx.font = `14px ${FONT}`;
   ctx.fillStyle = 'rgba(236, 223, 196, 0.5)';
-  ctx.fillText('项', cx, cy + 28);
+  ctx.fillText(ct('项'), cx, cy + 28);
 
   // 图例
   ctx.textAlign = 'left';
@@ -455,7 +458,7 @@ function paintDonut(slot: CardSlot, metrics: GlyphMetric[]): void {
     ctx.fillRect(272, y - 12, 14, 14);
     ctx.font = `18px ${FONT}`;
     ctx.fillStyle = 'rgba(236, 223, 196, 0.8)';
-    ctx.fillText(m.label.slice(0, 8), 296, y);
+    ctx.fillText(ct(m.label).slice(0, 8), 296, y);
   });
 }
 
@@ -484,10 +487,10 @@ function paintPlaque(slot: CardSlot, name: string, sub: string): void {
   ctx.textBaseline = 'middle';
   ctx.font = `600 76px ${FONT}`;
   ctx.fillStyle = '#e8c86a';
-  ctx.fillText(name.slice(0, 6), W / 2, H / 2 - 8);
+  ctx.fillText(ct(name).slice(0, 6), W / 2, H / 2 - 8);
   ctx.font = `22px ${SANS}`;
   ctx.fillStyle = 'rgba(232, 200, 106, 0.62)';
-  ctx.fillText((sub || 'DATA HALL').toUpperCase().slice(0, 24), W / 2, H / 2 + 52);
+  ctx.fillText((ct(sub) || 'DATA HALL').toUpperCase().slice(0, 24), W / 2, H / 2 + 52);
   ctx.textBaseline = 'alphabetic';
 }
 
@@ -516,7 +519,7 @@ function paintAlert(slot: CardSlot, hall: HallData): void {
   ctx.textAlign = 'center';
   ctx.font = `600 30px ${FONT}`;
   ctx.fillStyle = '#f0d79b';
-  ctx.fillText('报 警', W / 2, 56);
+  ctx.fillText(ct('报 警'), W / 2, 56);
 
   // 状态灯（大圆）
   ctx.beginPath();
@@ -530,10 +533,10 @@ function paintAlert(slot: CardSlot, hall: HallData): void {
 
   ctx.font = `600 26px ${FONT}`;
   ctx.fillStyle = accent;
-  ctx.fillText(STATE_LABEL[hall.state], W / 2, 224);
+  ctx.fillText(ct(STATE_LABEL[hall.state]), W / 2, 224);
   ctx.font = `17px ${FONT}`;
   ctx.fillStyle = 'rgba(236, 223, 196, 0.5)';
-  ctx.fillText(hall.note.slice(0, 12), W / 2, 258);
+  ctx.fillText(ct(hall.note).slice(0, 12), W / 2, 258);
 
   // 告警明细
   ctx.textAlign = 'left';
@@ -544,7 +547,7 @@ function paintAlert(slot: CardSlot, hall: HallData): void {
     ctx.fillStyle = TONE_COLOR[m.tone ?? 'flat'];
     ctx.fillRect(24, y - 13, 10, 10);
     ctx.fillStyle = 'rgba(236, 223, 196, 0.82)';
-    ctx.fillText(m.label.slice(0, 7), 44, y - 4);
+    ctx.fillText(ct(m.label).slice(0, 7), 44, y - 4);
     ctx.textAlign = 'right';
     ctx.fillText(m.value.slice(0, 8), W - 22, y - 4);
     ctx.textAlign = 'left';
@@ -746,23 +749,29 @@ export function createDataHall(options: DataHallOptions): DataHallHandle {
   }
 
   /* --- 左右殿门导航（前部两侧，可点击） --- */
-  const makeDoor = (x: number, ry: number, text: string): { mesh: THREE.Mesh; slot: CardSlot } => {
+
+  /** 画一侧殿门：箭头是不分语言的符号，"上一厅/下一厅"随语言重画 */
+  const paintDoor = (slot: CardSlot, kind: 'prev' | 'next'): void => {
+    const ctx = slot.canvas.getContext('2d');
+    if (!ctx) return;
+    panelBase(ctx, 256, 384, 'rgba(216, 180, 90, 0.6)');
+    ctx.textAlign = 'center';
+    ctx.font = `600 96px ${SANS}`;
+    ctx.fillStyle = '#e8c86a';
+    ctx.fillText(kind === 'prev' ? '‹' : '›', 128, 180);
+    ctx.font = `26px ${FONT}`;
+    ctx.fillText(kind === 'prev' ? ct('上一厅') : ct('下一厅'), 128, 260);
+    slot.texture.needsUpdate = true;
+    slot.painted = `door|${kind}`;
+  };
+
+  const makeDoor = (x: number, ry: number, kind: 'prev' | 'next'): { mesh: THREE.Mesh; slot: CardSlot } => {
     const frame = box(2.6, 4.2, 0.3, wood);
     frame.position.set(x, 2.1, ROOM_D / 2 - 2.2);
     frame.rotation.y = ry;
     group.add(frame);
-    const slot = makeSlot('door-' + text, 256, 384, 2.2, 3.8, x, 2.1, ROOM_D / 2 - 2.0, ry);
-    const ctx = slot.canvas.getContext('2d');
-    if (ctx) {
-      panelBase(ctx, 256, 384, 'rgba(216, 180, 90, 0.6)');
-      ctx.textAlign = 'center';
-      ctx.font = `600 96px ${SANS}`;
-      ctx.fillStyle = '#e8c86a';
-      ctx.fillText(text === 'prev' ? '‹' : '›', 128, 180);
-      ctx.font = `26px ${FONT}`;
-      ctx.fillText(text === 'prev' ? '上一厅' : '下一厅', 128, 260);
-      slot.texture.needsUpdate = true;
-    }
+    const slot = makeSlot('door-' + kind, 256, 384, 2.2, 3.8, x, 2.1, ROOM_D / 2 - 2.0, ry);
+    paintDoor(slot, kind);
     return { mesh: frame, slot };
   };
   const doorPrev = makeDoor(-ROOM_W / 2 + 1.7, Math.PI / 2, 'prev');
@@ -789,7 +798,7 @@ export function createDataHall(options: DataHallOptions): DataHallHandle {
 
   const renderHall = (): void => {
     const hall = halls[index];
-    const name = hall?.name ?? '数 枢 殿';
+    const name = hall?.name ?? '数 枢 殿';  // ct 在 paintPlaque 里做，这里保持原文
     const sub = hall?.sub ?? 'OVERVIEW';
     repaint(plaqueSlot, `${name}|${sub}`, () => paintPlaque(plaqueSlot, name, sub));
 
@@ -938,6 +947,14 @@ export function createDataHall(options: DataHallOptions): DataHallHandle {
         return true;
       }
       return false;
+    },
+    relabel() {
+      // 文字烤进了 CanvasTexture，改不了 DOM，只能把指纹清掉整厅重画一遍。
+      // 题头/图表/告警条各自会按新语言重绘；殿门不在 renderHall 里，单拎出来。
+      for (const slot of slots.values()) slot.painted = '';
+      paintDoor(doorPrev.slot, 'prev');
+      paintDoor(doorNext.slot, 'next');
+      renderHall();
     },
     faceOf(kind, indexArg = 0) {
       let slot: CardSlot | undefined;

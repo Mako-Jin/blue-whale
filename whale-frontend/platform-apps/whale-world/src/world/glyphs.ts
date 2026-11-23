@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import type { GlyphCard, GlyphState, GlyphTone } from './metrics';
 import type { PalaceSpec } from './layout';
+import { ct } from './city-terms';
 
 /** 牌面世界尺寸（米） */
 const PANEL_W = 5.2;
@@ -46,6 +47,13 @@ const TONE_COLOR: Record<GlyphTone, string> = {
   flat: '#efe3c6',
 };
 
+/** 牌面内容的指纹：只取影响画面的字段（状态 + 数值 + 说明） */
+function fingerprintOf(card: GlyphCard | undefined): string {
+  return `${card?.state ?? 'loading'}|${card?.note ?? ''}|${(card?.metrics ?? [])
+    .map((m) => `${m.label}:${m.value}:${m.tone ?? 'flat'}`)
+    .join(',')}`;
+}
+
 /** 牌面上的一个可绘制单元 */
 interface GlyphSlot {
   palace: PalaceSpec;
@@ -59,6 +67,8 @@ export interface GlyphsHandle {
   group: THREE.Group;
   /** 按 nodeKey 更新牌面 */
   update: (cards: Map<string, GlyphCard>) => void;
+  /** 语言切换：按上一次的卡片数据整批重画（文字烤在纹理里，改不了节点） */
+  relabel: () => void;
   /** 导出某块牌面的位图（PNG dataURL）；仅供排查"牌立着但读不清"这类问题 */
   faceOf: (nodeKey: string) => string | null;
   dispose: () => void;
@@ -121,7 +131,7 @@ function paint(canvas: HTMLCanvasElement, palace: PalaceSpec, card: GlyphCard | 
   ctx.font = `600 30px ${FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(palace.name, 38, 56);
+  ctx.fillText(ct(palace.name), 38, 56);
 
   // 右上角：系统缩写（ERP/MES…）。用无衬线字体：宋体渲染拉丁字母时分不清 O 和 0
   if (palace.sub) {
@@ -145,10 +155,10 @@ function paint(canvas: HTMLCanvasElement, palace: PalaceSpec, card: GlyphCard | 
     ctx.textAlign = 'center';
     ctx.fillStyle = STATE_COLOR[state];
     ctx.font = `17px ${FONT}`;
-    ctx.fillText(STATE_LABEL[state], TEX_W / 2, TEX_H / 2 + 6);
+    ctx.fillText(ct(STATE_LABEL[state]), TEX_W / 2, TEX_H / 2 + 6);
     ctx.fillStyle = 'rgba(236, 223, 196, 0.42)';
     ctx.font = `12px ${FONT}`;
-    ctx.fillText(card?.note ?? '等待问询', TEX_W / 2, TEX_H / 2 + 32);
+    ctx.fillText(ct(card?.note ?? '') || ct('等待问询'), TEX_W / 2, TEX_H / 2 + 32);
     return;
   }
 
@@ -160,7 +170,7 @@ function paint(canvas: HTMLCanvasElement, palace: PalaceSpec, card: GlyphCard | 
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(236, 223, 196, 0.58)';
     ctx.font = `15px ${FONT}`;
-    ctx.fillText(metric.label, 40, y);
+    ctx.fillText(ct(metric.label), 40, y);
 
     ctx.textAlign = 'right';
     ctx.fillStyle = TONE_COLOR[metric.tone ?? 'flat'];
@@ -172,7 +182,7 @@ function paint(canvas: HTMLCanvasElement, palace: PalaceSpec, card: GlyphCard | 
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(236, 223, 196, 0.36)';
   ctx.font = `11.5px ${FONT}`;
-  ctx.fillText(`${STATE_LABEL[state]} · ${card?.note ?? ''}`, 40, TEX_H - 16);
+  ctx.fillText(`${ct(STATE_LABEL[state])} · ${ct(card?.note ?? '')}`, 40, TEX_H - 16);
 }
 
 /**
@@ -247,19 +257,28 @@ export function createGlyphs(
     slots.push({ palace, canvas, texture, painted: '' });
   }
 
+  /** 最近一次喂进来的卡片：语言切换时不必等下一轮采集就能重画 */
+  let latest: Map<string, GlyphCard> = new Map();
+
   return {
     group,
     update(cards) {
+      latest = cards;
       for (const slot of slots) {
         const card = cards.get(slot.palace.nodeKey);
-        // 指纹只看影响牌面的字段：状态 + 数值 + 说明
-        const fingerprint = `${card?.state ?? 'loading'}|${card?.note ?? ''}|${(card?.metrics ?? [])
-          .map((m) => `${m.label}:${m.value}:${m.tone ?? 'flat'}`)
-          .join(',')}`;
+        const fingerprint = fingerprintOf(card);
         if (fingerprint === slot.painted) {
           continue;
         }
         slot.painted = fingerprint;
+        paint(slot.canvas, slot.palace, card);
+        slot.texture.needsUpdate = true;
+      }
+    },
+    relabel() {
+      for (const slot of slots) {
+        const card = latest.get(slot.palace.nodeKey);
+        slot.painted = fingerprintOf(card);
         paint(slot.canvas, slot.palace, card);
         slot.texture.needsUpdate = true;
       }

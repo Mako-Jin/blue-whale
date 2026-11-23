@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ct } from './city-terms';
 
 /**
  * 影戏院（S7/T7.2）的幕布：一块真的在放的视频纹理。
@@ -139,7 +140,8 @@ function drawFrame(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.fillRect(0, groundY + 2, SCREEN_W, SCREEN_H - groundY);
 
   // 水牌字幕：底部一条深色带，轮播片目
-  const show = SHOWS[Math.floor(t / SHOW_SECONDS) % SHOWS.length];
+  // 片名每帧重画，所以切语言立刻生效，不必等下一部片子
+  const show = ct(SHOWS[Math.floor(t / SHOW_SECONDS) % SHOWS.length]);
   ctx.fillStyle = 'rgba(28, 18, 10, 0.78)';
   ctx.fillRect(0, SCREEN_H - 34, SCREEN_W, 34);
   ctx.fillStyle = '#f4d98f';
@@ -178,7 +180,7 @@ export function createStageScreen(width: number, height: number): StageScreenHan
   canvas.height = SCREEN_H;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    throw new Error('影戏院幕布需要 2D canvas 上下文');
+    throw new Error('stage screen needs a 2D canvas context');
   }
   drawFrame(ctx, 0);
 
@@ -285,7 +287,7 @@ export function createStageScreen(width: number, height: number): StageScreenHan
      开场的 play/pause 互踩就是 AbortError 的来源，第一次 update 再决定放不放。 */
   const capture = typeof canvas.captureStream === 'function' ? canvas.captureStream(24) : null;
   if (!capture) {
-    videoError = 'captureStream 不可用，回落 canvas 纹理';
+    videoError = 'captureStream unavailable — falling back to canvas texture';
   }
   if (capture) {
     video = document.createElement('video');

@@ -173,3 +173,47 @@ describe('词表自身', () => {
     }
   });
 });
+
+describe('屋内面板与实体牌面', () => {
+  it('中文界面下这些文案逐字不变（不影响既有中文体验）', () => {
+    stubLanguage(null);
+    expect(ct('录 名 入 城')).toBe('录 名 入 城');
+    expect(ct('上一厅')).toBe('上一厅');
+    expect(ct('见过主公。')).toBe('见过主公。');
+    expect(ct('报 警')).toBe('报 警');
+  });
+
+  it('英文界面下角色面板与喊话面板的固定词查表', () => {
+    stubLanguage('en-US');
+    expect(ct('录 名 入 城')).toBe('ENTRY RECORD');
+    expect(ct('束发')).toBe('Topknot');
+    expect(ct('佩玉')).toBe('Jade');
+    expect(ct('保存 · 入城')).toBe('Save · Enter');
+    expect(ct('同城喊话')).toBe('City call');
+    expect(ct('见过主公。')).toBe('Greetings, my lord.');
+    expect(ct('说一句（回车发出）')).toBe('Say something (Enter to send)');
+  });
+
+  it('数据厅与牌坊的状态词共用一套，六个状态都有英文', () => {
+    stubLanguage('en-US');
+    for (const zh of ['待问', '问询中', '在案', '陈旧', '无凭据', '未接通']) {
+      expect(ct(zh), zh).not.toBe(zh);
+      expect(ct(zh), zh).not.toMatch(/[\u4e00-\u9fff]/);
+    }
+  });
+
+  it('牌面与面板的带参模板换序后仍能填空', () => {
+    stubLanguage('en-US');
+    expect(ctf('{count} 次采样', { count: 7 })).toBe('7 samples');
+    expect(ctf('峰值 {max}', { max: 42 })).toBe('Peak 42');
+    expect(ctf('已取色：肤 {skin} · 衣 {robe}', { skin: '#111', robe: '#222' })).toBe(
+      'Colors picked — skin #111 · robe #222',
+    );
+  });
+
+  it('影戏院片名有英文（幕布上每帧重画）', () => {
+    stubLanguage('en-US');
+    expect(ct('《归潮》')).toBe('Returning Tide');
+    expect(ct('《鲸背上的城》')).toBe('The City on the Whale’s Back');
+  });
+});

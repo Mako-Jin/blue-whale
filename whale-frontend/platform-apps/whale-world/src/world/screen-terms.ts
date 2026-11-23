@@ -507,6 +507,7 @@ export const SCREEN_TEMPLATES: Record<string, string> = {
   '共 {total} 条 · 第 {page}/{pages} 页': '{total} rows · page {page}/{pages}',
   '{label} · {count} 条': '{label} · {count} rows',
   '刷新于 {time}': 'Refreshed at {time}',
+  '上次 {time}': 'Last {time}',
   '陈旧 · 上次 {time}': 'Stale · last {time}',
   '{reason} · 上次 {time}': '{reason} · last {time}',
   '未能取到列表：{reason}': 'Could not load list: {reason}',

@@ -522,7 +522,7 @@ export function createWorldMetrics(
             nodeKey: probe.nodeKey,
             state: 'stale',
             metrics: hit.metrics,
-            note: `上次 ${timeLabel(hit.updatedAt)}`,
+            note: tf('上次 {time}', { time: timeLabel(hit.updatedAt) }),
             updatedAt: hit.updatedAt,
           }
         : { nodeKey: probe.nodeKey, state: 'loading', metrics: [], note: '问询中', updatedAt: 0 },

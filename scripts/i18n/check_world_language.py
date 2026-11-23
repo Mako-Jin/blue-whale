@@ -34,6 +34,21 @@ QUEST_TERMS_FILE = SRC / "quest-terms.ts"
 QUESTS_FILE = SRC / "quests.ts"
 NPC_FILE = SRC / "npc.ts"
 NPCCHAT_FILE = SRC / "npcchat.ts"
+CHARPANEL_FILE = SRC / "charpanel.ts"
+SAYPANEL_FILE = SRC / "saypanel.ts"
+DATAHALL_FILE = SRC / "datahall.ts"
+GLYPHS_FILE = SRC / "glyphs.ts"
+STAGESCREEN_FILE = SRC / "stagescreen.ts"
+
+# 屋内四件 + 实体牌面：文字大多烤在 canvas 纹理或 HTML 模板里，
+# 切语言只能整块重画（relabel），所以既要查词条齐全，也要查重绘入口存在。
+PANEL_FILES = (
+    (CHARPANEL_FILE, "charpanel"),
+    (SAYPANEL_FILE, "saypanel"),
+    (DATAHALL_FILE, "datahall"),
+    (GLYPHS_FILE, "glyphs"),
+    (STAGESCREEN_FILE, "stagescreen"),
+)
 CITY = SRC / "city.ts"
 APP = WORLD / "src/App.tsx"
 PKG = WORLD / "package.json"
@@ -589,6 +604,64 @@ def main() -> int:
         if token not in chat_src:
             errors.append(f"[npcchat] 面板未接词表: {token}")
 
+    # ---- 屋内四件与实体牌面：录名入城 / 同城喊话 / 数据厅 / 殿前牌坊 / 影戏院 ----
+    # 这一层的文字比屏风页更"沉"：要么烤进 CanvasTexture（数据厅、牌坊、幕布），
+    # 要么写在建面板时的 innerHTML 里。漏一处就是面板里夹着一行中文，且不会报错。
+    panel_known = set(city_entries) | set(q_terms) | set(q_templates) | set(entries)
+    # '万'/'亿' 是 parseValue 的数字后缀，不是界面文案——译了反而解析不出数值
+    parse_only = {"万", "亿"}
+    for path, label in PANEL_FILES:
+        texts = chinese_literals(path)
+        scanned += 1
+        if not texts:
+            errors.append(f"[{label}] 没扫到中文文案，门禁失效")
+        for text in sorted(texts - parse_only):
+            if text not in panel_known:
+                errors.append(f"[{label}] 文案缺英文: {text}")
+
+    # 每件都要有重绘入口，并在 city 的切换链路里被调到
+    for path, label, anchor in (
+        (CHARPANEL_FILE, "charpanel", "relabel: applyLabels"),
+        (SAYPANEL_FILE, "saypanel", "relabel: applyLabels"),
+        (DATAHALL_FILE, "datahall", "relabel() {"),
+        (GLYPHS_FILE, "glyphs", "relabel() {"),
+    ):
+        src = strip_comments(read(path))
+        scanned += 1
+        if anchor not in src:
+            errors.append(f"[{label}] 缺少语言重绘入口 {anchor}")
+    scanned += 1
+    for token in ("charPanel?.relabel()", "sayPanel?.relabel()",
+                  "dataHall?.relabel()", "glyphs.relabel()"):
+        if token not in city:
+            errors.append(f"[city] 切换链路缺少 {token}")
+
+    # 渲染点必须真的过 ct/ctf：光有词条不够（裸中文在词表里也是它自己的 key）
+    char_src = strip_comments(read(CHARPANEL_FILE))
+    scanned += 1
+    for token in ("ct(el.dataset.cpText", "ctf('已取色：肤 {skin} · 衣 {robe}'"):
+        if token not in char_src:
+            errors.append(f"[charpanel] 文案未过 ct()/ctf(): {token}")
+    say_src = strip_comments(read(SAYPANEL_FILE))
+    scanned += 1
+    for token in ("ct(PRESETS[i])", "btn.textContent = ct(PRESETS[i])"):
+        if token not in say_src:
+            errors.append(f"[saypanel] 预设短语未过 ct(): {token}")
+    hall_src = strip_comments(read(DATAHALL_FILE))
+    scanned += 1
+    for token in ("ct(STATE_LABEL[hall.state])", "ct('上一厅')", "ctf('{count} 次采样'"):
+        if token not in hall_src:
+            errors.append(f"[datahall] 牌面文案未过 ct()/ctf(): {token}")
+    glyph_src = strip_comments(read(GLYPHS_FILE))
+    scanned += 1
+    for token in ("ct(palace.name)", "ct(STATE_LABEL[state])"):
+        if token not in glyph_src:
+            errors.append(f"[glyphs] 牌面文案未过 ct(): {token}")
+    stage_src = strip_comments(read(STAGESCREEN_FILE))
+    scanned += 1
+    if "ct(SHOWS[" not in stage_src:
+        errors.append("[stagescreen] 片名未过 ct()")
+
     # 切换链路：题头 / 城名 / 导览 / 工具栏 / 城图必须就地重绘，且不重建场景
     scanned += 1
     for token in ("relabelTitles(ct)", "portalLabels.forEach", "relabelGuideStops()",
@@ -617,7 +690,7 @@ def main() -> int:
           f"自注册页表、切换刷新链路、{len(literals)} 条数据文案词条、"
           f"{len(labels)} 座殿坊 + {len(titles)} 条题头 + {len(guide_en)} 段导览词、"
           f"{len(q_terms)} 条委托词 + {len(q_templates)} 条委托模板、"
-          f"{len(npc_texts)} 条城民文案齐备")
+          f"{len(npc_texts)} 条城民文案、{len(PANEL_FILES)} 处屋内面板（含重绘入口）齐备")
     return 0
 
 

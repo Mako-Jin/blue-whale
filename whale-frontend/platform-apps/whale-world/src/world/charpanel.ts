@@ -17,6 +17,7 @@ import {
 } from './avatar';
 import type { AvatarParams, AvatarPreview } from './avatar';
 import { analyzePhoto } from './profile';
+import { ct, ctf } from './city-terms';
 
 export interface CharPanelOptions {
   params: AvatarParams;
@@ -31,6 +32,8 @@ export interface CharPanelHandle {
   toggle: () => void;
   isOpen: () => boolean;
   setParams: (p: AvatarParams) => void;
+  /** 语言切换：重写静态文案（不动结构与当前编辑值） */
+  relabel: () => void;
   destroy: () => void;
 }
 
@@ -40,7 +43,7 @@ const ACC_LABELS = ['无', '佩玉', '背剑'];
 function q<T extends Element>(root: ParentNode, sel: string): T {
   const el = root.querySelector(sel);
   if (!el) {
-    throw new Error(`charpanel: 缺少元素 ${sel}`);
+    throw new Error(`charpanel: missing element ${sel}`);
   }
   return el as T;
 }
@@ -62,7 +65,7 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
     values
       .map(
         (v, i) =>
-          `<button type="button" class="bww-cp-chip" data-chip="${key}" data-value="${v}">${labels[i]}</button>`,
+          `<button type="button" class="bww-cp-chip" data-chip="${key}" data-value="${v}" data-cp-text="${labels[i]}">${labels[i]}</button>`,
       )
       .join('');
 
@@ -72,62 +75,76 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
         <canvas class="bww-cp-canvas"></canvas>
         <div class="bww-cp-tag">
           <strong data-cp-nameview>${params.name}</strong>
-          <span>城民 · BlueWhale</span>
+          <span><i data-cp-text="城民"></i> · BlueWhale</span>
         </div>
       </div>
       <div class="bww-cp-form">
         <div class="bww-cp-head">
-          <h2>录 名 入 城</h2>
+          <h2 data-cp-text="录 名 入 城"></h2>
           <button type="button" class="bww-cp-close" aria-label="关闭">×</button>
         </div>
-        <p class="bww-cp-tip">调形貌即改城中形象；也可传一张照片自动取色。形象只存本机，不入业务库。</p>
+        <p class="bww-cp-tip" data-cp-text="调形貌即改城中形象；也可传一张照片自动取色。形象只存本机，不入业务库。"></p>
 
         <div class="bww-cp-row">
-          <label for="bww-cp-name">姓名</label>
+          <label for="bww-cp-name" data-cp-text="姓名">姓名</label>
           <input id="bww-cp-name" class="bww-cp-name" maxlength="8" value="${params.name}" />
         </div>
 
         <div class="bww-cp-group">
-          <div class="bww-cp-label">身形</div>
-          <div class="bww-cp-slider"><span>身高</span><input type="range" data-slider="height" min="0.9" max="1.15" step="0.01" value="${params.height}" /><i data-out="height"></i></div>
-          <div class="bww-cp-slider"><span>体宽</span><input type="range" data-slider="build" min="0.85" max="1.18" step="0.01" value="${params.build}" /><i data-out="build"></i></div>
-          <div class="bww-cp-slider"><span>脸宽</span><input type="range" data-slider="faceWidth" min="0.9" max="1.12" step="0.01" value="${params.faceWidth}" /><i data-out="faceWidth"></i></div>
+          <div class="bww-cp-label" data-cp-text="身形">身形</div>
+          <div class="bww-cp-slider"><span data-cp-text="身高">身高</span><input type="range" data-slider="height" min="0.9" max="1.15" step="0.01" value="${params.height}" /><i data-out="height"></i></div>
+          <div class="bww-cp-slider"><span data-cp-text="体宽">体宽</span><input type="range" data-slider="build" min="0.85" max="1.18" step="0.01" value="${params.build}" /><i data-out="build"></i></div>
+          <div class="bww-cp-slider"><span data-cp-text="脸宽">脸宽</span><input type="range" data-slider="faceWidth" min="0.9" max="1.12" step="0.01" value="${params.faceWidth}" /><i data-out="faceWidth"></i></div>
         </div>
 
         <div class="bww-cp-group">
-          <div class="bww-cp-label">发式</div>
+          <div class="bww-cp-label" data-cp-text="发式">发式</div>
           <div class="bww-cp-chips" data-chips="hairStyle">${chips([0, 1, 2], 'hairStyle', HAIR_LABELS)}</div>
-          <label class="bww-cp-check"><input type="checkbox" data-check="beard" /> 蓄须</label>
+          <label class="bww-cp-check"><input type="checkbox" data-check="beard" /> <span data-cp-text="蓄须">蓄须</span></label>
         </div>
 
         <div class="bww-cp-group">
-          <div class="bww-cp-label">肤色</div>
+          <div class="bww-cp-label" data-cp-text="肤色">肤色</div>
           <div class="bww-cp-swatches">${swatches(SKIN_TONES, 'skin')}</div>
-          <div class="bww-cp-label">衣色</div>
+          <div class="bww-cp-label" data-cp-text="衣色">衣色</div>
           <div class="bww-cp-swatches">${swatches(ROBE_COLORS, 'robe')}</div>
-          <div class="bww-cp-label">发色</div>
+          <div class="bww-cp-label" data-cp-text="发色">发色</div>
           <div class="bww-cp-swatches">${swatches(HAIR_COLORS, 'hair')}</div>
         </div>
 
         <div class="bww-cp-group">
-          <div class="bww-cp-label">配饰</div>
+          <div class="bww-cp-label" data-cp-text="配饰">配饰</div>
           <div class="bww-cp-chips" data-chips="accessory">${chips([0, 1, 2], 'accessory', ACC_LABELS)}</div>
         </div>
 
         <div class="bww-cp-photo">
           <input type="file" accept="image/*" class="bww-cp-file" hidden />
-          <button type="button" class="bww-cp-photo-btn">照片取色</button>
+          <button type="button" class="bww-cp-photo-btn" data-cp-text="照片取色">照片取色</button>
           <img class="bww-cp-thumb" alt="" />
           <span class="bww-cp-note"></span>
         </div>
 
         <div class="bww-cp-actions">
-          <button type="button" class="bww-cp-save">保存 · 入城</button>
-          <button type="button" class="bww-cp-reset">重置</button>
+          <button type="button" class="bww-cp-save" data-cp-text="保存 · 入城">保存 · 入城</button>
+          <button type="button" class="bww-cp-reset" data-cp-text="重置">重置</button>
         </div>
       </div>
     </div>
   `;
+
+  /**
+   * 静态文案按当前语言重写。
+   *
+   * <p>原文挂在 `data-cp-text` 上，切语言只改 textContent——不重建 innerHTML，
+   * 否则预览 canvas 会被换掉（preview 绑在旧节点上，面板会变空白）。</p>
+   */
+  const applyLabels = () => {
+    for (const el of Array.from(container.querySelectorAll<HTMLElement>('[data-cp-text]'))) {
+      el.textContent = ct(el.dataset.cpText ?? '');
+    }
+    container.querySelector('.bww-cp-close')?.setAttribute('aria-label', ct('关闭'));
+  };
+  applyLabels();
 
   const nameInput = q<HTMLInputElement>(container, '.bww-cp-name');
   const nameView = q<HTMLElement>(container, '[data-cp-nameview]');
@@ -249,16 +266,19 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
     if (!file) {
       return;
     }
-    note.textContent = '取色中…';
+    note.textContent = ct('取色中…');
     try {
       const colors = await analyzePhoto(file);
       thumb.src = colors.thumb;
       thumb.classList.add('is-on');
       params = { ...params, skin: colors.skin, robe: colors.robe, hair: colors.hair };
       emit();
-      note.textContent = `已取色：肤 ${colors.skin} · 衣 ${colors.robe}`;
+      note.textContent = ctf('已取色：肤 {skin} · 衣 {robe}', {
+        skin: colors.skin,
+        robe: colors.robe,
+      });
     } catch {
-      note.textContent = '这张读不出来，换一张试试';
+      note.textContent = ct('这张读不出来，换一张试试');
     } finally {
       fileInput.value = '';
     }
@@ -308,6 +328,7 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
       sync();
       preview?.setParams(params);
     },
+    relabel: applyLabels,
     destroy() {
       container.removeEventListener('input', onInput);
       container.removeEventListener('click', onClick);

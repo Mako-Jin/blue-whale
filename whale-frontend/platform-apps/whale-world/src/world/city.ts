@@ -2447,7 +2447,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const renderHallHint = (nodeKey) => {
     if (nodeKey === null) return;
     const hallName = palaceName(nodeKey);
-    showToast(`${hallName} · ${ct('数据厅')}`, '← → 切厅 · Esc 出厅 · 30s 自动刷新');
+    showToast(
+      `${hallName} · ${ct('数据厅')}`,
+      ct('← → 切厅 · Esc 出厅 · 30s 自动刷新'),
+    );
   };
 
   const metrics = createWorldMetrics(PALACES, {
@@ -4235,6 +4238,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       paintPeerLabels();
       renderQuestHud();
       npcChat?.relabel();
+      charPanel?.relabel();
+      sayPanel?.relabel();
+      dataHall?.relabel();
+      glyphs.relabel();
       refreshToolbarLabels();
       updateHUD();
       minimap?.redraw();
