@@ -10,6 +10,12 @@ spring:
     name: whale-monitor
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+  # Spring Framework 7 的 ApiVersionStrategy：只注册解析器、不设 default 时 required 默认为 true，
+  # 会把概览端点 /monitor/overview（SDK 按设计无版本段）拦成 "API version is required"。
+  # 显式关掉：版本化接口（/monitor/v1/...）照旧按段匹配，无版本段的请求放行后按原路径匹配。
+  mvc:
+    apiversion:
+      required: false
   # 本服务为「无库」采集型服务（roadmap §2.5 标「——」）：仅做 Nacos 服务发现聚合，不持有业务库。
   # 平台 starter（whale-spring-boot-starter）无条件传递引入 MyBatis-Plus + 审计/接口日志模块（均以库为前置），
   # 故此处排除 DB 相关自动配置，仅保留统一响应体 / 全局异常 / 权限码头等无库能力。
