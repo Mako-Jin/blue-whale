@@ -2435,6 +2435,105 @@ export const ASST_DEFINITION_PAGE: ScreenListPageSpec = {
 };
 
 /**
+ * 档案条目状态：与后端 {@code ArchiveConstants.ITEM_STATUS_*} 一一对应。
+ *
+ * <p>键必须是<b>字符串</b>：渲染层 {@code String(value)} 查表，写数字键会静默
+ * 查不到、那一列永远显示裸的 "0"（0/1 字典键的老坑）。销毁走黄不用红：
+ * 它是登记在册的主动动作，不是坏账。</p>
+ */
+export const ARCHIVE_ITEM_STATUS: Record<string, ScreenStatusStyle> = {
+  '0': { label: '待整理', tone: 'flat' },
+  '1': { label: '已归档', tone: 'good' },
+  '2': { label: '已销毁', tone: 'warn' },
+};
+
+/**
+ * 密级：与后端 {@code ArchiveConstants.SECURITY_*} 一一对应。
+ *
+ * <p>密级是"能不能读"不是"好不好"，三档都不用红：公开与内部灰灯，
+ * 秘密黄灯（扫一眼知道这行要额外的凭据，仅此而已——概览牌面上不报密级分布，
+ * 但台账行上的单条密级本来就在 2D 列表里可见，口径一致）。</p>
+ */
+export const ARCHIVE_SECURITY: Record<string, ScreenStatusStyle> = {
+  '1': { label: '公开', tone: 'flat' },
+  '2': { label: '内部', tone: 'flat' },
+  '3': { label: '秘密', tone: 'warn' },
+};
+
+/**
+ * 附件角色：与 {@code archive_file.file_role} 一一对应（字符串枚举）。
+ */
+export const ARCHIVE_FILE_ROLE: Record<string, ScreenStatusStyle> = {
+  ORIGINAL: { label: '原件', tone: 'flat' },
+  ATTACHMENT: { label: '附件', tone: 'flat' },
+  SNAPSHOT: { label: '快照', tone: 'flat' },
+};
+
+/**
+ * 文库（ARCHIVE 归档司）归档台账页（S7 / T7.9，外城九处收官一处）。
+ *
+ * <p><b>这一屏讲什么。</b>文库只有一张真实账：条目台账。门类树与规则是配置、
+ * 同步是运维动作，都不挂到城内屏风上——单入口与观星台同一理由。</p>
+ *
+ * <p><b>详情是三层嵌套的对象。</b>{@code /item/{id}} 返回
+ * {@code {item, files, sourceStatus}}：条目本体在 {@code item.*} 下（detailFields
+ * 用 {@code a.b} 嵌套键读），附件在 {@code files} 数组里（{@code lineSource: 'files'}
+ * 画成"原件与附件"小节，{@code fileSize} 走 size 口径）。三层各归各位，
+ * 屏风上既能读条目又能看清附件齐不齐。</p>
+ *
+ * <p><b>不配 year 筛选。</b>渲染器只有关键字与状态两个控件；按年筛是台账页
+ * 的锦上添花，硬造第三种控件不如让 2D 后台去做。</p>
+ */
+export const ARCHIVE_ITEM_PAGE: ScreenListPageSpec = {
+  key: 'archive-items',
+  title: '归档台账',
+  listPath: '/archive/v1/item/page',
+  detailPath: (id) => `/archive/v1/item/${id}`,
+  permission: 'sys:archive:item:list',
+  idKey: 'id',
+  keywordParam: 'keyword',
+  searchPlaceholder: '搜索档号 / 标题…',
+  statusParam: 'itemStatus',
+  statuses: [
+    { value: '', label: '全部状态' },
+    { value: '0', label: '待整理' },
+    { value: '1', label: '已归档' },
+    { value: '2', label: '已销毁' },
+  ],
+  statusMap: ARCHIVE_ITEM_STATUS,
+  pageSize: 5,
+  columns: [
+    { key: 'archiveNo', label: '档号', width: '24%', emptyText: '未编档号' },
+    { key: 'title', label: '题名', width: '34%', emptyText: '未名条目' },
+    { key: 'year', label: '年度', width: '8%', align: 'right' },
+    { key: 'securityLevel', label: '密级', width: '10%', format: 'status', statusMap: ARCHIVE_SECURITY },
+    { key: 'itemStatus', label: '状态', width: '12%', format: 'status' },
+    { key: 'archivedAt', label: '归档于', width: '12%', format: 'datetime' },
+  ],
+  detailFields: [
+    { key: 'item.archiveNo', label: '档号', emptyText: '未编档号' },
+    { key: 'item.title', label: '题名', emptyText: '未名条目' },
+    { key: 'item.itemStatus', label: '状态', format: 'status' },
+    { key: 'item.securityLevel', label: '密级', format: 'status', statusMap: ARCHIVE_SECURITY },
+    { key: 'item.categoryPath', label: '门类', emptyText: '未分类' },
+    { key: 'item.year', label: '年度' },
+    { key: 'item.retentionYears', label: '保管期限', format: 'count' },
+    { key: 'item.sourceType', label: '来源', emptyText: '手工录入' },
+    { key: 'item.summary', label: '摘要', emptyText: '（未写摘要）' },
+    { key: 'item.finishedAt', label: '业务办结', format: 'datetime', emptyText: '—' },
+    { key: 'item.archivedAt', label: '归档于', format: 'datetime', emptyText: '—' },
+  ],
+  lineSource: 'files',
+  lineColumns: [
+    { key: 'originalName', label: '附件', width: '44%', emptyText: '未名文件' },
+    { key: 'fileRole', label: '角色', width: '14%', format: 'status', statusMap: ARCHIVE_FILE_ROLE },
+    { key: 'fileSize', label: '大小', width: '14%', format: 'size', align: 'right' },
+    { key: 'contentType', label: '类型', width: '28%', emptyText: '未知' },
+  ],
+  titleKey: 'item.title',
+};
+
+/**
  * 屏风页登记表：key = 概览 `links[].key`。
  *
  * <p>概览没下发（或概览整个 403）时，这份表就是唯一入口——屏风页不依赖概览活着，
@@ -2463,4 +2562,5 @@ export const SCREEN_PAGES: Record<string, ScreenListPageSpec> = {
   [SPACE_PAGE.key]: SPACE_PAGE,
   [ORDER_PAGE.key]: ORDER_PAGE,
   [SONG_PAGE.key]: SONG_PAGE,
+  [ARCHIVE_ITEM_PAGE.key]: ARCHIVE_ITEM_PAGE,
 };

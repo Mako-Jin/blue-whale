@@ -89,6 +89,7 @@ import {
   TWIN_SCENE_PAGE,
   AGENT_CONVERSATION_PAGE,
   ASST_DEFINITION_PAGE,
+  ARCHIVE_ITEM_PAGE,
 } from './screenpages';
 import { createStageScreen, type StageScreenHandle } from './stagescreen';
 import {
@@ -4073,6 +4074,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let zhinangScreen: ScreenHandle | null = null;
   let zhinangPage: ScreenPageHandle | null = null;
 
+  /* 文库（S7/T7.9）：外城九处的收官一处 */
+  let wenkuScreen: ScreenHandle | null = null;
+  let wenkuPage: ScreenPageHandle | null = null;
+
   /**
    * 坊的屏风落位：从布局数据现算，不手抄坐标。
    *
@@ -5203,6 +5208,51 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         });
       }
 
+      /* 文库（S7/T7.9，外城九处第九处·收官）：归档与销毁。
+
+       选址在南偏西外城（x/z = -47.00/81.41，θ=330°、rotationDeg=150），是智囊院
+       （300°）的下一位，与乐坊（30°）关于南门轴线（x=0）镜像：落点公式与既有
+       各坊一致，屏风离相邻坊墙足迹与智囊院同款。外城环上至此九处排满，0°/90°
+       /120°/180° 剩下的空档都在门轴线或贴内城殿的位置，S7 到此收官。
+
+       文库只有一张真实账（条目台账）：单入口与观星台同一理由。详情是
+       {item, files, sourceStatus} 三层嵌套对象——条目字段用 a.b 嵌套键读，
+       附件数组用 lineSource: 'files' 画成"原件与附件"小节。 */
+      const wenkuPose = districtScreenPose('wenku-stage');
+      if (wenkuPose) {
+        wenkuScreen = screens.add({
+          id: 'wenku',
+          position: [wenkuPose.x, 1.55, wenkuPose.z],
+          facing: wenkuPose.facing,
+          size: 'large',
+          title: '文库 · 归档台账',
+          subtitle: 'ARCHIVE / 归档与销毁',
+          tone: 'idle',
+          mount: (body) => {
+            wenkuPage = mountScreenPage(body, {
+              nodeKey: 'wenku-stage',
+              overviewPath: '/archive/overview',
+              overviewPermission: 'sys:archive:item:list',
+              pages: [ARCHIVE_ITEM_PAGE],
+              getToken: () => debugToken() ?? opts.getToken?.() ?? null,
+              getPermissions: opts.getPermissions,
+              // 题头灯跟业务页状态走：概览陈旧/失败（服务未起、无凭据）时不该还亮绿灯
+              onTone: (tone) => wenkuScreen?.setTone(tone),
+              onTitle: (title, subtitle) => {
+                wenkuScreen?.setTitle(
+                  title ? `${title} · 归档台账` : '文库 · 归档台账',
+                  subtitle ?? 'ARCHIVE / 归档与销毁',
+                );
+              },
+            });
+            return () => {
+              wenkuPage?.dispose();
+              wenkuPage = null;
+            };
+          },
+        });
+      }
+
       /* 枢密殿（AUTH）屏风页（S5 / T5.2）：屏风里是登录历史 ——
        谁、什么时候、用什么方式登录，失败了多少次。
 
@@ -5821,6 +5871,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           return guanxingPage;
         case 'zhinang':
           return zhinangPage;
+        case 'wenku':
+          return wenkuPage;
         default:
           return hubuPage;
       }

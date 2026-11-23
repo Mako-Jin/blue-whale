@@ -891,8 +891,18 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       for (const line of lines) {
         const tr = h('tr');
         for (const column of spec.lineColumns) {
-          const td = h('td', '', cellText(spec, column, line));
+          const td = h('td');
           if (column.align === 'right') td.style.textAlign = 'right';
+          if (column.format === 'status') {
+            /* 分录里的状态列与主表同一套灯标（原件/快照这类角色列没有灯色
+               就只能靠字面区分，扫一眼读不出来）。 */
+            const badge = h('span', 'bwsp-badge', cellText(spec, column, line));
+            const lineMap = column.statusMap ?? spec.statusMap;
+            badge.dataset.tone = lineMap?.[String(line[column.key] ?? '')]?.tone ?? 'flat';
+            td.appendChild(badge);
+          } else {
+            td.textContent = cellText(spec, column, line);
+          }
           tr.appendChild(td);
         }
         bodyEl.appendChild(tr);

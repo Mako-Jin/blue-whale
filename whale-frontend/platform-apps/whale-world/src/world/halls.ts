@@ -110,6 +110,10 @@ export const OVERVIEW_HALLS: OverviewHallSpec[] = [
      助手侧走屏上第二个入口「谋士名册」（权限码 sys:assistant:define，
      由 agent 概览的 links 下发，这里不重复登记 assistant 节点）。 */
   { nodeKey: 'zhinang-stage', path: '/agent/overview', permission: 'sys:agent:chat' },
+  /* 文库（S7/T7.9）——外城九处第九处（收官）：归档与销毁。归档是低频账，
+     概览只报四笔：库存、待整理、近七日归档、同步失败；密级分布不进概览
+     （秘密的阅读要 sys:archive:secret:read，概览只有一个权限码）。 */
+  { nodeKey: 'wenku-stage', path: '/archive/overview', permission: 'sys:archive:item:list' },
   /* 数枢殿总控（S5/T5.1）：服务端把在册各殿的概览汇成一屏。
      **不设权限码**——总控的可见范围就是"你在各殿能看到的范围"，
      缺凭据的殿在总控里显示为「无凭据」行，而不是整块 403。

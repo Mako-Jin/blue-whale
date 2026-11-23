@@ -1027,6 +1027,41 @@
         "label": "智囊院",
         "subLabel": "AGENT · 问策与谋士"
       }
+    },
+    {
+      "nodeKey": "wenku-stage",
+      "parentKey": "outer-city",
+      "nodeType": "BUILDING",
+      "name": "文库",
+      "sub": "ARCHIVE · 归档与销毁",
+      "icon": "archive",
+      "x": -47.0,
+      "z": 81.41,
+      "y": 0,
+      "w": 9,
+      "d": 7,
+      "scale": 0.75,
+      "rotationDeg": 150.0,
+      "roofColor": "#3b5c6b",
+      "bodyColor": "#2b4350",
+      "modelKey": "palace-hall",
+      "collider": {
+        "halfX": 6.5,
+        "halfZ": 5.0
+      },
+      "sortNo": 35,
+      "entry": {
+        "type": "SYSTEM",
+        "path": "/archive",
+        "permission": "sys:archive:item:list"
+      },
+      "portal": {
+        "x": -40.0,
+        "z": 69.28,
+        "color": "#a8c8f0",
+        "label": "文库",
+        "subLabel": "ARCHIVE · 归档与销毁"
+      }
     }
   ]
 }
