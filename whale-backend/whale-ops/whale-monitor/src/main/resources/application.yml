@@ -178,3 +178,10 @@ whale:
           name: 观星台
           url: http://bw-twin:8089/twin/overview
           permission: sys:twin:scene
+        # 智囊院：一院两司（agent 问策 / assistant 谋士），城内只有一块屏，
+        # 总控也只在册一处。agents 的概览由主殿（问策台）代表，助手侧走屏上第二个
+        # 入口「谋士名册」（数据来自 bw-assistant，不走这张表）。
+        - nodeKey: zhinang-stage
+          name: 智囊院
+          url: http://bw-agent:8090/agent/overview
+          permission: sys:agent:chat
