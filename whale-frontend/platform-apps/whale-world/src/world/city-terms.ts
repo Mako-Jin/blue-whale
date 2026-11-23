@@ -295,8 +295,6 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '还差：{label}': '{label} to go',
   '落点站不住，改到 {dist} 米外的空地': 'Spot blocked — moved to open ground {dist} m away',
   '{dist} 米 · 按方向键或 Esc 中断': '{dist} m · arrow keys or Esc to stop',
-  '按下 E 与 {name} 交谈': 'Press E to talk to {name}',
-  '屏风 · {title}': 'Screen · {title}',
 };
 
 /**
