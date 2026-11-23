@@ -105,6 +105,11 @@ export const OVERVIEW_HALLS: OverviewHallSpec[] = [
      共用同一个权限码 sys:twin:scene（全类唯一码，没有第二档），2D 场景页与告警抽屉
      也用它，所以两处口径天然一致。 */
   { nodeKey: 'guanxing-stage', path: '/twin/overview', permission: 'sys:twin:scene' },
+  /* 智囊院（S7/T7.8）——外城九处第八处：问策与谋士。一院两司（agent 问策 /
+     assistant 谋士），城内只有一块屏，总控也只在册一处：概览由 agent 主殿代表，
+     助手侧走屏上第二个入口「谋士名册」（权限码 sys:assistant:define，
+     由 agent 概览的 links 下发，这里不重复登记 assistant 节点）。 */
+  { nodeKey: 'zhinang-stage', path: '/agent/overview', permission: 'sys:agent:chat' },
   /* 数枢殿总控（S5/T5.1）：服务端把在册各殿的概览汇成一屏。
      **不设权限码**——总控的可见范围就是"你在各殿能看到的范围"，
      缺凭据的殿在总控里显示为「无凭据」行，而不是整块 403。

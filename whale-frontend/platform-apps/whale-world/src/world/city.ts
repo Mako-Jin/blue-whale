@@ -87,6 +87,8 @@ import {
   IM_PAGE,
   MAP_FENCE_PAGE,
   TWIN_SCENE_PAGE,
+  AGENT_CONVERSATION_PAGE,
+  ASST_DEFINITION_PAGE,
 } from './screenpages';
 import { createStageScreen, type StageScreenHandle } from './stagescreen';
 import {
@@ -4067,6 +4069,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let guanxingOrrery: OrreryHandle | null = null;
   let guanxingTimer: number | null = null;
 
+  /* 智囊院（S7/T7.8）：一院两司共用一块屏（问策会话 + 谋士名册两页） */
+  let zhinangScreen: ScreenHandle | null = null;
+  let zhinangPage: ScreenPageHandle | null = null;
+
   /**
    * 坊的屏风落位：从布局数据现算，不手抄坐标。
    *
@@ -5151,6 +5157,52 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         });
       }
 
+      /* 智囊院（S7/T7.8，外城九处第八处）：一院两司共用一块屏。
+
+       选址在西偏南外城（x/z = -81.41/47.00，θ=300°、rotationDeg=120），与观星台
+       （270°）关于"营造局—蒙福殿"这条 30° 空档对称：两坊落点公式一致，屏风离
+       相邻两坊的坊墙足迹各 1.8~2.7 米。θ 取 300 是排出来的——外城环上 285°/315°
+       都是内城殿、0° 是南门轴线，300° 恰好是唯一还剩 30° 空档的位置。
+
+       智囊院是 agent（问策）与 assistant（谋士）两司共用的院。城内只有一座殿、
+       一块屏，所以屏上挂两页：主页是问策会话（点开即整段对话流水），次页是谋士
+       名册（由 agent 概览的第二个入口下发，权限码是助手侧自己的）。两块屏并排
+       立在台阶两侧会宽过台基（一块大屏就 5 米宽），所以一屏两页是这一处的定法。 */
+      const zhinangPose = districtScreenPose('zhinang-stage');
+      if (zhinangPose) {
+        zhinangScreen = screens.add({
+          id: 'zhinang',
+          position: [zhinangPose.x, 1.55, zhinangPose.z],
+          facing: zhinangPose.facing,
+          size: 'large',
+          title: '智囊院 · 问策会话',
+          subtitle: 'AGENT / 问策与谋士',
+          tone: 'idle',
+          mount: (body) => {
+            zhinangPage = mountScreenPage(body, {
+              nodeKey: 'zhinang-stage',
+              overviewPath: '/agent/overview',
+              overviewPermission: 'sys:agent:chat',
+              pages: [AGENT_CONVERSATION_PAGE, ASST_DEFINITION_PAGE],
+              getToken: () => debugToken() ?? opts.getToken?.() ?? null,
+              getPermissions: opts.getPermissions,
+              // 题头灯跟业务页状态走：概览陈旧/失败（服务未起、无凭据）时不该还亮绿灯
+              onTone: (tone) => zhinangScreen?.setTone(tone),
+              onTitle: (title, subtitle) => {
+                zhinangScreen?.setTitle(
+                  title ? `${title} · 问策会话` : '智囊院 · 问策会话',
+                  subtitle ?? 'AGENT / 问策与谋士',
+                );
+              },
+            });
+            return () => {
+              zhinangPage?.dispose();
+              zhinangPage = null;
+            };
+          },
+        });
+      }
+
       /* 枢密殿（AUTH）屏风页（S5 / T5.2）：屏风里是登录历史 ——
        谁、什么时候、用什么方式登录，失败了多少次。
 
@@ -5767,6 +5819,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           return yutuPage;
         case 'guanxing':
           return guanxingPage;
+        case 'zhinang':
+          return zhinangPage;
         default:
           return hubuPage;
       }

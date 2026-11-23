@@ -113,8 +113,28 @@ export interface ScreenListPageSpec {
   lineColumns?: ScreenColumn[];
   /** 详情 JSON 里分录数组的字段名，缺省 `lines` */
   lineSource?: string;
+  /**
+   * 详情接口返回的是"整份数组"时用它：把数组当流水逐行画，而不是当对象读字段。
+   *
+   * <p><b>为什么需要这一档。</b>大多数详情接口返回一个对象，渲染器按
+   * {@link ScreenListPageSpec#detailFields} 读字段就够。但会话消息这种接口返回的是
+   * `[{role, content, createTime}, …]`——按对象读会读到一堆 `undefined`，屏风上
+   * 只剩标题和一个空框，而且<b>不报错</b>。有了这一档，"点开一条会话看聊了什么"
+   * 才成立；不配它就是"列表行即详情"，行为与以前完全一致。</p>
+   */
+  detailList?: ScreenDetailListSpec;
   /** 详情页标题用的字段，缺省第一列 */
   titleKey?: string;
+}
+
+/** 详情里的"流水"小节（消息、日志、轨迹这类整份数组） */
+export interface ScreenDetailListSpec {
+  /** 流水列（与列表列同结构，支持 status / emptyText） */
+  columns: ScreenColumn[];
+  /** 小节标题，缺省「明细」 */
+  label?: string;
+  /** 流水为空时的说明，缺省「没有明细」 */
+  emptyText?: string;
 }
 
 /** 采购订单状态：与 `ScmStatus` 一一对应，前端只做展示 */
@@ -2268,6 +2288,149 @@ export const HUB_HALLS_PAGE: ScreenListPageSpec = {
     { key: 'value', label: '数值', width: '30%', align: 'right' },
   ],
   lineSource: 'lines',
+  titleKey: 'name',
+};
+
+/**
+ * 消息角色：与 {@code agent_message.role} / {@code asst_message.role} 一一对应。
+ *
+ * <p>用"问 / 答"两个字而不是"用户 / 助手"：屏风上这是对话流水的第一列，
+ * 一列宽 8% 的字位放不下三个字，而"问/答"在上下文里没有任何歧义。</p>
+ */
+export const AGENT_MESSAGE_ROLE: Record<string, ScreenStatusStyle> = {
+  user: { label: '问', tone: 'flat' },
+  assistant: { label: '答', tone: 'good' },
+};
+
+/**
+ * 检索范围：与后端 {@code AgentConversationService.normalizeScope} 白名单
+ * 及 2D 工作台 {@code SCOPE_OPTIONS} 一一对应（label 也照抄 2D，两边口径一致）。
+ *
+ * <p><b>scope 是逗号连接的多值字段</b>（'code,doc' 表示只翻代码与文档），
+ * 整键查不到时渲染器会逐段翻译；空值（2D 里"全不选等价于全部"）走
+ * emptyText「全部」。范围是"问什么"不是"好不好"，所以全部灰灯、没有好坏色。</p>
+ */
+export const AGENT_SCOPE: Record<string, ScreenStatusStyle> = {
+  code: { label: '代码', tone: 'flat' },
+  doc: { label: '文档', tone: 'flat' },
+  sql: { label: '数据库', tone: 'flat' },
+  config: { label: '配置', tone: 'flat' },
+  git: { label: 'Git', tone: 'flat' },
+  runtime: { label: '运行时', tone: 'flat' },
+  file: { label: '业务文件', tone: 'flat' },
+  archive: { label: '档案', tone: 'flat' },
+  doc_page: { label: 'Wiki 文档', tone: 'flat' },
+};
+
+/**
+ * 智囊院（AGENT 问策台）会话台账页（S7 / T7.8）。
+ *
+ * <p><b>这一屏讲什么。</b>问策台是"问过什么、答了什么"的地方：列表按更新时间排，
+ * 点开一条会话就是<b>整段对话流水</b>（{@code /conversation/{id}/messages} 返回数组），
+ * 一问一答逐行读。这是本坊的"对话（贴脸模式）"——这类内容必须在近处读，
+ * 站远了连角色列都看不清。</p>
+ *
+ * <p><b>为什么要 {@code detailList}。</b>消息接口返回的是<b>数组</b>，不是对象；
+ * 按普通详情读字段会读到一堆 undefined，屏风上只剩标题和一个空框，而且不报错。
+ * 配了 {@code detailList} 之后，数组被当成流水逐行画，行数还会出现在探针里
+ * （{@code detail.flow}），e2e 能据此断言"真的取到了对话"。</p>
+ *
+ * <p><b>不配状态筛选。</b>{@code agent_conversation} 没有 status 字段，
+ * 会话是否还在用只能看更新时间；硬造一个"活跃/沉寂"筛选等于前端自定口径。</p>
+ */
+export const AGENT_CONVERSATION_PAGE: ScreenListPageSpec = {
+  key: 'agent-conversations',
+  title: '问策会话',
+  listPath: '/agent/v1/conversation/page',
+  detailPath: (id) => `/agent/v1/conversation/${id}/messages`,
+  permission: 'sys:agent:chat',
+  idKey: 'id',
+  /* 4 行/页：四张牌 + 一根七柱图吃掉屏风上半，表体只剩 4 行的高度 */
+  pageSize: 4,
+  columns: [
+    { key: 'title', label: '会话', width: '42%', emptyText: '未命名会话' },
+    { key: 'scope', label: '检索范围', width: '18%', format: 'status', statusMap: AGENT_SCOPE, emptyText: '全部' },
+    { key: 'createTime', label: '开于', width: '20%', format: 'datetime' },
+    { key: 'updateTime', label: '最后一句', width: '20%', format: 'datetime' },
+  ],
+  detailFields: [
+    { key: 'title', label: '会话', emptyText: '未命名会话' },
+    { key: 'scope', label: '检索范围', format: 'status', statusMap: AGENT_SCOPE, emptyText: '全部' },
+    { key: 'createTime', label: '开于', format: 'datetime' },
+    { key: 'updateTime', label: '最后一句', format: 'datetime' },
+  ],
+  detailList: {
+    label: '对话',
+    emptyText: '这条会话还没有消息',
+    columns: [
+      { key: 'role', label: '角色', width: '10%', format: 'status', statusMap: AGENT_MESSAGE_ROLE },
+      { key: 'content', label: '内容', width: '68%', emptyText: '（空）' },
+      { key: 'createTime', label: '时间', width: '22%', format: 'datetime' },
+    ],
+  },
+  titleKey: 'title',
+};
+
+/**
+ * 谋士状态：与后端 {@code AsstDefinition.status} 一一对应（draft → published ⇄ disabled）。
+ *
+ * <p>与观星台的场景状态同一套灯色口径：草稿灰（还没生效）、已发布绿、
+ * 已停用黄（主动停的，不是坏）。<b>草稿在会话里选不到</b>，这是助手侧最典型的
+ * 静默失败——名册上看着填得好好的，用户点开却发现没有可用的谋士。</p>
+ */
+export const ASST_STATUS: Record<string, ScreenStatusStyle> = {
+  draft: { label: '草稿', tone: 'flat' },
+  published: { label: '已发布', tone: 'good' },
+  disabled: { label: '已停用', tone: 'warn' },
+};
+
+/**
+ * 智囊院（ASSISTANT 谋士堂）名册页（S7 / T7.8）。
+ *
+ * <p><b>为什么这页挂在问策台的屏上。</b>智囊院是 agent（问策）与 assistant（谋士）
+ * 两司共用的院子，城内只有一座殿、一块屏。主殿的概览把"谋士名册"作为第二个入口
+ * 下发，权限码用助手侧自己的 `sys:assistant:define`——没这枚权限的人看到的是
+ * 一个禁用标签，而不是一个点下去报 403 的按钮。</p>
+ *
+ * <p><b>系统提示词不进详情。</b>它是一个可能几百字的中文段落，塞进 kv 网格会把
+ * 整个详情页顶成一张长文；屏风上要看的是"这位谋士是谁、能查什么、发布了没有"。
+ * 提示词要改去 2D 后台改，那里有编辑器。</p>
+ */
+export const ASST_DEFINITION_PAGE: ScreenListPageSpec = {
+  key: 'asst-definitions',
+  title: '谋士名册',
+  listPath: '/assistant/v1/definitions/page',
+  detailPath: (id) => `/assistant/v1/definitions/${id}`,
+  permission: 'sys:assistant:define',
+  idKey: 'id',
+  keywordParam: 'keyword',
+  searchPlaceholder: '搜索名号 / 编码…',
+  statusParam: 'status',
+  statuses: [
+    { value: '', label: '全部状态' },
+    { value: 'published', label: '已发布' },
+    { value: 'draft', label: '草稿' },
+    { value: 'disabled', label: '已停用' },
+  ],
+  statusMap: ASST_STATUS,
+  pageSize: 5,
+  columns: [
+    { key: 'name', label: '谋士', width: '26%' },
+    { key: 'code', label: '编码', width: '24%' },
+    { key: 'status', label: '状态', width: '14%', format: 'status' },
+    { key: 'knowledgeScope', label: '知识范围', width: '20%', emptyText: '全部' },
+    { key: 'updateTime', label: '更新', width: '16%', format: 'datetime' },
+  ],
+  detailFields: [
+    { key: 'name', label: '名号' },
+    { key: 'code', label: '编码' },
+    { key: 'status', label: '状态', format: 'status' },
+    { key: 'description', label: '简介', emptyText: '（未写简介）' },
+    { key: 'knowledgeScope', label: '知识范围', emptyText: '全部' },
+    { key: 'createdBy', label: '创建人' },
+    { key: 'createTime', label: '创建于', format: 'datetime' },
+    { key: 'updateTime', label: '更新于', format: 'datetime' },
+  ],
   titleKey: 'name',
 };
 

@@ -178,9 +178,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     open: boolean;
     row: Row | null;
     data: Row | null;
+    /** 详情接口返回整份数组时的流水行；对象型详情恒为 null */
+    list: Row[] | null;
     state: 'idle' | 'loading' | 'ready' | 'error';
     error: string;
-  } = { open: false, row: null, data: null, state: 'idle', error: '' };
+  } = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
   let mocked = false;
   let mockData: Row[] | null = null;
   let disposed = false;
@@ -379,7 +381,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         page = 1;
         keyword = '';
         search.value = '';
-        detail = { open: false, row: null, data: null, state: 'idle', error: '' };
+        detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
         paintTabs();
         paintTool();
         void loadList();
@@ -656,10 +658,23 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
             : '—';
       case 'status': {
         const key = String(value ?? '');
+        /* 空值也认 emptyText（agent 会话的 scope 为空 = "全部"，不是缺失）；
+           现存 status 列都没配 emptyText，行为不变。 */
+        if (!key) return column.emptyText ?? '—';
         /* 列级字典优先：同一张表里可能混着两种状态空间（流程实例 + 它的审批链），
            两者状态码相同、含义不同，用页面级字典会把"待办"译成"运行中"且不报错。 */
         const map = column.statusMap ?? spec.statusMap;
-        return map?.[key]?.label ?? (key || '—');
+        if (!map) return key;
+        const direct = map[key]?.label;
+        if (direct !== undefined) return direct;
+        /* 逗号连接的多值字段（agent 会话的 scope 是 'code,doc' 这类白名单子集）：
+           整键查不到时逐段翻译，认得的译成中文、不认得的保留原码——单值字段
+           永远走 direct，多值字段才进这里，其余页不受影响。 */
+        if (key.includes(',')) {
+          return key.split(',').map((part) => map[part.trim()]?.label ?? part.trim()).join('/')
+            || key;
+        }
+        return key;
       }
       /* 字节数：1024 进制、一位小数。用 1024 而不是 1000 是因为后端
          配额/上限也是按 1024 算的，两边不一致时"刚满 50MB 却被拒"最难解释。 */
@@ -814,6 +829,50 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       detailBody.appendChild(grid);
     }
 
+    if (spec.detailList) {
+      const items = detail.list ?? [];
+      const listSpec = spec.detailList;
+      detailBody.appendChild(h('h5', 'bwsp-h5', `${listSpec.label ?? '明细'} · ${items.length} 条`));
+      if (items.length === 0) {
+        detailBody.appendChild(h('div', 'bwsp-empty',
+          detail.state === 'loading' ? '取其中…' : (listSpec.emptyText ?? '没有明细')));
+      } else {
+        const flowWrap = h('div', 'bwsp-lines');
+        const flowTable = h('table', 'bws-list');
+        const flowHead = h('thead');
+        const flowHeadRow = h('tr');
+        for (const column of listSpec.columns) {
+          const th = h('th', '', column.label);
+          if (column.align === 'right') th.style.textAlign = 'right';
+          flowHeadRow.appendChild(th);
+        }
+        flowHead.appendChild(flowHeadRow);
+        const flowBody = h('tbody');
+        for (const item of items) {
+          const tr = h('tr');
+        for (const column of listSpec.columns) {
+          const td = h('td');
+          if (column.align === 'right') td.style.textAlign = 'right';
+          if (column.format === 'status') {
+            /* 流水里的状态列与主表同一套灯标：问/答、成功/失败这些列没有灯色
+               就只能靠字面区分，扫一眼读不出来。 */
+            const badge = h('span', 'bwsp-badge', cellText(spec, column, item));
+            const statusMap = column.statusMap ?? spec.statusMap;
+            badge.dataset.tone = statusMap?.[String(item[column.key] ?? '')]?.tone ?? 'flat';
+            td.appendChild(badge);
+          } else {
+            td.textContent = cellText(spec, column, item);
+          }
+          tr.appendChild(td);
+        }
+          flowBody.appendChild(tr);
+        }
+        flowTable.append(flowHead, flowBody);
+        flowWrap.appendChild(flowTable);
+        detailBody.appendChild(flowWrap);
+      }
+    }
+
     const lineSource = spec.lineSource ?? 'lines';
     const lines = Array.isArray(row[lineSource]) ? (row[lineSource] as Row[]) : [];
     if (spec.lineColumns && spec.lineColumns.length > 0 && lines.length > 0) {
@@ -855,7 +914,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   async function openDetail(row: Row): Promise<void> {
     const spec = activeSpec();
     if (!spec) return;
-    detail = { open: true, row, data: row, state: 'ready', error: '' };
+    detail = { open: true, row, data: row, list: null, state: 'ready', error: '' };
     paintMain();
     if (!spec.detailPath || mocked) return;
     const id = String(row[spec.idKey ?? 'id'] ?? '');
@@ -864,11 +923,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     paintMain();
     const result = await getJson(spec.detailPath(id));
     if (disposed) return;
-    if (result.ok && result.data && typeof result.data === 'object') {
-      detail = { open: true, row, data: result.data as Row, state: 'ready', error: '' };
+    if (result.ok && Array.isArray(result.data)) {
+      // 流水型详情（会话消息、日志轨迹）：数组本身就是内容，没有"字段"可读。
+      // 标题仍用列表行的那一列，屏风上不至于只剩一个空标题。
+      detail = { open: true, row, data: row, list: result.data as Row[], state: 'ready', error: '' };
+    } else if (result.ok && result.data && typeof result.data === 'object') {
+      detail = { open: true, row, data: result.data as Row, list: null, state: 'ready', error: '' };
     } else {
       // 详情失败不清空：列表行里已有的字段仍然可读，只是少了分录
-      detail = { open: true, row, data: row, state: 'error', error: result.error };
+      detail = { open: true, row, data: row, list: null, state: 'error', error: result.error };
     }
     paintMain();
   }
@@ -1003,7 +1066,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
   backBtn.addEventListener('click', () => {
     if (!engaged()) return;
-    detail = { open: false, row: null, data: null, state: 'idle', error: '' };
+    detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
     paintMain();
   });
 
@@ -1131,13 +1194,14 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         title: detailTitle.textContent ?? '',
         fields: spec0Fields(),
         lines: detailLines(),
+        flow: detailFlow(),
         state: detail.state,
       },
     }),
     mock: () => {
       mocked = true;
       mockData = mockRows();
-      detail = { open: false, row: null, data: null, state: 'idle', error: '' };
+      detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
       overview = {
         nodeKey: options.nodeKey,
         state: 'live',
@@ -1167,6 +1231,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (!detail.open || !detail.data || !spec) return 0;
     const lines = detail.data[spec.lineSource ?? 'lines'];
     return Array.isArray(lines) ? lines.length : 0;
+  }
+
+  /** 探针里数"流水"行数：消息类详情有没有真的取到，e2e 只能从这里看 */
+  function detailFlow(): number {
+    return detail.open && detail.list ? detail.list.length : 0;
   }
 
   return handle;

@@ -992,6 +992,41 @@
         "label": "观星台",
         "subLabel": "TWIN · 星象与孪生"
       }
+    },
+    {
+      "nodeKey": "zhinang-stage",
+      "parentKey": "outer-city",
+      "nodeType": "BUILDING",
+      "name": "智囊院",
+      "sub": "AGENT · 问策与谋士",
+      "icon": "message",
+      "x": -81.41,
+      "z": 47.0,
+      "y": 0,
+      "w": 9,
+      "d": 7,
+      "scale": 0.75,
+      "rotationDeg": 120.0,
+      "roofColor": "#6b3b5c",
+      "bodyColor": "#4f2b43",
+      "modelKey": "palace-hall",
+      "collider": {
+        "halfX": 6.5,
+        "halfZ": 5.0
+      },
+      "sortNo": 34,
+      "entry": {
+        "type": "SYSTEM",
+        "path": "/agent",
+        "permission": "sys:agent:chat"
+      },
+      "portal": {
+        "x": -69.29,
+        "z": 40.0,
+        "color": "#f0a8d8",
+        "label": "智囊院",
+        "subLabel": "AGENT · 问策与谋士"
+      }
     }
   ]
 }

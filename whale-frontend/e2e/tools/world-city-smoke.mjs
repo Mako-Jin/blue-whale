@@ -12,7 +12,7 @@
  *   3. 保存后 localStorage 落地，姓名与配色一致
  *   4. 6 个 NPC + 4 个「其他玩家」注入
  *   5. 城图 canvas 真的画出了东西（非空白像素）
- *   6. 传送门面板能开且 9 张卡片可见
+ *   6. 传送门面板能开且全部卡片可见（外城九处全批后 21 项）
  *   7. 门洞可通行（正）+ 城墙挡人（负）——缺负向对照就分不清"门通了"和"碰撞全废了"
  *   8. 问话链路（P3）：未登录判 offline → 走近出现 F 提示 → F 开面板 → 发问必有回应 → Esc 收起 → T 唤小鲸宝
  *
@@ -109,7 +109,7 @@ const portalItems = await page.evaluate(() => {
 // T7.3 清议堂 +1 = 16、T7.4 邮驿 +1 = 17、T7.5 传信司 +1 = 18、T7.6 舆图司 +1 = 19、
 // T7.7 观星台 +1 = 20。
 // 写死 9 的那版一直报"实际 13"，写死 13 会报"实际 14"——外城九处继续逐坊 +1。
-ok(portalItems.total === 20, `传送门 20 项（实际 ${portalItems.total}）`);
+ok(portalItems.total === 21, `传送门 21 项（实际 ${portalItems.total}）`);
 /* 判"打开"要看类名/可见性/可点击，不看 opacity：
    软件渲染（swiftshader）下 CSS 过渡能拖到 3s 以上，按 opacity 判会把"已打开"误判成"不可见"。 */
 ok(portalItems.opened && portalItems.visible && portalItems.clickable,
