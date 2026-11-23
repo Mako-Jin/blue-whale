@@ -1,6 +1,7 @@
 package com.bluewhale.crm.marketing.infrastructure.client;
 
 import com.bluewhale.common.internaltoken.InternalTokenSupport;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.crm.config.CrmMarketingProperties;
@@ -99,18 +100,22 @@ public class MessageInternalClient implements MessageDispatchPort {
     @Override
     public MessageDispatchResult dispatch(MarketingMessage message) {
         if (!properties.isEnabled()) {
-            return MessageDispatchResult.failed("消息服务未启用");
+            return MessageDispatchResult.failed(
+                    ResultMessages.text("result.crm.marketing.message-disabled", "消息服务未启用"));
         }
         if (message == null || message.getRecipient() == null || message.getRecipient().isBlank()) {
-            return MessageDispatchResult.failed("收件人为空");
+            return MessageDispatchResult.failed(
+                    ResultMessages.text("result.crm.marketing.recipient-empty", "收件人为空"));
         }
         if (message.getChannel() == null) {
-            return MessageDispatchResult.failed("触达渠道为空");
+            return MessageDispatchResult.failed(
+                    ResultMessages.text("result.crm.marketing.channel-empty", "触达渠道为空"));
         }
         String channelCode = toMessageChannel(message.getChannel());
         Map<String, Object> recipient = recipientOf(message.getChannel(), message.getRecipient().trim());
         if (recipient == null) {
-            return MessageDispatchResult.failed("站内信收件人必须是有效用户 ID");
+            return MessageDispatchResult.failed(
+                    ResultMessages.text("result.crm.marketing.internal-recipient-invalid", "站内信收件人必须是有效用户 ID"));
         }
         Map<String, Object> payload = new LinkedHashMap<>();
         if (message.getContentDocId() != null) {
@@ -138,7 +143,8 @@ public class MessageInternalClient implements MessageDispatchPort {
                     .body(new ParameterizedTypeReference<Map<String, Object>>() {
                     });
             if (response == null) {
-                return MessageDispatchResult.failed("消息服务空响应");
+                return MessageDispatchResult.failed(
+                        ResultMessages.text("result.crm.marketing.message-empty-response", "消息服务空响应"));
             }
             Object code = response.get(FIELD_CODE);
             if (!(code instanceof Number number) || number.intValue() != CODE_SUCCESS) {
@@ -146,7 +152,8 @@ public class MessageInternalClient implements MessageDispatchPort {
             }
             return judgeDeliveries(response.get(FIELD_DATA));
         } catch (RuntimeException exception) {
-            return MessageDispatchResult.failed("消息服务不可用：" + exception.getMessage());
+            return MessageDispatchResult.failed(ResultMessages.text(
+                    "result.crm.marketing.message-unavailable", "消息服务不可用：{0}", exception.getMessage()));
         }
     }
 
@@ -174,12 +181,14 @@ public class MessageInternalClient implements MessageDispatchPort {
                 }
                 Object status = delivery.get("status");
                 if (STATUS_MOCKED.equals(status)) {
-                    return MessageDispatchResult.failed("消息通道处于 mock 模式，未真实投递");
+                    return MessageDispatchResult.failed(ResultMessages.text(
+                            "result.crm.marketing.mock-channel", "消息通道处于 mock 模式，未真实投递"));
                 }
                 if (STATUS_FAILED.equals(status) || STATUS_SKIPPED.equals(status)) {
                     Object error = delivery.get("errorMessage");
                     return MessageDispatchResult.failed(error == null
-                            ? "消息投递结果 " + status : String.valueOf(error));
+                            ? ResultMessages.text("result.crm.marketing.dispatch-result", "消息投递结果 {0}", status)
+                            : String.valueOf(error));
                 }
                 if (providerMessageId == null) {
                     Object providerId = delivery.get("providerMessageId");

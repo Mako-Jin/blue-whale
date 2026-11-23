@@ -7,6 +7,7 @@ import com.bluewhale.agent.dto.CitationVO;
 import com.bluewhale.agent.entity.AgentConversation;
 import com.bluewhale.agent.entity.AgentMessage;
 import com.bluewhale.agent.support.langchain.LangchainStreamClient;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -98,10 +99,10 @@ public class LangchainChatService {
                     (event, data) -> relay(emitter, state, event, data));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            state.errorMessage = "智能体引擎调用被中断，请稍后重试";
+            state.errorMessage = ResultMessages.text("result.agent.chat-interrupted", "智能体引擎调用被中断，请稍后重试");
         } catch (IOException | RuntimeException e) {
             log.warn("whale-ai 流式调用失败：{}", e.getMessage());
-            state.errorMessage = "智能体引擎暂时不可用，请稍后重试";
+            state.errorMessage = ResultMessages.text("result.agent.chat-unavailable", "智能体引擎暂时不可用，请稍后重试");
         }
         if (state.errorMessage != null) {
             sendQuietly(emitter, "error", Map.of("message", state.errorMessage));
@@ -109,7 +110,8 @@ public class LangchainChatService {
             return;
         }
         if (!state.finished) {
-            sendQuietly(emitter, "error", Map.of("message", "智能体引擎未返回完整回答，请稍后重试"));
+            sendQuietly(emitter, "error", Map.of("message", ResultMessages.text(
+                    "result.agent.chat-incomplete", "智能体引擎未返回完整回答，请稍后重试")));
             emitter.complete();
             return;
         }
@@ -168,7 +170,7 @@ public class LangchainChatService {
             state.finished = true;
         } catch (JsonProcessingException e) {
             log.warn("whale-ai done 事件解析失败", e);
-            state.errorMessage = "智能体回答解析失败，请稍后重试";
+            state.errorMessage = ResultMessages.text("result.agent.chat-parse-failed", "智能体回答解析失败，请稍后重试");
         }
     }
 
@@ -209,9 +211,10 @@ public class LangchainChatService {
     private static String readError(String data) {
         try {
             String message = MAPPER.readTree(data).path("message").asText("");
-            return StringUtils.hasText(message) ? message : "智能体引擎执行失败，请稍后重试";
+            return StringUtils.hasText(message) ? message
+                    : ResultMessages.text("result.agent.chat-engine-failed", "智能体引擎执行失败，请稍后重试");
         } catch (JsonProcessingException e) {
-            return "智能体引擎执行失败，请稍后重试";
+            return ResultMessages.text("result.agent.chat-engine-failed", "智能体引擎执行失败，请稍后重试");
         }
     }
 

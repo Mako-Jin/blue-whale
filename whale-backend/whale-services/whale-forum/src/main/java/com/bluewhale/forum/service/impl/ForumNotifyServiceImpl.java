@@ -1,5 +1,6 @@
 package com.bluewhale.forum.service.impl;
 
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.forum.config.ForumProperties;
 import com.bluewhale.forum.entity.ForumNotifyOutbox;
@@ -114,7 +115,8 @@ public class ForumNotifyServiceImpl implements ForumNotifyService {
         }
         int retried = (row.getRetryCount() == null ? 0 : row.getRetryCount()) + 1;
         boolean giveUp = retried >= properties.getNotifyMaxRetry();
-        outboxMapper.markFailed(row.getId(), "投递失败（whale-message 不可达或返回非 0）",
+        outboxMapper.markFailed(row.getId(), ResultMessages.text(
+                "result.forum.notify-delivery-failed", "投递失败（whale-message 不可达或返回非 0）"),
                 retried, giveUp, RETRY_BASE_SECONDS * retried);
         if (giveUp) {
             log.warn("通知重试耗尽转 FAILED：key={}, receiver={}", row.getIdempotencyKey(), row.getReceiverId());

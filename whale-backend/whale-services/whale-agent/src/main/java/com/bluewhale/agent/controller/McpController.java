@@ -2,6 +2,7 @@ package com.bluewhale.agent.controller;
 
 import com.bluewhale.agent.config.AgentProperties;
 import com.bluewhale.agent.support.mcp.McpRequestHandler;
+import com.bluewhale.common.i18n.ResultMessages;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -51,14 +52,17 @@ public class McpController {
                                          @RequestBody(required = false) String body) {
         AgentProperties.Mcp mcp = properties.getMcp();
         if (!mcp.isEnabled() || !StringUtils.hasText(mcp.getToken())) {
-            return json(503, error(MCP_DISABLED, "MCP 端点未启用，请配置 whale.agent.mcp.token"));
+            return json(503, error(MCP_DISABLED, ResultMessages.text(
+                    "result.agent.mcp-disabled", "MCP 端点未启用，请配置 whale.agent.mcp.token")));
         }
         String provided = StringUtils.hasText(token) ? token.trim() : bearer(authorization);
         if (!StringUtils.hasText(provided) || !constantEquals(provided, mcp.getToken())) {
-            return json(401, error(MCP_UNAUTHORIZED, "MCP Token 无效"));
+            return json(401, error(MCP_UNAUTHORIZED,
+                    ResultMessages.text("result.agent.mcp-unauthorized", "MCP Token 无效")));
         }
         if (!StringUtils.hasText(body)) {
-            return json(400, "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"请求体为空\"}}");
+            return json(400, error(-32700,
+                    ResultMessages.text("result.agent.mcp-empty-body", "请求体为空")));
         }
         String response = handler.handle(body);
         if (response == null) {

@@ -6,6 +6,7 @@ import com.bluewhale.common.context.RequestContext;
 import com.bluewhale.common.context.RequestContextHolder;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.message.channel.ChannelGuard;
 import com.bluewhale.message.channel.ChannelMessage;
@@ -204,17 +205,20 @@ public class MessageSendServiceImpl implements MessageSendService {
         for (MessageDeliveryPo delivery : failed) {
             MessageChannel channel = MessageChannel.parse(delivery.getChannel());
             if (channel == null) {
-                updateDelivery(delivery, ChannelResult.failed("无法识别的消息渠道: " + delivery.getChannel()));
+                updateDelivery(delivery, ChannelResult.failed(ResultMessages.text(
+                        "result.message.send.unknown-channel", "无法识别的消息渠道: {0}", delivery.getChannel())));
                 continue;
             }
             MessageChannelSender sender = senderMap.get(channel);
             if (sender == null) {
-                updateDelivery(delivery, ChannelResult.failed("渠道未实现: " + channel.name()));
+                updateDelivery(delivery, ChannelResult.failed(ResultMessages.text(
+                        "result.message.send.channel-unimplemented", "渠道未实现: {0}", channel.name())));
                 continue;
             }
             MessageRecipient recipient = rebuildRecipient(channel, delivery.getRecipient());
             if (!recipientUsable(channel, recipient)) {
-                updateDelivery(delivery, ChannelResult.failed("接收标识不可解析: " + delivery.getRecipient()));
+                updateDelivery(delivery, ChannelResult.failed(ResultMessages.text(
+                        "result.message.send.recipient-unparsable", "接收标识不可解析: {0}", delivery.getRecipient())));
                 continue;
             }
             updateDelivery(delivery, sendGuarded(sender, record, payload, channel, recipient));
@@ -563,7 +567,8 @@ public class MessageSendServiceImpl implements MessageSendService {
             for (MessageRecipient recipient : distinctRecipients) {
                 ChannelResult result;
                 if (sender == null) {
-                    result = ChannelResult.skipped("渠道未实现: " + channel.name());
+                    result = ChannelResult.skipped(ResultMessages.text(
+                            "result.message.send.channel-unimplemented", "渠道未实现: {0}", channel.name()));
                 } else {
                     result = sendGuarded(sender, record, request.getPayload(), channel, recipient);
                 }
@@ -648,7 +653,8 @@ public class MessageSendServiceImpl implements MessageSendService {
         } catch (Exception e) {
             log.error("消息渠道调用异常: messageId={}, channel={}, reason={}",
                     record.getId(), channel, e.getMessage(), e);
-            return ChannelResult.failed("渠道调用异常: " + e.getMessage());
+            return ChannelResult.failed(
+                    ResultMessages.text("result.message.send.invoke-failed", "渠道调用异常: {0}", e.getMessage()));
         }
     }
 
@@ -672,7 +678,8 @@ public class MessageSendServiceImpl implements MessageSendService {
             log.info("消息已过期，跳过投递: messageId={}, channel={}, expireAt={}",
                     record.getId(), channel, record.getExpireAt());
             metrics.recordSend(channel, DeliveryStatus.EXPIRED, 0L);
-            return ChannelResult.expired("消息已过期: " + record.getExpireAt());
+            return ChannelResult.expired(
+                    ResultMessages.text("result.message.send.expired", "消息已过期: {0}", record.getExpireAt()));
         }
         MessageChannelProperties.Guard guard = guardOf(channel);
         ChannelGuard.Decision decision = channelGuard.acquire(channel, guard);

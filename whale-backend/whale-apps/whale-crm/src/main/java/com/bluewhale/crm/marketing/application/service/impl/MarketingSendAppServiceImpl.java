@@ -1,6 +1,7 @@
 package com.bluewhale.crm.marketing.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.crm.common.CrmActor;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmMarketingProperties;
@@ -159,22 +160,24 @@ public class MarketingSendAppServiceImpl implements MarketingSendAppService {
                 continue;
             }
             if (item.getChannel() == null) {
-                item.markFailed("触达渠道为空");
+                String reason = ResultMessages.text("result.crm.marketing.channel-empty", "触达渠道为空");
+                item.markFailed(reason);
                 failed++;
-                lastError = "触达渠道为空";
+                lastError = reason;
                 marketingSendItemRepository.update(item);
                 continue;
             }
             if (item.getContactId() != null && marketingSendItemRepository.existsByCampaignContactChannel(
                     send.getCampaignId(), item.getContactId(), item.getChannel())) {
-                item.markSkipped("同一活动同一渠道已触达");
+                item.markSkipped(ResultMessages.text("result.crm.marketing.duplicate-touch", "同一活动同一渠道已触达"));
                 skipped++;
                 marketingSendItemRepository.update(item);
                 continue;
             }
             MessageDispatchResult result = dispatch(send, item);
             if (result == null) {
-                result = MessageDispatchResult.failed("消息服务无返回");
+                result = MessageDispatchResult.failed(
+                        ResultMessages.text("result.crm.marketing.dispatch-no-result", "消息服务无返回"));
             }
             if (result.status() == SendItemStatus.SENT) {
                 item.setMsgId(result.messageId());
@@ -202,13 +205,15 @@ public class MarketingSendAppServiceImpl implements MarketingSendAppService {
         SendItemStatus target = SendItemStatus.fromReceipt(command.getStatus());
         MarketingSendItem item = resolveReceiptItem(command, channel);
         if (item == null) {
-            return DeliveryReceiptView.of(false, null, null, null, "未匹配到触达明细");
+            return DeliveryReceiptView.of(false, null, null, null,
+                    ResultMessages.text("result.crm.marketing.receipt-item-not-found", "未匹配到触达明细"));
         }
         String current = item.getStatus() == null ? null : item.getStatus().name();
         LocalDateTime at = command.getReceiptTime() == null ? LocalDateTime.now() : command.getReceiptTime();
         if (!item.applyReceipt(target, at, command.getErrorMessage())) {
             return DeliveryReceiptView.of(false, item.getId(), item.getSendId(), current,
-                    "当前状态不可推进到 " + target.name());
+                    ResultMessages.text("result.crm.marketing.receipt-status-invalid", "当前状态不可推进到 {0}",
+                            target.name()));
         }
         marketingSendItemRepository.update(item);
         refreshReceiptCounters(item.getSendId());
@@ -421,12 +426,14 @@ public class MarketingSendAppServiceImpl implements MarketingSendAppService {
         message.setSubject(send.getSubject());
         message.setContentDocId(send.getContentRefDocId());
         if (!StringUtils.hasText(item.getRecipient())) {
-            return MessageDispatchResult.failed("收件人为空");
+            return MessageDispatchResult.failed(
+                    ResultMessages.text("result.crm.marketing.recipient-empty", "收件人为空"));
         }
         try {
             return messageDispatchPort.dispatch(message);
         } catch (RuntimeException exception) {
-            return MessageDispatchResult.failed("消息服务异常：" + exception.getMessage());
+            return MessageDispatchResult.failed(ResultMessages.text(
+                    "result.crm.marketing.dispatch-failed", "消息服务异常：{0}", exception.getMessage()));
         }
     }
 

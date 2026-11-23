@@ -22,6 +22,7 @@ import com.bluewhale.agent.support.qa.FactRetriever;
 import com.bluewhale.agent.support.qa.IntentRouter;
 import com.bluewhale.agent.support.qa.PromptAssembler;
 import com.bluewhale.agent.support.qa.QuestionIntent;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.common.web.WebHeaders;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -204,7 +205,8 @@ public class ChatService {
             emitter.complete();
         } catch (Exception e) {
             log.error("问答执行失败：conversationId={}", conversation.getId(), e);
-            sendQuietly(emitter, "error", Map.of("message", "问答执行失败：" + safeMessage(e)));
+            sendQuietly(emitter, "error", Map.of("message", ResultMessages.text(
+                    "result.agent.chat-failed", "问答执行失败：{0}", safeMessage(e))));
             emitter.complete();
         } finally {
             KnowledgePermissionContext.clear();

@@ -3,6 +3,7 @@ package com.bluewhale.mail.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.mail.client.MailcowClient;
 import com.bluewhale.mail.config.MailProperties;
@@ -106,12 +107,12 @@ public class MailProvisionServiceImpl implements MailProvisionService {
         MailProperties.Mailcow mailcow = properties.getMailcow();
         if (!mailcow.isEnabled() || !mailcowClient.isEnabled()) {
             return MailProvisionVO.of(MailProvisionVO.STATE_DISABLED, null,
-                    "未启用平台代开邮箱：需配置 WHALE_MAIL_MAILCOW_ENABLED=true 与 BASE_URL / API_KEY");
+                    ResultMessages.text("result.mail.provision-disabled", "未启用平台代开邮箱：需配置 WHALE_MAIL_MAILCOW_ENABLED=true 与 BASE_URL / API_KEY"));
         }
         String domain = properties.getDefaultDomain();
         if (!StringUtils.hasText(domain)) {
             return MailProvisionVO.of(MailProvisionVO.STATE_DISABLED, null,
-                    "未配置默认邮箱域名 WHALE_MAIL_DOMAIN");
+                    ResultMessages.text("result.mail.domain-missing", "未配置默认邮箱域名 WHALE_MAIL_DOMAIN"));
         }
         Long previous = TenantContext.get();
         TenantContext.set(request.getTenantId());
@@ -132,7 +133,8 @@ public class MailProvisionServiceImpl implements MailProvisionService {
     private MailProvisionVO doProvision(MailProvisionRequest request, String domain) {
         MailAccount existing = findByUser(request.getUserId());
         if (existing != null) {
-            return MailProvisionVO.of(MailProvisionVO.STATE_EXISTS, existing.getEmail(), "该用户已有邮箱账号");
+            return MailProvisionVO.of(MailProvisionVO.STATE_EXISTS, existing.getEmail(),
+                    ResultMessages.text("result.mail.account-exists", "该用户已有邮箱账号"));
         }
         MailProvisionVO configProblem = checkEndpoints();
         if (configProblem != null) {
@@ -142,13 +144,15 @@ public class MailProvisionServiceImpl implements MailProvisionService {
         String email = localPart + "@" + domain;
         if (accountMapper.selectCount(new LambdaQueryWrapper<MailAccount>()
                 .eq(MailAccount::getEmail, email)) > 0) {
-            return MailProvisionVO.of(MailProvisionVO.STATE_CONFLICT, email, "地址已被平台内其他账号占用");
+            return MailProvisionVO.of(MailProvisionVO.STATE_CONFLICT, email,
+                    ResultMessages.text("result.mail.address-conflict", "地址已被平台内其他账号占用"));
         }
         // Mailcow 侧单独判一次：平台无记录但邮箱已存在，说明是上次开通的半成品或人工建的，
         // 这种情况绝不能直接改它的口令（可能是某人在用的邮箱），只能交人工决定
         if (mailcowClient.exists(email)) {
             return MailProvisionVO.of(MailProvisionVO.STATE_CONFLICT, email,
-                    "地址已在 Mailcow 中存在但未绑定到平台账号，请先在 Mailcow 删除该邮箱，或在平台手工绑定");
+                    ResultMessages.text("result.mail.mailcow-unbound",
+                            "地址已在 Mailcow 中存在但未绑定到平台账号，请先在 Mailcow 删除该邮箱，或在平台手工绑定"));
         }
         String password = randomPassword();
         mailcowClient.createMailbox(localPart, domain, displayNameOf(request), password);
@@ -178,7 +182,8 @@ public class MailProvisionServiceImpl implements MailProvisionService {
         if (!StringUtils.hasText(properties.getDefaultImapHost())
                 || !StringUtils.hasText(properties.getDefaultSmtpHost())) {
             return MailProvisionVO.of(MailProvisionVO.STATE_DISABLED, null,
-                    "未配置默认协议端点：需设置 WHALE_MAIL_IMAP_HOST 与 WHALE_MAIL_SMTP_HOST");
+                    ResultMessages.text("result.mail.endpoints-missing",
+                            "未配置默认协议端点：需设置 WHALE_MAIL_IMAP_HOST 与 WHALE_MAIL_SMTP_HOST"));
         }
         return null;
     }

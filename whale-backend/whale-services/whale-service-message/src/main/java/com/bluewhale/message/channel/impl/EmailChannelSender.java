@@ -1,5 +1,6 @@
 package com.bluewhale.message.channel.impl;
 
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.message.channel.ChannelMessage;
 import com.bluewhale.message.channel.ChannelResult;
 import com.bluewhale.message.channel.MessageChannelSender;
@@ -64,17 +65,19 @@ public class EmailChannelSender implements MessageChannelSender {
             return ChannelResult.mocked();
         }
         if (!email.isEnabled()) {
-            return ChannelResult.skipped("邮件渠道未启用");
+            return ChannelResult.skipped(ResultMessages.text("result.message.channel.email-disabled", "邮件渠道未启用"));
         }
         if (!StringUtils.hasText(email.getFrom())) {
-            return ChannelResult.skipped("未配置发件人");
+            return ChannelResult.skipped(ResultMessages.text("result.message.channel.email-sender-missing", "未配置发件人"));
         }
         if (message.getRecipient() == null || !StringUtils.hasText(message.getRecipient().getEmail())) {
-            return ChannelResult.skipped("缺少收件人邮箱");
+            return ChannelResult.skipped(
+                    ResultMessages.text("result.message.channel.email-recipient-missing", "缺少收件人邮箱"));
         }
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
         if (mailSender == null) {
-            return ChannelResult.skipped("未配置 spring.mail.host");
+            return ChannelResult.skipped(
+                    ResultMessages.text("result.message.channel.email-host-missing", "未配置 spring.mail.host"));
         }
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
@@ -91,7 +94,8 @@ public class EmailChannelSender implements MessageChannelSender {
             return ChannelResult.sent(providerMessageId);
         } catch (Exception e) {
             log.error("消息邮件发送失败: messageId={}, reason={}", message.getMessageId(), e.getMessage(), e);
-            return ChannelResult.failed("邮件发送失败: " + e.getMessage());
+            return ChannelResult.failed(
+                    ResultMessages.text("result.message.channel.email-failed", "邮件发送失败: {0}", e.getMessage()));
         }
     }
 

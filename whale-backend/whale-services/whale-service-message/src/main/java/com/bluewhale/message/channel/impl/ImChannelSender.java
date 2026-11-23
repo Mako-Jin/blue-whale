@@ -1,6 +1,7 @@
 package com.bluewhale.message.channel.impl;
 
 import com.bluewhale.common.internaltoken.InternalTokenProperties;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.message.channel.ChannelMessage;
 import com.bluewhale.message.channel.ChannelResult;
 import com.bluewhale.message.channel.MessageChannelSender;
@@ -83,13 +84,15 @@ public class ImChannelSender implements MessageChannelSender {
             return ChannelResult.mocked();
         }
         if (!im.isEnabled()) {
-            return ChannelResult.skipped("IM 渠道未启用");
+            return ChannelResult.skipped(ResultMessages.text("result.message.channel.im-disabled", "IM 渠道未启用"));
         }
         if (!StringUtils.hasText(im.getBaseUrl())) {
-            return ChannelResult.skipped("未配置 whale-im 地址");
+            return ChannelResult.skipped(
+                    ResultMessages.text("result.message.channel.im-url-missing", "未配置 whale-im 地址"));
         }
         if (message.getRecipient() == null || message.getRecipient().getUserId() == null) {
-            return ChannelResult.skipped("缺少接收用户ID");
+            return ChannelResult.skipped(
+                    ResultMessages.text("result.message.channel.im-recipient-missing", "缺少接收用户ID"));
         }
         int timeout = im.getTimeoutMillis() <= 0 ? 3000 : im.getTimeoutMillis();
         try {
@@ -114,14 +117,16 @@ public class ImChannelSender implements MessageChannelSender {
                         message.getRecipient().getUserId(), providerMessageId);
                 return ChannelResult.sent(providerMessageId);
             }
-            return ChannelResult.failed("IM 返回 " + response.statusCode() + ": "
-                    + truncate(response.body(), 200));
+            return ChannelResult.failed(ResultMessages.text("result.message.channel.im-response", "IM 返回 {0}: {1}",
+                    response.statusCode(), truncate(response.body(), 200)));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return ChannelResult.failed("IM 投递被中断");
+            return ChannelResult.failed(
+                    ResultMessages.text("result.message.channel.im-interrupted", "IM 投递被中断"));
         } catch (Exception e) {
             log.error("消息 IM 投递失败: messageId={}, reason={}", message.getMessageId(), e.getMessage(), e);
-            return ChannelResult.failed("IM 投递失败: " + e.getMessage());
+            return ChannelResult.failed(
+                    ResultMessages.text("result.message.channel.im-failed", "IM 投递失败: {0}", e.getMessage()));
         }
     }
 

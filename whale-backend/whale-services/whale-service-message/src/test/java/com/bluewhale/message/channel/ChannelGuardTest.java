@@ -4,8 +4,13 @@ import com.bluewhale.message.config.MessageChannelProperties;
 import com.bluewhale.message.enums.DeliveryStatus;
 import com.bluewhale.message.enums.MessageChannel;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
 
+import java.util.Locale;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -17,6 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ChannelGuardTest {
 
     private final ChannelGuard guard = new ChannelGuard();
+
+    @AfterEach
+    void clearLocale() {
+        LocaleContextHolder.resetLocaleContext();
+    }
 
     /**
      * 构造渠道保护配置。
@@ -69,6 +79,18 @@ class ChannelGuardTest {
 
         Thread.sleep(20L);
         assertTrue(guard.acquire(MessageChannel.EMAIL, settings).allowed());
+    }
+
+    @Test
+    @DisplayName("英文请求下渠道拒绝原因返回英文")
+    void reasonShouldFollowRequestLocale() {
+        LocaleContextHolder.setLocale(Locale.US);
+        MessageChannelProperties.Guard settings = settings(1, 0, 0);
+        assertTrue(guard.acquire(MessageChannel.SMS, settings).allowed());
+
+        ChannelGuard.Decision rejected = guard.acquire(MessageChannel.SMS, settings);
+        assertFalse(rejected.allowed());
+        assertEquals("Channel is rate limited: SMS", rejected.reason());
     }
 
     @Test

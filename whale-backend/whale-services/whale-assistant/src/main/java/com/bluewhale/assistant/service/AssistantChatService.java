@@ -13,6 +13,7 @@ import com.bluewhale.assistant.entity.AsstSession;
 import com.bluewhale.assistant.support.AssistantStreamClient;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -198,19 +199,20 @@ public class AssistantChatService {
                     });
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            state.errorMessage = "智能体引擎调用被中断，请稍后重试";
+            state.errorMessage = ResultMessages.text("result.assistant.engine-interrupted", "智能体引擎调用被中断，请稍后重试");
         } catch (BizException e) {
             // 提问落库失败（消息超限/正文超长等）：原因原样透传
             state.errorMessage = e.getMessage();
         } catch (IOException | RuntimeException e) {
             log.warn("whale-ai 流式调用失败：{}", e.getMessage());
-            state.errorMessage = "智能体引擎暂时不可用，请稍后重试";
+            state.errorMessage = ResultMessages.text("result.assistant.engine-unavailable", "智能体引擎暂时不可用，请稍后重试");
         }
         if (state.errorMessage != null) {
             return ChatOutcome.failed(state.errorMessage);
         }
         if (!state.finished) {
-            return ChatOutcome.failed("智能体引擎未返回完整回答，请稍后重试");
+            return ChatOutcome.failed(
+                    ResultMessages.text("result.assistant.engine-incomplete", "智能体引擎未返回完整回答，请稍后重试"));
         }
         int tokens = state.tokens > 0 ? state.tokens
                 : Math.max(1, (question.length() + state.answer.length()) / 2);
@@ -314,7 +316,7 @@ public class AssistantChatService {
             state.finished = true;
         } catch (JsonProcessingException e) {
             log.warn("whale-ai done 事件解析失败", e);
-            state.errorMessage = "智能体回答解析失败，请稍后重试";
+            state.errorMessage = ResultMessages.text("result.assistant.chat-parse-failed", "智能体回答解析失败，请稍后重试");
         }
     }
 
@@ -355,9 +357,10 @@ public class AssistantChatService {
     private static String readError(String data) {
         try {
             String message = MAPPER.readTree(data).path("message").asText("");
-            return StringUtils.hasText(message) ? message : "智能体引擎执行失败，请稍后重试";
+            return StringUtils.hasText(message) ? message
+                    : ResultMessages.text("result.assistant.engine-failed", "智能体引擎执行失败，请稍后重试");
         } catch (JsonProcessingException e) {
-            return "智能体引擎执行失败，请稍后重试";
+            return ResultMessages.text("result.assistant.engine-failed", "智能体引擎执行失败，请稍后重试");
         }
     }
 

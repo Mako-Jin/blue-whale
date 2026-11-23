@@ -1,5 +1,6 @@
 package com.bluewhale.message.channel.impl;
 
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.message.channel.ChannelMessage;
 import com.bluewhale.message.channel.ChannelResult;
 import com.bluewhale.message.channel.MessageChannelSender;
@@ -89,13 +90,15 @@ public class SmsChannelSender implements MessageChannelSender {
             return ChannelResult.mocked();
         }
         if (!sms.isEnabled()) {
-            return ChannelResult.skipped("短信渠道未启用");
+            return ChannelResult.skipped(ResultMessages.text("result.message.channel.sms-disabled", "短信渠道未启用"));
         }
         if (!StringUtils.hasText(sms.getUrl())) {
-            return ChannelResult.skipped("未配置短信网关地址");
+            return ChannelResult.skipped(
+                    ResultMessages.text("result.message.channel.sms-gateway-missing", "未配置短信网关地址"));
         }
         if (message.getRecipient() == null || !StringUtils.hasText(message.getRecipient().getPhone())) {
-            return ChannelResult.skipped("缺少接收手机号");
+            return ChannelResult.skipped(
+                    ResultMessages.text("result.message.channel.sms-recipient-missing", "缺少接收手机号"));
         }
         int timeout = sms.getTimeoutMillis() <= 0 ? 3000 : sms.getTimeoutMillis();
         try {
@@ -115,14 +118,16 @@ public class SmsChannelSender implements MessageChannelSender {
                         MaskUtils.maskPhone(message.getRecipient().getPhone()), providerMessageId);
                 return ChannelResult.sent(providerMessageId);
             }
-            return ChannelResult.failed("短信网关返回 " + response.statusCode() + ": "
-                    + truncate(response.body(), 200));
+            return ChannelResult.failed(ResultMessages.text("result.message.channel.sms-response", "短信网关返回 {0}: {1}",
+                    response.statusCode(), truncate(response.body(), 200)));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return ChannelResult.failed("短信发送被中断");
+            return ChannelResult.failed(
+                    ResultMessages.text("result.message.channel.sms-interrupted", "短信发送被中断"));
         } catch (Exception e) {
             log.error("消息短信发送失败: messageId={}, reason={}", message.getMessageId(), e.getMessage(), e);
-            return ChannelResult.failed("短信发送失败: " + e.getMessage());
+            return ChannelResult.failed(
+                    ResultMessages.text("result.message.channel.sms-failed", "短信发送失败: {0}", e.getMessage()));
         }
     }
 

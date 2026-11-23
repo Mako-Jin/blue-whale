@@ -1,6 +1,7 @@
 package com.bluewhale.common.jobschedule;
 
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.common.i18n.ResultMessages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
@@ -59,7 +60,8 @@ public class JobTriggerController {
     @PostMapping("/{code:.+}/run")
     public Result<String> run(@PathVariable String code) {
         if (!registry.contains(code)) {
-            return Result.fail(CODE_BAD_REQUEST, "未注册的任务编码: " + code);
+            return Result.fail(CODE_BAD_REQUEST,
+                    ResultMessages.text("result.common.job.code-not-registered", "未注册的任务编码: {0}", code));
         }
         String runId = UUID.randomUUID().toString().replace("-", "");
         MDC.put(JobExecutionLogStore.MDC_RUN_ID, runId);
@@ -96,7 +98,8 @@ public class JobTriggerController {
     public Result<String> latestLog(@PathVariable String code) {
         String content = logStore.readLatest(code);
         if (content == null) {
-            return Result.fail(CODE_NOT_FOUND, "无执行日志: " + code);
+            return Result.fail(CODE_NOT_FOUND,
+                    ResultMessages.text("result.common.job.log-not-found", "无执行日志: {0}", code));
         }
         return Result.ok(content);
     }

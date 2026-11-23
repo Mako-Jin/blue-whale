@@ -7,6 +7,7 @@ import com.bluewhale.archive.support.RemoteHttpSupport;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.internaltoken.InternalTokenProperties;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.common.tenant.TenantContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -153,7 +154,8 @@ public class FileArchiveClient {
         Map<?, ?> dataMap = data instanceof Map<?, ?> map ? map : Map.of();
         Long fileId = parseId(dataMap.get(FIELD_ID));
         if (fileId == null) {
-            throw RemoteHttpSupport.failure(ACTION_UPLOAD, "响应缺少文件ID");
+            throw RemoteHttpSupport.failure(ACTION_UPLOAD,
+                    ResultMessages.text("result.archive.file-id-missing", "响应缺少文件ID"));
         }
         return fileId;
     }
@@ -268,7 +270,8 @@ public class FileArchiveClient {
             throw RemoteHttpSupport.failure(ACTION_PREVIEW, e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw RemoteHttpSupport.failure(ACTION_PREVIEW, "读取被中断");
+            throw RemoteHttpSupport.failure(ACTION_PREVIEW,
+                    ResultMessages.text("result.archive.read-interrupted", "读取被中断"));
         }
         int status = response.statusCode();
         if (status == HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE.value()) {

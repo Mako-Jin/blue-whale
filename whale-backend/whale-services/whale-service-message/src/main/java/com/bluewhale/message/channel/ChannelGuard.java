@@ -1,5 +1,6 @@
 package com.bluewhale.message.channel;
 
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.message.config.MessageChannelProperties;
 import com.bluewhale.message.enums.DeliveryStatus;
 import com.bluewhale.message.enums.MessageChannel;
@@ -46,11 +47,11 @@ public class ChannelGuard {
         }
         Circuit circuit = circuits.computeIfAbsent(channel, key -> new Circuit());
         if (circuit.isOpen()) {
-            return Decision.reject("渠道熔断中: " + channel.name());
+            return Decision.reject(ResultMessages.text("result.message.guard.circuit-open", "渠道熔断中: {0}", channel.name()));
         }
         TokenBucket bucket = buckets.computeIfAbsent(channel, key -> new TokenBucket());
         if (!bucket.tryAcquire(settings.getRateLimitPerSecond())) {
-            return Decision.reject("渠道限流: " + channel.name());
+            return Decision.reject(ResultMessages.text("result.message.guard.rate-limited", "渠道限流: {0}", channel.name()));
         }
         return Decision.allow();
     }

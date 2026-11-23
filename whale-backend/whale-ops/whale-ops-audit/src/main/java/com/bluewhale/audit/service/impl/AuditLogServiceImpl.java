@@ -16,6 +16,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.common.i18n.ResultMessages;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -113,7 +114,8 @@ public class AuditLogServiceImpl implements AuditLogService {
         } catch (Exception e) {
             // 详细原因仅记日志：响应文案不外泄内网地址、SQL 等实现细节
             log.warn("审计日志导出失败（受控失败，不外抛原始异常）: reason={}", e.getMessage(), e);
-            return Result.fail(ErrorCode.SYSTEM_ERROR.getCode(), "审计日志导出失败，请稍后重试");
+            return Result.fail(ErrorCode.SYSTEM_ERROR.getCode(),
+                    ResultMessages.text("result.audit.export-failed", "审计日志导出失败，请稍后重试"));
         }
     }
 

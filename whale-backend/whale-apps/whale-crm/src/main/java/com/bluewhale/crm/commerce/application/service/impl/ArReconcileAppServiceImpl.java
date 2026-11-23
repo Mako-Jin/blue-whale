@@ -1,6 +1,7 @@
 package com.bluewhale.crm.commerce.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.crm.common.CrmActor;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.service.ArReconcileAppService;
@@ -82,7 +83,8 @@ public class ArReconcileAppServiceImpl implements ArReconcileAppService {
     @Override
     public ArSyncResultView syncAll() {
         if (!properties.isDemandGatePassed()) {
-            return ArSyncResultView.of(0, 0, 0, "需求门禁未通过，跳过应收对账");
+            return ArSyncResultView.of(0, 0, 0,
+                    ResultMessages.text("result.crm.ar.demand-gate-blocked", "需求门禁未通过，跳过应收对账"));
         }
         return doSync();
     }
@@ -94,7 +96,8 @@ public class ArReconcileAppServiceImpl implements ArReconcileAppService {
      */
     private ArSyncResultView doSync() {
         if (!arProperties.isEnabled()) {
-            return ArSyncResultView.of(0, 0, 0, "应收对账未启用");
+            return ArSyncResultView.of(0, 0, 0,
+                    ResultMessages.text("result.crm.ar.disabled", "应收对账未启用"));
         }
         List<Long> customerIds = contractLedgerRepository.findCustomerIds();
         if (customerIds.size() > arProperties.getBatchSize()) {
@@ -125,7 +128,8 @@ public class ArReconcileAppServiceImpl implements ArReconcileAppService {
             }
         }
         return ArSyncResultView.of(synced, skipped, failed,
-                "成功 " + synced + " / 跳过 " + skipped + " / 失败 " + failed);
+                ResultMessages.text("result.crm.ar.summary", "成功 {0} / 跳过 {1} / 失败 {2}",
+                        String.valueOf(synced), String.valueOf(skipped), String.valueOf(failed)));
     }
 
     /**
