@@ -20,10 +20,12 @@
  */
 
 import { fetchOverview, formatKpiValue, formatValue, type OverviewResult } from './overview';
-import { currentLocale, languageHeaders } from './uiLang';
+import { currentLocale } from './uiLang';
 import type { OverviewChart, OverviewSnapshot } from './overview.types';
 import type { ScreenColumn, ScreenListPageSpec } from './screenpages';
 import type { ScreenTone } from './screen';
+import { t, tf } from './screen-terms';
+import { worldGet } from './worldApi';
 
 /* ---------------------------------------------------------------- 类型 */
 
@@ -81,10 +83,59 @@ export interface ScreenPageProbe {
 export interface ScreenPageHandle {
   /** 手动刷新（概览 + 当前列表） */
   refresh: () => Promise<void>;
+  /**
+   * 只重绘文案，不重新请求。
+   *
+   * <p>切语言时用它：表头、标签页、空态都是本地数据，不需要等网络；
+   * 等 `refresh()` 回来再改文字会有一段"按钮已变、表格还是旧语言"的错位。</p>
+   */
+  relabel: () => void;
   dispose: () => void;
   probe: () => ScreenPageProbe;
   /** 仅 ?debug=1 暴露：注入一份确定的假数据，让无后端环境也能评审/断言 */
   mock: () => void;
+}
+
+/* ------------------------------------------------------- 活跃页登记表 */
+
+/**
+ * 已挂载的屏风页。
+ *
+ * <p><b>为什么放在模块里而不是让调用方维护清单。</b>以前 `city.ts` 手写了一个
+ * 30 项的数组，新增一坊要同时改"挂载"和"清单"两处；漏改不会报错，只是切语言、
+ * 批量刷新时那一页静默不跟随——正是最难发现的那种失效。登记表跟着
+ * {@link mountScreenPage} / `dispose` 自动进出，新增坊天然被覆盖。</p>
+ */
+const LIVE_PAGES = new Set<ScreenPageHandle>();
+
+/**
+ * 当前挂载的屏风页数量（探针与门禁用）。
+ *
+ * @returns 活跃页数
+ */
+export function liveScreenPageCount(): number {
+  return LIVE_PAGES.size;
+}
+
+/**
+ * 让所有挂载中的屏风页就地重绘文案（切语言用）。
+ */
+export function relabelScreenPages(): void {
+  for (const page of LIVE_PAGES) {
+    page.relabel();
+  }
+}
+
+/**
+ * 刷新所有挂载中的屏风页（概览 + 当前列表）。
+ *
+ * <p>并发发出、单页失败不影响其他页：每页内部已经把失败折成状态，
+ * 这里不需要 `allSettled` 再兜一层。</p>
+ *
+ * @returns 全部页面刷新完成后 resolve
+ */
+export async function refreshScreenPages(): Promise<void> {
+  await Promise.all(Array.from(LIVE_PAGES, (page) => page.refresh()));
 }
 
 /* ---------------------------------------------------------------- 小工具 */
@@ -200,9 +251,9 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   const tool = h('div', 'bwsp-tool');
   const search = h('input', 'bws-input bwsp-search');
   search.type = 'text';
-  search.placeholder = '搜索…';
+  search.placeholder = t('搜索…');
   const statusSel = h('select', 'bws-input bwsp-status');
-  const refreshBtn = h('button', 'bwsp-btn', '刷新');
+  const refreshBtn = h('button', 'bwsp-btn', t('刷新'));
   refreshBtn.type = 'button';
   const countEl = h('span', 'bwsp-count', '');
   tool.append(search, statusSel, refreshBtn, countEl);
@@ -215,8 +266,8 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   table.append(thead, tbody);
   tableWrap.appendChild(table);
   const pager = h('div', 'bwsp-pager');
-  const prevBtn = h('button', 'bwsp-btn', '上一页');
-  const nextBtn = h('button', 'bwsp-btn', '下一页');
+  const prevBtn = h('button', 'bwsp-btn', t('上一页'));
+  const nextBtn = h('button', 'bwsp-btn', t('下一页'));
   prevBtn.type = 'button';
   nextBtn.type = 'button';
   const pageEl = h('span', 'bwsp-page', '');
@@ -226,7 +277,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
   const detailBox = h('section', 'bwsp-detail');
   const detailHead = h('div', 'bwsp-dhead');
-  const backBtn = h('button', 'bwsp-btn', '← 返回列表');
+  const backBtn = h('button', 'bwsp-btn', t('← 返回列表'));
   backBtn.type = 'button';
   const detailTitle = h('b', 'bwsp-dtitle', '');
   detailHead.append(backBtn, detailTitle);
@@ -240,66 +291,12 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
   /** 发起一次 GET 并拆掉 `{code,message,data}` 信封；任何失败都折成结果对象 */
   async function getJson(path: string, params?: Record<string, string>): Promise<JsonResult> {
-    const query = params && Object.keys(params).length > 0 ? `?${new URLSearchParams(params)}` : '';
-    const token = options.getToken();
-    if (!token) {
-      return { ok: false, status: 401, data: null, error: '未登录' };
-    }
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), timeoutMillis);
-    try {
-      const response = await fetch(`${path}${query}`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: 'application/json',
-          ...languageHeaders(),
-        },
-        credentials: 'omit',
-        signal: controller.signal,
-      });
-      if (response.status === 401 || response.status === 403) {
-        return {
-          ok: false,
-          status: response.status,
-          data: null,
-          error: permissionNote(response.status),
-        };
-      }
-      if (!response.ok) {
-        return { ok: false, status: response.status, data: null, error: `HTTP ${response.status}` };
-      }
-      const contentType = response.headers.get('content-type') ?? '';
-      if (!contentType.includes('json')) {
-        return {
-          ok: false,
-          status: response.status,
-          data: null,
-          error: '非 JSON 响应（多半是代理未配）',
-        };
-      }
-      const payload: unknown = await response.json();
-      const wrapped = Boolean(payload && typeof payload === 'object' && 'code' in (payload as Row));
-      if (wrapped) {
-        const body = payload as Row;
-        if (num(body.code) !== 0) {
-          return { ok: false, status: 200, data: null, error: String(body.message ?? '业务拒绝') };
-        }
-        return { ok: true, status: 200, data: body.data, error: '' };
-      }
-      return { ok: true, status: 200, data: payload, error: '' };
-    } catch (error) {
-      const reason = controller.signal.aborted
-        ? '问询超时'
-        : (error instanceof Error && error.message ? error.message : '未接通').slice(0, 28);
-      return { ok: false, status: 0, data: null, error: reason };
-    } finally {
-      window.clearTimeout(timer);
-    }
-  }
-
-  function permissionNote(code: number): string {
-    return code === 401 ? '登录已失效' : '无此殿凭据';
+    const result = await worldGet(path, {
+      token: options.getToken(),
+      timeoutMillis,
+      query: params,
+    });
+    return { ok: result.ok, status: result.status, data: result.data, error: result.message };
   }
 
   /* ---- 概览层 ---- */
@@ -345,14 +342,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         const spec = pagesByKey.get(link.key);
         return {
           key: link.key,
-          label: link.label || spec?.title || link.key,
+          // 概览下发的 label 已由服务端按请求语言本地化，不能再过 t()（否则英文再查中文表）
+          label: link.label || (spec ? t(spec.title) : link.key),
           enabled: Boolean(spec) && !lacksPermission(spec?.permission, options),
         };
       });
     }
     return options.pages.map((spec) => ({
       key: spec.key,
-      label: spec.title,
+      label: t(spec.title),
       enabled: !lacksPermission(spec.permission, options),
     }));
   }
@@ -379,7 +377,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       tab.dataset.tabKey = item.key;
       tab.dataset.active = String(item.key === activeKey);
       tab.disabled = !item.enabled;
-      if (!item.enabled) tab.title = '尚未接入或缺少权限';
+      if (!item.enabled) tab.title = t('尚未接入或缺少权限');
       tab.addEventListener('click', () => {
         if (!engaged() || !item.enabled || item.key === activeKey) return;
         activeKey = item.key;
@@ -566,13 +564,13 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   function paintTool(): void {
     const spec = activeSpec();
     search.hidden = !spec?.keywordParam;
-    if (spec?.searchPlaceholder) search.placeholder = spec.searchPlaceholder;
+    if (spec?.searchPlaceholder) search.placeholder = t(spec.searchPlaceholder);
     statusSel.hidden = !spec?.statusParam;
     if (spec?.statuses && statusPageKey !== spec.key) {
       statusPageKey = spec.key;
       statusSel.replaceChildren();
       for (const item of spec.statuses) {
-        const option = h('option', '', item.label);
+        const option = h('option', '', t(item.label));
         option.value = item.value;
         statusSel.appendChild(option);
       }
@@ -580,7 +578,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     }
     countEl.textContent =
       listState === 'ready' || listState === 'empty'
-        ? `共 ${total} 条 · 第 ${page}/${pageCount()} 页`
+        ? tf('共 {total} 条 · 第 {page}/{pages} 页', {
+            total,
+            page,
+            pages: pageCount(),
+          })
         : '';
   }
 
@@ -665,19 +667,23 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         const key = String(value ?? '');
         /* 空值也认 emptyText（agent 会话的 scope 为空 = "全部"，不是缺失）；
            现存 status 列都没配 emptyText，行为不变。 */
-        if (!key) return column.emptyText ?? '—';
+        if (!key) return t(column.emptyText ?? '—');
         /* 列级字典优先：同一张表里可能混着两种状态空间（流程实例 + 它的审批链），
            两者状态码相同、含义不同，用页面级字典会把"待办"译成"运行中"且不报错。 */
         const map = column.statusMap ?? spec.statusMap;
         if (!map) return key;
         const direct = map[key]?.label;
-        if (direct !== undefined) return direct;
+        if (direct !== undefined) return t(direct);
         /* 逗号连接的多值字段（agent 会话的 scope 是 'code,doc' 这类白名单子集）：
            整键查不到时逐段翻译，认得的译成中文、不认得的保留原码——单值字段
            永远走 direct，多值字段才进这里，其余页不受影响。 */
         if (key.includes(',')) {
-          return key.split(',').map((part) => map[part.trim()]?.label ?? part.trim()).join('/')
-            || key;
+          return (
+            key
+              .split(',')
+              .map((part) => t(map[part.trim()]?.label ?? part.trim()))
+              .join('/') || key
+          );
         }
         return key;
       }
@@ -687,7 +693,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         return formatBytes(num(value));
       default:
         return value === null || value === undefined || value === ''
-          ? (column.emptyText ?? '—')
+          ? t(column.emptyText ?? '—')
           : String(value);
     }
   }
@@ -699,7 +705,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (!spec) return;
     const headRow = h('tr');
     for (const column of spec.columns) {
-      const th = h('th', '', column.label);
+      const th = h('th', '', t(column.label));
       if (column.width) th.style.width = column.width;
       if (column.align === 'right') th.style.textAlign = 'right';
       headRow.appendChild(th);
@@ -750,7 +756,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
     if (!detail.open) {
       if (!spec) {
-        emptyBox.textContent = '本殿暂无可用页面';
+        emptyBox.textContent = t('本殿暂无可用页面');
         emptyBox.style.display = '';
         tableWrap.style.display = 'none';
         pager.style.display = 'none';
@@ -764,7 +770,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         emptyBox.replaceChildren();
         emptyBox.appendChild(h('div', '', emptyText(denied)));
         if (listState === 'error' || listState === 'denied') {
-          const retry = h('button', 'bwsp-btn', '重试');
+          const retry = h('button', 'bwsp-btn', t('重试'));
           retry.type = 'button';
           retry.addEventListener('click', () => void loadList());
           emptyBox.appendChild(retry);
@@ -785,18 +791,18 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   }
 
   function emptyText(denied: boolean): string {
-    if (denied) return '无此殿凭据 · 请联系主事申请权限';
+    if (denied) return t('无此殿凭据 · 请联系主事申请权限');
     switch (listState) {
       case 'loading':
-        return '问询中…';
+        return t('问询中…');
       case 'error':
-        return `未能取到列表：${listError}`;
+        return tf('未能取到列表：{reason}', { reason: t(listError) });
       case 'denied':
-        return listError || '无此殿凭据';
+        return listError ? t(listError) : t('无此殿凭据');
       case 'empty':
-        return '没有符合条件的记录';
+        return t('没有符合条件的记录');
       default:
-        return '暂无数据';
+        return t('暂无数据');
     }
   }
 
@@ -806,19 +812,21 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     const spec = activeSpec();
     detailBody.replaceChildren();
     if (!spec || !detail.data) {
-      detailTitle.textContent = '详情';
+      detailTitle.textContent = t('详情');
       detailBody.appendChild(
-        h('div', 'bwsp-empty', detail.state === 'loading' ? '问询中…' : '暂无详情'),
+        h('div', 'bwsp-empty', detail.state === 'loading' ? t('问询中…') : t('暂无详情')),
       );
       return;
     }
     const row = detail.data;
-    detailTitle.textContent = String(pick(row, spec.titleKey ?? spec.columns[0]?.key ?? 'id') ?? '详情');
+    detailTitle.textContent = String(
+      pick(row, spec.titleKey ?? spec.columns[0]?.key ?? 'id') ?? t('详情'),
+    );
 
     if (spec.detailFields && spec.detailFields.length > 0) {
       const grid = h('dl', 'bwsp-kv');
       for (const field of spec.detailFields) {
-        grid.appendChild(h('dt', '', field.label));
+        grid.appendChild(h('dt', '', t(field.label)));
         const dd = h('dd', '');
         if (field.format === 'status') {
           const key = String(pick(row, field.key) ?? '');
@@ -837,17 +845,28 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (spec.detailList) {
       const items = detail.list ?? [];
       const listSpec = spec.detailList;
-      detailBody.appendChild(h('h5', 'bwsp-h5', `${listSpec.label ?? '明细'} · ${items.length} 条`));
+      detailBody.appendChild(
+        h(
+          'h5',
+          'bwsp-h5',
+          tf('{label} · {count} 条', { label: t(listSpec.label ?? '明细'), count: items.length }),
+        ),
+      );
       if (items.length === 0) {
-        detailBody.appendChild(h('div', 'bwsp-empty',
-          detail.state === 'loading' ? '取其中…' : (listSpec.emptyText ?? '没有明细')));
+        detailBody.appendChild(
+          h(
+            'div',
+            'bwsp-empty',
+            detail.state === 'loading' ? t('取其中…') : t(listSpec.emptyText ?? '没有明细'),
+          ),
+        );
       } else {
         const flowWrap = h('div', 'bwsp-lines');
         const flowTable = h('table', 'bws-list');
         const flowHead = h('thead');
         const flowHeadRow = h('tr');
         for (const column of listSpec.columns) {
-          const th = h('th', '', column.label);
+          const th = h('th', '', t(column.label));
           if (column.align === 'right') th.style.textAlign = 'right';
           flowHeadRow.appendChild(th);
         }
@@ -881,13 +900,13 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     const lineSource = spec.lineSource ?? 'lines';
     const lines = Array.isArray(row[lineSource]) ? (row[lineSource] as Row[]) : [];
     if (spec.lineColumns && spec.lineColumns.length > 0 && lines.length > 0) {
-      detailBody.appendChild(h('h5', 'bwsp-h5', `分录 · ${lines.length} 行`));
+      detailBody.appendChild(h('h5', 'bwsp-h5', tf('分录 · {count} 行', { count: lines.length })));
       const wrap = h('div', 'bwsp-lines');
       const tableEl = h('table', 'bws-list');
       const head = h('thead');
       const headRow = h('tr');
       for (const column of spec.lineColumns) {
-        const th = h('th', '', column.label);
+        const th = h('th', '', t(column.label));
         if (column.align === 'right') th.style.textAlign = 'right';
         headRow.appendChild(th);
       }
@@ -919,10 +938,12 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
     const remark = row.remark;
     if (typeof remark === 'string' && remark.trim() !== '') {
-      detailBody.appendChild(h('p', 'bwsp-note', `备注：${remark}`));
+      detailBody.appendChild(h('p', 'bwsp-note', tf('备注：{remark}', { remark })));
     }
     if (detail.state === 'error') {
-      detailBody.appendChild(h('p', 'bwsp-note', `详情未能取到：${detail.error}`));
+      detailBody.appendChild(
+        h('p', 'bwsp-note', tf('详情未能取到：{reason}', { reason: t(detail.error) })),
+      );
     }
   }
 
@@ -1095,6 +1116,26 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     await loadList();
   }
 
+  /**
+   * 只重绘文案，不发请求（切语言用）。
+   *
+   * <p>状态筛选项按页缓存，切语言时必须让缓存失效——否则下拉里仍是旧语言，
+   * 而表头和标签已经变了，同一块屏上两种语言并存。</p>
+   */
+  function relabel(): void {
+    statusPageKey = null;
+    // 控件文案是挂载时创建的一次性节点，不重绘就得单独改
+    search.placeholder = t('搜索…');
+    refreshBtn.textContent = t('刷新');
+    prevBtn.textContent = t('上一页');
+    nextBtn.textContent = t('下一页');
+    backBtn.textContent = t('← 返回列表');
+    paintTabs();
+    paintOverview();
+    paintTool();
+    paintMain();
+  }
+
   /* ---- 启动 ---- */
 
   paintTabs();
@@ -1176,8 +1217,10 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
   const handle: ScreenPageHandle = {
     refresh,
+    relabel,
     dispose: () => {
       disposed = true;
+      LIVE_PAGES.delete(handle);
       if (refreshTimer !== null) window.clearInterval(refreshTimer);
       if (keywordTimer !== null) window.clearTimeout(keywordTimer);
       root.remove();
@@ -1252,6 +1295,9 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   function detailFlow(): number {
     return detail.open && detail.list ? detail.list.length : 0;
   }
+
+  // 自注册：挂载即进入活跃表，切语言/批量刷新不需要调用方维护清单
+  LIVE_PAGES.add(handle);
 
   return handle;
 }

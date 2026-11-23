@@ -57,7 +57,12 @@ import { createNavGrid } from './path';
 import { createQuestSystem } from './quests';
 import { createScreenLayer } from './screen';
 import type { ScreenHandle } from './screen';
-import { mountScreenPage, type ScreenPageHandle } from './screenpage';
+import {
+  mountScreenPage,
+  refreshScreenPages,
+  relabelScreenPages,
+  type ScreenPageHandle,
+} from './screenpage';
 import {
   getUiLanguage,
   languageButtonText,
@@ -4089,46 +4094,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let wenkuPage: ScreenPageHandle | null = null;
 
   /**
-   * 语言切换后只刷新数据层，不重建 3D / CSS3D 场景。
+   * 语言切换后只重绘文案并刷新数据层，不重建 3D / CSS3D 场景。
    *
    * <p>重建会让 CSS3DRenderer 的 transform 缓存与屏风落点全部失效（老坑），
-   * 而且 30 路概览要重新鉴权。这里重新拉契约概览 + 已挂载屏风页即可：
-   * 服务端出口按新语言返回，前端排版由 currentLocale() 取到新值。</p>
+   * 而且 30 路概览要重新鉴权。屏风页在 `mountScreenPage` 里自注册，
+   * 这里不需要维护清单：先就地重绘本地文案（表头、标签页、空态立即变），
+   * 再拉一次概览与列表（服务端按新语言返回、数字按新 locale 排版）。</p>
    */
-  const screenPages = (): ScreenPageHandle[] =>
-    [
-      hubuPage,
-      shushuPage,
-      shumiPage,
-      duzhiPage,
-      cangshuPage,
-      shichenPage,
-      zhengshiPage,
-      kaogongPage,
-      tongzhengPage,
-      qijuPage,
-      gongbuPage,
-      libuPage,
-      libuRitualPage,
-      bingbuPage,
-      xingtanPage,
-      jiangzuoPage,
-      yingzaoPage,
-      mengfuPage,
-      xuanfuPage,
-      hanlinPage,
-      shiboPage,
-      yuefangPage,
-      yingxiPage,
-      qingyiPage,
-      youyiPage,
-      chuanxinPage,
-      yutuPage,
-      guanxingPage,
-      zhinangPage,
-      wenkuPage,
-    ].filter((page): page is ScreenPageHandle => page !== null);
-
   cleanups.push(
     subscribeUiLanguage((language) => {
       document.documentElement.lang = language;
@@ -4136,10 +4108,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         button.textContent = languageButtonText(language);
       });
       showToast(language === 'en-US' ? 'Language · English' : '语言 · 中文');
+      relabelScreenPages();
       hallOverview?.refresh();
-      screenPages().forEach((page) => {
-        void page.refresh();
-      });
+      void refreshScreenPages();
     }),
   );
 

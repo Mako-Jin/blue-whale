@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { worldGet } from './worldApi';
+
 /**
  * 观星台（S7/T7.7）的浑天仪：把孪生场景的星标真的嵌进城里。
  *
@@ -463,35 +465,8 @@ async function getJson(
   path: string,
   options: { token: string | null; timeoutMillis?: number },
 ): Promise<{ ok: boolean; status: number; data: unknown; error: string }> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), options.timeoutMillis ?? 6000);
-  try {
-    const response = await fetch(path, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${options.token}`, Accept: 'application/json' },
-      credentials: 'omit',
-      signal: controller.signal,
-    });
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false, status: response.status, data: null, error: '无此殿凭据' };
-    }
-    if (!response.ok) {
-      return { ok: false, status: response.status, data: null, error: `HTTP ${response.status}` };
-    }
-    const payload: unknown = await response.json();
-    const body = (payload ?? {}) as { code?: number; message?: string; data?: unknown };
-    if (typeof body.code === 'number' && body.code !== 0) {
-      return { ok: false, status: 200, data: null, error: String(body.message ?? '业务拒绝') };
-    }
-    return { ok: true, status: 200, data: body.data ?? null, error: '' };
-  } catch (error) {
-    const reason = controller.signal.aborted
-      ? '问询超时'
-      : (error instanceof Error && error.message ? error.message : '未接通').slice(0, 28);
-    return { ok: false, status: 0, data: null, error: reason };
-  } finally {
-    window.clearTimeout(timer);
-  }
+  const result = await worldGet(path, options);
+  return { ok: result.ok, status: result.status, data: result.data, error: result.message };
 }
 
 /**

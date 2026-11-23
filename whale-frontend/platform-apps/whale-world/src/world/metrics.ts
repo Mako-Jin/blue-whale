@@ -24,6 +24,8 @@
  */
 
 import type { PalaceSpec } from './layout';
+import { tf } from './screen-terms';
+import { worldGet } from './worldApi';
 
 /** 单个数值的语气：决定牌上那行字的颜色 */
 export type GlyphTone = 'good' | 'warn' | 'bad' | 'flat';
@@ -559,80 +561,42 @@ export function createWorldMetrics(
   };
 
   async function fetchOne(probe: ProbeSpec, token: string): Promise<void> {
-    const controller = new AbortController();
-    const timerId = window.setTimeout(() => controller.abort(), timeoutMillis);
-    try {
-      const response = await fetch(probe.url, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-        // 不种 cookie：这些是只读统计，带上凭证只会让 401 的成因更难判断
-        credentials: 'omit',
-        signal: controller.signal,
-      });
+    const result = await worldGet(probe.url, { token, timeoutMillis });
 
-      if (response.status === 401 || response.status === 403) {
-        cards.set(probe.nodeKey, {
-          nodeKey: probe.nodeKey,
-          state: 'denied',
-          metrics: [],
-          note: response.status === 401 ? '登录已失效' : '无此殿凭据',
-          updatedAt: 0,
-        });
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
-
-      // 显式挡掉非 JSON：dev/preview 代理没配时请求会落到 SPA 回退，
-      // 拿到的是 index.html 且状态码 200 —— 不识别就会变成"解析异常"这种含糊结论
-      const contentType = response.headers.get('content-type') ?? '';
-      if (!contentType.includes('json')) {
-        throw new Error('非 JSON 响应（多半是代理未配，落到 SPA 回退）');
-      }
-
-      const body: unknown = await response.json();
-      // 统一响应体 { code, message, data }；个别老接口直接返数组，两种都要认
-      const wrapped =
-        body && typeof body === 'object' && 'code' in (body as Record<string, unknown>);
-      const code = wrapped ? num((body as Record<string, unknown>).code) : 0;
-      if (wrapped && code !== 0) {
-        const message = String((body as Record<string, unknown>).message ?? '业务拒绝');
-        cards.set(probe.nodeKey, {
-          nodeKey: probe.nodeKey,
-          state: 'unreachable',
-          metrics: [],
-          note: message.slice(0, 18),
-          updatedAt: 0,
-        });
-        return;
-      }
-
-      const data = wrapped ? (body as Record<string, unknown>).data : body;
-      const metrics = probe.extract(data);
-      const now = Date.now();
+    if (!result.ok && result.failure === 'denied') {
       cards.set(probe.nodeKey, {
         nodeKey: probe.nodeKey,
-        state: 'live',
-        metrics,
-        note: `刷新于 ${timeLabel(now)}`,
-        updatedAt: now,
+        state: 'denied',
+        metrics: [],
+        note: result.message,
+        updatedAt: 0,
       });
-    } catch (error) {
+      return;
+    }
+
+    if (!result.ok && result.failure === 'business') {
+      // 业务拒绝（HTTP 200 + code!==0）不该沿用旧值：旧值是对的，拒绝的是这次口径
+      cards.set(probe.nodeKey, {
+        nodeKey: probe.nodeKey,
+        state: 'unreachable',
+        metrics: [],
+        note: result.message.slice(0, 18),
+        updatedAt: 0,
+      });
+      return;
+    }
+
+    if (!result.ok) {
       // 失败沿用旧值：有旧值标 stale，没旧值标 unreachable。
       // 把具体原因写进牌面说明——"未接通"三个字对排查毫无帮助，
       // 而 HTTP 502 / 非 JSON 响应 / 超时 三者要查的地方完全不同。
       const prev = cards.get(probe.nodeKey);
-      const aborted = controller.signal.aborted;
-      const reason = aborted
-        ? '问询超时'
-        : (error instanceof Error && error.message ? error.message : '未接通').slice(0, 16);
+      const reason = result.message.slice(0, 16);
       if (prev && prev.updatedAt > 0) {
         cards.set(probe.nodeKey, {
           ...prev,
           state: 'stale',
-          note: `${reason} · 上次 ${timeLabel(prev.updatedAt)}`,
+          note: tf('{reason} · 上次 {time}', { reason, time: timeLabel(prev.updatedAt) }),
         });
       } else {
         cards.set(probe.nodeKey, {
@@ -643,10 +607,19 @@ export function createWorldMetrics(
           updatedAt: 0,
         });
       }
-      // 这里不 rethrow：一路失败不该中断其余七路
-    } finally {
-      window.clearTimeout(timerId);
+      // 这里不返回异常：一路失败不该中断其余七路
+      return;
     }
+
+    const metrics = probe.extract(result.data);
+    const now = Date.now();
+    cards.set(probe.nodeKey, {
+      nodeKey: probe.nodeKey,
+      state: 'live',
+      metrics,
+      note: tf('刷新于 {time}', { time: timeLabel(now) }),
+      updatedAt: now,
+    });
   }
 
   async function run(): Promise<void> {

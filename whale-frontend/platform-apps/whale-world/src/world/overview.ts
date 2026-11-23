@@ -15,9 +15,11 @@
  */
 
 import type { HallData } from './datahall';
-import { currentLocale, languageHeaders } from './uiLang';
+import { currentLocale } from './uiLang';
 import type { GlyphMetric, GlyphState, GlyphTone } from './metrics';
 import type { OverviewFormat, OverviewKpi, OverviewSnapshot } from './overview.types';
+import { tf } from './screen-terms';
+import { worldGet } from './worldApi';
 
 /* ---------------------------------------------------------------- 格式化 */
 
@@ -258,63 +260,26 @@ export async function fetchOverview(
     };
   }
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeoutMillis);
-  try {
-    const response = await fetch(spec.path, {
-      method: 'GET',
-      // 带语言头：服务端 OverviewController 出口按请求语言本地化，缓存里始终是中文
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-        ...languageHeaders(),
-      },
-      credentials: 'omit',
-      signal: controller.signal,
-    });
+  const result = await worldGet(spec.path, { token, timeoutMillis });
 
-    if (response.status === 401 || response.status === 403) {
-      return {
-        nodeKey: spec.nodeKey,
-        state: 'denied',
-        note: response.status === 401 ? '登录已失效' : '无此殿凭据',
-        updatedAt: 0,
-        snapshot: null,
-      };
-    }
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const contentType = response.headers.get('content-type') ?? '';
-    if (!contentType.includes('json')) {
-      throw new Error('非 JSON 响应（多半是代理未配）');
-    }
+  if (!result.ok && result.failure === 'denied') {
+    return {
+      nodeKey: spec.nodeKey,
+      state: 'denied',
+      note: result.message,
+      updatedAt: 0,
+      snapshot: null,
+    };
+  }
 
-    const body: unknown = await response.json();
-    const wrapped = body && typeof body === 'object' && 'code' in (body as Record<string, unknown>);
-    const code = wrapped ? num((body as Record<string, unknown>).code) : 0;
-    if (wrapped && code !== 0) {
-      throw new Error(String((body as Record<string, unknown>).message ?? '业务拒绝'));
-    }
-
-    const snapshot = (wrapped ? (body as Record<string, unknown>).data : body) as OverviewSnapshot;
-    const now = Date.now();
-    const state = toGlyphState(snapshot, false);
-    const note =
-      state === 'live'
-        ? `刷新于 ${timeLabel(now)}`
-        : `陈旧 · 上次 ${timeLabel(now)}${snapshot?.notes?.length ? ` · ${snapshot.notes[0]}` : ''}`;
-    return { nodeKey: spec.nodeKey, state, note, updatedAt: now, snapshot };
-  } catch (error) {
-    const aborted = controller.signal.aborted;
-    const reason = aborted
-      ? '问询超时'
-      : (error instanceof Error && error.message ? error.message : '未接通').slice(0, 24);
+  if (!result.ok) {
+    // 失败沿用旧值：有旧值标 stale，没旧值标 unreachable
+    const reason = result.message.slice(0, 24);
     if (previous && previous.updatedAt > 0) {
       return {
         ...previous,
         state: 'stale',
-        note: `${reason} · 上次 ${timeLabel(previous.updatedAt)}`,
+        note: tf('{reason} · 上次 {time}', { reason, time: timeLabel(previous.updatedAt) }),
       };
     }
     return {
@@ -324,9 +289,17 @@ export async function fetchOverview(
       updatedAt: 0,
       snapshot: null,
     };
-  } finally {
-    window.clearTimeout(timer);
   }
+
+  const snapshot = (result.data ?? null) as OverviewSnapshot;
+  const now = Date.now();
+  const state = toGlyphState(snapshot, false);
+  const note =
+    state === 'live'
+      ? tf('刷新于 {time}', { time: timeLabel(now) })
+      : tf('陈旧 · 上次 {time}', { time: timeLabel(now) }) +
+        (snapshot?.notes?.length ? ` · ${snapshot.notes[0]}` : '');
+  return { nodeKey: spec.nodeKey, state, note, updatedAt: now, snapshot };
 }
 
 /* ---------------------------------------------------------------- 采集器 */

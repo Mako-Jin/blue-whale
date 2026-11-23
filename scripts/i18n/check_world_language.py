@@ -3,9 +3,11 @@
 校验语言切换设施真正接到了数据链路上，避免"设施建了但界面仍是中文"静默通过：
 
 1. 复用共享 @bluewhale/whale-auth 的偏好与广播，不自建 localStorage 键、不读浏览器语言；
-2. 概览与屏风页的 GET 请求带 X-Lang / Accept-Language；
+2. **所有取展示数据的 GET 都走 worldApi**，语言头只在那一处注入（不再逐个函数抄）；
 3. 所有 formatValue / formatKpiValue / toGlyphMetrics 调用都显式传 locale；
-4. HUD 有切换按钮，切换后刷新契约概览与已挂载屏风页（不重建 3D/CSS3D 场景）。
+4. HUD 有切换按钮；切换后先就地重绘文案、再刷新概览与屏风页（不重建 3D/CSS3D）；
+5. 屏风页自注册：city 不再手写页面清单，新增一坊不需要改两处；
+6. 屏风页数据区的每条中文文案都在 screen-terms.ts 有英文词条，且译文不含中文。
 
 任一扫描对象为 0 都判失败，防止路径写错导致门禁静默全绿。
 
@@ -22,11 +24,25 @@ WORLD = ROOT / "whale-frontend/platform-apps/whale-world"
 SRC = WORLD / "src/world"
 
 UI_LANG = SRC / "uiLang.ts"
+WORLD_API = SRC / "worldApi.ts"
 OVERVIEW = SRC / "overview.ts"
 SCREENPAGE = SRC / "screenpage.ts"
+SCREENPAGES = SRC / "screenpages.ts"
+SCREEN_TERMS = SRC / "screen-terms.ts"
 CITY = SRC / "city.ts"
 APP = WORLD / "src/App.tsx"
 PKG = WORLD / "package.json"
+
+# 取展示数据的模块：必须走 worldGet，不许各自 fetch（漏语言头不会报错）
+DISPLAY_DATA_FILES = (
+    (OVERVIEW, "overview"),
+    (SCREENPAGE, "screenpage"),
+    (SRC / "orrery.ts", "orrery"),
+    (SRC / "mapground.ts", "mapground"),
+    (SRC / "metrics.ts", "metrics"),
+)
+
+CJK = re.compile(r"[\u4e00-\u9fff]")
 
 
 def strip_comments(src: str) -> str:
@@ -89,7 +105,7 @@ def match_paren(src: str, opening: int) -> int:
     return -1
 
 
-def split_args(text: str) -> list[str]:
+def split_args(text: str) -> list:
     """按顶层逗号切参数（跳过字符串与嵌套括号里的逗号）。"""
     parts, buf = [], []
     depth = 0
@@ -128,7 +144,7 @@ def split_args(text: str) -> list[str]:
     return parts
 
 
-def call_args(src: str, name: str) -> list[list[str]]:
+def call_args(src: str, name: str) -> list:
     """提取函数调用的参数列表（跳过 function 定义与注释）。"""
     clean = strip_comments(src)
     found = []
@@ -148,8 +164,31 @@ def read(path: Path) -> str:
     return path.read_text(encoding="utf-8") if path.is_file() else ""
 
 
+def data_literals() -> list:
+    """屏风页数据区（SCREEN_PAGES 之前的页常量）里的中文单引号字面量。"""
+    src = strip_comments(read(SCREENPAGES))
+    cut = src.find("export const SCREEN_PAGES")
+    data = src[:cut] if cut > 0 else ""
+    values = [m.group(1) for m in re.finditer(r"'([^']*)'", data)]
+    return sorted({v for v in values if CJK.search(v)})
+
+
+def term_entries() -> dict:
+    """解析 screen-terms.ts 的 SCREEN_TERMS 键值对。"""
+    src = read(SCREEN_TERMS)
+    start = src.find("SCREEN_TERMS")
+    end = src.find("};", start)
+    if start < 0 or end < 0:
+        return {}
+    body = src[start:end]
+    entries = {}
+    for match in re.finditer(r"^\s*'([^']+)':\s*'([^']*)',\s*$", body, flags=re.M):
+        entries[match.group(1)] = match.group(2)
+    return entries
+
+
 def main() -> int:
-    errors: list[str] = []
+    errors = []
     scanned = 0
 
     pkg_text = read(PKG)
@@ -177,19 +216,28 @@ def main() -> int:
         if header not in ui:
             errors.append(f"[uiLang] languageHeaders 缺少 {header}")
 
-    # 请求头：两处 GET 都必须带语言头
-    for path, func, label in ((OVERVIEW, "fetchOverview", "overview"),
-                              (SCREENPAGE, "getJson", "screenpage")):
-        src = read(path)
-        start = src.find(f"function {func}")
-        if start < 0:
-            start = src.find(f"{func}(")
-        body = src[start:] if start >= 0 else ""
+    # 统一请求出口：语言头只注入一次，其余模块不得自行 fetch
+    api = strip_comments(read(WORLD_API))
+    scanned += 1
+    if "export async function worldGet" not in api:
+        errors.append("[worldApi] 缺少统一 GET 出口 worldGet()")
+    elif "...languageHeaders()" not in api:
+        errors.append("[worldApi] worldGet 未注入 languageHeaders()")
+
+    raw_fetchers = 0
+    for path, label in DISPLAY_DATA_FILES:
+        clean = strip_comments(read(path))
         scanned += 1
-        if not body:
-            errors.append(f"[{label}] 找不到 {func}，门禁失效")
-        elif "...languageHeaders()" not in body:
-            errors.append(f"[{label}] {func} 请求未注入 languageHeaders()")
+        if not clean:
+            errors.append(f"[{label}] 文件缺失，门禁失效")
+            continue
+        if "worldGet(" not in clean:
+            errors.append(f"[{label}] 未使用 worldGet()，绕过统一请求出口")
+        if re.search(r"\bfetch\s*\(", clean):
+            raw_fetchers += 1
+            errors.append(f"[{label}] 仍存在裸 fetch()，会漏掉语言头")
+    if raw_fetchers == 0:
+        pass  # 期望值；下方零扫描校验保证确实扫到了文件
 
     # 排版：所有调用点必须显式传 locale
     expectations = (
@@ -221,17 +269,60 @@ def main() -> int:
     city = strip_comments(read(CITY))
     scanned += 1
     for token in ("setUiLanguage(", "subscribeUiLanguage(", "hallOverview?.refresh()",
-                  "screenPages()", "page.refresh()"):
+                  "relabelScreenPages()", "refreshScreenPages()"):
         if token not in city:
             errors.append(f"[city] 语言切换刷新链路缺少 {token}")
+    # 页清单必须由 screenpage 自注册维护：city 里再出现逐页变量数组就是回退
+    if re.search(r"const screenPages\s*=\s*\(\)", city):
+        errors.append("[city] 仍在手写屏风页清单，应使用自注册的 relabel/refreshScreenPages")
+
+    # 屏风页自注册
+    sp = strip_comments(read(SCREENPAGE))
+    scanned += 1
+    for token in ("const LIVE_PAGES", "LIVE_PAGES.add(handle)", "LIVE_PAGES.delete(handle)",
+                  "export function relabelScreenPages",
+                  "export async function refreshScreenPages"):
+        if token not in sp:
+            errors.append(f"[screenpage] 自注册机制缺少 {token}")
+
+    # 渲染层文案出口必须过 t()/tf()
+    scanned += 1
+    render_tokens = (
+        "t(spec.title)",
+        "t(column.label)",
+        "t(field.label)",
+        "t(item.label)",
+        "t(spec.searchPlaceholder)",
+        "tf('共 {total} 条 · 第 {page}/{pages} 页'",
+    )
+    for token in render_tokens:
+        if token not in sp:
+            errors.append(f"[screenpage] 渲染层文案未过 t()/tf(): {token}")
+
+    # 词条覆盖：数据区中文必须都有英文，且译文不含中文
+    literals = data_literals()
+    entries = term_entries()
+    scanned += 1
+    if not literals or not entries:
+        errors.append(f"[terms] 词条扫描为空（data={len(literals)}, terms={len(entries)}），门禁失效")
+    else:
+        missing = [item for item in literals if item not in entries]
+        for item in missing[:20]:
+            errors.append(f"[terms] 数据文案缺英文词条: {item}")
+        chinese_en = [
+            key for key in literals
+            if key in entries and CJK.search(entries[key])
+        ]
+        for key in chinese_en[:10]:
+            errors.append(f"[terms] 英文译文仍含中文: {key} -> {entries[key]}")
 
     if errors:
         print(f"[FAIL] 蓝鲸城语言设施扫描 {scanned} 项，问题 {len(errors)} 处：")
         for item in errors[:30]:
             print("  " + item)
         return 1
-    print(f"[PASS] 蓝鲸城语言设施扫描 {scanned} 项：共享偏好、请求语言头、"
-          f"排版 locale、切换刷新链路齐备")
+    print(f"[PASS] 蓝鲸城语言设施扫描 {scanned} 项：统一请求出口、排版 locale、"
+          f"自注册页表、切换刷新链路、{len(literals)} 条数据文案词条齐备")
     return 0
 
 

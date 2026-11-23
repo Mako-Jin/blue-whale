@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import { worldGet } from './worldApi';
+
 /**
  * 舆图司（S7/T7.6）的地面舆图：把库里的围栏真的画到殿前的地面上。
  *
@@ -142,39 +144,26 @@ export async function fetchFenceShapes(options: {
     return { ok: false, status: 403, fences: [], total: 0, error: '无此殿凭据' };
   }
   const size = options.size ?? 100;
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), options.timeoutMillis ?? 6000);
-  try {
-    const response = await fetch(`${options.listPath}?page=1&size=${size}`, {
-      method: 'GET',
-      headers: { Authorization: `Bearer ${options.token}`, Accept: 'application/json' },
-      credentials: 'omit',
-      signal: controller.signal,
-    });
-    if (response.status === 401 || response.status === 403) {
-      return { ok: false, status: response.status, fences: [], total: 0, error: '无此殿凭据' };
-    }
-    if (!response.ok) {
-      return { ok: false, status: response.status, fences: [], total: 0, error: `HTTP ${response.status}` };
-    }
-    const payload: unknown = await response.json();
-    const body = (payload ?? {}) as { code?: number; message?: string; data?: unknown };
-    if (typeof body.code === 'number' && body.code !== 0) {
-      return { ok: false, status: 200, fences: [], total: 0, error: String(body.message ?? '业务拒绝') };
-    }
-    const page = (body.data ?? {}) as { records?: unknown; total?: unknown };
-    const records = Array.isArray(page.records) ? page.records : Array.isArray(body.data) ? body.data : [];
-    const fences = (records as unknown[]).map(normalizeFence).filter((item): item is MapFenceShape => item !== null);
-    const total = typeof page.total === 'number' ? page.total : fences.length;
-    return { ok: true, status: 200, fences, total, error: '' };
-  } catch (error) {
-    const reason = controller.signal.aborted
-      ? '问询超时'
-      : (error instanceof Error && error.message ? error.message : '未接通').slice(0, 28);
-    return { ok: false, status: 0, fences: [], total: 0, error: reason };
-  } finally {
-    window.clearTimeout(timer);
+  const result = await worldGet(options.listPath, {
+    token: options.token,
+    timeoutMillis: options.timeoutMillis,
+    // page/size 是舆图司自己的分页参数名，不是平台统一的 current/size
+    query: { page: 1, size },
+  });
+  if (!result.ok) {
+    return { ok: false, status: result.status, fences: [], total: 0, error: result.message };
   }
+  const page = (result.data ?? {}) as { records?: unknown; total?: unknown };
+  const records = Array.isArray(page.records)
+    ? page.records
+    : Array.isArray(result.data)
+      ? result.data
+      : [];
+  const fences = (records as unknown[])
+    .map(normalizeFence)
+    .filter((item): item is MapFenceShape => item !== null);
+  const total = typeof page.total === 'number' ? page.total : fences.length;
+  return { ok: true, status: 200, fences, total, error: '' };
 }
 
 /**
