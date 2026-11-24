@@ -4,6 +4,7 @@
 // 所有请求走相对路径（如 `/music/v1/public/song/page`），由基座 / Nginx 经网关 8080 代理。
 
 import { ApiError, createHttpClient, type HttpOptions } from '@bluewhale/http';
+import { tt } from '../i18n/t';
 
 /** 基座用户缓存 key */
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
@@ -96,11 +97,11 @@ export async function upload<T>(url: string, data: FormData): Promise<T> {
   if (!response.ok) {
     throw new ApiError(
       payload?.code ?? response.status,
-      payload?.message ?? `请求失败（HTTP ${response.status}）`,
+      payload?.message ?? tt('runtime.requestFailed', { status: response.status }),
     );
   }
   if (payload && typeof payload.code === 'number' && payload.code !== 0) {
-    throw new ApiError(payload.code, payload.message ?? '请求失败');
+    throw new ApiError(payload.code, payload.message ?? tt('runtime.requestFailedShort'));
   }
   return payload?.data as T;
 }

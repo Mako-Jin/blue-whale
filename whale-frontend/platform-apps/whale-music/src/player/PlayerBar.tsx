@@ -3,6 +3,7 @@
 
 import { Button, Drawer, Empty, List, Popover, Slider, Space, Typography } from 'antd';
 import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
 import { usePlayer } from './PlayerContext';
 import { locateLyricLine, parseLyric } from './lyrics';
 
@@ -17,6 +18,7 @@ function formatClock(seconds: number): string {
 }
 
 export default function PlayerBar() {
+  const { t } = useI18n();
   const player = usePlayer();
   const [lyricOpen, setLyricOpen] = useState(false);
   const [queueOpen, setQueueOpen] = useState(false);
@@ -34,7 +36,7 @@ export default function PlayerBar() {
       <List
         size="small"
         dataSource={player.queue}
-        locale={{ emptyText: '播放队列为空' }}
+        locale={{ emptyText: t('shell.player.queueEmpty') }}
         renderItem={(item) => (
           <List.Item
             className={
@@ -64,13 +66,13 @@ export default function PlayerBar() {
         </div>
         <Space size={8} className="music-player-controls">
           <Button size="small" onClick={player.prev} disabled={!player.queue.length}>
-            上一首
+            {t('shell.player.prev')}
           </Button>
           <Button size="small" type="primary" onClick={player.toggle}>
-            {player.playing ? '暂停' : '播放'}
+            {player.playing ? t('shell.player.pause') : t('shell.player.play')}
           </Button>
           <Button size="small" onClick={player.next} disabled={!player.queue.length}>
-            下一首
+            {t('shell.player.next')}
           </Button>
         </Space>
         <div className="music-player-progress">
@@ -103,15 +105,15 @@ export default function PlayerBar() {
             onOpenChange={setQueueOpen}
             placement="topRight"
           >
-            <Button size="small">队列（{player.queue.length}）</Button>
+            <Button size="small">{t('shell.player.queue', { count: player.queue.length })}</Button>
           </Popover>
           <Button size="small" onClick={() => setLyricOpen(true)}>
-            歌词
+            {t('shell.player.lyrics')}
           </Button>
         </div>
       </div>
       <Drawer
-        title="歌词"
+        title={t('shell.player.lyrics')}
         placement="right"
         width={360}
         open={lyricOpen}
@@ -119,7 +121,7 @@ export default function PlayerBar() {
         destroyOnClose
       >
         {lines.length === 0 ? (
-          <Empty description="暂无歌词" />
+          <Empty description={t('shell.player.noLyrics')} />
         ) : (
           <div className="music-lyric-lines">
             {lines.map((line, position) => (

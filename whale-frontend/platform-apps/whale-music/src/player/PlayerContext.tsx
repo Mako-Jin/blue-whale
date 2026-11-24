@@ -6,6 +6,7 @@ import { App } from 'antd';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { reportPlayProgress, requestPlayTicket } from '../api/music';
+import { tt } from '../i18n/t';
 
 /** 可播放曲目（用户侧歌曲视图的子集） */
 export interface PlayableTrack {
@@ -140,7 +141,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         }
         loadedTrackRef.current = null;
         setPlaying(false);
-        message.error(error instanceof Error ? error.message : '播放失败，请稍后重试');
+        message.error(error instanceof Error ? error.message : tt('runtime.playFailed'));
       });
     return () => {
       cancelled = true;
@@ -286,7 +287,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 export function usePlayer(): PlayerContextValue {
   const context = useContext(PlayerContext);
   if (!context) {
-    throw new Error('usePlayer 必须在 PlayerProvider 内使用');
+    throw new Error(tt('runtime.playerGuard'));
   }
   return context;
 }

@@ -4,6 +4,8 @@ import { App, Card, Col, Empty, List, Row, Skeleton, Space, Tag, Typography } fr
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getHome, type HomeView, type PlaylistView, type PublicSongView } from '../api/music';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatDuration } from '../utils/musicDisplay';
 import { usePlayer } from '../player/PlayerContext';
 
@@ -28,7 +30,9 @@ function SongBoard({
           size="small"
           dataSource={songs}
           locale={{
-            emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无歌曲" />,
+            emptyText: (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={tt('discover.emptySongs')} />
+            ),
           }}
           renderItem={(song, index) => (
             <List.Item
@@ -46,7 +50,7 @@ function SongBoard({
                   <span>{song.title}</span>
                   {song.subtitle && <span className="music-song-subtitle">{song.subtitle}</span>}
                 </div>
-                {!song.playable && <Tag color="default">不可播</Tag>}
+                {!song.playable && <Tag color="default">{tt('discover.notPlayable')}</Tag>}
               </div>
             </List.Item>
           )}
@@ -58,15 +62,18 @@ function SongBoard({
 
 /** 官方歌单卡片（封面用首字占位，避免额外拉取私有文件） */
 function PlaylistCard({ playlist, onOpen }: { playlist: PlaylistView; onOpen: () => void }) {
+  const { t } = useI18n();
   return (
     <Card hoverable className="music-playlist-card" onClick={onOpen}>
-      <div className="music-playlist-cover">{playlist.title?.slice(0, 1) || '歌'}</div>
+      <div className="music-playlist-cover">
+        {playlist.title?.slice(0, 1) || t('discover.coverFallback')}
+      </div>
       <div className="music-playlist-meta">
         <Typography.Text strong ellipsis>
           {playlist.title}
         </Typography.Text>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {playlist.songCount ?? 0} 首 · 官方歌单
+          {t('discover.playlistMeta', { count: playlist.songCount ?? 0 })}
         </Typography.Text>
       </div>
     </Card>
@@ -74,6 +81,7 @@ function PlaylistCard({ playlist, onOpen }: { playlist: PlaylistView; onOpen: ()
 }
 
 export default function DiscoverPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const player = usePlayer();
@@ -85,9 +93,11 @@ export default function DiscoverPage() {
     setLoading(true);
     getHome()
       .then(setHome)
-      .catch((error) => message.error(error instanceof Error ? error.message : '首页加载失败'))
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.homeLoadFailed')),
+      )
       .finally(() => setLoading(false));
-  }, [message]);
+  }, [message, t]);
 
   const hotSongs = home?.hotSongs ?? [];
   const newSongs = home?.newSongs ?? [];
@@ -98,27 +108,35 @@ export default function DiscoverPage() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <div>
         <Typography.Title level={4} style={{ margin: 0 }}>
-          发现音乐
+          {t('discover.title')}
         </Typography.Title>
-        <Typography.Text type="secondary">
-          热门推荐、最新上架与官方歌单，点击歌曲即可播放
-        </Typography.Text>
+        <Typography.Text type="secondary">{t('discover.subtitle')}</Typography.Text>
       </div>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <SongBoard title="热门歌曲" songs={hotSongs} loading={loading} onPlay={player.play} />
+          <SongBoard
+            title={t('discover.hotSongs')}
+            songs={hotSongs}
+            loading={loading}
+            onPlay={player.play}
+          />
         </Col>
         <Col xs={24} lg={12}>
-          <SongBoard title="新歌上架" songs={newSongs} loading={loading} onPlay={player.play} />
+          <SongBoard
+            title={t('discover.newSongs')}
+            songs={newSongs}
+            loading={loading}
+            onPlay={player.play}
+          />
         </Col>
       </Row>
 
-      <Card title="官方歌单" size="small">
+      <Card title={t('discover.officialPlaylists')} size="small">
         {loading ? (
           <Skeleton active paragraph={{ rows: 3 }} />
         ) : officialPlaylists.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无官方歌单" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('discover.emptyPlaylists')} />
         ) : (
           <Row gutter={[16, 16]}>
             {officialPlaylists.map((playlist) => (
@@ -133,11 +151,11 @@ export default function DiscoverPage() {
         )}
       </Card>
 
-      <Card title="热门标签" size="small">
+      <Card title={t('discover.hotTags')} size="small">
         {loading ? (
           <Skeleton active paragraph={{ rows: 1 }} />
         ) : tags.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无标签" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('discover.emptyTags')} />
         ) : (
           <div className="music-tag-cloud">
             {tags.map((tag) => (

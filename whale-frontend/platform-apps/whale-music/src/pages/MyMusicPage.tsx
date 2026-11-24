@@ -11,12 +11,15 @@ import {
   type PlaylistView,
   type PublicSongView,
 } from '../api/music';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatDuration } from '../utils/musicDisplay';
 import { usePlayer } from '../player/PlayerContext';
 
 const PAGE_SIZE = 20;
 
 export default function MyMusicPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const player = usePlayer();
@@ -37,10 +40,12 @@ export default function MyMusicPage() {
           setLikes(result.records);
           setLikesTotal(Number(result.total));
         })
-        .catch((error) => message.error(error instanceof Error ? error.message : '收藏加载失败'))
+        .catch((error) =>
+          message.error(error instanceof Error ? error.message : t('runtime.likesLoadFailed')),
+        )
         .finally(() => setLoading(false));
     },
-    [message],
+    [message, t],
   );
 
   const loadHistory = useCallback(
@@ -52,11 +57,11 @@ export default function MyMusicPage() {
           setHistoryTotal(Number(result.total));
         })
         .catch((error) =>
-          message.error(error instanceof Error ? error.message : '最近播放加载失败'),
+          message.error(error instanceof Error ? error.message : t('runtime.historyLoadFailed')),
         )
         .finally(() => setLoading(false));
     },
-    [message],
+    [message, t],
   );
 
   const loadPlaylists = useCallback(
@@ -67,10 +72,12 @@ export default function MyMusicPage() {
           setPlaylists(result.records);
           setPlaylistsTotal(Number(result.total));
         })
-        .catch((error) => message.error(error instanceof Error ? error.message : '歌单加载失败'))
+        .catch((error) =>
+          message.error(error instanceof Error ? error.message : t('runtime.playlistLoadFailed')),
+        )
         .finally(() => setLoading(false));
     },
-    [message],
+    [message, t],
   );
 
   useEffect(() => {
@@ -83,7 +90,7 @@ export default function MyMusicPage() {
     <List
       loading={loading}
       dataSource={likes}
-      locale={{ emptyText: <Empty description="还没有收藏歌曲，去曲库逛逛吧" /> }}
+      locale={{ emptyText: <Empty description={t('myMusic.emptyLikes')} /> }}
       pagination={{
         total: likesTotal,
         pageSize: PAGE_SIZE,
@@ -99,16 +106,19 @@ export default function MyMusicPage() {
               disabled={!song.playable}
               onClick={() => player.play(song)}
             >
-              播放
+              {tt('common.play')}
             </Button>,
             <Button key="detail" type="link" onClick={() => navigate(`/song/${song.id}`)}>
-              详情
+              {tt('common.detail')}
             </Button>,
           ]}
         >
           <List.Item.Meta
             title={song.title}
-            description={`时长 ${formatDuration(song.durationMs)} · 播放 ${song.playCount ?? 0} 次`}
+            description={t('myMusic.itemMeta', {
+              duration: formatDuration(song.durationMs),
+              count: song.playCount ?? 0,
+            })}
           />
         </List.Item>
       )}
@@ -119,7 +129,7 @@ export default function MyMusicPage() {
     <List
       loading={loading}
       dataSource={history}
-      locale={{ emptyText: <Empty description="暂无播放记录" /> }}
+      locale={{ emptyText: <Empty description={t('myMusic.emptyHistory')} /> }}
       pagination={{
         total: historyTotal,
         pageSize: PAGE_SIZE,
@@ -130,18 +140,21 @@ export default function MyMusicPage() {
         <List.Item
           actions={[
             <Button key="detail" type="link" onClick={() => navigate(`/song/${item.songId}`)}>
-              详情
+              {tt('common.detail')}
             </Button>,
           ]}
         >
           <List.Item.Meta
             title={
               <Space size={8}>
-                <span>{item.title ?? `歌曲 ${item.songId}`}</span>
-                {!item.playable && <Tag color="red">已下架</Tag>}
+                <span>{item.title ?? t('myMusic.songFallback', { id: item.songId })}</span>
+                {!item.playable && <Tag color="red">{t('myMusic.offline')}</Tag>}
               </Space>
             }
-            description={`播放于 ${item.playedAt ?? '-'} · 进度 ${Math.round((item.progressMs ?? 0) / 1000)}s`}
+            description={t('myMusic.historyMeta', {
+              time: item.playedAt ?? '-',
+              seconds: Math.round((item.progressMs ?? 0) / 1000),
+            })}
           />
         </List.Item>
       )}
@@ -152,7 +165,7 @@ export default function MyMusicPage() {
     <List
       loading={loading}
       dataSource={playlists}
-      locale={{ emptyText: <Empty description="还没有歌单，去歌单页创建一个吧" /> }}
+      locale={{ emptyText: <Empty description={t('myMusic.emptyPlaylists')} /> }}
       pagination={{
         total: playlistsTotal,
         pageSize: PAGE_SIZE,
@@ -163,7 +176,7 @@ export default function MyMusicPage() {
         <List.Item
           actions={[
             <Button key="open" type="link" onClick={() => navigate(`/playlist/${playlist.id}`)}>
-              打开
+              {tt('myMusic.open')}
             </Button>,
           ]}
         >
@@ -171,10 +184,12 @@ export default function MyMusicPage() {
             title={
               <Space size={8}>
                 <span>{playlist.title}</span>
-                {playlist.visibility === 'PRIVATE' && <Tag>私有</Tag>}
+                {playlist.visibility === 'PRIVATE' && (
+                  <Tag>{tt('enum.playlistVisibility.PRIVATE')}</Tag>
+                )}
               </Space>
             }
-            description={`${playlist.songCount ?? 0} 首歌曲`}
+            description={t('myMusic.playlistMeta', { count: playlist.songCount ?? 0 })}
           />
         </List.Item>
       )}
@@ -184,14 +199,26 @@ export default function MyMusicPage() {
   return (
     <Card>
       <Typography.Title level={4} style={{ marginTop: 0 }}>
-        我的音乐
+        {t('myMusic.title')}
       </Typography.Title>
       <Tabs
         defaultActiveKey="likes"
         items={[
-          { key: 'likes', label: `我的收藏（${likesTotal}）`, children: likeTab },
-          { key: 'history', label: `最近播放（${historyTotal}）`, children: historyTab },
-          { key: 'playlists', label: `我的歌单（${playlistsTotal}）`, children: playlistTab },
+          {
+            key: 'likes',
+            label: t('myMusic.tab.likes', { count: likesTotal }),
+            children: likeTab,
+          },
+          {
+            key: 'history',
+            label: t('myMusic.tab.history', { count: historyTotal }),
+            children: historyTab,
+          },
+          {
+            key: 'playlists',
+            label: t('myMusic.tab.playlists', { count: playlistsTotal }),
+            children: playlistTab,
+          },
         ]}
       />
     </Card>

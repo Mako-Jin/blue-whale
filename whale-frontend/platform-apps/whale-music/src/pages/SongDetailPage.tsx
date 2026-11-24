@@ -13,11 +13,13 @@ import {
   type ArtistView,
   type PublicSongView,
 } from '../api/music';
+import { useI18n } from '../i18n';
 import { formatDuration, renderTags, renderVisibility } from '../utils/musicDisplay';
 import { usePlayer } from '../player/PlayerContext';
 import CommentSection from '../components/CommentSection';
 
 export default function SongDetailPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const params = useParams<{ id: string }>();
@@ -41,7 +43,7 @@ export default function SongDetailPage() {
       .then(setSong)
       .catch((error) => {
         setNotFound(true);
-        message.error(error instanceof Error ? error.message : '歌曲不存在或不可见');
+        message.error(error instanceof Error ? error.message : t('runtime.songLoadFailed'));
       })
       .finally(() => setLoading(false));
     pageArtists({ current: 1, size: 200 })
@@ -50,7 +52,7 @@ export default function SongDetailPage() {
     pageAlbums({ current: 1, size: 200 })
       .then((result) => setAlbums(result.records))
       .catch(() => setAlbums([]));
-  }, [message, params.id]);
+  }, [message, params.id, t]);
 
   if (loading) {
     return (
@@ -64,11 +66,11 @@ export default function SongDetailPage() {
     return (
       <Result
         status="404"
-        title="歌曲不存在或不可见"
-        subTitle="自听作品仅上传者本人可见，已下架或版权下架的作品不可访问"
+        title={t('song.notFoundTitle')}
+        subTitle={t('song.notFoundSub')}
         extra={
           <Button type="primary" onClick={() => navigate('/library')}>
-            返回曲库
+            {t('song.backToLibrary')}
           </Button>
         }
       />
@@ -93,20 +95,22 @@ export default function SongDetailPage() {
           extra={
             <Space>
               <Button type="primary" disabled={!song.playable} onClick={() => player.play(song)}>
-                播放
+                {t('common.play')}
               </Button>
               <Button
                 onClick={() => {
                   likeSong(song.id)
-                    .then(() => message.success('已加入我的收藏'))
+                    .then(() => message.success(t('runtime.liked')))
                     .catch((error) =>
-                      message.error(error instanceof Error ? error.message : '收藏失败'),
+                      message.error(
+                        error instanceof Error ? error.message : t('runtime.likeFailed'),
+                      ),
                     );
                 }}
               >
-                收藏
+                {t('song.like')}
               </Button>
-              <Button onClick={() => navigate('/library')}>返回曲库</Button>
+              <Button onClick={() => navigate('/library')}>{t('song.backToLibrary')}</Button>
             </Space>
           }
         >
@@ -115,21 +119,33 @@ export default function SongDetailPage() {
             column={2}
             bordered
             items={[
-              { key: 'artist', label: '歌手', children: artistName },
-              { key: 'album', label: '专辑', children: albumTitle },
-              { key: 'duration', label: '时长', children: formatDuration(song.durationMs) },
-              { key: 'language', label: '语言', children: song.language ?? '-' },
-              { key: 'visibility', label: '可见性', children: renderVisibility(song.visibility) },
-              { key: 'playable', label: '可播放', children: song.playable ? '是' : '否' },
-              { key: 'playCount', label: '播放次数', children: song.playCount ?? 0 },
-              { key: 'likeCount', label: '收藏数', children: song.likeCount ?? 0 },
-              { key: 'commentCount', label: '评论数', children: song.commentCount ?? 0 },
+              { key: 'artist', label: t('common.artist'), children: artistName },
+              { key: 'album', label: t('common.album'), children: albumTitle },
+              { key: 'duration', label: t('common.duration'), children: formatDuration(song.durationMs) },
+              { key: 'language', label: t('common.language'), children: song.language ?? '-' },
+              {
+                key: 'visibility',
+                label: t('common.visibility'),
+                children: renderVisibility(song.visibility),
+              },
+              {
+                key: 'playable',
+                label: t('song.field.playable'),
+                children: song.playable ? t('common.yes') : t('common.no'),
+              },
+              { key: 'playCount', label: t('common.playCount'), children: song.playCount ?? 0 },
+              { key: 'likeCount', label: t('song.field.likeCount'), children: song.likeCount ?? 0 },
+              {
+                key: 'commentCount',
+                label: t('song.field.commentCount'),
+                children: song.commentCount ?? 0,
+              },
               {
                 key: 'publishedAt',
-                label: '上架时间',
+                label: t('common.publishedAt'),
                 children: song.publishedAt ?? '-',
               },
-              { key: 'tags', label: '标签', children: renderTags(song.tags), span: 2 },
+              { key: 'tags', label: t('common.tags'), children: renderTags(song.tags), span: 2 },
             ]}
           />
         </Card>

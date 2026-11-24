@@ -4,6 +4,7 @@
 import { App, Button, Card, Empty, Input, List, Pagination, Space, Spin, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { pageComments, submitComment, type CommentView } from '../api/music';
+import { useI18n } from '../i18n';
 
 const PAGE_SIZE = 10;
 const MAX_CONTENT_LENGTH = 500;
@@ -18,6 +19,7 @@ interface EditorState {
 }
 
 export default function CommentSection({ songId }: CommentSectionProps) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [comments, setComments] = useState<CommentView[]>([]);
   const [total, setTotal] = useState(0);
@@ -36,10 +38,12 @@ export default function CommentSection({ songId }: CommentSectionProps) {
           setTotal(Number(result.total));
           setCurrent(page);
         })
-        .catch((error) => message.error(error instanceof Error ? error.message : '评论加载失败'))
+        .catch((error) =>
+          message.error(error instanceof Error ? error.message : t('runtime.commentLoadFailed')),
+        )
         .finally(() => setLoading(false));
     },
-    [message, songId],
+    [message, songId, t],
   );
 
   useEffect(() => {
@@ -49,21 +53,23 @@ export default function CommentSection({ songId }: CommentSectionProps) {
   const doSubmit = (text: string, parentId: number, onSuccess: () => void) => {
     const trimmed = text.trim();
     if (!trimmed) {
-      message.warning('评论内容不能为空');
+      message.warning(t('runtime.commentEmpty'));
       return;
     }
     if (trimmed.length > MAX_CONTENT_LENGTH) {
-      message.warning('评论不能超过 500 个字符');
+      message.warning(t('runtime.commentTooLong'));
       return;
     }
     setSubmitting(true);
     submitComment(songId, trimmed, parentId)
       .then(() => {
-        message.success('评论已发表');
+        message.success(t('runtime.commentSubmitted'));
         onSuccess();
         load(1);
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : '评论发表失败'))
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.commentSubmitFailed')),
+      )
       .finally(() => setSubmitting(false));
   };
 
@@ -92,10 +98,10 @@ export default function CommentSection({ songId }: CommentSectionProps) {
                 })
               }
             >
-              发表
+              {t('comment.publish')}
             </Button>
             <Button size="small" onClick={onClose}>
-              取消
+              {t('common.cancel')}
             </Button>
           </Space>
         </Space>
@@ -108,7 +114,9 @@ export default function CommentSection({ songId }: CommentSectionProps) {
     <div className={isReply ? 'music-comment music-comment-reply' : 'music-comment'}>
       <Space direction="vertical" size={4} style={{ width: '100%' }}>
         <Space size={8}>
-          <Typography.Text strong>用户 {comment.userId}</Typography.Text>
+          <Typography.Text strong>
+            {t('comment.author', { userId: comment.userId })}
+          </Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {comment.createTime ?? ''}
           </Typography.Text>
@@ -122,10 +130,13 @@ export default function CommentSection({ songId }: CommentSectionProps) {
             size="small"
             style={{ padding: 0 }}
             onClick={() =>
-              setEditor({ parentId: comment.id, placeholder: `回复 用户 ${comment.userId}` })
+              setEditor({
+                parentId: comment.id,
+                placeholder: t('comment.replyPlaceholder', { userId: comment.userId }),
+              })
             }
           >
-            回复
+            {t('comment.reply')}
           </Button>
         )}
         {editor?.parentId === comment.id && renderEditor(editor, () => setEditor(null))}
@@ -141,14 +152,14 @@ export default function CommentSection({ songId }: CommentSectionProps) {
   );
 
   return (
-    <Card title={`评论（${total}）`}>
+    <Card title={t('comment.title', { count: total })}>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
           <Input.TextArea
             rows={3}
             maxLength={MAX_CONTENT_LENGTH}
             showCount
-            placeholder="写下你的评论（纯文本，≤500 字）"
+            placeholder={t('comment.placeholder')}
             value={content}
             onChange={(event) => setContent(event.target.value)}
           />
@@ -157,7 +168,7 @@ export default function CommentSection({ songId }: CommentSectionProps) {
             loading={submitting}
             onClick={() => doSubmit(content, 0, () => setContent(''))}
           >
-            发表评论
+            {t('comment.submit')}
           </Button>
         </Space>
         {loading ? (
@@ -165,7 +176,7 @@ export default function CommentSection({ songId }: CommentSectionProps) {
             <Spin />
           </div>
         ) : comments.length === 0 ? (
-          <Empty description="暂无评论，来抢沙发" />
+          <Empty description={t('comment.empty')} />
         ) : (
           <>
             <List

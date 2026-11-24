@@ -32,6 +32,13 @@ import {
   type SongVisibility,
   type TagView,
 } from '../api/music';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import {
+  LANGUAGE_OPTIONS,
+  SONG_VISIBILITY_EDIT_OPTIONS,
+  SONG_VISIBILITY_OPTIONS,
+} from '../utils/enumOptions';
 import {
   formatDuration,
   renderCopyrightState,
@@ -39,18 +46,6 @@ import {
   renderTags,
   renderVisibility,
 } from '../utils/musicDisplay';
-
-const LANGUAGE_OPTIONS = [
-  { value: 'ZH', label: '中文' },
-  { value: 'EN', label: '英文' },
-  { value: 'JA', label: '日文' },
-  { value: 'OTHER', label: '其他' },
-];
-
-const VISIBILITY_OPTIONS = [
-  { value: 'PUBLIC', label: '公开' },
-  { value: 'PRIVATE', label: '自听' },
-];
 
 interface EditFormValues {
   title: string;
@@ -64,6 +59,7 @@ interface EditFormValues {
 }
 
 export default function MySongsPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const tableRef = useRef<ProTableRef>(null);
@@ -86,14 +82,20 @@ export default function MySongsPage() {
   useEffect(() => {
     pageArtists({ current: 1, size: 200 })
       .then((result) => setArtists(result.records))
-      .catch((error) => message.error(error instanceof Error ? error.message : '歌手加载失败'));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.artistsLoadFailed')),
+      );
     pageAlbums({ current: 1, size: 200 })
       .then((result) => setAlbums(result.records))
-      .catch((error) => message.error(error instanceof Error ? error.message : '专辑加载失败'));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.albumsLoadFailed')),
+      );
     listTags()
       .then(setTags)
-      .catch((error) => message.error(error instanceof Error ? error.message : '标签加载失败'));
-  }, [message]);
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.tagsLoadFailed')),
+      );
+  }, [message, t]);
 
   const artistName = (artistId?: number) =>
     artists.find((item) => item.id === artistId)?.name ?? '-';
@@ -108,7 +110,7 @@ export default function MySongsPage() {
       return;
     }
     if (!editing.audioFileId) {
-      message.error('该作品缺少音频文件标识，无法编辑，请联系管理员');
+      message.error(t('runtime.audioFileMissing'));
       return;
     }
     try {
@@ -125,11 +127,11 @@ export default function MySongsPage() {
         coverFileId: editing.coverFileId,
         durationMs: editing.durationMs,
       });
-      message.success('作品已更新');
+      message.success(t('runtime.songUpdated'));
       setEditOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '更新失败');
+      message.error(error instanceof Error ? error.message : t('runtime.updateFailed'));
       throw error;
     }
   };
@@ -137,10 +139,10 @@ export default function MySongsPage() {
   const handleDelete = async (row: SongView) => {
     try {
       await deleteMySong(row.id);
-      message.success('作品已删除');
+      message.success(t('runtime.songDeleted'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : t('runtime.deleteFailed'));
     }
   };
 
@@ -155,18 +157,18 @@ export default function MySongsPage() {
     }
     const reason = appealReason.trim();
     if (!reason) {
-      message.warning('请填写申诉理由');
+      message.warning(t('runtime.appealRequired'));
       return;
     }
     setAppealSubmitting(true);
     try {
       await submitAppeal(appealTarget.id, reason);
-      message.success('申诉已提交，等待运营复核（复核通过后需运营重新上架方可播放）');
+      message.success(t('runtime.appealSubmitted'));
       setAppealTarget(null);
       setAppealReason('');
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '申诉提交失败');
+      message.error(error instanceof Error ? error.message : t('runtime.appealFailed'));
     } finally {
       setAppealSubmitting(false);
     }
@@ -174,7 +176,7 @@ export default function MySongsPage() {
 
   const columns: TableProps<SongView>['columns'] = [
     {
-      title: '歌曲',
+      title: t('common.song'),
       dataIndex: 'title',
       render: (value: string, row) => (
         <div className="music-song-title">
@@ -184,71 +186,73 @@ export default function MySongsPage() {
       ),
     },
     {
-      title: '歌手',
+      title: t('common.artist'),
       dataIndex: 'artistId',
       width: 140,
       render: (value: number | undefined) => artistName(value),
     },
     {
-      title: '可见性',
+      title: t('common.visibility'),
       dataIndex: 'visibility',
       width: 90,
       render: (value: SongVisibility | undefined) => renderVisibility(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'publishState',
       width: 100,
       render: (value: SongView['publishState']) => renderPublishState(value),
     },
     {
-      title: '版权',
+      title: t('mine.colCopyright'),
       dataIndex: 'copyrightState',
       width: 110,
       render: (value: SongView['copyrightState'], row) =>
         row.takedownReason ? (
-          <Tooltip title={`下架原因：${row.takedownReason}`}>{renderCopyrightState(value)}</Tooltip>
+          <Tooltip title={t('mine.takedownReason', { reason: row.takedownReason })}>
+            {renderCopyrightState(value)}
+          </Tooltip>
         ) : (
           renderCopyrightState(value)
         ),
     },
     {
-      title: '时长',
+      title: t('common.duration'),
       dataIndex: 'durationMs',
       width: 90,
       render: (value: number | undefined) => formatDuration(value),
     },
     {
-      title: '播放',
+      title: t('common.playCount'),
       dataIndex: 'playCount',
       width: 80,
       render: (value: number | undefined) => value ?? 0,
     },
     {
-      title: '标签',
+      title: t('common.tags'),
       dataIndex: 'tags',
       render: (value: TagView[] | undefined) => renderTags(value),
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 200,
       render: (_, row) => (
         <Space size={4}>
           {row.publishState === 'PUBLISHED' && row.visibility === 'PUBLIC' && (
-            <a onClick={() => navigate(`/song/${row.id}`)}>查看详情</a>
+            <a onClick={() => navigate(`/song/${row.id}`)}>{t('common.viewDetail')}</a>
           )}
           {row.copyrightState === 'TAKEDOWN' && (
             <Button type="link" size="small" onClick={() => openAppeal(row)}>
-              申诉
+              {t('mine.appeal')}
             </Button>
           )}
           <Button type="link" size="small" onClick={() => openEdit(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
-          <Popconfirm title="确认删除该作品？" onConfirm={() => void handleDelete(row)}>
+          <Popconfirm title={t('mine.confirmDelete')} onConfirm={() => void handleDelete(row)}>
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -270,31 +274,36 @@ export default function MySongsPage() {
       <ProTable<SongView, SongQuery>
         ref={tableRef}
         rowKey="id"
-        title="我的作品"
+        title={t('mine.title')}
         columns={columns}
         request={async (params) => {
           const result = await pageMySongs(params);
           return result;
         }}
         params={{ keyword, visibility }}
-        onError={(error) => message.error(error instanceof Error ? error.message : '作品加载失败')}
+        onError={(error) =>
+          message.error(error instanceof Error ? error.message : t('runtime.songLoadFailed'))
+        }
         search={
           <SearchForm
             items={[
               {
                 name: 'keyword',
-                label: '关键词',
-                element: <Input allowClear placeholder="歌曲标题 / 副标题" />,
+                label: t('common.keyword'),
+                element: <Input allowClear placeholder={t('library.keywordPlaceholder')} />,
               },
               {
                 name: 'visibility',
-                label: '可见性',
+                label: t('common.visibility'),
                 element: (
                   <Select
                     allowClear
-                    placeholder="全部"
+                    placeholder={t('library.tagPlaceholder')}
                     style={{ width: 120 }}
-                    options={VISIBILITY_OPTIONS}
+                    options={SONG_VISIBILITY_OPTIONS.map((item) => ({
+                      value: item.value,
+                      label: t(item.key),
+                    }))}
                   />
                 ),
               },
@@ -311,14 +320,14 @@ export default function MySongsPage() {
         }
         toolbar={
           <Button type="primary" onClick={() => navigate('/upload')}>
-            上传新作品
+            {t('mine.uploadNew')}
           </Button>
         }
       />
 
       <FormModal<EditFormValues>
         open={editOpen}
-        title={editing ? `编辑作品：${editing.title}` : '编辑作品'}
+        title={editing ? t('mine.editTitle', { title: editing.title }) : t('mine.title')}
         form={editForm}
         width={640}
         initialValues={{
@@ -336,40 +345,48 @@ export default function MySongsPage() {
       >
         <Form.Item
           name="title"
-          label="歌曲标题"
-          rules={[{ required: true, message: '请输入歌曲标题' }]}
+          label={t('common.songTitle')}
+          rules={[{ required: true, message: t('upload.titleRequired') }]}
         >
           <Input maxLength={120} showCount />
         </Form.Item>
-        <Form.Item name="subtitle" label="副标题">
+        <Form.Item name="subtitle" label={t('common.subtitle')}>
           <Input maxLength={200} />
         </Form.Item>
-        <Form.Item name="artistId" label="歌手" rules={[{ required: true, message: '请选择歌手' }]}>
+        <Form.Item
+          name="artistId"
+          label={t('common.artist')}
+          rules={[{ required: true, message: t('upload.artistRequired') }]}
+        >
           <Select
             showSearch
             optionFilterProp="label"
             options={artists.map((artist) => ({ value: artist.id, label: artist.name }))}
           />
         </Form.Item>
-        <Form.Item name="albumId" label="专辑">
-          <Select allowClear options={albumOptions} placeholder="可选" />
+        <Form.Item name="albumId" label={t('common.album')}>
+          <Select allowClear options={albumOptions} placeholder={t('common.optional')} />
         </Form.Item>
-        <Form.Item name="language" label="语言">
-          <Select allowClear options={LANGUAGE_OPTIONS} placeholder="可选" />
+        <Form.Item name="language" label={t('common.language')}>
+          <Select
+            allowClear
+            options={LANGUAGE_OPTIONS.map((item) => ({ value: item.value, label: t(item.key) }))}
+            placeholder={t('common.optional')}
+          />
         </Form.Item>
         <Form.Item
           name="visibility"
-          label="可见性"
-          rules={[{ required: true, message: '请选择可见性' }]}
+          label={t('common.visibility')}
+          rules={[{ required: true, message: t('upload.visibilityRequired') }]}
         >
           <Select
-            options={[
-              { value: 'PUBLIC', label: '公开（租户内可见）' },
-              { value: 'PRIVATE', label: '仅自听（仅本人可见）' },
-            ]}
+            options={SONG_VISIBILITY_EDIT_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.key),
+            }))}
           />
         </Form.Item>
-        <Form.Item name="tagIds" label="标签">
+        <Form.Item name="tagIds" label={t('common.tags')}>
           <Select
             mode="multiple"
             allowClear
@@ -377,19 +394,21 @@ export default function MySongsPage() {
             options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
           />
         </Form.Item>
-        <Form.Item name="lyricText" label="歌词（纯文本）">
+        <Form.Item name="lyricText" label={t('upload.lyricLabel')}>
           <Input.TextArea rows={4} maxLength={5000} showCount />
         </Form.Item>
         {editing?.visibility === 'PRIVATE' && (
-          <Tag color="orange">自听作品切换为公开后，其他用户方可检索与播放</Tag>
+          <Tag color="orange">{t('mine.privateHint')}</Tag>
         )}
       </FormModal>
 
       <Modal
         open={appealTarget !== null}
-        title={appealTarget ? `版权申诉：${appealTarget.title}` : '版权申诉'}
-        okText="提交申诉"
-        cancelText="取消"
+        title={
+          appealTarget ? t('mine.appealTitle', { title: appealTarget.title }) : t('mine.appeal')
+        }
+        okText={t('mine.appealSubmit')}
+        cancelText={t('common.cancel')}
         confirmLoading={appealSubmitting}
         onOk={() => void handleAppealSubmit()}
         onCancel={() => setAppealTarget(null)}
@@ -397,7 +416,9 @@ export default function MySongsPage() {
       >
         <Space direction="vertical" size={8} style={{ width: '100%' }}>
           {appealTarget?.takedownReason && (
-            <Tag color="red">下架原因：{appealTarget.takedownReason}</Tag>
+            <Tag color="red">
+              {t('mine.takedownReason', { reason: appealTarget.takedownReason })}
+            </Tag>
           )}
           <Input.TextArea
             value={appealReason}
@@ -405,9 +426,9 @@ export default function MySongsPage() {
             rows={5}
             maxLength={500}
             showCount
-            placeholder="请说明版权归属或授权情况，便于运营复核（1~500 字）"
+            placeholder={t('mine.appealPlaceholder')}
           />
-          <Tag color="gold">复核通过仅恢复版权为有效，作品仍保持下架，需运营重新上架后方可播放</Tag>
+          <Tag color="gold">{tt('mine.appealNote')}</Tag>
         </Space>
       </Modal>
     </>

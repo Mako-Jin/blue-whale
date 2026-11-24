@@ -2,7 +2,9 @@
 // 覆盖：无曲目不渲染播放条 / 票据申请与音频加载 / 播放暂停切换 / 队列去重与上下曲边界
 import { App } from 'antd';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { UI_LANG_STORAGE_KEY } from '@bluewhale/whale-auth';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { I18nProvider } from '../i18n';
 import PlayerBar from './PlayerBar';
 import { PlayerProvider, usePlayer, type PlayableTrack } from './PlayerContext';
 import { requestPlayTicket } from '../api/music';
@@ -85,9 +87,11 @@ function PlayerControls() {
 
 function PlayerProbe() {
   return (
-    <PlayerProvider>
-      <PlayerControls />
-    </PlayerProvider>
+    <I18nProvider>
+      <PlayerProvider>
+        <PlayerControls />
+      </PlayerProvider>
+    </I18nProvider>
   );
 }
 
@@ -103,16 +107,20 @@ function renderPlayerBar() {
   }
   return render(
     <App>
-      <PlayerProvider>
-        <Trigger />
-        <PlayerBar />
-      </PlayerProvider>
+      <I18nProvider>
+        <PlayerProvider>
+          <Trigger />
+          <PlayerBar />
+        </PlayerProvider>
+      </I18nProvider>
     </App>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // 本文件断言中文文案：Provider 挂载时按 localStorage 定语言
+  window.localStorage.setItem(UI_LANG_STORAGE_KEY, 'zh-CN');
   MockAudio.instances = [];
   (requestPlayTicket as Mock).mockResolvedValue(ticket);
 });

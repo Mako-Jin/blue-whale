@@ -1,0 +1,46 @@
+// 站内搜索：分组结果与空态。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const searchMessages = defineMessages(
+  {
+    'search.placeholder': '搜索歌曲 / 歌手 / 专辑 / 歌单',
+    'search.tab.all': '全部',
+    'search.tab.song': '歌曲',
+    'search.tab.artist': '歌手',
+    'search.tab.album': '专辑',
+    'search.tab.playlist': '歌单',
+    'search.idle': '输入关键词开始搜索歌曲、歌手、专辑与歌单',
+    'search.noResult': '未找到与「{keyword}」相关的内容',
+    'search.sectionSongs': '歌曲（{count}）',
+    'search.sectionArtists': '歌手（{count}）',
+    'search.sectionAlbums': '专辑（{count}）',
+    'search.sectionPlaylists': '歌单（{count}）',
+    'search.resultTotal': '搜索结果（{count}）',
+    'search.emptySongs': '无歌曲结果',
+    'search.emptyArtists': '无歌手结果',
+    'search.emptyAlbums': '无专辑结果',
+    'search.emptyPlaylists': '无歌单结果',
+    'search.songCount': '{count} 首',
+  },
+  {
+    'search.placeholder': 'Search songs / artists / albums / playlists',
+    'search.tab.all': 'All',
+    'search.tab.song': 'Songs',
+    'search.tab.artist': 'Artists',
+    'search.tab.album': 'Albums',
+    'search.tab.playlist': 'Playlists',
+    'search.idle': 'Enter a keyword to search songs, artists, albums and playlists',
+    'search.noResult': 'Nothing found for "{keyword}"',
+    'search.sectionSongs': 'Songs ({count})',
+    'search.sectionArtists': 'Artists ({count})',
+    'search.sectionAlbums': 'Albums ({count})',
+    'search.sectionPlaylists': 'Playlists ({count})',
+    'search.resultTotal': 'Results ({count})',
+    'search.emptySongs': 'No song matches',
+    'search.emptyArtists': 'No artist matches',
+    'search.emptyAlbums': 'No album matches',
+    'search.emptyPlaylists': 'No playlist matches',
+    'search.songCount': '{count} songs',
+  },
+);

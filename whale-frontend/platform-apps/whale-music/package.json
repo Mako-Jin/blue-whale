@@ -14,6 +14,7 @@
   "dependencies": {
     "@bluewhale/http": "workspace:*",
     "@bluewhale/whale-auth": "workspace:*",
+    "@bluewhale/whale-common-i18n": "workspace:*",
     "@bluewhale/whale-common-theme": "workspace:*",
     "@bluewhale/whale-common-tools": "workspace:*",
     "@bluewhale/whale-log-sdk": "workspace:*",

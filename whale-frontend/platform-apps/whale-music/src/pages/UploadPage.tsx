@@ -36,21 +36,17 @@ import {
   type SongVisibility,
   type TagView,
 } from '../api/music';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { LANGUAGE_OPTIONS } from '../utils/enumOptions';
 
-/** 协议正文（版本由服务端下发，正文随版本在应用内维护） */
-const AGREEMENT_TEXT = [
-  '1. 本人保证所上传的音频、歌词、封面等素材均为本人原创或已取得完整、合法、有效的授权，不存在任何权利争议。',
-  '2. 本人对作品内容独立承担全部法律责任；如发生第三方投诉或权利纠纷，本人负责处理并承担相应后果。',
-  '3. 平台有权对公开作品进行事后复核，对存在权利争议或违规内容的作品立即下架并保留处理记录。',
-  '4. 选择「自听」的作品仅本人可见可播；选择「公开」的作品在租户内可见可播。',
-  '5. 本协议按版本管理，签署记录与版本号、签署时间、客户端信息一并留存，用于权利追溯。',
-].join('\n');
-
-const LANGUAGE_OPTIONS = [
-  { value: 'ZH', label: '中文' },
-  { value: 'EN', label: '英文' },
-  { value: 'JA', label: '日文' },
-  { value: 'OTHER', label: '其他' },
+/** 协议正文（版本由服务端下发，正文随版本在应用内维护）：只存词条键，渲染时现翻 */
+const AGREEMENT_KEYS: MessageKey[] = [
+  'upload.agreement.1',
+  'upload.agreement.2',
+  'upload.agreement.3',
+  'upload.agreement.4',
+  'upload.agreement.5',
 ];
 
 interface UploadFormValues {
@@ -65,6 +61,7 @@ interface UploadFormValues {
 }
 
 export default function UploadPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [form] = Form.useForm<UploadFormValues>();
@@ -98,7 +95,9 @@ export default function UploadPage() {
     }
     getMeta()
       .then(setMeta)
-      .catch((error) => message.error(error instanceof Error ? error.message : '服务信息加载失败'));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.metaLoadFailed')),
+      );
     getCurrentAgreement()
       .then((status) => {
         setAgreement(status);
@@ -106,24 +105,32 @@ export default function UploadPage() {
           setAgreementOpen(true);
         }
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : '协议状态加载失败'));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.agreementLoadFailed')),
+      );
     listTags()
       .then(setTags)
-      .catch((error) => message.error(error instanceof Error ? error.message : '标签加载失败'));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.tagsLoadFailed')),
+      );
     pageArtists({ current: 1, size: 200 })
       .then((result) => setArtists(result.records))
-      .catch((error) => message.error(error instanceof Error ? error.message : '歌手加载失败'));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.artistsLoadFailed')),
+      );
     pageAlbums({ current: 1, size: 200 })
       .then((result) => setAlbums(result.records))
-      .catch((error) => message.error(error instanceof Error ? error.message : '专辑加载失败'));
-  }, [canUpload, message]);
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.albumsLoadFailed')),
+      );
+  }, [canUpload, message, t]);
 
   const handleAccept = async () => {
     if (!agreement) {
       return;
     }
     if (!agreed) {
-      message.warning('请先勾选确认声明');
+      message.warning(t('runtime.agreementCheckRequired'));
       return;
     }
     setAccepting(true);
@@ -131,9 +138,9 @@ export default function UploadPage() {
       const status = await acceptAgreement(agreement.agreementVersion);
       setAgreement(status);
       setAgreementOpen(false);
-      message.success('已签署《版权无争议协议》');
+      message.success(t('runtime.agreementSigned'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '协议签署失败');
+      message.error(error instanceof Error ? error.message : t('runtime.agreementSignFailed'));
     } finally {
       setAccepting(false);
     }
@@ -142,7 +149,7 @@ export default function UploadPage() {
   const handleAudioSelect = async (file: UploadFile | File) => {
     const raw = file instanceof File ? file : (file.originFileObj as File | undefined);
     if (!raw) {
-      message.error('无法读取所选音频文件');
+      message.error(t('runtime.audioReadFailed'));
       return;
     }
     setUploadingAudio(true);
@@ -152,9 +159,9 @@ export default function UploadPage() {
       setAudioFileId(uploaded.id);
       setAudioName(uploaded.originalName ?? raw.name);
       setDurationMs(duration);
-      message.success('音频已上传');
+      message.success(t('runtime.audioUploaded'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '音频上传失败');
+      message.error(error instanceof Error ? error.message : t('runtime.audioUploadFailed'));
     } finally {
       setUploadingAudio(false);
     }
@@ -166,20 +173,22 @@ export default function UploadPage() {
       .then((uploaded) => {
         setCoverFileId(uploaded.id);
         setCoverName(uploaded.originalName ?? file.name);
-        message.success('封面已上传');
+        message.success(t('runtime.coverUploaded'));
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : '封面上传失败'))
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.coverUploadFailed')),
+      )
       .finally(() => setUploadingCover(false));
   };
 
   const handleSubmit = async (values: UploadFormValues) => {
     if (!agreement?.accepted) {
       setAgreementOpen(true);
-      message.warning('请先签署《版权无争议协议》');
+      message.warning(t('runtime.agreementRequired'));
       return;
     }
     if (!audioFileId) {
-      message.warning('请先上传音频文件');
+      message.warning(t('runtime.audioRequired'));
       return;
     }
     setSubmitting(true);
@@ -197,7 +206,7 @@ export default function UploadPage() {
         coverFileId,
         durationMs,
       });
-      message.success('作品已上传并发布');
+      message.success(t('runtime.songPublished'));
       form.resetFields();
       setAudioFileId(undefined);
       setAudioName('');
@@ -207,7 +216,7 @@ export default function UploadPage() {
       setSelectedArtistId(undefined);
       navigate('/mine');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '作品上传失败');
+      message.error(error instanceof Error ? error.message : t('runtime.songUploadFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -217,11 +226,11 @@ export default function UploadPage() {
     return (
       <Result
         status="403"
-        title="暂无上传权限"
-        subTitle="上传作品需要 sys:music:upload 权限，请联系租户管理员开通"
+        title={t('upload.forbiddenTitle')}
+        subTitle={t('upload.forbiddenSub')}
         extra={
           <Button type="primary" onClick={() => navigate('/library')}>
-            返回曲库
+            {t('song.backToLibrary')}
           </Button>
         }
       />
@@ -232,18 +241,20 @@ export default function UploadPage() {
     .filter((album) => (selectedArtistId ? album.artistId === selectedArtistId : true))
     .map((album) => ({ value: album.id, label: album.title }));
 
+  const agreementText = AGREEMENT_KEYS.map((key) => t(key)).join('\n');
+
   return (
     <div className="music-upload-card">
       <Card
-        title="上传作品"
+        title={t('upload.title')}
         extra={
           agreement?.accepted ? (
             <Typography.Text type="secondary">
-              已签署协议 {agreement.agreementVersion}
+              {t('upload.signed', { version: agreement.agreementVersion })}
             </Typography.Text>
           ) : (
             <Button size="small" danger onClick={() => setAgreementOpen(true)}>
-              待签署协议
+              {t('upload.pending')}
             </Button>
           )
         }
@@ -252,19 +263,23 @@ export default function UploadPage() {
           className="music-upload-tip"
           type="warning"
           showIcon
-          message="上传前须签署《版权无争议协议》"
-          description="请确保你对上传内容拥有完整权利；公开作品由运营事后复核，存在权利争议将被下架。"
+          message={t('upload.alertTitle')}
+          description={t('upload.alertDesc')}
         />
         {meta && (
           <Typography.Paragraph type="secondary">
-            当前协议版本 {meta.agreementVersion}；允许格式 {meta.audioFormats?.join(' / ') ?? '-'}；
-            单文件上限{' '}
-            {meta.uploadMaxBytes ? `${Math.round(meta.uploadMaxBytes / 1024 / 1024)} MB` : '-'}
+            {t('upload.meta', {
+              version: meta.agreementVersion ?? '-',
+              formats: meta.audioFormats?.join(' / ') ?? '-',
+              size: meta.uploadMaxBytes
+                ? `${Math.round(meta.uploadMaxBytes / 1024 / 1024)} MB`
+                : '-',
+            })}
           </Typography.Paragraph>
         )}
 
         <Form form={form} layout="vertical" onFinish={(values) => void handleSubmit(values)}>
-          <Form.Item label="音频文件（必填）">
+          <Form.Item label={t('upload.audioLabel')}>
             <Space>
               <Upload
                 showUploadList={false}
@@ -275,19 +290,21 @@ export default function UploadPage() {
                 }}
               >
                 <Button loading={uploadingAudio}>
-                  {audioFileId ? '重新上传音频' : '选择音频文件'}
+                  {audioFileId ? t('upload.audioReselect') : t('upload.audioSelect')}
                 </Button>
               </Upload>
               {audioName && (
                 <Typography.Text>
                   {audioName}
-                  {durationMs ? `（${Math.round(durationMs / 1000)} 秒）` : ''}
+                  {durationMs
+                    ? t('upload.audioDuration', { seconds: Math.round(durationMs / 1000) })
+                    : ''}
                 </Typography.Text>
               )}
             </Space>
           </Form.Item>
 
-          <Form.Item label="封面（可选）">
+          <Form.Item label={t('upload.coverLabel')}>
             <Space>
               <Upload
                 showUploadList={false}
@@ -298,7 +315,7 @@ export default function UploadPage() {
                 }}
               >
                 <Button loading={uploadingCover}>
-                  {coverFileId ? '重新上传封面' : '选择封面图片'}
+                  {coverFileId ? t('upload.coverReselect') : t('upload.coverSelect')}
                 </Button>
               </Upload>
               {coverName && <Typography.Text>{coverName}</Typography.Text>}
@@ -307,76 +324,89 @@ export default function UploadPage() {
 
           <Form.Item
             name="title"
-            label="歌曲标题"
-            rules={[{ required: true, message: '请输入歌曲标题' }]}
+            label={t('common.songTitle')}
+            rules={[{ required: true, message: t('upload.titleRequired') }]}
           >
-            <Input maxLength={120} showCount placeholder="歌曲标题" />
+            <Input maxLength={120} showCount placeholder={t('upload.titlePlaceholder')} />
           </Form.Item>
 
-          <Form.Item name="subtitle" label="副标题">
-            <Input maxLength={200} placeholder="可选，如版本 / 备注" />
+          <Form.Item name="subtitle" label={t('common.subtitle')}>
+            <Input maxLength={200} placeholder={t('upload.subtitlePlaceholder')} />
           </Form.Item>
 
           <Form.Item
             name="artistId"
-            label="歌手"
-            rules={[{ required: true, message: '请选择歌手' }]}
-            extra="若列表中没有对应歌手，请联系租户管理员在运营后台新增"
+            label={t('common.artist')}
+            rules={[{ required: true, message: t('upload.artistRequired') }]}
+            extra={t('upload.artistExtra')}
           >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="选择歌手"
+              placeholder={t('upload.artistPlaceholder')}
               options={artists.map((artist) => ({ value: artist.id, label: artist.name }))}
               onChange={(value: number) => setSelectedArtistId(value)}
             />
           </Form.Item>
 
-          <Form.Item name="albumId" label="专辑（可选）">
+          <Form.Item name="albumId" label={t('upload.albumLabel')}>
             <Select
               allowClear
-              placeholder={selectedArtistId ? '选择该歌手的专辑' : '先选择歌手'}
+              placeholder={
+                selectedArtistId
+                  ? t('upload.albumPlaceholder')
+                  : t('upload.albumPlaceholderFirst')
+              }
               disabled={!selectedArtistId}
               options={albumOptions}
             />
           </Form.Item>
 
-          <Form.Item name="language" label="语言">
-            <Select allowClear placeholder="可选" options={LANGUAGE_OPTIONS} />
+          <Form.Item name="language" label={t('common.language')}>
+            <Select
+              allowClear
+              placeholder={t('common.optional')}
+              options={LANGUAGE_OPTIONS.map((item) => ({ value: item.value, label: t(item.key) }))}
+            />
           </Form.Item>
 
           <Form.Item
             name="visibility"
-            label="可见性"
+            label={t('common.visibility')}
             initialValue="PUBLIC"
-            rules={[{ required: true, message: '请选择可见性' }]}
+            rules={[{ required: true, message: t('upload.visibilityRequired') }]}
           >
             <Radio.Group>
-              <Radio value="PUBLIC">公开（租户内可见可播，运营可复核下架）</Radio>
-              <Radio value="PRIVATE">仅自听（仅本人可见可播）</Radio>
+              <Radio value="PUBLIC">{t('upload.visibilityPublic')}</Radio>
+              <Radio value="PRIVATE">{t('upload.visibilityPrivate')}</Radio>
             </Radio.Group>
           </Form.Item>
 
-          <Form.Item name="tagIds" label="标签">
+          <Form.Item name="tagIds" label={t('common.tags')}>
             <Select
               mode="multiple"
               allowClear
-              placeholder="可选，最多选择 5 个"
+              placeholder={t('upload.tagsPlaceholder')}
               maxCount={5}
               options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
             />
           </Form.Item>
 
-          <Form.Item name="lyricText" label="歌词（纯文本）">
-            <Input.TextArea rows={4} maxLength={5000} showCount placeholder="可选" />
+          <Form.Item name="lyricText" label={t('upload.lyricLabel')}>
+            <Input.TextArea
+              rows={4}
+              maxLength={5000}
+              showCount
+              placeholder={t('common.optional')}
+            />
           </Form.Item>
 
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit" loading={submitting}>
-                上传并发布
+                {t('upload.submit')}
               </Button>
-              <Button onClick={() => navigate('/library')}>取消</Button>
+              <Button onClick={() => navigate('/library')}>{t('common.cancel')}</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -386,23 +416,23 @@ export default function UploadPage() {
         open={agreementOpen}
         title={
           agreement
-            ? `${agreement.agreementTitle}（${agreement.agreementVersion}）`
-            : '版权无争议协议'
+            ? `${agreement.agreementTitle} (${agreement.agreementVersion})`
+            : t('upload.agreementTitle')
         }
-        okText="同意并签署"
-        cancelText="暂不签署"
+        okText={t('upload.agreementOk')}
+        cancelText={t('upload.agreementCancel')}
         confirmLoading={accepting}
         onOk={() => void handleAccept()}
         onCancel={() => setAgreementOpen(false)}
       >
         <Typography.Paragraph type="secondary">
-          未签署当前版本协议前不能上传作品；同一版本重复签署幂等。
+          {t('upload.agreementHint')}
         </Typography.Paragraph>
         <Typography.Paragraph style={{ whiteSpace: 'pre-line', maxHeight: 260, overflow: 'auto' }}>
-          {AGREEMENT_TEXT}
+          {agreementText}
         </Typography.Paragraph>
         <Checkbox checked={agreed} onChange={(event) => setAgreed(event.target.checked)}>
-          我已阅读并同意上述协议，承诺上传内容无版权争议
+          {t('upload.agreementCheck')}
         </Checkbox>
       </Modal>
     </div>

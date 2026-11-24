@@ -3,7 +3,9 @@ import { App } from 'antd';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { UI_LANG_STORAGE_KEY } from '@bluewhale/whale-auth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../i18n';
 import MySongsPage from './MySongsPage';
 import {
   deleteMySong,
@@ -68,15 +70,19 @@ function renderPage(songs: SongView[]) {
   vi.mocked(listTags).mockResolvedValue([]);
   return render(
     <App>
-      <MemoryRouter>
-        <MySongsPage />
-      </MemoryRouter>
+      <I18nProvider>
+        <MemoryRouter>
+          <MySongsPage />
+        </MemoryRouter>
+      </I18nProvider>
     </App>,
   );
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // 本文件断言中文文案：Provider 挂载时按 localStorage 定语言
+  window.localStorage.setItem(UI_LANG_STORAGE_KEY, 'zh-CN');
 });
 
 describe('MySongsPage 我的作品页', () => {

@@ -1,0 +1,51 @@
+// 枚举文案：可见性 / 发布状态 / 版权状态 / 语言 / 歌单类型。
+// 业务代码不要把这些字面量写进模块级常量，只存键，渲染时现翻。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const enumMessages = defineMessages(
+  {
+    'enum.songVisibility.PUBLIC': '公开',
+    'enum.songVisibility.PRIVATE': '自听',
+    'enum.playlistVisibility.PUBLIC': '公开',
+    'enum.playlistVisibility.PRIVATE': '私有',
+    'enum.playlistVisibilityLong.PUBLIC': '公开（所有人可见）',
+    'enum.playlistVisibilityLong.PRIVATE': '私有（仅自己可见）',
+    'enum.publish.DRAFT': '草稿',
+    'enum.publish.PUBLISHED': '已上架',
+    'enum.publish.OFFLINE': '已下架',
+    'enum.copyright.DECLARED': '已声明',
+    'enum.copyright.VALID': '有效',
+    'enum.copyright.TAKEDOWN': '版权下架',
+    'enum.language.ZH': '中文',
+    'enum.language.EN': '英文',
+    'enum.language.JA': '日文',
+    'enum.language.OTHER': '其他',
+    'enum.playlistType.OFFICIAL': '官方',
+    'enum.playlistType.USER': '用户',
+    'enum.playlistTypeLong.OFFICIAL': '官方歌单',
+    'enum.playlistTypeLong.USER': '用户歌单',
+  },
+  {
+    'enum.songVisibility.PUBLIC': 'Public',
+    'enum.songVisibility.PRIVATE': 'Self-listen only',
+    'enum.playlistVisibility.PUBLIC': 'Public',
+    'enum.playlistVisibility.PRIVATE': 'Private',
+    'enum.playlistVisibilityLong.PUBLIC': 'Public (visible to everyone)',
+    'enum.playlistVisibilityLong.PRIVATE': 'Private (visible to me only)',
+    'enum.publish.DRAFT': 'Draft',
+    'enum.publish.PUBLISHED': 'Published',
+    'enum.publish.OFFLINE': 'Offline',
+    'enum.copyright.DECLARED': 'Declared',
+    'enum.copyright.VALID': 'Valid',
+    'enum.copyright.TAKEDOWN': 'Copyright takedown',
+    'enum.language.ZH': 'Chinese',
+    'enum.language.EN': 'English',
+    'enum.language.JA': 'Japanese',
+    'enum.language.OTHER': 'Other',
+    'enum.playlistType.OFFICIAL': 'Official',
+    'enum.playlistType.USER': 'User',
+    'enum.playlistTypeLong.OFFICIAL': 'Official playlist',
+    'enum.playlistTypeLong.USER': 'User playlist',
+  },
+);

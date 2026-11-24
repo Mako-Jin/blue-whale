@@ -27,6 +27,9 @@ import {
   type PlaylistView,
   type PlaylistVisibility,
 } from '../api/music';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import { PLAYLIST_VISIBILITY_OPTIONS } from '../utils/enumOptions';
 
 interface PlaylistFormValues {
   title: string;
@@ -34,17 +37,17 @@ interface PlaylistFormValues {
   visibility: PlaylistVisibility;
 }
 
-const VISIBILITY_OPTIONS = [
-  { value: 'PUBLIC', label: '公开（所有人可见）' },
-  { value: 'PRIVATE', label: '私有（仅自己可见）' },
-];
-
-/** 歌单类型标签 */
+/** 歌单类型标签（模块级函数，用 tt() 现读语言） */
 function renderPlaylistType(playlist: PlaylistView) {
-  return playlist.playlistType === 'OFFICIAL' ? <Tag color="blue">官方</Tag> : <Tag>用户</Tag>;
+  return playlist.playlistType === 'OFFICIAL' ? (
+    <Tag color="blue">{tt('enum.playlistType.OFFICIAL')}</Tag>
+  ) : (
+    <Tag>{tt('enum.playlistType.USER')}</Tag>
+  );
 }
 
 export default function PlaylistListPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const tableRef = useRef<ProTableRef>(null);
@@ -83,15 +86,15 @@ export default function PlaylistListPage() {
     try {
       if (editing) {
         await updatePlaylist(editing.id, payload);
-        message.success('歌单已更新');
+        message.success(t('runtime.playlistUpdated'));
       } else {
         await createPlaylist(payload);
-        message.success('歌单已创建');
+        message.success(t('runtime.playlistCreated'));
       }
       setModalOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : t('runtime.playlistSaveFailed'));
       throw error;
     }
   };
@@ -99,10 +102,10 @@ export default function PlaylistListPage() {
   const handleDelete = async (row: PlaylistView) => {
     try {
       await deletePlaylist(row.id);
-      message.success('歌单已删除');
+      message.success(t('runtime.playlistDeleted'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : t('runtime.playlistDeleteFailed'));
     }
   };
 
@@ -110,11 +113,11 @@ export default function PlaylistListPage() {
     return (
       <Result
         status="403"
-        title="暂无歌单权限"
-        subTitle="歌单广场需要 sys:music:playlist:own 权限，请联系租户管理员开通"
+        title={t('playlist.forbiddenTitle')}
+        subTitle={t('playlist.forbiddenSub')}
         extra={
           <Button type="primary" onClick={() => navigate('/discover')}>
-            返回发现
+            {t('playlist.backToDiscover')}
           </Button>
         }
       />
@@ -123,7 +126,7 @@ export default function PlaylistListPage() {
 
   const columns: TableProps<PlaylistView>['columns'] = [
     {
-      title: '歌单',
+      title: t('playlist.colTitle'),
       dataIndex: 'title',
       render: (value: string, row) => (
         <div className="music-song-title">
@@ -133,53 +136,60 @@ export default function PlaylistListPage() {
       ),
     },
     {
-      title: '类型',
+      title: t('playlist.colType'),
       dataIndex: 'playlistType',
       width: 90,
       render: (_, row) => renderPlaylistType(row),
     },
     {
-      title: '可见性',
+      title: t('common.visibility'),
       dataIndex: 'visibility',
       width: 100,
       render: (value: PlaylistVisibility | undefined) =>
-        value === 'PRIVATE' ? <Tag color="orange">私有</Tag> : <Tag color="blue">公开</Tag>,
+        value === 'PRIVATE' ? (
+          <Tag color="orange">{tt('enum.playlistVisibility.PRIVATE')}</Tag>
+        ) : (
+          <Tag color="blue">{tt('enum.playlistVisibility.PUBLIC')}</Tag>
+        ),
     },
     {
-      title: '歌曲数',
+      title: t('playlist.colSongCount'),
       dataIndex: 'songCount',
       width: 90,
       render: (value: number | undefined) => value ?? 0,
     },
     {
-      title: '播放',
+      title: t('common.playCount'),
       dataIndex: 'playCount',
       width: 90,
       render: (value: number | undefined) => value ?? 0,
     },
     {
-      title: '更新时间',
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       width: 180,
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 150,
       render: (_, row) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => navigate(`/playlist/${row.id}`)}>
-            查看
+            {t('playlist.view')}
           </Button>
           {isOwner(row) && (
             <>
               <Button type="link" size="small" onClick={() => openEdit(row)}>
-                编辑
+                {t('common.edit')}
               </Button>
-              <Popconfirm title="确认删除该歌单？" onConfirm={() => void handleDelete(row)}>
+              <Popconfirm
+                title={t('playlist.confirmDelete')}
+                onConfirm={() => void handleDelete(row)}
+              >
                 <Button type="link" size="small" danger>
-                  删除
+                  {t('common.delete')}
                 </Button>
               </Popconfirm>
             </>
@@ -195,29 +205,31 @@ export default function PlaylistListPage() {
         activeKey={mine ? 'mine' : 'all'}
         onChange={(key) => setMine(key === 'mine')}
         items={[
-          { key: 'all', label: '歌单广场' },
-          { key: 'mine', label: '我的歌单' },
+          { key: 'all', label: t('playlist.plaza') },
+          { key: 'mine', label: t('playlist.mine') },
         ]}
       />
 
       <ProTable<PlaylistView, PlaylistQuery>
         ref={tableRef}
         rowKey="id"
-        title={mine ? '我的歌单' : '歌单广场'}
+        title={mine ? t('playlist.mine') : t('playlist.plaza')}
         columns={columns}
         request={async (params) => {
           const result = await pagePlaylists(params);
           return result;
         }}
         params={{ keyword, mine: mine ? true : undefined }}
-        onError={(error) => message.error(error instanceof Error ? error.message : '歌单加载失败')}
+        onError={(error) =>
+          message.error(error instanceof Error ? error.message : t('runtime.playlistLoadFailed'))
+        }
         search={
           <SearchForm
             items={[
               {
                 name: 'keyword',
-                label: '关键词',
-                element: <Input allowClear placeholder="歌单标题 / 简介" />,
+                label: t('common.keyword'),
+                element: <Input allowClear placeholder={t('playlist.keywordPlaceholder')} />,
               },
             ]}
             onSearch={(values) => setKeyword((values.keyword as string) || undefined)}
@@ -226,14 +238,16 @@ export default function PlaylistListPage() {
         }
         toolbar={
           <Button type="primary" onClick={openCreate}>
-            新建歌单
+            {t('playlist.create')}
           </Button>
         }
       />
 
       <FormModal<PlaylistFormValues>
         open={modalOpen}
-        title={editing ? `编辑歌单：${editing.title}` : '新建歌单'}
+        title={
+          editing ? t('playlist.edit', { title: editing.title }) : t('playlist.create')
+        }
         form={form}
         width={560}
         initialValues={{
@@ -246,20 +260,30 @@ export default function PlaylistListPage() {
       >
         <Form.Item
           name="title"
-          label="歌单标题"
-          rules={[{ required: true, message: '请输入歌单标题' }]}
+          label={t('playlist.titleLabel')}
+          rules={[{ required: true, message: t('playlist.titleRequired') }]}
         >
           <Input maxLength={120} showCount />
         </Form.Item>
-        <Form.Item name="description" label="歌单简介">
-          <Input.TextArea rows={3} maxLength={1000} showCount placeholder="可选" />
+        <Form.Item name="description" label={t('playlist.introLabel')}>
+          <Input.TextArea
+            rows={3}
+            maxLength={1000}
+            showCount
+            placeholder={t('common.optional')}
+          />
         </Form.Item>
         <Form.Item
           name="visibility"
-          label="可见性"
-          rules={[{ required: true, message: '请选择可见性' }]}
+          label={t('common.visibility')}
+          rules={[{ required: true, message: t('playlist.visibilityRequired') }]}
         >
-          <Select options={VISIBILITY_OPTIONS} />
+          <Select
+            options={PLAYLIST_VISIBILITY_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.key),
+            }))}
+          />
         </Form.Item>
       </FormModal>
     </>

@@ -2,45 +2,48 @@
 
 import { Layout, Menu, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import PlayerBar from '../player/PlayerBar';
 
 const { Header, Content } = Layout;
 
-/** 导航项 */
-const NAV_ITEMS = [
-  { key: '/discover', label: '发现' },
-  { key: '/library', label: '曲库' },
-  { key: '/playlist', label: '歌单' },
-  { key: '/search', label: '搜索' },
-  { key: '/upload', label: '上传作品' },
-  { key: '/mine', label: '我的作品' },
-  { key: '/my-music', label: '我的音乐' },
+/** 导航项（只存词条键，渲染时现翻，切语言后菜单跟着变） */
+const NAV_ITEMS: Array<{ key: string; labelKey: MessageKey }> = [
+  { key: '/discover', labelKey: 'shell.nav.discover' },
+  { key: '/library', labelKey: 'shell.nav.library' },
+  { key: '/playlist', labelKey: 'shell.nav.playlist' },
+  { key: '/search', labelKey: 'shell.nav.search' },
+  { key: '/upload', labelKey: 'shell.nav.upload' },
+  { key: '/mine', labelKey: 'shell.nav.mine' },
+  { key: '/my-music', labelKey: 'shell.nav.myMusic' },
 ];
 
 /** 当前路由对应的导航项（歌曲详情归入曲库，歌单详情归入歌单） */
 function resolveActiveKey(pathname: string): string {
-  if (pathname.startsWith('/upload')) {
+  if (pathname.includes('/upload')) {
     return '/upload';
   }
-  if (pathname.startsWith('/my-music')) {
+  if (pathname.includes('/my-music')) {
     return '/my-music';
   }
-  if (pathname.startsWith('/mine')) {
+  if (pathname.includes('/mine')) {
     return '/mine';
   }
-  if (pathname.startsWith('/playlist')) {
+  if (pathname.includes('/playlist')) {
     return '/playlist';
   }
-  if (pathname.startsWith('/search')) {
+  if (pathname.includes('/search')) {
     return '/search';
   }
-  if (pathname.startsWith('/discover')) {
+  if (pathname.includes('/discover')) {
     return '/discover';
   }
   return '/library';
 }
 
 export default function MusicLayout() {
+  const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -58,12 +61,12 @@ export default function MusicLayout() {
         }}
       >
         <Typography.Title level={4} style={{ margin: 0, whiteSpace: 'nowrap' }}>
-          音乐中心
+          {t('shell.appTitle')}
         </Typography.Title>
         <Menu
           mode="horizontal"
           selectedKeys={[resolveActiveKey(location.pathname)]}
-          items={NAV_ITEMS}
+          items={NAV_ITEMS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
           onClick={({ key }) => navigate(key)}
           style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
         />

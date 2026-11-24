@@ -24,18 +24,23 @@ import {
   type SearchResultView,
   type SearchType,
 } from '../api/music';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 import { formatDuration } from '../utils/musicDisplay';
 import { usePlayer } from '../player/PlayerContext';
 
-const TYPE_TABS: { key: SearchType; label: string }[] = [
-  { key: 'ALL', label: '全部' },
-  { key: 'SONG', label: '歌曲' },
-  { key: 'ARTIST', label: '歌手' },
-  { key: 'ALBUM', label: '专辑' },
-  { key: 'PLAYLIST', label: '歌单' },
+/** 搜索分类标签：只存词条键，渲染时现翻 */
+const TYPE_TABS: Array<{ key: SearchType; labelKey: MessageKey }> = [
+  { key: 'ALL', labelKey: 'search.tab.all' },
+  { key: 'SONG', labelKey: 'search.tab.song' },
+  { key: 'ARTIST', labelKey: 'search.tab.artist' },
+  { key: 'ALBUM', labelKey: 'search.tab.album' },
+  { key: 'PLAYLIST', labelKey: 'search.tab.playlist' },
 ];
 
 export default function SearchPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const player = usePlayer();
@@ -58,10 +63,12 @@ export default function SearchPage() {
       setLoading(true);
       searchMusic({ keyword: trimmed, type: searchType })
         .then(setResult)
-        .catch((error) => message.error(error instanceof Error ? error.message : '搜索失败'))
+        .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.searchFailed')),
+      )
         .finally(() => setLoading(false));
     },
-    [message],
+    [message, t],
   );
 
   const renderSongs = (songs: PublicSongView[]) => (
@@ -69,7 +76,9 @@ export default function SearchPage() {
       size="small"
       dataSource={songs}
       locale={{
-        emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无歌曲结果" />,
+        emptyText: (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('search.emptySongs')} />
+        ),
       }}
       renderItem={(song) => (
         <List.Item
@@ -87,7 +96,7 @@ export default function SearchPage() {
                   player.play(song);
                 }}
               >
-                播放
+                {t('common.play')}
               </Button>
             </Space>
           }
@@ -106,7 +115,9 @@ export default function SearchPage() {
       size="small"
       dataSource={artists}
       locale={{
-        emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无歌手结果" />,
+        emptyText: (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('search.emptyArtists')} />
+        ),
       }}
       renderItem={(artist) => (
         <List.Item
@@ -123,7 +134,9 @@ export default function SearchPage() {
       size="small"
       dataSource={albums}
       locale={{
-        emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无专辑结果" />,
+        emptyText: (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('search.emptyAlbums')} />
+        ),
       }}
       renderItem={(album) => (
         <List.Item
@@ -140,7 +153,9 @@ export default function SearchPage() {
       size="small"
       dataSource={playlists}
       locale={{
-        emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="无歌单结果" />,
+        emptyText: (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('search.emptyPlaylists')} />
+        ),
       }}
       renderItem={(playlist) => (
         <List.Item
@@ -148,8 +163,12 @@ export default function SearchPage() {
           onClick={() => navigate(`/playlist/${playlist.id}`)}
           extra={
             <Space size={8}>
-              {playlist.playlistType === 'OFFICIAL' && <Tag color="blue">官方</Tag>}
-              <Typography.Text type="secondary">{playlist.songCount ?? 0} 首</Typography.Text>
+              {playlist.playlistType === 'OFFICIAL' && (
+                <Tag color="blue">{tt('enum.playlistType.OFFICIAL')}</Tag>
+              )}
+              <Typography.Text type="secondary">
+                {t('search.songCount', { count: playlist.songCount ?? 0 })}
+              </Typography.Text>
             </Space>
           }
         >
@@ -169,7 +188,7 @@ export default function SearchPage() {
       return (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description="输入关键词开始搜索歌曲、歌手、专辑与歌单"
+          description={t('search.idle')}
         />
       );
     }
@@ -180,30 +199,33 @@ export default function SearchPage() {
       return (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={`未找到与「${keyword}」相关的内容`}
+          description={t('search.noResult', { keyword })}
         />
       );
     }
     if (type === 'ALL') {
       return (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <Card size="small" title={`歌曲（${result.songTotal}）`}>
+          <Card size="small" title={t('search.sectionSongs', { count: result.songTotal })}>
             {renderSongs(result.songs ?? [])}
           </Card>
-          <Card size="small" title={`歌手（${result.artistTotal}）`}>
+          <Card size="small" title={t('search.sectionArtists', { count: result.artistTotal })}>
             {renderArtists(result.artists ?? [])}
           </Card>
-          <Card size="small" title={`专辑（${result.albumTotal}）`}>
+          <Card size="small" title={t('search.sectionAlbums', { count: result.albumTotal })}>
             {renderAlbums(result.albums ?? [])}
           </Card>
-          <Card size="small" title={`歌单（${result.playlistTotal}）`}>
+          <Card
+            size="small"
+            title={t('search.sectionPlaylists', { count: result.playlistTotal })}
+          >
             {renderPlaylists(result.playlists ?? [])}
           </Card>
         </Space>
       );
     }
     return (
-      <Card size="small" title={`搜索结果（${result.total}）`}>
+      <Card size="small" title={t('search.resultTotal', { count: result.total })}>
         {type === 'SONG' && renderSongs(result.songs ?? [])}
         {type === 'ARTIST' && renderArtists(result.artists ?? [])}
         {type === 'ALBUM' && renderAlbums(result.albums ?? [])}
@@ -218,8 +240,8 @@ export default function SearchPage() {
         <Input.Search
           size="large"
           allowClear
-          enterButton="搜索"
-          placeholder="搜索歌曲 / 歌手 / 专辑 / 歌单"
+          enterButton={t('common.search')}
+          placeholder={t('search.placeholder')}
           value={input}
           onChange={(event) => setInput(event.target.value)}
           onSearch={(value) => runSearch(value, type)}
@@ -233,7 +255,7 @@ export default function SearchPage() {
               runSearch(keyword, next);
             }
           }}
-          items={TYPE_TABS.map((tab) => ({ key: tab.key, label: tab.label }))}
+          items={TYPE_TABS.map((tab) => ({ key: tab.key, label: t(tab.labelKey) }))}
           style={{ marginTop: 8 }}
         />
       </Card>

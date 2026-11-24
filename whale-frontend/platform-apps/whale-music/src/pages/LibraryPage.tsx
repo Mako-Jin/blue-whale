@@ -13,15 +13,19 @@ import {
   type SongQuery,
   type TagView,
 } from '../api/music';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { formatDuration, renderTags } from '../utils/musicDisplay';
 import { usePlayer } from '../player/PlayerContext';
 
-const SORT_OPTIONS = [
-  { value: 'NEW', label: '最新上架' },
-  { value: 'HOT', label: '最热' },
+/** 排序选项：只存词条键，渲染时现翻（模块级中文 label 会冻在首屏语言） */
+const SORT_KEYS: Array<{ value: 'NEW' | 'HOT'; key: MessageKey }> = [
+  { value: 'NEW', key: 'library.sortNew' },
+  { value: 'HOT', key: 'library.sortHot' },
 ];
 
 export default function LibraryPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const tableRef = useRef<ProTableRef>(null);
@@ -36,18 +40,22 @@ export default function LibraryPage() {
   useEffect(() => {
     listTags()
       .then(setTags)
-      .catch((error) => message.error(error instanceof Error ? error.message : '标签加载失败'));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.tagsLoadFailed')),
+      );
     pageArtists({ current: 1, size: 200 })
       .then((result) => setArtists(result.records))
-      .catch((error) => message.error(error instanceof Error ? error.message : '歌手加载失败'));
-  }, [message]);
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.artistsLoadFailed')),
+      );
+  }, [message, t]);
 
   const artistName = (artistId?: number) =>
     artists.find((item) => item.id === artistId)?.name ?? '-';
 
   const columns: TableProps<PublicSongView>['columns'] = [
     {
-      title: '歌曲',
+      title: t('common.song'),
       dataIndex: 'title',
       render: (value: string, row) => (
         <div className="music-song-title">
@@ -57,42 +65,42 @@ export default function LibraryPage() {
       ),
     },
     {
-      title: '歌手',
+      title: t('common.artist'),
       dataIndex: 'artistId',
       width: 160,
       render: (value: number | undefined) => artistName(value),
     },
     {
-      title: '时长',
+      title: t('common.duration'),
       dataIndex: 'durationMs',
       width: 100,
       render: (value: number | undefined) => formatDuration(value),
     },
     {
-      title: '播放',
+      title: t('common.play'),
       dataIndex: 'playCount',
       width: 90,
       render: (value: number | undefined) => value ?? 0,
     },
     {
-      title: '标签',
+      title: t('common.tags'),
       dataIndex: 'tags',
       render: (value: TagView[] | undefined) => renderTags(value),
     },
     {
-      title: '上架时间',
+      title: t('common.publishedAt'),
       dataIndex: 'publishedAt',
       width: 180,
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 140,
       render: (_, row) => (
         <Space size={8}>
-          <a onClick={() => player.play(row)}>播放</a>
-          <a onClick={() => navigate(`/song/${row.id}`)}>详情</a>
+          <a onClick={() => player.play(row)}>{t('common.play')}</a>
+          <a onClick={() => navigate(`/song/${row.id}`)}>{t('common.detail')}</a>
         </Space>
       ),
     },
@@ -102,29 +110,31 @@ export default function LibraryPage() {
     <ProTable<PublicSongView, SongQuery>
       ref={tableRef}
       rowKey="id"
-      title="公开曲库"
+      title={t('library.title')}
       columns={columns}
       request={async (params) => {
         const result = await pagePublicSongs(params);
         return result;
       }}
       params={{ keyword, tagId, sortBy }}
-      onError={(error) => message.error(error instanceof Error ? error.message : '曲库加载失败')}
+      onError={(error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.libraryLoadFailed'))
+      }
       search={
         <SearchForm
           items={[
             {
               name: 'keyword',
-              label: '关键词',
-              element: <Input allowClear placeholder="歌曲标题 / 副标题" />,
+              label: t('common.keyword'),
+              element: <Input allowClear placeholder={t('library.keywordPlaceholder')} />,
             },
             {
               name: 'tagId',
-              label: '标签',
+              label: t('common.tags'),
               element: (
                 <Select
                   allowClear
-                  placeholder="全部"
+                  placeholder={t('library.tagPlaceholder')}
                   style={{ width: 160 }}
                   options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
                 />
@@ -132,8 +142,14 @@ export default function LibraryPage() {
             },
             {
               name: 'sortBy',
-              label: '排序',
-              element: <Select style={{ width: 140 }} options={SORT_OPTIONS} defaultValue="NEW" />,
+              label: t('library.sortLabel'),
+              element: (
+                <Select
+                  style={{ width: 140 }}
+                  options={SORT_KEYS.map((item) => ({ value: item.value, label: t(item.key) }))}
+                  defaultValue="NEW"
+                />
+              ),
             },
           ]}
           onSearch={(values) => {

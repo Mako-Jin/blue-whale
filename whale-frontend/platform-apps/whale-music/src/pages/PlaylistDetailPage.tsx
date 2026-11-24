@@ -31,13 +31,16 @@ import {
   type PlaylistView,
   type PublicSongView,
 } from '../api/music';
-import { formatDuration, renderVisibility } from '../utils/musicDisplay';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import { formatDuration, renderPlaylistVisibility } from '../utils/musicDisplay';
 import { usePlayer } from '../player/PlayerContext';
 
 /** 歌曲选择弹窗每页条数 */
 const PICKER_PAGE_SIZE = 10;
 
 export default function PlaylistDetailPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const params = useParams<{ id: string }>();
@@ -73,11 +76,13 @@ export default function PlaylistDetailPage() {
         })
         .catch((error) => {
           setNotFound(true);
-          message.error(error instanceof Error ? error.message : '歌单不存在或不可见');
+          message.error(
+            error instanceof Error ? error.message : t('runtime.playlistNotFound'),
+          );
         })
         .finally(() => setLoading(false));
     },
-    [message],
+    [message, t],
   );
 
   useEffect(() => {
@@ -102,9 +107,11 @@ export default function PlaylistDetailPage() {
         setPickerSongs(result.records ?? []);
         setPickerTotal(Number(result.total ?? 0));
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : '歌曲加载失败'))
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : t('runtime.songsLoadFailed')),
+      )
       .finally(() => setPickerLoading(false));
-  }, [message, pickerKeyword, pickerOpen, pickerPage]);
+  }, [message, pickerKeyword, pickerOpen, pickerPage, t]);
 
   if (loading) {
     return (
@@ -118,11 +125,11 @@ export default function PlaylistDetailPage() {
     return (
       <Result
         status="404"
-        title="歌单不存在或不可见"
-        subTitle="私有歌单仅所有者可见，官方歌单请从发现页进入"
+        title={t('playlist.detail.notFoundTitle')}
+        subTitle={t('playlist.detail.notFoundSub')}
         extra={
           <Button type="primary" onClick={() => navigate('/playlist')}>
-            返回歌单广场
+            {t('playlist.detail.backToPlaza')}
           </Button>
         }
       />
@@ -152,11 +159,11 @@ export default function PlaylistDetailPage() {
 
   const handleEnqueue = (song: PlaylistSongView) => {
     if (player.queue.some((item) => item.id === song.id)) {
-      message.info('该歌曲已在播放队列中');
+      message.info(t('runtime.alreadyInQueue'));
       return;
     }
     player.enqueue(song);
-    message.success('已加入播放队列');
+    message.success(t('runtime.enqueued'));
   };
 
   const handleMove = (index: number, offset: number) => {
@@ -181,9 +188,9 @@ export default function PlaylistDetailPage() {
       setPlaylist(updated);
       setSongs(updated.songs ?? songs);
       setDirty(false);
-      message.success('排序已保存');
+      message.success(t('runtime.sortSaved'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '排序保存失败');
+      message.error(error instanceof Error ? error.message : t('runtime.sortSaveFailed'));
     } finally {
       setSaving(false);
     }
@@ -192,10 +199,10 @@ export default function PlaylistDetailPage() {
   const handleRemove = async (songId: number) => {
     try {
       await removePlaylistSong(playlist.id, songId);
-      message.success('已移出歌单');
+      message.success(t('runtime.removedFromPlaylist'));
       loadDetail(playlist.id);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '移出失败');
+      message.error(error instanceof Error ? error.message : t('runtime.removeFailed'));
     }
   };
 
@@ -206,9 +213,9 @@ export default function PlaylistDetailPage() {
       setPlaylist(updated);
       setSongs(updated.songs ?? []);
       setDirty(false);
-      message.success('已加入歌单');
+      message.success(t('runtime.addedToPlaylist'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '加入歌单失败');
+      message.error(error instanceof Error ? error.message : t('runtime.addToPlaylistFailed'));
     } finally {
       setAddingId(undefined);
     }
@@ -222,7 +229,7 @@ export default function PlaylistDetailPage() {
       render: (_, __, index) => index + 1,
     },
     {
-      title: '歌曲',
+      title: t('common.song'),
       dataIndex: 'title',
       render: (value: string, row) => (
         <div className="music-song-title">
@@ -232,28 +239,28 @@ export default function PlaylistDetailPage() {
       ),
     },
     {
-      title: '歌手',
+      title: t('common.artist'),
       dataIndex: 'artistId',
       width: 140,
       render: (value: number | undefined) => artistName(value),
     },
     {
-      title: '时长',
+      title: t('common.duration'),
       dataIndex: 'durationMs',
       width: 90,
       render: (value: number | undefined) => formatDuration(value),
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: isOwner ? 260 : 150,
       render: (_, row, index) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => handlePlay(row)}>
-            播放
+            {t('common.play')}
           </Button>
           <Button type="link" size="small" onClick={() => handleEnqueue(row)}>
-            加入队列
+            {t('playlist.detail.addToQueue')}
           </Button>
           {isOwner && (
             <>
@@ -263,7 +270,7 @@ export default function PlaylistDetailPage() {
                 disabled={index === 0}
                 onClick={() => handleMove(index, -1)}
               >
-                上移
+                {t('playlist.detail.moveUp')}
               </Button>
               <Button
                 type="link"
@@ -271,14 +278,14 @@ export default function PlaylistDetailPage() {
                 disabled={index === songs.length - 1}
                 onClick={() => handleMove(index, 1)}
               >
-                下移
+                {t('playlist.detail.moveDown')}
               </Button>
               <Popconfirm
-                title="确认将该歌曲移出歌单？"
+                title={t('playlist.detail.confirmRemove')}
                 onConfirm={() => void handleRemove(row.id)}
               >
                 <Button type="link" size="small" danger>
-                  移出
+                  {t('playlist.detail.remove')}
                 </Button>
               </Popconfirm>
             </>
@@ -290,7 +297,7 @@ export default function PlaylistDetailPage() {
 
   const pickerColumns: TableProps<PublicSongView>['columns'] = [
     {
-      title: '歌曲',
+      title: t('common.song'),
       dataIndex: 'title',
       render: (value: string, row) => (
         <div className="music-song-title">
@@ -300,19 +307,19 @@ export default function PlaylistDetailPage() {
       ),
     },
     {
-      title: '歌手',
+      title: t('common.artist'),
       dataIndex: 'artistId',
       width: 140,
       render: (value: number | undefined) => artistName(value),
     },
     {
-      title: '时长',
+      title: t('common.duration'),
       dataIndex: 'durationMs',
       width: 90,
       render: (value: number | undefined) => formatDuration(value),
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 90,
       render: (_, row) => {
@@ -325,7 +332,7 @@ export default function PlaylistDetailPage() {
             loading={addingId === row.id}
             onClick={() => void handleAdd(row.id)}
           >
-            {added ? '已加入' : '加入'}
+            {added ? t('playlist.detail.added') : t('playlist.detail.add')}
           </Button>
         );
       },
@@ -343,25 +350,27 @@ export default function PlaylistDetailPage() {
                   {playlist.title}
                 </Typography.Title>
                 {playlist.playlistType === 'OFFICIAL' ? (
-                  <Tag color="blue">官方歌单</Tag>
+                  <Tag color="blue">{t('enum.playlistTypeLong.OFFICIAL')}</Tag>
                 ) : (
-                  <Tag>用户歌单</Tag>
+                  <Tag>{t('enum.playlistTypeLong.USER')}</Tag>
                 )}
-                {renderVisibility(playlist.visibility)}
+                {renderPlaylistVisibility(playlist.visibility)}
               </Space>
               <Typography.Text type="secondary">
-                {playlist.description || '暂无简介'}
+                {playlist.description || t('playlist.detail.noIntro')}
               </Typography.Text>
             </Space>
           }
           extra={
             <Space wrap>
               <Button type="primary" onClick={handlePlayAll} disabled={songs.length === 0}>
-                播放全部
+                {t('playlist.detail.playAll')}
               </Button>
               {isOwner && (
                 <>
-                  <Button onClick={() => setPickerOpen(true)}>添加歌曲</Button>
+                  <Button onClick={() => setPickerOpen(true)}>
+                    {t('playlist.detail.addSongs')}
+                  </Button>
                   <Button
                     type="primary"
                     ghost
@@ -369,29 +378,35 @@ export default function PlaylistDetailPage() {
                     disabled={!dirty || songs.length === 0}
                     onClick={() => void handleSaveSort()}
                   >
-                    保存排序
+                    {t('playlist.detail.saveSort')}
                   </Button>
                 </>
               )}
-              <Button onClick={() => navigate('/playlist')}>返回歌单广场</Button>
+              <Button onClick={() => navigate('/playlist')}>
+                {t('playlist.detail.backToPlaza')}
+              </Button>
             </Space>
           }
         >
           <Space size={24} wrap>
             <Typography.Text type="secondary">
-              歌曲数：{playlist.songCount ?? songs.length}
+              {t('playlist.detail.songCount', { count: playlist.songCount ?? songs.length })}
             </Typography.Text>
-            <Typography.Text type="secondary">播放次数：{playlist.playCount ?? 0}</Typography.Text>
             <Typography.Text type="secondary">
-              更新时间：{playlist.updateTime ?? '-'}
+              {t('playlist.detail.playCount', { count: playlist.playCount ?? 0 })}
+            </Typography.Text>
+            <Typography.Text type="secondary">
+              {t('playlist.detail.updateTime', { time: playlist.updateTime ?? '-' })}
             </Typography.Text>
             {!isOwner && playlist.playlistType === 'OFFICIAL' && (
-              <Typography.Text type="secondary">官方歌单只读，由运营维护</Typography.Text>
+              <Typography.Text type="secondary">
+                {t('playlist.detail.officialReadonly')}
+              </Typography.Text>
             )}
           </Space>
         </Card>
 
-        <Card title="歌单曲目" size="small">
+        <Card title={t('playlist.detail.tracks')} size="small">
           <Table<PlaylistSongView>
             rowKey="id"
             size="middle"
@@ -402,7 +417,9 @@ export default function PlaylistDetailPage() {
               emptyText: (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={isOwner ? '歌单暂无歌曲，点击「添加歌曲」' : '歌单暂无歌曲'}
+                  description={
+                    isOwner ? t('playlist.detail.emptyOwn') : t('playlist.detail.empty')
+                  }
                 />
               ),
             }}
@@ -412,15 +429,15 @@ export default function PlaylistDetailPage() {
 
       <Modal
         open={pickerOpen}
-        title="添加歌曲"
+        title={t('playlist.detail.pickerTitle')}
         width={760}
         footer={null}
         onCancel={() => setPickerOpen(false)}
       >
         <Input.Search
           allowClear
-          enterButton="搜索"
-          placeholder="歌曲标题 / 副标题"
+          enterButton={t('common.search')}
+          placeholder={t('library.keywordPlaceholder')}
           value={pickerInput}
           onChange={(event) => setPickerInput(event.target.value)}
           onSearch={(value) => {
@@ -436,7 +453,9 @@ export default function PlaylistDetailPage() {
           columns={pickerColumns}
           dataSource={pickerSongs}
           locale={{
-            emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无歌曲" />,
+            emptyText: (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={tt('discover.emptySongs')} />
+            ),
           }}
           pagination={{
             current: pickerPage,
