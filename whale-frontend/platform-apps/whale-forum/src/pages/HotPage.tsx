@@ -18,6 +18,8 @@ import {
   message,
 } from 'antd';
 import { fetchHot, refreshHot, type HotItem } from '../api/forum';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { hasPermission } from '../api/client';
 
 const { Text } = Typography;
@@ -29,6 +31,7 @@ interface Props {
 }
 
 export default function HotPage({ onOpenThread }: Props) {
+  const { t } = useI18n();
   const [window, setWindow] = useState<HotWindow>('7d');
   const [items, setItems] = useState<HotItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,7 +45,7 @@ export default function HotPage({ onOpenThread }: Props) {
         setItems(data);
         setError(null);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : '加载热榜失败'))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : tt('hot.loadFailed')))
       .finally(() => setLoading(false));
   }, [window]);
 
@@ -54,10 +57,10 @@ export default function HotPage({ onOpenThread }: Props) {
     setRefreshing(true);
     try {
       const rows = await refreshHot();
-      void message.success(`热榜已刷新（${rows} 条）`);
+      void message.success(t('hot.refreshed', { count: rows }));
       load();
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '刷新失败');
+      void message.error(err instanceof Error ? err.message : t('hot.refreshFailed'));
     } finally {
       setRefreshing(false);
     }
@@ -68,30 +71,32 @@ export default function HotPage({ onOpenThread }: Props) {
   return (
     <div className="forum-page">
       <Card
-        title={window === '24h' ? '鲸榜 · 近 24 小时热议' : '鲸榜 · 近 7 日热议'}
+        title={t(window === '24h' ? 'hot.title24h' : 'hot.title7d')}
         extra={
           <Space>
             <Segmented<HotWindow>
               value={window}
               onChange={setWindow}
               options={[
-                { label: '24 小时', value: '24h' },
-                { label: '7 日', value: '7d' },
+                { label: t('hot.window24h'), value: '24h' },
+                { label: t('hot.window7d'), value: '7d' },
               ]}
             />
             {canRefresh ? (
               <Button loading={refreshing} onClick={refresh}>
-                刷新快照
+                {t('hot.refreshSnapshot')}
               </Button>
             ) : null}
           </Space>
         }
         bordered={false}
       >
-        {error ? <Alert type="error" showIcon message="热榜加载失败" description={error} /> : null}
+        {error ? (
+          <Alert type="error" showIcon message={t('hot.loadError')} description={error} />
+        ) : null}
         {loading ? (
           <div className="forum-loading">
-            <Spin tip="正在读取热榜…" />
+            <Spin tip={t('hot.loading')} />
           </div>
         ) : (
           <List
@@ -100,7 +105,7 @@ export default function HotPage({ onOpenThread }: Props) {
               emptyText: (
                 <Empty
                   description={
-                    window === '24h' ? '近 24 小时还没有上榜的帖子' : '近 7 天还没有上榜的帖子'
+                    t(window === '24h' ? 'hot.empty24h' : 'hot.empty7d')
                   }
                 />
               ),
@@ -119,8 +124,12 @@ export default function HotPage({ onOpenThread }: Props) {
                     </Button>
                     <div>
                       <Text type="secondary">
-                        热度 {Number(item.score).toFixed(1)} · 回复 {item.replyCount} · 投花{' '}
-                        {item.likeCount} · 浏览 {item.viewCount}
+                        {t('hot.score', {
+                          score: Number(item.score).toFixed(1),
+                          reply: item.replyCount,
+                          like: item.likeCount,
+                          view: item.viewCount,
+                        })}
                       </Text>
                     </div>
                   </div>

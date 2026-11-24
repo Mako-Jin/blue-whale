@@ -40,6 +40,9 @@ import {
   type ThreadListItem,
 } from '../api/forum';
 import CollectionsPage from './CollectionsPage';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { tt } from '../i18n/t';
 
 const { Text, Paragraph } = Typography;
 
@@ -53,16 +56,19 @@ interface AppealMaterialItem {
   previewUrl?: string;
 }
 
-/** 帖子状态中文名（列表页与「我的帖子」共用口径） */
-const THREAD_STATUS_LABEL: Record<string, string> = {
-  PUBLISHED: '已发布',
-  SOLVED: '已解决',
-  CLOSED: '已关闭',
-  PENDING: '审核中',
-  REMOVED: '已处置',
-  OFFLINE: '已下架',
-  DRAFT: '草稿',
+/** 帖子状态 → 词条键（只存键，渲染时现翻；模块级中文会冻在首屏语言） */
+const THREAD_STATUS_KEYS: Record<string, MessageKey> = {
+  PUBLISHED: 'enum.threadPublished',
+  SOLVED: 'enum.threadSolved',
+  CLOSED: 'enum.threadClosed',
+  PENDING: 'enum.threadPending',
+  REMOVED: 'enum.threadRemoved',
+  OFFLINE: 'enum.threadOffline',
+  DRAFT: 'enum.threadDraft',
 };
+
+const threadStatusLabel = (status: string) =>
+  THREAD_STATUS_KEYS[status] ? tt(THREAD_STATUS_KEYS[status]) : status;
 
 interface Props {
   boards: BoardItem[];
@@ -70,6 +76,7 @@ interface Props {
 }
 
 export default function ProfilePage({ boards, onOpenThread }: Props) {
+  const { t } = useI18n();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
 
@@ -114,7 +121,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setProfileError(err instanceof Error ? err.message : '加载个人资料失败');
+          setProfileError(err instanceof Error ? err.message : tt('profile.loadFailed'));
         }
       });
     return () => {
@@ -191,9 +198,12 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
   /** 关注对象的展示名：版块查本地版块树，作者没有跨服务通讯录，用占位 */
   const followLabel = (item: FollowItem) => {
     if (item.targetType === 'BOARD') {
-      return boards.find((board) => board.id === item.targetId)?.name ?? `版块 #${item.targetId}`;
+      return (
+        boards.find((board) => board.id === item.targetId)?.name ??
+        t('common.boardFallback', { id: item.targetId })
+      );
     }
-    return `鲸友 #${item.targetId}`;
+    return t('common.user', { id: item.targetId });
   };
 
   /** 打开申诉弹窗（禁言 / 已处置帖子） */
@@ -217,7 +227,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
   /** 上传申诉材料：先落 whale-file 拿 fileId，提交工单时只带 ID */
   const onUploadMaterial = async (file: File) => {
     if (appealMaterials.length >= APPEAL_MATERIAL_LIMIT) {
-      void message.warning(`申诉材料最多 ${APPEAL_MATERIAL_LIMIT} 个`);
+      void message.warning(t('profile.maxMaterials', { count: APPEAL_MATERIAL_LIMIT }));
       return;
     }
     setAppealUploading(true);
@@ -234,7 +244,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
         },
       ]);
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '材料上传失败');
+      void message.error(err instanceof Error ? err.message : t('profile.materialUploadFailed'));
     } finally {
       setAppealUploading(false);
     }
@@ -256,7 +266,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
     }
     const reason = appealReason.trim();
     if (!reason) {
-      void message.warning('请填写申诉理由');
+      void message.warning(t('profile.appealReasonRequired'));
       return;
     }
     setAppealSubmitting(true);
@@ -266,10 +276,10 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
         reason,
         materialFileIds: appealMaterials.map((item) => item.fileId),
       });
-      void message.success('申诉已提交，复核结果会通过通知告知');
+      void message.success(t('profile.appealSubmitted'));
       closeAppeal();
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '提交失败');
+      void message.error(err instanceof Error ? err.message : t('profile.submitFailed'));
     } finally {
       setAppealSubmitting(false);
     }
@@ -285,14 +295,14 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
       <List
         loading={threadLoading}
         dataSource={threads}
-        locale={{ emptyText: <Empty description="还没有发过帖子" /> }}
+        locale={{ emptyText: <Empty description={t('profile.noThreads')} /> }}
         renderItem={(item) => (
           <List.Item
             actions={
               item.status === 'REMOVED'
                 ? [
                     <Button key="appeal" size="small" onClick={() => openAppeal('THREAD', item.id)}>
-                      申诉
+                      {t('common.appeal')}
                     </Button>,
                   ]
                 : undefined
@@ -301,15 +311,19 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
             <Space size={8} wrap>
               {item.status !== 'PUBLISHED' ? (
                 <Tag color={item.status === 'PENDING' ? 'orange' : 'default'}>
-                  {THREAD_STATUS_LABEL[item.status] ?? item.status}
+                  {threadStatusLabel(item.status)}
                 </Tag>
               ) : null}
-              {item.essence === 1 ? <Tag color="gold">金榜</Tag> : null}
+              {item.essence === 1 ? <Tag color="gold">{t('common.essence')}</Tag> : null}
               <Button type="link" style={{ padding: 0 }} onClick={() => onOpenThread(item.id)}>
                 {item.title}
               </Button>
               <Text type="secondary">
-                回复 {item.replyCount} · 浏览 {item.viewCount} · 投花 {item.likeCount}
+                {t('common.replyViewLike', {
+                  reply: item.replyCount,
+                  view: item.viewCount,
+                  like: item.likeCount,
+                })}
               </Text>
               <Text type="secondary">{item.publishTime ?? item.lastReplyTime ?? ''}</Text>
             </Space>
@@ -337,13 +351,13 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
       <List
         loading={postLoading}
         dataSource={posts}
-        locale={{ emptyText: <Empty description="还没有回复过帖子" /> }}
+        locale={{ emptyText: <Empty description={t('profile.noPosts')} /> }}
         renderItem={(item) => (
           <List.Item>
             <div>
               <Space size={8} wrap>
                 {item.status !== 'PUBLISHED' ? (
-                  <Tag>{THREAD_STATUS_LABEL[item.status] ?? item.status}</Tag>
+                  <Tag>{threadStatusLabel(item.status)}</Tag>
                 ) : null}
                 <Button
                   type="link"
@@ -352,8 +366,10 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
                 >
                   {item.threadTitle}
                 </Button>
-                {item.floor ? <Text type="secondary">{item.floor} 楼</Text> : null}
-                <Text type="secondary">投花 {item.likeCount}</Text>
+                {item.floor ? (
+                  <Text type="secondary">{t('common.floorNo', { floor: item.floor })}</Text>
+                ) : null}
+                <Text type="secondary">{t('common.likes', { count: item.likeCount })}</Text>
                 <Text type="secondary">{item.createTime ?? ''}</Text>
               </Space>
               <Paragraph type="secondary" style={{ margin: '4px 0 0' }} ellipsis>
@@ -384,18 +400,18 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
       <List
         loading={followLoading}
         dataSource={follows}
-        locale={{ emptyText: <Empty description="还没有结契关注" /> }}
+        locale={{ emptyText: <Empty description={t('profile.noFollows')} /> }}
         renderItem={(item) => (
           <List.Item
             actions={[
               <Button key="unfollow" size="small" onClick={() => onUnfollow(item)}>
-                取关
+                {t('common.unfollow')}
               </Button>,
             ]}
           >
             <Space size={8} wrap>
               <Tag color={item.targetType === 'BOARD' ? 'blue' : 'default'}>
-                {item.targetType === 'BOARD' ? '版块' : '鲸友'}
+                {item.targetType === 'BOARD' ? t('profile.targetBoard') : t('profile.targetUser')}
               </Tag>
               <Text>{followLabel(item)}</Text>
               <Text type="secondary">{item.createTime ?? ''}</Text>
@@ -424,20 +440,25 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
       <List
         loading={feedLoading}
         dataSource={feed}
-        locale={{ emptyText: <Empty description="关注的鲸友与版块还没有新帖" /> }}
+        locale={{ emptyText: <Empty description={t('profile.noFeed')} /> }}
         renderItem={(item) => (
           <List.Item>
             <Space size={8} wrap>
               <Tag color="blue">
-                {boards.find((board) => board.id === item.boardId)?.name ?? `版块 #${item.boardId}`}
+                {boards.find((board) => board.id === item.boardId)?.name ??
+                  t('common.boardFallback', { id: item.boardId })}
               </Tag>
-              {item.anonymous === 1 ? <Tag>匿名</Tag> : null}
-              {item.essence === 1 ? <Tag color="gold">金榜</Tag> : null}
+              {item.anonymous === 1 ? <Tag>{t('common.anonymousTag')}</Tag> : null}
+              {item.essence === 1 ? <Tag color="gold">{t('common.essence')}</Tag> : null}
               <Button type="link" style={{ padding: 0 }} onClick={() => onOpenThread(item.id)}>
                 {item.title}
               </Button>
               <Text type="secondary">
-                回复 {item.replyCount} · 浏览 {item.viewCount} · 投花 {item.likeCount}
+                {t('common.replyViewLike', {
+                  reply: item.replyCount,
+                  view: item.viewCount,
+                  like: item.likeCount,
+                })}
               </Text>
               <Text type="secondary">{item.publishTime ?? ''}</Text>
             </Space>
@@ -463,7 +484,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
   return (
     <div className="forum-page">
       {profileError ? (
-        <Alert type="error" showIcon message="个人资料加载失败" description={profileError} />
+        <Alert type="error" showIcon message={t('profile.loadError')} description={profileError} />
       ) : null}
 
       {profile ? (
@@ -471,13 +492,15 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Space size={12} wrap>
               <Text strong style={{ fontSize: 16 }}>
-                鲸友 #{profile.userId}
+                {t('common.user', { id: profile.userId })}
               </Text>
               <Tag color="blue">
                 Lv{profile.level} · {profile.levelName}
               </Tag>
               {profile.banned ? (
-                <Tag color="red">{profile.banType === 'BAN' ? '封号中' : '禁言中'}</Tag>
+                <Tag color="red">
+                  {profile.banType === 'BAN' ? t('enum.banBanned') : t('enum.banMuted')}
+                </Tag>
               ) : null}
             </Space>
             {profile.banned ? (
@@ -486,27 +509,35 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
                 showIcon
                 action={
                   <Button size="small" danger onClick={() => openAppeal('BAN', profile.userId)}>
-                    申诉
+                    {t('common.appeal')}
                   </Button>
                 }
                 message={
                   profile.banType === 'BAN'
-                    ? '当前账号已被封号，暂时无法发帖回帖'
-                    : '当前账号处于禁言状态，暂时无法发帖回帖'
+                    ? t('profile.banMessageBanned')
+                    : t('profile.banMessageMuted')
                 }
                 description={
-                  profile.banUntil ? `到期时间：${profile.banUntil}` : '永久有效，请联系管理员申诉'
+                  profile.banUntil
+                    ? t('profile.banUntil', { time: profile.banUntil })
+                    : t('profile.banForever')
                 }
               />
             ) : null}
             <Descriptions size="small" column={{ xs: 2, sm: 3, md: 5 }}>
-              <Descriptions.Item label="经验">{Number(profile.expTotal)}</Descriptions.Item>
-              <Descriptions.Item label="下一级">
-                {profile.nextLevelExp == null ? '已满级' : Number(profile.nextLevelExp)}
+              <Descriptions.Item label={t('profile.exp')}>{Number(profile.expTotal)}</Descriptions.Item>
+              <Descriptions.Item label={t('profile.nextLevel')}>
+                {profile.nextLevelExp == null ? t('profile.maxLevel') : Number(profile.nextLevelExp)}
               </Descriptions.Item>
-              <Descriptions.Item label="发帖">{Number(profile.threadCount)}</Descriptions.Item>
-              <Descriptions.Item label="获花">{Number(profile.likeCount)}</Descriptions.Item>
-              <Descriptions.Item label="精华">{Number(profile.essenceCount)}</Descriptions.Item>
+              <Descriptions.Item label={t('profile.postCount')}>
+                {Number(profile.threadCount)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('profile.likeCount')}>
+                {Number(profile.likeCount)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('profile.essenceCount')}>
+                {Number(profile.essenceCount)}
+              </Descriptions.Item>
             </Descriptions>
           </Space>
         </Card>
@@ -517,27 +548,27 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
           items={[
             {
               key: 'threads',
-              label: '我的帖子',
+              label: t('profile.tabThreads'),
               children: threadItems,
             },
             {
               key: 'posts',
-              label: '我的回复',
+              label: t('profile.tabPosts'),
               children: postItems,
             },
             {
               key: 'follows',
-              label: '我的关注',
+              label: t('profile.tabFollows'),
               children: followItems,
             },
             {
               key: 'feed',
-              label: '结契动态',
+              label: t('profile.tabFeed'),
               children: feedItems,
             },
             {
               key: 'collections',
-              label: '我的收藏',
+              label: t('shell.navCollections'),
               children: <CollectionsPage onOpenThread={onOpenThread} />,
             },
           ]}
@@ -559,13 +590,17 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
       </Card>
 
       <Modal
-        title={appealTarget?.targetType === 'BAN' ? '申诉禁言处置' : '申诉已处置帖子'}
+        title={
+          appealTarget?.targetType === 'BAN'
+            ? t('profile.appealBanTitle')
+            : t('profile.appealThreadTitle')
+        }
         open={appealTarget !== null}
         confirmLoading={appealSubmitting}
         onOk={onAppeal}
         onCancel={closeAppeal}
-        okText="提交申诉"
-        cancelText="取消"
+        okText={t('profile.appealSubmit')}
+        cancelText={t('common.cancel')}
       >
         <Input.TextArea
           rows={5}
@@ -573,7 +608,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
           showCount
           value={appealReason}
           onChange={(event) => setAppealReason(event.target.value)}
-          placeholder="请说明申诉理由与补充材料线索，便于复核"
+          placeholder={t('profile.appealPlaceholder')}
         />
         <div style={{ marginTop: 12 }}>
           <Space size={8} wrap>
@@ -591,10 +626,13 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
                 loading={appealUploading}
                 disabled={appealMaterials.length >= APPEAL_MATERIAL_LIMIT}
               >
-                上传材料（{appealMaterials.length}/{APPEAL_MATERIAL_LIMIT}）
+                {t('profile.uploadMaterials', {
+                  count: appealMaterials.length,
+                  max: APPEAL_MATERIAL_LIMIT,
+                })}
               </Button>
             </Upload>
-            <Text type="secondary">支持图片、PDF 等，作为申诉补充证据</Text>
+            <Text type="secondary">{t('profile.materialHint')}</Text>
           </Space>
           {appealMaterials.length > 0 ? (
             <List
@@ -610,7 +648,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
                       size="small"
                       onClick={() => onRemoveMaterial(item.fileId)}
                     >
-                      移除
+                      {t('common.remove')}
                     </Button>,
                   ]}
                 >

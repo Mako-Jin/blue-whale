@@ -35,6 +35,8 @@ import {
   type ThreadDetail,
 } from '../api/forum';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 const { Text, Paragraph } = Typography;
 
@@ -47,17 +49,18 @@ interface Props {
 function statusTag(status: string) {
   switch (status) {
     case 'PENDING':
-      return <Tag color="orange">待审</Tag>;
+      return <Tag color="orange">{tt('common.pending')}</Tag>;
     case 'SOLVED':
-      return <Tag color="green">已解决</Tag>;
+      return <Tag color="green">{tt('common.solved')}</Tag>;
     case 'CLOSED':
-      return <Tag>已关闭</Tag>;
+      return <Tag>{tt('common.closed')}</Tag>;
     default:
       return null;
   }
 }
 
 export default function ThreadDetailPage({ threadId, onBack }: Props) {
+  const { t } = useI18n();
   const [thread, setThread] = useState<ThreadDetail | null>(null);
   const [posts, setPosts] = useState<PostItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,7 +110,7 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
         applyThread(data);
         setError(null);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : '加载失败'))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : tt('runtime.loadFailed')))
       .finally(() => setLoading(false));
   }, [threadId, applyThread]);
 
@@ -150,9 +153,9 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
         ? await removeFollow('USER', thread.authorId)
         : await addFollow('USER', thread.authorId);
       setAuthorFollowed(next.following);
-      void message.success(next.following ? '已结契，关注楼主' : '已取关');
+      void message.success(next.following ? t('thread.followAuthorToast') : t('thread.unfollowToast'));
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '操作失败');
+      void message.error(err instanceof Error ? err.message : t('runtime.operationFailed'));
     } finally {
       setFollowLoading(false);
     }
@@ -190,9 +193,11 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
       });
       applyThread(next);
       setEditOpen(false);
-      void message.success(next.status === 'PENDING' ? '已提交修改，等待版主审核' : '已保存');
+      void message.success(
+        next.status === 'PENDING' ? t('thread.editSubmittedAudit') : t('thread.savedToast'),
+      );
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '保存失败');
+      void message.error(err instanceof Error ? err.message : t('thread.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -210,14 +215,14 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
       void message.success(
         type === 'LIKE'
           ? next.liked
-            ? '已投花'
-            : '已取消投花'
+            ? t('thread.liked')
+            : t('thread.unliked')
           : next.collected
-            ? '已藏帖'
-            : '已取消藏帖',
+            ? t('thread.collected')
+            : t('thread.uncollected'),
       );
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '操作失败');
+      void message.error(err instanceof Error ? err.message : t('runtime.operationFailed'));
     } finally {
       setReacting(null);
     }
@@ -226,7 +231,7 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
   const submitReply = async () => {
     const content = reply.trim();
     if (!content) {
-      void message.warning('回复内容不能为空');
+      void message.warning(t('thread.replyEmpty'));
       return;
     }
     setSending(true);
@@ -238,13 +243,13 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
       });
       setReply('');
       setQuote(null);
-      void message.success('回复成功');
+      void message.success(t('thread.replySuccess'));
       loadPosts();
       // 回复数由服务端累加，重新取详情保证计数与列表一致
       const fresh = await fetchThread(threadId);
       applyThread(fresh);
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '回复失败');
+      void message.error(err instanceof Error ? err.message : t('thread.replyFailed'));
     } finally {
       setSending(false);
     }
@@ -253,7 +258,7 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
   if (loading) {
     return (
       <div className="forum-loading">
-        <Spin tip="正在加载帖子…" />
+        <Spin tip={t('thread.loadingThread')} />
       </div>
     );
   }
@@ -261,9 +266,9 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
     return (
       <div className="forum-page">
         <Button type="link" onClick={onBack}>
-          ← 返回列表
+          ← {t('common.back')}
         </Button>
-        <Empty description={error ?? '帖子不存在或已删除'} />
+        <Empty description={error ?? t('thread.notFound')} />
       </div>
     );
   }
@@ -277,12 +282,12 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
     <div className="forum-page">
       <Space>
         <Button type="link" onClick={onBack}>
-          ← 返回列表
+          ← {t('common.back')}
         </Button>
         <Text type="secondary">{thread.threadNo}</Text>
         {canEdit ? (
           <Button size="small" onClick={openEditor}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null}
       </Space>
@@ -291,8 +296,8 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
         <Alert
           type="warning"
           showIcon
-          message="该帖正在审核中"
-          description="审核通过后才会出现在版块列表；审核版块内编辑已发布帖子会重新回到待审。"
+          message={t('thread.underAudit')}
+          description={t('thread.underAuditDesc')}
           style={{ marginBottom: 12 }}
         />
       ) : null}
@@ -300,17 +305,19 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
       <Card
         title={
           <Space size={6} wrap>
-            {thread.pinned === 1 ? <Tag color="red">悬榜</Tag> : null}
-            {thread.essence === 1 ? <Tag color="gold">金榜</Tag> : null}
+            {thread.pinned === 1 ? <Tag color="red">{t('common.pinned')}</Tag> : null}
+            {thread.essence === 1 ? <Tag color="gold">{t('common.essence')}</Tag> : null}
             {statusTag(thread.status)}
             <span>{thread.title}</span>
           </Space>
         }
         extra={
           <Space size={12}>
-            <Text type="secondary">回复 {thread.replyCount}</Text>
-            <Text type="secondary">浏览 {thread.viewCount}</Text>
-            <Text type="secondary">投花 {reaction?.likeCount ?? thread.likeCount}</Text>
+            <Text type="secondary">{t('common.replies', { count: thread.replyCount })}</Text>
+            <Text type="secondary">{t('common.views', { count: thread.viewCount })}</Text>
+            <Text type="secondary">
+              {t('common.likes', { count: reaction?.likeCount ?? thread.likeCount })}
+            </Text>
           </Space>
         }
         bordered={false}
@@ -319,8 +326,8 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
           <Space size={8}>
             <Text strong>
               {thread.anonymous === 1
-                ? `匿名鲸友 ${thread.anonymousNo ?? ''}`
-                : `鲸友 #${thread.authorId}`}
+                ? t('common.anonymous', { no: thread.anonymousNo ?? '' })
+                : t('common.user', { id: thread.authorId })}
             </Text>
             {thread.anonymous === 1 ? null : (
               <Button
@@ -329,18 +336,20 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
                 loading={followLoading}
                 onClick={onToggleFollowAuthor}
               >
-                {authorFollowed ? '已结契' : '结契关注'}
+                {authorFollowed ? t('thread.following') : t('thread.followAuthor')}
               </Button>
             )}
           </Space>
-          <Text type="secondary">1 楼 · {thread.publishTime ?? thread.createTime ?? ''}</Text>
+          <Text type="secondary">
+            {t('thread.firstFloor', { time: thread.publishTime ?? thread.createTime ?? '' })}
+          </Text>
         </div>
         <div
           className="forum-rich-text"
           // 服务端已白名单消毒（危险构造入库前拒绝），此处直接渲染
           dangerouslySetInnerHTML={{ __html: thread.content ?? '' }}
         />
-        {thread.tags ? <Paragraph type="secondary">标签：{thread.tags}</Paragraph> : null}
+        {thread.tags ? <Paragraph type="secondary">{t('thread.tagsLabel', { tags: thread.tags })}</Paragraph> : null}
         <Space style={{ marginTop: 12 }}>
           <Button
             type={reaction?.liked ? 'primary' : 'default'}
@@ -348,7 +357,7 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
             loading={reacting === 'LIKE'}
             onClick={() => onToggleReaction('LIKE')}
           >
-            {reaction?.liked ? '已投花' : '投花'} {reaction?.likeCount ?? 0}
+            {reaction?.liked ? t('thread.liked') : t('thread.like')} {reaction?.likeCount ?? 0}
           </Button>
           <Button
             type={reaction?.collected ? 'primary' : 'default'}
@@ -356,7 +365,8 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
             loading={reacting === 'COLLECT'}
             onClick={() => onToggleReaction('COLLECT')}
           >
-            {reaction?.collected ? '已藏帖' : '藏帖'} {reaction?.collectCount ?? 0}
+            {reaction?.collected ? t('thread.collected') : t('thread.collect')}{' '}
+            {reaction?.collectCount ?? 0}
           </Button>
         </Space>
       </Card>
@@ -364,41 +374,44 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
       <List
         header={
           <Space size={12} wrap>
-            <Text strong>全部回复（{posts.length}）</Text>
+            <Text strong>{t('thread.allReplies', { count: posts.length })}</Text>
             <Segmented
               size="small"
               value={order}
               onChange={(value) => setOrder(value as 'asc' | 'desc')}
               options={[
-                { label: '最早在前', value: 'asc' },
-                { label: '最新在前', value: 'desc' },
+                { label: t('thread.orderOldest'), value: 'asc' },
+                { label: t('thread.orderNewest'), value: 'desc' },
               ]}
             />
           </Space>
         }
         dataSource={posts}
-        locale={{ emptyText: '还没有回复' }}
+        locale={{ emptyText: t('thread.noReplies') }}
         renderItem={(item) => (
           <List.Item key={item.id}>
             <div className="forum-post">
               <div className="forum-post-meta">
                 <Text strong>
                   {item.anonymous === 1
-                    ? `匿名鲸友 ${item.anonymousNo ?? ''}`
-                    : `鲸友 #${item.authorId}`}
+                    ? t('common.anonymous', { no: item.anonymousNo ?? '' })
+                    : t('common.user', { id: item.authorId })}
                 </Text>
                 <Text type="secondary">
-                  {item.floor} 楼 · {item.createTime ?? ''}
+                  {t('thread.floorTime', { floor: item.floor, time: item.createTime ?? '' })}
                 </Text>
               </div>
               {item.quoted ? (
                 <div className="forum-quote">
                   {item.quoted.deleted ? (
-                    <Text type="secondary">该楼层已删除</Text>
+                    <Text type="secondary">{t('thread.quotedDeleted')}</Text>
                   ) : (
                     <Text type="secondary">
-                      回复 {item.quoted.floor} 楼 · 鲸友 #{item.quoted.authorId}：
-                      {item.quoted.excerpt}
+                      {t('thread.quotedReply', {
+                        floor: item.quoted.floor ?? 0,
+                        author: t('common.user', { id: item.quoted.authorId ?? '' }),
+                        excerpt: item.quoted.excerpt ?? '',
+                      })}
                     </Text>
                   )}
                 </div>
@@ -406,7 +419,7 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
               <div className="forum-rich-text" dangerouslySetInnerHTML={{ __html: item.content }} />
               {replyable && canReply ? (
                 <Button type="link" size="small" onClick={() => setQuote(item)}>
-                  引用
+                  {t('thread.quote')}
                 </Button>
               ) : null}
             </div>
@@ -420,10 +433,13 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
             <div className="forum-quote" style={{ marginBottom: 8 }}>
               <Space size={8}>
                 <Text type="secondary">
-                  正在引用 {quote.floor} 楼 · 鲸友 #{quote.authorId}
+                  {t('thread.quoting', {
+                    floor: quote.floor,
+                    author: t('common.user', { id: quote.authorId }),
+                  })}
                 </Text>
                 <Button type="link" size="small" onClick={() => setQuote(null)}>
-                  取消引用
+                  {t('thread.cancelQuote')}
                 </Button>
               </Space>
             </div>
@@ -432,58 +448,58 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
             rows={4}
             value={reply}
             onChange={(event) => setReply(event.target.value)}
-            placeholder="写下你的回复（支持简单 HTML；10 秒内只能回一条；@昵称 + 空格 可提醒他人）"
+            placeholder={t('thread.replyPlaceholder')}
           />
           <Space style={{ marginTop: 8 }}>
             <Button type="primary" loading={sending} onClick={submitReply}>
-              回复
+              {t('thread.reply')}
             </Button>
-            <Text type="secondary">下一层将是 {thread.nextFloor} 楼</Text>
+            <Text type="secondary">{t('thread.nextFloor', { floor: thread.nextFloor })}</Text>
           </Space>
         </Card>
       ) : (
         <Alert
           type="info"
           showIcon
-          message={replyable ? '当前账号无回帖权限' : '该帖已关闭或不接受回复'}
+          message={replyable ? t('thread.replyNoPermission') : t('thread.replyClosed')}
         />
       )}
 
       <Modal
-        title="编辑帖子"
+        title={t('thread.editThread')}
         open={editOpen}
         confirmLoading={saving}
         onOk={submitEdit}
         onCancel={() => setEditOpen(false)}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         width={720}
         destroyOnClose
       >
         <Form form={editForm} layout="vertical">
           <Form.Item
             name="title"
-            label="标题"
-            rules={[{ required: true, message: '标题不能为空' }]}
+            label={t('common.title')}
+            rules={[{ required: true, message: t('thread.editTitleRequired') }]}
           >
             <Input maxLength={80} showCount />
           </Form.Item>
           <Form.Item
             name="content"
-            label="正文（支持简单 HTML）"
-            rules={[{ required: true, message: '正文不能为空' }]}
+            label={t('thread.editContentLabel')}
+            rules={[{ required: true, message: t('thread.editContentRequired') }]}
           >
             <Input.TextArea rows={8} />
           </Form.Item>
-          <Form.Item name="tags" label="标签" extra="逗号分隔，最多 10 个；清空表示删除全部标签">
-            <Input placeholder="如：报销,差旅" />
+          <Form.Item name="tags" label={t('common.tags')} extra={t('thread.editTagExtra')}>
+            <Input placeholder={t('thread.editTagPlaceholder')} />
           </Form.Item>
           <Form.Item
             name="reason"
-            label="编辑说明"
-            extra="审核版块编辑会退回待审；说明进编辑历史，便于审核人对比"
+            label={t('thread.editReasonLabel')}
+            extra={t('thread.editReasonExtra')}
           >
-            <Input maxLength={200} placeholder="改了什么、为什么改" />
+            <Input maxLength={200} placeholder={t('thread.editReasonPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

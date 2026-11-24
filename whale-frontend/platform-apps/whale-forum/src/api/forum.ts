@@ -4,6 +4,7 @@
 // 前端路径必须与后端「类前缀 + 方法映射」逐字一致，写错只在点击时 404。
 // `check-api-path-drift.py` 会扫这些字符串，改路径前先跑它。
 
+import { tt } from '../i18n/t';
 import { getToken, request } from './client';
 
 /** 非功能上限（与后端 ForumMetaVO.Limits 一一对应） */
@@ -587,7 +588,7 @@ export function uploadAppealMaterial(file: File): Promise<UploadedFile> {
     (result) => {
       const id = result?.id === undefined || result?.id === null ? '' : String(result.id);
       if (!id) {
-        throw new Error('上传成功但未返回文件标识');
+        throw new Error(tt('runtime.uploadNoFileId'));
       }
       return { ...result, id };
     },
@@ -646,7 +647,7 @@ export async function fetchAppealMaterialPreview(fileId: string): Promise<string
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   if (!response.ok) {
-    throw new Error(`材料预览加载失败（${response.status}）`);
+    throw new Error(tt('runtime.previewFailed', { status: response.status }));
   }
   return URL.createObjectURL(await response.blob());
 }

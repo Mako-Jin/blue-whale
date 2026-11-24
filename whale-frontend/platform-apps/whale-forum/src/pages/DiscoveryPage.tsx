@@ -14,6 +14,8 @@ import {
   type TagStat,
   type ThreadListItem,
 } from '../api/forum';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 const { Text, Paragraph } = Typography;
 
@@ -25,6 +27,7 @@ interface Props {
 }
 
 export default function DiscoveryPage({ boards, onOpenThread }: Props) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<Mode>('essence');
   const [boardId, setBoardId] = useState<string | undefined>();
   const [authorId, setAuthorId] = useState('');
@@ -67,7 +70,7 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
         return;
       }
       if (from && to && from > to) {
-        setError('起始日期不能晚于截止日期');
+        setError(tt('discovery.invalidDate'));
         return;
       }
       setLoading(true);
@@ -90,7 +93,7 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
           setCurrent(Number(data.current));
           setError(null);
         })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : '加载失败'))
+        .catch((err: unknown) => setError(err instanceof Error ? err.message : tt('runtime.loadFailed')))
         .finally(() => setLoading(false));
     },
     [enabled, mode, boardId, authorId, from, to, tag, keyword],
@@ -114,10 +117,8 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
     <div className="forum-page">
       <div className="forum-page-head">
         <div>
-          <h2>发现</h2>
-          <Paragraph type="secondary">
-            精华榜与标签页跨版块聚合，只包含当前账号有权限查看的版块。
-          </Paragraph>
+          <h2>{t('discovery.title')}</h2>
+          <Paragraph type="secondary">{t('discovery.desc')}</Paragraph>
         </div>
         <Segmented
           value={mode}
@@ -127,8 +128,8 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
             setCurrent(1);
           }}
           options={[
-            { label: '精华榜', value: 'essence' },
-            { label: '标签页', value: 'tag' },
+            { label: t('discovery.modeEssence'), value: 'essence' },
+            { label: t('discovery.modeTag'), value: 'tag' },
           ]}
         />
       </div>
@@ -137,47 +138,47 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
         <Space wrap>
           <Select
             allowClear
-            placeholder="全部版块"
+            placeholder={t('discovery.allBoards')}
             style={{ width: 180 }}
             value={boardId}
             onChange={(value) => setBoardId(value)}
             options={boards.map((board) => ({ label: board.name, value: board.id }))}
           />
           <Input
-            placeholder="作者 ID"
+            placeholder={t('discovery.authorId')}
             style={{ width: 140 }}
             value={authorId}
             onChange={(event) => setAuthorId(event.target.value)}
           />
           <Input
             type="date"
-            aria-label="起始日期"
+            aria-label={t('discovery.from')}
             style={{ width: 150 }}
             value={from}
             onChange={(event) => setFrom(event.target.value)}
           />
           <Input
             type="date"
-            aria-label="截止日期"
+            aria-label={t('discovery.to')}
             style={{ width: 150 }}
             value={to}
             onChange={(event) => setTo(event.target.value)}
           />
           <Input.Search
             allowClear
-            placeholder="搜索标题与正文"
+            placeholder={t('thread.searchPlaceholder')}
             style={{ width: 220 }}
             onSearch={(value) => {
               setKeyword(value.trim());
               setCurrent(1);
             }}
           />
-          <Button onClick={reset}>重置</Button>
+          <Button onClick={reset}>{t('common.reset')}</Button>
         </Space>
       </Card>
 
       {mode === 'tag' ? (
-        <Card bordered={false} title="热门标签" style={{ marginBottom: 12 }}>
+        <Card bordered={false} title={t('discovery.hotTags')} style={{ marginBottom: 12 }}>
           {tags.length > 0 ? (
             <Space wrap>
               {tags.map((item) => (
@@ -194,7 +195,7 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
               ))}
             </Space>
           ) : (
-            <Text type="secondary">还没有标签，等第一帖带上标签后再来看</Text>
+            <Text type="secondary">{t('discovery.noTags')}</Text>
           )}
         </Card>
       ) : null}
@@ -202,12 +203,14 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
       {error ? (
         <Empty description={error} />
       ) : !enabled ? (
-        <Empty description="选择一个标签，查看该标签下的帖子" />
+        <Empty description={t('discovery.pickTag')} />
       ) : (
         <List
           loading={loading}
           dataSource={items}
-          locale={{ emptyText: mode === 'essence' ? '还没有被题金榜的帖子' : '该标签下还没有帖子' }}
+          locale={{
+            emptyText: t(mode === 'essence' ? 'discovery.noEssence' : 'discovery.noTagged'),
+          }}
           pagination={{
             current,
             total,
@@ -220,8 +223,8 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
               <List.Item.Meta
                 title={
                   <Space size={4} wrap>
-                    {item.pinned === 1 ? <Tag color="red">悬榜</Tag> : null}
-                    {item.essence === 1 ? <Tag color="gold">金榜</Tag> : null}
+                    {item.pinned === 1 ? <Tag color="red">{t('common.pinned')}</Tag> : null}
+                    {item.essence === 1 ? <Tag color="gold">{t('common.essence')}</Tag> : null}
                     <a>{item.title}</a>
                   </Space>
                 }
@@ -229,12 +232,12 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
                   <Space size={12} wrap>
                     <Text type="secondary">
                       {item.anonymous === 1
-                        ? `匿名鲸友 ${item.anonymousNo ?? ''}`
-                        : `鲸友 #${item.authorId}`}
+                        ? t('common.anonymous', { no: item.anonymousNo ?? '' })
+                        : t('common.user', { id: item.authorId })}
                     </Text>
                     <Text type="secondary">{item.publishTime ?? item.lastReplyTime ?? ''}</Text>
-                    <Text type="secondary">回复 {item.replyCount}</Text>
-                    <Text type="secondary">浏览 {item.viewCount}</Text>
+                    <Text type="secondary">{t('common.replies', { count: item.replyCount })}</Text>
+                    <Text type="secondary">{t('common.views', { count: item.viewCount })}</Text>
                   </Space>
                 }
               />

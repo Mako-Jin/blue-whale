@@ -49,6 +49,8 @@ import {
 } from '../api/forum';
 import { hasPermission } from '../api/client';
 import AppealMaterials from '../components/AppealMaterials';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 const { Text, Paragraph } = Typography;
 
@@ -59,13 +61,13 @@ const PAGE_SIZE = 10;
 function reportStatusTag(status: string) {
   switch (status) {
     case 'PENDING':
-      return <Tag color="orange">待受理</Tag>;
+      return <Tag color="orange">{tt('enum.reportPending')}</Tag>;
     case 'HANDLING':
-      return <Tag color="blue">处理中</Tag>;
+      return <Tag color="blue">{tt('enum.reportHandling')}</Tag>;
     case 'RESOLVED':
-      return <Tag color="green">已处置</Tag>;
+      return <Tag color="green">{tt('enum.reportResolved')}</Tag>;
     case 'REJECTED':
-      return <Tag>不成立</Tag>;
+      return <Tag>{tt('enum.reportRejected')}</Tag>;
     default:
       return <Tag>{status}</Tag>;
   }
@@ -74,27 +76,28 @@ function reportStatusTag(status: string) {
 /** 词条动作配色 */
 function actionTag(action: string) {
   if (action === 'BLOCK') {
-    return <Tag color="red">拦截</Tag>;
+    return <Tag color="red">{tt('enum.wordBlock')}</Tag>;
   }
   if (action === 'PENDING') {
-    return <Tag color="orange">转待审</Tag>;
+    return <Tag color="orange">{tt('enum.wordPending')}</Tag>;
   }
-  return <Tag color="blue">打码</Tag>;
+  return <Tag color="blue">{tt('enum.wordReplace')}</Tag>;
 }
 
 export default function AdminPage() {
+  const { t } = useI18n();
   return (
     <div className="forum-admin">
       <Typography.Title level={4} style={{ marginTop: 0 }}>
-        论坛管理台
+        {t('admin.title')}
       </Typography.Title>
       <Tabs
         items={[
-          { key: 'audit', label: '内容审核台', children: <AuditPanel /> },
-          { key: 'report', label: '举报工单', children: <ReportPanel /> },
-          { key: 'appeal', label: '申诉工单', children: <AppealPanel /> },
-          { key: 'word', label: '敏感词库', children: <WordPanel /> },
-          { key: 'ops', label: '运维', children: <OpsPanel /> },
+          { key: 'audit', label: t('admin.tabAudit'), children: <AuditPanel /> },
+          { key: 'report', label: t('admin.tabReport'), children: <ReportPanel /> },
+          { key: 'appeal', label: t('admin.tabAppeal'), children: <AppealPanel /> },
+          { key: 'word', label: t('admin.tabWord'), children: <WordPanel /> },
+          { key: 'ops', label: t('admin.tabOps'), children: <OpsPanel /> },
         ]}
       />
     </div>
@@ -103,6 +106,7 @@ export default function AdminPage() {
 
 /** 审核台：待审帖子/楼层，通过或驳回（驳回必填意见） */
 function AuditPanel() {
+  const { t } = useI18n();
   const [targetType, setTargetType] = useState<'THREAD' | 'POST'>('THREAD');
   const [rows, setRows] = useState<AuditItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -120,7 +124,7 @@ function AuditPanel() {
         setTotal(data.total);
       })
       .catch((err: unknown) => {
-        message.error(err instanceof Error ? err.message : '加载待审队列失败');
+        message.error(err instanceof Error ? err.message : tt('admin.auditLoadFailed'));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -132,10 +136,10 @@ function AuditPanel() {
   const approve = async (row: AuditItem) => {
     try {
       await passAudit({ targetType: row.targetType, targetId: row.targetId });
-      message.success('已通过，内容已发布');
+      message.success(t('admin.auditApproved'));
       load(current, targetType);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '操作失败');
+      message.error(err instanceof Error ? err.message : t('runtime.operationFailed'));
     }
   };
 
@@ -144,7 +148,7 @@ function AuditPanel() {
       return;
     }
     if (!remark.trim()) {
-      message.warning('驳回必须填写意见，否则用户无从修改');
+      message.warning(t('admin.auditRejectRequired'));
       return;
     }
     setSubmitting(true);
@@ -154,33 +158,33 @@ function AuditPanel() {
         targetId: rejecting.targetId,
         remark: remark.trim(),
       });
-      message.success('已驳回并通知作者');
+      message.success(t('admin.auditRejected'));
       setRejecting(null);
       setRemark('');
       load(current, targetType);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '操作失败');
+      message.error(err instanceof Error ? err.message : t('runtime.operationFailed'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const columns: ColumnsType<AuditItem> = [
-    { title: '标题', dataIndex: 'title', ellipsis: true },
-    { title: '内容摘要', dataIndex: 'summary', ellipsis: true },
-    { title: '作者', dataIndex: 'authorId', width: 140 },
-    { title: '楼层', dataIndex: 'floor', width: 70 },
-    { title: '提交时间', dataIndex: 'createTime', width: 180 },
+    { title: t('common.title'), dataIndex: 'title', ellipsis: true },
+    { title: t('admin.auditSummary'), dataIndex: 'summary', ellipsis: true },
+    { title: t('common.author'), dataIndex: 'authorId', width: 140 },
+    { title: t('common.floor'), dataIndex: 'floor', width: 70 },
+    { title: t('common.createTime'), dataIndex: 'createTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.action'),
       width: 160,
       render: (_, row) => (
         <Space>
           <Button size="small" type="primary" onClick={() => approve(row)}>
-            通过
+            {t('common.approve')}
           </Button>
           <Button size="small" danger onClick={() => setRejecting(row)}>
-            驳回
+            {t('common.reject')}
           </Button>
         </Space>
       ),
@@ -197,13 +201,13 @@ function AuditPanel() {
             setTargetType(value as 'THREAD' | 'POST');
           }}
           options={[
-            { label: '帖子', value: 'THREAD' },
-            { label: '楼层', value: 'POST' },
+            { label: t('enum.targetThread'), value: 'THREAD' },
+            { label: t('enum.targetPost'), value: 'POST' },
           ]}
         />
-        <Text type="secondary">共 {total} 条待审</Text>
+        <Text type="secondary">{t('admin.auditPendingCount', { count: total })}</Text>
         <Button size="small" onClick={() => load(current, targetType)}>
-          刷新
+          {t('common.refresh')}
         </Button>
       </Space>
       <Table
@@ -213,7 +217,7 @@ function AuditPanel() {
         columns={columns}
         dataSource={rows}
         pagination={false}
-        locale={{ emptyText: <Empty description="没有待审内容" /> }}
+        locale={{ emptyText: <Empty description={t('admin.auditNoItems')} /> }}
       />
       <Pagination
         style={{ marginTop: 12, textAlign: 'right' }}
@@ -226,8 +230,8 @@ function AuditPanel() {
 
       <Modal
         open={rejecting !== null}
-        title="驳回并说明原因"
-        okText="确认驳回"
+        title={t('admin.auditRejectTitle')}
+        okText={t('admin.auditRejectConfirm')}
         okButtonProps={{ danger: true, loading: submitting }}
         onOk={doReject}
         onCancel={() => {
@@ -239,7 +243,7 @@ function AuditPanel() {
           rows={4}
           value={remark}
           onChange={(event) => setRemark(event.target.value)}
-          placeholder="必填：告诉作者哪里不合规，便于修改后重投"
+          placeholder={t('admin.auditRejectPlaceholder')}
           maxLength={512}
           showCount
         />
@@ -252,11 +256,11 @@ function AuditPanel() {
 function appealStatusTag(status: string) {
   switch (status) {
     case 'PENDING':
-      return <Tag color="orange">待复核</Tag>;
+      return <Tag color="orange">{tt('enum.appealPending')}</Tag>;
     case 'APPROVED':
-      return <Tag color="green">已通过</Tag>;
+      return <Tag color="green">{tt('enum.appealApproved')}</Tag>;
     case 'REJECTED':
-      return <Tag>已驳回</Tag>;
+      return <Tag>{tt('enum.appealRejected')}</Tag>;
     default:
       return <Tag>{status}</Tag>;
   }
@@ -264,8 +268,13 @@ function appealStatusTag(status: string) {
 
 /** 申诉对象展示名 */
 function appealTargetLabel(item: AppealItem) {
-  const type = item.targetType === 'BAN' ? '禁言' : item.targetType === 'THREAD' ? '帖子' : '楼层';
-  return `${type} #${item.targetId}`;
+  const type =
+    item.targetType === 'BAN'
+      ? tt('enum.appealTargetBan')
+      : item.targetType === 'THREAD'
+        ? tt('enum.targetThread')
+        : tt('enum.targetPost');
+  return tt('admin.appealTarget', { type, id: item.targetId });
 }
 
 /**
@@ -275,6 +284,7 @@ function appealTargetLabel(item: AppealItem) {
  * 所以按钮文案要提示这一点，避免版主误以为会顺带恢复帖子。</p>
  */
 function AppealPanel() {
+  const { t } = useI18n();
   const [items, setItems] = useState<AppealItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -314,37 +324,37 @@ function AppealPanel() {
     }
     try {
       await handleAppeal(current.id, values.approved === 'APPROVED', values.remark?.trim());
-      void message.success('已复核');
+      void message.success(t('admin.appealReviewed'));
       setCurrent(null);
       load();
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '复核失败');
+      void message.error(err instanceof Error ? err.message : t('admin.appealReviewFailed'));
     }
   };
 
   const columns: ColumnsType<AppealItem> = [
     {
-      title: '申诉人',
+      title: t('admin.appealAppellant'),
       dataIndex: 'userId',
       width: 150,
-      render: (value: string) => `鲸友 #${value}`,
+      render: (value: string) => t('common.user', { id: value }),
     },
-    { title: '对象', width: 150, render: (_, row) => appealTargetLabel(row) },
-    { title: '理由', dataIndex: 'reason', ellipsis: true },
+    { title: t('admin.appealTargetColumn'), width: 150, render: (_, row) => appealTargetLabel(row) },
+    { title: t('admin.appealReason'), dataIndex: 'reason', ellipsis: true },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => appealStatusTag(value),
     },
-    { title: '提交时间', dataIndex: 'createTime', width: 180 },
+    { title: t('common.createTime'), dataIndex: 'createTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.action'),
       width: 150,
       render: (_, row) =>
         row.status === 'PENDING' ? (
           <Button size="small" onClick={() => openHandle(row)}>
-            复核
+            {t('admin.appealReview')}
           </Button>
         ) : (
           <Text type="secondary" ellipsis>
@@ -360,10 +370,10 @@ function AppealPanel() {
         <Segmented
           value={status}
           options={[
-            { label: '待复核', value: 'PENDING' },
-            { label: '已通过', value: 'APPROVED' },
-            { label: '已驳回', value: 'REJECTED' },
-            { label: '全部', value: '' },
+            { label: t('enum.appealPending'), value: 'PENDING' },
+            { label: t('enum.appealApproved'), value: 'APPROVED' },
+            { label: t('enum.appealRejected'), value: 'REJECTED' },
+            { label: t('common.all'), value: '' },
           ]}
           onChange={(value) => {
             setStatus(String(value));
@@ -388,22 +398,23 @@ function AppealPanel() {
         onChange={(next) => setPage(next)}
       />
       <Modal
-        title="复核申诉"
+        title={t('admin.appealReviewTitle')}
         open={current !== null}
         onOk={submitHandle}
         onCancel={() => setCurrent(null)}
-        okText="提交复核"
-        cancelText="取消"
+        okText={t('admin.appealReviewSubmit')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         {current ? (
           <>
             <Paragraph type="secondary">
-              {appealTargetLabel(current)}｜申诉理由：{current.reason}
+              {appealTargetLabel(current)}｜{t('admin.appealReasonColon')}
+              {current.reason}
             </Paragraph>
             {current.materials && current.materials.length > 0 ? (
               <div style={{ marginBottom: 12 }}>
-                <Text strong>申诉材料</Text>
+                <Text strong>{t('profile.appealMaterialsLabel')}</Text>
                 <div style={{ marginTop: 6 }}>
                   <AppealMaterials materials={current.materials} />
                 </div>
@@ -412,18 +423,18 @@ function AppealPanel() {
           </>
         ) : null}
         <Form form={form} layout="vertical">
-          <Form.Item name="approved" label="结论" rules={[{ required: true }]}>
+          <Form.Item name="approved" label={t('admin.appealConclusion')} rules={[{ required: true }]}>
             <Segmented
               options={[
-                { label: '通过', value: 'APPROVED' },
-                { label: '驳回', value: 'REJECTED' },
+                { label: t('common.approve'), value: 'APPROVED' },
+                { label: t('common.reject'), value: 'REJECTED' },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="remark"
-            label="复核意见"
-            extra="通过禁言申诉会自动解禁；帖子 / 楼层需到处置模块手工恢复"
+            label={t('admin.appealReviewOpinion')}
+            extra={t('admin.appealReviewHint')}
           >
             <Input.TextArea rows={3} maxLength={500} showCount />
           </Form.Item>
@@ -435,6 +446,7 @@ function AppealPanel() {
 
 /** 举报工单：结案 + 可选处置（删帖/禁言/封号） */
 function ReportPanel() {
+  const { t } = useI18n();
   const [status, setStatus] = useState('PENDING');
   const [rows, setRows] = useState<ReportItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -457,7 +469,7 @@ function ReportPanel() {
         setTotal(data.total);
       })
       .catch((err: unknown) => {
-        message.error(err instanceof Error ? err.message : '加载工单失败');
+        message.error(err instanceof Error ? err.message : tt('admin.reportLoadFailed'));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -479,40 +491,40 @@ function ReportPanel() {
         action: values.action ?? 'NONE',
         muteDays: values.muteDays,
       });
-      message.success('已结案，举报人将收到通知');
+      message.success(t('admin.reportClosedToast'));
       setHandling(null);
       form.resetFields();
       load(current, status);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '处理失败');
+      message.error(err instanceof Error ? err.message : t('admin.reportHandleFailed'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const columns: ColumnsType<ReportItem> = [
-    { title: '被举报对象', dataIndex: 'targetTitle', ellipsis: true },
-    { title: '类型', dataIndex: 'targetType', width: 90 },
-    { title: '举报类型', dataIndex: 'reportType', width: 110 },
-    { title: '说明', dataIndex: 'description', ellipsis: true },
-    { title: '举报人', dataIndex: 'reporterId', width: 130 },
+    { title: t('admin.reportTarget'), dataIndex: 'targetTitle', ellipsis: true },
+    { title: t('common.type'), dataIndex: 'targetType', width: 90 },
+    { title: t('admin.reportType'), dataIndex: 'reportType', width: 110 },
+    { title: t('admin.reportDescription'), dataIndex: 'description', ellipsis: true },
+    { title: t('admin.reportReporter'), dataIndex: 'reporterId', width: 130 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => reportStatusTag(value),
     },
-    { title: '提交时间', dataIndex: 'createTime', width: 180 },
+    { title: t('common.createTime'), dataIndex: 'createTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.action'),
       width: 100,
       render: (_, row) =>
         row.status === 'PENDING' || row.status === 'HANDLING' ? (
           <Button size="small" type="primary" onClick={() => setHandling(row)}>
-            处理
+            {t('admin.reportHandle')}
           </Button>
         ) : (
-          <Text type="secondary">已结案</Text>
+          <Text type="secondary">{tt('enum.reportClosed')}</Text>
         ),
     },
   ];
@@ -528,27 +540,27 @@ function ReportPanel() {
             setStatus(value);
           }}
           options={[
-            { label: '待受理', value: 'PENDING' },
-            { label: '已处置', value: 'RESOLVED' },
-            { label: '不成立', value: 'REJECTED' },
-            { label: '全部', value: '' },
+            { label: tt('enum.reportPending'), value: 'PENDING' },
+            { label: tt('enum.reportResolved'), value: 'RESOLVED' },
+            { label: tt('enum.reportRejected'), value: 'REJECTED' },
+            { label: t('common.all'), value: '' },
           ]}
         />
-        <Text type="secondary">共 {total} 条</Text>
+        <Text type="secondary">{t('common.totalItems', { count: total })}</Text>
         <Button size="small" onClick={() => load(current, status)}>
-          刷新
+          {t('common.refresh')}
         </Button>
         <Button
           size="small"
           onClick={() => {
             flushNotify()
-              .then((count) => message.success(`已补投 ${count} 条通知`))
+              .then((count) => message.success(t('admin.reportFlushed', { count })))
               .catch((err: unknown) =>
-                message.error(err instanceof Error ? err.message : '补投失败'),
+                message.error(err instanceof Error ? err.message : t('admin.reportFlushFailed')),
               );
           }}
         >
-          补投通知
+          {t('admin.reportFlush')}
         </Button>
       </Space>
       <Table
@@ -558,7 +570,7 @@ function ReportPanel() {
         columns={columns}
         dataSource={rows}
         pagination={false}
-        locale={{ emptyText: <Empty description="没有工单" /> }}
+        locale={{ emptyText: <Empty description={t('admin.reportNoItems')} /> }}
       />
       <Pagination
         style={{ marginTop: 12, textAlign: 'right' }}
@@ -571,8 +583,8 @@ function ReportPanel() {
 
       <Modal
         open={handling !== null}
-        title="处理举报工单"
-        okText="提交结案"
+        title={t('admin.reportHandleTitle')}
+        okText={t('admin.reportCloseSubmit')}
         okButtonProps={{ loading: submitting }}
         onOk={submit}
         onCancel={() => {
@@ -585,28 +597,28 @@ function ReportPanel() {
           layout="vertical"
           initialValues={{ status: 'RESOLVED', action: 'NONE', muteDays: 1 }}
         >
-          <Form.Item name="status" label="结案结论" rules={[{ required: true }]}>
+          <Form.Item name="status" label={t('admin.reportConclusion')} rules={[{ required: true }]}>
             <Select
               options={[
-                { label: '举报成立（已处置）', value: 'RESOLVED' },
-                { label: '举报不成立', value: 'REJECTED' },
+                { label: t('admin.reportUpheld'), value: 'RESOLVED' },
+                { label: t('admin.reportNotUpheld'), value: 'REJECTED' },
               ]}
             />
           </Form.Item>
-          <Form.Item name="action" label="附带处置">
+          <Form.Item name="action" label={t('admin.reportAction')}>
             <Select
               options={[
-                { label: '不处置（仅结案）', value: 'NONE' },
-                { label: '删除内容', value: 'REMOVE' },
-                { label: '禁言用户', value: 'MUTE' },
-                { label: '封禁用户', value: 'BAN' },
+                { label: t('admin.reportActionNone'), value: 'NONE' },
+                { label: t('admin.reportActionRemove'), value: 'REMOVE' },
+                { label: t('admin.reportActionMute'), value: 'MUTE' },
+                { label: t('admin.reportActionBan'), value: 'BAN' },
               ]}
             />
           </Form.Item>
           <Form.Item noStyle shouldUpdate={(prev, next) => prev.action !== next.action}>
             {({ getFieldValue }) =>
               getFieldValue('action') === 'MUTE' || getFieldValue('action') === 'BAN' ? (
-                <Form.Item name="muteDays" label="天数（0 表示永久）">
+                <Form.Item name="muteDays" label={t('admin.reportMuteDays')}>
                   <Input type="number" min={0} />
                 </Form.Item>
               ) : null
@@ -614,8 +626,8 @@ function ReportPanel() {
           </Form.Item>
           <Form.Item
             name="remark"
-            label="处理意见"
-            rules={[{ required: true, message: '请填写处理意见（会通知举报人）' }]}
+            label={t('admin.reportOpinion')}
+            rules={[{ required: true, message: t('admin.reportOpinionRequired') }]}
           >
             <Input.TextArea rows={3} maxLength={512} showCount />
           </Form.Item>
@@ -627,6 +639,7 @@ function ReportPanel() {
 
 /** 敏感词库：增删查 + 重载缓存 */
 function WordPanel() {
+  const { t } = useI18n();
   const [keyword, setKeyword] = useState('');
   const [rows, setRows] = useState<SensitiveWordItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -642,7 +655,7 @@ function WordPanel() {
         setTotal(data.total);
       })
       .catch((err: unknown) => {
-        message.error(err instanceof Error ? err.message : '加载词库失败');
+        message.error(err instanceof Error ? err.message : tt('admin.wordLoadFailed'));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -655,26 +668,26 @@ function WordPanel() {
     const values = await form.validateFields();
     try {
       await saveSensitiveWord(values);
-      message.success('已保存，词库已即时生效');
+      message.success(t('admin.wordSaved'));
       form.resetFields();
       load(current, keyword);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('runtime.saveFailed'));
     }
   };
 
   const columns: ColumnsType<SensitiveWordItem> = [
-    { title: '词', dataIndex: 'word' },
+    { title: t('admin.word'), dataIndex: 'word' },
     {
-      title: '动作',
+      title: t('common.action'),
       dataIndex: 'action',
       width: 110,
       render: (value: string) => actionTag(value),
     },
-    { title: '分类', dataIndex: 'category', width: 120 },
-    { title: '创建时间', dataIndex: 'createTime', width: 180 },
+    { title: t('admin.wordCategory'), dataIndex: 'category', width: 120 },
+    { title: t('common.createdAt'), dataIndex: 'createTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.action'),
       width: 90,
       render: (_, row) => (
         <Button
@@ -683,15 +696,15 @@ function WordPanel() {
           onClick={() => {
             deleteSensitiveWord(row.id)
               .then(() => {
-                message.success('已删除');
+                message.success(t('admin.wordDeleted'));
                 load(current, keyword);
               })
               .catch((err: unknown) =>
-                message.error(err instanceof Error ? err.message : '删除失败'),
+                message.error(err instanceof Error ? err.message : t('admin.wordDeleteFailed')),
               );
           }}
         >
-          删除
+          {t('common.delete')}
         </Button>
       ),
     },
@@ -701,7 +714,7 @@ function WordPanel() {
     <div>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="搜索词条"
+          placeholder={t('admin.wordSearchPlaceholder')}
           allowClear
           style={{ width: 200 }}
           onSearch={(value) => {
@@ -713,15 +726,15 @@ function WordPanel() {
           size="small"
           onClick={() => {
             reloadSensitiveWords()
-              .then((count) => message.success(`词库已重载，共 ${count} 条`))
+              .then((count) => message.success(t('admin.wordReloaded', { count })))
               .catch((err: unknown) =>
-                message.error(err instanceof Error ? err.message : '重载失败'),
+                message.error(err instanceof Error ? err.message : t('admin.wordReloadFailed')),
               );
           }}
         >
-          重载缓存
+          {t('admin.wordReload')}
         </Button>
-        <Text type="secondary">共 {total} 条</Text>
+        <Text type="secondary">{t('common.totalItems', { count: total })}</Text>
       </Space>
       <Table
         rowKey="id"
@@ -730,7 +743,7 @@ function WordPanel() {
         columns={columns}
         dataSource={rows}
         pagination={false}
-        locale={{ emptyText: <Empty description="没有词条" /> }}
+        locale={{ emptyText: <Empty description={t('admin.wordNoItems')} /> }}
       />
       <Pagination
         style={{ marginTop: 12, textAlign: 'right' }}
@@ -747,25 +760,25 @@ function WordPanel() {
         style={{ marginTop: 16 }}
         initialValues={{ action: 'BLOCK' }}
       >
-        <Form.Item name="word" rules={[{ required: true, message: '请输入敏感词' }]}>
-          <Input placeholder="敏感词" style={{ width: 180 }} />
+        <Form.Item name="word" rules={[{ required: true, message: t('admin.wordRequired') }]}>
+          <Input placeholder={t('admin.wordPlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="action">
           <Select
             style={{ width: 150 }}
             options={[
-              { label: '拦截（拒绝发布）', value: 'BLOCK' },
-              { label: '打码后放行', value: 'REPLACE' },
-              { label: '转人工待审', value: 'PENDING' },
+              { label: t('admin.wordActionBlock'), value: 'BLOCK' },
+              { label: t('admin.wordActionReplace'), value: 'REPLACE' },
+              { label: t('admin.wordActionPending'), value: 'PENDING' },
             ]}
           />
         </Form.Item>
         <Form.Item name="category">
-          <Input placeholder="分类（可选）" style={{ width: 140 }} />
+          <Input placeholder={t('admin.wordCategoryPlaceholder')} style={{ width: 140 }} />
         </Form.Item>
         <Form.Item>
           <Button type="primary" onClick={add}>
-            新增词条
+            {t('admin.wordAdd')}
           </Button>
         </Form.Item>
       </Form>
@@ -775,6 +788,7 @@ function WordPanel() {
 
 /** 运维面板：检索索引覆盖与重建、计数对账（需 sys:forum:manage:ops） */
 function OpsPanel() {
+  const { t } = useI18n();
   const canOps = hasPermission('sys:forum:manage:ops');
   const [status, setStatus] = useState<SearchStatus | null>(null);
   const [report, setReport] = useState<ReconcileReport | null>(null);
@@ -784,7 +798,7 @@ function OpsPanel() {
     fetchSearchStatus()
       .then(setStatus)
       .catch((err: unknown) => {
-        message.error(err instanceof Error ? err.message : '读取检索状态失败');
+        message.error(err instanceof Error ? err.message : tt('admin.opsStatusFailed'));
       });
   }, []);
 
@@ -796,10 +810,10 @@ function OpsPanel() {
     setBusy(true);
     try {
       const rows = await reindexSearch();
-      message.success(`已回填 ${rows} 条检索纯文本`);
+      message.success(t('admin.opsReindexed', { rows }));
       loadStatus();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '重建失败');
+      message.error(err instanceof Error ? err.message : t('admin.opsReindexFailed'));
     } finally {
       setBusy(false);
     }
@@ -811,14 +825,16 @@ function OpsPanel() {
       const result = await reconcileCounts(fix);
       setReport(result);
       if (result.diffCount === 0) {
-        message.success('核对通过：展示计数与明细一致');
+        message.success(t('admin.opsReconcileOk'));
       } else if (fix) {
-        message.warning(`发现 ${result.diffCount} 处差异，已修正 ${result.fixedCount} 处`);
+        message.warning(
+          t('admin.opsReconcileFixed', { diff: result.diffCount, fixed: result.fixedCount }),
+        );
       } else {
-        message.info(`发现 ${result.diffCount} 处差异（未修正，仅报告）`);
+        message.info(t('admin.opsReconcileReportOnly', { diff: result.diffCount }));
       }
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '对账失败');
+      message.error(err instanceof Error ? err.message : t('admin.opsReconcileFailed'));
     } finally {
       setBusy(false);
     }
@@ -828,42 +844,42 @@ function OpsPanel() {
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
       <Card
         size="small"
-        title="检索索引"
+        title={t('admin.opsIndexTitle')}
         extra={
           <Space>
             <Button size="small" onClick={loadStatus} disabled={busy}>
-              刷新状态
+              {t('admin.opsRefreshStatus')}
             </Button>
             <Button size="small" type="primary" onClick={runReindex} disabled={busy || !canOps}>
-              回填索引
+              {t('admin.opsReindex')}
             </Button>
           </Space>
         }
       >
         {status ? (
           <Descriptions size="small" column={3}>
-            <Descriptions.Item label="引擎">{status.engine}</Descriptions.Item>
-            <Descriptions.Item label="索引名">{status.indexName}</Descriptions.Item>
-            <Descriptions.Item label="分词长度">{status.ngramTokenSize}</Descriptions.Item>
-            <Descriptions.Item label="帖子总数">{status.totalThreads}</Descriptions.Item>
-            <Descriptions.Item label="已建索引">{status.indexedThreads}</Descriptions.Item>
-            <Descriptions.Item label="待回填">{status.pendingBackfill}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsEngine')}>{status.engine}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsIndexName')}>{status.indexName}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsTokenSize')}>{status.ngramTokenSize}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsTotalThreads')}>{status.totalThreads}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsIndexedThreads')}>{status.indexedThreads}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsPendingBackfill')}>{status.pendingBackfill}</Descriptions.Item>
           </Descriptions>
         ) : (
-          <Text type="secondary">读取中…</Text>
+          <Text type="secondary">{t('common.loading')}</Text>
         )}
         <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-          关键词短于分词长度时自动回退 LIKE；回填只是把历史帖的纯文本补上，可重复执行。
+          {t('admin.opsIndexHint')}
         </Paragraph>
       </Card>
 
       <Card
         size="small"
-        title="计数对账"
+        title={t('admin.opsReconcileTitle')}
         extra={
           <Space>
             <Button size="small" onClick={() => runReconcile(false)} disabled={busy}>
-              只报告
+              {t('admin.opsReportOnly')}
             </Button>
             <Button
               size="small"
@@ -871,7 +887,7 @@ function OpsPanel() {
               onClick={() => runReconcile(true)}
               disabled={busy || !canOps}
             >
-              报告并修正
+              {t('admin.opsReportAndFix')}
             </Button>
           </Space>
         }
@@ -879,9 +895,13 @@ function OpsPanel() {
         {report ? (
           <>
             <Paragraph style={{ marginBottom: 8 }}>
-              批次 {report.batchNo} · 差异 {report.diffCount} 处 · 修正 {report.fixedCount} 处 ·{' '}
-              {report.dryRun ? '仅报告' : '已写回'}
-              {report.truncated ? '（明细仅显示前 20 条）' : ''}
+              {t('admin.opsBatch', {
+                batch: report.batchNo,
+                diff: report.diffCount,
+                fixed: report.fixedCount,
+                mode: t(report.dryRun ? 'admin.opsDryRun' : 'admin.opsWritten'),
+              })}
+              {report.truncated ? t('admin.opsTruncated') : ''}
             </Paragraph>
             <Table
               size="small"
@@ -889,22 +909,24 @@ function OpsPanel() {
               dataSource={report.items}
               pagination={false}
               columns={[
-                { title: '帖子', dataIndex: 'threadId' },
-                { title: '计数项', dataIndex: 'metric', width: 100 },
-                { title: '展示值', dataIndex: 'before', width: 90 },
-                { title: '真实值', dataIndex: 'actual', width: 90 },
+                { title: t('admin.opsThread'), dataIndex: 'threadId' },
+                { title: t('admin.opsMetric'), dataIndex: 'metric', width: 100 },
+                { title: t('admin.opsBefore'), dataIndex: 'before', width: 90 },
+                { title: t('admin.opsActual'), dataIndex: 'actual', width: 90 },
                 {
-                  title: '已修正',
+                  title: t('admin.opsFixed'),
                   dataIndex: 'fixed',
                   width: 90,
-                  render: (value: boolean) => (value ? <Tag color="green">是</Tag> : <Tag>否</Tag>),
+                  render: (value: boolean) => (
+                    <Tag color="green">{value ? t('common.yes') : t('common.no')}</Tag>
+                  ),
                 },
               ]}
             />
           </>
         ) : (
           <Text type="secondary">
-            对账以明细表 COUNT 校正回复/投花/收藏三项；浏览数没有逐次流水，不纳入对账。
+            {t('admin.opsHint')}
           </Text>
         )}
       </Card>

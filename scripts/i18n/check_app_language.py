@@ -56,6 +56,7 @@ MIGRATED = (
     "whale-pm",
     "whale-form-designer",
     "whale-music",
+    "whale-forum",
 )
 
 

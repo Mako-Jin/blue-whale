@@ -7,6 +7,7 @@
 
 import { createHttpClient, type HttpOptions } from '@bluewhale/http';
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 
 const USER_STORAGE_KEY = PLATFORM_USER_KEY;
 
@@ -49,7 +50,7 @@ export function hasPermission(code: string): boolean {
   return (getCurrentUser()?.permissions ?? []).includes(code);
 }
 
-const client = createHttpClient({ getToken });
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 本子应用请求参数：body 允许直接传对象（共享客户端统一 JSON 序列化并补 Content-Type） */
 export interface ForumRequestInit {

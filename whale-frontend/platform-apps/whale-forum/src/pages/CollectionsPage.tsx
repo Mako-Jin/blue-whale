@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Button, Card, Empty, List, Pagination, Space, Spin, Tag, Typography } from 'antd';
 import { fetchMyCollections, type ThreadListItem } from '../api/forum';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 const { Text } = Typography;
 
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export default function CollectionsPage({ onOpenThread }: Props) {
+  const { t } = useI18n();
   const [items, setItems] = useState<ThreadListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -25,7 +28,7 @@ export default function CollectionsPage({ onOpenThread }: Props) {
         setTotal(Number(result.total));
         setError(null);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : '加载收藏失败'))
+      .catch((err: unknown) => setError(err instanceof Error ? err.message : tt('collections.loadFailed')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -35,21 +38,23 @@ export default function CollectionsPage({ onOpenThread }: Props) {
 
   return (
     <div className="forum-page">
-      <Card title={`我的收藏（${total}）`} bordered={false}>
-        {error ? <Alert type="error" showIcon message="收藏加载失败" description={error} /> : null}
+      <Card title={t('collections.title', { count: total })} bordered={false}>
+        {error ? (
+          <Alert type="error" showIcon message={t('collections.loadError')} description={error} />
+        ) : null}
         {loading ? (
           <div className="forum-loading">
-            <Spin tip="正在加载收藏…" />
+            <Spin tip={t('collections.loading')} />
           </div>
         ) : (
           <>
             <List
               dataSource={items}
-              locale={{ emptyText: <Empty description="还没有收藏帖子（详情页点「藏帖」）" /> }}
+              locale={{ emptyText: <Empty description={t('collections.empty')} /> }}
               renderItem={(item) => (
                 <List.Item>
                   <Space size={8} wrap>
-                    {item.status === 'SOLVED' ? <Tag color="green">已解决</Tag> : null}
+                    {item.status === 'SOLVED' ? <Tag color="green">{t('common.solved')}</Tag> : null}
                     <Button
                       type="link"
                       style={{ padding: 0 }}
@@ -58,7 +63,11 @@ export default function CollectionsPage({ onOpenThread }: Props) {
                       {item.title}
                     </Button>
                     <Text type="secondary">
-                      回复 {item.replyCount} · 浏览 {item.viewCount} · 投花 {item.likeCount}
+                      {t('common.replyViewLike', {
+                        reply: item.replyCount,
+                        view: item.viewCount,
+                        like: item.likeCount,
+                      })}
                     </Text>
                   </Space>
                 </List.Item>

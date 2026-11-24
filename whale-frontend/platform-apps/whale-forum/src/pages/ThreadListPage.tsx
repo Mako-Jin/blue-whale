@@ -27,15 +27,17 @@ import {
   type ThreadListItem,
 } from '../api/forum';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 const { Text, Paragraph } = Typography;
 
-/** 排序项（值与后端 ThreadQuery.sort 对齐） */
+/** 排序项（值与后端 ThreadQuery.sort 对齐）；只存词条键，渲染时现翻 */
 const SORTS = [
-  { label: '最新', value: 'latest' },
-  { label: '热帖', value: 'hot' },
-  { label: '精华', value: 'essence' },
-];
+  { labelKey: 'enum.sortLatest', value: 'latest' },
+  { labelKey: 'enum.sortHot', value: 'hot' },
+  { labelKey: 'enum.sortEssence', value: 'essence' },
+] as const;
 
 interface Props {
   board: BoardItem;
@@ -45,18 +47,19 @@ interface Props {
 /** 状态徽标 */
 function statusTag(status: string) {
   if (status === 'PENDING') {
-    return <Tag color="orange">待审</Tag>;
+    return <Tag color="orange">{tt('common.pending')}</Tag>;
   }
   if (status === 'SOLVED') {
-    return <Tag color="green">已解决</Tag>;
+    return <Tag color="green">{tt('common.solved')}</Tag>;
   }
   if (status === 'CLOSED') {
-    return <Tag>已关闭</Tag>;
+    return <Tag>{tt('common.closed')}</Tag>;
   }
   return null;
 }
 
 export default function ThreadListPage({ board, onOpenThread }: Props) {
+  const { t } = useI18n();
   const [items, setItems] = useState<ThreadListItem[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -97,9 +100,9 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
         ? await removeFollow('BOARD', board.id)
         : await addFollow('BOARD', board.id);
       setBoardFollowed(next.following);
-      void message.success(next.following ? '已结契，关注版块' : '已取关');
+      void message.success(next.following ? t('thread.followBoardToast') : t('thread.unfollowToast'));
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '操作失败');
+      void message.error(err instanceof Error ? err.message : t('runtime.operationFailed'));
     } finally {
       setFollowLoading(false);
     }
@@ -121,10 +124,10 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
           setCurrent(Number(data.current));
           setError(null);
         })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : '加载失败'))
+        .catch((err: unknown) => setError(err instanceof Error ? err.message : t('runtime.loadFailed')))
         .finally(() => setLoading(false));
     },
-    [board.id],
+    [board.id, t],
   );
 
   useEffect(() => {
@@ -145,14 +148,14 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
       setEditorOpen(false);
       form.resetFields();
       if (created.status === 'PENDING') {
-        void message.success('已提交，等待版主审核');
+        void message.success(t('thread.submittedAudit'));
         onOpenThread(created.id);
       } else {
-        void message.success('发布成功');
+        void message.success(t('thread.publishedToast'));
         load(1, sort, keyword);
       }
     } catch (err: unknown) {
-      void message.error(err instanceof Error ? err.message : '发布失败');
+      void message.error(err instanceof Error ? err.message : t('thread.publishFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -171,10 +174,10 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
             loading={followLoading}
             onClick={onToggleFollowBoard}
           >
-            {boardFollowed ? '已结契' : '结契版块'}
+            {boardFollowed ? t('thread.following') : t('thread.followBoard')}
           </Button>
           <Segmented
-            options={SORTS}
+            options={SORTS.map((item) => ({ label: t(item.labelKey), value: item.value }))}
             value={sort}
             onChange={(value) => {
               setSort(String(value));
@@ -183,7 +186,7 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
           />
           <Input.Search
             allowClear
-            placeholder="搜索标题与正文"
+            placeholder={t('thread.searchPlaceholder')}
             style={{ width: 240 }}
             onSearch={(value) => {
               setKeyword(value.trim());
@@ -192,7 +195,7 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
           />
           {hasPermission('sys:forum:thread:add') ? (
             <Button type="primary" onClick={() => setEditorOpen(true)}>
-              发帖
+              {t('thread.newThread')}
             </Button>
           ) : null}
         </Space>
@@ -200,7 +203,7 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
 
       {keyword ? (
         <Paragraph type="secondary">
-          全文检索「{keyword}」命中 {total} 条（标题命中优先；单字检索走 LIKE 回退）
+          {t('thread.searchHit', { keyword, total })}
         </Paragraph>
       ) : null}
 
@@ -210,7 +213,7 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
         <List
           loading={loading}
           dataSource={items}
-          locale={{ emptyText: '还没有帖子，来发第一帖吧' }}
+          locale={{ emptyText: t('thread.noThreads') }}
           pagination={{
             current,
             total,
@@ -227,8 +230,8 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
               <List.Item.Meta
                 title={
                   <Space size={4} wrap>
-                    {item.pinned === 1 ? <Tag color="red">悬榜</Tag> : null}
-                    {item.essence === 1 ? <Tag color="gold">金榜</Tag> : null}
+                    {item.pinned === 1 ? <Tag color="red">{t('common.pinned')}</Tag> : null}
+                    {item.essence === 1 ? <Tag color="gold">{t('common.essence')}</Tag> : null}
                     {statusTag(item.status)}
                     <a>{item.title}</a>
                   </Space>
@@ -237,12 +240,12 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
                   <Space size={12} wrap>
                     <Text type="secondary">
                       {item.anonymous === 1
-                        ? `匿名鲸友 ${item.anonymousNo ?? ''}`
-                        : `鲸友 #${item.authorId}`}
+                        ? t('common.anonymous', { no: item.anonymousNo ?? '' })
+                        : t('common.user', { id: item.authorId })}
                     </Text>
                     <Text type="secondary">{item.publishTime ?? item.lastReplyTime ?? ''}</Text>
-                    <Text type="secondary">回复 {item.replyCount}</Text>
-                    <Text type="secondary">浏览 {item.viewCount}</Text>
+                    <Text type="secondary">{t('common.replies', { count: item.replyCount })}</Text>
+                    <Text type="secondary">{t('common.views', { count: item.viewCount })}</Text>
                   </Space>
                 }
               />
@@ -255,40 +258,40 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
       )}
 
       <Modal
-        title={`在「${board.name}」发帖`}
+        title={t('thread.newThreadTitle', { board: board.name })}
         open={editorOpen}
         onCancel={() => setEditorOpen(false)}
         onOk={submit}
         confirmLoading={submitting}
-        okText="发布"
+        okText={t('thread.publish')}
         destroyOnHidden
         width={720}
       >
         <Form form={form} layout="vertical">
           <Form.Item
             name="title"
-            label="标题"
+            label={t('common.title')}
             rules={[
-              { required: true, message: '请输入标题' },
-              { max: 120, message: '标题不超过 120 字' },
+              { required: true, message: t('thread.titleRequired') },
+              { max: 120, message: t('thread.titleMax') },
             ]}
           >
-            <Input placeholder="一句话说清主题" />
+            <Input placeholder={t('thread.titlePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="content"
-            label="正文"
-            rules={[{ required: true, message: '请输入正文' }]}
-            extra="支持简单 HTML（p/strong/em/ul/li/pre/code/a）。含 script、on* 事件等危险内容会被服务端拒绝。"
+            label={t('common.content')}
+            rules={[{ required: true, message: t('thread.contentRequired') }]}
+            extra={t('thread.contentExtra')}
           >
-            <Input.TextArea rows={10} placeholder="<p>正文…</p>" />
+            <Input.TextArea rows={10} placeholder={t('thread.contentPlaceholder')} />
           </Form.Item>
           <Form.Item
             name="tags"
-            label="标签"
-            extra="逗号分隔，最多 10 个，单个不超过 32 字符；标签页按标签聚合同类帖子。"
+            label={t('common.tags')}
+            extra={t('thread.tagExtra')}
           >
-            <Input placeholder="例如：后端,讨论" />
+            <Input placeholder={t('thread.tagPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

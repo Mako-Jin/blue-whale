@@ -1,0 +1,46 @@
+// 鲸榜（只读热榜快照）与我的收藏。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const hotMessages = defineMessages(
+  {
+    'hot.title24h': '鲸榜 · 近 24 小时热议',
+    'hot.title7d': '鲸榜 · 近 7 日热议',
+    'hot.window24h': '24 小时',
+    'hot.window7d': '7 日',
+    'hot.refreshSnapshot': '刷新快照',
+    'hot.loadFailed': '加载热榜失败',
+    'hot.loadError': '热榜加载失败',
+    'hot.loading': '正在读取热榜…',
+    'hot.empty24h': '近 24 小时还没有上榜的帖子',
+    'hot.empty7d': '近 7 天还没有上榜的帖子',
+    'hot.score': '热度 {score} · 回复 {reply} · 投花 {like} · 浏览 {view}',
+    'hot.refreshed': '热榜已刷新（{count} 条）',
+    'hot.refreshFailed': '刷新失败',
+    'collections.title': '我的收藏（{count}）',
+    'collections.loadError': '收藏加载失败',
+    'collections.loading': '正在加载收藏…',
+    'collections.loadFailed': '加载收藏失败',
+    'collections.empty': '还没有收藏帖子（详情页点「藏帖」）',
+  },
+  {
+    'hot.title24h': 'Hot chart · Last 24 hours',
+    'hot.title7d': 'Hot chart · Last 7 days',
+    'hot.window24h': '24 hours',
+    'hot.window7d': '7 days',
+    'hot.refreshSnapshot': 'Refresh snapshot',
+    'hot.loadFailed': 'Failed to load the hot chart',
+    'hot.loadError': 'Hot chart could not be loaded',
+    'hot.loading': 'Loading hot chart…',
+    'hot.empty24h': 'No threads on the chart in the last 24 hours',
+    'hot.empty7d': 'No threads on the chart in the last 7 days',
+    'hot.score': 'Score {score} · {reply} replies · {like} likes · {view} views',
+    'hot.refreshed': 'Hot chart refreshed ({count} entries)',
+    'hot.refreshFailed': 'Failed to refresh',
+    'collections.title': 'My collections ({count})',
+    'collections.loadError': 'Collections could not be loaded',
+    'collections.loading': 'Loading collections…',
+    'collections.loadFailed': 'Failed to load collections',
+    'collections.empty': 'No saved threads yet (use "Save" on a thread)',
+  },
+);

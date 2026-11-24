@@ -6,6 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Empty, Spin, Tag, Typography } from 'antd';
 import { fetchBoards, fetchMyExp, type BoardItem } from './api/forum';
+import { useI18n } from './i18n';
+import { tt } from './i18n/t';
 import ThreadListPage from './pages/ThreadListPage';
 import ThreadDetailPage from './pages/ThreadDetailPage';
 import AdminPage from './pages/AdminPage';
@@ -23,6 +25,7 @@ interface ViewState {
 }
 
 export default function App() {
+  const { t } = useI18n();
   const [boards, setBoards] = useState<BoardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +48,7 @@ export default function App() {
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : '无法加载版块');
+          setError(err instanceof Error ? err.message : tt('shell.loadBoardsFailed'));
         }
       })
       .finally(() => {
@@ -124,7 +127,7 @@ export default function App() {
   if (loading) {
     return (
       <div className="forum-loading">
-        <Spin tip="正在连接鲸议台…" />
+        <Spin tip={t('shell.connecting')} />
       </div>
     );
   }
@@ -132,7 +135,7 @@ export default function App() {
   return (
     <div className="forum-layout">
       <aside className="forum-sidebar">
-        <div className="forum-brand">鲸议台</div>
+        <div className="forum-brand">{t('shell.brand')}</div>
         <ul className="forum-nav">
           {tree.map(({ root, children }) => (
             <li key={root.id}>
@@ -142,8 +145,8 @@ export default function App() {
                 onClick={() => openBoard(root.id)}
               >
                 {root.name}
-                {root.auditMode === 1 ? <Tag color="orange">先审后发</Tag> : null}
-                {root.postPolicy === 'READONLY' ? <Tag>只读</Tag> : null}
+                {root.auditMode === 1 ? <Tag color="orange">{t('common.auditFirst')}</Tag> : null}
+                {root.postPolicy === 'READONLY' ? <Tag>{t('common.readonly')}</Tag> : null}
               </button>
               {children.length > 0 ? (
                 <ul className="forum-subnav">
@@ -169,37 +172,37 @@ export default function App() {
             className={view.kind === 'hot' ? 'is-active' : undefined}
             onClick={openHot}
           >
-            鲸榜
+            {t('shell.navHot')}
           </button>
           <button
             type="button"
             className={view.kind === 'discovery' ? 'is-active' : undefined}
             onClick={openDiscovery}
           >
-            发现
+            {t('shell.navDiscovery')}
           </button>
           <button
             type="button"
             className={view.kind === 'profile' ? 'is-active' : undefined}
             onClick={openProfile}
           >
-            我的
+            {t('shell.navMine')}
           </button>
           <button
             type="button"
             className={view.kind === 'collections' ? 'is-active' : undefined}
             onClick={openCollections}
           >
-            我的收藏
+            {t('shell.navCollections')}
           </button>
           <button
             type="button"
             className={view.kind === 'admin' ? 'is-active' : undefined}
             onClick={openAdmin}
           >
-            管理台
+            {t('shell.navAdmin')}
           </button>
-          <Text type="secondary">论坛经验 {expTotal ?? '—'} · 人发帖 · 内容沉淀 · 知识复用</Text>
+          <Text type="secondary">{t('shell.slogan', { exp: expTotal ?? '—' })}</Text>
         </div>
       </aside>
 
@@ -208,8 +211,8 @@ export default function App() {
           <Alert
             type="error"
             showIcon
-            message="论坛服务暂不可用"
-            description={`${error}（请确认 whale-forum 已启动、网关已配置 /forum/** 路由）`}
+            message={t('shell.serviceUnavailable')}
+            description={t('shell.serviceHint', { error })}
           />
         ) : view.kind === 'admin' ? (
           <AdminPage />
@@ -226,7 +229,7 @@ export default function App() {
         ) : activeBoard ? (
           <ThreadListPage board={activeBoard} onOpenThread={openThread} />
         ) : (
-          <Empty description="暂无可见版块，请联系管理员配置版块权限" />
+          <Empty description={t('shell.noBoards')} />
         )}
       </main>
     </div>

@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, Space, Typography } from 'antd';
 import { fetchAppealMaterialPreview, type AppealMaterial } from '../api/forum';
+import { useI18n } from '../i18n';
 
 const { Text } = Typography;
 
@@ -22,11 +23,12 @@ function downloadHref(material: AppealMaterial): string {
 
 /** 单份材料：图片显示缩略图，其余或加载失败降级为文件名链接 */
 function MaterialThumb({ material }: { material: AppealMaterial }) {
+  const { t } = useI18n();
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [visible, setVisible] = useState(false);
   const holderRef = useRef<HTMLDivElement | null>(null);
-  const label = material.fileName ?? `文件 #${material.fileId}`;
+  const label = material.fileName ?? t('runtime.fileFallback', { id: material.fileId });
   const image = isImage(material);
 
   // 进入视口才拉取；不做懒加载时，复核台一次展开多条工单会并发打满预览接口
