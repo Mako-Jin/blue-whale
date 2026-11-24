@@ -32,6 +32,8 @@ import { pageApi } from '../api/page';
 import { spaceApi } from '../api/space';
 import type { DocPageTree, DocPageType, DocRecent, DocSpace } from '../api/types';
 import { formatTime } from '../utils/docContent';
+import { roleLabel, visibilityLabel } from '../utils/docLabels';
+import { useI18n } from '../i18n';
 import DocEditor from '../components/DocEditor';
 import MemberPanel from '../components/MemberPanel';
 import PageTree from '../components/PageTree';
@@ -39,20 +41,6 @@ import RecycleBin from '../components/RecycleBin';
 
 const { Text } = Typography;
 const { Sider, Content } = Layout;
-
-/** 可见性文案 */
-const VISIBILITY_LABEL: Record<string, string> = {
-  PUBLIC: '公开',
-  MEMBER: '成员可见',
-};
-
-/** 角色文案 */
-const ROLE_LABEL: Record<string, string> = {
-  OWNER: '所有者',
-  ADMIN: '管理员',
-  EDITOR: '编辑者',
-  READER: '阅读者',
-};
 
 /** 新建页面表单项 */
 interface CreateFormValues {
@@ -97,6 +85,7 @@ function toParentOptions(nodes: DocPageTree[]): ParentOption[] {
 
 export default function Workspace() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const { spaceId: spaceIdParam } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const spaceId = Number(spaceIdParam);
@@ -249,7 +238,7 @@ export default function Workspace() {
         title: values.title.trim(),
         pageType: createType,
       });
-      message.success(createType === 'FOLDER' ? '目录已创建' : '页面已创建');
+      message.success(createType === 'FOLDER' ? t('workspace.folderCreated') : t('workspace.pageCreated'));
       setCreateType(null);
       await loadTree();
       selectPage(created.id);
@@ -261,7 +250,7 @@ export default function Workspace() {
   };
 
   if (!Number.isFinite(spaceId) || spaceId <= 0) {
-    return <Empty description="空间地址无效" style={{ padding: 48 }} />;
+    return <Empty description={t('workspace.invalidSpace')} style={{ padding: 48 }} />;
   }
 
   if (loading && !space) {
@@ -273,11 +262,11 @@ export default function Workspace() {
   }
 
   if (!space) {
-    return <Empty description="空间不存在或无权访问" style={{ padding: 48 }} />;
+    return <Empty description={t('workspace.spaceUnavailable')} style={{ padding: 48 }} />;
   }
 
   const parentOptions: ParentOption[] = [
-    { title: '📚 根目录', value: 0, children: toParentOptions(pages) },
+    { title: t('workspace.rootFolder'), value: 0, children: toParentOptions(pages) },
   ];
 
   return (
@@ -285,18 +274,16 @@ export default function Workspace() {
       <Sider className="doc-workspace-sider" width={300} theme="light">
         <div className="doc-workspace-space">
           <Link to="/spaces" className="doc-workspace-back">
-            <ArrowLeftOutlined /> 空间列表
+            <ArrowLeftOutlined /> {t('workspace.backToSpaces')}
           </Link>
           <Typography.Title level={5} style={{ margin: '8px 0 4px' }}>
             {space.icon || '📄'} {space.name}
           </Typography.Title>
           <Space size={4} wrap>
             <Tag color={space.visibility === 'PUBLIC' ? 'blue' : 'default'}>
-              {VISIBILITY_LABEL[space.visibility] ?? space.visibility}
+              {visibilityLabel(space.visibility)}
             </Tag>
-            {space.memberRole && (
-              <Tag color="green">{ROLE_LABEL[space.memberRole] ?? space.memberRole}</Tag>
-            )}
+            {space.memberRole && <Tag color="green">{roleLabel(space.memberRole)}</Tag>}
           </Space>
           {space.description && (
             <Text
@@ -313,25 +300,25 @@ export default function Workspace() {
           {canContribute && (
             <>
               <Button block icon={<FileAddOutlined />} onClick={() => openCreate('PAGE')}>
-                新建页面
+                {t('workspace.newPage')}
               </Button>
               <Button block icon={<FolderAddOutlined />} onClick={() => openCreate('FOLDER')}>
-                新建目录
+                {t('workspace.newFolder')}
               </Button>
             </>
           )}
           {canManageMember && (
             <Button block icon={<TeamOutlined />} onClick={() => setMemberOpen(true)}>
-              成员管理
+              {t('workspace.members')}
             </Button>
           )}
           {canManageRecycle && (
             <Button block icon={<DeleteOutlined />} onClick={() => setRecycleOpen(true)}>
-              回收站
+              {t('workspace.recycle')}
             </Button>
           )}
           <Button block icon={<ClockCircleOutlined />} onClick={() => void openRecent()}>
-            最近访问
+            {t('workspace.recent')}
           </Button>
         </div>
 
@@ -358,7 +345,7 @@ export default function Workspace() {
               onDeleted={clearPage}
             />
           ) : (
-            <Empty description="从左侧选择一个页面开始阅读或编辑" style={{ padding: 64 }} />
+            <Empty description={t('workspace.selectPageHint')} style={{ padding: 64 }} />
           )}
         </Card>
       </Content>
@@ -373,7 +360,7 @@ export default function Workspace() {
       />
 
       <Modal
-        title="最近访问"
+        title={t('workspace.recentTitle')}
         open={recentOpen}
         onCancel={() => setRecentOpen(false)}
         footer={null}
@@ -383,7 +370,7 @@ export default function Workspace() {
         <Spin spinning={recentLoading}>
           <List
             dataSource={recentItems}
-            locale={{ emptyText: <Empty description="暂无访问记录" /> }}
+            locale={{ emptyText: <Empty description={t('workspace.recentEmpty')} /> }}
             renderItem={(item) => (
               <List.Item>
                 <List.Item.Meta
@@ -395,7 +382,11 @@ export default function Workspace() {
                       {item.title}
                     </Link>
                   }
-                  description={`${item.spaceName} · /${item.slug} · 访问于 ${formatTime(item.visitedAt)}`}
+                  description={t('workspace.recentMeta', {
+                    space: item.spaceName,
+                    slug: item.slug,
+                    time: formatTime(item.visitedAt),
+                  })}
                 />
               </List.Item>
             )}
@@ -404,7 +395,7 @@ export default function Workspace() {
       </Modal>
 
       <Modal
-        title={createType === 'FOLDER' ? '新建目录' : '新建页面'}
+        title={createType === 'FOLDER' ? t('workspace.newFolder') : t('workspace.newPage')}
         open={Boolean(createType)}
         confirmLoading={creating}
         onOk={() => void submitCreate()}
@@ -414,22 +405,26 @@ export default function Workspace() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="title"
-            label="标题"
+            label={t('common.title')}
             rules={[
-              { required: true, message: '请输入标题' },
-              { max: 200, message: '最多 200 字' },
+              { required: true, message: t('workspace.titleRequired') },
+              { max: 200, message: t('common.maxChars', { count: 200 }) },
             ]}
           >
             <Input
-              placeholder={createType === 'FOLDER' ? '例如 产品需求' : '例如 需求说明'}
+              placeholder={
+                createType === 'FOLDER'
+                  ? t('workspace.folderPlaceholder')
+                  : t('workspace.pagePlaceholder')
+              }
               autoFocus
             />
           </Form.Item>
-          <Form.Item name="parentId" label="父节点" initialValue={0}>
+          <Form.Item name="parentId" label={t('workspace.parentNode')} initialValue={0}>
             <TreeSelect
               treeData={parentOptions}
               treeDefaultExpandAll
-              placeholder="选择父节点（默认根目录）"
+              placeholder={t('workspace.parentPlaceholder')}
               allowClear
             />
           </Form.Item>

@@ -1,0 +1,46 @@
+// 评论页签：列表、回复、解决与删除。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const commentMessages = defineMessages(
+  {
+    'comment.author': '用户 {id}',
+    'comment.replyTo': '回复用户 {id}',
+    'comment.cancelReply': '取消回复',
+    'comment.reply': '回复',
+    'comment.reopen': '重新打开',
+    'comment.resolve': '标记解决',
+    'comment.resolved': '已解决',
+    'comment.empty': '暂无评论',
+    'comment.joinHint': '加入空间后可参与评论。',
+    'comment.replyPlaceholder': '写下回复…',
+    'comment.placeholder': '写下评论，支持 @用户ID 提及',
+    'comment.mention': '@提及',
+    'comment.mentionPrompt': '输入要 @ 的用户ID',
+    'comment.published': '评论已发布',
+    'comment.replyPublished': '回复已发布',
+    'comment.deleteConfirmTitle': '删除该评论？',
+    'comment.deleteConfirmContent': '主评论下的回复会一并删除。',
+    'comment.deleted': '评论已删除',
+  },
+  {
+    'comment.author': 'User {id}',
+    'comment.replyTo': 'Replying to user {id}',
+    'comment.cancelReply': 'Cancel reply',
+    'comment.reply': 'Reply',
+    'comment.reopen': 'Reopen',
+    'comment.resolve': 'Mark resolved',
+    'comment.resolved': 'Resolved',
+    'comment.empty': 'No comments',
+    'comment.joinHint': 'Join the space to take part in comments.',
+    'comment.replyPlaceholder': 'Write a reply…',
+    'comment.placeholder': 'Write a comment; mention users with @userid',
+    'comment.mention': '@Mention',
+    'comment.mentionPrompt': 'Enter the user id to mention',
+    'comment.published': 'Comment posted',
+    'comment.replyPublished': 'Reply posted',
+    'comment.deleteConfirmTitle': 'Delete this comment?',
+    'comment.deleteConfirmContent': 'Replies under the comment are deleted as well.',
+    'comment.deleted': 'Comment deleted',
+  },
+);

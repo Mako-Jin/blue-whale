@@ -24,6 +24,7 @@ import { pageApi } from '../api/page';
 import { spaceApi } from '../api/space';
 import { templateApi, type TemplateSavePayload } from '../api/template';
 import type { DocJson, DocPageTree, DocSpace, DocTemplate } from '../api/types';
+import { useI18n } from '../i18n';
 
 const { Text } = Typography;
 
@@ -91,6 +92,7 @@ function toParentOptions(nodes: DocPageTree[]): ParentOption[] {
 
 export default function TemplatesPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [form] = Form.useForm<TemplateFormValues>();
   const [applyForm] = Form.useForm<ApplyFormValues>();
@@ -171,10 +173,10 @@ export default function TemplatesPage() {
       };
       if (editing) {
         await templateApi.update(editing.id, payload);
-        message.success('模板已更新');
+        message.success(t('template.updated'));
       } else {
         await templateApi.create(payload);
-        message.success('模板已创建');
+        message.success(t('template.created'));
       }
       setEditorOpen(false);
       await load(filterSpace);
@@ -188,7 +190,7 @@ export default function TemplatesPage() {
   const remove = async (template: DocTemplate) => {
     try {
       await templateApi.remove(template.id);
-      message.success('模板已删除');
+      message.success(t('template.removed'));
       await load(filterSpace);
     } catch (error) {
       message.error((error as Error).message);
@@ -225,7 +227,7 @@ export default function TemplatesPage() {
         parentId: values.parentId ?? 0,
         title: values.title,
       });
-      message.success('页面已创建');
+      message.success(t('template.pageCreated'));
       setApplying(null);
       navigate(`/space/${created.spaceId}?pageId=${created.id}`);
     } catch (error) {
@@ -237,12 +239,12 @@ export default function TemplatesPage() {
 
   return (
     <Card
-      title="文档模板"
+      title={t('template.title')}
       extra={
         <Space>
           <Select
             allowClear
-            placeholder="按空间筛选"
+            placeholder={t('template.filterPlaceholder')}
             value={filterSpace}
             options={spaceOptions}
             onChange={(value) => {
@@ -253,24 +255,24 @@ export default function TemplatesPage() {
           />
           {canManage && (
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-              新建模板
+              {t('template.create')}
             </Button>
           )}
         </Space>
       }
     >
       <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-        模板用于快速创建结构一致的页面；租户级模板对所有空间可见。
+        {t('template.hint')}
       </Text>
       <Table<DocTemplate>
         rowKey="id"
         loading={loading}
         dataSource={templates}
-        locale={{ emptyText: <Empty description="暂无模板" /> }}
+        locale={{ emptyText: <Empty description={t('template.empty')} /> }}
         pagination={{ pageSize: 10, hideOnSinglePage: true }}
         columns={[
           {
-            title: '名称',
+            title: t('common.name'),
             dataIndex: 'name',
             render: (value: string, record) => (
               <Space size={6}>
@@ -280,32 +282,33 @@ export default function TemplatesPage() {
             ),
           },
           {
-            title: '范围',
+            title: t('common.scope'),
             dataIndex: 'spaceId',
             width: 180,
             render: (value: number) =>
               value ? (
                 <Tag color="blue">
-                  {spaces.find((item) => item.id === value)?.name ?? `空间 ${value}`}
+                  {spaces.find((item) => item.id === value)?.name ??
+                    t('template.spaceFallback', { id: value })}
                 </Tag>
               ) : (
-                <Tag>租户级</Tag>
+                <Tag>{t('template.tenantLevel')}</Tag>
               ),
           },
           {
-            title: '说明',
+            title: t('common.description'),
             dataIndex: 'description',
             ellipsis: true,
             render: (value?: string | null) => value || '—',
           },
           {
-            title: '更新时间',
+            title: t('common.updatedAt'),
             dataIndex: 'updateTime',
             width: 180,
             render: (value?: string | null) => value || '—',
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 200,
             render: (_, record) => (
               <Space size={4}>
@@ -315,22 +318,22 @@ export default function TemplatesPage() {
                     icon={<FileAddOutlined />}
                     onClick={() => void openApply(record)}
                   >
-                    使用
+                    {t('common.use')}
                   </Button>
                 )}
                 {canManage && (
                   <Button type="link" icon={<EditOutlined />} onClick={() => openEdit(record)}>
-                    编辑
+                    {t('common.edit')}
                   </Button>
                 )}
                 {canManage && (
                   <Popconfirm
-                    title="删除该模板？"
-                    okText="删除"
+                    title={t('template.deleteConfirm')}
+                    okText={t('common.delete')}
                     onConfirm={() => void remove(record)}
                   >
                     <Button type="link" danger icon={<DeleteOutlined />}>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -341,7 +344,7 @@ export default function TemplatesPage() {
       />
 
       <Modal
-        title={editing ? '编辑模板' : '新建模板'}
+        title={editing ? t('template.editTitle') : t('template.createTitle')}
         open={editorOpen}
         confirmLoading={saving}
         onOk={() => void submitTemplate()}
@@ -350,33 +353,46 @@ export default function TemplatesPage() {
         width={640}
       >
         <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item name="spaceId" label="归属空间" initialValue={0}>
-            <Select options={[{ value: 0, label: '租户级（所有空间可用）' }, ...spaceOptions]} />
+          <Form.Item name="spaceId" label={t('template.fieldSpace')} initialValue={0}>
+            <Select
+              options={[{ value: 0, label: t('template.tenantOption') }, ...spaceOptions]}
+            />
           </Form.Item>
           <Form.Item
             name="name"
-            label="模板名称"
+            label={t('template.fieldName')}
             rules={[
-              { required: true, message: '请输入模板名称' },
-              { max: 100, message: '最多 100 字' },
+              { required: true, message: t('template.nameRequired') },
+              { max: 100, message: t('common.maxChars', { count: 100 }) },
             ]}
           >
-            <Input placeholder="例如 需求评审记录" />
+            <Input placeholder={t('template.namePlaceholder')} />
           </Form.Item>
-          <Form.Item name="description" label="说明" rules={[{ max: 500, message: '最多 500 字' }]}>
-            <Input placeholder="模板用途（可选）" />
+          <Form.Item
+            name="description"
+            label={t('common.description')}
+            rules={[{ max: 500, message: t('common.maxChars', { count: 500 }) }]}
+          >
+            <Input placeholder={t('template.descriptionPlaceholder')} />
           </Form.Item>
-          <Form.Item name="icon" label="图标" rules={[{ max: 64, message: '最多 64 字' }]}>
-            <Input placeholder="例如 📝（可选）" />
+          <Form.Item
+            name="icon"
+            label={t('space.fieldIcon')}
+            rules={[{ max: 64, message: t('common.maxChars', { count: 64 }) }]}
+          >
+            <Input placeholder={t('template.iconPlaceholder')} />
           </Form.Item>
-          <Form.Item name="content" label="初始正文（逐行转为段落）">
-            <Input.TextArea autoSize={{ minRows: 6, maxRows: 14 }} placeholder="模板初始内容" />
+          <Form.Item name="content" label={t('template.fieldContent')}>
+            <Input.TextArea
+              autoSize={{ minRows: 6, maxRows: 14 }}
+              placeholder={t('template.contentPlaceholder')}
+            />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`使用模板「${applying?.name ?? ''}」`}
+        title={t('template.applyTitle', { name: applying?.name ?? '' })}
         open={Boolean(applying)}
         confirmLoading={saving}
         onOk={() => void submitApply()}
@@ -386,28 +402,34 @@ export default function TemplatesPage() {
         <Form form={applyForm} layout="vertical" preserve={false}>
           <Form.Item
             name="spaceId"
-            label="目标空间"
-            rules={[{ required: true, message: '请选择目标空间' }]}
+            label={t('template.targetSpace')}
+            rules={[{ required: true, message: t('template.spaceRequired') }]}
           >
             <Select
               options={spaceOptions}
-              placeholder="选择空间"
+              placeholder={t('template.selectSpace')}
               onChange={(value: number) => {
                 applyForm.setFieldValue('parentId', 0);
                 void loadTree(value);
               }}
             />
           </Form.Item>
-          <Form.Item name="parentId" label="父节点" initialValue={0}>
+          <Form.Item name="parentId" label={t('workspace.parentNode')} initialValue={0}>
             <TreeSelect
-              treeData={[{ title: '📚 根目录', value: 0, children: toParentOptions(applyTree) }]}
+              treeData={[
+                { title: t('workspace.rootFolder'), value: 0, children: toParentOptions(applyTree) },
+              ]}
               treeDefaultExpandAll
-              placeholder="默认根目录"
+              placeholder={t('template.parentPlaceholder')}
               allowClear
             />
           </Form.Item>
-          <Form.Item name="title" label="页面标题" rules={[{ max: 200, message: '最多 200 字' }]}>
-            <Input placeholder="默认使用模板名称" />
+          <Form.Item
+            name="title"
+            label={t('template.pageTitle')}
+            rules={[{ max: 200, message: t('common.maxChars', { count: 200 }) }]}
+          >
+            <Input placeholder={t('template.titlePlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

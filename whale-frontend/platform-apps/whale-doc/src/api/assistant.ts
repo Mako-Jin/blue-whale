@@ -3,6 +3,7 @@
 // 后端响应为 { code, message, data } 信封（SSE 除外），Id 一律按字符串处理。
 
 import { streamSse } from './client';
+import { tt } from '../i18n/t';
 
 /** 引用（回答中的 [S1]…[Sn]） */
 export interface AssistantCitation {
@@ -72,7 +73,7 @@ export async function askDocAssistant(
           break;
         case 'error': {
           const payload = data as { message?: string };
-          handlers.onError?.(payload.message ?? 'AI 回答失败');
+          handlers.onError?.(payload.message ?? tt('runtime.aiFailed'));
           break;
         }
         default:

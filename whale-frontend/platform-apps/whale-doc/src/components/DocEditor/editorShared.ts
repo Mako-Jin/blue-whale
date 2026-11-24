@@ -1,7 +1,7 @@
-// DocEditor 拆分出的共享常量与纯工具函数
+// DocEditor 拆分出的共享常量与纯工具函数（状态文案见 utils/docLabels.ts，那里按当前语言现翻）
 
 import type { JSONContent } from '@tiptap/react';
-import type { DocPage, DocPageStatus } from '../../api/types';
+import type { DocPage } from '../../api/types';
 
 /** 自动保存防抖间隔 */
 export const AUTOSAVE_MS = 2000;
@@ -34,22 +34,6 @@ export function collabColor(seed: number | string | undefined): string {
 export function avatarText(name: string): string {
   return (name || '?').slice(0, 1).toUpperCase();
 }
-
-/** 状态文案 */
-export const STATUS_LABEL: Record<DocPageStatus, string> = {
-  DRAFT: '草稿',
-  PUBLISHED: '已发布',
-  ARCHIVED: '已归档',
-  PENDING_APPROVAL: '待审批',
-};
-
-/** 状态颜色 */
-export const STATUS_COLOR: Record<DocPageStatus, string> = {
-  DRAFT: 'gold',
-  PUBLISHED: 'green',
-  ARCHIVED: 'default',
-  PENDING_APPROVAL: 'blue',
-};
 
 /** 页面是否可编辑（待审批与已归档只读） */
 export function isPageEditable(page: DocPage): boolean {

@@ -21,6 +21,8 @@ import { spaceApi } from '../api/space';
 import { tagApi } from '../api/tag';
 import type { DocSearchItem, DocSpace, DocTag } from '../api/types';
 import { formatTime } from '../utils/docContent';
+import { useI18n } from '../i18n';
+import { statusLabel } from '../utils/docLabels';
 
 const { Text, Paragraph } = Typography;
 
@@ -46,6 +48,7 @@ function highlight(text: string, keyword: string) {
 
 export default function SearchPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [keyword, setKeyword] = useState('');
   const [current, setCurrent] = useState(1);
   const [items, setItems] = useState<DocSearchItem[]>([]);
@@ -132,7 +135,7 @@ export default function SearchPage() {
             allowClear
             enterButton={<SearchOutlined />}
             size="large"
-            placeholder="搜索页面标题或正文，例如「发布流程」"
+            placeholder={t('search.placeholder')}
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             onSearch={(value) => submit(value)}
@@ -141,7 +144,7 @@ export default function SearchPage() {
           <Space wrap>
             <Select
               allowClear
-              placeholder="全部空间"
+              placeholder={t('search.allSpaces')}
               style={{ minWidth: 200 }}
               value={spaceId}
               options={spaces.map((space) => ({ value: space.id, label: space.name }))}
@@ -149,7 +152,7 @@ export default function SearchPage() {
             />
             <Select
               allowClear
-              placeholder="全部标签"
+              placeholder={t('search.allTags')}
               style={{ minWidth: 180 }}
               value={tagId}
               disabled={!spaceId}
@@ -157,10 +160,7 @@ export default function SearchPage() {
               onChange={changeTag}
             />
           </Space>
-          <Text type="secondary">
-            仅检索已发布页面：公开空间对所有人生效，成员空间仅对空间成员生效； 受限页面仅对 ACL
-            授权用户可见，标签筛选需先选择空间。
-          </Text>
+          <Text type="secondary">{t('search.hint')}</Text>
         </Space>
       </Card>
 
@@ -168,11 +168,11 @@ export default function SearchPage() {
         {searched ? (
           <Card style={{ marginTop: 16 }}>
             <Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-              共 {total} 条结果
+              {t('search.resultCount', { count: total })}
             </Text>
             <List
               dataSource={items}
-              locale={{ emptyText: <Empty description="没有匹配的页面，换个关键字试试" /> }}
+              locale={{ emptyText: <Empty description={t('search.empty')} /> }}
               renderItem={(item) => (
                 <List.Item className="doc-result-item">
                   <List.Item.Meta
@@ -182,17 +182,21 @@ export default function SearchPage() {
                         <Link to={`/space/${item.spaceId}?pageId=${item.pageId}`}>
                           {highlight(item.title, keyword)}
                         </Link>
-                        <Tag color="green">已发布</Tag>
+                        <Tag color="green">{statusLabel(item.status)}</Tag>
                         <Text type="secondary">{item.spaceName}</Text>
                       </Space>
                     }
                     description={
                       <Space direction="vertical" size={4}>
                         <Paragraph style={{ margin: 0 }}>
-                          {item.snippet ? highlight(item.snippet, keyword) : '暂无摘要'}
+                          {item.snippet ? highlight(item.snippet, keyword) : t('search.noSnippet')}
                         </Paragraph>
                         <Text type="secondary">
-                          r{item.revision} · 更新于 {formatTime(item.updateTime)} · /{item.slug}
+                          {t('search.metaLine', {
+                            revision: item.revision,
+                            time: formatTime(item.updateTime),
+                            slug: item.slug,
+                          })}
                         </Text>
                       </Space>
                     }
@@ -216,7 +220,7 @@ export default function SearchPage() {
             )}
           </Card>
         ) : (
-          <Empty description="输入关键字开始搜索" style={{ padding: 48 }} />
+          <Empty description={t('search.idle')} style={{ padding: 48 }} />
         )}
       </Spin>
     </div>

@@ -21,6 +21,7 @@ import {
   type CollabStatus,
   type CollabUser,
 } from '../../collab/DocCollabProvider';
+import { tt } from '../../i18n/t';
 import { EMPTY_DOC, SNAPSHOT_ACK_TIMEOUT_MS, collabColor, isPageEditable } from './editorShared';
 
 /** 协作 hook 选项：容器与协作会话共享的页面编辑状态 */
@@ -203,14 +204,14 @@ export function useDocCollab({
     (current: DocPage, provider: DocCollabProvider, payload: CollabReadyPayload) => {
       const schema = editor?.schema;
       if (!schema) {
-        fallbackFromCollab('实时协作初始化失败');
+        fallbackFromCollab(tt('collab.initFailed'));
         return;
       }
       if (payload.updates.length === 0 && !payload.isReconnect) {
         provider.seed(schema, contentRef.current ?? EMPTY_DOC, titleRef.current);
       }
       const user = getCurrentUser();
-      const name = user?.nickname || user?.username || '访客';
+      const name = user?.nickname || user?.username || tt('editor.guest');
       const color = collabColor(user?.userId);
       const built = new Editor({
         extensions: [
@@ -219,7 +220,7 @@ export function useDocCollab({
           Underline,
           Link.configure({ openOnClick: false, autolink: true }),
           Image,
-          Placeholder.configure({ placeholder: '开始编写正文…' }),
+          Placeholder.configure({ placeholder: () => tt('editor.placeholder') }),
           Collaboration.configure({ document: provider.doc }),
           CollaborationCursor.configure({ provider, user: { name, color } }),
         ],
@@ -256,7 +257,7 @@ export function useDocCollab({
         return;
       }
       const user = getCurrentUser();
-      const name = user?.nickname || user?.username || '访客';
+      const name = user?.nickname || user?.username || tt('editor.guest');
       const provider = new DocCollabProvider(
         current.id,
         { name, color: collabColor(user?.userId) },
@@ -332,7 +333,7 @@ export function useDocCollab({
       return false;
     }
     if (!provider.isLeader()) {
-      message.info('页面正在协作编辑中，内容将由当前主编辑者自动保存');
+      message.info(tt('editor.peerSaving'));
       return false;
     }
     if (savingRef.current) {
@@ -357,7 +358,7 @@ export function useDocCollab({
     savingRef.current = false;
     setSaving(false);
     if (!saved) {
-      message.warning('协作快照确认超时，将在下个周期自动重试');
+      message.warning(tt('editor.snapshotTimeout'));
     }
     return saved;
   }, [message, sendCollabSnapshot, savingRef, setSaving]);

@@ -4,25 +4,12 @@ import { App, Tag, Tree, Typography } from 'antd';
 import type { TreeDataNode, TreeProps } from 'antd';
 import { FileTextOutlined, FolderOutlined, LockOutlined } from '@ant-design/icons';
 import { pageApi } from '../api/page';
-import type { DocPageStatus, DocPageTree } from '../api/types';
+import type { DocPageTree } from '../api/types';
+import { useI18n } from '../i18n';
+import { STATUS_COLOR, statusLabel } from '../utils/docLabels';
+import { tt } from '../i18n/t';
 
 const { Text } = Typography;
-
-/** 状态标签文案 */
-const STATUS_LABEL: Record<DocPageStatus, string> = {
-  DRAFT: '草稿',
-  PUBLISHED: '已发布',
-  ARCHIVED: '已归档',
-  PENDING_APPROVAL: '待审批',
-};
-
-/** 状态标签颜色 */
-const STATUS_COLOR: Record<DocPageStatus, string> = {
-  DRAFT: 'gold',
-  PUBLISHED: 'green',
-  ARCHIVED: 'default',
-  PENDING_APPROVAL: 'blue',
-};
 
 /** 转换为 antd 树节点 */
 function toTreeData(pages: DocPageTree[]): TreeDataNode[] {
@@ -33,12 +20,12 @@ function toTreeData(pages: DocPageTree[]): TreeDataNode[] {
         <span className="doc-tree-title-text">{page.title}</span>
         {page.restricted && (
           <Tag color="red" style={{ marginInlineStart: 6 }} icon={<LockOutlined />}>
-            受限
+            {tt('tree.restricted')}
           </Tag>
         )}
         {page.status !== 'PUBLISHED' && (
           <Tag color={STATUS_COLOR[page.status]} style={{ marginInlineStart: 6 }}>
-            {STATUS_LABEL[page.status]}
+            {statusLabel(page.status)}
           </Tag>
         )}
       </span>
@@ -79,6 +66,7 @@ export default function PageTree({
   onRefresh,
 }: PageTreeProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const handleDrop: TreeProps['onDrop'] = async (info) => {
     if (!canEdit) {
@@ -93,7 +81,7 @@ export default function PageTree({
     }
     try {
       await pageApi.move(dragId, parentId);
-      message.success('页面已移动');
+      message.success(t('tree.moved'));
       onRefresh();
     } catch (error) {
       message.error((error as Error).message);
@@ -101,7 +89,7 @@ export default function PageTree({
   };
 
   if (pages.length === 0) {
-    return <Text type="secondary">暂无页面，点击上方「新建页面」开始创作。</Text>;
+    return <Text type="secondary">{t('tree.empty')}</Text>;
   }
 
   return (

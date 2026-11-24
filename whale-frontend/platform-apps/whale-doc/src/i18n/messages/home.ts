@@ -1,0 +1,63 @@
+// 服务状态页（DocHome）：当前未挂路由，仍纳入扫描范围，保持与界面同源。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const homeMessages = defineMessages(
+  {
+    'home.subtitle': '团队知识库与在线文档。M1 骨架已就绪，空间、页面树与编辑器正在接入。',
+    'home.serviceUnavailable': '文档服务暂不可用',
+    'home.serviceUnavailableHint':
+      '{error}。请确认 whale-doc（8095）已启动，且当前账号拥有 sys:doc:space:list 权限。',
+    'home.serviceStatus': '服务状态',
+    'home.collabOn': '实时协作已开启',
+    'home.collabM2': '实时协作 M2 开启',
+    'home.service': '服务',
+    'home.tenant': '租户',
+    'home.currentUser': '当前用户',
+    'home.approval': '发布审批',
+    'home.contentLimit': '正文上限',
+    'home.attachmentLimit': '附件上限',
+    'home.maxDepth': '树最大层级',
+    'home.textLimit': '纯文本投影上限',
+    'home.enabled': '已开启',
+    'home.m3': 'M3 开启',
+    'home.readingMeta': '正在读取服务信息…',
+    'home.noMeta': '未获取到服务信息',
+    'home.upcoming': '即将上线',
+    'home.upcomingSpaces': '· 文档空间列表与新建空间（B1-2 / F1-3）',
+    'home.upcomingWorkspace': '· 空间工作台与页面树（B1-3 / F1-4）',
+    'home.upcomingEditor': '· TipTap 编辑器、自动保存与版本冲突提示（B1-4 / F1-5 / F1-6）',
+    'home.upcomingMore': '· 评论、附件、搜索与收藏（B1-5 ~ B1-7 / F1-8）',
+    'home.createLater': '空间创建接口将在 M1 下一阶段接入',
+    'home.createDenied': '当前账号无创建空间权限',
+  },
+  {
+    'home.subtitle':
+      'Team knowledge base and online documents. The M1 skeleton is ready; spaces, the page tree and the editor are being wired up.',
+    'home.serviceUnavailable': 'Document service unavailable',
+    'home.serviceUnavailableHint':
+      '{error}. Make sure whale-doc (8095) is running and the current account has sys:doc:space:list.',
+    'home.serviceStatus': 'Service status',
+    'home.collabOn': 'Real-time collaboration enabled',
+    'home.collabM2': 'Real-time collaboration arrives in M2',
+    'home.service': 'Service',
+    'home.tenant': 'Tenant',
+    'home.currentUser': 'Current user',
+    'home.approval': 'Publish approval',
+    'home.contentLimit': 'Content limit',
+    'home.attachmentLimit': 'Attachment limit',
+    'home.maxDepth': 'Max tree depth',
+    'home.textLimit': 'Plain-text projection limit',
+    'home.enabled': 'Enabled',
+    'home.m3': 'Arrives in M3',
+    'home.readingMeta': 'Reading service information…',
+    'home.noMeta': 'No service information available',
+    'home.upcoming': 'Coming soon',
+    'home.upcomingSpaces': '· Space list and space creation (B1-2 / F1-3)',
+    'home.upcomingWorkspace': '· Workspace and page tree (B1-3 / F1-4)',
+    'home.upcomingEditor': '· TipTap editor, autosave and conflict prompts (B1-4 / F1-5 / F1-6)',
+    'home.upcomingMore': '· Comments, attachments, search and favorites (B1-5 ~ B1-7 / F1-8)',
+    'home.createLater': 'Space creation will be wired up in the next M1 step',
+    'home.createDenied': 'The current account cannot create spaces',
+  },
+);

@@ -12,6 +12,7 @@ import {
 import { attachmentApi } from '../../api/attachment';
 import { hasPermission } from '../../api/client';
 import type { DocAttachment, DocPage } from '../../api/types';
+import { useI18n } from '../../i18n';
 
 const { Text } = Typography;
 
@@ -29,6 +30,7 @@ function formatSize(size: number): string {
 /** 附件页签 */
 export default function AttachmentTab({ page }: { page: DocPage }) {
   const { message, modal } = App.useApp();
+  const { t } = useI18n();
   const [attachments, setAttachments] = useState<DocAttachment[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -51,7 +53,7 @@ export default function AttachmentTab({ page }: { page: DocPage }) {
     try {
       await attachmentApi.upload(page.id, options.file as File);
       options.onSuccess?.({});
-      message.success('附件已上传');
+      message.success(t('attachment.uploaded'));
       await load();
     } catch (error) {
       options.onError?.(error as Error);
@@ -75,13 +77,13 @@ export default function AttachmentTab({ page }: { page: DocPage }) {
 
   const remove = (attachment: DocAttachment) => {
     modal.confirm({
-      title: `移除附件「${attachment.originalName}」？`,
-      content: '仅解除页面引用，文件实体保留在文件服务中。',
-      okText: '移除',
+      title: t('attachment.removeConfirmTitle', { name: attachment.originalName }),
+      content: t('attachment.removeConfirmContent'),
+      okText: t('common.remove'),
       okButtonProps: { danger: true },
       onOk: async () => {
         await attachmentApi.remove(page.id, attachment.id);
-        message.success('附件已移除');
+        message.success(t('attachment.removed'));
         await load();
       },
     });
@@ -96,7 +98,7 @@ export default function AttachmentTab({ page }: { page: DocPage }) {
           beforeUpload={(file) => {
             const limit = 50 * 1024 * 1024;
             if (file.size > limit) {
-              message.error('附件不能超过 50MB');
+              message.error(t('attachment.tooLarge'));
               return Upload.LIST_IGNORE;
             }
             return true;
@@ -106,15 +108,15 @@ export default function AttachmentTab({ page }: { page: DocPage }) {
             icon={<UploadOutlined />}
             disabled={!page.canEdit || !hasPermission('sys:doc:attachment:manage')}
           >
-            上传附件
+            {t('attachment.upload')}
           </Button>
         </Upload>
-        <Text type="secondary">附件经文件服务内网通道代理读取</Text>
+        <Text type="secondary">{t('attachment.hint')}</Text>
       </Space>
       <Spin spinning={loading}>
         <List
           dataSource={attachments}
-          locale={{ emptyText: <Empty description="暂无附件" /> }}
+          locale={{ emptyText: <Empty description={t('attachment.empty')} /> }}
           renderItem={(attachment) => (
             <List.Item
               actions={[
@@ -125,7 +127,7 @@ export default function AttachmentTab({ page }: { page: DocPage }) {
                   icon={<DownloadOutlined />}
                   onClick={() => void download(attachment)}
                 >
-                  下载
+                  {t('common.download')}
                 </Button>,
                 <Button
                   key="remove"
@@ -136,7 +138,7 @@ export default function AttachmentTab({ page }: { page: DocPage }) {
                   disabled={!page.canEdit || !hasPermission('sys:doc:attachment:manage')}
                   onClick={() => remove(attachment)}
                 >
-                  移除
+                  {t('common.remove')}
                 </Button>,
               ]}
             >

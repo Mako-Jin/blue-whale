@@ -5,32 +5,19 @@ import { App, Button, Card, Empty, List, Pagination, Space, Spin, Tag, Typograph
 import { FileTextOutlined, StarFilled } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { starApi } from '../api/star';
-import type { DocPageStatus, DocStarItem } from '../api/types';
+import type { DocStarItem } from '../api/types';
 import { formatTime } from '../utils/docContent';
+import { useI18n } from '../i18n';
+import { STATUS_COLOR, statusLabel } from '../utils/docLabels';
 
 const { Text } = Typography;
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 状态文案 */
-const STATUS_LABEL: Record<DocPageStatus, string> = {
-  DRAFT: '草稿',
-  PUBLISHED: '已发布',
-  ARCHIVED: '已归档',
-  PENDING_APPROVAL: '待审批',
-};
-
-/** 状态颜色 */
-const STATUS_COLOR: Record<DocPageStatus, string> = {
-  DRAFT: 'gold',
-  PUBLISHED: 'green',
-  ARCHIVED: 'default',
-  PENDING_APPROVAL: 'blue',
-};
-
 export default function FavoritesPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [items, setItems] = useState<DocStarItem[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -57,7 +44,7 @@ export default function FavoritesPage() {
     try {
       const result = await starApi.toggle(item.pageId);
       if (!result.starred) {
-        message.success('已取消收藏');
+        message.success(t('favorite.unstarred'));
       }
       await load();
     } catch (error) {
@@ -70,23 +57,23 @@ export default function FavoritesPage() {
       <Space align="center" style={{ marginBottom: 16 }}>
         <StarFilled style={{ color: '#faad14' }} />
         <Typography.Title level={5} style={{ margin: 0 }}>
-          我的收藏
+          {t('favorite.title')}
         </Typography.Title>
-        <Text type="secondary">共 {total} 个页面</Text>
+        <Text type="secondary">{t('favorite.count', { count: total })}</Text>
       </Space>
 
       <Spin spinning={loading}>
         <List
           dataSource={items}
           locale={{
-            emptyText: <Empty description="还没有收藏页面，在编辑器右上角点击星标即可收藏" />,
+            emptyText: <Empty description={t('favorite.empty')} />,
           }}
           renderItem={(item) => (
             <List.Item
               className="doc-result-item"
               actions={[
                 <Button key="unstar" type="link" size="small" onClick={() => void unstar(item)}>
-                  取消收藏
+                  {t('favorite.unstar')}
                 </Button>,
               ]}
             >
@@ -95,14 +82,17 @@ export default function FavoritesPage() {
                 title={
                   <Space size={8} wrap>
                     <Link to={`/space/${item.spaceId}?pageId=${item.pageId}`}>{item.title}</Link>
-                    <Tag color={STATUS_COLOR[item.status]}>{STATUS_LABEL[item.status]}</Tag>
+                    <Tag color={STATUS_COLOR[item.status]}>{statusLabel(item.status)}</Tag>
                     <Text type="secondary">{item.spaceName}</Text>
                   </Space>
                 }
                 description={
                   <Text type="secondary">
-                    收藏于 {formatTime(item.starredAt)} · 页面更新于 {formatTime(item.updateTime)} ·
-                    /{item.slug}
+                    {t('favorite.metaLine', {
+                      starredAt: formatTime(item.starredAt),
+                      updatedAt: formatTime(item.updateTime),
+                      slug: item.slug,
+                    })}
                   </Text>
                 }
               />

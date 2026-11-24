@@ -13,6 +13,7 @@ import { prosemirrorJSONToYDoc } from 'y-prosemirror';
 import type { Schema } from '@tiptap/pm/model';
 import type { JSONContent } from '@tiptap/react';
 import { buildCollabWsUrl, collabApi } from '../api/collab';
+import { tt } from '../i18n/t';
 
 /** 远端更新来源标识 */
 const REMOTE_ORIGIN = 'doc-collab-remote';
@@ -166,7 +167,7 @@ export class DocCollabProvider {
       const { ticket } = await collabApi.ticket(this.pageId);
       this.openSocket(ticket);
     } catch (error) {
-      this.fail(error instanceof Error ? error.message : '实时协作暂不可用');
+      this.fail(error instanceof Error ? error.message : tt('collab.unavailable'));
     }
   }
 
@@ -318,7 +319,7 @@ export class DocCollabProvider {
         break;
       case 'error':
         this.callbacks.onError?.(
-          typeof frame.message === 'string' ? frame.message : '协作服务返回错误',
+          typeof frame.message === 'string' ? frame.message : tt('collab.serviceError'),
         );
         break;
       case 'pong':
@@ -480,7 +481,7 @@ export class DocCollabProvider {
       return;
     }
     if (this.reconnectAttempt >= MAX_RECONNECT) {
-      this.fail('实时协作连接中断，已回退自动保存');
+      this.fail(tt('collab.disconnected'));
       return;
     }
     this.reconnectAttempt += 1;

@@ -18,7 +18,9 @@ import type { DocPage } from '../../api/types';
 import type { ExportFormat } from '../../api/transfer';
 import type { CollabStatus, CollabUser } from '../../collab/DocCollabProvider';
 import { formatTime } from '../../utils/docContent';
-import { STATUS_COLOR, STATUS_LABEL, avatarText } from './editorShared';
+import { STATUS_COLOR, statusLabel } from '../../utils/docLabels';
+import { useI18n } from '../../i18n';
+import { avatarText } from './editorShared';
 
 const { Text } = Typography;
 
@@ -85,6 +87,7 @@ export default function EditorHeader({
   onToggleStar,
   onInfo,
 }: EditorHeaderProps) {
+  const { t } = useI18n();
   const isFolder = page.pageType === 'FOLDER';
   const canPublish = editable && hasPermission('sys:doc:page:publish');
   const canArchive = editable && hasPermission('sys:doc:page:archive');
@@ -97,18 +100,24 @@ export default function EditorHeader({
   const canSaveTemplate = editable && hasPermission('sys:doc:template:manage');
   const canUseAi = !isFolder && hasPermission('sys:agent:chat');
   const exportItems = [
-    { key: 'md', label: '导出 Markdown' },
-    { key: 'html', label: '导出 HTML' },
+    { key: 'md', label: t('editor.exportMd') },
+    { key: 'html', label: t('editor.exportHtml') },
   ];
   const collabLabel =
-    collabStatus === 'reconnecting' ? '协作重连中' : collabLeader ? '协作中 · 主编辑' : '协作中';
-  const saveText = saving
+    collabStatus === 'reconnecting'
+      ? t('editor.collabReconnecting')
+      : collabLeader
+        ? t('editor.collabLeader')
+        : t('editor.collabActive');
+  const savedLabel = saving
     ? collabActive
-      ? '协作保存中…'
-      : '保存中…'
+      ? t('editor.savingCollab')
+      : t('editor.saving')
     : dirty
-      ? '有未保存更改'
-      : `${collabActive ? '已同步' : '已保存'}${savedAt ? ` · ${formatTime(savedAt)}` : ''}`;
+      ? t('editor.dirty')
+      : `${collabActive ? t('editor.synced') : t('editor.saved')}${
+          savedAt ? t('editor.savedAtSuffix', { time: formatTime(savedAt) }) : ''
+        }`;
 
   return (
     <>
@@ -126,31 +135,37 @@ export default function EditorHeader({
           onChange={(event) => onTitleChange(event.target.value)}
           onBlur={onTitleBlur}
           onPressEnter={(event) => event.currentTarget.blur()}
-          placeholder="未命名页面"
+          placeholder={t('editor.untitled')}
           style={{ fontSize: 26, fontWeight: 600, paddingInline: 0 }}
         />
         <Space wrap size={8}>
-          <Tag color={STATUS_COLOR[page.status]}>{STATUS_LABEL[page.status]}</Tag>
-          {page.restricted && <Tag color="red">受限页面</Tag>}
-          {page.approvalStatus === 'REJECTED' && <Tag color="red">审批驳回</Tag>}
+          <Tag color={STATUS_COLOR[page.status]}>{statusLabel(page.status)}</Tag>
+          {page.restricted && <Tag color="red">{t('editor.restricted')}</Tag>}
+          {page.approvalStatus === 'REJECTED' && (
+            <Tag color="red">{t('editor.approvalRejected')}</Tag>
+          )}
           {editable && (
             <Button type="primary" icon={<CheckCircleOutlined />} loading={saving} onClick={onSave}>
-              保存
+              {t('editor.save')}
             </Button>
           )}
           {canPublish && (
             <Button onClick={onPublish}>
-              {approvalEnabled ? '提交审批' : page.status === 'PUBLISHED' ? '重新发布' : '发布'}
+              {approvalEnabled
+                ? t('editor.submitApproval')
+                : page.status === 'PUBLISHED'
+                  ? t('editor.republish')
+                  : t('editor.publish')}
             </Button>
           )}
           {canShare && (
             <Button icon={<ShareAltOutlined />} onClick={onShare}>
-              分享
+              {t('editor.share')}
             </Button>
           )}
           {canAcl && (
             <Button icon={<LockOutlined />} onClick={onAcl}>
-              页面权限
+              {t('editor.pageAcl')}
             </Button>
           )}
           {canExport && (
@@ -160,51 +175,51 @@ export default function EditorHeader({
                 onClick: ({ key }) => onExport(key as ExportFormat),
               }}
             >
-              <Button icon={<DownloadOutlined />}>导出</Button>
+              <Button icon={<DownloadOutlined />}>{t('editor.export')}</Button>
             </Dropdown>
           )}
           {canImport && (
             <Button icon={<ImportOutlined />} onClick={onImport}>
-              导入
+              {t('editor.import')}
             </Button>
           )}
           {canDuplicate && (
             <Button icon={<CopyOutlined />} onClick={onDuplicate}>
-              复制
+              {t('editor.copy')}
             </Button>
           )}
           {canSaveTemplate && (
             <Button type="text" onClick={onSaveTemplate}>
-              存为模板
+              {t('editor.saveTemplate')}
             </Button>
           )}
           {canUseAi && (
             <Button type="text" icon={<RobotOutlined />} onClick={onAi}>
-              AI 问答
+              {t('editor.ai')}
             </Button>
           )}
           {canArchive && (
             <Button danger onClick={onArchive}>
-              归档
+              {t('editor.archive')}
             </Button>
           )}
           {page.canEdit && page.status === 'ARCHIVED' && hasPermission('sys:doc:page:archive') && (
             <Button icon={<HistoryOutlined />} onClick={onRestore}>
-              取消归档
+              {t('editor.restore')}
             </Button>
           )}
           {canDelete && (
             <Button danger icon={<DeleteOutlined />} onClick={onDelete}>
-              删除
+              {t('editor.delete')}
             </Button>
           )}
-          <Tooltip title={page.starred ? '取消收藏' : '收藏'}>
+          <Tooltip title={page.starred ? t('editor.unstar') : t('editor.star')}>
             <Button type="text" onClick={onToggleStar}>
               {page.starred ? '★' : '☆'}
             </Button>
           </Tooltip>
           <Button type="text" icon={<MenuOutlined />} onClick={onInfo}>
-            信息
+            {t('editor.info')}
           </Button>
         </Space>
       </div>
@@ -212,12 +227,12 @@ export default function EditorHeader({
       <div className="doc-editor-status">
         <Space size={8} wrap align="center">
           <Text type="secondary">
-            r{page.revision} · {saveText}
+            {t('editor.revisionLine', { revision: page.revision, status: savedLabel })}
           </Text>
           {collabActive && (
             <Tag color={collabStatus === 'reconnecting' ? 'gold' : 'blue'}>{collabLabel}</Tag>
           )}
-          {readOnly && <Tag>只读</Tag>}
+          {readOnly && <Tag>{t('editor.readOnly')}</Tag>}
           {collabActive && collabUsers.length > 0 && (
             <Avatar.Group size={24} max={{ count: 4 }}>
               {collabUsers.map((user) => (

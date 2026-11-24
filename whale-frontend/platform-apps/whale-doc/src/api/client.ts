@@ -7,6 +7,8 @@ import { ApiError, createHttpClient, type HttpOptions } from '@bluewhale/http';
 
 /** 基座用户缓存 key */
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
+import { tt } from '../i18n/t';
 
 const USER_STORAGE_KEY = PLATFORM_USER_KEY;
 
@@ -54,7 +56,8 @@ export function hasPermission(code: string): boolean {
   return getPermissions().includes(code);
 }
 
-const client = createHttpClient({ getToken });
+// getLocale 让网关按界面语言返回后端文案（异常提示、校验消息）
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 发起请求并解包 Result 信封：HTTP 异常或业务码非 0 时抛错。 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -96,11 +99,11 @@ export async function upload<T>(url: string, data: FormData): Promise<T> {
   if (!response.ok) {
     throw new ApiError(
       payload?.code ?? response.status,
-      payload?.message ?? `请求失败（HTTP ${response.status}）`,
+      payload?.message ?? tt('runtime.requestFailedHttp', { status: response.status }),
     );
   }
   if (payload && typeof payload.code === 'number' && payload.code !== 0) {
-    throw new ApiError(payload.code, payload.message ?? '请求失败');
+    throw new ApiError(payload.code, payload.message ?? tt('runtime.requestFailed'));
   }
   return payload?.data as T;
 }
@@ -114,7 +117,7 @@ export async function requestBlob(url: string): Promise<Blob> {
     credentials: 'same-origin',
   });
   if (!response.ok) {
-    let message = `请求失败（HTTP ${response.status}）`;
+    let message = tt('runtime.requestFailedHttp', { status: response.status });
     try {
       const text = await response.text();
       const body = JSON.parse(text) as { message?: string };

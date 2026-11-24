@@ -3,6 +3,7 @@
 import type { MutableRefObject } from 'react';
 import { Button, Modal, Typography } from 'antd';
 import type { DocPage } from '../../api/types';
+import { useI18n } from '../../i18n';
 import DocAclDrawer from '../DocAclDrawer';
 import DocAiDrawer from '../DocAiDrawer';
 import InfoPanel from '../InfoPanel';
@@ -53,6 +54,7 @@ export default function EditorOverlays({
   aiOpen,
   onAiClose,
 }: EditorOverlaysProps) {
+  const { t } = useI18n();
   return (
     <>
       <InfoPanel
@@ -65,25 +67,22 @@ export default function EditorOverlays({
 
       <Modal
         open={conflictOpen}
-        title="内容已被他人更新"
+        title={t('editor.conflictTitle')}
         closable={false}
         maskClosable={false}
         footer={[
           <Button key="later" onClick={onConflictClose}>
-            稍后处理
+            {t('editor.conflictLater')}
           </Button>,
           <Button key="latest" onClick={onLoadLatest}>
-            载入最新版本
+            {t('editor.conflictLoadLatest')}
           </Button>,
           <Button key="overwrite" type="primary" danger onClick={onOverwrite}>
-            用我的内容覆盖
+            {t('editor.conflictOverwrite')}
           </Button>,
         ]}
       >
-        <Text>
-          当前页面 revision 已变化（可能由他人或自动保存写入）。载入最新版本会丢弃本地修改；
-          覆盖会用本地内容生成新的 revision。
-        </Text>
+        <Text>{t('editor.conflictHint')}</Text>
       </Modal>
 
       <input

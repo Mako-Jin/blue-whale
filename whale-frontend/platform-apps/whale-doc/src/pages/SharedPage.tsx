@@ -11,11 +11,13 @@ import { useParams } from 'react-router-dom';
 import { shareApi } from '../api/share';
 import type { DocPage } from '../api/types';
 import { formatTime, parseDocJson } from '../utils/docContent';
+import { useI18n } from '../i18n';
 
 const { Text, Title } = Typography;
 
 export default function SharedPage() {
   const { token = '' } = useParams();
+  const { t } = useI18n();
   const [page, setPage] = useState<DocPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,11 +57,13 @@ export default function SharedPage() {
   }
 
   if (error) {
-    return <Alert type="error" showIcon message="分享链接不可用" description={error} />;
+    return (
+      <Alert type="error" showIcon message={t('shared.unavailable')} description={error} />
+    );
   }
 
   if (!page) {
-    return <Alert type="warning" showIcon message="页面不存在或无权访问" />;
+    return <Alert type="warning" showIcon message={t('shared.notFound')} />;
   }
 
   return (
@@ -68,7 +72,7 @@ export default function SharedPage() {
       title={
         <Space>
           <LinkOutlined />
-          <Text type="secondary">来自分享链接</Text>
+          <Text type="secondary">{t('shared.fromLink')}</Text>
         </Space>
       }
     >
@@ -76,10 +80,14 @@ export default function SharedPage() {
         {page.title}
       </Title>
       <Space size={8} wrap style={{ marginBottom: 16 }}>
-        <Tag color="blue">只读分享</Tag>
+        <Tag color="blue">{t('shared.readonlyTag')}</Tag>
         {page.spaceName && <Tag>{page.spaceName}</Tag>}
-        {page.updateTime && <Text type="secondary">更新于 {formatTime(page.updateTime)}</Text>}
-        {page.archiveItemId && <Tag color="purple">已入档</Tag>}
+        {page.updateTime && (
+          <Text type="secondary">
+            {t('shared.updatedAt', { time: formatTime(page.updateTime) })}
+          </Text>
+        )}
+        {page.archiveItemId && <Tag color="purple">{t('shared.archived')}</Tag>}
       </Space>
       <div className="doc-shared-content">
         <EditorContent editor={editor} />

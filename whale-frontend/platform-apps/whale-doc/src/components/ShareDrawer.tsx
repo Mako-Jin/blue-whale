@@ -19,16 +19,12 @@ import { CopyOutlined, LinkOutlined, StopOutlined } from '@ant-design/icons';
 import { shareApi, shareUrl } from '../api/share';
 import type { DocPageShare } from '../api/types';
 import { formatTime } from '../utils/docContent';
+import { useI18n } from '../i18n';
 
 const { Text } = Typography;
 
-/** 有效期选项 */
-const EXPIRE_OPTIONS = [
-  { value: 7, label: '7 天' },
-  { value: 30, label: '30 天' },
-  { value: 90, label: '90 天' },
-  { value: 0, label: '不限期' },
-];
+/** 可选有效期（天），0 表示不限期；标签在组件内现翻 */
+const EXPIRE_DAYS = [7, 30, 90, 0];
 
 /** 分享抽屉属性 */
 interface ShareDrawerProps {
@@ -39,6 +35,11 @@ interface ShareDrawerProps {
 
 export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
+  const expireOptions = EXPIRE_DAYS.map((days) => ({
+    value: days,
+    label: days === 0 ? t('share.never') : t('share.expireDays', { days }),
+  }));
   const [shares, setShares] = useState<DocPageShare[]>([]);
   const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -66,7 +67,7 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
     setCreating(true);
     try {
       await shareApi.create(pageId, { expireDays });
-      message.success('分享链接已创建');
+      message.success(t('share.created'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -79,7 +80,7 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
     setRevoking(share.id);
     try {
       await shareApi.revoke(pageId, share.id);
-      message.success('分享链接已撤销');
+      message.success(t('share.revoked'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -92,20 +93,20 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
     const url = shareUrl(share.sharePath);
     try {
       await navigator.clipboard.writeText(url);
-      message.success('链接已复制');
+      message.success(t('share.copiedToast'));
     } catch {
       message.info(url);
     }
   };
 
   return (
-    <Drawer title="分享页面" width={480} open={open} onClose={onClose} destroyOnHidden>
+    <Drawer title={t('share.title')} width={480} open={open} onClose={onClose} destroyOnHidden>
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
-        <Text type="secondary">链接仅限已登录的租户成员访问，默认只读；撤销后立即失效。</Text>
+        <Text type="secondary">{t('share.hint')}</Text>
         <Space>
           <Select
             value={expireDays}
-            options={EXPIRE_OPTIONS}
+            options={expireOptions}
             onChange={setExpireDays}
             style={{ width: 140 }}
           />
@@ -115,12 +116,12 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
             loading={creating}
             onClick={() => void create()}
           >
-            创建链接
+            {t('share.create')}
           </Button>
         </Space>
         <Spin spinning={loading}>
           {shares.length === 0 ? (
-            <Empty description="暂无分享链接" />
+            <Empty description={t('share.empty')} />
           ) : (
             <List
               dataSource={shares}
@@ -138,8 +139,8 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
                       />,
                       <Popconfirm
                         key="revoke"
-                        title="撤销该分享链接？"
-                        okText="撤销"
+                        title={t('share.revokeConfirm')}
+                        okText={t('share.revoke')}
                         onConfirm={() => void revoke(share)}
                       >
                         <Button
@@ -156,12 +157,12 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
                       title={
                         <Space size={6}>
                           <Tag color={invalid ? 'default' : 'green'}>
-                            {invalid ? '已失效' : '有效'}
+                            {invalid ? t('enum.shareInvalid') : t('enum.shareValid')}
                           </Tag>
                           <Text
                             copyable={{
                               text: shareUrl(share.sharePath),
-                              tooltips: ['复制', '已复制'],
+                              tooltips: [t('share.copy'), t('share.copied')],
                             }}
                           >
                             {share.sharePath}
@@ -170,8 +171,12 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
                       }
                       description={
                         <Text type="secondary">
-                          {share.expiresAt ? `到期：${formatTime(share.expiresAt)}` : '不限期'}
-                          {share.createTime ? ` · 创建于 ${formatTime(share.createTime)}` : ''}
+                          {share.expiresAt
+                            ? t('share.expiresAt', { time: formatTime(share.expiresAt) })
+                            : t('share.never')}
+                          {share.createTime
+                            ? t('share.createdAt', { time: formatTime(share.createTime) })
+                            : ''}
                         </Text>
                       }
                     />
@@ -182,7 +187,7 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
           )}
         </Spin>
         <Input.TextArea
-          value="登录内可读：未登录用户打开链接会先跳转登录。"
+          value={t('share.readonlyHint')}
           disabled
           autoSize={{ minRows: 1 }}
         />

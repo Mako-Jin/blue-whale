@@ -16,22 +16,13 @@ import {
 } from 'antd';
 import { spaceApi } from '../api/space';
 import type { DocMember, DocMemberRole, DocSpace } from '../api/types';
+import { useI18n } from '../i18n';
+import { roleLabel } from '../utils/docLabels';
 
 const { Text } = Typography;
 
-/** 角色文案 */
-const ROLE_LABEL: Record<DocMemberRole, string> = {
-  OWNER: '所有者',
-  ADMIN: '管理员',
-  EDITOR: '编辑者',
-  READER: '阅读者',
-};
-
-/** 可选角色 */
-const ROLE_OPTIONS = (['ADMIN', 'EDITOR', 'READER'] as DocMemberRole[]).map((value) => ({
-  value,
-  label: ROLE_LABEL[value],
-}));
+/** 可分配角色（不含 OWNER，所有者仅能转让） */
+const ROLE_VALUES: DocMemberRole[] = ['ADMIN', 'EDITOR', 'READER'];
 
 /** 成员面板属性 */
 interface MemberPanelProps {
@@ -42,6 +33,9 @@ interface MemberPanelProps {
 
 export default function MemberPanel({ space, open, onClose }: MemberPanelProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
+  // 选项在组件体内构造，语言切换后随渲染刷新
+  const roleOptions = ROLE_VALUES.map((value) => ({ value, label: roleLabel(value) }));
   const [form] = Form.useForm<{ userIds: string; role: DocMemberRole }>();
   const [members, setMembers] = useState<DocMember[]>([]);
   const [loading, setLoading] = useState(false);
@@ -82,13 +76,13 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
       .map((text) => Number(text.trim()))
       .filter((value) => Number.isFinite(value) && value > 0);
     if (userIds.length === 0) {
-      message.warning('请输入至少一个用户ID');
+      message.warning(t('member.userIdEmpty'));
       return;
     }
     setSubmitting(true);
     try {
       await spaceApi.addMembers(space.id, userIds, values.role);
-      message.success('成员已添加');
+      message.success(t('member.added'));
       form.resetFields();
       form.setFieldsValue({ role: 'EDITOR' });
       await load();
@@ -105,7 +99,7 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
     }
     try {
       await spaceApi.updateMember(space.id, member.id, role);
-      message.success('角色已更新');
+      message.success(t('member.roleUpdated'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -118,7 +112,7 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
     }
     try {
       await spaceApi.removeMember(space.id, member.id);
-      message.success('成员已移除');
+      message.success(t('member.removed'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -127,7 +121,7 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
 
   return (
     <Modal
-      title={`成员管理 · ${space?.name ?? ''}`}
+      title={t('member.title', { space: space?.name ?? '' })}
       open={open}
       onCancel={onClose}
       footer={null}
@@ -137,23 +131,23 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
         <Form form={form} layout="inline" style={{ marginBottom: 16, rowGap: 8 }}>
           <Form.Item
             name="userIds"
-            rules={[{ required: true, message: '请输入用户ID' }]}
+            rules={[{ required: true, message: t('member.userIdRequired') }]}
             style={{ flex: 1, minWidth: 220 }}
           >
-            <Input placeholder="用户ID，多个用逗号分隔" />
+            <Input placeholder={t('member.userIdsPlaceholder')} />
           </Form.Item>
           <Form.Item name="role" rules={[{ required: true }]}>
-            <Select options={ROLE_OPTIONS} style={{ width: 120 }} />
+            <Select options={roleOptions} style={{ width: 120 }} />
           </Form.Item>
           <Button type="primary" loading={submitting} onClick={() => void addMembers()}>
-            添加成员
+            {t('member.add')}
           </Button>
         </Form>
       )}
       <List
         loading={loading}
         dataSource={members}
-        locale={{ emptyText: '暂无成员' }}
+        locale={{ emptyText: t('member.empty') }}
         renderItem={(member) => (
           <List.Item
             actions={
@@ -166,19 +160,19 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
                       style={{ width: 100 }}
                       options={
                         isOwner
-                          ? [...ROLE_OPTIONS, { value: 'OWNER', label: ROLE_LABEL.OWNER }]
-                          : ROLE_OPTIONS
+                          ? [...roleOptions, { value: 'OWNER', label: roleLabel('OWNER') }]
+                          : roleOptions
                       }
                       onChange={(role) => void changeRole(member, role as DocMemberRole)}
                     />,
                     <Popconfirm
                       key="remove"
-                      title="移除该成员？"
-                      okText="移除"
+                      title={t('member.removeConfirm')}
+                      okText={t('member.remove')}
                       onConfirm={() => void removeMember(member)}
                     >
                       <Button size="small" danger type="link">
-                        移除
+                        {t('member.remove')}
                       </Button>
                     </Popconfirm>,
                   ]
@@ -187,17 +181,19 @@ export default function MemberPanel({ space, open, onClose }: MemberPanelProps) 
           >
             <Space direction="vertical" size={2}>
               <Space>
-                <Text strong>用户 {member.userId}</Text>
+                <Text strong>{t('member.user', { id: member.userId })}</Text>
                 <Tag color={member.memberRole === 'OWNER' ? 'gold' : 'blue'}>
-                  {ROLE_LABEL[member.memberRole]}
+                  {roleLabel(member.memberRole)}
                 </Tag>
               </Space>
-              <Text type="secondary">加入时间：{member.createTime ?? '-'}</Text>
+              <Text type="secondary">
+                {t('member.joinedAt', { time: member.createTime ?? '-' })}
+              </Text>
             </Space>
           </List.Item>
         )}
       />
-      {!canManage && <Text type="secondary">仅空间管理员可调整成员。</Text>}
+      {!canManage && <Text type="secondary">{t('member.onlyAdminHint')}</Text>}
     </Modal>
   );
 }

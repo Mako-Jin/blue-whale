@@ -13,6 +13,8 @@ import { docApi } from '../api/doc';
 import { pageApi } from '../api/page';
 import type { DocPage } from '../api/types';
 import { parseDocJson } from '../utils/docContent';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import EditorHeader from './DocEditor/EditorHeader';
 import EditorOverlays from './DocEditor/EditorOverlays';
 import EditorToolbar from './DocEditor/EditorToolbar';
@@ -32,6 +34,7 @@ interface DocEditorProps {
 
 export default function DocEditor({ pageId, onTreeChange, onDeleted }: DocEditorProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const { token } = theme.useToken();
   const [page, setPage] = useState<DocPage | null>(null);
   const [title, setTitle] = useState('');
@@ -78,7 +81,8 @@ export default function DocEditor({ pageId, onTreeChange, onDeleted }: DocEditor
         Underline,
         Link.configure({ openOnClick: false, autolink: true }),
         Image,
-        Placeholder.configure({ placeholder: '开始编写正文…' }),
+        // 占位文案在装饰生成时现读语言，避免把首屏语言写进扩展配置
+        Placeholder.configure({ placeholder: () => tt('editor.placeholder') }),
       ],
       content: EMPTY_DOC,
       editable: false,
@@ -222,7 +226,7 @@ export default function DocEditor({ pageId, onTreeChange, onDeleted }: DocEditor
         if (error instanceof ApiError && error.code === 40901) {
           setConflictOpen(true);
         } else if (error instanceof ApiError && error.code === 40902) {
-          message.info('页面正在协作编辑中，正在尝试加入协作…');
+          message.info(tt('editor.joiningCollab'));
           await startCollab(current);
         } else {
           message.error((error as Error).message);
@@ -305,7 +309,7 @@ export default function DocEditor({ pageId, onTreeChange, onDeleted }: DocEditor
   }
 
   if (!page) {
-    return <Text type="secondary">页面不存在或无权访问。</Text>;
+    return <Text type="secondary">{t('editor.pageUnavailable')}</Text>;
   }
 
   const editable = isPageEditable(page);
@@ -354,10 +358,8 @@ export default function DocEditor({ pageId, onTreeChange, onDeleted }: DocEditor
 
       {isFolder ? (
         <div className="doc-editor-folder-hint">
-          <Title level={5}>目录节点</Title>
-          <Text type="secondary">
-            目录用于组织页面层级，仅维护标题与排序；正文请在子页面中编写。
-          </Text>
+          <Title level={5}>{t('editor.folderTitle')}</Title>
+          <Text type="secondary">{t('editor.folderHint')}</Text>
         </div>
       ) : (
         <>

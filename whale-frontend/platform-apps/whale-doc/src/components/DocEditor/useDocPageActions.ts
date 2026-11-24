@@ -8,6 +8,7 @@ import { starApi } from '../../api/star';
 import { templateApi } from '../../api/template';
 import { downloadBlob, transferApi, type ExportFormat } from '../../api/transfer';
 import type { DocJson, DocPage } from '../../api/types';
+import { tt } from '../../i18n/t';
 
 /** 页面操作 hook 选项 */
 interface UseDocPageActionsOptions {
@@ -58,21 +59,23 @@ export function useDocPageActions({
       return;
     }
     modal.confirm({
-      title: approvalEnabled ? '提交发布审批？' : '发布当前页面？',
+      title: approvalEnabled
+        ? tt('editor.publishConfirmApprovalTitle')
+        : tt('editor.publishConfirmTitle'),
       content: approvalEnabled
-        ? '审批期间页面只读，审批通过后自动发布。'
-        : '发布后，公开空间中的该页面将对全员可读。',
-      okText: approvalEnabled ? '提交审批' : '发布',
+        ? tt('editor.publishConfirmApprovalContent')
+        : tt('editor.publishConfirmContent'),
+      okText: approvalEnabled ? tt('editor.submitApproval') : tt('editor.publish'),
       onOk: async () => {
         if (dirtyRef.current && !(await save(true))) {
           return;
         }
         if (approvalEnabled) {
           await pageApi.submitApproval(page.id);
-          message.success('已提交发布审批');
+          message.success(tt('editor.approvalSubmitted'));
         } else {
           await pageApi.publish(page.id);
-          message.success('页面已发布');
+          message.success(tt('editor.published'));
         }
         await reload();
         treeChangeRef.current();
@@ -91,7 +94,7 @@ export function useDocPageActions({
       }
       const blob = await transferApi.exportPage(page.id, format);
       downloadBlob(blob, `${page.slug || `doc-${page.id}`}.${format}`);
-      message.success('导出成功');
+      message.success(tt('editor.exported'));
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -103,15 +106,15 @@ export function useDocPageActions({
       return;
     }
     modal.confirm({
-      title: '导入将覆盖当前正文',
-      content: `确认使用「${file.name}」覆盖当前页面正文？`,
-      okText: '导入',
+      title: tt('editor.importConfirmTitle'),
+      content: tt('editor.importConfirmContent', { file: file.name }),
+      okText: tt('editor.import'),
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
           detachCollab(false);
           const result = await transferApi.importPage(page.id, file);
-          message.success(`已导入，revision r${result.revision}`);
+          message.success(tt('editor.imported', { revision: result.revision }));
           await reload();
           treeChangeRef.current();
         } catch (error) {
@@ -127,9 +130,9 @@ export function useDocPageActions({
       return;
     }
     modal.confirm({
-      title: '复制当前页面？',
-      content: '将复制页面及全部子页面到同一父节点下，附件引用会一并复制。',
-      okText: '复制',
+      title: tt('editor.duplicateConfirmTitle'),
+      content: tt('editor.duplicateConfirmContent'),
+      okText: tt('editor.copy'),
       onOk: async () => {
         try {
           await pageApi.duplicate(page.id, {
@@ -137,7 +140,7 @@ export function useDocPageActions({
             parentId: page.parentId,
             includeChildren: true,
           });
-          message.success('页面已复制');
+          message.success(tt('editor.duplicated'));
           treeChangeRef.current();
         } catch (error) {
           message.error((error as Error).message);
@@ -151,7 +154,7 @@ export function useDocPageActions({
     if (!page) {
       return;
     }
-    const name = window.prompt('模板名称', page.title);
+    const name = window.prompt(tt('editor.templateNamePrompt'), page.title);
     if (!name || !name.trim()) {
       return;
     }
@@ -164,12 +167,12 @@ export function useDocPageActions({
       await templateApi.create({
         spaceId: page.spaceId,
         name: name.trim(),
-        description: `由页面《${page.title}》保存`,
+        description: tt('editor.templateDescription', { title: page.title }),
         pageType: 'PAGE',
         icon: page.icon ?? undefined,
         contentJson,
       });
-      message.success('已保存为模板');
+      message.success(tt('editor.templateSaved'));
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -180,9 +183,9 @@ export function useDocPageActions({
       return;
     }
     modal.confirm({
-      title: '归档当前页面？',
-      content: '归档后页面不可编辑，可随时取消归档。',
-      okText: '归档',
+      title: tt('editor.archiveConfirmTitle'),
+      content: tt('editor.archiveConfirmContent'),
+      okText: tt('editor.archive'),
       okButtonProps: { danger: true },
       onOk: async () => {
         if (dirtyRef.current && !(await save(true))) {
@@ -190,7 +193,7 @@ export function useDocPageActions({
         }
         await pageApi.archive(page.id);
         detachCollab(false);
-        message.success('页面已归档');
+        message.success(tt('editor.archived'));
         await reload();
         treeChangeRef.current();
       },
@@ -202,7 +205,7 @@ export function useDocPageActions({
       return;
     }
     await pageApi.restore(page.id);
-    message.success('页面已取消归档');
+    message.success(tt('editor.unarchived'));
     await reload();
     treeChangeRef.current();
   };
@@ -212,14 +215,14 @@ export function useDocPageActions({
       return;
     }
     modal.confirm({
-      title: `删除页面「${page.title}」？`,
-      content: '页面及其子页面将移入回收站，可在回收站中恢复（默认保留 30 天）。',
-      okText: '移入回收站',
+      title: tt('editor.deleteConfirmTitle', { title: page.title }),
+      content: tt('editor.deleteConfirmContent'),
+      okText: tt('editor.deleteConfirmOk'),
       okButtonProps: { danger: true },
       onOk: async () => {
         detachCollab(false);
         await pageApi.remove(page.id);
-        message.success('页面已移入回收站');
+        message.success(tt('editor.deleted'));
         treeChangeRef.current();
         onDeleted?.();
       },
@@ -235,7 +238,7 @@ export function useDocPageActions({
       const updated = { ...page, starred: result.starred };
       pageRef.current = updated;
       setPage(updated);
-      message.success(result.starred ? '已收藏' : '已取消收藏');
+      message.success(result.starred ? tt('editor.starred') : tt('editor.unstarred'));
     } catch (error) {
       message.error((error as Error).message);
     }

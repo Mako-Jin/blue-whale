@@ -19,6 +19,7 @@ import { recycleApi } from '../api/recycle';
 import { hasPermission } from '../api/client';
 import type { DocRecycleItem } from '../api/types';
 import { formatTime } from '../utils/docContent';
+import { useI18n } from '../i18n';
 
 const { Text } = Typography;
 
@@ -36,6 +37,7 @@ interface RecycleBinProps {
 
 export default function RecycleBin({ spaceId, open, onClose, onChanged }: RecycleBinProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [records, setRecords] = useState<DocRecycleItem[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -79,7 +81,7 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
     setActionId(item.pageId);
     try {
       await recycleApi.restore(item.pageId);
-      message.success(`「${item.title}」已恢复`);
+      message.success(t('recycle.restored', { title: item.title }));
       await reloadAfterChange();
     } catch (error) {
       message.error((error as Error).message);
@@ -92,7 +94,7 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
     setActionId(item.pageId);
     try {
       await recycleApi.purge(item.pageId);
-      message.success(`「${item.title}」已彻底删除`);
+      message.success(t('recycle.purged', { title: item.title }));
       await reloadAfterChange();
     } catch (error) {
       message.error((error as Error).message);
@@ -114,7 +116,7 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
           loading={actionId === item.pageId}
           onClick={() => void restore(item)}
         >
-          恢复
+          {t('common.restore')}
         </Button>,
       );
     }
@@ -122,14 +124,14 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
       actions.push(
         <Popconfirm
           key="purge"
-          title="彻底删除该子树？"
-          description="页面、版本、评论与附件记录将被物理删除，不可恢复。"
-          okText="彻底删除"
+          title={t('recycle.purgeConfirm')}
+          description={t('recycle.purgeConfirmContent')}
+          okText={t('recycle.purge')}
           okButtonProps={{ danger: true }}
           onConfirm={() => void purge(item)}
         >
           <Button type="link" danger size="small" loading={actionId === item.pageId}>
-            彻底删除
+            {t('recycle.purge')}
           </Button>
         </Popconfirm>,
       );
@@ -141,7 +143,7 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
     setActionId(-1);
     try {
       await recycleApi.clear(spaceId);
-      message.success('回收站已清空');
+      message.success(t('recycle.cleared'));
       await load(1);
       await onChanged();
     } catch (error) {
@@ -153,7 +155,7 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
 
   return (
     <Drawer
-      title="回收站"
+      title={t('recycle.title')}
       width={560}
       open={open}
       onClose={onClose}
@@ -161,25 +163,23 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
         canPurge &&
         total > 0 && (
           <Popconfirm
-            title="清空回收站？"
-            description="将彻底删除空间内所有回收站页面及其版本、评论与附件记录，且不可恢复。"
-            okText="彻底清空"
+            title={t('recycle.clearConfirm')}
+            description={t('recycle.clearConfirmContent')}
+            okText={t('recycle.clearConfirmOk')}
             okButtonProps={{ danger: true }}
             onConfirm={() => void clearAll()}
           >
             <Button danger size="small" loading={actionId === -1} icon={<DeleteOutlined />}>
-              清空回收站
+              {t('recycle.clear')}
             </Button>
           </Popconfirm>
         )
       }
     >
-      <Text type="secondary">
-        回收站只展示删除时的子树根节点；恢复或彻底删除会作用于整棵子树，默认保留 30 天后自动清理。
-      </Text>
+      <Text type="secondary">{t('recycle.hint')}</Text>
       <Spin spinning={loading}>
         {records.length === 0 && !loading ? (
-          <Empty description="回收站为空" style={{ padding: 48 }} />
+          <Empty description={t('recycle.empty')} style={{ padding: 48 }} />
         ) : (
           <List
             style={{ marginTop: 16 }}
@@ -191,16 +191,25 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
                     <Space size={6} wrap>
                       <span>{item.pageType === 'FOLDER' ? '📁' : '📄'}</span>
                       <Text strong>{item.title}</Text>
-                      {item.childCount > 0 && <Tag color="blue">含 {item.childCount} 个子页面</Tag>}
+                      {item.childCount > 0 && (
+                        <Tag color="blue">{t('recycle.childCount', { count: item.childCount })}</Tag>
+                      )}
                     </Space>
                   }
                   description={
                     <Space size={12} wrap>
                       <Text type="secondary">
-                        原位置：
-                        {item.parentTitle ?? (item.parentId === 0 ? '根目录' : '父页面已删除')}
+                        {t('recycle.origin', {
+                          parent:
+                            item.parentTitle ??
+                            (item.parentId === 0
+                              ? t('workspace.rootFolder')
+                              : t('recycle.parentDeleted')),
+                        })}
                       </Text>
-                      <Text type="secondary">删除时间：{formatTime(item.deletedAt)}</Text>
+                      <Text type="secondary">
+                        {t('recycle.deletedAt', { time: formatTime(item.deletedAt) })}
+                      </Text>
                     </Space>
                   }
                 />

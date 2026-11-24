@@ -17,19 +17,13 @@ import {
 import { HistoryOutlined } from '@ant-design/icons';
 import { hasPermission } from '../../api/client';
 import { versionApi } from '../../api/version';
-import type { DocPage, DocVersion, DocVersionKind } from '../../api/types';
+import type { DocPage, DocVersion } from '../../api/types';
 import { formatTime } from '../../utils/docContent';
+import { versionKindLabel } from '../../utils/docLabels';
+import { useI18n } from '../../i18n';
 import VersionPreview from '../VersionPreview';
 
 const { Text } = Typography;
-
-/** 版本类型文案 */
-const KIND_LABEL: Record<DocVersionKind, string> = {
-  MANUAL: '手动',
-  PUBLISH: '发布',
-  AUTO: '自动',
-  RESTORE: '恢复',
-};
 
 /** 版本历史页签 */
 export default function VersionTab({
@@ -42,6 +36,7 @@ export default function VersionTab({
   onTreeChange: () => void;
 }) {
   const { message, modal } = App.useApp();
+  const { t } = useI18n();
   const [versions, setVersions] = useState<DocVersion[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -80,7 +75,7 @@ export default function VersionTab({
     setWorking(true);
     try {
       await versionApi.manual(page.id, summary.trim() || undefined);
-      message.success('版本快照已保存');
+      message.success(t('version.saved'));
       setManualOpen(false);
       setSummary('');
       await load();
@@ -93,12 +88,12 @@ export default function VersionTab({
 
   const restore = (version: DocVersion) => {
     modal.confirm({
-      title: `恢复到 r${version.revisionNo}？`,
-      content: '将以该版本正文生成新的 revision，当前正文会被覆盖。',
-      okText: '恢复',
+      title: t('version.restoreConfirmTitle', { revision: version.revisionNo }),
+      content: t('version.restoreConfirmContent'),
+      okText: t('common.restore'),
       onOk: async () => {
         await versionApi.restore(page.id, version.revisionNo);
-        message.success('已恢复历史版本');
+        message.success(t('version.restored'));
         await onReload();
         onTreeChange();
         await load();
@@ -114,14 +109,14 @@ export default function VersionTab({
           onClick={() => setManualOpen(true)}
           disabled={!page.canEdit}
         >
-          保存当前版本
+          {t('version.saveCurrent')}
         </Button>
-        <Text type="secondary">共 {total} 个快照</Text>
+        <Text type="secondary">{t('version.count', { count: total })}</Text>
       </Space>
       <Spin spinning={loading}>
         <List
           dataSource={versions}
-          locale={{ emptyText: <Empty description="暂无版本快照" /> }}
+          locale={{ emptyText: <Empty description={t('version.empty')} /> }}
           renderItem={(version) => (
             <List.Item
               actions={[
@@ -131,7 +126,7 @@ export default function VersionTab({
                   size="small"
                   onClick={() => void openPreview(version)}
                 >
-                  预览
+                  {t('version.preview')}
                 </Button>,
                 <Button
                   key="restore"
@@ -140,7 +135,7 @@ export default function VersionTab({
                   disabled={!page.canEdit || !hasPermission('sys:doc:version:restore')}
                   onClick={() => restore(version)}
                 >
-                  恢复
+                  {t('version.restore')}
                 </Button>,
               ]}
             >
@@ -148,13 +143,13 @@ export default function VersionTab({
                 title={
                   <Space>
                     <Text strong>r{version.revisionNo}</Text>
-                    <Tag>{KIND_LABEL[version.versionKind]}</Tag>
+                    <Tag>{versionKindLabel(version.versionKind)}</Tag>
                     <Text>{version.title}</Text>
                   </Space>
                 }
                 description={
                   <Space direction="vertical" size={2}>
-                    <Text type="secondary">编辑人 {version.editorId}</Text>
+                    <Text type="secondary">{t('version.editor', { id: version.editorId })}</Text>
                     <Text type="secondary">{formatTime(version.createTime)}</Text>
                     {version.changeSummary && <Text>{version.changeSummary}</Text>}
                   </Space>
@@ -178,7 +173,7 @@ export default function VersionTab({
       )}
 
       <Modal
-        title={`版本 r${preview?.revisionNo ?? ''} 预览`}
+        title={t('version.previewTitle', { revision: preview?.revisionNo ?? '' })}
         open={Boolean(preview)}
         onCancel={() => setPreview(null)}
         footer={null}
@@ -189,7 +184,7 @@ export default function VersionTab({
       </Modal>
 
       <Modal
-        title="保存版本快照"
+        title={t('version.saveTitle')}
         open={manualOpen}
         confirmLoading={working}
         onOk={() => void saveManual()}
@@ -201,7 +196,7 @@ export default function VersionTab({
           showCount
           value={summary}
           onChange={(event) => setSummary(event.target.value)}
-          placeholder="本次快照的变更说明（可选）"
+          placeholder={t('version.summaryPlaceholder')}
         />
       </Modal>
     </div>

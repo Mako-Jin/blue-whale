@@ -5,11 +5,17 @@ import { Alert, Button, Drawer, Empty, Input, Space, Spin, Tag, Typography } fro
 import { SendOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
 import { askDocAssistant, type AssistantCitation } from '../api/assistant';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 const { Paragraph, Text } = Typography;
 
-/** 快捷问题 */
-const QUICK_PROMPTS = ['总结这篇文档', '列出关键要点', '这篇文档和相关文档有什么联系？'];
+/** 快捷问题（只存词条键，渲染时现翻） */
+const QUICK_PROMPT_KEYS: MessageKey[] = [
+  'ai.quickSummary',
+  'ai.quickKeyPoints',
+  'ai.quickRelation',
+];
 
 export interface DocAiDrawerProps {
   /** 是否打开 */
@@ -21,6 +27,7 @@ export interface DocAiDrawerProps {
 }
 
 export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerProps) {
+  const { t } = useI18n();
   const [question, setQuestion] = useState('');
   const [answer, setAnswer] = useState('');
   const [citations, setCitations] = useState<AssistantCitation[]>([]);
@@ -57,7 +64,7 @@ export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerPro
     setCitations([]);
     try {
       await askDocAssistant(
-        `关于文档《${pageTitle}》：${text}`,
+        t('ai.questionPrefix', { title: pageTitle, text }),
         {
           onMeta: (meta) => setCitations(meta.citations ?? []),
           onDelta: (delta) => setAnswer((prev) => prev + delta),
@@ -89,17 +96,17 @@ export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerPro
   };
 
   return (
-    <Drawer width={460} title="AI 文档助手" open={open} onClose={onClose} destroyOnHidden={false}>
+    <Drawer width={460} title={t('ai.title')} open={open} onClose={onClose} destroyOnHidden={false}>
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         <Alert
           type="info"
           showIcon
-          message="基于已发布的公开文档知识库回答，结果可能引用其他文档；不会读取草稿或私有空间内容。"
+          message={t('ai.scopeHint')}
         />
         <Input.TextArea
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          placeholder={`向 AI 提问《${pageTitle}》相关内容`}
+          placeholder={t('ai.placeholder', { title: pageTitle })}
           autoSize={{ minRows: 3, maxRows: 6 }}
           onPressEnter={(event) => {
             if (!event.shiftKey) {
@@ -109,9 +116,9 @@ export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerPro
           }}
         />
         <Space wrap size={8}>
-          {QUICK_PROMPTS.map((prompt) => (
-            <Button key={prompt} size="small" onClick={() => void ask(prompt)} disabled={streaming}>
-              {prompt}
+          {QUICK_PROMPT_KEYS.map((key) => (
+            <Button key={key} size="small" onClick={() => void ask(t(key))} disabled={streaming}>
+              {t(key)}
             </Button>
           ))}
         </Space>
@@ -123,15 +130,15 @@ export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerPro
             disabled={!question.trim() && !streaming}
             onClick={() => void ask(question)}
           >
-            提问
+            {t('ai.ask')}
           </Button>
-          {streaming && <Button onClick={stop}>停止</Button>}
+          {streaming && <Button onClick={stop}>{t('ai.stop')}</Button>}
         </Space>
         {error && <Alert type="error" showIcon message={error} />}
         {streaming && !answer && (
           <Space>
             <Spin size="small" />
-            <Text type="secondary">正在检索文档知识库并生成回答…</Text>
+            <Text type="secondary">{t('ai.thinking')}</Text>
           </Space>
         )}
         {answer && (
@@ -141,7 +148,7 @@ export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerPro
         )}
         {citations.length > 0 && (
           <div>
-            <Text strong>引用</Text>
+            <Text strong>{t('ai.citations')}</Text>
             <ul className="doc-ai-citations">
               {citations.map((citation) => (
                 <li key={citation.sourceId}>
@@ -162,7 +169,7 @@ export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerPro
           </div>
         )}
         {!answer && !streaming && citations.length === 0 && (
-          <Empty description="输入问题或点击快捷问题开始" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty description={t('ai.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
         )}
       </Space>
     </Drawer>

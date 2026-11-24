@@ -24,27 +24,16 @@ import { EllipsisOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icon
 import { Link } from 'react-router-dom';
 import { hasPermission } from '../api/client';
 import { spaceApi, type SpaceSavePayload } from '../api/space';
-import type { DocSpace, DocVisibility } from '../api/types';
+import type { DocSpace } from '../api/types';
+import { useI18n } from '../i18n';
+import { roleLabel, visibilityLabel } from '../utils/docLabels';
 
 const { Text } = Typography;
-
-/** 可见性文案 */
-const VISIBILITY_LABEL: Record<DocVisibility, string> = {
-  PUBLIC: '公开',
-  MEMBER: '成员可见',
-};
-
-/** 角色文案 */
-const ROLE_LABEL: Record<string, string> = {
-  OWNER: '所有者',
-  ADMIN: '管理员',
-  EDITOR: '编辑者',
-  READER: '阅读者',
-};
 
 /** 空间卡片：名称、描述、可见性、我的角色 */
 export default function SpaceList() {
   const { message, modal } = App.useApp();
+  const { t } = useI18n();
   const [form] = Form.useForm<SpaceSavePayload>();
   const [scope, setScope] = useState<'all' | 'mine'>('all');
   const [keyword, setKeyword] = useState('');
@@ -100,10 +89,10 @@ export default function SpaceList() {
     try {
       if (editing) {
         await spaceApi.update(editing.id, values);
-        message.success('空间已更新');
+        message.success(t('space.updated'));
       } else {
         await spaceApi.create(values);
-        message.success('空间已创建');
+        message.success(t('space.created'));
       }
       setModalOpen(false);
       await load();
@@ -116,13 +105,13 @@ export default function SpaceList() {
 
   const archive = (space: DocSpace) => {
     modal.confirm({
-      title: `归档空间「${space.name}」？`,
-      content: '归档后空间不再出现在列表与知识源同步中，页面数据保留。',
-      okText: '归档',
+      title: t('space.archiveConfirmTitle', { name: space.name }),
+      content: t('space.archiveConfirmContent'),
+      okText: t('space.archive'),
       okButtonProps: { danger: true },
       onOk: async () => {
         await spaceApi.archive(space.id);
-        message.success('空间已归档');
+        message.success(t('space.archived'));
         await load();
       },
     });
@@ -134,8 +123,8 @@ export default function SpaceList() {
         <Space wrap>
           <Segmented
             options={[
-              { label: '全部空间', value: 'all' },
-              { label: '我的空间', value: 'mine' },
+              { label: t('space.scopeAll'), value: 'all' },
+              { label: t('space.scopeMine'), value: 'mine' },
             ]}
             value={scope}
             onChange={(value) => {
@@ -145,7 +134,7 @@ export default function SpaceList() {
           />
           <Input.Search
             allowClear
-            placeholder="搜索空间名称或描述"
+            placeholder={t('space.searchPlaceholder')}
             prefix={<SearchOutlined />}
             style={{ width: 260 }}
             onSearch={(value) => {
@@ -156,7 +145,7 @@ export default function SpaceList() {
         </Space>
         {canCreate && (
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-            新建空间
+            {t('space.create')}
           </Button>
         )}
       </Space>
@@ -164,7 +153,7 @@ export default function SpaceList() {
       <Spin spinning={loading}>
         {spaces.length === 0 ? (
           <Empty
-            description={scope === 'mine' ? '还没有加入任何空间' : '暂无可见空间'}
+            description={scope === 'mine' ? t('space.emptyMine') : t('space.empty')}
             style={{ padding: 48 }}
           />
         ) : (
@@ -172,9 +161,9 @@ export default function SpaceList() {
             {spaces.map((space) => {
               const manage = space.memberRole === 'OWNER' || space.memberRole === 'ADMIN';
               const items = [
-                ...(manage ? [{ key: 'edit', label: '编辑空间' }] : []),
+                ...(manage ? [{ key: 'edit', label: t('space.edit') }] : []),
                 ...(space.memberRole === 'OWNER'
-                  ? [{ key: 'archive', label: '归档空间', danger: true }]
+                  ? [{ key: 'archive', label: t('space.archive'), danger: true }]
                   : []),
               ];
               return (
@@ -215,17 +204,19 @@ export default function SpaceList() {
                       description={
                         <Space direction="vertical" size={8} style={{ width: '100%' }}>
                           <Text type="secondary" ellipsis={{ tooltip: space.description }}>
-                            {space.description || '暂无描述'}
+                            {space.description || t('space.noDescription')}
                           </Text>
                           <Space size={4} wrap>
                             <Tag color={space.visibility === 'PUBLIC' ? 'blue' : 'default'}>
-                              {VISIBILITY_LABEL[space.visibility]}
+                              {visibilityLabel(space.visibility)}
                             </Tag>
                             {space.memberRole && (
-                              <Tag color="green">{ROLE_LABEL[space.memberRole]}</Tag>
+                              <Tag color="green">{roleLabel(space.memberRole)}</Tag>
                             )}
                             {typeof space.memberCount === 'number' && (
-                              <Text type="secondary">{space.memberCount} 人</Text>
+                              <Text type="secondary">
+                                {t('space.memberCount', { count: space.memberCount })}
+                              </Text>
                             )}
                           </Space>
                         </Space>
@@ -252,7 +243,7 @@ export default function SpaceList() {
       )}
 
       <Modal
-        title={editing ? '编辑空间' : '新建空间'}
+        title={editing ? t('space.editTitle') : t('space.createTitle')}
         open={modalOpen}
         confirmLoading={submitting}
         onOk={() => void submit()}
@@ -260,30 +251,43 @@ export default function SpaceList() {
         destroyOnHidden
       >
         <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item name="spaceKey" label="空间编码" tooltip="留空自动生成；创建后不可修改">
-            <Input disabled={Boolean(editing)} placeholder="例如 product-docs" maxLength={32} />
+          <Form.Item
+            name="spaceKey"
+            label={t('space.fieldKey')}
+            tooltip={t('space.keyTooltip')}
+          >
+            <Input
+              disabled={Boolean(editing)}
+              placeholder={t('space.keyPlaceholder')}
+              maxLength={32}
+            />
           </Form.Item>
           <Form.Item
             name="name"
-            label="空间名称"
+            label={t('space.fieldName')}
             rules={[
-              { required: true, message: '请输入空间名称' },
-              { max: 100, message: '最多 100 字' },
+              { required: true, message: t('space.nameRequired') },
+              { max: 100, message: t('common.maxChars', { count: 100 }) },
             ]}
           >
-            <Input placeholder="例如 产品文档" />
+            <Input placeholder={t('space.namePlaceholder')} />
           </Form.Item>
-          <Form.Item name="description" label="描述">
-            <Input.TextArea rows={3} maxLength={500} showCount placeholder="空间用途说明" />
+          <Form.Item name="description" label={t('space.fieldDescription')}>
+            <Input.TextArea
+              rows={3}
+              maxLength={500}
+              showCount
+              placeholder={t('space.descriptionPlaceholder')}
+            />
           </Form.Item>
-          <Form.Item name="icon" label="图标">
-            <Input placeholder="可填 emoji 或图标名" maxLength={64} />
+          <Form.Item name="icon" label={t('space.fieldIcon')}>
+            <Input placeholder={t('space.iconPlaceholder')} maxLength={64} />
           </Form.Item>
-          <Form.Item name="visibility" label="可见性" initialValue="MEMBER">
+          <Form.Item name="visibility" label={t('space.fieldVisibility')} initialValue="MEMBER">
             <Select
               options={[
-                { value: 'MEMBER', label: '成员可见（仅空间成员可访问）' },
-                { value: 'PUBLIC', label: '公开（已发布页面全员可读）' },
+                { value: 'MEMBER', label: t('space.visibilityMemberOption') },
+                { value: 'PUBLIC', label: t('space.visibilityPublicOption') },
               ]}
             />
           </Form.Item>

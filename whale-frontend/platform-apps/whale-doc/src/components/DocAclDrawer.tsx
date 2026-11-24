@@ -17,6 +17,8 @@ import {
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { aclApi } from '../api/acl';
 import type { DocAclRole } from '../api/types';
+import { useI18n } from '../i18n';
+import { aclRoleLabel } from '../utils/docLabels';
 
 const { Text } = Typography;
 
@@ -44,6 +46,7 @@ export default function DocAclDrawer({
   onUpdated,
 }: DocAclDrawerProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [restricted, setRestricted] = useState(false);
   const [rows, setRows] = useState<AclRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -81,7 +84,7 @@ export default function DocAclDrawer({
     const unique = new Map<number, DocAclRole>();
     valid.forEach((row) => unique.set(row.userId, row.aclRole));
     if (restricted && unique.size === 0) {
-      message.warning('启用页面级权限后至少需要授权 1 名用户');
+      message.warning(t('acl.requireUser'));
       return;
     }
     setSaving(true);
@@ -90,7 +93,7 @@ export default function DocAclDrawer({
         restricted,
         items: Array.from(unique.entries()).map(([userId, aclRole]) => ({ userId, aclRole })),
       });
-      message.success('页面权限已更新');
+      message.success(t('acl.updated'));
       onUpdated();
       onClose();
     } catch (error) {
@@ -102,12 +105,12 @@ export default function DocAclDrawer({
 
   return (
     <Modal
-      title={`页面权限 · ${pageTitle}`}
+      title={t('acl.title', { title: pageTitle })}
       open={open}
       confirmLoading={saving}
       onOk={() => void save()}
       onCancel={onClose}
-      okText="保存"
+      okText={t('common.save')}
       width={600}
       destroyOnHidden
     >
@@ -115,15 +118,13 @@ export default function DocAclDrawer({
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
           <Space>
             <Switch checked={restricted} onChange={setRestricted} />
-            <Text>{restricted ? '仅授权用户与空间管理员可见' : '继承空间可见性'}</Text>
+            <Text>{restricted ? t('acl.restricted') : t('acl.inherited')}</Text>
           </Space>
-          <Text type="secondary">
-            空间 OWNER / ADMIN 始终可读写；READ 仅可阅读与评论，EDIT 可编辑正文。
-          </Text>
+          <Text type="secondary">{t('acl.hint')}</Text>
           <Divider style={{ margin: '4px 0' }} />
           <List
             dataSource={rows}
-            locale={{ emptyText: '尚未授权任何用户' }}
+            locale={{ emptyText: t('acl.empty') }}
             renderItem={(row, index) => (
               <List.Item
                 actions={[
@@ -141,7 +142,7 @@ export default function DocAclDrawer({
                   <InputNumber
                     min={1}
                     precision={0}
-                    placeholder="用户ID"
+                    placeholder={t('acl.userIdPlaceholder')}
                     value={row.userId}
                     onChange={(value) => updateRow(index, { userId: Number(value ?? 0) })}
                   />
@@ -149,8 +150,8 @@ export default function DocAclDrawer({
                     style={{ width: 120 }}
                     value={row.aclRole}
                     options={[
-                      { value: 'READ', label: '只读' },
-                      { value: 'EDIT', label: '可编辑' },
+                      { value: 'READ', label: aclRoleLabel('READ') },
+                      { value: 'EDIT', label: aclRoleLabel('EDIT') },
                     ]}
                     onChange={(value) => updateRow(index, { aclRole: value })}
                   />
@@ -165,7 +166,7 @@ export default function DocAclDrawer({
             disabled={rows.length >= 100}
             onClick={() => setRows((prev) => [...prev, { userId: 0, aclRole: 'READ' }])}
           >
-            添加授权用户
+            {t('acl.addUser')}
           </Button>
         </Space>
       </Spin>

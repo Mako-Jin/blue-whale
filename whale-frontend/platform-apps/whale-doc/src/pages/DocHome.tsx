@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Button, Card, Descriptions, Space, Spin, Tag, Typography } from 'antd';
 import { docApi, type DocMeta } from '../api/doc';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
 
 /** 字节数转可读文案 */
 function formatBytes(bytes: number): string {
@@ -16,6 +17,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function DocHome() {
+  const { t } = useI18n();
   const [meta, setMeta] = useState<DocMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -50,28 +52,26 @@ export default function DocHome() {
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
         <div>
           <Typography.Title level={3} style={{ marginBottom: 4 }}>
-            文档中心
+            {t('shell.appTitle')}
           </Typography.Title>
-          <Typography.Text type="secondary">
-            团队知识库与在线文档。M1 骨架已就绪，空间、页面树与编辑器正在接入。
-          </Typography.Text>
+          <Typography.Text type="secondary">{t('home.subtitle')}</Typography.Text>
         </div>
 
         {error ? (
           <Alert
             type="warning"
             showIcon
-            message="文档服务暂不可用"
-            description={`${error}。请确认 whale-doc（8095）已启动，且当前账号拥有 sys:doc:space:list 权限。`}
+            message={t('home.serviceUnavailable')}
+            description={t('home.serviceUnavailableHint', { error })}
           />
         ) : null}
 
         <Card
-          title="服务状态"
+          title={t('home.serviceStatus')}
           extra={
             meta ? (
               <Tag color={meta.collabEnabled ? 'geekblue' : 'default'}>
-                {meta.collabEnabled ? '实时协作已开启' : '实时协作 M2 开启'}
+                {meta.collabEnabled ? t('home.collabOn') : t('home.collabM2')}
               </Tag>
             ) : null
           }
@@ -82,58 +82,54 @@ export default function DocHome() {
                 column={{ xs: 1, sm: 2 }}
                 size="small"
                 items={[
-                  { key: 'service', label: '服务', children: meta.service },
-                  { key: 'tenant', label: '租户', children: meta.tenantId },
-                  { key: 'user', label: '当前用户', children: meta.userId ?? '-' },
+                  { key: 'service', label: t('home.service'), children: meta.service },
+                  { key: 'tenant', label: t('home.tenant'), children: meta.tenantId },
+                  { key: 'user', label: t('home.currentUser'), children: meta.userId ?? '-' },
                   {
                     key: 'approval',
-                    label: '发布审批',
-                    children: meta.approvalEnabled ? '已开启' : 'M3 开启',
+                    label: t('home.approval'),
+                    children: meta.approvalEnabled ? t('home.enabled') : t('home.m3'),
                   },
                   {
                     key: 'content',
-                    label: '正文上限',
+                    label: t('home.contentLimit'),
                     children: formatBytes(meta.contentMaxBytes),
                   },
                   {
                     key: 'attachment',
-                    label: '附件上限',
+                    label: t('home.attachmentLimit'),
                     children: formatBytes(meta.attachmentMaxBytes),
                   },
-                  { key: 'depth', label: '树最大层级', children: meta.maxDepth },
+                  { key: 'depth', label: t('home.maxDepth'), children: meta.maxDepth },
                   {
                     key: 'text',
-                    label: '纯文本投影上限',
+                    label: t('home.textLimit'),
                     children: formatBytes(meta.contentTextMaxBytes),
                   },
                 ]}
               />
             ) : (
               <Typography.Text type="secondary">
-                {loading ? '正在读取服务信息…' : '未获取到服务信息'}
+                {loading ? t('home.readingMeta') : t('home.noMeta')}
               </Typography.Text>
             )}
           </Spin>
         </Card>
 
-        <Card title="即将上线">
+        <Card title={t('home.upcoming')}>
           <Space direction="vertical" size={8}>
-            <Typography.Text>· 文档空间列表与新建空间（B1-2 / F1-3）</Typography.Text>
-            <Typography.Text>· 空间工作台与页面树（B1-3 / F1-4）</Typography.Text>
-            <Typography.Text>
-              · TipTap 编辑器、自动保存与版本冲突提示（B1-4 / F1-5 / F1-6）
-            </Typography.Text>
-            <Typography.Text>· 评论、附件、搜索与收藏（B1-5 ~ B1-7 / F1-8）</Typography.Text>
+            <Typography.Text>{t('home.upcomingSpaces')}</Typography.Text>
+            <Typography.Text>{t('home.upcomingWorkspace')}</Typography.Text>
+            <Typography.Text>{t('home.upcomingEditor')}</Typography.Text>
+            <Typography.Text>{t('home.upcomingMore')}</Typography.Text>
           </Space>
           <div style={{ marginTop: 16 }}>
             <Space>
               <Button type="primary" disabled={!hasPermission('sys:doc:space:add')}>
-                新建空间
+                {t('space.create')}
               </Button>
               <Typography.Text type="secondary">
-                {hasPermission('sys:doc:space:add')
-                  ? '空间创建接口将在 M1 下一阶段接入'
-                  : '当前账号无创建空间权限'}
+                {hasPermission('sys:doc:space:add') ? t('home.createLater') : t('home.createDenied')}
               </Typography.Text>
             </Space>
           </div>

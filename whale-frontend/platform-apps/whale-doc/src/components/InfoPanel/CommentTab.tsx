@@ -7,12 +7,14 @@ import { commentApi } from '../../api/comment';
 import { getCurrentUser, hasPermission } from '../../api/client';
 import type { DocComment, DocPage } from '../../api/types';
 import { formatTime } from '../../utils/docContent';
+import { useI18n } from '../../i18n';
 
 const { Text, Paragraph } = Typography;
 
 /** 评论页签 */
 export default function CommentTab({ page, onRead }: { page: DocPage; onRead: () => void }) {
   const { message, modal } = App.useApp();
+  const { t } = useI18n();
   const [comments, setComments] = useState<DocComment[]>([]);
   const [loading, setLoading] = useState(false);
   const [content, setContent] = useState('');
@@ -42,7 +44,7 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
 
   /** 便捷插入 @ 用户ID（后端从正文解析提及） */
   const insertMention = () => {
-    const raw = window.prompt('输入要 @ 的用户ID');
+    const raw = window.prompt(t('comment.mentionPrompt'));
     if (!raw || !/^\d+$/.test(raw.trim())) {
       return;
     }
@@ -60,7 +62,7 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
         parentId: replyTo?.id,
       });
       setContent('');
-      message.success(replyTo ? '回复已发布' : '评论已发布');
+      message.success(replyTo ? t('comment.replyPublished') : t('comment.published'));
       setReplyTo(null);
       await load();
     } catch (error) {
@@ -86,13 +88,13 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
 
   const remove = (comment: DocComment) => {
     modal.confirm({
-      title: '删除该评论？',
-      content: '主评论下的回复会一并删除。',
-      okText: '删除',
+      title: t('comment.deleteConfirmTitle'),
+      content: t('comment.deleteConfirmContent'),
+      okText: t('common.delete'),
       okButtonProps: { danger: true },
       onOk: async () => {
         await commentApi.remove(comment.id);
-        message.success('评论已删除');
+        message.success(t('comment.deleted'));
         await load();
       },
     });
@@ -104,7 +106,7 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
       actions={[
         !nested && canComment && (
           <Button key="reply" type="link" size="small" onClick={() => setReplyTo(comment)}>
-            回复
+            {t('comment.reply')}
           </Button>
         ),
         ...(canModify(comment)
@@ -115,7 +117,7 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
                 size="small"
                 onClick={() => void toggleResolve(comment, !comment.resolved)}
               >
-                {comment.resolved ? '重新打开' : '标记解决'}
+                {comment.resolved ? t('comment.reopen') : t('comment.resolve')}
               </Button>,
               <Button
                 key="delete"
@@ -132,8 +134,8 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
       <List.Item.Meta
         title={
           <Space>
-            <Text strong>用户 {comment.authorId}</Text>
-            {comment.resolved && <Tag color="green">已解决</Tag>}
+            <Text strong>{t('comment.author', { id: comment.authorId })}</Text>
+            {comment.resolved && <Tag color="green">{t('comment.resolved')}</Tag>}
             <Text type="secondary">{formatTime(comment.createTime)}</Text>
           </Space>
         }
@@ -153,20 +155,20 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
 
   return (
     <div>
-      {!page.canComment && <Text type="secondary">加入空间后可参与评论。</Text>}
+      {!page.canComment && <Text type="secondary">{t('comment.joinHint')}</Text>}
       <Spin spinning={loading}>
         <List
           dataSource={comments}
-          locale={{ emptyText: <Empty description="暂无评论" /> }}
+          locale={{ emptyText: <Empty description={t('comment.empty')} /> }}
           renderItem={(comment) => renderComment(comment)}
         />
       </Spin>
       <Divider />
       {replyTo && (
         <Space style={{ marginBottom: 8 }}>
-          <Text type="secondary">回复用户 {replyTo.authorId}</Text>
+          <Text type="secondary">{t('comment.replyTo', { id: replyTo.authorId })}</Text>
           <Button size="small" type="link" onClick={() => setReplyTo(null)}>
-            取消回复
+            {t('comment.cancelReply')}
           </Button>
         </Space>
       )}
@@ -177,10 +179,10 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
           value={content}
           disabled={!canComment}
           onChange={(event) => setContent(event.target.value)}
-          placeholder={replyTo ? '写下回复…' : '写下评论，支持 @用户ID 提及'}
+          placeholder={replyTo ? t('comment.replyPlaceholder') : t('comment.placeholder')}
         />
         <Button type="text" disabled={!canComment} onClick={insertMention}>
-          @提及
+          {t('comment.mention')}
         </Button>
         <Button
           type="primary"
@@ -189,7 +191,7 @@ export default function CommentTab({ page, onRead }: { page: DocPage; onRead: ()
           disabled={!canComment}
           onClick={() => void submit()}
         >
-          发送
+          {t('common.send')}
         </Button>
       </Space.Compact>
     </div>

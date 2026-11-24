@@ -16,15 +16,17 @@ import {
   UnorderedListOutlined,
 } from '@ant-design/icons';
 import type { Editor } from '@tiptap/react';
+import { useI18n } from '../../i18n';
 
 /** 编辑器工具栏 */
 export default function EditorToolbar({ editor }: { editor: Editor | null }) {
+  const { t } = useI18n();
   if (!editor) {
     return null;
   }
   const setLink = () => {
     const previous = editor.getAttributes('link').href as string | undefined;
-    const url = window.prompt('链接地址（留空移除链接）', previous ?? 'https://');
+    const url = window.prompt(t('editor.linkPrompt'), previous ?? 'https://');
     if (url === null) {
       return;
     }
@@ -35,30 +37,30 @@ export default function EditorToolbar({ editor }: { editor: Editor | null }) {
     editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run();
   };
   const setImage = () => {
-    const url = window.prompt('图片地址');
+    const url = window.prompt(t('editor.imagePrompt'));
     if (url) {
       editor.chain().focus().setImage({ src: url }).run();
     }
   };
   return (
     <Space wrap size={2} className="doc-editor-toolbar">
-      <Tooltip title="撤销">
+      <Tooltip title={t('editor.undo')}>
         <Button
           size="small"
           type="text"
           icon={<UndoOutlined />}
           disabled={!editor.can().undo()}
-          aria-label="撤销"
+          aria-label={t('editor.undo')}
           onClick={() => editor.chain().focus().undo().run()}
         />
       </Tooltip>
-      <Tooltip title="重做">
+      <Tooltip title={t('editor.redo')}>
         <Button
           size="small"
           type="text"
           icon={<RedoOutlined />}
           disabled={!editor.can().redo()}
-          aria-label="重做"
+          aria-label={t('editor.redo')}
           onClick={() => editor.chain().focus().redo().run()}
         />
       </Tooltip>
@@ -89,28 +91,28 @@ export default function EditorToolbar({ editor }: { editor: Editor | null }) {
         size="small"
         type={editor.isActive('bold') ? 'primary' : 'text'}
         icon={<BoldOutlined />}
-        aria-label="加粗"
+        aria-label={t('editor.bold')}
         onClick={() => editor.chain().focus().toggleBold().run()}
       />
       <Button
         size="small"
         type={editor.isActive('italic') ? 'primary' : 'text'}
         icon={<ItalicOutlined />}
-        aria-label="斜体"
+        aria-label={t('editor.italic')}
         onClick={() => editor.chain().focus().toggleItalic().run()}
       />
       <Button
         size="small"
         type={editor.isActive('underline') ? 'primary' : 'text'}
         icon={<UnderlineOutlined />}
-        aria-label="下划线"
+        aria-label={t('editor.underline')}
         onClick={() => editor.chain().focus().toggleUnderline().run()}
       />
       <Button
         size="small"
         type={editor.isActive('strike') ? 'primary' : 'text'}
         icon={<StrikethroughOutlined />}
-        aria-label="删除线"
+        aria-label={t('editor.strike')}
         onClick={() => editor.chain().focus().toggleStrike().run()}
       />
       <Divider type="vertical" />
@@ -118,14 +120,14 @@ export default function EditorToolbar({ editor }: { editor: Editor | null }) {
         size="small"
         type={editor.isActive('bulletList') ? 'primary' : 'text'}
         icon={<UnorderedListOutlined />}
-        aria-label="无序列表"
+        aria-label={t('editor.bulletList')}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
       />
       <Button
         size="small"
         type={editor.isActive('orderedList') ? 'primary' : 'text'}
         icon={<OrderedListOutlined />}
-        aria-label="有序列表"
+        aria-label={t('editor.orderedList')}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
       />
       <Button
@@ -133,13 +135,13 @@ export default function EditorToolbar({ editor }: { editor: Editor | null }) {
         type={editor.isActive('blockquote') ? 'primary' : 'text'}
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
       >
-        引用
+        {t('editor.quote')}
       </Button>
       <Button
         size="small"
         type={editor.isActive('codeBlock') ? 'primary' : 'text'}
         icon={<CodeOutlined />}
-        aria-label="代码块"
+        aria-label={t('editor.codeBlock')}
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
       />
       <Divider type="vertical" />
@@ -147,21 +149,21 @@ export default function EditorToolbar({ editor }: { editor: Editor | null }) {
         size="small"
         type={editor.isActive('link') ? 'primary' : 'text'}
         icon={<LinkOutlined />}
-        aria-label="链接"
+        aria-label={t('editor.link')}
         onClick={setLink}
       />
       <Button
         size="small"
         type="text"
         icon={<PictureOutlined />}
-        aria-label="插入图片"
+        aria-label={t('editor.image')}
         onClick={setImage}
       />
       <Button
         size="small"
         type="text"
         icon={<UnorderedListOutlined />}
-        aria-label="分隔线"
+        aria-label={t('editor.horizontalRule')}
         onClick={() => editor.chain().focus().setHorizontalRule().run()}
       />
       <Button
@@ -169,7 +171,7 @@ export default function EditorToolbar({ editor }: { editor: Editor | null }) {
         type="text"
         icon={<DeleteOutlined />}
         danger
-        aria-label="清除格式"
+        aria-label={t('editor.clearFormat')}
         onClick={() => editor.chain().focus().clearNodes().run()}
       />
     </Space>

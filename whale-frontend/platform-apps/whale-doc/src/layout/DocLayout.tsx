@@ -1,18 +1,11 @@
-// 文档子应用整体布局：顶部导航（空间 / 搜索 / 收藏）
+// 文档子应用整体布局：顶部导航（空间 / 模板 / 搜索 / 收藏）
 
 import { Layout, Menu, Typography } from 'antd';
 import { BookOutlined, FileTextOutlined, SearchOutlined, StarOutlined } from '@ant-design/icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
 
 const { Header, Content } = Layout;
-
-/** 导航项 */
-const NAV_ITEMS = [
-  { key: '/spaces', label: '空间', icon: <BookOutlined /> },
-  { key: '/templates', label: '模板', icon: <FileTextOutlined /> },
-  { key: '/search', label: '搜索', icon: <SearchOutlined /> },
-  { key: '/favorites', label: '收藏', icon: <StarOutlined /> },
-];
 
 /** 当前路由对应的导航项 */
 function resolveActiveKey(pathname: string): string {
@@ -31,6 +24,15 @@ function resolveActiveKey(pathname: string): string {
 export default function DocLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useI18n();
+
+  // 导航项在组件体内构造：模块级常量会把文案冻在首屏语言
+  const navItems = [
+    { key: '/spaces', label: t('shell.navSpaces'), icon: <BookOutlined /> },
+    { key: '/templates', label: t('shell.navTemplates'), icon: <FileTextOutlined /> },
+    { key: '/search', label: t('shell.navSearch'), icon: <SearchOutlined /> },
+    { key: '/favorites', label: t('shell.navFavorites'), icon: <StarOutlined /> },
+  ];
 
   return (
     <Layout style={{ minHeight: '100%', background: '#f5f6f8' }}>
@@ -46,12 +48,12 @@ export default function DocLayout() {
         }}
       >
         <Typography.Title level={4} style={{ margin: 0, whiteSpace: 'nowrap' }}>
-          文档中心
+          {t('shell.appTitle')}
         </Typography.Title>
         <Menu
           mode="horizontal"
           selectedKeys={[resolveActiveKey(location.pathname)]}
-          items={NAV_ITEMS}
+          items={navItems}
           onClick={({ key }) => navigate(key)}
           style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
         />

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge, Modal, Tabs } from 'antd';
 import { commentApi } from '../api/comment';
 import type { DocPage } from '../api/types';
+import { useI18n } from '../i18n';
 import AttachmentTab from './InfoPanel/AttachmentTab';
 import CommentTab from './InfoPanel/CommentTab';
 import VersionTab from './InfoPanel/VersionTab';
@@ -19,6 +20,7 @@ interface InfoPanelProps {
 }
 
 export default function InfoPanel({ open, page, onClose, onReload, onTreeChange }: InfoPanelProps) {
+  const { t } = useI18n();
   const [unread, setUnread] = useState(0);
   const handleRead = useCallback(() => setUnread(0), []);
 
@@ -47,28 +49,28 @@ export default function InfoPanel({ open, page, onClose, onReload, onTreeChange 
   }, [open, page.id]);
 
   return (
-    <Modal title="页面信息" open={open} onCancel={onClose} footer={null} width={760}>
+    <Modal title={t('info.title')} open={open} onCancel={onClose} footer={null} width={760}>
       <Tabs
         items={[
-          { key: 'detail', label: '详情', children: <DetailTab page={page} /> },
-          { key: 'tag', label: '标签', children: <TagTab page={page} /> },
+          { key: 'detail', label: t('info.tabDetail'), children: <DetailTab page={page} /> },
+          { key: 'tag', label: t('info.tabTags'), children: <TagTab page={page} /> },
           {
             key: 'backlink',
-            label: '反向链接',
+            label: t('info.tabBacklinks'),
             children: <BacklinkTab page={page} />,
           },
-          { key: 'activity', label: '动态', children: <ActivityTab page={page} /> },
+          { key: 'activity', label: t('info.tabActivity'), children: <ActivityTab page={page} /> },
           {
             key: 'version',
-            label: '版本历史',
+            label: t('info.tabVersions'),
             children: <VersionTab page={page} onReload={onReload} onTreeChange={onTreeChange} />,
           },
-          { key: 'attachment', label: '附件', children: <AttachmentTab page={page} /> },
+          { key: 'attachment', label: t('info.tabAttachments'), children: <AttachmentTab page={page} /> },
           {
             key: 'comment',
             label: (
               <Badge count={unread} size="small" offset={[10, 0]}>
-                评论
+                {t('info.tabComments')}
               </Badge>
             ),
             children: <CommentTab page={page} onRead={handleRead} />,

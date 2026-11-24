@@ -18,71 +18,48 @@ import { Link } from 'react-router-dom';
 import { hasPermission } from '../../api/client';
 import { insightApi } from '../../api/insight';
 import { tagApi } from '../../api/tag';
-import type { DocActivity, DocBacklink, DocPage, DocPageStatus, DocTag } from '../../api/types';
+import type { DocActivity, DocBacklink, DocPage, DocTag } from '../../api/types';
 import { formatTime } from '../../utils/docContent';
+import { activityActionLabel, statusLabel } from '../../utils/docLabels';
+import { useI18n } from '../../i18n';
 
 const { Text } = Typography;
 
-/** 状态文案 */
-const STATUS_LABEL: Record<DocPageStatus, string> = {
-  DRAFT: '草稿',
-  PUBLISHED: '已发布',
-  ARCHIVED: '已归档',
-  PENDING_APPROVAL: '待审批',
-};
-
-/** 动作文案 */
-const ACTION_LABEL: Record<string, string> = {
-  CREATE: '创建页面',
-  SAVE: '保存页面',
-  TITLE: '更新标题',
-  PUBLISH: '发布页面',
-  ARCHIVE: '归档页面',
-  RESTORE: '取消归档',
-  MOVE: '移动页面',
-  TRASH: '移入回收站',
-  UNTRASH: '恢复页面',
-  COMMENT: '评论',
-  TAG: '更新标签',
-  ACL: '更新页面权限',
-  IMPORT: '导入',
-  COLLAB: '协作保存',
-};
-
 /** 页面基础信息 */
 export function DetailTab({ page }: { page: DocPage }) {
+  const { t } = useI18n();
   return (
     <Descriptions column={1} size="small" bordered>
-      <Descriptions.Item label="标题">{page.title}</Descriptions.Item>
-      <Descriptions.Item label="状态">
+      <Descriptions.Item label={t('common.title')}>{page.title}</Descriptions.Item>
+      <Descriptions.Item label={t('common.status')}>
         <Space size={4}>
           <Tag
             color={
               page.status === 'PUBLISHED' ? 'green' : page.status === 'DRAFT' ? 'gold' : 'default'
             }
           >
-            {STATUS_LABEL[page.status]}
+            {statusLabel(page.status)}
           </Tag>
-          {page.restricted && <Tag color="red">页面级权限</Tag>}
+          {page.restricted && <Tag color="red">{t('info.pageAcl')}</Tag>}
         </Space>
       </Descriptions.Item>
-      <Descriptions.Item label="路径">{page.slug}</Descriptions.Item>
-      <Descriptions.Item label="当前版本">r{page.revision}</Descriptions.Item>
-      <Descriptions.Item label="已发布版本">
+      <Descriptions.Item label={t('info.detailPath')}>{page.slug}</Descriptions.Item>
+      <Descriptions.Item label={t('info.currentRevision')}>r{page.revision}</Descriptions.Item>
+      <Descriptions.Item label={t('info.publishedRevision')}>
         {page.publishedRevision === null || page.publishedRevision === undefined
           ? '-'
           : `r${page.publishedRevision}`}
       </Descriptions.Item>
-      <Descriptions.Item label="作者 / 最后编辑">
+      <Descriptions.Item label={t('info.authorLastEditor')}>
         {page.authorId} / {page.lastEditorId}
       </Descriptions.Item>
-      <Descriptions.Item label="发布 / 归档时间">
+      <Descriptions.Item label={t('info.publishArchiveTime')}>
         {`${formatTime(page.publishedAt)} / ${formatTime(page.archivedAt)}`}
       </Descriptions.Item>
-      <Descriptions.Item label="创建 / 更新时间">
+      <Descriptions.Item label={t('info.createUpdateTime')}>
         {`${formatTime(page.createTime)} / ${formatTime(page.updateTime)}`}
       </Descriptions.Item>
-      <Descriptions.Item label="面包屑">
+      <Descriptions.Item label={t('info.breadcrumb')}>
         {(page.breadcrumb ?? []).map((item) => item.title).join(' / ') || page.title}
       </Descriptions.Item>
     </Descriptions>
@@ -92,6 +69,7 @@ export function DetailTab({ page }: { page: DocPage }) {
 /** 标签页签：查看并可全量替换页面标签（M2-5） */
 export function TagTab({ page }: { page: DocPage }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [tags, setTags] = useState<DocTag[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
@@ -123,7 +101,7 @@ export function TagTab({ page }: { page: DocPage }) {
     try {
       const result = await tagApi.updatePageTags(page.id, selected);
       setSelected(result.map((tag) => tag.id));
-      message.success('页面标签已更新');
+      message.success(t('info.tagsUpdated'));
     } catch (error) {
       message.error((error as Error).message);
     } finally {
@@ -146,7 +124,7 @@ export function TagTab({ page }: { page: DocPage }) {
             })}
           </Space>
         ) : (
-          <Text type="secondary">该页面暂无标签。</Text>
+          <Text type="secondary">{t('info.noTags')}</Text>
         )}
         {canManage ? (
           <Space.Compact style={{ width: '100%' }}>
@@ -154,13 +132,15 @@ export function TagTab({ page }: { page: DocPage }) {
               mode="multiple"
               allowClear
               style={{ width: '100%' }}
-              placeholder="选择空间标签（最多 20 个）"
+              placeholder={t('info.tagSelectPlaceholder')}
               value={selected}
               maxCount={20}
               optionFilterProp="label"
               options={tags.map((tag) => ({
                 value: tag.id,
-                label: `${tag.name}${tag.pageCount ? `（${tag.pageCount}）` : ''}`,
+                label: tag.pageCount
+                  ? t('info.tagOption', { name: tag.name, count: tag.pageCount })
+                  : tag.name,
               }))}
               onChange={(value) => setSelected(value)}
             />
@@ -170,11 +150,11 @@ export function TagTab({ page }: { page: DocPage }) {
               disabled={tags.length === 0}
               onClick={() => void save()}
             >
-              保存
+              {t('common.save')}
             </Button>
           </Space.Compact>
         ) : (
-          <Text type="secondary">需要空间编辑者及以上并可管理标签才能修改。</Text>
+          <Text type="secondary">{t('info.tagNoPermission')}</Text>
         )}
       </Space>
     </Spin>
@@ -184,6 +164,7 @@ export function TagTab({ page }: { page: DocPage }) {
 /** 反向链接页签：列出仍可访问的引用方页面（M2-5） */
 export function BacklinkTab({ page }: { page: DocPage }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [items, setItems] = useState<DocBacklink[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -206,16 +187,22 @@ export function BacklinkTab({ page }: { page: DocPage }) {
     <Spin spinning={loading}>
       <List
         dataSource={items}
-        locale={{ emptyText: <Empty description="暂无其他页面引用本页" /> }}
+        locale={{ emptyText: <Empty description={t('info.noBacklinks')} /> }}
         renderItem={(item) => (
           <List.Item>
             <List.Item.Meta
               title={<Link to={`/space/${item.spaceId}?pageId=${item.pageId}`}>{item.title}</Link>}
               description={
                 <Space direction="vertical" size={2}>
-                  {item.linkText && <Text type="secondary">「{item.linkText}」</Text>}
+                  {item.linkText && (
+                    <Text type="secondary">{t('info.backlinkQuote', { text: item.linkText })}</Text>
+                  )}
                   <Text type="secondary">
-                    {item.spaceName} · /{item.slug} · 更新于 {formatTime(item.updateTime)}
+                    {t('info.backlinkMeta', {
+                      space: item.spaceName,
+                      slug: item.slug,
+                      time: formatTime(item.updateTime),
+                    })}
                   </Text>
                 </Space>
               }
@@ -230,6 +217,7 @@ export function BacklinkTab({ page }: { page: DocPage }) {
 /** 页面动态页签（M2-5） */
 export function ActivityTab({ page }: { page: DocPage }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [items, setItems] = useState<DocActivity[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -257,12 +245,22 @@ export function ActivityTab({ page }: { page: DocPage }) {
       <Spin spinning={loading}>
         <List
           dataSource={items}
-          locale={{ emptyText: <Empty description="暂无页面动态" /> }}
+          locale={{ emptyText: <Empty description={t('info.noActivity')} /> }}
           renderItem={(item) => (
             <List.Item>
               <List.Item.Meta
-                title={`${ACTION_LABEL[item.action] ?? item.action}${item.detail ? ` · ${item.detail}` : ''}`}
-                description={`用户 ${item.actorId ?? '-'} · ${formatTime(item.createTime)}`}
+                title={
+                  item.detail
+                    ? t('info.activityTitle', {
+                        action: activityActionLabel(item.action),
+                        detail: item.detail,
+                      })
+                    : activityActionLabel(item.action)
+                }
+                description={t('info.activityMeta', {
+                  user: item.actorId ?? '-',
+                  time: formatTime(item.createTime),
+                })}
               />
             </List.Item>
           )}
