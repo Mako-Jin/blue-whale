@@ -32,6 +32,7 @@ import {
   type SignTask,
   type VerifyResult,
 } from '../api/esign';
+import { useI18n } from '../i18n';
 import {
   categoryLabel,
   formatDate,
@@ -51,6 +52,7 @@ const SUBMITTABLE = ['DRAFT', 'REJECTED', 'WITHDRAWN'];
 const REVISABLE = ['DRAFT', 'REJECTED', 'WITHDRAWN'];
 
 export default function ContractDetail() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -93,7 +95,7 @@ export default function ContractDetail() {
     }
     try {
       await contractApi[action](id);
-      message.success('操作成功');
+      message.success(t('runtime.actionSuccess'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -107,7 +109,7 @@ export default function ContractDetail() {
     const values = await versionForm.validateFields();
     try {
       await contractApi.createVersion(id, { changeNote: values.changeNote });
-      message.success('已生成新版本，合同回到草稿');
+      message.success(t('runtime.versionCreated'));
       setVersionModalOpen(false);
       versionForm.resetFields();
       await load();
@@ -122,7 +124,7 @@ export default function ContractDetail() {
     }
     try {
       await signApi.start(id, { provider: 'LOCAL' });
-      message.success('已发起签署，签署任务已生成');
+      message.success(t('runtime.signStarted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -147,7 +149,7 @@ export default function ContractDetail() {
     }
     try {
       await signApi.void(id);
-      message.success('合同已作废');
+      message.success(t('runtime.contractVoided'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -166,40 +168,76 @@ export default function ContractDetail() {
     }
   };
 
+  const versionStatusText = (value: string) =>
+    t(
+      value === 'EFFECTIVE'
+        ? 'enum.versionStatus.effective'
+        : value === 'SUPERSEDED'
+          ? 'enum.versionStatus.superseded'
+          : 'enum.versionStatus.draft',
+    );
+
+  const flowStageText = (value: string) =>
+    t(value === 'SIGN' ? 'enum.flowStage.sign' : 'enum.flowStage.approve');
+
+  const flowStatusText = (value: string) =>
+    t(
+      value === 'RUNNING'
+        ? 'enum.flowStatus.running'
+        : value === 'APPROVED'
+          ? 'enum.flowStatus.approved'
+          : value === 'REJECTED'
+            ? 'enum.flowStatus.rejected'
+            : 'enum.flowStatus.withdrawn',
+    );
+
   const partyColumns: ColumnsType<ContractParty> = [
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'partyType',
       width: 90,
       render: (value: string) => partyTypeLabel(value),
     },
-    { title: '名称', dataIndex: 'name' },
-    { title: '信用代码', dataIndex: 'creditCode', width: 200, render: (value) => value || '-' },
-    { title: '联系人', dataIndex: 'contact', width: 110, render: (value) => value || '-' },
-    { title: '联系电话', dataIndex: 'phone', width: 140, render: (value) => value || '-' },
-    { title: '签署人', dataIndex: 'signerName', width: 110, render: (value) => value || '-' },
+    { title: t('common.name'), dataIndex: 'name' },
+    {
+      title: t('common.creditCode'),
+      dataIndex: 'creditCode',
+      width: 200,
+      render: (value) => value || '-',
+    },
+    { title: t('common.contact'), dataIndex: 'contact', width: 110, render: (value) => value || '-' },
+    { title: t('common.phone'), dataIndex: 'phone', width: 140, render: (value) => value || '-' },
+    { title: t('common.signer'), dataIndex: 'signerName', width: 110, render: (value) => value || '-' },
   ];
 
   const versionColumns: ColumnsType<ContractVersion> = [
     {
-      title: '版本',
+      title: t('common.version'),
       dataIndex: 'versionNo',
       width: 80,
       render: (value: number) => `v${value}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value: string) => (
-        <Tag color={value === 'EFFECTIVE' ? 'green' : value === 'SUPERSEDED' ? 'default' : 'blue'}>
-          {value === 'EFFECTIVE' ? '生效' : value === 'SUPERSEDED' ? '被替代' : '草稿'}
+        <Tag
+          color={
+            value === 'EFFECTIVE' ? 'green' : value === 'SUPERSEDED' ? 'default' : 'blue'
+          }
+        >
+          {versionStatusText(value)}
         </Tag>
       ),
     },
-    { title: '变更说明', dataIndex: 'changeNote', render: (value) => value || '-' },
     {
-      title: '创建时间',
+      title: t('common.changeNote'),
+      dataIndex: 'changeNote',
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value) => formatTime(value),
@@ -208,19 +246,19 @@ export default function ContractDetail() {
 
   const flowColumns: ColumnsType<ContractFlow> = [
     {
-      title: '阶段',
+      title: t('common.stage'),
       dataIndex: 'stage',
       width: 100,
-      render: (value: string) => (value === 'SIGN' ? '签署' : '审批'),
+      render: (value: string) => flowStageText(value),
     },
     {
-      title: '流程实例ID',
+      title: t('common.processInstanceId'),
       dataIndex: 'processInstanceId',
       width: 200,
       render: (value) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
@@ -235,24 +273,18 @@ export default function ContractDetail() {
                   : 'default'
           }
         >
-          {value === 'RUNNING'
-            ? '运行中'
-            : value === 'APPROVED'
-              ? '已通过'
-              : value === 'REJECTED'
-                ? '已驳回'
-                : '已撤销'}
+          {flowStatusText(value)}
         </Tag>
       ),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value) => formatTime(value),
     },
     {
-      title: '更新时间',
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       width: 160,
       render: (value) => formatTime(value),
@@ -261,46 +293,90 @@ export default function ContractDetail() {
 
   const signTaskColumns: ColumnsType<SignTask> = [
     {
-      title: '顺序',
+      title: t('common.seqNo'),
       dataIndex: 'seqNo',
       width: 70,
       align: 'center',
       render: (value) => value ?? '-',
     },
     {
-      title: '签署方',
+      title: t('common.signParty'),
       dataIndex: 'signerParty',
       width: 90,
       render: (value) => partyTypeLabel(value),
     },
-    { title: '签署人', dataIndex: 'signerName', width: 110, render: (value) => value || '-' },
-    { title: '渠道', dataIndex: 'provider', width: 90, render: (value) => value || '-' },
     {
-      title: '状态',
+      title: t('common.signer'),
+      dataIndex: 'signerName',
+      width: 110,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.channel'),
+      dataIndex: 'provider',
+      width: 90,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={signTaskStatusColor(value)}>{signTaskStatusLabel(value)}</Tag>
       ),
     },
-    { title: '签署时间', dataIndex: 'signedAt', width: 160, render: (value) => formatTime(value) },
     {
-      title: '签章件文件ID',
+      title: t('common.signTime'),
+      dataIndex: 'signedAt',
+      width: 160,
+      render: (value) => formatTime(value),
+    },
+    {
+      title: t('common.signedFileId'),
       dataIndex: 'signedFileId',
       width: 180,
       render: (value) => value || '-',
     },
-    { title: '拒签原因', dataIndex: 'refuseReason', render: (value) => value || '-' },
+    {
+      title: t('common.refuseReason'),
+      dataIndex: 'refuseReason',
+      render: (value) => value || '-',
+    },
   ];
 
   const recordColumns: ColumnsType<SignRecord> = [
-    { title: '证据编号', dataIndex: 'evidenceNo', width: 200, render: (value) => value || '-' },
-    { title: '签署人ID', dataIndex: 'signerUserId', width: 130, render: (value) => value || '-' },
-    { title: '印章ID', dataIndex: 'sealId', width: 160, render: (value) => value || '-' },
-    { title: '算法', dataIndex: 'algorithm', width: 120, render: (value) => value || '-' },
-    { title: '签署时间', dataIndex: 'signedAt', width: 160, render: (value) => formatTime(value) },
     {
-      title: '签章件 SHA-256',
+      title: t('common.evidenceNo'),
+      dataIndex: 'evidenceNo',
+      width: 200,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.signerId'),
+      dataIndex: 'signerUserId',
+      width: 130,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.sealId'),
+      dataIndex: 'sealId',
+      width: 160,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.algorithm'),
+      dataIndex: 'algorithm',
+      width: 120,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.signTime'),
+      dataIndex: 'signedAt',
+      width: 160,
+      render: (value) => formatTime(value),
+    },
+    {
+      title: t('common.signedSha'),
       dataIndex: 'signedSha256',
       width: 220,
       render: (value: string | null) =>
@@ -313,7 +389,7 @@ export default function ContractDetail() {
         ),
     },
     {
-      title: '链式哈希',
+      title: t('common.chainHash'),
       dataIndex: 'chainHash',
       width: 180,
       render: (value: string | null) =>
@@ -325,14 +401,19 @@ export default function ContractDetail() {
           '-'
         ),
     },
-    { title: '客户端IP', dataIndex: 'clientIp', width: 130, render: (value) => value || '-' },
+    {
+      title: t('common.clientIp'),
+      dataIndex: 'clientIp',
+      width: 130,
+      render: (value) => value || '-',
+    },
   ];
 
   if (!contract) {
     return (
       <div style={{ padding: 16 }}>
-        <Button onClick={() => navigate('/')}>返回列表</Button>
-        <div style={{ marginTop: 16 }}>{loading ? '加载中…' : '合同不存在'}</div>
+        <Button onClick={() => navigate('/')}>{t('common.back')}</Button>
+        <div style={{ marginTop: 16 }}>{loading ? t('detail.loading') : t('detail.notFound')}</div>
       </div>
     );
   }
@@ -341,102 +422,106 @@ export default function ContractDetail() {
     <div style={{ padding: 16 }}>
       <Space direction="vertical" size={16} style={{ width: '100%' }}>
         <Space wrap>
-          <Button onClick={() => navigate('/')}>返回列表</Button>
+          <Button onClick={() => navigate('/')}>{t('common.back')}</Button>
           <Typography.Title level={4} style={{ margin: 0 }}>
             {contract.code} · {contract.title}
           </Typography.Title>
           <Tag color={statusColor(contract.status)}>{statusLabel(contract.status)}</Tag>
           <Button size="small" onClick={() => void load()}>
-            刷新
+            {t('common.refresh')}
           </Button>
           {SUBMITTABLE.includes(contract.status) && hasPermission('sys:contract:submit') ? (
             <Button type="primary" size="small" onClick={() => void runAction('submit')}>
-              提交审批
+              {t('common.submitApproval')}
             </Button>
           ) : null}
           {contract.status === 'APPROVING' && hasPermission('sys:contract:withdraw') ? (
-            <Popconfirm title="撤回该合同的审批？" onConfirm={() => void runAction('withdraw')}>
-              <Button size="small">撤回</Button>
+            <Popconfirm title={t('list.withdrawConfirm')} onConfirm={() => void runAction('withdraw')}>
+              <Button size="small">{t('common.withdraw')}</Button>
             </Popconfirm>
           ) : null}
           {['APPROVED', 'SIGNING', 'SIGNED', 'EFFECTIVE'].includes(contract.status) &&
           hasPermission('sys:contract:terminate') ? (
-            <Popconfirm title="终止该合同？" onConfirm={() => void runAction('terminate')}>
+            <Popconfirm title={t('list.terminateConfirm')} onConfirm={() => void runAction('terminate')}>
               <Button size="small" danger>
-                终止
+                {t('common.terminate')}
               </Button>
             </Popconfirm>
           ) : null}
           {contract.status === 'EFFECTIVE' && hasPermission('sys:contract:archive') ? (
-            <Popconfirm title="归档该合同？" onConfirm={() => void runAction('archive')}>
-              <Button size="small">归档</Button>
+            <Popconfirm title={t('list.archiveConfirm')} onConfirm={() => void runAction('archive')}>
+              <Button size="small">{t('common.archive')}</Button>
             </Popconfirm>
           ) : null}
           {REVISABLE.includes(contract.status) && hasPermission('sys:contract:edit') ? (
             <Button size="small" onClick={() => setVersionModalOpen(true)}>
-              发起修订
+              {t('common.revision')}
             </Button>
           ) : null}
           {['APPROVED', 'SIGNING'].includes(contract.status) &&
           hasPermission('sys:contract:sign:start') ? (
             <Button size="small" type="primary" onClick={() => void handleStartSign()}>
-              发起签署
+              {t('common.startSign')}
             </Button>
           ) : null}
           {signTasks.some((task) => task.status === 'SIGNED') &&
           hasPermission('sys:contract:evidence:read') ? (
             <Button size="small" onClick={() => void handleVerify()}>
-              验签
+              {t('common.verify')}
             </Button>
           ) : null}
           {['SIGNING', 'SIGNED', 'EFFECTIVE'].includes(contract.status) &&
           hasPermission('sys:contract:sign:void') ? (
-            <Popconfirm title="作废该合同？（签署证据保留）" onConfirm={() => void handleVoid()}>
+            <Popconfirm title={t('detail.voidConfirm')} onConfirm={() => void handleVoid()}>
               <Button size="small" danger>
-                作废
+                {t('common.void')}
               </Button>
             </Popconfirm>
           ) : null}
         </Space>
 
         {contract.status === 'APPROVING' ? (
-          <Alert
-            type="info"
-            showIcon
-            message="审批中：请到待办中心处理审批任务，返回本页点击「刷新」可同步审批结果。"
-          />
+          <Alert type="info" showIcon message={t('detail.approvingAlert')} />
         ) : null}
 
         <Descriptions bordered size="small" column={3}>
-          <Descriptions.Item label="合同编号">{contract.code}</Descriptions.Item>
-          <Descriptions.Item label="合同类别">{categoryLabel(contract.category)}</Descriptions.Item>
-          <Descriptions.Item label="当前版本">v{contract.currentVersion}</Descriptions.Item>
-          <Descriptions.Item label="合同金额">
+          <Descriptions.Item label={t('common.contractCode')}>{contract.code}</Descriptions.Item>
+          <Descriptions.Item label={t('common.contractCategory')}>
+            {categoryLabel(contract.category)}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('common.currentVersion')}>
+            v{contract.currentVersion}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('common.amount')}>
             {contract.amount == null
               ? '-'
               : `${contract.currency ?? 'CNY'} ${contract.amount.toLocaleString()}`}
           </Descriptions.Item>
-          <Descriptions.Item label="生效日期">
+          <Descriptions.Item label={t('common.effectiveDate')}>
             {formatDate(contract.effectiveDate)}
           </Descriptions.Item>
-          <Descriptions.Item label="到期日期">
+          <Descriptions.Item label={t('common.expireDate')}>
             {formatDate(contract.expireDate)}
             {contract.daysToExpire != null &&
             contract.daysToExpire >= 0 &&
             contract.daysToExpire <= 30 ? (
               <Tag color="orange" style={{ marginLeft: 8 }}>
-                剩余 {contract.daysToExpire} 天
+                {t('common.remainingDays', { count: contract.daysToExpire })}
               </Tag>
             ) : null}
           </Descriptions.Item>
-          <Descriptions.Item label="负责人ID">{contract.ownerId || '-'}</Descriptions.Item>
-          <Descriptions.Item label="部门ID">{contract.deptId || '-'}</Descriptions.Item>
-          <Descriptions.Item label="归档条目ID">{contract.archiveItemId || '-'}</Descriptions.Item>
-          <Descriptions.Item label="关联业务" span={2}>
+          <Descriptions.Item label={t('common.ownerId')}>{contract.ownerId || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('common.deptId')}>{contract.deptId || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('common.archiveItemId')}>
+            {contract.archiveItemId || '-'}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('common.relatedBiz')} span={2}>
             {contract.bizType ? `${contract.bizType} / ${contract.bizId ?? '-'}` : '-'}
           </Descriptions.Item>
-          <Descriptions.Item label="创建时间">{formatTime(contract.createTime)}</Descriptions.Item>
-          <Descriptions.Item label="备注" span={3}>
+          <Descriptions.Item label={t('common.createTime')}>
+            {formatTime(contract.createTime)}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('common.remark')} span={3}>
             {contract.remark || '-'}
           </Descriptions.Item>
         </Descriptions>
@@ -445,7 +530,7 @@ export default function ContractDetail() {
           items={[
             {
               key: 'parties',
-              label: `相对方（${contract.parties?.length ?? 0}）`,
+              label: t('detail.partiesTab', { count: contract.parties?.length ?? 0 }),
               children: (
                 <Table
                   rowKey={(record) => record.id ?? `${record.partyType}-${record.name}`}
@@ -458,7 +543,7 @@ export default function ContractDetail() {
             },
             {
               key: 'versions',
-              label: `版本（${contract.versions?.length ?? 0}）`,
+              label: t('detail.versionsTab', { count: contract.versions?.length ?? 0 }),
               children: (
                 <Table
                   rowKey="id"
@@ -471,7 +556,7 @@ export default function ContractDetail() {
             },
             {
               key: 'flows',
-              label: `流程记录（${contract.flows?.length ?? 0}）`,
+              label: t('detail.flowsTab', { count: contract.flows?.length ?? 0 }),
               children: (
                 <Table
                   rowKey="id"
@@ -484,7 +569,7 @@ export default function ContractDetail() {
             },
             {
               key: 'sign',
-              label: `签署任务（${signTasks.length}）`,
+              label: t('detail.signTasksTab', { count: signTasks.length }),
               children: (
                 <Table
                   rowKey="id"
@@ -497,20 +582,20 @@ export default function ContractDetail() {
             },
             {
               key: 'evidence',
-              label: '证据链',
+              label: t('common.evidenceChain'),
               children: (
                 <Space direction="vertical" size={12} style={{ width: '100%' }}>
                   <Space wrap>
                     <Button size="small" onClick={() => void handleLoadEvidence()}>
-                      刷新证据链
+                      {t('detail.refreshEvidence')}
                     </Button>
                     {evidence?.chainValid != null ? (
                       <Tag color={evidence.chainValid ? 'green' : 'red'}>
-                        {evidence.chainValid ? '链式哈希连续' : '链式哈希断裂'}
+                        {evidence.chainValid ? t('detail.chainOk') : t('detail.chainBroken')}
                       </Tag>
                     ) : null}
                     <Typography.Text type="secondary">
-                      签署证据只读留痕：哈希、证据编号与链式哈希均不可修改。
+                      {t('detail.evidenceReadonly')}
                     </Typography.Text>
                   </Space>
                   <Table
@@ -533,21 +618,25 @@ export default function ContractDetail() {
       </Space>
 
       <Modal
-        title="发起修订（版本号 +1，合同回到草稿）"
+        title={t('detail.revisionTitle')}
         open={versionModalOpen}
         onCancel={() => setVersionModalOpen(false)}
         onOk={() => void handleCreateVersion()}
         destroyOnClose
       >
         <Form form={versionForm} layout="vertical">
-          <Form.Item name="changeNote" label="变更说明">
-            <Input.TextArea rows={3} maxLength={255} placeholder="本次修订的原因与内容" />
+          <Form.Item name="changeNote" label={t('common.changeNote')}>
+            <Input.TextArea
+              rows={3}
+              maxLength={255}
+              placeholder={t('detail.revisionPlaceholder')}
+            />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="验签结果"
+        title={t('common.verifyResult')}
         open={verifyOpen}
         footer={null}
         width={640}
@@ -557,26 +646,32 @@ export default function ContractDetail() {
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Space wrap>
               <Tag color={verifyResult.hashMatch ? 'green' : 'red'}>
-                文件哈希 {verifyResult.hashMatch ? '一致' : '不一致'}
+                {t('detail.verifyHash', {
+                  value: t(verifyResult.hashMatch ? 'common.yes' : 'common.no'),
+                })}
               </Tag>
               <Tag color={verifyResult.chainValid ? 'green' : 'red'}>
-                链式哈希 {verifyResult.chainValid ? '连续' : '断裂'}
+                {t('detail.verifyChain', {
+                  value: t(verifyResult.chainValid ? 'common.yes' : 'common.no'),
+                })}
               </Tag>
               <Tag color={verifyResult.signatureValid ? 'green' : 'red'}>
-                签名 {verifyResult.signatureValid ? '有效' : '无效'}
+                {t('detail.verifySignature', {
+                  value: t(verifyResult.signatureValid ? 'common.yes' : 'common.no'),
+                })}
               </Tag>
-              <Tag>算法：{verifyResult.algorithm || 'NONE'}</Tag>
+              <Tag>{t('common.algorithmValue', { value: verifyResult.algorithm || 'NONE' })}</Tag>
             </Space>
             <Descriptions size="small" column={1} bordered>
-              <Descriptions.Item label="签章件文件ID">
+              <Descriptions.Item label={t('common.signedFileId')}>
                 {verifyResult.signedFileId || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="记录 SHA-256">
+              <Descriptions.Item label={t('common.expectedSha')}>
                 <Typography.Text copyable style={{ wordBreak: 'break-all' }}>
                   {verifyResult.expectedSha256 || '-'}
                 </Typography.Text>
               </Descriptions.Item>
-              <Descriptions.Item label="实际 SHA-256">
+              <Descriptions.Item label={t('common.actualSha')}>
                 <Typography.Text copyable style={{ wordBreak: 'break-all' }}>
                   {verifyResult.actualSha256 || '-'}
                 </Typography.Text>
@@ -584,7 +679,7 @@ export default function ContractDetail() {
             </Descriptions>
             {(verifyResult.details ?? []).length > 0 ? (
               <Typography.Text type="secondary">
-                {(verifyResult.details ?? []).join('；')}
+                {(verifyResult.details ?? []).join(t('common.listSeparator'))}
               </Typography.Text>
             ) : null}
           </Space>

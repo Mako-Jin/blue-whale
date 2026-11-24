@@ -26,6 +26,7 @@ import {
   type SealGrantInput,
   type SealSaveInput,
 } from '../api/esign';
+import { useI18n } from '../i18n';
 import {
   CATEGORY_OPTIONS,
   SEAL_STATUS_OPTIONS,
@@ -62,6 +63,7 @@ function toDate(value?: dayjs.Dayjs): string | undefined {
 }
 
 export default function SealList() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [queryForm] = Form.useForm();
   const [form] = Form.useForm<SealFormValues>();
@@ -135,7 +137,7 @@ export default function SealList() {
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      message.success('印章原图已开始下载，本次操作已写入审计日志');
+      message.success(t('runtime.sealDownloaded'));
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -179,7 +181,7 @@ export default function SealList() {
       } else {
         await sealApi.create(payload);
       }
-      message.success(editing ? '印章已更新' : '印章已创建');
+      message.success(editing ? t('runtime.sealUpdated') : t('runtime.sealCreated'));
       setModalOpen(false);
       setEditing(null);
       await load();
@@ -191,7 +193,7 @@ export default function SealList() {
   const handleDelete = async (record: Seal) => {
     try {
       await sealApi.remove(record.id);
-      message.success('印章已删除');
+      message.success(t('runtime.sealDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -219,7 +221,7 @@ export default function SealList() {
     };
     try {
       await sealApi.grant(grantTarget.id, payload);
-      message.success('用章授权已新增');
+      message.success(t('runtime.grantAdded'));
       setGrantOpen(false);
       setGrantTarget(null);
     } catch (error) {
@@ -239,71 +241,76 @@ export default function SealList() {
   };
 
   const columns: ColumnsType<Seal> = [
-    { title: '印章名称', dataIndex: 'name', ellipsis: true },
+    { title: t('common.sealName'), dataIndex: 'name', ellipsis: true },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'sealType',
       width: 130,
       render: (value: string | null) => sealTypeLabel(value),
     },
-    { title: '保管人ID', dataIndex: 'keeperUserId', width: 110, render: (value) => value || '-' },
     {
-      title: '有效期',
+      title: t('common.keeperUserId'),
+      dataIndex: 'keeperUserId',
+      width: 110,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.validity'),
       key: 'validity',
       width: 210,
       render: (_, record) => `${formatDate(record.validFrom)} ~ ${formatDate(record.validTo)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {t(value === 'ENABLED' ? 'enum.sealStatus.enabled' : 'enum.sealStatus.disabled')}
         </Tag>
       ),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 280,
       render: (_, record) => (
         <Space size={0} wrap>
           {hasPermission('sys:contract:seal:list') ? (
             <Button type="link" size="small" onClick={() => void openPreview(record)}>
-              预览
+              {t('common.preview')}
             </Button>
           ) : null}
           {hasPermission('sys:contract:seal:download') ? (
             <Button type="link" size="small" onClick={() => void downloadOriginal(record)}>
-              下载原图
+              {t('common.downloadOriginal')}
             </Button>
           ) : null}
           {hasPermission('sys:contract:seal:edit') ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {hasPermission('sys:contract:seal:grant') ? (
             <Button type="link" size="small" onClick={() => openGrant(record)}>
-              授权
+              {t('common.grant')}
             </Button>
           ) : null}
           {hasPermission('sys:contract:seal:list') ? (
             <Button type="link" size="small" onClick={() => void openGrantList(record)}>
-              授权记录
+              {t('common.grantRecords')}
             </Button>
           ) : null}
           {hasPermission('sys:contract:seal:delete') ? (
-            <Popconfirm title="删除该印章？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('seal.deleteConfirm')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -313,42 +320,48 @@ export default function SealList() {
   ];
 
   const grantColumns: ColumnsType<SealGrant> = [
-    { title: '被授权用户ID', dataIndex: 'granteeUserId', width: 130 },
+    { title: t('common.granteeUserId'), dataIndex: 'granteeUserId', width: 130 },
     {
-      title: '适用类别',
+      title: t('common.applicableCategory'),
       dataIndex: 'contractCategory',
       width: 120,
-      render: (value: string | null) =>
-        value
-          ? (CATEGORY_OPTIONS.find((option) => option.value === value)?.label ?? value)
-          : '全部',
+      render: (value: string | null) => {
+        const key = CATEGORY_OPTIONS.find((option) => option.value === value)?.label;
+        return t(key ?? 'common.all');
+      },
     },
     {
-      title: '金额上限',
+      title: t('common.maxAmount'),
       dataIndex: 'maxAmount',
       width: 130,
       align: 'right',
-      render: (value: number | null) => (value == null ? '不限' : value.toLocaleString()),
+      render: (value: number | null) =>
+        value == null ? t('common.unlimited') : value.toLocaleString(),
     },
     {
-      title: '授权有效期',
+      title: t('common.grantValidity'),
       key: 'validity',
       width: 210,
       render: (_, record) => `${formatDate(record.validFrom)} ~ ${formatDate(record.validTo)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '有效' : '失效'}
+          {t(value === 'ENABLED' ? 'enum.sealGrantStatus.valid' : 'enum.sealGrantStatus.invalid')}
         </Tag>
       ),
     },
-    { title: '授权人ID', dataIndex: 'grantedBy', width: 110, render: (value) => value || '-' },
     {
-      title: '授权时间',
+      title: t('common.grantedBy'),
+      dataIndex: 'grantedBy',
+      width: 110,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.grantTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value) => formatTime(value),
@@ -366,16 +379,23 @@ export default function SealList() {
             setQuery(values as Record<string, unknown>);
           }}
         >
-          <Form.Item name="keyword" label="名称">
-            <Input allowClear placeholder="印章名称关键字" style={{ width: 180 }} />
+          <Form.Item name="keyword" label={t('common.name')}>
+            <Input allowClear placeholder={t('seal.namePlaceholder')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select allowClear options={SEAL_STATUS_OPTIONS} style={{ width: 120 }} />
+          <Form.Item name="status" label={t('common.status')}>
+            <Select
+              allowClear
+              options={SEAL_STATUS_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+              }))}
+              style={{ width: 120 }}
+            />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit">
-                查询
+                {t('common.query')}
               </Button>
               <Button
                 onClick={() => {
@@ -384,14 +404,14 @@ export default function SealList() {
                   setQuery({});
                 }}
               >
-                重置
+                {t('common.reset')}
               </Button>
             </Space>
           </Form.Item>
           {hasPermission('sys:contract:seal:add') ? (
             <Form.Item>
               <Button type="primary" onClick={openCreate}>
-                新建印章
+                {t('seal.new')}
               </Button>
             </Form.Item>
           ) : null}
@@ -407,7 +427,7 @@ export default function SealList() {
             pageSize: size,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
             onChange: (page, pageSize) => {
               setCurrent(page);
               setSize(pageSize);
@@ -417,7 +437,7 @@ export default function SealList() {
       </Space>
 
       <Modal
-        title={editing ? `编辑印章 ${editing.name}` : '新建印章'}
+        title={editing ? t('seal.editTitle', { name: editing.name }) : t('seal.new')}
         open={modalOpen}
         width={640}
         onCancel={() => setModalOpen(false)}
@@ -427,41 +447,53 @@ export default function SealList() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="name"
-            label="印章名称"
-            rules={[{ required: true, message: '请输入印章名称' }]}
+            label={t('common.sealName')}
+            rules={[{ required: true, message: t('runtime.sealNameRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
           <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="sealType" label="印章类型">
-              <Select options={SEAL_TYPE_OPTIONS} style={{ width: 160 }} />
+            <Form.Item name="sealType" label={t('common.type')}>
+              <Select
+                options={SEAL_TYPE_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: t(option.label),
+                }))}
+                style={{ width: 160 }}
+              />
             </Form.Item>
-            <Form.Item name="status" label="状态">
-              <Select options={SEAL_STATUS_OPTIONS} style={{ width: 120 }} />
+            <Form.Item name="status" label={t('common.status')}>
+              <Select
+                options={SEAL_STATUS_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: t(option.label),
+                }))}
+                style={{ width: 120 }}
+              />
             </Form.Item>
           </Space>
           <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="imageFileId" label="印章图片文件ID">
-              <InputNumber min={1} style={{ width: 200 }} placeholder="whale-file 文件ID" />
+            <Form.Item name="imageFileId" label={t('common.imageFileId')}>
+              <InputNumber min={1} style={{ width: 200 }} placeholder={t('seal.imagePlaceholder')} />
             </Form.Item>
-            <Form.Item name="keeperUserId" label="保管人用户ID">
+            <Form.Item name="keeperUserId" label={t('common.keeperUserLabel')}>
               <InputNumber min={1} style={{ width: 160 }} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="validFrom" label="有效期起">
+            <Form.Item name="validFrom" label={t('common.validFrom')}>
               <DatePicker style={{ width: 160 }} />
             </Form.Item>
             <Form.Item
               name="validTo"
-              label="有效期止"
+              label={t('common.validTo')}
               dependencies={['validFrom']}
               rules={[
                 ({ getFieldValue }) => ({
                   validator(_, value?: dayjs.Dayjs) {
                     const start = getFieldValue('validFrom') as dayjs.Dayjs | undefined;
                     if (value && start && value.isBefore(start, 'day')) {
-                      return Promise.reject(new Error('有效期止不得早于有效期起'));
+                      return Promise.reject(new Error(t('runtime.validToBeforeFrom')));
                     }
                     return Promise.resolve();
                   },
@@ -475,7 +507,11 @@ export default function SealList() {
       </Modal>
 
       <Modal
-        title={`用章授权${grantTarget ? ` · ${grantTarget.name}` : ''}`}
+        title={
+          grantTarget
+            ? t('seal.grantTitleFor', { name: grantTarget.name })
+            : t('seal.grantTitle')
+        }
         open={grantOpen}
         onCancel={() => setGrantOpen(false)}
         onOk={() => void handleGrant()}
@@ -484,22 +520,29 @@ export default function SealList() {
         <Form form={grantForm} layout="vertical">
           <Form.Item
             name="granteeUserId"
-            label="被授权用户ID"
-            rules={[{ required: true, message: '请输入被授权用户ID' }]}
+            label={t('common.granteeUserId')}
+            rules={[{ required: true, message: t('runtime.granteeRequired') }]}
           >
             <InputNumber min={1} style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item name="contractCategory" label="适用合同类别（空表示全类别）">
-            <Select allowClear options={CATEGORY_OPTIONS} style={{ width: 200 }} />
+          <Form.Item name="contractCategory" label={t('seal.grantCategoryLabel')}>
+            <Select
+              allowClear
+              options={CATEGORY_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+              }))}
+              style={{ width: 200 }}
+            />
           </Form.Item>
-          <Form.Item name="maxAmount" label="单份合同金额上限（空表示不限）">
+          <Form.Item name="maxAmount" label={t('seal.maxAmountLabel')}>
             <InputNumber min={0} precision={2} style={{ width: 200 }} />
           </Form.Item>
           <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="validFrom" label="生效日期">
+            <Form.Item name="validFrom" label={t('common.effectiveDate')}>
               <DatePicker style={{ width: 160 }} />
             </Form.Item>
-            <Form.Item name="validTo" label="失效日期">
+            <Form.Item name="validTo" label={t('common.expireDate')}>
               <DatePicker style={{ width: 160 }} />
             </Form.Item>
           </Space>
@@ -507,7 +550,11 @@ export default function SealList() {
       </Modal>
 
       <Modal
-        title={`授权记录${grantTarget ? ` · ${grantTarget.name}` : ''}`}
+        title={
+          grantTarget
+            ? t('seal.grantRecordsTitleFor', { name: grantTarget.name })
+            : t('seal.grantRecordsTitle')
+        }
         open={grantListOpen}
         width={900}
         footer={null}
@@ -516,20 +563,22 @@ export default function SealList() {
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
           {grantTarget ? (
             <Descriptions size="small" column={3} bordered>
-              <Descriptions.Item label="印章">{grantTarget.name}</Descriptions.Item>
-              <Descriptions.Item label="类型">
+              <Descriptions.Item label={t('common.seal')}>{grantTarget.name}</Descriptions.Item>
+              <Descriptions.Item label={t('common.type')}>
                 {sealTypeLabel(grantTarget.sealType)}
               </Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={grantTarget.status === 'ENABLED' ? 'green' : 'default'}>
-                  {grantTarget.status === 'ENABLED' ? '启用' : '停用'}
+                  {t(
+                    grantTarget.status === 'ENABLED'
+                      ? 'enum.sealStatus.enabled'
+                      : 'enum.sealStatus.disabled',
+                  )}
                 </Tag>
               </Descriptions.Item>
             </Descriptions>
           ) : null}
-          <Typography.Text type="secondary">
-            仅授权范围内的签署人可在金额/类别限制内使用该印章；未授权用章返回 403 并写入审计日志。
-          </Typography.Text>
+          <Typography.Text type="secondary">{t('seal.grantHint')}</Typography.Text>
           <Table
             rowKey="id"
             size="small"
@@ -541,7 +590,11 @@ export default function SealList() {
       </Modal>
 
       <Modal
-        title={`印章预览${previewTarget ? ` · ${previewTarget.name}` : ''}`}
+        title={
+          previewTarget
+            ? t('seal.previewTitleFor', { name: previewTarget.name })
+            : t('seal.previewTitle')
+        }
         open={previewTarget !== null}
         width={360}
         footer={null}
@@ -552,12 +605,12 @@ export default function SealList() {
           {previewUrl ? (
             <img
               src={previewUrl}
-              alt="印章预览"
+              alt={t('common.sealPreview')}
               style={{ maxWidth: '100%', maxHeight: 240, objectFit: 'contain' }}
             />
           ) : null}
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            预览图为低分辨率并带半透明水印，仅用于识别；原图导出需单独授权并留审计。
+            {t('seal.previewHint')}
           </Typography.Text>
         </Space>
       </Modal>

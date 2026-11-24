@@ -10,9 +10,11 @@ import {
   type SignTask,
   type VerifyResult,
 } from '../api/esign';
+import { useI18n } from '../i18n';
 import { formatTime, signTaskStatusColor, signTaskStatusLabel } from '../utils';
 
 export default function EvidenceCenter() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [contractId, setContractId] = useState('');
   const [evidence, setEvidence] = useState<Evidence | null>(null);
@@ -21,7 +23,7 @@ export default function EvidenceCenter() {
 
   const load = async () => {
     if (!contractId.trim()) {
-      message.warning('请输入合同ID');
+      message.warning(t('runtime.enterContractId'));
       return;
     }
     setLoading(true);
@@ -48,12 +50,32 @@ export default function EvidenceCenter() {
   };
 
   const recordColumns: ColumnsType<SignRecord> = [
-    { title: '证据编号', dataIndex: 'evidenceNo', width: 200, render: (value) => value || '-' },
-    { title: '签署人ID', dataIndex: 'signerUserId', width: 110, render: (value) => value || '-' },
-    { title: '算法', dataIndex: 'algorithm', width: 140, render: (value) => value || '-' },
-    { title: '签署时间', dataIndex: 'signedAt', width: 170, render: (value) => formatTime(value) },
     {
-      title: '链式哈希',
+      title: t('common.evidenceNo'),
+      dataIndex: 'evidenceNo',
+      width: 200,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.signerId'),
+      dataIndex: 'signerUserId',
+      width: 110,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.algorithm'),
+      dataIndex: 'algorithm',
+      width: 140,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.signTime'),
+      dataIndex: 'signedAt',
+      width: 170,
+      render: (value) => formatTime(value),
+    },
+    {
+      title: t('common.chainHash'),
       dataIndex: 'chainHash',
       render: (value: string | null) => (
         <Typography.Text copyable style={{ wordBreak: 'break-all' }}>
@@ -64,19 +86,44 @@ export default function EvidenceCenter() {
   ];
 
   const taskColumns: ColumnsType<SignTask> = [
-    { title: '序号', dataIndex: 'seqNo', width: 80, render: (value) => value ?? '-' },
-    { title: '签署方', dataIndex: 'signerParty', width: 90, render: (value) => value || '-' },
-    { title: '签署人', dataIndex: 'signerName', width: 120, render: (value) => value || '-' },
-    { title: '渠道', dataIndex: 'provider', width: 100, render: (value) => value || '-' },
     {
-      title: '状态',
+      title: t('common.seqNo'),
+      dataIndex: 'seqNo',
+      width: 80,
+      render: (value) => value ?? '-',
+    },
+    {
+      title: t('common.signParty'),
+      dataIndex: 'signerParty',
+      width: 90,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.signer'),
+      dataIndex: 'signerName',
+      width: 120,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.channel'),
+      dataIndex: 'provider',
+      width: 100,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={signTaskStatusColor(value)}>{signTaskStatusLabel(value)}</Tag>
       ),
     },
-    { title: '签署时间', dataIndex: 'signedAt', width: 170, render: (value) => formatTime(value) },
+    {
+      title: t('common.signTime'),
+      dataIndex: 'signedAt',
+      width: 170,
+      render: (value) => formatTime(value),
+    },
   ];
 
   return (
@@ -84,52 +131,60 @@ export default function EvidenceCenter() {
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         <Space wrap>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            证据中心
+            {t('evidence.title')}
           </Typography.Title>
           <Input
-            placeholder="合同ID"
+            placeholder={t('common.contractId')}
             value={contractId}
             onChange={(event) => setContractId(event.target.value)}
             style={{ width: 280 }}
           />
           <Button type="primary" loading={loading} onClick={() => void load()}>
-            查询证据链
+            {t('evidence.query')}
           </Button>
           <Button onClick={() => void handleVerify()} disabled={!evidence}>
-            验签
+            {t('common.verify')}
           </Button>
         </Space>
-        <Alert
-          type="info"
-          showIcon
-          message="证据链按签署顺序链式哈希；验签会校验签章件哈希、链连续性与 CMS 签名结构。"
-        />
+        <Alert type="info" showIcon message={t('evidence.alert')} />
         {verify ? (
           <Alert
             type={
               verify.hashMatch && verify.chainValid && verify.signatureValid ? 'success' : 'error'
             }
             showIcon
-            message={`验签结果：哈希一致 ${verify.hashMatch ? '是' : '否'} / 链连续 ${verify.chainValid ? '是' : '否'} / 签名有效 ${verify.signatureValid ? '是' : '否'}`}
-            description={verify.details?.join('；')}
+            message={t('evidence.verifyMessage', {
+              hash: verify.hashMatch ? t('common.yes') : t('common.no'),
+              chain: verify.chainValid ? t('common.yes') : t('common.no'),
+              signature: verify.signatureValid ? t('common.yes') : t('common.no'),
+            })}
+            description={verify.details?.join(t('common.listSeparator'))}
           />
         ) : null}
         {evidence ? (
           <Descriptions size="small" bordered column={3}>
-            <Descriptions.Item label="合同ID">{evidence.contractId}</Descriptions.Item>
-            <Descriptions.Item label="合同编号">{evidence.contractCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label="合同状态">{evidence.contractStatus || '-'}</Descriptions.Item>
-            <Descriptions.Item label="链连续性">
+            <Descriptions.Item label={t('common.contractId')}>{evidence.contractId}</Descriptions.Item>
+            <Descriptions.Item label={t('common.contractCode')}>
+              {evidence.contractCode || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.contractStatus')}>
+              {evidence.contractStatus || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.chainContinuity')}>
               <Tag color={evidence.chainValid ? 'success' : 'error'}>
-                {evidence.chainValid ? '连续' : '中断'}
+                {evidence.chainValid ? t('common.continuous') : t('common.broken')}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="签署记录数">{evidence.records.length}</Descriptions.Item>
-            <Descriptions.Item label="签署任务数">{evidence.tasks.length}</Descriptions.Item>
+            <Descriptions.Item label={t('common.signRecords')}>
+              {evidence.records.length}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.signTasks')}>
+              {evidence.tasks.length}
+            </Descriptions.Item>
           </Descriptions>
         ) : null}
         <Typography.Title level={5} style={{ margin: 0 }}>
-          签署证据
+          {t('common.signEvidence')}
         </Typography.Title>
         <Table
           rowKey="id"
@@ -138,7 +193,7 @@ export default function EvidenceCenter() {
           pagination={false}
         />
         <Typography.Title level={5} style={{ margin: 0 }}>
-          签署任务
+          {t('common.signTasks')}
         </Typography.Title>
         <Table
           rowKey="id"

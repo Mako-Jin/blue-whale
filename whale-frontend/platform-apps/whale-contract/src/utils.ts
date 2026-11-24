@@ -1,48 +1,55 @@
 // 合同子应用通用展示工具：枚举文案、标签颜色、权限判断、日期格式化
+//
+// 模块级选项常量只存词条键：它们在 import 时求值，写死文案会把界面冻在首屏语言。
+// helper 在被渲染时调用 tt() 现读当前语言，保证切到英文后枚举标签立即跟随。
 
 import dayjs from 'dayjs';
 import type { ContractStatus } from './api/contract';
 import { getPermissions } from './api/client';
+import type { MessageKey } from './i18n/messages';
+import { tt } from './i18n/t';
 
 /** 合同类别选项 */
-export const CATEGORY_OPTIONS = [
-  { value: 'PURCHASE', label: '采购合同' },
-  { value: 'SALES', label: '销售合同' },
-  { value: 'SERVICE', label: '服务合同' },
-  { value: 'LEASE', label: '租赁合同' },
-  { value: 'OTHER', label: '其他合同' },
+export const CATEGORY_OPTIONS: Array<{ value: string; label: MessageKey }> = [
+  { value: 'PURCHASE', label: 'enum.category.purchase' },
+  { value: 'SALES', label: 'enum.category.sales' },
+  { value: 'SERVICE', label: 'enum.category.service' },
+  { value: 'LEASE', label: 'enum.category.lease' },
+  { value: 'OTHER', label: 'enum.category.other' },
 ];
 
 /** 合同状态选项（筛选用） */
-export const STATUS_OPTIONS: Array<{ value: ContractStatus; label: string }> = [
-  { value: 'DRAFT', label: '草稿' },
-  { value: 'APPROVING', label: '审批中' },
-  { value: 'APPROVED', label: '审批通过' },
-  { value: 'REJECTED', label: '已驳回' },
-  { value: 'WITHDRAWN', label: '已撤回' },
-  { value: 'SIGNING', label: '签署中' },
-  { value: 'SIGNED', label: '已签署' },
-  { value: 'EFFECTIVE', label: '已生效' },
-  { value: 'ARCHIVED', label: '已归档' },
-  { value: 'TERMINATED', label: '已终止' },
-  { value: 'VOID', label: '已作废' },
+export const STATUS_OPTIONS: Array<{ value: ContractStatus; label: MessageKey }> = [
+  { value: 'DRAFT', label: 'enum.contractStatus.draft' },
+  { value: 'APPROVING', label: 'enum.contractStatus.approving' },
+  { value: 'APPROVED', label: 'enum.contractStatus.approved' },
+  { value: 'REJECTED', label: 'enum.contractStatus.rejected' },
+  { value: 'WITHDRAWN', label: 'enum.contractStatus.withdrawn' },
+  { value: 'SIGNING', label: 'enum.contractStatus.signing' },
+  { value: 'SIGNED', label: 'enum.contractStatus.signed' },
+  { value: 'EFFECTIVE', label: 'enum.contractStatus.effective' },
+  { value: 'ARCHIVED', label: 'enum.contractStatus.archived' },
+  { value: 'TERMINATED', label: 'enum.contractStatus.terminated' },
+  { value: 'VOID', label: 'enum.contractStatus.void' },
 ];
 
 /** 相对方类型选项 */
-export const PARTY_TYPE_OPTIONS = [
-  { value: 'A', label: '甲方' },
-  { value: 'B', label: '乙方' },
-  { value: 'OTHER', label: '其他' },
+export const PARTY_TYPE_OPTIONS: Array<{ value: string; label: MessageKey }> = [
+  { value: 'A', label: 'enum.partyType.a' },
+  { value: 'B', label: 'enum.partyType.b' },
+  { value: 'OTHER', label: 'enum.partyType.other' },
 ];
 
 /** 合同类别文案 */
 export function categoryLabel(category?: string): string {
-  return CATEGORY_OPTIONS.find((option) => option.value === category)?.label ?? category ?? '-';
+  const key = CATEGORY_OPTIONS.find((option) => option.value === category)?.label;
+  return key ? tt(key) : category ?? '-';
 }
 
 /** 合同状态文案 */
 export function statusLabel(status?: string): string {
-  return STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status ?? '-';
+  const key = STATUS_OPTIONS.find((option) => option.value === status)?.label;
+  return key ? tt(key) : status ?? '-';
 }
 
 /** 合同状态标签颜色 */
@@ -70,8 +77,9 @@ export function statusColor(status?: string): string {
 }
 
 /** 相对方类型文案 */
-export function partyTypeLabel(type?: string): string {
-  return PARTY_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type ?? '-';
+export function partyTypeLabel(type?: string | null): string {
+  const key = PARTY_TYPE_OPTIONS.find((option) => option.value === type)?.label;
+  return key ? tt(key) : type ?? '-';
 }
 
 /** 格式化时间（空值返回 -） */
@@ -90,36 +98,38 @@ export function hasPermission(code: string): boolean {
 }
 
 /** 印章类型选项 */
-export const SEAL_TYPE_OPTIONS = [
-  { value: 'COMPANY', label: '公司公章' },
-  { value: 'CONTRACT', label: '合同专用章' },
-  { value: 'LEGAL', label: '法定代表人章' },
-  { value: 'FINANCE', label: '财务专用章' },
+export const SEAL_TYPE_OPTIONS: Array<{ value: string; label: MessageKey }> = [
+  { value: 'COMPANY', label: 'enum.sealType.company' },
+  { value: 'CONTRACT', label: 'enum.sealType.contract' },
+  { value: 'LEGAL', label: 'enum.sealType.legal' },
+  { value: 'FINANCE', label: 'enum.sealType.finance' },
 ];
 
 /** 印章状态选项 */
-export const SEAL_STATUS_OPTIONS = [
-  { value: 'ENABLED', label: '启用' },
-  { value: 'DISABLED', label: '停用' },
+export const SEAL_STATUS_OPTIONS: Array<{ value: string; label: MessageKey }> = [
+  { value: 'ENABLED', label: 'enum.sealStatus.enabled' },
+  { value: 'DISABLED', label: 'enum.sealStatus.disabled' },
 ];
 
 /** 签署任务状态选项 */
-export const SIGN_TASK_STATUS_OPTIONS = [
-  { value: 'PENDING', label: '待签署' },
-  { value: 'SIGNING', label: '签署中' },
-  { value: 'SIGNED', label: '已签署' },
-  { value: 'REFUSED', label: '已拒签' },
-  { value: 'EXPIRED', label: '已失效' },
+export const SIGN_TASK_STATUS_OPTIONS: Array<{ value: string; label: MessageKey }> = [
+  { value: 'PENDING', label: 'enum.signTaskStatus.pending' },
+  { value: 'SIGNING', label: 'enum.signTaskStatus.signing' },
+  { value: 'SIGNED', label: 'enum.signTaskStatus.signed' },
+  { value: 'REFUSED', label: 'enum.signTaskStatus.refused' },
+  { value: 'EXPIRED', label: 'enum.signTaskStatus.expired' },
 ];
 
 /** 印章类型文案 */
 export function sealTypeLabel(type?: string | null): string {
-  return SEAL_TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type ?? '-';
+  const key = SEAL_TYPE_OPTIONS.find((option) => option.value === type)?.label;
+  return key ? tt(key) : type ?? '-';
 }
 
 /** 签署任务状态文案 */
 export function signTaskStatusLabel(status?: string | null): string {
-  return SIGN_TASK_STATUS_OPTIONS.find((option) => option.value === status)?.label ?? status ?? '-';
+  const key = SIGN_TASK_STATUS_OPTIONS.find((option) => option.value === status)?.label;
+  return key ? tt(key) : status ?? '-';
 }
 
 /** 签署任务状态标签颜色 */

@@ -7,6 +7,7 @@ import { createHttpClient, type HttpOptions } from '@bluewhale/http';
 
 /** 基座用户缓存 key */
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
+import { tt } from '../i18n/t';
 
 const USER_STORAGE_KEY = PLATFORM_USER_KEY;
 
@@ -81,7 +82,7 @@ export async function requestBlob(url: string): Promise<Blob> {
     credentials: 'include',
   });
   if (!response.ok) {
-    let message = `请求失败（HTTP ${response.status}）`;
+    let message = tt('runtime.requestFailed', { status: response.status });
     try {
       const text = await response.text();
       const body = JSON.parse(text) as { message?: string };

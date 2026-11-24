@@ -20,6 +20,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { sealApi, signApi, type Seal, type SignExecuteInput, type SignTask } from '../api/esign';
+import { useI18n } from '../i18n';
 import {
   categoryLabel,
   formatTime,
@@ -42,6 +43,7 @@ interface SignFormValues {
 }
 
 export default function SignCenter() {
+  const { t } = useI18n();
   const { message, modal } = App.useApp();
   const [form] = Form.useForm<SignFormValues>();
   const [refuseForm] = Form.useForm<{ reason: string }>();
@@ -116,18 +118,22 @@ export default function SignCenter() {
       setSignOpen(false);
       setSignTarget(null);
       modal.success({
-        title: '签署完成',
+        title: t('common.signComplete'),
         content: (
           <Descriptions size="small" column={1} bordered>
-            <Descriptions.Item label="证据编号">{result.evidenceNo}</Descriptions.Item>
-            <Descriptions.Item label="盖章页数">{result.stampedPages ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="签名算法">{result.algorithm}</Descriptions.Item>
-            <Descriptions.Item label="签章件SHA-256">
+            <Descriptions.Item label={t('common.evidenceNo')}>{result.evidenceNo}</Descriptions.Item>
+            <Descriptions.Item label={t('common.stampedPages')}>
+              {result.stampedPages ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.algorithm')}>{result.algorithm}</Descriptions.Item>
+            <Descriptions.Item label={t('common.signedSha')}>
               <Typography.Text copyable style={{ wordBreak: 'break-all' }}>
                 {result.signedSha256}
               </Typography.Text>
             </Descriptions.Item>
-            <Descriptions.Item label="合同状态">{result.contractStatus}</Descriptions.Item>
+            <Descriptions.Item label={t('common.contractStatus')}>
+              {result.contractStatus}
+            </Descriptions.Item>
           </Descriptions>
         ),
       });
@@ -150,7 +156,7 @@ export default function SignCenter() {
     const values = await refuseForm.validateFields();
     try {
       await signApi.refuse(refuseTarget.id, values.reason);
-      message.success('已拒签，合同保持签署中');
+      message.success(t('runtime.refused'));
       setRefuseOpen(false);
       setRefuseTarget(null);
       await load();
@@ -160,36 +166,51 @@ export default function SignCenter() {
   };
 
   const columns: ColumnsType<SignTask> = [
-    { title: '合同编号', dataIndex: 'contractCode', width: 180, render: (value) => value || '-' },
     {
-      title: '合同标题',
+      title: t('common.contractCode'),
+      dataIndex: 'contractCode',
+      width: 180,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.contractTitle'),
       dataIndex: 'contractTitle',
       ellipsis: true,
       render: (value) => value || '-',
     },
     {
-      title: '类别',
+      title: t('common.category'),
       dataIndex: 'contractCategory',
       width: 110,
       render: (value: string | null) => categoryLabel(value ?? undefined),
     },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'contractAmount',
       width: 130,
       align: 'right',
       render: (value: number | null) => (value == null ? '-' : value.toLocaleString()),
     },
-    { title: '签署方', dataIndex: 'signerParty', width: 90, render: (value) => value || '-' },
-    { title: '签署人', dataIndex: 'signerName', width: 110, render: (value) => value || '-' },
     {
-      title: '渠道',
+      title: t('common.signParty'),
+      dataIndex: 'signerParty',
+      width: 90,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.signer'),
+      dataIndex: 'signerName',
+      width: 110,
+      render: (value) => value || '-',
+    },
+    {
+      title: t('common.channel'),
       dataIndex: 'provider',
       width: 100,
       render: (value: string | null) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
@@ -197,29 +218,29 @@ export default function SignCenter() {
       ),
     },
     {
-      title: '任务创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 180,
       render: (_, record) =>
         record.signUrl ? (
           <Typography.Link href={record.signUrl} target="_blank" rel="noreferrer">
-            去三方签署
+            {t('common.thirdPartySign')}
           </Typography.Link>
         ) : (
           <Space size={0}>
             {hasPermission('sys:contract:sign:execute') ? (
               <>
                 <Button type="link" size="small" onClick={() => openSign(record)}>
-                  签署
+                  {t('common.sign')}
                 </Button>
                 <Button type="link" size="small" danger onClick={() => openRefuse(record)}>
-                  拒签
+                  {t('common.refuse')}
                 </Button>
               </>
             ) : null}
@@ -233,28 +254,28 @@ export default function SignCenter() {
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
         <Space wrap>
           <Typography.Title level={4} style={{ margin: 0 }}>
-            签署中心
+            {t('sign.title')}
           </Typography.Title>
           <Button size="small" onClick={() => void load()}>
-            刷新
+            {t('common.refresh')}
           </Button>
         </Space>
-        <Alert
-          type="info"
-          showIcon
-          message="仅展示当前登录人待签署（PENDING/SIGNING）的任务；三方渠道任务显示签署链接，本地渠道用章需提前授权，未授权将返回 403 并留审计。"
-        />
+        <Alert type="info" showIcon message={t('sign.alert')} />
         <Table
           rowKey="id"
           loading={loading}
           columns={columns}
           dataSource={tasks}
-          pagination={{ pageSize: 10, showTotal: (count) => `共 ${count} 条` }}
+          pagination={{ pageSize: 10, showTotal: (count) => t('common.total', { count }) }}
         />
       </Space>
 
       <Modal
-        title={`本地签署${signTarget ? ` · ${signTarget.contractCode ?? ''}` : ''}`}
+        title={
+          signTarget
+            ? t('sign.localTitleFor', { code: signTarget.contractCode ?? '' })
+            : t('sign.localTitle')
+        }
         open={signOpen}
         width={640}
         onCancel={() => setSignOpen(false)}
@@ -264,40 +285,40 @@ export default function SignCenter() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="sealId"
-            label="使用印章"
-            rules={[{ required: true, message: '请选择印章' }]}
+            label={t('common.useSeal')}
+            rules={[{ required: true, message: t('runtime.sealRequired') }]}
           >
             <Select
-              placeholder="仅展示启用印章"
+              placeholder={t('sign.sealPlaceholder')}
               options={seals.map((seal) => ({ value: Number(seal.id), label: seal.name }))}
             />
           </Form.Item>
           <Form.Item
             name="crossPage"
-            label="骑缝章（按页均分加盖，忽略页码与坐标）"
+            label={t('sign.crossPage')}
             valuePropName="checked"
           >
             <Switch />
           </Form.Item>
           <Space size={12} style={{ width: '100%' }} wrap>
-            <Form.Item name="page" label="页码（从 1 起）">
+            <Form.Item name="page" label={t('common.pageNo')}>
               <InputNumber min={1} style={{ width: 120 }} />
             </Form.Item>
-            <Form.Item name="x" label="X 坐标（点）">
+            <Form.Item name="x" label={t('common.xCoord')}>
               <InputNumber style={{ width: 120 }} />
             </Form.Item>
-            <Form.Item name="y" label="Y 坐标（点）">
+            <Form.Item name="y" label={t('common.yCoord')}>
               <InputNumber style={{ width: 120 }} />
             </Form.Item>
-            <Form.Item name="rotation" label="旋转角度">
+            <Form.Item name="rotation" label={t('common.rotation')}>
               <InputNumber style={{ width: 120 }} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="width" label="印章宽度（点）">
+            <Form.Item name="width" label={t('common.width')}>
               <InputNumber min={1} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item name="height" label="印章高度（点）">
+            <Form.Item name="height" label={t('common.height')}>
               <InputNumber min={1} style={{ width: 140 }} />
             </Form.Item>
           </Space>
@@ -307,19 +328,23 @@ export default function SignCenter() {
             rules={[
               {
                 validator: (_, value) =>
-                  value === true ? Promise.resolve() : Promise.reject(new Error('请确认签署意愿')),
+                  value === true
+                    ? Promise.resolve()
+                    : Promise.reject(new Error(t('runtime.signWillingnessRequired'))),
               },
             ]}
           >
-            <Checkbox>
-              我已阅读合同内容，确认本次签署系本人真实意愿（系统将记录意愿确认时间与证据编号）
-            </Checkbox>
+            <Checkbox>{t('sign.willingness')}</Checkbox>
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`拒签${refuseTarget ? ` · ${refuseTarget.contractCode ?? ''}` : ''}`}
+        title={
+          refuseTarget
+            ? t('sign.refuseTitleFor', { code: refuseTarget.contractCode ?? '' })
+            : t('sign.refuseTitle')
+        }
         open={refuseOpen}
         onCancel={() => setRefuseOpen(false)}
         onOk={() => void handleRefuse()}
@@ -328,8 +353,8 @@ export default function SignCenter() {
         <Form form={refuseForm} layout="vertical">
           <Form.Item
             name="reason"
-            label="拒签原因"
-            rules={[{ required: true, message: '请填写拒签原因' }]}
+            label={t('common.refuseReason')}
+            rules={[{ required: true, message: t('runtime.refuseReasonRequired') }]}
           >
             <Input.TextArea rows={3} maxLength={255} />
           </Form.Item>

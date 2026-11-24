@@ -26,8 +26,10 @@ import {
   type ContractParty,
   type ContractSaveInput,
 } from '../api/contract';
+import { useI18n } from '../i18n';
 import {
   CATEGORY_OPTIONS,
+  PARTY_TYPE_OPTIONS,
   STATUS_OPTIONS,
   categoryLabel,
   formatDate,
@@ -52,6 +54,7 @@ interface ContractFormValues {
 const SUBMITTABLE = ['DRAFT', 'REJECTED', 'WITHDRAWN'];
 
 export default function ContractList() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [queryForm] = Form.useForm();
@@ -122,7 +125,7 @@ export default function ContractList() {
       } else {
         await contractApi.create(payload);
       }
-      message.success(editing ? '合同已更新' : '合同已创建');
+      message.success(editing ? t('runtime.contractUpdated') : t('runtime.contractCreated'));
       setModalOpen(false);
       setEditing(null);
       await load();
@@ -137,7 +140,7 @@ export default function ContractList() {
   ) => {
     try {
       await contractApi[action](record.id);
-      message.success('操作成功');
+      message.success(t('runtime.actionSuccess'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -147,7 +150,7 @@ export default function ContractList() {
   const handleDelete = async (record: Contract) => {
     try {
       await contractApi.remove(record.id);
-      message.success('合同已删除');
+      message.success(t('runtime.contractDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -156,22 +159,22 @@ export default function ContractList() {
 
   const columns: ColumnsType<Contract> = [
     {
-      title: '合同编号',
+      title: t('common.contractCode'),
       dataIndex: 'code',
       width: 190,
       render: (value: string, record) => (
         <Typography.Link onClick={() => navigate(`/${record.id}`)}>{value}</Typography.Link>
       ),
     },
-    { title: '标题', dataIndex: 'title', ellipsis: true },
+    { title: t('common.title'), dataIndex: 'title', ellipsis: true },
     {
-      title: '类别',
+      title: t('common.category'),
       dataIndex: 'category',
       width: 110,
       render: (value: string) => categoryLabel(value),
     },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'amount',
       width: 130,
       align: 'right',
@@ -179,20 +182,20 @@ export default function ContractList() {
         value == null ? '-' : `${record.currency ?? 'CNY'} ${value.toLocaleString()}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => <Tag color={statusColor(value)}>{statusLabel(value)}</Tag>,
     },
     {
-      title: '版本',
+      title: t('common.version'),
       dataIndex: 'currentVersion',
       width: 70,
       align: 'center',
       render: (value: number) => `v${value}`,
     },
     {
-      title: '到期日',
+      title: t('common.expireDate'),
       dataIndex: 'expireDate',
       width: 130,
       render: (value: string | null, record) => {
@@ -201,59 +204,65 @@ export default function ContractList() {
         return (
           <Space size={4}>
             <span>{formatDate(value)}</span>
-            {warning ? <Tag color="orange">{days} 天</Tag> : null}
+            {warning ? <Tag color="orange">{t('common.days', { count: days })}</Tag> : null}
           </Space>
         );
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 260,
       render: (_, record) => (
         <Space size={0} wrap>
           <Button type="link" size="small" onClick={() => navigate(`/${record.id}`)}>
-            详情
+            {t('common.details')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:contract:edit') ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {SUBMITTABLE.includes(record.status) && hasPermission('sys:contract:submit') ? (
             <Button type="link" size="small" onClick={() => void runAction(record, 'submit')}>
-              提交审批
+              {t('common.submitApproval')}
             </Button>
           ) : null}
           {record.status === 'APPROVING' && hasPermission('sys:contract:withdraw') ? (
             <Popconfirm
-              title="撤回该合同的审批？"
+              title={t('list.withdrawConfirm')}
               onConfirm={() => void runAction(record, 'withdraw')}
             >
               <Button type="link" size="small">
-                撤回
+                {t('common.withdraw')}
               </Button>
             </Popconfirm>
           ) : null}
           {['APPROVED', 'SIGNING', 'SIGNED', 'EFFECTIVE'].includes(record.status) &&
           hasPermission('sys:contract:terminate') ? (
-            <Popconfirm title="终止该合同？" onConfirm={() => void runAction(record, 'terminate')}>
+            <Popconfirm
+              title={t('list.terminateConfirm')}
+              onConfirm={() => void runAction(record, 'terminate')}
+            >
               <Button type="link" size="small" danger>
-                终止
+                {t('common.terminate')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'EFFECTIVE' && hasPermission('sys:contract:archive') ? (
-            <Popconfirm title="归档该合同？" onConfirm={() => void runAction(record, 'archive')}>
+            <Popconfirm
+              title={t('list.archiveConfirm')}
+              onConfirm={() => void runAction(record, 'archive')}
+            >
               <Button type="link" size="small">
-                归档
+                {t('common.archive')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'DRAFT' && hasPermission('sys:contract:delete') ? (
-            <Popconfirm title="删除该合同？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('list.deleteConfirm')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -273,25 +282,39 @@ export default function ContractList() {
             setQuery(values as Record<string, unknown>);
           }}
         >
-          <Form.Item name="code" label="编号">
-            <Input allowClear placeholder="HT-CG-2026" style={{ width: 160 }} />
+          <Form.Item name="code" label={t('common.contractCode')}>
+            <Input allowClear placeholder={t('list.codePlaceholder')} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="title" label="标题">
-            <Input allowClear placeholder="关键字" style={{ width: 160 }} />
+          <Form.Item name="title" label={t('common.title')}>
+            <Input allowClear placeholder={t('common.keyword')} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="category" label="类别">
-            <Select allowClear options={CATEGORY_OPTIONS} style={{ width: 130 }} />
+          <Form.Item name="category" label={t('common.category')}>
+            <Select
+              allowClear
+              options={CATEGORY_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+              }))}
+              style={{ width: 130 }}
+            />
           </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select allowClear options={STATUS_OPTIONS} style={{ width: 130 }} />
+          <Form.Item name="status" label={t('common.status')}>
+            <Select
+              allowClear
+              options={STATUS_OPTIONS.map((option) => ({
+                value: option.value,
+                label: t(option.label),
+              }))}
+              style={{ width: 130 }}
+            />
           </Form.Item>
-          <Form.Item name="expiringSoon" label="30 天内到期" valuePropName="checked">
+          <Form.Item name="expiringSoon" label={t('common.expiringSoon')} valuePropName="checked">
             <Switch />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit">
-                查询
+                {t('common.query')}
               </Button>
               <Button
                 onClick={() => {
@@ -300,14 +323,14 @@ export default function ContractList() {
                   setQuery({});
                 }}
               >
-                重置
+                {t('common.reset')}
               </Button>
             </Space>
           </Form.Item>
           {hasPermission('sys:contract:add') ? (
             <Form.Item>
               <Button type="primary" onClick={openCreate}>
-                新建合同
+                {t('list.new')}
               </Button>
             </Form.Item>
           ) : null}
@@ -323,7 +346,7 @@ export default function ContractList() {
             pageSize: size,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
             onChange: (page, pageSize) => {
               setCurrent(page);
               setSize(pageSize);
@@ -333,7 +356,7 @@ export default function ContractList() {
       </Space>
 
       <Modal
-        title={editing ? `编辑合同 ${editing.code}` : '新建合同'}
+        title={editing ? t('list.editTitle', { code: editing.code }) : t('list.new')}
         open={modalOpen}
         width={720}
         onCancel={() => setModalOpen(false)}
@@ -343,23 +366,29 @@ export default function ContractList() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="title"
-            label="合同标题"
-            rules={[{ required: true, message: '请输入合同标题' }]}
+            label={t('common.contractTitle')}
+            rules={[{ required: true, message: t('runtime.contractTitleRequired') }]}
           >
             <Input maxLength={255} />
           </Form.Item>
           <Space size={12} style={{ width: '100%' }}>
             <Form.Item
               name="category"
-              label="合同类别"
-              rules={[{ required: true, message: '请选择类别' }]}
+              label={t('common.contractCategory')}
+              rules={[{ required: true, message: t('runtime.categoryRequired') }]}
             >
-              <Select options={CATEGORY_OPTIONS} style={{ width: 160 }} />
+              <Select
+                options={CATEGORY_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: t(option.label),
+                }))}
+                style={{ width: 160 }}
+              />
             </Form.Item>
-            <Form.Item name="amount" label="合同金额">
+            <Form.Item name="amount" label={t('common.amount')}>
               <InputNumber min={0} precision={2} style={{ width: 180 }} />
             </Form.Item>
-            <Form.Item name="currency" label="币种">
+            <Form.Item name="currency" label={t('common.currency')}>
               <Select
                 options={[
                   { value: 'CNY', label: 'CNY' },
@@ -371,19 +400,19 @@ export default function ContractList() {
             </Form.Item>
           </Space>
           <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="effectiveDate" label="生效日期">
+            <Form.Item name="effectiveDate" label={t('common.effectiveDate')}>
               <DatePicker style={{ width: 160 }} />
             </Form.Item>
             <Form.Item
               name="expireDate"
-              label="到期日期"
+              label={t('common.expireDate')}
               dependencies={['effectiveDate']}
               rules={[
                 ({ getFieldValue }) => ({
                   validator(_, value?: dayjs.Dayjs) {
                     const start = getFieldValue('effectiveDate') as dayjs.Dayjs | undefined;
                     if (value && start && value.isBefore(start, 'day')) {
-                      return Promise.reject(new Error('到期日期不得早于生效日期'));
+                      return Promise.reject(new Error(t('runtime.expireBeforeEffective')));
                     }
                     return Promise.resolve();
                   },
@@ -393,7 +422,7 @@ export default function ContractList() {
               <DatePicker style={{ width: 160 }} />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
 
@@ -401,44 +430,43 @@ export default function ContractList() {
             {(fields, { add, remove }) => (
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 <Space>
-                  <Typography.Text strong>相对方</Typography.Text>
+                  <Typography.Text strong>{t('common.counterparty')}</Typography.Text>
                   <Button size="small" onClick={() => add({ partyType: 'B' })}>
-                    添加相对方
+                    {t('common.addCounterparty')}
                   </Button>
                 </Space>
                 {fields.map((field) => (
                   <Space key={field.key} align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'partyType']}
-                      rules={[{ required: true, message: '类型必填' }]}
+                      rules={[{ required: true, message: t('runtime.partyTypeRequired') }]}
                     >
                       <Select
-                        options={[
-                          { value: 'A', label: '甲方' },
-                          { value: 'B', label: '乙方' },
-                          { value: 'OTHER', label: '其他' },
-                        ]}
-                        placeholder="类型"
+                        options={PARTY_TYPE_OPTIONS.map((option) => ({
+                          value: option.value,
+                          label: t(option.label),
+                        }))}
+                        placeholder={t('common.type')}
                         style={{ width: 90 }}
                       />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'name']}
-                      rules={[{ required: true, message: '名称必填' }]}
+                      rules={[{ required: true, message: t('runtime.partyNameRequired') }]}
                     >
-                      <Input placeholder="相对方名称" style={{ width: 220 }} />
+                      <Input placeholder={t('list.partyNamePlaceholder')} style={{ width: 220 }} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'creditCode']}>
-                      <Input placeholder="统一社会信用代码" style={{ width: 200 }} />
+                      <Input placeholder={t('list.creditCodePlaceholder')} style={{ width: 200 }} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'contact']}>
-                      <Input placeholder="联系人" style={{ width: 100 }} />
+                      <Input placeholder={t('common.contact')} style={{ width: 100 }} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'phone']}>
-                      <Input placeholder="联系电话" style={{ width: 130 }} />
+                      <Input placeholder={t('common.phone')} style={{ width: 130 }} />
                     </Form.Item>
                     <Button type="link" danger size="small" onClick={() => remove(field.name)}>
-                      移除
+                      {t('common.remove')}
                     </Button>
                   </Space>
                 ))}
