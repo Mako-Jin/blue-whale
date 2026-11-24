@@ -444,6 +444,9 @@ public final class Overviews {
         /** 说明 */
         private final List<String> notes = new ArrayList<>();
 
+        /** 说明对应的本地化语义键（与 {@link #notes} 等长，空串表示无键） */
+        private final List<String> noteKeys = new ArrayList<>();
+
         /**
          * 构造组装器
          *
@@ -533,6 +536,19 @@ public final class Overviews {
         }
 
         /**
+         * 追加告警（带本地化语义键）
+         *
+         * @param level 严重度
+         * @param key   语义键后缀，如 {@code backlog}
+         * @param text  说明（中文兜底）
+         * @param count 条数，可空
+         * @return 自身
+         */
+        public Builder alert(OverviewAlertLevel level, String key, String text, Integer count) {
+            return alert(new OverviewAlert(level, text, count, null, key));
+        }
+
+        /**
          * 追加入口
          *
          * @param link 入口
@@ -554,6 +570,22 @@ public final class Overviews {
         public Builder note(String note) {
             if (note != null && !note.isBlank()) {
                 this.notes.add(note);
+                this.noteKeys.add("");
+            }
+            return this;
+        }
+
+        /**
+         * 追加说明（带本地化语义键）
+         *
+         * @param key  语义键后缀，如 {@code scope}
+         * @param note 说明（中文兜底）
+         * @return 自身
+         */
+        public Builder note(String key, String note) {
+            if (note != null && !note.isBlank()) {
+                this.notes.add(note);
+                this.noteKeys.add(key == null ? "" : key);
             }
             return this;
         }
@@ -566,7 +598,7 @@ public final class Overviews {
         public OverviewSnapshot build() {
             return new OverviewSnapshot(service, nodeKey, title, subtitle, OffsetDateTime.now().format(ISO),
                     OverviewState.LIVE, List.copyOf(kpis), List.copyOf(charts), List.copyOf(alerts),
-                    List.copyOf(links), List.copyOf(notes)).normalized();
+                    List.copyOf(links), List.copyOf(notes), List.copyOf(noteKeys)).normalized();
         }
     }
 }

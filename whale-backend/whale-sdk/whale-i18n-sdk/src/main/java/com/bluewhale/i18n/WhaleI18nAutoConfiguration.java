@@ -13,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.mybatis.spring.mapper.MapperFactoryBean;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfigureAfter;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -156,6 +157,32 @@ public class WhaleI18nAutoConfiguration {
             }
             log.info("[whale-i18n] 装配默认数据库 I18nDatabaseProvider（sys_i18n_message）");
             return new DbI18nDatabaseProvider(mapper);
+        }
+    }
+
+    /**
+     * 将 SDK 主消息源接入 starter 的公共文案解析器。
+     *
+     * <p>{@code Result} 对象、概览快照等静态出口无法依赖注入，统一走
+     * {@code CommonMessageResolver}；这里把本 SDK 的 {@code messageSource} 注入其进程级委托，
+     * 使这些出口也遵守「数据库 &gt; 属性文件 &gt; 默认值」。条件只在接入方引入
+     * {@code whale-spring-boot-starter} 时成立，SDK 仍可独立使用。</p>
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "com.bluewhale.common.i18n.CommonMessageResolver")
+    static class CommonMessageResolverBridge {
+
+        /**
+         * 所有单例就绪后注册主消息源，避免自动配置顺序导致取到 null
+         *
+         * @param messageSourceProvider 主消息源
+         * @return 启动完成回调
+         */
+        @Bean
+        public SmartInitializingSingleton commonMessageResolverPrimarySource(
+                ObjectProvider<MessageSource> messageSourceProvider) {
+            return () -> com.bluewhale.common.i18n.CommonMessageResolver
+                    .usePrimaryMessageSource(messageSourceProvider.getIfAvailable());
         }
     }
 

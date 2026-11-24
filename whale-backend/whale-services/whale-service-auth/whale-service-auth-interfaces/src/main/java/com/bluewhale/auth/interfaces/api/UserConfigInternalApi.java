@@ -2,7 +2,9 @@ package com.bluewhale.auth.interfaces.api;
 
 import com.bluewhale.auth.interfaces.dto.request.ConfigBatchGetRequest;
 import com.bluewhale.auth.interfaces.dto.request.ConfigSetRequest;
+import com.bluewhale.auth.interfaces.dto.request.LocaleBatchResolveRequest;
 import com.bluewhale.auth.interfaces.dto.response.ConfigBatchItemResponse;
+import com.bluewhale.auth.interfaces.dto.response.LocaleResolveResponse;
 import com.bluewhale.common.core.result.Result;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,4 +43,14 @@ public interface UserConfigInternalApi {
      */
     @PostMapping("/set")
     Result<Void> set(@Valid @RequestBody ConfigSetRequest body);
+
+    /**
+     * 批量解析多个用户的生效语言（用户 &gt; 租户 &gt; 默认 {@code zh-CN}）
+     *
+     * @param body 批量解析请求（tenantId + userIds）
+     * @return 每个用户一项的生效语言
+     */
+    @PostMapping("/locale/batch-resolve")
+    Result<List<LocaleResolveResponse>> batchResolveLocales(
+            @Valid @RequestBody LocaleBatchResolveRequest body);
 }

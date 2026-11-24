@@ -206,4 +206,56 @@ class OverviewLocalizerTest {
         assertThat(OverviewLocalizer.text("按加权管道测算，本月目标还差 ¥8.6万", Locale.US))
                 .isEqualTo("Weighted pipeline shows a gap of ¥86.0K to the target for this month");
     }
+
+    @Test
+    @DisplayName("语义键优先：与中文原文无关的兜底值也按键翻译")
+    void shouldPreferSemanticKeyOverChineseSource() {
+        assertThat(OverviewLocalizer.text("overview.message.tongzheng-hall.title", "旧标题", Locale.US))
+                .isEqualTo("Communications Hall");
+        assertThat(OverviewLocalizer.text("overview.message.tongzheng-hall.kpi.rate.label", "旧指标", Locale.US))
+                .isEqualTo("Delivery Rate");
+    }
+
+    @Test
+    @DisplayName("语义键动态模板：参数从中文字典值反解后按目标语言渲染")
+    void shouldResolveDynamicSemanticKey() {
+        assertThat(OverviewLocalizer.text("overview.message.tongzheng-hall.kpi.rate.hint",
+                "近 24h · 成功 9 / 失败 1", Locale.US))
+                .isEqualTo("Last 24h - 9 succeeded / 1 failed");
+        assertThat(OverviewLocalizer.text("overview.message.tongzheng-hall.chart.channel-fail.category.0",
+                "近 7 日无失败", Locale.US))
+                .isEqualTo("No failures in the last 7 days");
+    }
+
+    @Test
+    @DisplayName("消息概览试点：标题/副标题/KPI/图表/告警/说明全部走语义键")
+    void shouldLocalizeMessageOverviewByKeys() {
+        OverviewSnapshot source = Overviews.builder("message", "tongzheng-hall", "通政殿")
+                .subtitle("消息投递 · 09-01")
+                .kpi(Overviews.percent("rate", "送达率", 0.95D, OverviewTone.WARN,
+                        "近 24h · 成功 19 / 失败 1"))
+                .chart(Overviews.chart("channel-fail", "近 7 日失败最多渠道", "bar", OverviewFormat.COUNT,
+                        List.of("近 7 日无失败"), new OverviewSeries("失败", List.of(0d))))
+                .alert(OverviewAlertLevel.CRITICAL, "backlog", "3 条消息超过 10 分钟仍未投出，业务方已认为发送成功", 3)
+                .note("scope", "口径：投递按渠道 × 接收人各记一条（一条消息发 3 个渠道给 10 人 = 30 条）；"
+                        + "送达率与 2D 投递看板同口径（成功 = 已送达 + 已读，失败 = 失败 + 退信），"
+                        + "取近 24 小时；积压 = 状态仍在待投递 / 投递中且超过 10 分钟")
+                .build();
+
+        OverviewSnapshot result = OverviewLocalizer.localize(source, Locale.US);
+
+        assertThat(result.title()).isEqualTo("Communications Hall");
+        assertThat(result.subtitle()).isEqualTo("Message Delivery · 09-01");
+        assertThat(result.kpis().get(0).label()).isEqualTo("Delivery Rate");
+        assertThat(result.kpis().get(0).hint()).isEqualTo("Last 24h - 19 succeeded / 1 failed");
+        assertThat(result.charts().get(0).title()).isEqualTo("Top failing channels in the last 7 days");
+        assertThat(result.charts().get(0).categories()).containsExactly("No failures in the last 7 days");
+        assertThat(result.alerts().get(0).text())
+                .isEqualTo("3 messages have been pending for over 10 minutes; the business side considers them sent");
+        assertThat(result.notes().get(0)).startsWith("Note: deliveries are counted")
+                .endsWith("older than 10 minutes");
+        // 原快照仍是中文，缓存可复用
+        assertThat(source.title()).isEqualTo("通政殿");
+        assertThat(source.alerts().get(0).text()).contains("业务方已认为发送成功");
+    }
 }

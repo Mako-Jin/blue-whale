@@ -158,13 +158,13 @@ public class MessageOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("channel-fail", "近 " + TREND_DAYS + " 日失败最多渠道", "bar",
                         OverviewFormat.COUNT, failLabels(failTop),
                         Overviews.series("失败", failValues(failTop))))
-                .note("口径：投递按渠道 × 接收人各记一条（一条消息发 3 个渠道给 10 人 = 30 条）；"
+                .note("scope", "口径：投递按渠道 × 接收人各记一条（一条消息发 3 个渠道给 10 人 = 30 条）；"
                         + "送达率与 2D 投递看板同口径（成功 = 已送达 + 已读，失败 = 失败 + 退信），"
                         + "取近 24 小时；积压 = 状态仍在待投递 / 投递中且超过 "
                         + BACKLOG_AFTER.toMinutes() + " 分钟");
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为今天一条消息都没发。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("records", "消息记录", RECORD_PAGE_PATH, PERMISSION));
@@ -305,13 +305,13 @@ public class MessageOverviewProvider implements OverviewProvider {
      */
     private void appendAlerts(Overviews.Builder builder, long backlog, DeliveryStat recent) {
         if (backlog > 0L) {
-            builder.alert(OverviewAlertLevel.CRITICAL,
+            builder.alert(OverviewAlertLevel.CRITICAL, "backlog",
                     backlog + " 条消息超过 " + BACKLOG_AFTER.toMinutes() + " 分钟仍未投出，"
                             + "业务方已认为发送成功",
                     (int) backlog);
         }
         if (recent.bounced() > 0L) {
-            builder.alert(OverviewAlertLevel.WARNING,
+            builder.alert(OverviewAlertLevel.WARNING, "bounced",
                     "近 24 小时 " + recent.bounced() + " 条退信，接收地址可能已失效（重试不会成功）",
                     (int) recent.bounced());
         }

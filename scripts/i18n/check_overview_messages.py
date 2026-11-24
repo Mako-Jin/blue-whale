@@ -121,8 +121,10 @@ def literal(arg):
 
 
 # note/hint/alert 字段：方法 -> 文案实参下标（0 基）
+# note / alert 同时兼容「带语义 key」的重载：note(key, text) / alert(level, key, text, count)，
+# 两个下标都扫，非中文字面量自然会被忽略。
 NOTE_ARG = {
-    "note": {0}, "alert": {1},
+    "note": {0, 1}, "alert": {1, 2},
     "count": {4}, "money": {4}, "percent": {4}, "kpi": {5}, "decorate": {3},
 }
 

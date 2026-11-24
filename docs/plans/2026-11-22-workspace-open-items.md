@@ -5,7 +5,7 @@
 | 日期 | 2026-11-22 |
 | 定位 | **当前未收口事项的唯一汇总入口**。各服务主题计划的细节仍以原计划为准，本表只做横向汇总与状态追踪。 |
 | 口径 | 只登记「现在仍存在」的事项；已闭环项进入 §六 已修正问题项或原计划，不在本表重复维护。 |
-| 数据来源 | [roadmap.md](roadmap.md) Phase 15、[bluewhale-blueprint-2026Q4.md](bluewhale-blueprint-2026Q4.md)、[risk-register.md](../risk-register.md)、[2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md)、[pay-real-channel-readiness.md](../design/pay-real-channel-readiness.md)、[whale-file-extension-batch7.md](whale-file-extension-batch7.md)、[2026-11-06-five-services-backlog-stepwise.md](2026-11-06-five-services-backlog-stepwise.md)、[2026-11-19-three-admin-backlog.md](2026-11-19-three-admin-backlog.md)、[whale-gateway-backlog.md](whale-gateway-backlog.md)、[devlog/2026-11-21.md](../devlog/2026-11-21.md)、`git status`（2026-11-22） |
+| 数据来源 | [roadmap.md](roadmap.md) Phase 15、[bluewhale-blueprint-2026Q4.md](bluewhale-blueprint-2026Q4.md)、[risk-register.md](../risk-register.md)、[2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md)、[pay-real-channel-readiness.md](../design/pay-real-channel-readiness.md)、[whale-file-extension-batch7.md](whale-file-extension-batch7.md)、[2026-11-06-five-services-backlog-stepwise.md](2026-11-06-five-services-backlog-stepwise.md)、[2026-11-19-three-admin-backlog.md](2026-11-19-three-admin-backlog.md)、[whale-gateway-backlog.md](whale-gateway-backlog.md)、[2026-11-19-i18n-remediation.md](2026-11-19-i18n-remediation.md)、[devlog/2026-11-21.md](../devlog/2026-11-21.md)、`git status`（2026-11-22；i18n 条目 2026-11-24 回填） |
 | 维护规则 | 每周一更新一次；处理完成即在本表划掉并回填对应主题计划；新增事项必须写来源链接与验收口径。 |
 
 ---
@@ -15,7 +15,7 @@
 | 类别 | 数量 | 说明 |
 |---|---|---|
 | 进行中主线 | 2 | 3D 王城 S7、支付服务收尾 |
-| 待做事项 | 26 项（按条目） | 3D 13、支付 6、文件 4、其他服务 8+、网关 2 |
+| 待做事项 | 27 项（按条目） | 3D 13、支付 6、文件 4、其他服务 9+、网关 2 |
 | 阻塞 | 8 项 | 其中 P0 风险 2 项 |
 | 已知 Bug / 缺陷 | 3 项 + 2 项限制 | 均非本轮引入 |
 | 工作区未提交 | 8 改 + 12 新增 | 测试与覆盖率基线 |
@@ -83,6 +83,7 @@
 | whale-video | 建库与迁移实跑、实机起服与 M1–M5 冒烟、429/授权到期任务/备份恢复实测、浏览器联调、海报封面、流式网关鉴权方案 |
 | whale-music | 浏览器逐页点检 B-09、通知链路实机验证 B-10、`comment-pre-audit` 先审后发切换 |
 | whale-gateway | ① 38 条静态路由迁入 Nacos（需运维协调发布）；② DB 覆盖层「停用 ≤60s 生效」真机取证 |
+| i18n（跨服务） | ① 概览去中文 key：剩余 30 个 provider 迁语义键并删中文键（I18N-01 P2–P4）；② 通知/异步按接收者 `user.locale` 渲染（I18N-02 P2/P3，含 `msg_template` locale 维度）；③ admin 已落库，其余 2D 子应用语言切换按同一模板铺开 |
 
 ---
 
@@ -152,6 +153,7 @@
 | 阻塞与 P0 风险识别 | 已完成（B1–B8） |
 | Bug / 已知缺陷核对 | 已完成（D1–D3、L1–L2） |
 | 工作区未提交快照 | 已完成（8 改 + 12 新增） |
+| i18n：admin 语言偏好落库 `ui.locale`（切换即写、登录以服务端为准） | 已完成（2026-11-24） |
 | 本汇总文档 | 已完成 |
 
 ## 七、待做项
@@ -164,6 +166,7 @@
 4. **文件批次 7 收尾 4 项**。
 5. **网关 2 项**、**各服务实机联调**（受 B1 约束）。
 6. **3D S8 性能打磨**（受 B8 约束，需先有真机基线）。
+7. **i18n 续做**：概览 P2 迁移、其余子应用语言落库、通知按接收者语言渲染。
 
 ## 八、已修正问题项
 

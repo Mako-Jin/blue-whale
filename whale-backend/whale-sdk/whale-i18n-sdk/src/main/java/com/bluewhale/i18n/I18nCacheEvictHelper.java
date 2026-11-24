@@ -1,5 +1,6 @@
 package com.bluewhale.i18n;
 
+import com.bluewhale.i18n.support.I18nLocales;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
@@ -8,8 +9,8 @@ import java.util.Locale;
 /**
  * 国际化缓存清理助手
  *
- * <p>数据库文案变更后调用 {@link #evict(String, String)} 清理对应 Redis 缓存，
- * 使新文案立即可见（无需等待 TTL 过期）。
+ * <p>数据库文案变更后调用 {@link #evict(String, String)} 清理对应 Redis 缓存与本机
+ * 进程内缓存，使新文案立即可见（无需等待 TTL 过期）。
  *
  * @author BlueWhale
  */
@@ -30,11 +31,6 @@ public class I18nCacheEvictHelper {
     private volatile long lastRedisWarnAt = 0L;
 
     /**
-     * Locale 缺失时的默认语言标签：显式 zh-CN，与网关/前端默认口径一致。
-     */
-    private static final String DEFAULT_LOCALE_TAG = "zh-CN";
-
-    /**
      * 构造缓存清理助手
      *
      * @param properties    i18n 配置属性
@@ -49,17 +45,21 @@ public class I18nCacheEvictHelper {
      * 清理指定 code + locale 的缓存 key
      *
      * @param code   消息编码
-     * @param locale 语言环境字符串，如 zh_CN、en_US
+     * @param locale 语言环境字符串，如 zh_CN、en_US，也接受 zh-CN / en-US
      */
     public void evict(String code, String locale) {
-        evictInternal(code, locale);
+        String key = I18nLocales.toKey(locale);
+        evictInternal(code, key == null ? I18nLocales.DEFAULT_KEY : key);
     }
 
     /**
      * 清理指定 code + locale 的缓存 key
+     *
+     * @param code   消息编码
+     * @param locale 语言环境，可为 {@code null}
      */
     public void evict(String code, Locale locale) {
-        evictInternal(code, locale != null ? locale.toString() : DEFAULT_LOCALE_TAG);
+        evictInternal(code, I18nLocales.toKey(locale));
     }
 
     /**
@@ -69,11 +69,13 @@ public class I18nCacheEvictHelper {
      * @param locale 语言环境字符串
      */
     private void evictInternal(String code, String locale) {
+        String cacheKey = WhaleMessageSource.buildCacheKey(properties.getCachePrefix(), locale, code);
+        // 先清本机进程内缓存：即使未启用 Redis，也要保证当前实例立即读到新文案
+        WhaleMessageSource.evictLocal(cacheKey);
         if (redisTemplate == null) {
-            log.debug("[whale-i18n] 未启用 Redis 缓存，跳过清理。code={}, locale={}", code, locale);
+            log.debug("[whale-i18n] 未启用 Redis 缓存，仅清理本机缓存。code={}, locale={}", code, locale);
             return;
         }
-        String cacheKey = WhaleMessageSource.buildCacheKey(properties.getCachePrefix(), locale, code);
         try {
             Boolean deleted = redisTemplate.delete(cacheKey);
             log.debug("[whale-i18n] 清理缓存 key={}，deleted={}", cacheKey, deleted);

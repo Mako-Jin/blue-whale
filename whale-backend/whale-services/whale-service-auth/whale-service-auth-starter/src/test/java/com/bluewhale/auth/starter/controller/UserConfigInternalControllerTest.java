@@ -2,6 +2,7 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.service.UserConfigAppService;
 import com.bluewhale.auth.application.service.UserConfigBatchService;
+import com.bluewhale.auth.application.service.UserLocaleResolver;
 import com.bluewhale.auth.application.model.command.SaveUserConfigCommand;
 import com.bluewhale.auth.application.model.vo.ConfigBatchItemVO;
 import com.bluewhale.auth.starter.assemble.ConfigAssembler;
@@ -50,6 +51,8 @@ class UserConfigInternalControllerTest {
 
     private final UserConfigAppService userConfigAppService = mock(UserConfigAppService.class);
 
+    private final UserLocaleResolver userLocaleResolver = mock(UserLocaleResolver.class);
+
     private MockMvc mockMvc;
 
     @BeforeEach
@@ -61,7 +64,7 @@ class UserConfigInternalControllerTest {
                 new SemanticApiVersionParser(), false, null, true, null, null);
         mockMvc = MockMvcBuilders.standaloneSetup(
                         new UserConfigInternalController(userConfigBatchService, userConfigAppService,
-                                Mappers.getMapper(ConfigAssembler.class)))
+                                userLocaleResolver, Mappers.getMapper(ConfigAssembler.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .setApiVersionStrategy(versionStrategy)
@@ -158,5 +161,23 @@ class UserConfigInternalControllerTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data[0].configKey").value("scene.view"))
                 .andExpect(jsonPath("$.data[0].source").value("USER"));
+    }
+
+    @Test
+    @DisplayName("批量解析语言：按用户返回生效语言")
+    void shouldResolveLocales() throws Exception {
+        java.util.Map<Long, String> resolved = new java.util.LinkedHashMap<>();
+        resolved.put(7L, "en-US");
+        resolved.put(8L, "zh-CN");
+        when(userLocaleResolver.resolveBatch(eq(1L), any())).thenReturn(resolved);
+
+        mockMvc.perform(post("/user/v1/internal/config/locale/batch-resolve")
+                        .header("X-Tenant-Id", "1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tenantId\":1,\"userIds\":[7,8]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data[0].locale").value("en-US"))
+                .andExpect(jsonPath("$.data[1].locale").value("zh-CN"));
     }
 }

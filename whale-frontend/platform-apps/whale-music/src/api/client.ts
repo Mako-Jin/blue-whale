@@ -4,6 +4,7 @@
 // 所有请求走相对路径（如 `/music/v1/public/song/page`），由基座 / Nginx 经网关 8080 代理。
 
 import { ApiError, createHttpClient, type HttpOptions } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 import { tt } from '../i18n/t';
 
 /** 基座用户缓存 key */
@@ -55,7 +56,7 @@ export function hasPermission(code: string): boolean {
   return getPermissions().includes(code);
 }
 
-const client = createHttpClient({ getToken });
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 发起请求并解包 Result 信封：HTTP 异常或业务码非 0 时抛错。 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {

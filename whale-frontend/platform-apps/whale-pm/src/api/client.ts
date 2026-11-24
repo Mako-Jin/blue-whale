@@ -4,6 +4,7 @@
 // 所有请求走相对路径（如 `/pm/v1/project/page`），由基座 / Nginx 经网关 8080 代理。
 
 import { createHttpClient, type HttpOptions } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 
 /** 基座用户缓存 key */
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
@@ -49,7 +50,7 @@ export function getPermissions(): string[] {
   return getCurrentUser()?.permissions ?? [];
 }
 
-const client = createHttpClient({ getToken });
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 发起请求并解包 Result 信封：HTTP 异常或业务码非 0 时抛错。 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {

@@ -270,7 +270,8 @@ public class OverviewService implements DisposableBean {
                 normalized.charts(),
                 normalized.alerts(),
                 normalized.links(),
-                normalized.notes());
+                normalized.notes(),
+                normalized.noteKeys());
     }
 
     /**

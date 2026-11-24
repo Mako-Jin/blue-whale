@@ -2,11 +2,14 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.service.UserConfigAppService;
 import com.bluewhale.auth.application.service.UserConfigBatchService;
+import com.bluewhale.auth.application.service.UserLocaleResolver;
 import com.bluewhale.auth.application.model.command.SaveUserConfigCommand;
 import com.bluewhale.auth.interfaces.api.UserConfigInternalApi;
 import com.bluewhale.auth.interfaces.dto.request.ConfigBatchGetRequest;
 import com.bluewhale.auth.interfaces.dto.request.ConfigSetRequest;
+import com.bluewhale.auth.interfaces.dto.request.LocaleBatchResolveRequest;
 import com.bluewhale.auth.interfaces.dto.response.ConfigBatchItemResponse;
+import com.bluewhale.auth.interfaces.dto.response.LocaleResolveResponse;
 import com.bluewhale.auth.starter.assemble.ConfigAssembler;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
@@ -31,6 +34,8 @@ public class UserConfigInternalController implements UserConfigInternalApi {
     private final UserConfigBatchService userConfigBatchService;
 
     private final UserConfigAppService userConfigAppService;
+
+    private final UserLocaleResolver userLocaleResolver;
 
     private final ConfigAssembler configAssembler;
 
@@ -66,5 +71,24 @@ public class UserConfigInternalController implements UserConfigInternalApi {
         userConfigAppService.upsert(body.tenantId(), body.userId(),
                 new SaveUserConfigCommand(body.configKey(), body.configValue(), operatorId));
         return Result.ok();
+    }
+
+    /**
+     * 批量解析多个用户的生效语言（用户 &gt; 租户 &gt; 默认 {@code zh-CN}）
+     *
+     * @param body 批量解析请求
+     * @return 每个用户一项的生效语言
+     */
+    @Override
+    public Result<List<LocaleResolveResponse>> batchResolveLocales(
+            @Valid @RequestBody LocaleBatchResolveRequest body) {
+        return Result.ok(userLocaleResolver.resolveBatch(body.tenantId(), body.userIds()).entrySet().stream()
+                .map(entry -> {
+                    LocaleResolveResponse response = new LocaleResolveResponse();
+                    response.setUserId(entry.getKey());
+                    response.setLocale(entry.getValue());
+                    return response;
+                })
+                .toList());
     }
 }

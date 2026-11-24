@@ -90,6 +90,17 @@ def check_app(app: str, errors) -> tuple:
     if not has_shared_dependency(base / "package.json", SHARED_I18N_PKG):
         errors.append(f"[{app}] package.json 未依赖 {SHARED_I18N_PKG}")
 
+    # ---- 2.1 HTTP 客户端必须把界面语言传给后端 ----
+    # 只迁词典不传语言头，界面是英文、后端异常仍是中文；这类漏配所有单测/构建都发现不了。
+    client = src / "api" / "client.ts"
+    if not client.is_file():
+        errors.append(f"[{app}] 找不到 src/api/client.ts，无法确认语言头注入")
+    elif "getLocale" not in read(client):
+        errors.append(
+            f"[{app}/src/api/client.ts] createHttpClient 未注入 getLocale，"
+            "切换语言后后端文案不会跟随"
+        )
+
     # ---- 3. 非组件模块出口 + 机制只在共享包 ----
     check_tt_entry(i18n, errors, SHARED_I18N_PKG, label=app)
     check_provider(i18n, errors, label=app)

@@ -24,7 +24,10 @@ public class I18nMessageSaveRequest implements Serializable {
     private String messageKey;
 
     /**
-     * 语言环境，如 zh_CN、en_US（与 messageKey 组成唯一键）
+     * 语言环境，如 zh_CN、en_US（与 messageKey 组成唯一键）。
+     *
+     * <p>同时接受 BCP-47 写法（zh-CN / en-US），服务端落库前统一归一化为
+     * zh_CN / en_US；不受支持的语言返回参数错误。</p>
      */
     @NotBlank(message = "{validation.i18n.i18n-message.locale-required}")
     @Size(max = 16, message = "{validation.i18n.i18n-message.locale-size}")

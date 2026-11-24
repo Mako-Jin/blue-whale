@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,6 +61,15 @@ public final class OverviewLocalizer {
 
     /** 已按字面量长度降序的动态模板：长模板优先，避免短模板抢匹配 */
     private static final List<DynamicTemplate> DYNAMIC_TEMPLATES = loadDynamicTemplates();
+
+    /** 语义键 → 中文模板（含反向匹配正则）；未命中缓存为 {@link #MISSING} */
+    private static final Map<String, KeyTemplate> KEY_TEMPLATES = new ConcurrentHashMap<>();
+
+    /** 键在中文资源包中不存在 */
+    private static final KeyTemplate MISSING = new KeyTemplate(null, null);
+
+    /** 本地化模板缓存上限（provider 数量有限，超出时整体清空而非淘汰单条） */
+    private static final int TEMPLATE_CACHE_LIMIT = 4096;
 
     /**
      * 工具类不实例化。
@@ -133,6 +144,15 @@ public final class OverviewLocalizer {
     }
 
     /**
+     * 语义键对应的中文模板与反向匹配正则。
+     *
+     * @param chinese 中文模板；键不存在时为 {@code null}
+     * @param pattern 含占位时的反向匹配正则；静态文案为 {@code null}
+     */
+    private record KeyTemplate(String chinese, Pattern pattern) {
+    }
+
+    /**
      * 按语言本地化一份快照（不改原对象，不碰缓存）。
      *
      * @param snapshot 原始快照，可空
@@ -143,22 +163,110 @@ public final class OverviewLocalizer {
         if (snapshot == null || isChinese(locale)) {
             return snapshot;
         }
+        String service = snapshot.service();
+        String nodeKey = snapshot.nodeKey();
         return new OverviewSnapshot(
-                snapshot.service(),
-                snapshot.nodeKey(),
-                text(snapshot.title(), locale),
-                text(snapshot.subtitle(), locale),
+                service,
+                nodeKey,
+                text(OverviewKeys.title(service, nodeKey), snapshot.title(), locale),
+                text(OverviewKeys.subtitle(service, nodeKey), snapshot.subtitle(), locale),
                 snapshot.generatedAt(),
                 snapshot.state(),
-                localizeKpis(snapshot.kpis(), locale),
-                localizeCharts(snapshot.charts(), locale),
-                localizeAlerts(snapshot.alerts(), locale),
-                localizeLinks(snapshot.links(), locale),
-                localizeList(snapshot.notes(), locale));
+                localizeKpis(service, nodeKey, snapshot.kpis(), locale),
+                localizeCharts(service, nodeKey, snapshot.charts(), locale),
+                localizeAlerts(service, nodeKey, snapshot.alerts(), locale),
+                localizeLinks(service, nodeKey, snapshot.links(), locale),
+                localizeNotes(service, nodeKey, snapshot.notes(), snapshot.noteKeys(), locale),
+                snapshot.noteKeys());
     }
 
     /**
-     * 本地化一个文案字段。
+     * 优先按语义键本地化，未命中时回退中文原文键（兼容尚未迁移的 provider）。
+     *
+     * @param key    语义键，可空
+     * @param value  中文原文（兜底），可空
+     * @param locale 请求语言，可空（视为中文）
+     * @return 命中词条时返回译文，否则返回原文
+     */
+    public static String text(String key, String value, Locale locale) {
+        if (value == null || value.isBlank() || isChinese(locale)) {
+            return value;
+        }
+        String keyed = resolveKeyed(key, value, locale);
+        return keyed == null ? text(value, locale) : keyed;
+    }
+
+    /**
+     * 按语义键解析；键不存在、中文模板缺失或原文与模板不匹配时返回 {@code null}。
+     *
+     * <p>动态参数从「同键的中文模板」反解，中文原文只作为值兜底，不再充当键。</p>
+     *
+     * @param key    语义键
+     * @param value  中文原文
+     * @param locale 请求语言
+     * @return 译文；无法按键解析时返回 {@code null}
+     */
+    private static String resolveKeyed(String key, String value, Locale locale) {
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        try {
+            String localized = RESOLVER.resolve(key, null, locale, null);
+            if (localized == null) {
+                return null;
+            }
+            KeyTemplate template = keyTemplate(key);
+            if (template.pattern() == null) {
+                // 静态词条：不再尝试反解参数
+                return localizeNumbers(localized, locale);
+            }
+            if (template.chinese() == null) {
+                return null;
+            }
+            Matcher matcher = template.pattern().matcher(value);
+            if (!matcher.matches()) {
+                return null;
+            }
+            Object[] args = new Object[matcher.groupCount()];
+            for (int i = 0; i < args.length; i++) {
+                args[i] = localizeNumbers(matcher.group(i + 1), locale);
+            }
+            return localizeNumbers(RESOLVER.resolve(key, args, locale, value), locale);
+        } catch (RuntimeException ex) {
+            return null;
+        }
+    }
+
+    /**
+     * 读取并缓存语义键的中文模板与反向匹配正则。
+     *
+     * @param key 语义键
+     * @return 模板；键不存在时返回 {@link #MISSING}
+     */
+    private static KeyTemplate keyTemplate(String key) {
+        KeyTemplate cached = KEY_TEMPLATES.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        String chinese = null;
+        try {
+            chinese = RESOLVER.resolve(key, null, new Locale("zh", "CN"), null);
+        } catch (RuntimeException ex) {
+            // 词条元字符异常时按缺失处理，出口回落中文原文
+            chinese = null;
+        }
+        KeyTemplate loaded = chinese == null
+                ? MISSING
+                : new KeyTemplate(chinese, SLOT.matcher(chinese).find() ? compile(chinese) : null);
+        if (KEY_TEMPLATES.size() >= TEMPLATE_CACHE_LIMIT) {
+            KEY_TEMPLATES.clear();
+        }
+        KEY_TEMPLATES.put(key, loaded);
+        return loaded;
+    }
+
+    /**
+     * 本地化一个文案字段（旧路径：中文原文即键）。
      *
      * @param value  中文原文，可空
      * @param locale 请求语言，可空（视为中文）
@@ -310,13 +418,18 @@ public final class OverviewLocalizer {
      * @param locale 请求语言
      * @return 新列表
      */
-    private static List<OverviewKpi> localizeKpis(List<OverviewKpi> kpis, Locale locale) {
+    private static List<OverviewKpi> localizeKpis(String service, String nodeKey, List<OverviewKpi> kpis,
+                                                  Locale locale) {
         if (kpis == null || kpis.isEmpty()) {
             return kpis;
         }
         return kpis.stream()
-                .map(kpi -> new OverviewKpi(kpi.key(), text(kpi.label(), locale), kpi.value(), kpi.format(),
-                        text(kpi.unit(), locale), kpi.tone(), kpi.deltaPercent(), text(kpi.hint(), locale)))
+                .map(kpi -> new OverviewKpi(kpi.key(),
+                        text(OverviewKeys.kpiLabel(service, nodeKey, kpi.key()), kpi.label(), locale),
+                        kpi.value(), kpi.format(),
+                        text(OverviewKeys.kpiUnit(service, nodeKey, kpi.key()), kpi.unit(), locale),
+                        kpi.tone(), kpi.deltaPercent(),
+                        text(OverviewKeys.kpiHint(service, nodeKey, kpi.key()), kpi.hint(), locale)))
                 .toList();
     }
 
@@ -327,14 +440,40 @@ public final class OverviewLocalizer {
      * @param locale 请求语言
      * @return 新列表
      */
-    private static List<OverviewChart> localizeCharts(List<OverviewChart> charts, Locale locale) {
+    private static List<OverviewChart> localizeCharts(String service, String nodeKey, List<OverviewChart> charts,
+                                                      Locale locale) {
         if (charts == null || charts.isEmpty()) {
             return charts;
         }
         return charts.stream()
-                .map(chart -> new OverviewChart(chart.key(), text(chart.title(), locale), chart.type(),
-                        chart.format(), localizeList(chart.categories(), locale), localizeSeries(chart.series(), locale)))
+                .map(chart -> new OverviewChart(chart.key(),
+                        text(OverviewKeys.chartTitle(service, nodeKey, chart.key()), chart.title(), locale),
+                        chart.type(), chart.format(),
+                        localizeCategories(service, nodeKey, chart.key(), chart.categories(), locale),
+                        localizeSeries(service, nodeKey, chart.key(), chart.series(), locale)))
                 .toList();
+    }
+
+    /**
+     * 本地化图表横轴（按位置绑定键；文本不匹配时原样保留）
+     *
+     * @param service    服务前缀
+     * @param nodeKey    节点 key
+     * @param chartKey   图表 key
+     * @param categories 横轴标签
+     * @param locale     请求语言
+     * @return 新列表
+     */
+    private static List<String> localizeCategories(String service, String nodeKey, String chartKey,
+                                                   List<String> categories, Locale locale) {
+        if (categories == null || categories.isEmpty()) {
+            return categories;
+        }
+        List<String> result = new ArrayList<>(categories.size());
+        for (int i = 0; i < categories.size(); i++) {
+            result.add(text(OverviewKeys.chartCategory(service, nodeKey, chartKey, i), categories.get(i), locale));
+        }
+        return List.copyOf(result);
     }
 
     /**
@@ -344,13 +483,19 @@ public final class OverviewLocalizer {
      * @param locale 请求语言
      * @return 新列表
      */
-    private static List<OverviewSeries> localizeSeries(List<OverviewSeries> series, Locale locale) {
+    private static List<OverviewSeries> localizeSeries(String service, String nodeKey, String chartKey,
+                                                       List<OverviewSeries> series, Locale locale) {
         if (series == null || series.isEmpty()) {
             return series;
         }
-        return series.stream()
-                .map(item -> new OverviewSeries(text(item.name(), locale), item.values()))
-                .toList();
+        List<OverviewSeries> result = new ArrayList<>(series.size());
+        for (int i = 0; i < series.size(); i++) {
+            OverviewSeries item = series.get(i);
+            result.add(new OverviewSeries(
+                    text(OverviewKeys.chartSeries(service, nodeKey, chartKey, i), item.name(), locale),
+                    item.values()));
+        }
+        return List.copyOf(result);
     }
 
     /**
@@ -360,13 +505,21 @@ public final class OverviewLocalizer {
      * @param locale 请求语言
      * @return 新列表
      */
-    private static List<OverviewAlert> localizeAlerts(List<OverviewAlert> alerts, Locale locale) {
+    private static List<OverviewAlert> localizeAlerts(String service, String nodeKey, List<OverviewAlert> alerts,
+                                                      Locale locale) {
         if (alerts == null || alerts.isEmpty()) {
             return alerts;
         }
-        return alerts.stream()
-                .map(alert -> new OverviewAlert(alert.level(), text(alert.text(), locale), alert.count(), alert.since()))
-                .toList();
+        List<OverviewAlert> result = new ArrayList<>(alerts.size());
+        for (int i = 0; i < alerts.size(); i++) {
+            OverviewAlert alert = alerts.get(i);
+            String alertKey = alert.key() == null || alert.key().isBlank()
+                    ? String.valueOf(i) : alert.key();
+            result.add(new OverviewAlert(alert.level(),
+                    text(OverviewKeys.alert(service, nodeKey, alertKey), alert.text(), locale),
+                    alert.count(), alert.since(), alert.key()));
+        }
+        return List.copyOf(result);
     }
 
     /**
@@ -376,26 +529,39 @@ public final class OverviewLocalizer {
      * @param locale 请求语言
      * @return 新列表
      */
-    private static List<OverviewLink> localizeLinks(List<OverviewLink> links, Locale locale) {
+    private static List<OverviewLink> localizeLinks(String service, String nodeKey, List<OverviewLink> links,
+                                                    Locale locale) {
         if (links == null || links.isEmpty()) {
             return links;
         }
         return links.stream()
-                .map(link -> new OverviewLink(link.key(), text(link.label(), locale), link.path(), link.permission()))
+                .map(link -> new OverviewLink(link.key(),
+                        text(OverviewKeys.linkLabel(service, nodeKey, link.key()), link.label(), locale),
+                        link.path(), link.permission()))
                 .toList();
     }
 
     /**
-     * 本地化一组纯文案。
+     * 本地化说明列表：有业务 key 用业务 key，否则按位置绑定。
      *
-     * @param values 文案列表，可空
-     * @param locale 请求语言
+     * @param service  服务前缀
+     * @param nodeKey  节点 key
+     * @param notes    说明
+     * @param noteKeys 语义键（与说明等长，可空）
+     * @param locale   请求语言
      * @return 新列表
      */
-    private static List<String> localizeList(List<String> values, Locale locale) {
-        if (values == null || values.isEmpty()) {
-            return values;
+    private static List<String> localizeNotes(String service, String nodeKey, List<String> notes,
+                                              List<String> noteKeys, Locale locale) {
+        if (notes == null || notes.isEmpty()) {
+            return notes;
         }
-        return values.stream().map(value -> text(value, locale)).toList();
+        List<String> result = new ArrayList<>(notes.size());
+        for (int i = 0; i < notes.size(); i++) {
+            String noteKey = noteKeys != null && i < noteKeys.size() ? noteKeys.get(i) : null;
+            String suffix = noteKey == null || noteKey.isBlank() ? String.valueOf(i) : noteKey;
+            result.add(text(OverviewKeys.note(service, nodeKey, suffix), notes.get(i), locale));
+        }
+        return List.copyOf(result);
     }
 }

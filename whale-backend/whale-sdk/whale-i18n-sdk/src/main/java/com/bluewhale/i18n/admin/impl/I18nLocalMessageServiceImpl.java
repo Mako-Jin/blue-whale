@@ -13,6 +13,7 @@ import com.bluewhale.i18n.admin.dto.I18nMessageSaveRequest;
 import com.bluewhale.i18n.admin.vo.I18nMessageVO;
 import com.bluewhale.i18n.entity.SysI18nMessage;
 import com.bluewhale.i18n.mapper.SysI18nMessageMapper;
+import com.bluewhale.i18n.support.I18nLocales;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -44,7 +45,11 @@ public class I18nLocalMessageServiceImpl implements I18nLocalMessageService {
     public PageResult<I18nMessageVO> page(I18nMessageQueryRequest request) {
         LambdaQueryWrapper<SysI18nMessage> wrapper = new LambdaQueryWrapper<>();
         wrapper.like(StringUtils.hasText(request.getKeyword()), SysI18nMessage::getMessageKey, request.getKeyword());
-        wrapper.eq(StringUtils.hasText(request.getLocale()), SysI18nMessage::getLocale, request.getLocale());
+        if (StringUtils.hasText(request.getLocale())) {
+            String localeKey = I18nLocales.toKey(request.getLocale());
+            // 合法语言标签归一化后精确匹配；不受支持的值按原样查询，自然返回空结果
+            wrapper.eq(SysI18nMessage::getLocale, localeKey != null ? localeKey : request.getLocale());
+        }
         wrapper.eq(StringUtils.hasText(request.getModule()), SysI18nMessage::getModule, request.getModule());
         wrapper.orderByDesc(SysI18nMessage::getCreateTime);
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
@@ -61,10 +66,12 @@ public class I18nLocalMessageServiceImpl implements I18nLocalMessageService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public I18nMessageVO create(I18nMessageSaveRequest request) {
-        ensureUnique(request.getMessageKey(), request.getLocale(), null);
+        String locale = requireLocale(request.getLocale());
+        request.setLocale(locale);
+        ensureUnique(request.getMessageKey(), locale, null);
         SysI18nMessage entity = I18nMessageConverter.INSTANCE.toEntity(request);
         i18nMessageMapper.insert(entity);
-        cacheEvictHelper.evict(request.getMessageKey(), request.getLocale());
+        cacheEvictHelper.evict(request.getMessageKey(), locale);
         return toVo(i18nMessageMapper.selectById(entity.getId()));
     }
 
@@ -73,15 +80,17 @@ public class I18nLocalMessageServiceImpl implements I18nLocalMessageService {
     public I18nMessageVO update(Long id, I18nMessageSaveRequest request) {
         SysI18nMessage existing = requireMessage(id);
         String oldKey = existing.getMessageKey();
-        String oldLocale = existing.getLocale();
-        ensureUnique(request.getMessageKey(), request.getLocale(), id);
+        String oldLocale = I18nLocales.toKey(existing.getLocale());
+        String newLocale = requireLocale(request.getLocale());
+        request.setLocale(newLocale);
+        ensureUnique(request.getMessageKey(), newLocale, id);
         I18nMessageConverter.INSTANCE.updateEntity(request, existing);
         existing.setId(id);
         i18nMessageMapper.updateById(existing);
-        if (!Objects.equals(oldKey, request.getMessageKey()) || !Objects.equals(oldLocale, request.getLocale())) {
+        if (!Objects.equals(oldKey, request.getMessageKey()) || !Objects.equals(oldLocale, newLocale)) {
             cacheEvictHelper.evict(oldKey, oldLocale);
         }
-        cacheEvictHelper.evict(request.getMessageKey(), request.getLocale());
+        cacheEvictHelper.evict(request.getMessageKey(), newLocale);
         return toVo(i18nMessageMapper.selectById(id));
     }
 
@@ -124,6 +133,23 @@ public class I18nLocalMessageServiceImpl implements I18nLocalMessageService {
         if (i18nMessageMapper.selectCount(wrapper) > 0) {
             throw new BizException(ErrorCode.PARAM_ERROR);
         }
+    }
+
+    /**
+     * 归一化并校验语言环境。
+     *
+     * <p>管理端可能提交 {@code zh-CN} / {@code en-US}，而存储与查询使用
+     * {@code zh_CN} / {@code en_US}；不受支持的语言直接拒绝，避免写入永远查不到的行。</p>
+     *
+     * @param rawLocale 原始语言标签
+     * @return 归一化后的存储键
+     */
+    private String requireLocale(String rawLocale) {
+        String locale = I18nLocales.toKey(rawLocale);
+        if (locale == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR);
+        }
+        return locale;
     }
 
     /**

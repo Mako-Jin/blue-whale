@@ -197,4 +197,16 @@ class WhaleMessageSourceTest {
         String key = WhaleMessageSource.buildCacheKey("whale:i18n", "zh_CN", "db.hello");
         assertEquals("你好，数据库", store.get(key));
     }
+
+    @Test
+    @DisplayName("Locale.ENGLISH（toString=en）归一化为 en_US：命中数据库英文行，缓存键统一为 en_US")
+    void englishLocaleCanonicalizedToEnUs() {
+        java.util.Map<String, String> store = new java.util.HashMap<>();
+        dbProvider.put("db.english", "en_US", "Hello from DB");
+        WhaleMessageSource source = newMessageSource(dbProvider, workingRedis(store));
+
+        assertEquals("Hello from DB", source.getMessage("db.english", null, "默认值", EN));
+        assertEquals("Hello from DB",
+                store.get(WhaleMessageSource.buildCacheKey("whale:i18n", "en_US", "db.english")));
+    }
 }

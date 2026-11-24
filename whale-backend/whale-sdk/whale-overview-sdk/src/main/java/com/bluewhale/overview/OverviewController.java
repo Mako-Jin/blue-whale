@@ -72,7 +72,8 @@ public class OverviewController {
     public Result<List<OverviewNodeVO>> nodes() {
         return Result.ok(overviewService.providers().stream()
                 .map(provider -> new OverviewNodeVO(provider.service(), provider.nodeKey(),
-                        OverviewLocalizer.text(provider.title(), requestLocale()),
+                        OverviewLocalizer.text(OverviewKeys.title(provider.service(), provider.nodeKey()),
+                                provider.title(), requestLocale()),
                         provider.permissionCode()))
                 .toList());
     }

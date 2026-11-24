@@ -1,7 +1,9 @@
 package com.bluewhale.common.i18n;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.support.StaticMessageSource;
 
 import java.util.Locale;
 
@@ -13,6 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class CommonMessageResolverTest {
 
     private final CommonMessageResolver resolver = new CommonMessageResolver();
+
+    @AfterEach
+    void resetPrimaryMessageSource() {
+        CommonMessageResolver.usePrimaryMessageSource(null);
+    }
 
     @Test
     @DisplayName("英文环境命中英文文案，中文环境命中中文文案")
@@ -39,5 +46,28 @@ class CommonMessageResolverTest {
         assertEquals("兜底", resolver.resolve(null, null, Locale.US, "兜底"));
         assertEquals("兜底", resolver.resolve(" ", null, Locale.US, "兜底"));
         assertEquals("兜底", resolver.resolve("not.exists.key", null, Locale.US, "兜底"));
+    }
+
+    @Test
+    @DisplayName("主消息源优先（数据库优先），主消息源未命中时才回落公共资源包")
+    void shouldPreferPrimaryMessageSource() {
+        StaticMessageSource primary = new StaticMessageSource();
+        primary.addMessage("db.only.key", Locale.US, "From database");
+        primary.addMessage("common.error.not-found", Locale.US, "DB override");
+        CommonMessageResolver.usePrimaryMessageSource(primary);
+
+        assertEquals("From database", resolver.resolve("db.only.key", null, Locale.US, "兜底"));
+        assertEquals("DB override",
+                resolver.resolve("common.error.not-found", null, Locale.US, "兜底"));
+    }
+
+    @Test
+    @DisplayName("主消息源未命中时回落公共资源包")
+    void shouldFallbackToBundleWhenPrimaryMisses() {
+        CommonMessageResolver.usePrimaryMessageSource(new StaticMessageSource());
+
+        assertEquals("Resource not found",
+                resolver.resolve("common.error.not-found", null, Locale.US, "兜底"));
+        assertEquals("兜底", resolver.resolve("still.missing", null, Locale.US, "兜底"));
     }
 }

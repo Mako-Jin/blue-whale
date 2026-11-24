@@ -52,6 +52,26 @@ class I18nCacheEvictHelperTest {
     }
 
     @Test
+    @DisplayName("evict 接受 BCP-47：zh-CN 归一化为 zh_CN，能清掉运行期写入的缓存键")
+    void evictNormalizesBcp47Locale() {
+        InMemoryI18nDatabaseProvider dbProvider = new InMemoryI18nDatabaseProvider();
+        dbProvider.put("db.msg", "zh_CN", "旧文案");
+
+        Map<String, String> store = new HashMap<>();
+        StringRedisTemplate redis = workingRedis(store);
+        WhaleI18nProperties properties = new WhaleI18nProperties();
+        I18nCacheEvictHelper evictHelper = new I18nCacheEvictHelper(properties, redis);
+        WhaleMessageSource source = newMessageSource(dbProvider, redis);
+
+        source.getMessage("db.msg", null, "默认值", zhCn());
+        String canonicalKey = WhaleMessageSource.buildCacheKey(properties.getCachePrefix(), "zh_CN", "db.msg");
+        assertEquals("旧文案", store.get(canonicalKey));
+
+        evictHelper.evict("db.msg", "zh-CN");
+        assertNull(store.get(canonicalKey));
+    }
+
+    @Test
     @DisplayName("未启用 Redis（null）时 evict 不抛异常、直接跳过")
     void evictWithoutRedisIsNoOp() {
         I18nCacheEvictHelper helper = new I18nCacheEvictHelper(new WhaleI18nProperties(), null);

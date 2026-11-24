@@ -50,7 +50,7 @@ public final class LocaleSupport {
         if (tag == null) {
             return null;
         }
-        String value = tag.trim().replace('_', '-').toLowerCase();
+        String value = tag.trim().replace('_', '-').toLowerCase(Locale.ROOT);
         if (value.isEmpty()) {
             return null;
         }

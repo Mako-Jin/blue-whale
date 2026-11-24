@@ -8,6 +8,7 @@ import { createI18n, type Language } from '@bluewhale/whale-common-i18n';
 import { Select } from 'antd';
 
 import { messages } from './messages';
+import { persistLocale } from './localePreference';
 
 export { getAntdLocale } from '@bluewhale/whale-common-i18n';
 
@@ -35,7 +36,11 @@ export function LanguageSwitcher() {
       size="small"
       value={language}
       style={{ width: 96 }}
-      onChange={(value: Language) => setLanguage(value)}
+      onChange={(value: Language) => {
+        setLanguage(value);
+        // 落库 ui.locale：跨设备一致，并供通知/异步文案按用户语言渲染
+        void persistLocale(value);
+      }}
       options={[
         { value: 'zh-CN', label: t('language.zh-CN') },
         { value: 'en-US', label: t('language.en-US') },

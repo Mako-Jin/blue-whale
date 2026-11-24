@@ -8,6 +8,7 @@ import { listMyTenants, logout, switchTenant, type MyTenantVO } from '../api/aut
 import { useCurrentUser } from '../api/token';
 import { ThemeSwitcher } from '@bluewhale/whale-common-theme';
 import { LanguageSwitcher, useI18n } from '../i18n';
+import { LocalePreferenceSync } from '../i18n/LocalePreferenceSync';
 import type { MessageKey } from '../i18n/messages';
 import { collectMenuKeys, getSidebarItems, type SidebarItem } from '../router/dynamicRoutes';
 
@@ -137,6 +138,7 @@ export default function AdminLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
+      <LocalePreferenceSync />
       <Sider theme="dark" width={208}>
         <div className="admin-logo">BlueWhale</div>
         <Menu

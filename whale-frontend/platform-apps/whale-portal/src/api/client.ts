@@ -9,6 +9,7 @@
 // 由 dev server / 生产 Nginx 经网关 8080 代理到对应后端服务。
 
 import { createHttpClient, type HttpOptions } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 
 /** 基座用户缓存 key（对齐 whale-platform/src/api/token.ts，只读） */
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
@@ -56,7 +57,7 @@ export function hasPermission(code: string): boolean {
   return getCurrentUser()?.permissions?.includes(code) ?? false;
 }
 
-const client = createHttpClient({ getToken });
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 发起请求并解包 Result 信封：HTTP 异常或业务码非 0 时抛错。 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {

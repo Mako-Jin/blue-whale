@@ -5,6 +5,7 @@
 // 网关不剥离 `/assistant` 一级前缀（REQ-ARCH-003）。
 
 import { ApiError, createHttpClient, type HttpOptions } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
 
 import { tt } from '../i18n/t';
@@ -55,7 +56,7 @@ export function hasPermission(code: string): boolean {
   return getPermissions().includes(code);
 }
 
-const client = createHttpClient({ getToken });
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 发起请求并解包 Result 信封：HTTP 异常或业务码非 0 时抛错。 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {

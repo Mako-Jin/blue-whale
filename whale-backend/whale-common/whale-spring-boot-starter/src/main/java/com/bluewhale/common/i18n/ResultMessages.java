@@ -1,6 +1,7 @@
 package com.bluewhale.common.i18n;
 
 import com.bluewhale.common.core.i18n.LocaleSupport;
+import org.springframework.context.i18n.LocaleContext;
 import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.Locale;
@@ -39,8 +40,9 @@ public final class ResultMessages {
      * @return 按当前语言解析的文案；未命中时返回渲染后的中文兜底
      */
     public static String text(String key, String defaultText, Object... args) {
-        Locale locale = LocaleContextHolder.getLocaleContext() == null
-                ? LocaleSupport.DEFAULT_LOCALE : LocaleContextHolder.getLocale();
+        LocaleContext context = LocaleContextHolder.getLocaleContext();
+        Locale locale = context != null && context.getLocale() != null
+                ? context.getLocale() : LocaleSupport.DEFAULT_LOCALE;
         return RESOLVER.resolve(key, args, locale, render(defaultText, args));
     }
 

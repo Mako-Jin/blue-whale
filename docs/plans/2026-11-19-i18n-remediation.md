@@ -184,3 +184,58 @@
 - 全后端 `mvn -o -DskipTests compile -T 1C` BUILD SUCCESS。
 - `pnpm --filter @bluewhale/http build`、`pnpm --filter whale-admin lint`、
   `pnpm --filter whale-admin test`（12 文件 / 56 例全绿）、`pnpm --filter whale-admin build`：全部通过。
+
+## 六、后续计划（2026-11-24）
+
+### I18N-01 概览去「中文原文即 key」
+
+**问题**：`OverviewLocalizer` 当前把中文原文直接当词条键，并用中文模板正则反解动态参数。
+中文一旦改字，缓存中的旧快照、数据库词条与英文包会同时失配；中文也不具备 key 应有的稳定性。
+
+**方案**：改为「稳定语义 key + 参数」，分四阶段落地，每阶段保持中文兜底不变。
+
+| 阶段 | 内容 | 验收口径 |
+| --- | --- | --- |
+| P1（本轮） | 新增 `OverviewKeys` 按 `service/nodeKey/条目 key` 推导语义键；`OverviewLocalizer` 优先按键解析，动态参数从该键的中文模板反解；`OverviewAlert` / note 增加可选业务 key；迁移 `MessageOverviewProvider` 试点 | 英文请求下消息概览的标题、副标题、KPI、图表、入口、告警、说明全部走语义键；原快照不被修改；老 provider 行为零变化 |
+| P2 | 逐服务迁移剩余 30 个 provider，补齐 `<service>.<nodeKey>.*` 词条 | 每个服务迁移后删掉该服务独有的中文键，门禁转绿 |
+| P3 | 删除中文键兼容分支与 `overview-dynamic-templates.txt`，本地化只认语义键 | 源码中不再出现「中文即键」的注册表 |
+| P4 | 门禁升级：新增代码禁止提交中文键；未键化的展示文案直接失败 | `scripts/i18n/check_overview_messages.py` 全量通过 |
+
+**兼容策略**：P1/P2 保留中文键查询作为第二级回退，未迁移的 provider 无需改动；
+新键未命中时仍返回中文原文，不会出现半截英文。
+
+**P1 已落地（2026-11-24）**：新增 `OverviewKeys`；`OverviewLocalizer` 改为「语义键优先 →
+中文原文键回退」；`OverviewAlert`/说明新增可选业务 key；`MessageOverviewProvider` 试点
+（标题、副标题、KPI、图表、入口、告警、说明均走语义键）。`OverviewLocalizerTest` 新增
+3 例覆盖「兜底值不同仍按键翻译」「动态参数反解」「消息概览整屏英文化」；
+`check_overview_messages.py` 兼容带 key 的 `note`/`alert` 重载，门禁 515 条全绿。
+
+### I18N-02 通知/异步内容补 `user.locale`
+
+**问题**：消息、告警等异步链路没有请求上下文，`LocaleContextHolder` 不可用，模板渲染只能固定中文。
+
+**存储**：复用 `sys_user_config` / `sys_tenant_config`，配置键统一为 `ui.locale`，值为 JSON
+（`"en-US"` 或 `{"locale":"en-US"}` 均兼容），auth 只存取、不解释。
+
+**方案**：分三阶段。
+
+| 阶段 | 内容 | 验收口径 |
+| --- | --- | --- |
+| P1（本轮） | `UserLocaleResolver`：用户 `ui.locale` > 租户 `ui.locale` > 平台默认 `zh-CN`，标签归一为 `zh-CN` / `en-US`；新增内网批量解析端点（供 message 等消费） | 单用户/批量解析正确；未配置回落 `zh-CN`；非法值不让调用失败；auth 单测覆盖三级回退与 JSON 两种写法 |
+| P2 | 发送链路持久化接收者 locale：`SendMessageRequest` 支持显式覆盖，`MessageSendServiceImpl` 解析并按接收者分组 | 同一请求多接收者可落到各自语言；显式覆盖优先；解析失败按 `zh-CN` |
+| P3 | `msg_template` 增加 locale 维度，按接收者语言选模板并分组发送（先 Email 试点） | 中英文接收者收到各自语言模板；缺译文回落默认模板 |
+
+**非目标**：不在 P1 改模板表结构，也不改现有发送行为；P2/P3 单独提测。
+
+**P1 已落地（2026-11-24）**：新增 `UserConfigKeys.UI_LOCALE`、`UserLocaleResolver`
+（用户 > 租户 > `zh-CN`，兼容裸标签 / JSON 字符串 / `{"locale":...}`）、
+内网端点 `POST /user/v1/internal/config/locale/batch-resolve`；单测覆盖三级回退、
+两种 JSON 写法、非法值与缺上下文兜底。
+
+**管理端落库（2026-11-24）**：admin 语言切换改为正式运营能力——
+`LanguageSwitcher` 切换即调用 `PUT /auth/v1/user-config` 写入 `ui.locale`；
+登录后 `LocalePreferenceSync` 读取服务端值纠正当地语言（服务端优先），
+服务端尚未配置且本地有显式选择时上提一次，避免把默认中文固化成偏好。
+localStorage 只负责首屏快速渲染，写入失败不阻断切换。验收：切换后 `sys_user_config`
+出现 `ui.locale`；换浏览器登录后语言跟随服务端值；6 例单测覆盖写入/失败吞掉/归一化/同步分支。
+后续按同一模板铺到其余 2D 子应用。
