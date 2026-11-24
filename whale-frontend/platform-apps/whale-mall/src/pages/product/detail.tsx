@@ -6,14 +6,16 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { getProduct, type SkuView, type SpuDetailView } from '../../api/mall';
 import {
   ENABLE_STATUS_COLOR,
-  ENABLE_STATUS_LABEL,
-  PRICE_TYPE_LABEL,
   SPU_STATUS_COLOR,
-  SPU_STATUS_LABEL,
+  enableStatusLabel,
   formatDateTime,
   formatMoney,
   formatSpec,
+  priceTypeLabel,
+  spuStatusLabel,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /**
  * 读取错误文案。
@@ -22,10 +24,11 @@ import {
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '加载失败';
+  return error instanceof Error ? error.message : tt('common.loadFailed');
 }
 
 export default function ProductDetailPage() {
+  const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<SpuDetailView | null>(null);
@@ -50,22 +53,22 @@ export default function ProductDetailPage() {
   }, [load]);
 
   const columns: TableProps<SkuView>['columns'] = [
-    { title: 'SKU 编码', dataIndex: 'skuCode', width: 180 },
+    { title: t('common.skuCode'), dataIndex: 'skuCode', width: 180 },
     {
-      title: '规格',
+      title: t('common.spec'),
       dataIndex: 'specJson',
       render: (value?: string) => formatSpec(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) => (
-        <Tag color={ENABLE_STATUS_COLOR[value]}>{ENABLE_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={ENABLE_STATUS_COLOR[value]}>{enableStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '价目',
+      title: t('product.priceList'),
       dataIndex: 'prices',
       width: 240,
       render: (_, row) =>
@@ -73,23 +76,23 @@ export default function ProductDetailPage() {
           <Space direction="vertical" size={0}>
             {row.prices.map((price) => (
               <Typography.Text key={price.priceType} type="secondary">
-                {PRICE_TYPE_LABEL[price.priceType] ?? price.priceType}：
+                {priceTypeLabel(price.priceType)}：
                 {formatMoney(price.price, price.priceType === 'POINTS' ? 'POINTS' : 'CASH')}
               </Typography.Text>
             ))}
           </Space>
         ) : (
-          <Typography.Text type="danger">未配置价目</Typography.Text>
+          <Typography.Text type="danger">{t('product.noPrice')}</Typography.Text>
         ),
     },
     {
-      title: '可售',
+      title: t('product.available'),
       dataIndex: 'availableQty',
       width: 90,
       render: (value?: number) => (value === undefined ? '-' : value),
     },
     {
-      title: '已卖未发',
+      title: t('product.reserved'),
       dataIndex: 'reservedQty',
       width: 100,
       render: (value?: number) => (value === undefined ? '-' : value),
@@ -98,12 +101,12 @@ export default function ProductDetailPage() {
 
   return (
     <Card
-      title="商品详情"
+      title={t('product.detailTitle')}
       extra={
         <Space>
-          <Button onClick={() => navigate('/product')}>返回列表</Button>
+          <Button onClick={() => navigate('/product')}>{t('order.backToList')}</Button>
           <Button type="primary" onClick={() => void load()}>
-            刷新
+            {t('common.refresh')}
           </Button>
         </Space>
       }
@@ -112,21 +115,21 @@ export default function ProductDetailPage() {
         {detail ? (
           <>
             <Descriptions column={3} size="small" bordered>
-              <Descriptions.Item label="商品编码">{detail.spuCode}</Descriptions.Item>
-              <Descriptions.Item label="商品名称">{detail.spuName}</Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('product.code')}>{detail.spuCode}</Descriptions.Item>
+              <Descriptions.Item label={t('product.name')}>{detail.spuName}</Descriptions.Item>
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={SPU_STATUS_COLOR[detail.status]}>
-                  {SPU_STATUS_LABEL[detail.status] ?? detail.status}
+                  {spuStatusLabel(detail.status)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="类目">
+              <Descriptions.Item label={t('product.category')}>
                 {detail.categoryName || detail.categoryId}
               </Descriptions.Item>
-              <Descriptions.Item label="品牌">{detail.brand || '-'}</Descriptions.Item>
-              <Descriptions.Item label="更新时间">
+              <Descriptions.Item label={t('product.brand')}>{detail.brand || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.updateTime')}>
                 {formatDateTime(detail.updateTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="主图" span={3}>
+              <Descriptions.Item label={t('product.mainImageLabel')} span={3}>
                 {detail.mainImage ? (
                   <Typography.Link href={detail.mainImage} target="_blank">
                     {detail.mainImage}
@@ -135,7 +138,7 @@ export default function ProductDetailPage() {
                   '-'
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label="详情" span={3}>
+              <Descriptions.Item label={t('product.detailLabel')} span={3}>
                 <Typography.Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>
                   {detail.detail || '-'}
                 </Typography.Paragraph>
@@ -143,7 +146,7 @@ export default function ProductDetailPage() {
             </Descriptions>
 
             <Typography.Title level={5} style={{ marginTop: 20 }}>
-              规格与库存
+              {t('product.specStock')}
             </Typography.Title>
             <Table<SkuView>
               rowKey="id"
@@ -154,7 +157,7 @@ export default function ProductDetailPage() {
             />
           </>
         ) : (
-          <Typography.Text type="secondary">暂无数据</Typography.Text>
+          <Typography.Text type="secondary">{t('common.noData')}</Typography.Text>
         )}
       </Spin>
     </Card>

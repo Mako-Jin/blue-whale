@@ -5,6 +5,7 @@
 // 网关对 /mall/** 不剥离一级前缀（与 whale-party / whale-crm 一致）。
 
 import { createHttpClient, type DownloadResult, type HttpOptions } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 
 /** 基座注入的登录态读取器（qiankun props；独立运行时为 null） */
 let hostGetToken: (() => string | null) | null = null;
@@ -19,7 +20,7 @@ export function getToken(): string | null {
   return hostGetToken?.() ?? null;
 }
 
-const client = createHttpClient({ getToken });
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 请求参数（body 允许对象 / 字符串 / FormData，统一由 @bluewhale/http 序列化） */
 interface RequestOptions {

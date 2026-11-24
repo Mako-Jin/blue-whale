@@ -35,21 +35,19 @@ import {
 } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
 import {
-  COUPON_STATUS_LABEL,
-  COUPON_TYPE_LABEL,
   COUPON_USER_STATUS_COLOR,
-  COUPON_USER_STATUS_LABEL,
   ENABLE_STATUS_COLOR,
+  couponTypeLabel,
+  couponTypeOptions,
+  couponUserStatusLabel,
+  couponUserStatusOptions,
+  enableStatusLabel,
   formatCouponValue,
   formatDateTime,
   formatMoney,
 } from '../../utils/dict';
-
-/** 券类型下拉 */
-const TYPE_OPTIONS = [
-  { value: 'FULL_REDUCTION', label: COUPON_TYPE_LABEL.FULL_REDUCTION },
-  { value: 'DISCOUNT', label: COUPON_TYPE_LABEL.DISCOUNT },
-];
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 表单里日期字段的结构（提交前转成字符串） */
 interface CouponFormValues extends Omit<CouponSaveBody, 'validFrom' | 'validTo'> {
@@ -63,17 +61,18 @@ interface CouponFormValues extends Omit<CouponSaveBody, 'validFrom' | 'validTo'>
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 export default function CouponPage() {
+  const { t } = useI18n();
   return (
-    <Card title="优惠券">
+    <Card title={t('coupon.title')}>
       <Tabs
         defaultActiveKey="template"
         items={[
-          { key: 'template', label: '券模板', children: <CouponTemplateTab /> },
-          { key: 'mine', label: '我的券', children: <MyCouponTab /> },
+          { key: 'template', label: t('coupon.tabTemplate'), children: <CouponTemplateTab /> },
+          { key: 'mine', label: t('coupon.tabMine'), children: <MyCouponTab /> },
         ]}
       />
     </Card>
@@ -82,6 +81,7 @@ export default function CouponPage() {
 
 /** 券模板管理 */
 function CouponTemplateTab() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<CouponView[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -172,10 +172,10 @@ function CouponTemplateTab() {
     try {
       if (editing) {
         await updateCoupon(editing.id, body);
-        message.success('优惠券已更新（已领出的券不受影响）');
+        message.success(t('coupon.updated'));
       } else {
         await createCoupon(body);
-        message.success('优惠券已创建');
+        message.success(t('coupon.created'));
       }
       setModalOpen(false);
       await load();
@@ -191,7 +191,7 @@ function CouponTemplateTab() {
     const target = row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
     try {
       await changeCouponStatus(row.id, target);
-      message.success(target === 'ACTIVE' ? '已启用' : '已停用');
+      message.success(target === 'ACTIVE' ? t('coupon.enabled') : t('coupon.disabled'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -202,7 +202,7 @@ function CouponTemplateTab() {
   const claim = async (row: CouponView) => {
     try {
       await claimCoupon(row.id);
-      message.success('领取成功，可在「我的券」查看');
+      message.success(t('coupon.claimed'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -210,62 +210,65 @@ function CouponTemplateTab() {
   };
 
   const columns: TableProps<CouponView>['columns'] = [
-    { title: '券编码', dataIndex: 'couponCode', width: 140 },
-    { title: '券名称', dataIndex: 'couponName' },
+    { title: t('coupon.colCode'), dataIndex: 'couponCode', width: 140 },
+    { title: t('coupon.colName'), dataIndex: 'couponName' },
     {
-      title: '类型',
+      title: t('coupon.colType'),
       dataIndex: 'couponType',
       width: 100,
-      render: (value: string) => COUPON_TYPE_LABEL[value] ?? value,
+      render: (value: string) => couponTypeLabel(value),
     },
     {
-      title: '面额',
+      title: t('coupon.colFaceValue'),
       width: 190,
       render: (_, row) => formatCouponValue(row),
     },
     {
-      title: '门槛',
+      title: t('coupon.colThreshold'),
       dataIndex: 'thresholdAmount',
       width: 120,
-      render: (value?: number) => (value ? `满 ${formatMoney(value)}` : '无门槛'),
+      render: (value?: number) =>
+        value ? t('format.threshold', { amount: formatMoney(value) }) : t('format.noThreshold'),
     },
     {
-      title: '发行 / 已领',
+      title: t('coupon.colIssued'),
       width: 120,
       render: (_, row) =>
-        row.totalQty ? `${row.issuedQty ?? 0} / ${row.totalQty}` : `${row.issuedQty ?? 0} / 不限量`,
+        row.totalQty
+          ? `${row.issuedQty ?? 0} / ${row.totalQty}`
+          : `${row.issuedQty ?? 0} / ${t('format.unlimited')}`,
     },
-    { title: '限领', dataIndex: 'perUserLimit', width: 80 },
+    { title: t('coupon.colPerUserLimit'), dataIndex: 'perUserLimit', width: 80 },
     {
-      title: '有效期',
+      title: t('coupon.colValidRange'),
       width: 210,
       render: (_, row) => `${formatDateTime(row.validFrom)} ~ ${formatDateTime(row.validTo)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) => (
-        <Tag color={ENABLE_STATUS_COLOR[value]}>{COUPON_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={ENABLE_STATUS_COLOR[value]}>{enableStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 200,
       render: (_, row) => (
         <Space size="small">
           {canClaim && row.status === 'ACTIVE' && (
             <Button type="link" size="small" onClick={() => void claim(row)}>
-              领取
+              {t('coupon.claim')}
             </Button>
           )}
           {canManage && (
             <>
               <Button type="link" size="small" onClick={() => openEdit(row)}>
-                编辑
+                {t('common.edit')}
               </Button>
               <Button type="link" size="small" onClick={() => void toggleStatus(row)}>
-                {row.status === 'ACTIVE' ? '停用' : '启用'}
+                {row.status === 'ACTIVE' ? t('coupon.disabled') : t('coupon.enabled')}
               </Button>
             </>
           )}
@@ -279,7 +282,7 @@ function CouponTemplateTab() {
       <Space wrap style={{ marginBottom: 16 }}>
         <Input.Search
           allowClear
-          placeholder="编码 / 名称"
+          placeholder={t('coupon.searchPlaceholder')}
           style={{ width: 200 }}
           onSearch={(value) => {
             setFilter((prev) => ({ ...prev, keyword: value }));
@@ -288,9 +291,9 @@ function CouponTemplateTab() {
         />
         <Select
           allowClear
-          placeholder="券类型"
+          placeholder={t('coupon.typePlaceholder')}
           style={{ width: 140 }}
-          options={TYPE_OPTIONS}
+          options={couponTypeOptions()}
           onChange={(value?: string) => {
             setFilter((prev) => ({ ...prev, couponType: value }));
             setPage((prev) => ({ ...prev, current: 1 }));
@@ -298,11 +301,11 @@ function CouponTemplateTab() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.statusPlaceholder')}
           style={{ width: 110 }}
           options={[
-            { value: 'ACTIVE', label: '启用' },
-            { value: 'DISABLED', label: '停用' },
+            { value: 'ACTIVE', label: t('coupon.enabled') },
+            { value: 'DISABLED', label: t('coupon.disabled') },
           ]}
           onChange={(value?: string) => {
             setFilter((prev) => ({ ...prev, status: value }));
@@ -311,7 +314,7 @@ function CouponTemplateTab() {
         />
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新建优惠券
+            {t('coupon.create')}
           </Button>
         )}
       </Space>
@@ -327,13 +330,13 @@ function CouponTemplateTab() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (value) => `共 ${value} 条`,
+          showTotal: (value) => t('common.totalCount', { count: value }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
 
       <Modal
-        title={editing ? '编辑优惠券' : '新建优惠券'}
+        title={editing ? t('coupon.editTitle') : t('coupon.createTitle')}
         open={modalOpen}
         confirmLoading={saving}
         onCancel={() => setModalOpen(false)}
@@ -341,40 +344,38 @@ function CouponTemplateTab() {
         width={560}
         destroyOnClose
       >
-        <Typography.Paragraph type="secondary">
-          改券只影响之后的领取：已领出的券按领取时的面额与门槛结算。折扣券必须设封顶，否则高价订单上的优惠额没人敢认。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('coupon.hint')}</Typography.Paragraph>
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
-            label="券编码"
+            label={t('coupon.codeLabel')}
             name="couponCode"
-            rules={[{ required: true, message: '请填写券编码' }]}
+            rules={[{ required: true, message: t('coupon.codeRequired') }]}
           >
-            <Input maxLength={64} placeholder="如 C-NEW-100-20" />
+            <Input maxLength={64} placeholder={t('coupon.codePlaceholder')} />
           </Form.Item>
           <Form.Item
-            label="券名称"
+            label={t('coupon.nameLabel')}
             name="couponName"
-            rules={[{ required: true, message: '请填写券名称' }]}
+            rules={[{ required: true, message: t('coupon.nameRequired') }]}
           >
-            <Input maxLength={128} placeholder="如 满 100 减 20" />
+            <Input maxLength={128} placeholder={t('coupon.namePlaceholder')} />
           </Form.Item>
           <Form.Item
-            label="券类型"
+            label={t('coupon.typeLabel')}
             name="couponType"
-            rules={[{ required: true, message: '请选择券类型' }]}
+            rules={[{ required: true, message: t('coupon.typeRequired') }]}
           >
-            <Select options={TYPE_OPTIONS} />
+            <Select options={couponTypeOptions()} />
           </Form.Item>
-          <Form.Item label="使用门槛（元）" name="thresholdAmount">
+          <Form.Item label={t('coupon.thresholdLabel')} name="thresholdAmount">
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
           {couponType === 'DISCOUNT' ? (
             <>
               <Form.Item
-                label="折扣率（0.85 表示 85 折）"
+                label={t('coupon.rateLabel')}
                 name="discountRate"
-                rules={[{ required: true, message: '请填写折扣率' }]}
+                rules={[{ required: true, message: t('coupon.rateRequired') }]}
               >
                 <InputNumber
                   min={0.01}
@@ -385,36 +386,36 @@ function CouponTemplateTab() {
                 />
               </Form.Item>
               <Form.Item
-                label="折扣封顶（元）"
+                label={t('coupon.maxDiscountLabel')}
                 name="maxDiscountAmount"
-                rules={[{ required: true, message: '折扣券必须设置封顶' }]}
+                rules={[{ required: true, message: t('coupon.maxDiscountRequired') }]}
               >
                 <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
               </Form.Item>
             </>
           ) : (
             <Form.Item
-              label="满减面额（元）"
+              label={t('coupon.faceLabel')}
               name="faceAmount"
-              rules={[{ required: true, message: '请填写满减面额' }]}
+              rules={[{ required: true, message: t('coupon.faceRequired') }]}
             >
               <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
             </Form.Item>
           )}
-          <Form.Item label="发行量（0 表示不限量）" name="totalQty">
+          <Form.Item label={t('coupon.totalQtyLabel')} name="totalQty">
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item label="每人限领张数" name="perUserLimit">
+          <Form.Item label={t('coupon.perUserLimitLabel')} name="perUserLimit">
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
-            label="有效期"
+            label={t('coupon.validRangeLabel')}
             name="validRange"
-            rules={[{ required: true, message: '请选择有效期' }]}
+            rules={[{ required: true, message: t('coupon.validRangeRequired') }]}
           >
             <DatePicker.RangePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label={t('common.remark')} name="remark">
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -425,6 +426,7 @@ function CouponTemplateTab() {
 
 /** 我的券 */
 function MyCouponTab() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<CouponUserView[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -450,35 +452,34 @@ function MyCouponTab() {
   }, [load]);
 
   const columns: TableProps<CouponUserView>['columns'] = [
-    { title: '券名称', dataIndex: 'couponName' },
+    { title: t('coupon.colName'), dataIndex: 'couponName' },
     {
-      title: '面额',
+      title: t('coupon.colFaceValue'),
       width: 190,
       render: (_, row) => formatCouponValue(row),
     },
     {
-      title: '门槛',
+      title: t('coupon.colThreshold'),
       dataIndex: 'thresholdAmount',
       width: 120,
-      render: (value?: number) => (value ? `满 ${formatMoney(value)}` : '无门槛'),
+      render: (value?: number) =>
+        value ? t('format.threshold', { amount: formatMoney(value) }) : t('format.noThreshold'),
     },
     {
-      title: '有效期',
+      title: t('coupon.colValidRange'),
       width: 210,
       render: (_, row) => `${formatDateTime(row.validFrom)} ~ ${formatDateTime(row.validTo)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={COUPON_USER_STATUS_COLOR[value]}>
-          {COUPON_USER_STATUS_LABEL[value] ?? value}
-        </Tag>
+        <Tag color={COUPON_USER_STATUS_COLOR[value]}>{couponUserStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '核销订单',
+      title: t('coupon.colOrderNo'),
       dataIndex: 'orderNo',
       width: 180,
       render: (value?: string) => value ?? '—',
@@ -490,13 +491,9 @@ function MyCouponTab() {
       <Space wrap style={{ marginBottom: 16 }}>
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.statusPlaceholder')}
           style={{ width: 130 }}
-          options={[
-            { value: 'UNUSED', label: '未使用' },
-            { value: 'USED', label: '已使用' },
-            { value: 'EXPIRED', label: '已过期' },
-          ]}
+          options={couponUserStatusOptions()}
           onChange={(value?: string) => {
             setStatus(value);
             setPage((prev) => ({ ...prev, current: 1 }));
@@ -515,7 +512,7 @@ function MyCouponTab() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (value) => `共 ${value} 条`,
+          showTotal: (value) => t('common.totalCount', { count: value }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />

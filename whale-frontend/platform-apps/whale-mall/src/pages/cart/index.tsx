@@ -42,12 +42,14 @@ import {
   type SpuView,
 } from '../../api/mall';
 import {
-  MODE_LABEL,
-  PRICE_TYPE_LABEL,
   formatCouponValue,
   formatMoney,
   formatSpec,
+  modeLabel,
+  priceTypeLabel,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 加购表单值 */
 interface AddFormValues {
@@ -63,7 +65,7 @@ interface AddFormValues {
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 /**
@@ -93,6 +95,7 @@ function pickPrice(sku: SkuView, mode: string): PriceView | undefined {
 }
 
 export default function CartPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [channels, setChannels] = useState<ChannelView[]>([]);
   const [channelId, setChannelId] = useState<number | undefined>(undefined);
@@ -169,7 +172,7 @@ export default function CartPage() {
     setBusy(true);
     try {
       setCart(await removeCartItem(row.id));
-      message.success('已移出购物车');
+      message.success(t('cart.removed'));
     } catch (error) {
       message.error(errorText(error));
     } finally {
@@ -199,7 +202,7 @@ export default function CartPage() {
     }
     const itemIds = (cart?.items ?? []).filter((item) => item.selected).map((item) => item.id);
     if (itemIds.length === 0) {
-      message.warning('请先勾选要结算的商品');
+      message.warning(t('cart.selectFirst'));
       return;
     }
     setPreviewLoading(true);
@@ -269,7 +272,7 @@ export default function CartPage() {
         },
         idempotencyKey,
       );
-      message.success(`下单成功：${order.orderNo}`);
+      message.success(t('cart.orderCreated', { orderNo: order.orderNo }));
       closePreview();
       navigate(`/order/${order.id}`);
     } catch (error) {
@@ -314,7 +317,7 @@ export default function CartPage() {
     setBusy(true);
     try {
       setCart(await addCartItem({ channelId, skuId: values.skuId, quantity: values.quantity }));
-      message.success('已加入购物车');
+      message.success(t('cart.added'));
       setAddOpen(false);
     } catch (error) {
       message.error(errorText(error));
@@ -336,11 +339,16 @@ export default function CartPage() {
       value: item.id,
       disabled: !usable,
       label: usable
-        ? `${item.couponName}（${value}，本单减 ${formatMoney(
-            item.discountAmount ?? 0,
-            preview?.currencyType,
-          )}）`
-        : `${item.couponName}（${value}）· ${item.usabilityLabel ?? '不可用'}`,
+        ? t('cart.couponOption', {
+            name: item.couponName,
+            value,
+            discount: formatMoney(item.discountAmount ?? 0, preview?.currencyType),
+          })
+        : t('cart.couponOptionUnusable', {
+            name: item.couponName,
+            value,
+            reason: item.usabilityLabel ?? t('cart.couponUnusable'),
+          }),
     };
   });
 
@@ -352,35 +360,35 @@ export default function CartPage() {
       render: (_, row) => (
         <input
           type="checkbox"
-          aria-label="选择"
+          aria-label={t('cart.selectAria')}
           checked={row.selected}
           disabled={!row.available || busy}
           onChange={(event) => void toggleSelected(row, event.target.checked)}
         />
       ),
     },
-    { title: '商品', dataIndex: 'spuName' },
+    { title: t('common.product'), dataIndex: 'spuName' },
     {
-      title: '规格',
+      title: t('common.spec'),
       dataIndex: 'specJson',
       width: 160,
       render: (value?: string) => formatSpec(value),
     },
     {
-      title: '单价',
+      title: t('common.unitPrice'),
       dataIndex: 'unitPrice',
       width: 160,
       render: (value: number, row) => (
         <Space direction="vertical" size={0}>
           <Typography.Text>{formatMoney(value, currencyType)}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {PRICE_TYPE_LABEL[row.priceType] ?? row.priceType}
+            {priceTypeLabel(row.priceType)}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: '数量',
+      title: t('common.quantity'),
       dataIndex: 'quantity',
       width: 120,
       render: (value: number, row) => (
@@ -394,27 +402,27 @@ export default function CartPage() {
       ),
     },
     {
-      title: '小计',
+      title: t('common.subtotal'),
       dataIndex: 'amount',
       width: 140,
       render: (value: number) => formatMoney(value, currencyType),
     },
     {
-      title: '可售情况',
+      title: t('cart.colAvailability'),
       width: 160,
       render: (_, row) =>
         row.available ? (
-          <Tag color="green">可售 {row.availableQty ?? 0}</Tag>
+          <Tag color="green">{t('cart.availableCount', { count: row.availableQty ?? 0 })}</Tag>
         ) : (
-          <Tag color="red">{row.unavailableReason ?? '不可售'}</Tag>
+          <Tag color="red">{row.unavailableReason ?? t('cart.unavailable')}</Tag>
         ),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 90,
       render: (_, row) => (
         <Button type="link" size="small" danger disabled={busy} onClick={() => void removeRow(row)}>
-          删除
+          {t('common.delete')}
         </Button>
       ),
     },
@@ -422,21 +430,24 @@ export default function CartPage() {
 
   return (
     <Card
-      title="购物车"
+      title={t('cart.title')}
       extra={
         <Space wrap>
           <Select
             style={{ width: 240 }}
-            placeholder="选择商城渠道"
+            placeholder={t('cart.channelPlaceholder')}
             value={channelId}
             options={channels.map((item) => ({
               value: item.id,
-              label: `${item.channelName}（${MODE_LABEL[item.mode] ?? item.mode}）`,
+              label: t('cart.channelOption', {
+                name: item.channelName,
+                mode: modeLabel(item.mode),
+              }),
             }))}
             onChange={(value: number) => setChannelId(value)}
           />
           <Button onClick={() => void openAdd()} disabled={!channelId}>
-            加入购物车
+            {t('cart.add')}
           </Button>
           <Button
             type="primary"
@@ -444,13 +455,13 @@ export default function CartPage() {
             disabled={!channelId}
             onClick={openPreview}
           >
-            去结算
+            {t('cart.checkout')}
           </Button>
         </Space>
       }
     >
       {channels.length === 0 ? (
-        <Empty description="还没有启用的商城渠道，请先在「渠道管理」里建一个" />
+        <Empty description={t('cart.noChannel')} />
       ) : (
         <>
           <Table<CartItemView>
@@ -460,24 +471,30 @@ export default function CartPage() {
             columns={columns}
             dataSource={cart?.items ?? []}
             pagination={false}
-            locale={{ emptyText: <Empty description="购物车是空的" /> }}
+            locale={{ emptyText: <Empty description={t('cart.empty')} /> }}
           />
           <Space style={{ marginTop: 16 }} size="large">
-            <Typography.Text>共 {cart?.totalQuantity ?? 0} 件</Typography.Text>
-            <Typography.Text>已选 {cart?.selectedQuantity ?? 0} 件</Typography.Text>
+            <Typography.Text>
+              {t('cart.totalQuantity', { count: cart?.totalQuantity ?? 0 })}
+            </Typography.Text>
+            <Typography.Text>
+              {t('cart.selectedQuantity', { count: cart?.selectedQuantity ?? 0 })}
+            </Typography.Text>
             <Typography.Text strong>
-              已选金额：{formatMoney(cart?.selectedAmount ?? 0, currencyType)}
+              {t('cart.selectedAmount', {
+                amount: formatMoney(cart?.selectedAmount ?? 0, currencyType),
+              })}
             </Typography.Text>
           </Space>
         </>
       )}
 
       <Modal
-        title="结算预览"
+        title={t('cart.previewTitle')}
         open={preview !== null}
         width={720}
         confirmLoading={busy}
-        okText="提交订单"
+        okText={t('cart.submitOrder')}
         onCancel={closePreview}
         onOk={submitOrder}
       >
@@ -487,9 +504,11 @@ export default function CartPage() {
               type="info"
               showIcon
               style={{ marginBottom: 12 }}
-              message={`${MODE_LABEL[preview.mode] ?? preview.mode} · ${
-                preview.settlementType
-              } · 共 ${preview.totalQuantity} 件`}
+              message={t('cart.previewSummary', {
+                mode: modeLabel(preview.mode),
+                settlement: preview.settlementType,
+                count: preview.totalQuantity,
+              })}
             />
             <Descriptions column={1} size="small" bordered>
               {preview.lines.map((line) => (
@@ -501,7 +520,9 @@ export default function CartPage() {
                   {formatMoney(line.amount, preview.currencyType)}
                   {line.netAmount !== undefined && line.netAmount !== line.amount ? (
                     <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
-                      分摊后实付 {formatMoney(line.netAmount, preview.currencyType)}
+                      {t('format.netShare', {
+                        amount: formatMoney(line.netAmount, preview.currencyType),
+                      })}
                     </Typography.Text>
                   ) : null}
                 </Descriptions.Item>
@@ -510,10 +531,12 @@ export default function CartPage() {
 
             {couponEnabled ? (
               <Space style={{ marginTop: 16, width: '100%' }} align="center">
-                <Typography.Text strong>优惠券</Typography.Text>
+                <Typography.Text strong>{t('cart.coupon')}</Typography.Text>
                 <Select
                   style={{ width: 420 }}
-                  placeholder={couponOptions.length === 0 ? '暂无可用优惠券' : '不使用优惠券'}
+                  placeholder={
+                    couponOptions.length === 0 ? t('cart.noCoupon') : t('cart.noCouponChosen')
+                  }
                   loading={previewLoading}
                   allowClear
                   disabled={couponOptions.length === 0}
@@ -525,20 +548,24 @@ export default function CartPage() {
             ) : null}
 
             <Descriptions column={1} size="small" bordered style={{ marginTop: 16 }}>
-              <Descriptions.Item label="商品总额">
+              <Descriptions.Item label={t('cart.goodsAmount')}>
                 {formatMoney(preview.goodsAmount, preview.currencyType)}
               </Descriptions.Item>
               <Descriptions.Item
-                label={preview.couponName ? `优惠（${preview.couponName}）` : '优惠'}
+                label={
+                  preview.couponName
+                    ? t('cart.discountWithName', { name: preview.couponName })
+                    : t('cart.discount')
+                }
               >
                 -{formatMoney(preview.discountAmount, preview.currencyType)}
               </Descriptions.Item>
-              <Descriptions.Item label="运费">
+              <Descriptions.Item label={t('cart.freight')}>
                 {preview.freightAmount > 0
                   ? formatMoney(preview.freightAmount, preview.currencyType)
-                  : '免运费'}
+                  : t('format.freeShipping')}
               </Descriptions.Item>
-              <Descriptions.Item label="应付">
+              <Descriptions.Item label={t('cart.payable')}>
                 <Typography.Text strong>
                   {formatMoney(preview.totalAmount, preview.currencyType)}
                 </Typography.Text>
@@ -547,7 +574,7 @@ export default function CartPage() {
 
             {preview.currencyType === 'POINTS' ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                积分商城按积分结算，不参与优惠券与运费。
+                {t('cart.pointsHint')}
               </Typography.Text>
             ) : null}
           </>
@@ -555,7 +582,7 @@ export default function CartPage() {
       </Modal>
 
       <Modal
-        title="加入购物车"
+        title={t('cart.addTitle')}
         open={addOpen}
         confirmLoading={busy}
         onCancel={() => setAddOpen(false)}
@@ -563,25 +590,35 @@ export default function CartPage() {
         destroyOnClose
       >
         <Form form={addForm} layout="vertical" preserve={false}>
-          <Form.Item label="商品" name="spuId" rules={[{ required: true, message: '请选择商品' }]}>
+          <Form.Item
+            label={t('common.product')}
+            name="spuId"
+            rules={[{ required: true, message: t('cart.productRequired') }]}
+          >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="在售商品"
+              placeholder={t('cart.productPlaceholder')}
               options={products.map((item) => ({ value: item.id, label: item.spuName }))}
               onChange={(value: number) => void loadSkus(value)}
             />
           </Form.Item>
-          <Form.Item label="规格" name="skuId" rules={[{ required: true, message: '请选择规格' }]}>
+          <Form.Item
+            label={t('common.spec')}
+            name="skuId"
+            rules={[{ required: true, message: t('cart.skuRequired') }]}
+          >
             <Select
-              placeholder={selectedSpuId ? '选择规格' : '请先选择商品'}
+              placeholder={
+                selectedSpuId ? t('cart.skuPlaceholder') : t('cart.skuDisabledPlaceholder')
+              }
               disabled={!selectedSpuId}
               options={skus.map((sku) => {
                 const price = pickPrice(sku, channel?.mode ?? 'RETAIL');
                 return {
                   value: sku.id,
                   label: `${formatSpec(sku.specJson)} ${
-                    price ? formatMoney(price.price, currencyType) : '未配置价格'
+                    price ? formatMoney(price.price, currencyType) : t('format.noPrice')
                   }`,
                   disabled: !price,
                 };
@@ -589,9 +626,9 @@ export default function CartPage() {
             />
           </Form.Item>
           <Form.Item
-            label="数量"
+            label={t('common.quantity')}
             name="quantity"
-            rules={[{ required: true, message: '请填写数量' }]}
+            rules={[{ required: true, message: t('cart.quantityRequired') }]}
           >
             <InputNumber min={1} max={999} style={{ width: '100%' }} />
           </Form.Item>

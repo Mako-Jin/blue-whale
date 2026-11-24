@@ -35,21 +35,24 @@ import {
 } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
 import {
-  AFTER_SALE_REASON_OPTIONS,
-  AFTER_SALE_TYPE_OPTIONS,
-  CARRIER_OPTIONS,
-  MODE_LABEL,
+  DEFAULT_AFTER_SALE_REASON,
   ORDER_STATUS_COLOR,
-  ORDER_STATUS_LABEL,
-  PRICE_TYPE_LABEL,
-  SETTLEMENT_LABEL,
   SHIPMENT_STATUS_COLOR,
-  SHIPMENT_STATUS_LABEL,
+  afterSaleReasonOptions,
+  afterSaleTypeOptions,
+  carrierOptions,
   formatDateTime,
-  formatShipProgress,
   formatMoney,
+  formatShipProgress,
   formatSpec,
+  modeLabel,
+  orderStatusLabel,
+  priceTypeLabel,
+  settlementLabel,
+  shipmentStatusLabel,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 可发起售后的订单状态（已收款才谈得上退款） */
 const AFTER_SALE_ALLOWED_STATUS = ['PAID', 'SHIPPED', 'COMPLETED'];
@@ -61,7 +64,7 @@ const AFTER_SALE_ALLOWED_STATUS = ['PAID', 'SHIPPED', 'COMPLETED'];
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '加载失败';
+  return error instanceof Error ? error.message : tt('common.loadFailed');
 }
 
 /**
@@ -103,6 +106,7 @@ function netOf(row: OrderLineView): number {
 }
 
 export default function OrderDetailPage() {
+  const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [order, setOrder] = useState<OrderView | null>(null);
@@ -114,7 +118,7 @@ export default function OrderDetailPage() {
   const [refundReason, setRefundReason] = useState('');
   const [afterSaleOpen, setAfterSaleOpen] = useState(false);
   const [afterSaleType, setAfterSaleType] = useState('REFUND_ONLY');
-  const [afterSaleReason, setAfterSaleReason] = useState('质量问题');
+  const [afterSaleReason, setAfterSaleReason] = useState(DEFAULT_AFTER_SALE_REASON);
   const [afterSaleDescription, setAfterSaleDescription] = useState('');
   const [afterSaleQty, setAfterSaleQty] = useState<Record<number, number>>({});
   const [afterSaleFiles, setAfterSaleFiles] = useState<UploadFile[]>([]);
@@ -167,7 +171,7 @@ export default function OrderDetailPage() {
     setBusy(true);
     try {
       await cancelOrder(order.id, cancelReason.trim() || undefined);
-      message.success('订单已取消');
+      message.success(t('order.cancelled'));
       setCancelOpen(false);
       setCancelReason('');
       await load();
@@ -186,7 +190,7 @@ export default function OrderDetailPage() {
     setBusy(true);
     try {
       const payNo = await payOrder(order.id);
-      message.success(`已发起支付：${payNo}，支付结果稍后自动刷新`);
+      message.success(t('order.payStarted', { payNo }));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -203,7 +207,7 @@ export default function OrderDetailPage() {
     setBusy(true);
     try {
       await refundOrder(order.id, refundReason.trim() || undefined);
-      message.success('已发起整单退款，等待支付服务回调确认');
+      message.success(t('order.refundStarted'));
       setRefundOpen(false);
       setRefundReason('');
       await load();
@@ -223,7 +227,7 @@ export default function OrderDetailPage() {
   const openAfterSale = () => {
     setAfterSaleQty({});
     setAfterSaleType('REFUND_ONLY');
-    setAfterSaleReason('质量问题');
+    setAfterSaleReason(DEFAULT_AFTER_SALE_REASON);
     setAfterSaleDescription('');
     setAfterSaleFiles([]);
     setAfterSaleImageUrls([]);
@@ -239,7 +243,7 @@ export default function OrderDetailPage() {
       .filter((row) => typeof row.id === 'number' && (afterSaleQty[row.id] ?? 0) > 0)
       .map((row) => ({ orderItemId: row.id as number, quantity: afterSaleQty[row.id as number] }));
     if (lines.length === 0) {
-      message.warning('请填写要退的商品数量');
+      message.warning(t('order.afterSaleQtyRequired'));
       return;
     }
     setBusy(true);
@@ -252,7 +256,7 @@ export default function OrderDetailPage() {
         images: afterSaleImageUrls.length > 0 ? afterSaleImageUrls.join(',') : undefined,
         lines,
       });
-      message.success('售后申请已提交，等待运营审核');
+      message.success(t('order.afterSaleSubmitted'));
       setAfterSaleOpen(false);
       setAfterSaleFiles([]);
       setAfterSaleImageUrls([]);
@@ -277,7 +281,7 @@ export default function OrderDetailPage() {
     }
     try {
       await completeOrder(order.id);
-      message.success('订单已完成');
+      message.success(t('order.completed'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -309,11 +313,11 @@ export default function OrderDetailPage() {
       .filter((row) => typeof row.id === 'number' && (shipQty[row.id] ?? 0) > 0)
       .map((row) => ({ orderItemId: row.id as number, quantity: shipQty[row.id as number] }));
     if (items.length === 0) {
-      message.warning('请填写本次要发的数量');
+      message.warning(t('order.shipQtyRequired'));
       return;
     }
     if (!trackingNo.trim()) {
-      message.warning('请填写运单号');
+      message.warning(t('order.trackingRequired'));
       return;
     }
     setBusy(true);
@@ -326,7 +330,7 @@ export default function OrderDetailPage() {
         remark: shipRemark.trim() || undefined,
         items,
       });
-      message.success('已发货');
+      message.success(t('order.shipped'));
       setShipOpen(false);
       await load();
     } catch (error) {
@@ -337,62 +341,62 @@ export default function OrderDetailPage() {
   };
 
   const columns: TableProps<OrderLineView>['columns'] = [
-    { title: '商品', dataIndex: 'spuName' },
-    { title: 'SKU', dataIndex: 'skuCode', width: 180 },
+    { title: t('common.product'), dataIndex: 'spuName' },
+    { title: t('common.sku'), dataIndex: 'skuCode', width: 180 },
     {
-      title: '规格',
+      title: t('common.spec'),
       dataIndex: 'specJson',
       width: 160,
       render: (value?: string) => formatSpec(value),
     },
     {
-      title: '价目',
+      title: t('order.colPriceType'),
       dataIndex: 'priceType',
       width: 110,
-      render: (value: string) => PRICE_TYPE_LABEL[value] ?? value,
+      render: (value: string) => priceTypeLabel(value),
     },
     {
-      title: '单价',
+      title: t('common.unitPrice'),
       dataIndex: 'unitPrice',
       width: 140,
       render: (value: number, row) =>
         formatMoney(value, row.priceType === 'POINTS' ? 'POINTS' : 'CASH'),
     },
-    { title: '数量', dataIndex: 'quantity', width: 80 },
+    { title: t('common.quantity'), dataIndex: 'quantity', width: 80 },
     {
-      title: '已发',
+      title: t('order.colShipped'),
       dataIndex: 'shippedQuantity',
       width: 80,
       render: (value?: number) => value ?? 0,
     },
     {
-      title: '可发',
+      title: t('order.colShippable'),
       dataIndex: 'shippableQuantity',
       width: 80,
       render: (value: number | undefined, row) => value ?? row.quantity,
     },
     {
-      title: '已退',
+      title: t('order.colRefunded'),
       dataIndex: 'refundedQuantity',
       width: 80,
       render: (value?: number) => value ?? 0,
     },
     {
-      title: '可退',
+      title: t('order.colRefundable'),
       dataIndex: 'refundableQuantity',
       width: 80,
       render: (value: number | undefined, row) =>
         value === undefined ? (row.quantity ?? 0) - (row.refundedQuantity ?? 0) : value,
     },
     {
-      title: '小计',
+      title: t('common.subtotal'),
       dataIndex: 'amount',
       width: 140,
       render: (value: number, row) =>
         formatMoney(value, row.priceType === 'POINTS' ? 'POINTS' : 'CASH'),
     },
     {
-      title: '实付',
+      title: t('order.colNet'),
       dataIndex: 'netAmount',
       width: 160,
       render: (_: unknown, row) => {
@@ -405,7 +409,10 @@ export default function OrderDetailPage() {
             </Typography.Text>
             {discount !== 0 || freight !== 0 ? (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                优惠 -{formatMoney(discount)} / 运费 +{formatMoney(freight)}
+                {t('format.discountShare', {
+                  discount: formatMoney(discount),
+                  freight: formatMoney(freight),
+                })}
               </Typography.Text>
             ) : null}
           </Space>
@@ -416,38 +423,42 @@ export default function OrderDetailPage() {
 
   return (
     <Card
-      title={`订单详情${order ? ` · ${order.orderNo}` : ''}`}
+      title={
+        order
+          ? t('order.detailTitleWithNo', { orderNo: order.orderNo })
+          : t('order.detailTitle')
+      }
       extra={
         <Space>
-          <Button onClick={() => navigate('/order')}>返回列表</Button>
-          <Button onClick={() => void load()}>刷新</Button>
+          <Button onClick={() => navigate('/order')}>{t('order.backToList')}</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
           {order?.status === 'PENDING_PAYMENT' && (
-            <Popconfirm title="确认发起支付？" onConfirm={() => void submitPay()}>
-              <Button type="primary">去支付</Button>
+            <Popconfirm title={t('order.payConfirm')} onConfirm={() => void submitPay()}>
+              <Button type="primary">{t('order.pay')}</Button>
             </Popconfirm>
           )}
           {canRefund && AFTER_SALE_ALLOWED_STATUS.includes(order?.status ?? '') && (
             <Button danger onClick={() => setRefundOpen(true)}>
-              整单退款
+              {t('order.refundFull')}
             </Button>
           )}
           {canApplyAfterSale && AFTER_SALE_ALLOWED_STATUS.includes(order?.status ?? '') && (
-            <Button onClick={openAfterSale}>申请售后</Button>
+            <Button onClick={openAfterSale}>{t('order.applyAfterSale')}</Button>
           )}
-          <Button onClick={() => navigate('/aftersale')}>售后单</Button>
+          <Button onClick={() => navigate('/aftersale')}>{t('order.afterSaleList')}</Button>
           {canCancel && order?.status === 'PENDING_PAYMENT' && (
             <Button danger onClick={() => setCancelOpen(true)}>
-              取消订单
+              {t('order.cancelTitle')}
             </Button>
           )}
           {canManage && canShipNow && (
             <Button type="primary" onClick={openShip}>
-              发货
+              {t('order.shipTitle')}
             </Button>
           )}
           {order?.status === 'SHIPPED' && (
-            <Popconfirm title="确认收货？" onConfirm={() => void runComplete()}>
-              <Button type="primary">确认收货</Button>
+            <Popconfirm title={t('order.confirmReceiveTitle')} onConfirm={() => void runComplete()}>
+              <Button type="primary">{t('order.confirmReceive')}</Button>
             </Popconfirm>
           )}
         </Space>
@@ -457,60 +468,64 @@ export default function OrderDetailPage() {
         {order ? (
           <>
             <Descriptions column={3} size="small" bordered>
-              <Descriptions.Item label="订单号">{order.orderNo}</Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('order.colOrderNo')}>{order.orderNo}</Descriptions.Item>
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={ORDER_STATUS_COLOR[order.status]}>
-                  {ORDER_STATUS_LABEL[order.status] ?? order.status}
+                  {orderStatusLabel(order.status)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="应付金额">
+              <Descriptions.Item label={t('order.labelPayable')}>
                 <Typography.Text strong>
                   {formatMoney(order.totalAmount, order.currencyType)}
                 </Typography.Text>
               </Descriptions.Item>
-              <Descriptions.Item label="渠道">
+              <Descriptions.Item label={t('order.labelChannel')}>
                 {order.channelCode || order.channelId}
               </Descriptions.Item>
-              <Descriptions.Item label="形态">
-                {MODE_LABEL[order.mode] ?? order.mode}
+              <Descriptions.Item label={t('order.labelMode')}>
+                {modeLabel(order.mode)}
               </Descriptions.Item>
-              <Descriptions.Item label="结算方式">
-                {SETTLEMENT_LABEL[order.settlementType] ?? order.settlementType}
+              <Descriptions.Item label={t('order.labelSettlement')}>
+                {settlementLabel(order.settlementType)}
               </Descriptions.Item>
-              <Descriptions.Item label="买家">
+              <Descriptions.Item label={t('order.labelBuyer')}>
                 {order.buyerName || order.buyerUserId}
               </Descriptions.Item>
-              <Descriptions.Item label="件数">{order.totalQuantity}</Descriptions.Item>
-              <Descriptions.Item label="支付单号">{order.payNo || '-'}</Descriptions.Item>
-              <Descriptions.Item label="下单时间">
+              <Descriptions.Item label={t('order.labelQuantity')}>
+                {order.totalQuantity}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('order.labelPayNo')}>{order.payNo || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('order.labelCreateTime')}>
                 {formatDateTime(order.createTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="支付时间">
+              <Descriptions.Item label={t('order.labelPayTime')}>
                 {formatDateTime(order.payTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="发货时间">
+              <Descriptions.Item label={t('order.labelShipTime')}>
                 {formatDateTime(order.shipTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="完成时间">
+              <Descriptions.Item label={t('order.labelCompleteTime')}>
                 {formatDateTime(order.completeTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="取消时间">
+              <Descriptions.Item label={t('order.labelCancelTime')}>
                 {formatDateTime(order.cancelTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="取消原因">{order.cancelReason || '-'}</Descriptions.Item>
-              <Descriptions.Item label="备注" span={3}>
+              <Descriptions.Item label={t('order.labelCancelReason')}>
+                {order.cancelReason || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.remark')} span={3}>
                 {order.remark || '-'}
               </Descriptions.Item>
             </Descriptions>
 
             <Typography.Title level={5} style={{ marginTop: 20 }}>
-              金额构成
+              {t('order.amountBreakdown')}
             </Typography.Title>
             <Descriptions column={4} size="small" bordered>
-              <Descriptions.Item label="商品总额">
+              <Descriptions.Item label={t('order.goodsAmount')}>
                 {formatMoney(order.goodsAmount ?? order.totalAmount, order.currencyType)}
               </Descriptions.Item>
-              <Descriptions.Item label="优惠">
+              <Descriptions.Item label={t('order.discount')}>
                 {order.discountAmount ? (
                   <Typography.Text type="danger">
                     -{formatMoney(order.discountAmount, order.currencyType)}
@@ -520,12 +535,12 @@ export default function OrderDetailPage() {
                   '-'
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label="运费">
+              <Descriptions.Item label={t('order.freight')}>
                 {order.freightAmount
                   ? formatMoney(order.freightAmount, order.currencyType)
-                  : '免运费'}
+                  : t('format.freeShipping')}
               </Descriptions.Item>
-              <Descriptions.Item label="应付">
+              <Descriptions.Item label={t('order.payable')}>
                 <Typography.Text strong>
                   {formatMoney(order.totalAmount, order.currencyType)}
                 </Typography.Text>
@@ -533,7 +548,7 @@ export default function OrderDetailPage() {
             </Descriptions>
 
             <Typography.Title level={5} style={{ marginTop: 20 }}>
-              物流信息
+              {t('order.logistics')}
               <Typography.Text type="secondary" style={{ marginLeft: 12, fontSize: 13 }}>
                 {formatShipProgress(order.shippedQuantity, order.totalQuantity)}
               </Typography.Text>
@@ -545,39 +560,35 @@ export default function OrderDetailPage() {
               dataSource={shipments}
               locale={{
                 emptyText: (
-                  <Typography.Text type="secondary">
-                    还没有发货单；运营点上方「发货」建单，一个订单可拆成多个包裹。
-                  </Typography.Text>
+                  <Typography.Text type="secondary">{t('order.noShipment')}</Typography.Text>
                 ),
               }}
               columns={[
-                { title: '发货单号', dataIndex: 'shipmentNo', width: 190 },
-                { title: '承运商', dataIndex: 'carrierName', width: 130 },
-                { title: '运单号', dataIndex: 'trackingNo', width: 180 },
+                { title: t('order.colShipmentNo'), dataIndex: 'shipmentNo', width: 190 },
+                { title: t('order.colCarrier'), dataIndex: 'carrierName', width: 130 },
+                { title: t('order.colTrackingNo'), dataIndex: 'trackingNo', width: 180 },
                 {
-                  title: '件数',
+                  title: t('common.itemCount'),
                   dataIndex: 'totalQuantity',
                   width: 80,
-                  render: (value: number) => `${value} 件`,
+                  render: (value: number) => t('format.pieces', { count: value }),
                 },
                 {
-                  title: '状态',
+                  title: t('common.status'),
                   dataIndex: 'status',
                   width: 100,
                   render: (value: string) => (
-                    <Tag color={SHIPMENT_STATUS_COLOR[value]}>
-                      {SHIPMENT_STATUS_LABEL[value] ?? value}
-                    </Tag>
+                    <Tag color={SHIPMENT_STATUS_COLOR[value]}>{shipmentStatusLabel(value)}</Tag>
                   ),
                 },
                 {
-                  title: '发货时间',
+                  title: t('order.colShipTime'),
                   dataIndex: 'shippedTime',
                   width: 170,
                   render: (value?: string) => formatDateTime(value),
                 },
                 {
-                  title: '签收时间',
+                  title: t('order.colDeliverTime'),
                   dataIndex: 'deliveredTime',
                   width: 170,
                   render: (value?: string) => formatDateTime(value),
@@ -586,7 +597,7 @@ export default function OrderDetailPage() {
             />
 
             <Typography.Title level={5} style={{ marginTop: 20 }}>
-              商品明细
+              {t('order.itemsSection')}
             </Typography.Title>
             <Table<OrderLineView>
               rowKey={(row) => String(row.id ?? `${row.skuId}-${row.quantity}`)}
@@ -597,86 +608,80 @@ export default function OrderDetailPage() {
             />
           </>
         ) : (
-          <Typography.Text type="secondary">暂无数据</Typography.Text>
+          <Typography.Text type="secondary">{t('common.noData')}</Typography.Text>
         )}
       </Spin>
 
       <Modal
-        title="取消订单"
+        title={t('order.cancelTitle')}
         open={cancelOpen}
         confirmLoading={busy}
         onCancel={() => setCancelOpen(false)}
         onOk={submitCancel}
       >
-        <Typography.Paragraph type="secondary">
-          只有待支付订单可以取消；已支付订单请走整单退款（运营权限）。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('order.cancelHintPaid')}</Typography.Paragraph>
         <Input.TextArea
           rows={2}
           maxLength={255}
-          placeholder="取消原因（可选）"
+          placeholder={t('order.cancelReasonPlaceholder')}
           value={cancelReason}
           onChange={(event) => setCancelReason(event.target.value)}
         />
       </Modal>
 
       <Modal
-        title="整单退款"
+        title={t('order.refundTitle')}
         open={refundOpen}
         confirmLoading={busy}
         onCancel={() => setRefundOpen(false)}
         onOk={submitRefund}
       >
-        <Typography.Paragraph type="secondary">
-          订单将进入「退款中」，退款成功由支付服务回调确认；退款中不可发货、不可再次退款。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('order.refundHint')}</Typography.Paragraph>
         <Input.TextArea
           rows={2}
           maxLength={255}
-          placeholder="退款原因（可选）"
+          placeholder={t('order.refundReasonPlaceholder')}
           value={refundReason}
           onChange={(event) => setRefundReason(event.target.value)}
         />
       </Modal>
 
       <Modal
-        title="申请售后"
+        title={t('order.afterSaleTitle')}
         open={afterSaleOpen}
         confirmLoading={busy}
         onCancel={() => setAfterSaleOpen(false)}
         onOk={submitAfterSale}
         width={640}
       >
-        <Typography.Paragraph type="secondary">
-          退款金额由后端按「行实付额」计算（小计减去分摊优惠、加上分摊运费），提交后需运营审核，通过后原路退回。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('order.afterSaleHint')}</Typography.Paragraph>
         <Space direction="vertical" style={{ width: '100%' }} size="middle">
           <Space>
-            <Typography.Text>售后类型</Typography.Text>
+            <Typography.Text>{t('order.afterSaleType')}</Typography.Text>
             <Select
               style={{ width: 140 }}
               value={afterSaleType}
-              options={AFTER_SALE_TYPE_OPTIONS}
+              options={afterSaleTypeOptions()}
               onChange={setAfterSaleType}
             />
-            <Typography.Text>售后原因</Typography.Text>
+            <Typography.Text>{t('order.afterSaleReason')}</Typography.Text>
             <Select
               style={{ width: 180 }}
               value={afterSaleReason}
-              options={AFTER_SALE_REASON_OPTIONS}
+              options={afterSaleReasonOptions()}
               onChange={setAfterSaleReason}
             />
           </Space>
           <Input.TextArea
             rows={2}
             maxLength={500}
-            placeholder="问题描述（可选）"
+            placeholder={t('order.afterSaleDescPlaceholder')}
             value={afterSaleDescription}
             onChange={(event) => setAfterSaleDescription(event.target.value)}
           />
           <div>
             <Typography.Text style={{ display: 'block', marginBottom: 8 }}>
-              凭证图片（最多 9 张）
+              {t('order.evidence')}
             </Typography.Text>
             <Upload
               accept="image/*"
@@ -698,7 +703,7 @@ export default function OrderDetailPage() {
                 setAfterSaleImageUrls((prev) => prev.filter((url) => url !== file.response));
               }}
             >
-              {afterSaleFiles.length < 9 && <span>上传图片</span>}
+              {afterSaleFiles.length < 9 && <span>{t('order.uploadImage')}</span>}
             </Upload>
           </div>
           <Table<OrderLineView>
@@ -707,26 +712,26 @@ export default function OrderDetailPage() {
             pagination={false}
             dataSource={order?.items ?? []}
             columns={[
-              { title: '商品', dataIndex: 'spuName' },
+              { title: t('common.product'), dataIndex: 'spuName' },
               {
-                title: '实付金额',
+                title: t('order.colRefundAmount'),
                 width: 120,
                 render: (_: unknown, row) => formatMoney(netOf(row)),
               },
               {
-                title: '可退',
+                title: t('order.colRefundable'),
                 width: 80,
                 render: (_: unknown, row) =>
                   row.refundableQuantity ?? (row.quantity ?? 0) - (row.refundedQuantity ?? 0),
               },
               {
-                title: '本次退数量',
+                title: t('order.colRefundQty'),
                 width: 140,
                 render: (_: unknown, row) => {
                   const refundable =
                     row.refundableQuantity ?? (row.quantity ?? 0) - (row.refundedQuantity ?? 0);
                   if (typeof row.id !== 'number' || refundable <= 0) {
-                    return <Typography.Text type="secondary">不可退</Typography.Text>;
+                    return <Typography.Text type="secondary">{t('order.notRefundable')}</Typography.Text>;
                   }
                   return (
                     <InputNumber
@@ -745,7 +750,7 @@ export default function OrderDetailPage() {
                 },
               },
               {
-                title: '本次退款',
+                title: t('order.colRefundThis'),
                 width: 110,
                 render: (_: unknown, row) => {
                   const qty = typeof row.id === 'number' ? (afterSaleQty[row.id] ?? 0) : 0;
@@ -755,54 +760,51 @@ export default function OrderDetailPage() {
             ]}
           />
           <Typography.Text>
-            预计退款：<Typography.Text strong>{formatMoney(afterSalePreview)}</Typography.Text>
+            {t('order.estimatedRefund', { amount: formatMoney(afterSalePreview) })}
           </Typography.Text>
         </Space>
       </Modal>
 
       <Modal
-        title="发货"
+        title={t('order.shipTitle')}
         open={shipOpen}
         width={720}
         confirmLoading={busy}
-        okText="确认发货"
+        okText={t('order.shipConfirm')}
         onCancel={() => setShipOpen(false)}
         onOk={submitShip}
       >
-        <Typography.Paragraph type="secondary">
-          一张发货单对应一个运单号。要拆成两个包裹就发两次；默认按每行可发数量预填，
-          只把这次要发的行留下数量即可。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('order.shipHint')}</Typography.Paragraph>
         <Space direction="vertical" style={{ width: '100%' }} size="middle">
           <Space wrap>
-            <Typography.Text>承运商</Typography.Text>
+            <Typography.Text>{t('order.carrier')}</Typography.Text>
             <Select
               style={{ width: 160 }}
               value={carrierCode}
-              options={CARRIER_OPTIONS}
+              options={carrierOptions()}
               onChange={setCarrierCode}
             />
             {carrierCode === 'OTHER' ? (
               <Input
                 style={{ width: 180 }}
                 maxLength={64}
-                placeholder="承运商名称"
+                placeholder={t('order.carrierNamePlaceholder')}
                 value={carrierName}
                 onChange={(event) => setCarrierName(event.target.value)}
               />
             ) : null}
-            <Typography.Text>运单号</Typography.Text>
+            <Typography.Text>{t('order.trackingNo')}</Typography.Text>
             <Input
               style={{ width: 220 }}
               maxLength={64}
-              placeholder="必填；自送也填内部单号"
+              placeholder={t('order.trackingPlaceholder')}
               value={trackingNo}
               onChange={(event) => setTrackingNo(event.target.value)}
             />
           </Space>
           <Input
             maxLength={255}
-            placeholder="备注（可选）"
+            placeholder={t('order.shipRemarkPlaceholder')}
             value={shipRemark}
             onChange={(event) => setShipRemark(event.target.value)}
           />
@@ -812,25 +814,25 @@ export default function OrderDetailPage() {
             pagination={false}
             dataSource={order?.items ?? []}
             columns={[
-              { title: '商品', dataIndex: 'spuName' },
+              { title: t('common.product'), dataIndex: 'spuName' },
               {
-                title: '已发',
+                title: t('order.colShipped'),
                 dataIndex: 'shippedQuantity',
                 width: 80,
                 render: (value?: number) => value ?? 0,
               },
               {
-                title: '可发',
+                title: t('order.colShippable'),
                 width: 80,
                 render: (_: unknown, row) => row.shippableQuantity ?? row.quantity,
               },
               {
-                title: '本次发货',
+                title: t('order.colShipQty'),
                 width: 140,
                 render: (_: unknown, row) => {
                   const shippable = row.shippableQuantity ?? row.quantity;
                   if (typeof row.id !== 'number' || shippable <= 0) {
-                    return <Typography.Text type="secondary">不可发</Typography.Text>;
+                    return <Typography.Text type="secondary">{t('order.notShippable')}</Typography.Text>;
                   }
                   return (
                     <InputNumber

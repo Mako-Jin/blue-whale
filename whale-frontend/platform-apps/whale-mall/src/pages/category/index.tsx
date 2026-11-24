@@ -28,7 +28,9 @@ import {
   type CategorySavePayload,
 } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
-import { ENABLE_STATUS_COLOR, ENABLE_STATUS_LABEL, ENABLE_STATUS_OPTIONS } from '../../utils/dict';
+import { ENABLE_STATUS_COLOR, enableStatusLabel, enableStatusOptions } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 上级类目下拉选项（含层级缩进，根级为「无（顶级类目）」） */
 interface ParentOption {
@@ -43,7 +45,7 @@ interface ParentOption {
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 /**
@@ -73,6 +75,7 @@ function flattenOptions(
 }
 
 export default function CategoryPage() {
+  const { t } = useI18n();
   const [tree, setTree] = useState<CategoryNode[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -108,8 +111,8 @@ export default function CategoryPage() {
 
   /** 编辑时可选上级：排除自己（后端还会校验子孙与层级，前端只做第一层防呆） */
   const parentOptions = useMemo(
-    () => [{ value: 0, label: '无（顶级类目）' }, ...flattenOptions(tree, editing?.id)],
-    [tree, editing],
+    () => [{ value: 0, label: t('category.parentNone') }, ...flattenOptions(tree, editing?.id)],
+    [tree, editing, t],
   );
 
   /** 打开新增弹窗：parentId 为空表示顶级 */
@@ -149,10 +152,10 @@ export default function CategoryPage() {
       };
       if (editing) {
         await updateCategory(editing.id, payload);
-        message.success('类目已更新');
+        message.success(t('category.updated'));
       } else {
         await createCategory(payload);
-        message.success('类目已创建');
+        message.success(t('category.created'));
       }
       setModalOpen(false);
       await load();
@@ -167,7 +170,7 @@ export default function CategoryPage() {
   const handleRemove = async (node: CategoryNode) => {
     try {
       await removeCategory(node.id);
-      message.success('类目已删除');
+      message.success(t('category.deleted'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -176,48 +179,48 @@ export default function CategoryPage() {
 
   const columns: TableProps<CategoryNode>['columns'] = [
     {
-      title: '类目名称',
+      title: t('category.colName'),
       dataIndex: 'categoryName',
       render: (value: string) => <Typography.Text strong>{value}</Typography.Text>,
     },
     {
-      title: '层级',
+      title: t('category.colLevel'),
       dataIndex: 'categoryLevel',
       width: 90,
       render: (value: number) => `L${value}`,
     },
-    { title: '排序', dataIndex: 'sortNo', width: 90 },
+    { title: t('common.sort'), dataIndex: 'sortNo', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={ENABLE_STATUS_COLOR[value]}>{ENABLE_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={ENABLE_STATUS_COLOR[value]}>{enableStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 230,
       render: (_, node) => (
         <Space size="small">
           {canManage && (
             <Button type="link" size="small" onClick={() => openCreate(node.id)}>
-              新增子级
+              {t('category.addChild')}
             </Button>
           )}
           {canManage && (
             <Button type="link" size="small" onClick={() => openEdit(node)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {canManage && (
             <Popconfirm
-              title="删除类目"
-              description="有子类目或仍在用的商品时会被拒绝"
+              title={t('category.deleteTitle')}
+              description={t('category.deleteDesc')}
               onConfirm={() => handleRemove(node)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -228,26 +231,26 @@ export default function CategoryPage() {
 
   return (
     <Card
-      title="商城类目"
+      title={t('category.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="类目名称"
+            placeholder={t('category.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => setKeyword(value)}
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.statusPlaceholder')}
             style={{ width: 120 }}
-            options={ENABLE_STATUS_OPTIONS}
+            options={enableStatusOptions()}
             value={status}
             onChange={(value) => setStatus(value)}
           />
           {canManage && (
             <Button type="primary" onClick={() => openCreate()}>
-              新建顶级类目
+              {t('category.createRoot')}
             </Button>
           )}
         </Space>
@@ -264,7 +267,7 @@ export default function CategoryPage() {
       />
 
       <Modal
-        title={editing ? '编辑类目' : '新建类目'}
+        title={editing ? t('category.editTitle') : t('category.createTitle')}
         open={modalOpen}
         confirmLoading={submitting}
         onCancel={() => setModalOpen(false)}
@@ -272,23 +275,23 @@ export default function CategoryPage() {
         destroyOnClose
       >
         <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item label="上级类目" name="parentId">
+          <Form.Item label={t('category.parentLabel')} name="parentId">
             <Select options={parentOptions} />
           </Form.Item>
           <Form.Item
-            label="类目名称"
+            label={t('category.nameLabel')}
             name="categoryName"
-            rules={[{ required: true, message: '请填写类目名称' }]}
+            rules={[{ required: true, message: t('category.nameRequired') }]}
           >
-            <Input maxLength={64} placeholder="如：数码 / 耳机" />
+            <Input maxLength={64} placeholder={t('category.namePlaceholder')} />
           </Form.Item>
-          <Form.Item label="排序" name="sortNo">
+          <Form.Item label={t('common.sort')} name="sortNo">
             <InputNumber min={0} max={9999} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item label="状态" name="status">
-            <Select options={ENABLE_STATUS_OPTIONS} />
+          <Form.Item label={t('common.status')} name="status">
+            <Select options={enableStatusOptions()} />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label={t('common.remark')} name="remark">
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>

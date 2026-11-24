@@ -28,12 +28,14 @@ import {
 import { hasPermission } from '../../utils/permission';
 import {
   AFTER_SALE_STATUS_COLOR,
-  AFTER_SALE_STATUS_LABEL,
-  AFTER_SALE_STATUS_OPTIONS,
-  AFTER_SALE_TYPE_LABEL,
+  afterSaleStatusLabel,
+  afterSaleStatusOptions,
+  afterSaleTypeLabel,
   formatDateTime,
   formatMoney,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /**
  * 读取错误文案。
@@ -42,10 +44,11 @@ import {
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 export default function AfterSalePage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<AfterSaleView[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -100,10 +103,10 @@ export default function AfterSalePage() {
     try {
       if (action === 'approve') {
         await approveAfterSale(detail.id, auditRemark.trim() || undefined);
-        message.success('已审核通过并发起退款，等待支付服务回调确认');
+        message.success(t('aftersale.approved'));
       } else {
         await rejectAfterSale(detail.id, auditRemark.trim() || undefined);
-        message.success('已驳回，占用的可退额度已释放');
+        message.success(t('aftersale.rejected'));
       }
       setDetailOpen(false);
       await load();
@@ -119,7 +122,7 @@ export default function AfterSalePage() {
     setBusy(true);
     try {
       await cancelAfterSale(id);
-      message.success('已撤销，占用的可退额度已释放');
+      message.success(t('aftersale.cancelled'));
       setDetailOpen(false);
       await load();
     } catch (error) {
@@ -131,53 +134,53 @@ export default function AfterSalePage() {
 
   const columns: TableProps<AfterSaleView>['columns'] = [
     {
-      title: '售后单号',
+      title: t('aftersale.colNo'),
       dataIndex: 'afterSaleNo',
       width: 200,
       render: (value: string, row) => <a onClick={() => void openDetail(row.id)}>{value}</a>,
     },
-    { title: '订单号', dataIndex: 'orderNo', width: 200 },
+    { title: t('aftersale.colOrderNo'), dataIndex: 'orderNo', width: 200 },
     {
-      title: '类型',
+      title: t('aftersale.colType'),
       dataIndex: 'type',
       width: 110,
-      render: (value: string) => AFTER_SALE_TYPE_LABEL[value] ?? value,
+      render: (value: string) => afterSaleTypeLabel(value),
     },
     {
-      title: '退款金额',
+      title: t('aftersale.colRefundAmount'),
       dataIndex: 'refundAmount',
       width: 120,
       render: (value: number) => formatMoney(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value: string) => (
-        <Tag color={AFTER_SALE_STATUS_COLOR[value]}>{AFTER_SALE_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={AFTER_SALE_STATUS_COLOR[value]}>{afterSaleStatusLabel(value)}</Tag>
       ),
     },
-    { title: '原因', dataIndex: 'reason', width: 140 },
+    { title: t('aftersale.colReason'), dataIndex: 'reason', width: 140 },
     {
-      title: '申请时间',
+      title: t('aftersale.colCreateTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string) => formatDateTime(value),
     },
     {
-      title: '审核人',
+      title: t('aftersale.colAuditor'),
       dataIndex: 'auditUserName',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 150,
       render: (_: unknown, row) => (
         <Space>
-          <a onClick={() => void openDetail(row.id)}>详情</a>
+          <a onClick={() => void openDetail(row.id)}>{t('common.details')}</a>
           {canAudit && row.status === 'CREATED' && (
-            <a onClick={() => void openDetail(row.id)}>审核</a>
+            <a onClick={() => void openDetail(row.id)}>{t('aftersale.audit')}</a>
           )}
         </Space>
       ),
@@ -185,17 +188,17 @@ export default function AfterSalePage() {
   ];
 
   const lineColumns: TableProps<AfterSaleLineView>['columns'] = [
-    { title: '商品', dataIndex: 'spuName' },
-    { title: 'SKU', dataIndex: 'skuCode', width: 160 },
+    { title: t('common.product'), dataIndex: 'spuName' },
+    { title: t('common.sku'), dataIndex: 'skuCode', width: 160 },
     {
-      title: '单价',
+      title: t('aftersale.colUnitPrice'),
       dataIndex: 'unitPrice',
       width: 110,
       render: (value: number) => formatMoney(value),
     },
-    { title: '本次退数量', dataIndex: 'quantity', width: 110 },
+    { title: t('aftersale.colRefundQty'), dataIndex: 'quantity', width: 110 },
     {
-      title: '退金额',
+      title: t('aftersale.colRefundAmountLine'),
       dataIndex: 'amount',
       width: 110,
       render: (value: number) => formatMoney(value),
@@ -204,15 +207,15 @@ export default function AfterSalePage() {
 
   return (
     <Card
-      title="售后单"
+      title={t('aftersale.title')}
       extra={
         <Space>
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.statusPlaceholder')}
             style={{ width: 140 }}
             value={status}
-            options={AFTER_SALE_STATUS_OPTIONS}
+            options={afterSaleStatusOptions()}
             onChange={(value) => {
               setStatus(value);
               setPage(1);
@@ -220,14 +223,14 @@ export default function AfterSalePage() {
           />
           <Input.Search
             allowClear
-            placeholder="售后单号 / 订单号"
+            placeholder={t('aftersale.searchPlaceholder')}
             style={{ width: 220 }}
             onSearch={(value) => {
               setKeyword(value);
               setPage(1);
             }}
           />
-          <Button onClick={() => void load()}>刷新</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </Space>
       }
     >
@@ -251,7 +254,11 @@ export default function AfterSalePage() {
       />
 
       <Modal
-        title={`售后详情${detail ? ` · ${detail.afterSaleNo}` : ''}`}
+        title={
+          detail
+            ? t('aftersale.detailTitleWithNo', { afterSaleNo: detail.afterSaleNo })
+            : t('aftersale.detailTitle')
+        }
         open={detailOpen}
         width={720}
         confirmLoading={busy}
@@ -259,19 +266,19 @@ export default function AfterSalePage() {
         footer={
           detail ? (
             <Space>
-              <Button onClick={() => setDetailOpen(false)}>关闭</Button>
+              <Button onClick={() => setDetailOpen(false)}>{t('common.close')}</Button>
               {detail.status === 'CREATED' && (
                 <Button danger onClick={() => void cancel(detail.id)}>
-                  撤销
+                  {t('aftersale.cancel')}
                 </Button>
               )}
               {canAudit && detail.status === 'CREATED' && (
                 <>
                   <Button danger onClick={() => void audit('reject')}>
-                    驳回
+                    {t('aftersale.reject')}
                   </Button>
                   <Button type="primary" onClick={() => void audit('approve')}>
-                    通过并发起退款
+                    {t('aftersale.approve')}
                   </Button>
                 </>
               )}
@@ -282,35 +289,39 @@ export default function AfterSalePage() {
         {detail ? (
           <>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label="售后单号">{detail.afterSaleNo}</Descriptions.Item>
-              <Descriptions.Item label="订单号">{detail.orderNo}</Descriptions.Item>
-              <Descriptions.Item label="类型">
-                {AFTER_SALE_TYPE_LABEL[detail.type] ?? detail.type}
+              <Descriptions.Item label={t('aftersale.colNo')}>{detail.afterSaleNo}</Descriptions.Item>
+              <Descriptions.Item label={t('aftersale.colOrderNo')}>{detail.orderNo}</Descriptions.Item>
+              <Descriptions.Item label={t('aftersale.labelType')}>
+                {afterSaleTypeLabel(detail.type)}
               </Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('aftersale.labelStatus')}>
                 <Tag color={AFTER_SALE_STATUS_COLOR[detail.status]}>
-                  {AFTER_SALE_STATUS_LABEL[detail.status] ?? detail.status}
+                  {afterSaleStatusLabel(detail.status)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="退款金额">
+              <Descriptions.Item label={t('aftersale.labelRefundAmount')}>
                 <Typography.Text strong>{formatMoney(detail.refundAmount)}</Typography.Text>
               </Descriptions.Item>
-              <Descriptions.Item label="申请时间">
+              <Descriptions.Item label={t('aftersale.labelApplyTime')}>
                 {formatDateTime(detail.createTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="原因">{detail.reason || '-'}</Descriptions.Item>
-              <Descriptions.Item label="审核人">{detail.auditUserName || '-'}</Descriptions.Item>
-              <Descriptions.Item label="审核时间">
+              <Descriptions.Item label={t('aftersale.labelReason')}>
+                {detail.reason || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('aftersale.labelAuditor')}>
+                {detail.auditUserName || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('aftersale.labelAuditTime')}>
                 {formatDateTime(detail.auditTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="退款完成">
+              <Descriptions.Item label={t('aftersale.labelRefundTime')}>
                 {formatDateTime(detail.refundTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="问题描述" span={2}>
+              <Descriptions.Item label={t('aftersale.labelDescription')} span={2}>
                 {detail.description || '-'}
               </Descriptions.Item>
               {(detail.images ?? '').trim() !== '' && (
-                <Descriptions.Item label="凭证图片" span={2}>
+                <Descriptions.Item label={t('aftersale.labelImages')} span={2}>
                   <Image.PreviewGroup>
                     <Space wrap>
                       {(detail.images ?? '')
@@ -330,13 +341,13 @@ export default function AfterSalePage() {
                   </Image.PreviewGroup>
                 </Descriptions.Item>
               )}
-              <Descriptions.Item label="审核意见" span={2}>
+              <Descriptions.Item label={t('aftersale.labelAuditRemark')} span={2}>
                 {detail.auditRemark || '-'}
               </Descriptions.Item>
             </Descriptions>
 
             <Typography.Title level={5} style={{ marginTop: 16 }}>
-              退换明细
+              {t('aftersale.items')}
             </Typography.Title>
             <Table<AfterSaleLineView>
               rowKey="id"
@@ -351,14 +362,14 @@ export default function AfterSalePage() {
                 style={{ marginTop: 16 }}
                 rows={2}
                 maxLength={255}
-                placeholder="审核意见（驳回时建议填写）"
+                placeholder={t('aftersale.auditPlaceholder')}
                 value={auditRemark}
                 onChange={(event) => setAuditRemark(event.target.value)}
               />
             )}
           </>
         ) : (
-          <Typography.Text type="secondary">暂无数据</Typography.Text>
+          <Typography.Text type="secondary">{t('common.noData')}</Typography.Text>
         )}
       </Modal>
     </Card>

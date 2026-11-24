@@ -1,0 +1,46 @@
+// 商城类目页。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const categoryMessages = defineMessages(
+  {
+    'category.title': '商城类目',
+    'category.searchPlaceholder': '类目名称',
+    'category.createRoot': '新建顶级类目',
+    'category.colName': '类目名称',
+    'category.colLevel': '层级',
+    'category.addChild': '新增子级',
+    'category.deleteTitle': '删除类目',
+    'category.deleteDesc': '有子类目或仍在用的商品时会被拒绝',
+    'category.created': '类目已创建',
+    'category.updated': '类目已更新',
+    'category.deleted': '类目已删除',
+    'category.createTitle': '新建类目',
+    'category.editTitle': '编辑类目',
+    'category.parentLabel': '上级类目',
+    'category.parentNone': '无（顶级类目）',
+    'category.nameLabel': '类目名称',
+    'category.nameRequired': '请填写类目名称',
+    'category.namePlaceholder': '如：数码 / 耳机',
+  },
+  {
+    'category.title': 'Mall categories',
+    'category.searchPlaceholder': 'Category name',
+    'category.createRoot': 'New top-level category',
+    'category.colName': 'Category name',
+    'category.colLevel': 'Level',
+    'category.addChild': 'Add sub-category',
+    'category.deleteTitle': 'Delete category',
+    'category.deleteDesc': 'Rejected while it has sub-categories or products still in use',
+    'category.created': 'Category created',
+    'category.updated': 'Category updated',
+    'category.deleted': 'Category deleted',
+    'category.createTitle': 'New category',
+    'category.editTitle': 'Edit category',
+    'category.parentLabel': 'Parent category',
+    'category.parentNone': 'None (top level)',
+    'category.nameLabel': 'Category name',
+    'category.nameRequired': 'Please enter the category name',
+    'category.namePlaceholder': 'e.g. Electronics / Headphones',
+  },
+);

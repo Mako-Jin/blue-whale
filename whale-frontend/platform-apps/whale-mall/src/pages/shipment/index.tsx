@@ -32,13 +32,15 @@ import {
 } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
 import {
-  CARRIER_LABEL,
   SHIPMENT_STATUS_COLOR,
-  SHIPMENT_STATUS_LABEL,
-  SHIPMENT_STATUS_OPTIONS,
+  carrierLabel,
   formatDateTime,
   formatSpec,
+  shipmentStatusLabel,
+  shipmentStatusOptions,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
@@ -50,10 +52,11 @@ const PAGE_SIZE = 10;
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 export default function ShipmentPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [rows, setRows] = useState<ShipmentView[]>([]);
   const [total, setTotal] = useState(0);
@@ -109,7 +112,7 @@ export default function ShipmentPage() {
     setBusy(true);
     try {
       await deliverShipment(row.id);
-      message.success('已标记签收；若订单全部发满，订单将自动完成');
+      message.success(t('shipment.delivered'));
       await load(current);
       if (detail?.id === row.id) {
         setDetail(await getShipment(row.id));
@@ -129,7 +132,7 @@ export default function ShipmentPage() {
     setBusy(true);
     try {
       await cancelShipment(cancelTarget.id, cancelReason.trim() || undefined);
-      message.success('已作废，已发数量与预占库存已释放');
+      message.success(t('shipment.voided'));
       setCancelTarget(null);
       setCancelReason('');
       setDetail(null);
@@ -143,7 +146,7 @@ export default function ShipmentPage() {
 
   const columns: TableProps<ShipmentView>['columns'] = [
     {
-      title: '发货单号',
+      title: t('shipment.colNo'),
       dataIndex: 'shipmentNo',
       width: 190,
       render: (value: string, row) => (
@@ -158,7 +161,7 @@ export default function ShipmentPage() {
       ),
     },
     {
-      title: '订单号',
+      title: t('shipment.colOrderNo'),
       dataIndex: 'orderNo',
       width: 180,
       render: (value: string, row) => (
@@ -173,44 +176,45 @@ export default function ShipmentPage() {
       ),
     },
     {
-      title: '承运商',
+      title: t('shipment.colCarrier'),
       dataIndex: 'carrierName',
       width: 130,
-      render: (value: string, row) => value || CARRIER_LABEL[row.carrierCode] || row.carrierCode,
+      render: (value: string, row) => value || carrierLabel(row.carrierCode) || row.carrierCode,
     },
-    { title: '运单号', dataIndex: 'trackingNo', width: 180 },
+    { title: t('shipment.colTrackingNo'), dataIndex: 'trackingNo', width: 180 },
     {
-      title: '件数',
+      title: t('common.itemCount'),
       dataIndex: 'totalQuantity',
       width: 90,
-      render: (value: number, row) => `${value} 件 / ${row.itemCount} 行`,
+      render: (value: number, row) =>
+        t('format.piecesAndLines', { count: value, lines: row.itemCount }),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={SHIPMENT_STATUS_COLOR[value]}>{SHIPMENT_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={SHIPMENT_STATUS_COLOR[value]}>{shipmentStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '发货时间',
+      title: t('shipment.colShipTime'),
       dataIndex: 'shippedTime',
       width: 170,
       render: (value?: string) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 160,
       render: (_, row) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => void openDetail(row)}>
-            详情
+            {t('common.details')}
           </Button>
           {canManage && row.status === 'SHIPPED' ? (
-            <Popconfirm title="确认已签收？" onConfirm={() => void runDeliver(row)}>
+            <Popconfirm title={t('shipment.confirmSign')} onConfirm={() => void runDeliver(row)}>
               <Button type="link" size="small">
-                签收
+                {t('shipment.sign')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -224,7 +228,7 @@ export default function ShipmentPage() {
                 setCancelReason('');
               }}
             >
-              作废
+              {t('shipment.void')}
             </Button>
           ) : null}
         </Space>
@@ -234,13 +238,13 @@ export default function ShipmentPage() {
 
   return (
     <Card
-      title="发货管理"
+      title={t('shipment.title')}
       extra={
         <Space wrap>
           <Input.Search
             allowClear
             style={{ width: 260 }}
-            placeholder="发货单号 / 订单号 / 运单号"
+            placeholder={t('shipment.searchPlaceholder')}
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
             onSearch={() => void load(1)}
@@ -248,12 +252,12 @@ export default function ShipmentPage() {
           <Select
             allowClear
             style={{ width: 140 }}
-            placeholder="状态"
+            placeholder={t('common.statusPlaceholder')}
             value={status}
-            options={SHIPMENT_STATUS_OPTIONS}
+            options={shipmentStatusOptions()}
             onChange={(value?: string) => setStatus(value)}
           />
-          <Button onClick={() => void load(current)}>刷新</Button>
+          <Button onClick={() => void load(current)}>{t('common.refresh')}</Button>
         </Space>
       }
     >
@@ -261,7 +265,7 @@ export default function ShipmentPage() {
         type="info"
         showIcon
         style={{ marginBottom: 12 }}
-        message="发货由订单详情页发起（一个订单可拆成多个包裹）；这里负责跟踪、手工签收与作废。"
+        message={t('shipment.notice')}
       />
       <Table<ShipmentView>
         rowKey="id"
@@ -269,7 +273,7 @@ export default function ShipmentPage() {
         loading={loading}
         columns={columns}
         dataSource={rows}
-        locale={{ emptyText: <Empty description="还没有发货单" /> }}
+        locale={{ emptyText: <Empty description={t('shipment.empty')} /> }}
         pagination={{
           current,
           pageSize: PAGE_SIZE,
@@ -280,7 +284,11 @@ export default function ShipmentPage() {
       />
 
       <Drawer
-        title={detail ? `发货单 ${detail.shipmentNo}` : '发货单详情'}
+        title={
+          detail
+            ? t('shipment.detailTitleWithNo', { shipmentNo: detail.shipmentNo })
+            : t('shipment.detailTitle')
+        }
         width={720}
         open={detail !== null}
         onClose={() => setDetail(null)}
@@ -288,35 +296,43 @@ export default function ShipmentPage() {
         {detail ? (
           <>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('shipment.labelStatus')}>
                 <Tag color={SHIPMENT_STATUS_COLOR[detail.status]}>
-                  {SHIPMENT_STATUS_LABEL[detail.status] ?? detail.status}
+                  {shipmentStatusLabel(detail.status)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="订单号">{detail.orderNo}</Descriptions.Item>
-              <Descriptions.Item label="承运商">{detail.carrierName}</Descriptions.Item>
-              <Descriptions.Item label="运单号">{detail.trackingNo}</Descriptions.Item>
-              <Descriptions.Item label="发货时间">
+              <Descriptions.Item label={t('shipment.labelOrderNo')}>
+                {detail.orderNo}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('shipment.labelCarrier')}>
+                {detail.carrierName}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('shipment.labelTrackingNo')}>
+                {detail.trackingNo}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('shipment.labelShipTime')}>
                 {formatDateTime(detail.shippedTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="签收时间">
+              <Descriptions.Item label={t('shipment.labelDeliverTime')}>
                 {formatDateTime(detail.deliveredTime)}
               </Descriptions.Item>
               {detail.cancelTime ? (
-                <Descriptions.Item label="作废时间">
+                <Descriptions.Item label={t('shipment.labelCancelTime')}>
                   {formatDateTime(detail.cancelTime)}
                 </Descriptions.Item>
               ) : null}
               {detail.cancelReason ? (
-                <Descriptions.Item label="作废原因">{detail.cancelReason}</Descriptions.Item>
+                <Descriptions.Item label={t('shipment.labelCancelReason')}>
+                  {detail.cancelReason}
+                </Descriptions.Item>
               ) : null}
-              <Descriptions.Item label="备注" span={2}>
+              <Descriptions.Item label={t('common.remark')} span={2}>
                 {detail.remark || '-'}
               </Descriptions.Item>
             </Descriptions>
 
             <Typography.Title level={5} style={{ marginTop: 20 }}>
-              发货明细
+              {t('shipment.items')}
             </Typography.Title>
             <Table
               rowKey={(row) => String(row.orderItemId)}
@@ -324,23 +340,23 @@ export default function ShipmentPage() {
               pagination={false}
               dataSource={detail.items ?? []}
               columns={[
-                { title: '商品', dataIndex: 'spuName' },
-                { title: 'SKU', dataIndex: 'skuCode', width: 160 },
+                { title: t('common.product'), dataIndex: 'spuName' },
+                { title: t('common.sku'), dataIndex: 'skuCode', width: 160 },
                 {
-                  title: '规格',
+                  title: t('common.spec'),
                   dataIndex: 'specJson',
                   width: 140,
                   render: (value?: string) => formatSpec(value),
                 },
-                { title: '本单发货', dataIndex: 'quantity', width: 100 },
+                { title: t('shipment.colShipQty'), dataIndex: 'quantity', width: 100 },
               ]}
             />
 
             {canManage && detail.status === 'SHIPPED' ? (
               <Space style={{ marginTop: 20 }}>
-                <Popconfirm title="确认已签收？" onConfirm={() => void runDeliver(detail)}>
+                <Popconfirm title={t('shipment.confirmSign')} onConfirm={() => void runDeliver(detail)}>
                   <Button type="primary" loading={busy}>
-                    标记签收
+                    {t('shipment.markSigned')}
                   </Button>
                 </Popconfirm>
                 <Button
@@ -350,7 +366,7 @@ export default function ShipmentPage() {
                     setCancelReason('');
                   }}
                 >
-                  作废发货单
+                  {t('shipment.voidShipment')}
                 </Button>
               </Space>
             ) : null}
@@ -359,20 +375,17 @@ export default function ShipmentPage() {
       </Drawer>
 
       <Modal
-        title="作废发货单"
+        title={t('shipment.voidTitle')}
         open={cancelTarget !== null}
         confirmLoading={busy}
         onCancel={() => setCancelTarget(null)}
         onOk={runCancel}
       >
-        <Typography.Paragraph type="secondary">
-          作废会释放这一单占用的已发数量与预占库存，货可以重新发。已签收的发货单不能作废——
-          货已经在买家手里，该走售后。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('shipment.voidHint')}</Typography.Paragraph>
         <Input.TextArea
           rows={2}
           maxLength={255}
-          placeholder="作废原因（可选）"
+          placeholder={t('shipment.voidReasonPlaceholder')}
           value={cancelReason}
           onChange={(event) => setCancelReason(event.target.value)}
         />

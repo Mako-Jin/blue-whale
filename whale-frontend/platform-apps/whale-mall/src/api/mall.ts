@@ -4,6 +4,7 @@
 // 价格字段后端为 BigDecimal，JSON 序列化为数字；统一用 Money 类型（number）承载，
 // 展示前经 utils/dict.ts 的 formatMoney 处理，避免页面各自 toFixed。
 
+import { tt } from '../i18n/t';
 import { http, type PageResult, request } from './client';
 
 /** 金额（后端 BigDecimal，序列化为 number） */
@@ -582,7 +583,7 @@ export function uploadAfterSaleImage(file: File): Promise<string> {
   formData.append('file', file);
   return http.upload<MallUploadedFile>('/file/v1/upload', formData).then((result) => {
     if (!result?.id) {
-      throw new Error('上传成功但未返回文件标识');
+      throw new Error(tt('runtime.uploadNoFileId'));
     }
     return `/file/v1/${result.id}/download`;
   });

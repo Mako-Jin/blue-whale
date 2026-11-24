@@ -29,18 +29,14 @@ import {
 import { hasPermission } from '../../utils/permission';
 import {
   ENABLE_STATUS_COLOR,
-  ENABLE_STATUS_LABEL,
-  FREIGHT_CHARGE_TYPE_LABEL,
+  enableStatusLabel,
   formatDateTime,
   formatMoney,
+  freightChargeTypeLabel,
+  freightChargeTypeOptions,
 } from '../../utils/dict';
-
-/** 计费方式下拉选项 */
-const CHARGE_TYPE_OPTIONS = [
-  { value: 'FREE', label: FREIGHT_CHARGE_TYPE_LABEL.FREE },
-  { value: 'FIXED', label: FREIGHT_CHARGE_TYPE_LABEL.FIXED },
-  { value: 'THRESHOLD', label: FREIGHT_CHARGE_TYPE_LABEL.THRESHOLD },
-];
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /**
  * 读取错误文案。
@@ -49,10 +45,11 @@ const CHARGE_TYPE_OPTIONS = [
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 export default function FreightTemplatePage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<FreightTemplateView[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -127,10 +124,10 @@ export default function FreightTemplatePage() {
     try {
       if (editing) {
         await updateFreightTemplate(editing.id, values);
-        message.success('运费模板已更新');
+        message.success(t('freight.updated'));
       } else {
         await createFreightTemplate(values);
-        message.success('运费模板已创建');
+        message.success(t('freight.created'));
       }
       setModalOpen(false);
       await load();
@@ -146,7 +143,7 @@ export default function FreightTemplatePage() {
     const target = row.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
     try {
       await changeFreightTemplateStatus(row.id, target);
-      message.success(target === 'ACTIVE' ? '已启用' : '已停用');
+      message.success(target === 'ACTIVE' ? t('freight.enabled') : t('freight.disabled'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -154,52 +151,54 @@ export default function FreightTemplatePage() {
   };
 
   const columns: TableProps<FreightTemplateView>['columns'] = [
-    { title: '模板名称', dataIndex: 'templateName' },
+    { title: t('freight.colName'), dataIndex: 'templateName' },
     {
-      title: '计费方式',
+      title: t('freight.colChargeType'),
       dataIndex: 'chargeType',
       width: 130,
-      render: (value: string) => FREIGHT_CHARGE_TYPE_LABEL[value] ?? value,
+      render: (value: string) => freightChargeTypeLabel(value),
     },
     {
-      title: '运费金额',
+      title: t('freight.colAmount'),
       dataIndex: 'baseAmount',
       width: 120,
       render: (value: number | undefined, row) =>
         row.chargeType === 'FREE' ? '—' : formatMoney(value ?? 0),
     },
     {
-      title: '包邮门槛',
+      title: t('freight.colThreshold'),
       dataIndex: 'freeThreshold',
       width: 130,
       render: (value: number | undefined, row) =>
-        row.chargeType === 'THRESHOLD' && value !== undefined ? `满 ${formatMoney(value)}` : '—',
+        row.chargeType === 'THRESHOLD' && value !== undefined
+          ? t('format.threshold', { amount: formatMoney(value) })
+          : '—',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) => (
-        <Tag color={ENABLE_STATUS_COLOR[value]}>{ENABLE_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={ENABLE_STATUS_COLOR[value]}>{enableStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 150,
       render: (_, row) =>
         canManage ? (
           <Space size="small">
             <Button type="link" size="small" onClick={() => openEdit(row)}>
-              编辑
+              {t('common.edit')}
             </Button>
             <Button type="link" size="small" onClick={() => void toggleStatus(row)}>
-              {row.status === 'ACTIVE' ? '停用' : '启用'}
+              {row.status === 'ACTIVE' ? t('freight.disabled') : t('freight.enabled')}
             </Button>
           </Space>
         ) : null,
@@ -208,12 +207,12 @@ export default function FreightTemplatePage() {
 
   return (
     <Card
-      title="运费模板"
+      title={t('freight.title')}
       extra={
         <Space wrap>
           <Input.Search
             allowClear
-            placeholder="模板名称"
+            placeholder={t('freight.searchPlaceholder')}
             style={{ width: 180 }}
             onSearch={(value) => {
               setFilter((prev) => ({ ...prev, keyword: value }));
@@ -222,9 +221,9 @@ export default function FreightTemplatePage() {
           />
           <Select
             allowClear
-            placeholder="计费方式"
+            placeholder={t('freight.chargeTypePlaceholder')}
             style={{ width: 140 }}
-            options={CHARGE_TYPE_OPTIONS}
+            options={freightChargeTypeOptions()}
             onChange={(value?: string) => {
               setFilter((prev) => ({ ...prev, chargeType: value }));
               setPage((prev) => ({ ...prev, current: 1 }));
@@ -232,11 +231,11 @@ export default function FreightTemplatePage() {
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.statusPlaceholder')}
             style={{ width: 110 }}
             options={[
-              { value: 'ACTIVE', label: '启用' },
-              { value: 'DISABLED', label: '停用' },
+              { value: 'ACTIVE', label: t('freight.enabled') },
+              { value: 'DISABLED', label: t('freight.disabled') },
             ]}
             onChange={(value?: string) => {
               setFilter((prev) => ({ ...prev, status: value }));
@@ -245,7 +244,7 @@ export default function FreightTemplatePage() {
           />
           {canManage && (
             <Button type="primary" onClick={openCreate}>
-              新建模板
+              {t('freight.create')}
             </Button>
           )}
         </Space>
@@ -262,56 +261,54 @@ export default function FreightTemplatePage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (value) => `共 ${value} 条`,
+          showTotal: (value) => t('common.totalCount', { count: value }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
 
       <Modal
-        title={editing ? '编辑运费模板' : '新建运费模板'}
+        title={editing ? t('freight.editTitle') : t('freight.createTitle')}
         open={modalOpen}
         confirmLoading={saving}
         onCancel={() => setModalOpen(false)}
         onOk={submit}
         destroyOnClose
       >
-        <Typography.Paragraph type="secondary">
-          模板创建后在「商城渠道」里绑定。包邮门槛按商品总额（用券前）判定——用券后跌破门槛反而多付运费，是最容易被投诉的交互。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('freight.hint')}</Typography.Paragraph>
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
-            label="模板名称"
+            label={t('freight.nameLabel')}
             name="templateName"
-            rules={[{ required: true, message: '请填写模板名称' }]}
+            rules={[{ required: true, message: t('freight.nameRequired') }]}
           >
-            <Input maxLength={64} placeholder="如 零售满 99 包邮" />
+            <Input maxLength={64} placeholder={t('freight.namePlaceholder')} />
           </Form.Item>
           <Form.Item
-            label="计费方式"
+            label={t('freight.chargeTypeLabel')}
             name="chargeType"
-            rules={[{ required: true, message: '请选择计费方式' }]}
+            rules={[{ required: true, message: t('freight.chargeTypeRequired') }]}
           >
-            <Select options={CHARGE_TYPE_OPTIONS} />
+            <Select options={freightChargeTypeOptions()} />
           </Form.Item>
           {chargeType !== 'FREE' && (
             <Form.Item
-              label="运费金额（元）"
+              label={t('freight.amountLabel')}
               name="baseAmount"
-              rules={[{ required: true, message: '请填写运费金额' }]}
+              rules={[{ required: true, message: t('freight.amountRequired') }]}
             >
               <InputNumber min={0} precision={2} style={{ width: '100%' }} />
             </Form.Item>
           )}
           {chargeType === 'THRESHOLD' && (
             <Form.Item
-              label="包邮门槛（元）"
+              label={t('freight.thresholdLabel')}
               name="freeThreshold"
-              rules={[{ required: true, message: '请填写包邮门槛' }]}
+              rules={[{ required: true, message: t('freight.thresholdRequired') }]}
             >
               <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
             </Form.Item>
           )}
-          <Form.Item label="备注" name="remark">
+          <Form.Item label={t('common.remark')} name="remark">
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>

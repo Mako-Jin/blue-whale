@@ -60,6 +60,7 @@ MIGRATED = (
     "whale-video",
     "whale-workflow-designer",
     "whale-doc",
+    "whale-mall",
 )
 
 

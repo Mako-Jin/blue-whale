@@ -1,13 +1,18 @@
-// 商城子应用文案 / 字典 / 金额与时间格式化
+// 商城子应用字典 / 金额与时间格式化
 //
 // 枚举取值以 `/mall/v1/meta` 为准（后端 MallMode / SettlementType / PriceType 等），
-// 这里只做「中文文案 + 颜色」映射，不在前端重定义业务取值。
+// 这里只做「取值 → 词条键」映射与颜色映射。文案在渲染时现翻（tt() 现读语言），
+// 不存中文常量——模块级常量会把文案冻在首屏语言，切语言后表里还是旧语言。
 
-/** 渠道形态文案（决定这一单按哪种价目计价） */
-export const MODE_LABEL: Record<string, string> = {
-  RETAIL: '零售',
-  B2B: '经销订货',
-  WELFARE: '员工福利',
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
+import { tt } from '../i18n/t';
+import { dictionary, type MessageKey } from '../i18n/messages';
+
+/** 渠道形态（决定这一单按哪种价目计价） */
+const MODE_KEYS: Record<string, MessageKey> = {
+  RETAIL: 'enum.modeRetail',
+  B2B: 'enum.modeB2b',
+  WELFARE: 'enum.modeWelfare',
 };
 
 /** 渠道形态标签色 */
@@ -17,38 +22,31 @@ export const MODE_COLOR: Record<string, string> = {
   WELFARE: 'purple',
 };
 
-/** 结算方式文案 */
-export const SETTLEMENT_LABEL: Record<string, string> = {
-  ONLINE: '在线支付',
-  CREDIT: '账期挂账',
-  POINTS: '积分结算',
+/** 结算方式 */
+const SETTLEMENT_KEYS: Record<string, MessageKey> = {
+  ONLINE: 'enum.settlementOnline',
+  CREDIT: 'enum.settlementCredit',
+  POINTS: 'enum.settlementPoints',
 };
 
-/** 币种文案 */
-export const CURRENCY_LABEL: Record<string, string> = {
-  CASH: '人民币',
-  POINTS: '积分',
+/** 币种 */
+const CURRENCY_KEYS: Record<string, MessageKey> = {
+  CASH: 'enum.currencyCash',
+  POINTS: 'enum.currencyPoints',
 };
 
-/** 价目类型文案 */
-export const PRICE_TYPE_LABEL: Record<string, string> = {
-  RETAIL: '零售价',
-  B2B: '经销价',
-  POINTS: '积分价',
+/** 价目类型 */
+const PRICE_TYPE_KEYS: Record<string, MessageKey> = {
+  RETAIL: 'enum.priceRetail',
+  B2B: 'enum.priceB2b',
+  POINTS: 'enum.pricePoints',
 };
 
-/** 商品状态下拉选项 */
-export const SPU_STATUS_OPTIONS = [
-  { value: 'DRAFT', label: '草稿' },
-  { value: 'ON_SALE', label: '在售' },
-  { value: 'OFF_SALE', label: '已下架' },
-];
-
-/** 商品状态文案 */
-export const SPU_STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  ON_SALE: '在售',
-  OFF_SALE: '已下架',
+/** 商品状态 */
+const SPU_STATUS_KEYS: Record<string, MessageKey> = {
+  DRAFT: 'enum.spuDraft',
+  ON_SALE: 'enum.spuOnSale',
+  OFF_SALE: 'enum.spuOffSale',
 };
 
 /** 商品状态标签色 */
@@ -58,16 +56,10 @@ export const SPU_STATUS_COLOR: Record<string, string> = {
   OFF_SALE: 'orange',
 };
 
-/** 启用停用状态下拉选项（类目 / 渠道 / SKU 共用） */
-export const ENABLE_STATUS_OPTIONS = [
-  { value: 'ACTIVE', label: '启用' },
-  { value: 'DISABLED', label: '停用' },
-];
-
-/** 启用停用文案 */
-export const ENABLE_STATUS_LABEL: Record<string, string> = {
-  ACTIVE: '启用',
-  DISABLED: '停用',
+/** 启用停用（类目 / SKU / 券模板共用） */
+const ENABLE_STATUS_KEYS: Record<string, MessageKey> = {
+  ACTIVE: 'enum.enabled',
+  DISABLED: 'enum.disabled',
 };
 
 /** 启用停用标签色 */
@@ -76,26 +68,21 @@ export const ENABLE_STATUS_COLOR: Record<string, string> = {
   DISABLED: 'red',
 };
 
-/** 订单状态下拉选项 */
-export const ORDER_STATUS_OPTIONS = [
-  { value: 'PENDING_PAYMENT', label: '待支付' },
-  { value: 'PAID', label: '待发货' },
-  { value: 'SHIPPED', label: '已发货' },
-  { value: 'COMPLETED', label: '已完成' },
-  { value: 'CANCELLED', label: '已取消' },
-  { value: 'REFUNDING', label: '退款中' },
-  { value: 'REFUNDED', label: '已退款' },
-];
+/** 渠道启停：停用是「停业」，与商品的「已下架」不是一回事 */
+const CHANNEL_STATUS_KEYS: Record<string, MessageKey> = {
+  ACTIVE: 'enum.enabled',
+  DISABLED: 'enum.channelClosed',
+};
 
-/** 订单状态文案 */
-export const ORDER_STATUS_LABEL: Record<string, string> = {
-  PENDING_PAYMENT: '待支付',
-  PAID: '待发货',
-  SHIPPED: '已发货',
-  COMPLETED: '已完成',
-  CANCELLED: '已取消',
-  REFUNDING: '退款中',
-  REFUNDED: '已退款',
+/** 订单状态 */
+const ORDER_STATUS_KEYS: Record<string, MessageKey> = {
+  PENDING_PAYMENT: 'enum.orderPendingPayment',
+  PAID: 'enum.orderPaid',
+  SHIPPED: 'enum.orderShipped',
+  COMPLETED: 'enum.orderCompleted',
+  CANCELLED: 'enum.orderCancelled',
+  REFUNDING: 'enum.orderRefunding',
+  REFUNDED: 'enum.orderRefunded',
 };
 
 /** 订单状态标签色 */
@@ -109,34 +96,19 @@ export const ORDER_STATUS_COLOR: Record<string, string> = {
   REFUNDED: 'purple',
 };
 
-/** 售后类型下拉选项 */
-export const AFTER_SALE_TYPE_OPTIONS = [
-  { value: 'REFUND_ONLY', label: '仅退款' },
-  { value: 'RETURN_REFUND', label: '退货退款' },
-];
-
-/** 售后类型文案 */
-export const AFTER_SALE_TYPE_LABEL: Record<string, string> = {
-  REFUND_ONLY: '仅退款',
-  RETURN_REFUND: '退货退款',
+/** 售后类型 */
+const AFTER_SALE_TYPE_KEYS: Record<string, MessageKey> = {
+  REFUND_ONLY: 'enum.afterSaleRefundOnly',
+  RETURN_REFUND: 'enum.afterSaleReturnRefund',
 };
 
-/** 售后状态下拉选项 */
-export const AFTER_SALE_STATUS_OPTIONS = [
-  { value: 'CREATED', label: '待审核' },
-  { value: 'APPROVED', label: '退款中' },
-  { value: 'REFUNDED', label: '已退款' },
-  { value: 'REJECTED', label: '已驳回' },
-  { value: 'CANCELLED', label: '已撤销' },
-];
-
-/** 售后状态文案 */
-export const AFTER_SALE_STATUS_LABEL: Record<string, string> = {
-  CREATED: '待审核',
-  APPROVED: '退款中',
-  REFUNDED: '已退款',
-  REJECTED: '已驳回',
-  CANCELLED: '已撤销',
+/** 售后状态 */
+const AFTER_SALE_STATUS_KEYS: Record<string, MessageKey> = {
+  CREATED: 'enum.afterSaleCreated',
+  APPROVED: 'enum.afterSaleApproved',
+  REFUNDED: 'enum.afterSaleRefunded',
+  REJECTED: 'enum.afterSaleRejected',
+  CANCELLED: 'enum.afterSaleCancelled',
 };
 
 /** 售后状态标签色 */
@@ -148,15 +120,248 @@ export const AFTER_SALE_STATUS_COLOR: Record<string, string> = {
   CANCELLED: 'default',
 };
 
-/** 售后原因下拉选项（申请时选择） */
-export const AFTER_SALE_REASON_OPTIONS = [
-  { value: '质量问题', label: '质量问题' },
-  { value: '发错货', label: '发错货' },
-  { value: '少件/漏发', label: '少件/漏发' },
-  { value: '商品与描述不符', label: '商品与描述不符' },
-  { value: '不想要了', label: '不想要了' },
-  { value: '其他', label: '其他' },
-];
+/**
+ * 售后原因。
+ *
+ * <p>后端 `reason` 是自由文本，落库的就是提交上来的那串字，所以取值直接用中文原文，
+ * 从中文词典里取而不是再抄一份——抄一份就会出现「选项被翻了、落库还是旧文案」。</p>
+ */
+const AFTER_SALE_REASON_KEYS = [
+  'enum.reasonQuality',
+  'enum.reasonWrongItem',
+  'enum.reasonMissing',
+  'enum.reasonNotAsDescribed',
+  'enum.reasonNoLongerWanted',
+  'enum.reasonOther',
+] as const satisfies readonly MessageKey[];
+
+/** 售后原因默认值（申请弹窗预填） */
+export const DEFAULT_AFTER_SALE_REASON = dictionary['zh-CN']['enum.reasonQuality'];
+
+/** 承运商（与后端 CarrierType 对齐） */
+const CARRIER_KEYS: Record<string, MessageKey> = {
+  SF: 'enum.carrierSf',
+  YTO: 'enum.carrierYto',
+  ZTO: 'enum.carrierZto',
+  STO: 'enum.carrierSto',
+  YD: 'enum.carrierYd',
+  JD: 'enum.carrierJd',
+  EMS: 'enum.carrierEms',
+  DBL: 'enum.carrierDbl',
+  SELF: 'enum.carrierSelf',
+  OTHER: 'enum.carrierOther',
+};
+
+/** 发货单状态 */
+const SHIPMENT_STATUS_KEYS: Record<string, MessageKey> = {
+  SHIPPED: 'enum.shipmentShipped',
+  DELIVERED: 'enum.shipmentDelivered',
+  CANCELLED: 'enum.shipmentCancelled',
+};
+
+/** 发货单状态标签色 */
+export const SHIPMENT_STATUS_COLOR: Record<string, string> = {
+  SHIPPED: 'blue',
+  DELIVERED: 'green',
+  CANCELLED: 'default',
+};
+
+/** 运费计费方式 */
+const FREIGHT_CHARGE_TYPE_KEYS: Record<string, MessageKey> = {
+  FREE: 'enum.chargeFree',
+  FIXED: 'enum.chargeFixed',
+  THRESHOLD: 'enum.chargeThreshold',
+};
+
+/** 优惠券类型 */
+const COUPON_TYPE_KEYS: Record<string, MessageKey> = {
+  FULL_REDUCTION: 'enum.couponFullReduction',
+  DISCOUNT: 'enum.couponDiscount',
+};
+
+/** 用户券状态 */
+const COUPON_USER_STATUS_KEYS: Record<string, MessageKey> = {
+  UNUSED: 'enum.couponUnused',
+  USED: 'enum.couponUsed',
+  EXPIRED: 'enum.couponExpired',
+};
+
+/** 用户券状态配色 */
+export const COUPON_USER_STATUS_COLOR: Record<string, string> = {
+  UNUSED: 'green',
+  USED: 'default',
+  EXPIRED: 'red',
+};
+
+/**
+ * 按键取词条，取不到时原样返回后端取值（别把未知枚举吞成空白）。
+ *
+ * @param keys 取值 → 词条键
+ * @param value 后端取值
+ * @returns 文案
+ */
+function labelOf(keys: Record<string, MessageKey>, value?: string | null): string {
+  if (!value) {
+    return '';
+  }
+  const key = keys[value];
+  return key ? tt(key) : value;
+}
+
+/** 渠道形态文案 */
+export function modeLabel(value?: string | null): string {
+  return labelOf(MODE_KEYS, value);
+}
+
+/** 结算方式文案 */
+export function settlementLabel(value?: string | null): string {
+  return labelOf(SETTLEMENT_KEYS, value);
+}
+
+/** 币种文案 */
+export function currencyLabel(value?: string | null): string {
+  return labelOf(CURRENCY_KEYS, value);
+}
+
+/** 价目类型文案 */
+export function priceTypeLabel(value?: string | null): string {
+  return labelOf(PRICE_TYPE_KEYS, value);
+}
+
+/** 商品状态文案 */
+export function spuStatusLabel(value?: string | null): string {
+  return labelOf(SPU_STATUS_KEYS, value);
+}
+
+/** 启用停用文案 */
+export function enableStatusLabel(value?: string | null): string {
+  return labelOf(ENABLE_STATUS_KEYS, value);
+}
+
+/** 渠道启停文案 */
+export function channelStatusLabel(value?: string | null): string {
+  return labelOf(CHANNEL_STATUS_KEYS, value);
+}
+
+/** 订单状态文案 */
+export function orderStatusLabel(value?: string | null): string {
+  return labelOf(ORDER_STATUS_KEYS, value);
+}
+
+/** 售后类型文案 */
+export function afterSaleTypeLabel(value?: string | null): string {
+  return labelOf(AFTER_SALE_TYPE_KEYS, value);
+}
+
+/** 售后状态文案 */
+export function afterSaleStatusLabel(value?: string | null): string {
+  return labelOf(AFTER_SALE_STATUS_KEYS, value);
+}
+
+/** 承运商文案 */
+export function carrierLabel(value?: string | null): string {
+  return labelOf(CARRIER_KEYS, value);
+}
+
+/** 发货单状态文案 */
+export function shipmentStatusLabel(value?: string | null): string {
+  return labelOf(SHIPMENT_STATUS_KEYS, value);
+}
+
+/** 运费计费方式文案 */
+export function freightChargeTypeLabel(value?: string | null): string {
+  return labelOf(FREIGHT_CHARGE_TYPE_KEYS, value);
+}
+
+/** 优惠券类型文案 */
+export function couponTypeLabel(value?: string | null): string {
+  return labelOf(COUPON_TYPE_KEYS, value);
+}
+
+/** 用户券状态文案 */
+export function couponUserStatusLabel(value?: string | null): string {
+  return labelOf(COUPON_USER_STATUS_KEYS, value);
+}
+
+/**
+ * 下拉选项：只存取值与词条键的映射，调用时现翻。
+ *
+ * @param keys 取值 → 词条键
+ * @returns 下拉项
+ */
+function optionsOf(keys: Record<string, MessageKey>): { value: string; label: string }[] {
+  return Object.keys(keys).map((value) => ({ value, label: tt(keys[value]) }));
+}
+
+/** 商品状态下拉项 */
+export function spuStatusOptions(): { value: string; label: string }[] {
+  return optionsOf(SPU_STATUS_KEYS);
+}
+
+/** 渠道形态下拉项 */
+export function modeOptions(): { value: string; label: string }[] {
+  return optionsOf(MODE_KEYS);
+}
+
+/** 结算方式下拉项 */
+export function settlementOptions(): { value: string; label: string }[] {
+  return optionsOf(SETTLEMENT_KEYS);
+}
+
+/** 启用停用下拉项 */
+export function enableStatusOptions(): { value: string; label: string }[] {
+  return optionsOf(ENABLE_STATUS_KEYS);
+}
+
+/** 渠道启停下拉项 */
+export function channelStatusOptions(): { value: string; label: string }[] {
+  return optionsOf(CHANNEL_STATUS_KEYS);
+}
+
+/** 订单状态下拉项 */
+export function orderStatusOptions(): { value: string; label: string }[] {
+  return optionsOf(ORDER_STATUS_KEYS);
+}
+
+/** 售后类型下拉项 */
+export function afterSaleTypeOptions(): { value: string; label: string }[] {
+  return optionsOf(AFTER_SALE_TYPE_KEYS);
+}
+
+/** 售后状态下拉项 */
+export function afterSaleStatusOptions(): { value: string; label: string }[] {
+  return optionsOf(AFTER_SALE_STATUS_KEYS);
+}
+
+/** 售后原因下拉项（value 即落库文案） */
+export function afterSaleReasonOptions(): { value: string; label: string }[] {
+  return AFTER_SALE_REASON_KEYS.map((key) => ({ value: dictionary['zh-CN'][key], label: tt(key) }));
+}
+
+/** 承运商下拉项 */
+export function carrierOptions(): { value: string; label: string }[] {
+  return optionsOf(CARRIER_KEYS);
+}
+
+/** 发货单状态下拉项 */
+export function shipmentStatusOptions(): { value: string; label: string }[] {
+  return optionsOf(SHIPMENT_STATUS_KEYS);
+}
+
+/** 运费计费方式下拉项 */
+export function freightChargeTypeOptions(): { value: string; label: string }[] {
+  return optionsOf(FREIGHT_CHARGE_TYPE_KEYS);
+}
+
+/** 优惠券类型下拉项 */
+export function couponTypeOptions(): { value: string; label: string }[] {
+  return optionsOf(COUPON_TYPE_KEYS);
+}
+
+/** 用户券状态下拉项 */
+export function couponUserStatusOptions(): { value: string; label: string }[] {
+  return optionsOf(COUPON_USER_STATUS_KEYS);
+}
 
 /**
  * 金额格式化：按币种决定符号与小数位。
@@ -173,7 +378,7 @@ export function formatMoney(amount?: number | null, currencyType = 'CASH'): stri
     return '-';
   }
   if (currencyType === 'POINTS') {
-    return `${Math.round(Number(amount))} 积分`;
+    return tt('format.pointsAmount', { amount: Math.round(Number(amount)) });
   }
   return `¥${Number(amount).toFixed(2)}`;
 }
@@ -203,44 +408,11 @@ export function formatSpec(specJson?: string | null): string {
   }
 }
 
-/** 运费计费方式 */
-export const FREIGHT_CHARGE_TYPE_LABEL: Record<string, string> = {
-  FREE: '全免运费',
-  FIXED: '固定运费',
-  THRESHOLD: '满额包邮',
-};
-
-/** 优惠券类型 */
-export const COUPON_TYPE_LABEL: Record<string, string> = {
-  FULL_REDUCTION: '满减券',
-  DISCOUNT: '折扣券',
-};
-
-/** 券模板状态 */
-export const COUPON_STATUS_LABEL: Record<string, string> = {
-  ACTIVE: '启用',
-  DISABLED: '停用',
-};
-
-/** 用户券状态 */
-export const COUPON_USER_STATUS_LABEL: Record<string, string> = {
-  UNUSED: '未使用',
-  USED: '已使用',
-  EXPIRED: '已过期',
-};
-
-/** 用户券状态配色 */
-export const COUPON_USER_STATUS_COLOR: Record<string, string> = {
-  UNUSED: 'green',
-  USED: 'default',
-  EXPIRED: 'red',
-};
-
 /**
  * 券面额的展示文案。
  *
  * <p>折扣率在库里存的是 0.85 这种小数，直接展示给买家会得到一个看不懂的数字，
- * 统一折算成「8.5 折」。</p>
+ * 中文统一折算成「8.5 折」，英文用百分比表达（85% of list price）。</p>
  */
 export function formatCouponValue(coupon: {
   couponType: string;
@@ -251,52 +423,22 @@ export function formatCouponValue(coupon: {
 }): string {
   if (coupon.couponType === 'DISCOUNT') {
     const rate = coupon.discountRate ?? 1;
-    const discount = `${(rate * 10).toFixed(1).replace(/\.0$/, '')} 折`;
+    // 中文说「8.5 折」，英文说「85% of list price」：同一个折扣率两种数量级，
+    // 换算放在这里按当前语言做，词条只做拼接
+    const value =
+      detectLanguage() === 'zh-CN'
+        ? (rate * 10).toFixed(1).replace(/\.0$/, '')
+        : `${Math.round(rate * 100)}%`;
+    const discount = tt('format.discount', { value });
     return coupon.maxDiscountAmount
-      ? `${discount}（最高减 ${formatMoney(coupon.maxDiscountAmount, coupon.currencyType)}）`
+      ? tt('format.discountWithCap', {
+          discount,
+          max: formatMoney(coupon.maxDiscountAmount, coupon.currencyType),
+        })
       : discount;
   }
   return formatMoney(coupon.faceAmount ?? 0, coupon.currencyType);
 }
-
-/** 承运商下拉项（与后端 CarrierType 对齐） */
-export const CARRIER_OPTIONS = [
-  { value: 'SF', label: '顺丰速运' },
-  { value: 'YTO', label: '圆通速递' },
-  { value: 'ZTO', label: '中通快递' },
-  { value: 'STO', label: '申通快递' },
-  { value: 'YD', label: '韵达速递' },
-  { value: 'JD', label: '京东物流' },
-  { value: 'EMS', label: '中国邮政EMS' },
-  { value: 'DBL', label: '德邦快递' },
-  { value: 'SELF', label: '商家自送' },
-  { value: 'OTHER', label: '其它' },
-];
-
-/** 承运商编码 → 名称 */
-export const CARRIER_LABEL: Record<string, string> = CARRIER_OPTIONS.reduce(
-  (acc, item) => ({ ...acc, [item.value]: item.label }),
-  {} as Record<string, string>,
-);
-
-/** 发货单状态 → 名称 */
-export const SHIPMENT_STATUS_LABEL: Record<string, string> = {
-  SHIPPED: '已发货',
-  DELIVERED: '已签收',
-  CANCELLED: '已作废',
-};
-
-/** 发货单状态 → 标签色 */
-export const SHIPMENT_STATUS_COLOR: Record<string, string> = {
-  SHIPPED: 'blue',
-  DELIVERED: 'green',
-  CANCELLED: 'default',
-};
-
-/** 发货单状态下拉项 */
-export const SHIPMENT_STATUS_OPTIONS = Object.entries(SHIPMENT_STATUS_LABEL).map(
-  ([value, label]) => ({ value, label }),
-);
 
 /**
  * 拆包进度文案。
@@ -311,14 +453,11 @@ export const SHIPMENT_STATUS_OPTIONS = Object.entries(SHIPMENT_STATUS_LABEL).map
 export function formatShipProgress(shipped?: number, total?: number): string {
   const shippedCount = shipped ?? 0;
   const totalCount = total ?? 0;
-  if (totalCount <= 0) {
-    return '未发货';
-  }
-  if (shippedCount <= 0) {
-    return '未发货';
+  if (totalCount <= 0 || shippedCount <= 0) {
+    return tt('format.notShipped');
   }
   if (shippedCount >= totalCount) {
-    return `已发完 ${shippedCount}/${totalCount}`;
+    return tt('format.shipAll', { shipped: shippedCount, total: totalCount });
   }
-  return `部分发货 ${shippedCount}/${totalCount}`;
+  return tt('format.shipPartial', { shipped: shippedCount, total: totalCount });
 }

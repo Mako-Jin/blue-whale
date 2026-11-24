@@ -19,7 +19,14 @@ import {
 import type { TableProps } from 'antd';
 import { adjustStock, pageStocks, type StockView } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
-import { SPU_STATUS_COLOR, SPU_STATUS_LABEL, formatDateTime, formatSpec } from '../../utils/dict';
+import {
+  SPU_STATUS_COLOR,
+  formatDateTime,
+  formatSpec,
+  spuStatusLabel,
+} from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 调整表单值 */
 interface AdjustFormValues {
@@ -34,10 +41,11 @@ interface AdjustFormValues {
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 export default function StockPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<StockView[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -86,7 +94,7 @@ export default function StockPage() {
     setSaving(true);
     try {
       const available = await adjustStock(target.skuId, values.delta, values.remark);
-      message.success(`调整成功，当前可售 ${available}`);
+      message.success(t('stock.adjusted', { available }));
       setTarget(null);
       await load();
     } catch (error) {
@@ -97,44 +105,44 @@ export default function StockPage() {
   };
 
   const columns: TableProps<StockView>['columns'] = [
-    { title: 'SKU 编码', dataIndex: 'skuCode', width: 180 },
-    { title: '商品', dataIndex: 'spuName' },
+    { title: t('stock.colSkuCode'), dataIndex: 'skuCode', width: 180 },
+    { title: t('stock.colProduct'), dataIndex: 'spuName' },
     {
-      title: '规格',
+      title: t('stock.colSpec'),
       dataIndex: 'specJson',
       width: 180,
       render: (value?: string) => formatSpec(value),
     },
     {
-      title: '商品状态',
+      title: t('stock.colSpuStatus'),
       dataIndex: 'spuStatus',
       width: 110,
       render: (value?: string) =>
-        value ? <Tag color={SPU_STATUS_COLOR[value]}>{SPU_STATUS_LABEL[value] ?? value}</Tag> : '-',
+        value ? <Tag color={SPU_STATUS_COLOR[value]}>{spuStatusLabel(value)}</Tag> : '-',
     },
     {
-      title: '可售',
+      title: t('stock.colAvailable'),
       dataIndex: 'availableQty',
       width: 100,
       render: (value: number) => (
         <Typography.Text type={value > 0 ? undefined : 'danger'}>{value}</Typography.Text>
       ),
     },
-    { title: '已卖未发', dataIndex: 'reservedQty', width: 110 },
-    { title: '总库存', dataIndex: 'totalQty', width: 100 },
+    { title: t('stock.colReserved'), dataIndex: 'reservedQty', width: 110 },
+    { title: t('stock.colTotal'), dataIndex: 'totalQty', width: 100 },
     {
-      title: '更新时间',
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       width: 170,
       render: (value?: string) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 100,
       render: (_, row) =>
         canManage ? (
           <Button type="link" size="small" onClick={() => openAdjust(row)}>
-            调整
+            {t('stock.adjust')}
           </Button>
         ) : null,
     },
@@ -142,19 +150,19 @@ export default function StockPage() {
 
   return (
     <Card
-      title="商城库存"
+      title={t('stock.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="SKU 编码 / 商品名称"
+            placeholder={t('stock.searchPlaceholder')}
             style={{ width: 240 }}
             onSearch={(value) => {
               setKeyword(value);
               setPage((prev) => ({ ...prev, current: 1 }));
             }}
           />
-          <Button onClick={() => void load()}>刷新</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </Space>
       }
     >
@@ -169,13 +177,15 @@ export default function StockPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (value) => `共 ${value} 条`,
+          showTotal: (value) => t('common.totalCount', { count: value }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
 
       <Modal
-        title={target ? `调整库存 · ${target.skuCode}` : '调整库存'}
+        title={
+          target ? t('stock.adjustTitleWithSku', { sku: target.skuCode }) : t('stock.adjustTitle')
+        }
         open={target !== null}
         confirmLoading={saving}
         onCancel={() => setTarget(null)}
@@ -183,15 +193,21 @@ export default function StockPage() {
         destroyOnClose
       >
         <Typography.Paragraph type="secondary">
-          当前可售 {target?.availableQty ?? 0}，已卖未发 {target?.reservedQty ?? 0}。
-          填写增量：正数入库、负数出库；出库不能超过可售量。
+          {t('stock.adjustHint', {
+            available: target?.availableQty ?? 0,
+            reserved: target?.reservedQty ?? 0,
+          })}
         </Typography.Paragraph>
         <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item label="增量" name="delta" rules={[{ required: true, message: '请填写增量' }]}>
+          <Form.Item
+            label={t('stock.delta')}
+            name="delta"
+            rules={[{ required: true, message: t('stock.deltaRequired') }]}
+          >
             <InputNumber style={{ width: '100%' }} precision={0} />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
-            <Input.TextArea rows={2} maxLength={255} placeholder="如：补货入库 / 盘亏" />
+          <Form.Item label={t('common.remark')} name="remark">
+            <Input.TextArea rows={2} maxLength={255} placeholder={t('stock.remarkPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

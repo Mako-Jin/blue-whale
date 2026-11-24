@@ -29,13 +29,15 @@ import {
 } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
 import {
-  MODE_LABEL,
   ORDER_STATUS_COLOR,
-  ORDER_STATUS_LABEL,
-  ORDER_STATUS_OPTIONS,
   formatDateTime,
   formatMoney,
+  modeLabel,
+  orderStatusLabel,
+  orderStatusOptions,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 列表口径：我的 / 全部 */
 type Scope = 'mine' | 'all';
@@ -47,10 +49,11 @@ type Scope = 'mine' | 'all';
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 export default function OrderPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [scope, setScope] = useState<Scope>('mine');
   const [rows, setRows] = useState<OrderView[]>([]);
@@ -99,7 +102,7 @@ export default function OrderPage() {
     setBusy(true);
     try {
       await cancelOrder(cancelTarget.id, cancelReason.trim() || undefined);
-      message.success('订单已取消');
+      message.success(t('order.cancelled'));
       setCancelTarget(null);
       setCancelReason('');
       await load();
@@ -114,7 +117,7 @@ export default function OrderPage() {
   const handleComplete = async (row: OrderView) => {
     try {
       await completeOrder(row.id);
-      message.success('订单已完成');
+      message.success(t('order.completed'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -123,7 +126,7 @@ export default function OrderPage() {
 
   const baseColumns: NonNullable<TableProps<OrderView>['columns']> = [
     {
-      title: '订单号',
+      title: t('order.colOrderNo'),
       dataIndex: 'orderNo',
       width: 190,
       render: (value: string, row) => (
@@ -131,62 +134,62 @@ export default function OrderPage() {
       ),
     },
     {
-      title: '渠道',
+      title: t('order.colChannel'),
       dataIndex: 'channelCode',
       width: 150,
       render: (value?: string) => value || '-',
     },
     {
-      title: '形态',
+      title: t('order.colMode'),
       dataIndex: 'mode',
       width: 100,
-      render: (value: string) => MODE_LABEL[value] ?? value,
+      render: (value: string) => modeLabel(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={ORDER_STATUS_COLOR[value]}>{ORDER_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={ORDER_STATUS_COLOR[value]}>{orderStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '金额',
+      title: t('order.colAmount'),
       dataIndex: 'totalAmount',
       width: 140,
       render: (value: number, row) => formatMoney(value, row.currencyType),
     },
-    { title: '件数', dataIndex: 'totalQuantity', width: 80 },
+    { title: t('common.itemCount'), dataIndex: 'totalQuantity', width: 80 },
     {
-      title: '下单时间',
+      title: t('order.colCreateTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 200,
       render: (_, row) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => navigate(`/order/${row.id}`)}>
-            详情
+            {t('common.details')}
           </Button>
           {canCancel && row.status === 'PENDING_PAYMENT' && (
             <Button type="link" size="small" danger onClick={() => setCancelTarget(row)}>
-              取消
+              {t('order.cancel')}
             </Button>
           )}
           {/* 发货不是「点一下就发」：要选本次发哪几件、填承运商与运单号，一个订单可拆多个包裹。
               完整流程在订单详情页（打开发货弹窗按可发数量预填），列表页只做入口。 */}
           {canManage && row.status === 'PAID' && (
             <Button type="link" size="small" onClick={() => navigate(`/order/${row.id}`)}>
-              去发货
+              {t('order.goShip')}
             </Button>
           )}
           {row.status === 'SHIPPED' && (
-            <Popconfirm title="确认收货？" onConfirm={() => handleComplete(row)}>
+            <Popconfirm title={t('order.confirmReceiveTitle')} onConfirm={() => handleComplete(row)}>
               <Button type="link" size="small">
-                确认收货
+                {t('order.confirmReceive')}
               </Button>
             </Popconfirm>
           )}
@@ -197,7 +200,7 @@ export default function OrderPage() {
 
   /** 买家列只在「全部订单」出现：我的订单里买家恒为当前登录人，占一列没有信息量 */
   const buyerColumn: NonNullable<TableProps<OrderView>['columns']>[number] = {
-    title: '买家',
+    title: t('order.colBuyer'),
     dataIndex: 'buyerName',
     width: 130,
     render: (value?: string, row?: OrderView) => value || row?.buyerUserId || '-',
@@ -209,13 +212,13 @@ export default function OrderPage() {
 
   return (
     <Card
-      title="商城订单"
+      title={t('order.title')}
       extra={
         <Space wrap>
           {scope === 'all' && (
             <Input.Search
               allowClear
-              placeholder="订单号"
+              placeholder={t('order.searchPlaceholder')}
               style={{ width: 200 }}
               onSearch={(value) => {
                 setFilter((prev) => ({ ...prev, keyword: value }));
@@ -225,16 +228,16 @@ export default function OrderPage() {
           )}
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.statusPlaceholder')}
             style={{ width: 130 }}
-            options={ORDER_STATUS_OPTIONS}
+            options={orderStatusOptions()}
             onChange={(value?: string) => {
               setFilter((prev) => ({ ...prev, status: value }));
               setPage((prev) => ({ ...prev, current: 1 }));
             }}
           />
-          <Tooltip title="支付由 whale-pay 回调，页面不发起支付">
-            <Typography.Text type="secondary">支付走 whale-pay</Typography.Text>
+          <Tooltip title={t('order.payHint')}>
+            <Typography.Text type="secondary">{t('order.payTip')}</Typography.Text>
           </Tooltip>
         </Space>
       }
@@ -246,8 +249,8 @@ export default function OrderPage() {
           setPage((prev) => ({ ...prev, current: 1 }));
         }}
         items={[
-          { key: 'mine', label: '我的订单' },
-          ...(canManage ? [{ key: 'all', label: '全部订单' }] : []),
+          { key: 'mine', label: t('order.tabMine') },
+          ...(canManage ? [{ key: 'all', label: t('order.tabAll') }] : []),
         ]}
       />
 
@@ -262,25 +265,27 @@ export default function OrderPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (value) => `共 ${value} 条`,
+          showTotal: (value) => t('common.totalCount', { count: value }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
 
       <Modal
-        title={cancelTarget ? `取消订单 · ${cancelTarget.orderNo}` : '取消订单'}
+        title={
+          cancelTarget
+            ? t('order.cancelTitleWithNo', { orderNo: cancelTarget.orderNo })
+            : t('order.cancelTitle')
+        }
         open={cancelTarget !== null}
         confirmLoading={busy}
         onCancel={() => setCancelTarget(null)}
         onOk={submitCancel}
       >
-        <Typography.Paragraph type="secondary">
-          只有待支付订单可以取消；已支付订单请走退款流程（M1）。
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('order.cancelHint')}</Typography.Paragraph>
         <Input.TextArea
           rows={2}
           maxLength={255}
-          placeholder="取消原因（可选）"
+          placeholder={t('order.cancelReasonPlaceholder')}
           value={cancelReason}
           onChange={(event) => setCancelReason(event.target.value)}
         />

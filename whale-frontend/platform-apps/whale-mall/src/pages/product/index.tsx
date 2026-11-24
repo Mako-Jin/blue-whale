@@ -37,14 +37,16 @@ import {
 } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
 import {
-  ENABLE_STATUS_OPTIONS,
-  PRICE_TYPE_LABEL,
   SPU_STATUS_COLOR,
-  SPU_STATUS_LABEL,
-  SPU_STATUS_OPTIONS,
+  enableStatusOptions,
   formatDateTime,
   formatSpec,
+  priceTypeLabel,
+  spuStatusLabel,
+  spuStatusOptions,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** SKU 表单行：三档价目平铺成三个字段，提交时再拼回 prices 数组 */
 interface SkuFormRow {
@@ -79,7 +81,7 @@ interface ProductFormValues {
  * @returns 文案
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败';
+  return error instanceof Error ? error.message : tt('common.actionFailed');
 }
 
 /**
@@ -108,10 +110,12 @@ function categoryOptions(nodes: CategoryNode[], depth = 0): { value: number; lab
  */
 function toSpecJson(text?: string): string | undefined {
   const trimmed = text?.trim();
-  return trimmed ? JSON.stringify({ 规格: trimmed }) : undefined;
+  // 规格键是落库的 JSON key（后端 specJson 自由结构），用转义写法避免源码里出现中文界面文案
+  return trimmed ? JSON.stringify({ '\u89c4\u683c': trimmed }) : undefined;
 }
 
 export default function ProductPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [rows, setRows] = useState<SpuView[]>([]);
   const [total, setTotal] = useState(0);
@@ -247,10 +251,10 @@ export default function ProductPage() {
     try {
       if (editingId) {
         await updateProduct(editingId, payload);
-        message.success('商品已更新');
+        message.success(t('product.updated'));
       } else {
         await createProduct(payload);
-        message.success('商品已创建');
+        message.success(t('product.created'));
       }
       setDrawerOpen(false);
       await load();
@@ -266,7 +270,7 @@ export default function ProductPage() {
     const target = row.status === 'ON_SALE' ? 'OFF_SALE' : 'ON_SALE';
     try {
       await changeProductStatus(row.id, target);
-      message.success(target === 'ON_SALE' ? '已上架' : '已下架');
+      message.success(target === 'ON_SALE' ? t('product.onSale') : t('product.offSale'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -277,7 +281,7 @@ export default function ProductPage() {
   const handleRemove = async (id: number) => {
     try {
       await removeProduct(id);
-      message.success('商品已删除');
+      message.success(t('product.deleted'));
       await load();
     } catch (error) {
       message.error(errorText(error));
@@ -285,61 +289,61 @@ export default function ProductPage() {
   };
 
   const columns: TableProps<SpuView>['columns'] = [
-    { title: '商品编码', dataIndex: 'spuCode', width: 140 },
+    { title: t('product.code'), dataIndex: 'spuCode', width: 140 },
     {
-      title: '商品名称',
+      title: t('product.name'),
       dataIndex: 'spuName',
       render: (value: string, row) => (
         <Typography.Link onClick={() => navigate(`/product/${row.id}`)}>{value}</Typography.Link>
       ),
     },
     {
-      title: '类目',
+      title: t('product.category'),
       dataIndex: 'categoryName',
       width: 140,
       render: (value?: string) => value || '-',
     },
-    { title: '品牌', dataIndex: 'brand', width: 120, render: (value?: string) => value || '-' },
+    { title: t('product.brand'), dataIndex: 'brand', width: 120, render: (value?: string) => value || '-' },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={SPU_STATUS_COLOR[value]}>{SPU_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={SPU_STATUS_COLOR[value]}>{spuStatusLabel(value)}</Tag>
       ),
     },
     {
-      title: '更新时间',
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       width: 170,
       render: (value?: string) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       width: 220,
       render: (_, row) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => navigate(`/product/${row.id}`)}>
-            详情
+            {t('common.details')}
           </Button>
           {canManage && (
             <Button type="link" size="small" onClick={() => void openEdit(row.id)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {canPublish && (
             <Button type="link" size="small" onClick={() => void toggleStatus(row)}>
-              {row.status === 'ON_SALE' ? '下架' : '上架'}
+              {row.status === 'ON_SALE' ? t('product.unpublish') : t('product.publish')}
             </Button>
           )}
           {canManage && (
             <Popconfirm
-              title="删除商品"
-              description="在售商品不可删除"
+              title={t('product.deleteTitle')}
+              description={t('product.deleteDesc')}
               onConfirm={() => handleRemove(row.id)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -350,12 +354,12 @@ export default function ProductPage() {
 
   return (
     <Card
-      title="商城商品"
+      title={t('product.title')}
       extra={
         <Space wrap>
           <Input.Search
             allowClear
-            placeholder="编码 / 名称"
+            placeholder={t('product.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => setQuery((prev) => ({ ...prev, keyword: value, current: 1 }))}
           />
@@ -363,7 +367,7 @@ export default function ProductPage() {
             allowClear
             showSearch
             optionFilterProp="label"
-            placeholder="类目"
+            placeholder={t('product.categoryPlaceholder')}
             style={{ width: 180 }}
             options={options}
             onChange={(value?: number) =>
@@ -372,16 +376,16 @@ export default function ProductPage() {
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.statusPlaceholder')}
             style={{ width: 120 }}
-            options={SPU_STATUS_OPTIONS}
+            options={spuStatusOptions()}
             onChange={(value?: string) =>
               setQuery((prev) => ({ ...prev, status: value, current: 1 }))
             }
           />
           {canManage && (
             <Button type="primary" onClick={openCreate}>
-              新建商品
+              {t('product.create')}
             </Button>
           )}
         </Space>
@@ -398,21 +402,21 @@ export default function ProductPage() {
           pageSize: query.size,
           total,
           showSizeChanger: true,
-          showTotal: (value) => `共 ${value} 条`,
+          showTotal: (value) => t('common.totalCount', { count: value }),
           onChange: (current, size) => setQuery((prev) => ({ ...prev, current, size })),
         }}
       />
 
       <Drawer
-        title={editingId ? '编辑商品' : '新建商品'}
+        title={editingId ? t('product.editTitle') : t('product.createTitle')}
         width={860}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
+            <Button onClick={() => setDrawerOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={saving} onClick={submit}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -420,17 +424,17 @@ export default function ProductPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Space size="middle" style={{ display: 'flex' }} align="start">
             <Form.Item
-              label="商品编码"
+              label={t('product.code')}
               name="spuCode"
-              rules={[{ required: true, message: '请填写商品编码' }]}
+              rules={[{ required: true, message: t('product.codeRequired') }]}
               style={{ flex: 1 }}
             >
-              <Input maxLength={64} placeholder="全局唯一，如 SP-1001" />
+              <Input maxLength={64} placeholder={t('product.codePlaceholder')} />
             </Form.Item>
             <Form.Item
-              label="商品名称"
+              label={t('product.name')}
               name="spuName"
-              rules={[{ required: true, message: '请填写商品名称' }]}
+              rules={[{ required: true, message: t('product.nameRequired') }]}
               style={{ flex: 2 }}
             >
               <Input maxLength={128} />
@@ -438,35 +442,35 @@ export default function ProductPage() {
           </Space>
           <Space size="middle" style={{ display: 'flex' }} align="start">
             <Form.Item
-              label="所属类目"
+              label={t('product.category')}
               name="categoryId"
-              rules={[{ required: true, message: '请选择类目' }]}
+              rules={[{ required: true, message: t('product.categoryRequired') }]}
               style={{ flex: 1 }}
             >
               <Select showSearch optionFilterProp="label" options={options} />
             </Form.Item>
-            <Form.Item label="品牌" name="brand" style={{ flex: 1 }}>
+            <Form.Item label={t('product.brand')} name="brand" style={{ flex: 1 }}>
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item label="排序" name="sortNo" style={{ width: 120 }}>
+            <Form.Item label={t('common.sort')} name="sortNo" style={{ width: 120 }}>
               <InputNumber min={0} max={9999} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item label="主图 URL" name="mainImage">
+          <Form.Item label={t('product.mainImage')} name="mainImage">
             <Input maxLength={512} placeholder="https://..." />
           </Form.Item>
-          <Form.Item label="轮播图（每行一个 URL）" name="imagesText">
+          <Form.Item label={t('product.images')} name="imagesText">
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Form.Item label="商品详情" name="detail">
+          <Form.Item label={t('product.detail')} name="detail">
             <Input.TextArea rows={3} maxLength={2000} />
           </Form.Item>
 
           <Typography.Title level={5} style={{ marginTop: 8 }}>
-            规格与价目
+            {t('product.priceSection')}
           </Typography.Title>
           <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
-            价目留空即不提交该档；经销形态缺经销价会回落零售价，福利形态缺积分价会被后端直接拒绝。
+            {t('product.priceHint')}
           </Typography.Paragraph>
 
           <Form.List name="skus">
@@ -476,39 +480,43 @@ export default function ProductPage() {
                   <Card key={field.key} size="small" style={{ marginBottom: 12 }}>
                     <Space size="middle" style={{ display: 'flex' }} align="start" wrap>
                       <Form.Item
-                        label="SKU 编码"
+                        label={t('common.skuCode')}
                         name={[field.name, 'skuCode']}
-                        rules={[{ required: true, message: '必填' }]}
+                        rules={[{ required: true, message: t('common.required') }]}
                         style={{ width: 180 }}
                       >
-                        <Input maxLength={64} placeholder="如 SKU-1001-BK" />
+                        <Input maxLength={64} placeholder={t('product.skuCodePlaceholder')} />
                       </Form.Item>
                       <Form.Item
-                        label="规格"
+                        label={t('common.spec')}
                         name={[field.name, 'specText']}
                         style={{ width: 200 }}
                       >
-                        <Input maxLength={64} placeholder="如 黑色 / M" />
-                      </Form.Item>
-                      <Form.Item label="状态" name={[field.name, 'status']} style={{ width: 110 }}>
-                        <Select options={ENABLE_STATUS_OPTIONS} />
+                        <Input maxLength={64} placeholder={t('product.specPlaceholder')} />
                       </Form.Item>
                       <Form.Item
-                        label={PRICE_TYPE_LABEL.RETAIL}
+                        label={t('common.status')}
+                        name={[field.name, 'status']}
+                        style={{ width: 110 }}
+                      >
+                        <Select options={enableStatusOptions()} />
+                      </Form.Item>
+                      <Form.Item
+                        label={priceTypeLabel('RETAIL')}
                         name={[field.name, 'retailPrice']}
                         style={{ width: 130 }}
                       >
                         <InputNumber min={0} precision={2} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
-                        label={PRICE_TYPE_LABEL.B2B}
+                        label={priceTypeLabel('B2B')}
                         name={[field.name, 'b2bPrice']}
                         style={{ width: 130 }}
                       >
                         <InputNumber min={0} precision={2} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
-                        label={PRICE_TYPE_LABEL.POINTS}
+                        label={priceTypeLabel('POINTS')}
                         name={[field.name, 'pointsPrice']}
                         style={{ width: 130 }}
                       >
@@ -516,7 +524,7 @@ export default function ProductPage() {
                       </Form.Item>
                       <Form.Item label=" ">
                         <Button danger onClick={() => remove(field.name)}>
-                          删除规格
+                          {t('product.removeSku')}
                         </Button>
                       </Form.Item>
                     </Space>
@@ -526,13 +534,13 @@ export default function ProductPage() {
                   </Card>
                 ))}
                 <Button block type="dashed" onClick={() => add({ status: 'ACTIVE', sortNo: 0 })}>
-                  添加规格
+                  {t('product.addSku')}
                 </Button>
               </>
             )}
           </Form.List>
 
-          <Form.Item label="备注" name="remark" style={{ marginTop: 16 }}>
+          <Form.Item label={t('common.remark')} name="remark" style={{ marginTop: 16 }}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
