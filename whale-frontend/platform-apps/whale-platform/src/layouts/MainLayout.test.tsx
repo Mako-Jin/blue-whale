@@ -46,6 +46,30 @@ function collectPermissionsForTest(): string[] {
 const CJK = /[\u4e00-\u9fff]/;
 
 /**
+ * 收集整棵 DOM 里的中文片段（文本 + 属性值）。
+ *
+ * <p>只查 `textContent` 会漏掉 placeholder / aria-label / title —— 而顶栏的
+ * 「折叠菜单」「切换明暗模式」「语言」恰好全是 aria-label，属性不进 textContent，
+ * 漏检时英文界面对读屏用户仍是中文。所以属性值逐个扫。</p>
+ *
+ * @param root 渲染容器
+ * @returns 命中片段（去重）
+ */
+function cjkHits(root: HTMLElement): string[] {
+  const found = new Set<string>();
+  const collect = (value: string) => {
+    for (const token of value.match(/[^\s]*[\u4e00-\u9fff][^\s]*/g) ?? []) {
+      found.add(token);
+    }
+  };
+  collect(root.textContent ?? '');
+  root.querySelectorAll('*').forEach((node) => {
+    Array.from(node.attributes).forEach((attr) => collect(attr.value));
+  });
+  return [...found];
+}
+
+/**
  * 渲染基座布局。
  *
  * @param language 目标语言（Provider 挂载时现读 localStorage）
@@ -74,7 +98,7 @@ describe('MainLayout 语言', () => {
     await screen.findAllByText('Users', undefined, { timeout: 5000 });
     expect(container.textContent).toContain('Workspace');
     // 命中片段进断言消息：只报 true/false 时看不出是菜单漏词条、还是某个按钮没接 t()
-    const hits = (container.textContent ?? '').match(/[^\s]*[\u4e00-\u9fff][^\s]*/g) ?? [];
+    const hits = cjkHits(container);
     expect(hits, `英文态仍有中文：${hits.join(' / ')}`).toEqual([]);
   });
 

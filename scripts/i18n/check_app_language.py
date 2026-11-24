@@ -42,6 +42,7 @@ SHARED_I18N_PKG = "@bluewhale/whale-common-i18n"
 MIGRATED = (
     "whale-mail",
     "whale-platform",
+    "whale-assistant",
 )
 
 
@@ -96,6 +97,17 @@ def check_app(app: str, errors) -> tuple:
         errors.append(
             f"[{app}] 缺少英文态零中文的回归测试（测试里需同时出现 en-US 与 CJK 正则）"
         )
+    # 被 skip 的测试等于没迁，而且比没有更坏：门禁与本地跑单测都是绿的，
+    # 英文界面里冒出的中文没人认领。所以只看"存在"还不够，还得看它真的在跑。
+    for path in regression:
+        rel = path.relative_to(src).as_posix()
+        body = read(path)
+        for marker in ("it.skip(", "test.skip(", "describe.skip(", "xit(", "xdescribe("):
+            if marker in body:
+                errors.append(
+                    f"[{app}/{rel}] 回归测试被 {marker.rstrip('(')} 跳过，等于没迁"
+                )
+                break
 
     # ---- 6. tt() 真的用起来了 ----
     tt_users = sum(
