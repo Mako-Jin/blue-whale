@@ -1,23 +1,27 @@
 // whale-agent 契约层：问答 SSE、会话、评价、索引运维
 // 后端响应均为 { code, message, data } 信封（SSE 除外），Id 一律 string 避免雪花精度丢失
 
+import type { MessageKey } from '../i18n/messages';
+import { tt } from '../i18n/t';
 import { del, get, post, streamSse, type PageResult } from './client';
 
 /** 检索范围键（与后端 AgentConversationService.normalizeScope 白名单一致） */
 export type ScopeKey =
   'code' | 'doc' | 'sql' | 'config' | 'git' | 'runtime' | 'file' | 'archive' | 'doc_page';
 
-/** 范围开关展示配置（左栏） */
-export const SCOPE_OPTIONS: ReadonlyArray<{ key: ScopeKey; label: string }> = [
-  { key: 'code', label: '代码' },
-  { key: 'doc', label: '文档' },
-  { key: 'sql', label: '数据库' },
-  { key: 'config', label: '配置' },
-  { key: 'git', label: 'Git' },
-  { key: 'runtime', label: '运行时' },
-  { key: 'file', label: '业务文件' },
-  { key: 'archive', label: '档案' },
-  { key: 'doc_page', label: 'Wiki 文档' },
+/** 范围开关展示配置（左栏）：只存词条键，文案在 `i18n/messages/evidence.ts`。
+ *
+ * 契约层不放中文文案：模块级常量会把文案冻在首次渲染的语言上，切完语言左栏还是中文。 */
+export const SCOPE_OPTIONS: ReadonlyArray<{ key: ScopeKey; labelKey: MessageKey }> = [
+  { key: 'code', labelKey: 'scope.code' },
+  { key: 'doc', labelKey: 'scope.doc' },
+  { key: 'sql', labelKey: 'scope.sql' },
+  { key: 'config', labelKey: 'scope.config' },
+  { key: 'git', labelKey: 'scope.git' },
+  { key: 'runtime', labelKey: 'scope.runtime' },
+  { key: 'file', labelKey: 'scope.file' },
+  { key: 'archive', labelKey: 'scope.archive' },
+  { key: 'doc_page', labelKey: 'scope.doc_page' },
 ];
 
 /** 引用（回答中的 [S1]…[Sn]） */
@@ -166,7 +170,7 @@ export async function streamChat(
           handlers.onDone?.(data as ChatDone);
           break;
         case 'error':
-          handlers.onError?.((data as { message?: string })?.message ?? '问答执行失败');
+          handlers.onError?.((data as { message?: string })?.message ?? tt('wb.msg.execFailed'));
           break;
         default:
           break;

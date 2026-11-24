@@ -2,6 +2,7 @@
 
 import { Empty, Space, Tag, Tooltip } from 'antd';
 import type { Citation } from '../api/agent';
+import { useI18n } from '../i18n';
 
 /** Gitee 仓库地址（commit 引用跳转） */
 const GITEE_REPO = 'https://gitee.com/StrongToStop/blue-whale';
@@ -14,18 +15,26 @@ interface EvidencePanelProps {
   footer?: string;
 }
 
-/** 证据类型 → 中文标签 */
-function kindLabel(citation: Citation): string {
+/**
+ * 证据类型 → 展示标签。
+ *
+ * @param citation 引用
+ * @param t 翻译函数（词条在 `i18n/messages/evidence.ts`）
+ * @returns 本地化标签
+ */
+function kindLabel(citation: Citation, t: ReturnType<typeof useI18n>['t']): string {
   if (citation.kind === 'fact') {
-    return citation.factType ? `事实 · ${citation.factType}` : '结构化事实';
+    return citation.factType
+      ? t('evidence.kind.fact', { type: citation.factType })
+      : t('evidence.kind.structured');
   }
   if (citation.kind === 'archive') {
-    return '档案';
+    return t('evidence.kind.archive');
   }
   if (citation.kind === 'file') {
-    return '业务文件';
+    return t('evidence.kind.file');
   }
-  return '知识块';
+  return t('evidence.kind.chunk');
 }
 
 /** 路径可点击时的外部链接（git:hash → Gitee commit；其余返回 null） */
@@ -48,14 +57,15 @@ function lineLabel(citation: Citation): string {
 }
 
 export default function EvidencePanel({ citations, activeId, footer }: EvidencePanelProps) {
+  const { t } = useI18n();
   return (
     <div className="evidence-panel">
       <div className="evidence-title">
-        <span>证据来源</span>
+        <span>{t('evidence.title')}</span>
         <Tag>{citations.length}</Tag>
       </div>
       {citations.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="本轮回答暂无引用" />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('evidence.empty')} />
       ) : (
         <div className="evidence-list">
           {citations.map((citation) => {
@@ -68,9 +78,9 @@ export default function EvidencePanel({ citations, activeId, footer }: EvidenceP
               >
                 <Space size={6} wrap>
                   <Tag color="blue">{citation.sourceId}</Tag>
-                  <span className="evidence-kind">{kindLabel(citation)}</span>
+                  <span className="evidence-kind">{kindLabel(citation, t)}</span>
                   {citation.score != null && (
-                    <Tooltip title="BM25 检索分数">
+                    <Tooltip title={t('evidence.score')}>
                       <span className="evidence-score">score {citation.score.toFixed(2)}</span>
                     </Tooltip>
                   )}
@@ -91,7 +101,7 @@ export default function EvidencePanel({ citations, activeId, footer }: EvidenceP
                   )}
                   {citation.downloadUrl && (
                     <a href={citation.downloadUrl} target="_blank" rel="noreferrer">
-                      下载
+                      {t('common.download')}
                     </a>
                   )}
                 </div>

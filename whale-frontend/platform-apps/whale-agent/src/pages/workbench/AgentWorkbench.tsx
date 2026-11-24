@@ -19,6 +19,9 @@ import {
 import EvidencePanel from '../../components/EvidencePanel';
 import Markdown from '../../components/Markdown';
 import ToolTracePanel from '../../components/ToolTracePanel';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 界面消息模型（用户消息与助手回答共用，助手消息在流式过程中持续增长） */
 interface UiMessage {
@@ -43,12 +46,12 @@ interface UiMessage {
 /** 全部检索范围（默认全选，等价于后端 scope 为空） */
 const ALL_SCOPES: ScopeKey[] = SCOPE_OPTIONS.map((item) => item.key);
 
-/** 空态推荐问题 */
-const SAMPLE_QUESTIONS = [
-  'whale-agent 的端口是多少？',
-  '系统的鉴权链路是怎么实现的？',
-  'sys_user 表有哪些字段？',
-  '最近一次提交改了什么？',
+/** 空态推荐问题（只存词条键：模块级文案会把示例问题冻在首屏语言上） */
+const SAMPLE_QUESTION_KEYS: MessageKey[] = [
+  'wb.sample.port',
+  'wb.sample.auth',
+  'wb.sample.table',
+  'wb.sample.commit',
 ];
 
 /** 判断是否为主动中止（停止按钮）导致的异常 */
@@ -106,6 +109,7 @@ function toUiMessage(message: {
 }
 
 export default function AgentWorkbench() {
+  const { t } = useI18n();
   const { message: toast } = App.useApp();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(false);
@@ -167,7 +171,7 @@ export default function AgentWorkbench() {
         const list = await listMessages(id);
         setMessages((list ?? []).map(toUiMessage));
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : '加载会话消息失败');
+        toast.error(error instanceof Error ? error.message : tt('wb.msg.loadFailed'));
         setMessages([]);
       } finally {
         setMessagesLoading(false);
@@ -194,13 +198,13 @@ export default function AgentWorkbench() {
   const handleDelete = async (id: string) => {
     try {
       await deleteConversation(id);
-      toast.success('会话已删除');
+      toast.success(tt('wb.msg.deleted'));
       if (conversationId === id) {
         startNewConversation();
       }
       await refreshConversations();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '删除会话失败');
+      toast.error(error instanceof Error ? error.message : tt('wb.msg.deleteFailed'));
     }
   };
 
@@ -293,7 +297,7 @@ export default function AgentWorkbench() {
       if (isAbortError(error)) {
         patchMessage(assistantKey, (item) => ({ ...item, streaming: false }));
       } else {
-        const errorMessage = error instanceof Error ? error.message : '问答请求失败';
+        const errorMessage = error instanceof Error ? error.message : tt('wb.msg.sendFailed');
         patchMessage(assistantKey, (item) => ({ ...item, streaming: false, error: errorMessage }));
       }
     } finally {
@@ -311,24 +315,24 @@ export default function AgentWorkbench() {
   /** 评价助手回答 */
   const rate = async (item: UiMessage, rating: 1 | -1) => {
     if (!item.id) {
-      toast.warning('回答尚未落库，暂不可评价');
+      toast.warning(tt('wb.msg.notPersisted'));
       return;
     }
     try {
       await sendFeedback(item.id, rating, undefined);
       patchMessage(item.key, (current) => ({ ...current, feedback: rating }));
-      toast.success(rating === 1 ? '感谢反馈' : '已记录，我们会继续改进');
+      toast.success(tt(rating === 1 ? 'wb.msg.thanks' : 'wb.msg.recorded'));
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : '评价失败');
+      toast.error(error instanceof Error ? error.message : tt('wb.msg.rateFailed'));
     }
   };
 
   /** 复制回答 */
   const copy = async (content: string) => {
     if (await copyText(content)) {
-      toast.success('已复制');
+      toast.success(tt('wb.msg.copied'));
     } else {
-      toast.error('复制失败，请手动选择文本');
+      toast.error(tt('wb.msg.copyFailed'));
     }
   };
 
@@ -360,16 +364,16 @@ export default function AgentWorkbench() {
       <aside className="agent-sidebar">
         <div className="agent-sidebar-top">
           <Button type="primary" block onClick={startNewConversation}>
-            新建会话
+            {t('wb.newConversation')}
           </Button>
         </div>
         <div className="agent-sidebar-section-title">
-          <span>我的会话</span>
+          <span>{t('wb.myConversations')}</span>
           {conversationsLoading && <Spin size="small" />}
         </div>
         <div className="agent-conversation-list">
           {conversations.length === 0 && !conversationsLoading ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无会话" />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('wb.empty.conversations')} />
           ) : (
             conversations.map((item) => (
               <div
@@ -378,15 +382,15 @@ export default function AgentWorkbench() {
                 onClick={() => void openConversation(item.id)}
               >
                 <div className="agent-conversation-title" title={item.title}>
-                  {item.title || '未命名会话'}
+                  {item.title || t('wb.untitled')}
                 </div>
                 <div className="agent-conversation-meta">
                   <span>{item.updateTime ? dayjs(item.updateTime).format('MM-DD HH:mm') : ''}</span>
                   <Popconfirm
-                    title="删除该会话？"
-                    description="会话消息将一并删除，且不可恢复。"
-                    okText="删除"
-                    cancelText="取消"
+                    title={t('wb.delete.title')}
+                    description={t('wb.delete.desc')}
+                    okText={t('common.delete')}
+                    cancelText={t('common.cancel')}
                     onConfirm={() => void handleDelete(item.id)}
                   >
                     <Button
@@ -396,7 +400,7 @@ export default function AgentWorkbench() {
                       className="agent-conversation-delete"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 </div>
@@ -406,16 +410,16 @@ export default function AgentWorkbench() {
         </div>
         <div className="agent-sidebar-footer">
           <div className="agent-sidebar-section-title">
-            <span>检索范围</span>
-            <Tooltip title="全不选等价于全部范围">
-              <Tag>默认全部</Tag>
+            <span>{t('wb.scope.title')}</span>
+            <Tooltip title={t('wb.scope.allHint')}>
+              <Tag>{t('wb.scope.defaultAll')}</Tag>
             </Tooltip>
           </div>
           <Checkbox.Group
             className="agent-scope-group"
             value={scope}
             onChange={(values) => setScope(values as ScopeKey[])}
-            options={SCOPE_OPTIONS.map((item) => ({ label: item.label, value: item.key }))}
+            options={SCOPE_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.key }))}
           />
         </div>
       </aside>
@@ -429,20 +433,20 @@ export default function AgentWorkbench() {
             </div>
           ) : messages.length === 0 ? (
             <div className="agent-empty">
-              <div className="agent-empty-title">向知识库提问</div>
+              <div className="agent-empty-title">{t('wb.empty.title')}</div>
               <div className="agent-empty-sub">
-                覆盖平台技术栈、架构、数据表、依赖版本、运行时状态与 Git 演进；回答附证据引用。
+                {t('wb.empty.sub')}
               </div>
               <Space wrap>
-                {SAMPLE_QUESTIONS.map((sample) => (
+                {SAMPLE_QUESTION_KEYS.map((sampleKey) => (
                   <Tag
-                    key={sample}
+                    key={sampleKey}
                     className="agent-sample"
                     onClick={() => {
-                      setQuestion(sample);
+                      setQuestion(t(sampleKey));
                     }}
                   >
-                    {sample}
+                    {t(sampleKey)}
                   </Tag>
                 ))}
               </Space>
@@ -450,7 +454,7 @@ export default function AgentWorkbench() {
           ) : (
             messages.map((item) => (
               <div key={item.key} className={`agent-message agent-message-${item.role}`}>
-                <div className="agent-message-role">{item.role === 'user' ? '我' : '知识助手'}</div>
+                <div className="agent-message-role">{item.role === 'user' ? t('wb.role.me') : t('wb.role.assistant')}</div>
                 <div className="agent-bubble">
                   {item.role === 'user' ? (
                     <div className="agent-user-text">{item.content}</div>
@@ -465,7 +469,7 @@ export default function AgentWorkbench() {
                       ) : (
                         !item.error && (
                           <div className="agent-thinking">
-                            <Spin size="small" /> 正在检索证据并组织回答…
+                            <Spin size="small" /> {t('wb.thinking')}
                           </div>
                         )
                       )}
@@ -481,7 +485,7 @@ export default function AgentWorkbench() {
                   <div className="agent-message-footer">
                     <Space size={4} wrap>
                       {item.intent && <Tag>{item.intent}</Tag>}
-                      {item.degraded && <Tag color="gold">降级：检索摘要</Tag>}
+                      {item.degraded && <Tag color="gold">{t('wb.degraded')}</Tag>}
                       {item.tokens != null && (
                         <span className="agent-message-meta">{item.tokens} tokens</span>
                       )}
@@ -494,11 +498,11 @@ export default function AgentWorkbench() {
                             setActiveCitation(item.citations[0]?.sourceId ?? null);
                           }}
                         >
-                          查看证据（{item.citations.length}）
+                          {t('wb.viewEvidence', { count: item.citations.length })}
                         </Button>
                       )}
                       <Button type="link" size="small" onClick={() => void copy(item.content)}>
-                        复制
+                        {t('common.copy')}
                       </Button>
                       <Button
                         type="link"
@@ -506,7 +510,7 @@ export default function AgentWorkbench() {
                         disabled={item.feedback === 1}
                         onClick={() => void rate(item, 1)}
                       >
-                        有用
+                        {t('wb.rate.up')}
                       </Button>
                       <Button
                         type="link"
@@ -514,7 +518,7 @@ export default function AgentWorkbench() {
                         disabled={item.feedback === -1}
                         onClick={() => void rate(item, -1)}
                       >
-                        无用
+                        {t('wb.rate.down')}
                       </Button>
                     </Space>
                   </div>
@@ -526,7 +530,7 @@ export default function AgentWorkbench() {
         <div className="agent-composer">
           <Input.TextArea
             value={question}
-            placeholder="输入问题，Enter 发送，Shift+Enter 换行"
+            placeholder={t('wb.input.placeholder')}
             autoSize={{ minRows: 2, maxRows: 6 }}
             maxLength={2000}
             onChange={(event) => setQuestion(event.target.value)}
@@ -540,18 +544,23 @@ export default function AgentWorkbench() {
           <div className="agent-composer-actions">
             <span className="agent-composer-hint">
               {scopeIsAll
-                ? '范围：全部'
-                : `范围：${scope
-                    .map((key) => SCOPE_OPTIONS.find((item) => item.key === key)?.label ?? key)
-                    .join(' / ')}`}
+                ? t('wb.scope.summaryAll')
+                : t('wb.scope.summary', {
+                    names: scope
+                      .map((key) => {
+                        const option = SCOPE_OPTIONS.find((item) => item.key === key);
+                        return option ? t(option.labelKey) : key;
+                      })
+                      .join(' / '),
+                  })}
             </span>
             {streaming ? (
               <Button danger onClick={stop}>
-                停止生成
+                {t('common.stop')}
               </Button>
             ) : (
               <Button type="primary" disabled={!question.trim()} onClick={() => void send()}>
-                发送
+                {t('common.send')}
               </Button>
             )}
           </div>
@@ -565,7 +574,7 @@ export default function AgentWorkbench() {
           activeId={activeCitation}
           footer={
             evidenceMessage?.citations.length
-              ? '引用路径与行号来自索引时的真实文件，提交类事实可跳转 Gitee'
+              ? t('wb.evidenceFooter')
               : undefined
           }
         />

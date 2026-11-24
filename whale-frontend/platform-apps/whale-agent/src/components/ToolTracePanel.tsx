@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Collapse, Spin, Tag } from 'antd';
 import type { ToolTrace } from '../api/agent';
+import { useI18n } from '../i18n';
 
 interface ToolTracePanelProps {
   /** 本次回答的工具调用轨迹（按 SSE 推送顺序） */
@@ -13,6 +14,7 @@ interface ToolTracePanelProps {
 }
 
 export default function ToolTracePanel({ traces, streaming }: ToolTracePanelProps) {
+  const { t } = useI18n();
   // 首次出现轨迹时若仍在流式，直接展开；流式期间保持自动展开
   const [open, setOpen] = useState(Boolean(streaming));
 
@@ -33,11 +35,11 @@ export default function ToolTracePanel({ traces, streaming }: ToolTracePanelProp
           key: 'traces',
           label: (
             <span className="agent-tool-traces-label">
-              工具调用 {traces.length} 次
+              {t('trace.title', { count: traces.length })}
               {streaming && (
                 <>
                   <Spin size="small" />
-                  <span className="agent-tool-traces-running">执行中</span>
+                  <span className="agent-tool-traces-running">{t('trace.running')}</span>
                 </>
               )}
             </span>
@@ -49,8 +51,12 @@ export default function ToolTracePanel({ traces, streaming }: ToolTracePanelProp
                   <span className="agent-tool-trace-step">#{trace.step}</span>
                   <Tag color="blue">{trace.name}</Tag>
                   <span>{trace.elapsedMillis} ms</span>
-                  <span>证据 {trace.evidenceCount}</span>
-                  {trace.success ? <Tag color="green">成功</Tag> : <Tag color="red">失败</Tag>}
+                  <span>{t('trace.evidence', { count: trace.evidenceCount })}</span>
+                  {trace.success ? (
+                    <Tag color="green">{t('trace.success')}</Tag>
+                  ) : (
+                    <Tag color="red">{t('trace.failed')}</Tag>
+                  )}
                   {!trace.success && trace.error && (
                     <span className="agent-tool-trace-error">{trace.error}</span>
                   )}

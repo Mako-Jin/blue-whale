@@ -5,9 +5,12 @@ import { App as AntdApp } from 'antd';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { qiankunWindow, renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
 import App from './App';
 import { setPlatformHostProps } from './api/client';
 import { bootstrapAuth } from './api/token';
+import { AntdLocaleProvider, I18nProvider } from './i18n';
+import { tt } from './i18n/t';
 import './index.css';
 
 // 前端日志与审计接入：console 开发者日志 + 全局事件审计（REQ-SEC-006 通道③④）
@@ -21,6 +24,9 @@ interface HostProps {
 
 /** 基座注入的宿主属性（独立运行时为 null） */
 let hostProps: HostProps | null = null;
+
+/** 标签页标题：内嵌时不改基座标签（bindDocumentTitle 内部判 qiankun），独立运行时跟随语言 */
+bindDocumentTitle(() => tt('shell.brand'));
 
 /** 当前 React 根（unmount 时卸载，避免基座切换路由后残留） */
 let root: ReactDOM.Root | null = null;
@@ -42,13 +48,17 @@ function render(): void {
   root = ReactDOM.createRoot(resolveMountNode(hostProps?.container));
   root.render(
     <React.StrictMode>
-      <ThemeProvider>
-        <AntdApp>
-          <ErrorBoundary>
-            <App />
-          </ErrorBoundary>
-        </AntdApp>
-      </ThemeProvider>
+      <I18nProvider>
+        <ThemeProvider>
+          <AntdLocaleProvider>
+            <AntdApp>
+              <ErrorBoundary>
+                <App />
+              </ErrorBoundary>
+            </AntdApp>
+          </AntdLocaleProvider>
+        </ThemeProvider>
+      </I18nProvider>
     </React.StrictMode>,
   );
 }

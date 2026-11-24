@@ -7,6 +7,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { fetchMe, logout } from '../api/auth';
 import { getCurrentUser, isEmbeddedInHost, useCurrentUser } from '../api/token';
 import IndexBadge from '../components/IndexBadge';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 const { Header, Content } = Layout;
 
@@ -14,6 +16,7 @@ const { Header, Content } = Layout;
 const REBUILD_PERMISSION = 'sys:agent:index:rebuild';
 
 export default function AppLayout() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const { message } = App.useApp();
@@ -45,7 +48,7 @@ export default function AppLayout() {
 
   const handleLogout = async () => {
     await logout();
-    message.success('已退出登录');
+    message.success(tt('shell.loggedOut'));
     navigate('/login', { replace: true });
   };
 
@@ -54,10 +57,10 @@ export default function AppLayout() {
       <Header className="agent-header">
         {embedded ? (
           // 基座内：只保留索引状态（顶栏品牌与退出登录由基座承担）
-          <span className="agent-brand-sub">知识助手</span>
+          <span className="agent-brand-sub">{t('shell.brand.short')}</span>
         ) : (
           <Space size={12} align="center">
-            <span className="agent-brand">蓝鲸知识助手</span>
+            <span className="agent-brand">{t('shell.brand')}</span>
             <span className="agent-brand-sub">Platform &amp; Project Knowledge Agent</span>
           </Space>
         )}
@@ -71,7 +74,7 @@ export default function AppLayout() {
           ))}
           {embedded ? null : (
             <Button type="primary" danger size="small" onClick={() => void handleLogout()}>
-              退出登录
+              {t('shell.logout')}
             </Button>
           )}
         </Space>

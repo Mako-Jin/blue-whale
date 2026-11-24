@@ -1,0 +1,51 @@
+// 索引状态徽标与工具轨迹面板：状态文案、明细行、重建按钮、步骤状态。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+/** 索引状态与工具轨迹文案 */
+export const statusMessages = defineMessages(
+  {
+    'index.ready': '索引就绪 · {count} 块',
+    'index.building': '索引构建中',
+    'index.failed': '索引构建失败',
+    'index.notReady': '索引未就绪',
+    'index.unknown': '索引状态未知',
+    'index.files': '文件 {count}',
+    'index.chunks': '块 {count}',
+    'index.version': '版本 {version}',
+    'index.elapsed': '耗时 {millis}ms',
+    'index.lastBuild': '最近构建 {time}',
+    'index.hint': '点击刷新以获取索引状态',
+    'index.rebuild': '重建索引',
+    'index.rebuildAccepted': '已触发索引重建，完成后自动刷新',
+    'index.rebuildBusy': '已有构建任务在执行，请稍候',
+    'index.rebuildFailed': '触发重建失败',
+    'trace.title': '工具调用 {count} 次',
+    'trace.running': '执行中',
+    'trace.evidence': '证据 {count}',
+    'trace.success': '成功',
+    'trace.failed': '失败',
+  },
+  {
+    'index.ready': 'Index ready · {count} chunks',
+    'index.building': 'Index building',
+    'index.failed': 'Index build failed',
+    'index.notReady': 'Index not ready',
+    'index.unknown': 'Index status unknown',
+    'index.files': 'Files {count}',
+    'index.chunks': 'Chunks {count}',
+    'index.version': 'Version {version}',
+    'index.elapsed': 'Built in {millis}ms',
+    'index.lastBuild': 'Last build {time}',
+    'index.hint': 'Refresh to load the index status',
+    'index.rebuild': 'Rebuild index',
+    'index.rebuildAccepted': 'Index rebuild started, it will refresh when done',
+    'index.rebuildBusy': 'A build is already running, please wait',
+    'index.rebuildFailed': 'Failed to start the rebuild',
+    'trace.title': 'Tool calls ({count})',
+    'trace.running': 'running',
+    'trace.evidence': 'Evidence {count}',
+    'trace.success': 'Success',
+    'trace.failed': 'Failed',
+  },
+);

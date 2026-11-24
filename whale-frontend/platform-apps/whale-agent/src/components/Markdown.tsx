@@ -3,6 +3,8 @@
 
 import type { ReactNode } from 'react';
 
+import { tt } from '../i18n/t';
+
 interface MarkdownProps {
   /** Markdown 原文（回答正文，增量拼接） */
   content: string;
@@ -156,7 +158,7 @@ function renderInline(
           type="button"
           className={`md-citation${activeCitation === sourceId ? ' md-citation-active' : ''}`}
           onClick={() => onCitation?.(sourceId)}
-          title={`查看证据 ${sourceId}`}
+          title={tt('evidence.jump', { id: sourceId })}
         >
           {sourceId}
         </button>,
