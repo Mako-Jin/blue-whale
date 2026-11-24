@@ -5,6 +5,7 @@
 
 import { Empty } from 'antd';
 import type { NavigationNodeView, NavigationSceneView } from '../api/scene';
+import { useI18n } from '../i18n';
 import {
   nodeGlyph,
   openNavigationEntry,
@@ -13,12 +14,13 @@ import {
 } from '../utils/sceneDisplay';
 
 export default function SceneMap2D({ scene }: { scene: NavigationSceneView }) {
+  const { t } = useI18n();
   const nodes = sortNodes(scene.nodes ?? []);
 
   if (nodes.length === 0) {
     return (
       <div className="scene-map">
-        <div className="scene-map-empty">当前场景暂无可访问节点</div>
+        <div className="scene-map-empty">{t('nav.map.empty')}</div>
       </div>
     );
   }
@@ -27,12 +29,12 @@ export default function SceneMap2D({ scene }: { scene: NavigationSceneView }) {
     <div
       className="scene-map"
       role="group"
-      aria-label={`${scene.name} 2D 导航地图（共 ${nodes.length} 个节点）`}
+      aria-label={t('nav.map.aria', { name: scene.name, count: nodes.length })}
     >
       {nodes.map((node, index) => {
         const position = resolveNodePosition(node, index, nodes.length);
         const entry = node.entries?.[0];
-        const entryLabel = entry ? entry.targetPath : '未绑定入口';
+        const entryLabel = entry ? entry.targetPath : t('nav.map.notBound');
         return (
           <button
             key={node.nodeKey}
@@ -43,7 +45,10 @@ export default function SceneMap2D({ scene }: { scene: NavigationSceneView }) {
                 : 'scene-map-node'
             }
             style={position}
-            aria-label={`${node.name}，${entry ? `入口 ${entry.targetPath}` : '暂无入口'}`}
+            aria-label={t('nav.map.nodeAria', {
+              name: node.name,
+              entry: entry ? t('nav.map.entry', { path: entry.targetPath }) : t('nav.map.noEntry'),
+            })}
             title={entry ? `${node.name} → ${entry.targetPath}` : node.name}
             onClick={() => {
               if (entry) {
@@ -71,12 +76,13 @@ export default function SceneMap2D({ scene }: { scene: NavigationSceneView }) {
  * @returns 列表表格
  */
 export function SceneNavigationList({ scene }: { scene: NavigationSceneView }) {
+  const { t } = useI18n();
   const nodes = sortNodes(scene.nodes ?? []);
   if (nodes.length === 0) {
-    return <Empty description="当前场景暂无可访问节点" image={Empty.PRESENTED_IMAGE_SIMPLE} />;
+    return <Empty description={t('nav.map.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />;
   }
   return (
-    <ul aria-label={`${scene.name} 导航节点列表`} style={{ listStyle: 'none', padding: 0 }}>
+    <ul aria-label={t('nav.list.aria', { name: scene.name })} style={{ listStyle: 'none', padding: 0 }}>
       {nodes.map((node: NavigationNodeView) => {
         const entry = node.entries?.[0];
         return (
@@ -93,7 +99,9 @@ export function SceneNavigationList({ scene }: { scene: NavigationSceneView }) {
             <span aria-hidden>{nodeGlyph(node)}</span>
             <span style={{ fontWeight: 600 }}>{node.name}</span>
             {node.parentKey ? (
-              <span style={{ color: '#8c8c8c', fontSize: 12 }}>父节点：{node.parentKey}</span>
+              <span style={{ color: '#8c8c8c', fontSize: 12 }}>
+                {t('nav.list.parent', { key: node.parentKey })}
+              </span>
             ) : null}
             {entry ? (
               <button
@@ -107,10 +115,12 @@ export function SceneNavigationList({ scene }: { scene: NavigationSceneView }) {
                   cursor: 'pointer',
                 }}
               >
-                打开 {entry.targetPath}
+                {t('nav.list.open', { path: entry.targetPath })}
               </button>
             ) : (
-              <span style={{ marginLeft: 'auto', color: '#8c8c8c', fontSize: 12 }}>未绑定入口</span>
+              <span style={{ marginLeft: 'auto', color: '#8c8c8c', fontSize: 12 }}>
+                {t('nav.map.notBound')}
+              </span>
             )}
           </li>
         );

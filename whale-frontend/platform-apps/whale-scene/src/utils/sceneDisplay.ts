@@ -12,46 +12,50 @@ import type {
   VisibilityEffect,
   VisibilitySubjectType,
 } from '../api/scene';
+import type { MessageKey } from '../i18n/messages';
+
+// 展示常量只存词条键，不存文案：模块级常量在首次 import 时求值，写死中文会把
+// 首屏语言冻住（用户切到英文后这些标签仍是中文）。消费方渲染时用 t() 现翻。
 
 interface LabelMeta {
-  text: string;
+  text: MessageKey;
   color: string;
 }
 
 /** 场景状态展示 */
 export const SCENE_STATUS_META: Record<SceneStatus, LabelMeta> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  PUBLISHED: { text: '已发布', color: 'green' },
-  OFFLINE: { text: '已下线', color: 'orange' },
+  DRAFT: { text: 'enum.sceneStatus.draft', color: 'default' },
+  PUBLISHED: { text: 'enum.sceneStatus.published', color: 'green' },
+  OFFLINE: { text: 'enum.sceneStatus.offline', color: 'orange' },
 };
 
 /** 节点类型展示 */
 export const NODE_TYPE_META: Record<SceneNodeType, LabelMeta> = {
-  REGION: { text: '区域', color: 'blue' },
-  BUILDING: { text: '建筑', color: 'geekblue' },
-  ENTRANCE: { text: '入口', color: 'green' },
+  REGION: { text: 'enum.node.region', color: 'blue' },
+  BUILDING: { text: 'enum.node.building', color: 'geekblue' },
+  ENTRANCE: { text: 'enum.node.entrance', color: 'green' },
 };
 
 /** 入口类型展示 */
-export const ENTRY_TYPE_LABEL: Record<EntryType, string> = {
-  SYSTEM: '业务系统',
-  PAGE: '页面路由',
-  KNOWLEDGE: '知识库',
-  EXTERNAL: '外部链接',
+export const ENTRY_TYPE_LABEL: Record<EntryType, MessageKey> = {
+  SYSTEM: 'enum.entry.system',
+  PAGE: 'enum.entry.page',
+  KNOWLEDGE: 'enum.entry.knowledge',
+  EXTERNAL: 'enum.entry.external',
 };
 
 /** 可见性主体类型展示 */
-export const SUBJECT_TYPE_LABEL: Record<VisibilitySubjectType, string> = {
-  ALL: '全体用户',
-  ROLE: '角色',
-  DEPT: '部门（首期仅登记）',
-  USER: '用户',
+export const SUBJECT_TYPE_LABEL: Record<VisibilitySubjectType, MessageKey> = {
+  ALL: 'enum.subject.all',
+  ROLE: 'enum.subject.role',
+  DEPT: 'enum.subject.dept',
+  USER: 'enum.subject.user',
 };
 
 /** 可见性效果展示 */
 export const EFFECT_META: Record<VisibilityEffect, LabelMeta> = {
-  ALLOW: { text: '允许', color: 'green' },
-  DENY: { text: '拒绝（优先）', color: 'red' },
+  ALLOW: { text: 'enum.effect.allow', color: 'green' },
+  DENY: { text: 'enum.effect.deny', color: 'red' },
 };
 
 /** 图标标识 → 展示字符（不引入额外图标库，避免 3D/2D 资源耦合） */

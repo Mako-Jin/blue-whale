@@ -19,8 +19,11 @@ import {
   type MfgBoardView,
   type NavigationSceneView,
 } from '../api/scene';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 export default function Scene3DPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -47,7 +50,7 @@ export default function Scene3DPage() {
       manager.start();
       managerRef.current = manager;
     } catch (reason) {
-      setWebglError(reason instanceof Error ? reason.message : 'WebGL 初始化失败');
+      setWebglError(reason instanceof Error ? reason.message : tt('runtime.webglInitFailed'));
     }
     return () => {
       managerRef.current = null;
@@ -67,7 +70,7 @@ export default function Scene3DPage() {
       })
       .catch((reason: unknown) => {
         if (!cancelled) {
-          setBoardError(reason instanceof Error ? reason.message : '制造看板数据加载失败');
+          setBoardError(reason instanceof Error ? reason.message : tt('runtime.boardLoadFailed'));
         }
       });
     return () => {
@@ -127,7 +130,7 @@ export default function Scene3DPage() {
         if (cancelled) {
           return;
         }
-        const text = reason instanceof Error ? reason.message : '3D 场景加载失败';
+        const text = reason instanceof Error ? reason.message : tt('runtime.scene3dLoadFailed');
         setError(text);
         message.error(text);
       })
@@ -147,7 +150,7 @@ export default function Scene3DPage() {
   const handleSceneChange = (sceneKey: string) => {
     setActiveKey(sceneKey);
     saveScenePreference({ viewMode: '3D', defaultSceneKey: sceneKey }).catch((reason: unknown) => {
-      const text = reason instanceof Error ? reason.message : '场景偏好保存失败';
+      const text = reason instanceof Error ? reason.message : tt('runtime.preferenceSaveFailed');
       message.warning(text);
     });
   };
@@ -165,26 +168,21 @@ export default function Scene3DPage() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space align="center" wrap>
         <Typography.Title level={3} style={{ margin: 0 }}>
-          城池导航 3D
+          {t('3d.title')}
         </Typography.Title>
         <Tag color={board?.degraded ? 'orange' : 'green'}>
-          {board?.degraded ? '数据降级' : '制造实时数据'}
+          {board?.degraded ? t('3d.tag.degraded') : t('3d.tag.realtime')}
         </Tag>
-        <Button onClick={backTo2D}>返回 2D</Button>
+        <Button onClick={backTo2D}>{t('3d.backTo2d')}</Button>
       </Space>
 
-      <Alert
-        type="info"
-        showIcon
-        message="3D 看板已接入制造实时数据"
-        description="柱体高度按生产订单完工数量占比渲染，数量来自 ERP 生产订单与库存余额；数据源不可用时页面会显式降级，不显示任何假数据。"
-      />
+      <Alert type="info" showIcon message={t('3d.alert.message')} description={t('3d.alert.description')} />
 
       {webglError ? (
         <Alert
           type="warning"
           showIcon
-          message="当前环境无法初始化 WebGL"
+          message={t('3d.webgl.message')}
           description={webglError}
         />
       ) : null}
@@ -193,8 +191,8 @@ export default function Scene3DPage() {
         <Alert
           type="warning"
           showIcon
-          message="制造数据源不可用，已降级"
-          description={board.message ?? 'ERP 未响应或未授权，页面不展示产量数字'}
+          message={t('3d.degraded.message')}
+          description={board.message ?? t('3d.degraded.description')}
         />
       ) : null}
       {boardError ? <Alert type="warning" showIcon message={boardError} /> : null}
@@ -202,9 +200,9 @@ export default function Scene3DPage() {
       <Card
         title={
           <Space wrap>
-            <span>场景</span>
+            <span>{t('3d.scene')}</span>
             <Select
-              aria-label="选择 3D 场景"
+              aria-label={t('3d.selectScene')}
               style={{ minWidth: 220 }}
               value={activeScene?.sceneKey}
               onChange={handleSceneChange}
@@ -212,7 +210,7 @@ export default function Scene3DPage() {
                 label: `${scene.name}（${scene.sceneKey}）`,
                 value: scene.sceneKey,
               }))}
-              placeholder="选择场景"
+              placeholder={t('3d.selectScenePlaceholder')}
               disabled={scenes.length === 0}
             />
           </Space>
@@ -220,23 +218,25 @@ export default function Scene3DPage() {
         extra={
           activeScene ? (
             <Typography.Text type="secondary">
-              布局版本 {activeScene.layoutVersion ?? '尚未发布'} · 可见节点{' '}
-              {activeScene.nodes?.length ?? 0} 个
+              {t('3d.meta', {
+                version: activeScene.layoutVersion ?? t('common.notPublished'),
+                count: activeScene.nodes?.length ?? 0,
+              })}
             </Typography.Text>
           ) : null
         }
       >
         {loading ? (
-          <Spin tip="加载 3D 场景…">
+          <Spin tip={t('3d.loading')}>
             <div style={{ height: 480 }} />
           </Spin>
         ) : null}
         {!loading && scenes.length === 0 ? (
-          <Empty description="暂无已发布的场景，或当前账号没有可见场景" />
+          <Empty description={t('3d.empty.published')} />
         ) : null}
         <div
           ref={containerRef}
-          aria-label="3D 场景画布"
+          aria-label={t('3d.canvas.aria')}
           style={{
             width: '100%',
             height: 480,
@@ -249,10 +249,12 @@ export default function Scene3DPage() {
 
       <Card
         size="small"
-        title="制造实时数量"
+        title={t('3d.qty.title')}
         extra={
           <Typography.Text type="secondary">
-            数据时间 {board?.generatedAt ? board.generatedAt.replace('T', ' ') : '—'}
+            {t('3d.dataTime', {
+              time: board?.generatedAt ? board.generatedAt.replace('T', ' ') : '—',
+            })}
           </Typography.Text>
         }
       >
@@ -263,14 +265,14 @@ export default function Scene3DPage() {
               rowKey="orderNo"
               pagination={false}
               dataSource={board.orders}
-              locale={{ emptyText: '暂无生产订单' }}
+              locale={{ emptyText: t('3d.order.empty') }}
               columns={[
-                { title: '生产订单', dataIndex: 'orderNo' },
-                { title: '物料', dataIndex: 'itemCode' },
-                { title: '计划', dataIndex: 'plannedQuantity' },
-                { title: '完工', dataIndex: 'completedQuantity' },
+                { title: t('3d.order.no'), dataIndex: 'orderNo' },
+                { title: t('3d.material'), dataIndex: 'itemCode' },
+                { title: t('3d.planned'), dataIndex: 'plannedQuantity' },
+                { title: t('3d.completed'), dataIndex: 'completedQuantity' },
                 {
-                  title: '状态',
+                  title: t('common.status'),
                   dataIndex: 'status',
                   render: (value: string) => <Tag>{value}</Tag>,
                 },
@@ -281,16 +283,16 @@ export default function Scene3DPage() {
               rowKey={(row) => `${row.warehouseId}-${row.itemCode}`}
               pagination={false}
               dataSource={board.stocks}
-              locale={{ emptyText: '暂无库存余额' }}
+              locale={{ emptyText: t('3d.stock.empty') }}
               columns={[
-                { title: '物料', dataIndex: 'itemCode' },
-                { title: '仓库ID', dataIndex: 'warehouseId' },
-                { title: '现货数量', dataIndex: 'quantity' },
+                { title: t('3d.material'), dataIndex: 'itemCode' },
+                { title: t('3d.warehouse'), dataIndex: 'warehouseId' },
+                { title: t('3d.quantity'), dataIndex: 'quantity' },
               ]}
             />
           </Space>
         ) : (
-          <Empty description="制造数据源不可用，暂不展示数量" />
+          <Empty description={t('3d.qty.empty')} />
         )}
       </Card>
     </Space>

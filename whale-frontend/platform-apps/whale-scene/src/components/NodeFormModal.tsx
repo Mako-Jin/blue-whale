@@ -13,6 +13,9 @@ import {
   type SceneNodeView,
   type SceneView,
 } from '../api/scene';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { tt } from '../i18n/t';
 
 interface NodeFormModalProps {
   open: boolean;
@@ -23,10 +26,10 @@ interface NodeFormModalProps {
   onSaved: () => void;
 }
 
-const NODE_TYPE_OPTIONS = [
-  { label: '区域', value: 'REGION' },
-  { label: '建筑', value: 'BUILDING' },
-  { label: '入口', value: 'ENTRANCE' },
+const NODE_TYPE_OPTIONS: Array<{ label: MessageKey; value: string }> = [
+  { label: 'enum.node.region', value: 'REGION' },
+  { label: 'enum.node.building', value: 'BUILDING' },
+  { label: 'enum.node.entrance', value: 'ENTRANCE' },
 ];
 
 export default function NodeFormModal({
@@ -37,6 +40,7 @@ export default function NodeFormModal({
   onCancel,
   onSaved,
 }: NodeFormModalProps) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [form] = Form.useForm<SceneNodeSaveCommand>();
   const [submitting, setSubmitting] = useState(false);
@@ -76,15 +80,15 @@ export default function NodeFormModal({
     try {
       if (node) {
         await updateSceneNode(scene.id, node.id, values);
-        message.success('节点已更新');
+        message.success(tt('runtime.nodeUpdated'));
       } else {
         await createSceneNode(scene.id, values);
-        message.success('节点已新增');
+        message.success(tt('runtime.nodeCreated'));
       }
       onSaved();
       onCancel();
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '节点保存失败');
+      message.error(reason instanceof Error ? reason.message : tt('runtime.nodeSaveFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -92,11 +96,14 @@ export default function NodeFormModal({
 
   const parentOptions = nodes
     .filter((item) => item.nodeKey !== node?.nodeKey)
-    .map((item) => ({ label: `${item.name}（${item.nodeKey}）`, value: item.nodeKey }));
+    .map((item) => ({
+      label: t('form.node.parentOption', { name: item.name, key: item.nodeKey }),
+      value: item.nodeKey,
+    }));
 
   return (
     <Modal
-      title={node ? `编辑节点：${node.name}` : '新增场景节点'}
+      title={node ? t('form.node.editTitle', { name: node.name }) : t('form.node.addTitle')}
       open={open}
       confirmLoading={submitting}
       onOk={handleOk}
@@ -106,54 +113,54 @@ export default function NodeFormModal({
       <Form<SceneNodeSaveCommand> form={form} layout="vertical">
         <Form.Item
           name="nodeKey"
-          label="节点标识"
+          label={t('form.node.nodeKey')}
           rules={[
-            { required: true, message: '请输入节点标识' },
-            { max: 64, message: '节点标识不能超过 64 个字符' },
+            { required: true, message: t('form.node.nodeKey.required') },
+            { max: 64, message: t('form.node.nodeKey.max') },
           ]}
         >
-          <Input placeholder="例如 oa-hall（场景内唯一）" />
+          <Input placeholder={t('form.node.nodeKey.placeholder')} />
         </Form.Item>
-        <Form.Item name="parentKey" label="父节点">
+        <Form.Item name="parentKey" label={t('form.node.parentKey')}>
           <Select
             allowClear
             showSearch
             optionFilterProp="label"
             options={parentOptions}
-            placeholder="不选则为根节点"
+            placeholder={t('form.node.parentKey.placeholder')}
           />
         </Form.Item>
         <Form.Item
           name="nodeType"
-          label="节点类型"
-          rules={[{ required: true, message: '请选择节点类型' }]}
+          label={t('form.node.nodeType')}
+          rules={[{ required: true, message: t('form.node.nodeType.required') }]}
         >
-          <Select options={NODE_TYPE_OPTIONS} />
+          <Select options={NODE_TYPE_OPTIONS.map((item) => ({ ...item, label: t(item.label) }))} />
         </Form.Item>
         <Form.Item
           name="name"
-          label="节点名称"
+          label={t('form.node.name')}
           rules={[
-            { required: true, message: '请输入节点名称' },
-            { max: 64, message: '节点名称不能超过 64 个字符' },
+            { required: true, message: t('form.node.name.required') },
+            { max: 64, message: t('form.node.name.max') },
           ]}
         >
-          <Input placeholder="例如 协同办公" />
+          <Input placeholder={t('form.node.name.placeholder')} />
         </Form.Item>
         <Form.Item
           name="icon"
-          label="图标标识"
-          rules={[{ max: 64, message: '图标标识不能超过 64 个字符' }]}
+          label={t('form.node.icon')}
+          rules={[{ max: 64, message: t('form.node.icon.max') }]}
         >
-          <Input placeholder="例如 oa / erp / doc，用于 2D 地图展示" />
+          <Input placeholder={t('form.node.icon.placeholder')} />
         </Form.Item>
-        <Form.Item name="x" label="2D 横坐标（0–1000）">
+        <Form.Item name="x" label={t('form.node.x')}>
           <InputNumber min={0} max={1000} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="y" label="2D 纵坐标（0–1000）">
+        <Form.Item name="y" label={t('form.node.y')}>
           <InputNumber min={0} max={1000} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="sortNo" label="同级排序号">
+        <Form.Item name="sortNo" label={t('form.node.sortNo')}>
           <InputNumber min={0} max={9999} style={{ width: '100%' }} />
         </Form.Item>
       </Form>

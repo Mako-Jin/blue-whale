@@ -49,6 +49,7 @@ MIGRATED = (
     "whale-agent",
     "whale-im",
     "whale-iot",
+    "whale-scene",
 )
 
 

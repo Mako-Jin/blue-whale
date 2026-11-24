@@ -42,6 +42,9 @@ import {
 } from '../api/scene';
 import BindingFormModal from '../components/BindingFormModal';
 import NodeFormModal from '../components/NodeFormModal';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { tt } from '../i18n/t';
 import {
   EFFECT_META,
   ENTRY_TYPE_LABEL,
@@ -58,16 +61,16 @@ interface RuleRow extends SceneVisibilityCommand {
   localKey: string;
 }
 
-const SUBJECT_TYPE_OPTIONS = [
-  { label: '角色', value: 'ROLE' },
-  { label: '用户', value: 'USER' },
-  { label: '部门（首期仅登记）', value: 'DEPT' },
-  { label: '全体用户', value: 'ALL' },
+const SUBJECT_TYPE_OPTIONS: Array<{ label: MessageKey; value: string }> = [
+  { label: 'enum.subject.role', value: 'ROLE' },
+  { label: 'enum.subject.user', value: 'USER' },
+  { label: 'enum.subject.dept', value: 'DEPT' },
+  { label: 'enum.subject.all', value: 'ALL' },
 ];
 
-const EFFECT_OPTIONS = [
-  { label: '允许', value: 'ALLOW' },
-  { label: '拒绝（优先）', value: 'DENY' },
+const EFFECT_OPTIONS: Array<{ label: MessageKey; value: string }> = [
+  { label: 'enum.effect.allow', value: 'ALLOW' },
+  { label: 'enum.effect.deny', value: 'DENY' },
 ];
 
 /**
@@ -97,6 +100,7 @@ function toRuleRows(visibilities: SceneVisibilityView[]): RuleRow[] {
 }
 
 export default function SceneEditorPage() {
+  const { t } = useI18n();
   const { message, modal } = App.useApp();
   const params = useParams<{ id: string }>();
   const sceneId = Number(params.id);
@@ -132,7 +136,7 @@ export default function SceneEditorPage() {
         setRules(toRuleRows(data.visibilities ?? []));
       })
       .catch((reason: unknown) => {
-        message.error(reason instanceof Error ? reason.message : '场景详情加载失败');
+        message.error(reason instanceof Error ? reason.message : tt('runtime.sceneDetailLoadFailed'));
       })
       .finally(() => setLoading(false));
   }, [sceneId, message]);
@@ -166,11 +170,11 @@ export default function SceneEditorPage() {
     const values = await sceneForm.validateFields();
     try {
       await updateScene(sceneId, values);
-      message.success('场景已更新');
+      message.success(tt('runtime.sceneUpdateSuccess'));
       setSceneModalOpen(false);
       load();
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '场景更新失败');
+      message.error(reason instanceof Error ? reason.message : tt('runtime.sceneUpdateFailed'));
     }
   };
 
@@ -179,12 +183,12 @@ export default function SceneEditorPage() {
       return;
     }
     modal.confirm({
-      title: `发布场景「${scene.name}」？`,
-      content: '发布将校验节点树与入口并生成布局快照，发布后导航才可见。',
-      okText: '发布',
+      title: t('manage.publish.title', { name: scene.name }),
+      content: t('manage.publish.content'),
+      okText: t('common.publish'),
       onOk: async () => {
         await publishScene(scene.id);
-        message.success('场景已发布');
+        message.success(tt('runtime.scenePublishSuccess'));
         load();
       },
     });
@@ -195,13 +199,13 @@ export default function SceneEditorPage() {
       return;
     }
     modal.confirm({
-      title: `下线场景「${scene.name}」？`,
-      content: '下线后该场景不再出现在城池导航，可稍后重新发布。',
-      okText: '下线',
+      title: t('manage.offline.title', { name: scene.name }),
+      content: t('manage.offline.content'),
+      okText: t('common.offline'),
       okButtonProps: { danger: true },
       onOk: async () => {
         await offlineScene(scene.id);
-        message.success('场景已下线');
+        message.success(tt('runtime.sceneOfflineSuccess'));
         load();
       },
     });
@@ -210,10 +214,10 @@ export default function SceneEditorPage() {
   const handleDeleteNode = async (node: SceneNodeView) => {
     try {
       await deleteSceneNode(node.id);
-      message.success('节点已删除');
+      message.success(tt('runtime.nodeDeleted'));
       load();
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '节点删除失败');
+      message.error(reason instanceof Error ? reason.message : tt('runtime.nodeDeleteFailed'));
     }
   };
 
@@ -242,10 +246,10 @@ export default function SceneEditorPage() {
           effect: rule.effect,
         })),
       );
-      message.success('可见性规则已保存');
+      message.success(tt('runtime.visibilitySaved'));
       load();
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '可见性保存失败');
+      message.error(reason instanceof Error ? reason.message : tt('runtime.visibilitySaveFailed'));
     } finally {
       setSavingRules(false);
     }
@@ -253,7 +257,7 @@ export default function SceneEditorPage() {
 
   const nodeColumns: ColumnsType<SceneNodeView> = [
     {
-      title: '节点',
+      title: t('editor.col.node'),
       key: 'node',
       render: (_value, record) => (
         <Space direction="vertical" size={0}>
@@ -265,37 +269,37 @@ export default function SceneEditorPage() {
       ),
     },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'nodeType',
       key: 'nodeType',
       width: 90,
       render: (value: SceneNodeView['nodeType']) => {
         const meta = NODE_TYPE_META[value];
-        return <Tag color={meta?.color}>{meta?.text ?? value}</Tag>;
+        return <Tag color={meta?.color}>{t(meta?.text ?? 'enum.node.region')}</Tag>;
       },
     },
     {
-      title: '父节点',
+      title: t('common.parentNode'),
       dataIndex: 'parentKey',
       key: 'parentKey',
       width: 160,
-      render: (value?: string | null) => value || '根节点',
+      render: (value?: string | null) => value || t('common.rootNode'),
     },
     {
-      title: '2D 坐标',
+      title: '2D',
       key: 'coordinate',
       width: 120,
       render: (_value, record) => `x=${record.x ?? '—'}, y=${record.y ?? '—'}`,
     },
     {
-      title: '排序',
+      title: t('form.node.sortNo'),
       dataIndex: 'sortNo',
       key: 'sortNo',
       width: 80,
       render: (value?: number | null) => value ?? 0,
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'actions',
       width: 180,
       render: (_value, record) => (
@@ -308,19 +312,19 @@ export default function SceneEditorPage() {
                 setNodeModalOpen(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canNode ? (
             <Popconfirm
-              title="删除该节点？"
-              description="存在子节点时服务端会拒绝删除。"
-              okText="删除"
+              title={t('editor.deleteNode.title')}
+              description={t('editor.deleteNode.desc')}
+              okText={t('common.delete')}
               okButtonProps={{ danger: true }}
               onConfirm={() => handleDeleteNode(record)}
             >
               <Button type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -331,7 +335,7 @@ export default function SceneEditorPage() {
 
   const bindingColumns: ColumnsType<SceneNodeView> = [
     {
-      title: '节点',
+      title: t('editor.col.node'),
       key: 'node',
       render: (_value, record) => (
         <Space direction="vertical" size={0}>
@@ -343,46 +347,46 @@ export default function SceneEditorPage() {
       ),
     },
     {
-      title: '入口类型',
+      title: t('editor.col.entryType'),
       key: 'entryType',
       width: 120,
       render: (_value, record) => {
         const binding = bindingByNodeId.get(record.id);
-        return binding ? ENTRY_TYPE_LABEL[binding.entryType] : '—';
+        return binding ? t(ENTRY_TYPE_LABEL[binding.entryType]) : '—';
       },
     },
     {
-      title: '入口地址',
+      title: t('editor.col.targetPath'),
       key: 'targetPath',
       render: (_value, record) => {
         const binding = bindingByNodeId.get(record.id);
-        return binding?.targetPath ?? '未绑定';
+        return binding?.targetPath ?? t('common.notBound');
       },
     },
     {
-      title: '权限码',
+      title: t('editor.col.permissionCode'),
       key: 'permissionCode',
       width: 200,
       render: (_value, record) => bindingByNodeId.get(record.id)?.permissionCode || '—',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       key: 'enabled',
       width: 90,
       render: (_value, record) => {
         const binding = bindingByNodeId.get(record.id);
         if (!binding) {
-          return <Tag>未绑定</Tag>;
+          return <Tag>{t('common.notBound')}</Tag>;
         }
         return (
           <Tag color={binding.enabled ? 'green' : 'default'}>
-            {binding.enabled ? '启用' : '停用'}
+            {binding.enabled ? t('common.enable') : t('common.disable')}
           </Tag>
         );
       },
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'actions',
       width: 120,
       render: (_value, record) =>
@@ -394,7 +398,7 @@ export default function SceneEditorPage() {
               setBindingModalOpen(true);
             }}
           >
-            {bindingByNodeId.has(record.id) ? '编辑入口' : '绑定入口'}
+            {bindingByNodeId.has(record.id) ? t('editor.editEntry') : t('editor.bindEntry')}
           </Button>
         ) : null,
     },
@@ -402,37 +406,37 @@ export default function SceneEditorPage() {
 
   const ruleColumns: ColumnsType<RuleRow> = [
     {
-      title: '作用节点',
+      title: t('editor.form.nodeId'),
       key: 'node',
       width: 220,
       render: (_value, record) =>
         record.nodeId && record.nodeId > 0
-          ? (nodeNameById.get(record.nodeId) ?? `节点 ${record.nodeId}`)
-          : '场景级',
+          ? (nodeNameById.get(record.nodeId) ?? t('editor.col.nodeFallback', { id: record.nodeId }))
+          : t('common.sceneLevel'),
     },
     {
-      title: '主体',
+      title: t('editor.col.subject'),
       key: 'subject',
       width: 200,
       render: (_value, record) => {
-        const label = SUBJECT_TYPE_LABEL[record.subjectType] ?? record.subjectType;
+        const label = t(SUBJECT_TYPE_LABEL[record.subjectType] ?? 'enum.subject.role');
         return record.subjectType === 'ALL' || !record.subjectId
           ? label
-          : `${label}：${record.subjectId}`;
+          : t('editor.subjectWithId', { label, id: record.subjectId });
       },
     },
     {
-      title: '效果',
+      title: t('common.effect'),
       dataIndex: 'effect',
       key: 'effect',
       width: 140,
       render: (value: VisibilityEffect) => {
         const meta = EFFECT_META[value];
-        return <Tag color={meta?.color}>{meta?.text ?? value}</Tag>;
+        return <Tag color={meta?.color}>{t(meta?.text ?? 'enum.effect.allow')}</Tag>;
       },
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'actions',
       width: 100,
       render: (_value, record) => (
@@ -443,7 +447,7 @@ export default function SceneEditorPage() {
             setRules((prev) => prev.filter((rule) => rule.localKey !== record.localKey))
           }
         >
-          移除
+          {t('common.delete')}
         </Button>
       ),
     },
@@ -456,10 +460,10 @@ export default function SceneEditorPage() {
         loading={loading}
         title={
           <Space wrap>
-            <span>{scene?.name ?? '场景'}</span>
+            <span>{scene?.name ?? t('editor.sceneFallback')}</span>
             {scene ? (
               <Tag color={SCENE_STATUS_META[scene.status]?.color}>
-                {SCENE_STATUS_META[scene.status]?.text ?? scene.status}
+                {t(SCENE_STATUS_META[scene.status]?.text ?? 'enum.sceneStatus.draft')}
               </Tag>
             ) : null}
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
@@ -470,32 +474,32 @@ export default function SceneEditorPage() {
         extra={
           <Space wrap>
             {canEditScene ? (
-              <Button onClick={() => setSceneModalOpen(true)}>编辑场景</Button>
+              <Button onClick={() => setSceneModalOpen(true)}>{t('editor.editScene')}</Button>
             ) : null}
             {canPublish && scene?.status !== 'PUBLISHED' ? (
               <Button type="primary" onClick={handlePublish}>
-                发布
+                {t('common.publish')}
               </Button>
             ) : null}
             {canOffline && scene?.status === 'PUBLISHED' ? (
               <Button danger onClick={handleOffline}>
-                下线
+                {t('common.offline')}
               </Button>
             ) : null}
           </Space>
         }
       >
         <Descriptions size="small" column={2}>
-          <Descriptions.Item label="场景说明" span={2}>
+          <Descriptions.Item label={t('editor.label.description')} span={2}>
             {scene?.description || '—'}
           </Descriptions.Item>
-          <Descriptions.Item label="布局版本">
-            {scene?.layoutVersion ?? '尚未发布'}
+          <Descriptions.Item label={t('editor.label.layoutVersion')}>
+            {scene?.layoutVersion ?? t('common.notPublished')}
           </Descriptions.Item>
-          <Descriptions.Item label="最近发布">
+          <Descriptions.Item label={t('editor.label.publishedAt')}>
             {formatDateTime(scene?.publishedAt)}
           </Descriptions.Item>
-          <Descriptions.Item label="快照校验和" span={2}>
+          <Descriptions.Item label={t('editor.label.checksum')} span={2}>
             {detail?.latestLayout?.checksum ? (
               <Typography.Text copyable style={{ fontSize: 12 }}>
                 {detail.latestLayout.checksum}
@@ -511,16 +515,16 @@ export default function SceneEditorPage() {
         activeKey={tab}
         onChange={(key) => setSearchParams({ tab: key })}
         items={[
-          { key: 'nodes', label: `节点（${nodes.length}）` },
-          { key: 'bindings', label: `入口绑定（${bindings.length}）` },
-          { key: 'visibility', label: `可见性（${rules.length}）` },
+          { key: 'nodes', label: t('editor.tab.nodes', { count: nodes.length }) },
+          { key: 'bindings', label: t('editor.tab.bindings', { count: bindings.length }) },
+          { key: 'visibility', label: t('editor.tab.visibility', { count: rules.length }) },
         ]}
       />
 
       {tab === 'nodes' ? (
         <Card
           size="small"
-          title="节点树"
+          title={t('editor.card.nodeTree')}
           extra={
             canNode ? (
               <Button
@@ -530,7 +534,7 @@ export default function SceneEditorPage() {
                   setNodeModalOpen(true);
                 }}
               >
-                新增节点
+                {t('editor.newNode')}
               </Button>
             ) : null
           }
@@ -539,7 +543,7 @@ export default function SceneEditorPage() {
             type="info"
             showIcon
             style={{ marginBottom: 12 }}
-            message="2D 优先：节点坐标 x / y 取 0–1000；3D 高度 z 将在 M3 启用，本波不录入。"
+            message={t('editor.alert.nodes')}
           />
           <Table<SceneNodeView>
             rowKey="id"
@@ -548,18 +552,18 @@ export default function SceneEditorPage() {
             columns={nodeColumns}
             dataSource={nodes}
             pagination={false}
-            locale={{ emptyText: '暂无节点，先新增区域或入口' }}
+            locale={{ emptyText: t('editor.empty.nodes') }}
           />
         </Card>
       ) : null}
 
       {tab === 'bindings' ? (
-        <Card size="small" title="节点入口">
+        <Card size="small" title={t('editor.card.nodeEntry')}>
           <Alert
             type="info"
             showIcon
             style={{ marginBottom: 12 }}
-            message="一个节点仅一个入口，重复保存即覆盖；发布时要求至少 1 个启用入口。"
+            message={t('editor.alert.bindings')}
           />
           <Table<SceneNodeView>
             rowKey="id"
@@ -568,7 +572,7 @@ export default function SceneEditorPage() {
             columns={bindingColumns}
             dataSource={nodes}
             pagination={false}
-            locale={{ emptyText: '暂无节点，请先在「节点」页签新增入口节点' }}
+            locale={{ emptyText: t('editor.empty.bindings') }}
           />
         </Card>
       ) : null}
@@ -576,11 +580,11 @@ export default function SceneEditorPage() {
       {tab === 'visibility' ? (
         <Card
           size="small"
-          title="可见性规则"
+          title={t('editor.card.visibility')}
           extra={
             canVisibility ? (
               <Button type="primary" loading={savingRules} onClick={handleSaveRules}>
-                保存规则
+                {t('editor.saveRules')}
               </Button>
             ) : null
           }
@@ -589,7 +593,7 @@ export default function SceneEditorPage() {
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
-            message="拒绝（DENY）优先；存在允许（ALLOW）规则时按白名单解析；节点被拒绝时整棵子树隐藏。保存将整体替换现有规则。"
+            message={t('editor.alert.visibility')}
           />
           <Table<RuleRow>
             rowKey={(record) => record.localKey}
@@ -598,7 +602,7 @@ export default function SceneEditorPage() {
             columns={ruleColumns}
             dataSource={rules}
             pagination={false}
-            locale={{ emptyText: '暂无规则，默认对全体登录用户可见' }}
+            locale={{ emptyText: t('editor.empty.rules') }}
             style={{ marginBottom: 16 }}
           />
           {canVisibility ? (
@@ -611,22 +615,22 @@ export default function SceneEditorPage() {
                 effect: 'DENY' as VisibilityEffect,
               }}
             >
-              <Form.Item name="nodeId" label="作用节点">
+              <Form.Item name="nodeId" label={t('editor.form.nodeId')}>
                 <Select
                   style={{ width: 200 }}
                   options={[
-                    { label: '场景级', value: 0 },
+                    { label: t('common.sceneLevel'), value: 0 },
                     ...nodes.map((node) => ({
-                      label: `${node.name}（${node.nodeKey}）`,
+                      label: t('form.node.parentOption', { name: node.name, key: node.nodeKey }),
                       value: node.id,
                     })),
                   ]}
                 />
               </Form.Item>
-              <Form.Item name="subjectType" label="主体类型" rules={[{ required: true }]}>
+              <Form.Item name="subjectType" label={t('editor.form.subjectType')} rules={[{ required: true }]}>
                 <Select
                   style={{ width: 170 }}
-                  options={SUBJECT_TYPE_OPTIONS}
+                  options={SUBJECT_TYPE_OPTIONS.map((item) => ({ ...item, label: t(item.label) }))}
                   onChange={(value: VisibilitySubjectType) => {
                     if (value === 'ALL') {
                       addRuleForm.setFieldsValue({ subjectId: undefined });
@@ -636,27 +640,27 @@ export default function SceneEditorPage() {
               </Form.Item>
               <Form.Item
                 name="subjectId"
-                label="主体标识"
+                label={t('editor.form.subjectId')}
                 rules={[
                   {
                     validator: (_rule, value) =>
                       subjectType === 'ALL' || value
                         ? Promise.resolve()
-                        : Promise.reject(new Error('非“全体用户”时请输入主体标识')),
+                        : Promise.reject(new Error(t('editor.form.subjectIdError'))),
                   },
                 ]}
               >
                 <Input
                   style={{ width: 180 }}
                   disabled={subjectType === 'ALL'}
-                  placeholder="角色码 / 用户 ID / 部门 ID"
+                  placeholder={t('editor.form.subjectIdPlaceholder')}
                 />
               </Form.Item>
-              <Form.Item name="effect" label="效果" rules={[{ required: true }]}>
-                <Select style={{ width: 140 }} options={EFFECT_OPTIONS} />
+              <Form.Item name="effect" label={t('common.effect')} rules={[{ required: true }]}>
+                <Select style={{ width: 140 }} options={EFFECT_OPTIONS.map((item) => ({ ...item, label: t(item.label) }))} />
               </Form.Item>
               <Form.Item>
-                <Button onClick={handleAddRule}>添加规则</Button>
+                <Button onClick={handleAddRule}>{t('editor.addRule')}</Button>
               </Form.Item>
             </Form>
           ) : null}
@@ -664,7 +668,7 @@ export default function SceneEditorPage() {
       ) : null}
 
       <Modal
-        title="编辑场景"
+        title={t('editor.editScene')}
         open={sceneModalOpen}
         onOk={handleSceneSave}
         onCancel={() => setSceneModalOpen(false)}
@@ -673,29 +677,29 @@ export default function SceneEditorPage() {
         <Form<SceneSaveCommand> form={sceneForm} layout="vertical">
           <Form.Item
             name="sceneKey"
-            label="场景标识"
-            extra="2–64 位小写字母 / 数字 / 连字符，且以字母开头；已发布场景不可修改。"
+            label={t('form.sceneKey')}
+            extra={t('editor.editScene.extra')}
             rules={[
-              { required: true, message: '请输入场景标识' },
-              { pattern: /^[a-z][a-z0-9-]{1,63}$/, message: '场景标识格式不合法' },
+              { required: true, message: t('form.sceneKey.required') },
+              { pattern: /^[a-z][a-z0-9-]{1,63}$/, message: t('form.sceneKey.invalid') },
             ]}
           >
             <Input disabled={scene?.status === 'PUBLISHED'} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="场景名称"
+            label={t('form.sceneName')}
             rules={[
-              { required: true, message: '请输入场景名称' },
-              { max: 128, message: '场景名称不能超过 128 个字符' },
+              { required: true, message: t('form.sceneName.required') },
+              { max: 128, message: t('form.sceneName.max') },
             ]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="description"
-            label="场景说明"
-            rules={[{ max: 500, message: '场景说明不能超过 500 个字符' }]}
+            label={t('form.sceneDesc')}
+            rules={[{ max: 500, message: t('form.sceneDesc.max') }]}
           >
             <Input.TextArea rows={3} />
           </Form.Item>

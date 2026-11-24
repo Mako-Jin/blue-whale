@@ -11,6 +11,9 @@ import {
   type NodeBindingView,
   type SceneNodeView,
 } from '../api/scene';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { tt } from '../i18n/t';
 
 interface BindingFormModalProps {
   open: boolean;
@@ -20,11 +23,11 @@ interface BindingFormModalProps {
   onSaved: () => void;
 }
 
-const ENTRY_TYPE_OPTIONS = [
-  { label: '业务系统', value: 'SYSTEM' },
-  { label: '页面路由', value: 'PAGE' },
-  { label: '知识库', value: 'KNOWLEDGE' },
-  { label: '外部链接', value: 'EXTERNAL' },
+const ENTRY_TYPE_OPTIONS: Array<{ label: MessageKey; value: string }> = [
+  { label: 'enum.entry.system', value: 'SYSTEM' },
+  { label: 'enum.entry.page', value: 'PAGE' },
+  { label: 'enum.entry.knowledge', value: 'KNOWLEDGE' },
+  { label: 'enum.entry.external', value: 'EXTERNAL' },
 ];
 
 export default function BindingFormModal({
@@ -34,6 +37,7 @@ export default function BindingFormModal({
   onCancel,
   onSaved,
 }: BindingFormModalProps) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [form] = Form.useForm<NodeBindingSaveCommand>();
   const [submitting, setSubmitting] = useState(false);
@@ -67,11 +71,11 @@ export default function BindingFormModal({
     setSubmitting(true);
     try {
       await saveNodeBinding(node.id, values);
-      message.success('入口已保存');
+      message.success(tt('runtime.bindingSaved'));
       onSaved();
       onCancel();
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '入口保存失败');
+      message.error(reason instanceof Error ? reason.message : tt('runtime.bindingSaveFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -79,7 +83,7 @@ export default function BindingFormModal({
 
   return (
     <Modal
-      title={node ? `设置入口：${node.name}` : '设置入口'}
+      title={node ? t('form.binding.titleFor', { name: node.name }) : t('form.binding.title')}
       open={open}
       confirmLoading={submitting}
       onOk={handleOk}
@@ -89,31 +93,31 @@ export default function BindingFormModal({
       <Form<NodeBindingSaveCommand> form={form} layout="vertical">
         <Form.Item
           name="entryType"
-          label="入口类型"
-          rules={[{ required: true, message: '请选择入口类型' }]}
+          label={t('form.binding.entryType')}
+          rules={[{ required: true, message: t('form.binding.entryType.required') }]}
         >
-          <Select options={ENTRY_TYPE_OPTIONS} />
+          <Select options={ENTRY_TYPE_OPTIONS.map((item) => ({ ...item, label: t(item.label) }))} />
         </Form.Item>
         <Form.Item
           name="targetPath"
-          label="入口地址"
-          extra="仅允许平台内 `/` 路径或 http/https 外链；发布时后端会拒绝内网地址与危险协议。"
+          label={t('form.binding.targetPath')}
+          extra={t('form.binding.targetPath.extra')}
           rules={[
-            { required: true, message: '请输入入口地址' },
-            { max: 512, message: '入口地址不能超过 512 个字符' },
+            { required: true, message: t('form.binding.targetPath.required') },
+            { max: 512, message: t('form.binding.targetPath.max') },
           ]}
         >
-          <Input placeholder="例如 /oa 或 https://example.com" />
+          <Input placeholder={t('form.binding.targetPath.placeholder')} />
         </Form.Item>
         <Form.Item
           name="permissionCode"
-          label="所需权限码"
-          rules={[{ max: 128, message: '权限码不能超过 128 个字符' }]}
-          extra="例如 sys:oa:leave:list；留空表示登录用户均可见。"
+          label={t('form.binding.permissionCode')}
+          rules={[{ max: 128, message: t('form.binding.permissionCode.max') }]}
+          extra={t('form.binding.permissionCode.extra')}
         >
           <Input placeholder="sys:oa:leave:list" />
         </Form.Item>
-        <Form.Item name="enabled" label="是否启用" valuePropName="checked">
+        <Form.Item name="enabled" label={t('form.binding.enabled')} valuePropName="checked">
           <Switch />
         </Form.Item>
       </Form>

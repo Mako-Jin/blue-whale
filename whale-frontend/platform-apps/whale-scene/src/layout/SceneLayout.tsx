@@ -4,16 +4,18 @@
 
 import { Layout, Menu, Tag, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 const { Header, Content } = Layout;
 
 /** 导航项（与基座菜单 /scene/manage、/scene/bindings、/scene/visibility 对齐） */
-const NAV_ITEMS = [
-  { key: '/navigation', label: '城池导航' },
-  { key: '/3d', label: '3D 视图' },
-  { key: '/manage', label: '场景管理' },
-  { key: '/bindings', label: '入口绑定' },
-  { key: '/visibility', label: '可见性' },
+const NAV_ITEMS: Array<{ key: string; label: MessageKey }> = [
+  { key: '/navigation', label: 'shell.nav.navigation' },
+  { key: '/3d', label: 'shell.nav.3d' },
+  { key: '/manage', label: 'shell.nav.manage' },
+  { key: '/bindings', label: 'shell.nav.bindings' },
+  { key: '/visibility', label: 'shell.nav.visibility' },
 ];
 
 /** 当前路由对应的导航项（编辑页按 ?tab= 归属入口绑定 / 可见性） */
@@ -41,6 +43,7 @@ function resolveActiveKey(pathname: string, search: string): string {
 }
 
 export default function SceneLayout() {
+  const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -58,12 +61,12 @@ export default function SceneLayout() {
         }}
       >
         <Typography.Title level={4} style={{ margin: 0, whiteSpace: 'nowrap' }}>
-          城池导航
+          {t('shell.nav.navigation')}
         </Typography.Title>
         <Menu
           mode="horizontal"
           selectedKeys={[resolveActiveKey(location.pathname, location.search)]}
-          items={NAV_ITEMS}
+          items={NAV_ITEMS.map((item) => ({ key: item.key, label: t(item.label) }))}
           onClick={({ key }) => navigate(key)}
           style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
         />
@@ -71,7 +74,7 @@ export default function SceneLayout() {
           color={location.pathname.startsWith('/3d') ? 'green' : 'blue'}
           style={{ marginInlineEnd: 0 }}
         >
-          {location.pathname.startsWith('/3d') ? '3D 模式' : '2D 模式'}
+          {location.pathname.startsWith('/3d') ? t('shell.mode.3d') : t('shell.mode.2d')}
         </Tag>
       </Header>
       <Content style={{ padding: 24 }}>

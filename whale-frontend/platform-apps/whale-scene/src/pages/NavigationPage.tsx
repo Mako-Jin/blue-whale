@@ -13,10 +13,13 @@ import {
   type SceneMeta,
 } from '../api/scene';
 import SceneMap2D, { SceneNavigationList } from '../components/SceneMap2D';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 type ViewMode = 'map' | 'list';
 
 export default function NavigationPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [scenes, setScenes] = useState<NavigationSceneView[]>([]);
@@ -35,7 +38,7 @@ export default function NavigationPage() {
         setError(null);
       })
       .catch((reason: unknown) => {
-        const text = reason instanceof Error ? reason.message : '场景导航加载失败';
+        const text = reason instanceof Error ? reason.message : tt('runtime.navLoadFailed');
         setError(text);
         message.error(text);
       })
@@ -53,15 +56,15 @@ export default function NavigationPage() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space align="center" wrap>
         <Typography.Title level={3} style={{ margin: 0 }}>
-          城池导航
+          {t('nav.title')}
         </Typography.Title>
-        <Tag color="blue">2D 优先</Tag>
+        <Tag color="blue">{t('nav.2dFirst')}</Tag>
         <Button type="primary" onClick={() => navigate('/3d')}>
-          切换到 3D
+          {t('nav.switchTo3d')}
         </Button>
         {meta ? (
           <Typography.Text type="secondary">
-            节点上限 {meta.maxNodesPerScene} / 层级上限 {meta.maxNodeDepth}
+            {t('nav.limit', { maxNodes: meta.maxNodesPerScene, maxDepth: meta.maxNodeDepth })}
           </Typography.Text>
         ) : null}
       </Space>
@@ -70,22 +73,22 @@ export default function NavigationPage() {
         <Alert
           type="info"
           showIcon
-          message="当前默认 2D 导航，可切换到 3D 预览"
-          description="2D 仍是默认生产力视图；3D 目前用于接入验证，仅渲染一个测试正方体，场景选择会保存为个人偏好。"
+          message={t('nav.alert.message')}
+          description={t('nav.alert.description')}
         />
       ) : null}
 
       {error ? <Alert type="warning" showIcon message={error} /> : null}
 
       {scenes.length === 0 && !loading ? (
-        <Empty description="暂无已发布的场景，或当前账号没有可见场景" />
+        <Empty description={t('nav.empty.published')} />
       ) : (
         <Card
           title={
             <Space wrap>
-              <span>场景</span>
+              <span>{t('nav.scene')}</span>
               <Select
-                aria-label="选择场景"
+                aria-label={t('nav.selectScene')}
                 style={{ minWidth: 220 }}
                 value={activeScene?.sceneKey}
                 onChange={setActiveKey}
@@ -93,7 +96,7 @@ export default function NavigationPage() {
                   label: `${scene.name}（${scene.sceneKey}）`,
                   value: scene.sceneKey,
                 }))}
-                placeholder="选择场景"
+                placeholder={t('nav.selectScene')}
               />
             </Space>
           }
@@ -103,22 +106,25 @@ export default function NavigationPage() {
               onChange={(event) => setMode(event.target.value as ViewMode)}
               optionType="button"
               buttonStyle="solid"
-              aria-label="切换地图或列表视图"
+              aria-label={t('nav.toggleView')}
             >
-              <Radio.Button value="map">地图</Radio.Button>
-              <Radio.Button value="list">列表</Radio.Button>
+              <Radio.Button value="map">{t('nav.view.map')}</Radio.Button>
+              <Radio.Button value="list">{t('nav.view.list')}</Radio.Button>
             </Radio.Group>
           }
         >
           {loading ? (
-            <Spin tip="加载场景导航…">
+            <Spin tip={t('nav.loading')}>
               <div style={{ height: 360 }} />
             </Spin>
           ) : activeScene ? (
             <Space direction="vertical" size={12} style={{ width: '100%' }}>
               <Typography.Text type="secondary">
-                {activeScene.name} · 布局版本 {activeScene.layoutVersion ?? '尚未发布'} · 可见节点{' '}
-                {activeScene.nodes?.length ?? 0} 个
+                {t('nav.meta', {
+                  name: activeScene.name,
+                  version: activeScene.layoutVersion ?? t('common.notPublished'),
+                  count: activeScene.nodes?.length ?? 0,
+                })}
               </Typography.Text>
               {mode === 'map' ? (
                 <SceneMap2D scene={activeScene} />
@@ -127,7 +133,7 @@ export default function NavigationPage() {
               )}
             </Space>
           ) : (
-            <Empty description="暂无可展示场景" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            <Empty description={t('nav.empty.display')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
           )}
         </Card>
       )}
