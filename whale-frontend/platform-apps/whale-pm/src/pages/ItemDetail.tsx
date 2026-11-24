@@ -31,11 +31,12 @@ import {
   type WorkItem,
   type WorkItemLink,
 } from '../api/pm';
+import { useI18n } from '../i18n';
 import {
-  LINK_TYPE_OPTIONS,
   formatDate,
   formatTime,
   hasPermission,
+  linkTypeOptions,
   priorityColor,
   priorityLabel,
   statusColor,
@@ -43,6 +44,7 @@ import {
 } from '../utils';
 
 export default function ItemDetail() {
+  const { t } = useI18n();
   const { projectId = '', itemId = '' } = useParams();
   const { message } = App.useApp();
   const [item, setItem] = useState<WorkItem | null>(null);
@@ -112,7 +114,7 @@ export default function ItemDetail() {
         targetStatusId: values.targetStatusId,
         comment: values.comment,
       });
-      message.success('状态已流转');
+      message.success(t('runtime.statusTransitioned'));
       setTransitionModalOpen(false);
       await load();
     } catch (error) {
@@ -127,7 +129,7 @@ export default function ItemDetail() {
     try {
       await itemApi.addComment(item.id, { content: commentText.trim() });
       setCommentText('');
-      message.success('评论已发布');
+      message.success(t('runtime.commentPublished'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -137,7 +139,7 @@ export default function ItemDetail() {
   const removeComment = async (comment: Comment) => {
     try {
       await itemApi.removeComment(comment.id);
-      message.success('评论已删除');
+      message.success(t('runtime.commentDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -154,7 +156,7 @@ export default function ItemDetail() {
         fileId: Number(values.fileId),
         fileName: values.fileName,
       });
-      message.success('附件已登记');
+      message.success(t('runtime.attachmentRegistered'));
       setAttachmentModalOpen(false);
       await load();
     } catch (error) {
@@ -165,7 +167,7 @@ export default function ItemDetail() {
   const removeAttachment = async (attachment: Attachment) => {
     try {
       await itemApi.removeAttachment(attachment.id);
-      message.success('附件已解除');
+      message.success(t('runtime.attachmentDetached'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -182,7 +184,7 @@ export default function ItemDetail() {
         targetItemId: Number(values.targetItemId),
         linkType: values.linkType,
       });
-      message.success('关联已新增');
+      message.success(t('runtime.linkAdded'));
       setLinkModalOpen(false);
       await load();
     } catch (error) {
@@ -193,7 +195,7 @@ export default function ItemDetail() {
   const removeLink = async (link: WorkItemLink) => {
     try {
       await itemApi.removeLink(link.id);
-      message.success('关联已删除');
+      message.success(t('runtime.linkDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -214,45 +216,49 @@ export default function ItemDetail() {
   };
 
   const attachmentColumns: ColumnsType<Attachment> = [
-    { title: '文件名', dataIndex: 'fileName' },
-    { title: '文件ID', dataIndex: 'fileId', width: 140 },
+    { title: t('item.fileName'), dataIndex: 'fileName' },
+    { title: t('item.fileId'), dataIndex: 'fileId', width: 140 },
     {
-      title: '上传人',
+      title: t('item.uploader'),
       dataIndex: 'uploaderId',
       width: 120,
       render: (value?: string) => value ?? '-',
     },
-    { title: '时间', dataIndex: 'createTime', width: 170, render: formatTime },
+    { title: t('common.time'), dataIndex: 'createTime', width: 170, render: formatTime },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         hasPermission('sys:pm:attachment:edit') && (
           <Button type="link" size="small" danger onClick={() => void removeAttachment(record)}>
-            解除
+            {t('item.detach')}
           </Button>
         ),
     },
   ];
 
   const linkColumns: ColumnsType<WorkItemLink> = [
-    { title: '类型', dataIndex: 'linkType', width: 140 },
+    { title: t('item.linkType'), dataIndex: 'linkType', width: 140 },
     {
-      title: '目标编号',
+      title: t('item.targetKey'),
       dataIndex: 'targetKey',
       width: 140,
       render: (value?: string) => value ?? '-',
     },
-    { title: '目标标题', dataIndex: 'targetTitle', render: (value?: string) => value ?? '-' },
     {
-      title: '操作',
+      title: t('item.targetTitle'),
+      dataIndex: 'targetTitle',
+      render: (value?: string) => value ?? '-',
+    },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         hasPermission('sys:pm:link:edit') && (
           <Button type="link" size="small" danger onClick={() => void removeLink(record)}>
-            删除
+            {t('common.delete')}
           </Button>
         ),
     },
@@ -269,7 +275,7 @@ export default function ItemDetail() {
   return (
     <div style={{ padding: 24 }}>
       <Space style={{ marginBottom: 16 }} wrap>
-        <Link to={`/project/${projectId}/backlog`}>← 返回 Backlog</Link>
+        <Link to={`/project/${projectId}/backlog`}>{t('item.backToBacklog')}</Link>
         {item && (
           <>
             <Typography.Title level={5} style={{ margin: 0 }}>
@@ -285,7 +291,7 @@ export default function ItemDetail() {
                   setTransitionModalOpen(true);
                 }}
               >
-                状态流转
+                {t('item.statusTransition')}
               </Button>
             )}
           </>
@@ -295,17 +301,31 @@ export default function ItemDetail() {
       {item && (
         <Card size="small" style={{ marginBottom: 16 }}>
           <Descriptions column={4} size="small">
-            <Descriptions.Item label="描述" span={4}>
+            <Descriptions.Item label={t('common.description')} span={4}>
               {item.description ?? '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="负责人">{item.assigneeId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="报告人">{item.reporterId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="故事点">{item.storyPoints ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="截止日期">{formatDate(item.dueDate)}</Descriptions.Item>
-            <Descriptions.Item label="所属迭代">{item.sprintId ?? '未加入迭代'}</Descriptions.Item>
-            <Descriptions.Item label="父工作项">{item.parentId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="创建时间">{formatTime(item.createTime)}</Descriptions.Item>
-            <Descriptions.Item label="更新时间">{formatTime(item.updateTime)}</Descriptions.Item>
+            <Descriptions.Item label={t('common.assignee')}>
+              {item.assigneeId ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('item.reporter')}>
+              {item.reporterId ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.storyPoints')}>
+              {item.storyPoints ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.dueDate')}>
+              {formatDate(item.dueDate)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.sprint')}>
+              {item.sprintId ?? t('item.sprintPlaceholder')}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('item.parent')}>{item.parentId ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('common.createTime')}>
+              {formatTime(item.createTime)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.updateTime')}>
+              {formatTime(item.updateTime)}
+            </Descriptions.Item>
           </Descriptions>
         </Card>
       )}
@@ -314,24 +334,24 @@ export default function ItemDetail() {
         items={[
           {
             key: 'comment',
-            label: `评论 ${comments.length}`,
+            label: t('item.tabComments', { count: comments.length }),
             children: (
               <div>
                 <Space.Compact style={{ width: '100%', marginBottom: 12 }}>
                   <Input
-                    placeholder="写下评论…"
+                    placeholder={t('item.commentPlaceholder')}
                     value={commentText}
                     onChange={(event) => setCommentText(event.target.value)}
                     onPressEnter={() => void submitComment()}
                   />
                   <Button type="primary" onClick={() => void submitComment()}>
-                    发布
+                    {t('item.publish')}
                   </Button>
                 </Space.Compact>
                 <List
                   size="small"
                   dataSource={comments}
-                  locale={{ emptyText: '暂无评论' }}
+                  locale={{ emptyText: t('common.noComments') }}
                   renderItem={(comment) => (
                     <List.Item
                       actions={
@@ -344,7 +364,7 @@ export default function ItemDetail() {
                                 danger
                                 onClick={() => void removeComment(comment)}
                               >
-                                删除
+                                {t('common.delete')}
                               </Button>,
                             ]
                           : []
@@ -364,12 +384,12 @@ export default function ItemDetail() {
           },
           {
             key: 'activity',
-            label: `动态 ${activities.length}`,
+            label: t('item.tabActivities', { count: activities.length }),
             children: (
               <List
                 size="small"
                 dataSource={activities}
-                locale={{ emptyText: '暂无动态' }}
+                locale={{ emptyText: t('common.noActivity') }}
                 renderItem={(activity) => (
                   <List.Item>
                     <Typography.Text type="secondary" style={{ marginRight: 8 }}>
@@ -386,7 +406,7 @@ export default function ItemDetail() {
           },
           {
             key: 'attachment',
-            label: `附件 ${attachments.length}`,
+            label: t('item.tabAttachments', { count: attachments.length }),
             children: (
               <div>
                 {hasPermission('sys:pm:attachment:edit') && (
@@ -398,7 +418,7 @@ export default function ItemDetail() {
                       setAttachmentModalOpen(true);
                     }}
                   >
-                    登记附件
+                    {t('item.registerAttachment')}
                   </Button>
                 )}
                 <Table
@@ -413,7 +433,7 @@ export default function ItemDetail() {
           },
           {
             key: 'link',
-            label: `关联 ${links.length}`,
+            label: t('item.tabLinks', { count: links.length }),
             children: (
               <div>
                 {hasPermission('sys:pm:link:edit') && (
@@ -426,7 +446,7 @@ export default function ItemDetail() {
                       setLinkModalOpen(true);
                     }}
                   >
-                    新增关联
+                    {t('item.addLink')}
                   </Button>
                 )}
                 <Table
@@ -444,21 +464,21 @@ export default function ItemDetail() {
 
       <Modal
         open={transitionModalOpen}
-        title="状态流转"
+        title={t('item.statusTransition')}
         onCancel={() => setTransitionModalOpen(false)}
         onOk={() => void handleTransition()}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
       >
         <Form form={transitionForm} layout="vertical">
           <Form.Item
             name="targetStatusId"
-            label="目标状态"
-            rules={[{ required: true, message: '请选择目标状态' }]}
+            label={t('item.targetStatus')}
+            rules={[{ required: true, message: t('item.targetStatusRequired') }]}
           >
             <Select options={targetOptions()} />
           </Form.Item>
-          <Form.Item name="comment" label="备注">
+          <Form.Item name="comment" label={t('item.remark')}>
             <Input.TextArea rows={3} maxLength={512} showCount />
           </Form.Item>
         </Form>
@@ -466,24 +486,24 @@ export default function ItemDetail() {
 
       <Modal
         open={attachmentModalOpen}
-        title="登记附件"
+        title={t('item.registerAttachment')}
         onCancel={() => setAttachmentModalOpen(false)}
         onOk={() => void addAttachment()}
-        okText="登记"
-        cancelText="取消"
+        okText={t('item.registerOk')}
+        cancelText={t('common.cancel')}
       >
         <Form form={attachmentForm} layout="vertical">
           <Form.Item
             name="fileId"
-            label="文件ID"
-            rules={[{ required: true, message: '请输入文件ID' }]}
+            label={t('item.fileId')}
+            rules={[{ required: true, message: t('item.fileIdRequired') }]}
           >
-            <Input placeholder="文件服务中的数字文件ID" />
+            <Input placeholder={t('item.fileIdPlaceholder')} />
           </Form.Item>
           <Form.Item
             name="fileName"
-            label="文件名"
-            rules={[{ required: true, message: '请输入文件名' }]}
+            label={t('item.fileName')}
+            rules={[{ required: true, message: t('item.fileNameRequired') }]}
           >
             <Input />
           </Form.Item>
@@ -492,22 +512,22 @@ export default function ItemDetail() {
 
       <Modal
         open={linkModalOpen}
-        title="新增关联"
+        title={t('item.addLink')}
         onCancel={() => setLinkModalOpen(false)}
         onOk={() => void addLink()}
-        okText="新增"
-        cancelText="取消"
+        okText={t('common.add')}
+        cancelText={t('common.cancel')}
       >
         <Form form={linkForm} layout="vertical">
           <Form.Item
             name="targetItemId"
-            label="目标工作项ID"
-            rules={[{ required: true, message: '请输入目标工作项ID' }]}
+            label={t('item.targetItemId')}
+            rules={[{ required: true, message: t('item.targetItemRequired') }]}
           >
-            <Input placeholder="同项目的数字工作项ID" />
+            <Input placeholder={t('item.targetItemPlaceholder')} />
           </Form.Item>
-          <Form.Item name="linkType" label="关联类型" rules={[{ required: true }]}>
-            <Select options={LINK_TYPE_OPTIONS} />
+          <Form.Item name="linkType" label={t('item.linkType')} rules={[{ required: true }]}>
+            <Select options={linkTypeOptions()} />
           </Form.Item>
         </Form>
       </Modal>

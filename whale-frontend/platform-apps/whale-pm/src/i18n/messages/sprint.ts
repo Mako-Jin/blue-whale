@@ -1,0 +1,46 @@
+// 迭代页文案：迭代增删改、启停与工作项增删。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const sprintMessages = defineMessages(
+  {
+    'sprint.name': '迭代名称',
+    'sprint.nameRequired': '请输入迭代名称',
+    'sprint.goalLabel': '迭代目标',
+    'sprint.items': '工作项',
+    'sprint.start': '启动',
+    'sprint.close': '关闭',
+    'sprint.deleteConfirm': '删除该迭代？',
+    'sprint.closeConfirm': '关闭后工作项操作将冻结，确认？',
+    'sprint.statusFilter': '迭代状态',
+    'sprint.create': '新建迭代',
+    'sprint.editTitle': '编辑迭代',
+    'sprint.dateRange': '起止日期',
+    'sprint.itemsTitle': '迭代工作项：{name}',
+    'sprint.joined': '已加入',
+    'sprint.removeItem': '移出',
+    'sprint.addFromBacklog': '从 Backlog 加入',
+    'sprint.pickCandidates': '选择未加入迭代的工作项',
+    'sprint.addToSprint': '加入迭代',
+  },
+  {
+    'sprint.name': 'Sprint name',
+    'sprint.nameRequired': 'Please enter the sprint name',
+    'sprint.goalLabel': 'Sprint goal',
+    'sprint.items': 'Work items',
+    'sprint.start': 'Start',
+    'sprint.close': 'Close',
+    'sprint.deleteConfirm': 'Delete this sprint?',
+    'sprint.closeConfirm': 'Work items will be frozen after closing. Continue?',
+    'sprint.statusFilter': 'Sprint status',
+    'sprint.create': 'New sprint',
+    'sprint.editTitle': 'Edit sprint',
+    'sprint.dateRange': 'Start and end dates',
+    'sprint.itemsTitle': 'Sprint items: {name}',
+    'sprint.joined': 'In this sprint',
+    'sprint.removeItem': 'Remove',
+    'sprint.addFromBacklog': 'Add from Backlog',
+    'sprint.pickCandidates': 'Select work items not in a sprint',
+    'sprint.addToSprint': 'Add to sprint',
+  },
+);

@@ -37,6 +37,7 @@ from langscan import (  # noqa: E402
     check_tt_entry,
     read,
     report,
+    uses_tt,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -114,7 +115,7 @@ def main() -> int:
     scanned += 1
     tt_users = 0
     for path, rel in ui_files():
-        if "from '../i18n/t'" in read(path) or "from '../../i18n/t'" in read(path):
+        if uses_tt(path):
             tt_users += 1
     if tt_users == 0:
         errors.append("[api] 没有任何非组件模块使用 tt()，API 错误仍会抛中文")

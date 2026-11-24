@@ -17,6 +17,11 @@ from pathlib import Path
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
 
+# 非组件模块的 tt 出口引用。src 根模块写 './i18n/t'，pages / components / api 写
+# '../i18n/t' 或更深，三种写法是同一件事——只认其中一种会把根模块的 helper 判成
+# 「没有任何非组件模块使用 tt()」，逼着大家把 tt 塞进一个不相关的页面里凑数。
+TT_IMPORT = re.compile(r"from '(?:\.\.?/)+i18n/t'")
+
 # 英文译文里允许保留中文的键：语言自称。切换器上「中文」在任何语言下都写「中文」——
 # 译成 "Chinese" 反而让中文用户认不出自己的语言（与蓝鲸城语言按钮同口径）。
 EN_ENDONYMS = {"language.zh-CN"}
@@ -192,6 +197,11 @@ def check_provider(i18n_dir: Path, errors, label: str = "") -> None:
             if name in strip_comments(read(path)):
                 rel = path.relative_to(i18n_dir).as_posix()
                 errors.append(f"{prefix}[i18n/{rel}] 出现 {name}，语言机制应只在共享包")
+
+
+def uses_tt(path: Path) -> bool:
+    """该文件是否真的 import 了非组件的翻译出口（注释里的 import 不算）。"""
+    return TT_IMPORT.search(strip_comments(read(path))) is not None
 
 
 def has_shared_dependency(pkg_json: Path, shared_pkg: str) -> bool:

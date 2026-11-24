@@ -21,6 +21,7 @@ import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useParams } from 'react-router-dom';
 import { itemApi, sprintApi, type Sprint, type WorkItem } from '../api/pm';
+import { useI18n } from '../i18n';
 import {
   formatDate,
   hasPermission,
@@ -30,6 +31,7 @@ import {
 } from '../utils';
 
 export default function SprintPage() {
+  const { t } = useI18n();
   const { projectId = '' } = useParams();
   const { message } = App.useApp();
   const [form] = Form.useForm();
@@ -96,7 +98,7 @@ export default function SprintPage() {
       } else {
         await sprintApi.create(payload);
       }
-      message.success(editing ? '迭代已更新' : '迭代已创建');
+      message.success(t(editing ? 'runtime.sprintUpdated' : 'runtime.sprintCreated'));
       setModalOpen(false);
       setEditing(null);
       await load();
@@ -109,13 +111,13 @@ export default function SprintPage() {
     try {
       if (action === 'start') {
         await sprintApi.start(record.id);
-        message.success('迭代已启动');
+        message.success(t('runtime.sprintStarted'));
       } else if (action === 'close') {
         await sprintApi.close(record.id);
-        message.success('迭代已关闭');
+        message.success(t('runtime.sprintClosed'));
       } else {
         await sprintApi.remove(record.id);
-        message.success('迭代已删除');
+        message.success(t('runtime.sprintDeleted'));
       }
       await load();
     } catch (error) {
@@ -144,7 +146,7 @@ export default function SprintPage() {
     }
     try {
       const added = await sprintApi.addItems(managing.id, selectedIds);
-      message.success(`已加入 ${added} 个工作项`);
+      message.success(t('runtime.itemsAdded', { count: added }));
       await openManaging(managing);
       await load();
     } catch (error) {
@@ -158,7 +160,7 @@ export default function SprintPage() {
     }
     try {
       await sprintApi.removeItem(managing.id, itemId);
-      message.success('已移出迭代');
+      message.success(t('runtime.itemRemovedFromSprint'));
       await openManaging(managing);
       await load();
     } catch (error) {
@@ -167,9 +169,9 @@ export default function SprintPage() {
   };
 
   const columns: ColumnsType<Sprint> = [
-    { title: '迭代名称', dataIndex: 'name' },
+    { title: t('sprint.name'), dataIndex: 'name' },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
@@ -177,44 +179,52 @@ export default function SprintPage() {
       ),
     },
     {
-      title: '区间',
+      title: t('common.dateRange'),
       key: 'range',
       width: 220,
       render: (_, record) =>
         `${formatDate(record.startDate)} ~ ${formatDate(record.endDate ?? undefined)}`,
     },
-    { title: '目标', dataIndex: 'goal', ellipsis: true, render: (value?: string) => value ?? '-' },
     {
-      title: '操作',
+      title: t('common.goal'),
+      dataIndex: 'goal',
+      ellipsis: true,
+      render: (value?: string) => value ?? '-',
+    },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 300,
       render: (_, record) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => void openManaging(record)}>
-            工作项
+            {t('sprint.items')}
           </Button>
           {hasPermission('sys:pm:sprint:manage') && record.status === 'FUTURE' && (
             <>
               <Button type="link" size="small" onClick={() => openEdit(record)}>
-                编辑
+                {t('common.edit')}
               </Button>
               <Button type="link" size="small" onClick={() => void runAction('start', record)}>
-                启动
+                {t('sprint.start')}
               </Button>
-              <Popconfirm title="删除该迭代？" onConfirm={() => void runAction('remove', record)}>
+              <Popconfirm
+                title={t('sprint.deleteConfirm')}
+                onConfirm={() => void runAction('remove', record)}
+              >
                 <Button type="link" size="small" danger>
-                  删除
+                  {t('common.delete')}
                 </Button>
               </Popconfirm>
             </>
           )}
           {hasPermission('sys:pm:sprint:manage') && record.status === 'ACTIVE' && (
             <Popconfirm
-              title="关闭后工作项操作将冻结，确认？"
+              title={t('sprint.closeConfirm')}
               onConfirm={() => void runAction('close', record)}
             >
               <Button type="link" size="small">
-                关闭
+                {t('sprint.close')}
               </Button>
             </Popconfirm>
           )}
@@ -228,12 +238,12 @@ export default function SprintPage() {
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
           allowClear
-          placeholder="迭代状态"
+          placeholder={t('sprint.statusFilter')}
           style={{ width: 140 }}
           options={[
-            { value: 'FUTURE', label: '未开始' },
-            { value: 'ACTIVE', label: '进行中' },
-            { value: 'CLOSED', label: '已关闭' },
+            { value: 'FUTURE', label: t('enum.sprintStatus.future') },
+            { value: 'ACTIVE', label: t('enum.sprintStatus.active') },
+            { value: 'CLOSED', label: t('enum.sprintStatus.closed') },
           ]}
           onChange={(value) => {
             setStatus(value);
@@ -242,7 +252,7 @@ export default function SprintPage() {
         />
         {hasPermission('sys:pm:sprint:manage') && (
           <Button type="primary" onClick={openCreate}>
-            新建迭代
+            {t('sprint.create')}
           </Button>
         )}
       </Space>
@@ -257,24 +267,24 @@ export default function SprintPage() {
 
       <Modal
         open={modalOpen}
-        title={editing ? '编辑迭代' : '新建迭代'}
+        title={editing ? t('sprint.editTitle') : t('sprint.create')}
         onCancel={() => setModalOpen(false)}
         onOk={() => void handleSubmit()}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
       >
         <Form form={form} layout="vertical">
           <Form.Item
             name="name"
-            label="迭代名称"
-            rules={[{ required: true, message: '请输入迭代名称' }]}
+            label={t('sprint.name')}
+            rules={[{ required: true, message: t('sprint.nameRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="dates" label="起止日期">
+          <Form.Item name="dates" label={t('sprint.dateRange')}>
             <DatePicker.RangePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="goal" label="迭代目标">
+          <Form.Item name="goal" label={t('sprint.goalLabel')}>
             <Input.TextArea rows={3} maxLength={512} showCount />
           </Form.Item>
         </Form>
@@ -282,16 +292,16 @@ export default function SprintPage() {
 
       <Modal
         open={Boolean(managing)}
-        title={`迭代工作项：${managing?.name ?? ''}`}
+        title={t('sprint.itemsTitle', { name: managing?.name ?? '' })}
         width={760}
         onCancel={() => setManaging(null)}
         footer={null}
       >
-        <Card size="small" title="已加入" style={{ marginBottom: 12 }}>
+        <Card size="small" title={t('sprint.joined')} style={{ marginBottom: 12 }}>
           <List
             size="small"
             dataSource={sprintItems}
-            locale={{ emptyText: '暂无工作项' }}
+            locale={{ emptyText: t('common.noWorkItems') }}
             renderItem={(item) => (
               <List.Item
                 actions={[
@@ -302,7 +312,7 @@ export default function SprintPage() {
                     danger
                     onClick={() => void removeItem(item.id)}
                   >
-                    移出
+                    {t('sprint.removeItem')}
                   </Button>,
                 ]}
               >
@@ -315,12 +325,12 @@ export default function SprintPage() {
             )}
           />
         </Card>
-        <Card size="small" title="从 Backlog 加入">
+        <Card size="small" title={t('sprint.addFromBacklog')}>
           <Space direction="vertical" style={{ width: '100%' }}>
             <Select
               mode="multiple"
               style={{ width: '100%' }}
-              placeholder="选择未加入迭代的工作项"
+              placeholder={t('sprint.pickCandidates')}
               value={selectedIds}
               onChange={setSelectedIds}
               options={candidates.map((item) => ({
@@ -333,7 +343,7 @@ export default function SprintPage() {
               disabled={selectedIds.length === 0}
               onClick={() => void addSelected()}
             >
-              加入迭代
+              {t('sprint.addToSprint')}
             </Button>
           </Space>
         </Card>

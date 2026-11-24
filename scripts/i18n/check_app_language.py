@@ -34,6 +34,7 @@ from langscan import (  # noqa: E402
     read,
     report,
     strip_comments,
+    uses_tt,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -52,6 +53,7 @@ MIGRATED = (
     "whale-scene",
     "whale-contract",
     "whale-twin",
+    "whale-pm",
 )
 
 
@@ -118,9 +120,7 @@ def check_app(app: str, errors) -> tuple:
             errors.append(f"[{app}/{rel}] 回归测试被 {found.group(0)} 跳过，等于没迁")
 
     # ---- 6. tt() 真的用起来了 ----
-    tt_users = sum(
-        1 for path in files if "'../i18n/t'" in read(path) or "'../../i18n/t'" in read(path)
-    )
+    tt_users = sum(1 for path in files if uses_tt(path))
     if tt_users == 0:
         errors.append(f"[{app}] 没有任何非组件模块使用 tt()，API 错误仍会抛中文")
 

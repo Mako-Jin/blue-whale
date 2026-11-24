@@ -24,10 +24,12 @@ import {
   type Status,
   type Transition,
 } from '../api/pm';
-import { CATEGORY_OPTIONS, ROLE_OPTIONS, hasPermission, statusColor } from '../utils';
+import { useI18n } from '../i18n';
+import { categoryOptions, hasPermission, roleOptions, statusColor } from '../utils';
 import { useWorkspace } from '../workspace-context';
 
 export default function Setting() {
+  const { t } = useI18n();
   const { project } = useWorkspace();
   const { message } = App.useApp();
   const [members, setMembers] = useState<ProjectMember[]>([]);
@@ -66,7 +68,7 @@ export default function Setting() {
         userId: Number(values.userId),
         projectRole: values.projectRole,
       });
-      message.success('成员已添加');
+      message.success(t('runtime.memberAdded'));
       setMemberModalOpen(false);
       await load();
     } catch (error) {
@@ -77,7 +79,7 @@ export default function Setting() {
   const changeRole = async (member: ProjectMember, projectRole: string) => {
     try {
       await memberApi.updateRole(member.id, projectRole);
-      message.success('角色已更新');
+      message.success(t('runtime.roleUpdated'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -87,7 +89,7 @@ export default function Setting() {
   const removeMember = async (member: ProjectMember) => {
     try {
       await memberApi.remove(member.id);
-      message.success('成员已移除');
+      message.success(t('runtime.memberRemoved'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -98,7 +100,7 @@ export default function Setting() {
     const values = await statusForm.validateFields();
     try {
       await workflowApi.addStatus(project.id, values);
-      message.success('状态已新增');
+      message.success(t('runtime.statusAdded'));
       setStatusModalOpen(false);
       await load();
     } catch (error) {
@@ -109,7 +111,7 @@ export default function Setting() {
   const removeStatus = async (status: Status) => {
     try {
       await workflowApi.removeStatus(status.id);
-      message.success('状态已删除');
+      message.success(t('runtime.statusDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -124,7 +126,7 @@ export default function Setting() {
         toStatusId: values.toStatusId,
         name: values.name,
       });
-      message.success('流转已新增');
+      message.success(t('runtime.transitionAdded'));
       setTransitionModalOpen(false);
       await load();
     } catch (error) {
@@ -135,7 +137,7 @@ export default function Setting() {
   const removeTransition = async (transition: Transition) => {
     try {
       await workflowApi.removeTransition(transition.id);
-      message.success('流转已删除');
+      message.success(t('runtime.transitionDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -143,9 +145,9 @@ export default function Setting() {
   };
 
   const memberColumns: ColumnsType<ProjectMember> = [
-    { title: '用户ID', dataIndex: 'userId', width: 120 },
+    { title: t('common.userId'), dataIndex: 'userId', width: 120 },
     {
-      title: '项目角色',
+      title: t('setting.projectRole'),
       dataIndex: 'projectRole',
       width: 180,
       render: (value: string, record) =>
@@ -153,7 +155,7 @@ export default function Setting() {
           <Select
             size="small"
             value={value}
-            options={ROLE_OPTIONS}
+            options={roleOptions()}
             style={{ width: 120 }}
             onChange={(role) => void changeRole(record, role)}
           />
@@ -162,14 +164,17 @@ export default function Setting() {
         ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         hasPermission('sys:pm:member:delete') && (
-          <Popconfirm title="移除该成员？" onConfirm={() => void removeMember(record)}>
+          <Popconfirm
+            title={t('setting.removeMemberConfirm')}
+            onConfirm={() => void removeMember(record)}
+          >
             <Button type="link" size="small" danger>
-              移除
+              {t('common.remove')}
             </Button>
           </Popconfirm>
         ),
@@ -177,30 +182,33 @@ export default function Setting() {
   ];
 
   const statusColumns: ColumnsType<Status> = [
-    { title: '编码', dataIndex: 'code', width: 140 },
-    { title: '名称', dataIndex: 'name', width: 140 },
+    { title: t('common.code'), dataIndex: 'code', width: 140 },
+    { title: t('common.name'), dataIndex: 'name', width: 140 },
     {
-      title: '分类',
+      title: t('common.category'),
       dataIndex: 'category',
       width: 120,
       render: (value: string) => <Tag color={statusColor(value)}>{value}</Tag>,
     },
     {
-      title: '默认',
+      title: t('common.default'),
       dataIndex: 'isDefault',
       width: 80,
-      render: (value?: boolean) => (value ? <Tag color="blue">是</Tag> : '-'),
+      render: (value?: boolean) => (value ? <Tag color="blue">{t('common.yes')}</Tag> : '-'),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         hasPermission('sys:pm:status:delete') &&
         !record.isDefault && (
-          <Popconfirm title="删除该状态？" onConfirm={() => void removeStatus(record)}>
+          <Popconfirm
+            title={t('setting.deleteStatusConfirm')}
+            onConfirm={() => void removeStatus(record)}
+          >
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         ),
@@ -210,28 +218,31 @@ export default function Setting() {
   const statusName = (id: string) => statuses.find((status) => status.id === id)?.name ?? id;
 
   const transitionColumns: ColumnsType<Transition> = [
-    { title: '动作', dataIndex: 'name', width: 140 },
+    { title: t('setting.action'), dataIndex: 'name', width: 140 },
     {
-      title: '源状态',
+      title: t('setting.fromStatus'),
       dataIndex: 'fromStatusId',
       width: 140,
       render: (value: string) => statusName(value),
     },
     {
-      title: '目标状态',
+      title: t('setting.toStatus'),
       dataIndex: 'toStatusId',
       width: 140,
       render: (value: string) => statusName(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         hasPermission('sys:pm:transition:delete') && (
-          <Popconfirm title="删除该流转？" onConfirm={() => void removeTransition(record)}>
+          <Popconfirm
+            title={t('setting.deleteTransitionConfirm')}
+            onConfirm={() => void removeTransition(record)}
+          >
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         ),
@@ -244,7 +255,7 @@ export default function Setting() {
         items={[
           {
             key: 'member',
-            label: '成员',
+            label: t('setting.tabMembers'),
             children: (
               <div>
                 {hasPermission('sys:pm:member:add') && (
@@ -257,7 +268,7 @@ export default function Setting() {
                       setMemberModalOpen(true);
                     }}
                   >
-                    添加成员
+                    {t('setting.addMember')}
                   </Button>
                 )}
                 <Table
@@ -272,7 +283,7 @@ export default function Setting() {
           },
           {
             key: 'status',
-            label: '状态',
+            label: t('common.status'),
             children: (
               <div>
                 {hasPermission('sys:pm:status:add') && (
@@ -285,7 +296,7 @@ export default function Setting() {
                       setStatusModalOpen(true);
                     }}
                   >
-                    新增状态
+                    {t('setting.addStatus')}
                   </Button>
                 )}
                 <Table
@@ -300,7 +311,7 @@ export default function Setting() {
           },
           {
             key: 'transition',
-            label: '流转',
+            label: t('setting.tabTransitions'),
             children: (
               <div>
                 {hasPermission('sys:pm:transition:add') && (
@@ -312,7 +323,7 @@ export default function Setting() {
                       setTransitionModalOpen(true);
                     }}
                   >
-                    新增流转
+                    {t('setting.addTransition')}
                   </Button>
                 )}
                 <Table
@@ -330,56 +341,56 @@ export default function Setting() {
 
       <Modal
         open={memberModalOpen}
-        title="添加成员"
+        title={t('setting.addMember')}
         onCancel={() => setMemberModalOpen(false)}
         onOk={() => void addMember()}
-        okText="添加"
-        cancelText="取消"
+        okText={t('common.add')}
+        cancelText={t('common.cancel')}
       >
         <Form form={memberForm} layout="vertical">
           <Form.Item
             name="userId"
-            label="用户ID"
-            rules={[{ required: true, message: '请输入用户ID' }]}
+            label={t('common.userId')}
+            rules={[{ required: true, message: t('setting.userIdRequired') }]}
           >
-            <Input placeholder="数字用户ID" />
+            <Input placeholder={t('common.numericUserId')} />
           </Form.Item>
-          <Form.Item name="projectRole" label="项目角色" rules={[{ required: true }]}>
-            <Select options={ROLE_OPTIONS} />
+          <Form.Item name="projectRole" label={t('setting.projectRole')} rules={[{ required: true }]}>
+            <Select options={roleOptions()} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
         open={statusModalOpen}
-        title="新增状态"
+        title={t('setting.addStatus')}
         onCancel={() => setStatusModalOpen(false)}
         onOk={() => void addStatus()}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
       >
         <Form form={statusForm} layout="vertical">
           <Form.Item
             name="code"
-            label="状态编码"
-            rules={[{ required: true, message: '请输入状态编码' }]}
+            label={t('setting.statusCode')}
+            rules={[{ required: true, message: t('setting.statusCodeRequired') }]}
           >
-            <Input placeholder="如 REVIEW" />
+            <Input placeholder={t('setting.statusCodePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="状态名称"
-            rules={[{ required: true, message: '请输入状态名称' }]}
+            label={t('setting.statusName')}
+            rules={[{ required: true, message: t('setting.statusNameRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="category" label="分类" rules={[{ required: true }]}>
-            <Select options={CATEGORY_OPTIONS} />
+          <Form.Item name="category" label={t('common.category')} rules={[{ required: true }]}>
+            <Select options={categoryOptions()} />
           </Form.Item>
-          <Form.Item name="isDefault" label="是否默认" valuePropName="checked">
+          <Form.Item name="isDefault" label={t('setting.isDefault')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="sortNo" label="排序号">
+          <Form.Item name="sortNo" label={t('common.sortNo')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
         </Form>
@@ -387,29 +398,29 @@ export default function Setting() {
 
       <Modal
         open={transitionModalOpen}
-        title="新增流转"
+        title={t('setting.addTransition')}
         onCancel={() => setTransitionModalOpen(false)}
         onOk={() => void addTransition()}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
       >
         <Form form={transitionForm} layout="vertical">
-          <Form.Item name="fromStatusId" label="源状态" rules={[{ required: true }]}>
+          <Form.Item name="fromStatusId" label={t('setting.fromStatus')} rules={[{ required: true }]}>
             <Select
               options={statuses.map((status) => ({ value: status.id, label: status.name }))}
             />
           </Form.Item>
-          <Form.Item name="toStatusId" label="目标状态" rules={[{ required: true }]}>
+          <Form.Item name="toStatusId" label={t('setting.toStatus')} rules={[{ required: true }]}>
             <Select
               options={statuses.map((status) => ({ value: status.id, label: status.name }))}
             />
           </Form.Item>
           <Form.Item
             name="name"
-            label="动作名称"
-            rules={[{ required: true, message: '请输入动作名称' }]}
+            label={t('setting.actionName')}
+            rules={[{ required: true, message: t('setting.actionNameRequired') }]}
           >
-            <Input placeholder="如 评审通过" />
+            <Input placeholder={t('setting.actionNamePlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

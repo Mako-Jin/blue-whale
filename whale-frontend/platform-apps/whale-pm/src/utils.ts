@@ -1,58 +1,99 @@
 // PM 子应用通用展示工具：枚举文案、标签颜色、权限判断
+//
+// 枚举数组只存词条键、并且以函数形式导出：模块级常量会在首屏就把文案定死，
+// 切语言后下拉框里还是旧语言（组件重渲染也不会重建那个常量）。
 
 import dayjs from 'dayjs';
 import type { StatusCategory, Priority, WorkItemType } from './api/pm';
 import { getPermissions } from './api/client';
+import { tt } from './i18n/t';
+import type { MessageKey } from './i18n/messages';
+
+/** 工作项类型 → 词条键 */
+const TYPE_KEYS: Record<WorkItemType, MessageKey> = {
+  EPIC: 'enum.type.epic',
+  STORY: 'enum.type.story',
+  TASK: 'enum.type.task',
+  BUG: 'enum.type.bug',
+  SUBTASK: 'enum.type.subtask',
+};
+
+/** 优先级 → 词条键 */
+const PRIORITY_KEYS: Record<Priority, MessageKey> = {
+  HIGHEST: 'enum.priority.highest',
+  HIGH: 'enum.priority.high',
+  MEDIUM: 'enum.priority.medium',
+  LOW: 'enum.priority.low',
+  LOWEST: 'enum.priority.lowest',
+};
+
+/** 项目角色 → 词条键 */
+const ROLE_KEYS: Record<string, MessageKey> = {
+  ADMIN: 'enum.role.admin',
+  MEMBER: 'enum.role.member',
+  VIEWER: 'enum.role.viewer',
+};
+
+/** 状态分类 → 词条键 */
+const CATEGORY_KEYS: Record<StatusCategory, MessageKey> = {
+  TODO: 'enum.category.todo',
+  IN_PROGRESS: 'enum.category.inProgress',
+  DONE: 'enum.category.done',
+};
+
+/** 关联类型 → 词条键 */
+const LINK_TYPE_KEYS: Record<string, MessageKey> = {
+  BLOCKS: 'enum.link.blocks',
+  BLOCKED_BY: 'enum.link.blockedBy',
+  RELATES: 'enum.link.relates',
+  DUPLICATES: 'enum.link.duplicates',
+  DUPLICATED_BY: 'enum.link.duplicatedBy',
+};
 
 /** 工作项类型选项 */
-export const TYPE_OPTIONS: Array<{ value: WorkItemType; label: string }> = [
-  { value: 'EPIC', label: '史诗' },
-  { value: 'STORY', label: '需求' },
-  { value: 'TASK', label: '任务' },
-  { value: 'BUG', label: '缺陷' },
-  { value: 'SUBTASK', label: '子任务' },
-];
+export function typeOptions(): Array<{ value: WorkItemType; label: string }> {
+  return (Object.keys(TYPE_KEYS) as WorkItemType[]).map((value) => ({
+    value,
+    label: tt(TYPE_KEYS[value]),
+  }));
+}
 
 /** 优先级选项 */
-export const PRIORITY_OPTIONS: Array<{ value: Priority; label: string }> = [
-  { value: 'HIGHEST', label: '最高' },
-  { value: 'HIGH', label: '高' },
-  { value: 'MEDIUM', label: '中' },
-  { value: 'LOW', label: '低' },
-  { value: 'LOWEST', label: '最低' },
-];
+export function priorityOptions(): Array<{ value: Priority; label: string }> {
+  return (Object.keys(PRIORITY_KEYS) as Priority[]).map((value) => ({
+    value,
+    label: tt(PRIORITY_KEYS[value]),
+  }));
+}
 
 /** 项目角色选项 */
-export const ROLE_OPTIONS = [
-  { value: 'ADMIN', label: '管理员' },
-  { value: 'MEMBER', label: '成员' },
-  { value: 'VIEWER', label: '只读' },
-];
+export function roleOptions(): Array<{ value: string; label: string }> {
+  return Object.keys(ROLE_KEYS).map((value) => ({ value, label: tt(ROLE_KEYS[value]) }));
+}
 
 /** 状态分类选项 */
-export const CATEGORY_OPTIONS: Array<{ value: StatusCategory; label: string }> = [
-  { value: 'TODO', label: '待处理' },
-  { value: 'IN_PROGRESS', label: '处理中' },
-  { value: 'DONE', label: '已完成' },
-];
+export function categoryOptions(): Array<{ value: StatusCategory; label: string }> {
+  return (Object.keys(CATEGORY_KEYS) as StatusCategory[]).map((value) => ({
+    value,
+    label: tt(CATEGORY_KEYS[value]),
+  }));
+}
 
 /** 关联类型选项 */
-export const LINK_TYPE_OPTIONS = [
-  { value: 'BLOCKS', label: '阻塞' },
-  { value: 'BLOCKED_BY', label: '被阻塞' },
-  { value: 'RELATES', label: '相关' },
-  { value: 'DUPLICATES', label: '重复' },
-  { value: 'DUPLICATED_BY', label: '被重复' },
-];
+export function linkTypeOptions(): Array<{ value: string; label: string }> {
+  return Object.keys(LINK_TYPE_KEYS).map((value) => ({ value, label: tt(LINK_TYPE_KEYS[value]) }));
+}
 
 /** 工作项类型文案 */
 export function typeLabel(type?: string): string {
-  return TYPE_OPTIONS.find((option) => option.value === type)?.label ?? type ?? '-';
+  const key = TYPE_KEYS[type as WorkItemType];
+  return key ? tt(key) : (type ?? '-');
 }
 
 /** 优先级文案 */
 export function priorityLabel(priority?: string): string {
-  return PRIORITY_OPTIONS.find((option) => option.value === priority)?.label ?? priority ?? '-';
+  const key = PRIORITY_KEYS[priority as Priority];
+  return key ? tt(key) : (priority ?? '-');
 }
 
 /** 优先级标签颜色 */
@@ -85,18 +126,18 @@ export function statusColor(category?: string): string {
 
 /** 项目状态文案 */
 export function projectStatusLabel(status?: string): string {
-  return status === 'ARCHIVED' ? '已归档' : '进行中';
+  return tt(status === 'ARCHIVED' ? 'enum.projectStatus.archived' : 'enum.projectStatus.active');
 }
 
 /** 迭代状态文案 */
 export function sprintStatusLabel(status?: string): string {
   switch (status) {
     case 'ACTIVE':
-      return '进行中';
+      return tt('enum.sprintStatus.active');
     case 'CLOSED':
-      return '已关闭';
+      return tt('enum.sprintStatus.closed');
     default:
-      return '未开始';
+      return tt('enum.sprintStatus.future');
   }
 }
 

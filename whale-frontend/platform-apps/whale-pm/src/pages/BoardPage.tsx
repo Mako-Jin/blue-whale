@@ -18,10 +18,12 @@ import {
 } from 'antd';
 import { Link, useParams } from 'react-router-dom';
 import { boardApi, type Board, type BoardView, type WorkItem } from '../api/pm';
+import { useI18n } from '../i18n';
 import { hasPermission, priorityColor, priorityLabel, typeLabel } from '../utils';
 import { useWorkspace } from '../workspace-context';
 
 export default function BoardPage() {
+  const { t } = useI18n();
   const { projectId = '' } = useParams();
   const { statuses } = useWorkspace();
   const { message } = App.useApp();
@@ -76,7 +78,7 @@ export default function BoardPage() {
         name: values.name,
         boardType: values.boardType,
       });
-      message.success('看板已创建');
+      message.success(t('runtime.boardCreated'));
       setBoardModalOpen(false);
       await loadBoards();
     } catch (error) {
@@ -96,7 +98,7 @@ export default function BoardPage() {
         wipLimit: values.wipLimit ?? 0,
         sortNo: values.sortNo,
       });
-      message.success('看板列已新增');
+      message.success(t('runtime.columnAdded'));
       setColumnModalOpen(false);
       await loadView();
     } catch (error) {
@@ -110,7 +112,7 @@ export default function BoardPage() {
     }
     try {
       await boardApi.removeColumn(activeBoardId, columnId);
-      message.success('看板列已删除');
+      message.success(t('runtime.columnDeleted'));
       await loadView();
     } catch (error) {
       message.error((error as Error).message);
@@ -126,7 +128,7 @@ export default function BoardPage() {
         workItemId: Number(item.id),
         targetStatusId: Number(targetStatusId),
       });
-      message.success('卡片已移动');
+      message.success(t('runtime.cardMoved'));
       await loadView();
     } catch (error) {
       message.error((error as Error).message);
@@ -136,11 +138,11 @@ export default function BoardPage() {
   return (
     <div>
       <Space style={{ marginBottom: 16 }} wrap>
-        <Typography.Text strong>看板</Typography.Text>
+        <Typography.Text strong>{t('board.title')}</Typography.Text>
         <Select
           style={{ minWidth: 200 }}
           value={activeBoardId}
-          placeholder="选择看板"
+          placeholder={t('board.selectPlaceholder')}
           options={boards.map((board) => ({ value: board.id, label: board.name }))}
           onChange={setActiveBoardId}
         />
@@ -153,7 +155,7 @@ export default function BoardPage() {
                 setBoardModalOpen(true);
               }}
             >
-              新建看板
+              {t('board.create')}
             </Button>
             <Button
               disabled={!activeBoardId}
@@ -163,14 +165,14 @@ export default function BoardPage() {
                 setColumnModalOpen(true);
               }}
             >
-              新增列
+              {t('board.addColumn')}
             </Button>
           </>
         )}
       </Space>
 
       {!view ? (
-        <Empty description="暂无看板，请先创建" />
+        <Empty description={t('board.empty')} />
       ) : (
         <div
           style={{
@@ -194,9 +196,12 @@ export default function BoardPage() {
                     <Typography.Text type="secondary">WIP {column.wipLimit}</Typography.Text>
                   )}
                   {hasPermission('sys:pm:board:manage') && (
-                    <Popconfirm title="删除该列？" onConfirm={() => void removeColumn(column.id)}>
+                    <Popconfirm
+                      title={t('board.deleteColumnConfirm')}
+                      onConfirm={() => void removeColumn(column.id)}
+                    >
                       <Button type="link" size="small" danger>
-                        删除
+                        {t('common.delete')}
                       </Button>
                     </Popconfirm>
                   )}
@@ -215,7 +220,9 @@ export default function BoardPage() {
               >
                 <Space direction="vertical" style={{ width: '100%' }} size={8}>
                   {column.items.length === 0 && (
-                    <Typography.Text type="secondary">暂无工作项</Typography.Text>
+                    <Typography.Text type="secondary">
+                      {t('common.noWorkItems')}
+                    </Typography.Text>
                   )}
                   {column.items.map((item) => (
                     <div
@@ -236,7 +243,7 @@ export default function BoardPage() {
                           <Typography.Text ellipsis>{item.title}</Typography.Text>
                           <Select
                             size="small"
-                            placeholder="移动到"
+                            placeholder={t('board.moveTo')}
                             value={undefined}
                             style={{ width: '100%' }}
                             options={view.columns
@@ -257,21 +264,21 @@ export default function BoardPage() {
 
       <Modal
         open={boardModalOpen}
-        title="新建看板"
+        title={t('board.create')}
         onCancel={() => setBoardModalOpen(false)}
         onOk={() => void createBoard()}
-        okText="创建"
-        cancelText="取消"
+        okText={t('common.create')}
+        cancelText={t('common.cancel')}
       >
         <Form form={boardForm} layout="vertical">
           <Form.Item
             name="name"
-            label="看板名称"
-            rules={[{ required: true, message: '请输入看板名称' }]}
+            label={t('board.name')}
+            rules={[{ required: true, message: t('board.nameRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="boardType" label="类型">
+          <Form.Item name="boardType" label={t('common.type')}>
             <Select
               options={[
                 { value: 'SCRUM', label: 'Scrum' },
@@ -284,17 +291,17 @@ export default function BoardPage() {
 
       <Modal
         open={columnModalOpen}
-        title="新增看板列"
+        title={t('board.addColumnTitle')}
         onCancel={() => setColumnModalOpen(false)}
         onOk={() => void addColumn()}
-        okText="新增"
-        cancelText="取消"
+        okText={t('common.add')}
+        cancelText={t('common.cancel')}
       >
         <Form form={columnForm} layout="vertical">
           <Form.Item
             name="statusId"
-            label="映射状态"
-            rules={[{ required: true, message: '请选择状态' }]}
+            label={t('board.mappedStatus')}
+            rules={[{ required: true, message: t('board.statusRequired') }]}
           >
             <Select
               options={statuses.map((status) => ({ value: status.id, label: status.name }))}
@@ -302,15 +309,15 @@ export default function BoardPage() {
           </Form.Item>
           <Form.Item
             name="name"
-            label="列名称"
-            rules={[{ required: true, message: '请输入列名称' }]}
+            label={t('board.columnName')}
+            rules={[{ required: true, message: t('board.columnNameRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="wipLimit" label="WIP 上限（0 表示不限）">
+          <Form.Item name="wipLimit" label={t('board.wipLimit')}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="sortNo" label="排序号">
+          <Form.Item name="sortNo" label={t('common.sortNo')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
         </Form>

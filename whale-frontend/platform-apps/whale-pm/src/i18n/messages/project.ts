@@ -1,0 +1,48 @@
+// 项目列表页文案。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const projectMessages = defineMessages(
+  {
+    'project.title': '项目管理',
+    'project.searchPlaceholder': '搜索项目键或名称',
+    'project.filterStatus': '项目状态',
+    'project.create': '新建项目',
+    'project.edit': '编辑项目',
+    'project.key': '项目键',
+    'project.name': '项目名称',
+    'project.enter': '进入',
+    'project.archive': '归档',
+    'project.restore': '恢复',
+    'project.deleteConfirm': '确认删除项目？',
+    'project.deleteDescription': '成员、状态与流转配置将一并删除',
+    'project.keyRequired': '请输入项目键',
+    'project.keyPlaceholder': '2–10 位大写字母开头，如 BW',
+    'project.nameRequired': '请输入项目名称',
+    'project.namePlaceholder': '项目名称',
+    'project.type': '项目类型',
+    'project.visibility': '可见性',
+    'project.leadUserId': '负责人用户ID',
+  },
+  {
+    'project.title': 'Project management',
+    'project.searchPlaceholder': 'Search project key or name',
+    'project.filterStatus': 'Project status',
+    'project.create': 'New project',
+    'project.edit': 'Edit project',
+    'project.key': 'Project key',
+    'project.name': 'Project name',
+    'project.enter': 'Open',
+    'project.archive': 'Archive',
+    'project.restore': 'Restore',
+    'project.deleteConfirm': 'Delete this project?',
+    'project.deleteDescription': 'Members, statuses and transitions will be removed as well',
+    'project.keyRequired': 'Please enter the project key',
+    'project.keyPlaceholder': '2–10 characters starting with an uppercase letter, e.g. BW',
+    'project.nameRequired': 'Please enter the project name',
+    'project.namePlaceholder': 'Project name',
+    'project.type': 'Project type',
+    'project.visibility': 'Visibility',
+    'project.leadUserId': 'Lead user ID',
+  },
+);

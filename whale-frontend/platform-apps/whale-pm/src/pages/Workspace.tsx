@@ -4,21 +4,25 @@ import { useCallback, useEffect, useState } from 'react';
 import { App, Layout, Menu, Space, Spin, Tag, Typography } from 'antd';
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { projectApi, workflowApi, type Project, type Status } from '../api/pm';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { projectStatusLabel } from '../utils';
 import { WorkspaceContext } from '../workspace-context';
 
 const { Header, Content } = Layout;
 
-const NAV_ITEMS = [
-  { key: 'overview', label: '概览' },
-  { key: 'backlog', label: 'Backlog' },
-  { key: 'board', label: '看板' },
-  { key: 'sprint', label: '迭代' },
-  { key: 'report', label: '报表' },
-  { key: 'setting', label: '设置' },
+/** 导航项只存词条键，菜单渲染时现翻 */
+const NAV_ITEMS: Array<{ key: string; labelKey: MessageKey }> = [
+  { key: 'overview', labelKey: 'shell.nav.overview' },
+  { key: 'backlog', labelKey: 'shell.nav.backlog' },
+  { key: 'board', labelKey: 'shell.nav.board' },
+  { key: 'sprint', labelKey: 'shell.nav.sprint' },
+  { key: 'report', labelKey: 'shell.nav.report' },
+  { key: 'setting', labelKey: 'shell.nav.setting' },
 ];
 
 export default function Workspace() {
+  const { t } = useI18n();
   const { projectId = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -74,7 +78,7 @@ export default function Workspace() {
           style={{ background: '#fff', borderBottom: '1px solid #f0f0f0', paddingInline: 24 }}
         >
           <Space size={12} wrap>
-            <Link to="/">← 项目列表</Link>
+            <Link to="/">{t('shell.backToList')}</Link>
             <Typography.Title level={5} style={{ margin: 0 }}>
               {project?.key} · {project?.name}
             </Typography.Title>
@@ -87,7 +91,7 @@ export default function Workspace() {
         <Menu
           mode="horizontal"
           selectedKeys={[activeKey]}
-          items={NAV_ITEMS}
+          items={NAV_ITEMS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
           onClick={({ key }) => navigate(`/project/${projectId}/${key}`)}
         />
         <Content style={{ padding: 16 }}>

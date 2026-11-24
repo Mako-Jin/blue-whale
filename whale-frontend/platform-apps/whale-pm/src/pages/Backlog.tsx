@@ -27,19 +27,21 @@ import {
   type Transition,
   type WorkItem,
 } from '../api/pm';
+import { useI18n } from '../i18n';
 import {
-  PRIORITY_OPTIONS,
-  TYPE_OPTIONS,
   formatDate,
   hasPermission,
   priorityColor,
   priorityLabel,
+  priorityOptions,
   statusColor,
   typeLabel,
+  typeOptions,
 } from '../utils';
 import { useWorkspace } from '../workspace-context';
 
 export default function Backlog() {
+  const { t } = useI18n();
   const { projectId = '' } = useParams();
   const { statuses } = useWorkspace();
   const { message } = App.useApp();
@@ -133,7 +135,7 @@ export default function Backlog() {
       } else {
         await itemApi.create(payload);
       }
-      message.success(editing ? '工作项已更新' : '工作项已创建');
+      message.success(t(editing ? 'runtime.itemUpdated' : 'runtime.itemCreated'));
       setModalOpen(false);
       setEditing(null);
       await load();
@@ -157,7 +159,7 @@ export default function Backlog() {
         targetStatusId: values.targetStatusId,
         comment: values.comment,
       });
-      message.success('状态已流转');
+      message.success(t('runtime.statusTransitioned'));
       setTransitionItem(null);
       await load();
     } catch (error) {
@@ -168,7 +170,7 @@ export default function Backlog() {
   const handleDelete = async (record: WorkItem) => {
     try {
       await itemApi.remove(record.id);
-      message.success('工作项已删除');
+      message.success(t('runtime.itemDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -187,7 +189,7 @@ export default function Backlog() {
 
   const columns: ColumnsType<WorkItem> = [
     {
-      title: '编号',
+      title: t('item.number'),
       dataIndex: 'key',
       width: 130,
       render: (value: string, record) => (
@@ -195,13 +197,13 @@ export default function Backlog() {
       ),
     },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'type',
       width: 90,
       render: (value: string) => <Tag>{typeLabel(value)}</Tag>,
     },
     {
-      title: '标题',
+      title: t('item.title'),
       dataIndex: 'title',
       ellipsis: true,
       render: (value: string, record) => (
@@ -209,7 +211,7 @@ export default function Backlog() {
       ),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'statusName',
       width: 110,
       render: (value: string, record) => (
@@ -217,44 +219,47 @@ export default function Backlog() {
       ),
     },
     {
-      title: '优先级',
+      title: t('common.priority'),
       dataIndex: 'priority',
       width: 90,
       render: (value: string) => <Tag color={priorityColor(value)}>{priorityLabel(value)}</Tag>,
     },
     {
-      title: '负责人',
+      title: t('common.assignee'),
       dataIndex: 'assigneeId',
       width: 100,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '故事点',
+      title: t('common.storyPoints'),
       dataIndex: 'storyPoints',
       width: 90,
       render: (value?: number) => value ?? '-',
     },
-    { title: '截止日期', dataIndex: 'dueDate', width: 120, render: formatDate },
+    { title: t('common.dueDate'), dataIndex: 'dueDate', width: 120, render: formatDate },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 190,
       render: (_, record) => (
         <Space size={4}>
           {hasPermission('sys:pm:item:edit') && (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {hasPermission('sys:pm:item:transition') && (
             <Button type="link" size="small" onClick={() => openTransition(record)}>
-              流转
+              {t('item.transition')}
             </Button>
           )}
           {hasPermission('sys:pm:item:delete') && (
-            <Popconfirm title="确认删除该工作项？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('item.deleteConfirm')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -268,7 +273,7 @@ export default function Backlog() {
       <Space style={{ marginBottom: 16 }} wrap>
         <Input.Search
           allowClear
-          placeholder="搜索标题或编号"
+          placeholder={t('item.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => {
             setKeyword(value);
@@ -277,9 +282,9 @@ export default function Backlog() {
         />
         <Select
           allowClear
-          placeholder="类型"
+          placeholder={t('common.type')}
           style={{ width: 120 }}
-          options={TYPE_OPTIONS}
+          options={typeOptions()}
           onChange={(value) => {
             setType(value);
             setCurrent(1);
@@ -287,9 +292,9 @@ export default function Backlog() {
         />
         <Select
           allowClear
-          placeholder="优先级"
+          placeholder={t('common.priority')}
           style={{ width: 120 }}
-          options={PRIORITY_OPTIONS}
+          options={priorityOptions()}
           onChange={(value) => {
             setPriority(value);
             setCurrent(1);
@@ -297,7 +302,7 @@ export default function Backlog() {
         />
         {hasPermission('sys:pm:item:add') && (
           <Button type="primary" onClick={openCreate}>
-            新建工作项
+            {t('item.create')}
           </Button>
         )}
       </Space>
@@ -321,74 +326,78 @@ export default function Backlog() {
 
       <Modal
         open={modalOpen}
-        title={editing ? '编辑工作项' : '新建工作项'}
+        title={editing ? t('item.editTitle') : t('item.create')}
         width={640}
         onCancel={() => setModalOpen(false)}
         onOk={() => void handleSubmit()}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="type" label="类型" rules={[{ required: true }]}>
-            <Select options={TYPE_OPTIONS} />
+          <Form.Item name="type" label={t('common.type')} rules={[{ required: true }]}>
+            <Select options={typeOptions()} />
           </Form.Item>
-          <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}>
+          <Form.Item
+            name="title"
+            label={t('item.title')}
+            rules={[{ required: true, message: t('item.titleRequired') }]}
+          >
             <Input maxLength={200} showCount />
           </Form.Item>
-          <Form.Item name="description" label="描述">
+          <Form.Item name="description" label={t('common.description')}>
             <Input.TextArea rows={4} maxLength={4000} showCount />
           </Form.Item>
           <Space size={16} style={{ display: 'flex' }}>
-            <Form.Item name="statusId" label="状态" style={{ flex: 1 }}>
+            <Form.Item name="statusId" label={t('common.status')} style={{ flex: 1 }}>
               <Select
                 options={statuses.map((status) => ({ value: status.id, label: status.name }))}
               />
             </Form.Item>
-            <Form.Item name="priority" label="优先级" style={{ flex: 1 }}>
-              <Select options={PRIORITY_OPTIONS} />
+            <Form.Item name="priority" label={t('common.priority')} style={{ flex: 1 }}>
+              <Select options={priorityOptions()} />
             </Form.Item>
-            <Form.Item name="assigneeId" label="负责人ID" style={{ flex: 1 }}>
-              <Input placeholder="数字用户ID" />
+            <Form.Item name="assigneeId" label={t('item.assigneeId')} style={{ flex: 1 }}>
+              <Input placeholder={t('common.numericUserId')} />
             </Form.Item>
           </Space>
           <Space size={16} style={{ display: 'flex' }}>
-            <Form.Item name="sprintId" label="迭代" style={{ flex: 1 }}>
+            <Form.Item name="sprintId" label={t('common.sprint')} style={{ flex: 1 }}>
               <Select
                 allowClear
-                placeholder="未加入迭代"
+                placeholder={t('item.sprintPlaceholder')}
                 options={sprints.map((sprint) => ({ value: sprint.id, label: sprint.name }))}
               />
             </Form.Item>
-            <Form.Item name="storyPoints" label="故事点" style={{ flex: 1 }}>
+            <Form.Item name="storyPoints" label={t('common.storyPoints')} style={{ flex: 1 }}>
               <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="dueDate" label="截止日期" style={{ flex: 1 }}>
+            <Form.Item name="dueDate" label={t('common.dueDate')} style={{ flex: 1 }}>
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item name="parentId" label="父工作项ID">
-            <Input placeholder="可选，数字工作项ID" />
+          <Form.Item name="parentId" label={t('item.parentId')}>
+            <Input placeholder={t('item.parentPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
         open={Boolean(transitionItem)}
-        title={`流转：${transitionItem?.key ?? ''}`}
+        title={t('item.transitionTitle', { key: transitionItem?.key ?? '' })}
         onCancel={() => setTransitionItem(null)}
         onOk={() => void handleTransition()}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
       >
         <Form form={transitionForm} layout="vertical">
           <Form.Item
             name="targetStatusId"
-            label="目标状态"
-            rules={[{ required: true, message: '请选择目标状态' }]}
+            label={t('item.targetStatus')}
+            rules={[{ required: true, message: t('item.targetStatusRequired') }]}
           >
             <Select options={transitionItem ? targetOptions(transitionItem) : []} />
           </Form.Item>
-          <Form.Item name="comment" label="备注">
+          <Form.Item name="comment" label={t('item.remark')}>
             <Input.TextArea rows={3} maxLength={512} showCount />
           </Form.Item>
         </Form>

@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from 'react';
 import type { Project, Status } from './api/pm';
+import { tt } from './i18n/t';
 
 /** 工作区上下文值 */
 export interface WorkspaceContextValue {
@@ -17,7 +18,7 @@ export const WorkspaceContext = createContext<WorkspaceContextValue | null>(null
 export function useWorkspace(): WorkspaceContextValue {
   const context = useContext(WorkspaceContext);
   if (!context) {
-    throw new Error('useWorkspace 必须在项目工作区内使用');
+    throw new Error(tt('runtime.workspaceContextMissing'));
   }
   return context;
 }

@@ -16,11 +16,13 @@ import {
   type WorkloadMember,
 } from '../api/pm';
 import { formatDate } from '../utils';
+import { useI18n } from '../i18n';
 
 /** 燃尽图折线（纯 SVG，避免引入图表依赖） */
 function BurndownChart({ points }: { points: BurndownPoint[] }) {
+  const { t } = useI18n();
   if (points.length === 0) {
-    return <Empty description="暂无燃尽数据" />;
+    return <Empty description={t('report.noBurndown')} />;
   }
   const width = 680;
   const height = 260;
@@ -45,13 +47,14 @@ function BurndownChart({ points }: { points: BurndownPoint[] }) {
       <polyline points={ideal} fill="none" stroke="#91caff" strokeDasharray="6 4" strokeWidth={2} />
       <polyline points={remaining} fill="none" stroke="#1677ff" strokeWidth={2} />
       <text x={pad} y={20} fill="#1677ff">
-        剩余故事点：{points[points.length - 1].remainingPoints}
+        {t('report.remaining', { value: points[points.length - 1].remainingPoints })}
       </text>
     </svg>
   );
 }
 
 export default function ReportPage() {
+  const { t } = useI18n();
   const { projectId = '' } = useParams();
   const { message } = App.useApp();
   const [sprints, setSprints] = useState<Sprint[]>([]);
@@ -107,16 +110,16 @@ export default function ReportPage() {
   }, [loadFlow]);
 
   const velocityColumns: ColumnsType<VelocitySprint> = [
-    { title: '迭代', dataIndex: 'sprintName' },
+    { title: t('common.sprint'), dataIndex: 'sprintName' },
     {
-      title: '区间',
+      title: t('common.dateRange'),
       key: 'range',
       render: (_, record) => `${formatDate(record.startDate)} ~ ${formatDate(record.endDate)}`,
     },
-    { title: '承诺故事点', dataIndex: 'committedPoints', width: 140 },
-    { title: '完成故事点', dataIndex: 'completedPoints', width: 140 },
+    { title: t('report.committedPoints'), dataIndex: 'committedPoints', width: 140 },
+    { title: t('report.completedPoints'), dataIndex: 'completedPoints', width: 140 },
     {
-      title: '完成率',
+      title: t('report.completionRate'),
       key: 'rate',
       width: 120,
       render: (_, record) =>
@@ -127,18 +130,22 @@ export default function ReportPage() {
   ];
 
   const workloadColumns: ColumnsType<WorkloadMember> = [
-    { title: '负责人', dataIndex: 'assigneeId', render: (value?: string) => value ?? '未指派' },
-    { title: '总数', dataIndex: 'totalCount', width: 100 },
-    { title: '未完成', dataIndex: 'openCount', width: 100 },
-    { title: '已完成', dataIndex: 'doneCount', width: 100 },
-    { title: '未完成故事点', dataIndex: 'openPoints', width: 140 },
-    { title: '已完成故事点', dataIndex: 'donePoints', width: 140 },
+    {
+      title: t('common.assignee'),
+      dataIndex: 'assigneeId',
+      render: (value?: string) => value ?? t('report.unassigned'),
+    },
+    { title: t('report.totalCount'), dataIndex: 'totalCount', width: 100 },
+    { title: t('report.openCount'), dataIndex: 'openCount', width: 100 },
+    { title: t('report.doneCount'), dataIndex: 'doneCount', width: 100 },
+    { title: t('report.openPoints'), dataIndex: 'openPoints', width: 140 },
+    { title: t('report.donePoints'), dataIndex: 'donePoints', width: 140 },
   ];
 
   const flowColumns = flow
     ? [
         {
-          title: '日期',
+          title: t('report.date'),
           dataIndex: 'date',
           width: 140,
           render: formatDate,
@@ -169,7 +176,7 @@ export default function ReportPage() {
         <Select
           allowClear
           style={{ minWidth: 200 }}
-          placeholder="迭代（默认进行中）"
+          placeholder={t('report.sprintPlaceholder')}
           value={sprintId}
           options={sprints.map((sprint) => ({ value: sprint.id, label: sprint.name }))}
           onChange={setSprintId}
@@ -179,12 +186,14 @@ export default function ReportPage() {
         items={[
           {
             key: 'burndown',
-            label: '燃尽',
+            label: t('report.tabBurndown'),
             children: (
               <div>
                 <Space style={{ marginBottom: 8 }}>
-                  <Typography.Text strong>{burndown?.sprintName ?? '无进行中迭代'}</Typography.Text>
-                  <Tag>承诺 {burndown?.totalPoints ?? 0}</Tag>
+                  <Typography.Text strong>
+                    {burndown?.sprintName ?? t('report.noActiveSprint')}
+                  </Typography.Text>
+                  <Tag>{t('report.committed', { value: burndown?.totalPoints ?? 0 })}</Tag>
                   {burndown?.startDate && (
                     <Typography.Text type="secondary">
                       {formatDate(burndown.startDate)}
@@ -202,7 +211,7 @@ export default function ReportPage() {
           },
           {
             key: 'velocity',
-            label: '速率',
+            label: t('report.tabVelocity'),
             children: (
               <Table
                 rowKey="sprintId"
@@ -215,7 +224,7 @@ export default function ReportPage() {
           },
           {
             key: 'flow',
-            label: '累积流',
+            label: t('report.tabFlow'),
             children: (
               <div>
                 <Space style={{ marginBottom: 12 }}>
@@ -236,7 +245,7 @@ export default function ReportPage() {
           },
           {
             key: 'workload',
-            label: '负载',
+            label: t('report.tabWorkload'),
             children: (
               <Table
                 rowKey={(record) => record.assigneeId ?? 'unassigned'}

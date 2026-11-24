@@ -17,6 +17,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from 'react-router-dom';
 import { projectApi, type Project } from '../api/pm';
+import { useI18n } from '../i18n';
 import { formatTime, hasPermission, projectStatusLabel } from '../utils';
 
 const PROJECT_TYPES = [
@@ -24,12 +25,8 @@ const PROJECT_TYPES = [
   { value: 'KANBAN', label: 'Kanban' },
 ];
 
-const VISIBILITY_OPTIONS = [
-  { value: 'PRIVATE', label: '私有' },
-  { value: 'TEAM', label: '团队可见' },
-];
-
 export default function ProjectList() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [form] = Form.useForm<Partial<Project>>();
@@ -85,7 +82,7 @@ export default function ProjectList() {
       } else {
         await projectApi.create(payload);
       }
-      message.success(editing ? '项目已更新' : '项目已创建');
+      message.success(t(editing ? 'runtime.projectUpdated' : 'runtime.projectCreated'));
       setModalOpen(false);
       setEditing(null);
       await load();
@@ -100,7 +97,9 @@ export default function ProjectList() {
         record.id,
         record.status === 'ARCHIVED' ? 'ACTIVE' : 'ARCHIVED',
       );
-      message.success(record.status === 'ARCHIVED' ? '项目已恢复' : '项目已归档');
+      message.success(
+        t(record.status === 'ARCHIVED' ? 'runtime.projectRestored' : 'runtime.projectArchived'),
+      );
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -110,7 +109,7 @@ export default function ProjectList() {
   const handleDelete = async (record: Project) => {
     try {
       await projectApi.remove(record.id);
-      message.success('项目已删除');
+      message.success(t('runtime.projectDeleted'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -119,7 +118,7 @@ export default function ProjectList() {
 
   const columns: ColumnsType<Project> = [
     {
-      title: '项目键',
+      title: t('project.key'),
       dataIndex: 'key',
       width: 100,
       render: (value: string, record) => (
@@ -128,10 +127,10 @@ export default function ProjectList() {
         </Typography.Link>
       ),
     },
-    { title: '项目名称', dataIndex: 'name' },
-    { title: '类型', dataIndex: 'projectType', width: 100 },
+    { title: t('project.name'), dataIndex: 'name' },
+    { title: t('common.type'), dataIndex: 'projectType', width: 100 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
@@ -139,14 +138,14 @@ export default function ProjectList() {
       ),
     },
     {
-      title: '负责人',
+      title: t('common.assignee'),
       dataIndex: 'leadUserId',
       width: 100,
       render: (value?: string) => value ?? '-',
     },
-    { title: '创建时间', dataIndex: 'createTime', width: 170, render: formatTime },
+    { title: t('common.createTime'), dataIndex: 'createTime', width: 170, render: formatTime },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 260,
       render: (_, record) => (
@@ -156,26 +155,26 @@ export default function ProjectList() {
             size="small"
             onClick={() => navigate(`/project/${record.id}/overview`)}
           >
-            进入
+            {t('project.enter')}
           </Button>
           {hasPermission('sys:pm:project:edit') && (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {hasPermission('sys:pm:project:edit') && (
             <Button type="link" size="small" onClick={() => void toggleArchive(record)}>
-              {record.status === 'ARCHIVED' ? '恢复' : '归档'}
+              {record.status === 'ARCHIVED' ? t('project.restore') : t('project.archive')}
             </Button>
           )}
           {hasPermission('sys:pm:project:delete') && (
             <Popconfirm
-              title="确认删除项目？"
-              description="成员、状态与流转配置将一并删除"
+              title={t('project.deleteConfirm')}
+              description={t('project.deleteDescription')}
               onConfirm={() => void handleDelete(record)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -188,11 +187,11 @@ export default function ProjectList() {
     <div style={{ padding: 24 }}>
       <Space style={{ marginBottom: 16 }} wrap>
         <Typography.Title level={4} style={{ margin: 0 }}>
-          项目管理
+          {t('project.title')}
         </Typography.Title>
         <Input.Search
           allowClear
-          placeholder="搜索项目键或名称"
+          placeholder={t('project.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => {
             setKeyword(value);
@@ -201,11 +200,11 @@ export default function ProjectList() {
         />
         <Select
           allowClear
-          placeholder="项目状态"
+          placeholder={t('project.filterStatus')}
           style={{ width: 140 }}
           options={[
-            { value: 'ACTIVE', label: '进行中' },
-            { value: 'ARCHIVED', label: '已归档' },
+            { value: 'ACTIVE', label: t('enum.projectStatus.active') },
+            { value: 'ARCHIVED', label: t('enum.projectStatus.archived') },
           ]}
           onChange={(value) => {
             setStatus(value);
@@ -214,7 +213,7 @@ export default function ProjectList() {
         />
         {hasPermission('sys:pm:project:add') && (
           <Button type="primary" onClick={openCreate}>
-            新建项目
+            {t('project.create')}
           </Button>
         )}
       </Space>
@@ -237,37 +236,45 @@ export default function ProjectList() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑项目' : '新建项目'}
+        title={editing ? t('project.edit') : t('project.create')}
         onCancel={() => setModalOpen(false)}
         onOk={() => void handleSubmit()}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
       >
         <Form form={form} layout="vertical">
           <Form.Item
             name="key"
-            label="项目键"
-            rules={[{ required: true, message: '请输入项目键' }]}
+            label={t('project.key')}
+            rules={[{ required: true, message: t('project.keyRequired') }]}
           >
-            <Input placeholder="2–10 位大写字母开头，如 BW" disabled={Boolean(editing)} />
+            <Input
+              placeholder={t('project.keyPlaceholder')}
+              disabled={Boolean(editing)}
+            />
           </Form.Item>
           <Form.Item
             name="name"
-            label="项目名称"
-            rules={[{ required: true, message: '请输入项目名称' }]}
+            label={t('project.name')}
+            rules={[{ required: true, message: t('project.nameRequired') }]}
           >
-            <Input placeholder="项目名称" />
+            <Input placeholder={t('project.namePlaceholder')} />
           </Form.Item>
-          <Form.Item name="projectType" label="项目类型" rules={[{ required: true }]}>
+          <Form.Item name="projectType" label={t('project.type')} rules={[{ required: true }]}>
             <Select options={PROJECT_TYPES} />
           </Form.Item>
-          <Form.Item name="visibility" label="可见性">
-            <Select options={VISIBILITY_OPTIONS} />
+          <Form.Item name="visibility" label={t('project.visibility')}>
+            <Select
+              options={[
+                { value: 'PRIVATE', label: t('enum.visibility.private') },
+                { value: 'TEAM', label: t('enum.visibility.team') },
+              ]}
+            />
           </Form.Item>
-          <Form.Item name="leadUserId" label="负责人用户ID">
-            <Input placeholder="数字用户ID" />
+          <Form.Item name="leadUserId" label={t('project.leadUserId')}>
+            <Input placeholder={t('common.numericUserId')} />
           </Form.Item>
-          <Form.Item name="description" label="描述">
+          <Form.Item name="description" label={t('common.description')}>
             <Input.TextArea rows={3} maxLength={512} showCount />
           </Form.Item>
         </Form>

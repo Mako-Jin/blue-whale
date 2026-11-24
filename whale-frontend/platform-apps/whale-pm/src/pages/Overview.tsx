@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { App, Card, Col, Descriptions, List, Row, Statistic, Tag, Typography } from 'antd';
 import { itemApi, sprintApi, type Activity, type Sprint, type WorkItem } from '../api/pm';
+import { useI18n } from '../i18n';
 import {
   formatDate,
   formatTime,
@@ -14,6 +15,7 @@ import {
 import { useWorkspace } from '../workspace-context';
 
 export default function Overview() {
+  const { t } = useI18n();
   const { project } = useWorkspace();
   const { message } = App.useApp();
   const [items, setItems] = useState<WorkItem[]>([]);
@@ -48,48 +50,48 @@ export default function Overview() {
       <Row gutter={16}>
         <Col span={6}>
           <Card>
-            <Statistic title="工作项总数" value={items.length} />
+            <Statistic title={t('overview.totalItems')} value={items.length} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="处理中" value={inProgress} />
+            <Statistic title={t('overview.inProgress')} value={inProgress} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="已完成" value={done} />
+            <Statistic title={t('overview.done')} value={done} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="故事点合计" value={totalPoints} precision={2} />
+            <Statistic title={t('overview.totalPoints')} value={totalPoints} precision={2} />
           </Card>
         </Col>
       </Row>
 
-      <Card title="进行中迭代" style={{ marginTop: 16 }}>
+      <Card title={t('overview.activeSprint')} style={{ marginTop: 16 }}>
         {sprint ? (
           <Descriptions column={4} size="small">
-            <Descriptions.Item label="迭代">{sprint.name}</Descriptions.Item>
-            <Descriptions.Item label="区间">
+            <Descriptions.Item label={t('common.sprint')}>{sprint.name}</Descriptions.Item>
+            <Descriptions.Item label={t('common.dateRange')}>
               {formatDate(sprint.startDate)} ~ {formatDate(sprint.endDate)}
             </Descriptions.Item>
-            <Descriptions.Item label="状态">
+            <Descriptions.Item label={t('common.status')}>
               <Tag color={sprintStatusColor(sprint.status)}>{sprintStatusLabel(sprint.status)}</Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="目标">{sprint.goal ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('common.goal')}>{sprint.goal ?? '-'}</Descriptions.Item>
           </Descriptions>
         ) : (
-          <Typography.Text type="secondary">当前没有进行中的迭代</Typography.Text>
+          <Typography.Text type="secondary">{t('overview.noActiveSprint')}</Typography.Text>
         )}
       </Card>
 
-      <Card title="最近动态" style={{ marginTop: 16 }}>
+      <Card title={t('overview.recentActivity')} style={{ marginTop: 16 }}>
         <List
           size="small"
           dataSource={activities}
-          locale={{ emptyText: '暂无动态' }}
+          locale={{ emptyText: t('common.noActivity') }}
           renderItem={(activity) => (
             <List.Item>
               <Typography.Text type="secondary" style={{ marginRight: 8 }}>
@@ -103,7 +105,7 @@ export default function Overview() {
           )}
         />
         <Typography.Text type="secondary">
-          共 {items.length} 个工作项，类型分布：{' '}
+          {t('overview.summary', { count: items.length })}{' '}
           {Array.from(new Set(items.map((item) => item.type)))
             .map(
               (type) => `${typeLabel(type)} ${items.filter((item) => item.type === type).length}`,

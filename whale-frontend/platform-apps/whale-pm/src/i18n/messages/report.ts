@@ -1,0 +1,48 @@
+// 报表页文案：燃尽、速率、累积流与成员负载。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const reportMessages = defineMessages(
+  {
+    'report.noBurndown': '暂无燃尽数据',
+    'report.remaining': '剩余故事点：{value}',
+    'report.committedPoints': '承诺故事点',
+    'report.completedPoints': '完成故事点',
+    'report.completionRate': '完成率',
+    'report.unassigned': '未指派',
+    'report.totalCount': '总数',
+    'report.openCount': '未完成',
+    'report.doneCount': '已完成',
+    'report.openPoints': '未完成故事点',
+    'report.donePoints': '已完成故事点',
+    'report.date': '日期',
+    'report.sprintPlaceholder': '迭代（默认进行中）',
+    'report.tabBurndown': '燃尽',
+    'report.tabVelocity': '速率',
+    'report.tabFlow': '累积流',
+    'report.tabWorkload': '负载',
+    'report.noActiveSprint': '无进行中迭代',
+    'report.committed': '承诺 {value}',
+  },
+  {
+    'report.noBurndown': 'No burndown data',
+    'report.remaining': 'Remaining story points: {value}',
+    'report.committedPoints': 'Committed points',
+    'report.completedPoints': 'Completed points',
+    'report.completionRate': 'Completion rate',
+    'report.unassigned': 'Unassigned',
+    'report.totalCount': 'Total',
+    'report.openCount': 'Open',
+    'report.doneCount': 'Completed',
+    'report.openPoints': 'Open points',
+    'report.donePoints': 'Done points',
+    'report.date': 'Date',
+    'report.sprintPlaceholder': 'Sprint (active by default)',
+    'report.tabBurndown': 'Burndown',
+    'report.tabVelocity': 'Velocity',
+    'report.tabFlow': 'Cumulative flow',
+    'report.tabWorkload': 'Workload',
+    'report.noActiveSprint': 'No active sprint',
+    'report.committed': 'Committed {value}',
+  },
+);
