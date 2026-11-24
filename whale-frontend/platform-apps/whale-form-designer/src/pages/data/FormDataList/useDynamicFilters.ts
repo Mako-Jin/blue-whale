@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { App } from 'antd';
 import { formApi, type DataFilter, type FieldConfig, type FilterOp } from '../../../api/form';
+import { tt } from '../../../i18n/t';
 import {
   FILTERABLE_TYPES,
   buildMultiValues,
@@ -111,7 +112,7 @@ export function useDynamicFilters(definitionCode: string | undefined): DynamicFi
   // 添加动态条件：标量按类型转换，in/between 组装数组，为空类操作符不携带值
   const addFilter = () => {
     if (!draftField) {
-      message.warning('请选择过滤字段');
+      message.warning(tt('data.selectFieldRequired'));
       return;
     }
     if (!needsValue(draftOp)) {
@@ -122,12 +123,12 @@ export function useDynamicFilters(definitionCode: string | undefined): DynamicFi
     if (draftOp === 'in') {
       const cleaned = uniqueDraftValues(cleanDraftValues(draftValues));
       if (cleaned.length === 0) {
-        message.warning('请填写至少一个过滤值');
+        message.warning(tt('data.needAtLeastOne'));
         return;
       }
       const values = buildMultiValues(selectedField?.dataType, cleaned);
       if (!values) {
-        message.warning('过滤值必须为数值');
+        message.warning(tt('data.numericRequired'));
         return;
       }
       setDynamicFilters((prev) => [...prev, { field: draftField, op: 'in', value: values }]);
@@ -137,12 +138,12 @@ export function useDynamicFilters(definitionCode: string | undefined): DynamicFi
     if (draftOp === 'between') {
       const cleaned = cleanDraftValues(draftValues);
       if (cleaned.length < 2 || cleaned[0] === '' || cleaned[1] === '') {
-        message.warning('介于需要填写起始和结束两个值');
+        message.warning(tt('data.betweenNeedsTwo'));
         return;
       }
       const values = buildMultiValues(selectedField?.dataType, [cleaned[0], cleaned[1]]);
       if (!values) {
-        message.warning('区间值必须为数值');
+        message.warning(tt('data.numericRequired'));
         return;
       }
       setDynamicFilters((prev) => [...prev, { field: draftField, op: 'between', value: values }]);
@@ -150,7 +151,7 @@ export function useDynamicFilters(definitionCode: string | undefined): DynamicFi
       return;
     }
     if (draftValue === undefined || draftValue === '') {
-      message.warning('请填写过滤值');
+      message.warning(tt('data.needFilterValue'));
       return;
     }
     const value = selectedField?.dataType === 'bool' ? draftValue === 'true' : draftValue;

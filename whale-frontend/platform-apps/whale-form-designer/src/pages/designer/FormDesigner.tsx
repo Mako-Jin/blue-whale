@@ -21,6 +21,7 @@ import { arrayMove } from '@dnd-kit/sortable';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { formApi, type FormDefinition, type Id } from '../../api/form';
+import { useI18n } from '../../i18n';
 import Canvas from './Canvas';
 import Palette from './Palette';
 import PropertyPanel from './PropertyPanel';
@@ -32,6 +33,7 @@ import { useFieldHistory } from './useFieldHistory';
 import { CANVAS_DROPPABLE_ID, type DesignerField, type PalettePayload } from './types';
 
 export default function FormDesigner() {
+  const { t } = useI18n();
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
@@ -108,7 +110,7 @@ export default function FormDesigner() {
     if (activeData?.type === 'palette') {
       const payload = activeData.payload as PalettePayload;
       if (payload.columnMetaId != null && usedColumnMetaIds.has(payload.columnMetaId)) {
-        message.warning('该列已在画布中，请勿重复添加');
+        message.warning(t('designer.duplicateColumn'));
         return;
       }
       const created = buildField(payload, columnsById);
@@ -164,10 +166,10 @@ export default function FormDesigner() {
       return;
     }
     modal.confirm({
-      title: '切换所属表定义',
-      content: '切换会移除画布中已放置的数据字段（列归属不同表），布局字段保留。是否继续？',
-      okText: '确认切换',
-      cancelText: '取消',
+      title: t('designer.switchTableTitle'),
+      content: t('designer.switchTableContent'),
+      okText: t('designer.switchTableOk'),
+      cancelText: t('common.cancel'),
       onOk: () => {
         commit((previous) => previous.filter((field) => field.columnMetaId == null));
         setSelectedUid(null);
@@ -178,11 +180,10 @@ export default function FormDesigner() {
 
   const handleAddColumn = () => {
     modal.confirm({
-      title: '新增列',
-      content:
-        '列元数据需在「表定义管理」中维护。跳转前请先保存当前设计，否则未保存的画布改动会丢失。',
-      okText: '去表定义管理',
-      cancelText: '取消',
+      title: t('designer.addColumnTitle'),
+      content: t('designer.addColumnContent'),
+      okText: t('designer.addColumnOk'),
+      cancelText: t('common.cancel'),
       onOk: () => navigate('/tables'),
     });
   };
@@ -194,13 +195,13 @@ export default function FormDesigner() {
       throw new Error(invalid);
     }
     if (!code.trim()) {
-      throw new Error('请输入表单编码');
+      throw new Error(t('designer.codeRequired'));
     }
     if (!name.trim()) {
-      throw new Error('请输入表单名称');
+      throw new Error(t('designer.nameRequired'));
     }
     if (tableId === null) {
-      throw new Error('请选择所属表定义');
+      throw new Error(t('designer.tableRequired'));
     }
     const payload: FormDefinition = {
       code: code.trim(),
@@ -216,7 +217,7 @@ export default function FormDesigner() {
     }
     const created = await formApi.create(payload);
     if (created.id === undefined) {
-      throw new Error('创建失败：未返回表单 ID');
+      throw new Error(t('designer.createNoId'));
     }
     return created.id;
   };
@@ -225,13 +226,13 @@ export default function FormDesigner() {
     setSaving(true);
     try {
       const savedId = await persist();
-      message.success('保存成功');
+      message.success(t('designer.saveSuccess'));
       if (definitionId === null) {
         // 新建完成：切换到带 ID 的路由，触发重新加载（后续保存走 PUT）
         navigate(`/design/${savedId}?tableDefinitionId=${tableId}`, { replace: true });
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : t('designer.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -243,12 +244,12 @@ export default function FormDesigner() {
       // 发布前先持久化，确保表定义与字段快照一致；元数据模型发布幂等
       const savedId = await persist();
       await formApi.publish(savedId);
-      message.success('发布成功');
+      message.success(t('designer.publishSuccess'));
       if (definitionId === null) {
         navigate(`/design/${savedId}?tableDefinitionId=${tableId}`, { replace: true });
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '发布失败');
+      message.error(error instanceof Error ? error.message : t('designer.publishFailed'));
     } finally {
       setPublishing(false);
     }
@@ -256,7 +257,7 @@ export default function FormDesigner() {
 
   const handleRender = () => {
     if (definitionId === null) {
-      message.warning('请先保存后再填报');
+      message.warning(t('designer.saveBeforeFill'));
       return;
     }
     navigate(`/render/${definitionId}`);
@@ -294,7 +295,7 @@ export default function FormDesigner() {
         >
           <Row gutter={12}>
             <Col span={6}>
-              <Card size="small" title="组件面板">
+              <Card size="small" title={t('designer.panelTitle')}>
                 <Palette
                   columns={columns}
                   usedColumnMetaIds={usedColumnMetaIds}
@@ -303,7 +304,7 @@ export default function FormDesigner() {
               </Card>
             </Col>
             <Col span={12}>
-              <Card size="small" title="表单画布">
+              <Card size="small" title={t('designer.canvasTitle')}>
                 <Canvas
                   fields={fields}
                   selectedUid={selectedUid}
@@ -313,7 +314,7 @@ export default function FormDesigner() {
               </Card>
             </Col>
             <Col span={6}>
-              <Card size="small" title="属性设置">
+              <Card size="small" title={t('designer.propertyTitle')}>
                 <PropertyPanel
                   field={selectedField}
                   columnsById={columnsById}

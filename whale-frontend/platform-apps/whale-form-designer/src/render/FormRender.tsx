@@ -15,6 +15,8 @@ import {
   type WidgetType,
 } from '../api/form';
 import { getToken } from '../api/token';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import FormRenderer from './FormRenderer';
 
 /** 附件文件 ID 占位前缀：序列化时替换为裸数字，避免雪花 ID 经 Number() 丢精度 */
@@ -124,6 +126,7 @@ function findMissingRequired(
 }
 
 export default function FormRender() {
+  const { t } = useI18n();
   const { id } = useParams<{ id: string }>();
   const { message } = App.useApp();
   const [definition, setDefinition] = useState<FormDefinition | null>(null);
@@ -139,7 +142,7 @@ export default function FormRender() {
   useEffect(() => {
     if (!definitionId) {
       setLoading(false);
-      message.error('无效的表单 ID');
+      message.error(tt('render.invalidId'));
       return;
     }
     let active = true;
@@ -154,7 +157,9 @@ export default function FormRender() {
       })
       .catch((error: unknown) => {
         if (active) {
-          message.error(error instanceof Error ? error.message : '表单定义加载失败');
+          message.error(
+            error instanceof Error ? error.message : tt('render.loadFailed'),
+          );
         }
       })
       .finally(() => {
@@ -178,17 +183,17 @@ export default function FormRender() {
     }
     const missing = findMissingRequired(fields, values);
     if (missing) {
-      message.error(`请输入${missing.fieldLabel}`);
+      message.error(tt('render.missingRequired', { name: missing.fieldLabel }));
       return;
     }
     setSubmitting(true);
     try {
       const payload = serializeValues(fields, values);
       await formDataApi.create({ definitionId, dataJson: stringifyPayload(payload) });
-      message.success('提交成功');
+      message.success(tt('render.submitSuccess'));
       setValues({}); // 重置表单
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '提交失败');
+      message.error(error instanceof Error ? error.message : tt('render.submitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -199,7 +204,7 @@ export default function FormRender() {
   }
 
   if (!definition) {
-    return <Empty description="表单不存在或加载失败" />;
+    return <Empty description={t('render.notFound')} />;
   }
 
   return (
@@ -213,7 +218,7 @@ export default function FormRender() {
       />
       <div style={{ marginTop: 16 }}>
         <Button type="primary" loading={submitting} onClick={() => void handleSubmit()}>
-          提交
+          {t('render.submit')}
         </Button>
       </div>
     </Card>

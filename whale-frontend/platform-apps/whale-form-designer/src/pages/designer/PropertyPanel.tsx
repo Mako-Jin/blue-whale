@@ -23,12 +23,13 @@ import type {
   SubFieldConfig,
   WidgetType,
 } from '../../api/form';
+import { useI18n } from '../../i18n';
 import {
   BASIC_DATA_TYPES,
-  BASIC_TYPE_LABELS,
-  WIDGET_LABELS,
+  basicTypeLabel,
   isLayoutField,
   widgetCandidates,
+  widgetLabel,
   type DesignerField,
 } from './types';
 
@@ -50,6 +51,7 @@ function OptionEditor({
   options?: FieldOption[];
   onChange: (next: FieldOption[]) => void;
 }) {
+  const { t } = useI18n();
   const list = options ?? [];
   const update = (index: number, patch: Partial<FieldOption>) =>
     onChange(list.map((option, i) => (i === index ? { ...option, ...patch } : option)));
@@ -58,17 +60,17 @@ function OptionEditor({
       {list.map((option, index) => (
         <Space key={index} align="baseline" style={{ display: 'flex', marginBottom: 8 }}>
           <Input
-            placeholder="选项名"
+            placeholder={t('designer.optionLabel')}
             value={option.optionLabel}
             onChange={(event) => update(index, { optionLabel: event.target.value })}
           />
           <Input
-            placeholder="选项值"
+            placeholder={t('designer.optionValue')}
             value={option.optionValue}
             onChange={(event) => update(index, { optionValue: event.target.value })}
           />
           <Button type="text" danger onClick={() => onChange(list.filter((_, i) => i !== index))}>
-            删除
+            {t('common.delete')}
           </Button>
         </Space>
       ))}
@@ -79,7 +81,7 @@ function OptionEditor({
           onChange([...list, { optionLabel: '', optionValue: '', sortNo: list.length }])
         }
       >
-        新增选项
+        {t('designer.addOption')}
       </Button>
     </div>
   );
@@ -93,13 +95,14 @@ function SubFieldEditor({
   children?: SubFieldConfig[];
   onChange: (next: SubFieldConfig[]) => void;
 }) {
+  const { t } = useI18n();
   const list = children ?? [];
   const update = (index: number, patch: Partial<SubFieldConfig>) =>
     onChange(list.map((child, i) => (i === index ? { ...child, ...patch } : child)));
   return (
     <div>
       {list.length === 0 ? (
-        <Typography.Text type="secondary">尚未添加子字段</Typography.Text>
+        <Typography.Text type="secondary">{t('designer.noSubFields')}</Typography.Text>
       ) : null}
       {list.map((child, index) => (
         <div
@@ -110,13 +113,13 @@ function SubFieldEditor({
             <Space wrap>
               <Input
                 style={{ width: 150 }}
-                placeholder="key（如 item_name）"
+                placeholder={t('designer.subFieldKey')}
                 value={child.key}
                 onChange={(event) => update(index, { key: event.target.value })}
               />
               <Input
                 style={{ width: 110 }}
-                placeholder="显示名"
+                placeholder={t('designer.subFieldLabel')}
                 value={child.label}
                 onChange={(event) => update(index, { label: event.target.value })}
               />
@@ -127,11 +130,13 @@ function SubFieldEditor({
                 value={child.type}
                 options={BASIC_DATA_TYPES.map((type) => ({
                   value: type,
-                  label: BASIC_TYPE_LABELS[type],
+                  label: basicTypeLabel(type),
                 }))}
                 onChange={(value: BasicDataType) => update(index, { type: value })}
               />
-              <Typography.Text type="secondary">必填</Typography.Text>
+              <Typography.Text type="secondary">
+                {t('designer.subFieldRequired')}
+              </Typography.Text>
               <Switch
                 size="small"
                 checked={child.required === true}
@@ -142,7 +147,7 @@ function SubFieldEditor({
                 danger
                 onClick={() => onChange(list.filter((_, i) => i !== index))}
               >
-                删除
+                {t('common.delete')}
               </Button>
             </Space>
           </Space>
@@ -153,7 +158,7 @@ function SubFieldEditor({
         block
         onClick={() => onChange([...list, { key: '', label: '', type: 'text', required: false }])}
       >
-        新增子字段
+        {t('designer.addSubField')}
       </Button>
     </div>
   );
@@ -166,8 +171,9 @@ interface PropertyPanelProps {
 }
 
 export default function PropertyPanel({ field, columnsById, onChange }: PropertyPanelProps) {
+  const { t } = useI18n();
   if (!field) {
-    return <Empty description="请选择画布中的字段" image={Empty.PRESENTED_IMAGE_SIMPLE} />;
+    return <Empty description={t('designer.selectField')} image={Empty.PRESENTED_IMAGE_SIMPLE} />;
   }
 
   const layout = isLayoutField(field);
@@ -184,8 +190,8 @@ export default function PropertyPanel({ field, columnsById, onChange }: Property
       optionType="button"
       buttonStyle="solid"
       options={[
-        { label: '整宽 (24)', value: 24 },
-        { label: '半宽 (12)', value: 12 },
+        { label: t('designer.spanFull'), value: 24 },
+        { label: t('designer.spanHalf'), value: 12 },
       ]}
     />
   );
@@ -194,16 +200,16 @@ export default function PropertyPanel({ field, columnsById, onChange }: Property
   if (layout) {
     return (
       <div>
-        <Item label="控件类型">
-          <Tag>{field.widgetType ? WIDGET_LABELS[field.widgetType] : '布局'}</Tag>
+        <Item label={t('designer.widgetType')}>
+          <Tag>{field.widgetType ? widgetLabel(field.widgetType) : t('designer.layoutTag')}</Tag>
         </Item>
         <Item
           label={
             field.widgetType === 'title'
-              ? '标题文字'
+              ? t('designer.titleText')
               : field.widgetType === 'text-note'
-                ? '说明文字'
-                : '文本'
+                ? t('designer.noteText')
+                : t('designer.text')
           }
         >
           <Input
@@ -211,10 +217,8 @@ export default function PropertyPanel({ field, columnsById, onChange }: Property
             onChange={(event) => onChange({ fieldLabel: event.target.value })}
           />
         </Item>
-        <Item label="栅格宽度">{spanEditor}</Item>
-        <Typography.Text type="secondary">
-          纯布局字段不绑定表单值，也不参与数据提交。
-        </Typography.Text>
+        <Item label={t('designer.spanWidth')}>{spanEditor}</Item>
+        <Typography.Text type="secondary">{t('designer.layoutNote')}</Typography.Text>
       </div>
     );
   }
@@ -228,76 +232,84 @@ export default function PropertyPanel({ field, columnsById, onChange }: Property
 
   return (
     <div>
-      <Item label="字段显示名">
+      <Item label={t('designer.fieldLabel')}>
         <Input
           value={field.fieldLabel}
           onChange={(event) => onChange({ fieldLabel: event.target.value })}
         />
       </Item>
-      <Item label="关联列（只读）">
+      <Item label={t('designer.linkedColumn')}>
         <Space wrap>
           <Tag color="blue">{columnCode ?? '-'}</Tag>
           <Tag>{dataType ?? '-'}</Tag>
-          {required === 1 ? <Tag color="red">必填</Tag> : <Tag>非必填</Tag>}
-          {maxLength != null ? <Tag>长度 {maxLength}</Tag> : null}
+          {required === 1 ? (
+            <Tag color="red">{t('required.yes')}</Tag>
+          ) : (
+            <Tag>{t('required.no')}</Tag>
+          )}
+          {maxLength != null ? (
+            <Tag>
+              {t('table.length')} {maxLength}
+            </Tag>
+          ) : null}
         </Space>
       </Item>
-      <Item label="控件类型">
+      <Item label={t('designer.widgetType')}>
         <Select
           style={{ width: '100%' }}
           value={field.widgetType}
           onChange={(value: WidgetType) => onChange({ widgetType: value })}
           options={widgetCandidates(dataType).map((widget) => ({
             value: widget,
-            label: WIDGET_LABELS[widget],
+            label: widgetLabel(widget),
           }))}
         />
       </Item>
-      <Item label="栅格宽度">{spanEditor}</Item>
-      <Item label="列表显示">
+      <Item label={t('designer.spanWidth')}>{spanEditor}</Item>
+      <Item label={t('designer.listDisplay')}>
         <Switch
           checked={field.showInList !== 0}
           onChange={(checked) => onChange({ showInList: checked ? 1 : 0 })}
         />
       </Item>
-      <Item label="表单显示">
+      <Item label={t('designer.formDisplay')}>
         <Switch
           checked={field.showInForm !== 0}
           onChange={(checked) => onChange({ showInForm: checked ? 1 : 0 })}
         />
       </Item>
-      <Item label="可编辑">
+      <Item label={t('designer.editable')}>
         <Switch
           checked={field.editable !== 0}
           onChange={(checked) => onChange({ editable: checked ? 1 : 0 })}
         />
       </Item>
-      <Item label="占位提示">
+      <Item label={t('designer.placeholder')}>
         <Input
           value={field.placeholder}
           onChange={(event) => onChange({ placeholder: event.target.value })}
         />
       </Item>
-      <Item label="默认值">
+      <Item label={t('designer.defaultValue')}>
         <Input
           value={field.defaultValue}
           onChange={(event) => onChange({ defaultValue: event.target.value })}
         />
       </Item>
       {showOptions ? (
-        <Item label="选项">
+        <Item label={t('designer.options')}>
           <OptionEditor options={field.options} onChange={(next) => onChange({ options: next })} />
         </Item>
       ) : null}
       {isAttachment ? (
         <>
-          <Item label="允许多文件">
+          <Item label={t('designer.multipleFiles')}>
             <Switch
               checked={field.multiple !== false}
               onChange={(checked) => onChange({ multiple: checked })}
             />
           </Item>
-          <Item label="最大文件数（0 不限）">
+          <Item label={t('designer.maxFiles')}>
             <InputNumber
               min={0}
               style={{ width: '100%' }}
@@ -305,10 +317,10 @@ export default function PropertyPanel({ field, columnsById, onChange }: Property
               onChange={(value) => onChange({ maxCount: typeof value === 'number' ? value : 0 })}
             />
           </Item>
-          <Item label="允许的文件类型">
+          <Item label={t('designer.acceptFiles')}>
             <Input
               value={field.accept}
-              placeholder="如 image/*,.pdf"
+              placeholder={t('designer.acceptPlaceholder')}
               onChange={(event) => onChange({ accept: event.target.value })}
             />
           </Item>
@@ -316,13 +328,13 @@ export default function PropertyPanel({ field, columnsById, onChange }: Property
       ) : null}
       {isSubtable ? (
         <>
-          <Item label="子字段">
+          <Item label={t('designer.subFields')}>
             <SubFieldEditor
               children={field.children}
               onChange={(next) => onChange({ children: next })}
             />
           </Item>
-          <Item label="最少行数（0 不限）">
+          <Item label={t('designer.minRows')}>
             <InputNumber
               min={0}
               style={{ width: '100%' }}
@@ -330,7 +342,7 @@ export default function PropertyPanel({ field, columnsById, onChange }: Property
               onChange={(value) => onChange({ minRows: typeof value === 'number' ? value : 0 })}
             />
           </Item>
-          <Item label="最多行数（0 不限）">
+          <Item label={t('designer.maxRows')}>
             <InputNumber
               min={0}
               style={{ width: '100%' }}

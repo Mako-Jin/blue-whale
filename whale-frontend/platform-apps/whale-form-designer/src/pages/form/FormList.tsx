@@ -20,6 +20,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { formApi, type FormDefinition, type Id } from '../../api/form';
+import { useI18n } from '../../i18n';
 
 // 后端列表 VO 含 createTime，但冻结契约 FormDefinition 未声明该字段（契约层不改），
 // 这里以交叉类型补足列表展示所需字段。
@@ -41,13 +42,16 @@ interface CreateFormValues {
   remark?: string;
 }
 
-const STATUS_OPTIONS = [
-  { value: 1, label: '启用' },
-  { value: 0, label: '停用' },
-];
+// 状态选项只存键，渲染时现翻（模块级常量会把标签冻在首屏语言）
+const STATUS_KEYS = [
+  { value: 1, label: 'status.enabled' },
+  { value: 0, label: 'status.disabled' },
+] as const;
 
 export default function FormList() {
+  const { t } = useI18n();
   const { message } = App.useApp();
+  const statusOptions = STATUS_KEYS.map((item) => ({ value: item.value, label: t(item.label) }));
   const navigate = useNavigate();
 
   // 列表数据与受控分页
@@ -116,7 +120,7 @@ export default function FormList() {
     }
     try {
       await formApi.publish(row.id);
-      message.success('发布成功');
+      message.success(t('form.publishSuccess'));
       void fetchList();
     } catch (e) {
       message.error((e as Error).message);
@@ -130,7 +134,7 @@ export default function FormList() {
     }
     try {
       await formApi.remove(row.id);
-      message.success('删除成功');
+      message.success(t('form.deleteSuccess'));
       void fetchList();
     } catch (e) {
       message.error((e as Error).message);
@@ -174,7 +178,7 @@ export default function FormList() {
         version: values.version ?? 1,
         remark: values.remark,
       });
-      message.success('表单视图已创建，请在设计器中配置字段');
+      message.success(t('form.createSuccess'));
       setCreateOpen(false);
       navigate(`/design/${created.id}?tableDefinitionId=${values.tableDefinitionId}`);
     } catch (e) {
@@ -185,58 +189,62 @@ export default function FormList() {
   };
 
   const columns: TableProps<FormRow>['columns'] = [
-    { title: '编码', dataIndex: 'code', width: 180 },
-    { title: '名称', dataIndex: 'name', width: 180 },
+    { title: t('common.code'), dataIndex: 'code', width: 180 },
+    { title: t('common.name'), dataIndex: 'name', width: 180 },
     {
-      title: '所属表定义',
+      title: t('form.colTable'),
       dataIndex: 'tableDefinitionId',
       width: 120,
       render: (value: Id | undefined) => value ?? '-',
     },
     {
-      title: '版本',
+      title: t('common.version'),
       dataIndex: 'version',
       width: 80,
       render: (value: number | undefined) => value ?? '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: number | undefined) =>
-        value === 1 ? <Tag color="green">启用</Tag> : <Tag color="red">停用</Tag>,
+        value === 1 ? (
+          <Tag color="green">{t('status.enabled')}</Tag>
+        ) : (
+          <Tag color="red">{t('status.disabled')}</Tag>
+        ),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 180,
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 300,
       render: (_, row) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => navigate(`/design/${row.id}`)}>
-            设计
+            {t('form.design')}
           </Button>
           <Button type="link" size="small" onClick={() => void handlePublish(row)}>
-            发布
+            {t('form.publish')}
           </Button>
           <Button type="link" size="small" onClick={() => navigate(`/render/${row.id}`)}>
-            填报
+            {t('form.fill')}
           </Button>
           <Button
             type="link"
             size="small"
             onClick={() => navigate(`/data?definitionCode=${row.code}`)}
           >
-            数据
+            {t('form.data')}
           </Button>
-          <Popconfirm title="确认删除该表单视图？" onConfirm={() => void handleDelete(row)}>
+          <Popconfirm title={t('form.deleteConfirm')} onConfirm={() => void handleDelete(row)}>
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -248,21 +256,26 @@ export default function FormList() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card size="small">
         <Form<SearchValues> form={searchForm} layout="inline" onFinish={handleSearch}>
-          <Form.Item name="name" label="名称">
-            <Input allowClear placeholder="模糊匹配" style={{ width: 180 }} />
+          <Form.Item name="name" label={t('common.name')}>
+            <Input allowClear placeholder={t('common.fuzzyMatch')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="code" label="编码">
-            <Input allowClear placeholder="精确匹配" style={{ width: 180 }} />
+          <Form.Item name="code" label={t('common.code')}>
+            <Input allowClear placeholder={t('common.exactMatch')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select allowClear placeholder="全部" options={STATUS_OPTIONS} style={{ width: 120 }} />
+          <Form.Item name="status" label={t('common.status')}>
+            <Select
+              allowClear
+              placeholder={t('common.all')}
+              options={statusOptions}
+              style={{ width: 120 }}
+            />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit">
-                查询
+                {t('common.query')}
               </Button>
-              <Button onClick={handleReset}>重置</Button>
+              <Button onClick={handleReset}>{t('common.reset')}</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -270,10 +283,10 @@ export default function FormList() {
 
       <Card
         size="small"
-        title="表单视图列表"
+        title={t('form.listTitle')}
         extra={
           <Button type="primary" onClick={openCreate}>
-            新建表单视图
+            {t('form.new')}
           </Button>
         }
       >
@@ -288,14 +301,14 @@ export default function FormList() {
             pageSize: size,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
           }}
         />
       </Card>
 
       <Modal
         open={createOpen}
-        title="新建表单视图"
+        title={t('form.new')}
         destroyOnClose
         confirmLoading={submitting}
         onOk={() => void handleCreate()}
@@ -304,34 +317,34 @@ export default function FormList() {
         <Form<CreateFormValues> form={createForm} layout="vertical" initialValues={{ version: 1 }}>
           <Form.Item
             name="code"
-            label="表单编码"
-            rules={[{ required: true, message: '请输入表单编码' }]}
+            label={t('form.fieldCode')}
+            rules={[{ required: true, message: t('form.codeRequired') }]}
           >
-            <Input placeholder="如 guest_form" />
+            <Input placeholder={t('form.codePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="表单名称"
-            rules={[{ required: true, message: '请输入表单名称' }]}
+            label={t('form.fieldName')}
+            rules={[{ required: true, message: t('form.nameRequired') }]}
           >
-            <Input placeholder="如 访客登记表" />
+            <Input placeholder={t('form.namePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="tableDefinitionId"
-            label="所属表定义"
-            rules={[{ required: true, message: '请选择所属表定义' }]}
+            label={t('form.colTable')}
+            rules={[{ required: true, message: t('form.tableRequired') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="请选择所属表定义"
+              placeholder={t('form.tablePlaceholder')}
               options={tableOptions}
             />
           </Form.Item>
-          <Form.Item name="version" label="版本">
+          <Form.Item name="version" label={t('common.version')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>

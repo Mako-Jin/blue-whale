@@ -11,6 +11,7 @@ import {
   type FormDefinition,
   type Id,
 } from '../../api/form';
+import { tt } from '../../i18n/t';
 import { hydrateField, nextUid, type DesignerField } from './types';
 
 interface UseDesignerDataParams {
@@ -110,7 +111,9 @@ export function useDesignerData({
         resetSelection();
       } catch (error) {
         if (!cancelled) {
-          message.error(error instanceof Error ? error.message : '表单定义加载失败');
+          message.error(
+            error instanceof Error ? error.message : tt('designer.loadDefinitionFailed'),
+          );
         }
       } finally {
         if (!cancelled) {
@@ -140,7 +143,7 @@ export function useDesignerData({
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          message.error(error instanceof Error ? error.message : '表定义加载失败');
+          message.error(error instanceof Error ? error.message : tt('designer.loadTableFailed'));
         }
       });
     return () => {

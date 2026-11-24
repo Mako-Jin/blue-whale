@@ -3,6 +3,8 @@
 
 import dayjs, { type Dayjs } from 'dayjs';
 import type { DataFilter, DataType, FieldConfig, FilterOp } from '../../../api/form';
+import type { MessageKey } from '../../../i18n/messages';
+import { tt } from '../../../i18n/t';
 
 /** 支持动态条件检索的列类型（后端 FormDataType.isFilterable 白名单） */
 export const FILTERABLE_TYPES = new Set<DataType>([
@@ -18,20 +20,25 @@ export const FILTERABLE_TYPES = new Set<DataType>([
 /** in 条件值上限（与后端 MAX_IN_VALUES 对齐） */
 export const MAX_IN_VALUES = 50;
 
-/** 操作符中文名 */
-export const FILTER_OP_LABELS: Record<FilterOp, string> = {
-  eq: '等于',
-  ne: '不等于',
-  gt: '大于',
-  gte: '大于等于',
-  lt: '小于',
-  lte: '小于等于',
-  like: '包含',
-  in: '属于',
-  between: '介于',
-  isNull: '为空',
-  notNull: '不为空',
+/** 操作符 → 词条键（渲染时现翻，避免下拉框冻在首屏语言） */
+const FILTER_OP_KEYS: Record<FilterOp, MessageKey> = {
+  eq: 'filter.eq',
+  ne: 'filter.ne',
+  gt: 'filter.gt',
+  gte: 'filter.gte',
+  lt: 'filter.lt',
+  lte: 'filter.lte',
+  like: 'filter.like',
+  in: 'filter.in',
+  between: 'filter.between',
+  isNull: 'filter.isNull',
+  notNull: 'filter.notNull',
 };
+
+/** 操作符 → 当前语言名称 */
+export function filterOpLabel(op: FilterOp): string {
+  return tt(FILTER_OP_KEYS[op]);
+}
 
 /** 按列类型给出可用操作符（与后端类型-操作符校验一致） */
 export function filterOpsFor(dataType: DataType | undefined): FilterOp[] {

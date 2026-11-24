@@ -13,7 +13,13 @@ import {
   Switch,
   Typography,
 } from 'antd';
+import type { MessageVars } from '@bluewhale/whale-common-i18n';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import { LAYOUT_WIDGETS, type DesignerField } from './types';
+
+/** 组件内翻译函数（由 useI18n 透传，供非组件渲染分支使用） */
+type Translator = (key: MessageKey, vars?: MessageVars) => string;
 
 /** FieldOption → antd options */
 function toOptions(field: DesignerField) {
@@ -24,7 +30,7 @@ function toOptions(field: DesignerField) {
 }
 
 /** 数据字段控件（禁用态，仅作视觉预览） */
-function renderDataControl(field: DesignerField) {
+function renderDataControl(field: DesignerField, tr: Translator) {
   switch (field.widgetType) {
     case 'textarea':
       return <Input.TextArea placeholder={field.placeholder} disabled rows={2} />;
@@ -60,14 +66,14 @@ function renderDataControl(field: DesignerField) {
     case 'attachment': {
       const limit =
         field.maxCount !== undefined && field.maxCount > 0
-          ? `最多 ${field.maxCount} 个`
+          ? tr('designer.attachLimit', { count: field.maxCount })
           : field.multiple === false
-            ? '仅 1 个'
-            : '支持多个';
+            ? tr('designer.attachSingle')
+            : tr('designer.attachMulti');
       return (
         <div>
           <Button size="small" disabled>
-            上传文件
+            {tr('designer.upload')}
           </Button>
           <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
             {limit}
@@ -78,15 +84,17 @@ function renderDataControl(field: DesignerField) {
     case 'subtable': {
       const childCount = field.children?.length ?? 0;
       const rowHint =
-        field.maxRows !== undefined && field.maxRows > 0 ? `最多 ${field.maxRows} 行` : '行数不限';
+        field.maxRows !== undefined && field.maxRows > 0
+          ? tr('designer.rowsMax', { count: field.maxRows })
+          : tr('designer.rowsUnlimited');
       return (
         <div>
           <Typography.Text type="secondary">
-            子表：{childCount} 个子字段，{rowHint}
+            {tr('designer.subtableHint', { count: childCount, rows: rowHint })}
           </Typography.Text>
           <div style={{ marginTop: 4 }}>
             <Button size="small" type="dashed" disabled>
-              新增行
+              {tr('designer.addRow')}
             </Button>
           </div>
         </div>
@@ -98,6 +106,7 @@ function renderDataControl(field: DesignerField) {
 }
 
 export default function FieldPreview({ field }: { field: DesignerField }) {
+  const { t } = useI18n();
   if (field.widgetType && LAYOUT_WIDGETS.includes(field.widgetType)) {
     if (field.widgetType === 'divider') {
       return <Divider style={{ margin: '4px 0' }} />;
@@ -117,7 +126,7 @@ export default function FieldPreview({ field }: { field: DesignerField }) {
         {field.fieldLabel}
         {field.required === 1 ? <span style={{ color: '#ff4d4f', marginLeft: 4 }}>*</span> : null}
       </div>
-      {renderDataControl(field)}
+      {renderDataControl(field, t)}
     </div>
   );
 }

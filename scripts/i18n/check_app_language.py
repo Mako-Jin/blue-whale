@@ -54,6 +54,7 @@ MIGRATED = (
     "whale-contract",
     "whale-twin",
     "whale-pm",
+    "whale-form-designer",
 )
 
 

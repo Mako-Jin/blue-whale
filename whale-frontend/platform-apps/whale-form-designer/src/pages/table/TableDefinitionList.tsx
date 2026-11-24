@@ -26,6 +26,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { tableDefinitionApi, type DataType, type TableDefinition } from '../../api/form';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 列表行：契约 TableDefinition 补足 createTime（后端 VO 携带） */
 type TableDefinitionRow = TableDefinition & { createTime?: string };
@@ -37,31 +39,32 @@ interface SearchValues {
   status?: number;
 }
 
-const STATUS_OPTIONS = [
-  { value: 1, label: '正常' },
-  { value: 0, label: '禁用' },
+// 选项表只存「值 → 词条键」：译好的文案不能放模块级常量，否则切语言后下拉框不跟。
+const STATUS_KEYS: ReadonlyArray<{ value: number; label: MessageKey }> = [
+  { value: 1, label: 'status.normal' },
+  { value: 0, label: 'status.forbidden' },
 ];
 
-const DATA_TYPE_OPTIONS = [
-  { value: 'text', label: '文本' },
-  { value: 'textarea', label: '多行文本' },
-  { value: 'number', label: '数字' },
-  { value: 'date', label: '日期' },
-  { value: 'datetime', label: '日期时间' },
-  { value: 'select', label: '下拉' },
-  { value: 'bool', label: '布尔' },
-  { value: 'attachment', label: '附件' },
-  { value: 'subtable', label: '子表' },
+const DATA_TYPE_KEYS: ReadonlyArray<{ value: DataType; label: MessageKey }> = [
+  { value: 'text', label: 'datatype.text' },
+  { value: 'textarea', label: 'datatype.textarea' },
+  { value: 'number', label: 'datatype.number' },
+  { value: 'date', label: 'datatype.date' },
+  { value: 'datetime', label: 'datatype.datetime' },
+  { value: 'select', label: 'datatype.select' },
+  { value: 'bool', label: 'datatype.bool' },
+  { value: 'attachment', label: 'datatype.attachment' },
+  { value: 'subtable', label: 'datatype.subtable' },
 ];
 
-const NULLABLE_OPTIONS = [
-  { value: 1, label: '可空' },
-  { value: 0, label: '非空' },
+const NULLABLE_KEYS: ReadonlyArray<{ value: number; label: MessageKey }> = [
+  { value: 1, label: 'nullable.yes' },
+  { value: 0, label: 'nullable.no' },
 ];
 
-const REQUIRED_OPTIONS = [
-  { value: 1, label: '必填' },
-  { value: 0, label: '非必填' },
+const REQUIRED_KEYS: ReadonlyArray<{ value: number; label: MessageKey }> = [
+  { value: 1, label: 'required.yes' },
+  { value: 0, label: 'required.no' },
 ];
 
 /** 表编码正则（小写字母开头，仅小写字母/数字/下划线，长度≤40） */
@@ -73,7 +76,21 @@ function isValidationError(error: unknown): boolean {
 }
 
 export default function TableDefinitionList() {
+  const { t } = useI18n();
   const { message } = App.useApp();
+  const statusOptions = STATUS_KEYS.map((item) => ({ value: item.value, label: t(item.label) }));
+  const dataTypeOptions = DATA_TYPE_KEYS.map((item) => ({
+    value: item.value,
+    label: t(item.label),
+  }));
+  const nullableOptions = NULLABLE_KEYS.map((item) => ({
+    value: item.value,
+    label: t(item.label),
+  }));
+  const requiredOptions = REQUIRED_KEYS.map((item) => ({
+    value: item.value,
+    label: t(item.label),
+  }));
   const navigate = useNavigate();
 
   // 列表数据与受控分页
@@ -214,7 +231,7 @@ export default function TableDefinitionList() {
     }
     try {
       await tableDefinitionApi.publish(row.id);
-      message.success('发布成功，物理表结构已同步');
+      message.success(t('table.publishSuccess'));
       void fetchList();
     } catch (e) {
       message.error((e as Error).message);
@@ -228,7 +245,7 @@ export default function TableDefinitionList() {
     }
     try {
       await tableDefinitionApi.remove(row.id);
-      message.success('删除成功');
+      message.success(t('table.deleteSuccess'));
       void fetchList();
     } catch (e) {
       message.error((e as Error).message);
@@ -250,10 +267,10 @@ export default function TableDefinitionList() {
       };
       if (editRecord && editRecord.id !== undefined) {
         await tableDefinitionApi.update(editRecord.id, payload);
-        message.success('保存成功');
+        message.success(t('table.saveSuccess'));
       } else {
         await tableDefinitionApi.create(payload);
-        message.success('创建成功');
+        message.success(t('table.createSuccess'));
       }
       closeModal();
       void fetchList();
@@ -267,56 +284,56 @@ export default function TableDefinitionList() {
   };
 
   const columns: TableProps<TableDefinitionRow>['columns'] = [
-    { title: '表编码', dataIndex: 'tableCode', width: 160 },
-    { title: '表名称', dataIndex: 'tableName', width: 180 },
+    { title: t('table.colCode'), dataIndex: 'tableCode', width: 160 },
+    { title: t('table.colName'), dataIndex: 'tableName', width: 180 },
     {
-      title: '版本',
+      title: t('common.version'),
       dataIndex: 'version',
       width: 80,
       render: (value: number | undefined) => value ?? '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: number | undefined) =>
         value === 1 ? (
-          <Tag color="green">正常</Tag>
+          <Tag color="green">{t('status.normal')}</Tag>
         ) : value === 0 ? (
-          <Tag color="red">禁用</Tag>
+          <Tag color="red">{t('status.forbidden')}</Tag>
         ) : (
           '-'
         ),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 180,
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 280,
       fixed: 'right',
       render: (_, row) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => openEdit(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Button type="link" size="small" onClick={() => void handlePublish(row)}>
-            发布
+            {t('form.publish')}
           </Button>
           <Button
             type="link"
             size="small"
             onClick={() => navigate(`/design?tableDefinitionId=${row.id}`)}
           >
-            新建表单视图
+            {t('table.newForm')}
           </Button>
-          <Popconfirm title="确认删除该表定义？" onConfirm={() => void handleDelete(row)}>
+          <Popconfirm title={t('table.deleteConfirm')} onConfirm={() => void handleDelete(row)}>
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -328,21 +345,26 @@ export default function TableDefinitionList() {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card size="small">
         <Form<SearchValues> form={searchForm} layout="inline" onFinish={handleSearch}>
-          <Form.Item name="tableName" label="表名称">
-            <Input allowClear placeholder="模糊匹配" style={{ width: 180 }} />
+          <Form.Item name="tableName" label={t('table.colName')}>
+            <Input allowClear placeholder={t('common.fuzzyMatch')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="tableCode" label="表编码">
-            <Input allowClear placeholder="精确匹配" style={{ width: 180 }} />
+          <Form.Item name="tableCode" label={t('table.colCode')}>
+            <Input allowClear placeholder={t('common.exactMatch')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select allowClear placeholder="全部" options={STATUS_OPTIONS} style={{ width: 120 }} />
+          <Form.Item name="status" label={t('common.status')}>
+            <Select
+              allowClear
+              placeholder={t('common.all')}
+              options={statusOptions}
+              style={{ width: 120 }}
+            />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit">
-                查询
+                {t('common.query')}
               </Button>
-              <Button onClick={handleReset}>重置</Button>
+              <Button onClick={handleReset}>{t('common.reset')}</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -350,10 +372,10 @@ export default function TableDefinitionList() {
 
       <Card
         size="small"
-        title="表定义列表"
+        title={t('table.listTitle')}
         extra={
           <Button type="primary" onClick={openCreate}>
-            新建表定义
+            {t('table.new')}
           </Button>
         }
       >
@@ -369,19 +391,19 @@ export default function TableDefinitionList() {
             pageSize: size,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
           }}
         />
       </Card>
 
       <Modal
         open={modalOpen}
-        title={editRecord ? '编辑表定义' : '新建表定义'}
+        title={editRecord ? t('table.editTitle') : t('table.createTitle')}
         width={1000}
         destroyOnClose
         maskClosable={false}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         confirmLoading={saving}
         onOk={() => void handleSubmit()}
         onCancel={closeModal}
@@ -396,49 +418,49 @@ export default function TableDefinitionList() {
               <Col span={8}>
                 <Form.Item
                   name="tableCode"
-                  label="表编码"
+                  label={t('table.colCode')}
                   rules={[
-                    { required: true, message: '请输入表编码' },
+                    { required: true, message: t('table.codeRequired') },
                     {
                       pattern: TABLE_CODE_PATTERN,
-                      message: '小写字母开头，仅小写字母/数字/下划线，长度≤40',
+                      message: t('table.codePattern'),
                     },
                   ]}
                 >
-                  <Input placeholder="如 user_info" />
+                  <Input placeholder={t('table.codePlaceholder')} />
                 </Form.Item>
               </Col>
               <Col span={8}>
                 <Form.Item
                   name="tableName"
-                  label="表名称"
-                  rules={[{ required: true, message: '请输入表名称' }]}
+                  label={t('table.colName')}
+                  rules={[{ required: true, message: t('table.nameRequired') }]}
                 >
-                  <Input placeholder="如 用户信息表" />
+                  <Input placeholder={t('table.namePlaceholder')} />
                 </Form.Item>
               </Col>
               <Col span={4}>
-                <Form.Item name="version" label="版本">
+                <Form.Item name="version" label={t('common.version')}>
                   <InputNumber min={1} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
               <Col span={4}>
-                <Form.Item name="status" label="状态">
-                  <Select options={STATUS_OPTIONS} />
+                <Form.Item name="status" label={t('common.status')}>
+                  <Select options={statusOptions} />
                 </Form.Item>
               </Col>
             </Row>
-            <Form.Item name="remark" label="备注">
+            <Form.Item name="remark" label={t('common.remark')}>
               <Input.TextArea rows={2} />
             </Form.Item>
 
-            <Divider orientation="left">列定义</Divider>
+            <Divider orientation="left">{t('table.definitions')}</Divider>
             <Alert
               type="info"
               showIcon
               style={{ marginBottom: 12 }}
-              message="列变更仅修改列元数据，不会立即改动物理表"
-              description="点击「发布」后系统会比对并执行 ALTER TABLE（新增列 / 修改列类型 / 删除未被表单视图引用的列）。"
+              message={t('table.alertTitle')}
+              description={t('table.alertDescription')}
             />
             <Form.List name="columns">
               {(fields, { add, remove }) => (
@@ -462,25 +484,29 @@ export default function TableDefinitionList() {
                           <Form.Item
                             {...restField}
                             name={[name, 'columnCode']}
-                            label="列编码"
-                            rules={[{ required: true, message: '请输入列编码' }]}
+                            label={t('table.columnCode')}
+                            rules={[{ required: true, message: t('table.columnCodeRequired') }]}
                           >
-                            <Input placeholder="如 user_name" />
+                            <Input placeholder={t('table.columnCodePlaceholder')} />
                           </Form.Item>
                         </Col>
                         <Col span={6}>
                           <Form.Item
                             {...restField}
                             name={[name, 'columnName']}
-                            label="列名称"
-                            rules={[{ required: true, message: '请输入列名称' }]}
+                            label={t('table.columnName')}
+                            rules={[{ required: true, message: t('table.columnNameRequired') }]}
                           >
-                            <Input placeholder="如 用户名" />
+                            <Input placeholder={t('table.columnNamePlaceholder')} />
                           </Form.Item>
                         </Col>
                         <Col span={4}>
-                          <Form.Item {...restField} name={[name, 'dataType']} label="存储类型">
-                            <Select options={DATA_TYPE_OPTIONS} />
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'dataType']}
+                            label={t('table.storageType')}
+                          >
+                            <Select options={dataTypeOptions} />
                           </Form.Item>
                         </Col>
                         <Col span={8}>
@@ -495,7 +521,7 @@ export default function TableDefinitionList() {
                                       <Form.Item
                                         {...restField}
                                         name={[name, 'precision']}
-                                        label="精度"
+                                        label={t('table.precision')}
                                       >
                                         <InputNumber min={1} style={{ width: '100%' }} />
                                       </Form.Item>
@@ -504,7 +530,7 @@ export default function TableDefinitionList() {
                                       <Form.Item
                                         {...restField}
                                         name={[name, 'scale']}
-                                        label="小数位"
+                                        label={t('table.scale')}
                                       >
                                         <InputNumber min={0} style={{ width: '100%' }} />
                                       </Form.Item>
@@ -514,7 +540,11 @@ export default function TableDefinitionList() {
                               }
                               if (dataType === 'text') {
                                 return (
-                                  <Form.Item {...restField} name={[name, 'length']} label="长度">
+                                  <Form.Item
+                                    {...restField}
+                                    name={[name, 'length']}
+                                    label={t('table.length')}
+                                  >
                                     <InputNumber min={1} style={{ width: '100%' }} />
                                   </Form.Item>
                                 );
@@ -526,39 +556,51 @@ export default function TableDefinitionList() {
                       </Row>
                       <Row gutter={12}>
                         <Col span={3}>
-                          <Form.Item {...restField} name={[name, 'nullable']} label="是否可空">
-                            <Select options={NULLABLE_OPTIONS} />
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'nullable']}
+                            label={t('table.nullable')}
+                          >
+                            <Select options={nullableOptions} />
                           </Form.Item>
                         </Col>
                         <Col span={3}>
-                          <Form.Item {...restField} name={[name, 'required']} label="是否必填">
-                            <Select options={REQUIRED_OPTIONS} />
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'required']}
+                            label={t('table.required')}
+                          >
+                            <Select options={requiredOptions} />
                           </Form.Item>
                         </Col>
                         <Col span={3}>
-                          <Form.Item {...restField} name={[name, 'sortNo']} label="排序">
+                          <Form.Item {...restField} name={[name, 'sortNo']} label={t('common.sortNo')}>
                             <InputNumber min={0} style={{ width: '100%' }} />
                           </Form.Item>
                         </Col>
                         <Col span={3}>
-                          <Form.Item {...restField} name={[name, 'status']} label="状态">
-                            <Select options={STATUS_OPTIONS} />
+                          <Form.Item {...restField} name={[name, 'status']} label={t('common.status')}>
+                            <Select options={statusOptions} />
                           </Form.Item>
                         </Col>
                         <Col span={4}>
-                          <Form.Item {...restField} name={[name, 'defaultValue']} label="默认值">
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'defaultValue']}
+                            label={t('table.defaultValue')}
+                          >
                             <Input />
                           </Form.Item>
                         </Col>
                         <Col span={5}>
-                          <Form.Item {...restField} name={[name, 'remark']} label="备注">
+                          <Form.Item {...restField} name={[name, 'remark']} label={t('common.remark')}>
                             <Input />
                           </Form.Item>
                         </Col>
                         <Col span={3}>
                           <Form.Item label=" " colon={false}>
                             <Button danger onClick={() => remove(name)}>
-                              删除
+                              {t('common.delete')}
                             </Button>
                           </Form.Item>
                         </Col>
@@ -578,7 +620,7 @@ export default function TableDefinitionList() {
                       })
                     }
                   >
-                    新增列
+                    {t('table.addColumn')}
                   </Button>
                 </>
               )}

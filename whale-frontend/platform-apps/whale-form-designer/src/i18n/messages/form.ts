@@ -1,0 +1,48 @@
+// 表单视图列表页：查询、新建弹窗与行内操作。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const formMessages = defineMessages(
+  {
+    'form.listTitle': '表单视图列表',
+    'form.new': '新建表单视图',
+    'form.colTable': '所属表定义',
+    'form.design': '设计',
+    'form.publish': '发布',
+    'form.fill': '填报',
+    'form.data': '数据',
+    'form.deleteConfirm': '确认删除该表单视图？',
+    'form.publishSuccess': '发布成功',
+    'form.deleteSuccess': '删除成功',
+    'form.createSuccess': '表单视图已创建，请在设计器中配置字段',
+    'form.fieldCode': '表单编码',
+    'form.fieldName': '表单名称',
+    'form.codeRequired': '请输入表单编码',
+    'form.nameRequired': '请输入表单名称',
+    'form.tableRequired': '请选择所属表定义',
+    'form.codePlaceholder': '如 guest_form',
+    'form.namePlaceholder': '如 访客登记表',
+    'form.tablePlaceholder': '请选择所属表定义',
+  },
+  {
+    'form.listTitle': 'Form views',
+    'form.new': 'New form view',
+    'form.colTable': 'Table definition',
+    'form.design': 'Design',
+    'form.publish': 'Publish',
+    'form.fill': 'Fill',
+    'form.data': 'Data',
+    'form.deleteConfirm': 'Delete this form view?',
+    'form.publishSuccess': 'Published',
+    'form.deleteSuccess': 'Deleted',
+    'form.createSuccess': 'Form view created, configure its fields in the designer',
+    'form.fieldCode': 'Form code',
+    'form.fieldName': 'Form name',
+    'form.codeRequired': 'Please enter form code',
+    'form.nameRequired': 'Please enter form name',
+    'form.tableRequired': 'Please select a table definition',
+    'form.codePlaceholder': 'e.g. guest_form',
+    'form.namePlaceholder': 'e.g. Guest registration',
+    'form.tablePlaceholder': 'Select a table definition',
+  },
+);

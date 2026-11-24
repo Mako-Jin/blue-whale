@@ -6,12 +6,13 @@ import { Button, Divider, Empty, Tag, Tooltip, Typography } from 'antd';
 import { useDraggable } from '@dnd-kit/core';
 import type { ReactNode } from 'react';
 import type { ColumnMeta, Id } from '../../api/form';
+import { useI18n } from '../../i18n';
 import {
-  DATA_TYPE_LABELS,
-  LAYOUT_LABELS,
   LAYOUT_WIDGETS,
-  WIDGET_LABELS,
+  dataTypeLabel,
   defaultWidget,
+  layoutLabel,
+  widgetLabel,
   type PalettePayload,
 } from './types';
 
@@ -62,13 +63,17 @@ interface PaletteProps {
 }
 
 export default function Palette({ columns, usedColumnMetaIds, onAddColumn }: PaletteProps) {
+  const { t } = useI18n();
   return (
     <div>
       <Divider orientation="left" style={{ marginTop: 0 }}>
-        数据字段
+        {t('designer.dataFields')}
       </Divider>
       {columns.length === 0 ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="请先选择所属表定义" />
+        <Empty
+          image={Empty.PRESENTED_IMAGE_SIMPLE}
+          description={t('designer.selectTableFirst')}
+        />
       ) : (
         columns.map((column) => {
           const used = column.id !== undefined && usedColumnMetaIds.has(column.id);
@@ -83,7 +88,7 @@ export default function Palette({ columns, usedColumnMetaIds, onAddColumn }: Pal
                 widgetType: defaultWidget(column.dataType),
               }}
             >
-              <Tooltip title={used ? '该列已在画布中' : '拖拽到画布'}>
+              <Tooltip title={used ? t('designer.columnInUse') : t('designer.dragToCanvas')}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                   <span>
                     {column.columnName || column.columnCode}
@@ -92,7 +97,7 @@ export default function Palette({ columns, usedColumnMetaIds, onAddColumn }: Pal
                     </Typography.Text>
                   </span>
                   <Tag color={used ? 'default' : 'blue'}>
-                    {used ? '已使用' : DATA_TYPE_LABELS[column.dataType]}
+                    {used ? t('designer.used') : dataTypeLabel(column.dataType)}
                   </Tag>
                 </div>
               </Tooltip>
@@ -101,19 +106,19 @@ export default function Palette({ columns, usedColumnMetaIds, onAddColumn }: Pal
         })
       )}
       <Button type="dashed" block onClick={onAddColumn}>
-        + 新增列
+        {t('designer.addColumn')}
       </Button>
 
-      <Divider orientation="left">布局字段</Divider>
+      <Divider orientation="left">{t('designer.layoutFields')}</Divider>
       {LAYOUT_WIDGETS.map((widget) => (
         <PaletteItem
           key={widget}
           id={`palette-layout-${widget}`}
-          payload={{ columnMetaId: null, fieldLabel: LAYOUT_LABELS[widget], widgetType: widget }}
+          payload={{ columnMetaId: null, fieldLabel: layoutLabel(widget), widgetType: widget }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-            <span>{LAYOUT_LABELS[widget]}</span>
-            <Tag>{WIDGET_LABELS[widget]}</Tag>
+            <span>{layoutLabel(widget)}</span>
+            <Tag>{widgetLabel(widget)}</Tag>
           </div>
         </PaletteItem>
       ))}

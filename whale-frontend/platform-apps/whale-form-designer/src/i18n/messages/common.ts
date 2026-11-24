@@ -1,0 +1,51 @@
+// 跨页复用的按钮、表头与状态词。
+// utils 类模块里的枚举数组只存这里的键，渲染时由 tt()/t() 现翻。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const commonMessages = defineMessages(
+  {
+    'common.query': '查询',
+    'common.reset': '重置',
+    'common.save': '保存',
+    'common.cancel': '取消',
+    'common.delete': '删除',
+    'common.edit': '编辑',
+    'common.status': '状态',
+    'common.code': '编码',
+    'common.name': '名称',
+    'common.version': '版本',
+    'common.createTime': '创建时间',
+    'common.action': '操作',
+    'common.remark': '备注',
+    'common.sortNo': '排序',
+    'common.all': '全部',
+    'common.fuzzyMatch': '模糊匹配',
+    'common.exactMatch': '精确匹配',
+    'common.total': '共 {count} 条',
+    'common.yes': '是',
+    'common.no': '否',
+  },
+  {
+    'common.query': 'Search',
+    'common.reset': 'Reset',
+    'common.save': 'Save',
+    'common.cancel': 'Cancel',
+    'common.delete': 'Delete',
+    'common.edit': 'Edit',
+    'common.status': 'Status',
+    'common.code': 'Code',
+    'common.name': 'Name',
+    'common.version': 'Version',
+    'common.createTime': 'Created',
+    'common.action': 'Actions',
+    'common.remark': 'Remark',
+    'common.sortNo': 'Sort order',
+    'common.all': 'All',
+    'common.fuzzyMatch': 'Fuzzy match',
+    'common.exactMatch': 'Exact match',
+    'common.total': '{count} in total',
+    'common.yes': 'Yes',
+    'common.no': 'No',
+  },
+);

@@ -2,6 +2,7 @@
 // 从 FormDesigner 拆出的无状态模块，供容器组件复用。
 
 import type { ColumnMeta, FieldConfig, Id } from '../../api/form';
+import { tt } from '../../i18n/t';
 import {
   buildValidateJson,
   defaultAttachmentExtras,
@@ -37,14 +38,14 @@ export function toSaveField(field: DesignerField, index: number): FieldConfig {
 export function validateCanvas(fields: DesignerField[]): string | null {
   const dataFields = fields.filter((field) => !isLayoutField(field));
   if (dataFields.length === 0) {
-    return '请至少拖入一个数据字段（纯布局字段不构成表单数据）';
+    return tt('designer.validateNoDataField');
   }
   const ids = dataFields.map((field) => field.columnMetaId as Id);
   if (new Set(ids).size !== ids.length) {
-    return '同一列被重复引用，请移除重复的数据字段';
+    return tt('designer.validateDuplicate');
   }
   if (fields.some((field) => !field.fieldLabel || !field.fieldLabel.trim())) {
-    return '存在未填写显示名的字段';
+    return tt('designer.validateEmptyLabel');
   }
   return null;
 }
@@ -67,7 +68,9 @@ export function buildField(
     colSpan: 24,
     status: 1,
     placeholder:
-      column && !isComposite ? `请输入${column.columnName || column.columnCode}` : undefined,
+      column && !isComposite
+        ? tt('designer.placeholderInput', { name: column.columnName || column.columnCode })
+        : undefined,
     options:
       payload.widgetType === 'select' ||
       payload.widgetType === 'radio' ||

@@ -3,6 +3,7 @@
 
 import { Button, Card, Col, Input, Row, Select, Space } from 'antd';
 import type { Id } from '../../api/form';
+import { useI18n } from '../../i18n';
 
 interface ToolbarProps {
   /** 表单编码（顶栏输入框受控值） */
@@ -55,19 +56,20 @@ export default function Toolbar({
   onRender,
   onBack,
 }: ToolbarProps) {
+  const { t } = useI18n();
   return (
     <Card size="small">
       <Row gutter={12} align="middle">
         <Col span={5}>
           <Input
-            addonBefore="编码"
+            addonBefore={t('designer.toolbarCode')}
             value={code}
             onChange={(event) => onCodeChange(event.target.value)}
           />
         </Col>
         <Col span={5}>
           <Input
-            addonBefore="名称"
+            addonBefore={t('designer.toolbarName')}
             value={name}
             onChange={(event) => onNameChange(event.target.value)}
           />
@@ -75,7 +77,7 @@ export default function Toolbar({
         <Col span={7}>
           <Select
             style={{ width: '100%' }}
-            placeholder="所属表定义"
+            placeholder={t('designer.toolbarTable')}
             value={tableId ?? undefined}
             onChange={onTableChange}
             options={tableOptions}
@@ -85,21 +87,21 @@ export default function Toolbar({
         </Col>
         <Col span={7}>
           <Space>
-            <Button disabled={!canUndo} title="撤销（Ctrl+Z）" onClick={onUndo}>
-              撤销
+            <Button disabled={!canUndo} title={t('designer.undoTip')} onClick={onUndo}>
+              {t('designer.undo')}
             </Button>
-            <Button disabled={!canRedo} title="重做（Ctrl+Y / Ctrl+Shift+Z）" onClick={onRedo}>
-              重做
+            <Button disabled={!canRedo} title={t('designer.redoTip')} onClick={onRedo}>
+              {t('designer.redo')}
             </Button>
             <Button type="primary" loading={saving} onClick={onSave}>
-              保存
+              {t('designer.save')}
             </Button>
             <Button loading={publishing} onClick={onPublish}>
-              发布
+              {t('designer.publish')}
             </Button>
-            <Button onClick={onPreview}>预览</Button>
-            <Button onClick={onRender}>填报</Button>
-            <Button onClick={onBack}>返回</Button>
+            <Button onClick={onPreview}>{t('designer.preview')}</Button>
+            <Button onClick={onRender}>{t('designer.fill')}</Button>
+            <Button onClick={onBack}>{t('designer.back')}</Button>
           </Space>
         </Col>
       </Row>

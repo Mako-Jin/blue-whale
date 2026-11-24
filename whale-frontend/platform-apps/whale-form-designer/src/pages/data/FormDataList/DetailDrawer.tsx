@@ -4,6 +4,7 @@
 import { useMemo } from 'react';
 import { Alert, Descriptions, Drawer, Spin } from 'antd';
 import type { FieldConfig, FormDataItem } from '../../../api/form';
+import { useI18n } from '../../../i18n';
 import { formatValue } from './filterHelpers';
 
 /** 详情行：一条「标签: 值」 */
@@ -83,11 +84,14 @@ export default function DetailDrawer({
   fieldConfigs,
   onClose,
 }: DetailDrawerProps) {
+  const { t } = useI18n();
   const detailView = useMemo(() => buildDetailView(detail, fieldConfigs), [detail, fieldConfigs]);
 
   return (
     <Drawer
-      title={detail ? `数据详情 #${detail.id}` : '数据详情'}
+      title={
+        detail ? t('data.detailTitle', { id: detail.id }) : t('data.detailTitlePlain')
+      }
       width={560}
       open={open}
       onClose={onClose}
@@ -97,11 +101,11 @@ export default function DetailDrawer({
           <Alert
             type="warning"
             showIcon
-            message="无法解析数据内容"
-            description="dataJson 不是合法 JSON，无法展示明细。"
+            message={t('data.parseError')}
+            description={t('data.parseErrorDescription')}
           />
         ) : detailView.rows.length === 0 ? (
-          <div>暂无字段数据</div>
+          <div>{t('data.noFields')}</div>
         ) : (
           <Descriptions
             column={1}

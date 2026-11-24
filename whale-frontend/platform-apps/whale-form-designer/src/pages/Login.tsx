@@ -6,6 +6,7 @@ import { App, Alert, Button, Card, Form, Input } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { MustChangePasswordDialog, formatRemaining, useLoginLockout } from '@bluewhale/whale-auth';
 import { clearAuth, getCurrentUser, getToken, login, type LoginResponse } from '../api/auth';
+import { useI18n } from '../i18n';
 
 interface LoginFormValues {
   tenantCode?: string;
@@ -14,6 +15,7 @@ interface LoginFormValues {
 }
 
 export default function LoginPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
@@ -32,12 +34,12 @@ export default function LoginPage() {
         setPendingChange(data);
         return;
       }
-      message.success('登录成功');
+      message.success(t('shell.loginSuccess'));
       navigate('/', { replace: true });
     } catch (error) {
       // 42301 账号锁定：提示由倒计时横幅承接，不再叠加一条会被连续点击刷掉的 toast
       if (!lockout.registerFailure(error)) {
-        message.error(error instanceof Error ? error.message : '登录失败，请稍后重试');
+        message.error(error instanceof Error ? error.message : t('shell.loginFailed'));
       }
     } finally {
       setLoading(false);
@@ -49,15 +51,17 @@ export default function LoginPage() {
       <Card className="login-card">
         <div className="login-header">
           <div className="login-logo-mark">B</div>
-          <h1>蓝鲸表单设计器</h1>
-          <p>拖拽式表单设计器 · 统一身份认证</p>
+          <h1>{t('shell.appTitle')}</h1>
+          <p>{t('shell.loginSubtitle')}</p>
         </div>
         {lockout.locked ? (
           <Alert
             type="warning"
             showIcon
             style={{ marginBottom: 16 }}
-            message={`账号已锁定，${formatRemaining(lockout.remainingSeconds)} 后可重试`}
+            message={t('shell.lockedBanner', {
+              time: formatRemaining(lockout.remainingSeconds),
+            })}
           />
         ) : null}
         <Form<LoginFormValues>
@@ -66,13 +70,22 @@ export default function LoginPage() {
           size="large"
         >
           <Form.Item name="tenantCode">
-            <Input placeholder="租户编码（默认 default）" autoComplete="organization" />
+            <Input placeholder={t('shell.tenantPlaceholder')} autoComplete="organization" />
           </Form.Item>
-          <Form.Item name="username" rules={[{ required: true, message: '请输入用户名' }]}>
-            <Input placeholder="用户名（admin）" autoComplete="username" />
+          <Form.Item
+            name="username"
+            rules={[{ required: true, message: t('shell.usernameRequired') }]}
+          >
+            <Input placeholder={t('shell.usernamePlaceholder')} autoComplete="username" />
           </Form.Item>
-          <Form.Item name="password" rules={[{ required: true, message: '请输入密码' }]}>
-            <Input.Password placeholder="密码（123456）" autoComplete="current-password" />
+          <Form.Item
+            name="password"
+            rules={[{ required: true, message: t('shell.passwordRequired') }]}
+          >
+            <Input.Password
+              placeholder={t('shell.passwordPlaceholder')}
+              autoComplete="current-password"
+            />
           </Form.Item>
           <Form.Item style={{ marginBottom: 0 }}>
             <Button
@@ -83,8 +96,8 @@ export default function LoginPage() {
               disabled={lockout.locked}
             >
               {lockout.locked
-                ? `已锁定，${formatRemaining(lockout.remainingSeconds)} 后可重试`
-                : '登录'}
+                ? t('shell.lockedButton', { time: formatRemaining(lockout.remainingSeconds) })
+                : t('shell.login')}
             </Button>
           </Form.Item>
         </Form>
@@ -98,7 +111,7 @@ export default function LoginPage() {
             // 清登录态（内存令牌 + 用户缓存），提示用新口令重新登录
             clearAuth();
             setPendingChange(null);
-            message.success('密码修改成功，请使用新密码重新登录');
+            message.success(t('shell.passwordChanged'));
           }}
         />
       ) : null}

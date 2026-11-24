@@ -28,6 +28,7 @@ import {
   type FormDataItem,
   type Id,
 } from '../../api/form';
+import { useI18n } from '../../i18n';
 import DetailDrawer from './FormDataList/DetailDrawer';
 import FilterPanel from './FormDataList/FilterPanel';
 import { serializeFilters } from './FormDataList/filterHelpers';
@@ -51,13 +52,14 @@ interface QueryFormValues {
   submitter?: string;
 }
 
-/** 导出菜单项：CSV / Excel(xlsx) */
+/** 导出菜单项：CSV / Excel(xlsx)（标签为格式名，不含中文，无需翻译） */
 const EXPORT_MENU_ITEMS: MenuProps['items'] = [
   { key: 'csv', label: 'CSV' },
   { key: 'xlsx', label: 'Excel (xlsx)' },
 ];
 
 export default function FormDataList() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [searchParams] = useSearchParams();
   const [form] = Form.useForm<QueryFormValues>();
@@ -170,7 +172,7 @@ export default function FormDataList() {
   const handleDelete = async (id: Id) => {
     try {
       await formDataApi.remove(id);
-      message.success('删除成功');
+      message.success(t('data.deleteSuccess'));
       if (dataSource.length <= 1 && query.current > 1) {
         setQuery((prev) => ({ ...prev, current: prev.current - 1 }));
       } else {
@@ -201,9 +203,9 @@ export default function FormDataList() {
       link.download = filename;
       link.click();
       URL.revokeObjectURL(url);
-      message.success('导出成功');
+      message.success(t('data.exportSuccess'));
     } catch (e) {
-      message.error(e instanceof Error ? e.message : '导出失败');
+      message.error(e instanceof Error ? e.message : t('data.exportFailed'));
     } finally {
       setExporting(false);
     }
@@ -214,37 +216,39 @@ export default function FormDataList() {
   };
 
   const columns: TableColumnsType<FormDataItem> = [
-    { title: 'ID', dataIndex: 'id', width: 80 },
-    { title: '表单编码', dataIndex: 'definitionCode' },
-    { title: '版本', dataIndex: 'definitionVersion', width: 80 },
-    { title: '业务键', dataIndex: 'bizKey', render: (value: string) => value || '-' },
-    { title: '提交人', dataIndex: 'submitter', render: (value: string) => value || '-' },
-    { title: '提交时间', dataIndex: 'createTime', width: 180 },
+    { title: t('data.id'), dataIndex: 'id', width: 80 },
+    { title: t('data.definitionCode'), dataIndex: 'definitionCode' },
+    { title: t('common.version'), dataIndex: 'definitionVersion', width: 80 },
+    { title: t('data.bizKey'), dataIndex: 'bizKey', render: (value: string) => value || '-' },
+    { title: t('data.submitter'), dataIndex: 'submitter', render: (value: string) => value || '-' },
+    { title: t('data.submitTime'), dataIndex: 'createTime', width: 180 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: number) => (
-        <Tag color={value === 1 ? 'green' : 'default'}>{value === 1 ? '正常' : '停用'}</Tag>
+        <Tag color={value === 1 ? 'green' : 'default'}>
+          {value === 1 ? t('status.normal') : t('status.disabled')}
+        </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 140,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => void handleDetail(record)}>
-            详情
+            {t('data.detail')}
           </Button>
           <Popconfirm
-            title="确认删除该条数据？"
-            okText="删除"
-            cancelText="取消"
+            title={t('data.deleteConfirm')}
+            okText={t('common.delete')}
+            cancelText={t('common.cancel')}
             onConfirm={() => handleDelete(record.id)}
           >
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -260,34 +264,34 @@ export default function FormDataList() {
           layout="inline"
           initialValues={{ definitionCode: initialCode, bizKey: '', submitter: '' }}
         >
-          <Form.Item name="definitionCode" label="表单编码">
-            <Input allowClear placeholder="表单编码" style={{ width: 180 }} />
+          <Form.Item name="definitionCode" label={t('data.definitionCode')}>
+            <Input allowClear placeholder={t('data.definitionCode')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="bizKey" label="业务键">
-            <Input allowClear placeholder="业务键" style={{ width: 180 }} />
+          <Form.Item name="bizKey" label={t('data.bizKey')}>
+            <Input allowClear placeholder={t('data.bizKey')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="submitter" label="提交人">
-            <Input allowClear placeholder="提交人" style={{ width: 160 }} />
+          <Form.Item name="submitter" label={t('data.submitter')}>
+            <Input allowClear placeholder={t('data.submitter')} style={{ width: 160 }} />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" onClick={handleSearch}>
-                查询
+                {t('common.query')}
               </Button>
-              <Button onClick={handleReset}>重置</Button>
+              <Button onClick={handleReset}>{t('common.reset')}</Button>
               {query.definitionCode ? (
                 <Dropdown.Button
                   menu={{ items: EXPORT_MENU_ITEMS, onClick: handleExportMenuClick }}
                   loading={exporting}
                   onClick={() => void handleExport('csv')}
                 >
-                  导出
+                  {t('data.export')}
                 </Dropdown.Button>
               ) : (
-                <Tooltip title="请先选择表单编码">
+                <Tooltip title={t('data.exportNeedCode')}>
                   <span style={{ display: 'inline-block' }}>
                     <Dropdown.Button menu={{ items: EXPORT_MENU_ITEMS }} disabled>
-                      导出
+                      {t('data.export')}
                     </Dropdown.Button>
                   </span>
                 </Tooltip>
@@ -310,7 +314,7 @@ export default function FormDataList() {
           pageSize: query.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
         }}
         onChange={handleTableChange}
       />

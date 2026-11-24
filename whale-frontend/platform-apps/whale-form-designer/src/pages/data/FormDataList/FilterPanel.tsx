@@ -3,10 +3,11 @@
 
 import { App, Button, DatePicker, Input, InputNumber, Select, Space, Tag } from 'antd';
 import type { Dayjs } from 'dayjs';
+import { useI18n } from '../../../i18n';
 import {
-  FILTER_OP_LABELS,
   MAX_IN_VALUES,
   fieldLabelOf,
+  filterOpLabel,
   formatFilterValue,
   isMultiValueOp,
   needsValue,
@@ -20,6 +21,7 @@ interface FilterPanelProps {
 }
 
 export default function FilterPanel({ filters }: FilterPanelProps) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const {
     dynamicFields,
@@ -53,7 +55,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
         return;
       }
       if (draftValues.length >= MAX_IN_VALUES) {
-        message.warning(`最多添加 ${MAX_IN_VALUES} 个值`);
+        message.warning(t('data.maxInValues', { count: MAX_IN_VALUES }));
         return;
       }
       setDraftValues((prev) => [...prev, text]);
@@ -69,7 +71,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
           id="filter-in-date"
           showTime={isDateTime}
           format={format}
-          placeholder={isDateTime ? '添加时间' : '添加日期'}
+          placeholder={isDateTime ? t('data.addTime') : t('data.addDate')}
           style={{ width: 200 }}
           value={undefined}
           onChange={handlePick}
@@ -89,12 +91,12 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
         <Select
           id="filter-value-multi"
           mode="multiple"
-          placeholder="值（可多选）"
+          placeholder={t('data.multiValue')}
           style={{ minWidth: 140 }}
           value={draftValues as string[]}
           options={[
-            { value: 'true', label: '是' },
-            { value: 'false', label: '否' },
+            { value: 'true', label: t('common.yes') },
+            { value: 'false', label: t('common.no') },
           ]}
           onChange={(values: string[]) => setDraftValues(values)}
         />
@@ -106,7 +108,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
         <Select
           id="filter-value-multi"
           mode="multiple"
-          placeholder="值（可多选）"
+          placeholder={t('data.multiValue')}
           style={{ minWidth: 180 }}
           value={draftValues as string[]}
           options={options.map((option) => ({
@@ -121,7 +123,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
       <Select
         id="filter-value-multi"
         mode="tags"
-        placeholder="输入后回车，可多个"
+        placeholder={t('data.tagsPlaceholder')}
         style={{ minWidth: 220 }}
         value={draftValues as string[]}
         tokenSeparators={[',']}
@@ -137,14 +139,14 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
         <Space.Compact>
           <InputNumber
             id="filter-between-from"
-            placeholder="起始值"
+            placeholder={t('data.startValue')}
             style={{ width: 120 }}
             value={typeof draftValues[0] === 'number' ? draftValues[0] : undefined}
             onChange={(value) => updateDraftValueAt(0, value ?? '')}
           />
           <InputNumber
             id="filter-between-to"
-            placeholder="结束值"
+            placeholder={t('data.endValue')}
             style={{ width: 120 }}
             value={typeof draftValues[1] === 'number' ? draftValues[1] : undefined}
             onChange={(value) => updateDraftValueAt(1, value ?? '')}
@@ -160,7 +162,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
           id="filter-between-from"
           showTime={isDateTime}
           format={format}
-          placeholder={isDateTime ? '起始时间' : '起始日期'}
+          placeholder={isDateTime ? t('data.startTime') : t('data.startDate')}
           style={{ width: 200 }}
           value={toDayjs(draftValues[0])}
           onChange={(value) => updateDraftValueAt(0, value ? value.format(format) : '')}
@@ -169,7 +171,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
           id="filter-between-to"
           showTime={isDateTime}
           format={format}
-          placeholder={isDateTime ? '结束时间' : '结束日期'}
+          placeholder={isDateTime ? t('data.endTime') : t('data.endDate')}
           style={{ width: 200 }}
           value={toDayjs(draftValues[1])}
           onChange={(value) => updateDraftValueAt(1, value ? value.format(format) : '')}
@@ -190,12 +192,12 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
       return (
         <Select
           id="filter-value-bool"
-          placeholder="值"
+          placeholder={t('data.value')}
           style={{ width: 110 }}
           value={draftValue as string | undefined}
           options={[
-            { value: 'true', label: '是' },
-            { value: 'false', label: '否' },
+            { value: 'true', label: t('common.yes') },
+            { value: 'false', label: t('common.no') },
           ]}
           onChange={(value: string) => setDraftValue(value)}
         />
@@ -205,7 +207,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
       return (
         <InputNumber
           id="filter-value-number"
-          placeholder="数值"
+          placeholder={t('data.numeric')}
           style={{ width: 140 }}
           value={typeof draftValue === 'number' ? draftValue : undefined}
           onChange={(value) => setDraftValue(value ?? undefined)}
@@ -220,7 +222,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
           id="filter-value-date"
           showTime={isDateTime}
           format={format}
-          placeholder={isDateTime ? '时间' : '日期'}
+          placeholder={isDateTime ? t('data.time') : t('data.date')}
           style={{ width: 200 }}
           value={toDayjs(draftValue)}
           onChange={(value) => setDraftValue(value ? value.format(format) : undefined)}
@@ -231,7 +233,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
       <Input
         id="filter-value-text"
         allowClear
-        placeholder="过滤值"
+        placeholder={t('data.filterValue')}
         style={{ width: 170 }}
         value={typeof draftValue === 'string' ? draftValue : undefined}
         onChange={(event) => setDraftValue(event.target.value)}
@@ -244,7 +246,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
       <Space wrap>
         <Select
           id="filter-field"
-          placeholder="过滤字段"
+          placeholder={t('data.filterField')}
           style={{ width: 170 }}
           value={draftField}
           options={dynamicFields.map((field) => ({
@@ -257,11 +259,11 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
           id="filter-op"
           style={{ width: 130 }}
           value={draftOp}
-          options={draftOps.map((op) => ({ value: op, label: FILTER_OP_LABELS[op] }))}
+          options={draftOps.map((op) => ({ value: op, label: filterOpLabel(op) }))}
           onChange={selectOp}
         />
         {renderValueControl()}
-        <Button onClick={addFilter}>添加条件</Button>
+        <Button onClick={addFilter}>{t('data.addFilter')}</Button>
       </Space>
       {dynamicFilters.length > 0 ? (
         <div style={{ marginTop: 8 }}>
@@ -271,7 +273,7 @@ export default function FilterPanel({ filters }: FilterPanelProps) {
               closable
               onClose={() => removeFilter(index)}
             >
-              {fieldLabelOf(dynamicFields, filter.field)} {FILTER_OP_LABELS[filter.op]}
+              {fieldLabelOf(dynamicFields, filter.field)} {filterOpLabel(filter.op)}
               {needsValue(filter.op) ? ` ${formatFilterValue(filter)}` : ''}
             </Tag>
           ))}

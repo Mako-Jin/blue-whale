@@ -4,6 +4,7 @@
 import { Drawer } from 'antd';
 import FormRenderer from '../../render/FormRenderer';
 import { getToken } from '../../api/token';
+import { useI18n } from '../../i18n';
 import type { DesignerField } from './types';
 
 interface PreviewDrawerProps {
@@ -14,16 +15,15 @@ interface PreviewDrawerProps {
 }
 
 export default function PreviewDrawer({ open, onClose, fields }: PreviewDrawerProps) {
+  const { t } = useI18n();
   return (
-    <Drawer open={open} width={720} title="表单预览" onClose={onClose} destroyOnClose>
+    <Drawer open={open} width={720} title={t('designer.previewTitle')} onClose={onClose} destroyOnClose>
       <FormRenderer
         fields={fields}
         authToken={getToken() ?? undefined}
         apiBaseUrl={import.meta.env.VITE_API_BASE_URL ?? ''}
       />
-      <div style={{ marginTop: 8, color: '#999' }}>
-        预览为交互态，仅用于检验布局与控件；实际提交以填报页为准。
-      </div>
+      <div style={{ marginTop: 8, color: '#999' }}>{t('designer.previewNote')}</div>
     </Drawer>
   );
 }

@@ -1,0 +1,48 @@
+// 外壳文案：品牌、左侧导航、登录页与退出。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const shellMessages = defineMessages(
+  {
+    'shell.brand': '表单设计器',
+    'shell.appTitle': '蓝鲸表单设计器',
+    'shell.loginSubtitle': '拖拽式表单设计器 · 统一身份认证',
+    'shell.nav.tables': '表定义',
+    'shell.nav.forms': '表单视图',
+    'shell.nav.data': '数据',
+    'shell.logout': '退出登录',
+    'shell.logoutSuccess': '已退出登录',
+    'shell.login': '登录',
+    'shell.loginSuccess': '登录成功',
+    'shell.loginFailed': '登录失败，请稍后重试',
+    'shell.lockedBanner': '账号已锁定，{time} 后可重试',
+    'shell.lockedButton': '已锁定，{time} 后可重试',
+    'shell.tenantPlaceholder': '租户编码（默认 default）',
+    'shell.usernamePlaceholder': '用户名（admin）',
+    'shell.passwordPlaceholder': '密码（123456）',
+    'shell.usernameRequired': '请输入用户名',
+    'shell.passwordRequired': '请输入密码',
+    'shell.passwordChanged': '密码修改成功，请使用新密码重新登录',
+  },
+  {
+    'shell.brand': 'Form Designer',
+    'shell.appTitle': 'Blue Whale Form Designer',
+    'shell.loginSubtitle': 'Drag-and-drop form designer · Unified sign-in',
+    'shell.nav.tables': 'Tables',
+    'shell.nav.forms': 'Forms',
+    'shell.nav.data': 'Data',
+    'shell.logout': 'Sign out',
+    'shell.logoutSuccess': 'Signed out',
+    'shell.login': 'Sign in',
+    'shell.loginSuccess': 'Signed in',
+    'shell.loginFailed': 'Sign-in failed, please try again later',
+    'shell.lockedBanner': 'Account locked, retry in {time}',
+    'shell.lockedButton': 'Locked, retry in {time}',
+    'shell.tenantPlaceholder': 'Tenant code (default: default)',
+    'shell.usernamePlaceholder': 'Username (admin)',
+    'shell.passwordPlaceholder': 'Password (123456)',
+    'shell.usernameRequired': 'Please enter username',
+    'shell.passwordRequired': 'Please enter password',
+    'shell.passwordChanged': 'Password updated, please sign in with the new password',
+  },
+);

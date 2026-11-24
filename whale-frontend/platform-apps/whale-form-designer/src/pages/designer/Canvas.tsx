@@ -5,8 +5,9 @@ import { Button, Card, Col, Empty, Row, Tag } from 'antd';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, rectSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useI18n } from '../../i18n';
 import FieldPreview from './FieldPreview';
-import { CANVAS_DROPPABLE_ID, WIDGET_LABELS, isLayoutField, type DesignerField } from './types';
+import { CANVAS_DROPPABLE_ID, isLayoutField, widgetLabel, type DesignerField } from './types';
 
 /** 单个可排序画布字段（整卡为拖拽手柄，点击即选中） */
 function CanvasField({
@@ -20,6 +21,7 @@ function CanvasField({
   onSelect: (uid: string) => void;
   onRemove: (uid: string) => void;
 }) {
+  const { t } = useI18n();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: field._uid,
     data: { type: 'field' },
@@ -43,15 +45,21 @@ function CanvasField({
           {...attributes}
           {...listeners}
           onClick={() => onSelect(field._uid)}
-          title={<span style={{ cursor: 'move' }}>{field.fieldLabel || '未命名字段'}</span>}
+          title={
+            <span style={{ cursor: 'move' }}>
+              {field.fieldLabel || t('designer.untitledField')}
+            </span>
+          }
           extra={
             <span onClick={(event) => event.stopPropagation()}>
-              <Tag>{field.widgetType ? WIDGET_LABELS[field.widgetType] : ''}</Tag>
+              <Tag>{field.widgetType ? widgetLabel(field.widgetType) : ''}</Tag>
               {!isLayoutField(field) ? (
-                <Tag color="processing">{field.colSpan === 12 ? '半宽' : '整宽'}</Tag>
+                <Tag color="processing">
+                  {field.colSpan === 12 ? t('designer.halfWidth') : t('designer.fullWidth')}
+                </Tag>
               ) : null}
               <Button type="text" size="small" danger onClick={() => onRemove(field._uid)}>
-                删除
+                {t('common.delete')}
               </Button>
             </span>
           }
@@ -71,6 +79,7 @@ interface CanvasProps {
 }
 
 export default function Canvas({ fields, selectedUid, onSelect, onRemove }: CanvasProps) {
+  const { t } = useI18n();
   const { setNodeRef, isOver } = useDroppable({ id: CANVAS_DROPPABLE_ID });
   return (
     <div
@@ -98,7 +107,7 @@ export default function Canvas({ fields, selectedUid, onSelect, onRemove }: Canv
         </Row>
       </SortableContext>
       {fields.length === 0 ? (
-        <Empty description="从左侧拖拽组件到此处" style={{ marginTop: 80 }} />
+        <Empty description={t('designer.emptyCanvas')} style={{ marginTop: 80 }} />
       ) : null}
     </div>
   );

@@ -9,6 +9,8 @@ import type {
   SubFieldConfig,
   WidgetType,
 } from '../../api/form';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 画布字段：在契约 FieldConfig 基础上追加前端稳定 uid（作为 @dnd-kit 的排序键） */
 export interface DesignerField extends FieldConfig {
@@ -43,30 +45,46 @@ export const BASIC_DATA_TYPES: readonly BasicDataType[] = [
   'bool',
 ];
 
-/** 基础存储类型 → 中文标签（子表子字段编辑用） */
-export const BASIC_TYPE_LABELS: Record<BasicDataType, string> = {
-  text: '文本',
-  textarea: '多行文本',
-  number: '数字',
-  date: '日期',
-  datetime: '日期时间',
-  select: '下拉',
-  bool: '布尔',
+/** 基础存储类型 → 词条键（子表子字段编辑用）；渲染时现翻，不缓存译好的文案 */
+const BASIC_TYPE_KEYS: Record<BasicDataType, MessageKey> = {
+  text: 'datatype.text',
+  textarea: 'datatype.textarea',
+  number: 'datatype.number',
+  date: 'datatype.date',
+  datetime: 'datatype.datetime',
+  select: 'datatype.select',
+  bool: 'datatype.bool',
 };
 
-/** 存储类型 → 中文标签（调色板展示用） */
-export const DATA_TYPE_LABELS: Record<DataType, string> = {
-  ...BASIC_TYPE_LABELS,
-  attachment: '附件',
-  subtable: '子表',
+/** 基础存储类型 → 中文标签（按当前语言现读） */
+export function basicTypeLabel(type: BasicDataType): string {
+  return tt(BASIC_TYPE_KEYS[type]);
+}
+
+/** 存储类型 → 词条键（调色板展示用） */
+const DATA_TYPE_KEYS: Record<DataType, MessageKey> = {
+  ...BASIC_TYPE_KEYS,
+  attachment: 'datatype.attachment',
+  subtable: 'datatype.subtable',
 };
 
-/** 布局控件默认文案 */
-export const LAYOUT_LABELS: Record<string, string> = {
-  title: '标题',
-  divider: '分割线',
-  'text-note': '说明文字',
+/** 存储类型 → 当前语言标签 */
+export function dataTypeLabel(type: DataType): string {
+  return tt(DATA_TYPE_KEYS[type]);
+}
+
+/** 布局控件 → 词条键 */
+const LAYOUT_KEYS: Record<string, MessageKey> = {
+  title: 'layout.title',
+  divider: 'layout.divider',
+  'text-note': 'layout.textNote',
 };
+
+/** 布局控件 → 当前语言默认文案（未知控件原样返回控件名） */
+export function layoutLabel(widget: string): string {
+  const key = LAYOUT_KEYS[widget];
+  return key ? tt(key) : widget;
+}
 
 /** 是否为纯布局字段（关联列为空且控件为布局控件） */
 export function isLayoutField(field: FieldConfig): boolean {
@@ -118,23 +136,28 @@ export function nextUid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** 控件类型 → 中文标签（画布与属性面板展示用） */
-export const WIDGET_LABELS: Record<WidgetType, string> = {
-  text: '单行文本',
-  textarea: '多行文本',
-  number: '数字',
-  select: '下拉框',
-  radio: '单选',
-  checkbox: '多选',
-  date: '日期',
-  datetime: '日期时间',
-  switch: '开关',
-  attachment: '附件',
-  subtable: '子表',
-  title: '标题',
-  divider: '分割线',
-  'text-note': '说明',
+/** 控件类型 → 词条键（画布与属性面板展示用） */
+const WIDGET_KEYS: Record<WidgetType, MessageKey> = {
+  text: 'widget.text',
+  textarea: 'widget.textarea',
+  number: 'widget.number',
+  select: 'widget.select',
+  radio: 'widget.radio',
+  checkbox: 'widget.checkbox',
+  date: 'widget.date',
+  datetime: 'widget.datetime',
+  switch: 'widget.switch',
+  attachment: 'widget.attachment',
+  subtable: 'widget.subtable',
+  title: 'widget.title',
+  divider: 'widget.divider',
+  'text-note': 'widget.textNote',
 };
+
+/** 控件类型 → 当前语言标签 */
+export function widgetLabel(widget: WidgetType): string {
+  return tt(WIDGET_KEYS[widget]);
+}
 
 /** 读取 validateJson 中的扩展配置（非法 JSON 或非对象返回空配置） */
 export function parseFieldExtras(validateJson?: string): Partial<FieldConfig> {
