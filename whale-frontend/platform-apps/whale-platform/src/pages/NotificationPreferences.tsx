@@ -25,31 +25,27 @@ import {
   saveNotifyPreference,
   type NotifyPreference,
 } from '../api/preferences';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 
-/** 全部可选渠道（站内信不受静默与阈值限制，语义见 whale-message resolve） */
-const CHANNEL_OPTIONS = [
-  { value: 'INAPP', label: '站内信' },
-  { value: 'EMAIL', label: '邮件' },
-  { value: 'SMS', label: '短信' },
-  { value: 'IM', label: 'IM' },
-];
+/**
+ * 可选渠道（站内信不受静默与阈值限制，语义见 whale-message resolve）。
+ *
+ * 这里只放「值」，label 在组件里按当前语言取：模块级常量会把文案冻在首次渲染的
+ * 语言上，切语言后 antd 拿到的是同一份对象引用，界面不变。
+ */
+const CHANNEL_VALUES = ['INAPP', 'EMAIL', 'SMS', 'IM'] as const;
 
 /** 阈值选项（低于该级别的非站内信渠道被过滤；空=不设阈值） */
-const MIN_LEVEL_OPTIONS = [
-  { value: '', label: '不设阈值' },
-  { value: 'INFO', label: 'INFO 及以上' },
-  { value: 'WARN', label: 'WARN 及以上' },
-  { value: 'ERROR', label: 'ERROR 及以上' },
-  { value: 'CRITICAL', label: '仅 CRITICAL' },
-];
+const MIN_LEVEL_VALUES = ['', 'INFO', 'WARN', 'ERROR', 'CRITICAL'] as const;
 
-/** 已开放自助配置的业务域（与 message resolve 的 bizType 对齐） */
-const BIZ_SECTIONS: { bizType: string; title: string; description: string }[] = [
+/** 已开放自助配置的业务域（与 message resolve 的 bizType 对齐）及其词条 */
+const BIZ_SECTIONS: { bizType: string; titleKey: MessageKey; descKey: MessageKey }[] = [
   {
     bizType: 'twin.alert',
-    title: '孪生告警',
-    description:
-      '数字孪生场景的告警外发（门槛/场景静默/冷却仍按平台配置生效；此处只收紧你个人的接收渠道与免打扰时段）。',
+    titleKey: 'prefs.section.twinAlert',
+    descKey: 'prefs.section.twinAlert.desc',
   },
 ];
 
@@ -83,12 +79,27 @@ function PreferenceSection({
   initial: NotifyPreference | null;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [channels, setChannels] = useState<string[]>(initial?.channels ?? ['INAPP']);
   const [minLevel, setMinLevel] = useState<string>(initial?.minLevel ?? '');
   const [quietStart, setQuietStart] = useState<string>(initial?.quietStart ?? '');
   const [quietEnd, setQuietEnd] = useState<string>(initial?.quietEnd ?? '');
   const [saving, setSaving] = useState(false);
+
+  const channelLabel: Record<string, string> = {
+    INAPP: t('prefs.channel.inapp'),
+    EMAIL: t('prefs.channel.email'),
+    SMS: t('prefs.channel.sms'),
+    IM: t('prefs.channel.im'),
+  };
+  const levelLabel: Record<string, string> = {
+    '': t('prefs.level.none'),
+    INFO: t('prefs.level.info'),
+    WARN: t('prefs.level.warn'),
+    ERROR: t('prefs.level.error'),
+    CRITICAL: t('prefs.level.critical'),
+  };
 
   const toggleChannel = (value: string, checked: boolean) => {
     setChannels((prev) =>
@@ -100,11 +111,11 @@ function PreferenceSection({
     const start = normalizeHHmm(quietStart);
     const end = normalizeHHmm(quietEnd);
     if (start === null || end === null) {
-      message.error('静默时段必须是 HH:mm（如 22:00），留空表示不静默');
+      message.error(tt('prefs.msg.quietInvalid'));
       return;
     }
     if (!channels.length) {
-      message.error('至少保留一个渠道，或直接删除偏好恢复平台默认');
+      message.error(tt('prefs.msg.channelRequired'));
       return;
     }
     setSaving(true);
@@ -118,10 +129,10 @@ function PreferenceSection({
         value.quietEnd = end;
       }
       await saveNotifyPreference(`notify.${bizType}`, value);
-      message.success('已保存');
+      message.success(tt('prefs.msg.saved'));
       onSaved();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('prefs.msg.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -135,10 +146,10 @@ function PreferenceSection({
       setMinLevel('');
       setQuietStart('');
       setQuietEnd('');
-      message.success('已恢复平台默认（全部渠道放行、不静默）');
+      message.success(tt('prefs.msg.resetDone'));
       onSaved();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : tt('prefs.msg.resetFailed'));
     } finally {
       setSaving(false);
     }
@@ -148,8 +159,8 @@ function PreferenceSection({
     <Card
       title={title}
       extra={
-        <Popconfirm title="删除偏好并恢复平台默认？" onConfirm={() => void handleReset()}>
-          <Button size="small">恢复默认</Button>
+        <Popconfirm title={t('prefs.reset.confirm')} onConfirm={() => void handleReset()}>
+          <Button size="small">{t('prefs.reset')}</Button>
         </Popconfirm>
       }
     >
@@ -159,50 +170,50 @@ function PreferenceSection({
       <Row gutter={[16, 12]}>
         <Col span={24}>
           <Space wrap>
-            {CHANNEL_OPTIONS.map((option) => (
+            {CHANNEL_VALUES.map((value) => (
               <Checkbox
-                key={option.value}
-                checked={channels.includes(option.value)}
-                onChange={(event) => toggleChannel(option.value, event.target.checked)}
+                key={value}
+                checked={channels.includes(value)}
+                onChange={(event) => toggleChannel(value, event.target.checked)}
               >
-                {option.label}
+                {channelLabel[value] ?? value}
               </Checkbox>
             ))}
           </Space>
         </Col>
         <Col span={12}>
           <Space>
-            <span>最低级别阈值：</span>
+            <span>{t('prefs.level.label')}</span>
             <Select
               style={{ width: 180 }}
               value={minLevel}
-              options={MIN_LEVEL_OPTIONS}
+              options={MIN_LEVEL_VALUES.map((value) => ({ value, label: levelLabel[value] }))}
               onChange={setMinLevel}
             />
           </Space>
         </Col>
         <Col span={12}>
           <Space>
-            <span>静默时段：</span>
+            <span>{t('prefs.quiet.label')}</span>
             <Input
               style={{ width: 90 }}
               placeholder="22:00"
               value={quietStart}
               onChange={(event) => setQuietStart(event.target.value)}
             />
-            <span>至</span>
+            <span>{t('prefs.quiet.to')}</span>
             <Input
               style={{ width: 90 }}
               placeholder="08:00"
               value={quietEnd}
               onChange={(event) => setQuietEnd(event.target.value)}
             />
-            <span style={{ color: '#8f959e' }}>可跨零点；站内信不受静默与阈值限制</span>
+            <span style={{ color: '#8f959e' }}>{t('prefs.quiet.hint')}</span>
           </Space>
         </Col>
         <Col span={24}>
           <Button type="primary" loading={saving} onClick={() => void handleSave()}>
-            保存
+            {t('prefs.save')}
           </Button>
         </Col>
       </Row>
@@ -212,6 +223,7 @@ function PreferenceSection({
 
 /** 通知偏好设置页 */
 export default function NotificationPreferences() {
+  const { t } = useI18n();
   const [initials, setInitials] = useState<Record<string, NotifyPreference> | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -231,7 +243,7 @@ export default function NotificationPreferences() {
       setInitials(map);
     } catch (error) {
       setInitials({});
-      setLoadError(error instanceof Error ? error.message : '偏好加载失败');
+      setLoadError(error instanceof Error ? error.message : tt('prefs.msg.loadFailed'));
     }
   }, []);
 
@@ -249,7 +261,7 @@ export default function NotificationPreferences() {
 
   return (
     <div style={{ padding: 24 }}>
-      <h2 style={{ marginTop: 0 }}>通知偏好</h2>
+      <h2 style={{ marginTop: 0 }}>{t('prefs.title')}</h2>
       {loadError && (
         <Alert type="warning" showIcon message={loadError} style={{ marginBottom: 16 }} />
       )}
@@ -258,8 +270,8 @@ export default function NotificationPreferences() {
           <PreferenceSection
             key={section.bizType}
             bizType={section.bizType}
-            title={section.title}
-            description={section.description}
+            title={t(section.titleKey)}
+            description={t(section.descKey)}
             initial={initials[`notify.${section.bizType}`] ?? null}
             onSaved={() => setReloadToken((token) => token + 1)}
           />

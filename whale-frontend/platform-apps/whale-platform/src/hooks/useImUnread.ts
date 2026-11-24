@@ -83,7 +83,7 @@ export function useImUnread(enabled: boolean): number {
         (list ?? []).forEach((item) => counts.set(item.id, item.unread ?? 0));
         publish();
       } catch (error) {
-        logger.warn('未读校准失败，保留本地计数', error);
+        logger.warn('unread recalibration failed, keep local counts', error);
       }
     };
 
@@ -161,7 +161,7 @@ export function useImUnread(enabled: boolean): number {
         // JWT 严禁进入 WS URL；每次建连前换取 60s 一次性 ticket
         ticket = (await post<WsTicketVO>('/im/v1/ws-ticket')).ticket;
       } catch (error) {
-        logger.warn('WS ticket 获取失败', error);
+        logger.warn('failed to fetch ws ticket', error);
         scheduleReconnect();
         return;
       }
@@ -178,7 +178,7 @@ export function useImUnread(enabled: boolean): number {
       try {
         ws = new WebSocket(url);
       } catch (error) {
-        logger.warn('WS 建连失败', error);
+        logger.warn('failed to open ws connection', error);
         scheduleReconnect();
         return;
       }
@@ -191,7 +191,7 @@ export function useImUnread(enabled: boolean): number {
         try {
           frame = JSON.parse(event.data) as ImFrame;
         } catch {
-          logger.warn('WS 帧解析失败');
+          logger.warn('failed to parse ws frame');
           return;
         }
         handleFrame(frame);
@@ -200,7 +200,7 @@ export function useImUnread(enabled: boolean): number {
         attempts = 0;
       };
       ws.onerror = () => {
-        logger.warn('WS 传输异常');
+        logger.warn('ws transport error');
       };
       ws.onclose = () => {
         socket = null;

@@ -3,12 +3,21 @@ import { useCallback, useEffect, useState } from 'react';
 import { App, Button, Space, Table, Tag } from 'antd';
 import type { TableProps } from 'antd';
 import { treeMenus, type MenuVO } from '../../api/system';
-
-/** 菜单类型文案 */
-const TYPE_LABEL: Record<string, string> = { DIR: '目录', MENU: '菜单' };
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 export default function MenuList() {
+  const { t } = useI18n();
   const { message } = App.useApp();
+  // 类型与状态文案在组件内取：模块级常量会把文案冻在首次渲染的语言上
+  const typeLabel: Record<string, string> = {
+    DIR: t('system.menuType.dir'),
+    MENU: t('system.menuType.menu'),
+  };
+  const statusLabel: Record<number, string> = {
+    0: t('system.status.disabled'),
+    1: t('system.status.enabled'),
+  };
   const [data, setData] = useState<MenuVO[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -17,7 +26,7 @@ export default function MenuList() {
     try {
       setData(await treeMenus());
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '菜单查询失败');
+      message.error(error instanceof Error ? error.message : tt('system.menu.queryFailed'));
       setData([]);
     } finally {
       setLoading(false);
@@ -29,32 +38,32 @@ export default function MenuList() {
   }, [load]);
 
   const columns: TableProps<MenuVO>['columns'] = [
-    { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: '路径', dataIndex: 'path', key: 'path' },
-    { title: '组件', dataIndex: 'component', key: 'component' },
+    { title: t('system.menu.col.name'), dataIndex: 'name', key: 'name' },
+    { title: t('system.menu.col.path'), dataIndex: 'path', key: 'path' },
+    { title: t('system.menu.col.component'), dataIndex: 'component', key: 'component' },
     {
-      title: '类型',
+      title: t('system.col.type'),
       dataIndex: 'menuType',
       key: 'menuType',
       width: 90,
-      render: (value?: string) => <Tag>{TYPE_LABEL[value ?? ''] ?? value ?? '-'}</Tag>,
+      render: (value?: string) => <Tag>{typeLabel[value ?? ''] ?? value ?? '-'}</Tag>,
     },
-    { title: '权限码', dataIndex: 'permissionCode', key: 'permissionCode' },
-    { title: '排序', dataIndex: 'sort', key: 'sort', width: 80 },
+    { title: t('system.menu.col.permissionCode'), dataIndex: 'permissionCode', key: 'permissionCode' },
+    { title: t('system.col.sort'), dataIndex: 'sort', key: 'sort', width: 80 },
     {
-      title: '状态',
+      title: t('system.col.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value?: number) => (
-        <Tag color={value === 1 ? 'success' : 'default'}>{value === 1 ? '启用' : '停用'}</Tag>
+        <Tag color={value === 1 ? 'success' : 'default'}>{statusLabel[value ?? -1] ?? '-'}</Tag>
       ),
     },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Button onClick={() => void load()}>刷新</Button>
+      <Button onClick={() => void load()}>{t('system.refresh')}</Button>
       <Table<MenuVO>
         rowKey="id"
         loading={loading}

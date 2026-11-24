@@ -1,6 +1,6 @@
 // 蓝鲸城界面语言设施。
 //
-// 不自建语言状态：与 admin 的 LanguageSwitcher、基座 useUiLang 共用
+// 不自建语言状态：与 admin 的 LanguageSwitcher、基座顶栏的语言下拉共用
 // @bluewhale/whale-auth 的 localStorage 键与变更广播，避免子应用中英混杂。
 // 语言只认用户显式选择：无记录时固定中文，绝不读 navigator.language
 // （浏览器语言不等于业务语言，en-US 环境的 CI 会因此集体看到英文）。

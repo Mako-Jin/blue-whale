@@ -1,5 +1,7 @@
 // 六套主题配色（移植自 platform-terminator/packages/common-theme/src/core/theme.config.ts）
 
+import { detectUiLang, type UiLang } from '@bluewhale/whale-auth';
+
 import type { ThemeConfig, ThemeId } from './types';
 
 /** 所有主题配置，ID 采用 色系_主色 命名 */
@@ -194,7 +196,7 @@ export const THEME_PALETTES: Record<ThemeId, ThemeConfig> = {
   },
 };
 
-/** 主题中文名称 */
+/** 主题中文名称（中文基线，同时作为键） */
 const THEME_NAMES: Record<ThemeId, string> = {
   CLASSIC_BLUE: '经典蓝',
   LOTUS_POND_GREEN: '青荷森绿',
@@ -203,6 +205,17 @@ const THEME_NAMES: Record<ThemeId, string> = {
   OCHRE_BROWN: '橙木',
   PINE_GREEN: '翠影松青',
   PEONY_RED: '朱砂牡丹红',
+};
+
+/** 主题英文名称：键集合由中文基线在编译期约束 */
+const THEME_NAMES_EN: Record<ThemeId, string> = {
+  CLASSIC_BLUE: 'Classic Blue',
+  LOTUS_POND_GREEN: 'Lotus Pond Green',
+  WISTERIA_BLUE: 'Wisteria Blue',
+  NAVY_ROSE: 'Navy Rose',
+  OCHRE_BROWN: 'Ochre',
+  PINE_GREEN: 'Pine Green',
+  PEONY_RED: 'Peony Red',
 };
 
 /** 全部可用主题 ID */
@@ -222,11 +235,16 @@ export function getThemeById(id: ThemeId): ThemeConfig {
 }
 
 /**
- * 获取主题中文名称。
+ * 获取主题展示名称。
+ *
+ * <p>默认按当前界面语言取名（英文界面给 "Lotus Pond Green" 而非「青荷森绿」），
+ * 与顶栏其他控件保持同一语言。语言来源是共享偏好，不读浏览器语言。</p>
  *
  * @param id 主题 ID
+ * @param lang 目标语言；缺省读当前界面偏好
  * @returns 展示名称
  */
-export function getThemeName(id: ThemeId): string {
-  return THEME_NAMES[id] ?? id;
+export function getThemeName(id: ThemeId, lang: UiLang = detectUiLang()): string {
+  const names = lang === 'en-US' ? THEME_NAMES_EN : THEME_NAMES;
+  return names[id] ?? id;
 }

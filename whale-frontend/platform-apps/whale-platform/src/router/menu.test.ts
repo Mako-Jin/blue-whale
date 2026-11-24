@@ -1,7 +1,12 @@
-// 基座菜单本地化测试：钉死中英键对齐、默认中文、标题/面包屑跟随语言、权限裁剪不变
+// 基座菜单测试：钉死词条覆盖、中英对齐、标题/面包屑跟随语言、权限裁剪不变。
+//
+// 菜单的文案从 `label + menuLabelEn` 两张表搬进词典后，这里也从"比对两张表"
+// 变成"比对词条键"——漏登记一条（菜单加了、词条没加）在 tsc 就报错，这里再兜一层。
 
+import { translateWith, type Language } from '@bluewhale/whale-common-i18n';
 import { describe, expect, it } from 'vitest';
 
+import { dictionary, type MessageKey } from '../i18n/messages';
 import {
   filterMenuByPermissions,
   getBreadcrumbItems,
@@ -9,71 +14,80 @@ import {
   hasMenuEntry,
   localizedMenuLabel,
   menuConfig,
-  menuLabelEn,
   type MenuNode,
 } from './menu';
 
-/** 展平菜单树，收集所有 key 与中文 label */
+/** 取词函数：直接走共享包的翻译实现，和界面上同一条路径 */
+const t = (language: Language) => (key: MessageKey) => translateWith(dictionary, language, key);
+
+const zh = t('zh-CN');
+const en = t('en-US');
+
+/** 展平菜单树 */
 function flatten(nodes: MenuNode[]): MenuNode[] {
   return nodes.flatMap((node) => [node, ...(node.children ? flatten(node.children) : [])]);
 }
 
 const allNodes = flatten(menuConfig);
+const han = /[\u4e00-\u9fff]/;
 
-describe('menuLabelEn', () => {
-  it('每个菜单节点都登记了英文（漏登记会导致英文界面显示中文）', () => {
-    const keys = allNodes.map((node) => node.key);
-    for (const key of keys) {
-      expect(menuLabelEn[key], `菜单项 ${key} 缺英文`).toBeTruthy();
+/** 由路由路径派生词条键，与 menu.ts 的注释口径一致 */
+function deriveKey(path: string): string {
+  const segment = path.replace(/^\//, '').replace(/\//g, '.');
+  return `menu.${segment || 'home'}`;
+}
+
+describe('菜单词条', () => {
+  it('每个节点的 labelKey 都由路由路径派生（防止抄错键）', () => {
+    for (const node of allNodes) {
+      expect(node.labelKey, `菜单项 ${node.key} 的词条键不符`).toBe(deriveKey(node.key));
     }
   });
 
-  it('无多余英文键（菜单删项后映射表应同步清理）', () => {
-    const keys = new Set(allNodes.map((node) => node.key));
-    for (const key of Object.keys(menuLabelEn)) {
-      expect(keys.has(key), `menuLabelEn 存在已删除的菜单项 ${key}`).toBe(true);
+  it('每个 labelKey 在中英两侧都有文案（漏登记在英文界面会露中文）', () => {
+    for (const node of allNodes) {
+      // 词典缺键时 translateWith 返回键本身，这里据此判失败
+      expect(zh(node.labelKey), `缺少中文词条 ${node.labelKey}`).not.toBe(node.labelKey);
+      expect(en(node.labelKey), `缺少英文词条 ${node.labelKey}`).not.toBe(node.labelKey);
     }
   });
 
   it('英文文案不含中文字符', () => {
-    const han = /[\u4e00-\u9fff]/;
-    for (const [key, value] of Object.entries(menuLabelEn)) {
-      expect(han.test(value), `${key} 英文含中文: ${value}`).toBe(false);
+    for (const node of allNodes) {
+      const value = en(node.labelKey);
+      expect(han.test(value), `${node.labelKey} 英文含中文: ${value}`).toBe(false);
     }
   });
 });
 
 describe('localizedMenuLabel', () => {
-  it('中文取 label，英文取映射表', () => {
+  it('按传入的取词函数出词', () => {
     const users = allNodes.find((node) => node.key === '/system/users')!;
-    expect(localizedMenuLabel(users, 'zh-CN')).toBe('用户管理');
-    expect(localizedMenuLabel(users, 'en-US')).toBe(menuLabelEn['/system/users']);
+    expect(localizedMenuLabel(users, zh)).toBe('用户管理');
+    expect(localizedMenuLabel(users, en)).toBe('Users');
   });
 });
 
 describe('getRouteTitle / getBreadcrumbItems', () => {
-  it('默认中文（向后兼容既有调用）', () => {
-    expect(getRouteTitle('/system/users')).toBe('用户管理');
-    expect(getBreadcrumbItems('/system/users')).toEqual(['系统管理', '用户管理']);
+  it('中文标题与面包屑', () => {
+    expect(getRouteTitle('/system/users', zh)).toBe('用户管理');
+    expect(getBreadcrumbItems('/system/users', zh)).toEqual(['系统管理', '用户管理']);
   });
 
   it('英文标题与面包屑跟随语言', () => {
-    expect(getRouteTitle('/system/users', 'en-US')).toBe('Users');
-    expect(getBreadcrumbItems('/system/users', 'en-US')).toEqual([
-      'System Management',
-      'Users',
-    ]);
+    expect(getRouteTitle('/system/users', en)).toBe('Users');
+    expect(getBreadcrumbItems('/system/users', en)).toEqual(['System Management', 'Users']);
   });
 
   it('子应用子路由取第一段入口标题', () => {
-    expect(getRouteTitle('/agent/chat', 'zh-CN')).toBe('知识助手');
-    expect(getRouteTitle('/agent/chat', 'en-US')).toBe('Knowledge Assistant');
+    expect(getRouteTitle('/agent/chat', zh)).toBe('知识助手');
+    expect(getRouteTitle('/agent/chat', en)).toBe('Knowledge Assistant');
     expect(hasMenuEntry('/agent/chat')).toBe(false);
     expect(hasMenuEntry('/agent')).toBe(true);
   });
 
   it('未登记路由回落路径本身', () => {
-    expect(getRouteTitle('/unknown/path', 'en-US')).toBe('/unknown/path');
+    expect(getRouteTitle('/unknown/path', en)).toBe('/unknown/path');
   });
 });
 
@@ -82,6 +96,6 @@ describe('filterMenuByPermissions', () => {
     const visible = filterMenuByPermissions(menuConfig, ['sys:user:list']);
     const system = visible.find((node) => node.key === '/system');
     expect(system?.children?.map((node) => node.key)).toEqual(['/system/users']);
-    expect(localizedMenuLabel(system!.children![0], 'en-US')).toBe('Users');
+    expect(localizedMenuLabel(system!.children![0], en)).toBe('Users');
   });
 });

@@ -21,7 +21,7 @@ export function onSubAppError(listener: SubAppErrorListener): () => void {
 function notifySubAppError(message: string): void {
   const failed = apps.find((app) => message.includes(app.name));
   if (!failed) return;
-  logger.error(`子应用 ${failed.name} 加载失败`, message);
+  logger.error(`sub app ${failed.name} failed to load`, message);
   // 审计：子应用加载失败必须留痕，便于定位发布/资源 404 问题
   eventBus.emit(AppEvents.SUB_APP_ERROR, { appName: failed.name, message });
   subAppErrorListeners.forEach((listener) => listener(failed.name));

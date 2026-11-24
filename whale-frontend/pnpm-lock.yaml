@@ -1325,6 +1325,9 @@ importers:
       '@bluewhale/whale-auth':
         specifier: workspace:*
         version: link:../../shared-packages/whale-auth
+      '@bluewhale/whale-common-i18n':
+        specifier: workspace:*
+        version: link:../../shared-packages/whale-common-i18n
       '@bluewhale/whale-common-theme':
         specifier: workspace:*
         version: link:../../shared-packages/whale-common-theme
@@ -1353,6 +1356,9 @@ importers:
         specifier: ^6.27.0
         version: 6.30.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
     devDependencies:
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: ^19.0.0
         version: 19.3.0
@@ -1362,6 +1368,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^4.3.3
         version: 4.7.0(vite@6.4.4(@types/node@22.20.5))
+      jsdom:
+        specifier: ^25.0.1
+        version: 25.0.1
       rimraf:
         specifier: ^6.0.1
         version: 6.1.3
@@ -1919,6 +1928,9 @@ importers:
 
   shared-packages/whale-common-theme:
     dependencies:
+      '@bluewhale/whale-auth':
+        specifier: workspace:*
+        version: link:../whale-auth
       antd:
         specifier: ^5.21.0
         version: 5.29.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -12,9 +12,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@bluewhale/whale-auth": "workspace:*",
     "@ant-design/icons": "^5.6.1",
     "@bluewhale/http": "workspace:*",
+    "@bluewhale/whale-auth": "workspace:*",
+    "@bluewhale/whale-common-i18n": "workspace:*",
     "@bluewhale/whale-common-theme": "workspace:*",
     "@bluewhale/whale-common-tools": "workspace:*",
     "@bluewhale/whale-log-sdk": "workspace:*",
@@ -26,9 +27,11 @@
     "react-router-dom": "^6.27.0"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.3",
+    "jsdom": "^25.0.1",
     "rimraf": "^6.0.1",
     "typescript": "^5.6.3",
     "vite": "^6.0.0",

@@ -41,6 +41,7 @@ SHARED_I18N_PKG = "@bluewhale/whale-common-i18n"
 # 已完成 i18n 收口、纳入门禁的应用目录名。新迁一个就在这里加一行。
 MIGRATED = (
     "whale-mail",
+    "whale-platform",
 )
 
 

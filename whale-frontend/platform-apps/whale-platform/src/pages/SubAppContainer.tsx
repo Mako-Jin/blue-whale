@@ -5,8 +5,10 @@ import { Button, Result } from 'antd';
 import { useLocation } from 'react-router-dom';
 import { apps } from '../qiankun/apps';
 import { onSubAppError, startQiankun } from '../qiankun';
+import { useI18n } from '../i18n';
 
 export default function SubAppContainer() {
+  const { t } = useI18n();
   const { pathname } = useLocation();
   const segment = pathname.split('/')[1];
   const app = apps.find((item) => item.activeRule === `/${segment}`);
@@ -27,11 +29,11 @@ export default function SubAppContainer() {
     return (
       <Result
         status="error"
-        title="子应用加载失败"
-        subTitle={`${app.name} 加载失败（entry: ${app.entry}），请确认子应用开发服务器已启动`}
+        title={t('subapp.failed.title')}
+        subTitle={t('subapp.failed.desc', { name: app.name, entry: app.entry })}
         extra={
           <Button type="primary" onClick={() => window.location.reload()}>
-            重新加载
+            {t('common.reload')}
           </Button>
         }
       />

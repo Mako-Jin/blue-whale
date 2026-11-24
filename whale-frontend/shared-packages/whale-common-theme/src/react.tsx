@@ -6,6 +6,7 @@ import zhCN from 'antd/locale/zh_CN';
 import type { Locale as AntdLocale } from 'antd/es/locale';
 import { themeCore } from './core';
 import { getAntdTheme } from './antd-config';
+import { themeText } from './locale';
 import { AVAILABLE_THEMES, getThemeName } from './palettes';
 import type { ThemeId, ThemeMode } from './types';
 
@@ -108,16 +109,20 @@ export function ThemeSwitcher({ compact = false }: ThemeSwitcherProps) {
   return (
     <Space size={compact ? 4 : 8}>
       <Select
-        aria-label="选择主题"
+        aria-label={themeText('theme.picker')}
         size={compact ? 'small' : 'middle'}
         value={themeId}
         options={options}
         style={{ width: compact ? 132 : 160 }}
         onChange={(value: ThemeId) => setTheme(value)}
       />
-      <Tooltip title={mode === 'dark' ? '切换到亮色' : '切换到暗色'}>
-        <Button size={compact ? 'small' : 'middle'} aria-label="切换明暗模式" onClick={toggleMode}>
-          {mode === 'dark' ? '亮色' : '暗色'}
+      <Tooltip title={mode === 'dark' ? themeText('theme.toLight') : themeText('theme.toDark')}>
+        <Button
+          size={compact ? 'small' : 'middle'}
+          aria-label={themeText('theme.toggle')}
+          onClick={toggleMode}
+        >
+          {mode === 'dark' ? themeText('theme.mode.light') : themeText('theme.mode.dark')}
         </Button>
       </Tooltip>
     </Space>
