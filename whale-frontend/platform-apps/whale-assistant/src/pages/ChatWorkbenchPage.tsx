@@ -15,6 +15,8 @@ import {
   type DefinitionVO,
   type SessionVO,
 } from '../api/assistant';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 interface ChatItem {
   role: 'user' | 'assistant';
@@ -25,6 +27,7 @@ interface ChatItem {
 
 export default function ChatWorkbenchPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [definitions, setDefinitions] = useState<DefinitionVO[]>([]);
   const [assistantId, setAssistantId] = useState<number | undefined>();
@@ -80,7 +83,7 @@ export default function ChatWorkbenchPage() {
         );
         scrollToEnd();
       } catch (error) {
-        message.error(`历史消息加载失败：${String(error)}`);
+        message.error(tt('assistant.msg.historyFailed', { error: String(error) }));
       }
     },
     [message, scrollToEnd],
@@ -88,7 +91,7 @@ export default function ChatWorkbenchPage() {
 
   const handleCreate = useCallback(async () => {
     if (!assistantId) {
-      message.warning('请先选择助手');
+      message.warning(tt('assistant.msg.pickFirst'));
       return;
     }
     try {
@@ -97,7 +100,7 @@ export default function ChatWorkbenchPage() {
       setItems([]);
       await reloadSessions();
     } catch (error) {
-      message.error(`创建会话失败：${String(error)}`);
+      message.error(tt('assistant.msg.createFailed', { error: String(error) }));
     }
   }, [assistantId, message, reloadSessions]);
 
@@ -111,7 +114,7 @@ export default function ChatWorkbenchPage() {
         }
         await reloadSessions();
       } catch (error) {
-        message.error(`删除会话失败：${String(error)}`);
+        message.error(tt('assistant.msg.deleteFailed', { error: String(error) }));
       }
     },
     [current, message, reloadSessions],
@@ -150,7 +153,7 @@ export default function ChatWorkbenchPage() {
             if (last?.role === 'assistant') {
               next[next.length - 1] = {
                 ...last,
-                content: last.content || '（无回答）',
+                content: last.content || tt('assistant.msg.noAnswer'),
                 citations: done.citations,
                 streaming: false,
               };
@@ -165,7 +168,11 @@ export default function ChatWorkbenchPage() {
             const next = [...prev];
             const last = next[next.length - 1];
             if (last?.role === 'assistant' && !last.content) {
-              next[next.length - 1] = { ...last, content: `（失败：${msg}）`, streaming: false };
+              next[next.length - 1] = {
+                ...last,
+                content: tt('assistant.msg.answerFailed', { error: msg }),
+                streaming: false,
+              };
             } else if (last?.role === 'assistant') {
               next[next.length - 1] = { ...last, streaming: false };
             }
@@ -174,7 +181,7 @@ export default function ChatWorkbenchPage() {
         },
       });
     } catch (error) {
-      message.error(`流式问答失败：${String(error)}`);
+      message.error(tt('assistant.msg.streamFailed', { error: String(error) }));
     } finally {
       setBusy(false);
       setItems((prev) => {
@@ -192,27 +199,27 @@ export default function ChatWorkbenchPage() {
     <div className="asst-layout">
       <aside className="asst-sider">
         <div className="asst-sider-header">
-          <h2 className="asst-sider-title">AI 助手</h2>
+          <h2 className="asst-sider-title">{t('assistant.title')}</h2>
           <Space.Compact style={{ width: '100%' }}>
             <Select
               style={{ flex: 1 }}
-              placeholder="选择助手"
+              placeholder={t('assistant.pick')}
               value={assistantId}
               onChange={setAssistantId}
               options={definitions.map((item) => ({
                 value: Number(item.id),
                 label: item.name,
               }))}
-              notFoundContent="暂无已发布助手"
+              notFoundContent={t('assistant.pick.empty')}
             />
             <Button type="primary" onClick={handleCreate}>
-              新会话
+              {t('assistant.session.new')}
             </Button>
           </Space.Compact>
         </div>
         <div className="asst-sider-list">
           {sessions.length === 0 ? (
-            <Empty description="暂无会话" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            <Empty description={t('assistant.session.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
           ) : (
             <List
               dataSource={sessions}
@@ -228,7 +235,7 @@ export default function ChatWorkbenchPage() {
                   actions={[
                     <Popconfirm
                       key="del"
-                      title="删除该会话？"
+                      title={t('assistant.session.deleteConfirm')}
                       onConfirm={(event) => {
                         event?.stopPropagation();
                         void handleDelete(session);
@@ -241,13 +248,13 @@ export default function ChatWorkbenchPage() {
                         danger
                         onClick={(event) => event.stopPropagation()}
                       >
-                        删除
+                        {t('common.delete')}
                       </Button>
                     </Popconfirm>,
                   ]}
                 >
                   <Typography.Text ellipsis style={{ maxWidth: 160 }}>
-                    {session.title || '新会话'}
+                    {session.title || t('assistant.session.new')}
                   </Typography.Text>
                 </List.Item>
               )}
@@ -259,13 +266,13 @@ export default function ChatWorkbenchPage() {
         <div className="asst-main-header">
           <h3 className="asst-main-title">
             {current
-              ? `${current.assistantName ?? '助手'} · ${current.title || '新会话'}`
-              : '选择或新建会话'}
+              ? `${current.assistantName ?? t('assistant.fallbackName')} · ${current.title || t('assistant.session.new')}`
+              : t('assistant.main.none')}
           </h3>
         </div>
         <div className="asst-messages" ref={messagesRef}>
           {items.length === 0 ? (
-            <div className="asst-empty">向助手提问，回答将附带 [S1] 形式的证据引用。</div>
+            <div className="asst-empty">{t('assistant.main.hint')}</div>
           ) : (
             items.map((item, index) => (
               <div
@@ -291,7 +298,7 @@ export default function ChatWorkbenchPage() {
         </div>
         <div className="asst-input-bar">
           <Input
-            placeholder={current ? '输入问题，Enter 发送' : '请先在左侧选择或新建会话'}
+            placeholder={current ? t('assistant.input.placeholder') : t('assistant.input.disabled')}
             value={question}
             disabled={!current || busy}
             onChange={(event) => setQuestion(event.target.value)}
@@ -304,7 +311,7 @@ export default function ChatWorkbenchPage() {
             disabled={!current}
             onClick={() => void handleAsk()}
           >
-            发送
+            {t('common.send')}
           </Button>
         </div>
       </main>

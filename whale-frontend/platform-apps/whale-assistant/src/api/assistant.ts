@@ -1,5 +1,6 @@
 // AI 助手平台 API 封装（whale-assistant 8087，经网关 /assistant 前缀）
 
+import { tt } from '../i18n/t';
 import { http, postStream } from './client';
 
 /** 助手定义视图 */
@@ -138,7 +139,7 @@ export function streamChat(
           handlers.onDone?.(parsed as unknown as ChatDoneVO);
           break;
         case 'error':
-          handlers.onError?.(String(parsed.message ?? '问答失败'));
+          handlers.onError?.(String(parsed.message ?? tt('assistant.msg.askFailed')));
           break;
         default:
           break;

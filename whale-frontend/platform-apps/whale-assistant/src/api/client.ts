@@ -7,6 +7,8 @@
 import { ApiError, createHttpClient, type HttpOptions } from '@bluewhale/http';
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
 
+import { tt } from '../i18n/t';
+
 const USER_STORAGE_KEY = PLATFORM_USER_KEY;
 
 /** 基座缓存的当前用户 */
@@ -102,7 +104,7 @@ export async function postStream(
     signal,
   });
   if (!response.ok || !response.body) {
-    throw new ApiError(response.status, `流式问答失败：HTTP ${response.status}`);
+    throw new ApiError(response.status, tt('assistant.msg.streamHttp', { status: response.status }));
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
