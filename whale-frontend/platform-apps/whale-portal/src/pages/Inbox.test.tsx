@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Inbox, { INAPP_READ_EVENT } from './Inbox';
+import { I18nProvider } from '../i18n';
 import { markInAppRead, pageInAppMessages, type InAppMessage } from '../api/inapp';
 
 vi.mock('../api/inapp', () => ({
@@ -28,6 +29,15 @@ const read: InAppMessage = {
   sentAt: '2026-10-31 09:00:00',
 };
 
+// 组件里用了 useI18n()，必须挂在 Provider 下跑（语言取默认：localStorage 为空 → 中文）
+function renderInbox() {
+  return render(
+    <I18nProvider>
+      <Inbox />
+    </I18nProvider>,
+  );
+}
+
 function mockPage(messages: InAppMessage[]) {
   vi.mocked(pageInAppMessages).mockResolvedValue({
     records: messages,
@@ -44,7 +54,7 @@ beforeEach(() => {
 describe('Inbox 消息中心', () => {
   it('默认未读过滤：携带 readFlag=0 拉取，未读标记与已读操作互现', async () => {
     mockPage([unread, read]);
-    render(<Inbox />);
+    renderInbox();
 
     expect(await screen.findByText('订单支付成功')).toBeInTheDocument();
     expect(pageInAppMessages).toHaveBeenCalledWith(
@@ -66,7 +76,7 @@ describe('Inbox 消息中心', () => {
     const listener = vi.fn();
     window.addEventListener(INAPP_READ_EVENT, listener);
 
-    render(<Inbox />);
+    renderInbox();
     fireEvent.click(await screen.findByRole('button', { name: '标记已读' }));
 
     await waitFor(() => {
@@ -82,7 +92,7 @@ describe('Inbox 消息中心', () => {
 
   it('切换「全部」过滤后携带 readFlag=undefined 重新拉取', async () => {
     mockPage([unread, read]);
-    render(<Inbox />);
+    renderInbox();
 
     await screen.findByText('订单支付成功');
     fireEvent.click(screen.getByText('全部'));
@@ -96,7 +106,7 @@ describe('Inbox 消息中心', () => {
 
   it('接口异常降级为空态提示', async () => {
     vi.mocked(pageInAppMessages).mockRejectedValue(new Error('network down'));
-    render(<Inbox />);
+    renderInbox();
 
     expect(await screen.findByText('暂无未读消息')).toBeInTheDocument();
     expect(screen.getByText('共 0 条')).toBeInTheDocument();

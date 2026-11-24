@@ -9,6 +9,7 @@ import {
   type AlertRecord,
   type Conversation,
 } from '../api/notice';
+import { useI18n } from '../i18n';
 
 /** 告警级别颜色 */
 const LEVEL_COLOR: Record<string, string> = {
@@ -18,13 +19,14 @@ const LEVEL_COLOR: Record<string, string> = {
   CRITICAL: 'magenta',
 };
 
-/** 告警状态文案 */
-const ALERT_STATUS_LABEL: Record<string, string> = {
-  FIRING: '触发中',
-  RECOVERED: '已恢复',
+/** 告警状态词条键：渲染时按当前语言取，模块级中文常量切语言后不会变 */
+const ALERT_STATUS_KEY: Record<string, 'notice.status.firing' | 'notice.status.recovered'> = {
+  FIRING: 'notice.status.firing',
+  RECOVERED: 'notice.status.recovered',
 };
 
 export default function Notice() {
+  const { t } = useI18n();
   const [alerts, setAlerts] = useState<AlertRecord[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [mode, setMode] = useState<'alert' | 'im' | 'none'>('none');
@@ -52,7 +54,7 @@ export default function Notice() {
 
   if (loading) {
     return (
-      <Card title="消息通知">
+      <Card title={t('notice.title')}>
         <Spin />
       </Card>
     );
@@ -60,20 +62,23 @@ export default function Notice() {
 
   if (mode === 'alert') {
     return (
-      <Card title="消息通知">
+      <Card title={t('notice.title')}>
         <List
           dataSource={alerts}
-          locale={{ emptyText: <Empty description="暂无告警通知" /> }}
+          locale={{ emptyText: <Empty description={t('notice.empty.alerts')} /> }}
           renderItem={(item) => (
             <List.Item
               extra={
                 <Tag color={LEVEL_COLOR[item.alertLevel ?? ''] || 'default'}>
-                  {item.alertLevel ?? '-'} · {ALERT_STATUS_LABEL[item.status ?? ''] ?? item.status}
+                  {item.alertLevel ?? '-'} ·
+                  {ALERT_STATUS_KEY[item.status ?? '']
+                    ? t(ALERT_STATUS_KEY[item.status ?? ''])
+                    : item.status}
                 </Tag>
               }
             >
               <List.Item.Meta
-                title={item.content ?? item.ruleCode ?? `告警 #${item.id}`}
+                title={item.content ?? item.ruleCode ?? t('notice.alert.fallback', { id: item.id })}
                 description={item.triggerTime ?? item.createTime ?? '-'}
               />
             </List.Item>
@@ -85,15 +90,15 @@ export default function Notice() {
 
   if (mode === 'im') {
     return (
-      <Card title="消息通知">
+      <Card title={t('notice.title')}>
         <List
           dataSource={conversations}
-          locale={{ emptyText: <Empty description="暂无 IM 消息" /> }}
+          locale={{ emptyText: <Empty description={t('notice.empty.im')} /> }}
           renderItem={(item) => (
             <List.Item extra={<Badge count={item.unread ?? 0} size="small" />}>
               <List.Item.Meta
                 title={item.title ?? item.id}
-                description={item.lastMessage?.content ?? item.lastActiveAt ?? '暂无消息'}
+                description={item.lastMessage?.content ?? item.lastActiveAt ?? t('notice.empty.message')}
               />
             </List.Item>
           )}
@@ -103,8 +108,8 @@ export default function Notice() {
   }
 
   return (
-    <Card title="消息通知">
-      <Empty description="当前账号暂无消息中心读取权限" />
+    <Card title={t('notice.title')}>
+      <Empty description={t('notice.noPermission')} />
     </Card>
   );
 }

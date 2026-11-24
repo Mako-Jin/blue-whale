@@ -5,8 +5,11 @@ import { App as AntdApp } from 'antd';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
 import App from './App';
 import { setPlatformHostProps } from './api/client';
+import { AntdLocaleProvider, I18nProvider } from './i18n';
+import { tt } from './i18n/t';
 import './index.css';
 import { applyPublicPath } from './public-path';
 
@@ -17,6 +20,10 @@ initAuditLogging();
 
 let root: ReactDOM.Root | null = null;
 
+// 标签页标题：本应用通常嵌在基座里跑，嵌入时 bindDocumentTitle 一个字都不动
+// （改掉基座标签名且回不来），独立运行时才跟随语言。
+bindDocumentTitle(() => tt('nav.brand'));
+
 function render(props?: { container?: HTMLElement }) {
   // 被 qiankun 加载时，挂载点在 props.container 中
   // 独立运行时，挂载点为 document.getElementById('root')
@@ -26,13 +33,17 @@ function render(props?: { container?: HTMLElement }) {
   root = ReactDOM.createRoot(mountNode);
   root.render(
     <React.StrictMode>
-      <ThemeProvider>
-        <AntdApp>
-          <ErrorBoundary>
-            <App />
-          </ErrorBoundary>
-        </AntdApp>
-      </ThemeProvider>
+      <I18nProvider>
+        <ThemeProvider>
+          <AntdLocaleProvider>
+            <AntdApp>
+              <ErrorBoundary>
+                <App />
+              </ErrorBoundary>
+            </AntdApp>
+          </AntdLocaleProvider>
+        </ThemeProvider>
+      </I18nProvider>
     </React.StrictMode>,
   );
 }

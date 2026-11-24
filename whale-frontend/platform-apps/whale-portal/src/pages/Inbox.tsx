@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, Empty, List, Pagination, Radio, Space, Tag } from 'antd';
 import { markInAppRead, pageInAppMessages, type InAppMessage } from '../api/inapp';
+import { useI18n } from '../i18n';
 
 /** 标记已读后广播：App.tsx 监听以刷新导航未读角标 */
 export const INAPP_READ_EVENT = 'whale-inapp-read';
@@ -10,6 +11,7 @@ export const INAPP_READ_EVENT = 'whale-inapp-read';
 const PAGE_SIZE = 10;
 
 export default function Inbox() {
+  const { t } = useI18n();
   const [readFilter, setReadFilter] = useState<'unread' | 'all'>('unread');
   const [messages, setMessages] = useState<InAppMessage[]>([]);
   const [total, setTotal] = useState(0);
@@ -56,15 +58,15 @@ export default function Inbox() {
 
   return (
     <Card
-      title="消息中心"
+      title={t('inbox.title')}
       extra={
         <Radio.Group
           value={readFilter}
           optionType="button"
           buttonStyle="solid"
           options={[
-            { value: 'unread', label: '未读' },
-            { value: 'all', label: '全部' },
+            { value: 'unread', label: t('inbox.filter.unread') },
+            { value: 'all', label: t('inbox.filter.all') },
           ]}
           onChange={(event) => setReadFilter(event.target.value)}
         />
@@ -74,7 +76,11 @@ export default function Inbox() {
         loading={loading}
         dataSource={messages}
         locale={{
-          emptyText: <Empty description={readFilter === 'unread' ? '暂无未读消息' : '暂无消息'} />,
+          emptyText: (
+            <Empty
+              description={readFilter === 'unread' ? t('inbox.empty.unread') : t('inbox.empty.all')}
+            />
+          ),
         }}
         renderItem={(item) => (
           <List.Item
@@ -88,7 +94,7 @@ export default function Inbox() {
                       loading={markingId === item.messageId}
                       onClick={() => handleMarkRead(item)}
                     >
-                      标记已读
+                      {t('inbox.markRead')}
                     </Button>,
                   ]
                 : undefined
@@ -98,7 +104,7 @@ export default function Inbox() {
               title={
                 <Space>
                   {item.readFlag === 0 ? <Badge unread /> : null}
-                  <span>{item.title ?? `消息 #${item.messageId}`}</span>
+                  <span>{item.title ?? t('inbox.item.fallback', { id: item.messageId })}</span>
                   {item.bizType ? <Tag>{item.bizType}</Tag> : null}
                 </Space>
               }
@@ -120,7 +126,7 @@ export default function Inbox() {
         pageSize={PAGE_SIZE}
         total={total}
         showSizeChanger={false}
-        showTotal={(count) => `共 ${count} 条`}
+        showTotal={(count) => t('inbox.total', { count })}
         onChange={(page) => load(page, readFilter)}
       />
     </Card>
@@ -129,8 +135,9 @@ export default function Inbox() {
 
 /** 未读圆点标记 */
 function Badge({ unread }: { unread: boolean }) {
+  const { t } = useI18n();
   if (!unread) {
     return null;
   }
-  return <Tag color="red">未读</Tag>;
+  return <Tag color="red">{t('inbox.badge.unread')}</Tag>;
 }

@@ -10,6 +10,8 @@ import {
   postStream,
   type AssistantDef,
 } from '../api/assistant';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 interface ChatItem {
   role: 'user' | 'assistant';
@@ -18,6 +20,7 @@ interface ChatItem {
 
 export default function Assistant() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [assistants, setAssistants] = useState<AssistantDef[]>([]);
   const [assistantId, setAssistantId] = useState<string | undefined>(undefined);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -34,7 +37,7 @@ export default function Assistant() {
           setAssistantId((current) => current ?? list[0].id);
         }
       })
-      .catch(() => message.error('助手清单加载失败（whale-assistant 未就绪或无权限）'));
+      .catch(() => message.error(tt('assistant.msg.listFailed')));
   }, [message]);
 
   useEffect(() => {
@@ -54,7 +57,7 @@ export default function Assistant() {
       return;
     }
     if (!assistantId) {
-      message.warning('暂无已发布助手');
+      message.warning(tt('assistant.msg.noAssistant'));
       return;
     }
     setInput('');
@@ -90,10 +93,10 @@ export default function Assistant() {
           } else if (event === 'error') {
             closed = true;
             try {
-              const text = (JSON.parse(data) as { message?: string }).message ?? '问答失败';
+              const text = (JSON.parse(data) as { message?: string }).message ?? tt('assistant.msg.askFailed');
               message.error(text);
             } catch {
-              message.error('问答失败');
+              message.error(tt('assistant.msg.askFailed'));
             }
           }
         },
@@ -102,7 +105,7 @@ export default function Assistant() {
         // done 帧（引用、token 等元信息在门户演示中暂不展示）
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '问答失败，请稍后重试');
+      message.error(error instanceof Error ? error.message : tt('assistant.msg.askFailedRetry'));
     } finally {
       setStreaming(false);
     }
@@ -113,15 +116,19 @@ export default function Assistant() {
       <Space style={{ marginBottom: 12 }} wrap>
         <Select
           style={{ width: 240 }}
-          placeholder="选择助手"
+          placeholder={t('assistant.pick')}
           value={assistantId}
           onChange={handleAssistantChange}
           options={assistants.map((item) => ({ value: item.id, label: item.name ?? item.code }))}
           notFoundContent={
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无已发布助手" />
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('assistant.msg.noAssistant')} />
           }
         />
-        {sessionId ? <Tag color="green">会话已建立</Tag> : <Tag>发送首条消息时自动建会话</Tag>}
+        {sessionId ? (
+          <Tag color="green">{t('assistant.session.created')}</Tag>
+        ) : (
+          <Tag>{t('assistant.session.auto')}</Tag>
+        )}
       </Space>
 
       <div
@@ -137,7 +144,7 @@ export default function Assistant() {
         {items.length === 0 && (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="向 AI 助手提问，答案会流式返回"
+            description={t('assistant.empty')}
           />
         )}
         {items.map((item, index) => (
@@ -154,7 +161,7 @@ export default function Assistant() {
             }}
           >
             <Typography.Text style={{ fontSize: 13, color: '#999' }}>
-              {item.role === 'user' ? '我' : '助手'}
+              {item.role === 'user' ? t('assistant.role.me') : t('assistant.role.assistant')}
             </Typography.Text>
             <div>{item.content || (streaming ? '…' : '')}</div>
           </div>
@@ -164,7 +171,7 @@ export default function Assistant() {
 
       <Space.Compact style={{ width: '100%', marginTop: 12 }}>
         <Input
-          placeholder="输入问题（Enter 发送）"
+          placeholder={t('assistant.input.placeholder')}
           value={input}
           disabled={streaming || !assistantId}
           onChange={(event) => setInput(event.target.value)}
@@ -177,7 +184,7 @@ export default function Assistant() {
           disabled={!assistantId}
           onClick={() => void send()}
         >
-          发送
+          {t('common.send')}
         </Button>
       </Space.Compact>
     </div>

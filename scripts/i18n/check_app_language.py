@@ -16,6 +16,7 @@
     python scripts/i18n/check_app_language.py whale-mail # 只查一个
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from langscan import (  # noqa: E402
     has_shared_dependency,
     read,
     report,
+    strip_comments,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -43,6 +45,7 @@ MIGRATED = (
     "whale-mail",
     "whale-platform",
     "whale-assistant",
+    "whale-portal",
 )
 
 
@@ -99,15 +102,14 @@ def check_app(app: str, errors) -> tuple:
         )
     # 被 skip 的测试等于没迁，而且比没有更坏：门禁与本地跑单测都是绿的，
     # 英文界面里冒出的中文没人认领。所以只看"存在"还不够，还得看它真的在跑。
+    # 用正则而不是字面量：`it.skip.each([...])`（参数化用例）里没有 `it.skip(`
+    # 这个子串，按字面量查会漏——而参数化用例正是逐页断言最常用的写法。
+    skipped = re.compile(r"\b(?:it|test|describe)\.skip\b|\bx(?:it|describe|test)\b")
     for path in regression:
         rel = path.relative_to(src).as_posix()
-        body = read(path)
-        for marker in ("it.skip(", "test.skip(", "describe.skip(", "xit(", "xdescribe("):
-            if marker in body:
-                errors.append(
-                    f"[{app}/{rel}] 回归测试被 {marker.rstrip('(')} 跳过，等于没迁"
-                )
-                break
+        found = skipped.search(strip_comments(read(path)))
+        if found:
+            errors.append(f"[{app}/{rel}] 回归测试被 {found.group(0)} 跳过，等于没迁")
 
     # ---- 6. tt() 真的用起来了 ----
     tt_users = sum(

@@ -8,27 +8,31 @@ import { getCurrentUser, hasPermission } from '../api/client';
 import { countServices } from '../api/monitor';
 import { listConversations, pageAlertRecords } from '../api/notice';
 import { countRunningInstances, pageMyTaskPage } from '../api/workflow';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 门户入口：跳转到基座下已注册的兄弟子应用（/erp /oa /mes），按权限裁剪 */
-const PORTALS = [
+/** 门户入口：跳转到基座下已注册的兄弟子应用（/erp /oa /mes），按权限裁剪。
+ *
+ * 只存词条键不存文案：模块级常量会把标题冻在首次渲染的语言上，切完语言入口卡还是中文。 */
+const PORTALS: { key: string; titleKey: MessageKey; descKey: MessageKey; path: string; permission: string }[] = [
   {
     key: 'erp',
-    title: 'ERP 企业资源计划',
-    desc: '物料 / 采购 / 库存',
+    titleKey: 'dashboard.portal.erp.title',
+    descKey: 'dashboard.portal.erp.desc',
     path: '/erp',
     permission: 'sys:erp:item:list',
   },
   {
     key: 'oa',
-    title: 'OA 协同办公',
-    desc: '流程 / 审批 / 公文',
+    titleKey: 'dashboard.portal.oa.title',
+    descKey: 'dashboard.portal.oa.desc',
     path: '/oa',
     permission: 'sys:oa:leave:list',
   },
   {
     key: 'mes',
-    title: 'MES 生产制造',
-    desc: '工单 / 设备 / 质量',
+    titleKey: 'dashboard.portal.mes.title',
+    descKey: 'dashboard.portal.mes.desc',
     path: '/mes',
     permission: 'sys:mes:workorder:list',
   },
@@ -40,6 +44,7 @@ type StatValue = number | '—';
 const UNAVAILABLE: StatValue = '—';
 
 export default function Dashboard() {
+  const { t } = useI18n();
   const [todoTotal, setTodoTotal] = useState<StatValue>(0);
   const [runningTotal, setRunningTotal] = useState<StatValue>(0);
   const [unreadTotal, setUnreadTotal] = useState<StatValue>(0);
@@ -104,22 +109,22 @@ export default function Dashboard() {
       <Row gutter={16}>
         <Col span={6}>
           <Card>
-            <Statistic title="我的待办" value={todoTotal} loading={loading} />
+            <Statistic title={t('dashboard.stat.todo')} value={todoTotal} loading={loading} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="进行中流程" value={runningTotal} loading={loading} />
+            <Statistic title={t('dashboard.stat.running')} value={runningTotal} loading={loading} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="未读通知" value={unreadTotal} loading={loading} />
+            <Statistic title={t('dashboard.stat.unread')} value={unreadTotal} loading={loading} />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title="系统服务数" value={serviceTotal} loading={loading} />
+            <Statistic title={t('dashboard.stat.services')} value={serviceTotal} loading={loading} />
           </Card>
         </Col>
       </Row>
@@ -134,7 +139,7 @@ export default function Dashboard() {
                 window.location.href = portal.path;
               }}
             >
-              <Card.Meta title={portal.title} description={portal.desc} />
+              <Card.Meta title={t(portal.titleKey)} description={t(portal.descKey)} />
             </Card>
           </Col>
         ))}

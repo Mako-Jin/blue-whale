@@ -5,13 +5,16 @@ import { App, Button, Descriptions, Drawer, Input, Space, Table, Tag } from 'ant
 import type { TableProps } from 'antd';
 import { getCurrentUser } from '../api/client';
 import { approveTask, pageMyTaskPage, rejectTask, type WorkflowTask } from '../api/workflow';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 
-/** 任务状态文案 */
-const STATUS_LABEL: Record<number, string> = {
-  0: '待办',
-  1: '已同意',
-  2: '已驳回',
-  3: '已取消',
+/** 任务状态文案：存词条键，渲染时按当前语言取（模块级中文常量切语言后不会变） */
+const STATUS_TEXT_KEY: Record<number, MessageKey> = {
+  0: 'todo.status.pending',
+  1: 'todo.status.approved',
+  2: 'todo.status.rejected',
+  3: 'todo.status.cancelled',
 };
 
 /** 任务状态颜色 */
@@ -24,6 +27,7 @@ const STATUS_COLOR: Record<number, string> = {
 
 export default function Todo() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<WorkflowTask[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeTask, setActiveTask] = useState<WorkflowTask | null>(null);
@@ -66,36 +70,38 @@ export default function Todo() {
       } else {
         await rejectTask(activeTask.id, comment);
       }
-      message.success(action === 'approve' ? '已同意' : '已驳回');
+      message.success(tt(action === 'approve' ? 'todo.msg.approved' : 'todo.msg.rejected'));
       setActiveTask(null);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '审批提交失败');
+      message.error(error instanceof Error ? error.message : tt('todo.msg.submitFailed'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const columns: TableProps<WorkflowTask>['columns'] = [
-    { title: '任务名', dataIndex: 'nodeName', key: 'nodeName' },
-    { title: '流程实例', dataIndex: 'instanceId', key: 'instanceId' },
-    { title: '节点', dataIndex: 'nodeKey', key: 'nodeKey' },
+    { title: t('todo.col.nodeName'), dataIndex: 'nodeName', key: 'nodeName' },
+    { title: t('todo.col.instance'), dataIndex: 'instanceId', key: 'instanceId' },
+    { title: t('todo.col.nodeKey'), dataIndex: 'nodeKey', key: 'nodeKey' },
     {
-      title: '状态',
+      title: t('todo.col.status'),
       dataIndex: 'status',
       key: 'status',
       render: (value: number) => (
-        <Tag color={STATUS_COLOR[value] || 'default'}>{STATUS_LABEL[value] || value}</Tag>
+        <Tag color={STATUS_COLOR[value] || 'default'}>
+          {STATUS_TEXT_KEY[value] ? t(STATUS_TEXT_KEY[value]) : value}
+        </Tag>
       ),
     },
-    { title: '创建时间', dataIndex: 'createTime', key: 'createTime' },
+    { title: t('todo.col.createTime'), dataIndex: 'createTime', key: 'createTime' },
     {
-      title: '操作',
+      title: t('todo.col.action'),
       key: 'action',
       width: 120,
       render: (_value, record) => (
         <Button type="link" disabled={record.status !== 0} onClick={() => openTask(record)}>
-          去处理
+          {t('todo.action.handle')}
         </Button>
       ),
     },
@@ -103,22 +109,22 @@ export default function Todo() {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Button onClick={() => void load()}>刷新</Button>
+      <Button onClick={() => void load()}>{t('todo.refresh')}</Button>
       <Table<WorkflowTask> rowKey="id" loading={loading} columns={columns} dataSource={data} />
 
       <Drawer
-        title="待办审批"
+        title={t('todo.drawer.title')}
         width={520}
         open={activeTask !== null}
         onClose={() => setActiveTask(null)}
         extra={
           <Space>
-            <Button onClick={() => setActiveTask(null)}>取消</Button>
+            <Button onClick={() => setActiveTask(null)}>{t('common.cancel')}</Button>
             <Button danger loading={submitting} onClick={() => void submit('reject')}>
-              驳回
+              {t('todo.reject')}
             </Button>
             <Button type="primary" loading={submitting} onClick={() => void submit('approve')}>
-              同意
+              {t('todo.approve')}
             </Button>
           </Space>
         }
@@ -126,16 +132,16 @@ export default function Todo() {
         {activeTask && (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={1} size="small" bordered>
-              <Descriptions.Item label="任务名">{activeTask.nodeName}</Descriptions.Item>
-              <Descriptions.Item label="流程实例">{activeTask.instanceId}</Descriptions.Item>
-              <Descriptions.Item label="节点键">{activeTask.nodeKey}</Descriptions.Item>
-              <Descriptions.Item label="审批人">{activeTask.assignee ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="创建时间">{activeTask.createTime}</Descriptions.Item>
+              <Descriptions.Item label={t('todo.col.nodeName')}>{activeTask.nodeName}</Descriptions.Item>
+              <Descriptions.Item label={t('todo.col.instance')}>{activeTask.instanceId}</Descriptions.Item>
+              <Descriptions.Item label={t('todo.field.nodeKey')}>{activeTask.nodeKey}</Descriptions.Item>
+              <Descriptions.Item label={t('todo.field.assignee')}>{activeTask.assignee ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('todo.col.createTime')}>{activeTask.createTime}</Descriptions.Item>
             </Descriptions>
             <Input.TextArea
               rows={4}
               value={comment}
-              placeholder="填写审批意见（可选）"
+              placeholder={t('todo.comment.placeholder')}
               onChange={(event) => setComment(event.target.value)}
             />
           </Space>
