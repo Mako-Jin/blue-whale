@@ -31,6 +31,9 @@ import {
   TreeSelect,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 import {
   alertApi,
   alertOverviewApi,
@@ -50,18 +53,18 @@ import {
   type TwinNotifyRecipientVO,
 } from '../api/twin';
 
-/** 状态 → 标签（颜色对齐 IoT 产品页口径） */
-const STATUS_TAG: Record<SceneVO['status'], { label: string; color: string }> = {
-  draft: { label: '草稿', color: 'default' },
-  published: { label: '已发布', color: 'success' },
-  disabled: { label: '已停用', color: 'warning' },
+/** 状态 → 标签（颜色对齐 IoT 产品页口径）；标签只存词条键，渲染时现翻 */
+const STATUS_TAG: Record<SceneVO['status'], { labelKey: MessageKey; color: string }> = {
+  draft: { labelKey: 'scene.statusDraft', color: 'default' },
+  published: { labelKey: 'scene.statusPublished', color: 'success' },
+  disabled: { labelKey: 'scene.statusDisabled', color: 'warning' },
 };
 
 /** 告警级别 → 展示文案与配色（与查看器告警中心同口径：橙预警 / 红严重） */
-const ALERT_LEVEL_META: Record<string, { color: string; label: string }> = {
-  critical: { color: 'red', label: '严重' },
-  warn: { color: 'orange', label: '预警' },
-  normal: { color: 'green', label: '恢复' },
+const ALERT_LEVEL_META: Record<string, { color: string; labelKey: MessageKey }> = {
+  critical: { color: 'red', labelKey: 'common.critical' },
+  warn: { color: 'orange', labelKey: 'common.warn' },
+  normal: { color: 'green', labelKey: 'common.normal' },
 };
 
 /** 总览列表一次拉取上限（与后端钳制值一致，超出时抽屉给「仅展示最近 N 条」提示） */
@@ -104,6 +107,7 @@ interface SceneFormValues {
 }
 
 export default function ScenePage({ onOpenViewer }: Props) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [rows, setRows] = useState<SceneVO[]>([]);
   const [total, setTotal] = useState(0);
@@ -171,7 +175,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
       setRows(page.records ?? []);
       setTotal(page.total ?? 0);
     } catch (error) {
-      message.error(`加载场景失败：${String(error)}`);
+      message.error(tt('runtime.sceneLoadFailed', { error: String(error) }));
     } finally {
       setLoading(false);
     }
@@ -211,7 +215,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
         setSummary(await alertOverviewApi.summary());
       } catch (error) {
         if (!silent) {
-          message.error(`加载告警统计失败：${String(error)}`);
+          message.error(tt('runtime.summaryLoadFailed', { error: String(error) }));
         }
       }
     },
@@ -236,7 +240,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
     try {
       setOverviewRows(await alertOverviewApi.unresolved(OVERVIEW_LIMIT));
     } catch (error) {
-      message.error(`加载全局告警失败：${String(error)}`);
+      message.error(tt('runtime.overviewLoadFailed', { error: String(error) }));
     } finally {
       setOverviewLoading(false);
     }
@@ -257,17 +261,17 @@ export default function ScenePage({ onOpenViewer }: Props) {
   /** 总览内就地确认：走场景维度确认接口（条目必带 sceneId） */
   const ackInOverview = async (item: TwinAlertVO) => {
     if (!item.sceneId) {
-      message.warning('该告警缺少场景信息，请进入对应场景后确认');
+      message.warning(t('scene.ackMissingScene'));
       return;
     }
     try {
       await alertApi.ack(item.sceneId, item.id);
-      message.success('告警已确认');
+      message.success(t('runtime.alertAcked'));
       void loadOverview();
       void loadSummary();
       void refreshQuiet();
     } catch (error) {
-      message.error(`确认失败：${String(error)}`);
+      message.error(t('runtime.ackFailed', { error: String(error) }));
     }
   };
 
@@ -314,7 +318,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
           [...prev, ...page.records].forEach((item) => merged.set(item.id, item));
           keep.forEach((id) => {
             if (!merged.has(id)) {
-              merged.set(id, { id, name: `用户 ${id}` });
+              merged.set(id, { id, name: tt('scene.recipientFallbackName', { id }) });
             }
           });
           return [...merged.values()];
@@ -392,7 +396,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
       void loadRecipients('', settings.userIds);
       void loadDepartments();
     } catch (error) {
-      message.error(`加载通知设置失败：${String(error)}`);
+      message.error(t('runtime.notifyLoadFailed', { error: String(error) }));
     } finally {
       setNotifyLoading(false);
     }
@@ -408,11 +412,11 @@ export default function ScenePage({ onOpenViewer }: Props) {
     const timePattern = /^([01]?\d|2[0-3]):[0-5]\d$/;
     if (start || end) {
       if (!start || !end) {
-        message.error('静默时段需要同时填开始和结束（如 22:00 – 08:00）');
+        message.error(t('scene.quietBothRequired'));
         return;
       }
       if (!timePattern.test(start) || !timePattern.test(end)) {
-        message.error('时间格式应为 HH:mm，例如 22:00');
+        message.error(t('scene.quietFormat'));
         return;
       }
     }
@@ -428,9 +432,9 @@ export default function ScenePage({ onOpenViewer }: Props) {
     setNotifySaving(true);
     try {
       setNotifySettings(await notifyApi.saveSettings(notifyScene.id, body));
-      message.success('通知设置已保存');
+      message.success(t('runtime.notifySaved'));
     } catch (error) {
-      message.error(`保存失败：${String(error)}`);
+      message.error(t('runtime.saveFailed', { error: String(error) }));
     } finally {
       setNotifySaving(false);
     }
@@ -456,7 +460,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
           }),
         );
       } catch (error) {
-        message.error(`加载投递记录失败：${String(error)}`);
+        message.error(tt('runtime.dispatchLoadFailed', { error: String(error) }));
       } finally {
         setDispatchLoading(false);
       }
@@ -499,15 +503,15 @@ export default function ScenePage({ onOpenViewer }: Props) {
     try {
       if (editing) {
         await sceneApi.update(editing.id, body);
-        message.success('场景已更新');
+        message.success(t('runtime.sceneUpdated'));
       } else {
         await sceneApi.create(body);
-        message.success('场景已创建（草稿态）');
+        message.success(t('runtime.sceneCreated'));
       }
       setDrawerOpen(false);
       void load();
     } catch (error) {
-      message.error(`保存失败：${String(error)}`);
+      message.error(t('runtime.saveFailed', { error: String(error) }));
     }
   };
 
@@ -515,7 +519,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
     try {
       if (scene.status === 'published') {
         await sceneApi.disable(scene.id);
-        message.success('场景已停用');
+        message.success(t('runtime.sceneDisabled'));
         void load();
       } else {
         // 发布改走弹窗：支持填发布说明（后端冻结快照）
@@ -523,7 +527,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
         setPublishRemark('');
       }
     } catch (error) {
-      message.error(`操作失败：${String(error)}`);
+      message.error(t('runtime.actionFailed', { error: String(error) }));
     }
   };
 
@@ -532,12 +536,12 @@ export default function ScenePage({ onOpenViewer }: Props) {
     if (!publishTarget) return;
     try {
       await sceneApi.publish(publishTarget.id, { remark: publishRemark.trim() || undefined });
-      message.success(`场景已发布（v${publishTarget.version} 快照已冻结）`);
+      message.success(t('runtime.scenePublished', { version: publishTarget.version }));
       setPublishTarget(null);
       setPublishRemark('');
       void load();
     } catch (error) {
-      message.error(`发布失败：${String(error)}`);
+      message.error(t('runtime.publishFailed', { error: String(error) }));
     }
   };
 
@@ -548,7 +552,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
     try {
       setSnapshots(await snapshotApi.list(scene.id));
     } catch (error) {
-      message.error(`加载快照失败：${String(error)}`);
+      message.error(t('runtime.snapshotLoadFailed', { error: String(error) }));
     }
   };
 
@@ -557,11 +561,11 @@ export default function ScenePage({ onOpenViewer }: Props) {
     if (!snapshotScene) return;
     try {
       await snapshotApi.rollback(snapshotScene.id, snapshot.id);
-      message.success(`已回滚到 v${snapshot.version}（工作副本已重建，版本号已递增）`);
+      message.success(t('runtime.rolledBack', { version: snapshot.version }));
       setSnapshots(await snapshotApi.list(snapshotScene.id));
       void load();
     } catch (error) {
-      message.error(`回滚失败：${String(error)}`);
+      message.error(t('runtime.rollbackFailed', { error: String(error) }));
     }
   };
 
@@ -571,38 +575,38 @@ export default function ScenePage({ onOpenViewer }: Props) {
     try {
       setSnapshotDetail(await snapshotApi.get(snapshotScene.id, snapshot.id));
     } catch (error) {
-      message.error(`加载快照详情失败：${String(error)}`);
+      message.error(t('runtime.snapshotDetailFailed', { error: String(error) }));
     }
   };
 
   const remove = async (scene: SceneVO) => {
     try {
       await sceneApi.remove(scene.id);
-      message.success('场景已删除');
+      message.success(t('runtime.sceneDeleted'));
       void load();
     } catch (error) {
-      message.error(`删除失败：${String(error)}`);
+      message.error(t('runtime.deleteFailed', { error: String(error) }));
     }
   };
 
   const columns: ColumnsType<SceneVO> = [
-    { title: '编码', dataIndex: 'code', width: 160 },
-    { title: '名称', dataIndex: 'name', width: 180 },
-    { title: '描述', dataIndex: 'description', ellipsis: true },
+    { title: t('common.code'), dataIndex: 'code', width: 160 },
+    { title: t('common.name'), dataIndex: 'name', width: 180 },
+    { title: t('common.description'), dataIndex: 'description', ellipsis: true },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (status: SceneVO['status']) => {
-        const tag = STATUS_TAG[status] ?? { label: status, color: 'default' };
-        return <Tag color={tag.color}>{tag.label}</Tag>;
+        const tag = STATUS_TAG[status];
+        return <Tag color={tag?.color ?? 'default'}>{tag ? t(tag.labelKey) : status}</Tag>;
       },
     },
-    { title: '版本', dataIndex: 'version', width: 70 },
-    { title: '实体数', dataIndex: 'entityCount', width: 80 },
+    { title: t('common.version'), dataIndex: 'version', width: 70 },
+    { title: t('scene.entityCount'), dataIndex: 'entityCount', width: 80 },
     {
       // 行级告警角标（6.09）：随分页一次带回，点开抽屉只看本场景
-      title: '告警',
+      title: t('scene.alerts'),
       key: 'alerts',
       width: 110,
       render: (_, scene) => {
@@ -613,28 +617,30 @@ export default function ScenePage({ onOpenViewer }: Props) {
         const critical = scene.criticalAlerts ?? 0;
         const unacked = scene.unackedAlerts ?? 0;
         return (
-          <Tooltip title={`未恢复 ${unresolved}｜严重 ${critical}｜未确认 ${unacked}（点击查看）`}>
+          <Tooltip
+            title={t('scene.alertsTooltip', { unresolved, critical, unacked })}
+          >
             <Tag
               color={critical > 0 ? 'red' : 'orange'}
               style={{ cursor: 'pointer', marginInlineEnd: 0 }}
               onClick={() => openOverview({ id: scene.id, name: scene.name })}
             >
               {unresolved}
-              {critical > 0 ? ` · 严重 ${critical}` : ''}
+              {critical > 0 ? t('scene.alertTagCritical', { critical }) : ''}
             </Tag>
           </Tooltip>
         );
       },
     },
-    { title: '更新时间', dataIndex: 'updateTime', width: 180 },
+    { title: t('common.updateTime'), dataIndex: 'updateTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 370,
       render: (_, scene) => (
         <Space size="small">
           <Button size="small" type="link" onClick={() => onOpenViewer(scene.id)}>
-            查看
+            {t('common.view')}
           </Button>
           <Button
             size="small"
@@ -642,21 +648,21 @@ export default function ScenePage({ onOpenViewer }: Props) {
             disabled={scene.status === 'published'}
             onClick={() => openEdit(scene)}
           >
-            编辑
+            {t('common.edit')}
           </Button>
           <Button size="small" type="link" onClick={() => void toggleStatus(scene)}>
-            {scene.status === 'published' ? '停用' : '发布'}
+            {scene.status === 'published' ? t('scene.disable') : t('scene.publish')}
           </Button>
           <Button size="small" type="link" onClick={() => void openSnapshots(scene)}>
-            快照
+            {t('scene.snapshots')}
           </Button>
           {/* 6.10 M2：通知设置与投递记录（运营配置，已发布场景也可改） */}
           <Button size="small" type="link" onClick={() => void openNotify(scene)}>
-            通知
+            {t('scene.notify')}
           </Button>
-          <Popconfirm title="确认删除该场景？" onConfirm={() => void remove(scene)}>
+          <Popconfirm title={t('scene.deleteConfirm')} onConfirm={() => void remove(scene)}>
             <Button size="small" type="link" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -666,44 +672,44 @@ export default function ScenePage({ onOpenViewer }: Props) {
 
   /** 投递记录列（结果/通道用标签，失败原因直接可读） */
   const dispatchColumns: ColumnsType<TwinAlertDispatchVO> = [
-    { title: '时间', dataIndex: 'createTime', width: 170 },
+    { title: t('common.time'), dataIndex: 'createTime', width: 170 },
     {
-      title: '通道',
+      title: t('common.channel'),
       dataIndex: 'channel',
       width: 90,
       render: (channel: TwinAlertDispatchVO['channel']) => (
         <Tag color={channel === 'INAPP' ? 'blue' : 'geekblue'}>
-          {channel === 'INAPP' ? '站内信' : 'Webhook'}
+          {channel === 'INAPP' ? t('common.inapp') : 'Webhook'}
         </Tag>
       ),
     },
     {
-      title: '结果',
+      title: t('common.result'),
       dataIndex: 'status',
       width: 90,
       render: (status: TwinAlertDispatchVO['status']) => {
         const meta =
           status === 'SUCCESS'
-            ? { color: 'green', label: '成功' }
+            ? { color: 'green', label: t('common.success') }
             : status === 'FAILED'
-              ? { color: 'red', label: '失败' }
-              : { color: 'default', label: '跳过' };
+              ? { color: 'red', label: t('common.failed') }
+              : { color: 'default', label: t('common.skipped') };
         return <Tag color={meta.color}>{meta.label}</Tag>;
       },
     },
     {
-      title: '级别',
+      title: t('common.level'),
       dataIndex: 'level',
       width: 80,
       render: (level: string | null) => {
-        const meta = ALERT_LEVEL_META[level ?? ''] ?? { color: 'default', label: level ?? '-' };
-        return <Tag color={meta.color}>{meta.label}</Tag>;
+        const meta = ALERT_LEVEL_META[level ?? ''];
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : (level ?? '-')}</Tag>;
       },
     },
-    { title: '点位', dataIndex: 'stateKey', width: 140, ellipsis: true },
-    { title: '目标', dataIndex: 'target', ellipsis: true },
+    { title: t('common.stateKey'), dataIndex: 'stateKey', width: 140, ellipsis: true },
+    { title: t('common.target'), dataIndex: 'target', ellipsis: true },
     {
-      title: '失败原因',
+      title: t('common.failureReason'),
       dataIndex: 'errorMsg',
       ellipsis: true,
       render: (text: string | null) => text ?? '—',
@@ -714,20 +720,25 @@ export default function ScenePage({ onOpenViewer }: Props) {
     <div>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="搜索名称/编码"
+          placeholder={t('scene.searchPlaceholder')}
           allowClear
           style={{ width: 260 }}
           onSearch={(keyword) => setQuery((prev) => ({ ...prev, keyword, current: 1 }))}
         />
         <Button type="primary" onClick={openCreate}>
-          新建场景
+          {t('scene.create')}
         </Button>
         {/* 全局告警角标（6.08 M2）：数字来自平台级统计，点开跨场景总览 */}
         <Tooltip
           title={
             summary
-              ? `未恢复 ${summary.unresolved}｜严重 ${summary.critical}｜预警 ${summary.warn}｜未确认 ${summary.unacked}`
-              : '告警统计加载中'
+              ? t('scene.summaryTooltip', {
+                  unresolved: summary.unresolved,
+                  critical: summary.critical,
+                  warn: summary.warn,
+                  unacked: summary.unacked,
+                })
+              : t('scene.summaryLoading')
           }
         >
           <Badge
@@ -737,13 +748,17 @@ export default function ScenePage({ onOpenViewer }: Props) {
             color={summary && summary.critical > 0 ? 'red' : 'orange'}
           >
             <Button danger={!!summary && summary.critical > 0} onClick={() => openOverview()}>
-              全局告警
+              {t('scene.globalAlerts')}
             </Button>
           </Badge>
         </Tooltip>
         {summary && summary.unresolved > 0 && (
           <span className="twin-live-off">
-            严重 {summary.critical} · 预警 {summary.warn} · 未确认 {summary.unacked}
+            {t('scene.summaryLine', {
+              critical: summary.critical,
+              warn: summary.warn,
+              unacked: summary.unacked,
+            })}
           </span>
         )}
       </Space>
@@ -762,15 +777,15 @@ export default function ScenePage({ onOpenViewer }: Props) {
         }}
       />
       <Drawer
-        title={editing ? '编辑场景' : '新建场景'}
+        title={editing ? t('scene.editTitle') : t('scene.createTitle')}
         width={480}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
+            <Button onClick={() => setDrawerOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" onClick={() => void submit()}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -778,31 +793,31 @@ export default function ScenePage({ onOpenViewer }: Props) {
         <Form<SceneFormValues> form={form} layout="vertical">
           <Form.Item
             name="code"
-            label="编码"
+            label={t('common.code')}
             rules={[
-              { required: true, message: '请输入场景编码' },
+              { required: true, message: t('scene.codeRequired') },
               {
                 pattern: /^[a-z][a-z0-9-]{1,63}$/,
-                message: '小写字母开头的字母/数字/中划线，2-64 位',
+                message: t('scene.codePattern'),
               },
             ]}
-            extra={editing ? '编码创建后不可修改' : '租户内唯一，如 plant-demo'}
+            extra={editing ? t('common.codeLocked') : t('scene.codeExtra')}
           >
             <Input disabled={!!editing} placeholder="plant-demo" />
           </Form.Item>
           <Form.Item
             name="name"
-            label="名称"
-            rules={[{ required: true, message: '请输入场景名称' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('scene.nameRequired') }]}
           >
-            <Input placeholder="示范厂区" maxLength={128} />
+            <Input placeholder={t('scene.namePlaceholder')} maxLength={128} />
           </Form.Item>
-          <Form.Item name="description" label="描述">
+          <Form.Item name="description" label={t('common.description')}>
             <Input.TextArea rows={2} maxLength={512} />
           </Form.Item>
           <Form.Item
             name="sceneConfig"
-            label="场景配置 JSON"
+            label={t('scene.configLabel')}
             rules={[
               {
                 validator: (_, value: string | undefined) => {
@@ -811,12 +826,12 @@ export default function ScenePage({ onOpenViewer }: Props) {
                     JSON.parse(value);
                     return Promise.resolve();
                   } catch {
-                    return Promise.reject(new Error('不是合法的 JSON'));
+                    return Promise.reject(new Error(tt('common.notJson')));
                   }
                 },
               },
             ]}
-            extra='背景/光照/雾效等，如 {"backgroundColor":"#1a2b3c"}'
+            extra={t('scene.configExtra')}
           >
             <Input.TextArea rows={4} placeholder='{"backgroundColor":"#1a2b3c"}' />
           </Form.Item>
@@ -826,62 +841,75 @@ export default function ScenePage({ onOpenViewer }: Props) {
       <Modal
         title={
           publishTarget
-            ? `发布场景：${publishTarget.name}（v${publishTarget.version}）`
-            : '发布场景'
+            ? t('scene.publishTitleFor', {
+                name: publishTarget.name,
+                version: publishTarget.version,
+              })
+            : t('scene.publishTitle')
         }
         open={!!publishTarget}
         onOk={() => void confirmPublish()}
-        okText="发布"
+        okText={t('scene.publish')}
         onCancel={() => setPublishTarget(null)}
         destroyOnHidden
       >
         <Input.TextArea
           rows={3}
           maxLength={256}
-          placeholder="发布说明（可空），如：首次发布 / 调整锅炉绑定阈值"
+          placeholder={t('scene.publishRemarkPlaceholder')}
           value={publishRemark}
           onChange={(event) => setPublishRemark(event.target.value)}
         />
         <p style={{ marginTop: 8, color: '#999', marginBottom: 0 }}>
-          发布后场景禁止修改（需先停用）；当前实体/绑定/标注整包冻结为版本快照，可在「快照」中回滚。
+          {t('scene.publishNotice')}
         </p>
       </Modal>
       {/* 快照抽屉（M3） */}
       <Drawer
-        title={snapshotScene ? `发布快照：${snapshotScene.name}` : '发布快照'}
+        title={
+          snapshotScene
+            ? t('scene.snapshotsTitleFor', { name: snapshotScene.name })
+            : t('scene.snapshotsTitle')
+        }
         width={560}
         open={!!snapshotScene}
         onClose={() => setSnapshotScene(null)}
       >
-        {snapshots.length === 0 && <div style={{ color: '#999' }}>暂无快照（发布一次即生成）</div>}
+        {snapshots.length === 0 && (
+          <div style={{ color: '#999' }}>{t('scene.snapshotsEmpty')}</div>
+        )}
         {snapshots.map((snapshot) => (
           <div key={snapshot.id} className="twin-live-item" style={{ marginBottom: 8 }}>
             <Tag color="blue">v{snapshot.version}</Tag>
-            <span className="twin-live-code">{snapshot.remark || '（无说明）'}</span>
+            <span className="twin-live-code">{snapshot.remark || t('scene.remarkEmpty')}</span>
             <span className="twin-live-value">{snapshot.publishTime ?? ''}</span>
             <Space size="small" style={{ float: 'right' }}>
               <Button size="small" type="link" onClick={() => void showSnapshotDetail(snapshot)}>
-                查看
+                {t('common.view')}
               </Button>
               <Popconfirm
-                title={`回滚到 v${snapshot.version}？`}
-                description="当前实体/绑定/标注将被快照内容整包替换"
+                title={t('scene.rollbackConfirm', { version: snapshot.version })}
+                description={t('scene.rollbackDescription')}
                 onConfirm={() => void rollback(snapshot)}
               >
                 <Button size="small" type="link" disabled={snapshotScene?.status === 'published'}>
-                  回滚
+                  {t('scene.rollback')}
                 </Button>
               </Popconfirm>
             </Space>
           </div>
         ))}
         {snapshotScene?.status === 'published' && (
-          <p style={{ color: '#faad14' }}>场景已发布，回滚前请先停用。</p>
+          <p style={{ color: '#faad14' }}>{t('scene.publishedHint')}</p>
         )}
       </Drawer>
       {/* 快照整包 JSON 预览 */}
       <Modal
-        title={snapshotDetail ? `快照 v${snapshotDetail.version} 整包 JSON` : '快照详情'}
+        title={
+          snapshotDetail
+            ? t('scene.snapshotDetailTitleFor', { version: snapshotDetail.version })
+            : t('scene.snapshotDetailTitle')
+        }
         open={!!snapshotDetail}
         footer={null}
         onCancel={() => setSnapshotDetail(null)}
@@ -907,7 +935,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
       <Drawer
         title={
           <Space>
-            <span>全局告警（未恢复）</span>
+            <span>{t('scene.overviewTitle')}</span>
             {summary && (
               <Tag color={summary.critical > 0 ? 'red' : 'orange'}>{summary.unresolved}</Tag>
             )}
@@ -924,22 +952,28 @@ export default function ScenePage({ onOpenViewer }: Props) {
               void loadSummary(false);
             }}
           >
-            刷新
+            {t('common.refresh')}
           </Button>
         }
       >
         <Space size={16} style={{ marginBottom: 12 }} wrap>
           <span>
-            未恢复 <strong>{summary?.unresolved ?? 0}</strong>
+            {t('scene.unresolved')} <strong>{summary?.unresolved ?? 0}</strong>
           </span>
-          <span style={{ color: '#e74c3c' }}>严重 {summary?.critical ?? 0}</span>
-          <span style={{ color: '#fa8c16' }}>预警 {summary?.warn ?? 0}</span>
-          <span>未确认 {summary?.unacked ?? 0}</span>
+          <span style={{ color: '#e74c3c' }}>
+            {t('common.critical')} {summary?.critical ?? 0}
+          </span>
+          <span style={{ color: '#fa8c16' }}>
+            {t('common.warn')} {summary?.warn ?? 0}
+          </span>
+          <span>
+            {t('scene.unacked')} {summary?.unacked ?? 0}
+          </span>
         </Space>
         {overviewScene && (
           <div style={{ marginBottom: 8 }}>
             <Tag color="geekblue" closable onClose={() => setOverviewScene(null)}>
-              仅看：{overviewScene.name}
+              {t('scene.onlyScene', { name: overviewScene.name })}
             </Tag>
           </div>
         )}
@@ -950,9 +984,9 @@ export default function ScenePage({ onOpenViewer }: Props) {
             optionType="button"
             buttonStyle="solid"
             options={[
-              { label: '全部', value: 'all' },
-              { label: '严重', value: 'critical' },
-              { label: '预警', value: 'warn' },
+              { label: t('common.all'), value: 'all' },
+              { label: t('common.critical'), value: 'critical' },
+              { label: t('common.warn'), value: 'warn' },
             ]}
             onChange={(event) =>
               setOverviewLevel(event.target.value as 'all' | 'critical' | 'warn')
@@ -962,14 +996,14 @@ export default function ScenePage({ onOpenViewer }: Props) {
             checked={overviewUnackedOnly}
             onChange={(event) => setOverviewUnackedOnly(event.target.checked)}
           >
-            仅未确认
+            {t('scene.unackedOnly')}
           </Checkbox>
         </Space>
         <List
           size="small"
           loading={overviewLoading}
           dataSource={overviewView}
-          locale={{ emptyText: '暂无未恢复告警' }}
+          locale={{ emptyText: t('scene.overviewEmpty') }}
           renderItem={(item) => {
             const meta = ALERT_LEVEL_META[item.level] ?? ALERT_LEVEL_META.normal;
             return (
@@ -984,7 +1018,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
                           type="link"
                           onClick={() => void ackInOverview(item)}
                         >
-                          确认
+                          {t('common.confirm')}
                         </Button>,
                       ]),
                   ...(item.sceneId
@@ -1001,7 +1035,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
                             }
                           }}
                         >
-                          查看
+                          {t('common.view')}
                         </Button>,
                       ]
                     : []),
@@ -1009,23 +1043,29 @@ export default function ScenePage({ onOpenViewer }: Props) {
               >
                 <div style={{ width: '100%' }}>
                   <Space wrap size={4}>
-                    <Tag color={meta.color}>{meta.label}</Tag>
-                    {item.acked && <Tag color="blue">已确认</Tag>}
-                    <Tag color="geekblue">{item.sceneName ?? item.sceneCode ?? '未知场景'}</Tag>
+                    <Tag color={meta.color}>{t(meta.labelKey)}</Tag>
+                    {item.acked && <Tag color="blue">{t('common.acked')}</Tag>}
+                    <Tag color="geekblue">
+                      {item.sceneName ?? item.sceneCode ?? t('common.unknownScene')}
+                    </Tag>
                     <span style={{ fontWeight: 600 }}>
                       {item.entityCode ?? item.entityId ?? '-'}
                     </span>
                     <span>.{item.stateKey}</span>
                     <span>= {item.value ?? '-'}</span>
                     {item.thresholds?.length ? (
-                      <span className="twin-live-off">阈值 [{item.thresholds.join(', ')}]</span>
+                      <span className="twin-live-off">
+                        {t('common.thresholdsShort')} [{item.thresholds.join(', ')}]
+                      </span>
                     ) : null}
                   </Space>
                   <div className="twin-live-off">
                     {item.createTime ?? '-'}
                     {item.acked
-                      ? ` · 确认于 ${item.ackTime ?? '-'}${item.ackBy ? `（用户 ${item.ackBy}）` : ''}`
-                      : ' · 待确认'}
+                      ? item.ackBy
+                        ? ` · ${t('scene.ackTime', { time: item.ackTime ?? '-', user: item.ackBy })}`
+                        : ` · ${t('scene.ackTimeNoUser', { time: item.ackTime ?? '-' })}`
+                      : ` · ${t('scene.awaitingAck')}`}
                   </div>
                 </div>
               </List.Item>
@@ -1034,28 +1074,29 @@ export default function ScenePage({ onOpenViewer }: Props) {
         />
         {overviewRows.length >= OVERVIEW_LIMIT && (
           <p style={{ color: '#faad14', marginTop: 12, marginBottom: 0 }}>
-            仅展示最近 {OVERVIEW_LIMIT} 条未恢复告警，剩余请进对应场景查看。
+            {t('scene.overviewLimited', { limit: OVERVIEW_LIMIT })}
           </p>
         )}
         {overviewSceneMissing > 0 && (
           <p style={{ color: '#faad14', marginTop: 12, marginBottom: 0 }}>
-            该场景还有 {overviewSceneMissing}{' '}
-            条未恢复告警不在本次加载范围内，请在查看器告警中心查看。
+            {t('scene.overviewMissing', { count: overviewSceneMissing })}
           </p>
         )}
       </Drawer>
 
       {/* 6.10 M2：场景级通知设置（通道开关 / 门槛 / 接收人） */}
       <Drawer
-        title={notifyScene ? `通知设置 · ${notifyScene.name}` : '通知设置'}
+        title={
+          notifyScene ? t('scene.notifyTitleFor', { name: notifyScene.name }) : t('scene.notifyTitle')
+        }
         width={460}
         open={!!notifyScene}
         onClose={() => setNotifyScene(null)}
         extra={
           <Space>
-            <Button onClick={openDispatches}>投递记录</Button>
+            <Button onClick={openDispatches}>{t('scene.dispatches')}</Button>
             <Button type="primary" loading={notifySaving} onClick={() => void saveNotify()}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -1065,53 +1106,73 @@ export default function ScenePage({ onOpenViewer }: Props) {
         ) : (
           <Space direction="vertical" size="large" style={{ width: '100%' }}>
             <div className="twin-live-off">
-              全局口径：Webhook {notifySettings.globalWebhookReady ? '已配置' : '未配置'}｜站内信{' '}
-              {notifySettings.globalInappEnabled ? '已开启' : '未开启'}｜最低级别{' '}
-              {notifySettings.globalMinLevel === 'critical' ? '仅严重' : '预警及以上'}｜恢复通知{' '}
-              {notifySettings.globalRecoveryEnabled ? '已开启' : '已关闭'}｜静默{' '}
-              {notifySettings.globalQuietStart && notifySettings.globalQuietEnd
-                ? `${notifySettings.globalQuietStart}–${notifySettings.globalQuietEnd}`
-                : '未启用'}
+              {t('scene.globalScope', {
+                webhook: notifySettings.globalWebhookReady
+                  ? t('scene.scopeConfigured')
+                  : t('scene.scopeNotConfigured'),
+                inapp: notifySettings.globalInappEnabled
+                  ? t('scene.scopeOn')
+                  : t('scene.scopeOff'),
+                minLevel:
+                  notifySettings.globalMinLevel === 'critical'
+                    ? t('scene.scopeCriticalOnly')
+                    : t('scene.scopeWarnAndAbove'),
+                recovery: notifySettings.globalRecoveryEnabled
+                  ? t('scene.scopeOn')
+                  : t('scene.scopeClosed'),
+                quiet:
+                  notifySettings.globalQuietStart && notifySettings.globalQuietEnd
+                    ? `${notifySettings.globalQuietStart}–${notifySettings.globalQuietEnd}`
+                    : t('scene.scopeQuietDisabled'),
+              })}
               <br />
-              场景只能收紧（关通道 / 抬高门槛 / 加静默），全局未开启时这里设了什么都不会外发。
+              {t('scene.scopeHint')}
             </div>
             <div>
-              <div style={{ marginBottom: 8 }}>本场景关闭 Webhook</div>
+              <div style={{ marginBottom: 8 }}>{t('scene.webhookOffLabel')}</div>
               <Space>
                 <Switch checked={webhookOff} onChange={setWebhookOff} />
                 <Tag color={notifySettings.effectiveWebhookEnabled ? 'green' : 'default'}>
-                  {notifySettings.effectiveWebhookEnabled ? '当前会外发' : '当前不外发'}
+                  {notifySettings.effectiveWebhookEnabled
+                    ? t('scene.willSend')
+                    : t('scene.willNotSend')}
                 </Tag>
               </Space>
             </div>
             <div>
-              <div style={{ marginBottom: 8 }}>本场景关闭站内信</div>
+              <div style={{ marginBottom: 8 }}>{t('scene.inappOffLabel')}</div>
               <Space>
                 <Switch checked={inappOff} onChange={setInappOff} />
                 <Tag color={notifySettings.effectiveInappEnabled ? 'green' : 'default'}>
-                  {notifySettings.effectiveInappEnabled ? '当前会外发' : '当前不外发'}
+                  {notifySettings.effectiveInappEnabled
+                    ? t('scene.willSend')
+                    : t('scene.willNotSend')}
                 </Tag>
               </Space>
             </div>
             <div>
-              <div style={{ marginBottom: 8 }}>最低外发级别</div>
+              <div style={{ marginBottom: 8 }}>{t('scene.minLevelLabel')}</div>
               <Radio.Group
                 value={minLevelOverride}
                 onChange={(event) => setMinLevelOverride(event.target.value)}
               >
-                <Radio value="follow">跟随全局</Radio>
-                <Radio value="critical">仅严重</Radio>
+                <Radio value="follow">{t('scene.followGlobal')}</Radio>
+                <Radio value="critical">{t('scene.scopeCriticalOnly')}</Radio>
               </Radio.Group>
               <div className="twin-live-off" style={{ marginTop: 4 }}>
-                实际生效：
-                {notifySettings.effectiveMinLevel === 'critical' ? '仅严重' : '预警及以上'}
+                {t('scene.effective', {
+                  value:
+                    notifySettings.effectiveMinLevel === 'critical'
+                      ? t('scene.scopeCriticalOnly')
+                      : t('scene.scopeWarnAndAbove'),
+                })}
               </div>
             </div>
             <div>
-              <div style={{ marginBottom: 8 }}>接收人</div>
+              <div style={{ marginBottom: 8 }}>{t('scene.recipients')}</div>
               <TreeSelect
                 style={{ width: '100%', marginBottom: 8 }}
-                placeholder="先选部门缩小范围（可空 = 全公司）"
+                placeholder={t('scene.deptPlaceholder')}
                 value={recipientDeptId}
                 onChange={changeRecipientDept}
                 treeData={toDeptTreeData(deptTree)}
@@ -1124,7 +1185,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
               <Select
                 mode="multiple"
                 style={{ width: '100%' }}
-                placeholder="搜索姓名 / 账号，留空则发给场景创建人"
+                placeholder={t('scene.recipientPlaceholder')}
                 value={recipientIds}
                 loading={recipientLoading}
                 showSearch
@@ -1133,32 +1194,34 @@ export default function ScenePage({ onOpenViewer }: Props) {
                 onChange={(value: string[]) => setRecipientIds(value)}
                 options={recipientOptions.map((item) => ({
                   value: item.id,
-                  label: item.deptName ? `${item.name}（${item.deptName}）` : item.name,
+                  label: item.deptName
+                    ? t('scene.recipientOption', { name: item.name, dept: item.deptName })
+                    : item.name,
                 }))}
               />
               <div className="twin-live-off" style={{ marginTop: 4 }}>
                 {notifySettings.fallbackToCreator
-                  ? '当前：回退场景创建人'
-                  : `当前：${notifySettings.userIds.length} 人`}
-                {recipientTotal > 0
-                  ? ` · 匹配 ${recipientTotal} 人，列表仅取前 20 条（继续输入关键字收窄）`
-                  : ''}
+                  ? t('scene.fallbackCreator')
+                  : t('scene.recipientCount', { count: notifySettings.userIds.length })}
+                {recipientTotal > 0 ? t('scene.recipientMatched', { total: recipientTotal }) : ''}
               </div>
             </div>
             <div>
-              <div style={{ marginBottom: 8 }}>本场景关闭恢复通知</div>
+              <div style={{ marginBottom: 8 }}>{t('scene.recoveryOffLabel')}</div>
               <Space>
                 <Switch checked={recoveryOff} onChange={setRecoveryOff} />
                 <Tag color={notifySettings.effectiveRecoveryEnabled ? 'green' : 'default'}>
-                  {notifySettings.effectiveRecoveryEnabled ? '恢复会通知' : '恢复不通知'}
+                  {notifySettings.effectiveRecoveryEnabled
+                    ? t('scene.recoveryOn')
+                    : t('scene.recoveryMuted')}
                 </Tag>
               </Space>
               <div className="twin-live-off" style={{ marginTop: 4 }}>
-                只有当初真的通知过的告警才回「已恢复」，不会凭空打扰。
+                {t('scene.recoveryHint')}
               </div>
             </div>
             <div>
-              <div style={{ marginBottom: 8 }}>本场景静默时段（叠加在全局之上）</div>
+              <div style={{ marginBottom: 8 }}>{t('scene.quietLabel')}</div>
               <Space>
                 <Input
                   value={quietStart}
@@ -1167,7 +1230,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
                   style={{ width: 110 }}
                   allowClear
                 />
-                <span>至</span>
+                <span>{t('scene.quietTo')}</span>
                 <Input
                   value={quietEnd}
                   onChange={(event) => setQuietEnd(event.target.value)}
@@ -1175,13 +1238,14 @@ export default function ScenePage({ onOpenViewer }: Props) {
                   style={{ width: 110 }}
                   allowClear
                 />
-                {notifySettings.quietNow && <Tag color="blue">此刻静默中</Tag>}
+                {notifySettings.quietNow && <Tag color="blue">{t('scene.quietNow')}</Tag>}
               </Space>
               <div className="twin-live-off" style={{ marginTop: 4 }}>
-                可跨零点；静默期只拦预警，
-                {notifySettings.quietCriticalBypass
-                  ? '严重告警照常外发。'
-                  : '严重告警也会被拦（全局已关穿透）。'}
+                {t('scene.quietHint', {
+                  tail: notifySettings.quietCriticalBypass
+                    ? t('scene.quietCriticalBypass')
+                    : t('scene.quietBlocksCritical'),
+                })}
               </div>
             </div>
           </Space>
@@ -1190,7 +1254,11 @@ export default function ScenePage({ onOpenViewer }: Props) {
 
       {/* 6.10 M2：投递记录（twin_alert_dispatch 场景维度） */}
       <Modal
-        title={notifyScene ? `投递记录 · ${notifyScene.name}` : '投递记录'}
+        title={
+          notifyScene
+            ? t('scene.dispatchTitleFor', { name: notifyScene.name })
+            : t('scene.dispatchTitle')
+        }
         open={dispatchOpen}
         width={920}
         footer={null}
@@ -1205,14 +1273,14 @@ export default function ScenePage({ onOpenViewer }: Props) {
               void loadDispatches(value);
             }}
             options={[
-              { value: 'all', label: '全部结果' },
-              { value: 'SUCCESS', label: '成功' },
-              { value: 'FAILED', label: '失败' },
-              { value: 'SKIPPED', label: '跳过' },
+              { value: 'all', label: t('common.allResults') },
+              { value: 'SUCCESS', label: t('common.success') },
+              { value: 'FAILED', label: t('common.failed') },
+              { value: 'SKIPPED', label: t('common.skipped') },
             ]}
           />
-          <Button onClick={() => void loadDispatches(dispatchStatus)}>刷新</Button>
-          <span className="twin-live-off">最多展示最近 100 条</span>
+          <Button onClick={() => void loadDispatches(dispatchStatus)}>{t('common.refresh')}</Button>
+          <span className="twin-live-off">{t('scene.dispatchLimit')}</span>
         </Space>
         <Table<TwinAlertDispatchVO>
           rowKey="id"

@@ -40,6 +40,9 @@ import {
 import type { DataNode } from 'antd/es/tree';
 import { WhaleSceneManager, loadGltf } from '@bluewhale/whale-common-three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 import {
   Box3,
   BoxGeometry,
@@ -202,18 +205,18 @@ const MARKER_COLORS: Record<MarkerVO['markerType'], string> = {
   alarm: '#e74c3c',
 };
 
-/** 标注类型缺省文案 */
-const MARKER_LABELS: Record<MarkerVO['markerType'], string> = {
-  label: '标签',
-  hotspot: '热点',
-  alarm: '告警',
+/** 标注类型缺省文案（只存词条键，渲染时现翻） */
+const MARKER_LABELS: Record<MarkerVO['markerType'], MessageKey> = {
+  label: 'viewer.markerTypeLabel',
+  hotspot: 'viewer.markerTypeHotspot',
+  alarm: 'viewer.markerTypeAlarm',
 };
 
 /** 告警级别 → 展示文案与配色（与实时变色口径一致：橙预警 / 红严重） */
-const ALERT_LEVEL_META: Record<string, { color: string; label: string }> = {
-  critical: { color: 'red', label: '严重' },
-  warn: { color: 'orange', label: '预警' },
-  normal: { color: 'green', label: '恢复' },
+const ALERT_LEVEL_META: Record<string, { color: string; labelKey: MessageKey }> = {
+  critical: { color: 'red', labelKey: 'common.critical' },
+  warn: { color: 'orange', labelKey: 'common.warn' },
+  normal: { color: 'green', labelKey: 'common.normal' },
 };
 
 /** SSE alert 帧条目 → 告警视图（实时插入列表用，resolved 恒 false） */
@@ -285,7 +288,7 @@ function buildMarkerSprite(marker: MarkerVO): Sprite {
   const ctx = canvas.getContext('2d');
   const color = MARKER_COLORS[marker.markerType] ?? MARKER_COLORS.label;
   if (ctx) {
-    const text = (marker.content ?? MARKER_LABELS[marker.markerType] ?? '标注').slice(0, 12);
+    const text = (marker.content ?? tt(MARKER_LABELS[marker.markerType])).slice(0, 12);
     traceRoundRect(ctx, 10, 18, 236, 60, 14);
     ctx.fillStyle = 'rgba(12, 22, 32, 0.85)';
     ctx.fill();
@@ -332,7 +335,7 @@ interface EntityNode extends DataNode {
 function toTreeNodes(list: EntityVO[]): EntityNode[] {
   return list.map((entity) => ({
     key: entity.id,
-    title: `${entity.name}（${entity.entityCode}）`,
+    title: tt('viewer.entityTreeTitle', { name: entity.name, code: entity.entityCode }),
     entity,
     children: toTreeNodes(entity.children ?? []),
   }));
@@ -382,6 +385,7 @@ interface MarkerFormValues {
 }
 
 export default function ViewerPage({ initialSceneId }: { initialSceneId: string | null }) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const managerRef = useRef<WhaleSceneManager | null>(null);
@@ -438,7 +442,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     sceneApi
       .page({ current: 1, size: 100 })
       .then((page) => setScenes(page.records ?? []))
-      .catch((error) => message.error(`加载场景列表失败：${String(error)}`));
+      .catch((error) => message.error(tt('runtime.sceneListFailed', { error: String(error) })));
     fetchIotDevices().then(setDevices);
   }, [message]);
 
@@ -449,7 +453,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         const data = await entityApi.tree(id);
         setTree(toTreeNodes(data ?? []));
       } catch (error) {
-        message.error(`加载实体树失败：${String(error)}`);
+        message.error(tt('runtime.entityTreeFailed', { error: String(error) }));
       }
     },
     [message],
@@ -493,7 +497,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         if (!entityRoot) return;
         const entityHits = raycaster.intersectObjects(entityRoot.children, true);
         if (entityHits.length === 0) {
-          message.info('未命中模型表面，请点击实体网格（Esc 退出拾取）');
+          message.info(tt('runtime.pickMiss'));
           return;
         }
         const hit = entityHits[0];
@@ -511,7 +515,11 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           ...(entityId ? { entityId } : {}),
         });
         setPicking(false);
-        message.success(`已拾取坐标 ${json}${entityId ? '，挂靠实体已带出' : ''}`);
+        message.success(
+          entityId
+            ? tt('runtime.pickedWithEntity', { json })
+            : tt('runtime.picked', { json }),
+        );
         return;
       }
       if (markersRoot.children.length === 0) return;
@@ -554,7 +562,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     const dom = managerRef.current?.getRenderer().domElement;
     if (dom) dom.style.cursor = picking ? 'crosshair' : '';
     if (picking) {
-      message.info('拾取模式：点击模型表面获取坐标，Esc 退出');
+      message.info(tt('runtime.pickingHint'));
     }
   }, [picking, message]);
 
@@ -649,7 +657,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           controlsRef.current?.update();
         }
       } catch (error) {
-        message.error(`装配 3D 场景失败：${String(error)}`);
+        message.error(tt('runtime.sceneBuildFailed', { error: String(error) }));
       } finally {
         setLoadingModel(false);
       }
@@ -662,7 +670,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       try {
         setBindings(await bindingApi.list(id));
       } catch (error) {
-        message.error(`加载绑定失败：${String(error)}`);
+        message.error(tt('runtime.bindingLoadFailed', { error: String(error) }));
       }
     },
     [message],
@@ -673,7 +681,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       try {
         setMarkers(await markerApi.list(id));
       } catch (error) {
-        message.error(`加载标注失败：${String(error)}`);
+        message.error(tt('runtime.markerLoadFailed', { error: String(error) }));
       }
     },
     [message],
@@ -746,7 +754,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         setAlerts(data);
         if (mode === 'unresolved') setUnresolvedCount(data.length);
       } catch (error) {
-        message.error(`加载告警失败：${String(error)}`);
+        message.error(tt('runtime.alertLoadFailed', { error: String(error) }));
       }
     },
     [sceneId, message],
@@ -762,10 +770,10 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     if (!sceneId) return;
     try {
       await alertApi.ack(sceneId, item.id);
-      message.success('告警已确认');
+      message.success(tt('runtime.alertAcked'));
       void loadAlerts(alertFilter);
     } catch (error) {
-      message.error(`确认失败：${String(error)}`);
+      message.error(tt('runtime.ackFailed', { error: String(error) }));
     }
   };
 
@@ -775,11 +783,23 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       try {
         const parsed = JSON.parse(data) as { items?: BindingAlertVO[] };
         for (const item of parsed.items ?? []) {
-          const target = item.entityCode ?? '实体';
+          const target = item.entityCode ?? tt('common.entityFallback');
           if (item.level === 'critical') {
-            message.error(`【严重告警】${target}.${item.stateKey} = ${String(item.value)}`);
+            message.error(
+              tt('runtime.alertFrameCritical', {
+                target,
+                key: item.stateKey,
+                value: String(item.value),
+              }),
+            );
           } else if (item.level === 'warn') {
-            message.warning(`【预警】${target}.${item.stateKey} = ${String(item.value)}`);
+            message.warning(
+              tt('runtime.alertFrameWarn', {
+                target,
+                key: item.stateKey,
+                value: String(item.value),
+              }),
+            );
           }
           if (item.level !== 'normal') {
             setUnresolvedCount((count) => count + 1);
@@ -821,7 +841,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       );
     } catch (error) {
       if (!controller.signal.aborted) {
-        message.error(error instanceof Error ? error.message : '实时订阅失败');
+        message.error(error instanceof Error ? error.message : tt('runtime.streamFailed'));
       }
     } finally {
       if (streamAbortRef.current === controller) {
@@ -887,16 +907,16 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     try {
       if (selected) {
         await entityApi.update(sceneId, selected.id, body);
-        message.success('实体已更新');
+        message.success(tt('runtime.entityUpdated'));
       } else {
         await entityApi.create(sceneId, body);
-        message.success('实体已创建');
+        message.success(tt('runtime.entityCreated'));
       }
       setDrawerOpen(false);
       void loadTree(sceneId);
       void buildSceneObjects(sceneId);
     } catch (error) {
-      message.error(`保存失败：${String(error)}`);
+      message.error(tt('runtime.saveFailed', { error: String(error) }));
     }
   };
 
@@ -904,12 +924,12 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     if (!sceneId) return;
     try {
       await entityApi.remove(sceneId, entity.id);
-      message.success('实体已删除');
+      message.success(tt('runtime.entityDeleted'));
       setSelected(null);
       void loadTree(sceneId);
       void buildSceneObjects(sceneId);
     } catch (error) {
-      message.error(`删除失败：${String(error)}`);
+      message.error(tt('runtime.deleteFailed', { error: String(error) }));
     }
   };
 
@@ -948,7 +968,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     const values = await bindingForm.validateFields();
     const bindKey = values.sourceType === 'iot_device' ? values.deviceId : values.apiPath;
     if (!bindKey) {
-      message.error(values.sourceType === 'iot_device' ? '请选择设备' : '请填写接口路径');
+      message.error(values.sourceType === 'iot_device' ? tt('runtime.deviceRequired') : tt('runtime.apiPathRequired'));
       return;
     }
     const body: BindingSaveRequest = {
@@ -962,15 +982,15 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     try {
       if (editingBinding) {
         await bindingApi.update(sceneId, editingBinding.id, body);
-        message.success('绑定已更新');
+        message.success(tt('runtime.bindingUpdated'));
       } else {
         await bindingApi.create(sceneId, body);
-        message.success('绑定已创建');
+        message.success(tt('runtime.bindingCreated'));
       }
       setBindingDrawerOpen(false);
       void loadBindings(sceneId);
     } catch (error) {
-      message.error(`保存绑定失败：${String(error)}`);
+      message.error(tt('runtime.bindingSaveFailed', { error: String(error) }));
     }
   };
 
@@ -978,10 +998,10 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     if (!sceneId) return;
     try {
       await bindingApi.remove(sceneId, binding.id);
-      message.success('绑定已删除');
+      message.success(tt('runtime.bindingDeleted'));
       void loadBindings(sceneId);
     } catch (error) {
-      message.error(`删除绑定失败：${String(error)}`);
+      message.error(tt('runtime.bindingDeleteFailed', { error: String(error) }));
     }
   };
 
@@ -1026,7 +1046,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               setInsightMeta(JSON.parse(data) as InsightDoneMeta);
             } else if (event === 'error') {
               const payload = JSON.parse(data) as { message?: string };
-              message.error(payload.message || 'AI 解读失败，请稍后重试');
+              message.error(payload.message || tt('runtime.insightFailed'));
             }
           } catch {
             // 半包/脏帧忽略
@@ -1036,7 +1056,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       );
     } catch (error) {
       if (!controller.signal.aborted) {
-        message.error(`AI 解读失败：${String(error)}`);
+        message.error(tt('runtime.insightFailedWith', { error: String(error) }));
       }
     } finally {
       setInsightStreaming(false);
@@ -1076,15 +1096,15 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     try {
       if (editingMarker) {
         await markerApi.update(sceneId, editingMarker.id, body);
-        message.success('标注已更新');
+        message.success(tt('runtime.markerUpdated'));
       } else {
         await markerApi.create(sceneId, body);
-        message.success('标注已创建');
+        message.success(tt('runtime.markerCreated'));
       }
       setMarkerDrawerOpen(false);
       void loadMarkers(sceneId);
     } catch (error) {
-      message.error(`保存标注失败：${String(error)}`);
+      message.error(tt('runtime.markerSaveFailed', { error: String(error) }));
     }
   };
 
@@ -1092,10 +1112,10 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     if (!sceneId) return;
     try {
       await markerApi.remove(sceneId, marker.id);
-      message.success('标注已删除');
+      message.success(tt('runtime.markerDeleted'));
       void loadMarkers(sceneId);
     } catch (error) {
-      message.error(`删除标注失败：${String(error)}`);
+      message.error(tt('runtime.markerDeleteFailed', { error: String(error) }));
     }
   };
 
@@ -1107,12 +1127,12 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       <div className="twin-viewer-tree">
         <Space direction="vertical" style={{ width: '100%' }} size="small">
           <Select
-            placeholder="选择场景"
+            placeholder={t('viewer.scenePlaceholder')}
             style={{ width: '100%' }}
             value={sceneId ?? undefined}
             options={scenes.map((scene) => ({
               value: scene.id,
-              label: `${scene.name}（${scene.code}）`,
+              label: t('viewer.sceneOption', { name: scene.name, code: scene.code }),
             }))}
             onChange={(value) => setSceneId(value)}
           />
@@ -1123,32 +1143,34 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               disabled={!sceneId}
               onClick={() => openCreate(null)}
             >
-              新建根实体
+              {t('viewer.createRoot')}
             </Button>
             <Button
               size="small"
               disabled={!selected}
               onClick={() => selected && openEdit(selected)}
             >
-              编辑选中
+              {t('viewer.editSelected')}
             </Button>
             <Button size="small" disabled={!sceneId} onClick={openBindingCreate}>
-              数据绑定
+              {t('viewer.binding')}
             </Button>
             <Button size="small" disabled={!sceneId} onClick={openMarkerCreate}>
-              标注热点
+              {t('viewer.marker')}
             </Button>
             <Badge count={unresolvedCount} size="small">
               <Button size="small" disabled={!sceneId} onClick={openAlertDrawer}>
-                告警中心
+                {t('viewer.alertCenter')}
               </Button>
             </Badge>
             <Button size="small" disabled={!sceneId} onClick={openInsight}>
-              AI 解读{selected ? `：${selected.name}` : '（整场景）'}
+              {selected
+                ? t('viewer.insightWithEntity', { name: selected.name })
+                : t('viewer.insightScene')}
             </Button>
             {streaming ? (
               <Button size="small" danger onClick={stopStream}>
-                停止实时
+                {t('viewer.stopLive')}
               </Button>
             ) : (
               <Button
@@ -1158,18 +1180,25 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
                 disabled={!sceneId}
                 onClick={() => void startStream()}
               >
-                订阅实时
+                {t('viewer.subscribeLive')}
               </Button>
             )}
           </Space>
           <Badge
             status={streaming ? 'processing' : 'default'}
-            text={streaming ? `实时联动中（${bindings.length} 条绑定）` : '未订阅'}
+            text={
+              streaming
+                ? t('viewer.liveStatus', { count: bindings.length })
+                : t('viewer.notSubscribed')
+            }
           />
           {selected && (
-            <Popconfirm title="确认删除选中实体？" onConfirm={() => void removeEntity(selected)}>
+            <Popconfirm
+              title={t('viewer.deleteSelectedConfirm')}
+              onConfirm={() => void removeEntity(selected)}
+            >
               <Button size="small" danger>
-                删除选中
+                {t('viewer.deleteSelected')}
               </Button>
             </Popconfirm>
           )}
@@ -1190,17 +1219,21 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       <div className="twin-viewer-canvas">
         <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
         <div className="twin-viewer-hint">
-          {loadingModel ? '模型加载中…' : '左键旋转 · 滚轮缩放 · 右键平移'}
+          {loadingModel ? t('viewer.loadingModel') : t('viewer.canvasHint')}
         </div>
         {streaming && (
           <div className="twin-live-panel">
-            <h4>实时状态</h4>
-            {liveItems.length === 0 && <div className="twin-live-off">等待数据…</div>}
+            <h4>{t('viewer.livePanelTitle')}</h4>
+            {liveItems.length === 0 && (
+              <div className="twin-live-off">{t('viewer.waitingData')}</div>
+            )}
             {liveItems.map((item) => (
               <div key={item.bindingId} className="twin-live-item">
                 <Badge status={item.online ? 'success' : 'error'} />
                 <span className="twin-live-code">{item.entityCode}</span>
-                {!item.online && <span className="twin-live-off">设备离线</span>}
+                {!item.online && (
+                  <span className="twin-live-off">{t('viewer.deviceOffline')}</span>
+                )}
                 {Object.entries(item.values).map(([key, value]) => (
                   <span key={key} className="twin-live-value">
                     {key}={String(value)}{' '}
@@ -1213,15 +1246,15 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       </div>
       {/* 实体编辑抽屉 */}
       <Drawer
-        title={selected ? '编辑实体' : '新建实体'}
+        title={selected ? t('viewer.editEntity') : t('viewer.createEntity')}
         width={440}
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setDrawerOpen(false)}>取消</Button>
+            <Button onClick={() => setDrawerOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" onClick={() => void submit()}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -1229,29 +1262,29 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         <Form<EntityFormValues> form={form} layout="vertical">
           <Form.Item
             name="entityCode"
-            label="编码"
+            label={t('common.code')}
             rules={[
-              { required: true, message: '请输入实体编码' },
+              { required: true, message: t('viewer.entityCodeRequired') },
               {
                 pattern: /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/,
-                message: '字母开头的字母/数字/下划线/中划线',
+                message: t('viewer.entityCodePattern'),
               },
             ]}
-            extra={selected ? '编码创建后不可修改' : '场景内唯一，如 boiler-01'}
+            extra={selected ? t('common.codeLocked') : t('viewer.entityCodeExtra')}
           >
             <Input disabled={!!selected} placeholder="boiler-01" />
           </Form.Item>
           <Form.Item
             name="name"
-            label="名称"
-            rules={[{ required: true, message: '请输入实体名称' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('viewer.entityNameRequired') }]}
           >
-            <Input placeholder="1号锅炉" maxLength={128} />
+            <Input placeholder={t('viewer.entityNamePlaceholder')} maxLength={128} />
           </Form.Item>
-          <Form.Item name="parentId" label="父节点">
+          <Form.Item name="parentId" label={t('viewer.parentNode')}>
             <Select
               allowClear
-              placeholder="无（作为根节点）"
+              placeholder={t('viewer.parentPlaceholder')}
               options={flatEntities
                 .filter((item) => item.entity.id !== selected?.id)
                 .map((item) => ({
@@ -1262,14 +1295,14 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           </Form.Item>
           <Form.Item
             name="modelFileId"
-            label="模型文件ID"
-            extra="whale-file 文件ID（GLB/GLTF），留空显示占位体"
+            label={t('viewer.modelFileId')}
+            extra={t('viewer.modelFileExtra')}
           >
-            <Input style={{ width: '100%' }} placeholder="文件ID（雪花 ID，字符串）" />
+            <Input style={{ width: '100%' }} placeholder={t('viewer.modelFilePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="transformJson"
-            label="变换 JSON"
+            label={t('viewer.transformLabel')}
             rules={[
               {
                 validator: (_, value: string | undefined) => {
@@ -1278,31 +1311,31 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
                     JSON.parse(value);
                     return Promise.resolve();
                   } catch {
-                    return Promise.reject(new Error('不是合法的 JSON'));
+                    return Promise.reject(new Error(tt('common.notJson')));
                   }
                 },
               },
             ]}
-            extra='{"position":[0,0,0],"rotation":[0,0,0],"scale":[1,1,1]}（rotation 弧度）'
+            extra={t('viewer.transformExtra')}
           >
             <Input.TextArea rows={3} placeholder='{"position":[0,0,0]}' />
           </Form.Item>
-          <Form.Item name="sortOrder" label="排序号">
+          <Form.Item name="sortOrder" label={t('viewer.sortOrder')}>
             <InputNumber style={{ width: 160 }} precision={0} />
           </Form.Item>
         </Form>
       </Drawer>
       {/* 数据绑定抽屉 */}
       <Drawer
-        title="数据绑定"
+        title={t('viewer.bindingTitle')}
         width={520}
         open={bindingDrawerOpen}
         onClose={() => setBindingDrawerOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setBindingDrawerOpen(false)}>关闭</Button>
+            <Button onClick={() => setBindingDrawerOpen(false)}>{t('common.close')}</Button>
             <Button type="primary" onClick={() => void submitBinding()}>
-              {editingBinding ? '保存修改' : '创建绑定'}
+              {editingBinding ? t('common.saveChanges') : t('viewer.createBinding')}
             </Button>
           </Space>
         }
@@ -1310,23 +1343,30 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         <Form<BindingFormValues> form={bindingForm} layout="vertical">
           <Form.Item
             name="entityId"
-            label="绑定实体"
-            rules={[{ required: true, message: '请选择实体' }]}
+            label={t('viewer.bindingEntity')}
+            rules={[{ required: true, message: t('viewer.entityRequired') }]}
           >
             <Select
-              placeholder="选择实体"
+              placeholder={t('viewer.selectEntity')}
               options={flatEntities.map((item) => ({
                 value: item.entity.id,
-                label: `${item.entity.name}（${item.entity.entityCode}）`,
+                label: t('viewer.entityTreeTitle', {
+                  name: item.entity.name,
+                  code: item.entity.entityCode,
+                }),
               }))}
             />
           </Form.Item>
-          <Form.Item name="sourceType" label="数据源类型" rules={[{ required: true }]}>
+          <Form.Item
+            name="sourceType"
+            label={t('viewer.sourceType')}
+            rules={[{ required: true }]}
+          >
             <Select
               disabled={!!editingBinding}
               options={[
-                { value: 'iot_device', label: 'IoT 设备属性（whale-iot）' },
-                { value: 'internal_api', label: '内网接口（只读白名单）' },
+                { value: 'iot_device', label: t('viewer.sourceIot') },
+                { value: 'internal_api', label: t('viewer.sourceApi') },
               ]}
             />
           </Form.Item>
@@ -1335,25 +1375,30 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               getFieldValue('sourceType') === 'internal_api' ? (
                 <Form.Item
                   name="apiPath"
-                  label="接口路径"
-                  rules={[{ required: true, message: '请填写接口路径' }]}
-                  extra="格式 /服务名/路径?query，须命中服务端白名单（各服务 /internal/ 只读端点）"
+                  label={t('viewer.apiPath')}
+                  rules={[{ required: true, message: t('viewer.apiPathRequired') }]}
+                  extra={t('viewer.apiPathExtra')}
                 >
                   <Input placeholder="/iot/internal/device/state?deviceId=1" />
                 </Form.Item>
               ) : (
                 <Form.Item
                   name="deviceId"
-                  label="IoT 设备"
-                  rules={[{ required: true, message: '请选择设备' }]}
+                  label={t('viewer.iotDevice')}
+                  rules={[{ required: true, message: t('viewer.deviceRequired') }]}
                 >
                   <Select
                     showSearch
                     optionFilterProp="label"
-                    placeholder="选择设备"
+                    placeholder={t('viewer.selectDevice')}
                     options={devices.map((device) => ({
                       value: device.id,
-                      label: `${device.deviceName}${device.nickname ? `（${device.nickname}）` : ''}`,
+                      label: device.nickname
+                        ? t('viewer.deviceOption', {
+                            name: device.deviceName,
+                            nickname: device.nickname,
+                          })
+                        : device.deviceName,
                     }))}
                   />
                 </Form.Item>
@@ -1362,7 +1407,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           </Form.Item>
           <Form.Item
             name="propertyMap"
-            label="属性映射 JSON"
+            label={t('viewer.propertyMap')}
             rules={[
               {
                 validator: (_, value: string | undefined) => {
@@ -1370,18 +1415,16 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
                   try {
                     const parsed = JSON.parse(value) as unknown;
                     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-                      return Promise.reject(new Error('必须是 JSON 对象'));
+                      return Promise.reject(new Error(tt('viewer.propertyMapObject')));
                     }
                     return Promise.resolve();
                   } catch {
-                    return Promise.reject(new Error('不是合法的 JSON'));
+                    return Promise.reject(new Error(tt('common.notJson')));
                   }
                 },
               },
             ]}
-            extra={
-              '{"temperature":{"stateKey":"color","thresholds":[50,80]}} —— thresholds 驱动变色（低于 t1 绿 / t1~t2 橙 / 高于 t2 红）'
-            }
+            extra={t('viewer.propertyMapExtra')}
           >
             <Input.TextArea
               rows={3}
@@ -1390,22 +1433,22 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           </Form.Item>
           <Form.Item
             name="confirmSeconds"
-            label="告警确认时长（秒）"
-            extra="越界持续该秒数才告警，滤除瞬时毛刺（0 = 立即告警）；应用到属性映射内全部阈值键"
+            label={t('viewer.confirmSeconds')}
+            extra={t('viewer.confirmSecondsExtra')}
           >
             <InputNumber style={{ width: 180 }} min={0} max={3600} precision={0} />
           </Form.Item>
           <Form.Item
             name="recoveryDelta"
-            label="恢复回差"
-            extra="恢复需跌破 阈值−回差，防临界值附近反复告警/恢复（0 = 关闭）"
+            label={t('viewer.recoveryDelta')}
+            extra={t('viewer.recoveryDeltaExtra')}
           >
             <InputNumber style={{ width: 180 }} min={0} precision={2} />
           </Form.Item>
           <Form.Item
             name="pollIntervalMs"
-            label="轮询间隔（毫秒）"
-            extra="最小 1000；实际受服务端 tick 粒度约束"
+            label={t('viewer.pollInterval')}
+            extra={t('viewer.pollIntervalExtra')}
           >
             <InputNumber
               style={{ width: 180 }}
@@ -1415,27 +1458,36 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               precision={0}
             />
           </Form.Item>
-          <Form.Item name="enabled" label="启用" valuePropName="checked">
+          <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
             <Switch />
           </Form.Item>
         </Form>
         <div style={{ marginTop: 16 }}>
-          <h4 style={{ marginBottom: 8 }}>场景绑定（{bindings.length}）</h4>
+          <h4 style={{ marginBottom: 8 }}>{t('viewer.sceneBindings', { count: bindings.length })}</h4>
           {bindings.map((binding) => (
             <div key={binding.id} className="twin-live-item">
               <Badge status={binding.enabled === 1 ? 'success' : 'default'} />
               <span className="twin-live-code">{binding.entityName ?? binding.entityCode}</span>
               <span className="twin-live-value">
-                {binding.sourceType === 'iot_device' ? '设备' : '接口'} {binding.bindKey} ·{' '}
-                {binding.pollIntervalMs}ms
+                {t('viewer.bindingMeta', {
+                  source:
+                    binding.sourceType === 'iot_device'
+                      ? t('viewer.bindingSourceDevice')
+                      : t('viewer.bindingSourceApi'),
+                  key: binding.bindKey,
+                  interval: binding.pollIntervalMs,
+                })}
               </span>
               <Space size="small" style={{ float: 'right' }}>
                 <Button size="small" type="link" onClick={() => openBindingEdit(binding)}>
-                  编辑
+                  {t('common.edit')}
                 </Button>
-                <Popconfirm title="确认删除该绑定？" onConfirm={() => void removeBinding(binding)}>
+                <Popconfirm
+                  title={t('viewer.deleteBindingConfirm')}
+                  onConfirm={() => void removeBinding(binding)}
+                >
                   <Button size="small" type="link" danger>
-                    删除
+                    {t('common.delete')}
                   </Button>
                 </Popconfirm>
               </Space>
@@ -1445,7 +1497,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       </Drawer>
       {/* 标注抽屉（M3） */}
       <Drawer
-        title="标注 / 热点"
+        title={t('viewer.markerTitle')}
         width={520}
         open={markerDrawerOpen}
         onClose={() => {
@@ -1454,39 +1506,50 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         }}
         extra={
           <Space>
-            <Button onClick={() => setMarkerDrawerOpen(false)}>关闭</Button>
+            <Button onClick={() => setMarkerDrawerOpen(false)}>{t('common.close')}</Button>
             <Button type="primary" onClick={() => void submitMarker()}>
-              {editingMarker ? '保存修改' : '创建标注'}
+              {editingMarker ? t('common.saveChanges') : t('viewer.createMarker')}
             </Button>
           </Space>
         }
       >
         <Form<MarkerFormValues> form={markerForm} layout="vertical">
-          <Form.Item name="markerType" label="类型" rules={[{ required: true }]}>
+          <Form.Item name="markerType" label={t('viewer.markerType')} rules={[{ required: true }]}>
             <Select
               options={[
-                { value: 'label', label: '标签（文本说明）' },
-                { value: 'hotspot', label: '热点（可跳转）' },
-                { value: 'alarm', label: '告警定位' },
+                { value: 'label', label: t('viewer.markerLabelType') },
+                { value: 'hotspot', label: t('viewer.markerHotspotType') },
+                { value: 'alarm', label: t('viewer.markerAlarmType') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="entityId" label="挂靠实体" extra="留空为场景级锚点">
+          <Form.Item
+            name="entityId"
+            label={t('viewer.markerEntity')}
+            extra={t('viewer.markerEntityExtra')}
+          >
             <Select
               allowClear
-              placeholder="场景级锚点"
+              placeholder={t('viewer.markerSceneAnchor')}
               options={flatEntities.map((item) => ({
                 value: item.entity.id,
-                label: `${item.entity.name}（${item.entity.entityCode}）`,
+                label: t('viewer.entityTreeTitle', {
+                  name: item.entity.name,
+                  code: item.entity.entityCode,
+                }),
               }))}
             />
           </Form.Item>
-          <Form.Item name="content" label="标注内容" extra="Sprite 文案，超 12 字截断">
-            <Input placeholder="1号锅炉·超温告警" maxLength={1024} />
+          <Form.Item
+            name="content"
+            label={t('viewer.markerContent')}
+            extra={t('viewer.markerContentExtra')}
+          >
+            <Input placeholder={t('viewer.markerContentPlaceholder')} maxLength={1024} />
           </Form.Item>
           <Form.Item
             name="positionJson"
-            label="三维坐标 JSON"
+            label={t('viewer.position')}
             rules={[
               {
                 validator: (_, value: string | undefined) => {
@@ -1502,16 +1565,16 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
                       !Number.isFinite(Number(object.y)) ||
                       !Number.isFinite(Number(object.z))
                     ) {
-                      return Promise.reject(new Error('需要含数字 x/y/z 的 JSON 对象'));
+                      return Promise.reject(new Error(tt('viewer.positionObject')));
                     }
                     return Promise.resolve();
                   } catch {
-                    return Promise.reject(new Error('不是合法的 JSON'));
+                    return Promise.reject(new Error(tt('common.notJson')));
                   }
                 },
               },
             ]}
-            extra='{"x":0,"y":2,"z":0}（也支持 [x,y,z]；填了才会在 3D 场景渲染）'
+            extra={t('viewer.positionExtra')}
           >
             <Input.TextArea rows={2} placeholder='{"x":0,"y":2,"z":0}' />
             <Space size="small" style={{ marginTop: 6 }}>
@@ -1520,20 +1583,24 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
                 type={picking ? 'primary' : 'default'}
                 onClick={() => setPicking((v) => !v)}
               >
-                {picking ? '退出拾取' : '拾取坐标（点击模型表面）'}
+                {picking ? t('viewer.exitPicking') : t('viewer.pickCoords')}
               </Button>
-              {picking && <Tag color="processing">拾取中，Esc 取消</Tag>}
+              {picking && <Tag color="processing">{t('viewer.pickingTag')}</Tag>}
             </Space>
           </Form.Item>
-          <Form.Item name="linkUrl" label="跳转地址" extra="热点点击时新窗口打开（可空）">
-            <Input placeholder="https://… 或 /iot/devices" />
+          <Form.Item
+            name="linkUrl"
+            label={t('viewer.linkUrl')}
+            extra={t('viewer.linkUrlExtra')}
+          >
+            <Input placeholder="https://… /iot/devices" />
           </Form.Item>
-          <Form.Item name="enabled" label="启用" valuePropName="checked">
+          <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
             <Switch />
           </Form.Item>
         </Form>
         <div style={{ marginTop: 16 }}>
-          <h4 style={{ marginBottom: 8 }}>场景标注（{markers.length}）</h4>
+          <h4 style={{ marginBottom: 8 }}>{t('viewer.sceneMarkers', { count: markers.length })}</h4>
           {markers.map((marker) => (
             <div key={marker.id} className="twin-live-item">
               <Badge
@@ -1541,19 +1608,24 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
                 color={MARKER_COLORS[marker.markerType]}
               />
               <span className="twin-live-code">
-                {marker.content ?? MARKER_LABELS[marker.markerType]}
+                {marker.content ?? t(MARKER_LABELS[marker.markerType])}
               </span>
               <span className="twin-live-value">
-                {MARKER_LABELS[marker.markerType]}
-                {marker.entityName ? ` · ${marker.entityName}` : ' · 场景级'}
+                {t(MARKER_LABELS[marker.markerType])}
+                {marker.entityName
+                  ? ` · ${marker.entityName}`
+                  : t('viewer.markerSceneLevel')}
               </span>
               <Space size="small" style={{ float: 'right' }}>
                 <Button size="small" type="link" onClick={() => openMarkerEdit(marker)}>
-                  编辑
+                  {t('common.edit')}
                 </Button>
-                <Popconfirm title="确认删除该标注？" onConfirm={() => void removeMarker(marker)}>
+                <Popconfirm
+                  title={t('viewer.deleteMarkerConfirm')}
+                  onConfirm={() => void removeMarker(marker)}
+                >
                   <Button size="small" type="link" danger>
-                    删除
+                    {t('common.delete')}
                   </Button>
                 </Popconfirm>
               </Space>
@@ -1566,14 +1638,14 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       <Drawer
         title={
           <Space>
-            <span>告警中心</span>
+            <span>{t('viewer.alertCenterTitle')}</span>
             <Badge count={unresolvedCount} size="small" color="red" />
           </Space>
         }
         width={480}
         open={alertDrawerOpen}
         onClose={() => setAlertDrawerOpen(false)}
-        extra={<Button onClick={() => void loadAlerts(alertFilter)}>刷新</Button>}
+        extra={<Button onClick={() => void loadAlerts(alertFilter)}>{t('common.refresh')}</Button>}
       >
         <Radio.Group
           value={alertFilter}
@@ -1581,8 +1653,8 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           buttonStyle="solid"
           style={{ marginBottom: 12 }}
           options={[
-            { label: '未恢复', value: 'unresolved' },
-            { label: '全部（近 100 条）', value: 'all' },
+            { label: t('scene.unresolved'), value: 'unresolved' },
+            { label: t('viewer.filterAll'), value: 'all' },
           ]}
           onChange={(event) => {
             const mode = event.target.value as 'unresolved' | 'all';
@@ -1593,7 +1665,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         <List
           size="small"
           dataSource={alerts}
-          locale={{ emptyText: '暂无告警' }}
+          locale={{ emptyText: t('viewer.alertsEmpty') }}
           renderItem={(item) => {
             const meta = ALERT_LEVEL_META[item.level] ?? ALERT_LEVEL_META.normal;
             const isLiveItem = item.id.startsWith('live-');
@@ -1608,7 +1680,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
                           type="link"
                           onClick={() => void ackAlert(item)}
                         >
-                          确认
+                          {t('common.confirm')}
                         </Button>,
                       ]
                     : undefined
@@ -1616,22 +1688,28 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               >
                 <div style={{ width: '100%' }}>
                   <Space wrap size={4}>
-                    <Tag color={meta.color}>{meta.label}</Tag>
-                    {item.acked && <Tag color="blue">已确认</Tag>}
+                    <Tag color={meta.color}>{t(meta.labelKey)}</Tag>
+                    {item.acked && <Tag color="blue">{t('common.acked')}</Tag>}
                     <span style={{ fontWeight: 600 }}>
                       {item.entityCode ?? item.entityId ?? '-'}
                     </span>
                     <span>.{item.stateKey}</span>
                     <span>= {item.value ?? '-'}</span>
                     {item.thresholds?.length ? (
-                      <span className="twin-live-off">阈值 [{item.thresholds.join(', ')}]</span>
+                      <span className="twin-live-off">
+                        {t('common.thresholdsShort')} [{item.thresholds.join(', ')}]
+                      </span>
                     ) : null}
                   </Space>
                   <div className="twin-live-off">
                     {item.createTime ?? '-'}
-                    {item.resolved ? ` · 已恢复（${item.resolveTime ?? '-'}）` : ' · 未恢复'}
+                    {item.resolved
+                      ? ` · ${t('viewer.resolvedAt', { time: item.resolveTime ?? '-' })}`
+                      : t('viewer.unresolvedSuffix')}
                     {item.acked
-                      ? ` · 确认于 ${item.ackTime ?? '-'}${item.ackBy ? `（用户 ${item.ackBy}）` : ''}`
+                      ? item.ackBy
+                        ? ` · ${t('scene.ackTime', { time: item.ackTime ?? '-', user: item.ackBy })}`
+                        : ` · ${t('scene.ackTimeNoUser', { time: item.ackTime ?? '-' })}`
                       : ''}
                   </div>
                 </div>
@@ -1642,29 +1720,33 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
       </Drawer>
 
       <Modal
-        title={selected ? `AI 解读：${selected.name}` : 'AI 解读（整场景概要）'}
+        title={
+          selected
+            ? t('viewer.insightTitle', { name: selected.name })
+            : t('viewer.insightTitleScene')
+        }
         open={insightOpen}
         onCancel={() => !insightStreaming && setInsightOpen(false)}
         width={640}
         footer={
           <Space>
             <Button disabled={insightStreaming} onClick={() => setInsightOpen(false)}>
-              关闭
+              {t('common.close')}
             </Button>
             {insightStreaming ? (
               <Button danger onClick={stopInsight}>
-                停止
+                {t('viewer.stop')}
               </Button>
             ) : (
               <Button type="primary" onClick={() => void askInsight()}>
-                {insightText ? '重新解读' : '开始解读'}
+                {insightText ? t('viewer.runInsightAgain') : t('viewer.startInsight')}
               </Button>
             )}
           </Space>
         }
       >
         <Input
-          placeholder="追问（可空，默认解读当前状态并给出处置建议）"
+          placeholder={t('viewer.questionPlaceholder')}
           value={insightQuestion}
           maxLength={500}
           showCount
@@ -1676,11 +1758,13 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           <div style={{ marginTop: 12 }}>
             {insightMeta && (
               <Space size="small" wrap style={{ marginBottom: 8 }}>
-                {insightMeta.degraded && <Tag color="warning">降级回答（检索摘要）</Tag>}
-                <Tag>{insightMeta.tokens} tokens</Tag>
+                {insightMeta.degraded && <Tag color="warning">{t('viewer.degraded')}</Tag>}
+                <Tag>{t('viewer.tokens', { count: insightMeta.tokens })}</Tag>
                 <Tag>{(insightMeta.elapsedMillis / 1000).toFixed(1)}s</Tag>
                 {insightMeta.citations && insightMeta.citations.length > 0 && (
-                  <Tag color="blue">{insightMeta.citations.length} 条引用</Tag>
+                  <Tag color="blue">
+                    {t('viewer.citations', { count: insightMeta.citations.length })}
+                  </Tag>
                 )}
               </Space>
             )}
@@ -1703,13 +1787,14 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         )}
         {!insightText && !insightStreaming && !insightMeta && (
           <div style={{ marginTop: 12, color: 'rgba(128,128,128,0.9)', fontSize: 12 }}>
-            将把{selected ? '选中实体' : '整场景'}的实时绑定状态发给 AI
-            助手流式解读；内网令牌留在服务端，不经前端。
+            {t('viewer.insightNotice', {
+              scope: selected ? t('viewer.insightScopeEntity') : t('viewer.insightScopeScene'),
+            })}
           </div>
         )}
         {insightStreaming && !insightText && (
           <div style={{ marginTop: 12, color: 'rgba(128,128,128,0.9)', fontSize: 12 }}>
-            正在组装实时态上下文并调用 AI 助手，请稍候…
+            {t('viewer.insightStreaming')}
           </div>
         )}
       </Modal>

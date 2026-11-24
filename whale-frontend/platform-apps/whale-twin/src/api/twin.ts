@@ -4,6 +4,7 @@
 // 由基座 / Nginx 经网关代理（不剥离一级前缀，REQ-ARCH-003）。
 
 import { getToken, http } from './client';
+import { tt } from '../i18n/t';
 
 /** 场景视图对象（对齐后端 SceneVO） */
 export interface SceneVO {
@@ -109,7 +110,7 @@ export async function fetchModelUrl(fileId: string): Promise<string> {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) {
-    throw new Error(`模型预览拉取失败：HTTP ${response.status}`);
+    throw new Error(tt('runtime.modelPreviewFailed', { status: response.status }));
   }
   const blob = await response.blob();
   return URL.createObjectURL(blob);
@@ -402,7 +403,7 @@ export async function subscribeSceneStream(
     signal,
   });
   if (!response.ok || !response.body) {
-    throw new Error(`实时订阅失败：HTTP ${response.status}`);
+    throw new Error(tt('runtime.streamSubscribeFailed', { status: response.status }));
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
