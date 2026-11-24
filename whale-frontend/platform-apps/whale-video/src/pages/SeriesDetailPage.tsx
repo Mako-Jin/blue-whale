@@ -6,11 +6,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { fetchSeriesDetail, type SeriesDetailView } from '../api/video';
 import { hasPermission } from '../api/client';
 import ContentCover from '../components/ContentCover';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
 
 export default function SeriesDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const seriesId = Number(params.id);
 
@@ -24,7 +27,7 @@ export default function SeriesDetailPage() {
       return;
     }
     if (!Number.isFinite(seriesId) || seriesId <= 0) {
-      setError('系列不存在');
+      setError(tt('runtime.seriesNotFound'));
       setLoading(false);
       return;
     }
@@ -42,7 +45,7 @@ export default function SeriesDetailPage() {
         if (cancelled) {
           return;
         }
-        const text = reason instanceof Error ? reason.message : '系列加载失败';
+        const text = reason instanceof Error ? reason.message : tt('runtime.seriesLoadFailed');
         setError(text);
         message.error(text);
       })
@@ -60,11 +63,11 @@ export default function SeriesDetailPage() {
     return (
       <Result
         status="403"
-        title="暂无浏览权限"
-        subTitle="浏览系列需要 sys:video:browse 权限，请联系租户管理员开通"
+        title={t('shell.noBrowsePermission')}
+        subTitle={t('shell.browsePermissionHint', { section: t('shell.navVideos') })}
         extra={
           <Button type="primary" onClick={() => navigate('/home')}>
-            返回首页
+            {t('common.backHome')}
           </Button>
         }
       />
@@ -83,11 +86,11 @@ export default function SeriesDetailPage() {
     return (
       <Result
         status="404"
-        title="系列不存在"
-        subTitle={error ?? '该系列可能已下架或不可见'}
+        title={t('detail.notFoundSeries')}
+        subTitle={error ?? t('detail.goneSeries')}
         extra={
           <Button type="primary" onClick={() => navigate('/videos')}>
-            返回视频列表
+            {t('detail.backVideoList')}
           </Button>
         }
       />
@@ -99,7 +102,7 @@ export default function SeriesDetailPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space>
-        <Button onClick={() => navigate('/videos')}>返回视频</Button>
+        <Button onClick={() => navigate('/videos')}>{t('detail.backVideos')}</Button>
       </Space>
 
       <Card styles={{ body: { padding: 0 } }}>
@@ -117,7 +120,7 @@ export default function SeriesDetailPage() {
               <Typography.Title level={4} style={{ margin: 0 }}>
                 {series.title}
               </Typography.Title>
-              <Tag color="purple">{series.episodeCount} 集</Tag>
+              <Tag color="purple">{t('common.episodesCount', { count: series.episodeCount })}</Tag>
             </Space>
             {series.description ? (
               <Typography.Paragraph style={{ marginTop: 12 }}>
@@ -126,10 +129,10 @@ export default function SeriesDetailPage() {
             ) : null}
             <Space wrap size={16}>
               <Typography.Text type="secondary">
-                创作者：{series.creatorName || '-'}
+                {t('detail.creatorLabel')}{series.creatorName || '-'}
               </Typography.Text>
               <Typography.Text type="secondary">
-                上架时间：{formatDateTime(series.publishedAt)}
+                {t('common.listedAt')}{formatDateTime(series.publishedAt)}
               </Typography.Text>
             </Space>
           </div>
@@ -137,12 +140,12 @@ export default function SeriesDetailPage() {
       </Card>
 
       <Card
-        title="集数列表"
+        title={t('detail.episodeList')}
         size="small"
-        extra={<Typography.Text type="secondary">仅展示已发布集数</Typography.Text>}
+        extra={<Typography.Text type="secondary">{t('detail.onlyPublishedEpisodes')}</Typography.Text>}
       >
         {episodes.length === 0 ? (
-          <Empty description="该系列暂无已发布集数" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty description={t('detail.noPublishedEpisodes')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
           <Row gutter={[16, 16]}>
             {episodes.map((episode) => (
@@ -156,13 +159,13 @@ export default function SeriesDetailPage() {
                   <ContentCover url={episode.coverUrl} title={episode.title} height={130} />
                   <div style={{ padding: '10px 12px' }}>
                     <Typography.Text strong ellipsis style={{ display: 'block' }}>
-                      第 {episode.episodeNo || 1} 集 · {episode.title}
+                      {t('common.episodeNo', { no: episode.episodeNo || 1 })} · {episode.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {formatDuration(episode.durationMs)} · {formatCount(episode.playCount)} 次播放
+                      {formatDuration(episode.durationMs)} · {t('common.playsCount', { count: formatCount(episode.playCount) })}
                     </Typography.Text>
                     <Tag style={{ marginTop: 6 }} color={episode.playable ? 'green' : 'default'}>
-                      {episode.playable ? '可播放' : '暂不可播'}
+                      {episode.playable ? t('common.playable') : t('common.notPlayable')}
                     </Tag>
                   </div>
                 </Card>

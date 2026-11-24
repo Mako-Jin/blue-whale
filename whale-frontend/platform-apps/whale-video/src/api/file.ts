@@ -2,6 +2,7 @@
 // 上传为 multipart，不能手动设置 Content-Type（需保留浏览器生成的 boundary）。
 
 import { http, upload } from './client';
+import { tt } from '../i18n/t';
 
 /** 上传接口返回的文件标识 */
 export interface FileUploadVO {
@@ -38,7 +39,7 @@ export async function uploadFile(file: File, bucket?: string): Promise<FileUploa
   }
   const result = await upload<FileUploadVO>('/file/v1/upload', formData);
   if (!result?.id) {
-    throw new Error('上传成功但未返回文件标识');
+    throw new Error(tt('runtime.uploadNoFileId'));
   }
   return result;
 }
@@ -60,7 +61,7 @@ export async function uploadVideoFile(
     size: file.size,
   });
   if (!init?.uploadId || !init.chunkSize) {
-    throw new Error('分片上传初始化失败');
+    throw new Error(tt('runtime.chunkInitFailed'));
   }
   const chunkSize = init.chunkSize;
   const uploaded = new Set<number>(init.uploadedIndexes ?? []);
@@ -86,7 +87,7 @@ export async function uploadVideoFile(
     size: file.size,
   });
   if (!result?.id) {
-    throw new Error('分片上传完成但未返回文件标识');
+    throw new Error(tt('runtime.chunkCompleteNoFileId'));
   }
   return result;
 }
@@ -103,14 +104,14 @@ export function readVideoMetadata(file: File): Promise<VideoMetadata> {
       const height = video.videoHeight || undefined;
       URL.revokeObjectURL(url);
       if (duration <= 0) {
-        reject(new Error('无法读取视频时长，请确认文件为浏览器可播放的 MP4 / WebM'));
+        reject(new Error(tt('runtime.videoDurationError')));
         return;
       }
       resolve({ durationMs: duration, width, height });
     };
     video.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error('无法解析视频文件，请确认格式为浏览器可播放的 MP4 / WebM'));
+      reject(new Error(tt('runtime.videoParseError')));
     };
     video.src = url;
   });

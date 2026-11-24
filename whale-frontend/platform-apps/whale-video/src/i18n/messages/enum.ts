@@ -1,0 +1,53 @@
+// 枚举文案：内容类型 / 可见性 / 发布状态 / 版权 / 内容来源 / 排序。
+// 只存词条键，渲染时由 label()/options() 现翻，避免模块级常量冻在首屏语言。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const enumMessages = defineMessages(
+  {
+    'enum.shortVideo': '短视频',
+    'enum.video': '视频',
+    'enum.movie': '电影',
+    'enum.public': '公开',
+    'enum.private': '私密',
+    'enum.publicScope': '公开（租户内可见）',
+    'enum.privateScope': '私密（仅本人可见）',
+    'enum.draft': '草稿',
+    'enum.published': '已发布',
+    'enum.pendingReview': '待审核',
+    'enum.offline': '已下架',
+    'enum.copyrightTakedown': '版权下架',
+    'enum.copyrightValid': '版权有效',
+    'enum.sourceOriginal': '本人原创',
+    'enum.sourceAuthorized': '已取得授权',
+    'enum.sourceRoyaltyFree': '无版权争议素材',
+    'enum.latest': '最新',
+    'enum.hot': '热门',
+    'enum.latestListed': '最新上架',
+    'enum.hotPlayed': '最热播放',
+    'enum.series': '系列',
+  },
+  {
+    'enum.shortVideo': 'Shorts',
+    'enum.video': 'Video',
+    'enum.movie': 'Movie',
+    'enum.public': 'Public',
+    'enum.private': 'Private',
+    'enum.publicScope': 'Public (visible in tenant)',
+    'enum.privateScope': 'Private (only me)',
+    'enum.draft': 'Draft',
+    'enum.published': 'Published',
+    'enum.pendingReview': 'Pending review',
+    'enum.offline': 'Offline',
+    'enum.copyrightTakedown': 'Copyright takedown',
+    'enum.copyrightValid': 'Copyright valid',
+    'enum.sourceOriginal': 'My original',
+    'enum.sourceAuthorized': 'Licensed',
+    'enum.sourceRoyaltyFree': 'Royalty-free',
+    'enum.latest': 'Latest',
+    'enum.hot': 'Hot',
+    'enum.latestListed': 'Newly listed',
+    'enum.hotPlayed': 'Most played',
+    'enum.series': 'Series',
+  },
+);

@@ -12,11 +12,14 @@ import {
 import { hasPermission } from '../api/client';
 import ContentComments from '../components/ContentComments';
 import ContentPlayer from '../player/ContentPlayer';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
 
 export default function ShortDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const contentId = Number(params.id);
 
@@ -31,7 +34,7 @@ export default function ShortDetailPage() {
 
   const load = useCallback(() => {
     if (!Number.isFinite(contentId) || contentId <= 0) {
-      setError('内容不存在');
+      setError(tt('runtime.contentNotFound'));
       setLoading(false);
       return;
     }
@@ -42,7 +45,7 @@ export default function ShortDetailPage() {
         setError(null);
       })
       .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : '内容加载失败'),
+        setError(reason instanceof Error ? reason.message : tt('runtime.contentLoadFailed')),
       )
       .finally(() => setLoading(false));
   }, [contentId]);
@@ -56,7 +59,7 @@ export default function ShortDetailPage() {
       return;
     }
     if (!canLike) {
-      message.warning('暂无点赞权限');
+      message.warning(t('runtime.noLikePermission'));
       return;
     }
     try {
@@ -67,7 +70,7 @@ export default function ShortDetailPage() {
         likeCount: Math.max((detail.likeCount ?? 0) + (detail.liked ? -1 : 1), 0),
       });
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '点赞失败');
+      message.error(reason instanceof Error ? reason.message : t('runtime.likeFailed'));
     }
   };
 
@@ -76,7 +79,7 @@ export default function ShortDetailPage() {
       return;
     }
     if (!canFavorite) {
-      message.warning('暂无收藏权限');
+      message.warning(t('runtime.noFavoritePermission'));
       return;
     }
     try {
@@ -87,7 +90,7 @@ export default function ShortDetailPage() {
         favoriteCount: Math.max((detail.favoriteCount ?? 0) + (detail.favorited ? -1 : 1), 0),
       });
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '收藏失败');
+      message.error(reason instanceof Error ? reason.message : t('runtime.favoriteFailed'));
     }
   };
 
@@ -103,11 +106,11 @@ export default function ShortDetailPage() {
     return (
       <Result
         status="404"
-        title="内容不存在"
-        subTitle={error ?? '该内容可能已下架或不可见'}
+        title={t('detail.notFoundShort')}
+        subTitle={error ?? t('detail.goneShort')}
         extra={
           <Button type="primary" onClick={() => navigate('/shorts')}>
-            返回短视频
+            {t('detail.backShorts')}
           </Button>
         }
       />
@@ -117,7 +120,7 @@ export default function ShortDetailPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space>
-        <Button onClick={() => navigate('/shorts')}>返回短视频</Button>
+        <Button onClick={() => navigate('/shorts')}>{t('detail.backShorts')}</Button>
       </Space>
       <Card styles={{ body: { padding: 0 } }}>
         <div style={{ display: 'flex', flexWrap: 'wrap' }}>
@@ -134,7 +137,7 @@ export default function ShortDetailPage() {
                   color: '#fff',
                 }}
               >
-                该内容暂不可播放
+                {t('runtime.notPlayableShort')}
               </div>
             )}
           </div>
@@ -160,36 +163,36 @@ export default function ShortDetailPage() {
               </Space>
             ) : null}
             <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="创作者">{detail.creatorName || '-'}</Descriptions.Item>
-              <Descriptions.Item label="时长">
+              <Descriptions.Item label={t('common.creator')}>{detail.creatorName || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.duration')}>
                 {formatDuration(detail.durationMs)}
               </Descriptions.Item>
-              <Descriptions.Item label="播放">{formatCount(detail.playCount)}</Descriptions.Item>
-              <Descriptions.Item label="发布时间">
+              <Descriptions.Item label={t('common.play')}>{formatCount(detail.playCount)}</Descriptions.Item>
+              <Descriptions.Item label={t('common.publishTime')}>
                 {formatDateTime(detail.publishedAt)}
               </Descriptions.Item>
             </Descriptions>
             <Space wrap>
               <Button onClick={() => void toggleLike()}>
-                {detail.liked ? '已点赞' : '点赞'} {formatCount(detail.likeCount)}
+                {detail.liked ? t('detail.liked') : t('detail.like')} {formatCount(detail.likeCount)}
               </Button>
               <Button onClick={() => void toggleFavorite()}>
-                {detail.favorited ? '已收藏' : '收藏'} {formatCount(detail.favoriteCount)}
+                {detail.favorited ? t('detail.favorited') : t('detail.favorite')} {formatCount(detail.favoriteCount)}
               </Button>
               <Button
                 onClick={() => {
                   if (!canComment) {
-                    message.warning('暂无评论权限');
+                    message.warning(t('runtime.noCommentPermission'));
                     return;
                   }
                   setCommentsOpen(true);
                 }}
               >
-                评论 {formatCount(detail.commentCount)}
+                {t('detail.commentsCount', { count: formatCount(detail.commentCount) })}
               </Button>
             </Space>
             {!detail.commentable ? (
-              <Alert style={{ marginTop: 16 }} type="info" showIcon message="该内容暂不开放评论" />
+              <Alert style={{ marginTop: 16 }} type="info" showIcon message={t('runtime.commentsClosed')} />
             ) : null}
           </div>
         </div>

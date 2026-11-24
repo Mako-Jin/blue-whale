@@ -2,18 +2,19 @@
 
 import { Layout, Menu, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
 
 const { Header, Content } = Layout;
 
-/** 导航项 */
+/** 导航项：label 存词条键，渲染时现翻（模块级常量存译文会冻在首屏语言） */
 const NAV_ITEMS = [
-  { key: '/home', label: '首页' },
-  { key: '/shorts', label: '短视频' },
-  { key: '/videos', label: '视频' },
-  { key: '/movies', label: '电影' },
-  { key: '/upload', label: '上传' },
-  { key: '/mine', label: '我的' },
-];
+  { key: '/home', labelKey: 'shell.navHome' },
+  { key: '/shorts', labelKey: 'shell.navShorts' },
+  { key: '/videos', labelKey: 'shell.navVideos' },
+  { key: '/movies', labelKey: 'shell.navMovies' },
+  { key: '/upload', labelKey: 'shell.navUpload' },
+  { key: '/mine', labelKey: 'shell.navMine' },
+] as const;
 
 /** 当前路由对应的导航项（详情页归属其列表） */
 function resolveActiveKey(pathname: string): string {
@@ -38,6 +39,7 @@ function resolveActiveKey(pathname: string): string {
 export default function VideoLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useI18n();
 
   return (
     <Layout style={{ minHeight: '100%', background: '#f5f6f8' }}>
@@ -53,12 +55,12 @@ export default function VideoLayout() {
         }}
       >
         <Typography.Title level={4} style={{ margin: 0, whiteSpace: 'nowrap' }}>
-          视频中心
+          {t('shell.appTitle')}
         </Typography.Title>
         <Menu
           mode="horizontal"
           selectedKeys={[resolveActiveKey(location.pathname)]}
-          items={NAV_ITEMS}
+          items={NAV_ITEMS.map((item) => ({ key: item.key, label: t(item.labelKey) }))}
           onClick={({ key }) => navigate(key)}
           style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
         />

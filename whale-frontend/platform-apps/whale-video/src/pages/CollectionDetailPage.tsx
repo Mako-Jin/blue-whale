@@ -6,11 +6,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { fetchCollectionDetail, type MovieCollectionDetailView } from '../api/video';
 import { hasPermission } from '../api/client';
 import ContentCover from '../components/ContentCover';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
 
 export default function CollectionDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const collectionId = Number(params.id);
 
@@ -24,7 +27,7 @@ export default function CollectionDetailPage() {
       return;
     }
     if (!Number.isFinite(collectionId) || collectionId <= 0) {
-      setError('片单不存在');
+      setError(tt('runtime.collectionNotFound'));
       setLoading(false);
       return;
     }
@@ -42,7 +45,7 @@ export default function CollectionDetailPage() {
         if (cancelled) {
           return;
         }
-        const text = reason instanceof Error ? reason.message : '片单加载失败';
+        const text = reason instanceof Error ? reason.message : tt('runtime.collectionLoadFailed');
         setError(text);
         message.error(text);
       })
@@ -60,11 +63,11 @@ export default function CollectionDetailPage() {
     return (
       <Result
         status="403"
-        title="暂无浏览权限"
-        subTitle="浏览片单需要 sys:video:browse 权限，请联系租户管理员开通"
+        title={t('shell.noBrowsePermission')}
+        subTitle={t('shell.browsePermissionHint', { section: t('shell.navMovies') })}
         extra={
           <Button type="primary" onClick={() => navigate('/home')}>
-            返回首页
+            {t('common.backHome')}
           </Button>
         }
       />
@@ -83,11 +86,11 @@ export default function CollectionDetailPage() {
     return (
       <Result
         status="404"
-        title="片单不存在"
-        subTitle={error ?? '该片单可能已下架或不可见'}
+        title={t('detail.notFoundCollection')}
+        subTitle={error ?? t('detail.goneCollection')}
         extra={
           <Button type="primary" onClick={() => navigate('/movies')}>
-            返回电影列表
+            {t('detail.backMovieList')}
           </Button>
         }
       />
@@ -99,7 +102,7 @@ export default function CollectionDetailPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space>
-        <Button onClick={() => navigate('/movies')}>返回电影</Button>
+        <Button onClick={() => navigate('/movies')}>{t('detail.backMovies')}</Button>
       </Space>
 
       <Card styles={{ body: { padding: 0 } }}>
@@ -118,10 +121,10 @@ export default function CollectionDetailPage() {
             </Typography.Title>
             <Space wrap size={6}>
               <Tag color={collection.publishState === 'PUBLISHED' ? 'green' : 'default'}>
-                {collection.itemCount} 部电影
+                {t('common.moviesCount', { count: collection.itemCount })}
               </Tag>
               <Typography.Text type="secondary">
-                上架时间：{formatDateTime(collection.publishedAt)}
+                {t('common.listedAt')}{formatDateTime(collection.publishedAt)}
               </Typography.Text>
             </Space>
             {collection.description ? (
@@ -134,12 +137,12 @@ export default function CollectionDetailPage() {
       </Card>
 
       <Card
-        title="片单内电影"
+        title={t('detail.collectionMovies')}
         size="small"
-        extra={<Typography.Text type="secondary">仅展示当前可见电影</Typography.Text>}
+        extra={<Typography.Text type="secondary">{t('detail.onlyVisibleMovies')}</Typography.Text>}
       >
         {items.length === 0 ? (
-          <Empty description="该片单暂无可见电影" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty description={t('detail.noVisibleMovies')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
           <Row gutter={[16, 16]}>
             {items.map((item) => (
@@ -159,15 +162,15 @@ export default function CollectionDetailPage() {
                       {[
                         item.region,
                         formatDuration(item.durationMs),
-                        `${formatCount(item.playCount)} 次播放`,
+                        t('common.playsCount', { count: formatCount(item.playCount) }),
                       ]
                         .filter(Boolean)
                         .join(' · ')}
                     </Typography.Text>
                     <Space size={4} wrap style={{ marginTop: 6 }}>
-                      {item.rating ? <Tag color="gold">{item.rating} 分</Tag> : null}
+                      {item.rating ? <Tag color="gold">{item.rating} {t('common.scoreUnit')}</Tag> : null}
                       <Tag color={item.playable ? 'green' : 'default'}>
-                        {item.playable ? '可播放' : '暂不可播'}
+                        {item.playable ? t('common.playable') : t('common.notPlayable')}
                       </Tag>
                     </Space>
                   </div>

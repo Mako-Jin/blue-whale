@@ -15,11 +15,14 @@ import { hasPermission } from '../api/client';
 import ContentComments from '../components/ContentComments';
 import ContentCover from '../components/ContentCover';
 import ContentPlayer from '../player/ContentPlayer';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
 
 export default function VideoDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const contentId = Number(params.id);
 
@@ -35,7 +38,7 @@ export default function VideoDetailPage() {
 
   const load = useCallback(() => {
     if (!Number.isFinite(contentId) || contentId <= 0) {
-      setError('内容不存在');
+      setError(tt('runtime.contentNotFound'));
       setLoading(false);
       return;
     }
@@ -53,7 +56,7 @@ export default function VideoDetailPage() {
         }
       })
       .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : '视频加载失败'),
+        setError(reason instanceof Error ? reason.message : tt('runtime.videoLoadFailed')),
       )
       .finally(() => setLoading(false));
   }, [contentId]);
@@ -67,7 +70,7 @@ export default function VideoDetailPage() {
       return;
     }
     if (!canLike) {
-      message.warning('暂无点赞权限');
+      message.warning(t('runtime.noLikePermission'));
       return;
     }
     try {
@@ -78,7 +81,7 @@ export default function VideoDetailPage() {
         likeCount: Math.max((detail.likeCount ?? 0) + (detail.liked ? -1 : 1), 0),
       });
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '点赞失败');
+      message.error(reason instanceof Error ? reason.message : t('runtime.likeFailed'));
     }
   };
 
@@ -87,7 +90,7 @@ export default function VideoDetailPage() {
       return;
     }
     if (!canFavorite) {
-      message.warning('暂无收藏权限');
+      message.warning(t('runtime.noFavoritePermission'));
       return;
     }
     try {
@@ -98,7 +101,7 @@ export default function VideoDetailPage() {
         favoriteCount: Math.max((detail.favoriteCount ?? 0) + (detail.favorited ? -1 : 1), 0),
       });
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '收藏失败');
+      message.error(reason instanceof Error ? reason.message : t('runtime.favoriteFailed'));
     }
   };
 
@@ -114,11 +117,11 @@ export default function VideoDetailPage() {
     return (
       <Result
         status="404"
-        title="视频不存在"
-        subTitle={error ?? '该视频可能已下架或不可见'}
+        title={t('detail.notFoundVideo')}
+        subTitle={error ?? t('detail.goneVideo')}
         extra={
           <Button type="primary" onClick={() => navigate('/videos')}>
-            返回视频列表
+            {t('detail.backVideoList')}
           </Button>
         }
       />
@@ -128,7 +131,7 @@ export default function VideoDetailPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space>
-        <Button onClick={() => navigate('/videos')}>返回视频</Button>
+        <Button onClick={() => navigate('/videos')}>{t('detail.backVideos')}</Button>
       </Space>
 
       <Card styles={{ body: { padding: 0 } }}>
@@ -148,7 +151,7 @@ export default function VideoDetailPage() {
                   color: '#fff',
                 }}
               >
-                该视频暂不可播放
+                {t('runtime.notPlayableNow')}
               </div>
             )}
           </div>
@@ -174,48 +177,48 @@ export default function VideoDetailPage() {
               </Space>
             ) : null}
             <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="创作者">{detail.creatorName || '-'}</Descriptions.Item>
-              <Descriptions.Item label="时长">
+              <Descriptions.Item label={t('common.creator')}>{detail.creatorName || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.duration')}>
                 {formatDuration(detail.durationMs)}
               </Descriptions.Item>
-              <Descriptions.Item label="播放">{formatCount(detail.playCount)}</Descriptions.Item>
-              <Descriptions.Item label="发布时间">
+              <Descriptions.Item label={t('common.play')}>{formatCount(detail.playCount)}</Descriptions.Item>
+              <Descriptions.Item label={t('common.publishTime')}>
                 {formatDateTime(detail.publishedAt)}
               </Descriptions.Item>
               {detail.seriesId && detail.seriesId > 0 ? (
-                <Descriptions.Item label="所属系列">
+                <Descriptions.Item label={t('upload.series')}>
                   <Button
                     type="link"
                     size="small"
                     style={{ padding: 0 }}
                     onClick={() => navigate(`/series/${detail.seriesId}`)}
                   >
-                    {series?.title ?? `系列 #${detail.seriesId}`} · 第 {detail.episodeNo || 1} 集
+                    {series?.title ?? t('common.seriesFallback', { id: detail.seriesId })} · {t('common.episodeNo', { no: detail.episodeNo || 1 })}
                   </Button>
                 </Descriptions.Item>
               ) : null}
             </Descriptions>
             <Space wrap>
               <Button onClick={() => void toggleLike()}>
-                {detail.liked ? '已点赞' : '点赞'} {formatCount(detail.likeCount)}
+                {detail.liked ? t('detail.liked') : t('detail.like')} {formatCount(detail.likeCount)}
               </Button>
               <Button onClick={() => void toggleFavorite()}>
-                {detail.favorited ? '已收藏' : '收藏'} {formatCount(detail.favoriteCount)}
+                {detail.favorited ? t('detail.favorited') : t('detail.favorite')} {formatCount(detail.favoriteCount)}
               </Button>
               <Button
                 onClick={() => {
                   if (!canComment) {
-                    message.warning('暂无评论权限');
+                    message.warning(t('runtime.noCommentPermission'));
                     return;
                   }
                   setCommentsOpen(true);
                 }}
               >
-                评论 {formatCount(detail.commentCount)}
+                {t('detail.commentsCount', { count: formatCount(detail.commentCount) })}
               </Button>
             </Space>
             {!detail.commentable ? (
-              <Alert style={{ marginTop: 16 }} type="info" showIcon message="该视频暂不开放评论" />
+              <Alert style={{ marginTop: 16 }} type="info" showIcon message={t('runtime.commentsClosedVideo')} />
             ) : null}
           </div>
         </div>
@@ -223,9 +226,9 @@ export default function VideoDetailPage() {
 
       {series && series.episodes?.length ? (
         <Card
-          title={`系列：${series.title}`}
+          title={t('detail.seriesPrefix', { title: series.title })}
           size="small"
-          extra={<Typography.Text type="secondary">共 {series.episodes.length} 集</Typography.Text>}
+          extra={<Typography.Text type="secondary">{t('common.episodesCount', { count: series.episodes.length })}</Typography.Text>}
         >
           <Space wrap size={10}>
             {series.episodes.map((episode) => {
@@ -246,7 +249,7 @@ export default function VideoDetailPage() {
                   <ContentCover url={episode.coverUrl} title={episode.title} height={94} />
                   <div style={{ padding: '6px 8px' }}>
                     <Typography.Text strong ellipsis style={{ display: 'block', fontSize: 12 }}>
-                      第 {episode.episodeNo || 1} 集 · {episode.title}
+                      {t('common.episodeNo', { no: episode.episodeNo || 1 })} · {episode.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 11 }}>
                       {formatDuration(episode.durationMs)}

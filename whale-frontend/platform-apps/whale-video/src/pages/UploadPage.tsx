@@ -40,13 +40,15 @@ import {
 } from '../api/video';
 import { hasPermission } from '../api/client';
 import { readVideoMetadata, uploadFile, uploadVideoFile } from '../api/file';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
-/** 内容来源选项 */
-const SOURCE_OPTIONS: { value: ContentSource; label: string }[] = [
-  { value: 'ORIGINAL', label: '本人原创' },
-  { value: 'AUTHORIZED', label: '已取得授权' },
-  { value: 'ROYALTY_FREE', label: '无版权争议素材' },
-];
+/** 内容来源选项：只存词条键，渲染时现翻 */
+const SOURCE_KEYS = [
+  { value: 'ORIGINAL', key: 'enum.sourceOriginal' },
+  { value: 'AUTHORIZED', key: 'enum.sourceAuthorized' },
+  { value: 'ROYALTY_FREE', key: 'enum.sourceRoyaltyFree' },
+] as const;
 
 interface UploadFormValues {
   title: string;
@@ -72,6 +74,7 @@ function formatBytes(bytes?: number): string {
 export default function UploadPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [form] = Form.useForm<UploadFormValues>();
 
   const canUpload = hasPermission('sys:video:upload');
@@ -103,13 +106,15 @@ export default function UploadPage() {
 
   const [submitting, setSubmitting] = useState(false);
 
+  const sourceOptions = SOURCE_KEYS.map((item) => ({ value: item.value, label: t(item.key) }));
+
   useEffect(() => {
     if (!canUpload) {
       return;
     }
     fetchMeta()
       .then(setMeta)
-      .catch((error) => message.error(error instanceof Error ? error.message : '服务信息加载失败'));
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.serviceInfoLoadFailed')));
     fetchDeclaration()
       .then((status) => {
         setDeclaration(status);
@@ -118,13 +123,13 @@ export default function UploadPage() {
           setDeclarationOpen(true);
         }
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : '声明状态加载失败'));
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.declarationLoadFailed')));
     fetchCategories()
       .then(setCategories)
-      .catch((error) => message.error(error instanceof Error ? error.message : '分类加载失败'));
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')));
     fetchTags()
       .then(setTags)
-      .catch((error) => message.error(error instanceof Error ? error.message : '标签加载失败'));
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.tagLoadFailed')));
     fetchSeriesPage({ size: 100 })
       .then((page) => setSeriesList(page.records))
       .catch(() => setSeriesList([]));
@@ -135,7 +140,7 @@ export default function UploadPage() {
       return;
     }
     if (!agreed) {
-      message.warning('请先勾选确认声明');
+      message.warning(t('runtime.declarationConfirmRequired'));
       return;
     }
     setAccepting(true);
@@ -143,9 +148,9 @@ export default function UploadPage() {
       const status = await acceptDeclaration(declaration.version, contentSource);
       setDeclaration(status);
       setDeclarationOpen(false);
-      message.success('已签署声明');
+      message.success(t('runtime.declarationAccepted'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '声明签署失败');
+      message.error(error instanceof Error ? error.message : t('runtime.declarationAcceptFailed'));
     } finally {
       setAccepting(false);
     }
@@ -155,7 +160,7 @@ export default function UploadPage() {
 
   const handleVideoSelect = async (file: File) => {
     if (maxBytes && file.size > maxBytes) {
-      message.error(`文件超过当前类型上限 ${formatBytes(maxBytes)}`);
+      message.error(t('runtime.fileTooLarge', { size: formatBytes(maxBytes) }));
       return;
     }
     setUploadingVideo(true);
@@ -174,9 +179,9 @@ export default function UploadPage() {
       setHeight(metadata.height);
       setSizeBytes(uploaded.fileSize ?? file.size);
       setUploadPercent(100);
-      message.success('视频已上传');
+      message.success(t('runtime.videoUploaded'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '视频上传失败');
+      message.error(error instanceof Error ? error.message : t('runtime.videoUploadFailed'));
       setUploadPercent(0);
     } finally {
       setUploadingVideo(false);
@@ -189,9 +194,9 @@ export default function UploadPage() {
       const uploaded = await uploadFile(file);
       setCoverFileId(uploaded.id);
       setCoverName(uploaded.originalName ?? file.name);
-      message.success('封面已上传');
+      message.success(t('runtime.coverUploaded'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '封面上传失败');
+      message.error(error instanceof Error ? error.message : t('runtime.coverUploadFailed'));
     } finally {
       setUploadingCover(false);
     }
@@ -200,15 +205,15 @@ export default function UploadPage() {
   const handleSubmit = async (values: UploadFormValues) => {
     if (!declaration?.accepted) {
       setDeclarationOpen(true);
-      message.warning('请先签署上传声明');
+      message.warning(t('runtime.declarationSignFirst'));
       return;
     }
     if (!videoFileId) {
-      message.warning('请先上传视频文件');
+      message.warning(t('runtime.videoUploadFirst'));
       return;
     }
     if (!durationMs) {
-      message.warning('视频时长未读取，请重新上传视频');
+      message.warning(t('runtime.durationNotReady'));
       return;
     }
     setSubmitting(true);
@@ -236,7 +241,7 @@ export default function UploadPage() {
       } else {
         await createVideo(input);
       }
-      message.success(values.publishNow ? '作品已上传并发布' : '作品已保存为草稿');
+      message.success(values.publishNow ? t('runtime.workPublishedAndUploaded') : t('runtime.workSavedAsDraft'));
       form.resetFields();
       setVideoFileId(undefined);
       setVideoName('');
@@ -249,7 +254,7 @@ export default function UploadPage() {
       setCoverName('');
       navigate('/mine');
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '作品提交失败');
+      message.error(error instanceof Error ? error.message : t('runtime.workSubmitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -259,11 +264,11 @@ export default function UploadPage() {
     return (
       <Result
         status="403"
-        title="暂无上传权限"
-        subTitle="上传作品需要 sys:video:upload 权限，请联系租户管理员开通"
+        title={t('shell.noUploadPermission')}
+        subTitle={t('shell.uploadPermissionHint')}
         extra={
           <Button type="primary" onClick={() => navigate('/home')}>
-            返回首页
+            {t('common.backHome')}
           </Button>
         }
       />
@@ -280,13 +285,13 @@ export default function UploadPage() {
   return (
     <div style={{ maxWidth: 880, margin: '0 auto' }}>
       <Card
-        title="上传作品"
+        title={t('upload.title')}
         extra={
           declaration?.accepted ? (
-            <Typography.Text type="secondary">已签署声明 {declaration.version}</Typography.Text>
+            <Typography.Text type="secondary">{t('upload.declared', { version: declaration.version })}</Typography.Text>
           ) : (
             <Button size="small" danger onClick={() => setDeclarationOpen(true)}>
-              待签署声明
+              {t('upload.declarePending')}
             </Button>
           )
         }
@@ -295,13 +300,17 @@ export default function UploadPage() {
           style={{ marginBottom: 16 }}
           type="warning"
           showIcon
-          message="上传前须签署《内容合法与版权无争议声明》"
-          description="请确保你对上传内容拥有完整权利；公开作品由运营事后复核，存在权利争议将被下架。"
+          message={t('upload.declareRequired')}
+          description={t('upload.declareDesc')}
         />
         {meta ? (
           <Typography.Paragraph type="secondary">
-            允许格式 {meta.contentTypes.join(' / ')}；短视频上限 {formatBytes(meta.shortMaxBytes)}
-            、视频上限 {formatBytes(meta.videoMaxBytes)}；票据有效期 {meta.playTicketTtlSeconds}s。
+            {t('upload.formats', {
+              types: meta.contentTypes.join(' / '),
+              shortLimit: formatBytes(meta.shortMaxBytes),
+              videoLimit: formatBytes(meta.videoMaxBytes),
+              ttl: meta.playTicketTtlSeconds,
+            })}
           </Typography.Paragraph>
         ) : null}
 
@@ -311,17 +320,17 @@ export default function UploadPage() {
           initialValues={{ visibility: 'PUBLIC', publishNow: true }}
           onFinish={(values) => void handleSubmit(values)}
         >
-          <Form.Item label="内容类型" required>
+          <Form.Item label={t('upload.contentType')} required>
             <Radio.Group
               value={contentType}
               onChange={(event) => setContentType(event.target.value as 'SHORT_VIDEO' | 'VIDEO')}
             >
-              <Radio.Button value="SHORT_VIDEO">短视频</Radio.Button>
-              <Radio.Button value="VIDEO">视频</Radio.Button>
+              <Radio.Button value="SHORT_VIDEO">{t('enum.shortVideo')}</Radio.Button>
+              <Radio.Button value="VIDEO">{t('enum.video')}</Radio.Button>
             </Radio.Group>
           </Form.Item>
 
-          <Form.Item label="视频文件（必填）">
+          <Form.Item label={t('upload.videoFile')}>
             <Space direction="vertical" size={6} style={{ width: '100%' }}>
               <Space>
                 <Upload
@@ -333,13 +342,13 @@ export default function UploadPage() {
                   }}
                 >
                   <Button loading={uploadingVideo}>
-                    {videoFileId ? '重新上传视频' : '选择视频文件'}
+                    {videoFileId ? t('upload.reuploadVideo') : t('upload.selectVideo')}
                   </Button>
                 </Upload>
                 {videoName ? (
                   <Typography.Text>
                     {videoName}
-                    {durationMs ? `（${Math.round(durationMs / 1000)} 秒` : ''}
+                    {durationMs ? `（${Math.round(durationMs / 1000)} ${t('upload.seconds')}` : ''}
                     {width && height ? `，${width}×${height}` : ''}
                     {durationMs ? '）' : ''}
                   </Typography.Text>
@@ -351,7 +360,7 @@ export default function UploadPage() {
             </Space>
           </Form.Item>
 
-          <Form.Item label="封面（可选）">
+          <Form.Item label={t('upload.cover')}>
             <Space>
               <Upload
                 showUploadList={false}
@@ -362,43 +371,43 @@ export default function UploadPage() {
                 }}
               >
                 <Button loading={uploadingCover}>
-                  {coverFileId ? '重新上传封面' : '选择封面图片'}
+                  {coverFileId ? t('upload.reuploadCover') : t('upload.selectCover')}
                 </Button>
               </Upload>
               {coverName ? <Typography.Text>{coverName}</Typography.Text> : null}
             </Space>
           </Form.Item>
 
-          <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}>
-            <Input maxLength={200} showCount placeholder="作品标题" />
+          <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('upload.enterTitle') }]}>
+            <Input maxLength={200} showCount placeholder={t('upload.titlePlaceholder')} />
           </Form.Item>
-          <Form.Item name="subtitle" label="副标题">
-            <Input maxLength={200} placeholder="可选" />
+          <Form.Item name="subtitle" label={t('common.subtitle')}>
+            <Input maxLength={200} placeholder={t('upload.optional')} />
           </Form.Item>
-          <Form.Item name="description" label="简介">
+          <Form.Item name="description" label={t('common.description')}>
             <Input.TextArea
               maxLength={2000}
               showCount
               autoSize={{ minRows: 3, maxRows: 6 }}
-              placeholder="作品简介"
+              placeholder={t('upload.descriptionPlaceholder')}
             />
           </Form.Item>
-          <Form.Item name="categoryId" label="分类">
-            <Select allowClear placeholder="选择分类" options={categoryOptions} />
+          <Form.Item name="categoryId" label={t('common.category')}>
+            <Select allowClear placeholder={t('upload.selectCategory')} options={categoryOptions} />
           </Form.Item>
           {contentType === 'VIDEO' ? (
             <>
               <Form.Item
                 name="seriesId"
-                label="所属系列"
-                extra={seriesList.length === 0 ? '暂无可选系列，系列由运营创建并上架' : undefined}
+                label={t('upload.series')}
+                extra={seriesList.length === 0 ? t('upload.noSeriesHint') : undefined}
               >
                 <Select
                   allowClear
-                  placeholder="不加入系列"
+                  placeholder={t('upload.noSeries')}
                   options={seriesList.map((item) => ({
                     value: item.id,
-                    label: `${item.title}（${item.episodeCount} 集）`,
+                    label: t('upload.seriesOption', { title: item.title, count: item.episodeCount }),
                   }))}
                 />
               </Form.Item>
@@ -410,14 +419,14 @@ export default function UploadPage() {
                   getFieldValue('seriesId') ? (
                     <Form.Item
                       name="episodeNo"
-                      label="集数"
-                      rules={[{ required: true, message: '请输入集数' }]}
+                      label={t('upload.episodeNo')}
+                      rules={[{ required: true, message: t('upload.enterEpisode') }]}
                     >
                       <InputNumber
                         min={1}
                         precision={0}
                         style={{ width: 160 }}
-                        placeholder="第几集"
+                        placeholder={t('upload.episodePlaceholder')}
                       />
                     </Form.Item>
                   ) : null
@@ -425,53 +434,53 @@ export default function UploadPage() {
               </Form.Item>
             </>
           ) : null}
-          <Form.Item name="tagIds" label="标签">
+          <Form.Item name="tagIds" label={t('common.tags')}>
             <Select
               mode="multiple"
               allowClear
-              placeholder="选择标签"
+              placeholder={t('upload.tagPlaceholder')}
               options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
             />
           </Form.Item>
-          <Form.Item name="visibility" label="可见性" rules={[{ required: true }]}>
+          <Form.Item name="visibility" label={t('common.visibility')} rules={[{ required: true }]}>
             <Radio.Group>
-              <Radio value="PUBLIC">公开（租户内可见）</Radio>
-              <Radio value="PRIVATE">私密（仅本人可见）</Radio>
+              <Radio value="PUBLIC">{t('enum.publicScope')}</Radio>
+              <Radio value="PRIVATE">{t('enum.privateScope')}</Radio>
             </Radio.Group>
           </Form.Item>
-          <Form.Item label="内容来源" required>
+          <Form.Item label={t('upload.source')} required>
             <Select
               value={contentSource}
               onChange={(value) => setContentSource(value)}
-              options={SOURCE_OPTIONS}
+              options={sourceOptions}
             />
           </Form.Item>
           <Form.Item name="publishNow" valuePropName="checked">
-            <Checkbox>提交后立即发布（关闭则保存为草稿）</Checkbox>
+            <Checkbox>{t('upload.publishNow')}</Checkbox>
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit" loading={submitting}>
-                提交作品
+                {t('upload.submit')}
               </Button>
-              <Button onClick={() => navigate('/mine')}>返回我的作品</Button>
+              <Button onClick={() => navigate('/mine')}>{t('upload.backMine')}</Button>
             </Space>
           </Form.Item>
         </Form>
       </Card>
 
       <Modal
-        title={declaration?.title ?? '内容合法与版权无争议声明'}
+        title={declaration?.title ?? t('upload.declarationTitle')}
         open={declarationOpen}
         width={680}
         confirmLoading={accepting}
         onOk={() => void handleAccept()}
         onCancel={() => setDeclarationOpen(false)}
-        okText="确认签署"
-        cancelText="稍后"
+        okText={t('upload.confirmSign')}
+        cancelText={t('upload.later')}
       >
         <Typography.Paragraph type="secondary">
-          版本 {declaration?.version ?? '-'}
+          {t('upload.version', { version: declaration?.version ?? '-' })}
         </Typography.Paragraph>
         <div
           style={{
@@ -483,20 +492,20 @@ export default function UploadPage() {
             lineHeight: 1.7,
           }}
         >
-          {declaration?.text ?? '声明内容加载中…'}
+          {declaration?.text ?? t('upload.declarationLoading')}
         </div>
         <Select
           style={{ width: '100%', marginTop: 12 }}
           value={contentSource}
           onChange={(value) => setContentSource(value)}
-          options={SOURCE_OPTIONS}
+          options={sourceOptions}
         />
         <Checkbox
           style={{ marginTop: 12 }}
           checked={agreed}
           onChange={(event) => setAgreed(event.target.checked)}
         >
-          我已阅读并承诺内容合法、版权无争议，且对上传内容独立承担全部责任
+          {t('upload.agreement')}
         </Checkbox>
       </Modal>
     </div>

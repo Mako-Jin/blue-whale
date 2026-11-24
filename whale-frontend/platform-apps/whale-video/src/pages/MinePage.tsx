@@ -43,6 +43,8 @@ import {
   type TagView,
 } from '../api/video';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import {
   formatCount,
   formatDateTime,
@@ -65,20 +67,22 @@ interface EditFormValues {
   visibility: ContentVisibility;
 }
 
-const VISIBILITY_OPTIONS = [
-  { value: 'PUBLIC', label: '公开' },
-  { value: 'PRIVATE', label: '私密' },
-];
+/** 选项只存词条键，渲染时现翻 */
+const VISIBILITY_KEYS = [
+  { value: 'PUBLIC', key: 'enum.public' },
+  { value: 'PRIVATE', key: 'enum.private' },
+] as const;
 
-const PUBLISH_STATE_OPTIONS = [
-  { value: 'DRAFT', label: '草稿' },
-  { value: 'PUBLISHED', label: '已发布' },
-  { value: 'OFFLINE', label: '已下架' },
-];
+const PUBLISH_STATE_KEYS = [
+  { value: 'DRAFT', key: 'enum.draft' },
+  { value: 'PUBLISHED', key: 'enum.published' },
+  { value: 'OFFLINE', key: 'enum.offline' },
+] as const;
 
 export default function MinePage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const tableRef = useRef<ProTableRef>(null);
   const [editForm] = Form.useForm<EditFormValues>();
 
@@ -94,16 +98,19 @@ export default function MinePage() {
   const [editing, setEditing] = useState<ContentEditView | null>(null);
   const [editOpen, setEditOpen] = useState(false);
 
+  const visibilityOptions = VISIBILITY_KEYS.map((item) => ({ value: item.value, label: t(item.key) }));
+  const publishStateOptions = PUBLISH_STATE_KEYS.map((item) => ({ value: item.value, label: t(item.key) }));
+
   useEffect(() => {
     if (!canUpload) {
       return;
     }
     fetchCategories()
       .then(setCategories)
-      .catch((error) => message.error(error instanceof Error ? error.message : '分类加载失败'));
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')));
     fetchTags()
       .then(setTags)
-      .catch((error) => message.error(error instanceof Error ? error.message : '标签加载失败'));
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.tagLoadFailed')));
     fetchSeriesPage({ size: 100 })
       .then((page) => setSeriesList(page.records))
       .catch(() => setSeriesList([]));
@@ -118,14 +125,14 @@ export default function MinePage() {
       setEditing(data);
       setEditOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '作品详情加载失败');
+      message.error(error instanceof Error ? error.message : t('runtime.workDetailLoadFailed'));
     }
   };
 
   const handleSave = async (values: EditFormValues) => {
     if (!editing?.videoFileId) {
-      message.error('缺少视频文件标识，无法保存，请联系管理员');
-      throw new Error('缺少视频文件标识');
+      message.error(t('runtime.missingVideoFileId'));
+      throw new Error(t('runtime.missingVideoFileIdShort'));
     }
     const input = {
       videoFileId: editing.videoFileId,
@@ -151,11 +158,11 @@ export default function MinePage() {
       } else {
         await updateVideo(editing.id, input);
       }
-      message.success('作品已更新');
+      message.success(t('runtime.workUpdated'));
       setEditOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '作品更新失败');
+      message.error(error instanceof Error ? error.message : t('runtime.workUpdateFailed'));
       throw error;
     }
   };
@@ -167,20 +174,20 @@ export default function MinePage() {
       } else {
         await (publish ? publishVideo(row.id) : offlineVideo(row.id));
       }
-      message.success(publish ? '作品已发布' : '作品已下架');
+      message.success(publish ? t('runtime.workPublished') : t('runtime.workOfflined'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : t('runtime.operationFailed'));
     }
   };
 
   const handleDelete = async (row: OwnerContentView) => {
     try {
       await (contentType === 'SHORT_VIDEO' ? deleteShortVideo(row.id) : deleteVideo(row.id));
-      message.success('作品已删除');
+      message.success(t('runtime.workDeleted'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : t('runtime.deleteFailed'));
     }
   };
 
@@ -188,11 +195,11 @@ export default function MinePage() {
     return (
       <Result
         status="403"
-        title="暂无作品管理权限"
-        subTitle="管理作品需要 sys:video:upload 权限，请联系租户管理员开通"
+        title={t('shell.noManagePermission')}
+        subTitle={t('shell.managePermissionHint')}
         extra={
           <Button type="primary" onClick={() => navigate('/home')}>
-            返回首页
+            {t('common.backHome')}
           </Button>
         }
       />
@@ -209,14 +216,14 @@ export default function MinePage() {
   // 当前作品所属系列可能已下架而不在可选列表中，仍需回填展示
   const seriesOptions = seriesList.map((item) => ({
     value: item.id,
-    label: `${item.title}（${item.episodeCount} 集）`,
+    label: t('upload.seriesOption', { title: item.title, count: item.episodeCount }),
   }));
   if (
     editing?.seriesId &&
     editing.seriesId > 0 &&
     !seriesList.some((item) => item.id === editing.seriesId)
   ) {
-    seriesOptions.unshift({ value: editing.seriesId, label: `系列 #${editing.seriesId}` });
+    seriesOptions.unshift({ value: editing.seriesId, label: t('common.seriesFallback', { id: editing.seriesId }) });
   }
 
   return (
@@ -225,47 +232,47 @@ export default function MinePage() {
         activeKey={contentType}
         onChange={(key) => setContentType(key as MineType)}
         items={[
-          { key: 'SHORT_VIDEO', label: '我的短视频' },
-          { key: 'VIDEO', label: '我的视频' },
+          { key: 'SHORT_VIDEO', label: t('mine.myShorts') },
+          { key: 'VIDEO', label: t('mine.myVideos') },
         ]}
       />
       <ProTable<OwnerContentView, PageQuery>
         key={contentType}
         ref={tableRef}
         rowKey="id"
-        title={contentType === 'SHORT_VIDEO' ? '我的短视频' : '我的视频'}
+        title={contentType === 'SHORT_VIDEO' ? t('mine.myShorts') : t('mine.myVideos')}
         request={request}
         params={{ keyword, visibility, publishState }}
-        onError={(error) => message.error(error instanceof Error ? error.message : '作品加载失败')}
+        onError={(error) => message.error(error instanceof Error ? error.message : t('runtime.workLoadFailed'))}
         search={
           <SearchForm
             items={[
               {
                 name: 'keyword',
-                label: '关键词',
-                element: <Input allowClear placeholder="标题 / 副标题" />,
+                label: t('mine.keyword'),
+                element: <Input allowClear placeholder={t('mine.keywordPlaceholder')} />,
               },
               {
                 name: 'visibility',
-                label: '可见性',
+                label: t('common.visibility'),
                 element: (
                   <Select
                     allowClear
-                    placeholder="全部"
+                    placeholder={t('mine.selectAll')}
                     style={{ width: 120 }}
-                    options={VISIBILITY_OPTIONS}
+                    options={visibilityOptions}
                   />
                 ),
               },
               {
                 name: 'publishState',
-                label: '状态',
+                label: t('common.status'),
                 element: (
                   <Select
                     allowClear
-                    placeholder="全部"
+                    placeholder={t('mine.selectAll')}
                     style={{ width: 120 }}
-                    options={PUBLISH_STATE_OPTIONS}
+                    options={publishStateOptions}
                   />
                 ),
               },
@@ -284,12 +291,12 @@ export default function MinePage() {
         }
         toolbar={
           <Button type="primary" onClick={() => navigate('/upload')}>
-            上传新作品
+            {t('mine.uploadNew')}
           </Button>
         }
         columns={[
           {
-            title: '作品',
+            title: t('mine.colWork'),
             dataIndex: 'title',
             render: (value: string, row) => (
               <Space direction="vertical" size={0}>
@@ -299,61 +306,61 @@ export default function MinePage() {
                 ) : null}
                 {row.seriesId && row.seriesId > 0 ? (
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    系列 #{row.seriesId} · 第 {row.episodeNo || 1} 集
+                    {t('mine.seriesEpisode', { id: row.seriesId, no: row.episodeNo || 1 })}
                   </Typography.Text>
                 ) : null}
               </Space>
             ),
           },
           {
-            title: '可见性',
+            title: t('mine.colVisibility'),
             dataIndex: 'visibility',
             width: 90,
             render: (value: ContentVisibility | undefined) => renderVisibility(value),
           },
           {
-            title: '状态',
+            title: t('mine.colStatus'),
             dataIndex: 'publishState',
             width: 100,
             render: (value: PublishState | undefined) => renderPublishState(value),
           },
           {
-            title: '版权',
+            title: t('mine.colCopyright'),
             dataIndex: 'copyrightState',
             width: 110,
             render: (value, row) => renderCopyrightState(value, row.takedownReason),
           },
           {
-            title: '时长',
+            title: t('mine.colDuration'),
             dataIndex: 'durationMs',
             width: 90,
             render: (value: number | undefined) => formatDuration(value),
           },
           {
-            title: '播放 / 点赞',
+            title: t('mine.colCounts'),
             key: 'counts',
             width: 120,
             render: (_, row) => `${formatCount(row.playCount)} / ${formatCount(row.likeCount)}`,
           },
           {
-            title: '创建时间',
+            title: t('mine.colCreateTime'),
             dataIndex: 'createTime',
             width: 150,
             render: (value: string | undefined) => formatDateTime(value),
           },
           {
-            title: '操作',
+            title: t('mine.colAction'),
             key: 'action',
             width: 260,
             render: (_, row) => (
               <Space size={4} wrap>
                 {contentType === 'SHORT_VIDEO' ? (
                   <Button type="link" size="small" onClick={() => navigate(`/shorts/${row.id}`)}>
-                    详情
+                    {t('mine.detail')}
                   </Button>
                 ) : null}
                 <Button type="link" size="small" onClick={() => void openEdit(row)}>
-                  编辑
+                  {t('common.edit')}
                 </Button>
                 {row.publishState === 'PUBLISHED' ? (
                   <Button
@@ -361,7 +368,7 @@ export default function MinePage() {
                     size="small"
                     onClick={() => void handlePublishToggle(row, false)}
                   >
-                    下架
+                    {t('mine.offline')}
                   </Button>
                 ) : (
                   <Button
@@ -369,12 +376,12 @@ export default function MinePage() {
                     size="small"
                     onClick={() => void handlePublishToggle(row, true)}
                   >
-                    发布
+                    {t('mine.publish')}
                   </Button>
                 )}
-                <Popconfirm title="确认删除该作品？" onConfirm={() => void handleDelete(row)}>
+                <Popconfirm title={t('runtime.confirmDeleteWork')} onConfirm={() => void handleDelete(row)}>
                   <Button type="link" size="small" danger>
-                    删除
+                    {t('common.delete')}
                   </Button>
                 </Popconfirm>
               </Space>
@@ -388,18 +395,18 @@ export default function MinePage() {
         style={{ marginTop: 16 }}
         type="info"
         showIcon
-        message="版权下架的作品不可播放且不对其他用户可见"
+        message={t('mine.declareInfo')}
         description={
           <span>
-            如认为处理有误，请联系租户运营复核。版权下架原因会展示在「版权」列的提示中。
-            {editing?.takedownReason ? `当前编辑作品下架原因：${editing.takedownReason}` : ''}
+            {t('mine.declareDesc')}
+            {editing?.takedownReason ? t('mine.takedownReason', { reason: editing.takedownReason }) : ''}
           </span>
         }
       />
 
       <FormModal<EditFormValues>
         open={editOpen}
-        title={editing ? `编辑作品：${editing.title ?? ''}` : '编辑作品'}
+        title={editing ? t('mine.editWorkTitle', { title: editing.title ?? '' }) : t('mine.editWork')}
         form={editForm}
         width={640}
         initialValues={{
@@ -415,22 +422,22 @@ export default function MinePage() {
         onOk={handleSave}
         onCancel={() => setEditOpen(false)}
       >
-        <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}>
+        <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('upload.enterTitle') }]}>
           <Input maxLength={200} showCount />
         </Form.Item>
-        <Form.Item name="subtitle" label="副标题">
+        <Form.Item name="subtitle" label={t('common.subtitle')}>
           <Input maxLength={200} />
         </Form.Item>
-        <Form.Item name="description" label="简介">
+        <Form.Item name="description" label={t('common.description')}>
           <Input.TextArea maxLength={2000} showCount autoSize={{ minRows: 3, maxRows: 6 }} />
         </Form.Item>
-        <Form.Item name="categoryId" label="分类">
-          <Select allowClear placeholder="选择分类" options={categoryOptions} />
+        <Form.Item name="categoryId" label={t('common.category')}>
+          <Select allowClear placeholder={t('upload.selectCategory')} options={categoryOptions} />
         </Form.Item>
         {contentType === 'VIDEO' ? (
           <>
-            <Form.Item name="seriesId" label="所属系列">
-              <Select allowClear placeholder="不加入系列" options={seriesOptions} />
+            <Form.Item name="seriesId" label={t('upload.series')}>
+              <Select allowClear placeholder={t('upload.noSeries')} options={seriesOptions} />
             </Form.Item>
             <Form.Item
               noStyle
@@ -440,14 +447,14 @@ export default function MinePage() {
                 getFieldValue('seriesId') ? (
                   <Form.Item
                     name="episodeNo"
-                    label="集数"
-                    rules={[{ required: true, message: '请输入集数' }]}
+                    label={t('upload.episodeNo')}
+                    rules={[{ required: true, message: t('upload.enterEpisode') }]}
                   >
                     <InputNumber
                       min={1}
                       precision={0}
                       style={{ width: 160 }}
-                      placeholder="第几集"
+                      placeholder={t('upload.episodePlaceholder')}
                     />
                   </Form.Item>
                 ) : null
@@ -455,20 +462,20 @@ export default function MinePage() {
             </Form.Item>
           </>
         ) : null}
-        <Form.Item name="tagIds" label="标签">
+        <Form.Item name="tagIds" label={t('common.tags')}>
           <Select
             mode="multiple"
             allowClear
-            placeholder="选择标签"
+            placeholder={t('upload.tagPlaceholder')}
             options={tags.map((tag) => ({ value: tag.id, label: tag.name }))}
           />
         </Form.Item>
-        <Form.Item name="visibility" label="可见性" rules={[{ required: true }]}>
-          <Select options={VISIBILITY_OPTIONS} />
+        <Form.Item name="visibility" label={t('common.visibility')} rules={[{ required: true }]}>
+          <Select options={visibilityOptions} />
         </Form.Item>
         {editing?.publishState === 'PUBLISHED' ? (
-          <Tooltip title="已发布作品修改后会立即失效缓存，用户侧可见性随可见性设置变化">
-            <Typography.Text type="secondary">当前作品已发布</Typography.Text>
+          <Tooltip title={t('mine.publishedHint')}>
+            <Typography.Text type="secondary">{t('mine.currentPublished')}</Typography.Text>
           </Tooltip>
         ) : null}
       </FormModal>

@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { buildStreamUrl, createPlayTicket, reportProgress, type PlayTicket } from '../api/video';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatDuration } from '../utils/videoDisplay';
 
 /** 进度上报间隔（毫秒） */
@@ -53,6 +55,7 @@ export default function ContentPlayer({
   style,
   fit = 'cover',
 }: ContentPlayerProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const progressRef = useRef(0);
@@ -129,7 +132,7 @@ export default function ContentPlayer({
             if (cancelled) {
               return;
             }
-            const message = reason instanceof Error ? reason.message : '播放票据刷新失败';
+            const message = reason instanceof Error ? reason.message : tt('runtime.ticketRefreshFailed');
             setError(message);
             onErrorRef.current?.(message);
           });
@@ -159,7 +162,7 @@ export default function ContentPlayer({
         if (cancelled) {
           return;
         }
-        const message = reason instanceof Error ? reason.message : '播放票据申请失败';
+        const message = reason instanceof Error ? reason.message : tt('runtime.ticketApplyFailed');
         setError(message);
         onErrorRef.current?.(message);
       }
@@ -372,11 +375,11 @@ export default function ContentPlayer({
           onPlay={() => setPaused(false)}
           onPause={handlePause}
           onEnded={handleEnded}
-          onError={() => setError('视频加载失败，请稍后重试或切换下一条')}
+          onError={() => setError(tt('runtime.videoLoadRetry'))}
         />
       ) : (
         <div style={centerStyle}>
-          <span style={{ color: 'rgba(255,255,255,0.75)' }}>{error ?? '加载中…'}</span>
+          <span style={{ color: 'rgba(255,255,255,0.75)' }}>{error ?? t('common.loading')}</span>
         </div>
       )}
 
@@ -400,7 +403,7 @@ export default function ContentPlayer({
           type="button"
           style={controlStyle}
           onClick={togglePlay}
-          aria-label={paused ? '播放' : '暂停'}
+          aria-label={paused ? t('player.play') : t('player.pause')}
         >
           {paused ? '▶' : '⏸'}
         </button>
@@ -408,7 +411,7 @@ export default function ContentPlayer({
           type="button"
           style={controlStyle}
           onClick={toggleMute}
-          aria-label={muted ? '取消静音' : '静音'}
+          aria-label={muted ? t('player.unmute') : t('player.mute')}
         >
           {muted ? '🔇' : '🔊'}
         </button>
@@ -422,8 +425,8 @@ export default function ContentPlayer({
           type="button"
           style={controlStyle}
           onClick={toggleFullscreen}
-          aria-label={fullscreen ? '退出全屏' : '全屏'}
-          title={fullscreen ? '退出全屏（F）' : '全屏（F）'}
+          aria-label={fullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}
+          title={fullscreen ? t('player.exitFullscreenHint') : t('player.fullscreenHint')}
         >
           {fullscreen ? '⛗' : '⛶'}
         </button>

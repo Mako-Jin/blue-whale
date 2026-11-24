@@ -29,6 +29,8 @@ import {
 } from '../api/video';
 import { hasPermission } from '../api/client';
 import ContentCover from '../components/ContentCover';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDuration } from '../utils/videoDisplay';
 
 /** 视频每页条数 */
@@ -40,6 +42,7 @@ const SERIES_LIMIT = 8;
 export default function VideosPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const canBrowse = hasPermission('sys:video:browse');
 
   const [categories, setCategories] = useState<CategoryView[]>([]);
@@ -66,7 +69,7 @@ export default function VideosPage() {
         ),
       )
       .catch((reason: unknown) =>
-        message.error(reason instanceof Error ? reason.message : '分类加载失败'),
+        message.error(reason instanceof Error ? reason.message : tt('runtime.categoryLoadFailed')),
       );
     fetchSeriesPage({ size: SERIES_LIMIT })
       .then((page) => {
@@ -100,7 +103,7 @@ export default function VideosPage() {
         if (cancelled) {
           return;
         }
-        const text = reason instanceof Error ? reason.message : '视频列表加载失败';
+        const text = reason instanceof Error ? reason.message : tt('runtime.videoListLoadFailed');
         setError(text);
         setRecords([]);
       })
@@ -118,11 +121,11 @@ export default function VideosPage() {
     return (
       <Result
         status="403"
-        title="暂无浏览权限"
-        subTitle="浏览视频需要 sys:video:browse 权限，请联系租户管理员开通"
+        title={t('shell.noBrowsePermission')}
+        subTitle={t('shell.browsePermissionHint', { section: t('shell.navVideos') })}
         extra={
           <Button type="primary" onClick={() => navigate('/home')}>
-            返回首页
+            {t('common.backHome')}
           </Button>
         }
       />
@@ -132,14 +135,14 @@ export default function VideosPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Typography.Title level={3} style={{ margin: 0 }}>
-        视频
+        {t('shell.navVideos')}
       </Typography.Title>
 
       {series.length > 0 ? (
         <Card
-          title="系列精选"
+          title={t('videos.featuredSeries')}
           size="small"
-          extra={<Typography.Text type="secondary">共 {seriesTotal} 个系列</Typography.Text>}
+          extra={<Typography.Text type="secondary">{t('videos.seriesCount', { count: seriesTotal })}</Typography.Text>}
         >
           <Row gutter={[16, 16]}>
             {series.map((item) => (
@@ -156,7 +159,7 @@ export default function VideosPage() {
                       {item.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {item.creatorName || '系列'} · {item.episodeCount} 集
+                      {item.creatorName || t('enum.series')} · {t('common.episodesCount', { count: item.episodeCount })}
                     </Typography.Text>
                   </div>
                 </Card>
@@ -167,14 +170,14 @@ export default function VideosPage() {
       ) : null}
 
       <Card
-        title="全部视频"
+        title={t('videos.allVideos')}
         size="small"
         extra={
           <Space wrap>
             <Select<number>
               value={categoryId}
               allowClear
-              placeholder="全部分类"
+              placeholder={t('common.allCategories')}
               style={{ width: 150 }}
               options={categories.map((category) => ({ value: category.id, label: category.name }))}
               onChange={(value) => {
@@ -185,7 +188,7 @@ export default function VideosPage() {
             <Input.Search
               value={keyword}
               allowClear
-              placeholder="搜索视频标题 / 副标题"
+              placeholder={t('videos.searchPlaceholder')}
               style={{ width: 260 }}
               onChange={(event) => {
                 setKeyword(event.target.value);
@@ -210,7 +213,7 @@ export default function VideosPage() {
           </div>
         ) : records.length === 0 ? (
           <Empty
-            description={keyword ? '没有匹配的视频' : '还没有已发布的视频'}
+            description={keyword ? t('videos.emptyMatch') : t('videos.emptyPublished')}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           />
         ) : (
@@ -229,15 +232,15 @@ export default function VideosPage() {
                       {record.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {record.creatorName || '创作者'} · {formatDuration(record.durationMs)} ·{' '}
-                      {formatCount(record.playCount)} 次播放
+                      {record.creatorName || t('common.creator')} · {formatDuration(record.durationMs)} ·{' '}
+                      {t('common.playsCount', { count: formatCount(record.playCount) })}
                     </Typography.Text>
                     <Space size={4} wrap style={{ marginTop: 6 }}>
                       {record.seriesId && record.seriesId > 0 ? (
-                        <Tag color="purple">第 {record.episodeNo || 1} 集</Tag>
+                        <Tag color="purple">{t('common.episodeNo', { no: record.episodeNo || 1 })}</Tag>
                       ) : null}
                       <Tag color={record.playable ? 'green' : 'default'}>
-                        {record.playable ? '可播放' : '暂不可播'}
+                        {record.playable ? t('common.playable') : t('common.notPlayable')}
                       </Tag>
                       {record.tags?.slice(0, 1).map((tag) => (
                         <Tag key={tag}>{tag}</Tag>
@@ -257,7 +260,7 @@ export default function VideosPage() {
               pageSize={PAGE_SIZE}
               total={total}
               showSizeChanger={false}
-              showTotal={(count) => `共 ${count} 条`}
+              showTotal={(count) => t('common.totalItems', { count })}
               onChange={(page) => setCurrent(page)}
             />
           </div>

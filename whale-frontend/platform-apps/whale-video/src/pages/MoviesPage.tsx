@@ -31,6 +31,8 @@ import {
 } from '../api/video';
 import { hasPermission } from '../api/client';
 import ContentCover from '../components/ContentCover';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDuration } from '../utils/videoDisplay';
 
 /** 电影每页条数 */
@@ -49,6 +51,7 @@ function rankingTitle(label: string) {
 
 export default function MoviesPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const canBrowse = hasPermission('sys:video:browse');
 
   const [categories, setCategories] = useState<CategoryView[]>([]);
@@ -116,7 +119,7 @@ export default function MoviesPage() {
         if (cancelled) {
           return;
         }
-        const text = reason instanceof Error ? reason.message : '电影列表加载失败';
+        const text = reason instanceof Error ? reason.message : tt('runtime.movieListLoadFailed');
         setError(text);
         setRecords([]);
       })
@@ -134,11 +137,11 @@ export default function MoviesPage() {
     return (
       <Result
         status="403"
-        title="暂无浏览权限"
-        subTitle="浏览电影需要 sys:video:browse 权限，请联系租户管理员开通"
+        title={t('shell.noBrowsePermission')}
+        subTitle={t('shell.browsePermissionHint', { section: t('shell.navMovies') })}
         extra={
           <Button type="primary" onClick={() => navigate('/home')}>
-            返回首页
+            {t('common.backHome')}
           </Button>
         }
       />
@@ -148,7 +151,7 @@ export default function MoviesPage() {
   const renderRanking = (title: string, items: PublicContentView[]) => (
     <Card title={rankingTitle(title)} size="small" style={{ flex: '1 1 420px', minWidth: 320 }}>
       {items.length === 0 ? (
-        <Empty description="暂无榜单数据" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        <Empty description={t('videos.rankingEmpty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
         <Space direction="vertical" size={6} style={{ width: '100%' }}>
           {items.map((item, index) => (
@@ -164,7 +167,7 @@ export default function MoviesPage() {
                 {item.title}
               </Typography.Text>
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {formatCount(item.playCount)} 次播放
+                {t('common.playsCount', { count: formatCount(item.playCount) })}
               </Typography.Text>
             </div>
           ))}
@@ -176,21 +179,21 @@ export default function MoviesPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Typography.Title level={3} style={{ margin: 0 }}>
-        电影
+        {t('videos.movies')}
       </Typography.Title>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
-        {renderRanking('热门榜', hot)}
-        {renderRanking('新片榜', latest)}
+        {renderRanking(t('videos.rankingHot'), hot)}
+        {renderRanking(t('videos.rankingNew'), latest)}
       </div>
 
       <Card
-        title="电影片单"
+        title={t('videos.collections')}
         size="small"
-        extra={<Typography.Text type="secondary">共 {collections.length} 个片单</Typography.Text>}
+        extra={<Typography.Text type="secondary">{t('videos.collectionCount', { count: collections.length })}</Typography.Text>}
       >
         {collections.length === 0 ? (
-          <Empty description="暂无已上架片单" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty description={t('videos.collectionEmpty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
           <Row gutter={[16, 16]}>
             {collections.map((item) => (
@@ -207,7 +210,7 @@ export default function MoviesPage() {
                       {item.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {item.itemCount} 部电影
+                      {t('common.moviesCount', { count: item.itemCount })}
                     </Typography.Text>
                   </div>
                 </Card>
@@ -218,7 +221,7 @@ export default function MoviesPage() {
       </Card>
 
       <Card
-        title="电影库"
+        title={t('videos.library')}
         size="small"
         extra={
           <Space wrap>
@@ -226,8 +229,8 @@ export default function MoviesPage() {
               value={sortBy}
               style={{ width: 120 }}
               options={[
-                { value: 'LATEST', label: '最新上架' },
-                { value: 'HOT', label: '最热播放' },
+                { value: 'LATEST', label: t('enum.latestListed') },
+                { value: 'HOT', label: t('enum.hotPlayed') },
               ]}
               onChange={(value) => {
                 setSortBy(value);
@@ -237,7 +240,7 @@ export default function MoviesPage() {
             <Select<number>
               value={categoryId}
               allowClear
-              placeholder="全部分类"
+              placeholder={t('common.allCategories')}
               style={{ width: 150 }}
               options={categories.map((category) => ({ value: category.id, label: category.name }))}
               onChange={(value) => {
@@ -248,7 +251,7 @@ export default function MoviesPage() {
             <Input.Search
               value={keyword}
               allowClear
-              placeholder="搜索片名 / 原始片名"
+              placeholder={t('videos.searchMoviePlaceholder')}
               style={{ width: 260 }}
               onChange={(event) => {
                 setKeyword(event.target.value);
@@ -273,7 +276,7 @@ export default function MoviesPage() {
           </div>
         ) : records.length === 0 ? (
           <Empty
-            description={keyword ? '没有匹配的电影' : '还没有已上架的电影'}
+            description={keyword ? t('videos.emptyMovieMatch') : t('videos.emptyMovieListed')}
             image={Empty.PRESENTED_IMAGE_SIMPLE}
           />
         ) : (
@@ -303,12 +306,12 @@ export default function MoviesPage() {
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                       {[record.region, record.releaseDate, formatDuration(record.durationMs)]
                         .filter(Boolean)
-                        .join(' · ') || '电影'}
+                        .join(' · ') || t('videos.movies')}
                     </Typography.Text>
                     <Space size={4} wrap style={{ marginTop: 6 }}>
-                      {record.rating ? <Tag color="gold">{record.rating} 分</Tag> : null}
+                      {record.rating ? <Tag color="gold">{record.rating} {t('common.scoreUnit')}</Tag> : null}
                       <Tag color={record.playable ? 'green' : 'default'}>
-                        {record.playable ? '可播放' : '暂不可播'}
+                        {record.playable ? t('common.playable') : t('common.notPlayable')}
                       </Tag>
                     </Space>
                   </div>
@@ -325,7 +328,7 @@ export default function MoviesPage() {
               pageSize={PAGE_SIZE}
               total={total}
               showSizeChanger={false}
-              showTotal={(count) => `共 ${count} 部`}
+              showTotal={(count) => t('common.totalMovies', { count })}
               onChange={(page) => setCurrent(page)}
             />
           </div>

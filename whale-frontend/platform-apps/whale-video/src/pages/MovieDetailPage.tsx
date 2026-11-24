@@ -8,11 +8,14 @@ import { hasPermission } from '../api/client';
 import ContentComments from '../components/ContentComments';
 import ContentCover from '../components/ContentCover';
 import ContentPlayer from '../player/ContentPlayer';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDateTime, formatDuration } from '../utils/videoDisplay';
 
 export default function MovieDetailPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const params = useParams<{ id: string }>();
   const movieId = Number(params.id);
 
@@ -27,7 +30,7 @@ export default function MovieDetailPage() {
 
   const load = useCallback(() => {
     if (!Number.isFinite(movieId) || movieId <= 0) {
-      setError('电影不存在');
+      setError(tt('runtime.movieNotFound'));
       setLoading(false);
       return;
     }
@@ -38,7 +41,7 @@ export default function MovieDetailPage() {
         setError(null);
       })
       .catch((reason: unknown) =>
-        setError(reason instanceof Error ? reason.message : '电影加载失败'),
+        setError(reason instanceof Error ? reason.message : tt('runtime.movieLoadFailed')),
       )
       .finally(() => setLoading(false));
   }, [movieId]);
@@ -52,7 +55,7 @@ export default function MovieDetailPage() {
       return;
     }
     if (!canLike) {
-      message.warning('暂无点赞权限');
+      message.warning(t('runtime.noLikePermission'));
       return;
     }
     try {
@@ -63,7 +66,7 @@ export default function MovieDetailPage() {
         likeCount: Math.max((detail.likeCount ?? 0) + (detail.liked ? -1 : 1), 0),
       });
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '点赞失败');
+      message.error(reason instanceof Error ? reason.message : t('runtime.likeFailed'));
     }
   };
 
@@ -72,7 +75,7 @@ export default function MovieDetailPage() {
       return;
     }
     if (!canFavorite) {
-      message.warning('暂无收藏权限');
+      message.warning(t('runtime.noFavoritePermission'));
       return;
     }
     try {
@@ -83,7 +86,7 @@ export default function MovieDetailPage() {
         favoriteCount: Math.max((detail.favoriteCount ?? 0) + (detail.favorited ? -1 : 1), 0),
       });
     } catch (reason) {
-      message.error(reason instanceof Error ? reason.message : '收藏失败');
+      message.error(reason instanceof Error ? reason.message : t('runtime.favoriteFailed'));
     }
   };
 
@@ -99,11 +102,11 @@ export default function MovieDetailPage() {
     return (
       <Result
         status="404"
-        title="电影不存在"
-        subTitle={error ?? '该电影可能已下架、授权到期或不可见'}
+        title={t('detail.notFoundMovie')}
+        subTitle={error ?? t('detail.goneMovie')}
         extra={
           <Button type="primary" onClick={() => navigate('/movies')}>
-            返回电影列表
+            {t('detail.backMovieList')}
           </Button>
         }
       />
@@ -115,7 +118,7 @@ export default function MovieDetailPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space>
-        <Button onClick={() => navigate('/movies')}>返回电影</Button>
+        <Button onClick={() => navigate('/movies')}>{t('detail.backMovies')}</Button>
       </Space>
 
       <Card styles={{ body: { padding: 0 } }}>
@@ -135,7 +138,7 @@ export default function MovieDetailPage() {
                   color: '#fff',
                 }}
               >
-                该电影暂不可播放（授权到期或已下架）
+                {t('runtime.notPlayableMovie')}
               </div>
             )}
           </div>
@@ -147,9 +150,9 @@ export default function MovieDetailPage() {
               <Typography.Text type="secondary">{detail.originalTitle}</Typography.Text>
             ) : null}
             <Space wrap size={6} style={{ marginTop: 12 }}>
-              {detail.rating ? <Tag color="gold">{detail.rating} 分</Tag> : null}
+              {detail.rating ? <Tag color="gold">{detail.rating} {t('common.scoreUnit')}</Tag> : null}
               <Tag color={detail.playable ? 'green' : 'default'}>
-                {detail.playable ? '可播放' : '暂不可播'}
+                {detail.playable ? t('common.playable') : t('common.notPlayable')}
               </Tag>
               {detail.tags?.map((tag) => (
                 <Tag key={tag} color="blue">
@@ -163,41 +166,41 @@ export default function MovieDetailPage() {
               </Typography.Paragraph>
             ) : null}
             <Descriptions column={1} size="small" style={{ marginTop: 12 }}>
-              <Descriptions.Item label="导演">{detail.director || '-'}</Descriptions.Item>
-              <Descriptions.Item label="主演">{detail.actors || '-'}</Descriptions.Item>
-              <Descriptions.Item label="地区 / 语言">
+              <Descriptions.Item label={t('detail.director')}>{detail.director || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('detail.actors')}>{detail.actors || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('detail.regionLanguage')}>
                 {[detail.region, detail.language].filter(Boolean).join(' / ') || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="上映日期">{detail.releaseDate || '-'}</Descriptions.Item>
-              <Descriptions.Item label="时长">
+              <Descriptions.Item label={t('detail.releaseDate')}>{detail.releaseDate || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.duration')}>
                 {formatDuration(detail.durationMs)}
               </Descriptions.Item>
-              <Descriptions.Item label="播放">{formatCount(detail.playCount)}</Descriptions.Item>
-              <Descriptions.Item label="上架时间">
+              <Descriptions.Item label={t('common.play')}>{formatCount(detail.playCount)}</Descriptions.Item>
+              <Descriptions.Item label={t('common.listedAt')}>
                 {formatDateTime(detail.publishedAt)}
               </Descriptions.Item>
             </Descriptions>
             <Space wrap>
               <Button onClick={() => void toggleLike()}>
-                {detail.liked ? '已点赞' : '点赞'} {formatCount(detail.likeCount)}
+                {detail.liked ? t('detail.liked') : t('detail.like')} {formatCount(detail.likeCount)}
               </Button>
               <Button onClick={() => void toggleFavorite()}>
-                {detail.favorited ? '已收藏' : '收藏'} {formatCount(detail.favoriteCount)}
+                {detail.favorited ? t('detail.favorited') : t('detail.favorite')} {formatCount(detail.favoriteCount)}
               </Button>
               <Button
                 onClick={() => {
                   if (!canComment) {
-                    message.warning('暂无评论权限');
+                    message.warning(t('runtime.noCommentPermission'));
                     return;
                   }
                   setCommentsOpen(true);
                 }}
               >
-                评论 {formatCount(detail.commentCount)}
+                {t('detail.commentsCount', { count: formatCount(detail.commentCount) })}
               </Button>
             </Space>
             {!detail.commentable ? (
-              <Alert style={{ marginTop: 16 }} type="info" showIcon message="该电影暂不开放评论" />
+              <Alert style={{ marginTop: 16 }} type="info" showIcon message={t('runtime.commentsClosedMovie')} />
             ) : null}
           </div>
         </div>
@@ -205,9 +208,9 @@ export default function MovieDetailPage() {
 
       {collections.length > 0 ? (
         <Card
-          title="收录于片单"
+          title={t('detail.inCollections')}
           size="small"
-          extra={<Typography.Text type="secondary">已上架片单</Typography.Text>}
+          extra={<Typography.Text type="secondary">{t('detail.listedCollections')}</Typography.Text>}
         >
           <Space wrap size={10}>
             {collections.map((item) => (
@@ -229,7 +232,7 @@ export default function MovieDetailPage() {
                     {item.title}
                   </Typography.Text>
                   <Typography.Text type="secondary" style={{ fontSize: 11 }}>
-                    {item.itemCount} 部电影
+                    {t('common.moviesCount', { count: item.itemCount })}
                   </Typography.Text>
                 </div>
               </div>

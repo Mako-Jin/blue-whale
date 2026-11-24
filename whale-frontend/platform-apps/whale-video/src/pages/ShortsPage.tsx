@@ -18,6 +18,8 @@ import {
 import { hasPermission } from '../api/client';
 import ContentComments from '../components/ContentComments';
 import ContentPlayer from '../player/ContentPlayer';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount } from '../utils/videoDisplay';
 
 /** 每批条数 */
@@ -32,6 +34,7 @@ interface PrefetchedTicket {
 export default function ShortsPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const idsRef = useRef<Set<number>>(new Set());
   const cursorRef = useRef<string | undefined>(undefined);
@@ -69,7 +72,7 @@ export default function ShortsPage() {
           ),
         ),
       )
-      .catch((error) => message.error(error instanceof Error ? error.message : '分类加载失败'));
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')));
   }, [canBrowse, message]);
 
   const loadFeed = useCallback(
@@ -118,7 +121,7 @@ export default function ShortsPage() {
           });
         }
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '短视频加载失败');
+        message.error(error instanceof Error ? error.message : tt('runtime.shortFeedLoadFailed'));
       } finally {
         loadingRef.current = false;
         setLoading(false);
@@ -171,7 +174,7 @@ export default function ShortsPage() {
 
   const toggleLike = async (content: PublicContentView) => {
     if (!canLike) {
-      message.warning('暂无点赞权限');
+      message.warning(t('runtime.noLikePermission'));
       return;
     }
     const current = interactions[content.id]?.liked ?? false;
@@ -189,13 +192,13 @@ export default function ShortsPage() {
         ),
       );
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '点赞失败');
+      message.error(error instanceof Error ? error.message : t('runtime.likeFailed'));
     }
   };
 
   const toggleFavorite = async (content: PublicContentView) => {
     if (!canFavorite) {
-      message.warning('暂无收藏权限');
+      message.warning(t('runtime.noFavoritePermission'));
       return;
     }
     const current = interactions[content.id]?.favorited ?? false;
@@ -216,7 +219,7 @@ export default function ShortsPage() {
         ),
       );
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '收藏失败');
+      message.error(error instanceof Error ? error.message : t('runtime.favoriteFailed'));
     }
   };
 
@@ -232,11 +235,11 @@ export default function ShortsPage() {
     return (
       <Result
         status="403"
-        title="暂无浏览权限"
-        subTitle="浏览短视频需要 sys:video:browse 权限，请联系租户管理员开通"
+        title={t('shell.noBrowsePermission')}
+        subTitle={t('shell.browsePermissionHint', { section: t('shell.navShorts') })}
         extra={
           <Button type="primary" onClick={() => navigate('/home')}>
-            返回首页
+            {t('common.backHome')}
           </Button>
         }
       />
@@ -250,20 +253,20 @@ export default function ShortsPage() {
           value={sort}
           style={{ width: 120 }}
           options={[
-            { value: 'LATEST', label: '最新' },
-            { value: 'HOT', label: '热门' },
+            { value: 'LATEST', label: t('enum.latest') },
+            { value: 'HOT', label: t('enum.hot') },
           ]}
           onChange={(value) => setSort(value)}
         />
         <Select<number>
           value={categoryId}
           allowClear
-          placeholder="全部分类"
+          placeholder={t('common.allCategories')}
           style={{ width: 160 }}
           options={categories.map((category) => ({ value: category.id, label: category.name }))}
           onChange={(value) => setCategoryId(value)}
         />
-        <Button onClick={() => void loadFeed(true)}>刷新</Button>
+        <Button onClick={() => void loadFeed(true)}>{t('common.refresh')}</Button>
         {loading ? <Spin size="small" /> : null}
       </Space>
 
@@ -287,7 +290,7 @@ export default function ShortsPage() {
               justifyContent: 'center',
             }}
           >
-            <Empty description="还没有短视频，去上传第一条吧" />
+            <Empty description={t('shorts.empty')} />
           </div>
         ) : null}
 
@@ -332,39 +335,39 @@ export default function ShortsPage() {
                   </Typography.Paragraph>
                 ) : null}
                 <Typography.Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 12 }}>
-                  {record.creatorName || '创作者'} · {formatCount(record.playCount)} 次播放
+                  {record.creatorName || t('common.creator')} · {t('common.playsCount', { count: formatCount(record.playCount) })}
                 </Typography.Text>
               </div>
 
               <div style={actionColumnStyle}>
                 <ActionButton
-                  label="点赞"
+                  label={t('shorts.actionLike')}
                   icon={interactions[record.id]?.liked ? '❤️' : '🤍'}
                   value={formatCount(record.likeCount)}
                   onClick={() => void toggleLike(record)}
                 />
                 <ActionButton
-                  label="收藏"
+                  label={t('shorts.actionFavorite')}
                   icon={interactions[record.id]?.favorited ? '⭐' : '☆'}
                   value={formatCount(record.favoriteCount)}
                   onClick={() => void toggleFavorite(record)}
                 />
                 <ActionButton
-                  label="评论"
+                  label={t('shorts.actionComment')}
                   icon="💬"
                   value={formatCount(record.commentCount)}
                   onClick={() => {
                     if (!canComment) {
-                      message.warning('暂无评论权限');
+                      message.warning(t('runtime.noCommentPermission'));
                       return;
                     }
                     openComments(record.id);
                   }}
                 />
                 <ActionButton
-                  label="详情"
+                  label={t('shorts.actionDetail')}
                   icon="ℹ️"
-                  value="查看"
+                  value={t('common.view')}
                   onClick={() => navigate(`/shorts/${record.id}`)}
                 />
               </div>
@@ -374,7 +377,7 @@ export default function ShortsPage() {
 
         {hasMore ? (
           <div style={{ padding: 16, textAlign: 'center', background: '#000' }}>
-            {loading ? <Spin /> : <Button onClick={() => void loadFeed(false)}>加载更多</Button>}
+            {loading ? <Spin /> : <Button onClick={() => void loadFeed(false)}>{t('common.loadMore')}</Button>}
           </div>
         ) : null}
       </div>

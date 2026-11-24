@@ -3,6 +3,8 @@
 import { App, Button, Drawer, Empty, Input, List, Space, Spin, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { fetchComments, likeComment, submitComment, type CommentView } from '../api/video';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatCount, formatDateTime } from '../utils/videoDisplay';
 
 export interface ContentCommentsProps {
@@ -26,6 +28,7 @@ export default function ContentComments({
   onClose,
 }: ContentCommentsProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [records, setRecords] = useState<CommentView[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -44,7 +47,7 @@ export default function ContentComments({
         setTotal(result.total);
         setPage(result.current);
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : '评论加载失败'))
+      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.commentLoadFailed')))
       .finally(() => setLoading(false));
   };
 
@@ -63,17 +66,17 @@ export default function ContentComments({
     }
     const text = body.trim();
     if (!text) {
-      message.warning('请输入评论内容');
+      message.warning(t('runtime.commentSubmitEmpty'));
       return;
     }
     setSubmitting(true);
     try {
       await submitComment(contentId, { content: text });
-      message.success('评论已发表');
+      message.success(t('runtime.commentSubmitted'));
       setBody('');
       load(1, false);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评论发表失败');
+      message.error(error instanceof Error ? error.message : t('runtime.commentSubmitFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -94,27 +97,27 @@ export default function ContentComments({
         ),
       );
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '点赞失败');
+      message.error(error instanceof Error ? error.message : t('runtime.likeFailed'));
     }
   };
 
   return (
-    <Drawer title="评论" open={open} onClose={onClose} width={420} destroyOnHidden>
+    <Drawer title={t('comments.title')} open={open} onClose={onClose} width={420} destroyOnHidden>
       {commentable === false ? (
-        <Empty description="该内容暂不开放评论" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        <Empty description={t('runtime.commentsClosed')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
       ) : (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Space.Compact style={{ width: '100%' }}>
             <Input.TextArea
               value={body}
               onChange={(event) => setBody(event.target.value)}
-              placeholder="发表你的看法…"
+              placeholder={t('comments.placeholder')}
               autoSize={{ minRows: 2, maxRows: 4 }}
               maxLength={500}
               showCount
             />
             <Button type="primary" loading={submitting} onClick={() => void handleSubmit()}>
-              发表
+              {t('comments.submit')}
             </Button>
           </Space.Compact>
           {loading && records.length === 0 ? (
@@ -122,7 +125,7 @@ export default function ContentComments({
               <Spin />
             </div>
           ) : records.length === 0 ? (
-            <Empty description="还没有评论，来抢沙发" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            <Empty description={t('comments.noComments')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
           ) : (
             <List<CommentView>
               dataSource={records}
@@ -135,20 +138,20 @@ export default function ContentComments({
                       size="small"
                       onClick={() => void handleLike(comment)}
                     >
-                      {comment.liked ? '已赞' : '点赞'} {formatCount(comment.likeCount)}
+                      {comment.liked ? t('detail.praised') : t('detail.like')} {formatCount(comment.likeCount)}
                     </Button>,
                   ]}
                 >
                   <List.Item.Meta
                     title={
-                      <Typography.Text type="secondary">用户 {comment.userId}</Typography.Text>
+                      <Typography.Text type="secondary">{t('comments.user', { id: comment.userId })}</Typography.Text>
                     }
                     description={
                       <>
                         <div>{comment.content}</div>
                         {flattenReplies(comment).map((reply) => (
                           <div key={reply.id} style={{ marginTop: 6, color: 'rgba(0,0,0,0.65)' }}>
-                            <Typography.Text type="secondary">回复：</Typography.Text>
+                            <Typography.Text type="secondary">{t('comments.replyPrefix')}</Typography.Text>
                             {reply.content}
                           </div>
                         ))}
@@ -164,7 +167,7 @@ export default function ContentComments({
           )}
           {records.length < total ? (
             <Button block loading={loading} onClick={() => load(page + 1, true)}>
-              加载更多（{records.length}/{total}）
+              {t('comments.loadMore', { loaded: records.length, total })}
             </Button>
           ) : null}
         </Space>
