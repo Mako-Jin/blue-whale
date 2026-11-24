@@ -4,6 +4,7 @@
 import { Button, Descriptions, Drawer, Empty, Input, Space, Spin, Tag, Typography } from 'antd';
 import { FormRenderer } from '@bluewhale/whale-ui';
 import { getToken } from '../../api/token';
+import { useI18n } from '../../i18n';
 import type { ApprovalController } from './useApprovalDrawer';
 import type { TaskAction } from './constants';
 
@@ -14,6 +15,7 @@ interface ApprovalDrawerProps {
 }
 
 export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalDrawerProps) {
+  const { t } = useI18n();
   const {
     drawerOpen,
     activeTask,
@@ -38,7 +40,7 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
 
   return (
     <Drawer
-      title="任务审批"
+      title={t('task.drawerTitle')}
       width={720}
       open={drawerOpen}
       onClose={closeDrawer}
@@ -54,26 +56,26 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
             }}
           >
             <Space wrap>
-              <Button onClick={() => onOpenTaskAction('transfer')}>转办</Button>
-              <Button onClick={() => onOpenTaskAction('delegate')}>委派</Button>
-              <Button onClick={() => onOpenTaskAction('rollback')}>回退</Button>
-              <Button onClick={() => onOpenTaskAction('addSign')}>加签</Button>
+              <Button onClick={() => onOpenTaskAction('transfer')}>{t('task.transfer')}</Button>
+              <Button onClick={() => onOpenTaskAction('delegate')}>{t('task.delegate')}</Button>
+              <Button onClick={() => onOpenTaskAction('rollback')}>{t('task.rollback')}</Button>
+              <Button onClick={() => onOpenTaskAction('addSign')}>{t('task.addSign')}</Button>
               {activeTask?.delegateFrom ? (
                 <Button type="primary" ghost onClick={() => onOpenTaskAction('resolve')}>
-                  处理完成
+                  {t('task.resolve')}
                 </Button>
               ) : null}
             </Space>
             <Space>
               <Button onClick={() => void handleApproval('reject')} loading={submitting}>
-                驳回
+                {t('task.reject')}
               </Button>
               <Button
                 type="primary"
                 onClick={() => void handleApproval('approve')}
                 loading={submitting}
               >
-                同意
+                {t('task.agree')}
               </Button>
             </Space>
           </div>
@@ -86,27 +88,27 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
         size="small"
         style={{ marginBottom: 16 }}
         items={[
-          { key: 'nodeName', label: '节点名称', children: activeTask?.nodeName || '-' },
-          { key: 'assignee', label: '审批人', children: activeTask?.assignee || '-' },
-          { key: 'createTime', label: '创建时间', children: activeTask?.createTime || '-' },
-          { key: 'comment', label: '已有意见', children: activeTask?.comment || '-' },
+          { key: 'nodeName', label: t('common.nodeName'), children: activeTask?.nodeName || '-' },
+          { key: 'assignee', label: t('common.assignee'), children: activeTask?.assignee || '-' },
+          { key: 'createTime', label: t('common.createTime'), children: activeTask?.createTime || '-' },
+          { key: 'comment', label: t('task.existingComment'), children: activeTask?.comment || '-' },
           ...(activeTask?.signType === 'COUNTER_SIGN'
             ? [
                 {
                   key: 'signPolicy',
-                  label: '会签策略',
+                  label: t('task.signPolicy'),
                   children: activeTask?.signPolicy || 'ALL',
                 },
               ]
             : []),
           ...(activeTask?.signType === 'ADD_SIGN'
-            ? [{ key: 'signType', label: '任务类型', children: '加签' }]
+            ? [{ key: 'signType', label: t('task.taskType'), children: t('enum.addSign') }]
             : []),
           ...(activeTask?.ownerId && activeTask.ownerId !== activeTask.assignee
-            ? [{ key: 'ownerId', label: '任务归属人', children: activeTask.ownerId }]
+            ? [{ key: 'ownerId', label: t('task.owner'), children: activeTask.ownerId }]
             : []),
           ...(activeTask?.delegateFrom
-            ? [{ key: 'delegateFrom', label: '委派来源', children: activeTask.delegateFrom }]
+            ? [{ key: 'delegateFrom', label: t('task.delegateFrom'), children: activeTask.delegateFrom }]
             : []),
         ]}
       />
@@ -121,13 +123,13 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
         }}
       >
         <Typography.Title level={5} style={{ margin: 0 }}>
-          表单信息
+          {t('common.formInfo')}
         </Typography.Title>
         {readOnly || !formReady || !formDataId ? null : (
           <Space>
-            {formDirty ? <Tag color="orange">有未保存修改</Tag> : null}
+            {formDirty ? <Tag color="orange">{t('common.pendingChanges')}</Tag> : null}
             <Button size="small" loading={savingForm} onClick={() => void saveForm()}>
-              保存表单
+              {t('common.saveForm')}
             </Button>
           </Space>
         )}
@@ -143,20 +145,20 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
             apiBaseUrl={import.meta.env.VITE_API_BASE_URL ?? ''}
           />
         ) : drawerLoading ? null : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={formError ?? '无表单数据'} />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={formError ?? t('common.noFormData')} />
         )}
       </Spin>
 
       {readOnly ? null : (
         <>
           <Typography.Title level={5} style={{ marginTop: 16 }}>
-            审批意见
+            {t('task.commentTitle')}
           </Typography.Title>
           <Input.TextArea
             rows={3}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            placeholder="请输入审批意见（可选）"
+            placeholder={t('task.commentPlaceholder')}
           />
         </>
       )}

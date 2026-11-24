@@ -1,7 +1,8 @@
 // 任务办理弹窗：按动作类型渲染转办 / 委派 / 回退 / 处理完成 / 加签的入参表单。
 
 import { AutoComplete, Form, Input, Modal, type FormInstance } from 'antd';
-import { ACTION_TITLES, type ActionFormValues, type TaskAction } from './constants';
+import { useI18n } from '../../i18n';
+import { ACTION_TITLE_KEYS, type ActionFormValues, type TaskAction } from './constants';
 
 interface TaskActionModalProps {
   action: TaskAction | null;
@@ -23,43 +24,44 @@ export default function TaskActionModal({
   onCancel,
   onSubmit,
 }: TaskActionModalProps) {
+  const { t } = useI18n();
   return (
     <Modal
-      title={action ? ACTION_TITLES[action] : ''}
+      title={action ? t(ACTION_TITLE_KEYS[action]) : ''}
       open={action !== null}
       onCancel={onCancel}
       onOk={onSubmit}
       confirmLoading={submitting}
-      okText="确定"
-      cancelText="取消"
+      okText={t('common.confirm')}
+      cancelText={t('common.cancel')}
       forceRender
     >
       <Form<ActionFormValues> form={form} layout="vertical" preserve={false}>
         {action === 'transfer' || action === 'delegate' ? (
           <Form.Item
             name="targetUser"
-            label="目标人账号"
-            rules={[{ required: true, message: '请输入目标人账号' }]}
+            label={t('task.targetUser')}
+            rules={[{ required: true, message: t('task.targetUserRequired') }]}
           >
-            <Input placeholder="工号或用户名" maxLength={64} />
+            <Input placeholder={t('task.targetUserPlaceholder')} maxLength={64} />
           </Form.Item>
         ) : null}
 
         {action === 'rollback' ? (
           <Form.Item
             name="targetNodeKey"
-            label="回退目标节点"
-            rules={[{ required: true, message: '请选择或输入目标节点 key' }]}
+            label={t('task.targetNode')}
+            rules={[{ required: true, message: t('task.targetNodeRequired') }]}
             extra={
               rollbackLoading
-                ? '节点列表加载中…'
-                : '可从流程定义中选择审批节点，也可直接输入节点 key'
+                ? t('task.loadingNodes')
+                : t('task.nodeExtra')
             }
           >
             <AutoComplete
               options={rollbackOptions}
               optionFilterProp="label"
-              placeholder="选择或输入节点 key"
+              placeholder={t('task.nodePlaceholder')}
             >
               <Input maxLength={64} />
             </AutoComplete>
@@ -67,19 +69,19 @@ export default function TaskActionModal({
         ) : null}
 
         {action === 'resolve' ? (
-          <Form.Item name="comment" label="处理意见">
-            <Input.TextArea rows={3} placeholder="可选" maxLength={255} />
+          <Form.Item name="comment" label={t('task.resolveComment')}>
+            <Input.TextArea rows={3} placeholder={t('task.optional')} maxLength={255} />
           </Form.Item>
         ) : null}
 
         {action === 'addSign' ? (
           <Form.Item
             name="assignees"
-            label="加签人账号"
-            rules={[{ required: true, message: '请输入加签人账号' }]}
-            extra="多个账号用逗号或换行分隔，单次最多 10 人；加签人全部同意后节点才完成"
+            label={t('task.signAssignees')}
+            rules={[{ required: true, message: t('task.signAssigneesRequired') }]}
+            extra={t('task.signExtra')}
           >
-            <Input.TextArea rows={3} placeholder="如：zhangsan, lisi" maxLength={700} />
+            <Input.TextArea rows={3} placeholder={t('task.signPlaceholder')} maxLength={700} />
           </Form.Item>
         ) : null}
       </Form>

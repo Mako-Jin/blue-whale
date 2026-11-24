@@ -3,6 +3,7 @@
 
 import { Button, Input, Modal, Popconfirm, Space, Table, Typography, type TableProps } from 'antd';
 import { useState } from 'react';
+import { useI18n } from '../../../i18n';
 import type { CanvasGroup, CanvasModel } from '../model';
 
 interface GroupModalProps {
@@ -23,6 +24,7 @@ export default function GroupModal({
   onRename,
   onDelete,
 }: GroupModalProps) {
+  const { t } = useI18n();
   const [groupName, setGroupName] = useState('');
 
   const handleCreate = () => {
@@ -34,7 +36,7 @@ export default function GroupModal({
   const columns: TableProps<CanvasGroup>['columns'] = [
     { title: 'key', dataIndex: 'key', width: 110 },
     {
-      title: '名称',
+      title: t('common.name'),
       dataIndex: 'name',
       render: (_, record) => (
         <Input
@@ -45,19 +47,19 @@ export default function GroupModal({
       ),
     },
     {
-      title: '节点数',
+      title: t('common.nodeCount'),
       key: 'count',
       width: 90,
       render: (_, record) => model.nodes.filter((node) => node.groupKey === record.key).length,
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 80,
       render: (_, record) => (
-        <Popconfirm title="删除后成员将变为未分组" onConfirm={() => onDelete(record.key)}>
+        <Popconfirm title={t('panels.deleteGroupTip')} onConfirm={() => onDelete(record.key)}>
           <Button type="link" size="small" danger>
-            删除
+            {t('common.delete')}
           </Button>
         </Popconfirm>
       ),
@@ -65,17 +67,17 @@ export default function GroupModal({
   ];
 
   return (
-    <Modal title="分组 / 泳道" open={open} footer={null} width={520} onCancel={onClose}>
+    <Modal title={t('panels.groupTitle')} open={open} footer={null} width={520} onCancel={onClose}>
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
         <Space.Compact style={{ width: '100%' }}>
           <Input
-            placeholder="新分组名称"
+            placeholder={t('common.newGroupPlaceholder')}
             value={groupName}
             onChange={(event) => setGroupName(event.target.value)}
             onPressEnter={handleCreate}
           />
           <Button type="primary" onClick={handleCreate}>
-            新建
+            {t('common.create')}
           </Button>
         </Space.Compact>
         <Table
@@ -84,10 +86,10 @@ export default function GroupModal({
           pagination={false}
           dataSource={model.groups}
           columns={columns}
-          locale={{ emptyText: '暂无分组' }}
+          locale={{ emptyText: t('common.noGroups') }}
         />
         <Typography.Text type="secondary">
-          容器矩形按成员节点包围盒自动派生；在右侧属性面板为节点选择所属分组。
+          {t('panels.groupHint')}
         </Typography.Text>
       </Space>
     </Modal>

@@ -3,6 +3,7 @@
 import { Button, Card, Form, Input, Popconfirm, Space, Table, Tag, type TableProps } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import type { ProcessDefinition } from '../../api/workflow';
+import { useI18n } from '../../i18n';
 import type { SearchValues } from './constants';
 import type { DefinitionListController } from './useDefinitionList';
 
@@ -12,6 +13,7 @@ interface DefinitionTableProps {
 
 export default function DefinitionTable({ controller }: DefinitionTableProps) {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const {
     rows,
     total,
@@ -31,45 +33,45 @@ export default function DefinitionTable({ controller }: DefinitionTableProps) {
   } = controller;
 
   const columns: TableProps<ProcessDefinition>['columns'] = [
-    { title: '编码', dataIndex: 'code', width: 180 },
-    { title: '名称', dataIndex: 'name', width: 180 },
+    { title: t('common.code'), dataIndex: 'code', width: 180 },
+    { title: t('common.name'), dataIndex: 'name', width: 180 },
     {
-      title: '版本',
+      title: t('common.version'),
       dataIndex: 'version',
       width: 80,
       render: (value: number | undefined) => value ?? '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: number | undefined) =>
-        value === 1 ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>,
+        value === 1 ? <Tag color="green">{t('enum.definitionStatus.enabled')}</Tag> : <Tag>{t('enum.definitionStatus.disabled')}</Tag>,
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 180,
       render: (value: string | undefined) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 340,
       render: (_, row) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => navigate(`/design/${row.id}`)}>
-            设计
+            {t('definition.design')}
           </Button>
           <Button
             type="link"
             size="small"
             onClick={() => navigate(`/start?definitionId=${row.id}`)}
           >
-            发起
+            {t('definition.start')}
           </Button>
           <Button type="link" size="small" onClick={() => void openValidate(row)}>
-            校验
+            {t('definition.validate')}
           </Button>
           <Button
             type="link"
@@ -77,19 +79,19 @@ export default function DefinitionTable({ controller }: DefinitionTableProps) {
             loading={exportingId === row.id}
             onClick={() => void handleExport(row)}
           >
-            BPMN导出
+            {t('definition.exportBpmn')}
           </Button>
           <Button type="link" size="small" onClick={() => openEdit(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title="确认删除该流程定义？"
-            okText="删除"
-            cancelText="取消"
+            title={t('definition.confirmDelete')}
+            okText={t('common.delete')}
+            cancelText={t('common.cancel')}
             onConfirm={() => void handleDelete(row)}
           >
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -101,18 +103,18 @@ export default function DefinitionTable({ controller }: DefinitionTableProps) {
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card size="small">
         <Form<SearchValues> form={searchForm} layout="inline" onFinish={handleSearch}>
-          <Form.Item name="code" label="编码">
-            <Input allowClear placeholder="精确匹配" style={{ width: 180 }} />
+          <Form.Item name="code" label={t('common.code')}>
+            <Input allowClear placeholder={t('common.exactMatch')} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="name" label="名称">
-            <Input allowClear placeholder="模糊匹配" style={{ width: 180 }} />
+          <Form.Item name="name" label={t('common.name')}>
+            <Input allowClear placeholder={t('common.fuzzyMatch')} style={{ width: 180 }} />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit">
-                查询
+                {t('common.search')}
               </Button>
-              <Button onClick={handleReset}>重置</Button>
+              <Button onClick={handleReset}>{t('common.reset')}</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -120,12 +122,12 @@ export default function DefinitionTable({ controller }: DefinitionTableProps) {
 
       <Card
         size="small"
-        title="流程定义列表"
+        title={t('definition.listTitle')}
         extra={
           <Space>
-            <Button onClick={openBpmn}>BPMN导入</Button>
+            <Button onClick={openBpmn}>{t('definition.importBpmn')}</Button>
             <Button type="primary" onClick={openCreate}>
-              新建流程定义
+              {t('definition.createTitle')}
             </Button>
           </Space>
         }
@@ -141,7 +143,7 @@ export default function DefinitionTable({ controller }: DefinitionTableProps) {
             pageSize: query.size,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
           }}
         />
       </Card>

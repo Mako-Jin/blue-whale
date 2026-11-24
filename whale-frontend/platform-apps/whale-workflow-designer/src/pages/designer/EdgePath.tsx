@@ -1,6 +1,7 @@
 // 画布连线（SVG path 带箭头）：由源节点底边中点连至目标节点顶边中点。
 // 选中 / 报错态改变描边配色与箭头 marker；condition 文本与「默认」标签在中点展示。
 
+import { useI18n } from '../../i18n';
 import type { CanvasFlow, CanvasNode } from './model';
 import { NODE_SIZE } from './model';
 
@@ -21,6 +22,7 @@ export default function EdgePath({
   error = false,
   onSelect,
 }: EdgePathProps) {
+  const { t } = useI18n();
   const fromSize = NODE_SIZE[from.type];
   const toSize = NODE_SIZE[to.type];
   const sx = from.x + fromSize.width / 2;
@@ -47,7 +49,7 @@ export default function EdgePath({
   const stroke = error ? '#ff4d4f' : selected ? '#1677ff' : '#8c8c8c';
   const markerId = error ? 'wf-arrow-error' : selected ? 'wf-arrow-selected' : 'wf-arrow';
   // SVG <text> 不换行：条件多行输入展示时折叠为单行
-  const label = flow.isDefault ? '默认' : flow.condition.replace(/\s+/g, ' ').trim();
+  const label = flow.isDefault ? t('enum.defaultFlow') : flow.condition.replace(/\s+/g, ' ').trim();
 
   return (
     <g>

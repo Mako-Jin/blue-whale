@@ -5,6 +5,7 @@
 import { Select } from 'antd';
 import { useEffect, useState } from 'react';
 import { formApi } from '../../api/form';
+import { useI18n } from '../../i18n';
 
 /** 下拉选项：value 为 formId，label 为表单名，code 随选项携带 */
 interface FormOption {
@@ -21,6 +22,7 @@ interface FormPickerProps {
 }
 
 export default function FormPicker({ value, onChange }: FormPickerProps) {
+  const { t } = useI18n();
   const [options, setOptions] = useState<FormOption[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -60,7 +62,7 @@ export default function FormPicker({ value, onChange }: FormPickerProps) {
   return (
     <Select
       style={{ width: '100%' }}
-      placeholder="选择表单（可空）"
+      placeholder={t('designer.formPlaceholder')}
       allowClear
       showSearch
       loading={loading}

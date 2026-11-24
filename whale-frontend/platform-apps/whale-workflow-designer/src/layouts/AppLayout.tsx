@@ -6,20 +6,14 @@ import type { MenuProps } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { logout } from '../api/auth';
 import { useCurrentUser } from '../api/token';
+import { useI18n } from '../i18n';
 
 const { Header, Sider, Content } = Layout;
 
 /** 静态导航项（类型对齐 antd Menu items） */
 type NavItem = NonNullable<MenuProps['items']>[number];
 
-const NAV_ITEMS: NavItem[] = [
-  { key: '/definitions', label: '流程定义' },
-  { key: '/start', label: '流程发起' },
-  { key: '/tasks', label: '我的待办' },
-  { key: '/instances', label: '流程实例' },
-];
-
-/** 导航 key 集合（与 NAV_ITEMS 对应） */
+/** 导航 key 集合 */
 const NAV_KEYS = ['/definitions', '/start', '/tasks', '/instances'];
 
 /** 路径与导航 key 的最长前缀匹配，未命中时回退首个菜单 */
@@ -38,19 +32,26 @@ export default function AppLayout() {
   const location = useLocation();
   const { message } = App.useApp();
   const user = useCurrentUser();
+  const { t } = useI18n();
+  const NAV_ITEMS: NavItem[] = [
+    { key: '/definitions', label: t('shell.nav.definitions') },
+    { key: '/start', label: t('shell.nav.start') },
+    { key: '/tasks', label: t('shell.nav.tasks') },
+    { key: '/instances', label: t('shell.nav.instances') },
+  ];
 
   const selectedKey = findSelectedKey(NAV_KEYS, location.pathname);
 
   const handleLogout = async () => {
     await logout();
-    message.success('已退出登录');
+    message.success(t('shell.loggedOut'));
     navigate('/login', { replace: true });
   };
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
       <Sider theme="dark" width={208}>
-        <div className="admin-logo">工作流设计器</div>
+        <div className="admin-logo">{t('shell.shortTitle')}</div>
         <Menu
           theme="dark"
           mode="inline"
@@ -61,7 +62,7 @@ export default function AppLayout() {
       </Sider>
       <Layout>
         <Header className="admin-header">
-          <span className="admin-header-title">蓝鲸工作流设计器</span>
+          <span className="admin-header-title">{t('shell.appTitle')}</span>
           <Space>
             <span>{user?.nickname ?? user?.username ?? '-'}</span>
             {(user?.roles ?? []).map((role) => (
@@ -70,7 +71,7 @@ export default function AppLayout() {
               </Tag>
             ))}
             <Button type="primary" danger size="small" onClick={() => void handleLogout()}>
-              退出登录
+              {t('shell.logout')}
             </Button>
           </Space>
         </Header>

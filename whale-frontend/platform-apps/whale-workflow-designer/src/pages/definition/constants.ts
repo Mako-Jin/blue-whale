@@ -1,13 +1,16 @@
 // 流程定义页的常量、共享类型与下载工具。
 
 import type { ValidationIssue } from '../../api/workflow';
+import { tt } from '../../i18n/t';
 
 /** 新建定义时写入的最小合法骨架（规范化 JSON），后续在设计器中补齐 */
-export const MINIMAL_DEFINITION_JSON = JSON.stringify({
-  type: 'stateMachine',
-  nodes: [{ key: 'start', type: 'START_EVENT', name: '开始' }],
-  flows: [],
-});
+export function minimalDefinitionJson(): string {
+  return JSON.stringify({
+    type: 'stateMachine',
+    nodes: [{ key: 'start', type: 'START_EVENT', name: tt('enum.nodeName.start') }],
+    flows: [],
+  });
+}
 
 /** 查询条件（写入 state 后触发请求，空串由 http 层自动忽略） */
 export interface QueryState {

@@ -12,7 +12,8 @@ import type { NodeType } from '../../api/workflow';
 import CanvasScene from './canvas/CanvasScene';
 import { ZOOM_STEP } from './canvas/geometry';
 import { useCanvasInteraction } from './canvas/useCanvasInteraction';
-import { NODE_TYPE_COLORS, NODE_TYPE_LABELS, type CanvasModel, type Selection } from './model';
+import { useI18n } from '../../i18n';
+import { NODE_TYPE_COLORS, NODE_TYPE_KEYS, type CanvasModel, type Selection } from './model';
 
 interface CanvasProps {
   /** 左侧调色板（须与画布处于同一 DndContext 内，故由 Canvas 渲染） */
@@ -42,6 +43,7 @@ export default function Canvas({
   onMoveNode,
   onDropNode,
 }: CanvasProps) {
+  const { t } = useI18n();
   const {
     attachRef,
     isOver,
@@ -125,7 +127,7 @@ export default function Canvas({
                 pointerEvents: 'none',
               }}
             >
-              从左侧拖入节点开始绘制流程
+              {t('designer.canvasEmpty')}
             </div>
           ) : null}
 
@@ -142,7 +144,7 @@ export default function Canvas({
                 fontSize: 12,
               }}
             >
-              连线中：点击目标节点完成连线（点击空白取消）
+              {t('designer.linkHint')}
             </div>
           ) : null}
 
@@ -163,18 +165,18 @@ export default function Canvas({
               fontSize: 12,
             }}
           >
-            <button type="button" title="缩小" onClick={() => applyZoom(zoom / ZOOM_STEP)}>
+            <button type="button" title={t('designer.zoomOut')} onClick={() => applyZoom(zoom / ZOOM_STEP)}>
               −
             </button>
             <span style={{ minWidth: 40, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
-            <button type="button" title="放大" onClick={() => applyZoom(zoom * ZOOM_STEP)}>
+            <button type="button" title={t('designer.zoomIn')} onClick={() => applyZoom(zoom * ZOOM_STEP)}>
               +
             </button>
-            <button type="button" title="适应画布" onClick={fitCanvas}>
-              适应
+            <button type="button" title={t('designer.fit')} onClick={fitCanvas}>
+              {t('designer.fitShort')}
             </button>
-            <button type="button" title="重置为 100%" onClick={() => applyZoom(1)}>
-              重置
+            <button type="button" title={t('designer.resetZoom')} onClick={() => applyZoom(1)}>
+              {t('designer.reset')}
             </button>
           </div>
         </div>
@@ -191,7 +193,7 @@ export default function Canvas({
               fontSize: 13,
             }}
           >
-            {NODE_TYPE_LABELS[activeType]}
+            {t(NODE_TYPE_KEYS[activeType])}
           </div>
         ) : null}
       </DragOverlay>

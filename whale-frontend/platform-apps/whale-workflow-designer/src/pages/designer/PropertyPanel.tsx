@@ -17,10 +17,12 @@ import {
 } from 'antd';
 import { useEffect, useState, type ReactNode } from 'react';
 import FormPicker from './FormPicker';
+import type { NodeType } from '../../api/workflow';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import {
   NODE_TYPE_COLORS,
-  NODE_TYPE_LABELS,
-  NODE_TYPE_OPTIONS,
+  NODE_TYPE_KEYS,
   findNode,
   type CanvasFlow,
   type CanvasModel,
@@ -43,14 +45,15 @@ function Item({ label, hint, children }: { label: string; hint?: string; childre
   );
 }
 
-/** 会签策略下拉项（比例项在选中时展开百分比输入） */
-const COUNTER_SIGN_POLICY_OPTIONS = [
-  { value: 'ALL', label: '全部同意（ALL）' },
-  { value: 'ANY', label: '任一同意（ANY）' },
-  { value: 'RATIO', label: '按比例（RATIO:n）' },
-];
-
 type CounterSignPolicyKind = 'ALL' | 'ANY' | 'RATIO';
+
+/** 会签策略只存词条键，渲染时现翻（比例项在选中时展开百分比输入） */
+const COUNTER_SIGN_POLICY_KINDS: CounterSignPolicyKind[] = ['ALL', 'ANY', 'RATIO'];
+const COUNTER_SIGN_POLICY_KEYS: Record<CounterSignPolicyKind, MessageKey> = {
+  ALL: 'enum.policy.all',
+  ANY: 'enum.policy.any',
+  RATIO: 'enum.policy.ratio',
+};
 
 /** 策略文本 → 下拉值（RATIO:n 归一为 RATIO，缺省/非法按 ALL） */
 function toPolicyKind(policy: string): CounterSignPolicyKind {
@@ -105,6 +108,7 @@ export default function PropertyPanel({
   onStartLink,
   onCancelLink,
 }: PropertyPanelProps) {
+  const { t } = useI18n();
   const node = selection?.kind === 'node' ? findNode(model, selection.key) : undefined;
   const flow =
     selection?.kind === 'flow' ? model.flows.find((item) => item.key === selection.key) : undefined;
@@ -133,11 +137,11 @@ export default function PropertyPanel({
     return (
       <div>
         <Space style={{ marginBottom: 8 }}>
-          <Tag color={NODE_TYPE_COLORS[node.type]}>{NODE_TYPE_LABELS[node.type]}</Tag>
+          <Tag color={NODE_TYPE_COLORS[node.type]}>{t(NODE_TYPE_KEYS[node.type])}</Tag>
           <Typography.Text type="secondary">{node.key}</Typography.Text>
         </Space>
 
-        <Item label="节点 key" hint="仅限字母 / 数字 / _ / -，1~64 位；失焦或回车提交">
+        <Item label={t('designer.nodeKey')} hint={t('designer.nodeKeyHint')}>
           <Input
             value={keyDraft}
             onChange={(event) => setKeyDraft(event.target.value)}
@@ -146,27 +150,27 @@ export default function PropertyPanel({
           />
         </Item>
 
-        <Item label="名称">
+        <Item label={t('common.name')}>
           <Input
             value={node.name}
             onChange={(event) => onChangeNode(node.key, { name: event.target.value })}
           />
         </Item>
 
-        <Item label="类型">
+        <Item label={t('common.type')}>
           <Select
             style={{ width: '100%' }}
             value={node.type}
-            options={NODE_TYPE_OPTIONS}
+            options={(Object.keys(NODE_TYPE_KEYS) as NodeType[]).map((type) => ({ value: type, label: t(NODE_TYPE_KEYS[type]) }))}
             onChange={(value) => onChangeNode(node.key, { type: value })}
           />
         </Item>
 
-        <Item label="所属分组" hint="分组容器由成员节点位置自动包围；在顶栏「分组」中管理">
+        <Item label={t('designer.group')} hint={t('designer.groupHint')}>
           <Select
             allowClear
             style={{ width: '100%' }}
-            placeholder="未分组"
+            placeholder={t('designer.ungrouped')}
             value={node.groupKey ?? undefined}
             options={model.groups.map((group) => ({
               value: group.key,
@@ -178,13 +182,13 @@ export default function PropertyPanel({
 
         {isUserTask ? (
           <>
-            <Item label="审批人 (assignee)" hint="USER_TASK 必填，账号名">
+            <Item label={t('designer.assigneeLabel')} hint={t('designer.assigneeHint')}>
               <Input
                 value={node.assignee}
                 onChange={(event) => onChangeNode(node.key, { assignee: event.target.value })}
               />
             </Item>
-            <Item label="绑定表单" hint="选中后同时回填 formId 与 formCode">
+            <Item label={t('designer.bindForm')} hint={t('designer.bindFormHint')}>
               <FormPicker value={node.formId} onChange={(patch) => onChangeNode(node.key, patch)} />
             </Item>
           </>
@@ -193,8 +197,8 @@ export default function PropertyPanel({
         {isCounterSign ? (
           <>
             <Item
-              label="会签人 (assignees)"
-              hint="账号列表，换行或中英文逗号分隔；COUNTER_SIGN 必填"
+              label={t('designer.assigneesLabel')}
+              hint={t('designer.assigneesHint')}
             >
               <Input.TextArea
                 rows={3}
@@ -205,13 +209,13 @@ export default function PropertyPanel({
               />
             </Item>
             <Item
-              label="会签策略 (counterSignPolicy)"
-              hint="ALL：全部同意；ANY：任一同意；RATIO:n：同意比例达到 n%"
+              label={t('designer.policyLabel')}
+              hint={t('designer.policyHint')}
             >
               <Select
                 style={{ width: '100%' }}
                 value={toPolicyKind(node.counterSignPolicy)}
-                options={COUNTER_SIGN_POLICY_OPTIONS}
+                options={COUNTER_SIGN_POLICY_KINDS.map((kind) => ({ value: kind, label: t(COUNTER_SIGN_POLICY_KEYS[kind]) }))}
                 onChange={(kind: CounterSignPolicyKind) => {
                   if (kind === 'RATIO') {
                     onChangeNode(node.key, {
@@ -245,14 +249,14 @@ export default function PropertyPanel({
 
         <Space style={{ marginTop: 8 }} wrap>
           {linkFrom === node.key ? (
-            <Button onClick={onCancelLink}>取消连线</Button>
+            <Button onClick={onCancelLink}>{t('designer.cancelLink')}</Button>
           ) : (
             <Button type="primary" onClick={() => onStartLink(node.key)}>
-              以此为起点连线
+              {t('designer.startLink')}
             </Button>
           )}
           <Button danger onClick={() => onDeleteNode(node.key)}>
-            删除节点
+            {t('designer.deleteNode')}
           </Button>
         </Space>
       </div>
@@ -272,8 +276,8 @@ export default function PropertyPanel({
         </Space>
 
         <Item
-          label="条件表达式 (condition)"
-          hint="仅支持比较 / 逻辑运算，变量用 #varName（如 #amount > 1000、#dept == 'IT'）；留空表示无条件默认流。"
+          label={t('designer.conditionLabel')}
+          hint={t('designer.conditionHint')}
         >
           <Input.TextArea
             rows={3}
@@ -284,7 +288,7 @@ export default function PropertyPanel({
         </Item>
 
         {gatewayDefaultEditable ? (
-          <Item label="默认流 (isDefault)" hint="同源仅允许一条默认流，设置后自动取消其它默认">
+          <Item label={t('designer.defaultFlowLabel')} hint={t('designer.defaultFlowHint')}>
             <Switch
               checked={flow.isDefault}
               onChange={(checked) => onChangeFlow(flow.key, { isDefault: checked })}
@@ -295,16 +299,16 @@ export default function PropertyPanel({
             type="info"
             showIcon
             style={{ marginBottom: 12 }}
-            message="仅排他网关的出流可设为默认流"
+            message={t('designer.onlyGatewayDefault')}
           />
         )}
 
         <Button danger onClick={() => onDeleteFlow(flow.key)}>
-          删除连线
+          {t('designer.deleteFlow')}
         </Button>
       </div>
     );
   }
 
-  return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="选中节点或连线以编辑属性" />;
+  return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('designer.selectToEdit')} />;
 }

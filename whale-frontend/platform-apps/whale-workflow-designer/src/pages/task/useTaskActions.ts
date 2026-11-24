@@ -4,6 +4,7 @@
 import { App, Form, type FormInstance } from 'antd';
 import { useState } from 'react';
 import { workflowApi, type ProcessTask } from '../../api/workflow';
+import { tt } from '../../i18n/t';
 import { parseDefinitionModel } from '../start/model';
 import { parseAssignees, type ActionFormValues, type TaskAction } from './constants';
 
@@ -94,34 +95,34 @@ export function useTaskActions({
           await workflowApi.taskTransfer(activeTask.id, {
             targetUser: values.targetUser?.trim() ?? '',
           });
-          message.success('已转办');
+          message.success(tt('runtime.transferred'));
           break;
         case 'delegate':
           await workflowApi.taskDelegate(activeTask.id, {
             targetUser: values.targetUser?.trim() ?? '',
           });
-          message.success('已委派');
+          message.success(tt('runtime.delegated'));
           break;
         case 'rollback':
           await workflowApi.taskRollback(activeTask.id, {
             targetNodeKey: values.targetNodeKey?.trim() ?? '',
           });
-          message.success('已回退');
+          message.success(tt('runtime.rolledBack'));
           break;
         case 'resolve':
           await workflowApi.taskResolve(activeTask.id, {
             comment: values.comment?.trim() || undefined,
           });
-          message.success('已处理完成，任务已交回委派人');
+          message.success(tt('runtime.resolved'));
           break;
         case 'addSign': {
           const assignees = parseAssignees(values.assignees);
           if (assignees.length === 0) {
-            message.warning('请输入加签人');
+            message.warning(tt('runtime.addSignRequired'));
             return;
           }
           await workflowApi.taskAddSign(activeTask.id, { assignees });
-          message.success('已加签');
+          message.success(tt('runtime.addSigned'));
           break;
         }
         default:

@@ -9,6 +9,7 @@ import {
   type ProcessDefinition,
   type ProcessDefinitionValidate,
 } from '../../../api/workflow';
+import { tt } from '../../../i18n/t';
 import { toMessage } from '../errors';
 import { parseDefinition, serializeDefinition, type CanvasModel } from '../model';
 import { EMPTY_MODEL } from './useHistory';
@@ -120,11 +121,11 @@ export function useDefinitionSession({
 
   const handleSave = async () => {
     if (!code.trim()) {
-      message.warning('请填写流程编码 code');
+      message.warning(tt('runtime.fillDefinitionCode'));
       return;
     }
     if (!name.trim()) {
-      message.warning('请填写流程名称 name');
+      message.warning(tt('runtime.fillDefinitionName'));
       return;
     }
     setSaving(true);
@@ -136,10 +137,10 @@ export function useDefinitionSession({
     try {
       if (definitionId) {
         await workflowApi.definitionUpdate(definitionId, payload);
-        message.success('保存成功');
+        message.success(tt('runtime.saved'));
       } else {
         const created = await workflowApi.definitionCreate(payload);
-        message.success('新建成功');
+        message.success(tt('runtime.newCreated'));
         if (created?.id) {
           onCreated(created.id);
         }
@@ -159,9 +160,7 @@ export function useDefinitionSession({
       });
       setValidation(result);
       if (result.valid) {
-        message.success(
-          `校验通过（节点 ${result.nodeCount} / 流转 ${result.flowCount}，模式 ${result.mode}）`,
-        );
+        message.success(tt('runtime.validatePassed', { nodes: result.nodeCount, flows: result.flowCount, mode: result.mode }));
       }
     } catch (error) {
       message.error(toMessage(error));
@@ -172,7 +171,7 @@ export function useDefinitionSession({
 
   const handleExportBpmn = async () => {
     if (!definitionId) {
-      message.warning('请先保存流程定义后再导出 BPMN');
+      message.warning(tt('runtime.saveBeforeExport'));
       return;
     }
     try {
@@ -185,7 +184,7 @@ export function useDefinitionSession({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(url);
-      message.success('BPMN 已导出');
+      message.success(tt('runtime.bpmnExported'));
     } catch (error) {
       message.error(toMessage(error));
     }

@@ -4,7 +4,8 @@
 import { Divider, Tag, Typography } from 'antd';
 import { useDraggable } from '@dnd-kit/core';
 import type { NodeType } from '../../api/workflow';
-import { NODE_TYPE_COLORS, NODE_TYPE_LABELS, NODE_SIZE } from './model';
+import { useI18n } from '../../i18n';
+import { NODE_TYPE_COLORS, NODE_TYPE_KEYS, NODE_SIZE } from './model';
 
 /** 调色板拖拽源 id 前缀（Canvas 依 data 判别来源，前缀仅用于 id 唯一） */
 export const PALETTE_DRAG_PREFIX = 'palette-';
@@ -21,6 +22,7 @@ const PALETTE_TYPES: NodeType[] = [
 
 /** 调色板条目：可拖拽源 */
 function PaletteItem({ type }: { type: NodeType }) {
+  const { t } = useI18n();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `${PALETTE_DRAG_PREFIX}${type}`,
     data: { source: 'palette', nodeType: type },
@@ -63,23 +65,24 @@ function PaletteItem({ type }: { type: NodeType }) {
           flex: '0 0 auto',
         }}
       />
-      <span style={{ flex: 1 }}>{NODE_TYPE_LABELS[type]}</span>
+      <span style={{ flex: 1 }}>{t(NODE_TYPE_KEYS[type])}</span>
       <Tag style={{ marginInlineEnd: 0 }}>{`${size.width}×${size.height}`}</Tag>
     </div>
   );
 }
 
 export default function Palette() {
+  const { t } = useI18n();
   return (
     <div>
       <Divider orientation="left" style={{ marginTop: 0 }}>
-        节点
+        {t('common.nodes')}
       </Divider>
       {PALETTE_TYPES.map((type) => (
         <PaletteItem key={type} type={type} />
       ))}
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-        拖拽节点到画布；选中源节点后点击「连线」再点目标节点即可建流。
+        {t('designer.paletteHint')}
       </Typography.Text>
     </div>
   );

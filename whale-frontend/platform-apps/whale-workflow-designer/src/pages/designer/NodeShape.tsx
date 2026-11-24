@@ -3,7 +3,8 @@
 
 import type { ReactElement } from 'react';
 import type { CanvasNode } from './model';
-import { NODE_SIZE, NODE_TYPE_COLORS, NODE_TYPE_LABELS } from './model';
+import { useI18n } from '../../i18n';
+import { NODE_SIZE, NODE_TYPE_COLORS, NODE_TYPE_KEYS } from './model';
 
 /** 超出可视宽度的文本截断（SVG 无自动省略） */
 function truncate(text: string, max: number): string {
@@ -17,6 +18,7 @@ interface NodeShapeProps {
 }
 
 export default function NodeShape({ node, selected = false, error = false }: NodeShapeProps) {
+  const { t } = useI18n();
   const { width, height } = NODE_SIZE[node.type];
   const cx = width / 2;
   const cy = height / 2;
@@ -24,7 +26,7 @@ export default function NodeShape({ node, selected = false, error = false }: Nod
   const stroke = error ? '#ff4d4f' : selected ? '#1677ff' : base;
   const strokeWidth = error || selected ? 3 : 2;
   const fill = '#fff';
-  const name = node.name || NODE_TYPE_LABELS[node.type];
+  const name = node.name || t(NODE_TYPE_KEYS[node.type]);
 
   let shape: ReactElement;
   switch (node.type) {
@@ -122,7 +124,7 @@ export default function NodeShape({ node, selected = false, error = false }: Nod
   const inlineText = node.type === 'USER_TASK' || node.type === 'COUNTER_SIGN';
   const subText =
     node.type === 'COUNTER_SIGN'
-      ? `${node.assignees.length} 人会签 · ${node.counterSignPolicy || 'ALL'}`
+      ? t('designer.countersignCount', { count: node.assignees.length, policy: node.counterSignPolicy || 'ALL' })
       : node.assignee
         ? `@${truncate(node.assignee, 16)}`
         : '';

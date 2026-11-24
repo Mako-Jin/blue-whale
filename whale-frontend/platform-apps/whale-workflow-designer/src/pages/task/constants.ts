@@ -1,11 +1,13 @@
-// 待办 / 审批页的常量与共享类型：状态文案与配色、查询状态、动作枚举与表单值。
+// 待办 / 审批页的常量与共享类型：状态词条键与配色、查询状态、动作枚举与表单值。
 
-/** 任务状态文案（0 待办 / 1 已同意 / 2 已驳回 / 3 已取消） */
-export const STATUS_TEXT: Record<number, string> = {
-  0: '待办',
-  1: '已同意',
-  2: '已驳回',
-  3: '已取消',
+import type { MessageKey } from '../../i18n/messages';
+
+/** 任务状态文案键（0 待办 / 1 已同意 / 2 已驳回 / 3 已取消） */
+export const STATUS_KEYS: Record<number, MessageKey> = {
+  0: 'enum.taskStatus.pending',
+  1: 'enum.taskStatus.approved',
+  2: 'enum.taskStatus.rejected',
+  3: 'enum.taskStatus.cancelled',
 };
 
 /** 任务状态 Tag 颜色，未识别状态回落 default */
@@ -16,13 +18,8 @@ export const STATUS_COLOR: Record<number, string> = {
   3: 'default',
 };
 
-/** 状态过滤下拉项（清空由 allowClear 置 undefined → 查看全部） */
-export const STATUS_OPTIONS = [
-  { value: 0, label: '待办' },
-  { value: 1, label: '已同意' },
-  { value: 2, label: '已驳回' },
-  { value: 3, label: '已取消' },
-];
+/** 状态过滤下拉值（清空由 allowClear 置 undefined → 查看全部） */
+export const STATUS_VALUES = [0, 1, 2, 3];
 
 /** 页面查询状态：受控分页 + 状态过滤（默认只看待办 status=0） */
 export interface QueryState {
@@ -43,13 +40,13 @@ export type ApprovalAction = 'approve' | 'reject';
 /** 任务办理动作（弹窗收集入参） */
 export type TaskAction = 'transfer' | 'delegate' | 'rollback' | 'resolve' | 'addSign';
 
-/** 办理动作弹窗标题 */
-export const ACTION_TITLES: Record<TaskAction, string> = {
-  transfer: '转办任务',
-  delegate: '委派任务',
-  rollback: '回退任务',
-  resolve: '处理完成（交回委派人）',
-  addSign: '加签',
+/** 办理动作弹窗标题词条键 */
+export const ACTION_TITLE_KEYS: Record<TaskAction, MessageKey> = {
+  transfer: 'enum.taskAction.transfer',
+  delegate: 'enum.taskAction.delegate',
+  rollback: 'enum.taskAction.rollback',
+  resolve: 'enum.taskAction.resolve',
+  addSign: 'enum.taskAction.addSign',
 };
 
 /** 办理动作弹窗表单值 */

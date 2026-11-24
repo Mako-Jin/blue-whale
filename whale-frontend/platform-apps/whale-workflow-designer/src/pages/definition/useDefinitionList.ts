@@ -11,8 +11,9 @@ import {
   type ProcessDefinition,
   type ProcessDefinitionValidate,
 } from '../../api/workflow';
+import { tt } from '../../i18n/t';
 import {
-  MINIMAL_DEFINITION_JSON,
+  minimalDefinitionJson,
   triggerDownload,
   type BpmnFormValues,
   type CreateFormValues,
@@ -172,16 +173,16 @@ export function useDefinitionList(): DefinitionListController {
       const created = await workflowApi.definitionCreate({
         code: values.code,
         name: values.name,
-        definitionJson: MINIMAL_DEFINITION_JSON,
+        definitionJson: minimalDefinitionJson(),
       });
-      message.success('流程定义已创建');
+      message.success(tt('runtime.created'));
       setCreateOpen(false);
       if (created.id !== undefined) {
         const newId: Id = created.id;
         modal.confirm({
-          title: '是否立即前往设计器绘制流程？',
-          okText: '去设计',
-          cancelText: '稍后',
+          title: tt('runtime.goDesignQuestion'),
+          okText: tt('runtime.goDesign'),
+          cancelText: tt('runtime.later'),
           onOk: () => navigate(`/design/${newId}`),
           onCancel: () => void fetchList(),
         });
@@ -223,13 +224,13 @@ export function useDefinitionList(): DefinitionListController {
         code: values.code,
         name: values.name,
         // 沿用原 definitionJson，避免误清空；原值缺失时用最小骨架兜底
-        definitionJson: editing.definitionJson ?? MINIMAL_DEFINITION_JSON,
+        definitionJson: editing.definitionJson ?? minimalDefinitionJson(),
         version: editing.version,
         status: editing.status,
         remark: editing.remark ?? undefined,
       };
       await workflowApi.definitionUpdate(editing.id, payload);
-      message.success('保存成功');
+      message.success(tt('runtime.saved'));
       setEditing(null);
       void fetchList();
     } catch (e) {
@@ -246,7 +247,7 @@ export function useDefinitionList(): DefinitionListController {
     }
     try {
       await workflowApi.definitionRemove(row.id);
-      message.success('删除成功');
+      message.success(tt('runtime.deleted'));
       if (rows.length <= 1 && query.current > 1) {
         setQuery((prev) => ({ ...prev, current: prev.current - 1 }));
       } else {
@@ -284,7 +285,7 @@ export function useDefinitionList(): DefinitionListController {
     try {
       const { blob, filename } = await workflowApi.definitionBpmnExport(row.id);
       triggerDownload(blob, filename || `${row.code || 'process'}.bpmn`);
-      message.success('导出成功');
+      message.success(tt('runtime.exported'));
     } catch (e) {
       message.error((e as Error).message);
     } finally {
@@ -310,7 +311,7 @@ export function useDefinitionList(): DefinitionListController {
       const text = typeof reader.result === 'string' ? reader.result : '';
       bpmnForm.setFieldValue('bpmnXml', text);
     };
-    reader.onerror = () => message.error('文件读取失败');
+    reader.onerror = () => message.error(tt('runtime.fileReadFailed'));
     reader.readAsText(file);
     return false; // 阻止上传，仅本地读取文本
   };
@@ -330,7 +331,7 @@ export function useDefinitionList(): DefinitionListController {
         name: values.name,
         bpmnXml: values.bpmnXml,
       });
-      message.success('BPMN 导入成功');
+      message.success(tt('runtime.bpmnImported'));
       setBpmnOpen(false);
       void fetchList();
     } catch (e) {

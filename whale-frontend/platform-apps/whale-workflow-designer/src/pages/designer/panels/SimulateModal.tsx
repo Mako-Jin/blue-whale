@@ -8,6 +8,7 @@ import {
   type ProcessDefinitionSimulate,
   type ValidationIssue,
 } from '../../../api/workflow';
+import { useI18n } from '../../../i18n';
 import { toMessage } from '../errors';
 import { serializeDefinition, type CanvasModel } from '../model';
 
@@ -17,7 +18,7 @@ function SimulateIssueList({ issues }: { issues: ValidationIssue[] }) {
     <ul style={{ margin: 0, paddingLeft: 18 }}>
       {issues.map((issue, index) => (
         <li key={`${issue.code}-${index}`}>
-          {issue.code}：{issue.message}
+          {issue.code}: {issue.message}
           {issue.refKey ? `（${issue.refKey}）` : ''}
         </li>
       ))}
@@ -34,6 +35,7 @@ interface SimulateModalProps {
 }
 
 export default function SimulateModal({ open, model, onClose, onLocate }: SimulateModalProps) {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [variables, setVariables] = useState('{}');
   const [simulating, setSimulating] = useState(false);
@@ -56,12 +58,12 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
     try {
       const parsed: unknown = JSON.parse(raw);
       if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        message.warning('流程变量必须是 JSON 对象，如 {"amount": 200}');
+        message.warning(t('runtime.variablesObjectRequired'));
         return null;
       }
       return parsed as Record<string, unknown>;
     } catch {
-      message.error('流程变量不是合法 JSON');
+      message.error(t('runtime.variablesInvalid'));
       return null;
     }
   };
@@ -79,7 +81,7 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
       });
       setSimulation(result);
       if (result.valid && !result.errorCode && result.reachedEnd) {
-        message.success('模拟完成：已抵达结束事件');
+        message.success(t('runtime.simulateDone'));
       }
     } catch (error) {
       message.error(toMessage(error));
@@ -96,10 +98,10 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
 
   return (
     <Modal
-      title="选路模拟"
+      title={t('panels.simulateTitle')}
       open={open}
       width={760}
-      okText={simulation ? '关闭' : '开始模拟'}
+      okText={simulation ? t('common.close') : t('panels.startSimulate')}
       confirmLoading={simulating}
       onOk={() => {
         if (simulation) {
@@ -112,8 +114,7 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
     >
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
         <Typography.Text type="secondary">
-          按当前画布定义与流程变量真实求值选路（不创建实例）。变量键可直接写在条件里，如 amount &gt;
-          100。
+          {t('panels.simulateHint')}
         </Typography.Text>
         <Input.TextArea
           rows={5}
@@ -125,7 +126,7 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
           <Alert
             type="error"
             showIcon
-            message={`定义结构非法（${simulation.errors.length} 个错误）`}
+            message={t('panels.invalidStructure', { count: simulation.errors.length })}
             description={<SimulateIssueList issues={simulation.errors} />}
           />
         ) : null}
@@ -133,8 +134,8 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
           <Alert
             type="error"
             showIcon
-            message={`选路失败：${simulation.errorCode}`}
-            description={simulation.errorMessage ?? '流程变量不足以选出分支'}
+            message={t('panels.routeFailed', { code: simulation.errorCode })}
+            description={simulation.errorMessage ?? t('panels.noBranch')}
           />
         ) : null}
         {simulation && simulation.valid && !simulation.errorCode ? (
@@ -143,10 +144,10 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
             showIcon
             message={
               simulation.reachedEnd
-                ? `已抵达结束事件（mode=${simulation.mode}）`
-                : `停在节点 ${simulation.terminalNodeKey ?? '-'}`
+                ? t('panels.reachedEnd', { mode: simulation.mode })
+                : t('panels.stoppedAt', { key: simulation.terminalNodeKey ?? '-' })
             }
-            description={`模拟路径 ${simulation.steps.length} 步`}
+            description={t('panels.pathLength', { count: simulation.steps.length })}
           />
         ) : null}
         {simulation && simulation.steps.length > 0 ? (
@@ -160,12 +161,12 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
                   <Tag>{step.nodeType ?? '-'}</Tag>
                   <Typography.Text type="secondary">{step.nodeKey}</Typography.Text>
                   {step.flowKey ? (
-                    <Typography.Text type="secondary">入边 {step.flowKey}</Typography.Text>
+                    <Typography.Text type="secondary">{t('panels.incomingEdge', { key: step.flowKey })}</Typography.Text>
                   ) : null}
                   {step.condition ? <Tag color="blue">{step.condition}</Tag> : null}
-                  {step.isDefault ? <Tag color="orange">默认流</Tag> : null}
+                  {step.isDefault ? <Tag color="orange">{t('enum.defaultFlowTag')}</Tag> : null}
                   <Button size="small" type="link" onClick={() => locateStep(step.nodeKey)}>
-                    定位
+                    {t('panels.locate')}
                   </Button>
                 </Space>
               ),

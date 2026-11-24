@@ -14,6 +14,7 @@ import {
   type TableProps,
 } from 'antd';
 import type { ValidationIssue } from '../../api/workflow';
+import { useI18n } from '../../i18n';
 import type { BpmnFormValues, CreateFormValues, EditFormValues, IssueRow } from './constants';
 import type { DefinitionListController } from './useDefinitionList';
 
@@ -46,19 +47,20 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
     handleBpmnFile,
     handleBpmnImport,
   } = controller;
+  const { t } = useI18n();
 
   const issueColumns: TableProps<IssueRow>['columns'] = [
     {
-      title: '级别',
+      title: t('definition.level'),
       dataIndex: 'level',
       width: 100,
       render: (level: ValidationIssue['level']) =>
-        level === 'ERROR' ? <Tag color="red">错误</Tag> : <Tag color="orange">警告</Tag>,
+        level === 'ERROR' ? <Tag color="red">{t('definition.error')}</Tag> : <Tag color="orange">{t('definition.warning')}</Tag>,
     },
-    { title: '校验码', dataIndex: 'code', width: 240 },
-    { title: '说明', dataIndex: 'message' },
+    { title: t('definition.validateCode'), dataIndex: 'code', width: 240 },
+    { title: t('definition.description'), dataIndex: 'message' },
     {
-      title: '关联',
+      title: t('definition.reference'),
       dataIndex: 'refKey',
       width: 140,
       render: (refKey: string | null | undefined) => refKey ?? '-',
@@ -69,7 +71,7 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
     <>
       <Modal
         open={createOpen}
-        title="新建流程定义"
+        title={t('definition.createTitle')}
         destroyOnClose
         confirmLoading={submitting}
         onOk={() => void handleCreate()}
@@ -78,27 +80,27 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
         <Form<CreateFormValues> form={createForm} layout="vertical">
           <Form.Item
             name="code"
-            label="流程编码"
-            rules={[{ required: true, message: '请输入流程编码' }]}
+            label={t('common.processCode')}
+            rules={[{ required: true, message: t('common.enterProcessCode') }]}
           >
-            <Input placeholder="如 leave_apply" />
+            <Input placeholder={t('common.codeExample')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="流程名称"
-            rules={[{ required: true, message: '请输入流程名称' }]}
+            label={t('common.processName')}
+            rules={[{ required: true, message: t('common.enterProcessName') }]}
           >
-            <Input placeholder="如 请假申请" />
+            <Input placeholder={t('common.nameExample')} />
           </Form.Item>
           <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            将创建含单个开始节点的最小定义，创建后可跳转设计器继续绘制。
+            {t('definition.createHint')}
           </Paragraph>
         </Form>
       </Modal>
 
       <Modal
         open={editing !== null}
-        title="编辑流程定义"
+        title={t('definition.editTitle')}
         destroyOnClose
         confirmLoading={submitting}
         onOk={() => void handleUpdate()}
@@ -107,48 +109,48 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
         <Form<EditFormValues> form={editForm} layout="vertical">
           <Form.Item
             name="code"
-            label="流程编码"
-            rules={[{ required: true, message: '请输入流程编码' }]}
+            label={t('common.processCode')}
+            rules={[{ required: true, message: t('common.enterProcessCode') }]}
           >
-            <Input placeholder="如 leave_apply" />
+            <Input placeholder={t('common.codeExample')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="流程名称"
-            rules={[{ required: true, message: '请输入流程名称' }]}
+            label={t('common.processName')}
+            rules={[{ required: true, message: t('common.enterProcessName') }]}
           >
-            <Input placeholder="如 请假申请" />
+            <Input placeholder={t('common.nameExample')} />
           </Form.Item>
           <Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            仅修改编码与名称，流程结构（definitionJson）保持原值不变。
+            {t('definition.editHint')}
           </Paragraph>
         </Form>
       </Modal>
 
       <Modal
         open={validateOpen}
-        title="校验结果"
+        title={t('definition.validateTitle')}
         loading={validating}
-        footer={<Button onClick={closeValidate}>关闭</Button>}
+        footer={<Button onClick={closeValidate}>{t('common.close')}</Button>}
         width={720}
         onCancel={closeValidate}
       >
         {validateResult ? (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label="是否合法">
+              <Descriptions.Item label={t('definition.validLabel')}>
                 {validateResult.valid ? (
-                  <Tag color="green">合法</Tag>
+                  <Tag color="green">{t('definition.valid')}</Tag>
                 ) : (
-                  <Tag color="red">不合法</Tag>
+                  <Tag color="red">{t('definition.invalid')}</Tag>
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label="模式">{validateResult.mode}</Descriptions.Item>
-              <Descriptions.Item label="节点数">{validateResult.nodeCount}</Descriptions.Item>
-              <Descriptions.Item label="流转数">{validateResult.flowCount}</Descriptions.Item>
+              <Descriptions.Item label={t('definition.mode')}>{validateResult.mode}</Descriptions.Item>
+              <Descriptions.Item label={t('common.nodeCount')}>{validateResult.nodeCount}</Descriptions.Item>
+              <Descriptions.Item label={t('common.flowCount')}>{validateResult.flowCount}</Descriptions.Item>
             </Descriptions>
             {issueRows.length === 0 ? (
-              <Text type="secondary">无错误与警告</Text>
+              <Text type="secondary">{t('definition.noIssues')}</Text>
             ) : (
               <Table<IssueRow>
                 rowKey="rowKey"
@@ -160,13 +162,13 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
             )}
           </Space>
         ) : (
-          <Text type="secondary">校验中…</Text>
+          <Text type="secondary">{t('definition.validating')}</Text>
         )}
       </Modal>
 
       <Modal
         open={bpmnOpen}
-        title="BPMN 导入"
+        title={t('panels.bpmnTitle')}
         destroyOnClose
         confirmLoading={bpmnSubmitting}
         onOk={() => void handleBpmnImport()}
@@ -175,29 +177,29 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
         <Form<BpmnFormValues> form={bpmnForm} layout="vertical">
           <Form.Item
             name="code"
-            label="流程编码"
-            rules={[{ required: true, message: '请输入流程编码' }]}
+            label={t('common.processCode')}
+            rules={[{ required: true, message: t('common.enterProcessCode') }]}
           >
-            <Input placeholder="如 leave_apply" />
+            <Input placeholder={t('common.codeExample')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="流程名称"
-            rules={[{ required: true, message: '请输入流程名称' }]}
+            label={t('common.processName')}
+            rules={[{ required: true, message: t('common.enterProcessName') }]}
           >
-            <Input placeholder="如 请假申请" />
+            <Input placeholder={t('common.nameExample')} />
           </Form.Item>
-          <Form.Item label="BPMN 文件">
+          <Form.Item label={t('definition.bpmnFile')}>
             <Upload accept=".bpmn,.xml" showUploadList={false} beforeUpload={handleBpmnFile}>
-              <Button>选择 .bpmn / .xml 文件</Button>
+              <Button>{t('definition.chooseFile')}</Button>
             </Upload>
           </Form.Item>
           <Form.Item
             name="bpmnXml"
             label="BPMN XML"
-            rules={[{ required: true, message: '请粘贴或上传 BPMN XML' }]}
+            rules={[{ required: true, message: t('definition.pasteXmlRequired') }]}
           >
-            <Input.TextArea rows={8} placeholder="粘贴 BPMN 2.0 XML 内容" />
+            <Input.TextArea rows={8} placeholder={t('definition.pasteXml')} />
           </Form.Item>
         </Form>
       </Modal>

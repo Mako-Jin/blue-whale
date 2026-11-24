@@ -3,6 +3,7 @@
 import { App, Input, Modal, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { workflowApi, type Id } from '../../../api/workflow';
+import { useI18n } from '../../../i18n';
 import { toMessage } from '../errors';
 
 interface BpmnImportModalProps {
@@ -23,6 +24,7 @@ export default function BpmnImportModal({
   onImported,
 }: BpmnImportModalProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [xml, setXml] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
@@ -43,11 +45,11 @@ export default function BpmnImportModal({
 
   const handleImport = async () => {
     if (!code.trim() || !name.trim()) {
-      message.warning('请填写流程编码与名称');
+      message.warning(t('runtime.fillCodeAndName'));
       return;
     }
     if (!xml.trim()) {
-      message.warning('请粘贴 BPMN XML');
+      message.warning(t('runtime.fillBpmnXml'));
       return;
     }
     setSubmitting(true);
@@ -57,7 +59,7 @@ export default function BpmnImportModal({
         name: name.trim(),
         bpmnXml: xml,
       });
-      message.success('BPMN 导入成功');
+      message.success(t('runtime.bpmnImported'));
       onClose();
       if (created?.id) {
         onImported(created.id);
@@ -71,10 +73,10 @@ export default function BpmnImportModal({
 
   return (
     <Modal
-      title="导入 BPMN"
+      title={t('panels.bpmnTitle')}
       open={open}
       width={720}
-      okText="导入"
+      okText={t('panels.importShort')}
       confirmLoading={submitting}
       onOk={() => void handleImport()}
       onCancel={onClose}
@@ -82,19 +84,19 @@ export default function BpmnImportModal({
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
         <Input
           addonBefore="code"
-          placeholder="流程编码"
+          placeholder={t('common.processCode')}
           value={code}
           onChange={(event) => setCode(event.target.value)}
         />
         <Input
           addonBefore="name"
-          placeholder="流程名称"
+          placeholder={t('common.processName')}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
         <Input.TextArea
           rows={12}
-          placeholder="粘贴 BPMN 2.0 XML"
+          placeholder={t('definition.pasteXml')}
           value={xml}
           onChange={(event) => setXml(event.target.value)}
         />

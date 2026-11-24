@@ -24,6 +24,7 @@ import {
   type ProcessDefinition,
   type ProcessDefinitionVersion,
 } from '../../../api/workflow';
+import { useI18n } from '../../../i18n';
 import { toMessage } from '../errors';
 
 interface VersionDrawerProps {
@@ -41,6 +42,7 @@ export default function VersionDrawer({
   onPublished,
 }: VersionDrawerProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [versionLoading, setVersionLoading] = useState(false);
   const [versions, setVersions] = useState<ProcessDefinitionVersion[]>([]);
   const [publishingVersion, setPublishingVersion] = useState<number | null>(null);
@@ -85,7 +87,7 @@ export default function VersionDrawer({
     setPublishingVersion(version);
     try {
       await workflowApi.definitionPublish(definitionId, { version });
-      message.success(`已发布版本 v${version}`);
+      message.success(t('runtime.versionPublished', { version }));
       await loadVersions();
       const definition = await workflowApi.definitionDetail(definitionId);
       onPublished(definition);
@@ -110,7 +112,7 @@ export default function VersionDrawer({
       return;
     }
     if (migrateVersion === null) {
-      message.warning('请填写目标版本号');
+      message.warning(t('runtime.migrateTargetRequired'));
       return;
     }
     const ids = migrateIds
@@ -124,9 +126,7 @@ export default function VersionDrawer({
         ...(ids.length > 0 ? { instanceIds: ids } : {}),
       });
       setMigration(result);
-      message.success(
-        `迁移完成：成功 ${result.migrated} / 跳过 ${result.skipped} / 失败 ${result.failed}`,
-      );
+      message.success(t('runtime.migrateDone', { migrated: result.migrated, skipped: result.skipped, failed: result.failed }));
     } catch (error) {
       message.error(toMessage(error));
     } finally {
@@ -136,25 +136,25 @@ export default function VersionDrawer({
 
   const versionColumns: TableProps<ProcessDefinitionVersion>['columns'] = [
     {
-      title: '版本',
+      title: t('common.version'),
       dataIndex: 'version',
       width: 90,
       render: (version: number) => <Tag color="blue">v{version}</Tag>,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'publishStatus',
       width: 100,
       render: (status?: number | null) =>
-        status === 1 ? <Tag color="green">已发布</Tag> : <Tag>草稿</Tag>,
+        status === 1 ? <Tag color="green">{t('enum.versionStatus.published')}</Tag> : <Tag>{t('enum.versionStatus.draft')}</Tag>,
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       render: (createTime?: string) => createTime ?? '-',
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 140,
       render: (_, record) => (
@@ -165,10 +165,10 @@ export default function VersionDrawer({
             loading={publishingVersion === record.version}
             onClick={() => void handlePublish(record.version)}
           >
-            发布
+            {t('panels.publish')}
           </Button>
           <Button type="link" size="small" onClick={() => openMigrate(record.version)}>
-            迁移
+            {t('panels.migrate')}
           </Button>
         </Space>
       ),
@@ -178,20 +178,20 @@ export default function VersionDrawer({
   return (
     <>
       <Drawer
-        title="版本管理"
+        title={t('panels.versionTitle')}
         width={640}
         open={open}
         onClose={onClose}
         extra={
           <Button size="small" onClick={() => void loadVersions()}>
-            刷新
+            {t('common.refresh')}
           </Button>
         }
       >
         <Spin spinning={versionLoading}>
           <Space direction="vertical" style={{ width: '100%' }} size="middle">
             <Typography.Text type="secondary">
-              发布后新实例按该版本发起；迁移把运行中实例切换到目标版本的结构。
+              {t('panels.versionHint')}
             </Typography.Text>
             <Table
               size="small"
@@ -199,16 +199,16 @@ export default function VersionDrawer({
               dataSource={versions}
               columns={versionColumns}
               pagination={false}
-              locale={{ emptyText: '暂无版本快照' }}
+              locale={{ emptyText: t('common.noVersions') }}
             />
           </Space>
         </Spin>
       </Drawer>
 
       <Modal
-        title="迁移运行中实例"
+        title={t('panels.migrateTitle')}
         open={migrateOpen}
-        okText="开始迁移"
+        okText={t('panels.startMigrate')}
         confirmLoading={migrating}
         onOk={() => void handleMigrate()}
         onCancel={() => setMigrateOpen(false)}
@@ -222,18 +222,18 @@ export default function VersionDrawer({
           />
           <Input.TextArea
             rows={4}
-            placeholder="实例 ID（可选，逗号/换行分隔；留空=全部运行中实例）"
+            placeholder={t('panels.idPlaceholder')}
             value={migrateIds}
             onChange={(event) => setMigrateIds(event.target.value)}
           />
           <Typography.Text type="secondary">
-            实例 ID 按字符串提交，避免雪花 ID 精度丢失。
+            {t('panels.idHint')}
           </Typography.Text>
           {migration ? (
             <Alert
               type={migration.failed > 0 ? 'warning' : 'success'}
               showIcon
-              message={`迁移完成：成功 ${migration.migrated} / 跳过 ${migration.skipped} / 失败 ${migration.failed}`}
+              message={t('runtime.migrateDone', { migrated: migration.migrated, skipped: migration.skipped, failed: migration.failed })}
               description={
                 migration.failures.length > 0 ? (
                   <ul style={{ margin: 0, paddingLeft: 18 }}>

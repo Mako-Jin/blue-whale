@@ -12,6 +12,8 @@ import type {
   ProcessModelFlow,
   ProcessModelNode,
 } from '../../api/workflow';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 画布本体（SVG 容器）的 droppable id */
 export const CANVAS_DROPPABLE_ID = 'wf-canvas';
@@ -86,36 +88,24 @@ export const NODE_TYPE_COLORS: Record<NodeType, string> = {
   COUNTER_SIGN: '#722ed1',
 };
 
-/** 节点类型中文名 */
-export const NODE_TYPE_LABELS: Record<NodeType, string> = {
-  START_EVENT: '开始事件',
-  END_EVENT: '结束事件',
-  USER_TASK: '用户任务',
-  EXCLUSIVE_GATEWAY: '排他网关',
-  PARALLEL_GATEWAY: '并行网关',
-  COUNTER_SIGN: '会签',
+/** 节点类型文案键：渲染时由 t()/tt() 现翻，模块级常量不存译文 */
+export const NODE_TYPE_KEYS: Record<NodeType, MessageKey> = {
+  START_EVENT: 'enum.nodeType.startEvent',
+  END_EVENT: 'enum.nodeType.endEvent',
+  USER_TASK: 'enum.nodeType.userTask',
+  EXCLUSIVE_GATEWAY: 'enum.nodeType.exclusiveGateway',
+  PARALLEL_GATEWAY: 'enum.nodeType.parallelGateway',
+  COUNTER_SIGN: 'enum.nodeType.counterSign',
 };
 
-/** 节点类型下拉选项（属性面板 type 编辑） */
-export const NODE_TYPE_OPTIONS: { value: NodeType; label: string }[] = (
-  [
-    'START_EVENT',
-    'END_EVENT',
-    'USER_TASK',
-    'EXCLUSIVE_GATEWAY',
-    'PARALLEL_GATEWAY',
-    'COUNTER_SIGN',
-  ] as NodeType[]
-).map((type) => ({ value: type, label: NODE_TYPE_LABELS[type] }));
-
-/** 新建节点的默认名称 */
-const DEFAULT_NODE_NAME: Record<NodeType, string> = {
-  START_EVENT: '开始',
-  END_EVENT: '结束',
-  USER_TASK: '审批任务',
-  EXCLUSIVE_GATEWAY: '网关',
-  PARALLEL_GATEWAY: '并行网关',
-  COUNTER_SIGN: '会签',
+/** 新建节点的默认名称文案键 */
+const DEFAULT_NODE_NAME_KEYS: Record<NodeType, MessageKey> = {
+  START_EVENT: 'enum.nodeName.start',
+  END_EVENT: 'enum.nodeName.end',
+  USER_TASK: 'enum.nodeName.userTask',
+  EXCLUSIVE_GATEWAY: 'enum.nodeName.gateway',
+  PARALLEL_GATEWAY: 'enum.nodeName.parallelGateway',
+  COUNTER_SIGN: 'enum.nodeName.counterSign',
 };
 
 /** 自动布局网格参数（缺坐标节点专用） */
@@ -160,7 +150,7 @@ export function createNode(
   return {
     key,
     type,
-    name: DEFAULT_NODE_NAME[type],
+    name: tt(DEFAULT_NODE_NAME_KEYS[type]),
     assignee: type === 'USER_TASK' ? assignee : '',
     assignees: [],
     counterSignPolicy: 'ALL',

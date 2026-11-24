@@ -14,6 +14,7 @@ import {
   type DescriptionsProps,
 } from 'antd';
 import { workflowApi, type Id, type ProcessInstance, type ProcessTask } from '../../api/workflow';
+import { useI18n } from '../../i18n';
 import { InstanceStatusTag, TaskStatusTag } from './statusTag';
 
 const { Text } = Typography;
@@ -53,6 +54,7 @@ export default function InstanceDetailDrawer({
   onClose,
 }: InstanceDetailDrawerProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<ProcessInstance | null>(null);
 
@@ -89,53 +91,53 @@ export default function InstanceDetailDrawer({
       return '-';
     }
     const matched = tasks.find((task) => task.nodeKey === key);
-    return matched?.nodeName ? `${matched.nodeName}（${key}）` : key;
-  }, [detail, tasks]);
+    return matched?.nodeName ? t('instance.namePattern', { name: matched.nodeName, key }) : key;
+  }, [detail, tasks, t]);
 
   const basicItems: DescriptionsProps['items'] = [
-    { key: 'id', label: '实例 ID', children: detail?.id ?? '-' },
-    { key: 'title', label: '标题', children: detail?.title ?? '-' },
-    { key: 'definitionCode', label: '流程编码', children: detail?.definitionCode ?? '-' },
-    { key: 'definitionVersion', label: '版本', children: detail?.definitionVersion ?? '-' },
+    { key: 'id', label: t('instance.id'), children: detail?.id ?? '-' },
+    { key: 'title', label: t('common.title'), children: detail?.title ?? '-' },
+    { key: 'definitionCode', label: t('common.processCode'), children: detail?.definitionCode ?? '-' },
+    { key: 'definitionVersion', label: t('common.version'), children: detail?.definitionVersion ?? '-' },
     {
       key: 'status',
-      label: '状态',
+      label: t('common.status'),
       children: detail ? <InstanceStatusTag status={detail.status} /> : '-',
     },
-    { key: 'currentNode', label: '当前节点', children: currentNodeLabel },
-    { key: 'initiator', label: '发起人', children: detail?.initiator ?? '-' },
-    { key: 'businessKey', label: '业务键', children: detail?.businessKey || '-' },
-    { key: 'createTime', label: '创建时间', children: detail?.createTime ?? '-' },
-    { key: 'updateTime', label: '更新时间', children: detail?.updateTime ?? '-' },
+    { key: 'currentNode', label: t('common.currentNode'), children: currentNodeLabel },
+    { key: 'initiator', label: t('common.initiator'), children: detail?.initiator ?? '-' },
+    { key: 'businessKey', label: t('instance.businessKey'), children: detail?.businessKey || '-' },
+    { key: 'createTime', label: t('common.createTime'), children: detail?.createTime ?? '-' },
+    { key: 'updateTime', label: t('common.updateTime'), children: detail?.updateTime ?? '-' },
   ];
 
   const stepItems = tasks.map((task, index) => ({
     title: (
       <Space size={6}>
-        <Text strong>{task.nodeName || task.nodeKey || `节点 ${index + 1}`}</Text>
+        <Text strong>{task.nodeName || task.nodeKey || t('instance.nodeFallback', { index: index + 1 })}</Text>
         <TaskStatusTag status={task.status} />
       </Space>
     ),
     status: toStepStatus(task.status),
     description: (
       <Space direction="vertical" size={2}>
-        <Text type="secondary">审批人：{task.assignee || '-'}</Text>
-        {task.comment ? <Text type="secondary">意见：{task.comment}</Text> : null}
-        <Text type="secondary">时间：{task.createTime || '-'}</Text>
+        <Text type="secondary">{t('instance.assigneePrefix', { name: task.assignee || '-' })}</Text>
+        {task.comment ? <Text type="secondary">{t('instance.commentPrefix', { text: task.comment })}</Text> : null}
+        <Text type="secondary">{t('instance.timePrefix', { time: task.createTime || '-' })}</Text>
       </Space>
     ),
   }));
 
   return (
-    <Drawer title="流程实例详情" width={640} open={open} onClose={onClose}>
+    <Drawer title={t('instance.detailTitle')} width={640} open={open} onClose={onClose}>
       <Spin spinning={loading}>
         <Descriptions column={2} bordered size="small" items={basicItems} />
 
         <div style={{ marginTop: 24, marginBottom: 12 }}>
-          <Text strong>流转轨迹</Text>
+          <Text strong>{t('instance.traceTitle')}</Text>
         </div>
         {tasks.length === 0 ? (
-          <Text type="secondary">暂无任务轨迹</Text>
+          <Text type="secondary">{t('instance.noTasks')}</Text>
         ) : (
           <Steps direction="vertical" size="small" items={stepItems} />
         )}

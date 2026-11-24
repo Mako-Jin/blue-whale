@@ -2,6 +2,7 @@
 // 纯展示组件：按钮可用性由页面状态决定，点击回调上抛。
 
 import { Button, Space, Tooltip } from 'antd';
+import { useI18n } from '../../../i18n';
 
 interface DesignerToolbarProps {
   canUndo: boolean;
@@ -41,34 +42,35 @@ export default function DesignerToolbar({
   onExportBpmn,
   onBack,
 }: DesignerToolbarProps) {
+  const { t } = useI18n();
   return (
     <Space wrap>
-      <Tooltip title="撤销（Ctrl+Z）">
+      <Tooltip title={t('designer.undoTip')}>
         <Button disabled={!canUndo} onClick={onUndo}>
-          撤销
+          {t('designer.undo')}
         </Button>
       </Tooltip>
-      <Tooltip title="重做（Ctrl+Y / Ctrl+Shift+Z）">
+      <Tooltip title={t('designer.redoTip')}>
         <Button disabled={!canRedo} onClick={onRedo}>
-          重做
+          {t('designer.redo')}
         </Button>
       </Tooltip>
       <Button type="primary" loading={saving} onClick={onSave}>
-        保存
+        {t('common.save')}
       </Button>
       <Button loading={validating} onClick={onValidate}>
-        校验
+        {t('definition.validate')}
       </Button>
-      <Button onClick={onOpenGroup}>分组</Button>
+      <Button onClick={onOpenGroup}>{t('designer.groupAction')}</Button>
       <Button disabled={!saved} onClick={onOpenVersions}>
-        版本
+        {t('designer.versions')}
       </Button>
-      <Button onClick={onOpenSimulate}>模拟</Button>
-      <Button onClick={onOpenBpmnImport}>导入 BPMN</Button>
+      <Button onClick={onOpenSimulate}>{t('designer.simulate')}</Button>
+      <Button onClick={onOpenBpmnImport}>{t('definition.importBpmn')}</Button>
       <Button disabled={!saved} onClick={onExportBpmn}>
-        导出 BPMN
+        {t('definition.exportBpmn')}
       </Button>
-      <Button onClick={onBack}>返回列表</Button>
+      <Button onClick={onBack}>{t('designer.backToList')}</Button>
     </Space>
   );
 }

@@ -20,6 +20,8 @@ import {
 import { FormRenderer } from '@bluewhale/whale-ui';
 import { formApi, formDataApi, type FormDefinition } from '../../api/form';
 import { getToken } from '../../api/token';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 import {
   workflowApi,
   type Id,
@@ -41,6 +43,7 @@ const DEFINITION_PAGE_SIZE = 200;
 
 export default function ProcessStart() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -77,7 +80,7 @@ export default function ProcessStart() {
       })
       .catch((error: unknown) => {
         if (active) {
-          message.error(error instanceof Error ? error.message : '流程定义列表加载失败');
+          message.error(error instanceof Error ? error.message : tt('runtime.definitionListLoadFailed'));
         }
       })
       .finally(() => {
@@ -114,7 +117,7 @@ export default function ProcessStart() {
       })
       .catch((error: unknown) => {
         if (active) {
-          message.error(error instanceof Error ? error.message : '流程定义加载失败');
+          message.error(error instanceof Error ? error.message : tt('runtime.definitionLoadFailed'));
         }
       })
       .finally(() => {
@@ -152,7 +155,7 @@ export default function ProcessStart() {
       })
       .catch((error: unknown) => {
         if (active) {
-          setFormError(error instanceof Error ? error.message : '表单加载失败');
+          setFormError(error instanceof Error ? error.message : tt('runtime.formLoadFailed'));
         }
       })
       .finally(() => {
@@ -172,21 +175,21 @@ export default function ProcessStart() {
   const definitionOptions = useMemo(() => {
     const options = definitions
       .filter((item): item is ProcessDefinition & { id: Id } => Boolean(item.id))
-      .map((item) => ({ label: `${item.name}（${item.code}）`, value: item.id }));
+      .map((item) => ({ label: t('start.definitionLabel', { name: item.name, code: item.code }), value: item.id }));
     if (definitionId && definition && !options.some((option) => option.value === definitionId)) {
-      options.unshift({ label: `${definition.name}（${definition.code}）`, value: definitionId });
+      options.unshift({ label: t('start.definitionLabel', { name: definition.name, code: definition.code }), value: definitionId });
     }
     return options;
-  }, [definitions, definitionId, definition]);
+  }, [definitions, definitionId, definition, t]);
 
   /** 提交：先提交表单数据取数据 ID，再以该 ID 作为 businessKey 发起实例 */
   const handleSubmit = async () => {
     if (!definitionId) {
-      message.error('请先选择流程定义');
+      message.error(t('runtime.selectDefinitionFirst'));
       return;
     }
     if (!title.trim()) {
-      message.error('请填写业务标题');
+      message.error(t('runtime.fillBusinessTitle'));
       return;
     }
 
@@ -195,7 +198,7 @@ export default function ProcessStart() {
     if (formDefinition) {
       const missing = findMissingRequired(fields, values);
       if (missing) {
-        message.error(`请输入${missing.fieldLabel}`);
+        message.error(t('runtime.fieldRequired', { field: missing.fieldLabel }));
         return;
       }
     }
@@ -217,9 +220,9 @@ export default function ProcessStart() {
         businessKey,
       });
       setResult(instance);
-      message.success('流程发起成功');
+      message.success(t('runtime.startSuccess'));
     } catch (error: unknown) {
-      message.error(error instanceof Error ? error.message : '流程发起失败');
+      message.error(error instanceof Error ? error.message : tt('runtime.startFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -234,7 +237,7 @@ export default function ProcessStart() {
   // 表单区域（按入口节点与表单加载态分派）
   const renderFormSection = () => {
     if (!definitionId) {
-      return <Alert type="info" showIcon message="请先选择流程定义" />;
+      return <Alert type="info" showIcon message={t('runtime.selectDefinitionFirst')} />;
     }
     if (detailLoading) {
       return <Skeleton active />;
@@ -244,8 +247,8 @@ export default function ProcessStart() {
         <Alert
           type="info"
           showIcon
-          message="未解析出入口审批节点"
-          description="该定义无审批节点或结构不可解析，仅需填写业务标题即可发起。"
+          message={t('start.noEntryNode')}
+          description={t('start.noEntryHint')}
         />
       );
     }
@@ -254,8 +257,8 @@ export default function ProcessStart() {
         <Alert
           type="info"
           showIcon
-          message={`入口审批节点「${entryNode.name ?? entryNode.key}」未绑定表单`}
-          description="仅需填写业务标题即可发起。"
+          message={t('start.entryNoForm', { name: entryNode.name ?? entryNode.key })}
+          description={t('start.titleOnlyHint')}
         />
       );
     }
@@ -267,17 +270,17 @@ export default function ProcessStart() {
         <Alert
           type="warning"
           showIcon
-          message="表单加载失败，可不填表单直接发起"
+          message={t('start.formFailedDegraded')}
           description={formError}
         />
       );
     }
     if (!formDefinition) {
-      return <Empty description="表单不存在" />;
+      return <Empty description={t('runtime.formMissing')} />;
     }
     return (
       <Space direction="vertical" size="small" style={{ width: '100%' }}>
-        <Text strong>表单信息：{formDefinition.name}</Text>
+        <Text strong>{t('start.formLabel', { name: formDefinition.name })}</Text>
         <FormRenderer
           fields={formDefinition.fields ?? []}
           value={values}
@@ -294,14 +297,14 @@ export default function ProcessStart() {
       <Card>
         <Result
           status="success"
-          title="流程发起成功"
-          subTitle={`业务标题：${result.title}`}
+          title={t('runtime.startSuccess')}
+          subTitle={t('start.successSubTitle', { title: result.title })}
           extra={[
             <Button type="primary" key="view" onClick={() => navigate('/instances')}>
-              查看实例
+              {t('start.viewInstance')}
             </Button>,
             <Button key="again" onClick={handleReset}>
-              再发起一单
+              {t('start.again')}
             </Button>,
           ]}
         />
@@ -310,13 +313,13 @@ export default function ProcessStart() {
   }
 
   return (
-    <Card title="流程发起">
+    <Card title={t('start.title')}>
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <div>
-          <Text strong>选择流程定义</Text>
+          <Text strong>{t('start.selectDefinition')}</Text>
           <Select
             style={{ display: 'block', width: 400, marginTop: 8 }}
-            placeholder="请选择流程定义"
+            placeholder={t('start.selectDefinitionPlaceholder')}
             loading={loadingDefs}
             value={definitionId}
             options={definitionOptions}
@@ -328,10 +331,10 @@ export default function ProcessStart() {
         </div>
 
         <div>
-          <Text strong>业务标题</Text>
+          <Text strong>{t('common.businessTitle')}</Text>
           <Input
             style={{ display: 'block', width: 480, marginTop: 8 }}
-            placeholder="请输入业务标题"
+            placeholder={t('start.businessTitlePlaceholder')}
             value={title}
             maxLength={128}
             onChange={(event) => setTitle(event.target.value)}
@@ -346,7 +349,7 @@ export default function ProcessStart() {
           disabled={!definitionId || detailLoading || formLoading}
           onClick={() => void handleSubmit()}
         >
-          发起流程
+          {t('start.launch')}
         </Button>
       </Space>
     </Card>

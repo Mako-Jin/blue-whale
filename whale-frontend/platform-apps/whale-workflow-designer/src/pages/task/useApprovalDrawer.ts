@@ -6,6 +6,7 @@ import { useCallback, useState } from 'react';
 import type { WhaleFormFieldConfig } from '@bluewhale/whale-ui';
 import { formApi, formDataApi } from '../../api/form';
 import { workflowApi, type ApprovalRequest, type Id, type ProcessTask } from '../../api/workflow';
+import { tt } from '../../i18n/t';
 import { serializeValues, stringifyFormData } from '../start/formValues';
 import type { ApprovalAction, InstanceBrief } from './constants';
 
@@ -70,13 +71,13 @@ export function useApprovalDrawer({
       setDrawerLoading(true);
       try {
         if (!task.formId) {
-          setFormError('该任务未绑定表单');
+          setFormError(tt('runtime.taskUnboundForm'));
           return;
         }
         const definition = await formApi.detail(task.formId);
         const fields = definition.fields ?? [];
         if (fields.length === 0) {
-          setFormError('绑定表单未配置字段');
+          setFormError(tt('runtime.formNoFields'));
           return;
         }
         let businessKey: string | null | undefined = null;
@@ -93,7 +94,7 @@ export function useApprovalDrawer({
           // 实例详情不可达：视为无关联数据，降级为占位
         }
         if (!businessKey) {
-          setFormError('未关联表单数据');
+          setFormError(tt('runtime.formNoData'));
           return;
         }
         const data = await formDataApi.detail(businessKey);
@@ -103,7 +104,7 @@ export function useApprovalDrawer({
         setFormDirty(false);
         setFormReady(true);
       } catch {
-        setFormError('表单加载失败');
+        setFormError(tt('runtime.formLoadFailed'));
       } finally {
         setDrawerLoading(false);
       }
@@ -150,7 +151,7 @@ export function useApprovalDrawer({
       const dataJson = stringifyFormData(serializeValues(formFields, formValues));
       await formDataApi.update(formDataId, { dataJson });
       setFormDirty(false);
-      message.success('表单已保存');
+      message.success(tt('runtime.formSaved'));
       return true;
     } catch (e) {
       message.error((e as Error).message);
@@ -179,7 +180,7 @@ export function useApprovalDrawer({
       } else {
         await workflowApi.taskReject(activeTask.id, payload);
       }
-      message.success(action === 'approve' ? '已同意' : '已驳回');
+      message.success(tt(action === 'approve' ? 'runtime.approved' : 'runtime.rejected'));
       closeDrawer();
       await loadList();
     } catch (e) {

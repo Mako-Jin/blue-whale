@@ -2,6 +2,7 @@
 
 import { Alert } from 'antd';
 import type { ProcessDefinitionValidate, ValidationIssue } from '../../../api/workflow';
+import { useI18n } from '../../../i18n';
 
 /** 校验问题列表（错误与警告共用） */
 function IssueList({ issues }: { issues: ValidationIssue[] }) {
@@ -9,7 +10,7 @@ function IssueList({ issues }: { issues: ValidationIssue[] }) {
     <ul style={{ margin: 0, paddingLeft: 18 }}>
       {issues.map((issue, index) => (
         <li key={`${issue.code}-${index}`}>
-          {issue.code}：{issue.message}
+          {issue.code}: {issue.message}
           {issue.refKey ? `（${issue.refKey}）` : ''}
         </li>
       ))}
@@ -22,6 +23,7 @@ interface ValidationAlertsProps {
 }
 
 export default function ValidationAlerts({ validation }: ValidationAlertsProps) {
+  const { t } = useI18n();
   return (
     <>
       {validation && validation.errors.length > 0 ? (
@@ -29,7 +31,7 @@ export default function ValidationAlerts({ validation }: ValidationAlertsProps) 
           type="error"
           showIcon
           style={{ marginBottom: 8 }}
-          message={`校验未通过（${validation.errors.length} 个错误）`}
+          message={t('panels.validationFailed', { count: validation.errors.length })}
           description={<IssueList issues={validation.errors} />}
         />
       ) : null}
@@ -39,7 +41,7 @@ export default function ValidationAlerts({ validation }: ValidationAlertsProps) 
           type="warning"
           showIcon
           style={{ marginBottom: 8 }}
-          message={`警告（${validation.warnings.length} 条）`}
+          message={t('panels.warningCount', { count: validation.warnings.length })}
           description={<IssueList issues={validation.warnings} />}
         />
       ) : null}

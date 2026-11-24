@@ -3,6 +3,7 @@
 // 页面只负责编排：这里返回的 handler 直接交给 Canvas / PropertyPanel / 分组弹窗。
 
 import { App } from 'antd';
+import { tt } from '../../../i18n/t';
 import { useState } from 'react';
 import {
   createFlow,
@@ -71,7 +72,7 @@ export function useCanvasEditor(
   const onSelectNode = (key: string) => {
     if (linkFrom && linkFrom !== key) {
       if (model.flows.some((flow) => flow.from === linkFrom && flow.to === key)) {
-        message.warning('该流转已存在');
+        message.warning(tt('runtime.flowExists'));
         setLinkFrom(null);
         setSelected({ kind: 'node', key });
         return;
@@ -123,11 +124,11 @@ export function useCanvasEditor(
   const onRenameNode = (oldKey: string, newKey: string): boolean => {
     const trimmed = newKey.trim();
     if (!isValidKey(trimmed)) {
-      message.error('key 仅限字母 / 数字 / _ / -，1~64 位');
+      message.error(tt('runtime.keyInvalid'));
       return false;
     }
     if (trimmed !== oldKey && model.nodes.some((node) => node.key === trimmed)) {
-      message.error(`key「${trimmed}」已存在`);
+      message.error(tt('runtime.keyExists', { key: trimmed }));
       return false;
     }
     commit((prev) => ({
@@ -186,7 +187,7 @@ export function useCanvasEditor(
   const onCreateGroup = (name: string): boolean => {
     const trimmed = name.trim();
     if (!trimmed) {
-      message.warning('请填写分组名称');
+      message.warning(tt('runtime.groupNameRequired'));
       return false;
     }
     const key = nextKey(
@@ -194,7 +195,7 @@ export function useCanvasEditor(
       model.groups.map((group) => group.key),
     );
     commit((prev) => ({ ...prev, groups: [...prev.groups, createGroup(key, trimmed)] }));
-    message.success(`分组「${trimmed}」已创建`);
+    message.success(tt('runtime.groupCreated', { name: trimmed }));
     return true;
   };
 

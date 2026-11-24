@@ -16,16 +16,19 @@ import {
   type TableColumnsType,
 } from 'antd';
 import { workflowApi, type Id, type InstanceQuery, type ProcessInstance } from '../../api/workflow';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import InstanceDetailDrawer from './InstanceDetailDrawer';
 import { InstanceStatusTag } from './statusTag';
 
-/** 状态下拉选项：0 运行中 / 1 已通过 / 2 已驳回 / 3 已撤销 */
-const STATUS_OPTIONS = [
-  { value: 0, label: '运行中' },
-  { value: 1, label: '已通过' },
-  { value: 2, label: '已驳回' },
-  { value: 3, label: '已撤销' },
-];
+/** 状态下拉只存词条键，渲染时现翻 */
+const STATUS_VALUES = [0, 1, 2, 3];
+const STATUS_KEYS: Record<number, MessageKey> = {
+  0: 'enum.instanceStatus.running',
+  1: 'enum.instanceStatus.approved',
+  2: 'enum.instanceStatus.rejected',
+  3: 'enum.instanceStatus.cancelled',
+};
 
 /** 查询表单字段 */
 interface SearchValues {
@@ -56,6 +59,7 @@ function extractNodeNames(definitionJson?: string | null): Record<string, string
 
 export default function InstanceList() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [searchForm] = Form.useForm<SearchValues>();
 
   const [rows, setRows] = useState<ProcessInstance[]>([]);
@@ -142,7 +146,7 @@ export default function InstanceList() {
   const handleCancel = async (row: ProcessInstance) => {
     try {
       await workflowApi.instanceCancel(row.id);
-      message.success('已撤销');
+      message.success(t('runtime.cancelled'));
       void fetchList();
     } catch (e) {
       message.error((e as Error).message);
@@ -156,55 +160,55 @@ export default function InstanceList() {
       return '-';
     }
     const name = nodeNames[record.definitionId]?.[key];
-    return name ? `${name}（${key}）` : key;
+    return name ? t('instance.namePattern', { name, key }) : key;
   };
 
   const columns: TableColumnsType<ProcessInstance> = [
-    { title: '标题', dataIndex: 'title', width: 200, ellipsis: true },
-    { title: '流程编码', dataIndex: 'definitionCode', width: 160 },
+    { title: t('common.title'), dataIndex: 'title', width: 200, ellipsis: true },
+    { title: t('common.processCode'), dataIndex: 'definitionCode', width: 160 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: number) => <InstanceStatusTag status={value} />,
     },
     {
-      title: '当前节点',
+      title: t('common.currentNode'),
       key: 'currentNodeKey',
       width: 180,
       ellipsis: true,
       render: (_, record) => renderCurrentNode(record),
     },
     {
-      title: '发起人',
+      title: t('common.initiator'),
       dataIndex: 'initiator',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 180,
       render: (value?: string) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 140,
       render: (_, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => setDetailId(record.id)}>
-            详情
+            {t('common.details')}
           </Button>
           {record.status === 0 ? (
             <Popconfirm
-              title="确认撤销该流程实例？"
-              okText="撤销"
-              cancelText="取消"
+              title={t('instance.cancelConfirm')}
+              okText={t('instance.cancel')}
+              cancelText={t('common.cancel')}
               onConfirm={() => void handleCancel(record)}
             >
               <Button type="link" size="small" danger>
-                撤销
+                {t('instance.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -217,18 +221,18 @@ export default function InstanceList() {
     <Space direction="vertical" size={12} style={{ width: '100%' }}>
       <Card size="small">
         <Form<SearchValues> form={searchForm} layout="inline" onFinish={handleSearch}>
-          <Form.Item name="status" label="状态">
-            <Select allowClear placeholder="全部" options={STATUS_OPTIONS} style={{ width: 130 }} />
+          <Form.Item name="status" label={t('common.status')}>
+            <Select allowClear placeholder={t('common.all')} options={STATUS_VALUES.map((value) => ({ value, label: t(STATUS_KEYS[value]) }))} style={{ width: 130 }} />
           </Form.Item>
-          <Form.Item name="definitionCode" label="流程编码">
-            <Input allowClear placeholder="精确匹配" style={{ width: 200 }} />
+          <Form.Item name="definitionCode" label={t('common.processCode')}>
+            <Input allowClear placeholder={t('common.exactMatch')} style={{ width: 200 }} />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit">
-                查询
+                {t('common.search')}
               </Button>
-              <Button onClick={handleReset}>重置</Button>
+              <Button onClick={handleReset}>{t('common.reset')}</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -236,10 +240,10 @@ export default function InstanceList() {
 
       <Card
         size="small"
-        title="流程实例列表"
+        title={t('instance.listTitle')}
         extra={
           <Button onClick={() => void fetchList()} loading={loading}>
-            刷新
+            {t('common.refresh')}
           </Button>
         }
       >
@@ -254,7 +258,7 @@ export default function InstanceList() {
             pageSize: query.size ?? 10,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
           }}
         />
       </Card>

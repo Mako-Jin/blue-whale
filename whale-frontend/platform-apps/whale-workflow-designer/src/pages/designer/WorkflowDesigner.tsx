@@ -10,6 +10,7 @@ import { Card, Spin } from 'antd';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCurrentUser } from '../../api/token';
+import { useI18n } from '../../i18n';
 import Canvas from './Canvas';
 import Palette from './Palette';
 import PropertyPanel from './PropertyPanel';
@@ -28,6 +29,7 @@ export default function WorkflowDesigner() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const user = useCurrentUser();
+  const { t } = useI18n();
   // 路由参数即雪花 ID 字符串，禁止 Number() 转换（>2^53 丢精度）
   const definitionId = id ?? null;
 
@@ -49,7 +51,7 @@ export default function WorkflowDesigner() {
 
   return (
     <Card
-      title="流程设计器"
+      title={t('designer.title')}
       styles={{ body: { padding: 12 } }}
       extra={
         <DesignerToolbar
