@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Form, Input, Modal, Segmented } from 'antd';
+import { useI18n } from '../i18n';
 
 interface NewConversationModalProps {
   open: boolean;
@@ -28,6 +29,7 @@ export default function NewConversationModal({
   onCancel,
   onCreate,
 }: NewConversationModalProps) {
+  const { t } = useI18n();
   const [type, setType] = useState<'SINGLE' | 'GROUP'>('SINGLE');
   const [title, setTitle] = useState('');
   const [members, setMembers] = useState('');
@@ -63,9 +65,9 @@ export default function NewConversationModal({
   return (
     <Modal
       open={open}
-      title="新建会话"
-      okText="创建"
-      cancelText="取消"
+      title={t('conv.new')}
+      okText={t('common.create')}
+      cancelText={t('common.cancel')}
       confirmLoading={submitting}
       okButtonProps={{ disabled: invalid }}
       onOk={() => {
@@ -78,33 +80,35 @@ export default function NewConversationModal({
       destroyOnClose
     >
       <Form layout="vertical">
-        <Form.Item label="会话类型">
+        <Form.Item label={t('conv.type.label')}>
           <Segmented
             value={type}
             onChange={(value) => setType(value as 'SINGLE' | 'GROUP')}
             options={[
-              { label: '单聊', value: 'SINGLE' },
-              { label: '群聊', value: 'GROUP' },
+              { label: t('shell.type.single'), value: 'SINGLE' },
+              { label: t('shell.type.group'), value: 'GROUP' },
             ]}
           />
         </Form.Item>
         {type === 'GROUP' && (
-          <Form.Item label="群名称" required>
+          <Form.Item label={t('conv.groupName')} required>
             <Input
               maxLength={128}
-              placeholder="请输入群名称"
+              placeholder={t('conv.groupName.placeholder')}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
           </Form.Item>
         )}
         <Form.Item
-          label="成员用户ID"
+          label={t('conv.memberIds')}
           required
-          extra={type === 'SINGLE' ? '单聊仅需 1 位对方用户ID' : '多个 ID 用逗号或空格分隔'}
+          extra={
+            type === 'SINGLE' ? t('conv.memberIds.hintSingle') : t('conv.memberIds.hintGroup')
+          }
         >
           <Input
-            placeholder="例如：1001,1002"
+            placeholder={t('conv.memberIds.placeholder')}
             value={members}
             onChange={(event) => setMembers(event.target.value)}
           />

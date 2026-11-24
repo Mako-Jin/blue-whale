@@ -3,6 +3,7 @@
 // @bluewhale/http 会给所有 JSON 请求设置 Content-Type，multipart 必须走原生 fetch。
 
 import { createLogger } from '@bluewhale/whale-common-tools';
+import { tt } from '../i18n/t';
 import { ApiError, downloadBlob } from './client';
 import { getToken } from './token';
 
@@ -40,8 +41,8 @@ export async function uploadFile(file: File, bucket = 'im'): Promise<UploadedFil
   const response = await fetch('/file/v1/upload', { method: 'POST', headers, body: form });
   const payload = (await response.json()) as UploadResult;
   if (!response.ok || payload.code !== 0) {
-    logger.warn('附件上传失败', payload?.message);
-    throw new ApiError(payload?.code ?? response.status, payload?.message ?? '附件上传失败');
+    logger.warn(tt('rt.upload.failed'), payload?.message);
+    throw new ApiError(payload?.code ?? response.status, payload?.message ?? tt('rt.upload.failed'));
   }
   return { ...payload.data, id: String(payload.data.id) };
 }

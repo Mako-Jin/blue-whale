@@ -3,6 +3,7 @@
 // 安全口径：JWT 严禁进入 WS URL；每次建连前调用 POST /im/v1/ws-ticket 换取 60s 一次性 ticket。
 
 import { createLogger } from '@bluewhale/whale-common-tools';
+import { tt } from '../i18n/t';
 
 const logger = createLogger('whale-im › ws');
 
@@ -78,7 +79,7 @@ export class ImSocket {
     try {
       ticket = await this.options.getTicket();
     } catch (error) {
-      logger.warn('WS ticket 获取失败', error);
+      logger.warn(tt('rt.ws.ticket'), error);
       this.scheduleReconnect();
       return;
     }
@@ -92,7 +93,7 @@ export class ImSocket {
     try {
       socket = new WebSocket(url);
     } catch (error) {
-      logger.warn('WS 建连失败', error);
+      logger.warn(tt('rt.ws.open'), error);
       this.scheduleReconnect();
       return;
     }
@@ -104,7 +105,7 @@ export class ImSocket {
       this.options.onStateChange?.('open');
     };
     socket.onerror = () => {
-      logger.warn('WS 传输异常');
+      logger.warn(tt('rt.ws.transfer'));
     };
     socket.onclose = () => {
       this.ws = null;
@@ -125,7 +126,7 @@ export class ImSocket {
     try {
       frame = JSON.parse(raw) as ImFrame;
     } catch {
-      logger.warn('WS 帧解析失败');
+      logger.warn(tt('rt.ws.parse'));
       return;
     }
     if (frame.type === 'ready') {
@@ -159,7 +160,7 @@ export class ImSocket {
     }
     const delay = Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** this.attempts);
     this.attempts += 1;
-    logger.warn(`WS 断开，${delay}ms 后重连（第 ${this.attempts} 次）`);
+    logger.warn(tt('rt.ws.reconnect', { delay, attempt: this.attempts }));
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       void this.open();

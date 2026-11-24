@@ -5,6 +5,8 @@ import { App, Button, Space, Tag, Typography } from 'antd';
 import { CheckOutlined, CloseOutlined } from '@ant-design/icons';
 import { usePermission } from '@bluewhale/whale-ui';
 import { imApi, type ConfirmationCardData } from '../api/im';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatTime } from '../utils/format';
 
 const { Text } = Typography;
@@ -27,6 +29,7 @@ function isExpired(expiresAt?: string): boolean {
 
 export default function ConfirmationCard({ card, runId }: ConfirmationCardProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const { has } = usePermission();
   const [state, setState] = useState<SubmitState>('pending');
   const [submitting, setSubmitting] = useState(false);
@@ -45,9 +48,9 @@ export default function ConfirmationCard({ card, runId }: ConfirmationCardProps)
     try {
       await imApi.confirmRun(effectiveRunId, approved);
       setState(approved ? 'approved' : 'rejected');
-      message.success(approved ? '已提交执行' : '已拒绝执行');
+      message.success(tt(approved ? 'confirm.approved' : 'confirm.rejected'));
     } catch (error) {
-      message.error('确认失败，令牌可能已过期，请重新发起');
+      message.error(tt('confirm.error'));
       void error;
     } finally {
       setSubmitting(false);
@@ -57,31 +60,31 @@ export default function ConfirmationCard({ card, runId }: ConfirmationCardProps)
   return (
     <div className="im-card">
       <Space size={6} wrap>
-        <Tag color="orange">待确认</Tag>
-        <Text strong>{card.operation || '平台操作'}</Text>
+        <Tag color="orange">{t('confirm.pending')}</Tag>
+        <Text strong>{card.operation || t('confirm.operation.fallback')}</Text>
       </Space>
-      <div className="im-card-summary">{card.summary || '（无参数摘要）'}</div>
+      <div className="im-card-summary">{card.summary || t('confirm.summary.empty')}</div>
       <Space size={8} wrap>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          所需权限：{card.permission || '—'}
+          {t('confirm.permission', { permission: card.permission || '—' })}
         </Text>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          过期时间：{formatTime(card.expiresAt) || '—'}
+          {t('confirm.expires', { time: formatTime(card.expiresAt) || '—' })}
         </Text>
       </Space>
       {!allowed && (
         <Text type="secondary" style={{ fontSize: 12 }}>
-          你没有执行该操作的权限，按钮已禁用。
+          {t('confirm.noPermission')}
         </Text>
       )}
       {!effectiveRunId && (
         <Text type="secondary" style={{ fontSize: 12 }}>
-          该确认已失效，请在会话中重新发起操作。
+          {t('confirm.invalid')}
         </Text>
       )}
       {expired && (
         <Text type="secondary" style={{ fontSize: 12 }}>
-          确认已过期，请重新发起操作。
+          {t('confirm.expired')}
         </Text>
       )}
       <Space>
@@ -95,7 +98,7 @@ export default function ConfirmationCard({ card, runId }: ConfirmationCardProps)
             void submit(true);
           }}
         >
-          确认执行
+          {t('confirm.execute')}
         </Button>
         <Button
           danger
@@ -106,11 +109,11 @@ export default function ConfirmationCard({ card, runId }: ConfirmationCardProps)
             void submit(false);
           }}
         >
-          拒绝
+          {t('confirm.reject')}
         </Button>
         {finished && (
           <Tag color={state === 'approved' ? 'green' : 'default'}>
-            {state === 'approved' ? '已提交' : '已拒绝'}
+            {state === 'approved' ? t('confirm.approved') : t('confirm.rejected')}
           </Tag>
         )}
       </Space>

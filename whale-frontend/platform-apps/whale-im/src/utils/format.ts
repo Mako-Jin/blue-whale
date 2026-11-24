@@ -1,6 +1,7 @@
 // 展示格式化：时间、日期分隔、文件大小、会话摘要
 
 import type { MessageVO } from '../api/im';
+import { tt } from '../i18n/t';
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -46,23 +47,23 @@ export function formatSize(bytes?: number | null): string {
 /** 会话列表最后一条消息摘要 */
 export function messageSummary(message?: MessageVO | null): string {
   if (!message) {
-    return '暂无消息';
+    return tt('common.preview.none');
   }
   if (message.status === 0) {
-    return '[消息已撤回]';
+    return tt('common.preview.recalled');
   }
   switch (message.contentType) {
     case 'CARD':
-      return '[确认请求]';
+      return tt('common.preview.card');
     case 'IMAGE':
-      return '[图片]';
+      return tt('common.preview.image');
     case 'FILE':
-      return '[文件]';
+      return tt('common.preview.file');
     case 'MARKDOWN':
     case 'TEXT':
       return message.content.replace(/\s+/g, ' ').slice(0, 60);
     default:
-      return '[消息]';
+      return tt('common.preview.default');
   }
 }
 

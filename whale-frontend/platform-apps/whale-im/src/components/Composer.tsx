@@ -6,6 +6,8 @@ import { PaperClipOutlined, PictureOutlined, SendOutlined } from '@ant-design/ic
 import { createLogger } from '@bluewhale/whale-common-tools';
 import type { MessageContentType } from '../api/im';
 import { uploadFile, type UploadedFile } from '../api/file';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatSize } from '../utils/format';
 
 const logger = createLogger('whale-im › composer');
@@ -30,6 +32,7 @@ function toAttachmentContent(file: UploadedFile): string {
 
 export default function Composer({ disabled, sending, onSend }: ComposerProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [text, setText] = useState('');
   const [uploading, setUploading] = useState(false);
 
@@ -51,15 +54,21 @@ export default function Composer({ disabled, sending, onSend }: ComposerProps) {
       const contentType: MessageContentType = file.type.startsWith('image/') ? 'IMAGE' : 'FILE';
       const ok = await onSend(contentType, toAttachmentContent(uploaded));
       if (!ok) {
-        message.warning('附件已上传，但消息发送失败，请重试');
+        message.warning(tt('msg.warn.uploadSendFailed'));
       } else {
+        const typeKey =
+          contentType === 'IMAGE' ? 'msg.attachment.type.image' : 'msg.attachment.type.file';
         message.success(
-          `已发送${contentType === 'IMAGE' ? '图片' : '文件'}：${uploaded.originalName}（${formatSize(uploaded.fileSize)}）`,
+          tt('msg.attachment.sent', {
+            type: tt(typeKey),
+            name: uploaded.originalName,
+            size: formatSize(uploaded.fileSize),
+          }),
         );
       }
     } catch (error) {
-      logger.warn('附件发送失败', error);
-      message.error('附件上传失败，请重试');
+      logger.warn(tt('rt.upload.failed'), error);
+      message.error(tt('msg.error.upload'));
     } finally {
       setUploading(false);
     }
@@ -72,7 +81,7 @@ export default function Composer({ disabled, sending, onSend }: ComposerProps) {
         autoSize={{ minRows: 2, maxRows: 6 }}
         maxLength={16000}
         disabled={disabled}
-        placeholder={disabled ? '请选择会话后输入消息' : '输入消息，Enter 发送，Shift+Enter 换行'}
+        placeholder={disabled ? t('msg.input.disabled') : t('msg.input.placeholder')}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -92,7 +101,7 @@ export default function Composer({ disabled, sending, onSend }: ComposerProps) {
               return Upload.LIST_IGNORE;
             }}
           >
-            <Button size="small" type="text" icon={<PictureOutlined />} aria-label="发送图片" />
+            <Button size="small" type="text" icon={<PictureOutlined />} aria-label={t('msg.attach.image')} />
           </Upload>
           <Upload
             showUploadList={false}
@@ -102,9 +111,9 @@ export default function Composer({ disabled, sending, onSend }: ComposerProps) {
               return Upload.LIST_IGNORE;
             }}
           >
-            <Button size="small" type="text" icon={<PaperClipOutlined />} aria-label="发送文件" />
+            <Button size="small" type="text" icon={<PaperClipOutlined />} aria-label={t('msg.attach.file')} />
           </Upload>
-          {uploading && <span style={{ fontSize: 12 }}>上传中…</span>}
+          {uploading && <span style={{ fontSize: 12 }}>{t('msg.uploading')}</span>}
         </Space>
         <Button
           type="primary"
@@ -116,7 +125,7 @@ export default function Composer({ disabled, sending, onSend }: ComposerProps) {
             void submitText();
           }}
         >
-          发送
+          {t('common.send')}
         </Button>
       </div>
     </div>

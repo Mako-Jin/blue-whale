@@ -5,6 +5,8 @@ import { Badge, Space, Tag, Typography } from 'antd';
 import { RobotOutlined } from '@ant-design/icons';
 import { PermissionProvider } from '@bluewhale/whale-ui';
 import { getPermissions, getCurrentUserId } from './api/token';
+import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/messages';
 import { useImData } from './hooks/useImData';
 import { useImSocket } from './hooks/useImSocket';
 import ConversationList from './components/ConversationList';
@@ -15,19 +17,21 @@ import NewConversationModal from './components/NewConversationModal';
 
 const { Text } = Typography;
 
-const TYPE_LABEL: Record<string, string> = {
-  SINGLE: '单聊',
-  GROUP: '群聊',
-  BOT: '机器人',
+/** 只存词条键：模块级常量里的文案会被冻在首屏语言上，切语言后状态标签不跟随 */
+const TYPE_LABEL: Record<string, MessageKey> = {
+  SINGLE: 'shell.type.single',
+  GROUP: 'shell.type.group',
+  BOT: 'shell.type.bot',
 };
 
-const SOCKET_LABEL: Record<string, { color: string; text: string }> = {
-  connecting: { color: 'orange', text: '连接中' },
-  open: { color: 'green', text: '实时连接' },
-  closed: { color: 'red', text: '已断开' },
+const SOCKET_LABEL: Record<string, { color: string; textKey: MessageKey }> = {
+  connecting: { color: 'orange', textKey: 'socket.connecting' },
+  open: { color: 'green', textKey: 'socket.open' },
+  closed: { color: 'red', textKey: 'socket.closed' },
 };
 
 export default function App() {
+  const { t } = useI18n();
   const permissions = useMemo(() => getPermissions(), []);
   const currentUserId = useMemo(() => getCurrentUserId(), []);
   const im = useImData();
@@ -57,7 +61,7 @@ export default function App() {
         >
           <Space size={8}>
             <RobotOutlined style={{ color: '#722ed1' }} />
-            <Text strong>消息中心</Text>
+            <Text strong>{t('shell.brand')}</Text>
             <Badge
               status={
                 socketState === 'open'
@@ -67,10 +71,10 @@ export default function App() {
                     : 'error'
               }
             />
-            <Tag color={socket.color}>{socket.text}</Tag>
+            <Tag color={socket.color}>{t(socket.textKey)}</Tag>
           </Space>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {currentUserId ? `当前用户 ${currentUserId}` : '未识别登录态'}
+            {currentUserId ? t('shell.user.current', { id: currentUserId }) : t('shell.user.unknown')}
           </Text>
         </div>
 
@@ -91,17 +95,17 @@ export default function App() {
             <div className="im-chat">
               <div className="im-chat-header">
                 <Space size={8}>
-                  <Text strong>{active.title || '未命名会话'}</Text>
+                  <Text strong>{active.title || t('shell.untitled')}</Text>
                   <Tag
                     color={
                       active.type === 'BOT' ? 'purple' : active.type === 'GROUP' ? 'blue' : 'cyan'
                     }
                   >
-                    {TYPE_LABEL[active.type] ?? active.type}
+                    {TYPE_LABEL[active.type] ? t(TYPE_LABEL[active.type]) : active.type}
                   </Tag>
                 </Space>
                 <Text type="secondary" style={{ fontSize: 12 }}>
-                  未读 {active.unread ?? 0}
+                  {t('shell.unread', { count: active.unread ?? 0 })}
                 </Text>
               </div>
               <MessageList
@@ -130,9 +134,7 @@ export default function App() {
             <div className="im-empty">
               <Space direction="vertical" align="center">
                 <RobotOutlined style={{ fontSize: 36, color: '#bfbfbf' }} />
-                <Text type="secondary">
-                  选择左侧会话开始聊天，或点击机器人图标向「蓝鲸助手」提问
-                </Text>
+                <Text type="secondary">{t('shell.empty.hint')}</Text>
               </Space>
             </div>
           )}

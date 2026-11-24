@@ -5,6 +5,8 @@ import { Avatar, Empty, Spin, Tag, Typography } from 'antd';
 import { RobotOutlined } from '@ant-design/icons';
 import type { ConversationVO, MessageVO } from '../api/im';
 import type { StreamEntry } from '../hooks/useImData';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatDay, formatTime } from '../utils/format';
 import { renderMarkdown } from '../utils/markdown';
 import MessageItem from './MessageItem';
@@ -31,15 +33,17 @@ function senderName(
   currentUserId: string | null,
 ): string {
   if (message.senderType === 'BOT') {
-    return conversation.type === 'BOT' ? conversation.title || '蓝鲸助手' : '蓝鲸助手';
+    return conversation.type === 'BOT'
+      ? conversation.title || tt('shell.bot')
+      : tt('shell.bot');
   }
   if (message.senderType === 'SYSTEM') {
-    return '系统';
+    return tt('shell.system');
   }
   if (message.senderId === currentUserId) {
-    return '我';
+    return tt('shell.me');
   }
-  return `用户 ${message.senderId}`;
+  return tt('msg.user', { id: message.senderId });
 }
 
 export default function MessageList({
@@ -54,6 +58,7 @@ export default function MessageList({
   onLoadMore,
   onRecall,
 }: MessageListProps) {
+  const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
   const lastCountRef = useRef(0);
   const streamLength = streaming.reduce((total, item) => total + item.text.length, 0);
@@ -99,12 +104,12 @@ export default function MessageList({
       {hasMore && !loading && (
         <div style={{ textAlign: 'center', padding: 8 }}>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            上滑加载更早消息
+            {t('msg.loadEarlier')}
           </Text>
         </div>
       )}
       {messages.length === 0 && streaming.length === 0 && !loading ? (
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="还没有消息，打个招呼吧" />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('msg.empty')} />
       ) : (
         messages.map((message, index) => {
           const previous = messages[index - 1];
@@ -137,10 +142,10 @@ export default function MessageList({
           />
           <div className="im-message-body">
             <div className="im-message-meta">
-              <span>蓝鲸助手</span>
+              <span>{t('shell.bot')}</span>
               <span>{formatTime(new Date().toISOString())}</span>
-              <Tag color="purple">流式回答</Tag>
-              {entry.degraded && <Tag color="orange">降级</Tag>}
+              <Tag color="purple">{t('msg.stream.label')}</Tag>
+              {entry.degraded && <Tag color="orange">{t('msg.degraded')}</Tag>}
             </div>
             <div className={`im-bubble${entry.done ? '' : ' im-stream-cursor'}`}>
               {entry.error ? (
@@ -148,12 +153,15 @@ export default function MessageList({
               ) : entry.text ? (
                 renderMarkdown(entry.text)
               ) : (
-                <Text type="secondary">思考中…</Text>
+                <Text type="secondary">{t('msg.thinking')}</Text>
               )}
             </div>
             {entry.done && !entry.error && (
               <Text type="secondary" style={{ fontSize: 12 }}>
-                共 {entry.tokens ?? 0} tokens，耗时 {entry.elapsedMillis ?? 0} ms
+                {t('msg.stats', {
+                  tokens: entry.tokens ?? 0,
+                  elapsed: entry.elapsedMillis ?? 0,
+                })}
               </Text>
             )}
           </div>

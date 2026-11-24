@@ -15,6 +15,8 @@ import { createLogger } from '@bluewhale/whale-common-tools';
 import type { AttachmentData, ConfirmationCardData, MessageVO } from '../api/im';
 import { imApi } from '../api/im';
 import { downloadFile, previewBlob } from '../api/file';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { formatSize, formatTime, previewText } from '../utils/format';
 import { renderMarkdown } from '../utils/markdown';
 import ConfirmationCard from './ConfirmationCard';
@@ -70,6 +72,7 @@ function parseCard(content: string): ConfirmationCardData | null {
 
 /** 图片消息：携带鉴权头拉取字节流后生成 objectURL */
 function AttachmentImage({ fileId, name }: { fileId: string; name: string }) {
+  const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -84,7 +87,7 @@ function AttachmentImage({ fileId, name }: { fileId: string; name: string }) {
         setUrl(objectUrl);
       })
       .catch((error) => {
-        logger.warn('图片预览失败', error);
+        logger.warn(tt('msg.error.preview'), error);
       });
     return () => {
       cancelled = true;
@@ -95,7 +98,7 @@ function AttachmentImage({ fileId, name }: { fileId: string; name: string }) {
   }, [fileId]);
 
   if (!url) {
-    return <Text type="secondary">图片加载中…</Text>;
+    return <Text type="secondary">{t('msg.image.loading')}</Text>;
   }
   return (
     <img
@@ -110,6 +113,7 @@ function AttachmentImage({ fileId, name }: { fileId: string; name: string }) {
 /** 文件消息：按需下载 */
 function AttachmentFile({ data }: { data: AttachmentData }) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 
   const handleDownload = async () => {
@@ -123,8 +127,8 @@ function AttachmentFile({ data }: { data: AttachmentData }) {
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      logger.warn('附件下载失败', error);
-      message.error('附件下载失败');
+      logger.warn(tt('msg.error.download'), error);
+      message.error(tt('msg.error.download'));
     } finally {
       setBusy(false);
     }
@@ -133,7 +137,7 @@ function AttachmentFile({ data }: { data: AttachmentData }) {
   return (
     <div className="im-file-card">
       <Space size={6} wrap>
-        <Text>{data.name || '未命名文件'}</Text>
+        <Text>{data.name || t('msg.file.unnamed')}</Text>
         <Text type="secondary" style={{ fontSize: 12 }}>
           {formatSize(data.size)}
         </Text>
@@ -147,7 +151,7 @@ function AttachmentFile({ data }: { data: AttachmentData }) {
           void handleDownload();
         }}
       >
-        下载
+        {t('common.download')}
       </Button>
     </div>
   );
@@ -186,7 +190,7 @@ function BotFeedback({
     try {
       await imApi.submitFeedback(effectiveRunId, next === 'up' ? 'UP' : 'DOWN');
     } catch (error) {
-      logger.warn('反馈提交失败，已保留本地记录', error);
+      logger.warn(tt('msg.error.feedback'), error);
     } finally {
       setBusy(false);
     }
@@ -197,7 +201,7 @@ function BotFeedback({
       <Button
         size="small"
         type="text"
-        aria-label="回答有帮助"
+        aria-label={tt('msg.feedback.up')}
         disabled={busy}
         icon={value === 'up' ? <LikeFilled style={{ color: '#1677ff' }} /> : <LikeOutlined />}
         onClick={() => {
@@ -207,7 +211,7 @@ function BotFeedback({
       <Button
         size="small"
         type="text"
-        aria-label="回答无帮助"
+        aria-label={tt('msg.feedback.down')}
         disabled={busy}
         icon={
           value === 'down' ? <DislikeFilled style={{ color: '#ff4d4f' }} /> : <DislikeOutlined />
@@ -257,12 +261,13 @@ export default function MessageItem({
   onRecall,
   onJumpTo,
 }: MessageItemProps) {
+  const { t } = useI18n();
   if (message.status === 0) {
     return (
       <div className="im-message">
         <div className="im-message-body" style={{ maxWidth: '100%' }}>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {senderName} 撤回了一条消息
+            {t('msg.recalled', { name: senderName })}
           </Text>
         </div>
       </div>
@@ -300,7 +305,12 @@ export default function MessageItem({
                 }
               }}
             >
-              引用 {replied.senderType === 'BOT' ? '蓝鲸助手' : `用户 ${replied.senderId}`}：
+              {t('msg.quote', {
+                name:
+                  replied.senderType === 'BOT'
+                    ? t('shell.bot')
+                    : t('msg.user', { id: replied.senderId }),
+              })}
               {previewText(replied)}
             </div>
           )}
@@ -315,13 +325,13 @@ export default function MessageItem({
         {isMe && (
           <div className="im-bot-actions" style={{ justifyContent: 'flex-end' }}>
             <Popconfirm
-              title="撤回该消息？"
-              okText="撤回"
-              cancelText="取消"
+              title={t('msg.recall.title')}
+              okText={t('common.withdraw')}
+              cancelText={t('common.cancel')}
               onConfirm={() => onRecall(message.id)}
             >
               <Button size="small" type="link">
-                撤回
+                {t('common.withdraw')}
               </Button>
             </Popconfirm>
           </div>

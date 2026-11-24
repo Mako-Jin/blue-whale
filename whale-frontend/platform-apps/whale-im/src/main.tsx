@@ -2,15 +2,21 @@ import React from 'react';
 import { ErrorBoundary } from '@bluewhale/whale-ui';
 import ReactDOM from 'react-dom/client';
 import { App as AntdApp } from 'antd';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import App from './App';
+import { AntdLocaleProvider, I18nProvider } from './i18n';
+import { tt } from './i18n/t';
 import { setHostProps, type HostProps } from './platform/host';
 import './index.css';
 
 // 前端日志与审计接入：console 开发者日志 + 全局事件审计（REQ-SEC-006 通道③④）
 initAuditLogging();
+
+/** 标签页标题：内嵌时不改基座标签；独立运行时跟随语言切换 */
+bindDocumentTitle(() => tt('shell.brand'));
 
 let root: ReactDOM.Root | null = null;
 
@@ -22,13 +28,17 @@ function render(props?: HostProps) {
   root = ReactDOM.createRoot(mountNode);
   root.render(
     <React.StrictMode>
-      <ThemeProvider>
-        <AntdApp>
-          <ErrorBoundary>
-            <App />
-          </ErrorBoundary>
-        </AntdApp>
-      </ThemeProvider>
+      <I18nProvider>
+        <ThemeProvider>
+          <AntdLocaleProvider>
+            <AntdApp>
+              <ErrorBoundary>
+                <App />
+              </ErrorBoundary>
+            </AntdApp>
+          </AntdLocaleProvider>
+        </ThemeProvider>
+      </I18nProvider>
     </React.StrictMode>,
   );
 }

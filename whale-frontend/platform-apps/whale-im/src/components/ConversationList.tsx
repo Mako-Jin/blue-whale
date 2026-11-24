@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Avatar, Badge, Button, Empty, Input, Space, Typography } from 'antd';
 import { PlusOutlined, RobotOutlined, WechatOutlined } from '@ant-design/icons';
 import type { ConversationVO } from '../api/im';
+import { useI18n } from '../i18n';
 import { formatTime, messageSummary } from '../utils/format';
 
 const { Text } = Typography;
@@ -40,6 +41,7 @@ export default function ConversationList({
   onCreate,
   onOpenBot,
 }: ConversationListProps) {
+  const { t } = useI18n();
   const [keyword, setKeyword] = useState('');
 
   const filtered = useMemo(() => {
@@ -56,20 +58,20 @@ export default function ConversationList({
         <Input
           allowClear
           size="small"
-          placeholder="搜索会话"
+          placeholder={t('conv.search.placeholder')}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
         />
         <Space size={4}>
-          <Button size="small" icon={<PlusOutlined />} aria-label="新建会话" onClick={onCreate} />
-          <Button size="small" icon={<RobotOutlined />} aria-label="蓝鲸助手" onClick={onOpenBot} />
+          <Button size="small" icon={<PlusOutlined />} aria-label={t('conv.new')} onClick={onCreate} />
+          <Button size="small" icon={<RobotOutlined />} aria-label={t('shell.bot')} onClick={onOpenBot} />
         </Space>
       </div>
       <div className="im-conversations-list">
         {filtered.length === 0 ? (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description="暂无会话"
+            description={t('conv.empty')}
             style={{ marginTop: 32 }}
           />
         ) : (
@@ -90,7 +92,7 @@ export default function ConversationList({
               <div className="im-conversation-main">
                 <div className="im-conversation-title">
                   <Text ellipsis style={{ maxWidth: 150 }}>
-                    {conversation.title || '未命名会话'}
+                    {conversation.title || t('shell.untitled')}
                   </Text>
                   <span>{formatTime(conversation.lastActiveAt)}</span>
                 </div>

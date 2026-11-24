@@ -3,13 +3,14 @@
 
 import { createHttpClient } from '@bluewhale/http';
 import { createLogger } from '@bluewhale/whale-common-tools';
+import { tt } from '../i18n/t';
 import { getToken } from './token';
 
 const logger = createLogger('whale-im › http');
 
 const client = createHttpClient({
   getToken,
-  onUnauthorized: () => logger.warn('登录态失效，请从平台基座重新进入'),
+  onUnauthorized: () => logger.warn(tt('rt.unauthorized')),
 });
 
 export { ApiError } from '@bluewhale/http';

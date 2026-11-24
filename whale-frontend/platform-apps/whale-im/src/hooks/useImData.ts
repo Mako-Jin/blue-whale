@@ -14,6 +14,7 @@ import {
   type SendMessagePayload,
 } from '../api/im';
 import { getCurrentUserId } from '../api/token';
+import { tt } from '../i18n/t';
 import type { ImFrame } from '../ws/client';
 
 const logger = createLogger('whale-im › data');
@@ -99,8 +100,8 @@ export function useImData() {
       const list = await imApi.listConversations();
       setConversations(sortConversations(list));
     } catch (error) {
-      logger.warn('会话列表加载失败', error);
-      message.error('会话列表加载失败，请稍后重试');
+      logger.warn(tt('rt.conversations.log'), error);
+      message.error(tt('rt.conversations.failed'));
     }
   }, [message]);
 
@@ -134,8 +135,8 @@ export function useImData() {
           clearUnread(id);
         }
       } catch (error) {
-        logger.warn('会话详情加载失败', error);
-        message.error('消息加载失败，请稍后重试');
+        logger.warn(tt('rt.messages.log'), error);
+        message.error(tt('rt.messages.failed'));
       } finally {
         setLoadingMessages(false);
       }
@@ -156,7 +157,7 @@ export function useImData() {
       setMessages((prev) => mergeMessages(page.records, prev));
       setHasMore(page.hasMore);
     } catch (error) {
-      logger.warn('历史消息加载失败', error);
+      logger.warn(tt('rt.history.log'), error);
     } finally {
       setLoadingMessages(false);
     }
@@ -199,8 +200,8 @@ export function useImData() {
         );
         return true;
       } catch (error) {
-        logger.warn('消息发送失败', error);
-        message.error('消息发送失败，请重试');
+        logger.warn(tt('rt.send.log'), error);
+        message.error(tt('rt.send.failed'));
         return false;
       } finally {
         setSending(false);
@@ -221,10 +222,10 @@ export function useImData() {
         setMessages((prev) =>
           prev.map((item) => (item.id === messageId ? { ...item, status: 0 } : item)),
         );
-        message.success('消息已撤回');
+        message.success(tt('rt.recall.ok'));
       } catch (error) {
-        logger.warn('消息撤回失败', error);
-        message.error('撤回失败，可能已超过可撤回时间');
+        logger.warn(tt('rt.recall.log'), error);
+        message.error(tt('rt.recall.failed'));
       }
     },
     [message],
@@ -239,7 +240,7 @@ export function useImData() {
     try {
       setMembers(await imApi.listMembers(id));
     } catch (error) {
-      logger.warn('成员列表加载失败', error);
+      logger.warn(tt('rt.members.log'), error);
     }
   }, []);
 
@@ -256,10 +257,10 @@ export function useImData() {
           added.forEach((item) => merged.set(item.userId, item));
           return [...merged.values()];
         });
-        message.success(`已添加 ${added.length} 位成员`);
+        message.success(tt('common.membersAdded', { count: added.length }));
       } catch (error) {
-        logger.warn('添加成员失败', error);
-        message.error('添加成员失败：仅群主/管理员可操作');
+        logger.warn(tt('rt.addMembers.log'), error);
+        message.error(tt('rt.addMembers.failed'));
       }
     },
     [message],
@@ -274,10 +275,10 @@ export function useImData() {
       try {
         await imApi.removeMember(id, userId);
         setMembers((prev) => prev.filter((item) => item.userId !== userId));
-        message.success('已移除成员');
+        message.success(tt('rt.removeMember.ok'));
       } catch (error) {
-        logger.warn('移除成员失败', error);
-        message.error('移除成员失败：仅群主/管理员可操作');
+        logger.warn(tt('rt.removeMember.log'), error);
+        message.error(tt('rt.removeMember.failed'));
       }
     },
     [message],
@@ -295,10 +296,10 @@ export function useImData() {
       activeIdRef.current = null;
       setMessages([]);
       setMembers([]);
-      message.success('已退出群聊');
+      message.success(tt('rt.quit.ok'));
     } catch (error) {
-      logger.warn('退出群聊失败', error);
-      message.error('退出失败：群主不可退群');
+      logger.warn(tt('rt.quit.log'), error);
+      message.error(tt('rt.quit.failed'));
     }
   }, [message]);
 
@@ -313,8 +314,8 @@ export function useImData() {
         await openConversation(created.id);
         return true;
       } catch (error) {
-        logger.warn('创建会话失败', error);
-        message.error('创建会话失败，请检查成员ID');
+        logger.warn(tt('rt.create.log'), error);
+        message.error(tt('rt.create.failed'));
         return false;
       }
     },
@@ -328,8 +329,8 @@ export function useImData() {
       setConversations((prev) => sortConversations([...prev.filter((c) => c.id !== bot.id), bot]));
       await openConversation(bot.id);
     } catch (error) {
-      logger.warn('打开机器人会话失败', error);
-      message.error('机器人会话不可用，请确认已开通权限');
+      logger.warn(tt('rt.bot.log'), error);
+      message.error(tt('rt.bot.failed'));
     }
   }, [message, openConversation]);
 
@@ -341,7 +342,7 @@ export function useImData() {
         setMessages((prev) => mergeMessages(prev, [incoming]));
         if (incoming.senderId !== currentUserId) {
           imApi.markRead(incoming.conversationId, incoming.seq).catch((error) => {
-            logger.warn('已读上报失败', error);
+            logger.warn(tt('rt.markRead.log'), error);
           });
         }
       }
@@ -470,7 +471,8 @@ export function useImData() {
                 ? {
                     ...item,
                     done: true,
-                    error: typeof frame.message === 'string' ? frame.message : '智能体执行失败',
+                    error:
+                      typeof frame.message === 'string' ? frame.message : tt('rt.agent.failed'),
                   }
                 : item,
             ),
@@ -502,7 +504,7 @@ export function useImData() {
               setMembers([]);
             }
             setConversations((prev) => prev.filter((item) => item.id !== conversationId));
-            message.warning('该群聊已解散');
+            message.warning(tt('rt.dissolved'));
             return;
           }
           if (conversationId === activeIdRef.current) {
@@ -535,7 +537,7 @@ export function useImData() {
         return found.runId;
       }
     } catch (error) {
-      logger.warn('运行记录定位失败', error);
+      logger.warn(tt('rt.runLocate.log'), error);
     }
     return undefined;
   }, []);
@@ -554,7 +556,7 @@ export function useImData() {
         setMessages((prev) => mergeMessages(prev, page.records));
       }
     } catch (error) {
-      logger.warn('断线补拉失败', error);
+      logger.warn(tt('rt.reconnect.log'), error);
     }
   }, [loadConversations]);
 

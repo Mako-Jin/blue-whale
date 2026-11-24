@@ -10,6 +10,8 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import type { ConversationVO, MemberVO } from '../api/im';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 const { Text } = Typography;
 
@@ -22,10 +24,10 @@ interface MemberPanelProps {
   onQuit: () => Promise<void>;
 }
 
-const ROLE_LABEL: Record<string, string> = {
-  OWNER: '群主',
-  ADMIN: '管理员',
-  MEMBER: '成员',
+const ROLE_LABEL: Record<string, MessageKey> = {
+  OWNER: 'member.role.owner',
+  ADMIN: 'member.role.admin',
+  MEMBER: 'member.role.member',
 };
 
 function parseUserIds(text: string): string[] {
@@ -43,6 +45,7 @@ export default function MemberPanel({
   onRemoveMember,
   onQuit,
 }: MemberPanelProps) {
+  const { t } = useI18n();
   const [adding, setAdding] = useState(false);
   const [userInput, setUserInput] = useState('');
 
@@ -63,38 +66,42 @@ export default function MemberPanel({
   if (conversation.type === 'BOT') {
     return (
       <div className="im-members">
-        <Card size="small" title="机器人信息">
+        <Card size="small" title={t('member.bot.info')}>
           <Space direction="vertical" size={8} style={{ width: '100%' }}>
             <Space>
               <Avatar icon={<RobotOutlined />} style={{ backgroundColor: '#722ed1' }} />
               <div>
-                <Text strong>{conversation.title || '蓝鲸助手'}</Text>
+                <Text strong>{conversation.title || t('shell.bot')}</Text>
                 <div>
-                  <Tag color="purple">智能体</Tag>
-                  <Tag>平台问答</Tag>
+                  <Tag color="purple">{t('member.bot.agent')}</Tag>
+                  <Tag>{t('member.bot.qa')}</Tag>
                 </div>
               </div>
             </Space>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              可直接提问平台架构、技术实现与数据口径；写操作会先发送确认卡片，确认后才执行。
+              {t('member.bot.desc')}
             </Text>
             <div>
               <Text type="secondary" style={{ fontSize: 12 }}>
-                最近活跃：{conversation.lastActiveAt || '—'}
+                {t('member.lastActive', { time: conversation.lastActiveAt || '—' })}
               </Text>
             </div>
           </Space>
         </Card>
-        <Card size="small" title="成员" style={{ marginTop: 12 }}>
+        <Card size="small" title={t('member.title')} style={{ marginTop: 12 }}>
           <List
             size="small"
             dataSource={members}
-            locale={{ emptyText: '暂无成员' }}
+            locale={{ emptyText: t('member.empty') }}
             renderItem={(member) => (
               <List.Item>
                 <Space>
                   <Avatar size="small" icon={<RobotOutlined />} />
-                  <Text>{member.memberType === 'BOT' ? '蓝鲸助手' : `用户 ${member.userId}`}</Text>
+                  <Text>
+                    {member.memberType === 'BOT'
+                      ? t('shell.bot')
+                      : t('member.user', { id: member.userId })}
+                  </Text>
                 </Space>
               </List.Item>
             )}
@@ -108,7 +115,7 @@ export default function MemberPanel({
     <div className="im-members">
       <Space direction="vertical" size={8} style={{ width: '100%' }}>
         <Space style={{ justifyContent: 'space-between', width: '100%' }}>
-          <Text strong>成员（{members.length}）</Text>
+          <Text strong>{t('member.count', { count: members.length })}</Text>
           {canManage && (
             <Button
               size="small"
@@ -116,7 +123,7 @@ export default function MemberPanel({
               icon={<PlusOutlined />}
               onClick={() => setAdding((prev) => !prev)}
             >
-              添加
+              {t('common.add')}
             </Button>
           )}
         </Space>
@@ -124,7 +131,7 @@ export default function MemberPanel({
           <Space.Compact style={{ width: '100%' }}>
             <Input
               size="small"
-              placeholder="用户ID，逗号分隔"
+              placeholder={t('member.add.placeholder')}
               value={userInput}
               onChange={(event) => setUserInput(event.target.value)}
             />
@@ -135,12 +142,12 @@ export default function MemberPanel({
                 void handleAdd();
               }}
             >
-              确定
+              {t('common.confirm')}
             </Button>
           </Space.Compact>
         )}
         {members.length === 0 ? (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无成员" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('member.empty')} />
         ) : (
           <List
             size="small"
@@ -152,9 +159,9 @@ export default function MemberPanel({
                     ? [
                         <Popconfirm
                           key="remove"
-                          title="移除该成员？"
-                          okText="移除"
-                          cancelText="取消"
+                          title={t('member.remove.title')}
+                          okText={t('common.remove')}
+                          cancelText={t('common.cancel')}
                           onConfirm={() => {
                             void onRemoveMember(member.userId);
                           }}
@@ -164,7 +171,7 @@ export default function MemberPanel({
                             type="text"
                             danger
                             icon={<DeleteOutlined />}
-                            aria-label="移除成员"
+                            aria-label={t('member.remove.aria')}
                           />
                         </Popconfirm>,
                       ]
@@ -178,7 +185,9 @@ export default function MemberPanel({
                   />
                   <div>
                     <Text>
-                      {member.userId === currentUserId ? `我（${member.userId}）` : member.userId}
+                      {member.userId === currentUserId
+                        ? t('member.me', { id: member.userId })
+                        : member.userId}
                     </Text>
                     <div>
                       <Tag
@@ -190,9 +199,9 @@ export default function MemberPanel({
                               : 'default'
                         }
                       >
-                        {ROLE_LABEL[member.role] ?? member.role}
+                        {ROLE_LABEL[member.role] ? t(ROLE_LABEL[member.role]) : member.role}
                       </Tag>
-                      {member.memberType === 'BOT' && <Tag color="purple">机器人</Tag>}
+                      {member.memberType === 'BOT' && <Tag color="purple">{t('member.bot')}</Tag>}
                     </div>
                   </div>
                 </Space>
@@ -202,15 +211,15 @@ export default function MemberPanel({
         )}
         {conversation.type === 'GROUP' && !isOwner && (
           <Popconfirm
-            title="退出该群聊？"
-            okText="退出"
-            cancelText="取消"
+            title={t('member.quit.title')}
+            okText={t('common.quit')}
+            cancelText={t('common.cancel')}
             onConfirm={() => {
               void onQuit();
             }}
           >
             <Button block danger size="small" icon={<LogoutOutlined />}>
-              退出群聊
+              {t('member.quit')}
             </Button>
           </Popconfirm>
         )}
