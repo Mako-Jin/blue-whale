@@ -29,6 +29,9 @@ import {
   type ProductVO,
   type RuleVO,
 } from '../api/iot';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 
 interface RuleFormValues {
   name: string;
@@ -43,14 +46,15 @@ interface RuleFormValues {
   enabled: boolean;
 }
 
-const LEVEL_META: Record<string, { color: string; text: string }> = {
-  INFO: { color: 'default', text: '提示' },
-  WARN: { color: 'warning', text: '警告' },
-  ERROR: { color: 'error', text: '错误' },
-  CRITICAL: { color: 'magenta', text: '严重' },
+const LEVEL_META: Record<string, { color: string; key: MessageKey }> = {
+  INFO: { color: 'default', key: 'common.levelInfo' },
+  WARN: { color: 'warning', key: 'common.levelWarn' },
+  ERROR: { color: 'error', key: 'common.levelError' },
+  CRITICAL: { color: 'magenta', key: 'common.levelCritical' },
 };
 
 export default function RulePage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const tableRef = useRef<ProTableRef>(null);
   const [filters, setFilters] = useState<{ productId?: string; keyword?: string }>({});
@@ -120,15 +124,15 @@ export default function RulePage() {
     try {
       if (editing) {
         await ruleApi.update(editing.id, body);
-        message.success('规则已更新');
+        message.success(tt('rule.updated'));
       } else {
         await ruleApi.create(body);
-        message.success('规则已创建');
+        message.success(tt('rule.created'));
       }
       setFormOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('common.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -137,48 +141,50 @@ export default function RulePage() {
   const toggle = async (record: RuleVO) => {
     try {
       await ruleApi.enable(record.id, record.enabled !== 1);
-      message.success(record.enabled === 1 ? '规则已停用' : '规则已启用');
+      message.success(record.enabled === 1 ? tt('rule.disabled') : tt('rule.enabled'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.operationFailed'));
     }
   };
 
   const remove = async (record: RuleVO) => {
     try {
       await ruleApi.remove(record.id);
-      message.success('规则已删除');
+      message.success(tt('rule.deleted'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : tt('common.deleteFailed'));
     }
   };
 
   const columns: TableProps<RuleVO>['columns'] = [
-    { title: '规则名称', dataIndex: 'name', width: 180 },
+    { title: t('rule.name'), dataIndex: 'name', width: 180 },
     {
-      title: '作用域',
+      title: t('rule.scope'),
       key: 'scope',
       width: 200,
       render: (_, record) => {
         if (record.deviceId) {
-          return `设备：${record.deviceName ?? record.deviceId}`;
+          return t('rule.scopeDevice', { name: record.deviceName ?? record.deviceId });
         }
         if (record.productId) {
-          return `产品：${record.productName ?? record.productId}`;
+          return t('rule.scopeProduct', { name: record.productName ?? record.productId });
         }
-        return <Tag>全部设备</Tag>;
+        return <Tag>{t('rule.allDevices')}</Tag>;
       },
     },
     {
-      title: '条件',
+      title: t('rule.condition'),
       key: 'condition',
       render: (_, record) => {
         const condition = record.condition;
         if (!condition) {
-          return <Tag color="error">条件缺失</Tag>;
+          return <Tag color="error">{t('rule.conditionMissing')}</Tag>;
         }
-        const duration = condition.durationSec ? ` 持续 ${condition.durationSec}s` : ' 即时';
+        const duration = condition.durationSec
+          ? t('rule.duration', { seconds: condition.durationSec })
+          : t('rule.instant');
         return (
           <span className="iot-mono">
             {condition.identifier} {condition.op} {condition.value}
@@ -188,45 +194,45 @@ export default function RulePage() {
       },
     },
     {
-      title: '级别',
+      title: t('common.level'),
       key: 'level',
       width: 90,
       render: (_, record) => {
         const level = record.actionConfig?.level ?? 'WARN';
-        const meta = LEVEL_META[level] ?? { color: 'default', text: level };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = LEVEL_META[level] ?? { color: 'default', key: level as MessageKey };
+        return <Tag color={meta.color}>{t(meta.key)}</Tag>;
       },
     },
     {
-      title: '静默期',
+      title: t('rule.silence'),
       key: 'silence',
       width: 100,
       render: (_, record) => `${record.actionConfig?.silenceSeconds ?? '-'}s`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'enabled',
       width: 90,
       render: (enabled: number) =>
-        enabled === 1 ? <Tag color="success">启用</Tag> : <Tag>停用</Tag>,
+        enabled === 1 ? <Tag color="success">{t('common.enable')}</Tag> : <Tag>{t('common.disable')}</Tag>,
     },
-    { title: '触发次数', dataIndex: 'firedCount', width: 100 },
-    { title: '最近触发', dataIndex: 'lastFiredTime', width: 180 },
+    { title: t('rule.firedCount'), dataIndex: 'firedCount', width: 100 },
+    { title: t('rule.lastFired'), dataIndex: 'lastFiredTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 200,
       render: (_, record) => (
         <Space size={4}>
           <Button size="small" type="link" onClick={() => openEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Button size="small" type="link" onClick={() => toggle(record)}>
-            {record.enabled === 1 ? '停用' : '启用'}
+            {record.enabled === 1 ? t('common.disable') : t('common.enable')}
           </Button>
-          <Popconfirm title="确认删除该规则？" onConfirm={() => remove(record)}>
+          <Popconfirm title={t('common.confirmDeleteRule')} onConfirm={() => remove(record)}>
             <Button size="small" type="link" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -238,10 +244,10 @@ export default function RulePage() {
 
   return (
     <>
-      <h2 className="iot-page-title">规则引擎</h2>
+      <h2 className="iot-page-title">{t('shell.navRule')}</h2>
       <p className="iot-page-desc">
-        条件满足 <b>连续 durationSec 秒</b> 才触发，触发后按静默期去重；告警落 whale-alert
-        告警记录（source=iot）。
+        {t('rule.desc1')} <b>{t('rule.desc2')}</b>
+        {t('rule.desc3')}
       </p>
       <ProTable<RuleVO, { productId?: string; keyword?: string }>
         ref={tableRef}
@@ -262,11 +268,11 @@ export default function RulePage() {
             items={[
               {
                 name: 'productId',
-                label: '产品',
+                label: t('common.product'),
                 element: (
                   <Select
                     style={{ width: 180 }}
-                    placeholder="全部产品"
+                    placeholder={t('common.allProducts')}
                     allowClear
                     options={products.map((item) => ({ value: item.id, label: item.name }))}
                   />
@@ -274,8 +280,8 @@ export default function RulePage() {
               },
               {
                 name: 'keyword',
-                label: '关键字',
-                element: <Input placeholder="规则名称" allowClear />,
+                label: t('common.keyword'),
+                element: <Input placeholder={t('rule.name')} allowClear />,
               },
             ]}
             onSearch={(values) =>
@@ -289,14 +295,14 @@ export default function RulePage() {
         }
         toolbar={
           <Button type="primary" onClick={openCreate}>
-            新建规则
+            {t('rule.new')}
           </Button>
         }
-        onError={(error) => message.error(error instanceof Error ? error.message : '查询失败')}
+        onError={(error) => message.error(error instanceof Error ? error.message : tt('common.queryFailed'))}
       />
 
       <Modal
-        title={editing ? '编辑规则' : '新建规则'}
+        title={editing ? t('rule.edit') : t('rule.new')}
         open={formOpen}
         onCancel={() => setFormOpen(false)}
         onOk={submitForm}
@@ -307,34 +313,34 @@ export default function RulePage() {
         <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
           <Form.Item
             name="name"
-            label="规则名称"
-            rules={[{ required: true, message: '请输入规则名称' }]}
+            label={t('rule.name')}
+            rules={[{ required: true, message: t('rule.nameRequired') }]}
           >
-            <Input placeholder="温度持续超限" maxLength={128} />
+            <Input placeholder={t('rule.namePlaceholder')} maxLength={128} />
           </Form.Item>
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="productId"
-              label="限定产品"
+              label={t('rule.limitProduct')}
               style={{ flex: 1 }}
-              extra="留空表示全部产品"
+              extra={t('rule.limitProductExtra')}
             >
               <Select
                 allowClear
-                placeholder="全部产品"
+                placeholder={t('common.allProducts')}
                 options={products.map((item) => ({ value: item.id, label: item.name }))}
                 onChange={() => form.setFieldValue('deviceId', undefined)}
               />
             </Form.Item>
             <Form.Item
               name="deviceId"
-              label="限定设备"
+              label={t('rule.limitDevice')}
               style={{ flex: 1 }}
-              extra="留空表示产品下全部设备"
+              extra={t('rule.limitDeviceExtra')}
             >
               <Select
                 allowClear
-                placeholder="全部设备"
+                placeholder={t('common.allDevices')}
                 showSearch
                 optionFilterProp="label"
                 options={scopeDevices.map((item) => ({ value: item.id, label: item.deviceName }))}
@@ -344,56 +350,56 @@ export default function RulePage() {
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="identifier"
-              label="属性标识符"
+              label={t('rule.identifier')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请输入属性标识符' }]}
-              extra="对齐物模型 property 标识符"
+              rules={[{ required: true, message: t('rule.identifierRequired') }]}
+              extra={t('rule.identifierExtra')}
             >
               <Input placeholder="temperature" />
             </Form.Item>
-            <Form.Item name="op" label="比较符" style={{ width: 100 }}>
+            <Form.Item name="op" label={t('rule.operator')} style={{ width: 100 }}>
               <Select
                 options={['>', '>=', '<', '<=', '==', '!='].map((op) => ({ value: op, label: op }))}
               />
             </Form.Item>
             <Form.Item
               name="value"
-              label="阈值"
+              label={t('rule.threshold')}
               style={{ width: 120 }}
               rules={[{ required: true }]}
             >
               <InputNumber style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="durationSec" label="持续(秒)" style={{ width: 120 }} extra="0=即时">
+            <Form.Item name="durationSec" label={t('rule.durationField')} style={{ width: 120 }} extra={t('rule.durationExtra')}>
               <InputNumber min={0} max={86400} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="level" label="告警级别" style={{ flex: 1 }}>
+            <Form.Item name="level" label={t('rule.alertLevel')} style={{ flex: 1 }}>
               <Select
                 options={[
-                  { value: 'INFO', label: '提示' },
-                  { value: 'WARN', label: '警告' },
-                  { value: 'ERROR', label: '错误' },
-                  { value: 'CRITICAL', label: '严重' },
+                  { value: 'INFO', label: t('common.levelInfo') },
+                  { value: 'WARN', label: t('common.levelWarn') },
+                  { value: 'ERROR', label: t('common.levelError') },
+                  { value: 'CRITICAL', label: t('common.levelCritical') },
                 ]}
               />
             </Form.Item>
             <Form.Item
               name="silenceSeconds"
-              label="静默期(秒)"
+              label={t('rule.silenceField')}
               style={{ flex: 1 }}
-              extra="留空取全局默认（300s）"
+              extra={t('rule.silenceExtra')}
             >
               <InputNumber min={0} max={86400} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="enabled" label="启用" valuePropName="checked" style={{ width: 100 }}>
+            <Form.Item name="enabled" label={t('common.enable')} valuePropName="checked" style={{ width: 100 }}>
               <Switch />
             </Form.Item>
           </Space>
-          <Tooltip title="首期仅支持 alert 动作：命中后调用 whale-alert 内网接口落告警记录">
+          <Tooltip title={t('rule.actionHint')}>
             <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-              动作：告警（whale-alert）
+              {t('rule.actionLabel')}
             </Typography.Text>
           </Tooltip>
         </Form>

@@ -28,6 +28,9 @@ import {
   type ShadowVO,
   type TelemetryVO,
 } from '../api/iot';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 
 interface StreamLine {
   kind: 'telemetry' | 'event' | 'command' | 'ready';
@@ -35,15 +38,16 @@ interface StreamLine {
   time: string;
 }
 
-const COMMAND_STATUS: Record<string, { color: string; text: string }> = {
-  pending: { color: 'default', text: '待投递' },
-  sent: { color: 'processing', text: '已下发' },
-  success: { color: 'success', text: '成功' },
-  failed: { color: 'error', text: '失败' },
-  timeout: { color: 'warning', text: '超时' },
+const COMMAND_STATUS: Record<string, { color: string; key: MessageKey }> = {
+  pending: { color: 'default', key: 'telemetry.cmdPending' },
+  sent: { color: 'processing', key: 'telemetry.cmdSent' },
+  success: { color: 'success', key: 'telemetry.cmdSuccess' },
+  failed: { color: 'error', key: 'telemetry.cmdFailed' },
+  timeout: { color: 'warning', key: 'telemetry.cmdTimeout' },
 };
 
 export default function TelemetryPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [devices, setDevices] = useState<DeviceVO[]>([]);
   const [deviceId, setDeviceId] = useState<string>();
@@ -90,7 +94,7 @@ export default function TelemetryPage() {
         setShadow(state);
         setCommands(history.records ?? []);
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '实时态加载失败');
+        message.error(error instanceof Error ? error.message : tt('telemetry.snapshotFailed'));
       }
     },
     [message],
@@ -127,10 +131,10 @@ export default function TelemetryPage() {
         },
         controller.signal,
       );
-      appendLine('ready', '连接已关闭');
+      appendLine('ready', tt('telemetry.closed'));
     } catch (error) {
       if (!controller.signal.aborted) {
-        message.error(error instanceof Error ? error.message : '实时订阅失败');
+        message.error(error instanceof Error ? error.message : tt('telemetry.subscribeFailed'));
       }
     } finally {
       setStreaming(false);
@@ -148,7 +152,7 @@ export default function TelemetryPage() {
       try {
         params = JSON.parse(values.params);
       } catch {
-        message.error('参数必须是合法 JSON');
+        message.error(tt('telemetry.invalidJson'));
         return;
       }
     }
@@ -157,11 +161,11 @@ export default function TelemetryPage() {
         identifier: values.identifier,
         params,
       });
-      message.success(`指令已创建：${command.messageId ?? command.id}`);
+      message.success(tt('telemetry.commandCreated', { id: command.messageId ?? command.id }));
       commandForm.resetFields();
       void loadSnapshot(deviceId);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '指令下发失败');
+      message.error(error instanceof Error ? error.message : tt('telemetry.commandFailed'));
     }
   };
 
@@ -170,16 +174,13 @@ export default function TelemetryPage() {
 
   return (
     <>
-      <h2 className="iot-page-title">遥测与影子</h2>
-      <p className="iot-page-desc">
-        选择设备后订阅实时流：遥测落库即刻推送，指令回执按 messageId 收敛（待投递 → 已下发 →
-        成功/失败）。
-      </p>
+      <h2 className="iot-page-title">{t('shell.navTelemetry')}</h2>
+      <p className="iot-page-desc">{t('telemetry.desc')}</p>
 
       <Space wrap style={{ marginBottom: 16 }}>
         <Select
           style={{ width: 320 }}
-          placeholder="选择设备"
+          placeholder={t('telemetry.selectDevice')}
           value={deviceId}
           onChange={setDeviceId}
           showSearch
@@ -191,11 +192,11 @@ export default function TelemetryPage() {
         />
         {streaming ? (
           <Button danger onClick={stopStream}>
-            停止订阅
+            {t('telemetry.stop')}
           </Button>
         ) : (
           <Button type="primary" disabled={!deviceId} onClick={startStream}>
-            开始订阅
+            {t('telemetry.start')}
           </Button>
         )}
         <Button
@@ -206,19 +207,19 @@ export default function TelemetryPage() {
             }
           }}
         >
-          刷新快照
+          {t('telemetry.refresh')}
         </Button>
         <Badge
           status={streaming ? 'processing' : 'default'}
-          text={streaming ? '订阅中' : '未订阅'}
+          text={streaming ? t('telemetry.subscribing') : t('telemetry.notSubscribed')}
         />
       </Space>
 
       <Row gutter={16}>
         <Col span={10}>
-          <Card size="small" title="上报快照" style={{ marginBottom: 16 }}>
+          <Card size="small" title={t('telemetry.reported')} style={{ marginBottom: 16 }}>
             {reported.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无上报数据" />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('telemetry.noReportedData')} />
             ) : (
               <div className="iot-shadow-grid">
                 {reported.map(([key, value]) => (
@@ -230,9 +231,9 @@ export default function TelemetryPage() {
               </div>
             )}
           </Card>
-          <Card size="small" title="待同步期望值" style={{ marginBottom: 16 }}>
+          <Card size="small" title={t('telemetry.desired')} style={{ marginBottom: 16 }}>
             {desired.length === 0 ? (
-              <Typography.Text type="secondary">无待同步项（期望值达成后自动清除）</Typography.Text>
+              <Typography.Text type="secondary">{t('telemetry.noDesired')}</Typography.Text>
             ) : (
               <div className="iot-shadow-grid">
                 {desired.map(([key, value]) => (
@@ -244,20 +245,20 @@ export default function TelemetryPage() {
               </div>
             )}
           </Card>
-          <Card size="small" title="指令下发">
+          <Card size="small" title={t('telemetry.command')}>
             <Form form={commandForm} layout="vertical">
               <Form.Item
                 name="identifier"
-                label="服务标识符"
-                rules={[{ required: true, message: '请输入物模型 service 标识符' }]}
+                label={t('telemetry.serviceIdentifier')}
+                rules={[{ required: true, message: t('telemetry.serviceRequired') }]}
               >
                 <Input placeholder="reboot / setInterval" />
               </Form.Item>
-              <Form.Item name="params" label="参数（JSON，可空）">
+              <Form.Item name="params" label={t('telemetry.params')}>
                 <Input.TextArea rows={3} className="iot-mono" placeholder='{"interval": 30}' />
               </Form.Item>
               <Button type="primary" block disabled={!deviceId} onClick={sendCommand}>
-                下发指令
+                {t('telemetry.sendCommand')}
               </Button>
             </Form>
           </Card>
@@ -266,18 +267,18 @@ export default function TelemetryPage() {
         <Col span={14}>
           <Card
             size="small"
-            title={`实时事件（${lines.length}）`}
+            title={t('telemetry.events', { count: lines.length })}
             style={{ marginBottom: 16 }}
             extra={
               <Button size="small" type="link" onClick={() => setLines([])}>
-                清空
+                {t('telemetry.clear')}
               </Button>
             }
           >
             {lines.length === 0 ? (
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="订阅后实时显示遥测、事件与指令状态"
+                description={t('telemetry.eventsHint')}
               />
             ) : (
               <div className="iot-stream-list">
@@ -301,26 +302,26 @@ export default function TelemetryPage() {
               </div>
             )}
           </Card>
-          <Card size="small" title="指令记录">
+          <Card size="small" title={t('telemetry.commandRecords')}>
             <Table<CommandVO>
               size="small"
               rowKey="id"
               dataSource={commands}
               pagination={false}
-              locale={{ emptyText: '暂无指令' }}
+              locale={{ emptyText: t('telemetry.noCommands') }}
               columns={[
-                { title: '服务', dataIndex: 'identifier', width: 140 },
+                { title: t('telemetry.service'), dataIndex: 'identifier', width: 140 },
                 {
-                  title: '状态',
+                  title: t('common.status'),
                   dataIndex: 'status',
                   width: 100,
                   render: (status: string) => {
-                    const meta = COMMAND_STATUS[status] ?? { color: 'default', text: status };
-                    return <Tag color={meta.color}>{meta.text}</Tag>;
+                    const meta = COMMAND_STATUS[status] ?? { color: 'default', key: status as MessageKey };
+                    return <Tag color={meta.color}>{t(meta.key)}</Tag>;
                   },
                 },
                 {
-                  title: '参数 / 回执',
+                  title: t('telemetry.payload'),
                   key: 'payload',
                   render: (_, row) => (
                     <span className="iot-mono">
@@ -333,7 +334,7 @@ export default function TelemetryPage() {
                     </span>
                   ),
                 },
-                { title: '创建时间', dataIndex: 'createTime', width: 180 },
+                { title: t('common.createTime'), dataIndex: 'createTime', width: 180 },
               ]}
             />
           </Card>

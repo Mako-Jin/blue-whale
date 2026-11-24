@@ -8,14 +8,17 @@ import ProductPage from './pages/ProductPage';
 import DevicePage from './pages/DevicePage';
 import TelemetryPage from './pages/TelemetryPage';
 import RulePage from './pages/RulePage';
+import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/messages';
 
 type PageKey = 'product' | 'device' | 'telemetry' | 'rule';
 
-const PAGES: Array<{ key: PageKey; label: string }> = [
-  { key: 'product', label: '产品与物模型' },
-  { key: 'device', label: '设备管理' },
-  { key: 'telemetry', label: '遥测与影子' },
-  { key: 'rule', label: '规则引擎' },
+// 模块级常量只存词条键：直接存文案会把首屏语言冻住，基座切换语言后导航不跟随。
+const PAGES: Array<{ key: PageKey; label: MessageKey }> = [
+  { key: 'product', label: 'shell.navProduct' },
+  { key: 'device', label: 'shell.navDevice' },
+  { key: 'telemetry', label: 'shell.navTelemetry' },
+  { key: 'rule', label: 'shell.navRule' },
 ];
 
 /** 从路径推断初始页（/iot/device → device），未知值回落产品页 */
@@ -26,6 +29,7 @@ function initialPage(): PageKey {
 }
 
 export default function App() {
+  const { t } = useI18n();
   const [active, setActive] = useState<PageKey>(initialPage);
 
   const content = useMemo(() => {
@@ -50,12 +54,12 @@ export default function App() {
   return (
     <div className="iot-layout">
       <div className="iot-sider">
-        <div className="iot-sider-title">设备联网</div>
+        <div className="iot-sider-title">{t('shell.brand')}</div>
         <Menu
           mode="inline"
           selectedKeys={[active]}
           onClick={({ key }) => handleSelect(key)}
-          items={PAGES.map((page) => ({ key: page.key, label: page.label }))}
+          items={PAGES.map((page) => ({ key: page.key, label: t(page.label) }))}
           style={{ borderInlineEnd: 'none' }}
         />
       </div>

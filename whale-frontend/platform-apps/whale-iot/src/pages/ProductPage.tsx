@@ -21,14 +21,19 @@ import {
 import type { TableProps } from 'antd';
 import { ProTable, SearchForm, type ProTableRef } from '@bluewhale/whale-ui';
 import { productApi, type ProductVO, type ThingModelVO } from '../api/iot';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 
-const STATUS_META: Record<string, { color: string; text: string }> = {
-  draft: { color: 'default', text: '草稿' },
-  published: { color: 'success', text: '已发布' },
-  disabled: { color: 'warning', text: '已停用' },
+// 模块级常量只存词条键：首屏语言冻结问题，渲染时用 t() 现翻。
+const STATUS_META: Record<string, { color: string; key: MessageKey }> = {
+  draft: { color: 'default', key: 'product.statusDraft' },
+  published: { color: 'success', key: 'product.statusPublished' },
+  disabled: { color: 'warning', key: 'product.statusDisabled' },
 };
 
 export default function ProductPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const tableRef = useRef<ProTableRef>(null);
   const [filters, setFilters] = useState<{ keyword?: string; status?: string }>({});
@@ -59,15 +64,15 @@ export default function ProductPage() {
     try {
       if (editing) {
         await productApi.update(editing.id, { name: values.name, description: values.description });
-        message.success('产品已更新');
+        message.success(tt('product.updated'));
       } else {
         await productApi.create(values);
-        message.success('产品已创建（草稿态）');
+        message.success(tt('product.created'));
       }
       setFormOpen(false);
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('common.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -76,20 +81,20 @@ export default function ProductPage() {
   const changeStatus = async (record: ProductVO, action: 'publish' | 'disable') => {
     try {
       await (action === 'publish' ? productApi.publish(record.id) : productApi.disable(record.id));
-      message.success(action === 'publish' ? '产品已发布' : '产品已停用');
+      message.success(action === 'publish' ? tt('product.published') : tt('product.disabled'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.operationFailed'));
     }
   };
 
   const remove = async (record: ProductVO) => {
     try {
       await productApi.remove(record.id);
-      message.success('产品已删除');
+      message.success(tt('product.deleted'));
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : tt('common.deleteFailed'));
     }
   };
 
@@ -101,7 +106,7 @@ export default function ProductPage() {
         const items = await productApi.thingModel(record.id);
         setModelJson(JSON.stringify(items ?? [], null, 2));
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '物模型加载失败');
+        message.error(error instanceof Error ? error.message : tt('product.thingModelLoadFailed'));
         setModelJson('[]');
       } finally {
         setModelLoading(false);
@@ -118,67 +123,67 @@ export default function ProductPage() {
     try {
       const parsed = JSON.parse(modelJson) as unknown;
       if (!Array.isArray(parsed)) {
-        throw new Error('物模型必须是数组');
+        throw new Error(tt('product.thingModelMustBeArray'));
       }
       items = parsed as ThingModelVO[];
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'JSON 格式错误');
+      message.error(error instanceof Error ? error.message : tt('product.jsonInvalid'));
       return;
     }
     setModelLoading(true);
     try {
       await productApi.saveThingModel(modelProduct.id, items);
-      message.success('物模型已保存（整包覆盖）');
+      message.success(tt('product.thingModelSaved'));
       setModelProduct(null);
       tableRef.current?.reload();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('common.saveFailed'));
     } finally {
       setModelLoading(false);
     }
   };
 
   const columns: TableProps<ProductVO>['columns'] = [
-    { title: '产品名称', dataIndex: 'name', width: 180 },
-    { title: '编码', dataIndex: 'code', width: 160, render: (v: string) => <code>{v}</code> },
-    { title: '协议', dataIndex: 'protocol', width: 90 },
+    { title: t('product.colProductName'), dataIndex: 'name', width: 180 },
+    { title: t('common.code'), dataIndex: 'code', width: 160, render: (v: string) => <code>{v}</code> },
+    { title: t('common.protocol'), dataIndex: 'protocol', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (status: string) => {
-        const meta = STATUS_META[status] ?? { color: 'default', text: status };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[status] ?? { color: 'default', key: status as MessageKey };
+        return <Tag color={meta.color}>{t(meta.key)}</Tag>;
       },
     },
-    { title: '设备数', dataIndex: 'deviceCount', width: 90 },
-    { title: '描述', dataIndex: 'description', ellipsis: true },
-    { title: '创建时间', dataIndex: 'createTime', width: 180 },
+    { title: t('product.colDeviceCount'), dataIndex: 'deviceCount', width: 90 },
+    { title: t('common.description'), dataIndex: 'description', ellipsis: true },
+    { title: t('common.createTime'), dataIndex: 'createTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.action'),
       key: 'action',
       width: 260,
       render: (_, record) => (
         <Space size={4} wrap>
           <Button size="small" type="link" onClick={() => openEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Button size="small" type="link" onClick={() => openModel(record)}>
-            物模型
+            {t('product.btnThingModel')}
           </Button>
           {record.status === 'draft' && (
             <Button size="small" type="link" onClick={() => changeStatus(record, 'publish')}>
-              发布
+              {t('product.btnPublish')}
             </Button>
           )}
           {record.status === 'published' && (
             <Button size="small" type="link" onClick={() => changeStatus(record, 'disable')}>
-              停用
+              {t('common.disable')}
             </Button>
           )}
-          <Popconfirm title="确认删除该产品？" onConfirm={() => remove(record)}>
+          <Popconfirm title={t('common.confirmDeleteProduct')} onConfirm={() => remove(record)}>
             <Button size="small" type="link" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -188,11 +193,8 @@ export default function ProductPage() {
 
   return (
     <>
-      <h2 className="iot-page-title">产品与物模型</h2>
-      <p className="iot-page-desc">
-        产品是接入契约的载体：先建产品（草稿）→ 编辑物模型 → 发布 →
-        注册设备。已发布产品的物模型需先停用才能修改。
-      </p>
+      <h2 className="iot-page-title">{t('shell.navProduct')}</h2>
+      <p className="iot-page-desc">{t('product.desc')}</p>
       <ProTable<ProductVO, { keyword?: string; status?: string }>
         ref={tableRef}
         rowKey="id"
@@ -212,21 +214,21 @@ export default function ProductPage() {
             items={[
               {
                 name: 'keyword',
-                label: '关键字',
-                element: <Input placeholder="名称/编码" allowClear />,
+                label: t('common.keyword'),
+                element: <Input placeholder={`${t('common.name')}/${t('common.code')}`} allowClear />,
               },
               {
                 name: 'status',
-                label: '状态',
+                label: t('common.status'),
                 element: (
                   <Select
                     style={{ width: 120 }}
-                    placeholder="全部"
+                    placeholder={t('common.all')}
                     allowClear
                     options={[
-                      { value: 'draft', label: '草稿' },
-                      { value: 'published', label: '已发布' },
-                      { value: 'disabled', label: '已停用' },
+                      { value: 'draft', label: t('product.statusDraft') },
+                      { value: 'published', label: t('product.statusPublished') },
+                      { value: 'disabled', label: t('product.statusDisabled') },
                     ]}
                   />
                 ),
@@ -240,14 +242,14 @@ export default function ProductPage() {
         }
         toolbar={
           <Button type="primary" onClick={openCreate}>
-            新建产品
+            {t('product.btnNew')}
           </Button>
         }
-        onError={(error) => message.error(error instanceof Error ? error.message : '查询失败')}
+        onError={(error) => message.error(error instanceof Error ? error.message : tt('common.queryFailed'))}
       />
 
       <Modal
-        title={editing ? '编辑产品' : '新建产品'}
+        title={editing ? t('product.btnEdit') : t('product.btnNew')}
         open={formOpen}
         onCancel={() => setFormOpen(false)}
         onOk={submitForm}
@@ -257,49 +259,49 @@ export default function ProductPage() {
         <Form form={form} layout="vertical" style={{ marginTop: 12 }}>
           <Form.Item
             name="code"
-            label="产品编码"
+            label={t('product.fieldCode')}
             rules={[
-              { required: !editing, message: '请输入产品编码' },
+              { required: !editing, message: t('product.codeRequired') },
               {
                 pattern: /^[a-z][a-z0-9-]{1,63}$/,
-                message: '小写字母开头的小写字母/数字/连字符，2-64 位',
+                message: t('product.codePattern'),
               },
             ]}
-            extra={editing ? '编码创建后不可修改' : '如 temp-sensor-v1，设备三元组的第一段'}
+            extra={editing ? t('product.codeExtraEdit') : t('product.codeExtraNew')}
           >
             <Input disabled={Boolean(editing)} placeholder="temp-sensor-v1" />
           </Form.Item>
           <Form.Item
             name="name"
-            label="产品名称"
-            rules={[{ required: true, message: '请输入产品名称' }]}
+            label={t('product.colProductName')}
+            rules={[{ required: true, message: t('product.nameRequired') }]}
           >
-            <Input placeholder="温湿度传感器" maxLength={128} />
+            <Input placeholder={t('product.namePlaceholder')} maxLength={128} />
           </Form.Item>
-          <Form.Item name="description" label="描述">
-            <Input.TextArea rows={3} maxLength={512} placeholder="接入协议、安装场景等" />
+          <Form.Item name="description" label={t('common.description')}>
+            <Input.TextArea rows={3} maxLength={512} placeholder={t('product.descPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Drawer
-        title={`物模型 · ${modelProduct?.name ?? ''}`}
+        title={t('product.modelTitle', { name: modelProduct?.name ?? '' })}
         open={Boolean(modelProduct)}
         onClose={() => setModelProduct(null)}
         width={720}
         extra={
           <Space>
-            <Button onClick={() => setModelProduct(null)}>取消</Button>
+            <Button onClick={() => setModelProduct(null)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={modelLoading} onClick={saveModel}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
       >
         <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
-          整包覆盖式保存：数组每项{' '}
-          {`{ kind: property|event|service, identifier, name, dataType, spec, required }`}。
-          property 的 dataType 决定上报分流（int/double 存数值列，其余存文本列）。
+          {t('product.modelHint1')}{' '}
+          {`{ kind: property|event|service, identifier, name, dataType, spec, required }`}。{' '}
+          {t('product.modelHint2')}
         </Typography.Paragraph>
         {modelJson !== '[]' && (
           <Table<ThingModelVO>
@@ -309,10 +311,10 @@ export default function ProductPage() {
             pagination={false}
             dataSource={safeParse(modelJson)}
             columns={[
-              { title: '类别', dataIndex: 'kind', width: 90 },
-              { title: '标识符', dataIndex: 'identifier', width: 160 },
-              { title: '名称', dataIndex: 'name' },
-              { title: '类型', dataIndex: 'dataType', width: 90 },
+              { title: t('product.colCategory'), dataIndex: 'kind', width: 90 },
+              { title: t('common.identifier'), dataIndex: 'identifier', width: 160 },
+              { title: t('product.colName'), dataIndex: 'name' },
+              { title: t('product.colDataType'), dataIndex: 'dataType', width: 90 },
             ]}
           />
         )}
