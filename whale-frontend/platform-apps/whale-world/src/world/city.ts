@@ -2681,7 +2681,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const dist = camera.position.distanceTo(_labelV);
     const p = _labelV.project(camera);
     if (p.z > 1 || dist > maxDist) {
-      el.style.opacity = '0';
+      setLabelOpacity(el, '0');
       return;
     }
     const w = renderer.domElement.clientWidth;
@@ -2690,7 +2690,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const sy = (-p.y * 0.5 + 0.5) * h;
     el.style.transform = `translate(-50%,-100%) translate(${sx}px,${sy}px)`;
     const fade = 1 - Math.max(0, dist - maxDist * 0.65) / (maxDist * 0.35);
-    el.style.opacity = String(clamp(fade, 0.12, 1));
+    setLabelOpacity(el, String(clamp(fade, 0.12, 1)));
+  }
+
+  /* ---- 标签透明度去重（S8 性能批）：不可见的标签每帧重写 opacity='0' 会反复触发
+     style 脏标记；用 WeakMap 记上次值，相同就跳过写。transform 不缓存——相机
+     每帧都在动，可见标签的 transform 本来就该逐帧写。 */
+  const labelOpacityCache = new WeakMap<HTMLElement, string>();
+
+  function setLabelOpacity(el: HTMLElement, value: string) {
+    if (labelOpacityCache.get(el) === value) {
+      return;
+    }
+    el.style.opacity = value;
+    labelOpacityCache.set(el, value);
   }
 
   function updateNameLabels() {
@@ -3909,28 +3922,42 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      优先级：屏风（4.6m）> 传送门（7m）> 城门楼（11m）。
      三条都写同一块 #bww-portal-hint，各自 if 就写会在同一帧里互相覆盖——
      旧写法靠"后调用的赢"，加第三条时必然打起来，索性一次算完。 */
+  /* 提示条的唯一写入口（S8 性能批）：四条分支全走这里，状态与 HTML 都不变就
+     不碰 DOM——以前贴近屏风时每帧重写 innerHTML，等于每帧一次重解析。 */
+  let hintShownCache: boolean | null = null;
+  let hintHtmlCache = '';
+
+  function setPortalHint(show: boolean, html: string) {
+    if (show !== hintShownCache) {
+      portalHint.classList.toggle('bww-show', show);
+      hintShownCache = show;
+    }
+    if (show && html !== hintHtmlCache) {
+      portalHint.innerHTML = html;
+      hintHtmlCache = html;
+    }
+  }
+
   function updateInteractionHint() {
     if (screens.isControlling()) {
       nearbyScreen = null;
       nearbyGate = null;
-      portalHint.classList.remove('bww-show');
+      setPortalHint(false, '');
       return;
     }
     nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
     if (nearbyScreen) {
       const title = nearbyScreen.el.querySelector('.bws-title')?.textContent ?? ct('屏风');
-      portalHint.classList.add('bww-show');
-      portalHint.innerHTML = ctf('按 <b>E</b> 或点击进入 · {title}', {
+      setPortalHint(true, ctf('按 <b>E</b> 或点击进入 · {title}', {
         title: `<span>${title}</span>`,
-      });
+      }));
       nearbyGate = null;
       return;
     }
     if (nearestPortal && nearestPortalDist < 7) {
-      portalHint.classList.add('bww-show');
-      portalHint.innerHTML = ctf('按 <b>E</b> 打开传送门 · {name}', {
+      setPortalHint(true, ctf('按 <b>E</b> 打开传送门 · {name}', {
         name: `<span>${cityName(nearestPortal.nodeKey, nearestPortal.name)}</span>`,
-      });
+      }));
       nearbyGate = null;
       return;
     }
@@ -3939,11 +3966,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     nearbyGate = nearestGate(player.pos.x, player.pos.z);
     if (nearbyGate) {
       const hint = gateHintText(nearbyGate.spec);
-      portalHint.classList.add('bww-show');
-      portalHint.innerHTML = `${ct(hint.lead)} · <span>${ct(hint.name)}</span>`;
+      setPortalHint(true, `${ct(hint.lead)} · <span>${ct(hint.name)}</span>`);
       return;
     }
-    portalHint.classList.remove('bww-show');
+    setPortalHint(false, '');
   }
 
   function updateLabels() {
@@ -3955,36 +3981,60 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       // 远处传送门的标签会在屏幕顶聚成一排遮住 HUD，这里收到 60m 内
       const visible = p.z < 1 && d < 42;
       if (!visible) {
-        l.el.style.opacity = '0';
+        setLabelOpacity(l.el, '0');
         continue;
       }
       const x = (p.x * 0.5 + 0.5) * w;
       const y = (-p.y * 0.5 + 0.5) * h;
       l.el.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
-      l.el.style.opacity = String(clamp(1 - (d - 26) / 16, 0.12, 1));
+      setLabelOpacity(l.el, String(clamp(1 - (d - 26) / 16, 0.12, 1)));
     }
   }
+
+  /* ---- HUD 三槽位缓存（S8 性能批）：时间串每模拟分钟才变一次，天气/季候只在天象
+     切换时变，在线人数只在人手进出时变——每帧拼串再写 textContent 纯属浪费。
+     语言切换会改 ct()/ctf() 的输出，缓存自然失效，无需另接 relabel。 */
+  let hudTimeCache = '';
+  let hudDateCache = '';
+  let hudOnlineCache = '';
+  let hudOnlineModeCache = '';
 
   function updateHUD() {
     const totalH = world.time * 24;
     const hh = Math.floor(totalH);
     const mm = Math.floor((totalH - hh) * 60);
     const sc = SHICHEN[Math.floor(((hh + 1) % 24) / 2)];
-    hudTime.textContent = ctf('{chen}时 · {time}', {
+    const timeText = ctf('{chen}时 · {time}', {
       chen: ct(sc),
       time: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
     });
+    if (timeText !== hudTimeCache) {
+      hudTime.textContent = timeText;
+      hudTimeCache = timeText;
+    }
     const w = ct(WEATHER[world.weather]);
     // 季候与天象都是单词，语序在两种语言里一致；靠 ct 换值即可，不必再套模板
-    hudDate.textContent = `${ct(SEASONS[world.season])} · ${w}`;
+    const dateText = `${ct(SEASONS[world.season])} · ${w}`;
+    if (dateText !== hudDateCache) {
+      hudDate.textContent = dateText;
+      hudDateCache = dateText;
+    }
     if (hudOnline) {
       const net = ct(channel.mode === 'local' ? '单机模拟' : '联机');
-      hudOnline.textContent = ctf('同屏 {count} 人 · NPC {npc} · {net}', {
+      const onlineText = ctf('同屏 {count} 人 · NPC {npc} · {net}', {
         count: channel.peers.length + 1,
         npc: npcs.list.length,
         net,
       });
-      hudOnline.classList.toggle('is-online', channel.mode === 'ws');
+      if (onlineText !== hudOnlineCache) {
+        hudOnline.textContent = onlineText;
+        hudOnlineCache = onlineText;
+      }
+      // 模式切换要单独跟：人数不变（如 1 人）时单机↔联机也得变色
+      if (channel.mode !== hudOnlineModeCache) {
+        hudOnline.classList.toggle('is-online', channel.mode === 'ws');
+        hudOnlineModeCache = channel.mode;
+      }
     }
   }
 
@@ -4002,6 +4052,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     npcs.setWet(wet);
   }
 
+  /** 乐坊舞台（S7/T7.1）：静态数据，查找提到帧循环外（S8 性能批） */
+  const yuefangStage = PALACES.find((p) => p.nodeKey === 'yuefang-stage') ?? null;
+
+  /** 帧率指数滑动平均（S8 性能基线）：真机采数用；EWMA 系数 0.05 ≈ 一秒半收敛，无每帧分配 */
+  let fpsEma = 60;
+
   function animate() {
     rafId = requestAnimationFrame(animate);
     const now = performance.now();
@@ -4009,6 +4065,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     clock.last = now;
     dt = Math.min(dt, 0.05);
     clock.t += dt;
+    if (dt > 0) {
+      fpsEma += (1 / dt - fpsEma) * 0.05;
+    }
 
     if (!world.paused) world.time = (world.time + dt * world.daySpeed) % 1;
     waterUniforms.uTime.value = clock.t;
@@ -4035,14 +4094,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     audio.update(dt, player.speed, groundAt(player.pos.x, player.pos.z));
     // 乐坊琴音（S7/T7.1 空间音频）：距离衰减 + 按玩家朝向的立体声方位。
     // 不进 update 签名——只有乐坊用得上，别为九分之一的需求改所有人的调用。
-    {
-      const stage = PALACES.find((p) => p.nodeKey === 'yuefang-stage');
-      if (stage) {
-        const dx = stage.x - player.pos.x;
-        const dz = stage.z - player.pos.z;
-        const bearing = Math.atan2(dx, dz) - player.yaw;
-        audio.setStageProximity(Math.hypot(dx, dz), bearing);
-      }
+    // 舞台是静态数据，查找提到循环外（S8 性能批），别每帧扫 PALACES。
+    if (yuefangStage) {
+      const dx = yuefangStage.x - player.pos.x;
+      const dz = yuefangStage.z - player.pos.z;
+      const bearing = Math.atan2(dx, dz) - player.yaw;
+      audio.setStageProximity(Math.hypot(dx, dz), bearing);
     }
     // 影戏院幕布（S7/T7.2 视频纹理）：按玩家距离决定放不放映。
     // 与乐坊同一处置：不进 update 签名，只有这一坊需要距离参数。
@@ -5829,6 +5886,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 画质档探针（视觉合并批1）：读当前档位 / 手动切换（low 直渲，mid/high 走后处理） */
     window.__bwwQuality = () => quality;
     window.__bwwSetQuality = (q: 'high' | 'mid' | 'low') => setQuality(q);
+    /* 性能基线探针（S8/B8）：真机采帧率与渲染负载用。fps 为指数滑动平均（约一秒半
+       收敛）；drawCalls/triangles 读 three 内建统计——采数时先跑动十几秒再读，
+       别拿刚入城的第一帧当基线。hidden 用于识别后台节流（rAF 停跑，fps 不可信）。 */
+    window.__bwwPerf = () => ({
+      fps: Number(fpsEma.toFixed(1)),
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
+      quality,
+      dpr: renderer.getPixelRatio(),
+      hidden: document.hidden,
+    });
     /* 数据厅探针（S3）：读厅状态 / 开关 / 切厅 / 导出卡面位图（e2e 与截图评审用） */
     window.__bwwDataHall = () => ({
       active: Boolean(dataHall?.isActive()),
