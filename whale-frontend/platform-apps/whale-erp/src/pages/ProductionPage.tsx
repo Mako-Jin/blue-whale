@@ -37,8 +37,9 @@ import {
 } from '../api/mfg';
 import { listErpItems, type ErpItem } from '../api/erp';
 import { pageWarehouses, type ErpWarehouse } from '../api/masterdata';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
-import { SCM_STATUS_LABEL, money, quantity, scmStatusColor } from '../utils/scm';
+import { money, quantity, scmStatusColor, scmStatusLabel } from '../utils/scm';
 
 /** 用料表单值 */
 interface MaterialFormValues {
@@ -102,6 +103,7 @@ function remainingOf(material: ProductionMaterialView): number {
 
 /** 生产订单页 */
 export default function ProductionPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<ProductionOrderView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -168,14 +170,14 @@ export default function ProductionPage() {
         backflush: Boolean(material.backflush),
       })),
     });
-    message.success('生产订单已创建');
+    message.success(t('mfg.prod.created'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
 
   const handleRelease = async (id: number) => {
     await releaseProductionOrder(id);
-    message.success('生产订单已下达，可开始领料');
+    message.success(t('mfg.prod.released'));
     setVersion((value) => value + 1);
   };
 
@@ -204,11 +206,11 @@ export default function ProductionPage() {
       .filter((line) => Number(line.quantity) > 0)
       .map((line) => ({ lineNo: line.lineNo, quantity: Number(line.quantity) }));
     if (lines.length === 0) {
-      message.warning('请填写本次领料数量');
+      message.warning(t('mfg.prod.fillIssueQuantity'));
       return;
     }
     await issueProduction(issueTarget.id, { lines });
-    message.success('领料已出库并计入在建成本');
+    message.success(t('mfg.prod.issued'));
     setIssueTarget(null);
     setVersion((value) => value + 1);
   };
@@ -233,20 +235,20 @@ export default function ProductionPage() {
       quantity: Number(values.quantity ?? 0),
       completeDate: values.completeDate.format('YYYY-MM-DD'),
     });
-    message.success('完工入库已过账，材料成本转入存货');
+    message.success(t('mfg.prod.completedPosted'));
     setCompleteTarget(null);
     setVersion((value) => value + 1);
   };
 
   const handleClose = async (id: number) => {
     await closeProductionOrder(id);
-    message.success('生产订单已结案');
+    message.success(t('mfg.prod.closed'));
     setVersion((value) => value + 1);
   };
 
   const handleCancel = async (id: number) => {
     await cancelProductionOrder(id);
-    message.success('生产订单已取消');
+    message.success(t('mfg.prod.cancelled'));
     setVersion((value) => value + 1);
   };
 
@@ -267,7 +269,7 @@ export default function ProductionPage() {
         quantity: 0,
       }));
     if (lines.length === 0) {
-      message.warning('暂无已领用料可调整');
+      message.warning(t('mfg.prod.noIssuedMaterial'));
       return;
     }
     setAdjustLines(lines);
@@ -284,15 +286,17 @@ export default function ProductionPage() {
         reason: line.reason,
       }));
     if (lines.length === 0) {
-      message.warning(adjustMode === 'return' ? '请填写退料数量' : '请填写报废数量');
+      message.warning(
+        adjustMode === 'return' ? t('mfg.prod.fillReturnQuantity') : t('mfg.prod.fillScrapQuantity'),
+      );
       return;
     }
     if (adjustMode === 'return') {
       await returnProductionMaterial(detail.id, { lines });
-      message.success('退料已入库并冲减材料成本');
+      message.success(t('mfg.prod.returned'));
     } else {
       await scrapProductionMaterial(detail.id, { lines });
-      message.success('报废已扣减用料成本');
+      message.success(t('mfg.prod.scrapped'));
     }
     setAdjustMode(null);
     await refreshDetail(detail.id);
@@ -318,7 +322,7 @@ export default function ProductionPage() {
       qualifiedQuantity: Number(values.qualifiedQuantity ?? 0),
       scrappedQuantity: Number(values.scrappedQuantity ?? 0),
     });
-    message.success('工序报工已登记');
+    message.success(t('mfg.prod.operationReported'));
     setReportStep(null);
     await refreshDetail(detail.id);
   };
@@ -326,99 +330,99 @@ export default function ProductionPage() {
   const handleSyncRouting = async () => {
     if (!detail) return;
     await syncProductionRouting(detail.id);
-    message.success('工艺路线已同步并冻结工序');
+    message.success(t('mfg.prod.routingSynced'));
     await refreshDetail(detail.id);
   };
 
   const columns: TableProps<ProductionOrderView>['columns'] = [
-    { title: '生产订单号', dataIndex: 'orderNo', key: 'orderNo', width: 180 },
+    { title: t('mfg.prod.orderNo'), dataIndex: 'orderNo', key: 'orderNo', width: 180 },
     {
-      title: '来源单号',
+      title: t('mfg.prod.sourceOrderNo'),
       key: 'sourceOrderNo',
       width: 170,
       render: (_, record) =>
         record.sourceOrderNo ? `${record.sourceOrderNo}-${record.sourceLineNo ?? ''}` : '-',
     },
     {
-      title: '产出物料',
+      title: t('mfg.prod.outputItem'),
       key: 'item',
       render: (_, record) => `${record.itemCode}${record.itemName ? ` ${record.itemName}` : ''}`,
     },
     {
-      title: '计划数量',
+      title: t('mfg.prod.plannedQuantity'),
       dataIndex: 'plannedQuantity',
       key: 'plannedQuantity',
       width: 110,
       render: quantity,
     },
     {
-      title: '已完工',
+      title: t('mfg.prod.completedQty'),
       dataIndex: 'completedQuantity',
       key: 'completedQuantity',
       width: 110,
       render: quantity,
     },
     {
-      title: '材料成本',
+      title: t('mfg.prod.materialCost'),
       dataIndex: 'totalMaterialCost',
       key: 'totalMaterialCost',
       width: 120,
       render: money,
     },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
-        <Tag color={scmStatusColor(String(value))}>{SCM_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={scmStatusColor(String(value))}>{scmStatusLabel(String(value), t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('mfg.common.action'),
       key: 'action',
       width: 320,
       render: (_, record) => (
         <Space size="small" wrap>
           <Button type="link" size="small" onClick={() => handleDetail(record.id)}>
-            查看
+            {t('mfg.common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:production:release') ? (
             <Popconfirm
-              title="下达后可开始领料，确认继续？"
+              title={t('mfg.prod.releaseConfirm')}
               onConfirm={() => handleRelease(record.id)}
             >
               <Button type="link" size="small">
-                下达
+                {t('mfg.prod.release')}
               </Button>
             </Popconfirm>
           ) : null}
           {(record.status === 'RELEASED' || record.status === 'IN_PROGRESS') &&
           hasPermission('sys:erp:production:issue') ? (
             <Button type="link" size="small" onClick={() => openIssue(record.id)}>
-              领料
+              {t('mfg.prod.issue')}
             </Button>
           ) : null}
           {record.status === 'IN_PROGRESS' && hasPermission('sys:erp:production:complete') ? (
             <Button type="link" size="small" onClick={() => openComplete(record)}>
-              完工
+              {t('mfg.prod.complete')}
             </Button>
           ) : null}
           {record.status === 'COMPLETED' && hasPermission('sys:erp:production:close') ? (
             <Popconfirm
-              title="结案后不可再操作，确认继续？"
+              title={t('mfg.prod.closeConfirm')}
               onConfirm={() => handleClose(record.id)}
             >
               <Button type="link" size="small">
-                结案
+                {t('mfg.prod.close')}
               </Button>
             </Popconfirm>
           ) : null}
           {(record.status === 'DRAFT' || record.status === 'RELEASED') &&
           hasPermission('sys:erp:production:cancel') ? (
-            <Popconfirm title="确认取消该生产订单？" onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm title={t('mfg.prod.cancelConfirm')} onConfirm={() => handleCancel(record.id)}>
               <Button type="link" size="small" danger>
-                取消
+                {t('mfg.common.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -428,88 +432,88 @@ export default function ProductionPage() {
   ];
 
   const materialColumns: TableProps<ProductionMaterialView>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 90 },
+    { title: t('mfg.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('mfg.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('mfg.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('mfg.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
     {
-      title: '需求数量',
+      title: t('mfg.prod.requiredQuantity'),
       dataIndex: 'requiredQuantity',
       key: 'requiredQuantity',
       width: 120,
       render: quantity,
     },
     {
-      title: '已领数量',
+      title: t('mfg.prod.issuedQuantity'),
       dataIndex: 'issuedQuantity',
       key: 'issuedQuantity',
       width: 120,
       render: quantity,
     },
     {
-      title: '已领成本',
+      title: t('mfg.prod.issuedCost'),
       dataIndex: 'issuedCost',
       key: 'issuedCost',
       width: 120,
       render: money,
     },
     {
-      title: '倒冲',
+      title: t('mfg.prod.backflush'),
       dataIndex: 'backflush',
       key: 'backflush',
       width: 80,
-      render: (value) => (value ? <Tag color="blue">倒冲</Tag> : '-'),
+      render: (value) => (value ? <Tag color="blue">{t('mfg.prod.backflush')}</Tag> : '-'),
     },
   ];
 
   const operationColumns: TableProps<ProductionOperationView>['columns'] = [
-    { title: '工序号', dataIndex: 'stepNo', key: 'stepNo', width: 80 },
-    { title: '工序名称', dataIndex: 'name', key: 'name' },
-    { title: '工作中心', dataIndex: 'workCenterCode', key: 'workCenterCode', width: 110 },
+    { title: t('mfg.prod.stepNo'), dataIndex: 'stepNo', key: 'stepNo', width: 80 },
+    { title: t('mfg.prod.stepName'), dataIndex: 'name', key: 'name' },
+    { title: t('mfg.common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 110 },
     {
-      title: '标准工时',
+      title: t('mfg.prod.standardHours'),
       dataIndex: 'standardHours',
       key: 'standardHours',
       width: 100,
       render: quantity,
     },
     {
-      title: '准备工时',
+      title: t('mfg.prod.setupHours'),
       dataIndex: 'setupHours',
       key: 'setupHours',
       width: 100,
       render: quantity,
     },
     {
-      title: '计划数量',
+      title: t('mfg.prod.plannedQuantity'),
       dataIndex: 'plannedQuantity',
       key: 'plannedQuantity',
       width: 100,
       render: quantity,
     },
     {
-      title: '累计合格',
+      title: t('mfg.prod.qualifiedTotal'),
       dataIndex: 'qualifiedQuantity',
       key: 'qualifiedQuantity',
       width: 100,
       render: quantity,
     },
     {
-      title: '累计报废',
+      title: t('mfg.prod.scrappedTotal'),
       dataIndex: 'scrappedQuantity',
       key: 'scrappedQuantity',
       width: 100,
       render: quantity,
     },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value) => value ?? '-',
     },
     {
-      title: '操作',
+      title: t('mfg.common.action'),
       key: 'action',
       width: 90,
       render: (_, record) => {
@@ -519,7 +523,7 @@ export default function ProductionPage() {
           hasPermission('sys:erp:production:operation:report');
         return reportable ? (
           <Button type="link" size="small" onClick={() => openReport(record)}>
-            报工
+            {t('mfg.prod.report')}
           </Button>
         ) : null;
       },
@@ -527,25 +531,25 @@ export default function ProductionPage() {
   ];
 
   const issueColumns: TableProps<IssueLineState>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
+    { title: t('mfg.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('mfg.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('mfg.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     {
-      title: '需求数量',
+      title: t('mfg.prod.requiredQuantity'),
       dataIndex: 'requiredQuantity',
       key: 'requiredQuantity',
       width: 110,
       render: quantity,
     },
     {
-      title: '已领数量',
+      title: t('mfg.prod.issuedQuantity'),
       dataIndex: 'issuedQuantity',
       key: 'issuedQuantity',
       width: 110,
       render: quantity,
     },
     {
-      title: '本次领料',
+      title: t('mfg.prod.currentIssue'),
       key: 'quantity',
       width: 140,
       render: (_, record, index) => (
@@ -568,18 +572,18 @@ export default function ProductionPage() {
   ];
 
   const adjustColumns: TableProps<AdjustLineState>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
+    { title: t('mfg.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('mfg.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('mfg.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     {
-      title: '已领数量',
+      title: t('mfg.prod.issuedQuantity'),
       dataIndex: 'issuedQuantity',
       key: 'issuedQuantity',
       width: 110,
       render: quantity,
     },
     {
-      title: '本次数量',
+      title: t('mfg.prod.currentQuantity'),
       key: 'quantity',
       width: 140,
       render: (_, record, index) => (
@@ -601,12 +605,12 @@ export default function ProductionPage() {
       ),
     },
     {
-      title: '原因',
+      title: t('mfg.prod.reason'),
       key: 'reason',
       render: (_, record, index) => (
         <Input
           maxLength={255}
-          placeholder="原因（可选）"
+          placeholder={t('mfg.prod.reasonPlaceholder')}
           value={record.reason}
           onChange={(event) => {
             const next = event.target.value;
@@ -626,40 +630,40 @@ export default function ProductionPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="订单号 / 物料"
+          placeholder={t('mfg.common.searchOrderItem')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('mfg.common.all')}
         </Button>
         <Button
           onClick={() => setStatus('DRAFT')}
           type={status === 'DRAFT' ? 'primary' : 'default'}
         >
-          草稿
+          {t('dict.status.DRAFT')}
         </Button>
         <Button
           onClick={() => setStatus('RELEASED')}
           type={status === 'RELEASED' ? 'primary' : 'default'}
         >
-          已下达
+          {t('dict.status.RELEASED')}
         </Button>
         <Button
           onClick={() => setStatus('IN_PROGRESS')}
           type={status === 'IN_PROGRESS' ? 'primary' : 'default'}
         >
-          生产中
+          {t('dict.status.IN_PROGRESS')}
         </Button>
         <Button
           onClick={() => setStatus('COMPLETED')}
           type={status === 'COMPLETED' ? 'primary' : 'default'}
         >
-          已完工
+          {t('dict.status.COMPLETED')}
         </Button>
         {hasPermission('sys:erp:production:add') ? (
           <Button type="primary" onClick={openCreate}>
-            新增生产订单
+            {t('mfg.prod.create')}
           </Button>
         ) : null}
       </Space>
@@ -671,7 +675,7 @@ export default function ProductionPage() {
       />
       <Modal
         open={createOpen}
-        title="新增生产订单"
+        title={t('mfg.prod.create')}
         width={880}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
@@ -681,8 +685,8 @@ export default function ProductionPage() {
           <Space size="large" wrap>
             <Form.Item
               name="itemCode"
-              label="产出物料"
-              rules={[{ required: true, message: '请选择产出物料' }]}
+              label={t('mfg.prod.outputItem')}
+              rules={[{ required: true, message: t('mfg.prod.outputRequired') }]}
             >
               <Select
                 showSearch
@@ -696,8 +700,8 @@ export default function ProductionPage() {
             </Form.Item>
             <Form.Item
               name="plannedQuantity"
-              label="计划生产数量"
-              rules={[{ required: true, message: '请输入计划生产数量' }]}
+              label={t('mfg.prod.plannedProductionLabel')}
+              rules={[{ required: true, message: t('mfg.prod.plannedProductionRequired') }]}
             >
               <InputNumber min={0.0001} precision={4} style={{ width: 150 }} />
             </Form.Item>
@@ -705,8 +709,8 @@ export default function ProductionPage() {
           <Space size="large" wrap>
             <Form.Item
               name="issueWarehouseId"
-              label="领料仓库"
-              rules={[{ required: true, message: '请选择领料仓库' }]}
+              label={t('mfg.prod.issueWarehouse')}
+              rules={[{ required: true, message: t('mfg.prod.issueWarehouseRequired') }]}
             >
               <Select
                 showSearch
@@ -720,8 +724,8 @@ export default function ProductionPage() {
             </Form.Item>
             <Form.Item
               name="targetWarehouseId"
-              label="完工入库仓库"
-              rules={[{ required: true, message: '请选择完工入库仓库' }]}
+              label={t('mfg.prod.targetWarehouse')}
+              rules={[{ required: true, message: t('mfg.prod.targetWarehouseRequired') }]}
             >
               <Select
                 showSearch
@@ -735,10 +739,10 @@ export default function ProductionPage() {
             </Form.Item>
           </Space>
           <Space size="large" wrap>
-            <Form.Item name="planStartDate" label="计划开工日期" rules={[{ required: true }]}>
+            <Form.Item name="planStartDate" label={t('mfg.prod.planStartDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
-            <Form.Item name="planEndDate" label="计划完工日期">
+            <Form.Item name="planEndDate" label={t('mfg.prod.planEndDate')}>
               <DatePicker />
             </Form.Item>
           </Space>
@@ -749,12 +753,12 @@ export default function ProductionPage() {
                   <Space key={field.key} align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'itemCode']}
-                      rules={[{ required: true, message: '请选择用料' }]}
+                      rules={[{ required: true, message: t('mfg.prod.materialRequired') }]}
                     >
                       <Select
                         showSearch
                         optionFilterProp="label"
-                        placeholder="用料物料"
+                        placeholder={t('mfg.prod.materialPlaceholder')}
                         style={{ width: 280 }}
                         options={items.map((item) => ({
                           value: item.code,
@@ -764,40 +768,40 @@ export default function ProductionPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'requiredQuantity']}
-                      rules={[{ required: true, message: '需求数量' }]}
+                      rules={[{ required: true, message: t('mfg.prod.requiredQuantity') }]}
                     >
                       <InputNumber
-                        placeholder="需求数量"
+                        placeholder={t('mfg.prod.requiredQuantity')}
                         min={0.0001}
                         precision={4}
                         style={{ width: 120 }}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder="单位" style={{ width: 90 }} maxLength={16} />
+                      <Input placeholder={t('mfg.common.uom')} style={{ width: 90 }} maxLength={16} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'backflush']} valuePropName="checked">
-                      <Checkbox>倒冲</Checkbox>
+                      <Checkbox>{t('mfg.prod.backflush')}</Checkbox>
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      删除
+                      {t('mfg.common.delete')}
                     </Button>
                   </Space>
                 ))}
                 <Button type="dashed" onClick={() => add({ requiredQuantity: 1 })} block>
-                  增加用料
+                  {t('mfg.prod.addMaterial')}
                 </Button>
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('mfg.common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? `生产订单 ${detail.orderNo}` : '生产订单详情'}
+        title={detail ? t('mfg.prod.detailTitle', { orderNo: detail.orderNo }) : t('mfg.prod.detailTitleFallback')}
         footer={null}
         width={880}
         onCancel={() => setDetail(null)}
@@ -807,31 +811,38 @@ export default function ProductionPage() {
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
               <span>
-                产出：{detail.itemCode} {detail.itemName}
+                {t('mfg.prod.outputWithValue', {
+                  value: `${detail.itemCode} ${detail.itemName}`,
+                })}
               </span>
-              <span>状态：{SCM_STATUS_LABEL[detail.status] ?? detail.status}</span>
-              <span>计划：{quantity(detail.plannedQuantity)}</span>
-              <span>已完工：{quantity(detail.completedQuantity)}</span>
-              <span>材料成本：{money(detail.totalMaterialCost)}</span>
-              <span>入库成本：{money(detail.completedCost)}</span>
+              <span>
+                {t('mfg.common.statusWithValue', { value: scmStatusLabel(detail.status, t) })}
+              </span>
+              <span>{t('mfg.prod.plannedWithValue', { value: quantity(detail.plannedQuantity) })}</span>
+              <span>{t('mfg.prod.completedWithValue', { value: quantity(detail.completedQuantity) })}</span>
+              <span>{t('mfg.prod.materialCostWithValue', { value: money(detail.totalMaterialCost) })}</span>
+              <span>{t('mfg.prod.completedCostWithValue', { value: money(detail.completedCost) })}</span>
             </Space>
             <Space size="large" wrap>
-              <span>领料仓：{detail.issueWarehouseName}</span>
-              <span>入库仓：{detail.targetWarehouseName}</span>
-              <span>计划开工：{detail.planStartDate}</span>
-              <span>计划完工：{detail.planEndDate ?? '-'}</span>
-              <span>实际完工：{detail.completeDate ?? '-'}</span>
+              <span>{t('mfg.prod.issueWarehouseWithValue', { value: detail.issueWarehouseName ?? '-' })}</span>
+              <span>{t('mfg.prod.targetWarehouseWithValue', { value: detail.targetWarehouseName ?? '-' })}</span>
+              <span>{t('mfg.prod.planStartWithValue', { value: detail.planStartDate })}</span>
+              <span>{t('mfg.prod.planEndWithValue', { value: detail.planEndDate ?? '-' })}</span>
+              <span>{t('mfg.prod.actualEndWithValue', { value: detail.completeDate ?? '-' })}</span>
             </Space>
             <Space size="large" wrap>
               <span>
-                工艺：{detail.routingNo ?? '-'} / {detail.routingVersion ?? '-'}（
-                {detail.routingStatus ?? 'NONE'}）
+                {t('mfg.prod.routingWithValue', {
+                  no: detail.routingNo ?? '-',
+                  version: detail.routingVersion ?? '-',
+                  status: detail.routingStatus ?? 'NONE',
+                })}
               </span>
               {detail.routingStatus !== 'SNAPSHOT' &&
               (detail.status === 'DRAFT' || detail.status === 'RELEASED') &&
               hasPermission('sys:erp:production:operation:sync') ? (
                 <Button size="small" onClick={handleSyncRouting}>
-                  同步工艺
+                  {t('mfg.prod.syncRouting')}
                 </Button>
               ) : null}
             </Space>
@@ -839,19 +850,19 @@ export default function ProductionPage() {
               items={[
                 {
                   key: 'materials',
-                  label: `用料 (${detail.materials?.length ?? 0})`,
+                  label: t('mfg.prod.materialsTab', { n: detail.materials?.length ?? 0 }),
                   children: (
                     <Space direction="vertical" size="small" style={{ width: '100%' }}>
                       {detail.status === 'RELEASED' || detail.status === 'IN_PROGRESS' ? (
                         <Space>
                           {hasPermission('sys:erp:production:return') ? (
                             <Button size="small" onClick={() => openAdjust('return')}>
-                              退料
+                              {t('mfg.prod.returnMaterial')}
                             </Button>
                           ) : null}
                           {hasPermission('sys:erp:production:scrap') ? (
                             <Button size="small" danger onClick={() => openAdjust('scrap')}>
-                              报废
+                              {t('mfg.prod.scrap')}
                             </Button>
                           ) : null}
                         </Space>
@@ -868,7 +879,7 @@ export default function ProductionPage() {
                 },
                 {
                   key: 'operations',
-                  label: `工序 (${detail.operations?.length ?? 0})`,
+                  label: t('mfg.prod.operationsTab', { n: detail.operations?.length ?? 0 }),
                   children: (
                     <Table<ProductionOperationView>
                       rowKey="stepNo"
@@ -886,7 +897,7 @@ export default function ProductionPage() {
       </Modal>
       <Modal
         open={issueTarget !== null}
-        title={issueTarget ? `生产领料 ${issueTarget.orderNo}` : '生产领料'}
+        title={issueTarget ? t('mfg.prod.issueTitle', { orderNo: issueTarget.orderNo }) : t('mfg.prod.issueTitleFallback')}
         width={880}
         onOk={handleIssue}
         onCancel={() => setIssueTarget(null)}
@@ -894,7 +905,7 @@ export default function ProductionPage() {
       >
         {issueTarget ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            <span>领料仓：{issueTarget.issueWarehouseName}</span>
+            <span>{t('mfg.prod.issueWarehouseWithValue', { value: issueTarget.issueWarehouseName ?? '-' })}</span>
             <Table<IssueLineState>
               rowKey="lineNo"
               size="small"
@@ -907,7 +918,7 @@ export default function ProductionPage() {
       </Modal>
       <Modal
         open={completeTarget !== null}
-        title={completeTarget ? `完工入库 ${completeTarget.orderNo}` : '完工入库'}
+        title={completeTarget ? t('mfg.prod.completeTitle', { orderNo: completeTarget.orderNo }) : t('mfg.prod.completeTitleFallback')}
         onOk={handleComplete}
         onCancel={() => setCompleteTarget(null)}
         destroyOnHidden
@@ -917,24 +928,24 @@ export default function ProductionPage() {
             <Space size="large" wrap>
               <Form.Item
                 name="quantity"
-                label="本次完工数量"
-                rules={[{ required: true, message: '请输入完工数量' }]}
+                label={t('mfg.prod.currentCompleteQuantity')}
+                rules={[{ required: true, message: t('mfg.prod.completeQuantityRequired') }]}
               >
                 <InputNumber min={0.0001} precision={4} style={{ width: 150 }} />
               </Form.Item>
-              <Form.Item name="completeDate" label="完工日期" rules={[{ required: true }]}>
+              <Form.Item name="completeDate" label={t('mfg.prod.completeDateLabel')} rules={[{ required: true }]}>
                 <DatePicker />
               </Form.Item>
             </Space>
             <span>
-              入库仓：{completeTarget.targetWarehouseName}；单位成本按累计领料成本 / 计划数量结转
+              {t('mfg.prod.completeHint', { warehouse: completeTarget.targetWarehouseName ?? '-' })}
             </span>
           </Form>
         ) : null}
       </Modal>
       <Modal
         open={adjustMode !== null}
-        title={adjustMode === 'return' ? '生产退料' : '生产报废'}
+        title={adjustMode === 'return' ? t('mfg.prod.adjustTitleReturn') : t('mfg.prod.adjustTitleScrap')}
         width={760}
         onOk={handleAdjust}
         onCancel={() => setAdjustMode(null)}
@@ -943,8 +954,8 @@ export default function ProductionPage() {
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <span>
             {adjustMode === 'return'
-              ? '退料按已领成本比例回冲领料仓并冲减材料成本'
-              : '报废仅扣减已领数量与成本，不回库存'}
+              ? t('mfg.prod.returnHint')
+              : t('mfg.prod.scrapHint')}
           </span>
           <Table<AdjustLineState>
             rowKey="lineNo"
@@ -957,7 +968,7 @@ export default function ProductionPage() {
       </Modal>
       <Modal
         open={reportStep !== null}
-        title={`工序报工 ${reportStep ?? ''}`}
+        title={t('mfg.prod.reportTitle', { step: reportStep ?? '' })}
         onOk={handleReport}
         onCancel={() => setReportStep(null)}
         destroyOnHidden
@@ -966,16 +977,16 @@ export default function ProductionPage() {
           <Space size="large" wrap>
             <Form.Item
               name="qualifiedQuantity"
-              label="本次合格数量"
-              rules={[{ required: true, message: '请输入合格数量' }]}
+              label={t('mfg.prod.currentQualified')}
+              rules={[{ required: true, message: t('mfg.prod.qualifiedRequired') }]}
             >
               <InputNumber min={0} precision={4} style={{ width: 150 }} />
             </Form.Item>
-            <Form.Item name="scrappedQuantity" label="本次报废数量">
+            <Form.Item name="scrappedQuantity" label={t('mfg.prod.currentScrapped')}>
               <InputNumber min={0} precision={4} style={{ width: 150 }} />
             </Form.Item>
           </Space>
-          <span>非首道工序的累计合格数量不得超过前道工序累计合格数量</span>
+          <span>{t('mfg.prod.reportHint')}</span>
         </Form>
       </Modal>
     </Space>

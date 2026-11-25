@@ -6,8 +6,12 @@
 //   由 dev server / 生产 Nginx 经网关 8080 代理到对应后端服务。
 
 import { createHttpClient, type HttpOptions } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 
-const client = createHttpClient();
+const client = createHttpClient({
+  // 界面语言随请求带给后端：否则界面是英文、后端异常仍是中文
+  getLocale: detectLanguage,
+});
 
 /** 发起请求并解包 Result 信封：成功返回 data，HTTP 异常或业务码非 0 时抛错。 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {

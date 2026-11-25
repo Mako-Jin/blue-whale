@@ -3,6 +3,7 @@
 import { fireEvent, render, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SupplierFormModal from './SupplierForm';
+import { I18nProvider } from '../i18n';
 import { saveErpSupplier, type ErpSupplier } from '../api/erp';
 
 vi.mock('../api/erp', () => ({
@@ -25,7 +26,11 @@ const supplier: ErpSupplier = {
 function renderForm(initial: ErpSupplier | null = null) {
   const onCancel = vi.fn();
   const onSaved = vi.fn();
-  render(<SupplierFormModal open initial={initial} onCancel={onCancel} onSaved={onSaved} />);
+  render(
+    <I18nProvider>
+      <SupplierFormModal open initial={initial} onCancel={onCancel} onSaved={onSaved} />
+    </I18nProvider>,
+  );
   const modal = document.querySelector('.ant-modal') as HTMLElement;
   return { onCancel, onSaved, modal };
 }

@@ -1,6 +1,7 @@
 // ERP 数据分析与报表中心 API：驾驶舱、多维分析、报表定义/计划、预警规则/事件
 import { http } from './client';
 import type { PageResult } from './masterdata';
+import type { MessageKey } from '../i18n/messages';
 
 /** 分析查询参数 */
 export interface BiQueryParams {
@@ -170,41 +171,41 @@ export interface AlertHandleInput {
   remark?: string;
 }
 
-/** 维度中文标签 */
-export const DIMENSION_LABEL: Record<string, string> = {
-  CUSTOMER: '客户',
-  ITEM: '产品/物料',
-  WAREHOUSE: '仓库',
+/** 维度文案键（渲染期 t() 现翻，不冻中文） */
+export const DIMENSION_LABEL: Record<string, MessageKey> = {
+  CUSTOMER: 'bi.dim.CUSTOMER',
+  ITEM: 'bi.dim.ITEM',
+  WAREHOUSE: 'bi.dim.WAREHOUSE',
 };
 
-/** 指标中文标签 */
-export const METRIC_LABEL: Record<string, string> = {
-  REVENUE: '收入',
-  QUANTITY: '发货数量',
-  ORDER_COUNT: '订单数',
-  COST: '出库成本',
+/** 指标文案键 */
+export const METRIC_LABEL: Record<string, MessageKey> = {
+  REVENUE: 'bi.metric.REVENUE',
+  QUANTITY: 'bi.metric.QUANTITY',
+  ORDER_COUNT: 'bi.metric.ORDER_COUNT',
+  COST: 'bi.metric.COST',
 };
 
-/** 规则类型中文标签 */
-export const RULE_TYPE_LABEL: Record<string, string> = {
-  STOCK_LOW: '库存不足',
-  RECEIVABLE_OVERDUE: '超期应收',
-  QUALITY_OPEN_NCR: '质量异常',
-  BUDGET_EXCEEDED: '超预算',
+/** 规则类型文案键 */
+export const RULE_TYPE_LABEL: Record<string, MessageKey> = {
+  STOCK_LOW: 'bi.ruleType.STOCK_LOW',
+  RECEIVABLE_OVERDUE: 'bi.ruleType.RECEIVABLE_OVERDUE',
+  QUALITY_OPEN_NCR: 'bi.ruleType.QUALITY_OPEN_NCR',
+  BUDGET_EXCEEDED: 'bi.ruleType.BUDGET_EXCEEDED',
 };
 
-/** 预警状态中文标签 */
-export const ALERT_STATUS_LABEL: Record<string, string> = {
-  OPEN: '待处理',
-  ACKNOWLEDGED: '已确认',
-  CLOSED: '已关闭',
+/** 预警状态文案键 */
+export const ALERT_STATUS_LABEL: Record<string, MessageKey> = {
+  OPEN: 'bi.alertStatus.OPEN',
+  ACKNOWLEDGED: 'bi.alertStatus.ACKNOWLEDGED',
+  CLOSED: 'bi.alertStatus.CLOSED',
 };
 
-/** 级别中文标签 */
-export const ALERT_LEVEL_LABEL: Record<string, string> = {
-  INFO: '提示',
-  WARN: '警告',
-  CRITICAL: '严重',
+/** 级别文案键 */
+export const ALERT_LEVEL_LABEL: Record<string, MessageKey> = {
+  INFO: 'bi.alertLevel.INFO',
+  WARN: 'bi.alertLevel.WARN',
+  CRITICAL: 'bi.alertLevel.CRITICAL',
 };
 
 /** 构造查询串（空值不下发，默认每页 20 条） */

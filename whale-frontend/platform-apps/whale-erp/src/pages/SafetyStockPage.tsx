@@ -28,6 +28,7 @@ import {
 } from '../api/scm';
 import { listErpItems, type ErpItem } from '../api/erp';
 import { pageWarehouses, type ErpWarehouse } from '../api/masterdata';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
 import { money, quantity } from '../utils/scm';
 
@@ -53,6 +54,7 @@ function warehouseName(options: WarehouseOption[], id: number | undefined): stri
 
 /** 安全库存配置页签 */
 function SafetyStockConfigTab() {
+  const { t } = useI18n();
   const [data, setData] = useState<SafetyStockView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -124,7 +126,7 @@ function SafetyStockConfigTab() {
         maxQty: values.maxQty === undefined ? undefined : Number(values.maxQty),
         remark: values.remark,
       });
-      message.success('安全库存已更新');
+      message.success(t('scm.safety.updated'));
     } else {
       await createSafetyStock({
         warehouseId: values.warehouseId,
@@ -133,7 +135,7 @@ function SafetyStockConfigTab() {
         maxQty: values.maxQty === undefined ? undefined : Number(values.maxQty),
         remark: values.remark,
       });
-      message.success('安全库存已创建');
+      message.success(t('scm.safety.created'));
     }
     setOpen(false);
     setVersion((value) => value + 1);
@@ -141,48 +143,51 @@ function SafetyStockConfigTab() {
 
   const handleDelete = async (record: SafetyStockView) => {
     await deleteSafetyStock(record.id);
-    message.success('安全库存已删除');
+    message.success(t('scm.safety.deleted'));
     setVersion((value) => value + 1);
   };
 
   const columns: TableProps<SafetyStockView>['columns'] = [
     {
-      title: '仓库',
+      title: t('scm.common.warehouse'),
       key: 'warehouse',
       render: (_, record) => warehouseName(warehouses, record.warehouseId),
     },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     {
-      title: '安全库存量',
+      title: t('scm.safety.safetyQty'),
       dataIndex: 'safetyQty',
       key: 'safetyQty',
       width: 110,
       render: quantity,
     },
     {
-      title: '最高库存量',
+      title: t('scm.safety.maxQty'),
       dataIndex: 'maxQty',
       key: 'maxQty',
       width: 110,
-      render: (value: number | undefined) => (value === undefined ? '不设上限' : quantity(value)),
+      render: (value: number | undefined) => (value === undefined ? t('scm.safety.unlimited') : quantity(value)),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 150,
       render: (_, record) => (
         <Space size="small">
           {hasPermission('sys:erp:safety-stock:update') ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:safety-stock:delete') ? (
-            <Popconfirm title="确认删除该安全库存配置？" onConfirm={() => handleDelete(record)}>
+            <Popconfirm
+              title={t('scm.safety.deleteConfirm')}
+              onConfirm={() => handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -196,13 +201,13 @@ function SafetyStockConfigTab() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="物料编码 / 物料名称"
+          placeholder={t('scm.safety.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Select
           allowClear
-          placeholder="全部仓库"
+          placeholder={t('scm.safety.allWarehouses')}
           style={{ width: 200 }}
           options={warehouses}
           value={warehouseId}
@@ -210,14 +215,14 @@ function SafetyStockConfigTab() {
         />
         {hasPermission('sys:erp:safety-stock:create') ? (
           <Button type="primary" onClick={openCreate}>
-            新增安全库存
+            {t('scm.safety.createTitle')}
           </Button>
         ) : null}
       </Space>
       <Table<SafetyStockView> rowKey="id" loading={loading} columns={columns} dataSource={data} />
       <Modal
         open={open}
-        title={editing ? '编辑安全库存' : '新增安全库存'}
+        title={editing ? t('scm.safety.editTitle') : t('scm.safety.createTitle')}
         width={640}
         onOk={handleSave}
         onCancel={() => setOpen(false)}
@@ -227,8 +232,8 @@ function SafetyStockConfigTab() {
           <Space size="large" wrap>
             <Form.Item
               name="warehouseId"
-              label="仓库"
-              rules={[{ required: true, message: '请选择仓库' }]}
+              label={t('scm.common.warehouse')}
+              rules={[{ required: true, message: t('scm.common.warehouseRequired') }]}
             >
               <Select
                 showSearch
@@ -240,8 +245,8 @@ function SafetyStockConfigTab() {
             </Form.Item>
             <Form.Item
               name="itemCode"
-              label="物料"
-              rules={[{ required: true, message: '请选择物料' }]}
+              label={t('scm.common.item')}
+              rules={[{ required: true, message: t('scm.common.itemRequired') }]}
             >
               <Select
                 showSearch
@@ -256,16 +261,16 @@ function SafetyStockConfigTab() {
             </Form.Item>
             <Form.Item
               name="safetyQty"
-              label="安全库存量"
-              rules={[{ required: true, message: '请输入安全库存量' }]}
+              label={t('scm.safety.safetyQty')}
+              rules={[{ required: true, message: t('scm.safety.safetyQtyRequired') }]}
             >
               <InputNumber min={0} precision={4} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item name="maxQty" label="最高库存量（空表示不设上限）">
+            <Form.Item name="maxQty" label={t('scm.safety.maxQtyLabel')}>
               <InputNumber min={0} precision={4} style={{ width: 160 }} />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -276,6 +281,7 @@ function SafetyStockConfigTab() {
 
 /** 缺料预警页签 */
 function ShortageTab() {
+  const { t } = useI18n();
   const [data, setData] = useState<ShortageView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -310,16 +316,16 @@ function ShortageTab() {
 
   const columns: TableProps<ShortageView>['columns'] = [
     {
-      title: '仓库',
+      title: t('scm.common.warehouse'),
       key: 'warehouse',
       render: (_, record) => warehouseName(warehouses, record.warehouseId),
     },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '在库数量', dataIndex: 'onHandQty', key: 'onHandQty', width: 110, render: quantity },
-    { title: '安全库存量', dataIndex: 'safetyQty', key: 'safetyQty', width: 110, render: quantity },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.safety.onHandQty'), dataIndex: 'onHandQty', key: 'onHandQty', width: 110, render: quantity },
+    { title: t('scm.safety.safetyQty'), dataIndex: 'safetyQty', key: 'safetyQty', width: 110, render: quantity },
     {
-      title: '缺口数量',
+      title: t('scm.safety.shortageQty'),
       dataIndex: 'shortageQty',
       key: 'shortageQty',
       width: 110,
@@ -332,20 +338,20 @@ function ShortageTab() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="物料编码 / 物料名称"
+          placeholder={t('scm.safety.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Select
           allowClear
-          placeholder="全部仓库"
+          placeholder={t('scm.safety.allWarehouses')}
           style={{ width: 200 }}
           options={warehouses}
           value={warehouseId}
           onChange={(value) => setWarehouseId(value)}
         />
-        <Button onClick={() => setVersion((value) => value + 1)}>刷新</Button>
-        <Tag color="orange">仅展示缺口大于 0 的物料</Tag>
+        <Button onClick={() => setVersion((value) => value + 1)}>{t('common.refresh')}</Button>
+        <Tag color="orange">{t('scm.safety.shortageNote')}</Tag>
       </Space>
       <Table<ShortageView>
         rowKey={(record) => `${record.warehouseId}-${record.itemId}`}
@@ -359,6 +365,7 @@ function ShortageTab() {
 
 /** 呆滞分析页签 */
 function IdleTab() {
+  const { t } = useI18n();
   const [data, setData] = useState<IdleStockView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -394,23 +401,23 @@ function IdleTab() {
 
   const columns: TableProps<IdleStockView>['columns'] = [
     {
-      title: '仓库',
+      title: t('scm.common.warehouse'),
       key: 'warehouse',
       render: (_, record) => warehouseName(warehouses, record.warehouseId),
     },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '结存数量', dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
-    { title: '结存金额', dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.common.balanceQty'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
+    { title: t('scm.common.balanceAmount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
     {
-      title: '最近出库',
+      title: t('scm.safety.lastOutbound'),
       dataIndex: 'lastOutboundAt',
       key: 'lastOutboundAt',
       width: 170,
-      render: (value: string | undefined) => value ?? '从未出库',
+      render: (value: string | undefined) => value ?? t('scm.safety.neverOutbound'),
     },
     {
-      title: '库龄（天）',
+      title: t('scm.safety.idleDays'),
       dataIndex: 'idleDays',
       key: 'idleDays',
       width: 110,
@@ -423,13 +430,13 @@ function IdleTab() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="物料编码 / 物料名称"
+          placeholder={t('scm.safety.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Select
           allowClear
-          placeholder="全部仓库"
+          placeholder={t('scm.safety.allWarehouses')}
           style={{ width: 200 }}
           options={warehouses}
           value={warehouseId}
@@ -440,10 +447,10 @@ function IdleTab() {
           style={{ width: 140 }}
           value={idleDays}
           onChange={(value) => setIdleDays(Number(value ?? 90))}
-          addonBefore="库龄≥"
-          addonAfter="天"
+          addonBefore={t('scm.safety.idleDaysBefore')}
+          addonAfter={t('scm.safety.daysAfter')}
         />
-        <Button onClick={() => setVersion((value) => value + 1)}>刷新</Button>
+        <Button onClick={() => setVersion((value) => value + 1)}>{t('common.refresh')}</Button>
       </Space>
       <Table<IdleStockView>
         rowKey={(record) => `${record.warehouseId}-${record.itemId}`}
@@ -457,13 +464,14 @@ function IdleTab() {
 
 /** 安全库存页 */
 export default function SafetyStockPage() {
+  const { t } = useI18n();
   return (
     <Tabs
       defaultActiveKey="config"
       items={[
-        { key: 'config', label: '安全库存', children: <SafetyStockConfigTab /> },
-        { key: 'shortage', label: '缺料预警', children: <ShortageTab /> },
-        { key: 'idle', label: '呆滞分析', children: <IdleTab /> },
+        { key: 'config', label: t('scm.safety.tabConfig'), children: <SafetyStockConfigTab /> },
+        { key: 'shortage', label: t('scm.safety.tabShortage'), children: <ShortageTab /> },
+        { key: 'idle', label: t('scm.safety.tabIdle'), children: <IdleTab /> },
       ]}
     />
   );

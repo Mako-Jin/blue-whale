@@ -3,6 +3,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SupplierList from './SupplierList';
+import { I18nProvider } from '../i18n';
 import type { ErpSupplier } from '../api/erp';
 
 vi.mock('../api/erp', () => ({
@@ -43,7 +44,11 @@ function grantPermissions(permissions: string[]) {
 function renderList(refreshKey = 0) {
   const onCreate = vi.fn();
   const onEdit = vi.fn();
-  const view = render(<SupplierList refreshKey={refreshKey} onCreate={onCreate} onEdit={onEdit} />);
+  const view = render(
+    <I18nProvider>
+      <SupplierList refreshKey={refreshKey} onCreate={onCreate} onEdit={onEdit} />
+    </I18nProvider>,
+  );
   return { ...view, onCreate, onEdit };
 }
 
@@ -116,7 +121,11 @@ describe('SupplierList', () => {
     const { rerender } = renderList(0);
     await screen.findByText('SUP-001');
 
-    rerender(<SupplierList refreshKey={1} onCreate={vi.fn()} onEdit={vi.fn()} />);
+    rerender(
+      <I18nProvider>
+        <SupplierList refreshKey={1} onCreate={vi.fn()} onEdit={vi.fn()} />
+      </I18nProvider>,
+    );
     await waitFor(() => expect(mockedList).toHaveBeenCalledTimes(2));
   });
 });

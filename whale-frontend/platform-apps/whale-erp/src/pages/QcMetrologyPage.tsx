@@ -32,7 +32,19 @@ import {
   type CalibrationRecordView,
   type MeasuringToolView,
 } from '../api/qc';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
+
+/** 枚举表取文案：未登记的枚举原样返回，便于新枚举灰显而不是报错 */
+function labelFor(
+  table: Record<string, MessageKey>,
+  value: string | undefined,
+  translate: (key: MessageKey) => string,
+): string {
+  const key = value ? table[value] : undefined;
+  return key ? translate(key) : value || '-';
+}
 
 /** 量具表单值 */
 interface ToolFormValues {
@@ -68,11 +80,12 @@ interface RecordFormValues {
 
 /** 量具下拉 */
 function ToolSelect({ tools }: { tools: MeasuringToolView[] }) {
+  const { t } = useI18n();
   return (
     <Select
       showSearch
       optionFilterProp="label"
-      placeholder="选择量具"
+      placeholder={t('qc.tool.selectTool')}
       style={{ width: 210 }}
       options={tools.map((tool) => ({
         value: tool.toolNo,
@@ -94,6 +107,7 @@ function ToolModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<ToolFormValues>();
 
   useEffect(() => {
@@ -140,10 +154,10 @@ function ToolModal({
     };
     if (initial) {
       await updateTool(initial.toolNo, input);
-      message.success('量具已更新');
+      message.success(t('qc.tool.updated'));
     } else {
       await createTool(input);
-      message.success('量具已创建');
+      message.success(t('qc.tool.created'));
     }
     onSaved();
   };
@@ -151,7 +165,7 @@ function ToolModal({
   return (
     <Modal
       open={open}
-      title={initial ? '编辑计量器具' : '新增计量器具'}
+      title={initial ? t('qc.tool.editTitle') : t('qc.tool.addTitle')}
       width={680}
       onOk={handleOk}
       onCancel={onCancel}
@@ -161,48 +175,48 @@ function ToolModal({
         <Space size="middle" wrap>
           <Form.Item
             name="toolNo"
-            label="量具编号"
-            rules={[{ required: true, message: '请输入量具编号' }]}
+            label={t('qc.tool.toolNo')}
+            rules={[{ required: true, message: t('qc.tool.toolNoRequired') }]}
           >
             <Input maxLength={64} disabled={initial !== null} style={{ width: 190 }} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="量具名称"
-            rules={[{ required: true, message: '请输入量具名称' }]}
+            label={t('qc.tool.name')}
+            rules={[{ required: true, message: t('qc.tool.nameRequired') }]}
           >
             <Input maxLength={128} style={{ width: 220 }} />
           </Form.Item>
-          <Form.Item name="toolType" label="量具类型">
+          <Form.Item name="toolType" label={t('qc.tool.toolType')}>
             <Input maxLength={64} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="precisionValue" label="精度值">
+          <Form.Item name="precisionValue" label={t('qc.tool.precisionValue')}>
             <Input maxLength={64} style={{ width: 160 }} />
           </Form.Item>
           <Form.Item
             name="calibrationCycleMonths"
-            label="校准周期（月）"
-            rules={[{ required: true, message: '请输入校准周期' }]}
+            label={t('qc.tool.cycleMonths')}
+            rules={[{ required: true, message: t('qc.tool.cycleMonthsRequired') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               style={{ width: 130 }}
-              options={Object.entries(ENABLED_STATUS_LABEL).map(([value, label]) => ({
+              options={Object.entries(ENABLED_STATUS_LABEL).map(([value, key]) => ({
                 value,
-                label,
+                label: t(key),
               }))}
             />
           </Form.Item>
-          <Form.Item name="lastCalibrationDate" label="上次校准日期">
+          <Form.Item name="lastCalibrationDate" label={t('qc.calibration.lastDate')}>
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
-          <Form.Item name="nextCalibrationDate" label="下次校准日期">
+          <Form.Item name="nextCalibrationDate" label={t('qc.calibration.nextDate')}>
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -224,6 +238,7 @@ function PlanModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<PlanFormValues>();
 
   useEffect(() => {
@@ -254,10 +269,10 @@ function PlanModal({
     };
     if (initial) {
       await updateCalibrationPlan(initial.id, input);
-      message.success('校准计划已更新');
+      message.success(t('qc.calibration.planUpdated'));
     } else {
       await createCalibrationPlan(input);
-      message.success('校准计划已创建');
+      message.success(t('qc.calibration.planCreated'));
     }
     onSaved();
   };
@@ -265,7 +280,7 @@ function PlanModal({
   return (
     <Modal
       open={open}
-      title={initial ? '编辑校准计划' : '新增校准计划'}
+      title={initial ? t('qc.calibration.planEditTitle') : t('qc.calibration.planAdd')}
       width={620}
       onOk={handleOk}
       onCancel={onCancel}
@@ -273,34 +288,38 @@ function PlanModal({
     >
       <Form form={form} layout="vertical">
         <Space size="middle" wrap>
-          <Form.Item name="toolNo" label="量具" rules={[{ required: true, message: '请选择量具' }]}>
+          <Form.Item
+            name="toolNo"
+            label={t('qc.tool.toolLabel')}
+            rules={[{ required: true, message: t('qc.tool.toolRequired') }]}
+          >
             <ToolSelect tools={tools} />
           </Form.Item>
           <Form.Item
             name="cycleMonths"
-            label="校准周期（月）"
-            rules={[{ required: true, message: '请输入校准周期' }]}
+            label={t('qc.tool.cycleMonths')}
+            rules={[{ required: true, message: t('qc.tool.cycleMonthsRequired') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: 140 }} />
           </Form.Item>
           <Form.Item
             name="nextDate"
-            label="下次校准日期"
-            rules={[{ required: true, message: '请选择下次校准日期' }]}
+            label={t('qc.calibration.nextDate')}
+            rules={[{ required: true, message: t('qc.calibration.nextDateRequired') }]}
           >
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               style={{ width: 130 }}
-              options={Object.entries(ENABLED_STATUS_LABEL).map(([value, label]) => ({
+              options={Object.entries(ENABLED_STATUS_LABEL).map(([value, key]) => ({
                 value,
-                label,
+                label: t(key),
               }))}
             />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -322,6 +341,7 @@ function CalibrateModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<RecordFormValues>();
   const toolNo = Form.useWatch('toolNo', form);
 
@@ -343,7 +363,7 @@ function CalibrateModal({
       remark: values.remark,
     });
     message.success(
-      values.result === 'PASS' ? '校准合格，已顺延下次校准日期' : '校准不合格，量具状态需复核',
+      values.result === 'PASS' ? t('qc.calibration.passSaved') : t('qc.calibration.failSaved'),
     );
     onSaved();
   };
@@ -352,13 +372,13 @@ function CalibrateModal({
     .filter((plan) => (toolNo ? plan.toolNo === toolNo : true))
     .map((plan) => ({
       value: plan.id,
-      label: `${plan.planNo}（下次 ${plan.nextDate}）`,
+      label: `${plan.planNo} (${t('qc.common.next')} ${plan.nextDate})`,
     }));
 
   return (
     <Modal
       open={open}
-      title="登记校准记录"
+      title={t('qc.calibration.recordTitle')}
       width={640}
       onOk={handleOk}
       onCancel={onCancel}
@@ -366,35 +386,46 @@ function CalibrateModal({
     >
       <Form form={form} layout="vertical">
         <Space size="middle" wrap>
-          <Form.Item name="toolNo" label="量具" rules={[{ required: true, message: '请选择量具' }]}>
+          <Form.Item
+            name="toolNo"
+            label={t('qc.tool.toolLabel')}
+            rules={[{ required: true, message: t('qc.tool.toolRequired') }]}
+          >
             <ToolSelect tools={tools} />
           </Form.Item>
-          <Form.Item name="planId" label="校准计划">
+          <Form.Item name="planId" label={t('qc.calibration.planLabel')}>
             <Select
               allowClear
-              placeholder="选择计划"
+              placeholder={t('qc.common.planPlaceholder')}
               style={{ width: 230 }}
               options={planOptions}
             />
           </Form.Item>
           <Form.Item
             name="calibrationDate"
-            label="校准日期"
-            rules={[{ required: true, message: '请选择校准日期' }]}
+            label={t('qc.calibration.date')}
+            rules={[{ required: true, message: t('qc.calibration.dateRequired') }]}
           >
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
-          <Form.Item name="result" label="校准结论" rules={[{ required: true }]}>
+          <Form.Item
+            name="result"
+            label={t('qc.calibration.result')}
+            rules={[{ required: true }]}
+          >
             <Select
               style={{ width: 130 }}
-              options={Object.entries(QC_RESULT_LABEL).map(([value, label]) => ({ value, label }))}
+              options={Object.entries(QC_RESULT_LABEL).map(([value, key]) => ({
+                value,
+                label: t(key),
+              }))}
             />
           </Form.Item>
-          <Form.Item name="certificateNo" label="校准证书号">
+          <Form.Item name="certificateNo" label={t('qc.calibration.certificateNo')}>
             <Input maxLength={64} style={{ width: 200 }} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -404,6 +435,7 @@ function CalibrateModal({
 
 /** 量具台账页签 */
 function ToolTab({ notify }: { notify: () => void }) {
+  const { t } = useI18n();
   const [data, setData] = useState<MeasuringToolView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -427,32 +459,42 @@ function ToolTab({ notify }: { notify: () => void }) {
   }, [load, version]);
 
   const columns: TableProps<MeasuringToolView>['columns'] = [
-    { title: '量具编号', dataIndex: 'toolNo', key: 'toolNo', width: 140 },
-    { title: '量具名称', dataIndex: 'name', key: 'name' },
-    { title: '类型', dataIndex: 'toolType', key: 'toolType', width: 120 },
-    { title: '精度值', dataIndex: 'precisionValue', key: 'precisionValue', width: 130 },
+    { title: t('qc.tool.toolNo'), dataIndex: 'toolNo', key: 'toolNo', width: 140 },
+    { title: t('qc.tool.name'), dataIndex: 'name', key: 'name' },
+    { title: t('common.type'), dataIndex: 'toolType', key: 'toolType', width: 120 },
+    { title: t('qc.tool.precisionValue'), dataIndex: 'precisionValue', key: 'precisionValue', width: 130 },
     {
-      title: '校准周期（月）',
+      title: t('qc.tool.cycleMonths'),
       dataIndex: 'calibrationCycleMonths',
       key: 'calibrationCycleMonths',
       width: 130,
     },
-    { title: '上次校准', dataIndex: 'lastCalibrationDate', key: 'lastCalibrationDate', width: 120 },
-    { title: '下次校准', dataIndex: 'nextCalibrationDate', key: 'nextCalibrationDate', width: 120 },
     {
-      title: '状态',
+      title: t('qc.calibration.lastShort'),
+      dataIndex: 'lastCalibrationDate',
+      key: 'lastCalibrationDate',
+      width: 120,
+    },
+    {
+      title: t('qc.calibration.nextShort'),
+      dataIndex: 'nextCalibrationDate',
+      key: 'nextCalibrationDate',
+      width: 120,
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
         <Tag color={qcStatusColor(String(value))}>
-          {ENABLED_STATUS_LABEL[String(value)] ?? value}
+          {labelFor(ENABLED_STATUS_LABEL, String(value), t)}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
@@ -465,7 +507,7 @@ function ToolTab({ notify }: { notify: () => void }) {
               setModalOpen(true);
             }}
           >
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -476,12 +518,12 @@ function ToolTab({ notify }: { notify: () => void }) {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="量具编号 / 名称"
+          placeholder={t('qc.tool.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         {['ACTIVE', 'DISABLED'].map((value) => (
           <Button
@@ -489,7 +531,7 @@ function ToolTab({ notify }: { notify: () => void }) {
             onClick={() => setStatus(value)}
             type={status === value ? 'primary' : 'default'}
           >
-            {ENABLED_STATUS_LABEL[value] ?? value}
+            {t(ENABLED_STATUS_LABEL[value])}
           </Button>
         ))}
         {hasPermission('sys:erp:qc:metrology:add') ? (
@@ -500,7 +542,7 @@ function ToolTab({ notify }: { notify: () => void }) {
               setModalOpen(true);
             }}
           >
-            新增量具
+            {t('qc.tool.addAction')}
           </Button>
         ) : null}
       </Space>
@@ -527,6 +569,7 @@ function ToolTab({ notify }: { notify: () => void }) {
 
 /** 校准计划页签 */
 function PlanTab({ tools, notify }: { tools: MeasuringToolView[]; notify: () => void }) {
+  const { t } = useI18n();
   const [data, setData] = useState<CalibrationPlanView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -550,24 +593,24 @@ function PlanTab({ tools, notify }: { tools: MeasuringToolView[]; notify: () => 
   }, [load, version]);
 
   const columns: TableProps<CalibrationPlanView>['columns'] = [
-    { title: '计划号', dataIndex: 'planNo', key: 'planNo', width: 170 },
-    { title: '量具编号', dataIndex: 'toolNo', key: 'toolNo', width: 150 },
-    { title: '校准周期（月）', dataIndex: 'cycleMonths', key: 'cycleMonths', width: 130 },
-    { title: '下次校准日期', dataIndex: 'nextDate', key: 'nextDate', width: 130 },
+    { title: t('qc.calibration.planNo'), dataIndex: 'planNo', key: 'planNo', width: 170 },
+    { title: t('qc.tool.toolNo'), dataIndex: 'toolNo', key: 'toolNo', width: 150 },
+    { title: t('qc.tool.cycleMonths'), dataIndex: 'cycleMonths', key: 'cycleMonths', width: 130 },
+    { title: t('qc.calibration.nextDate'), dataIndex: 'nextDate', key: 'nextDate', width: 130 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
         <Tag color={qcStatusColor(String(value))}>
-          {ENABLED_STATUS_LABEL[String(value)] ?? value}
+          {labelFor(ENABLED_STATUS_LABEL, String(value), t)}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
@@ -580,7 +623,7 @@ function PlanTab({ tools, notify }: { tools: MeasuringToolView[]; notify: () => 
               setModalOpen(true);
             }}
           >
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -591,12 +634,12 @@ function PlanTab({ tools, notify }: { tools: MeasuringToolView[]; notify: () => 
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="计划号 / 量具编号"
+          placeholder={t('qc.calibration.planSearchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         {['ACTIVE', 'DISABLED'].map((value) => (
           <Button
@@ -604,7 +647,7 @@ function PlanTab({ tools, notify }: { tools: MeasuringToolView[]; notify: () => 
             onClick={() => setStatus(value)}
             type={status === value ? 'primary' : 'default'}
           >
-            {ENABLED_STATUS_LABEL[value] ?? value}
+            {t(ENABLED_STATUS_LABEL[value])}
           </Button>
         ))}
         {hasPermission('sys:erp:qc:metrology:add') ? (
@@ -615,7 +658,7 @@ function PlanTab({ tools, notify }: { tools: MeasuringToolView[]; notify: () => 
               setModalOpen(true);
             }}
           >
-            新增校准计划
+            {t('qc.calibration.planAdd')}
           </Button>
         ) : null}
       </Space>
@@ -651,6 +694,7 @@ function RecordTab({
   plans: CalibrationPlanView[];
   ticket: number;
 }) {
+  const { t } = useI18n();
   const [data, setData] = useState<CalibrationRecordView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -673,22 +717,27 @@ function RecordTab({
   }, [load, version, ticket]);
 
   const columns: TableProps<CalibrationRecordView>['columns'] = [
-    { title: '校准记录号', dataIndex: 'recordNo', key: 'recordNo', width: 170 },
-    { title: '量具编号', dataIndex: 'toolNo', key: 'toolNo', width: 150 },
-    { title: '校准日期', dataIndex: 'calibrationDate', key: 'calibrationDate', width: 120 },
+    { title: t('qc.calibration.recordNo'), dataIndex: 'recordNo', key: 'recordNo', width: 170 },
+    { title: t('qc.tool.toolNo'), dataIndex: 'toolNo', key: 'toolNo', width: 150 },
+    { title: t('qc.calibration.date'), dataIndex: 'calibrationDate', key: 'calibrationDate', width: 120 },
     {
-      title: '校准结论',
+      title: t('qc.calibration.result'),
       dataIndex: 'result',
       key: 'result',
       width: 110,
       render: (value) => (
         <Tag color={String(value) === 'PASS' ? 'green' : 'red'}>
-          {QC_RESULT_LABEL[String(value)] ?? value}
+          {labelFor(QC_RESULT_LABEL, String(value), t)}
         </Tag>
       ),
     },
-    { title: '证书号', dataIndex: 'certificateNo', key: 'certificateNo', width: 160 },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('qc.calibration.certificateNoCol'),
+      dataIndex: 'certificateNo',
+      key: 'certificateNo',
+      width: 160,
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
   ];
 
   return (
@@ -696,12 +745,12 @@ function RecordTab({
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="校准记录号 / 量具编号"
+          placeholder={t('qc.calibration.recordSearchPlaceholder')}
           style={{ width: 250 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setResult(undefined)} type={result ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         {['PASS', 'FAIL'].map((value) => (
           <Button
@@ -709,12 +758,12 @@ function RecordTab({
             onClick={() => setResult(value)}
             type={result === value ? 'primary' : 'default'}
           >
-            {QC_RESULT_LABEL[value] ?? value}
+            {t(QC_RESULT_LABEL[value])}
           </Button>
         ))}
         {hasPermission('sys:erp:qc:metrology:calibrate') ? (
           <Button type="primary" onClick={() => setModalOpen(true)}>
-            登记校准
+            {t('qc.calibration.recordAction')}
           </Button>
         ) : null}
       </Space>
@@ -741,6 +790,7 @@ function RecordTab({
 
 /** 计量器具页 */
 export default function QcMetrologyPage() {
+  const { t } = useI18n();
   const [tab, setTab] = useState('tool');
   const [tools, setTools] = useState<MeasuringToolView[]>([]);
   const [plans, setPlans] = useState<CalibrationPlanView[]>([]);
@@ -766,7 +816,7 @@ export default function QcMetrologyPage() {
       items={[
         {
           key: 'tool',
-          label: '量具台账',
+          label: t('qc.tool.tabTitle'),
           children: (
             <ToolTab
               notify={() => {
@@ -777,7 +827,7 @@ export default function QcMetrologyPage() {
         },
         {
           key: 'plan',
-          label: '校准计划',
+          label: t('qc.calibration.tabTitle'),
           children: (
             <PlanTab
               tools={tools}
@@ -789,7 +839,7 @@ export default function QcMetrologyPage() {
         },
         {
           key: 'record',
-          label: '校准记录',
+          label: t('qc.calibration.recordTabTitle'),
           children: <RecordTab tools={tools} plans={plans} ticket={ticket} />,
         },
       ]}

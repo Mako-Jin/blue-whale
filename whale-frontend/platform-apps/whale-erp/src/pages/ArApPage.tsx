@@ -34,13 +34,15 @@ import {
 import { pageCustomers, type ErpCustomer } from '../api/masterdata';
 import { listErpSuppliers, type ErpSupplier } from '../api/erp';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 台账状态文案 */
-const STATUS_LABEL: Record<string, string> = {
-  OPEN: '未结',
-  PARTIALLY_SETTLED: '部分结清',
-  SETTLED: '已结清',
-  WRITTEN_OFF: '坏账核销',
+/** 台账状态文案键（渲染期 t() 现翻，不冻中文） */
+const STATUS_LABEL: Record<string, MessageKey> = {
+  OPEN: 'fin.ledger.status.OPEN',
+  PARTIALLY_SETTLED: 'fin.ledger.status.PARTIALLY_SETTLED',
+  SETTLED: 'fin.ledger.status.SETTLED',
+  WRITTEN_OFF: 'fin.ledger.status.WRITTEN_OFF',
 };
 
 /** 状态颜色 */
@@ -82,6 +84,7 @@ interface PayableFormValues {
 
 /** 应收页签 */
 function ReceivableTab() {
+  const { t } = useI18n();
   const [data, setData] = useState<Receivable[]>([]);
   const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState(0);
@@ -124,7 +127,7 @@ function ReceivableTab() {
       amount: values.amount,
       remark: values.remark,
     });
-    message.success('应收单已创建');
+    message.success(t('fin.ar.created'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
@@ -140,7 +143,7 @@ function ReceivableTab() {
     } else {
       await provisionBadDebt(target.record.id, values);
     }
-    message.success('操作成功');
+    message.success(t('common.success'));
     setTarget(null);
     setVersion((value) => value + 1);
   };
@@ -156,37 +159,44 @@ function ReceivableTab() {
   }, [target, settleForm]);
 
   const columns: TableProps<Receivable>['columns'] = [
-    { title: '应收单号', dataIndex: 'docNo', key: 'docNo', width: 160 },
-    { title: '客户', dataIndex: 'customerName', key: 'customerName' },
-    { title: '单据日期', dataIndex: 'docDate', key: 'docDate', width: 110 },
-    { title: '到期日', dataIndex: 'dueDate', key: 'dueDate', width: 110 },
-    { title: '应收金额', dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    { title: t('fin.ar.docNo'), dataIndex: 'docNo', key: 'docNo', width: 160 },
+    { title: t('fin.customer'), dataIndex: 'customerName', key: 'customerName' },
+    { title: t('fin.docDate'), dataIndex: 'docDate', key: 'docDate', width: 110 },
+    { title: t('fin.dueDate'), dataIndex: 'dueDate', key: 'dueDate', width: 110 },
+    { title: t('fin.ar.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
     {
-      title: '已核销',
+      title: t('fin.settledAmount'),
       dataIndex: 'settledAmount',
       key: 'settledAmount',
       width: 120,
       render: money,
     },
-    { title: '坏账', dataIndex: 'badDebtAmount', key: 'badDebtAmount', width: 110, render: money },
     {
-      title: '未结余额',
+      title: t('fin.badDebt'),
+      dataIndex: 'badDebtAmount',
+      key: 'badDebtAmount',
+      width: 110,
+      render: money,
+    },
+    {
+      title: t('fin.remainingAmount'),
       dataIndex: 'remainingAmount',
       key: 'remainingAmount',
       width: 120,
       render: money,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 110,
-      render: (value) => (
-        <Tag color={ledgerColor(String(value))}>{STATUS_LABEL[String(value)] ?? value}</Tag>
-      ),
+      render: (value) => {
+        const key = STATUS_LABEL[String(value)];
+        return <Tag color={ledgerColor(String(value))}>{key ? t(key) : String(value)}</Tag>;
+      },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 170,
       render: (_, record) => (
@@ -195,7 +205,7 @@ function ReceivableTab() {
           record.status !== 'WRITTEN_OFF' &&
           hasPermission('sys:erp:receivable:settle') ? (
             <Button type="link" size="small" onClick={() => setTarget({ kind: 'AR', record })}>
-              核销
+              {t('fin.settle')}
             </Button>
           ) : null}
           {record.status !== 'SETTLED' &&
@@ -207,7 +217,7 @@ function ReceivableTab() {
               danger
               onClick={() => setTarget({ kind: 'BAD', record })}
             >
-              坏账
+              {t('fin.badDebt')}
             </Button>
           ) : null}
         </Space>
@@ -220,20 +230,20 @@ function ReceivableTab() {
       <Space>
         <Input.Search
           allowClear
-          placeholder="单号 / 客户"
+          placeholder={t('fin.ar.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         {hasPermission('sys:erp:receivable:add') ? (
           <Button type="primary" onClick={openCreate}>
-            新增应收单
+            {t('fin.ar.create')}
           </Button>
         ) : null}
       </Space>
       <Table<Receivable> rowKey="id" loading={loading} columns={columns} dataSource={data} />
       <Modal
         open={createOpen}
-        title="新增应收单"
+        title={t('fin.ar.create')}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
         destroyOnHidden
@@ -241,8 +251,8 @@ function ReceivableTab() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="customerId"
-            label="客户"
-            rules={[{ required: true, message: '请选择客户' }]}
+            label={t('fin.customer')}
+            rules={[{ required: true, message: t('fin.pleaseSelectCustomer') }]}
           >
             <Select
               showSearch
@@ -254,50 +264,54 @@ function ReceivableTab() {
             />
           </Form.Item>
           <Space size="large">
-            <Form.Item name="docDate" label="单据日期" rules={[{ required: true }]}>
+            <Form.Item name="docDate" label={t('fin.docDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
-            <Form.Item name="dueDate" label="到期日" rules={[{ required: true }]}>
+            <Form.Item name="dueDate" label={t('fin.dueDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
           </Space>
           <Form.Item
             name="amount"
-            label="应收金额"
-            rules={[{ required: true, message: '请输入金额' }]}
+            label={t('fin.ar.amount')}
+            rules={[{ required: true, message: t('fin.pleaseEnterAmount') }]}
           >
             <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={target !== null}
-        title={target?.kind === 'BAD' ? '坏账计提' : '应收核销'}
+        title={target?.kind === 'BAD' ? t('fin.settleTitleBad') : t('fin.settleTitleAr')}
         onOk={handleSettle}
         onCancel={() => setTarget(null)}
         destroyOnHidden
       >
         <Form form={settleForm} layout="vertical">
-          <Form.Item name="amount" label="金额" rules={[{ required: true, message: '请输入金额' }]}>
+          <Form.Item
+            name="amount"
+            label={t('common.amount')}
+            rules={[{ required: true, message: t('fin.pleaseEnterAmount') }]}
+          >
             <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="settleType" label="方式">
+          <Form.Item name="settleType" label={t('fin.method')}>
             <Select
               disabled={target?.kind === 'BAD'}
               options={[
-                { value: 'BANK', label: '银行' },
-                { value: 'CASH', label: '现金' },
-                { value: 'OFFSET', label: '冲抵' },
+                { value: 'BANK', label: t('fin.settleType.BANK') },
+                { value: 'CASH', label: t('fin.settleType.CASH') },
+                { value: 'OFFSET', label: t('fin.settleType.OFFSET') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="referenceNo" label="流水号">
+          <Form.Item name="referenceNo" label={t('fin.referenceNo')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -308,6 +322,7 @@ function ReceivableTab() {
 
 /** 应付页签 */
 function PayableTab() {
+  const { t } = useI18n();
   const [data, setData] = useState<Payable[]>([]);
   const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState(0);
@@ -351,7 +366,7 @@ function PayableTab() {
       amount: values.amount,
       remark: values.remark,
     });
-    message.success('应付单已创建');
+    message.success(t('fin.ap.created'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
@@ -361,7 +376,7 @@ function PayableTab() {
     const values = await settleForm.validateFields().catch(() => null);
     if (!values) return;
     await settlePayable(target.id, values);
-    message.success('付款核销成功');
+    message.success(t('fin.ap.settled'));
     setTarget(null);
     setVersion((value) => value + 1);
   };
@@ -374,42 +389,43 @@ function PayableTab() {
   }, [target, settleForm]);
 
   const columns: TableProps<Payable>['columns'] = [
-    { title: '应付单号', dataIndex: 'docNo', key: 'docNo', width: 160 },
-    { title: '供应商', dataIndex: 'supplierName', key: 'supplierName' },
-    { title: '单据日期', dataIndex: 'docDate', key: 'docDate', width: 110 },
-    { title: '到期日', dataIndex: 'dueDate', key: 'dueDate', width: 110 },
-    { title: '应付金额', dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    { title: t('fin.ap.docNo'), dataIndex: 'docNo', key: 'docNo', width: 160 },
+    { title: t('fin.supplier'), dataIndex: 'supplierName', key: 'supplierName' },
+    { title: t('fin.docDate'), dataIndex: 'docDate', key: 'docDate', width: 110 },
+    { title: t('fin.dueDate'), dataIndex: 'dueDate', key: 'dueDate', width: 110 },
+    { title: t('fin.ap.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
     {
-      title: '已核销',
+      title: t('fin.settledAmount'),
       dataIndex: 'settledAmount',
       key: 'settledAmount',
       width: 120,
       render: money,
     },
     {
-      title: '未结余额',
+      title: t('fin.remainingAmount'),
       dataIndex: 'remainingAmount',
       key: 'remainingAmount',
       width: 120,
       render: money,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 110,
-      render: (value) => (
-        <Tag color={ledgerColor(String(value))}>{STATUS_LABEL[String(value)] ?? value}</Tag>
-      ),
+      render: (value) => {
+        const key = STATUS_LABEL[String(value)];
+        return <Tag color={ledgerColor(String(value))}>{key ? t(key) : String(value)}</Tag>;
+      },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 110,
       render: (_, record) =>
         record.status !== 'SETTLED' && hasPermission('sys:erp:payable:settle') ? (
           <Button type="link" size="small" onClick={() => setTarget(record)}>
-            付款核销
+            {t('fin.ap.settle')}
           </Button>
         ) : null,
     },
@@ -420,20 +436,20 @@ function PayableTab() {
       <Space>
         <Input.Search
           allowClear
-          placeholder="单号 / 供应商"
+          placeholder={t('fin.ap.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         {hasPermission('sys:erp:payable:add') ? (
           <Button type="primary" onClick={openCreate}>
-            新增应付单
+            {t('fin.ap.create')}
           </Button>
         ) : null}
       </Space>
       <Table<Payable> rowKey="id" loading={loading} columns={columns} dataSource={data} />
       <Modal
         open={createOpen}
-        title="新增应付单"
+        title={t('fin.ap.create')}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
         destroyOnHidden
@@ -441,8 +457,8 @@ function PayableTab() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="supplierId"
-            label="供应商"
-            rules={[{ required: true, message: '请选择供应商' }]}
+            label={t('fin.supplier')}
+            rules={[{ required: true, message: t('fin.pleaseSelectSupplier') }]}
           >
             <Select
               showSearch
@@ -454,28 +470,28 @@ function PayableTab() {
             />
           </Form.Item>
           <Space size="large">
-            <Form.Item name="docDate" label="单据日期" rules={[{ required: true }]}>
+            <Form.Item name="docDate" label={t('fin.docDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
-            <Form.Item name="dueDate" label="到期日" rules={[{ required: true }]}>
+            <Form.Item name="dueDate" label={t('fin.dueDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
           </Space>
           <Form.Item
             name="amount"
-            label="应付金额"
-            rules={[{ required: true, message: '请输入金额' }]}
+            label={t('fin.ap.amount')}
+            rules={[{ required: true, message: t('fin.pleaseEnterAmount') }]}
           >
             <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={target !== null}
-        title="应付付款核销"
+        title={t('fin.ap.settleTitle')}
         onOk={handleSettle}
         onCancel={() => setTarget(null)}
         destroyOnHidden
@@ -483,24 +499,24 @@ function PayableTab() {
         <Form form={settleForm} layout="vertical">
           <Form.Item
             name="amount"
-            label="付款金额"
-            rules={[{ required: true, message: '请输入金额' }]}
+            label={t('fin.paymentAmount')}
+            rules={[{ required: true, message: t('fin.pleaseEnterAmount') }]}
           >
             <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="settleType" label="方式">
+          <Form.Item name="settleType" label={t('fin.method')}>
             <Select
               options={[
-                { value: 'BANK', label: '银行' },
-                { value: 'CASH', label: '现金' },
-                { value: 'OFFSET', label: '冲抵' },
+                { value: 'BANK', label: t('fin.settleType.BANK') },
+                { value: 'CASH', label: t('fin.settleType.CASH') },
+                { value: 'OFFSET', label: t('fin.settleType.OFFSET') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="referenceNo" label="流水号">
+          <Form.Item name="referenceNo" label={t('fin.referenceNo')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -511,6 +527,7 @@ function PayableTab() {
 
 /** 账龄页签 */
 function AgingTab() {
+  const { t } = useI18n();
   const [dimension, setDimension] = useState<'AR' | 'AP'>('AR');
   const [data, setData] = useState<AgingRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -529,26 +546,44 @@ function AgingTab() {
   }, [load]);
 
   const columns: TableProps<AgingRow>['columns'] = [
-    { title: '往来单位', dataIndex: 'partyName', key: 'partyName' },
-    { title: '未结余额', dataIndex: 'total', key: 'total', width: 120, render: money },
-    { title: '未到期', dataIndex: 'notDue', key: 'notDue', width: 110, render: money },
-    { title: '1–30 天', dataIndex: 'overdue1To30', key: 'overdue1To30', width: 110, render: money },
+    { title: t('fin.partyName'), dataIndex: 'partyName', key: 'partyName' },
     {
-      title: '31–60 天',
+      title: t('fin.remainingAmount'),
+      dataIndex: 'total',
+      key: 'total',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('fin.aging.notDue'),
+      dataIndex: 'notDue',
+      key: 'notDue',
+      width: 110,
+      render: money,
+    },
+    {
+      title: t('fin.aging.days1To30'),
+      dataIndex: 'overdue1To30',
+      key: 'overdue1To30',
+      width: 110,
+      render: money,
+    },
+    {
+      title: t('fin.aging.days31To60'),
       dataIndex: 'overdue31To60',
       key: 'overdue31To60',
       width: 110,
       render: money,
     },
     {
-      title: '61–90 天',
+      title: t('fin.aging.days61To90'),
       dataIndex: 'overdue61To90',
       key: 'overdue61To90',
       width: 110,
       render: money,
     },
     {
-      title: '90 天以上',
+      title: t('fin.aging.over90'),
       dataIndex: 'overdueOver90',
       key: 'overdueOver90',
       width: 120,
@@ -563,8 +598,8 @@ function AgingTab() {
         style={{ width: 160 }}
         onChange={(value) => setDimension(value)}
         options={[
-          { value: 'AR', label: '应收账龄' },
-          { value: 'AP', label: '应付账龄' },
+          { value: 'AR', label: t('fin.aging.ar') },
+          { value: 'AP', label: t('fin.aging.ap') },
         ]}
       />
       <Table<AgingRow> rowKey="partyId" loading={loading} columns={columns} dataSource={data} />
@@ -574,10 +609,11 @@ function AgingTab() {
 
 /** 应收应付页 */
 export default function ArApPage() {
+  const { t } = useI18n();
   const items: TabsProps['items'] = [
-    { key: 'receivable', label: '应收台账', children: <ReceivableTab /> },
-    { key: 'payable', label: '应付台账', children: <PayableTab /> },
-    { key: 'aging', label: '账龄分析', children: <AgingTab /> },
+    { key: 'receivable', label: t('fin.ar.tab'), children: <ReceivableTab /> },
+    { key: 'payable', label: t('fin.ap.tab'), children: <PayableTab /> },
+    { key: 'aging', label: t('fin.aging.tab'), children: <AgingTab /> },
   ];
 
   return <Tabs items={items} />;

@@ -45,8 +45,20 @@ import {
   type QualityCostView,
 } from '../api/qc';
 import { listErpItems, type ErpItem } from '../api/erp';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
 import { money, quantity } from '../utils/scm';
+
+/** 枚举表取文案：未登记的枚举原样返回，便于新枚举灰显而不是报错 */
+function labelFor(
+  table: Record<string, MessageKey>,
+  value: string | undefined,
+  translate: (key: MessageKey) => string,
+): string {
+  const key = value ? table[value] : undefined;
+  return key ? translate(key) : value || '-';
+}
 
 /** 检验单新建表单值 */
 interface InspectionFormValues {
@@ -99,6 +111,7 @@ function InspectionCreateModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<InspectionFormValues>();
   const [items, setItems] = useState<ErpItem[]>([]);
   const [tools, setTools] = useState<MeasuringToolView[]>([]);
@@ -110,11 +123,14 @@ function InspectionCreateModal({
       inspectionType: 'IQC',
       sourceType: 'PURCHASE_RECEIPT',
       inspectDate: dayjs(),
-      items: [{ itemName: '外观检验' }, { itemName: '尺寸检验' }],
+      items: [
+        { itemName: t('qc.inspection.defaultItemVisual') },
+        { itemName: t('qc.inspection.defaultItemDimension') },
+      ],
     });
     void listErpItems().then(setItems);
     void pageTools({ size: 200, status: 'ACTIVE' }).then((page) => setTools(page.records));
-  }, [open, form]);
+  }, [open, form, t]);
 
   const handleOk = async () => {
     const values = await form.validateFields().catch(() => null);
@@ -136,14 +152,14 @@ function InspectionCreateModal({
         standardValue: item.standardValue,
       })),
     });
-    message.success('检验单已创建');
+    message.success(t('qc.inspection.created'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title="新建质量检验单"
+      title={t('qc.inspection.createTitle')}
       width={820}
       onOk={handleOk}
       onCancel={onCancel}
@@ -151,41 +167,45 @@ function InspectionCreateModal({
     >
       <Form form={form} layout="vertical">
         <Space size="middle" wrap>
-          <Form.Item name="inspectionType" label="检验类型" rules={[{ required: true }]}>
+          <Form.Item
+            name="inspectionType"
+            label={t('qc.inspection.inspectionType')}
+            rules={[{ required: true }]}
+          >
             <Select
               style={{ width: 160 }}
               options={Object.entries(INSPECTION_TYPE_LABEL).map(([value, label]) => ({
                 value,
-                label,
+                label: t(label),
               }))}
             />
           </Form.Item>
-          <Form.Item name="sourceType" label="来源类型">
+          <Form.Item name="sourceType" label={t('qc.common.sourceType')}>
             <Select
               style={{ width: 160 }}
               options={[
-                { value: 'PURCHASE_RECEIPT', label: '采购收货' },
-                { value: 'PRODUCTION_ORDER', label: '生产订单' },
-                { value: 'MANUAL', label: '手工建单' },
+                { value: 'PURCHASE_RECEIPT', label: t(QC_SOURCE_LABEL.PURCHASE_RECEIPT) },
+                { value: 'PRODUCTION_ORDER', label: t(QC_SOURCE_LABEL.PRODUCTION_ORDER) },
+                { value: 'MANUAL', label: t(QC_SOURCE_LABEL.MANUAL) },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="sourceNo"
-            label="来源单据号"
-            rules={[{ required: true, message: '请输入来源单据号' }]}
+            label={t('qc.common.sourceNo')}
+            rules={[{ required: true, message: t('qc.common.sourceNoRequired') }]}
           >
             <Input maxLength={64} style={{ width: 200 }} />
           </Form.Item>
           <Form.Item
             name="itemCode"
-            label="送检物料"
-            rules={[{ required: true, message: '请选择送检物料' }]}
+            label={t('qc.inspection.item')}
+            rules={[{ required: true, message: t('qc.inspection.itemRequired') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="选择物料"
+              placeholder={t('qc.inspection.itemPlaceholder')}
               style={{ width: 220 }}
               options={items.map((item) => ({
                 value: item.code,
@@ -193,33 +213,33 @@ function InspectionCreateModal({
               }))}
             />
           </Form.Item>
-          <Form.Item name="lotNo" label="批次号">
+          <Form.Item name="lotNo" label={t('qc.common.lotNo')}>
             <Input maxLength={64} style={{ width: 160 }} />
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="送检数量"
-            rules={[{ required: true, message: '请输入送检数量' }]}
+            label={t('qc.inspection.quantity')}
+            rules={[{ required: true, message: t('qc.inspection.quantityRequired') }]}
           >
             <InputNumber min={0} precision={4} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="supplierCode" label="供应商编码">
+          <Form.Item name="supplierCode" label={t('qc.inspection.supplierCode')}>
             <Input maxLength={64} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="inspector" label="检验员">
+          <Form.Item name="inspector" label={t('qc.inspection.inspector')}>
             <Input maxLength={64} style={{ width: 140 }} />
           </Form.Item>
           <Form.Item
             name="inspectDate"
-            label="检验日期"
-            rules={[{ required: true, message: '请选择检验日期' }]}
+            label={t('qc.inspection.inspectDate')}
+            rules={[{ required: true, message: t('qc.inspection.inspectDateRequired') }]}
           >
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
-          <Form.Item name="toolNo" label="量具">
+          <Form.Item name="toolNo" label={t('qc.tool.toolLabel')}>
             <Select
               allowClear
-              placeholder="选择量具"
+              placeholder={t('qc.tool.selectTool')}
               style={{ width: 200 }}
               options={tools.map((tool) => ({
                 value: tool.toolNo,
@@ -228,7 +248,7 @@ function InspectionCreateModal({
             />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
         <Form.List name="items">
@@ -238,24 +258,32 @@ function InspectionCreateModal({
                 <Space key={field.key} align="baseline" wrap>
                   <Form.Item
                     name={[field.name, 'itemName']}
-                    label={field.name === 0 ? '检验项' : ''}
-                    rules={[{ required: true, message: '请输入检验项名称' }]}
+                    label={field.name === 0 ? t('qc.inspection.itemName') : ''}
+                    rules={[{ required: true, message: t('qc.inspection.itemNameRequired') }]}
                   >
-                    <Input placeholder="检验项名称" maxLength={64} style={{ width: 220 }} />
+                    <Input
+                      placeholder={t('qc.inspection.itemNamePlaceholder')}
+                      maxLength={64}
+                      style={{ width: 220 }}
+                    />
                   </Form.Item>
                   <Form.Item
                     name={[field.name, 'standardValue']}
-                    label={field.name === 0 ? '标准值' : ''}
+                    label={field.name === 0 ? t('qc.inspection.standardValue') : ''}
                   >
-                    <Input placeholder="标准值/规格" maxLength={64} style={{ width: 220 }} />
+                    <Input
+                      placeholder={t('qc.inspection.standardValuePlaceholder')}
+                      maxLength={64}
+                      style={{ width: 220 }}
+                    />
                   </Form.Item>
                   <Button type="link" size="small" onClick={() => remove(field.name)}>
-                    删除
+                    {t('common.delete')}
                   </Button>
                 </Space>
               ))}
               <Button type="dashed" block onClick={() => add({ itemName: '' })}>
-                新增检验项
+                {t('qc.inspection.addItem')}
               </Button>
             </Space>
           )}
@@ -277,6 +305,7 @@ function RecordModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [lines, setLines] = useState<InspectionRecordLine[]>([]);
 
   useEffect(() => {
@@ -301,31 +330,31 @@ function RecordModal({
     if (!inspection) return;
     const filled = lines.filter((line) => line.result);
     if (filled.length !== lines.length) {
-      message.warning('请为每个检验项录入结论');
+      message.warning(t('qc.inspection.recordIncomplete'));
       return;
     }
     await recordInspection(inspection.id, { lines: filled });
-    message.success('检验项已录入');
+    message.success(t('qc.inspection.recordSaved'));
     onSaved();
   };
 
   const columns: TableProps<InspectionRecordLine>['columns'] = [
-    { title: '行号', dataIndex: 'lineNo', key: 'lineNo', width: 70 },
+    { title: t('qc.common.lineNo'), dataIndex: 'lineNo', key: 'lineNo', width: 70 },
     {
-      title: '检验项',
+      title: t('qc.inspection.itemName'),
       key: 'itemName',
       render: (_, record) =>
         (inspection?.items ?? []).find((item) => item.lineNo === record.lineNo)?.itemName ?? '-',
     },
     {
-      title: '标准值',
+      title: t('qc.inspection.standardValue'),
       key: 'standardValue',
       render: (_, record) =>
         (inspection?.items ?? []).find((item) => item.lineNo === record.lineNo)?.standardValue ??
         '-',
     },
     {
-      title: '实测值',
+      title: t('qc.inspection.actualValue'),
       key: 'actualValue',
       width: 200,
       render: (_, record) => (
@@ -337,21 +366,24 @@ function RecordModal({
       ),
     },
     {
-      title: '结论',
+      title: t('qc.inspection.result'),
       key: 'result',
       width: 150,
       render: (_, record) => (
         <Select
           value={record.result || undefined}
-          placeholder="选择结论"
+          placeholder={t('qc.inspection.resultPlaceholder')}
           style={{ width: 120 }}
-          options={Object.entries(QC_RESULT_LABEL).map(([value, label]) => ({ value, label }))}
+          options={Object.entries(QC_RESULT_LABEL).map(([value, key]) => ({
+            value,
+            label: t(key),
+          }))}
           onChange={(value) => update(record.lineNo, { result: value })}
         />
       ),
     },
     {
-      title: '备注',
+      title: t('common.remark'),
       key: 'remark',
       width: 180,
       render: (_, record) => (
@@ -367,7 +399,11 @@ function RecordModal({
   return (
     <Modal
       open={open}
-      title={inspection ? `录入检验项 ${inspection.orderNo}` : '录入检验项'}
+      title={
+        inspection
+          ? t('qc.inspection.recordTitleNo', { no: inspection.orderNo })
+          : t('qc.inspection.recordTitle')
+      }
       width={900}
       onOk={handleOk}
       onCancel={onCancel}
@@ -394,6 +430,7 @@ function NcrCreateModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<NcrFormValues>();
 
   useEffect(() => {
@@ -414,14 +451,14 @@ function NcrCreateModal({
       defectDesc: values.defectDesc,
       remark: values.remark,
     });
-    message.success('不合格品单已登记');
+    message.success(t('qc.ncr.created'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title="登记不合格品单"
+      title={t('qc.ncr.createTitle')}
       width={640}
       onOk={handleOk}
       onCancel={onCancel}
@@ -429,45 +466,45 @@ function NcrCreateModal({
     >
       <Form form={form} layout="vertical">
         <Space size="middle" wrap>
-          <Form.Item name="sourceType" label="来源类型">
+          <Form.Item name="sourceType" label={t('qc.common.sourceType')}>
             <Select
               style={{ width: 150 }}
               options={[
-                { value: 'MANUAL', label: '手工建单' },
-                { value: 'PURCHASE_RECEIPT', label: '采购收货' },
-                { value: 'PRODUCTION_ORDER', label: '生产订单' },
+                { value: 'MANUAL', label: t(QC_SOURCE_LABEL.MANUAL) },
+                { value: 'PURCHASE_RECEIPT', label: t(QC_SOURCE_LABEL.PURCHASE_RECEIPT) },
+                { value: 'PRODUCTION_ORDER', label: t(QC_SOURCE_LABEL.PRODUCTION_ORDER) },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="sourceNo"
-            label="来源单据号"
-            rules={[{ required: true, message: '请输入来源单据号' }]}
+            label={t('qc.common.sourceNo')}
+            rules={[{ required: true, message: t('qc.common.sourceNoRequired') }]}
           >
             <Input maxLength={64} style={{ width: 200 }} />
           </Form.Item>
           <Form.Item
             name="itemName"
-            label="物料名称"
-            rules={[{ required: true, message: '请输入物料名称' }]}
+            label={t('qc.ncr.itemName')}
+            rules={[{ required: true, message: t('qc.ncr.itemNameRequired') }]}
           >
             <Input maxLength={128} style={{ width: 220 }} />
           </Form.Item>
-          <Form.Item name="lotNo" label="批次号">
+          <Form.Item name="lotNo" label={t('qc.common.lotNo')}>
             <Input maxLength={64} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="quantity" label="不合格数量">
+          <Form.Item name="quantity" label={t('qc.ncr.ncrQuantity')}>
             <InputNumber min={0} precision={4} style={{ width: 140 }} />
           </Form.Item>
         </Space>
         <Form.Item
           name="defectDesc"
-          label="缺陷描述"
-          rules={[{ required: true, message: '请输入缺陷描述' }]}
+          label={t('qc.ncr.defectDesc')}
+          rules={[{ required: true, message: t('qc.ncr.defectDescRequired') }]}
         >
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -487,6 +524,7 @@ function DisposeModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<DisposeFormValues>();
 
   useEffect(() => {
@@ -505,14 +543,14 @@ function DisposeModal({
       costAmount: Number(values.costAmount ?? 0),
       remark: values.remark,
     });
-    message.success('不合格品已处置');
+    message.success(t('qc.ncr.disposed'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title={ncr ? `处置不合格品 ${ncr.ncrNo}` : '处置不合格品'}
+      title={ncr ? t('qc.ncr.disposeTitleNo', { no: ncr.ncrNo }) : t('qc.ncr.disposeTitle')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnHidden
@@ -520,24 +558,27 @@ function DisposeModal({
       <Form form={form} layout="vertical">
         <Form.Item
           name="disposition"
-          label="处置方式"
-          rules={[{ required: true, message: '请选择处置方式' }]}
+          label={t('qc.ncr.disposition')}
+          rules={[{ required: true, message: t('qc.ncr.dispositionRequired') }]}
         >
           <Select
-            options={Object.entries(DISPOSITION_LABEL).map(([value, label]) => ({ value, label }))}
+            options={Object.entries(DISPOSITION_LABEL).map(([value, key]) => ({
+              value,
+              label: t(key),
+            }))}
           />
         </Form.Item>
         <Form.Item
           name="disposeDate"
-          label="处置日期"
-          rules={[{ required: true, message: '请选择处置日期' }]}
+          label={t('qc.ncr.disposeDate')}
+          rules={[{ required: true, message: t('qc.ncr.disposeDateRequired') }]}
         >
           <DatePicker format="YYYY-MM-DD" />
         </Form.Item>
-        <Form.Item name="costAmount" label="质量成本金额">
+        <Form.Item name="costAmount" label={t('qc.ncr.costAmount')}>
           <InputNumber min={0} precision={2} style={{ width: 180 }} />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -557,6 +598,7 @@ function CloseModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<CloseFormValues>();
 
   useEffect(() => {
@@ -573,14 +615,14 @@ function CloseModal({
       closeDate: values.closeDate.format('YYYY-MM-DD'),
       remark: values.remark,
     });
-    message.success('不合格品单已关闭');
+    message.success(t('qc.ncr.closed'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title={ncr ? `关闭不合格品单 ${ncr.ncrNo}` : '关闭不合格品单'}
+      title={ncr ? t('qc.ncr.closeTitleNo', { no: ncr.ncrNo }) : t('qc.ncr.closeTitle')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnHidden
@@ -588,12 +630,12 @@ function CloseModal({
       <Form form={form} layout="vertical">
         <Form.Item
           name="closeDate"
-          label="关闭日期"
-          rules={[{ required: true, message: '请选择关闭日期' }]}
+          label={t('qc.ncr.closeDate')}
+          rules={[{ required: true, message: t('qc.ncr.closeDateRequired') }]}
         >
           <DatePicker format="YYYY-MM-DD" />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -603,6 +645,7 @@ function CloseModal({
 
 /** 检验单页签 */
 function InspectionTab({ notify }: { notify: () => void }) {
+  const { t } = useI18n();
   const [data, setData] = useState<InspectionView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -633,7 +676,9 @@ function InspectionTab({ notify }: { notify: () => void }) {
   const handleJudge = async (record: InspectionView) => {
     const judged = await judgeInspection(record.id);
     message.success(
-      judged.status === 'PASSED' ? '检验判定：合格' : '检验判定：不合格，已自动生成不合格品单',
+      judged.status === 'PASSED'
+        ? t('qc.inspection.judgePassed')
+        : t('qc.inspection.judgeFailed'),
     );
     setVersion((value) => value + 1);
     if (detail?.id === record.id) {
@@ -643,60 +688,67 @@ function InspectionTab({ notify }: { notify: () => void }) {
   };
 
   const columns: TableProps<InspectionView>['columns'] = [
-    { title: '检验单号', dataIndex: 'orderNo', key: 'orderNo', width: 170 },
+    { title: t('qc.inspection.orderNo'), dataIndex: 'orderNo', key: 'orderNo', width: 170 },
     {
-      title: '检验类型',
+      title: t('qc.inspection.inspectionType'),
       dataIndex: 'inspectionType',
       key: 'inspectionType',
       width: 110,
-      render: (value) => <Tag color="blue">{INSPECTION_TYPE_LABEL[String(value)] ?? value}</Tag>,
+      render: (value) => (
+        <Tag color="blue">{labelFor(INSPECTION_TYPE_LABEL, String(value), t)}</Tag>
+      ),
     },
-    { title: '来源单据', dataIndex: 'sourceNo', key: 'sourceNo' },
-    { title: '物料', dataIndex: 'itemCode', key: 'itemCode', width: 160 },
-    { title: '批次号', dataIndex: 'lotNo', key: 'lotNo', width: 130 },
+    { title: t('qc.common.sourceDoc'), dataIndex: 'sourceNo', key: 'sourceNo' },
+    { title: t('qc.common.item'), dataIndex: 'itemCode', key: 'itemCode', width: 160 },
+    { title: t('qc.common.lotNo'), dataIndex: 'lotNo', key: 'lotNo', width: 130 },
     {
-      title: '送检数量',
+      title: t('qc.inspection.quantity'),
       dataIndex: 'quantity',
       key: 'quantity',
       width: 110,
       render: quantity,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
         <Tag color={qcStatusColor(String(value))}>
-          {INSPECTION_STATUS_LABEL[String(value)] ?? value}
+          {labelFor(INSPECTION_STATUS_LABEL, String(value), t)}
         </Tag>
       ),
     },
-    { title: '检验员', dataIndex: 'inspector', key: 'inspector', width: 100 },
-    { title: '检验日期', dataIndex: 'inspectDate', key: 'inspectDate', width: 120 },
+    { title: t('qc.inspection.inspector'), dataIndex: 'inspector', key: 'inspector', width: 100 },
     {
-      title: '操作',
+      title: t('qc.inspection.inspectDate'),
+      dataIndex: 'inspectDate',
+      key: 'inspectDate',
+      width: 120,
+    },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 190,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => void refreshDetail(record.id)}>
-            查看
+            {t('common.view')}
           </Button>
           {['DRAFT', 'INSPECTING'].includes(record.status) &&
           hasPermission('sys:erp:qc:inspection:record') ? (
             <Button type="link" size="small" onClick={() => setRecording(record)}>
-              录入
+              {t('qc.inspection.recordAction')}
             </Button>
           ) : null}
           {['DRAFT', 'INSPECTING'].includes(record.status) &&
           hasPermission('sys:erp:qc:inspection:judge') ? (
             <Popconfirm
-              title="判定后不可修改，检验不合格将自动生成不合格品单，确认？"
+              title={t('qc.inspection.judgeConfirm')}
               onConfirm={() => void handleJudge(record)}
             >
               <Button type="link" size="small">
-                判定
+                {t('qc.inspection.judgeAction')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -710,12 +762,12 @@ function InspectionTab({ notify }: { notify: () => void }) {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="检验单号 / 来源单据 / 物料"
+          placeholder={t('qc.inspection.searchPlaceholder')}
           style={{ width: 260 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         {['DRAFT', 'INSPECTING', 'PASSED', 'FAILED'].map((value) => (
           <Button
@@ -723,12 +775,12 @@ function InspectionTab({ notify }: { notify: () => void }) {
             onClick={() => setStatus(value)}
             type={status === value ? 'primary' : 'default'}
           >
-            {INSPECTION_STATUS_LABEL[value] ?? value}
+            {t(INSPECTION_STATUS_LABEL[value])}
           </Button>
         ))}
         {hasPermission('sys:erp:qc:inspection:add') ? (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            新建检验单
+            {t('qc.inspection.createAction')}
           </Button>
         ) : null}
       </Space>
@@ -763,7 +815,11 @@ function InspectionTab({ notify }: { notify: () => void }) {
       />
       <Modal
         open={detail !== null}
-        title={detail ? `检验单 ${detail.orderNo}` : '检验单详情'}
+        title={
+          detail
+            ? t('qc.inspection.detailTitleNo', { no: detail.orderNo })
+            : t('qc.inspection.detailTitle')
+        }
         footer={null}
         width={1000}
         onCancel={() => setDetail(null)}
@@ -772,59 +828,69 @@ function InspectionTab({ notify }: { notify: () => void }) {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions size="small" column={3} bordered>
-              <Descriptions.Item label="检验类型">
-                {INSPECTION_TYPE_LABEL[detail.inspectionType] ?? detail.inspectionType}
+              <Descriptions.Item label={t('qc.inspection.inspectionType')}>
+                {labelFor(INSPECTION_TYPE_LABEL, detail.inspectionType, t)}
               </Descriptions.Item>
-              <Descriptions.Item label="来源">
-                {QC_SOURCE_LABEL[detail.sourceType ?? ''] ?? detail.sourceType ?? '-'}
+              <Descriptions.Item label={t('qc.common.source')}>
+                {labelFor(QC_SOURCE_LABEL, detail.sourceType, t)}
                 {` / ${detail.sourceNo}`}
               </Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={qcStatusColor(detail.status)}>
-                  {INSPECTION_STATUS_LABEL[detail.status] ?? detail.status}
+                  {labelFor(INSPECTION_STATUS_LABEL, detail.status, t)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="物料">
+              <Descriptions.Item label={t('qc.common.item')}>
                 {detail.itemCode}
                 {detail.itemName ? ` ${detail.itemName}` : ''}
               </Descriptions.Item>
-              <Descriptions.Item label="批次号">{detail.lotNo ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="送检/已检数量">
+              <Descriptions.Item label={t('qc.common.lotNo')}>
+                {detail.lotNo ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('qc.inspection.quantityRange')}>
                 {quantity(detail.quantity)} / {quantity(detail.inspectedQuantity)}
               </Descriptions.Item>
-              <Descriptions.Item label="量具">{detail.toolNo ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="检验员">{detail.inspector ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="检验日期">{detail.inspectDate}</Descriptions.Item>
-              <Descriptions.Item label="关联不合格品单">{detail.ncrId ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="备注" span={2}>
+              <Descriptions.Item label={t('qc.tool.toolLabel')}>
+                {detail.toolNo ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('qc.inspection.inspector')}>
+                {detail.inspector ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('qc.inspection.inspectDate')}>
+                {detail.inspectDate}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('qc.inspection.ncrRef')}>
+                {detail.ncrId ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.remark')} span={2}>
                 {detail.remark ?? '-'}
               </Descriptions.Item>
             </Descriptions>
             <Table
               rowKey="lineNo"
               size="small"
-              title={() => '检验项'}
+              title={() => t('qc.inspection.itemName')}
               pagination={false}
               dataSource={detail.items ?? []}
               columns={[
-                { title: '行号', dataIndex: 'lineNo', width: 70 },
-                { title: '检验项', dataIndex: 'itemName' },
-                { title: '标准值', dataIndex: 'standardValue' },
-                { title: '实测值', dataIndex: 'actualValue' },
+                { title: t('qc.common.lineNo'), dataIndex: 'lineNo', width: 70 },
+                { title: t('qc.inspection.itemName'), dataIndex: 'itemName' },
+                { title: t('qc.inspection.standardValue'), dataIndex: 'standardValue' },
+                { title: t('qc.inspection.actualValue'), dataIndex: 'actualValue' },
                 {
-                  title: '结论',
+                  title: t('qc.inspection.result'),
                   dataIndex: 'result',
                   width: 100,
                   render: (value: string | undefined) =>
                     value ? (
                       <Tag color={value === 'PASS' ? 'green' : 'red'}>
-                        {QC_RESULT_LABEL[value] ?? value}
+                        {labelFor(QC_RESULT_LABEL, value, t)}
                       </Tag>
                     ) : (
-                      '待录入'
+                      t('qc.inspection.pendingResult')
                     ),
                 },
-                { title: '备注', dataIndex: 'remark' },
+                { title: t('common.remark'), dataIndex: 'remark' },
               ]}
             />
           </Space>
@@ -836,6 +902,7 @@ function InspectionTab({ notify }: { notify: () => void }) {
 
 /** 不合格品页签 */
 function NcrTab({ ticket }: { ticket: number }) {
+  const { t } = useI18n();
   const [data, setData] = useState<NcrView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -860,56 +927,58 @@ function NcrTab({ ticket }: { ticket: number }) {
   }, [load, version, ticket]);
 
   const columns: TableProps<NcrView>['columns'] = [
-    { title: '不合格品单号', dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
+    { title: t('qc.ncr.no'), dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
     {
-      title: '来源',
+      title: t('qc.common.source'),
       dataIndex: 'sourceType',
       key: 'sourceType',
       width: 120,
-      render: (value) => QC_SOURCE_LABEL[String(value)] ?? value,
+      render: (value) => labelFor(QC_SOURCE_LABEL, String(value), t),
     },
-    { title: '来源单据', dataIndex: 'sourceNo', key: 'sourceNo' },
-    { title: '物料', dataIndex: 'itemName', key: 'itemName' },
-    { title: '批次号', dataIndex: 'lotNo', key: 'lotNo', width: 130 },
-    { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
-    { title: '缺陷描述', dataIndex: 'defectDesc', key: 'defectDesc' },
+    { title: t('qc.common.sourceDoc'), dataIndex: 'sourceNo', key: 'sourceNo' },
+    { title: t('qc.common.item'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('qc.common.lotNo'), dataIndex: 'lotNo', key: 'lotNo', width: 130 },
+    { title: t('qc.ncr.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
+    { title: t('qc.ncr.defectDesc'), dataIndex: 'defectDesc', key: 'defectDesc' },
     {
-      title: '处置方式',
+      title: t('qc.ncr.disposition'),
       dataIndex: 'disposition',
       key: 'disposition',
       width: 110,
-      render: (value) => (value ? (DISPOSITION_LABEL[String(value)] ?? value) : '-'),
+      render: (value) => labelFor(DISPOSITION_LABEL, value, t),
     },
     {
-      title: '质量成本',
+      title: t('qc.cost.title'),
       dataIndex: 'costAmount',
       key: 'costAmount',
       width: 110,
       render: money,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
-        <Tag color={qcStatusColor(String(value))}>{NCR_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={qcStatusColor(String(value))}>
+          {labelFor(NCR_STATUS_LABEL, String(value), t)}
+        </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 150,
       render: (_, record) => (
         <Space size="small">
           {record.status === 'OPEN' && hasPermission('sys:erp:qc:ncr:dispose') ? (
             <Button type="link" size="small" onClick={() => setDisposing(record)}>
-              处置
+              {t('qc.ncr.disposeAction')}
             </Button>
           ) : null}
           {record.status === 'DISPOSED' && hasPermission('sys:erp:qc:ncr:close') ? (
             <Button type="link" size="small" onClick={() => setClosing(record)}>
-              关闭
+              {t('qc.ncr.closeAction')}
             </Button>
           ) : null}
         </Space>
@@ -922,12 +991,12 @@ function NcrTab({ ticket }: { ticket: number }) {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="不合格品单号 / 来源单据 / 物料"
+          placeholder={t('qc.ncr.searchPlaceholder')}
           style={{ width: 280 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         {['OPEN', 'DISPOSED', 'CLOSED'].map((value) => (
           <Button
@@ -935,12 +1004,12 @@ function NcrTab({ ticket }: { ticket: number }) {
             onClick={() => setStatus(value)}
             type={status === value ? 'primary' : 'default'}
           >
-            {NCR_STATUS_LABEL[value] ?? value}
+            {t(NCR_STATUS_LABEL[value])}
           </Button>
         ))}
         {hasPermission('sys:erp:qc:ncr:dispose') ? (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            登记不合格品
+            {t('qc.ncr.createAction')}
           </Button>
         ) : null}
       </Space>
@@ -983,6 +1052,7 @@ function NcrTab({ ticket }: { ticket: number }) {
 
 /** 质量成本页签 */
 function CostTab({ ticket }: { ticket: number }) {
+  const { t } = useI18n();
   const [data, setData] = useState<QualityCostView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -1003,31 +1073,31 @@ function CostTab({ ticket }: { ticket: number }) {
   }, [load, ticket]);
 
   const columns: TableProps<QualityCostView>['columns'] = [
-    { title: '成本单号', dataIndex: 'costNo', key: 'costNo', width: 170 },
+    { title: t('qc.cost.no'), dataIndex: 'costNo', key: 'costNo', width: 170 },
     {
-      title: '来源类型',
+      title: t('qc.common.sourceType'),
       dataIndex: 'sourceType',
       key: 'sourceType',
       width: 130,
-      render: (value) => (value ? (QC_SOURCE_LABEL[String(value)] ?? value) : '-'),
+      render: (value) => labelFor(QC_SOURCE_LABEL, value, t),
     },
-    { title: '来源单据', dataIndex: 'sourceNo', key: 'sourceNo' },
+    { title: t('qc.common.sourceDoc'), dataIndex: 'sourceNo', key: 'sourceNo' },
     {
-      title: '成本类型',
+      title: t('qc.cost.type'),
       dataIndex: 'costType',
       key: 'costType',
       width: 120,
-      render: (value) => <Tag color="orange">{COST_TYPE_LABEL[String(value)] ?? value}</Tag>,
+      render: (value) => <Tag color="orange">{labelFor(COST_TYPE_LABEL, String(value), t)}</Tag>,
     },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'amount',
       key: 'amount',
       width: 130,
       render: money,
     },
-    { title: '成本日期', dataIndex: 'costDate', key: 'costDate', width: 120 },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('qc.cost.date'), dataIndex: 'costDate', key: 'costDate', width: 120 },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
   ];
 
   return (
@@ -1035,17 +1105,20 @@ function CostTab({ ticket }: { ticket: number }) {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="成本单号 / 来源单据"
+          placeholder={t('qc.cost.searchPlaceholder')}
           style={{ width: 260 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Select
           allowClear
-          placeholder="成本类型"
+          placeholder={t('qc.cost.type')}
           style={{ width: 160 }}
           value={costType}
           onChange={(value) => setCostType(value)}
-          options={Object.entries(COST_TYPE_LABEL).map(([value, label]) => ({ value, label }))}
+          options={Object.entries(COST_TYPE_LABEL).map(([value, key]) => ({
+            value,
+            label: t(key),
+          }))}
         />
       </Space>
       <Table<QualityCostView>
@@ -1061,6 +1134,7 @@ function CostTab({ ticket }: { ticket: number }) {
 
 /** 质量检验页 */
 export default function QcInspectionPage() {
+  const { t } = useI18n();
   const [tab, setTab] = useState('inspection');
   const [ticket, setTicket] = useState(0);
 
@@ -1071,7 +1145,7 @@ export default function QcInspectionPage() {
       items={[
         {
           key: 'inspection',
-          label: '检验单',
+          label: t('qc.inspection.tabTitle'),
           children: (
             <InspectionTab
               notify={() => {
@@ -1080,8 +1154,8 @@ export default function QcInspectionPage() {
             />
           ),
         },
-        { key: 'ncr', label: '不合格品', children: <NcrTab ticket={ticket} /> },
-        { key: 'cost', label: '质量成本', children: <CostTab ticket={ticket} /> },
+        { key: 'ncr', label: t('qc.ncr.tabTitle'), children: <NcrTab ticket={ticket} /> },
+        { key: 'cost', label: t('qc.cost.title'), children: <CostTab ticket={ticket} /> },
       ]}
     />
   );

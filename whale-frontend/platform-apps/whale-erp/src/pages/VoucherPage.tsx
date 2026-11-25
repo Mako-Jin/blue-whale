@@ -24,12 +24,14 @@ import {
   type VoucherLine,
 } from '../api/finance';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 凭证状态文案 */
-const STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  POSTED: '已记账',
-  REVERSED: '已红冲',
+/** 凭证状态文案键（渲染期 t() 现翻，不冻中文；草稿复用通用词典） */
+const STATUS_LABEL: Record<string, MessageKey> = {
+  DRAFT: 'dict.status.DRAFT',
+  POSTED: 'fin.voucher.status.POSTED',
+  REVERSED: 'fin.voucher.status.REVERSED',
 };
 
 /** 状态颜色 */
@@ -46,6 +48,7 @@ function today(): string {
 
 /** 凭证页 */
 export default function VoucherPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<Voucher[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -96,20 +99,20 @@ export default function VoucherPage() {
         creditAmount: line.creditAmount || undefined,
       })),
     });
-    message.success('凭证已保存为草稿');
+    message.success(t('fin.voucher.savedDraft'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
 
   const handlePost = async (id: number) => {
     await postVoucher(id);
-    message.success('记账成功');
+    message.success(t('fin.voucher.postSuccess'));
     setVersion((value) => value + 1);
   };
 
   const handleReverse = async (id: number) => {
     await reverseVoucher(id);
-    message.success('红冲成功');
+    message.success(t('fin.voucher.reverseSuccess'));
     setVersion((value) => value + 1);
   };
 
@@ -118,47 +121,48 @@ export default function VoucherPage() {
   };
 
   const columns: TableProps<Voucher>['columns'] = [
-    { title: '凭证号', dataIndex: 'voucherNo', key: 'voucherNo', width: 150 },
-    { title: '凭证日期', dataIndex: 'voucherDate', key: 'voucherDate', width: 110 },
-    { title: '期间', dataIndex: 'periodCode', key: 'periodCode', width: 90 },
+    { title: t('fin.voucher.no'), dataIndex: 'voucherNo', key: 'voucherNo', width: 150 },
+    { title: t('fin.voucher.date'), dataIndex: 'voucherDate', key: 'voucherDate', width: 110 },
+    { title: t('fin.voucher.period'), dataIndex: 'periodCode', key: 'periodCode', width: 90 },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'totalDebit',
       key: 'totalDebit',
       width: 130,
       render: (value) => Number(value ?? 0).toFixed(2),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
-      render: (value) => (
-        <Tag color={statusColor(String(value))}>{STATUS_LABEL[String(value)] ?? value}</Tag>
-      ),
+      render: (value) => {
+        const key = STATUS_LABEL[String(value)];
+        return <Tag color={statusColor(String(value))}>{key ? t(key) : String(value)}</Tag>;
+      },
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 220,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => handleDetail(record.id)}>
-            查看
+            {t('common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:voucher:post') ? (
             <Button type="link" size="small" onClick={() => handlePost(record.id)}>
-              记账
+              {t('fin.voucher.post')}
             </Button>
           ) : null}
           {record.status === 'POSTED' && hasPermission('sys:erp:voucher:reverse') ? (
             <Popconfirm
-              title="红冲后将生成反向凭证，确认继续？"
+              title={t('fin.voucher.reverseConfirm')}
               onConfirm={() => handleReverse(record.id)}
             >
               <Button type="link" size="small" danger>
-                红冲
+                {t('fin.voucher.reverse')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -168,19 +172,19 @@ export default function VoucherPage() {
   ];
 
   const lineColumns: TableProps<VoucherLine>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '科目', dataIndex: 'accountCode', key: 'accountCode', width: 110 },
-    { title: '科目名称', dataIndex: 'accountName', key: 'accountName' },
-    { title: '摘要', dataIndex: 'summary', key: 'summary' },
+    { title: t('fin.voucher.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('fin.voucher.accountCode'), dataIndex: 'accountCode', key: 'accountCode', width: 110 },
+    { title: t('fin.voucher.accountName'), dataIndex: 'accountName', key: 'accountName' },
+    { title: t('fin.voucher.summary'), dataIndex: 'summary', key: 'summary' },
     {
-      title: '借方',
+      title: t('fin.voucher.debit'),
       dataIndex: 'debitAmount',
       key: 'debitAmount',
       width: 120,
       render: (value) => (value ? Number(value).toFixed(2) : ''),
     },
     {
-      title: '贷方',
+      title: t('fin.voucher.credit'),
       dataIndex: 'creditAmount',
       key: 'creditAmount',
       width: 120,
@@ -193,41 +197,41 @@ export default function VoucherPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="凭证号 / 备注"
+          placeholder={t('fin.voucher.searchPlaceholder')}
           style={{ width: 220 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Input
           allowClear
-          placeholder="期间 yyyyMM"
+          placeholder={t('fin.voucher.periodPlaceholder')}
           style={{ width: 140 }}
           onChange={(event) => setPeriodCode(event.target.value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         <Button
           onClick={() => setStatus('DRAFT')}
           type={status === 'DRAFT' ? 'primary' : 'default'}
         >
-          草稿
+          {t('dict.status.DRAFT')}
         </Button>
         <Button
           onClick={() => setStatus('POSTED')}
           type={status === 'POSTED' ? 'primary' : 'default'}
         >
-          已记账
+          {t('fin.voucher.status.POSTED')}
         </Button>
         {hasPermission('sys:erp:voucher:add') ? (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            录入凭证
+            {t('fin.voucher.create')}
           </Button>
         ) : null}
       </Space>
       <Table<Voucher> rowKey="id" loading={loading} columns={columns} dataSource={data} />
       <Modal
         open={createOpen}
-        title="录入会计凭证"
+        title={t('fin.voucher.createTitle')}
         width={860}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
@@ -237,15 +241,15 @@ export default function VoucherPage() {
           <Space size="large">
             <Form.Item
               name="voucherDate"
-              label="凭证日期"
-              rules={[{ required: true, message: '请选择凭证日期' }]}
+              label={t('fin.voucher.date')}
+              rules={[{ required: true, message: t('fin.voucher.selectDate') }]}
             >
               <Input type="date" style={{ width: 180 }} />
             </Form.Item>
-            <Form.Item name="currency" label="币种">
+            <Form.Item name="currency" label={t('fin.voucher.currency')}>
               <Input style={{ width: 120 }} maxLength={8} />
             </Form.Item>
-            <Form.Item name="remark" label="备注">
+            <Form.Item name="remark" label={t('common.remark')}>
               <Input style={{ width: 320 }} maxLength={128} />
             </Form.Item>
           </Space>
@@ -256,16 +260,19 @@ export default function VoucherPage() {
                   <Space key={field.key} align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'accountCode']}
-                      rules={[{ required: true, message: '科目编码' }]}
+                      rules={[{ required: true, message: t('fin.voucher.accountCodeRequired') }]}
                     >
-                      <Input placeholder="科目编码" style={{ width: 120 }} />
+                      <Input
+                        placeholder={t('fin.voucher.accountCode')}
+                        style={{ width: 120 }}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'summary']}>
-                      <Input placeholder="摘要" style={{ width: 240 }} />
+                      <Input placeholder={t('fin.voucher.summary')} style={{ width: 240 }} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'debitAmount']}>
                       <InputNumber
-                        placeholder="借方"
+                        placeholder={t('fin.voucher.debit')}
                         min={0}
                         precision={2}
                         style={{ width: 130 }}
@@ -273,19 +280,19 @@ export default function VoucherPage() {
                     </Form.Item>
                     <Form.Item name={[field.name, 'creditAmount']}>
                       <InputNumber
-                        placeholder="贷方"
+                        placeholder={t('fin.voucher.credit')}
                         min={0}
                         precision={2}
                         style={{ width: 130 }}
                       />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Space>
                 ))}
                 <Button type="dashed" onClick={() => add()} block>
-                  增加分录
+                  {t('fin.voucher.addLine')}
                 </Button>
               </Space>
             )}
@@ -294,7 +301,7 @@ export default function VoucherPage() {
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? `凭证 ${detail.voucherNo}` : '凭证详情'}
+        title={detail ? t('fin.voucher.detailTitle', { no: detail.voucherNo }) : t('fin.voucher.detail')}
         footer={null}
         width={860}
         onCancel={() => setDetail(null)}
@@ -303,11 +310,25 @@ export default function VoucherPage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large">
-              <span>日期：{detail.voucherDate}</span>
-              <span>期间：{detail.periodCode}</span>
-              <span>状态：{STATUS_LABEL[detail.status] ?? detail.status}</span>
-              <span>借方合计：{Number(detail.totalDebit ?? 0).toFixed(2)}</span>
-              <span>贷方合计：{Number(detail.totalCredit ?? 0).toFixed(2)}</span>
+              <span>{t('fin.voucher.dateLine', { value: detail.voucherDate })}</span>
+              <span>{t('fin.voucher.periodLine', { value: detail.periodCode })}</span>
+              <span>
+                {t('fin.voucher.statusLine', {
+                  value: STATUS_LABEL[detail.status]
+                    ? t(STATUS_LABEL[detail.status])
+                    : detail.status,
+                })}
+              </span>
+              <span>
+                {t('fin.voucher.debitTotalLine', {
+                  value: Number(detail.totalDebit ?? 0).toFixed(2),
+                })}
+              </span>
+              <span>
+                {t('fin.voucher.creditTotalLine', {
+                  value: Number(detail.totalCredit ?? 0).toFixed(2),
+                })}
+              </span>
             </Space>
             <Table<VoucherLine>
               rowKey="lineNo"

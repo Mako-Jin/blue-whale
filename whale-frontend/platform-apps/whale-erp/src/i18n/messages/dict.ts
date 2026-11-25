@@ -1,0 +1,53 @@
+// ERP 通用枚举词条：供应链单据状态 + 各域共用的启用/停用等。
+// 域专属枚举（检验/人力/分析）放在各自域模块，避免一词多义（如 IN_PROGRESS）。
+
+import { defineMessages } from '@bluewhale/whale-common-i18n';
+
+export const dictMessages = defineMessages(
+  {
+    'dict.status.DRAFT': '草稿',
+    'dict.status.APPROVED': '已审核',
+    'dict.status.PARTIALLY_RECEIVED': '部分收货',
+    'dict.status.RECEIVED': '已收货',
+    'dict.status.PARTIALLY_SHIPPED': '部分发货',
+    'dict.status.SHIPPED': '已发货',
+    'dict.status.POSTED': '已过账',
+    'dict.status.PUBLISHED': '已发布',
+    'dict.status.RELEASED': '已下达',
+    'dict.status.IN_PROGRESS': '生产中',
+    'dict.status.COMPLETED': '已完工',
+    'dict.status.CLOSED': '已关闭',
+    'dict.status.CANCELLED': '已取消',
+    'dict.status.RUNNING': '运行中',
+    'dict.status.FAILED': '失败',
+    'dict.status.PLANNED': '计划中',
+    'dict.status.ENABLED': '启用',
+    'dict.status.DISABLED': '停用',
+    'dict.status.OPEN': '待处理',
+    'dict.status.ACTIVE': '在职',
+    'dict.status.LEFT': '离职',
+  },
+  {
+    'dict.status.DRAFT': 'Draft',
+    'dict.status.APPROVED': 'Approved',
+    'dict.status.PARTIALLY_RECEIVED': 'Partially received',
+    'dict.status.RECEIVED': 'Received',
+    'dict.status.PARTIALLY_SHIPPED': 'Partially shipped',
+    'dict.status.SHIPPED': 'Shipped',
+    'dict.status.POSTED': 'Posted',
+    'dict.status.PUBLISHED': 'Published',
+    'dict.status.RELEASED': 'Released',
+    'dict.status.IN_PROGRESS': 'In production',
+    'dict.status.COMPLETED': 'Completed',
+    'dict.status.CLOSED': 'Closed',
+    'dict.status.CANCELLED': 'Cancelled',
+    'dict.status.RUNNING': 'Running',
+    'dict.status.FAILED': 'Failed',
+    'dict.status.PLANNED': 'Planned',
+    'dict.status.ENABLED': 'Enabled',
+    'dict.status.DISABLED': 'Disabled',
+    'dict.status.OPEN': 'Open',
+    'dict.status.ACTIVE': 'Active',
+    'dict.status.LEFT': 'Resigned',
+  },
+);

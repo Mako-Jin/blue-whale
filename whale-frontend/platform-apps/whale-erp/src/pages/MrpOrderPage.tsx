@@ -8,16 +8,19 @@ import {
   type MrpPlannedOrderView,
   type MrpTraceView,
 } from '../api/mfg';
-import { SCM_STATUS_LABEL, quantity, scmStatusColor } from '../utils/scm';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { quantity, scmStatusColor, scmStatusLabel } from '../utils/scm';
 
-/** 计划订单建议类型文案 */
-const ORDER_TYPE_LABEL: Record<string, string> = {
-  PURCHASE: '采购建议',
-  PRODUCTION: '生产建议',
+/** 计划订单建议类型文案键（渲染期 t() 现翻） */
+const ORDER_TYPE_LABEL: Record<string, MessageKey> = {
+  PURCHASE: 'mfg.mrp.typePurchase',
+  PRODUCTION: 'mfg.mrp.typeProduction',
 };
 
 /** MRP 计划订单页 */
 export default function MrpOrderPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<MrpPlannedOrderView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -45,76 +48,79 @@ export default function MrpOrderPage() {
   };
 
   const columns: TableProps<MrpPlannedOrderView>['columns'] = [
-    { title: '计划订单号', dataIndex: 'orderNo', key: 'orderNo', width: 180 },
+    { title: t('mfg.mrp.orderNo'), dataIndex: 'orderNo', key: 'orderNo', width: 180 },
     {
-      title: '建议类型',
+      title: t('mfg.mrp.typeLabel'),
       dataIndex: 'orderType',
       key: 'orderType',
       width: 110,
-      render: (value) => (
-        <Tag color={value === 'PRODUCTION' ? 'blue' : 'orange'}>
-          {ORDER_TYPE_LABEL[String(value)] ?? value}
-        </Tag>
-      ),
+      render: (value) => {
+        const typeKey = ORDER_TYPE_LABEL[String(value)];
+        return (
+          <Tag color={value === 'PRODUCTION' ? 'blue' : 'orange'}>
+            {typeKey ? t(typeKey) : value}
+          </Tag>
+        );
+      },
     },
     {
-      title: '物料',
+      title: t('mfg.common.item'),
       key: 'item',
       render: (_, record) => `${record.itemCode}${record.itemName ? ` ${record.itemName}` : ''}`,
     },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 80 },
-    { title: '层级', dataIndex: 'itemLevel', key: 'itemLevel', width: 80 },
+    { title: t('mfg.common.uom'), dataIndex: 'uom', key: 'uom', width: 80 },
+    { title: t('mfg.mrp.level'), dataIndex: 'itemLevel', key: 'itemLevel', width: 80 },
     {
-      title: '毛需求',
+      title: t('mfg.mrp.grossQuantity'),
       dataIndex: 'grossQuantity',
       key: 'grossQuantity',
       width: 110,
       render: quantity,
     },
     {
-      title: '可用量',
+      title: t('mfg.mrp.availableQuantity'),
       dataIndex: 'availableQuantity',
       key: 'availableQuantity',
       width: 110,
       render: quantity,
     },
-    { title: '净需求', dataIndex: 'netQuantity', key: 'netQuantity', width: 110, render: quantity },
-    { title: '需求日期', dataIndex: 'needDate', key: 'needDate', width: 110 },
+    { title: t('mfg.mrp.netQuantity'), dataIndex: 'netQuantity', key: 'netQuantity', width: 110, render: quantity },
+    { title: t('mfg.mrp.demandDate'), dataIndex: 'needDate', key: 'needDate', width: 110 },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
-        <Tag color={scmStatusColor(String(value))}>{SCM_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={scmStatusColor(String(value))}>{scmStatusLabel(String(value), t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('mfg.common.action'),
       key: 'action',
       width: 120,
       render: (_, record) => (
         <Button type="link" size="small" onClick={() => openTrace(record.id)}>
-          查看追溯
+          {t('mfg.order.viewTrace')}
         </Button>
       ),
     },
   ];
 
   const traceColumns: TableProps<MrpTraceView>['columns'] = [
-    { title: '来源需求行', dataIndex: 'demandLineNo', key: 'demandLineNo', width: 110 },
-    { title: 'BOM 路径', dataIndex: 'bomPath', key: 'bomPath', width: 130 },
-    { title: '层级', dataIndex: 'depth', key: 'depth', width: 80 },
-    { title: '单位累计用量', dataIndex: 'unitQty', key: 'unitQty', width: 130, render: quantity },
+    { title: t('mfg.order.sourceDemandLine'), dataIndex: 'demandLineNo', key: 'demandLineNo', width: 110 },
+    { title: t('mfg.order.bomPath'), dataIndex: 'bomPath', key: 'bomPath', width: 130 },
+    { title: t('mfg.mrp.level'), dataIndex: 'depth', key: 'depth', width: 80 },
+    { title: t('mfg.order.unitUsage'), dataIndex: 'unitQty', key: 'unitQty', width: 130, render: quantity },
     {
-      title: '损耗率(%)',
+      title: t('mfg.order.lossRate'),
       dataIndex: 'lossRate',
       key: 'lossRate',
       width: 110,
       render: quantity,
     },
     {
-      title: '贡献毛需求',
+      title: t('mfg.order.contribution'),
       dataIndex: 'grossQuantity',
       key: 'grossQuantity',
       width: 130,
@@ -127,27 +133,27 @@ export default function MrpOrderPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="计划订单号 / 物料"
+          placeholder={t('mfg.order.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setOrderType(undefined)} type={orderType ? 'default' : 'primary'}>
-          全部
+          {t('mfg.common.all')}
         </Button>
         <Button
           onClick={() => setOrderType('PURCHASE')}
           type={orderType === 'PURCHASE' ? 'primary' : 'default'}
         >
-          采购建议
+          {t('mfg.mrp.typePurchase')}
         </Button>
         <Button
           onClick={() => setOrderType('PRODUCTION')}
           type={orderType === 'PRODUCTION' ? 'primary' : 'default'}
         >
-          生产建议
+          {t('mfg.mrp.typeProduction')}
         </Button>
-        <Button onClick={() => message.info('计划订单由 MRP 运算生成，请到「MRP 运算」发起')}>
-          生成说明
+        <Button onClick={() => message.info(t('mfg.order.infoMessage'))}>
+          {t('mfg.order.infoButton')}
         </Button>
       </Space>
       <Table<MrpPlannedOrderView>
@@ -158,7 +164,7 @@ export default function MrpOrderPage() {
       />
       <Drawer
         open={detailOpen}
-        title={detail ? `计划订单 ${detail.orderNo}` : '计划订单'}
+        title={detail ? t('mfg.order.detailTitle', { orderNo: detail.orderNo }) : t('mfg.order.detailTitleFallback')}
         width={1000}
         onClose={() => setDetailOpen(false)}
         destroyOnHidden
@@ -166,35 +172,35 @@ export default function MrpOrderPage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label="建议类型">
+              <Descriptions.Item label={t('mfg.mrp.typeLabel')}>
                 <Tag color={detail.orderType === 'PRODUCTION' ? 'blue' : 'orange'}>
-                  {ORDER_TYPE_LABEL[detail.orderType] ?? detail.orderType}
+                  {ORDER_TYPE_LABEL[detail.orderType] ? t(ORDER_TYPE_LABEL[detail.orderType]) : detail.orderType}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('mfg.common.status')}>
                 <Tag color={scmStatusColor(detail.status)}>
-                  {SCM_STATUS_LABEL[detail.status] ?? detail.status}
+                  {scmStatusLabel(detail.status, t)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="物料">
+              <Descriptions.Item label={t('mfg.common.item')}>
                 {detail.itemCode} {detail.itemName ?? ''}
               </Descriptions.Item>
-              <Descriptions.Item label="单位">{detail.uom ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.common.uom')}>{detail.uom ?? '-'}</Descriptions.Item>
               <Descriptions.Item label="BOM">
                 {detail.bomNo ? `${detail.bomNo} / ${detail.bomVersion}` : '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="BOM 最小层级">{detail.itemLevel ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="毛需求">{quantity(detail.grossQuantity)}</Descriptions.Item>
-              <Descriptions.Item label="可用量">
+              <Descriptions.Item label={t('mfg.order.bomMinLevel')}>{detail.itemLevel ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.grossQuantity')}>{quantity(detail.grossQuantity)}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.availableQuantity')}>
                 {quantity(detail.availableQuantity)}
               </Descriptions.Item>
-              <Descriptions.Item label="净需求">{quantity(detail.netQuantity)}</Descriptions.Item>
-              <Descriptions.Item label="需求日期">{detail.needDate}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.netQuantity')}>{quantity(detail.netQuantity)}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.demandDate')}>{detail.needDate}</Descriptions.Item>
             </Descriptions>
             <Table<MrpTraceView>
               rowKey={(record) => `${record.demandLineNo}-${record.bomPath}`}
               size="small"
-              title={() => '需求追溯'}
+              title={() => t('mfg.order.trace')}
               columns={traceColumns}
               dataSource={detail.traces ?? []}
               pagination={false}

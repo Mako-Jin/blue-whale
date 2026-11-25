@@ -24,6 +24,7 @@ import {
 } from '../api/scm';
 import { listErpItems, type ErpItem } from '../api/erp';
 import { pageWarehouses, type ErpWarehouse } from '../api/masterdata';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
 import { money, quantity } from '../utils/scm';
 
@@ -35,6 +36,7 @@ interface TabProps {
 
 /** 库存余额页签 */
 function BalanceTab({ keyword, refreshKey }: TabProps) {
+  const { t } = useI18n();
   const [data, setData] = useState<StockBalanceView[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -53,11 +55,17 @@ function BalanceTab({ keyword, refreshKey }: TabProps) {
   }, [load, refreshKey]);
 
   const columns: TableProps<StockBalanceView>['columns'] = [
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '仓库', dataIndex: 'warehouseId', key: 'warehouseId', width: 100 },
-    { title: '结存数量', dataIndex: 'quantity', key: 'quantity', width: 120, render: quantity },
-    { title: '结存金额', dataIndex: 'amount', key: 'amount', width: 130, render: money },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.common.warehouse'), dataIndex: 'warehouseId', key: 'warehouseId', width: 100 },
+    {
+      title: t('scm.common.balanceQty'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 120,
+      render: quantity,
+    },
+    { title: t('scm.common.balanceAmount'), dataIndex: 'amount', key: 'amount', width: 130, render: money },
   ];
 
   return (
@@ -67,6 +75,7 @@ function BalanceTab({ keyword, refreshKey }: TabProps) {
 
 /** 库存流水页签 */
 function MovementTab({ keyword, refreshKey }: TabProps) {
+  const { t } = useI18n();
   const [data, setData] = useState<StockMovementView[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -85,26 +94,26 @@ function MovementTab({ keyword, refreshKey }: TabProps) {
   }, [load, refreshKey]);
 
   const columns: TableProps<StockMovementView>['columns'] = [
-    { title: '单据号', dataIndex: 'docNo', key: 'docNo', width: 170 },
-    { title: '来源', dataIndex: 'sourceType', key: 'sourceType', width: 130 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.stock.docNo'), dataIndex: 'docNo', key: 'docNo', width: 170 },
+    { title: t('scm.stock.source'), dataIndex: 'sourceType', key: 'sourceType', width: 130 },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     {
-      title: '方向',
+      title: t('scm.stock.direction'),
       dataIndex: 'direction',
       key: 'direction',
       width: 90,
       render: (value) => (
         <Tag color={String(value) === 'IN' ? 'green' : 'red'}>
-          {String(value) === 'IN' ? '入库' : '出库'}
+          {String(value) === 'IN' ? t('scm.stock.in') : t('scm.stock.out')}
         </Tag>
       ),
     },
-    { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
-    { title: '单位成本', dataIndex: 'unitCost', key: 'unitCost', width: 110, render: money },
-    { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, render: money },
-    { title: '发生时间', dataIndex: 'occurredAt', key: 'occurredAt', width: 170 },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
+    { title: t('scm.common.unitCost'), dataIndex: 'unitCost', key: 'unitCost', width: 110, render: money },
+    { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    { title: t('scm.stock.occurredAt'), dataIndex: 'occurredAt', key: 'occurredAt', width: 170 },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
   ];
 
   return (
@@ -114,6 +123,7 @@ function MovementTab({ keyword, refreshKey }: TabProps) {
 
 /** 库存页 */
 export default function StockPage() {
+  const { t } = useI18n();
   const [keyword, setKeyword] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -141,7 +151,7 @@ export default function StockPage() {
       quantity: Number(values.quantity),
       remark: values.remark,
     });
-    message.success('库存调整已提交');
+    message.success(t('scm.stock.adjusted'));
     setAdjustOpen(false);
     setRefreshKey((value) => value + 1);
   };
@@ -149,12 +159,12 @@ export default function StockPage() {
   const items_: TabsProps['items'] = [
     {
       key: 'balance',
-      label: '库存余额',
+      label: t('scm.stock.tabBalance'),
       children: <BalanceTab keyword={keyword} refreshKey={refreshKey} />,
     },
     {
       key: 'movement',
-      label: '出入库流水',
+      label: t('scm.stock.tabMovement'),
       children: <MovementTab keyword={keyword} refreshKey={refreshKey} />,
     },
   ];
@@ -164,20 +174,20 @@ export default function StockPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="物料编码 / 名称"
+          placeholder={t('scm.stock.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         {hasPermission('sys:erp:stock:adjust') ? (
           <Button type="primary" onClick={openAdjust}>
-            库存调整
+            {t('scm.stock.adjust')}
           </Button>
         ) : null}
       </Space>
       <Tabs items={items_} />
       <Modal
         open={adjustOpen}
-        title="库存调整（正数入库 / 负数出库）"
+        title={t('scm.stock.adjustTitle')}
         onOk={handleAdjust}
         onCancel={() => setAdjustOpen(false)}
         destroyOnHidden
@@ -185,8 +195,8 @@ export default function StockPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="itemCode"
-            label="物料"
-            rules={[{ required: true, message: '请选择物料' }]}
+            label={t('scm.common.item')}
+            rules={[{ required: true, message: t('scm.common.itemRequired') }]}
           >
             <Select
               showSearch
@@ -199,8 +209,8 @@ export default function StockPage() {
           </Form.Item>
           <Form.Item
             name="warehouseId"
-            label="仓库"
-            rules={[{ required: true, message: '请选择仓库' }]}
+            label={t('scm.common.warehouse')}
+            rules={[{ required: true, message: t('scm.common.warehouseRequired') }]}
           >
             <Select
               showSearch
@@ -213,12 +223,12 @@ export default function StockPage() {
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="调整数量（正数盘盈、负数盘亏）"
-            rules={[{ required: true, message: '请输入调整数量' }]}
+            label={t('scm.stock.adjustQtyLabel')}
+            rules={[{ required: true, message: t('scm.stock.adjustQtyRequired') }]}
           >
             <InputNumber precision={4} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>

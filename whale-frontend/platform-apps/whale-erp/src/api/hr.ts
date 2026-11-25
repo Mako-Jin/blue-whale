@@ -1,6 +1,7 @@
 // ERP 轻量人力 API：组织、员工档案与异动、考勤汇总、薪资批次与工资条、绩效
 import { http } from './client';
 import type { PageResult } from './masterdata';
+import type { MessageKey } from '../i18n/messages';
 
 /** 人力查询参数 */
 export interface HrQueryParams {
@@ -234,30 +235,42 @@ export interface AppraisalInput {
   remark?: string;
 }
 
-/** 人力状态中文标签 */
-export const HR_STATUS_LABEL: Record<string, string> = {
-  ENABLED: '启用',
-  DISABLED: '停用',
-  ACTIVE: '在职',
-  LEFT: '离职',
-  DRAFT: '草稿',
-  EFFECTIVE: '已生效',
-  CANCELLED: '已取消',
-  CALCULATED: '已计算',
-  APPROVED: '已审批',
-  PAID: '已发放',
-  CLOSED: '已结账',
-  IN_PROGRESS: '进行中',
+/** 人力状态文案键（渲染期 t() 现翻，与 dict / ehr 词条共用一套键） */
+export const HR_STATUS_LABEL: Record<string, MessageKey> = {
+  ENABLED: 'dict.status.ENABLED',
+  DISABLED: 'dict.status.DISABLED',
+  ACTIVE: 'dict.status.ACTIVE',
+  LEFT: 'dict.status.LEFT',
+  DRAFT: 'dict.status.DRAFT',
+  EFFECTIVE: 'ehr.status.EFFECTIVE',
+  CANCELLED: 'dict.status.CANCELLED',
+  CALCULATED: 'ehr.status.CALCULATED',
+  APPROVED: 'ehr.status.APPROVED',
+  PAID: 'ehr.status.PAID',
+  CLOSED: 'ehr.status.CLOSED',
+  IN_PROGRESS: 'ehr.status.IN_PROGRESS',
 };
 
-/** 异动类型中文标签 */
-export const CHANGE_TYPE_LABEL: Record<string, string> = {
-  HIRE: '入职',
-  TRANSFER: '调动',
-  PROMOTION: '晋升',
-  RESIGN: '离职',
-  RETURN: '复职',
+/** 人力状态取文案：未登记的枚举原样返回，便于新状态灰显而不是报错 */
+export function hrStatusLabel(status: string, translate: (key: MessageKey) => string): string {
+  const key = HR_STATUS_LABEL[status];
+  return key ? translate(key) : status;
+}
+
+/** 异动类型文案键 */
+export const CHANGE_TYPE_LABEL: Record<string, MessageKey> = {
+  HIRE: 'ehr.changeType.HIRE',
+  TRANSFER: 'ehr.changeType.TRANSFER',
+  PROMOTION: 'ehr.changeType.PROMOTION',
+  RESIGN: 'ehr.changeType.RESIGN',
+  RETURN: 'ehr.changeType.RETURN',
 };
+
+/** 异动类型取文案 */
+export function changeTypeLabel(type: string, translate: (key: MessageKey) => string): string {
+  const key = CHANGE_TYPE_LABEL[type];
+  return key ? translate(key) : type;
+}
 
 /** 状态标签颜色 */
 export function hrStatusColor(status: string): string {

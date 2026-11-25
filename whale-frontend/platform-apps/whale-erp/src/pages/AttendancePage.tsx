@@ -21,6 +21,7 @@ import {
   type AttendanceView,
   type EmployeeView,
 } from '../api/hr';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
 import { quantity } from '../utils/scm';
 
@@ -50,6 +51,7 @@ function AttendanceModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<AttendanceFormValues>();
 
   useEffect(() => {
@@ -91,14 +93,14 @@ function AttendanceModal({
       absentDays: Number(values.absentDays ?? 0),
       remark: values.remark,
     });
-    message.success('考勤汇总已保存');
+    message.success(t('ehr.attendance.saved'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title={initial ? '编辑考勤汇总' : '登记考勤汇总'}
+      title={initial ? t('ehr.attendance.editTitle') : t('ehr.attendance.saveTitle')}
       width={640}
       onOk={handleOk}
       onCancel={onCancel}
@@ -108,15 +110,15 @@ function AttendanceModal({
         <Space size="middle" wrap>
           <Form.Item
             name="employeeNo"
-            label="员工"
-            rules={[{ required: true, message: '请选择员工' }]}
+            label={t('common.employee')}
+            rules={[{ required: true, message: t('ehr.pleaseSelectEmployee') }]}
           >
             <Select
               showSearch
               allowClear
               disabled={initial !== null}
               optionFilterProp="label"
-              placeholder="选择员工"
+              placeholder={t('ehr.selectEmployee')}
               style={{ width: 220 }}
               options={employees.map((employee) => ({
                 value: employee.employeeNo,
@@ -126,28 +128,28 @@ function AttendanceModal({
           </Form.Item>
           <Form.Item
             name="month"
-            label="考勤期间"
-            rules={[{ required: true, message: '请选择考勤期间' }]}
+            label={t('ehr.attendance.period')}
+            rules={[{ required: true, message: t('ehr.attendance.periodRequired') }]}
           >
             <DatePicker picker="month" format="YYYY-MM" disabled={initial !== null} />
           </Form.Item>
-          <Form.Item name="workDays" label="应出勤天数">
+          <Form.Item name="workDays" label={t('ehr.attendance.workDays')}>
             <InputNumber min={0} precision={2} style={{ width: 130 }} />
           </Form.Item>
-          <Form.Item name="actualDays" label="实际出勤天数">
+          <Form.Item name="actualDays" label={t('ehr.attendance.actualDays')}>
             <InputNumber min={0} precision={2} style={{ width: 130 }} />
           </Form.Item>
-          <Form.Item name="leaveHours" label="请假小时">
+          <Form.Item name="leaveHours" label={t('ehr.attendance.leaveHours')}>
             <InputNumber min={0} precision={2} style={{ width: 130 }} />
           </Form.Item>
-          <Form.Item name="overtimeHours" label="加班小时">
+          <Form.Item name="overtimeHours" label={t('ehr.attendance.overtimeHours')}>
             <InputNumber min={0} precision={2} style={{ width: 130 }} />
           </Form.Item>
-          <Form.Item name="absentDays" label="缺勤天数">
+          <Form.Item name="absentDays" label={t('ehr.attendance.absentDays')}>
             <InputNumber min={0} precision={2} style={{ width: 130 }} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -157,6 +159,7 @@ function AttendanceModal({
 
 /** 考勤汇总页 */
 export default function AttendancePage() {
+  const { t } = useI18n();
   const [data, setData] = useState<AttendanceView[]>([]);
   const [employees, setEmployees] = useState<EmployeeView[]>([]);
   const [loading, setLoading] = useState(false);
@@ -190,34 +193,52 @@ export default function AttendancePage() {
   };
 
   const columns: TableProps<AttendanceView>['columns'] = [
-    { title: '员工编号', dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
-    { title: '考勤期间', dataIndex: 'period', key: 'period', width: 110 },
-    { title: '应出勤天数', dataIndex: 'workDays', key: 'workDays', width: 110, render: quantity },
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
+    { title: t('ehr.attendance.period'), dataIndex: 'period', key: 'period', width: 110 },
     {
-      title: '实际出勤天数',
+      title: t('ehr.attendance.workDays'),
+      dataIndex: 'workDays',
+      key: 'workDays',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('ehr.attendance.actualDays'),
       dataIndex: 'actualDays',
       key: 'actualDays',
       width: 120,
       render: quantity,
     },
-    { title: '请假小时', dataIndex: 'leaveHours', key: 'leaveHours', width: 100, render: quantity },
     {
-      title: '加班小时',
+      title: t('ehr.attendance.leaveHours'),
+      dataIndex: 'leaveHours',
+      key: 'leaveHours',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('ehr.attendance.overtimeHours'),
       dataIndex: 'overtimeHours',
       key: 'overtimeHours',
       width: 100,
       render: quantity,
     },
-    { title: '缺勤天数', dataIndex: 'absentDays', key: 'absentDays', width: 100, render: quantity },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('ehr.attendance.absentDays'),
+      dataIndex: 'absentDays',
+      key: 'absentDays',
+      width: 100,
+      render: quantity,
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         hasPermission('sys:erp:hr:attendance:save') ? (
           <Button type="link" size="small" onClick={() => void openModal(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -228,20 +249,20 @@ export default function AttendancePage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="员工编号"
+          placeholder={t('common.employeeNo')}
           style={{ width: 220 }}
           onSearch={(value) => setKeyword(value)}
         />
         <DatePicker
           picker="month"
           format="YYYY-MM"
-          placeholder="考勤期间"
+          placeholder={t('ehr.attendance.period')}
           value={month ? dayjs(month, 'YYYY-MM') : null}
           onChange={(value) => setMonth(value ? value.format('YYYY-MM') : undefined)}
         />
         {hasPermission('sys:erp:hr:attendance:save') ? (
           <Button type="primary" onClick={() => void openModal(null)}>
-            登记考勤
+            {t('ehr.attendance.save')}
           </Button>
         ) : null}
       </Space>

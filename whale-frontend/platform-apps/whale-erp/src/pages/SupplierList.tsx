@@ -9,20 +9,22 @@ import {
   type ErpSupplierCategory,
 } from '../api/erp';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 分类文案映射 */
-const CATEGORY_LABEL: Record<ErpSupplierCategory, string> = {
-  MATERIAL: '物料',
-  SERVICE: '服务',
-  OUTSOURCE: '外协',
-  LOGISTICS: '物流',
-  OTHER: '其他',
+/** 分类文案键映射 */
+const CATEGORY_LABEL: Record<ErpSupplierCategory, MessageKey> = {
+  MATERIAL: 'basic.material',
+  SERVICE: 'basic.service',
+  OUTSOURCE: 'basic.outsource',
+  LOGISTICS: 'basic.logistics',
+  OTHER: 'basic.other',
 };
 
-/** 状态文案映射 */
-const STATUS_LABEL: Record<ErpSupplier['status'], string> = {
-  ENABLED: '启用',
-  DISABLED: '禁用',
+/** 状态文案键映射 */
+const STATUS_LABEL: Record<ErpSupplier['status'], MessageKey> = {
+  ENABLED: 'basic.enabled',
+  DISABLED: 'basic.disabled',
 };
 
 interface SupplierListProps {
@@ -35,6 +37,7 @@ interface SupplierListProps {
 }
 
 export default function SupplierList({ refreshKey, onCreate, onEdit }: SupplierListProps) {
+  const { t } = useI18n();
   const [data, setData] = useState<ErpSupplier[]>([]);
   const [loading, setLoading] = useState(false);
   const [version, setVersion] = useState(0);
@@ -54,59 +57,59 @@ export default function SupplierList({ refreshKey, onCreate, onEdit }: SupplierL
 
   const handleDelete = async (id: string) => {
     await deleteErpSupplier(id);
-    message.success('删除成功');
+    message.success(t('basic.deleted'));
     setVersion((value) => value + 1);
   };
 
   const columns: TableProps<ErpSupplier>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code', width: 120 },
-    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 120 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name' },
     {
-      title: '分类',
+      title: t('basic.category'),
       dataIndex: 'category',
       key: 'category',
       width: 90,
-      render: (value) => <Tag>{CATEGORY_LABEL[value as ErpSupplierCategory]}</Tag>,
+      render: (value) => <Tag>{t(CATEGORY_LABEL[value as ErpSupplierCategory])}</Tag>,
     },
-    { title: '联系人', dataIndex: 'contactName', key: 'contactName', width: 100 },
-    { title: '联系电话', dataIndex: 'contactPhone', key: 'contactPhone', width: 130 },
+    { title: t('basic.contact'), dataIndex: 'contactName', key: 'contactName', width: 100 },
+    { title: t('basic.contactPhone'), dataIndex: 'contactPhone', key: 'contactPhone', width: 130 },
     {
-      title: '评级',
+      title: t('basic.rating'),
       dataIndex: 'rating',
       key: 'rating',
       width: 80,
       render: (value) => (value ? <Tag color="blue">{value}</Tag> : '-'),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value) => {
         const status = value as ErpSupplier['status'];
-        return <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{STATUS_LABEL[status]}</Tag>;
+        return <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{t(STATUS_LABEL[status])}</Tag>;
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_, record) => (
         <Space size="small">
           {hasPermission('sys:erp:supplier:edit') ? (
             <Button type="link" size="small" onClick={() => onEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:supplier:delete') ? (
             <Popconfirm
-              title="确认删除该供应商？"
-              okText="删除"
-              cancelText="取消"
+              title={t('basic.confirmDeleteSupplier')}
+              okText={t('common.delete')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleDelete(record.id)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -119,7 +122,7 @@ export default function SupplierList({ refreshKey, onCreate, onEdit }: SupplierL
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {hasPermission('sys:erp:supplier:add') ? (
         <Button type="primary" onClick={onCreate}>
-          新增供应商
+          {t('basic.newSupplier')}
         </Button>
       ) : null}
       <Table<ErpSupplier> rowKey="id" loading={loading} columns={columns} dataSource={data} />

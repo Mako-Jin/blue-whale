@@ -11,10 +11,12 @@ import {
   type CrpView,
   type WorkCenterView,
 } from '../api/mfg';
+import { useI18n } from '../i18n';
 import { quantity } from '../utils/scm';
 
 /** 产能负荷页 */
 export default function CrpPage() {
+  const { t } = useI18n();
   const [from, setFrom] = useState<Dayjs>(dayjs());
   const [to, setTo] = useState<Dayjs>(dayjs().add(29, 'day'));
   const [code, setCode] = useState<string | undefined>();
@@ -58,52 +60,52 @@ export default function CrpPage() {
   );
 
   const loadColumns: TableProps<CrpLoadView>['columns'] = [
-    { title: '工作中心', dataIndex: 'workCenterCode', key: 'workCenterCode', width: 140 },
-    { title: '日期', dataIndex: 'date', key: 'date', width: 120 },
+    { title: t('mfg.common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 140 },
+    { title: t('mfg.crp.date'), dataIndex: 'date', key: 'date', width: 120 },
     {
-      title: '产能(小时)',
+      title: t('mfg.crp.capacity'),
       dataIndex: 'capacityHours',
       key: 'capacityHours',
       width: 110,
       render: quantity,
     },
     {
-      title: '负荷(小时)',
+      title: t('mfg.crp.load'),
       dataIndex: 'loadHours',
       key: 'loadHours',
       width: 110,
       render: quantity,
     },
     {
-      title: '利用率',
+      title: t('mfg.crp.utilization'),
       dataIndex: 'utilizationPercent',
       key: 'utilizationPercent',
       width: 100,
       render: (value: number) => `${quantity(value)}%`,
     },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       dataIndex: 'overload',
       key: 'overload',
       width: 90,
       render: (value: boolean) => (
-        <Tag color={value ? 'red' : 'green'}>{value ? '超载' : '正常'}</Tag>
+        <Tag color={value ? 'red' : 'green'}>{value ? t('mfg.crp.overload') : t('mfg.crp.normal')}</Tag>
       ),
     },
   ];
 
   const scheduleColumns: TableProps<CrpScheduleView>['columns'] = [
-    { title: '生产订单', dataIndex: 'orderNo', key: 'orderNo', width: 180 },
-    { title: '物料', dataIndex: 'itemCode', key: 'itemCode', width: 120 },
+    { title: t('mfg.crp.productionOrder'), dataIndex: 'orderNo', key: 'orderNo', width: 180 },
+    { title: t('mfg.common.item'), dataIndex: 'itemCode', key: 'itemCode', width: 120 },
     {
-      title: '工序',
+      title: t('mfg.common.operation'),
       key: 'step',
       width: 160,
       render: (_, record) => `${record.stepNo} ${record.name}`,
     },
-    { title: '工作中心', dataIndex: 'workCenterCode', key: 'workCenterCode', width: 120 },
+    { title: t('mfg.common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 120 },
     {
-      title: '数量/工时',
+      title: t('mfg.crp.qtyHours'),
       key: 'quantity',
       width: 120,
       render: (_, record) => `${quantity(record.quantity)} / ${quantity(record.hours)}h`,
@@ -136,11 +138,11 @@ export default function CrpPage() {
       },
     },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       key: 'delayed',
       width: 90,
       render: (_, record) => (
-        <Tag color={record.delayed ? 'red' : 'green'}>{record.delayed ? '延期' : '按期'}</Tag>
+        <Tag color={record.delayed ? 'red' : 'green'}>{record.delayed ? t('mfg.crp.delayed') : t('mfg.crp.onTime')}</Tag>
       ),
     },
   ];
@@ -152,19 +154,19 @@ export default function CrpPage() {
           value={from}
           onChange={(value) => value && setFrom(value)}
           allowClear={false}
-          placeholder="开始日期"
+          placeholder={t('mfg.crp.startDate')}
         />
         <DatePicker
           value={to}
           onChange={(value) => value && setTo(value)}
           allowClear={false}
-          placeholder="结束日期"
+          placeholder={t('mfg.crp.endDate')}
         />
         <Select
           allowClear
           showSearch
           optionFilterProp="label"
-          placeholder="全部工作中心"
+          placeholder={t('mfg.crp.allCenters')}
           style={{ width: 200 }}
           value={code}
           onChange={setCode}
@@ -174,20 +176,22 @@ export default function CrpPage() {
           }))}
         />
         <Button type="primary" onClick={() => void load()} loading={loading}>
-          查询
+          {t('mfg.crp.search')}
         </Button>
-        {overloadDays > 0 ? <Tag color="red">超载 {overloadDays} 天次</Tag> : null}
-        {delayedOperations > 0 ? <Tag color="orange">延期工序 {delayedOperations} 道</Tag> : null}
-        {result ? <Tag>排除订单 {result.excludedOrderCount}</Tag> : null}
+        {overloadDays > 0 ? <Tag color="red">{t('mfg.crp.overloadTag', { n: overloadDays })}</Tag> : null}
+        {delayedOperations > 0 ? (
+          <Tag color="orange">{t('mfg.crp.delayedTag', { n: delayedOperations })}</Tag>
+        ) : null}
+        {result ? <Tag>{t('mfg.crp.excludedTag', { n: result.excludedOrderCount })}</Tag> : null}
         {result && Number(result.beyondHorizonHours) > 0 ? (
-          <Tag color="orange">区间外工时 {quantity(result.beyondHorizonHours)}h</Tag>
+          <Tag color="orange">{t('mfg.crp.beyondTag', { value: quantity(result.beyondHorizonHours) })}</Tag>
         ) : null}
       </Space>
       <Tabs
         items={[
           {
             key: 'load',
-            label: '产能负荷',
+            label: t('mfg.crp.tabLoad'),
             children: (
               <Table<CrpLoadView>
                 rowKey={(record) => `${record.workCenterCode}-${record.date}`}
@@ -201,7 +205,7 @@ export default function CrpPage() {
           },
           {
             key: 'schedule',
-            label: '排程甘特',
+            label: t('mfg.crp.tabGantt'),
             children: (
               <Table<CrpScheduleView>
                 rowKey={(record) => `${record.orderNo}-${record.stepNo}`}

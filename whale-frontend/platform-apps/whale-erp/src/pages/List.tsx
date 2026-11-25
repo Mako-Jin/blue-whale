@@ -4,11 +4,13 @@ import { Button, Space, Table, Tag } from 'antd';
 import type { TableProps } from 'antd';
 import { listErpItems, type ErpItem } from '../api/erp';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 状态文案映射 */
-const STATUS_LABEL: Record<ErpItem['status'], string> = {
-  ENABLED: '启用',
-  DISABLED: '禁用',
+/** 状态文案键映射 */
+const STATUS_LABEL: Record<ErpItem['status'], MessageKey> = {
+  ENABLED: 'basic.enabled',
+  DISABLED: 'basic.disabled',
 };
 
 interface ListProps {
@@ -21,6 +23,7 @@ interface ListProps {
 }
 
 export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
+  const { t } = useI18n();
   const [data, setData] = useState<ErpItem[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -39,26 +42,26 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
   }, [load, refreshKey]);
 
   const columns: TableProps<ErpItem>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code' },
-    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: t('common.code'), dataIndex: 'code', key: 'code' },
+    { title: t('common.name'), dataIndex: 'name', key: 'name' },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (value) => {
         const status = value as ErpItem['status'];
-        return <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{STATUS_LABEL[status]}</Tag>;
+        return <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{t(STATUS_LABEL[status])}</Tag>;
       },
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 120,
       render: (_, record) =>
         hasPermission('sys:erp:item:edit') ? (
           <Button type="link" onClick={() => onEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -68,7 +71,7 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {hasPermission('sys:erp:item:add') ? (
         <Button type="primary" onClick={onCreate}>
-          新增
+          {t('common.create')}
         </Button>
       ) : null}
       <Table<ErpItem> rowKey="id" loading={loading} columns={columns} dataSource={data} />

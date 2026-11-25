@@ -26,8 +26,9 @@ import {
   type ForecastView,
 } from '../api/mfg';
 import { listErpItems, type ErpItem } from '../api/erp';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
-import { SCM_STATUS_LABEL, quantity, scmStatusColor } from '../utils/scm';
+import { quantity, scmStatusColor, scmStatusLabel } from '../utils/scm';
 
 /** 预测分录表单值 */
 interface ForecastLineFormValues {
@@ -46,6 +47,7 @@ interface ForecastFormValues {
 
 /** 需求预测页 */
 export default function ForecastPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<ForecastView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -94,20 +96,20 @@ export default function ForecastPage() {
         uom: line.uom,
       })),
     });
-    message.success('需求预测已创建');
+    message.success(t('mfg.forecast.created'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
 
   const handlePublish = async (id: number) => {
     await publishForecast(id);
-    message.success('需求预测已发布');
+    message.success(t('mfg.forecast.published'));
     setVersion((value) => value + 1);
   };
 
   const handleCancel = async (id: number) => {
     await cancelForecast(id);
-    message.success('需求预测已取消');
+    message.success(t('mfg.forecast.cancelled'));
     setVersion((value) => value + 1);
   };
 
@@ -116,49 +118,49 @@ export default function ForecastPage() {
   };
 
   const columns: TableProps<ForecastView>['columns'] = [
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 180 },
-    { title: '预测期间', dataIndex: 'period', key: 'period', width: 110 },
-    { title: '版本', dataIndex: 'version', key: 'version', width: 80 },
+    { title: t('mfg.forecast.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 180 },
+    { title: t('mfg.forecast.period'), dataIndex: 'period', key: 'period', width: 110 },
+    { title: t('mfg.common.version'), dataIndex: 'version', key: 'version', width: 80 },
     {
-      title: '总数量',
+      title: t('mfg.forecast.totalQuantity'),
       dataIndex: 'totalQuantity',
       key: 'totalQuantity',
       width: 120,
       render: quantity,
     },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
-        <Tag color={scmStatusColor(String(value))}>{SCM_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={scmStatusColor(String(value))}>{scmStatusLabel(String(value), t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('mfg.common.action'),
       key: 'action',
       width: 220,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => handleDetail(record.id)}>
-            查看
+            {t('mfg.common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:forecast:publish') ? (
             <Popconfirm
-              title="发布后可用于主生产计划，确认继续？"
+              title={t('mfg.forecast.publishConfirm')}
               onConfirm={() => handlePublish(record.id)}
             >
               <Button type="link" size="small">
-                发布
+                {t('mfg.forecast.publish')}
               </Button>
             </Popconfirm>
           ) : null}
           {(record.status === 'DRAFT' || record.status === 'PUBLISHED') &&
           hasPermission('sys:erp:forecast:cancel') ? (
-            <Popconfirm title="确认取消该预测批次？" onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm title={t('mfg.forecast.cancelConfirm')} onConfirm={() => handleCancel(record.id)}>
               <Button type="link" size="small" danger>
-                取消
+                {t('mfg.common.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -168,11 +170,11 @@ export default function ForecastPage() {
   ];
 
   const lineColumns: TableProps<ForecastLineView>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: '预测数量', dataIndex: 'quantity', key: 'quantity', width: 120, render: quantity },
+    { title: t('mfg.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('mfg.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('mfg.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('mfg.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
+    { title: t('mfg.forecast.quantity'), dataIndex: 'quantity', key: 'quantity', width: 120, render: quantity },
   ];
 
   return (
@@ -180,41 +182,41 @@ export default function ForecastPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="批次号 / 期间"
+          placeholder={t('mfg.forecast.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('mfg.common.all')}
         </Button>
         <Button
           onClick={() => setStatus('DRAFT')}
           type={status === 'DRAFT' ? 'primary' : 'default'}
         >
-          草稿
+          {t('dict.status.DRAFT')}
         </Button>
         <Button
           onClick={() => setStatus('PUBLISHED')}
           type={status === 'PUBLISHED' ? 'primary' : 'default'}
         >
-          已发布
+          {t('dict.status.PUBLISHED')}
         </Button>
         <Button
           onClick={() => setStatus('CANCELLED')}
           type={status === 'CANCELLED' ? 'primary' : 'default'}
         >
-          已取消
+          {t('dict.status.CANCELLED')}
         </Button>
         {hasPermission('sys:erp:forecast:add') ? (
           <Button type="primary" onClick={openCreate}>
-            新增需求预测
+            {t('mfg.forecast.create')}
           </Button>
         ) : null}
       </Space>
       <Table<ForecastView> rowKey="id" loading={loading} columns={columns} dataSource={data} />
       <Modal
         open={createOpen}
-        title="新增需求预测"
+        title={t('mfg.forecast.create')}
         width={880}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
@@ -224,12 +226,12 @@ export default function ForecastPage() {
           <Space size="large" wrap>
             <Form.Item
               name="period"
-              label="预测期间"
-              rules={[{ required: true, message: '请选择预测期间' }]}
+              label={t('mfg.forecast.period')}
+              rules={[{ required: true, message: t('mfg.forecast.periodRequired') }]}
             >
               <DatePicker picker="month" format="YYYY-MM" />
             </Form.Item>
-            <Form.Item name="version" label="版本">
+            <Form.Item name="version" label={t('mfg.common.version')}>
               <InputNumber min={1} precision={0} style={{ width: 120 }} />
             </Form.Item>
           </Space>
@@ -240,12 +242,12 @@ export default function ForecastPage() {
                   <Space key={field.key} align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'itemCode']}
-                      rules={[{ required: true, message: '请选择物料' }]}
+                      rules={[{ required: true, message: t('mfg.common.selectItem') }]}
                     >
                       <Select
                         showSearch
                         optionFilterProp="label"
-                        placeholder="物料"
+                        placeholder={t('mfg.common.itemPlaceholder')}
                         style={{ width: 280 }}
                         options={items.map((item) => ({
                           value: item.code,
@@ -255,37 +257,37 @@ export default function ForecastPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
-                      rules={[{ required: true, message: '数量' }]}
+                      rules={[{ required: true, message: t('mfg.forecast.quantityRequired') }]}
                     >
                       <InputNumber
-                        placeholder="数量"
+                        placeholder={t('mfg.forecast.quantityRequired')}
                         min={0.0001}
                         precision={4}
                         style={{ width: 120 }}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder="单位" style={{ width: 90 }} maxLength={16} />
+                      <Input placeholder={t('mfg.common.uom')} style={{ width: 90 }} maxLength={16} />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      删除
+                      {t('mfg.common.delete')}
                     </Button>
                   </Space>
                 ))}
                 <Button type="dashed" onClick={() => add({ quantity: 1 })} block>
-                  增加分录
+                  {t('mfg.common.addLine')}
                 </Button>
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('mfg.common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? `需求预测 ${detail.batchNo}` : '需求预测详情'}
+        title={detail ? t('mfg.forecast.detailTitle', { batchNo: detail.batchNo }) : t('mfg.forecast.detailTitleFallback')}
         footer={null}
         width={880}
         onCancel={() => setDetail(null)}
@@ -294,10 +296,12 @@ export default function ForecastPage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
-              <span>期间：{detail.period}</span>
-              <span>版本：{detail.version}</span>
-              <span>状态：{SCM_STATUS_LABEL[detail.status] ?? detail.status}</span>
-              <span>总数量：{quantity(detail.totalQuantity)}</span>
+              <span>{t('mfg.common.periodWithValue', { value: detail.period })}</span>
+              <span>{t('mfg.common.versionWithValue', { value: detail.version })}</span>
+              <span>
+                {t('mfg.common.statusWithValue', { value: scmStatusLabel(detail.status, t) })}
+              </span>
+              <span>{t('mfg.forecast.totalQuantityWithValue', { value: quantity(detail.totalQuantity) })}</span>
             </Space>
             <Table<ForecastLineView>
               rowKey="lineNo"

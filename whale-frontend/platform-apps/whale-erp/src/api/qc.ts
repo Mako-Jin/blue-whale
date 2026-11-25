@@ -1,6 +1,7 @@
 // ERP 质量与设备 API：检验单/NCR/质量成本、设备/保养/OEE、量具/校准
 import { http } from './client';
 import type { PageResult } from './masterdata';
+import type { MessageKey } from '../i18n/messages';
 
 /** 质量与设备查询参数 */
 export interface QcQueryParams {
@@ -314,85 +315,85 @@ export interface CalibrationRecordInput {
   remark?: string;
 }
 
-/** 检验状态中文标签 */
-export const INSPECTION_STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  INSPECTING: '检验中',
-  PASSED: '合格',
-  FAILED: '不合格',
-  CANCELLED: '已取消',
+/** 检验状态文案键（渲染期 t() 现翻） */
+export const INSPECTION_STATUS_LABEL: Record<string, MessageKey> = {
+  DRAFT: 'dict.status.DRAFT',
+  INSPECTING: 'qc.status.inspecting',
+  PASSED: 'qc.status.passed',
+  FAILED: 'qc.status.failed',
+  CANCELLED: 'dict.status.CANCELLED',
 };
 
-/** 检验类型中文标签 */
-export const INSPECTION_TYPE_LABEL: Record<string, string> = {
-  IQC: '来料检验',
-  IPQC: '过程检验',
-  FQC: '成品检验',
+/** 检验类型文案键 */
+export const INSPECTION_TYPE_LABEL: Record<string, MessageKey> = {
+  IQC: 'qc.enum.iqc',
+  IPQC: 'qc.enum.ipqc',
+  FQC: 'qc.enum.fqc',
 };
 
-/** 来源类型中文标签 */
-export const QC_SOURCE_LABEL: Record<string, string> = {
-  PURCHASE_RECEIPT: '采购收货',
-  PRODUCTION_ORDER: '生产订单',
-  MANUAL: '手工建单',
-  INSPECTION: '检验单',
-  NCR: '不合格品单',
+/** 来源类型文案键 */
+export const QC_SOURCE_LABEL: Record<string, MessageKey> = {
+  PURCHASE_RECEIPT: 'qc.enum.purchaseReceipt',
+  PRODUCTION_ORDER: 'qc.enum.productionOrder',
+  MANUAL: 'qc.enum.manual',
+  INSPECTION: 'qc.enum.inspection',
+  NCR: 'qc.enum.ncr',
 };
 
-/** 检验结论/校准结论中文标签 */
-export const QC_RESULT_LABEL: Record<string, string> = {
-  PASS: '合格',
-  FAIL: '不合格',
+/** 检验结论/校准结论文案键 */
+export const QC_RESULT_LABEL: Record<string, MessageKey> = {
+  PASS: 'qc.status.passed',
+  FAIL: 'qc.status.failed',
 };
 
-/** 不合格品状态中文标签 */
-export const NCR_STATUS_LABEL: Record<string, string> = {
-  OPEN: '待处置',
-  DISPOSED: '已处置',
-  CLOSED: '已关闭',
+/** 不合格品状态文案键 */
+export const NCR_STATUS_LABEL: Record<string, MessageKey> = {
+  OPEN: 'qc.ncr.statusOpen',
+  DISPOSED: 'qc.ncr.statusDisposed',
+  CLOSED: 'dict.status.CLOSED',
 };
 
-/** 处置方式中文标签 */
-export const DISPOSITION_LABEL: Record<string, string> = {
-  REWORK: '返工',
-  CONCESSION: '让步接收',
-  SCRAP: '报废',
-  RETURN: '退货',
+/** 处置方式文案键 */
+export const DISPOSITION_LABEL: Record<string, MessageKey> = {
+  REWORK: 'qc.enum.rework',
+  CONCESSION: 'qc.enum.concession',
+  SCRAP: 'qc.enum.scrap',
+  RETURN: 'qc.enum.return',
 };
 
-/** 质量成本类型中文标签 */
-export const COST_TYPE_LABEL: Record<string, string> = {
-  REWORK: '返工成本',
-  SCRAP: '报废成本',
-  INSPECTION: '检验成本',
+/** 质量成本类型文案键 */
+export const COST_TYPE_LABEL: Record<string, MessageKey> = {
+  REWORK: 'qc.cost.typeRework',
+  SCRAP: 'qc.cost.typeScrap',
+  INSPECTION: 'qc.cost.typeInspection',
 };
 
-/** 设备状态中文标签 */
-export const EQUIPMENT_STATUS_LABEL: Record<string, string> = {
-  RUNNING: '运行中',
-  IDLE: '闲置',
-  DOWN: '故障停机',
-  RETIRED: '已退役',
+/** 设备状态文案键 */
+export const EQUIPMENT_STATUS_LABEL: Record<string, MessageKey> = {
+  RUNNING: 'dict.status.RUNNING',
+  IDLE: 'qc.equipment.statusIdle',
+  DOWN: 'qc.equipment.statusDown',
+  RETIRED: 'qc.equipment.statusRetired',
 };
 
-/** 启用状态中文标签 */
-export const ENABLED_STATUS_LABEL: Record<string, string> = {
-  ACTIVE: '启用',
-  DISABLED: '停用',
+/** 启用状态文案键 */
+export const ENABLED_STATUS_LABEL: Record<string, MessageKey> = {
+  ACTIVE: 'dict.status.ENABLED',
+  DISABLED: 'dict.status.DISABLED',
 };
 
-/** 保养类型中文标签 */
-export const MAINTENANCE_TYPE_LABEL: Record<string, string> = {
-  PREVENTIVE: '预防性保养',
-  CORRECTIVE: '故障性保养',
+/** 保养类型文案键 */
+export const MAINTENANCE_TYPE_LABEL: Record<string, MessageKey> = {
+  PREVENTIVE: 'qc.maintenance.typePreventive',
+  CORRECTIVE: 'qc.maintenance.typeCorrective',
 };
 
-/** 保养工单状态中文标签 */
-export const MAINTENANCE_STATUS_LABEL: Record<string, string> = {
-  OPEN: '待执行',
-  IN_PROGRESS: '执行中',
-  COMPLETED: '已完成',
-  CANCELLED: '已取消',
+/** 保养工单状态文案键 */
+export const MAINTENANCE_STATUS_LABEL: Record<string, MessageKey> = {
+  OPEN: 'qc.maintenance.statusOpen',
+  IN_PROGRESS: 'qc.maintenance.statusInProgress',
+  COMPLETED: 'qc.maintenance.statusCompleted',
+  CANCELLED: 'dict.status.CANCELLED',
 };
 
 /** 质量状态颜色 */

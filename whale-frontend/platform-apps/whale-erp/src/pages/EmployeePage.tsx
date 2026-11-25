@@ -19,12 +19,13 @@ import type { TableProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   CHANGE_TYPE_LABEL,
-  HR_STATUS_LABEL,
+  changeTypeLabel,
   createEmployee,
   createEmploymentChange,
   createHrOrg,
   effectiveEmploymentChange,
   hrStatusColor,
+  hrStatusLabel,
   listHrOrgs,
   pageEmployees,
   pageEmploymentChanges,
@@ -34,6 +35,7 @@ import {
   type EmploymentChangeView,
   type OrgUnitView,
 } from '../api/hr';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
 import { money } from '../utils/scm';
 
@@ -102,6 +104,7 @@ function OrgModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<OrgFormValues>();
 
   useEffect(() => {
@@ -124,10 +127,10 @@ function OrgModal({
     if (!values) return;
     if (initial) {
       await updateHrOrg(initial.code, values);
-      message.success('组织已更新');
+      message.success(t('ehr.org.updated'));
     } else {
       await createHrOrg(values);
-      message.success('组织已创建');
+      message.success(t('ehr.org.created'));
     }
     onSaved();
   };
@@ -135,7 +138,7 @@ function OrgModal({
   return (
     <Modal
       open={open}
-      title={initial ? '编辑组织' : '新增组织'}
+      title={initial ? t('ehr.org.edit') : t('ehr.org.create')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnHidden
@@ -143,19 +146,19 @@ function OrgModal({
       <Form form={form} layout="vertical">
         <Form.Item
           name="code"
-          label="组织编码"
-          rules={[{ required: true, message: '请输入组织编码' }]}
+          label={t('ehr.org.code')}
+          rules={[{ required: true, message: t('ehr.org.codeRequired') }]}
         >
           <Input disabled={initial !== null} maxLength={32} />
         </Form.Item>
         <Form.Item
           name="name"
-          label="组织名称"
-          rules={[{ required: true, message: '请输入组织名称' }]}
+          label={t('ehr.org.name')}
+          rules={[{ required: true, message: t('ehr.org.nameRequired') }]}
         >
           <Input maxLength={64} />
         </Form.Item>
-        <Form.Item name="parentCode" label="上级组织">
+        <Form.Item name="parentCode" label={t('ehr.org.parent')}>
           <Select
             allowClear
             showSearch
@@ -165,10 +168,10 @@ function OrgModal({
               .map((org) => ({ value: org.code, label: `${org.code} ${org.name}` }))}
           />
         </Form.Item>
-        <Form.Item name="manager" label="负责人">
+        <Form.Item name="manager" label={t('common.owner')}>
           <Input maxLength={32} />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -188,6 +191,7 @@ function EmployeeModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<EmployeeFormValues>();
 
   useEffect(() => {
@@ -214,14 +218,14 @@ function EmployeeModal({
       userId: values.userId,
       remark: values.remark,
     });
-    message.success('员工档案已创建');
+    message.success(t('ehr.employee.created'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title="新增员工档案"
+      title={t('ehr.employee.createTitle')}
       width={720}
       onOk={handleOk}
       onCancel={onCancel}
@@ -231,28 +235,32 @@ function EmployeeModal({
         <Space size="middle" wrap>
           <Form.Item
             name="employeeNo"
-            label="员工编号"
-            rules={[{ required: true, message: '请输入员工编号' }]}
+            label={t('common.employeeNo')}
+            rules={[{ required: true, message: t('ehr.employee.noRequired') }]}
           >
             <Input maxLength={32} style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
+          <Form.Item
+            name="name"
+            label={t('ehr.employee.name')}
+            rules={[{ required: true, message: t('ehr.employee.nameRequired') }]}
+          >
             <Input maxLength={32} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="gender" label="性别">
+          <Form.Item name="gender" label={t('ehr.employee.gender')}>
             <Select
               allowClear
               style={{ width: 100 }}
               options={[
-                { value: 'MALE', label: '男' },
-                { value: 'FEMALE', label: '女' },
+                { value: 'MALE', label: t('ehr.gender.MALE') },
+                { value: 'FEMALE', label: t('ehr.gender.FEMALE') },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="orgCode"
-            label="所属组织"
-            rules={[{ required: true, message: '请选择组织' }]}
+            label={t('ehr.employee.org')}
+            rules={[{ required: true, message: t('ehr.employee.orgRequired') }]}
           >
             <Select
               showSearch
@@ -263,36 +271,36 @@ function EmployeeModal({
                 .map((org) => ({ value: org.code, label: `${org.code} ${org.name}` }))}
             />
           </Form.Item>
-          <Form.Item name="position" label="岗位">
+          <Form.Item name="position" label={t('common.position')}>
             <Input maxLength={32} style={{ width: 160 }} />
           </Form.Item>
           <Form.Item
             name="hireDate"
-            label="入职日期"
-            rules={[{ required: true, message: '请选择入职日期' }]}
+            label={t('ehr.employee.hireDate')}
+            rules={[{ required: true, message: t('ehr.employee.hireDateRequired') }]}
           >
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
-          <Form.Item name="baseSalary" label="月基本工资">
+          <Form.Item name="baseSalary" label={t('ehr.employee.monthlyBase')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="allowance" label="固定津贴">
+          <Form.Item name="allowance" label={t('ehr.employee.fixedAllowance')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="socialBase" label="社保基数">
+          <Form.Item name="socialBase" label={t('ehr.employee.socialBase')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="userId" label="平台账号 ID">
+          <Form.Item name="userId" label={t('ehr.employee.platformUserId')}>
             <InputNumber min={1} precision={0} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="phone" label="手机号">
+          <Form.Item name="phone" label={t('common.phone')}>
             <Input maxLength={32} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="email" label="邮箱">
+          <Form.Item name="email" label={t('common.email')}>
             <Input maxLength={64} style={{ width: 220 }} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -312,6 +320,7 @@ function EmployeeEditModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<EmployeeEditFormValues>();
 
   useEffect(() => {
@@ -340,14 +349,14 @@ function EmployeeEditModal({
       allowance: Number(values.allowance ?? 0),
       socialBase: Number(values.socialBase ?? 0),
     });
-    message.success('员工档案已更新');
+    message.success(t('ehr.employee.updated'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title={initial ? `编辑员工 ${initial.name}` : '编辑员工'}
+      title={initial ? t('ehr.employee.editTitle', { name: initial.name }) : t('ehr.employee.edit')}
       width={640}
       onOk={handleOk}
       onCancel={onCancel}
@@ -355,42 +364,46 @@ function EmployeeEditModal({
     >
       <Form form={form} layout="vertical">
         <Space size="middle" wrap>
-          <Form.Item name="name" label="姓名" rules={[{ required: true, message: '请输入姓名' }]}>
+          <Form.Item
+            name="name"
+            label={t('ehr.employee.name')}
+            rules={[{ required: true, message: t('ehr.employee.nameRequired') }]}
+          >
             <Input maxLength={32} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="gender" label="性别">
+          <Form.Item name="gender" label={t('ehr.employee.gender')}>
             <Select
               allowClear
               style={{ width: 100 }}
               options={[
-                { value: 'MALE', label: '男' },
-                { value: 'FEMALE', label: '女' },
+                { value: 'MALE', label: t('ehr.gender.MALE') },
+                { value: 'FEMALE', label: t('ehr.gender.FEMALE') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="position" label="岗位">
+          <Form.Item name="position" label={t('common.position')}>
             <Input maxLength={32} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="baseSalary" label="月基本工资">
+          <Form.Item name="baseSalary" label={t('ehr.employee.monthlyBase')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="allowance" label="固定津贴">
+          <Form.Item name="allowance" label={t('ehr.employee.fixedAllowance')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="socialBase" label="社保基数">
+          <Form.Item name="socialBase" label={t('ehr.employee.socialBase')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="userId" label="平台账号 ID">
+          <Form.Item name="userId" label={t('ehr.employee.platformUserId')}>
             <InputNumber min={1} precision={0} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="phone" label="手机号">
+          <Form.Item name="phone" label={t('common.phone')}>
             <Input maxLength={32} style={{ width: 180 }} />
           </Form.Item>
-          <Form.Item name="email" label="邮箱">
+          <Form.Item name="email" label={t('common.email')}>
             <Input maxLength={64} style={{ width: 220 }} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -412,6 +425,7 @@ function ChangeModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<ChangeFormValues>();
   const changeType = Form.useWatch('changeType', form);
 
@@ -433,14 +447,14 @@ function ChangeModal({
       toSalary: values.toSalary === undefined ? undefined : Number(values.toSalary),
       remark: values.remark,
     });
-    message.success('异动单已创建（草稿）');
+    message.success(t('ehr.change.createdDraft'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title="新增员工异动"
+      title={t('ehr.change.createTitle')}
       width={640}
       onOk={handleOk}
       onCancel={onCancel}
@@ -450,8 +464,8 @@ function ChangeModal({
         <Space size="middle" wrap>
           <Form.Item
             name="employeeNo"
-            label="员工"
-            rules={[{ required: true, message: '请选择员工' }]}
+            label={t('common.employee')}
+            rules={[{ required: true, message: t('ehr.pleaseSelectEmployee') }]}
           >
             <Select
               showSearch
@@ -463,26 +477,26 @@ function ChangeModal({
               }))}
             />
           </Form.Item>
-          <Form.Item name="changeType" label="异动类型" rules={[{ required: true }]}>
+          <Form.Item name="changeType" label={t('ehr.change.type')} rules={[{ required: true }]}>
             <Select
               style={{ width: 140 }}
-              options={Object.entries(CHANGE_TYPE_LABEL).map(([value, label]) => ({
+              options={Object.entries(CHANGE_TYPE_LABEL).map(([value, labelKey]) => ({
                 value,
-                label,
+                label: t(labelKey),
               }))}
             />
           </Form.Item>
           <Form.Item
             name="effectiveDate"
-            label="生效日期"
-            rules={[{ required: true, message: '请选择生效日期' }]}
+            label={t('ehr.change.effectiveDate')}
+            rules={[{ required: true, message: t('ehr.change.effectiveDateRequired') }]}
           >
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
         </Space>
         {changeType !== 'RESIGN' ? (
           <Space size="middle" wrap>
-            <Form.Item name="toOrgCode" label="目标组织">
+            <Form.Item name="toOrgCode" label={t('ehr.change.toOrg')}>
               <Select
                 allowClear
                 showSearch
@@ -493,15 +507,15 @@ function ChangeModal({
                   .map((org) => ({ value: org.code, label: `${org.code} ${org.name}` }))}
               />
             </Form.Item>
-            <Form.Item name="toPosition" label="目标岗位">
+            <Form.Item name="toPosition" label={t('ehr.change.toPosition')}>
               <Input maxLength={32} style={{ width: 180 }} />
             </Form.Item>
-            <Form.Item name="toSalary" label="目标月薪">
+            <Form.Item name="toSalary" label={t('ehr.change.toSalary')}>
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
           </Space>
         ) : null}
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -511,6 +525,7 @@ function ChangeModal({
 
 /** 人力资源页 */
 export default function EmployeePage() {
+  const { t } = useI18n();
   const [orgs, setOrgs] = useState<OrgUnitView[]>([]);
   const [employees, setEmployees] = useState<EmployeeView[]>([]);
   const [changes, setChanges] = useState<EmploymentChangeView[]>([]);
@@ -548,26 +563,26 @@ export default function EmployeePage() {
 
   const handleEffective = async (id: number) => {
     await effectiveEmploymentChange(id);
-    message.success('异动已生效并回写员工档案');
+    message.success(t('ehr.change.effectiveSuccess'));
     setVersion((value) => value + 1);
   };
 
   const orgColumns: TableProps<OrgUnitView>['columns'] = [
-    { title: '组织编码', dataIndex: 'code', key: 'code', width: 140 },
-    { title: '组织名称', dataIndex: 'name', key: 'name' },
-    { title: '上级组织', dataIndex: 'parentCode', key: 'parentCode', width: 140 },
-    { title: '负责人', dataIndex: 'manager', key: 'manager', width: 120 },
+    { title: t('ehr.org.code'), dataIndex: 'code', key: 'code', width: 140 },
+    { title: t('ehr.org.name'), dataIndex: 'name', key: 'name' },
+    { title: t('ehr.org.parent'), dataIndex: 'parentCode', key: 'parentCode', width: 140 },
+    { title: t('common.owner'), dataIndex: 'manager', key: 'manager', width: 120 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value) => (
-        <Tag color={hrStatusColor(String(value))}>{HR_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
@@ -580,31 +595,43 @@ export default function EmployeePage() {
               setOrgModalOpen(true);
             }}
           >
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
   ];
 
   const employeeColumns: TableProps<EmployeeView>['columns'] = [
-    { title: '员工编号', dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
-    { title: '姓名', dataIndex: 'name', key: 'name', width: 110 },
-    { title: '组织', dataIndex: 'orgCode', key: 'orgCode', width: 130 },
-    { title: '岗位', dataIndex: 'position', key: 'position', width: 120 },
-    { title: '入职日期', dataIndex: 'hireDate', key: 'hireDate', width: 120 },
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
+    { title: t('ehr.employee.name'), dataIndex: 'name', key: 'name', width: 110 },
+    { title: t('ehr.org.orgColumn'), dataIndex: 'orgCode', key: 'orgCode', width: 130 },
+    { title: t('common.position'), dataIndex: 'position', key: 'position', width: 120 },
+    { title: t('ehr.employee.hireDate'), dataIndex: 'hireDate', key: 'hireDate', width: 120 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value) => (
-        <Tag color={hrStatusColor(String(value))}>{HR_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
       ),
     },
-    { title: '基本工资', dataIndex: 'baseSalary', key: 'baseSalary', width: 120, render: money },
-    { title: '津贴', dataIndex: 'allowance', key: 'allowance', width: 110, render: money },
     {
-      title: '操作',
+      title: t('ehr.employee.baseSalary'),
+      dataIndex: 'baseSalary',
+      key: 'baseSalary',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.employee.allowance'),
+      dataIndex: 'allowance',
+      key: 'allowance',
+      width: 110,
+      render: money,
+    },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
@@ -617,45 +644,65 @@ export default function EmployeePage() {
               setEmployeeModalOpen(true);
             }}
           >
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
   ];
 
   const changeColumns: TableProps<EmploymentChangeView>['columns'] = [
-    { title: '异动单号', dataIndex: 'changeNo', key: 'changeNo', width: 170 },
-    { title: '员工编号', dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
+    { title: t('ehr.change.no'), dataIndex: 'changeNo', key: 'changeNo', width: 170 },
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'changeType',
       key: 'changeType',
       width: 100,
-      render: (value) => CHANGE_TYPE_LABEL[String(value)] ?? value,
+      render: (value) => changeTypeLabel(String(value), t),
     },
-    { title: '生效日期', dataIndex: 'effectiveDate', key: 'effectiveDate', width: 120 },
-    { title: '原组织', dataIndex: 'fromOrgCode', key: 'fromOrgCode', width: 120 },
-    { title: '目标组织', dataIndex: 'toOrgCode', key: 'toOrgCode', width: 120 },
-    { title: '原月薪', dataIndex: 'fromSalary', key: 'fromSalary', width: 110, render: money },
-    { title: '目标月薪', dataIndex: 'toSalary', key: 'toSalary', width: 110, render: money },
     {
-      title: '状态',
+      title: t('ehr.change.effectiveDate'),
+      dataIndex: 'effectiveDate',
+      key: 'effectiveDate',
+      width: 120,
+    },
+    { title: t('ehr.change.fromOrg'), dataIndex: 'fromOrgCode', key: 'fromOrgCode', width: 120 },
+    { title: t('ehr.change.toOrg'), dataIndex: 'toOrgCode', key: 'toOrgCode', width: 120 },
+    {
+      title: t('ehr.change.fromSalary'),
+      dataIndex: 'fromSalary',
+      key: 'fromSalary',
+      width: 110,
+      render: money,
+    },
+    {
+      title: t('ehr.change.toSalary'),
+      dataIndex: 'toSalary',
+      key: 'toSalary',
+      width: 110,
+      render: money,
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value) => (
-        <Tag color={hrStatusColor(String(value))}>{HR_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 110,
       render: (_, record) =>
         record.status === 'DRAFT' && hasPermission('sys:erp:hr:employee:change') ? (
-          <Popconfirm title="确认使该异动单生效？" onConfirm={() => handleEffective(record.id)}>
+          <Popconfirm
+            title={t('ehr.change.confirmEffective')}
+            onConfirm={() => handleEffective(record.id)}
+          >
             <Button type="link" size="small">
-              生效
+              {t('ehr.change.effective')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -666,7 +713,7 @@ export default function EmployeePage() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Input.Search
         allowClear
-        placeholder="员工编号 / 姓名 / 异动单号"
+        placeholder={t('ehr.employee.searchPlaceholder')}
         style={{ width: 280 }}
         onSearch={(value) => setKeyword(value)}
       />
@@ -674,7 +721,7 @@ export default function EmployeePage() {
         items={[
           {
             key: 'org',
-            label: '组织单元',
+            label: t('ehr.org.tab'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 {hasPermission('sys:erp:hr:org:add') ? (
@@ -685,7 +732,7 @@ export default function EmployeePage() {
                       setOrgModalOpen(true);
                     }}
                   >
-                    新增组织
+                    {t('ehr.org.create')}
                   </Button>
                 ) : null}
                 <Table<OrgUnitView>
@@ -701,12 +748,12 @@ export default function EmployeePage() {
           },
           {
             key: 'employee',
-            label: '员工档案',
+            label: t('ehr.employee.tab'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 {hasPermission('sys:erp:hr:employee:add') ? (
                   <Button type="primary" onClick={() => setEmployeeModalOpen(true)}>
-                    新增员工
+                    {t('ehr.employee.create')}
                   </Button>
                 ) : null}
                 <Table<EmployeeView>
@@ -722,12 +769,12 @@ export default function EmployeePage() {
           },
           {
             key: 'change',
-            label: '入转调离',
+            label: t('ehr.change.tab'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 {hasPermission('sys:erp:hr:employee:change') ? (
                   <Button type="primary" onClick={() => setChangeModalOpen(true)}>
-                    新增异动
+                    {t('ehr.change.create')}
                   </Button>
                 ) : null}
                 <Table<EmploymentChangeView>

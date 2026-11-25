@@ -619,6 +619,9 @@ importers:
       '@bluewhale/whale-auth':
         specifier: workspace:*
         version: link:../../shared-packages/whale-auth
+      '@bluewhale/whale-common-i18n':
+        specifier: workspace:*
+        version: link:../../shared-packages/whale-common-i18n
       '@bluewhale/whale-common-theme':
         specifier: workspace:*
         version: link:../../shared-packages/whale-common-theme

@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import List from './List';
+import { I18nProvider } from '../i18n';
 import { listErpItems, type ErpItem } from '../api/erp';
 
 vi.mock('../api/erp', () => ({
@@ -22,7 +23,11 @@ function grantPermissions(permissions: string[]) {
 function renderList(refreshKey = 0) {
   const onCreate = vi.fn();
   const onEdit = vi.fn();
-  const view = render(<List refreshKey={refreshKey} onCreate={onCreate} onEdit={onEdit} />);
+  const view = render(
+    <I18nProvider>
+      <List refreshKey={refreshKey} onCreate={onCreate} onEdit={onEdit} />
+    </I18nProvider>,
+  );
   return { ...view, onCreate, onEdit };
 }
 
@@ -73,7 +78,11 @@ describe('List（物料列表）', () => {
     const { rerender } = renderList(0);
     await screen.findByText('ERP-001');
 
-    rerender(<List refreshKey={1} onCreate={vi.fn()} onEdit={vi.fn()} />);
+    rerender(
+      <I18nProvider>
+        <List refreshKey={1} onCreate={vi.fn()} onEdit={vi.fn()} />
+      </I18nProvider>,
+    );
     await waitFor(() => expect(mockedList).toHaveBeenCalledTimes(2));
   });
 });

@@ -28,13 +28,15 @@ import {
 } from '../api/scm';
 import { listErpItems, listErpSuppliers, type ErpItem, type ErpSupplier } from '../api/erp';
 import { pageWarehouses, type ErpWarehouse } from '../api/masterdata';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
 import { SCM_STATUS_LABEL, money, quantity, scmStatusColor } from '../utils/scm';
 
-/** 采购申请状态文案（补充转单状态） */
-const REQUISITION_STATUS_LABEL: Record<string, string> = {
+/** 采购申请状态文案键（补充转单状态；渲染期 t() 现翻，不冻中文） */
+const REQUISITION_STATUS_LABEL: Record<string, MessageKey> = {
   ...SCM_STATUS_LABEL,
-  CONVERTED: '已转单',
+  CONVERTED: 'scm.common.converted',
 };
 
 /** 采购申请分录表单值 */
@@ -58,6 +60,7 @@ interface RequisitionFormValues {
 
 /** 采购申请页 */
 export default function PurchaseRequisitionPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<PurchaseRequisitionView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -120,26 +123,26 @@ export default function PurchaseRequisitionPage() {
         uom: line.uom,
       })),
     });
-    message.success('采购申请单已创建（草稿）');
+    message.success(t('scm.pr.created'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
 
   const handleApprove = async (id: number) => {
     await approvePurchaseRequisition(id);
-    message.success('采购申请单已审核');
+    message.success(t('scm.pr.approved'));
     setVersion((value) => value + 1);
   };
 
   const handleConvert = async (id: number) => {
     await convertPurchaseRequisition(id);
-    message.success('采购申请已转为采购订单（草稿）');
+    message.success(t('scm.pr.convertDone'));
     setVersion((value) => value + 1);
   };
 
   const handleCancel = async (id: number) => {
     await cancelPurchaseRequisition(id);
-    message.success('采购申请单已取消');
+    message.success(t('scm.pr.cancelled'));
     setVersion((value) => value + 1);
   };
 
@@ -152,56 +155,65 @@ export default function PurchaseRequisitionPage() {
     !['CONVERTED', 'CANCELLED'].includes(record.status);
 
   const columns: TableProps<PurchaseRequisitionView>['columns'] = [
-    { title: '申请单号', dataIndex: 'docNo', key: 'docNo', width: 170 },
-    { title: '供应商', dataIndex: 'supplierName', key: 'supplierName' },
-    { title: '申请日期', dataIndex: 'docDate', key: 'docDate', width: 110 },
-    { title: '需求日期', dataIndex: 'requiredDate', key: 'requiredDate', width: 110 },
+    { title: t('scm.pr.docNo'), dataIndex: 'docNo', key: 'docNo', width: 170 },
+    { title: t('scm.common.supplier'), dataIndex: 'supplierName', key: 'supplierName' },
+    { title: t('scm.pr.docDate'), dataIndex: 'docDate', key: 'docDate', width: 110 },
+    { title: t('scm.pr.requiredDate'), dataIndex: 'requiredDate', key: 'requiredDate', width: 110 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 110,
-      render: (value) => (
-        <Tag color={scmStatusColor(String(value))}>
-          {REQUISITION_STATUS_LABEL[String(value)] ?? value}
-        </Tag>
-      ),
+      render: (value) => {
+        const label = REQUISITION_STATUS_LABEL[String(value)];
+        return (
+          <Tag color={scmStatusColor(String(value))}>{label ? t(label) : String(value)}</Tag>
+        );
+      },
     },
-    { title: '申请金额', dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
-    { title: '已转订单号', dataIndex: 'convertedOrderNo', key: 'convertedOrderNo', width: 170 },
+    { title: t('scm.pr.totalAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
     {
-      title: '操作',
+      title: t('scm.common.convertedOrderNo'),
+      dataIndex: 'convertedOrderNo',
+      key: 'convertedOrderNo',
+      width: 170,
+    },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 220,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => handleDetail(record.id)}>
-            查看
+            {t('common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:purchase-requisition:approve') ? (
             <Popconfirm
-              title="审核后申请单不可修改，确认继续？"
+              title={t('scm.pr.approveConfirm')}
               onConfirm={() => handleApprove(record.id)}
             >
               <Button type="link" size="small">
-                审核
+                {t('scm.common.approve')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'APPROVED' && hasPermission('sys:erp:purchase-requisition:convert') ? (
             <Popconfirm
-              title="转单后将生成采购订单草稿，确认继续？"
+              title={t('scm.pr.convertConfirm')}
               onConfirm={() => handleConvert(record.id)}
             >
               <Button type="link" size="small">
-                转单
+                {t('scm.common.convert')}
               </Button>
             </Popconfirm>
           ) : null}
           {cancellable(record) && hasPermission('sys:erp:purchase-requisition:cancel') ? (
-            <Popconfirm title="确认取消该采购申请单？" onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm
+              title={t('scm.pr.cancelConfirm')}
+              onConfirm={() => handleCancel(record.id)}
+            >
               <Button type="link" size="small" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -211,13 +223,13 @@ export default function PurchaseRequisitionPage() {
   ];
 
   const lineColumns: TableProps<RequisitionLineView>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
-    { title: '预估单价', dataIndex: 'unitPrice', key: 'unitPrice', width: 110, render: money },
-    { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    { title: t('scm.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
+    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
+    { title: t('scm.pr.estPrice'), dataIndex: 'unitPrice', key: 'unitPrice', width: 110, render: money },
+    { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
   ];
 
   return (
@@ -225,34 +237,34 @@ export default function PurchaseRequisitionPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="申请单号 / 供应商"
+          placeholder={t('scm.pr.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         <Button
           onClick={() => setStatus('DRAFT')}
           type={status === 'DRAFT' ? 'primary' : 'default'}
         >
-          草稿
+          {t('dict.status.DRAFT')}
         </Button>
         <Button
           onClick={() => setStatus('APPROVED')}
           type={status === 'APPROVED' ? 'primary' : 'default'}
         >
-          已审核
+          {t('dict.status.APPROVED')}
         </Button>
         <Button
           onClick={() => setStatus('CONVERTED')}
           type={status === 'CONVERTED' ? 'primary' : 'default'}
         >
-          已转单
+          {t('scm.common.converted')}
         </Button>
         {hasPermission('sys:erp:purchase-requisition:create') ? (
           <Button type="primary" onClick={openCreate}>
-            新增采购申请
+            {t('scm.pr.createBtn')}
           </Button>
         ) : null}
       </Space>
@@ -264,7 +276,7 @@ export default function PurchaseRequisitionPage() {
       />
       <Modal
         open={createOpen}
-        title="新增采购申请单"
+        title={t('scm.pr.createTitle')}
         width={960}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
@@ -274,8 +286,8 @@ export default function PurchaseRequisitionPage() {
           <Space size="large" wrap>
             <Form.Item
               name="supplierId"
-              label="供应商"
-              rules={[{ required: true, message: '请选择供应商' }]}
+              label={t('scm.common.supplier')}
+              rules={[{ required: true, message: t('scm.po.supplierRequired') }]}
             >
               <Select
                 showSearch
@@ -289,8 +301,8 @@ export default function PurchaseRequisitionPage() {
             </Form.Item>
             <Form.Item
               name="warehouseId"
-              label="收货仓库"
-              rules={[{ required: true, message: '请选择仓库' }]}
+              label={t('scm.po.receiveWarehouse')}
+              rules={[{ required: true, message: t('scm.common.warehouseRequired') }]}
             >
               <Select
                 showSearch
@@ -302,13 +314,13 @@ export default function PurchaseRequisitionPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="docDate" label="申请日期" rules={[{ required: true }]}>
+            <Form.Item name="docDate" label={t('scm.pr.docDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
-            <Form.Item name="requiredDate" label="需求日期">
+            <Form.Item name="requiredDate" label={t('scm.pr.requiredDate')}>
               <DatePicker />
             </Form.Item>
-            <Form.Item name="currency" label="币种">
+            <Form.Item name="currency" label={t('scm.common.currency')}>
               <Input style={{ width: 100 }} maxLength={8} />
             </Form.Item>
           </Space>
@@ -319,12 +331,12 @@ export default function PurchaseRequisitionPage() {
                   <Space key={field.key} align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'itemCode']}
-                      rules={[{ required: true, message: '请选择物料' }]}
+                      rules={[{ required: true, message: t('scm.common.itemRequired') }]}
                     >
                       <Select
                         showSearch
                         optionFilterProp="label"
-                        placeholder="物料"
+                        placeholder={t('scm.common.item')}
                         style={{ width: 240 }}
                         options={items.map((item) => ({
                           value: item.code,
@@ -334,10 +346,10 @@ export default function PurchaseRequisitionPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
-                      rules={[{ required: true, message: '数量' }]}
+                      rules={[{ required: true, message: t('scm.common.quantity') }]}
                     >
                       <InputNumber
-                        placeholder="数量"
+                        placeholder={t('scm.common.quantity')}
                         min={0.0001}
                         precision={4}
                         style={{ width: 120 }}
@@ -345,37 +357,37 @@ export default function PurchaseRequisitionPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'unitPrice']}
-                      rules={[{ required: true, message: '预估单价' }]}
+                      rules={[{ required: true, message: t('scm.pr.estPrice') }]}
                     >
                       <InputNumber
-                        placeholder="预估单价"
+                        placeholder={t('scm.pr.estPrice')}
                         min={0.01}
                         precision={2}
                         style={{ width: 120 }}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder="单位" style={{ width: 90 }} maxLength={16} />
+                      <Input placeholder={t('scm.common.uom')} style={{ width: 90 }} maxLength={16} />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Space>
                 ))}
                 <Button type="dashed" onClick={() => add({ quantity: 1 })} block>
-                  增加分录
+                  {t('scm.common.addLine')}
                 </Button>
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? `采购申请单 ${detail.docNo}` : '采购申请单详情'}
+        title={detail ? t('scm.pr.docTitle', { no: detail.docNo }) : t('scm.pr.detailTitle')}
         footer={null}
         width={960}
         onCancel={() => setDetail(null)}
@@ -384,12 +396,19 @@ export default function PurchaseRequisitionPage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
-              <span>供应商：{detail.supplierName ?? detail.supplierId}</span>
-              <span>申请日期：{detail.docDate}</span>
-              <span>需求日期：{detail.requiredDate ?? '-'}</span>
-              <span>状态：{REQUISITION_STATUS_LABEL[detail.status] ?? detail.status}</span>
-              <span>申请金额：{money(detail.totalAmount)}</span>
-              <span>已转订单号：{detail.convertedOrderNo ?? '-'}</span>
+              <span>
+                {t('scm.common.supplierLine', { value: String(detail.supplierName ?? detail.supplierId) })}
+              </span>
+              <span>{t('scm.pr.docDateLine', { value: detail.docDate })}</span>
+              <span>{t('scm.pr.requiredDateLine', { value: detail.requiredDate ?? '-' })}</span>
+              <span>
+                {(() => {
+                  const label = REQUISITION_STATUS_LABEL[detail.status];
+                  return t('scm.common.statusLine', { value: label ? t(label) : detail.status });
+                })()}
+              </span>
+              <span>{t('scm.pr.amountLine', { value: money(detail.totalAmount) })}</span>
+              <span>{t('scm.pr.convertedNoLine', { value: detail.convertedOrderNo ?? '-' })}</span>
             </Space>
             <Table<RequisitionLineView>
               rowKey="lineNo"

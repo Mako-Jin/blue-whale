@@ -27,6 +27,7 @@ import {
   type MesReconcileView,
   type MesTaskView,
 } from '../api/mfg';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
 import { quantity } from '../utils/scm';
 
@@ -46,6 +47,7 @@ function formatTime(value?: string): string {
 
 /** MES 对账页 */
 export default function MesReconcilePage() {
+  const { t } = useI18n();
   const [data, setData] = useState<MesReconcileView[]>([]);
   const [loading, setLoading] = useState(false);
   const [current, setCurrent] = useState(1);
@@ -95,12 +97,12 @@ export default function MesReconcilePage() {
       const order = await pushMesOrder(record.orderId);
       message.success(
         order.mesSyncStatus === 'PUSHED'
-          ? `已下发 MES：${order.mesWorkOrderCode ?? ''}`
-          : `下发失败：${order.mesLastError ?? '未知错误'}`,
+          ? t('mfg.mes.pushed', { code: order.mesWorkOrderCode ?? '' })
+          : t('mfg.mes.pushFailed', { error: order.mesLastError ?? t('mfg.mes.unknownError') }),
       );
       setVersion((value) => value + 1);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '下发失败');
+      message.error(error instanceof Error ? error.message : t('mfg.mes.pushFailedPlain'));
     }
   };
 
@@ -108,11 +110,13 @@ export default function MesReconcilePage() {
     try {
       const progress = await pullMesOrder(record.orderId);
       message.success(
-        progress ? `已拉取 MES 工单：${progress.workOrderCode ?? ''}` : 'MES 未找到对应工单',
+        progress
+          ? t('mfg.mes.pulled', { code: progress.workOrderCode ?? '' })
+          : t('mfg.mes.mesNotFound'),
       );
       setVersion((value) => value + 1);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '拉取失败');
+      message.error(error instanceof Error ? error.message : t('mfg.mes.pullFailedPlain'));
     }
   };
 
@@ -128,11 +132,11 @@ export default function MesReconcilePage() {
     if (!values || !applying) return;
     try {
       await applyMesCompletion(applying.orderId, values.quantity);
-      message.success('已确认完工入库');
+      message.success(t('mfg.mes.applySuccess'));
       setApplyOpen(false);
       setVersion((value) => value + 1);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '确认入库失败');
+      message.error(error instanceof Error ? error.message : t('mfg.mes.applyFailedPlain'));
     }
   };
 
@@ -142,67 +146,67 @@ export default function MesReconcilePage() {
   };
 
   const columns: TableProps<MesReconcileView>['columns'] = [
-    { title: 'ERP 单号', dataIndex: 'orderNo', key: 'orderNo', width: 160 },
+    { title: t('mfg.mes.erpOrderNo'), dataIndex: 'orderNo', key: 'orderNo', width: 160 },
     {
-      title: '物料',
+      title: t('mfg.common.item'),
       key: 'item',
       render: (_, record) => `${record.itemCode} ${record.itemName ?? ''}`,
     },
     {
-      title: '计划量',
+      title: t('mfg.mes.plannedQuantity'),
       dataIndex: 'plannedQuantity',
       key: 'plannedQuantity',
       width: 100,
       render: quantity,
     },
     {
-      title: 'ERP 已完工',
+      title: t('mfg.mes.erpCompleted'),
       dataIndex: 'completedQuantity',
       key: 'completedQuantity',
       width: 110,
       render: quantity,
     },
     {
-      title: 'MES 状态',
+      title: t('mfg.mes.mesStatus'),
       dataIndex: 'mesStatus',
       key: 'mesStatus',
       width: 110,
       render: (value?: string) => (value ? <Tag color="blue">{value}</Tag> : '-'),
     },
     {
-      title: 'MES 报工',
+      title: t('mfg.mes.mesReported'),
       dataIndex: 'mesReportedQuantity',
       key: 'mesReportedQuantity',
       width: 100,
       render: quantity,
     },
     {
-      title: 'MES 合格',
+      title: t('mfg.mes.mesQualified'),
       dataIndex: 'mesQualifiedQuantity',
       key: 'mesQualifiedQuantity',
       width: 100,
       render: quantity,
     },
     {
-      title: 'MES 完工',
+      title: t('mfg.mes.mesCompleted'),
       dataIndex: 'mesCompletedQuantity',
       key: 'mesCompletedQuantity',
       width: 100,
       render: quantity,
     },
     {
-      title: '差异',
+      title: t('mfg.mes.mismatch'),
       key: 'mismatch',
       width: 100,
       render: (_, record) =>
         record.completedMismatch ? (
-          <Tag color="red">数量不一致</Tag>
+          <Tag color="red">{t('mfg.mes.mismatchTag')}</Tag>
         ) : (
-          <Tag color="green">一致</Tag>
+          <Tag color="green">{t('mfg.mes.matchTag')}</Tag>
         ),
     },
     {
-      title: '同步状态',
+      title: t('mfg.mes.syncStatus'),
       dataIndex: 'mesSyncStatus',
       key: 'mesSyncStatus',
       width: 110,
@@ -211,7 +215,7 @@ export default function MesReconcilePage() {
       ),
     },
     {
-      title: '最近回调',
+      title: t('mfg.mes.lastCallback'),
       key: 'callback',
       width: 120,
       render: (_, record) =>
@@ -224,34 +228,34 @@ export default function MesReconcilePage() {
         ),
     },
     {
-      title: '失败原因',
+      title: t('mfg.mes.failReason'),
       dataIndex: 'mesLastError',
       key: 'mesLastError',
       ellipsis: true,
     },
     {
-      title: '操作',
+      title: t('mfg.common.action'),
       key: 'action',
       width: 300,
       render: (_, record) => (
         <Space size={4}>
           <Button size="small" onClick={() => void openDetail(record)}>
-            详情
+            {t('mfg.mes.detail')}
           </Button>
           {hasPermission('sys:erp:mes:push') ? (
             <Button size="small" onClick={() => void handlePush(record)}>
-              重推
+              {t('mfg.mes.push')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:mes:pull') ? (
             <Button size="small" onClick={() => void handlePull(record)}>
-              拉取
+              {t('mfg.mes.pull')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:mes:complete') &&
           (record.completedMismatch || record.callbackRejected) ? (
             <Button size="small" type="primary" onClick={() => openApply(record)}>
-              确认入库
+              {t('mfg.mes.confirmReceipt')}
             </Button>
           ) : null}
         </Space>
@@ -261,15 +265,15 @@ export default function MesReconcilePage() {
 
   const callbackColumns: TableProps<MesCallbackView>['columns'] = [
     {
-      title: '时间',
+      title: t('mfg.mes.time'),
       dataIndex: 'receivedAt',
       key: 'receivedAt',
       width: 160,
       render: formatTime,
     },
-    { title: '类型', dataIndex: 'callbackType', key: 'callbackType', width: 100 },
+    { title: t('mfg.mes.type'), dataIndex: 'callbackType', key: 'callbackType', width: 100 },
     {
-      title: '结果',
+      title: t('mfg.mes.result'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
@@ -279,44 +283,44 @@ export default function MesReconcilePage() {
         </Tag>
       ),
     },
-    { title: '事件键', dataIndex: 'sourceEventId', key: 'sourceEventId', ellipsis: true },
-    { title: '错误', dataIndex: 'error', key: 'error', ellipsis: true },
+    { title: t('mfg.mes.eventKey'), dataIndex: 'sourceEventId', key: 'sourceEventId', ellipsis: true },
+    { title: t('mfg.mes.error'), dataIndex: 'error', key: 'error', ellipsis: true },
   ];
 
   const taskColumns: TableProps<MesTaskView>['columns'] = [
-    { title: '任务号', dataIndex: 'taskNo', key: 'taskNo' },
-    { title: '序号', dataIndex: 'seqNo', key: 'seqNo', width: 70 },
-    { title: '工序', dataIndex: 'operationCode', key: 'operationCode', width: 110 },
+    { title: t('mfg.mes.taskNo'), dataIndex: 'taskNo', key: 'taskNo' },
+    { title: t('mfg.mes.seqNo'), dataIndex: 'seqNo', key: 'seqNo', width: 70 },
+    { title: t('mfg.common.operation'), dataIndex: 'operationCode', key: 'operationCode', width: 110 },
     {
-      title: '计划',
+      title: t('mfg.mes.planned'),
       dataIndex: 'plannedQuantity',
       key: 'plannedQuantity',
       width: 90,
       render: quantity,
     },
     {
-      title: '报工',
+      title: t('mfg.mes.reported'),
       dataIndex: 'reportedQuantity',
       key: 'reportedQuantity',
       width: 90,
       render: quantity,
     },
     {
-      title: '合格',
+      title: t('mfg.mes.qualified'),
       dataIndex: 'qualifiedQuantity',
       key: 'qualifiedQuantity',
       width: 90,
       render: quantity,
     },
     {
-      title: '完工',
+      title: t('mfg.mes.completed'),
       dataIndex: 'completedQuantity',
       key: 'completedQuantity',
       width: 90,
       render: quantity,
     },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 110,
@@ -329,7 +333,7 @@ export default function MesReconcilePage() {
       <Space wrap style={{ marginBottom: 12 }}>
         <Input
           allowClear
-          placeholder="订单号 / 物料"
+          placeholder={t('mfg.common.searchOrderItem')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -346,7 +350,7 @@ export default function MesReconcilePage() {
         />
         <Select
           allowClear
-          placeholder="下发状态"
+          placeholder={t('mfg.mes.syncStatusPlaceholder')}
           style={{ width: 140 }}
           value={mesSyncStatus}
           onChange={(value) => {
@@ -354,14 +358,14 @@ export default function MesReconcilePage() {
             resetToFirst();
           }}
           options={[
-            { value: 'NOT_SYNCED', label: '未下发' },
-            { value: 'PUSHED', label: '已下发' },
-            { value: 'FAILED', label: '下发失败' },
+            { value: 'NOT_SYNCED', label: t('mfg.mes.syncNotSynced') },
+            { value: 'PUSHED', label: t('mfg.mes.syncPushed') },
+            { value: 'FAILED', label: t('mfg.mes.pushFailedPlain') },
           ]}
         />
         <Select
           allowClear
-          placeholder="MES 状态"
+          placeholder={t('mfg.mes.mesStatus')}
           style={{ width: 140 }}
           value={mesStatus}
           onChange={(value) => {
@@ -369,15 +373,15 @@ export default function MesReconcilePage() {
             resetToFirst();
           }}
           options={[
-            { value: 'RECEIVED', label: '已接收' },
-            { value: 'DISPATCHED', label: '已派工' },
-            { value: 'IN_PROGRESS', label: '生产中' },
-            { value: 'COMPLETED', label: '已完工' },
-            { value: 'CLOSED', label: '已关闭' },
-            { value: 'CANCELLED', label: '已取消' },
+            { value: 'RECEIVED', label: t('mfg.mes.mesReceived') },
+            { value: 'DISPATCHED', label: t('mfg.mes.mesDispatched') },
+            { value: 'IN_PROGRESS', label: t('dict.status.IN_PROGRESS') },
+            { value: 'COMPLETED', label: t('dict.status.COMPLETED') },
+            { value: 'CLOSED', label: t('dict.status.CLOSED') },
+            { value: 'CANCELLED', label: t('dict.status.CANCELLED') },
           ]}
         />
-        <Button onClick={() => setVersion((value) => value + 1)}>刷新</Button>
+        <Button onClick={() => setVersion((value) => value + 1)}>{t('mfg.mes.refresh')}</Button>
       </Space>
       <Table
         rowKey="orderId"
@@ -397,7 +401,7 @@ export default function MesReconcilePage() {
         }}
       />
       <Drawer
-        title={`MES 对账详情 ${detail?.order.orderNo ?? ''}`}
+        title={t('mfg.mes.detailTitle', { orderNo: detail?.order.orderNo ?? '' })}
         width={900}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
@@ -405,27 +409,27 @@ export default function MesReconcilePage() {
         {detail ? (
           <>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label="ERP 状态">{detail.order.status}</Descriptions.Item>
-              <Descriptions.Item label="MES 状态">
+              <Descriptions.Item label={t('mfg.mes.erpStatus')}>{detail.order.status}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mes.mesStatus')}>
                 {detail.progress?.mesStatus ?? '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="MES 工单">
+              <Descriptions.Item label={t('mfg.mes.mesWorkOrder')}>
                 {detail.order.mesWorkOrderCode ?? detail.progress?.workOrderCode ?? '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="最近同步">
+              <Descriptions.Item label={t('mfg.mes.lastSync')}>
                 {formatTime(detail.order.mesSyncedAt)}
               </Descriptions.Item>
-              <Descriptions.Item label="ERP 已完工">
+              <Descriptions.Item label={t('mfg.mes.erpCompleted')}>
                 {quantity(detail.order.completedQuantity)}
               </Descriptions.Item>
-              <Descriptions.Item label="MES 已完工">
+              <Descriptions.Item label={t('mfg.mes.mesCompletedLabel')}>
                 {quantity(detail.progress?.completedQuantity)}
               </Descriptions.Item>
-              <Descriptions.Item label="失败原因" span={2}>
+              <Descriptions.Item label={t('mfg.mes.failReason')} span={2}>
                 {detail.order.mesLastError ?? '-'}
               </Descriptions.Item>
             </Descriptions>
-            <h4 style={{ marginTop: 16 }}>回调流水</h4>
+            <h4 style={{ marginTop: 16 }}>{t('mfg.mes.callbackHistory')}</h4>
             <Table
               rowKey="sourceEventId"
               size="small"
@@ -433,7 +437,7 @@ export default function MesReconcilePage() {
               dataSource={detail.callbacks}
               pagination={false}
             />
-            <h4 style={{ marginTop: 16 }}>MES 任务进度</h4>
+            <h4 style={{ marginTop: 16 }}>{t('mfg.mes.taskProgress')}</h4>
             <Table
               rowKey="taskNo"
               size="small"
@@ -445,27 +449,25 @@ export default function MesReconcilePage() {
         ) : null}
       </Drawer>
       <Drawer
-        title="人工确认完工入库"
+        title={t('mfg.mes.confirmTitle')}
         width={360}
         open={applyOpen}
         onClose={() => setApplyOpen(false)}
         extra={
           <Button type="primary" onClick={() => void handleApply()}>
-            确认入库
+            {t('mfg.mes.confirmReceipt')}
           </Button>
         }
       >
         <Form form={form} layout="vertical">
           <Form.Item
             name="quantity"
-            label="本次入库数量"
-            rules={[{ required: true, message: '请输入数量' }]}
+            label={t('mfg.mes.applyQuantityLabel')}
+            rules={[{ required: true, message: t('mfg.mes.quantityRequired') }]}
           >
             <InputNumber min={0.0001} step={1} style={{ width: '100%' }} />
           </Form.Item>
-          <span style={{ color: '#999' }}>
-            默认按「MES 完工 − ERP 已完工」带出，可手工调整；入库会按现有完工口径生成库存与凭证。
-          </span>
+          <span style={{ color: '#999' }}>{t('mfg.mes.applyHint')}</span>
         </Form>
       </Drawer>
     </>

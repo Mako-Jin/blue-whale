@@ -2,13 +2,19 @@ import React from 'react';
 import { ErrorBoundary } from '@bluewhale/whale-ui';
 import ReactDOM from 'react-dom/client';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import App from './App';
+import { I18nProvider, AntdLocaleProvider } from './i18n';
+import { tt } from './i18n/t';
 import './index.css';
 
 // 前端日志与审计接入：console 开发者日志 + 全局事件审计（REQ-SEC-006 通道③④）
 initAuditLogging();
+
+// 浏览器标签页标题随界面语言切换（qiankun 基座内由基座管标题）
+bindDocumentTitle(() => `Whale ERP - ${tt('shell.appTitle')}`);
 
 let root: ReactDOM.Root | null = null;
 
@@ -19,11 +25,15 @@ function render(props?: { container?: HTMLElement }) {
   root = ReactDOM.createRoot(mountNode);
   root.render(
     <React.StrictMode>
-      <ThemeProvider>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-      </ThemeProvider>
+      <I18nProvider>
+        <AntdLocaleProvider>
+          <ThemeProvider>
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
+          </ThemeProvider>
+        </AntdLocaleProvider>
+      </I18nProvider>
     </React.StrictMode>,
   );
 }

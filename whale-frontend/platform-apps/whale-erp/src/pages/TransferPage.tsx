@@ -27,8 +27,9 @@ import {
 } from '../api/scm';
 import { listErpItems, type ErpItem } from '../api/erp';
 import { pageWarehouses, type ErpWarehouse } from '../api/masterdata';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
-import { SCM_STATUS_LABEL, money, quantity, scmStatusColor } from '../utils/scm';
+import { money, quantity, scmStatusColor, scmStatusLabel } from '../utils/scm';
 
 /** 调拨分录表单值 */
 interface TransferLineFormValues {
@@ -48,6 +49,7 @@ interface TransferFormValues {
 
 /** 库存调拨页 */
 export default function TransferPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<TransferView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -102,20 +104,20 @@ export default function TransferPage() {
         uom: line.uom,
       })),
     });
-    message.success('库存调拨单已创建');
+    message.success(t('scm.transfer.created'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
 
   const handlePost = async (id: number) => {
     await postTransfer(id);
-    message.success('调拨已过账，调出仓出库、调入仓入库');
+    message.success(t('scm.transfer.posted'));
     setVersion((value) => value + 1);
   };
 
   const handleCancel = async (id: number) => {
     await cancelTransfer(id);
-    message.success('调拨单已取消');
+    message.success(t('scm.transfer.cancelled'));
     setVersion((value) => value + 1);
   };
 
@@ -124,47 +126,53 @@ export default function TransferPage() {
   };
 
   const columns: TableProps<TransferView>['columns'] = [
-    { title: '调拨单号', dataIndex: 'docNo', key: 'docNo', width: 180 },
-    { title: '调拨日期', dataIndex: 'transferDate', key: 'transferDate', width: 110 },
-    { title: '调出仓库', dataIndex: 'fromWarehouseName', key: 'fromWarehouseName' },
-    { title: '调入仓库', dataIndex: 'toWarehouseName', key: 'toWarehouseName' },
+    { title: t('scm.transfer.docNo'), dataIndex: 'docNo', key: 'docNo', width: 180 },
+    { title: t('scm.transfer.transferDate'), dataIndex: 'transferDate', key: 'transferDate', width: 110 },
+    { title: t('scm.transfer.fromWarehouse'), dataIndex: 'fromWarehouseName', key: 'fromWarehouseName' },
+    { title: t('scm.transfer.toWarehouse'), dataIndex: 'toWarehouseName', key: 'toWarehouseName' },
     {
-      title: '总数量',
+      title: t('scm.transfer.totalQuantity'),
       dataIndex: 'totalQuantity',
       key: 'totalQuantity',
       width: 110,
       render: quantity,
     },
-    { title: '总金额', dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
+    { title: t('scm.transfer.totalAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
-        <Tag color={scmStatusColor(String(value))}>{SCM_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={scmStatusColor(String(value))}>{scmStatusLabel(String(value), t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 200,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => handleDetail(record.id)}>
-            查看
+            {t('common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:transfer:post') ? (
-            <Popconfirm title="过账后不可撤销，确认继续？" onConfirm={() => handlePost(record.id)}>
+            <Popconfirm
+              title={t('scm.transfer.postConfirm')}
+              onConfirm={() => handlePost(record.id)}
+            >
               <Button type="link" size="small">
-                过账
+                {t('scm.common.post')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'DRAFT' && hasPermission('sys:erp:transfer:cancel') ? (
-            <Popconfirm title="确认取消该调拨单？" onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm
+              title={t('scm.transfer.cancelConfirm')}
+              onConfirm={() => handleCancel(record.id)}
+            >
               <Button type="link" size="small" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -174,13 +182,13 @@ export default function TransferPage() {
   ];
 
   const lineColumns: TableProps<TransferLineView>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
-    { title: '单位成本', dataIndex: 'unitCost', key: 'unitCost', width: 120, render: money },
-    { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    { title: t('scm.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
+    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
+    { title: t('scm.common.unitCost'), dataIndex: 'unitCost', key: 'unitCost', width: 120, render: money },
+    { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
   ];
 
   return (
@@ -188,35 +196,35 @@ export default function TransferPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="调拨单号 / 仓库"
+          placeholder={t('scm.transfer.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         <Button
           onClick={() => setStatus('DRAFT')}
           type={status === 'DRAFT' ? 'primary' : 'default'}
         >
-          草稿
+          {t('dict.status.DRAFT')}
         </Button>
         <Button
           onClick={() => setStatus('POSTED')}
           type={status === 'POSTED' ? 'primary' : 'default'}
         >
-          已过账
+          {t('dict.status.POSTED')}
         </Button>
         {hasPermission('sys:erp:transfer:add') ? (
           <Button type="primary" onClick={openCreate}>
-            新增调拨单
+            {t('scm.transfer.createBtn')}
           </Button>
         ) : null}
       </Space>
       <Table<TransferView> rowKey="id" loading={loading} columns={columns} dataSource={data} />
       <Modal
         open={createOpen}
-        title="新增库存调拨单"
+        title={t('scm.transfer.createTitle')}
         width={880}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
@@ -226,8 +234,8 @@ export default function TransferPage() {
           <Space size="large" wrap>
             <Form.Item
               name="fromWarehouseId"
-              label="调出仓库"
-              rules={[{ required: true, message: '请选择调出仓库' }]}
+              label={t('scm.transfer.fromWarehouse')}
+              rules={[{ required: true, message: t('scm.transfer.fromWarehouseRequired') }]}
             >
               <Select
                 showSearch
@@ -241,8 +249,8 @@ export default function TransferPage() {
             </Form.Item>
             <Form.Item
               name="toWarehouseId"
-              label="调入仓库"
-              rules={[{ required: true, message: '请选择调入仓库' }]}
+              label={t('scm.transfer.toWarehouse')}
+              rules={[{ required: true, message: t('scm.transfer.toWarehouseRequired') }]}
             >
               <Select
                 showSearch
@@ -254,7 +262,7 @@ export default function TransferPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="transferDate" label="调拨日期" rules={[{ required: true }]}>
+            <Form.Item name="transferDate" label={t('scm.transfer.transferDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
           </Space>
@@ -265,12 +273,12 @@ export default function TransferPage() {
                   <Space key={field.key} align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'itemCode']}
-                      rules={[{ required: true, message: '请选择物料' }]}
+                      rules={[{ required: true, message: t('scm.common.itemRequired') }]}
                     >
                       <Select
                         showSearch
                         optionFilterProp="label"
-                        placeholder="物料"
+                        placeholder={t('scm.common.item')}
                         style={{ width: 280 }}
                         options={items.map((item) => ({
                           value: item.code,
@@ -280,37 +288,37 @@ export default function TransferPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
-                      rules={[{ required: true, message: '数量' }]}
+                      rules={[{ required: true, message: t('scm.common.quantity') }]}
                     >
                       <InputNumber
-                        placeholder="数量"
+                        placeholder={t('scm.common.quantity')}
                         min={0.0001}
                         precision={4}
                         style={{ width: 120 }}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder="单位" style={{ width: 90 }} maxLength={16} />
+                      <Input placeholder={t('scm.common.uom')} style={{ width: 90 }} maxLength={16} />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Space>
                 ))}
                 <Button type="dashed" onClick={() => add({ quantity: 1 })} block>
-                  增加分录
+                  {t('scm.common.addLine')}
                 </Button>
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? `调拨单 ${detail.docNo}` : '调拨单详情'}
+        title={detail ? t('scm.transfer.docTitle', { no: detail.docNo }) : t('scm.transfer.detailTitle')}
         footer={null}
         width={880}
         onCancel={() => setDetail(null)}
@@ -319,12 +327,12 @@ export default function TransferPage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
-              <span>调出：{detail.fromWarehouseName}</span>
-              <span>调入：{detail.toWarehouseName}</span>
-              <span>日期：{detail.transferDate}</span>
-              <span>状态：{SCM_STATUS_LABEL[detail.status] ?? detail.status}</span>
-              <span>数量：{quantity(detail.totalQuantity)}</span>
-              <span>金额：{money(detail.totalAmount)}</span>
+              <span>{t('scm.transfer.fromLine', { value: String(detail.fromWarehouseName) })}</span>
+              <span>{t('scm.transfer.toLine', { value: String(detail.toWarehouseName) })}</span>
+              <span>{t('scm.common.dateLine', { value: detail.transferDate })}</span>
+              <span>{t('scm.common.statusLine', { value: scmStatusLabel(detail.status, t) })}</span>
+              <span>{t('scm.transfer.qtyLine', { value: quantity(detail.totalQuantity) })}</span>
+              <span>{t('scm.common.amountLine', { value: money(detail.totalAmount) })}</span>
             </Space>
             <Table<TransferLineView>
               rowKey="lineNo"

@@ -17,13 +17,13 @@ import {
 import type { TableProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
-  HR_STATUS_LABEL,
   addKpi,
   appraise,
   closePerformanceCycle,
   createPerformanceCycle,
   getPerformanceCycle,
   hrStatusColor,
+  hrStatusLabel,
   pageEmployees,
   pagePerformanceCycles,
   type AppraisalView,
@@ -31,6 +31,8 @@ import {
   type KpiView,
   type PerformanceCycleView,
 } from '../api/hr';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 import { hasPermission } from '../utils/permission';
 import { quantity } from '../utils/scm';
 
@@ -70,6 +72,7 @@ function CycleModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<CycleFormValues>();
   const [month, setMonth] = useState<Dayjs>(dayjs());
 
@@ -80,7 +83,7 @@ function CycleModal({
     setMonth(current);
     form.setFieldsValue({
       month: current,
-      name: `${current.format('YYYY-MM')} 绩效`,
+      name: tt('ehr.performance.defaultName', { period: current.format('YYYY-MM') }),
       startDate: current.startOf('month'),
       endDate: current.endOf('month'),
     });
@@ -96,14 +99,14 @@ function CycleModal({
       endDate: values.endDate.format('YYYY-MM-DD'),
       remark: values.remark,
     });
-    message.success('绩效周期已创建');
+    message.success(t('ehr.performance.created'));
     onSaved();
   };
 
   return (
     <Modal
       open={open}
-      title="新建绩效周期"
+      title={t('ehr.performance.create')}
       width={560}
       onOk={handleOk}
       onCancel={onCancel}
@@ -112,16 +115,16 @@ function CycleModal({
       <Form form={form} layout="vertical">
         <Form.Item
           name="name"
-          label="周期名称"
-          rules={[{ required: true, message: '请输入周期名称' }]}
+          label={t('ehr.performance.cycleName')}
+          rules={[{ required: true, message: t('ehr.performance.cycleNameRequired') }]}
         >
           <Input maxLength={64} />
         </Form.Item>
         <Space size="middle" wrap>
           <Form.Item
             name="month"
-            label="考核期间"
-            rules={[{ required: true, message: '请选择期间' }]}
+            label={t('ehr.performance.appraisalPeriod')}
+            rules={[{ required: true, message: t('ehr.performance.periodRequired') }]}
           >
             <DatePicker
               picker="month"
@@ -136,20 +139,20 @@ function CycleModal({
               }}
             />
           </Form.Item>
-          <Form.Item name="startDate" label="开始日期" rules={[{ required: true }]}>
+          <Form.Item name="startDate" label={t('common.startDate')} rules={[{ required: true }]}>
             <DatePicker
               format="YYYY-MM-DD"
               disabledDate={(date) => date.isAfter(month.endOf('month'))}
             />
           </Form.Item>
-          <Form.Item name="endDate" label="结束日期" rules={[{ required: true }]}>
+          <Form.Item name="endDate" label={t('common.endDate')} rules={[{ required: true }]}>
             <DatePicker
               format="YYYY-MM-DD"
               disabledDate={(date) => date.isBefore(month.startOf('month'))}
             />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -167,6 +170,7 @@ function KpiModal({
   onCancel: () => void;
   onSaved: (values: KpiFormValues) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<KpiFormValues>();
 
   useEffect(() => {
@@ -182,27 +186,33 @@ function KpiModal({
   };
 
   return (
-    <Modal open={open} title="新增绩效指标" onOk={handleOk} onCancel={onCancel} destroyOnHidden>
+    <Modal
+      open={open}
+      title={t('ehr.performance.addKpiTitle')}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
       <Form form={form} layout="vertical">
         <Form.Item
           name="name"
-          label="指标名称"
-          rules={[{ required: true, message: '请输入指标名称' }]}
+          label={t('ehr.performance.kpiName')}
+          rules={[{ required: true, message: t('ehr.performance.kpiNameRequired') }]}
         >
           <Input maxLength={64} />
         </Form.Item>
         <Space size="middle" wrap>
-          <Form.Item name="weight" label="权重(%)">
+          <Form.Item name="weight" label={t('ehr.performance.weight')}>
             <InputNumber min={0} max={100} precision={2} style={{ width: 120 }} />
           </Form.Item>
-          <Form.Item name="targetValue" label="目标值">
+          <Form.Item name="targetValue" label={t('ehr.performance.targetValue')}>
             <InputNumber min={0} precision={2} style={{ width: 120 }} />
           </Form.Item>
-          <Form.Item name="unit" label="单位">
+          <Form.Item name="unit" label={t('ehr.performance.unit')}>
             <Input maxLength={16} style={{ width: 100 }} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -224,6 +234,7 @@ function AppraisalModal({
   onCancel: () => void;
   onSaved: (values: AppraisalFormValues) => Promise<void>;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<AppraisalFormValues>();
 
   useEffect(() => {
@@ -241,7 +252,7 @@ function AppraisalModal({
   return (
     <Modal
       open={open}
-      title="录入考核结果"
+      title={t('ehr.performance.appraiseTitle')}
       width={560}
       onOk={handleOk}
       onCancel={onCancel}
@@ -251,19 +262,27 @@ function AppraisalModal({
         <Space size="middle" wrap>
           <Form.Item
             name="employeeNo"
-            label="员工"
-            rules={[{ required: true, message: '请选择员工' }]}
+            label={t('common.employee')}
+            rules={[{ required: true, message: t('ehr.pleaseSelectEmployee') }]}
           >
             <SelectEmployeeBasic employees={employees} />
           </Form.Item>
-          <Form.Item name="kpiId" label="指标" rules={[{ required: true, message: '请选择指标' }]}>
+          <Form.Item
+            name="kpiId"
+            label={t('ehr.performance.kpi')}
+            rules={[{ required: true, message: t('ehr.performance.kpiRequired') }]}
+          >
             <SelectKpiBasic kpis={kpis} />
           </Form.Item>
-          <Form.Item name="score" label="得分" rules={[{ required: true, message: '请输入得分' }]}>
+          <Form.Item
+            name="score"
+            label={t('ehr.performance.score')}
+            rules={[{ required: true, message: t('ehr.performance.scoreRequired') }]}
+          >
             <InputNumber min={0} max={100} precision={2} style={{ width: 120 }} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="评语">
+        <Form.Item name="remark" label={t('ehr.performance.comment')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
       </Form>
@@ -273,12 +292,13 @@ function AppraisalModal({
 
 /** 员工下拉 */
 function SelectEmployeeBasic({ employees }: { employees: EmployeeView[] }) {
+  const { t } = useI18n();
   return (
     <Select
       showSearch
       allowClear
       optionFilterProp="label"
-      placeholder="选择员工"
+      placeholder={t('ehr.selectEmployee')}
       style={{ width: 220 }}
       options={employees.map((employee) => ({
         value: employee.employeeNo,
@@ -290,14 +310,15 @@ function SelectEmployeeBasic({ employees }: { employees: EmployeeView[] }) {
 
 /** 指标下拉 */
 function SelectKpiBasic({ kpis }: { kpis: KpiView[] }) {
+  const { t } = useI18n();
   return (
     <Select
       allowClear
-      placeholder="选择指标"
+      placeholder={t('ehr.performance.selectKpi')}
       style={{ width: 220 }}
       options={kpis.map((kpi) => ({
         value: kpi.id,
-        label: `${kpi.name}（权重 ${kpi.weight}%）`,
+        label: t('ehr.performance.kpiOption', { name: kpi.name, weight: kpi.weight }),
       }))}
     />
   );
@@ -305,6 +326,7 @@ function SelectKpiBasic({ kpis }: { kpis: KpiView[] }) {
 
 /** 绩效页 */
 export default function PerformancePage() {
+  const { t } = useI18n();
   const [data, setData] = useState<PerformanceCycleView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -343,7 +365,7 @@ export default function PerformancePage() {
       unit: values.unit,
       remark: values.remark,
     });
-    message.success('绩效指标已新增');
+    message.success(t('ehr.performance.kpiAdded'));
     setKpiOpen(false);
     await refreshDetail(detail.id);
     setVersion((value) => value + 1);
@@ -366,7 +388,7 @@ export default function PerformancePage() {
       score: Number(values.score ?? 0),
       remark: values.remark,
     });
-    message.success('考核结果已保存');
+    message.success(t('ehr.performance.appraisalSaved'));
     setAppraisalOpen(false);
     await refreshDetail(detail.id);
     setVersion((value) => value + 1);
@@ -374,7 +396,7 @@ export default function PerformancePage() {
 
   const handleClose = async (id: number) => {
     await closePerformanceCycle(id);
-    message.success('绩效周期已关闭');
+    message.success(t('ehr.performance.closed'));
     if (detail?.id === id) {
       await refreshDetail(id);
     }
@@ -382,36 +404,41 @@ export default function PerformancePage() {
   };
 
   const columns: TableProps<PerformanceCycleView>['columns'] = [
-    { title: '周期编号', dataIndex: 'cycleNo', key: 'cycleNo', width: 170 },
-    { title: '周期名称', dataIndex: 'name', key: 'name' },
-    { title: '考核期间', dataIndex: 'period', key: 'period', width: 110 },
-    { title: '开始日期', dataIndex: 'startDate', key: 'startDate', width: 120 },
-    { title: '结束日期', dataIndex: 'endDate', key: 'endDate', width: 120 },
+    { title: t('ehr.performance.cycleNo'), dataIndex: 'cycleNo', key: 'cycleNo', width: 170 },
+    { title: t('ehr.performance.cycleName'), dataIndex: 'name', key: 'name' },
     {
-      title: '状态',
+      title: t('ehr.performance.appraisalPeriod'),
+      dataIndex: 'period',
+      key: 'period',
+      width: 110,
+    },
+    { title: t('common.startDate'), dataIndex: 'startDate', key: 'startDate', width: 120 },
+    { title: t('common.endDate'), dataIndex: 'endDate', key: 'endDate', width: 120 },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => (
-        <Tag color={hrStatusColor(String(value))}>{HR_STATUS_LABEL[String(value)] ?? value}</Tag>
+        <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 150,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => void refreshDetail(record.id)}>
-            查看
+            {t('common.view')}
           </Button>
           {record.status === 'IN_PROGRESS' && hasPermission('sys:erp:hr:performance:close') ? (
             <Popconfirm
-              title="关闭后不可再录入指标与考核，确认？"
+              title={t('ehr.performance.closeConfirm')}
               onConfirm={() => handleClose(record.id)}
             >
               <Button type="link" size="small">
-                关闭
+                {t('ehr.performance.close')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -421,25 +448,48 @@ export default function PerformancePage() {
   ];
 
   const kpiColumns: TableProps<KpiView>['columns'] = [
-    { title: '指标名称', dataIndex: 'name', key: 'name' },
-    { title: '权重(%)', dataIndex: 'weight', key: 'weight', width: 100, render: quantity },
-    { title: '目标值', dataIndex: 'targetValue', key: 'targetValue', width: 110, render: quantity },
-    { title: '单位', dataIndex: 'unit', key: 'unit', width: 90 },
+    { title: t('ehr.performance.kpiName'), dataIndex: 'name', key: 'name' },
+    {
+      title: t('ehr.performance.weight'),
+      dataIndex: 'weight',
+      key: 'weight',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('ehr.performance.targetValue'),
+      dataIndex: 'targetValue',
+      key: 'targetValue',
+      width: 110,
+      render: quantity,
+    },
+    { title: t('ehr.performance.unit'), dataIndex: 'unit', key: 'unit', width: 90 },
   ];
 
   const appraisalColumns: TableProps<AppraisalView>['columns'] = [
-    { title: '员工编号', dataIndex: 'employeeNo', key: 'employeeNo', width: 120 },
-    { title: '员工姓名', dataIndex: 'employeeName', key: 'employeeName', width: 110 },
-    { title: '指标', dataIndex: 'kpiName', key: 'kpiName' },
-    { title: '得分', dataIndex: 'score', key: 'score', width: 90, render: quantity },
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 120 },
     {
-      title: '等级',
+      title: t('ehr.performance.employeeName'),
+      dataIndex: 'employeeName',
+      key: 'employeeName',
+      width: 110,
+    },
+    { title: t('ehr.performance.kpi'), dataIndex: 'kpiName', key: 'kpiName' },
+    {
+      title: t('ehr.performance.score'),
+      dataIndex: 'score',
+      key: 'score',
+      width: 90,
+      render: quantity,
+    },
+    {
+      title: t('ehr.performance.grade'),
       dataIndex: 'grade',
       key: 'grade',
       width: 80,
       render: (value) => <Tag color="blue">{value}</Tag>,
     },
-    { title: '评语', dataIndex: 'remark', key: 'remark' },
+    { title: t('ehr.performance.comment'), dataIndex: 'remark', key: 'remark' },
   ];
 
   return (
@@ -447,12 +497,12 @@ export default function PerformancePage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="周期编号 / 名称"
+          placeholder={t('ehr.performance.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         {['DRAFT', 'IN_PROGRESS', 'CLOSED'].map((value) => (
           <Button
@@ -460,12 +510,12 @@ export default function PerformancePage() {
             onClick={() => setStatus(value)}
             type={status === value ? 'primary' : 'default'}
           >
-            {HR_STATUS_LABEL[value] ?? value}
+            {hrStatusLabel(value, t)}
           </Button>
         ))}
         {hasPermission('sys:erp:hr:performance:create') ? (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            新建绩效周期
+            {t('ehr.performance.create')}
           </Button>
         ) : null}
       </Space>
@@ -486,7 +536,11 @@ export default function PerformancePage() {
       />
       <Modal
         open={detail !== null}
-        title={detail ? `绩效周期 ${detail.cycleNo}` : '绩效周期详情'}
+        title={
+          detail
+            ? t('ehr.performance.detailTitle', { no: detail.cycleNo })
+            : t('ehr.performance.detail')
+        }
         footer={null}
         width={1000}
         onCancel={() => setDetail(null)}
@@ -495,16 +549,16 @@ export default function PerformancePage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
-              <span>名称：{detail.name}</span>
-              <span>期间：{detail.period}</span>
-              <span>状态：{HR_STATUS_LABEL[detail.status] ?? detail.status}</span>
+              <span>{t('ehr.label.nameWithValue', { value: detail.name })}</span>
+              <span>{t('ehr.label.periodWithValue', { value: detail.period })}</span>
+              <span>{t('ehr.label.statusWithValue', { value: hrStatusLabel(detail.status, t) })}</span>
               {detail.status !== 'CLOSED' && hasPermission('sys:erp:hr:performance:appraise') ? (
                 <Space>
                   <Button size="small" onClick={() => setKpiOpen(true)}>
-                    新增指标
+                    {t('ehr.performance.addKpi')}
                   </Button>
                   <Button size="small" type="primary" onClick={() => void openAppraisal()}>
-                    录入考核
+                    {t('ehr.performance.appraise')}
                   </Button>
                 </Space>
               ) : null}
@@ -512,7 +566,7 @@ export default function PerformancePage() {
             <Table<KpiView>
               rowKey="id"
               size="small"
-              title={() => '绩效指标'}
+              title={() => t('ehr.performance.kpiTitle')}
               columns={kpiColumns}
               dataSource={detail.kpis ?? []}
               pagination={false}
@@ -520,7 +574,7 @@ export default function PerformancePage() {
             <Table<AppraisalView>
               rowKey="id"
               size="small"
-              title={() => '考核结果'}
+              title={() => t('ehr.performance.appraisalTitle')}
               columns={appraisalColumns}
               dataSource={detail.appraisals ?? []}
               pagination={false}

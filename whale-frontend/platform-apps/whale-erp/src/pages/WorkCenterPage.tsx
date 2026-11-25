@@ -22,11 +22,13 @@ import {
   type WorkCenterInput,
   type WorkCenterView,
 } from '../api/mfg';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
 import { quantity } from '../utils/scm';
 
 /** 工作中心页 */
 export default function WorkCenterPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<WorkCenterView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -68,10 +70,10 @@ export default function WorkCenterPage() {
     if (!values) return;
     if (editing) {
       await updateWorkCenter(editing.id, values);
-      message.success('工作中心已更新');
+      message.success(t('mfg.wc.updated'));
     } else {
       await createWorkCenter(values);
-      message.success('工作中心已创建');
+      message.success(t('mfg.wc.created'));
     }
     setOpen(false);
     setVersion((value) => value + 1);
@@ -79,56 +81,56 @@ export default function WorkCenterPage() {
 
   const handleDelete = async (id: number) => {
     await deleteWorkCenter(id);
-    message.success('工作中心已删除');
+    message.success(t('mfg.wc.deleted'));
     setVersion((value) => value + 1);
   };
 
   const columns: TableProps<WorkCenterView>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code', width: 140 },
-    { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: '部门', dataIndex: 'department', key: 'department', width: 140 },
+    { title: t('mfg.wc.code'), dataIndex: 'code', key: 'code', width: 140 },
+    { title: t('mfg.wc.name'), dataIndex: 'name', key: 'name' },
+    { title: t('mfg.wc.department'), dataIndex: 'department', key: 'department', width: 140 },
     {
-      title: '日产能(小时)',
+      title: t('mfg.wc.dailyCapacity'),
       dataIndex: 'dailyCapacityHours',
       key: 'dailyCapacityHours',
       width: 130,
       render: quantity,
     },
     {
-      title: '效率(%)',
+      title: t('mfg.wc.efficiency'),
       dataIndex: 'efficiencyRate',
       key: 'efficiencyRate',
       width: 100,
       render: quantity,
     },
-    { title: '工作日', dataIndex: 'workDays', key: 'workDays', width: 140 },
+    { title: t('mfg.wc.workDays'), dataIndex: 'workDays', key: 'workDays', width: 140 },
     {
-      title: '状态',
+      title: t('mfg.common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('dict.status.ENABLED') : t('dict.status.DISABLED')}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('mfg.common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('mfg.common.action'),
       key: 'action',
       width: 140,
       render: (_, record) => (
         <Space size="small">
           {hasPermission('sys:erp:mfg:workcenter:edit') ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('mfg.common.edit')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:mfg:workcenter:delete') ? (
-            <Popconfirm title="确认删除该工作中心？" onConfirm={() => handleDelete(record.id)}>
+            <Popconfirm title={t('mfg.wc.deleteConfirm')} onConfirm={() => handleDelete(record.id)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('mfg.common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -142,35 +144,35 @@ export default function WorkCenterPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="编码 / 名称 / 部门"
+          placeholder={t('mfg.wc.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('mfg.common.all')}
         </Button>
         <Button
           onClick={() => setStatus('ENABLED')}
           type={status === 'ENABLED' ? 'primary' : 'default'}
         >
-          启用
+          {t('dict.status.ENABLED')}
         </Button>
         <Button
           onClick={() => setStatus('DISABLED')}
           type={status === 'DISABLED' ? 'primary' : 'default'}
         >
-          停用
+          {t('dict.status.DISABLED')}
         </Button>
         {hasPermission('sys:erp:mfg:workcenter:add') ? (
           <Button type="primary" onClick={openCreate}>
-            新增工作中心
+            {t('mfg.wc.create')}
           </Button>
         ) : null}
       </Space>
       <Table<WorkCenterView> rowKey="id" loading={loading} columns={columns} dataSource={data} />
       <Modal
         open={open}
-        title={editing ? `编辑工作中心 ${editing.code}` : '新增工作中心'}
+        title={editing ? t('mfg.wc.editTitle', { code: editing.code }) : t('mfg.wc.create')}
         width={680}
         onOk={handleSave}
         onCancel={() => setOpen(false)}
@@ -178,43 +180,43 @@ export default function WorkCenterPage() {
       >
         <Form form={form} layout="vertical">
           <Space size="large" wrap>
-            <Form.Item name="code" label="编码" rules={[{ required: true, message: '请输入编码' }]}>
+            <Form.Item name="code" label={t('mfg.wc.code')} rules={[{ required: true, message: t('mfg.wc.codeRequired') }]}>
               <Input style={{ width: 200 }} maxLength={64} />
             </Form.Item>
-            <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
+            <Form.Item name="name" label={t('mfg.wc.name')} rules={[{ required: true, message: t('mfg.wc.nameRequired') }]}>
               <Input style={{ width: 240 }} maxLength={128} />
             </Form.Item>
           </Space>
           <Space size="large" wrap>
-            <Form.Item name="department" label="所属部门">
+            <Form.Item name="department" label={t('mfg.wc.departmentLabel')}>
               <Input style={{ width: 220 }} maxLength={128} />
             </Form.Item>
             <Form.Item
               name="dailyCapacityHours"
-              label="日产能（小时）"
-              rules={[{ required: true, message: '请输入日产能' }]}
+              label={t('mfg.wc.dailyCapacity')}
+              rules={[{ required: true, message: t('mfg.wc.dailyCapacityRequired') }]}
             >
               <InputNumber min={0.01} precision={2} style={{ width: 150 }} />
             </Form.Item>
-            <Form.Item name="efficiencyRate" label="效率（%）">
+            <Form.Item name="efficiencyRate" label={t('mfg.wc.efficiency')}>
               <InputNumber min={0} max={100} precision={2} style={{ width: 120 }} />
             </Form.Item>
           </Space>
           <Space size="large" wrap>
-            <Form.Item name="workDays" label="工作日（1=周一 … 7=周日）">
+            <Form.Item name="workDays" label={t('mfg.wc.workDaysLabel')}>
               <Input style={{ width: 200 }} maxLength={20} placeholder="1,2,3,4,5" />
             </Form.Item>
-            <Form.Item name="status" label="状态">
+            <Form.Item name="status" label={t('mfg.common.status')}>
               <Select
                 style={{ width: 120 }}
                 options={[
-                  { value: 'ENABLED', label: '启用' },
-                  { value: 'DISABLED', label: '停用' },
+                  { value: 'ENABLED', label: t('dict.status.ENABLED') },
+                  { value: 'DISABLED', label: t('dict.status.DISABLED') },
                 ]}
               />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('mfg.common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>

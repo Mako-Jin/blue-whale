@@ -2,6 +2,7 @@
 import { useEffect } from 'react';
 import { Form, Input, Modal, Select, message } from 'antd';
 import { saveErpItem, type ErpItem, type ErpItemInput } from '../api/erp';
+import { useI18n } from '../i18n';
 
 interface FormModalProps {
   /** 弹窗可见性 */
@@ -15,6 +16,7 @@ interface FormModalProps {
 }
 
 export default function FormModal({ open, initial, onCancel, onSaved }: FormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<ErpItemInput>();
 
   // 弹窗打开时按编辑/新增初始化表单值
@@ -32,7 +34,7 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
     const values = await form.validateFields().catch(() => null);
     if (!values) return;
     await saveErpItem({ ...values, id: initial?.id });
-    message.success('保存成功');
+    message.success(t('basic.saved'));
     form.resetFields();
     onSaved();
   };
@@ -40,28 +42,28 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
   return (
     <Modal
       open={open}
-      title={initial ? '编辑' : '新增'}
+      title={initial ? t('common.edit') : t('common.create')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
     >
       <Form form={form} layout="vertical" initialValues={{ status: 'ENABLED' }}>
-        <Form.Item name="code" label="编码" rules={[{ required: true, message: '请输入编码' }]}>
-          <Input placeholder="如 ERP-001" />
+        <Form.Item name="code" label={t('common.code')} rules={[{ required: true, message: t('basic.codeRequired') }]}>
+          <Input placeholder={t('basic.codePlaceholder')} />
         </Form.Item>
-        <Form.Item name="name" label="名称" rules={[{ required: true, message: '请输入名称' }]}>
-          <Input placeholder="请输入名称" />
+        <Form.Item name="name" label={t('common.name')} rules={[{ required: true, message: t('basic.nameRequired') }]}>
+          <Input placeholder={t('basic.nameRequired')} />
         </Form.Item>
-        <Form.Item name="status" label="状态" rules={[{ required: true, message: '请选择状态' }]}>
+        <Form.Item name="status" label={t('common.status')} rules={[{ required: true, message: t('basic.statusRequired') }]}>
           <Select
             options={[
-              { value: 'ENABLED', label: '启用' },
-              { value: 'DISABLED', label: '禁用' },
+              { value: 'ENABLED', label: t('basic.enabled') },
+              { value: 'DISABLED', label: t('basic.disabled') },
             ]}
           />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
-          <Input.TextArea rows={3} placeholder="选填" />
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={3} placeholder={t('basic.optional')} />
         </Form.Item>
       </Form>
     </Modal>

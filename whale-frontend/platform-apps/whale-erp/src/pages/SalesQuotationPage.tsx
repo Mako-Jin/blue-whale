@@ -33,14 +33,16 @@ import {
   type ErpCustomer,
   type ErpWarehouse,
 } from '../api/masterdata';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
 import { SCM_STATUS_LABEL, money, quantity, scmStatusColor } from '../utils/scm';
 
-/** 销售报价状态文案（补充接受与转单状态） */
-const QUOTATION_STATUS_LABEL: Record<string, string> = {
+/** 销售报价状态文案键（补充接受与转单状态；渲染期 t() 现翻，不冻中文） */
+const QUOTATION_STATUS_LABEL: Record<string, MessageKey> = {
   ...SCM_STATUS_LABEL,
-  ACCEPTED: '已接受',
-  CONVERTED: '已转单',
+  ACCEPTED: 'scm.sq.accepted',
+  CONVERTED: 'scm.common.converted',
 };
 
 /** 销售报价分录表单值 */
@@ -64,6 +66,7 @@ interface QuotationFormValues {
 
 /** 销售报价页 */
 export default function SalesQuotationPage() {
+  const { t } = useI18n();
   const [data, setData] = useState<SalesQuotationView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -126,26 +129,26 @@ export default function SalesQuotationPage() {
         uom: line.uom,
       })),
     });
-    message.success('销售报价单已创建（草稿）');
+    message.success(t('scm.sq.created'));
     setCreateOpen(false);
     setVersion((value) => value + 1);
   };
 
   const handleAccept = async (id: number) => {
     await acceptSalesQuotation(id);
-    message.success('销售报价单已被客户接受');
+    message.success(t('scm.sq.customerAccepted'));
     setVersion((value) => value + 1);
   };
 
   const handleConvert = async (id: number) => {
     await convertSalesQuotation(id);
-    message.success('销售报价已转为销售订单（草稿）');
+    message.success(t('scm.sq.convertDone'));
     setVersion((value) => value + 1);
   };
 
   const handleCancel = async (id: number) => {
     await cancelSalesQuotation(id);
-    message.success('销售报价单已取消');
+    message.success(t('scm.sq.cancelled'));
     setVersion((value) => value + 1);
   };
 
@@ -158,53 +161,65 @@ export default function SalesQuotationPage() {
     !['CONVERTED', 'CANCELLED'].includes(record.status);
 
   const columns: TableProps<SalesQuotationView>['columns'] = [
-    { title: '报价单号', dataIndex: 'docNo', key: 'docNo', width: 170 },
-    { title: '客户', dataIndex: 'customerName', key: 'customerName' },
-    { title: '报价日期', dataIndex: 'docDate', key: 'docDate', width: 110 },
-    { title: '有效期至', dataIndex: 'validUntil', key: 'validUntil', width: 110 },
+    { title: t('scm.sq.docNo'), dataIndex: 'docNo', key: 'docNo', width: 170 },
+    { title: t('scm.common.customer'), dataIndex: 'customerName', key: 'customerName' },
+    { title: t('scm.sq.docDate'), dataIndex: 'docDate', key: 'docDate', width: 110 },
+    { title: t('scm.sq.validUntil'), dataIndex: 'validUntil', key: 'validUntil', width: 110 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 110,
-      render: (value) => (
-        <Tag color={scmStatusColor(String(value))}>
-          {QUOTATION_STATUS_LABEL[String(value)] ?? value}
-        </Tag>
-      ),
+      render: (value) => {
+        const label = QUOTATION_STATUS_LABEL[String(value)];
+        return (
+          <Tag color={scmStatusColor(String(value))}>{label ? t(label) : String(value)}</Tag>
+        );
+      },
     },
-    { title: '报价金额', dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
-    { title: '已转订单号', dataIndex: 'convertedOrderNo', key: 'convertedOrderNo', width: 170 },
+    { title: t('scm.sq.totalAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
     {
-      title: '操作',
+      title: t('scm.common.convertedOrderNo'),
+      dataIndex: 'convertedOrderNo',
+      key: 'convertedOrderNo',
+      width: 170,
+    },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 220,
       render: (_, record) => (
         <Space size="small">
           <Button type="link" size="small" onClick={() => handleDetail(record.id)}>
-            查看
+            {t('common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:sales-quotation:accept') ? (
-            <Popconfirm title="确认客户已接受该报价？" onConfirm={() => handleAccept(record.id)}>
+            <Popconfirm
+              title={t('scm.sq.acceptConfirm')}
+              onConfirm={() => handleAccept(record.id)}
+            >
               <Button type="link" size="small">
-                接受
+                {t('scm.sq.accept')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'ACCEPTED' && hasPermission('sys:erp:sales-quotation:convert') ? (
             <Popconfirm
-              title="转单后将生成销售订单草稿，确认继续？"
+              title={t('scm.sq.convertConfirm')}
               onConfirm={() => handleConvert(record.id)}
             >
               <Button type="link" size="small">
-                转单
+                {t('scm.common.convert')}
               </Button>
             </Popconfirm>
           ) : null}
           {cancellable(record) && hasPermission('sys:erp:sales-quotation:cancel') ? (
-            <Popconfirm title="确认取消该销售报价单？" onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm
+              title={t('scm.sq.cancelConfirm')}
+              onConfirm={() => handleCancel(record.id)}
+            >
               <Button type="link" size="small" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -214,13 +229,13 @@ export default function SalesQuotationPage() {
   ];
 
   const lineColumns: TableProps<QuotationLineView>['columns'] = [
-    { title: '行', dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName' },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
-    { title: '报价单价', dataIndex: 'unitPrice', key: 'unitPrice', width: 110, render: money },
-    { title: '金额', dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    { title: t('scm.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
+    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
+    { title: t('scm.sq.quotePrice'), dataIndex: 'unitPrice', key: 'unitPrice', width: 110, render: money },
+    { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
   ];
 
   return (
@@ -228,34 +243,34 @@ export default function SalesQuotationPage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="报价单号 / 客户"
+          placeholder={t('scm.sq.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
-          全部
+          {t('common.all')}
         </Button>
         <Button
           onClick={() => setStatus('DRAFT')}
           type={status === 'DRAFT' ? 'primary' : 'default'}
         >
-          草稿
+          {t('dict.status.DRAFT')}
         </Button>
         <Button
           onClick={() => setStatus('ACCEPTED')}
           type={status === 'ACCEPTED' ? 'primary' : 'default'}
         >
-          已接受
+          {t('scm.sq.accepted')}
         </Button>
         <Button
           onClick={() => setStatus('CONVERTED')}
           type={status === 'CONVERTED' ? 'primary' : 'default'}
         >
-          已转单
+          {t('scm.common.converted')}
         </Button>
         {hasPermission('sys:erp:sales-quotation:create') ? (
           <Button type="primary" onClick={openCreate}>
-            新增销售报价
+            {t('scm.sq.createBtn')}
           </Button>
         ) : null}
       </Space>
@@ -267,7 +282,7 @@ export default function SalesQuotationPage() {
       />
       <Modal
         open={createOpen}
-        title="新增销售报价单"
+        title={t('scm.sq.createTitle')}
         width={960}
         onOk={handleCreate}
         onCancel={() => setCreateOpen(false)}
@@ -277,8 +292,8 @@ export default function SalesQuotationPage() {
           <Space size="large" wrap>
             <Form.Item
               name="customerId"
-              label="客户"
-              rules={[{ required: true, message: '请选择客户' }]}
+              label={t('scm.common.customer')}
+              rules={[{ required: true, message: t('scm.common.customerRequired') }]}
             >
               <Select
                 showSearch
@@ -292,8 +307,8 @@ export default function SalesQuotationPage() {
             </Form.Item>
             <Form.Item
               name="warehouseId"
-              label="发货仓库"
-              rules={[{ required: true, message: '请选择仓库' }]}
+              label={t('scm.so.shipWarehouse')}
+              rules={[{ required: true, message: t('scm.common.warehouseRequired') }]}
             >
               <Select
                 showSearch
@@ -305,13 +320,13 @@ export default function SalesQuotationPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="docDate" label="报价日期" rules={[{ required: true }]}>
+            <Form.Item name="docDate" label={t('scm.sq.docDate')} rules={[{ required: true }]}>
               <DatePicker />
             </Form.Item>
-            <Form.Item name="validUntil" label="有效期至">
+            <Form.Item name="validUntil" label={t('scm.sq.validUntil')}>
               <DatePicker />
             </Form.Item>
-            <Form.Item name="currency" label="币种">
+            <Form.Item name="currency" label={t('scm.common.currency')}>
               <Input style={{ width: 100 }} maxLength={8} />
             </Form.Item>
           </Space>
@@ -322,12 +337,12 @@ export default function SalesQuotationPage() {
                   <Space key={field.key} align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'itemCode']}
-                      rules={[{ required: true, message: '请选择物料' }]}
+                      rules={[{ required: true, message: t('scm.common.itemRequired') }]}
                     >
                       <Select
                         showSearch
                         optionFilterProp="label"
-                        placeholder="物料"
+                        placeholder={t('scm.common.item')}
                         style={{ width: 240 }}
                         options={items.map((item) => ({
                           value: item.code,
@@ -337,10 +352,10 @@ export default function SalesQuotationPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
-                      rules={[{ required: true, message: '数量' }]}
+                      rules={[{ required: true, message: t('scm.common.quantity') }]}
                     >
                       <InputNumber
-                        placeholder="数量"
+                        placeholder={t('scm.common.quantity')}
                         min={0.0001}
                         precision={4}
                         style={{ width: 120 }}
@@ -348,37 +363,37 @@ export default function SalesQuotationPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'unitPrice']}
-                      rules={[{ required: true, message: '报价单价' }]}
+                      rules={[{ required: true, message: t('scm.sq.quotePrice') }]}
                     >
                       <InputNumber
-                        placeholder="报价单价"
+                        placeholder={t('scm.sq.quotePrice')}
                         min={0.01}
                         precision={2}
                         style={{ width: 120 }}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder="单位" style={{ width: 90 }} maxLength={16} />
+                      <Input placeholder={t('scm.common.uom')} style={{ width: 90 }} maxLength={16} />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Space>
                 ))}
                 <Button type="dashed" onClick={() => add({ quantity: 1 })} block>
-                  增加分录
+                  {t('scm.common.addLine')}
                 </Button>
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? `销售报价单 ${detail.docNo}` : '销售报价单详情'}
+        title={detail ? t('scm.sq.docTitle', { no: detail.docNo }) : t('scm.sq.detailTitle')}
         footer={null}
         width={960}
         onCancel={() => setDetail(null)}
@@ -387,12 +402,19 @@ export default function SalesQuotationPage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
-              <span>客户：{detail.customerName ?? detail.customerId}</span>
-              <span>报价日期：{detail.docDate}</span>
-              <span>有效期至：{detail.validUntil ?? '-'}</span>
-              <span>状态：{QUOTATION_STATUS_LABEL[detail.status] ?? detail.status}</span>
-              <span>报价金额：{money(detail.totalAmount)}</span>
-              <span>已转订单号：{detail.convertedOrderNo ?? '-'}</span>
+              <span>
+                {t('scm.common.customerLine', { value: String(detail.customerName ?? detail.customerId) })}
+              </span>
+              <span>{t('scm.sq.docDateLine', { value: detail.docDate })}</span>
+              <span>{t('scm.sq.validUntilLine', { value: detail.validUntil ?? '-' })}</span>
+              <span>
+                {(() => {
+                  const label = QUOTATION_STATUS_LABEL[detail.status];
+                  return t('scm.common.statusLine', { value: label ? t(label) : detail.status });
+                })()}
+              </span>
+              <span>{t('scm.sq.amountLine', { value: money(detail.totalAmount) })}</span>
+              <span>{t('scm.pr.convertedNoLine', { value: detail.convertedOrderNo ?? '-' })}</span>
             </Space>
             <Table<QuotationLineView>
               rowKey="lineNo"

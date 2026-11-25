@@ -1,24 +1,32 @@
 // 供应链单据公共文案与格式化：采购订单/销售订单/库存页共用
 
-/** 单据状态文案 */
-export const SCM_STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  APPROVED: '已审核',
-  PARTIALLY_RECEIVED: '部分收货',
-  RECEIVED: '已收货',
-  PARTIALLY_SHIPPED: '部分发货',
-  SHIPPED: '已发货',
-  POSTED: '已过账',
-  PUBLISHED: '已发布',
-  RELEASED: '已下达',
-  IN_PROGRESS: '生产中',
-  COMPLETED: '已完工',
-  CLOSED: '已关闭',
-  CANCELLED: '已取消',
-  RUNNING: '运行中',
-  FAILED: '失败',
-  PLANNED: '计划中',
+import type { MessageKey } from '../i18n/messages';
+
+/** 单据状态文案键（渲染期 t() 现翻，不冻中文） */
+export const SCM_STATUS_LABEL: Record<string, MessageKey> = {
+  DRAFT: 'dict.status.DRAFT',
+  APPROVED: 'dict.status.APPROVED',
+  PARTIALLY_RECEIVED: 'dict.status.PARTIALLY_RECEIVED',
+  RECEIVED: 'dict.status.RECEIVED',
+  PARTIALLY_SHIPPED: 'dict.status.PARTIALLY_SHIPPED',
+  SHIPPED: 'dict.status.SHIPPED',
+  POSTED: 'dict.status.POSTED',
+  PUBLISHED: 'dict.status.PUBLISHED',
+  RELEASED: 'dict.status.RELEASED',
+  IN_PROGRESS: 'dict.status.IN_PROGRESS',
+  COMPLETED: 'dict.status.COMPLETED',
+  CLOSED: 'dict.status.CLOSED',
+  CANCELLED: 'dict.status.CANCELLED',
+  RUNNING: 'dict.status.RUNNING',
+  FAILED: 'dict.status.FAILED',
+  PLANNED: 'dict.status.PLANNED',
 };
+
+/** 状态取文案：未登记的枚举原样返回，便于新状态灰显而不是报错 */
+export function scmStatusLabel(status: string, translate: (key: MessageKey) => string): string {
+  const key = SCM_STATUS_LABEL[status];
+  return key ? translate(key) : status;
+}
 
 /** 单据状态颜色 */
 export function scmStatusColor(status: string): string {
