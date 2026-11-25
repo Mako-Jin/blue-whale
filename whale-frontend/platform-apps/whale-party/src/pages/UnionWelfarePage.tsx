@@ -38,22 +38,24 @@ import {
   type UnionWelfareView,
 } from '../api/party';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 状态选项 */
-const STATUS_OPTIONS = [
-  { value: 'DRAFT', label: '草稿' },
-  { value: 'ISSUED', label: '已发放' },
-  { value: 'CLOSED', label: '已关闭' },
+/** 状态选项：只存词条键，渲染时现翻 */
+const STATUS_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'DRAFT', labelKey: 'enum.draft' },
+  { value: 'ISSUED', labelKey: 'enum.welfareIssued' },
+  { value: 'CLOSED', labelKey: 'enum.welfareClosed' },
 ];
 
-/** 状态标签与颜色 */
-const STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  ISSUED: '已发放',
-  CLOSED: '已关闭',
+/** 状态 → 词条键 */
+const STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  DRAFT: 'enum.draft',
+  ISSUED: 'enum.welfareIssued',
+  CLOSED: 'enum.welfareClosed',
 };
 
 /** 状态颜色 */
@@ -63,10 +65,10 @@ const STATUS_COLOR: Record<string, string> = {
   CLOSED: 'gray',
 };
 
-/** 签收状态选项 */
-const SIGN_OPTIONS = [
-  { value: 'UNSIGNED', label: '未签收' },
-  { value: 'SIGNED', label: '已签收' },
+/** 签收状态选项：只存词条键，渲染时现翻 */
+const SIGN_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'UNSIGNED', labelKey: 'enum.unsigned' },
+  { value: 'SIGNED', labelKey: 'enum.signed' },
 ];
 
 /** 发放表单值 */
@@ -104,6 +106,7 @@ function formatTime(value?: string | null): string {
 
 /** 节日福利页 */
 export default function UnionWelfarePage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<UnionWelfareView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -145,11 +148,11 @@ export default function UnionWelfarePage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '福利批次加载失败');
+      message.error(err instanceof Error ? err.message : t('welfare.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, status, year]);
+  }, [current, keyword, status, t, year]);
 
   useEffect(() => {
     void load();
@@ -175,11 +178,11 @@ export default function UnionWelfarePage() {
       setSignedTotal(Number(signed.total));
       setUnsignedTotal(Number(unsigned.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '福利明细加载失败');
+      message.error(err instanceof Error ? err.message : t('welfare.itemsLoadFailed'));
     } finally {
       setItemsLoading(false);
     }
-  }, [detailTarget, itemCurrent, signStatus]);
+  }, [detailTarget, itemCurrent, signStatus, t]);
 
   useEffect(() => {
     void loadItems();
@@ -214,15 +217,15 @@ export default function UnionWelfarePage() {
     try {
       if (editing) {
         await updateUnionWelfare(editing.id, payload);
-        message.success('福利批次已更新');
+        message.success(t('welfare.updated'));
       } else {
         await createUnionWelfare(payload);
-        message.success('福利批次草稿已创建');
+        message.success(t('welfare.created'));
       }
       setOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
@@ -240,7 +243,7 @@ export default function UnionWelfarePage() {
     const values = await issueForm.validateFields();
     const ids = values.scope === 'PARTIAL' ? parseMemberIds(values.memberIds) : [];
     if (values.scope === 'PARTIAL' && ids.length === 0) {
-      message.warning('未填写会员 ID，将按全量在册会员发放');
+      message.warning(t('welfare.noMemberIds'));
     }
     try {
       const view = await issueUnionWelfare(
@@ -249,13 +252,13 @@ export default function UnionWelfarePage() {
       );
       message.success(
         view.issueCount !== null && view.issueCount !== undefined
-          ? `已发放，共 ${view.issueCount} 人`
-          : '已发放',
+          ? t('welfare.issuedCount', { count: view.issueCount })
+          : t('welfare.issuedPlain'),
       );
       setIssueOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '发放失败');
+      message.error(err instanceof Error ? err.message : t('welfare.issueFailed'));
     }
   };
 
@@ -268,56 +271,59 @@ export default function UnionWelfarePage() {
   const signItem = async (item: UnionWelfareItemView) => {
     try {
       await signUnionWelfareItem(item.id);
-      message.success(`${item.memberName} 已签收`);
+      message.success(t('welfare.signedOk', { name: item.memberName }));
       await loadItems();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '签收失败');
+      message.error(err instanceof Error ? err.message : t('welfare.signFailed'));
     }
   };
 
   const close = async (row: UnionWelfareView) => {
     try {
       await closeUnionWelfare(row.id);
-      message.success('批次已关闭，历史明细保留');
+      message.success(t('welfare.closed'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '关闭失败');
+      message.error(err instanceof Error ? err.message : t('welfare.closeFailed'));
     }
   };
 
   const columns: ColumnsType<UnionWelfareView> = [
-    { title: '批次编号', dataIndex: 'welfareNo', width: 130 },
-    { title: '福利名称', dataIndex: 'title', ellipsis: true },
-    { title: '年度', dataIndex: 'welfareYear', width: 80 },
+    { title: t('welfare.no'), dataIndex: 'welfareNo', width: 130 },
+    { title: t('welfare.name'), dataIndex: 'title', ellipsis: true },
+    { title: t('common.year'), dataIndex: 'welfareYear', width: 80 },
     {
-      title: '标准金额',
+      title: t('welfare.standardAmount'),
       dataIndex: 'standardAmount',
       width: 110,
       render: (value: number) => `¥${Number(value ?? 0).toFixed(2)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
-      render: (value: string) => (
-        <Tag color={STATUS_COLOR[value] ?? 'default'}>{STATUS_LABEL[value] ?? value}</Tag>
-      ),
+      render: (value: string) => {
+        const key = STATUS_LABEL_KEYS[value];
+        return <Tag color={STATUS_COLOR[value] ?? 'default'}>{key ? t(key) : value}</Tag>;
+      },
     },
     {
-      title: '发放人数',
+      title: t('welfare.issueCount'),
       dataIndex: 'issueCount',
       width: 90,
       render: (value?: number | null) =>
-        value === null || value === undefined ? '—' : `${value} 人`,
+        value === null || value === undefined
+          ? '—'
+          : t('common.peopleCount', { count: value }),
     },
     {
-      title: '发放时间',
+      title: t('welfare.issuedAt'),
       dataIndex: 'issuedAt',
       width: 160,
       render: (value?: string | null) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 220,
       render: (_value, row) => (
@@ -325,25 +331,25 @@ export default function UnionWelfarePage() {
           {canManage && row.status === 'DRAFT' ? (
             <>
               <Button type="link" size="small" onClick={() => openEdit(row)}>
-                编辑
+                {t('common.edit')}
               </Button>
               <Button type="link" size="small" onClick={() => openIssue(row)}>
-                发放
+                {t('welfare.issue')}
               </Button>
             </>
           ) : null}
           {row.status !== 'DRAFT' ? (
             <Button type="link" size="small" onClick={() => openDetail(row)}>
-              明细
+              {t('welfare.detail')}
             </Button>
           ) : null}
           {canManage && row.status === 'ISSUED' ? (
             <Popconfirm
-              title="关闭后不可再签收，历史明细保留，确认？"
+              title={t('welfare.closeConfirm')}
               onConfirm={() => void close(row)}
             >
               <Button type="link" size="small" danger>
-                关闭
+                {t('welfare.close')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -353,42 +359,42 @@ export default function UnionWelfarePage() {
   ];
 
   const itemColumns: ColumnsType<UnionWelfareItemView> = [
-    { title: '姓名', dataIndex: 'memberName', width: 110 },
-    { title: '工号', dataIndex: 'employeeNo', width: 110 },
+    { title: t('common.name'), dataIndex: 'memberName', width: 110 },
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', width: 110 },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'amount',
       width: 100,
       render: (value: number) => `¥${Number(value ?? 0).toFixed(2)}`,
     },
     {
-      title: '签收状态',
+      title: t('welfare.colSignStatus'),
       dataIndex: 'signStatus',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'SIGNED' ? 'green' : 'orange'}>
-          {value === 'SIGNED' ? '已签收' : '未签收'}
+          {value === 'SIGNED' ? t('enum.signed') : t('enum.unsigned')}
         </Tag>
       ),
     },
     {
-      title: '签收时间',
+      title: t('welfare.colSignedAt'),
       dataIndex: 'signedAt',
       width: 160,
       render: (value?: string | null) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 90,
       render: (_value, row) =>
         canManage && detailTarget?.status === 'ISSUED' && row.signStatus === 'UNSIGNED' ? (
           <Popconfirm
-            title={`确认 ${row.memberName} 已签收？`}
+            title={t('welfare.signConfirm', { name: row.memberName })}
             onConfirm={() => void signItem(row)}
           >
             <Button type="link" size="small">
-              签收
+              {t('welfare.sign')}
             </Button>
           </Popconfirm>
         ) : (
@@ -400,13 +406,13 @@ export default function UnionWelfarePage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card
-        title="节日福利"
+        title={t('welfare.title')}
         size="small"
         extra={
           <Space wrap>
             <Input.Search
               allowClear
-              placeholder="批次编号 / 福利名称"
+              placeholder={t('welfare.searchPlaceholder')}
               style={{ width: 200 }}
               onSearch={(value) => {
                 setCurrent(1);
@@ -415,9 +421,12 @@ export default function UnionWelfarePage() {
             />
             <Select
               allowClear
-              placeholder="全部状态"
+              placeholder={t('common.allStatus')}
               style={{ width: 110 }}
-              options={STATUS_OPTIONS}
+              options={STATUS_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+              }))}
               value={status}
               onChange={(value) => {
                 setCurrent(1);
@@ -425,7 +434,7 @@ export default function UnionWelfarePage() {
               }}
             />
             <InputNumber
-              placeholder="年度"
+              placeholder={t('common.year')}
               min={2000}
               max={2100}
               style={{ width: 100 }}
@@ -437,7 +446,7 @@ export default function UnionWelfarePage() {
             />
             {canManage ? (
               <Button type="primary" onClick={openCreate}>
-                新建批次
+                {t('welfare.create')}
               </Button>
             ) : null}
           </Space>
@@ -461,15 +470,15 @@ export default function UnionWelfarePage() {
       </Card>
 
       <Drawer
-        title={editing ? '编辑福利批次' : '新建福利批次'}
+        title={editing ? t('welfare.editTitle') : t('welfare.newTitle')}
         width={520}
         open={open}
         onClose={() => setOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setOpen(false)}>取消</Button>
+            <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" onClick={() => void submitEditor()}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -477,85 +486,92 @@ export default function UnionWelfarePage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="title"
-            label="福利名称"
-            rules={[{ required: true, message: '请输入福利名称' }]}
+            label={t('welfare.nameLabel')}
+            rules={[{ required: true, message: t('welfare.nameRequired') }]}
           >
-            <Input maxLength={128} placeholder="如：2026 年中秋慰问品" />
+            <Input maxLength={128} placeholder={t('welfare.namePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="welfareYear"
-            label="福利年度"
-            rules={[{ required: true, message: '请输入年度' }]}
+            label={t('welfare.yearLabel')}
+            rules={[{ required: true, message: t('welfare.yearRequired') }]}
           >
             <InputNumber min={2000} max={2100} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="standardAmount"
-            label="标准金额（发放时快照到明细）"
-            rules={[{ required: true, message: '请输入标准金额' }]}
+            label={t('welfare.standardLabel')}
+            rules={[{ required: true, message: t('welfare.standardRequired') }]}
           >
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={3} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Drawer>
 
       <Modal
-        title={`发放 · ${issueTarget?.title ?? ''}`}
+        title={t('welfare.issueTitle', { title: issueTarget?.title ?? '' })}
         open={issueOpen}
         onCancel={() => setIssueOpen(false)}
         onOk={() => void submitIssue()}
-        okText="确认发放"
+        okText={t('welfare.issueOk')}
         destroyOnClose
       >
         <Form form={issueForm} layout="vertical" preserve={false}>
-          <Form.Item name="scope" label="发放范围" rules={[{ required: true }]}>
+          <Form.Item name="scope" label={t('welfare.scope')} rules={[{ required: true }]}>
             <Radio.Group
               options={[
-                { value: 'ALL', label: '全量在册会员' },
-                { value: 'PARTIAL', label: '指定会员' },
+                { value: 'ALL', label: t('welfare.scopeAll') },
+                { value: 'PARTIAL', label: t('welfare.scopePartial') },
               ]}
             />
           </Form.Item>
           {issueScope === 'PARTIAL' ? (
             <Form.Item
               name="memberIds"
-              label="会员 ID（逗号分隔）"
-              extra="留空等同全量；重复生成名单会幂等跳过已有明细"
+              label={t('welfare.memberIds')}
+              extra={t('welfare.memberIdsExtra')}
             >
-              <Input.TextArea rows={3} placeholder="如：12,15,18" />
+              <Input.TextArea rows={3} placeholder={t('welfare.memberIdsPlaceholder')} />
             </Form.Item>
           ) : null}
         </Form>
       </Modal>
 
       <Drawer
-        title={`福利明细 · ${detailTarget?.title ?? ''}`}
+        title={t('welfare.detailTitle', { title: detailTarget?.title ?? '' })}
         width={760}
         open={detailTarget !== null}
         onClose={() => setDetailTarget(null)}
       >
         <Space direction="vertical" size={12} style={{ width: '100%' }}>
           <Descriptions size="small" column={3}>
-            <Descriptions.Item label="批次编号">{detailTarget?.welfareNo ?? '—'}</Descriptions.Item>
-            <Descriptions.Item label="年度">{detailTarget?.welfareYear ?? '—'}</Descriptions.Item>
-            <Descriptions.Item label="标准金额">
+            <Descriptions.Item label={t('welfare.no')}>
+              {detailTarget?.welfareNo ?? '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.year')}>
+              {detailTarget?.welfareYear ?? '—'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('welfare.standardAmount')}>
               {detailTarget ? `¥${Number(detailTarget.standardAmount ?? 0).toFixed(2)}` : '—'}
             </Descriptions.Item>
           </Descriptions>
           <Space size={8} wrap>
-            <Tag color="green">已签 {signedTotal}</Tag>
-            <Tag color="orange">未签 {unsignedTotal}</Tag>
+            <Tag color="green">{t('welfare.signedCount', { count: signedTotal })}</Tag>
+            <Tag color="orange">{t('welfare.unsignedCount', { count: unsignedTotal })}</Tag>
             <Typography.Text type="secondary">
-              合计 {signedTotal + unsignedTotal} 人
+              {t('welfare.totalPeople', { count: signedTotal + unsignedTotal })}
             </Typography.Text>
             <Select
               allowClear
-              placeholder="全部签收状态"
+              placeholder={t('welfare.signStatusPlaceholder')}
               style={{ width: 140 }}
-              options={SIGN_OPTIONS}
+              options={SIGN_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+              }))}
               value={signStatus}
               onChange={(value) => {
                 setItemCurrent(1);

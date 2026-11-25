@@ -7,6 +7,7 @@
 //   sys:party:content:list/manage/audit（1959/1960/1961）。
 // 路径前缀 `/party` 由网关注入，网关不剥离一级前缀（REQ-ARCH-003）。
 
+import { tt } from '../i18n/t';
 import { getToken, http, type PageResult } from './client';
 
 /** 门禁状态 */
@@ -1630,7 +1631,7 @@ async function downloadCsv(path: string, filename: string): Promise<void> {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) {
-    throw new Error(`导出失败（HTTP ${response.status}）`);
+    throw new Error(tt('common.exportFailedHttp', { status: response.status }));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

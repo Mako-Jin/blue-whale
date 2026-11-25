@@ -18,12 +18,14 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useCallback, useEffect, useState } from 'react';
 import { getContentPortal, pageContentPortal, readContent, type ContentView } from '../api/party';
+import { useI18n } from '../i18n';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
 /** 党建园地阅读页 */
 export default function ContentPortalPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<ContentView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -42,11 +44,11 @@ export default function ContentPortalPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '党建园地加载失败');
+      message.error(err instanceof Error ? err.message : t('portal.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword]);
+  }, [current, keyword, t]);
 
   useEffect(() => {
     void load();
@@ -59,13 +61,13 @@ export default function ContentPortalPage() {
       setDetail({ ...content, readCount: read.readCount });
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '内容加载失败');
+      message.error(err instanceof Error ? err.message : t('portal.detailLoadFailed'));
     }
   };
 
   const columns: ColumnsType<ContentView> = [
     {
-      title: '标题',
+      title: t('portal.colTitle'),
       dataIndex: 'title',
       ellipsis: true,
       render: (value: string, row) => (
@@ -74,32 +76,32 @@ export default function ContentPortalPage() {
         </Button>
       ),
     },
-    { title: '分类', dataIndex: 'category', width: 120 },
+    { title: t('portal.colCategory'), dataIndex: 'category', width: 120 },
     {
-      title: '范围',
+      title: t('portal.colScope'),
       dataIndex: 'visibilityLabel',
       width: 100,
       render: (value: string) => <Tag>{value}</Tag>,
     },
     {
-      title: '阅读人数',
+      title: t('portal.readers'),
       dataIndex: 'readCount',
       width: 100,
-      render: (value: number) => `${value ?? 0} 人`,
+      render: (value: number) => t('common.peopleCount', { count: value ?? 0 }),
     },
     {
-      title: '发布时间',
+      title: t('portal.publishedAt'),
       dataIndex: 'publishedAt',
       width: 170,
       render: (value) => value ?? '—',
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 90,
       render: (_value, row) => (
         <Button type="link" size="small" onClick={() => void openDetail(row)}>
-          阅读
+          {t('portal.read')}
         </Button>
       ),
     },
@@ -107,12 +109,12 @@ export default function ContentPortalPage() {
 
   return (
     <Card
-      title="党建园地"
+      title={t('portal.title')}
       size="small"
       extra={
         <Input.Search
           allowClear
-          placeholder="标题或分类关键字"
+          placeholder={t('portal.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => {
             setCurrent(1);
@@ -128,7 +130,7 @@ export default function ContentPortalPage() {
         columns={columns}
         dataSource={rows}
         scroll={{ x: 900 }}
-        locale={{ emptyText: '暂无已发布且对您可见的党建内容' }}
+        locale={{ emptyText: t('portal.empty') }}
         pagination={{
           current,
           pageSize: PAGE_SIZE,
@@ -143,7 +145,7 @@ export default function ContentPortalPage() {
         open={detail !== null}
         footer={
           <Space>
-            <Button onClick={() => setDetail(null)}>关闭</Button>
+            <Button onClick={() => setDetail(null)}>{t('common.close')}</Button>
           </Space>
         }
         width={760}
@@ -152,14 +154,24 @@ export default function ContentPortalPage() {
         {detail ? (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Descriptions size="small" column={2}>
-              <Descriptions.Item label="分类">{detail.category}</Descriptions.Item>
-              <Descriptions.Item label="范围">{detail.visibilityLabel}</Descriptions.Item>
-              <Descriptions.Item label="作者">{detail.authorName ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="阅读人数">{detail.readCount ?? 0} 人</Descriptions.Item>
-              <Descriptions.Item label="发布时间">{detail.publishedAt ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="附件">
+              <Descriptions.Item label={t('portal.colCategory')}>{detail.category}</Descriptions.Item>
+              <Descriptions.Item label={t('portal.colScope')}>
+                {detail.visibilityLabel}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('portal.author')}>
+                {detail.authorName ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('portal.readers')}>
+                {t('common.peopleCount', { count: detail.readCount ?? 0 })}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('portal.publishedAt')}>
+                {detail.publishedAt ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('portal.attachments')}>
                 {(detail.attachmentFileIds ?? []).length > 0
-                  ? (detail.attachmentFileIds ?? []).map((id) => `#${id}`).join('、')
+                  ? (detail.attachmentFileIds ?? [])
+                      .map((id) => `#${id}`)
+                      .join(t('common.listSeparator'))
                   : '—'}
               </Descriptions.Item>
             </Descriptions>
@@ -167,7 +179,7 @@ export default function ContentPortalPage() {
               <Typography.Text type="secondary">{detail.summary}</Typography.Text>
             ) : null}
             <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-              {detail.body || '（暂无正文）'}
+              {detail.body || t('content.noBody')}
             </Typography.Paragraph>
           </Space>
         ) : null}

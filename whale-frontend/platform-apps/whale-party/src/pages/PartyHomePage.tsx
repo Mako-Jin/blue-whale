@@ -2,25 +2,31 @@
 //
 // 这一页不展示任何业务数据——M-P0 只有底座，工作台的职责是把「服务已经起来了、
 // 门禁是开还是关、后面还有哪几块没做、数据边界在哪」一次说清。
-// 里程碑状态按已落地清单判断，不从后端推断「做到哪一步」：
-// 后端只返回里程碑名字，进度是前端的事实陈述，写死反而不会出现
-// 「接口说做完了、实际页面没有」的矛盾。
+// 里程碑状态按 M-Px 编号前缀判断，不比对后端返回的中文名称：
+// 后端文案会随界面语言变化，前端只认编号，避免英文界面下全部显示「待启动」。
 
 import { Alert, Card, List, Space, Tag, Typography, message } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { getMeta, type PartyMeta } from '../api/party';
+import { useI18n } from '../i18n';
 
-/** 已落地里程碑（随波次增量；这是前端对交付状态的声明，不是后端返回值） */
-const DONE_MILESTONES = new Set([
-  'M-P0 底座',
-  'M-P1 党建台账',
-  'M-P2 党建内容与先审后发',
-  'M-P3 工会',
-  'M-P4 看板与收口',
-]);
+/** 已落地里程碑数量：M-P0 ~ M-P4 */
+const DELIVERED_MILESTONE_COUNT = 5;
+
+/**
+ * 判断里程碑是否已落地。
+ *
+ * @param item 后端返回的里程碑名称（形如 `M-P1 党建台账`）
+ * @returns 已落地返回 true
+ */
+function isDelivered(item: string): boolean {
+  const matched = /^M-P(\d+)\b/.exec(item);
+  return matched !== null && Number(matched[1]) < DELIVERED_MILESTONE_COUNT;
+}
 
 /** 党政工会工作台页 */
 export default function PartyHomePage() {
+  const { t } = useI18n();
   const [meta, setMeta] = useState<PartyMeta | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,11 +36,11 @@ export default function PartyHomePage() {
       setError(null);
     } catch (err) {
       // 403 与网络错误分开提示：前者是权限没配，后者是服务没起，处置方式完全不同
-      const text = err instanceof Error ? err.message : '门禁状态加载失败';
+      const text = err instanceof Error ? err.message : t('home.gateLoadFailed');
       setError(text);
       message.error(text);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load();
@@ -46,8 +52,8 @@ export default function PartyHomePage() {
         <Alert
           type="error"
           showIcon
-          message="无法读取门禁状态"
-          description={`${error}。若为 403，请确认当前账号拥有 sys:party:browse 权限（migration-5.88-party-m0.sql 已登记给党务管理员与租户管理员）。`}
+          message={t('home.gateUnreadable')}
+          description={t('home.gateHint', { error })}
         />
       ) : null}
 
@@ -55,20 +61,20 @@ export default function PartyHomePage() {
         <Alert
           type={meta.demandGatePassed ? 'success' : 'warning'}
           showIcon
-          message={meta.demandGatePassed ? '需求门禁已通过' : '需求门禁未通过'}
+          message={meta.demandGatePassed ? t('home.gatePassed') : t('home.gateNotPassed')}
           description={meta.message}
         />
       ) : null}
 
-      <Card title="实施进度" size="small">
+      <Card title={t('home.progress')} size="small">
         <List
           dataSource={meta?.milestones ?? []}
-          locale={{ emptyText: '加载中…' }}
+          locale={{ emptyText: t('common.loading') }}
           renderItem={(item) => (
             <List.Item>
               <Space>
-                <Tag color={DONE_MILESTONES.has(item) ? 'green' : 'default'}>
-                  {DONE_MILESTONES.has(item) ? '已落地' : '待启动'}
+                <Tag color={isDelivered(item) ? 'green' : 'default'}>
+                  {isDelivered(item) ? t('home.delivered') : t('home.notStarted')}
                 </Tag>
                 <span>{item}</span>
               </Space>
@@ -77,10 +83,10 @@ export default function PartyHomePage() {
         />
       </Card>
 
-      <Card title="领域边界" size="small">
+      <Card title={t('home.boundaries')} size="small">
         <List
           dataSource={meta?.boundaries ?? []}
-          locale={{ emptyText: '加载中…' }}
+          locale={{ emptyText: t('common.loading') }}
           renderItem={(item) => (
             <List.Item>
               <Typography.Text>{item}</Typography.Text>

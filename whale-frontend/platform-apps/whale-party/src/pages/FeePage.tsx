@@ -33,6 +33,7 @@ import {
   type FeeGenerateResult,
   type FeeRuleView,
 } from '../api/party';
+import { useI18n } from '../i18n';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
@@ -46,6 +47,7 @@ interface PayFormValues {
 
 /** 党费台账页 */
 export default function FeePage() {
+  const { t } = useI18n();
   const [rules, setRules] = useState<FeeRuleView[]>([]);
   const [rows, setRows] = useState<FeeBillView[]>([]);
   const [total, setTotal] = useState(0);
@@ -63,9 +65,9 @@ export default function FeePage() {
     try {
       setRules(await listFeeRules());
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '党费标准加载失败');
+      message.error(err instanceof Error ? err.message : t('fee.rulesLoadFailed'));
     }
-  }, []);
+  }, [t]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -79,11 +81,11 @@ export default function FeePage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '账单加载失败');
+      message.error(err instanceof Error ? err.message : t('fee.billsLoadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, outstanding, period]);
+  }, [current, outstanding, period, t]);
 
   useEffect(() => {
     void loadRules();
@@ -96,9 +98,9 @@ export default function FeePage() {
   const initRules = async () => {
     try {
       setRules(await initFeeRules());
-      message.success('标准档位已就绪');
+      message.success(t('fee.rulesReady'));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '初始化失败');
+      message.error(err instanceof Error ? err.message : t('fee.initFailed'));
     }
   };
 
@@ -106,10 +108,10 @@ export default function FeePage() {
     try {
       const result = await generateFeeBills(period);
       setLastResult(result);
-      message.success(`已生成 ${result.created} 条账单`);
+      message.success(t('fee.generated', { count: result.created }));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '生成失败，请先配置党费标准');
+      message.error(err instanceof Error ? err.message : t('fee.generateFailed'));
     }
   };
 
@@ -131,42 +133,42 @@ export default function FeePage() {
         values.paidDate ? values.paidDate.format('YYYY-MM-DD') : undefined,
         values.remark,
       );
-      message.success('缴费已登记');
+      message.success(t('fee.paySaved'));
       setPayOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '登记失败');
+      message.error(err instanceof Error ? err.message : t('fee.payFailed'));
     }
   };
 
   const waive = async (row: FeeBillView) => {
     try {
-      await waiveFeeBill(row.id, '困难党员，经支部研究同意免缴');
-      message.success('已标记免缴');
+      await waiveFeeBill(row.id, t('fee.waiveReason'));
+      message.success(t('fee.waived'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '免缴失败');
+      message.error(err instanceof Error ? err.message : t('fee.waiveFailed'));
     }
   };
 
   const billColumns: ColumnsType<FeeBillView> = [
-    { title: '姓名', dataIndex: 'memberName', width: 100 },
-    { title: '月份', dataIndex: 'periodMonth', width: 90 },
-    { title: '基数', dataIndex: 'duesBase', width: 100 },
+    { title: t('common.name'), dataIndex: 'memberName', width: 100 },
+    { title: t('fee.month'), dataIndex: 'periodMonth', width: 90 },
+    { title: t('fee.base'), dataIndex: 'duesBase', width: 100 },
     {
-      title: '应缴',
+      title: t('fee.due'),
       dataIndex: 'dueAmount',
       width: 90,
       render: (value: number) => `¥${Number(value).toFixed(2)}`,
     },
     {
-      title: '实缴',
+      title: t('fee.paidAmount'),
       dataIndex: 'paidAmount',
       width: 90,
       render: (value: number) => `¥${Number(value).toFixed(2)}`,
     },
     {
-      title: '欠缴',
+      title: t('fee.outstanding'),
       dataIndex: 'outstandingAmount',
       width: 90,
       render: (value: number) =>
@@ -177,7 +179,7 @@ export default function FeePage() {
         ),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'statusLabel',
       width: 100,
       render: (_value, row) => (
@@ -188,20 +190,25 @@ export default function FeePage() {
         </Tag>
       ),
     },
-    { title: '缴费日期', dataIndex: 'paidDate', width: 110, render: (value) => value ?? '—' },
     {
-      title: '操作',
+      title: t('fee.paidDate'),
+      dataIndex: 'paidDate',
+      width: 110,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('common.operation'),
       key: 'actions',
       width: 150,
       render: (_value, row) =>
         row.status === 'UNPAID' || row.status === 'PARTIAL' ? (
           <Space size={4}>
             <Button type="link" size="small" onClick={() => openPay(row)}>
-              登记缴费
+              {t('fee.pay')}
             </Button>
-            <Popconfirm title="标记为免缴？" onConfirm={() => void waive(row)}>
+            <Popconfirm title={t('fee.waiveConfirm')} onConfirm={() => void waive(row)}>
               <Button type="link" size="small" danger>
-                免缴
+                {t('fee.waive')}
               </Button>
             </Popconfirm>
           </Space>
@@ -212,24 +219,26 @@ export default function FeePage() {
   ];
 
   const ruleColumns: ColumnsType<FeeRuleView> = [
-    { title: '档位', dataIndex: 'ruleName' },
+    { title: t('fee.tier'), dataIndex: 'ruleName' },
     {
-      title: '基数区间',
+      title: t('fee.baseRange'),
       key: 'range',
       render: (_value, row) =>
         `${Number(row.minBase).toFixed(2)} ~ ${
           row.maxBase === null || row.maxBase === undefined
-            ? '不限'
+            ? t('common.unlimited')
             : Number(row.maxBase).toFixed(2)
         }`,
     },
-    { title: '比例', dataIndex: 'ratePercent', width: 90 },
+    { title: t('fee.rate'), dataIndex: 'ratePercent', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) => (
-        <Tag color={value === 'ACTIVE' ? 'green' : 'default'}>{value}</Tag>
+        <Tag color={value === 'ACTIVE' ? 'green' : 'default'}>
+          {value === 'ACTIVE' ? t('enum.ruleActive') : t('enum.ruleInactive')}
+        </Tag>
       ),
     },
   ];
@@ -237,12 +246,12 @@ export default function FeePage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card
-        title="党费标准"
+        title={t('fee.standard')}
         size="small"
         extra={
           rules.length === 0 ? (
             <Button type="primary" size="small" onClick={() => void initRules()}>
-              初始化标准档位
+              {t('fee.initRules')}
             </Button>
           ) : null
         }
@@ -253,12 +262,12 @@ export default function FeePage() {
           pagination={false}
           columns={ruleColumns}
           dataSource={rules}
-          locale={{ emptyText: '尚未配置档位：生成账单前需要先初始化或新建档位' }}
+          locale={{ emptyText: t('fee.rulesEmpty') }}
         />
       </Card>
 
       <Card
-        title="月度账单"
+        title={t('fee.monthlyBills')}
         size="small"
         extra={
           <Space>
@@ -275,8 +284,8 @@ export default function FeePage() {
               value={outstanding ? 'outstanding' : 'all'}
               style={{ width: 120 }}
               options={[
-                { value: 'all', label: '全部账单' },
-                { value: 'outstanding', label: '仅欠缴' },
+                { value: 'all', label: t('fee.allBills') },
+                { value: 'outstanding', label: t('fee.outstandingOnly') },
               ]}
               onChange={(value) => {
                 setCurrent(1);
@@ -284,19 +293,22 @@ export default function FeePage() {
               }}
             />
             <Button type="primary" onClick={() => void generate()}>
-              生成本月账单
+              {t('fee.generate')}
             </Button>
           </Space>
         }
       >
         {lastResult ? (
           <Descriptions size="small" column={4} style={{ marginBottom: 12 }}>
-            <Descriptions.Item label="月份">{lastResult.periodMonth}</Descriptions.Item>
-            <Descriptions.Item label="新建">{lastResult.created}</Descriptions.Item>
-            <Descriptions.Item label="跳过">{lastResult.skipped}</Descriptions.Item>
-            <Descriptions.Item label="未匹配档位">
+            <Descriptions.Item label={t('fee.month')}>{lastResult.periodMonth}</Descriptions.Item>
+            <Descriptions.Item label={t('fee.created')}>{lastResult.created}</Descriptions.Item>
+            <Descriptions.Item label={t('fee.skipped')}>{lastResult.skipped}</Descriptions.Item>
+            <Descriptions.Item label={t('fee.noRule')}>
               {lastResult.noRule > 0
-                ? `${lastResult.noRule} 人（${lastResult.noRuleMembers.join('、')}）`
+                ? t('fee.noRuleDetail', {
+                    count: lastResult.noRule,
+                    names: lastResult.noRuleMembers.join(t('common.listSeparator')),
+                  })
                 : '0'}
             </Descriptions.Item>
           </Descriptions>
@@ -319,7 +331,7 @@ export default function FeePage() {
       </Card>
 
       <Modal
-        title={`登记缴费 · ${payTarget?.memberName ?? ''}`}
+        title={t('fee.payTitle', { name: payTarget?.memberName ?? '' })}
         open={payOpen}
         onCancel={() => setPayOpen(false)}
         onOk={() => void submitPay()}
@@ -328,15 +340,15 @@ export default function FeePage() {
         <Form form={payForm} layout="vertical" preserve={false}>
           <Form.Item
             name="amount"
-            label="本次缴纳金额"
-            rules={[{ required: true, message: '请输入金额' }]}
+            label={t('fee.payAmount')}
+            rules={[{ required: true, message: t('fee.amountRequired') }]}
           >
             <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="paidDate" label="缴费日期">
+          <Form.Item name="paidDate" label={t('fee.paidDate')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注（补缴说明）">
+          <Form.Item name="remark" label={t('fee.payRemark')}>
             <Input maxLength={255} />
           </Form.Item>
         </Form>

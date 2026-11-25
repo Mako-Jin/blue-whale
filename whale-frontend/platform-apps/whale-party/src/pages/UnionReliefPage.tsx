@@ -35,17 +35,19 @@ import {
   type UnionReliefView,
 } from '../api/party';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 状态选项与颜色 */
-const STATUS_OPTIONS = [
-  { value: 'DRAFT', label: '草稿' },
-  { value: 'SUBMITTED', label: '审批中' },
-  { value: 'APPROVED', label: '已通过' },
-  { value: 'REJECTED', label: '已退回' },
-  { value: 'PAID', label: '已发放' },
+/** 状态选项与颜色：标签只存词条键，渲染时现翻 */
+const STATUS_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'DRAFT', labelKey: 'enum.draft' },
+  { value: 'SUBMITTED', labelKey: 'enum.inApproval' },
+  { value: 'APPROVED', labelKey: 'enum.approved' },
+  { value: 'REJECTED', labelKey: 'enum.rejected' },
+  { value: 'PAID', labelKey: 'enum.reliefPaid' },
 ];
 
 /** 状态颜色 */
@@ -57,31 +59,31 @@ const STATUS_COLOR: Record<string, string> = {
   PAID: 'blue',
 };
 
-/** 状态标签 */
-const STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  SUBMITTED: '审批中',
-  APPROVED: '已通过',
-  REJECTED: '已退回',
-  PAID: '已发放',
+/** 状态 → 词条键（后端只给枚举值，标签由前端现翻） */
+const STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  DRAFT: 'enum.draft',
+  SUBMITTED: 'enum.inApproval',
+  APPROVED: 'enum.approved',
+  REJECTED: 'enum.rejected',
+  PAID: 'enum.reliefPaid',
 };
 
-/** 慰问类型选项 */
-const RELIEF_TYPE_OPTIONS = [
-  { value: 'DIFFICULTY', label: '困难帮扶' },
-  { value: 'CONDOLENCE', label: '慰问' },
-  { value: 'MEDICAL', label: '医疗' },
-  { value: 'EDUCATION', label: '助学' },
-  { value: 'OTHER', label: '其他' },
+/** 慰问类型选项：只存词条键，渲染时现翻 */
+const RELIEF_TYPE_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'DIFFICULTY', labelKey: 'enum.reliefDifficulty' },
+  { value: 'CONDOLENCE', labelKey: 'enum.reliefCondolence' },
+  { value: 'MEDICAL', labelKey: 'enum.reliefMedical' },
+  { value: 'EDUCATION', labelKey: 'enum.reliefEducation' },
+  { value: 'OTHER', labelKey: 'enum.other' },
 ];
 
-/** 慰问类型标签 */
-const RELIEF_TYPE_LABEL: Record<string, string> = {
-  DIFFICULTY: '困难帮扶',
-  CONDOLENCE: '慰问',
-  MEDICAL: '医疗',
-  EDUCATION: '助学',
-  OTHER: '其他',
+/** 慰问类型 → 词条键 */
+const RELIEF_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  DIFFICULTY: 'enum.reliefDifficulty',
+  CONDOLENCE: 'enum.reliefCondolence',
+  MEDICAL: 'enum.reliefMedical',
+  EDUCATION: 'enum.reliefEducation',
+  OTHER: 'enum.other',
 };
 
 /**
@@ -96,6 +98,7 @@ function formatTime(value?: string | null): string {
 
 /** 慰问帮扶页 */
 export default function UnionReliefPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<UnionReliefView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -112,16 +115,21 @@ export default function UnionReliefPage() {
 
   const canManage = hasPermission('sys:union:relief:manage');
 
+  const memberText = useCallback(
+    (item: UnionMemberView) =>
+      t('relief.memberOption', { name: item.memberName, no: item.memberNo }),
+    [t],
+  );
+
   const memberLabel = useMemo(() => {
     const map = new Map<number, string>();
-    members.forEach((item) => map.set(item.id, `${item.memberName}（${item.memberNo}）`));
+    members.forEach((item) => map.set(item.id, memberText(item)));
     return (id: number) => map.get(id) ?? `#${id}`;
-  }, [members]);
+  }, [memberText, members]);
 
   const memberOptions = useMemo(
-    () =>
-      members.map((item) => ({ value: item.id, label: `${item.memberName}（${item.memberNo}）` })),
-    [members],
+    () => members.map((item) => ({ value: item.id, label: memberText(item) })),
+    [memberText, members],
   );
 
   const load = useCallback(async () => {
@@ -138,11 +146,11 @@ export default function UnionReliefPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '慰问申请加载失败');
+      message.error(err instanceof Error ? err.message : t('relief.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, reliefType, status, year]);
+  }, [current, keyword, reliefType, status, t, year]);
 
   useEffect(() => {
     void load();
@@ -185,15 +193,15 @@ export default function UnionReliefPage() {
     try {
       if (editing) {
         await updateUnionRelief(editing.id, payload);
-        message.success('申请已更新');
+        message.success(t('relief.updated'));
       } else {
         await createUnionRelief(payload);
-        message.success('申请草稿已创建');
+        message.success(t('relief.draftCreated'));
       }
       setOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
@@ -201,81 +209,86 @@ export default function UnionReliefPage() {
     try {
       const result = await submitUnionRelief(row.id);
       if (result.approvalStarted) {
-        message.success('已提交审批');
+        message.success(t('relief.submitted'));
       } else {
-        message.warning(result.approvalHint || '审批服务不可用，已保存为草稿');
+        message.warning(result.approvalHint || t('relief.approvalUnavailable'));
       }
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '提交失败');
+      message.error(err instanceof Error ? err.message : t('relief.submitFailed'));
     }
   };
 
   const sync = async (row: UnionReliefView) => {
     try {
       const view = await syncUnionRelief(row.id);
-      message.success(`审批状态已同步：${STATUS_LABEL[view.status] ?? view.status}`);
+      const key = STATUS_LABEL_KEYS[view.status];
+      message.success(t('relief.synced', { status: key ? t(key) : view.status }));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '同步失败');
+      message.error(err instanceof Error ? err.message : t('relief.syncFailed'));
     }
   };
 
   const pay = async (row: UnionReliefView) => {
     try {
       await payUnionRelief(row.id);
-      message.success('已登记发放');
+      message.success(t('relief.paid'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '登记发放失败');
+      message.error(err instanceof Error ? err.message : t('relief.payFailed'));
     }
   };
 
   const columns: ColumnsType<UnionReliefView> = [
-    { title: '申请编号', dataIndex: 'reliefNo', width: 130 },
+    { title: t('relief.no'), dataIndex: 'reliefNo', width: 130 },
     {
-      title: '会员',
+      title: t('relief.member'),
       dataIndex: 'unionMemberId',
       width: 150,
       render: (value: number) => memberLabel(value),
     },
     {
-      title: '类型',
+      title: t('relief.type'),
       dataIndex: 'reliefType',
       width: 100,
-      render: (value: string) => RELIEF_TYPE_LABEL[value] ?? value,
+      render: (value: string) => {
+        const key = RELIEF_TYPE_LABEL_KEYS[value];
+        return key ? t(key) : value;
+      },
     },
-    { title: '年度', dataIndex: 'applyYear', width: 80 },
+    { title: t('common.year'), dataIndex: 'applyYear', width: 80 },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'amount',
       width: 110,
       render: (value: number) => `¥${Number(value ?? 0).toFixed(2)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
-      render: (value: string) => (
-        <Tag color={STATUS_COLOR[value] ?? 'default'}>{STATUS_LABEL[value] ?? value}</Tag>
-      ),
+      render: (value: string) => {
+        const key = STATUS_LABEL_KEYS[value];
+        return <Tag color={STATUS_COLOR[value] ?? 'default'}>{key ? t(key) : value}</Tag>;
+      },
     },
-    { title: '事由', dataIndex: 'reason', ellipsis: true },
+    { title: t('relief.reason'), dataIndex: 'reason', ellipsis: true },
     {
-      title: '提交时间',
+      title: t('relief.submitTime'),
       dataIndex: 'submitTime',
       width: 160,
       render: (value?: string | null) => formatTime(value),
     },
     {
-      title: '审批提示',
+      title: t('relief.approvalHint'),
       dataIndex: 'approvalHint',
       width: 160,
       ellipsis: true,
       render: (value: string | null | undefined) => value ?? '—',
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 170,
       render: (_value, row) =>
@@ -284,22 +297,22 @@ export default function UnionReliefPage() {
             {row.status === 'DRAFT' ? (
               <>
                 <Button type="link" size="small" onClick={() => openEdit(row)}>
-                  编辑
+                  {t('common.edit')}
                 </Button>
                 <Button type="link" size="small" onClick={() => void submitApproval(row)}>
-                  提交
+                  {t('relief.submit')}
                 </Button>
               </>
             ) : null}
             {row.status === 'SUBMITTED' ? (
               <Button type="link" size="small" onClick={() => void sync(row)}>
-                同步审批
+                {t('relief.sync')}
               </Button>
             ) : null}
             {row.status === 'APPROVED' ? (
-              <Popconfirm title="确认已向会员发放该笔慰问金？" onConfirm={() => void pay(row)}>
+              <Popconfirm title={t('relief.payConfirm')} onConfirm={() => void pay(row)}>
                 <Button type="link" size="small">
-                  登记发放
+                  {t('relief.pay')}
                 </Button>
               </Popconfirm>
             ) : null}
@@ -312,13 +325,13 @@ export default function UnionReliefPage() {
 
   return (
     <Card
-      title="慰问帮扶"
+      title={t('relief.title')}
       size="small"
       extra={
         <Space wrap>
           <Input.Search
             allowClear
-            placeholder="申请编号 / 事由关键字"
+            placeholder={t('relief.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -327,9 +340,12 @@ export default function UnionReliefPage() {
           />
           <Select
             allowClear
-            placeholder="全部状态"
+            placeholder={t('common.allStatus')}
             style={{ width: 110 }}
-            options={STATUS_OPTIONS}
+            options={STATUS_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
             value={status}
             onChange={(value) => {
               setCurrent(1);
@@ -338,9 +354,12 @@ export default function UnionReliefPage() {
           />
           <Select
             allowClear
-            placeholder="全部类型"
+            placeholder={t('common.allType')}
             style={{ width: 120 }}
-            options={RELIEF_TYPE_OPTIONS}
+            options={RELIEF_TYPE_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
             value={reliefType}
             onChange={(value) => {
               setCurrent(1);
@@ -348,7 +367,7 @@ export default function UnionReliefPage() {
             }}
           />
           <InputNumber
-            placeholder="年度"
+            placeholder={t('relief.yearPlaceholder')}
             min={2000}
             max={2100}
             style={{ width: 100 }}
@@ -360,7 +379,7 @@ export default function UnionReliefPage() {
           />
           {canManage ? (
             <Button type="primary" onClick={openCreate}>
-              新建申请
+              {t('relief.create')}
             </Button>
           ) : null}
         </Space>
@@ -383,15 +402,15 @@ export default function UnionReliefPage() {
       />
 
       <Drawer
-        title={editing ? '编辑慰问申请' : '新建慰问申请'}
+        title={editing ? t('relief.editTitle') : t('relief.newTitle')}
         width={560}
         open={open}
         onClose={() => setOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setOpen(false)}>取消</Button>
+            <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" onClick={() => void submitEditor()}>
-              保存草稿
+              {t('common.saveDraft')}
             </Button>
           </Space>
         }
@@ -399,39 +418,48 @@ export default function UnionReliefPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="unionMemberId"
-            label="会员"
-            rules={[{ required: true, message: '请选择会员' }]}
+            label={t('relief.member')}
+            rules={[{ required: true, message: t('relief.memberRequired') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
               options={memberOptions}
-              placeholder="按姓名搜索在册会员"
-              notFoundContent="暂无在册会员"
+              placeholder={t('relief.memberPlaceholder')}
+              notFoundContent={t('relief.noMembers')}
             />
           </Form.Item>
           <Form.Item
             name="reliefType"
-            label="慰问类型"
-            rules={[{ required: true, message: '请选择类型' }]}
+            label={t('relief.type')}
+            rules={[{ required: true, message: t('relief.typeRequired') }]}
           >
-            <Select options={RELIEF_TYPE_OPTIONS} />
+            <Select
+              options={RELIEF_TYPE_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+              }))}
+            />
           </Form.Item>
-          <Form.Item name="amount" label="金额" rules={[{ required: true, message: '请输入金额' }]}>
+          <Form.Item
+            name="amount"
+            label={t('common.amount')}
+            rules={[{ required: true, message: t('relief.amountRequired') }]}
+          >
             <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="reason"
-            label="事由"
-            rules={[{ required: true, message: '请填写申请事由' }]}
+            label={t('relief.reason')}
+            rules={[{ required: true, message: t('relief.reasonRequired') }]}
           >
             <Input.TextArea rows={4} maxLength={500} showCount />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input maxLength={255} />
           </Form.Item>
-          <Tooltip title="草稿保存后需在列表中点「提交」才会发起审批">
-            <span>保存后状态为草稿</span>
+          <Tooltip title={t('relief.draftTooltip')}>
+            <span>{t('relief.draftNote')}</span>
           </Tooltip>
         </Form>
       </Drawer>

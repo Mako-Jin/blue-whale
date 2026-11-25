@@ -40,24 +40,26 @@ import {
   type UnionSignupView,
 } from '../api/party';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 活动状态选项 */
-const STATUS_OPTIONS = [
-  { value: 'DRAFT', label: '草稿' },
-  { value: 'PUBLISHED', label: '已发布' },
-  { value: 'CLOSED', label: '已结束' },
-  { value: 'CANCELLED', label: '已取消' },
+/** 活动状态选项：只存词条键，渲染时现翻 */
+const STATUS_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'DRAFT', labelKey: 'enum.draft' },
+  { value: 'PUBLISHED', labelKey: 'enum.published' },
+  { value: 'CLOSED', labelKey: 'enum.activityEnded' },
+  { value: 'CANCELLED', labelKey: 'enum.cancelled' },
 ];
 
-/** 状态标签与颜色 */
-const STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  PUBLISHED: '已发布',
-  CLOSED: '已结束',
-  CANCELLED: '已取消',
+/** 状态 → 词条键 */
+const STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  DRAFT: 'enum.draft',
+  PUBLISHED: 'enum.published',
+  CLOSED: 'enum.activityEnded',
+  CANCELLED: 'enum.cancelled',
 };
 
 /** 状态颜色 */
@@ -86,6 +88,7 @@ function formatTime(value?: string | null): string {
 
 /** 工会活动页 */
 export default function UnionActivityPage() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState(
     hasPermission('sys:union:activity:list') ? 'manage' : 'portal',
   );
@@ -134,11 +137,11 @@ export default function UnionActivityPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '工会活动加载失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, status]);
+  }, [current, keyword, status, t]);
 
   const loadPortal = useCallback(async () => {
     setPortalLoading(true);
@@ -151,11 +154,11 @@ export default function UnionActivityPage() {
       setPortalRows(page.records);
       setPortalTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '活动园地加载失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.portalLoadFailed'));
     } finally {
       setPortalLoading(false);
     }
-  }, [portalCurrent, portalKeyword]);
+  }, [portalCurrent, portalKeyword, t]);
 
   const loadSignups = useCallback(async () => {
     if (!signupTarget) {
@@ -170,11 +173,11 @@ export default function UnionActivityPage() {
       setSignups(page.records);
       setSignupTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '报名名单加载失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.signupsLoadFailed'));
     } finally {
       setSignupLoading(false);
     }
-  }, [signupCurrent, signupTarget]);
+  }, [signupCurrent, signupTarget, t]);
 
   const loadMy = useCallback(async () => {
     setMyLoading(true);
@@ -183,11 +186,11 @@ export default function UnionActivityPage() {
       setMyRows(page.records);
       setMyTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '我的报名加载失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.myLoadFailed'));
     } finally {
       setMyLoading(false);
     }
-  }, [myCurrent]);
+  }, [myCurrent, t]);
 
   useEffect(() => {
     if (activeTab === 'manage') {
@@ -246,49 +249,49 @@ export default function UnionActivityPage() {
     try {
       if (editing) {
         await updateUnionActivity(editing.id, payload);
-        message.success('活动已更新');
+        message.success(t('unionActivity.updated'));
       } else {
         await createUnionActivity(payload);
-        message.success('活动草稿已创建');
+        message.success(t('unionActivity.created'));
       }
       setOpen(false);
       await load();
       await loadPortal();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const publish = async (row: UnionActivityView) => {
     try {
       await publishUnionActivity(row.id);
-      message.success('活动已发布，员工可在园地报名');
+      message.success(t('unionActivity.published'));
       await load();
       await loadPortal();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '发布失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.publishFailed'));
     }
   };
 
   const close = async (row: UnionActivityView) => {
     try {
       await closeUnionActivity(row.id);
-      message.success('活动已结束');
+      message.success(t('unionActivity.closed'));
       await load();
       await loadPortal();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '关闭失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.closeFailed'));
     }
   };
 
   const cancel = async (row: UnionActivityView) => {
     try {
       await cancelUnionActivity(row.id);
-      message.success('活动已取消');
+      message.success(t('unionActivity.cancelled'));
       await load();
       await loadPortal();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '取消失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.cancelFailed'));
     }
   };
 
@@ -300,62 +303,74 @@ export default function UnionActivityPage() {
   const signup = async (row: UnionActivityView) => {
     try {
       await signupUnionActivity(row.id);
-      message.success('报名成功');
+      message.success(t('unionActivity.signupOk'));
       await loadPortal();
       if (myOpen) {
         await loadMy();
       }
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '报名失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.signupFailed'));
     }
   };
 
   const cancelSignup = async (activityId: number) => {
     try {
       await cancelUnionActivitySignup(activityId);
-      message.success('已取消报名，可在活动开始前重新报名');
+      message.success(t('unionActivity.cancelSignupOk'));
       await loadPortal();
       if (myOpen) {
         await loadMy();
       }
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '取消报名失败');
+      message.error(err instanceof Error ? err.message : t('unionActivity.cancelSignupFailed'));
     }
   };
 
   const columns: ColumnsType<UnionActivityView> = [
-    { title: '活动编号', dataIndex: 'activityNo', width: 130 },
-    { title: '标题', dataIndex: 'title', ellipsis: true },
-    { title: '类型', dataIndex: 'activityType', width: 110, render: (value) => value ?? '—' },
+    { title: t('unionActivity.no'), dataIndex: 'activityNo', width: 130 },
+    { title: t('unionActivity.colTitle'), dataIndex: 'title', ellipsis: true },
     {
-      title: '开始时间',
+      title: t('common.type'),
+      dataIndex: 'activityType',
+      width: 110,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('unionActivity.startTime'),
       dataIndex: 'startTime',
       width: 150,
       render: (value: string) => formatTime(value),
     },
     {
-      title: '结束时间',
+      title: t('unionActivity.endTime'),
       dataIndex: 'endTime',
       width: 150,
       render: (value: string) => formatTime(value),
     },
-    { title: '地点', dataIndex: 'location', width: 130, render: (value) => value ?? '—' },
     {
-      title: '名额',
+      title: t('unionActivity.location'),
+      dataIndex: 'location',
+      width: 130,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('unionActivity.quota'),
       dataIndex: 'quota',
       width: 100,
-      render: (value: number, row) => (value > 0 ? `${row.signupCount ?? 0} / ${value}` : '不限'),
+      render: (value: number, row) =>
+        value > 0 ? `${row.signupCount ?? 0} / ${value}` : t('common.unlimited'),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
-      render: (value: string) => (
-        <Tag color={STATUS_COLOR[value] ?? 'default'}>{STATUS_LABEL[value] ?? value}</Tag>
-      ),
+      render: (value: string) => {
+        const key = STATUS_LABEL_KEYS[value];
+        return <Tag color={STATUS_COLOR[value] ?? 'default'}>{key ? t(key) : value}</Tag>;
+      },
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 230,
       render: (_value, row) => (
@@ -363,32 +378,32 @@ export default function UnionActivityPage() {
           {canManage && row.status === 'DRAFT' ? (
             <>
               <Button type="link" size="small" onClick={() => openEdit(row)}>
-                编辑
+                {t('common.edit')}
               </Button>
               <Button type="link" size="small" onClick={() => void publish(row)}>
-                发布
+                {t('unionActivity.publish')}
               </Button>
             </>
           ) : null}
           {row.status !== 'DRAFT' ? (
             <Button type="link" size="small" onClick={() => openSignups(row)}>
-              报名名单
+              {t('unionActivity.signups')}
             </Button>
           ) : null}
           {canManage && row.status === 'PUBLISHED' ? (
-            <Popconfirm title="结束后不可再报名，确认？" onConfirm={() => void close(row)}>
+            <Popconfirm title={t('unionActivity.closeConfirm')} onConfirm={() => void close(row)}>
               <Button type="link" size="small">
-                结束
+                {t('unionActivity.close')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && (row.status === 'DRAFT' || row.status === 'PUBLISHED') ? (
             <Popconfirm
-              title="取消为终态，已报名员工将看到活动取消，确认？"
+              title={t('unionActivity.cancelConfirm')}
               onConfirm={() => void cancel(row)}
             >
               <Button type="link" size="small" danger>
-                取消
+                {t('unionActivity.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -398,34 +413,46 @@ export default function UnionActivityPage() {
   ];
 
   const portalColumns: ColumnsType<UnionActivityView> = [
-    { title: '活动编号', dataIndex: 'activityNo', width: 130 },
-    { title: '标题', dataIndex: 'title', ellipsis: true },
-    { title: '类型', dataIndex: 'activityType', width: 110, render: (value) => value ?? '—' },
+    { title: t('unionActivity.no'), dataIndex: 'activityNo', width: 130 },
+    { title: t('unionActivity.colTitle'), dataIndex: 'title', ellipsis: true },
     {
-      title: '开始时间',
+      title: t('common.type'),
+      dataIndex: 'activityType',
+      width: 110,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('unionActivity.startTime'),
       dataIndex: 'startTime',
       width: 150,
       render: (value: string) => formatTime(value),
     },
-    { title: '地点', dataIndex: 'location', width: 130, render: (value) => value ?? '—' },
     {
-      title: '报名情况',
+      title: t('unionActivity.location'),
+      dataIndex: 'location',
+      width: 130,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('unionActivity.signupStatus'),
       dataIndex: 'quota',
       width: 110,
       render: (value: number, row) =>
-        value > 0 ? `${row.signupCount ?? 0} / ${value}` : `${row.signupCount ?? 0} 人`,
+        value > 0
+          ? `${row.signupCount ?? 0} / ${value}`
+          : t('common.peopleCount', { count: row.signupCount ?? 0 }),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 130,
       render: (_value, row) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void signup(row)}>
-            报名
+            {t('unionActivity.signup')}
           </Button>
           <Button type="link" size="small" danger onClick={() => void cancelSignup(row.id)}>
-            取消
+            {t('unionActivity.cancel')}
           </Button>
         </Space>
       ),
@@ -433,20 +460,30 @@ export default function UnionActivityPage() {
   ];
 
   const signupColumns: ColumnsType<UnionSignupView> = [
-    { title: '姓名', dataIndex: 'memberName', width: 110, render: (value) => value ?? '—' },
     {
-      title: '状态',
+      title: t('common.name'),
+      dataIndex: 'memberName',
+      width: 110,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'SIGNED' ? 'green' : 'default'}>
-          {value === 'SIGNED' ? '已报名' : '已取消'}
+          {value === 'SIGNED' ? t('enum.signedUp') : t('enum.cancelled')}
         </Tag>
       ),
     },
-    { title: '报名时间', dataIndex: 'signupAt', width: 160, render: (value) => formatTime(value) },
     {
-      title: '取消时间',
+      title: t('unionActivity.signupTime'),
+      dataIndex: 'signupAt',
+      width: 160,
+      render: (value) => formatTime(value),
+    },
+    {
+      title: t('unionActivity.cancelTime'),
       dataIndex: 'cancelledAt',
       width: 160,
       render: (value) => formatTime(value),
@@ -454,27 +491,40 @@ export default function UnionActivityPage() {
   ];
 
   const myColumns: ColumnsType<UnionSignupView> = [
-    { title: '活动', dataIndex: 'activityTitle', ellipsis: true, render: (value) => value ?? '—' },
     {
-      title: '状态',
+      title: t('unionActivity.activity'),
+      dataIndex: 'activityTitle',
+      ellipsis: true,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'SIGNED' ? 'green' : 'default'}>
-          {value === 'SIGNED' ? '已报名' : '已取消'}
+          {value === 'SIGNED' ? t('enum.signedUp') : t('enum.cancelled')}
         </Tag>
       ),
     },
-    { title: '报名时间', dataIndex: 'signupAt', width: 160, render: (value) => formatTime(value) },
     {
-      title: '操作',
+      title: t('unionActivity.signupTime'),
+      dataIndex: 'signupAt',
+      width: 160,
+      render: (value) => formatTime(value),
+    },
+    {
+      title: t('common.operation'),
       key: 'actions',
       width: 90,
       render: (_value, row) =>
         row.status === 'SIGNED' ? (
-          <Popconfirm title="确认取消报名？" onConfirm={() => void cancelSignup(row.activityId)}>
+          <Popconfirm
+            title={t('unionActivity.cancelSignupConfirm')}
+            onConfirm={() => void cancelSignup(row.activityId)}
+          >
             <Button type="link" size="small" danger>
-              取消
+              {t('unionActivity.cancel')}
             </Button>
           </Popconfirm>
         ) : (
@@ -485,13 +535,13 @@ export default function UnionActivityPage() {
 
   const manageTab = (
     <Card
-      title="活动管理"
+      title={t('unionActivity.manageTab')}
       size="small"
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="活动编号 / 标题"
+            placeholder={t('unionActivity.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -500,9 +550,12 @@ export default function UnionActivityPage() {
           />
           <Select
             allowClear
-            placeholder="全部状态"
+            placeholder={t('common.allStatus')}
             style={{ width: 120 }}
-            options={STATUS_OPTIONS}
+            options={STATUS_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
             value={status}
             onChange={(value) => {
               setCurrent(1);
@@ -511,7 +564,7 @@ export default function UnionActivityPage() {
           />
           {canManage ? (
             <Button type="primary" onClick={openCreate}>
-              新建活动
+              {t('unionActivity.create')}
             </Button>
           ) : null}
         </Space>
@@ -537,13 +590,13 @@ export default function UnionActivityPage() {
 
   const portalTab = (
     <Card
-      title="活动园地"
+      title={t('unionActivity.portalTab')}
       size="small"
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="活动标题关键字"
+            placeholder={t('unionActivity.portalSearchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => {
               setPortalCurrent(1);
@@ -556,7 +609,7 @@ export default function UnionActivityPage() {
               setMyOpen(true);
             }}
           >
-            我的报名
+            {t('unionActivity.mySignups')}
           </Button>
         </Space>
       }
@@ -568,7 +621,7 @@ export default function UnionActivityPage() {
         columns={portalColumns}
         dataSource={portalRows}
         scroll={{ x: 1000 }}
-        locale={{ emptyText: '暂无已发布的活动' }}
+        locale={{ emptyText: t('unionActivity.emptyPortal') }}
         pagination={{
           current: portalCurrent,
           pageSize: PAGE_SIZE,
@@ -588,23 +641,23 @@ export default function UnionActivityPage() {
         items={
           canList
             ? [
-                { key: 'manage', label: '活动管理', children: manageTab },
-                { key: 'portal', label: '活动园地', children: portalTab },
+                { key: 'manage', label: t('unionActivity.manageTab'), children: manageTab },
+                { key: 'portal', label: t('unionActivity.portalTab'), children: portalTab },
               ]
-            : [{ key: 'portal', label: '活动园地', children: portalTab }]
+            : [{ key: 'portal', label: t('unionActivity.portalTab'), children: portalTab }]
         }
       />
 
       <Drawer
-        title={editing ? '编辑活动' : '新建活动'}
+        title={editing ? t('unionActivity.editTitle') : t('unionActivity.newTitle')}
         width={560}
         open={open}
         onClose={() => setOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setOpen(false)}>取消</Button>
+            <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" onClick={() => void submitEditor()}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -612,42 +665,42 @@ export default function UnionActivityPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="title"
-            label="活动标题"
-            rules={[{ required: true, message: '请输入标题' }]}
+            label={t('unionActivity.titleLabel')}
+            rules={[{ required: true, message: t('unionActivity.titleRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="activityType" label="活动类型">
-            <Input maxLength={64} placeholder="如：文体活动 / 志愿服务 / 技能培训" />
+          <Form.Item name="activityType" label={t('unionActivity.typeLabel')}>
+            <Input maxLength={64} placeholder={t('unionActivity.typePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="startTime"
-            label="开始时间"
-            rules={[{ required: true, message: '请选择开始时间' }]}
+            label={t('unionActivity.startTime')}
+            rules={[{ required: true, message: t('unionActivity.startRequired') }]}
           >
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="endTime"
-            label="结束时间"
-            rules={[{ required: true, message: '请选择结束时间' }]}
+            label={t('unionActivity.endTime')}
+            rules={[{ required: true, message: t('unionActivity.endRequired') }]}
           >
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="location" label="活动地点">
+          <Form.Item name="location" label={t('unionActivity.location')}>
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="quota" label="名额（0 表示不限）">
+          <Form.Item name="quota" label={t('unionActivity.quotaLabel')}>
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={3} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Drawer>
 
       <Drawer
-        title={`报名名单 · ${signupTarget?.title ?? ''}`}
+        title={t('unionActivity.signupsTitle', { title: signupTarget?.title ?? '' })}
         width={620}
         open={signupTarget !== null}
         onClose={() => setSignupTarget(null)}
@@ -658,7 +711,7 @@ export default function UnionActivityPage() {
           loading={signupLoading}
           columns={signupColumns}
           dataSource={signups}
-          locale={{ emptyText: '尚无人报名' }}
+          locale={{ emptyText: t('unionActivity.noSignups') }}
           pagination={{
             current: signupCurrent,
             pageSize: PAGE_SIZE,
@@ -669,14 +722,19 @@ export default function UnionActivityPage() {
         />
       </Drawer>
 
-      <Drawer title="我的报名" width={620} open={myOpen} onClose={() => setMyOpen(false)}>
+      <Drawer
+        title={t('unionActivity.mySignups')}
+        width={620}
+        open={myOpen}
+        onClose={() => setMyOpen(false)}
+      >
         <Table
           rowKey="id"
           size="small"
           loading={myLoading}
           columns={myColumns}
           dataSource={myRows}
-          locale={{ emptyText: '您还没有报名记录' }}
+          locale={{ emptyText: t('unionActivity.myEmpty') }}
           pagination={{
             current: myCurrent,
             pageSize: PAGE_SIZE,

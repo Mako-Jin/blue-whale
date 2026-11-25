@@ -38,26 +38,28 @@ import {
   type UnionProposalView,
 } from '../api/party';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 提案状态选项 */
-const STATUS_OPTIONS = [
-  { value: 'SUBMITTED', label: '已提交' },
-  { value: 'FILED', label: '已立案' },
-  { value: 'HANDLING', label: '办理中' },
-  { value: 'FEEDBACK', label: '已反馈' },
-  { value: 'RATED', label: '已评价' },
+/** 提案状态选项：只存词条键，渲染时现翻 */
+const STATUS_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'SUBMITTED', labelKey: 'enum.submitted' },
+  { value: 'FILED', labelKey: 'enum.filed' },
+  { value: 'HANDLING', labelKey: 'enum.handling' },
+  { value: 'FEEDBACK', labelKey: 'enum.feedback' },
+  { value: 'RATED', labelKey: 'enum.rated' },
 ];
 
-/** 状态标签与颜色 */
-const STATUS_LABEL: Record<string, string> = {
-  SUBMITTED: '已提交',
-  FILED: '已立案',
-  HANDLING: '办理中',
-  FEEDBACK: '已反馈',
-  RATED: '已评价',
+/** 状态 → 词条键 */
+const STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  SUBMITTED: 'enum.submitted',
+  FILED: 'enum.filed',
+  HANDLING: 'enum.handling',
+  FEEDBACK: 'enum.feedback',
+  RATED: 'enum.rated',
 };
 
 /** 状态颜色 */
@@ -72,20 +74,20 @@ const STATUS_COLOR: Record<string, string> = {
 /** 管理动作 */
 type ActionMode = 'FILE' | 'HANDLE' | 'FEEDBACK' | 'RATE';
 
-/** 管理动作标题 */
-const ACTION_TITLE: Record<ActionMode, string> = {
-  FILE: '立案',
-  HANDLE: '办理',
-  FEEDBACK: '反馈办理结果',
-  RATE: '评价提案',
+/** 管理动作标题：只存词条键 */
+const ACTION_TITLE_KEYS: Record<ActionMode, MessageKey> = {
+  FILE: 'proposal.actionFiled',
+  HANDLE: 'proposal.actionHandle',
+  FEEDBACK: 'proposal.actionFeedback',
+  RATE: 'proposal.actionRate',
 };
 
-/** 管理动作确认文案 */
-const ACTION_OK_TEXT: Record<ActionMode, string> = {
-  FILE: '确认立案',
-  HANDLE: '确认办理',
-  FEEDBACK: '提交反馈',
-  RATE: '提交评价',
+/** 管理动作确认文案：只存词条键 */
+const ACTION_OK_TEXT_KEYS: Record<ActionMode, MessageKey> = {
+  FILE: 'proposal.okFiled',
+  HANDLE: 'proposal.okHandle',
+  FEEDBACK: 'proposal.okFeedback',
+  RATE: 'proposal.okRate',
 };
 
 /** 管理动作表单值 */
@@ -107,6 +109,7 @@ function formatTime(value?: string | null): string {
 
 /** 职代会提案页 */
 export default function UnionProposalPage() {
+  const { t } = useI18n();
   const canManage = hasPermission('sys:union:proposal:manage');
   const canList = hasPermission('sys:union:proposal:list');
 
@@ -145,11 +148,11 @@ export default function UnionProposalPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '提案列表加载失败');
+      message.error(err instanceof Error ? err.message : t('proposal.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, status]);
+  }, [current, keyword, status, t]);
 
   const loadMine = useCallback(async () => {
     setMyLoading(true);
@@ -158,11 +161,11 @@ export default function UnionProposalPage() {
       setMyRows(page.records);
       setMyTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '我的提案加载失败');
+      message.error(err instanceof Error ? err.message : t('proposal.mineLoadFailed'));
     } finally {
       setMyLoading(false);
     }
-  }, [myCurrent]);
+  }, [myCurrent, t]);
 
   useEffect(() => {
     if (activeTab === 'manage') {
@@ -188,7 +191,7 @@ export default function UnionProposalPage() {
     try {
       setDetail(portal ? await getUnionProposalPortal(row.id) : await getUnionProposal(row.id));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '提案详情加载失败');
+      message.error(err instanceof Error ? err.message : t('proposal.detailLoadFailed'));
     }
   };
 
@@ -202,12 +205,12 @@ export default function UnionProposalPage() {
     const values = await createForm.validateFields();
     try {
       await createUnionProposal({ title: values.title, content: values.content });
-      message.success('提案已提交');
+      message.success(t('proposal.submitted'));
       setCreateOpen(false);
       createForm.resetFields();
       await loadMine();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '提交失败');
+      message.error(err instanceof Error ? err.message : t('proposal.submitFailed'));
     }
   };
 
@@ -226,69 +229,81 @@ export default function UnionProposalPage() {
       } else {
         await rateUnionProposal(actionTarget.id, values.rating ?? 0);
       }
-      message.success(`${ACTION_TITLE[actionMode]}已提交`);
+      message.success(t('proposal.actionDone', { action: t(ACTION_TITLE_KEYS[actionMode]) }));
       setActionMode(null);
       setActionTarget(null);
       actionForm.resetFields();
       await reloadCurrent();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '操作失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const manageColumns: ColumnsType<UnionProposalView> = [
-    { title: '提案编号', dataIndex: 'proposalNo', width: 130 },
-    { title: '标题', dataIndex: 'title', ellipsis: true },
+    { title: t('proposal.no'), dataIndex: 'proposalNo', width: 130 },
+    { title: t('proposal.colTitle'), dataIndex: 'title', ellipsis: true },
     {
-      title: '提交人',
+      title: t('proposal.submitter'),
       dataIndex: 'submitterName',
       width: 100,
       render: (value) => value ?? '—',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
-      render: (value: string) => (
-        <Tag color={STATUS_COLOR[value] ?? 'default'}>{STATUS_LABEL[value] ?? value}</Tag>
-      ),
+      render: (value: string) => {
+        const key = STATUS_LABEL_KEYS[value];
+        return <Tag color={STATUS_COLOR[value] ?? 'default'}>{key ? t(key) : value}</Tag>;
+      },
     },
-    { title: '承办人', dataIndex: 'handler', width: 100, render: (value) => value ?? '—' },
-    { title: '反馈', dataIndex: 'feedback', ellipsis: true, render: (value) => value ?? '—' },
     {
-      title: '评分',
+      title: t('proposal.handler'),
+      dataIndex: 'handler',
+      width: 100,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('proposal.feedback'),
+      dataIndex: 'feedback',
+      ellipsis: true,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('proposal.rating'),
       dataIndex: 'rating',
       width: 80,
-      render: (value?: number | null) => (value ? `${value} 星` : '—'),
+      render: (value?: number | null) =>
+        value ? t('proposal.ratingStars', { rating: value }) : '—',
     },
     {
-      title: '提交时间',
+      title: t('proposal.submitTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value?: string | null) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 190,
       render: (_value, row) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => void openDetail(row, false)}>
-            查看
+            {t('common.view')}
           </Button>
           {canManage && row.status === 'SUBMITTED' ? (
             <Button type="link" size="small" onClick={() => openAction(row, 'FILE')}>
-              立案
+              {t('proposal.file')}
             </Button>
           ) : null}
           {canManage && row.status === 'FILED' ? (
             <Button type="link" size="small" onClick={() => openAction(row, 'HANDLE')}>
-              办理
+              {t('proposal.handle')}
             </Button>
           ) : null}
           {canManage && row.status === 'HANDLING' ? (
             <Button type="link" size="small" onClick={() => openAction(row, 'FEEDBACK')}>
-              反馈
+              {t('proposal.feedbackAction')}
             </Button>
           ) : null}
         </Space>
@@ -297,41 +312,48 @@ export default function UnionProposalPage() {
   ];
 
   const myColumns: ColumnsType<UnionProposalView> = [
-    { title: '提案编号', dataIndex: 'proposalNo', width: 130 },
-    { title: '标题', dataIndex: 'title', ellipsis: true },
+    { title: t('proposal.no'), dataIndex: 'proposalNo', width: 130 },
+    { title: t('proposal.colTitle'), dataIndex: 'title', ellipsis: true },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
-      render: (value: string) => (
-        <Tag color={STATUS_COLOR[value] ?? 'default'}>{STATUS_LABEL[value] ?? value}</Tag>
-      ),
+      render: (value: string) => {
+        const key = STATUS_LABEL_KEYS[value];
+        return <Tag color={STATUS_COLOR[value] ?? 'default'}>{key ? t(key) : value}</Tag>;
+      },
     },
-    { title: '反馈', dataIndex: 'feedback', ellipsis: true, render: (value) => value ?? '—' },
     {
-      title: '评分',
+      title: t('proposal.feedback'),
+      dataIndex: 'feedback',
+      ellipsis: true,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('proposal.rating'),
       dataIndex: 'rating',
       width: 80,
-      render: (value?: number | null) => (value ? `${value} 星` : '—'),
+      render: (value?: number | null) =>
+        value ? t('proposal.ratingStars', { rating: value }) : '—',
     },
     {
-      title: '提交时间',
+      title: t('proposal.submitTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value?: string | null) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 140,
       render: (_value, row) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openDetail(row, true)}>
-            查看
+            {t('common.view')}
           </Button>
           {row.status === 'FEEDBACK' ? (
             <Button type="link" size="small" onClick={() => openAction(row, 'RATE')}>
-              评价
+              {t('proposal.rate')}
             </Button>
           ) : null}
         </Space>
@@ -341,13 +363,13 @@ export default function UnionProposalPage() {
 
   const manageTab = (
     <Card
-      title="提案管理"
+      title={t('proposal.manageTab')}
       size="small"
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="提案编号 / 标题"
+            placeholder={t('proposal.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -356,9 +378,12 @@ export default function UnionProposalPage() {
           />
           <Select
             allowClear
-            placeholder="全部状态"
+            placeholder={t('common.allStatus')}
             style={{ width: 120 }}
-            options={STATUS_OPTIONS}
+            options={STATUS_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
             value={status}
             onChange={(value) => {
               setCurrent(1);
@@ -388,11 +413,11 @@ export default function UnionProposalPage() {
 
   const mineTab = (
     <Card
-      title="我的提案"
+      title={t('proposal.mineTab')}
       size="small"
       extra={
         <Button type="primary" onClick={() => setCreateOpen(true)}>
-          提交提案
+          {t('proposal.submit')}
         </Button>
       }
     >
@@ -403,7 +428,7 @@ export default function UnionProposalPage() {
         columns={myColumns}
         dataSource={myRows}
         scroll={{ x: 1000 }}
-        locale={{ emptyText: '您还没有提交提案' }}
+        locale={{ emptyText: t('proposal.emptyMine') }}
         pagination={{
           current: myCurrent,
           pageSize: PAGE_SIZE,
@@ -423,33 +448,33 @@ export default function UnionProposalPage() {
         items={
           canList
             ? [
-                { key: 'manage', label: '提案管理', children: manageTab },
-                { key: 'mine', label: '我的提案', children: mineTab },
+                { key: 'manage', label: t('proposal.manageTab'), children: manageTab },
+                { key: 'mine', label: t('proposal.mineTab'), children: mineTab },
               ]
-            : [{ key: 'mine', label: '我的提案', children: mineTab }]
+            : [{ key: 'mine', label: t('proposal.mineTab'), children: mineTab }]
         }
       />
 
       <Modal
-        title="提交提案"
+        title={t('proposal.submit')}
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => void submitProposal()}
-        okText="提交"
+        okText={t('proposal.submit')}
         destroyOnClose
       >
         <Form form={createForm} layout="vertical" preserve={false}>
           <Form.Item
             name="title"
-            label="提案标题"
-            rules={[{ required: true, message: '请输入标题' }]}
+            label={t('proposal.titleLabel')}
+            rules={[{ required: true, message: t('proposal.titleRequired') }]}
           >
             <Input maxLength={200} showCount />
           </Form.Item>
           <Form.Item
             name="content"
-            label="提案内容"
-            rules={[{ required: true, message: '请输入内容' }]}
+            label={t('proposal.contentLabel')}
+            rules={[{ required: true, message: t('proposal.contentRequired') }]}
           >
             <Input.TextArea rows={6} maxLength={2000} showCount />
           </Form.Item>
@@ -457,30 +482,32 @@ export default function UnionProposalPage() {
       </Modal>
 
       <Modal
-        title={`${actionMode ? ACTION_TITLE[actionMode] : ''} · ${actionTarget?.title ?? ''}`}
+        title={`${actionMode ? t(ACTION_TITLE_KEYS[actionMode]) : ''} · ${actionTarget?.title ?? ''}`}
         open={actionMode !== null}
         onCancel={() => setActionMode(null)}
         onOk={() => void confirmAction()}
-        okText={actionMode ? ACTION_OK_TEXT[actionMode] : '确认'}
+        okText={actionMode ? t(ACTION_OK_TEXT_KEYS[actionMode]) : t('proposal.confirm')}
         destroyOnClose
       >
         <Form form={actionForm} layout="vertical" preserve={false}>
           {actionMode === 'FILE' || actionMode === 'HANDLE' ? (
             <Form.Item
               name="handler"
-              label="承办人"
+              label={t('proposal.handler')}
               rules={
-                actionMode === 'HANDLE' ? [{ required: true, message: '请填写承办人' }] : undefined
+                actionMode === 'HANDLE'
+                  ? [{ required: true, message: t('proposal.handlerRequired') }]
+                  : undefined
               }
             >
-              <Input maxLength={64} placeholder="办理部门 / 承办人" />
+              <Input maxLength={64} placeholder={t('proposal.handlerPlaceholder')} />
             </Form.Item>
           ) : null}
           {actionMode === 'FEEDBACK' ? (
             <Form.Item
               name="feedback"
-              label="办理反馈"
-              rules={[{ required: true, message: '请填写反馈内容' }]}
+              label={t('proposal.feedbackLabel')}
+              rules={[{ required: true, message: t('proposal.feedbackRequired') }]}
             >
               <Input.TextArea rows={5} maxLength={1000} showCount />
             </Form.Item>
@@ -488,8 +515,8 @@ export default function UnionProposalPage() {
           {actionMode === 'RATE' ? (
             <Form.Item
               name="rating"
-              label="满意度评分"
-              rules={[{ required: true, message: '请选择评分' }]}
+              label={t('proposal.ratingLabel')}
+              rules={[{ required: true, message: t('proposal.ratingRequired') }]}
             >
               <Rate count={5} />
             </Form.Item>
@@ -497,40 +524,58 @@ export default function UnionProposalPage() {
         </Form>
       </Modal>
 
-      <Drawer title="提案详情" width={640} open={detail !== null} onClose={() => setDetail(null)}>
+      <Drawer
+        title={t('proposal.detail')}
+        width={640}
+        open={detail !== null}
+        onClose={() => setDetail(null)}
+      >
         {detail ? (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Descriptions size="small" column={2}>
-              <Descriptions.Item label="提案编号">{detail.proposalNo}</Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('proposal.no')}>{detail.proposalNo}</Descriptions.Item>
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={STATUS_COLOR[detail.status] ?? 'default'}>
-                  {STATUS_LABEL[detail.status] ?? detail.status}
+                  {(() => {
+                    const key = STATUS_LABEL_KEYS[detail.status];
+                    return key ? t(key) : detail.status;
+                  })()}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="提交人">{detail.submitterName ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="提交时间">
+              <Descriptions.Item label={t('proposal.submitter')}>
+                {detail.submitterName ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('proposal.submitTime')}>
                 {formatTime(detail.createTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="承办人">{detail.handler ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="立案时间">{formatTime(detail.filedAt)}</Descriptions.Item>
-              <Descriptions.Item label="办理时间">{formatTime(detail.handledAt)}</Descriptions.Item>
-              <Descriptions.Item label="反馈时间">
+              <Descriptions.Item label={t('proposal.handler')}>
+                {detail.handler ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('proposal.filedAt')}>
+                {formatTime(detail.filedAt)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('proposal.handledAt')}>
+                {formatTime(detail.handledAt)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('proposal.feedbackAt')}>
                 {formatTime(detail.feedbackAt)}
               </Descriptions.Item>
-              <Descriptions.Item label="评分">
+              <Descriptions.Item label={t('proposal.rating')}>
                 {detail.rating ? <Rate disabled value={detail.rating} /> : '—'}
               </Descriptions.Item>
-              <Descriptions.Item label="评价时间">{formatTime(detail.ratedAt)}</Descriptions.Item>
+              <Descriptions.Item label={t('proposal.ratedAt')}>
+                {formatTime(detail.ratedAt)}
+              </Descriptions.Item>
             </Descriptions>
             <Typography.Title level={5} style={{ margin: 0 }}>
               {detail.title}
             </Typography.Title>
             <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-              {detail.content || '（暂无内容）'}
+              {detail.content || t('proposal.noContent')}
             </Typography.Paragraph>
             {detail.feedback ? (
               <>
-                <Typography.Text strong>办理反馈</Typography.Text>
+                <Typography.Text strong>{t('proposal.feedbackSection')}</Typography.Text>
                 <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
                   {detail.feedback}
                 </Typography.Paragraph>

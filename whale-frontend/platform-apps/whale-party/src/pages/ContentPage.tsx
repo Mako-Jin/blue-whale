@@ -43,23 +43,25 @@ import {
   type ContentView,
 } from '../api/party';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 状态选项 */
-const STATUS_OPTIONS = [
-  { value: 'DRAFT', label: '草稿' },
-  { value: 'PENDING', label: '待审' },
-  { value: 'PUBLISHED', label: '已发布' },
-  { value: 'OFFLINE', label: '已下线' },
+/** 状态选项：只存词条键，渲染时现翻 */
+const STATUS_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'DRAFT', labelKey: 'enum.draft' },
+  { value: 'PENDING', labelKey: 'enum.pendingReview' },
+  { value: 'PUBLISHED', labelKey: 'enum.published' },
+  { value: 'OFFLINE', labelKey: 'enum.offline' },
 ];
 
-/** 可见范围选项 */
-const VISIBILITY_OPTIONS = [
-  { value: 'ALL_MEMBERS', label: '全体党员' },
-  { value: 'BRANCHES', label: '指定支部' },
-  { value: 'ALL_STAFF', label: '全员' },
+/** 可见范围选项：只存词条键，渲染时现翻 */
+const VISIBILITY_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'ALL_MEMBERS', labelKey: 'enum.visibilityAllMembers' },
+  { value: 'BRANCHES', labelKey: 'enum.visibilityBranches' },
+  { value: 'ALL_STAFF', labelKey: 'enum.visibilityAllStaff' },
 ];
 
 /** 状态颜色 */
@@ -118,6 +120,7 @@ function parseFileIds(text?: string): number[] {
 
 /** 党建内容管理页 */
 export default function ContentPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<ContentView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -156,11 +159,11 @@ export default function ContentPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '党建内容加载失败');
+      message.error(err instanceof Error ? err.message : t('content.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, status]);
+  }, [current, keyword, status, t]);
 
   useEffect(() => {
     void load();
@@ -181,15 +184,15 @@ export default function ContentPage() {
 
   const openEdit = (row: ContentView) => {
     if (row.status === 'PENDING') {
-      message.warning('待审内容不可编辑，请等待审核结果');
+      message.warning(t('content.pendingNotEditable'));
       return;
     }
     if (row.status === 'OFFLINE') {
-      message.warning('已下线内容不可编辑');
+      message.warning(t('content.offlineNotEditable'));
       return;
     }
     if (row.status === 'PUBLISHED') {
-      message.warning('保存后内容将退回待审，需重新审核后才能再次发布');
+      message.warning(t('content.publishedEditWarning'));
     }
     setEditing(row);
     form.setFieldsValue({
@@ -222,35 +225,35 @@ export default function ContentPage() {
     try {
       if (editing) {
         const view = await updateContent(editing.id, payload);
-        message.success(view.status === 'PENDING' ? '已保存，内容退回待审' : '已保存');
+        message.success(view.status === 'PENDING' ? t('content.savedPending') : t('content.saved'));
       } else {
         await createContent(payload);
-        message.success('草稿已创建');
+        message.success(t('content.draftCreated'));
       }
       setEditorOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const submitForAudit = async (row: ContentView) => {
     try {
       await submitContent(row.id);
-      message.success('已提交审核');
+      message.success(t('content.submitted'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '提交失败，请检查正文');
+      message.error(err instanceof Error ? err.message : t('content.submitFailed'));
     }
   };
 
   const approve = async (row: ContentView) => {
     try {
       await approveContent(row.id);
-      message.success('已发布');
+      message.success(t('content.approved'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '审核失败');
+      message.error(err instanceof Error ? err.message : t('content.approveFailed'));
     }
   };
 
@@ -261,22 +264,22 @@ export default function ContentPage() {
     const values = await rejectForm.validateFields();
     try {
       await rejectContent(rejectTarget.id, values.opinion);
-      message.success('已退回');
+      message.success(t('content.rejected'));
       setRejectTarget(null);
       rejectForm.resetFields();
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '退回失败');
+      message.error(err instanceof Error ? err.message : t('content.rejectFailed'));
     }
   };
 
   const offline = async (row: ContentView) => {
     try {
       await offlineContent(row.id);
-      message.success('已下线，历史与阅读数保留');
+      message.success(t('content.offlined'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '下线失败');
+      message.error(err instanceof Error ? err.message : t('content.offlineFailed'));
     }
   };
 
@@ -286,7 +289,7 @@ export default function ContentPage() {
       setAudits(await listContentAudits(row.id));
       setAuditOpen(true);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '审核轨迹加载失败');
+      message.error(err instanceof Error ? err.message : t('content.auditLoadFailed'));
     }
   };
 
@@ -296,7 +299,7 @@ export default function ContentPage() {
       setReads(await listContentReads(row.id));
       setReadsOpen(true);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '阅读记录加载失败');
+      message.error(err instanceof Error ? err.message : t('content.readLoadFailed'));
     }
   };
 
@@ -309,35 +312,42 @@ export default function ContentPage() {
         content: (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Descriptions size="small" column={2}>
-              <Descriptions.Item label="分类">{detail.category}</Descriptions.Item>
-              <Descriptions.Item label="范围">{detail.visibilityLabel}</Descriptions.Item>
-              <Descriptions.Item label="作者">{detail.authorName ?? '—'}</Descriptions.Item>
-              <Descriptions.Item label="阅读人数">{detail.readCount}</Descriptions.Item>
+              <Descriptions.Item label={t('content.colCategory')}>{detail.category}</Descriptions.Item>
+              <Descriptions.Item label={t('content.colScope')}>{detail.visibilityLabel}</Descriptions.Item>
+              <Descriptions.Item label={t('content.colAuthor')}>
+                {detail.authorName ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('content.readers')}>{detail.readCount}</Descriptions.Item>
             </Descriptions>
             <Typography.Paragraph style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-              {detail.body || '（暂无正文）'}
+              {detail.body || t('content.noBody')}
             </Typography.Paragraph>
           </Space>
         ),
       });
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '详情加载失败');
+      message.error(err instanceof Error ? err.message : t('content.previewLoadFailed'));
     }
   };
 
   const columns: ColumnsType<ContentView> = [
-    { title: '标题', dataIndex: 'title', ellipsis: true },
-    { title: '分类', dataIndex: 'category', width: 110 },
-    { title: '范围', dataIndex: 'visibilityLabel', width: 100 },
-    { title: '作者', dataIndex: 'authorName', width: 100, render: (value) => value ?? '—' },
+    { title: t('content.colTitle'), dataIndex: 'title', ellipsis: true },
+    { title: t('content.colCategory'), dataIndex: 'category', width: 110 },
+    { title: t('content.colScope'), dataIndex: 'visibilityLabel', width: 100 },
     {
-      title: '阅读',
-      dataIndex: 'readCount',
-      width: 80,
-      render: (value: number) => `${value ?? 0} 人`,
+      title: t('content.colAuthor'),
+      dataIndex: 'authorName',
+      width: 100,
+      render: (value) => value ?? '—',
     },
     {
-      title: '状态',
+      title: t('content.colReads'),
+      dataIndex: 'readCount',
+      width: 80,
+      render: (value: number) => t('common.peopleCount', { count: value ?? 0 }),
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'statusLabel',
       width: 90,
       render: (_value, row) => (
@@ -345,32 +355,32 @@ export default function ContentPage() {
       ),
     },
     {
-      title: '更新时间',
+      title: t('content.colUpdateTime'),
       dataIndex: 'updateTime',
       width: 160,
       render: (value) => value ?? '—',
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 260,
       render: (_value, row) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => void preview(row)}>
-            查看
+            {t('content.preview')}
           </Button>
           <Button type="link" size="small" onClick={() => openEdit(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
           {row.status === 'DRAFT' ? (
             <Button type="link" size="small" onClick={() => void submitForAudit(row)}>
-              提交审核
+              {t('content.submit')}
             </Button>
           ) : null}
           {row.status === 'PENDING' && canAudit ? (
             <>
               <Button type="link" size="small" onClick={() => void approve(row)}>
-                通过
+                {t('content.approve')}
               </Button>
               <Button
                 type="link"
@@ -381,25 +391,25 @@ export default function ContentPage() {
                   rejectForm.resetFields();
                 }}
               >
-                退回
+                {t('content.reject')}
               </Button>
             </>
           ) : null}
           {row.status === 'PUBLISHED' && canAudit ? (
             <Popconfirm
-              title="下线后读者不可见，历史与阅读数保留"
+              title={t('content.offlineConfirm')}
               onConfirm={() => void offline(row)}
             >
               <Button type="link" size="small" danger>
-                下线
+                {t('content.offline')}
               </Button>
             </Popconfirm>
           ) : null}
           <Button type="link" size="small" onClick={() => void openAudits(row)}>
-            轨迹
+            {t('content.trail')}
           </Button>
           <Button type="link" size="small" onClick={() => void openReads(row)}>
-            阅读
+            {t('content.reads')}
           </Button>
         </Space>
       ),
@@ -409,13 +419,13 @@ export default function ContentPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card
-        title="党建内容"
+        title={t('content.title')}
         size="small"
         extra={
           <Space>
             <Input.Search
               allowClear
-              placeholder="标题或分类关键字"
+              placeholder={t('content.searchPlaceholder')}
               style={{ width: 220 }}
               onSearch={(value) => {
                 setCurrent(1);
@@ -424,9 +434,12 @@ export default function ContentPage() {
             />
             <Select
               allowClear
-              placeholder="状态"
+              placeholder={t('common.status')}
               style={{ width: 120 }}
-              options={STATUS_OPTIONS}
+              options={STATUS_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+              }))}
               value={status}
               onChange={(value) => {
                 setCurrent(1);
@@ -434,7 +447,7 @@ export default function ContentPage() {
               }}
             />
             <Button type="primary" onClick={openCreate}>
-              新建内容
+              {t('content.create')}
             </Button>
           </Space>
         }
@@ -457,81 +470,95 @@ export default function ContentPage() {
       </Card>
 
       <Drawer
-        title={editing ? '编辑党建内容' : '新建党建内容'}
+        title={editing ? t('content.edit') : t('content.newTitle')}
         width={760}
         open={editorOpen}
         onClose={() => setEditorOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setEditorOpen(false)}>取消</Button>
+            <Button onClick={() => setEditorOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" onClick={() => void submitEditor()}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
       >
         <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}>
+          <Form.Item
+            name="title"
+            label={t('content.formTitle')}
+            rules={[{ required: true, message: t('content.formTitleRequired') }]}
+          >
             <Input maxLength={200} showCount />
           </Form.Item>
           <Form.Item
             name="category"
-            label="分类"
-            rules={[{ required: true, message: '请输入分类' }]}
+            label={t('content.formCategory')}
+            rules={[{ required: true, message: t('content.formCategoryRequired') }]}
           >
-            <Input maxLength={64} placeholder="如：理论学习 / 支部动态 / 通知公告" />
+            <Input maxLength={64} placeholder={t('content.formCategoryPlaceholder')} />
           </Form.Item>
-          <Form.Item name="summary" label="摘要">
+          <Form.Item name="summary" label={t('content.formSummary')}>
             <Input.TextArea maxLength={500} rows={2} showCount />
           </Form.Item>
-          <Form.Item name="coverFileId" label="封面文件 ID（可选）">
+          <Form.Item name="coverFileId" label={t('content.formCover')}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="body" label="正文（草稿可空，提交审核前必填）">
+          <Form.Item name="body" label={t('content.formBody')}>
             <Input.TextArea rows={10} maxLength={65000} showCount />
           </Form.Item>
-          <Form.Item name="attachments" label="附件文件 ID（逗号分隔，最多 10 个）">
-            <Input placeholder="如：101,102" />
+          <Form.Item name="attachments" label={t('content.formAttachments')}>
+            <Input placeholder={t('content.formAttachmentsPlaceholder')} />
           </Form.Item>
-          <Form.Item name="visibility" label="可见范围" rules={[{ required: true }]}>
-            <Select options={VISIBILITY_OPTIONS} />
+          <Form.Item name="visibility" label={t('content.formVisibility')} rules={[{ required: true }]}>
+            <Select
+              options={VISIBILITY_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+              }))}
+            />
           </Form.Item>
           {visibility === 'BRANCHES' ? (
             <Form.Item
               name="branchIds"
-              label="指定支部"
-              rules={[{ required: true, message: '请至少选择一个支部' }]}
+              label={t('content.formBranches')}
+              rules={[{ required: true, message: t('content.formBranchesRequired') }]}
             >
               <Select mode="multiple" options={branchOptions} showSearch optionFilterProp="label" />
             </Form.Item>
           ) : null}
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input maxLength={255} />
           </Form.Item>
         </Form>
       </Drawer>
 
       <Modal
-        title={`退回 · ${rejectTarget?.title ?? ''}`}
+        title={t('content.rejectTitle', { title: rejectTarget?.title ?? '' })}
         open={rejectTarget !== null}
         onCancel={() => setRejectTarget(null)}
         onOk={() => void reject()}
-        okText="确认退回"
+        okText={t('content.rejectOk')}
         destroyOnClose
       >
         <Form form={rejectForm} layout="vertical" preserve={false}>
           <Form.Item
             name="opinion"
-            label="审核意见（必填）"
-            rules={[{ required: true, message: '退回必须填写审核意见' }]}
+            label={t('content.rejectOpinion')}
+            rules={[{ required: true, message: t('content.rejectOpinionRequired') }]}
           >
-            <Input.TextArea rows={4} maxLength={1000} showCount placeholder="说明需要修改的内容" />
+            <Input.TextArea
+              rows={4}
+              maxLength={1000}
+              showCount
+              placeholder={t('content.rejectOpinionPlaceholder')}
+            />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`审核轨迹 · ${auditTarget?.title ?? ''}`}
+        title={t('content.auditTitle', { title: auditTarget?.title ?? '' })}
         open={auditOpen}
         footer={null}
         width={640}
@@ -548,7 +575,9 @@ export default function ContentPage() {
                   {audit.operatorName ?? '—'} · {audit.createTime ?? '—'}
                   {audit.fromStatus ? ` · ${audit.fromStatus} → ${audit.toStatus ?? ''}` : ''}
                 </Typography.Text>
-                {audit.opinion ? <Typography.Text>意见：{audit.opinion}</Typography.Text> : null}
+                {audit.opinion ? (
+                  <Typography.Text>{t('content.opinion', { text: audit.opinion })}</Typography.Text>
+                ) : null}
               </Space>
             ),
           }))}
@@ -556,7 +585,7 @@ export default function ContentPage() {
       </Modal>
 
       <Modal
-        title={`阅读记录 · ${readsTarget?.title ?? ''}`}
+        title={t('content.readTitle', { title: readsTarget?.title ?? '' })}
         open={readsOpen}
         footer={null}
         width={560}
@@ -567,10 +596,18 @@ export default function ContentPage() {
           size="small"
           pagination={false}
           dataSource={reads}
-          locale={{ emptyText: '尚无人阅读' }}
+          locale={{ emptyText: t('content.noReads') }}
           columns={[
-            { title: '阅读人', dataIndex: 'userName', render: (value) => value ?? '—' },
-            { title: '最近阅读时间', dataIndex: 'readAt', render: (value) => value ?? '—' },
+            {
+              title: t('content.reader'),
+              dataIndex: 'userName',
+              render: (value) => value ?? '—',
+            },
+            {
+              title: t('content.lastReadAt'),
+              dataIndex: 'readAt',
+              render: (value) => value ?? '—',
+            },
           ]}
         />
       </Modal>

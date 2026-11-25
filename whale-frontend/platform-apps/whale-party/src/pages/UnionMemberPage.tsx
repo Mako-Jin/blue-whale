@@ -31,14 +31,16 @@ import {
   type UnionMemberView,
 } from '../api/party';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 会员状态选项 */
-const STATUS_OPTIONS = [
-  { value: 'ACTIVE', label: '在册' },
-  { value: 'WITHDRAWN', label: '已退会' },
+/** 会员状态选项：只存词条键，渲染时现翻 */
+const STATUS_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'ACTIVE', labelKey: 'enum.active' },
+  { value: 'WITHDRAWN', labelKey: 'enum.withdrawn' },
 ];
 
 /** 表单值：日期字段在表单里是 Dayjs */
@@ -59,6 +61,7 @@ function formatDate(value?: string | null): string {
 
 /** 工会会员页 */
 export default function UnionMemberPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<UnionMemberView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -84,11 +87,11 @@ export default function UnionMemberPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '工会会员列表加载失败');
+      message.error(err instanceof Error ? err.message : t('unionMember.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, status]);
+  }, [current, keyword, status, t]);
 
   useEffect(() => {
     void load();
@@ -131,84 +134,88 @@ export default function UnionMemberPage() {
     try {
       if (editing) {
         await updateUnionMember(editing.id, payload);
-        message.success('会员档案已更新');
+        message.success(t('unionMember.updated'));
       } else {
         await createUnionMember(payload);
-        message.success('入会已登记');
+        message.success(t('unionMember.created'));
       }
       setOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const withdraw = async (row: UnionMemberView) => {
     try {
       await withdrawUnionMember(row.id);
-      message.success('退会已办理，历史会籍保留');
+      message.success(t('unionMember.withdrawn'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '退会失败');
+      message.error(err instanceof Error ? err.message : t('unionMember.withdrawFailed'));
     }
   };
 
   const columns: ColumnsType<UnionMemberView> = [
-    { title: '会员编号', dataIndex: 'memberNo', width: 130 },
-    { title: '工号', dataIndex: 'employeeNo', width: 110 },
-    { title: '姓名', dataIndex: 'memberName', width: 100 },
-    { title: '所属部门', dataIndex: 'deptName', render: (value) => value ?? '—' },
+    { title: t('unionMember.memberNo'), dataIndex: 'memberNo', width: 130 },
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', width: 110 },
+    { title: t('common.name'), dataIndex: 'memberName', width: 100 },
+    { title: t('unionMember.dept'), dataIndex: 'deptName', render: (value) => value ?? '—' },
     {
-      title: '入会日期',
+      title: t('unionMember.joinDate'),
       dataIndex: 'joinDate',
       width: 110,
       render: (value: string) => formatDate(value),
     },
     {
-      title: '会费基数',
+      title: t('unionMember.duesBase'),
       dataIndex: 'duesBase',
       width: 110,
       render: (value: number) => `¥${Number(value ?? 0).toFixed(2)}`,
     },
     {
-      title: '缴至月份',
+      title: t('unionMember.duesPaidTo'),
       dataIndex: 'duesPaidTo',
       width: 100,
       render: (value) => value ?? '—',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ACTIVE' ? 'green' : 'default'}>
-          {value === 'ACTIVE' ? '在册' : value === 'WITHDRAWN' ? '已退会' : value}
+          {value === 'ACTIVE'
+            ? t('enum.active')
+            : value === 'WITHDRAWN'
+              ? t('enum.withdrawn')
+              : value}
         </Tag>
       ),
     },
     {
-      title: '退会日期',
+      title: t('unionMember.withdrawDate'),
       dataIndex: 'withdrawDate',
       width: 110,
       render: (value?: string | null) => formatDate(value),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 150,
       render: (_value, row) =>
         canManage ? (
           <Space size={4}>
             <Button type="link" size="small" onClick={() => openEdit(row)}>
-              编辑
+              {t('common.edit')}
             </Button>
             {row.status === 'ACTIVE' ? (
               <Popconfirm
-                title="退会为终态，历史会籍保留；再入会需新建档案，确认？"
+                title={t('unionMember.withdrawConfirm')}
                 onConfirm={() => void withdraw(row)}
               >
                 <Button type="link" size="small" danger>
-                  退会
+                  {t('unionMember.withdraw')}
                 </Button>
               </Popconfirm>
             ) : null}
@@ -221,13 +228,13 @@ export default function UnionMemberPage() {
 
   return (
     <Card
-      title="工会会员"
+      title={t('unionMember.title')}
       size="small"
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="会员编号 / 工号 / 姓名"
+            placeholder={t('unionMember.searchPlaceholder')}
             style={{ width: 210 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -236,9 +243,12 @@ export default function UnionMemberPage() {
           />
           <Select
             allowClear
-            placeholder="全部状态"
+            placeholder={t('common.allStatus')}
             style={{ width: 120 }}
-            options={STATUS_OPTIONS}
+            options={STATUS_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
             value={status}
             onChange={(value) => {
               setCurrent(1);
@@ -247,7 +257,7 @@ export default function UnionMemberPage() {
           />
           {canManage ? (
             <Button type="primary" onClick={openCreate}>
-              入会登记
+              {t('unionMember.create')}
             </Button>
           ) : null}
         </Space>
@@ -270,15 +280,15 @@ export default function UnionMemberPage() {
       />
 
       <Drawer
-        title={editing ? '编辑会员档案' : '入会登记'}
+        title={editing ? t('unionMember.editTitle') : t('unionMember.create')}
         width={560}
         open={open}
         onClose={() => setOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setOpen(false)}>取消</Button>
+            <Button onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" onClick={() => void submit()}>
-              保存
+              {t('common.save')}
             </Button>
           </Space>
         }
@@ -286,41 +296,41 @@ export default function UnionMemberPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="employeeNo"
-            label="员工编号"
-            rules={[{ required: true, message: '请输入员工编号' }]}
+            label={t('unionMember.employeeNo')}
+            rules={[{ required: true, message: t('unionMember.employeeNoRequired') }]}
           >
             <Input maxLength={64} disabled={Boolean(editing)} />
           </Form.Item>
           <Form.Item
             name="memberName"
-            label="姓名"
-            rules={[{ required: true, message: '请输入姓名' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('unionMember.nameRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="userId" label="平台用户 ID（可选，关联后可按人查我的福利）">
+          <Form.Item name="userId" label={t('unionMember.userId')}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptName" label="所属部门（ERP 快照）">
+          <Form.Item name="deptName" label={t('unionMember.deptLabel')}>
             <Input maxLength={128} />
           </Form.Item>
           <Form.Item
             name="joinDate"
-            label="入会日期"
-            rules={[{ required: true, message: '请选择入会日期' }]}
+            label={t('unionMember.joinDateLabel')}
+            rules={[{ required: true, message: t('unionMember.joinDateRequired') }]}
           >
             <DatePicker
               style={{ width: '100%' }}
               disabledDate={(value) => value.isAfter(dayjs())}
             />
           </Form.Item>
-          <Form.Item name="duesBase" label="会费基数">
+          <Form.Item name="duesBase" label={t('unionMember.duesBaseLabel')}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="duesPaidTo" label="会费缴至月份">
+          <Form.Item name="duesPaidTo" label={t('unionMember.duesPaidToLabel')}>
             <DatePicker picker="month" style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={3} maxLength={255} showCount />
           </Form.Item>
         </Form>

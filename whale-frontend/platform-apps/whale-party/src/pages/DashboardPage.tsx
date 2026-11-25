@@ -16,38 +16,12 @@ import {
   type MetricOverviewView,
   type MetricTrendPointView,
 } from '../api/party';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../api/client';
-
-/** 指标列 */
-const METRIC_COLUMNS: ColumnsType<MetricItemView> = [
-  { title: '指标', dataIndex: 'label', key: 'label' },
-  { title: '分子', dataIndex: 'numerator', key: 'numerator', align: 'right' },
-  { title: '分母', dataIndex: 'denominator', key: 'denominator', align: 'right' },
-  {
-    title: '比率',
-    dataIndex: 'rate',
-    key: 'rate',
-    align: 'right',
-    render: (rate: number, row) => (row.ratio ? `${rate}%` : '—'),
-  },
-];
-
-/** 趋势列 */
-const TREND_COLUMNS: ColumnsType<MetricTrendPointView> = [
-  { title: '统计日', dataIndex: 'statDate', key: 'statDate' },
-  { title: '分子', dataIndex: 'numerator', key: 'numerator', align: 'right' },
-  { title: '分母', dataIndex: 'denominator', key: 'denominator', align: 'right' },
-  {
-    title: '收缴率',
-    dataIndex: 'rate',
-    key: 'rate',
-    align: 'right',
-    render: (rate: number) => `${rate}%`,
-  },
-];
 
 /** 党务数据看板页 */
 export default function DashboardPage() {
+  const { t } = useI18n();
   const [date, setDate] = useState<Dayjs>(dayjs());
   const [overview, setOverview] = useState<MetricOverviewView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,16 +30,53 @@ export default function DashboardPage() {
   const canManage = hasPermission('sys:party:metric:manage');
   const canExport = hasPermission('sys:party:metric:export');
 
+  // 列定义在渲染期构建：模块级常量会把表头语言冻在首屏
+  const metricColumns: ColumnsType<MetricItemView> = [
+    { title: t('dashboard.metric'), dataIndex: 'label', key: 'label' },
+    { title: t('dashboard.numerator'), dataIndex: 'numerator', key: 'numerator', align: 'right' },
+    {
+      title: t('dashboard.denominator'),
+      dataIndex: 'denominator',
+      key: 'denominator',
+      align: 'right',
+    },
+    {
+      title: t('dashboard.rate'),
+      dataIndex: 'rate',
+      key: 'rate',
+      align: 'right',
+      render: (rate: number, row) => (row.ratio ? `${rate}%` : '—'),
+    },
+  ];
+
+  const trendColumns: ColumnsType<MetricTrendPointView> = [
+    { title: t('dashboard.statDate'), dataIndex: 'statDate', key: 'statDate' },
+    { title: t('dashboard.numerator'), dataIndex: 'numerator', key: 'numerator', align: 'right' },
+    {
+      title: t('dashboard.denominator'),
+      dataIndex: 'denominator',
+      key: 'denominator',
+      align: 'right',
+    },
+    {
+      title: t('dashboard.collectRate'),
+      dataIndex: 'rate',
+      key: 'rate',
+      align: 'right',
+      render: (rate: number) => `${rate}%`,
+    },
+  ];
+
   const load = useCallback(async (statDate: Dayjs) => {
     setLoading(true);
     try {
       setOverview(await getPartyOverview(statDate.format('YYYY-MM-DD')));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '看板加载失败');
+      message.error(err instanceof Error ? err.message : t('dashboard.partyLoadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load(date);
@@ -75,10 +86,10 @@ export default function DashboardPage() {
     setRefreshing(true);
     try {
       await refreshPartyMetric(date.format('YYYY-MM-DD'));
-      message.success('当日快照已覆盖刷新');
+      message.success(t('dashboard.refreshed'));
       await load(date);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '刷新失败');
+      message.error(err instanceof Error ? err.message : t('dashboard.refreshFailed'));
     } finally {
       setRefreshing(false);
     }
@@ -88,9 +99,9 @@ export default function DashboardPage() {
     try {
       const text = date.format('YYYY-MM-DD');
       await exportPartyMetric(text, text);
-      message.success('导出已开始（仅聚合数，不含个人信息）');
+      message.success(t('dashboard.exportStarted'));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '导出失败');
+      message.error(err instanceof Error ? err.message : t('dashboard.exportFailed'));
     }
   };
 
@@ -102,17 +113,19 @@ export default function DashboardPage() {
             allowClear={false}
             value={date}
             onChange={(value) => value && setDate(value)}
-            placeholder="统计日"
+            placeholder={t('dashboard.statDate')}
           />
           <Tag color={overview?.scopeType === 'BRANCH' ? 'blue' : 'geekblue'}>
-            {overview?.scopeName ?? '全租户'}
+            {overview?.scopeName ?? t('common.allTenants')}
           </Tag>
           {canManage ? (
             <Button loading={refreshing} onClick={() => void handleRefresh()}>
-              刷新快照
+              {t('dashboard.refresh')}
             </Button>
           ) : null}
-          {canExport ? <Button onClick={() => void handleExport()}>导出 CSV</Button> : null}
+          {canExport ? (
+            <Button onClick={() => void handleExport()}>{t('dashboard.exportCsv')}</Button>
+          ) : null}
         </Space>
       </Card>
 
@@ -120,30 +133,30 @@ export default function DashboardPage() {
         <Alert
           type="warning"
           showIcon
-          message="当日尚未生成快照"
-          description="当前展示的是实时计算结果，归档前请先刷新快照，避免把实时值当作审计值。"
+          message={t('dashboard.liveTitle')}
+          description={t('dashboard.liveDesc')}
         />
       ) : null}
 
-      <Card title="核心指标" size="small">
+      <Card title={t('dashboard.coreMetrics')} size="small">
         <Table
           rowKey="metricType"
           size="small"
           loading={loading}
-          columns={METRIC_COLUMNS}
+          columns={metricColumns}
           dataSource={overview?.items ?? []}
           pagination={false}
         />
       </Card>
 
-      <Card title="近 30 日党费收缴趋势" size="small">
+      <Card title={t('dashboard.duesTrend')} size="small">
         <Table
           rowKey="statDate"
           size="small"
-          columns={TREND_COLUMNS}
+          columns={trendColumns}
           dataSource={overview?.trend ?? []}
           pagination={false}
-          locale={{ emptyText: '暂无趋势快照' }}
+          locale={{ emptyText: t('dashboard.noTrend') }}
         />
       </Card>
     </Space>

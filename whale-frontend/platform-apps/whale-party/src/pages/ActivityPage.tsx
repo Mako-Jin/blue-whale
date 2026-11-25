@@ -36,17 +36,19 @@ import {
   type ActivityView,
   type BranchTreeView,
 } from '../api/party';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 组织生活类型选项 */
-const TYPE_OPTIONS = [
-  { value: 'BRANCH_COMMITTEE', label: '支委会' },
-  { value: 'MEMBER_ASSEMBLY', label: '党员大会' },
-  { value: 'PARTY_GROUP', label: '党小组会' },
-  { value: 'PARTY_LECTURE', label: '党课' },
-  { value: 'THEME_DAY', label: '主题党日' },
+/** 组织生活类型选项：只存词条键，渲染时现翻 */
+const TYPE_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'BRANCH_COMMITTEE', labelKey: 'enum.activityCommittee' },
+  { value: 'MEMBER_ASSEMBLY', labelKey: 'enum.activityAssembly' },
+  { value: 'PARTY_GROUP', labelKey: 'enum.activityGroup' },
+  { value: 'PARTY_LECTURE', labelKey: 'enum.activityLecture' },
+  { value: 'THEME_DAY', labelKey: 'enum.activityThemeDay' },
 ];
 
 /** 表单值：计划日期在表单里是 Dayjs */
@@ -71,6 +73,7 @@ function flattenBranches(
 
 /** 组织生活页 */
 export default function ActivityPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<ActivityView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -101,11 +104,11 @@ export default function ActivityPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '组织生活列表加载失败');
+      message.error(err instanceof Error ? err.message : t('activity.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, status]);
+  }, [current, keyword, status, t]);
 
   useEffect(() => {
     void load();
@@ -153,35 +156,35 @@ export default function ActivityPage() {
     try {
       if (editing) {
         await updateActivity(editing.id, payload);
-        message.success('已更新');
+        message.success(t('activity.updated'));
       } else {
         await createActivity(payload);
-        message.success('计划已创建');
+        message.success(t('activity.created'));
       }
       setOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const complete = async (row: ActivityView) => {
     try {
       await completeActivity(row.id, dayjs().format('YYYY-MM-DD'));
-      message.success('已标记完成');
+      message.success(t('activity.completed'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '操作失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const archive = async (row: ActivityView) => {
     try {
       await archiveActivity(row.id);
-      message.success('已归档');
+      message.success(t('activity.archived'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '归档失败（需先完成并填写纪要）');
+      message.error(err instanceof Error ? err.message : t('activity.archiveFailed'));
     }
   };
 
@@ -203,7 +206,7 @@ export default function ActivityPage() {
       );
       setSigninOpen(true);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '签到名单加载失败');
+      message.error(err instanceof Error ? err.message : t('activity.signinLoadFailed'));
     } finally {
       setSigninBusy(false);
     }
@@ -218,33 +221,38 @@ export default function ActivityPage() {
         signinTarget.id,
         signinChoices.map((item) => ({ memberId: item.id, present: item.present })),
       );
-      message.success('签到已保存');
+      message.success(t('activity.signinSaved'));
       setSigninOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '签到保存失败');
+      message.error(err instanceof Error ? err.message : t('activity.signinSaveFailed'));
     }
   };
 
   const columns: ColumnsType<ActivityView> = [
-    { title: '主题', dataIndex: 'title' },
+    { title: t('activity.topic'), dataIndex: 'title' },
     {
-      title: '类型',
+      title: t('activity.type'),
       dataIndex: 'typeLabel',
       width: 100,
       render: (value: string) => <Tag>{value}</Tag>,
     },
-    { title: '支部', dataIndex: 'branchName', width: 160, render: (value) => value ?? '—' },
-    { title: '计划日期', dataIndex: 'plannedDate', width: 110 },
-    { title: '召开日期', dataIndex: 'heldDate', width: 110, render: (value) => value ?? '—' },
+    { title: t('activity.branch'), dataIndex: 'branchName', width: 160, render: (value) => value ?? '—' },
+    { title: t('activity.plannedDate'), dataIndex: 'plannedDate', width: 110 },
     {
-      title: '应到 / 实到',
+      title: t('activity.heldDate'),
+      dataIndex: 'heldDate',
+      width: 110,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('activity.counts'),
       key: 'counts',
       width: 110,
       render: (_value, row) => `${row.expectedCount} / ${row.presentCount ?? 0}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'statusLabel',
       width: 90,
       render: (_value, row) => (
@@ -258,7 +266,7 @@ export default function ActivityPage() {
       ),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 230,
       render: (_value, row) => (
@@ -269,7 +277,7 @@ export default function ActivityPage() {
             disabled={row.status === 'ARCHIVED'}
             onClick={() => openEdit(row)}
           >
-            编辑
+            {t('common.edit')}
           </Button>
           {row.status !== 'ARCHIVED' ? (
             <Button
@@ -278,20 +286,20 @@ export default function ActivityPage() {
               loading={signinBusy}
               onClick={() => void openSignin(row)}
             >
-              签到
+              {t('activity.signin')}
             </Button>
           ) : null}
           {row.status === 'PLANNED' ? (
-            <Popconfirm title="标记为已召开？" onConfirm={() => void complete(row)}>
+            <Popconfirm title={t('activity.completeConfirm')} onConfirm={() => void complete(row)}>
               <Button type="link" size="small">
-                完成
+                {t('activity.complete')}
               </Button>
             </Popconfirm>
           ) : null}
           {row.status === 'COMPLETED' ? (
-            <Popconfirm title="归档后不可再修改，确认？" onConfirm={() => void archive(row)}>
+            <Popconfirm title={t('activity.archiveConfirm')} onConfirm={() => void archive(row)}>
               <Button type="link" size="small" danger>
-                归档
+                {t('activity.archive')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -302,13 +310,13 @@ export default function ActivityPage() {
 
   return (
     <Card
-      title="组织生活"
+      title={t('activity.title')}
       size="small"
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="主题关键字"
+            placeholder={t('activity.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -317,12 +325,12 @@ export default function ActivityPage() {
           />
           <Select
             allowClear
-            placeholder="全部状态"
+            placeholder={t('common.allStatus')}
             style={{ width: 120 }}
             options={[
-              { value: 'PLANNED', label: '计划中' },
-              { value: 'COMPLETED', label: '已完成' },
-              { value: 'ARCHIVED', label: '已归档' },
+              { value: 'PLANNED', label: t('enum.planned') },
+              { value: 'COMPLETED', label: t('enum.completed') },
+              { value: 'ARCHIVED', label: t('enum.archived') },
             ]}
             onChange={(value) => {
               setCurrent(1);
@@ -330,7 +338,7 @@ export default function ActivityPage() {
             }}
           />
           <Button type="primary" onClick={openCreate}>
-            新建计划
+            {t('activity.create')}
           </Button>
         </Space>
       }
@@ -352,7 +360,7 @@ export default function ActivityPage() {
       />
 
       <Modal
-        title={editing ? '编辑组织生活' : '新建组织生活'}
+        title={editing ? t('activity.editTitle') : t('activity.newTitle')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -361,55 +369,55 @@ export default function ActivityPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="branchId"
-            label="所属支部"
-            rules={[{ required: true, message: '请选择支部' }]}
+            label={t('activity.branch')}
+            rules={[{ required: true, message: t('member.branchRequired') }]}
           >
             <Select showSearch optionFilterProp="label" options={flattenBranches(tree)} />
           </Form.Item>
-          <Form.Item name="activityType" label="类型">
-            <Select options={TYPE_OPTIONS} />
+          <Form.Item name="activityType" label={t('activity.type')}>
+            <Select
+              options={TYPE_OPTIONS.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
+            />
           </Form.Item>
           <Form.Item
             name="title"
-            label="活动主题"
-            rules={[{ required: true, message: '请输入主题' }]}
+            label={t('activity.topicLabel')}
+            rules={[{ required: true, message: t('activity.topicRequired') }]}
           >
             <Input maxLength={200} />
           </Form.Item>
           <Form.Item
             name="plannedDate"
-            label="计划日期"
-            rules={[{ required: true, message: '请选择日期' }]}
+            label={t('activity.plannedDateLabel')}
+            rules={[{ required: true, message: t('activity.dateRequired') }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="location" label="地点">
+          <Form.Item name="location" label={t('activity.location')}>
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="hostName" label="主持人">
+          <Form.Item name="hostName" label={t('activity.host')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="expectedCount" label="应到人数">
+          <Form.Item name="expectedCount" label={t('activity.expectedCount')}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="summary" label="会议纪要（归档前必填）">
+          <Form.Item name="summary" label={t('activity.summary')}>
             <Input.TextArea rows={3} maxLength={2000} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`签到 · ${signinTarget?.title ?? ''}`}
+        title={`${t('activity.signinTitle')} · ${signinTarget?.title ?? ''}`}
         open={signinOpen}
         onCancel={() => setSigninOpen(false)}
         onOk={() => void saveSignin()}
-        okText="保存签到"
+        okText={t('activity.saveSignin')}
         width={520}
       >
         <Space direction="vertical" style={{ width: '100%' }}>
-          <span style={{ color: '#888' }}>
-            仅本支部在册党员可签到；上级列席请记入会议纪要，不计入签到明细。
-          </span>
+          <span style={{ color: '#888' }}>{t('activity.signinHint')}</span>
           <Checkbox.Group
             style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
             value={signinChoices.filter((item) => item.present).map((item) => item.id)}

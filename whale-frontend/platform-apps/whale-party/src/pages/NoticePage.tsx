@@ -16,58 +16,31 @@ import {
   type NotifyLogView,
 } from '../api/party';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
 
-/** 通知场景选项 */
-const SCENE_OPTIONS = [
-  { value: 'PARTY_PROBATION', label: '预备党员转正' },
-  { value: 'PARTY_FEE', label: '党费催缴' },
-  { value: 'PARTY_ACTIVITY', label: '组织生活通知' },
-  { value: 'PARTY_BRANCH_TERM', label: '支部换届提醒' },
-  { value: 'UNION_ACTIVITY', label: '工会活动通知' },
-  { value: 'UNION_PROPOSAL_FEEDBACK', label: '提案反馈' },
+/** 通知场景选项：只存词条键，渲染时现翻 */
+const SCENE_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'PARTY_PROBATION', labelKey: 'enum.sceneProbation' },
+  { value: 'PARTY_FEE', labelKey: 'enum.sceneFee' },
+  { value: 'PARTY_ACTIVITY', labelKey: 'enum.sceneActivity' },
+  { value: 'PARTY_BRANCH_TERM', labelKey: 'enum.sceneBranchTerm' },
+  { value: 'UNION_ACTIVITY', labelKey: 'enum.sceneUnionActivity' },
+  { value: 'UNION_PROPOSAL_FEEDBACK', labelKey: 'enum.sceneProposalFeedback' },
 ];
 
-/** 投递状态选项 */
-const STATUS_OPTIONS = [
-  { value: 'SENT', label: '已发送' },
-  { value: 'FAILED', label: '失败' },
-];
-
-/** 通知列 */
-const COLUMNS: ColumnsType<NotifyLogView> = [
-  { title: '标题', dataIndex: 'title', key: 'title', width: 220 },
-  { title: '场景', dataIndex: 'sceneLabel', key: 'sceneLabel', width: 140 },
-  { title: '接收人', dataIndex: 'userId', key: 'userId', width: 90 },
-  {
-    title: '状态',
-    dataIndex: 'sendStatus',
-    key: 'sendStatus',
-    width: 90,
-    render: (status: string, row) => (
-      <Tag color={status === 'SENT' ? 'green' : 'red'}>{row.sendStatusLabel}</Tag>
-    ),
-  },
-  { title: '幂等键', dataIndex: 'idempotencyKey', key: 'idempotencyKey', width: 240 },
-  {
-    title: '投递时间',
-    dataIndex: 'sentAt',
-    key: 'sentAt',
-    width: 170,
-    render: (value?: string | null) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : '—'),
-  },
-  {
-    title: '失败原因',
-    dataIndex: 'failReason',
-    key: 'failReason',
-    render: (value?: string | null) => value ?? '—',
-  },
+/** 投递状态选项：只存词条键，渲染时现翻 */
+const STATUS_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'SENT', labelKey: 'enum.sent' },
+  { value: 'FAILED', labelKey: 'enum.failed' },
 ];
 
 /** 通知与提醒页 */
 export default function NoticePage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<NotifyLogView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -80,6 +53,41 @@ export default function NoticePage() {
 
   const canManage = hasPermission('sys:party:metric:manage');
   const canManageUnion = hasPermission('sys:union:metric:manage');
+
+  // 列定义在渲染期构建：模块级常量会把表头语言冻在首屏
+  const columns: ColumnsType<NotifyLogView> = [
+    { title: t('notice.colTitle'), dataIndex: 'title', key: 'title', width: 220 },
+    { title: t('notice.scene'), dataIndex: 'sceneLabel', key: 'sceneLabel', width: 140 },
+    { title: t('notice.recipient'), dataIndex: 'userId', key: 'userId', width: 90 },
+    {
+      title: t('common.status'),
+      dataIndex: 'sendStatus',
+      key: 'sendStatus',
+      width: 90,
+      render: (status: string, row) => (
+        <Tag color={status === 'SENT' ? 'green' : 'red'}>{row.sendStatusLabel}</Tag>
+      ),
+    },
+    {
+      title: t('notice.idempotencyKey'),
+      dataIndex: 'idempotencyKey',
+      key: 'idempotencyKey',
+      width: 240,
+    },
+    {
+      title: t('notice.sentAt'),
+      dataIndex: 'sentAt',
+      key: 'sentAt',
+      width: 170,
+      render: (value?: string | null) => (value ? dayjs(value).format('YYYY-MM-DD HH:mm:ss') : '—'),
+    },
+    {
+      title: t('notice.failReason'),
+      dataIndex: 'failReason',
+      key: 'failReason',
+      render: (value?: string | null) => value ?? '—',
+    },
+  ];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,11 +102,11 @@ export default function NoticePage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '通知留痕加载失败');
+      message.error(err instanceof Error ? err.message : t('notice.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, idempotencyKey, scene, sendStatus]);
+  }, [current, idempotencyKey, scene, sendStatus, t]);
 
   useEffect(() => {
     void load();
@@ -109,10 +117,10 @@ export default function NoticePage() {
     try {
       const result = await scanPartyNotices();
       setScanResult(result);
-      message.success(`本次发出 ${result.totalSent} 条党务提醒`);
+      message.success(t('notice.partySent', { count: result.totalSent }));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '扫描失败');
+      message.error(err instanceof Error ? err.message : t('notice.scanFailed'));
     } finally {
       setScanning(false);
     }
@@ -123,10 +131,10 @@ export default function NoticePage() {
     try {
       const result = await scanUnionNotices();
       setScanResult(result);
-      message.success(`本次发出 ${result.totalSent} 条工会通知`);
+      message.success(t('notice.unionSent', { count: result.totalSent }));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '扫描失败');
+      message.error(err instanceof Error ? err.message : t('notice.scanFailed'));
     } finally {
       setScanning(false);
     }
@@ -138,9 +146,12 @@ export default function NoticePage() {
         <Space wrap>
           <Select
             allowClear
-            placeholder="通知场景"
+            placeholder={t('notice.scenePlaceholder')}
             style={{ width: 180 }}
-            options={SCENE_OPTIONS}
+            options={SCENE_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
             value={scene}
             onChange={(value) => {
               setCurrent(1);
@@ -149,9 +160,12 @@ export default function NoticePage() {
           />
           <Select
             allowClear
-            placeholder="投递状态"
+            placeholder={t('notice.sendStatus')}
             style={{ width: 140 }}
-            options={STATUS_OPTIONS}
+            options={STATUS_OPTIONS.map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
             value={sendStatus}
             onChange={(value) => {
               setCurrent(1);
@@ -160,7 +174,7 @@ export default function NoticePage() {
           />
           <Input.Search
             allowClear
-            placeholder="幂等键"
+            placeholder={t('notice.idempotencyKey')}
             style={{ width: 240 }}
             value={idempotencyKey}
             onChange={(event) => setIdempotencyKey(event.target.value)}
@@ -171,12 +185,12 @@ export default function NoticePage() {
           />
           {canManage ? (
             <Button loading={scanning} onClick={() => void handleScanParty()}>
-              扫描党务提醒
+              {t('notice.scanParty')}
             </Button>
           ) : null}
           {canManageUnion ? (
             <Button loading={scanning} onClick={() => void handleScanUnion()}>
-              扫描工会通知
+              {t('notice.scanUnion')}
             </Button>
           ) : null}
         </Space>
@@ -186,23 +200,23 @@ export default function NoticePage() {
         <Alert
           type="info"
           showIcon
-          message={`本次扫描共发出 ${scanResult.totalSent} 条`}
+          message={t('notice.scanSummary', { count: scanResult.totalSent })}
           description={
             Object.keys(scanResult.sentByScene).length === 0
-              ? '所有场景均已投递过（幂等键命中），未重复发送。'
+              ? t('notice.allDelivered')
               : Object.entries(scanResult.sentByScene)
-                  .map(([key, count]) => `${key}：${count} 条`)
-                  .join('，')
+                  .map(([key, count]) => t('notice.sceneLine', { scene: key, count }))
+                  .join(t('common.listSeparator'))
           }
         />
       ) : null}
 
-      <Card title="通知留痕" size="small">
+      <Card title={t('notice.logs')} size="small">
         <Table
           rowKey="id"
           size="small"
           loading={loading}
-          columns={COLUMNS}
+          columns={columns}
           dataSource={rows}
           pagination={{
             current,

@@ -5,6 +5,7 @@
 // 网关不剥离 `/party` 一级前缀（REQ-ARCH-003）。
 
 import { ApiError, createHttpClient, type HttpOptions } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 import { PLATFORM_USER_KEY } from '@bluewhale/whale-auth';
 
 const USER_STORAGE_KEY = PLATFORM_USER_KEY;
@@ -53,7 +54,8 @@ export function hasPermission(code: string): boolean {
   return getPermissions().includes(code);
 }
 
-const client = createHttpClient({ getToken });
+// 界面语言随请求带给后端：卡片标签、状态名与异常文案才会跟着界面走
+const client = createHttpClient({ getToken, getLocale: detectLanguage });
 
 /** 发起请求并解包 Result 信封：HTTP 异常或业务码非 0 时抛错。 */
 export async function request<T>(url: string, init?: RequestInit): Promise<T> {

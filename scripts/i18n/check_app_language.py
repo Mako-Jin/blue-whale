@@ -61,6 +61,7 @@ MIGRATED = (
     "whale-workflow-designer",
     "whale-doc",
     "whale-mall",
+    "whale-party",
 )
 
 

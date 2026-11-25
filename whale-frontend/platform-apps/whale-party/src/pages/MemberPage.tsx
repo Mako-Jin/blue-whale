@@ -32,6 +32,8 @@ import {
   type MemberSaveCommand,
   type MemberView,
 } from '../api/party';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
@@ -42,14 +44,14 @@ type MemberFormValues = Omit<MemberSaveCommand, 'joinPartyDate' | 'birthDate'> &
   birthDate?: Dayjs;
 };
 
-/** 学历选项（空值计入看板「未知」桶） */
-const EDUCATION_OPTIONS = [
-  { value: 'DOCTOR', label: '博士' },
-  { value: 'MASTER', label: '硕士' },
-  { value: 'BACHELOR', label: '本科' },
-  { value: 'COLLEGE', label: '大专' },
-  { value: 'SECONDARY', label: '中专及以下' },
-  { value: 'OTHER', label: '其他' },
+/** 学历选项（空值计入看板「未知」桶）：只存词条键，渲染时现翻 */
+const EDUCATION_OPTIONS: Array<{ value: string; labelKey: MessageKey }> = [
+  { value: 'DOCTOR', labelKey: 'enum.educationDoctor' },
+  { value: 'MASTER', labelKey: 'enum.educationMaster' },
+  { value: 'BACHELOR', labelKey: 'enum.educationBachelor' },
+  { value: 'COLLEGE', labelKey: 'enum.educationCollege' },
+  { value: 'SECONDARY', labelKey: 'enum.educationSecondary' },
+  { value: 'OTHER', labelKey: 'enum.other' },
 ];
 
 /**
@@ -71,6 +73,7 @@ function flattenBranches(
 
 /** 党员档案页 */
 export default function MemberPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MemberView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -83,6 +86,10 @@ export default function MemberPage() {
   const [form] = Form.useForm<MemberFormValues>();
 
   const branchOptions = useMemo(() => flattenBranches(tree), [tree]);
+  const educationOptions = useMemo(
+    () => EDUCATION_OPTIONS.map((item) => ({ value: item.value, label: t(item.labelKey) })),
+    [t],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -96,11 +103,11 @@ export default function MemberPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '党员列表加载失败');
+      message.error(err instanceof Error ? err.message : t('member.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword, status]);
+  }, [current, keyword, status, t]);
 
   useEffect(() => {
     void load();
@@ -146,45 +153,45 @@ export default function MemberPage() {
     try {
       if (editing) {
         await updateMember(editing.id, payload);
-        message.success('档案已更新');
+        message.success(t('member.updated'));
       } else {
         await createMember(payload);
-        message.success('党员已建档');
+        message.success(t('member.created'));
       }
       setOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const transfer = async (row: MemberView) => {
     try {
       await transferMember(row.id);
-      message.success('组织关系已转出，档案转只读');
+      message.success(t('member.transferred'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '转出失败');
+      message.error(err instanceof Error ? err.message : t('member.transferFailed'));
     }
   };
 
   const promote = async (row: MemberView) => {
     try {
       await promoteMember(row.id);
-      message.success('已办理转正');
+      message.success(t('member.promoted'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '转正失败');
+      message.error(err instanceof Error ? err.message : t('member.promoteFailed'));
     }
   };
 
   const columns: ColumnsType<MemberView> = [
-    { title: '党员编号', dataIndex: 'memberNo', width: 130 },
-    { title: '工号', dataIndex: 'employeeNo', width: 110 },
-    { title: '姓名', dataIndex: 'memberName', width: 100 },
-    { title: '所属支部', dataIndex: 'branchName', render: (value) => value ?? '—' },
+    { title: t('member.memberNo'), dataIndex: 'memberNo', width: 130 },
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', width: 110 },
+    { title: t('common.name'), dataIndex: 'memberName', width: 100 },
+    { title: t('member.branch'), dataIndex: 'branchName', render: (value) => value ?? '—' },
     {
-      title: '政治面貌',
+      title: t('member.politicalStatus'),
       dataIndex: 'politicalLabel',
       width: 100,
       render: (_value, row) => (
@@ -193,20 +200,20 @@ export default function MemberPage() {
         </Tag>
       ),
     },
-    { title: '入党日期', dataIndex: 'joinPartyDate', width: 110 },
+    { title: t('member.joinPartyDate'), dataIndex: 'joinPartyDate', width: 110 },
     {
-      title: '党龄',
+      title: t('member.partyAge'),
       dataIndex: 'partyAgeYears',
       width: 80,
       render: (value: number, row) => (
         <Space size={4}>
-          <span>{value} 年</span>
-          {row.probationaryPending ? <Tag color="orange">待转正</Tag> : null}
+          <span>{t('member.partyAgeYears', { years: value })}</span>
+          {row.probationaryPending ? <Tag color="orange">{t('member.pendingConversion')}</Tag> : null}
         </Space>
       ),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'statusLabel',
       width: 90,
       render: (_value, row) => (
@@ -220,7 +227,7 @@ export default function MemberPage() {
       ),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 190,
       render: (_value, row) => (
@@ -231,22 +238,22 @@ export default function MemberPage() {
             disabled={row.status === 'TRANSFERRED'}
             onClick={() => openEdit(row)}
           >
-            编辑
+            {t('common.edit')}
           </Button>
           {row.probationaryPending ? (
-            <Popconfirm title="确认办理转正？" onConfirm={() => void promote(row)}>
+            <Popconfirm title={t('member.promoteConfirm')} onConfirm={() => void promote(row)}>
               <Button type="link" size="small">
-                转正
+                {t('member.promote')}
               </Button>
             </Popconfirm>
           ) : null}
           {row.status === 'ACTIVE' ? (
             <Popconfirm
-              title="转出后档案只读且不可再改，确认？"
+              title={t('member.transferConfirm')}
               onConfirm={() => void transfer(row)}
             >
               <Button type="link" size="small" danger>
-                转出
+                {t('member.transfer')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -257,13 +264,13 @@ export default function MemberPage() {
 
   return (
     <Card
-      title="党员档案"
+      title={t('member.title')}
       size="small"
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="编号 / 工号 / 姓名"
+            placeholder={t('member.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -272,12 +279,12 @@ export default function MemberPage() {
           />
           <Select
             allowClear
-            placeholder="全部状态"
+            placeholder={t('common.allStatus')}
             style={{ width: 120 }}
             options={[
-              { value: 'ACTIVE', label: '在册' },
-              { value: 'TRANSFERRED', label: '已转出' },
-              { value: 'SUSPENDED', label: '停籍' },
+              { value: 'ACTIVE', label: t('enum.active') },
+              { value: 'TRANSFERRED', label: t('enum.transferred') },
+              { value: 'SUSPENDED', label: t('enum.suspended') },
             ]}
             onChange={(value) => {
               setCurrent(1);
@@ -285,7 +292,7 @@ export default function MemberPage() {
             }}
           />
           <Button type="primary" onClick={openCreate}>
-            党员建档
+            {t('member.create')}
           </Button>
         </Space>
       }
@@ -307,7 +314,7 @@ export default function MemberPage() {
       />
 
       <Modal
-        title={editing ? '编辑党员档案' : '党员建档'}
+        title={editing ? t('member.editTitle') : t('member.create')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -316,53 +323,57 @@ export default function MemberPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="employeeNo"
-            label="员工编号"
-            rules={[{ required: true, message: '请输入员工编号（一人一档）' }]}
+            label={t('member.employeeNo')}
+            rules={[{ required: true, message: t('member.employeeNoRequired') }]}
           >
             <Input maxLength={64} disabled={Boolean(editing)} />
           </Form.Item>
           <Form.Item
             name="memberName"
-            label="姓名"
-            rules={[{ required: true, message: '请输入姓名' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('member.nameRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="branchId"
-            label="所属支部"
-            rules={[{ required: true, message: '请选择支部' }]}
+            label={t('member.branch')}
+            rules={[{ required: true, message: t('member.branchRequired') }]}
           >
             <Select showSearch optionFilterProp="label" options={branchOptions} />
           </Form.Item>
-          <Form.Item name="politicalStatus" label="政治面貌">
+          <Form.Item name="politicalStatus" label={t('member.politicalStatus')}>
             <Select
               options={[
-                { value: 'FULL_MEMBER', label: '正式党员' },
-                { value: 'PROBATIONARY', label: '预备党员' },
+                { value: 'FULL_MEMBER', label: t('enum.fullMember') },
+                { value: 'PROBATIONARY', label: t('enum.probationary') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="birthDate" label="出生日期">
+          <Form.Item name="birthDate" label={t('member.birthDate')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="education" label="学历">
-            <Select allowClear options={EDUCATION_OPTIONS} placeholder="未填写（看板计入未知）" />
+          <Form.Item name="education" label={t('member.education')}>
+            <Select
+              allowClear
+              options={educationOptions}
+              placeholder={t('member.educationPlaceholder')}
+            />
           </Form.Item>
           <Form.Item
             name="joinPartyDate"
-            label="入党日期"
-            rules={[{ required: !editing, message: '请选择入党日期' }]}
+            label={t('member.joinPartyDate')}
+            rules={[{ required: !editing, message: t('member.joinPartyDateRequired') }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="duesBase" label="党费基数（月收入口径）">
+          <Form.Item name="duesBase" label={t('member.duesBase')}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="phone" label="联系电话">
+          <Form.Item name="phone" label={t('member.phone')}>
             <Input maxLength={32} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>

@@ -16,38 +16,12 @@ import {
   type MetricOverviewView,
   type MetricTrendPointView,
 } from '../api/party';
+import { useI18n } from '../i18n';
 import { hasPermission } from '../api/client';
-
-/** 指标列 */
-const METRIC_COLUMNS: ColumnsType<MetricItemView> = [
-  { title: '指标', dataIndex: 'label', key: 'label' },
-  { title: '分子', dataIndex: 'numerator', key: 'numerator', align: 'right' },
-  { title: '分母', dataIndex: 'denominator', key: 'denominator', align: 'right' },
-  {
-    title: '比率',
-    dataIndex: 'rate',
-    key: 'rate',
-    align: 'right',
-    render: (rate: number, row) => (row.ratio ? `${rate}%` : '—'),
-  },
-];
-
-/** 趋势列 */
-const TREND_COLUMNS: ColumnsType<MetricTrendPointView> = [
-  { title: '统计日', dataIndex: 'statDate', key: 'statDate' },
-  { title: '分子', dataIndex: 'numerator', key: 'numerator', align: 'right' },
-  { title: '分母', dataIndex: 'denominator', key: 'denominator', align: 'right' },
-  {
-    title: '覆盖率',
-    dataIndex: 'rate',
-    key: 'rate',
-    align: 'right',
-    render: (rate: number) => `${rate}%`,
-  },
-];
 
 /** 工会数据看板页 */
 export default function UnionDashboardPage() {
+  const { t } = useI18n();
   const [date, setDate] = useState<Dayjs>(dayjs());
   const [overview, setOverview] = useState<MetricOverviewView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -56,16 +30,53 @@ export default function UnionDashboardPage() {
 
   const canManage = hasPermission('sys:union:metric:manage');
 
+  // 列定义在渲染期构建：模块级常量会把表头语言冻在首屏
+  const metricColumns: ColumnsType<MetricItemView> = [
+    { title: t('dashboard.metric'), dataIndex: 'label', key: 'label' },
+    { title: t('dashboard.numerator'), dataIndex: 'numerator', key: 'numerator', align: 'right' },
+    {
+      title: t('dashboard.denominator'),
+      dataIndex: 'denominator',
+      key: 'denominator',
+      align: 'right',
+    },
+    {
+      title: t('dashboard.rate'),
+      dataIndex: 'rate',
+      key: 'rate',
+      align: 'right',
+      render: (rate: number, row) => (row.ratio ? `${rate}%` : '—'),
+    },
+  ];
+
+  const trendColumns: ColumnsType<MetricTrendPointView> = [
+    { title: t('dashboard.statDate'), dataIndex: 'statDate', key: 'statDate' },
+    { title: t('dashboard.numerator'), dataIndex: 'numerator', key: 'numerator', align: 'right' },
+    {
+      title: t('dashboard.denominator'),
+      dataIndex: 'denominator',
+      key: 'denominator',
+      align: 'right',
+    },
+    {
+      title: t('dashboard.coverRate'),
+      dataIndex: 'rate',
+      key: 'rate',
+      align: 'right',
+      render: (rate: number) => `${rate}%`,
+    },
+  ];
+
   const load = useCallback(async (statDate: Dayjs) => {
     setLoading(true);
     try {
       setOverview(await getUnionOverview(statDate.format('YYYY-MM-DD')));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '工会看板加载失败');
+      message.error(err instanceof Error ? err.message : t('dashboard.unionLoadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void load(date);
@@ -75,10 +86,10 @@ export default function UnionDashboardPage() {
     setRefreshing(true);
     try {
       await refreshUnionMetric(date.format('YYYY-MM-DD'));
-      message.success('工会快照已刷新');
+      message.success(t('dashboard.unionRefreshed'));
       await load(date);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '刷新失败');
+      message.error(err instanceof Error ? err.message : t('dashboard.refreshFailed'));
     } finally {
       setRefreshing(false);
     }
@@ -88,9 +99,11 @@ export default function UnionDashboardPage() {
     setSyncing(true);
     try {
       const result = await syncEmployeeSnapshot();
-      message.success(`员工目录已同步：源 ${result.sourceTotal} 人，在册 ${result.activeTotal} 人`);
+      message.success(
+        t('dashboard.syncDone', { source: result.sourceTotal, active: result.activeTotal }),
+      );
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '员工目录同步失败');
+      message.error(err instanceof Error ? err.message : t('dashboard.syncFailed'));
     } finally {
       setSyncing(false);
     }
@@ -100,9 +113,9 @@ export default function UnionDashboardPage() {
     try {
       const text = date.format('YYYY-MM-DD');
       await exportUnionMetric(text, text);
-      message.success('导出已开始（仅聚合数，不含个人信息）');
+      message.success(t('dashboard.exportStarted'));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '导出失败');
+      message.error(err instanceof Error ? err.message : t('dashboard.exportFailed'));
     }
   };
 
@@ -114,20 +127,20 @@ export default function UnionDashboardPage() {
             allowClear={false}
             value={date}
             onChange={(value) => value && setDate(value)}
-            placeholder="统计日"
+            placeholder={t('dashboard.statDate')}
           />
-          <Tag color="geekblue">{overview?.scopeName ?? '全租户'}</Tag>
+          <Tag color="geekblue">{overview?.scopeName ?? t('common.allTenants')}</Tag>
           {canManage ? (
             <>
               <Button loading={refreshing} onClick={() => void handleRefresh()}>
-                刷新快照
+                {t('dashboard.refresh')}
               </Button>
               <Button loading={syncing} onClick={() => void handleSync()}>
-                同步员工目录
+                {t('dashboard.syncEmployees')}
               </Button>
             </>
           ) : null}
-          <Button onClick={() => void handleExport()}>导出 CSV</Button>
+          <Button onClick={() => void handleExport()}>{t('dashboard.exportCsv')}</Button>
         </Space>
       </Card>
 
@@ -135,30 +148,30 @@ export default function UnionDashboardPage() {
         <Alert
           type="warning"
           showIcon
-          message="当日尚未生成快照"
-          description="当前展示的是实时计算结果；归档前请先刷新快照。"
+          message={t('dashboard.liveTitle')}
+          description={t('dashboard.unionLiveDesc')}
         />
       ) : null}
 
-      <Card title="核心指标" size="small">
+      <Card title={t('dashboard.coreMetrics')} size="small">
         <Table
           rowKey="metricType"
           size="small"
           loading={loading}
-          columns={METRIC_COLUMNS}
+          columns={metricColumns}
           dataSource={overview?.items ?? []}
           pagination={false}
         />
       </Card>
 
-      <Card title="近 30 日会员覆盖率趋势" size="small">
+      <Card title={t('dashboard.coverTrend')} size="small">
         <Table
           rowKey="statDate"
           size="small"
-          columns={TREND_COLUMNS}
+          columns={trendColumns}
           dataSource={overview?.trend ?? []}
           pagination={false}
-          locale={{ emptyText: '暂无趋势快照' }}
+          locale={{ emptyText: t('dashboard.noTrend') }}
         />
       </Card>
     </Space>

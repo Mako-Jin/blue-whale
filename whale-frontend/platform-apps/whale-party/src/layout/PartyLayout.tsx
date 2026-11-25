@@ -6,26 +6,28 @@
 
 import { Layout, Menu, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 const { Header, Content } = Layout;
 
-/** 导航项（与基座菜单 /party/* 路径对齐） */
-const NAV_ITEMS = [
-  { key: '/', label: '工作台' },
-  { key: '/branch', label: '支部台账' },
-  { key: '/member', label: '党员档案' },
-  { key: '/activity', label: '组织生活' },
-  { key: '/fee', label: '党费台账' },
-  { key: '/dashboard', label: '党务看板' },
-  { key: '/notice', label: '通知提醒' },
-  { key: '/content', label: '党建内容' },
-  { key: '/content/portal', label: '党建园地' },
-  { key: '/union/member', label: '工会会员' },
-  { key: '/union/relief', label: '慰问帮扶' },
-  { key: '/union/welfare', label: '节日福利' },
-  { key: '/union/activity', label: '工会活动' },
-  { key: '/union/proposal', label: '职代会提案' },
-  { key: '/union/dashboard', label: '工会看板' },
+/** 导航项（与基座菜单 /party/* 路径对齐）：只存词条键，渲染时现翻 */
+const NAV_ITEMS: { key: string; labelKey: MessageKey }[] = [
+  { key: '/', labelKey: 'nav.home' },
+  { key: '/branch', labelKey: 'nav.branch' },
+  { key: '/member', labelKey: 'nav.member' },
+  { key: '/activity', labelKey: 'nav.activity' },
+  { key: '/fee', labelKey: 'nav.fee' },
+  { key: '/dashboard', labelKey: 'nav.dashboard' },
+  { key: '/notice', labelKey: 'nav.notice' },
+  { key: '/content', labelKey: 'nav.content' },
+  { key: '/content/portal', labelKey: 'nav.contentPortal' },
+  { key: '/union/member', labelKey: 'nav.unionMember' },
+  { key: '/union/relief', labelKey: 'nav.unionRelief' },
+  { key: '/union/welfare', labelKey: 'nav.unionWelfare' },
+  { key: '/union/activity', labelKey: 'nav.unionActivity' },
+  { key: '/union/proposal', labelKey: 'nav.unionProposal' },
+  { key: '/union/dashboard', labelKey: 'nav.unionDashboard' },
 ];
 
 /**
@@ -50,6 +52,8 @@ function resolveSelected(pathname: string): string {
 export default function PartyLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const navItems = NAV_ITEMS.map((item) => ({ key: item.key, label: t(item.labelKey) }));
 
   return (
     <Layout style={{ minHeight: '100%', background: '#f5f6f8' }}>
@@ -66,12 +70,12 @@ export default function PartyLayout() {
         }}
       >
         <Typography.Title level={5} style={{ margin: 0, whiteSpace: 'nowrap' }}>
-          党政工会
+          {t('shell.appTitle')}
         </Typography.Title>
         <Menu
           mode="horizontal"
           selectedKeys={[resolveSelected(location.pathname)]}
-          items={NAV_ITEMS}
+          items={navItems}
           onClick={(info) => navigate(info.key)}
           style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
         />

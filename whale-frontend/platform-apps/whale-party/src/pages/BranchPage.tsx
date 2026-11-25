@@ -31,6 +31,7 @@ import {
   type BranchTreeView,
   type BranchView,
 } from '../api/party';
+import { useI18n } from '../i18n';
 
 /** 每页条数 */
 const PAGE_SIZE = 10;
@@ -40,6 +41,7 @@ type BranchFormValues = Omit<BranchSaveCommand, 'establishedDate'> & { establish
 
 /** 支部台账页 */
 export default function BranchPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<BranchView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -57,11 +59,11 @@ export default function BranchPage() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '支部列表加载失败');
+      message.error(err instanceof Error ? err.message : t('branch.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, [current, keyword]);
+  }, [current, keyword, t]);
 
   const loadTree = useCallback(async () => {
     try {
@@ -112,42 +114,47 @@ export default function BranchPage() {
     try {
       if (editing) {
         await updateBranch(editing.id, payload);
-        message.success('支部已更新');
+        message.success(t('branch.updated'));
       } else {
         await createBranch(payload);
-        message.success('支部已创建');
+        message.success(t('branch.created'));
       }
       setOpen(false);
       await Promise.all([load(), loadTree()]);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存失败');
+      message.error(err instanceof Error ? err.message : t('common.actionFailed'));
     }
   };
 
   const toggle = async (row: BranchView) => {
     try {
       await changeBranchStatus(row.id, row.status !== 'ACTIVE');
-      message.success(row.status === 'ACTIVE' ? '支部已停用' : '支部已启用');
+      message.success(row.status === 'ACTIVE' ? t('branch.disabled') : t('branch.enabled'));
       await Promise.all([load(), loadTree()]);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '状态变更失败');
+      message.error(err instanceof Error ? err.message : t('branch.statusChangeFailed'));
     }
   };
 
   const columns: ColumnsType<BranchView> = [
-    { title: '支部编码', dataIndex: 'branchCode', width: 140 },
-    { title: '支部名称', dataIndex: 'branchName' },
+    { title: t('branch.code'), dataIndex: 'branchCode', width: 140 },
+    { title: t('branch.name'), dataIndex: 'branchName' },
     {
-      title: '上级支部',
+      title: t('branch.parent'),
       dataIndex: 'parentName',
       width: 180,
       render: (value: string | null) => value ?? '—',
     },
-    { title: '层级', dataIndex: 'branchLevel', width: 70 },
-    { title: '组织编码', dataIndex: 'orgCode', width: 120, render: (value) => value ?? '—' },
-    { title: '支部书记', dataIndex: 'secretaryName', width: 110, render: (value) => value ?? '—' },
+    { title: t('branch.level'), dataIndex: 'branchLevel', width: 70 },
+    { title: t('branch.orgCode'), dataIndex: 'orgCode', width: 120, render: (value) => value ?? '—' },
     {
-      title: '状态',
+      title: t('branch.secretary'),
+      dataIndex: 'secretaryName',
+      width: 110,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'statusLabel',
       width: 90,
       render: (_value, row) => (
@@ -155,20 +162,22 @@ export default function BranchPage() {
       ),
     },
     {
-      title: '操作',
+      title: t('common.operation'),
       key: 'actions',
       width: 160,
       render: (_value, row) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => openEdit(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
           <Popconfirm
-            title={row.status === 'ACTIVE' ? '停用后不能再接收党员，确认？' : '确认恢复该支部？'}
+            title={
+              row.status === 'ACTIVE' ? t('branch.disableConfirm') : t('branch.enableConfirm')
+            }
             onConfirm={() => void toggle(row)}
           >
             <Button type="link" size="small" danger={row.status === 'ACTIVE'}>
-              {row.status === 'ACTIVE' ? '停用' : '启用'}
+              {row.status === 'ACTIVE' ? t('branch.disable') : t('branch.enable')}
             </Button>
           </Popconfirm>
         </Space>
@@ -178,13 +187,13 @@ export default function BranchPage() {
 
   return (
     <Card
-      title="支部台账"
+      title={t('branch.title')}
       size="small"
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="编码 / 名称"
+            placeholder={t('branch.searchPlaceholder')}
             style={{ width: 200 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -192,7 +201,7 @@ export default function BranchPage() {
             }}
           />
           <Button type="primary" onClick={openCreate}>
-            新建支部
+            {t('branch.create')}
           </Button>
         </Space>
       }
@@ -213,7 +222,7 @@ export default function BranchPage() {
       />
 
       <Modal
-        title={editing ? '编辑支部' : '新建支部'}
+        title={editing ? t('branch.editTitle') : t('branch.create')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -222,17 +231,17 @@ export default function BranchPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="branchName"
-            label="支部名称"
-            rules={[{ required: true, message: '请输入支部名称' }]}
+            label={t('branch.name')}
+            rules={[{ required: true, message: t('branch.nameRequired') }]}
           >
-            <Input maxLength={128} placeholder="如：第一党支部" />
+            <Input maxLength={128} placeholder={t('branch.namePlaceholder')} />
           </Form.Item>
-          <Form.Item name="parentId" label="上级支部">
+          <Form.Item name="parentId" label={t('branch.parent')}>
             <Select
               allowClear
-              placeholder="不选表示一级支部"
+              placeholder={t('branch.parentHint')}
               options={[
-                { value: 0, label: '（一级支部）' },
+                { value: 0, label: t('branch.topLevel') },
                 ...tree.map((node) => ({
                   value: node.id,
                   label: `${node.branchCode} ${node.branchName}`,
@@ -240,19 +249,19 @@ export default function BranchPage() {
               ]}
             />
           </Form.Item>
-          <Form.Item name="orgCode" label="关联组织编码（ERP，可空）">
-            <Input maxLength={64} placeholder="弱关联，组织调整不会自动跟随" />
+          <Form.Item name="orgCode" label={t('branch.orgCodeLabel')}>
+            <Input maxLength={64} placeholder={t('branch.orgCodePlaceholder')} />
           </Form.Item>
-          <Form.Item name="secretaryName" label="支部书记">
+          <Form.Item name="secretaryName" label={t('branch.secretary')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="establishedDate" label="成立日期">
+          <Form.Item name="establishedDate" label={t('branch.establishedDate')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="sortNo" label="排序号">
+          <Form.Item name="sortNo" label={t('branch.sortNo')}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
