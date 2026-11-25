@@ -17,8 +17,8 @@
  *   3. DC ≤ 基线 ×1.08（真实 GLB 后全城 ~510；视锥波动大，给 8% 余量）
  *   4. 静止 fps ≥ 14 且不低于基线 10%（HD 630 基准线 ~14.3，与 S8 结论持平）
  *
- * 采样：出生点静置 9s（EWMA 0.05 收敛 + 着色器编译），连采 3 轮取中位数。
- * autoTune 保持开启——门禁测的就是「用户实际拿到的画质」，不是某个固定档位。
+ * 采样：出生点静置 26s（等 autoTune 渐进降档收敛，P6 后 ~20s 落稳），
+ * 连采 3 轮取中位数。autoTune 保持开启——门禁测的就是「用户实际拿到的画质」。
  */
 import { chromium } from '@playwright/test';
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -101,8 +101,10 @@ ok(propKeys.includes('prop-tree-trunk') && propKeys.includes('prop-tree-leaf'),
 ok(propKeys.includes('prop-lantern-caps'),
   `灯笼 GLB 换装成功（${propKeys.includes('prop-lantern-caps') ? 'prop-lantern-caps' : '无'}）`);
 
-/* 2. 静止采样：出生点静置 9s 后连采 3 轮取中位数 */
-await sleep(9000);
+/* 2. 静止采样：出生点静置后连采 3 轮取中位数
+   静置 26s 而不是 9s：autoTune 渐进降档到稳态（P6 后 ~20s 落满四档），
+   采样落在降档中途会拿到「某档位的中间值」，基线/对比都不可比。 */
+await sleep(26000);
 const rounds = [];
 for (let i = 0; i < 3; i++) {
   rounds.push(await page.evaluate(() => window.__bwwPerf()));

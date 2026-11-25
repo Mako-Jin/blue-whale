@@ -270,7 +270,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    *     DC+填充率双降，与那次单变量实验不矛盾）；
    *   ③ PMREM env 重烘每 6s 一次的瞬时尖峰与 1024 阴影贴图。
    * 控制器只在 mid 档生效（low 是软渲染 e2e 专用路径、high 是独显档），按帧间隔
-   * EWMA 每 2.5s 评一次：fps<17 降档，连续两个窗 >26 升档，改档后 8s 冷却。
+   * EWMA 每 2.5s 评一次：fps<17 降档，连续两个窗 >26 升档，改档后 6s 真实时间冷却
+   * （P6：原 8s 模拟时钟在低帧率下实际要 ~12s，真机降满四档要 36s）。
    * 手动 __bwwSetQuality 即退出自动；__bwwAutoTune 可重新打开。 */
   const TUNE_LEVELS = [
     { scale: 1, env: 6, shadow: 1024, bloom: true },
@@ -283,7 +284,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let renderScale = TUNE_LEVELS[tuneLevel].scale;
   let envIntervalSec = TUNE_LEVELS[tuneLevel].env;
   let tuneWatch = 0;
-  let tuneAt = clock.t;
+  /* P6：降档冷却改真实时间基准（performance.now/1000）。原先用 clock.t，但低帧率
+     下 dt 截顶 0.05s 让 clock.t 每真实秒只走 ~0.65s，8s 冷却实际要 ~12s——真机实测
+     从 lvl0 爬到 lvl3 要 36s，入城头半分钟全是顿挫。初始值 0：首评在真实第 8s，
+     恰好跳过入城加载尖峰（EWMA 也已收敛）。 */
+  let tuneAt = 0;
   let upStreak = 0;
 
   function applyBloom() {
@@ -4419,24 +4424,27 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (rawDt > 0) {
       frameDtEma += (rawDt - frameDtEma) * 0.05;
     }
-    /* 集显自适应调档（S8/B9）：帧间隔 EWMA 每 2.5s 评一次。<17fps 降档压 GPU 成本
-       （renderScale→env 间隔→阴影 512→关 bloom 渐进），连续两窗 >26fps 才升档
-       （防抖动）。8s 冷却给 EWMA 收敛留时间，刚入城的加载尖峰不会误降档。 */
+    /* 集显自适应调档（S8/B9，P6 改真实时间冷却）：帧间隔 EWMA 每 2.5s 评一次。
+       <17fps 降档压 GPU 成本（renderScale→env 间隔→阴影 512→关 bloom 渐进），
+       连续两窗 >26fps 才升档（防抖动）。降/升档后 6s 真实时间冷却给 EWMA
+       收敛留时间（改档后 renderScale 立即生效，~60 帧 EWMA 即收敛）；
+       刚入城的加载尖峰由首评延迟（tuneAt 初始 0，第 8s 才可能首次降档）挡住。 */
     if (autoTune && quality === 'mid' && !document.hidden) {
       tuneWatch += rawDt;
       if (tuneWatch >= 2.5) {
         tuneWatch = 0;
         const fpsNow = 1 / frameDtEma;
-        if (clock.t - tuneAt > 8) {
+        const tReal = now / 1000;
+        if (tReal - tuneAt > 6) {
           if (fpsNow < 17 && tuneLevel < TUNE_LEVELS.length - 1) {
             applyTune(tuneLevel + 1);
-            tuneAt = clock.t;
+            tuneAt = tReal;
             upStreak = 0;
           } else if (fpsNow > 26) {
             upStreak++;
             if (upStreak >= 2 && tuneLevel > 0) {
               applyTune(tuneLevel - 1);
-              tuneAt = clock.t;
+              tuneAt = tReal;
               upStreak = 0;
             }
           } else {
