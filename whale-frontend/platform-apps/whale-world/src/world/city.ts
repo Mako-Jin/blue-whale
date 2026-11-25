@@ -244,22 +244,73 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
   /* 低画质（软渲染）env 为 null：半球光 + 平行光回退到移植前的光照结构 */
 
+  function applyPixelRatio() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[quality].dpr) * renderScale);
+  }
+
   function setQuality(q: Quality) {
     quality = q;
-    const cfg = QUALITY[q];
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, cfg.dpr));
+    applyPixelRatio();
     renderer.setSize(innerWidth, innerHeight);
-    postfx.setAntialias(cfg.aa);
+    postfx.setAntialias(QUALITY[q].aa);
     postfx.setSize(innerWidth, innerHeight);
+  }
+
+  /* ------------------------------------------------------------------ 集显自适应（S8/B9）
+   * 目标环境定调（用户 2026-11-25）：普通电脑大多没有独显，三维王城必须以集显/CPU
+   * 为目标环境优化到位，不以「换独显」为前提。真机口径（Intel HD 630 / 1440×900）：
+   * mid 档 GPU-bound ~14.3fps、JS 仅 24-27ms——继续压只能动 GPU 成本三处大头：
+   *   ① Bloom：UnrealBloom 亮部提取 + 两级 mip 模糊 + 合成 ≈ 5 趟全屏 pass；
+   *   ② 像素量：renderScale < 1 画布 CSS 放大，集显填充率直接省 15-35%（640×400
+   *     实测反而更慢的旧结论是“填充率非唯一因素”，不是“缩放无用”——缩放是
+   *     DC+填充率双降，与那次单变量实验不矛盾）；
+   *   ③ PMREM env 重烘每 6s 一次的瞬时尖峰与 1024 阴影贴图。
+   * 控制器只在 mid 档生效（low 是软渲染 e2e 专用路径、high 是独显档），按帧间隔
+   * EWMA 每 2.5s 评一次：fps<17 降档，连续两个窗 >26 升档，改档后 8s 冷却。
+   * 手动 __bwwSetQuality 即退出自动；__bwwAutoTune 可重新打开。 */
+  const TUNE_LEVELS = [
+    { scale: 1, env: 6, shadow: 1024, bloom: true },
+    { scale: 0.85, env: 10, shadow: 1024, bloom: true },
+    { scale: 0.75, env: 12, shadow: 512, bloom: false },
+    { scale: 0.65, env: 18, shadow: 512, bloom: false },
+  ];
+  let tuneLevel = 0;
+  let autoTune = quality === 'mid';
+  let renderScale = TUNE_LEVELS[tuneLevel].scale;
+  let envIntervalSec = TUNE_LEVELS[tuneLevel].env;
+  let tuneWatch = 0;
+  let tuneAt = clock.t;
+  let upStreak = 0;
+
+  function applyBloom() {
+    postfx.setBloomEnabled(TUNE_LEVELS[tuneLevel].bloom);
+  }
+
+  function applyTune(level: number) {
+    tuneLevel = level;
+    const cfg = TUNE_LEVELS[level];
+    renderScale = cfg.scale;
+    applyPixelRatio();
+    renderer.setSize(innerWidth, innerHeight);
+    postfx.setSize(innerWidth, innerHeight);
+    envIntervalSec = cfg.env;
+    if (sunLight.shadow.mapSize.x !== cfg.shadow) {
+      sunLight.shadow.mapSize.set(cfg.shadow, cfg.shadow);
+      sunLight.shadow.map?.dispose();
+      sunLight.shadow.map = null;
+      renderer.shadowMap.needsUpdate = true;
+    }
+    applyBloom();
   }
 
   /* 后处理昼夜风味：值在 updateSky 末尾逐帧写入（复用预分配对象，避免每帧 new） */
   const gradeShadowTint = new THREE.Color(0x1a2440);
   const gradeHighTint = new THREE.Color(0xffd2a0);
 
-  /* env 烘焙节流：连续昼夜 150s/天，PMREM 每帧烘不可能——每 6s 一次（一天 25 次），
-   * 太阳走约 14°，环境光随昼夜平滑过渡足够。SkyState 对象复用不重建。 */
-  const ENV_INTERVAL = 6;
+  /* env 烘焙节流：连续昼夜 150s/天，PMREM 每帧烘不可能——mid 档每 6s 一次（一天 25 次），
+   * 太阳走约 14°，环境光随昼夜平滑过渡足够；集显自适应降档后拉长到 10-18s（PMREM
+   * fromScene 是 GPU 瞬时尖峰，集显上每次都能顶掉好几帧）。SkyState 对象复用不重建。
+   * 间隔值由上方 TUNE_LEVELS.envIntervalSec 接管，此处不再存常量。 */
   let lastEnvAt = -1e9;
   const envState: SkyState = {
     top: new THREE.Color(),
@@ -3464,7 +3515,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     waterUniforms.uSunColor.value.copy(envState.sunColor);
     waterUniforms.uSunIntensity.value = envState.sunIntensity;
 
-    if (env && clock.t - lastEnvAt > ENV_INTERVAL) {
+    if (env && clock.t - lastEnvAt > envIntervalSec) {
       lastEnvAt = clock.t;
       scene.environment = env.update(envState);
       scene.environmentIntensity = lerp(0.55, 0.85, dayF);
@@ -4083,6 +4134,32 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     clock.last = now;
     if (rawDt > 0) {
       frameDtEma += (rawDt - frameDtEma) * 0.05;
+    }
+    /* 集显自适应调档（S8/B9）：帧间隔 EWMA 每 2.5s 评一次。<17fps 降档压 GPU 成本
+       （renderScale→env 间隔→阴影 512→关 bloom 渐进），连续两窗 >26fps 才升档
+       （防抖动）。8s 冷却给 EWMA 收敛留时间，刚入城的加载尖峰不会误降档。 */
+    if (autoTune && quality === 'mid' && !document.hidden) {
+      tuneWatch += rawDt;
+      if (tuneWatch >= 2.5) {
+        tuneWatch = 0;
+        const fpsNow = 1 / frameDtEma;
+        if (clock.t - tuneAt > 8) {
+          if (fpsNow < 17 && tuneLevel < TUNE_LEVELS.length - 1) {
+            applyTune(tuneLevel + 1);
+            tuneAt = clock.t;
+            upStreak = 0;
+          } else if (fpsNow > 26) {
+            upStreak++;
+            if (upStreak >= 2 && tuneLevel > 0) {
+              applyTune(tuneLevel - 1);
+              tuneAt = clock.t;
+              upStreak = 0;
+            }
+          } else {
+            upStreak = 0;
+          }
+        }
+      }
     }
     const dt = Math.min(rawDt, 0.05);
     clock.t += dt;
@@ -6001,9 +6078,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       chat: { open: Boolean(npcChat?.isOpen()), persona: npcChat?.personaId() ?? null },
       online: channel.mode,
     });
-    /* 画质档探针（视觉合并批1）：读当前档位 / 手动切换（low 直渲，mid/high 走后处理） */
+    /* 画质档探针（视觉合并批1）：读当前档位 / 手动切换（low 直渲，mid/high 走后处理）。
+       手动切档即退出集显自适应（S8/B9）；__bwwAutoTune 可重新打开。 */
     window.__bwwQuality = () => quality;
-    window.__bwwSetQuality = (q: 'high' | 'mid' | 'low') => setQuality(q);
+    window.__bwwSetQuality = (q: 'high' | 'mid' | 'low') => {
+      autoTune = false;
+      setQuality(q);
+      return { quality, autoTune };
+    };
+    window.__bwwAutoTune = (on = true) => {
+      autoTune = on;
+      tuneAt = clock.t;
+      tuneWatch = 0;
+      return { autoTune, tuneLevel, renderScale, envSec: envIntervalSec, shadow: sunLight.shadow.mapSize.x, bloom: TUNE_LEVELS[tuneLevel].bloom };
+    };
     /* 性能基线探针（S8/B8）：真机采帧率与渲染负载用。fps 为指数滑动平均（约一秒半
        收敛）；drawCalls/triangles 读 three 内建统计——采数时先跑动十几秒再读，
        别拿刚入城的第一帧当基线。hidden 用于识别后台节流（rAF 停跑，fps 不可信）。 */
@@ -6017,6 +6105,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       programs: renderer.info.programs?.length ?? 0,
       quality,
       dpr: renderer.getPixelRatio(),
+      autoTune,
+      tuneLevel,
+      renderScale,
+      envSec: envIntervalSec,
+      shadow: sunLight.shadow.mapSize.x,
+      bloomOn: TUNE_LEVELS[tuneLevel].bloom,
       hidden: document.hidden,
     });
     /* 阴影调参探针（S8 真机 A/B）：auto=false 定格阴影贴图，省掉 324 个 casters

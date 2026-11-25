@@ -108,6 +108,9 @@ export interface PostFx {
   setVignette: (amount: number) => void;
   /** 抗锯齿开关：SMAAPass 是两遍全屏，低画质档直接关掉 */
   setAntialias: (on: boolean) => void;
+  /** Bloom pass 整体开关：集显档关掉可省掉亮部提取 + 两级 mip 模糊 + 合成
+   *  约 5 趟全屏 pass（真机 GPU-bound 的大头之一）；OutputPass 仍正常做 ACES */
+  setBloomEnabled: (on: boolean) => void;
   dispose: () => void;
 }
 
@@ -150,6 +153,9 @@ export function createPostFx(
     },
     setAntialias(on) {
       smaa.enabled = on;
+    },
+    setBloomEnabled(on) {
+      bloom.enabled = on;
     },
     setTint(shadow, high, shadowAmount) {
       (grade.uniforms.uShadowTint.value as THREE.Color).copy(shadow);
