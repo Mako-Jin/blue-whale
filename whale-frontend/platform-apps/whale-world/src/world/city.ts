@@ -1019,10 +1019,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ---- S9/P1 门楼资产：四座外城门楼用 Blender 模型（城台→两坡顶→鸱吻整塔）。
    * 匾额（i18n 金字）与檐下灯笼仍走程序化合批。low 档不换模，结构照建。 */
   const GATE_MODEL_ASSETS: Record<string, { url: string }> = {
-    南薰門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
-    望江門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
-    朝陽門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
-    鯨津門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
+    南薰門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
+    望江門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
+    朝陽門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
+    鯨津門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
   };
   const gateModelEntries: { matrix: THREE.Matrix4 }[] = [];
 
@@ -1279,7 +1279,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * city-layout.json 的逻辑数据（模型外形与其同构，Blender 脚本按同一套
    * w/d/scale 参数建，tools/blender/*.py）；匾额是 i18n 动态纹理，不烘进
    * 模型、换模后保留。low 档（SwiftShader e2e）不加载，路径零变化。 */
-  const MODEL_BASE = `${import.meta.env.BASE_URL}assets/models`;
+  // 注意：BASE_URL 可能无尾斜杠（qiankun 注入场景观测到 '/world'），直接拼会变成
+  // '/worldassets/...' 全部 404——P1/P2 的换模曾因此静默失败整整两批。
+  const MODEL_BASE = `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models`;
   /* 资产注册表：nodeKey → GLB 文件名（tools/blender/hall-variants.json 清单生成，
    * 同尺寸同色对的殿共享一个变体文件，由 loadModelBatch 按文件分批合批）。 */
   const HALL_MODEL_FILES: Record<string, string> = {
@@ -1334,9 +1336,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       url,
       (gltf) => {
         const src: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
+        gltf.scene.updateMatrixWorld(true);
         gltf.scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
-          if (mesh.isMesh) src.push({ geo: mesh.geometry, mat: mesh.material as THREE.Material });
+          if (mesh.isMesh) {
+            // 把节点自身 TRS 烘进顶点：Blender 导出的 box 部件尺寸在节点 scale 上，
+            // 不烘的话合并后全部塌成 1³ 方块（石狮/门/窗曾因此消失）。
+            src.push({
+              geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld),
+              mat: mesh.material as THREE.Material,
+            });
+          }
         });
         if (!src.length) return;
         for (const e of entries) {
@@ -1371,6 +1381,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           const mesh = new THREE.Mesh(merged, mat);
           mesh.castShadow = true;
           mesh.receiveShadow = true;
+          mesh.name = url.slice(url.lastIndexOf('/') + 1); // e2e 诊断：能认出合并网格来自哪个资产
           parent.add(mesh);
         }
       },
@@ -1574,6 +1585,27 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     regSwap(p.nodeKey, p.yaw, p.x, p.z, g);
   });
 
+  // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
+  // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
+  if (quality !== 'low') {
+    const lionEntries: { matrix: THREE.Matrix4 }[] = [];
+    const addLions = (x: number, z: number, yaw: number, scale: number, d: number, w: number) => {
+      const door = (d / 2) * scale + 1.5;
+      for (const sx of [-1, 1]) {
+        // y=2.6*scale：殿前台基高度——狮子原点在地面，不放台基面上会整尊埋进台基
+        const local = new THREE.Matrix4()
+          .makeScale(scale, scale, scale)
+          .setPosition(sx * (w * 0.28 * scale + 0.6), 2.6 * scale, door); // 2.6=台基高（与 createPalace baseH 同构）
+        lionEntries.push({
+          matrix: new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z).multiply(local),
+        });
+      }
+    };
+    addLions(MAIN_HALL.x, MAIN_HALL.z, MAIN_HALL.yaw, MAIN_HALL.scale, MAIN_HALL.d, MAIN_HALL.w);
+    SIDE_HALLS.forEach((h) => addLions(h.x, h.z, h.yaw, h.scale, h.d, h.w));
+    loadModelBatch(`${MODEL_BASE}/lion.glb`, lionEntries, palaceGroup);
+  }
+
   // S9/P2：全城殿宇批量换模（low 档不加载，e2e 路径零变化；失败静默兑底）
   if (quality !== 'low') {
     for (const [file, entries] of swapByUrl) {
@@ -1699,37 +1731,90 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     scene.add(cross);
   }
 
-  // 灯笼：沿御道两侧，从外城南门内缘走到皇城与内城墙之间
-  const lanterns = [];
+  // 灯笼：沿御道两侧，从外城南门内缘走到皇城与内城墙之间。
+  // P3 改造：原来是每根灯柱 3 个独立 Mesh（≈120 DC），现全部实例化（≤5 DC），
+  // 灯体几何异步升级为 GLB（纸罩/帽/流苏，tools/blender/build_props.py）。
   {
-    const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 4.6, 8);
-    const ballGeo = new THREE.SphereGeometry(0.38, 12, 10);
     // 皇城内（含广场）不放；内城墙带（墙心 ±10）也跳过，避免灯柱插在墙上
     const ROYAL_CLEAR = CITY_GEOMETRY.royalWall + 4;
     const INNER_LO = INNER - 10;
     const INNER_HI = INNER + 10;
     const GAP = 16;
     const count = Math.floor(((OUTER - 6) * 2) / GAP) + 1;
+    const slots: [number, number][] = [];
     for (let i = 0; i < count; i++) {
       const z = OUTER - 6 - i * GAP;
       for (const s of [-1, 1]) {
         const px = s * 7.4;
         const az = Math.abs(z);
         if (az < ROYAL_CLEAR || (az > INNER_LO && az < INNER_HI)) continue;
-        const pole = new THREE.Mesh(poleGeo, matWood);
-        pole.position.set(px, 2.3, z);
-        pole.castShadow = true;
-        cityGroup.add(pole);
-
-        const ball = new THREE.Mesh(ballGeo, matLantern);
-        ball.position.set(px, 4.85, z);
-        cityGroup.add(ball);
-
-        const glow = new THREE.Mesh(new THREE.SphereGeometry(1.15, 12, 10), matLanternGlow);
-        glow.position.copy(ball.position);
-        cityGroup.add(glow);
-        lanterns.push(ball);
+        slots.push([px, z]);
       }
+    }
+    const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 4.6, 8);
+    poleGeo.translate(0, 2.3, 0); // 底部锚点
+    const ballGeo = new THREE.SphereGeometry(0.38, 12, 10);
+    ballGeo.scale(1, 1.28, 1); // 原点=灯球挂点（y≈4.85），GLB 同原点
+    const glowGeo = new THREE.SphereGeometry(1.15, 12, 10);
+    const poles = new THREE.InstancedMesh(poleGeo, matWood, slots.length);
+    const bodies = new THREE.InstancedMesh(ballGeo, matLantern, slots.length);
+    const glows = new THREE.InstancedMesh(glowGeo, matLanternGlow, slots.length);
+    poles.castShadow = true;
+    slots.forEach(([px, z], i) => {
+      _q.identity();
+      _v3.set(px, 0, z);
+      _s3.set(1, 1, 1);
+      _m4.compose(_v3, _q, _s3);
+      poles.setMatrixAt(i, _m4);
+      _v3.set(px, 4.85, z);
+      _m4.compose(_v3, _q, _s3);
+      bodies.setMatrixAt(i, _m4);
+      glows.setMatrixAt(i, _m4);
+    });
+    cityGroup.add(poles, bodies, glows);
+
+    // GLB 升级（low 档不换，e2e 路径零变化）：paper 件换灯体几何、wood 件补挂帽/流苏。
+    // 材质仍用共享 matLantern/matGlow——夜间点亮逻辑自动生效。
+    if (quality !== 'low') {
+      new GLTFLoader().load(
+        `${MODEL_BASE}/lantern.glb`,
+        (gltf) => {
+          const byName = new Map<string, THREE.BufferGeometry[]>();
+          gltf.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (mesh.isMesh) {
+              const name = (mesh.material as THREE.MeshStandardMaterial).name || '';
+              const key = name.startsWith('paper') ? 'paper' : 'wood';
+              const list = byName.get(key);
+              if (list) list.push(mesh.geometry);
+              else byName.set(key, [mesh.geometry]);
+            }
+          });
+          const paper = byName.get('paper');
+          if (paper?.length) {
+            const merged = mergeGeometries(paper, false);
+            if (merged) {
+              bodies.geometry.dispose();
+              bodies.geometry = merged;
+            }
+          }
+          const wood = byName.get('wood');
+          if (wood?.length) {
+            const merged = mergeGeometries(wood, false);
+            if (merged) {
+              const caps = new THREE.InstancedMesh(merged, matWood, bodies.count);
+              caps.name = 'prop-lantern-caps'; // e2e 诊断：存在即说明 GLB 升级回调已执行
+              for (let i = 0; i < bodies.count; i++) bodies.getMatrixAt(i, _m4), caps.setMatrixAt(i, _m4);
+              caps.instanceMatrix.needsUpdate = true;
+              cityGroup.add(caps);
+            }
+          }
+        },
+        undefined,
+        () => {
+          /* 加载失败静默：程序化椭球灯体兜底 */
+        },
+      );
     }
   }
 
@@ -1850,7 +1935,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   function scatterVegetation() {
     const treeCount = 620;
     const trunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 3.4, 6);
+    trunkGeo.translate(0, 1.7, 0); // P3：底部锚点——树干/树冠共用「树根」矩阵
     const crownGeo = new THREE.ConeGeometry(2.5, 7.4, 7);
+    crownGeo.translate(0, 6.4, 0);
     const trunkMat = M(0x4a3524, { roughness: 0.95 });
     const crownMat = M(0xffffff, { roughness: 0.92 });
 
@@ -1881,12 +1968,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       if (y < -3) continue;
       const s = 0.6 + Math.random() * 0.9;
       _q.setFromAxisAngle(Y_AXIS, Math.random() * Math.PI * 2);
-      _v3.set(x, y + 1.7 * s, z);
+      _v3.set(x, y, z); // 树根锚点（原树干中心 y+1.7s / 树冠中心 y+6.4s 两份矩阵已并入几何平移）
       _s3.set(s, s, s);
       _m4.compose(_v3, _q, _s3);
       trunks.setMatrixAt(n, _m4);
-      _v3.set(x, y + (3.4 + 3.0) * s, z);
-      _m4.compose(_v3, _q, _s3);
       crowns.setMatrixAt(n, _m4);
 
       const tint = colorSeason[world.season]
@@ -1905,7 +1990,42 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     crowns.instanceMatrix.needsUpdate = true;
     if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
     scene.add(trunks, crowns);
-    return { crowns, colorSeason };
+
+    // P3：树形 GLB 升级（low 档不换，e2e 路径零变化）——只换几何不换矩阵/实例色，
+    // 季节染色（vegetation.crowns.setColorAt）与 2 DC 结构完全保留。
+    if (quality !== 'low') {
+      new GLTFLoader().load(
+        `${MODEL_BASE}/tree.glb`,
+        (gltf) => {
+          const byName = new Map<string, THREE.BufferGeometry[]>();
+          gltf.scene.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (mesh.isMesh) {
+              const name = (mesh.material as THREE.MeshStandardMaterial).name || '';
+              const list = byName.get(name);
+              if (list) list.push(mesh.geometry);
+              else byName.set(name, [mesh.geometry]);
+            }
+          });
+          const swap = (key: string, target: THREE.InstancedMesh) => {
+            const list = byName.get(key);
+            if (!list?.length) return;
+            const merged = mergeGeometries(list, false);
+            if (!merged) return;
+            target.geometry.dispose();
+            target.geometry = merged;
+          };
+          swap('trunk', trunks);
+          swap('leaf', crowns);
+        },
+        undefined,
+        () => {
+          /* 加载失败静默：圆锥树兜底 */
+        },
+      );
+    }
+
+    return { trunks, crowns, colorSeason };
   }
 
   const vegetation = scatterVegetation();
@@ -6291,6 +6411,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwScene = () => {
       const byType = {};
       const byRoot = {};
+      const assets = {};
       const geomUsers = new Map();
       const matUsers = new Map();
       let meshes = 0;
@@ -6313,6 +6434,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           instances += mesh.count;
         }
         if (mesh.castShadow) shadowCasters++;
+        // S9：loadModelBatch 合并网格以源资产文件名命名——用于 e2e 验证换模到位；
+        // prop-* 前缀用于实例化点缀（灯笼等）的同目的诊断
+        if (mesh.name.endsWith('.glb') || mesh.name.startsWith('prop-'))
+          assets[mesh.name] = (assets[mesh.name] ?? 0) + 1;
         if (mesh.geometry) geomUsers.set(mesh.geometry, (geomUsers.get(mesh.geometry) ?? 0) + 1);
         if (mesh.material) {
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -6325,7 +6450,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         maxUsers: Math.max(0, ...map.values()),
       });
       return {
-        meshes, instanced, instances, shadowCasters,
+        meshes, instanced, instances, shadowCasters, assets,
         geometryReuse: reuse(geomUsers),
         materialReuse: reuse(matUsers),
         byType: Object.fromEntries(
