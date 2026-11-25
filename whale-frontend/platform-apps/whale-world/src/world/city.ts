@@ -2014,6 +2014,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
             if (!merged) return;
             target.geometry.dispose();
             target.geometry = merged;
+            target.name = `prop-tree-${key}`; // e2e 诊断：存在即说明 GLB 换装回调已执行
           };
           swap('trunk', trunks);
           swap('leaf', crowns);

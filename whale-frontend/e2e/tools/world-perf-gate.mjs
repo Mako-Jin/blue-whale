@@ -1,0 +1,145 @@
+/**
+ * 集显回归门禁（S9/P4）——真机 GPU 跑，三硬指标 + 资产证据。
+ *
+ * 用法（先起 preview，产物或 dev 均可）：
+ *   pnpm -C whale-frontend/platform-apps/whale-world exec vite preview --port 8125
+ *   cd whale-frontend/e2e/tools
+ *   BASE=http://127.0.0.1:8125/world/ node world-perf-gate.mjs           # 对比基线（门禁）
+ *   BASE=... node world-perf-gate.mjs --record                           # 重采基线（换机/大改后）
+ *
+ * 关键：不带 --use-angle=swiftshader——真实 GPU（本机 Intel HD 630 即目标环境）。
+ * 检测到软渲染立即失败，整份数据无效（集显口径下软渲染数字毫无意义）。
+ *
+ * 门禁口径（2026-11-25 真实 GLB 全量上屏后重采，旧 B8/B9 数字作废）：
+ *   1. 资产证据：public/assets/models 下每个 .glb 都在 __bwwScene().assets 里
+ *      ——静默兜底曾把两批换模失败冒充成功，必须有可编程证据（tri/DC 只看汇总不够）
+ *   2. tri ≤ 600,000（真实 GLB 基线 294k，门禁线给 2 倍余量防资产膨胀）
+ *   3. DC ≤ 基线 ×1.08（真实 GLB 后全城 ~510；视锥波动大，给 8% 余量）
+ *   4. 静止 fps ≥ 14 且不低于基线 10%（HD 630 基准线 ~14.3，与 S8 结论持平）
+ *
+ * 采样：出生点静置 9s（EWMA 0.05 收敛 + 着色器编译），连采 3 轮取中位数。
+ * autoTune 保持开启——门禁测的就是「用户实际拿到的画质」，不是某个固定档位。
+ */
+import { chromium } from '@playwright/test';
+import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1';
+const HERE = dirname(fileURLToPath(import.meta.url));
+const MODELS_DIR = join(HERE, '../../platform-apps/whale-world/public/assets/models');
+const BASELINE_FILE = join(HERE, 'world-perf-gate-baseline.json');
+
+const TRI_MAX = 600_000;
+const DC_HEADROOM = 1.08;
+const FPS_MIN = 14;
+const FPS_HEADROOM = 0.9;
+const RECORD = process.argv.includes('--record');
+
+const failures = [];
+const ok = (cond, msg) => {
+  if (!cond) failures.push(msg);
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`);
+};
+const median = (xs) => {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* 期望资产清单：直接读磁盘模型目录，加资产忘更新脚本也不会漏判。
+   例外：tree.glb / lantern.glb 走「几何换装进既有 InstancedMesh」路径，
+   场景里不会出现以文件名命名的网格——它们的证据是换装成功后打的
+   prop-tree-* / prop-lantern-caps 标记（见 city.ts），单独断言。 */
+const PROP_EVIDENCE = ['tree.glb', 'lantern.glb'];
+const expectedGlbs = existsSync(MODELS_DIR)
+  ? readdirSync(MODELS_DIR).filter((f) => f.endsWith('.glb') && !PROP_EVIDENCE.includes(f))
+  : [];
+if (!expectedGlbs.length) {
+  console.log(`FAIL  模型目录不存在或为空：${MODELS_DIR}`);
+  process.exit(1);
+}
+
+const browser = await chromium.launch({ channel: 'msedge' });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errs = [];
+page.on('pageerror', (e) => errs.push(e.message));
+await page.addInitScript(() => {
+  localStorage.setItem('bww.avatar.v1', JSON.stringify({ name: '门禁', robe: '#3f8fce', beard: false }));
+});
+await page.goto(BASE, { waitUntil: 'load' });
+
+/* 0. GPU 身份：软渲染整份作废 */
+await page.waitForTimeout(3000);
+const gpu = await page.evaluate(() => {
+  const c = document.createElement('canvas');
+  const gl = c.getContext('webgl2') || c.getContext('webgl');
+  if (!gl) return { renderer: 'NO WEBGL', vendor: 'n/a' };
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return {
+    renderer: ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    vendor: ext ? gl.getParameter(ext.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+  };
+});
+console.log('GPU:', JSON.stringify(gpu));
+const software = /swiftshader|llvmpipe|software|angle \(google/i.test(gpu.renderer || '');
+ok(!software, `真实 GPU 渲染（${gpu.renderer}）`);
+
+/* 1. 资产证据：等 GLB 异步换模全部上屏（首帧编译着色器要几秒，宽等） */
+let scene = null;
+for (let i = 0; i < 10; i++) {
+  await sleep(2000);
+  scene = await page.evaluate(() => (window.__bwwScene ? window.__bwwScene() : null));
+  if (scene && expectedGlbs.every((f) => scene.assets[`${f}`])) break;
+}
+const missing = expectedGlbs.filter((f) => !scene?.assets?.[f]);
+ok(missing.length === 0,
+  `模型资产 ${expectedGlbs.length} 个全部上屏${missing.length ? `（缺 ${missing.join(',')}）` : ''}`);
+const propKeys = Object.keys(scene?.assets ?? {}).filter((k) => k.startsWith('prop-'));
+ok(propKeys.includes('prop-tree-trunk') && propKeys.includes('prop-tree-leaf'),
+  `树形 GLB 换装成功（${propKeys.filter((k) => k.startsWith('prop-tree')).join(', ') || '无'}）`);
+ok(propKeys.includes('prop-lantern-caps'),
+  `灯笼 GLB 换装成功（${propKeys.includes('prop-lantern-caps') ? 'prop-lantern-caps' : '无'}）`);
+
+/* 2. 静止采样：出生点静置 9s 后连采 3 轮取中位数 */
+await sleep(9000);
+const rounds = [];
+for (let i = 0; i < 3; i++) {
+  rounds.push(await page.evaluate(() => window.__bwwPerf()));
+  await sleep(500);
+}
+const pick = (k) => median(rounds.map((r) => r[k]));
+const fps = pick('fps');
+const dc = pick('drawCalls');
+const tri = pick('triangles');
+const lvl = rounds[0].tuneLevel;
+console.log('SAMPLE:', JSON.stringify({ fps, dc, tri, lvl, quality: rounds[0].quality, dpr: rounds[0].dpr }));
+
+/* 3. 硬指标 */
+ok(tri <= TRI_MAX, `tri ≤ ${TRI_MAX.toLocaleString()}（实际 ${Math.round(tri).toLocaleString()}）`);
+
+const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : null;
+if (RECORD || !baseline) {
+  if (!baseline) console.log('无基线文件，本轮采样写入基线（--record 可强制重采）');
+  writeFileSync(BASELINE_FILE, JSON.stringify({
+    gpu: gpu.renderer,
+    viewport: '1440x900',
+    fps, dc: Math.round(dc), tri: Math.round(tri),
+    tuneLevel: lvl,
+    recordedAt: new Date().toISOString(),
+  }, null, 2) + '\n');
+  console.log(`基线已写入 ${BASELINE_FILE}`);
+  console.log(`  fps=${fps.toFixed(1)} dc=${Math.round(dc)} tri=${Math.round(tri)}（此后门禁按此对比）`);
+} else {
+  const dcMax = baseline.dc * DC_HEADROOM;
+  const fpsFloor = Math.max(FPS_MIN, baseline.fps * FPS_HEADROOM);
+  ok(dc <= dcMax, `DC ≤ 基线 ${baseline.dc}×1.08=${Math.round(dcMax)}（实际 ${Math.round(dc)}）`);
+  ok(fps >= fpsFloor, `fps ≥ ${fpsFloor.toFixed(1)}（基线 ${baseline.fps.toFixed(1)}，实际 ${fps.toFixed(1)}，档位 lvl${lvl}）`);
+}
+
+/* 4. 加载期无未捕获异常 */
+ok(errs.length === 0, `无 pageerror（实际 ${errs.length} 条）${errs[0] || ''}`);
+
+await browser.close();
+console.log(failures.length ? `\n${failures.length} 项失败` : '\n门禁全部通过');
+process.exit(failures.length ? 1 : 0);
