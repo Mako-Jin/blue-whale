@@ -1280,11 +1280,45 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * w/d/scale 参数建，tools/blender/*.py）；匾额是 i18n 动态纹理，不烘进
    * 模型、换模后保留。low 档（SwiftShader e2e）不加载，路径零变化。 */
   const MODEL_BASE = `${import.meta.env.BASE_URL}assets/models`;
-  const PALACE_MODEL_ASSETS: Record<string, { url: string }> = {
-    [MAIN_HALL.nodeKey]: { url: `${MODEL_BASE}/main-hall.glb` },
+  /* 资产注册表：nodeKey → GLB 文件名（tools/blender/hall-variants.json 清单生成，
+   * 同尺寸同色对的殿共享一个变体文件，由 loadModelBatch 按文件分批合批）。 */
+  const HALL_MODEL_FILES: Record<string, string> = {
+    [MAIN_HALL.nodeKey]: 'main-hall.glb',
+    // 皇城内：八中枢配殿 + 南广场两角小阁（小阁 w6/d5/s0.5，勿套配殿模型）
+    'shumi-hall': 'side-hall.glb',
+    'duzhi-hall': 'side-hall.glb',
+    'cangshu-hall': 'side-hall.glb',
+    'shichen-hall': 'side-hall.glb',
+    'zhengshi-hall': 'side-hall.glb',
+    'kaogong-hall': 'side-hall.glb',
+    'tongzheng-hall': 'side-hall.glb',
+    'qiju-hall': 'side-hall.glb',
+    'dianji-pavilion': 'pavilion.glb',
+    'yuheng-pavilion': 'pavilion.glb',
+    // 内城十二坊（绿顶红墙五殿共用 hall-hubu，其余按色顶/色墙一殿一变体）
+    'hubu-hall': 'hall-hubu.glb',
+    'jiangzuo-bureau': 'hall-hubu.glb',
+    'yingzao-bureau': 'hall-hubu.glb',
+    'mengfu-hall': 'hall-hubu.glb',
+    'xuanfu-court': 'hall-hubu.glb',
+    'gongbu-hall': 'hall-gongbu.glb',
+    'libu-hall': 'hall-libu.glb',
+    'libu-ritual-hall': 'hall-libu-ritual.glb',
+    'bingbu-hall': 'hall-bingbu.glb',
+    'hanlin-academy': 'hall-hanlin.glb',
+    'xingtan-hall': 'hall-xingtan.glb',
+    'shibosi-hall': 'hall-shibosi.glb',
+    // 外城九处
+    'yuefang-stage': 'hall-yuefang.glb',
+    'yingxi-stage': 'hall-yingxi.glb',
+    'qingyi-stage': 'hall-qingyi.glb',
+    'youyi-stage': 'hall-youyi.glb',
+    'chuanxin-stage': 'hall-chuanxin.glb',
+    'yutu-stage': 'hall-yutu.glb',
+    'guanxing-stage': 'hall-guanxing.glb',
+    'zhinang-stage': 'hall-zhinang.glb',
+    'wenku-stage': 'hall-wenku.glb',
   };
-  // 八座中枢配殿同参（w8/d6/s0.72/绿顶红墙），共用一个 GLB
-  for (const h of SIDE_HALLS) PALACE_MODEL_ASSETS[h.nodeKey] = { url: `${MODEL_BASE}/side-hall.glb` };
 
   /** 批量换模入口：同一资产多实例只 load 一次，加载后把各实例几何按实例
    *  矩阵烘进世界坐标、按材质合并成大 mesh 挂到 parent——N 实例 × M 材质
@@ -1486,8 +1520,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   palaceGroup.add(mainHall);
 
+  // S9/P2 资产换模登记：全部殿宇按 nodeKey 查注册表，同文件实例合并成一批
+  const swapByUrl = new Map<string, { matrix: THREE.Matrix4; strip: THREE.Group; keep?: THREE.Object3D }[]>();
+  const regSwap = (nodeKey: string | undefined, yaw: number, x: number, z: number, strip: THREE.Group) => {
+    const file = nodeKey ? HALL_MODEL_FILES[nodeKey] : undefined;
+    if (!file) return;
+    const list = swapByUrl.get(file) ?? [];
+    list.push({
+      matrix: new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z),
+      strip,
+      keep: strip.userData.plaque,
+    });
+    swapByUrl.set(file, list);
+  };
+  regSwap(MAIN_HALL.nodeKey, MAIN_HALL.yaw, MAIN_HALL.x, MAIN_HALL.z, mainHall);
+
   // 皇城内配殿
-  const sideHallEntries: { matrix: THREE.Matrix4; strip: THREE.Group; keep?: THREE.Object3D }[] = [];
   SIDE_HALLS.forEach((hall) => {
     const g = createPalace({
       nodeKey: hall.nodeKey,
@@ -1502,32 +1550,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       yaw: hall.yaw,
     });
     palaceGroup.add(g);
-    sideHallEntries.push({
-      matrix: new THREE.Matrix4().makeRotationY(hall.yaw).setPosition(hall.x, 0, hall.z),
-      strip: g,
-      keep: g.userData.plaque,
-    });
+    regSwap(hall.nodeKey, hall.yaw, hall.x, hall.z, g);
   });
-
-  // S9/P1：主殿 + 八配殿批量换模（low 档不加载，e2e 路径零变化）
-  if (quality !== 'low') {
-    const mhAsset = PALACE_MODEL_ASSETS[MAIN_HALL.nodeKey];
-    if (mhAsset) {
-      loadModelBatch(
-        mhAsset.url,
-        [{ matrix: new THREE.Matrix4().makeRotationY(MAIN_HALL.yaw).setPosition(MAIN_HALL.x, 0, MAIN_HALL.z), strip: mainHall, keep: mainHall.userData.plaque }],
-        palaceGroup,
-      );
-    }
-    const shAsset = PALACE_MODEL_ASSETS[SIDE_HALLS[0].nodeKey];
-    if (shAsset) loadModelBatch(shAsset.url, sideHallEntries, palaceGroup);
-  }
 
   /* ---- 内城十二坊（对应业务子系统，坐标与配色来自 city-layout.json） ---- */
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
   const palaces = [];
   PALACES.forEach((p) => {
     const g = createPalace({
+      nodeKey: p.nodeKey,
       x: p.x,
       z: p.z,
       w: p.w,
@@ -1540,7 +1571,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
     palaceGroup.add(g);
     palaces.push({ ...p, group: g });
+    regSwap(p.nodeKey, p.yaw, p.x, p.z, g);
   });
+
+  // S9/P2：全城殿宇批量换模（low 档不加载，e2e 路径零变化；失败静默兑底）
+  if (quality !== 'low') {
+    for (const [file, entries] of swapByUrl) {
+      loadModelBatch(`${MODEL_BASE}/${file}`, entries, palaceGroup);
+    }
+  }
 
   /* ---- 坊墙 + 坊门（十二坊各一圈矮墙，朝圆心一侧开坊门挂匾额） ----
    *

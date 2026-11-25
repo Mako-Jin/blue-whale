@@ -1,0 +1,24 @@
+{
+  "comment": "S9/P2 殿堂变体清单。w/d/scale 与 city-layout.json 同口径；roof/body 为 hex（无#）；col=前檐柱数（程序化口径 round(w/3)）。同尺寸同色对的殿共享一个 GLB 文件（city.ts HALL_MODEL_FILES 按此映射）。",
+  "variants": [
+    { "file": "side-hall.glb",      "w": 8,    "d": 6,   "k": 0.72, "roof": "3c6b5a", "body": "8a4a30", "col": 3, "for": "shumi/duzhi/cangshu/shichen/zhengshi/kaogong/tongzheng/qiju 八中枢配殿" },
+    { "file": "pavilion.glb",       "w": 6,    "d": 5,   "k": 0.5,  "roof": "3c6b5a", "body": "8a4a30", "col": 2, "for": "dianji-pavilion/yuheng-pavilion 南广场两角小阁" },
+    { "file": "hall-hubu.glb",      "w": 9,    "d": 7,   "k": 0.95, "roof": "2f6b5f", "body": "8f3a2c", "col": 3, "for": "hubu/jiangzuo/yingzao/mengfu/xuanfu（绿顶红墙五殿共用）" },
+    { "file": "hall-gongbu.glb",    "w": 9,    "d": 7,   "k": 0.95, "roof": "3f5f78", "body": "7c3b30", "col": 3, "for": "gongbu-hall 工部" },
+    { "file": "hall-libu.glb",      "w": 9,    "d": 7,   "k": 0.95, "roof": "4a6b8a", "body": "8f3a2c", "col": 3, "for": "libu-hall 吏部" },
+    { "file": "hall-libu-ritual.glb", "w": 9,  "d": 7,   "k": 0.95, "roof": "6b4a78", "body": "8a3b34", "col": 3, "for": "libu-ritual-hall 礼部" },
+    { "file": "hall-bingbu.glb",    "w": 9,    "d": 7,   "k": 0.95, "roof": "4a5560", "body": "6f3a30", "col": 3, "for": "bingbu-hall 兵部" },
+    { "file": "hall-hanlin.glb",    "w": 9,    "d": 7,   "k": 0.95, "roof": "2c5a52", "body": "8a4a30", "col": 3, "for": "hanlin-academy 翰林院" },
+    { "file": "hall-xingtan.glb",   "w": 9,    "d": 7,   "k": 0.95, "roof": "8a5a2e", "body": "8f3a2c", "col": 3, "for": "xingtan-hall 杏坛" },
+    { "file": "hall-shibosi.glb",   "w": 9,    "d": 7,   "k": 0.95, "roof": "c9a13a", "body": "8a3b34", "col": 3, "for": "shibosi-hall 市舶司" },
+    { "file": "hall-yuefang.glb",   "w": 8,    "d": 6,   "k": 0.72, "roof": "8a5a2e", "body": "7a5230", "col": 3, "for": "yuefang-stage 乐坊" },
+    { "file": "hall-yingxi.glb",    "w": 9,    "d": 7,   "k": 0.75, "roof": "3f4f6b", "body": "2f3b52", "col": 3, "for": "yingxi-stage 影戏院" },
+    { "file": "hall-qingyi.glb",    "w": 10,   "d": 7.5, "k": 0.75, "roof": "2f5d52", "body": "24483f", "col": 3, "for": "qingyi-stage 清议堂" },
+    { "file": "hall-youyi.glb",     "w": 9,    "d": 7,   "k": 0.75, "roof": "7a4b3a", "body": "5d3a2d", "col": 3, "for": "youyi-stage 邮驿" },
+    { "file": "hall-chuanxin.glb",  "w": 9,    "d": 7,   "k": 0.75, "roof": "3e5c78", "body": "2f4759", "col": 3, "for": "chuanxin-stage 传信司" },
+    { "file": "hall-yutu.glb",      "w": 9,    "d": 7,   "k": 0.75, "roof": "4a6f63", "body": "33504a", "col": 3, "for": "yutu-stage 舆图司" },
+    { "file": "hall-guanxing.glb",  "w": 9,    "d": 7,   "k": 0.75, "roof": "4a4a78", "body": "333457", "col": 3, "for": "guanxing-stage 观星台" },
+    { "file": "hall-zhinang.glb",   "w": 9,    "d": 7,   "k": 0.75, "roof": "6b3b5c", "body": "4f2b43", "col": 3, "for": "zhinang-stage 智囊院" },
+    { "file": "hall-wenku.glb",     "w": 9,    "d": 7,   "k": 0.75, "roof": "3b5c6b", "body": "2b4350", "col": 3, "for": "wenku-stage 文库" }
+  ]
+}
