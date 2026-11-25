@@ -56,7 +56,8 @@ const MENU_ITEMS: { key: string; labelKey: MessageKey; permission: string }[] = 
   },
 ];
 
-function PdmLayout() {
+/** 外壳（含菜单与路由）：单独导出供语言回归测试挂载 */
+export function PdmLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { t } = useI18n();
