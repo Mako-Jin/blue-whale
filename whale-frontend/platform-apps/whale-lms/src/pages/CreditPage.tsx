@@ -40,18 +40,16 @@ import {
   type CreditSource,
   type CreditSummary,
 } from '../api/credit';
+import { useI18n } from '../i18n';
+import { businessSourceLabel, tagOf, type TagMeta } from '../utils/tag';
 
-/** 来源展示 */
-const SOURCE_LABEL: Record<CreditSource, string> = {
-  COURSE: '课程完成',
-  EXAM: '考试通过',
-  TRAINING: '培训完成',
-};
+/** 学分来源可选项（来源名与证书页共用一套翻译） */
+const SOURCE_OPTIONS: CreditSource[] = ['COURSE', 'EXAM', 'TRAINING'];
 
-/** 状态展示 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  ENABLED: { color: 'green', label: '启用' },
-  DISABLED: { color: 'default', label: '停用' },
+/** 状态展示：颜色 + 词条键，渲染时现翻 */
+const STATUS_TAG: Record<string, TagMeta> = {
+  ENABLED: { color: 'green', labelKey: 'enum.enabled' },
+  DISABLED: { color: 'default', labelKey: 'enum.disabled' },
 };
 
 /** 规则表单值 */
@@ -86,6 +84,7 @@ interface LedgerRow extends CreditLedgerItem {
 
 /** 学分规则面板 */
 function RulePanel() {
+  const { t } = useI18n();
   const [form] = Form.useForm<RuleValues>();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<RuleRow[]>([]);
@@ -143,10 +142,10 @@ function RulePanel() {
     try {
       if (editing) {
         await updateCreditRule(editing.id, values);
-        message.success('规则已更新');
+        message.success(t('credit.ruleUpdated'));
       } else {
         await createCreditRule(values);
-        message.success('规则已创建');
+        message.success(t('credit.ruleCreated'));
       }
       setOpen(false);
       await load(editing ? current : 1, keyword);
@@ -159,7 +158,7 @@ function RulePanel() {
     <>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="规则编码 / 名称"
+          placeholder={t('credit.ruleSearchPlaceholder')}
           allowClear
           style={{ width: 240 }}
           onSearch={(value) => {
@@ -169,7 +168,7 @@ function RulePanel() {
         />
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新建规则
+            {t('credit.createRule')}
           </Button>
         )}
       </Space>
@@ -179,67 +178,70 @@ function RulePanel() {
         dataSource={rows}
         pagination={{ current, total, pageSize: 10, onChange: (page) => void load(page, keyword) }}
         columns={[
-          { title: '规则编码', dataIndex: 'ruleCode', width: 150 },
-          { title: '规则名称', dataIndex: 'name' },
+          { title: t('credit.ruleCode'), dataIndex: 'ruleCode', width: 150 },
+          { title: t('credit.ruleName'), dataIndex: 'name' },
           {
-            title: '来源',
+            title: t('credit.source'),
             dataIndex: 'sourceType',
             width: 110,
-            render: (value: CreditSource) => SOURCE_LABEL[value] ?? value,
+            render: (value: CreditSource) => businessSourceLabel(value, t),
           },
           {
-            title: '适用范围',
+            title: t('credit.scope'),
             dataIndex: 'matchId',
             width: 140,
-            render: (value: number, row) => (row.matchAll ? '该来源全部' : `对象 #${value}`),
+            render: (value: number, row) =>
+              row.matchAll ? t('credit.scopeAll') : t('credit.scopeObject', { id: value }),
           },
-          { title: '学分', dataIndex: 'credit', width: 90 },
+          { title: t('credit.credit'), dataIndex: 'credit', width: 90 },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'status',
             width: 90,
             render: (value: string) => {
-              const tag = STATUS_TAG[value] ?? { color: 'default', label: value };
+              const tag = tagOf(STATUS_TAG, value, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 180,
             render: (_, row) => (
               <Space size="small">
                 {canManage && (
                   <Button size="small" type="link" onClick={() => openEdit(row)}>
-                    编辑
+                    {t('common.edit')}
                   </Button>
                 )}
                 {canManage && (
                   <Popconfirm
                     title={
-                      row.status === 'ENABLED' ? '停用后不再参与新的记账，确认？' : '确认启用？'
+                      row.status === 'ENABLED'
+                        ? t('credit.ruleDisableConfirm')
+                        : t('credit.ruleEnableConfirm')
                     }
                     onConfirm={async () => {
                       await changeCreditRuleStatus(row.id, row.status !== 'ENABLED');
-                      message.success('状态已更新');
+                      message.success(t('credit.statusUpdated'));
                       await load(current, keyword);
                     }}
                   >
                     <Button size="small" type="link">
-                      {row.status === 'ENABLED' ? '停用' : '启用'}
+                      {row.status === 'ENABLED' ? t('enum.disabled') : t('enum.enabled')}
                     </Button>
                   </Popconfirm>
                 )}
                 {canManage && (
                   <Popconfirm
-                    title="确认删除该规则？已记的台账不受影响"
+                    title={t('credit.ruleDeleteConfirm')}
                     onConfirm={async () => {
                       await deleteCreditRule(row.id);
-                      message.success('规则已删除');
+                      message.success(t('credit.ruleDeleted'));
                       await load(current, keyword);
                     }}
                   >
                     <Button size="small" type="link" danger>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -250,7 +252,7 @@ function RulePanel() {
       />
 
       <Modal
-        title={editing ? '编辑学分规则' : '新建学分规则'}
+        title={editing ? t('credit.ruleEditTitle') : t('credit.ruleNewTitle')}
         open={open}
         forceRender
         confirmLoading={saving}
@@ -261,46 +263,49 @@ function RulePanel() {
         <Form form={form} layout="vertical" onFinish={onSubmit}>
           <Form.Item
             name="ruleCode"
-            label="规则编码"
-            rules={[{ required: true, message: '请输入规则编码' }]}
+            label={t('credit.ruleCode')}
+            rules={[{ required: true, message: t('credit.ruleCodeRequired') }]}
           >
-            <Input placeholder="如 EXAM-SAFETY（自动大写归一）" />
+            <Input placeholder={t('credit.ruleCodePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="规则名称"
-            rules={[{ required: true, message: '请输入规则名称' }]}
+            label={t('credit.ruleName')}
+            rules={[{ required: true, message: t('credit.ruleNameRequired') }]}
           >
-            <Input placeholder="如 安全生产考试通过计 5 分" />
+            <Input placeholder={t('credit.ruleNamePlaceholder')} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="sourceType"
-              label="学分来源"
+              label={t('credit.sourceLabel')}
               style={{ flex: 1 }}
               rules={[{ required: true }]}
             >
               <Select
-                options={Object.entries(SOURCE_LABEL).map(([value, label]) => ({ value, label }))}
+                options={SOURCE_OPTIONS.map((value) => ({
+                  value,
+                  label: businessSourceLabel(value, t),
+                }))}
               />
             </Form.Item>
             <Form.Item
               name="credit"
-              label="单次学分"
+              label={t('credit.creditPerTime')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请输入学分' }]}
+              rules={[{ required: true, message: t('credit.creditRequired') }]}
             >
               <InputNumber min={0.1} max={999.9} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
           <Form.Item
             name="matchId"
-            label="匹配对象 ID"
-            extra="0 表示该来源下的全部对象；填具体 ID 则只对该课程/考试/培训班生效（同对象只能有一条规则）"
+            label={t('credit.matchId')}
+            extra={t('credit.matchIdExtra')}
           >
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
@@ -311,6 +316,7 @@ function RulePanel() {
 
 /** 学分台账面板 */
 function LedgerPanel() {
+  const { t } = useI18n();
   const [form] = Form.useForm<AccrueValues>();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<LedgerRow[]>([]);
@@ -362,7 +368,7 @@ function LedgerPanel() {
         occurredAt: values.occurredAt ? values.occurredAt.format('YYYY-MM-DDTHH:mm:ss') : undefined,
         remark: values.remark,
       });
-      message.success('已记账（同一事件重复记账不会重复计分）');
+      message.success(t('credit.accrued'));
       setOpen(false);
       await load(1, userId, periodYear);
     } finally {
@@ -378,8 +384,11 @@ function LedgerPanel() {
             <Statistic
               title={
                 userId
-                  ? `学员 #${userId} 年度学分（${periodYear ?? '全部'}）`
-                  : `我的年度学分（${periodYear ?? '全部'}）`
+                  ? t('credit.studentYearCredit', {
+                      id: userId,
+                      year: periodYear ?? t('credit.allYearsShort'),
+                    })
+                  : t('credit.myYearCredit', { year: periodYear ?? t('credit.allYearsShort') })
               }
               value={summary?.totalCredit ?? 0}
               precision={1}
@@ -390,7 +399,10 @@ function LedgerPanel() {
           <Col span={6} key={item.sourceType}>
             <Card size="small">
               <Statistic
-                title={`${SOURCE_LABEL[item.sourceType] ?? item.sourceType}（${item.count} 笔）`}
+                title={t('credit.sourceStat', {
+                  source: businessSourceLabel(item.sourceType, t),
+                  count: item.count,
+                })}
                 value={item.credit}
                 precision={1}
               />
@@ -401,23 +413,23 @@ function LedgerPanel() {
 
       <Space style={{ marginBottom: 12 }} wrap>
         <InputNumber
-          placeholder="学员用户 ID"
+          placeholder={t('credit.userIdPlaceholder')}
           min={1}
           style={{ width: 160 }}
           onChange={(value) => setUserId(value ?? undefined)}
         />
         <Select
-          placeholder="年度"
+          placeholder={t('credit.year')}
           allowClear
           style={{ width: 120 }}
           value={periodYear}
           options={[0, 1, 2].map((offset) => {
             const year = new Date().getFullYear() - offset;
-            return { value: year, label: `${year} 年` };
+            return { value: year, label: t('credit.yearOption', { year }) };
           })}
           onChange={(value) => setPeriodYear(value ?? undefined)}
         />
-        <Button onClick={() => void load(1, userId, periodYear)}>查询</Button>
+        <Button onClick={() => void load(1, userId, periodYear)}>{t('common.search')}</Button>
         {canManage && (
           <Button
             type="primary"
@@ -427,7 +439,7 @@ function LedgerPanel() {
               setOpen(true);
             }}
           >
-            记账
+            {t('credit.accrue')}
           </Button>
         )}
       </Space>
@@ -444,33 +456,38 @@ function LedgerPanel() {
         }}
         columns={[
           {
-            title: '学员',
+            title: t('credit.student'),
             dataIndex: 'username',
             width: 130,
             render: (value, row) => value ?? `#${row.userId}`,
           },
           {
-            title: '来源',
+            title: t('credit.source'),
             dataIndex: 'sourceType',
             width: 110,
-            render: (value: CreditSource) => SOURCE_LABEL[value] ?? value,
+            render: (value: CreditSource) => businessSourceLabel(value, t),
           },
-          { title: '来源对象', dataIndex: 'sourceId', width: 110, render: (value) => `#${value}` },
-          { title: '命中规则', dataIndex: 'ruleCode', width: 150 },
-          { title: '学分', dataIndex: 'credit', width: 90 },
           {
-            title: '发生时间',
+            title: t('credit.sourceObject'),
+            dataIndex: 'sourceId',
+            width: 110,
+            render: (value) => `#${value}`,
+          },
+          { title: t('credit.rule'), dataIndex: 'ruleCode', width: 150 },
+          { title: t('credit.credit'), dataIndex: 'credit', width: 90 },
+          {
+            title: t('credit.occurredAt'),
             dataIndex: 'occurredAt',
             width: 170,
             render: (value: string) => (value ? value.replace('T', ' ').slice(0, 19) : '-'),
           },
-          { title: '年度', dataIndex: 'periodYear', width: 90 },
-          { title: '备注', dataIndex: 'remark' },
+          { title: t('credit.periodYear'), dataIndex: 'periodYear', width: 90 },
+          { title: t('common.remark'), dataIndex: 'remark' },
         ]}
       />
 
       <Modal
-        title="学分记账"
+        title={t('credit.accrueTitle')}
         open={open}
         forceRender
         confirmLoading={saving}
@@ -482,45 +499,48 @@ function LedgerPanel() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="userId"
-              label="学员用户 ID"
+              label={t('credit.studentId')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请输入学员 ID' }]}
+              rules={[{ required: true, message: t('credit.studentIdRequired') }]}
             >
               <InputNumber min={1} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="username" label="学员用户名" style={{ flex: 1 }}>
-              <Input placeholder="用于列表展示" />
+            <Form.Item name="username" label={t('credit.username')} style={{ flex: 1 }}>
+              <Input placeholder={t('credit.usernamePlaceholder')} />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="sourceType"
-              label="学分来源"
+              label={t('credit.sourceLabel')}
               style={{ flex: 1 }}
               rules={[{ required: true }]}
             >
               <Select
-                options={Object.entries(SOURCE_LABEL).map(([value, label]) => ({ value, label }))}
+                options={SOURCE_OPTIONS.map((value) => ({
+                  value,
+                  label: businessSourceLabel(value, t),
+                }))}
               />
             </Form.Item>
             <Form.Item
               name="sourceId"
-              label="来源业务 ID"
+              label={t('credit.sourceId')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请输入来源业务 ID' }]}
-              extra="考试请填考试 ID（不是作答记录 ID），否则补考会重复记分"
+              rules={[{ required: true, message: t('credit.sourceIdRequired') }]}
+              extra={t('credit.sourceIdExtra')}
             >
               <InputNumber min={1} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
           <Form.Item
             name="occurredAt"
-            label="业务发生时间"
-            extra="跨年补记请填业务实际发生时间，年度汇总按此归集"
+            label={t('credit.occurredAtLabel')}
+            extra={t('credit.occurredAtExtra')}
           >
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
@@ -530,12 +550,13 @@ function LedgerPanel() {
 }
 
 export default function CreditPage() {
+  const { t } = useI18n();
   return (
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Tabs
         items={[
-          { key: 'rule', label: '学分规则', children: <RulePanel /> },
-          { key: 'ledger', label: '学分台账', children: <LedgerPanel /> },
+          { key: 'rule', label: t('credit.ruleTab'), children: <RulePanel /> },
+          { key: 'ledger', label: t('credit.ledgerTab'), children: <LedgerPanel /> },
         ]}
       />
     </div>

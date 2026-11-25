@@ -13,13 +13,8 @@ import {
   type CourseItem,
 } from '../api/course';
 import { hasPermission } from '../api/client';
-
-/** 状态展示映射 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  DRAFT: { color: 'default', label: '草稿' },
-  PUBLISHED: { color: 'green', label: '已发布' },
-  ARCHIVED: { color: 'orange', label: '已归档' },
-};
+import { useI18n } from '../i18n';
+import { PUBLISH_STATUS, tagOf } from '../utils/tag';
 
 /** 列表行 */
 interface Row extends CourseItem {
@@ -28,6 +23,7 @@ interface Row extends CourseItem {
 
 export default function CourseListPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [form] = Form.useForm();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -73,7 +69,7 @@ export default function CourseListPage() {
     setCreating(true);
     try {
       await createCourse(values);
-      message.success('课程已创建（草稿态）');
+      message.success(t('course.created'));
       setCreateOpen(false);
       form.resetFields();
       await load(1, filters);
@@ -84,13 +80,13 @@ export default function CourseListPage() {
 
   const onStatus = async (row: Row, action: 'PUBLISH' | 'ARCHIVE') => {
     await changeCourseStatus(row.id, action);
-    message.success(action === 'PUBLISH' ? '课程已发布' : '课程已归档');
+    message.success(action === 'PUBLISH' ? t('course.published') : t('course.archived'));
     refresh();
   };
 
   const onDelete = async (row: Row) => {
     await deleteCourse(row.id);
-    message.success('课程已删除');
+    message.success(t('course.deleted'));
     refresh();
   };
 
@@ -98,7 +94,7 @@ export default function CourseListPage() {
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="课程编码 / 名称"
+          placeholder={t('course.searchPlaceholder')}
           allowClear
           style={{ width: 240 }}
           onSearch={(keyword) => {
@@ -108,14 +104,13 @@ export default function CourseListPage() {
           }}
         />
         <Select
-          placeholder="状态"
+          placeholder={t('common.status')}
           allowClear
           style={{ width: 120 }}
-          options={[
-            { value: 'DRAFT', label: '草稿' },
-            { value: 'PUBLISHED', label: '已发布' },
-            { value: 'ARCHIVED', label: '已归档' },
-          ]}
+          options={Object.entries(PUBLISH_STATUS).map(([value, item]) => ({
+            value,
+            label: t(item.labelKey),
+          }))}
           onChange={(status) => {
             const next = { ...filters, status: status || undefined };
             setFilters(next);
@@ -124,7 +119,7 @@ export default function CourseListPage() {
         />
         {canManage && (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            新建课程
+            {t('course.create')}
           </Button>
         )}
       </Space>
@@ -135,60 +130,60 @@ export default function CourseListPage() {
         dataSource={rows}
         pagination={{ current, total, pageSize: 10, onChange: (page) => void load(page, filters) }}
         columns={[
-          { title: '编码', dataIndex: 'courseCode', width: 140 },
+          { title: t('course.code'), dataIndex: 'courseCode', width: 140 },
           {
-            title: '课程名称',
+            title: t('course.name'),
             dataIndex: 'title',
             render: (text: string, row) => (
               <a onClick={() => navigate(`/course/${row.id}`)}>{text}</a>
             ),
           },
-          { title: '分类', dataIndex: 'category', width: 120 },
-          { title: '讲师', dataIndex: 'lecturer', width: 120 },
+          { title: t('course.category'), dataIndex: 'category', width: 120 },
+          { title: t('course.lecturer'), dataIndex: 'lecturer', width: 120 },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'status',
             width: 100,
             render: (status: string) => {
-              const tag = STATUS_TAG[status] ?? { color: 'default', label: status };
+              const tag = tagOf(PUBLISH_STATUS, status, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 260,
             render: (_, row) => (
               <Space size="small">
                 <Button size="small" type="link" onClick={() => navigate(`/course/${row.id}`)}>
-                  详情
+                  {t('common.detail')}
                 </Button>
                 {canStatus && row.status === 'DRAFT' && (
                   <Popconfirm
-                    title="确认发布？发布前需至少 1 个章节"
+                    title={t('course.publishConfirm')}
                     onConfirm={() => void onStatus(row, 'PUBLISH')}
                   >
                     <Button size="small" type="link">
-                      发布
+                      {t('course.publish')}
                     </Button>
                   </Popconfirm>
                 )}
                 {canStatus && row.status === 'PUBLISHED' && (
                   <Popconfirm
-                    title="确认归档下架？"
+                    title={t('course.archiveConfirm')}
                     onConfirm={() => void onStatus(row, 'ARCHIVE')}
                   >
                     <Button size="small" type="link">
-                      归档
+                      {t('course.archive')}
                     </Button>
                   </Popconfirm>
                 )}
                 {canDelete && row.status !== 'PUBLISHED' && (
                   <Popconfirm
-                    title="确认删除课程及其章节课件？"
+                    title={t('course.deleteConfirm')}
                     onConfirm={() => void onDelete(row)}
                   >
                     <Button size="small" type="link" danger>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -199,7 +194,7 @@ export default function CourseListPage() {
       />
 
       <Modal
-        title="新建课程"
+        title={t('course.create')}
         open={createOpen}
         confirmLoading={creating}
         onCancel={() => setCreateOpen(false)}
@@ -208,22 +203,22 @@ export default function CourseListPage() {
         <Form form={form} layout="vertical" onFinish={onCreate}>
           <Form.Item
             name="courseCode"
-            label="课程编码"
-            rules={[{ required: true, message: '请输入课程编码' }]}
+            label={t('course.code')}
+            rules={[{ required: true, message: t('course.codeRequired') }]}
           >
-            <Input placeholder="如 SAFE-01（自动大写归一）" />
+            <Input placeholder={t('course.codePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="title"
-            label="课程名称"
-            rules={[{ required: true, message: '请输入课程名称' }]}
+            label={t('course.name')}
+            rules={[{ required: true, message: t('course.nameRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="category" label="分类">
+          <Form.Item name="category" label={t('course.category')}>
             <Input />
           </Form.Item>
-          <Form.Item name="lecturer" label="讲师">
+          <Form.Item name="lecturer" label={t('course.lecturer')}>
             <Input />
           </Form.Item>
         </Form>

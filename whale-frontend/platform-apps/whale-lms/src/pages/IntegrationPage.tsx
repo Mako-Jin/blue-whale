@@ -40,29 +40,33 @@ import {
   type UrgeItem,
   type UrgeRunResult,
 } from '../api/integration';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { tagOf, type TagMeta } from '../utils/tag';
 
-/** 在职状态展示 */
-const MEMBER_STATUS: Record<string, { color: string; label: string }> = {
-  ACTIVE: { color: 'green', label: '在职' },
-  LEFT: { color: 'default', label: '离职' },
+/** 在职状态展示：颜色 + 词条键，渲染时现翻 */
+const MEMBER_STATUS: Record<string, TagMeta> = {
+  ACTIVE: { color: 'green', labelKey: 'enum.memberActive' },
+  LEFT: { color: 'default', labelKey: 'enum.memberLeft' },
 };
 
-/** 通知场景展示 */
-const SCENE_LABEL: Record<string, string> = {
-  ENROLL: '报名成功',
-  CLASS_START: '开班提醒',
-  URGE: '学习催办',
-  CERT_ISSUE: '证书发放',
+/** 通知场景 → 词条键：与学分来源共用同一套场景翻译 */
+const SCENE_LABEL_KEYS: Record<string, MessageKey> = {
+  ENROLL: 'enum.sceneEnroll',
+  CLASS_START: 'enum.sceneClassStart',
+  URGE: 'enum.sceneUrge',
+  CERT_ISSUE: 'enum.sceneCertIssue',
 };
 
 /** 投递状态展示 */
-const SEND_STATUS: Record<string, { color: string; label: string }> = {
-  SENT: { color: 'green', label: '已投递' },
-  FAILED: { color: 'red', label: '失败待重试' },
+const SEND_STATUS: Record<string, TagMeta> = {
+  SENT: { color: 'green', labelKey: 'enum.sendSent' },
+  FAILED: { color: 'red', labelKey: 'enum.sendFailed' },
 };
 
 /** 员工快照面板 */
 function MemberPanel() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MemberSnapshotItem[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -81,11 +85,11 @@ function MemberPanel() {
       setRows(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '加载员工快照失败');
+      message.error(error instanceof Error ? error.message : t('integration.loadMembersFailed'));
     } finally {
       setLoading(false);
     }
-  }, [keyword, status, current]);
+  }, [keyword, status, current, t]);
 
   useEffect(() => {
     void load();
@@ -97,11 +101,15 @@ function MemberPanel() {
       const result = await syncMembers();
       setLastSync(result);
       message.success(
-        `同步完成：新增 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}`,
+        t('integration.syncDone', {
+          created: result.created,
+          updated: result.updated,
+          skipped: result.skipped,
+        }),
       );
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '同步失败');
+      message.error(error instanceof Error ? error.message : t('integration.syncFailed'));
     } finally {
       setSyncing(false);
     }
@@ -112,16 +120,16 @@ function MemberPanel() {
       <Alert
         type="info"
         showIcon
-        message="员工快照由 ERP 单向同步，LMS 不回写"
-        description="离职员工保留记录以便学习与证书可追溯，但不再纳入催办；未收录的账号同样不催办，请先执行一次同步。"
+        message={t('integration.syncNotice')}
+        description={t('integration.syncNoticeDesc')}
       />
       <Space wrap>
         <Button type="primary" loading={syncing} disabled={!canManage} onClick={onSync}>
-          同步员工目录
+          {t('integration.syncMembers')}
         </Button>
         <Input
           allowClear
-          placeholder="员工编号 / 姓名"
+          placeholder={t('integration.memberSearch')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -131,7 +139,7 @@ function MemberPanel() {
         />
         <Select
           allowClear
-          placeholder="在职状态"
+          placeholder={t('integration.memberStatus')}
           style={{ width: 140 }}
           value={status}
           onChange={(value) => {
@@ -140,17 +148,17 @@ function MemberPanel() {
           }}
           options={Object.entries(MEMBER_STATUS).map(([value, item]) => ({
             value,
-            label: item.label,
+            label: t(item.labelKey),
           }))}
         />
       </Space>
       {lastSync && (
         <Descriptions size="small" bordered column={5}>
-          <Descriptions.Item label="源头总数">{lastSync.sourceTotal}</Descriptions.Item>
-          <Descriptions.Item label="新增">{lastSync.created}</Descriptions.Item>
-          <Descriptions.Item label="更新">{lastSync.updated}</Descriptions.Item>
-          <Descriptions.Item label="跳过">{lastSync.skipped}</Descriptions.Item>
-          <Descriptions.Item label="快照总数">{lastSync.snapshotTotal}</Descriptions.Item>
+          <Descriptions.Item label={t('integration.srcTotal')}>{lastSync.sourceTotal}</Descriptions.Item>
+          <Descriptions.Item label={t('integration.created')}>{lastSync.created}</Descriptions.Item>
+          <Descriptions.Item label={t('integration.updated')}>{lastSync.updated}</Descriptions.Item>
+          <Descriptions.Item label={t('integration.skipped')}>{lastSync.skipped}</Descriptions.Item>
+          <Descriptions.Item label={t('integration.snapshotTotal')}>{lastSync.snapshotTotal}</Descriptions.Item>
         </Descriptions>
       )}
       <Table<MemberSnapshotItem>
@@ -166,27 +174,27 @@ function MemberPanel() {
           onChange: (page) => setCurrent(page),
         }}
         columns={[
-          { title: '员工编号', dataIndex: 'employeeNo', width: 140 },
-          { title: '姓名', dataIndex: 'name', width: 120 },
-          { title: '组织', dataIndex: 'orgCode', width: 140 },
-          { title: '岗位', dataIndex: 'position', width: 140 },
+          { title: t('integration.employeeNo'), dataIndex: 'employeeNo', width: 140 },
+          { title: t('integration.employeeName'), dataIndex: 'name', width: 120 },
+          { title: t('integration.org'), dataIndex: 'orgCode', width: 140 },
+          { title: t('integration.position'), dataIndex: 'position', width: 140 },
           {
-            title: '在职状态',
+            title: t('integration.memberStatus'),
             dataIndex: 'status',
             width: 100,
-            render: (value: string) => (
-              <Tag color={MEMBER_STATUS[value]?.color ?? 'default'}>
-                {MEMBER_STATUS[value]?.label ?? value}
-              </Tag>
-            ),
+            render: (value: string) => {
+              const tag = tagOf(MEMBER_STATUS, value, t);
+              return <Tag color={tag.color}>{tag.label}</Tag>;
+            },
           },
           {
-            title: '可催办',
+            title: t('integration.urgeable'),
             dataIndex: 'urgeable',
             width: 100,
-            render: (value: boolean) => (value ? <Tag color="blue">是</Tag> : <Tag>否</Tag>),
+            render: (value: boolean) =>
+              value ? <Tag color="blue">{t('common.yes')}</Tag> : <Tag>{t('common.no')}</Tag>,
           },
-          { title: '最近同步', dataIndex: 'lastSyncedAt', width: 180 },
+          { title: t('integration.lastSyncedAt'), dataIndex: 'lastSyncedAt', width: 180 },
         ]}
       />
     </Space>
@@ -195,6 +203,7 @@ function MemberPanel() {
 
 /** 通知日志面板 */
 function NotifyPanel() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<NotifyLogItem[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -216,11 +225,11 @@ function NotifyPanel() {
       setRows(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '加载通知日志失败');
+      message.error(error instanceof Error ? error.message : t('integration.loadNotifyFailed'));
     } finally {
       setLoading(false);
     }
-  }, [scene, sendStatus, keyPrefix, current]);
+  }, [scene, sendStatus, keyPrefix, current, t]);
 
   useEffect(() => {
     void load();
@@ -231,24 +240,24 @@ function NotifyPanel() {
       <Alert
         type="info"
         showIcon
-        message="投递留痕按幂等键去重"
-        description="已投递的接收人不会重复发送；标记为失败的记录会在下一轮催办或重发时自动重试。"
+        message={t('integration.notifyNotice')}
+        description={t('integration.notifyNoticeDesc')}
       />
       <Space wrap>
         <Select
           allowClear
-          placeholder="通知场景"
+          placeholder={t('integration.scene')}
           style={{ width: 160 }}
           value={scene}
           onChange={(value) => {
             setScene(value);
             setCurrent(1);
           }}
-          options={Object.entries(SCENE_LABEL).map(([value, label]) => ({ value, label }))}
+          options={Object.entries(SCENE_LABEL_KEYS).map(([value, key]) => ({ value, label: t(key) }))}
         />
         <Select
           allowClear
-          placeholder="投递状态"
+          placeholder={t('integration.sendStatus')}
           style={{ width: 160 }}
           value={sendStatus}
           onChange={(value) => {
@@ -257,12 +266,12 @@ function NotifyPanel() {
           }}
           options={Object.entries(SEND_STATUS).map(([value, item]) => ({
             value,
-            label: item.label,
+            label: t(item.labelKey),
           }))}
         />
         <Input
           allowClear
-          placeholder="幂等键（精确匹配）"
+          placeholder={t('integration.keyPlaceholder')}
           style={{ width: 260 }}
           value={keyPrefix}
           onChange={(event) => {
@@ -270,7 +279,7 @@ function NotifyPanel() {
             setCurrent(1);
           }}
         />
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<NotifyLogItem>
         rowKey="id"
@@ -286,26 +295,26 @@ function NotifyPanel() {
         }}
         columns={[
           {
-            title: '场景',
+            title: t('integration.sceneCol'),
             dataIndex: 'scene',
             width: 120,
-            render: (value: string) => SCENE_LABEL[value] ?? value,
+            render: (value: string) =>
+              SCENE_LABEL_KEYS[value] ? t(SCENE_LABEL_KEYS[value]) : value,
           },
-          { title: '幂等键', dataIndex: 'idempotencyKey', width: 240 },
-          { title: '接收人', dataIndex: 'userId', width: 100 },
-          { title: '标题', dataIndex: 'title' },
+          { title: t('integration.idempotencyKey'), dataIndex: 'idempotencyKey', width: 240 },
+          { title: t('integration.recipient'), dataIndex: 'userId', width: 100 },
+          { title: t('common.title'), dataIndex: 'title' },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'sendStatus',
             width: 120,
-            render: (value: string) => (
-              <Tag color={SEND_STATUS[value]?.color ?? 'default'}>
-                {SEND_STATUS[value]?.label ?? value}
-              </Tag>
-            ),
+            render: (value: string) => {
+              const tag = tagOf(SEND_STATUS, value, t);
+              return <Tag color={tag.color}>{tag.label}</Tag>;
+            },
           },
-          { title: '失败原因', dataIndex: 'failReason', width: 200 },
-          { title: '投递时间', dataIndex: 'sentAt', width: 180 },
+          { title: t('integration.failReason'), dataIndex: 'failReason', width: 200 },
+          { title: t('integration.sentAt'), dataIndex: 'sentAt', width: 180 },
         ]}
       />
     </Space>
@@ -314,6 +323,7 @@ function NotifyPanel() {
 
 /** 催办与冲突面板 */
 function UrgePanel() {
+  const { t } = useI18n();
   const [day, setDay] = useState<Dayjs | null>(null);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<UrgeRunResult | null>(null);
@@ -328,9 +338,9 @@ function UrgePanel() {
     try {
       const data = await runUrge(day ? day.format('YYYY-MM-DD') : undefined);
       setResult(data);
-      message.success(`催办完成：通知 ${data.notified} 人次`);
+      message.success(t('integration.urgeDone', { count: data.notified }));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '催办执行失败');
+      message.error(error instanceof Error ? error.message : t('integration.urgeFailed'));
     } finally {
       setRunning(false);
     }
@@ -338,7 +348,7 @@ function UrgePanel() {
 
   const onInspect = async () => {
     if (!classId) {
-      message.warning('请先填写培训班 ID');
+      message.warning(t('integration.classIdRequired'));
       return;
     }
     try {
@@ -346,7 +356,7 @@ function UrgePanel() {
       setPreview(item);
       setConflicts(list);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '查询失败');
+      message.error(error instanceof Error ? error.message : t('integration.inspectFailed'));
     }
   };
 
@@ -355,46 +365,49 @@ function UrgePanel() {
       <Alert
         type="info"
         showIcon
-        message="催办按天幂等，可安全补跑"
-        description="系统每日 09:00 自动执行一轮；补跑请选择对应日期，同一天重复执行不会重复发送。离职与未收录账号的人不会收到通知。"
+        message={t('integration.urgeNotice')}
+        description={t('integration.urgeNoticeDesc')}
       />
       <Space wrap>
         <DatePicker
           value={day}
           onChange={(value) => setDay(value)}
-          placeholder="催办归属日期（默认当天）"
+          placeholder={t('integration.urgeDayPlaceholder')}
         />
         <Button type="primary" loading={running} disabled={!canManage} onClick={onRun}>
-          执行催办
+          {t('integration.runUrge')}
         </Button>
         <Input
           allowClear
           type="number"
-          placeholder="培训班 ID"
+          placeholder={t('integration.classIdPlaceholder')}
           style={{ width: 160 }}
           value={classId ?? ''}
           onChange={(event) => setClassId(event.target.value ? Number(event.target.value) : null)}
         />
         <Button disabled={!canManage} onClick={onInspect}>
-          预览名单与请假冲突
+          {t('integration.inspect')}
         </Button>
       </Space>
 
       {preview && (
         <Card
           size="small"
-          title={`培训班 ${preview.classCode ?? preview.classId}（未完成 ${preview.pendingCount} 人）`}
+          title={t('integration.classCard', {
+            code: preview.classCode ?? preview.classId,
+            count: preview.pendingCount,
+          })}
         >
           <Row gutter={16}>
             <Col span={4}>
-              <Statistic title="因离职跳过" value={preview.skippedOffboard} />
+              <Statistic title={t('integration.skippedOffboard')} value={preview.skippedOffboard} />
             </Col>
             <Col span={4}>
-              <Statistic title="未收录跳过" value={preview.skippedUnrecorded} />
+              <Statistic title={t('integration.skippedUnrecorded')} value={preview.skippedUnrecorded} />
             </Col>
             <Col span={8}>
               <Statistic
-                title="可催办人数"
+                title={t('integration.urgeableCount')}
                 value={preview.pendingCount - preview.skippedOffboard - preview.skippedUnrecorded}
               />
             </Col>
@@ -406,20 +419,20 @@ function UrgePanel() {
       )}
 
       {conflicts.length > 0 && (
-        <Card size="small" title={`场次与请假冲突（${conflicts.length} 条）`}>
+        <Card size="small" title={t('integration.conflictCard', { count: conflicts.length })}>
           <Table<ScheduleConflictItem>
             rowKey={(row) => `${row.sessionId}-${row.userId}`}
             size="small"
             pagination={false}
             dataSource={conflicts}
             columns={[
-              { title: '场次', dataIndex: 'sessionTitle', width: 160 },
-              { title: '开始时间', dataIndex: 'startTime', width: 180 },
-              { title: '学员', dataIndex: 'username', width: 140 },
-              { title: '请假单', dataIndex: 'leaveCode', width: 160 },
-              { title: '假期类型', dataIndex: 'leaveType', width: 120 },
+              { title: t('integration.session'), dataIndex: 'sessionTitle', width: 160 },
+              { title: t('integration.startTime'), dataIndex: 'startTime', width: 180 },
+              { title: t('integration.student'), dataIndex: 'username', width: 140 },
+              { title: t('integration.leaveCode'), dataIndex: 'leaveCode', width: 160 },
+              { title: t('integration.leaveType'), dataIndex: 'leaveType', width: 120 },
               {
-                title: '请假区间',
+                title: t('integration.leaveRange'),
                 width: 200,
                 render: (_value, row) => `${row.leaveStart ?? ''} ~ ${row.leaveEnd ?? ''}`,
               },
@@ -429,25 +442,25 @@ function UrgePanel() {
       )}
 
       {result && (
-        <Card size="small" title={`执行结果（${result.day}）`}>
+        <Card size="small" title={t('integration.resultCard', { day: result.day })}>
           <Row gutter={16} style={{ marginBottom: 12 }}>
             <Col span={4}>
-              <Statistic title="扫描班级" value={result.scannedClasses} />
+              <Statistic title={t('integration.scannedClasses')} value={result.scannedClasses} />
             </Col>
             <Col span={4}>
-              <Statistic title="有未完成" value={result.urgentClasses} />
+              <Statistic title={t('integration.urgentClasses')} value={result.urgentClasses} />
             </Col>
             <Col span={4}>
-              <Statistic title="已通知人次" value={result.notified} />
+              <Statistic title={t('integration.notified')} value={result.notified} />
             </Col>
             <Col span={4}>
-              <Statistic title="因离职跳过" value={result.skippedOffboard} />
+              <Statistic title={t('integration.skippedOffboard')} value={result.skippedOffboard} />
             </Col>
             <Col span={4}>
-              <Statistic title="未收录跳过" value={result.skippedUnrecorded} />
+              <Statistic title={t('integration.skippedUnrecorded')} value={result.skippedUnrecorded} />
             </Col>
             <Col span={4}>
-              <Statistic title="失败班级" value={result.failedClasses} />
+              <Statistic title={t('integration.failedClasses')} value={result.failedClasses} />
             </Col>
           </Row>
           <Table<UrgeItem>
@@ -456,12 +469,12 @@ function UrgePanel() {
             pagination={false}
             dataSource={result.items}
             columns={[
-              { title: '培训班', dataIndex: 'className', width: 200 },
-              { title: '未完成', dataIndex: 'pendingCount', width: 100 },
-              { title: '已通知', dataIndex: 'notified', width: 100 },
-              { title: '离职跳过', dataIndex: 'skippedOffboard', width: 100 },
-              { title: '未收录', dataIndex: 'skippedUnrecorded', width: 100 },
-              { title: '错误', dataIndex: 'error' },
+              { title: t('integration.className'), dataIndex: 'className', width: 200 },
+              { title: t('integration.pendingCount'), dataIndex: 'pendingCount', width: 100 },
+              { title: t('integration.notifiedCol'), dataIndex: 'notified', width: 100 },
+              { title: t('integration.offboardSkipCol'), dataIndex: 'skippedOffboard', width: 100 },
+              { title: t('integration.unrecordedCol'), dataIndex: 'skippedUnrecorded', width: 100 },
+              { title: t('integration.error'), dataIndex: 'error' },
             ]}
           />
         </Card>
@@ -471,13 +484,14 @@ function UrgePanel() {
 }
 
 export default function IntegrationPage() {
+  const { t } = useI18n();
   return (
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Tabs
         items={[
-          { key: 'member', label: '员工快照', children: <MemberPanel /> },
-          { key: 'notify', label: '通知日志', children: <NotifyPanel /> },
-          { key: 'urge', label: '催办与冲突', children: <UrgePanel /> },
+          { key: 'member', label: t('integration.tabMember'), children: <MemberPanel /> },
+          { key: 'notify', label: t('integration.tabNotify'), children: <NotifyPanel /> },
+          { key: 'urge', label: t('integration.tabUrge'), children: <UrgePanel /> },
         ]}
       />
     </div>

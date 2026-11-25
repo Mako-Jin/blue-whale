@@ -7,32 +7,26 @@
 import { Card, Empty, Pagination, Select, Space, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { hasPermission } from '../api/client';
+import { useI18n } from '../i18n';
+import { businessSourceLabel, tagOf, type TagMeta } from '../utils/tag';
 import {
   myCertificates,
-  type CertSource,
   type CertStatus,
   type CertificateItem,
 } from '../api/cert';
 
 const { Text, Title } = Typography;
 
-/** 状态展示 */
-const STATUS_TAG: Record<CertStatus, { color: string; label: string }> = {
-  ACTIVE: { color: 'green', label: '有效' },
-  EXPIRED: { color: 'orange', label: '已过期' },
-  REVOKED: { color: 'red', label: '已撤销' },
-  RENEWED: { color: 'default', label: '已换发' },
-};
-
-/** 来源展示 */
-const SOURCE_LABEL: Record<CertSource, string> = {
-  MANUAL: '手工发放',
-  COURSE: '课程完成',
-  EXAM: '考试通过',
-  TRAINING: '培训完成',
+/** 状态展示：颜色 + 词条键，渲染时现翻 */
+const STATUS_TAG: Record<CertStatus, TagMeta> = {
+  ACTIVE: { color: 'green', labelKey: 'enum.active' },
+  EXPIRED: { color: 'orange', labelKey: 'enum.expired' },
+  REVOKED: { color: 'red', labelKey: 'enum.revoked' },
+  RENEWED: { color: 'default', labelKey: 'enum.renewed' },
 };
 
 export default function MyCertificatePage() {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [items, setItems] = useState<CertificateItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -67,7 +61,7 @@ export default function MyCertificatePage() {
   if (!canView) {
     return (
       <div style={{ background: '#fff', padding: 32, borderRadius: 8 }}>
-        <Empty description="暂无查看证书的权限" />
+        <Empty description={t('cert.noViewPermission')} />
       </div>
     );
   }
@@ -76,15 +70,15 @@ export default function MyCertificatePage() {
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 16 }}>
         <Title level={5} style={{ margin: 0 }}>
-          我的证书
+          {t('cert.myTitle')}
         </Title>
         <Select
-          placeholder="全部状态"
+          placeholder={t('cert.allStatus')}
           allowClear
           style={{ width: 130 }}
           options={Object.entries(STATUS_TAG).map(([value, item]) => ({
             value,
-            label: item.label,
+            label: t(item.labelKey),
           }))}
           onChange={(value) => {
             setStatus(value || undefined);
@@ -94,7 +88,7 @@ export default function MyCertificatePage() {
       </Space>
 
       {items.length === 0 && !loading ? (
-        <Empty description="还没有证书，完成课程或通过考试后可获得" />
+        <Empty description={t('cert.emptyMine')} />
       ) : (
         <div
           style={{
@@ -104,7 +98,7 @@ export default function MyCertificatePage() {
           }}
         >
           {items.map((item) => {
-            const tag = STATUS_TAG[item.status] ?? { color: 'default', label: item.status };
+            const tag = tagOf(STATUS_TAG, item.status, t);
             return (
               <Card
                 key={item.id}
@@ -114,21 +108,30 @@ export default function MyCertificatePage() {
                 extra={<Tag color={tag.color}>{tag.label}</Tag>}
               >
                 <Space direction="vertical" size={4} style={{ width: '100%' }}>
-                  <Text copyable={{ text: item.certNo }}>编号：{item.certNo}</Text>
-                  <Text type="secondary">
-                    来源：{SOURCE_LABEL[item.sourceType] ?? item.sourceType}
+                  <Text copyable={{ text: item.certNo }}>
+                    {t('cert.certNo', { no: item.certNo })}
                   </Text>
                   <Text type="secondary">
-                    发证：{item.issuedAt?.replace('T', ' ').slice(0, 10) ?? '-'}
+                    {t('cert.sourceLine', { source: businessSourceLabel(item.sourceType, t) })}
                   </Text>
                   <Text type="secondary">
-                    有效期：
+                    {t('cert.issuedLine', {
+                      date: item.issuedAt?.replace('T', ' ').slice(0, 10) ?? '-',
+                    })}
+                  </Text>
+                  <Text type="secondary">
+                    {t('cert.validity')}
                     {item.longTerm
-                      ? '长期有效'
-                      : `${item.validFrom?.slice(0, 10)} 至 ${item.validTo?.slice(0, 10)}`}
+                      ? t('cert.longTerm')
+                      : t('cert.validRange', {
+                          from: item.validFrom?.slice(0, 10) ?? '-',
+                          to: item.validTo?.slice(0, 10) ?? '-',
+                        })}
                   </Text>
                   {item.status === 'REVOKED' && (
-                    <Text type="danger">撤销原因：{item.revokeReason ?? '-'}</Text>
+                    <Text type="danger">
+                      {t('cert.revokeReason', { reason: item.revokeReason ?? '-' })}
+                    </Text>
                   )}
                 </Space>
               </Card>

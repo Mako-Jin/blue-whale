@@ -33,21 +33,9 @@ import {
   type PaperDetail,
   type PaperQuestionItem,
 } from '../api/paper';
+import { useI18n } from '../i18n';
+import { PUBLISH_STATUS, QUESTION_TYPE_LABEL_KEYS, tagOf } from '../utils/tag';
 
-/** 状态展示映射 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  DRAFT: { color: 'default', label: '草稿' },
-  PUBLISHED: { color: 'green', label: '已发布' },
-  ARCHIVED: { color: 'orange', label: '已归档' },
-};
-
-/** 题型展示映射 */
-const TYPE_LABEL: Record<string, string> = {
-  SINGLE: '单选',
-  MULTIPLE: '多选',
-  JUDGE: '判断',
-  SHORT_ANSWER: '简答',
-};
 
 /** 抽题表单值 */
 interface GenerateValues {
@@ -68,6 +56,7 @@ interface AddValues {
 export default function PaperDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [generateForm] = Form.useForm<GenerateValues>();
   const [addForm] = Form.useForm<AddValues>();
 
@@ -88,11 +77,11 @@ export default function PaperDetailPage() {
   }, [load]);
 
   if (!detail) {
-    return <Empty description="加载中…" />;
+    return <Empty description={t('common.loading')} />;
   }
 
   const isDraft = detail.status === 'DRAFT';
-  const statusTag = STATUS_TAG[detail.status] ?? { color: 'default', label: detail.status };
+  const statusTag = tagOf(PUBLISH_STATUS, detail.status, t);
 
   const onGenerate = async (values: GenerateValues) => {
     setBusy(true);
@@ -110,7 +99,12 @@ export default function PaperDetailPage() {
         ],
       });
       message.success(
-        `已抽 ${result.picked} 道，当前共 ${result.questionCount} 题、总分 ${result.totalScore}（seed=${result.seed}）`,
+        t('paper.generated', {
+          picked: result.picked,
+          count: result.questionCount,
+          score: result.totalScore,
+          seed: result.seed,
+        }),
       );
       setGenerateOpen(false);
       generateForm.resetFields();
@@ -124,7 +118,7 @@ export default function PaperDetailPage() {
     setBusy(true);
     try {
       await addPaperQuestion(Number(id), { questionId: values.questionId, score: values.score });
-      message.success('题目已加入试卷');
+      message.success(t('paper.questionAdded'));
       setAddOpen(false);
       addForm.resetFields();
       await load();
@@ -135,26 +129,26 @@ export default function PaperDetailPage() {
 
   const onRemove = async (questionId: number) => {
     await removePaperQuestion(Number(id), questionId);
-    message.success('题目已移出，题序已重排');
+    message.success(t('paper.questionRemoved'));
     await load();
   };
 
   const onPublish = async () => {
     await publishPaper(Number(id));
-    message.success('试卷已发布，题目已冻结');
+    message.success(t('paper.published'));
     await load();
   };
 
   const onArchive = async () => {
     await archivePaper(Number(id));
-    message.success('试卷已归档');
+    message.success(t('paper.archivedMsg'));
     await load();
   };
 
   return (
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }} wrap>
-        <Button onClick={() => navigate('/paper')}>返回列表</Button>
+        <Button onClick={() => navigate('/paper')}>{t('paper.backToList')}</Button>
         <Typography.Title level={5} style={{ margin: 0 }}>
           {detail.title}
         </Typography.Title>
@@ -162,71 +156,78 @@ export default function PaperDetailPage() {
         {canUpdate && isDraft && (
           <>
             <Button size="small" onClick={() => setAddOpen(true)}>
-              手工加题
+              {t('paper.addManual')}
             </Button>
             <Button size="small" type="primary" onClick={() => setGenerateOpen(true)}>
-              规则抽题
+              {t('paper.generateByRule')}
             </Button>
           </>
         )}
         {canPublish && isDraft && (
-          <Popconfirm title="确认发布？发布后题目冻结且不可再改" onConfirm={() => void onPublish()}>
+          <Popconfirm title={t('paper.publishConfirm')} onConfirm={() => void onPublish()}>
             <Button size="small" type="primary">
-              发布
+              {t('paper.publish')}
             </Button>
           </Popconfirm>
         )}
         {canPublish && detail.status === 'PUBLISHED' && (
-          <Popconfirm title="确认归档？归档后只读" onConfirm={() => void onArchive()}>
-            <Button size="small">归档</Button>
+          <Popconfirm title={t('paper.archiveConfirm')} onConfirm={() => void onArchive()}>
+            <Button size="small">{t('paper.archive')}</Button>
           </Popconfirm>
         )}
       </Space>
 
       <Descriptions bordered size="small" column={3} style={{ marginBottom: 16 }}>
-        <Descriptions.Item label="编码">{detail.paperCode}</Descriptions.Item>
-        <Descriptions.Item label="时长">{detail.durationMinutes} 分钟</Descriptions.Item>
-        <Descriptions.Item label="及格分">{detail.passScore}</Descriptions.Item>
-        <Descriptions.Item label="题数">{detail.questionCount}</Descriptions.Item>
-        <Descriptions.Item label="总分">{detail.totalScore}</Descriptions.Item>
-        <Descriptions.Item label="抽题种子">{detail.seed ?? '-'}</Descriptions.Item>
+        <Descriptions.Item label={t('paper.codeField')}>{detail.paperCode}</Descriptions.Item>
+        <Descriptions.Item label={t('paper.duration')}>
+          {t('paper.minutes', { minutes: detail.durationMinutes })}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('paper.passScore')}>{detail.passScore}</Descriptions.Item>
+        <Descriptions.Item label={t('paper.questionCount')}>{detail.questionCount}</Descriptions.Item>
+        <Descriptions.Item label={t('paper.totalScore')}>{detail.totalScore}</Descriptions.Item>
+        <Descriptions.Item label={t('paper.seed')}>{detail.seed ?? '-'}</Descriptions.Item>
       </Descriptions>
 
       <Typography.Title level={5} style={{ marginTop: 8 }}>
-        题目清单
+        {t('paper.questionList')}
       </Typography.Title>
       <Table<PaperQuestionItem>
         rowKey="questionId"
         size="small"
         dataSource={detail.questions ?? []}
         pagination={false}
-        locale={{ emptyText: '暂无题目，可用规则抽题或手工加题' }}
+        locale={{ emptyText: t('paper.emptyQuestions') }}
         columns={[
-          { title: '题序', dataIndex: 'sortNo', width: 70 },
-          { title: '题目编码', dataIndex: 'questionCode', width: 140 },
+          { title: t('paper.sortNo'), dataIndex: 'sortNo', width: 70 },
+          { title: t('paper.questionCode'), dataIndex: 'questionCode', width: 140 },
           {
-            title: '题型',
+            title: t('question.type'),
             dataIndex: 'type',
             width: 90,
-            render: (value?: string) => (value ? (TYPE_LABEL[value] ?? value) : '-'),
+            render: (value?: string) =>
+              value ? (QUESTION_TYPE_LABEL_KEYS[value] ? t(QUESTION_TYPE_LABEL_KEYS[value]) : value) : '-',
           },
-          { title: '题干', dataIndex: 'stem', ellipsis: true },
-          { title: '分值', dataIndex: 'score', width: 80 },
+          { title: t('question.stem'), dataIndex: 'stem', ellipsis: true },
+          { title: t('question.score'), dataIndex: 'score', width: 80 },
           {
-            title: '来源',
+            title: t('paper.source'),
             dataIndex: 'source',
             width: 90,
             render: (value: string) =>
-              value === 'RULE' ? <Tag color="blue">抽题</Tag> : <Tag>手工</Tag>,
+              value === 'RULE' ? (
+                <Tag color="blue">{t('paper.sourceRule')}</Tag>
+              ) : (
+                <Tag>{t('paper.sourceManual')}</Tag>
+              ),
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 90,
             render: (_, row) =>
               canUpdate && isDraft ? (
-                <Popconfirm title="确认移出该题？" onConfirm={() => void onRemove(row.questionId)}>
+                <Popconfirm title={t('paper.removeConfirm')} onConfirm={() => void onRemove(row.questionId)}>
                   <Button size="small" type="link" danger>
-                    移出
+                    {t('paper.remove')}
                   </Button>
                 </Popconfirm>
               ) : null,
@@ -235,7 +236,7 @@ export default function PaperDetailPage() {
       />
 
       <Modal
-        title="规则抽题（同一 seed 可复现）"
+        title={t('paper.generateTitle')}
         open={generateOpen}
         confirmLoading={busy}
         onCancel={() => setGenerateOpen(false)}
@@ -247,47 +248,50 @@ export default function PaperDetailPage() {
           onFinish={onGenerate}
           initialValues={{ count: 5 }}
         >
-          <Form.Item name="category" label="分类（留空不限）">
-            <Input placeholder="如 安全生产" />
+          <Form.Item name="category" label={t('paper.categoryAny')}>
+            <Input placeholder={t('question.categoryPlaceholder')} />
           </Form.Item>
-          <Form.Item name="type" label="题型（留空不限）">
+          <Form.Item name="type" label={t('paper.typeAny')}>
             <Select
               allowClear
-              options={Object.entries(TYPE_LABEL).map(([value, label]) => ({ value, label }))}
+              options={Object.entries(QUESTION_TYPE_LABEL_KEYS).map(([value, key]) => ({
+                value,
+                label: t(key),
+              }))}
             />
           </Form.Item>
-          <Form.Item name="difficulty" label="难度（留空不限）">
+          <Form.Item name="difficulty" label={t('paper.difficultyAny')}>
             <Select
               allowClear
               options={[
-                { value: 'EASY', label: '简单' },
-                { value: 'NORMAL', label: '一般' },
-                { value: 'HARD', label: '困难' },
+                { value: 'EASY', label: t('enum.easy') },
+                { value: 'NORMAL', label: t('enum.normal') },
+                { value: 'HARD', label: t('enum.hard') },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="count"
-            label="抽取数量"
-            rules={[{ required: true, message: '请输入数量' }]}
+            label={t('paper.count')}
+            rules={[{ required: true, message: t('paper.countRequired') }]}
           >
             <InputNumber min={1} max={100} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="score" label="每题分值（留空取题目默认分值）">
+          <Form.Item name="score" label={t('paper.scorePerQuestion')}>
             <InputNumber min={0.1} step={0.5} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="seed"
-            label="抽题种子（留空用试卷编码）"
-            extra="换种子会重新洗牌；保持留空则重复生成结果一致"
+            label={t('paper.seedLabel')}
+            extra={t('paper.seedExtra')}
           >
-            <Input placeholder="如 2026-FINAL" />
+            <Input placeholder={t('paper.seedPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="手工加题"
+        title={t('paper.addManual')}
         open={addOpen}
         confirmLoading={busy}
         onCancel={() => setAddOpen(false)}
@@ -296,12 +300,12 @@ export default function PaperDetailPage() {
         <Form form={addForm} layout="vertical" onFinish={onAdd}>
           <Form.Item
             name="questionId"
-            label="题目 ID"
-            rules={[{ required: true, message: '请输入题目 ID' }]}
+            label={t('paper.questionId')}
+            rules={[{ required: true, message: t('paper.questionIdRequired') }]}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="score" label="本题分值（留空取题目默认分值）">
+          <Form.Item name="score" label={t('paper.questionScore')}>
             <InputNumber min={0.1} step={0.5} style={{ width: '100%' }} />
           </Form.Item>
         </Form>

@@ -42,22 +42,24 @@ import {
   type TrainingClassDetail,
   type TrainingCompletion,
 } from '../api/training';
+import { useI18n } from '../i18n';
+import { TRAINING_MODE_TAG, tagOf, type TagMeta } from '../utils/tag';
 
-/** 完成认定依据文案 */
-const BASIS_TAG: Record<string, { color: string; label: string }> = {
-  ATTENDANCE: { color: 'green', label: '全部签到' },
-  COURSE_PROGRESS: { color: 'green', label: '课程学完' },
-  ATTENDANCE_AND_COURSE: { color: 'green', label: '签到 + 课程' },
-  ATTENDANCE_PENDING: { color: 'orange', label: '签到未齐' },
-  COURSE_PROGRESS_PENDING: { color: 'orange', label: '课程未学完' },
-  NO_BASIS: { color: 'default', label: '无法认定' },
+/** 完成认定依据：颜色 + 词条键，渲染时现翻 */
+const BASIS_TAG: Record<string, TagMeta> = {
+  ATTENDANCE: { color: 'green', labelKey: 'training.attendanceAll' },
+  COURSE_PROGRESS: { color: 'green', labelKey: 'training.courseDone' },
+  ATTENDANCE_AND_COURSE: { color: 'green', labelKey: 'training.attendanceAndCourse' },
+  ATTENDANCE_PENDING: { color: 'orange', labelKey: 'training.attendancePending' },
+  COURSE_PROGRESS_PENDING: { color: 'orange', labelKey: 'training.coursePending' },
+  NO_BASIS: { color: 'default', labelKey: 'training.noBasis' },
 };
 
 /** 状态标签 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  DRAFT: { color: 'default', label: '草稿' },
-  PUBLISHED: { color: 'green', label: '已发布' },
-  CLOSED: { color: 'orange', label: '已结课' },
+const STATUS_TAG: Record<string, TagMeta> = {
+  DRAFT: { color: 'default', labelKey: 'enum.draft' },
+  PUBLISHED: { color: 'green', labelKey: 'enum.published' },
+  CLOSED: { color: 'orange', labelKey: 'enum.closed' },
 };
 
 /** 场次表单值 */
@@ -86,6 +88,7 @@ interface SupplementValues {
 export default function TrainingClassDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [sessionForm] = Form.useForm<SessionValues>();
   const [assignForm] = Form.useForm<AssignValues>();
   const [supplementForm] = Form.useForm<SupplementValues>();
@@ -135,7 +138,7 @@ export default function TrainingClassDetailPage() {
         location: values.location,
         lecturer: values.lecturer,
       });
-      message.success('场次已添加，讲师课时台账同步入账');
+      message.success(t('training.addedSession'));
       setSessionOpen(false);
       sessionForm.resetFields();
       await load();
@@ -146,7 +149,7 @@ export default function TrainingClassDetailPage() {
 
   const onRemoveSession = async (sessionId: number) => {
     await removeSession(sessionId);
-    message.success('场次已删除，课时台账同步扣减');
+    message.success(t('training.removedSession'));
     await load();
   };
 
@@ -156,7 +159,7 @@ export default function TrainingClassDetailPage() {
       .map((raw) => Number(raw.trim()))
       .filter((value) => Number.isFinite(value) && value > 0);
     if (userIds.length === 0) {
-      message.warning('请填写至少一个学员用户 ID');
+      message.warning(t('training.assignNoUser'));
       return;
     }
     setBusy(true);
@@ -166,7 +169,9 @@ export default function TrainingClassDetailPage() {
         scopeValue: values.scopeValue,
         userIds,
       });
-      message.success(`分配完成：新增 ${result.created} 人，已存在跳过 ${result.skipped} 人`);
+      message.success(
+        t('training.assignedDone', { created: result.created, skipped: result.skipped }),
+      );
       setAssignOpen(false);
       assignForm.resetFields();
       await load();
@@ -177,13 +182,13 @@ export default function TrainingClassDetailPage() {
 
   const onStatus = async (action: 'PUBLISH' | 'CLOSE') => {
     await changeTrainingClassStatus(Number(id), action);
-    message.success(action === 'PUBLISH' ? '培训班已发布' : '培训班已结课');
+    message.success(action === 'PUBLISH' ? t('training.published') : t('training.closedMsg'));
     await load();
   };
 
   const onSelfCheckin = async (session: SessionItem) => {
     await checkin(session.id);
-    message.success('签到成功');
+    message.success(t('training.checkinOk'));
   };
 
   const openCheckins = async (session: SessionItem | null) => {
@@ -198,7 +203,7 @@ export default function TrainingClassDetailPage() {
     setBusy(true);
     try {
       await supplementCheckin(checkinSession.id, values);
-      message.success('补签已记录（含操作人与原因）');
+      message.success(t('training.supplemented'));
       setSupplementOpen(false);
       supplementForm.resetFields();
       await openCheckins(checkinSession);
@@ -209,72 +214,84 @@ export default function TrainingClassDetailPage() {
   };
 
   if (!detail) {
-    return <Empty description="加载中…" />;
+    return <Empty description={t('common.loading')} />;
   }
 
-  const statusTag = STATUS_TAG[detail.status] ?? { color: 'default', label: detail.status };
+  const statusTag = tagOf(STATUS_TAG, detail.status, t);
 
   return (
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }} wrap>
-        <Button onClick={() => navigate('/training')}>返回列表</Button>
+        <Button onClick={() => navigate('/training')}>{t('training.backToList')}</Button>
         <Typography.Title level={5} style={{ margin: 0 }}>
           {detail.title}
         </Typography.Title>
         <Tag color={statusTag.color}>{statusTag.label}</Tag>
         {canStatus && isDraft && (
           <Popconfirm
-            title="确认发布？发布前需至少 1 个场次，发布后内容冻结"
+            title={t('training.publishConfirmDetail')}
             onConfirm={() => void onStatus('PUBLISH')}
           >
             <Button type="primary" size="small">
-              发布
+              {t('training.publish')}
             </Button>
           </Popconfirm>
         )}
         {canStatus && detail.status === 'PUBLISHED' && (
           <Popconfirm
-            title="确认结课？结课后不可再分配与签到"
+            title={t('training.closeConfirmDetail')}
             onConfirm={() => void onStatus('CLOSE')}
           >
-            <Button size="small">结课</Button>
+            <Button size="small">{t('training.close')}</Button>
           </Popconfirm>
         )}
       </Space>
 
       <Descriptions bordered size="small" column={3} style={{ marginBottom: 16 }}>
-        <Descriptions.Item label="编码">{detail.classCode}</Descriptions.Item>
-        <Descriptions.Item label="形式">{detail.mode}</Descriptions.Item>
-        <Descriptions.Item label="讲师">{detail.lecturer ?? '-'}</Descriptions.Item>
-        <Descriptions.Item label="起止日期">
+        <Descriptions.Item label={t('training.codeField')}>{detail.classCode}</Descriptions.Item>
+        <Descriptions.Item label={t('training.modeField')}>
+          {tagOf(TRAINING_MODE_TAG, detail.mode, t).label}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('training.lecturerField')}>
+          {detail.lecturer ?? '-'}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('training.period')}>
           {detail.startDate} ~ {detail.endDate}
         </Descriptions.Item>
-        <Descriptions.Item label="地点">{detail.location ?? '-'}</Descriptions.Item>
-        <Descriptions.Item label="已分配 / 计划">
-          {detail.assignedCount ?? 0} / {detail.capacity ?? '不限'}
+        <Descriptions.Item label={t('training.locationField')}>
+          {detail.location ?? '-'}
         </Descriptions.Item>
-        <Descriptions.Item label="课时合计">{detail.totalHours ?? 0}</Descriptions.Item>
-        <Descriptions.Item label="签到人次">{detail.checkinCount ?? 0}</Descriptions.Item>
-        <Descriptions.Item label="场次">{detail.sessions?.length ?? 0}</Descriptions.Item>
+        <Descriptions.Item label={t('training.assignedOfPlan')}>
+          {detail.assignedCount ?? 0} / {detail.capacity ?? t('training.unlimited')}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('training.totalHours')}>
+          {detail.totalHours ?? 0}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('training.checkinCount')}>
+          {detail.checkinCount ?? 0}
+        </Descriptions.Item>
+        <Descriptions.Item label={t('training.sessionCountField')}>
+          {detail.sessions?.length ?? 0}
+        </Descriptions.Item>
       </Descriptions>
 
       <Space style={{ marginBottom: 8 }} wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          场次
+          {t('training.sessionsTitle')}
         </Typography.Title>
         {canSession && isDraft && (
           <Button size="small" type="primary" onClick={() => setSessionOpen(true)}>
-            添加场次
+            {t('training.addSession')}
           </Button>
         )}
         {canAssign && detail.status === 'PUBLISHED' && (
           <Button size="small" onClick={() => setAssignOpen(true)}>
-            必修分配
+            {t('training.assign')}
           </Button>
         )}
         {canCheckinManage && (
           <Button size="small" onClick={() => void openCheckins(null)}>
-            全班签到明细
+            {t('training.allCheckins')}
           </Button>
         )}
       </Space>
@@ -285,34 +302,34 @@ export default function TrainingClassDetailPage() {
         dataSource={detail.sessions ?? []}
         pagination={false}
         columns={[
-          { title: '序号', dataIndex: 'sessionNo', width: 70 },
-          { title: '主题', dataIndex: 'title' },
-          { title: '开始', dataIndex: 'startTime', width: 170 },
-          { title: '结束', dataIndex: 'endTime', width: 170 },
-          { title: '讲师', dataIndex: 'lecturer', width: 110 },
-          { title: '课时', dataIndex: 'hours', width: 80 },
+          { title: t('training.sessionNo'), dataIndex: 'sessionNo', width: 70 },
+          { title: t('training.topic'), dataIndex: 'title' },
+          { title: t('training.startCol'), dataIndex: 'startTime', width: 170 },
+          { title: t('training.endCol'), dataIndex: 'endTime', width: 170 },
+          { title: t('training.lecturerField'), dataIndex: 'lecturer', width: 110 },
+          { title: t('training.hours'), dataIndex: 'hours', width: 80 },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 200,
             render: (_, row) => (
               <Space size="small">
                 {canCheckin && detail.status === 'PUBLISHED' && (
                   <Button size="small" type="link" onClick={() => void onSelfCheckin(row)}>
-                    签到
+                    {t('training.checkin')}
                   </Button>
                 )}
                 {canCheckinManage && (
                   <Button size="small" type="link" onClick={() => void openCheckins(row)}>
-                    签到明细
+                    {t('training.checkinDetail')}
                   </Button>
                 )}
                 {canSession && isDraft && (
                   <Popconfirm
-                    title="确认删除该场次？"
+                    title={t('training.deleteSessionConfirm')}
                     onConfirm={() => void onRemoveSession(row.id)}
                   >
                     <Button size="small" type="link" danger>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -323,7 +340,7 @@ export default function TrainingClassDetailPage() {
       />
 
       <Typography.Title level={5} style={{ marginTop: 16 }}>
-        讲师课时台账
+        {t('training.hoursLedger')}
       </Typography.Title>
       <Table<LecturerHoursItem>
         rowKey="lecturer"
@@ -331,18 +348,21 @@ export default function TrainingClassDetailPage() {
         dataSource={hours}
         pagination={false}
         columns={[
-          { title: '讲师', dataIndex: 'lecturer' },
-          { title: '场次数', dataIndex: 'sessionCount', width: 100 },
-          { title: '课时合计', dataIndex: 'totalHours', width: 120 },
+          { title: t('training.lecturerField'), dataIndex: 'lecturer' },
+          { title: t('training.sessionCountCol'), dataIndex: 'sessionCount', width: 100 },
+          { title: t('training.totalHours'), dataIndex: 'totalHours', width: 120 },
         ]}
       />
 
       <Typography.Title level={5} style={{ marginTop: 16 }}>
-        完成认定
+        {t('training.completionTitle')}
         {completion && (
           <Typography.Text type="secondary" style={{ marginLeft: 8, fontWeight: 'normal' }}>
-            已认定 {completion.completed} / {completion.total} 人，完成率{' '}
-            {completion.completionRate}%
+            {t('training.completionSummary', {
+              done: completion.completed,
+              total: completion.total,
+              rate: completion.completionRate,
+            })}
           </Typography.Text>
         )}
       </Typography.Title>
@@ -351,34 +371,38 @@ export default function TrainingClassDetailPage() {
         size="small"
         dataSource={completion?.items ?? []}
         pagination={false}
-        locale={{ emptyText: canCompletion ? '暂无分配学员' : '无完成认定权限' }}
+        locale={{ emptyText: canCompletion ? t('training.noAssigned') : t('training.noCompletionPermission') }}
         columns={[
-          { title: '学员ID', dataIndex: 'userId', width: 90 },
-          { title: '用户名', dataIndex: 'username', width: 130 },
+          { title: t('training.studentId'), dataIndex: 'userId', width: 90 },
+          { title: t('training.username'), dataIndex: 'username', width: 130 },
           {
-            title: '签到',
+            title: t('training.checkinCol'),
             width: 110,
             render: (_, row) => `${row.sessionsAttended} / ${row.sessionsTotal}`,
           },
           {
-            title: '课程进度',
+            title: t('training.courseProgress'),
             dataIndex: 'coursePercent',
             width: 110,
             render: (percent?: number) =>
               percent === undefined || percent === null ? '-' : `${percent}%`,
           },
           {
-            title: '认定',
+            title: t('training.result'),
             dataIndex: 'completed',
             width: 90,
             render: (completed: boolean) =>
-              completed ? <Tag color="green">已完成</Tag> : <Tag>未完成</Tag>,
+              completed ? (
+                <Tag color="green">{t('training.completed')}</Tag>
+              ) : (
+                <Tag>{t('training.notCompleted')}</Tag>
+              ),
           },
           {
-            title: '依据',
+            title: t('training.basis'),
             dataIndex: 'basis',
             render: (basis: string) => {
-              const tag = BASIS_TAG[basis] ?? { color: 'default', label: basis };
+              const tag = tagOf(BASIS_TAG, basis, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
@@ -386,10 +410,12 @@ export default function TrainingClassDetailPage() {
       />
 
       <Typography.Title level={5} style={{ marginTop: 16 }}>
-        签到明细{checkinSession ? `（场次 ${checkinSession.sessionNo}）` : '（全班）'}
+        {checkinSession
+          ? t('training.checkinDetailBySession', { no: checkinSession.sessionNo })
+          : t('training.checkinDetailAll')}
         {canCheckinManage && checkinSession && (
           <Button size="small" type="link" onClick={() => setSupplementOpen(true)}>
-            补签
+            {t('training.supplement')}
           </Button>
         )}
       </Typography.Title>
@@ -399,28 +425,28 @@ export default function TrainingClassDetailPage() {
         dataSource={checkins}
         pagination={false}
         columns={[
-          { title: '场次ID', dataIndex: 'sessionId', width: 90 },
-          { title: '学员ID', dataIndex: 'userId', width: 90 },
-          { title: '用户名', dataIndex: 'username', width: 120 },
+          { title: t('training.sessionId'), dataIndex: 'sessionId', width: 90 },
+          { title: t('training.studentId'), dataIndex: 'userId', width: 90 },
+          { title: t('training.username'), dataIndex: 'username', width: 120 },
           {
-            title: '方式',
+            title: t('training.method'),
             dataIndex: 'checkinType',
             width: 100,
             render: (type: string) =>
               type === 'SUPPLEMENT' ? (
-                <Tag color="orange">补签</Tag>
+                <Tag color="orange">{t('training.supplementTag')}</Tag>
               ) : (
-                <Tag color="green">自助</Tag>
+                <Tag color="green">{t('training.selfTag')}</Tag>
               ),
           },
-          { title: '时间', dataIndex: 'checkinAt', width: 180 },
-          { title: '操作人', dataIndex: 'operatorId', width: 90 },
-          { title: '备注', dataIndex: 'remark' },
+          { title: t('training.timeCol'), dataIndex: 'checkinAt', width: 180 },
+          { title: t('training.operator'), dataIndex: 'operatorId', width: 90 },
+          { title: t('common.remark'), dataIndex: 'remark' },
         ]}
       />
 
       <Modal
-        title="添加场次"
+        title={t('training.addSession')}
         open={sessionOpen}
         confirmLoading={busy}
         onCancel={() => setSessionOpen(false)}
@@ -429,32 +455,36 @@ export default function TrainingClassDetailPage() {
         <Form form={sessionForm} layout="vertical" onFinish={onAddSession}>
           <Form.Item
             name="title"
-            label="场次主题"
-            rules={[{ required: true, message: '请输入场次主题' }]}
+            label={t('training.sessionTopic')}
+            rules={[{ required: true, message: t('training.sessionTopicRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="range"
-            label="起止时间"
-            rules={[{ required: true, message: '请选择起止时间' }]}
+            label={t('training.sessionRange')}
+            rules={[{ required: true, message: t('training.sessionRangeRequired') }]}
           >
             <DatePicker.RangePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="hours" label="课时" rules={[{ required: true, message: '请输入课时' }]}>
+          <Form.Item
+            name="hours"
+            label={t('training.hours')}
+            rules={[{ required: true, message: t('training.hoursRequired') }]}
+          >
             <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="location" label="地点">
+          <Form.Item name="location" label={t('training.locationField')}>
             <Input />
           </Form.Item>
-          <Form.Item name="lecturer" label="场次讲师（留空继承班级讲师）">
+          <Form.Item name="lecturer" label={t('training.sessionLecturer')}>
             <Input />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="必修分配"
+        title={t('training.assign')}
         open={assignOpen}
         confirmLoading={busy}
         onCancel={() => setAssignOpen(false)}
@@ -466,32 +496,32 @@ export default function TrainingClassDetailPage() {
           onFinish={onAssign}
           initialValues={{ scopeType: 'USER' }}
         >
-          <Form.Item name="scopeType" label="分配范围（追溯标记）">
+          <Form.Item name="scopeType" label={t('training.assignScope')}>
             <Select
               options={[
-                { value: 'USER', label: '指定人员' },
-                { value: 'DEPT', label: '按部门' },
-                { value: 'ROLE', label: '按角色' },
-                { value: 'ALL', label: '全员' },
+                { value: 'USER', label: t('training.scopeUser') },
+                { value: 'DEPT', label: t('training.scopeDept') },
+                { value: 'ROLE', label: t('training.scopeRole') },
+                { value: 'ALL', label: t('training.scopeAll') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="scopeValue" label="范围取值（部门 / 角色编码）">
-            <Input placeholder="指定人员时可留空" />
+          <Form.Item name="scopeValue" label={t('training.scopeValue')}>
+            <Input placeholder={t('training.scopeValuePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="userIds"
-            label="学员用户 ID"
-            rules={[{ required: true, message: '请填写学员用户 ID' }]}
-            extra="支持逗号 / 空格分隔；重复分配自动跳过，不会产生重复报名"
+            label={t('training.userIds')}
+            rules={[{ required: true, message: t('training.userIdsRequired') }]}
+            extra={t('training.userIdsExtra')}
           >
-            <Input.TextArea rows={3} placeholder="如 1001, 1002, 1003" />
+            <Input.TextArea rows={3} placeholder={t('training.userIdsPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="补签"
+        title={t('training.supplement')}
         open={supplementOpen}
         confirmLoading={busy}
         onCancel={() => setSupplementOpen(false)}
@@ -500,18 +530,18 @@ export default function TrainingClassDetailPage() {
         <Form form={supplementForm} layout="vertical" onFinish={onSupplement}>
           <Form.Item
             name="userId"
-            label="学员用户 ID"
-            rules={[{ required: true, message: '请输入学员用户 ID' }]}
+            label={t('training.userIds')}
+            rules={[{ required: true, message: t('training.supplementUserIdRequired') }]}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="username" label="学员用户名">
+          <Form.Item name="username" label={t('training.username')}>
             <Input />
           </Form.Item>
           <Form.Item
             name="remark"
-            label="补签原因"
-            rules={[{ required: true, message: '补签必须填写原因' }]}
+            label={t('training.supplementReason')}
+            rules={[{ required: true, message: t('training.supplementReasonRequired') }]}
           >
             <Input.TextArea rows={2} maxLength={200} />
           </Form.Item>

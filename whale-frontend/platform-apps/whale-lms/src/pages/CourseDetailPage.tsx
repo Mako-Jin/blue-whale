@@ -31,17 +31,13 @@ import {
   type CourseDetail,
 } from '../api/course';
 import { getCurrentUser, hasPermission } from '../api/client';
-
-/** 状态展示映射 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  DRAFT: { color: 'default', label: '草稿' },
-  PUBLISHED: { color: 'green', label: '已发布' },
-  ARCHIVED: { color: 'orange', label: '已归档' },
-};
+import { useI18n } from '../i18n';
+import { PUBLISH_STATUS, tagOf } from '../utils/tag';
 
 export default function CourseDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [detail, setDetail] = useState<CourseDetail | null>(null);
   const [chapterForm] = Form.useForm();
   const [wareForm] = Form.useForm();
@@ -69,7 +65,7 @@ export default function CourseDetailPage() {
 
   const onAddChapter = async (values: { title: string; remark?: string }) => {
     await addChapter(Number(id), values);
-    message.success('章节已新增');
+    message.success(t('course.addedChapter'));
     setChapterOpen(false);
     chapterForm.resetFields();
     await load();
@@ -85,7 +81,7 @@ export default function CourseDetailPage() {
       return;
     }
     await addWare(wareTarget, values);
-    message.success('课件已新增');
+    message.success(t('course.addedWare'));
     setWareTarget(null);
     wareForm.resetFields();
     await load();
@@ -93,13 +89,13 @@ export default function CourseDetailPage() {
 
   const onEnroll = async () => {
     const view = await enroll(Number(id));
-    message.success(`报名成功，整体进度 ${view.overallPercent ?? 0}%`);
+    message.success(t('course.enrolled', { percent: view.overallPercent ?? 0 }));
     await load();
   };
 
   const onReport = async (chapterId: number) => {
     await reportProgress(Number(id), chapterId, 100);
-    message.success('进度已上报（只增不减）');
+    message.success(t('course.progressReported'));
     await load();
   };
 
@@ -115,69 +111,71 @@ export default function CourseDetailPage() {
         title={
           <Space>
             <span>{course.title}</span>
-            <Tag color={STATUS_TAG[course.status]?.color}>{STATUS_TAG[course.status]?.label}</Tag>
+            <Tag color={tagOf(PUBLISH_STATUS, course.status, t).color}>
+              {tagOf(PUBLISH_STATUS, course.status, t).label}
+            </Tag>
           </Space>
         }
         extra={
           <Space>
             {canStatus && course.status === 'DRAFT' && (
               <Popconfirm
-                title="确认发布？发布前需至少 1 个章节"
+                title={t('course.publishConfirm')}
                 onConfirm={async () => {
                   await changeCourseStatus(course.id, 'PUBLISH');
-                  message.success('课程已发布');
+                  message.success(t('course.published'));
                   await load();
                 }}
               >
                 <Button size="small" type="primary">
-                  发布
+                  {t('course.publish')}
                 </Button>
               </Popconfirm>
             )}
             {canStatus && course.status === 'PUBLISHED' && (
               <Popconfirm
-                title="确认归档下架？"
+                title={t('course.archiveConfirm')}
                 onConfirm={async () => {
                   await changeCourseStatus(course.id, 'ARCHIVE');
-                  message.success('课程已归档');
+                  message.success(t('course.archived'));
                   await load();
                 }}
               >
-                <Button size="small">归档</Button>
+                <Button size="small">{t('course.archive')}</Button>
               </Popconfirm>
             )}
             {canEnroll && course.status === 'PUBLISHED' && (
               <Button size="small" type="primary" onClick={() => void onEnroll()}>
-                报名学习
+                {t('course.enroll')}
               </Button>
             )}
             <Button size="small" onClick={() => navigate('/course')}>
-              返回
+              {t('common.back')}
             </Button>
           </Space>
         }
       >
         <Space direction="vertical" size={4}>
-          <span>编码：{course.courseCode}</span>
-          {course.category && <span>分类：{course.category}</span>}
-          {course.lecturer && <span>讲师：{course.lecturer}</span>}
-          {course.description && <span>简介：{course.description}</span>}
+          <span>{t('course.codeLine', { code: course.courseCode })}</span>
+          {course.category && <span>{t('course.categoryLine', { value: course.category })}</span>}
+          {course.lecturer && <span>{t('course.lecturerLine', { value: course.lecturer })}</span>}
+          {course.description && <span>{t('course.descLine', { value: course.description })}</span>}
         </Space>
       </Card>
 
       <Card
-        title={`章节课件（${detail.chapterCount}）`}
+        title={t('course.chaptersTitle', { count: detail.chapterCount })}
         extra={
           canChapter &&
           editable && (
             <Button size="small" type="primary" onClick={() => setChapterOpen(true)}>
-              新增章节
+              {t('course.addChapter')}
             </Button>
           )
         }
       >
         {detail.chapters.length === 0 ? (
-          <Empty description="暂无章节（发布前至少配置 1 个章节）" />
+          <Empty description={t('course.noChapters')} />
         ) : (
           <Collapse
             items={detail.chapters.map((chapter) => ({
@@ -196,15 +194,15 @@ export default function CourseDetailPage() {
                         void onReport(chapter.id);
                       }}
                     >
-                      完成 100%
+                      {t('course.complete100')}
                     </Button>
                   )}
                   {canChapter && editable && (
                     <Popconfirm
-                      title="确认删除章节及其课件？"
+                      title={t('course.deleteChapterConfirm')}
                       onConfirm={async () => {
                         await removeChapter(chapter.id);
-                        message.success('章节已删除');
+                        message.success(t('course.chapterDeleted'));
                         await load();
                       }}
                     >
@@ -214,7 +212,7 @@ export default function CourseDetailPage() {
                         danger
                         onClick={(event) => event.stopPropagation()}
                       >
-                        删除章节
+                        {t('course.deleteChapter')}
                       </Button>
                     </Popconfirm>
                   )}
@@ -223,7 +221,7 @@ export default function CourseDetailPage() {
               children: (
                 <Space direction="vertical" style={{ width: '100%' }} size={8}>
                   {chapter.wares.length === 0 && (
-                    <Empty description="暂无课件" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                    <Empty description={t('course.noWares')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
                   )}
                   {chapter.wares.map((ware) => (
                     <Space key={ware.id} style={{ width: '100%', justifyContent: 'space-between' }}>
@@ -232,24 +230,26 @@ export default function CourseDetailPage() {
                         <span>{ware.name}</span>
                         {ware.linkUrl && (
                           <a href={ware.linkUrl} target="_blank" rel="noreferrer">
-                            打开外链
+                            {t('course.openLink')}
                           </a>
                         )}
                         {ware.fileRefId && (
-                          <span style={{ color: '#999' }}>文件引用：{ware.fileRefId}</span>
+                          <span style={{ color: '#999' }}>
+                            {t('course.fileRef', { id: ware.fileRefId })}
+                          </span>
                         )}
                       </Space>
                       {canWare && editable && (
                         <Popconfirm
-                          title="确认删除课件？"
+                          title={t('course.deleteWareConfirm')}
                           onConfirm={async () => {
                             await removeWare(ware.id);
-                            message.success('课件已删除');
+                            message.success(t('course.wareDeleted'));
                             await load();
                           }}
                         >
                           <Button size="small" type="link" danger>
-                            删除
+                            {t('common.delete')}
                           </Button>
                         </Popconfirm>
                       )}
@@ -257,7 +257,7 @@ export default function CourseDetailPage() {
                   ))}
                   {canWare && editable && (
                     <Button size="small" onClick={() => setWareTarget(chapter.id)}>
-                      新增课件
+                      {t('course.addWare')}
                     </Button>
                   )}
                 </Space>
@@ -268,7 +268,7 @@ export default function CourseDetailPage() {
       </Card>
 
       <Modal
-        title="新增章节"
+        title={t('course.addChapter')}
         open={chapterOpen}
         onCancel={() => setChapterOpen(false)}
         onOk={() => chapterForm.submit()}
@@ -276,19 +276,19 @@ export default function CourseDetailPage() {
         <Form form={chapterForm} layout="vertical" onFinish={onAddChapter}>
           <Form.Item
             name="title"
-            label="章节标题"
-            rules={[{ required: true, message: '请输入章节标题' }]}
+            label={t('course.chapterTitle')}
+            rules={[{ required: true, message: t('course.chapterTitleRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="新增课件"
+        title={t('course.addWare')}
         open={wareTarget !== null}
         onCancel={() => setWareTarget(null)}
         onOk={() => wareForm.submit()}
@@ -296,21 +296,21 @@ export default function CourseDetailPage() {
         <Form form={wareForm} layout="vertical" onFinish={onAddWare}>
           <Form.Item
             name="name"
-            label="课件名称"
-            rules={[{ required: true, message: '请输入课件名称' }]}
+            label={t('course.wareName')}
+            rules={[{ required: true, message: t('course.wareNameRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="wareType"
-            label="类型"
-            rules={[{ required: true, message: '请选择类型' }]}
+            label={t('common.type')}
+            rules={[{ required: true, message: t('course.typeRequired') }]}
           >
             <Select
               options={[
-                { value: 'DOCUMENT', label: '文档' },
-                { value: 'VIDEO', label: '视频' },
-                { value: 'LINK', label: '外链' },
+                { value: 'DOCUMENT', label: t('course.wareDocument') },
+                { value: 'VIDEO', label: t('course.wareVideo') },
+                { value: 'LINK', label: t('course.wareLink') },
               ]}
               onChange={() => wareForm.setFieldsValue({ fileRefId: undefined, linkUrl: undefined })}
             />
@@ -320,18 +320,18 @@ export default function CourseDetailPage() {
               getFieldValue('wareType') === 'LINK' ? (
                 <Form.Item
                   name="linkUrl"
-                  label="外部链接"
-                  rules={[{ required: true, message: '请输入 URL' }]}
+                  label={t('course.linkUrl')}
+                  rules={[{ required: true, message: t('course.urlRequired') }]}
                 >
                   <Input placeholder="https://" />
                 </Form.Item>
               ) : (
                 <Form.Item
                   name="fileRefId"
-                  label="whale-file 文件引用 ID"
-                  rules={[{ required: true, message: '请输入文件引用 ID' }]}
+                  label={t('course.fileRefLabel')}
+                  rules={[{ required: true, message: t('course.fileRefRequired') }]}
                 >
-                  <Input placeholder="先经 whale-file 上传取得引用 ID（M1 暂手填，M5 接上传控件）" />
+                  <Input placeholder={t('course.fileRefPlaceholder')} />
                 </Form.Item>
               )
             }
@@ -341,9 +341,9 @@ export default function CourseDetailPage() {
 
       {/* 报名后可在「我的学习」页查看整体进度（当前用户即学员） */}
       {course.status === 'PUBLISHED' && getCurrentUser() && (
-        <Card size="small" title="整体进度">
+        <Card size="small" title={t('course.overallProgressTitle')}>
           <Progress percent={0} status="normal" />
-          <span style={{ color: '#999' }}>报名后进入「我的学习」查看章节进度明细。</span>
+          <span style={{ color: '#999' }}>{t('course.progressNote')}</span>
         </Card>
       )}
     </Space>

@@ -5,6 +5,7 @@
 //   - 通过率 = 通过人数 / 参考人数，两者都按人去重（补考不重复计数）；
 //   - 看板接口只读，缺当天快照时实时算但不落库；刷新是单独的 POST，避免访问频率污染趋势。
 
+import { tt } from '../i18n/t';
 import { getToken, http } from './client';
 
 /** 分页信封 */
@@ -102,7 +103,7 @@ export async function exportCsv(days: number): Promise<void> {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   if (!response.ok) {
-    throw new Error(`导出失败（HTTP ${response.status}）`);
+    throw new Error(tt('analytics.exportFailedHttp', { status: response.status }));
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

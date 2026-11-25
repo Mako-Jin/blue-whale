@@ -3,6 +3,8 @@
 import { Card, Empty, Progress, Space, Table, Tag, message } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { myEnrollments, type EnrollmentItem } from '../api/course';
+import { useI18n } from '../i18n';
+import { PUBLISH_STATUS, tagOf } from '../utils/tag';
 
 /** 列表行 */
 interface Row extends EnrollmentItem {
@@ -10,6 +12,7 @@ interface Row extends EnrollmentItem {
 }
 
 export default function MyLearningPage() {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [current, setCurrent] = useState(1);
@@ -30,7 +33,7 @@ export default function MyLearningPage() {
   }, [load]);
 
   return (
-    <Card title="我的学习">
+    <Card title={t('myLearning.title')}>
       <Table<Row>
         rowKey="key"
         loading={loading}
@@ -59,40 +62,33 @@ export default function MyLearningPage() {
                 ))}
               </Space>
             ) : (
-              <Empty description="课程暂无章节" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty description={t('myLearning.emptyChapters')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ),
         }}
         columns={[
-          { title: '课程', dataIndex: 'courseTitle' },
+          { title: t('myLearning.course'), dataIndex: 'courseTitle' },
           {
-            title: '课程状态',
+            title: t('myLearning.courseStatus'),
             dataIndex: 'courseStatus',
             width: 110,
-            render: (status: string) => {
-              const map: Record<string, string> = {
-                DRAFT: '草稿',
-                PUBLISHED: '已发布',
-                ARCHIVED: '已归档',
-              };
-              return <Tag>{map[status] ?? status}</Tag>;
-            },
+            render: (status: string) => <Tag>{tagOf(PUBLISH_STATUS, status, t).label}</Tag>,
           },
           {
-            title: '整体进度',
+            title: t('myLearning.overallProgress'),
             dataIndex: 'overallPercent',
             width: 260,
             render: (percent: number) => <Progress percent={percent ?? 0} />,
           },
-          { title: '报名时间', dataIndex: 'enrolledAt', width: 180 },
+          { title: t('myLearning.enrolledAt'), dataIndex: 'enrolledAt', width: 180 },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 100,
             render: () => (
               <span
                 style={{ color: '#999', fontSize: 12 }}
-                onClick={() => message.info('进度只增不减：重复学习按更优值保留')}
+                onClick={() => message.info(t('myLearning.progressHint'))}
               >
-                进度说明
+                {t('myLearning.progressHintLink')}
               </span>
             ),
           },

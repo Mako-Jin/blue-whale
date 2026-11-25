@@ -7,26 +7,28 @@
 
 import { Layout, Menu, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 const { Header, Content } = Layout;
 
-/** 导航项（与基座菜单 /lms/* 路径对齐） */
-const NAV_ITEMS = [
-  { key: '/course', label: '课程管理' },
-  { key: '/training', label: '培训计划' },
-  { key: '/question', label: '题库' },
-  { key: '/paper', label: '试卷' },
-  { key: '/exam', label: '考试' },
-  { key: '/grade', label: '判分' },
-  { key: '/cert', label: '证书模板' },
-  { key: '/certificate', label: '证书管理' },
-  { key: '/credit', label: '学分' },
-  { key: '/my-exam', label: '我的考试' },
-  { key: '/my-cert', label: '我的证书' },
-  { key: '/my-credit', label: '我的学分' },
-  { key: '/my', label: '我的学习' },
-  { key: '/integration', label: '集成设置' },
-  { key: '/analytics', label: '学习看板' },
+/** 导航项（与基座菜单 /lms/* 路径对齐）：只存词条键，渲染时现翻 */
+const NAV_ITEMS: { key: string; labelKey: MessageKey }[] = [
+  { key: '/course', labelKey: 'nav.course' },
+  { key: '/training', labelKey: 'nav.training' },
+  { key: '/question', labelKey: 'nav.question' },
+  { key: '/paper', labelKey: 'nav.paper' },
+  { key: '/exam', labelKey: 'nav.exam' },
+  { key: '/grade', labelKey: 'nav.grade' },
+  { key: '/cert', labelKey: 'nav.cert' },
+  { key: '/certificate', labelKey: 'nav.certificate' },
+  { key: '/credit', labelKey: 'nav.credit' },
+  { key: '/my-exam', labelKey: 'nav.myExam' },
+  { key: '/my-cert', labelKey: 'nav.myCert' },
+  { key: '/my-credit', labelKey: 'nav.myCredit' },
+  { key: '/my', labelKey: 'nav.myLearning' },
+  { key: '/integration', labelKey: 'nav.integration' },
+  { key: '/analytics', labelKey: 'nav.analytics' },
 ];
 
 /** 答题页归属于「考试」导航（路径前缀与导航项不同，单独映射） */
@@ -59,6 +61,8 @@ function resolveSelected(pathname: string): string {
 export default function LmsLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useI18n();
+  const navItems = NAV_ITEMS.map((item) => ({ key: item.key, label: t(item.labelKey) }));
 
   return (
     <Layout style={{ minHeight: '100%', background: '#f5f6f8' }}>
@@ -75,12 +79,12 @@ export default function LmsLayout() {
         }}
       >
         <Typography.Title level={5} style={{ margin: 0, whiteSpace: 'nowrap' }}>
-          学习培训考试
+          {t('shell.appTitle')}
         </Typography.Title>
         <Menu
           mode="horizontal"
           selectedKeys={[resolveSelected(location.pathname)]}
-          items={NAV_ITEMS}
+          items={navItems}
           onClick={(info) => navigate(info.key)}
           style={{ flex: 1, minWidth: 0, borderBottom: 'none' }}
         />

@@ -20,13 +20,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { hasPermission } from '../api/client';
 import { createPaper, deletePaper, pagePapers, publishPaper, type PaperItem } from '../api/paper';
-
-/** 状态展示映射 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  DRAFT: { color: 'default', label: '草稿' },
-  PUBLISHED: { color: 'green', label: '已发布' },
-  ARCHIVED: { color: 'orange', label: '已归档' },
-};
+import { useI18n } from '../i18n';
+import { PUBLISH_STATUS, tagOf } from '../utils/tag';
 
 /** 列表行 */
 interface Row extends PaperItem {
@@ -44,6 +39,7 @@ interface CreateValues {
 
 export default function PaperListPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [form] = Form.useForm<CreateValues>();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -90,7 +86,7 @@ export default function PaperListPage() {
         passScore: values.passScore,
         remark: values.remark,
       });
-      message.success('试卷已创建（草稿态），请进入详情加题后发布');
+      message.success(t('paper.created'));
       setCreateOpen(false);
       form.resetFields();
       await load(1, filters);
@@ -101,13 +97,13 @@ export default function PaperListPage() {
 
   const onPublish = async (row: Row) => {
     await publishPaper(row.id);
-    message.success('试卷已发布，题目已冻结');
+    message.success(t('paper.published'));
     refresh();
   };
 
   const onDelete = async (row: Row) => {
     await deletePaper(row.id);
-    message.success('试卷已删除');
+    message.success(t('paper.deleted'));
     refresh();
   };
 
@@ -115,7 +111,7 @@ export default function PaperListPage() {
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="试卷编码 / 名称"
+          placeholder={t('paper.searchPlaceholder')}
           allowClear
           style={{ width: 240 }}
           onSearch={(keyword) => {
@@ -125,12 +121,12 @@ export default function PaperListPage() {
           }}
         />
         <Select
-          placeholder="状态"
+          placeholder={t('common.status')}
           allowClear
           style={{ width: 120 }}
-          options={Object.entries(STATUS_TAG).map(([value, item]) => ({
+          options={Object.entries(PUBLISH_STATUS).map(([value, item]) => ({
             value,
-            label: item.label,
+            label: t(item.labelKey),
           }))}
           onChange={(value) => {
             const next = { ...filters, status: value || undefined };
@@ -140,7 +136,7 @@ export default function PaperListPage() {
         />
         {canCreate && (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            新建试卷
+            {t('paper.create')}
           </Button>
         )}
       </Space>
@@ -151,49 +147,49 @@ export default function PaperListPage() {
         dataSource={rows}
         pagination={{ current, total, pageSize: 10, onChange: (page) => void load(page, filters) }}
         columns={[
-          { title: '编码', dataIndex: 'paperCode', width: 140 },
+          { title: t('paper.code'), dataIndex: 'paperCode', width: 140 },
           {
-            title: '试卷名称',
+            title: t('paper.name'),
             dataIndex: 'title',
             render: (text: string, row) => (
               <a onClick={() => navigate(`/paper/${row.id}`)}>{text}</a>
             ),
           },
-          { title: '时长(分钟)', dataIndex: 'durationMinutes', width: 110 },
-          { title: '题数', dataIndex: 'questionCount', width: 80 },
-          { title: '总分', dataIndex: 'totalScore', width: 90 },
-          { title: '及格分', dataIndex: 'passScore', width: 90 },
+          { title: t('paper.durationMinutes'), dataIndex: 'durationMinutes', width: 110 },
+          { title: t('paper.questionCount'), dataIndex: 'questionCount', width: 80 },
+          { title: t('paper.totalScore'), dataIndex: 'totalScore', width: 90 },
+          { title: t('paper.passScore'), dataIndex: 'passScore', width: 90 },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'status',
             width: 100,
             render: (value: string) => {
-              const tag = STATUS_TAG[value] ?? { color: 'default', label: value };
+              const tag = tagOf(PUBLISH_STATUS, value, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 220,
             render: (_, row) => (
               <Space size="small">
                 <Button size="small" type="link" onClick={() => navigate(`/paper/${row.id}`)}>
-                  详情
+                  {t('common.detail')}
                 </Button>
                 {canPublish && row.status === 'DRAFT' && (
                   <Popconfirm
-                    title="确认发布？发布后题目冻结且不可再改"
+                    title={t('paper.publishConfirm')}
                     onConfirm={() => void onPublish(row)}
                   >
                     <Button size="small" type="link">
-                      发布
+                      {t('paper.publish')}
                     </Button>
                   </Popconfirm>
                 )}
                 {canDelete && row.status === 'DRAFT' && (
-                  <Popconfirm title="确认删除试卷及其题目？" onConfirm={() => void onDelete(row)}>
+                  <Popconfirm title={t('paper.deleteConfirm')} onConfirm={() => void onDelete(row)}>
                     <Button size="small" type="link" danger>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -204,7 +200,7 @@ export default function PaperListPage() {
       />
 
       <Modal
-        title="新建试卷"
+        title={t('paper.create')}
         open={createOpen}
         confirmLoading={creating}
         onCancel={() => setCreateOpen(false)}
@@ -218,33 +214,33 @@ export default function PaperListPage() {
         >
           <Form.Item
             name="paperCode"
-            label="试卷编码"
-            rules={[{ required: true, message: '请输入试卷编码' }]}
+            label={t('paper.codeLabel')}
+            rules={[{ required: true, message: t('paper.codeRequired') }]}
           >
-            <Input placeholder="如 PAPER-2026-001（自动大写归一）" />
+            <Input placeholder={t('paper.codePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="title"
-            label="试卷名称"
-            rules={[{ required: true, message: '请输入试卷名称' }]}
+            label={t('paper.name')}
+            rules={[{ required: true, message: t('paper.nameRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="durationMinutes"
-            label="考试时长（分钟）"
-            rules={[{ required: true, message: '请输入时长' }]}
+            label={t('paper.examDuration')}
+            rules={[{ required: true, message: t('paper.durationRequired') }]}
           >
             <InputNumber min={1} max={600} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="passScore"
-            label="及格分"
-            extra="总分由题目分值累加，发布时校验及格分不超总分"
+            label={t('paper.passScore')}
+            extra={t('paper.passScoreExtra')}
           >
             <InputNumber min={0} step={0.5} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>

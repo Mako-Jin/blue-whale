@@ -62,6 +62,7 @@ MIGRATED = (
     "whale-doc",
     "whale-mall",
     "whale-party",
+    "whale-lms",
 )
 
 

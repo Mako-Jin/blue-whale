@@ -27,21 +27,16 @@ import {
   type AttemptItem,
   type GradeDetail,
 } from '../api/exam';
+import { useI18n } from '../i18n';
+import { questionTypeLabel } from '../utils/tag';
 
 /** 列表行 */
 interface Row extends AttemptItem {
   key: string;
 }
 
-/** 题型展示 */
-const TYPE_LABEL: Record<string, string> = {
-  SINGLE: '单选题',
-  MULTIPLE: '多选题',
-  JUDGE: '判断题',
-  SHORT_ANSWER: '简答题',
-};
-
 export default function GradePage() {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [total, setTotal] = useState(0);
@@ -98,13 +93,13 @@ export default function GradePage() {
       score,
     }));
     if (items.length === 0) {
-      message.warning('没有需要判分的主观题');
+      message.warning(t('grade.noSubjects'));
       return;
     }
     setSubmitting(true);
     try {
       await submitGrade(detail.attemptId, { items, remark: remark || undefined });
-      message.success('判分已提交，已生成新的成绩版本');
+      message.success(t('grade.submitted'));
       setDetailOpen(false);
       await load(current);
     } finally {
@@ -116,10 +111,10 @@ export default function GradePage() {
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }}>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          待判分（已交卷且存在主观题）
+          {t('grade.title')}
         </Typography.Title>
         <Button size="small" onClick={() => void load(current)}>
-          刷新
+          {t('common.refresh')}
         </Button>
       </Space>
 
@@ -129,22 +124,24 @@ export default function GradePage() {
         dataSource={rows}
         pagination={{ current, total, pageSize: 10, onChange: (page) => void load(page) }}
         columns={[
-          { title: '学员', dataIndex: 'username', width: 140 },
-          { title: '考试', dataIndex: 'examTitle' },
-          { title: '第几次', dataIndex: 'attemptNo', width: 90 },
-          { title: '交卷时间', dataIndex: 'submittedAt', width: 180 },
-          { title: '切屏', dataIndex: 'switchCount', width: 80 },
-          { title: '客观分', dataIndex: 'objectiveScore', width: 90 },
+          { title: t('grade.student'), dataIndex: 'username', width: 140 },
+          { title: t('grade.exam'), dataIndex: 'examTitle' },
+          { title: t('grade.attemptNo'), dataIndex: 'attemptNo', width: 90 },
+          { title: t('grade.submittedAt'), dataIndex: 'submittedAt', width: 180 },
+          { title: t('grade.switchCount'), dataIndex: 'switchCount', width: 80 },
+          { title: t('grade.objectiveScore'), dataIndex: 'objectiveScore', width: 90 },
           {
-            title: '待判',
+            title: t('grade.pending'),
             dataIndex: 'pendingGradeCount',
             width: 90,
             render: (value: number) => (
-              <Tag color={value > 0 ? 'orange' : 'green'}>{value ?? 0} 题</Tag>
+              <Tag color={value > 0 ? 'orange' : 'green'}>
+                {t('grade.pendingCount', { count: value ?? 0 })}
+              </Tag>
             ),
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 120,
             render: (_, row) => (
               <Button
@@ -153,7 +150,7 @@ export default function GradePage() {
                 disabled={!canGrade}
                 onClick={() => void openDetail(row)}
               >
-                判分
+                {t('grade.grade')}
               </Button>
             ),
           },
@@ -161,15 +158,15 @@ export default function GradePage() {
       />
 
       <Drawer
-        title={detail ? `判分 · ${detail.username ?? ''}` : '判分'}
+        title={detail ? t('grade.drawerTitle', { name: detail.username ?? '' }) : t('grade.grade')}
         width={720}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
         extra={
           <Space>
-            <Button onClick={() => setDetailOpen(false)}>取消</Button>
+            <Button onClick={() => setDetailOpen(false)}>{t('common.cancel')}</Button>
             <Button type="primary" loading={submitting} onClick={() => void onSubmit()}>
-              提交判分
+              {t('grade.submitGrade')}
             </Button>
           </Space>
         }
@@ -179,35 +176,37 @@ export default function GradePage() {
         ) : (
           <>
             <Descriptions column={2} size="small" style={{ marginBottom: 12 }}>
-              <Descriptions.Item label="考试">{detail.examTitle}</Descriptions.Item>
-              <Descriptions.Item label="第几次作答">{detail.attemptNo}</Descriptions.Item>
-              <Descriptions.Item label="交卷时间">{detail.submittedAt}</Descriptions.Item>
-              <Descriptions.Item label="切屏次数">{detail.switchCount ?? 0}</Descriptions.Item>
-              <Descriptions.Item label="客观题得分">{detail.objectiveScore ?? 0}</Descriptions.Item>
-              <Descriptions.Item label="待判题数">{detail.pendingGradeCount}</Descriptions.Item>
+              <Descriptions.Item label={t('grade.exam')}>{detail.examTitle}</Descriptions.Item>
+              <Descriptions.Item label={t('grade.attemptNoLabel')}>{detail.attemptNo}</Descriptions.Item>
+              <Descriptions.Item label={t('grade.submittedAt')}>{detail.submittedAt}</Descriptions.Item>
+              <Descriptions.Item label={t('grade.switchCountLabel')}>{detail.switchCount ?? 0}</Descriptions.Item>
+              <Descriptions.Item label={t('grade.objectiveScoreLabel')}>{detail.objectiveScore ?? 0}</Descriptions.Item>
+              <Descriptions.Item label={t('grade.pendingLabel')}>{detail.pendingGradeCount}</Descriptions.Item>
             </Descriptions>
 
             {detail.answers.map((item, index) => (
               <Card key={item.questionId} size="small" style={{ marginBottom: 8 }} type="inner">
                 <Space style={{ marginBottom: 6 }} wrap>
-                  <Tag>{TYPE_LABEL[item.type] ?? item.type}</Tag>
+                  <Tag>{questionTypeLabel(item.type, t)}</Tag>
                   <Typography.Text strong>
                     {index + 1}. {item.stem}
                   </Typography.Text>
-                  <Typography.Text type="secondary">（满分 {item.maxScore}）</Typography.Text>
+                  <Typography.Text type="secondary">
+                    {t('grade.maxScore', { max: item.maxScore })}
+                  </Typography.Text>
                 </Space>
                 <Descriptions column={1} size="small">
-                  <Descriptions.Item label="学员作答">
-                    {item.answer || '（未作答）'}
+                  <Descriptions.Item label={t('grade.studentAnswer')}>
+                    {item.answer || t('exam.unanswered')}
                   </Descriptions.Item>
-                  <Descriptions.Item label="标准答案">
-                    {item.standardAnswer || '（主观题无标准答案）'}
+                  <Descriptions.Item label={t('grade.standardAnswer')}>
+                    {item.standardAnswer || t('grade.noStandardAnswer')}
                   </Descriptions.Item>
                 </Descriptions>
                 <Space>
-                  <Typography.Text>本题得分</Typography.Text>
+                  <Typography.Text>{t('grade.questionScore')}</Typography.Text>
                   {item.objective ? (
-                    <Tag color="green">自动判分 {item.score ?? 0} 分</Tag>
+                    <Tag color="green">{t('grade.autoGraded', { score: item.score ?? 0 })}</Tag>
                   ) : (
                     <InputNumber
                       min={0}
@@ -226,7 +225,7 @@ export default function GradePage() {
             <Input.TextArea
               rows={2}
               maxLength={500}
-              placeholder="判分备注（重判请写明原因，会记入成绩版本）"
+              placeholder={t('grade.remarkPlaceholder')}
               value={remark}
               onChange={(event) => setRemark(event.target.value)}
             />

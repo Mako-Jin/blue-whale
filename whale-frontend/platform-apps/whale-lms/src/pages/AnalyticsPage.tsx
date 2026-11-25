@@ -32,6 +32,7 @@ import {
   type AnalyticsOverview,
   type MetricSnapshotItem,
 } from '../api/analytics';
+import { useI18n } from '../i18n';
 
 /** 比率展示（保留一位小数） */
 function rate(value?: number): string {
@@ -53,6 +54,7 @@ function RateBar({ label, value, hint }: { label: string; value: number; hint: s
 
 /** 学习看板页 */
 export default function AnalyticsPage() {
+  const { t } = useI18n();
   const [day, setDay] = useState<Dayjs>(dayjs());
   const [data, setData] = useState<AnalyticsOverview | null>(null);
   const [loading, setLoading] = useState(false);
@@ -66,30 +68,36 @@ export default function AnalyticsPage() {
   const canRefresh = hasPermission('sys:lms:analytics:refresh');
   const canExport = hasPermission('sys:lms:analytics:export');
 
-  const load = useCallback(async (target: Dayjs) => {
-    setLoading(true);
-    try {
-      setData(await getOverview(target.format('YYYY-MM-DD')));
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '看板加载失败');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    async (target: Dayjs) => {
+      setLoading(true);
+      try {
+        setData(await getOverview(target.format('YYYY-MM-DD')));
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : t('analytics.loadFailed'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t],
+  );
 
-  const loadHistory = useCallback(async (page: number) => {
-    setHistoryLoading(true);
-    try {
-      const result = await pageSnapshots({ current: page, size: 10 });
-      setHistory(result.records);
-      setHistoryTotal(result.total);
-      setHistoryPage(page);
-    } catch (error) {
-      message.error(error instanceof Error ? error.message : '历史快照加载失败');
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, []);
+  const loadHistory = useCallback(
+    async (page: number) => {
+      setHistoryLoading(true);
+      try {
+        const result = await pageSnapshots({ current: page, size: 10 });
+        setHistory(result.records);
+        setHistoryTotal(result.total);
+        setHistoryPage(page);
+      } catch (error) {
+        message.error(error instanceof Error ? error.message : t('analytics.historyLoadFailed'));
+      } finally {
+        setHistoryLoading(false);
+      }
+    },
+    [t],
+  );
 
   useEffect(() => {
     void load(day);
@@ -103,11 +111,16 @@ export default function AnalyticsPage() {
     setRefreshing(true);
     try {
       const result = await refreshSnapshot(day.format('YYYY-MM-DD'));
-      message.success(`已刷新 ${result.statDate} 快照（${result.created ? '新建' : '覆盖'}）`);
+      message.success(
+        t('analytics.refreshed', {
+          date: result.statDate,
+          mode: result.created ? t('analytics.created') : t('analytics.overwritten'),
+        }),
+      );
       await load(day);
       await loadHistory(1);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '刷新失败');
+      message.error(error instanceof Error ? error.message : t('analytics.refreshFailed'));
     } finally {
       setRefreshing(false);
     }
@@ -118,31 +131,46 @@ export default function AnalyticsPage() {
     try {
       await exportCsv(30);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '导出失败');
+      message.error(error instanceof Error ? error.message : t('analytics.exportFailed'));
     } finally {
       setExporting(false);
     }
   };
 
   const historyColumns = [
-    { title: '统计日', dataIndex: 'statDate', width: 110 },
-    { title: '范围', dataIndex: 'scopeName', width: 90 },
-    { title: '在职', dataIndex: 'memberTotal', width: 70 },
-    { title: '学习人数', dataIndex: 'learnerTotal', width: 90 },
-    { title: '覆盖率', dataIndex: 'coverageRate', width: 90, render: (v: number) => rate(v) },
-    { title: '完成人数', dataIndex: 'learnerCompleted', width: 90 },
-    { title: '完成率', dataIndex: 'completionRate', width: 90, render: (v: number) => rate(v) },
+    { title: t('analytics.statDate'), dataIndex: 'statDate', width: 110 },
+    { title: t('analytics.scope'), dataIndex: 'scopeName', width: 90 },
+    { title: t('analytics.headcount'), dataIndex: 'memberTotal', width: 70 },
+    { title: t('analytics.learnerTotal'), dataIndex: 'learnerTotal', width: 90 },
     {
-      title: '参考/通过',
+      title: t('analytics.coverageRate'),
+      dataIndex: 'coverageRate',
+      width: 90,
+      render: (v: number) => rate(v),
+    },
+    { title: t('analytics.completedTotal'), dataIndex: 'learnerCompleted', width: 90 },
+    {
+      title: t('analytics.completionRate'),
+      dataIndex: 'completionRate',
+      width: 90,
+      render: (v: number) => rate(v),
+    },
+    {
+      title: t('analytics.takerPassed'),
       width: 110,
       render: (_: unknown, row: MetricSnapshotItem) =>
         `${row.examTakerTotal}/${row.examPassedTotal}`,
     },
-    { title: '通过率', dataIndex: 'passRate', width: 90, render: (v: number) => rate(v) },
-    { title: '学分总量', dataIndex: 'creditTotal', width: 100 },
-    { title: '获分人数', dataIndex: 'creditEarners', width: 90 },
     {
-      title: '计算时间',
+      title: t('analytics.passRate'),
+      dataIndex: 'passRate',
+      width: 90,
+      render: (v: number) => rate(v),
+    },
+    { title: t('analytics.creditTotal'), dataIndex: 'creditTotal', width: 100 },
+    { title: t('analytics.earners'), dataIndex: 'creditEarners', width: 90 },
+    {
+      title: t('analytics.computedAt'),
       dataIndex: 'computedAt',
       width: 170,
       render: (v?: string) => (v ? dayjs(v).format('YYYY-MM-DD HH:mm') : '-'),
@@ -152,7 +180,7 @@ export default function AnalyticsPage() {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Card
-        title="学习看板"
+        title={t('analytics.title')}
         extra={
           <Space>
             <DatePicker
@@ -163,12 +191,12 @@ export default function AnalyticsPage() {
             />
             {canRefresh && (
               <Button type="primary" loading={refreshing} onClick={handleRefresh}>
-                刷新快照
+                {t('analytics.refreshSnapshot')}
               </Button>
             )}
             {canExport && (
               <Button loading={exporting} onClick={handleExport}>
-                导出近 30 天
+                {t('analytics.export30')}
               </Button>
             )}
           </Space>
@@ -180,53 +208,78 @@ export default function AnalyticsPage() {
             type="info"
             showIcon
             style={{ marginBottom: 16 }}
-            message="当天还没有快照，当前展示为实时计算结果（未落库）"
-            description="点「刷新快照」才会把这一天的数字固化下来，之后历史趋势就按快照走。"
+            message={t('analytics.liveTitle')}
+            description={t('analytics.liveDesc')}
           />
         )}
         <Row gutter={[16, 16]}>
           <Col xs={12} md={6}>
-            <Statistic title="在职人数" value={data?.memberTotal ?? 0} suffix="人" />
+            <Statistic
+              title={t('analytics.headcountTotal')}
+              value={data?.memberTotal ?? 0}
+              suffix={t('analytics.peopleSuffix')}
+            />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="学习人数" value={data?.learnerTotal ?? 0} suffix="人" />
+            <Statistic
+              title={t('analytics.learnerTotal')}
+              value={data?.learnerTotal ?? 0}
+              suffix={t('analytics.peopleSuffix')}
+            />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="完成人数" value={data?.learnerCompleted ?? 0} suffix="人" />
+            <Statistic
+              title={t('analytics.completedTotal')}
+              value={data?.learnerCompleted ?? 0}
+              suffix={t('analytics.peopleSuffix')}
+            />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="学分总量" value={data?.creditTotal ?? 0} precision={1} />
+            <Statistic
+              title={t('analytics.creditTotal')}
+              value={data?.creditTotal ?? 0}
+              precision={1}
+            />
           </Col>
         </Row>
       </Card>
 
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
-          <Card title="学习情况">
+          <Card title={t('analytics.learningStatus')}>
             <RateBar
-              label="学习覆盖率"
+              label={t('analytics.coverageLabel')}
               value={data?.coverageRate ?? 0}
-              hint={`${data?.learnerTotal ?? 0} / ${data?.memberTotal ?? 0} 在职人数`}
+              hint={t('analytics.headcountHint', {
+                done: data?.learnerTotal ?? 0,
+                total: data?.memberTotal ?? 0,
+              })}
             />
             <RateBar
-              label="学习完成率"
+              label={t('analytics.completionLabel')}
               value={data?.completionRate ?? 0}
-              hint={`${data?.learnerCompleted ?? 0} / ${data?.learnerTotal ?? 0} 学习人数`}
+              hint={t('analytics.learnerHint', {
+                done: data?.learnerCompleted ?? 0,
+                total: data?.learnerTotal ?? 0,
+              })}
             />
             <RateBar
-              label="考试通过率"
+              label={t('analytics.passRateLabel')}
               value={data?.passRate ?? 0}
-              hint={`${data?.examPassedTotal ?? 0} / ${data?.examTakerTotal ?? 0} 参考人数`}
+              hint={t('analytics.takerHint', {
+                passed: data?.examPassedTotal ?? 0,
+                total: data?.examTakerTotal ?? 0,
+              })}
             />
             <div style={{ color: '#8c8c8c', fontSize: 12 }}>
-              完成率与通过率的分母都是「已经参与的人」，两者都按人去重，补考通过不会重复计数。
+              {t('analytics.rateNote')}
             </div>
           </Card>
         </Col>
         <Col xs={24} md={12}>
-          <Card title="学分分布" extra={<Tag>按人合计</Tag>}>
+          <Card title={t('analytics.creditDistribution')} extra={<Tag>{t('analytics.perPerson')}</Tag>}>
             {(data?.creditDistribution ?? []).length === 0 ? (
-              <div style={{ color: '#8c8c8c' }}>暂无学分记录</div>
+              <div style={{ color: '#8c8c8c' }}>{t('analytics.noCredit')}</div>
             ) : (
               (data?.creditDistribution ?? []).map((bucket) => {
                 const max = Math.max(
@@ -238,8 +291,8 @@ export default function AnalyticsPage() {
                     <div
                       style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}
                     >
-                      <span>{bucket.label} 分</span>
-                      <span style={{ color: '#8c8c8c' }}>{bucket.earners} 人</span>
+                      <span>{t('analytics.bucketScore', { label: bucket.label })}</span>
+                      <span style={{ color: '#8c8c8c' }}>{t('common.peopleCount', { count: bucket.earners })}</span>
                     </div>
                     <Progress
                       percent={Number(((bucket.earners / max) * 100).toFixed(1))}
@@ -251,13 +304,20 @@ export default function AnalyticsPage() {
               })
             )}
             <div style={{ color: '#8c8c8c', fontSize: 12 }}>
-              按人的学分合计分档：一个人学完三门各 2 分属于「5-10」档，按笔统计会把同一人拆成三笔。
+              {t('analytics.bucketNote')}
             </div>
           </Card>
         </Col>
       </Row>
 
-      <Card title="历史快照" extra={<span style={{ color: '#8c8c8c' }}>共 {historyTotal} 条</span>}>
+      <Card
+        title={t('analytics.history')}
+        extra={
+          <span style={{ color: '#8c8c8c' }}>
+            {t('analytics.totalRecords', { total: historyTotal })}
+          </span>
+        }
+      >
         <Table
           rowKey="statDate"
           size="small"

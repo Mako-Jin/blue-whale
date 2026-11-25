@@ -34,20 +34,8 @@ import {
   type AttemptPaper,
   type AttemptResult,
 } from '../api/exam';
-
-/** 题型展示 */
-const TYPE_LABEL: Record<string, string> = {
-  SINGLE: '单选题',
-  MULTIPLE: '多选题',
-  JUDGE: '判断题',
-  SHORT_ANSWER: '简答题',
-};
-
-/** 判断题选项 */
-const JUDGE_OPTIONS = [
-  { value: 'TRUE', label: '正确' },
-  { value: 'FALSE', label: '错误' },
-];
+import { useI18n } from '../i18n';
+import { questionTypeLabel } from '../utils/tag';
 
 /**
  * 秒数格式化为 mm:ss。
@@ -65,6 +53,12 @@ function formatRemaining(seconds: number): string {
 export default function ExamAttemptPage() {
   const { attemptId = '' } = useParams();
   const navigate = useNavigate();
+  const { t } = useI18n();
+  // 判断题选项在渲染期构建：模块级常量会把选项语言冻在首屏
+  const judgeOptions = [
+    { value: 'TRUE', label: t('exam.optionTrue') },
+    { value: 'FALSE', label: t('exam.optionFalse') },
+  ];
   const [loading, setLoading] = useState(true);
   const [paper, setPaper] = useState<AttemptPaper | null>(null);
   const [result, setResult] = useState<AttemptResult | null>(null);
@@ -126,11 +120,11 @@ export default function ExamAttemptPage() {
       const data = await submitAttempt(attemptId);
       setResult(data);
       setPaper((prev) => (prev ? { ...prev, status: data.status } : prev));
-      message.success('已交卷');
+      message.success(t('exam.submitted'));
     } finally {
       setSubmitting(false);
     }
-  }, [answers, attemptId]);
+  }, [answers, attemptId, t]);
 
   useEffect(() => {
     submitRef.current = doSubmit;
@@ -174,7 +168,7 @@ export default function ExamAttemptPage() {
         answer,
       }));
       const saved = await saveAnswers(attemptId, { answers: payload });
-      message.success(`已保存 ${saved} 题`);
+      message.success(t('exam.savedCount', { count: saved }));
     } finally {
       setSaving(false);
     }
@@ -189,7 +183,7 @@ export default function ExamAttemptPage() {
   }
 
   if (!paper) {
-    return <Empty description="作答记录不存在或无权访问" />;
+    return <Empty description={t('exam.attemptNotFound')} />;
   }
 
   if (result) {
@@ -197,42 +191,48 @@ export default function ExamAttemptPage() {
       <div style={{ maxWidth: 960, margin: '0 auto' }}>
         <Result
           status={result.passed ? 'success' : 'warning'}
-          title={result.passed ? '已通过' : '未通过'}
+          title={result.passed ? t('enum.pass') : t('enum.fail')}
           subTitle={
             result.pendingGrade
-              ? '客观题已判分，主观题待教师判分，最终成绩可能变化'
-              : `本次得分 ${result.totalScore ?? 0} / 及格线 ${result.passScore ?? 0}（成绩版本 v${result.scoreVersion ?? 1}）`
+              ? t('exam.pendingGradeHint')
+              : t('exam.scoreLine', {
+                  score: result.totalScore ?? 0,
+                  pass: result.passScore ?? 0,
+                  version: result.scoreVersion ?? 1,
+                })
           }
           extra={[
             <Button key="back" onClick={() => navigate('/exam')}>
-              返回考试列表
+              {t('exam.backToList')}
             </Button>,
             <Button key="mine" type="primary" onClick={() => navigate('/my-exam')}>
-              我的考试
+              {t('exam.myAttempts')}
             </Button>,
           ]}
         />
-        <Card title="答题明细" size="small">
+        <Card title={t('exam.detailTitle')} size="small">
           {result.questions.map((item, index) => (
             <Card key={item.questionId} size="small" style={{ marginBottom: 8 }} type="inner">
               <Space style={{ marginBottom: 6 }}>
-                <Tag>{TYPE_LABEL[item.type] ?? item.type}</Tag>
+                <Tag>{questionTypeLabel(item.type, t)}</Tag>
                 <Typography.Text strong>
                   {index + 1}. {item.stem}
                 </Typography.Text>
               </Space>
               <Descriptions column={1} size="small">
-                <Descriptions.Item label="我的作答">
-                  {item.answer || '（未作答）'}
+                <Descriptions.Item label={t('exam.myAnswer')}>
+                  {item.answer || t('exam.unanswered')}
                 </Descriptions.Item>
-                <Descriptions.Item label="得分">
+                <Descriptions.Item label={t('exam.score')}>
                   {item.graded
                     ? `${item.score ?? 0} / ${item.maxScore}`
-                    : `待判分（满分 ${item.maxScore}）`}
+                    : t('exam.pendingScore', { max: item.maxScore })}
                 </Descriptions.Item>
               </Descriptions>
               {item.graded && item.correct !== undefined && item.correct !== null && (
-                <Tag color={item.correct ? 'green' : 'red'}>{item.correct ? '正确' : '错误'}</Tag>
+                <Tag color={item.correct ? 'green' : 'red'}>
+                  {item.correct ? t('exam.correct') : t('exam.wrong')}
+                </Tag>
               )}
             </Card>
           ))}
@@ -246,12 +246,14 @@ export default function ExamAttemptPage() {
       <Card
         size="small"
         style={{ marginBottom: 12 }}
-        title={paper.examTitle ?? '考试作答'}
+        title={paper.examTitle ?? t('exam.attemptTitle')}
         extra={
           <Space>
-            <Tag color={remaining <= 300 ? 'red' : 'blue'}>剩余 {formatRemaining(remaining)}</Tag>
+            <Tag color={remaining <= 300 ? 'red' : 'blue'}>
+              {t('exam.remaining', { time: formatRemaining(remaining) })}
+            </Tag>
             <Button size="small" onClick={() => void onSave()} loading={saving}>
-              保存
+              {t('common.save')}
             </Button>
             <Button
               size="small"
@@ -259,18 +261,22 @@ export default function ExamAttemptPage() {
               loading={submitting}
               onClick={() => void doSubmit()}
             >
-              交卷
+              {t('exam.submitPaper')}
             </Button>
           </Space>
         }
       >
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Progress percent={progressPercent} size="small" format={(value) => `已答 ${value}%`} />
+          <Progress
+            percent={progressPercent}
+            size="small"
+            format={(value) => t('exam.answeredPercent', { percent: value ?? 0 })}
+          />
           {paper.shuffle && (
             <Alert
               type="info"
               showIcon
-              message="本场考试题序已按你的作答随机排列，交卷后判分与题序无关"
+              message={t('exam.shuffleHint')}
             />
           )}
         </Space>
@@ -279,17 +285,19 @@ export default function ExamAttemptPage() {
       {paper.questions.map((item, index) => (
         <Card key={item.questionId} size="small" style={{ marginBottom: 8 }}>
           <Space style={{ marginBottom: 8 }} align="start">
-            <Tag>{TYPE_LABEL[item.type] ?? item.type}</Tag>
+            <Tag>{questionTypeLabel(item.type, t)}</Tag>
             <Typography.Text strong>
               {index + 1}. {item.stem}
             </Typography.Text>
-            <Typography.Text type="secondary">（{item.score} 分）</Typography.Text>
+            <Typography.Text type="secondary">
+              {t('exam.points', { score: item.score })}
+            </Typography.Text>
           </Space>
           {item.type === 'SHORT_ANSWER' && (
             <Input.TextArea
               rows={4}
               maxLength={2000}
-              placeholder="请输入作答"
+              placeholder={t('exam.answerPlaceholder')}
               value={answers[item.questionId] ?? ''}
               onChange={(event) =>
                 setAnswers((prev) => ({ ...prev, [item.questionId]: event.target.value }))
@@ -326,7 +334,7 @@ export default function ExamAttemptPage() {
               onChange={(event) =>
                 setAnswers((prev) => ({ ...prev, [item.questionId]: event.target.value }))
               }
-              options={JUDGE_OPTIONS}
+              options={judgeOptions}
             />
           )}
         </Card>

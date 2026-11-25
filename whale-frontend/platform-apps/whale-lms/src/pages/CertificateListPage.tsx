@@ -30,21 +30,15 @@ import {
   type CertTemplateItem,
   type CertificateItem,
 } from '../api/cert';
+import { useI18n } from '../i18n';
+import { businessSourceLabel, tagOf, type TagMeta } from '../utils/tag';
 
-/** 来源展示 */
-const SOURCE_LABEL: Record<CertSource, string> = {
-  MANUAL: '手工发放',
-  COURSE: '课程完成',
-  EXAM: '考试通过',
-  TRAINING: '培训完成',
-};
-
-/** 状态展示 */
-const STATUS_TAG: Record<CertStatus, { color: string; label: string }> = {
-  ACTIVE: { color: 'green', label: '有效' },
-  EXPIRED: { color: 'orange', label: '已过期' },
-  REVOKED: { color: 'red', label: '已撤销' },
-  RENEWED: { color: 'default', label: '已换发' },
+/** 状态展示：颜色 + 词条键，渲染时现翻 */
+const STATUS_TAG: Record<CertStatus, TagMeta> = {
+  ACTIVE: { color: 'green', labelKey: 'enum.active' },
+  EXPIRED: { color: 'orange', labelKey: 'enum.expired' },
+  REVOKED: { color: 'red', labelKey: 'enum.revoked' },
+  RENEWED: { color: 'default', labelKey: 'enum.renewed' },
 };
 
 /** 发证表单值 */
@@ -63,6 +57,7 @@ interface Row extends CertificateItem {
 }
 
 export default function CertificateListPage() {
+  const { t } = useI18n();
   const [form] = Form.useForm<IssueValues>();
   const [revokeForm] = Form.useForm<{ reason: string }>();
   const [loading, setLoading] = useState(false);
@@ -129,7 +124,7 @@ export default function CertificateListPage() {
         sourceTitle: values.sourceTitle,
         remark: values.remark,
       });
-      message.success('证书已发放');
+      message.success(t('cert.issued'));
       setIssueOpen(false);
       await load(1, keyword, status);
     } finally {
@@ -142,7 +137,7 @@ export default function CertificateListPage() {
       return;
     }
     await revokeCertificate(revoking.id, values.reason);
-    message.success('证书已撤销');
+    message.success(t('cert.revoked'));
     setRevoking(null);
     revokeForm.resetFields();
     await load(current, keyword, status);
@@ -150,7 +145,7 @@ export default function CertificateListPage() {
 
   const onRenew = async (row: Row) => {
     const newId = await renewCertificate(row.id);
-    message.success(`已换发，新证书 ID：${newId}`);
+    message.success(t('cert.renewedMsg', { id: newId }));
     await load(current, keyword, status);
   };
 
@@ -158,7 +153,7 @@ export default function CertificateListPage() {
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="证书编号 / 持证人 / 名称"
+          placeholder={t('cert.searchPlaceholder')}
           allowClear
           style={{ width: 260 }}
           onSearch={(value) => {
@@ -167,12 +162,12 @@ export default function CertificateListPage() {
           }}
         />
         <Select
-          placeholder="状态"
+          placeholder={t('common.status')}
           allowClear
           style={{ width: 130 }}
           options={Object.entries(STATUS_TAG).map(([value, item]) => ({
             value,
-            label: item.label,
+            label: t(item.labelKey),
           }))}
           onChange={(value) => {
             setStatus(value || undefined);
@@ -181,7 +176,7 @@ export default function CertificateListPage() {
         />
         {canIssue && (
           <Button type="primary" onClick={() => void openIssue()}>
-            发放证书
+            {t('cert.issueTitle')}
           </Button>
         )}
       </Space>
@@ -197,58 +192,59 @@ export default function CertificateListPage() {
           onChange: (page) => void load(page, keyword, status),
         }}
         columns={[
-          { title: '证书编号', dataIndex: 'certNo', width: 190 },
-          { title: '证书名称', dataIndex: 'templateName' },
+          { title: t('cert.certNoCol'), dataIndex: 'certNo', width: 190 },
+          { title: t('cert.certName'), dataIndex: 'templateName' },
           {
-            title: '持证人',
+            title: t('cert.holder'),
             dataIndex: 'username',
             width: 120,
             render: (value, row) => value ?? `#${row.userId}`,
           },
           {
-            title: '来源',
+            title: t('cert.source'),
             dataIndex: 'sourceType',
             width: 110,
-            render: (value: CertSource) => SOURCE_LABEL[value] ?? value,
+            render: (value: CertSource) => businessSourceLabel(value, t),
           },
           {
-            title: '发证时间',
+            title: t('cert.issuedAt'),
             dataIndex: 'issuedAt',
             width: 170,
             render: (value: string) => (value ? value.replace('T', ' ').slice(0, 19) : '-'),
           },
           {
-            title: '有效期至',
+            title: t('cert.validTo'),
             dataIndex: 'validTo',
             width: 130,
-            render: (value: string, row) => (row.longTerm ? '长期' : (value?.slice(0, 10) ?? '-')),
+            render: (value: string, row) =>
+              row.longTerm ? t('cert.longTermShort') : (value?.slice(0, 10) ?? '-'),
           },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'status',
             width: 100,
             render: (value: CertStatus) => {
-              const tag = STATUS_TAG[value] ?? { color: 'default', label: value };
+              const tag = tagOf(STATUS_TAG, value, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 160,
             render: (_, row) => (
               <Space size="small">
                 {canAdjust && (row.status === 'ACTIVE' || row.status === 'EXPIRED') && (
                   <Button size="small" type="link" onClick={() => setRevoking(row)}>
-                    撤销
+                    {t('cert.revoke')}
                   </Button>
                 )}
                 {canAdjust && (row.status === 'ACTIVE' || row.status === 'EXPIRED') && (
                   <Popconfirm
-                    title="确认换发？原证书将标记为「已换发」，新证书按模板有效期重新起算"
+                    title={t('cert.renewConfirm')}
                     onConfirm={() => void onRenew(row)}
                   >
                     <Button size="small" type="link">
-                      换发
+                      {t('cert.renew')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -259,7 +255,7 @@ export default function CertificateListPage() {
       />
 
       <Modal
-        title="发放证书"
+        title={t('cert.issueTitle')}
         open={issueOpen}
         forceRender
         confirmLoading={issuing}
@@ -270,57 +266,60 @@ export default function CertificateListPage() {
         <Form form={form} layout="vertical" onFinish={onIssue}>
           <Form.Item
             name="templateId"
-            label="证书模板"
-            rules={[{ required: true, message: '请选择模板' }]}
+            label={t('cert.template')}
+            rules={[{ required: true, message: t('cert.templateRequired') }]}
           >
             <Select
-              placeholder="选择启用的模板"
+              placeholder={t('cert.templatePlaceholder')}
               options={templates.map((item) => ({
                 value: item.id,
-                label: `${item.name}（${SOURCE_LABEL[item.issueBasis]}）`,
+                label: t('cert.templateOption', {
+                  name: item.name,
+                  basis: businessSourceLabel(item.issueBasis, t),
+                }),
               }))}
             />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="userId"
-              label="持证人用户 ID"
+              label={t('cert.holderId')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请输入持证人用户 ID' }]}
+              rules={[{ required: true, message: t('cert.holderIdRequired') }]}
             >
               <InputNumber min={1} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="username" label="持证人用户名" style={{ flex: 1 }}>
-              <Input placeholder="用于列表展示" />
+            <Form.Item name="username" label={t('cert.holderName')} style={{ flex: 1 }}>
+              <Input placeholder={t('cert.holderNamePlaceholder')} />
             </Form.Item>
           </Space>
           {basis !== 'MANUAL' && (
             <Form.Item
               name="sourceId"
-              label="来源业务 ID"
-              rules={[{ required: true, message: '该模板要求提供来源业务 ID' }]}
+              label={t('cert.sourceIdLabel')}
+              rules={[{ required: true, message: t('cert.sourceIdRequired') }]}
               extra={
                 basis === 'EXAM'
-                  ? '填考试作答记录 ID：服务端会核实该次作答属于持证人且成绩及格'
+                  ? t('cert.sourceHintExam')
                   : basis === 'COURSE'
-                    ? '填课程 ID：服务端会核实已报名且章节全部学完'
-                    : '填培训班 ID：服务端会核实已分配到该班'
+                    ? t('cert.sourceHintCourse')
+                    : t('cert.sourceHintTraining')
               }
             >
               <InputNumber min={1} style={{ width: '100%' }} />
             </Form.Item>
           )}
-          <Form.Item name="sourceTitle" label="来源标题">
-            <Input placeholder="如 2026 年安全生产考试（仅记录）" maxLength={200} />
+          <Form.Item name="sourceTitle" label={t('cert.sourceTitle')}>
+            <Input placeholder={t('cert.sourceTitlePlaceholder')} maxLength={200} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`撤销证书 ${revoking?.certNo ?? ''}`}
+        title={t('cert.revokeTitle', { no: revoking?.certNo ?? '' })}
         open={revoking !== null}
         forceRender
         onCancel={() => setRevoking(null)}
@@ -329,10 +328,14 @@ export default function CertificateListPage() {
         <Form form={revokeForm} layout="vertical" onFinish={onRevoke}>
           <Form.Item
             name="reason"
-            label="撤销原因"
-            rules={[{ required: true, message: '撤销原因必填，作为合规留痕' }]}
+            label={t('cert.revokeReasonLabel')}
+            rules={[{ required: true, message: t('cert.revokeReasonRequired') }]}
           >
-            <Input.TextArea rows={3} maxLength={500} placeholder="如 考试存在违纪行为" />
+            <Input.TextArea
+              rows={3}
+              maxLength={500}
+              placeholder={t('cert.revokeReasonPlaceholder')}
+            />
           </Form.Item>
         </Form>
       </Modal>

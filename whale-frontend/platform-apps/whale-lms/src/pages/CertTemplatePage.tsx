@@ -28,19 +28,16 @@ import {
   type CertSource,
   type CertTemplateItem,
 } from '../api/cert';
+import { useI18n } from '../i18n';
+import { businessSourceLabel, tagOf, type TagMeta } from '../utils/tag';
 
-/** 发证依据展示 */
-const BASIS_LABEL: Record<CertSource, string> = {
-  MANUAL: '手工发放',
-  COURSE: '课程完成',
-  EXAM: '考试通过',
-  TRAINING: '培训完成',
-};
+/** 发证依据可选项：只存词条键，渲染时现翻 */
+const BASIS_OPTIONS: CertSource[] = ['MANUAL', 'COURSE', 'EXAM', 'TRAINING'];
 
-/** 状态展示 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  ENABLED: { color: 'green', label: '启用' },
-  DISABLED: { color: 'default', label: '停用' },
+/** 状态展示：颜色 + 词条键，渲染时现翻 */
+const STATUS_TAG: Record<string, TagMeta> = {
+  ENABLED: { color: 'green', labelKey: 'enum.enabled' },
+  DISABLED: { color: 'default', labelKey: 'enum.disabled' },
 };
 
 /** 表单值 */
@@ -61,6 +58,7 @@ interface Row extends CertTemplateItem {
 }
 
 export default function CertTemplatePage() {
+  const { t } = useI18n();
   const [form] = Form.useForm<TemplateValues>();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -132,10 +130,10 @@ export default function CertTemplatePage() {
     try {
       if (editing) {
         await updateCertTemplate(editing.id, values);
-        message.success('模板已更新');
+        message.success(t('cert.templateUpdated'));
       } else {
         await createCertTemplate(values);
-        message.success('模板已创建');
+        message.success(t('cert.templateCreated'));
       }
       setOpen(false);
       await load(editing ? current : 1, keyword, status);
@@ -146,13 +144,13 @@ export default function CertTemplatePage() {
 
   const onToggle = async (row: Row) => {
     await changeCertTemplateStatus(row.id, row.status !== 'ENABLED');
-    message.success(row.status === 'ENABLED' ? '模板已停用' : '模板已启用');
+    message.success(row.status === 'ENABLED' ? t('cert.templateDisabled') : t('cert.templateEnabled'));
     await load(current, keyword, status);
   };
 
   const onDelete = async (row: Row) => {
     await deleteCertTemplate(row.id);
-    message.success('模板已删除');
+    message.success(t('cert.templateDeleted'));
     await load(current, keyword, status);
   };
 
@@ -160,7 +158,7 @@ export default function CertTemplatePage() {
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="模板编码 / 名称"
+          placeholder={t('cert.templateSearchPlaceholder')}
           allowClear
           style={{ width: 240 }}
           onSearch={(value) => {
@@ -169,12 +167,12 @@ export default function CertTemplatePage() {
           }}
         />
         <Select
-          placeholder="状态"
+          placeholder={t('common.status')}
           allowClear
           style={{ width: 120 }}
           options={Object.entries(STATUS_TAG).map(([value, item]) => ({
             value,
-            label: item.label,
+            label: t(item.labelKey),
           }))}
           onChange={(value) => {
             setStatus(value || undefined);
@@ -183,7 +181,7 @@ export default function CertTemplatePage() {
         />
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新建模板
+            {t('cert.templateCreate')}
           </Button>
         )}
       </Space>
@@ -199,61 +197,62 @@ export default function CertTemplatePage() {
           onChange: (page) => void load(page, keyword, status),
         }}
         columns={[
-          { title: '模板编码', dataIndex: 'templateCode', width: 150 },
-          { title: '证书名称', dataIndex: 'name' },
+          { title: t('cert.templateCode'), dataIndex: 'templateCode', width: 150 },
+          { title: t('cert.templateName'), dataIndex: 'name' },
           {
-            title: '发证依据',
+            title: t('cert.templateBasis'),
             dataIndex: 'issueBasis',
             width: 110,
-            render: (value: CertSource) => BASIS_LABEL[value] ?? value,
+            render: (value: CertSource) => businessSourceLabel(value, t),
           },
           {
-            title: '有效期',
+            title: t('cert.templateValidity'),
             dataIndex: 'validMonths',
             width: 100,
-            render: (value: number, row) => (row.longTerm ? '长期' : `${value} 个月`),
+            render: (value: number, row) =>
+              row.longTerm ? t('cert.longTermShort') : t('cert.templateMonths', { months: value }),
           },
-          { title: '编号前缀', dataIndex: 'certPrefix', width: 100 },
+          { title: t('cert.templatePrefix'), dataIndex: 'certPrefix', width: 100 },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'status',
             width: 90,
             render: (value: string) => {
-              const tag = STATUS_TAG[value] ?? { color: 'default', label: value };
+              const tag = tagOf(STATUS_TAG, value, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 190,
             render: (_, row) => (
               <Space size="small">
                 {canManage && (
                   <Button size="small" type="link" onClick={() => openEdit(row)}>
-                    编辑
+                    {t('common.edit')}
                   </Button>
                 )}
                 {canManage && (
                   <Popconfirm
                     title={
                       row.status === 'ENABLED'
-                        ? '停用后不可用于新的发证，确认？'
-                        : '确认启用该模板？'
+                        ? t('cert.templateDisableConfirm')
+                        : t('cert.templateEnableConfirm')
                     }
                     onConfirm={() => void onToggle(row)}
                   >
                     <Button size="small" type="link">
-                      {row.status === 'ENABLED' ? '停用' : '启用'}
+                      {row.status === 'ENABLED' ? t('enum.disabled') : t('enum.enabled')}
                     </Button>
                   </Popconfirm>
                 )}
                 {canManage && (
                   <Popconfirm
-                    title="确认删除该模板？（已发过证的模板会被拒绝）"
+                    title={t('cert.templateDeleteConfirm')}
                     onConfirm={() => void onDelete(row)}
                   >
                     <Button size="small" type="link" danger>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -264,7 +263,7 @@ export default function CertTemplatePage() {
       />
 
       <Modal
-        title={editing ? '编辑证书模板' : '新建证书模板'}
+        title={editing ? t('cert.templateEditTitle') : t('cert.templateNewTitle')}
         open={open}
         forceRender
         confirmLoading={saving}
@@ -275,59 +274,59 @@ export default function CertTemplatePage() {
         <Form form={form} layout="vertical" onFinish={onSubmit}>
           <Form.Item
             name="templateCode"
-            label="模板编码"
-            rules={[{ required: true, message: '请输入模板编码' }]}
+            label={t('cert.templateCode')}
+            rules={[{ required: true, message: t('cert.templateCodeRequired') }]}
           >
-            <Input placeholder="如 CERT-SAFETY（自动大写归一）" />
+            <Input placeholder={t('cert.templateCodePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="证书名称"
-            rules={[{ required: true, message: '请输入证书名称' }]}
+            label={t('cert.templateName')}
+            rules={[{ required: true, message: t('cert.templateNameRequired') }]}
           >
-            <Input placeholder="如 安全生产培训合格证" />
+            <Input placeholder={t('cert.templateNamePlaceholder')} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="category" label="类别" style={{ flex: 1 }}>
-              <Input placeholder="如 SAFETY / SKILL" />
+            <Form.Item name="category" label={t('cert.templateCategory')} style={{ flex: 1 }}>
+              <Input placeholder={t('cert.templateCategoryPlaceholder')} />
             </Form.Item>
             <Form.Item
               name="issueBasis"
-              label="发证依据"
+              label={t('cert.templateBasis')}
               style={{ flex: 1 }}
-              extra="选择考试 / 课程 / 培训时，发证必须提供来源业务 ID 并核实条件"
+              extra={t('cert.templateBasisExtra')}
             >
               <Select
-                options={Object.entries(BASIS_LABEL).map(([value, label]) => ({ value, label }))}
+                options={BASIS_OPTIONS.map((value) => ({ value, label: businessSourceLabel(value, t) }))}
               />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="validMonths"
-              label="有效期（月）"
+              label={t('cert.templateValidMonths')}
               style={{ flex: 1 }}
-              extra="0 表示长期有效"
+              extra={t('cert.templateValidityExtra')}
             >
               <InputNumber min={0} max={600} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item
               name="certPrefix"
-              label="编号前缀"
+              label={t('cert.templatePrefix')}
               style={{ flex: 1 }}
-              extra="2–16 位大写字母或数字"
+              extra={t('cert.templatePrefixExtra')}
             >
               <Input placeholder="CERT" />
             </Form.Item>
           </Space>
-          <Form.Item name="content" label="证书正文">
+          <Form.Item name="content" label={t('cert.templateContent')}>
             <Input.TextArea
               rows={3}
               maxLength={4000}
-              placeholder="可写颁发词，编号与持证人由系统填充"
+              placeholder={t('cert.templateContentPlaceholder')}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>

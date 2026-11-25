@@ -7,13 +7,15 @@ import { Button, Space, Table, Tabs, Tag, Typography } from 'antd';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { myAttempts, myScores, type AttemptItem, type ScoreItem } from '../api/exam';
+import { useI18n } from '../i18n';
+import { tagOf, type TagMeta } from '../utils/tag';
 
-/** 作答状态展示 */
-const ATTEMPT_TAG: Record<string, { color: string; label: string }> = {
-  IN_PROGRESS: { color: 'blue', label: '作答中' },
-  SUBMITTED: { color: 'orange', label: '已交卷待判' },
-  GRADED: { color: 'green', label: '已判分' },
-  EXPIRED: { color: 'red', label: '已失效' },
+/** 作答状态展示：颜色 + 词条键，渲染时现翻 */
+const ATTEMPT_TAG: Record<string, TagMeta> = {
+  IN_PROGRESS: { color: 'blue', labelKey: 'exam.attemptInProgress' },
+  SUBMITTED: { color: 'orange', labelKey: 'exam.attemptSubmitted' },
+  GRADED: { color: 'green', labelKey: 'exam.attemptGraded' },
+  EXPIRED: { color: 'red', labelKey: 'exam.attemptExpired' },
 };
 
 /** 作答行 */
@@ -28,6 +30,7 @@ interface ScoreRow extends ScoreItem {
 
 export default function MyExamPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [attempts, setAttempts] = useState<AttemptRow[]>([]);
   const [attemptTotal, setAttemptTotal] = useState(0);
   const [attemptPage, setAttemptPage] = useState(1);
@@ -79,7 +82,7 @@ export default function MyExamPage() {
         items={[
           {
             key: 'attempt',
-            label: '我的作答',
+            label: t('exam.myAttempts'),
             children: (
               <Table<AttemptRow>
                 rowKey="key"
@@ -92,27 +95,27 @@ export default function MyExamPage() {
                   onChange: (page) => void loadAttempts(page),
                 }}
                 columns={[
-                  { title: '考试', dataIndex: 'examTitle' },
-                  { title: '第几次', dataIndex: 'attemptNo', width: 90 },
-                  { title: '开始时间', dataIndex: 'startedAt', width: 180 },
+                  { title: t('exam.exam'), dataIndex: 'examTitle' },
+                  { title: t('exam.attemptNo'), dataIndex: 'attemptNo', width: 90 },
+                  { title: t('exam.startedAt'), dataIndex: 'startedAt', width: 180 },
                   {
-                    title: '状态',
+                    title: t('common.status'),
                     dataIndex: 'status',
                     width: 120,
                     render: (value: string) => {
-                      const tag = ATTEMPT_TAG[value] ?? { color: 'default', label: value };
+                      const tag = tagOf(ATTEMPT_TAG, value, t);
                       return <Tag color={tag.color}>{tag.label}</Tag>;
                     },
                   },
                   {
-                    title: '得分',
+                    title: t('exam.score'),
                     dataIndex: 'totalScore',
                     width: 100,
                     render: (value: number | undefined) =>
                       value === undefined || value === null ? '-' : value,
                   },
                   {
-                    title: '操作',
+                    title: t('common.actions'),
                     width: 140,
                     render: (_, row) => (
                       <Space size="small">
@@ -121,7 +124,7 @@ export default function MyExamPage() {
                           type="link"
                           onClick={() => navigate(`/attempt/${row.id}`)}
                         >
-                          {row.status === 'IN_PROGRESS' ? '继续作答' : '查看结果'}
+                          {row.status === 'IN_PROGRESS' ? t('exam.continueAttempt') : t('exam.viewResult')}
                         </Button>
                       </Space>
                     ),
@@ -132,7 +135,7 @@ export default function MyExamPage() {
           },
           {
             key: 'score',
-            label: '我的成绩',
+            label: t('exam.myScores'),
             children: (
               <Table<ScoreRow>
                 rowKey="key"
@@ -145,26 +148,28 @@ export default function MyExamPage() {
                   onChange: (page) => void loadScores(page),
                 }}
                 columns={[
-                  { title: '考试', dataIndex: 'examTitle' },
+                  { title: t('exam.exam'), dataIndex: 'examTitle' },
                   {
-                    title: '版本',
+                    title: t('exam.version'),
                     dataIndex: 'versionNo',
                     width: 90,
                     render: (value: number) => <Tag>v{value}</Tag>,
                   },
-                  { title: '客观分', dataIndex: 'objectiveScore', width: 100 },
-                  { title: '主观分', dataIndex: 'subjectiveScore', width: 100 },
-                  { title: '总分', dataIndex: 'totalScore', width: 100 },
+                  { title: t('exam.objectiveScore'), dataIndex: 'objectiveScore', width: 100 },
+                  { title: t('exam.subjectiveScore'), dataIndex: 'subjectiveScore', width: 100 },
+                  { title: t('exam.totalScore'), dataIndex: 'totalScore', width: 100 },
                   {
-                    title: '是否及格',
+                    title: t('exam.passedLabel'),
                     dataIndex: 'passed',
                     width: 110,
                     render: (value: boolean) => (
-                      <Tag color={value ? 'green' : 'red'}>{value ? '及格' : '不及格'}</Tag>
+                      <Tag color={value ? 'green' : 'red'}>
+                        {value ? t('exam.pass') : t('exam.notPass')}
+                      </Tag>
                     ),
                   },
-                  { title: '判分时间', dataIndex: 'gradedAt', width: 180 },
-                  { title: '备注', dataIndex: 'remark' },
+                  { title: t('exam.gradedAt'), dataIndex: 'gradedAt', width: 180 },
+                  { title: t('common.remark'), dataIndex: 'remark' },
                 ]}
               />
             ),
@@ -172,7 +177,7 @@ export default function MyExamPage() {
         ]}
       />
       <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
-        成绩按版本留存：人工判分或重判后会生成新版本，历史版本仍可追溯。
+        {t('exam.versionNote')}
       </Typography.Paragraph>
     </div>
   );

@@ -28,19 +28,14 @@ import {
   pageTrainingClasses,
   type TrainingClassItem,
 } from '../api/training';
+import { useI18n } from '../i18n';
+import { TRAINING_MODE_TAG, tagOf, type TagMeta } from '../utils/tag';
 
-/** 状态展示映射 */
-const STATUS_TAG: Record<string, { color: string; label: string }> = {
-  DRAFT: { color: 'default', label: '草稿' },
-  PUBLISHED: { color: 'green', label: '已发布' },
-  CLOSED: { color: 'orange', label: '已结课' },
-};
-
-/** 形式展示映射 */
-const MODE_TAG: Record<string, { color: string; label: string }> = {
-  ONLINE: { color: 'blue', label: '线上' },
-  OFFLINE: { color: 'geekblue', label: '面授' },
-  BLENDED: { color: 'purple', label: '混合' },
+/** 状态展示映射：颜色 + 词条键，渲染时现翻 */
+const STATUS_TAG: Record<string, TagMeta> = {
+  DRAFT: { color: 'default', labelKey: 'enum.draft' },
+  PUBLISHED: { color: 'green', labelKey: 'enum.published' },
+  CLOSED: { color: 'orange', labelKey: 'enum.closed' },
 };
 
 /** 列表行 */
@@ -62,6 +57,7 @@ interface CreateValues {
 
 export default function TrainingClassListPage() {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [form] = Form.useForm<CreateValues>();
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
@@ -112,7 +108,7 @@ export default function TrainingClassListPage() {
         capacity: values.capacity,
         remark: values.remark,
       });
-      message.success('培训班已创建（草稿态），请先添加场次再发布');
+      message.success(t('training.created'));
       setCreateOpen(false);
       form.resetFields();
       await load(1, filters);
@@ -123,13 +119,13 @@ export default function TrainingClassListPage() {
 
   const onStatus = async (row: Row, action: 'PUBLISH' | 'CLOSE') => {
     await changeTrainingClassStatus(row.id, action);
-    message.success(action === 'PUBLISH' ? '培训班已发布' : '培训班已结课');
+    message.success(action === 'PUBLISH' ? t('training.published') : t('training.closedMsg'));
     refresh();
   };
 
   const onDelete = async (row: Row) => {
     await deleteTrainingClass(row.id);
-    message.success('培训班已删除');
+    message.success(t('training.deleted'));
     refresh();
   };
 
@@ -137,7 +133,7 @@ export default function TrainingClassListPage() {
     <div style={{ background: '#fff', padding: 16, borderRadius: 8 }}>
       <Space style={{ marginBottom: 12 }} wrap>
         <Input.Search
-          placeholder="培训班编码 / 名称"
+          placeholder={t('training.searchPlaceholder')}
           allowClear
           style={{ width: 240 }}
           onSearch={(keyword) => {
@@ -147,14 +143,13 @@ export default function TrainingClassListPage() {
           }}
         />
         <Select
-          placeholder="状态"
+          placeholder={t('common.status')}
           allowClear
           style={{ width: 120 }}
-          options={[
-            { value: 'DRAFT', label: '草稿' },
-            { value: 'PUBLISHED', label: '已发布' },
-            { value: 'CLOSED', label: '已结课' },
-          ]}
+          options={Object.entries(STATUS_TAG).map(([value, item]) => ({
+            value,
+            label: t(item.labelKey),
+          }))}
           onChange={(status) => {
             const next = { ...filters, status: status || undefined };
             setFilters(next);
@@ -162,14 +157,13 @@ export default function TrainingClassListPage() {
           }}
         />
         <Select
-          placeholder="形式"
+          placeholder={t('training.mode')}
           allowClear
           style={{ width: 120 }}
-          options={[
-            { value: 'ONLINE', label: '线上' },
-            { value: 'OFFLINE', label: '面授' },
-            { value: 'BLENDED', label: '混合' },
-          ]}
+          options={Object.entries(TRAINING_MODE_TAG).map(([value, item]) => ({
+            value,
+            label: t(item.labelKey),
+          }))}
           onChange={(mode) => {
             const next = { ...filters, mode: mode || undefined };
             setFilters(next);
@@ -178,7 +172,7 @@ export default function TrainingClassListPage() {
         />
         {canCreate && (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            新建培训班
+            {t('training.create')}
           </Button>
         )}
       </Space>
@@ -189,78 +183,78 @@ export default function TrainingClassListPage() {
         dataSource={rows}
         pagination={{ current, total, pageSize: 10, onChange: (page) => void load(page, filters) }}
         columns={[
-          { title: '编码', dataIndex: 'classCode', width: 140 },
+          { title: t('training.code'), dataIndex: 'classCode', width: 140 },
           {
-            title: '培训班名称',
+            title: t('training.name'),
             dataIndex: 'title',
             render: (text: string, row) => (
               <a onClick={() => navigate(`/training/${row.id}`)}>{text}</a>
             ),
           },
           {
-            title: '形式',
+            title: t('training.mode'),
             dataIndex: 'mode',
             width: 90,
             render: (mode: string) => {
-              const tag = MODE_TAG[mode] ?? { color: 'default', label: mode };
+              const tag = tagOf(TRAINING_MODE_TAG, mode, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
           {
-            title: '起止日期',
+            title: t('training.period'),
             dataIndex: 'startDate',
             width: 200,
             render: (_: string, row) => `${row.startDate} ~ ${row.endDate}`,
           },
-          { title: '场次', dataIndex: 'sessionCount', width: 70 },
+          { title: t('training.sessionCount'), dataIndex: 'sessionCount', width: 70 },
           {
-            title: '已分配',
+            title: t('training.assigned'),
             dataIndex: 'assignedCount',
             width: 90,
             render: (count: number, row) =>
               row.capacity ? `${count ?? 0}/${row.capacity}` : (count ?? 0),
           },
           {
-            title: '状态',
+            title: t('common.status'),
             dataIndex: 'status',
             width: 100,
             render: (status: string) => {
-              const tag = STATUS_TAG[status] ?? { color: 'default', label: status };
+              const tag = tagOf(STATUS_TAG, status, t);
               return <Tag color={tag.color}>{tag.label}</Tag>;
             },
           },
           {
-            title: '操作',
+            title: t('common.actions'),
             width: 240,
             render: (_, row) => (
               <Space size="small">
                 <Button size="small" type="link" onClick={() => navigate(`/training/${row.id}`)}>
-                  详情
+                  {t('common.detail')}
                 </Button>
                 {canStatus && row.status === 'DRAFT' && (
                   <Popconfirm
-                    title="确认发布？发布前需至少 1 个场次"
+                    title={t('training.publishConfirm')}
                     onConfirm={() => void onStatus(row, 'PUBLISH')}
                   >
                     <Button size="small" type="link">
-                      发布
+                      {t('training.publish')}
                     </Button>
                   </Popconfirm>
                 )}
                 {canStatus && row.status === 'PUBLISHED' && (
                   <Popconfirm
-                    title="确认结课？结课后为终态，不可再分配与签到"
+                    title={t('training.closeConfirm')}
                     onConfirm={() => void onStatus(row, 'CLOSE')}
                   >
                     <Button size="small" type="link">
-                      结课
+                      {t('training.close')}
                     </Button>
                   </Popconfirm>
                 )}
                 {canDelete && row.status === 'DRAFT' && (
-                  <Popconfirm title="确认删除培训班及其场次？" onConfirm={() => void onDelete(row)}>
+                  <Popconfirm title={t('training.deleteConfirm')} onConfirm={() => void onDelete(row)}>
                     <Button size="small" type="link" danger>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Popconfirm>
                 )}
@@ -271,7 +265,7 @@ export default function TrainingClassListPage() {
       />
 
       <Modal
-        title="新建培训班"
+        title={t('training.create')}
         open={createOpen}
         confirmLoading={creating}
         onCancel={() => setCreateOpen(false)}
@@ -280,44 +274,43 @@ export default function TrainingClassListPage() {
         <Form form={form} layout="vertical" onFinish={onCreate} initialValues={{ mode: 'OFFLINE' }}>
           <Form.Item
             name="classCode"
-            label="培训班编码"
-            rules={[{ required: true, message: '请输入培训班编码' }]}
+            label={t('training.codeLabel')}
+            rules={[{ required: true, message: t('training.codeRequired') }]}
           >
-            <Input placeholder="如 TR-2026-001（自动大写归一）" />
+            <Input placeholder={t('training.codePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="title"
-            label="培训班名称"
-            rules={[{ required: true, message: '请输入培训班名称' }]}
+            label={t('training.name')}
+            rules={[{ required: true, message: t('training.nameRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="mode" label="形式">
+          <Form.Item name="mode" label={t('training.mode')}>
             <Select
-              options={[
-                { value: 'OFFLINE', label: '面授' },
-                { value: 'ONLINE', label: '线上' },
-                { value: 'BLENDED', label: '混合' },
-              ]}
+              options={Object.entries(TRAINING_MODE_TAG).map(([value, item]) => ({
+                value,
+                label: t(item.labelKey),
+              }))}
             />
           </Form.Item>
-          <Form.Item name="lecturer" label="主讲讲师">
+          <Form.Item name="lecturer" label={t('training.lecturer')}>
             <Input />
           </Form.Item>
           <Form.Item
             name="period"
-            label="起止日期"
-            rules={[{ required: true, message: '请选择起止日期' }]}
+            label={t('training.period')}
+            rules={[{ required: true, message: t('training.periodRequired') }]}
           >
             <DatePicker.RangePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="location" label="培训地点">
+          <Form.Item name="location" label={t('training.location')}>
             <Input />
           </Form.Item>
-          <Form.Item name="capacity" label="计划人数（留空为不限）">
+          <Form.Item name="capacity" label={t('training.capacity')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={500} />
           </Form.Item>
         </Form>
