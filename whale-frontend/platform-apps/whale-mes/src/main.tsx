@@ -2,11 +2,17 @@ import React from 'react';
 import { ErrorBoundary } from '@bluewhale/whale-ui';
 import ReactDOM from 'react-dom/client';
 import { ThemeProvider } from '@bluewhale/whale-common-theme';
+import { bindDocumentTitle } from '@bluewhale/whale-common-i18n';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import App from './App';
 import { configureAuthToken } from './api/client';
+import { I18nProvider, AntdLocaleProvider } from './i18n';
+import { tt } from './i18n/t';
 import './index.css';
+
+// 独立运行时标签标题跟随语言；基座内由基座管理，共享包自带守卫不会误改基座标题。
+bindDocumentTitle(() => tt('shell.appTitle'));
 
 // 前端日志与审计接入：console 开发者日志 + 全局事件审计（REQ-SEC-006 通道③④）
 initAuditLogging();
@@ -21,9 +27,13 @@ function render(props?: { container?: HTMLElement }) {
   root.render(
     <React.StrictMode>
       <ThemeProvider>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
+        <I18nProvider>
+          <AntdLocaleProvider>
+            <ErrorBoundary>
+              <App />
+            </ErrorBoundary>
+          </AntdLocaleProvider>
+        </I18nProvider>
       </ThemeProvider>
     </React.StrictMode>,
   );

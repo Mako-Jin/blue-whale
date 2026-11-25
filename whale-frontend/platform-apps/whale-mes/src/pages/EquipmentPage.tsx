@@ -65,17 +65,20 @@ import {
   type MesSparePartStock,
 } from '../api/mes';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import type { MessageKey } from '../i18n/messages';
 
 /** 设备页签 */
 export type EquipmentTab = 'ledger' | 'status' | 'maintenance' | 'repair' | 'spare' | 'oee';
 
-/** 设备状态文案 */
-const EQUIPMENT_STATUS_LABEL: Record<string, string> = {
-  RUNNING: '运行',
-  IDLE: '待机',
-  FAULT: '故障',
-  MAINTENANCE: '保养中',
-  OFFLINE: '离线',
+/** 设备状态文案：只存词条键，渲染期现翻 */
+const EQUIPMENT_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  RUNNING: 'eq.status.RUNNING',
+  IDLE: 'eq.status.IDLE',
+  FAULT: 'eq.status.FAULT',
+  MAINTENANCE: 'eq.status.MAINTENANCE',
+  OFFLINE: 'eq.status.OFFLINE',
 };
 
 /** 设备状态颜色 */
@@ -87,20 +90,14 @@ const EQUIPMENT_STATUS_COLOR: Record<string, string> = {
   OFFLINE: 'default',
 };
 
-/** 设备状态筛选项 */
-const EQUIPMENT_STATUS_FILTER = Object.entries(EQUIPMENT_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
-
-/** 保养工单状态文案 */
-const MAINTENANCE_STATUS_LABEL: Record<string, string> = {
-  PLANNED: '已计划',
-  DUE: '到期',
-  OVERDUE: '逾期',
-  IN_PROGRESS: '执行中',
-  COMPLETED: '已完工',
-  ACCEPTED: '已验收',
+/** 保养工单状态文案：只存词条键 */
+const MAINTENANCE_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  PLANNED: 'eq.mtStatus.PLANNED',
+  DUE: 'eq.mtStatus.DUE',
+  OVERDUE: 'eq.mtStatus.OVERDUE',
+  IN_PROGRESS: 'eq.mtStatus.IN_PROGRESS',
+  COMPLETED: 'eq.mtStatus.COMPLETED',
+  ACCEPTED: 'eq.mtStatus.ACCEPTED',
 };
 
 /** 保养工单状态颜色 */
@@ -113,13 +110,13 @@ const MAINTENANCE_STATUS_COLOR: Record<string, string> = {
   ACCEPTED: 'green',
 };
 
-/** 维修工单状态文案 */
-const REPAIR_STATUS_LABEL: Record<string, string> = {
-  REPORTED: '已报修',
-  ASSIGNED: '已派工',
-  REPAIRING: '维修中',
-  VERIFIED: '已验证',
-  CLOSED: '已关闭',
+/** 维修工单状态文案：只存词条键 */
+const REPAIR_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  REPORTED: 'eq.rpStatus.REPORTED',
+  ASSIGNED: 'eq.rpStatus.ASSIGNED',
+  REPAIRING: 'eq.rpStatus.REPAIRING',
+  VERIFIED: 'eq.rpStatus.VERIFIED',
+  CLOSED: 'eq.rpStatus.CLOSED',
 };
 
 /** 维修工单状态颜色 */
@@ -131,11 +128,11 @@ const REPAIR_STATUS_COLOR: Record<string, string> = {
   CLOSED: 'green',
 };
 
-/** 保养类型文案 */
-const MAINTENANCE_TYPE_LABEL: Record<string, string> = {
-  ROUTINE: '例行保养',
-  PREVENTIVE: '预防性保养',
-  CALIBRATION: '校准',
+/** 保养类型文案：只存词条键 */
+const MAINTENANCE_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  ROUTINE: 'eq.mtType.ROUTINE',
+  PREVENTIVE: 'eq.mtType.PREVENTIVE',
+  CALIBRATION: 'eq.mtType.CALIBRATION',
 };
 
 /** 时间展示：ISO 转 `YYYY-MM-DD HH:mm` */
@@ -159,6 +156,11 @@ function equipmentOptions(equipment: MesEquipment[]) {
 
 /** 台账号筛选与编辑 */
 function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
+  const { t } = useI18n();
+  // 状态筛选项在渲染期构造，避免语言冻在首屏
+  const equipmentStatusOptions = Object.entries(EQUIPMENT_STATUS_LABEL_KEYS).map(
+    ([value, labelKey]) => ({ value, label: t(labelKey) }),
+  );
   const [rows, setRows] = useState<MesEquipment[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -206,7 +208,7 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
   const submitForm = async () => {
     const values = await form.validateFields();
     await saveMesEquipment({ ...values, id: editing?.id });
-    message.success('设备已保存');
+    message.success(t('eq.saved'));
     setFormOpen(false);
     await Promise.all([load(), onChanged()]);
   };
@@ -217,7 +219,13 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
     }
     const values = await statusForm.validateFields();
     await changeMesEquipmentStatus(statusTarget.id, values);
-    message.success(`设备已切换为${EQUIPMENT_STATUS_LABEL[values.toStatus] ?? values.toStatus}`);
+    message.success(
+      t('eq.statusChanged', {
+        status: EQUIPMENT_STATUS_LABEL_KEYS[values.toStatus]
+          ? t(EQUIPMENT_STATUS_LABEL_KEYS[values.toStatus])
+          : values.toStatus,
+      }),
+    );
     setStatusTarget(null);
     statusForm.resetFields();
     await Promise.all([load(), onChanged()]);
@@ -226,49 +234,56 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
   const checkGate = async (record: MesEquipment) => {
     const gate = await fetchMesEquipmentGate(record.equipmentCode);
     if (gate.passed) {
-      message.success(`门禁通过：${record.equipmentCode} 可开工`);
+      message.success(t('eq.gatePassed', { code: record.equipmentCode }));
     } else {
-      message.warning(`门禁阻断：${gate.message ?? record.equipmentCode}`);
+      message.warning(t('eq.gateBlocked', { reason: gate.message ?? record.equipmentCode }));
     }
   };
 
   const columns: TableProps<MesEquipment>['columns'] = [
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
-    { title: '设备名称', dataIndex: 'equipmentName', key: 'equipmentName', width: 160 },
-    { title: '类型', dataIndex: 'equipmentType', key: 'equipmentType', width: 110 },
-    { title: '产线', dataIndex: 'lineCode', key: 'lineCode', width: 110 },
-    { title: '型号', dataIndex: 'modelNo', key: 'modelNo', width: 120 },
+    { title: t('eq.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('eq.equipmentName'), dataIndex: 'equipmentName', key: 'equipmentName', width: 160 },
+    { title: t('common.type'), dataIndex: 'equipmentType', key: 'equipmentType', width: 110 },
+    { title: t('common.line'), dataIndex: 'lineCode', key: 'lineCode', width: 110 },
+    { title: t('eq.model'), dataIndex: 'modelNo', key: 'modelNo', width: 120 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={EQUIPMENT_STATUS_COLOR[value]}>{EQUIPMENT_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={EQUIPMENT_STATUS_COLOR[value]}>
+          {EQUIPMENT_STATUS_LABEL_KEYS[value] ? t(EQUIPMENT_STATUS_LABEL_KEYS[value]) : value}
+        </Tag>
       ),
     },
     {
-      title: '启用',
+      title: t('eq.enabledField'),
       dataIndex: 'enabled',
       key: 'enabled',
       width: 80,
-      render: (value: number) => (value === 1 ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>),
+      render: (value: number) =>
+        value === 1 ? (
+          <Tag color="green">{t('mdata.enabled')}</Tag>
+        ) : (
+          <Tag>{t('mdata.disabled')}</Tag>
+        ),
     },
     {
-      title: '保养周期',
+      title: t('eq.maintenanceCycle'),
       dataIndex: 'maintenanceCycleDays',
       key: 'maintenanceCycleDays',
       width: 100,
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 220,
       render: (_, record) => (
         <Space size="small">
           {canManage && (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {canChangeStatus && (
@@ -280,11 +295,11 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
                 statusForm.setFieldsValue({ toStatus: record.status });
               }}
             >
-              状态
+              {t('eq.statusButton')}
             </Button>
           )}
           <Button type="link" size="small" onClick={() => void checkGate(record)}>
-            门禁
+            {t('eq.gate')}
           </Button>
         </Space>
       ),
@@ -296,23 +311,23 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
       <Space wrap>
         <Input
           allowClear
-          placeholder="设备编码"
+          placeholder={t('eq.equipmentCode')}
           style={{ width: 180 }}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 150 }}
           value={status}
-          options={EQUIPMENT_STATUS_FILTER}
+          options={equipmentStatusOptions}
           onChange={(value) => setStatus(value as MesEquipmentStatus | undefined)}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新增设备
+            {t('eq.create')}
           </Button>
         )}
       </Space>
@@ -326,7 +341,7 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
       />
 
       <Modal
-        title={editing ? '编辑设备' : '新增设备'}
+        title={editing ? t('eq.edit') : t('eq.create')}
         open={formOpen}
         onCancel={() => setFormOpen(false)}
         onOk={() => void submitForm()}
@@ -338,8 +353,8 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
             <Col span={12}>
               <Form.Item
                 name="equipmentCode"
-                label="设备编码"
-                rules={[{ required: true, message: '请输入设备编码' }]}
+                label={t('eq.equipmentCode')}
+                rules={[{ required: true, message: t('eq.codeRequired') }]}
               >
                 <Input />
               </Form.Item>
@@ -347,64 +362,64 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
             <Col span={12}>
               <Form.Item
                 name="equipmentName"
-                label="设备名称"
-                rules={[{ required: true, message: '请输入设备名称' }]}
+                label={t('eq.equipmentName')}
+                rules={[{ required: true, message: t('eq.nameRequired') }]}
               >
                 <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="equipmentType" label="设备类型">
-                <Input placeholder="如 CNC / PRESS" />
+              <Form.Item name="equipmentType" label={t('eq.typeField')}>
+                <Input placeholder={t('eq.typePlaceholder')} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="lineCode" label="产线编码">
+              <Form.Item name="lineCode" label={t('eq.lineCode')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="stationCode" label="工位编码">
+              <Form.Item name="stationCode" label={t('eq.stationCode')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="workCenterCode" label="工作中心">
+              <Form.Item name="workCenterCode" label={t('eq.workCenter')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="modelNo" label="型号">
+              <Form.Item name="modelNo" label={t('eq.model')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="manufacturer" label="制造商">
+              <Form.Item name="manufacturer" label={t('eq.manufacturer')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="maintenanceCycleDays" label="保养周期（天）">
+              <Form.Item name="maintenanceCycleDays" label={t('eq.cycleDays')}>
                 <InputNumber min={1} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="enabled" label="是否启用" initialValue={1}>
+              <Form.Item name="enabled" label={t('eq.enabledField')} initialValue={1}>
                 <Select
                   options={[
-                    { value: 1, label: '启用' },
-                    { value: 0, label: '停用' },
+                    { value: 1, label: t('mdata.enabled') },
+                    { value: 0, label: t('mdata.disabled') },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="statusBaseline" label="状态基线">
+              <Form.Item name="statusBaseline" label={t('eq.statusBaseline')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="remark" label="备注">
+              <Form.Item name="remark" label={t('common.remark')}>
                 <Input.TextArea rows={2} />
               </Form.Item>
             </Col>
@@ -413,7 +428,7 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
       </Modal>
 
       <Modal
-        title={`设备状态变更：${statusTarget?.equipmentCode ?? ''}`}
+        title={t('eq.statusModalTitle', { code: statusTarget?.equipmentCode ?? '' })}
         open={statusTarget !== null}
         onCancel={() => {
           setStatusTarget(null);
@@ -425,18 +440,18 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
         <Form form={statusForm} layout="vertical">
           <Form.Item
             name="toStatus"
-            label="目标状态"
-            rules={[{ required: true, message: '请选择目标状态' }]}
+            label={t('eq.toStatus')}
+            rules={[{ required: true, message: t('eq.toStatusRequired') }]}
           >
-            <Select options={EQUIPMENT_STATUS_FILTER} />
+            <Select options={equipmentStatusOptions} />
           </Form.Item>
-          <Form.Item name="operator" label="操作人">
+          <Form.Item name="operator" label={t('eq.operator')}>
             <Input />
           </Form.Item>
-          <Form.Item name="reasonName" label="原因">
+          <Form.Item name="reasonName" label={t('eq.reason')}>
             <Input />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
@@ -447,6 +462,7 @@ function LedgerPanel({ onChanged }: { onChanged: () => Promise<void> }) {
 
 /** 状态事件与停机记录 */
 function StatusPanel({ equipment }: { equipment: MesEquipment[] }) {
+  const { t } = useI18n();
   const [events, setEvents] = useState<MesEquipmentStatusEvent[]>([]);
   const [downtimes, setDowntimes] = useState<MesEquipmentDowntime[]>([]);
   const [equipmentId, setEquipmentId] = useState<string | undefined>(undefined);
@@ -471,56 +487,62 @@ function StatusPanel({ equipment }: { equipment: MesEquipment[] }) {
   }, [load]);
 
   const eventColumns: TableProps<MesEquipmentStatusEvent>['columns'] = [
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
-    { title: '变更前', dataIndex: 'fromStatus', key: 'fromStatus', width: 100 },
+    { title: t('eq.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('eq.changeFrom'), dataIndex: 'fromStatus', key: 'fromStatus', width: 100 },
     {
-      title: '变更后',
+      title: t('eq.changeTo'),
       dataIndex: 'toStatus',
       key: 'toStatus',
       width: 100,
       render: (value: string) => (
-        <Tag color={EQUIPMENT_STATUS_COLOR[value]}>{EQUIPMENT_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={EQUIPMENT_STATUS_COLOR[value]}>
+          {EQUIPMENT_STATUS_LABEL_KEYS[value] ? t(EQUIPMENT_STATUS_LABEL_KEYS[value]) : value}
+        </Tag>
       ),
     },
-    { title: '事件类型', dataIndex: 'eventType', key: 'eventType', width: 130 },
+    { title: t('eq.eventType'), dataIndex: 'eventType', key: 'eventType', width: 130 },
     {
-      title: '发生时间',
+      title: t('eq.occurredAt'),
       dataIndex: 'occurredAt',
       key: 'occurredAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
-    { title: '操作人', dataIndex: 'operator', key: 'operator', width: 110 },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('eq.operator'), dataIndex: 'operator', key: 'operator', width: 110 },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
   ];
 
   const downtimeColumns: TableProps<MesEquipmentDowntime>['columns'] = [
-    { title: '停机单号', dataIndex: 'downtimeNo', key: 'downtimeNo', width: 170 },
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
-    { title: '原因', dataIndex: 'reasonName', key: 'reasonName', width: 140 },
+    { title: t('eq.downtimeNo'), dataIndex: 'downtimeNo', key: 'downtimeNo', width: 170 },
+    { title: t('eq.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('eq.reason'), dataIndex: 'reasonName', key: 'reasonName', width: 140 },
     {
-      title: '计划停机',
+      title: t('eq.plannedFlag'),
       dataIndex: 'plannedFlag',
       key: 'plannedFlag',
       width: 100,
       render: (value: number) =>
-        value === 1 ? <Tag color="blue">计划</Tag> : <Tag color="red">非计划</Tag>,
+        value === 1 ? (
+          <Tag color="blue">{t('eq.planned')}</Tag>
+        ) : (
+          <Tag color="red">{t('eq.unplanned')}</Tag>
+        ),
     },
     {
-      title: '开始时间',
+      title: t('eq.startAt'),
       dataIndex: 'startAt',
       key: 'startAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
     {
-      title: '结束时间',
+      title: t('eq.endAt'),
       dataIndex: 'endAt',
       key: 'endAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
-    { title: '时长(分)', dataIndex: 'durationMinutes', key: 'durationMinutes', width: 100 },
+    { title: t('eq.durationMinutes'), dataIndex: 'durationMinutes', key: 'durationMinutes', width: 100 },
   ];
 
   return (
@@ -530,15 +552,15 @@ function StatusPanel({ equipment }: { equipment: MesEquipment[] }) {
           allowClear
           showSearch
           optionFilterProp="label"
-          placeholder="设备"
+          placeholder={t('common.equipment')}
           style={{ width: 240 }}
           value={equipmentId}
           options={equipmentOptions(equipment)}
           onChange={(value) => setEquipmentId(value)}
         />
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
-      <Card title="状态事件（只追加）" size="small" loading={loading}>
+      <Card title={t('eq.statusEventsCard')} size="small" loading={loading}>
         <Table<MesEquipmentStatusEvent>
           rowKey="id"
           size="small"
@@ -547,7 +569,7 @@ function StatusPanel({ equipment }: { equipment: MesEquipment[] }) {
           pagination={{ pageSize: 5, showSizeChanger: true }}
         />
       </Card>
-      <Card title="停机记录" size="small" loading={loading}>
+      <Card title={t('eq.downtimeCard')} size="small" loading={loading}>
         <Table<MesEquipmentDowntime>
           rowKey="downtimeNo"
           size="small"
@@ -562,6 +584,10 @@ function StatusPanel({ equipment }: { equipment: MesEquipment[] }) {
 
 /** 保养计划与工单 */
 function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
+  const { t } = useI18n();
+  const maintenanceTypeOptions = Object.entries(MAINTENANCE_TYPE_LABEL_KEYS).map(
+    ([value, labelKey]) => ({ value, label: t(labelKey) }),
+  );
   const [plans, setPlans] = useState<MesMaintenancePlan[]>([]);
   const [orders, setOrders] = useState<MesMaintenanceOrder[]>([]);
   const [loading, setLoading] = useState(false);
@@ -600,7 +626,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
   const submitPlan = async () => {
     const values = await planForm.validateFields();
     await saveMesMaintenancePlan(values);
-    message.success('保养计划已保存');
+    message.success(t('eq.planSaved'));
     setPlanOpen(false);
     planForm.resetFields();
     await load();
@@ -614,7 +640,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
       assignee: values.assignee,
       remark: values.remark,
     });
-    message.success('保养工单已生成');
+    message.success(t('eq.orderCreated'));
     setOrderOpen(false);
     orderForm.resetFields();
     await load();
@@ -622,7 +648,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
 
   const startOrder = async (record: MesMaintenanceOrder) => {
     await startMesMaintenanceOrder(record.id, record.assignee);
-    message.success('保养已开始');
+    message.success(t('eq.mtStarted'));
     await load();
   };
 
@@ -632,7 +658,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
       .split(';')
       .map((item) => item.trim())
       .filter((item) => item !== '')
-      .map((item) => `${item}=正常`);
+      .map((item) => `${item}=${t('eq.normal')}`);
     completeForm.setFieldsValue({ completedBy: record.assignee, checklistText: items.join('\n') });
   };
 
@@ -649,7 +675,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
         .filter((line) => line !== ''),
       remark: values.remark,
     });
-    message.success('保养已完工');
+    message.success(t('eq.mtCompleted'));
     setCompleting(null);
     await load();
   };
@@ -660,68 +686,69 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
     }
     const values = await acceptForm.validateFields();
     await acceptMesMaintenanceOrder(accepting.id, values);
-    message.success('保养已验收');
+    message.success(t('eq.mtAccepted'));
     setAccepting(null);
     await load();
   };
 
   const planColumns: TableProps<MesMaintenancePlan>['columns'] = [
-    { title: '计划编号', dataIndex: 'planNo', key: 'planNo', width: 170 },
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('eq.planNo'), dataIndex: 'planNo', key: 'planNo', width: 170 },
+    { title: t('eq.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'maintenanceType',
       key: 'maintenanceType',
       width: 120,
-      render: (value: string) => MAINTENANCE_TYPE_LABEL[value] ?? value,
+      render: (value: string) =>
+        MAINTENANCE_TYPE_LABEL_KEYS[value] ? t(MAINTENANCE_TYPE_LABEL_KEYS[value]) : value,
     },
-    { title: '周期(天)', dataIndex: 'cycleDays', key: 'cycleDays', width: 90 },
-    { title: '保养项', dataIndex: 'checklist', key: 'checklist' },
+    { title: t('eq.cycleShort'), dataIndex: 'cycleDays', key: 'cycleDays', width: 90 },
+    { title: t('eq.checklist'), dataIndex: 'checklist', key: 'checklist' },
     {
-      title: '下次到期',
+      title: t('eq.nextDue'),
       dataIndex: 'nextDueAt',
       key: 'nextDueAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : value}
+          {value === 'ENABLED' ? t('mdata.enabled') : value}
         </Tag>
       ),
     },
   ];
 
   const orderColumns: TableProps<MesMaintenanceOrder>['columns'] = [
-    { title: '工单编号', dataIndex: 'orderNo', key: 'orderNo', width: 170 },
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('eq.orderNo'), dataIndex: 'orderNo', key: 'orderNo', width: 170 },
+    { title: t('eq.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
     {
-      title: '到期时间',
+      title: t('eq.dueAt'),
       dataIndex: 'dueAt',
       key: 'dueAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={MAINTENANCE_STATUS_COLOR[value]}>
-          {MAINTENANCE_STATUS_LABEL[value] ?? value}
+          {MAINTENANCE_STATUS_LABEL_KEYS[value] ? t(MAINTENANCE_STATUS_LABEL_KEYS[value]) : value}
         </Tag>
       ),
     },
-    { title: '执行人', dataIndex: 'assignee', key: 'assignee', width: 100 },
-    { title: '保养结论', dataIndex: 'checklistResult', key: 'checklistResult' },
+    { title: t('eq.assignee'), dataIndex: 'assignee', key: 'assignee', width: 100 },
+    { title: t('eq.checklistResult'), dataIndex: 'checklistResult', key: 'checklistResult' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 180,
       render: (_, record) => {
@@ -731,14 +758,14 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
         if (['PLANNED', 'DUE', 'OVERDUE'].includes(record.status)) {
           return (
             <Button type="link" size="small" onClick={() => void startOrder(record)}>
-              开始
+              {t('eq.start')}
             </Button>
           );
         }
         if (record.status === 'IN_PROGRESS') {
           return (
             <Button type="link" size="small" onClick={() => openComplete(record)}>
-              完工
+              {t('eq.complete')}
             </Button>
           );
         }
@@ -751,11 +778,11 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
                 setAccepting(record);
                 acceptForm.setFieldsValue({
                   acceptedBy: record.completedBy,
-                  conclusion: '保养合格',
+                  conclusion: t('eq.acceptedPassed'),
                 });
               }}
             >
-              验收
+              {t('eq.accept')}
             </Button>
           );
         }
@@ -767,7 +794,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         {canManage && (
           <>
             <Button
@@ -777,7 +804,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
                 setPlanOpen(true);
               }}
             >
-              新增保养计划
+              {t('eq.newPlan')}
             </Button>
             <Button
               onClick={() => {
@@ -785,12 +812,12 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
                 setOrderOpen(true);
               }}
             >
-              生成保养工单
+              {t('eq.newOrder')}
             </Button>
           </>
         )}
       </Space>
-      <Card title="保养计划" size="small" loading={loading}>
+      <Card title={t('eq.planCard')} size="small" loading={loading}>
         <Table<MesMaintenancePlan>
           rowKey="id"
           size="small"
@@ -799,7 +826,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
           pagination={{ pageSize: 5, showSizeChanger: true }}
         />
       </Card>
-      <Card title="保养工单" size="small" loading={loading}>
+      <Card title={t('eq.orderCard')} size="small" loading={loading}>
         <Table<MesMaintenanceOrder>
           rowKey="id"
           size="small"
@@ -810,7 +837,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
       </Card>
 
       <Modal
-        title="新增保养计划"
+        title={t('eq.newPlan')}
         open={planOpen}
         onCancel={() => setPlanOpen(false)}
         onOk={() => void submitPlan()}
@@ -823,49 +850,44 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
         >
           <Form.Item
             name="equipmentId"
-            label="设备"
-            rules={[{ required: true, message: '请选择设备' }]}
+            label={t('common.equipment')}
+            rules={[{ required: true, message: t('eq.equipmentRequired') }]}
           >
             <Select showSearch optionFilterProp="label" options={equipmentOptions(equipment)} />
           </Form.Item>
-          <Form.Item name="maintenanceType" label="保养类型">
-            <Select
-              options={Object.entries(MAINTENANCE_TYPE_LABEL).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
+          <Form.Item name="maintenanceType" label={t('eq.mtTypeField')}>
+            <Select options={maintenanceTypeOptions} />
           </Form.Item>
           <Form.Item
             name="cycleDays"
-            label="周期（天）"
-            rules={[{ required: true, message: '请输入周期' }]}
+            label={t('eq.cycleDays')}
+            rules={[{ required: true, message: t('eq.cycleRequired') }]}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="checklist"
-            label="保养项（分号分隔）"
-            rules={[{ required: true, message: '请输入保养项' }]}
+            label={t('eq.checklistField')}
+            rules={[{ required: true, message: t('eq.checklistRequired') }]}
           >
-            <Input.TextArea rows={2} placeholder="润滑;紧固;清洁" />
+            <Input.TextArea rows={2} placeholder={t('eq.checklistPlaceholder')} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ENABLED', label: t('mdata.enabled') },
+                { value: 'DISABLED', label: t('mdata.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="生成保养工单"
+        title={t('eq.newOrder')}
         open={orderOpen}
         onCancel={() => setOrderOpen(false)}
         onOk={() => void submitOrder()}
@@ -874,8 +896,8 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
         <Form form={orderForm} layout="vertical">
           <Form.Item
             name="planId"
-            label="保养计划"
-            rules={[{ required: true, message: '请选择保养计划' }]}
+            label={t('eq.planCard')}
+            rules={[{ required: true, message: t('eq.planRequired') }]}
           >
             <Select
               showSearch
@@ -886,20 +908,20 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
               }))}
             />
           </Form.Item>
-          <Form.Item name="dueAt" label="到期时间">
+          <Form.Item name="dueAt" label={t('eq.dueAt')}>
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="assignee" label="执行人">
+          <Form.Item name="assignee" label={t('eq.assignee')}>
             <Input />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`保养完工：${completing?.orderNo ?? ''}`}
+        title={t('eq.completeTitle', { no: completing?.orderNo ?? '' })}
         open={completing !== null}
         onCancel={() => setCompleting(null)}
         onOk={() => void submitComplete()}
@@ -908,26 +930,26 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
         <Form form={completeForm} layout="vertical">
           <Form.Item
             name="completedBy"
-            label="完工人员"
-            rules={[{ required: true, message: '请输入完工人员' }]}
+            label={t('eq.completedBy')}
+            rules={[{ required: true, message: t('eq.completedByRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="checklistText"
-            label="保养项结论（每行 项名=结论）"
-            rules={[{ required: true, message: '请填写保养项结论' }]}
+            label={t('eq.checklistTextField')}
+            rules={[{ required: true, message: t('eq.checklistTextRequired') }]}
           >
             <Input.TextArea rows={6} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`保养验收：${accepting?.orderNo ?? ''}`}
+        title={t('eq.acceptTitle', { no: accepting?.orderNo ?? '' })}
         open={accepting !== null}
         onCancel={() => setAccepting(null)}
         onOk={() => void submitAccept()}
@@ -936,15 +958,15 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
         <Form form={acceptForm} layout="vertical">
           <Form.Item
             name="acceptedBy"
-            label="验收人"
-            rules={[{ required: true, message: '请输入验收人' }]}
+            label={t('eq.acceptedBy')}
+            rules={[{ required: true, message: t('eq.acceptedByRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="conclusion"
-            label="验收结论"
-            rules={[{ required: true, message: '请输入验收结论' }]}
+            label={t('eq.conclusion')}
+            rules={[{ required: true, message: t('eq.conclusionRequired') }]}
           >
             <Input.TextArea rows={2} />
           </Form.Item>
@@ -956,6 +978,7 @@ function MaintenancePanel({ equipment }: { equipment: MesEquipment[] }) {
 
 /** 维修工单 */
 function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MesRepairOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
@@ -983,7 +1006,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
   const submitCreate = async () => {
     const values = await createForm.validateFields();
     await createMesRepair(values);
-    message.success('维修工单已创建');
+    message.success(t('eq.repairCreated'));
     setCreateOpen(false);
     createForm.resetFields();
     await load();
@@ -1003,43 +1026,46 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
     } else {
       await closeMesRepair(action.order.id, values);
     }
-    message.success('维修工单已更新');
+    message.success(t('eq.repairUpdated'));
     setAction(null);
     actionForm.resetFields();
     await load();
   };
 
-  const actionLabel: Record<string, string> = {
-    assign: '维修派工',
-    start: '开始维修',
-    verify: '维修验证',
-    close: '关闭维修',
+  // 动作标题：只存词条键，渲染期现翻
+  const actionLabelKeys: Record<string, MessageKey> = {
+    assign: 'eq.repairAssign',
+    start: 'eq.repairStart',
+    verify: 'eq.repairVerify',
+    close: 'eq.repairClose',
   };
 
   const columns: TableProps<MesRepairOrder>['columns'] = [
-    { title: '维修单号', dataIndex: 'repairNo', key: 'repairNo', width: 160 },
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
-    { title: '故障描述', dataIndex: 'faultDesc', key: 'faultDesc' },
-    { title: '严重度', dataIndex: 'severity', key: 'severity', width: 90 },
+    { title: t('eq.repairNo'), dataIndex: 'repairNo', key: 'repairNo', width: 160 },
+    { title: t('eq.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('eq.faultDesc'), dataIndex: 'faultDesc', key: 'faultDesc' },
+    { title: t('eq.severityField'), dataIndex: 'severity', key: 'severity', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={REPAIR_STATUS_COLOR[value]}>{REPAIR_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={REPAIR_STATUS_COLOR[value]}>
+          {REPAIR_STATUS_LABEL_KEYS[value] ? t(REPAIR_STATUS_LABEL_KEYS[value]) : value}
+        </Tag>
       ),
     },
-    { title: '维修人', dataIndex: 'assignee', key: 'assignee', width: 100 },
+    { title: t('eq.repairPerson'), dataIndex: 'assignee', key: 'assignee', width: 100 },
     {
-      title: '报修时间',
+      title: t('eq.reportedAt'),
       dataIndex: 'reportedAt',
       key: 'reportedAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 180,
       render: (_, record) => {
@@ -1056,7 +1082,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
                 actionForm.setFieldsValue({ assignee: record.assignee });
               }}
             >
-              派工
+              {t('eq.assign')}
             </Button>
           );
         }
@@ -1070,7 +1096,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
                 actionForm.resetFields();
               }}
             >
-              开始
+              {t('eq.start')}
             </Button>
           );
         }
@@ -1084,20 +1110,20 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
                 actionForm.setFieldsValue({ verifiedBy: record.assignee });
               }}
             >
-              验证
+              {t('eq.verify')}
             </Button>
           );
         }
         if (record.status === 'VERIFIED') {
           return (
             <Popconfirm
-              title="确认关闭该维修工单？"
-              okText="关闭"
-              cancelText="取消"
+              title={t('eq.confirmClose')}
+              okText={t('eq.close')}
+              cancelText={t('common.cancel')}
               onConfirm={() => void closeMesRepair(record.id, {}).then(() => load())}
             >
               <Button type="link" size="small">
-                关闭
+                {t('eq.close')}
               </Button>
             </Popconfirm>
           );
@@ -1110,7 +1136,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         {canRepair && (
           <Button
             type="primary"
@@ -1119,7 +1145,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
               setCreateOpen(true);
             }}
           >
-            新增报修
+            {t('eq.newRepair')}
           </Button>
         )}
       </Space>
@@ -1133,7 +1159,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
       />
 
       <Modal
-        title="新增报修"
+        title={t('eq.newRepair')}
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => void submitCreate()}
@@ -1142,38 +1168,42 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
         <Form form={createForm} layout="vertical" initialValues={{ severity: 'MAJOR' }}>
           <Form.Item
             name="equipmentId"
-            label="设备"
-            rules={[{ required: true, message: '请选择设备' }]}
+            label={t('common.equipment')}
+            rules={[{ required: true, message: t('eq.equipmentRequired') }]}
           >
             <Select showSearch optionFilterProp="label" options={equipmentOptions(equipment)} />
           </Form.Item>
           <Form.Item
             name="faultDesc"
-            label="故障描述"
-            rules={[{ required: true, message: '请输入故障描述' }]}
+            label={t('eq.faultDesc')}
+            rules={[{ required: true, message: t('eq.faultRequired') }]}
           >
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Form.Item name="severity" label="严重度">
+          <Form.Item name="severity" label={t('eq.severityField')}>
             <Select
               options={[
-                { value: 'MINOR', label: '轻微' },
-                { value: 'MAJOR', label: '一般' },
-                { value: 'CRITICAL', label: '严重' },
+                { value: 'MINOR', label: t('eq.severity.MINOR') },
+                { value: 'MAJOR', label: t('eq.severity.MAJOR') },
+                { value: 'CRITICAL', label: t('eq.severity.CRITICAL') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="reportedBy" label="报修人">
+          <Form.Item name="reportedBy" label={t('eq.reportedBy')}>
             <Input />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={action ? `${actionLabel[action.type]}：${action.order.repairNo}` : ''}
+        title={
+          action
+            ? `${t(actionLabelKeys[action.type])}：${action.order.repairNo}`
+            : ''
+        }
         open={action !== null}
         onCancel={() => setAction(null)}
         onOk={() => void submitAction()}
@@ -1183,35 +1213,35 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
           {action?.type === 'assign' && (
             <Form.Item
               name="assignee"
-              label="维修人"
-              rules={[{ required: true, message: '请输入维修人' }]}
+              label={t('eq.repairPerson')}
+              rules={[{ required: true, message: t('eq.repairPersonRequired') }]}
             >
               <Input />
             </Form.Item>
           )}
           {action?.type === 'verify' && (
             <>
-              <Form.Item name="repairDesc" label="维修说明">
+              <Form.Item name="repairDesc" label={t('eq.repairDesc')}>
                 <Input.TextArea rows={2} />
               </Form.Item>
               <Form.Item
                 name="verifiedBy"
-                label="验证人"
-                rules={[{ required: true, message: '请输入验证人' }]}
+                label={t('eq.verifiedBy')}
+                rules={[{ required: true, message: t('eq.verifiedByRequired') }]}
               >
                 <Input />
               </Form.Item>
               <Form.Item
                 name="verifyConclusion"
-                label="验证结论"
-                rules={[{ required: true, message: '请输入验证结论' }]}
+                label={t('eq.verifyConclusion')}
+                rules={[{ required: true, message: t('eq.verifyConclusionRequired') }]}
               >
                 <Input.TextArea rows={2} />
               </Form.Item>
             </>
           )}
           {action?.type === 'close' && (
-            <Form.Item name="remark" label="关闭备注">
+            <Form.Item name="remark" label={t('eq.closeRemark')}>
               <Input.TextArea rows={2} />
             </Form.Item>
           )}
@@ -1223,6 +1253,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
 
 /** 备件主档、库存、流水 */
 function SparePanel() {
+  const { t } = useI18n();
   const [parts, setParts] = useState<MesSparePart[]>([]);
   const [stocks, setStocks] = useState<MesSparePartStock[]>([]);
   const [movements, setMovements] = useState<MesSparePartMovement[]>([]);
@@ -1256,7 +1287,7 @@ function SparePanel() {
   const submitPart = async () => {
     const values = await partForm.validateFields();
     await saveMesSparePart(values);
-    message.success('备件已保存');
+    message.success(t('eq.partSaved'));
     setPartOpen(false);
     partForm.resetFields();
     await load();
@@ -1269,10 +1300,10 @@ function SparePanel() {
     const values = await stockForm.validateFields();
     if (stockOpen === 'in') {
       await stockInMesSparePart(values);
-      message.success('备件已入库');
+      message.success(t('eq.stockInOk'));
     } else {
       await stockOutMesSparePart(values);
-      message.success('备件已领用');
+      message.success(t('eq.stockOutOk'));
     }
     setStockOpen(null);
     stockForm.resetFields();
@@ -1280,19 +1311,19 @@ function SparePanel() {
   };
 
   const partColumns: TableProps<MesSparePart>['columns'] = [
-    { title: '备件编码', dataIndex: 'partCode', key: 'partCode', width: 140 },
-    { title: '名称', dataIndex: 'partName', key: 'partName', width: 160 },
-    { title: '规格', dataIndex: 'spec', key: 'spec' },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 80 },
-    { title: '安全库存', dataIndex: 'safetyStock', key: 'safetyStock', width: 110 },
+    { title: t('eq.partCode'), dataIndex: 'partCode', key: 'partCode', width: 140 },
+    { title: t('common.name'), dataIndex: 'partName', key: 'partName', width: 160 },
+    { title: t('eq.spec'), dataIndex: 'spec', key: 'spec' },
+    { title: t('eq.uom'), dataIndex: 'uom', key: 'uom', width: 80 },
+    { title: t('eq.safetyStock'), dataIndex: 'safetyStock', key: 'safetyStock', width: 110 },
   ];
 
   const stockColumns: TableProps<MesSparePartStock>['columns'] = [
-    { title: '备件编码', dataIndex: 'partCode', key: 'partCode', width: 140 },
-    { title: '仓库', dataIndex: 'warehouseCode', key: 'warehouseCode', width: 120 },
-    { title: '库存数量', dataIndex: 'quantity', key: 'quantity', width: 120 },
+    { title: t('eq.partCode'), dataIndex: 'partCode', key: 'partCode', width: 140 },
+    { title: t('eq.warehouse'), dataIndex: 'warehouseCode', key: 'warehouseCode', width: 120 },
+    { title: t('eq.stockQty'), dataIndex: 'quantity', key: 'quantity', width: 120 },
     {
-      title: '更新时间',
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       key: 'updateTime',
       width: 160,
@@ -1301,19 +1332,19 @@ function SparePanel() {
   ];
 
   const movementColumns: TableProps<MesSparePartMovement>['columns'] = [
-    { title: '流水号', dataIndex: 'movementNo', key: 'movementNo', width: 170 },
-    { title: '备件编码', dataIndex: 'partCode', key: 'partCode', width: 140 },
-    { title: '类型', dataIndex: 'movementType', key: 'movementType', width: 100 },
-    { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100 },
-    { title: '变动前', dataIndex: 'beforeQuantity', key: 'beforeQuantity', width: 100 },
-    { title: '变动后', dataIndex: 'afterQuantity', key: 'afterQuantity', width: 100 },
-    { title: '操作人', dataIndex: 'operator', key: 'operator', width: 100 },
+    { title: t('eq.movementNo'), dataIndex: 'movementNo', key: 'movementNo', width: 170 },
+    { title: t('eq.partCode'), dataIndex: 'partCode', key: 'partCode', width: 140 },
+    { title: t('common.type'), dataIndex: 'movementType', key: 'movementType', width: 100 },
+    { title: t('common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100 },
+    { title: t('eq.beforeQty'), dataIndex: 'beforeQuantity', key: 'beforeQuantity', width: 100 },
+    { title: t('eq.afterQty'), dataIndex: 'afterQuantity', key: 'afterQuantity', width: 100 },
+    { title: t('eq.operator'), dataIndex: 'operator', key: 'operator', width: 100 },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         {canManage && (
           <>
             <Button
@@ -1323,7 +1354,7 @@ function SparePanel() {
                 setPartOpen(true);
               }}
             >
-              新增备件
+              {t('eq.newPart')}
             </Button>
             <Button
               onClick={() => {
@@ -1332,7 +1363,7 @@ function SparePanel() {
                 setStockOpen('in');
               }}
             >
-              入库
+              {t('eq.inbound')}
             </Button>
             <Button
               onClick={() => {
@@ -1341,12 +1372,12 @@ function SparePanel() {
                 setStockOpen('out');
               }}
             >
-              领用
+              {t('eq.issue')}
             </Button>
           </>
         )}
       </Space>
-      <Card title="备件主档" size="small" loading={loading}>
+      <Card title={t('eq.partCard')} size="small" loading={loading}>
         <Table<MesSparePart>
           rowKey="id"
           size="small"
@@ -1355,7 +1386,7 @@ function SparePanel() {
           pagination={{ pageSize: 5, showSizeChanger: true }}
         />
       </Card>
-      <Card title="备件库存" size="small" loading={loading}>
+      <Card title={t('eq.stockCard')} size="small" loading={loading}>
         <Table<MesSparePartStock>
           rowKey="id"
           size="small"
@@ -1364,7 +1395,7 @@ function SparePanel() {
           pagination={{ pageSize: 5, showSizeChanger: true }}
         />
       </Card>
-      <Card title="备件流水" size="small" loading={loading}>
+      <Card title={t('eq.movementCard')} size="small" loading={loading}>
         <Table<MesSparePartMovement>
           rowKey="movementNo"
           size="small"
@@ -1375,52 +1406,52 @@ function SparePanel() {
       </Card>
 
       <Modal
-        title="新增备件"
+        title={t('eq.newPart')}
         open={partOpen}
         onCancel={() => setPartOpen(false)}
         onOk={() => void submitPart()}
         destroyOnHidden
       >
-        <Form form={partForm} layout="vertical" initialValues={{ status: 'ENABLED', uom: '件' }}>
+        <Form form={partForm} layout="vertical" initialValues={{ status: 'ENABLED', uom: tt('eq.uomPiece') }}>
           <Form.Item
             name="partCode"
-            label="备件编码"
-            rules={[{ required: true, message: '请输入备件编码' }]}
+            label={t('eq.partCode')}
+            rules={[{ required: true, message: t('eq.partCodeRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="partName"
-            label="名称"
-            rules={[{ required: true, message: '请输入名称' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('eq.plainNameRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="spec" label="规格">
+          <Form.Item name="spec" label={t('eq.spec')}>
             <Input />
           </Form.Item>
-          <Form.Item name="uom" label="单位">
+          <Form.Item name="uom" label={t('eq.uom')}>
             <Input />
           </Form.Item>
-          <Form.Item name="safetyStock" label="安全库存">
+          <Form.Item name="safetyStock" label={t('eq.safetyStock')}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ENABLED', label: t('mdata.enabled') },
+                { value: 'DISABLED', label: t('mdata.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={stockOpen === 'in' ? '备件入库' : '备件领用'}
+        title={stockOpen === 'in' ? t('eq.stockInTitle') : t('eq.stockOutTitle')}
         open={stockOpen !== null}
         onCancel={() => setStockOpen(null)}
         onOk={() => void submitStock()}
@@ -1429,8 +1460,8 @@ function SparePanel() {
         <Form form={stockForm} layout="vertical" initialValues={{ warehouseCode: 'DEFAULT' }}>
           <Form.Item
             name="partCode"
-            label="备件编码"
-            rules={[{ required: true, message: '请输入备件编码' }]}
+            label={t('eq.partCode')}
+            rules={[{ required: true, message: t('eq.partCodeRequired') }]}
           >
             <Select
               showSearch
@@ -1441,23 +1472,23 @@ function SparePanel() {
               }))}
             />
           </Form.Item>
-          <Form.Item name="warehouseCode" label="仓库">
+          <Form.Item name="warehouseCode" label={t('eq.warehouse')}>
             <Input />
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="数量"
-            rules={[{ required: true, message: '请输入数量' }]}
+            label={t('common.quantity')}
+            rules={[{ required: true, message: t('eq.qtyRequired') }]}
           >
             <InputNumber min={0.001} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="refNo" label="关联单号">
+          <Form.Item name="refNo" label={t('eq.refNo')}>
             <Input />
           </Form.Item>
-          <Form.Item name="operator" label="操作人">
+          <Form.Item name="operator" label={t('eq.operator')}>
             <Input />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
@@ -1468,6 +1499,7 @@ function SparePanel() {
 
 /** OEE 计算与快照 */
 function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MesOeeSnapshot[]>([]);
   const [loading, setLoading] = useState(false);
   const [form] = Form.useForm<{
@@ -1503,31 +1535,31 @@ function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
       ...values,
       shiftDate: values.shiftDate.format('YYYY-MM-DD'),
     });
-    message.success('OEE 快照已计算');
+    message.success(t('eq.oeeComputed'));
     await load();
   };
 
   const columns: TableProps<MesOeeSnapshot>['columns'] = [
-    { title: '快照号', dataIndex: 'snapshotNo', key: 'snapshotNo', width: 170 },
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
-    { title: '班次日期', dataIndex: 'shiftDate', key: 'shiftDate', width: 110 },
-    { title: '班次', dataIndex: 'shiftCode', key: 'shiftCode', width: 80 },
+    { title: t('eq.snapshotNo'), dataIndex: 'snapshotNo', key: 'snapshotNo', width: 170 },
+    { title: t('eq.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('eq.shiftDate'), dataIndex: 'shiftDate', key: 'shiftDate', width: 110 },
+    { title: t('eq.shiftCode'), dataIndex: 'shiftCode', key: 'shiftCode', width: 80 },
     {
-      title: '可用率',
+      title: t('eq.availability'),
       dataIndex: 'availability',
       key: 'availability',
       width: 100,
       render: (value) => formatRate(value as number | string | undefined),
     },
     {
-      title: '性能',
+      title: t('eq.performance'),
       dataIndex: 'performance',
       key: 'performance',
       width: 100,
       render: (value) => formatRate(value as number | string | undefined),
     },
     {
-      title: '质量',
+      title: t('eq.quality'),
       dataIndex: 'quality',
       key: 'quality',
       width: 100,
@@ -1543,7 +1575,7 @@ function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
       ),
     },
     {
-      title: '计算时间',
+      title: t('eq.computedAt'),
       dataIndex: 'computedAt',
       key: 'computedAt',
       width: 160,
@@ -1555,7 +1587,7 @@ function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Card title="OEE 计算" size="small">
+      <Card title={t('eq.oeeCalc')} size="small">
         <Form
           form={form}
           layout="inline"
@@ -1573,8 +1605,8 @@ function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
         >
           <Form.Item
             name="equipmentId"
-            label="设备"
-            rules={[{ required: true, message: '请选择设备' }]}
+            label={t('common.equipment')}
+            rules={[{ required: true, message: t('eq.equipmentRequired') }]}
           >
             <Select
               showSearch
@@ -1585,62 +1617,62 @@ function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
           </Form.Item>
           <Form.Item
             name="shiftDate"
-            label="日期"
-            rules={[{ required: true, message: '请选择日期' }]}
+            label={t('common.date')}
+            rules={[{ required: true, message: t('eq.dateRequired') }]}
           >
             <DatePicker />
           </Form.Item>
           <Form.Item
             name="shiftCode"
-            label="班次"
-            rules={[{ required: true, message: '请输入班次' }]}
+            label={t('common.shift')}
+            rules={[{ required: true, message: t('eq.shiftRequired') }]}
           >
             <Input style={{ width: 90 }} />
           </Form.Item>
           <Form.Item
             name="plannedMinutes"
-            label="计划分钟"
-            rules={[{ required: true, message: '请输入计划分钟' }]}
+            label={t('eq.plannedMinutes')}
+            rules={[{ required: true, message: t('eq.plannedMinutesRequired') }]}
           >
             <InputNumber min={1} style={{ width: 110 }} />
           </Form.Item>
-          <Form.Item name="plannedDowntimeMinutes" label="计划停机">
+          <Form.Item name="plannedDowntimeMinutes" label={t('eq.plannedDowntime')}>
             <InputNumber min={0} style={{ width: 110 }} />
           </Form.Item>
           <Form.Item
             name="runMinutes"
-            label="运行分钟"
-            rules={[{ required: true, message: '请输入运行分钟' }]}
+            label={t('eq.runMinutes')}
+            rules={[{ required: true, message: t('eq.runMinutesRequired') }]}
           >
             <InputNumber min={0} style={{ width: 110 }} />
           </Form.Item>
-          <Form.Item name="downtimeMinutes" label="停机分钟">
+          <Form.Item name="downtimeMinutes" label={t('eq.downtimeMinutes')}>
             <InputNumber min={0} style={{ width: 110 }} />
           </Form.Item>
           <Form.Item
             name="totalCount"
-            label="总产量"
-            rules={[{ required: true, message: '请输入总产量' }]}
+            label={t('eq.totalCount')}
+            rules={[{ required: true, message: t('eq.totalCountRequired') }]}
           >
             <InputNumber min={0} style={{ width: 110 }} />
           </Form.Item>
           <Form.Item
             name="goodCount"
-            label="合格产量"
-            rules={[{ required: true, message: '请输入合格产量' }]}
+            label={t('eq.goodCount')}
+            rules={[{ required: true, message: t('eq.goodCountRequired') }]}
           >
             <InputNumber min={0} style={{ width: 110 }} />
           </Form.Item>
           <Form.Item
             name="idealCycleSeconds"
-            label="理想节拍(秒)"
-            rules={[{ required: true, message: '请输入理想节拍' }]}
+            label={t('eq.idealCycle')}
+            rules={[{ required: true, message: t('eq.idealCycleRequired') }]}
           >
             <InputNumber min={0.001} style={{ width: 120 }} />
           </Form.Item>
           <Form.Item>
             <Button type="primary" htmlType="submit" disabled={!canCompute}>
-              计算
+              {t('eq.compute')}
             </Button>
           </Form.Item>
         </Form>
@@ -1650,15 +1682,15 @@ function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
           <Row gutter={16}>
             <Col span={6}>
               <Statistic
-                title={`${latest.equipmentCode} 可用率`}
+                title={t('eq.availabilityOf', { code: latest.equipmentCode })}
                 value={formatRate(latest.availability)}
               />
             </Col>
             <Col span={6}>
-              <Statistic title="性能" value={formatRate(latest.performance)} />
+              <Statistic title={t('eq.performance')} value={formatRate(latest.performance)} />
             </Col>
             <Col span={6}>
-              <Statistic title="质量" value={formatRate(latest.quality)} />
+              <Statistic title={t('eq.quality')} value={formatRate(latest.quality)} />
             </Col>
             <Col span={6}>
               <Statistic title="OEE" value={formatRate(latest.oee)} />
@@ -1680,6 +1712,7 @@ function OeePanel({ equipment }: { equipment: MesEquipment[] }) {
 
 /** 设备页 */
 export default function EquipmentPage({ initialTab = 'ledger' }: { initialTab?: EquipmentTab }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<EquipmentTab>(initialTab);
   const [equipment, setEquipment] = useState<MesEquipment[]>([]);
 
@@ -1697,18 +1730,22 @@ export default function EquipmentPage({ initialTab = 'ledger' }: { initialTab?: 
   }, [initialTab]);
 
   const items: TabsProps['items'] = [
-    { key: 'ledger', label: '设备台账', children: <LedgerPanel onChanged={loadEquipment} /> },
-    { key: 'status', label: '状态与停机', children: <StatusPanel equipment={equipment} /> },
-    { key: 'maintenance', label: '保养管理', children: <MaintenancePanel equipment={equipment} /> },
-    { key: 'repair', label: '维修管理', children: <RepairPanel equipment={equipment} /> },
-    { key: 'spare', label: '备件管理', children: <SparePanel /> },
-    { key: 'oee', label: 'OEE 分析', children: <OeePanel equipment={equipment} /> },
+    { key: 'ledger', label: t('eq.tab.ledger'), children: <LedgerPanel onChanged={loadEquipment} /> },
+    { key: 'status', label: t('eq.tab.status'), children: <StatusPanel equipment={equipment} /> },
+    {
+      key: 'maintenance',
+      label: t('eq.tab.maintenance'),
+      children: <MaintenancePanel equipment={equipment} />,
+    },
+    { key: 'repair', label: t('eq.tab.repair'), children: <RepairPanel equipment={equipment} /> },
+    { key: 'spare', label: t('eq.tab.spare'), children: <SparePanel /> },
+    { key: 'oee', label: t('eq.tab.oee'), children: <OeePanel equipment={equipment} /> },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={5} style={{ margin: 0 }}>
-        设备与 OEE
+        {t('eq.title')}
       </Typography.Title>
       <Tabs
         activeKey={tab}

@@ -11,6 +11,7 @@
 //   子应用在 mount 时经 configureAuthToken 接线（见 main.tsx）。
 
 import { createHttpClient } from '@bluewhale/http';
+import { detectLanguage } from '@bluewhale/whale-common-i18n';
 
 /** 基座经 qiankun props 注入的令牌读取器 */
 let tokenProvider: (() => string | null | undefined) | null = null;
@@ -22,6 +23,8 @@ export function configureAuthToken(provider: (() => string | null | undefined) |
 
 export const client = createHttpClient({
   getToken: () => tokenProvider?.() ?? null,
+  // 界面语言随请求带给后端：否则界面是英文、后端异常/字典仍是中文
+  getLocale: detectLanguage,
 });
 
 /** 发起请求并解包 Result 信封：成功返回 data，HTTP 异常或业务码非 0 时抛错。 */

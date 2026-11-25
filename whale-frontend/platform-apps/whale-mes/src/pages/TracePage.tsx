@@ -53,15 +53,17 @@ import {
   type MesTraceNode,
 } from '../api/mes';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 /** 页签键 */
 export type TraceTab = 'barcode' | 'batch' | 'query' | 'stock' | 'replenish' | 'scan';
 
-/** 批次类型文案 */
-const BATCH_TYPE_LABEL: Record<string, string> = {
-  RAW: '来料',
-  SEMI: '半成品',
-  FINISHED: '成品',
+/** 批次类型文案：只存词条键，渲染期现翻 */
+const BATCH_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  RAW: 'trace.batchType.RAW',
+  SEMI: 'trace.batchType.SEMI',
+  FINISHED: 'trace.batchType.FINISHED',
 };
 
 /** 批次状态颜色 */
@@ -81,6 +83,7 @@ function formatQuantity(value?: number | string): string {
 
 /** 条码管理面板 */
 function BarcodePanel() {
+  const { t } = useI18n();
   const [rules, setRules] = useState<MesBarcodeRule[]>([]);
   const [barcodes, setBarcodes] = useState<MesBarcode[]>([]);
   const [batches, setBatches] = useState<MesBatch[]>([]);
@@ -145,11 +148,11 @@ function BarcodePanel() {
     if (!values) return;
     try {
       const created = await generateMesBarcodes(values);
-      message.success(`已生成 ${created.length} 个条码`);
+      message.success(t('trace.generated', { count: created.length }));
       setGenerateOpen(false);
       await reload();
     } catch {
-      message.error('条码生成失败：请确认规则启用且批次未封批');
+      message.error(t('trace.generateFailed'));
     }
   };
 
@@ -182,79 +185,79 @@ function BarcodePanel() {
     if (!values) return;
     try {
       await saveMesBarcodeRule({ ...values, id: editingRule?.id });
-      message.success('条码规则已保存');
+      message.success(t('trace.ruleSaved'));
       setRuleOpen(false);
       await reload();
     } catch {
-      message.error('保存失败：规则编码必须唯一');
+      message.error(t('trace.saveFailedUnique'));
     }
   };
 
   const ruleColumns: TableProps<MesBarcodeRule>['columns'] = [
-    { title: '规则编码', dataIndex: 'ruleCode', key: 'ruleCode', width: 140 },
-    { title: '规则名称', dataIndex: 'ruleName', key: 'ruleName', width: 160 },
-    { title: '前缀', dataIndex: 'prefix', key: 'prefix', width: 100 },
-    { title: '码制', dataIndex: 'codeType', key: 'codeType', width: 100 },
-    { title: '流水号长度', dataIndex: 'serialLength', key: 'serialLength', width: 110 },
+    { title: t('trace.ruleCode'), dataIndex: 'ruleCode', key: 'ruleCode', width: 140 },
+    { title: t('trace.ruleName'), dataIndex: 'ruleName', key: 'ruleName', width: 160 },
+    { title: t('trace.prefix'), dataIndex: 'prefix', key: 'prefix', width: 100 },
+    { title: t('trace.codeType'), dataIndex: 'codeType', key: 'codeType', width: 100 },
+    { title: t('trace.serialLength'), dataIndex: 'serialLength', key: 'serialLength', width: 110 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('trace.enabled') : t('trace.disabled')}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         hasPermission('sys:mes:trace:barcode') ? (
           <Button type="link" size="small" onClick={() => openRule(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
   ];
 
   const barcodeColumns: TableProps<MesBarcode>['columns'] = [
-    { title: '条码', dataIndex: 'barcodeValue', key: 'barcodeValue', width: 220 },
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 170 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '码制', dataIndex: 'codeType', key: 'codeType', width: 90 },
+    { title: t('trace.barcode'), dataIndex: 'barcodeValue', key: 'barcodeValue', width: 220 },
+    { title: t('trace.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 170 },
+    { title: t('trace.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('trace.codeType'), dataIndex: 'codeType', key: 'codeType', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ACTIVE' ? 'green' : 'red'}>
-          {value === 'ACTIVE' ? '有效' : '已作废'}
+          {value === 'ACTIVE' ? t('trace.active') : t('trace.voided')}
         </Tag>
       ),
     },
-    { title: '扫码次数', dataIndex: 'scanCount', key: 'scanCount', width: 90 },
+    { title: t('trace.scanCount'), dataIndex: 'scanCount', key: 'scanCount', width: 90 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 90,
       render: (_, record) =>
         record.status === 'ACTIVE' && hasPermission('sys:mes:trace:barcode') ? (
           <Popconfirm
-            title="确认作废该条码？"
-            okText="作废"
-            cancelText="取消"
+            title={t('trace.confirmVoid')}
+            okText={t('trace.void')}
+            cancelText={t('common.cancel')}
             onConfirm={async () => {
               await voidMesBarcode(record.id);
-              message.success('条码已作废');
+              message.success(t('trace.voidedOk'));
               await reload();
             }}
           >
             <Button type="link" size="small" danger>
-              作废
+              {t('trace.void')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -265,23 +268,23 @@ function BarcodePanel() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          条码规则
+          {t('trace.barcodeRule')}
         </Typography.Title>
         <Input
           allowClear
-          placeholder="规则编码"
+          placeholder={t('trace.ruleCode')}
           style={{ width: 160 }}
           onChange={(event) => setRuleCode(event.target.value || undefined)}
         />
         {hasPermission('sys:mes:trace:barcode') ? (
-          <Button onClick={() => openRule(null)}>新增规则</Button>
+          <Button onClick={() => openRule(null)}>{t('trace.newRule')}</Button>
         ) : null}
         <Button
           type="primary"
           onClick={openGenerate}
           disabled={!hasPermission('sys:mes:trace:barcode')}
         >
-          生成条码
+          {t('trace.generate')}
         </Button>
       </Space>
       <Table<MesBarcodeRule>
@@ -294,11 +297,11 @@ function BarcodePanel() {
       />
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          条码列表
+          {t('trace.barcodeList')}
         </Typography.Title>
         <Input.Search
           allowClear
-          placeholder="条码值"
+          placeholder={t('trace.barcodeValue')}
           style={{ width: 240 }}
           onSearch={(value) => setBarcodeValue(value || undefined)}
         />
@@ -312,18 +315,18 @@ function BarcodePanel() {
       />
       <Modal
         open={generateOpen}
-        title="生成条码"
+        title={t('trace.generate')}
         onOk={submitGenerate}
         onCancel={() => setGenerateOpen(false)}
-        okText="生成"
-        cancelText="取消"
+        okText={t('trace.generate')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={generateForm} layout="vertical">
           <Form.Item
             name="ruleId"
-            label="条码规则"
-            rules={[{ required: true, message: '请选择规则' }]}
+            label={t('trace.barcodeRule')}
+            rules={[{ required: true, message: t('trace.ruleRequired') }]}
           >
             <Select
               options={rules
@@ -333,8 +336,8 @@ function BarcodePanel() {
           </Form.Item>
           <Form.Item
             name="batchId"
-            label="绑定批次"
-            rules={[{ required: true, message: '请选择批次' }]}
+            label={t('trace.bindBatch')}
+            rules={[{ required: true, message: t('trace.batchRequired') }]}
           >
             <Select
               showSearch
@@ -347,48 +350,48 @@ function BarcodePanel() {
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="生成数量"
-            rules={[{ required: true, message: '请填写数量' }]}
+            label={t('trace.generateQty')}
+            rules={[{ required: true, message: t('trace.qtyRequired') }]}
           >
             <InputNumber min={1} max={1000} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={ruleOpen}
-        title={editingRule ? '编辑条码规则' : '新增条码规则'}
+        title={editingRule ? t('trace.editBarcodeRule') : t('trace.newBarcodeRule')}
         onOk={submitRule}
         onCancel={() => setRuleOpen(false)}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={ruleForm} layout="vertical">
           <Form.Item
             name="ruleCode"
-            label="规则编码"
-            rules={[{ required: true, message: '请填写规则编码' }]}
+            label={t('trace.ruleCode')}
+            rules={[{ required: true, message: t('trace.ruleCodeRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="ruleName"
-            label="规则名称"
-            rules={[{ required: true, message: '请填写规则名称' }]}
+            label={t('trace.ruleName')}
+            rules={[{ required: true, message: t('trace.ruleNameRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
           <Form.Item
             name="prefix"
-            label="条码前缀"
-            rules={[{ required: true, message: '请填写前缀' }]}
+            label={t('trace.barcodePrefix')}
+            rules={[{ required: true, message: t('trace.prefixRequired') }]}
           >
             <Input maxLength={32} />
           </Form.Item>
-          <Form.Item name="codeType" label="码制">
+          <Form.Item name="codeType" label={t('trace.codeType')}>
             <Select
               options={[
                 { value: 'CODE128', label: 'Code128' },
@@ -396,18 +399,18 @@ function BarcodePanel() {
               ]}
             />
           </Form.Item>
-          <Form.Item name="serialLength" label="流水号长度">
+          <Form.Item name="serialLength" label={t('trace.serialLength')}>
             <InputNumber min={4} max={12} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ENABLED', label: t('trace.enabled') },
+                { value: 'DISABLED', label: t('trace.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -418,6 +421,7 @@ function BarcodePanel() {
 
 /** 批次与谱系面板 */
 function BatchPanel() {
+  const { t } = useI18n();
   const [batches, setBatches] = useState<MesBatch[]>([]);
   const [batchNo, setBatchNo] = useState<string>();
   const [loading, setLoading] = useState(false);
@@ -464,11 +468,11 @@ function BatchPanel() {
         remark: values.remark || undefined,
       };
       await createMesBatch(input);
-      message.success('批次已建档');
+      message.success(t('trace.created'));
       setCreateOpen(false);
       await load();
     } catch {
-      message.error('建档失败：批次号必须租户内唯一');
+      message.error(t('trace.createFailed'));
     }
   };
 
@@ -477,59 +481,62 @@ function BatchPanel() {
     if (!values) return;
     try {
       await linkMesBatches(values);
-      message.success('谱系链接已建立');
+      message.success(t('trace.linked'));
       setLinkOpen(false);
       await load();
     } catch {
-      message.error('建链失败：请确认消耗量不超过投入量且不成环');
+      message.error(t('trace.linkFailed'));
     }
   };
 
   const columns: TableProps<MesBatch>['columns'] = [
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 190 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName', width: 150 },
+    { title: t('trace.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 190 },
+    { title: t('trace.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('trace.itemName'), dataIndex: 'itemName', key: 'itemName', width: 150 },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'batchType',
       key: 'batchType',
       width: 100,
-      render: (value: string) => BATCH_TYPE_LABEL[value] ?? value,
+      render: (value: string) =>
+        BATCH_TYPE_LABEL_KEYS[value] ? t(BATCH_TYPE_LABEL_KEYS[value]) : value,
     },
     {
-      title: '数量 / 已消耗 / 剩余',
+      title: t('trace.qtyConsumedRemaining'),
       key: 'quantity',
       width: 200,
       render: (_, record) =>
         `${formatQuantity(record.quantity)} / ${formatQuantity(record.consumedQuantity)} / ${formatQuantity(record.remainingQuantity)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
-        <Tag color={BATCH_STATUS_COLOR[value]}>{value === 'ACTIVE' ? '有效' : '已封批'}</Tag>
+        <Tag color={BATCH_STATUS_COLOR[value]}>
+          {value === 'ACTIVE' ? t('trace.active') : t('trace.closed')}
+        </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         record.status === 'ACTIVE' && hasPermission('sys:mes:trace:batch') ? (
           <Popconfirm
-            title="确认封批？封批后不可再作为谱系父批次消耗"
-            okText="封批"
-            cancelText="取消"
+            title={t('trace.confirmClose')}
+            okText={t('trace.close')}
+            cancelText={t('common.cancel')}
             onConfirm={async () => {
               await closeMesBatch(record.id);
-              message.success('批次已封批');
+              message.success(t('trace.closedOk'));
               await load();
             }}
           >
             <Button type="link" size="small">
-              封批
+              {t('trace.close')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -540,11 +547,11 @@ function BatchPanel() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          批次管理
+          {t('trace.batchTitle')}
         </Typography.Title>
         <Input.Search
           allowClear
-          placeholder="批次号"
+          placeholder={t('trace.batchNo')}
           style={{ width: 200 }}
           onSearch={(value) => setBatchNo(value || undefined)}
         />
@@ -555,7 +562,7 @@ function BatchPanel() {
             setCreateOpen(true);
           }}
         >
-          批次建档
+          {t('trace.batchCreate')}
         </Button>
         <Button
           onClick={() => {
@@ -563,7 +570,7 @@ function BatchPanel() {
             setLinkOpen(true);
           }}
         >
-          谱系建链
+          {t('trace.batchLink')}
         </Button>
       </Space>
       <Table<MesBatch>
@@ -575,89 +582,89 @@ function BatchPanel() {
       />
       <Modal
         open={createOpen}
-        title="批次建档"
+        title={t('trace.batchCreate')}
         onOk={submitCreate}
         onCancel={() => setCreateOpen(false)}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={createForm} layout="vertical">
-          <Form.Item name="batchNo" label="批次号（空则自动生成）">
+          <Form.Item name="batchNo" label={t('trace.batchNoOptional')}>
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="itemCode"
-            label="物料编码"
-            rules={[{ required: true, message: '请填写物料编码' }]}
+            label={t('trace.itemCode')}
+            rules={[{ required: true, message: t('trace.itemCodeRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="itemName" label="物料名称">
+          <Form.Item name="itemName" label={t('trace.itemName')}>
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="batchType" label="批次类型">
+          <Form.Item name="batchType" label={t('trace.batchType')}>
             <Select
               options={[
-                { value: 'RAW', label: '来料' },
-                { value: 'SEMI', label: '半成品' },
-                { value: 'FINISHED', label: '成品' },
+                { value: 'RAW', label: t('trace.batchType.RAW') },
+                { value: 'SEMI', label: t('trace.batchType.SEMI') },
+                { value: 'FINISHED', label: t('trace.batchType.FINISHED') },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="批次数量"
-            rules={[{ required: true, message: '请填写数量' }]}
+            label={t('trace.batchQty')}
+            rules={[{ required: true, message: t('trace.qtyRequired') }]}
           >
             <InputNumber min={0.0001} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="uom" label="计量单位">
+          <Form.Item name="uom" label={t('trace.uom')}>
             <Input maxLength={16} />
           </Form.Item>
-          <Form.Item name="productionDate" label="生产/到货日期">
+          <Form.Item name="productionDate" label={t('trace.productionDate')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={linkOpen}
-        title="批次谱系建链"
+        title={t('trace.batchLinkTitle')}
         onOk={submitLink}
         onCancel={() => setLinkOpen(false)}
-        okText="建链"
-        cancelText="取消"
+        okText={t('trace.link')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={linkForm} layout="vertical">
           <Form.Item
             name="parentBatchNo"
-            label="上级批次号（被消耗）"
-            rules={[{ required: true, message: '请填写上级批次号' }]}
+            label={t('trace.parentBatch')}
+            rules={[{ required: true, message: t('trace.parentRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="childBatchNo"
-            label="下级批次号（产出）"
-            rules={[{ required: true, message: '请填写下级批次号' }]}
+            label={t('trace.childBatch')}
+            rules={[{ required: true, message: t('trace.childRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="消耗数量"
-            rules={[{ required: true, message: '请填写消耗数量' }]}
+            label={t('trace.consumeQty')}
+            rules={[{ required: true, message: t('trace.consumeRequired') }]}
           >
             <InputNumber min={0.0001} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="uom" label="计量单位">
+          <Form.Item name="uom" label={t('trace.uom')}>
             <Input maxLength={16} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -668,6 +675,7 @@ function BatchPanel() {
 
 /** 正反向追溯面板 */
 function TraceQueryPanel() {
+  const { t } = useI18n();
   const [nodes, setNodes] = useState<MesTraceNode[]>([]);
   const [batchNo, setBatchNo] = useState('');
   const [depth, setDepth] = useState(3);
@@ -676,7 +684,7 @@ function TraceQueryPanel() {
 
   const runTrace = async (nextDirection: 'forward' | 'backward') => {
     if (!batchNo.trim()) {
-      message.warning('请输入批次号');
+      message.warning(t('trace.batchNoRequired'));
       return;
     }
     setLoading(true);
@@ -684,7 +692,7 @@ function TraceQueryPanel() {
     try {
       setNodes(await fetchMesTrace(nextDirection, batchNo.trim(), depth));
     } catch {
-      message.error('追溯查询失败');
+      message.error(t('trace.queryFailed'));
       setNodes([]);
     } finally {
       setLoading(false);
@@ -693,56 +701,57 @@ function TraceQueryPanel() {
 
   const columns: TableProps<MesTraceNode>['columns'] = [
     {
-      title: '层级',
+      title: t('trace.level'),
       dataIndex: 'level',
       key: 'level',
       width: 80,
       render: (value: number) => `L${value}`,
     },
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 200 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName', width: 160 },
+    { title: t('trace.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 200 },
+    { title: t('trace.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('trace.itemName'), dataIndex: 'itemName', key: 'itemName', width: 160 },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'batchType',
       key: 'batchType',
       width: 100,
-      render: (value: string) => BATCH_TYPE_LABEL[value] ?? value,
+      render: (value: string) =>
+        BATCH_TYPE_LABEL_KEYS[value] ? t(BATCH_TYPE_LABEL_KEYS[value]) : value,
     },
     {
-      title: '关系',
+      title: t('trace.relation'),
       dataIndex: 'relation',
       key: 'relation',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'CHILD' ? 'blue' : 'purple'}>
-          {value === 'CHILD' ? '下游' : '上游'}
+          {value === 'CHILD' ? t('trace.downstream') : t('trace.upstream')}
         </Tag>
       ),
     },
     {
-      title: '数量',
+      title: t('common.quantity'),
       key: 'quantity',
       width: 130,
       render: (_, record) => `${formatQuantity(record.quantity)} ${record.uom ?? ''}`.trim(),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
-      render: (value: string) => (value === 'ACTIVE' ? '有效' : '已封批'),
+      render: (value: string) => (value === 'ACTIVE' ? t('trace.active') : t('trace.closed')),
     },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={5} style={{ margin: 0 }}>
-        正反向追溯
+        {t('trace.queryTitle')}
       </Typography.Title>
       <Space wrap>
         <Input
-          placeholder="批次号"
+          placeholder={t('trace.batchNo')}
           style={{ width: 240 }}
           value={batchNo}
           onChange={(event) => setBatchNo(event.target.value)}
@@ -752,15 +761,19 @@ function TraceQueryPanel() {
           max={10}
           value={depth}
           onChange={(value) => setDepth(value ?? 3)}
-          addonBefore="层级"
+          addonBefore={t('trace.level')}
         />
         <Button type="primary" loading={loading} onClick={() => runTrace('forward')}>
-          正向追溯（下游）
+          {t('trace.forward')}
         </Button>
         <Button loading={loading} onClick={() => runTrace('backward')}>
-          反向追溯（上游）
+          {t('trace.backward')}
         </Button>
-        <Tag color="blue">当前方向：{direction === 'forward' ? '正向' : '反向'}</Tag>
+        <Tag color="blue">
+          {t('trace.currentDirection', {
+            dir: direction === 'forward' ? t('trace.forwardShort') : t('trace.backwardShort'),
+          })}
+        </Tag>
       </Space>
       <Table<MesTraceNode>
         rowKey={(record) => `${record.level}-${record.batchId}`}
@@ -775,6 +788,7 @@ function TraceQueryPanel() {
 
 /** 线边库存面板 */
 function StockPanel() {
+  const { t } = useI18n();
   const [stocks, setStocks] = useState<MesLineSideStock[]>([]);
   const [movements, setMovements] = useState<MesLineSideMovement[]>([]);
   const [lines, setLines] = useState<MesMasterData[]>([]);
@@ -823,68 +837,70 @@ function StockPanel() {
     try {
       if (modalMode === 'inbound') {
         await inboundMesLineSide(input);
-        message.success('线边入库成功');
+        message.success(t('trace.inboundOk'));
       } else {
         await issueMesLineSide(input);
-        message.success('线边领用成功');
+        message.success(t('trace.issueOk'));
       }
       setModalOpen(false);
       await load();
     } catch {
-      message.error(modalMode === 'inbound' ? '入库失败' : '领用失败：请确认线边库存充足');
+      message.error(
+        modalMode === 'inbound' ? t('trace.inboundFailed') : t('trace.issueFailed'),
+      );
     }
   };
 
   const stockColumns: TableProps<MesLineSideStock>['columns'] = [
-    { title: '产线', dataIndex: 'lineCode', key: 'lineCode', width: 120 },
-    { title: '线边仓', dataIndex: 'warehouseCode', key: 'warehouseCode', width: 120 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '物料名称', dataIndex: 'itemName', key: 'itemName', width: 150 },
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 170 },
+    { title: t('common.line'), dataIndex: 'lineCode', key: 'lineCode', width: 120 },
+    { title: t('trace.warehouse'), dataIndex: 'warehouseCode', key: 'warehouseCode', width: 120 },
+    { title: t('trace.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('trace.itemName'), dataIndex: 'itemName', key: 'itemName', width: 150 },
+    { title: t('trace.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 170 },
     {
-      title: '库存 / 安全库存',
+      title: t('trace.stockSafety'),
       key: 'quantity',
       width: 150,
       render: (_, record) =>
         `${formatQuantity(record.quantity)} / ${formatQuantity(record.safetyQuantity)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       key: 'belowSafety',
       width: 100,
       render: (_, record) => (
         <Tag color={record.belowSafety ? 'red' : 'green'}>
-          {record.belowSafety ? '低于安全库存' : '正常'}
+          {record.belowSafety ? t('trace.belowSafety') : t('trace.normal')}
         </Tag>
       ),
     },
   ];
 
   const movementColumns: TableProps<MesLineSideMovement>['columns'] = [
-    { title: '流水号', dataIndex: 'movementNo', key: 'movementNo', width: 190 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 170 },
-    { title: '类型', dataIndex: 'movementType', key: 'movementType', width: 100 },
+    { title: t('trace.movementNo'), dataIndex: 'movementNo', key: 'movementNo', width: 190 },
+    { title: t('trace.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('trace.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 170 },
+    { title: t('common.type'), dataIndex: 'movementType', key: 'movementType', width: 100 },
     {
-      title: '变动',
+      title: t('trace.change'),
       key: 'change',
       width: 160,
       render: (_, record) =>
         `${record.direction > 0 ? '+' : '-'}${formatQuantity(record.quantity)}（${formatQuantity(record.beforeQuantity)} → ${formatQuantity(record.afterQuantity)}）`,
     },
-    { title: '操作人', dataIndex: 'operator', key: 'operator', width: 100 },
-    { title: '时间', dataIndex: 'occurredAt', key: 'occurredAt', width: 170 },
+    { title: t('trace.operator'), dataIndex: 'operator', key: 'operator', width: 100 },
+    { title: t('trace.time'), dataIndex: 'occurredAt', key: 'occurredAt', width: 170 },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          线边库存
+          {t('trace.stockTitle')}
         </Typography.Title>
         <Select
           allowClear
-          placeholder="产线"
+          placeholder={t('common.line')}
           style={{ width: 180 }}
           value={lineId}
           onChange={(value) => setLineId(value)}
@@ -894,13 +910,13 @@ function StockPanel() {
           disabled={!hasPermission('sys:mes:trace:line-side')}
           onClick={() => openModal('inbound')}
         >
-          入库
+          {t('trace.inbound')}
         </Button>
         <Button
           disabled={!hasPermission('sys:mes:trace:line-side')}
           onClick={() => openModal('issue')}
         >
-          领用
+          {t('trace.issue')}
         </Button>
       </Space>
       <Table<MesLineSideStock>
@@ -911,7 +927,7 @@ function StockPanel() {
         scroll={{ x: 1100 }}
       />
       <Typography.Title level={5} style={{ margin: 0 }}>
-        线边流水
+        {t('trace.movements')}
       </Typography.Title>
       <Table<MesLineSideMovement>
         rowKey="id"
@@ -923,15 +939,19 @@ function StockPanel() {
       />
       <Modal
         open={modalOpen}
-        title={modalMode === 'inbound' ? '线边入库' : '线边领用'}
+        title={modalMode === 'inbound' ? t('trace.inbound') : t('trace.issue')}
         onOk={submit}
         onCancel={() => setModalOpen(false)}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="lineId" label="产线" rules={[{ required: true, message: '请选择产线' }]}>
+          <Form.Item
+            name="lineId"
+            label={t('common.line')}
+            rules={[{ required: true, message: t('trace.lineRequired') }]}
+          >
             <Select
               options={lines.map((item) => ({
                 value: item.id,
@@ -941,38 +961,38 @@ function StockPanel() {
           </Form.Item>
           <Form.Item
             name="warehouseCode"
-            label="线边仓编码"
-            rules={[{ required: true, message: '请填写线边仓编码' }]}
+            label={t('trace.warehouseCode')}
+            rules={[{ required: true, message: t('trace.warehouseRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="itemCode"
-            label="物料编码"
-            rules={[{ required: true, message: '请填写物料编码' }]}
+            label={t('trace.itemCode')}
+            rules={[{ required: true, message: t('trace.itemCodeRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="itemName" label="物料名称">
+          <Form.Item name="itemName" label={t('trace.itemName')}>
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="batchNo" label="批次号">
+          <Form.Item name="batchNo" label={t('trace.batchNo')}>
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="数量"
-            rules={[{ required: true, message: '请填写数量' }]}
+            label={t('common.quantity')}
+            rules={[{ required: true, message: t('trace.qtyRequired') }]}
           >
             <InputNumber min={0.0001} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="uom" label="计量单位">
+          <Form.Item name="uom" label={t('trace.uom')}>
             <Input maxLength={16} />
           </Form.Item>
-          <Form.Item name="operator" label="操作人">
+          <Form.Item name="operator" label={t('trace.operator')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -983,6 +1003,7 @@ function StockPanel() {
 
 /** 叫料补货面板 */
 function ReplenishPanel() {
+  const { t } = useI18n();
   const [records, setRecords] = useState<MesReplenishment[]>([]);
   const [lines, setLines] = useState<MesMasterData[]>([]);
   const [lineId, setLineId] = useState<string>();
@@ -1017,45 +1038,49 @@ function ReplenishPanel() {
     const line = lines.find((item) => item.id === values.lineId);
     try {
       const created = await requestMesReplenishment({ ...values, lineCode: line?.code ?? '' });
-      message.success(`叫料请求已提交：${created.requestNo}`);
+      message.success(t('trace.replenishSubmitted', { no: created.requestNo }));
       setModalOpen(false);
       await load();
     } catch {
-      message.error('叫料失败：请确认数量与产线');
+      message.error(t('trace.replenishFailed'));
     }
   };
 
   const columns: TableProps<MesReplenishment>['columns'] = [
-    { title: '请求号', dataIndex: 'requestNo', key: 'requestNo', width: 210 },
-    { title: '产线', dataIndex: 'lineCode', key: 'lineCode', width: 110 },
-    { title: '线边仓', dataIndex: 'warehouseCode', key: 'warehouseCode', width: 120 },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 140 },
-    { title: '数量', dataIndex: 'quantity', key: 'quantity', width: 100 },
+    { title: t('trace.requestNo'), dataIndex: 'requestNo', key: 'requestNo', width: 210 },
+    { title: t('common.line'), dataIndex: 'lineCode', key: 'lineCode', width: 110 },
+    { title: t('trace.warehouse'), dataIndex: 'warehouseCode', key: 'warehouseCode', width: 120 },
+    { title: t('trace.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={BATCH_STATUS_COLOR[value]}>
-          {value === 'REQUESTED' ? '待处理' : value === 'CONFIRMED' ? '已确认' : '已取消'}
+          {value === 'REQUESTED'
+            ? t('trace.pending')
+            : value === 'CONFIRMED'
+              ? t('trace.confirmed')
+              : t('trace.cancelled')}
         </Tag>
       ),
     },
-    { title: '原因', dataIndex: 'reason', key: 'reason', width: 180 },
-    { title: '叫料人', dataIndex: 'requestedBy', key: 'requestedBy', width: 100 },
-    { title: '时间', dataIndex: 'requestedAt', key: 'requestedAt', width: 170 },
+    { title: t('trace.reason'), dataIndex: 'reason', key: 'reason', width: 180 },
+    { title: t('trace.requestedBy'), dataIndex: 'requestedBy', key: 'requestedBy', width: 100 },
+    { title: t('trace.time'), dataIndex: 'requestedAt', key: 'requestedAt', width: 170 },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          叫料补货
+          {t('trace.replenishTitle')}
         </Typography.Title>
         <Select
           allowClear
-          placeholder="产线"
+          placeholder={t('common.line')}
           style={{ width: 180 }}
           value={lineId}
           onChange={(value) => setLineId(value)}
@@ -1063,14 +1088,14 @@ function ReplenishPanel() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
           value={status}
           onChange={(value) => setStatus(value)}
           options={[
-            { value: 'REQUESTED', label: '待处理' },
-            { value: 'CONFIRMED', label: '已确认' },
-            { value: 'CANCELLED', label: '已取消' },
+            { value: 'REQUESTED', label: t('trace.pending') },
+            { value: 'CONFIRMED', label: t('trace.confirmed') },
+            { value: 'CANCELLED', label: t('trace.cancelled') },
           ]}
         />
         <Button
@@ -1082,7 +1107,7 @@ function ReplenishPanel() {
             setModalOpen(true);
           }}
         >
-          发起叫料
+          {t('trace.startReplenish')}
         </Button>
       </Space>
       <Table<MesReplenishment>
@@ -1094,15 +1119,19 @@ function ReplenishPanel() {
       />
       <Modal
         open={modalOpen}
-        title="发起叫料补货"
+        title={t('trace.replenishModalTitle')}
         onOk={submit}
         onCancel={() => setModalOpen(false)}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="lineId" label="产线" rules={[{ required: true, message: '请选择产线' }]}>
+          <Form.Item
+            name="lineId"
+            label={t('common.line')}
+            rules={[{ required: true, message: t('trace.lineRequired') }]}
+          >
             <Select
               options={lines.map((item) => ({
                 value: item.id,
@@ -1112,38 +1141,38 @@ function ReplenishPanel() {
           </Form.Item>
           <Form.Item
             name="warehouseCode"
-            label="线边仓编码"
-            rules={[{ required: true, message: '请填写线边仓编码' }]}
+            label={t('trace.warehouseCode')}
+            rules={[{ required: true, message: t('trace.warehouseRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="itemCode"
-            label="物料编码"
-            rules={[{ required: true, message: '请填写物料编码' }]}
+            label={t('trace.itemCode')}
+            rules={[{ required: true, message: t('trace.itemCodeRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="itemName" label="物料名称">
+          <Form.Item name="itemName" label={t('trace.itemName')}>
             <Input maxLength={128} />
           </Form.Item>
           <Form.Item
             name="quantity"
-            label="叫料数量"
-            rules={[{ required: true, message: '请填写数量' }]}
+            label={t('trace.replenishQty')}
+            rules={[{ required: true, message: t('trace.qtyRequired') }]}
           >
             <InputNumber min={0.0001} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="uom" label="计量单位">
+          <Form.Item name="uom" label={t('trace.uom')}>
             <Input maxLength={16} />
           </Form.Item>
-          <Form.Item name="reason" label="叫料原因">
+          <Form.Item name="reason" label={t('trace.replenishReason')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
-          <Form.Item name="requestedBy" label="叫料人">
+          <Form.Item name="requestedBy" label={t('trace.requestedBy')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -1154,6 +1183,7 @@ function ReplenishPanel() {
 
 /** 扫码防错面板 */
 function ScanPanel() {
+  const { t } = useI18n();
   const [rules, setRules] = useState<MesScanRule[]>([]);
   const [result, setResult] = useState<MesScanResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -1187,7 +1217,7 @@ function ScanPanel() {
     try {
       setResult(await validateMesScan(values));
     } catch {
-      message.error('扫码校验失败');
+      message.error(t('trace.scanFailed'));
     }
   };
 
@@ -1216,50 +1246,55 @@ function ScanPanel() {
     if (!values) return;
     try {
       await saveMesScanRule({ ...values, id: editing?.id });
-      message.success('扫码规则已保存');
+      message.success(t('trace.scanRuleSaved'));
       setRuleOpen(false);
       await load();
     } catch {
-      message.error('保存失败：规则编码必须唯一');
+      message.error(t('trace.saveFailedUnique'));
     }
   };
 
   const columns: TableProps<MesScanRule>['columns'] = [
-    { title: '规则编码', dataIndex: 'ruleCode', key: 'ruleCode', width: 140 },
-    { title: '规则名称', dataIndex: 'ruleName', key: 'ruleName', width: 160 },
-    { title: '工位', dataIndex: 'stationCode', key: 'stationCode', width: 110 },
-    { title: '工序', dataIndex: 'operationCode', key: 'operationCode', width: 110 },
-    { title: '期望物料', dataIndex: 'expectedItemCode', key: 'expectedItemCode', width: 140 },
+    { title: t('trace.ruleCode'), dataIndex: 'ruleCode', key: 'ruleCode', width: 140 },
+    { title: t('trace.ruleName'), dataIndex: 'ruleName', key: 'ruleName', width: 160 },
+    { title: t('trace.station'), dataIndex: 'stationCode', key: 'stationCode', width: 110 },
+    { title: t('trace.operation'), dataIndex: 'operationCode', key: 'operationCode', width: 110 },
     {
-      title: '处理',
+      title: t('trace.expectedItem'),
+      dataIndex: 'expectedItemCode',
+      key: 'expectedItemCode',
+      width: 140,
+    },
+    {
+      title: t('trace.action'),
       dataIndex: 'action',
       key: 'action',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'BLOCK' ? 'red' : 'orange'}>
-          {value === 'BLOCK' ? '阻断' : '告警'}
+          {value === 'BLOCK' ? t('trace.block') : t('trace.warn')}
         </Tag>
       ),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('trace.enabled') : t('trace.disabled')}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'op',
       width: 90,
       render: (_, record) =>
         hasPermission('sys:mes:trace:scan') ? (
           <Button type="link" size="small" onClick={() => openRule(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -1268,20 +1303,20 @@ function ScanPanel() {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={5} style={{ margin: 0 }}>
-        扫码校验
+        {t('trace.scanTitle')}
       </Typography.Title>
       <Form form={scanForm} layout="inline">
-        <Form.Item name="barcodeValue" rules={[{ required: true, message: '请输入条码' }]}>
-          <Input placeholder="扫描条码" style={{ width: 240 }} />
+        <Form.Item name="barcodeValue" rules={[{ required: true, message: t('trace.barcodeRequired') }]}>
+          <Input placeholder={t('trace.scanPlaceholder')} style={{ width: 240 }} />
         </Form.Item>
         <Form.Item name="stationCode">
-          <Input placeholder="工位编码" style={{ width: 140 }} />
+          <Input placeholder={t('trace.stationPlaceholder')} style={{ width: 140 }} />
         </Form.Item>
         <Form.Item name="operationCode">
-          <Input placeholder="工序编码" style={{ width: 140 }} />
+          <Input placeholder={t('trace.operationPlaceholder')} style={{ width: 140 }} />
         </Form.Item>
         <Form.Item name="scanNo">
-          <Input placeholder="扫码幂等键（可选）" style={{ width: 180 }} />
+          <Input placeholder={t('trace.scanNoPlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item>
           <Button
@@ -1289,7 +1324,7 @@ function ScanPanel() {
             disabled={!hasPermission('sys:mes:trace:scan')}
             onClick={submitScan}
           >
-            校验
+            {t('trace.validate')}
           </Button>
         </Form.Item>
       </Form>
@@ -1298,17 +1333,21 @@ function ScanPanel() {
           type={result.blocked ? 'error' : result.duplicate ? 'info' : 'success'}
           showIcon
           message={result.message}
-          description={`条码 ${result.barcodeValue}｜批次 ${result.batchNo ?? '-'}｜物料 ${result.itemCode ?? '-'}`}
+          description={t('trace.resultSummary', {
+            barcode: result.barcodeValue,
+            batch: result.batchNo ?? '-',
+            item: result.itemCode ?? '-',
+          })}
           closable
           onClose={() => setResult(null)}
         />
       ) : null}
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          扫码规则
+          {t('trace.scanRules')}
         </Typography.Title>
         <Button onClick={() => openRule(null)} disabled={!hasPermission('sys:mes:trace:scan')}>
-          新增规则
+          {t('trace.newRule')}
         </Button>
       </Space>
       <Table<MesScanRule>
@@ -1320,54 +1359,54 @@ function ScanPanel() {
       />
       <Modal
         open={ruleOpen}
-        title={editing ? '编辑扫码规则' : '新增扫码规则'}
+        title={editing ? t('trace.editScanRule') : t('trace.newScanRule')}
         onOk={submitRule}
         onCancel={() => setRuleOpen(false)}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={ruleForm} layout="vertical">
           <Form.Item
             name="ruleCode"
-            label="规则编码"
-            rules={[{ required: true, message: '请填写规则编码' }]}
+            label={t('trace.ruleCode')}
+            rules={[{ required: true, message: t('trace.ruleCodeRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="ruleName"
-            label="规则名称"
-            rules={[{ required: true, message: '请填写规则名称' }]}
+            label={t('trace.ruleName')}
+            rules={[{ required: true, message: t('trace.ruleNameRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="stationCode" label="适用工位（空表示不限）">
+          <Form.Item name="stationCode" label={t('trace.applicableStation')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="operationCode" label="适用工序（空表示不限）">
+          <Form.Item name="operationCode" label={t('trace.applicableOperation')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="expectedItemCode" label="期望物料编码（空表示仅校验有效性）">
+          <Form.Item name="expectedItemCode" label={t('trace.expectedItemOptional')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="action" label="命中处理">
+          <Form.Item name="action" label={t('trace.hitAction')}>
             <Select
               options={[
-                { value: 'BLOCK', label: '阻断' },
-                { value: 'WARN', label: '告警' },
+                { value: 'BLOCK', label: t('trace.block') },
+                { value: 'WARN', label: t('trace.warn') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ENABLED', label: t('trace.enabled') },
+                { value: 'DISABLED', label: t('trace.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -1378,6 +1417,7 @@ function ScanPanel() {
 
 /** 物料与追溯页 */
 export default function TracePage({ initialTab = 'barcode' }: { initialTab?: TraceTab }) {
+  const { t } = useI18n();
   const [activeKey, setActiveKey] = useState<TraceTab>(initialTab);
 
   useEffect(() => {
@@ -1385,12 +1425,12 @@ export default function TracePage({ initialTab = 'barcode' }: { initialTab?: Tra
   }, [initialTab]);
 
   const items: TabsProps['items'] = [
-    { key: 'barcode', label: '条码管理', children: <BarcodePanel /> },
-    { key: 'batch', label: '批次管理', children: <BatchPanel /> },
-    { key: 'query', label: '追溯查询', children: <TraceQueryPanel /> },
-    { key: 'stock', label: '线边库存', children: <StockPanel /> },
-    { key: 'replenish', label: '叫料补货', children: <ReplenishPanel /> },
-    { key: 'scan', label: '扫码防错', children: <ScanPanel /> },
+    { key: 'barcode', label: t('trace.tab.barcode'), children: <BarcodePanel /> },
+    { key: 'batch', label: t('trace.tab.batch'), children: <BatchPanel /> },
+    { key: 'query', label: t('trace.tab.query'), children: <TraceQueryPanel /> },
+    { key: 'stock', label: t('trace.tab.stock'), children: <StockPanel /> },
+    { key: 'replenish', label: t('trace.tab.replenish'), children: <ReplenishPanel /> },
+    { key: 'scan', label: t('trace.tab.scan'), children: <ScanPanel /> },
   ];
 
   return (

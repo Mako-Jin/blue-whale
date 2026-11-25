@@ -23,6 +23,8 @@ import {
   type MesMasterData,
 } from '../api/mes';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
 
 /** 格式化数值（空值显示 -） */
 function formatValue(value?: number | string | null): string {
@@ -42,6 +44,7 @@ function formatHours(seconds?: number | null): string {
 
 /** 综合看板页 */
 export default function DashboardPage() {
+  const { t } = useI18n();
   const [dashboard, setDashboard] = useState<MesDashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [live, setLive] = useState(false);
@@ -94,9 +97,10 @@ export default function DashboardPage() {
       if (controller.signal.aborted) {
         return;
       }
-      console.error('[mes-dashboard] SSE 订阅失败', error);
+      // 控制台日志面向开发者，不进词条
+      console.error('[mes-dashboard] SSE subscription failed', error);
       const text = error instanceof Error ? error.message : String(error);
-      message.warning(`实时推送已断开：${text}`);
+      message.warning(tt('dash.liveDisconnected', { reason: text }));
       setLive(false);
     });
     abortRef.current = controller;
@@ -109,10 +113,10 @@ export default function DashboardPage() {
   const handleExport = useCallback(async () => {
     try {
       await exportMesDashboard({ lineId, teamId });
-      message.success('导出已开始');
+      message.success(tt('dash.exportStarted'));
     } catch (error: unknown) {
       const text = error instanceof Error ? error.message : String(error);
-      message.error(`导出失败：${text}`);
+      message.error(tt('dash.exportFailed', { reason: text }));
     }
   }, [lineId, teamId]);
 
@@ -122,11 +126,13 @@ export default function DashboardPage() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          综合看板 {dashboard?.boardDate ? `（${String(dashboard.boardDate).slice(0, 10)}）` : ''}
+          {dashboard?.boardDate
+            ? t('dash.titleWithDate', { date: String(dashboard.boardDate).slice(0, 10) })
+            : t('dash.title')}
         </Typography.Title>
         <Select
           allowClear
-          placeholder="产线"
+          placeholder={t('common.line')}
           style={{ width: 200 }}
           showSearch
           optionFilterProp="label"
@@ -139,7 +145,7 @@ export default function DashboardPage() {
         />
         <Select
           allowClear
-          placeholder="班组"
+          placeholder={t('common.team')}
           style={{ width: 200 }}
           showSearch
           optionFilterProp="label"
@@ -151,102 +157,157 @@ export default function DashboardPage() {
           }))}
         />
         <Space size={4}>
-          <span>实时推送</span>
-          <Switch checked={live} onChange={setLive} checkedChildren="开" unCheckedChildren="关" />
+          <span>{t('dash.live')}</span>
+          <Switch
+            checked={live}
+            onChange={setLive}
+            checkedChildren={t('dash.liveOn')}
+            unCheckedChildren={t('dash.liveOff')}
+          />
         </Space>
         <Button onClick={() => void load()} loading={loading}>
-          刷新
+          {t('common.refresh')}
         </Button>
-        {canExport && <Button onClick={() => void handleExport()}>导出 CSV</Button>}
+        {canExport && (
+          <Button onClick={() => void handleExport()}>{t('common.exportCsv')}</Button>
+        )}
       </Space>
 
       {live && (
         <Alert
           type="success"
           showIcon
-          message={`SSE 实时推送已连接，每 10 秒自动刷新${dashboard?.generatedAt ? `（最近快照 ${String(dashboard.generatedAt).slice(11, 19)}）` : ''}`}
+          message={
+            dashboard?.generatedAt
+              ? t('dash.liveConnectedSnapshot', {
+                  time: String(dashboard.generatedAt).slice(11, 19),
+                })
+              : t('dash.liveConnected')
+          }
         />
       )}
 
-      <Card loading={loading} title="生产域">
+      <Card loading={loading} title={t('dash.production')}>
         <Row gutter={16}>
           <Col xs={12} md={6}>
-            <Statistic title="今日目标" value={formatValue(dashboard?.production.targetQuantity)} />
+            <Statistic
+              title={t('common.todayTarget')}
+              value={formatValue(dashboard?.production.targetQuantity)}
+            />
           </Col>
           <Col xs={12} md={6}>
             <Statistic
-              title="今日完工"
+              title={t('common.todayCompleted')}
               value={formatValue(dashboard?.production.completedQuantity)}
             />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="今日不良" value={formatValue(dashboard?.production.defectQuantity)} />
+            <Statistic
+              title={t('common.todayDefect')}
+              value={formatValue(dashboard?.production.defectQuantity)}
+            />
           </Col>
           <Col xs={12} md={6}>
             <Statistic
-              title="达成率"
+              title={t('common.achievementRate')}
               value={dashboard?.production.achievementRate ?? 0}
               suffix="%"
               precision={2}
             />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="未关闭异常" value={dashboard?.production.exceptionCount ?? 0} />
+            <Statistic
+              title={t('common.openExceptions')}
+              value={dashboard?.production.exceptionCount ?? 0}
+            />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="执行中任务" value={dashboard?.production.activeTaskCount ?? 0} />
+            <Statistic
+              title={t('common.activeTasks')}
+              value={dashboard?.production.activeTaskCount ?? 0}
+            />
           </Col>
         </Row>
       </Card>
 
-      <Card loading={loading} title="质量域">
+      <Card loading={loading} title={t('dash.quality')}>
         <Row gutter={16}>
           <Col xs={12} md={6}>
-            <Statistic title="检验任务" value={dashboard?.quality.inspectionTaskCount ?? 0} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Statistic title="待检任务" value={dashboard?.quality.pendingTaskCount ?? 0} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Statistic title="不合格任务" value={dashboard?.quality.failedTaskCount ?? 0} />
+            <Statistic
+              title={t('dash.inspectionTasks')}
+              value={dashboard?.quality.inspectionTaskCount ?? 0}
+            />
           </Col>
           <Col xs={12} md={6}>
             <Statistic
-              title="首件通过率"
+              title={t('dash.pendingInspections')}
+              value={dashboard?.quality.pendingTaskCount ?? 0}
+            />
+          </Col>
+          <Col xs={12} md={6}>
+            <Statistic
+              title={t('dash.failedInspections')}
+              value={dashboard?.quality.failedTaskCount ?? 0}
+            />
+          </Col>
+          <Col xs={12} md={6}>
+            <Statistic
+              title={t('dash.firstArticlePassRate')}
               value={dashboard?.quality.firstArticlePassRate ?? 0}
               suffix="%"
               precision={2}
             />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="未关闭 NCR" value={dashboard?.quality.ncrOpenCount ?? 0} />
+            <Statistic
+              title={t('dash.openNcr')}
+              value={dashboard?.quality.ncrOpenCount ?? 0}
+            />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="未完成返工" value={dashboard?.quality.reworkOpenCount ?? 0} />
+            <Statistic
+              title={t('dash.openRework')}
+              value={dashboard?.quality.reworkOpenCount ?? 0}
+            />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="SPC 告警样本" value={dashboard?.quality.spcAlertCount ?? 0} />
+            <Statistic
+              title={t('dash.spcAlerts')}
+              value={dashboard?.quality.spcAlertCount ?? 0}
+            />
           </Col>
         </Row>
       </Card>
 
-      <Card loading={loading} title="设备域">
+      <Card loading={loading} title={t('dash.equipment')}>
         <Row gutter={16}>
           <Col xs={12} md={6}>
-            <Statistic title="设备总数" value={dashboard?.equipment.totalEquipmentCount ?? 0} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Statistic title="启用设备" value={dashboard?.equipment.enabledEquipmentCount ?? 0} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Statistic title="故障设备" value={dashboard?.equipment.faultEquipmentCount ?? 0} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Statistic title="当日停机单" value={dashboard?.equipment.todayDowntimeCount ?? 0} />
+            <Statistic
+              title={t('dash.totalEquipment')}
+              value={dashboard?.equipment.totalEquipmentCount ?? 0}
+            />
           </Col>
           <Col xs={12} md={6}>
             <Statistic
-              title="平均 OEE"
+              title={t('dash.enabledEquipment')}
+              value={dashboard?.equipment.enabledEquipmentCount ?? 0}
+            />
+          </Col>
+          <Col xs={12} md={6}>
+            <Statistic
+              title={t('dash.faultEquipment')}
+              value={dashboard?.equipment.faultEquipmentCount ?? 0}
+            />
+          </Col>
+          <Col xs={12} md={6}>
+            <Statistic
+              title={t('dash.todayDowntime')}
+              value={dashboard?.equipment.todayDowntimeCount ?? 0}
+            />
+          </Col>
+          <Col xs={12} md={6}>
+            <Statistic
+              title={t('dash.avgOee')}
               value={
                 dashboard?.equipment.avgOee !== undefined
                   ? Number(dashboard.equipment.avgOee) * 100
@@ -257,7 +318,10 @@ export default function DashboardPage() {
             />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="OEE 快照" value={dashboard?.equipment.oeeSnapshotCount ?? 0} />
+            <Statistic
+              title={t('dash.oeeSnapshots')}
+              value={dashboard?.equipment.oeeSnapshotCount ?? 0}
+            />
           </Col>
         </Row>
         {equipmentStatusEntries.length > 0 && (
@@ -269,30 +333,42 @@ export default function DashboardPage() {
         )}
       </Card>
 
-      <Card loading={loading} title="人员域">
+      <Card loading={loading} title={t('dash.workforce')}>
         <Row gutter={16}>
           <Col xs={12} md={6}>
-            <Statistic title="当日报工次数" value={dashboard?.workforce.todayReportCount ?? 0} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Statistic title="有效工时记录" value={dashboard?.workforce.todayWorkHourCount ?? 0} />
+            <Statistic
+              title={t('dash.reportCount')}
+              value={dashboard?.workforce.todayReportCount ?? 0}
+            />
           </Col>
           <Col xs={12} md={6}>
             <Statistic
-              title="当日净工时"
+              title={t('dash.workHourRecords')}
+              value={dashboard?.workforce.todayWorkHourCount ?? 0}
+            />
+          </Col>
+          <Col xs={12} md={6}>
+            <Statistic
+              title={t('dash.netWorkHours')}
               value={formatHours(dashboard?.workforce.todayNetWorkSeconds)}
               suffix="h"
             />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic title="当日有效排班" value={dashboard?.workforce.activeShiftCount ?? 0} />
-          </Col>
-          <Col xs={12} md={6}>
-            <Statistic title="未确认交接单" value={dashboard?.workforce.draftHandoverCount ?? 0} />
+            <Statistic
+              title={t('dash.activeShifts')}
+              value={dashboard?.workforce.activeShiftCount ?? 0}
+            />
           </Col>
           <Col xs={12} md={6}>
             <Statistic
-              title="当月锁定进度"
+              title={t('dash.draftHandovers')}
+              value={dashboard?.workforce.draftHandoverCount ?? 0}
+            />
+          </Col>
+          <Col xs={12} md={6}>
+            <Statistic
+              title={t('dash.monthlyLock')}
               value={`${dashboard?.workforce.monthlyLockedCount ?? 0}/${dashboard?.workforce.monthlyStatCount ?? 0}`}
             />
           </Col>

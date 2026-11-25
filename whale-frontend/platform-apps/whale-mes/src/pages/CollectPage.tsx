@@ -41,6 +41,7 @@ import {
   type MesMetricSample,
 } from '../api/mes';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
 
 /** 采集页签 */
 export type CollectTab = 'device' | 'point' | 'sample' | 'board' | 'archive';
@@ -52,6 +53,7 @@ function formatTime(value?: string): string {
 
 /** 采集设备 */
 function DevicePanel() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MesCollectDevice[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -75,44 +77,48 @@ function DevicePanel() {
   const submit = async () => {
     const values = await form.validateFields();
     await saveMesCollectDevice({ ...values, id: editing?.id });
-    message.success('采集设备已保存');
+    message.success(t('cl.device.saved'));
     setOpen(false);
     await load();
   };
 
   const heartbeat = async (record: MesCollectDevice) => {
     await heartbeatMesCollectDevice(record.deviceCode);
-    message.success(`心跳已上报：${record.deviceCode}`);
+    message.success(t('cl.device.heartbeatSent', { code: record.deviceCode }));
     await load();
   };
 
   const columns: TableProps<MesCollectDevice>['columns'] = [
-    { title: '设备编码', dataIndex: 'deviceCode', key: 'deviceCode', width: 150 },
-    { title: '名称', dataIndex: 'deviceName', key: 'deviceName', width: 160 },
-    { title: '类型', dataIndex: 'deviceType', key: 'deviceType', width: 110 },
-    { title: '协议', dataIndex: 'protocol', key: 'protocol', width: 90 },
-    { title: 'IP', dataIndex: 'ipAddress', key: 'ipAddress', width: 130 },
-    { title: '产线', dataIndex: 'lineCode', key: 'lineCode', width: 110 },
+    { title: t('cl.device.code'), dataIndex: 'deviceCode', key: 'deviceCode', width: 150 },
+    { title: t('common.name'), dataIndex: 'deviceName', key: 'deviceName', width: 160 },
+    { title: t('common.type'), dataIndex: 'deviceType', key: 'deviceType', width: 110 },
+    { title: t('cl.protocol'), dataIndex: 'protocol', key: 'protocol', width: 90 },
+    { title: t('cl.ip'), dataIndex: 'ipAddress', key: 'ipAddress', width: 130 },
+    { title: t('common.line'), dataIndex: 'lineCode', key: 'lineCode', width: 110 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'ONLINE' ? 'green' : value === 'DISABLED' ? 'default' : 'orange'}>
-          {value === 'ONLINE' ? '在线' : value === 'DISABLED' ? '停用' : '离线'}
+          {value === 'ONLINE'
+            ? t('cl.online')
+            : value === 'DISABLED'
+              ? t('cl.disabled')
+              : t('cl.offline')}
         </Tag>
       ),
     },
     {
-      title: '最后心跳',
+      title: t('cl.device.lastHeartbeat'),
       dataIndex: 'lastHeartbeatAt',
       key: 'lastHeartbeatAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_, record) => (
@@ -128,10 +134,10 @@ function DevicePanel() {
                   setOpen(true);
                 }}
               >
-                编辑
+                {t('common.edit')}
               </Button>
               <Button type="link" size="small" onClick={() => void heartbeat(record)}>
-                心跳
+                {t('cl.device.heartbeat')}
               </Button>
             </>
           )}
@@ -143,7 +149,7 @@ function DevicePanel() {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         {canManage && (
           <Button
             type="primary"
@@ -153,7 +159,7 @@ function DevicePanel() {
               setOpen(true);
             }}
           >
-            新增采集设备
+            {t('cl.device.create')}
           </Button>
         )}
       </Space>
@@ -167,7 +173,7 @@ function DevicePanel() {
       />
 
       <Modal
-        title={editing ? '编辑采集设备' : '新增采集设备'}
+        title={editing ? t('cl.device.edit') : t('cl.device.create')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -180,28 +186,28 @@ function DevicePanel() {
         >
           <Form.Item
             name="deviceCode"
-            label="设备编码"
-            rules={[{ required: true, message: '请输入设备编码' }]}
+            label={t('cl.device.code')}
+            rules={[{ required: true, message: t('cl.device.codeRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="deviceName"
-            label="名称"
-            rules={[{ required: true, message: '请输入名称' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('cl.nameRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="deviceType" label="类型">
+          <Form.Item name="deviceType" label={t('cl.device.type')}>
             <Select
               options={[
-                { value: 'GATEWAY', label: '网关' },
+                { value: 'GATEWAY', label: t('cl.deviceType.GATEWAY') },
                 { value: 'PLC', label: 'PLC' },
                 { value: 'SCADA', label: 'SCADA' },
               ]}
             />
           </Form.Item>
-          <Form.Item name="protocol" label="协议">
+          <Form.Item name="protocol" label={t('cl.protocol')}>
             <Select
               options={[
                 { value: 'REST', label: 'REST' },
@@ -211,31 +217,31 @@ function DevicePanel() {
               ]}
             />
           </Form.Item>
-          <Form.Item name="ipAddress" label="IP 地址">
+          <Form.Item name="ipAddress" label={t('cl.ip')}>
             <Input />
           </Form.Item>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="lineId" label="产线 ID">
+              <Form.Item name="lineId" label={t('cl.lineId')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="lineCode" label="产线编码">
+              <Form.Item name="lineCode" label={t('cl.lineCode')}>
                 <Input />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               options={[
-                { value: 'ONLINE', label: '在线' },
-                { value: 'OFFLINE', label: '离线' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ONLINE', label: t('cl.online') },
+                { value: 'OFFLINE', label: t('cl.offline') },
+                { value: 'DISABLED', label: t('cl.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
@@ -252,6 +258,7 @@ function PointPanel({
   devices: MesCollectDevice[];
   equipment: MesEquipment[];
 }) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MesCollectPoint[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -275,33 +282,38 @@ function PointPanel({
   const submit = async () => {
     const values = await form.validateFields();
     await saveMesCollectPoint({ ...values, id: editing?.id });
-    message.success('采集点已保存');
+    message.success(t('cl.point.saved'));
     setOpen(false);
     await load();
   };
 
   const columns: TableProps<MesCollectPoint>['columns'] = [
-    { title: '采集点编码', dataIndex: 'pointCode', key: 'pointCode', width: 150 },
-    { title: '名称', dataIndex: 'pointName', key: 'pointName', width: 160 },
-    { title: '采集设备', dataIndex: 'deviceCode', key: 'deviceCode', width: 140 },
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
-    { title: '指标类型', dataIndex: 'metricType', key: 'metricType', width: 110 },
-    { title: '单位', dataIndex: 'unit', key: 'unit', width: 80 },
+    { title: t('cl.point.code'), dataIndex: 'pointCode', key: 'pointCode', width: 150 },
+    { title: t('common.name'), dataIndex: 'pointName', key: 'pointName', width: 160 },
+    { title: t('cl.point.device'), dataIndex: 'deviceCode', key: 'deviceCode', width: 140 },
+    { title: t('cl.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('cl.metricType'), dataIndex: 'metricType', key: 'metricType', width: 110 },
+    { title: t('cl.unit'), dataIndex: 'unit', key: 'unit', width: 80 },
     {
-      title: '采集间隔(秒)',
+      title: t('cl.collectInterval'),
       dataIndex: 'collectIntervalSeconds',
       key: 'collectIntervalSeconds',
       width: 120,
     },
     {
-      title: '启用',
+      title: t('cl.enabledField'),
       dataIndex: 'enabled',
       key: 'enabled',
       width: 80,
-      render: (value: number) => (value === 1 ? <Tag color="green">启用</Tag> : <Tag>停用</Tag>),
+      render: (value: number) =>
+        value === 1 ? (
+          <Tag color="green">{t('cl.enabled')}</Tag>
+        ) : (
+          <Tag>{t('cl.disabled')}</Tag>
+        ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 90,
       render: (_, record) =>
@@ -315,7 +327,7 @@ function PointPanel({
               setOpen(true);
             }}
           >
-            编辑
+            {t('common.edit')}
           </Button>
         ) : (
           '-'
@@ -326,7 +338,7 @@ function PointPanel({
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         {canManage && (
           <Button
             type="primary"
@@ -336,7 +348,7 @@ function PointPanel({
               setOpen(true);
             }}
           >
-            新增采集点
+            {t('cl.point.create')}
           </Button>
         )}
       </Space>
@@ -350,7 +362,7 @@ function PointPanel({
       />
 
       <Modal
-        title={editing ? '编辑采集点' : '新增采集点'}
+        title={editing ? t('cl.point.edit') : t('cl.point.create')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -363,19 +375,19 @@ function PointPanel({
         >
           <Form.Item
             name="pointCode"
-            label="采集点编码"
-            rules={[{ required: true, message: '请输入采集点编码' }]}
+            label={t('cl.point.code')}
+            rules={[{ required: true, message: t('cl.point.codeRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="pointName"
-            label="名称"
-            rules={[{ required: true, message: '请输入名称' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('cl.nameRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="deviceId" label="采集设备">
+          <Form.Item name="deviceId" label={t('cl.point.device')}>
             <Select
               allowClear
               showSearch
@@ -386,10 +398,10 @@ function PointPanel({
               }))}
             />
           </Form.Item>
-          <Form.Item name="deviceCode" label="采集设备编码">
+          <Form.Item name="deviceCode" label={t('cl.point.deviceCode')}>
             <Input />
           </Form.Item>
-          <Form.Item name="equipmentId" label="关联设备">
+          <Form.Item name="equipmentId" label={t('cl.relatedEquipment')}>
             <Select
               allowClear
               showSearch
@@ -400,39 +412,39 @@ function PointPanel({
               }))}
             />
           </Form.Item>
-          <Form.Item name="operationCode" label="工序编码">
+          <Form.Item name="operationCode" label={t('cl.operationCode')}>
             <Input />
           </Form.Item>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="metricType" label="指标类型">
+              <Form.Item name="metricType" label={t('cl.metricType')}>
                 <Select
                   options={[
-                    { value: 'METRIC', label: '计量值' },
-                    { value: 'COUNTER', label: '计数' },
-                    { value: 'STATUS', label: '状态' },
+                    { value: 'METRIC', label: t('cl.metric.METRIC') },
+                    { value: 'COUNTER', label: t('cl.metric.COUNTER') },
+                    { value: 'STATUS', label: t('cl.metric.STATUS') },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="unit" label="单位">
+              <Form.Item name="unit" label={t('cl.unit')}>
                 <Input />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="collectIntervalSeconds" label="采集间隔（秒）">
+          <Form.Item name="collectIntervalSeconds" label={t('cl.collectIntervalFull')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="enabled" label="是否启用">
+          <Form.Item name="enabled" label={t('cl.enabledField')}>
             <Select
               options={[
-                { value: 1, label: '启用' },
-                { value: 0, label: '停用' },
+                { value: 1, label: t('cl.enabled') },
+                { value: 0, label: t('cl.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
@@ -443,6 +455,7 @@ function PointPanel({
 
 /** 采集样本 */
 function SamplePanel({ points }: { points: MesCollectPoint[] }) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MesMetricSample[]>([]);
   const [loading, setLoading] = useState(false);
   const [pointCode, setPointCode] = useState<string | undefined>(undefined);
@@ -461,18 +474,18 @@ function SamplePanel({ points }: { points: MesCollectPoint[] }) {
   }, [load]);
 
   const columns: TableProps<MesMetricSample>['columns'] = [
-    { title: '采集点', dataIndex: 'pointCode', key: 'pointCode', width: 150 },
-    { title: '设备编码', dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
-    { title: '数值', dataIndex: 'metricValue', key: 'metricValue', width: 120 },
-    { title: '单位', dataIndex: 'unit', key: 'unit', width: 80 },
+    { title: t('cl.pointShort'), dataIndex: 'pointCode', key: 'pointCode', width: 150 },
+    { title: t('cl.equipmentCode'), dataIndex: 'equipmentCode', key: 'equipmentCode', width: 140 },
+    { title: t('cl.value'), dataIndex: 'metricValue', key: 'metricValue', width: 120 },
+    { title: t('cl.unit'), dataIndex: 'unit', key: 'unit', width: 80 },
     {
-      title: '采样时间',
+      title: t('cl.sampledAt'),
       dataIndex: 'sampledAt',
       key: 'sampledAt',
       width: 170,
       render: (value) => formatTime(value as string | undefined),
     },
-    { title: '序号', dataIndex: 'seq', key: 'seq', width: 80 },
+    { title: t('cl.seq'), dataIndex: 'seq', key: 'seq', width: 80 },
   ];
 
   return (
@@ -482,7 +495,7 @@ function SamplePanel({ points }: { points: MesCollectPoint[] }) {
           allowClear
           showSearch
           optionFilterProp="label"
-          placeholder="采集点"
+          placeholder={t('cl.pointShort')}
           style={{ width: 220 }}
           value={pointCode}
           options={points.map((item) => ({
@@ -491,7 +504,7 @@ function SamplePanel({ points }: { points: MesCollectPoint[] }) {
           }))}
           onChange={(value) => setPointCode(value)}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
       </Space>
       <Table<MesMetricSample>
         rowKey="id"
@@ -507,6 +520,7 @@ function SamplePanel({ points }: { points: MesCollectPoint[] }) {
 
 /** 看板配置与实时数据 */
 function BoardPanel() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MesCollectBoard[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -531,7 +545,7 @@ function BoardPanel() {
   const submit = async () => {
     const values = await form.validateFields();
     await saveMesCollectBoard({ ...values, id: editing?.id });
-    message.success('看板已保存');
+    message.success(t('cl.board.saved'));
     setOpen(false);
     await load();
   };
@@ -541,13 +555,13 @@ function BoardPanel() {
   };
 
   const columns: TableProps<MesCollectBoard>['columns'] = [
-    { title: '看板编码', dataIndex: 'boardCode', key: 'boardCode', width: 150 },
-    { title: '名称', dataIndex: 'boardName', key: 'boardName', width: 160 },
-    { title: '产线', dataIndex: 'lineCode', key: 'lineCode', width: 110 },
-    { title: '指标', dataIndex: 'metricCodes', key: 'metricCodes' },
-    { title: '刷新(秒)', dataIndex: 'refreshSeconds', key: 'refreshSeconds', width: 100 },
+    { title: t('cl.board.code'), dataIndex: 'boardCode', key: 'boardCode', width: 150 },
+    { title: t('common.name'), dataIndex: 'boardName', key: 'boardName', width: 160 },
+    { title: t('common.line'), dataIndex: 'lineCode', key: 'lineCode', width: 110 },
+    { title: t('cl.metric'), dataIndex: 'metricCodes', key: 'metricCodes' },
+    { title: t('cl.refreshSeconds'), dataIndex: 'refreshSeconds', key: 'refreshSeconds', width: 100 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 170,
       render: (_, record) => (
@@ -562,11 +576,11 @@ function BoardPanel() {
                 setOpen(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           <Button type="link" size="small" onClick={() => void renderData(record)}>
-            实时数据
+            {t('cl.realtime')}
           </Button>
         </Space>
       ),
@@ -576,7 +590,7 @@ function BoardPanel() {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         {canManage && (
           <Button
             type="primary"
@@ -586,7 +600,7 @@ function BoardPanel() {
               setOpen(true);
             }}
           >
-            新增看板
+            {t('cl.board.create')}
           </Button>
         )}
       </Space>
@@ -600,7 +614,7 @@ function BoardPanel() {
       />
 
       <Modal
-        title={editing ? '编辑看板' : '新增看板'}
+        title={editing ? t('cl.board.edit') : t('cl.board.create')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -613,55 +627,55 @@ function BoardPanel() {
         >
           <Form.Item
             name="boardCode"
-            label="看板编码"
-            rules={[{ required: true, message: '请输入看板编码' }]}
+            label={t('cl.board.code')}
+            rules={[{ required: true, message: t('cl.board.codeRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="boardName"
-            label="名称"
-            rules={[{ required: true, message: '请输入名称' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('cl.nameRequired') }]}
           >
             <Input />
           </Form.Item>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="lineId" label="产线 ID">
+              <Form.Item name="lineId" label={t('cl.lineId')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="lineCode" label="产线编码">
+              <Form.Item name="lineCode" label={t('cl.lineCode')}>
                 <Input />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="refreshSeconds" label="刷新间隔（秒）">
+          <Form.Item name="refreshSeconds" label={t('cl.refreshIntervalFull')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="metricCodes" label="指标编码（逗号分隔）">
+          <Form.Item name="metricCodes" label={t('cl.metricCodes')}>
             <Input.TextArea rows={2} />
           </Form.Item>
-          <Form.Item name="layout" label="布局">
+          <Form.Item name="layout" label={t('cl.layout')}>
             <Input placeholder="GRID / LIST" />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ENABLED', label: t('cl.enabled') },
+                { value: 'DISABLED', label: t('cl.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`实时数据：${boardData?.board.boardCode ?? ''}`}
+        title={t('cl.realtimeTitle', { code: boardData?.board.boardCode ?? '' })}
         open={boardData !== null}
         onCancel={() => setBoardData(null)}
         footer={null}
@@ -671,11 +685,13 @@ function BoardPanel() {
         {boardData && (
           <>
             <Descriptions size="small" column={2} bordered style={{ marginBottom: 12 }}>
-              <Descriptions.Item label="看板">{boardData.board.boardName}</Descriptions.Item>
-              <Descriptions.Item label="刷新间隔">
-                {boardData.board.refreshSeconds} 秒
+              <Descriptions.Item label={t('cl.board')}>
+                {boardData.board.boardName}
               </Descriptions.Item>
-              <Descriptions.Item label="生成时间">
+              <Descriptions.Item label={t('cl.refreshInterval')}>
+                {t('cl.seconds', { count: boardData.board.refreshSeconds ?? 0 })}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('cl.generatedAt')}>
                 {formatTime(boardData.generatedAt)}
               </Descriptions.Item>
             </Descriptions>
@@ -683,11 +699,11 @@ function BoardPanel() {
               rowKey="id"
               size="small"
               columns={[
-                { title: '采集点', dataIndex: 'pointCode', key: 'pointCode' },
-                { title: '数值', dataIndex: 'metricValue', key: 'metricValue' },
-                { title: '单位', dataIndex: 'unit', key: 'unit' },
+                { title: t('cl.pointShort'), dataIndex: 'pointCode', key: 'pointCode' },
+                { title: t('cl.value'), dataIndex: 'metricValue', key: 'metricValue' },
+                { title: t('cl.unit'), dataIndex: 'unit', key: 'unit' },
                 {
-                  title: '采样时间',
+                  title: t('cl.sampledAt'),
                   dataIndex: 'sampledAt',
                   key: 'sampledAt',
                   render: (value) => formatTime(value as string | undefined),
@@ -705,6 +721,7 @@ function BoardPanel() {
 
 /** 归档策略 */
 function ArchivePanel() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MesArchivePolicy[]>([]);
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
@@ -728,33 +745,38 @@ function ArchivePanel() {
   const submit = async () => {
     const values = await form.validateFields();
     await saveMesArchivePolicy({ ...values, id: editing?.id });
-    message.success('归档策略已保存');
+    message.success(t('cl.archive.saved'));
     setOpen(false);
     await load();
   };
 
   const run = async (record: MesArchivePolicy) => {
     const result = await runMesArchivePolicy(record.id);
-    message.success(`归档已执行，候选 ${result.lastCandidateCount ?? 0} 条`);
+    message.success(t('cl.archive.ran', { count: result.lastCandidateCount ?? 0 }));
     await load();
   };
 
   const columns: TableProps<MesArchivePolicy>['columns'] = [
-    { title: '策略编码', dataIndex: 'policyCode', key: 'policyCode', width: 150 },
-    { title: '目标表', dataIndex: 'tableName', key: 'tableName', width: 200 },
-    { title: '保留天数', dataIndex: 'retentionDays', key: 'retentionDays', width: 110 },
-    { title: '批次大小', dataIndex: 'archiveBatchSize', key: 'archiveBatchSize', width: 110 },
-    { title: 'Cron', dataIndex: 'cronExpr', key: 'cronExpr', width: 150 },
+    { title: t('cl.policyCode'), dataIndex: 'policyCode', key: 'policyCode', width: 150 },
+    { title: t('cl.tableName'), dataIndex: 'tableName', key: 'tableName', width: 200 },
+    { title: t('cl.retentionDays'), dataIndex: 'retentionDays', key: 'retentionDays', width: 110 },
+    { title: t('cl.batchSize'), dataIndex: 'archiveBatchSize', key: 'archiveBatchSize', width: 110 },
+    { title: t('cl.cron'), dataIndex: 'cronExpr', key: 'cronExpr', width: 150 },
     {
-      title: '上次执行',
+      title: t('cl.lastRun'),
       dataIndex: 'lastRunAt',
       key: 'lastRunAt',
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
-    { title: '候选数', dataIndex: 'lastCandidateCount', key: 'lastCandidateCount', width: 90 },
     {
-      title: '操作',
+      title: t('cl.candidateCount'),
+      dataIndex: 'lastCandidateCount',
+      key: 'lastCandidateCount',
+      width: 90,
+    },
+    {
+      title: t('common.actions'),
       key: 'action',
       width: 150,
       render: (_, record) => (
@@ -769,11 +791,11 @@ function ArchivePanel() {
                 setOpen(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           <Button type="link" size="small" onClick={() => void run(record)}>
-            执行
+            {t('cl.run')}
           </Button>
         </Space>
       ),
@@ -783,7 +805,7 @@ function ArchivePanel() {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         {canManage && (
           <Button
             type="primary"
@@ -793,7 +815,7 @@ function ArchivePanel() {
               setOpen(true);
             }}
           >
-            新增归档策略
+            {t('cl.archive.create')}
           </Button>
         )}
       </Space>
@@ -807,7 +829,7 @@ function ArchivePanel() {
       />
 
       <Modal
-        title={editing ? '编辑归档策略' : '新增归档策略'}
+        title={editing ? t('cl.archive.edit') : t('cl.archive.create')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -826,40 +848,40 @@ function ArchivePanel() {
         >
           <Form.Item
             name="policyCode"
-            label="策略编码"
-            rules={[{ required: true, message: '请输入策略编码' }]}
+            label={t('cl.policyCode')}
+            rules={[{ required: true, message: t('cl.policyCodeRequired') }]}
           >
             <Input />
           </Form.Item>
           <Form.Item
             name="tableName"
-            label="目标表"
-            rules={[{ required: true, message: '请输入目标表' }]}
+            label={t('cl.tableName')}
+            rules={[{ required: true, message: t('cl.tableNameRequired') }]}
           >
             <Select options={[{ value: 'mes_cl_metric_sample', label: 'mes_cl_metric_sample' }]} />
           </Form.Item>
           <Form.Item
             name="retentionDays"
-            label="保留天数"
-            rules={[{ required: true, message: '请输入保留天数' }]}
+            label={t('cl.retentionDays')}
+            rules={[{ required: true, message: t('cl.retentionRequired') }]}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="archiveBatchSize" label="批次大小">
+          <Form.Item name="archiveBatchSize" label={t('cl.batchSize')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="cronExpr" label="Cron 表达式">
+          <Form.Item name="cronExpr" label={t('cl.cron')}>
             <Input />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
+                { value: 'ENABLED', label: t('cl.enabled') },
+                { value: 'DISABLED', label: t('cl.disabled') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
@@ -870,6 +892,7 @@ function ArchivePanel() {
 
 /** 采集页 */
 export default function CollectPage({ initialTab = 'device' }: { initialTab?: CollectTab }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<CollectTab>(initialTab);
   const [devices, setDevices] = useState<MesCollectDevice[]>([]);
   const [points, setPoints] = useState<MesCollectPoint[]>([]);
@@ -895,21 +918,21 @@ export default function CollectPage({ initialTab = 'device' }: { initialTab?: Co
   }, [initialTab]);
 
   const items: TabsProps['items'] = [
-    { key: 'device', label: '采集设备', children: <DevicePanel /> },
+    { key: 'device', label: t('cl.tab.device'), children: <DevicePanel /> },
     {
       key: 'point',
-      label: '采集点',
+      label: t('cl.tab.point'),
       children: <PointPanel devices={devices} equipment={equipment} />,
     },
-    { key: 'sample', label: '样本明细', children: <SamplePanel points={points} /> },
-    { key: 'board', label: '采集看板', children: <BoardPanel /> },
-    { key: 'archive', label: '归档策略', children: <ArchivePanel /> },
+    { key: 'sample', label: t('cl.tab.sample'), children: <SamplePanel points={points} /> },
+    { key: 'board', label: t('cl.tab.board'), children: <BoardPanel /> },
+    { key: 'archive', label: t('cl.tab.archive'), children: <ArchivePanel /> },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Typography.Title level={5} style={{ margin: 0 }}>
-        数据采集
+        {t('cl.title')}
       </Typography.Title>
       <Tabs
         activeKey={tab}

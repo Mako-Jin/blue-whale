@@ -27,15 +27,17 @@ import {
   type MesTaskStatus,
 } from '../api/mes';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 任务状态文案 */
-const TASK_STATUS_LABEL: Record<MesTaskStatus, string> = {
-  PLANNED: '待派工',
-  DISPATCHED: '已派工',
-  IN_PROGRESS: '生产中',
-  PAUSED: '已暂停',
-  COMPLETED: '已完工',
-  SCRAPPED: '已报废',
+/** 任务状态文案：只存词条键，渲染期现翻 */
+const TASK_STATUS_LABEL_KEYS: Record<MesTaskStatus, MessageKey> = {
+  PLANNED: 'taskStatus.PLANNED',
+  DISPATCHED: 'taskStatus.DISPATCHED',
+  IN_PROGRESS: 'taskStatus.IN_PROGRESS',
+  PAUSED: 'taskStatus.PAUSED',
+  COMPLETED: 'taskStatus.COMPLETED',
+  SCRAPPED: 'taskStatus.SCRAPPED',
 };
 
 /** 任务状态标签颜色 */
@@ -80,6 +82,7 @@ interface ScrapFormValues {
 
 /** 生产执行页 */
 export default function ExecutionPage() {
+  const { t } = useI18n();
   const [tasks, setTasks] = useState<MesTask[]>([]);
   const [status, setStatus] = useState<MesTaskStatus | undefined>('DISPATCHED');
   const [loading, setLoading] = useState(false);
@@ -112,10 +115,15 @@ export default function ExecutionPage() {
   const handleAction = async (task: MesTask, action: MesTaskAction) => {
     try {
       await runMesTaskAction(task.id, action);
-      message.success(`${TASK_STATUS_LABEL[task.status]}任务已提交：${action}`);
+      message.success(
+        t('exec.actionSubmitted', {
+          status: t(TASK_STATUS_LABEL_KEYS[task.status]),
+          action,
+        }),
+      );
       await load();
     } catch {
-      message.error('操作失败：请确认任务当前状态允许该动作');
+      message.error(t('exec.actionFailed'));
     }
   };
 
@@ -145,11 +153,11 @@ export default function ExecutionPage() {
         defects: values.defects?.filter((item) => item?.defectCode && item.quantity > 0),
       };
       await reportMesProduction(input);
-      message.success('报工成功');
+      message.success(t('exec.reportSuccess'));
       setReportTask(null);
       await load();
     } catch {
-      message.error('报工失败：请确认报工数量口径与累计数量不超过已派工');
+      message.error(t('exec.reportFailed'));
     }
   };
 
@@ -168,52 +176,58 @@ export default function ExecutionPage() {
         quantity: values.quantity,
         remark: values.remark,
       });
-      message.success('报废登记成功');
+      message.success(t('exec.scrapSuccess'));
       setScrapTask(null);
       await load();
     } catch {
-      message.error('报废失败：请确认报废数量不超过已派工剩余数量');
+      message.error(t('exec.scrapFailed'));
     }
   };
 
   const columns: TableProps<MesTask>['columns'] = [
-    { title: '任务编号', dataIndex: 'taskNo', key: 'taskNo', width: 190 },
-    { title: '工单编码', dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    { title: t('board.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 190 },
+    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
     {
-      title: '工序',
+      title: t('common.operation'),
       key: 'operation',
       width: 160,
       render: (_, record) =>
         `${record.operationCode ?? ''} ${record.operationName ?? ''}`.trim() || '-',
     },
     {
-      title: '已派工 / 已完工',
+      title: t('exec.dispatchedCompleted'),
       key: 'quantity',
       width: 150,
       render: (_, record) =>
         `${formatQuantity(record.dispatchedQuantity)} / ${formatQuantity(record.completedQuantity)}`,
     },
     {
-      title: '累计报工',
+      title: t('exec.reported'),
       key: 'reportedQuantity',
       width: 140,
       render: (_, record) =>
-        `${formatQuantity(record.reportedQuantity)}（合格 ${formatQuantity(record.qualifiedQuantity)} / 不良 ${formatQuantity(record.defectQuantity)}）`,
+        t('exec.reportedDetail', {
+          reported: formatQuantity(record.reportedQuantity),
+          qualified: formatQuantity(record.qualifiedQuantity),
+          defect: formatQuantity(record.defectQuantity),
+        }),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => {
         const current = value as MesTaskStatus;
         return (
-          <Tag color={TASK_STATUS_COLOR[current]}>{TASK_STATUS_LABEL[current] ?? current}</Tag>
+          <Tag color={TASK_STATUS_COLOR[current]}>
+            {TASK_STATUS_LABEL_KEYS[current] ? t(TASK_STATUS_LABEL_KEYS[current]) : current}
+          </Tag>
         );
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 300,
       render: (_, record) => {
@@ -222,34 +236,34 @@ export default function ExecutionPage() {
           <Space size="small" wrap>
             {record.status === 'DISPATCHED' ? (
               <Button type="link" size="small" onClick={() => handleAction(record, 'start')}>
-                开工
+                {t('exec.start')}
               </Button>
             ) : null}
             {record.status === 'IN_PROGRESS' ? (
               <Button type="link" size="small" onClick={() => handleAction(record, 'pause')}>
-                暂停
+                {t('exec.pause')}
               </Button>
             ) : null}
             {record.status === 'PAUSED' ? (
               <Button type="link" size="small" onClick={() => handleAction(record, 'resume')}>
-                恢复
+                {t('exec.resume')}
               </Button>
             ) : null}
             {record.status === 'IN_PROGRESS' || record.status === 'PAUSED' ? (
               <>
                 {hasPermission('sys:mes:execution:report') ? (
                   <Button type="link" size="small" onClick={() => openReport(record)}>
-                    报工
+                    {t('exec.report')}
                   </Button>
                 ) : null}
                 <Popconfirm
-                  title="确认完成任务？完工数量取累计合格数"
-                  okText="完工"
-                  cancelText="取消"
+                  title={t('exec.confirmComplete')}
+                  okText={t('exec.complete')}
+                  cancelText={t('common.cancel')}
                   onConfirm={() => handleAction(record, 'complete')}
                 >
                   <Button type="link" size="small">
-                    完工
+                    {t('exec.complete')}
                   </Button>
                 </Popconfirm>
               </>
@@ -258,7 +272,7 @@ export default function ExecutionPage() {
             record.status === 'IN_PROGRESS' ||
             record.status === 'PAUSED' ? (
               <Button type="link" size="small" danger onClick={() => openScrap(record)}>
-                报废
+                {t('exec.scrap')}
               </Button>
             ) : null}
           </Space>
@@ -271,15 +285,18 @@ export default function ExecutionPage() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          生产执行
+          {t('exec.title')}
         </Typography.Title>
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 160 }}
           value={status}
           onChange={(value) => setStatus(value as MesTaskStatus | undefined)}
-          options={EXECUTABLE_STATUS.map((value) => ({ value, label: TASK_STATUS_LABEL[value] }))}
+          options={EXECUTABLE_STATUS.map((value) => ({
+            value,
+            label: t(TASK_STATUS_LABEL_KEYS[value]),
+          }))}
         />
       </Space>
       <Table<MesTask>
@@ -291,27 +308,27 @@ export default function ExecutionPage() {
       />
       <Modal
         open={reportTask !== null}
-        title={`报工 - ${reportTask?.taskNo ?? ''}`}
+        title={t('exec.reportTitle', { no: reportTask?.taskNo ?? '' })}
         onOk={submitReport}
         onCancel={() => setReportTask(null)}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={reportForm} layout="vertical">
           <Form.Item
             name="reportQuantity"
-            label="报工数量"
-            rules={[{ required: true, message: '请填写报工数量' }]}
+            label={t('exec.reportQuantity')}
+            rules={[{ required: true, message: t('exec.reportQtyRequired') }]}
           >
             <InputNumber min={0.0001} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="qualifiedQuantity"
-            label="合格数量"
+            label={t('exec.qualified')}
             dependencies={['reportQuantity', 'defectQuantity']}
             rules={[
-              { required: true, message: '请填写合格数量' },
+              { required: true, message: t('exec.qualifiedRequired') },
               ({ getFieldValue }) => ({
                 validator: (_, value) => {
                   const report = getFieldValue('reportQuantity') as number;
@@ -319,7 +336,7 @@ export default function ExecutionPage() {
                   if (!value || !report) return Promise.resolve();
                   return Number(value) + Number(defect || 0) === Number(report)
                     ? Promise.resolve()
-                    : Promise.reject(new Error('合格数量 + 不良数量必须等于报工数量'));
+                    : Promise.reject(new Error(t('exec.quantityMismatch')));
                 },
               }),
             ]}
@@ -328,10 +345,10 @@ export default function ExecutionPage() {
           </Form.Item>
           <Form.Item
             name="defectQuantity"
-            label="不良数量"
+            label={t('exec.defect')}
             dependencies={['reportQuantity', 'qualifiedQuantity']}
             rules={[
-              { required: true, message: '请填写不良数量' },
+              { required: true, message: t('exec.defectRequired') },
               ({ getFieldValue }) => ({
                 validator: (_, value) => {
                   const report = getFieldValue('reportQuantity') as number;
@@ -339,17 +356,17 @@ export default function ExecutionPage() {
                   if (!value || !report) return Promise.resolve();
                   return Number(value) + Number(qualified || 0) === Number(report)
                     ? Promise.resolve()
-                    : Promise.reject(new Error('合格数量 + 不良数量必须等于报工数量'));
+                    : Promise.reject(new Error(t('exec.quantityMismatch')));
                 },
               }),
             ]}
           >
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="reporter" label="报工人">
-            <Input maxLength={64} placeholder="工号或姓名" />
+          <Form.Item name="reporter" label={t('exec.reporter')}>
+            <Input maxLength={64} placeholder={t('exec.reporterPlaceholder')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
           <Form.List name="defects">
@@ -359,10 +376,10 @@ export default function ExecutionPage() {
                   <Space key={field.key} align="baseline" style={{ width: '100%' }}>
                     <Form.Item
                       name={[field.name, 'defectCode']}
-                      rules={[{ required: true, message: '请选择缺陷代码' }]}
+                      rules={[{ required: true, message: t('exec.defectCodeRequired') }]}
                     >
                       <Select
-                        placeholder="缺陷代码"
+                        placeholder={t('exec.defectCode')}
                         style={{ width: 180 }}
                         showSearch
                         optionFilterProp="label"
@@ -374,17 +391,21 @@ export default function ExecutionPage() {
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
-                      rules={[{ required: true, message: '请填写不良数量' }]}
+                      rules={[{ required: true, message: t('exec.defectRequired') }]}
                     >
-                      <InputNumber min={0.0001} placeholder="数量" style={{ width: 120 }} />
+                      <InputNumber
+                        min={0.0001}
+                        placeholder={t('common.quantity')}
+                        style={{ width: 120 }}
+                      />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      移除
+                      {t('exec.remove')}
                     </Button>
                   </Space>
                 ))}
                 <Button type="dashed" onClick={() => add()} block>
-                  添加不良明细
+                  {t('exec.addDefect')}
                 </Button>
               </Space>
             )}
@@ -393,26 +414,26 @@ export default function ExecutionPage() {
       </Modal>
       <Modal
         open={scrapTask !== null}
-        title={`报废登记 - ${scrapTask?.taskNo ?? ''}`}
+        title={t('exec.scrapTitle', { no: scrapTask?.taskNo ?? '' })}
         onOk={submitScrap}
         onCancel={() => setScrapTask(null)}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         okButtonProps={{ danger: true }}
         destroyOnClose
       >
         <Form form={scrapForm} layout="vertical">
           <Form.Item
             name="quantity"
-            label="报废数量"
-            rules={[{ required: true, message: '请填写报废数量' }]}
+            label={t('exec.scrapQuantity')}
+            rules={[{ required: true, message: t('exec.scrapQtyRequired') }]}
           >
             <InputNumber min={0.0001} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="remark"
-            label="报废原因"
-            rules={[{ required: true, message: '请填写报废原因' }]}
+            label={t('exec.scrapReason')}
+            rules={[{ required: true, message: t('exec.scrapReasonRequired') }]}
           >
             <Input.TextArea rows={3} maxLength={255} />
           </Form.Item>

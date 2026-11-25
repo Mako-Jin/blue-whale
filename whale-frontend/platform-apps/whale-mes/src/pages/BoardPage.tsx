@@ -10,15 +10,17 @@ import {
   type MesTask,
   type MesTaskStatus,
 } from '../api/mes';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 任务状态文案 */
-const TASK_STATUS_LABEL: Record<MesTaskStatus, string> = {
-  PLANNED: '待派工',
-  DISPATCHED: '已派工',
-  IN_PROGRESS: '生产中',
-  PAUSED: '已暂停',
-  COMPLETED: '已完工',
-  SCRAPPED: '已报废',
+/** 任务状态文案：只存词条键，渲染期现翻 */
+const TASK_STATUS_LABEL_KEYS: Record<MesTaskStatus, MessageKey> = {
+  PLANNED: 'taskStatus.PLANNED',
+  DISPATCHED: 'taskStatus.DISPATCHED',
+  IN_PROGRESS: 'taskStatus.IN_PROGRESS',
+  PAUSED: 'taskStatus.PAUSED',
+  COMPLETED: 'taskStatus.COMPLETED',
+  SCRAPPED: 'taskStatus.SCRAPPED',
 };
 
 /** 任务状态标签颜色 */
@@ -38,6 +40,7 @@ function formatQuantity(value?: number | string): string {
 
 /** 生产看板页 */
 export default function BoardPage() {
+  const { t } = useI18n();
   const [board, setBoard] = useState<MesBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [lineOptions, setLineOptions] = useState<MesMasterData[]>([]);
@@ -70,31 +73,33 @@ export default function BoardPage() {
   }, []);
 
   const columns: TableProps<MesTask>['columns'] = [
-    { title: '任务编号', dataIndex: 'taskNo', key: 'taskNo', width: 190 },
-    { title: '工单编码', dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    { title: t('board.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 190 },
+    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
     {
-      title: '工序',
+      title: t('common.operation'),
       key: 'operation',
       width: 160,
       render: (_, record) =>
         `${record.operationCode ?? ''} ${record.operationName ?? ''}`.trim() || '-',
     },
     {
-      title: '计划数量',
+      title: t('common.plannedQuantity'),
       dataIndex: 'plannedQuantity',
       key: 'plannedQuantity',
       width: 120,
       render: (value) => formatQuantity(value as number | string | undefined),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => {
         const current = value as MesTaskStatus;
         return (
-          <Tag color={TASK_STATUS_COLOR[current]}>{TASK_STATUS_LABEL[current] ?? current}</Tag>
+          <Tag color={TASK_STATUS_COLOR[current]}>
+            {TASK_STATUS_LABEL_KEYS[current] ? t(TASK_STATUS_LABEL_KEYS[current]) : current}
+          </Tag>
         );
       },
     },
@@ -104,11 +109,13 @@ export default function BoardPage() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          生产看板 {board?.boardDate ? `（${String(board.boardDate).slice(0, 10)}）` : ''}
+          {board?.boardDate
+            ? t('board.titleWithDate', { date: String(board.boardDate).slice(0, 10) })
+            : t('board.title')}
         </Typography.Title>
         <Select
           allowClear
-          placeholder="产线"
+          placeholder={t('common.line')}
           style={{ width: 200 }}
           showSearch
           optionFilterProp="label"
@@ -121,7 +128,7 @@ export default function BoardPage() {
         />
         <Select
           allowClear
-          placeholder="班组"
+          placeholder={t('common.team')}
           style={{ width: 200 }}
           showSearch
           optionFilterProp="label"
@@ -136,27 +143,33 @@ export default function BoardPage() {
       <Card loading={loading}>
         <Row gutter={16}>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="今日目标" value={formatQuantity(board?.targetQuantity)} />
-          </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Statistic title="今日完工" value={formatQuantity(board?.completedQuantity)} />
-          </Col>
-          <Col xs={24} sm={12} md={6}>
-            <Statistic title="今日不良" value={formatQuantity(board?.defectQuantity)} />
+            <Statistic title={t('common.todayTarget')} value={formatQuantity(board?.targetQuantity)} />
           </Col>
           <Col xs={24} sm={12} md={6}>
             <Statistic
-              title="达成率"
+              title={t('common.todayCompleted')}
+              value={formatQuantity(board?.completedQuantity)}
+            />
+          </Col>
+          <Col xs={24} sm={12} md={6}>
+            <Statistic
+              title={t('common.todayDefect')}
+              value={formatQuantity(board?.defectQuantity)}
+            />
+          </Col>
+          <Col xs={24} sm={12} md={6}>
+            <Statistic
+              title={t('common.achievementRate')}
               value={board?.achievementRate ?? 0}
               suffix="%"
               precision={2}
             />
           </Col>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="未关闭异常" value={board?.exceptionCount ?? 0} />
+            <Statistic title={t('common.openExceptions')} value={board?.exceptionCount ?? 0} />
           </Col>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="执行中任务" value={board?.activeTaskCount ?? 0} />
+            <Statistic title={t('common.activeTasks')} value={board?.activeTaskCount ?? 0} />
           </Col>
         </Row>
       </Card>
@@ -166,7 +179,7 @@ export default function BoardPage() {
         columns={columns}
         dataSource={board?.activeTasks ?? []}
         pagination={false}
-        locale={{ emptyText: '暂无执行中的工序任务' }}
+        locale={{ emptyText: t('board.emptyActiveTasks') }}
       />
     </Space>
   );

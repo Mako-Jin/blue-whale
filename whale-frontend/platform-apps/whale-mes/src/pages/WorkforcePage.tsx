@@ -55,115 +55,73 @@ import {
   type MesWorkHour,
   type MesWorkHourInput,
 } from '../api/mes';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
+import { tt } from '../i18n/t';
 import { hasPermission } from '../utils/permission';
 
 /** 人员绩效页签 */
 export type WorkforceTab = 'team' | 'shift' | 'handover' | 'work-hour' | 'performance' | 'skill';
 
 /** 班组成员状态文案 */
-const MEMBER_STATUS_LABEL: Record<string, string> = {
-  ENABLED: '启用',
-  DISABLED: '停用',
+const MEMBER_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  ENABLED: 'wf.memberStatus.enabled',
+  DISABLED: 'wf.memberStatus.disabled',
 };
-
-/** 班组成员状态下拉项 */
-const MEMBER_STATUS_OPTIONS = Object.entries(MEMBER_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
 
 /** 技能等级文案 */
-const SKILL_LEVEL_LABEL: Record<string, string> = {
-  JUNIOR: '初级',
-  MIDDLE: '中级',
-  SENIOR: '高级',
-  EXPERT: '专家',
+const SKILL_LEVEL_LABEL_KEYS: Record<string, MessageKey> = {
+  JUNIOR: 'wf.skillLevel.junior',
+  MIDDLE: 'wf.skillLevel.middle',
+  SENIOR: 'wf.skillLevel.senior',
+  EXPERT: 'wf.skillLevel.expert',
 };
-
-/** 技能等级下拉项 */
-const SKILL_LEVEL_OPTIONS = Object.entries(SKILL_LEVEL_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
 
 /** 排班状态文案 */
-const SHIFT_STATUS_LABEL: Record<string, string> = {
-  ASSIGNED: '已排班',
-  CANCELLED: '已取消',
+const SHIFT_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  ASSIGNED: 'wf.shiftStatus.assigned',
+  CANCELLED: 'wf.shiftStatus.cancelled',
 };
-
-/** 排班状态下拉项 */
-const SHIFT_STATUS_OPTIONS = Object.entries(SHIFT_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
 
 /** 交接班状态文案 */
-const HANDOVER_STATUS_LABEL: Record<string, string> = {
-  DRAFT: '草稿',
-  CONFIRMED: '已确认',
+const HANDOVER_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  DRAFT: 'wf.handoverStatus.draft',
+  CONFIRMED: 'wf.handoverStatus.confirmed',
 };
-
-/** 交接班状态下拉项 */
-const HANDOVER_STATUS_OPTIONS = Object.entries(HANDOVER_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
 
 /** 工时来源文案 */
-const WORK_HOUR_SOURCE_LABEL: Record<string, string> = {
-  REPORT: '报工',
-  MANUAL: '手工',
+const WORK_HOUR_SOURCE_LABEL_KEYS: Record<string, MessageKey> = {
+  REPORT: 'wf.hourSource.report',
+  MANUAL: 'wf.hourSource.manual',
 };
-
-/** 工时来源下拉项 */
-const WORK_HOUR_SOURCE_OPTIONS = Object.entries(WORK_HOUR_SOURCE_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
 
 /** 工时状态文案 */
-const WORK_HOUR_STATUS_LABEL: Record<string, string> = {
-  VALID: '有效',
-  VOID: '已作废',
+const WORK_HOUR_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  VALID: 'wf.hourStatus.valid',
+  VOID: 'wf.hourStatus.void',
 };
-
-/** 工时状态下拉项 */
-const WORK_HOUR_STATUS_OPTIONS = Object.entries(WORK_HOUR_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
-
-/** 主操作标记下拉项 */
-const PRIMARY_OPERATOR_OPTIONS = [
-  { value: 1, label: '是' },
-  { value: 0, label: '否' },
-];
 
 /** 绩效层级文案 */
-const PERFORMANCE_LEVEL_LABEL: Record<string, string> = {
-  DAILY: '日统计',
-  MONTHLY: '月统计',
+const PERFORMANCE_LEVEL_LABEL_KEYS: Record<string, MessageKey> = {
+  DAILY: 'wf.perfLevel.daily',
+  MONTHLY: 'wf.perfLevel.monthly',
 };
-
-/** 绩效层级下拉项 */
-const PERFORMANCE_LEVEL_OPTIONS = Object.entries(PERFORMANCE_LEVEL_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
 
 /** 技能状态文案 */
-const SKILL_STATUS_LABEL: Record<string, string> = {
-  ENABLED: '有效',
-  EXPIRED: '已失效',
-  DISABLED: '停用',
+const SKILL_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  ENABLED: 'wf.skillStatus.enabled',
+  EXPIRED: 'wf.skillStatus.expired',
+  DISABLED: 'wf.skillStatus.disabled',
 };
 
-/** 技能状态下拉项 */
-const SKILL_STATUS_OPTIONS = Object.entries(SKILL_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
+/** 枚举查表转文案：未收录的值原样返回（后端新增枚举时不至于显示空白） */
+function labelOf(
+  table: Record<string, MessageKey>,
+  value: string,
+  translate: (key: MessageKey) => string,
+): string {
+  return table[value] ? translate(table[value]) : value;
+}
 
 /** 日期展示：`YYYY-MM-DD` */
 function formatDate(value?: string): string {
@@ -246,7 +204,7 @@ function paginationConfig(
     pageSize: size,
     total,
     showSizeChanger: true,
-    showTotal: (count) => `共 ${count} 条`,
+    showTotal: (count) => tt('common.total', { count }),
     onChange,
   };
 }
@@ -277,7 +235,20 @@ function TeamMemberPanel() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MesTeamMember | null>(null);
   const [form] = Form.useForm<TeamMemberFormValues>();
+  const { t } = useI18n();
   const canManage = hasPermission('sys:mes:workforce:team');
+  const memberStatusOptions = Object.entries(MEMBER_STATUS_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
+  const skillLevelOptions = Object.entries(SKILL_LEVEL_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
+  const primaryOperatorOptions = [
+    { value: 1, label: t('common.yes') },
+    { value: 0, label: t('common.no') },
+  ];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -291,7 +262,7 @@ function TeamMemberPanel() {
       setRows(page.records);
       setTotal(page.total);
     } catch (error) {
-      showError(error, '班组成员加载失败');
+      showError(error, tt('wf.team.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -304,7 +275,7 @@ function TeamMemberPanel() {
   useEffect(() => {
     void listMesMasterDataOptions('team')
       .then(setTeams)
-      .catch((error: unknown) => showError(error, '班组下拉加载失败'));
+      .catch((error: unknown) => showError(error, tt('wf.teamOptionsFailed')));
   }, []);
 
   const openCreate = () => {
@@ -350,86 +321,91 @@ function TeamMemberPanel() {
     };
     try {
       await saveMesTeamMember(input);
-      message.success('班组成员已保存');
+      message.success(t('wf.team.saved'));
       setOpen(false);
       await load();
     } catch (error) {
-      showError(error, '班组成员保存失败');
+      showError(error, t('wf.team.saveFailed'));
     }
   };
 
   const toggleStatus = async (record: MesTeamMember) => {
     try {
       await changeMesTeamMemberStatus(record.id, record.status !== 'ENABLED');
-      message.success(record.status === 'ENABLED' ? '成员已停用' : '成员已启用');
+      message.success(record.status === 'ENABLED' ? t('wf.team.disabled') : t('wf.team.enabled'));
       await load();
     } catch (error) {
-      showError(error, '成员启停失败');
+      showError(error, t('wf.team.toggleFailed'));
     }
   };
 
   const columns: TableProps<MesTeamMember>['columns'] = [
-    { title: '班组编码', dataIndex: 'teamCode', key: 'teamCode', width: 120 },
-    { title: '员工 ID', dataIndex: 'employeeId', key: 'employeeId', width: 100 },
-    { title: '员工姓名', dataIndex: 'employeeName', key: 'employeeName', width: 120 },
+    { title: t('wf.team.col.teamCode'), dataIndex: 'teamCode', key: 'teamCode', width: 120 },
+    { title: t('common.employeeId'), dataIndex: 'employeeId', key: 'employeeId', width: 100 },
+    { title: t('common.employeeName'), dataIndex: 'employeeName', key: 'employeeName', width: 120 },
     {
-      title: '主操作员',
+      title: t('wf.team.col.primaryOperator'),
       dataIndex: 'primaryOperator',
       key: 'primaryOperator',
       width: 100,
-      render: (value: number) => (value === 1 ? <Tag color="blue">主操作</Tag> : <Tag>普通</Tag>),
+      render: (value: number) =>
+        value === 1 ? (
+          <Tag color="blue">{t('wf.team.tag.primary')}</Tag>
+        ) : (
+          <Tag>{t('wf.team.tag.normal')}</Tag>
+        ),
     },
     {
-      title: '技能等级',
+      title: t('wf.field.skillLevel'),
       dataIndex: 'skillLevel',
       key: 'skillLevel',
       width: 100,
-      render: (value: string) => SKILL_LEVEL_LABEL[value] ?? value ?? '-',
+      render: (value: string) => (value ? labelOf(SKILL_LEVEL_LABEL_KEYS, value, t) : '-'),
     },
     {
-      title: '入组日期',
+      title: t('wf.team.col.joinDate'),
       dataIndex: 'joinDate',
       key: 'joinDate',
       width: 110,
       render: (value: string) => formatDate(value),
     },
     {
-      title: '离组日期',
+      title: t('wf.team.col.leaveDate'),
       dataIndex: 'leaveDate',
       key: 'leaveDate',
       width: 110,
       render: (value: string) => formatDate(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {MEMBER_STATUS_LABEL[value] ?? value}
+          {labelOf(MEMBER_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 160,
       render: (_, record) =>
         canManage ? (
           <Space size="small">
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
             <Popconfirm
-              title={record.status === 'ENABLED' ? '确认停用该成员？' : '确认启用该成员？'}
-              okText="确定"
-              cancelText="取消"
+              title={record.status === 'ENABLED' ? t('wf.team.confirmDisable') : t('wf.team.confirmEnable')}
+              okText={t('common.confirm')}
+              cancelText={t('common.cancel')}
               onConfirm={() => void toggleStatus(record)}
             >
               <Button type="link" size="small" danger={record.status === 'ENABLED'}>
-                {record.status === 'ENABLED' ? '停用' : '启用'}
+                {record.status === 'ENABLED' ? t('wf.team.disable') : t('wf.team.enable')}
               </Button>
             </Popconfirm>
           </Space>
@@ -442,7 +418,7 @@ function TeamMemberPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="员工姓名"
+          placeholder={t('common.employeeName')}
           style={{ width: 180 }}
           onSearch={(value) => {
             setCurrent(1);
@@ -451,19 +427,19 @@ function TeamMemberPanel() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
-          options={MEMBER_STATUS_OPTIONS}
+          options={memberStatusOptions}
           value={status}
           onChange={(value) => {
             setCurrent(1);
             setStatus(value);
           }}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新增成员
+            {t('wf.team.create')}
           </Button>
         )}
       </Space>
@@ -481,7 +457,7 @@ function TeamMemberPanel() {
       />
 
       <Modal
-        title={editing ? '编辑班组成员' : '新增班组成员'}
+        title={editing ? t('wf.team.editTitle') : t('wf.team.createTitle')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -489,39 +465,39 @@ function TeamMemberPanel() {
         width={640}
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="teamId" label="班组" rules={[{ required: true, message: '请选择班组' }]}>
+          <Form.Item name="teamId" label={t('common.team')} rules={[{ required: true, message: t('common.selectTeam') }]}>
             <Select showSearch optionFilterProp="label" options={masterDataOptions(teams)} />
           </Form.Item>
           <Form.Item
             name="employeeId"
-            label="员工 ID"
-            rules={[{ required: true, message: '请输入员工 ID' }]}
+            label={t('common.employeeId')}
+            rules={[{ required: true, message: t('common.requiredEmployeeId') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="employeeName"
-            label="员工姓名"
-            rules={[{ required: true, message: '请输入员工姓名' }]}
+            label={t('common.employeeName')}
+            rules={[{ required: true, message: t('common.requiredEmployeeName') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="primaryOperator" label="是否主操作员">
-            <Select options={PRIMARY_OPERATOR_OPTIONS} />
+          <Form.Item name="primaryOperator" label={t('wf.team.primaryField')}>
+            <Select options={primaryOperatorOptions} />
           </Form.Item>
-          <Form.Item name="skillLevel" label="技能等级">
-            <Select allowClear options={SKILL_LEVEL_OPTIONS} />
+          <Form.Item name="skillLevel" label={t('wf.field.skillLevel')}>
+            <Select allowClear options={skillLevelOptions} />
           </Form.Item>
-          <Form.Item name="joinDate" label="入组日期">
+          <Form.Item name="joinDate" label={t('wf.team.joinDateField')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="leaveDate" label="离组日期">
+          <Form.Item name="leaveDate" label={t('wf.team.leaveDateField')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select options={MEMBER_STATUS_OPTIONS} />
+          <Form.Item name="status" label={t('common.status')}>
+            <Select options={memberStatusOptions} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -562,7 +538,16 @@ function ShiftPanel() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MesShiftAssignment | null>(null);
   const [form] = Form.useForm<ShiftFormValues>();
+  const { t } = useI18n();
   const canManage = hasPermission('sys:mes:workforce:shift');
+  const shiftStatusOptions = Object.entries(SHIFT_STATUS_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
+  const primaryOperatorOptions = [
+    { value: 1, label: t('common.yes') },
+    { value: 0, label: t('common.no') },
+  ];
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -577,7 +562,7 @@ function ShiftPanel() {
       setRows(page.records);
       setTotal(page.total);
     } catch (error) {
-      showError(error, '排班分配加载失败');
+      showError(error, tt('wf.shift.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -600,7 +585,7 @@ function ShiftPanel() {
         setWorkCenters(workCenterItems);
         setShifts(shiftItems);
       })
-      .catch((error: unknown) => showError(error, '排班下拉加载失败'));
+      .catch((error: unknown) => showError(error, tt('wf.shift.optionsFailed')));
   }, []);
 
   const openCreate = () => {
@@ -649,87 +634,88 @@ function ShiftPanel() {
     };
     try {
       await saveMesShiftAssignment(input);
-      message.success('排班已保存');
+      message.success(t('wf.shift.saved'));
       setOpen(false);
       await load();
     } catch (error) {
-      showError(error, '排班保存失败');
+      showError(error, t('wf.shift.saveFailed'));
     }
   };
 
   const cancelShift = async (record: MesShiftAssignment) => {
     try {
       await cancelMesShiftAssignment(record.id);
-      message.success('排班已取消');
+      message.success(t('wf.shift.cancelled'));
       await load();
     } catch (error) {
-      showError(error, '排班取消失败');
+      showError(error, t('wf.shift.cancelFailed'));
     }
   };
 
   const columns: TableProps<MesShiftAssignment>['columns'] = [
     {
-      title: '排班日期',
+      title: t('wf.shift.col.date'),
       dataIndex: 'shiftDate',
       key: 'shiftDate',
       width: 110,
       render: (value: string) => formatDate(value),
     },
-    { title: '班次', dataIndex: 'shiftCode', key: 'shiftCode', width: 100 },
-    { title: '班组', dataIndex: 'teamCode', key: 'teamCode', width: 110 },
-    { title: '工位', dataIndex: 'stationCode', key: 'stationCode', width: 110 },
-    { title: '工作中心', dataIndex: 'workCenterCode', key: 'workCenterCode', width: 110 },
-    { title: '员工', dataIndex: 'employeeName', key: 'employeeName', width: 110 },
+    { title: t('common.shift'), dataIndex: 'shiftCode', key: 'shiftCode', width: 100 },
+    { title: t('common.team'), dataIndex: 'teamCode', key: 'teamCode', width: 110 },
+    { title: t('common.station'), dataIndex: 'stationCode', key: 'stationCode', width: 110 },
+    { title: t('common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 110 },
+    { title: t('common.employee'), dataIndex: 'employeeName', key: 'employeeName', width: 110 },
     {
-      title: '主操作',
+      title: t('wf.shift.col.primary'),
       dataIndex: 'primaryOperator',
       key: 'primaryOperator',
       width: 90,
-      render: (value: number) => (value === 1 ? <Tag color="blue">是</Tag> : <Tag>否</Tag>),
+      render: (value: number) =>
+        value === 1 ? <Tag color="blue">{t('common.yes')}</Tag> : <Tag>{t('common.no')}</Tag>,
     },
     {
-      title: '开始时间',
+      title: t('common.startTime'),
       dataIndex: 'startAt',
       key: 'startAt',
       width: 150,
       render: (value: string) => formatTime(value),
     },
     {
-      title: '结束时间',
+      title: t('common.endTime'),
       dataIndex: 'endAt',
       key: 'endAt',
       width: 150,
       render: (value: string) => formatTime(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'ASSIGNED' ? 'green' : 'default'}>
-          {SHIFT_STATUS_LABEL[value] ?? value}
+          {labelOf(SHIFT_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 150,
       render: (_, record) =>
         canManage && record.status === 'ASSIGNED' ? (
           <Space size="small">
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
             <Popconfirm
-              title="确认取消该排班？"
-              okText="取消排班"
-              cancelText="返回"
+              title={t('wf.shift.confirmCancel')}
+              okText={t('wf.shift.okCancel')}
+              cancelText={t('wf.shift.back')}
               onConfirm={() => void cancelShift(record)}
             >
               <Button type="link" size="small" danger>
-                取消
+                {t('wf.shift.cancelBtn')}
               </Button>
             </Popconfirm>
           </Space>
@@ -742,7 +728,7 @@ function ShiftPanel() {
       <Space wrap>
         <DatePicker
           allowClear
-          placeholder="排班日期"
+          placeholder={t('wf.shift.col.date')}
           value={shiftDate}
           onChange={(value) => {
             setCurrent(1);
@@ -753,7 +739,7 @@ function ShiftPanel() {
           allowClear
           showSearch
           optionFilterProp="label"
-          placeholder="班次"
+          placeholder={t('common.shift')}
           style={{ width: 150 }}
           options={codeOptions(shifts)}
           value={shiftCode}
@@ -764,19 +750,19 @@ function ShiftPanel() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
-          options={SHIFT_STATUS_OPTIONS}
+          options={shiftStatusOptions}
           value={status}
           onChange={(value) => {
             setCurrent(1);
             setStatus(value);
           }}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新增排班
+            {t('wf.shift.create')}
           </Button>
         )}
       </Space>
@@ -794,7 +780,7 @@ function ShiftPanel() {
       />
 
       <Modal
-        title={editing ? '编辑排班分配' : '新增排班分配'}
+        title={editing ? t('wf.shift.editTitle') : t('wf.shift.createTitle')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -804,29 +790,29 @@ function ShiftPanel() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="shiftDate"
-            label="排班日期"
-            rules={[{ required: true, message: '请选择排班日期' }]}
+            label={t('wf.shift.col.date')}
+            rules={[{ required: true, message: t('wf.shift.required.date') }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="shiftCode"
-            label="班次编码"
-            rules={[{ required: true, message: '请选择班次' }]}
+            label={t('wf.shift.shiftCodeField')}
+            rules={[{ required: true, message: t('wf.shift.required.shift') }]}
           >
             <Select showSearch optionFilterProp="label" options={codeOptions(shifts)} />
           </Form.Item>
-          <Form.Item name="teamId" label="班组" rules={[{ required: true, message: '请选择班组' }]}>
+          <Form.Item name="teamId" label={t('common.team')} rules={[{ required: true, message: t('common.selectTeam') }]}>
             <Select showSearch optionFilterProp="label" options={masterDataOptions(teams)} />
           </Form.Item>
           <Form.Item
             name="stationId"
-            label="工位"
-            rules={[{ required: true, message: '请选择工位' }]}
+            label={t('common.station')}
+            rules={[{ required: true, message: t('wf.shift.required.station') }]}
           >
             <Select showSearch optionFilterProp="label" options={masterDataOptions(stations)} />
           </Form.Item>
-          <Form.Item name="workCenterId" label="工作中心">
+          <Form.Item name="workCenterId" label={t('wf.shift.workCenterField')}>
             <Select
               allowClear
               showSearch
@@ -836,28 +822,28 @@ function ShiftPanel() {
           </Form.Item>
           <Form.Item
             name="employeeId"
-            label="员工 ID"
-            rules={[{ required: true, message: '请输入员工 ID' }]}
+            label={t('common.employeeId')}
+            rules={[{ required: true, message: t('common.requiredEmployeeId') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="employeeName"
-            label="员工姓名"
-            rules={[{ required: true, message: '请输入员工姓名' }]}
+            label={t('common.employeeName')}
+            rules={[{ required: true, message: t('common.requiredEmployeeName') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="primaryOperator" label="是否主操作">
-            <Select options={PRIMARY_OPERATOR_OPTIONS} />
+          <Form.Item name="primaryOperator" label={t('wf.shift.primaryField')}>
+            <Select options={primaryOperatorOptions} />
           </Form.Item>
-          <Form.Item name="startAt" label="开始时间">
+          <Form.Item name="startAt" label={t('common.startTime')}>
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="endAt" label="结束时间">
+          <Form.Item name="endAt" label={t('common.endTime')}>
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -898,7 +884,12 @@ function HandoverPanel() {
   const [confirmTarget, setConfirmTarget] = useState<MesHandover | null>(null);
   const [form] = Form.useForm<HandoverFormValues>();
   const [confirmForm] = Form.useForm<{ confirmedBy: string }>();
+  const { t } = useI18n();
   const canManage = hasPermission('sys:mes:workforce:handover');
+  const handoverStatusOptions = Object.entries(HANDOVER_STATUS_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -913,7 +904,7 @@ function HandoverPanel() {
       setRows(page.records);
       setTotal(page.total);
     } catch (error) {
-      showError(error, '交接班加载失败');
+      showError(error, tt('wf.handover.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -929,7 +920,7 @@ function HandoverPanel() {
         setTeams(teamItems);
         setShifts(shiftItems);
       })
-      .catch((error: unknown) => showError(error, '交接班下拉加载失败'));
+      .catch((error: unknown) => showError(error, tt('wf.handover.optionsFailed')));
   }, []);
 
   const openCreate = () => {
@@ -956,11 +947,11 @@ function HandoverPanel() {
     };
     try {
       await createMesHandover(input);
-      message.success('交接班已创建');
+      message.success(t('wf.handover.created'));
       setOpen(false);
       await load();
     } catch (error) {
-      showError(error, '交接班创建失败');
+      showError(error, t('wf.handover.createFailed'));
     }
   };
 
@@ -971,56 +962,56 @@ function HandoverPanel() {
     const values = await confirmForm.validateFields();
     try {
       await confirmMesHandover(confirmTarget.id, values.confirmedBy);
-      message.success('交接班已确认');
+      message.success(t('wf.handover.confirmed'));
       setConfirmTarget(null);
       confirmForm.resetFields();
       await load();
     } catch (error) {
-      showError(error, '交接班确认失败');
+      showError(error, t('wf.handover.confirmFailed'));
     }
   };
 
   const columns: TableProps<MesHandover>['columns'] = [
-    { title: '交接单号', dataIndex: 'handoverNo', key: 'handoverNo', width: 160 },
+    { title: t('wf.handover.col.no'), dataIndex: 'handoverNo', key: 'handoverNo', width: 160 },
     {
-      title: '交接日期',
+      title: t('wf.handover.col.date'),
       dataIndex: 'handoverDate',
       key: 'handoverDate',
       width: 110,
       render: (value: string) => formatDate(value),
     },
-    { title: '班组', dataIndex: 'teamCode', key: 'teamCode', width: 110 },
-    { title: '交班班次', dataIndex: 'fromShiftCode', key: 'fromShiftCode', width: 100 },
-    { title: '接班班次', dataIndex: 'toShiftCode', key: 'toShiftCode', width: 100 },
-    { title: '交班人', dataIndex: 'fromEmployeeName', key: 'fromEmployeeName', width: 100 },
-    { title: '接班人', dataIndex: 'toEmployeeName', key: 'toEmployeeName', width: 100 },
-    { title: '交接内容', dataIndex: 'content', key: 'content', ellipsis: true },
+    { title: t('common.team'), dataIndex: 'teamCode', key: 'teamCode', width: 110 },
+    { title: t('wf.handover.col.fromShift'), dataIndex: 'fromShiftCode', key: 'fromShiftCode', width: 100 },
+    { title: t('wf.handover.col.toShift'), dataIndex: 'toShiftCode', key: 'toShiftCode', width: 100 },
+    { title: t('wf.handover.col.fromEmployee'), dataIndex: 'fromEmployeeName', key: 'fromEmployeeName', width: 100 },
+    { title: t('wf.handover.col.toEmployee'), dataIndex: 'toEmployeeName', key: 'toEmployeeName', width: 100 },
+    { title: t('wf.handover.col.content'), dataIndex: 'content', key: 'content', ellipsis: true },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'CONFIRMED' ? 'green' : 'blue'}>
-          {HANDOVER_STATUS_LABEL[value] ?? value}
+          {labelOf(HANDOVER_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '确认人',
+      title: t('wf.handover.col.confirmedBy'),
       dataIndex: 'confirmedBy',
       key: 'confirmedBy',
       width: 100,
     },
     {
-      title: '确认时间',
+      title: t('wf.handover.col.confirmedAt'),
       dataIndex: 'confirmedAt',
       key: 'confirmedAt',
       width: 150,
       render: (value: string) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
@@ -1033,7 +1024,7 @@ function HandoverPanel() {
               setConfirmTarget(record);
             }}
           >
-            确认
+            {t('common.confirm')}
           </Button>
         ) : null,
     },
@@ -1044,7 +1035,7 @@ function HandoverPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="交接单号"
+          placeholder={t('wf.handover.col.no')}
           style={{ width: 180 }}
           onSearch={(value) => {
             setCurrent(1);
@@ -1053,7 +1044,7 @@ function HandoverPanel() {
         />
         <DatePicker
           allowClear
-          placeholder="交接日期"
+          placeholder={t('wf.handover.col.date')}
           value={handoverDate}
           onChange={(value) => {
             setCurrent(1);
@@ -1062,19 +1053,19 @@ function HandoverPanel() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
-          options={HANDOVER_STATUS_OPTIONS}
+          options={handoverStatusOptions}
           value={status}
           onChange={(value) => {
             setCurrent(1);
             setStatus(value);
           }}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新建交接班
+            {t('wf.handover.create')}
           </Button>
         )}
       </Space>
@@ -1092,7 +1083,7 @@ function HandoverPanel() {
       />
 
       <Modal
-        title="新建交接班"
+        title={t('wf.handover.create')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -1100,63 +1091,63 @@ function HandoverPanel() {
         width={720}
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="handoverNo" label="交接单号">
-            <Input maxLength={64} placeholder="留空自动生成" />
+          <Form.Item name="handoverNo" label={t('wf.handover.col.no')}>
+            <Input maxLength={64} placeholder={t('wf.handover.autoNo')} />
           </Form.Item>
-          <Form.Item name="teamId" label="班组" rules={[{ required: true, message: '请选择班组' }]}>
+          <Form.Item name="teamId" label={t('common.team')} rules={[{ required: true, message: t('common.selectTeam') }]}>
             <Select showSearch optionFilterProp="label" options={masterDataOptions(teams)} />
           </Form.Item>
           <Form.Item
             name="fromShiftCode"
-            label="交班班次"
-            rules={[{ required: true, message: '请选择交班班次' }]}
+            label={t('wf.handover.col.fromShift')}
+            rules={[{ required: true, message: t('wf.handover.required.fromShift') }]}
           >
             <Select showSearch optionFilterProp="label" options={codeOptions(shifts)} />
           </Form.Item>
           <Form.Item
             name="toShiftCode"
-            label="接班班次"
-            rules={[{ required: true, message: '请选择接班班次' }]}
+            label={t('wf.handover.col.toShift')}
+            rules={[{ required: true, message: t('wf.handover.required.toShift') }]}
           >
             <Select showSearch optionFilterProp="label" options={codeOptions(shifts)} />
           </Form.Item>
           <Form.Item
             name="handoverDate"
-            label="交接日期"
-            rules={[{ required: true, message: '请选择交接日期' }]}
+            label={t('wf.handover.col.date')}
+            rules={[{ required: true, message: t('wf.handover.required.date') }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="fromEmployeeId" label="交班人 ID">
+          <Form.Item name="fromEmployeeId" label={t('wf.handover.field.fromEmployeeId')}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="fromEmployeeName" label="交班人姓名">
+          <Form.Item name="fromEmployeeName" label={t('wf.handover.field.fromEmployeeName')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="toEmployeeId" label="接班人 ID">
+          <Form.Item name="toEmployeeId" label={t('wf.handover.field.toEmployeeId')}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="toEmployeeName" label="接班人姓名">
+          <Form.Item name="toEmployeeName" label={t('wf.handover.field.toEmployeeName')}>
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="content"
-            label="交接内容"
-            rules={[{ required: true, message: '请输入交接内容' }]}
+            label={t('wf.handover.col.content')}
+            rules={[{ required: true, message: t('wf.handover.required.content') }]}
           >
             <Input.TextArea rows={3} maxLength={1000} />
           </Form.Item>
-          <Form.Item name="pendingIssues" label="遗留问题">
+          <Form.Item name="pendingIssues" label={t('wf.handover.field.pendingIssues')}>
             <Input.TextArea rows={2} maxLength={1000} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title={`确认交接班：${confirmTarget?.handoverNo ?? ''}`}
+        title={t('wf.handover.confirmTitle', { no: confirmTarget?.handoverNo ?? '' })}
         open={confirmTarget !== null}
         onCancel={() => setConfirmTarget(null)}
         onOk={() => void submitConfirm()}
@@ -1165,8 +1156,8 @@ function HandoverPanel() {
         <Form form={confirmForm} layout="vertical">
           <Form.Item
             name="confirmedBy"
-            label="确认人"
-            rules={[{ required: true, message: '请输入确认人' }]}
+            label={t('wf.handover.col.confirmedBy')}
+            rules={[{ required: true, message: t('wf.handover.required.confirmedBy') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
@@ -1202,7 +1193,16 @@ function WorkHourPanel() {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<WorkHourFormValues>();
+  const { t } = useI18n();
   const canManage = hasPermission('sys:mes:workforce:work-hour');
+  const hourSourceOptions = Object.entries(WORK_HOUR_SOURCE_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
+  const hourStatusOptions = Object.entries(WORK_HOUR_STATUS_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1217,7 +1217,7 @@ function WorkHourPanel() {
       setRows(page.records);
       setTotal(page.total);
     } catch (error) {
-      showError(error, '工时记录加载失败');
+      showError(error, tt('wf.hour.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -1230,7 +1230,7 @@ function WorkHourPanel() {
   useEffect(() => {
     void pageMesTasks({ current: 1, size: 200 })
       .then((page) => setTasks(page.records))
-      .catch((error: unknown) => showError(error, '任务下拉加载失败'));
+      .catch((error: unknown) => showError(error, tt('wf.hour.optionsFailed')));
   }, []);
 
   const openCreate = () => {
@@ -1260,94 +1260,94 @@ function WorkHourPanel() {
     };
     try {
       await registerMesWorkHour(input);
-      message.success('工时已登记');
+      message.success(t('wf.hour.registered'));
       setOpen(false);
       await load();
     } catch (error) {
-      showError(error, '工时登记失败');
+      showError(error, t('wf.hour.registerFailed'));
     }
   };
 
   const voidRecord = async (record: MesWorkHour) => {
     try {
       await voidMesWorkHour(record.id);
-      message.success('工时已作废');
+      message.success(t('wf.hour.voided'));
       await load();
     } catch (error) {
-      showError(error, '工时作废失败');
+      showError(error, t('wf.hour.voidFailed'));
     }
   };
 
   const columns: TableProps<MesWorkHour>['columns'] = [
-    { title: '员工', dataIndex: 'employeeName', key: 'employeeName', width: 110 },
+    { title: t('common.employee'), dataIndex: 'employeeName', key: 'employeeName', width: 110 },
     {
-      title: '工作日期',
+      title: t('wf.hour.col.workDate'),
       dataIndex: 'workDate',
       key: 'workDate',
       width: 110,
       render: (value: string) => formatDate(value),
     },
-    { title: '任务编号', dataIndex: 'taskNo', key: 'taskNo', width: 140 },
-    { title: '工单编码', dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    { title: t('wf.hour.col.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 140 },
+    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
     {
-      title: '开始时间',
+      title: t('common.startTime'),
       dataIndex: 'startAt',
       key: 'startAt',
       width: 150,
       render: (value: string) => formatTime(value),
     },
     {
-      title: '结束时间',
+      title: t('common.endTime'),
       dataIndex: 'endAt',
       key: 'endAt',
       width: 150,
       render: (value: string) => formatTime(value),
     },
     {
-      title: '暂停秒数',
+      title: t('wf.hour.col.pauseSeconds'),
       dataIndex: 'pauseSeconds',
       key: 'pauseSeconds',
       width: 100,
     },
     {
-      title: '净工时',
+      title: t('wf.hour.col.net'),
       dataIndex: 'netSeconds',
       key: 'netSeconds',
       width: 100,
       render: (value: number) => formatSeconds(value),
     },
     {
-      title: '来源',
+      title: t('wf.hour.col.source'),
       dataIndex: 'source',
       key: 'source',
       width: 90,
-      render: (value: string) => WORK_HOUR_SOURCE_LABEL[value] ?? value ?? '-',
+      render: (value: string) => (value ? labelOf(WORK_HOUR_SOURCE_LABEL_KEYS, value, t) : '-'),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'VALID' ? 'green' : 'default'}>
-          {WORK_HOUR_STATUS_LABEL[value] ?? value}
+          {labelOf(WORK_HOUR_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         canManage && record.status === 'VALID' ? (
           <Popconfirm
-            title="确认作废该工时记录？"
-            okText="作废"
-            cancelText="取消"
+            title={t('wf.hour.confirmVoid')}
+            okText={t('wf.hour.voidBtn')}
+            cancelText={t('common.cancel')}
             onConfirm={() => void voidRecord(record)}
           >
             <Button type="link" size="small" danger>
-              作废
+              {t('wf.hour.voidBtn')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -1359,7 +1359,7 @@ function WorkHourPanel() {
       <Space wrap>
         <DatePicker
           allowClear
-          placeholder="工作日期"
+          placeholder={t('wf.hour.col.workDate')}
           value={workDate}
           onChange={(value) => {
             setCurrent(1);
@@ -1368,9 +1368,9 @@ function WorkHourPanel() {
         />
         <Select
           allowClear
-          placeholder="来源"
+          placeholder={t('wf.hour.col.source')}
           style={{ width: 130 }}
-          options={WORK_HOUR_SOURCE_OPTIONS}
+          options={hourSourceOptions}
           value={source}
           onChange={(value) => {
             setCurrent(1);
@@ -1379,19 +1379,19 @@ function WorkHourPanel() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
-          options={WORK_HOUR_STATUS_OPTIONS}
+          options={hourStatusOptions}
           value={status}
           onChange={(value) => {
             setCurrent(1);
             setStatus(value);
           }}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            手工登记
+            {t('wf.hour.manual')}
           </Button>
         )}
       </Space>
@@ -1409,7 +1409,7 @@ function WorkHourPanel() {
       />
 
       <Modal
-        title="手工登记工时"
+        title={t('wf.hour.manualTitle')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -1419,49 +1419,53 @@ function WorkHourPanel() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="employeeId"
-            label="员工 ID"
-            rules={[{ required: true, message: '请输入员工 ID' }]}
+            label={t('common.employeeId')}
+            rules={[{ required: true, message: t('common.requiredEmployeeId') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="employeeName"
-            label="员工姓名"
-            rules={[{ required: true, message: '请输入员工姓名' }]}
+            label={t('common.employeeName')}
+            rules={[{ required: true, message: t('common.requiredEmployeeName') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="workDate"
-            label="工作日期"
-            rules={[{ required: true, message: '请选择工作日期' }]}
+            label={t('wf.hour.col.workDate')}
+            rules={[{ required: true, message: t('wf.hour.required.workDate') }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="taskId" label="任务" rules={[{ required: true, message: '请选择任务' }]}>
+          <Form.Item
+            name="taskId"
+            label={t('common.task')}
+            rules={[{ required: true, message: t('wf.hour.required.task') }]}
+          >
             <Select showSearch optionFilterProp="label" options={taskOptions(tasks)} />
           </Form.Item>
           <Form.Item
             name="startAt"
-            label="开始时间"
-            rules={[{ required: true, message: '请选择开始时间' }]}
+            label={t('common.startTime')}
+            rules={[{ required: true, message: t('wf.hour.required.startAt') }]}
           >
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="endAt"
-            label="结束时间"
-            rules={[{ required: true, message: '请选择结束时间' }]}
+            label={t('common.endTime')}
+            rules={[{ required: true, message: t('wf.hour.required.endAt') }]}
           >
             <DatePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="pauseSeconds" label="暂停秒数">
+          <Form.Item name="pauseSeconds" label={t('wf.hour.col.pauseSeconds')}>
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="source" label="工时来源">
-            <Select options={WORK_HOUR_SOURCE_OPTIONS} />
+          <Form.Item name="source" label={t('wf.hour.sourceField')}>
+            <Select options={hourSourceOptions} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -1485,7 +1489,12 @@ function PerformancePanel() {
   const [periodLocked, setPeriodLocked] = useState(false);
   const [lockOpen, setLockOpen] = useState(false);
   const [lockForm] = Form.useForm<{ lockedBy: string }>();
+  const { t } = useI18n();
   const canAggregate = hasPermission('sys:mes:workforce:performance');
+  const performanceLevelOptions = Object.entries(PERFORMANCE_LEVEL_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
   const canLock = hasPermission('sys:mes:workforce:lock');
 
   const periodCode = statLevel === 'DAILY' ? period.format('YYYYMMDD') : period.format('YYYYMM');
@@ -1509,7 +1518,7 @@ function PerformancePanel() {
       setTotal(page.total);
       setPeriodLocked(lockedPage.total > 0);
     } catch (error) {
-      showError(error, '绩效统计加载失败');
+      showError(error, tt('wf.perf.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -1522,17 +1531,17 @@ function PerformancePanel() {
   useEffect(() => {
     void listMesMasterDataOptions('team')
       .then(setTeams)
-      .catch((error: unknown) => showError(error, '班组下拉加载失败'));
+      .catch((error: unknown) => showError(error, tt('wf.teamOptionsFailed')));
   }, []);
 
   const aggregate = async () => {
     setAggregating(true);
     try {
       const result = await aggregateMesPerformance({ statLevel, periodCode, teamId });
-      message.success(`期间 ${periodCode} 汇总完成，共 ${result.length} 条`);
+      message.success(t('wf.perf.aggregated', { period: periodCode, count: result.length }));
       await load();
     } catch (error) {
-      showError(error, '绩效汇总失败');
+      showError(error, t('wf.perf.aggregateFailed'));
     } finally {
       setAggregating(false);
     }
@@ -1547,93 +1556,97 @@ function PerformancePanel() {
         teamId,
       });
       message.success(
-        `月度锁定完成：本次锁定 ${result.lockedCount} 条，已锁定 ${result.alreadyLockedCount} 条`,
+        t('wf.perf.locked', { locked: result.lockedCount, already: result.alreadyLockedCount }),
       );
       setLockOpen(false);
       lockForm.resetFields();
       await load();
     } catch (error) {
-      showError(error, '月度锁定失败');
+      showError(error, t('wf.perf.lockFailed'));
     }
   };
 
   const columns: TableProps<MesPerformanceStat>['columns'] = [
     {
-      title: '统计层级',
+      title: t('wf.perf.col.level'),
       dataIndex: 'statLevel',
       key: 'statLevel',
       width: 100,
-      render: (value: string) => PERFORMANCE_LEVEL_LABEL[value] ?? value,
+      render: (value: string) => labelOf(PERFORMANCE_LEVEL_LABEL_KEYS, value, t),
     },
-    { title: '员工', dataIndex: 'employeeName', key: 'employeeName', width: 110 },
-    { title: '班组', dataIndex: 'teamCode', key: 'teamCode', width: 110 },
+    { title: t('common.employee'), dataIndex: 'employeeName', key: 'employeeName', width: 110 },
+    { title: t('common.team'), dataIndex: 'teamCode', key: 'teamCode', width: 110 },
     {
-      title: '统计日期',
+      title: t('wf.perf.col.statDate'),
       dataIndex: 'workDate',
       key: 'workDate',
       width: 110,
       render: (value: string) => formatDate(value),
     },
-    { title: '期间编码', dataIndex: 'periodCode', key: 'periodCode', width: 110 },
+    { title: t('wf.perf.col.periodCode'), dataIndex: 'periodCode', key: 'periodCode', width: 110 },
     {
-      title: '产量',
+      title: t('wf.perf.col.production'),
       dataIndex: 'productionQuantity',
       key: 'productionQuantity',
       width: 100,
       render: (value: number | string) => formatQuantity(value),
     },
     {
-      title: '合格数量',
+      title: t('wf.perf.col.qualified'),
       dataIndex: 'qualifiedQuantity',
       key: 'qualifiedQuantity',
       width: 100,
       render: (value: number | string) => formatQuantity(value),
     },
     {
-      title: '不良数量',
+      title: t('wf.perf.col.defect'),
       dataIndex: 'defectQuantity',
       key: 'defectQuantity',
       width: 100,
       render: (value: number | string) => formatQuantity(value),
     },
     {
-      title: '净工时',
+      title: t('wf.perf.col.workTime'),
       dataIndex: 'workSeconds',
       key: 'workSeconds',
       width: 100,
       render: (value: number) => formatSeconds(value),
     },
     {
-      title: '标准工时',
+      title: t('wf.perf.col.standardTime'),
       dataIndex: 'standardSeconds',
       key: 'standardSeconds',
       width: 100,
       render: (value: number) => formatSeconds(value),
     },
     {
-      title: '效率',
+      title: t('wf.perf.col.efficiency'),
       dataIndex: 'efficiency',
       key: 'efficiency',
       width: 100,
       render: (value: number | string) => formatRate(value),
     },
     {
-      title: '合格率',
+      title: t('wf.perf.col.passRate'),
       dataIndex: 'passRate',
       key: 'passRate',
       width: 100,
       render: (value: number | string) => formatRate(value),
     },
     {
-      title: '锁定',
+      title: t('wf.perf.col.locked'),
       dataIndex: 'locked',
       key: 'locked',
       width: 90,
       render: (value: number) =>
-        value === 1 ? <Tag color="orange">已锁定</Tag> : <Tag>未锁定</Tag>,
+        value === 1 ? (
+          <Tag color="orange">{t('wf.perf.tag.locked')}</Tag>
+        ) : (
+          <Tag>{t('wf.perf.tag.unlocked')}</Tag>
+        ),
     },
     {
-      title: '锁定人',
+      title: t('wf.perf.col.lockedBy'),
       dataIndex: 'lockedBy',
       key: 'lockedBy',
       width: 100,
@@ -1643,12 +1656,12 @@ function PerformancePanel() {
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {periodLocked && (
-        <Alert type="warning" showIcon message="该期间月度绩效已锁定，禁止重算与重复锁定" />
+        <Alert type="warning" showIcon message={t('wf.perf.lockAlert')} />
       )}
       <Space wrap>
         <Select
           style={{ width: 130 }}
-          options={PERFORMANCE_LEVEL_OPTIONS}
+          options={performanceLevelOptions}
           value={statLevel}
           onChange={(value) => {
             setCurrent(1);
@@ -1670,7 +1683,7 @@ function PerformancePanel() {
           allowClear
           showSearch
           optionFilterProp="label"
-          placeholder="班组"
+          placeholder={t('common.team')}
           style={{ width: 180 }}
           options={masterDataOptions(teams)}
           value={teamId}
@@ -1679,10 +1692,10 @@ function PerformancePanel() {
             setTeamId(value);
           }}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canAggregate && (
           <Button type="primary" loading={aggregating} onClick={() => void aggregate()}>
-            按期间汇总
+            {t('wf.perf.aggregateBtn')}
           </Button>
         )}
         {canLock && (
@@ -1693,11 +1706,11 @@ function PerformancePanel() {
               setLockOpen(true);
             }}
           >
-            月度锁定
+            {t('wf.perf.lockBtn')}
           </Button>
         )}
         {statLevel !== 'MONTHLY' && !periodLocked && (
-          <Typography.Text type="secondary">月度锁定需切换到月统计</Typography.Text>
+          <Typography.Text type="secondary">{t('wf.perf.lockHint')}</Typography.Text>
         )}
       </Space>
       <Table<MesPerformanceStat>
@@ -1714,7 +1727,7 @@ function PerformancePanel() {
       />
 
       <Modal
-        title={`锁定月度绩效：${monthCode}`}
+        title={t('wf.perf.lockTitle', { period: monthCode })}
         open={lockOpen}
         onCancel={() => setLockOpen(false)}
         onOk={() => void submitLock()}
@@ -1723,8 +1736,8 @@ function PerformancePanel() {
         <Form form={lockForm} layout="vertical">
           <Form.Item
             name="lockedBy"
-            label="锁定人"
-            rules={[{ required: true, message: '请输入锁定人' }]}
+            label={t('wf.perf.col.lockedBy')}
+            rules={[{ required: true, message: t('wf.perf.required.lockedBy') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
@@ -1760,7 +1773,16 @@ function SkillPanel() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MesSkillMatrix | null>(null);
   const [form] = Form.useForm<SkillFormValues>();
+  const { t } = useI18n();
   const canManage = hasPermission('sys:mes:workforce:skill');
+  const skillLevelOptions = Object.entries(SKILL_LEVEL_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
+  const skillStatusOptions = Object.entries(SKILL_STATUS_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1775,7 +1797,7 @@ function SkillPanel() {
       setRows(page.records);
       setTotal(page.total);
     } catch (error) {
-      showError(error, '技能矩阵加载失败');
+      showError(error, tt('wf.skill.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -1824,60 +1846,60 @@ function SkillPanel() {
     };
     try {
       await saveMesSkillMatrix(input);
-      message.success('技能矩阵已保存');
+      message.success(t('wf.skill.saved'));
       setOpen(false);
       await load();
     } catch (error) {
-      showError(error, '技能矩阵保存失败');
+      showError(error, t('wf.skill.saveFailed'));
     }
   };
 
   const columns: TableProps<MesSkillMatrix>['columns'] = [
-    { title: '员工 ID', dataIndex: 'employeeId', key: 'employeeId', width: 100 },
-    { title: '员工姓名', dataIndex: 'employeeName', key: 'employeeName', width: 120 },
-    { title: '技能编码', dataIndex: 'skillCode', key: 'skillCode', width: 130 },
-    { title: '技能名称', dataIndex: 'skillName', key: 'skillName', width: 150 },
+    { title: t('common.employeeId'), dataIndex: 'employeeId', key: 'employeeId', width: 100 },
+    { title: t('common.employeeName'), dataIndex: 'employeeName', key: 'employeeName', width: 120 },
+    { title: t('wf.field.skillCode'), dataIndex: 'skillCode', key: 'skillCode', width: 130 },
+    { title: t('wf.field.skillName'), dataIndex: 'skillName', key: 'skillName', width: 150 },
     {
-      title: '技能等级',
+      title: t('wf.field.skillLevel'),
       dataIndex: 'skillLevel',
       key: 'skillLevel',
       width: 100,
-      render: (value: string) => SKILL_LEVEL_LABEL[value] ?? value ?? '-',
+      render: (value: string) => (value ? labelOf(SKILL_LEVEL_LABEL_KEYS, value, t) : '-'),
     },
     {
-      title: '认证日期',
+      title: t('wf.skill.col.certifiedAt'),
       dataIndex: 'certifiedAt',
       key: 'certifiedAt',
       width: 110,
       render: (value: string) => formatDate(value),
     },
     {
-      title: '失效日期',
+      title: t('wf.skill.col.expiryAt'),
       dataIndex: 'expiryAt',
       key: 'expiryAt',
       width: 110,
       render: (value: string) => formatDate(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : value === 'EXPIRED' ? 'orange' : 'default'}>
-          {SKILL_STATUS_LABEL[value] ?? value}
+          {labelOf(SKILL_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 90,
       render: (_, record) =>
         canManage ? (
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -1888,7 +1910,7 @@ function SkillPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="技能编码"
+          placeholder={t('wf.field.skillCode')}
           style={{ width: 180 }}
           onSearch={(value) => {
             setCurrent(1);
@@ -1897,9 +1919,9 @@ function SkillPanel() {
         />
         <Select
           allowClear
-          placeholder="技能等级"
+          placeholder={t('wf.field.skillLevel')}
           style={{ width: 140 }}
-          options={SKILL_LEVEL_OPTIONS}
+          options={skillLevelOptions}
           value={skillLevel}
           onChange={(value) => {
             setCurrent(1);
@@ -1908,19 +1930,19 @@ function SkillPanel() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
-          options={SKILL_STATUS_OPTIONS}
+          options={skillStatusOptions}
           value={status}
           onChange={(value) => {
             setCurrent(1);
             setStatus(value);
           }}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canManage && (
           <Button type="primary" onClick={openCreate}>
-            新增技能
+            {t('wf.skill.create')}
           </Button>
         )}
       </Space>
@@ -1938,7 +1960,7 @@ function SkillPanel() {
       />
 
       <Modal
-        title={editing ? '编辑技能矩阵' : '新增技能矩阵'}
+        title={editing ? t('wf.skill.editTitle') : t('wf.skill.createTitle')}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => void submit()}
@@ -1948,45 +1970,45 @@ function SkillPanel() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="employeeId"
-            label="员工 ID"
-            rules={[{ required: true, message: '请输入员工 ID' }]}
+            label={t('common.employeeId')}
+            rules={[{ required: true, message: t('common.requiredEmployeeId') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="employeeName"
-            label="员工姓名"
-            rules={[{ required: true, message: '请输入员工姓名' }]}
+            label={t('common.employeeName')}
+            rules={[{ required: true, message: t('common.requiredEmployeeName') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="skillCode"
-            label="技能编码"
-            rules={[{ required: true, message: '请输入技能编码' }]}
+            label={t('wf.field.skillCode')}
+            rules={[{ required: true, message: t('wf.skill.required.code') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
           <Form.Item
             name="skillName"
-            label="技能名称"
-            rules={[{ required: true, message: '请输入技能名称' }]}
+            label={t('wf.field.skillName')}
+            rules={[{ required: true, message: t('wf.skill.required.name') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="skillLevel" label="技能等级">
-            <Select allowClear options={SKILL_LEVEL_OPTIONS} />
+          <Form.Item name="skillLevel" label={t('wf.field.skillLevel')}>
+            <Select allowClear options={skillLevelOptions} />
           </Form.Item>
-          <Form.Item name="certifiedAt" label="认证日期">
+          <Form.Item name="certifiedAt" label={t('wf.skill.col.certifiedAt')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="expiryAt" label="失效日期">
+          <Form.Item name="expiryAt" label={t('wf.skill.col.expiryAt')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select options={SKILL_STATUS_OPTIONS} />
+          <Form.Item name="status" label={t('common.status')}>
+            <Select options={skillStatusOptions} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -1997,6 +2019,7 @@ function SkillPanel() {
 
 /** 人员绩效页 */
 export default function WorkforcePage({ initialTab = 'team' }: { initialTab?: WorkforceTab }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<WorkforceTab>(initialTab);
 
   useEffect(() => {
@@ -2004,12 +2027,12 @@ export default function WorkforcePage({ initialTab = 'team' }: { initialTab?: Wo
   }, [initialTab]);
 
   const items: TabsProps['items'] = [
-    { key: 'team', label: '班组成员', children: <TeamMemberPanel /> },
-    { key: 'shift', label: '排班分配', children: <ShiftPanel /> },
-    { key: 'handover', label: '交接班', children: <HandoverPanel /> },
-    { key: 'work-hour', label: '工时管理', children: <WorkHourPanel /> },
-    { key: 'performance', label: '绩效统计', children: <PerformancePanel /> },
-    { key: 'skill', label: '技能矩阵', children: <SkillPanel /> },
+    { key: 'team', label: t('wf.tab.team'), children: <TeamMemberPanel /> },
+    { key: 'shift', label: t('wf.tab.shift'), children: <ShiftPanel /> },
+    { key: 'handover', label: t('wf.tab.handover'), children: <HandoverPanel /> },
+    { key: 'work-hour', label: t('wf.tab.workHour'), children: <WorkHourPanel /> },
+    { key: 'performance', label: t('wf.tab.performance'), children: <PerformancePanel /> },
+    { key: 'skill', label: t('wf.tab.skill'), children: <SkillPanel /> },
   ];
 
   return (

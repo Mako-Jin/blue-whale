@@ -30,12 +30,14 @@ import {
   type MesScheduleStatus,
 } from '../api/mes';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 计划状态文案 */
-const STATUS_LABEL: Record<MesScheduleStatus, string> = {
-  DRAFT: '草稿',
-  LOCKED: '已锁定',
-  CANCELLED: '已取消',
+/** 计划状态文案：只存词条键，渲染期现翻 */
+const STATUS_LABEL_KEYS: Record<MesScheduleStatus, MessageKey> = {
+  DRAFT: 'sched.status.DRAFT',
+  LOCKED: 'sched.status.LOCKED',
+  CANCELLED: 'sched.status.CANCELLED',
 };
 
 /** 计划状态颜色 */
@@ -44,9 +46,6 @@ const STATUS_COLOR: Record<MesScheduleStatus, string> = {
   LOCKED: 'green',
   CANCELLED: 'red',
 };
-
-/** 计划状态筛选项 */
-const STATUS_FILTER = Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }));
 
 /** 时间展示 */
 function formatTime(value?: string): string {
@@ -62,6 +61,12 @@ interface GenerateFormValues {
 
 /** 有限产能排程页 */
 export default function SchedulingPage() {
+  const { t } = useI18n();
+  // 筛选项在渲染期构造，避免语言冻在首屏
+  const statusFilter = Object.entries(STATUS_LABEL_KEYS).map(([value, labelKey]) => ({
+    value,
+    label: t(labelKey),
+  }));
   const [plans, setPlans] = useState<MesSchedulePlan[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -111,9 +116,13 @@ export default function SchedulingPage() {
         plannedBy: values.plannedBy || undefined,
       });
       message.success(
-        `已生成 ${result.planCount} 个计划 / ${result.slotCount} 个时段${
-          result.unscheduledTasks > 0 ? `，${result.unscheduledTasks} 个任务容量不足` : ''
-        }`,
+        result.unscheduledTasks > 0
+          ? t('sched.generateSuccessUnscheduled', {
+              plans: result.planCount,
+              slots: result.slotCount,
+              tasks: result.unscheduledTasks,
+            })
+          : t('sched.generateSuccess', { plans: result.planCount, slots: result.slotCount }),
       );
       setGenerateOpen(false);
       form.resetFields();
@@ -129,7 +138,7 @@ export default function SchedulingPage() {
   const handleLock = async (plan: MesSchedulePlan) => {
     try {
       await lockMesSchedulePlan(plan.id);
-      message.success('排程已锁定');
+      message.success(t('sched.locked'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -139,7 +148,7 @@ export default function SchedulingPage() {
   const handleCancel = async (plan: MesSchedulePlan) => {
     try {
       await cancelMesSchedulePlan(plan.id);
-      message.success('排程已取消，时段已释放');
+      message.success(t('sched.cancelled'));
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -159,7 +168,7 @@ export default function SchedulingPage() {
 
   const columns: TableProps<MesSchedulePlan>['columns'] = [
     {
-      title: '计划号',
+      title: t('sched.planNo'),
       dataIndex: 'planNo',
       width: 170,
       render: (value: string, record) => (
@@ -173,83 +182,87 @@ export default function SchedulingPage() {
         </Button>
       ),
     },
-    { title: '工单编码', dataIndex: 'workOrderCode', width: 150 },
-    { title: '排程日期', dataIndex: 'planDate', width: 120 },
+    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', width: 150 },
+    { title: t('sched.planDate'), dataIndex: 'planDate', width: 120 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: MesScheduleStatus) => (
-        <Tag color={STATUS_COLOR[value]}>{STATUS_LABEL[value]}</Tag>
+        <Tag color={STATUS_COLOR[value]}>{t(STATUS_LABEL_KEYS[value])}</Tag>
       ),
     },
     {
-      title: '排程人',
+      title: t('sched.plannedBy'),
       dataIndex: 'plannedBy',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string) => formatTime(value),
     },
-    { title: '备注', dataIndex: 'remark', render: (value?: string) => value || '-' },
+    { title: t('common.remark'), dataIndex: 'remark', render: (value?: string) => value || '-' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 170,
       render: (_, record) =>
         record.status === 'DRAFT' && canManage ? (
           <Space size="small">
             <Popconfirm
-              title="锁定后作为执行依据，不可再取消？"
+              title={t('sched.confirmLock')}
               onConfirm={() => void handleLock(record)}
             >
               <Button type="link" size="small">
-                锁定
+                {t('sched.lock')}
               </Button>
             </Popconfirm>
             <Popconfirm
-              title="取消排程并释放全部时段？"
+              title={t('sched.confirmCancel')}
               onConfirm={() => void handleCancel(record)}
             >
               <Button type="link" size="small" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           </Space>
         ) : (
           <Button type="link" size="small" onClick={() => void handleDetail(record)}>
-            详情
+            {t('common.detail')}
           </Button>
         ),
     },
   ];
 
   const slotColumns: TableProps<MesScheduleSlot>['columns'] = [
-    { title: '排程日期', dataIndex: 'scheduleDate', width: 120 },
-    { title: '工作中心', dataIndex: 'workCenterCode', width: 120 },
+    { title: t('sched.planDate'), dataIndex: 'scheduleDate', width: 120 },
+    { title: t('dispatch.workCenter'), dataIndex: 'workCenterCode', width: 120 },
     {
-      title: '任务编号',
+      title: t('board.taskNo'),
       dataIndex: 'taskNo',
       width: 150,
       render: (value?: string) => value || '-',
     },
     {
-      title: '工序',
+      title: t('common.operation'),
       dataIndex: 'operationName',
       render: (value: string | undefined, record) => value || record.operationCode || '-',
     },
-    { title: '班次产能', dataIndex: 'capacityQuantity', width: 110 },
-    { title: '分配数量', dataIndex: 'allocatedQuantity', width: 110 },
+    { title: t('sched.capacity'), dataIndex: 'capacityQuantity', width: 110 },
+    { title: t('sched.allocated'), dataIndex: 'allocatedQuantity', width: 110 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: string) =>
-        value === 'RESERVED' ? <Tag color="blue">已预留</Tag> : <Tag>已释放</Tag>,
+        value === 'RESERVED' ? (
+          <Tag color="blue">{t('sched.reserved')}</Tag>
+        ) : (
+          <Tag>{t('sched.released')}</Tag>
+        ),
     },
   ];
 
@@ -257,7 +270,7 @@ export default function SchedulingPage() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <DatePicker
-          placeholder="排程日期"
+          placeholder={t('sched.planDate')}
           value={planDate}
           onChange={(value) => {
             setPlanDate(value ?? undefined);
@@ -265,7 +278,7 @@ export default function SchedulingPage() {
           }}
         />
         <Input
-          placeholder="工单编码"
+          placeholder={t('common.workOrderCode')}
           allowClear
           style={{ width: 180 }}
           value={workOrderCode}
@@ -275,20 +288,20 @@ export default function SchedulingPage() {
           }}
         />
         <Select
-          placeholder="状态"
+          placeholder={t('common.status')}
           allowClear
           style={{ width: 140 }}
-          options={STATUS_FILTER}
+          options={statusFilter}
           value={status}
           onChange={(value) => {
             setStatus(value);
             setCurrent(1);
           }}
         />
-        <Button onClick={() => void load()}>查询</Button>
+        <Button onClick={() => void load()}>{t('common.search')}</Button>
         {canManage && (
           <Button type="primary" onClick={() => setGenerateOpen(true)}>
-            生成排程
+            {t('sched.generate')}
           </Button>
         )}
       </Space>
@@ -303,7 +316,7 @@ export default function SchedulingPage() {
           pageSize: size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('sched.total', { count }),
           onChange: (page, pageSize) => {
             setCurrent(page);
             setSize(pageSize);
@@ -312,7 +325,7 @@ export default function SchedulingPage() {
       />
 
       <Modal
-        title="生成有限产能排程"
+        title={t('sched.generateTitle')}
         open={generateOpen}
         confirmLoading={generating}
         onOk={() => void handleGenerate()}
@@ -320,24 +333,26 @@ export default function SchedulingPage() {
         destroyOnClose
       >
         <Form form={form} layout="vertical" initialValues={{ days: 7 }}>
-          <Form.Item name="planDate" label="排程起始日期">
+          <Form.Item name="planDate" label={t('sched.generateStart')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="days"
-            label="排程天数"
-            rules={[{ required: true, message: '请填写排程天数' }]}
+            label={t('sched.days')}
+            rules={[{ required: true, message: t('sched.daysRequired') }]}
           >
             <InputNumber min={1} max={30} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="plannedBy" label="排程人">
-            <Input maxLength={64} placeholder="可选" />
+          <Form.Item name="plannedBy" label={t('sched.plannedBy')}>
+            <Input maxLength={64} placeholder={t('sched.plannedByOptional')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Drawer
-        title={detail ? `排程详情 ${detail.planNo}` : '排程详情'}
+        title={
+          detail ? t('sched.detailWithNo', { no: detail.planNo }) : t('sched.detail')
+        }
         width={760}
         open={detail !== null}
         onClose={() => setDetail(null)}
@@ -346,18 +361,20 @@ export default function SchedulingPage() {
           {detail && (
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
               <Descriptions size="small" column={2} bordered>
-                <Descriptions.Item label="工单编码">
+                <Descriptions.Item label={t('common.workOrderCode')}>
                   {detail.workOrderCode || '-'}
                 </Descriptions.Item>
-                <Descriptions.Item label="排程日期">{detail.planDate}</Descriptions.Item>
-                <Descriptions.Item label="状态">
-                  <Tag color={STATUS_COLOR[detail.status]}>{STATUS_LABEL[detail.status]}</Tag>
+                <Descriptions.Item label={t('sched.planDate')}>{detail.planDate}</Descriptions.Item>
+                <Descriptions.Item label={t('common.status')}>
+                  <Tag color={STATUS_COLOR[detail.status]}>{t(STATUS_LABEL_KEYS[detail.status])}</Tag>
                 </Descriptions.Item>
-                <Descriptions.Item label="排程人">{detail.plannedBy || '-'}</Descriptions.Item>
-                <Descriptions.Item label="创建时间" span={2}>
+                <Descriptions.Item label={t('sched.plannedBy')}>
+                  {detail.plannedBy || '-'}
+                </Descriptions.Item>
+                <Descriptions.Item label={t('common.createTime')} span={2}>
                   {formatTime(detail.createTime)}
                 </Descriptions.Item>
-                <Descriptions.Item label="备注" span={2}>
+                <Descriptions.Item label={t('common.remark')} span={2}>
                   {detail.remark || '-'}
                 </Descriptions.Item>
               </Descriptions>

@@ -70,6 +70,8 @@ import {
   type MesSpcSample,
   type MesWorkOrder,
 } from '../api/mes';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
 
 /** 页签键 */
@@ -77,26 +79,26 @@ export type QualityTab =
   'plan' | 'first-article' | 'ipqc' | 'ncr' | 'disposition' | 'rework' | 'spc' | 'board';
 
 /** 检验类型文案 */
-const INSPECTION_TYPE_LABEL: Record<string, string> = {
-  FIRST_ARTICLE: '首件检验',
-  IPQC: 'IPQC 巡检',
+const INSPECTION_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  FIRST_ARTICLE: 'qa.itype.firstArticle',
+  IPQC: 'qa.itype.ipqc',
 };
 
 /** 检验方式文案 */
-const INSPECTION_METHOD_LABEL: Record<string, string> = {
-  VISUAL: '目视',
-  MEASURE: '测量',
-  FUNCTION: '功能',
-  TEST: '试装',
+const INSPECTION_METHOD_LABEL_KEYS: Record<string, MessageKey> = {
+  VISUAL: 'qa.imethod.visual',
+  MEASURE: 'qa.imethod.measure',
+  FUNCTION: 'qa.imethod.function',
+  TEST: 'qa.imethod.test',
 };
 
 /** 检验任务状态文案 */
-const TASK_STATUS_LABEL: Record<string, string> = {
-  PENDING: '待检',
-  INSPECTED: '已录入',
-  PASSED: '合格',
-  FAILED: '不合格',
-  CANCELLED: '已取消',
+const TASK_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  PENDING: 'qa.tstatus.pending',
+  INSPECTED: 'qa.tstatus.inspected',
+  PASSED: 'qa.tstatus.passed',
+  FAILED: 'qa.tstatus.failed',
+  CANCELLED: 'qa.tstatus.cancelled',
 };
 
 /** 检验任务状态颜色 */
@@ -109,14 +111,14 @@ const TASK_STATUS_COLOR: Record<string, string> = {
 };
 
 /** NCR 状态文案 */
-const NCR_STATUS_LABEL: Record<string, string> = {
-  OPEN: '待处置',
-  DISPOSITION: '处置中',
-  REWORK: '返工中',
-  REPAIR: '返修中',
-  SCRAP: '已报废',
-  CONCESSION: '让步接收',
-  CLOSED: '已关闭',
+const NCR_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  OPEN: 'qa.ncrStatus.open',
+  DISPOSITION: 'qa.ncrStatus.disposition',
+  REWORK: 'qa.ncrStatus.rework',
+  REPAIR: 'qa.ncrStatus.repair',
+  SCRAP: 'qa.ncrStatus.scrap',
+  CONCESSION: 'qa.ncrStatus.concession',
+  CLOSED: 'qa.ncrStatus.closed',
 };
 
 /** NCR 状态颜色 */
@@ -134,26 +136,26 @@ const NCR_STATUS_COLOR: Record<string, string> = {
 const NCR_CLOSABLE_STATUS = ['REWORK', 'REPAIR', 'SCRAP', 'CONCESSION'];
 
 /** 处置类型文案 */
-const DISPOSITION_TYPE_LABEL: Record<string, string> = {
-  REWORK: '返工',
-  REPAIR: '返修',
-  SCRAP: '报废',
-  CONCESSION: '让步接收',
+const DISPOSITION_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  REWORK: 'qa.dtype.rework',
+  REPAIR: 'qa.dtype.repair',
+  SCRAP: 'qa.dtype.scrap',
+  CONCESSION: 'qa.dtype.concession',
 };
 
 /** 处置状态文案 */
-const DISPOSITION_STATUS_LABEL: Record<string, string> = {
-  CONFIRMED: '已确认',
-  EXECUTED: '已执行',
-  CANCELLED: '已取消',
+const DISPOSITION_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  CONFIRMED: 'qa.dstatus.confirmed',
+  EXECUTED: 'qa.dstatus.executed',
+  CANCELLED: 'qa.dstatus.cancelled',
 };
 
 /** 返工状态文案 */
-const REWORK_STATUS_LABEL: Record<string, string> = {
-  CREATED: '待开工',
-  IN_PROGRESS: '返工中',
-  COMPLETED: '已完工',
-  CANCELLED: '已取消',
+const REWORK_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  CREATED: 'qa.rwStatus.created',
+  IN_PROGRESS: 'qa.rwStatus.inProgress',
+  COMPLETED: 'qa.rwStatus.completed',
+  CANCELLED: 'qa.rwStatus.cancelled',
 };
 
 /** 返工状态颜色 */
@@ -164,23 +166,22 @@ const REWORK_STATUS_COLOR: Record<string, string> = {
   CANCELLED: 'default',
 };
 
-/** 检验任务状态下拉项 */
-const TASK_STATUS_OPTIONS = Object.entries(TASK_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
+/** 枚举查表转文案：未收录的值原样返回（后端新增枚举时不至于显示空白） */
+function labelOf(
+  table: Record<string, MessageKey>,
+  value: string,
+  translate: (key: MessageKey) => string,
+): string {
+  return table[value] ? translate(table[value]) : value;
+}
 
-/** NCR 状态下拉项 */
-const NCR_STATUS_OPTIONS = Object.entries(NCR_STATUS_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
-
-/** 处置类型下拉项 */
-const DISPOSITION_TYPE_OPTIONS = Object.entries(DISPOSITION_TYPE_LABEL).map(([value, label]) => ({
-  value,
-  label,
-}));
+/** 枚举转下拉项 */
+function enumOptions(
+  table: Record<string, MessageKey>,
+  translate: (key: MessageKey) => string,
+): { value: string; label: string }[] {
+  return Object.entries(table).map(([value, key]) => ({ value, label: translate(key) }));
+}
 
 /** 数量展示 */
 function formatQuantity(value?: number | string): string {
@@ -214,6 +215,7 @@ function PlanPanel() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<MesInspectionPlan | null>(null);
   const [form] = Form.useForm<MesInspectionPlanInput>();
+  const { t } = useI18n();
   const canEdit = hasPermission('sys:mes:quality:plan');
 
   const load = useCallback(async () => {
@@ -274,54 +276,56 @@ function PlanPanel() {
         id: editing?.id,
         items: (values.items ?? []).map((item, index) => ({ ...item, sortNo: index })),
       });
-      message.success('检验计划已保存');
+      message.success(t('qa.plan.saved'));
       setOpen(false);
       await load();
     } catch {
-      message.error('保存失败：计划编号需唯一，且已产生检验任务的计划不可修改');
+      message.error(t('qa.plan.saveFailed'));
     }
   };
 
   const columns: TableProps<MesInspectionPlan>['columns'] = [
-    { title: '计划编号', dataIndex: 'planNo', key: 'planNo', width: 170 },
-    { title: '计划名称', dataIndex: 'planName', key: 'planName', width: 160 },
+    { title: t('qa.plan.col.planNo'), dataIndex: 'planNo', key: 'planNo', width: 170 },
+    { title: t('qa.plan.col.planName'), dataIndex: 'planName', key: 'planName', width: 160 },
     {
-      title: '检验类型',
+      title: t('qa.plan.col.type'),
       dataIndex: 'inspectionType',
       key: 'inspectionType',
       width: 110,
-      render: (value: string) => <Tag color="blue">{INSPECTION_TYPE_LABEL[value] ?? value}</Tag>,
+      render: (value: string) => (
+        <Tag color="blue">{labelOf(INSPECTION_TYPE_LABEL_KEYS, value, t)}</Tag>
+      ),
     },
-    { title: '物料编码', dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: '工序编码', dataIndex: 'operationCode', key: 'operationCode', width: 120 },
-    { title: '抽样数', dataIndex: 'sampleSize', key: 'sampleSize', width: 90 },
-    { title: '巡检频次(分)', dataIndex: 'frequencyMinutes', key: 'frequencyMinutes', width: 120 },
+    { title: t('qa.plan.col.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
+    { title: t('qa.field.operationCode'), dataIndex: 'operationCode', key: 'operationCode', width: 120 },
+    { title: t('qa.plan.col.sampleSize'), dataIndex: 'sampleSize', key: 'sampleSize', width: 90 },
+    { title: t('qa.plan.col.frequency'), dataIndex: 'frequencyMinutes', key: 'frequencyMinutes', width: 120 },
     {
-      title: '自动 NCR',
+      title: t('qa.plan.col.autoNcr'),
       dataIndex: 'autoNcr',
       key: 'autoNcr',
       width: 100,
-      render: (value: number) => (value === 1 ? '是' : '否'),
+      render: (value: number) => (value === 1 ? t('common.yes') : t('common.no')),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('qa.enabled') : t('qa.disabled')}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 90,
       render: (_, record) =>
         canEdit ? (
           <Button type="link" size="small" onClick={() => void openForm(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -332,13 +336,13 @@ function PlanPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="计划编号"
+          placeholder={t('qa.plan.col.planNo')}
           style={{ width: 220 }}
           onSearch={(value) => setPlanNo(value || undefined)}
         />
         {canEdit ? (
           <Button type="primary" onClick={() => void openForm(null)}>
-            新增检验计划
+            {t('qa.plan.create')}
           </Button>
         ) : null}
       </Space>
@@ -351,26 +355,26 @@ function PlanPanel() {
       />
       <Modal
         open={open}
-        title={editing ? '编辑检验计划' : '新增检验计划'}
+        title={editing ? t('qa.plan.editTitle') : t('qa.plan.createTitle')}
         width={1100}
         onOk={submit}
         onCancel={() => setOpen(false)}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={form} layout="vertical">
           <Row gutter={16}>
             <Col span={8}>
-              <Form.Item name="planNo" label="计划编号（空则自动生成）">
+              <Form.Item name="planNo" label={t('qa.plan.field.planNo')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item
                 name="planName"
-                label="计划名称"
-                rules={[{ required: true, message: '请填写计划名称' }]}
+                label={t('qa.plan.field.planName')}
+                rules={[{ required: true, message: t('qa.plan.required.planName') }]}
               >
                 <Input maxLength={128} />
               </Form.Item>
@@ -378,85 +382,80 @@ function PlanPanel() {
             <Col span={8}>
               <Form.Item
                 name="inspectionType"
-                label="检验类型"
-                rules={[{ required: true, message: '请选择检验类型' }]}
+                label={t('qa.plan.col.type')}
+                rules={[{ required: true, message: t('qa.plan.required.type') }]}
               >
-                <Select
-                  options={Object.entries(INSPECTION_TYPE_LABEL).map(([value, label]) => ({
-                    value,
-                    label,
-                  }))}
-                />
+                <Select options={enumOptions(INSPECTION_TYPE_LABEL_KEYS, t)} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="itemCode" label="适用物料">
+              <Form.Item name="itemCode" label={t('qa.plan.field.itemCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="operationCode" label="适用工序">
+              <Form.Item name="operationCode" label={t('qa.plan.field.operationCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="lineCode" label="适用产线">
+              <Form.Item name="lineCode" label={t('qa.plan.field.lineCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={8}>
               <Form.Item
                 name="sampleSize"
-                label="抽样数量"
-                rules={[{ required: true, message: '请填写抽样数量' }]}
+                label={t('qa.plan.field.sampleSize')}
+                rules={[{ required: true, message: t('qa.plan.required.sampleSize') }]}
               >
                 <InputNumber min={1} max={200} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="frequencyMinutes" label="巡检频次（分钟）">
+              <Form.Item name="frequencyMinutes" label={t('qa.plan.field.frequency')}>
                 <InputNumber min={0} max={1440} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="autoNcr" label="不合格自动生成 NCR">
+              <Form.Item name="autoNcr" label={t('qa.plan.field.autoNcr')}>
                 <Select
                   options={[
-                    { value: 1, label: '是' },
-                    { value: 0, label: '否' },
+                    { value: 1, label: t('common.yes') },
+                    { value: 0, label: t('common.no') },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="status" label="状态">
+              <Form.Item name="status" label={t('common.status')}>
                 <Select
                   options={[
-                    { value: 'ENABLED', label: '启用' },
-                    { value: 'DISABLED', label: '停用' },
+                    { value: 'ENABLED', label: t('qa.enabled') },
+                    { value: 'DISABLED', label: t('qa.disabled') },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col span={16}>
-              <Form.Item name="remark" label="备注">
+              <Form.Item name="remark" label={t('common.remark')}>
                 <Input maxLength={255} />
               </Form.Item>
             </Col>
           </Row>
-          <Typography.Title level={5}>检验项</Typography.Title>
+          <Typography.Title level={5}>{t('qa.plan.itemsTitle')}</Typography.Title>
           <Form.List
             name="items"
             rules={[
               {
                 validator: async (_, items: MesInspectionPlanItem[]) => {
                   if (!items || items.length === 0) {
-                    return Promise.reject(new Error('至少配置一个检验项'));
+                    return Promise.reject(new Error(t('qa.plan.itemsRequired')));
                   }
                   const seen = new Set<number>();
                   for (const item of items) {
                     if (seen.has(item.itemNo)) {
-                      return Promise.reject(new Error(`检验项序号重复：${item.itemNo}`));
+                      return Promise.reject(new Error(t('qa.plan.itemNoDuplicated', { no: item.itemNo })));
                     }
                     seen.add(item.itemNo);
                   }
@@ -472,49 +471,46 @@ function PlanPanel() {
                     <Form.Item
                       {...field}
                       name={[field.name, 'itemNo']}
-                      rules={[{ required: true, message: '序号' }]}
+                      rules={[{ required: true, message: t('qa.plan.itemNo') }]}
                     >
-                      <InputNumber min={1} placeholder="序号" style={{ width: 80 }} />
+                      <InputNumber min={1} placeholder={t('qa.plan.itemNo')} style={{ width: 80 }} />
                     </Form.Item>
                     <Form.Item
                       {...field}
                       name={[field.name, 'itemName']}
-                      rules={[{ required: true, message: '名称' }]}
+                      rules={[{ required: true, message: t('qa.plan.itemName') }]}
                     >
-                      <Input placeholder="检验项名称" maxLength={128} style={{ width: 180 }} />
+                      <Input placeholder={t('qa.plan.itemName')} maxLength={128} style={{ width: 180 }} />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'inspectionMethod']}>
                       <Select
                         style={{ width: 110 }}
-                        options={Object.entries(INSPECTION_METHOD_LABEL).map(([value, label]) => ({
-                          value,
-                          label,
-                        }))}
+                        options={enumOptions(INSPECTION_METHOD_LABEL_KEYS, t)}
                       />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'standardText']}>
-                      <Input placeholder="标准描述" maxLength={128} style={{ width: 160 }} />
+                      <Input placeholder={t('qa.plan.standardText')} maxLength={128} style={{ width: 160 }} />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'minValue']}>
-                      <InputNumber placeholder="下限" style={{ width: 100 }} />
+                      <InputNumber placeholder={t('qa.plan.minValue')} style={{ width: 100 }} />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'maxValue']}>
-                      <InputNumber placeholder="上限" style={{ width: 100 }} />
+                      <InputNumber placeholder={t('qa.plan.maxValue')} style={{ width: 100 }} />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'unit']}>
-                      <Input placeholder="单位" maxLength={16} style={{ width: 80 }} />
+                      <Input placeholder={t('qa.plan.unit')} maxLength={16} style={{ width: 80 }} />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'criticalFlag']}>
                       <Select
                         style={{ width: 100 }}
                         options={[
-                          { value: 1, label: '关键项' },
-                          { value: 0, label: '一般项' },
+                          { value: 1, label: t('qa.critical') },
+                          { value: 0, label: t('qa.general') },
                         ]}
                       />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Space>
                 ))}
@@ -525,7 +521,7 @@ function PlanPanel() {
                     add({ itemNo: fields.length + 1, inspectionMethod: 'VISUAL', criticalFlag: 0 })
                   }
                 >
-                  添加检验项
+                  {t('qa.plan.addItem')}
                 </Button>
                 <Form.ErrorList errors={errors} />
               </Space>
@@ -539,6 +535,7 @@ function PlanPanel() {
 
 /** 首件门禁查询卡片 */
 function FirstArticleGateCard() {
+  const { t } = useI18n();
   const [workOrders, setWorkOrders] = useState<MesWorkOrder[]>([]);
   const [gate, setGate] = useState<MesFirstArticleGate | null>(null);
   const [loading, setLoading] = useState(false);
@@ -560,12 +557,12 @@ function FirstArticleGateCard() {
   };
 
   return (
-    <Card title="首件门禁校验" size="small" loading={loading}>
+    <Card title={t('qa.gate.title')} size="small" loading={loading}>
       <Form form={form} layout="inline" onFinish={(values) => void query(values)}>
         <Form.Item
           name="workOrderId"
-          label="工单"
-          rules={[{ required: true, message: '请选择工单' }]}
+          label={t('qa.gate.workOrder')}
+          rules={[{ required: true, message: t('qa.gate.required.workOrder') }]}
         >
           <Select
             showSearch
@@ -577,11 +574,11 @@ function FirstArticleGateCard() {
             }))}
           />
         </Form.Item>
-        <Form.Item name="operationCode" label="工序编码">
-          <Input allowClear placeholder="不填则取该工单全部工序" style={{ width: 200 }} />
+        <Form.Item name="operationCode" label={t('qa.field.operationCode')}>
+          <Input allowClear placeholder={t('qa.gate.operationPlaceholder')} style={{ width: 200 }} />
         </Form.Item>
         <Button type="primary" htmlType="submit">
-          查询门禁
+          {t('qa.gate.query')}
         </Button>
       </Form>
       {gate ? (
@@ -592,11 +589,13 @@ function FirstArticleGateCard() {
           message={gate.message}
           description={
             <Space wrap size="middle">
-              <span>最近任务：{gate.taskNo ?? '-'}</span>
+              <span>{t('qa.gate.lastTask', { no: gate.taskNo ?? '-' })}</span>
               <span>
-                状态：{gate.status ? (TASK_STATUS_LABEL[gate.status] ?? gate.status) : '-'}
+                {t('qa.gate.status', {
+                  status: gate.status ? labelOf(TASK_STATUS_LABEL_KEYS, gate.status, t) : '-',
+                })}
               </span>
-              <span>判定时间：{formatTime(gate.judgedAt)}</span>
+              <span>{t('qa.gate.judgedAt', { time: formatTime(gate.judgedAt) })}</span>
             </Space>
           }
         />
@@ -633,6 +632,7 @@ function InspectionPanel({
   const [createForm] = Form.useForm<MesInspectionTaskInput>();
   const [resultForm] = Form.useForm<InspectionResultFormValues>();
   const [judgeForm] = Form.useForm<{ judge?: string; conclusion: string }>();
+  const { t } = useI18n();
   const canInspect = hasPermission('sys:mes:quality:inspection');
 
   const load = useCallback(async () => {
@@ -669,11 +669,11 @@ function InspectionPanel({
     }
     try {
       await createMesInspectionTask({ ...values, taskType });
-      message.success('检验任务已创建');
+      message.success(t('qa.insp.created'));
       setCreateOpen(false);
       await load();
     } catch {
-      message.error('创建失败：请确认检验计划已启用且已配置检验项');
+      message.error(t('qa.insp.createFailed'));
     }
   };
 
@@ -716,18 +716,18 @@ function InspectionPanel({
     }
     try {
       await submitMesInspectionResults(currentTask.id, values);
-      message.success('检验结果已录入');
+      message.success(t('qa.insp.resultsSaved'));
       setResultOpen(false);
       await load();
     } catch {
-      message.error('录入失败：测量项合格结果不得越出上下限');
+      message.error(t('qa.insp.resultsFailed'));
     }
   };
 
   const openJudge = (task: MesInspectionTask) => {
     setCurrentTask(task);
     judgeForm.resetFields();
-    judgeForm.setFieldsValue({ conclusion: '检验项全部完成，结论待确认' });
+    judgeForm.setFieldsValue({ conclusion: t('qa.insp.defaultConclusion') });
     setJudgeOpen(true);
   };
 
@@ -741,52 +741,54 @@ function InspectionPanel({
     }
     try {
       const judged = await judgeMesInspectionTask(currentTask.id, values);
-      message.success(judged.status === 'FAILED' ? '判定不合格，已自动生成 NCR' : '判定合格');
+      message.success(judged.status === 'FAILED' ? t('qa.insp.judgedFail') : t('qa.insp.judgedPass'));
       setJudgeOpen(false);
       await load();
     } catch {
-      message.error('判定失败：检验项未全部录入或任务状态不可判定');
+      message.error(t('qa.insp.judgeFailed'));
     }
   };
 
   const columns: TableProps<MesInspectionTask>['columns'] = [
-    { title: '任务号', dataIndex: 'taskNo', key: 'taskNo', width: 170 },
-    { title: '计划编号', dataIndex: 'planNo', key: 'planNo', width: 150 },
-    { title: '工单编码', dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
-    { title: '工序', dataIndex: 'operationCode', key: 'operationCode', width: 110 },
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 150 },
-    { title: '应检数', dataIndex: 'sampleSize', key: 'sampleSize', width: 90 },
-    { title: '已检项', dataIndex: 'inspectedQuantity', key: 'inspectedQuantity', width: 90 },
+    { title: t('qa.insp.col.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 170 },
+    { title: t('qa.insp.col.planNo'), dataIndex: 'planNo', key: 'planNo', width: 150 },
+    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    { title: t('common.operation'), dataIndex: 'operationCode', key: 'operationCode', width: 110 },
+    { title: t('qa.col.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 150 },
+    { title: t('qa.insp.col.sampleSize'), dataIndex: 'sampleSize', key: 'sampleSize', width: 90 },
+    { title: t('qa.insp.col.inspected'), dataIndex: 'inspectedQuantity', key: 'inspectedQuantity', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={TASK_STATUS_COLOR[value] ?? 'default'}>{TASK_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={TASK_STATUS_COLOR[value] ?? 'default'}>
+          {labelOf(TASK_STATUS_LABEL_KEYS, value, t)}
+        </Tag>
       ),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 160,
       render: (value?: string) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_, record) => (
         <Space size="small">
           {canInspect && (record.status === 'PENDING' || record.status === 'INSPECTED') ? (
             <Button type="link" size="small" onClick={() => void openResults(record)}>
-              录入
+              {t('qa.action.record')}
             </Button>
           ) : null}
           {canInspect && ['PENDING', 'INSPECTED'].includes(record.status) ? (
             <Button type="link" size="small" onClick={() => openJudge(record)}>
-              判定
+              {t('qa.action.judge')}
             </Button>
           ) : null}
         </Space>
@@ -800,21 +802,21 @@ function InspectionPanel({
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="检验任务号"
+          placeholder={t('qa.insp.placeholder.taskNo')}
           style={{ width: 220 }}
           onSearch={(value) => setTaskNo(value || undefined)}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
           value={status}
           onChange={(value) => setStatus(value)}
-          options={TASK_STATUS_OPTIONS}
+          options={enumOptions(TASK_STATUS_LABEL_KEYS, t)}
         />
         {canInspect ? (
           <Button type="primary" onClick={openCreate}>
-            新建{INSPECTION_TYPE_LABEL[taskType]}任务
+            {t('qa.insp.createBtn', { type: t(INSPECTION_TYPE_LABEL_KEYS[taskType]) })}
           </Button>
         ) : null}
       </Space>
@@ -827,18 +829,18 @@ function InspectionPanel({
       />
       <Modal
         open={createOpen}
-        title={`新建${INSPECTION_TYPE_LABEL[taskType]}任务`}
+        title={t('qa.insp.createBtn', { type: t(INSPECTION_TYPE_LABEL_KEYS[taskType]) })}
         onOk={submitCreate}
         onCancel={() => setCreateOpen(false)}
-        okText="创建"
-        cancelText="取消"
+        okText={t('qa.ok.create')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={createForm} layout="vertical">
           <Form.Item
             name="planId"
-            label="检验计划"
-            rules={[{ required: true, message: '请选择检验计划' }]}
+            label={t('qa.insp.field.plan')}
+            rules={[{ required: true, message: t('qa.insp.required.plan') }]}
           >
             <Select
               showSearch
@@ -851,42 +853,42 @@ function InspectionPanel({
           </Form.Item>
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="workOrderCode" label="工单编码">
+              <Form.Item name="workOrderCode" label={t('common.workOrderCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="operationCode" label="工序编码（空则取计划工序）">
+              <Form.Item name="operationCode" label={t('qa.insp.field.operationCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="lineCode" label="产线编码">
+              <Form.Item name="lineCode" label={t('qa.insp.field.lineCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="stationCode" label="工位编码">
+              <Form.Item name="stationCode" label={t('qa.insp.field.stationCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="batchNo" label="批次号">
+              <Form.Item name="batchNo" label={t('qa.col.batchNo')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="sampleSize" label="应检样本数（空则取计划）">
+              <Form.Item name="sampleSize" label={t('qa.insp.field.sampleSize')}>
                 <InputNumber min={1} max={200} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="inspector" label="检验员">
+              <Form.Item name="inspector" label={t('qa.field.inspector')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="remark" label="备注">
+              <Form.Item name="remark" label={t('common.remark')}>
                 <Input maxLength={255} />
               </Form.Item>
             </Col>
@@ -895,28 +897,28 @@ function InspectionPanel({
       </Modal>
       <Modal
         open={resultOpen}
-        title={`录入检验结果 ${currentTask?.taskNo ?? ''}`}
+        title={t('qa.insp.resultTitle', { no: currentTask?.taskNo ?? '' })}
         width={900}
         onOk={submitResults}
         onCancel={() => setResultOpen(false)}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={resultForm} layout="vertical">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="inspector" label="检验员">
+              <Form.Item name="inspector" label={t('qa.field.inspector')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="remark" label="备注">
+              <Form.Item name="remark" label={t('common.remark')}>
                 <Input maxLength={255} />
               </Form.Item>
             </Col>
           </Row>
-          {planItems.length === 0 ? <Empty description="检验计划未配置检验项" /> : null}
+          {planItems.length === 0 ? <Empty description={t('qa.insp.emptyItems')} /> : null}
           {planItems.map((item, index) => (
             <Card key={item.id ?? index} size="small" style={{ marginBottom: 8 }}>
               <Space direction="vertical" size="small" style={{ width: '100%' }}>
@@ -925,20 +927,23 @@ function InspectionPanel({
                     {item.itemNo}. {item.itemName}
                   </Typography.Text>
                   <Tag>
-                    {INSPECTION_METHOD_LABEL[item.inspectionMethod ?? ''] ??
-                      item.inspectionMethod ??
-                      '-'}
+                    {item.inspectionMethod
+                      ? labelOf(INSPECTION_METHOD_LABEL_KEYS, item.inspectionMethod, t)
+                      : '-'}
                   </Tag>
                   {item.standardText ? (
                     <Typography.Text type="secondary">{item.standardText}</Typography.Text>
                   ) : null}
                   {item.minValue !== undefined || item.maxValue !== undefined ? (
                     <Typography.Text type="secondary">
-                      范围 {formatQuantity(item.minValue)} ~ {formatQuantity(item.maxValue)}{' '}
+                      {t('qa.insp.range', {
+                        min: formatQuantity(item.minValue),
+                        max: formatQuantity(item.maxValue),
+                      })}{' '}
                       {item.unit ?? ''}
                     </Typography.Text>
                   ) : null}
-                  {item.criticalFlag === 1 ? <Tag color="red">关键项</Tag> : null}
+                  {item.criticalFlag === 1 ? <Tag color="red">{t('qa.critical')}</Tag> : null}
                 </Space>
                 <Space wrap align="baseline">
                   <Form.Item name={['results', index, 'planItemId']} hidden>
@@ -952,27 +957,27 @@ function InspectionPanel({
                   </Form.Item>
                   <Form.Item
                     name={['results', index, 'result']}
-                    rules={[{ required: true, message: '请选择判定' }]}
+                    rules={[{ required: true, message: t('qa.insp.required.result') }]}
                   >
                     <Select
                       style={{ width: 100 }}
                       options={[
-                        { value: 'OK', label: '合格' },
-                        { value: 'NG', label: '不合格' },
+                        { value: 'OK', label: t('qa.result.ok') },
+                        { value: 'NG', label: t('qa.result.ng') },
                       ]}
                     />
                   </Form.Item>
                   <Form.Item name={['results', index, 'measuredValue']}>
-                    <Input placeholder="实测值文本" maxLength={128} style={{ width: 180 }} />
+                    <Input placeholder={t('qa.insp.placeholder.measuredText')} maxLength={128} style={{ width: 180 }} />
                   </Form.Item>
                   <Form.Item name={['results', index, 'numericValue']}>
-                    <InputNumber placeholder="实测数值" style={{ width: 140 }} />
+                    <InputNumber placeholder={t('qa.insp.placeholder.numeric')} style={{ width: 140 }} />
                   </Form.Item>
                   <Form.Item name={['results', index, 'sampleNo']}>
-                    <InputNumber min={1} placeholder="样本序号" style={{ width: 110 }} />
+                    <InputNumber min={1} placeholder={t('qa.insp.placeholder.sampleNo')} style={{ width: 110 }} />
                   </Form.Item>
                   <Form.Item name={['results', index, 'remark']}>
-                    <Input placeholder="备注" maxLength={255} style={{ width: 200 }} />
+                    <Input placeholder={t('common.remark')} maxLength={255} style={{ width: 200 }} />
                   </Form.Item>
                 </Space>
               </Space>
@@ -982,28 +987,28 @@ function InspectionPanel({
       </Modal>
       <Modal
         open={judgeOpen}
-        title={`检验判定 ${currentTask?.taskNo ?? ''}`}
+        title={t('qa.insp.judgeTitle', { no: currentTask?.taskNo ?? '' })}
         onOk={submitJudge}
         onCancel={() => setJudgeOpen(false)}
-        okText="判定"
-        cancelText="取消"
+        okText={t('qa.ok.judge')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={judgeForm} layout="vertical">
           <Form.Item
             name="conclusion"
-            label="判定结论"
-            rules={[{ required: true, message: '请填写判定结论' }]}
+            label={t('qa.insp.field.conclusion')}
+            rules={[{ required: true, message: t('qa.insp.required.conclusion') }]}
           >
             <Input.TextArea rows={3} maxLength={255} />
           </Form.Item>
-          <Form.Item name="judge" label="判定人">
+          <Form.Item name="judge" label={t('qa.insp.field.judge')}>
             <Input maxLength={64} />
           </Form.Item>
           <Alert
             type="info"
             showIcon
-            message="检验项未全部录入不可判定；判定不合格将自动生成 NCR。"
+            message={t('qa.insp.judgeHint')}
           />
         </Form>
       </Modal>
@@ -1024,6 +1029,7 @@ function NcrPanel() {
   const [createForm] = Form.useForm<MesNcrInput>();
   const [dispositionForm] = Form.useForm<MesDispositionInput>();
   const [closeForm] = Form.useForm<{ conclusion: string; closedBy?: string }>();
+  const { t } = useI18n();
   const canNcr = hasPermission('sys:mes:quality:ncr');
   const canDisposition = hasPermission('sys:mes:quality:disposition');
 
@@ -1053,11 +1059,11 @@ function NcrPanel() {
     }
     try {
       await createMesNcr(values);
-      message.success('NCR 已创建');
+      message.success(t('qa.ncr.created'));
       setCreateOpen(false);
       await load();
     } catch {
-      message.error('创建失败：不良数量必须大于 0');
+      message.error(t('qa.ncr.createFailed'));
     }
   };
 
@@ -1084,11 +1090,11 @@ function NcrPanel() {
     }
     try {
       await createMesDisposition({ ...values, ncrId: activeNcr.id });
-      message.success('处置已创建');
+      message.success(t('qa.ncr.dispositionCreated'));
       setDispositionOpen(false);
       await load();
     } catch {
-      message.error('处置失败：数量必须等于不良数量，且一个 NCR 仅允许一条处置');
+      message.error(t('qa.ncr.dispositionFailed'));
     }
   };
 
@@ -1108,58 +1114,60 @@ function NcrPanel() {
     }
     try {
       await closeMesNcr(activeNcr.id, values);
-      message.success('NCR 已关闭');
+      message.success(t('qa.ncr.closed'));
       setCloseOpen(false);
       await load();
     } catch {
-      message.error('关闭失败：需完成处置执行，返工未完成不可关闭');
+      message.error(t('qa.ncr.closeFailed'));
     }
   };
 
   const columns: TableProps<MesNcr>['columns'] = [
-    { title: 'NCR 编号', dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
-    { title: '来源', dataIndex: 'sourceType', key: 'sourceType', width: 100 },
-    { title: '检验任务', dataIndex: 'inspectionTaskNo', key: 'inspectionTaskNo', width: 160 },
-    { title: '工单编码', dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
-    { title: '物料', dataIndex: 'itemName', key: 'itemName', width: 130 },
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 150 },
+    { title: t('qa.ncr.col.no'), dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
+    { title: t('qa.ncr.col.source'), dataIndex: 'sourceType', key: 'sourceType', width: 100 },
+    { title: t('qa.ncr.col.inspectionTask'), dataIndex: 'inspectionTaskNo', key: 'inspectionTaskNo', width: 160 },
+    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    { title: t('common.material'), dataIndex: 'itemName', key: 'itemName', width: 130 },
+    { title: t('qa.col.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 150 },
     {
-      title: '不良',
+      title: t('qa.ncr.col.defect'),
       key: 'defect',
       width: 160,
       render: (_, record) =>
         `${record.defectName ?? record.defectCode ?? '-'} × ${formatQuantity(record.defectQuantity)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag color={NCR_STATUS_COLOR[value] ?? 'default'}>{NCR_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={NCR_STATUS_COLOR[value] ?? 'default'}>
+          {labelOf(NCR_STATUS_LABEL_KEYS, value, t)}
+        </Tag>
       ),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 160,
       render: (value?: string) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 150,
       render: (_, record) => (
         <Space size="small">
           {canDisposition && record.status === 'OPEN' ? (
             <Button type="link" size="small" onClick={() => openDisposition(record)}>
-              处置
+              {t('qa.action.dispose')}
             </Button>
           ) : null}
           {canNcr && NCR_CLOSABLE_STATUS.includes(record.status) ? (
             <Button type="link" size="small" onClick={() => openClose(record)}>
-              关闭
+              {t('common.close')}
             </Button>
           ) : null}
         </Space>
@@ -1172,21 +1180,21 @@ function NcrPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="NCR 编号"
+          placeholder={t('qa.ncr.col.no')}
           style={{ width: 220 }}
           onSearch={(value) => setNcrNo(value || undefined)}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
           value={status}
           onChange={(value) => setStatus(value)}
-          options={NCR_STATUS_OPTIONS}
+          options={enumOptions(NCR_STATUS_LABEL_KEYS, t)}
         />
         {canNcr ? (
           <Button type="primary" onClick={openCreate}>
-            新建 NCR
+            {t('qa.ncr.create')}
           </Button>
         ) : null}
       </Space>
@@ -1199,72 +1207,72 @@ function NcrPanel() {
       />
       <Modal
         open={createOpen}
-        title="新建不合格品记录"
+        title={t('qa.ncr.createTitle')}
         onOk={submitCreate}
         onCancel={() => setCreateOpen(false)}
-        okText="创建"
-        cancelText="取消"
+        okText={t('qa.ok.create')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={createForm} layout="vertical">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="workOrderCode" label="工单编码">
+              <Form.Item name="workOrderCode" label={t('common.workOrderCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="operationCode" label="工序编码">
+              <Form.Item name="operationCode" label={t('qa.field.operationCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="itemCode" label="物料编码">
+              <Form.Item name="itemCode" label={t('qa.plan.col.itemCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="itemName" label="物料名称">
+              <Form.Item name="itemName" label={t('qa.ncr.field.itemName')}>
                 <Input maxLength={128} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="batchNo" label="批次号">
+              <Form.Item name="batchNo" label={t('qa.col.batchNo')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item
                 name="defectQuantity"
-                label="不良数量"
-                rules={[{ required: true, message: '请填写不良数量' }]}
+                label={t('qa.ncr.field.defectQuantity')}
+                rules={[{ required: true, message: t('qa.ncr.required.defectQuantity') }]}
               >
                 <InputNumber min={0.0001} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="defectCode" label="不良代码">
+              <Form.Item name="defectCode" label={t('qa.ncr.field.defectCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="defectName" label="不良名称">
+              <Form.Item name="defectName" label={t('qa.ncr.field.defectName')}>
                 <Input maxLength={128} />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={dispositionOpen}
-        title={`NCR 处置 ${activeNcr?.ncrNo ?? ''}`}
+        title={t('qa.ncr.dispTitle', { no: activeNcr?.ncrNo ?? '' })}
         onOk={submitDisposition}
         onCancel={() => setDispositionOpen(false)}
-        okText="提交处置"
-        cancelText="取消"
+        okText={t('qa.ok.submitDisposition')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={dispositionForm} layout="vertical">
@@ -1273,49 +1281,49 @@ function NcrPanel() {
           </Form.Item>
           <Form.Item
             name="dispositionType"
-            label="处置类型"
-            rules={[{ required: true, message: '请选择处置类型' }]}
+            label={t('qa.ncr.field.dispositionType')}
+            rules={[{ required: true, message: t('qa.ncr.required.dispositionType') }]}
           >
-            <Select options={DISPOSITION_TYPE_OPTIONS} />
+            <Select options={enumOptions(DISPOSITION_TYPE_LABEL_KEYS, t)} />
           </Form.Item>
-          <Form.Item label="处置数量（须等于不良数量）">
+          <Form.Item label={t('qa.ncr.field.quantity')}>
             <Form.Item
               name="quantity"
               noStyle
-              rules={[{ required: true, message: '请填写处置数量' }]}
+              rules={[{ required: true, message: t('qa.ncr.required.quantity') }]}
             >
               <InputNumber min={0.0001} style={{ width: '100%' }} />
             </Form.Item>
           </Form.Item>
-          <Form.Item name="reason" label="处置原因">
+          <Form.Item name="reason" label={t('qa.ncr.field.reason')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
-          <Form.Item name="approvedBy" label="审批人">
+          <Form.Item name="approvedBy" label={t('qa.ncr.field.approvedBy')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={closeOpen}
-        title={`关闭 NCR ${activeNcr?.ncrNo ?? ''}`}
+        title={t('qa.ncr.closeTitle', { no: activeNcr?.ncrNo ?? '' })}
         onOk={submitClose}
         onCancel={() => setCloseOpen(false)}
-        okText="关闭"
-        cancelText="取消"
+        okText={t('common.close')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={closeForm} layout="vertical">
           <Form.Item
             name="conclusion"
-            label="关闭结论"
-            rules={[{ required: true, message: '关闭 NCR 必须填写结论' }]}
+            label={t('qa.ncr.field.conclusion')}
+            rules={[{ required: true, message: t('qa.ncr.required.conclusion') }]}
           >
             <Input.TextArea rows={3} maxLength={255} />
           </Form.Item>
-          <Form.Item name="closedBy" label="关闭人">
+          <Form.Item name="closedBy" label={t('qa.ncr.field.closedBy')}>
             <Input maxLength={64} />
           </Form.Item>
         </Form>
@@ -1330,6 +1338,7 @@ function DispositionPanel() {
   const [loading, setLoading] = useState(false);
   const [dispositionNo, setDispositionNo] = useState<string>();
   const [status, setStatus] = useState<string>();
+  const { t } = useI18n();
   const canDisposition = hasPermission('sys:mes:quality:disposition');
 
   const load = useCallback(async () => {
@@ -1349,65 +1358,67 @@ function DispositionPanel() {
     try {
       await executeMesDisposition(record.id);
       message.success(
-        record.dispositionType === 'REWORK' ? '处置已执行，已生成返工单' : '处置已执行',
+        record.dispositionType === 'REWORK' ? t('qa.disp.executedRework') : t('qa.disp.executed'),
       );
       await load();
     } catch {
-      message.error('执行失败：处置状态或 NCR 状态不可执行');
+      message.error(t('qa.disp.executeFailed'));
     }
   };
 
   const columns: TableProps<MesDisposition>['columns'] = [
-    { title: '处置单号', dataIndex: 'dispositionNo', key: 'dispositionNo', width: 170 },
-    { title: 'NCR 编号', dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
+    { title: t('qa.disp.col.no'), dataIndex: 'dispositionNo', key: 'dispositionNo', width: 170 },
+    { title: t('qa.ncr.col.no'), dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
     {
-      title: '处置类型',
+      title: t('qa.disp.col.type'),
       dataIndex: 'dispositionType',
       key: 'dispositionType',
       width: 110,
-      render: (value: string) => <Tag color="blue">{DISPOSITION_TYPE_LABEL[value] ?? value}</Tag>,
+      render: (value: string) => (
+        <Tag color="blue">{labelOf(DISPOSITION_TYPE_LABEL_KEYS, value, t)}</Tag>
+      ),
     },
     {
-      title: '数量',
+      title: t('common.quantity'),
       dataIndex: 'quantity',
       key: 'quantity',
       width: 90,
       render: (value?: number | string) => formatQuantity(value),
     },
-    { title: '原因', dataIndex: 'reason', key: 'reason', width: 200 },
-    { title: '审批人', dataIndex: 'approvedBy', key: 'approvedBy', width: 110 },
+    { title: t('qa.disp.col.reason'), dataIndex: 'reason', key: 'reason', width: 200 },
+    { title: t('qa.disp.col.approvedBy'), dataIndex: 'approvedBy', key: 'approvedBy', width: 110 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'EXECUTED' ? 'green' : value === 'CANCELLED' ? 'default' : 'orange'}>
-          {DISPOSITION_STATUS_LABEL[value] ?? value}
+          {labelOf(DISPOSITION_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '执行时间',
+      title: t('qa.disp.col.executedAt'),
       dataIndex: 'executedAt',
       key: 'executedAt',
       width: 160,
       render: (value?: string) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         canDisposition && record.status === 'CONFIRMED' ? (
           <Popconfirm
-            title="确认执行该处置？"
-            okText="执行"
-            cancelText="取消"
+            title={t('qa.disp.confirmExecute')}
+            okText={t('qa.ok.execute')}
+            cancelText={t('common.cancel')}
             onConfirm={() => execute(record)}
           >
             <Button type="link" size="small">
-              执行
+              {t('qa.action.execute')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -1419,21 +1430,17 @@ function DispositionPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="处置单号"
+          placeholder={t('qa.disp.placeholder.no')}
           style={{ width: 220 }}
           onSearch={(value) => setDispositionNo(value || undefined)}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
           value={status}
           onChange={(value) => setStatus(value)}
-          options={[
-            { value: 'CONFIRMED', label: '已确认' },
-            { value: 'EXECUTED', label: '已执行' },
-            { value: 'CANCELLED', label: '已取消' },
-          ]}
+          options={enumOptions(DISPOSITION_STATUS_LABEL_KEYS, t)}
         />
       </Space>
       <Table<MesDisposition>
@@ -1453,6 +1460,7 @@ function ReworkPanel() {
   const [loading, setLoading] = useState(false);
   const [reworkNo, setReworkNo] = useState<string>();
   const [status, setStatus] = useState<string>();
+  const { t } = useI18n();
   const canRework = hasPermission('sys:mes:quality:rework');
 
   const load = useCallback(async () => {
@@ -1475,54 +1483,54 @@ function ReworkPanel() {
       } else {
         await completeMesRework(record.id);
       }
-      message.success(action === 'start' ? '返工已开工' : '返工已完工');
+      message.success(action === 'start' ? t('qa.rw.started') : t('qa.rw.completed'));
       await load();
     } catch {
-      message.error('操作失败：请确认返工单当前状态');
+      message.error(t('qa.rw.actionFailed'));
     }
   };
 
   const columns: TableProps<MesReworkOrder>['columns'] = [
-    { title: '返工单号', dataIndex: 'reworkNo', key: 'reworkNo', width: 170 },
-    { title: 'NCR 编号', dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
-    { title: '工单编码', dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
-    { title: '物料', dataIndex: 'itemName', key: 'itemName', width: 130 },
-    { title: '批次号', dataIndex: 'batchNo', key: 'batchNo', width: 150 },
+    { title: t('qa.rw.col.no'), dataIndex: 'reworkNo', key: 'reworkNo', width: 170 },
+    { title: t('qa.ncr.col.no'), dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
+    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    { title: t('common.material'), dataIndex: 'itemName', key: 'itemName', width: 130 },
+    { title: t('qa.col.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 150 },
     {
-      title: '数量',
+      title: t('common.quantity'),
       dataIndex: 'quantity',
       key: 'quantity',
       width: 90,
       render: (value?: number | string) => formatQuantity(value),
     },
-    { title: '原因', dataIndex: 'reason', key: 'reason', width: 180 },
+    { title: t('qa.disp.col.reason'), dataIndex: 'reason', key: 'reason', width: 180 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: string) => (
         <Tag color={REWORK_STATUS_COLOR[value] ?? 'default'}>
-          {REWORK_STATUS_LABEL[value] ?? value}
+          {labelOf(REWORK_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '开工时间',
+      title: t('qa.rw.col.startedAt'),
       dataIndex: 'startedAt',
       key: 'startedAt',
       width: 160,
       render: (value?: string) => formatTime(value),
     },
     {
-      title: '完工时间',
+      title: t('qa.rw.col.completedAt'),
       dataIndex: 'completedAt',
       key: 'completedAt',
       width: 160,
       render: (value?: string) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 110,
       render: (_, record) => {
@@ -1532,13 +1540,13 @@ function ReworkPanel() {
         if (record.status === 'CREATED') {
           return (
             <Popconfirm
-              title="确认开工？"
-              okText="开工"
-              cancelText="取消"
+              title={t('qa.rw.confirmStart')}
+              okText={t('qa.rw.okStart')}
+              cancelText={t('common.cancel')}
               onConfirm={() => run(record, 'start')}
             >
               <Button type="link" size="small">
-                开工
+                {t('qa.rw.okStart')}
               </Button>
             </Popconfirm>
           );
@@ -1546,13 +1554,13 @@ function ReworkPanel() {
         if (record.status === 'IN_PROGRESS') {
           return (
             <Popconfirm
-              title="确认完工？"
-              okText="完工"
-              cancelText="取消"
+              title={t('qa.rw.confirmComplete')}
+              okText={t('qa.rw.okComplete')}
+              cancelText={t('common.cancel')}
               onConfirm={() => run(record, 'complete')}
             >
               <Button type="link" size="small">
-                完工
+                {t('qa.rw.okComplete')}
               </Button>
             </Popconfirm>
           );
@@ -1567,17 +1575,17 @@ function ReworkPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="返工单号"
+          placeholder={t('qa.rw.placeholder.no')}
           style={{ width: 220 }}
           onSearch={(value) => setReworkNo(value || undefined)}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
           value={status}
           onChange={(value) => setStatus(value)}
-          options={Object.entries(REWORK_STATUS_LABEL).map(([value, label]) => ({ value, label }))}
+          options={enumOptions(REWORK_STATUS_LABEL_KEYS, t)}
         />
       </Space>
       <Table<MesReworkOrder>
@@ -1593,8 +1601,9 @@ function ReworkPanel() {
 
 /** Xbar 控制图（子组均值与 UCL / CL / LCL） */
 function SpcChart({ points, rule }: { points: MesSpcChartPoint[]; rule?: MesSpcRule }) {
+  const { t } = useI18n();
   if (points.length === 0) {
-    return <Empty description="暂无子组数据，录入满额子组后自动计算" />;
+    return <Empty description={t('qa.spc.chartEmpty')} />;
   }
   const width = 760;
   const height = 220;
@@ -1623,7 +1632,7 @@ function SpcChart({ points, rule }: { points: MesSpcChartPoint[]; rule?: MesSpcR
         width="100%"
         height={height}
         role="img"
-        aria-label="Xbar 控制图"
+        aria-label={t('qa.spc.chartAria')}
       >
         <line
           x1={pad}
@@ -1693,6 +1702,7 @@ function SpcPanel() {
     sampleSeq?: number;
     measuredValue: number;
   }>();
+  const { t } = useI18n();
   const canSpc = hasPermission('sys:mes:quality:spc');
 
   const loadRules = useCallback(async () => {
@@ -1782,11 +1792,11 @@ function SpcPanel() {
     }
     try {
       await saveMesSpcRule({ ...values, id: editingRule?.id });
-      message.success('SPC 规则已保存');
+      message.success(t('qa.spc.ruleSaved'));
       setRuleOpen(false);
       await reload();
     } catch {
-      message.error('保存失败：规则编码需唯一，且检验计划项必须有效');
+      message.error(t('qa.spc.ruleSaveFailed'));
     }
   };
 
@@ -1808,7 +1818,7 @@ function SpcPanel() {
     }
     const rule = rules.find((item) => item.id === values.ruleId);
     if (!rule) {
-      message.error('请选择有效的 SPC 规则');
+      message.error(t('qa.spc.ruleInvalid'));
       return;
     }
     try {
@@ -1819,100 +1829,105 @@ function SpcPanel() {
         sampleSeq: values.sampleSeq,
         measuredValue: values.measuredValue,
       });
-      message.success('SPC 样本已录入');
+      message.success(t('qa.spc.sampleSaved'));
       setSampleOpen(false);
       await reload();
     } catch {
-      message.error('录入失败：检验项必须有效且与规则绑定项一致');
+      message.error(t('qa.spc.sampleFailed'));
     }
   };
 
   const selectedRule = rules.find((item) => item.id === selectedRuleId);
 
   const ruleColumns: TableProps<MesSpcRule>['columns'] = [
-    { title: '规则编码', dataIndex: 'ruleCode', key: 'ruleCode', width: 150 },
-    { title: '规则名称', dataIndex: 'ruleName', key: 'ruleName', width: 160 },
-    { title: '检验项 ID', dataIndex: 'planItemId', key: 'planItemId', width: 110 },
-    { title: '工序', dataIndex: 'operationCode', key: 'operationCode', width: 110 },
-    { title: '图类型', dataIndex: 'chartType', key: 'chartType', width: 100 },
-    { title: '子组大小', dataIndex: 'subgroupSize', key: 'subgroupSize', width: 100 },
+    { title: t('qa.spc.col.ruleCode'), dataIndex: 'ruleCode', key: 'ruleCode', width: 150 },
+    { title: t('qa.spc.col.ruleName'), dataIndex: 'ruleName', key: 'ruleName', width: 160 },
+    { title: t('qa.spc.col.planItemId'), dataIndex: 'planItemId', key: 'planItemId', width: 110 },
+    { title: t('common.operation'), dataIndex: 'operationCode', key: 'operationCode', width: 110 },
+    { title: t('qa.spc.col.chartType'), dataIndex: 'chartType', key: 'chartType', width: 100 },
+    { title: t('qa.spc.col.subgroupSize'), dataIndex: 'subgroupSize', key: 'subgroupSize', width: 100 },
     {
-      title: '控制限 (LCL / CL / UCL)',
+      title: t('qa.spc.col.limits'),
       key: 'limits',
       width: 220,
       render: (_, record) =>
         `${formatQuantity(record.lcl)} / ${formatQuantity(record.centerLine)} / ${formatQuantity(record.ucl)}`,
     },
     {
-      title: '命中处理',
+      title: t('qa.spc.col.alertAction'),
       dataIndex: 'alertAction',
       key: 'alertAction',
       width: 100,
       render: (value: string) => (
         <Tag color={value === 'BLOCK' ? 'red' : 'orange'}>
-          {value === 'BLOCK' ? '阻断' : '预警'}
+          {value === 'BLOCK' ? t('qa.alertAction.block') : t('qa.alertAction.warn')}
         </Tag>
       ),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('qa.enabled') : t('qa.disabled')}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, record) =>
         canSpc ? (
           <Button type="link" size="small" onClick={() => void openRule(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
   ];
 
   const sampleColumns: TableProps<MesSpcSample>['columns'] = [
-    { title: '样本号', dataIndex: 'sampleNo', key: 'sampleNo', width: 160 },
-    { title: '子组', dataIndex: 'subgroupNo', key: 'subgroupNo', width: 80 },
-    { title: '序号', dataIndex: 'sampleSeq', key: 'sampleSeq', width: 80 },
+    { title: t('qa.spc.col.sampleNo'), dataIndex: 'sampleNo', key: 'sampleNo', width: 160 },
+    { title: t('qa.spc.col.subgroupNo'), dataIndex: 'subgroupNo', key: 'subgroupNo', width: 80 },
+    { title: t('qa.spc.col.sampleSeq'), dataIndex: 'sampleSeq', key: 'sampleSeq', width: 80 },
     {
-      title: '实测值',
+      title: t('qa.spc.col.measuredValue'),
       dataIndex: 'measuredValue',
       key: 'measuredValue',
       width: 100,
       render: (value?: number | string) => formatQuantity(value),
     },
     {
-      title: '子组均值',
+      title: t('qa.spc.col.subgroupXbar'),
       dataIndex: 'subgroupXbar',
       key: 'subgroupXbar',
       width: 110,
       render: (value?: number | string) => formatQuantity(value),
     },
     {
-      title: '子组极差',
+      title: t('qa.spc.col.subgroupRange'),
       dataIndex: 'subgroupRange',
       key: 'subgroupRange',
       width: 110,
       render: (value?: number | string) => formatQuantity(value),
     },
     {
-      title: '规则命中',
+      title: t('qa.spc.col.alertFlag'),
       dataIndex: 'alertFlag',
       key: 'alertFlag',
       width: 100,
-      render: (value: number) => (value === 1 ? <Tag color="red">命中</Tag> : <Tag>在控</Tag>),
+      render: (value: number) =>
+        value === 1 ? (
+          <Tag color="red">{t('qa.alertFlag.hit')}</Tag>
+        ) : (
+          <Tag>{t('qa.alertFlag.inControl')}</Tag>
+        ),
     },
-    { title: '命中规则', dataIndex: 'alertRule', key: 'alertRule', width: 140 },
+    { title: t('qa.spc.col.alertRule'), dataIndex: 'alertRule', key: 'alertRule', width: 140 },
     {
-      title: '采样时间',
+      title: t('qa.spc.col.sampledAt'),
       dataIndex: 'sampledAt',
       key: 'sampledAt',
       width: 160,
@@ -1924,13 +1939,13 @@ function SpcPanel() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Card
         size="small"
-        title="Xbar-R 控制图"
+        title={t('qa.spc.chartTitle')}
         loading={loading}
         extra={
           <Space wrap>
             <Select
               allowClear
-              placeholder="选择 SPC 规则"
+              placeholder={t('qa.spc.selectRule')}
               style={{ width: 260 }}
               value={selectedRuleId}
               onChange={(value) => setSelectedRuleId(value)}
@@ -1941,7 +1956,7 @@ function SpcPanel() {
             />
             {canSpc ? (
               <Button type="primary" onClick={openSample} disabled={!selectedRuleId}>
-                录入样本
+                {t('qa.spc.addSample')}
               </Button>
             ) : null}
           </Space>
@@ -1952,13 +1967,13 @@ function SpcPanel() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="规则编码"
+          placeholder={t('qa.spc.col.ruleCode')}
           style={{ width: 220 }}
           onSearch={(value) => setRuleCode(value || undefined)}
         />
         {canSpc ? (
           <Button type="primary" onClick={() => void openRule(null)}>
-            新增 SPC 规则
+            {t('qa.spc.newRule')}
           </Button>
         ) : null}
       </Space>
@@ -1977,7 +1992,9 @@ function SpcPanel() {
         })}
       />
       <Typography.Title level={5} style={{ margin: 0 }}>
-        SPC 样本{selectedRule ? `（${selectedRule.ruleCode}）` : ''}
+        {selectedRule
+          ? t('qa.spc.samplesTitleWithRule', { code: selectedRule.ruleCode })
+          : t('qa.spc.samplesTitle')}
       </Typography.Title>
       <Table<MesSpcSample>
         rowKey="id"
@@ -1985,41 +2002,41 @@ function SpcPanel() {
         columns={sampleColumns}
         dataSource={samples}
         scroll={{ x: 1200 }}
-        locale={{ emptyText: '请选择规则查看样本' }}
+        locale={{ emptyText: t('qa.spc.emptySamples') }}
       />
       <Modal
         open={ruleOpen}
-        title={editingRule ? '编辑 SPC 规则' : '新增 SPC 规则'}
+        title={editingRule ? t('qa.spc.editRule') : t('qa.spc.createRule')}
         width={720}
         onOk={submitRule}
         onCancel={() => setRuleOpen(false)}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={ruleForm} layout="vertical">
           <Row gutter={16}>
             <Col span={12}>
-              <Form.Item name="ruleCode" label="规则编码（空则自动生成）">
+              <Form.Item name="ruleCode" label={t('qa.spc.field.ruleCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={12}>
               <Form.Item
                 name="ruleName"
-                label="规则名称"
-                rules={[{ required: true, message: '请填写规则名称' }]}
+                label={t('qa.spc.field.ruleName')}
+                rules={[{ required: true, message: t('qa.spc.required.ruleName') }]}
               >
                 <Input maxLength={128} />
               </Form.Item>
             </Col>
             {editingRule ? null : (
               <Col span={12}>
-                <Form.Item label="检验计划">
+                <Form.Item label={t('qa.spc.field.plan')}>
                   <Select
                     showSearch
                     optionFilterProp="label"
-                    placeholder="选择计划后加载检验项"
+                    placeholder={t('qa.spc.planPlaceholder')}
                     options={plans.map((plan) => ({
                       value: plan.id,
                       label: `${plan.planNo} ${plan.planName}`,
@@ -2031,14 +2048,14 @@ function SpcPanel() {
             )}
             <Col span={12}>
               {editingRule ? (
-                <Form.Item name="planItemId" label="检验项 ID">
+                <Form.Item name="planItemId" label={t('qa.spc.field.planItemId')}>
                   <Input disabled />
                 </Form.Item>
               ) : (
                 <Form.Item
                   name="planItemId"
-                  label="检验项"
-                  rules={[{ required: true, message: '请选择检验项' }]}
+                  label={t('qa.spc.field.planItem')}
+                  rules={[{ required: true, message: t('qa.spc.required.planItem') }]}
                 >
                   <Select
                     showSearch
@@ -2052,25 +2069,25 @@ function SpcPanel() {
               )}
             </Col>
             <Col span={12}>
-              <Form.Item name="operationCode" label="工序编码">
+              <Form.Item name="operationCode" label={t('qa.field.operationCode')}>
                 <Input maxLength={64} />
               </Form.Item>
             </Col>
             <Col span={6}>
               <Form.Item
                 name="subgroupSize"
-                label="子组大小"
-                rules={[{ required: true, message: '请填写子组大小' }]}
+                label={t('qa.spc.col.subgroupSize')}
+                rules={[{ required: true, message: t('qa.spc.required.subgroupSize') }]}
               >
                 <InputNumber min={2} max={10} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={6}>
-              <Form.Item name="alertAction" label="命中处理">
+              <Form.Item name="alertAction" label={t('qa.spc.col.alertAction')}>
                 <Select
                   options={[
-                    { value: 'WARN', label: '预警' },
-                    { value: 'BLOCK', label: '阻断' },
+                    { value: 'WARN', label: t('qa.alertAction.warn') },
+                    { value: 'BLOCK', label: t('qa.alertAction.block') },
                   ]}
                 />
               </Form.Item>
@@ -2091,27 +2108,27 @@ function SpcPanel() {
               </Form.Item>
             </Col>
             <Col span={6}>
-              <Form.Item name="rUcl" label="极差 UCL">
+              <Form.Item name="rUcl" label={t('qa.spc.field.rUcl')}>
                 <InputNumber style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={6}>
-              <Form.Item name="rLcl" label="极差 LCL">
+              <Form.Item name="rLcl" label={t('qa.spc.field.rLcl')}>
                 <InputNumber style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={6}>
-              <Form.Item name="status" label="状态">
+              <Form.Item name="status" label={t('common.status')}>
                 <Select
                   options={[
-                    { value: 'ENABLED', label: '启用' },
-                    { value: 'DISABLED', label: '停用' },
+                    { value: 'ENABLED', label: t('qa.enabled') },
+                    { value: 'DISABLED', label: t('qa.disabled') },
                   ]}
                 />
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="remark" label="备注">
+              <Form.Item name="remark" label={t('common.remark')}>
                 <Input maxLength={255} />
               </Form.Item>
             </Col>
@@ -2120,18 +2137,18 @@ function SpcPanel() {
       </Modal>
       <Modal
         open={sampleOpen}
-        title="录入 SPC 样本"
+        title={t('qa.spc.sampleTitle')}
         onOk={submitSample}
         onCancel={() => setSampleOpen(false)}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         destroyOnClose
       >
         <Form form={sampleForm} layout="vertical">
           <Form.Item
             name="ruleId"
-            label="SPC 规则"
-            rules={[{ required: true, message: '请选择规则' }]}
+            label={t('qa.spc.field.rule')}
+            rules={[{ required: true, message: t('qa.spc.required.rule') }]}
           >
             <Select
               showSearch
@@ -2144,18 +2161,18 @@ function SpcPanel() {
           <Space size="middle" wrap>
             <Form.Item
               name="subgroupNo"
-              label="子组号"
-              rules={[{ required: true, message: '请填写子组号' }]}
+              label={t('qa.spc.field.subgroupNo')}
+              rules={[{ required: true, message: t('qa.spc.required.subgroupNo') }]}
             >
               <InputNumber min={1} style={{ width: 120 }} />
             </Form.Item>
-            <Form.Item name="sampleSeq" label="样本序号">
+            <Form.Item name="sampleSeq" label={t('qa.spc.field.sampleSeq')}>
               <InputNumber min={1} style={{ width: 120 }} />
             </Form.Item>
             <Form.Item
               name="measuredValue"
-              label="实测值"
-              rules={[{ required: true, message: '请填写实测值' }]}
+              label={t('qa.spc.col.measuredValue')}
+              rules={[{ required: true, message: t('qa.spc.required.measuredValue') }]}
             >
               <InputNumber style={{ width: 160 }} />
             </Form.Item>
@@ -2163,7 +2180,7 @@ function SpcPanel() {
           <Alert
             type="info"
             showIcon
-            message="子组满额后自动计算子组均值与极差，并按控制限判定、留痕。"
+            message={t('qa.spc.sampleHint')}
           />
         </Form>
       </Modal>
@@ -2173,6 +2190,7 @@ function SpcPanel() {
 
 /** 质量看板面板 */
 function BoardPanel() {
+  const { t } = useI18n();
   const [board, setBoard] = useState<MesQualityBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [boardDate, setBoardDate] = useState(dayjs());
@@ -2194,7 +2212,7 @@ function BoardPanel() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Typography.Title level={5} style={{ margin: 0 }}>
-          质量看板
+          {t('qa.board.title')}
         </Typography.Title>
         <DatePicker
           allowClear={false}
@@ -2205,21 +2223,21 @@ function BoardPanel() {
       <Card loading={loading}>
         <Row gutter={[16, 16]}>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="当日检验任务" value={board?.inspectionTaskCount ?? 0} />
+            <Statistic title={t('qa.board.inspectionTasks')} value={board?.inspectionTaskCount ?? 0} />
           </Col>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="待检任务" value={board?.pendingTaskCount ?? 0} />
+            <Statistic title={t('qa.board.pendingTasks')} value={board?.pendingTaskCount ?? 0} />
           </Col>
           <Col xs={24} sm={12} md={6}>
             <Statistic
-              title="不合格任务"
+              title={t('qa.board.failedTasks')}
               value={board?.failedTaskCount ?? 0}
               valueStyle={{ color: '#cf1322' }}
             />
           </Col>
           <Col xs={24} sm={12} md={6}>
             <Statistic
-              title="首件通过率"
+              title={t('qa.board.firstPassRate')}
               value={board?.firstArticlePassRate ?? 0}
               suffix="%"
               precision={2}
@@ -2227,23 +2245,23 @@ function BoardPanel() {
           </Col>
           <Col xs={24} sm={12} md={6}>
             <Statistic
-              title="未关闭 NCR"
+              title={t('qa.board.ncrOpen')}
               value={board?.ncrOpenCount ?? 0}
               valueStyle={{ color: '#d46b08' }}
             />
           </Col>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="已关闭 NCR" value={board?.ncrClosedCount ?? 0} />
+            <Statistic title={t('qa.board.ncrClosed')} value={board?.ncrClosedCount ?? 0} />
           </Col>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="处置单数" value={board?.dispositionCount ?? 0} />
+            <Statistic title={t('qa.board.dispositions')} value={board?.dispositionCount ?? 0} />
           </Col>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title="未完成返工单" value={board?.reworkOpenCount ?? 0} />
+            <Statistic title={t('qa.board.reworkOpen')} value={board?.reworkOpenCount ?? 0} />
           </Col>
           <Col xs={24} sm={12} md={6}>
             <Statistic
-              title="SPC 命中样本"
+              title={t('qa.board.spcAlert')}
               value={board?.spcAlertCount ?? 0}
               valueStyle={{ color: '#cf1322' }}
             />
@@ -2256,6 +2274,7 @@ function BoardPanel() {
 
 /** 车间质量页 */
 export default function QualityPage({ initialTab = 'plan' }: { initialTab?: QualityTab }) {
+  const { t } = useI18n();
   const [tab, setTab] = useState<QualityTab>(initialTab);
 
   useEffect(() => {
@@ -2263,18 +2282,18 @@ export default function QualityPage({ initialTab = 'plan' }: { initialTab?: Qual
   }, [initialTab]);
 
   const items: TabsProps['items'] = [
-    { key: 'plan', label: '检验计划', children: <PlanPanel /> },
+    { key: 'plan', label: t('qa.tab.plan'), children: <PlanPanel /> },
     {
       key: 'first-article',
-      label: '首件检验',
+      label: t('qa.tab.firstArticle'),
       children: <InspectionPanel taskType="FIRST_ARTICLE" withGate />,
     },
-    { key: 'ipqc', label: 'IPQC 巡检', children: <InspectionPanel taskType="IPQC" /> },
-    { key: 'ncr', label: '不良品管理', children: <NcrPanel /> },
-    { key: 'disposition', label: '处置管理', children: <DispositionPanel /> },
-    { key: 'rework', label: '返工管理', children: <ReworkPanel /> },
-    { key: 'spc', label: 'SPC 控制', children: <SpcPanel /> },
-    { key: 'board', label: '质量看板', children: <BoardPanel /> },
+    { key: 'ipqc', label: t('qa.tab.ipqc'), children: <InspectionPanel taskType="IPQC" /> },
+    { key: 'ncr', label: t('qa.tab.ncr'), children: <NcrPanel /> },
+    { key: 'disposition', label: t('qa.tab.disposition'), children: <DispositionPanel /> },
+    { key: 'rework', label: t('qa.tab.rework'), children: <ReworkPanel /> },
+    { key: 'spc', label: t('qa.tab.spc'), children: <SpcPanel /> },
+    { key: 'board', label: t('qa.tab.board'), children: <BoardPanel /> },
   ];
 
   return (

@@ -1,5 +1,5 @@
 // MES 子应用根组件：左侧菜单 + 路由，工作台包含工单 / 派工 / 执行 / 看板 / 主数据 / 追溯 / 质量 / 设备 / 采集
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { Layout, Menu } from 'antd';
 import type { MenuProps } from 'antd';
@@ -17,89 +17,70 @@ import WorkforcePage from './pages/WorkforcePage';
 import DashboardPage from './pages/DashboardPage';
 import FormModal from './pages/Form';
 import type { MesWorkOrder } from './api/mes';
+import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/messages';
 
 const { Header, Content, Sider } = Layout;
 
-/** 菜单项：生产工单 / 调度派工 / 生产执行 / 生产看板 / 基础主数据 / 物料追溯 / 线边仓 / 车间质量 / 设备 / 采集 */
-const menuItems: MenuProps['items'] = [
-  { key: '/dashboard', label: '综合看板' },
-  { key: '/work-order', label: '生产工单' },
-  { key: '/dispatch', label: '调度派工' },
-  { key: '/dispatch/schedule', label: '生产排程' },
-  { key: '/execution', label: '生产执行' },
-  { key: '/board', label: '生产看板' },
-  { key: '/master-data', label: '基础主数据' },
-  { key: '/trace', label: '物料追溯' },
-  { key: '/line-side', label: '线边仓' },
-  { key: '/quality/plan', label: '检验计划' },
-  { key: '/quality/first-article', label: '首件检验' },
-  { key: '/quality/ipqc', label: 'IPQC 巡检' },
-  { key: '/quality/ncr', label: '不良品管理' },
-  { key: '/quality/disposition', label: '处置管理' },
-  { key: '/quality/rework', label: '返工管理' },
-  { key: '/quality/spc', label: 'SPC 控制' },
-  { key: '/quality/board', label: '质量看板' },
-  { key: '/equipment/ledger', label: '设备台账' },
-  { key: '/equipment/status', label: '状态与停机' },
-  { key: '/equipment/maintenance', label: '保养管理' },
-  { key: '/equipment/repair', label: '维修管理' },
-  { key: '/equipment/spare', label: '备件管理' },
-  { key: '/equipment/oee', label: 'OEE 分析' },
-  { key: '/collect/device', label: '采集设备' },
-  { key: '/collect/point', label: '采集点' },
-  { key: '/collect/sample', label: '样本明细' },
-  { key: '/collect/board', label: '采集看板' },
-  { key: '/collect/archive', label: '归档策略' },
-  { key: '/workforce/team', label: '班组成员' },
-  { key: '/workforce/shift', label: '排班管理' },
-  { key: '/workforce/handover', label: '交接班' },
-  { key: '/workforce/work-hour', label: '工时管理' },
-  { key: '/workforce/performance', label: '绩效统计' },
-  { key: '/workforce/skill', label: '技能矩阵' },
+/** 菜单项：生产工单 / 调度派工 / 生产执行 / 生产看板 / 基础主数据 / 物料追溯 / 线边仓 / 车间质量 / 设备 / 采集。
+ *
+ * 只存词条键，渲染时现翻——文案在模块级被求值一次会把语言冻在首屏。
+ */
+const MENU_ITEMS: { key: string; labelKey: MessageKey }[] = [
+  { key: '/dashboard', labelKey: 'nav.dashboard' },
+  { key: '/work-order', labelKey: 'nav.workOrder' },
+  { key: '/dispatch', labelKey: 'nav.dispatch' },
+  { key: '/dispatch/schedule', labelKey: 'nav.schedule' },
+  { key: '/execution', labelKey: 'nav.execution' },
+  { key: '/board', labelKey: 'nav.board' },
+  { key: '/master-data', labelKey: 'nav.masterData' },
+  { key: '/trace', labelKey: 'nav.trace' },
+  { key: '/line-side', labelKey: 'nav.lineSide' },
+  { key: '/quality/plan', labelKey: 'nav.qualityPlan' },
+  { key: '/quality/first-article', labelKey: 'nav.qualityFirstArticle' },
+  { key: '/quality/ipqc', labelKey: 'nav.qualityIpqc' },
+  { key: '/quality/ncr', labelKey: 'nav.qualityNcr' },
+  { key: '/quality/disposition', labelKey: 'nav.qualityDisposition' },
+  { key: '/quality/rework', labelKey: 'nav.qualityRework' },
+  { key: '/quality/spc', labelKey: 'nav.qualitySpc' },
+  { key: '/quality/board', labelKey: 'nav.qualityBoard' },
+  { key: '/equipment/ledger', labelKey: 'nav.equipmentLedger' },
+  { key: '/equipment/status', labelKey: 'nav.equipmentStatus' },
+  { key: '/equipment/maintenance', labelKey: 'nav.equipmentMaintenance' },
+  { key: '/equipment/repair', labelKey: 'nav.equipmentRepair' },
+  { key: '/equipment/spare', labelKey: 'nav.equipmentSpare' },
+  { key: '/equipment/oee', labelKey: 'nav.equipmentOee' },
+  { key: '/collect/device', labelKey: 'nav.collectDevice' },
+  { key: '/collect/point', labelKey: 'nav.collectPoint' },
+  { key: '/collect/sample', labelKey: 'nav.collectSample' },
+  { key: '/collect/board', labelKey: 'nav.collectBoard' },
+  { key: '/collect/archive', labelKey: 'nav.collectArchive' },
+  { key: '/workforce/team', labelKey: 'nav.workforceTeam' },
+  { key: '/workforce/shift', labelKey: 'nav.workforceShift' },
+  { key: '/workforce/handover', labelKey: 'nav.workforceHandover' },
+  { key: '/workforce/work-hour', labelKey: 'nav.workforceWorkHour' },
+  { key: '/workforce/performance', labelKey: 'nav.workforcePerformance' },
+  { key: '/workforce/skill', labelKey: 'nav.workforceSkill' },
 ];
 
-/** 菜单路由前缀（用于定位当前菜单） */
-const MENU_KEYS = [
-  '/dashboard',
-  '/work-order',
-  '/dispatch/schedule',
-  '/dispatch',
-  '/execution',
-  '/board',
-  '/master-data',
-  '/trace',
-  '/line-side',
-  '/quality/plan',
-  '/quality/first-article',
-  '/quality/ipqc',
-  '/quality/ncr',
-  '/quality/disposition',
-  '/quality/rework',
-  '/quality/spc',
-  '/quality/board',
-  '/equipment/ledger',
-  '/equipment/status',
-  '/equipment/maintenance',
-  '/equipment/repair',
-  '/equipment/spare',
-  '/equipment/oee',
-  '/collect/device',
-  '/collect/point',
-  '/collect/sample',
-  '/collect/board',
-  '/collect/archive',
-  '/workforce/team',
-  '/workforce/shift',
-  '/workforce/handover',
-  '/workforce/work-hour',
-  '/workforce/performance',
-  '/workforce/skill',
-];
+/**
+ * 当前菜单定位键：最长前缀优先。
+ *
+ * 直接把 key 列表按长度倒序，避免 `/dispatch` 抢走 `/dispatch/schedule`
+ * （手写第二份清单最容易在加菜单时漏改，这里改为从 MENU_ITEMS 派生）。
+ */
+const MENU_KEYS = MENU_ITEMS.map((item) => item.key).sort((a, b) => b.length - a.length);
 
-/** 应用外壳：菜单、内容区与工单表单弹窗 */
-function MesShell() {
+/** 应用外壳：菜单、内容区与工单表单弹窗（单独导出供语言回归测试挂载） */
+export function MesShell() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useI18n();
+  // 菜单文案必须在这里现翻：放进模块级常量会把语言冻在首屏
+  const menuItems: MenuProps['items'] = useMemo(
+    () => MENU_ITEMS.map(({ key, labelKey }) => ({ key, label: t(labelKey) })),
+    [t],
+  );
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<MesWorkOrder | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -129,7 +110,7 @@ function MesShell() {
   return (
     <Layout style={{ minHeight: '100%' }}>
       <Header style={{ display: 'flex', alignItems: 'center', color: '#fff' }}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>Whale MES - MES 子应用</span>
+        <span style={{ fontSize: 16, fontWeight: 600 }}>Whale MES - {t('shell.appTitle')}</span>
       </Header>
       <Layout>
         <Sider width={200} theme="light">

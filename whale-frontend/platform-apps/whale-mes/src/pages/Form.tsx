@@ -9,6 +9,8 @@ import {
   type MesWorkOrderPriority,
   type MesWorkOrderStatus,
 } from '../api/mes';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
 interface FormModalProps {
   /** 弹窗可见性 */
@@ -27,21 +29,21 @@ type FormValues = Omit<MesWorkOrderInput, 'id' | 'plannedStart' | 'plannedEnd'> 
   plannedEnd?: Dayjs;
 };
 
-/** 工单生命周期选项 */
-const STATUS_OPTIONS: Array<{ value: MesWorkOrderStatus; label: string }> = [
-  { value: 'RECEIVED', label: '已接收' },
-  { value: 'DISPATCHED', label: '已派工' },
-  { value: 'IN_PROGRESS', label: '生产中' },
-  { value: 'PAUSED', label: '已暂停' },
-  { value: 'COMPLETED', label: '已完工' },
-  { value: 'CLOSED', label: '已关闭' },
-  { value: 'CANCELLED', label: '已取消' },
+/** 工单生命周期选项：只存词条键，渲染期现翻 */
+const STATUS_OPTIONS: Array<{ value: MesWorkOrderStatus; labelKey: MessageKey }> = [
+  { value: 'RECEIVED', labelKey: 'woStatus.RECEIVED' },
+  { value: 'DISPATCHED', labelKey: 'woStatus.DISPATCHED' },
+  { value: 'IN_PROGRESS', labelKey: 'woStatus.IN_PROGRESS' },
+  { value: 'PAUSED', labelKey: 'woStatus.PAUSED' },
+  { value: 'COMPLETED', labelKey: 'woStatus.COMPLETED' },
+  { value: 'CLOSED', labelKey: 'woStatus.CLOSED' },
+  { value: 'CANCELLED', labelKey: 'woStatus.CANCELLED' },
 ];
 
-/** 优先级选项 */
-const PRIORITY_OPTIONS: Array<{ value: MesWorkOrderPriority; label: string }> = [
-  { value: 'NORMAL', label: '普通' },
-  { value: 'URGENT', label: '紧急' },
+/** 优先级选项：只存词条键 */
+const PRIORITY_OPTIONS: Array<{ value: MesWorkOrderPriority; labelKey: MessageKey }> = [
+  { value: 'NORMAL', labelKey: 'prio.NORMAL' },
+  { value: 'URGENT', labelKey: 'prio.URGENT' },
 ];
 
 /** ISO 时间字符串转 Dayjs，空值返回 undefined */
@@ -50,7 +52,13 @@ function toDayjs(value?: string): Dayjs | undefined {
 }
 
 export default function FormModal({ open, initial, onCancel, onSaved }: FormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<FormValues>();
+  const statusOptions = STATUS_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }));
+  const priorityOptions = PRIORITY_OPTIONS.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }));
 
   // 弹窗打开时按编辑/新增初始化表单值
   useEffect(() => {
@@ -87,7 +95,7 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
       plannedStart: values.plannedStart?.format('YYYY-MM-DDTHH:mm:ss'),
       plannedEnd: values.plannedEnd?.format('YYYY-MM-DDTHH:mm:ss'),
     });
-    message.success('保存成功');
+    message.success(t('wo.form.saved'));
     form.resetFields();
     onSaved();
   };
@@ -95,7 +103,7 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
   return (
     <Modal
       open={open}
-      title={initial ? '编辑生产工单' : '新增生产工单'}
+      title={initial ? t('wo.form.titleEdit') : t('wo.form.titleCreate')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -108,55 +116,60 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
       >
         <Form.Item
           name="code"
-          label="工单编码"
-          rules={[{ required: true, message: '请输入工单编码' }]}
+          label={t('common.workOrderCode')}
+          rules={[{ required: true, message: t('wo.form.codeRequired') }]}
         >
-          <Input placeholder="如 MES-001" maxLength={64} />
+          <Input placeholder={t('wo.form.codePlaceholder')} maxLength={64} />
         </Form.Item>
         <Form.Item
           name="name"
-          label="工单名称"
-          rules={[{ required: true, message: '请输入工单名称' }]}
+          label={t('wo.name')}
+          rules={[{ required: true, message: t('wo.form.nameRequired') }]}
         >
-          <Input placeholder="请输入工单名称" maxLength={128} />
+          <Input placeholder={t('wo.form.namePlaceholder')} maxLength={128} />
         </Form.Item>
-        <Form.Item name="erpOrderNo" label="ERP 生产订单号">
-          <Input placeholder="来自 ERP 下达的生产订单号，可为空" maxLength={64} />
+        <Form.Item name="erpOrderNo" label={t('wo.form.erpOrderNo')}>
+          <Input placeholder={t('wo.form.erpOrderNoPlaceholder')} maxLength={64} />
         </Form.Item>
-        <Form.Item name="itemCode" label="物料编码">
-          <Input placeholder="如 DEMO-ITEM" maxLength={64} />
+        <Form.Item name="itemCode" label={t('wo.form.itemCode')}>
+          <Input placeholder={t('wo.form.itemCodePlaceholder')} maxLength={64} />
         </Form.Item>
-        <Form.Item name="itemName" label="物料名称">
-          <Input placeholder="选填" maxLength={128} />
+        <Form.Item name="itemName" label={t('wo.form.itemName')}>
+          <Input placeholder={t('wo.form.itemNamePlaceholder')} maxLength={128} />
         </Form.Item>
-        <Form.Item name="plannedQuantity" label="计划数量">
-          <InputNumber min={0} precision={4} style={{ width: '100%' }} placeholder="如 100" />
+        <Form.Item name="plannedQuantity" label={t('common.plannedQuantity')}>
+          <InputNumber
+            min={0}
+            precision={4}
+            style={{ width: '100%' }}
+            placeholder={t('wo.form.quantityPlaceholder')}
+          />
         </Form.Item>
-        <Form.Item name="uom" label="计量单位">
-          <Input placeholder="如 PCS / KG" maxLength={16} />
+        <Form.Item name="uom" label={t('wo.form.uom')}>
+          <Input placeholder={t('wo.form.uomPlaceholder')} maxLength={16} />
         </Form.Item>
-        <Form.Item name="routingVersion" label="工艺路线版本">
-          <Input placeholder="如 V1，来自工艺路线快照" maxLength={32} />
+        <Form.Item name="routingVersion" label={t('wo.form.routingVersion')}>
+          <Input placeholder={t('wo.form.routingVersionPlaceholder')} maxLength={32} />
         </Form.Item>
-        <Form.Item name="priority" label="优先级" rules={[{ required: true }]}>
-          <Select options={PRIORITY_OPTIONS} />
+        <Form.Item name="priority" label={t('common.priority')} rules={[{ required: true }]}>
+          <Select options={priorityOptions} />
         </Form.Item>
         <Form.Item
           name="status"
-          label="状态"
-          rules={[{ required: true, message: '请选择状态' }]}
-          extra="状态按生命周期流转校验，后端会拒绝非法迁移"
+          label={t('common.status')}
+          rules={[{ required: true, message: t('wo.form.statusRequired') }]}
+          extra={t('wo.form.statusExtra')}
         >
-          <Select options={STATUS_OPTIONS} />
+          <Select options={statusOptions} />
         </Form.Item>
-        <Form.Item name="plannedStart" label="计划开工时间">
+        <Form.Item name="plannedStart" label={t('wo.form.plannedStart')}>
           <DatePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm:ss" />
         </Form.Item>
-        <Form.Item name="plannedEnd" label="计划完工时间">
+        <Form.Item name="plannedEnd" label={t('wo.form.plannedEnd')}>
           <DatePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm:ss" />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
-          <Input.TextArea rows={3} maxLength={255} placeholder="选填" />
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={3} maxLength={255} placeholder={t('wo.form.optional')} />
         </Form.Item>
       </Form>
     </Modal>

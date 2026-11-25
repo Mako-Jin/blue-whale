@@ -10,16 +10,18 @@ import {
   type MesWorkOrderStatus,
 } from '../api/mes';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 状态文案映射 */
-const STATUS_LABEL: Record<MesWorkOrderStatus, string> = {
-  RECEIVED: '已接收',
-  DISPATCHED: '已派工',
-  IN_PROGRESS: '生产中',
-  PAUSED: '已暂停',
-  COMPLETED: '已完工',
-  CLOSED: '已关闭',
-  CANCELLED: '已取消',
+/** 状态文案：只存词条键，渲染期现翻 */
+const STATUS_LABEL_KEYS: Record<MesWorkOrderStatus, MessageKey> = {
+  RECEIVED: 'woStatus.RECEIVED',
+  DISPATCHED: 'woStatus.DISPATCHED',
+  IN_PROGRESS: 'woStatus.IN_PROGRESS',
+  PAUSED: 'woStatus.PAUSED',
+  COMPLETED: 'woStatus.COMPLETED',
+  CLOSED: 'woStatus.CLOSED',
+  CANCELLED: 'woStatus.CANCELLED',
 };
 
 /** 状态标签颜色 */
@@ -33,17 +35,11 @@ const STATUS_COLOR: Record<MesWorkOrderStatus, string> = {
   CANCELLED: 'red',
 };
 
-/** 优先级文案映射 */
-const PRIORITY_LABEL: Record<MesWorkOrderPriority, string> = {
-  NORMAL: '普通',
-  URGENT: '紧急',
+/** 优先级文案：只存词条键 */
+const PRIORITY_LABEL_KEYS: Record<MesWorkOrderPriority, MessageKey> = {
+  NORMAL: 'prio.NORMAL',
+  URGENT: 'prio.URGENT',
 };
-
-/** 状态筛选项 */
-const STATUS_FILTER = Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }));
-
-/** 优先级筛选项 */
-const PRIORITY_FILTER = Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label }));
 
 /** 允许删除的状态（与后端一致） */
 const DELETABLE_STATUS: MesWorkOrderStatus[] = ['RECEIVED', 'CANCELLED'];
@@ -63,6 +59,16 @@ interface ListProps {
 }
 
 export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
+  const { t } = useI18n();
+  // 筛选项必须在渲染期构造：模块级只算一次会把语言冻在首屏
+  const statusFilter = Object.entries(STATUS_LABEL_KEYS).map(([value, labelKey]) => ({
+    value,
+    label: t(labelKey),
+  }));
+  const priorityFilter = Object.entries(PRIORITY_LABEL_KEYS).map(([value, labelKey]) => ({
+    value,
+    label: t(labelKey),
+  }));
   const [data, setData] = useState<MesWorkOrder[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -86,26 +92,26 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
   const handleDelete = async (id: string) => {
     try {
       await deleteMesWorkOrder(id);
-      message.success('删除成功');
+      message.success(t('wo.deleteSuccess'));
       await load();
     } catch {
-      message.error('删除失败：仅已接收或已取消的工单允许删除');
+      message.error(t('wo.deleteFailed'));
     }
   };
 
   const columns: TableProps<MesWorkOrder>['columns'] = [
-    { title: '工单编码', dataIndex: 'code', key: 'code', width: 130 },
-    { title: '工单名称', dataIndex: 'name', key: 'name', width: 160 },
-    { title: 'ERP 单号', dataIndex: 'erpOrderNo', key: 'erpOrderNo', width: 150 },
+    { title: t('common.workOrderCode'), dataIndex: 'code', key: 'code', width: 130 },
+    { title: t('wo.name'), dataIndex: 'name', key: 'name', width: 160 },
+    { title: t('wo.erpOrderNo'), dataIndex: 'erpOrderNo', key: 'erpOrderNo', width: 150 },
     {
-      title: '物料',
+      title: t('common.material'),
       key: 'item',
       width: 180,
       render: (_, record) =>
         record.itemCode ? `${record.itemCode} ${record.itemName ?? ''}`.trim() : '-',
     },
     {
-      title: '计划数量',
+      title: t('common.plannedQuantity'),
       key: 'plannedQuantity',
       width: 120,
       render: (_, record) =>
@@ -114,7 +120,7 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
           : `${record.plannedQuantity} ${record.uom ?? ''}`.trim(),
     },
     {
-      title: '优先级',
+      title: t('common.priority'),
       dataIndex: 'priority',
       key: 'priority',
       width: 90,
@@ -122,55 +128,61 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
         const current = value as MesWorkOrderPriority | undefined;
         if (!current) return '-';
         return (
-          <Tag color={current === 'URGENT' ? 'red' : 'default'}>{PRIORITY_LABEL[current]}</Tag>
+          <Tag color={current === 'URGENT' ? 'red' : 'default'}>
+            {t(PRIORITY_LABEL_KEYS[current])}
+          </Tag>
         );
       },
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value) => {
         const current = value as MesWorkOrderStatus;
-        return <Tag color={STATUS_COLOR[current]}>{STATUS_LABEL[current] ?? current}</Tag>;
+        return (
+          <Tag color={STATUS_COLOR[current]}>
+            {STATUS_LABEL_KEYS[current] ? t(STATUS_LABEL_KEYS[current]) : current}
+          </Tag>
+        );
       },
     },
     {
-      title: '计划开工',
+      title: t('wo.plannedStart'),
       dataIndex: 'plannedStart',
       key: 'plannedStart',
       width: 150,
       render: (value) => formatTime(value as string | undefined),
     },
     {
-      title: '计划完工',
+      title: t('wo.plannedEnd'),
       dataIndex: 'plannedEnd',
       key: 'plannedEnd',
       width: 150,
       render: (value) => formatTime(value as string | undefined),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_, record) => (
         <Space size="small">
           {hasPermission('sys:mes:workorder:edit') ? (
             <Button type="link" size="small" onClick={() => onEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {hasPermission('sys:mes:workorder:delete') && DELETABLE_STATUS.includes(record.status) ? (
             <Popconfirm
-              title="确认删除该工单？"
-              okText="删除"
-              cancelText="取消"
+              title={t('wo.confirmDelete')}
+              okText={t('common.delete')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleDelete(record.id)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -184,29 +196,29 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="按工单编码搜索"
+          placeholder={t('wo.searchPlaceholder')}
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
-          options={STATUS_FILTER}
+          options={statusFilter}
           value={status}
           onChange={(value) => setStatus(value as MesWorkOrderStatus | undefined)}
         />
         <Select
           allowClear
-          placeholder="优先级"
+          placeholder={t('common.priority')}
           style={{ width: 120 }}
-          options={PRIORITY_FILTER}
+          options={priorityFilter}
           value={priority}
           onChange={(value) => setPriority(value as MesWorkOrderPriority | undefined)}
         />
         {hasPermission('sys:mes:workorder:add') ? (
           <Button type="primary" onClick={onCreate}>
-            新增
+            {t('common.create')}
           </Button>
         ) : null}
       </Space>
