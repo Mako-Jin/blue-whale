@@ -1016,6 +1016,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * @param roofBucket 'roofOuter' | 'roofInner'（瓦色分桶）
    * @param name 门名（匾额题字）；null 不挂匾也不挂灯（内城门）
    */
+  /* ---- S9/P1 门楼资产：四座外城门楼用 Blender 模型（城台→两坡顶→鸱吻整塔）。
+   * 匾额（i18n 金字）与檐下灯笼仍走程序化合批。low 档不换模，结构照建。 */
+  const GATE_MODEL_ASSETS: Record<string, { url: string }> = {
+    南薰門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
+    望江門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
+    朝陽門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
+    鯨津門: { url: `${import.meta.env.BASE_URL}assets/models/gate-tower.glb` },
+  };
+  const gateModelEntries: { matrix: THREE.Matrix4 }[] = [];
+
   function buildGateTower(x, z, yaw, scale, roofBucket, name) {
     const s = scale;
     const G = new THREE.Matrix4().compose(
@@ -1024,6 +1034,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       new THREE.Vector3(1, 1, 1),
     );
 
+    /* 结构（城台→鸱吻）在配置了 Blender 资产时跳过：GLB 加载后由
+     * loadModelBatch 按材质合并补上；匾额/檐灯不跳——它们带 i18n 纹理与
+     * 夜间点亮逻辑，仍在合批桶里。low 档（e2e 软渲染）不跳，路径零变化。 */
+    if (!name || quality === 'low' || !GATE_MODEL_ASSETS[name]) {
     /* ---- 城台：外形与旧版一致（20×4×12 @ y=12），只加压顶石与女墙 ---- */
     gateBox('wall', G, 20 * s, 4 * s, 9 * s, 0, 12 * s, 0);
     /* 城台挑檐：城外机位没有阴影贴图（阴影盒只跟玩家 44m），只靠材质差读不出
@@ -1077,6 +1091,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     gateBox('gold', G, 17.8 * s, 0.5 * s, 0.64 * s, 0, 22.95 * s, 0);
     for (const sg of [-1, 1]) {
       gateBox('gold', G, 0.7 * s, 1.4 * s, 0.5 * s, sg * 8.6 * s, 23.6 * s, 0, 0, 0, -sg * 0.3);
+    }
+    } else {
+      gateModelEntries.push({ matrix: G.clone() });
     }
 
     if (!name) return;
@@ -1163,6 +1180,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   buildWallSide(INNER, 8, 2.4, 'z', 1, GATE_HALF.inner * 2, 7.2, cityGroup);
   buildGateTower(0, INNER, 0, 0.78, 'roofInner', null);
   buildGateTower(0, -INNER, Math.PI, 0.78, 'roofInner', null);
+
+  // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
+  if (gateModelEntries.length) {
+    loadModelBatch(GATE_MODEL_ASSETS['南薰門'].url, gateModelEntries, cityGroup);
+  }
 
   /* ---- 门楼合批收口（批4）：每材质桶并成 1 个 mesh ---- */
   {
@@ -1252,43 +1274,71 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 建造一座宫殿。
    * @param {{x:number,z:number,w:number,d:number,name:string,roof:number,body?:number,yaw?:number,scale?:number}} cfg
    */
-  /* ---- S9/P0 Blender 资产替换（只换皮不换骨）----
-   * 配置了的殿异步加载 GLB 模型换掉程序化网格：碰撞/寻路/屏风锚点仍走
+  /* ---- S9 资产替换（只换皮不换骨）----
+   * 配置了的建筑异步加载 GLB 模型换掉程序化网格：碰撞/寻路/屏风锚点仍走
    * city-layout.json 的逻辑数据（模型外形与其同构，Blender 脚本按同一套
-   * w/d/baseH/bodyH 参数建）；匾额是 i18n 动态纹理，不烘进模型、换模后保留。
-   * 模型由 tools/blender/build_main_hall.py 无头生成（庑殿顶：举折曲线屋面 +
-   * 斗拱檐带 + 廊柱柱础，~1.5k tri，远低于单资产 8k 预算）。 */
+   * w/d/scale 参数建，tools/blender/*.py）；匾额是 i18n 动态纹理，不烘进
+   * 模型、换模后保留。low 档（SwiftShader e2e）不加载，路径零变化。 */
+  const MODEL_BASE = `${import.meta.env.BASE_URL}assets/models`;
   const PALACE_MODEL_ASSETS: Record<string, { url: string }> = {
-    [MAIN_HALL.nodeKey]: { url: `${import.meta.env.BASE_URL}assets/models/main-hall.glb` },
+    [MAIN_HALL.nodeKey]: { url: `${MODEL_BASE}/main-hall.glb` },
   };
+  // 八座中枢配殿同参（w8/d6/s0.72/绿顶红墙），共用一个 GLB
+  for (const h of SIDE_HALLS) PALACE_MODEL_ASSETS[h.nodeKey] = { url: `${MODEL_BASE}/side-hall.glb` };
 
-  function loadPalaceAsset(group: THREE.Group, plaque: THREE.Object3D, url: string) {
+  /** 批量换模入口：同一资产多实例只 load 一次，加载后把各实例几何按实例
+   *  矩阵烘进世界坐标、按材质合并成大 mesh 挂到 parent——N 实例 × M 材质
+   *  只占 M 个 draw call，与程序化合批同量级。strip 组中除 keep（匾额）外
+   *  的程序化几何被替换并释放；strip 省略时只叠加（门楼：结构在构建期已
+   *  跳过）。加载失败静默兜底：程序化几何原样保留。 */
+  function loadModelBatch(
+    url: string,
+    entries: { matrix: THREE.Matrix4; strip?: THREE.Group; keep?: THREE.Object3D }[],
+    parent: THREE.Object3D,
+  ) {
     new GLTFLoader().load(
       url,
       (gltf) => {
-        const model = gltf.scene;
-        model.traverse((o) => {
+        const src: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
+        gltf.scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
-          if (mesh.isMesh) {
-            mesh.castShadow = true;
-            mesh.receiveShadow = true;
-          }
+          if (mesh.isMesh) src.push({ geo: mesh.geometry, mat: mesh.material as THREE.Material });
         });
-        // 换模：除匾额外全部下掉并释放几何/材质（程序化几何不再被引用）
-        for (const child of [...group.children]) {
-          if (child === plaque) continue;
-          group.remove(child);
-          child.traverse((o) => {
-            const mesh = o as THREE.Mesh;
-            if (mesh.isMesh) {
-              mesh.geometry.dispose();
-              const m = mesh.material;
-              if (Array.isArray(m)) m.forEach((mm) => mm.dispose());
-              else m.dispose();
-            }
-          });
+        if (!src.length) return;
+        for (const e of entries) {
+          if (!e.strip) continue;
+          for (const child of [...e.strip.children]) {
+            if (child === e.keep) continue;
+            e.strip.remove(child);
+            child.traverse((o) => {
+              const mesh = o as THREE.Mesh;
+              if (mesh.isMesh) {
+                mesh.geometry.dispose();
+                const m = mesh.material;
+                if (Array.isArray(m)) m.forEach((mm) => mm.dispose());
+                else m.dispose();
+              }
+            });
+          }
         }
-        group.add(model);
+        const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+        for (const e of entries) {
+          for (const s of src) {
+            const g = s.geo.clone().applyMatrix4(e.matrix);
+            const list = byMat.get(s.mat);
+            if (list) list.push(g);
+            else byMat.set(s.mat, [g]);
+          }
+        }
+        for (const [mat, geos] of byMat) {
+          const merged = mergeGeometries(geos, false);
+          geos.forEach((g) => g.dispose());
+          if (!merged) continue;
+          const mesh = new THREE.Mesh(merged, mat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          parent.add(mesh);
+        }
       },
       undefined,
       () => {
@@ -1394,10 +1444,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     );
     plaque.position.set(0, baseH + bodyH * 0.82, (d / 2) * scale + 0.32);
     g.add(plaque);
-
-    // S9/P0：配置了 Blender 资产的殿异步换模（匾额保留——文案随 i18n 动态生成）
-    const assetCfg = cfg.nodeKey ? PALACE_MODEL_ASSETS[cfg.nodeKey] : undefined;
-    if (assetCfg) loadPalaceAsset(g, plaque, assetCfg.url);
+    g.userData.plaque = plaque; // 批量换模时保留（i18n 动态纹理）
 
     return g;
   }
@@ -1440,21 +1487,41 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   palaceGroup.add(mainHall);
 
   // 皇城内配殿
+  const sideHallEntries: { matrix: THREE.Matrix4; strip: THREE.Group; keep?: THREE.Object3D }[] = [];
   SIDE_HALLS.forEach((hall) => {
-    palaceGroup.add(
-      createPalace({
-        x: hall.x,
-        z: hall.z,
-        w: hall.w,
-        d: hall.d,
-        name: hall.name,
-        roof: hall.roof,
-        body: hall.body,
-        scale: hall.scale,
-        yaw: hall.yaw,
-      }),
-    );
+    const g = createPalace({
+      nodeKey: hall.nodeKey,
+      x: hall.x,
+      z: hall.z,
+      w: hall.w,
+      d: hall.d,
+      name: hall.name,
+      roof: hall.roof,
+      body: hall.body,
+      scale: hall.scale,
+      yaw: hall.yaw,
+    });
+    palaceGroup.add(g);
+    sideHallEntries.push({
+      matrix: new THREE.Matrix4().makeRotationY(hall.yaw).setPosition(hall.x, 0, hall.z),
+      strip: g,
+      keep: g.userData.plaque,
+    });
   });
+
+  // S9/P1：主殿 + 八配殿批量换模（low 档不加载，e2e 路径零变化）
+  if (quality !== 'low') {
+    const mhAsset = PALACE_MODEL_ASSETS[MAIN_HALL.nodeKey];
+    if (mhAsset) {
+      loadModelBatch(
+        mhAsset.url,
+        [{ matrix: new THREE.Matrix4().makeRotationY(MAIN_HALL.yaw).setPosition(MAIN_HALL.x, 0, MAIN_HALL.z), strip: mainHall, keep: mainHall.userData.plaque }],
+        palaceGroup,
+      );
+    }
+    const shAsset = PALACE_MODEL_ASSETS[SIDE_HALLS[0].nodeKey];
+    if (shAsset) loadModelBatch(shAsset.url, sideHallEntries, palaceGroup);
+  }
 
   /* ---- 内城十二坊（对应业务子系统，坐标与配色来自 city-layout.json） ---- */
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
