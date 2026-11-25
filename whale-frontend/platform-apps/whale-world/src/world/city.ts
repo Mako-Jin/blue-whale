@@ -191,8 +191,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // S8/B8：阴影按位移/时间节流（animate 里置 needsUpdate），关掉逐帧自动重渲
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.02;
+  // S8 口径修正：three.js 默认每次 render() 清零 info，mid/high 后处理连渲多趟后
+  // 探针只剩最后一趟的全屏 quad（dc=1 假象）。关掉自动清零，帧首手动 reset，
+  // 这样 render.calls/triangles 是全帧累计，三档可比。
+  renderer.info.autoReset = false;
   host.appendChild(renderer.domElement);
 
   /* ==========================================================================
@@ -334,10 +341,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   const sunLight = new THREE.DirectionalLight(0xfff0cf, 2.1);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(1024, 1024);
   /* 阴影盒从 ±130 收紧到 ±44 并逐帧跟随玩家（showcase 口径）：盒不变时 texel
    * 约 13cm，桥板/瓦垄全是自阴影网格；±44 跟随后 texel 约 4.3cm。范围只罩
-   * 玩家周边，NPC 稍远丢影可接受（游戏相机永远盯着玩家）。 */
+   * 玩家周边，NPC 稍远丢影可接受（游戏相机永远盯着玩家）。
+   * S8/B8 真机 A/B：2048 每帧 12.6fps、1024 每帧 14.9fps、2048 定格 15.1fps
+   * （HD 630 集显，1440×900）。取 1024 + 按位移/时间节流更新，见 animate。 */
   sunLight.shadow.camera.left = -44;
   sunLight.shadow.camera.right = 44;
   sunLight.shadow.camera.top = 44;
@@ -1072,6 +1081,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   const cityGroup = new THREE.Group();
+  cityGroup.name = 'static-city';
   scene.add(cityGroup);
 
   // 外城（尺度来自 city-layout.json）
@@ -1293,10 +1303,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- 皇城 ---- */
   const palaceGroup = new THREE.Group();
+  palaceGroup.name = 'static-palace';
   scene.add(palaceGroup);
 
   /* ---- 内城十二坊的坊墙（单独成组，便于 S8 按距离整组裁剪） ---- */
   const districtGroup = new THREE.Group();
+  districtGroup.name = 'static-district';
   scene.add(districtGroup);
 
   /** 计算宫殿朝向：面向城池中心 */
@@ -3355,10 +3367,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
     const haze = world.weatherMix[3];
 
-    sunLight.target.position.set(player.pos.x, 0, player.pos.z);
-    /* 平行光方向由 position→target 决定：position 必须跟着 target 平移，
-     * 否则 target 跟玩家走后方向会漂移（原版 position 固定在 sunDir*220）。 */
-    sunLight.position.copy(sunLight.target.position).addScaledVector(sunDir, 220);
+    // 平行光方向由 position→target 决定：位置只在阴影更新帧同步（见 animate
+    // 的节流块）——若每帧移动灯光却不重渲阴影贴图，贴图内容会与灯位错位。
     sunLight.intensity = lerp(0.05, 2.5, dayF);
     const sunCol = new THREE.Color(0xffe0b0).lerp(new THREE.Color(0xfff6e0), smooth(h, 0, 0.4));
     sunLight.color.copy(sunCol).lerp(new THREE.Color(0xff8a3c), duskF * 0.7);
@@ -4056,23 +4066,45 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const yuefangStage = PALACES.find((p) => p.nodeKey === 'yuefang-stage') ?? null;
 
   /** 帧率指数滑动平均（S8 性能基线）：真机采数用；EWMA 系数 0.05 ≈ 一秒半收敛，无每帧分配 */
-  let fpsEma = 60;
+  let shadowSince = 0;
+  const shadowAnchor = new THREE.Vector3(0, 0, 66);
+
+  /* 帧诊断（S8）：fps 用「帧间隔的 EWMA 再取倒数」而非 1/dt 的 EWMA——后者
+     会被短帧放大、系统性高估。jsMs 是本帧 JS 段（到提交渲染为止）的耗时，
+     与真实帧间隔对比可区分 CPU 计算瓶颈 vs GPU/合成阻塞。 */
+  let frameDtEma = 1 / 60;
+  let jsMsEma = 0;
 
   function animate() {
     rafId = requestAnimationFrame(animate);
-    const now = performance.now();
-    let dt = (now - clock.last) / 1000;
+    const frameStart = performance.now();
+    const now = frameStart;
+    const rawDt = (now - clock.last) / 1000;
     clock.last = now;
-    dt = Math.min(dt, 0.05);
-    clock.t += dt;
-    if (dt > 0) {
-      fpsEma += (1 / dt - fpsEma) * 0.05;
+    if (rawDt > 0) {
+      frameDtEma += (rawDt - frameDtEma) * 0.05;
     }
+    const dt = Math.min(rawDt, 0.05);
+    clock.t += dt;
+    renderer.info.reset();
 
     if (!world.paused) world.time = (world.time + dt * world.daySpeed) % 1;
     waterUniforms.uTime.value = clock.t;
 
     updateSky(dt);
+    // 阴影节流（S8/B8）：2048→1024 + 每 0.5s / 玩家每走 3m 才重渲一次。
+    // 灯位只在更新帧同步，否则贴图内容与灯位错位（updateSky 已不再逐帧挪灯）。
+    // 昼夜 150s 一圈，0.5s 内太阳只走 1.2°，阴影转向看不出来；±44m 阴影盒
+    // 走 3m 仍在中心附近，边缘不穿帮。
+    shadowSince += dt;
+    if (shadowSince >= 0.5 || player.pos.distanceToSquared(shadowAnchor) >= 9) {
+      sunLight.target.position.set(player.pos.x, 0, player.pos.z);
+      sunLight.position.copy(sunLight.target.position).addScaledVector(world.sunDir, 220);
+      sunLight.target.updateMatrixWorld();
+      renderer.shadowMap.needsUpdate = true;
+      shadowAnchor.copy(player.pos);
+      shadowSince = 0;
+    }
     updateWeather(dt);
     /* 屏风接管相机时（过场中或已进殿），玩家停步、跟随镜头让位。
        只冻结"输入与相机"，NPC、天气、昼夜、传送门照常跑——城里不该因为
@@ -4131,6 +4163,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 气泡要在 render 之后投影：此时相机矩阵已是最新
     speech?.update();
     updateMinimap();
+    // JS 段结束——后面的 rAF 等待时间归入 GPU/合成，不混入 jsMs
+    jsMsEma += (performance.now() - frameStart - jsMsEma) * 0.05;
   }
 
   on(window, 'resize', () => {
@@ -5843,8 +5877,92 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
   setupScreens();
 
+  /* ==========================================================================
+   * S8 静态建筑合批（B8 真机基线驱动）
+   *
+   * 真机（HD 630）实测：1486 个 Mesh、1154 份独立几何、全帧 1100+ draw calls，
+   * 其中 static-palace 620 / static-district 168 / static-city 84 全是恒不动的
+   * 建筑。门楼已在批4 做过按材质合桶，这里把同一招推广到三大静态容器。
+   *
+   * 口径：
+   *   - 按「材质对象 + 投影标志 + 接收阴影 + 几何属性签名」分桶——不同材质的
+   *     瓦/墙/柱不能并，否则材质分配丢失；匾额自带贴图各自独立，天然不误并。
+   *   - 半透明、InstancedMesh、带 onBeforeRender 的有为对象跳过（前者排序会乱，
+   *     后者已被实例化，后者还有运行时回调）。
+   *   - 子节点的局部变换先 updateMatrixWorld，再 applyMatrix4 烘进几何；合批后
+   *     mesh 挂回原容器，容器本身无位移，世界位置不变。
+   *   - mergeGeometries 要求所有几何属性一致，签名相同才并；万一并失败（属性
+   *     数量/类型不符）整桶原样保留，绝不丢可见性。
+   *   - 原几何 dispose 前去重：廊柱等常共享一份 geometry，重复 dispose 无害但
+   *     这里用 Set 规避；dispose 前确认没有别的 bucket 还在用。
+   * ========================================================================== */
+  function batchStaticContainer(root: THREE.Group, label: string): { merged: number; saved: number } {
+    root.updateMatrixWorld(true);
+    const buckets = new Map<string, THREE.Mesh[]>();
+    // 只取直接挂在容器子树里的 Mesh；嵌套 Group（如每座宫殿的 g）也遍历进去
+    root.traverse((o) => {
+      const mesh = o;
+      if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return;
+      if (typeof mesh.onBeforeRender === 'function' && mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) {
+        return;
+      }
+      const mat = mesh.material;
+      if (Array.isArray(mat) || !mat || mat.transparent || mat.opacity < 1) return;
+      // 属性签名：mergeGeometries 只并属性集合完全一致的几何
+      const attrs = Object.keys(mesh.geometry.attributes).sort().join(',');
+      const indexed = mesh.geometry.index ? 'i' : 'n';
+      const groups = mesh.geometry.groups.length > 0 ? `g${mesh.geometry.groups.length}` : 'g0';
+      const key = `${mat.uuid}|${mesh.castShadow ? 1 : 0}${mesh.receiveShadow ? 1 : 0}|${attrs}|${indexed}|${groups}`;
+      const list = buckets.get(key);
+      if (list) list.push(mesh);
+      else buckets.set(key, [mesh]);
+    });
+
+    let merged = 0;
+    let saved = 0;
+    for (const [key, list] of buckets) {
+      if (list.length < 3) continue; // 2 个以下合并收益不抵拷贝开销
+      const geos = list.map((m) => m.geometry.clone().applyMatrix4(m.matrixWorld));
+      let combined: THREE.BufferGeometry;
+      try {
+        const result = mergeGeometries(geos, false);
+        if (!result) {
+          geos.forEach((g) => g.dispose());
+          continue;
+        }
+        combined = result;
+      } catch {
+        geos.forEach((g) => g.dispose());
+        continue;
+      }
+      const template = list[0];
+      const batch = new THREE.Mesh(combined, template.material);
+      batch.name = `batch-${label}-${key.slice(0, 8)}`;
+      batch.castShadow = template.castShadow;
+      batch.receiveShadow = template.receiveShadow;
+      batch.matrixAutoUpdate = false;
+      batch.updateMatrix();
+      // 几何已烘焙世界变换，再挂到 root（root 无位移/旋转）不会二次偏移
+      root.add(batch);
+      const oldGeos = new Set(list.map((m) => m.geometry));
+      list.forEach((m) => m.parent?.remove(m));
+      oldGeos.forEach((g) => g.dispose());
+      merged++;
+      saved += list.length - 1;
+    }
+    return { merged, saved };
+  }
+
   /* 开场 */
   applySeason();
+  // 静态建筑合批：必须在 setupScreens 之后——屏风的遮挡体也来自 post，别把
+  // 运行中要被读几何的节点并掉。三大容器本身不动，合并后世界位置不变。
+  const batchStats = [
+    batchStaticContainer(cityGroup, 'city'),
+    batchStaticContainer(palaceGroup, 'palace'),
+    batchStaticContainer(districtGroup, 'district'),
+  ];
+  console.info('[world] static batch:', JSON.stringify(batchStats));
   world.time = 0.34;
   animate();
   setTimeout(() => {
@@ -5890,7 +6008,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        收敛）；drawCalls/triangles 读 three 内建统计——采数时先跑动十几秒再读，
        别拿刚入城的第一帧当基线。hidden 用于识别后台节流（rAF 停跑，fps 不可信）。 */
     window.__bwwPerf = () => ({
-      fps: Number(fpsEma.toFixed(1)),
+      fps: Number((1 / frameDtEma).toFixed(1)),
+      jsMs: Number(jsMsEma.toFixed(1)),
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -5900,6 +6019,72 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       dpr: renderer.getPixelRatio(),
       hidden: document.hidden,
     });
+    /* 阴影调参探针（S8 真机 A/B）：auto=false 定格阴影贴图，省掉 324 个 casters
+       的每帧重绘；size(n) 改分辨率并强制重建 FBO。仅 ?debug=1 暴露。 */
+    window.__bwwShadow = (auto, once = false) => {
+      renderer.shadowMap.autoUpdate = auto;
+      if (once) renderer.shadowMap.needsUpdate = true;
+      return { auto, enabled: renderer.shadowMap.enabled, size: sunLight.shadow.mapSize.x };
+    };
+    window.__bwwShadowSize = (size) => {
+      sunLight.shadow.mapSize.set(size, size);
+      sunLight.shadow.map?.dispose();
+      sunLight.shadow.map = null;
+      renderer.shadowMap.needsUpdate = true;
+      return sunLight.shadow.mapSize.x;
+    };
+    /* 场景构成探针（S8）：drawCalls 大头出自哪类对象、挂在哪个顶层容器。
+       byType 按 geometry.type 分组（≈未合批 draw call 上限），byRoot 按场景
+       直系子节点归组——cityGroup/palaceGroup/districtGroup 是静态建筑，
+       npcs/avatar/whale/粒子组是动态的，优化只挑静态且未实例化的组。 */
+    window.__bwwScene = () => {
+      const byType = {};
+      const byRoot = {};
+      const geomUsers = new Map();
+      const matUsers = new Map();
+      let meshes = 0;
+      let instanced = 0;
+      let instances = 0;
+      let shadowCasters = 0;
+      scene.traverse((o) => {
+        const mesh = o;
+        if (!mesh.isMesh && !mesh.isLine && !mesh.isPoints && !mesh.isSprite) return;
+        meshes++;
+        const type = mesh.geometry?.type ?? mesh.type;
+        byType[type] = (byType[type] ?? 0) + 1;
+        // 找场景直系祖先：静态建筑三大容器 vs 动态对象（NPC/鲸/粒子）
+        let root = mesh;
+        while (root.parent && root.parent !== scene) root = root.parent;
+        const rootName = root === mesh ? mesh.type : root.name || root.type;
+        byRoot[rootName] = (byRoot[rootName] ?? 0) + 1;
+        if (mesh.isInstancedMesh) {
+          instanced++;
+          instances += mesh.count;
+        }
+        if (mesh.castShadow) shadowCasters++;
+        if (mesh.geometry) geomUsers.set(mesh.geometry, (geomUsers.get(mesh.geometry) ?? 0) + 1);
+        if (mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) matUsers.set(m, (matUsers.get(m) ?? 0) + 1);
+        }
+      });
+      const reuse = (map) => ({
+        unique: map.size,
+        shared: [...map.values()].filter((n) => n > 1).length,
+        maxUsers: Math.max(0, ...map.values()),
+      });
+      return {
+        meshes, instanced, instances, shadowCasters,
+        geometryReuse: reuse(geomUsers),
+        materialReuse: reuse(matUsers),
+        byType: Object.fromEntries(
+          Object.entries(byType).sort((a, b) => b[1] - a[1]).slice(0, 20),
+        ),
+        byRoot: Object.fromEntries(
+          Object.entries(byRoot).sort((a, b) => b[1] - a[1]).slice(0, 20),
+        ),
+      };
+    };
     /* 数据厅探针（S3）：读厅状态 / 开关 / 切厅 / 导出卡面位图（e2e 与截图评审用） */
     window.__bwwDataHall = () => ({
       active: Boolean(dataHall?.isActive()),
