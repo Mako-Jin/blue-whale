@@ -68,7 +68,19 @@ MIGRATED = (
     "whale-crm",
     "whale-oa",
     "whale-erp",
+    "whale-showcase",
 )
+
+# 无后端应用：纯前端展示场景，不连后端、不接鉴权，没有 src/api/client.ts。
+# 「HTTP 客户端注入 getLocale」对它们无从谈起，显式豁免并在此登记，新增应用不要默认加入。
+NO_BACKEND_APPS = frozenset({"whale-showcase"})
+
+# 艺术资产文件：文案烤进 canvas 纹理 / 字体栈的展示资产（如牌匾艺术字「暮雲渡」「朝陽門」
+# 与字体名「楷体」），不随界面语言变，翻它反而破坏场景。按应用登记相对 src 的 posix
+# 路径，逐字豁免、宁缺毋滥——界面文案绝不允许借这条白名单逃逸。
+ART_ASSET_FILES: dict[str, tuple[str, ...]] = {
+    "whale-showcase": ("scene/plaque.ts",),
+}
 
 
 def check_app(app: str, errors) -> tuple:
@@ -85,7 +97,8 @@ def check_app(app: str, errors) -> tuple:
         errors.append(f"[{app}] 没有 i18n/messages 词典目录，语言门禁无从校验")
         return 0, 0, 0
 
-    # ---- 1. 界面文案不得写死中文 ----
+    # ---- 1. 界面文案不得写死中文（艺术资产文件除外，见 ART_ASSET_FILES） ----
+    art_files = ART_ASSET_FILES.get(app, ())
     files = [
         p
         for p in src.rglob("*")
@@ -96,22 +109,27 @@ def check_app(app: str, errors) -> tuple:
     if not files:
         errors.append(f"[{app}] 没有扫到任何界面文件，门禁失效（路径写错了？）")
     for rel, line, text in chinese_lines(src, skip_dirs=("i18n/", "test/")):
+        if rel in art_files:
+            continue
         errors.append(f"[{app}/{rel}:{line}] 界面文案写死中文，应走 t(): {text[:60]}")
 
     # ---- 2. 依赖必须来自共享包 ----
     if not has_shared_dependency(base / "package.json", SHARED_I18N_PKG):
         errors.append(f"[{app}] package.json 未依赖 {SHARED_I18N_PKG}")
 
-    # ---- 2.1 HTTP 客户端必须把界面语言传给后端 ----
+    # ---- 2.1 HTTP 客户端必须把界面语言传给后端（无后端应用豁免，见 NO_BACKEND_APPS） ----
     # 只迁词典不传语言头，界面是英文、后端异常仍是中文；这类漏配所有单测/构建都发现不了。
-    client = src / "api" / "client.ts"
-    if not client.is_file():
-        errors.append(f"[{app}] 找不到 src/api/client.ts，无法确认语言头注入")
-    elif "getLocale" not in read(client):
-        errors.append(
-            f"[{app}/src/api/client.ts] createHttpClient 未注入 getLocale，"
-            "切换语言后后端文案不会跟随"
-        )
+    if app in NO_BACKEND_APPS:
+        pass
+    else:
+        client = src / "api" / "client.ts"
+        if not client.is_file():
+            errors.append(f"[{app}] 找不到 src/api/client.ts，无法确认语言头注入")
+        elif "getLocale" not in read(client):
+            errors.append(
+                f"[{app}/src/api/client.ts] createHttpClient 未注入 getLocale，"
+                "切换语言后后端文案不会跟随"
+            )
 
     # ---- 3. 非组件模块出口 + 机制只在共享包 ----
     check_tt_entry(i18n, errors, SHARED_I18N_PKG, label=app)

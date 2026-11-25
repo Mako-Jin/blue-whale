@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
+import { tt } from '../i18n/t';
+
 /**
  * 资产加载。
  *
@@ -90,7 +92,8 @@ export async function loadAssets(): Promise<SceneAssets> {
         (gltf) => resolve(gltf.scene),
         undefined,
         (err) => {
-          console.warn('[showcase] 资产加载失败，退回占位件:', url, err);
+          // 场景模块不在 React 树里，提示语走 tt() 现读语言
+          console.warn(`[showcase] ${tt('runtime.assetLoadFailed')}:`, url, err);
           resolve(null);
         },
       );

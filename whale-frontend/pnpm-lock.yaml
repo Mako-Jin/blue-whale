@@ -1845,6 +1845,15 @@ importers:
 
   platform-apps/whale-showcase:
     dependencies:
+      '@bluewhale/whale-common-i18n':
+        specifier: workspace:*
+        version: link:../../shared-packages/whale-common-i18n
+      antd:
+        specifier: ^5.21.0
+        version: 5.29.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      dayjs:
+        specifier: ^1.11.13
+        version: 1.11.23
       react:
         specifier: ^19.0.0
         version: 19.3.1
@@ -1855,6 +1864,9 @@ importers:
         specifier: ^0.169.0
         version: 0.169.0
     devDependencies:
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: ^19.0.0
         version: 19.3.0
@@ -1867,6 +1879,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: ^4.3.3
         version: 4.7.0(vite@6.4.4(@types/node@22.20.5))
+      jsdom:
+        specifier: ^25.0.1
+        version: 25.0.1
       rimraf:
         specifier: ^6.0.1
         version: 6.1.3
@@ -1876,6 +1891,9 @@ importers:
       vite:
         specifier: ^6.0.0
         version: 6.4.4(@types/node@22.20.5)
+      vitest:
+        specifier: ^2.1.9
+        version: 2.1.9(@types/node@22.20.5)(jsdom@25.0.1)
 
   platform-apps/whale-twin:
     dependencies:
