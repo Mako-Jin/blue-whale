@@ -51,27 +51,29 @@ import {
   type PdmDocumentVersion,
 } from '../../api/document';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 
-/** 路线状态文案与颜色 */
-const STATUS_META: Record<ProcessStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  RELEASED: { text: '已发布', color: 'green' },
-  OBSOLETE: { text: '已作废', color: 'red' },
+/** 路线状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_META: Record<ProcessStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'proc.statusDraft', color: 'default' },
+  RELEASED: { labelKey: 'proc.statusReleased', color: 'green' },
+  OBSOLETE: { labelKey: 'proc.statusObsolete', color: 'red' },
 };
 
-/** 下发状态文案与颜色 */
-const PUBLISH_META: Record<ProcessPublishStatus, { text: string; color: string }> = {
-  SUCCESS: { text: '下发成功', color: 'green' },
-  FAILED: { text: '下发失败', color: 'red' },
-  WITHDRAWN: { text: '已撤回', color: 'orange' },
+/** 下发状态 → 颜色 + 词条键 */
+const PUBLISH_META: Record<ProcessPublishStatus, { labelKey: MessageKey; color: string }> = {
+  SUCCESS: { labelKey: 'proc.publishSuccess', color: 'green' },
+  FAILED: { labelKey: 'proc.publishFailed', color: 'red' },
+  WITHDRAWN: { labelKey: 'proc.publishWithdrawn', color: 'orange' },
 };
 
-/** 工装类型文案 */
-const TOOLING_LABEL: Record<ToolingType, string> = {
-  TOOL: '刀具',
-  FIXTURE: '夹具',
-  MOLD: '模具',
-  GAUGE: '量具',
+/** 工装类型 → 词条键 */
+const TOOLING_LABEL_KEYS: Record<ToolingType, MessageKey> = {
+  TOOL: 'proc.toolTool',
+  FIXTURE: 'proc.toolFixture',
+  MOLD: 'proc.toolMold',
+  GAUGE: 'proc.toolGauge',
 };
 
 interface Filters {
@@ -94,6 +96,7 @@ function collectToolings(route: ProcessRoute | null) {
 }
 
 export default function ProcessRouteCenter() {
+  const { t } = useI18n();
   const [filters, setFilters] = useState<Filters>({});
   const [rows, setRows] = useState<ProcessRoute[]>([]);
   const [total, setTotal] = useState(0);
@@ -171,7 +174,7 @@ export default function ProcessRouteCenter() {
   const submitCreate = async () => {
     const values = await createForm.validateFields();
     await createProcessRoute({ ...values, partId: String(values.partId) });
-    message.success('工艺路线已创建');
+    message.success(t('proc.created'));
     setCreateOpen(false);
     setRefreshKey((key) => key + 1);
   };
@@ -186,7 +189,7 @@ export default function ProcessRouteCenter() {
       : await addProcessStep(detail.id, values);
     setDetail(route);
     setStepModalOpen(false);
-    message.success('工序已保存');
+    message.success(t('proc.stepSaved'));
   };
 
   const submitTooling = async () => {
@@ -200,7 +203,7 @@ export default function ProcessRouteCenter() {
     });
     setDetail(route);
     setToolingModalOpen(false);
-    message.success('工装已保存');
+    message.success(t('proc.toolingSaved'));
   };
 
   const submitSop = async () => {
@@ -215,7 +218,7 @@ export default function ProcessRouteCenter() {
     });
     setDetail(route);
     setSopModalOpen(false);
-    message.success('SOP 已保存');
+    message.success(t('proc.sopSaved'));
   };
 
   const submitRelease = async () => {
@@ -226,9 +229,9 @@ export default function ProcessRouteCenter() {
     setDetail(route);
     setRefreshKey((key) => key + 1);
     if (route.publish?.status === 'FAILED') {
-      message.warning('路线已发布，但 MES 下发失败，可重试');
+      message.warning(t('proc.releaseFailed'));
     } else {
-      message.success('路线已发布并下发 MES');
+      message.success(t('proc.released'));
     }
   };
 
@@ -239,7 +242,7 @@ export default function ProcessRouteCenter() {
     const route = await retryProcessPublish(detail.id);
     setDetail(route);
     setRefreshKey((key) => key + 1);
-    message.success('已重试下发');
+    message.success(t('proc.retried'));
   };
 
   const submitWithdraw = async () => {
@@ -249,15 +252,15 @@ export default function ProcessRouteCenter() {
     const route = await withdrawProcessRoute(detail.id);
     setDetail(route);
     setRefreshKey((key) => key + 1);
-    message.success('路线已撤回');
+    message.success(t('proc.withdrawn'));
   };
 
   const toolingList = collectToolings(detail);
 
   const columns: TableProps<ProcessRoute>['columns'] = [
-    { title: '路线编号', dataIndex: 'routeNo', width: 170 },
+    { title: t('proc.routeNo'), dataIndex: 'routeNo', width: 170 },
     {
-      title: '零件',
+      title: t('proc.part'),
       render: (_, record) => (
         <span>
           {record.partCode}
@@ -265,47 +268,52 @@ export default function ProcessRouteCenter() {
         </span>
       ),
     },
-    { title: '版本', dataIndex: 'versionNo', width: 90 },
+    { title: t('proc.version'), dataIndex: 'versionNo', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
-      render: (status: ProcessStatus) => (
-        <Tag color={STATUS_META[status]?.color}>{STATUS_META[status]?.text ?? status}</Tag>
-      ),
+      render: (status: ProcessStatus) => {
+        const meta = STATUS_META[status];
+        return <Tag color={meta?.color}>{meta ? t(meta.labelKey) : status}</Tag>;
+      },
     },
     {
-      title: 'MES 下发',
+      title: t('proc.publishColumn'),
       width: 130,
-      render: (_, record) =>
-        record.publish ? (
-          <Tag color={PUBLISH_META[record.publish.status]?.color}>
-            {PUBLISH_META[record.publish.status]?.text ?? record.publish.status}
+      render: (_, record) => {
+        const meta = record.publish ? PUBLISH_META[record.publish.status] : undefined;
+        return (
+          <Tag color={meta?.color}>
+            {meta
+              ? t(meta.labelKey)
+              : record.publish
+                ? record.publish.status
+                : t('proc.notPublished')}
           </Tag>
-        ) : (
-          <Tag>未下发</Tag>
-        ),
+        );
+      },
     },
-    { title: '更新时间', dataIndex: 'updateTime', width: 170 },
+    { title: t('common.updateTime'), dataIndex: 'updateTime', width: 170 },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 140,
       render: (_, record) => (
         <Space>
           <Button type="link" onClick={() => void openDetail(record.id)}>
-            查看/维护
+            {t('proc.viewMaintain')}
           </Button>
           {canDelete && record.status === 'DRAFT' ? (
             <Popconfirm
-              title="确认删除该草稿路线？"
+              title={t('proc.deleteDraftConfirm')}
               onConfirm={async () => {
                 await deleteProcessRoute(record.id);
-                message.success('删除成功');
+                message.success(t('proc.deleted'));
                 setRefreshKey((key) => key + 1);
               }}
             >
               <Button type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -315,21 +323,21 @@ export default function ProcessRouteCenter() {
   ];
 
   const stepColumns: TableProps<ProcessStep>['columns'] = [
-    { title: '序号', dataIndex: 'stepNo', width: 70 },
-    { title: '工序', dataIndex: 'name' },
-    { title: '工作中心', dataIndex: 'workCenter', width: 120 },
-    { title: '标准工时', dataIndex: 'standardHours', width: 100 },
-    { title: '准备工时', dataIndex: 'setupHours', width: 100 },
+    { title: t('proc.stepNo'), dataIndex: 'stepNo', width: 70 },
+    { title: t('proc.step'), dataIndex: 'name' },
+    { title: t('proc.workCenter'), dataIndex: 'workCenter', width: 120 },
+    { title: t('proc.standardHours'), dataIndex: 'standardHours', width: 100 },
+    { title: t('proc.setupHours'), dataIndex: 'setupHours', width: 100 },
     {
       title: 'SOP',
       width: 150,
       render: (_, step) =>
         step.sop
-          ? `${step.sop.documentTitle ?? `文档 ${step.sop.documentId}`} ${step.sop.documentVersionNo}`
+          ? `${step.sop.documentTitle ?? t('proc.docRef', { id: step.sop.documentId })} ${step.sop.documentVersionNo}`
           : '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 200,
       render: (_, step) =>
         canEdit && detail?.status === 'DRAFT' ? (
@@ -349,7 +357,7 @@ export default function ProcessRouteCenter() {
                 setStepModalOpen(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
             <Button
               type="link"
@@ -377,11 +385,11 @@ export default function ProcessRouteCenter() {
                   setDetail(route);
                 }}
               >
-                移除 SOP
+                {t('proc.removeSop')}
               </Button>
             ) : null}
             <Popconfirm
-              title="确认删除该工序？其工装与 SOP 一并删除。"
+              title={t('proc.deleteStepConfirm')}
               onConfirm={async () => {
                 if (!detail) {
                   return;
@@ -391,7 +399,7 @@ export default function ProcessRouteCenter() {
               }}
             >
               <Button type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           </Space>
@@ -401,22 +409,25 @@ export default function ProcessRouteCenter() {
 
   const toolingColumns: TableProps<(typeof toolingList)[number]>['columns'] = [
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'toolingType',
       width: 90,
-      render: (type: ToolingType) => TOOLING_LABEL[type] ?? type,
+      render: (type: ToolingType) => {
+        const key = TOOLING_LABEL_KEYS[type];
+        return key ? t(key) : type;
+      },
     },
-    { title: '工装编码', dataIndex: 'toolingCode' },
-    { title: '规格', dataIndex: 'spec' },
-    { title: '数量', dataIndex: 'quantity', width: 80 },
+    { title: t('proc.toolingCode'), dataIndex: 'toolingCode' },
+    { title: t('proc.spec'), dataIndex: 'spec' },
+    { title: t('proc.quantity'), dataIndex: 'quantity', width: 80 },
     {
-      title: '工序',
+      title: t('proc.step'),
       width: 110,
       render: (_, tooling) =>
-        detail?.steps.find((step) => step.id === tooling.stepId)?.name ?? '路线级',
+        detail?.steps.find((step) => step.id === tooling.stepId)?.name ?? t('proc.routeLevel'),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 90,
       render: (_, tooling) =>
         canEdit && detail?.status === 'DRAFT' ? (
@@ -431,22 +442,30 @@ export default function ProcessRouteCenter() {
               setDetail(route);
             }}
           >
-            删除
+            {t('common.delete')}
           </Button>
         ) : null,
     },
   ];
 
   const statusOptions = useMemo(
-    () => Object.entries(STATUS_META).map(([value, meta]) => ({ value, label: meta.text })),
-    [],
+    () =>
+      (Object.keys(STATUS_META) as ProcessStatus[]).map((value) => ({
+        value,
+        label: t(STATUS_META[value].labelKey),
+      })),
+    [t],
   );
+  const toolingTypeOptions = (Object.keys(TOOLING_LABEL_KEYS) as ToolingType[]).map((value) => ({
+    value,
+    label: t(TOOLING_LABEL_KEYS[value]),
+  }));
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Card
         size="small"
-        title="工艺路线"
+        title={t('proc.title')}
         extra={
           canAdd ? (
             <Button
@@ -456,7 +475,7 @@ export default function ProcessRouteCenter() {
                 setCreateOpen(true);
               }}
             >
-              新建路线
+              {t('proc.newRoute')}
             </Button>
           ) : null
         }
@@ -464,19 +483,19 @@ export default function ProcessRouteCenter() {
         <Space wrap style={{ marginBottom: 12 }}>
           <Input
             allowClear
-            placeholder="路线编号"
+            placeholder={t('proc.routeNo')}
             style={{ width: 170 }}
             onChange={(event) => setFilters((prev) => ({ ...prev, routeNo: event.target.value }))}
           />
           <Input
             allowClear
-            placeholder="零件编码"
+            placeholder={t('proc.partCode')}
             style={{ width: 160 }}
             onChange={(event) => setFilters((prev) => ({ ...prev, partCode: event.target.value }))}
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.status')}
             style={{ width: 140 }}
             options={statusOptions}
             onChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
@@ -488,7 +507,7 @@ export default function ProcessRouteCenter() {
               setRefreshKey((key) => key + 1);
             }}
           >
-            查询
+            {t('common.search')}
           </Button>
         </Space>
         <Table
@@ -511,7 +530,7 @@ export default function ProcessRouteCenter() {
       </Card>
 
       <Modal
-        title="新建工艺路线"
+        title={t('proc.createTitle')}
         open={createOpen}
         onOk={() => void submitCreate()}
         onCancel={() => setCreateOpen(false)}
@@ -519,8 +538,8 @@ export default function ProcessRouteCenter() {
         <Form form={createForm} layout="vertical">
           <Form.Item
             name="partId"
-            label="零件/产品"
-            rules={[{ required: true, message: '请选择零件' }]}
+            label={t('proc.partProduct')}
+            rules={[{ required: true, message: t('proc.partRequired') }]}
           >
             <Select
               showSearch
@@ -531,17 +550,17 @@ export default function ProcessRouteCenter() {
               }))}
             />
           </Form.Item>
-          <Form.Item name="routeNo" label="路线编号（留空按零件编码生成）">
-            <Input placeholder="例如 RT-P-001" />
+          <Form.Item name="routeNo" label={t('proc.routeNoLabel')}>
+            <Input placeholder={t('proc.routeNoPlaceholder')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('proc.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Drawer
-        title={detail ? `${detail.routeNo} ${detail.versionNo}` : '工艺路线'}
+        title={detail ? `${detail.routeNo} ${detail.versionNo}` : t('proc.title')}
         width={960}
         open={detailOpen}
         onClose={() => setDetailOpen(false)}
@@ -550,21 +569,21 @@ export default function ProcessRouteCenter() {
             <Space>
               {canRelease && detail.status === 'DRAFT' ? (
                 <Popconfirm
-                  title="发布后不可修改，并立即下发 MES。确认？"
+                  title={t('proc.releaseConfirm')}
                   onConfirm={() => void submitRelease()}
                 >
-                  <Button type="primary">发布</Button>
+                  <Button type="primary">{t('proc.release')}</Button>
                 </Popconfirm>
               ) : null}
               {canPublish && detail.publish?.status === 'FAILED' ? (
-                <Button onClick={() => void submitRetry()}>重试下发</Button>
+                <Button onClick={() => void submitRetry()}>{t('proc.retryPublish')}</Button>
               ) : null}
               {canWithdraw && detail.status === 'RELEASED' ? (
                 <Popconfirm
-                  title="撤回将作废路线并通知 MES 撤回。确认？"
+                  title={t('proc.withdrawConfirm')}
                   onConfirm={() => void submitWithdraw()}
                 >
-                  <Button danger>撤回</Button>
+                  <Button danger>{t('proc.withdraw')}</Button>
                 </Popconfirm>
               ) : null}
             </Space>
@@ -574,32 +593,42 @@ export default function ProcessRouteCenter() {
         {detail ? (
           <Space direction="vertical" size="large" style={{ width: '100%' }}>
             <Descriptions size="small" column={3} bordered>
-              <Descriptions.Item label="零件">{`${detail.partCode} ${detail.partName ?? ''}`}</Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('proc.part')}>
+                {`${detail.partCode} ${detail.partName ?? ''}`}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={STATUS_META[detail.status]?.color}>
-                  {STATUS_META[detail.status]?.text}
+                  {t(STATUS_META[detail.status].labelKey)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="备注">{detail.remark ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="发布人">{detail.releasedBy ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="发布时间">{detail.releasedAt ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="下发状态">
+              <Descriptions.Item label={t('proc.remark')}>{detail.remark ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('proc.releasedBy')}>
+                {detail.releasedBy ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('proc.releasedAt')}>
+                {detail.releasedAt ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('proc.publishStatus')}>
                 {detail.publish ? (
                   <Tag color={PUBLISH_META[detail.publish.status]?.color}>
-                    {PUBLISH_META[detail.publish.status]?.text}
+                    {t(PUBLISH_META[detail.publish.status].labelKey)}
                   </Tag>
                 ) : (
-                  '未下发'
+                  t('proc.notPublished')
                 )}
               </Descriptions.Item>
             </Descriptions>
             {detail.publish?.lastError ? (
-              <Alert type="error" showIcon message={`MES 下发失败：${detail.publish.lastError}`} />
+              <Alert
+                type="error"
+                showIcon
+                message={t('proc.publishError', { message: detail.publish.lastError })}
+              />
             ) : null}
 
             <Card
               size="small"
-              title="工序"
+              title={t('proc.step')}
               extra={
                 canEdit && detail.status === 'DRAFT' ? (
                   <Button
@@ -610,7 +639,7 @@ export default function ProcessRouteCenter() {
                       setStepModalOpen(true);
                     }}
                   >
-                    新增工序
+                    {t('proc.addStep')}
                   </Button>
                 ) : null
               }
@@ -626,7 +655,7 @@ export default function ProcessRouteCenter() {
 
             <Card
               size="small"
-              title="工装夹具"
+              title={t('proc.toolingCardTitle')}
               extra={
                 canEdit && detail.status === 'DRAFT' ? (
                   <Button
@@ -636,7 +665,7 @@ export default function ProcessRouteCenter() {
                       setToolingModalOpen(true);
                     }}
                   >
-                    新增工装
+                    {t('proc.addTooling')}
                   </Button>
                 ) : null
               }
@@ -654,7 +683,7 @@ export default function ProcessRouteCenter() {
       </Drawer>
 
       <Modal
-        title={editingStep ? '编辑工序' : '新增工序'}
+        title={editingStep ? t('proc.editStep') : t('proc.addStep')}
         open={stepModalOpen}
         onOk={() => void submitStep()}
         onCancel={() => setStepModalOpen(false)}
@@ -662,15 +691,19 @@ export default function ProcessRouteCenter() {
         <Form form={stepForm} layout="vertical">
           <Row gutter={12}>
             <Col span={8}>
-              <Form.Item name="stepNo" label="工序序号">
-                <InputNumber min={1} style={{ width: '100%' }} placeholder="留空自动递增" />
+              <Form.Item name="stepNo" label={t('proc.stepNo')}>
+                <InputNumber
+                  min={1}
+                  style={{ width: '100%' }}
+                  placeholder={t('proc.stepNoPlaceholder')}
+                />
               </Form.Item>
             </Col>
             <Col span={16}>
               <Form.Item
                 name="name"
-                label="工序名称"
-                rules={[{ required: true, message: '请输入工序名称' }]}
+                label={t('proc.stepName')}
+                rules={[{ required: true, message: t('proc.stepNameRequired') }]}
               >
                 <Input />
               </Form.Item>
@@ -678,29 +711,29 @@ export default function ProcessRouteCenter() {
           </Row>
           <Row gutter={12}>
             <Col span={8}>
-              <Form.Item name="workCenter" label="工作中心">
+              <Form.Item name="workCenter" label={t('proc.workCenter')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="standardHours" label="标准工时（小时）">
+              <Form.Item name="standardHours" label={t('proc.standardHoursLabel')}>
                 <InputNumber min={0} step={0.1} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
             <Col span={8}>
-              <Form.Item name="setupHours" label="准备工时（小时）">
+              <Form.Item name="setupHours" label={t('proc.setupHoursLabel')}>
                 <InputNumber min={0} step={0.1} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="description" label="工序说明">
+          <Form.Item name="description" label={t('proc.stepDesc')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="新增工装"
+        title={t('proc.addTooling')}
         open={toolingModalOpen}
         onOk={() => void submitTooling()}
         onCancel={() => setToolingModalOpen(false)}
@@ -710,39 +743,34 @@ export default function ProcessRouteCenter() {
             <Col span={12}>
               <Form.Item
                 name="toolingType"
-                label="类型"
+                label={t('common.type')}
                 initialValue="TOOL"
                 rules={[{ required: true }]}
               >
-                <Select
-                  options={Object.entries(TOOLING_LABEL).map(([value, label]) => ({
-                    value,
-                    label,
-                  }))}
-                />
+                <Select options={toolingTypeOptions} />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="quantity" label="数量" initialValue={1}>
+              <Form.Item name="quantity" label={t('proc.quantity')} initialValue={1}>
                 <InputNumber min={1} style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>
           <Form.Item
             name="toolingCode"
-            label="工装编码"
-            rules={[{ required: true, message: '请输入工装编码' }]}
+            label={t('proc.toolingCode')}
+            rules={[{ required: true, message: t('proc.toolingCodeRequired') }]}
           >
             <Input />
           </Form.Item>
           <Row gutter={12}>
             <Col span={12}>
-              <Form.Item name="spec" label="规格">
+              <Form.Item name="spec" label={t('proc.spec')}>
                 <Input />
               </Form.Item>
             </Col>
             <Col span={12}>
-              <Form.Item name="stepId" label="适用工序（留空为路线级）">
+              <Form.Item name="stepId" label={t('proc.stepScope')}>
                 <Select
                   allowClear
                   options={(detail?.steps ?? []).map((step) => ({
@@ -753,20 +781,24 @@ export default function ProcessRouteCenter() {
               </Form.Item>
             </Col>
           </Row>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('proc.remark')}>
             <Input />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="工序 SOP（仅已发布文档版本）"
+        title={t('proc.sopTitle')}
         open={sopModalOpen}
         onOk={() => void submitSop()}
         onCancel={() => setSopModalOpen(false)}
       >
         <Form form={sopForm} layout="vertical">
-          <Form.Item name="stepId" label="工序" rules={[{ required: true, message: '请选择工序' }]}>
+          <Form.Item
+            name="stepId"
+            label={t('proc.step')}
+            rules={[{ required: true, message: t('proc.sopStepRequired') }]}
+          >
             <Select
               options={(detail?.steps ?? []).map((step) => ({
                 value: step.id,
@@ -776,8 +808,8 @@ export default function ProcessRouteCenter() {
           </Form.Item>
           <Form.Item
             name="documentId"
-            label="SOP 文档"
-            rules={[{ required: true, message: '请选择文档' }]}
+            label={t('proc.sopDoc')}
+            rules={[{ required: true, message: t('proc.sopDocRequired') }]}
           >
             <Select
               showSearch
@@ -797,8 +829,8 @@ export default function ProcessRouteCenter() {
           </Form.Item>
           <Form.Item
             name="documentVersionNo"
-            label="文档版本"
-            rules={[{ required: true, message: '请选择已发布版本' }]}
+            label={t('proc.docVersion')}
+            rules={[{ required: true, message: t('proc.docVersionRequired') }]}
           >
             <Select
               options={docVersions.map((version) => ({

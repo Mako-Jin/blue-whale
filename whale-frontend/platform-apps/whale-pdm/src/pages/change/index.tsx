@@ -30,28 +30,24 @@ import {
   type ChgRequestStatus,
 } from '../../api/change';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 
-/** 状态文案与颜色 */
-const STATUS_META: Record<ChgRequestStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  SUBMITTED: { text: '待审批', color: 'gold' },
-  APPROVED: { text: '已通过', color: 'green' },
-  REJECTED: { text: '已驳回', color: 'red' },
-  CLOSED: { text: '已关闭', color: 'default' },
+/** 状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_META: Record<ChgRequestStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'change.statusDraft', color: 'default' },
+  SUBMITTED: { labelKey: 'change.statusSubmitted', color: 'gold' },
+  APPROVED: { labelKey: 'change.statusApproved', color: 'green' },
+  REJECTED: { labelKey: 'change.statusRejected', color: 'red' },
+  CLOSED: { labelKey: 'change.statusClosed', color: 'default' },
 };
 
-/** 状态筛选选项 */
-const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({
-  value,
-  label: meta.text,
-}));
-
-/** 影响对象类型选项 */
-const OBJECT_TYPE_OPTIONS: { value: ChgObjectType; label: string }[] = [
-  { value: 'PART', label: '零件' },
-  { value: 'BOM', label: 'BOM' },
-  { value: 'DOCUMENT', label: '文档' },
-];
+/** 影响对象类型 → 词条键（BOM 是通用缩写，不翻） */
+const OBJECT_TYPE_LABEL_KEYS: Record<ChgObjectType, MessageKey | null> = {
+  PART: 'change.part',
+  BOM: null,
+  DOCUMENT: 'change.document',
+};
 
 /** 表单值 */
 interface ChgFormValues {
@@ -83,6 +79,7 @@ function formatTime(value?: string): string {
 }
 
 export default function ChangeCenter() {
+  const { t } = useI18n();
   const [filters, setFilters] = useState<{ changeNo?: string; status?: ChgRequestStatus }>({});
   const [rows, setRows] = useState<ChgRequest[]>([]);
   const [total, setTotal] = useState(0);
@@ -143,14 +140,14 @@ export default function ChangeCenter() {
       ),
     };
     await (editing ? updateChgRequest(editing.id, input) : createChgRequest(input));
-    message.success('保存成功');
+    message.success(t('change.saved'));
     setFormOpen(false);
     setRefreshKey((key) => key + 1);
   };
 
   const handleSubmit = async (record: ChgRequest) => {
     await submitChgRequest(record.id);
-    message.success('已提交审批');
+    message.success(t('change.submitted'));
     setRefreshKey((key) => key + 1);
   };
 
@@ -161,58 +158,76 @@ export default function ChangeCenter() {
     const values = await approveForm.validateFields();
     if (approveState.action === 'reject') {
       await rejectChgRequest(approveState.record.id, values.comment ?? '');
-      message.success('已驳回');
+      message.success(t('change.rejected'));
     } else {
       await approveChgRequest(approveState.record.id, values.comment);
-      message.success('审批通过');
+      message.success(t('change.approved'));
     }
     setApproveState(null);
     approveForm.resetFields();
     setRefreshKey((key) => key + 1);
   };
 
+  const statusOptions = (Object.keys(STATUS_META) as ChgRequestStatus[]).map((value) => ({
+    value,
+    label: t(STATUS_META[value].labelKey),
+  }));
+  const objectTypeOptions = (Object.keys(OBJECT_TYPE_LABEL_KEYS) as ChgObjectType[]).map(
+    (value) => {
+      const key = OBJECT_TYPE_LABEL_KEYS[value];
+      return { value, label: key ? t(key) : value };
+    },
+  );
+
   const columns: TableProps<ChgRequest>['columns'] = [
-    { title: '申请编号', dataIndex: 'changeNo', key: 'changeNo', width: 190 },
-    { title: '变更原因', dataIndex: 'changeReason', key: 'changeReason', ellipsis: true },
-    { title: '变更范围', dataIndex: 'changeScope', key: 'changeScope', width: 150, ellipsis: true },
+    { title: t('change.requestNo'), dataIndex: 'changeNo', key: 'changeNo', width: 190 },
+    { title: t('change.reason'), dataIndex: 'changeReason', key: 'changeReason', ellipsis: true },
     {
-      title: '影响对象',
+      title: t('change.scope'),
+      dataIndex: 'changeScope',
+      key: 'changeScope',
+      width: 150,
+      ellipsis: true,
+    },
+    {
+      title: t('change.impactObjects'),
       dataIndex: 'impactObjects',
       key: 'impactObjects',
       width: 100,
-      render: (value: ChgRequest['impactObjects']) => `${value?.length ?? 0} 项`,
+      render: (value: ChgRequest['impactObjects']) =>
+        t('change.itemCount', { count: value?.length ?? 0 }),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: ChgRequestStatus) => {
         const meta = STATUS_META[value];
-        return meta ? <Tag color={meta.color}>{meta.text}</Tag> : value;
+        return meta ? <Tag color={meta.color}>{t(meta.labelKey)}</Tag> : value;
       },
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 170,
       render: formatTime,
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 240,
       render: (_, record) => (
         <Space size={0}>
           {canEdit && record.status === 'DRAFT' ? (
             <Button type="link" onClick={() => openForm(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canSubmit && record.status === 'DRAFT' ? (
             <Button type="link" onClick={() => void handleSubmit(record)}>
-              提交
+              {t('common.submit')}
             </Button>
           ) : null}
           {canApprove && record.status === 'SUBMITTED' ? (
@@ -223,7 +238,7 @@ export default function ChangeCenter() {
                 approveForm.resetFields();
               }}
             >
-              审批
+              {t('change.approveTitle')}
             </Button>
           ) : null}
           {canEdit && (record.status === 'APPROVED' || record.status === 'REJECTED') ? (
@@ -231,24 +246,24 @@ export default function ChangeCenter() {
               type="link"
               onClick={async () => {
                 await closeChgRequest(record.id);
-                message.success('已关闭');
+                message.success(t('change.closedDone'));
                 setRefreshKey((key) => key + 1);
               }}
             >
-              关闭
+              {t('common.close')}
             </Button>
           ) : null}
           {canDelete && record.status === 'DRAFT' ? (
             <Popconfirm
-              title="确认删除该变更申请？"
+              title={t('change.deleteConfirm')}
               onConfirm={async () => {
                 await deleteChgRequest(record.id);
-                message.success('删除成功');
+                message.success(t('change.deleted'));
                 setRefreshKey((key) => key + 1);
               }}
             >
               <Button type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -260,12 +275,12 @@ export default function ChangeCenter() {
   return (
     <Card
       size="small"
-      title="变更管理（ECR）"
+      title={t('change.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="申请编号"
+            placeholder={t('change.requestNo')}
             style={{ width: 180 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -274,9 +289,9 @@ export default function ChangeCenter() {
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.status')}
             style={{ width: 120 }}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             onChange={(value) => {
               setCurrent(1);
               setFilters((prev) => ({ ...prev, status: value }));
@@ -284,7 +299,7 @@ export default function ChangeCenter() {
           />
           {canAdd ? (
             <Button type="primary" onClick={() => openForm(null)}>
-              新建变更申请
+              {t('change.newRequest')}
             </Button>
           ) : null}
         </Space>
@@ -310,7 +325,7 @@ export default function ChangeCenter() {
 
       <Modal
         open={formOpen}
-        title={editing ? `编辑变更申请 ${editing.changeNo}` : '新建变更申请'}
+        title={editing ? t('change.editRequest', { no: editing.changeNo }) : t('change.newRequest')}
         width={760}
         onOk={handleSave}
         onCancel={() => setFormOpen(false)}
@@ -319,47 +334,56 @@ export default function ChangeCenter() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="changeReason"
-            label="变更原因"
-            rules={[{ required: true, message: '请输入变更原因' }]}
+            label={t('change.reason')}
+            rules={[{ required: true, message: t('change.reasonRequired') }]}
           >
-            <Input.TextArea rows={3} maxLength={1000} showCount placeholder="说明为什么要变更" />
+            <Input.TextArea
+              rows={3}
+              maxLength={1000}
+              showCount
+              placeholder={t('change.reasonPlaceholder')}
+            />
           </Form.Item>
-          <Form.Item name="changeScope" label="变更范围">
-            <Input maxLength={500} placeholder="选填，如涉及的图号、批次或产线" />
+          <Form.Item name="changeScope" label={t('change.scope')}>
+            <Input maxLength={500} placeholder={t('change.scopePlaceholder')} />
           </Form.Item>
           <Form.List name="impactObjects">
             {(fields, { add, remove }) => (
-              <Form.Item label="影响对象">
+              <Form.Item label={t('change.impactObjects')}>
                 <Space direction="vertical" style={{ width: '100%' }}>
                   {fields.map((field) => (
                     <Space key={field.key} align="baseline" wrap>
                       <Form.Item
                         name={[field.name, 'objectType']}
                         noStyle
-                        rules={[{ required: true, message: '请选择类型' }]}
+                        rules={[{ required: true, message: t('change.selectType') }]}
                       >
                         <Select
                           style={{ width: 110 }}
-                          options={OBJECT_TYPE_OPTIONS}
-                          placeholder="类型"
+                          options={objectTypeOptions}
+                          placeholder={t('change.typePlaceholder')}
                         />
                       </Form.Item>
                       <Form.Item name={[field.name, 'objectId']} noStyle>
-                        <InputNumber style={{ width: 140 }} placeholder="对象ID" min={1} />
+                        <InputNumber
+                          style={{ width: 140 }}
+                          placeholder={t('change.objectId')}
+                          min={1}
+                        />
                       </Form.Item>
                       <Form.Item name={[field.name, 'objectCode']} noStyle>
-                        <Input style={{ width: 160 }} placeholder="对象编码" />
+                        <Input style={{ width: 160 }} placeholder={t('change.objectCode')} />
                       </Form.Item>
                       <Form.Item name={[field.name, 'objectName']} noStyle>
-                        <Input style={{ width: 180 }} placeholder="对象名称" />
+                        <Input style={{ width: 180 }} placeholder={t('change.objectName')} />
                       </Form.Item>
                       <Button type="link" danger onClick={() => remove(field.name)}>
-                        移除
+                        {t('change.remove')}
                       </Button>
                     </Space>
                   ))}
                   <Button type="dashed" onClick={() => add({ objectType: 'PART' })}>
-                    添加影响对象
+                    {t('change.addImpact')}
                   </Button>
                 </Space>
               </Form.Item>
@@ -370,7 +394,7 @@ export default function ChangeCenter() {
 
       <Modal
         open={approveState !== null}
-        title={approveState?.action === 'reject' ? '驳回变更申请' : '审批变更申请'}
+        title={approveState?.action === 'reject' ? t('change.rejectTitle') : t('change.approveTitle')}
         onOk={handleApprove}
         onCancel={() => {
           setApproveState(null);
@@ -381,21 +405,26 @@ export default function ChangeCenter() {
         <Form form={approveForm} layout="vertical">
           <Form.Item
             name="comment"
-            label="审批意见"
+            label={t('change.comment')}
             rules={[
               {
                 required: approveState?.action === 'reject',
-                message: '驳回必须填写审批意见',
+                message: t('change.commentRequiredOnReject'),
               },
             ]}
           >
-            <Input.TextArea rows={3} maxLength={500} showCount placeholder="选填（驳回必填）" />
+            <Input.TextArea
+              rows={3}
+              maxLength={500}
+              showCount
+              placeholder={t('change.commentPlaceholder')}
+            />
           </Form.Item>
         </Form>
         {approveState?.action === 'approve' ? (
           <Space>
             <Button danger onClick={() => setApproveState({ ...approveState, action: 'reject' })}>
-              改为驳回
+              {t('change.switchToReject')}
             </Button>
           </Space>
         ) : null}

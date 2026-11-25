@@ -10,6 +10,9 @@ import {
   type SyncStatus,
 } from '../../api/integration';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 通道选项 */
 const CHANNEL_OPTIONS: { label: string; value: SyncChannel }[] = [
@@ -19,10 +22,10 @@ const CHANNEL_OPTIONS: { label: string; value: SyncChannel }[] = [
   { label: 'OA', value: 'OA' },
 ];
 
-/** 状态文案与颜色 */
-const STATUS_META: Record<SyncStatus, { text: string; color: string }> = {
-  SUCCESS: { text: '成功', color: 'green' },
-  FAILED: { text: '失败', color: 'red' },
+/** 状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_META: Record<SyncStatus, { labelKey: MessageKey; color: string }> = {
+  SUCCESS: { labelKey: 'int.success', color: 'green' },
+  FAILED: { labelKey: 'int.failed', color: 'red' },
 };
 
 /** 支持手动重试的动作 */
@@ -31,6 +34,11 @@ const RETRYABLE_ACTIONS = new Set(['PART_UPSERT', 'ROUTE_PUSH', 'BOM_NOTIFY']);
 const { Text } = Typography;
 
 export default function SyncCenter() {
+  const { t } = useI18n();
+  const statusOptions = (Object.keys(STATUS_META) as SyncStatus[]).map((value) => ({
+    value,
+    label: t(STATUS_META[value].labelKey),
+  }));
   const [logs, setLogs] = useState<SyncLog[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
@@ -53,7 +61,7 @@ export default function SyncCenter() {
       setLogs(page.records);
       setTotal(Number(page.total));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '同步日志加载失败');
+      message.error(error instanceof Error ? error.message : tt('int.syncLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -66,35 +74,42 @@ export default function SyncCenter() {
   const handleRetry = async (log: SyncLog) => {
     try {
       await retrySync(log.id);
-      message.success('已重新执行同步');
+      message.success(t('int.retried'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '重试失败');
+      message.error(error instanceof Error ? error.message : t('int.retryFailed'));
     }
   };
 
   const columns: TableProps<SyncLog>['columns'] = [
-    { title: '通道', dataIndex: 'channel', width: 80 },
-    { title: '动作', dataIndex: 'action', width: 150 },
+    { title: t('int.channel'), dataIndex: 'channel', width: 80 },
+    { title: t('int.action'), dataIndex: 'action', width: 150 },
     {
-      title: '业务编号',
+      title: t('int.bizNo'),
       dataIndex: 'bizNo',
       width: 180,
       render: (value?: string, record?: SyncLog) => value || `#${record?.bizId ?? '-'}`,
     },
-    { title: '版本', dataIndex: 'versionNo', width: 90, render: (value?: string) => value || '-' },
     {
-      title: '状态',
+      title: t('int.version'),
+      dataIndex: 'versionNo',
+      width: 90,
+      render: (value?: string) => value || '-',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: SyncStatus) => {
         const meta = STATUS_META[value];
-        return <Tag color={meta?.color ?? 'default'}>{meta?.text ?? value}</Tag>;
+        return (
+          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
+        );
       },
     },
-    { title: '重试', dataIndex: 'retryCount', width: 70 },
+    { title: t('int.retry'), dataIndex: 'retryCount', width: 70 },
     {
-      title: '失败原因',
+      title: t('int.lastError'),
       dataIndex: 'lastError',
       render: (value?: string) =>
         value ? (
@@ -106,13 +121,13 @@ export default function SyncCenter() {
         ),
     },
     {
-      title: '完成时间',
+      title: t('int.finishedAt'),
       dataIndex: 'finishedAt',
       width: 170,
       render: (value?: string) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 90,
       render: (_, record) =>
@@ -120,7 +135,7 @@ export default function SyncCenter() {
         RETRYABLE_ACTIONS.has(record.action) &&
         hasPermission('sys:pdm:int:sync:retry') ? (
           <Button type="link" size="small" onClick={() => void handleRetry(record)}>
-            重试
+            {t('int.retry')}
           </Button>
         ) : (
           '-'
@@ -129,11 +144,11 @@ export default function SyncCenter() {
   ];
 
   return (
-    <Card title="集成同步记录">
+    <Card title={t('int.syncTitle')}>
       <Space wrap style={{ marginBottom: 16 }}>
         <Select
           allowClear
-          placeholder="通道"
+          placeholder={t('int.channel')}
           style={{ width: 120 }}
           options={CHANNEL_OPTIONS}
           value={channel}
@@ -144,12 +159,9 @@ export default function SyncCenter() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 120 }}
-          options={[
-            { label: '成功', value: 'SUCCESS' },
-            { label: '失败', value: 'FAILED' },
-          ]}
+          options={statusOptions}
           value={status}
           onChange={(value) => {
             setStatus(value);
@@ -158,7 +170,7 @@ export default function SyncCenter() {
         />
         <Input
           allowClear
-          placeholder="业务编号"
+          placeholder={t('int.bizNo')}
           style={{ width: 200 }}
           value={bizNo}
           onChange={(event) => {
@@ -166,7 +178,7 @@ export default function SyncCenter() {
             setCurrent(1);
           }}
         />
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<SyncLog>
         rowKey="id"

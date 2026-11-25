@@ -31,36 +31,37 @@ import {
   type ReviewType,
 } from '../../api/collab';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
-/** 评审类型文案 */
-const TYPE_META: Record<ReviewType, string> = {
-  DESIGN: '设计评审',
-  PROTOTYPE: '样机评审',
-  TRANSFER: '转产评审',
+/** 评审类型 → 词条键（模块级只存键，渲染期现翻） */
+const TYPE_LABEL_KEYS: Record<ReviewType, MessageKey> = {
+  DESIGN: 'review.typeDesign',
+  PROTOTYPE: 'review.typePrototype',
+  TRANSFER: 'review.typeTransfer',
 };
 
-/** 评审状态文案与颜色 */
-const STATUS_META: Record<ReviewStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  CLOSED: { text: '已关闭', color: 'green' },
+/** 评审状态 → 颜色 + 词条键 */
+const STATUS_META: Record<ReviewStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'review.statusDraft', color: 'default' },
+  CLOSED: { labelKey: 'review.statusClosed', color: 'green' },
 };
 
-/** 评审结论文案与颜色 */
-const CONCLUSION_META: Record<ReviewConclusion, { text: string; color: string }> = {
-  PASSED: { text: '通过', color: 'green' },
-  CONDITIONAL: { text: '有条件通过', color: 'orange' },
-  REJECTED: { text: '不通过', color: 'red' },
+/** 评审结论 → 颜色 + 词条键 */
+const CONCLUSION_META: Record<ReviewConclusion, { labelKey: MessageKey; color: string }> = {
+  PASSED: { labelKey: 'review.conclusionPassed', color: 'green' },
+  CONDITIONAL: { labelKey: 'review.conclusionConditional', color: 'orange' },
+  REJECTED: { labelKey: 'review.conclusionRejected', color: 'red' },
 };
 
-const TYPE_OPTIONS = (Object.keys(TYPE_META) as ReviewType[]).map((key) => ({
-  value: key,
-  label: TYPE_META[key],
-}));
-
-const CONCLUSION_OPTIONS = (Object.keys(CONCLUSION_META) as ReviewConclusion[]).map((key) => ({
-  value: key,
-  label: CONCLUSION_META[key].text,
-}));
+/** 评审对象类型 → 词条键（BOM 是通用缩写，不翻） */
+const OBJECT_TYPE_LABEL_KEYS: Record<string, MessageKey | null> = {
+  DOCUMENT: 'review.objDocument',
+  BOM: null,
+  ROUTE: 'review.objRoute',
+  PART: 'review.objPart',
+};
 
 interface Filters {
   reviewType?: ReviewType;
@@ -69,6 +70,23 @@ interface Filters {
 }
 
 export default function ReviewCenter() {
+  const { t } = useI18n();
+  const typeOptions = (Object.keys(TYPE_LABEL_KEYS) as ReviewType[]).map((key) => ({
+    value: key,
+    label: t(TYPE_LABEL_KEYS[key]),
+  }));
+  const statusOptions = (Object.keys(STATUS_META) as ReviewStatus[]).map((key) => ({
+    value: key,
+    label: t(STATUS_META[key].labelKey),
+  }));
+  const conclusionOptions = (Object.keys(CONCLUSION_META) as ReviewConclusion[]).map((key) => ({
+    value: key,
+    label: t(CONCLUSION_META[key].labelKey),
+  }));
+  const objectTypeOptions = Object.keys(OBJECT_TYPE_LABEL_KEYS).map((value) => {
+    const key = OBJECT_TYPE_LABEL_KEYS[value];
+    return { value, label: key ? t(key) : value };
+  });
   const [filters, setFilters] = useState<Filters>({});
   const [rows, setRows] = useState<Review[]>([]);
   const [total, setTotal] = useState(0);
@@ -94,7 +112,7 @@ export default function ReviewCenter() {
       setRows(result.records);
       setTotal(Number(result.total));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评审加载失败');
+      message.error(error instanceof Error ? error.message : tt('review.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -138,11 +156,11 @@ export default function ReviewCenter() {
       } else {
         await createReview(values);
       }
-      message.success('已保存');
+      message.success(t('review.saved'));
       setEditOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : t('review.saveFailed'));
     }
   };
 
@@ -153,62 +171,71 @@ export default function ReviewCenter() {
     const values = await closeForm.validateFields();
     try {
       await closeReview(closeTarget.id, values.conclusion, values.conclusionComment);
-      message.success('评审已关闭');
+      message.success(t('review.closedDone'));
       setCloseTarget(null);
       closeForm.resetFields();
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '关闭失败');
+      message.error(error instanceof Error ? error.message : t('review.closeFailed'));
     }
   };
 
   const onDelete = async (id: number) => {
     try {
       await deleteReview(id);
-      message.success('已删除');
+      message.success(t('review.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : t('review.deleteFailed'));
     }
   };
 
   const columns: TableProps<Review>['columns'] = [
-    { title: '评审编号', dataIndex: 'reviewNo', width: 170 },
+    { title: t('review.no'), dataIndex: 'reviewNo', width: 170 },
     {
-      title: '主题',
+      title: t('review.subject'),
       dataIndex: 'title',
       render: (value: string, row) => (
         <Space direction="vertical" size={0}>
           <a onClick={() => void getReview(row.id).then(setDetail)}>{value}</a>
-          <span style={{ color: '#999' }}>{TYPE_META[row.reviewType]}</span>
+          <span style={{ color: '#999' }}>{t(TYPE_LABEL_KEYS[row.reviewType])}</span>
         </Space>
       ),
     },
-    { title: '对象', dataIndex: 'objectNo', width: 180, render: (v: string) => v || '-' },
     {
-      title: '状态',
+      title: t('review.object'),
+      dataIndex: 'objectNo',
+      width: 180,
+      render: (v: string) => v || '-',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value: ReviewStatus) => (
-        <Tag color={STATUS_META[value].color}>{STATUS_META[value].text}</Tag>
+        <Tag color={STATUS_META[value].color}>{t(STATUS_META[value].labelKey)}</Tag>
       ),
     },
     {
-      title: '结论',
+      title: t('review.conclusion'),
       dataIndex: 'conclusion',
       width: 130,
       render: (value: ReviewConclusion) =>
-        value ? <Tag color={CONCLUSION_META[value].color}>{CONCLUSION_META[value].text}</Tag> : '-',
+        value ? (
+          <Tag color={CONCLUSION_META[value].color}>{t(CONCLUSION_META[value].labelKey)}</Tag>
+        ) : (
+          '-'
+        ),
     },
-    { title: '参与人', dataIndex: 'participants', ellipsis: true },
+    { title: t('review.participants'), dataIndex: 'participants', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 200,
       render: (_, row) => (
         <Space size={4}>
           {canEdit && row.status === 'DRAFT' ? (
             <Button type="link" size="small" onClick={() => openEdit(row)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canClose && row.status === 'DRAFT' ? (
@@ -220,13 +247,16 @@ export default function ReviewCenter() {
                 closeForm.resetFields();
               }}
             >
-              关闭
+              {t('common.close')}
             </Button>
           ) : null}
           {canEdit && row.status === 'DRAFT' ? (
-            <Popconfirm title="删除该评审？" onConfirm={() => void onDelete(row.id)}>
+            <Popconfirm
+              title={t('review.deleteConfirm')}
+              onConfirm={() => void onDelete(row.id)}
+            >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -237,11 +267,11 @@ export default function ReviewCenter() {
 
   return (
     <Card
-      title="研发评审"
+      title={t('review.title')}
       extra={
         canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新建评审
+            {t('review.new')}
           </Button>
         ) : null
       }
@@ -249,23 +279,20 @@ export default function ReviewCenter() {
       <Space wrap style={{ marginBottom: 16 }}>
         <Select
           allowClear
-          placeholder="评审类型"
+          placeholder={t('review.type')}
           style={{ width: 140 }}
-          options={TYPE_OPTIONS}
+          options={typeOptions}
           onChange={(value) => setFilters((prev) => ({ ...prev, reviewType: value }))}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 120 }}
-          options={Object.keys(STATUS_META).map((key) => ({
-            value: key,
-            label: STATUS_META[key as ReviewStatus].text,
-          }))}
+          options={statusOptions}
           onChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
         />
         <Input.Search
-          placeholder="评审编号 / 主题 / 对象编号"
+          placeholder={t('review.searchPlaceholder')}
           allowClear
           style={{ width: 240 }}
           onSearch={(value) => {
@@ -299,90 +326,90 @@ export default function ReviewCenter() {
       >
         {detail ? (
           <Descriptions column={1} size="small" bordered>
-            <Descriptions.Item label="主题">{detail.title}</Descriptions.Item>
-            <Descriptions.Item label="类型">{TYPE_META[detail.reviewType]}</Descriptions.Item>
-            <Descriptions.Item label="项目">
+            <Descriptions.Item label={t('review.subject')}>{detail.title}</Descriptions.Item>
+            <Descriptions.Item label={t('common.type')}>
+              {t(TYPE_LABEL_KEYS[detail.reviewType])}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('review.project')}>
               {detail.projectName || detail.projectId || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="对象">
+            <Descriptions.Item label={t('review.object')}>
               {detail.objectNo || '-'} {detail.objectVersionNo || ''}
             </Descriptions.Item>
-            <Descriptions.Item label="参与人">{detail.participants || '-'}</Descriptions.Item>
-            <Descriptions.Item label="状态">{STATUS_META[detail.status].text}</Descriptions.Item>
-            <Descriptions.Item label="结论">
-              {detail.conclusion ? CONCLUSION_META[detail.conclusion].text : '-'}
+            <Descriptions.Item label={t('review.participants')}>
+              {detail.participants || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="结论说明">
+            <Descriptions.Item label={t('common.status')}>
+              {t(STATUS_META[detail.status].labelKey)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('review.conclusion')}>
+              {detail.conclusion ? t(CONCLUSION_META[detail.conclusion].labelKey) : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('review.conclusionComment')}>
               {detail.conclusionComment || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="附件文档">
+            <Descriptions.Item label={t('review.attachmentDoc')}>
               {detail.attachmentDocumentId
                 ? `${detail.attachmentDocumentId} / ${detail.attachmentVersionNo || '-'}`
                 : '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="关闭时间">{detail.closedAt || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('review.closedAt')}>
+              {detail.closedAt || '-'}
+            </Descriptions.Item>
           </Descriptions>
         ) : null}
       </Drawer>
 
       <Modal
-        title={editing ? '编辑评审' : '新建评审'}
+        title={editing ? t('review.editTitle') : t('review.new')}
         open={editOpen}
         onCancel={() => setEditOpen(false)}
         onOk={() => void onSubmit()}
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="reviewType" label="评审类型" rules={[{ required: true }]}>
-            <Select options={TYPE_OPTIONS} />
+          <Form.Item name="reviewType" label={t('review.type')} rules={[{ required: true }]}>
+            <Select options={typeOptions} />
           </Form.Item>
           <Form.Item
             name="title"
-            label="评审主题"
-            rules={[{ required: true, message: '请输入主题' }]}
+            label={t('review.subjectLabel')}
+            rules={[{ required: true, message: t('review.subjectRequired') }]}
           >
             <Input />
           </Form.Item>
-          <Form.Item name="projectId" label="项目 ID">
+          <Form.Item name="projectId" label={t('review.projectId')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="projectName" label="项目名称">
+          <Form.Item name="projectName" label={t('review.projectName')}>
             <Input />
           </Form.Item>
-          <Form.Item name="objectType" label="评审对象类型">
-            <Select
-              allowClear
-              options={[
-                { value: 'DOCUMENT', label: '图文档' },
-                { value: 'BOM', label: 'BOM' },
-                { value: 'ROUTE', label: '工艺路线' },
-                { value: 'PART', label: '零件' },
-              ]}
-            />
+          <Form.Item name="objectType" label={t('review.objectType')}>
+            <Select allowClear options={objectTypeOptions} />
           </Form.Item>
-          <Form.Item name="objectId" label="评审对象 ID">
+          <Form.Item name="objectId" label={t('review.objectId')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="objectNo" label="评审对象编号">
+          <Form.Item name="objectNo" label={t('review.objectNo')}>
             <Input />
           </Form.Item>
-          <Form.Item name="objectVersionNo" label="评审对象版本号">
-            <Input placeholder="如 V1.0" />
+          <Form.Item name="objectVersionNo" label={t('review.objectVersionNo')}>
+            <Input placeholder={t('review.versionPlaceholder')} />
           </Form.Item>
-          <Form.Item name="participants" label="参与人">
-            <Input placeholder="多人用英文逗号分隔" />
+          <Form.Item name="participants" label={t('review.participants')}>
+            <Input placeholder={t('review.participantsPlaceholder')} />
           </Form.Item>
-          <Form.Item name="attachmentDocumentId" label="附件文档 ID">
+          <Form.Item name="attachmentDocumentId" label={t('review.attachmentDocId')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="attachmentVersionNo" label="附件文档版本号">
-            <Input placeholder="如 V1.0" />
+          <Form.Item name="attachmentVersionNo" label={t('review.attachmentVersionNo')}>
+            <Input placeholder={t('review.versionPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
-        title="关闭评审"
+        title={t('review.closeTitle')}
         open={closeTarget !== null}
         onCancel={() => setCloseTarget(null)}
         onOk={() => void onClose()}
@@ -391,12 +418,12 @@ export default function ReviewCenter() {
         <Form form={closeForm} layout="vertical">
           <Form.Item
             name="conclusion"
-            label="评审结论"
-            rules={[{ required: true, message: '请选择结论' }]}
+            label={t('review.conclusionLabel')}
+            rules={[{ required: true, message: t('review.conclusionRequired') }]}
           >
-            <Select options={CONCLUSION_OPTIONS} />
+            <Select options={conclusionOptions} />
           </Form.Item>
-          <Form.Item name="conclusionComment" label="结论说明">
+          <Form.Item name="conclusionComment" label={t('review.conclusionComment')}>
             <Input.TextArea rows={3} />
           </Form.Item>
         </Form>

@@ -43,33 +43,48 @@ import {
   type PdmPart,
 } from '../../api/part';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
-/** BOM 状态文案与颜色 */
-const STATUS_CONFIG: Record<BomStatus, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: 'blue' },
-  RELEASED: { label: '已发布', color: 'green' },
-  OBSOLETE: { label: '已失效', color: 'default' },
+/** BOM 状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_CONFIG: Record<BomStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'bom.statusDraft', color: 'blue' },
+  RELEASED: { labelKey: 'bom.statusReleased', color: 'green' },
+  OBSOLETE: { labelKey: 'bom.statusObsolete', color: 'default' },
 };
 
 /** 可展开子件的父件类型 */
 const ASSEMBLY_TYPES = new Set(['PRODUCT', 'ASSEMBLY']);
 
-/** BOM 视图文案 */
-const VIEW_LABEL: Record<BomView, string> = {
-  EBOM: '设计 BOM',
-  PBOM: '工艺 BOM',
-  MBOM: '制造 BOM',
+/** BOM 视图 → 词条键 */
+const VIEW_LABEL_KEYS: Record<BomView, MessageKey> = {
+  EBOM: 'bom.viewEbom',
+  PBOM: 'bom.viewPbom',
+  MBOM: 'bom.viewMbom',
 };
 
-/** 对比变更文案与颜色 */
-const CHANGE_CONFIG: Record<string, { label: string; color: string }> = {
-  ADDED: { label: '新增', color: 'green' },
-  REMOVED: { label: '删除', color: 'red' },
-  QTY_CHANGED: { label: '用量变更', color: 'orange' },
-  LOSS_CHANGED: { label: '损耗变更', color: 'orange' },
-  UOM_CHANGED: { label: '单位变更', color: 'orange' },
-  PART_CHANGED: { label: '零件变更', color: 'purple' },
+/** 对比变更 → 颜色 + 词条键 */
+const CHANGE_CONFIG: Record<string, { labelKey: MessageKey; color: string }> = {
+  ADDED: { labelKey: 'bom.changeAdded', color: 'green' },
+  REMOVED: { labelKey: 'bom.changeRemoved', color: 'red' },
+  QTY_CHANGED: { labelKey: 'bom.changeQty', color: 'orange' },
+  LOSS_CHANGED: { labelKey: 'bom.changeLoss', color: 'orange' },
+  UOM_CHANGED: { labelKey: 'bom.changeUom', color: 'orange' },
+  PART_CHANGED: { labelKey: 'bom.changePart', color: 'purple' },
 };
+
+/**
+ * 翻译 BOM 视图名。
+ *
+ * @param value 视图码
+ * @param t 翻译函数
+ * @returns 已翻译视图名；未登记的取值回落原值
+ */
+function viewLabel(value: BomView, t: (key: MessageKey) => string): string {
+  const key = VIEW_LABEL_KEYS[value];
+  return key ? t(key) : value;
+}
 
 /** 异步对比轮询间隔（毫秒） */
 const DIFF_POLL_INTERVAL = 2000;
@@ -84,8 +99,9 @@ const DIFF_POLL_MAX_ATTEMPTS = 30;
  * @returns 是否超限
  */
 function isDiffTooLarge(error: unknown): boolean {
+  // 后端中英文案都带「2000」，只认数字，别再匹配中文关键词——切英文后那条分支会失效。
   const text = error instanceof Error ? error.message : String(error);
-  return text.includes('2000') || text.includes('超过');
+  return text.includes('2000');
 }
 
 /**
@@ -102,7 +118,7 @@ async function waitDiffTask(taskId: string): Promise<BomDiffTask> {
     }
     await new Promise((resolve) => setTimeout(resolve, DIFF_POLL_INTERVAL));
   }
-  throw new Error('对比超时，请稍后重试');
+  throw new Error(tt('bom.diffTimeout'));
 }
 
 /** 派生表单值 */
@@ -167,6 +183,7 @@ function toTableData(nodes: BomTreeNode[]): BomRow[] {
 }
 
 export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditorProps) {
+  const { t } = useI18n();
   const [bom, setBom] = useState<PdmBom | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -290,20 +307,20 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
       : await addBomLine(bomId, payload);
     setBom(updated);
     setLineModalOpen(false);
-    message.success(editingLine ? '行已更新' : '子件已添加');
+    message.success(editingLine ? t('bom.lineUpdated') : t('bom.lineAdded'));
     onChanged();
   };
 
   const handleDeleteLine = async (lineId: string) => {
     const updated = await deleteBomLine(bomId, lineId);
     setBom(updated);
-    message.success('行已删除');
+    message.success(t('bom.lineDeleted'));
     onChanged();
   };
 
   const handleRelease = async () => {
     const result = await releaseBom(bomId);
-    message.success(`版本 ${result.versionNo} 已发布`);
+    message.success(t('bom.released', { version: result.versionNo }));
     await load();
     onChanged();
   };
@@ -327,7 +344,12 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
       const derived = await deriveBom(bomId, values as BomDeriveInput);
       setBom(derived);
       setDeriveOpen(false);
-      message.success(`已派生 ${VIEW_LABEL[derived.view]} ${derived.versionNo}`);
+      message.success(
+        t('bom.derived', {
+          view: viewLabel(derived.view, t),
+          version: derived.versionNo,
+        }),
+      );
       onChanged();
     } finally {
       setDeriving(false);
@@ -355,7 +377,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
 
   const handleDiff = async () => {
     if (!bom || !targetBomId) {
-      message.warning('请选择对比目标');
+      message.warning(t('bom.selectDiffTarget'));
       return;
     }
     setDiffLoading(true);
@@ -368,17 +390,17 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
           throw error;
         }
       }
-      message.info('BOM 行数较多，已转异步对比，请稍候');
+      message.info(t('bom.diffTooLarge'));
       const task = await createBomDiffTask(bom.id, targetBomId);
       const finished = await waitDiffTask(task.id);
       if (finished.status === 'SUCCESS' && finished.diff) {
         setDiffResult(finished.diff);
-        message.success('对比完成');
+        message.success(t('bom.diffDone'));
         return;
       }
-      message.error(finished.errorMessage || '对比失败');
+      message.error(finished.errorMessage || t('bom.diffFailed'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '对比失败');
+      message.error(error instanceof Error ? error.message : t('bom.diffFailed'));
     } finally {
       setDiffLoading(false);
     }
@@ -387,47 +409,47 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
   const handleExport = async () => {
     const result = await exportBom(bomId);
     saveBlob(result.blob, result.filename || `${bom?.bomNo ?? 'BOM'}.xlsx`);
-    message.success('导出成功');
+    message.success(t('bom.exportDone'));
   };
 
   const columns: TableProps<BomRow>['columns'] = [
-    { title: '路径', dataIndex: 'path', key: 'path', width: 80 },
-    { title: '零件编码', dataIndex: 'partNo', key: 'partNo', width: 160 },
-    { title: '零件名称', dataIndex: 'partName', key: 'partName' },
-    { title: '类型', dataIndex: 'partType', key: 'partType', width: 100 },
-    { title: '行号', dataIndex: 'lineNo', key: 'lineNo', width: 80 },
-    { title: '用量', dataIndex: 'qty', key: 'qty', width: 100 },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 80 },
+    { title: t('bom.path'), dataIndex: 'path', key: 'path', width: 80 },
+    { title: t('bom.partNo'), dataIndex: 'partNo', key: 'partNo', width: 160 },
+    { title: t('bom.partName'), dataIndex: 'partName', key: 'partName' },
+    { title: t('common.type'), dataIndex: 'partType', key: 'partType', width: 100 },
+    { title: t('bom.lineNo'), dataIndex: 'lineNo', key: 'lineNo', width: 80 },
+    { title: t('bom.qty'), dataIndex: 'qty', key: 'qty', width: 100 },
+    { title: t('bom.uom'), dataIndex: 'uom', key: 'uom', width: 80 },
     {
-      title: '损耗率',
+      title: t('bom.lossRate'),
       dataIndex: 'lossRate',
       key: 'lossRate',
       width: 90,
       render: (value?: number) => (value === undefined || value === null ? '-' : `${value}%`),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 220,
       render: (_, record) => (
         <Space size={0}>
           {isDraft && canEdit && ASSEMBLY_TYPES.has(record.partType) ? (
             <Button type="link" size="small" onClick={() => openAddLine(record)}>
-              添加子件
+              {t('bom.addChild')}
             </Button>
           ) : null}
           {isDraft && canEdit && record.lineId ? (
             <Button type="link" size="small" onClick={() => openEditLine(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {isDraft && canEdit && record.lineId ? (
             <Popconfirm
-              title="确认删除该行？其下级结构将一并删除。"
+              title={t('bom.deleteLineConfirm')}
               onConfirm={() => void handleDeleteLine(record.lineId as string)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -439,13 +461,15 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
   return (
     <Drawer
       open={open}
-      title={bom ? `BOM 结构 - ${bom.bomNo}` : 'BOM 结构'}
+      title={bom ? t('bom.structureOf', { no: bom.bomNo }) : t('bom.structure')}
       width={1000}
       onClose={onClose}
       extra={
         <Space>
-          {canExport ? <Button onClick={() => void handleExport()}>导出 Excel</Button> : null}
-          <Button onClick={() => void openDiff()}>对比</Button>
+          {canExport ? (
+            <Button onClick={() => void handleExport()}>{t('bom.exportExcel')}</Button>
+          ) : null}
+          <Button onClick={() => void openDiff()}>{t('bom.diff')}</Button>
           {canAdd && bom?.view === 'EBOM' ? (
             <Button
               onClick={() => {
@@ -453,7 +477,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
                 setDeriveOpen(true);
               }}
             >
-              派生视图
+              {t('bom.deriveView')}
             </Button>
           ) : null}
           <Button
@@ -462,14 +486,14 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
               void loadReleases();
             }}
           >
-            发布记录
+            {t('bom.releaseHistory')}
           </Button>
           {canRelease && isDraft ? (
             <Popconfirm
-              title="发布后结构不可修改，确认发布？"
+              title={t('bom.releaseConfirm')}
               onConfirm={() => void handleRelease()}
             >
-              <Button type="primary">发布</Button>
+              <Button type="primary">{t('bom.release')}</Button>
             </Popconfirm>
           ) : null}
         </Space>
@@ -478,13 +502,15 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
       {bom ? (
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <Descriptions size="small" column={4} bordered>
-            <Descriptions.Item label="BOM 编号">{bom.bomNo}</Descriptions.Item>
-            <Descriptions.Item label="产品">{bom.productCode}</Descriptions.Item>
-            <Descriptions.Item label="版本">{bom.versionNo}</Descriptions.Item>
-            <Descriptions.Item label="视图">{VIEW_LABEL[bom.view] ?? bom.view}</Descriptions.Item>
-            <Descriptions.Item label="状态">
+            <Descriptions.Item label={t('bom.no')}>{bom.bomNo}</Descriptions.Item>
+            <Descriptions.Item label={t('bom.product')}>{bom.productCode}</Descriptions.Item>
+            <Descriptions.Item label={t('bom.version')}>{bom.versionNo}</Descriptions.Item>
+            <Descriptions.Item label={t('bom.view')}>{viewLabel(bom.view, t)}</Descriptions.Item>
+            <Descriptions.Item label={t('common.status')}>
               <Tag color={STATUS_CONFIG[bom.status]?.color ?? 'default'}>
-                {STATUS_CONFIG[bom.status]?.label ?? bom.status}
+                {STATUS_CONFIG[bom.status]
+                  ? t(STATUS_CONFIG[bom.status].labelKey)
+                  : bom.status}
               </Tag>
             </Descriptions.Item>
           </Descriptions>
@@ -505,7 +531,9 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
 
       <Modal
         open={lineModalOpen}
-        title={editingLine ? '编辑 BOM 行' : `添加子件 - ${parentPartNo}`}
+        title={
+          editingLine ? t('bom.editLine') : t('bom.addChildOf', { part: parentPartNo })
+        }
         onOk={submitLine}
         onCancel={() => setLineModalOpen(false)}
         destroyOnClose
@@ -513,40 +541,44 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
         <Form form={lineForm} layout="vertical">
           <Form.Item
             name="childPartId"
-            label="子件"
-            rules={[{ required: true, message: '请选择子件' }]}
+            label={t('bom.child')}
+            rules={[{ required: true, message: t('bom.childRequired') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
               disabled={Boolean(editingLine)}
-              placeholder="请选择启用的零件"
+              placeholder={t('bom.childPlaceholder')}
               options={childOptions}
             />
           </Form.Item>
           <Space size="middle" style={{ width: '100%' }}>
-            <Form.Item name="qty" label="用量" rules={[{ required: true, message: '请输入用量' }]}>
+            <Form.Item
+              name="qty"
+              label={t('bom.qty')}
+              rules={[{ required: true, message: t('bom.qtyRequired') }]}
+            >
               <InputNumber min={0.000001} step={1} style={{ width: 160 }} />
             </Form.Item>
-            <Form.Item name="uom" label="单位">
+            <Form.Item name="uom" label={t('bom.uom')}>
               <Input placeholder="PCS" style={{ width: 120 }} />
             </Form.Item>
-            <Form.Item name="lossRate" label="损耗率（%）">
+            <Form.Item name="lossRate" label={t('bom.lossRatePercent')}>
               <InputNumber min={0} max={100} step={0.1} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item name="lineNo" label="行号">
-              <InputNumber min={1} style={{ width: 100 }} placeholder="自动" />
+            <Form.Item name="lineNo" label={t('bom.lineNo')}>
+              <InputNumber min={1} style={{ width: 100 }} placeholder={t('bom.auto')} />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} placeholder="选填" />
+          <Form.Item name="remark" label={t('bom.remark')}>
+            <Input.TextArea rows={2} placeholder={t('bom.optional')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
         open={deriveOpen}
-        title="派生 BOM 视图"
+        title={t('bom.deriveTitle')}
         onOk={() => void handleDerive()}
         confirmLoading={deriving}
         onCancel={() => setDeriveOpen(false)}
@@ -555,28 +587,28 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
         <Form form={deriveForm} layout="vertical" initialValues={{ view: 'PBOM' }}>
           <Form.Item
             name="view"
-            label="目标视图"
-            rules={[{ required: true, message: '请选择目标视图' }]}
+            label={t('bom.targetView')}
+            rules={[{ required: true, message: t('bom.targetViewRequired') }]}
           >
             <Select
               options={[
-                { value: 'PBOM', label: '工艺 BOM（PBOM）' },
-                { value: 'MBOM', label: '制造 BOM（MBOM）' },
+                { value: 'PBOM', label: t('bom.viewPbomFull') },
+                { value: 'MBOM', label: t('bom.viewMbomFull') },
               ]}
             />
           </Form.Item>
-          <Form.Item name="bomNo" label="BOM 编号">
-            <Input placeholder="留空按源编号 + 视图生成" />
+          <Form.Item name="bomNo" label={t('bom.no')}>
+            <Input placeholder={t('bom.deriveNoPlaceholder')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} placeholder="选填" />
+          <Form.Item name="remark" label={t('bom.remark')}>
+            <Input.TextArea rows={2} placeholder={t('bom.optional')} />
           </Form.Item>
         </Form>
       </Modal>
 
       <Modal
         open={diffOpen}
-        title="BOM 对比"
+        title={t('bom.diffTitle')}
         width={900}
         footer={null}
         onCancel={() => setDiffOpen(false)}
@@ -586,33 +618,37 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
           <Space wrap>
             <Select
               style={{ minWidth: 340 }}
-              placeholder="选择同产品的对比目标"
+              placeholder={t('bom.diffTargetPlaceholder')}
               value={targetBomId || undefined}
               onChange={setTargetBomId}
               options={diffOptions.map((item) => ({
                 value: item.id,
-                label: `${item.bomNo} · ${VIEW_LABEL[item.view]} · ${item.versionNo} · ${
-                  STATUS_CONFIG[item.status]?.label ?? item.status
+                label: `${item.bomNo} · ${viewLabel(item.view, t)} · ${item.versionNo} · ${
+                  STATUS_CONFIG[item.status]
+                    ? t(STATUS_CONFIG[item.status].labelKey)
+                    : item.status
                 }`,
               }))}
             />
             <Button type="primary" loading={diffLoading} onClick={() => void handleDiff()}>
-              开始对比
+              {t('bom.startDiff')}
             </Button>
           </Space>
           {diffResult ? (
             <>
               <Descriptions size="small" column={4} bordered>
-                <Descriptions.Item label="基线">
+                <Descriptions.Item label={t('bom.baseline')}>
                   {`${diffResult.baseBomNo} · ${diffResult.baseVersionNo}`}
                 </Descriptions.Item>
-                <Descriptions.Item label="目标">
+                <Descriptions.Item label={t('bom.target')}>
                   {`${diffResult.targetBomNo} · ${diffResult.targetVersionNo}`}
                 </Descriptions.Item>
-                <Descriptions.Item label="新增 / 删除">
+                <Descriptions.Item label={t('bom.addedRemoved')}>
                   {`${diffResult.added} / ${diffResult.removed}`}
                 </Descriptions.Item>
-                <Descriptions.Item label="变更">{diffResult.changed}</Descriptions.Item>
+                <Descriptions.Item label={t('bom.changed')}>
+                  {diffResult.changed}
+                </Descriptions.Item>
               </Descriptions>
               <Table<BomDiffLine>
                 size="small"
@@ -621,20 +657,24 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
                 pagination={false}
                 scroll={{ y: 320 }}
                 columns={[
-                  { title: '路径', dataIndex: 'path', width: 80 },
+                  { title: t('bom.path'), dataIndex: 'path', width: 80 },
                   {
-                    title: '变更',
+                    title: t('bom.change'),
                     dataIndex: 'changeType',
                     width: 100,
                     render: (value: string) => {
-                      const config = CHANGE_CONFIG[value] ?? { label: value, color: 'default' };
-                      return <Tag color={config.color}>{config.label}</Tag>;
+                      const config = CHANGE_CONFIG[value];
+                      return (
+                        <Tag color={config?.color ?? 'default'}>
+                          {config ? t(config.labelKey) : value}
+                        </Tag>
+                      );
                     },
                   },
-                  { title: '零件', dataIndex: 'partNo', width: 160 },
-                  { title: '字段', dataIndex: 'field', width: 100 },
-                  { title: '基线值', dataIndex: 'baseValue', width: 120 },
-                  { title: '目标值', dataIndex: 'targetValue', width: 120 },
+                  { title: t('bom.part'), dataIndex: 'partNo', width: 160 },
+                  { title: t('bom.field'), dataIndex: 'field', width: 100 },
+                  { title: t('bom.baseValue'), dataIndex: 'baseValue', width: 120 },
+                  { title: t('bom.targetValue'), dataIndex: 'targetValue', width: 120 },
                 ]}
               />
             </>
@@ -644,7 +684,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
 
       <Drawer
         open={releasesOpen}
-        title="发布记录"
+        title={t('bom.releaseHistory')}
         width={720}
         onClose={() => setReleasesOpen(false)}
       >
@@ -655,12 +695,17 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
           dataSource={releases}
           pagination={false}
           columns={[
-            { title: '版本', dataIndex: 'versionNo', width: 90 },
-            { title: '视图', dataIndex: 'view', width: 90 },
-            { title: '行数', dataIndex: 'lineCount', width: 80 },
-            { title: '校验和', dataIndex: 'checksum', ellipsis: true },
-            { title: '发布人', dataIndex: 'releasedBy', width: 100 },
-            { title: '发布时间', dataIndex: 'releasedAt', width: 180 },
+            { title: t('bom.version'), dataIndex: 'versionNo', width: 90 },
+            {
+              title: t('bom.view'),
+              dataIndex: 'view',
+              width: 90,
+              render: (value: BomView) => viewLabel(value, t),
+            },
+            { title: t('bom.lineCount'), dataIndex: 'lineCount', width: 80 },
+            { title: t('bom.checksum'), dataIndex: 'checksum', ellipsis: true },
+            { title: t('bom.releasedBy'), dataIndex: 'releasedBy', width: 100 },
+            { title: t('bom.releasedAt'), dataIndex: 'releasedAt', width: 180 },
           ]}
         />
       </Drawer>

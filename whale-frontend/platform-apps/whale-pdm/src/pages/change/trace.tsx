@@ -19,6 +19,8 @@ import {
   type ChgTrace,
   type ChgTraceObjectType,
 } from '../../api/changeTrace';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 对象类型选项 */
 const OBJECT_TYPES: ChgTraceObjectType[] = ['PART', 'BOM', 'DOCUMENT'];
@@ -27,6 +29,7 @@ const OBJECT_TYPES: ChgTraceObjectType[] = ['PART', 'BOM', 'DOCUMENT'];
  * 变更追溯页
  */
 export default function ChangeTracePage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<ChgTrace[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -52,7 +55,7 @@ export default function ChangeTracePage() {
       setRows(result.records ?? []);
       setTotal(Number(result.total ?? 0));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '追溯加载失败');
+      message.error(error instanceof Error ? error.message : tt('trace.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -65,7 +68,7 @@ export default function ChangeTracePage() {
   /** 查询对象时间线 */
   const loadTimeline = async () => {
     if (!objectType || !objectId) {
-      message.warning('请选择对象类型并填写对象ID');
+      message.warning(t('trace.selectObject'));
       return;
     }
     setTimelineLoading(true);
@@ -73,7 +76,7 @@ export default function ChangeTracePage() {
       setTimeline(await getChgTraceTimeline(objectType, objectId));
     } catch (error) {
       setTimeline([]);
-      message.error(error instanceof Error ? error.message : '时间线加载失败');
+      message.error(error instanceof Error ? error.message : t('trace.timelineLoadFailed'));
     } finally {
       setTimelineLoading(false);
     }
@@ -81,39 +84,39 @@ export default function ChangeTracePage() {
 
   const columns: ColumnsType<ChgTrace> = [
     {
-      title: '时间',
+      title: t('trace.time'),
       dataIndex: 'traceTime',
       width: 180,
       render: (value: string) => value?.replace('T', ' '),
     },
     {
-      title: '业务',
+      title: t('trace.biz'),
       dataIndex: 'bizType',
       width: 80,
       render: (value: string) => <Tag>{value}</Tag>,
     },
-    { title: '业务编号', dataIndex: 'bizNo', width: 180 },
-    { title: '对象', dataIndex: 'objectType', width: 100 },
-    { title: '对象编码', dataIndex: 'objectCode', width: 160 },
-    { title: '动作', dataIndex: 'action', width: 140 },
+    { title: t('trace.bizNo'), dataIndex: 'bizNo', width: 180 },
+    { title: t('trace.object'), dataIndex: 'objectType', width: 100 },
+    { title: t('trace.objectCode'), dataIndex: 'objectCode', width: 160 },
+    { title: t('trace.action'), dataIndex: 'action', width: 140 },
     {
-      title: '版本变化',
+      title: t('trace.versionChange'),
       width: 180,
       render: (_, row) =>
         row.fromVersion || row.toVersion
           ? `${row.fromVersion ?? '-'} → ${row.toVersion ?? '-'}`
           : '-',
     },
-    { title: '说明', dataIndex: 'content' },
+    { title: t('trace.content'), dataIndex: 'content' },
   ];
 
   return (
     <div style={{ padding: 16 }}>
-      <Card title="追溯查询" style={{ marginBottom: 16 }}>
+      <Card title={t('trace.queryTitle')} style={{ marginBottom: 16 }}>
         <Space wrap>
           <Select
             allowClear
-            placeholder="业务类型"
+            placeholder={t('trace.bizType')}
             style={{ width: 120 }}
             value={bizType}
             onChange={setBizType}
@@ -121,20 +124,20 @@ export default function ChangeTracePage() {
           />
           <Select
             allowClear
-            placeholder="对象类型"
+            placeholder={t('trace.objectType')}
             style={{ width: 140 }}
             value={objectType}
             onChange={setObjectType}
             options={OBJECT_TYPES.map((value) => ({ value, label: value }))}
           />
           <InputNumber
-            placeholder="对象ID"
+            placeholder={t('trace.objectId')}
             value={objectId ?? undefined}
             onChange={(value) => setObjectId(value ?? null)}
             style={{ width: 160 }}
           />
           <Button type="primary" onClick={() => void load()}>
-            查询
+            {t('common.search')}
           </Button>
         </Space>
         <Table
@@ -157,29 +160,29 @@ export default function ChangeTracePage() {
       </Card>
 
       <Card
-        title="对象时间线"
+        title={t('trace.timelineTitle')}
         extra={
           <Space>
             <Select
-              placeholder="对象类型"
+              placeholder={t('trace.objectType')}
               style={{ width: 140 }}
               value={objectType}
               onChange={setObjectType}
               options={OBJECT_TYPES.map((value) => ({ value, label: value }))}
             />
             <InputNumber
-              placeholder="对象ID"
+              placeholder={t('trace.objectId')}
               value={objectId ?? undefined}
               onChange={(value) => setObjectId(value ?? null)}
             />
             <Button type="primary" loading={timelineLoading} onClick={() => void loadTimeline()}>
-              查看
+              {t('trace.view')}
             </Button>
           </Space>
         }
       >
         {timeline.length === 0 ? (
-          <Empty description="暂无追溯记录" />
+          <Empty description={t('trace.empty')} />
         ) : (
           <Timeline
             items={timeline.map((item) => ({

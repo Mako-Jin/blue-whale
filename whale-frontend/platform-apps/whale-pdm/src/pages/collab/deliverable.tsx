@@ -26,33 +26,31 @@ import {
   type DeliverableType,
 } from '../../api/collab';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
-/** 对象类型文案 */
-const OBJECT_META: Record<DeliverableObjectType, { text: string; color: string }> = {
-  DOCUMENT: { text: '图文档', color: 'blue' },
-  BOM: { text: 'BOM', color: 'purple' },
-  ROUTE: { text: '工艺路线', color: 'orange' },
+/** 对象类型 → 标签颜色（文案另走 OBJECT_LABEL_KEYS，BOM 不翻） */
+const OBJECT_COLORS: Record<DeliverableObjectType, string> = {
+  DOCUMENT: 'blue',
+  BOM: 'purple',
+  ROUTE: 'orange',
 };
 
-/** 交付物类型文案 */
-const TYPE_META: Record<DeliverableType, string> = {
-  DESIGN: '设计资料',
-  DRAWING: '图纸',
-  REPORT: '报告',
-  OTHER: '其他',
+/** 对象类型 → 词条键：BOM 是通用缩写，不进词条表 */
+const OBJECT_LABEL_KEYS: Record<DeliverableObjectType, MessageKey | null> = {
+  DOCUMENT: 'dlv.objDocument',
+  BOM: null,
+  ROUTE: 'dlv.objRoute',
 };
 
-/** 对象类型下拉选项 */
-const OBJECT_OPTIONS = (Object.keys(OBJECT_META) as DeliverableObjectType[]).map((key) => ({
-  value: key,
-  label: OBJECT_META[key].text,
-}));
-
-/** 交付物类型下拉选项 */
-const TYPE_OPTIONS = (Object.keys(TYPE_META) as DeliverableType[]).map((key) => ({
-  value: key,
-  label: TYPE_META[key],
-}));
+/** 交付物类型 → 词条键 */
+const TYPE_LABEL_KEYS: Record<DeliverableType, MessageKey> = {
+  DESIGN: 'dlv.typeDesign',
+  DRAWING: 'dlv.typeDrawing',
+  REPORT: 'dlv.typeReport',
+  OTHER: 'dlv.typeOther',
+};
 
 interface Filters {
   projectId?: number;
@@ -61,6 +59,15 @@ interface Filters {
 }
 
 export default function DeliverableCenter() {
+  const { t } = useI18n();
+  const objectOptions = (Object.keys(OBJECT_LABEL_KEYS) as DeliverableObjectType[]).map((key) => {
+    const labelKey = OBJECT_LABEL_KEYS[key];
+    return { value: key, label: labelKey ? t(labelKey) : key };
+  });
+  const typeOptions = (Object.keys(TYPE_LABEL_KEYS) as DeliverableType[]).map((key) => ({
+    value: key,
+    label: t(TYPE_LABEL_KEYS[key]),
+  }));
   const [filters, setFilters] = useState<Filters>({});
   const [rows, setRows] = useState<Deliverable[]>([]);
   const [total, setTotal] = useState(0);
@@ -80,7 +87,7 @@ export default function DeliverableCenter() {
       setRows(result.records);
       setTotal(Number(result.total));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '交付物加载失败');
+      message.error(error instanceof Error ? error.message : tt('dlv.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -94,63 +101,83 @@ export default function DeliverableCenter() {
     const values = await form.validateFields();
     try {
       await archiveDeliverable({ ...values, deliverableType: values.deliverableType ?? 'OTHER' });
-      message.success('已归档');
+      message.success(t('dlv.archived'));
       setCreateOpen(false);
       form.resetFields();
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '归档失败');
+      message.error(error instanceof Error ? error.message : t('dlv.archiveFailed'));
     }
   };
 
   const onDelete = async (id: number) => {
     try {
       await deleteDeliverable(id);
-      message.success('已取消归档');
+      message.success(t('dlv.unarchived'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : t('dlv.actionFailed'));
     }
   };
 
   const columns: TableProps<Deliverable>['columns'] = [
     {
-      title: '项目',
+      title: t('dlv.project'),
       dataIndex: 'projectName',
       width: 160,
       render: (v: string, row) => v || `#${row.projectId}`,
     },
-    { title: '任务', dataIndex: 'workItemName', width: 140, render: (v: string) => v || '-' },
     {
-      title: '对象',
+      title: t('dlv.workItem'),
+      dataIndex: 'workItemName',
+      width: 140,
+      render: (v: string) => v || '-',
+    },
+    {
+      title: t('dlv.object'),
       dataIndex: 'objectNo',
       render: (v: string, row) => (
         <Space direction="vertical" size={0}>
           <Space size={4}>
-            <Tag color={OBJECT_META[row.objectType].color}>{OBJECT_META[row.objectType].text}</Tag>
+            <Tag color={OBJECT_COLORS[row.objectType]}>
+              {OBJECT_LABEL_KEYS[row.objectType]
+                ? t(OBJECT_LABEL_KEYS[row.objectType] as MessageKey)
+                : row.objectType}
+            </Tag>
             <span>{v || `#${row.objectId}`}</span>
           </Space>
           <Typography.Text type="secondary">{row.objectTitle}</Typography.Text>
         </Space>
       ),
     },
-    { title: '版本', dataIndex: 'objectVersionNo', width: 100 },
+    { title: t('dlv.objectVersionNo'), dataIndex: 'objectVersionNo', width: 100 },
     {
-      title: '类型',
+      title: t('dlv.type'),
       dataIndex: 'deliverableType',
       width: 110,
-      render: (v: DeliverableType) => TYPE_META[v] ?? v,
+      render: (v: DeliverableType) => {
+        const key = TYPE_LABEL_KEYS[v];
+        return key ? t(key) : v;
+      },
     },
-    { title: '归档时间', dataIndex: 'archivedAt', width: 170, render: (v: string) => v || '-' },
-    { title: '备注', dataIndex: 'remark', ellipsis: true },
     {
-      title: '操作',
+      title: t('dlv.archivedAt'),
+      dataIndex: 'archivedAt',
+      width: 170,
+      render: (v: string) => v || '-',
+    },
+    { title: t('common.remark'), dataIndex: 'remark', ellipsis: true },
+    {
+      title: t('common.actions'),
       width: 100,
       render: (_, row) =>
         canDelete ? (
-          <Popconfirm title="取消该交付物归档？" onConfirm={() => void onDelete(row.id)}>
+          <Popconfirm
+            title={t('dlv.unarchiveConfirm')}
+            onConfirm={() => void onDelete(row.id)}
+          >
             <Button type="link" danger size="small">
-              取消归档
+              {t('dlv.unarchive')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -159,30 +186,30 @@ export default function DeliverableCenter() {
 
   return (
     <Card
-      title="项目交付物"
+      title={t('dlv.title')}
       extra={
         canAdd ? (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            归档交付物
+            {t('dlv.archive')}
           </Button>
         ) : null
       }
     >
       <Space wrap style={{ marginBottom: 16 }}>
         <InputNumber
-          placeholder="项目 ID"
+          placeholder={t('dlv.projectId')}
           min={1}
           onChange={(value) => setFilters((prev) => ({ ...prev, projectId: value ?? undefined }))}
         />
         <Select
           allowClear
-          placeholder="对象类型"
+          placeholder={t('dlv.objectType')}
           style={{ width: 140 }}
-          options={OBJECT_OPTIONS}
+          options={objectOptions}
           onChange={(value) => setFilters((prev) => ({ ...prev, objectType: value }))}
         />
         <Input.Search
-          placeholder="对象编号 / 名称 / 项目"
+          placeholder={t('dlv.searchPlaceholder')}
           allowClear
           style={{ width: 240 }}
           onSearch={(value) => {
@@ -209,7 +236,7 @@ export default function DeliverableCenter() {
       />
 
       <Modal
-        title="归档项目交付物"
+        title={t('dlv.archiveTitle')}
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => void onCreate()}
@@ -222,38 +249,38 @@ export default function DeliverableCenter() {
         >
           <Form.Item
             name="projectId"
-            label="项目 ID"
-            rules={[{ required: true, message: '请输入项目 ID' }]}
+            label={t('dlv.projectId')}
+            rules={[{ required: true, message: t('dlv.projectIdRequired') }]}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="projectName" label="项目名称">
-            <Input placeholder="项目名称快照" />
+          <Form.Item name="projectName" label={t('dlv.projectName')}>
+            <Input placeholder={t('dlv.projectNamePlaceholder')} />
           </Form.Item>
-          <Form.Item name="workItemId" label="任务 ID">
+          <Form.Item name="workItemId" label={t('dlv.workItemId')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="objectType" label="对象类型" rules={[{ required: true }]}>
-            <Select options={OBJECT_OPTIONS} />
+          <Form.Item name="objectType" label={t('dlv.objectType')} rules={[{ required: true }]}>
+            <Select options={objectOptions} />
           </Form.Item>
           <Form.Item
             name="objectId"
-            label="对象 ID"
-            rules={[{ required: true, message: '请输入对象 ID' }]}
+            label={t('dlv.objectId')}
+            rules={[{ required: true, message: t('dlv.objectIdRequired') }]}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="objectVersionNo"
-            label="对象版本号"
-            rules={[{ required: true, message: '只能归档已发布版本' }]}
+            label={t('dlv.objectVersionNo')}
+            rules={[{ required: true, message: t('dlv.versionRequired') }]}
           >
-            <Input placeholder="如 V1.0" />
+            <Input placeholder={t('dlv.versionPlaceholder')} />
           </Form.Item>
-          <Form.Item name="deliverableType" label="交付物类型">
-            <Select options={TYPE_OPTIONS} />
+          <Form.Item name="deliverableType" label={t('dlv.deliverableType')}>
+            <Select options={typeOptions} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} />
           </Form.Item>
         </Form>

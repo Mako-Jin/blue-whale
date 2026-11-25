@@ -9,21 +9,23 @@ import {
   type PdmPart,
   type SourceType,
 } from '../../api/part';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 
-/** 零件类型选项 */
-const PART_TYPE_OPTIONS: { value: PartType; label: string }[] = [
-  { value: 'PRODUCT', label: '成品' },
-  { value: 'ASSEMBLY', label: '部件' },
-  { value: 'PART', label: '零件' },
-  { value: 'RAW_MATERIAL', label: '原材料' },
-];
+/** 零件类型 → 词条键（模块级只存键，渲染期现翻） */
+const PART_TYPE_LABEL_KEYS: Record<PartType, MessageKey> = {
+  PRODUCT: 'part.typeProduct',
+  ASSEMBLY: 'part.typeAssembly',
+  PART: 'part.typePart',
+  RAW_MATERIAL: 'part.typeRawMaterial',
+};
 
-/** 来源类型选项 */
-const SOURCE_TYPE_OPTIONS: { value: SourceType; label: string }[] = [
-  { value: 'STANDARD', label: '标准件' },
-  { value: 'COMMON', label: '通用件' },
-  { value: 'UNIQUE', label: '唯一件' },
-];
+/** 来源类型 → 词条键 */
+const SOURCE_TYPE_LABEL_KEYS: Record<SourceType, MessageKey> = {
+  STANDARD: 'part.sourceStandard',
+  COMMON: 'part.sourceCommon',
+  UNIQUE: 'part.sourceUnique',
+};
 
 /** 表单值 */
 interface PartFormValues {
@@ -60,12 +62,25 @@ interface PartFormProps {
  */
 function flattenCategories(nodes: PartCategory[], depth = 0): { value: string; label: string }[] {
   return nodes.flatMap((node) => [
-    { value: node.code, label: `${'　'.repeat(depth)}${node.name}（${node.code}）` },
+    { value: node.code, label: `${'  '.repeat(depth)}${node.name} (${node.code})` },
     ...flattenCategories(node.children ?? [], depth + 1),
   ]);
 }
 
 export default function PartForm({ open, initial, onCancel, onSaved }: PartFormProps) {
+  const { t } = useI18n();
+  const partTypeOptions = (Object.keys(PART_TYPE_LABEL_KEYS) as PartType[]).map((value) => ({
+    value,
+    label: t(PART_TYPE_LABEL_KEYS[value]),
+  }));
+  const sourceTypeOptions = (Object.keys(SOURCE_TYPE_LABEL_KEYS) as SourceType[]).map((value) => ({
+    value,
+    label: t(SOURCE_TYPE_LABEL_KEYS[value]),
+  }));
+  const statusOptions = (['ENABLED', 'DISABLED'] as const).map((value) => ({
+    value,
+    label: t(value === 'ENABLED' ? 'part.statusEnabled' : 'part.statusDisabled'),
+  }));
   const [form] = Form.useForm<PartFormValues>();
   const [categories, setCategories] = useState<{ value: string; label: string }[]>([]);
 
@@ -84,7 +99,7 @@ export default function PartForm({ open, initial, onCancel, onSaved }: PartFormP
   const handleOk = async () => {
     const values = await form.validateFields();
     await savePart(values, initial?.id);
-    message.success('保存成功');
+    message.success(t('part.saved'));
     form.resetFields();
     onSaved();
   };
@@ -92,7 +107,7 @@ export default function PartForm({ open, initial, onCancel, onSaved }: PartFormP
   return (
     <Modal
       open={open}
-      title={initial ? '编辑零件' : '新增零件'}
+      title={initial ? t('part.editPart') : t('part.addPart')}
       width={720}
       onOk={handleOk}
       onCancel={onCancel}
@@ -107,69 +122,69 @@ export default function PartForm({ open, initial, onCancel, onSaved }: PartFormP
           <Col span={12}>
             <Form.Item
               name="code"
-              label="零件编码"
-              rules={[{ required: true, message: '请输入零件编码' }]}
+              label={t('part.code')}
+              rules={[{ required: true, message: t('part.codeRequired') }]}
             >
-              <Input placeholder="如 P-1001" disabled={Boolean(initial)} />
+              <Input placeholder={t('part.codePlaceholder')} disabled={Boolean(initial)} />
             </Form.Item>
           </Col>
           <Col span={12}>
             <Form.Item
               name="name"
-              label="零件名称"
-              rules={[{ required: true, message: '请输入零件名称' }]}
+              label={t('part.name')}
+              rules={[{ required: true, message: t('part.nameRequired') }]}
             >
-              <Input placeholder="请输入零件名称" />
+              <Input placeholder={t('part.namePlaceholder')} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="partType" label="零件类型">
-              <Select options={PART_TYPE_OPTIONS} />
+            <Form.Item name="partType" label={t('part.type')}>
+              <Select options={partTypeOptions} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="sourceType" label="来源类型">
-              <Select options={SOURCE_TYPE_OPTIONS} />
+            <Form.Item name="sourceType" label={t('part.sourceType')}>
+              <Select options={sourceTypeOptions} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="status" label="状态">
-              <Select
-                options={[
-                  { value: 'ENABLED', label: '启用' },
-                  { value: 'DISABLED', label: '停用' },
-                ]}
-              />
+            <Form.Item name="status" label={t('part.status')}>
+              <Select options={statusOptions} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="material" label="材质">
-              <Input placeholder="如 45#" />
+            <Form.Item name="material" label={t('part.material')}>
+              <Input placeholder={t('part.materialPlaceholder')} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="spec" label="规格">
-              <Input placeholder="如 Φ20×100" />
+            <Form.Item name="spec" label={t('part.spec')}>
+              <Input placeholder={t('part.specPlaceholder')} />
             </Form.Item>
           </Col>
           <Col span={8}>
-            <Form.Item name="uom" label="计量单位">
+            <Form.Item name="uom" label={t('part.uomLabel')}>
               <Input placeholder="PCS" />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="categoryCode" label="物料分类">
-              <Select allowClear showSearch options={categories} placeholder="请选择分类" />
+            <Form.Item name="categoryCode" label={t('part.category')}>
+              <Select
+                allowClear
+                showSearch
+                options={categories}
+                placeholder={t('part.categoryPlaceholder')}
+              />
             </Form.Item>
           </Col>
           <Col span={12}>
-            <Form.Item name="erpItemCode" label="ERP 物料编码">
-              <Input placeholder="选填，用于 ERP 物料映射" />
+            <Form.Item name="erpItemCode" label={t('part.erpItemCode')}>
+              <Input placeholder={t('part.erpItemCodePlaceholder')} />
             </Form.Item>
           </Col>
           <Col span={24}>
-            <Form.Item name="remark" label="备注">
-              <Input.TextArea rows={2} placeholder="选填" />
+            <Form.Item name="remark" label={t('common.remark')}>
+              <Input.TextArea rows={2} placeholder={t('part.optional')} />
             </Form.Item>
           </Col>
         </Row>

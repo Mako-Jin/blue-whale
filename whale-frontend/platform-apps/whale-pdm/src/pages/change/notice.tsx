@@ -35,14 +35,17 @@ import {
 } from '../../api/changeNotice';
 import { pageChgOrders, type ChgOrder } from '../../api/changeOrder';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
-/** 状态标签 */
-const STATUS_META: Record<ChgNoticeStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  NOTIFIED: { text: '已通知', color: 'blue' },
-  EFFECTIVE: { text: '已生效', color: 'green' },
-  CLOSED: { text: '已关闭', color: 'gray' },
-  CANCELLED: { text: '已取消', color: 'red' },
+/** 状态标签：颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_META: Record<ChgNoticeStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'ecn.statusDraft', color: 'default' },
+  NOTIFIED: { labelKey: 'ecn.statusNotified', color: 'blue' },
+  EFFECTIVE: { labelKey: 'ecn.statusEffective', color: 'green' },
+  CLOSED: { labelKey: 'ecn.statusClosed', color: 'gray' },
+  CANCELLED: { labelKey: 'ecn.statusCancelled', color: 'red' },
 };
 
 /** 表单值 */
@@ -75,6 +78,11 @@ function toInput(values: NoticeFormValues): ChgNoticeInput {
  * 变更通知页
  */
 export default function ChangeNoticePage() {
+  const { t } = useI18n();
+  const statusOptions = (Object.keys(STATUS_META) as ChgNoticeStatus[]).map((value) => ({
+    value,
+    label: t(STATUS_META[value].labelKey),
+  }));
   const [rows, setRows] = useState<ChgNotice[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -98,7 +106,7 @@ export default function ChangeNoticePage() {
       setRows(result.records ?? []);
       setTotal(Number(result.total ?? 0));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '变更通知加载失败');
+      message.error(error instanceof Error ? error.message : tt('ecn.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -149,10 +157,10 @@ export default function ChangeNoticePage() {
     try {
       if (editing) {
         await updateChgNotice(editing.id, toInput(values));
-        message.success('变更通知已更新');
+        message.success(t('ecn.updated'));
       } else {
         await createChgNotice(toInput(values));
-        message.success('变更通知已创建');
+        message.success(t('ecn.created'));
       }
       setFormOpen(false);
       await load();
@@ -172,7 +180,7 @@ export default function ChangeNoticePage() {
       message.success(text);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : t('ecn.actionFailed'));
     }
   };
 
@@ -184,105 +192,106 @@ export default function ChangeNoticePage() {
       setLogs(result.records ?? []);
     } catch (error) {
       setLogs([]);
-      message.error(error instanceof Error ? error.message : '日志加载失败');
+      message.error(error instanceof Error ? error.message : t('ecn.logLoadFailed'));
     }
   };
 
   const columns: ColumnsType<ChgNotice> = [
-    { title: '通知编号', dataIndex: 'noticeNo', width: 200 },
+    { title: t('ecn.noticeNo'), dataIndex: 'noticeNo', width: 200 },
     {
-      title: '来源变更单',
+      title: t('ecn.sourceOrder'),
       dataIndex: 'ecoNo',
       width: 180,
       render: (value: string) => value || '-',
     },
-    { title: '标题', dataIndex: 'title' },
+    { title: t('common.title'), dataIndex: 'title' },
     {
-      title: '生效日期',
+      title: t('ecn.effectiveFrom'),
       dataIndex: 'effectiveFrom',
       width: 180,
       render: (value: string) => value?.replace('T', ' ') ?? '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
-      render: (value: ChgNoticeStatus) => (
-        <Tag color={STATUS_META[value]?.color}>{STATUS_META[value]?.text ?? value}</Tag>
-      ),
+      render: (value: ChgNoticeStatus) => {
+        const meta = STATUS_META[value];
+        return <Tag color={meta?.color}>{meta ? t(meta.labelKey) : value}</Tag>;
+      },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       width: 320,
       render: (_, row) => (
         <Space size="small" wrap>
           {row.status === 'DRAFT' && hasPermission('sys:pdm:change:notice:edit') && (
             <Button size="small" onClick={() => openForm(row)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {row.status === 'DRAFT' && hasPermission('sys:pdm:change:notice:notify') && (
             <Button
               size="small"
               type="primary"
-              onClick={() => void runAction(notifyChgNotice, '已发送通知', row.id)}
+              onClick={() => void runAction(notifyChgNotice, t('ecn.notified'), row.id)}
             >
-              通知
+              {t('ecn.notify')}
             </Button>
           )}
           {row.status === 'NOTIFIED' && hasPermission('sys:pdm:change:notice:notify') && (
             <Button
               size="small"
-              onClick={() => void runAction(retryChgNotice, '已重试投递', row.id)}
+              onClick={() => void runAction(retryChgNotice, t('ecn.retried'), row.id)}
             >
-              重试
+              {t('ecn.retry')}
             </Button>
           )}
           {row.status === 'NOTIFIED' && hasPermission('sys:pdm:change:notice:effective') && (
             <Popconfirm
-              title="确认生效？生效后旧版本将置为作废"
-              onConfirm={() => void runAction(effectiveChgNotice, '已生效', row.id)}
+              title={t('ecn.confirmEffective')}
+              onConfirm={() => void runAction(effectiveChgNotice, t('ecn.effectiveDone'), row.id)}
             >
               <Button size="small" danger>
-                生效
+                {t('ecn.effective')}
               </Button>
             </Popconfirm>
           )}
           {row.status === 'EFFECTIVE' && hasPermission('sys:pdm:change:notice:edit') && (
-            <Button size="small" onClick={() => void runAction(closeChgNotice, '已关闭', row.id)}>
-              关闭
+            <Button size="small" onClick={() => void runAction(closeChgNotice, t('ecn.closedDone'), row.id)}>
+              {t('common.close')}
             </Button>
           )}
           {hasPermission('sys:pdm:change:notice:log') && (
             <Button size="small" type="link" onClick={() => void openLogs(row)}>
-              日志
+              {t('ecn.log')}
             </Button>
           )}
           {row.status === 'DRAFT' && hasPermission('sys:pdm:change:notice:edit') && (
             <Popconfirm
-              title="确认取消该通知？"
-              onConfirm={() => void runAction(cancelChgNotice, '已取消', row.id)}
+              title={t('ecn.confirmCancel')}
+              onConfirm={() => void runAction(cancelChgNotice, t('ecn.cancelled'), row.id)}
             >
               <Button size="small" type="link" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           )}
           {row.status === 'DRAFT' && hasPermission('sys:pdm:change:notice:edit') && (
             <Popconfirm
-              title="确认删除草稿？"
+              title={t('ecn.confirmDelete')}
               onConfirm={async () => {
                 try {
                   await deleteChgNotice(row.id);
-                  message.success('已删除');
+                  message.success(t('ecn.deleted'));
                   await load();
                 } catch (error) {
-                  message.error(error instanceof Error ? error.message : '删除失败');
+                  message.error(error instanceof Error ? error.message : t('ecn.deleteFailed'));
                 }
               }}
             >
               <Button size="small" type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -297,34 +306,31 @@ export default function ChangeNoticePage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="变更通知生效后会把同一文档/BOM 的更低版本置为作废；通知失败不回滚生效，可在投递日志中重试。"
+        message={t('ecn.alert')}
       />
       <Card>
         <Space style={{ marginBottom: 16 }} wrap>
           <Input
             allowClear
-            placeholder="通知编号"
+            placeholder={t('ecn.noticeNo')}
             value={noticeNo}
             onChange={(event) => setNoticeNo(event.target.value)}
             style={{ width: 220 }}
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.status')}
             style={{ width: 140 }}
             value={status}
             onChange={(value) => setStatus(value)}
-            options={Object.entries(STATUS_META).map(([value, meta]) => ({
-              value,
-              label: meta.text,
-            }))}
+            options={statusOptions}
           />
           <Button type="primary" onClick={() => void load()}>
-            查询
+            {t('common.search')}
           </Button>
           {hasPermission('sys:pdm:change:notice:add') && (
             <Button type="primary" onClick={() => openForm()}>
-              新建通知
+              {t('ecn.create')}
             </Button>
           )}
         </Space>
@@ -347,7 +353,7 @@ export default function ChangeNoticePage() {
       </Card>
 
       <Modal
-        title={editing ? '编辑变更通知' : '新建变更通知'}
+        title={editing ? t('ecn.editTitle') : t('ecn.createTitle')}
         open={formOpen}
         confirmLoading={submitting}
         onOk={() => void submitForm()}
@@ -357,13 +363,13 @@ export default function ChangeNoticePage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="ecoId"
-            label="来源变更单"
-            rules={[{ required: true, message: '请选择变更单' }]}
+            label={t('ecn.sourceOrder')}
+            rules={[{ required: true, message: t('ecn.sourceOrderRequired') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="仅已审批通过的变更单"
+              placeholder={t('ecn.sourceOrderPlaceholder')}
               options={orders.map((item) => ({
                 value: Number(item.id),
                 label: `${item.ecoNo} ${item.title}`,
@@ -372,63 +378,69 @@ export default function ChangeNoticePage() {
           </Form.Item>
           <Form.Item
             name="title"
-            label="通知标题"
-            rules={[{ required: true, message: '请输入标题' }]}
+            label={t('ecn.noticeTitle')}
+            rules={[{ required: true, message: t('ecn.noticeTitleRequired') }]}
           >
             <Input maxLength={200} />
           </Form.Item>
-          <Form.Item name="content" label="通知内容">
+          <Form.Item name="content" label={t('ecn.content')}>
             <Input.TextArea rows={4} />
           </Form.Item>
-          <Form.Item name="notifyTargets" label="接收人（用户ID，回车添加）">
-            <Select mode="tags" tokenSeparators={[',', ' ']} placeholder="例如 1001" />
+          <Form.Item name="notifyTargets" label={t('ecn.targets')}>
+            <Select
+              mode="tags"
+              tokenSeparators={[',', ' ']}
+              placeholder={t('ecn.targetsPlaceholder')}
+            />
           </Form.Item>
-          <Form.Item name="notifyChannels" label="通知渠道">
+          <Form.Item name="notifyChannels" label={t('ecn.channels')}>
             <Select mode="tags" tokenSeparators={[',', ' ']} placeholder="INBOX / SMS / EMAIL" />
           </Form.Item>
           <Form.Item
             name="effectiveFrom"
-            label="生效日期（不早于审批通过日）"
-            rules={[{ required: true, message: '请选择生效日期' }]}
+            label={t('ecn.effectiveFromLabel')}
+            rules={[{ required: true, message: t('ecn.effectiveFromRequired') }]}
           >
             <Input type="datetime-local" />
           </Form.Item>
         </Form>
       </Modal>
 
-      <Drawer title="通知投递日志" open={logOpen} onClose={() => setLogOpen(false)} width={640}>
+      <Drawer title={t('ecn.logDrawer')} open={logOpen} onClose={() => setLogOpen(false)} width={640}>
         <Table
           rowKey="id"
           size="small"
           dataSource={logs}
           pagination={false}
           columns={[
-            { title: '事件', dataIndex: 'eventType', width: 160 },
+            { title: t('ecn.logEvent'), dataIndex: 'eventType', width: 160 },
             {
-              title: '结果',
+              title: t('ecn.logResult'),
               dataIndex: 'status',
               width: 90,
               render: (value: string) => (
                 <Tag color={value === 'SUCCESS' ? 'green' : 'red'}>
-                  {value === 'SUCCESS' ? '成功' : '失败'}
+                  {value === 'SUCCESS' ? t('ecn.logSuccess') : t('ecn.logFailed')}
                 </Tag>
               ),
             },
-            { title: '重试', dataIndex: 'retryCount', width: 70 },
-            { title: '失败原因', dataIndex: 'lastError' },
-            { title: '时间', dataIndex: 'createTime', width: 170 },
+            { title: t('ecn.logRetry'), dataIndex: 'retryCount', width: 70 },
+            { title: t('ecn.logLastError'), dataIndex: 'lastError' },
+            { title: t('ecn.logTime'), dataIndex: 'createTime', width: 170 },
           ]}
         />
       </Drawer>
 
       {editing && (
-        <Descriptions style={{ marginTop: 16 }} title="当前通知" column={3}>
-          <Descriptions.Item label="编号">{editing.noticeNo}</Descriptions.Item>
-          <Descriptions.Item label="状态">
-            {STATUS_META[editing.status]?.text ?? editing.status}
+        <Descriptions style={{ marginTop: 16 }} title={t('ecn.current')} column={3}>
+          <Descriptions.Item label={t('ecn.no')}>{editing.noticeNo}</Descriptions.Item>
+          <Descriptions.Item label={t('common.status')}>
+            {STATUS_META[editing.status]
+              ? t(STATUS_META[editing.status].labelKey)
+              : editing.status}
           </Descriptions.Item>
-          <Descriptions.Item label="影响对象">
-            {editing.impactObjects?.length ?? 0} 项
+          <Descriptions.Item label={t('change.impactObjects')}>
+            {t('eco.itemCount', { count: editing.impactObjects?.length ?? 0 })}
           </Descriptions.Item>
         </Descriptions>
       )}

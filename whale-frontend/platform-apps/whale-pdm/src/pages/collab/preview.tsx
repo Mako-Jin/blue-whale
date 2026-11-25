@@ -32,17 +32,21 @@ import {
   type PdmDocumentVersion,
 } from '../../api/document';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
-/** 预览状态文案与颜色 */
-const STATUS_META: Record<PreviewStatus, { text: string; color: string }> = {
-  PENDING: { text: '等待中', color: 'default' },
-  RUNNING: { text: '转换中', color: 'processing' },
-  SUCCESS: { text: '可预览', color: 'green' },
-  FAILED: { text: '失败', color: 'red' },
-  UNSUPPORTED: { text: '暂不支持', color: 'orange' },
+/** 预览状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_META: Record<PreviewStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'preview.statusPending', color: 'default' },
+  RUNNING: { labelKey: 'preview.statusRunning', color: 'processing' },
+  SUCCESS: { labelKey: 'preview.statusSuccess', color: 'green' },
+  FAILED: { labelKey: 'preview.statusFailed', color: 'red' },
+  UNSUPPORTED: { labelKey: 'preview.statusUnsupported', color: 'orange' },
 };
 
 export default function PreviewCenter() {
+  const { t } = useI18n();
   const [documents, setDocuments] = useState<PdmDocument[]>([]);
   const [documentId, setDocumentId] = useState<number | undefined>();
   const [versions, setVersions] = useState<PdmDocumentVersion[]>([]);
@@ -67,7 +71,7 @@ export default function PreviewCenter() {
       const result = await pageDocuments({ current: 1, size: 100 });
       setDocuments(result.records);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '文档加载失败');
+      message.error(error instanceof Error ? error.message : tt('preview.docLoadFailed'));
     }
   }, []);
 
@@ -78,7 +82,7 @@ export default function PreviewCenter() {
       setJobs(result.records);
       setTotal(Number(result.total));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '预览任务加载失败');
+      message.error(error instanceof Error ? error.message : tt('preview.jobLoadFailed'));
     } finally {
       setJobsLoading(false);
     }
@@ -105,7 +109,7 @@ export default function PreviewCenter() {
         setVersionId(released?.id);
       })
       .catch((error: unknown) => {
-        message.error(error instanceof Error ? error.message : '版本加载失败');
+        message.error(error instanceof Error ? error.message : tt('preview.versionLoadFailed'));
       });
   }, [documentId]);
 
@@ -132,7 +136,7 @@ export default function PreviewCenter() {
         setContentType(result.blob.type || job.sourceContentType || null);
       })
       .catch((error: unknown) => {
-        message.error(error instanceof Error ? error.message : '预览内容加载失败');
+        message.error(error instanceof Error ? error.message : tt('preview.contentLoadFailed'));
       });
     return () => {
       revoked = true;
@@ -162,17 +166,17 @@ export default function PreviewCenter() {
 
   const onCreate = async () => {
     if (!documentId || !versionId) {
-      message.warning('请先选择文档与版本');
+      message.warning(t('preview.selectFirst'));
       return;
     }
     setLoading(true);
     try {
       const created = await createPreview(documentId, versionId, previewType);
       setJob(created);
-      message.success('预览任务已创建');
+      message.success(t('preview.created'));
       await loadJobs();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '创建预览失败');
+      message.error(error instanceof Error ? error.message : t('preview.createFailed'));
     } finally {
       setLoading(false);
     }
@@ -182,39 +186,44 @@ export default function PreviewCenter() {
     try {
       const retried = await retryPreview(jobId);
       setJob(retried);
-      message.info(retried.lastError ?? '已重试');
+      message.info(retried.lastError ?? t('preview.retried'));
       await loadJobs();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '重试失败');
+      message.error(error instanceof Error ? error.message : t('preview.retryFailed'));
     }
   };
 
   const columns: TableProps<PreviewJob>['columns'] = [
-    { title: '文档 ID', dataIndex: 'documentId', width: 100 },
-    { title: '版本', dataIndex: 'versionNo', width: 100 },
-    { title: '类型', dataIndex: 'previewType', width: 80 },
+    { title: t('preview.docId'), dataIndex: 'documentId', width: 100 },
+    { title: t('preview.version'), dataIndex: 'versionNo', width: 100 },
+    { title: t('common.type'), dataIndex: 'previewType', width: 80 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value: PreviewStatus) => (
-        <Tag color={STATUS_META[value].color}>{STATUS_META[value].text}</Tag>
+        <Tag color={STATUS_META[value].color}>{t(STATUS_META[value].labelKey)}</Tag>
       ),
     },
-    { title: '说明', dataIndex: 'lastError', ellipsis: true, render: (v: string) => v || '-' },
-    { title: '重试', dataIndex: 'retryCount', width: 70 },
     {
-      title: '操作',
+      title: t('preview.note'),
+      dataIndex: 'lastError',
+      ellipsis: true,
+      render: (v: string) => v || '-',
+    },
+    { title: t('preview.retry'), dataIndex: 'retryCount', width: 70 },
+    {
+      title: t('common.actions'),
       width: 140,
       render: (_, row) => (
         <Space size={4}>
           {canRetry && row.status !== 'SUCCESS' ? (
             <Button type="link" size="small" onClick={() => void onRetry(row.id)}>
-              重试
+              {t('preview.retry')}
             </Button>
           ) : null}
           <Button type="link" size="small" onClick={() => setJob(row)}>
-            查看
+            {t('preview.view')}
           </Button>
         </Space>
       ),
@@ -223,15 +232,15 @@ export default function PreviewCenter() {
 
   const renderViewer = () => {
     if (!job) {
-      return <Empty description="选择文档与版本后发起预览" />;
+      return <Empty description={t('preview.selectHint')} />;
     }
     if (job.status === 'UNSUPPORTED' || job.status === 'FAILED') {
       return (
         <Alert
           type="warning"
           showIcon
-          message="无法在线预览"
-          description={job.lastError ?? '未知原因'}
+          message={t('preview.cannotPreview')}
+          description={job.lastError ?? t('preview.unknownReason')}
         />
       );
     }
@@ -240,8 +249,8 @@ export default function PreviewCenter() {
         <Alert
           type="info"
           showIcon
-          message="预览处理中"
-          description={job.lastError ?? '请稍后重试'}
+          message={t('preview.processing')}
+          description={job.lastError ?? t('preview.retryLater')}
         />
       );
     }
@@ -250,20 +259,20 @@ export default function PreviewCenter() {
         <Alert
           type="info"
           showIcon
-          message={`${job.viewerHint} 为原生格式`}
-          description="3D 查看器尚未接入渲染引擎，请下载后在桌面端查看。"
+          message={t('preview.nativeFormat', { hint: job.viewerHint })}
+          description={t('preview.viewerNotReady')}
         />
       );
     }
     if (!contentUrl) {
-      return <Empty description="预览内容加载中…" />;
+      return <Empty description={t('preview.contentLoading')} />;
     }
     if (job.viewerHint === 'IMAGE') {
       return <img src={contentUrl} alt={job.sourceFileName} style={{ maxWidth: '100%' }} />;
     }
     return (
       <iframe
-        title={job.sourceFileName ?? 'PDF 预览'}
+        title={job.sourceFileName ?? t('preview.pdfTitle')}
         src={contentUrl}
         style={{ width: '100%', height: 520, border: 'none' }}
       />
@@ -273,13 +282,13 @@ export default function PreviewCenter() {
   return (
     <Row gutter={16}>
       <Col span={9}>
-        <Card title="发起预览">
+        <Card title={t('preview.createCard')}>
           <Space direction="vertical" style={{ width: '100%' }} size="middle">
             <Select
               showSearch
               allowClear
               optionFilterProp="label"
-              placeholder="选择文档"
+              placeholder={t('preview.selectDoc')}
               style={{ width: '100%' }}
               value={documentId}
               options={documentOptions}
@@ -290,7 +299,7 @@ export default function PreviewCenter() {
             />
             <Select
               allowClear
-              placeholder="选择版本（默认最新已发布）"
+              placeholder={t('preview.selectVersion')}
               style={{ width: '100%' }}
               value={versionId}
               options={versionOptions}
@@ -300,8 +309,8 @@ export default function PreviewCenter() {
               value={previewType}
               onChange={(event) => setPreviewType(event.target.value)}
             >
-              <Radio.Button value="2D">2D 图纸/文档</Radio.Button>
-              <Radio.Button value="3D">3D 模型</Radio.Button>
+              <Radio.Button value="2D">{t('preview.type2d')}</Radio.Button>
+              <Radio.Button value="3D">{t('preview.type3d')}</Radio.Button>
             </Radio.Group>
             <Button
               type="primary"
@@ -309,24 +318,30 @@ export default function PreviewCenter() {
               loading={loading}
               onClick={() => void onCreate()}
             >
-              发起预览
+              {t('preview.start')}
             </Button>
             {job ? (
-              <Card size="small" title="任务状态">
+              <Card size="small" title={t('preview.jobStatus')}>
                 <Space direction="vertical" size={4}>
                   <Space>
-                    <Tag color={STATUS_META[job.status].color}>{STATUS_META[job.status].text}</Tag>
-                    <Typography.Text type="secondary">重试 {job.retryCount} 次</Typography.Text>
+                    <Tag color={STATUS_META[job.status].color}>
+                      {t(STATUS_META[job.status].labelKey)}
+                    </Tag>
+                    <Typography.Text type="secondary">
+                      {t('preview.retryTimes', { count: job.retryCount })}
+                    </Typography.Text>
                   </Space>
                   {job.viewerHint ? (
-                    <Typography.Text>查看器：{job.viewerHint}</Typography.Text>
+                    <Typography.Text>
+                      {t('preview.viewer', { hint: job.viewerHint })}
+                    </Typography.Text>
                   ) : null}
                   {job.lastError ? (
                     <Typography.Text type="warning">{job.lastError}</Typography.Text>
                   ) : null}
                   {job.status !== 'SUCCESS' && canRetry ? (
                     <Button size="small" onClick={() => void onRetry(job.id)}>
-                      重试
+                      {t('preview.retry')}
                     </Button>
                   ) : null}
                 </Space>
@@ -336,15 +351,15 @@ export default function PreviewCenter() {
         </Card>
       </Col>
       <Col span={15}>
-        <Card title="预览视图" style={{ marginBottom: 16 }}>
+        <Card title={t('preview.viewCard')} style={{ marginBottom: 16 }}>
           {renderViewer()}
           {contentType ? (
             <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-              内容类型：{contentType}
+              {t('preview.contentType', { type: contentType })}
             </Typography.Text>
           ) : null}
         </Card>
-        <Card title="最近预览任务">
+        <Card title={t('preview.recentJobs')}>
           <Table<PreviewJob>
             rowKey="id"
             size="small"

@@ -44,38 +44,34 @@ import {
   type ChgTaskStatus,
 } from '../../api/changeOrder';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 
-/** 变更单状态文案与颜色 */
-const STATUS_META: Record<ChgOrderStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  ASSESSING: { text: '评估中', color: 'processing' },
-  APPROVING: { text: '审批中', color: 'gold' },
-  APPROVED: { text: '已通过', color: 'green' },
-  EXECUTING: { text: '执行中', color: 'blue' },
-  COMPLETED: { text: '已完成', color: 'green' },
-  CLOSED: { text: '已关闭', color: 'default' },
-  REJECTED: { text: '已驳回', color: 'red' },
-  CANCELLED: { text: '已取消', color: 'default' },
+/** 变更单状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_META: Record<ChgOrderStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'eco.statusDraft', color: 'default' },
+  ASSESSING: { labelKey: 'eco.statusAssessing', color: 'processing' },
+  APPROVING: { labelKey: 'eco.statusApproving', color: 'gold' },
+  APPROVED: { labelKey: 'eco.statusApproved', color: 'green' },
+  EXECUTING: { labelKey: 'eco.statusExecuting', color: 'blue' },
+  COMPLETED: { labelKey: 'eco.statusCompleted', color: 'green' },
+  CLOSED: { labelKey: 'eco.statusClosed', color: 'default' },
+  REJECTED: { labelKey: 'eco.statusRejected', color: 'red' },
+  CANCELLED: { labelKey: 'eco.statusCancelled', color: 'default' },
 };
 
-/** 状态筛选选项 */
-const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({
-  value,
-  label: meta.text,
-}));
-
-/** 任务状态文案 */
-const TASK_STATUS_META: Record<ChgTaskStatus, { text: string; color: string }> = {
-  PENDING: { text: '待完成', color: 'gold' },
-  COMPLETED: { text: '已完成', color: 'green' },
+/** 任务状态 → 颜色 + 词条键 */
+const TASK_STATUS_META: Record<ChgTaskStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'eco.taskStatusPending', color: 'gold' },
+  COMPLETED: { labelKey: 'eco.taskStatusCompleted', color: 'green' },
 };
 
-/** 任务目标对象类型选项 */
-const OBJECT_TYPE_OPTIONS = [
-  { value: 'PART', label: '零件' },
-  { value: 'BOM', label: 'BOM' },
-  { value: 'DOCUMENT', label: '文档' },
-];
+/** 任务目标对象类型 → 词条键（BOM 是通用缩写，不翻） */
+const OBJECT_TYPE_LABEL_KEYS: Record<'PART' | 'BOM' | 'DOCUMENT', MessageKey | null> = {
+  PART: 'eco.objectPart',
+  BOM: null,
+  DOCUMENT: 'eco.objectDocument',
+};
 
 /** 可编辑变更单的状态 */
 const EDITABLE_STATUS = ['DRAFT', 'ASSESSING'];
@@ -135,6 +131,17 @@ function formatTime(value?: string): string {
 }
 
 export default function ChangeOrderCenter() {
+  const { t } = useI18n();
+  const statusOptions = (Object.keys(STATUS_META) as ChgOrderStatus[]).map((value) => ({
+    value,
+    label: t(STATUS_META[value].labelKey),
+  }));
+  const objectTypeOptions = (Object.keys(OBJECT_TYPE_LABEL_KEYS) as Array<
+    'PART' | 'BOM' | 'DOCUMENT'
+  >).map((value) => {
+    const key = OBJECT_TYPE_LABEL_KEYS[value];
+    return { value, label: key ? t(key) : value };
+  });
   const [filters, setFilters] = useState<{ ecoNo?: string; status?: ChgOrderStatus }>({});
   const [rows, setRows] = useState<ChgOrder[]>([]);
   const [total, setTotal] = useState(0);
@@ -237,9 +244,9 @@ export default function ChangeOrderCenter() {
       executePlan: values.executePlan,
     };
     if (editing) {
-      afterOrder(await updateChgOrder(editing.id, input), '保存成功');
+      afterOrder(await updateChgOrder(editing.id, input), t('eco.saved'));
     } else {
-      afterOrder(await createChgOrder({ ...input, ecrId: values.ecrId }), '变更单已创建');
+      afterOrder(await createChgOrder({ ...input, ecrId: values.ecrId }), t('eco.created'));
     }
     setFormOpen(false);
   };
@@ -258,7 +265,7 @@ export default function ChangeOrderCenter() {
       return;
     }
     const values = await assessForm.validateFields();
-    afterOrder(await assessChgOrder(assessOrder.id, values), '评估已保存');
+    afterOrder(await assessChgOrder(assessOrder.id, values), t('eco.assessSaved'));
     setAssessOpen(false);
   };
 
@@ -289,9 +296,9 @@ export default function ChangeOrderCenter() {
     const values = await taskForm.validateFields();
     const input: ChgTaskInput = { ...values };
     if (taskEditing) {
-      afterOrder(await updateChgTask(taskOrder.id, taskEditing.id, input), '任务已保存');
+      afterOrder(await updateChgTask(taskOrder.id, taskEditing.id, input), t('eco.taskSaved'));
     } else {
-      afterOrder(await addChgTask(taskOrder.id, input), '任务已添加');
+      afterOrder(await addChgTask(taskOrder.id, input), t('eco.taskAdded'));
     }
     setTaskOpen(false);
   };
@@ -302,9 +309,9 @@ export default function ChangeOrderCenter() {
     }
     const values = await approveForm.validateFields();
     if (approveState.action === 'reject') {
-      afterOrder(await rejectChgOrder(approveState.order.id, values.comment ?? ''), '已驳回');
+      afterOrder(await rejectChgOrder(approveState.order.id, values.comment ?? ''), t('eco.rejected'));
     } else {
-      afterOrder(await approveChgOrder(approveState.order.id, values.comment), '审批通过');
+      afterOrder(await approveChgOrder(approveState.order.id, values.comment), t('eco.approved'));
     }
     setApproveState(null);
     approveForm.resetFields();
@@ -321,71 +328,71 @@ export default function ChangeOrderCenter() {
         taskCompleteState.task.id,
         values.resultVersionNo,
       ),
-      '任务已完成',
+      t('eco.taskCompleted'),
     );
     setTaskCompleteState(null);
     taskCompleteForm.resetFields();
   };
 
   const columns: TableProps<ChgOrder>['columns'] = [
-    { title: '变更单编号', dataIndex: 'ecoNo', key: 'ecoNo', width: 190 },
-    { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('eco.no'), dataIndex: 'ecoNo', key: 'ecoNo', width: 190 },
+    { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '来源 ECR',
+      title: t('eco.sourceEcr'),
       dataIndex: 'ecrId',
       key: 'ecrId',
       width: 140,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '任务',
+      title: t('eco.taskColumn'),
       dataIndex: 'tasks',
       key: 'tasks',
       width: 90,
-      render: (value: ChgOrderTask[]) => `${value?.length ?? 0} 项`,
+      render: (value: ChgOrderTask[]) => t('eco.itemCount', { count: value?.length ?? 0 }),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: ChgOrderStatus) => {
         const meta = STATUS_META[value];
-        return meta ? <Tag color={meta.color}>{meta.text}</Tag> : value;
+        return meta ? <Tag color={meta.color}>{t(meta.labelKey)}</Tag> : value;
       },
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 170,
       render: formatTime,
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 320,
       render: (_, record) => (
         <Space size={0} wrap>
           <Button type="link" onClick={() => void refreshDetail(record)}>
-            详情
+            {t('common.detail')}
           </Button>
           {canEdit && EDITABLE_STATUS.includes(record.status) ? (
             <Button type="link" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canEdit && record.status === 'DRAFT' ? (
             <Button type="link" onClick={() => openAssess(record)}>
-              评估
+              {t('eco.assess')}
             </Button>
           ) : null}
           {canSubmit && record.status === 'ASSESSING' ? (
             <Button
               type="link"
-              onClick={async () => afterOrder(await submitChgOrder(record.id), '已提交审批')}
+              onClick={async () => afterOrder(await submitChgOrder(record.id), t('eco.submitted'))}
             >
-              提交
+              {t('common.submit')}
             </Button>
           ) : null}
           {canApprove && record.status === 'APPROVING' ? (
@@ -396,45 +403,45 @@ export default function ChangeOrderCenter() {
                 approveForm.resetFields();
               }}
             >
-              审批
+              {t('eco.approve')}
             </Button>
           ) : null}
           {canExecute && record.status === 'APPROVED' ? (
             <Button
               type="link"
-              onClick={async () => afterOrder(await executeChgOrder(record.id), '已开始执行')}
+              onClick={async () => afterOrder(await executeChgOrder(record.id), t('eco.executeStarted'))}
             >
-              执行
+              {t('eco.execute')}
             </Button>
           ) : null}
           {canExecute && record.status === 'EXECUTING' ? (
             <Button
               type="link"
-              onClick={async () => afterOrder(await completeChgOrder(record.id), '变更单已完成')}
+              onClick={async () => afterOrder(await completeChgOrder(record.id), t('eco.completed'))}
             >
-              完成
+              {t('eco.complete')}
             </Button>
           ) : null}
           {canEdit && CLOSABLE_STATUS.includes(record.status) ? (
             <Button
               type="link"
-              onClick={async () => afterOrder(await closeChgOrder(record.id), '已关闭')}
+              onClick={async () => afterOrder(await closeChgOrder(record.id), t('eco.closedDone'))}
             >
-              关闭
+              {t('common.close')}
             </Button>
           ) : null}
           {canDelete && record.status === 'DRAFT' ? (
             <Popconfirm
-              title="确认删除该变更单？"
+              title={t('eco.deleteConfirm')}
               onConfirm={async () => {
                 await deleteChgOrder(record.id);
-                message.success('删除成功');
+                message.success(t('eco.deleted'));
                 setDetail(null);
                 setRefreshKey((key) => key + 1);
               }}
             >
               <Button type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -449,12 +456,12 @@ export default function ChangeOrderCenter() {
   return (
     <Card
       size="small"
-      title="变更单（ECO）"
+      title={t('eco.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="变更单编号"
+            placeholder={t('eco.no')}
             style={{ width: 180 }}
             onSearch={(value) => {
               setCurrent(1);
@@ -463,9 +470,9 @@ export default function ChangeOrderCenter() {
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.status')}
             style={{ width: 120 }}
-            options={STATUS_OPTIONS}
+            options={statusOptions}
             onChange={(value) => {
               setCurrent(1);
               setFilters((prev) => ({ ...prev, status: value }));
@@ -473,7 +480,7 @@ export default function ChangeOrderCenter() {
           />
           {canAdd ? (
             <Button type="primary" onClick={() => void openCreate()}>
-              新建变更单
+              {t('eco.create')}
             </Button>
           ) : null}
         </Space>
@@ -501,49 +508,51 @@ export default function ChangeOrderCenter() {
         open={detail !== null}
         width={760}
         loading={detailLoading}
-        title={detail ? `变更单 ${detail.ecoNo}` : '变更单详情'}
+        title={detail ? t('eco.detailOf', { no: detail.ecoNo }) : t('eco.detailTitle')}
         onClose={() => setDetail(null)}
       >
         {detail ? (
           <Space direction="vertical" style={{ width: '100%' }} size="middle">
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label="标题" span={2}>
+              <Descriptions.Item label={t('common.title')} span={2}>
                 {detail.title}
               </Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={STATUS_META[detail.status]?.color}>
-                  {STATUS_META[detail.status]?.text}
+                  {t(STATUS_META[detail.status].labelKey)}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="来源 ECR">{detail.ecrId}</Descriptions.Item>
-              <Descriptions.Item label="影响对象">
-                {detail.impactObjects?.length ?? 0} 项
+              <Descriptions.Item label={t('eco.sourceEcr')}>{detail.ecrId}</Descriptions.Item>
+              <Descriptions.Item label={t('change.impactObjects')}>
+                {t('eco.itemCount', { count: detail.impactObjects?.length ?? 0 })}
               </Descriptions.Item>
-              <Descriptions.Item label="创建时间">
+              <Descriptions.Item label={t('common.createTime')}>
                 {formatTime(detail.createTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="影响评估" span={2}>
+              <Descriptions.Item label={t('eco.impactAssessment')} span={2}>
                 {detail.impactAssessment || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="执行计划" span={2}>
+              <Descriptions.Item label={t('eco.executePlan')} span={2}>
                 {detail.executePlan || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="审批意见" span={2}>
+              <Descriptions.Item label={t('eco.approveComment')} span={2}>
                 {detail.approveComment || '-'}
               </Descriptions.Item>
             </Descriptions>
 
             <Space wrap>
-              {detailEditable ? <Button onClick={() => openEdit(detail)}>编辑</Button> : null}
+              {detailEditable ? (
+                <Button onClick={() => openEdit(detail)}>{t('common.edit')}</Button>
+              ) : null}
               {canEdit && detail.status === 'DRAFT' ? (
-                <Button onClick={() => openAssess(detail)}>影响评估</Button>
+                <Button onClick={() => openAssess(detail)}>{t('eco.impactAssessmentAction')}</Button>
               ) : null}
               {canSubmit && detail.status === 'ASSESSING' ? (
                 <Button
                   type="primary"
-                  onClick={async () => afterOrder(await submitChgOrder(detail.id), '已提交审批')}
+                  onClick={async () => afterOrder(await submitChgOrder(detail.id), t('eco.submitted'))}
                 >
-                  提交审批
+                  {t('eco.submitApproval')}
                 </Button>
               ) : null}
               {canApprove && detail.status === 'APPROVING' ? (
@@ -554,48 +563,48 @@ export default function ChangeOrderCenter() {
                     approveForm.resetFields();
                   }}
                 >
-                  审批
+                  {t('eco.approve')}
                 </Button>
               ) : null}
               {canExecute && detail.status === 'APPROVED' ? (
                 <Button
                   type="primary"
-                  onClick={async () => afterOrder(await executeChgOrder(detail.id), '已开始执行')}
+                  onClick={async () => afterOrder(await executeChgOrder(detail.id), t('eco.executeStarted'))}
                 >
-                  执行
+                  {t('eco.execute')}
                 </Button>
               ) : null}
               {canExecute && detail.status === 'EXECUTING' ? (
                 <Button
                   onClick={async () =>
-                    afterOrder(await completeChgOrder(detail.id), '变更单已完成')
+                    afterOrder(await completeChgOrder(detail.id), t('eco.completed'))
                   }
                 >
-                  完成变更单
+                  {t('eco.completeOrder')}
                 </Button>
               ) : null}
               {detailCanCancel ? (
                 <Button
                   danger
-                  onClick={async () => afterOrder(await cancelChgOrder(detail.id), '已取消')}
+                  onClick={async () => afterOrder(await cancelChgOrder(detail.id), t('eco.cancelled'))}
                 >
-                  取消
+                  {t('common.cancel')}
                 </Button>
               ) : null}
               {canEdit && CLOSABLE_STATUS.includes(detail.status) ? (
-                <Button onClick={async () => afterOrder(await closeChgOrder(detail.id), '已关闭')}>
-                  关闭
+                <Button onClick={async () => afterOrder(await closeChgOrder(detail.id), t('eco.closedDone'))}>
+                  {t('common.close')}
                 </Button>
               ) : null}
             </Space>
 
             <Card
               size="small"
-              title="变更任务"
+              title={t('eco.taskCardTitle')}
               extra={
                 detailEditable ? (
                   <Button type="link" onClick={() => openTask(detail, null)}>
-                    新增任务
+                    {t('eco.taskAdd')}
                   </Button>
                 ) : null
               }
@@ -606,38 +615,38 @@ export default function ChangeOrderCenter() {
                 pagination={false}
                 dataSource={detail.tasks}
                 columns={[
-                  { title: '任务名称', dataIndex: 'taskName' },
-                  { title: '类型', dataIndex: 'taskType', width: 100 },
+                  { title: t('eco.taskName'), dataIndex: 'taskName' },
+                  { title: t('common.type'), dataIndex: 'taskType', width: 100 },
                   {
-                    title: '目标对象',
+                    title: t('eco.targetType'),
                     dataIndex: 'targetCode',
                     width: 130,
                     render: (value?: string) => value || '-',
                   },
                   {
-                    title: '状态',
+                    title: t('common.status'),
                     dataIndex: 'status',
                     width: 90,
                     render: (value: ChgTaskStatus) => {
                       const meta = TASK_STATUS_META[value];
-                      return meta ? <Tag color={meta.color}>{meta.text}</Tag> : value;
+                      return meta ? <Tag color={meta.color}>{t(meta.labelKey)}</Tag> : value;
                     },
                   },
                   {
-                    title: '结果版本',
+                    title: t('eco.resultVersion'),
                     dataIndex: 'resultVersionNo',
                     width: 100,
                     render: (value?: string) => value || '-',
                   },
                   {
-                    title: '操作',
+                    title: t('common.actions'),
                     key: 'taskAction',
                     width: 200,
                     render: (_, task) => (
                       <Space size={0}>
                         {detailEditable ? (
                           <Button type="link" onClick={() => openTask(detail, task)}>
-                            编辑
+                            {t('common.edit')}
                           </Button>
                         ) : null}
                         {canExecute &&
@@ -650,18 +659,18 @@ export default function ChangeOrderCenter() {
                               taskCompleteForm.resetFields();
                             }}
                           >
-                            完成
+                            {t('eco.complete')}
                           </Button>
                         ) : null}
                         {detailEditable ? (
                           <Popconfirm
-                            title="确认删除该任务？"
+                            title={t('eco.deleteTaskConfirm')}
                             onConfirm={async () =>
-                              afterOrder(await deleteChgTask(detail.id, task.id), '任务已删除')
+                              afterOrder(await deleteChgTask(detail.id, task.id), t('eco.taskDeleted'))
                             }
                           >
                             <Button type="link" danger>
-                              删除
+                              {t('common.delete')}
                             </Button>
                           </Popconfirm>
                         ) : null}
@@ -677,7 +686,7 @@ export default function ChangeOrderCenter() {
 
       <Modal
         open={formOpen}
-        title={editing ? `编辑变更单 ${editing.ecoNo}` : '新建变更单'}
+        title={editing ? t('eco.editOf', { no: editing.ecoNo }) : t('eco.create')}
         width={720}
         onOk={handleSave}
         onCancel={() => setFormOpen(false)}
@@ -686,14 +695,14 @@ export default function ChangeOrderCenter() {
         <Form form={orderForm} layout="vertical">
           <Form.Item
             name="ecrId"
-            label="来源变更申请（仅已通过）"
-            rules={[{ required: !editing, message: '请选择已通过的变更申请' }]}
+            label={t('eco.sourceRequest')}
+            rules={[{ required: !editing, message: t('eco.sourceRequestRequired') }]}
           >
             <Select
               showSearch
               disabled={editing !== null}
               loading={ecrLoading}
-              placeholder="选择已通过的 ECR"
+              placeholder={t('eco.ecrPlaceholder')}
               optionFilterProp="label"
               options={ecrOptions.map((item) => ({
                 value: item.id,
@@ -703,25 +712,25 @@ export default function ChangeOrderCenter() {
           </Form.Item>
           <Form.Item
             name="title"
-            label="变更标题"
-            rules={[{ required: true, message: '请输入变更标题' }]}
+            label={t('eco.changeTitle')}
+            rules={[{ required: true, message: t('eco.changeTitleRequired') }]}
           >
-            <Input maxLength={200} placeholder="简要描述本次变更" />
+            <Input maxLength={200} placeholder={t('eco.changeTitlePlaceholder')} />
           </Form.Item>
-          <Form.Item name="impactAssessment" label="影响评估">
+          <Form.Item name="impactAssessment" label={t('eco.impactAssessment')}>
             <Input.TextArea
               rows={3}
               maxLength={2000}
               showCount
-              placeholder="评估受影响的零件、BOM 与文档"
+              placeholder={t('eco.impactPlaceholder')}
             />
           </Form.Item>
-          <Form.Item name="executePlan" label="执行计划">
+          <Form.Item name="executePlan" label={t('eco.executePlan')}>
             <Input.TextArea
               rows={3}
               maxLength={2000}
               showCount
-              placeholder="按任务说明整体执行顺序"
+              placeholder={t('eco.executePlanPlaceholder')}
             />
           </Form.Item>
         </Form>
@@ -729,7 +738,7 @@ export default function ChangeOrderCenter() {
 
       <Modal
         open={assessOpen}
-        title="变更单影响评估"
+        title={t('eco.assessTitle')}
         onOk={handleAssess}
         onCancel={() => setAssessOpen(false)}
         destroyOnClose
@@ -737,22 +746,22 @@ export default function ChangeOrderCenter() {
         <Form form={assessForm} layout="vertical">
           <Form.Item
             name="impactAssessment"
-            label="影响评估"
-            rules={[{ required: true, message: '请填写影响评估' }]}
+            label={t('eco.impactAssessment')}
+            rules={[{ required: true, message: t('eco.impactAssessmentRequired') }]}
           >
             <Input.TextArea
               rows={4}
               maxLength={2000}
               showCount
-              placeholder="评估受影响的零件、BOM 与文档"
+              placeholder={t('eco.impactPlaceholder')}
             />
           </Form.Item>
-          <Form.Item name="executePlan" label="执行计划">
+          <Form.Item name="executePlan" label={t('eco.executePlan')}>
             <Input.TextArea
               rows={3}
               maxLength={2000}
               showCount
-              placeholder="整体执行顺序与注意事项"
+              placeholder={t('eco.executePlanPlaceholder2')}
             />
           </Form.Item>
         </Form>
@@ -760,7 +769,7 @@ export default function ChangeOrderCenter() {
 
       <Modal
         open={taskOpen}
-        title={taskEditing ? '修改变更任务' : '新增变更任务'}
+        title={taskEditing ? t('eco.taskEditTitle') : t('eco.taskCreateTitle')}
         width={680}
         onOk={handleTaskSave}
         onCancel={() => setTaskOpen(false)}
@@ -769,46 +778,50 @@ export default function ChangeOrderCenter() {
         <Form form={taskForm} layout="vertical">
           <Form.Item
             name="taskName"
-            label="任务名称"
-            rules={[{ required: true, message: '请输入任务名称' }]}
+            label={t('eco.taskName')}
+            rules={[{ required: true, message: t('eco.taskNameRequired') }]}
           >
-            <Input maxLength={200} placeholder="如：更新零件图并发布 V1.2" />
+            <Input maxLength={200} placeholder={t('eco.taskNamePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="taskType"
-            label="任务类型"
-            rules={[{ required: true, message: '请输入任务类型' }]}
+            label={t('eco.taskType')}
+            rules={[{ required: true, message: t('eco.taskTypeRequired') }]}
           >
-            <Input maxLength={32} placeholder="如 DESIGN / NOTICE" />
+            <Input maxLength={32} placeholder={t('eco.taskTypePlaceholder')} />
           </Form.Item>
           <Space wrap>
-            <Form.Item name="targetType" label="目标对象类型">
+            <Form.Item name="targetType" label={t('eco.targetType')}>
               <Select
                 allowClear
                 style={{ width: 140 }}
-                options={OBJECT_TYPE_OPTIONS}
-                placeholder="类型"
+                options={objectTypeOptions}
+                placeholder={t('eco.typePlaceholder')}
               />
             </Form.Item>
-            <Form.Item name="targetId" label="目标对象ID">
-              <InputNumber style={{ width: 180 }} min={1} placeholder="对象ID" />
+            <Form.Item name="targetId" label={t('eco.targetId')}>
+              <InputNumber style={{ width: 180 }} min={1} placeholder={t('eco.objectIdPlaceholder')} />
             </Form.Item>
-            <Form.Item name="targetCode" label="目标对象编码">
-              <Input style={{ width: 180 }} maxLength={64} placeholder="对象编码" />
+            <Form.Item name="targetCode" label={t('eco.targetCode')}>
+              <Input
+                style={{ width: 180 }}
+                maxLength={64}
+                placeholder={t('eco.objectCodePlaceholder')}
+              />
             </Form.Item>
-            <Form.Item name="ownerId" label="负责人ID">
-              <InputNumber style={{ width: 180 }} min={1} placeholder="负责人ID" />
+            <Form.Item name="ownerId" label={t('eco.ownerId')}>
+              <InputNumber style={{ width: 180 }} min={1} placeholder={t('eco.ownerIdPlaceholder')} />
             </Form.Item>
-            <Form.Item name="sortNo" label="排序号">
-              <InputNumber style={{ width: 140 }} min={0} placeholder="排序号" />
+            <Form.Item name="sortNo" label={t('eco.sortNo')}>
+              <InputNumber style={{ width: 140 }} min={0} placeholder={t('eco.sortNoPlaceholder')} />
             </Form.Item>
           </Space>
-          <Form.Item name="planDesc" label="执行说明">
+          <Form.Item name="planDesc" label={t('eco.planDesc')}>
             <Input.TextArea
               rows={3}
               maxLength={500}
               showCount
-              placeholder="单任务执行步骤与交付物"
+              placeholder={t('eco.planDescPlaceholder')}
             />
           </Form.Item>
         </Form>
@@ -816,7 +829,7 @@ export default function ChangeOrderCenter() {
 
       <Modal
         open={approveState !== null}
-        title={approveState?.action === 'reject' ? '驳回变更单' : '审批变更单'}
+        title={approveState?.action === 'reject' ? t('eco.rejectTitle') : t('eco.approveTitle')}
         onOk={handleApprove}
         onCancel={() => {
           setApproveState(null);
@@ -827,27 +840,36 @@ export default function ChangeOrderCenter() {
         <Form form={approveForm} layout="vertical">
           <Form.Item
             name="comment"
-            label="审批意见"
+            label={t('eco.approveComment')}
             rules={[
               {
                 required: approveState?.action === 'reject',
-                message: '驳回必须填写审批意见',
+                message: t('eco.commentRequiredOnReject'),
               },
             ]}
           >
-            <Input.TextArea rows={3} maxLength={500} showCount placeholder="选填（驳回必填）" />
+            <Input.TextArea
+              rows={3}
+              maxLength={500}
+              showCount
+              placeholder={t('eco.commentPlaceholder')}
+            />
           </Form.Item>
         </Form>
         {approveState?.action === 'approve' ? (
           <Button danger onClick={() => setApproveState({ ...approveState, action: 'reject' })}>
-            改为驳回
+            {t('eco.switchToReject')}
           </Button>
         ) : null}
       </Modal>
 
       <Modal
         open={taskCompleteState !== null}
-        title={taskCompleteState ? `完成任务：${taskCompleteState.task.taskName}` : '完成任务'}
+        title={
+          taskCompleteState
+            ? t('eco.completeTaskOf', { name: taskCompleteState.task.taskName })
+            : t('eco.completeTaskTitle')
+        }
         onOk={handleTaskComplete}
         onCancel={() => {
           setTaskCompleteState(null);
@@ -858,16 +880,16 @@ export default function ChangeOrderCenter() {
         <Form form={taskCompleteForm} layout="vertical">
           <Form.Item
             name="resultVersionNo"
-            label="结果版本号"
+            label={t('eco.resultVersionNo')}
             rules={[
-              { required: true, message: '请输入结果版本号' },
+              { required: true, message: t('eco.resultVersionRequired') },
               {
                 pattern: /^V\d+\.\d+$/,
-                message: '版本号格式应为 V{主版本}.{次版本}，如 V1.2',
+                message: t('eco.resultVersionFormat'),
               },
             ]}
           >
-            <Input maxLength={32} placeholder="如 V1.2；只登记新版本，不覆盖已发布版本" />
+            <Input maxLength={32} placeholder={t('eco.resultVersionPlaceholder')} />
           </Form.Item>
         </Form>
       </Modal>

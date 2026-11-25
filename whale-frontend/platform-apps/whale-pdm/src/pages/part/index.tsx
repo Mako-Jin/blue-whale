@@ -34,22 +34,24 @@ import {
   type SourceType,
 } from '../../api/part';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import PartForm from './PartForm';
 import ErpStockModal from './ErpStockModal';
 
-/** 零件类型文案 */
-const PART_TYPE_LABEL: Record<PartType, string> = {
-  PRODUCT: '成品',
-  ASSEMBLY: '部件',
-  PART: '零件',
-  RAW_MATERIAL: '原材料',
+/** 零件类型 → 词条键（模块级只存键，渲染期现翻） */
+const PART_TYPE_LABEL_KEYS: Record<PartType, MessageKey> = {
+  PRODUCT: 'part.typeProduct',
+  ASSEMBLY: 'part.typeAssembly',
+  PART: 'part.typePart',
+  RAW_MATERIAL: 'part.typeRawMaterial',
 };
 
-/** 来源类型文案与颜色 */
-const SOURCE_LABEL: Record<SourceType, { text: string; color: string }> = {
-  STANDARD: { text: '标准件', color: 'blue' },
-  COMMON: { text: '通用件', color: 'green' },
-  UNIQUE: { text: '唯一件', color: 'default' },
+/** 来源类型 → 颜色 + 词条键 */
+const SOURCE_LABEL_KEYS: Record<SourceType, { labelKey: MessageKey; color: string }> = {
+  STANDARD: { labelKey: 'part.sourceStandard', color: 'blue' },
+  COMMON: { labelKey: 'part.sourceCommon', color: 'green' },
+  UNIQUE: { labelKey: 'part.sourceUnique', color: 'default' },
 };
 
 /** BOM 状态颜色 */
@@ -76,7 +78,7 @@ interface Filters {
 function toTreeData(nodes: PartCategory[]): DataNode[] {
   return nodes.map((node) => ({
     key: node.id,
-    title: `${node.name}（${node.code}）`,
+    title: `${node.name} (${node.code})`,
     children: toTreeData(node.children ?? []),
   }));
 }
@@ -102,6 +104,19 @@ function findCategory(nodes: PartCategory[], id: string): PartCategory | null {
 }
 
 export default function PartLibrary() {
+  const { t } = useI18n();
+  const partTypeOptions = (Object.keys(PART_TYPE_LABEL_KEYS) as PartType[]).map((value) => ({
+    value,
+    label: t(PART_TYPE_LABEL_KEYS[value]),
+  }));
+  const sourceTypeOptions = (Object.keys(SOURCE_LABEL_KEYS) as SourceType[]).map((value) => ({
+    value,
+    label: t(SOURCE_LABEL_KEYS[value].labelKey),
+  }));
+  const statusOptions = (['ENABLED', 'DISABLED'] as const).map((value) => ({
+    value,
+    label: t(value === 'ENABLED' ? 'part.statusEnabled' : 'part.statusDisabled'),
+  }));
   const [filters, setFilters] = useState<Filters>({});
   const [categoryCode, setCategoryCode] = useState<string>();
   const [rows, setRows] = useState<PdmPart[]>([]);
@@ -165,41 +180,44 @@ export default function PartLibrary() {
   const treeData = useMemo(() => toTreeData(categories), [categories]);
 
   const columns: TableProps<PdmPart>['columns'] = [
-    { title: '零件编码', dataIndex: 'code', key: 'code', width: 140 },
-    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: t('part.code'), dataIndex: 'code', key: 'code', width: 140 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name' },
     {
-      title: '类型',
+      title: t('part.type'),
       dataIndex: 'partType',
       key: 'partType',
       width: 100,
-      render: (value: PartType) => <Tag color="geekblue">{PART_TYPE_LABEL[value] ?? value}</Tag>,
+      render: (value: PartType) => {
+        const key = PART_TYPE_LABEL_KEYS[value];
+        return <Tag color="geekblue">{key ? t(key) : value}</Tag>;
+      },
     },
     {
-      title: '来源',
+      title: t('part.source'),
       dataIndex: 'sourceType',
       key: 'sourceType',
       width: 100,
       render: (value: SourceType) => {
-        const config = SOURCE_LABEL[value];
-        return config ? <Tag color={config.color}>{config.text}</Tag> : value;
+        const config = SOURCE_LABEL_KEYS[value];
+        return config ? <Tag color={config.color}>{t(config.labelKey)}</Tag> : value;
       },
     },
-    { title: '材质', dataIndex: 'material', key: 'material', width: 100 },
-    { title: '规格', dataIndex: 'spec', key: 'spec', width: 120 },
-    { title: '单位', dataIndex: 'uom', key: 'uom', width: 80 },
+    { title: t('part.material'), dataIndex: 'material', key: 'material', width: 100 },
+    { title: t('part.spec'), dataIndex: 'spec', key: 'spec', width: 120 },
+    { title: t('part.uom'), dataIndex: 'uom', key: 'uom', width: 80 },
     {
-      title: '状态',
+      title: t('part.status'),
       dataIndex: 'status',
       key: 'status',
       width: 80,
       render: (value: PdmPart['status']) => (
         <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {t(value === 'ENABLED' ? 'part.statusEnabled' : 'part.statusDisabled')}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 300,
       render: (_, record) => (
@@ -212,7 +230,7 @@ export default function PartLibrary() {
                 setFormOpen(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           <Button
@@ -225,22 +243,22 @@ export default function PartLibrary() {
               });
             }}
           >
-            使用处
+            {t('part.whereUsed')}
           </Button>
           <Button type="link" onClick={() => setErpStockPart(record)}>
-            ERP 库存
+            {t('part.erpStock')}
           </Button>
           {canDelete ? (
             <Popconfirm
-              title="确认删除该零件？被 BOM 引用时将被拒绝。"
+              title={t('part.deleteConfirm')}
               onConfirm={async () => {
                 await deletePart(record.id);
-                message.success('删除成功');
+                message.success(t('part.deleted'));
                 setRefreshKey((key) => key + 1);
               }}
             >
               <Button type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -255,7 +273,7 @@ export default function PartLibrary() {
       { ...values, parentId: editingCategory?.parentId ?? categoryParentId },
       editingCategory?.id,
     );
-    message.success('保存成功');
+    message.success(t('part.saved'));
     setCategoryModalOpen(false);
     setRefreshKey((key) => key + 1);
   };
@@ -265,7 +283,7 @@ export default function PartLibrary() {
       <Col flex="280px">
         <Card
           size="small"
-          title="物料分类"
+          title={t('part.categoryTree')}
           extra={
             canManageCategory ? (
               <Space size={4}>
@@ -278,7 +296,7 @@ export default function PartLibrary() {
                     setCategoryModalOpen(true);
                   }}
                 >
-                  新增根分类
+                  {t('part.addRootCategory')}
                 </Button>
               </Space>
             ) : null
@@ -312,20 +330,20 @@ export default function PartLibrary() {
                   setCategoryModalOpen(true);
                 }}
               >
-                编辑分类
+                {t('part.editCategory')}
               </Button>
               <Popconfirm
-                title="确认删除该分类？存在子分类或被零件引用时将被拒绝。"
+                title={t('part.deleteCategoryConfirm')}
                 onConfirm={async () => {
                   await deleteCategory(selectedCategory.id);
-                  message.success('删除成功');
+                  message.success(t('part.deleted'));
                   setSelectedCategory(null);
                   setCategoryCode(undefined);
                   setRefreshKey((key) => key + 1);
                 }}
               >
                 <Button size="small" danger>
-                  删除分类
+                  {t('part.deleteCategory')}
                 </Button>
               </Popconfirm>
             </Space>
@@ -350,7 +368,7 @@ export default function PartLibrary() {
           ) : null}
           {categoryCode ? (
             <Button size="small" type="link" onClick={() => setCategoryCode(undefined)}>
-              清除分类筛选
+              {t('part.clearCategoryFilter')}
             </Button>
           ) : null}
         </Card>
@@ -360,47 +378,41 @@ export default function PartLibrary() {
           <Space wrap>
             <Input
               allowClear
-              placeholder="零件编码"
+              placeholder={t('part.code')}
               style={{ width: 160 }}
               onChange={(event) => setFilters((prev) => ({ ...prev, code: event.target.value }))}
             />
             <Input
               allowClear
-              placeholder="零件名称"
+              placeholder={t('part.name')}
               style={{ width: 160 }}
               onChange={(event) => setFilters((prev) => ({ ...prev, name: event.target.value }))}
             />
             <Select
               allowClear
-              placeholder="类型"
+              placeholder={t('part.type')}
               style={{ width: 120 }}
-              options={Object.entries(PART_TYPE_LABEL).map(([value, label]) => ({ value, label }))}
+              options={partTypeOptions}
               onChange={(value) => setFilters((prev) => ({ ...prev, partType: value as PartType }))}
             />
             <Select
               allowClear
-              placeholder="来源"
+              placeholder={t('part.source')}
               style={{ width: 120 }}
-              options={Object.entries(SOURCE_LABEL).map(([value, config]) => ({
-                value,
-                label: config.text,
-              }))}
+              options={sourceTypeOptions}
               onChange={(value) =>
                 setFilters((prev) => ({ ...prev, sourceType: value as SourceType }))
               }
             />
             <Select
               allowClear
-              placeholder="状态"
+              placeholder={t('part.status')}
               style={{ width: 100 }}
-              options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
-              ]}
+              options={statusOptions}
               onChange={(value) => setFilters((prev) => ({ ...prev, status: value }))}
             />
             <Button type="primary" onClick={() => setCurrent(1)}>
-              查询
+              {t('common.search')}
             </Button>
             {canAdd ? (
               <Button
@@ -410,7 +422,7 @@ export default function PartLibrary() {
                   setFormOpen(true);
                 }}
               >
-                新增零件
+                {t('part.addPart')}
               </Button>
             ) : null}
           </Space>
@@ -445,7 +457,9 @@ export default function PartLibrary() {
 
       <Modal
         open={whereUsedOpen}
-        title={whereUsedPart ? `使用处：${whereUsedPart.code}` : '使用处'}
+        title={
+          whereUsedPart ? t('part.whereUsedOf', { code: whereUsedPart.code }) : t('part.whereUsed')
+        }
         footer={null}
         onCancel={() => setWhereUsedOpen(false)}
         width={720}
@@ -455,13 +469,13 @@ export default function PartLibrary() {
           dataSource={whereUsedRows}
           pagination={false}
           columns={[
-            { title: 'BOM 编号', dataIndex: 'bomNo' },
-            { title: '版本', dataIndex: 'versionNo', width: 90 },
-            { title: '视图', dataIndex: 'view', width: 90 },
-            { title: '产品编码', dataIndex: 'productCode' },
-            { title: '父件', dataIndex: 'parentPartNo' },
+            { title: t('part.bomNo'), dataIndex: 'bomNo' },
+            { title: t('part.version'), dataIndex: 'versionNo', width: 90 },
+            { title: t('part.view'), dataIndex: 'view', width: 90 },
+            { title: t('part.productCode'), dataIndex: 'productCode' },
+            { title: t('part.parentPart'), dataIndex: 'parentPartNo' },
             {
-              title: '状态',
+              title: t('part.status'),
               dataIndex: 'status',
               width: 100,
               render: (value: BomStatus) => <Tag color={BOM_STATUS_COLOR[value]}>{value}</Tag>,
@@ -474,7 +488,7 @@ export default function PartLibrary() {
 
       <Modal
         open={categoryModalOpen}
-        title={editingCategory ? '编辑物料分类' : '新增物料分类'}
+        title={editingCategory ? t('part.categoryEditTitle') : t('part.categoryTitle')}
         onOk={submitCategory}
         onCancel={() => setCategoryModalOpen(false)}
         destroyOnClose
@@ -482,28 +496,28 @@ export default function PartLibrary() {
         <Form form={categoryForm} layout="vertical">
           <Form.Item
             name="code"
-            label="分类编码"
-            rules={[{ required: true, message: '请输入分类编码' }]}
+            label={t('part.categoryCode')}
+            rules={[{ required: true, message: t('part.categoryCodeRequired') }]}
           >
-            <Input placeholder="如 BOLT" />
+            <Input placeholder={t('part.categoryCodePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="分类名称"
-            rules={[{ required: true, message: '请输入分类名称' }]}
+            label={t('part.categoryName')}
+            rules={[{ required: true, message: t('part.categoryNameRequired') }]}
           >
-            <Input placeholder="如 螺栓" />
+            <Input placeholder={t('part.categoryNamePlaceholder')} />
           </Form.Item>
-          <Form.Item name="sortNo" label="排序号">
-            <Input type="number" placeholder="数字越小越靠前" />
+          <Form.Item name="sortNo" label={t('part.sortNo')}>
+            <Input type="number" placeholder={t('part.sortNoPlaceholder')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} placeholder={t('part.optional')} />
           </Form.Item>
         </Form>
         <Descriptions size="small" column={1}>
-          <Descriptions.Item label="上级分类">
-            {categoryParentId === '0' ? '根分类' : categoryParentId}
+          <Descriptions.Item label={t('part.parentCategory')}>
+            {categoryParentId === '0' ? t('part.rootCategory') : categoryParentId}
           </Descriptions.Item>
         </Descriptions>
       </Modal>

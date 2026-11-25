@@ -15,17 +15,25 @@ import {
   type SyncChannel,
 } from '../../api/integration';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
-/** 对账结论文案与颜色 */
-const MATCH_META: Record<MatchStatus, { text: string; color: string }> = {
-  MATCH: { text: '一致', color: 'green' },
-  DIFF: { text: '差异', color: 'red' },
-  MISSING: { text: '缺失', color: 'orange' },
+/** 对账结论 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const MATCH_META: Record<MatchStatus, { labelKey: MessageKey; color: string }> = {
+  MATCH: { labelKey: 'int.match', color: 'green' },
+  DIFF: { labelKey: 'int.diff', color: 'red' },
+  MISSING: { labelKey: 'int.missing', color: 'orange' },
 };
 
 const { Text } = Typography;
 
 export default function ReconcileCenter() {
+  const { t } = useI18n();
+  const matchOptions = (Object.keys(MATCH_META) as MatchStatus[]).map((value) => ({
+    value,
+    label: t(MATCH_META[value].labelKey),
+  }));
   const [rows, setRows] = useState<ReconcileRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [total, setTotal] = useState(0);
@@ -45,7 +53,7 @@ export default function ReconcileCenter() {
       setRows(page.records);
       setTotal(Number(page.total));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '对账结果加载失败');
+      message.error(error instanceof Error ? error.message : tt('int.reconcileLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -58,84 +66,91 @@ export default function ReconcileCenter() {
   const runReconcile = async (action: () => Promise<ReconcileRow[]>) => {
     try {
       await action();
-      message.success('对账完成');
+      message.success(t('int.reconcileDone'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '对账失败');
+      message.error(error instanceof Error ? error.message : t('int.reconcileFailed'));
     }
   };
 
   const handleNotify = async (row: ReconcileRow) => {
     if (!row.versionNo) {
-      message.warning('缺少版本号，无法通知');
+      message.warning(t('int.notifyMissingVersion'));
       return;
     }
     try {
       await notifyBom(row.bizNo, row.versionNo);
-      message.success('已通知 ERP 重新拉取');
+      message.success(t('int.notified'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '通知失败');
+      message.error(error instanceof Error ? error.message : t('int.notifyFailed'));
     }
   };
 
   const handleRepush = async (row: ReconcileRow) => {
     if (!row.bizId) {
-      message.warning('缺少路线ID，无法重推');
+      message.warning(t('int.repushMissingId'));
       return;
     }
     try {
       await repushRoute(row.bizId);
-      message.success('已重推 MES 路线');
+      message.success(t('int.repushed'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '重推失败');
+      message.error(error instanceof Error ? error.message : t('int.repushFailed'));
     }
   };
 
   const handleCompensate = async () => {
     if (!compensating?.bizId) {
-      message.warning('缺少业务ID，无法补偿');
+      message.warning(t('int.compensateMissingId'));
       return;
     }
     try {
       await compensateOa(oaBizType, compensating.bizId);
-      message.success('已按 OA 审批状态补偿');
+      message.success(t('int.compensated'));
       setCompensating(undefined);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '补偿失败');
+      message.error(error instanceof Error ? error.message : t('int.compensateFailed'));
     }
   };
 
   const columns: TableProps<ReconcileRow>['columns'] = [
-    { title: '通道', dataIndex: 'channel', width: 80 },
-    { title: '类型', dataIndex: 'bizType', width: 90 },
-    { title: '业务编号', dataIndex: 'bizNo', width: 180 },
-    { title: '版本', dataIndex: 'versionNo', width: 90, render: (value?: string) => value || '-' },
+    { title: t('int.channel'), dataIndex: 'channel', width: 80 },
+    { title: t('int.type'), dataIndex: 'bizType', width: 90 },
+    { title: t('int.bizNo'), dataIndex: 'bizNo', width: 180 },
     {
-      title: 'PDM 状态',
+      title: t('int.version'),
+      dataIndex: 'versionNo',
+      width: 90,
+      render: (value?: string) => value || '-',
+    },
+    {
+      title: t('int.pdmStatus'),
       dataIndex: 'localStatus',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '外部状态',
+      title: t('int.externalStatus'),
       dataIndex: 'remoteStatus',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '结论',
+      title: t('int.conclusion'),
       dataIndex: 'matchStatus',
       width: 90,
       render: (value: MatchStatus) => {
         const meta = MATCH_META[value];
-        return <Tag color={meta?.color ?? 'default'}>{meta?.text ?? value}</Tag>;
+        return (
+          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
+        );
       },
     },
     {
-      title: '差异说明',
+      title: t('int.diffSummary'),
       dataIndex: 'diffSummary',
       render: (value?: string) =>
         value ? (
@@ -147,13 +162,13 @@ export default function ReconcileCenter() {
         ),
     },
     {
-      title: '对账时间',
+      title: t('int.checkedAt'),
       dataIndex: 'checkedAt',
       width: 170,
       render: (value?: string) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 120,
       render: (_, record) => {
@@ -163,21 +178,21 @@ export default function ReconcileCenter() {
         if (record.channel === 'ERP') {
           return (
             <Button type="link" size="small" onClick={() => void handleNotify(record)}>
-              重新通知
+              {t('int.renotify')}
             </Button>
           );
         }
         if (record.channel === 'MES') {
           return (
             <Button type="link" size="small" onClick={() => void handleRepush(record)}>
-              重推
+              {t('int.repush')}
             </Button>
           );
         }
         if (record.channel === 'OA' && hasPermission('sys:pdm:int:oa:compensate')) {
           return (
             <Button type="link" size="small" onClick={() => setCompensating(record)}>
-              状态补偿
+              {t('int.compensate')}
             </Button>
           );
         }
@@ -188,17 +203,17 @@ export default function ReconcileCenter() {
 
   return (
     <Card
-      title="集成对账"
+      title={t('int.reconcileTitle')}
       extra={
         <Space>
           <Button disabled={!canRun} onClick={() => void runReconcile(runBomReconcile)}>
-            对账 BOM
+            {t('int.reconcileBom')}
           </Button>
           <Button disabled={!canRun} onClick={() => void runReconcile(runRouteReconcile)}>
-            对账 MES
+            {t('int.reconcileMes')}
           </Button>
           <Button disabled={!canRun} onClick={() => void runReconcile(runOaReconcile)}>
-            对账 OA
+            {t('int.reconcileOa')}
           </Button>
         </Space>
       }
@@ -206,7 +221,7 @@ export default function ReconcileCenter() {
       <Space wrap style={{ marginBottom: 16 }}>
         <Select
           allowClear
-          placeholder="通道"
+          placeholder={t('int.channel')}
           style={{ width: 120 }}
           options={[
             { label: 'ERP', value: 'ERP' },
@@ -221,20 +236,16 @@ export default function ReconcileCenter() {
         />
         <Select
           allowClear
-          placeholder="对账结论"
+          placeholder={t('int.conclusionFilter')}
           style={{ width: 120 }}
-          options={[
-            { label: '一致', value: 'MATCH' },
-            { label: '差异', value: 'DIFF' },
-            { label: '缺失', value: 'MISSING' },
-          ]}
+          options={matchOptions}
           value={matchStatus}
           onChange={(value) => {
             setMatchStatus(value);
             setCurrent(1);
           }}
         />
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<ReconcileRow>
         rowKey="id"
@@ -254,19 +265,17 @@ export default function ReconcileCenter() {
         }}
       />
       <Modal
-        title="OA 审批状态补偿"
+        title={t('int.compensateTitle')}
         open={Boolean(compensating)}
         onCancel={() => setCompensating(undefined)}
         onOk={() => void handleCompensate()}
-        okText="补偿"
+        okText={t('int.compensateOk')}
       >
         <Space direction="vertical">
-          <Text>
-            按已保存的 OA 审批状态回写业务状态，仅支持变更申请与变更单：{compensating?.bizNo}
-          </Text>
+          <Text>{t('int.compensateDesc', { no: compensating?.bizNo ?? '' })}</Text>
           <Radio.Group value={oaBizType} onChange={(event) => setOaBizType(event.target.value)}>
-            <Radio value="REQUEST">变更申请</Radio>
-            <Radio value="ORDER">变更单</Radio>
+            <Radio value="REQUEST">{t('int.bizRequest')}</Radio>
+            <Radio value="ORDER">{t('int.bizOrder')}</Radio>
           </Radio.Group>
         </Space>
       </Modal>

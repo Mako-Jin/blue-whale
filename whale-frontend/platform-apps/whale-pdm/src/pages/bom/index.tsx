@@ -14,24 +14,26 @@ import {
   type PdmPart,
 } from '../../api/part';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import BomEditor from './BomEditor';
 
-/** BOM 状态文案与颜色 */
-const STATUS_CONFIG: Record<BomStatus, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: 'blue' },
-  RELEASED: { label: '已发布', color: 'green' },
-  OBSOLETE: { label: '已失效', color: 'default' },
+/** BOM 状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_CONFIG: Record<BomStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'bom.statusDraft', color: 'blue' },
+  RELEASED: { labelKey: 'bom.statusReleased', color: 'green' },
+  OBSOLETE: { labelKey: 'bom.statusObsolete', color: 'default' },
 };
 
 /** 可作为 BOM 产品的零件类型 */
 const PRODUCT_TYPES = new Set(['PRODUCT', 'ASSEMBLY']);
 
-/** BOM 视图文案 */
-const VIEW_OPTIONS: Array<{ value: BomView; label: string }> = [
-  { value: 'EBOM', label: '设计 BOM' },
-  { value: 'PBOM', label: '工艺 BOM' },
-  { value: 'MBOM', label: '制造 BOM' },
-];
+/** BOM 视图 → 词条键 */
+const VIEW_LABEL_KEYS: Record<BomView, MessageKey> = {
+  EBOM: 'bom.viewEbom',
+  PBOM: 'bom.viewPbom',
+  MBOM: 'bom.viewMbom',
+};
 
 interface BomFormValues {
   productId: string;
@@ -40,6 +42,15 @@ interface BomFormValues {
 }
 
 export default function BomLibrary() {
+  const { t } = useI18n();
+  const viewOptions = (Object.keys(VIEW_LABEL_KEYS) as BomView[]).map((value) => ({
+    value,
+    label: t(VIEW_LABEL_KEYS[value]),
+  }));
+  const statusOptions = (Object.keys(STATUS_CONFIG) as BomStatus[]).map((value) => ({
+    value,
+    label: t(STATUS_CONFIG[value].labelKey),
+  }));
   const [filters, setFilters] = useState<BomQuery>({});
   const [rows, setRows] = useState<PdmBom[]>([]);
   const [total, setTotal] = useState(0);
@@ -87,36 +98,41 @@ export default function BomLibrary() {
   const handleCreate = async () => {
     const values = await form.validateFields();
     await createBom({ ...values, view: 'EBOM' });
-    message.success('BOM 已创建');
+    message.success(t('bom.created'));
     setFormOpen(false);
     setRefreshKey((key) => key + 1);
   };
 
   const columns: TableProps<PdmBom>['columns'] = [
-    { title: 'BOM 编号', dataIndex: 'bomNo', key: 'bomNo', width: 160 },
-    { title: '产品编码', dataIndex: 'productCode', key: 'productCode', width: 140 },
-    { title: '产品名称', dataIndex: 'productName', key: 'productName' },
+    { title: t('bom.no'), dataIndex: 'bomNo', key: 'bomNo', width: 160 },
+    { title: t('bom.productCode'), dataIndex: 'productCode', key: 'productCode', width: 140 },
+    { title: t('bom.productName'), dataIndex: 'productName', key: 'productName' },
     {
-      title: '视图',
+      title: t('bom.view'),
       dataIndex: 'view',
       key: 'view',
       width: 100,
-      render: (value: BomView) => VIEW_OPTIONS.find((item) => item.value === value)?.label ?? value,
+      render: (value: BomView) => {
+        const key = VIEW_LABEL_KEYS[value];
+        return key ? t(key) : value;
+      },
     },
-    { title: '版本', dataIndex: 'versionNo', key: 'versionNo', width: 90 },
+    { title: t('bom.version'), dataIndex: 'versionNo', key: 'versionNo', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: BomStatus) => {
-        const config = STATUS_CONFIG[value] ?? { label: value, color: 'default' };
-        return <Tag color={config.color}>{config.label}</Tag>;
+        const config = STATUS_CONFIG[value];
+        return (
+          <Tag color={config?.color ?? 'default'}>{config ? t(config.labelKey) : value}</Tag>
+        );
       },
     },
-    { title: '更新时间', dataIndex: 'updateTime', key: 'updateTime', width: 180 },
+    { title: t('common.updateTime'), dataIndex: 'updateTime', key: 'updateTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 160,
       render: (_, record) => (
@@ -128,19 +144,19 @@ export default function BomLibrary() {
               setEditorOpen(true);
             }}
           >
-            打开结构
+            {t('bom.openStructure')}
           </Button>
           {canDelete && record.status === 'DRAFT' ? (
             <Popconfirm
-              title="确认删除该草稿 BOM？"
+              title={t('bom.deleteDraftConfirm')}
               onConfirm={async () => {
                 await deleteBom(record.id);
-                message.success('删除成功');
+                message.success(t('bom.deleted'));
                 setRefreshKey((key) => key + 1);
               }}
             >
               <Button type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -154,39 +170,36 @@ export default function BomLibrary() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="BOM 编号"
+          placeholder={t('bom.no')}
           style={{ width: 180 }}
           onChange={(event) => setFilters((prev) => ({ ...prev, bomNo: event.target.value }))}
         />
         <Input
           allowClear
-          placeholder="产品编码"
+          placeholder={t('bom.productCode')}
           style={{ width: 160 }}
           onChange={(event) => setFilters((prev) => ({ ...prev, productCode: event.target.value }))}
         />
         <Select
           allowClear
-          placeholder="视图"
+          placeholder={t('bom.view')}
           style={{ width: 130 }}
-          options={VIEW_OPTIONS}
+          options={viewOptions}
           onChange={(value) => setFilters((prev) => ({ ...prev, view: value as BomView }))}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 120 }}
-          options={Object.entries(STATUS_CONFIG).map(([value, config]) => ({
-            value,
-            label: config.label,
-          }))}
+          options={statusOptions}
           onChange={(value) => setFilters((prev) => ({ ...prev, status: value as BomStatus }))}
         />
         <Button type="primary" onClick={() => setCurrent(1)}>
-          查询
+          {t('common.search')}
         </Button>
         {canAdd ? (
           <Button type="primary" onClick={() => void openCreate()}>
-            新建 BOM
+            {t('bom.newBom')}
           </Button>
         ) : null}
       </Space>
@@ -210,7 +223,7 @@ export default function BomLibrary() {
 
       <Modal
         open={formOpen}
-        title="新建 BOM"
+        title={t('bom.newBom')}
         onOk={handleCreate}
         onCancel={() => setFormOpen(false)}
         destroyOnClose
@@ -218,24 +231,24 @@ export default function BomLibrary() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="productId"
-            label="产品"
-            rules={[{ required: true, message: '请选择产品' }]}
+            label={t('bom.product')}
+            rules={[{ required: true, message: t('bom.productRequired') }]}
           >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="请选择成品或部件"
+              placeholder={t('bom.productPlaceholder')}
               options={products.map((part) => ({
                 value: part.id,
                 label: `${part.code} - ${part.name}`,
               }))}
             />
           </Form.Item>
-          <Form.Item name="bomNo" label="BOM 编号">
-            <Input placeholder="留空按产品编码自动生成" />
+          <Form.Item name="bomNo" label={t('bom.no')}>
+            <Input placeholder={t('bom.noPlaceholder')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} placeholder="选填" />
+          <Form.Item name="remark" label={t('bom.remark')}>
+            <Input.TextArea rows={2} placeholder={t('bom.optional')} />
           </Form.Item>
         </Form>
       </Modal>
