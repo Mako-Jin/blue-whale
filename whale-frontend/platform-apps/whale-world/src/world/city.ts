@@ -122,6 +122,7 @@ import { createPostFx, type PostFx } from './postfx';
 import { createSky, type SkyState } from './env-sky';
 import { applyBrickMap, applyStoneMap, applyPlasterMap } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BOARD_D, SIGN_PROUD, drawGoldPlaqueTexture, goldSignMaterial } from './plaque';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
@@ -1251,6 +1252,51 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 建造一座宫殿。
    * @param {{x:number,z:number,w:number,d:number,name:string,roof:number,body?:number,yaw?:number,scale?:number}} cfg
    */
+  /* ---- S9/P0 Blender 资产替换（只换皮不换骨）----
+   * 配置了的殿异步加载 GLB 模型换掉程序化网格：碰撞/寻路/屏风锚点仍走
+   * city-layout.json 的逻辑数据（模型外形与其同构，Blender 脚本按同一套
+   * w/d/baseH/bodyH 参数建）；匾额是 i18n 动态纹理，不烘进模型、换模后保留。
+   * 模型由 tools/blender/build_main_hall.py 无头生成（庑殿顶：举折曲线屋面 +
+   * 斗拱檐带 + 廊柱柱础，~1.5k tri，远低于单资产 8k 预算）。 */
+  const PALACE_MODEL_ASSETS: Record<string, { url: string }> = {
+    [MAIN_HALL.nodeKey]: { url: `${import.meta.env.BASE_URL}assets/models/main-hall.glb` },
+  };
+
+  function loadPalaceAsset(group: THREE.Group, plaque: THREE.Object3D, url: string) {
+    new GLTFLoader().load(
+      url,
+      (gltf) => {
+        const model = gltf.scene;
+        model.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh) {
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+          }
+        });
+        // 换模：除匾额外全部下掉并释放几何/材质（程序化几何不再被引用）
+        for (const child of [...group.children]) {
+          if (child === plaque) continue;
+          group.remove(child);
+          child.traverse((o) => {
+            const mesh = o as THREE.Mesh;
+            if (mesh.isMesh) {
+              mesh.geometry.dispose();
+              const m = mesh.material;
+              if (Array.isArray(m)) m.forEach((mm) => mm.dispose());
+              else m.dispose();
+            }
+          });
+        }
+        group.add(model);
+      },
+      undefined,
+      () => {
+        /* 加载失败静默保留程序化几何兜底：首帧即有形，不白屏不报错弹窗 */
+      },
+    );
+  }
+
   function createPalace(cfg) {
     const { x, z, w, d, name } = cfg;
     const scale = cfg.scale ?? 1;
@@ -1349,6 +1395,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     plaque.position.set(0, baseH + bodyH * 0.82, (d / 2) * scale + 0.32);
     g.add(plaque);
 
+    // S9/P0：配置了 Blender 资产的殿异步换模（匾额保留——文案随 i18n 动态生成）
+    const assetCfg = cfg.nodeKey ? PALACE_MODEL_ASSETS[cfg.nodeKey] : undefined;
+    if (assetCfg) loadPalaceAsset(g, plaque, assetCfg.url);
+
     return g;
   }
 
@@ -1376,6 +1426,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   // 主殿：数枢殿 → 核心数据（参数来自 city-layout.json）
   const mainHall = createPalace({
+    nodeKey: MAIN_HALL.nodeKey,
     x: MAIN_HALL.x,
     z: MAIN_HALL.z,
     w: MAIN_HALL.w,
