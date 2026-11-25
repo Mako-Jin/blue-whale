@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Form, Input, Modal, Upload, message } from 'antd';
 import type { UploadFile } from 'antd';
 import { checkIn, uploadVersion, type PdmDocument } from '../../api/document';
+import { useI18n } from '../../i18n';
 
 interface UploadModalProps {
   open: boolean;
@@ -16,6 +17,7 @@ interface UploadModalProps {
 }
 
 export default function UploadModal({ open, document, mode, onCancel, onDone }: UploadModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<{ changeNote?: string }>();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [submitting, setSubmitting] = useState(false);
@@ -30,7 +32,7 @@ export default function UploadModal({ open, document, mode, onCancel, onDone }: 
   const handleOk = async () => {
     const file = fileList[0]?.originFileObj;
     if (!document || !file) {
-      message.warning('请选择要上传的文件');
+      message.warning(t('doc.uploadNeedFile'));
       return;
     }
     const { changeNote } = await form.validateFields();
@@ -38,10 +40,10 @@ export default function UploadModal({ open, document, mode, onCancel, onDone }: 
     try {
       if (mode === 'checkin') {
         await checkIn(document.id, file, changeNote);
-        message.success('检入成功，已生成新草稿版本');
+        message.success(t('doc.checkinDone'));
       } else {
         await uploadVersion(document.id, file, changeNote);
-        message.success('上传成功，已生成新草稿版本');
+        message.success(t('doc.uploadDone'));
       }
       onDone();
     } finally {
@@ -52,8 +54,8 @@ export default function UploadModal({ open, document, mode, onCancel, onDone }: 
   return (
     <Modal
       open={open}
-      title={mode === 'checkin' ? '检入图文档' : '上传新版本'}
-      okText="提交"
+      title={mode === 'checkin' ? t('doc.checkinTitle') : t('doc.uploadTitle')}
+      okText={t('common.submit')}
       confirmLoading={submitting}
       onOk={handleOk}
       onCancel={onCancel}
@@ -61,7 +63,7 @@ export default function UploadModal({ open, document, mode, onCancel, onDone }: 
     >
       {document ? (
         <div style={{ marginBottom: 12, color: '#666' }}>
-          目标文档：{document.docNo} · {document.title}
+          {t('doc.targetDoc', { no: document.docNo, title: document.title })}
         </div>
       ) : null}
       <Upload.Dragger
@@ -71,12 +73,17 @@ export default function UploadModal({ open, document, mode, onCancel, onDone }: 
         beforeUpload={() => false}
         onChange={({ fileList: next }) => setFileList(next)}
       >
-        <p className="ant-upload-text">点击或拖拽文件到此区域</p>
-        <p className="ant-upload-hint">提交后生成新的草稿版本，发布前不影响正式版本</p>
+        <p className="ant-upload-text">{t('doc.dropHint')}</p>
+        <p className="ant-upload-hint">{t('doc.dropNote')}</p>
       </Upload.Dragger>
       <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
-        <Form.Item name="changeNote" label="变更说明">
-          <Input.TextArea rows={2} placeholder="选填，如 修正尺寸标注" maxLength={500} showCount />
+        <Form.Item name="changeNote" label={t('doc.changeNote')}>
+          <Input.TextArea
+            rows={2}
+            placeholder={t('doc.changeNotePlaceholder')}
+            maxLength={500}
+            showCount
+          />
         </Form.Item>
       </Form>
     </Modal>

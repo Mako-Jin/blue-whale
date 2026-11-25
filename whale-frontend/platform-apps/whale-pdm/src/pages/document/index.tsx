@@ -35,19 +35,21 @@ import DocumentForm from './DocumentForm';
 import FolderModal from './FolderModal';
 import UploadModal from './UploadModal';
 import VersionDrawer from './VersionDrawer';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import {
-  DOC_TYPE_LABEL,
-  DOC_TYPE_OPTIONS,
   collectFolderIds,
+  docTypeLabel,
+  docTypeOptions,
   findFolder,
   flattenFolders,
   showError,
 } from './utils';
 
-/** 文档状态文案 */
-const STATUS_LABEL: Record<DocStatus, { color: string; label: string }> = {
-  DRAFT: { color: 'blue', label: '草稿' },
-  RELEASED: { color: 'green', label: '已发布' },
+/** 文档状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const STATUS_META: Record<DocStatus, { color: string; labelKey: MessageKey }> = {
+  DRAFT: { color: 'blue', labelKey: 'doc.statusDraft' },
+  RELEASED: { color: 'green', labelKey: 'doc.statusReleased' },
 };
 
 /** 全部文档（根节点） */
@@ -63,14 +65,17 @@ function saveBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** 目录树数据装配（根节点固定为「全部文档」） */
-function buildTreeData(folders: DocFolder[]): TreeDataNode[] {
+/** 目录树数据装配（根节点固定为「全部文档」；文案现翻，故由调用方传 t） */
+function buildTreeData(
+  folders: DocFolder[],
+  t: (key: MessageKey) => string,
+): TreeDataNode[] {
   const mapFolder = (folder: DocFolder): TreeDataNode => ({
     key: folder.id,
     title: folder.name,
     children: (folder.children ?? []).map(mapFolder),
   });
-  return [{ key: ALL_FOLDER_KEY, title: '全部文档', children: folders.map(mapFolder) }];
+  return [{ key: ALL_FOLDER_KEY, title: t('doc.allDocs'), children: folders.map(mapFolder) }];
 }
 
 /** 收集树中全部节点 key（用于默认展开） */
@@ -87,6 +92,7 @@ function collectTreeKeys(folders: DocFolder[]): number[] {
 }
 
 export default function DocumentCenter() {
+  const { t } = useI18n();
   const [folders, setFolders] = useState<DocFolder[]>([]);
   const [expandedKeys, setExpandedKeys] = useState<number[]>([ALL_FOLDER_KEY]);
   const [selectedFolderId, setSelectedFolderId] = useState<number>(ALL_FOLDER_KEY);
@@ -180,7 +186,7 @@ export default function DocumentCenter() {
         status,
       });
       saveBlob(result.blob, result.filename || 'pdm-documents.csv');
-      message.success('导出成功');
+      message.success(t('doc.exportDone'));
     } catch (error) {
       showError(error);
     }
@@ -205,7 +211,7 @@ export default function DocumentCenter() {
   const handleDeleteDocument = async (record: PdmDocument) => {
     try {
       await deleteDocument(record.id);
-      message.success('图文档已删除');
+      message.success(t('doc.docDeleted'));
       refreshAll();
     } catch (error) {
       showError(error);
@@ -215,7 +221,7 @@ export default function DocumentCenter() {
   const handleCheckOut = async (record: PdmDocument) => {
     try {
       await checkOut(record.id);
-      message.success('已检出，其他用户不可再上传版本');
+      message.success(t('doc.checkedOutDone'));
       refreshAll();
     } catch (error) {
       showError(error);
@@ -248,7 +254,7 @@ export default function DocumentCenter() {
   const handleEditFolder = () => {
     const folder = findFolder(folders, selectedFolderId);
     if (!folder) {
-      message.warning('请先在左侧选择要编辑的目录');
+      message.warning(t('doc.selectFolderFirst'));
       return;
     }
     setEditingFolder(folder);
@@ -257,12 +263,12 @@ export default function DocumentCenter() {
 
   const handleDeleteFolder = async () => {
     if (selectedFolderId === ALL_FOLDER_KEY) {
-      message.warning('根目录不可删除');
+      message.warning(t('doc.rootNotDeletable'));
       return;
     }
     try {
       await deleteFolder(selectedFolderId);
-      message.success('目录已删除');
+      message.success(t('doc.folderDeleted'));
       setSelectedFolderId(ALL_FOLDER_KEY);
       await loadFolders();
       refreshAll();
@@ -280,12 +286,12 @@ export default function DocumentCenter() {
     return folderOptions.filter((option) => !excluded.has(option.value));
   }, [folderOptions, editingFolder]);
 
-  const treeData = useMemo(() => buildTreeData(folders), [folders]);
+  const treeData = useMemo(() => buildTreeData(folders, t), [folders, t]);
 
   /** 中心区域标题：当前目录路径 */
   const selectedFolderName = useMemo(() => {
     if (selectedFolderId === ALL_FOLDER_KEY) {
-      return '全部文档';
+      return t('doc.allDocs');
     }
     const names: string[] = [];
     const walk = (nodes: DocFolder[], trail: string[]) => {
@@ -297,53 +303,57 @@ export default function DocumentCenter() {
       });
     };
     walk(folders, []);
-    return names.length > 0 ? names.join(' / ') : '文档列表';
-  }, [folders, selectedFolderId]);
+    return names.length > 0 ? names.join(' / ') : t('doc.docList');
+  }, [folders, selectedFolderId, t]);
 
   const columns: TableProps<PdmDocument>['columns'] = [
-    { title: '文档编号', dataIndex: 'docNo', key: 'docNo', width: 170 },
-    { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('doc.colDocNo'), dataIndex: 'docNo', key: 'docNo', width: 170 },
+    { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '类型',
+      title: t('doc.colType'),
       dataIndex: 'docType',
       key: 'docType',
       width: 100,
-      render: (value: DocType) => DOC_TYPE_LABEL[value] ?? value,
+      render: (value: DocType) => docTypeLabel(value, t),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: DocStatus) => {
-        const status = STATUS_LABEL[value] ?? { color: 'default', label: value };
-        return <Tag color={status.color}>{status.label}</Tag>;
+        const meta = STATUS_META[value];
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>;
       },
     },
     {
-      title: '最新版本',
+      title: t('doc.latestVersion'),
       dataIndex: 'latestVersionNo',
       key: 'latestVersionNo',
       width: 100,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '检出',
+      title: t('doc.checkout'),
       key: 'checkedOut',
       width: 90,
       render: (_, record) =>
-        record.checkedOutBy ? <Tag color="orange">已检出</Tag> : <Tag>可编辑</Tag>,
+        record.checkedOutBy ? (
+          <Tag color="orange">{t('doc.checkedOutTag')}</Tag>
+        ) : (
+          <Tag>{t('doc.editable')}</Tag>
+        ),
     },
-    { title: '设计人', dataIndex: 'ownerName', key: 'ownerName', width: 100 },
-    { title: '更新时间', dataIndex: 'updateTime', key: 'updateTime', width: 170 },
+    { title: t('doc.owner'), dataIndex: 'ownerName', key: 'ownerName', width: 100 },
+    { title: t('common.updateTime'), dataIndex: 'updateTime', key: 'updateTime', width: 170 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 340,
       render: (_, record) => (
         <Space size={0} wrap>
           <Button type="link" size="small" onClick={() => openVersions(record)}>
-            版本
+            {t('doc.version')}
           </Button>
           {hasPermission('sys:pdm:doc:acl:list') ? (
             <Button
@@ -351,39 +361,39 @@ export default function DocumentCenter() {
               size="small"
               onClick={() => openAcl('DOCUMENT', record.id, record.docNo)}
             >
-              权限
+              {t('doc.acl')}
             </Button>
           ) : null}
           {hasPermission('sys:pdm:doc:version') ? (
             <Button type="link" size="small" onClick={() => openUpload(record, 'upload')}>
-              上传
+              {t('common.upload')}
             </Button>
           ) : null}
           {hasPermission('sys:pdm:doc:checkout') && !record.checkedOutBy ? (
             <Button type="link" size="small" onClick={() => void handleCheckOut(record)}>
-              检出
+              {t('doc.checkout')}
             </Button>
           ) : null}
           {hasPermission('sys:pdm:doc:version') &&
           record.checkedOutBy !== undefined &&
           record.checkedOutBy === currentUserId ? (
             <Button type="link" size="small" onClick={() => openUpload(record, 'checkin')}>
-              检入
+              {t('doc.checkin')}
             </Button>
           ) : null}
           {hasPermission('sys:pdm:doc:edit') ? (
             <Button type="link" size="small" onClick={() => handleEditDocument(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {hasPermission('sys:pdm:doc:delete') ? (
             <Popconfirm
-              title="删除图文档"
-              description="存在已发布版本的文档不可删除，确认继续？"
+              title={t('doc.deleteDocTitle')}
+              description={t('doc.deleteDocDesc')}
               onConfirm={() => void handleDeleteDocument(record)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -396,7 +406,7 @@ export default function DocumentCenter() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Card
         size="small"
-        title="目录"
+        title={t('doc.folderPanel')}
         extra={
           <Space size={4}>
             {selectedFolderId !== ALL_FOLDER_KEY && hasPermission('sys:pdm:doc:acl:list') ? (
@@ -404,24 +414,24 @@ export default function DocumentCenter() {
                 size="small"
                 onClick={() => openAcl('FOLDER', selectedFolderId, selectedFolderName)}
               >
-                目录权限
+                {t('doc.folderAcl')}
               </Button>
             ) : null}
             {canManageFolder ? (
               <>
                 <Button size="small" type="primary" onClick={handleCreateFolder}>
-                  新建目录
+                  {t('doc.newFolder')}
                 </Button>
                 <Button size="small" onClick={handleEditFolder}>
-                  重命名/移动
+                  {t('doc.renameMove')}
                 </Button>
                 <Popconfirm
-                  title="删除目录"
-                  description="仅空目录（无子目录、无文档）可删除，确认继续？"
+                  title={t('doc.deleteFolderTitle')}
+                  description={t('doc.deleteFolderDesc')}
                   onConfirm={() => void handleDeleteFolder()}
                 >
                   <Button size="small" danger>
-                    删除目录
+                    {t('doc.deleteFolder')}
                   </Button>
                 </Popconfirm>
               </>
@@ -439,7 +449,7 @@ export default function DocumentCenter() {
             onSelect={(keys) => handleSelectFolder(keys)}
           />
         ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无目录" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('doc.emptyFolders')} />
         )}
       </Card>
 
@@ -449,7 +459,7 @@ export default function DocumentCenter() {
         extra={
           hasPermission('sys:pdm:doc:add') ? (
             <Button type="primary" size="small" onClick={handleCreateDocument}>
-              新建图文档
+              {t('doc.newDoc')}
             </Button>
           ) : null
         }
@@ -457,7 +467,7 @@ export default function DocumentCenter() {
         <Space wrap style={{ marginBottom: 12 }}>
           <Input
             allowClear
-            placeholder="编号 / 标题 / 零件号 / 标签"
+            placeholder={t('doc.searchPlaceholder')}
             style={{ width: 240 }}
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
@@ -465,29 +475,29 @@ export default function DocumentCenter() {
           />
           <Select<DocType>
             allowClear
-            placeholder="文档类型"
+            placeholder={t('doc.docType')}
             style={{ width: 130 }}
-            options={DOC_TYPE_OPTIONS}
+            options={docTypeOptions(t)}
             value={docType}
             onChange={(value) => setDocType(value)}
           />
           <Select<DocStatus>
             allowClear
-            placeholder="状态"
+            placeholder={t('doc.statusFilter')}
             style={{ width: 120 }}
             options={[
-              { value: 'DRAFT', label: '草稿' },
-              { value: 'RELEASED', label: '已发布' },
+              { value: 'DRAFT', label: t('doc.statusDraft') },
+              { value: 'RELEASED', label: t('doc.statusReleased') },
             ]}
             value={status}
             onChange={(value) => setStatus(value)}
           />
           <Button type="primary" onClick={handleSearch}>
-            查询
+            {t('common.search')}
           </Button>
-          <Button onClick={handleReset}>重置</Button>
+          <Button onClick={handleReset}>{t('common.reset')}</Button>
           {hasPermission('sys:pdm:doc:export') ? (
-            <Button onClick={() => void handleExport()}>导出</Button>
+            <Button onClick={() => void handleExport()}>{t('common.export')}</Button>
           ) : null}
         </Space>
         <Table<PdmDocument>
@@ -501,7 +511,7 @@ export default function DocumentCenter() {
             pageSize,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('doc.totalCount', { count }),
             onChange: (page, size) => {
               setCurrent(page);
               setPageSize(size);

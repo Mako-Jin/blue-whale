@@ -9,7 +9,8 @@ import {
   type DocType,
   type PdmDocument,
 } from '../../api/document';
-import { DOC_TYPE_OPTIONS, type FolderOption } from './utils';
+import { useI18n } from '../../i18n';
+import { docTypeOptions, type FolderOption } from './utils';
 
 interface DocumentFormProps {
   open: boolean;
@@ -31,6 +32,7 @@ export default function DocumentForm({
   onCancel,
   onSaved,
 }: DocumentFormProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<DocumentInput>();
 
   useEffect(() => {
@@ -57,10 +59,10 @@ export default function DocumentForm({
     const values = await form.validateFields();
     if (initial) {
       await updateDocument(initial.id, values);
-      message.success('图文档已更新');
+      message.success(t('doc.docUpdated'));
     } else {
       await createDocument(values);
-      message.success('图文档已创建');
+      message.success(t('doc.docCreated'));
     }
     onSaved();
   };
@@ -68,7 +70,7 @@ export default function DocumentForm({
   return (
     <Modal
       open={open}
-      title={initial ? '编辑图文档' : '新建图文档'}
+      title={initial ? t('doc.editDoc') : t('doc.newDoc')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -77,41 +79,46 @@ export default function DocumentForm({
       <Form form={form} layout="vertical">
         <Form.Item
           name="folderId"
-          label="所属目录"
-          rules={[{ required: true, message: '请选择所属目录' }]}
+          label={t('doc.folder')}
+          rules={[{ required: true, message: t('doc.folderRequired') }]}
         >
           <Select
             options={folderOptions}
-            placeholder="请选择目录"
+            placeholder={t('doc.folderPlaceholder')}
             showSearch
             optionFilterProp="label"
           />
         </Form.Item>
-        <Form.Item name="docNo" label="文档编号">
-          <Input placeholder="留空则自动生成，如 DOC-20261104-000001" disabled={Boolean(initial)} />
+        <Form.Item name="docNo" label={t('doc.docNo')}>
+          <Input placeholder={t('doc.docNoPlaceholder')} disabled={Boolean(initial)} />
         </Form.Item>
         <Form.Item
           name="title"
-          label="文档标题"
-          rules={[{ required: true, message: '请输入文档标题' }]}
+          label={t('doc.docTitle')}
+          rules={[{ required: true, message: t('doc.docTitleRequired') }]}
         >
-          <Input placeholder="如 主机外壳装配图" maxLength={255} />
+          <Input placeholder={t('doc.docTitlePlaceholder')} maxLength={255} />
         </Form.Item>
         <Form.Item
           name="docType"
-          label="文档类型"
-          rules={[{ required: true, message: '请选择文档类型' }]}
+          label={t('doc.docType')}
+          rules={[{ required: true, message: t('doc.docTypeRequired') }]}
         >
-          <Select<DocType> options={DOC_TYPE_OPTIONS} />
+          <Select<DocType> options={docTypeOptions(t)} />
         </Form.Item>
-        <Form.Item name="partNo" label="关联零件号">
-          <Input placeholder="选填，如 PART-001" maxLength={64} />
+        <Form.Item name="partNo" label={t('doc.partNo')}>
+          <Input placeholder={t('doc.partNoPlaceholder')} maxLength={64} />
         </Form.Item>
-        <Form.Item name="tags" label="标签">
-          <Input placeholder="选填，逗号分隔，如 钣金,外壳" maxLength={255} />
+        <Form.Item name="tags" label={t('doc.tags')}>
+          <Input placeholder={t('doc.tagsPlaceholder')} maxLength={255} />
         </Form.Item>
-        <Form.Item name="description" label="说明">
-          <Input.TextArea rows={3} placeholder="选填" maxLength={500} showCount />
+        <Form.Item name="description" label={t('doc.description')}>
+          <Input.TextArea
+            rows={3}
+            placeholder={t('doc.optionalPlaceholder')}
+            maxLength={500}
+            showCount
+          />
         </Form.Item>
       </Form>
     </Modal>

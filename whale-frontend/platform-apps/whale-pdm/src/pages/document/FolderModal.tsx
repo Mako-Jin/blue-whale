@@ -3,15 +3,17 @@
 import { useEffect } from 'react';
 import { Form, Input, InputNumber, Modal, Select, message } from 'antd';
 import { createFolder, updateFolder, type DocFolder, type FolderInput } from '../../api/document';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import type { FolderOption } from './utils';
 
-/** 目录类型选项 */
-const FOLDER_TYPE_OPTIONS = [
-  { value: 'PRODUCT', label: '产品图纸' },
-  { value: 'PROJECT', label: '项目资料' },
-  { value: 'DOC_TYPE', label: '技术文档' },
-  { value: 'CUSTOM', label: '自定义' },
-];
+/** 目录类型 → 词条键（模块级只存键，渲染期现翻） */
+const FOLDER_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  PRODUCT: 'doc.folderTypeProduct',
+  PROJECT: 'doc.folderTypeProject',
+  DOC_TYPE: 'doc.folderTypeDocType',
+  CUSTOM: 'doc.folderTypeCustom',
+};
 
 interface FolderModalProps {
   open: boolean;
@@ -33,7 +35,12 @@ export default function FolderModal({
   onCancel,
   onSaved,
 }: FolderModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<FolderInput>();
+  const folderTypeOptions = Object.entries(FOLDER_TYPE_LABEL_KEYS).map(([value, key]) => ({
+    value,
+    label: t(key),
+  }));
 
   useEffect(() => {
     if (!open) {
@@ -57,10 +64,10 @@ export default function FolderModal({
     const values = await form.validateFields();
     if (initial) {
       await updateFolder(initial.id, values);
-      message.success('目录已更新');
+      message.success(t('doc.folderUpdated'));
     } else {
       await createFolder(values);
-      message.success('目录已创建');
+      message.success(t('doc.folderCreated'));
     }
     onSaved();
   };
@@ -68,35 +75,35 @@ export default function FolderModal({
   return (
     <Modal
       open={open}
-      title={initial ? '编辑目录' : '新建目录'}
+      title={initial ? t('doc.editFolder') : t('doc.newFolder')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
     >
       <Form form={form} layout="vertical">
-        <Form.Item name="parentId" label="上级目录">
+        <Form.Item name="parentId" label={t('doc.parentFolder')}>
           <Select
-            options={[{ value: 0, label: '根目录' }, ...parentOptions]}
-            placeholder="默认根目录"
+            options={[{ value: 0, label: t('doc.rootFolder') }, ...parentOptions]}
+            placeholder={t('doc.parentPlaceholder')}
             showSearch
             optionFilterProp="label"
           />
         </Form.Item>
         <Form.Item
           name="name"
-          label="目录名称"
-          rules={[{ required: true, message: '请输入目录名称' }]}
+          label={t('doc.folderName')}
+          rules={[{ required: true, message: t('doc.folderNameRequired') }]}
         >
-          <Input placeholder="如 主机装配图" maxLength={128} />
+          <Input placeholder={t('doc.folderNamePlaceholder')} maxLength={128} />
         </Form.Item>
-        <Form.Item name="folderType" label="目录类型">
-          <Select options={FOLDER_TYPE_OPTIONS} />
+        <Form.Item name="folderType" label={t('doc.folderType')}>
+          <Select options={folderTypeOptions} />
         </Form.Item>
-        <Form.Item name="sortNo" label="排序号">
+        <Form.Item name="sortNo" label={t('doc.sortNo')}>
           <InputNumber min={0} max={9999} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
-          <Input.TextArea rows={2} maxLength={255} placeholder="选填" />
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} placeholder={t('doc.optionalPlaceholder')} />
         </Form.Item>
       </Form>
     </Modal>

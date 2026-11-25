@@ -4,11 +4,13 @@ import { Button, Space, Table, Tag } from 'antd';
 import type { TableProps } from 'antd';
 import { listPdmProducts, type PdmProduct } from '../api/pdm';
 import { hasPermission } from '../utils/permission';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 
-/** 状态文案映射 */
-const STATUS_LABEL: Record<PdmProduct['status'], string> = {
-  ENABLED: '启用',
-  DISABLED: '禁用',
+/** 状态 → 词条键（模块级只存键，渲染期现翻） */
+const STATUS_LABEL_KEYS: Record<PdmProduct['status'], MessageKey> = {
+  ENABLED: 'product.statusEnabled',
+  DISABLED: 'product.statusDisabled',
 };
 
 interface ListProps {
@@ -21,6 +23,7 @@ interface ListProps {
 }
 
 export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
+  const { t } = useI18n();
   const [data, setData] = useState<PdmProduct[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -39,26 +42,30 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
   }, [load, refreshKey]);
 
   const columns: TableProps<PdmProduct>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code' },
-    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: t('common.code'), dataIndex: 'code', key: 'code' },
+    { title: t('common.name'), dataIndex: 'name', key: 'name' },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       render: (value) => {
         const status = value as PdmProduct['status'];
-        return <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{STATUS_LABEL[status]}</Tag>;
+        return (
+          <Tag color={status === 'ENABLED' ? 'green' : 'default'}>
+            {t(STATUS_LABEL_KEYS[status])}
+          </Tag>
+        );
       },
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 120,
       render: (_, record) =>
         hasPermission('sys:pdm:product:edit') ? (
           <Button type="link" onClick={() => onEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -68,7 +75,7 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       {hasPermission('sys:pdm:product:add') ? (
         <Button type="primary" onClick={onCreate}>
-          新增
+          {t('common.create')}
         </Button>
       ) : null}
       <Table<PdmProduct> rowKey="id" loading={loading} columns={columns} dataSource={data} />

@@ -12,18 +12,22 @@ import {
   type PdmDocumentVersion,
 } from '../../api/document';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
 import { formatFileSize, saveBlob } from './utils';
 
-const VERSION_STATUS: Record<string, { color: string; label: string }> = {
-  DRAFT: { color: 'blue', label: '草稿' },
-  RELEASED: { color: 'green', label: '已发布' },
-  OBSOLETE: { color: 'default', label: '已失效' },
+/** 版本状态 → 颜色 + 词条键（模块级只存键，渲染期现翻） */
+const VERSION_STATUS: Record<string, { color: string; labelKey: MessageKey }> = {
+  DRAFT: { color: 'blue', labelKey: 'doc.statusDraft' },
+  RELEASED: { color: 'green', labelKey: 'doc.statusReleased' },
+  OBSOLETE: { color: 'default', labelKey: 'doc.statusObsolete' },
 };
 
-const SOURCE_LABEL: Record<string, string> = {
-  UPLOAD: '上传',
-  CHECKIN: '检入',
-  ROLLBACK: '回滚',
+/** 版本来源 → 词条键 */
+const SOURCE_LABEL_KEYS: Record<string, MessageKey> = {
+  UPLOAD: 'doc.sourceUpload',
+  CHECKIN: 'doc.sourceCheckin',
+  ROLLBACK: 'doc.sourceRollback',
 };
 
 interface VersionDrawerProps {
@@ -35,6 +39,7 @@ interface VersionDrawerProps {
 }
 
 export default function VersionDrawer({ open, document, onClose, onChanged }: VersionDrawerProps) {
+  const { t } = useI18n();
   const [versions, setVersions] = useState<PdmDocumentVersion[]>([]);
   const [loading, setLoading] = useState(false);
   const [actingId, setActingId] = useState<number | null>(null);
@@ -65,7 +70,7 @@ export default function VersionDrawer({ open, document, onClose, onChanged }: Ve
     setActingId(version.id);
     try {
       await releaseVersion(document.id, version.id);
-      message.success(`版本 ${version.versionNo} 已发布`);
+      message.success(t('doc.versionPublished', { no: version.versionNo }));
       await load();
       onChanged();
     } finally {
@@ -80,7 +85,7 @@ export default function VersionDrawer({ open, document, onClose, onChanged }: Ve
     setActingId(version.id);
     try {
       await rollbackVersion(document.id, version.id);
-      message.success(`已基于 ${version.versionNo} 生成新草稿`);
+      message.success(t('doc.draftFromVersion', { no: version.versionNo }));
       await load();
       onChanged();
     } finally {
@@ -102,41 +107,44 @@ export default function VersionDrawer({ open, document, onClose, onChanged }: Ve
   };
 
   const columns: TableProps<PdmDocumentVersion>['columns'] = [
-    { title: '版本号', dataIndex: 'versionNo', key: 'versionNo', width: 90 },
+    { title: t('doc.versionNo'), dataIndex: 'versionNo', key: 'versionNo', width: 90 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => {
-        const status = VERSION_STATUS[value] ?? { color: 'default', label: value };
-        return <Tag color={status.color}>{status.label}</Tag>;
+        const meta = VERSION_STATUS[value];
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>;
       },
     },
-    { title: '文件名', dataIndex: 'fileName', key: 'fileName', ellipsis: true },
+    { title: t('doc.fileName'), dataIndex: 'fileName', key: 'fileName', ellipsis: true },
     {
-      title: '大小',
+      title: t('doc.fileSize'),
       dataIndex: 'fileSize',
       key: 'fileSize',
       width: 90,
       render: (value?: number) => formatFileSize(value),
     },
     {
-      title: '来源',
+      title: t('doc.source'),
       dataIndex: 'source',
       key: 'source',
       width: 80,
-      render: (value: string) => SOURCE_LABEL[value] ?? value,
+      render: (value: string) => {
+        const key = SOURCE_LABEL_KEYS[value];
+        return key ? t(key) : value;
+      },
     },
-    { title: '变更说明', dataIndex: 'changeNote', key: 'changeNote', ellipsis: true },
+    { title: t('doc.changeNote'), dataIndex: 'changeNote', key: 'changeNote', ellipsis: true },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 170,
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 180,
       render: (_, record) => (
@@ -148,7 +156,7 @@ export default function VersionDrawer({ open, document, onClose, onChanged }: Ve
               loading={actingId === record.id}
               onClick={() => void handleDownload(record)}
             >
-              下载
+              {t('common.download')}
             </Button>
           ) : null}
           {record.status === 'DRAFT' && hasPermission('sys:pdm:doc:release') ? (
@@ -158,7 +166,7 @@ export default function VersionDrawer({ open, document, onClose, onChanged }: Ve
               loading={actingId === record.id}
               onClick={() => void handleRelease(record)}
             >
-              发布
+              {t('doc.publish')}
             </Button>
           ) : null}
           {record.status !== 'DRAFT' && hasPermission('sys:pdm:doc:rollback') ? (
@@ -168,7 +176,7 @@ export default function VersionDrawer({ open, document, onClose, onChanged }: Ve
               loading={actingId === record.id}
               onClick={() => void handleRollback(record)}
             >
-              回滚
+              {t('doc.rollback')}
             </Button>
           ) : null}
         </Space>
@@ -179,7 +187,7 @@ export default function VersionDrawer({ open, document, onClose, onChanged }: Ve
   return (
     <Drawer
       open={open}
-      title={document ? `版本历史 - ${document.docNo}` : '版本历史'}
+      title={document ? t('doc.versionHistoryOf', { no: document.docNo }) : t('doc.versionHistory')}
       width={900}
       onClose={onClose}
     >
