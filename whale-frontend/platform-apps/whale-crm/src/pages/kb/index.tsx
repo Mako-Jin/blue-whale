@@ -29,11 +29,13 @@ import {
 } from '../../api/service';
 import {
   KB_STATUS_COLOR,
-  KB_STATUS_LABEL,
-  KB_STATUS_OPTIONS,
-  KB_VISIBLE_SCOPE_LABEL,
-  KB_VISIBLE_SCOPE_OPTIONS,
+  KB_STATUS_LABEL_KEYS,
+  KB_VISIBLE_SCOPE_LABEL_KEYS,
+  enumOptions,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface KbFilterValues {
@@ -64,7 +66,7 @@ interface KbFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 interface KbFormModalProps {
@@ -76,6 +78,7 @@ interface KbFormModalProps {
 
 /** 知识引用新建 / 编辑弹窗 */
 function KbFormModal({ open, record, onCancel, onSaved }: KbFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<KbFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -120,10 +123,10 @@ function KbFormModal({ open, record, onCancel, onSaved }: KbFormModalProps) {
       };
       if (record) {
         await updateKbRef(record.id, payload);
-        message.success('知识引用已更新');
+        message.success(t('kb.updated'));
       } else {
         await createKbRef(payload);
-        message.success('知识引用已创建');
+        message.success(t('kb.created'));
       }
       onSaved();
     } catch (error) {
@@ -138,11 +141,11 @@ function KbFormModal({ open, record, onCancel, onSaved }: KbFormModalProps) {
   return (
     <Modal
       open={open}
-      title={record ? `编辑知识引用：${record.title}` : '新建知识引用'}
+      title={record ? t('kb.editRef', { name: record.title }) : t('kb.newRef')}
       width={820}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={() => void handleOk()}
       onCancel={onCancel}
       destroyOnClose
@@ -150,43 +153,43 @@ function KbFormModal({ open, record, onCancel, onSaved }: KbFormModalProps) {
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="title"
-          label="FAQ 标题"
-          rules={[{ required: true, message: '请输入 FAQ 标题' }]}
+          label={t('kb.faqTitle')}
+          rules={[{ required: true, message: t('kb.requiredFaqTitle') }]}
         >
           <Input maxLength={255} showCount />
         </Form.Item>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="category" label="分类" style={{ flex: 1 }}>
+          <Form.Item name="category" label={t('kb.category')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="visibleScope" label="可见范围" style={{ flex: 1 }}>
-            <Select options={KB_VISIBLE_SCOPE_OPTIONS} />
+          <Form.Item name="visibleScope" label={t('kb.visibleScope')} style={{ flex: 1 }}>
+            <Select options={enumOptions(KB_VISIBLE_SCOPE_LABEL_KEYS, t)} />
           </Form.Item>
-          <Form.Item name="status" label="状态" style={{ flex: 1 }}>
-            <Select options={KB_STATUS_OPTIONS} />
+          <Form.Item name="status" label={t('common.status')} style={{ flex: 1 }}>
+            <Select options={enumOptions(KB_STATUS_LABEL_KEYS, t)} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="productTags" label="产品标签（逗号分隔）" style={{ flex: 1 }}>
+          <Form.Item name="productTags" label={t('kb.productTags')} style={{ flex: 1 }}>
             <Input maxLength={255} />
           </Form.Item>
-          <Form.Item name="faultTags" label="故障标签（逗号分隔）" style={{ flex: 1 }}>
+          <Form.Item name="faultTags" label={t('kb.faultTags')} style={{ flex: 1 }}>
             <Input maxLength={255} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="docId" label="whale-doc 文档 ID" style={{ flex: 1 }}>
+          <Form.Item name="docId" label={t('kb.docId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="docVersion" label="文档版本（缺省取当前版本）" style={{ flex: 1 }}>
+          <Form.Item name="docVersion" label={t('kb.docVersion')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="ownerId" label="负责人 ID" style={{ flex: 1 }}>
+          <Form.Item name="ownerId" label={t('kb.ownerId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label="归属部门 ID" style={{ flex: 1 }}>
+          <Form.Item name="deptId" label={t('kb.deptId')} style={{ flex: 1 }}>
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
@@ -197,6 +200,7 @@ function KbFormModal({ open, record, onCancel, onSaved }: KbFormModalProps) {
 
 /** 知识库页 */
 export default function KbPage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<KbFilterValues>();
   const [rows, setRows] = useState<KbRefView[]>([]);
   const [total, setTotal] = useState(0);
@@ -242,7 +246,7 @@ export default function KbPage() {
   const handleDelete = async (row: KbRefView) => {
     try {
       await deleteKbRef(row.id);
-      message.success('知识引用已删除');
+      message.success(t('kb.deleted'));
       void loadData();
     } catch (error) {
       message.error(errorText(error));
@@ -253,22 +257,22 @@ export default function KbPage() {
     try {
       const updated = await hitKbRef(row.id);
       setRows((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
-      message.success('引用命中已记录');
+      message.success(t('kb.hitRecorded'));
     } catch (error) {
       message.error(errorText(error));
     }
   };
 
   const columns: TableProps<KbRefView>['columns'] = [
-    { title: 'FAQ 标题', dataIndex: 'title', width: 260, ellipsis: true },
+    { title: t('kb.faqTitle'), dataIndex: 'title', width: 260, ellipsis: true },
     {
-      title: '分类',
+      title: t('kb.category'),
       dataIndex: 'category',
       width: 120,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '标签',
+      title: t('kb.tags'),
       dataIndex: 'productTags',
       width: 220,
       render: (_: unknown, row) => (
@@ -279,45 +283,45 @@ export default function KbPage() {
       ),
     },
     {
-      title: '可见范围',
+      title: t('kb.visibleScope'),
       dataIndex: 'visibleScope',
       width: 110,
-      render: (value?: string | null) => KB_VISIBLE_SCOPE_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value?: string | null) => labelOf(KB_VISIBLE_SCOPE_LABEL_KEYS, value, t),
     },
     {
-      title: 'whale-doc 引用',
+      title: t('kb.docRef'),
       dataIndex: 'docId',
       width: 170,
       render: (_: unknown, row) => (
         <Space size={4} wrap>
-          <Typography.Text>{row.docId ? `#${row.docId}` : '未关联'}</Typography.Text>
+          <Typography.Text>{row.docId ? `#${row.docId}` : t('kb.notLinked')}</Typography.Text>
           {row.docVersion ? <Tag>v{row.docVersion}</Tag> : null}
           {row.docId ? (
             <Tag color={row.docAvailable ? 'green' : 'red'}>
-              {row.docAvailable ? '可用' : '不可用'}
+              {row.docAvailable ? t('kb.available') : t('kb.unavailable')}
             </Tag>
           ) : null}
         </Space>
       ),
     },
     {
-      title: '命中',
+      title: t('kb.hits'),
       dataIndex: 'hitCount',
       width: 90,
       render: (value?: number | null) => value ?? 0,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value?: string | null) => (
         <Tag color={KB_STATUS_COLOR[value ?? '']}>
-          {KB_STATUS_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(KB_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 220,
@@ -332,22 +336,22 @@ export default function KbPage() {
                 setFormOpen(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {hasPermission('sys:crm:kb:manage') && (
             <Button size="small" type="link" onClick={() => void handleHit(row)}>
-              引用 +1
+              {t('kb.hitPlus')}
             </Button>
           )}
           {hasPermission('sys:crm:kb:manage') && (
             <Popconfirm
-              title="删除知识引用"
-              description="仅删除 CRM 元数据，不删除 whale-doc 正文"
+              title={t('kb.deleteRef')}
+              description={t('kb.deleteDesc')}
               onConfirm={() => void handleDelete(row)}
             >
               <Button size="small" type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -358,7 +362,7 @@ export default function KbPage() {
 
   return (
     <Card
-      title="知识库"
+      title={t('kb.title')}
       extra={
         hasPermission('sys:crm:kb:manage') && (
           <Button
@@ -368,7 +372,7 @@ export default function KbPage() {
               setFormOpen(true);
             }}
           >
-            新建知识引用
+            {t('kb.newRef')}
           </Button>
         )
       }
@@ -380,33 +384,33 @@ export default function KbPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="标题 / 产品标签 / 故障标签" allowClear style={{ width: 240 }} />
+          <Input placeholder={t('kb.keywordPlaceholder')} allowClear style={{ width: 240 }} />
         </Form.Item>
         <Form.Item name="category">
-          <Input placeholder="分类" allowClear style={{ width: 140 }} />
+          <Input placeholder={t('kb.category')} allowClear style={{ width: 140 }} />
         </Form.Item>
         <Form.Item name="visibleScope">
           <Select
-            placeholder="可见范围"
+            placeholder={t('kb.visibleScope')}
             allowClear
             style={{ width: 140 }}
-            options={KB_VISIBLE_SCOPE_OPTIONS}
+            options={enumOptions(KB_VISIBLE_SCOPE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 120 }}
-            options={KB_STATUS_OPTIONS}
+            options={enumOptions(KB_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -421,12 +425,12 @@ export default function KbPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        正文归 whale-doc：保存时调用文档内网接口校验并记录可用版本；不可用时降级标记，不复制正文。
+        {t('kb.footnote')}
       </Typography.Text>
 
       <KbFormModal

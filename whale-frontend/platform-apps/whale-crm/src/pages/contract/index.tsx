@@ -30,10 +30,13 @@ import {
 import { hasPermission } from '../../utils/permission';
 import {
   CONTRACT_RENEWAL_COLOR,
-  CONTRACT_RENEWAL_LABEL,
-  CONTRACT_RENEWAL_OPTIONS,
+  CONTRACT_RENEWAL_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface ContractFilterValues {
@@ -50,7 +53,7 @@ interface ContractFilterValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -77,6 +80,7 @@ interface RenewalFormValues {
 
 /** 合同台账页 */
 export default function ContractPage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<ContractFilterValues>();
   const [renewalForm] = Form.useForm<RenewalFormValues>();
   const [rows, setRows] = useState<ContractView[]>([]);
@@ -143,13 +147,13 @@ export default function ContractPage() {
 
   const handleSync = async () => {
     if (!syncCustomerId) {
-      message.error('请输入客户 ID');
+      message.error(t('ct.requiredCustomerId'));
       return;
     }
     setSyncLoading(true);
     try {
       const count = await syncContracts(syncCustomerId);
-      message.success(`合同投影同步完成，共 ${count} 份合同`);
+      message.success(t('ct.synced', { count }));
       setSyncOpen(false);
       setSyncCustomerId(null);
       void loadData();
@@ -184,7 +188,7 @@ export default function ContractPage() {
     try {
       const values = await renewalForm.validateFields();
       await markContractRenewal(renewing.id, values);
-      message.success('续约标记已保存');
+      message.success(t('ct.renewalSaved'));
       setRenewing(null);
       void loadData();
       if (tabKey === 'expiring') {
@@ -199,97 +203,97 @@ export default function ContractPage() {
 
   const columns: TableProps<ContractView>['columns'] = [
     {
-      title: '合同编号',
+      title: t('ct.contractNo'),
       dataIndex: 'contractNo',
       width: 170,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '标题',
+      title: t('ct.heading'),
       dataIndex: 'title',
       width: 200,
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '客户 ID',
+      title: t('common.customerId'),
       dataIndex: 'customerId',
       width: 100,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '合同金额',
+      title: t('ct.amount'),
       dataIndex: 'amount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '生效日期',
+      title: t('ct.effectiveDate'),
       dataIndex: 'effectiveDate',
       width: 120,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '到期日期',
+      title: t('ct.expireDate'),
       dataIndex: 'expireDate',
       width: 120,
       render: (value?: string | null, row?: ContractView) => (
         <Space size={4}>
           {value || '-'}
-          {row?.expired ? <Tag color="red">已到期</Tag> : null}
+          {row?.expired ? <Tag color="red">{t('ct.expired')}</Tag> : null}
         </Space>
       ),
     },
     {
-      title: '距到期',
+      title: t('ct.daysToExpire'),
       dataIndex: 'daysToExpire',
       width: 90,
       align: 'right',
       render: (value?: number | null) =>
-        value === null || value === undefined ? '-' : `${value} 天`,
+        value === null || value === undefined ? '-' : t('ct.days', { n: value }),
     },
     {
-      title: '续约状态',
+      title: t('ct.renewalStatus'),
       dataIndex: 'renewalStatus',
       width: 110,
       render: (value?: string | null) => (
         <Tag color={CONTRACT_RENEWAL_COLOR[value ?? '']}>
-          {CONTRACT_RENEWAL_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(CONTRACT_RENEWAL_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '负责人',
+      title: t('common.owner'),
       dataIndex: 'ownerId',
       width: 90,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '最近同步',
+      title: t('ct.lastSync'),
       dataIndex: 'lastSyncAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 150,
       render: (_, row) => (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => setDetail(row)}>
-            详情
+            {t('ct.detail')}
           </Button>
           {hasPermission('sys:crm:contract:renewal') && (
             <Button size="small" type="link" onClick={() => void openRenewal(row)}>
-              续约
+              {t('ct.renewal')}
             </Button>
           )}
         </Space>
@@ -299,11 +303,11 @@ export default function ContractPage() {
 
   return (
     <Card
-      title="合同台账"
+      title={t('ct.title')}
       extra={
         hasPermission('sys:crm:contract:sync') ? (
           <Button type="primary" onClick={() => setSyncOpen(true)}>
-            按客户同步
+            {t('ct.syncByCustomer')}
           </Button>
         ) : null
       }
@@ -312,8 +316,8 @@ export default function ContractPage() {
         activeKey={tabKey}
         onChange={setTabKey}
         items={[
-          { key: 'ledger', label: '合同台账' },
-          { key: 'expiring', label: '到期提醒' },
+          { key: 'ledger', label: t('ct.title') },
+          { key: 'expiring', label: t('ct.expiring') },
         ]}
       />
       {tabKey === 'ledger' ? (
@@ -325,28 +329,28 @@ export default function ContractPage() {
             style={{ marginBottom: 16, rowGap: 12 }}
           >
             <Form.Item name="keyword">
-              <Input placeholder="合同编号 / 标题" allowClear style={{ width: 190 }} />
+              <Input placeholder={t('ct.keywordPlaceholder')} allowClear style={{ width: 190 }} />
             </Form.Item>
             <Form.Item name="customerId">
-              <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 130 }} />
+              <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
             </Form.Item>
             <Form.Item name="status">
-              <Input placeholder="合同状态" allowClear style={{ width: 130 }} />
+              <Input placeholder={t('ct.contractStatus')} allowClear style={{ width: 130 }} />
             </Form.Item>
             <Form.Item name="renewalStatus">
               <Select
-                placeholder="续约状态"
+                placeholder={t('ct.renewalStatus')}
                 allowClear
                 style={{ width: 130 }}
-                options={CONTRACT_RENEWAL_OPTIONS}
+                options={enumOptions(CONTRACT_RENEWAL_LABEL_KEYS, t)}
               />
             </Form.Item>
             <Form.Item>
               <Space>
                 <Button type="primary" htmlType="submit">
-                  查询
+                  {t('common.search')}
                 </Button>
-                <Button onClick={handleReset}>重置</Button>
+                <Button onClick={handleReset}>{t('common.reset')}</Button>
               </Space>
             </Form.Item>
           </Form>
@@ -361,7 +365,7 @@ export default function ContractPage() {
               pageSize: page.size,
               total,
               showSizeChanger: true,
-              showTotal: (count) => `共 ${count} 条`,
+              showTotal: (count) => t('common.total', { count }),
               onChange: (current, size) => setPage({ current, size }),
             }}
           />
@@ -369,39 +373,34 @@ export default function ContractPage() {
       ) : (
         <>
           <Space style={{ marginBottom: 16 }}>
-            <span>到期窗口</span>
+            <span>{t('ct.expireWindow')}</span>
             <Select
               value={expiringDays}
               style={{ width: 120 }}
-              options={[
-                { value: 7, label: '7 天' },
-                { value: 30, label: '30 天' },
-                { value: 60, label: '60 天' },
-                { value: 90, label: '90 天' },
-              ]}
+              options={[7, 30, 60, 90].map((n) => ({ value: n, label: t('ct.days', { n }) }))}
               onChange={setExpiringDays}
             />
-            <Button onClick={() => void loadExpiring()}>刷新</Button>
+            <Button onClick={() => void loadExpiring()}>{t('common.refresh')}</Button>
           </Space>
           <Table<ContractView>
             rowKey="id"
             columns={columns}
             dataSource={expiring}
             scroll={{ x: 1600 }}
-            pagination={{ pageSize: 10, showTotal: (count) => `共 ${count} 条` }}
+            pagination={{ pageSize: 10, showTotal: (count) => t('common.total', { count }) }}
           />
         </>
       )}
 
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        合同正文与签署归合同服务；CRM 只保存台账投影并按到期日生成续约提醒。
+        {t('ct.footnote')}
       </Typography.Text>
 
       <Modal
         open={syncOpen}
-        title="按客户同步合同投影"
-        okText="同步"
-        cancelText="取消"
+        title={t('ct.syncTitle')}
+        okText={t('ct.syncOk')}
+        cancelText={t('common.cancel')}
         confirmLoading={syncLoading}
         onOk={() => void handleSync()}
         onCancel={() => setSyncOpen(false)}
@@ -412,35 +411,35 @@ export default function ContractPage() {
             precision={0}
             value={syncCustomerId}
             onChange={(value) => setSyncCustomerId(value ?? null)}
-            placeholder="客户 ID"
+            placeholder={t('common.customerId')}
             style={{ width: '100%' }}
           />
           <Typography.Text type="secondary">
-            从合同服务拉取该客户的合同台账投影；重复同步按合同 ID 覆盖，不复制合同正文。
+            {t('ct.syncHint')}
           </Typography.Text>
         </Space>
       </Modal>
 
       <Modal
         open={Boolean(renewing)}
-        title={renewing ? `续约标记：${renewing.contractNo ?? renewing.title ?? ''}` : '续约标记'}
-        okText="保存"
-        cancelText="取消"
+        title={renewing ? t('ct.renewalTitle', { name: renewing.contractNo ?? renewing.title ?? '' }) : t('ct.renewalPlain')}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleRenewal()}
         onCancel={() => setRenewing(null)}
       >
         <Form form={renewalForm} layout="vertical">
           <Form.Item
             name="renewalStatus"
-            label="续约状态"
-            rules={[{ required: true, message: '请选择续约状态' }]}
+            label={t('ct.renewalStatus')}
+            rules={[{ required: true, message: t('ct.requiredRenewal') }]}
           >
-            <Select options={CONTRACT_RENEWAL_OPTIONS} />
+            <Select options={enumOptions(CONTRACT_RENEWAL_LABEL_KEYS, t)} />
           </Form.Item>
-          <Form.Item name="renewalOwnerId" label="续约负责人">
+          <Form.Item name="renewalOwnerId" label={t('ct.renewalOwner')}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="renewalRemark" label="续约备注">
+          <Form.Item name="renewalRemark" label={t('ct.renewalRemark')}>
             <Input.TextArea rows={3} maxLength={500} showCount />
           </Form.Item>
         </Form>
@@ -448,45 +447,45 @@ export default function ContractPage() {
 
       <Drawer
         open={Boolean(detail)}
-        title={detail ? `合同详情：${detail.contractNo ?? detail.title ?? ''}` : '合同详情'}
+        title={detail ? t('ct.detailTitle', { name: detail.contractNo ?? detail.title ?? '' }) : t('ct.detailPlain')}
         width={720}
         onClose={() => setDetail(null)}
       >
         {detail && (
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="合同编号">{detail.contractNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="合同服务 ID">{detail.contractId}</Descriptions.Item>
-            <Descriptions.Item label="标题" span={2}>
+            <Descriptions.Item label={t('ct.contractNo')}>{detail.contractNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.contractServiceId')}>{detail.contractId}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.heading')} span={2}>
               {detail.title || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="客户 ID">{detail.customerId}</Descriptions.Item>
-            <Descriptions.Item label="合同类别">{detail.category || '-'}</Descriptions.Item>
-            <Descriptions.Item label="合同金额">{formatAmount(detail.amount)}</Descriptions.Item>
-            <Descriptions.Item label="币种">{detail.currency || '-'}</Descriptions.Item>
-            <Descriptions.Item label="合同状态">{detail.status || '-'}</Descriptions.Item>
-            <Descriptions.Item label="续约状态">
+            <Descriptions.Item label={t('common.customerId')}>{detail.customerId}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.category')}>{detail.category || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.amount')}>{formatAmount(detail.amount)}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.currency')}>{detail.currency || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.contractStatus')}>{detail.status || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.renewalStatus')}>
               <Tag color={CONTRACT_RENEWAL_COLOR[detail.renewalStatus ?? '']}>
-                {CONTRACT_RENEWAL_LABEL[detail.renewalStatus ?? ''] ?? detail.renewalStatus ?? '-'}
+                {labelOf(CONTRACT_RENEWAL_LABEL_KEYS, detail.renewalStatus, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="生效日期">{detail.effectiveDate || '-'}</Descriptions.Item>
-            <Descriptions.Item label="到期日期">{detail.expireDate || '-'}</Descriptions.Item>
-            <Descriptions.Item label="距到期">
+            <Descriptions.Item label={t('ct.effectiveDate')}>{detail.effectiveDate || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.expireDate')}>{detail.expireDate || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.daysToExpire')}>
               {detail.daysToExpire === null || detail.daysToExpire === undefined
                 ? '-'
-                : `${detail.daysToExpire} 天`}
+                : t('ct.days', { n: detail.daysToExpire })}
             </Descriptions.Item>
-            <Descriptions.Item label="最近同步">
+            <Descriptions.Item label={t('ct.lastSync')}>
               {formatDateTime(detail.lastSyncAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="续约负责人">{detail.renewalOwnerId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="续约时间">
+            <Descriptions.Item label={t('ct.renewalOwner')}>{detail.renewalOwnerId ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.renewalTime')}>
               {formatDateTime(detail.renewalAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="续约备注" span={2}>
+            <Descriptions.Item label={t('ct.renewalRemark')} span={2}>
               {detail.renewalRemark || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="备注" span={2}>
+            <Descriptions.Item label={t('common.remark')} span={2}>
               {detail.remark || '-'}
             </Descriptions.Item>
           </Descriptions>

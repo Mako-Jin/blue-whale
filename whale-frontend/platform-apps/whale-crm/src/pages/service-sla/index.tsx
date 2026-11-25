@@ -24,7 +24,14 @@ import {
   type ServiceCalendarView,
   type SlaPolicyView,
 } from '../../api/service';
-import { TICKET_PRIORITY_LABEL, TICKET_PRIORITY_OPTIONS } from '../../utils/dict';
+import {
+  TICKET_PRIORITY_LABEL_KEYS,
+  enumOptions,
+  labelOf,
+} from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 工作日历表单值 */
 interface CalendarFormValues {
@@ -36,16 +43,16 @@ interface CalendarFormValues {
   enabled: boolean;
 }
 
-/** 星期下拉选项（ISO 1–7） */
-const WEEKDAY_OPTIONS = [
-  { value: '1', label: '周一' },
-  { value: '2', label: '周二' },
-  { value: '3', label: '周三' },
-  { value: '4', label: '周四' },
-  { value: '5', label: '周五' },
-  { value: '6', label: '周六' },
-  { value: '7', label: '周日' },
-];
+/** 星期文案（ISO 1–7） */
+const WEEKDAY_LABEL_KEYS: Record<string, MessageKey> = {
+  '1': 'sla.weekday.1',
+  '2': 'sla.weekday.2',
+  '3': 'sla.weekday.3',
+  '4': 'sla.weekday.4',
+  '5': 'sla.weekday.5',
+  '6': 'sla.weekday.6',
+  '7': 'sla.weekday.7',
+};
 
 /**
  * 读取错误文案。
@@ -54,7 +61,7 @@ const WEEKDAY_OPTIONS = [
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -72,6 +79,7 @@ function splitWeekdays(weekdays?: string | null): string[] {
 
 /** SLA 设置页 */
 export default function ServiceSlaPage() {
+  const { t } = useI18n();
   const [policyForm] = Form.useForm<{ policies: SlaPolicyView[] }>();
   const [calendarForm] = Form.useForm<CalendarFormValues>();
   const [policies, setPolicies] = useState<SlaPolicyView[]>([]);
@@ -120,7 +128,7 @@ export default function ServiceSlaPage() {
       const saved = await saveSlaPolicies({ policies: values.policies });
       setPolicies(saved);
       policyForm.setFieldsValue({ policies: saved });
-      message.success('SLA 策略已保存');
+      message.success(t('sla.savedPolicy'));
     } catch (error) {
       if (error instanceof Error) {
         message.error(errorText(error));
@@ -151,7 +159,7 @@ export default function ServiceSlaPage() {
         weekdays: splitWeekdays(saved.weekdays),
         enabled: saved.enabled,
       });
-      message.success('工作日历已保存');
+      message.success(t('sla.savedCalendar'));
     } catch (error) {
       if (error instanceof Error) {
         message.error(errorText(error));
@@ -163,25 +171,25 @@ export default function ServiceSlaPage() {
 
   const columns: TableProps<SlaPolicyView>['columns'] = [
     {
-      title: '优先级',
+      title: t('common.priority'),
       dataIndex: 'priority',
       width: 140,
-      render: (value?: string | null) => TICKET_PRIORITY_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value?: string | null) => labelOf(TICKET_PRIORITY_LABEL_KEYS, value, t),
     },
-    { title: '响应时限（工作小时）', dataIndex: 'responseHours', width: 180 },
-    { title: '解决时限（工作小时）', dataIndex: 'resolveHours', width: 180 },
+    { title: t('sla.responseHours'), dataIndex: 'responseHours', width: 180 },
+    { title: t('sla.resolveHours'), dataIndex: 'resolveHours', width: 180 },
     {
-      title: '启用',
+      title: t('common.enabled'),
       dataIndex: 'enabled',
       width: 100,
-      render: (value?: boolean | null) => (value ? '启用' : '停用'),
+      render: (value?: boolean | null) => (value ? t('common.enabled') : t('common.disabled')),
     },
   ];
 
   return (
-    <Card title="SLA 设置" loading={loading}>
+    <Card title={t('sla.title')} loading={loading}>
       <Typography.Text strong style={{ display: 'block', marginBottom: 12 }}>
-        SLA 策略（按优先级三档）
+        {t('sla.policyTitle')}
       </Typography.Text>
       <Form form={policyForm} layout="vertical">
         <Form.List name="policies">
@@ -189,33 +197,34 @@ export default function ServiceSlaPage() {
             <Row gutter={12}>
               {fields.map((field) => {
                 const priority =
-                  policies[field.name]?.priority ?? TICKET_PRIORITY_OPTIONS[field.name]?.value;
+                  policies[field.name]?.priority ??
+                  Object.keys(TICKET_PRIORITY_LABEL_KEYS)[field.name];
                 return (
                   <Col span={8} key={field.key}>
                     <Card
                       size="small"
-                      title={TICKET_PRIORITY_LABEL[priority ?? ''] ?? priority ?? '优先级'}
+                      title={labelOf(TICKET_PRIORITY_LABEL_KEYS, priority, t)}
                     >
                       <Form.Item name={[field.name, 'priority']} hidden>
                         <Input />
                       </Form.Item>
                       <Form.Item
                         name={[field.name, 'responseHours']}
-                        label="响应时限（工作小时）"
-                        rules={[{ required: true, message: '请输入响应时限' }]}
+                        label={t('sla.responseHours')}
+                        rules={[{ required: true, message: t('sla.requiredResponse') }]}
                       >
                         <InputNumber min={1} max={240} precision={0} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
                         name={[field.name, 'resolveHours']}
-                        label="解决时限（工作小时）"
-                        rules={[{ required: true, message: '请输入解决时限' }]}
+                        label={t('sla.resolveHours')}
+                        rules={[{ required: true, message: t('sla.requiredResolve') }]}
                       >
                         <InputNumber min={1} max={720} precision={0} style={{ width: '100%' }} />
                       </Form.Item>
                       <Form.Item
                         name={[field.name, 'enabled']}
-                        label="启用"
+                        label={t('common.enabled')}
                         valuePropName="checked"
                       >
                         <Switch />
@@ -229,7 +238,7 @@ export default function ServiceSlaPage() {
         </Form.List>
         <Space style={{ marginTop: 12 }}>
           <Button type="primary" loading={savingPolicies} onClick={() => void handleSavePolicies()}>
-            保存策略
+            {t('sla.savePolicy')}
           </Button>
         </Space>
       </Form>
@@ -243,22 +252,22 @@ export default function ServiceSlaPage() {
       />
 
       <Typography.Text strong style={{ display: 'block', margin: '24px 0 12px' }}>
-        工作日历（7×8 工作时段）
+        {t('sla.calendarTitle')}
       </Typography.Text>
       <Form form={calendarForm} layout="vertical">
         <Row gutter={12}>
           <Col span={6}>
-            <Form.Item name="calendarCode" label="日历编码">
+            <Form.Item name="calendarCode" label={t('sla.calendarCode')}>
               <Input maxLength={32} />
             </Form.Item>
           </Col>
           <Col span={6}>
             <Form.Item
               name="workdayStart"
-              label="上班时间（HH:mm）"
+              label={t('sla.workdayStart')}
               rules={[
-                { required: true, message: '请输入上班时间' },
-                { pattern: /^[0-9]{1,2}:[0-9]{2}$/, message: '格式应为 HH:mm' },
+                { required: true, message: t('sla.requiredWorkdayStart') },
+                { pattern: /^[0-9]{1,2}:[0-9]{2}$/, message: t('sla.timeFormat') },
               ]}
             >
               <Input placeholder="09:00" maxLength={5} />
@@ -267,10 +276,10 @@ export default function ServiceSlaPage() {
           <Col span={6}>
             <Form.Item
               name="workdayEnd"
-              label="下班时间（HH:mm）"
+              label={t('sla.workdayEnd')}
               rules={[
-                { required: true, message: '请输入下班时间' },
-                { pattern: /^[0-9]{1,2}:[0-9]{2}$/, message: '格式应为 HH:mm' },
+                { required: true, message: t('sla.requiredWorkdayEnd') },
+                { pattern: /^[0-9]{1,2}:[0-9]{2}$/, message: t('sla.timeFormat') },
               ]}
             >
               <Input placeholder="18:00" maxLength={5} />
@@ -279,8 +288,8 @@ export default function ServiceSlaPage() {
           <Col span={6}>
             <Form.Item
               name="breakMinutes"
-              label="午休分钟数"
-              rules={[{ required: true, message: '请输入午休分钟数' }]}
+              label={t('sla.breakMinutes')}
+              rules={[{ required: true, message: t('sla.requiredBreak') }]}
             >
               <InputNumber min={0} max={480} precision={0} style={{ width: '100%' }} />
             </Form.Item>
@@ -290,14 +299,18 @@ export default function ServiceSlaPage() {
           <Col span={12}>
             <Form.Item
               name="weekdays"
-              label="工作日"
-              rules={[{ required: true, message: '请选择工作日' }]}
+              label={t('sla.workdays')}
+              rules={[{ required: true, message: t('sla.selectWorkdays') }]}
             >
-              <Select mode="multiple" options={WEEKDAY_OPTIONS} placeholder="请选择工作日" />
+              <Select
+                mode="multiple"
+                options={enumOptions(WEEKDAY_LABEL_KEYS, t)}
+                placeholder={t('sla.selectWorkdays')}
+              />
             </Form.Item>
           </Col>
           <Col span={6}>
-            <Form.Item name="enabled" label="启用" valuePropName="checked">
+            <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Col>
@@ -308,7 +321,7 @@ export default function ServiceSlaPage() {
                 loading={savingCalendar}
                 onClick={() => void handleSaveCalendar()}
               >
-                保存日历
+                {t('sla.saveCalendar')}
               </Button>
             </Form.Item>
           </Col>
@@ -316,13 +329,18 @@ export default function ServiceSlaPage() {
       </Form>
       {calendar && (
         <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-          当前日历：{calendar.calendarCode} / {calendar.workdayStart}–{calendar.workdayEnd} / 午休
-          {calendar.breakMinutes} 分钟 / 工作日 {calendar.weekdays} /{' '}
-          {calendar.enabled ? '启用' : '停用'}
+          {t('sla.current', {
+            code: calendar.calendarCode,
+            start: calendar.workdayStart,
+            end: calendar.workdayEnd,
+            breakMinutes: calendar.breakMinutes,
+            weekdays: calendar.weekdays,
+            enabled: calendar.enabled ? t('common.enabled') : t('common.disabled'),
+          })}
         </Typography.Text>
       )}
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-        工作日历无节假日表；SLA 仅按工作分钟逐日推进，暂停 / 恢复按实际暂停时长顺延截止时间。
+        {t('sla.footnote')}
       </Typography.Text>
     </Card>
   );

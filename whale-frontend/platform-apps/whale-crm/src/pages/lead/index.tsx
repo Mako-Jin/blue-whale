@@ -34,13 +34,15 @@ import {
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
 import {
-  FOLLOW_UP_CHANNEL_LABEL,
-  FOLLOW_UP_CHANNEL_OPTIONS,
+  FOLLOW_UP_CHANNEL_LABEL_KEYS,
   LEAD_STATUS_COLOR,
-  LEAD_STATUS_LABEL,
-  LEAD_STATUS_OPTIONS,
+  LEAD_STATUS_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface LeadFilterValues {
@@ -72,7 +74,7 @@ interface LeadFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -110,6 +112,7 @@ interface LeadFormModalProps {
 
 /** 线索新建 / 编辑弹窗 */
 function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<LeadFormValues>();
   const [saving, setSaving] = useState(false);
   const canEdit = Boolean(initial) && hasPermission('sys:crm:lead:update');
@@ -162,10 +165,10 @@ function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps)
       };
       if (initial) {
         await updateLead(initial.id, payload);
-        message.success('线索已更新');
+        message.success(t('ld.updated'));
       } else {
         await createLead(payload);
-        message.success('线索已创建');
+        message.success(t('ld.created'));
       }
       onSaved();
     } catch (error) {
@@ -180,11 +183,11 @@ function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps)
   return (
     <Modal
       open={open}
-      title={initial ? `编辑线索：${initial.name}` : '新建线索'}
+      title={initial ? t('ld.editTitle', { name: initial.name }) : t('ld.new')}
       width={720}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       okButtonProps={{ disabled: initial ? !canEdit : !canCreate }}
       onOk={handleOk}
       onCancel={onCancel}
@@ -194,35 +197,35 @@ function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps)
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="name"
-            label="线索名称"
-            rules={[{ required: true, message: '请输入线索名称' }]}
+            label={t('ld.name')}
+            rules={[{ required: true, message: t('ld.requiredName') }]}
             style={{ flex: 1 }}
           >
-            <Input placeholder="如：某集团采购意向" maxLength={100} />
+            <Input placeholder={t('ld.namePlaceholder')} maxLength={100} />
           </Form.Item>
-          <Form.Item name="source" label="来源" style={{ flex: 1 }}>
-            <Input placeholder="如：展会 / 官网 / 转介绍" maxLength={50} />
-          </Form.Item>
-        </Space>
-        <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="industry" label="行业" style={{ flex: 1 }}>
-            <Input maxLength={50} />
-          </Form.Item>
-          <Form.Item name="region" label="区域" style={{ flex: 1 }}>
-            <Input maxLength={50} />
+          <Form.Item name="source" label={t('ld.source')} style={{ flex: 1 }}>
+            <Input placeholder={t('ld.sourcePlaceholder')} maxLength={50} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="contactName" label="联系人" style={{ flex: 1 }}>
+          <Form.Item name="industry" label={t('ld.industry')} style={{ flex: 1 }}>
+            <Input maxLength={50} />
+          </Form.Item>
+          <Form.Item name="region" label={t('ld.region')} style={{ flex: 1 }}>
+            <Input maxLength={50} />
+          </Form.Item>
+        </Space>
+        <Space size={12} style={{ display: 'flex' }}>
+          <Form.Item name="contactName" label={t('ld.contact')} style={{ flex: 1 }}>
             <Input maxLength={50} />
           </Form.Item>
           <Form.Item
             name="contactPhone"
-            label="联系电话"
+            label={t('ld.phone')}
             style={{ flex: 1 }}
             extra={
               maskedPhone
-                ? `当前：${initial?.contactPhone ?? '-'}（无明文权限，留空不修改）`
+                ? t('ld.maskedTip', { value: initial?.contactPhone ?? '-' })
                 : undefined
             }
           >
@@ -230,11 +233,11 @@ function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps)
           </Form.Item>
           <Form.Item
             name="contactEmail"
-            label="联系邮箱"
+            label={t('ld.email')}
             style={{ flex: 1 }}
             extra={
               maskedEmail
-                ? `当前：${initial?.contactEmail ?? '-'}（无明文权限，留空不修改）`
+                ? t('ld.maskedTip', { value: initial?.contactEmail ?? '-' })
                 : undefined
             }
           >
@@ -242,18 +245,18 @@ function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps)
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="ownerId" label="负责人 ID" style={{ flex: 1 }}>
+          <Form.Item name="ownerId" label={t('common.employeeId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label="部门 ID" style={{ flex: 1 }}>
+          <Form.Item name="deptId" label={t('common.deptId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={3} maxLength={500} showCount />
         </Form.Item>
         <Form.Item name="confirmedDuplicate" valuePropName="checked">
-          <Checkbox>已确认与现有线索重复，仍然保存</Checkbox>
+          <Checkbox>{t('ld.duplicateConfirm')}</Checkbox>
         </Form.Item>
       </Form>
     </Modal>
@@ -268,6 +271,7 @@ interface LeadStatusModalProps {
 
 /** 线索状态推进弹窗 */
 function LeadStatusModal({ lead, onCancel, onSaved }: LeadStatusModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<{ status: string }>();
   const [saving, setSaving] = useState(false);
 
@@ -286,7 +290,7 @@ function LeadStatusModal({ lead, onCancel, onSaved }: LeadStatusModalProps) {
     try {
       const values = await form.validateFields();
       await advanceLeadStatus(lead.id, values.status);
-      message.success('线索状态已更新');
+      message.success(t('ld.statusUpdated'));
       onSaved();
     } catch (error) {
       message.error(errorText(error));
@@ -298,10 +302,10 @@ function LeadStatusModal({ lead, onCancel, onSaved }: LeadStatusModalProps) {
   return (
     <Modal
       open={Boolean(lead)}
-      title={lead ? `推进线索状态：${lead.name}` : '推进线索状态'}
+      title={lead ? t('ld.statusTitle', { name: lead.name }) : t('ld.statusTitlePlain')}
       confirmLoading={saving}
-      okText="确认推进"
-      cancelText="取消"
+      okText={t('ld.confirmAdvance')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -309,13 +313,13 @@ function LeadStatusModal({ lead, onCancel, onSaved }: LeadStatusModalProps) {
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="status"
-          label="目标状态"
-          rules={[{ required: true, message: '请选择目标状态' }]}
+          label={t('ld.targetStatus')}
+          rules={[{ required: true, message: t('ld.requiredTargetStatus') }]}
         >
           <Select
             options={nextLeadStatuses(lead?.status).map((value) => ({
               value,
-              label: LEAD_STATUS_LABEL[value] ?? value,
+              label: labelOf(LEAD_STATUS_LABEL_KEYS, value, t),
             }))}
           />
         </Form.Item>
@@ -332,6 +336,7 @@ interface LeadAssignModalProps {
 
 /** 线索分配弹窗 */
 function LeadAssignModal({ lead, onCancel, onSaved }: LeadAssignModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<{ ownerId: number; deptId?: number | null }>();
   const [saving, setSaving] = useState(false);
 
@@ -352,7 +357,7 @@ function LeadAssignModal({ lead, onCancel, onSaved }: LeadAssignModalProps) {
         ownerId: values.ownerId,
         deptId: values.deptId ?? null,
       });
-      message.success('线索已分配');
+      message.success(t('ld.assigned'));
       onSaved();
     } catch (error) {
       message.error(errorText(error));
@@ -364,10 +369,10 @@ function LeadAssignModal({ lead, onCancel, onSaved }: LeadAssignModalProps) {
   return (
     <Modal
       open={Boolean(lead)}
-      title={lead ? `分配线索：${lead.name}` : '分配线索'}
+      title={lead ? t('ld.assignTitle', { name: lead.name }) : t('ld.assignTitlePlain')}
       confirmLoading={saving}
-      okText="确认分配"
-      cancelText="取消"
+      okText={t('ld.confirmAssign')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -375,12 +380,12 @@ function LeadAssignModal({ lead, onCancel, onSaved }: LeadAssignModalProps) {
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="ownerId"
-          label="负责人 ID"
-          rules={[{ required: true, message: '请输入负责人 ID' }]}
+          label={t('common.employeeId')}
+          rules={[{ required: true, message: t('ld.requiredOwnerId') }]}
         >
           <InputNumber min={1} precision={0} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="deptId" label="部门 ID">
+        <Form.Item name="deptId" label={t('common.deptId')}>
           <InputNumber min={1} precision={0} style={{ width: '100%' }} />
         </Form.Item>
       </Form>
@@ -396,6 +401,7 @@ interface LeadInvalidModalProps {
 
 /** 线索标记无效弹窗 */
 function LeadInvalidModal({ lead, onCancel, onSaved }: LeadInvalidModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<{ reason: string }>();
   const [saving, setSaving] = useState(false);
 
@@ -413,7 +419,7 @@ function LeadInvalidModal({ lead, onCancel, onSaved }: LeadInvalidModalProps) {
     try {
       const values = await form.validateFields();
       await invalidateLead(lead.id, values.reason);
-      message.success('线索已标记无效');
+      message.success(t('ld.markedInvalid'));
       onSaved();
     } catch (error) {
       message.error(errorText(error));
@@ -425,10 +431,10 @@ function LeadInvalidModal({ lead, onCancel, onSaved }: LeadInvalidModalProps) {
   return (
     <Modal
       open={Boolean(lead)}
-      title={lead ? `标记无效：${lead.name}` : '标记无效'}
+      title={lead ? t('ld.invalidTitle', { name: lead.name }) : t('ld.invalidTitlePlain')}
       confirmLoading={saving}
-      okText="确认无效"
-      cancelText="取消"
+      okText={t('ld.confirmInvalid')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -436,8 +442,8 @@ function LeadInvalidModal({ lead, onCancel, onSaved }: LeadInvalidModalProps) {
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="reason"
-          label="无效原因"
-          rules={[{ required: true, message: '请输入无效原因' }]}
+          label={t('ld.invalidReason')}
+          rules={[{ required: true, message: t('ld.requiredInvalidReason') }]}
         >
           <Input.TextArea rows={3} maxLength={200} showCount />
         </Form.Item>
@@ -462,6 +468,7 @@ interface LeadConvertModalProps {
 
 /** 线索转化弹窗 */
 function LeadConvertModal({ lead, onCancel, onSaved }: LeadConvertModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<LeadConvertFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -486,10 +493,10 @@ function LeadConvertModal({ lead, onCancel, onSaved }: LeadConvertModalProps) {
         expectedCloseDate: values.expectedCloseDate || undefined,
       });
       if (result.alreadyConverted) {
-        message.info('该线索已转化，返回既有转化结果');
+        message.info(t('ld.alreadyConverted'));
       } else {
         message.success(
-          `线索已转化，客户 ID：${result.customerId ?? '-'}，商机 ID：${result.opportunityId ?? '-'}`,
+          t('ld.converted', { customerId: result.customerId ?? '-', opportunityId: result.opportunityId ?? '-' }),
         );
       }
       onSaved();
@@ -503,27 +510,27 @@ function LeadConvertModal({ lead, onCancel, onSaved }: LeadConvertModalProps) {
   return (
     <Modal
       open={Boolean(lead)}
-      title={lead ? `线索转化：${lead.name}` : '线索转化'}
+      title={lead ? t('ld.convertTitle', { name: lead.name }) : t('ld.convertTitlePlain')}
       width={640}
       confirmLoading={saving}
-      okText="确认转化"
-      cancelText="取消"
+      okText={t('ld.confirmConvert')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
     >
       <Form form={form} layout="vertical" preserve={false}>
-        <Form.Item name="customerId" label="既有客户 ID" extra="留空则按线索联系信息新建客户">
+        <Form.Item name="customerId" label={t('ld.existingCustomerId')} extra={t('ld.convertHint')}>
           <InputNumber min={1} precision={0} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="opportunityName" label="商机名称">
-          <Input maxLength={100} placeholder="默认使用线索名称" />
+        <Form.Item name="opportunityName" label={t('ld.opportunityName')}>
+          <Input maxLength={100} placeholder={t('ld.opportunityNamePlaceholder')} />
         </Form.Item>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="amount" label="商机金额" style={{ flex: 1 }}>
+          <Form.Item name="amount" label={t('ld.amount')} style={{ flex: 1 }}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="expectedCloseDate" label="预计关闭日期" style={{ flex: 1 }}>
+          <Form.Item name="expectedCloseDate" label={t('ld.expectedCloseDate')} style={{ flex: 1 }}>
             <Input placeholder="yyyy-MM-dd" />
           </Form.Item>
         </Space>
@@ -548,6 +555,7 @@ interface LeadActivityDrawerProps {
 
 /** 线索动态抽屉（活动列表 + 追加活动） */
 function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<LeadActivityFormValues>();
   const [rows, setRows] = useState<LeadActivityView[]>([]);
   const [total, setTotal] = useState(0);
@@ -591,7 +599,7 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
         result: values.result,
         nextActionAt: values.nextActionAt || undefined,
       });
-      message.success('动态已记录');
+      message.success(t('ld.activityRecorded'));
       setAddOpen(false);
       form.resetFields();
       await loadActivities();
@@ -605,33 +613,33 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
 
   const columns: TableProps<LeadActivityView>['columns'] = [
     {
-      title: '渠道',
+      title: t('ld.channel'),
       dataIndex: 'channel',
       width: 100,
-      render: (value?: string | null) => FOLLOW_UP_CHANNEL_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value?: string | null) => labelOf(FOLLOW_UP_CHANNEL_LABEL_KEYS, value, t),
     },
-    { title: '内容', dataIndex: 'content', ellipsis: true },
+    { title: t('ld.content'), dataIndex: 'content', ellipsis: true },
     {
-      title: '结果',
+      title: t('ld.result'),
       dataIndex: 'result',
       width: 160,
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '下次行动',
+      title: t('ld.nextAction'),
       dataIndex: 'nextActionAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '操作人',
+      title: t('ld.operator'),
       dataIndex: 'createdBy',
       width: 110,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '记录时间',
+      title: t('ld.recordTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
@@ -641,13 +649,13 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
   return (
     <Drawer
       open={Boolean(lead)}
-      title={lead ? `线索动态：${lead.name}` : '线索动态'}
+      title={lead ? t('ld.activityTitle', { name: lead.name }) : t('ld.activityTitlePlain')}
       width={900}
       onClose={onClose}
       extra={
         canUpdate ? (
           <Button type="primary" onClick={() => setAddOpen(true)}>
-            记录动态
+            {t('ld.logActivity')}
           </Button>
         ) : null
       }
@@ -663,7 +671,7 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
           pageSize: size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (nextCurrent, nextSize) => {
             setCurrent(nextCurrent);
             setSize(nextSize);
@@ -672,10 +680,10 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
       />
       <Modal
         open={addOpen}
-        title="记录线索动态"
+        title={t('ld.logLeadActivity')}
         confirmLoading={adding}
-        okText="保存"
-        cancelText="取消"
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         onOk={handleAdd}
         onCancel={() => {
           setAddOpen(false);
@@ -686,22 +694,22 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="channel"
-            label="跟进渠道"
-            rules={[{ required: true, message: '请选择跟进渠道' }]}
+            label={t('ld.followChannel')}
+            rules={[{ required: true, message: t('ld.requiredChannel') }]}
           >
-            <Select options={FOLLOW_UP_CHANNEL_OPTIONS} placeholder="请选择" />
+            <Select options={enumOptions(FOLLOW_UP_CHANNEL_LABEL_KEYS, t)} placeholder={t('common.pleaseSelect')} />
           </Form.Item>
           <Form.Item
             name="content"
-            label="跟进内容"
-            rules={[{ required: true, message: '请输入跟进内容' }]}
+            label={t('ld.followContent')}
+            rules={[{ required: true, message: t('ld.requiredContent') }]}
           >
             <Input.TextArea rows={3} maxLength={500} showCount />
           </Form.Item>
-          <Form.Item name="result" label="跟进结果">
+          <Form.Item name="result" label={t('ld.followResult')}>
             <Input maxLength={200} />
           </Form.Item>
-          <Form.Item name="nextActionAt" label="下次行动时间">
+          <Form.Item name="nextActionAt" label={t('ld.nextActionAt')}>
             <Input placeholder="yyyy-MM-dd HH:mm:ss" />
           </Form.Item>
         </Form>
@@ -712,6 +720,7 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
 
 /** 线索管理页 */
 export default function LeadList() {
+  const { t } = useI18n();
   const [form] = Form.useForm<LeadFilterValues>();
   const [rows, setRows] = useState<LeadView[]>([]);
   const [total, setTotal] = useState(0);
@@ -761,72 +770,72 @@ export default function LeadList() {
 
   const columns: TableProps<LeadView>['columns'] = [
     {
-      title: '线索编号',
+      title: t('ld.code'),
       dataIndex: 'leadNo',
       width: 160,
       render: (value?: string | null) => value || '-',
     },
-    { title: '线索名称', dataIndex: 'name', width: 180, ellipsis: true },
+    { title: t('ld.name'), dataIndex: 'name', width: 180, ellipsis: true },
     {
-      title: '联系人',
+      title: t('ld.contact'),
       dataIndex: 'contactName',
       width: 100,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '联系电话',
+      title: t('ld.phone'),
       dataIndex: 'contactPhone',
       width: 140,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value?: string | null) => (
         <Tag color={LEAD_STATUS_COLOR[value ?? '']}>
-          {LEAD_STATUS_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(LEAD_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '来源',
+      title: t('ld.source'),
       dataIndex: 'source',
       width: 100,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '行业',
+      title: t('ld.industry'),
       dataIndex: 'industry',
       width: 100,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '负责人',
+      title: t('common.owner'),
       dataIndex: 'ownerId',
       width: 100,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '转化客户',
+      title: t('ld.convertedCustomer'),
       dataIndex: 'customerId',
       width: 110,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '转化商机',
+      title: t('ld.convertedOpportunity'),
       dataIndex: 'opportunityId',
       width: 110,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 280,
@@ -844,31 +853,31 @@ export default function LeadList() {
                   setFormOpen(true);
                 }}
               >
-                编辑
+                {t('common.edit')}
               </Button>
             )}
             {hasPermission('sys:crm:lead:update') && statuses.length > 0 && (
               <Button size="small" type="link" onClick={() => setStatusLead(row)}>
-                状态
+                {t('common.status')}
               </Button>
             )}
             {hasPermission('sys:crm:lead:assign') && !closed && (
               <Button size="small" type="link" onClick={() => setAssignTarget(row)}>
-                分配
+                {t('ld.assign')}
               </Button>
             )}
             {hasPermission('sys:crm:lead:invalid') && !closed && (
               <Button size="small" type="link" danger onClick={() => setInvalidTarget(row)}>
-                无效
+                {t('ld.invalid')}
               </Button>
             )}
             {hasPermission('sys:crm:lead:convert') && !closed && (
               <Button size="small" type="link" onClick={() => setConvertTarget(row)}>
-                转化
+                {t('ld.convert')}
               </Button>
             )}
             <Button size="small" type="link" onClick={() => setActivityLead(row)}>
-              动态
+              {t('ld.activity')}
             </Button>
           </Space>
         );
@@ -878,7 +887,7 @@ export default function LeadList() {
 
   return (
     <Card
-      title="线索管理"
+      title={t('ld.title')}
       extra={
         hasPermission('sys:crm:lead:create') ? (
           <Button
@@ -888,7 +897,7 @@ export default function LeadList() {
               setFormOpen(true);
             }}
           >
-            新建线索
+            {t('ld.new')}
           </Button>
         ) : null
       }
@@ -900,28 +909,28 @@ export default function LeadList() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="名称 / 编号 / 联系人" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('ld.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="线索状态"
+            placeholder={t('ld.statusPlaceholder')}
             allowClear
             style={{ width: 130 }}
-            options={LEAD_STATUS_OPTIONS}
+            options={enumOptions(LEAD_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="source">
-          <Input placeholder="来源" allowClear style={{ width: 130 }} />
+          <Input placeholder={t('ld.source')} allowClear style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder="负责人 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -936,7 +945,7 @@ export default function LeadList() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
@@ -993,7 +1002,7 @@ export default function LeadList() {
         onChanged={() => void loadData()}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        线索联系电话与邮箱按权限脱敏展示；转化时可指定既有客户 ID，留空则自动创建客户。
+        {t('ld.footnote')}
       </Typography.Text>
     </Card>
   );

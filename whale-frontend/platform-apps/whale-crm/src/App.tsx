@@ -1,4 +1,5 @@
 // CRM 子应用根组件：客户、公海、线索、商机、报价、预测与目标，菜单按权限码过滤
+import { useMemo } from 'react';
 import { Layout, Menu, Typography } from 'antd';
 import type { MenuProps } from 'antd';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -24,46 +25,55 @@ import AnalyticsPage from './pages/analytics';
 import ActionPlanPage from './pages/action-plan';
 import CustomerToolsPage from './pages/customer/tools';
 import { hasPermission } from './utils/permission';
+import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/messages';
 
 const { Header, Content, Sider } = Layout;
 
+/** 单个菜单项定义：labelKey 指向词条，渲染期再翻译 */
+interface MenuItem {
+  key: string;
+  labelKey: MessageKey;
+  permission: string;
+}
+
 /** 全部菜单项：permission 为空表示登录即可见 */
-const MENU_ITEMS = [
-  { key: '/customer', label: '客户管理', permission: 'sys:crm:customer:list' },
-  { key: '/customer/tools', label: '客户工具', permission: 'sys:crm:customer:import' },
-  { key: '/pool', label: '公海客户', permission: 'sys:crm:pool:view' },
-  { key: '/lead', label: '线索管理', permission: 'sys:crm:lead:list' },
-  { key: '/opportunity', label: '商机管理', permission: 'sys:crm:opportunity:list' },
-  { key: '/quote', label: '销售报价', permission: 'sys:crm:quote:list' },
-  { key: '/forecast', label: '销售预测', permission: 'sys:crm:forecast:list' },
-  { key: '/contract', label: '合同台账', permission: 'sys:crm:contract:list' },
-  { key: '/collection', label: '回款计划', permission: 'sys:crm:collection:list' },
-  { key: '/order', label: '商务订单', permission: 'sys:crm:order:list' },
-  { key: '/invoice', label: '发票与应收', permission: 'sys:crm:invoice:list' },
-  { key: '/ar', label: '客户应收对账', permission: 'sys:crm:ar:reconcile' },
-  { key: '/ticket', label: '售后工单', permission: 'sys:crm:ticket:list' },
-  { key: '/service-sla', label: 'SLA 设置', permission: 'sys:crm:service:sla:manage' },
-  { key: '/kb', label: '知识库', permission: 'sys:crm:kb:list' },
-  { key: '/satisfaction', label: '满意度', permission: 'sys:crm:survey:manage' },
-  { key: '/return', label: '退换货', permission: 'sys:crm:return:list' },
-  { key: '/campaign', label: '营销活动', permission: 'sys:crm:campaign:list' },
-  { key: '/nurture', label: '培育任务', permission: 'sys:crm:nurture:manage' },
-  { key: '/marketing-send', label: '批量触达', permission: 'sys:crm:marketing:send' },
-  { key: '/partner', label: '渠道伙伴', permission: 'sys:crm:partner:manage' },
-  { key: '/dashboard', label: '销售看板', permission: 'sys:crm:analytics:dashboard' },
-  { key: '/analytics/funnel', label: '漏斗分析', permission: 'sys:crm:analytics:funnel' },
-  { key: '/analytics/customer', label: '客户分析', permission: 'sys:crm:analytics:customer' },
-  { key: '/analytics/ranking', label: '销售排行', permission: 'sys:crm:analytics:ranking' },
-  { key: '/analytics/collection', label: '回款分析', permission: 'sys:crm:analytics:collection' },
-  { key: '/action-plan', label: '行动计划', permission: 'sys:crm:action:plan' },
-  { key: '/analytics/snapshot', label: '指标快照', permission: 'sys:crm:analytics:dashboard' },
-  { key: '/analytics/export', label: '数据导出', permission: 'sys:crm:export' },
+const MENU_ITEMS: MenuItem[] = [
+  { key: '/customer', labelKey: 'nav.customer', permission: 'sys:crm:customer:list' },
+  { key: '/customer/tools', labelKey: 'nav.customerTools', permission: 'sys:crm:customer:import' },
+  { key: '/pool', labelKey: 'nav.pool', permission: 'sys:crm:pool:view' },
+  { key: '/lead', labelKey: 'nav.lead', permission: 'sys:crm:lead:list' },
+  { key: '/opportunity', labelKey: 'nav.opportunity', permission: 'sys:crm:opportunity:list' },
+  { key: '/quote', labelKey: 'nav.quote', permission: 'sys:crm:quote:list' },
+  { key: '/forecast', labelKey: 'nav.forecast', permission: 'sys:crm:forecast:list' },
+  { key: '/contract', labelKey: 'nav.contract', permission: 'sys:crm:contract:list' },
+  { key: '/collection', labelKey: 'nav.collection', permission: 'sys:crm:collection:list' },
+  { key: '/order', labelKey: 'nav.order', permission: 'sys:crm:order:list' },
+  { key: '/invoice', labelKey: 'nav.invoice', permission: 'sys:crm:invoice:list' },
+  { key: '/ar', labelKey: 'nav.ar', permission: 'sys:crm:ar:reconcile' },
+  { key: '/ticket', labelKey: 'nav.ticket', permission: 'sys:crm:ticket:list' },
+  { key: '/service-sla', labelKey: 'nav.serviceSla', permission: 'sys:crm:service:sla:manage' },
+  { key: '/kb', labelKey: 'nav.kb', permission: 'sys:crm:kb:list' },
+  { key: '/satisfaction', labelKey: 'nav.satisfaction', permission: 'sys:crm:survey:manage' },
+  { key: '/return', labelKey: 'nav.return', permission: 'sys:crm:return:list' },
+  { key: '/campaign', labelKey: 'nav.campaign', permission: 'sys:crm:campaign:list' },
+  { key: '/nurture', labelKey: 'nav.nurture', permission: 'sys:crm:nurture:manage' },
+  { key: '/marketing-send', labelKey: 'nav.marketingSend', permission: 'sys:crm:marketing:send' },
+  { key: '/partner', labelKey: 'nav.partner', permission: 'sys:crm:partner:manage' },
+  { key: '/dashboard', labelKey: 'nav.dashboard', permission: 'sys:crm:analytics:dashboard' },
+  { key: '/analytics/funnel', labelKey: 'nav.funnel', permission: 'sys:crm:analytics:funnel' },
+  { key: '/analytics/customer', labelKey: 'nav.customerAnalytics', permission: 'sys:crm:analytics:customer' },
+  { key: '/analytics/ranking', labelKey: 'nav.ranking', permission: 'sys:crm:analytics:ranking' },
+  { key: '/analytics/collection', labelKey: 'nav.collectionAnalytics', permission: 'sys:crm:analytics:collection' },
+  { key: '/action-plan', labelKey: 'nav.actionPlan', permission: 'sys:crm:action:plan' },
+  { key: '/analytics/snapshot', labelKey: 'nav.snapshot', permission: 'sys:crm:analytics:dashboard' },
+  { key: '/analytics/export', labelKey: 'nav.dataExport', permission: 'sys:crm:export' },
 ];
 
-/** 按权限过滤后的菜单 */
-const menuItems: MenuProps['items'] = MENU_ITEMS.filter(
-  (item) => !item.permission || hasPermission(item.permission),
-).map(({ key, label }) => ({ key, label }));
+/** 菜单 key 按长度倒序：否则 /customer 会抢走 /customer/tools 的高亮 */
+const SELECT_KEYS = [...MENU_ITEMS]
+  .map((item) => item.key)
+  .sort((left, right) => right.length - left.length);
 
 /**
  * 解析当前选中菜单：详情页归属于客户管理。
@@ -72,103 +82,29 @@ const menuItems: MenuProps['items'] = MENU_ITEMS.filter(
  * @returns 选中的菜单 key
  */
 function resolveSelectedKey(pathname: string): string {
-  if (pathname.startsWith('/customer')) {
-    return '/customer';
-  }
-  if (pathname.startsWith('/pool')) {
-    return '/pool';
-  }
-  if (pathname.startsWith('/lead')) {
-    return '/lead';
-  }
-  if (pathname.startsWith('/opportunity')) {
-    return '/opportunity';
-  }
-  if (pathname.startsWith('/quote')) {
-    return '/quote';
-  }
-  if (pathname.startsWith('/forecast')) {
-    return '/forecast';
-  }
-  if (pathname.startsWith('/contract')) {
-    return '/contract';
-  }
-  if (pathname.startsWith('/collection')) {
-    return '/collection';
-  }
-  if (pathname.startsWith('/order')) {
-    return '/order';
-  }
-  if (pathname.startsWith('/invoice')) {
-    return '/invoice';
-  }
-  if (pathname.startsWith('/ar')) {
-    return '/ar';
-  }
-  if (pathname.startsWith('/ticket')) {
-    return '/ticket';
-  }
-  if (pathname.startsWith('/service-sla')) {
-    return '/service-sla';
-  }
-  if (pathname.startsWith('/kb')) {
-    return '/kb';
-  }
-  if (pathname.startsWith('/satisfaction')) {
-    return '/satisfaction';
-  }
-  if (pathname.startsWith('/return')) {
-    return '/return';
-  }
-  if (pathname.startsWith('/campaign')) {
-    return '/campaign';
-  }
-  if (pathname.startsWith('/nurture')) {
-    return '/nurture';
-  }
-  if (pathname.startsWith('/marketing-send')) {
-    return '/marketing-send';
-  }
-  if (pathname.startsWith('/partner')) {
-    return '/partner';
-  }
-  if (pathname.startsWith('/dashboard')) {
-    return '/dashboard';
-  }
-  if (pathname.startsWith('/analytics/funnel')) {
-    return '/analytics/funnel';
-  }
-  if (pathname.startsWith('/analytics/customer')) {
-    return '/analytics/customer';
-  }
-  if (pathname.startsWith('/analytics/ranking')) {
-    return '/analytics/ranking';
-  }
-  if (pathname.startsWith('/analytics/collection')) {
-    return '/analytics/collection';
-  }
-  if (pathname.startsWith('/analytics/snapshot')) {
-    return '/analytics/snapshot';
-  }
-  if (pathname.startsWith('/analytics/export')) {
-    return '/analytics/export';
-  }
-  if (pathname.startsWith('/action-plan')) {
-    return '/action-plan';
-  }
-  return pathname;
+  const hit = SELECT_KEYS.find((key) => pathname === key || pathname.startsWith(`${key}/`));
+  return hit ?? pathname;
 }
 
-function CrmLayout() {
+export function CrmLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useI18n();
+
+  const menuItems = useMemo<MenuProps['items']>(
+    () =>
+      MENU_ITEMS.filter((item) => !item.permission || hasPermission(item.permission)).map(
+        ({ key, labelKey }) => ({ key, label: t(labelKey) }),
+      ),
+    [t],
+  );
 
   return (
     <Layout style={{ minHeight: '100%' }}>
       <Header style={{ display: 'flex', alignItems: 'center', color: '#fff' }}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>Whale CRM - 客户关系管理</span>
+        <span style={{ fontSize: 16, fontWeight: 600 }}>Whale CRM - {t('shell.appTitle')}</span>
         <Typography.Text style={{ color: 'rgba(255,255,255,0.65)', marginLeft: 12 }}>
-          客户主数据 / 销售过程 / 报价预测 / 合同回款
+          {t('shell.subtitle')}
         </Typography.Text>
       </Header>
       <Layout>

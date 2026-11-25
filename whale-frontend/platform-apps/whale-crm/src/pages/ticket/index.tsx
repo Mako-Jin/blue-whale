@@ -41,15 +41,18 @@ import {
   type TicketView,
 } from '../../api/service';
 import {
-  TICKET_ACTION_LABEL,
+  TICKET_ACTION_LABEL_KEYS,
   TICKET_PRIORITY_COLOR,
-  TICKET_PRIORITY_LABEL,
-  TICKET_PRIORITY_OPTIONS,
+  TICKET_PRIORITY_LABEL_KEYS,
   TICKET_STATUS_COLOR,
-  TICKET_STATUS_LABEL,
-  TICKET_STATUS_OPTIONS,
+  TICKET_STATUS_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 工单处理动作 */
 type ActionType =
@@ -65,17 +68,17 @@ type ActionType =
   | 'cancel';
 
 /** 动作弹窗标题 */
-const ACTION_TITLE: Record<ActionType, string> = {
-  assign: '分派工单',
-  process: '记录处理进展',
-  comment: '追加备注',
-  pause: '暂停工单（等待客户）',
-  resume: '恢复工单',
-  escalate: '升级优先级',
-  resolve: '标记已解决',
-  close: '关闭工单',
-  reopen: '重开工单',
-  cancel: '取消工单',
+const ACTION_TITLE_KEY: Record<ActionType, MessageKey> = {
+  assign: 'tk.actionAssign',
+  process: 'tk.actionProcess',
+  comment: 'tk.actionComment',
+  pause: 'tk.actionPause',
+  resume: 'tk.actionResume',
+  escalate: 'tk.actionEscalate',
+  resolve: 'tk.actionResolve',
+  close: 'tk.actionClose',
+  reopen: 'tk.actionReopen',
+  cancel: 'tk.actionCancel',
 };
 
 /** 动作表单值 */
@@ -120,7 +123,7 @@ interface TicketFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 interface TicketFormModalProps {
@@ -131,6 +134,7 @@ interface TicketFormModalProps {
 
 /** 新建工单弹窗 */
 function TicketFormModal({ open, onCancel, onSaved }: TicketFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<TicketFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -161,7 +165,7 @@ function TicketFormModal({ open, onCancel, onSaved }: TicketFormModalProps) {
         assigneeName: values.assigneeName || undefined,
       };
       const created = await createTicket(payload);
-      message.success(`工单已创建：${created.ticketNo}`);
+      message.success(t('tk.created', { no: created.ticketNo }));
       onSaved();
     } catch (error) {
       if (error instanceof Error) {
@@ -175,11 +179,11 @@ function TicketFormModal({ open, onCancel, onSaved }: TicketFormModalProps) {
   return (
     <Modal
       open={open}
-      title="新建售后工单"
+      title={t('tk.createTitle')}
       width={820}
       confirmLoading={saving}
-      okText="创建"
-      cancelText="取消"
+      okText={t('common.create')}
+      cancelText={t('common.cancel')}
       onOk={() => void handleOk()}
       onCancel={onCancel}
       destroyOnClose
@@ -188,60 +192,60 @@ function TicketFormModal({ open, onCancel, onSaved }: TicketFormModalProps) {
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="customerId"
-            label="客户 ID"
-            rules={[{ required: true, message: '请输入客户 ID' }]}
+            label={t('common.customerId')}
+            rules={[{ required: true, message: t('tk.requiredCustomerId') }]}
             style={{ flex: 1 }}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="contactId" label="联系人 ID" style={{ flex: 1 }}>
+          <Form.Item name="contactId" label={t('tk.contactId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="contactName" label="联系人姓名" style={{ flex: 1 }}>
+          <Form.Item name="contactName" label={t('tk.contactName')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="contractId" label="合同台账 ID" style={{ flex: 1 }}>
+          <Form.Item name="contractId" label={t('tk.contractId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="orderId" label="商务订单 ID" style={{ flex: 1 }}>
+          <Form.Item name="orderId" label={t('tk.orderId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="productCode" label="产品编码" style={{ flex: 1 }}>
+          <Form.Item name="productCode" label={t('tk.productCode')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="serialNo" label="序列号 / 设备号" style={{ flex: 1 }}>
+          <Form.Item name="serialNo" label={t('tk.serialNo')} style={{ flex: 1 }}>
             <Input maxLength={128} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="priority"
-            label="优先级"
-            rules={[{ required: true, message: '请选择优先级' }]}
+            label={t('common.priority')}
+            rules={[{ required: true, message: t('tk.requiredPriority') }]}
             style={{ flex: 1 }}
           >
-            <Select options={TICKET_PRIORITY_OPTIONS} />
+            <Select options={enumOptions(TICKET_PRIORITY_LABEL_KEYS, t)} />
           </Form.Item>
-          <Form.Item name="category" label="问题分类" style={{ flex: 1 }}>
+          <Form.Item name="category" label={t('tk.category')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="assigneeId" label="处理人 ID（可选）" style={{ flex: 1 }}>
+          <Form.Item name="assigneeId" label={t('tk.assigneeIdOptional')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="assigneeName" label="处理人姓名" style={{ flex: 1 }}>
+          <Form.Item name="assigneeName" label={t('tk.assigneeName')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Form.Item
           name="title"
-          label="工单标题"
-          rules={[{ required: true, message: '请输入工单标题' }]}
+          label={t('tk.ticketTitle')}
+          rules={[{ required: true, message: t('tk.requiredTitle') }]}
         >
           <Input maxLength={200} showCount />
         </Form.Item>
-        <Form.Item name="description" label="问题描述">
+        <Form.Item name="description" label={t('tk.description')}>
           <Input.TextArea rows={4} maxLength={2000} showCount />
         </Form.Item>
       </Form>
@@ -256,6 +260,7 @@ interface TicketDetailDrawerProps {
 
 /** 工单详情抽屉（含处理时间线） */
 function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<TicketView | null>(null);
 
   useEffect(() => {
@@ -281,76 +286,76 @@ function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
   return (
     <Drawer
       open={Boolean(ticketId)}
-      title={detail ? `工单详情：${detail.ticketNo}` : '工单详情'}
+      title={detail ? t('tk.detailTitle', { no: detail.ticketNo }) : t('tk.detail')}
       width={820}
       onClose={onClose}
     >
       {detail && (
         <>
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="工单号">{detail.ticketNo}</Descriptions.Item>
-            <Descriptions.Item label="状态">
+            <Descriptions.Item label={t('tk.ticketNo')}>{detail.ticketNo}</Descriptions.Item>
+            <Descriptions.Item label={t('common.status')}>
               <Tag color={TICKET_STATUS_COLOR[detail.status as string]}>
-                {TICKET_STATUS_LABEL[detail.status as string] ?? detail.status}
+                {labelOf(TICKET_STATUS_LABEL_KEYS, detail.status as string, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="优先级">
+            <Descriptions.Item label={t('common.priority')}>
               <Tag color={TICKET_PRIORITY_COLOR[detail.priority as string]}>
-                {TICKET_PRIORITY_LABEL[detail.priority as string] ?? detail.priority}
+                {labelOf(TICKET_PRIORITY_LABEL_KEYS, detail.priority as string, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="客户">
+            <Descriptions.Item label={t('common.customer')}>
               {detail.customerName || detail.customerCode || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="联系人">{detail.contactName || '-'}</Descriptions.Item>
-            <Descriptions.Item label="处理人">
-              {detail.assigneeName || detail.assigneeId || '未分派'}
+            <Descriptions.Item label={t('tk.contact')}>{detail.contactName || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.assignee')}>
+              {detail.assigneeName || detail.assigneeId || t('tk.unassigned')}
             </Descriptions.Item>
-            <Descriptions.Item label="产品编码">{detail.productCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label="序列号">{detail.serialNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="ERP 订单号">{detail.erpOrderNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="问题分类">{detail.category || '-'}</Descriptions.Item>
-            <Descriptions.Item label="响应截止">
+            <Descriptions.Item label={t('tk.productCode')}>{detail.productCode || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.serialNoLabel')}>{detail.serialNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.erpOrderNo')}>{detail.erpOrderNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.category')}>{detail.category || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.responseDeadline')}>
               {formatDateTime(detail.responseDeadline)}
               {detail.responseOverdue && (
                 <Tag color="red" style={{ marginLeft: 8 }}>
-                  响应逾期
+                  {t('tk.responseOverdue')}
                 </Tag>
               )}
             </Descriptions.Item>
-            <Descriptions.Item label="解决截止">
+            <Descriptions.Item label={t('tk.resolveDeadline')}>
               {formatDateTime(detail.resolveDeadline)}
               {detail.resolveOverdue && (
                 <Tag color="red" style={{ marginLeft: 8 }}>
-                  解决逾期
+                  {t('tk.resolveOverdue')}
                 </Tag>
               )}
             </Descriptions.Item>
-            <Descriptions.Item label="首次响应">
+            <Descriptions.Item label={t('tk.firstResponded')}>
               {formatDateTime(detail.firstRespondedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="累计暂停">
-              {detail.pausedSeconds ? `${detail.pausedSeconds} 秒` : '-'}
+            <Descriptions.Item label={t('tk.pausedTotal')}>
+              {detail.pausedSeconds ? t('tk.seconds', { n: detail.pausedSeconds }) : '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="重开次数">{detail.reopenCount ?? 0}</Descriptions.Item>
-            <Descriptions.Item label="解决时间">
+            <Descriptions.Item label={t('tk.reopenCount')}>{detail.reopenCount ?? 0}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.resolvedAt')}>
               {formatDateTime(detail.resolvedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="关闭时间">
+            <Descriptions.Item label={t('tk.closedAt')}>
               {formatDateTime(detail.closedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="工单标题" span={2}>
+            <Descriptions.Item label={t('tk.ticketTitle')} span={2}>
               {detail.title}
             </Descriptions.Item>
-            <Descriptions.Item label="问题描述" span={2}>
+            <Descriptions.Item label={t('tk.description')} span={2}>
               {detail.description || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="解决方案" span={2}>
+            <Descriptions.Item label={t('tk.solution')} span={2}>
               {detail.solution || '-'}
             </Descriptions.Item>
           </Descriptions>
           <Typography.Text strong style={{ display: 'block', margin: '16px 0 8px' }}>
-            处理时间线
+            {t('tk.timeline')}
           </Typography.Text>
           <Timeline
             items={(detail.actions ?? []).map((action) => ({
@@ -363,7 +368,7 @@ function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
               children: (
                 <Space direction="vertical" size={2}>
                   <Space size={8}>
-                    <Tag>{TICKET_ACTION_LABEL[action.actionType] ?? action.actionType}</Tag>
+                    <Tag>{labelOf(TICKET_ACTION_LABEL_KEYS, action.actionType, t)}</Tag>
                     <Typography.Text type="secondary">
                       {formatDateTime(action.createdAt)}
                     </Typography.Text>
@@ -374,9 +379,9 @@ function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
                   <Typography.Text>{action.content || '-'}</Typography.Text>
                   {action.fromStatus && (
                     <Typography.Text type="secondary">
-                      {TICKET_STATUS_LABEL[action.fromStatus] ?? action.fromStatus}
+                      {labelOf(TICKET_STATUS_LABEL_KEYS, action.fromStatus, t)}
                       {' → '}
-                      {TICKET_STATUS_LABEL[action.toStatus ?? ''] ?? action.toStatus ?? '-'}
+                      {labelOf(TICKET_STATUS_LABEL_KEYS, action.toStatus ?? '', t)}
                     </Typography.Text>
                   )}
                 </Space>
@@ -384,7 +389,7 @@ function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
             }))}
           />
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-            SLA 按工作时段推进；暂停期间不计入响应与解决时限，恢复后自动顺延截止时间。
+            {t('tk.slaNote')}
           </Typography.Text>
         </>
       )}
@@ -394,6 +399,7 @@ function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
 
 /** 售后服务工单页 */
 export default function TicketPage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<TicketFilterValues>();
   const [actionForm] = Form.useForm<ActionFormValues>();
   const [rows, setRows] = useState<TicketView[]>([]);
@@ -507,7 +513,7 @@ export default function TicketPage() {
         default:
           break;
       }
-      message.success(`${ACTION_TITLE[actionType]}成功`);
+      message.success(t('tk.actionDone', { action: t(ACTION_TITLE_KEY[actionType]) }));
       closeAction();
       void loadData();
     } catch (error) {
@@ -521,8 +527,8 @@ export default function TicketPage() {
     if (type === 'resume' || type === 'escalate') {
       return (
         <Popconfirm
-          title={ACTION_TITLE[type]}
-          description="确认执行该操作？"
+          title={t(ACTION_TITLE_KEY[type])}
+          description={t('tk.confirmAction')}
           onConfirm={() => {
             void (async () => {
               try {
@@ -531,7 +537,7 @@ export default function TicketPage() {
                 } else {
                   await escalateTicket(row.id);
                 }
-                message.success(`${ACTION_TITLE[type]}成功`);
+                message.success(t('tk.actionDone', { action: t(ACTION_TITLE_KEY[type]) }));
                 void loadData();
               } catch (error) {
                 message.error(errorText(error));
@@ -553,64 +559,64 @@ export default function TicketPage() {
   };
 
   const columns: TableProps<TicketView>['columns'] = [
-    { title: '工单号', dataIndex: 'ticketNo', width: 190, fixed: 'left' },
+    { title: t('tk.ticketNo'), dataIndex: 'ticketNo', width: 190, fixed: 'left' },
     {
-      title: '优先级',
+      title: t('common.priority'),
       dataIndex: 'priority',
       width: 100,
       render: (value?: string | null) => (
         <Tag color={TICKET_PRIORITY_COLOR[value ?? '']}>
-          {TICKET_PRIORITY_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(TICKET_PRIORITY_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
-    { title: '标题', dataIndex: 'title', width: 220, ellipsis: true },
+    { title: t('tk.titleField'), dataIndex: 'title', width: 220, ellipsis: true },
     {
-      title: '客户',
+      title: t('common.customer'),
       dataIndex: 'customerName',
       width: 170,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '处理人',
+      title: t('tk.assignee'),
       dataIndex: 'assigneeName',
       width: 120,
-      render: (value?: string | null) => value || '未分派',
+      render: (value?: string | null) => value || t('tk.unassigned'),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string | null) => (
         <Tag color={TICKET_STATUS_COLOR[value ?? '']}>
-          {TICKET_STATUS_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(TICKET_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '响应截止',
+      title: t('tk.responseDeadline'),
       dataIndex: 'responseDeadline',
       width: 180,
       render: (value: string | null | undefined, row) => (
         <Space size={4}>
           {formatDateTime(value)}
-          {row.responseOverdue && <Tag color="red">逾期</Tag>}
+          {row.responseOverdue && <Tag color="red">{t('tk.overdue')}</Tag>}
         </Space>
       ),
     },
     {
-      title: '解决截止',
+      title: t('tk.resolveDeadline'),
       dataIndex: 'resolveDeadline',
       width: 180,
       render: (value: string | null | undefined, row) => (
         <Space size={4}>
           {formatDateTime(value)}
-          {row.resolveOverdue && <Tag color="red">逾期</Tag>}
+          {row.resolveOverdue && <Tag color="red">{t('tk.overdue')}</Tag>}
         </Space>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 300,
@@ -620,45 +626,45 @@ export default function TicketPage() {
         return (
           <Space size={0} wrap>
             <Button size="small" type="link" onClick={() => setDetailId(row.id)}>
-              详情
+              {t('common.detail')}
             </Button>
             {!finished &&
               status !== 'RESOLVED' &&
               hasPermission('sys:crm:ticket:assign') &&
-              actionButton(row, 'assign', '分派')}
+              actionButton(row, 'assign', t('tk.btnAssign'))}
             {!finished &&
               status !== 'RESOLVED' &&
               status !== 'WAITING_CUSTOMER' &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'process', '处理')}
+              actionButton(row, 'process', t('tk.btnProcess'))}
             {!finished &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'comment', '备注')}
+              actionButton(row, 'comment', t('common.remark'))}
             {!finished &&
               status !== 'RESOLVED' &&
               status !== 'WAITING_CUSTOMER' &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'pause', '暂停')}
+              actionButton(row, 'pause', t('tk.btnPause'))}
             {status === 'WAITING_CUSTOMER' &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'resume', '恢复')}
+              actionButton(row, 'resume', t('tk.btnResume'))}
             {!finished &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'escalate', '升级')}
+              actionButton(row, 'escalate', t('tk.btnEscalate'))}
             {!finished &&
               status !== 'RESOLVED' &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'resolve', '解决')}
+              actionButton(row, 'resolve', t('tk.btnResolve'))}
             {status === 'RESOLVED' &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'close', '关闭')}
+              actionButton(row, 'close', t('common.close'))}
             {(status === 'RESOLVED' || status === 'CLOSED') &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'reopen', '重开')}
+              actionButton(row, 'reopen', t('tk.btnReopen'))}
             {!finished &&
               status !== 'RESOLVED' &&
               hasPermission('sys:crm:ticket:handle') &&
-              actionButton(row, 'cancel', '取消', true)}
+              actionButton(row, 'cancel', t('common.cancel'), true)}
           </Space>
         );
       },
@@ -667,11 +673,11 @@ export default function TicketPage() {
 
   return (
     <Card
-      title="售后工单"
+      title={t('tk.title')}
       extra={
         hasPermission('sys:crm:ticket:create') && (
           <Button type="primary" onClick={() => setFormOpen(true)}>
-            新建工单
+            {t('tk.create')}
           </Button>
         )
       }
@@ -683,36 +689,36 @@ export default function TicketPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="工单号 / 标题 / 客户" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('tk.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 140 }}
-            options={TICKET_STATUS_OPTIONS}
+            options={enumOptions(TICKET_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="priority">
           <Select
-            placeholder="优先级"
+            placeholder={t('common.priority')}
             allowClear
             style={{ width: 130 }}
-            options={TICKET_PRIORITY_OPTIONS}
+            options={enumOptions(TICKET_PRIORITY_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 120 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 120 }} />
         </Form.Item>
         <Form.Item name="assigneeId">
-          <InputNumber min={1} precision={0} placeholder="处理人 ID" style={{ width: 120 }} />
+          <InputNumber min={1} precision={0} placeholder={t('tk.assigneeId')} style={{ width: 120 }} />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -727,13 +733,12 @@ export default function TicketPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        D7 口径：P1 2h/8h、P2 4h/24h、P3 8h/72h；7×8
-        工作时段（09:00–18:00）。逾期为实时派生，不落定时任务。
+        {t('tk.slaHint')}
       </Typography.Text>
 
       <TicketFormModal
@@ -748,9 +753,9 @@ export default function TicketPage() {
 
       <Modal
         open={actionType !== null}
-        title={actionType ? ACTION_TITLE[actionType] : '工单操作'}
-        okText="确定"
-        cancelText="取消"
+        title={actionType ? t(ACTION_TITLE_KEY[actionType]) : t('tk.actionTitle')}
+        okText={t('common.confirm')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleAction()}
         onCancel={closeAction}
         destroyOnClose
@@ -760,12 +765,12 @@ export default function TicketPage() {
             <>
               <Form.Item
                 name="assigneeId"
-                label="处理人 ID"
-                rules={[{ required: true, message: '请输入处理人 ID' }]}
+                label={t('tk.assigneeId')}
+                rules={[{ required: true, message: t('tk.requiredAssigneeId') }]}
               >
                 <InputNumber min={1} precision={0} style={{ width: '100%' }} />
               </Form.Item>
-              <Form.Item name="assigneeName" label="处理人姓名">
+              <Form.Item name="assigneeName" label={t('tk.assigneeName')}>
                 <Input maxLength={64} />
               </Form.Item>
             </>
@@ -773,8 +778,8 @@ export default function TicketPage() {
           {(actionType === 'process' || actionType === 'comment') && (
             <Form.Item
               name="content"
-              label={actionType === 'process' ? '处理内容' : '备注内容'}
-              rules={[{ required: true, message: '请输入内容' }]}
+              label={actionType === 'process' ? t('tk.processContent') : t('tk.commentContent')}
+              rules={[{ required: true, message: t('tk.requiredContent') }]}
             >
               <Input.TextArea rows={3} maxLength={2000} showCount />
             </Form.Item>
@@ -782,27 +787,27 @@ export default function TicketPage() {
           {actionType === 'pause' && (
             <Form.Item
               name="reason"
-              label="暂停原因"
-              rules={[{ required: true, message: '请输入暂停原因' }]}
+              label={t('tk.pauseReason')}
+              rules={[{ required: true, message: t('tk.requiredPauseReason') }]}
             >
               <Input.TextArea rows={2} maxLength={500} showCount />
             </Form.Item>
           )}
           {actionType === 'resume' && (
-            <Form.Item name="content" label="恢复说明（可选）">
+            <Form.Item name="content" label={t('tk.resumeNote')}>
               <Input maxLength={500} />
             </Form.Item>
           )}
           {actionType === 'escalate' && (
-            <Form.Item name="content" label="升级说明（可选）">
+            <Form.Item name="content" label={t('tk.escalateNote')}>
               <Input maxLength={500} />
             </Form.Item>
           )}
           {(actionType === 'resolve' || actionType === 'close') && (
             <Form.Item
               name="solution"
-              label="解决方案"
-              rules={[{ required: true, message: '请输入解决方案' }]}
+              label={t('tk.solution')}
+              rules={[{ required: true, message: t('tk.requiredSolution') }]}
             >
               <Input.TextArea rows={3} maxLength={2000} showCount />
             </Form.Item>
@@ -810,8 +815,8 @@ export default function TicketPage() {
           {(actionType === 'reopen' || actionType === 'cancel') && (
             <Form.Item
               name="reason"
-              label={actionType === 'reopen' ? '重开原因' : '取消原因'}
-              rules={[{ required: true, message: '请输入原因' }]}
+              label={actionType === 'reopen' ? t('tk.reopenReason') : t('tk.cancelReason')}
+              rules={[{ required: true, message: t('tk.requiredReason') }]}
             >
               <Input.TextArea rows={2} maxLength={500} showCount />
             </Form.Item>

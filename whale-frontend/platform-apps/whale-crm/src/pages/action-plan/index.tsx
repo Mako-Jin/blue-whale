@@ -26,6 +26,8 @@ import {
   type ActionItem,
   type ActionRule,
 } from '../../api/analytics';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /**
  * 读取错误文案。
@@ -34,7 +36,7 @@ import {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /** 优先级颜色 */
@@ -42,6 +44,7 @@ const PRIORITY_COLOR: Record<string, string> = { P1: 'red', P2: 'orange', P3: 'b
 
 /** 行动计划页 */
 export default function ActionPlanPage() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<ActionItem[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -79,7 +82,7 @@ export default function ActionPlanPage() {
   const handleGenerate = async () => {
     try {
       const count = await generateActionItems();
-      message.success(`已生成 ${count} 条行动项（去重键保证不重复）`);
+      message.success(t('ap.generateDone', { count }));
       void loadData();
     } catch (error) {
       message.error(errorText(error));
@@ -93,7 +96,7 @@ export default function ActionPlanPage() {
     try {
       const values = await form.validateFields();
       await closeActionItem(target.id, values.reason);
-      message.success('行动项已关闭');
+      message.success(t('ap.closed'));
       setTarget(null);
       void loadData();
     } catch (error) {
@@ -104,45 +107,45 @@ export default function ActionPlanPage() {
   };
 
   const columns: TableProps<ActionItem>['columns'] = [
-    { title: '规则', dataIndex: 'ruleCode', width: 170 },
+    { title: t('ap.rule'), dataIndex: 'ruleCode', width: 170 },
     {
-      title: '优先级',
+      title: t('common.priority'),
       dataIndex: 'priority',
       width: 90,
       render: (value?: string) => <Tag color={PRIORITY_COLOR[value ?? '']}>{value ?? '-'}</Tag>,
     },
-    { title: '标题', dataIndex: 'title', width: 240, ellipsis: true },
+    { title: t('ap.heading'), dataIndex: 'title', width: 240, ellipsis: true },
     {
-      title: '客户',
+      title: t('common.customer'),
       dataIndex: 'customerName',
       width: 160,
       render: (value?: string, row?: ActionItem) => value || row?.customerId || '-',
     },
     {
-      title: '建议',
+      title: t('ap.suggestion'),
       dataIndex: 'suggestion',
       width: 240,
       ellipsis: true,
       render: (value?: string) => value || '-',
     },
     {
-      title: '截止日期',
+      title: t('ap.dueDate'),
       dataIndex: 'dueDate',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value?: string) => (
         <Tag color={value === 'OPEN' ? 'processing' : 'default'}>
-          {value === 'OPEN' ? '待处理' : '已关闭'}
+          {value === 'OPEN' ? t('ap.open') : t('ap.closedStatus')}
         </Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_, row) => (
@@ -156,7 +159,7 @@ export default function ActionPlanPage() {
                 form.resetFields();
               }}
             >
-              关闭
+              {t('ap.close')}
             </Button>
           )}
         </Space>
@@ -166,11 +169,11 @@ export default function ActionPlanPage() {
 
   return (
     <Card
-      title="行动计划"
+      title={t('ap.title')}
       extra={
         hasPermission('sys:crm:action:plan') && (
           <Space>
-            <Button onClick={() => void handleGenerate()}>生成行动项</Button>
+            <Button onClick={() => void handleGenerate()}>{t('ap.generate')}</Button>
           </Space>
         )
       }
@@ -179,7 +182,7 @@ export default function ActionPlanPage() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="行动计划为规则化建议：低活客户、商机逾期、目标缺口、合同到期、应收逾期、低满意度；同一对象同一周期只生成一次。"
+        message={t('ap.notice')}
       />
       <Form
         layout="inline"
@@ -196,7 +199,7 @@ export default function ActionPlanPage() {
       >
         <Form.Item name="ruleCode">
           <Select
-            placeholder="规则"
+            placeholder={t('ap.rule')}
             allowClear
             style={{ width: 220 }}
             options={rules.map((rule) => ({
@@ -207,18 +210,18 @@ export default function ActionPlanPage() {
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 120 }}
             options={[
-              { value: 'OPEN', label: '待处理' },
-              { value: 'CLOSED', label: '已关闭' },
+              { value: 'OPEN', label: t('ap.open') },
+              { value: 'CLOSED', label: t('ap.closedStatus') },
             ]}
           />
         </Form.Item>
         <Form.Item name="priority">
           <Select
-            placeholder="优先级"
+            placeholder={t('common.priority')}
             allowClear
             style={{ width: 110 }}
             options={[
@@ -229,11 +232,11 @@ export default function ActionPlanPage() {
           />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
-            查询
+            {t('common.search')}
           </Button>
         </Form.Item>
       </Form>
@@ -248,12 +251,12 @@ export default function ActionPlanPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text strong style={{ display: 'block', margin: '20px 0 8px' }}>
-        规则清单
+        {t('ap.ruleList')}
       </Typography.Text>
       <List
         size="small"
@@ -262,12 +265,12 @@ export default function ActionPlanPage() {
           <List.Item>
             <Space>
               <Tag color={rule.enabled ? 'success' : 'default'}>
-                {rule.enabled ? '启用' : '停用'}
+                {rule.enabled ? t('common.enabled') : t('common.disabled')}
               </Tag>
               <Typography.Text strong>{rule.ruleName || rule.ruleCode}</Typography.Text>
               <Typography.Text type="secondary">{rule.ruleType}</Typography.Text>
               <Typography.Text type="secondary">
-                阈值 {rule.thresholdDays ?? '-'} 天
+                {t('ap.threshold', { days: rule.thresholdDays ?? '-' })}
               </Typography.Text>
             </Space>
             <Typography.Text type="secondary">{rule.description || ''}</Typography.Text>
@@ -277,9 +280,9 @@ export default function ActionPlanPage() {
 
       <Modal
         open={target !== null}
-        title="关闭行动项"
-        okText="确认关闭"
-        cancelText="取消"
+        title={t('ap.closeTitle')}
+        okText={t('ap.confirmClose')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleClose()}
         onCancel={() => setTarget(null)}
         destroyOnClose
@@ -287,8 +290,8 @@ export default function ActionPlanPage() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="reason"
-            label="关闭原因"
-            rules={[{ required: true, message: '请输入关闭原因' }]}
+            label={t('ap.closeReason')}
+            rules={[{ required: true, message: t('ap.requiredReason') }]}
           >
             <Input.TextArea rows={3} maxLength={500} showCount />
           </Form.Item>

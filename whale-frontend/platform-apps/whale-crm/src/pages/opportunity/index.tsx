@@ -34,7 +34,16 @@ import {
   type OpportunityView,
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
-import { OPPORTUNITY_STAGE_COLOR, OPPORTUNITY_STAGE_LABEL, formatDateTime } from '../../utils/dict';
+import {
+  OPPORTUNITY_STAGE_COLOR,
+  OPPORTUNITY_STAGE_LABEL_KEYS,
+  enumOptions,
+  formatDateTime,
+  labelOf,
+} from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 筛选条件 */
 interface OpportunityFilterValues {
@@ -74,7 +83,7 @@ interface StageFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -109,22 +118,22 @@ function isOpportunityClosed(stage?: string | null): boolean {
  * @param stage 当前阶段
  * @returns 可流转阶段
  */
-function nextStageOptions(stage?: string | null): { value: string; label: string }[] {
+function nextStageOptions(stage?: string | null): { value: string; labelKey: MessageKey }[] {
   switch (stage) {
     case 'CONTACT':
       return [
-        { value: 'PROPOSAL', label: OPPORTUNITY_STAGE_LABEL.PROPOSAL },
-        { value: 'LOST', label: OPPORTUNITY_STAGE_LABEL.LOST },
+        { value: 'PROPOSAL', labelKey: OPPORTUNITY_STAGE_LABEL_KEYS.PROPOSAL },
+        { value: 'LOST', labelKey: OPPORTUNITY_STAGE_LABEL_KEYS.LOST },
       ];
     case 'PROPOSAL':
       return [
-        { value: 'NEGOTIATION', label: OPPORTUNITY_STAGE_LABEL.NEGOTIATION },
-        { value: 'LOST', label: OPPORTUNITY_STAGE_LABEL.LOST },
+        { value: 'NEGOTIATION', labelKey: OPPORTUNITY_STAGE_LABEL_KEYS.NEGOTIATION },
+        { value: 'LOST', labelKey: OPPORTUNITY_STAGE_LABEL_KEYS.LOST },
       ];
     case 'NEGOTIATION':
       return [
-        { value: 'WON', label: OPPORTUNITY_STAGE_LABEL.WON },
-        { value: 'LOST', label: OPPORTUNITY_STAGE_LABEL.LOST },
+        { value: 'WON', labelKey: OPPORTUNITY_STAGE_LABEL_KEYS.WON },
+        { value: 'LOST', labelKey: OPPORTUNITY_STAGE_LABEL_KEYS.LOST },
       ];
     default:
       return [];
@@ -140,6 +149,7 @@ interface OpportunityFormModalProps {
 
 /** 商机新建 / 编辑弹窗 */
 function OpportunityFormModal({ open, initial, onCancel, onSaved }: OpportunityFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<OpportunityFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -187,10 +197,10 @@ function OpportunityFormModal({ open, initial, onCancel, onSaved }: OpportunityF
       };
       if (initial) {
         await updateOpportunity(initial.id, payload);
-        message.success('商机已更新');
+        message.success(t('op.updated'));
       } else {
         await createOpportunity(payload);
-        message.success('商机已创建');
+        message.success(t('op.created'));
       }
       onSaved();
     } catch (error) {
@@ -205,11 +215,11 @@ function OpportunityFormModal({ open, initial, onCancel, onSaved }: OpportunityF
   return (
     <Modal
       open={open}
-      title={initial ? `编辑商机：${initial.name}` : '新建商机'}
+      title={initial ? t('op.editTitle', { name: initial.name }) : t('op.new')}
       width={720}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -218,8 +228,8 @@ function OpportunityFormModal({ open, initial, onCancel, onSaved }: OpportunityF
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="customerId"
-            label="客户 ID"
-            rules={initial ? [] : [{ required: true, message: '请输入客户 ID' }]}
+            label={t('common.customerId')}
+            rules={initial ? [] : [{ required: true, message: t('op.requiredCustomerId') }]}
             style={{ flex: 1 }}
           >
             <InputNumber
@@ -231,40 +241,40 @@ function OpportunityFormModal({ open, initial, onCancel, onSaved }: OpportunityF
           </Form.Item>
           <Form.Item
             name="name"
-            label="商机名称"
-            rules={[{ required: true, message: '请输入商机名称' }]}
+            label={t('op.name')}
+            rules={[{ required: true, message: t('op.requiredName') }]}
             style={{ flex: 2 }}
           >
             <Input maxLength={100} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="amount" label="商机金额" style={{ flex: 1 }}>
+          <Form.Item name="amount" label={t('op.amount')} style={{ flex: 1 }}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="expectedCloseDate" label="预计关闭日期" style={{ flex: 1 }}>
+          <Form.Item name="expectedCloseDate" label={t('op.expectedCloseDate')} style={{ flex: 1 }}>
             <Input placeholder="yyyy-MM-dd" />
           </Form.Item>
-          <Form.Item name="probability" label="赢单概率(%)" style={{ flex: 1 }}>
+          <Form.Item name="probability" label={t('op.probability')} style={{ flex: 1 }}>
             <InputNumber min={0} max={100} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="source" label="来源" style={{ flex: 1 }}>
+          <Form.Item name="source" label={t('op.source')} style={{ flex: 1 }}>
             <Input maxLength={50} />
           </Form.Item>
-          <Form.Item name="competitor" label="竞争对手" style={{ flex: 1 }}>
+          <Form.Item name="competitor" label={t('op.competitor')} style={{ flex: 1 }}>
             <Input maxLength={100} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="nextActionAt" label="下次行动时间" style={{ flex: 1 }}>
+          <Form.Item name="nextActionAt" label={t('op.nextActionAt')} style={{ flex: 1 }}>
             <Input placeholder="yyyy-MM-dd HH:mm:ss" />
           </Form.Item>
-          <Form.Item name="ownerId" label="负责人 ID" style={{ flex: 1 }}>
+          <Form.Item name="ownerId" label={t('common.employeeId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label="部门 ID" style={{ flex: 1 }}>
+          <Form.Item name="deptId" label={t('common.deptId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
@@ -281,6 +291,7 @@ interface StageModalProps {
 
 /** 商机阶段推进弹窗 */
 function StageModal({ opportunity, onCancel, onSaved }: StageModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<StageFormValues>();
   const [saving, setSaving] = useState(false);
   const stageValue = Form.useWatch('stage', form);
@@ -310,11 +321,11 @@ function StageModal({ opportunity, onCancel, onSaved }: StageModalProps) {
         values.stage === 'WON' &&
         (values.amount === null || values.amount === undefined || values.amount <= 0)
       ) {
-        message.error('转为赢单需填写大于 0 的商机金额');
+        message.error(t('op.wonNeedsAmount'));
         return;
       }
       if (values.stage === 'LOST' && !values.lostReason?.trim()) {
-        message.error('转为输单需填写输单原因');
+        message.error(t('op.lostNeedsReason'));
         return;
       }
       await changeOpportunityStage(opportunity.id, {
@@ -322,7 +333,7 @@ function StageModal({ opportunity, onCancel, onSaved }: StageModalProps) {
         lostReason: values.lostReason?.trim(),
         amount: values.amount ?? null,
       });
-      message.success('商机阶段已推进');
+      message.success(t('op.stageAdvanced'));
       onSaved();
     } catch (error) {
       message.error(errorText(error));
@@ -334,10 +345,10 @@ function StageModal({ opportunity, onCancel, onSaved }: StageModalProps) {
   return (
     <Modal
       open={Boolean(opportunity)}
-      title={opportunity ? `阶段推进：${opportunity.name}` : '阶段推进'}
+      title={opportunity ? t('op.stageTitle', { name: opportunity.name }) : t('op.stageTitlePlain')}
       confirmLoading={saving}
-      okText="确认推进"
-      cancelText="取消"
+      okText={t('op.confirmAdvance')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -345,23 +356,28 @@ function StageModal({ opportunity, onCancel, onSaved }: StageModalProps) {
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="stage"
-          label="目标阶段"
-          rules={[{ required: true, message: '请选择目标阶段' }]}
+          label={t('op.targetStage')}
+          rules={[{ required: true, message: t('op.requiredTargetStage') }]}
         >
-          <Select options={nextStageOptions(opportunity?.stage)} />
+          <Select
+            options={nextStageOptions(opportunity?.stage).map((item) => ({
+              value: item.value,
+              label: t(item.labelKey),
+            }))}
+          />
         </Form.Item>
         <Form.Item
           name="amount"
-          label="商机金额"
-          extra={stageValue === 'WON' ? '转为赢单时金额必须大于 0' : '可留空，默认使用原商机金额'}
+          label={t('op.amount')}
+          extra={stageValue === 'WON' ? t('op.wonAmountHint') : t('op.amountHint')}
         >
           <InputNumber min={0} precision={2} style={{ width: '100%' }} />
         </Form.Item>
         {stageValue === 'LOST' && (
           <Form.Item
             name="lostReason"
-            label="输单原因"
-            rules={[{ required: true, message: '请填写输单原因' }]}
+            label={t('op.lostReason')}
+            rules={[{ required: true, message: t('op.requiredLostReason') }]}
           >
             <Input.TextArea rows={3} maxLength={200} showCount />
           </Form.Item>
@@ -378,6 +394,7 @@ interface StageHistoryDrawerProps {
 
 /** 商机阶段历史抽屉 */
 function StageHistoryDrawer({ opportunity, onClose }: StageHistoryDrawerProps) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<OpportunityStageHistoryView[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -408,49 +425,49 @@ function StageHistoryDrawer({ opportunity, onClose }: StageHistoryDrawerProps) {
 
   const columns: TableProps<OpportunityStageHistoryView>['columns'] = [
     {
-      title: '原阶段',
+      title: t('op.oldStage'),
       dataIndex: 'fromStage',
       width: 100,
-      render: (value?: string | null) => OPPORTUNITY_STAGE_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value?: string | null) => labelOf(OPPORTUNITY_STAGE_LABEL_KEYS, value, t),
     },
     {
-      title: '新阶段',
+      title: t('op.newStage'),
       dataIndex: 'toStage',
       width: 100,
       render: (value?: string | null) => (
         <Tag color={OPPORTUNITY_STAGE_COLOR[value ?? '']}>
-          {OPPORTUNITY_STAGE_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(OPPORTUNITY_STAGE_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'amount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '概率',
+      title: t('op.probabilityShort'),
       dataIndex: 'probability',
       width: 90,
       render: (value?: number | string | null) =>
         value === null || value === undefined ? '-' : `${value}%`,
     },
     {
-      title: '输单原因',
+      title: t('op.lostReason'),
       dataIndex: 'lostReason',
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作人',
+      title: t('op.operator'),
       dataIndex: 'operatorId',
       width: 100,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '变更时间',
+      title: t('op.changedAt'),
       dataIndex: 'changedAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
@@ -460,7 +477,7 @@ function StageHistoryDrawer({ opportunity, onClose }: StageHistoryDrawerProps) {
   return (
     <Drawer
       open={Boolean(opportunity)}
-      title={opportunity ? `阶段历史：${opportunity.name}` : '阶段历史'}
+      title={opportunity ? t('op.stageHistory', { name: opportunity.name }) : t('op.stageHistoryPlain')}
       width={760}
       onClose={onClose}
     >
@@ -485,6 +502,7 @@ interface FunnelFilterValues {
 
 /** 商机漏斗 Tab */
 function OpportunityFunnelTab() {
+  const { t } = useI18n();
   const [form] = Form.useForm<FunnelFilterValues>();
   const [data, setData] = useState<FunnelView | null>(null);
   const [filters, setFilters] = useState<FunnelFilterValues>({});
@@ -525,25 +543,25 @@ function OpportunityFunnelTab() {
 
   const columns: TableProps<FunnelStageView>['columns'] = [
     {
-      title: '阶段',
+      title: t('op.stage'),
       dataIndex: 'stage',
       width: 140,
       render: (value?: string | null) => (
         <Tag color={OPPORTUNITY_STAGE_COLOR[value ?? '']}>
-          {OPPORTUNITY_STAGE_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(OPPORTUNITY_STAGE_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
-    { title: '商机数量', dataIndex: 'count', width: 120, align: 'right' },
+    { title: t('op.count'), dataIndex: 'count', width: 120, align: 'right' },
     {
-      title: '商机金额',
+      title: t('op.amount'),
       dataIndex: 'amount',
       width: 180,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '较上一阶段转化率',
+      title: t('op.conversionRate'),
       dataIndex: 'conversionRate',
       width: 170,
       align: 'right',
@@ -561,28 +579,28 @@ function OpportunityFunnelTab() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder="负责人 ID" style={{ width: 140 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 140 }} />
         </Form.Item>
         <Form.Item name="expectedCloseFrom">
-          <Input placeholder="预计关闭起（yyyy-MM-dd）" style={{ width: 210 }} />
+          <Input placeholder={t('op.closeFromPlaceholder')} style={{ width: 210 }} />
         </Form.Item>
         <Form.Item name="expectedCloseTo">
-          <Input placeholder="预计关闭止（yyyy-MM-dd）" style={{ width: 210 }} />
+          <Input placeholder={t('op.closeToPlaceholder')} style={{ width: 210 }} />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit" loading={loading}>
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
       <Space size={24} style={{ display: 'flex', marginBottom: 16 }} wrap>
-        <Statistic title="在途商机数" value={data?.totalCount ?? 0} />
-        <Statistic title="在途商机金额" value={formatAmount(data?.totalAmount)} />
-        <Statistic title="输单数" value={data?.lostCount ?? 0} />
-        <Statistic title="输单金额" value={formatAmount(data?.lostAmount)} />
+        <Statistic title={t('op.activeCount')} value={data?.totalCount ?? 0} />
+        <Statistic title={t('op.activeAmount')} value={formatAmount(data?.totalAmount)} />
+        <Statistic title={t('op.lostCount')} value={data?.lostCount ?? 0} />
+        <Statistic title={t('op.lostAmount')} value={formatAmount(data?.lostAmount)} />
       </Space>
       <Table<FunnelStageView>
         rowKey="stage"
@@ -598,6 +616,7 @@ function OpportunityFunnelTab() {
 
 /** 商机列表 Tab */
 function OpportunityListTab() {
+  const { t } = useI18n();
   const [form] = Form.useForm<OpportunityFilterValues>();
   const [rows, setRows] = useState<OpportunityView[]>([]);
   const [total, setTotal] = useState(0);
@@ -649,63 +668,63 @@ function OpportunityListTab() {
   };
 
   const columns: TableProps<OpportunityView>['columns'] = [
-    { title: '商机名称', dataIndex: 'name', width: 180, ellipsis: true },
+    { title: t('op.name'), dataIndex: 'name', width: 180, ellipsis: true },
     {
-      title: '客户 ID',
+      title: t('common.customerId'),
       dataIndex: 'customerId',
       width: 110,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '金额',
+      title: t('common.amount'),
       dataIndex: 'amount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '阶段',
+      title: t('op.stage'),
       dataIndex: 'stage',
       width: 100,
       render: (value?: string | null) => (
         <Tag color={OPPORTUNITY_STAGE_COLOR[value ?? '']}>
-          {OPPORTUNITY_STAGE_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(OPPORTUNITY_STAGE_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '概率',
+      title: t('op.probabilityShort'),
       dataIndex: 'probability',
       width: 90,
       render: (value?: number | string | null) =>
         value === null || value === undefined ? '-' : `${value}%`,
     },
     {
-      title: '预计关闭',
+      title: t('op.expectedClose'),
       dataIndex: 'expectedCloseDate',
       width: 120,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '负责人',
+      title: t('common.owner'),
       dataIndex: 'ownerId',
       width: 100,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '下次行动',
+      title: t('op.nextAction'),
       dataIndex: 'nextActionAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 200,
@@ -723,16 +742,16 @@ function OpportunityListTab() {
                   setFormOpen(true);
                 }}
               >
-                编辑
+                {t('common.edit')}
               </Button>
             )}
             {hasPermission('sys:crm:opportunity:stage') && stageOptions.length > 0 && (
               <Button size="small" type="link" onClick={() => setStageTarget(row)}>
-                阶段
+                {t('op.stage')}
               </Button>
             )}
             <Button size="small" type="link" onClick={() => setHistoryTarget(row)}>
-              历史
+              {t('op.history')}
             </Button>
           </Space>
         );
@@ -751,7 +770,7 @@ function OpportunityListTab() {
               setFormOpen(true);
             }}
           >
-            新建商机
+            {t('op.new')}
           </Button>
         )}
       </Space>
@@ -762,40 +781,34 @@ function OpportunityListTab() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="商机名称" allowClear style={{ width: 180 }} />
+          <Input placeholder={t('op.name')} allowClear style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="stage">
           <Select
-            placeholder="阶段"
+            placeholder={t('op.stage')}
             allowClear
             style={{ width: 130 }}
-            options={[
-              { value: 'CONTACT', label: '接洽' },
-              { value: 'PROPOSAL', label: '方案' },
-              { value: 'NEGOTIATION', label: '谈判' },
-              { value: 'WON', label: '赢单' },
-              { value: 'LOST', label: '输单' },
-            ]}
+            options={enumOptions(OPPORTUNITY_STAGE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder="负责人 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="expectedCloseFrom">
-          <Input placeholder="关闭起（yyyy-MM-dd）" style={{ width: 190 }} />
+          <Input placeholder={t('op.closeFromShort')} style={{ width: 190 }} />
         </Form.Item>
         <Form.Item name="expectedCloseTo">
-          <Input placeholder="关闭止（yyyy-MM-dd）" style={{ width: 190 }} />
+          <Input placeholder={t('op.closeToShort')} style={{ width: 190 }} />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -810,7 +823,7 @@ function OpportunityListTab() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
@@ -843,22 +856,23 @@ function OpportunityListTab() {
 
 /** 商机管理页 */
 export default function OpportunityPage() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const activeKey = location.pathname.endsWith('/funnel') ? 'funnel' : 'list';
 
   return (
-    <Card title="商机管理">
+    <Card title={t('op.title')}>
       <Tabs
         activeKey={activeKey}
         onChange={(key) => navigate(key === 'funnel' ? '/opportunity/funnel' : '/opportunity')}
         items={[
-          { key: 'list', label: '商机列表', children: <OpportunityListTab /> },
-          { key: 'funnel', label: '销售漏斗', children: <OpportunityFunnelTab /> },
+          { key: 'list', label: t('op.list'), children: <OpportunityListTab /> },
+          { key: 'funnel', label: t('op.funnel'), children: <OpportunityFunnelTab /> },
         ]}
       />
       <Typography.Text type="secondary">
-        阶段按「接洽 → 方案 → 谈判 → 赢单」顺序推进，任意在途阶段可标记输单。
+        {t('op.footnote')}
       </Typography.Text>
     </Card>
   );

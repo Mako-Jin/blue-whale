@@ -35,14 +35,17 @@ import {
 } from '../../api/commerce';
 import { hasPermission } from '../../utils/permission';
 import {
-  INVOICE_REQUEST_TYPE_LABEL,
+  INVOICE_REQUEST_TYPE_LABEL_KEYS,
   INVOICE_STATUS_COLOR,
-  INVOICE_STATUS_LABEL,
-  INVOICE_STATUS_OPTIONS,
-  INVOICE_TITLE_TYPE_LABEL,
-  INVOICE_TYPE_LABEL,
+  INVOICE_STATUS_LABEL_KEYS,
+  INVOICE_TITLE_TYPE_LABEL_KEYS,
+  INVOICE_TYPE_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface InvoiceFilterValues {
@@ -84,7 +87,7 @@ interface InvoiceFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -112,6 +115,7 @@ interface InvoiceFormModalProps {
 
 /** 开票申请新建 / 编辑弹窗 */
 function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<InvoiceFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -177,10 +181,10 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
       };
       if (initial) {
         await updateInvoice(initial.id, payload);
-        message.success('开票申请已更新');
+        message.success(t('inv.updated'));
       } else {
         const created = await createInvoice(payload);
-        message.success(`开票申请已创建：${created.invoiceNo}`);
+        message.success(t('inv.created', { invoiceNo: created.invoiceNo }));
       }
       onSaved();
     } catch (error) {
@@ -195,30 +199,34 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
   return (
     <Modal
       open={open}
-      title={initial ? `编辑开票申请：${initial.invoiceNo}` : '新建开票申请'}
+      title={
+        initial
+          ? t('inv.editTitle', { invoiceNo: initial.invoiceNo })
+          : t('inv.createTitle')
+      }
       width={1000}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
     >
       <Form form={form} layout="vertical" preserve={false}>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="sourceType" label="来源类型" style={{ flex: 1 }}>
+          <Form.Item name="sourceType" label={t('inv.sourceType')} style={{ flex: 1 }}>
             <Select
               disabled={Boolean(initial)}
               options={[
-                { value: 'CONTRACT', label: '合同台账' },
-                { value: 'ORDER', label: '商务订单' },
+                { value: 'CONTRACT', label: t('inv.sourceContract') },
+                { value: 'ORDER', label: t('inv.sourceOrder') },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="sourceId"
-            label="来源单据 ID"
-            rules={[{ required: true, message: '请输入来源单据 ID' }]}
+            label={t('inv.sourceId')}
+            rules={[{ required: true, message: t('inv.sourceIdRequired') }]}
             style={{ flex: 1 }}
           >
             <InputNumber
@@ -230,53 +238,40 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
           </Form.Item>
           <Form.Item
             name="amount"
-            label="申请金额"
-            rules={[{ required: true, message: '请输入申请金额' }]}
+            label={t('inv.amount')}
+            rules={[{ required: true, message: t('inv.amountRequired') }]}
             style={{ flex: 1 }}
           >
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="currency" label="币种" style={{ flex: 1 }}>
+          <Form.Item name="currency" label={t('inv.currency')} style={{ flex: 1 }}>
             <Select
               options={[
-                { value: 'CNY', label: 'CNY 人民币' },
-                { value: 'USD', label: 'USD 美元' },
-                { value: 'EUR', label: 'EUR 欧元' },
+                { value: 'CNY', label: t('inv.currencyCny') },
+                { value: 'USD', label: t('inv.currencyUsd') },
+                { value: 'EUR', label: t('inv.currencyEur') },
               ]}
             />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="invoiceType" label="发票类型" style={{ flex: 1 }}>
-            <Select
-              allowClear
-              options={[
-                { value: 'VAT_SPECIAL', label: '增值税专用发票' },
-                { value: 'VAT_NORMAL', label: '增值税普通发票' },
-                { value: 'ELECTRONIC', label: '电子发票' },
-              ]}
-            />
+          <Form.Item name="invoiceType" label={t('inv.invoiceType')} style={{ flex: 1 }}>
+            <Select allowClear options={enumOptions(INVOICE_TYPE_LABEL_KEYS, t)} />
           </Form.Item>
-          <Form.Item name="titleType" label="抬头类型" style={{ flex: 1 }}>
-            <Select
-              allowClear
-              options={[
-                { value: 'COMPANY', label: '单位' },
-                { value: 'PERSONAL', label: '个人' },
-              ]}
-            />
+          <Form.Item name="titleType" label={t('inv.titleType')} style={{ flex: 1 }}>
+            <Select allowClear options={enumOptions(INVOICE_TITLE_TYPE_LABEL_KEYS, t)} />
           </Form.Item>
-          <Form.Item name="invoiceTitle" label="发票抬头" style={{ flex: 1 }}>
+          <Form.Item name="invoiceTitle" label={t('inv.invoiceTitle')} style={{ flex: 1 }}>
             <Input maxLength={100} />
           </Form.Item>
-          <Form.Item name="taxNo" label="纳税人识别号" style={{ flex: 1 }}>
+          <Form.Item name="taxNo" label={t('inv.taxNo')} style={{ flex: 1 }}>
             <Input maxLength={30} />
           </Form.Item>
         </Space>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={500} showCount />
         </Form.Item>
-        <Typography.Text strong>申请明细（可选，填写时合计须等于申请金额）</Typography.Text>
+        <Typography.Text strong>{t('inv.itemsHint')}</Typography.Text>
         <Form.List name="items">
           {(fields, { add, remove }) => (
             <>
@@ -289,7 +284,7 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                 scroll={{ x: 820 }}
                 columns={[
                   {
-                    title: '项目名称',
+                    title: t('inv.itemName'),
                     width: 180,
                     render: (_, field) => (
                       <Form.Item name={[field.name, 'itemName']} style={{ marginBottom: 0 }}>
@@ -298,7 +293,7 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                     ),
                   },
                   {
-                    title: '规格',
+                    title: t('inv.specification'),
                     width: 120,
                     render: (_, field) => (
                       <Form.Item name={[field.name, 'specification']} style={{ marginBottom: 0 }}>
@@ -307,12 +302,12 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                     ),
                   },
                   {
-                    title: '数量',
+                    title: t('inv.quantity'),
                     width: 100,
                     render: (_, field) => (
                       <Form.Item
                         name={[field.name, 'quantity']}
-                        rules={[{ required: true, message: '请输入数量' }]}
+                        rules={[{ required: true, message: t('inv.quantityRequired') }]}
                         style={{ marginBottom: 0 }}
                       >
                         <InputNumber min={0} precision={2} style={{ width: '100%' }} />
@@ -320,12 +315,12 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                     ),
                   },
                   {
-                    title: '单价',
+                    title: t('inv.unitPrice'),
                     width: 110,
                     render: (_, field) => (
                       <Form.Item
                         name={[field.name, 'unitPrice']}
-                        rules={[{ required: true, message: '请输入单价' }]}
+                        rules={[{ required: true, message: t('inv.unitPriceRequired') }]}
                         style={{ marginBottom: 0 }}
                       >
                         <InputNumber min={0} precision={2} style={{ width: '100%' }} />
@@ -333,7 +328,7 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                     ),
                   },
                   {
-                    title: '税率(%)',
+                    title: t('inv.taxRate'),
                     width: 100,
                     render: (_, field) => (
                       <Form.Item name={[field.name, 'taxRate']} style={{ marginBottom: 0 }}>
@@ -342,7 +337,7 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                     ),
                   },
                   {
-                    title: '备注',
+                    title: t('common.remark'),
                     width: 150,
                     render: (_, field) => (
                       <Form.Item name={[field.name, 'remark']} style={{ marginBottom: 0 }}>
@@ -351,11 +346,11 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                     ),
                   },
                   {
-                    title: '操作',
+                    title: t('common.actions'),
                     width: 60,
                     render: (_, field) => (
                       <Button size="small" type="link" danger onClick={() => remove(field.name)}>
-                        删除
+                        {t('common.delete')}
                       </Button>
                     ),
                   },
@@ -367,7 +362,7 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
                 style={{ marginTop: 8 }}
                 onClick={() => add({ quantity: 1, unitPrice: 0 })}
               >
-                新增明细
+                {t('inv.addItem')}
               </Button>
             </>
           )}
@@ -384,6 +379,7 @@ interface InvoiceDetailDrawerProps {
 
 /** 开票申请详情抽屉 */
 function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<InvoiceView | null>(null);
 
   useEffect(() => {
@@ -409,60 +405,62 @@ function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
   return (
     <Drawer
       open={Boolean(invoiceId)}
-      title={detail ? `开票申请详情：${detail.invoiceNo}` : '开票申请详情'}
+      title={
+        detail ? t('inv.detailTitle', { invoiceNo: detail.invoiceNo }) : t('inv.detailTitlePlain')
+      }
       width={760}
       onClose={onClose}
     >
       {detail && (
         <>
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="申请单号">{detail.invoiceNo}</Descriptions.Item>
-            <Descriptions.Item label="状态">
+            <Descriptions.Item label={t('inv.invoiceNo')}>{detail.invoiceNo}</Descriptions.Item>
+            <Descriptions.Item label={t('common.status')}>
               <Tag color={INVOICE_STATUS_COLOR[detail.status as string]}>
-                {INVOICE_STATUS_LABEL[detail.status as string] ?? detail.status}
+                {labelOf(INVOICE_STATUS_LABEL_KEYS, detail.status as string, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="申请类型">
-              {INVOICE_REQUEST_TYPE_LABEL[detail.requestType ?? ''] ?? detail.requestType ?? '-'}
+            <Descriptions.Item label={t('inv.requestType')}>
+              {labelOf(INVOICE_REQUEST_TYPE_LABEL_KEYS, detail.requestType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label="原申请 ID">{detail.originInvoiceId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="客户">
+            <Descriptions.Item label={t('inv.originInvoiceId')}>{detail.originInvoiceId ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('common.customer')}>
               {detail.customerName || detail.customerCode || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="合同编号">{detail.contractNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="申请金额">{formatAmount(detail.amount)}</Descriptions.Item>
-            <Descriptions.Item label="可开票余额">
+            <Descriptions.Item label={t('inv.contractNo')}>{detail.contractNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.amount')}>{formatAmount(detail.amount)}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.availableAmount')}>
               {formatAmount(detail.availableAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label="发票类型">
-              {INVOICE_TYPE_LABEL[detail.invoiceType ?? ''] ?? detail.invoiceType ?? '-'}
+            <Descriptions.Item label={t('inv.invoiceType')}>
+              {labelOf(INVOICE_TYPE_LABEL_KEYS, detail.invoiceType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label="抬头类型">
-              {INVOICE_TITLE_TYPE_LABEL[detail.titleType ?? ''] ?? detail.titleType ?? '-'}
+            <Descriptions.Item label={t('inv.titleType')}>
+              {labelOf(INVOICE_TITLE_TYPE_LABEL_KEYS, detail.titleType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label="发票抬头">{detail.invoiceTitle || '-'}</Descriptions.Item>
-            <Descriptions.Item label="纳税人识别号">{detail.taxNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="发票代码">{detail.invoiceCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label="发票号码">{detail.invoiceNumber || '-'}</Descriptions.Item>
-            <Descriptions.Item label="实际开票金额">
+            <Descriptions.Item label={t('inv.invoiceTitle')}>{detail.invoiceTitle || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.taxNo')}>{detail.taxNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.invoiceCode')}>{detail.invoiceCode || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.invoiceNumber')}>{detail.invoiceNumber || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.issuedAmount')}>
               {formatAmount(detail.issuedAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label="开票时间">
+            <Descriptions.Item label={t('inv.issuedAt')}>
               {formatDateTime(detail.issuedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="快递公司">{detail.courier || '-'}</Descriptions.Item>
-            <Descriptions.Item label="运单号">{detail.trackingNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="寄送时间">{formatDateTime(detail.sentAt)}</Descriptions.Item>
-            <Descriptions.Item label="红冲原因">{detail.redFlushReason || '-'}</Descriptions.Item>
-            <Descriptions.Item label="红冲时间">
+            <Descriptions.Item label={t('inv.courier')}>{detail.courier || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.trackingNo')}>{detail.trackingNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.sentAt')}>{formatDateTime(detail.sentAt)}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.redFlushReason')}>{detail.redFlushReason || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.redFlushedAt')}>
               {formatDateTime(detail.redFlushedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="备注" span={2}>
+            <Descriptions.Item label={t('common.remark')} span={2}>
               {detail.remark || '-'}
             </Descriptions.Item>
           </Descriptions>
           <Typography.Text strong style={{ display: 'block', margin: '16px 0 8px' }}>
-            申请明细
+            {t('inv.items')}
           </Typography.Text>
           <Table
             rowKey={(item) => String(item.id ?? item.lineNo ?? 0)}
@@ -470,42 +468,42 @@ function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
             pagination={false}
             dataSource={detail.items ?? []}
             columns={[
-              { title: '行号', dataIndex: 'lineNo', width: 60 },
+              { title: t('inv.lineNo'), dataIndex: 'lineNo', width: 60 },
               {
-                title: '项目名称',
+                title: t('inv.itemName'),
                 dataIndex: 'itemName',
                 width: 160,
                 render: (value) => value || '-',
               },
               {
-                title: '规格',
+                title: t('inv.specification'),
                 dataIndex: 'specification',
                 width: 120,
                 render: (value) => value || '-',
               },
               {
-                title: '数量',
+                title: t('inv.quantity'),
                 dataIndex: 'quantity',
                 width: 90,
                 align: 'right',
                 render: (value) => value ?? '-',
               },
               {
-                title: '单价',
+                title: t('inv.unitPrice'),
                 dataIndex: 'unitPrice',
                 width: 110,
                 align: 'right',
                 render: (value) => formatAmount(value),
               },
               {
-                title: '税率(%)',
+                title: t('inv.taxRate'),
                 dataIndex: 'taxRate',
                 width: 90,
                 align: 'right',
                 render: (value) => value ?? '-',
               },
               {
-                title: '行金额',
+                title: t('inv.lineAmount'),
                 dataIndex: 'amount',
                 width: 120,
                 align: 'right',
@@ -514,7 +512,7 @@ function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
             ]}
           />
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-            开票审批由 whale-workflow 负责；开票事实登记在 CRM，应收与总账以 ERP 为准。
+            {t('inv.detailFootnote')}
           </Typography.Text>
         </>
       )}
@@ -524,6 +522,7 @@ function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
 
 /** 发票与应收页 */
 export default function InvoicePage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<InvoiceFilterValues>();
   const [rows, setRows] = useState<InvoiceView[]>([]);
   const [total, setTotal] = useState(0);
@@ -619,7 +618,7 @@ export default function InvoicePage() {
       return;
     }
     const values = await issueForm.validateFields();
-    await runAction(() => issueInvoice(actionTarget.id, values), '已登记开票记录');
+    await runAction(() => issueInvoice(actionTarget.id, values), t('inv.issueSuccess'));
     closeAction();
   };
 
@@ -628,7 +627,7 @@ export default function InvoicePage() {
       return;
     }
     const values = await sendForm.validateFields();
-    await runAction(() => sendInvoice(actionTarget.id, values), '已登记发票寄送');
+    await runAction(() => sendInvoice(actionTarget.id, values), t('inv.sendSuccess'));
     closeAction();
   };
 
@@ -637,78 +636,78 @@ export default function InvoicePage() {
       return;
     }
     const values = await redFlushForm.validateFields();
-    await runAction(() => redFlushInvoice(actionTarget.id, values), '红冲单已生成');
+    await runAction(() => redFlushInvoice(actionTarget.id, values), t('inv.redFlushSuccess'));
     closeAction();
   };
 
   const columns: TableProps<InvoiceView>['columns'] = [
-    { title: '申请单号', dataIndex: 'invoiceNo', width: 190, fixed: 'left' },
+    { title: t('inv.invoiceNo'), dataIndex: 'invoiceNo', width: 190, fixed: 'left' },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'requestType',
       width: 100,
       render: (value?: string | null) => (
         <Tag color={value === 'RED_FLUSH' ? 'purple' : 'blue'}>
-          {INVOICE_REQUEST_TYPE_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(INVOICE_REQUEST_TYPE_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '客户',
+      title: t('common.customer'),
       dataIndex: 'customerName',
       width: 170,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '客户编码',
+      title: t('inv.customerCode'),
       dataIndex: 'customerCode',
       width: 130,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '申请金额',
+      title: t('inv.amount'),
       dataIndex: 'amount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string | null) => (
         <Tag color={INVOICE_STATUS_COLOR[value ?? '']}>
-          {INVOICE_STATUS_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(INVOICE_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '发票号码',
+      title: t('inv.invoiceNumber'),
       dataIndex: 'invoiceNumber',
       width: 150,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '开票时间',
+      title: t('inv.issuedAt'),
       dataIndex: 'issuedAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '运单号',
+      title: t('inv.trackingNo'),
       dataIndex: 'trackingNo',
       width: 150,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 260,
       render: (_, row) => (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => setDetailId(row.id)}>
-            详情
+            {t('common.detail')}
           </Button>
           {row.status === 'DRAFT' && hasPermission('sys:crm:invoice:create') && (
             <Button
@@ -719,46 +718,46 @@ export default function InvoicePage() {
                 setFormOpen(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {(row.status === 'DRAFT' || row.status === 'REJECTED') &&
             hasPermission('sys:crm:invoice:submit') && (
               <Popconfirm
-                title="提交审批"
-                description="提交后进入审批流程，草稿不可再编辑。"
-                onConfirm={() => void runAction(() => submitInvoice(row.id), '已提交审批')}
+                title={t('inv.submitTitle')}
+                description={t('inv.submitDesc')}
+                onConfirm={() => void runAction(() => submitInvoice(row.id), t('inv.submitSuccess'))}
               >
                 <Button size="small" type="link">
-                  提交
+                  {t('common.submit')}
                 </Button>
               </Popconfirm>
             )}
           {row.status === 'APPROVED' && hasPermission('sys:crm:invoice:issue') && (
             <Button size="small" type="link" onClick={() => openAction(row, 'issue')}>
-              开票
+              {t('inv.issue')}
             </Button>
           )}
           {row.status === 'ISSUED' && hasPermission('sys:crm:invoice:send') && (
             <Button size="small" type="link" onClick={() => openAction(row, 'send')}>
-              寄送
+              {t('inv.send')}
             </Button>
           )}
           {(row.status === 'ISSUED' || row.status === 'SENT') &&
             hasPermission('sys:crm:invoice:red-flush') && (
               <Button size="small" type="link" danger onClick={() => openAction(row, 'redFlush')}>
-                红冲
+                {t('inv.redFlush')}
               </Button>
             )}
           {(row.status === 'DRAFT' || row.status === 'REJECTED') &&
             hasPermission('sys:crm:invoice:create') && (
               <Popconfirm
-                title="取消申请"
-                description="取消后不可恢复。"
-                onConfirm={() => void runAction(() => cancelInvoice(row.id), '申请已取消')}
+                title={t('inv.cancelTitle')}
+                description={t('inv.cancelDesc')}
+                onConfirm={() => void runAction(() => cancelInvoice(row.id), t('inv.cancelSuccess'))}
               >
                 <Button size="small" type="link" danger>
-                  取消
+                  {t('common.cancel')}
                 </Button>
               </Popconfirm>
             )}
@@ -769,7 +768,7 @@ export default function InvoicePage() {
 
   return (
     <Card
-      title="发票与应收"
+      title={t('inv.title')}
       extra={
         hasPermission('sys:crm:invoice:create') && (
           <Button
@@ -779,7 +778,7 @@ export default function InvoicePage() {
               setFormOpen(true);
             }}
           >
-            新建开票申请
+            {t('inv.createTitle')}
           </Button>
         )
       }
@@ -791,39 +790,36 @@ export default function InvoicePage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="申请单号 / 发票号码" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('inv.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 120 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 120 }} />
         </Form.Item>
         <Form.Item name="contractId">
-          <InputNumber min={1} precision={0} placeholder="合同台账 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('inv.contractIdPlaceholder')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 140 }}
-            options={INVOICE_STATUS_OPTIONS}
+            options={enumOptions(INVOICE_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="requestType">
           <Select
-            placeholder="类型"
+            placeholder={t('common.type')}
             allowClear
             style={{ width: 130 }}
-            options={[
-              { value: 'NORMAL', label: '正常开票' },
-              { value: 'RED_FLUSH', label: '红冲' },
-            ]}
+            options={enumOptions(INVOICE_REQUEST_TYPE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -838,12 +834,12 @@ export default function InvoicePage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        开票审批由 workflow 负责；开票事实登记在 CRM，应收余额与账龄以 ERP 为准。
+        {t('inv.footnote')}
       </Typography.Text>
 
       <InvoiceFormModal
@@ -859,32 +855,32 @@ export default function InvoicePage() {
 
       <Modal
         open={actionType === 'issue'}
-        title="登记开票记录"
-        okText="确定"
-        cancelText="取消"
+        title={t('inv.issueTitle')}
+        okText={t('common.confirm')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleIssue()}
         onCancel={closeAction}
         destroyOnClose
       >
         <Form form={issueForm} layout="vertical" preserve={false}>
-          <Form.Item name="invoiceCode" label="发票代码">
+          <Form.Item name="invoiceCode" label={t('inv.invoiceCode')}>
             <Input maxLength={20} />
           </Form.Item>
           <Form.Item
             name="invoiceNumber"
-            label="发票号码"
-            rules={[{ required: true, message: '请输入发票号码' }]}
+            label={t('inv.invoiceNumber')}
+            rules={[{ required: true, message: t('inv.invoiceNumberRequired') }]}
           >
             <Input maxLength={30} />
           </Form.Item>
           <Form.Item
             name="issuedAmount"
-            label="实际开票金额"
-            rules={[{ required: true, message: '请输入开票金额' }]}
+            label={t('inv.issuedAmount')}
+            rules={[{ required: true, message: t('inv.issuedAmountRequired') }]}
           >
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="taxAmount" label="税额">
+          <Form.Item name="taxAmount" label={t('inv.taxAmount')}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
         </Form>
@@ -892,9 +888,9 @@ export default function InvoicePage() {
 
       <Modal
         open={actionType === 'send'}
-        title="登记发票寄送"
-        okText="确定"
-        cancelText="取消"
+        title={t('inv.sendTitle')}
+        okText={t('common.confirm')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleSend()}
         onCancel={closeAction}
         destroyOnClose
@@ -902,15 +898,15 @@ export default function InvoicePage() {
         <Form form={sendForm} layout="vertical" preserve={false}>
           <Form.Item
             name="courier"
-            label="快递公司"
-            rules={[{ required: true, message: '请输入快递公司' }]}
+            label={t('inv.courier')}
+            rules={[{ required: true, message: t('inv.courierRequired') }]}
           >
             <Input maxLength={50} />
           </Form.Item>
           <Form.Item
             name="trackingNo"
-            label="运单号"
-            rules={[{ required: true, message: '请输入运单号' }]}
+            label={t('inv.trackingNo')}
+            rules={[{ required: true, message: t('inv.trackingRequired') }]}
           >
             <Input maxLength={50} />
           </Form.Item>
@@ -919,9 +915,9 @@ export default function InvoicePage() {
 
       <Modal
         open={actionType === 'redFlush'}
-        title="发票红冲"
-        okText="确定"
-        cancelText="取消"
+        title={t('inv.redFlushTitle')}
+        okText={t('common.confirm')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleRedFlush()}
         onCancel={closeAction}
         destroyOnClose
@@ -929,15 +925,15 @@ export default function InvoicePage() {
         <Form form={redFlushForm} layout="vertical" preserve={false}>
           <Form.Item
             name="amount"
-            label="红冲金额"
-            rules={[{ required: true, message: '请输入红冲金额' }]}
+            label={t('inv.redFlushAmount')}
+            rules={[{ required: true, message: t('inv.redFlushAmountRequired') }]}
           >
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="reason"
-            label="红冲原因"
-            rules={[{ required: true, message: '请输入红冲原因' }]}
+            label={t('inv.redFlushReason')}
+            rules={[{ required: true, message: t('inv.redFlushReasonRequired') }]}
           >
             <Input.TextArea rows={2} maxLength={200} showCount />
           </Form.Item>

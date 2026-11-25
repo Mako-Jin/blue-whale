@@ -65,6 +65,7 @@ MIGRATED = (
     "whale-lms",
     "whale-mes",
     "whale-pdm",
+    "whale-crm",
 )
 
 
@@ -134,7 +135,12 @@ def check_app(app: str, errors) -> tuple:
     # 英文界面里冒出的中文没人认领。所以只看"存在"还不够，还得看它真的在跑。
     # 用正则而不是字面量：`it.skip.each([...])`（参数化用例）里没有 `it.skip(`
     # 这个子串，按字面量查会漏——而参数化用例正是逐页断言最常用的写法。
-    skipped = re.compile(r"\b(?:it|test|describe)\.skip\b|\bx(?:it|describe|test)\b")
+    # 参数化写法 `it.each([...]).skip(...)` 是逐路由断言最常用的形式，也要拦。
+    skipped = re.compile(
+        r"\b(?:it|test|describe)\.skip\b"
+        r"|\bx(?:it|describe|test)\b"
+        r"|\b(?:it|test|describe)\.each\([\s\S]{0,200}?\)\.skip\("
+    )
     for path in regression:
         rel = path.relative_to(src).as_posix()
         found = skipped.search(strip_comments(read(path)))

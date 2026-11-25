@@ -36,10 +36,13 @@ import {
 } from '../../api/service';
 import {
   SURVEY_STATUS_COLOR,
-  SURVEY_STATUS_LABEL,
-  SURVEY_STATUS_OPTIONS,
+  SURVEY_STATUS_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface SurveyFilterValues {
@@ -69,7 +72,7 @@ interface ResponseFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 interface SurveyDetailDrawerProps {
@@ -79,6 +82,7 @@ interface SurveyDetailDrawerProps {
 
 /** 问卷详情抽屉 */
 function SurveyDetailDrawer({ surveyId, onClose }: SurveyDetailDrawerProps) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<SatisfactionSurveyView | null>(null);
 
   useEffect(() => {
@@ -102,59 +106,59 @@ function SurveyDetailDrawer({ surveyId, onClose }: SurveyDetailDrawerProps) {
   }, [surveyId]);
 
   return (
-    <Drawer open={Boolean(surveyId)} title="满意度问卷详情" width={640} onClose={onClose}>
+    <Drawer open={Boolean(surveyId)} title={t('cs.detailTitle')} width={640} onClose={onClose}>
       {detail && (
         <>
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="问卷编号" span={2}>
+            <Descriptions.Item label={t('cs.surveyNo')} span={2}>
               {detail.surveyNo}
             </Descriptions.Item>
-            <Descriptions.Item label="工单 ID">{detail.ticketId}</Descriptions.Item>
-            <Descriptions.Item label="状态">
+            <Descriptions.Item label={t('cs.ticketId')}>{detail.ticketId}</Descriptions.Item>
+            <Descriptions.Item label={t('common.status')}>
               <Tag color={SURVEY_STATUS_COLOR[detail.status]}>
-                {SURVEY_STATUS_LABEL[detail.status] ?? detail.status}
+                {labelOf(SURVEY_STATUS_LABEL_KEYS, detail.status, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="发送时间">{formatDateTime(detail.sentAt)}</Descriptions.Item>
-            <Descriptions.Item label="有效期至">
+            <Descriptions.Item label={t('cs.sentAt')}>{formatDateTime(detail.sentAt)}</Descriptions.Item>
+            <Descriptions.Item label={t('cs.validUntil')}>
               {formatDateTime(detail.expiresAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="答卷时间">{formatDateTime(detail.usedAt)}</Descriptions.Item>
+            <Descriptions.Item label={t('cs.usedAt')}>{formatDateTime(detail.usedAt)}</Descriptions.Item>
           </Descriptions>
           {detail.response ? (
             <>
               <Typography.Text strong style={{ display: 'block', margin: '16px 0 8px' }}>
-                答卷
+                {t('cs.response')}
               </Typography.Text>
               <Descriptions bordered size="small" column={2}>
-                <Descriptions.Item label="总分">{detail.response.score ?? '-'}</Descriptions.Item>
-                <Descriptions.Item label="低分">
+                <Descriptions.Item label={t('cs.totalScore')}>{detail.response.score ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label={t('cs.lowScore')}>
                   {detail.response.lowScore ? (
-                    <Tag color="red">低分</Tag>
+                    <Tag color="red">{t('cs.lowScore')}</Tag>
                   ) : (
-                    <Tag color="green">正常</Tag>
+                    <Tag color="green">{t('cs.normal')}</Tag>
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label="响应速度">
+                <Descriptions.Item label={t('cs.speed')}>
                   {detail.response.speedScore ?? '-'}
                 </Descriptions.Item>
-                <Descriptions.Item label="服务态度">
+                <Descriptions.Item label={t('cs.attitude')}>
                   {detail.response.attitudeScore ?? '-'}
                 </Descriptions.Item>
-                <Descriptions.Item label="专业程度">
+                <Descriptions.Item label={t('cs.professional')}>
                   {detail.response.professionalScore ?? '-'}
                 </Descriptions.Item>
-                <Descriptions.Item label="需回访">
-                  {detail.response.followUpRequired ? <Tag color="orange">需回访</Tag> : '否'}
+                <Descriptions.Item label={t('cs.followUp')}>
+                  {detail.response.followUpRequired ? <Tag color="orange">{t('cs.followUp')}</Tag> : t('common.no')}
                 </Descriptions.Item>
-                <Descriptions.Item label="客户评论" span={2}>
+                <Descriptions.Item label={t('cs.comment')} span={2}>
                   {detail.response.comment || '-'}
                 </Descriptions.Item>
               </Descriptions>
             </>
           ) : (
             <Typography.Text type="secondary" style={{ display: 'block', marginTop: 16 }}>
-              尚未答卷。
+              {t('cs.noResponse')}
             </Typography.Text>
           )}
         </>
@@ -165,6 +169,7 @@ function SurveyDetailDrawer({ surveyId, onClose }: SurveyDetailDrawerProps) {
 
 /** 满意度问卷页 */
 export default function SatisfactionPage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<SurveyFilterValues>();
   const [sendForm] = Form.useForm<SendFormValues>();
   const [responseForm] = Form.useForm<ResponseFormValues>();
@@ -222,7 +227,7 @@ export default function SatisfactionPage() {
       const created = await sendSurvey({ ticketId: values.ticketId });
       setSendOpen(false);
       setIssued(created);
-      message.success(`问卷已生成：${created.surveyNo}`);
+      message.success(t('cs.created', { no: created.surveyNo }));
       void loadData();
     } catch (error) {
       if (error instanceof Error) {
@@ -253,7 +258,7 @@ export default function SatisfactionPage() {
       await submitSurveyResponse(payload);
       setResponseOpen(false);
       responseForm.resetFields();
-      message.success('答卷已提交');
+      message.success(t('cs.submitted'));
       void loadData();
     } catch (error) {
       if (error instanceof Error) {
@@ -267,7 +272,7 @@ export default function SatisfactionPage() {
   const handleRevoke = async (row: SatisfactionSurveyView) => {
     try {
       await revokeSurvey(row.id);
-      message.success('问卷已作废');
+      message.success(t('cs.voided'));
       void loadData();
     } catch (error) {
       message.error(errorText(error));
@@ -275,66 +280,66 @@ export default function SatisfactionPage() {
   };
 
   const columns: TableProps<SatisfactionSurveyView>['columns'] = [
-    { title: '问卷编号', dataIndex: 'surveyNo', width: 210, fixed: 'left' },
-    { title: '工单 ID', dataIndex: 'ticketId', width: 100 },
+    { title: t('cs.surveyNo'), dataIndex: 'surveyNo', width: 210, fixed: 'left' },
+    { title: t('cs.ticketId'), dataIndex: 'ticketId', width: 100 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value: string) => (
-        <Tag color={SURVEY_STATUS_COLOR[value]}>{SURVEY_STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={SURVEY_STATUS_COLOR[value]}>{labelOf(SURVEY_STATUS_LABEL_KEYS, value, t)}</Tag>
       ),
     },
     {
-      title: '总分',
+      title: t('cs.totalScore'),
       dataIndex: ['response', 'score'],
       width: 90,
       render: (_: unknown, row) => row.response?.score ?? '-',
     },
     {
-      title: '低分 / 回访',
+      title: t('cs.lowScoreFollowUp'),
       key: 'lowScore',
       width: 150,
       render: (_, row) => (
         <Space size={4}>
-          {row.response?.lowScore ? <Tag color="red">低分</Tag> : null}
-          {row.response?.followUpRequired ? <Tag color="orange">需回访</Tag> : null}
+          {row.response?.lowScore ? <Tag color="red">{t('cs.lowScore')}</Tag> : null}
+          {row.response?.followUpRequired ? <Tag color="orange">{t('cs.followUp')}</Tag> : null}
           {!row.response?.lowScore && !row.response?.followUpRequired ? '-' : null}
         </Space>
       ),
     },
     {
-      title: '客户评论',
+      title: t('cs.comment'),
       dataIndex: ['response', 'comment'],
       width: 240,
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '发送时间',
+      title: t('cs.sentAt'),
       dataIndex: 'sentAt',
       width: 180,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '有效期至',
+      title: t('cs.validUntil'),
       dataIndex: 'expiresAt',
       width: 180,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 280,
       render: (_, row) => (
         <Space size={0} wrap>
           <Button size="small" type="link" onClick={() => setDetailId(row.id)}>
-            详情
+            {t('cs.detail')}
           </Button>
           {hasPermission('sys:crm:survey:manage') && (
             <Button size="small" type="link" onClick={() => handleResend(row)}>
-              重发
+              {t('cs.resend')}
             </Button>
           )}
           {hasPermission('sys:crm:survey:manage') && row.status === 'SENT' && (
@@ -346,17 +351,17 @@ export default function SatisfactionPage() {
                 setResponseOpen(true);
               }}
             >
-              录入答卷
+              {t('cs.record')}
             </Button>
           )}
           {hasPermission('sys:crm:survey:manage') && row.status === 'SENT' && (
             <Popconfirm
-              title="作废问卷"
-              description="作废后令牌立即失效"
+              title={t('cs.voidTitle')}
+              description={t('cs.voidDesc')}
               onConfirm={() => void handleRevoke(row)}
             >
               <Button size="small" type="link" danger>
-                作废
+                {t('cs.void')}
               </Button>
             </Popconfirm>
           )}
@@ -367,30 +372,30 @@ export default function SatisfactionPage() {
 
   return (
     <Card
-      title="满意度问卷"
+      title={t('cs.title')}
       extra={
         hasPermission('sys:crm:survey:manage') && (
           <Button type="primary" onClick={() => setSendOpen(true)}>
-            按工单生成问卷
+            {t('cs.generate')}
           </Button>
         )
       }
     >
       <Row gutter={16} style={{ marginBottom: 16 }}>
         <Col span={5}>
-          <Statistic title="已发送" value={stats.sentCount ?? 0} />
+          <Statistic title={t('cs.sentCount')} value={stats.sentCount ?? 0} />
         </Col>
         <Col span={5}>
-          <Statistic title="已答卷" value={stats.usedCount ?? 0} />
+          <Statistic title={t('cs.usedCount')} value={stats.usedCount ?? 0} />
         </Col>
         <Col span={5}>
-          <Statistic title="平均分" value={stats.averageScore ?? 0} precision={2} />
+          <Statistic title={t('cs.avgScore')} value={stats.averageScore ?? 0} precision={2} />
         </Col>
         <Col span={5}>
-          <Statistic title="低分数" value={stats.lowScoreCount ?? 0} />
+          <Statistic title={t('cs.lowScoreCount')} value={stats.lowScoreCount ?? 0} />
         </Col>
         <Col span={4}>
-          <Statistic title="需回访" value={stats.followUpCount ?? 0} />
+          <Statistic title={t('cs.followUp')} value={stats.followUpCount ?? 0} />
         </Col>
       </Row>
 
@@ -401,22 +406,22 @@ export default function SatisfactionPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="ticketId">
-          <InputNumber min={1} precision={0} placeholder="工单 ID" style={{ width: 140 }} />
+          <InputNumber min={1} precision={0} placeholder={t('cs.ticketId')} style={{ width: 140 }} />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 130 }}
-            options={SURVEY_STATUS_OPTIONS}
+            options={enumOptions(SURVEY_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -432,23 +437,22 @@ export default function SatisfactionPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        CLOSED 工单关闭后自动生成待答卷；令牌一次性、默认 7 天有效；低分（总分 ≤3 或任一维度
-        ≤2）自动追加工单回访动作。
+        {t('cs.footnote')}
       </Typography.Text>
 
       <SurveyDetailDrawer surveyId={detailId} onClose={() => setDetailId(null)} />
 
       <Modal
         open={sendOpen}
-        title="按工单生成问卷"
+        title={t('cs.generate')}
         confirmLoading={saving}
-        okText="生成"
-        cancelText="取消"
+        okText={t('cs.generateOk')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleSend()}
         onCancel={() => setSendOpen(false)}
         destroyOnClose
@@ -456,31 +460,31 @@ export default function SatisfactionPage() {
         <Form form={sendForm} layout="vertical" preserve={false}>
           <Form.Item
             name="ticketId"
-            label="工单 ID"
-            rules={[{ required: true, message: '请输入工单 ID' }]}
+            label={t('cs.ticketId')}
+            rules={[{ required: true, message: t('cs.requiredTicketId') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Typography.Text type="secondary">
-            仅已关闭（CLOSED）工单允许生成；重发会作废原待答卷令牌。
+            {t('cs.generateHint')}
           </Typography.Text>
         </Form>
       </Modal>
 
       <Modal
         open={issued !== null}
-        title="问卷令牌"
-        okText="关闭"
+        title={t('cs.tokenTitle')}
+        okText={t('common.close')}
         cancelButtonProps={{ style: { display: 'none' } }}
         onOk={() => setIssued(null)}
         onCancel={() => setIssued(null)}
       >
         {issued && (
           <Space direction="vertical" style={{ width: '100%' }}>
-            <Typography.Text>问卷编号：{issued.surveyNo}</Typography.Text>
+            <Typography.Text>{t('cs.surveyNoValue', { no: issued.surveyNo })}</Typography.Text>
             <Input readOnly value={issued.token ?? ''} />
             <Typography.Text type="secondary">
-              请将令牌随满意度邀请发送给客户；提交一次后立即失效。
+              {t('cs.tokenHint')}
             </Typography.Text>
           </Space>
         )}
@@ -488,10 +492,10 @@ export default function SatisfactionPage() {
 
       <Modal
         open={responseOpen}
-        title="录入满意度答卷"
+        title={t('cs.recordTitle')}
         confirmLoading={saving}
-        okText="提交"
-        cancelText="取消"
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleSubmitResponse()}
         onCancel={() => setResponseOpen(false)}
         destroyOnClose
@@ -499,31 +503,31 @@ export default function SatisfactionPage() {
         <Form form={responseForm} layout="vertical" preserve={false}>
           <Form.Item
             name="token"
-            label="一次性令牌"
-            rules={[{ required: true, message: '请输入令牌' }]}
+            label={t('cs.token')}
+            rules={[{ required: true, message: t('cs.requiredToken') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="score"
-              label="总分（1–5）"
-              rules={[{ required: true, message: '请输入总分' }]}
+              label={t('cs.totalScoreRange')}
+              rules={[{ required: true, message: t('cs.requiredTotalScore') }]}
               style={{ flex: 1 }}
             >
               <InputNumber min={1} max={5} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="speedScore" label="响应速度" style={{ flex: 1 }}>
+            <Form.Item name="speedScore" label={t('cs.speed')} style={{ flex: 1 }}>
               <InputNumber min={1} max={5} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="attitudeScore" label="服务态度" style={{ flex: 1 }}>
+            <Form.Item name="attitudeScore" label={t('cs.attitude')} style={{ flex: 1 }}>
               <InputNumber min={1} max={5} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="professionalScore" label="专业程度" style={{ flex: 1 }}>
+            <Form.Item name="professionalScore" label={t('cs.professional')} style={{ flex: 1 }}>
               <InputNumber min={1} max={5} precision={0} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item name="comment" label="客户评论">
+          <Form.Item name="comment" label={t('cs.comment')}>
             <Input.TextArea rows={3} maxLength={2000} showCount />
           </Form.Item>
         </Form>

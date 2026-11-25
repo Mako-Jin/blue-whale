@@ -45,13 +45,16 @@ import {
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
 import {
-  CUSTOMER_LEVEL_LABEL,
-  CUSTOMER_STATUS_LABEL,
-  FOLLOW_UP_CHANNEL_LABEL,
-  FOLLOW_UP_CHANNEL_OPTIONS,
-  POOL_STATUS_LABEL,
+  CUSTOMER_LEVEL_LABEL_KEYS,
+  CUSTOMER_STATUS_LABEL_KEYS,
+  FOLLOW_UP_CHANNEL_LABEL_KEYS,
+  POOL_STATUS_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /**
  * 读取错误文案。
@@ -60,7 +63,7 @@ import {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -122,6 +125,7 @@ interface ContactModalProps {
 
 /** 联系人新增 / 编辑弹窗 */
 function ContactModal({ open, customerId, initial, onCancel, onSaved }: ContactModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<ContactFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -166,10 +170,10 @@ function ContactModal({ open, customerId, initial, onCancel, onSaved }: ContactM
       };
       if (initial) {
         await updateContact(initial.id, payload);
-        message.success('联系人已更新');
+        message.success(t('custDetail.contactUpdated'));
       } else {
         await createContact(customerId, payload);
-        message.success('联系人已新增');
+        message.success(t('custDetail.contactAdded'));
       }
       onSaved();
     } catch (error) {
@@ -184,10 +188,10 @@ function ContactModal({ open, customerId, initial, onCancel, onSaved }: ContactM
   return (
     <Modal
       open={open}
-      title={initial ? '编辑联系人' : '新增联系人'}
+      title={initial ? t('custDetail.editContact') : t('custDetail.newContact')}
       width={640}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       confirmLoading={saving}
       onOk={handleOk}
       onCancel={onCancel}
@@ -197,45 +201,45 @@ function ContactModal({ open, customerId, initial, onCancel, onSaved }: ContactM
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="name"
-            label="姓名"
-            rules={[{ required: true, message: '请输入联系人姓名' }]}
+            label={t('custDetail.contactName')}
+            rules={[{ required: true, message: t('custDetail.requiredContactName') }]}
             style={{ flex: 1 }}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="title" label="职务" style={{ flex: 1 }}>
+          <Form.Item name="title" label={t('custDetail.jobTitle')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="phone" label="手机" style={{ flex: 1 }}>
+          <Form.Item name="phone" label={t('custDetail.mobile')} style={{ flex: 1 }}>
             <Input maxLength={32} />
           </Form.Item>
-          <Form.Item name="email" label="邮箱" style={{ flex: 1 }}>
+          <Form.Item name="email" label={t('custDetail.email')} style={{ flex: 1 }}>
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="wechat" label="微信" style={{ flex: 1 }}>
+          <Form.Item name="wechat" label={t('custDetail.wechat')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="decisionRole" label="决策角色" style={{ flex: 1 }}>
-            <Input maxLength={64} placeholder="如 DECIDER / INFLUENCER" />
+          <Form.Item name="decisionRole" label={t('custDetail.decisionRole')} style={{ flex: 1 }}>
+            <Input maxLength={64} placeholder={t('custDetail.decisionRoleHint')} />
           </Form.Item>
-          <Form.Item name="status" label="状态" style={{ flex: 1 }}>
+          <Form.Item name="status" label={t('common.status')} style={{ flex: 1 }}>
             <Input maxLength={32} placeholder="ACTIVE / INACTIVE" />
           </Form.Item>
         </Space>
         <Space size={24}>
           <Form.Item name="decisionMaker" valuePropName="checked" style={{ marginBottom: 8 }}>
-            <Checkbox>决策人</Checkbox>
+            <Checkbox>{t('custDetail.decisionMaker')}</Checkbox>
           </Form.Item>
           <Form.Item name="primary" valuePropName="checked" style={{ marginBottom: 8 }}>
-            <Checkbox>首要联系人</Checkbox>
+            <Checkbox>{t('custDetail.primaryContact')}</Checkbox>
           </Form.Item>
         </Space>
         <Form.Item name="confirmedDuplicate" valuePropName="checked" style={{ marginBottom: 0 }}>
-          <Checkbox>已确认电话 / 邮箱与其他客户重复，仍然保存</Checkbox>
+          <Checkbox>{t('custDetail.dupConfirm')}</Checkbox>
         </Form.Item>
       </Form>
     </Modal>
@@ -252,6 +256,7 @@ interface AddressModalProps {
 
 /** 地址新增 / 编辑弹窗 */
 function AddressModal({ open, customerId, initial, onCancel, onSaved }: AddressModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<AddressFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -292,10 +297,10 @@ function AddressModal({ open, customerId, initial, onCancel, onSaved }: AddressM
       };
       if (initial) {
         await updateAddress(initial.id, payload);
-        message.success('地址已更新');
+        message.success(t('custDetail.addressUpdated'));
       } else {
         await createAddress(customerId, payload);
-        message.success('地址已新增');
+        message.success(t('custDetail.addressAdded'));
       }
       onSaved();
     } catch (error) {
@@ -310,10 +315,10 @@ function AddressModal({ open, customerId, initial, onCancel, onSaved }: AddressM
   return (
     <Modal
       open={open}
-      title={initial ? '编辑地址' : '新增地址'}
+      title={initial ? t('custDetail.editAddress') : t('custDetail.newAddress')}
       width={640}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       confirmLoading={saving}
       onOk={handleOk}
       onCancel={onCancel}
@@ -321,37 +326,37 @@ function AddressModal({ open, customerId, initial, onCancel, onSaved }: AddressM
     >
       <Form form={form} layout="vertical" preserve={false}>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="contactName" label="收件人" style={{ flex: 1 }}>
+          <Form.Item name="contactName" label={t('custDetail.receiver')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="phone" label="联系电话" style={{ flex: 1 }}>
+          <Form.Item name="phone" label={t('custDetail.phone')} style={{ flex: 1 }}>
             <Input maxLength={32} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="province" label="省" style={{ flex: 1 }}>
+          <Form.Item name="province" label={t('cust.province')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="city" label="市" style={{ flex: 1 }}>
+          <Form.Item name="city" label={t('cust.city')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="district" label="区县" style={{ flex: 1 }}>
+          <Form.Item name="district" label={t('cust.region')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Form.Item
           name="detail"
-          label="详细地址"
-          rules={[{ required: true, message: '请输入详细地址' }]}
+          label={t('custDetail.detail')}
+          rules={[{ required: true, message: t('custDetail.requiredDetail') }]}
         >
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
         <Space size={24}>
           <Form.Item name="defaultShipping" valuePropName="checked" style={{ marginBottom: 0 }}>
-            <Checkbox>默认收货地址</Checkbox>
+            <Checkbox>{t('custDetail.defaultShipping')}</Checkbox>
           </Form.Item>
           <Form.Item name="defaultBilling" valuePropName="checked" style={{ marginBottom: 0 }}>
-            <Checkbox>默认开票地址</Checkbox>
+            <Checkbox>{t('custDetail.defaultBilling')}</Checkbox>
           </Form.Item>
         </Space>
       </Form>
@@ -368,6 +373,7 @@ interface FollowUpModalProps {
 
 /** 跟进记录新增弹窗（后端 append-only） */
 function FollowUpModal({ open, customerId, onCancel, onSaved }: FollowUpModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<FollowUpFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -389,7 +395,7 @@ function FollowUpModal({ open, customerId, onCancel, onSaved }: FollowUpModalPro
         nextAction: values.nextAction,
         nextActionAt: toIsoDateTime(values.nextActionAt),
       });
-      message.success('跟进记录已新增');
+      message.success(t('custDetail.followAdded'));
       onSaved();
     } catch (error) {
       if (error instanceof Error) {
@@ -403,10 +409,10 @@ function FollowUpModal({ open, customerId, onCancel, onSaved }: FollowUpModalPro
   return (
     <Modal
       open={open}
-      title="新增跟进记录"
+      title={t('custDetail.newFollowUp')}
       width={640}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       confirmLoading={saving}
       onOk={handleOk}
       onCancel={onCancel}
@@ -415,32 +421,32 @@ function FollowUpModal({ open, customerId, onCancel, onSaved }: FollowUpModalPro
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="channel"
-          label="跟进渠道"
-          rules={[{ required: true, message: '请选择跟进渠道' }]}
+          label={t('custDetail.followChannel')}
+          rules={[{ required: true, message: t('custDetail.followChannelRequired') }]}
         >
           <Select
-            placeholder="请选择跟进渠道"
-            options={FOLLOW_UP_CHANNEL_OPTIONS}
+            placeholder={t('custDetail.followChannelRequired')}
+            options={enumOptions(FOLLOW_UP_CHANNEL_LABEL_KEYS, t)}
             style={{ width: '100%' }}
           />
         </Form.Item>
         <Form.Item
           name="content"
-          label="跟进内容"
-          rules={[{ required: true, message: '请输入跟进内容' }]}
+          label={t('custDetail.followContent')}
+          rules={[{ required: true, message: t('custDetail.followContentRequired') }]}
         >
           <Input.TextArea rows={3} maxLength={2000} />
         </Form.Item>
-        <Form.Item name="result" label="跟进结果">
+        <Form.Item name="result" label={t('custDetail.followResult')}>
           <Input maxLength={255} />
         </Form.Item>
-        <Form.Item name="nextAction" label="下一步计划">
+        <Form.Item name="nextAction" label={t('custDetail.nextAction')}>
           <Input maxLength={255} />
         </Form.Item>
         <Form.Item
           name="nextActionAt"
-          label="下次跟进时间"
-          extra="格式：YYYY-MM-DD HH:mm:ss（留空表示不提醒）"
+          label={t('custDetail.nextActionAt')}
+          extra={t('custDetail.nextActionAtHint')}
         >
           <Input placeholder="2026-11-10 10:00:00" maxLength={19} />
         </Form.Item>
@@ -450,6 +456,7 @@ function FollowUpModal({ open, customerId, onCancel, onSaved }: FollowUpModalPro
 }
 
 export default function CustomerDetail() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const params = useParams<{ id: string }>();
   const customerId = Number(params.id);
@@ -536,7 +543,7 @@ export default function CustomerDetail() {
   if (!Number.isFinite(customerId)) {
     return (
       <Card>
-        <Alert type="error" message="客户 ID 不合法" showIcon />
+        <Alert type="error" message={t('custDetail.invalidId')} showIcon />
       </Card>
     );
   }
@@ -546,7 +553,7 @@ export default function CustomerDetail() {
   const handleDeleteContact = async (row: ContactView) => {
     try {
       await deleteContact(row.id);
-      message.success('联系人已删除');
+      message.success(t('custDetail.contactDeleted'));
       reload();
     } catch (error) {
       message.error(errorText(error));
@@ -556,7 +563,7 @@ export default function CustomerDetail() {
   const handleDeleteAddress = async (row: CustomerAddressView) => {
     try {
       await deleteAddress(row.id);
-      message.success('地址已删除');
+      message.success(t('custDetail.addressDeleted'));
       reload();
     } catch (error) {
       message.error(errorText(error));
@@ -564,52 +571,57 @@ export default function CustomerDetail() {
   };
 
   const contactColumns: TableProps<ContactView>['columns'] = [
-    { title: '姓名', dataIndex: 'name', width: 120 },
+    { title: t('custDetail.contactName'), dataIndex: 'name', width: 120 },
     {
-      title: '职务',
+      title: t('custDetail.jobTitle'),
       dataIndex: 'title',
       width: 120,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '手机',
+      title: t('custDetail.mobile'),
       dataIndex: 'phone',
       width: 140,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '邮箱',
+      title: t('custDetail.email'),
       dataIndex: 'email',
       width: 200,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '决策角色',
+      title: t('custDetail.decisionRole'),
       dataIndex: 'decisionRole',
       width: 120,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '决策人',
+      title: t('custDetail.decisionMaker'),
       dataIndex: 'decisionMaker',
       width: 90,
-      render: (value: boolean | null | undefined) => (value ? '是' : '否'),
+      render: (value: boolean | null | undefined) => (value ? t('common.yes') : t('common.no')),
     },
     {
-      title: '首要',
+      title: t('custDetail.primary'),
       dataIndex: 'primary',
       width: 90,
-      render: (value: boolean | null | undefined) => (value ? <Tag color="blue">首要</Tag> : '-'),
+      render: (value: boolean | null | undefined) =>
+        value ? <Tag color="blue">{t('custDetail.primary')}</Tag> : '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string | null | undefined) =>
-        value === 'ACTIVE' ? <Tag color="green">有效</Tag> : <Tag>停用</Tag>,
+        value === 'ACTIVE' ? (
+          <Tag color="green">{t('dict.customerStatus.ACTIVE')}</Tag>
+        ) : (
+          <Tag>{t('common.disabled')}</Tag>
+        ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 140,
       render: (_: unknown, row: ContactView) =>
@@ -623,17 +635,17 @@ export default function CustomerDetail() {
                 setContactModal(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
             <Popconfirm
-              title="删除联系人"
-              description="删除后不可恢复，确认继续？"
-              okText="删除"
-              cancelText="取消"
+              title={t('custDetail.deleteContact')}
+              description={t('cust.deleteDesc')}
+              okText={t('common.delete')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleDeleteContact(row)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           </Space>
@@ -643,36 +655,38 @@ export default function CustomerDetail() {
 
   const addressColumns: TableProps<CustomerAddressView>['columns'] = [
     {
-      title: '收件人',
+      title: t('custDetail.receiver'),
       dataIndex: 'contactName',
       width: 120,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '联系电话',
+      title: t('custDetail.phone'),
       dataIndex: 'phone',
       width: 140,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '完整地址',
+      title: t('custDetail.fullAddress'),
       dataIndex: 'fullAddress',
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '默认收货',
+      title: t('custDetail.defaultShippingCol'),
       dataIndex: 'defaultShipping',
       width: 90,
-      render: (value: boolean | null | undefined) => (value ? <Tag color="blue">是</Tag> : '-'),
+      render: (value: boolean | null | undefined) =>
+        value ? <Tag color="blue">{t('common.yes')}</Tag> : '-',
     },
     {
-      title: '默认开票',
+      title: t('custDetail.defaultBillingCol'),
       dataIndex: 'defaultBilling',
       width: 90,
-      render: (value: boolean | null | undefined) => (value ? <Tag color="blue">是</Tag> : '-'),
+      render: (value: boolean | null | undefined) =>
+        value ? <Tag color="blue">{t('common.yes')}</Tag> : '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 140,
       render: (_: unknown, row: CustomerAddressView) =>
@@ -686,17 +700,17 @@ export default function CustomerDetail() {
                 setAddressModal(true);
               }}
             >
-              编辑
+              {t('common.edit')}
             </Button>
             <Popconfirm
-              title="删除地址"
-              description="删除后不可恢复，确认继续？"
-              okText="删除"
-              cancelText="取消"
+              title={t('custDetail.deleteAddress')}
+              description={t('cust.deleteDesc')}
+              okText={t('common.delete')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleDeleteAddress(row)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           </Space>
@@ -706,43 +720,42 @@ export default function CustomerDetail() {
 
   const followColumns: TableProps<FollowUpView>['columns'] = [
     {
-      title: '跟进时间',
+      title: t('custDetail.followTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value: string | null | undefined) => formatDateTime(value),
     },
     {
-      title: '渠道',
+      title: t('custDetail.channel'),
       dataIndex: 'channel',
       width: 100,
-      render: (value: string | null | undefined) =>
-        FOLLOW_UP_CHANNEL_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value: string | null | undefined) => labelOf(FOLLOW_UP_CHANNEL_LABEL_KEYS, value, t),
     },
     {
-      title: '跟进内容',
+      title: t('custDetail.followContent'),
       dataIndex: 'content',
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '结果',
+      title: t('custDetail.result'),
       dataIndex: 'result',
       width: 160,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '下一步',
+      title: t('custDetail.nextStep'),
       dataIndex: 'nextAction',
       width: 160,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '下次跟进',
+      title: t('custDetail.nextFollowUp'),
       dataIndex: 'nextActionAt',
       width: 160,
       render: (value: string | null | undefined) => formatDateTime(value),
     },
     {
-      title: '跟进人',
+      title: t('custDetail.follower'),
       dataIndex: 'createdBy',
       width: 90,
       render: (value: number | null | undefined) => value ?? '-',
@@ -750,43 +763,55 @@ export default function CustomerDetail() {
   ];
 
   const basicItems = [
-    { key: 'customerCode', label: '客户编码', children: customer?.customerCode ?? '-' },
-    { key: 'name', label: '客户名称', children: customer?.name ?? '-' },
-    { key: 'shortName', label: '客户简称', children: customer?.shortName ?? '-' },
+    { key: 'customerCode', label: t('cust.code'), children: customer?.customerCode ?? '-' },
+    { key: 'name', label: t('cust.name'), children: customer?.name ?? '-' },
+    { key: 'shortName', label: t('cust.shortName'), children: customer?.shortName ?? '-' },
     {
       key: 'level',
-      label: '客户等级',
-      children: CUSTOMER_LEVEL_LABEL[customer?.level ?? ''] ?? customer?.level ?? '-',
+      label: t('cust.customerLevel'),
+      children: labelOf(CUSTOMER_LEVEL_LABEL_KEYS, customer?.level, t),
     },
     {
       key: 'status',
-      label: '客户状态',
-      children: CUSTOMER_STATUS_LABEL[customer?.status ?? ''] ?? customer?.status ?? '-',
+      label: t('cust.customerStatus'),
+      children: labelOf(CUSTOMER_STATUS_LABEL_KEYS, customer?.status, t),
     },
     {
       key: 'poolStatus',
-      label: '归属状态',
-      children: POOL_STATUS_LABEL[customer?.poolStatus ?? ''] ?? customer?.poolStatus ?? '-',
+      label: t('cust.poolStatusLabel'),
+      children: labelOf(POOL_STATUS_LABEL_KEYS, customer?.poolStatus, t),
     },
-    { key: 'ownerId', label: '负责人', children: customer?.ownerId ?? '公海' },
-    { key: 'deptId', label: '归属部门', children: customer?.deptId ?? '-' },
-    { key: 'source', label: '客户来源', children: customer?.source ?? '-' },
-    { key: 'industry', label: '所属行业', children: customer?.industry ?? '-' },
-    { key: 'scale', label: '企业规模', children: customer?.scale ?? '-' },
-    { key: 'website', label: '官网', children: customer?.website ?? '-' },
-    { key: 'taxNo', label: '税号', children: customer?.taxNo ?? '-' },
-    { key: 'province', label: '省', children: customer?.province ?? '-' },
-    { key: 'city', label: '市', children: customer?.city ?? '-' },
-    { key: 'region', label: '区县', children: customer?.region ?? '-' },
-    { key: 'address', label: '联系地址', children: customer?.address ?? '-' },
-    { key: 'tags', label: '标签', children: customer?.tags ?? '-' },
+    {
+      key: 'ownerId',
+      label: t('common.owner'),
+      children: customer?.ownerId ?? t('dict.poolStatus.IN_POOL'),
+    },
+    { key: 'deptId', label: t('cust.ownerDept'), children: customer?.deptId ?? '-' },
+    { key: 'source', label: t('cust.customerSource'), children: customer?.source ?? '-' },
+    { key: 'industry', label: t('cust.industryLabel'), children: customer?.industry ?? '-' },
+    { key: 'scale', label: t('cust.scale'), children: customer?.scale ?? '-' },
+    { key: 'website', label: t('cust.website'), children: customer?.website ?? '-' },
+    { key: 'taxNo', label: t('cust.taxNo'), children: customer?.taxNo ?? '-' },
+    { key: 'province', label: t('cust.province'), children: customer?.province ?? '-' },
+    { key: 'city', label: t('cust.city'), children: customer?.city ?? '-' },
+    { key: 'region', label: t('cust.region'), children: customer?.region ?? '-' },
+    { key: 'address', label: t('cust.address'), children: customer?.address ?? '-' },
+    { key: 'tags', label: t('cust.tags'), children: customer?.tags ?? '-' },
     {
       key: 'lastFollowUpAt',
-      label: '最近跟进',
+      label: t('cust.lastFollowUp'),
       children: formatDateTime(customer?.lastFollowUpAt),
     },
-    { key: 'createTime', label: '创建时间', children: formatDateTime(customer?.createTime) },
-    { key: 'updateTime', label: '更新时间', children: formatDateTime(customer?.updateTime) },
+    {
+      key: 'createTime',
+      label: t('common.createTime'),
+      children: formatDateTime(customer?.createTime),
+    },
+    {
+      key: 'updateTime',
+      label: t('common.updateTime'),
+      children: formatDateTime(customer?.updateTime),
+    },
   ];
 
   const overviewTab = (
@@ -794,18 +819,21 @@ export default function CustomerDetail() {
       <Row gutter={16}>
         <Col span={6}>
           <Card size="small">
-            <Statistic title="联系人数量" value={detail?.contacts.length ?? 0} />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card size="small">
-            <Statistic title="商机总数" value={overview?.opportunitySummary.totalCount ?? 0} />
+            <Statistic title={t('custDetail.statContacts')} value={detail?.contacts.length ?? 0} />
           </Card>
         </Col>
         <Col span={6}>
           <Card size="small">
             <Statistic
-              title="商机总额"
+              title={t('custDetail.statOppCount')}
+              value={overview?.opportunitySummary.totalCount ?? 0}
+            />
+          </Card>
+        </Col>
+        <Col span={6}>
+          <Card size="small">
+            <Statistic
+              title={t('custDetail.statOppAmount')}
               value={Number(overview?.opportunitySummary.totalAmount ?? 0)}
               precision={2}
             />
@@ -814,7 +842,7 @@ export default function CustomerDetail() {
         <Col span={6}>
           <Card size="small">
             <Statistic
-              title="最近跟进"
+              title={t('cust.lastFollowUp')}
               value={formatDateTime(
                 overview?.recentFollowUps[0]?.createTime ?? customer?.lastFollowUpAt,
               )}
@@ -826,11 +854,13 @@ export default function CustomerDetail() {
         <Alert
           type="info"
           showIcon
-          message="以下能力暂不可用"
-          description={(overview?.unavailableIntegrations ?? []).join('、')}
+          message={t('custDetail.unavailableIntegrations')}
+          description={(overview?.unavailableIntegrations ?? []).join(
+            t('custDetail.enumSeparator'),
+          )}
         />
       )}
-      <Card size="small" title="客户画像">
+      <Card size="small" title={t('custDetail.profile')}>
         {hasPermission('sys:crm:profile:view') ? (
           <Descriptions
             bordered
@@ -839,62 +869,67 @@ export default function CustomerDetail() {
             items={[
               {
                 key: 'preference',
-                label: '偏好',
+                label: t('custDetail.preference'),
                 children: overview?.profile.preference ?? detail?.profile.preference ?? '-',
               },
               {
                 key: 'painPoints',
-                label: '痛点',
+                label: t('custDetail.painPoints'),
                 children: overview?.profile.painPoints ?? detail?.profile.painPoints ?? '-',
               },
               {
                 key: 'keyPerson',
-                label: '关键人',
+                label: t('custDetail.keyPerson'),
                 children: overview?.profile.keyPerson ?? detail?.profile.keyPerson ?? '-',
               },
               {
                 key: 'sensitiveRemark',
-                label: '敏感备注',
+                label: t('custDetail.sensitiveRemark'),
                 children:
                   overview?.profile.sensitiveRemark ?? detail?.profile.sensitiveRemark ?? '-',
               },
               {
                 key: 'decisionChain',
-                label: '决策链',
+                label: t('custDetail.decisionChain'),
                 children:
                   (overview?.profile.decisionChain ?? detail?.profile.decisionChain ?? [])
-                    .map(
-                      (item) =>
-                        `${item.role ?? '-'} / ${item.influence ?? '-'}${
-                          item.remark ? `（${item.remark}）` : ''
-                        }`,
+                    .map((item) =>
+                      item.remark
+                        ? t('custDetail.decisionChainItemRemark', {
+                            role: item.role ?? '-',
+                            influence: item.influence ?? '-',
+                            remark: item.remark,
+                          })
+                        : t('custDetail.decisionChainItem', {
+                            role: item.role ?? '-',
+                            influence: item.influence ?? '-',
+                          }),
                     )
-                    .join('；') || '-',
+                    .join(t('custDetail.listSeparator')) || '-',
               },
               {
                 key: 'version',
-                label: '画像版本',
+                label: t('custDetail.profileVersion'),
                 children: overview?.profile.version ?? detail?.profile.version ?? '-',
               },
             ]}
           />
         ) : (
-          <Typography.Text type="secondary">无画像查看权限</Typography.Text>
+          <Typography.Text type="secondary">{t('custDetail.noProfilePermission')}</Typography.Text>
         )}
       </Card>
-      <Card size="small" title="最近跟进">
+      <Card size="small" title={t('cust.lastFollowUp')}>
         {overview?.recentFollowUps.length ? (
           <Space direction="vertical" size={8} style={{ display: 'flex' }}>
             {overview.recentFollowUps.slice(0, 5).map((item) => (
               <Typography.Text key={item.id}>
                 {formatDateTime(item.createTime)} ·{' '}
-                {FOLLOW_UP_CHANNEL_LABEL[item.channel ?? ''] ?? item.channel ?? '-'} ·{' '}
-                {item.content ?? '-'}
+                {labelOf(FOLLOW_UP_CHANNEL_LABEL_KEYS, item.channel, t)} · {item.content ?? '-'}
               </Typography.Text>
             ))}
           </Space>
         ) : (
-          <Typography.Text type="secondary">暂无跟进记录</Typography.Text>
+          <Typography.Text type="secondary">{t('custDetail.noFollowUps')}</Typography.Text>
         )}
       </Card>
     </Space>
@@ -905,20 +940,20 @@ export default function CustomerDetail() {
       <Card size="small" loading={loading}>
         <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
           <Space>
-            <Button onClick={() => navigate('/customer')}>返回列表</Button>
+            <Button onClick={() => navigate('/customer')}>{t('custDetail.backToList')}</Button>
             <Typography.Title level={5} style={{ margin: 0 }}>
-              {customer?.name ?? '客户详情'}
+              {customer?.name ?? t('custDetail.title')}
             </Typography.Title>
             {customer && (
               <Tag color={customer.status === 'ACTIVE' ? 'green' : 'default'}>
-                {CUSTOMER_STATUS_LABEL[customer.status] ?? customer.status}
+                {labelOf(CUSTOMER_STATUS_LABEL_KEYS, customer.status, t)}
               </Tag>
             )}
             {customer?.level && (
-              <Tag color="blue">{CUSTOMER_LEVEL_LABEL[customer.level] ?? customer.level}</Tag>
+              <Tag color="blue">{labelOf(CUSTOMER_LEVEL_LABEL_KEYS, customer.level, t)}</Tag>
             )}
           </Space>
-          <Button onClick={reload}>刷新</Button>
+          <Button onClick={reload}>{t('common.refresh')}</Button>
         </Space>
       </Card>
 
@@ -926,15 +961,15 @@ export default function CustomerDetail() {
         <Tabs
           defaultActiveKey="overview"
           items={[
-            { key: 'overview', label: '360 概览', children: overviewTab },
+            { key: 'overview', label: t('custDetail.tabOverview'), children: overviewTab },
             {
               key: 'basic',
-              label: '基本信息',
+              label: t('custDetail.tabBasic'),
               children: <Descriptions bordered size="small" column={2} items={basicItems} />,
             },
             {
               key: 'contacts',
-              label: `联系人（${detail?.contacts.length ?? 0}）`,
+              label: t('custDetail.tabContacts', { count: detail?.contacts.length ?? 0 }),
               children: (
                 <Space direction="vertical" size={12} style={{ display: 'flex' }}>
                   {hasPermission('sys:crm:contact:manage') && (
@@ -945,7 +980,7 @@ export default function CustomerDetail() {
                         setContactModal(true);
                       }}
                     >
-                      新增联系人
+                      {t('custDetail.newContact')}
                     </Button>
                   )}
                   <Table<ContactView>
@@ -961,7 +996,7 @@ export default function CustomerDetail() {
             },
             {
               key: 'addresses',
-              label: `地址（${detail?.addresses.length ?? 0}）`,
+              label: t('custDetail.tabAddresses', { count: detail?.addresses.length ?? 0 }),
               children: (
                 <Space direction="vertical" size={12} style={{ display: 'flex' }}>
                   {hasPermission('sys:crm:address:manage') && (
@@ -972,7 +1007,7 @@ export default function CustomerDetail() {
                         setAddressModal(true);
                       }}
                     >
-                      新增地址
+                      {t('custDetail.newAddress')}
                     </Button>
                   )}
                   <Table<CustomerAddressView>
@@ -988,14 +1023,16 @@ export default function CustomerDetail() {
             },
             {
               key: 'follow-ups',
-              label: '跟进记录',
+              label: t('custDetail.tabFollowUps'),
               children: hasPermission('sys:crm:follow-up:list') ? (
                 <Space direction="vertical" size={12} style={{ display: 'flex' }}>
                   <Space>
-                    <Button onClick={() => setFollowRefresh((key) => key + 1)}>刷新</Button>
+                    <Button onClick={() => setFollowRefresh((key) => key + 1)}>
+                      {t('common.refresh')}
+                    </Button>
                     {hasPermission('sys:crm:follow-up:create') && (
                       <Button type="primary" onClick={() => setFollowModal(true)}>
-                        新增跟进
+                        {t('custDetail.addFollowUp')}
                       </Button>
                     )}
                   </Space>
@@ -1016,7 +1053,7 @@ export default function CustomerDetail() {
                   />
                 </Space>
               ) : (
-                <Alert type="warning" showIcon message="当前账号无跟进记录查看权限" />
+                <Alert type="warning" showIcon message={t('custDetail.noFollowPermission')} />
               ),
             },
           ]}

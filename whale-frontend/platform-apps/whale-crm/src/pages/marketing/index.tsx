@@ -46,47 +46,100 @@ import {
   type PartnerReportView,
   type PartnerView,
 } from '../../api/marketing';
-import { formatDateTime } from '../../utils/dict';
+import { enumOptions, formatDateTime, labelOf } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
-const CAMPAIGN_TYPE_OPTIONS = [
-  { value: 'EXHIBITION', label: '展会' },
-  { value: 'LIVE', label: '直播' },
-  { value: 'PROMOTION', label: '促销' },
-  { value: 'OTHER', label: '其他' },
-];
-
-const CAMPAIGN_STATUS_MAP: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: 'default' },
-  RUNNING: { label: '进行中', color: 'processing' },
-  ENDED: { label: '已结束', color: 'success' },
-  CANCELLED: { label: '已取消', color: 'red' },
+/** 活动类型文案 */
+const CAMPAIGN_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  EXHIBITION: 'mkt.campaignType.EXHIBITION',
+  LIVE: 'mkt.campaignType.LIVE',
+  PROMOTION: 'mkt.campaignType.PROMOTION',
+  OTHER: 'mkt.other',
 };
 
-const SEND_STATUS_MAP: Record<string, { label: string; color: string }> = {
-  DRAFT: { label: '草稿', color: 'default' },
-  EXECUTING: { label: '执行中', color: 'processing' },
-  COMPLETED: { label: '已完成', color: 'success' },
-  FAILED: { label: '失败', color: 'red' },
+/** 活动状态文案 */
+const CAMPAIGN_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  DRAFT: 'mkt.status.DRAFT',
+  RUNNING: 'mkt.status.RUNNING',
+  ENDED: 'mkt.status.ENDED',
+  CANCELLED: 'mkt.status.CANCELLED',
 };
 
-const NURTURE_STATUS_MAP: Record<string, { label: string; color: string }> = {
-  OPEN: { label: '待执行', color: 'processing' },
-  DONE: { label: '已完成', color: 'success' },
-  CANCELLED: { label: '已取消', color: 'default' },
+/** 活动状态标签色 */
+const CAMPAIGN_STATUS_COLOR: Record<string, string> = {
+  DRAFT: 'default',
+  RUNNING: 'processing',
+  ENDED: 'success',
+  CANCELLED: 'red',
 };
 
-const REPORT_STATUS_MAP: Record<string, { label: string; color: string }> = {
-  PENDING: { label: '待处理', color: 'processing' },
-  APPROVED: { label: '已通过', color: 'success' },
-  REJECTED: { label: '已驳回', color: 'default' },
-  CONFLICT: { label: '冲突待裁决', color: 'red' },
+/** 触达状态文案 */
+const SEND_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  DRAFT: 'mkt.status.DRAFT',
+  EXECUTING: 'mkt.status.EXECUTING',
+  COMPLETED: 'mkt.status.COMPLETED',
+  FAILED: 'mkt.status.FAILED',
 };
 
-const CHANNEL_OPTIONS = [
-  { value: 'EMAIL', label: '邮件' },
-  { value: 'SMS', label: '短信' },
-  { value: 'INBOX', label: '站内信' },
-];
+/** 触达状态标签色 */
+const SEND_STATUS_COLOR: Record<string, string> = {
+  DRAFT: 'default',
+  EXECUTING: 'processing',
+  COMPLETED: 'success',
+  FAILED: 'red',
+};
+
+/** 培育任务状态文案 */
+const NURTURE_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  OPEN: 'mkt.status.OPEN',
+  DONE: 'mkt.status.COMPLETED',
+  CANCELLED: 'mkt.status.CANCELLED',
+};
+
+/** 培育任务状态标签色 */
+const NURTURE_STATUS_COLOR: Record<string, string> = {
+  OPEN: 'processing',
+  DONE: 'success',
+  CANCELLED: 'default',
+};
+
+/** 渠道报单状态文案 */
+const REPORT_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  PENDING: 'mkt.status.PENDING',
+  APPROVED: 'mkt.status.APPROVED',
+  REJECTED: 'mkt.status.REJECTED',
+  CONFLICT: 'mkt.status.CONFLICT',
+};
+
+/** 渠道报单状态标签色 */
+const REPORT_STATUS_COLOR: Record<string, string> = {
+  PENDING: 'processing',
+  APPROVED: 'success',
+  REJECTED: 'default',
+  CONFLICT: 'red',
+};
+
+/** 触达 / 培育渠道文案 */
+const CHANNEL_LABEL_KEYS: Record<string, MessageKey> = {
+  EMAIL: 'mkt.channel.EMAIL',
+  SMS: 'mkt.channel.SMS',
+  INBOX: 'mkt.channel.INBOX',
+};
+
+/** 渠道伙伴类型文案 */
+const PARTNER_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  AGENT: 'mkt.partner.type.AGENT',
+  DEALER: 'mkt.partner.type.DEALER',
+  OTHER: 'mkt.other',
+};
+
+/** 渠道伙伴状态文案 */
+const PARTNER_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  ENABLED: 'common.enabled',
+  DISABLED: 'common.disabled',
+};
 
 /**
  * 读取错误文案。
@@ -95,7 +148,7 @@ const CHANNEL_OPTIONS = [
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /** 营销 tab */
@@ -119,6 +172,7 @@ function CampaignPanel() {
   const [form] = Form.useForm();
   const [roiForm] = Form.useForm();
   const [audienceForm] = Form.useForm();
+  const { t } = useI18n();
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -140,7 +194,7 @@ function CampaignPanel() {
   const changeStatus = async (row: CampaignView, status: string) => {
     try {
       await changeCampaignStatus(row.id, status);
-      message.success('活动状态已更新');
+      message.success(t('mkt.campaign.statusUpdated'));
       void loadData();
     } catch (error) {
       message.error(errorText(error));
@@ -151,7 +205,7 @@ function CampaignPanel() {
     try {
       const values = await form.validateFields();
       await createCampaign(values);
-      message.success('活动已创建');
+      message.success(t('mkt.campaign.created'));
       setFormOpen(false);
       void loadData();
     } catch (error) {
@@ -168,7 +222,7 @@ function CampaignPanel() {
     try {
       const values = await roiForm.validateFields();
       await updateCampaignRoi(roiTarget.id, values);
-      message.success('ROI 已回填');
+      message.success(t('mkt.campaign.roiFilled'));
       setRoiTarget(null);
       void loadData();
     } catch (error) {
@@ -213,7 +267,7 @@ function CampaignPanel() {
         lastFollowUpDays: values.lastFollowUpDays ?? null,
         ownerId: values.ownerId ?? null,
       });
-      message.success('人群快照已锁定');
+      message.success(t('mkt.campaign.audienceLocked'));
       setAudienceTarget(null);
       setPreview(null);
       void loadData();
@@ -225,45 +279,44 @@ function CampaignPanel() {
   };
 
   const columns: TableProps<CampaignView>['columns'] = [
-    { title: '活动编码', dataIndex: 'campaignCode', width: 180 },
-    { title: '活动名称', dataIndex: 'campaignName', width: 200, ellipsis: true },
+    { title: t('mkt.campaign.code'), dataIndex: 'campaignCode', width: 180 },
+    { title: t('mkt.campaign.name'), dataIndex: 'campaignName', width: 200, ellipsis: true },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'campaignType',
       width: 100,
-      render: (value?: string) =>
-        CAMPAIGN_TYPE_OPTIONS.find((item) => item.value === value)?.label ?? value ?? '-',
+      render: (value?: string) => labelOf(CAMPAIGN_TYPE_LABEL_KEYS, value, t),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string) => (
-        <Tag color={CAMPAIGN_STATUS_MAP[value ?? '']?.color}>
-          {CAMPAIGN_STATUS_MAP[value ?? '']?.label ?? value ?? '-'}
+        <Tag color={CAMPAIGN_STATUS_COLOR[value ?? '']}>
+          {labelOf(CAMPAIGN_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '预算',
+      title: t('mkt.campaign.budget'),
       dataIndex: 'budget',
       width: 120,
       render: (value?: number) => (value == null ? '-' : value),
     },
     {
-      title: '实际费用',
+      title: t('mkt.campaign.actualCost'),
       dataIndex: 'actualCost',
       width: 120,
       render: (value?: number) => (value == null ? '-' : value),
     },
     {
-      title: '人群数',
+      title: t('mkt.campaign.audienceCount'),
       dataIndex: 'audienceCount',
       width: 90,
       render: (value?: number) => value ?? '-',
     },
     {
-      title: '归因赢单额',
+      title: t('mkt.campaign.attributedWonAmount'),
       dataIndex: 'attributedWonAmount',
       width: 130,
       render: (value?: number) => value ?? '-',
@@ -275,7 +328,7 @@ function CampaignPanel() {
       render: (value?: number) => (value == null ? '-' : value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 300,
@@ -283,12 +336,12 @@ function CampaignPanel() {
         <Space size={0} wrap>
           {row.status === 'DRAFT' && hasPermission('sys:crm:campaign:status') && (
             <Button size="small" type="link" onClick={() => void changeStatus(row, 'RUNNING')}>
-              启动
+              {t('mkt.campaign.start')}
             </Button>
           )}
           {row.status === 'RUNNING' && hasPermission('sys:crm:campaign:status') && (
             <Button size="small" type="link" onClick={() => void changeStatus(row, 'ENDED')}>
-              结束
+              {t('mkt.campaign.end')}
             </Button>
           )}
           {(row.status === 'DRAFT' || row.status === 'RUNNING') &&
@@ -299,7 +352,7 @@ function CampaignPanel() {
                 danger
                 onClick={() => void changeStatus(row, 'CANCELLED')}
               >
-                取消
+                {t('common.cancel')}
               </Button>
             )}
           {hasPermission('sys:crm:campaign:audience') && (
@@ -312,7 +365,7 @@ function CampaignPanel() {
                 audienceForm.resetFields();
               }}
             >
-              人群
+              {t('mkt.campaign.audience')}
             </Button>
           )}
           {hasPermission('sys:crm:campaign:manage') && (
@@ -328,7 +381,7 @@ function CampaignPanel() {
                 });
               }}
             >
-              ROI 回填
+              {t('mkt.campaign.roiBackfill')}
             </Button>
           )}
         </Space>
@@ -338,7 +391,7 @@ function CampaignPanel() {
 
   return (
     <Card
-      title="营销活动"
+      title={t('mkt.title')}
       extra={
         hasPermission('sys:crm:campaign:manage') && (
           <Button
@@ -348,7 +401,7 @@ function CampaignPanel() {
               setFormOpen(true);
             }}
           >
-            新建活动
+            {t('mkt.campaign.new')}
           </Button>
         )
       }
@@ -366,30 +419,31 @@ function CampaignPanel() {
         }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="活动编码 / 名称" allowClear style={{ width: 220 }} />
+          <Input
+            placeholder={t('mkt.campaign.keywordPlaceholder')}
+            allowClear
+            style={{ width: 220 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 130 }}
-            options={Object.entries(CAMPAIGN_STATUS_MAP).map(([value, item]) => ({
-              value,
-              label: item.label,
-            }))}
+            options={enumOptions(CAMPAIGN_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="campaignType">
           <Select
-            placeholder="类型"
+            placeholder={t('common.type')}
             allowClear
             style={{ width: 120 }}
-            options={CAMPAIGN_TYPE_OPTIONS}
+            options={enumOptions(CAMPAIGN_TYPE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
-            查询
+            {t('common.search')}
           </Button>
         </Form.Item>
       </Form>
@@ -404,19 +458,19 @@ function CampaignPanel() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        ROI = 活动归因赢单金额 ÷ 实际费用；实际费用为 0 时 ROI 记 0。人群快照锁定后不可变更。
+        {t('mkt.campaign.footnote')}
       </Typography.Text>
 
       <Modal
         open={formOpen}
-        title="新建营销活动"
-        okText="创建"
-        cancelText="取消"
+        title={t('mkt.campaign.createTitle')}
+        okText={t('mkt.create')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleCreate()}
         onCancel={() => setFormOpen(false)}
         destroyOnClose
@@ -424,40 +478,40 @@ function CampaignPanel() {
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item
             name="campaignName"
-            label="活动名称"
-            rules={[{ required: true, message: '请输入活动名称' }]}
+            label={t('mkt.campaign.name')}
+            rules={[{ required: true, message: t('mkt.campaign.requireName') }]}
           >
             <Input maxLength={200} showCount />
           </Form.Item>
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="campaignType"
-              label="活动类型"
-              rules={[{ required: true, message: '请选择类型' }]}
+              label={t('mkt.campaign.typeLabel')}
+              rules={[{ required: true, message: t('mkt.campaign.requireType') }]}
               style={{ flex: 1 }}
             >
-              <Select options={CAMPAIGN_TYPE_OPTIONS} />
+              <Select options={enumOptions(CAMPAIGN_TYPE_LABEL_KEYS, t)} />
             </Form.Item>
-            <Form.Item name="channel" label="渠道" style={{ flex: 1 }}>
-              <Select allowClear options={CHANNEL_OPTIONS} />
+            <Form.Item name="channel" label={t('mkt.channel')} style={{ flex: 1 }}>
+              <Select allowClear options={enumOptions(CHANNEL_LABEL_KEYS, t)} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="budget" label="预算" style={{ flex: 1 }}>
+            <Form.Item name="budget" label={t('mkt.campaign.budget')} style={{ flex: 1 }}>
               <InputNumber min={0} precision={2} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="ownerId" label="负责人 ID" style={{ flex: 1 }}>
+            <Form.Item name="ownerId" label={t('common.employeeId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="deptId" label="部门 ID" style={{ flex: 1 }}>
+            <Form.Item name="deptId" label={t('common.deptId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="plannedStart" label="开始日期" style={{ flex: 1 }}>
+            <Form.Item name="plannedStart" label={t('common.startDate')} style={{ flex: 1 }}>
               <Input placeholder="yyyy-MM-dd" />
             </Form.Item>
-            <Form.Item name="plannedEnd" label="结束日期" style={{ flex: 1 }}>
+            <Form.Item name="plannedEnd" label={t('common.endDate')} style={{ flex: 1 }}>
               <Input placeholder="yyyy-MM-dd" />
             </Form.Item>
           </Space>
@@ -466,21 +520,21 @@ function CampaignPanel() {
 
       <Modal
         open={roiTarget !== null}
-        title="回填活动 ROI"
-        okText="保存"
-        cancelText="取消"
+        title={t('mkt.campaign.roiTitle')}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleRoi()}
         onCancel={() => setRoiTarget(null)}
         destroyOnClose
       >
         <Form form={roiForm} layout="vertical" preserve={false}>
-          <Form.Item name="actualCost" label="实际费用">
+          <Form.Item name="actualCost" label={t('mkt.campaign.actualCost')}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="attributedWonAmount" label="归因赢单金额">
+          <Form.Item name="attributedWonAmount" label={t('mkt.campaign.attributedWonAmountLabel')}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="attributedLeadCount" label="归因线索数">
+          <Form.Item name="attributedLeadCount" label={t('mkt.campaign.attributedLeadCount')}>
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Form>
@@ -488,10 +542,10 @@ function CampaignPanel() {
 
       <Modal
         open={audienceTarget !== null}
-        title="活动人群预览与锁定"
+        title={t('mkt.campaign.audienceTitle')}
         width={760}
-        okText="锁定快照"
-        cancelText="关闭"
+        okText={t('mkt.campaign.lockSnapshot')}
+        cancelText={t('common.close')}
         onOk={() => void handleLock()}
         onCancel={() => {
           setAudienceTarget(null);
@@ -501,32 +555,38 @@ function CampaignPanel() {
       >
         <Form form={audienceForm} layout="vertical" preserve={false}>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="industries" label="行业" style={{ flex: 1 }}>
+            <Form.Item name="industries" label={t('mkt.industry')} style={{ flex: 1 }}>
               <Input allowClear />
             </Form.Item>
-            <Form.Item name="levels" label="客户等级" style={{ flex: 1 }}>
+            <Form.Item name="levels" label={t('mkt.customerLevel')} style={{ flex: 1 }}>
               <Input placeholder="A/B/C/D" allowClear />
             </Form.Item>
-            <Form.Item name="sources" label="来源" style={{ flex: 1 }}>
+            <Form.Item name="sources" label={t('mkt.source')} style={{ flex: 1 }}>
               <Input allowClear />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="lastFollowUpDays" label="未跟进天数 ≥" style={{ flex: 1 }}>
+            <Form.Item
+              name="lastFollowUpDays"
+              label={t('mkt.campaign.lastFollowUpDays')}
+              style={{ flex: 1 }}
+            >
               <InputNumber min={0} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="ownerId" label="负责人 ID" style={{ flex: 1 }}>
+            <Form.Item name="ownerId" label={t('common.employeeId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item label=" " style={{ flex: 1 }}>
-              <Button onClick={() => void handlePreview()}>预览人数</Button>
+              <Button onClick={() => void handlePreview()}>{t('mkt.campaign.previewCount')}</Button>
             </Form.Item>
           </Space>
         </Form>
         {preview && (
           <>
             <Descriptions bordered size="small" column={1} style={{ marginBottom: 12 }}>
-              <Descriptions.Item label="命中数量">{preview.count}</Descriptions.Item>
+              <Descriptions.Item label={t('mkt.campaign.hitCount')}>
+                {preview.count}
+              </Descriptions.Item>
             </Descriptions>
             <Table
               size="small"
@@ -534,10 +594,10 @@ function CampaignPanel() {
               dataSource={preview.samples}
               pagination={false}
               columns={[
-                { title: '客户', dataIndex: 'customerName' },
-                { title: '等级', dataIndex: 'level', width: 80 },
-                { title: '行业', dataIndex: 'industry', width: 130 },
-                { title: '来源', dataIndex: 'source', width: 130 },
+                { title: t('common.customer'), dataIndex: 'customerName' },
+                { title: t('mkt.level'), dataIndex: 'level', width: 80 },
+                { title: t('mkt.industry'), dataIndex: 'industry', width: 130 },
+                { title: t('mkt.source'), dataIndex: 'source', width: 130 },
               ]}
             />
           </>
@@ -556,6 +616,7 @@ function NurturePanel() {
   const [page, setPage] = useState({ current: 1, size: 10 });
   const [formOpen, setFormOpen] = useState(false);
   const [form] = Form.useForm();
+  const { t } = useI18n();
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -577,7 +638,7 @@ function NurturePanel() {
   const changeStatus = async (row: NurtureTaskView, status: string) => {
     try {
       await changeNurtureStatus(row.id, status);
-      message.success('培育任务状态已更新');
+      message.success(t('mkt.nurture.statusUpdated'));
       void loadData();
     } catch (error) {
       message.error(errorText(error));
@@ -588,7 +649,7 @@ function NurturePanel() {
     try {
       const values = await form.validateFields();
       await createNurture(values);
-      message.success('培育任务已创建');
+      message.success(t('mkt.nurture.created'));
       setFormOpen(false);
       void loadData();
     } catch (error) {
@@ -599,39 +660,44 @@ function NurturePanel() {
   };
 
   const columns: TableProps<NurtureTaskView>['columns'] = [
-    { title: '任务编号', dataIndex: 'taskNo', width: 190 },
+    { title: t('mkt.nurture.taskNo'), dataIndex: 'taskNo', width: 190 },
     {
-      title: '客户',
+      title: t('common.customer'),
       dataIndex: 'customerName',
       width: 180,
       render: (value?: string, row?: NurtureTaskView) => value || row?.customerId || '-',
     },
-    { title: '渠道', dataIndex: 'channel', width: 100, render: (value?: string) => value ?? '-' },
     {
-      title: '计划日期',
+      title: t('mkt.channel'),
+      dataIndex: 'channel',
+      width: 100,
+      render: (value?: string) => labelOf(CHANNEL_LABEL_KEYS, value, t),
+    },
+    {
+      title: t('mkt.nurture.planDate'),
       dataIndex: 'planDate',
       width: 120,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '执行人',
+      title: t('mkt.nurture.assignee'),
       dataIndex: 'assigneeName',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string) => (
-        <Tag color={NURTURE_STATUS_MAP[value ?? '']?.color}>
-          {NURTURE_STATUS_MAP[value ?? '']?.label ?? value ?? '-'}
+        <Tag color={NURTURE_STATUS_COLOR[value ?? '']}>
+          {labelOf(NURTURE_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'note', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'note', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 160,
       render: (_, row) => (
@@ -639,7 +705,7 @@ function NurturePanel() {
           {row.status === 'OPEN' && hasPermission('sys:crm:nurture:manage') && (
             <>
               <Button size="small" type="link" onClick={() => void changeStatus(row, 'DONE')}>
-                完成
+                {t('mkt.nurture.complete')}
               </Button>
               <Button
                 size="small"
@@ -647,7 +713,7 @@ function NurturePanel() {
                 danger
                 onClick={() => void changeStatus(row, 'CANCELLED')}
               >
-                取消
+                {t('common.cancel')}
               </Button>
             </>
           )}
@@ -658,7 +724,7 @@ function NurturePanel() {
 
   return (
     <Card
-      title="线索培育任务"
+      title={t('mkt.nurture.title')}
       extra={
         hasPermission('sys:crm:nurture:manage') && (
           <Button
@@ -668,7 +734,7 @@ function NurturePanel() {
               setFormOpen(true);
             }}
           >
-            新建培育任务
+            {t('mkt.nurture.new')}
           </Button>
         )
       }
@@ -683,21 +749,23 @@ function NurturePanel() {
       >
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 130 }}
-            options={Object.entries(NURTURE_STATUS_MAP).map(([value, item]) => ({
-              value,
-              label: item.label,
-            }))}
+            options={enumOptions(NURTURE_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
-            查询
+            {t('common.search')}
           </Button>
         </Form.Item>
       </Form>
@@ -711,19 +779,19 @@ function NurturePanel() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        培育不做复杂自动化：按计划日期生成人工任务，内容引用 whale-doc 文档版本，触达走消息服务。
+        {t('mkt.nurture.footnote')}
       </Typography.Text>
 
       <Modal
         open={formOpen}
-        title="新建培育任务"
-        okText="创建"
-        cancelText="取消"
+        title={t('mkt.nurture.new')}
+        okText={t('mkt.create')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleCreate()}
         onCancel={() => setFormOpen(false)}
         destroyOnClose
@@ -732,39 +800,47 @@ function NurturePanel() {
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="customerId"
-              label="客户 ID"
-              rules={[{ required: true, message: '请输入客户 ID' }]}
+              label={t('common.customerId')}
+              rules={[{ required: true, message: t('mkt.requireCustomerId') }]}
               style={{ flex: 1 }}
             >
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="leadId" label="线索 ID" style={{ flex: 1 }}>
+            <Form.Item name="leadId" label={t('mkt.nurture.leadId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="channel" label="渠道" style={{ flex: 1 }}>
-              <Select allowClear options={CHANNEL_OPTIONS} />
+            <Form.Item name="channel" label={t('mkt.channel')} style={{ flex: 1 }}>
+              <Select allowClear options={enumOptions(CHANNEL_LABEL_KEYS, t)} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="contentDocId" label="内容文档 ID" style={{ flex: 1 }}>
+            <Form.Item name="contentDocId" label={t('mkt.contentDocId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="contentDocVersion" label="文档版本" style={{ flex: 1 }}>
+            <Form.Item
+              name="contentDocVersion"
+              label={t('mkt.nurture.docVersion')}
+              style={{ flex: 1 }}
+            >
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="planDate" label="计划日期" style={{ flex: 1 }}>
+            <Form.Item name="planDate" label={t('mkt.nurture.planDate')} style={{ flex: 1 }}>
               <Input placeholder="yyyy-MM-dd" />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="assigneeId" label="执行人 ID" style={{ flex: 1 }}>
+            <Form.Item name="assigneeId" label={t('mkt.nurture.assigneeId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="assigneeName" label="执行人姓名" style={{ flex: 1 }}>
+            <Form.Item
+              name="assigneeName"
+              label={t('mkt.nurture.assigneeName')}
+              style={{ flex: 1 }}
+            >
               <Input maxLength={64} />
             </Form.Item>
           </Space>
-          <Form.Item name="note" label="备注">
+          <Form.Item name="note" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={500} showCount />
           </Form.Item>
         </Form>
@@ -783,6 +859,7 @@ function SendPanel() {
   const [formOpen, setFormOpen] = useState(false);
   const [detail, setDetail] = useState<MarketingSendView | null>(null);
   const [form] = Form.useForm();
+  const { t } = useI18n();
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -805,7 +882,7 @@ function SendPanel() {
     try {
       const values = await form.validateFields();
       await createSend(values);
-      message.success('触达任务已创建');
+      message.success(t('mkt.send.created'));
       setFormOpen(false);
       void loadData();
     } catch (error) {
@@ -819,7 +896,11 @@ function SendPanel() {
     try {
       const result = await executeSend(row.id);
       message.success(
-        `执行完成：成功 ${result.sentCount ?? 0}，跳过 ${result.skippedCount ?? 0}，失败 ${result.failedCount ?? 0}`,
+        t('mkt.send.executed', {
+          sent: result.sentCount ?? 0,
+          skipped: result.skippedCount ?? 0,
+          failed: result.failedCount ?? 0,
+        }),
       );
       void loadData();
     } catch (error) {
@@ -828,59 +909,74 @@ function SendPanel() {
   };
 
   const columns: TableProps<MarketingSendView>['columns'] = [
-    { title: '批次号', dataIndex: 'sendNo', width: 190 },
-    { title: '活动 ID', dataIndex: 'campaignId', width: 100 },
-    { title: '渠道', dataIndex: 'channel', width: 100, render: (value?: string) => value ?? '-' },
+    { title: t('mkt.send.sendNo'), dataIndex: 'sendNo', width: 190 },
+    { title: t('mkt.send.campaignId'), dataIndex: 'campaignId', width: 100 },
     {
-      title: '主题',
+      title: t('mkt.channel'),
+      dataIndex: 'channel',
+      width: 100,
+      render: (value?: string) => labelOf(CHANNEL_LABEL_KEYS, value, t),
+    },
+    {
+      title: t('mkt.send.subject'),
       dataIndex: 'subject',
       width: 220,
       ellipsis: true,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string) => (
-        <Tag color={SEND_STATUS_MAP[value ?? '']?.color}>
-          {SEND_STATUS_MAP[value ?? '']?.label ?? value ?? '-'}
+        <Tag color={SEND_STATUS_COLOR[value ?? '']}>
+          {labelOf(SEND_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
-    { title: '总数', dataIndex: 'totalCount', width: 80, render: (value?: number) => value ?? '-' },
-    { title: '成功', dataIndex: 'sentCount', width: 80, render: (value?: number) => value ?? '-' },
     {
-      title: '跳过',
+      title: t('mkt.send.totalCount'),
+      dataIndex: 'totalCount',
+      width: 80,
+      render: (value?: number) => value ?? '-',
+    },
+    {
+      title: t('mkt.send.sent'),
+      dataIndex: 'sentCount',
+      width: 80,
+      render: (value?: number) => value ?? '-',
+    },
+    {
+      title: t('mkt.send.skipped'),
       dataIndex: 'skippedCount',
       width: 80,
       render: (value?: number) => value ?? '-',
     },
     {
-      title: '失败',
+      title: t('mkt.status.FAILED'),
       dataIndex: 'failedCount',
       width: 80,
       render: (value?: number) => value ?? '-',
     },
     {
-      title: '执行时间',
+      title: t('mkt.send.executedAt'),
       dataIndex: 'executedAt',
       width: 180,
       render: (value?: string) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 160,
       render: (_, row) => (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => setDetail(row)}>
-            明细
+            {t('mkt.send.detail')}
           </Button>
           {row.status !== 'COMPLETED' && hasPermission('sys:crm:marketing:send') && (
             <Button size="small" type="link" onClick={() => void handleExecute(row)}>
-              执行
+              {t('mkt.send.execute')}
             </Button>
           )}
         </Space>
@@ -890,7 +986,7 @@ function SendPanel() {
 
   return (
     <Card
-      title="批量触达"
+      title={t('mkt.send.title')}
       extra={
         hasPermission('sys:crm:marketing:send') && (
           <Button
@@ -900,7 +996,7 @@ function SendPanel() {
               setFormOpen(true);
             }}
           >
-            新建触达任务
+            {t('mkt.send.new')}
           </Button>
         )
       }
@@ -918,25 +1014,32 @@ function SendPanel() {
         }}
       >
         <Form.Item name="campaignId">
-          <InputNumber min={1} precision={0} placeholder="活动 ID" style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('mkt.send.campaignId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="状态"
+            placeholder={t('common.status')}
             allowClear
             style={{ width: 130 }}
-            options={Object.entries(SEND_STATUS_MAP).map(([value, item]) => ({
-              value,
-              label: item.label,
-            }))}
+            options={enumOptions(SEND_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="channel">
-          <Select placeholder="渠道" allowClear style={{ width: 120 }} options={CHANNEL_OPTIONS} />
+          <Select
+            placeholder={t('mkt.channel')}
+            allowClear
+            style={{ width: 120 }}
+            options={enumOptions(CHANNEL_LABEL_KEYS, t)}
+          />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
-            查询
+            {t('common.search')}
           </Button>
         </Form.Item>
       </Form>
@@ -951,20 +1054,19 @@ function SendPanel() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        幂等键为「活动 + 联系人 + 渠道」；已触达联系人在后续批次自动计入跳过数，不会重复发送。
-        消息服务不可用时按失败记录，不伪造成功。
+        {t('mkt.send.footnote')}
       </Typography.Text>
 
       <Modal
         open={formOpen}
-        title="新建触达任务"
-        okText="创建"
-        cancelText="取消"
+        title={t('mkt.send.new')}
+        okText={t('mkt.create')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleCreate()}
         onCancel={() => setFormOpen(false)}
         destroyOnClose
@@ -973,33 +1075,33 @@ function SendPanel() {
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="campaignId"
-              label="活动 ID"
-              rules={[{ required: true, message: '请输入活动 ID' }]}
+              label={t('mkt.send.campaignId')}
+              rules={[{ required: true, message: t('mkt.send.requireCampaignId') }]}
               style={{ flex: 1 }}
             >
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="audienceId" label="人群快照 ID（可选）" style={{ flex: 1 }}>
+            <Form.Item name="audienceId" label={t('mkt.send.audienceId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item
               name="channel"
-              label="渠道"
-              rules={[{ required: true, message: '请选择渠道' }]}
+              label={t('mkt.channel')}
+              rules={[{ required: true, message: t('mkt.send.requireChannel') }]}
               style={{ flex: 1 }}
             >
-              <Select options={CHANNEL_OPTIONS} />
+              <Select options={enumOptions(CHANNEL_LABEL_KEYS, t)} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="templateCode" label="模板编码" style={{ flex: 1 }}>
+            <Form.Item name="templateCode" label={t('mkt.send.templateCode')} style={{ flex: 1 }}>
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="contentRefDocId" label="内容文档 ID" style={{ flex: 1 }}>
+            <Form.Item name="contentRefDocId" label={t('mkt.contentDocId')} style={{ flex: 1 }}>
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item name="subject" label="主题">
+          <Form.Item name="subject" label={t('mkt.send.subject')}>
             <Input maxLength={200} showCount />
           </Form.Item>
         </Form>
@@ -1007,7 +1109,9 @@ function SendPanel() {
 
       <Modal
         open={detail !== null}
-        title={detail ? `触达明细：${detail.sendNo}` : '触达明细'}
+        title={
+          detail ? t('mkt.send.detailTitle', { sendNo: detail.sendNo }) : t('mkt.send.detailPlain')
+        }
         width={820}
         footer={null}
         onCancel={() => setDetail(null)}
@@ -1015,19 +1119,23 @@ function SendPanel() {
         {detail && (
           <>
             <Descriptions bordered size="small" column={2} style={{ marginBottom: 12 }}>
-              <Descriptions.Item label="渠道">{detail.channel || '-'}</Descriptions.Item>
-              <Descriptions.Item label="状态">
-                {SEND_STATUS_MAP[detail.status]?.label ?? detail.status}
+              <Descriptions.Item label={t('mkt.channel')}>
+                {labelOf(CHANNEL_LABEL_KEYS, detail.channel, t)}
               </Descriptions.Item>
-              <Descriptions.Item label="总数">{detail.totalCount ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="成功 / 跳过 / 失败">
+              <Descriptions.Item label={t('common.status')}>
+                {labelOf(SEND_STATUS_LABEL_KEYS, detail.status, t)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('mkt.send.totalCount')}>
+                {detail.totalCount ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('mkt.send.resultLabel')}>
                 {(detail.sentCount ?? 0) +
                   ' / ' +
                   (detail.skippedCount ?? 0) +
                   ' / ' +
                   (detail.failedCount ?? 0)}
               </Descriptions.Item>
-              <Descriptions.Item label="错误信息" span={2}>
+              <Descriptions.Item label={t('mkt.send.errorMessage')} span={2}>
                 {detail.lastError || '-'}
               </Descriptions.Item>
             </Descriptions>
@@ -1038,17 +1146,21 @@ function SendPanel() {
               pagination={false}
               columns={[
                 {
-                  title: '联系人',
+                  title: t('mkt.contactName'),
                   dataIndex: 'contactName',
                   render: (value?: string) => value || '-',
                 },
                 {
-                  title: '接收方',
+                  title: t('mkt.send.recipient'),
                   dataIndex: 'recipient',
                   render: (value?: string) => value || '-',
                 },
-                { title: '状态', dataIndex: 'status', width: 100 },
-                { title: '错误', dataIndex: 'error', render: (value?: string) => value || '-' },
+                { title: t('common.status'), dataIndex: 'status', width: 100 },
+                {
+                  title: t('mkt.send.error'),
+                  dataIndex: 'error',
+                  render: (value?: string) => value || '-',
+                },
               ]}
             />
           </>
@@ -1073,6 +1185,7 @@ function PartnerPanel() {
   const [reportFormOpen, setReportFormOpen] = useState(false);
   const [form] = Form.useForm();
   const [reportForm] = Form.useForm();
+  const { t } = useI18n();
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -1112,7 +1225,7 @@ function PartnerPanel() {
     try {
       const values = await form.validateFields();
       await createPartner(values);
-      message.success('渠道伙伴已创建');
+      message.success(t('mkt.partner.created'));
       setFormOpen(false);
       void loadData();
     } catch (error) {
@@ -1126,7 +1239,7 @@ function PartnerPanel() {
     try {
       const values = await reportForm.validateFields();
       await createPartnerReport(values);
-      message.success('报单已提交');
+      message.success(t('mkt.partner.reportSubmitted'));
       setReportFormOpen(false);
       void loadReports();
     } catch (error) {
@@ -1139,7 +1252,7 @@ function PartnerPanel() {
   const resolveReport = async (row: PartnerReportView, status: string) => {
     try {
       await resolvePartnerReport(row.id, { status, approvedAmount: row.estimatedAmount ?? null });
-      message.success('报单已裁决');
+      message.success(t('mkt.partner.reportResolved'));
       void loadReports();
     } catch (error) {
       message.error(errorText(error));
@@ -1147,79 +1260,89 @@ function PartnerPanel() {
   };
 
   const columns: TableProps<PartnerView>['columns'] = [
-    { title: '伙伴编码', dataIndex: 'partnerCode', width: 170 },
-    { title: '伙伴名称', dataIndex: 'partnerName', width: 200 },
+    { title: t('mkt.partner.code'), dataIndex: 'partnerCode', width: 170 },
+    { title: t('mkt.partner.name'), dataIndex: 'partnerName', width: 200 },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'partnerType',
       width: 100,
-      render: (value?: string) => value ?? '-',
+      render: (value?: string) => labelOf(PARTNER_TYPE_LABEL_KEYS, value, t),
     },
-    { title: '等级', dataIndex: 'level', width: 80, render: (value?: string) => value || '-' },
-    { title: '区域', dataIndex: 'region', width: 120, render: (value?: string) => value || '-' },
     {
-      title: '联系人',
+      title: t('mkt.level'),
+      dataIndex: 'level',
+      width: 80,
+      render: (value?: string) => value || '-',
+    },
+    {
+      title: t('mkt.partner.region'),
+      dataIndex: 'region',
+      width: 120,
+      render: (value?: string) => value || '-',
+    },
+    {
+      title: t('mkt.contactName'),
       dataIndex: 'contactName',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 100,
       render: (value?: string) => (
         <Tag color={value === 'ENABLED' ? 'success' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {labelOf(PARTNER_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
   ];
 
   const reportColumns: TableProps<PartnerReportView>['columns'] = [
-    { title: '报单号', dataIndex: 'reportNo', width: 180 },
+    { title: t('mkt.partner.reportNo'), dataIndex: 'reportNo', width: 180 },
     {
-      title: '伙伴',
+      title: t('mkt.partner.partner'),
       dataIndex: 'partnerName',
       width: 160,
       render: (value?: string, row?: PartnerReportView) => value || row?.partnerId || '-',
     },
     {
-      title: '客户',
+      title: t('common.customer'),
       dataIndex: 'customerName',
       width: 160,
       render: (value?: string, row?: PartnerReportView) => value || row?.customerId || '-',
     },
     {
-      title: '项目',
+      title: t('mkt.partner.project'),
       dataIndex: 'projectName',
       width: 200,
       ellipsis: true,
       render: (value?: string) => value || '-',
     },
     {
-      title: '预计金额',
+      title: t('mkt.partner.estimatedAmount'),
       dataIndex: 'estimatedAmount',
       width: 120,
       render: (value?: number) => value ?? '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 120,
       render: (value?: string) => (
-        <Tag color={REPORT_STATUS_MAP[value ?? '']?.color}>
-          {REPORT_STATUS_MAP[value ?? '']?.label ?? value ?? '-'}
+        <Tag color={REPORT_STATUS_COLOR[value ?? '']}>
+          {labelOf(REPORT_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: '冲突原因',
+      title: t('mkt.partner.conflictReason'),
       dataIndex: 'conflictReason',
       ellipsis: true,
       render: (value?: string) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 160,
       render: (_, row) => (
@@ -1227,7 +1350,7 @@ function PartnerPanel() {
           {row.status === 'CONFLICT' && hasPermission('sys:crm:partner:report') && (
             <>
               <Button size="small" type="link" onClick={() => void resolveReport(row, 'APPROVED')}>
-                通过
+                {t('mkt.partner.approve')}
               </Button>
               <Button
                 size="small"
@@ -1235,7 +1358,7 @@ function PartnerPanel() {
                 danger
                 onClick={() => void resolveReport(row, 'REJECTED')}
               >
-                驳回
+                {t('mkt.partner.reject')}
               </Button>
             </>
           )}
@@ -1247,7 +1370,7 @@ function PartnerPanel() {
   return (
     <>
       <Card
-        title="渠道伙伴"
+        title={t('mkt.partner.title')}
         style={{ marginBottom: 16 }}
         extra={
           hasPermission('sys:crm:partner:manage') && (
@@ -1258,7 +1381,7 @@ function PartnerPanel() {
                 setFormOpen(true);
               }}
             >
-              新建伙伴
+              {t('mkt.partner.new')}
             </Button>
           )
         }
@@ -1275,22 +1398,23 @@ function PartnerPanel() {
           }}
         >
           <Form.Item name="keyword">
-            <Input placeholder="编码 / 名称" allowClear style={{ width: 200 }} />
+            <Input
+              placeholder={t('mkt.partner.keywordPlaceholder')}
+              allowClear
+              style={{ width: 200 }}
+            />
           </Form.Item>
           <Form.Item name="status">
             <Select
-              placeholder="状态"
+              placeholder={t('common.status')}
               allowClear
               style={{ width: 120 }}
-              options={[
-                { value: 'ENABLED', label: '启用' },
-                { value: 'DISABLED', label: '停用' },
-              ]}
+              options={enumOptions(PARTNER_STATUS_LABEL_KEYS, t)}
             />
           </Form.Item>
           <Form.Item>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
           </Form.Item>
         </Form>
@@ -1304,14 +1428,14 @@ function PartnerPanel() {
             pageSize: page.size,
             total,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
             onChange: (current, size) => setPage({ current, size }),
           }}
         />
       </Card>
 
       <Card
-        title="渠道报单"
+        title={t('mkt.partner.reportTitle')}
         extra={
           hasPermission('sys:crm:partner:report') && (
             <Button
@@ -1320,7 +1444,7 @@ function PartnerPanel() {
                 setReportFormOpen(true);
               }}
             >
-              新建报单
+              {t('mkt.partner.newReport')}
             </Button>
           )
         }
@@ -1335,21 +1459,20 @@ function PartnerPanel() {
             pageSize: reportPage.size,
             total: reportTotal,
             showSizeChanger: true,
-            showTotal: (count) => `共 ${count} 条`,
+            showTotal: (count) => t('common.total', { count }),
             onChange: (current, size) => setReportPage({ current, size }),
           }}
         />
         <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-          同一客户同一项目存在有效报单时，新报单进入「冲突待裁决」，不自动覆盖；佣金结算不在 CRM
-          范围。
+          {t('mkt.partner.reportFootnote')}
         </Typography.Text>
       </Card>
 
       <Modal
         open={formOpen}
-        title="新建渠道伙伴"
-        okText="创建"
-        cancelText="取消"
+        title={t('mkt.partner.createTitle')}
+        okText={t('mkt.create')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleCreatePartner()}
         onCancel={() => setFormOpen(false)}
         destroyOnClose
@@ -1358,44 +1481,41 @@ function PartnerPanel() {
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="partnerCode"
-              label="伙伴编码"
-              rules={[{ required: true, message: '请输入伙伴编码' }]}
+              label={t('mkt.partner.code')}
+              rules={[{ required: true, message: t('mkt.partner.requireCode') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
             <Form.Item
               name="partnerName"
-              label="伙伴名称"
-              rules={[{ required: true, message: '请输入伙伴名称' }]}
+              label={t('mkt.partner.name')}
+              rules={[{ required: true, message: t('mkt.partner.requireName') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={200} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="partnerType" label="类型" style={{ flex: 1 }}>
-              <Select
-                allowClear
-                options={[
-                  { value: 'AGENT', label: '代理商' },
-                  { value: 'DEALER', label: '经销商' },
-                  { value: 'OTHER', label: '其他' },
-                ]}
-              />
+            <Form.Item name="partnerType" label={t('common.type')} style={{ flex: 1 }}>
+              <Select allowClear options={enumOptions(PARTNER_TYPE_LABEL_KEYS, t)} />
             </Form.Item>
-            <Form.Item name="level" label="等级" style={{ flex: 1 }}>
+            <Form.Item name="level" label={t('mkt.level')} style={{ flex: 1 }}>
               <Input maxLength={16} />
             </Form.Item>
-            <Form.Item name="region" label="区域" style={{ flex: 1 }}>
+            <Form.Item name="region" label={t('mkt.partner.region')} style={{ flex: 1 }}>
               <Input maxLength={64} />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
-            <Form.Item name="contactName" label="联系人" style={{ flex: 1 }}>
+            <Form.Item name="contactName" label={t('mkt.contactName')} style={{ flex: 1 }}>
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="contactPhone" label="联系电话" style={{ flex: 1 }}>
+            <Form.Item
+              name="contactPhone"
+              label={t('mkt.partner.contactPhone')}
+              style={{ flex: 1 }}
+            >
               <Input maxLength={32} />
             </Form.Item>
           </Space>
@@ -1404,9 +1524,9 @@ function PartnerPanel() {
 
       <Modal
         open={reportFormOpen}
-        title="新建渠道报单"
-        okText="提交"
-        cancelText="取消"
+        title={t('mkt.partner.reportCreateTitle')}
+        okText={t('common.submit')}
+        cancelText={t('common.cancel')}
         onOk={() => void handleCreateReport()}
         onCancel={() => setReportFormOpen(false)}
         destroyOnClose
@@ -1415,25 +1535,29 @@ function PartnerPanel() {
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item
               name="partnerId"
-              label="伙伴 ID"
-              rules={[{ required: true, message: '请输入伙伴 ID' }]}
+              label={t('mkt.partner.partnerId')}
+              rules={[{ required: true, message: t('mkt.partner.requirePartnerId') }]}
               style={{ flex: 1 }}
             >
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item
               name="customerId"
-              label="客户 ID"
-              rules={[{ required: true, message: '请输入客户 ID' }]}
+              label={t('common.customerId')}
+              rules={[{ required: true, message: t('mkt.requireCustomerId') }]}
               style={{ flex: 1 }}
             >
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="estimatedAmount" label="预计金额" style={{ flex: 1 }}>
+            <Form.Item
+              name="estimatedAmount"
+              label={t('mkt.partner.estimatedAmount')}
+              style={{ flex: 1 }}
+            >
               <InputNumber min={0} precision={2} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item name="projectName" label="项目名称">
+          <Form.Item name="projectName" label={t('mkt.partner.projectName')}>
             <Input maxLength={200} />
           </Form.Item>
         </Form>

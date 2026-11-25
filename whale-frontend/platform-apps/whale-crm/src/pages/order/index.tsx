@@ -36,12 +36,15 @@ import {
 } from '../../api/commerce';
 import { hasPermission } from '../../utils/permission';
 import {
-  ORDER_SOURCE_LABEL,
+  ORDER_SOURCE_LABEL_KEYS,
   ORDER_STATUS_COLOR,
-  ORDER_STATUS_LABEL,
-  ORDER_STATUS_OPTIONS,
+  ORDER_STATUS_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface OrderFilterValues {
@@ -79,7 +82,7 @@ interface OrderFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -107,6 +110,7 @@ interface OrderFormModalProps {
 
 /** 订单新建 / 编辑弹窗（含手工明细行） */
 function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<OrderFormValues>();
   const [saving, setSaving] = useState(false);
   const [sourceType, setSourceType] = useState<OrderSourceType>('MANUAL');
@@ -167,7 +171,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
           lines,
         };
         await updateOrder(initial.id, payload);
-        message.success('商务订单已更新');
+        message.success(t('ord.updated'));
       } else if (values.sourceType === 'QUOTE') {
         const payload: SalesOrderCreateInput = {
           sourceType: 'QUOTE',
@@ -177,7 +181,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
           remark: values.remark,
         };
         const created = await createOrder(payload);
-        message.success(`商务订单已创建：${created.orderNo}，请补录物料编码后再提交`);
+        message.success(t('ord.createdWithHint', { no: created.orderNo }));
       } else {
         const payload: SalesOrderCreateInput = {
           sourceType: values.sourceType,
@@ -189,7 +193,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
           lines,
         };
         const created = await createOrder(payload);
-        message.success(`商务订单已创建：${created.orderNo}`);
+        message.success(t('ord.created', { no: created.orderNo }));
       }
       onSaved();
     } catch (error) {
@@ -204,24 +208,24 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
   return (
     <Modal
       open={open}
-      title={initial ? `编辑商务订单：${initial.orderNo}` : '新建商务订单'}
+      title={initial ? t('ord.editTitle', { no: initial.orderNo }) : t('ord.createTitle')}
       width={1080}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
     >
       <Form form={form} layout="vertical" preserve={false}>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="sourceType" label="来源类型" style={{ flex: 1 }}>
+          <Form.Item name="sourceType" label={t('ord.sourceType')} style={{ flex: 1 }}>
             <Select
               disabled={Boolean(initial)}
               options={[
-                { value: 'MANUAL', label: '手工创建' },
-                { value: 'QUOTE', label: '报价转订单' },
-                { value: 'CONTRACT', label: '合同转订单' },
+                { value: 'MANUAL', label: t('ord.sourceManual') },
+                { value: 'QUOTE', label: t('ord.sourceQuote') },
+                { value: 'CONTRACT', label: t('ord.sourceContract') },
               ]}
               onChange={(value: OrderSourceType) => setSourceType(value)}
             />
@@ -229,8 +233,8 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
           {!initial && sourceType !== 'MANUAL' && (
             <Form.Item
               name="sourceId"
-              label={sourceType === 'QUOTE' ? '报价 ID' : '合同台账 ID'}
-              rules={[{ required: true, message: '请输入来源单据 ID' }]}
+              label={sourceType === 'QUOTE' ? t('ord.quoteId') : t('ord.contractId')}
+              rules={[{ required: true, message: t('ord.requiredSourceId') }]}
               style={{ flex: 1 }}
             >
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
@@ -239,36 +243,36 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
           {!initial && sourceType === 'MANUAL' && (
             <Form.Item
               name="customerId"
-              label="客户 ID"
-              rules={[{ required: true, message: '请输入客户 ID' }]}
+              label={t('common.customerId')}
+              rules={[{ required: true, message: t('ord.requiredCustomerId') }]}
               style={{ flex: 1 }}
             >
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
           )}
-          <Form.Item name="currency" label="币种" style={{ flex: 1 }}>
+          <Form.Item name="currency" label={t('ord.currency')} style={{ flex: 1 }}>
             <Select
               options={[
-                { value: 'CNY', label: 'CNY 人民币' },
-                { value: 'USD', label: 'USD 美元' },
-                { value: 'EUR', label: 'EUR 欧元' },
+                { value: 'CNY', label: t('ord.cny') },
+                { value: 'USD', label: t('ord.usd') },
+                { value: 'EUR', label: t('ord.eur') },
               ]}
             />
           </Form.Item>
         </Space>
-        <Form.Item name="title" label="订单标题">
+        <Form.Item name="title" label={t('ord.orderTitle')}>
           <Input maxLength={100} />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={500} showCount />
         </Form.Item>
         {sourceType === 'QUOTE' && !initial ? (
           <Typography.Text type="secondary">
-            报价转订单将复制已审批报价的明细，物料编码留空；补录后再提交审批。
+            {t('ord.quoteNotice')}
           </Typography.Text>
         ) : (
           <>
-            <Typography.Text strong>订单明细</Typography.Text>
+            <Typography.Text strong>{t('ord.lines')}</Typography.Text>
             <Form.List name="lines">
               {(fields, { add, remove }) => (
                 <>
@@ -281,7 +285,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                     scroll={{ x: 960 }}
                     columns={[
                       {
-                        title: '物料编码',
+                        title: t('ord.itemCode'),
                         width: 140,
                         render: (_, field) => (
                           <Form.Item name={[field.name, 'itemCode']} style={{ marginBottom: 0 }}>
@@ -290,12 +294,12 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                         ),
                       },
                       {
-                        title: '物料名称',
+                        title: t('ord.itemName'),
                         width: 160,
                         render: (_, field) => (
                           <Form.Item
                             name={[field.name, 'itemName']}
-                            rules={[{ required: true, message: '请输入物料名称' }]}
+                            rules={[{ required: true, message: t('ord.requiredItemName') }]}
                             style={{ marginBottom: 0 }}
                           >
                             <Input maxLength={100} />
@@ -303,7 +307,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                         ),
                       },
                       {
-                        title: '规格',
+                        title: t('ord.spec'),
                         width: 110,
                         render: (_, field) => (
                           <Form.Item
@@ -315,7 +319,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                         ),
                       },
                       {
-                        title: '单位',
+                        title: t('ord.uom'),
                         width: 80,
                         render: (_, field) => (
                           <Form.Item name={[field.name, 'uom']} style={{ marginBottom: 0 }}>
@@ -324,12 +328,12 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                         ),
                       },
                       {
-                        title: '数量',
+                        title: t('ord.quantity'),
                         width: 100,
                         render: (_, field) => (
                           <Form.Item
                             name={[field.name, 'quantity']}
-                            rules={[{ required: true, message: '请输入数量' }]}
+                            rules={[{ required: true, message: t('ord.requiredQuantity') }]}
                             style={{ marginBottom: 0 }}
                           >
                             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
@@ -337,12 +341,12 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                         ),
                       },
                       {
-                        title: '单价',
+                        title: t('ord.unitPrice'),
                         width: 110,
                         render: (_, field) => (
                           <Form.Item
                             name={[field.name, 'unitPrice']}
-                            rules={[{ required: true, message: '请输入单价' }]}
+                            rules={[{ required: true, message: t('ord.requiredUnitPrice') }]}
                             style={{ marginBottom: 0 }}
                           >
                             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
@@ -350,7 +354,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                         ),
                       },
                       {
-                        title: '备注',
+                        title: t('common.remark'),
                         width: 140,
                         render: (_, field) => (
                           <Form.Item name={[field.name, 'remark']} style={{ marginBottom: 0 }}>
@@ -359,7 +363,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                         ),
                       },
                       {
-                        title: '操作',
+                        title: t('common.actions'),
                         width: 60,
                         fixed: 'right',
                         render: (_, field) => (
@@ -369,7 +373,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                             danger
                             onClick={() => remove(field.name)}
                           >
-                            删除
+                            {t('common.delete')}
                           </Button>
                         ),
                       },
@@ -381,7 +385,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
                     style={{ marginTop: 8 }}
                     onClick={() => add({ quantity: 1, unitPrice: 0 })}
                   >
-                    新增明细
+                    {t('ord.addLine')}
                   </Button>
                 </>
               )}
@@ -400,6 +404,7 @@ interface OrderDetailDrawerProps {
 
 /** 订单详情抽屉 */
 function OrderDetailDrawer({ orderId, onClose }: OrderDetailDrawerProps) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<SalesOrderView | null>(null);
 
   useEffect(() => {
@@ -425,50 +430,50 @@ function OrderDetailDrawer({ orderId, onClose }: OrderDetailDrawerProps) {
   return (
     <Drawer
       open={Boolean(orderId)}
-      title={detail ? `商务订单详情：${detail.orderNo}` : '商务订单详情'}
+      title={detail ? t('ord.detailTitle', { no: detail.orderNo }) : t('ord.detail')}
       width={780}
       onClose={onClose}
     >
       {detail && (
         <>
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="订单编号">{detail.orderNo}</Descriptions.Item>
-            <Descriptions.Item label="状态">
+            <Descriptions.Item label={t('ord.orderNo')}>{detail.orderNo}</Descriptions.Item>
+            <Descriptions.Item label={t('common.status')}>
               <Tag color={ORDER_STATUS_COLOR[detail.status as string]}>
-                {ORDER_STATUS_LABEL[detail.status as string] ?? detail.status}
+                {labelOf(ORDER_STATUS_LABEL_KEYS, detail.status as string, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="来源类型">
-              {ORDER_SOURCE_LABEL[detail.sourceType ?? ''] ?? detail.sourceType ?? '-'}
+            <Descriptions.Item label={t('ord.sourceType')}>
+              {labelOf(ORDER_SOURCE_LABEL_KEYS, detail.sourceType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label="来源单据">{detail.sourceOrderNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="客户 ID">{detail.customerId}</Descriptions.Item>
-            <Descriptions.Item label="客户编码">{detail.customerCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label="订单金额">
+            <Descriptions.Item label={t('ord.sourceDoc')}>{detail.sourceOrderNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('common.customerId')}>{detail.customerId}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.customerCode')}>{detail.customerCode || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.totalAmount')}>
               {formatAmount(detail.totalAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label="币种">{detail.currency || '-'}</Descriptions.Item>
-            <Descriptions.Item label="ERP 订单号">{detail.erpOrderNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="ERP 履约状态">{detail.erpStatus || '-'}</Descriptions.Item>
-            <Descriptions.Item label="下发尝试次数">{detail.pushAttempts ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="下发成功时间">
+            <Descriptions.Item label={t('ord.currency')}>{detail.currency || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.erpOrderNo')}>{detail.erpOrderNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.erpFulfillStatus')}>{detail.erpStatus || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.pushAttempts')}>{detail.pushAttempts ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.pushedAt')}>
               {formatDateTime(detail.pushedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="提交审批时间">
+            <Descriptions.Item label={t('ord.submittedAt')}>
               {formatDateTime(detail.submittedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="审批通过时间">
+            <Descriptions.Item label={t('ord.approvedAt')}>
               {formatDateTime(detail.approvedAt)}
             </Descriptions.Item>
-            <Descriptions.Item label="最近失败原因" span={2}>
+            <Descriptions.Item label={t('ord.lastPushError')} span={2}>
               {detail.lastPushError || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="备注" span={2}>
+            <Descriptions.Item label={t('common.remark')} span={2}>
               {detail.remark || '-'}
             </Descriptions.Item>
           </Descriptions>
           <Typography.Text strong style={{ display: 'block', margin: '16px 0 8px' }}>
-            订单明细
+            {t('ord.lines')}
           </Typography.Text>
           <Table
             rowKey={(line) => String(line.id ?? line.lineNo ?? 0)}
@@ -476,35 +481,35 @@ function OrderDetailDrawer({ orderId, onClose }: OrderDetailDrawerProps) {
             pagination={false}
             dataSource={detail.lines ?? []}
             columns={[
-              { title: '行号', dataIndex: 'lineNo', width: 60 },
+              { title: t('ord.lineNo'), dataIndex: 'lineNo', width: 60 },
               {
-                title: '物料编码',
+                title: t('ord.itemCode'),
                 dataIndex: 'itemCode',
                 width: 130,
                 render: (value) => value || '-',
               },
               {
-                title: '物料名称',
+                title: t('ord.itemName'),
                 dataIndex: 'itemName',
                 width: 160,
                 render: (value) => value || '-',
               },
               {
-                title: '数量',
+                title: t('ord.quantity'),
                 dataIndex: 'quantity',
                 width: 90,
                 align: 'right',
                 render: (value) => value ?? '-',
               },
               {
-                title: '单价',
+                title: t('ord.unitPrice'),
                 dataIndex: 'unitPrice',
                 width: 110,
                 align: 'right',
                 render: (value) => formatAmount(value),
               },
               {
-                title: '行金额',
+                title: t('ord.lineAmount'),
                 dataIndex: 'amount',
                 width: 120,
                 align: 'right',
@@ -513,7 +518,7 @@ function OrderDetailDrawer({ orderId, onClose }: OrderDetailDrawerProps) {
             ]}
           />
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-            履约 / 发货 / 库存 / 应收由 ERP 负责，CRM 仅保留下发状态与 ERP 单号回写。
+            {t('ord.erpNote')}
           </Typography.Text>
         </>
       )}
@@ -523,6 +528,7 @@ function OrderDetailDrawer({ orderId, onClose }: OrderDetailDrawerProps) {
 
 /** 商务订单页 */
 export default function OrderPage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<OrderFilterValues>();
   const [rows, setRows] = useState<SalesOrderView[]>([]);
   const [total, setTotal] = useState(0);
@@ -590,7 +596,7 @@ export default function OrderPage() {
     setReconciling(true);
     try {
       const count = await reconcileOrders();
-      message.success(`对账完成，刷新 ${count} 条订单`);
+      message.success(t('ord.reconciled', { count }));
       void loadData();
     } catch (error) {
       message.error(errorText(error));
@@ -600,107 +606,105 @@ export default function OrderPage() {
   };
 
   const columns: TableProps<SalesOrderView>['columns'] = [
-    { title: '订单编号', dataIndex: 'orderNo', width: 190, fixed: 'left' },
+    { title: t('ord.orderNo'), dataIndex: 'orderNo', width: 190, fixed: 'left' },
     {
-      title: '来源',
+      title: t('ord.source'),
       dataIndex: 'sourceType',
       width: 110,
-      render: (value?: string | null) => (
-        <Tag>{ORDER_SOURCE_LABEL[value ?? ''] ?? value ?? '-'}</Tag>
-      ),
+      render: (value?: string | null) => <Tag>{labelOf(ORDER_SOURCE_LABEL_KEYS, value, t)}</Tag>,
     },
     {
-      title: '客户编码',
+      title: t('ord.customerCode'),
       dataIndex: 'customerCode',
       width: 130,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '标题',
+      title: t('ord.title'),
       dataIndex: 'title',
       width: 200,
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '订单金额',
+      title: t('ord.totalAmount'),
       dataIndex: 'totalAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string | null) => (
         <Tag color={ORDER_STATUS_COLOR[value ?? '']}>
-          {ORDER_STATUS_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(ORDER_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: 'ERP 订单号',
+      title: t('ord.erpOrderNo'),
       dataIndex: 'erpOrderNo',
       width: 170,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: 'ERP 状态',
+      title: t('ord.erpStatus'),
       dataIndex: 'erpStatus',
       width: 120,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '尝试',
+      title: t('ord.attempts'),
       dataIndex: 'pushAttempts',
       width: 80,
       align: 'right',
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '最近失败原因',
+      title: t('ord.lastPushError'),
       dataIndex: 'lastPushError',
       width: 220,
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 220,
       render: (_, row) => (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => setDetailId(row.id)}>
-            详情
+            {t('common.detail')}
           </Button>
           {row.status === 'DRAFT' && hasPermission('sys:crm:order:update') && (
             <Button size="small" type="link" onClick={() => openEdit(row)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {(row.status === 'DRAFT' || row.status === 'REJECTED') &&
             hasPermission('sys:crm:order:submit') && (
               <Popconfirm
-                title="提交审批"
-                description="提交后将进入审批流程，草稿不可再编辑。"
-                onConfirm={() => void runAction(() => submitOrder(row.id), '已提交审批')}
+                title={t('ord.submitApproval')}
+                description={t('ord.submitDesc')}
+                onConfirm={() => void runAction(() => submitOrder(row.id), t('ord.submitted'))}
               >
                 <Button size="small" type="link">
-                  提交
+                  {t('common.submit')}
                 </Button>
               </Popconfirm>
             )}
           {(row.status === 'APPROVED' || row.status === 'PUSH_FAILED') &&
             hasPermission('sys:crm:order:retry') && (
               <Popconfirm
-                title="重试下发"
-                description="将重置 outbox 并尽快重试下发 ERP。"
-                onConfirm={() => void runAction(() => retryOrder(row.id), '已重置下发任务')}
+                title={t('ord.retryPush')}
+                description={t('ord.retryDesc')}
+                onConfirm={() => void runAction(() => retryOrder(row.id), t('ord.retryDone'))}
               >
                 <Button size="small" type="link">
-                  重试
+                  {t('ord.retry')}
                 </Button>
               </Popconfirm>
             )}
@@ -708,12 +712,12 @@ export default function OrderPage() {
             row.status !== 'PUSHED' &&
             hasPermission('sys:crm:order:cancel') && (
               <Popconfirm
-                title="取消订单"
-                description="取消后不可恢复；已下发订单将请求 ERP 取消原单。"
-                onConfirm={() => void runAction(() => cancelOrder(row.id), '订单已取消')}
+                title={t('ord.cancelOrder')}
+                description={t('ord.cancelDesc')}
+                onConfirm={() => void runAction(() => cancelOrder(row.id), t('ord.cancelled'))}
               >
                 <Button size="small" type="link" danger>
-                  取消
+                  {t('common.cancel')}
                 </Button>
               </Popconfirm>
             )}
@@ -724,17 +728,17 @@ export default function OrderPage() {
 
   return (
     <Card
-      title="商务订单"
+      title={t('ord.pageTitle')}
       extra={
         <Space>
           {hasPermission('sys:crm:order:reconcile') && (
             <Button loading={reconciling} onClick={() => void handleReconcile()}>
-              对账履约状态
+              {t('ord.reconcile')}
             </Button>
           )}
           {hasPermission('sys:crm:order:create') && (
             <Button type="primary" onClick={openCreate}>
-              新建订单
+              {t('ord.create')}
             </Button>
           )}
         </Space>
@@ -747,25 +751,25 @@ export default function OrderPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="订单编号 / 标题" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('ord.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="订单状态"
+            placeholder={t('ord.statusPlaceholder')}
             allowClear
             style={{ width: 140 }}
-            options={ORDER_STATUS_OPTIONS}
+            options={enumOptions(ORDER_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -780,13 +784,12 @@ export default function OrderPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        审批由 workflow 负责，履约 / 发货 / 库存 / 应收归 ERP；CRM 通过 outbox 幂等下发并按 CRM
-        单号对账。
+        {t('ord.workflowNote')}
       </Typography.Text>
 
       <OrderFormModal

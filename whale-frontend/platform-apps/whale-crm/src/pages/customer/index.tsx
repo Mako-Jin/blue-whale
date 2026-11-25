@@ -32,13 +32,16 @@ import {
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
 import {
-  CUSTOMER_LEVEL_LABEL,
-  CUSTOMER_LEVEL_OPTIONS,
-  CUSTOMER_STATUS_LABEL,
-  CUSTOMER_STATUS_OPTIONS,
-  POOL_STATUS_LABEL,
+  CUSTOMER_LEVEL_LABEL_KEYS,
+  CUSTOMER_LEVEL_VALUES,
+  CUSTOMER_STATUS_LABEL_KEYS,
+  POOL_STATUS_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface FilterValues {
@@ -93,7 +96,7 @@ const LEVEL_COLOR: Record<string, string> = {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -104,13 +107,14 @@ function errorText(error: unknown): string {
  */
 function describeCandidates(candidates: DuplicateCandidateView[]): string {
   return candidates
-    .map(
-      (item) =>
-        `${item.name ?? '未命名'}（${item.customerCode ?? '无编码'}）命中：${
-          item.matchedFields ?? '-'
-        }`,
+    .map((item) =>
+      tt('cust.dupCandidate', {
+        name: item.name ?? tt('cust.unnamed'),
+        code: item.customerCode ?? tt('cust.noCode'),
+        fields: item.matchedFields ?? '-',
+      }),
     )
-    .join('；');
+    .join(tt('cust.dupSeparator'));
 }
 
 /**
@@ -122,17 +126,15 @@ function describeCandidates(candidates: DuplicateCandidateView[]): string {
 function confirmSoftDuplicates(candidates: DuplicateCandidateView[]): Promise<boolean> {
   return new Promise((resolve) => {
     Modal.confirm({
-      title: '发现疑似重复客户',
+      title: tt('cust.softDupTitle'),
       content: (
         <Space direction="vertical" size={4}>
-          <Typography.Text type="warning">
-            以下客户命中联系人电话或邮箱，请确认是否继续保存。
-          </Typography.Text>
+          <Typography.Text type="warning">{tt('cust.softDupDesc')}</Typography.Text>
           <Typography.Text>{describeCandidates(candidates)}</Typography.Text>
         </Space>
       ),
-      okText: '仍然保存',
-      cancelText: '返回修改',
+      okText: tt('cust.softDupOk'),
+      cancelText: tt('cust.softDupCancel'),
       onOk: () => resolve(true),
       onCancel: () => resolve(false),
     });
@@ -148,6 +150,7 @@ interface CustomerFormModalProps {
 
 /** 客户新建 / 编辑弹窗（含查重提示） */
 function CustomerFormModal({ open, initial, onCancel, onSaved }: CustomerFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<CustomerFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -195,8 +198,8 @@ function CustomerFormModal({ open, initial, onCancel, onSaved }: CustomerFormMod
         const hard = check.records.filter((item) => item.severity === 'HARD');
         if (hard.length > 0) {
           Modal.warning({
-            title: '存在重名或同税号客户',
-            content: `无法保存。${describeCandidates(hard)}`,
+            title: t('cust.hardDupTitle'),
+            content: t('cust.hardDupContent', { list: describeCandidates(hard) }),
           });
           return;
         }
@@ -229,10 +232,10 @@ function CustomerFormModal({ open, initial, onCancel, onSaved }: CustomerFormMod
       };
       if (initial) {
         await updateCustomer(initial.id, payload);
-        message.success('客户已更新');
+        message.success(t('cust.updated'));
       } else {
         await createCustomer(payload);
-        message.success('客户已创建');
+        message.success(t('cust.created'));
       }
       onSaved();
     } catch (error) {
@@ -247,11 +250,11 @@ function CustomerFormModal({ open, initial, onCancel, onSaved }: CustomerFormMod
   return (
     <Modal
       open={open}
-      title={initial ? `编辑客户：${initial.name}` : '新建客户'}
+      title={initial ? t('cust.editTitle', { name: initial.name }) : t('cust.create')}
       width={760}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -260,63 +263,66 @@ function CustomerFormModal({ open, initial, onCancel, onSaved }: CustomerFormMod
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="name"
-            label="客户名称"
-            rules={[{ required: true, message: '请输入客户名称' }]}
+            label={t('cust.name')}
+            rules={[{ required: true, message: t('cust.requiredName') }]}
             style={{ flex: 1 }}
           >
-            <Input placeholder="必填" maxLength={128} />
+            <Input placeholder={t('cust.required')} maxLength={128} />
           </Form.Item>
-          <Form.Item name="customerCode" label="客户编码" style={{ flex: 1 }}>
-            <Input placeholder="留空由系统生成" maxLength={64} />
+          <Form.Item name="customerCode" label={t('cust.code')} style={{ flex: 1 }}>
+            <Input placeholder={t('cust.codeHint')} maxLength={64} />
           </Form.Item>
-          <Form.Item name="shortName" label="客户简称" style={{ flex: 1 }}>
+          <Form.Item name="shortName" label={t('cust.shortName')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="level" label="客户等级" style={{ flex: 1 }}>
-            <Select options={CUSTOMER_LEVEL_OPTIONS} allowClear />
+          <Form.Item name="level" label={t('cust.customerLevel')} style={{ flex: 1 }}>
+            <Select
+              options={enumOptions(CUSTOMER_LEVEL_LABEL_KEYS, t, CUSTOMER_LEVEL_VALUES)}
+              allowClear
+            />
           </Form.Item>
-          <Form.Item name="source" label="来源" style={{ flex: 1 }}>
+          <Form.Item name="source" label={t('cust.source')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="industry" label="行业" style={{ flex: 1 }}>
-            <Input maxLength={64} />
-          </Form.Item>
-        </Space>
-        <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="website" label="官网" style={{ flex: 1 }}>
-            <Input placeholder="用于域名查重" maxLength={255} />
-          </Form.Item>
-          <Form.Item name="scale" label="企业规模" style={{ flex: 1 }}>
-            <Input maxLength={64} />
-          </Form.Item>
-          <Form.Item name="taxNo" label="税号" style={{ flex: 1 }}>
+          <Form.Item name="industry" label={t('cust.industry')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="province" label="省" style={{ flex: 1 }}>
+          <Form.Item name="website" label={t('cust.website')} style={{ flex: 1 }}>
+            <Input placeholder={t('cust.websiteHint')} maxLength={255} />
+          </Form.Item>
+          <Form.Item name="scale" label={t('cust.scale')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="city" label="市" style={{ flex: 1 }}>
-            <Input maxLength={64} />
-          </Form.Item>
-          <Form.Item name="region" label="区县" style={{ flex: 1 }}>
+          <Form.Item name="taxNo" label={t('cust.taxNo')} style={{ flex: 1 }}>
             <Input maxLength={64} />
           </Form.Item>
         </Space>
-        <Form.Item name="address" label="联系地址">
+        <Space size={12} style={{ display: 'flex' }}>
+          <Form.Item name="province" label={t('cust.province')} style={{ flex: 1 }}>
+            <Input maxLength={64} />
+          </Form.Item>
+          <Form.Item name="city" label={t('cust.city')} style={{ flex: 1 }}>
+            <Input maxLength={64} />
+          </Form.Item>
+          <Form.Item name="region" label={t('cust.region')} style={{ flex: 1 }}>
+            <Input maxLength={64} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="address" label={t('cust.address')}>
           <Input maxLength={255} />
         </Form.Item>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="ownerId" label="负责人 ID" style={{ flex: 1 }}>
-            <InputNumber style={{ width: '100%' }} min={1} placeholder="仅全量数据范围可指定" />
+          <Form.Item name="ownerId" label={t('common.employeeId')} style={{ flex: 1 }}>
+            <InputNumber style={{ width: '100%' }} min={1} placeholder={t('cust.ownerHint')} />
           </Form.Item>
-          <Form.Item name="deptId" label="归属部门 ID" style={{ flex: 1 }}>
+          <Form.Item name="deptId" label={t('cust.ownerDeptId')} style={{ flex: 1 }}>
             <InputNumber style={{ width: '100%' }} min={1} />
           </Form.Item>
-          <Form.Item name="tags" label="标签" style={{ flex: 1 }}>
+          <Form.Item name="tags" label={t('cust.tags')} style={{ flex: 1 }}>
             <Input maxLength={255} />
           </Form.Item>
         </Space>
@@ -326,6 +332,7 @@ function CustomerFormModal({ open, initial, onCancel, onSaved }: CustomerFormMod
 }
 
 export default function CustomerList() {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const [filterForm] = Form.useForm<FilterValues>();
   const [query, setQuery] = useState<FilterValues>({});
@@ -408,7 +415,7 @@ export default function CustomerList() {
     setSaving(true);
     try {
       await changeCustomerStatus(statusTarget.id, statusValue);
-      message.success('客户状态已更新');
+      message.success(t('cust.statusUpdated'));
       setStatusTarget(null);
       reload();
     } catch (error) {
@@ -425,7 +432,7 @@ export default function CustomerList() {
     setSaving(true);
     try {
       await changeCustomerLevel(levelTarget.id, levelValue);
-      message.success('客户等级已更新');
+      message.success(t('cust.levelUpdated'));
       setLevelTarget(null);
       reload();
     } catch (error) {
@@ -438,7 +445,7 @@ export default function CustomerList() {
   const handleDelete = async (row: CustomerView) => {
     try {
       await deleteCustomer(row.id);
-      message.success('客户已删除');
+      message.success(t('cust.deleted'));
       reload();
     } catch (error) {
       message.error(errorText(error));
@@ -447,14 +454,14 @@ export default function CustomerList() {
 
   const handleRelease = (row: CustomerView) => {
     Modal.confirm({
-      title: `释放客户「${row.name}」到公海？`,
-      content: '释放后客户将失去负责人并进入公海，其他销售可领取。',
-      okText: '释放',
-      cancelText: '取消',
+      title: t('cust.releaseTitle', { name: row.name }),
+      content: t('cust.releaseDesc'),
+      okText: t('cust.release'),
+      cancelText: t('common.cancel'),
       onOk: async () => {
         try {
           await releasePoolCustomer(row.id);
-          message.success('客户已释放到公海');
+          message.success(t('cust.released'));
           reload();
         } catch (error) {
           message.error(errorText(error));
@@ -465,13 +472,13 @@ export default function CustomerList() {
 
   const columns: TableProps<CustomerView>['columns'] = [
     {
-      title: '客户编码',
+      title: t('cust.code'),
       dataIndex: 'customerCode',
       width: 140,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '客户名称',
+      title: t('cust.name'),
       dataIndex: 'name',
       width: 200,
       render: (name: string, row) => (
@@ -479,112 +486,114 @@ export default function CustomerList() {
       ),
     },
     {
-      title: '等级',
+      title: t('cust.level'),
       dataIndex: 'level',
       width: 100,
       render: (value: string | null | undefined) =>
         value ? (
-          <Tag color={LEVEL_COLOR[value] ?? 'default'}>{CUSTOMER_LEVEL_LABEL[value] ?? value}</Tag>
+          <Tag color={LEVEL_COLOR[value] ?? 'default'}>
+            {labelOf(CUSTOMER_LEVEL_LABEL_KEYS, value, t)}
+          </Tag>
         ) : (
           '-'
         ),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (value: string | null | undefined) =>
         value ? (
           <Tag color={STATUS_COLOR[value] ?? 'default'}>
-            {CUSTOMER_STATUS_LABEL[value] ?? value}
+            {labelOf(CUSTOMER_STATUS_LABEL_KEYS, value, t)}
           </Tag>
         ) : (
           '-'
         ),
     },
     {
-      title: '归属',
+      title: t('cust.poolStatus'),
       dataIndex: 'poolStatus',
       width: 90,
       render: (value: string | null | undefined) =>
         value ? (
           <Tag color={value === 'IN_POOL' ? 'orange' : 'green'}>
-            {POOL_STATUS_LABEL[value] ?? value}
+            {labelOf(POOL_STATUS_LABEL_KEYS, value, t)}
           </Tag>
         ) : (
           '-'
         ),
     },
     {
-      title: '负责人',
+      title: t('common.owner'),
       dataIndex: 'ownerId',
       width: 90,
-      render: (value: number | null | undefined) => value ?? '公海',
+      render: (value: number | null | undefined) => value ?? t('dict.poolStatus.IN_POOL'),
     },
     {
-      title: '行业',
+      title: t('cust.industry'),
       dataIndex: 'industry',
       width: 120,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '来源',
+      title: t('cust.source'),
       dataIndex: 'source',
       width: 110,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '最近跟进',
+      title: t('cust.lastFollowUp'),
       dataIndex: 'lastFollowUpAt',
       width: 160,
       render: (value: string | null | undefined) => formatDateTime(value),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 160,
       render: (value: string | null | undefined) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 300,
       fixed: 'right',
       render: (_: unknown, row: CustomerView) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => navigate(`/customer/${row.id}`)}>
-            详情
+            {t('common.detail')}
           </Button>
           {hasPermission('sys:crm:customer:update') && (
             <Button type="link" size="small" onClick={() => openEdit(row)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {hasPermission('sys:crm:customer:status') && (
             <Button type="link" size="small" onClick={() => openStatus(row)}>
-              状态
+              {t('common.status')}
             </Button>
           )}
           {hasPermission('sys:crm:customer:level') && (
             <Button type="link" size="small" onClick={() => openLevel(row)}>
-              级别
+              {t('cust.levelLabel')}
             </Button>
           )}
           {hasPermission('sys:crm:pool:release') && row.poolStatus !== 'IN_POOL' && (
             <Button type="link" size="small" onClick={() => handleRelease(row)}>
-              释放
+              {t('cust.release')}
             </Button>
           )}
           {hasPermission('sys:crm:customer:delete') && (
             <Popconfirm
-              title="删除客户"
-              description="删除后不可恢复，确认继续？"
-              okText="删除"
-              cancelText="取消"
+              title={t('cust.deleteTitle')}
+              description={t('cust.deleteDesc')}
+              okText={t('common.delete')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleDelete(row)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -597,34 +606,36 @@ export default function CustomerList() {
     <>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Form form={filterForm} layout="inline" onFinish={handleSearch}>
-          <Form.Item name="keyword" label="关键字">
-            <Input allowClear placeholder="编码 / 名称 / 简称" style={{ width: 200 }} />
+          <Form.Item name="keyword" label={t('cust.keyword')}>
+            <Input allowClear placeholder={t('cust.keywordPlaceholder')} style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item name="status" label="状态">
+          <Form.Item name="status" label={t('common.status')}>
             <Select
               allowClear
-              placeholder="全部"
+              placeholder={t('common.all')}
               style={{ width: 120 }}
-              options={CUSTOMER_STATUS_OPTIONS.filter((item) => item.value !== 'MERGED')}
+              options={enumOptions(CUSTOMER_STATUS_LABEL_KEYS, t).filter(
+                (item) => item.value !== 'MERGED',
+              )}
             />
           </Form.Item>
-          <Form.Item name="level" label="级别">
+          <Form.Item name="level" label={t('cust.levelLabel')}>
             <Select
               allowClear
-              placeholder="全部"
+              placeholder={t('common.all')}
               style={{ width: 130 }}
-              options={CUSTOMER_LEVEL_OPTIONS}
+              options={enumOptions(CUSTOMER_LEVEL_LABEL_KEYS, t, CUSTOMER_LEVEL_VALUES)}
             />
           </Form.Item>
-          <Form.Item name="ownerId" label="负责人 ID">
-            <InputNumber min={1} placeholder="负责人用户 ID" style={{ width: 150 }} />
+          <Form.Item name="ownerId" label={t('common.employeeId')}>
+            <InputNumber min={1} placeholder={t('cust.ownerUserId')} style={{ width: 150 }} />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button htmlType="submit" type="primary">
-                查询
+                {t('common.search')}
               </Button>
-              <Button onClick={handleReset}>重置</Button>
+              <Button onClick={handleReset}>{t('common.reset')}</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -634,15 +645,17 @@ export default function CustomerList() {
         <Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
           <Space>
             <Typography.Title level={5} style={{ margin: 0 }}>
-              客户列表
+              {t('cust.listTitle')}
             </Typography.Title>
-            <Typography.Text type="secondary">共 {total} 个客户</Typography.Text>
+            <Typography.Text type="secondary">
+              {t('cust.totalCustomers', { total })}
+            </Typography.Text>
           </Space>
           <Space>
-            <Button onClick={reload}>刷新</Button>
+            <Button onClick={reload}>{t('common.refresh')}</Button>
             {hasPermission('sys:crm:customer:create') && (
               <Button type="primary" onClick={openCreate}>
-                新建客户
+                {t('cust.create')}
               </Button>
             )}
           </Space>
@@ -658,7 +671,7 @@ export default function CustomerList() {
             pageSize: page.size,
             total,
             showSizeChanger: true,
-            showTotal: (totalCount) => `共 ${totalCount} 条`,
+            showTotal: (totalCount) => t('common.total', { count: totalCount }),
             onChange: (current, size) => setPage({ current, size }),
           }}
         />
@@ -680,9 +693,9 @@ export default function CustomerList() {
 
       <Modal
         open={Boolean(statusTarget)}
-        title={`变更客户状态：${statusTarget?.name ?? ''}`}
-        okText="保存"
-        cancelText="取消"
+        title={t('cust.changeStatusTitle', { name: statusTarget?.name ?? '' })}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         confirmLoading={saving}
         onOk={submitStatus}
         onCancel={() => setStatusTarget(null)}
@@ -690,16 +703,18 @@ export default function CustomerList() {
         <Select
           style={{ width: '100%' }}
           value={statusValue}
-          options={CUSTOMER_STATUS_OPTIONS.filter((item) => item.value !== 'MERGED')}
+          options={enumOptions(CUSTOMER_STATUS_LABEL_KEYS, t).filter(
+            (item) => item.value !== 'MERGED',
+          )}
           onChange={setStatusValue}
         />
       </Modal>
 
       <Modal
         open={Boolean(levelTarget)}
-        title={`变更客户等级：${levelTarget?.name ?? ''}`}
-        okText="保存"
-        cancelText="取消"
+        title={t('cust.changeLevelTitle', { name: levelTarget?.name ?? '' })}
+        okText={t('common.save')}
+        cancelText={t('common.cancel')}
         confirmLoading={saving}
         onOk={submitLevel}
         onCancel={() => setLevelTarget(null)}
@@ -707,7 +722,7 @@ export default function CustomerList() {
         <Select
           style={{ width: '100%' }}
           value={levelValue}
-          options={CUSTOMER_LEVEL_OPTIONS}
+          options={enumOptions(CUSTOMER_LEVEL_LABEL_KEYS, t, CUSTOMER_LEVEL_VALUES)}
           onChange={setLevelValue}
         />
       </Modal>

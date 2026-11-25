@@ -28,6 +28,8 @@ import {
   type CustomerImportResult,
   type CustomerMergePreview,
 } from '../../api/customerTools';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /**
  * 读取错误文案。
@@ -36,7 +38,7 @@ import {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -57,6 +59,7 @@ function downloadText(content: string, fileName: string): void {
 
 /** 客户工具页 */
 export default function CustomerToolsPage() {
+  const { t } = useI18n();
   const [mergeForm] = Form.useForm();
   const [mergePreview, setMergePreview] = useState<CustomerMergePreview | null>(null);
   const [merging, setMerging] = useState(false);
@@ -87,9 +90,9 @@ export default function CustomerToolsPage() {
         result.references && Object.keys(result.references).length > 0
           ? Object.entries(result.references)
               .map(([key, count]) => `${key} ${count}`)
-              .join('、')
-          : '无';
-      message.success(`合并完成：${rewritten}`);
+              .join(', ')
+          : t('tools.none');
+      message.success(t('tools.mergeDone', { summary: rewritten }));
       setMergePreview(null);
       mergeForm.resetFields();
     } catch (error) {
@@ -104,7 +107,7 @@ export default function CustomerToolsPage() {
   const handlePreviewImport = async () => {
     try {
       if (!csv.trim()) {
-        message.warning('请先粘贴 CSV 内容');
+        message.warning(t('tools.pasteFirst'));
         return;
       }
       setImportPreview(await previewImport(csv));
@@ -117,13 +120,13 @@ export default function CustomerToolsPage() {
   const handleImport = async () => {
     try {
       if (!csv.trim()) {
-        message.warning('请先粘贴 CSV 内容');
+        message.warning(t('tools.pasteFirst'));
         return;
       }
       const result = await executeImport(csv);
       setImportResult(result);
       message.success(
-        `导入完成：新增 ${result.created}，跳过 ${result.skipped}，失败 ${result.failed}`,
+        t('tools.importDone', { created: result.created, skipped: result.skipped, failed: result.failed }),
       );
     } catch (error) {
       message.error(errorText(error));
@@ -134,7 +137,7 @@ export default function CustomerToolsPage() {
     try {
       const content = await exportCustomers();
       downloadText(content, `crm-customer-${new Date().toISOString().slice(0, 10)}.csv`);
-      message.success('导出已开始');
+      message.success(t('tools.exportStarted'));
     } catch (error) {
       message.error(errorText(error));
     }
@@ -142,29 +145,29 @@ export default function CustomerToolsPage() {
 
   return (
     <Space direction="vertical" size={16} style={{ display: 'flex' }}>
-      <Card title="客户合并（M1-4）">
+      <Card title={t('tools.mergeTitle')}>
         <Alert
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="合并会把源客户的联系人、地址、画像、跟进及商机/合同/订单/回款/工单等引用迁移到目标客户，源客户置为 MERGED 且只读；操作不可撤销，请先预览。"
+          message={t('tools.mergeNotice')}
         />
         <Form form={mergeForm} layout="inline" style={{ rowGap: 12 }}>
           <Form.Item
             name="sourceId"
-            label="源客户 ID"
-            rules={[{ required: true, message: '请输入源客户 ID' }]}
+            label={t('tools.sourceId')}
+            rules={[{ required: true, message: t('tools.requiredSourceId') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: 160 }} />
           </Form.Item>
           <Form.Item
             name="targetId"
-            label="目标客户 ID"
-            rules={[{ required: true, message: '请输入目标客户 ID' }]}
+            label={t('tools.targetId')}
+            rules={[{ required: true, message: t('tools.requiredTargetId') }]}
           >
             <InputNumber min={1} precision={0} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item name="operatorNote" label="备注">
+          <Form.Item name="operatorNote" label={t('common.remark')}>
             <Input maxLength={200} style={{ width: 240 }} />
           </Form.Item>
           <Form.Item>
@@ -173,7 +176,7 @@ export default function CustomerToolsPage() {
                 onClick={() => void handlePreviewMerge()}
                 disabled={!hasPermission('sys:crm:customer:merge')}
               >
-                预览
+                {t('tools.preview')}
               </Button>
               <Button
                 type="primary"
@@ -182,7 +185,7 @@ export default function CustomerToolsPage() {
                 disabled={!mergePreview || !hasPermission('sys:crm:customer:merge')}
                 onClick={() => void handleMerge()}
               >
-                确认合并
+                {t('tools.confirmMerge')}
               </Button>
             </Space>
           </Form.Item>
@@ -192,21 +195,21 @@ export default function CustomerToolsPage() {
           <>
             <Divider />
             <Descriptions bordered size="small" column={2}>
-              <Descriptions.Item label="源客户">
-                {mergePreview.sourceName || '-'}（{mergePreview.sourceCode || '-'}）
+              <Descriptions.Item label={t('tools.sourceCustomer')}>
+                {mergePreview.sourceName || '-'} ({mergePreview.sourceCode || '-'})
               </Descriptions.Item>
-              <Descriptions.Item label="目标客户">
-                {mergePreview.targetName || '-'}（{mergePreview.targetCode || '-'}）
+              <Descriptions.Item label={t('tools.targetCustomer')}>
+                {mergePreview.targetName || '-'} ({mergePreview.targetCode || '-'})
               </Descriptions.Item>
-              <Descriptions.Item label="源状态">
+              <Descriptions.Item label={t('tools.sourceStatus')}>
                 {mergePreview.sourceStatus || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="目标状态">
+              <Descriptions.Item label={t('tools.targetStatus')}>
                 {mergePreview.targetStatus || '-'}
               </Descriptions.Item>
             </Descriptions>
             <Typography.Text strong style={{ display: 'block', margin: '16px 0 8px' }}>
-              引用数量
+              {t('tools.refCount')}
             </Typography.Text>
             <Table
               size="small"
@@ -217,8 +220,8 @@ export default function CustomerToolsPage() {
                 value,
               }))}
               columns={[
-                { title: '引用对象', dataIndex: 'key' },
-                { title: '数量', dataIndex: 'value', width: 120 },
+                { title: t('tools.refObject'), dataIndex: 'key' },
+                { title: t('tools.count'), dataIndex: 'value', width: 120 },
               ]}
             />
             {mergePreview.warnings.length > 0 && (
@@ -226,39 +229,39 @@ export default function CustomerToolsPage() {
                 type="warning"
                 showIcon
                 style={{ marginTop: 16 }}
-                message={`需要注意：${mergePreview.warnings.join('；')}`}
+                message={t('tools.warnings', { list: mergePreview.warnings.join(', ') })}
               />
             )}
           </>
         )}
       </Card>
 
-      <Card title="CSV 客户导入（M1-9）">
+      <Card title={t('tools.importTitle')}>
         <Alert
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          message="预检不落库；执行仅创建校验通过且无硬冲突的行。表头支持中文/英文别名，必填「客户名称」。重复导入会因硬冲突自动跳过。"
+          message={t('tools.importNotice')}
         />
         <Input.TextArea
           rows={8}
           value={csv}
           onChange={(event) => setCsv(event.target.value)}
-          placeholder="客户名称,简称,行业,来源,等级,官网,税号,省,市,区,地址,负责人ID,标签,手机,邮箱"
+          placeholder={t('tools.csvPlaceholder')}
         />
         <Space style={{ marginTop: 12 }}>
           <Button
             onClick={() => void handlePreviewImport()}
             disabled={!hasPermission('sys:crm:customer:import')}
           >
-            预检
+            {t('tools.precheck')}
           </Button>
           <Button
             type="primary"
             onClick={() => void handleImport()}
             disabled={!hasPermission('sys:crm:customer:import')}
           >
-            执行导入
+            {t('tools.runImport')}
           </Button>
         </Space>
 
@@ -266,10 +269,16 @@ export default function CustomerToolsPage() {
           <>
             <Divider />
             <Space size={24} style={{ marginBottom: 12 }}>
-              <Typography.Text>总行数：{importPreview.total}</Typography.Text>
-              <Typography.Text type="success">可导入：{importPreview.valid}</Typography.Text>
-              <Typography.Text type="warning">重复：{importPreview.duplicate}</Typography.Text>
-              <Typography.Text type="danger">非法：{importPreview.invalid}</Typography.Text>
+              <Typography.Text>{t('tools.totalRows', { count: importPreview.total })}</Typography.Text>
+              <Typography.Text type="success">
+                {t('tools.importable', { count: importPreview.valid })}
+              </Typography.Text>
+              <Typography.Text type="warning">
+                {t('tools.duplicates', { count: importPreview.duplicate })}
+              </Typography.Text>
+              <Typography.Text type="danger">
+                {t('tools.invalidCount', { count: importPreview.invalid })}
+              </Typography.Text>
             </Space>
             <Table
               size="small"
@@ -277,26 +286,26 @@ export default function CustomerToolsPage() {
               pagination={{ pageSize: 10 }}
               dataSource={importPreview.rows}
               columns={[
-                { title: '行号', dataIndex: 'rowNo', width: 80 },
+                { title: t('tools.rowNo'), dataIndex: 'rowNo', width: 80 },
                 {
-                  title: '客户名称',
+                  title: t('tools.customerName'),
                   dataIndex: 'name',
                   width: 220,
                   render: (value?: string) => value || '-',
                 },
                 {
-                  title: '状态',
+                  title: t('common.status'),
                   dataIndex: 'status',
                   width: 110,
                   render: (value: string) => (
                     <Tag
                       color={value === 'OK' ? 'success' : value === 'DUPLICATE' ? 'orange' : 'red'}
                     >
-                      {value === 'OK' ? '可导入' : value === 'DUPLICATE' ? '重复' : '非法'}
+                      {value === 'OK' ? t('tools.importableTag') : value === 'DUPLICATE' ? t('tools.duplicateTag') : t('tools.invalidTag')}
                     </Tag>
                   ),
                 },
-                { title: '原因', dataIndex: 'reason', render: (value?: string) => value || '-' },
+                { title: t('tools.reason'), dataIndex: 'reason', render: (value?: string) => value || '-' },
               ]}
             />
           </>
@@ -306,21 +315,21 @@ export default function CustomerToolsPage() {
             style={{ marginTop: 16 }}
             type="success"
             showIcon
-            message={`执行结果：新增 ${importResult.created}，跳过 ${importResult.skipped}，失败 ${importResult.failed}`}
+            message={t('tools.importResult', { created: importResult.created, skipped: importResult.skipped, failed: importResult.failed })}
           />
         )}
       </Card>
 
-      <Card title="CSV 客户导出（M1-9）">
+      <Card title={t('tools.exportTitle')}>
         <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-          默认脱敏手机号、邮箱与税号；导出受数据范围与单次上限约束，并记录审计（不含敏感明文）。
+          {t('tools.exportNotice')}
         </Typography.Text>
         <Button
           type="primary"
           onClick={() => void handleExport()}
           disabled={!hasPermission('sys:crm:customer:export')}
         >
-          导出 CSV
+          {t('tools.exportCsv')}
         </Button>
       </Card>
     </Space>

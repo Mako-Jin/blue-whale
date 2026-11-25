@@ -10,6 +10,8 @@ import {
 } from '../../api/commerce';
 import { hasPermission } from '../../utils/permission';
 import { formatDateTime } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 筛选条件 */
 interface ArFilterValues {
@@ -25,7 +27,7 @@ interface ArFilterValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -46,6 +48,7 @@ function formatAmount(value?: number | string | null): string {
 
 /** 客户应收对账页 */
 export default function ArPage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<ArFilterValues>();
   const [rows, setRows] = useState<ArSnapshotView[]>([]);
   const [total, setTotal] = useState(0);
@@ -94,7 +97,7 @@ export default function ArPage() {
         message.info(result.message);
       } else {
         message.success(
-          `同步完成：成功 ${result.synced}，跳过 ${result.skipped}，失败 ${result.failed}`,
+          t('ar.syncDone', { synced: result.synced, skipped: result.skipped, failed: result.failed }),
         );
       }
       void loadData();
@@ -107,87 +110,87 @@ export default function ArPage() {
 
   const columns: TableProps<ArSnapshotView>['columns'] = [
     {
-      title: '客户编码',
+      title: t('ar.customerCode'),
       dataIndex: 'customerCode',
       width: 140,
       fixed: 'left',
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '客户名称',
+      title: t('ar.customerName'),
       dataIndex: 'customerName',
       width: 180,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '快照日期',
+      title: t('ar.snapshotDate'),
       dataIndex: 'snapshotDate',
       width: 120,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '币种',
+      title: t('ar.currency'),
       dataIndex: 'currency',
       width: 80,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '未结单数',
+      title: t('ar.openCount'),
       dataIndex: 'receivableCount',
       width: 90,
       align: 'right',
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '未结余额',
+      title: t('ar.remaining'),
       dataIndex: 'totalRemaining',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '未到期',
+      title: t('ar.notDue'),
       dataIndex: 'notDue',
       width: 130,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '逾期 1-30',
+      title: t('ar.overdue1To30'),
       dataIndex: 'overdue1To30',
       width: 130,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '逾期 31-60',
+      title: t('ar.overdue31To60'),
       dataIndex: 'overdue31To60',
       width: 130,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '逾期 61-90',
+      title: t('ar.overdue61To90'),
       dataIndex: 'overdue61To90',
       width: 130,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '逾期 90+',
+      title: t('ar.overdueOver90'),
       dataIndex: 'overdueOver90',
       width: 130,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '来源',
+      title: t('ar.source'),
       dataIndex: 'source',
       width: 90,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '最近同步',
+      title: t('ar.lastSync'),
       dataIndex: 'lastSyncAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
@@ -196,11 +199,11 @@ export default function ArPage() {
 
   return (
     <Card
-      title="客户应收对账"
+      title={t('ar.title')}
       extra={
         hasPermission('sys:crm:ar:reconcile') && (
           <Button loading={syncing} onClick={() => void handleSync()}>
-            同步当日快照
+            {t('ar.syncNow')}
           </Button>
         )
       }
@@ -212,20 +215,20 @@ export default function ArPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="客户编码 / 名称" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('ar.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('ar.customerIdPlaceholder')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="snapshotDate">
-          <Input placeholder="快照日期 yyyy-MM-dd" allowClear style={{ width: 180 }} />
+          <Input placeholder={t('ar.snapshotDatePlaceholder')} allowClear style={{ width: 180 }} />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -240,12 +243,12 @@ export default function ArPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        应收余额与账龄以 ERP 为准，CRM 仅保留按客户快照；同步失败时逐客户降级，不影响其余客户。
+        {t('ar.footnote')}
       </Typography.Text>
     </Card>
   );

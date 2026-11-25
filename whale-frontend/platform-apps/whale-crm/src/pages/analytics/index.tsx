@@ -40,6 +40,19 @@ import {
   type RankingRow,
 } from '../../api/analytics';
 
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
+
+/** 导出类型选项：只存词条键，渲染期再翻译 */
+const EXPORT_TYPE_OPTIONS: { value: string; labelKey: MessageKey }[] = [
+  { value: 'CUSTOMER', labelKey: 'an.exportCustomer' },
+  { value: 'OPPORTUNITY', labelKey: 'an.exportOpportunity' },
+  { value: 'ORDER', labelKey: 'an.exportOrder' },
+  { value: 'COLLECTION', labelKey: 'an.exportCollection' },
+  { value: 'ACTION', labelKey: 'an.exportAction' },
+];
+
 /** 分析 tab */
 export type AnalyticsTab =
   'dashboard' | 'funnel' | 'customer' | 'ranking' | 'collection' | 'snapshot' | 'export';
@@ -51,7 +64,7 @@ export type AnalyticsTab =
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -82,6 +95,7 @@ function percent(value?: number | null): string {
 
 /** 分布表 */
 function DistributionTable({ title, data }: { title: string; data: Record<string, number> }) {
+  const { t } = useI18n();
   const rows = Object.entries(data ?? {}).map(([key, value]) => ({ key, value }));
   return (
     <Card size="small" title={title}>
@@ -91,8 +105,8 @@ function DistributionTable({ title, data }: { title: string; data: Record<string
         dataSource={rows}
         pagination={false}
         columns={[
-          { title: '维度', dataIndex: 'key' },
-          { title: '数量', dataIndex: 'value', width: 100 },
+          { title: t('an.dimension'), dataIndex: 'key' },
+          { title: t('an.count'), dataIndex: 'value', width: 100 },
         ]}
       />
     </Card>
@@ -101,6 +115,7 @@ function DistributionTable({ title, data }: { title: string; data: Record<string
 
 /** 看板面板 */
 function DashboardPanel() {
+  const { t } = useI18n();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -121,10 +136,10 @@ function DashboardPanel() {
 
   return (
     <Card
-      title="销售看板"
+      title={t('an.dashboard')}
       extra={
         <Button onClick={() => void load()} loading={loading}>
-          刷新
+          {t('common.refresh')}
         </Button>
       }
     >
@@ -133,51 +148,51 @@ function DashboardPanel() {
           <Row gutter={[16, 16]}>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="今日新增线索" value={data.todayNewLeads} />
+                <Statistic title={t('an.todayNewLeads')} value={data.todayNewLeads} />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="本周签单额" value={money(data.weekWonAmount)} />
+                <Statistic title={t('an.weekWonAmount')} value={money(data.weekWonAmount)} />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="本月目标完成率" value={percent(data.targetCompletionRate)} />
+                <Statistic title={t('an.monthTargetRate')} value={percent(data.targetCompletionRate)} />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="预测缺口" value={money(data.forecastGap)} />
+                <Statistic title={t('an.forecastGap')} value={money(data.forecastGap)} />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="本月赢单额" value={money(data.monthWonAmount)} />
+                <Statistic title={t('an.monthWonAmount')} value={money(data.monthWonAmount)} />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="加权管道金额" value={money(data.weightedPipelineAmount)} />
+                <Statistic title={t('an.weightedPipeline')} value={money(data.weightedPipelineAmount)} />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="风险商机数" value={data.riskOpportunityCount} />
+                <Statistic title={t('an.riskOppCount')} value={data.riskOpportunityCount} />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title="待办行动项" value={data.openActionCount} />
+                <Statistic title={t('an.openActions')} value={data.openActionCount} />
               </Card>
             </Col>
           </Row>
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 16 }}>
-            统计日：{data.statDate || '今日'}；风险商机指停留超阈值或预计关闭日已过期的未结商机。
+            {t('an.dashboardNote', { date: data.statDate || t('an.today') })}
           </Typography.Text>
         </>
       ) : (
-        <Typography.Text type="secondary">暂无看板数据</Typography.Text>
+        <Typography.Text type="secondary">{t('an.noDashboard')}</Typography.Text>
       )}
     </Card>
   );
@@ -185,6 +200,7 @@ function DashboardPanel() {
 
 /** 漏斗面板 */
 function FunnelPanel() {
+  const { t } = useI18n();
   const [data, setData] = useState<FunnelViewData | null>(null);
 
   const load = useCallback(async (startDate?: string, endDate?: string) => {
@@ -201,20 +217,20 @@ function FunnelPanel() {
 
   const columns: TableProps<FunnelViewData['stages'][number]>['columns'] = [
     {
-      title: '阶段',
+      title: t('an.stage'),
       dataIndex: 'stageName',
       render: (value: string | null | undefined, row) => value || row.stage,
     },
-    { title: '数量', dataIndex: 'count', width: 120 },
-    { title: '金额', dataIndex: 'amount', width: 160, render: (value?: number) => money(value) },
+    { title: t('an.count'), dataIndex: 'count', width: 120 },
+    { title: t('common.amount'), dataIndex: 'amount', width: 160, render: (value?: number) => money(value) },
     {
-      title: '转化率',
+      title: t('an.conversionRate'),
       dataIndex: 'conversionRate',
       width: 120,
       render: (value?: number) => percent(value),
     },
     {
-      title: '平均停留（天）',
+      title: t('an.avgStayDays'),
       dataIndex: 'avgStayDays',
       width: 140,
       render: (value?: number) => value ?? '-',
@@ -222,21 +238,21 @@ function FunnelPanel() {
   ];
 
   return (
-    <Card title="销售漏斗分析">
+    <Card title={t('an.funnelTitle')}>
       <Form
         layout="inline"
         style={{ marginBottom: 16 }}
         onFinish={(values) => void load(values.startDate || undefined, values.endDate || undefined)}
       >
         <Form.Item name="startDate">
-          <Input placeholder="开始日期 yyyy-MM-dd" style={{ width: 180 }} />
+          <Input placeholder={t('an.startDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="endDate">
-          <Input placeholder="结束日期 yyyy-MM-dd" style={{ width: 180 }} />
+          <Input placeholder={t('an.endDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
-            查询
+            {t('common.search')}
           </Button>
         </Form.Item>
       </Form>
@@ -249,7 +265,7 @@ function FunnelPanel() {
             columns={columns}
             summary={() => (
               <Table.Summary.Row>
-                <Table.Summary.Cell index={0}>流失</Table.Summary.Cell>
+                <Table.Summary.Cell index={0}>{t('an.lost')}</Table.Summary.Cell>
                 <Table.Summary.Cell index={1}>{data.lostCount}</Table.Summary.Cell>
                 <Table.Summary.Cell index={2}>{money(data.lostAmount)}</Table.Summary.Cell>
                 <Table.Summary.Cell index={3} colSpan={2} />
@@ -257,7 +273,7 @@ function FunnelPanel() {
             )}
           />
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-            转化率 = 下游阶段数量 ÷ 上游阶段数量；LOST 单列展示，不计入阶段转化。
+            {t('an.funnelNote')}
           </Typography.Text>
         </>
       )}
@@ -267,6 +283,7 @@ function FunnelPanel() {
 
 /** 客户分析面板 */
 function CustomerPanel() {
+  const { t } = useI18n();
   const [data, setData] = useState<CustomerAnalysisData | null>(null);
   const [statDate, setStatDate] = useState('');
 
@@ -284,43 +301,43 @@ function CustomerPanel() {
 
   return (
     <Card
-      title="客户分析"
+      title={t('an.customerTitle')}
       extra={
         <Space>
           <Input
-            placeholder="统计日 yyyy-MM-dd"
+            placeholder={t('an.statDatePlaceholder')}
             value={statDate}
             onChange={(event) => setStatDate(event.target.value)}
             style={{ width: 180 }}
           />
-          <Button onClick={() => void load(statDate)}>查询</Button>
+          <Button onClick={() => void load(statDate)}>{t('common.search')}</Button>
         </Space>
       }
     >
       {data ? (
         <>
           <Space size={32} style={{ marginBottom: 16 }}>
-            <Statistic title="新增客户" value={data.newCount} />
-            <Statistic title="活跃客户（近 30 天有跟进）" value={data.activeCount} />
-            <Statistic title="TOP5 集中度" value={percent(data.top5Concentration)} />
+            <Statistic title={t('an.newCustomers')} value={data.newCount} />
+            <Statistic title={t('an.activeCustomers')} value={data.activeCount} />
+            <Statistic title={t('an.top5Concentration')} value={percent(data.top5Concentration)} />
           </Space>
           <Row gutter={[16, 16]}>
             <Col xs={24} md={12}>
-              <DistributionTable title="等级分布" data={data.levelDistribution} />
+              <DistributionTable title={t('an.levelDist')} data={data.levelDistribution} />
             </Col>
             <Col xs={24} md={12}>
-              <DistributionTable title="行业分布" data={data.industryDistribution} />
+              <DistributionTable title={t('an.industryDist')} data={data.industryDistribution} />
             </Col>
             <Col xs={24} md={12}>
-              <DistributionTable title="来源分布" data={data.sourceDistribution} />
+              <DistributionTable title={t('an.sourceDist')} data={data.sourceDistribution} />
             </Col>
             <Col xs={24} md={12}>
-              <DistributionTable title="区域分布" data={data.regionDistribution} />
+              <DistributionTable title={t('an.regionDist')} data={data.regionDistribution} />
             </Col>
           </Row>
         </>
       ) : (
-        <Typography.Text type="secondary">暂无客户分析数据</Typography.Text>
+        <Typography.Text type="secondary">{t('an.noCustomer')}</Typography.Text>
       )}
     </Card>
   );
@@ -328,6 +345,7 @@ function CustomerPanel() {
 
 /** 排行面板 */
 function RankingPanel() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<RankingRow[]>([]);
 
   const load = useCallback(async (startDate?: string, endDate?: string) => {
@@ -343,23 +361,23 @@ function RankingPanel() {
   }, [load]);
 
   const columns: TableProps<RankingRow>['columns'] = [
-    { title: '排名', dataIndex: 'rank', width: 80 },
+    { title: t('an.rank'), dataIndex: 'rank', width: 80 },
     {
-      title: '负责人',
+      title: t('common.owner'),
       dataIndex: 'ownerName',
       width: 160,
       render: (value?: string, row?: RankingRow) => value || row?.ownerId || '-',
     },
     {
-      title: '签单额',
+      title: t('an.wonAmount'),
       dataIndex: 'wonAmount',
       width: 160,
       render: (value?: number) => money(value),
     },
-    { title: '赢单数', dataIndex: 'wonCount', width: 100 },
-    { title: '合同数', dataIndex: 'contractCount', width: 100 },
+    { title: t('an.wonCount'), dataIndex: 'wonCount', width: 100 },
+    { title: t('an.contractCount'), dataIndex: 'contractCount', width: 100 },
     {
-      title: '回款率',
+      title: t('an.collectionRate'),
       dataIndex: 'collectionRate',
       width: 120,
       render: (value?: number) => percent(value),
@@ -367,21 +385,21 @@ function RankingPanel() {
   ];
 
   return (
-    <Card title="销售排行">
+    <Card title={t('an.rankingTitle')}>
       <Form
         layout="inline"
         style={{ marginBottom: 16 }}
         onFinish={(values) => void load(values.startDate || undefined, values.endDate || undefined)}
       >
         <Form.Item name="startDate">
-          <Input placeholder="开始日期 yyyy-MM-dd" style={{ width: 180 }} />
+          <Input placeholder={t('an.startDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="endDate">
-          <Input placeholder="结束日期 yyyy-MM-dd" style={{ width: 180 }} />
+          <Input placeholder={t('an.endDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
-            查询
+            {t('common.search')}
           </Button>
         </Form.Item>
       </Form>
@@ -392,6 +410,7 @@ function RankingPanel() {
 
 /** 回款分析面板 */
 function CollectionPanel() {
+  const { t } = useI18n();
   const [data, setData] = useState<CollectionAnalysisData | null>(null);
   const [statDate, setStatDate] = useState('');
 
@@ -409,30 +428,30 @@ function CollectionPanel() {
 
   return (
     <Card
-      title="回款分析"
+      title={t('an.collectionTitle')}
       extra={
         <Space>
           <Input
-            placeholder="统计日 yyyy-MM-dd"
+            placeholder={t('an.statDatePlaceholder')}
             value={statDate}
             onChange={(event) => setStatDate(event.target.value)}
             style={{ width: 180 }}
           />
-          <Button onClick={() => void load(statDate)}>查询</Button>
+          <Button onClick={() => void load(statDate)}>{t('common.search')}</Button>
         </Space>
       }
     >
       {data ? (
         <>
           <Space size={32} style={{ marginBottom: 16 }}>
-            <Statistic title="已回款金额" value={money(data.receivedAmount)} />
-            <Statistic title="逾期金额" value={money(data.overdueAmount)} />
-            <Statistic title="逾期客户数" value={data.overdueCustomerCount} />
+            <Statistic title={t('an.received')} value={money(data.receivedAmount)} />
+            <Statistic title={t('an.overdueAmount')} value={money(data.overdueAmount)} />
+            <Statistic title={t('an.overdueCustomers')} value={data.overdueCustomerCount} />
           </Space>
           <Row gutter={[16, 16]}>
             <Col xs={24} md={12}>
               <DistributionTable
-                title="账龄分布（金额）"
+                title={t('an.agingTitle')}
                 data={Object.fromEntries(
                   Object.entries(data.agingDistribution ?? {}).map(([key, value]) => [
                     key,
@@ -442,7 +461,7 @@ function CollectionPanel() {
               />
             </Col>
             <Col xs={24} md={12}>
-              <Card size="small" title="重点逾期客户">
+              <Card size="small" title={t('an.keyOverdueCustomers')}>
                 <Table
                   size="small"
                   rowKey={(row) => `${row?.customerId ?? ''}-${row?.days ?? ''}`}
@@ -450,7 +469,7 @@ function CollectionPanel() {
                   pagination={false}
                   columns={[
                     {
-                      title: '客户',
+                      title: t('common.customer'),
                       dataIndex: 'customerName',
                       render: (
                         value?: string,
@@ -458,12 +477,12 @@ function CollectionPanel() {
                       ) => value || row?.customerId || '-',
                     },
                     {
-                      title: '逾期金额',
+                      title: t('an.overdueAmount'),
                       dataIndex: 'overdueAmount',
                       width: 140,
                       render: (value?: number) => money(value),
                     },
-                    { title: '逾期天数', dataIndex: 'days', width: 100 },
+                    { title: t('an.overdueDays'), dataIndex: 'days', width: 100 },
                   ]}
                 />
               </Card>
@@ -471,7 +490,7 @@ function CollectionPanel() {
           </Row>
         </>
       ) : (
-        <Typography.Text type="secondary">暂无回款分析数据</Typography.Text>
+        <Typography.Text type="secondary">{t('an.noCollection')}</Typography.Text>
       )}
     </Card>
   );
@@ -479,6 +498,7 @@ function CollectionPanel() {
 
 /** 指标快照面板 */
 function SnapshotPanel() {
+  const { t } = useI18n();
   const [rows, setRows] = useState<MetricSnapshot[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -505,7 +525,7 @@ function SnapshotPanel() {
   const generate = async () => {
     try {
       const count = await generateSnapshot(statDate || undefined);
-      message.success(`已生成 ${count} 条指标快照`);
+      message.success(t('an.snapshotGenerated', { count }));
       void load();
     } catch (error) {
       message.error(errorText(error));
@@ -514,18 +534,18 @@ function SnapshotPanel() {
 
   return (
     <Card
-      title="指标快照"
+      title={t('an.snapshotTitle')}
       extra={
         <Space>
           <Input
-            placeholder="统计日（默认昨日）"
+            placeholder={t('an.snapshotDatePlaceholder')}
             value={statDate}
             onChange={(event) => setStatDate(event.target.value)}
             style={{ width: 200 }}
           />
           {hasPermission('sys:crm:analytics:dashboard') && (
             <Button type="primary" onClick={() => void generate()}>
-              生成快照
+              {t('an.generateSnapshot')}
             </Button>
           )}
         </Space>
@@ -535,7 +555,7 @@ function SnapshotPanel() {
         type="info"
         showIcon
         style={{ marginBottom: 16 }}
-        message="快照按「指标 + 日期 + 维度」唯一，重跑覆盖不新增；每日 02:00 自动生成，保留 5 年。"
+        message={t('an.snapshotNotice')}
       />
       <Table<MetricSnapshot>
         rowKey="id"
@@ -546,26 +566,26 @@ function SnapshotPanel() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
         columns={[
-          { title: '指标编码', dataIndex: 'metricCode', width: 200 },
-          { title: '统计日', dataIndex: 'statDate', width: 120 },
-          { title: '维度类型', dataIndex: 'dimensionType', width: 120 },
+          { title: t('an.metricCode'), dataIndex: 'metricCode', width: 200 },
+          { title: t('an.statDate'), dataIndex: 'statDate', width: 120 },
+          { title: t('an.dimensionType'), dataIndex: 'dimensionType', width: 120 },
           {
-            title: '维度',
+            title: t('an.dimension'),
             dataIndex: 'dimensionId',
             width: 120,
             render: (value?: string) => value || 'TOTAL',
           },
           {
-            title: '指标值',
+            title: t('an.metricValue'),
             dataIndex: 'metricValue',
             width: 160,
             render: (value?: number) => (value == null ? '-' : value),
           },
-          { title: '附加信息', dataIndex: 'metricExtra', render: (value?: string) => value || '-' },
+          { title: t('an.extra'), dataIndex: 'metricExtra', render: (value?: string) => value || '-' },
         ]}
       />
     </Card>
@@ -574,6 +594,7 @@ function SnapshotPanel() {
 
 /** 导出面板 */
 function ExportPanel() {
+  const { t } = useI18n();
   const [task, setTask] = useState<AnalyticsExport | null>(null);
   const [exportType, setExportType] = useState('CUSTOMER');
 
@@ -581,7 +602,7 @@ function ExportPanel() {
     try {
       const created = await createExport(exportType);
       setTask(created);
-      message.success(`导出任务已完成：${created.exportNo}`);
+      message.success(t('an.exportDone', { no: created.exportNo }));
     } catch (error) {
       message.error(errorText(error));
     }
@@ -605,36 +626,33 @@ function ExportPanel() {
   };
 
   return (
-    <Card title="数据导出">
+    <Card title={t('an.exportTitle')}>
       <Space style={{ marginBottom: 16 }}>
         <Select
           value={exportType}
           onChange={setExportType}
           style={{ width: 220 }}
-          options={[
-            { value: 'CUSTOMER', label: '客户明细' },
-            { value: 'OPPORTUNITY', label: '商机明细' },
-            { value: 'ORDER', label: '订单明细' },
-            { value: 'COLLECTION', label: '回款明细' },
-            { value: 'ACTION', label: '行动项明细' },
-          ]}
+          options={EXPORT_TYPE_OPTIONS.map((item) => ({
+            value: item.value,
+            label: t(item.labelKey),
+          }))}
         />
         {hasPermission('sys:crm:export') && (
           <Button type="primary" onClick={() => void handleCreate()}>
-            创建导出
+            {t('an.createExport')}
           </Button>
         )}
         {task && task.status === 'COMPLETED' && (
           <Button type="primary" ghost onClick={() => void download()}>
-            下载 CSV
+            {t('an.downloadCsv')}
           </Button>
         )}
       </Space>
       {task && (
         <Descriptions bordered size="small" column={2}>
-          <Descriptions.Item label="任务号">{task.exportNo}</Descriptions.Item>
-          <Descriptions.Item label="类型">{task.exportType}</Descriptions.Item>
-          <Descriptions.Item label="状态">
+          <Descriptions.Item label={t('an.taskNo')}>{task.exportNo}</Descriptions.Item>
+          <Descriptions.Item label={t('common.type')}>{task.exportType}</Descriptions.Item>
+          <Descriptions.Item label={t('common.status')}>
             <Tag
               color={
                 task.status === 'COMPLETED'
@@ -647,17 +665,16 @@ function ExportPanel() {
               {task.status}
             </Tag>
           </Descriptions.Item>
-          <Descriptions.Item label="行数">{task.rowCount ?? '-'}</Descriptions.Item>
-          <Descriptions.Item label="文件">{task.fileName || '-'}</Descriptions.Item>
-          <Descriptions.Item label="文件 ID">{task.fileId ?? '-'}</Descriptions.Item>
-          <Descriptions.Item label="错误" span={2}>
+          <Descriptions.Item label={t('an.rows')}>{task.rowCount ?? '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('an.file')}>{task.fileName || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('an.fileId')}>{task.fileId ?? '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('an.error')} span={2}>
             {task.error || '-'}
           </Descriptions.Item>
         </Descriptions>
       )}
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        单次导出上限由 whale.crm.analytics.export-max-rows 控制；手机号 / 邮箱默认脱敏。 导出文件由
-        whale-file 统一存储，点击“下载 CSV”按 fileId 拉取。
+        {t('an.exportNote')}
       </Typography.Text>
     </Card>
   );

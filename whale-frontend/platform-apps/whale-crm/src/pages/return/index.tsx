@@ -36,10 +36,20 @@ import {
 import { hasPermission } from '../../utils/permission';
 import {
   RETURN_STATUS_COLOR,
-  RETURN_STATUS_LABEL,
-  RETURN_STATUS_OPTIONS,
-  RETURN_TYPE_LABEL,
+  RETURN_STATUS_LABEL_KEYS,
+  RETURN_TYPE_LABEL_KEYS,
+  enumOptions,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
+
+/** 申请类型选项：换货本期禁用，文案单独给一条（含「暂未开放」） */
+const REQUEST_TYPE_OPTIONS: { value: string; labelKey: MessageKey; disabled?: boolean }[] = [
+  { value: 'RETURN', labelKey: 'rt.typeReturn' },
+  { value: 'EXCHANGE', labelKey: 'rt.typeExchangeDisabled', disabled: true },
+];
 
 /** 是否具备退换货管理权限 */
 const CAN_MANAGE = hasPermission('sys:crm:return:manage');
@@ -73,7 +83,7 @@ interface ReturnFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -115,6 +125,7 @@ interface ReturnFormModalProps {
 
 /** 退换货申请新建 / 编辑弹窗（按商务订单行填写退货数量） */
 function ReturnFormModal({ open, initial, onCancel, onSaved }: ReturnFormModalProps) {
+  const { t } = useI18n();
   const [form] = Form.useForm<ReturnFormValues>();
   const [saving, setSaving] = useState(false);
   const [loadingOrder, setLoadingOrder] = useState(false);
@@ -202,10 +213,10 @@ function ReturnFormModal({ open, initial, onCancel, onSaved }: ReturnFormModalPr
       };
       if (initial) {
         await updateReturn(initial.id, payload);
-        message.success('退换货申请已更新');
+        message.success(t('rt.updated'));
       } else {
         const created = await createReturn(payload);
-        message.success(`退换货申请已创建：${created.returnNo}`);
+        message.success(t('rt.created', { no: created.returnNo }));
       }
       onSaved();
     } catch (error) {
@@ -220,33 +231,30 @@ function ReturnFormModal({ open, initial, onCancel, onSaved }: ReturnFormModalPr
   return (
     <Modal
       open={open}
-      title={initial ? `编辑退换货申请：${initial.returnNo}` : '新建退换货申请'}
+      title={initial ? t('rt.editTitle', { no: initial.returnNo }) : t('rt.newTitle')}
       width={860}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
     >
       <Form form={form} layout="vertical" preserve={false}>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="requestType" label="申请类型" style={{ width: 160 }}>
+          <Form.Item name="requestType" label={t('rt.requestType')} style={{ width: 160 }}>
             <Select
-              options={[
-                { value: 'RETURN', label: RETURN_TYPE_LABEL.RETURN },
-                {
-                  value: 'EXCHANGE',
-                  label: `${RETURN_TYPE_LABEL.EXCHANGE}（暂未开放）`,
-                  disabled: true,
-                },
-              ]}
+              options={REQUEST_TYPE_OPTIONS.map((item) => ({
+                value: item.value,
+                label: t(item.labelKey),
+                disabled: item.disabled,
+              }))}
             />
           </Form.Item>
           <Form.Item
             name="orderId"
-            label="商务订单 ID"
-            rules={[{ required: true, message: '请输入商务订单 ID' }]}
+            label={t('rt.orderId')}
+            rules={[{ required: true, message: t('rt.requiredOrderId') }]}
             style={{ width: 220 }}
           >
             <InputNumber
@@ -262,20 +270,24 @@ function ReturnFormModal({ open, initial, onCancel, onSaved }: ReturnFormModalPr
           </Form.Item>
           <Form.Item label=" ">
             <Button loading={loadingOrder} onClick={() => void handleOrderChange()}>
-              载入订单行
+              {t('rt.loadOrderLines')}
             </Button>
           </Form.Item>
         </Space>
         {order && (
           <Typography.Text type="secondary" style={{ display: 'block', marginBottom: 12 }}>
-            订单 {order.orderNo} · ERP 单号 {order.erpOrderNo || '未下发'} · 客户 {order.customerId}
-            {!order.erpOrderNo && '（订单未下发 ERP，暂不能申请退货）'}
+            {t('rt.orderInfo', {
+              no: order.orderNo,
+              erpNo: order.erpOrderNo || t('rt.notPushed'),
+              customerId: order.customerId,
+            })}
+            {!order.erpOrderNo && t('rt.orderNotPushed')}
           </Typography.Text>
         )}
-        <Form.Item name="reason" label="退货原因">
+        <Form.Item name="reason" label={t('rt.reason')}>
           <Input.TextArea rows={2} maxLength={500} showCount />
         </Form.Item>
-        <Typography.Text strong>退货明细</Typography.Text>
+        <Typography.Text strong>{t('rt.lines')}</Typography.Text>
         <Form.List name="lines">
           {(fields, { add, remove }) => (
             <>
@@ -285,34 +297,38 @@ function ReturnFormModal({ open, initial, onCancel, onSaved }: ReturnFormModalPr
                 size="small"
                 dataSource={fields}
                 pagination={false}
-                locale={{ emptyText: '请先载入订单行后新增退货明细' }}
+                locale={{ emptyText: t('rt.emptyLines') }}
                 columns={[
                   {
-                    title: '订单行',
+                    title: t('rt.orderLine'),
                     width: 320,
                     render: (_, field) => (
                       <Form.Item
                         name={[field.name, 'orderLineNo']}
-                        rules={[{ required: true, message: '请选择订单行' }]}
+                        rules={[{ required: true, message: t('rt.requiredOrderLine') }]}
                         style={{ marginBottom: 0 }}
                       >
                         <Select
-                          placeholder="选择订单行"
+                          placeholder={t('rt.selectOrderLine')}
                           options={orderLines.map((line) => ({
                             value: line.lineNo ?? 0,
-                            label: `行 ${line.lineNo ?? '-'} · ${line.itemName || line.itemCode || '-'} · 数量 ${formatQuantity(line.quantity)}`,
+                            label: t('rt.lineOption', {
+                              no: line.lineNo ?? '-',
+                              name: line.itemName || line.itemCode || '-',
+                              qty: formatQuantity(line.quantity),
+                            }),
                           }))}
                         />
                       </Form.Item>
                     ),
                   },
                   {
-                    title: '退货数量',
+                    title: t('rt.returnQty'),
                     width: 160,
                     render: (_, field) => (
                       <Form.Item
                         name={[field.name, 'quantity']}
-                        rules={[{ required: true, message: '请输入退货数量' }]}
+                        rules={[{ required: true, message: t('rt.requiredReturnQty') }]}
                         style={{ marginBottom: 0 }}
                       >
                         <InputNumber min={0.0001} precision={4} style={{ width: '100%' }} />
@@ -320,11 +336,11 @@ function ReturnFormModal({ open, initial, onCancel, onSaved }: ReturnFormModalPr
                     ),
                   },
                   {
-                    title: '操作',
+                    title: t('common.actions'),
                     width: 70,
                     render: (_, field) => (
                       <Button size="small" type="link" danger onClick={() => remove(field.name)}>
-                        删除
+                        {t('common.delete')}
                       </Button>
                     ),
                   },
@@ -337,7 +353,7 @@ function ReturnFormModal({ open, initial, onCancel, onSaved }: ReturnFormModalPr
                 style={{ marginTop: 8 }}
                 onClick={() => add({ quantity: 1 })}
               >
-                新增退货明细
+                {t('rt.addLine')}
               </Button>
             </>
           )}
@@ -355,6 +371,7 @@ interface ReturnDetailDrawerProps {
 
 /** 退换货申请详情抽屉 */
 function ReturnDetailDrawer({ returnId, onClose, onRefresh }: ReturnDetailDrawerProps) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<ReturnRequestView | null>(null);
 
   useEffect(() => {
@@ -384,7 +401,7 @@ function ReturnDetailDrawer({ returnId, onClose, onRefresh }: ReturnDetailDrawer
     try {
       const data = await reconcileReturn(returnId);
       setDetail(data);
-      message.success('已对账 ERP 退货单状态');
+      message.success(t('rt.reconciled'));
       onRefresh();
     } catch (error) {
       message.error(errorText(error));
@@ -394,44 +411,44 @@ function ReturnDetailDrawer({ returnId, onClose, onRefresh }: ReturnDetailDrawer
   return (
     <Drawer
       open={Boolean(returnId)}
-      title={detail ? `退换货详情：${detail.returnNo}` : '退换货详情'}
+      title={detail ? t('rt.detailTitle', { no: detail.returnNo }) : t('rt.detailPlain')}
       width={780}
       onClose={onClose}
       extra={
         CAN_MANAGE && detail?.status !== 'CANCELLED' ? (
-          <Button onClick={() => void runReconcile()}>对账 ERP 状态</Button>
+          <Button onClick={() => void runReconcile()}>{t('rt.reconcile')}</Button>
         ) : null
       }
     >
       {detail && (
         <>
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label="申请单号">{detail.returnNo}</Descriptions.Item>
-            <Descriptions.Item label="状态">
+            <Descriptions.Item label={t('rt.returnNo')}>{detail.returnNo}</Descriptions.Item>
+            <Descriptions.Item label={t('common.status')}>
               <Tag color={RETURN_STATUS_COLOR[detail.status as string]}>
-                {RETURN_STATUS_LABEL[detail.status as string] ?? detail.status}
+                {labelOf(RETURN_STATUS_LABEL_KEYS, detail.status as string, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label="申请类型">
-              {RETURN_TYPE_LABEL[detail.requestType ?? ''] ?? detail.requestType ?? '-'}
+            <Descriptions.Item label={t('rt.requestType')}>
+              {labelOf(RETURN_TYPE_LABEL_KEYS, detail.requestType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label="商务订单 ID">{detail.orderId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="ERP 订单号">{detail.erpOrderNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="ERP 退货单号">{detail.erpReturnNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label="客户编码">{detail.customerCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label="客户名称">{detail.customerName || '-'}</Descriptions.Item>
-            <Descriptions.Item label="退货总额">
+            <Descriptions.Item label={t('rt.orderId')}>{detail.orderId ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.erpOrderNo')}>{detail.erpOrderNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.erpReturnNo')}>{detail.erpReturnNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.customerCode')}>{detail.customerCode || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.customerName')}>{detail.customerName || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.totalAmount')}>
               {formatAmount(detail.totalAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label="下发尝试次数">{detail.pushAttempts ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="ERP 退货单状态">{detail.erpStatus || '-'}</Descriptions.Item>
-            <Descriptions.Item label="最近失败原因">{detail.lastError || '-'}</Descriptions.Item>
-            <Descriptions.Item label="退货原因" span={2}>
+            <Descriptions.Item label={t('rt.pushAttempts')}>{detail.pushAttempts ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.erpStatus')}>{detail.erpStatus || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.lastError')}>{detail.lastError || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.reason')} span={2}>
               {detail.reason || '-'}
             </Descriptions.Item>
           </Descriptions>
           <Typography.Text strong style={{ display: 'block', margin: '16px 0 8px' }}>
-            退货明细
+            {t('rt.lines')}
           </Typography.Text>
           <Table
             rowKey={(line) => String(line.lineNo ?? 0)}
@@ -439,36 +456,36 @@ function ReturnDetailDrawer({ returnId, onClose, onRefresh }: ReturnDetailDrawer
             pagination={false}
             dataSource={detail.items ?? []}
             columns={[
-              { title: '行号', dataIndex: 'lineNo', width: 60 },
-              { title: '订单行号', dataIndex: 'orderLineNo', width: 90 },
+              { title: t('rt.lineNo'), dataIndex: 'lineNo', width: 60 },
+              { title: t('rt.orderLineNo'), dataIndex: 'orderLineNo', width: 90 },
               {
-                title: '物料编码',
+                title: t('rt.itemCode'),
                 dataIndex: 'itemCode',
                 width: 130,
                 render: (value) => value || '-',
               },
               {
-                title: '物料名称',
+                title: t('rt.itemName'),
                 dataIndex: 'itemName',
                 width: 160,
                 render: (value) => value || '-',
               },
               {
-                title: '退货数量',
+                title: t('rt.returnQty'),
                 dataIndex: 'quantity',
                 width: 100,
                 align: 'right',
                 render: (value) => formatQuantity(value),
               },
               {
-                title: '单价',
+                title: t('rt.unitPrice'),
                 dataIndex: 'unitPrice',
                 width: 110,
                 align: 'right',
                 render: (value) => formatAmount(value),
               },
               {
-                title: '行金额',
+                title: t('rt.lineAmount'),
                 dataIndex: 'amount',
                 width: 120,
                 align: 'right',
@@ -477,7 +494,7 @@ function ReturnDetailDrawer({ returnId, onClose, onRefresh }: ReturnDetailDrawer
             ]}
           />
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-            退货过账（库存与应收）由 ERP 负责，CRM 只保留申请、审批与 ERP 单号回写。
+            {t('rt.erpNote')}
           </Typography.Text>
         </>
       )}
@@ -487,6 +504,7 @@ function ReturnDetailDrawer({ returnId, onClose, onRefresh }: ReturnDetailDrawer
 
 /** 退换货申请页 */
 export default function ReturnPage() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<ReturnFilterValues>();
   const [rows, setRows] = useState<ReturnRequestView[]>([]);
   const [total, setTotal] = useState(0);
@@ -556,122 +574,122 @@ export default function ReturnPage() {
   };
 
   const columns: TableProps<ReturnRequestView>['columns'] = [
-    { title: '申请单号', dataIndex: 'returnNo', width: 200, fixed: 'left' },
+    { title: t('rt.returnNo'), dataIndex: 'returnNo', width: 200, fixed: 'left' },
     {
-      title: '类型',
+      title: t('rt.type'),
       dataIndex: 'requestType',
       width: 90,
       render: (value?: string | null) => (
-        <Tag>{RETURN_TYPE_LABEL[value ?? ''] ?? value ?? '-'}</Tag>
+        <Tag>{labelOf(RETURN_TYPE_LABEL_KEYS, value, t)}</Tag>
       ),
     },
     {
-      title: '客户编码',
+      title: t('rt.customerCode'),
       dataIndex: 'customerCode',
       width: 130,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '商务订单 ID',
+      title: t('rt.orderId'),
       dataIndex: 'orderId',
       width: 110,
       align: 'right',
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: 'ERP 订单号',
+      title: t('rt.erpOrderNo'),
       dataIndex: 'erpOrderNo',
       width: 170,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '退货金额',
+      title: t('rt.returnAmount'),
       dataIndex: 'totalAmount',
       width: 130,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 110,
       render: (value?: string | null) => (
         <Tag color={RETURN_STATUS_COLOR[value ?? '']}>
-          {RETURN_STATUS_LABEL[value ?? ''] ?? value ?? '-'}
+          {labelOf(RETURN_STATUS_LABEL_KEYS, value, t)}
         </Tag>
       ),
     },
     {
-      title: 'ERP 退货单号',
+      title: t('rt.erpReturnNo'),
       dataIndex: 'erpReturnNo',
       width: 170,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: 'ERP 状态',
+      title: t('rt.erpStatusShort'),
       dataIndex: 'erpStatus',
       width: 120,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '尝试',
+      title: t('rt.tryCount'),
       dataIndex: 'pushAttempts',
       width: 80,
       align: 'right',
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '最近失败原因',
+      title: t('rt.lastError'),
       dataIndex: 'lastError',
       width: 220,
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 200,
       render: (_, row) => (
         <Space size={0}>
           <Button size="small" type="link" onClick={() => setDetailId(row.id)}>
-            详情
+            {t('rt.detail')}
           </Button>
           {row.status === 'DRAFT' && CAN_MANAGE && (
             <Button size="small" type="link" onClick={() => void openEdit(row)}>
-              编辑
+              {t('rt.edit')}
             </Button>
           )}
           {(row.status === 'DRAFT' || row.status === 'REJECTED') && CAN_MANAGE && (
             <Popconfirm
-              title="提交审批"
-              description="提交后进入审批流程，审批通过将自动下发 ERP 退货过账。"
-              onConfirm={() => void runAction(() => submitReturn(row.id), '已提交审批')}
+              title={t('rt.submitTitle')}
+              description={t('rt.submitDesc')}
+              onConfirm={() => void runAction(() => submitReturn(row.id), t('rt.submitted'))}
             >
               <Button size="small" type="link">
-                提交
+                {t('rt.submit')}
               </Button>
             </Popconfirm>
           )}
           {(row.status === 'APPROVED' || row.status === 'FAILED') && CAN_MANAGE && (
             <Popconfirm
-              title="重试下发"
-              description="将重置 outbox 并尽快重试下发 ERP 退货。"
-              onConfirm={() => void runAction(() => retryReturn(row.id), '已重置下发任务')}
+              title={t('rt.retryTitle')}
+              description={t('rt.retryDesc')}
+              onConfirm={() => void runAction(() => retryReturn(row.id), t('rt.retried'))}
             >
               <Button size="small" type="link">
-                重试
+                {t('rt.retry')}
               </Button>
             </Popconfirm>
           )}
           {(row.status === 'DRAFT' || row.status === 'REJECTED') && CAN_MANAGE && (
             <Popconfirm
-              title="取消申请"
-              description="取消后不可恢复。"
-              onConfirm={() => void runAction(() => cancelReturn(row.id), '申请已取消')}
+              title={t('rt.cancelTitle')}
+              description={t('rt.cancelDesc')}
+              onConfirm={() => void runAction(() => cancelReturn(row.id), t('rt.cancelled'))}
             >
               <Button size="small" type="link" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           )}
@@ -682,11 +700,11 @@ export default function ReturnPage() {
 
   return (
     <Card
-      title="退换货申请"
+      title={t('rt.title')}
       extra={
         CAN_MANAGE && (
           <Button type="primary" onClick={openCreate}>
-            新建申请
+            {t('rt.new')}
           </Button>
         )
       }
@@ -698,28 +716,28 @@ export default function ReturnPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="keyword">
-          <Input placeholder="申请单号 / 原因" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('rt.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="orderId">
-          <InputNumber min={1} precision={0} placeholder="商务订单 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('rt.orderId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder="客户 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="status">
           <Select
-            placeholder="申请状态"
+            placeholder={t('rt.statusPlaceholder')}
             allowClear
             style={{ width: 140 }}
-            options={RETURN_STATUS_OPTIONS}
+            options={enumOptions(RETURN_STATUS_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -734,13 +752,12 @@ export default function ReturnPage() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 12 }}>
-        审批由 workflow 负责；退货过账（库存 / 应收 / 凭证）归 ERP，CRM 通过 outbox
-        幂等下发并按申请单号对账。
+        {t('rt.footnote')}
       </Typography.Text>
 
       <ReturnFormModal

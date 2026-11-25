@@ -44,13 +44,15 @@ import {
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
 import {
-  FORECAST_FIELD_LABEL,
-  FORECAST_FIELD_OPTIONS,
-  FORECAST_PERIOD_TYPE_LABEL,
-  FORECAST_PERIOD_TYPE_OPTIONS,
-  FORECAST_SCOPE_TYPE_OPTIONS,
+  FORECAST_FIELD_LABEL_KEYS,
+  FORECAST_PERIOD_TYPE_LABEL_KEYS,
+  FORECAST_SCOPE_TYPE_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 预测 / 目标筛选条件 */
 interface PeriodFilterValues {
@@ -102,7 +104,7 @@ interface TargetUpdateFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /**
@@ -145,9 +147,9 @@ function scopeText(
   deptId?: number | null,
 ): string {
   if (scopeType === 'DEPT') {
-    return `部门 ${deptId ?? '-'}`;
+    return tt('fc.scopeDept', { deptId: deptId ?? '-' });
   }
-  return `负责人 ${ownerId ?? '-'}`;
+  return tt('fc.scopeOwner', { ownerId: ownerId ?? '-' });
 }
 
 /** 预测调整记录抽屉 */
@@ -158,6 +160,7 @@ function ForecastAdjustmentDrawer({
   snapshot: ForecastSnapshotView | null;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [rows, setRows] = useState<ForecastAdjustmentView[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -189,39 +192,39 @@ function ForecastAdjustmentDrawer({
 
   const columns: TableProps<ForecastAdjustmentView>['columns'] = [
     {
-      title: '调整字段',
+      title: t('fc.fieldCode'),
       dataIndex: 'fieldCode',
       width: 120,
-      render: (value?: string | null) => FORECAST_FIELD_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value?: string | null) => labelOf(FORECAST_FIELD_LABEL_KEYS, value, t),
     },
     {
-      title: '调整前',
+      title: t('fc.beforeAmount'),
       dataIndex: 'beforeAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '调整后',
+      title: t('fc.afterAmount'),
       dataIndex: 'afterAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '原因',
+      title: t('fc.reason'),
       dataIndex: 'reason',
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作人',
+      title: t('fc.operator'),
       dataIndex: 'operatorId',
       width: 100,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '调整时间',
+      title: t('fc.adjustedAt'),
       dataIndex: 'adjustedAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
@@ -231,7 +234,11 @@ function ForecastAdjustmentDrawer({
   return (
     <Drawer
       open={Boolean(snapshot)}
-      title={snapshot ? `预测调整记录：${snapshot.period ?? '-'}` : '预测调整记录'}
+      title={
+        snapshot
+          ? t('fc.historyTitle', { period: snapshot.period ?? '-' })
+          : t('fc.historyTitlePlain')
+      }
       width={760}
       onClose={onClose}
     >
@@ -257,6 +264,7 @@ function GenerateModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<GenerateFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -278,7 +286,7 @@ function GenerateModal({
         ownerId: values.ownerId ?? null,
         deptId: values.deptId ?? null,
       });
-      message.success(`预测已生成：${result.period ?? values.period}`);
+      message.success(t('fc.generateSuccess', { period: result.period ?? values.period }));
       onSaved();
     } catch (error) {
       if (error instanceof Error) {
@@ -292,10 +300,10 @@ function GenerateModal({
   return (
     <Modal
       open={open}
-      title="生成销售预测"
+      title={t('fc.generateTitle')}
       confirmLoading={saving}
-      okText="生成"
-      cancelText="取消"
+      okText={t('fc.generate')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -303,28 +311,28 @@ function GenerateModal({
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="period"
-          label="预测周期"
-          rules={[{ required: true, message: '请输入预测周期' }]}
-          extra="月度格式 yyyy-MM（如 2026-11），季度格式 yyyy-Qn（如 2026-Q4）"
+          label={t('fc.forecastPeriod')}
+          rules={[{ required: true, message: t('fc.forecastPeriodRequired') }]}
+          extra={t('fc.periodExtra')}
         >
-          <Input placeholder="yyyy-MM 或 yyyy-Qn" maxLength={10} />
+          <Input placeholder={t('fc.periodPlaceholder')} maxLength={10} />
         </Form.Item>
-        <Form.Item name="periodType" label="周期类型" rules={[{ required: true }]}>
-          <Select options={FORECAST_PERIOD_TYPE_OPTIONS} />
+        <Form.Item name="periodType" label={t('fc.periodType')} rules={[{ required: true }]}>
+          <Select options={enumOptions(FORECAST_PERIOD_TYPE_LABEL_KEYS, t)} />
         </Form.Item>
-        <Form.Item name="scopeType" label="统计范围" rules={[{ required: true }]}>
-          <Select options={FORECAST_SCOPE_TYPE_OPTIONS} />
+        <Form.Item name="scopeType" label={t('fc.scopeType')} rules={[{ required: true }]}>
+          <Select options={enumOptions(FORECAST_SCOPE_TYPE_LABEL_KEYS, t)} />
         </Form.Item>
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="ownerId"
-            label="负责人 ID"
+            label={t('common.employeeId')}
             style={{ flex: 1 }}
-            extra="范围=按负责人时填写"
+            extra={t('fc.ownerIdExtra')}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label="部门 ID" style={{ flex: 1 }} extra="范围=按部门时填写">
+          <Form.Item name="deptId" label={t('common.deptId')} style={{ flex: 1 }} extra={t('fc.deptIdExtra')}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
@@ -343,6 +351,7 @@ function ForecastAdjustModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<ForecastAdjustFormValues>();
   const [saving, setSaving] = useState(false);
   const fieldValue = Form.useWatch('fieldCode', form);
@@ -389,7 +398,7 @@ function ForecastAdjustModal({
         amount: values.amount,
         reason: values.reason,
       });
-      message.success('预测已调整');
+      message.success(t('fc.adjustSuccess'));
       onSaved();
     } catch (error) {
       if (error instanceof Error) {
@@ -403,10 +412,12 @@ function ForecastAdjustModal({
   return (
     <Modal
       open={Boolean(snapshot)}
-      title={snapshot ? `调整预测：${snapshot.period ?? '-'}` : '调整预测'}
+      title={
+        snapshot ? t('fc.adjustTitle', { period: snapshot.period ?? '-' }) : t('fc.adjustTitlePlain')
+      }
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -414,23 +425,26 @@ function ForecastAdjustModal({
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="fieldCode"
-          label="调整字段"
-          rules={[{ required: true, message: '请选择调整字段' }]}
+          label={t('fc.fieldCode')}
+          rules={[{ required: true, message: t('fc.fieldRequired') }]}
         >
-          <Select options={FORECAST_FIELD_OPTIONS} onChange={handleFieldChange} />
+          <Select
+            options={enumOptions(FORECAST_FIELD_LABEL_KEYS, t)}
+            onChange={handleFieldChange}
+          />
         </Form.Item>
         <Form.Item
           name="amount"
-          label="调整后金额"
-          rules={[{ required: true, message: '请输入调整后金额' }]}
-          extra={`当前字段：${FORECAST_FIELD_LABEL[fieldValue ?? ''] ?? '-'}`}
+          label={t('fc.amountAfter')}
+          rules={[{ required: true, message: t('fc.amountAfterRequired') }]}
+          extra={t('fc.currentField', { field: labelOf(FORECAST_FIELD_LABEL_KEYS, fieldValue, t) })}
         >
           <InputNumber min={0} precision={2} style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item
           name="reason"
-          label="调整原因"
-          rules={[{ required: true, message: '请输入调整原因' }]}
+          label={t('fc.adjustReason')}
+          rules={[{ required: true, message: t('fc.adjustReasonRequired') }]}
         >
           <Input.TextArea rows={3} maxLength={500} showCount />
         </Form.Item>
@@ -441,6 +455,7 @@ function ForecastAdjustModal({
 
 /** 销售预测 Tab */
 function ForecastTab() {
+  const { t } = useI18n();
   const [form] = Form.useForm<PeriodFilterValues>();
   const [rows, setRows] = useState<ForecastSnapshotView[]>([]);
   const [total, setTotal] = useState(0);
@@ -487,73 +502,73 @@ function ForecastTab() {
 
   const columns: TableProps<ForecastSnapshotView>['columns'] = [
     {
-      title: '周期',
+      title: t('fc.period'),
       dataIndex: 'period',
       width: 110,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'periodType',
       width: 80,
-      render: (value?: string | null) => FORECAST_PERIOD_TYPE_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value?: string | null) => labelOf(FORECAST_PERIOD_TYPE_LABEL_KEYS, value, t),
     },
     {
-      title: '范围',
+      title: t('fc.scope'),
       dataIndex: 'scopeType',
       width: 140,
       render: (_: unknown, row) => scopeText(row.scopeType, row.ownerId, row.deptId),
     },
     {
-      title: '管道金额',
+      title: t('dict.forecastField.PIPELINE'),
       dataIndex: 'pipelineAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '最佳金额',
+      title: t('dict.forecastField.BEST'),
       dataIndex: 'bestAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '承诺金额',
+      title: t('dict.forecastField.COMMIT'),
       dataIndex: 'commitAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '加权金额',
+      title: t('fc.weightedAmount'),
       dataIndex: 'weightedAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '商机数',
+      title: t('fc.opportunityCount'),
       dataIndex: 'opportunityCount',
       width: 90,
       align: 'right',
       render: (value?: number | null) => value ?? 0,
     },
     {
-      title: '手工调整',
+      title: t('fc.manualAdjusted'),
       dataIndex: 'manualAdjusted',
       width: 100,
       render: (value?: boolean | null) =>
-        value ? <Tag color="orange">已调整</Tag> : <Tag>未调整</Tag>,
+        value ? <Tag color="orange">{t('fc.adjusted')}</Tag> : <Tag>{t('fc.notAdjusted')}</Tag>,
     },
     {
-      title: '更新时间',
+      title: t('common.updateTime'),
       dataIndex: 'updateTime',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 180,
@@ -561,11 +576,11 @@ function ForecastTab() {
         <Space size={0} wrap>
           {hasPermission('sys:crm:forecast:manage') && (
             <Button size="small" type="link" onClick={() => setAdjustTarget(row)}>
-              调整
+              {t('fc.adjust')}
             </Button>
           )}
           <Button size="small" type="link" onClick={() => setHistoryTarget(row)}>
-            调整记录
+            {t('fc.history')}
           </Button>
         </Space>
       ),
@@ -577,7 +592,7 @@ function ForecastTab() {
       <Space style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
         {hasPermission('sys:crm:forecast:manage') && (
           <Button type="primary" onClick={() => setGenerateOpen(true)}>
-            生成预测
+            {t('fc.generateButton')}
           </Button>
         )}
       </Space>
@@ -588,36 +603,36 @@ function ForecastTab() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="period">
-          <Input placeholder="周期 yyyy-MM / yyyy-Qn" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('fc.periodFilterPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="periodType">
           <Select
-            placeholder="周期类型"
+            placeholder={t('fc.periodType')}
             allowClear
             style={{ width: 120 }}
-            options={FORECAST_PERIOD_TYPE_OPTIONS}
+            options={enumOptions(FORECAST_PERIOD_TYPE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="scopeType">
           <Select
-            placeholder="统计范围"
+            placeholder={t('fc.scopeType')}
             allowClear
             style={{ width: 120 }}
-            options={FORECAST_SCOPE_TYPE_OPTIONS}
+            options={enumOptions(FORECAST_SCOPE_TYPE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder="负责人 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="deptId">
-          <InputNumber min={1} precision={0} placeholder="部门 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.deptId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -632,7 +647,7 @@ function ForecastTab() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
@@ -666,6 +681,7 @@ function TargetDetailDrawer({
   target: SalesTargetView | null;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   const [completion, setCompletion] = useState<TargetCompletionView | null>(null);
   const [adjustments, setAdjustments] = useState<SalesTargetAdjustmentView[]>([]);
   const [loading, setLoading] = useState(false);
@@ -703,33 +719,33 @@ function TargetDetailDrawer({
 
   const columns: TableProps<SalesTargetAdjustmentView>['columns'] = [
     {
-      title: '调整前',
+      title: t('fc.beforeAmount'),
       dataIndex: 'beforeAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '调整后',
+      title: t('fc.afterAmount'),
       dataIndex: 'afterAmount',
       width: 140,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '原因',
+      title: t('fc.reason'),
       dataIndex: 'reason',
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '操作人',
+      title: t('fc.operator'),
       dataIndex: 'operatorId',
       width: 100,
       render: (value?: number | null) => value ?? '-',
     },
     {
-      title: '调整时间',
+      title: t('fc.adjustedAt'),
       dataIndex: 'adjustedAt',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
@@ -739,32 +755,36 @@ function TargetDetailDrawer({
   return (
     <Drawer
       open={Boolean(target)}
-      title={target ? `目标完成度：${target.period ?? '-'}` : '目标完成度'}
+      title={
+        target
+          ? t('fc.completionTitle', { period: target.period ?? '-' })
+          : t('fc.completionTitlePlain')
+      }
       width={800}
       onClose={onClose}
     >
       {target && (
         <>
           <Descriptions bordered size="small" column={2} style={{ marginBottom: 16 }}>
-            <Descriptions.Item label="周期">
+            <Descriptions.Item label={t('fc.period')}>
               {completion?.period ?? target.period ?? '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="周期类型">
-              {FORECAST_PERIOD_TYPE_LABEL[target.periodType ?? ''] ?? target.periodType ?? '-'}
+            <Descriptions.Item label={t('fc.periodType')}>
+              {labelOf(FORECAST_PERIOD_TYPE_LABEL_KEYS, target.periodType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label="统计范围" span={2}>
+            <Descriptions.Item label={t('fc.scopeType')} span={2}>
               {scopeText(target.scopeType, target.ownerId, target.deptId)}
             </Descriptions.Item>
-            <Descriptions.Item label="目标金额">
+            <Descriptions.Item label={t('fc.targetAmount')}>
               {formatAmount(completion?.targetAmount ?? target.targetAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label="已达成金额">
+            <Descriptions.Item label={t('fc.achievedAmount')}>
               {formatAmount(completion?.achievedAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label="达成商机数">
+            <Descriptions.Item label={t('fc.achievedCount')}>
               {completion?.achievedCount ?? 0}
             </Descriptions.Item>
-            <Descriptions.Item label="完成率">
+            <Descriptions.Item label={t('fc.completionRate')}>
               {completion?.completionRate === null || completion?.completionRate === undefined
                 ? '-'
                 : `${completion.completionRate}%`}
@@ -772,7 +792,7 @@ function TargetDetailDrawer({
           </Descriptions>
           <Progress percent={percentNumber} status={percentNumber >= 100 ? 'success' : 'active'} />
           <Typography.Text strong style={{ display: 'block', margin: '16px 0 8px' }}>
-            调整记录
+            {t('fc.history')}
           </Typography.Text>
           <Table<SalesTargetAdjustmentView>
             rowKey="id"
@@ -798,6 +818,7 @@ function TargetCreateModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<TargetFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -827,7 +848,7 @@ function TargetCreateModal({
         remark: values.remark,
       };
       await createSalesTarget(payload);
-      message.success('销售目标已创建');
+      message.success(t('fc.targetCreated'));
       onSaved();
     } catch (error) {
       if (error instanceof Error) {
@@ -841,10 +862,10 @@ function TargetCreateModal({
   return (
     <Modal
       open={open}
-      title="新建销售目标"
+      title={t('fc.targetCreateTitle')}
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -852,39 +873,39 @@ function TargetCreateModal({
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="period"
-          label="目标周期"
-          rules={[{ required: true, message: '请输入目标周期' }]}
-          extra="月度格式 yyyy-MM（如 2026-11），季度格式 yyyy-Qn（如 2026-Q4）"
+          label={t('fc.targetPeriod')}
+          rules={[{ required: true, message: t('fc.targetPeriodRequired') }]}
+          extra={t('fc.periodExtra')}
         >
-          <Input placeholder="yyyy-MM 或 yyyy-Qn" maxLength={10} />
+          <Input placeholder={t('fc.periodPlaceholder')} maxLength={10} />
         </Form.Item>
-        <Form.Item name="periodType" label="周期类型" rules={[{ required: true }]}>
-          <Select options={FORECAST_PERIOD_TYPE_OPTIONS} />
+        <Form.Item name="periodType" label={t('fc.periodType')} rules={[{ required: true }]}>
+          <Select options={enumOptions(FORECAST_PERIOD_TYPE_LABEL_KEYS, t)} />
         </Form.Item>
-        <Form.Item name="scopeType" label="统计范围" rules={[{ required: true }]}>
-          <Select options={FORECAST_SCOPE_TYPE_OPTIONS} />
+        <Form.Item name="scopeType" label={t('fc.scopeType')} rules={[{ required: true }]}>
+          <Select options={enumOptions(FORECAST_SCOPE_TYPE_LABEL_KEYS, t)} />
         </Form.Item>
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="ownerId"
-            label="负责人 ID"
+            label={t('common.employeeId')}
             style={{ flex: 1 }}
-            extra="范围=按负责人时填写"
+            extra={t('fc.ownerIdExtra')}
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label="部门 ID" style={{ flex: 1 }} extra="范围=按部门时填写">
+          <Form.Item name="deptId" label={t('common.deptId')} style={{ flex: 1 }} extra={t('fc.deptIdExtra')}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Form.Item
           name="targetAmount"
-          label="目标金额"
-          rules={[{ required: true, message: '请输入目标金额' }]}
+          label={t('fc.targetAmount')}
+          rules={[{ required: true, message: t('fc.targetAmountRequired') }]}
         >
           <InputNumber min={0} precision={2} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={500} showCount />
         </Form.Item>
       </Form>
@@ -902,6 +923,7 @@ function TargetUpdateModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<TargetUpdateFormValues>();
   const [saving, setSaving] = useState(false);
 
@@ -932,7 +954,7 @@ function TargetUpdateModal({
         remark: values.remark,
       };
       await updateSalesTarget(target.id, payload);
-      message.success('销售目标已更新');
+      message.success(t('fc.targetUpdated'));
       onSaved();
     } catch (error) {
       if (error instanceof Error) {
@@ -946,10 +968,14 @@ function TargetUpdateModal({
   return (
     <Modal
       open={Boolean(target)}
-      title={target ? `编辑销售目标：${target.period ?? '-'}` : '编辑销售目标'}
+      title={
+        target
+          ? t('fc.targetEditTitle', { period: target.period ?? '-' })
+          : t('fc.targetEditTitlePlain')
+      }
       confirmLoading={saving}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       onOk={handleOk}
       onCancel={onCancel}
       destroyOnClose
@@ -957,15 +983,15 @@ function TargetUpdateModal({
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item
           name="targetAmount"
-          label="目标金额"
-          rules={[{ required: true, message: '请输入目标金额' }]}
+          label={t('fc.targetAmount')}
+          rules={[{ required: true, message: t('fc.targetAmountRequired') }]}
         >
           <InputNumber min={0} precision={2} style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item name="reason" label="调整原因" extra="金额变更时必填，将写入调整记录">
+        <Form.Item name="reason" label={t('fc.adjustReason')} extra={t('fc.reasonExtra')}>
           <Input.TextArea rows={2} maxLength={200} showCount />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
+        <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={500} showCount />
         </Form.Item>
       </Form>
@@ -975,6 +1001,7 @@ function TargetUpdateModal({
 
 /** 销售目标 Tab */
 function TargetTab() {
+  const { t } = useI18n();
   const [form] = Form.useForm<PeriodFilterValues>();
   const [rows, setRows] = useState<SalesTargetView[]>([]);
   const [total, setTotal] = useState(0);
@@ -1022,7 +1049,7 @@ function TargetTab() {
   const handleDelete = async (row: SalesTargetView) => {
     try {
       await deleteSalesTarget(row.id);
-      message.success('销售目标已删除');
+      message.success(t('fc.targetDeleted'));
       void loadData();
     } catch (error) {
       message.error(errorText(error));
@@ -1031,67 +1058,67 @@ function TargetTab() {
 
   const columns: TableProps<SalesTargetView>['columns'] = [
     {
-      title: '周期',
+      title: t('fc.period'),
       dataIndex: 'period',
       width: 110,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'periodType',
       width: 80,
-      render: (value?: string | null) => FORECAST_PERIOD_TYPE_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value?: string | null) => labelOf(FORECAST_PERIOD_TYPE_LABEL_KEYS, value, t),
     },
     {
-      title: '范围',
+      title: t('fc.scope'),
       dataIndex: 'scopeType',
       width: 160,
       render: (_: unknown, row) => scopeText(row.scopeType, row.ownerId, row.deptId),
     },
     {
-      title: '目标金额',
+      title: t('fc.targetAmount'),
       dataIndex: 'targetAmount',
       width: 160,
       align: 'right',
       render: (value?: number | string | null) => formatAmount(value),
     },
     {
-      title: '备注',
+      title: t('common.remark'),
       dataIndex: 'remark',
       ellipsis: true,
       render: (value?: string | null) => value || '-',
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value?: string | null) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       fixed: 'right',
       width: 230,
       render: (_, row) => (
         <Space size={0} wrap>
           <Button size="small" type="link" onClick={() => setDetailTarget(row)}>
-            完成度
+            {t('fc.completion')}
           </Button>
           {hasPermission('sys:crm:target:manage') && (
             <Button size="small" type="link" onClick={() => setEditTarget(row)}>
-              编辑
+              {t('common.edit')}
             </Button>
           )}
           {hasPermission('sys:crm:target:delete') && (
             <Popconfirm
-              title="删除销售目标"
-              description="删除后不可恢复，确认继续？"
-              okText="删除"
-              cancelText="取消"
+              title={t('fc.deleteTitle')}
+              description={t('fc.deleteDesc')}
+              okText={t('common.delete')}
+              cancelText={t('common.cancel')}
               onConfirm={() => void handleDelete(row)}
             >
               <Button size="small" type="link" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           )}
@@ -1105,7 +1132,7 @@ function TargetTab() {
       <Space style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
         {hasPermission('sys:crm:target:manage') && (
           <Button type="primary" onClick={() => setCreateOpen(true)}>
-            新建目标
+            {t('fc.targetCreateButton')}
           </Button>
         )}
       </Space>
@@ -1116,36 +1143,36 @@ function TargetTab() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="period">
-          <Input placeholder="周期 yyyy-MM / yyyy-Qn" allowClear style={{ width: 200 }} />
+          <Input placeholder={t('fc.periodFilterPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="periodType">
           <Select
-            placeholder="周期类型"
+            placeholder={t('fc.periodType')}
             allowClear
             style={{ width: 120 }}
-            options={FORECAST_PERIOD_TYPE_OPTIONS}
+            options={enumOptions(FORECAST_PERIOD_TYPE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="scopeType">
           <Select
-            placeholder="统计范围"
+            placeholder={t('fc.scopeType')}
             allowClear
             style={{ width: 120 }}
-            options={FORECAST_SCOPE_TYPE_OPTIONS}
+            options={enumOptions(FORECAST_SCOPE_TYPE_LABEL_KEYS, t)}
           />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder="负责人 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="deptId">
-          <InputNumber min={1} precision={0} placeholder="部门 ID" style={{ width: 130 }} />
+          <InputNumber min={1} precision={0} placeholder={t('common.deptId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item>
           <Space>
             <Button type="primary" htmlType="submit">
-              查询
+              {t('common.search')}
             </Button>
-            <Button onClick={handleReset}>重置</Button>
+            <Button onClick={handleReset}>{t('common.reset')}</Button>
           </Space>
         </Form.Item>
       </Form>
@@ -1160,7 +1187,7 @@ function TargetTab() {
           pageSize: page.size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (current, size) => setPage({ current, size }),
         }}
       />
@@ -1188,27 +1215,28 @@ function TargetTab() {
 
 /** 销售预测与目标页 */
 export default function ForecastPage() {
+  const { t } = useI18n();
   const canForecast = hasPermission('sys:crm:forecast:list');
   const canTarget = hasPermission('sys:crm:target:list');
 
   if (!canForecast && !canTarget) {
     return (
-      <Card title="销售预测与目标">
-        <Alert type="warning" showIcon message="当前账号无销售预测或销售目标查看权限" />
+      <Card title={t('fc.title')}>
+        <Alert type="warning" showIcon message={t('fc.noPermission')} />
       </Card>
     );
   }
 
   const items = [];
   if (canForecast) {
-    items.push({ key: 'forecast', label: '销售预测', children: <ForecastTab /> });
+    items.push({ key: 'forecast', label: t('fc.forecastTab'), children: <ForecastTab /> });
   }
   if (canTarget) {
-    items.push({ key: 'target', label: '销售目标', children: <TargetTab /> });
+    items.push({ key: 'target', label: t('fc.targetTab'), children: <TargetTab /> });
   }
 
   return (
-    <Card title="销售预测与目标">
+    <Card title={t('fc.title')}>
       <Tabs defaultActiveKey={items[0].key} items={items} />
     </Card>
   );

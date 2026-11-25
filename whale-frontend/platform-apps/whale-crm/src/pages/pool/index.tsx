@@ -35,11 +35,15 @@ import {
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
 import {
-  CUSTOMER_LEVEL_LABEL,
-  CUSTOMER_LEVEL_OPTIONS,
-  OWNER_LOG_ACTION_LABEL,
+  CUSTOMER_LEVEL_LABEL_KEYS,
+  CUSTOMER_LEVEL_VALUES,
+  OWNER_LOG_ACTION_LABEL_KEYS,
+  enumOptions,
   formatDateTime,
+  labelOf,
 } from '../../utils/dict';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 公海筛选条件 */
 interface PoolFilterValues {
@@ -81,11 +85,12 @@ interface RuleFormValues {
  * @returns 可展示的错误信息
  */
 function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : '操作失败，请稍后重试';
+  return error instanceof Error ? error.message : tt('common.failed');
 }
 
 /** 规则弹窗 */
 function RuleModal({ open, onCancel }: { open: boolean; onCancel: () => void }) {
+  const { t } = useI18n();
   const [form] = Form.useForm<RuleFormValues>();
   const [rule, setRule] = useState<PoolRuleView | null>(null);
   const [loading, setLoading] = useState(false);
@@ -128,7 +133,7 @@ function RuleModal({ open, onCancel }: { open: boolean; onCancel: () => void }) 
         enabled: Boolean(values.enabled),
       });
       setRule(saved);
-      message.success('公海规则已保存');
+      message.success(t('pool.ruleSaved'));
       onCancel();
     } catch (error) {
       if (error instanceof Error) {
@@ -142,10 +147,10 @@ function RuleModal({ open, onCancel }: { open: boolean; onCancel: () => void }) 
   return (
     <Modal
       open={open}
-      title="公海回收规则"
+      title={t('pool.ruleTitle')}
       width={640}
-      okText="保存"
-      cancelText="取消"
+      okText={t('common.save')}
+      cancelText={t('common.cancel')}
       confirmLoading={saving}
       onOk={handleOk}
       onCancel={onCancel}
@@ -154,44 +159,57 @@ function RuleModal({ open, onCancel }: { open: boolean; onCancel: () => void }) 
       <Space direction="vertical" size={4} style={{ display: 'flex', marginBottom: 12 }}>
         {rule && (
           <Typography.Text type="secondary">
-            当前规则：{rule.ruleName ?? '未命名'}；上次执行：{formatDateTime(rule.lastRunAt)}
-            ；上次回收：{rule.recycleCount ?? 0} 个客户
+            {t('pool.ruleSummary', {
+              name: rule.ruleName ?? t('cust.unnamed'),
+              lastRun: formatDateTime(rule.lastRunAt),
+              count: rule.recycleCount ?? 0,
+            })}
           </Typography.Text>
         )}
-        <Typography.Text type="secondary">
-          规则说明：超过设定天数未跟进或未产生商机的客户，将由系统自动回收至公海。
-        </Typography.Text>
+        <Typography.Text type="secondary">{t('pool.ruleNotice')}</Typography.Text>
       </Space>
       <Form form={form} layout="vertical" preserve={false} disabled={loading}>
-        <Form.Item name="ruleName" label="规则名称">
+        <Form.Item name="ruleName" label={t('pool.ruleName')}>
           <Input maxLength={64} />
         </Form.Item>
         <Space size={12} style={{ display: 'flex' }}>
-          <Form.Item name="inactiveDays" label="未跟进天数" style={{ flex: 1 }}>
-            <InputNumber min={0} style={{ width: '100%' }} placeholder="如 30" />
+          <Form.Item name="inactiveDays" label={t('pool.inactiveDays')} style={{ flex: 1 }}>
+            <InputNumber
+              min={0}
+              style={{ width: '100%' }}
+              placeholder={t('pool.inactiveDaysHint')}
+            />
           </Form.Item>
-          <Form.Item name="noOpportunityDays" label="无商机天数" style={{ flex: 1 }}>
-            <InputNumber min={0} style={{ width: '100%' }} placeholder="如 60" />
+          <Form.Item
+            name="noOpportunityDays"
+            label={t('pool.noOpportunityDays')}
+            style={{ flex: 1 }}
+          >
+            <InputNumber
+              min={0}
+              style={{ width: '100%' }}
+              placeholder={t('pool.noOpportunityDaysHint')}
+            />
           </Form.Item>
-          <Form.Item name="dailyClaimLimit" label="每人每日领取上限" style={{ flex: 1 }}>
+          <Form.Item name="dailyClaimLimit" label={t('pool.dailyClaimLimit')} style={{ flex: 1 }}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item
             name="levels"
-            label="适用等级"
+            label={t('pool.levels')}
             style={{ flex: 1 }}
-            extra="多个用英文逗号分隔，如 C,D"
+            extra={t('pool.levelsHint')}
           >
             <Input maxLength={32} />
           </Form.Item>
-          <Form.Item name="deptId" label="适用部门 ID" style={{ flex: 1 }}>
+          <Form.Item name="deptId" label={t('pool.deptId')} style={{ flex: 1 }}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
         <Form.Item name="enabled" valuePropName="checked" style={{ marginBottom: 0 }}>
-          <Checkbox>启用自动回收</Checkbox>
+          <Checkbox>{t('pool.enableRecycle')}</Checkbox>
         </Form.Item>
       </Form>
     </Modal>
@@ -199,6 +217,7 @@ function RuleModal({ open, onCancel }: { open: boolean; onCancel: () => void }) 
 }
 
 export default function PoolList() {
+  const { t } = useI18n();
   const [filterForm] = Form.useForm<PoolFilterValues>();
   const [query, setQuery] = useState<PoolFilterValues>({});
   const [page, setPage] = useState({ current: 1, size: 20 });
@@ -287,7 +306,7 @@ export default function PoolList() {
   const handleClaim = async (row: CustomerView) => {
     try {
       await claimPoolCustomer(row.id);
-      message.success(`已领取客户「${row.name}」`);
+      message.success(t('pool.claimed', { name: row.name }));
       reload();
     } catch (error) {
       message.error(errorText(error));
@@ -297,7 +316,7 @@ export default function PoolList() {
   const handleRecycle = async () => {
     try {
       const result = await recyclePool();
-      message.success(`回收完成，共回收 ${result.recycledCount} 个客户`);
+      message.success(t('pool.recycled', { count: result.recycledCount }));
       reload();
     } catch (error) {
       message.error(errorText(error));
@@ -316,7 +335,7 @@ export default function PoolList() {
         deptId: values.deptId ?? null,
         remark: values.remark,
       });
-      message.success('负责人已分配');
+      message.success(t('pool.assigned'));
       setAssignTarget(null);
       assignForm.resetFields();
       reload();
@@ -334,7 +353,7 @@ export default function PoolList() {
     try {
       const values = await releaseForm.validateFields();
       await releasePoolCustomer(values.customerId, values.remark);
-      message.success('客户已释放到公海');
+      message.success(t('pool.released'));
       setReleaseOpen(false);
       releaseForm.resetFields();
       reload();
@@ -349,49 +368,49 @@ export default function PoolList() {
 
   const columns: TableProps<CustomerView>['columns'] = [
     {
-      title: '客户编码',
+      title: t('cust.code'),
       dataIndex: 'customerCode',
       width: 140,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '客户名称',
+      title: t('cust.name'),
       dataIndex: 'name',
       width: 220,
     },
     {
-      title: '等级',
+      title: t('cust.level'),
       dataIndex: 'level',
       width: 100,
       render: (value: string | null | undefined) =>
-        value ? <Tag color="blue">{CUSTOMER_LEVEL_LABEL[value] ?? value}</Tag> : '-',
+        value ? <Tag color="blue">{labelOf(CUSTOMER_LEVEL_LABEL_KEYS, value, t)}</Tag> : '-',
     },
     {
-      title: '行业',
+      title: t('cust.industry'),
       dataIndex: 'industry',
       width: 140,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '来源',
+      title: t('cust.source'),
       dataIndex: 'source',
       width: 120,
       render: (value: string | null | undefined) => value ?? '-',
     },
     {
-      title: '入公海时间',
+      title: t('pool.poolAt'),
       dataIndex: 'poolAt',
       width: 160,
       render: (value: string | null | undefined) => formatDateTime(value),
     },
     {
-      title: '最近跟进',
+      title: t('cust.lastFollowUp'),
       dataIndex: 'lastFollowUpAt',
       width: 160,
       render: (value: string | null | undefined) => formatDateTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 260,
       fixed: 'right',
@@ -399,14 +418,14 @@ export default function PoolList() {
         <Space size={4} wrap>
           {hasPermission('sys:crm:pool:claim') && (
             <Popconfirm
-              title={`领取客户「${row.name}」？`}
-              description="领取后客户将归属到您名下。"
-              okText="领取"
-              cancelText="取消"
+              title={t('pool.claimTitle', { name: row.name })}
+              description={t('pool.claimDesc')}
+              okText={t('pool.claim')}
+              cancelText={t('common.cancel')}
               onConfirm={() => handleClaim(row)}
             >
               <Button type="link" size="small">
-                认领
+                {t('pool.claimButton')}
               </Button>
             </Popconfirm>
           )}
@@ -419,12 +438,12 @@ export default function PoolList() {
                 assignForm.resetFields();
               }}
             >
-              分配
+              {t('pool.assign')}
             </Button>
           )}
           {hasPermission('sys:crm:pool:view') && (
             <Button type="link" size="small" onClick={() => setLogsTarget(row)}>
-              归属日志
+              {t('pool.ownerLogs')}
             </Button>
           )}
         </Space>
@@ -434,38 +453,37 @@ export default function PoolList() {
 
   const logColumns: TableProps<OwnerLogView>['columns'] = [
     {
-      title: '时间',
+      title: t('pool.time'),
       dataIndex: 'createTime',
       width: 160,
       render: (value: string | null | undefined) => formatDateTime(value),
     },
     {
-      title: '动作',
+      title: t('pool.action'),
       dataIndex: 'action',
       width: 90,
-      render: (value: string | null | undefined) =>
-        OWNER_LOG_ACTION_LABEL[value ?? ''] ?? value ?? '-',
+      render: (value: string | null | undefined) => labelOf(OWNER_LOG_ACTION_LABEL_KEYS, value, t),
     },
     {
-      title: '原负责人',
+      title: t('pool.fromOwner'),
       dataIndex: 'fromOwnerId',
       width: 100,
       render: (value: number | null | undefined) => value ?? '-',
     },
     {
-      title: '新负责人',
+      title: t('pool.toOwner'),
       dataIndex: 'toOwnerId',
       width: 100,
       render: (value: number | null | undefined) => value ?? '-',
     },
     {
-      title: '操作人',
+      title: t('pool.operator'),
       dataIndex: 'operatorId',
       width: 100,
       render: (value: number | null | undefined) => value ?? '-',
     },
     {
-      title: '备注',
+      title: t('common.remark'),
       dataIndex: 'remark',
       render: (value: string | null | undefined) => value ?? '-',
     },
@@ -475,29 +493,29 @@ export default function PoolList() {
     <>
       <Card size="small" style={{ marginBottom: 16 }}>
         <Form form={filterForm} layout="inline" onFinish={handleSearch}>
-          <Form.Item name="keyword" label="关键字">
-            <Input allowClear placeholder="编码 / 名称 / 简称" style={{ width: 200 }} />
+          <Form.Item name="keyword" label={t('cust.keyword')}>
+            <Input allowClear placeholder={t('cust.keywordPlaceholder')} style={{ width: 200 }} />
           </Form.Item>
-          <Form.Item name="level" label="级别">
+          <Form.Item name="level" label={t('cust.levelLabel')}>
             <Select
               allowClear
-              placeholder="全部"
+              placeholder={t('common.all')}
               style={{ width: 130 }}
-              options={CUSTOMER_LEVEL_OPTIONS}
+              options={enumOptions(CUSTOMER_LEVEL_LABEL_KEYS, t, CUSTOMER_LEVEL_VALUES)}
             />
           </Form.Item>
-          <Form.Item name="source" label="来源">
-            <Input allowClear placeholder="来源" style={{ width: 140 }} />
+          <Form.Item name="source" label={t('cust.source')}>
+            <Input allowClear placeholder={t('cust.source')} style={{ width: 140 }} />
           </Form.Item>
-          <Form.Item name="industry" label="行业">
-            <Input allowClear placeholder="行业" style={{ width: 140 }} />
+          <Form.Item name="industry" label={t('cust.industry')}>
+            <Input allowClear placeholder={t('cust.industry')} style={{ width: 140 }} />
           </Form.Item>
           <Form.Item>
             <Space>
               <Button htmlType="submit" type="primary">
-                查询
+                {t('common.search')}
               </Button>
-              <Button onClick={handleReset}>重置</Button>
+              <Button onClick={handleReset}>{t('common.reset')}</Button>
             </Space>
           </Form.Item>
         </Form>
@@ -507,27 +525,29 @@ export default function PoolList() {
         <Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }}>
           <Space>
             <Typography.Title level={5} style={{ margin: 0 }}>
-              公海客户
+              {t('pool.title')}
             </Typography.Title>
-            <Typography.Text type="secondary">共 {total} 个客户</Typography.Text>
+            <Typography.Text type="secondary">
+              {t('cust.totalCustomers', { total })}
+            </Typography.Text>
           </Space>
           <Space>
-            <Button onClick={reload}>刷新</Button>
+            <Button onClick={reload}>{t('common.refresh')}</Button>
             {hasPermission('sys:crm:pool:rule') && (
-              <Button onClick={() => setRuleOpen(true)}>回收规则</Button>
+              <Button onClick={() => setRuleOpen(true)}>{t('pool.ruleButton')}</Button>
             )}
             {hasPermission('sys:crm:pool:release') && (
-              <Button onClick={() => setReleaseOpen(true)}>释放客户</Button>
+              <Button onClick={() => setReleaseOpen(true)}>{t('pool.releaseButton')}</Button>
             )}
             {hasPermission('sys:crm:pool:recycle') && (
               <Popconfirm
-                title="按规则立即回收客户？"
-                description="将按当前公海规则把满足条件的客户回收至公海。"
-                okText="回收"
-                cancelText="取消"
+                title={t('pool.recycleConfirmTitle')}
+                description={t('pool.recycleConfirmDesc')}
+                okText={t('pool.recycle')}
+                cancelText={t('common.cancel')}
                 onConfirm={handleRecycle}
               >
-                <Button danger>立即回收</Button>
+                <Button danger>{t('pool.recycleNow')}</Button>
               </Popconfirm>
             )}
           </Space>
@@ -538,7 +558,7 @@ export default function PoolList() {
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
-            message="当前账号无公海查看权限，以下数据可能无法加载。"
+            message={t('pool.noPermission')}
           />
         )}
 
@@ -553,7 +573,7 @@ export default function PoolList() {
             pageSize: page.size,
             total,
             showSizeChanger: true,
-            showTotal: (totalCount) => `共 ${totalCount} 条`,
+            showTotal: (totalCount) => t('common.total', { count: totalCount }),
             onChange: (current, size) => setPage({ current, size }),
           }}
         />
@@ -561,9 +581,9 @@ export default function PoolList() {
 
       <Modal
         open={Boolean(assignTarget)}
-        title={`分配负责人：${assignTarget?.name ?? ''}`}
-        okText="分配"
-        cancelText="取消"
+        title={t('pool.assignTitle', { name: assignTarget?.name ?? '' })}
+        okText={t('pool.assign')}
+        cancelText={t('common.cancel')}
         confirmLoading={saving}
         onOk={handleAssign}
         onCancel={() => {
@@ -574,15 +594,15 @@ export default function PoolList() {
         <Form form={assignForm} layout="vertical">
           <Form.Item
             name="ownerId"
-            label="负责人用户 ID"
-            rules={[{ required: true, message: '请输入负责人用户 ID' }]}
+            label={t('cust.ownerUserId')}
+            rules={[{ required: true, message: t('pool.requiredOwnerUserId') }]}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label="归属部门 ID">
+          <Form.Item name="deptId" label={t('cust.ownerDeptId')}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="分配备注">
+          <Form.Item name="remark" label={t('pool.assignRemark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -590,9 +610,9 @@ export default function PoolList() {
 
       <Modal
         open={releaseOpen}
-        title="释放客户到公海"
-        okText="释放"
-        cancelText="取消"
+        title={t('pool.releaseTitle')}
+        okText={t('cust.release')}
+        cancelText={t('common.cancel')}
         confirmLoading={saving}
         onOk={handleRelease}
         onCancel={() => {
@@ -603,13 +623,13 @@ export default function PoolList() {
         <Form form={releaseForm} layout="vertical">
           <Form.Item
             name="customerId"
-            label="客户 ID"
-            rules={[{ required: true, message: '请输入要释放的客户 ID' }]}
-            extra="仅可释放当前登录人负责的私有客户"
+            label={t('common.customerId')}
+            rules={[{ required: true, message: t('pool.requiredCustomerId') }]}
+            extra={t('pool.releaseHint')}
           >
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="remark" label="释放原因">
+          <Form.Item name="remark" label={t('pool.releaseReason')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>
@@ -619,7 +639,7 @@ export default function PoolList() {
 
       <Drawer
         open={Boolean(logsTarget)}
-        title={`归属变更日志：${logsTarget?.name ?? ''}`}
+        title={t('pool.ownerLogTitle', { name: logsTarget?.name ?? '' })}
         width={720}
         onClose={() => {
           setLogsTarget(null);
