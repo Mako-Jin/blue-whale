@@ -7,6 +7,7 @@ import com.bluewhale.auth.application.model.importexport.UserImportRow;
 import com.bluewhale.auth.application.port.SpreadsheetReader;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.i18n.ResultMessages;
 import org.springframework.stereotype.Component;
 
 import java.io.InputStream;
@@ -27,19 +28,19 @@ import java.util.Map;
 @Component
 public class EasyExcelSpreadsheetReader implements SpreadsheetReader {
 
-    /** 归一化列名：用户名（必填） */
+    /** 归一化列名（中文兑底）：用户名（必填） */
     static final String COL_USERNAME = "用户名";
-    /** 归一化列名：昵称 */
+    /** 归一化列名（中文兑底）：昵称 */
     static final String COL_NICKNAME = "昵称";
-    /** 归一化列名：手机号 */
+    /** 归一化列名（中文兑底）：手机号 */
     static final String COL_PHONE = "手机号";
-    /** 归一化列名：邮箱 */
+    /** 归一化列名（中文兑底）：邮箱 */
     static final String COL_EMAIL = "邮箱";
-    /** 归一化列名：部门ID */
+    /** 归一化列名（中文兑底）：部门ID */
     static final String COL_DEPT_ID = "部门ID";
-    /** 归一化列名：角色ID */
+    /** 归一化列名（中文兑底）：角色ID */
     static final String COL_ROLE_IDS = "角色ID";
-    /** 归一化列名：状态 */
+    /** 归一化列名（中文兑底）：状态 */
     static final String COL_STATUS = "状态";
 
     @Override
@@ -89,7 +90,9 @@ public class EasyExcelSpreadsheetReader implements SpreadsheetReader {
     /**
      * 解析表头：单元格归一化后映射「归一化列名 → 列下标」
      *
-     * <p>「用户名」列必填，其余列缺失视为空值。</p>
+     * <p>「用户名」列必填，其余列缺失视为空值。表头同时接受中文列名与当前
+     * 请求语言对应的翻译列名——旧中文模板在英文界面下照常导入，
+     * 英文模板（导出端按语言生成）也能导入。</p>
      *
      * @param header 表头行单元格
      * @return 列名映射
@@ -103,7 +106,7 @@ public class EasyExcelSpreadsheetReader implements SpreadsheetReader {
                 continue;
             }
             columnMap.put(entry.getKey(), normalized);
-            if (COL_USERNAME.equals(normalized)) {
+            if (sameColumn(normalized, "meta.spreadsheet.col.username", COL_USERNAME)) {
                 usernameFound = true;
             }
         }
@@ -162,13 +165,13 @@ public class EasyExcelSpreadsheetReader implements SpreadsheetReader {
      * 数据行 → 导入行；七个字段全空时返回 {@code null}（跳过全空行）
      */
     private static UserImportRow toRow(int rowNo, Map<Integer, String> cells, Map<Integer, String> columnMap) {
-        String username = cellOf(cells, columnMap, COL_USERNAME);
-        String nickname = cellOf(cells, columnMap, COL_NICKNAME);
-        String phone = cellOf(cells, columnMap, COL_PHONE);
-        String email = cellOf(cells, columnMap, COL_EMAIL);
-        String deptId = cellOf(cells, columnMap, COL_DEPT_ID);
-        String roleIds = cellOf(cells, columnMap, COL_ROLE_IDS);
-        String status = cellOf(cells, columnMap, COL_STATUS);
+        String username = cellOf(cells, columnMap, "meta.spreadsheet.col.username", COL_USERNAME);
+        String nickname = cellOf(cells, columnMap, "meta.spreadsheet.col.nickname", COL_NICKNAME);
+        String phone = cellOf(cells, columnMap, "meta.spreadsheet.col.phone", COL_PHONE);
+        String email = cellOf(cells, columnMap, "meta.spreadsheet.col.email", COL_EMAIL);
+        String deptId = cellOf(cells, columnMap, "meta.spreadsheet.col.dept-id", COL_DEPT_ID);
+        String roleIds = cellOf(cells, columnMap, "meta.spreadsheet.col.role-ids", COL_ROLE_IDS);
+        String status = cellOf(cells, columnMap, "meta.spreadsheet.col.status", COL_STATUS);
         if (isBlank(username) && isBlank(nickname) && isBlank(phone) && isBlank(email)
                 && isBlank(deptId) && isBlank(roleIds) && isBlank(status)) {
             return null;
@@ -177,15 +180,29 @@ public class EasyExcelSpreadsheetReader implements SpreadsheetReader {
     }
 
     /**
-     * 按归一化列名取单元格值
+     * 按归一化列名取单元格值（同时匹配中文列名与当前语言的翻译列名）
      */
-    private static String cellOf(Map<Integer, String> cells, Map<Integer, String> columnMap, String column) {
+    private static String cellOf(Map<Integer, String> cells, Map<Integer, String> columnMap, String key, String column) {
         for (Map.Entry<Integer, String> entry : columnMap.entrySet()) {
-            if (entry.getValue().equals(column)) {
+            if (sameColumn(entry.getValue(), key, column)) {
                 return cells.get(entry.getKey());
             }
         }
         return null;
+    }
+
+    /**
+     * 归一化后的表头是否命中目标列：中文列名恒可命中，翻译列名按当前
+     * 请求语言解析（词条缺失时回落中文，与写端同一把兑底）。
+     *
+     * @param normalized 归一化后的表头单元格
+     * @param key        词条键
+     * @param zhName     中文列名兑底
+     * @return 命中返回 {@code true}
+     */
+    private static boolean sameColumn(String normalized, String key, String zhName) {
+        return normalized.equals(zhName)
+                || normalized.equals(ResultMessages.text(key, zhName));
     }
 
     /**

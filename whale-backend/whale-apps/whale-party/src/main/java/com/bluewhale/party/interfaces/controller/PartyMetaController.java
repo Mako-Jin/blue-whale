@@ -2,6 +2,7 @@ package com.bluewhale.party.interfaces.controller;
 
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.party.common.PartyPermissions;
 import com.bluewhale.party.config.PartyProperties;
 import lombok.Data;
@@ -38,16 +39,25 @@ public class PartyMetaController {
         PartyMetaView view = new PartyMetaView();
         view.setDemandGatePassed(partyProperties.isDemandGatePassed());
         view.setMessage(partyProperties.isDemandGatePassed()
-                ? "需求门禁已通过：M-P0 底座已启用，党建与工会业务接口随波次开放"
-                : "需求门禁未通过：仅保留规划与权限登记，业务接口未启用");
+                ? ResultMessages.text("meta.gate.party.passed",
+                "需求门禁已通过：M-P0 底座已启用，党建与工会业务接口随波次开放")
+                : ResultMessages.text("meta.gate.blocked",
+                "需求门禁未通过：仅保留规划与权限登记，业务接口未启用"));
         view.setMilestones(List.of(
-                "M-P0 底座", "M-P1 党建台账", "M-P2 党建内容与先审后发",
-                "M-P3 工会", "M-P4 看板与收口"));
+                ResultMessages.text("meta.milestone.mp0", "M-P0 底座"),
+                ResultMessages.text("meta.milestone.mp1", "M-P1 党建台账"),
+                ResultMessages.text("meta.milestone.mp2", "M-P2 党建内容与先审后发"),
+                ResultMessages.text("meta.milestone.mp3", "M-P3 工会"),
+                ResultMessages.text("meta.milestone.mp4", "M-P4 看板与收口")));
         view.setBoundaries(List.of(
-                "员工与组织主数据只读引用 ERP（含 orgCode），本服务不回写人事数据",
-                "附件字节归 whale-file，本服务只保存引用，不转码",
-                "通知投递走 whale-message，慰问与福利审批走 whale-workflow",
-                "不读 bluewhale_oa 任何表；党建内容与 OA 公告各自独立，不互相同步"));
+                ResultMessages.text("meta.boundary.party.1",
+                        "员工与组织主数据只读引用 ERP（含 orgCode），本服务不回写人事数据"),
+                ResultMessages.text("meta.boundary.party.2",
+                        "附件字节归 whale-file，本服务只保存引用，不转码"),
+                ResultMessages.text("meta.boundary.party.3",
+                        "通知投递走 whale-message，慰问与福利审批走 whale-workflow"),
+                ResultMessages.text("meta.boundary.party.4",
+                        "不读 bluewhale_oa 任何表；党建内容与 OA 公告各自独立，不互相同步")));
         return Result.ok(view);
     }
 

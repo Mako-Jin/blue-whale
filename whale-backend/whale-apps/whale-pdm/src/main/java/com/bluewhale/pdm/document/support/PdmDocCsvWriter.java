@@ -1,5 +1,6 @@
 package com.bluewhale.pdm.document.support;
 
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.pdm.document.entity.PdmDocDocument;
 
 import java.nio.charset.StandardCharsets;
@@ -30,9 +31,24 @@ public final class PdmDocCsvWriter {
     /** 时间列格式 */
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    /** CSV 表头（顺序与 {@link #toLine(PdmDocDocument)} 单元格顺序严格一致） */
-    private static final String[] HEADERS = {
-            "文档编号", "标题", "类型", "状态", "所属目录ID", "零件号", "设计师", "最新版本号", "创建时间", "更新时间"};
+    /**
+     * CSV 表头（按当前请求语言解析，中文原文作兑底；顺序与
+     * {@link #toLine(PdmDocDocument)} 单元格顺序严格一致）。不能是静态常量——
+     * 表头随请求语言变化，冻在类加载会让英文用户拿到中文表头。
+     */
+    private static String[] headers() {
+        return new String[] {
+                ResultMessages.text("csv.pdm.doc-no", "文档编号"),
+                ResultMessages.text("csv.pdm.title", "标题"),
+                ResultMessages.text("csv.pdm.doc-type", "类型"),
+                ResultMessages.text("csv.pdm.status", "状态"),
+                ResultMessages.text("csv.pdm.folder-id", "所属目录ID"),
+                ResultMessages.text("csv.pdm.part-no", "零件号"),
+                ResultMessages.text("csv.pdm.owner-name", "设计师"),
+                ResultMessages.text("csv.pdm.latest-version", "最新版本号"),
+                ResultMessages.text("csv.pdm.created-at", "创建时间"),
+                ResultMessages.text("csv.pdm.updated-at", "更新时间")};
+    }
 
     /**
      * 私有构造：工具类禁止实例化
@@ -48,7 +64,7 @@ public final class PdmDocCsvWriter {
      */
     public static byte[] toCsvBytes(List<PdmDocDocument> documents) {
         StringBuilder builder = new StringBuilder(BOM);
-        builder.append(String.join(DELIMITER, HEADERS)).append(LINE_SEPARATOR);
+        builder.append(String.join(DELIMITER, headers())).append(LINE_SEPARATOR);
         for (PdmDocDocument document : documents) {
             builder.append(toLine(document)).append(LINE_SEPARATOR);
         }

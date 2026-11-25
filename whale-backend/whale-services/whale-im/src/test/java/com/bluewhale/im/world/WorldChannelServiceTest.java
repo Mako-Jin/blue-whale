@@ -1,9 +1,12 @@
 package com.bluewhale.im.world;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -34,6 +37,11 @@ class WorldChannelServiceTest {
      */
     private WorldChannelService service() {
         return new WorldChannelService(120D, 3, 200L, now::get);
+    }
+
+    @AfterEach
+    void clearLocale() {
+        LocaleContextHolder.resetLocaleContext();
     }
 
     @Test
@@ -231,5 +239,25 @@ class WorldChannelServiceTest {
         WorldChannelService.UpdateOutcome outcome = service.say("city", 9L, "有人吗");
         assertNotNull(outcome.error(), "未进场景不应成功");
         assertEquals(WorldFrames.CODE_NOT_JOINED, outcome.error().get("code"));
+    }
+
+    @Test
+    @DisplayName("英文态下错误帧文案随语言解析，中文态保持中文兑底")
+    void errorFrameTextShouldFollowLocale() {
+        // 中文（无语言上下文时固定 zh-CN，不随 JVM 默认漂移）
+        WorldChannelService zh = service();
+        assertEquals("尚未进入场景", zh.say("city", 9L, "有人吗").error().get("message"));
+
+        // 英文：帧处理器已在入口绑语言，服务内按 LocaleContextHolder 解析
+        LocaleContextHolder.setLocale(Locale.forLanguageTag("en-US"));
+        WorldChannelService en = service();
+        assertEquals("Not in a scene yet", en.say("city", 9L, "anyone").error().get("message"));
+        assertEquals("Invalid scene key", en.join("Blue Whale!", 1L, "a", "#112233", 0D, 0D, 0D).error().get("message"));
+
+        // 空名进场景：过客昵称随语言渲染（进场景广播帧里带自己的 frame）
+        WorldChannelService.JoinOutcome guest = en.join("city", 123L, "", "#112233", 0D, 0D, 0D);
+        assertTrue(guest.ok());
+        List<?> entered = (List<?>) guest.broadcast().frame().get("peers");
+        assertEquals("Guest123", ((Map<?, ?>) entered.get(0)).get("name"));
     }
 }

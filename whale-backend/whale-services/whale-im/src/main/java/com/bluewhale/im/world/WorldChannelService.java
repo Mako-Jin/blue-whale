@@ -1,5 +1,6 @@
 package com.bluewhale.im.world;
 
+import com.bluewhale.common.i18n.ResultMessages;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -168,17 +169,20 @@ public class WorldChannelService {
     public JoinOutcome join(String sceneKey, long userId, String name, String robe,
                             double x, double z, double yaw) {
         if (!SCENE_KEY.matcher(sceneKey == null ? "" : sceneKey).matches()) {
-            return new JoinOutcome(WorldFrames.error(WorldFrames.CODE_BAD_SCENE, "场景标识非法"), null, null);
+            return new JoinOutcome(WorldFrames.error(WorldFrames.CODE_BAD_SCENE,
+                    ResultMessages.text("ws.frame.scene-invalid", "场景标识非法")), null, null);
         }
         if (!validPosition(x, z)) {
-            return new JoinOutcome(WorldFrames.error(WorldFrames.CODE_BAD_FRAME, "坐标非法"), null, null);
+            return new JoinOutcome(WorldFrames.error(WorldFrames.CODE_BAD_FRAME,
+                    ResultMessages.text("ws.frame.position-invalid", "坐标非法")), null, null);
         }
         long now = clock.getAsLong();
         leaveAll(userId, sceneKey);
 
         SceneState state = scenes.computeIfAbsent(sceneKey, key -> new SceneState());
         if (state.peers.size() >= maxPeers && !state.peers.containsKey(userId)) {
-            return new JoinOutcome(WorldFrames.error(WorldFrames.CODE_SCENE_FULL, "场景人数已满"), null, null);
+            return new JoinOutcome(WorldFrames.error(WorldFrames.CODE_SCENE_FULL,
+                    ResultMessages.text("ws.frame.scene-full", "场景人数已满")), null, null);
         }
 
         String safeName = safeName(name, userId);
@@ -215,10 +219,12 @@ public class WorldChannelService {
         SceneState state = scenes.get(sceneKey);
         WorldPeer peer = state == null ? null : state.peers.get(userId);
         if (peer == null) {
-            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_NOT_JOINED, "尚未进入场景"), null);
+            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_NOT_JOINED,
+                    ResultMessages.text("ws.frame.not-joined", "尚未进入场景")), null);
         }
         if (!validPosition(x, z)) {
-            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_BAD_FRAME, "坐标非法"), null);
+            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_BAD_FRAME,
+                    ResultMessages.text("ws.frame.position-invalid", "坐标非法")), null);
         }
         long now = clock.getAsLong();
         // 入帧限流：过密直接丢弃（位置是幂等的，丢一帧不影响观感）。
@@ -259,18 +265,21 @@ public class WorldChannelService {
         SceneState state = scenes.get(sceneKey);
         WorldPeer peer = state == null ? null : state.peers.get(userId);
         if (peer == null) {
-            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_NOT_JOINED, "尚未进入场景"), null);
+            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_NOT_JOINED,
+                    ResultMessages.text("ws.frame.not-joined", "尚未进入场景")), null);
         }
         String content = text == null ? "" : text.trim().replaceAll("[\\p{Cntrl}&&[^\\n]]", "");
         if (content.isEmpty()) {
-            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_BAD_SAY, "不能说空话"), null);
+            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_BAD_SAY,
+                    ResultMessages.text("ws.frame.say-empty", "不能说空话")), null);
         }
         if (content.length() > MAX_SAY_CHARS) {
             content = content.substring(0, MAX_SAY_CHARS);
         }
         long now = clock.getAsLong();
         if (peer.getLastSayAt() != 0L && now - peer.getLastSayAt() < SAY_INTERVAL_MS) {
-            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_SAY_LIMITED, "说得太快了"), null);
+            return new UpdateOutcome(WorldFrames.error(WorldFrames.CODE_SAY_LIMITED,
+                    ResultMessages.text("ws.frame.say-too-fast", "说得太快了")), null);
         }
         peer.setLastSayAt(now);
 
@@ -454,7 +463,8 @@ public class WorldChannelService {
     private String safeName(String name, long userId) {
         String trimmed = name == null ? "" : name.trim();
         if (trimmed.isEmpty()) {
-            return "过客" + Math.abs(userId % 1000L);
+            return ResultMessages.text("ws.frame.guest-name", "过客{0}",
+                    String.valueOf(Math.abs(userId % 1000L)));
         }
         return trimmed.length() > 24 ? trimmed.substring(0, 24) : trimmed;
     }

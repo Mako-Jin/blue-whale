@@ -4,12 +4,15 @@ import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.bluewhale.auth.application.model.importexport.UserExportRow;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,6 +25,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EasyExcelSpreadsheetWriterTest {
 
     private final EasyExcelSpreadsheetWriter writer = new EasyExcelSpreadsheetWriter();
+
+    @AfterEach
+    void clearLocale() {
+        LocaleContextHolder.resetLocaleContext();
+    }
 
     /**
      * 读取 xlsx 全部数据行（含表头行，headRowNumber(0)）
@@ -89,5 +97,16 @@ class EasyExcelSpreadsheetWriterTest {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         long written = writer.writeUsers(output, (pageIndex, size) -> List.of());
         assertThat(written).isZero();
+    }
+
+    @Test
+    void 英文态_表头与示例行随语言切换() {
+        LocaleContextHolder.setLocale(Locale.forLanguageTag("en-US"));
+        byte[] bytes = writer.writeTemplate();
+        List<List<String>> rows = readAllRows(bytes);
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0)).containsExactly("Username*", "Nickname", "Phone", "Email",
+                "Department ID", "Role IDs (comma-separated)", "Status (1=enabled / 0=disabled)");
+        assertThat(rows.get(1).get(1)).isEqualTo("Zhang San");
     }
 }

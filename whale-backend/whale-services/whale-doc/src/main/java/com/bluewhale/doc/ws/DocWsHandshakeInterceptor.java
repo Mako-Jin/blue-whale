@@ -1,6 +1,8 @@
 package com.bluewhale.doc.ws;
 
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.i18n.WsUiLocale;
+import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.doc.application.service.DocCollabService;
 import com.bluewhale.doc.config.DocProperties;
 import com.bluewhale.doc.domain.exception.DocErrorCode;
@@ -49,6 +51,10 @@ public class DocWsHandshakeInterceptor implements HandshakeInterceptor {
             DocWsTicket value = collabService.consumeTicket(ticket);
             attributes.put(DocCollabAttributes.TICKET, value);
             attributes.put(DocCollabAttributes.CLIENT_ID, resolveClientId(request));
+            // 帧处理线程无 HTTP 语言上下文，握手时把界面语言暂存进会话属性
+            WsUiLocale.stash(attributes,
+                    request.getHeaders().getFirst(WebHeaders.LANG),
+                    request.getHeaders().getFirst(WebHeaders.ACCEPT_LANGUAGE));
             return true;
         } catch (BizException ex) {
             log.warn("协作 WS 握手拒绝: {}", ex.getMessage());

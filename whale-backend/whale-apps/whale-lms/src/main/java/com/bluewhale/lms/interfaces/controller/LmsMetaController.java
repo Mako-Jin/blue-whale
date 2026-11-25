@@ -2,6 +2,7 @@ package com.bluewhale.lms.interfaces.controller;
 
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.lms.config.LmsProperties;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -37,15 +38,25 @@ public class LmsMetaController {
         LmsMetaView view = new LmsMetaView();
         view.setDemandGatePassed(lmsProperties.isDemandGatePassed());
         view.setMessage(lmsProperties.isDemandGatePassed()
-                ? "需求门禁已通过：M0 底座与 M1 课程与学习接口已启用"
-                : "需求门禁未通过：仅保留规划与权限登记，业务接口未启用");
+                ? ResultMessages.text("meta.gate.lms.passed",
+                "需求门禁已通过：M0 底座与 M1 课程与学习接口已启用")
+                : ResultMessages.text("meta.gate.blocked",
+                "需求门禁未通过：仅保留规划与权限登记，业务接口未启用"));
         view.setMilestones(List.of(
-                "M0 底座", "M1 课程与学习", "M2 培训计划", "M3 题库与考试",
-                "M4 证书与学分", "M5 集成收口", "M6 看板与试点"));
+                ResultMessages.text("meta.milestone.m0", "M0 底座"),
+                ResultMessages.text("meta.milestone.m1.lms", "M1 课程与学习"),
+                ResultMessages.text("meta.milestone.m2.lms", "M2 培训计划"),
+                ResultMessages.text("meta.milestone.m3.lms", "M3 题库与考试"),
+                ResultMessages.text("meta.milestone.m4.lms", "M4 证书与学分"),
+                ResultMessages.text("meta.milestone.m5.lms", "M5 集成收口"),
+                ResultMessages.text("meta.milestone.m6.lms", "M6 看板与试点")));
         view.setBoundaries(List.of(
-                "课件字节归 whale-file，LMS 只保存引用，不点播不转码",
-                "通知投递走 whale-message，员工主数据只读引用 ERP",
-                "党政工会归 whale-oa 承载，不在本服务建表"));
+                ResultMessages.text("meta.boundary.lms.1",
+                        "课件字节归 whale-file，LMS 只保存引用，不点播不转码"),
+                ResultMessages.text("meta.boundary.lms.2",
+                        "通知投递走 whale-message，员工主数据只读引用 ERP"),
+                ResultMessages.text("meta.boundary.lms.3",
+                        "党政工会归 whale-oa 承载，不在本服务建表")));
         return Result.ok(view);
     }
 

@@ -1,5 +1,7 @@
 package com.bluewhale.im.ws;
 
+import com.bluewhale.common.i18n.WsUiLocale;
+import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.im.service.WsTicketService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -48,6 +50,10 @@ public class ImWsHandshakeInterceptor implements HandshakeInterceptor {
             return false;
         }
         attributes.put(ImWebSocketHandler.ATTR_USER_ID, userId);
+        // 帧处理线程无 HTTP 语言上下文，握手时把界面语言暂存进会话属性
+        WsUiLocale.stash(attributes,
+                request.getHeaders().getFirst(WebHeaders.LANG),
+                request.getHeaders().getFirst(WebHeaders.ACCEPT_LANGUAGE));
         return true;
     }
 

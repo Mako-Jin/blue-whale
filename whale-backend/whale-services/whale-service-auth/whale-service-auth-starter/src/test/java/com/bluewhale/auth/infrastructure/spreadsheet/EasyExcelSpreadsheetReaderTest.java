@@ -3,13 +3,16 @@ package com.bluewhale.auth.infrastructure.spreadsheet;
 import com.alibaba.excel.EasyExcel;
 import com.bluewhale.auth.application.model.importexport.UserImportRow;
 import com.bluewhale.common.core.exception.BizException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,6 +27,11 @@ import static org.assertj.core.api.Assertions.tuple;
 class EasyExcelSpreadsheetReaderTest {
 
     private final EasyExcelSpreadsheetReader reader = new EasyExcelSpreadsheetReader();
+
+    @AfterEach
+    void clearLocale() {
+        LocaleContextHolder.resetLocaleContext();
+    }
 
     /**
      * 构造测试 xlsx：首行表头 + 数据行
@@ -120,5 +128,26 @@ class EasyExcelSpreadsheetReaderTest {
         assertThatThrownBy(() -> reader.readUsers(new ByteArrayInputStream(
                 "not-an-excel-file".getBytes(java.nio.charset.StandardCharsets.UTF_8)), 10))
                 .isInstanceOf(BizException.class);
+    }
+
+    @Test
+    void 英文态_英文模板与旧中文模板均可导入() {
+        LocaleContextHolder.setLocale(Locale.forLanguageTag("en-US"));
+        // 英文模板（导出端按英文生成的表头）
+        byte[] en = toXlsx(
+                List.of(List.of("Username*"), List.of("Phone"), List.of("Status (1=enabled / 0=disabled)")),
+                List.of(Arrays.asList("zhangsan", "13800138000", "1")));
+        List<UserImportRow> rows = reader.readUsers(new ByteArrayInputStream(en), 10_000);
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).username()).isEqualTo("zhangsan");
+        assertThat(rows.get(0).status()).isEqualTo("1");
+
+        // 旧中文模板：切到英文后仍可导入（中文列名恒可命中）
+        byte[] zh = toXlsx(
+                List.of(List.of("用户名*"), List.of("手机号")),
+                List.of(Arrays.asList("lisi", "13800138001")));
+        List<UserImportRow> zhRows = reader.readUsers(new ByteArrayInputStream(zh), 10_000);
+        assertThat(zhRows).hasSize(1);
+        assertThat(zhRows.get(0).username()).isEqualTo("lisi");
     }
 }

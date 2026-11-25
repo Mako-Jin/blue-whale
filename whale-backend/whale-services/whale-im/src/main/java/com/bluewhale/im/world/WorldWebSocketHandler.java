@@ -1,6 +1,8 @@
 package com.bluewhale.im.world;
 
 import com.bluewhale.im.ws.ImWebSocketHandler;
+import com.bluewhale.common.i18n.ResultMessages;
+import com.bluewhale.common.i18n.WsUiLocale;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
@@ -11,6 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * 世界频道 WebSocket 处理器（{@code /im/world}）。
@@ -78,33 +81,42 @@ public class WorldWebSocketHandler extends TextWebSocketHandler {
      */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-        Long userId = userId(session);
-        if (userId == null) {
-            return;
-        }
-        String payload = message.getPayload();
-        if (payload != null && payload.length() > MAX_PAYLOAD_BYTES) {
-            registry.send(userId, WorldFrames.error(WorldFrames.CODE_RATE_LIMITED, "帧过大"));
-            closeQuietly(session, CloseStatus.TOO_BIG_TO_PROCESS);
-            return;
-        }
-        JsonNode node = parse(payload);
-        if (node == null) {
-            registry.send(userId, WorldFrames.error(WorldFrames.CODE_BAD_FRAME, "帧解析失败"));
-            return;
-        }
-        String type = text(node, "type");
-        if (type == null) {
-            registry.send(userId, WorldFrames.error(WorldFrames.CODE_BAD_FRAME, "缺少 type"));
-            return;
-        }
-        String sceneKey = text(node, "sceneKey");
-        switch (type) {
-            case WorldFrames.TYPE_JOIN -> handleJoin(userId, node, sceneKey);
-            case WorldFrames.TYPE_FRAME -> handleFrame(userId, node, sceneKey);
-            case WorldFrames.TYPE_SAY -> handleSay(userId, node, sceneKey);
-            case "ping" -> handlePing(userId, sceneKey);
-            default -> registry.send(userId, WorldFrames.error(WorldFrames.CODE_BAD_FRAME, "不支持的帧类型: " + type));
+        Locale previous = WsUiLocale.bind(session.getAttributes());
+        try {
+            Long userId = userId(session);
+            if (userId == null) {
+                return;
+            }
+            String payload = message.getPayload();
+            if (payload != null && payload.length() > MAX_PAYLOAD_BYTES) {
+                registry.send(userId, WorldFrames.error(WorldFrames.CODE_RATE_LIMITED,
+                        ResultMessages.text("ws.frame.too-large", "帧过大")));
+                closeQuietly(session, CloseStatus.TOO_BIG_TO_PROCESS);
+                return;
+            }
+            JsonNode node = parse(payload);
+            if (node == null) {
+                registry.send(userId, WorldFrames.error(WorldFrames.CODE_BAD_FRAME,
+                        ResultMessages.text("ws.frame.parse-failed", "帧解析失败")));
+                return;
+            }
+            String type = text(node, "type");
+            if (type == null) {
+                registry.send(userId, WorldFrames.error(WorldFrames.CODE_BAD_FRAME,
+                        ResultMessages.text("ws.frame.type-missing", "缺少 type")));
+                return;
+            }
+            String sceneKey = text(node, "sceneKey");
+            switch (type) {
+                case WorldFrames.TYPE_JOIN -> handleJoin(userId, node, sceneKey);
+                case WorldFrames.TYPE_FRAME -> handleFrame(userId, node, sceneKey);
+                case WorldFrames.TYPE_SAY -> handleSay(userId, node, sceneKey);
+                case "ping" -> handlePing(userId, sceneKey);
+                default -> registry.send(userId, WorldFrames.error(WorldFrames.CODE_BAD_FRAME,
+                        ResultMessages.text("ws.frame.unsupported.detail", "不支持的帧类型: {0}", type)));
+            }
+        } finally {
+            WsUiLocale.restore(previous);
         }
     }
 

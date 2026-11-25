@@ -1,5 +1,7 @@
 package com.bluewhale.im.ws;
 
+import com.bluewhale.common.i18n.ResultMessages;
+import com.bluewhale.common.i18n.WsUiLocale;
 import com.bluewhale.im.service.PresenceService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -12,6 +14,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * WebIM WebSocket 帧处理器。
@@ -86,18 +89,24 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
      */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
-        Long userId = userId(session);
-        if (userId == null) {
-            return;
+        Locale previous = WsUiLocale.bind(session.getAttributes());
+        try {
+            Long userId = userId(session);
+            if (userId == null) {
+                return;
+            }
+            presenceService.touch(userId);
+            String type = parseType(message.getPayload());
+            if (WsFrames.TYPE_PING.equals(type)) {
+                registry.send(userId, WsFrames.pong());
+                return;
+            }
+            log.warn("忽略未知 WS 帧: userId={}, type={}", userId, type);
+            registry.send(userId, WsFrames.error(
+                    ResultMessages.text("ws.frame.unsupported", "不支持的帧类型")));
+        } finally {
+            WsUiLocale.restore(previous);
         }
-        presenceService.touch(userId);
-        String type = parseType(message.getPayload());
-        if (WsFrames.TYPE_PING.equals(type)) {
-            registry.send(userId, WsFrames.pong());
-            return;
-        }
-        log.warn("忽略未知 WS 帧: userId={}, type={}", userId, type);
-        registry.send(userId, WsFrames.error("不支持的帧类型"));
     }
 
     /**

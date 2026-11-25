@@ -1,6 +1,8 @@
 package com.bluewhale.doc.ws;
 
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.i18n.ResultMessages;
+import com.bluewhale.common.i18n.WsUiLocale;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.doc.application.service.DocCollabService;
 import com.bluewhale.doc.config.DocProperties;
@@ -24,6 +26,7 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -70,6 +73,20 @@ public class DocCollabWebSocketHandler extends TextWebSocketHandler {
      */
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
+        Locale previous = WsUiLocale.bind(session.getAttributes());
+        try {
+            establishConnection(session);
+        } finally {
+            WsUiLocale.restore(previous);
+        }
+    }
+
+    /**
+     * 连接建立后的实际初始化（语言上下文由入口绑定）。
+     *
+     * @param session WebSocket 会话
+     */
+    private void establishConnection(WebSocketSession session) {
         DocWsTicket ticket = (DocWsTicket) session.getAttributes().get(DocCollabAttributes.TICKET);
         if (ticket == null) {
             closeQuietly(session, CloseStatus.NOT_ACCEPTABLE);
@@ -86,7 +103,8 @@ public class DocCollabWebSocketHandler extends TextWebSocketHandler {
             closeQuietly(session, CloseStatus.POLICY_VIOLATION);
         } catch (RuntimeException ex) {
             log.warn("协作连接初始化失败: pageId={}, reason={}", ticket.pageId(), ex.getMessage());
-            sendError(collabSession, DocErrorCode.COLLAB_UNAVAILABLE, "实时协作暂不可用");
+            sendError(collabSession, DocErrorCode.COLLAB_UNAVAILABLE,
+                    ResultMessages.text("ws.collab.unavailable", "实时协作暂不可用"));
             closeQuietly(session, CloseStatus.SERVER_ERROR);
         } finally {
             TenantContext.clear();
@@ -101,6 +119,21 @@ public class DocCollabWebSocketHandler extends TextWebSocketHandler {
      */
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+        Locale previous = WsUiLocale.bind(session.getAttributes());
+        try {
+            dispatchFrame(session, message);
+        } finally {
+            WsUiLocale.restore(previous);
+        }
+    }
+
+    /**
+     * 帧分发（语言上下文由入口绑定）。
+     *
+     * @param session WebSocket 会话
+     * @param message 文本帧
+     */
+    private void dispatchFrame(WebSocketSession session, TextMessage message) {
         DocCollabSession collabSession = currentSession(session);
         if (collabSession == null) {
             closeQuietly(session, CloseStatus.POLICY_VIOLATION);
@@ -113,7 +146,8 @@ public class DocCollabWebSocketHandler extends TextWebSocketHandler {
             sendError(collabSession, ex.getCode(), ex.getMessage());
         } catch (RuntimeException ex) {
             log.warn("协作帧处理失败: pageId={}, reason={}", collabSession.pageId(), ex.getMessage());
-            sendError(collabSession, SYSTEM_ERROR, "协作帧处理失败");
+            sendError(collabSession, SYSTEM_ERROR,
+                    ResultMessages.text("ws.collab.frame-failed", "协作帧处理失败"));
         } finally {
             TenantContext.clear();
         }
