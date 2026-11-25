@@ -32,27 +32,30 @@ import {
   type OaTripTransport,
 } from '../../api/trip';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 状态文案与颜色 */
-const STATUS_META: Record<OaTripStatus, { text: string; color: string }> = {
-  PENDING: { text: '待审批', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  CANCELLED: { text: '已撤销', color: 'default' },
+const STATUS_META: Record<OaTripStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.status.PENDING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  CANCELLED: { labelKey: 'dict.status.CANCELLED', color: 'default' },
 };
 
 /** 交通方式文案 */
-const TRANSPORT_META: Record<OaTripTransport, string> = {
-  TRAIN: '火车',
-  PLANE: '飞机',
-  CAR: '用车',
-  OTHER: '其他',
+const TRANSPORT_META: Record<OaTripTransport, MessageKey> = {
+  TRAIN: 'hr.trip.transport.TRAIN',
+  PLANE: 'hr.trip.transport.PLANE',
+  CAR: 'hr.trip.transport.CAR',
+  OTHER: 'hr.trip.transport.OTHER',
 };
 
 /** 报告状态文案 */
-const REPORT_META: Record<OaTripReportStatus, { text: string; color: string }> = {
-  PENDING: { text: '待提交', color: 'warning' },
-  SUBMITTED: { text: '已提交', color: 'success' },
+const REPORT_META: Record<OaTripReportStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'hr.trip.reportStatus.PENDING', color: 'warning' },
+  SUBMITTED: { labelKey: 'hr.trip.reportStatus.SUBMITTED', color: 'success' },
 };
 
 /** 行程表单行 */
@@ -80,6 +83,7 @@ interface TripFormValues {
 
 export default function TripPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<OaTrip[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -122,7 +126,7 @@ export default function TripPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '出差申请查询失败');
+      message.error(error instanceof Error ? error.message : tt('hr.trip.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -208,15 +212,15 @@ export default function TripPage() {
     try {
       if (editing) {
         await updateTrip(editing.id, payload);
-        message.success('出差申请已更新');
+        message.success(t('hr.trip.updated'));
       } else {
         await createTrip(payload);
-        message.success('出差申请已提交');
+        message.success(t('hr.trip.submitted'));
       }
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '出差申请保存失败');
+      message.error(error instanceof Error ? error.message : tt('hr.trip.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -225,20 +229,20 @@ export default function TripPage() {
   const handleCancel = async (record: OaTrip) => {
     try {
       await updateTripStatus(record.id, 'CANCELLED');
-      message.success('出差申请已撤销');
+      message.success(t('hr.trip.cancelled'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '撤销失败');
+      message.error(error instanceof Error ? error.message : tt('hr.trip.cancelFailed'));
     }
   };
 
   const handleDelete = async (record: OaTrip) => {
     try {
       await deleteTrip(record.id);
-      message.success('出差申请已删除');
+      message.success(t('hr.trip.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : tt('hr.trip.deleteFailed'));
     }
   };
 
@@ -256,62 +260,62 @@ export default function TripPage() {
     setReportSaving(true);
     try {
       await submitTripReport(reporting.id, values.content.trim());
-      message.success('出差报告已提交');
+      message.success(t('hr.trip.reportSubmitted'));
       setReportOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '出差报告提交失败');
+      message.error(error instanceof Error ? error.message : tt('hr.trip.reportFailed'));
     } finally {
       setReportSaving(false);
     }
   };
 
   const columns: TableProps<OaTrip>['columns'] = [
-    { title: '申请单号', dataIndex: 'code', key: 'code', width: 170 },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 110 },
-    { title: '目的地', dataIndex: 'destination', key: 'destination', width: 130, ellipsis: true },
+    { title: t('common.applyCode'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
+    { title: t('hr.trip.col.destination'), dataIndex: 'destination', key: 'destination', width: 130, ellipsis: true },
     {
-      title: '出差日期',
+      title: t('hr.trip.col.dates'),
       key: 'period',
       width: 200,
       render: (_value, record) => `${record.startDate} ~ ${record.endDate}`,
     },
-    { title: '天数', dataIndex: 'days', key: 'days', width: 70 },
+    { title: t('hr.trip.col.days'), dataIndex: 'days', key: 'days', width: 70 },
     {
-      title: '交通',
+      title: t('hr.trip.col.transport'),
       dataIndex: 'transportType',
       key: 'transportType',
       width: 80,
-      render: (value: OaTripTransport) => TRANSPORT_META[value] ?? value,
+      render: (value: OaTripTransport) => TRANSPORT_META[value] ? t(TRANSPORT_META[value]) : value,
     },
     {
-      title: '预算/预支(元)',
+      title: t('hr.trip.col.amount'),
       key: 'amount',
       width: 140,
       render: (_value, record) => `${record.budgetAmount ?? 0} / ${record.advanceAmount ?? 0}`,
     },
     {
-      title: '报告',
+      title: t('hr.trip.col.report'),
       dataIndex: 'reportStatus',
       key: 'reportStatus',
       width: 90,
       render: (value: OaTripReportStatus) => {
-        const meta = REPORT_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = REPORT_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: OaTripStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 200,
       render: (_value, record) => {
@@ -319,10 +323,10 @@ export default function TripPage() {
         if (record.status === 'PENDING' && canEdit) {
           actions.push(
             <Button key="edit" type="link" size="small" onClick={() => void openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>,
             <Button key="cancel" type="link" size="small" onClick={() => void handleCancel(record)}>
-              撤销
+              {t('hr.trip.cancel')}
             </Button>,
           );
         }
@@ -330,11 +334,11 @@ export default function TripPage() {
           actions.push(
             <Popconfirm
               key="delete"
-              title="确认删除该出差申请？"
+              title={t('hr.trip.confirmDelete')}
               onConfirm={() => void handleDelete(record)}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>,
           );
@@ -342,7 +346,7 @@ export default function TripPage() {
         if (record.status === 'APPROVED' && record.reportStatus === 'PENDING' && canReport) {
           actions.push(
             <Button key="report" type="link" size="small" onClick={() => openReport(record)}>
-              提交报告
+              {t('hr.trip.submitReport')}
             </Button>,
           );
         }
@@ -356,7 +360,7 @@ export default function TripPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="申请单号"
+          placeholder={t('common.applyCode')}
           style={{ width: 170 }}
           value={code}
           onChange={(event) => {
@@ -366,7 +370,7 @@ export default function TripPage() {
         />
         <Input
           allowClear
-          placeholder="申请人账号"
+          placeholder={t('hr.trip.applicantAccount')}
           style={{ width: 150 }}
           value={applicant}
           onChange={(event) => {
@@ -376,7 +380,7 @@ export default function TripPage() {
         />
         <Input
           allowClear
-          placeholder="目的地"
+          placeholder={t('hr.trip.col.destination')}
           style={{ width: 150 }}
           value={destination}
           onChange={(event) => {
@@ -386,11 +390,11 @@ export default function TripPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -407,10 +411,10 @@ export default function TripPage() {
         />
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新增出差
+            {t('hr.trip.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaTrip>
         rowKey="id"
@@ -431,7 +435,7 @@ export default function TripPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑出差申请' : '新增出差申请'}
+        title={editing ? t('hr.trip.modal.edit') : t('hr.trip.modal.create')}
         width={760}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -442,52 +446,52 @@ export default function TripPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="code"
-              label="申请单号"
-              rules={[{ required: true, message: '请输入申请单号' }]}
+              label={t('common.applyCode')}
+              rules={[{ required: true, message: t('hr.trip.pleaseInputCode') }]}
               style={{ flex: 1 }}
             >
-              <Input maxLength={64} placeholder="租户内唯一" />
+              <Input maxLength={64} placeholder={t('hr.trip.codePlaceholder')} />
             </Form.Item>
             <Form.Item
               name="applicant"
-              label="申请人账号"
-              rules={[{ required: true, message: '请输入申请人账号' }]}
+              label={t('hr.trip.applicantAccount')}
+              rules={[{ required: true, message: t('hr.trip.pleaseInputApplicant') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="applicantId" label="申请人用户ID" style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="选填" />
+            <Form.Item name="applicantId" label={t('hr.trip.field.applicantId')} style={{ flex: 1 }}>
+              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.optional')} />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="destination"
-              label="出差目的地"
-              rules={[{ required: true, message: '请输入出差目的地' }]}
+              label={t('hr.trip.destination')}
+              rules={[{ required: true, message: t('hr.trip.pleaseInputDestination') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={128} />
             </Form.Item>
             <Form.Item
               name="dateRange"
-              label="出差日期"
-              rules={[{ required: true, message: '请选择出差起止日期' }]}
+              label={t('hr.trip.col.dates')}
+              rules={[{ required: true, message: t('hr.trip.pleaseSelectDates') }]}
               style={{ flex: 1 }}
             >
               <DatePicker.RangePicker style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="transportType" label="交通方式" style={{ flex: 1 }}>
+            <Form.Item name="transportType" label={t('hr.trip.transportType')} style={{ flex: 1 }}>
               <Select
                 options={Object.entries(TRANSPORT_META).map(([value, label]) => ({ label, value }))}
               />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="budgetAmount" label="预算金额(元)" style={{ flex: 1 }}>
+            <Form.Item name="budgetAmount" label={t('hr.trip.budgetAmount')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={0} precision={2} />
             </Form.Item>
-            <Form.Item name="advanceAmount" label="预支金额(元)" style={{ flex: 1 }}>
+            <Form.Item name="advanceAmount" label={t('hr.trip.advanceAmount')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={0} precision={2} />
             </Form.Item>
           </Space>
@@ -495,30 +499,30 @@ export default function TripPage() {
             {(fields, { add, remove }) => (
               <Space direction="vertical" size="small" style={{ width: '100%' }}>
                 <Space>
-                  <span>出差行程</span>
+                  <span>{t('hr.trip.itinerary')}</span>
                   <Button size="small" onClick={() => add({ transport: 'TRAIN' })}>
-                    添加行程
+                    {t('hr.trip.addItinerary')}
                   </Button>
                 </Space>
                 {fields.map((field) => (
                   <Space key={field.key} size="small" align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'tripDate']}
-                      rules={[{ required: true, message: '选择日期' }]}
+                      rules={[{ required: true, message: t('hr.trip.selectItineraryDate') }]}
                     >
-                      <DatePicker placeholder="行程日期" />
+                      <DatePicker placeholder={t('hr.trip.itineraryDate')} />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'fromPlace']}
-                      rules={[{ required: true, message: '出发地' }]}
+                      rules={[{ required: true, message: t('hr.trip.fromPlace') }]}
                     >
-                      <Input style={{ width: 130 }} placeholder="出发地" maxLength={128} />
+                      <Input style={{ width: 130 }} placeholder={t('hr.trip.fromPlace')} maxLength={128} />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'toPlace']}
-                      rules={[{ required: true, message: '到达地' }]}
+                      rules={[{ required: true, message: t('hr.trip.toPlace') }]}
                     >
-                      <Input style={{ width: 130 }} placeholder="到达地" maxLength={128} />
+                      <Input style={{ width: 130 }} placeholder={t('hr.trip.toPlace')} maxLength={128} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'transport']}>
                       <Select
@@ -530,24 +534,24 @@ export default function TripPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'remark']}>
-                      <Input style={{ width: 150 }} placeholder="备注" maxLength={255} />
+                      <Input style={{ width: 150 }} placeholder={t('common.remark')} maxLength={255} />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                      移除
+                      {t('hr.trip.removeRow')}
                     </Button>
                   </Space>
                 ))}
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注" style={{ marginTop: 12 }}>
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')} style={{ marginTop: 12 }}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('hr.optional')} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={reportOpen}
-        title="提交出差报告"
+        title={t('hr.trip.reportModalTitle')}
         onOk={() => void handleReport()}
         confirmLoading={reportSaving}
         onCancel={() => setReportOpen(false)}
@@ -556,14 +560,14 @@ export default function TripPage() {
         <Form form={reportForm} layout="vertical">
           <Form.Item
             name="content"
-            label="报告内容"
-            rules={[{ required: true, message: '请输入出差报告内容' }]}
+            label={t('hr.trip.reportContent')}
+            rules={[{ required: true, message: t('hr.trip.pleaseInputReport') }]}
           >
             <Input.TextArea
               rows={6}
               maxLength={2048}
               showCount
-              placeholder="出差成果、问题与后续计划"
+              placeholder={t('hr.trip.reportPlaceholder')}
             />
           </Form.Item>
         </Form>

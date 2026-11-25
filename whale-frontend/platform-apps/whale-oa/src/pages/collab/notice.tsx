@@ -36,19 +36,22 @@ import {
   type OaUserCandidate,
 } from '../../api/collab';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 公告状态文案 */
-const NOTICE_STATUS_META: Record<OaNoticeStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  PUBLISHED: { text: '已发布', color: 'success' },
-  WITHDRAWN: { text: '已撤回', color: 'warning' },
+const NOTICE_STATUS_META: Record<OaNoticeStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'collab.notice.status.DRAFT', color: 'default' },
+  PUBLISHED: { labelKey: 'collab.notice.status.PUBLISHED', color: 'success' },
+  WITHDRAWN: { labelKey: 'collab.notice.status.WITHDRAWN', color: 'warning' },
 };
 
 /** 公告范围文案 */
-const SCOPE_META: Record<OaNoticeScopeType, { text: string; color: string }> = {
-  ALL: { text: '全员', color: 'blue' },
-  DEPT: { text: '部门', color: 'purple' },
-  USER: { text: '指定用户', color: 'cyan' },
+const SCOPE_META: Record<OaNoticeScopeType, { labelKey: MessageKey; color: string }> = {
+  ALL: { labelKey: 'collab.notice.scopeType.ALL', color: 'blue' },
+  DEPT: { labelKey: 'collab.notice.scopeType.DEPT', color: 'purple' },
+  USER: { labelKey: 'collab.notice.scopeType.USER', color: 'cyan' },
 };
 
 /** 公告表单值 */
@@ -73,6 +76,7 @@ function candidateName(item: OaUserCandidate): string {
 
 export default function CollabNoticePage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [tab, setTab] = useState<'all' | 'mine'>('all');
   const [notices, setNotices] = useState<OaNotice[]>([]);
@@ -108,7 +112,7 @@ export default function CollabNoticePage() {
       setNotices(result.records);
       setTotal(result.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '公告查询失败');
+      message.error(error instanceof Error ? error.message : tt('collab.notice.queryFailed'));
       setNotices([]);
       setTotal(0);
     }
@@ -133,7 +137,7 @@ export default function CollabNoticePage() {
         await listNoticeRecipients({ keyword: value?.trim() || undefined, limit: 100 }),
       );
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '通讯录候选查询失败');
+      message.error(error instanceof Error ? error.message : t('collab.notice.candidateQueryFailed'));
     }
   };
 
@@ -146,7 +150,7 @@ export default function CollabNoticePage() {
         const data = await getNotice(record.id);
         recipientIds = data.recipients.map((item) => item.userId);
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '公告详情加载失败');
+        message.error(error instanceof Error ? error.message : t('collab.notice.detailLoadFailed'));
         return;
       }
     }
@@ -172,7 +176,7 @@ export default function CollabNoticePage() {
       };
     });
     if (values.scopeType === 'USER' && recipients.length === 0) {
-      message.error('指定用户公告需选择接收人');
+      message.error(t('collab.notice.recipientsRequired'));
       return;
     }
     const payload: OaNoticeInput = {
@@ -187,15 +191,15 @@ export default function CollabNoticePage() {
     try {
       if (editingNotice) {
         await updateNotice(editingNotice.id, payload);
-        message.success('公告已更新');
+        message.success(t('collab.notice.updated'));
       } else {
         await createNotice(payload);
-        message.success('公告草稿已创建');
+        message.success(t('collab.notice.draftCreated'));
       }
       setModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '公告保存失败');
+      message.error(error instanceof Error ? error.message : t('collab.notice.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -204,23 +208,23 @@ export default function CollabNoticePage() {
   const publish = async (record: OaNotice) => {
     try {
       await publishNotice(record.id);
-      message.success('公告已发布');
+      message.success(t('collab.notice.published'));
       await refresh();
       if (detailOpen && detail?.id === record.id) {
         await openDetail(record.id, canStats);
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '公告发布失败');
+      message.error(error instanceof Error ? error.message : t('collab.notice.publishFailed'));
     }
   };
 
   const withdraw = async (record: OaNotice) => {
     try {
       await withdrawNotice(record.id);
-      message.success('公告已撤回');
+      message.success(t('collab.notice.withdrawn'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '公告撤回失败');
+      message.error(error instanceof Error ? error.message : t('collab.notice.withdrawFailed'));
     }
   };
 
@@ -230,7 +234,7 @@ export default function CollabNoticePage() {
       const data = withStats ? await getNoticeStats(id) : await getNotice(id);
       setDetail(data);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '公告详情加载失败');
+      message.error(error instanceof Error ? error.message : t('collab.notice.detailLoadFailed'));
     }
   };
 
@@ -240,59 +244,60 @@ export default function CollabNoticePage() {
     }
     try {
       await markNoticeRead(detail.id);
-      message.success('已标记为已读');
+      message.success(t('collab.notice.markedRead'));
       await openDetail(detail.id, canStats);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '标记已读失败');
+      message.error(error instanceof Error ? error.message : t('collab.notice.markReadFailed'));
     }
   };
 
   const columns: TableProps<OaNotice>['columns'] = [
-    { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '范围',
+      title: t('collab.notice.scope'),
       dataIndex: 'scopeType',
       key: 'scopeType',
       width: 100,
       render: (value: OaNoticeScopeType) => {
-        const meta = SCOPE_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = SCOPE_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '范围值',
+      title: t('collab.notice.scopeValue'),
       dataIndex: 'scopeValue',
       key: 'scopeValue',
       width: 110,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaNoticeStatus) => {
-        const meta = NOTICE_STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta =
+          NOTICE_STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '发布人',
+      title: t('collab.notice.publisher'),
       dataIndex: 'publisher',
       key: 'publisher',
       width: 110,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '发布时间',
+      title: t('collab.notice.publishTime'),
       dataIndex: 'publishTime',
       key: 'publishTime',
       width: 160,
       render: (value?: string) => timeText(value),
     },
     {
-      title: '接收/已读',
+      title: t('collab.notice.readStat'),
       key: 'readStat',
       width: 110,
       render: (_value, record) =>
@@ -301,42 +306,42 @@ export default function CollabNoticePage() {
           : `${record.readCount ?? 0}/${record.recipientCount}`,
     },
     {
-      title: '阅读状态',
+      title: t('collab.notice.readStatus'),
       dataIndex: 'myReadFlag',
       key: 'myReadFlag',
       width: 100,
       render: (value?: number) =>
         tab === 'mine' ? (
-          <Tag color={value === 1 ? 'success' : 'processing'}>{value === 1 ? '已读' : '未读'}</Tag>
+          <Tag color={value === 1 ? 'success' : 'processing'}>{value === 1 ? t('collab.read') : t('collab.unread')}</Tag>
         ) : (
           '-'
         ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 230,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openDetail(record.id, canStats)}>
-            详情
+            {t('common.detail')}
           </Button>
           {canManage && record.status === 'DRAFT' ? (
             <Button type="link" size="small" onClick={() => void openNotice(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canManage && record.status === 'DRAFT' ? (
-            <Popconfirm title="确认发布该公告？" onConfirm={() => void publish(record)}>
+            <Popconfirm title={t('collab.notice.confirmPublish')} onConfirm={() => void publish(record)}>
               <Button type="link" size="small">
-                发布
+                {t('collab.publish')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status === 'PUBLISHED' ? (
-            <Popconfirm title="确认撤回该公告？" onConfirm={() => void withdraw(record)}>
+            <Popconfirm title={t('collab.notice.confirmWithdraw')} onConfirm={() => void withdraw(record)}>
               <Button type="link" size="small" danger>
-                撤回
+                {t('collab.notice.withdraw')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -346,24 +351,24 @@ export default function CollabNoticePage() {
   ];
 
   const recipientColumns: TableProps<OaNoticeRecipient>['columns'] = [
-    { title: '用户ID', dataIndex: 'userId', key: 'userId', width: 100 },
+    { title: t('collab.field.userId'), dataIndex: 'userId', key: 'userId', width: 100 },
     {
-      title: '姓名',
+      title: t('collab.field.userName'),
       dataIndex: 'userName',
       key: 'userName',
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '阅读状态',
+      title: t('collab.notice.readStatus'),
       dataIndex: 'readFlag',
       key: 'readFlag',
       width: 100,
       render: (value?: number) => (
-        <Tag color={value === 1 ? 'success' : 'default'}>{value === 1 ? '已读' : '未读'}</Tag>
+        <Tag color={value === 1 ? 'success' : 'default'}>{value === 1 ? t('collab.read') : t('collab.unread')}</Tag>
       ),
     },
     {
-      title: '阅读时间',
+      title: t('collab.notice.readTime'),
       dataIndex: 'readTime',
       key: 'readTime',
       width: 160,
@@ -380,15 +385,15 @@ export default function CollabNoticePage() {
           setPage(1);
         }}
         items={[
-          { key: 'all', label: '公告列表' },
-          { key: 'mine', label: '我的公告' },
+          { key: 'all', label: t('collab.notice.list') },
+          { key: 'mine', label: t('collab.notice.mine') },
         ]}
       />
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Space wrap>
           <Input
             allowClear
-            placeholder="公告标题"
+            placeholder={t('collab.notice.titleLabel')}
             style={{ width: 200 }}
             value={keyword}
             onChange={(event) => {
@@ -398,11 +403,11 @@ export default function CollabNoticePage() {
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.status')}
             style={{ width: 130 }}
             value={status || undefined}
             options={Object.entries(NOTICE_STATUS_META).map(([value, meta]) => ({
-              label: meta.text,
+              label: t(meta.labelKey),
               value,
             }))}
             onChange={(value) => {
@@ -412,11 +417,11 @@ export default function CollabNoticePage() {
           />
           <Select
             allowClear
-            placeholder="范围"
+            placeholder={t('collab.notice.scope')}
             style={{ width: 130 }}
             value={scopeType || undefined}
             options={Object.entries(SCOPE_META).map(([value, meta]) => ({
-              label: meta.text,
+              label: t(meta.labelKey),
               value,
             }))}
             onChange={(value) => {
@@ -426,10 +431,10 @@ export default function CollabNoticePage() {
           />
           {canManage ? (
             <Button type="primary" onClick={() => void openNotice(null)}>
-              新建公告
+              {t('collab.notice.create')}
             </Button>
           ) : null}
-          <Button onClick={() => void refresh()}>刷新</Button>
+          <Button onClick={() => void refresh()}>{t('common.refresh')}</Button>
         </Space>
         <Table<OaNotice>
           rowKey="id"
@@ -447,7 +452,7 @@ export default function CollabNoticePage() {
       </Space>
       <Modal
         open={modal}
-        title={editingNotice ? '编辑公告' : '新建公告'}
+        title={editingNotice ? t('collab.notice.editTitle') : t('collab.notice.create')}
         width={720}
         onOk={() => void saveNotice()}
         confirmLoading={saving}
@@ -457,23 +462,23 @@ export default function CollabNoticePage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="title"
-            label="公告标题"
-            rules={[{ required: true, message: '请输入公告标题' }]}
+            label={t('collab.notice.titleLabel')}
+            rules={[{ required: true, message: t('collab.notice.titleRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
           <Form.Item
             name="content"
-            label="公告正文"
-            rules={[{ required: true, message: '请输入公告正文' }]}
+            label={t('collab.notice.contentLabel')}
+            rules={[{ required: true, message: t('collab.notice.contentRequired') }]}
           >
             <Input.TextArea rows={6} maxLength={5000} showCount />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="scopeType" label="发布范围" style={{ flex: 1 }}>
+            <Form.Item name="scopeType" label={t('collab.notice.publishScope')} style={{ flex: 1 }}>
               <Select
                 options={Object.entries(SCOPE_META).map(([value, meta]) => ({
-                  label: meta.text,
+                  label: t(meta.labelKey),
                   value,
                 }))}
               />
@@ -483,11 +488,11 @@ export default function CollabNoticePage() {
                 getFieldValue('scopeType') === 'ALL' ? null : (
                   <Form.Item
                     name="scopeValue"
-                    label="范围值（部门ID/范围说明）"
+                    label={t('collab.notice.scopeValueLabel')}
                     style={{ flex: 1 }}
                     rules={
                       getFieldValue('scopeType') === 'DEPT'
-                        ? [{ required: true, message: '请输入部门ID' }]
+                        ? [{ required: true, message: t('collab.validation.deptIdRequired') }]
                         : []
                     }
                   >
@@ -497,13 +502,13 @@ export default function CollabNoticePage() {
               }
             </Form.Item>
           </Space>
-          <Form.Item name="recipients" label="接收人（全员公告可留空自动解析）">
+          <Form.Item name="recipients" label={t('collab.notice.recipients')}>
             <Select
               mode="multiple"
               allowClear
               showSearch
               filterOption={false}
-              placeholder="搜索并选择接收人"
+              placeholder={t('collab.notice.searchRecipients')}
               onSearch={(value) => void searchCandidates(value)}
               options={candidates.map((item) => ({
                 label: `${candidateName(item)}（ID:${item.userId}）`,
@@ -511,7 +516,7 @@ export default function CollabNoticePage() {
               }))}
             />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>
@@ -519,32 +524,32 @@ export default function CollabNoticePage() {
       <Drawer
         open={detailOpen}
         width={720}
-        title={detail?.title ?? '公告详情'}
+        title={detail?.title ?? t('collab.notice.detailTitle')}
         onClose={() => setDetailOpen(false)}
       >
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} bordered size="small">
-              <Descriptions.Item label="范围">
+              <Descriptions.Item label={t('collab.notice.scope')}>
                 <Tag color={SCOPE_META[detail.scopeType]?.color ?? 'default'}>
-                  {SCOPE_META[detail.scopeType]?.text ?? detail.scopeType}
+                  {SCOPE_META[detail.scopeType] ? t(SCOPE_META[detail.scopeType].labelKey) : detail.scopeType}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="状态">
+              <Descriptions.Item label={t('common.status')}>
                 <Tag color={NOTICE_STATUS_META[detail.status]?.color ?? 'default'}>
-                  {NOTICE_STATUS_META[detail.status]?.text ?? detail.status}
+                  {NOTICE_STATUS_META[detail.status] ? t(NOTICE_STATUS_META[detail.status].labelKey) : detail.status}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="发布人">{detail.publisher ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="发布时间">{timeText(detail.publishTime)}</Descriptions.Item>
-              <Descriptions.Item label="接收/已读" span={2}>
+              <Descriptions.Item label={t('collab.notice.publisher')}>{detail.publisher ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('collab.notice.publishTime')}>{timeText(detail.publishTime)}</Descriptions.Item>
+              <Descriptions.Item label={t('collab.notice.readStat')} span={2}>
                 {detail.readCount ?? 0} / {detail.recipientCount ?? 0}
               </Descriptions.Item>
             </Descriptions>
             <Input.TextArea value={detail.content} rows={8} readOnly />
             {tab === 'mine' && detail.status === 'PUBLISHED' && detail.myReadFlag !== 1 ? (
               <Button type="primary" onClick={() => void markRead()}>
-                标记为已读
+                {t('collab.notice.markRead')}
               </Button>
             ) : null}
             <Table<OaNoticeRecipient>

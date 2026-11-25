@@ -10,14 +10,9 @@ import {
   type OaLeaveStatus,
 } from '../api/oa';
 import { hasPermission } from '../utils/permission';
-
-/** 状态文案 */
-const STATUS_LABEL: Record<OaLeaveStatus, string> = {
-  PENDING: '待审批',
-  APPROVED: '已通过',
-  REJECTED: '已驳回',
-  CANCELLED: '已撤销',
-};
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import { enumOptions, labelOf, FLOW_STATUS_LABEL_KEYS, LEAVE_TYPE_LABEL_KEYS } from '../utils/dict';
 
 /** 状态颜色 */
 const STATUS_COLOR: Record<OaLeaveStatus, string> = {
@@ -25,13 +20,6 @@ const STATUS_COLOR: Record<OaLeaveStatus, string> = {
   APPROVED: 'success',
   REJECTED: 'error',
   CANCELLED: 'default',
-};
-
-/** 请假类型文案 */
-const TYPE_LABEL: Record<string, string> = {
-  ANNUAL: '年假',
-  SICK: '病假',
-  PERSONAL: '事假',
 };
 
 interface ListProps {
@@ -52,6 +40,7 @@ interface ListQuery {
 
 export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<OaLeave[]>([]);
   const [total, setTotal] = useState(0);
   const [query, setQuery] = useState<ListQuery>({ current: 1, size: 10, code: '', status: '' });
@@ -64,13 +53,13 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '请假查询失败');
+      message.error(error instanceof Error ? error.message : t('leave.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
       setLoading(false);
     }
-  }, [query, message]);
+  }, [query, message, t]);
 
   useEffect(() => {
     void load();
@@ -80,10 +69,13 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
   const changeStatus = async (record: OaLeave, status: OaLeaveStatus) => {
     try {
       await updateLeaveStatus(record.id, status);
-      message.success(`已${STATUS_LABEL[status]}`);
+      // 非组件上下文用 tt()：现读语言，也不必把 t 塞进依赖数组
+      message.success(
+        tt('leave.statusChanged', { status: labelOf(FLOW_STATUS_LABEL_KEYS, status, tt) }),
+      );
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '状态变更失败');
+      message.error(error instanceof Error ? error.message : tt('leave.statusChangeFailed'));
     }
   };
 
@@ -91,49 +83,52 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
   const remove = async (record: OaLeave) => {
     try {
       await deleteLeave(record.id);
-      message.success('已删除');
+      message.success(tt('common.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : tt('leave.deleteFailed'));
     }
   };
 
   const columns: TableProps<OaLeave>['columns'] = [
-    { title: '申请单号', dataIndex: 'code', key: 'code' },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 120 },
+    { title: t('leave.col.code'), dataIndex: 'code', key: 'code' },
+    { title: t('leave.col.applicant'), dataIndex: 'applicant', key: 'applicant', width: 120 },
     {
-      title: '类型',
+      title: t('leave.col.type'),
       dataIndex: 'leaveType',
       key: 'leaveType',
-      width: 90,
-      render: (value: string) => <Tag>{TYPE_LABEL[value] ?? value}</Tag>,
+      width: 110,
+      render: (value: string) => <Tag>{labelOf(LEAVE_TYPE_LABEL_KEYS, value, t)}</Tag>,
     },
     {
-      title: '请假区间',
+      title: t('leave.col.range'),
       key: 'range',
       width: 200,
       render: (_value, record) => `${record.startDate} ~ ${record.endDate}`,
     },
     {
-      title: '时段',
+      title: t('leave.col.period'),
       key: 'period',
       width: 240,
+      // AM / PM 是国际通行缩写，不进词条
       render: (_value, record) =>
-        `${record.startDate} ${record.startPeriod ?? 'AM'} ~ ${record.endDate} ${record.endPeriod ?? 'PM'}`,
+        `${record.startDate} ${record.startPeriod ?? 'AM'} ~ ${record.endDate} ${
+          record.endPeriod ?? 'PM'
+        }`,
     },
-    { title: '天数', dataIndex: 'days', key: 'days', width: 80 },
-    { title: '事由', dataIndex: 'reason', key: 'reason', ellipsis: true },
+    { title: t('leave.col.days'), dataIndex: 'days', key: 'days', width: 80 },
+    { title: t('leave.col.reason'), dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
-      title: '状态',
+      title: t('leave.col.status'),
       dataIndex: 'status',
       key: 'status',
-      width: 100,
+      width: 110,
       render: (value: OaLeaveStatus) => (
-        <Tag color={STATUS_COLOR[value]}>{STATUS_LABEL[value] ?? value}</Tag>
+        <Tag color={STATUS_COLOR[value]}>{labelOf(FLOW_STATUS_LABEL_KEYS, value, t)}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('leave.col.actions'),
       key: 'action',
       width: 220,
       render: (_value, record) => {
@@ -142,39 +137,39 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
           <Space size={4}>
             {hasPermission('sys:oa:leave:edit') ? (
               <Button type="link" size="small" disabled={!pending} onClick={() => onEdit(record)}>
-                编辑
+                {t('common.edit')}
               </Button>
             ) : null}
             {hasPermission('sys:oa:leave:edit') ? (
               <Popconfirm
-                title="确认通过该申请？"
+                title={t('leave.confirmApprove')}
                 disabled={!pending}
                 onConfirm={() => void changeStatus(record, 'APPROVED')}
               >
                 <Button type="link" size="small" disabled={!pending}>
-                  通过
+                  {t('leave.approve')}
                 </Button>
               </Popconfirm>
             ) : null}
             {hasPermission('sys:oa:leave:edit') ? (
               <Popconfirm
-                title="确认驳回该申请？"
+                title={t('leave.confirmReject')}
                 disabled={!pending}
                 onConfirm={() => void changeStatus(record, 'REJECTED')}
               >
                 <Button type="link" size="small" danger disabled={!pending}>
-                  驳回
+                  {t('leave.reject')}
                 </Button>
               </Popconfirm>
             ) : null}
             {hasPermission('sys:oa:leave:delete') ? (
               <Popconfirm
-                title="确认删除该申请？"
+                title={t('leave.confirmDelete')}
                 disabled={!pending}
                 onConfirm={() => void remove(record)}
               >
                 <Button type="link" size="small" danger disabled={!pending}>
-                  删除
+                  {t('common.delete')}
                 </Button>
               </Popconfirm>
             ) : null}
@@ -189,26 +184,26 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="搜索申请单号"
+          placeholder={t('leave.searchPlaceholder')}
           style={{ width: 220 }}
           onSearch={(value) => setQuery((prev) => ({ ...prev, current: 1, code: value.trim() }))}
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('leave.statusPlaceholder')}
           style={{ width: 140 }}
           value={query.status || undefined}
-          options={Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))}
+          options={enumOptions(FLOW_STATUS_LABEL_KEYS, t)}
           onChange={(value) =>
             setQuery((prev) => ({ ...prev, current: 1, status: (value as OaLeaveStatus) ?? '' }))
           }
         />
         {hasPermission('sys:oa:leave:add') ? (
           <Button type="primary" onClick={onCreate}>
-            新增申请
+            {t('leave.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaLeave>
         rowKey="id"

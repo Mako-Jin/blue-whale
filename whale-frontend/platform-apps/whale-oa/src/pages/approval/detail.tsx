@@ -31,43 +31,30 @@ import {
   transferTask,
   urgeInstance,
 } from '../../api/approval';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
+import { APPROVAL_STATUS_LABEL_KEYS, INSTANCE_STATUS_LABEL_KEYS, labelOf } from '../../utils/dict';
 
 /** 动作类型 */
 type ActionKind = 'approve' | 'reject' | 'transfer' | 'add-sign' | 'rollback' | 'urge';
 
 /** 动作弹窗标题 */
-const ACTION_TITLES: Record<ActionKind, string> = {
-  approve: '同意审批',
-  reject: '驳回审批',
-  transfer: '转办任务',
-  'add-sign': '加签',
-  rollback: '退回任务',
-  urge: '催办',
-};
-
-/** 实例状态文案 */
-const INSTANCE_STATUS: Record<number, string> = {
-  0: '运行中',
-  1: '已通过',
-  2: '已驳回',
-  3: '已撤销',
+const ACTION_TITLES: Record<ActionKind, MessageKey> = {
+  approve: 'approval.action.approve',
+  reject: 'approval.action.reject',
+  transfer: 'approval.action.transfer',
+  'add-sign': 'approval.action.addSign',
+  rollback: 'approval.action.rollback',
+  urge: 'approval.action.urge',
 };
 
 /** 任务状态文案 */
-const TASK_STATUS: Record<number, { text: string; color: string }> = {
-  0: { text: '待办', color: 'processing' },
-  1: { text: '同意', color: 'success' },
-  2: { text: '驳回', color: 'error' },
-  3: { text: '取消', color: 'default' },
-};
-
-/** 本地审批状态文案 */
-const LOCAL_STATUS: Record<string, string> = {
-  RUNNING: '运行中',
-  APPROVED: '已通过',
-  REJECTED: '已驳回',
-  CANCELLED: '已撤销',
-  BROKEN: '异常',
+const TASK_STATUS: Record<number, { textKey: MessageKey; color: string }> = {
+  0: { textKey: 'approval.taskStatus.todo', color: 'processing' },
+  1: { textKey: 'approval.taskStatus.approved', color: 'success' },
+  2: { textKey: 'approval.taskStatus.rejected', color: 'error' },
+  3: { textKey: 'approval.taskStatus.cancelled', color: 'default' },
 };
 
 /** 时间展示 */
@@ -77,8 +64,10 @@ function formatTime(value?: string): string {
 
 /** 状态标签 */
 function StatusTag({ status, statusName }: { status?: number; statusName?: string }) {
+  const { t } = useI18n();
   const text =
-    statusName ?? (status === undefined ? '-' : (INSTANCE_STATUS[status] ?? String(status)));
+    statusName ??
+    (status === undefined ? '-' : labelOf(INSTANCE_STATUS_LABEL_KEYS, status, t));
   const color =
     status === 1 ? 'success' : status === 2 ? 'error' : status === 3 ? 'default' : 'processing';
   return <Tag color={color}>{text}</Tag>;
@@ -99,6 +88,7 @@ export default function ApprovalDetailDrawer({
   onClose,
   onChanged,
 }: ApprovalDetailDrawerProps) {
+  const { t } = useI18n();
   const [detail, setDetail] = useState<ApprovalDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +113,7 @@ export default function ApprovalDetailDrawer({
         : await getDetail(workflowInstanceId);
       setDetail(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载审批详情失败');
+      setError(err instanceof Error ? err.message : tt('approval.detailLoadFailed'));
     } finally {
       setLoading(false);
     }
@@ -157,7 +147,7 @@ export default function ApprovalDetailDrawer({
         await urgeInstance(instanceId, targetUser || undefined, comment || undefined);
       } else if (action.kind === 'transfer') {
         if (!targetUser.trim()) {
-          message.warning('请输入转办目标账号');
+          message.warning(tt('approval.transferTargetRequired'));
           return;
         }
         await transferTask(instanceId, action.task!.id, targetUser.trim());
@@ -167,13 +157,13 @@ export default function ApprovalDetailDrawer({
           .map((item) => item.trim())
           .filter(Boolean);
         if (list.length === 0) {
-          message.warning('请输入加签账号，多个账号用逗号分隔');
+          message.warning(tt('approval.addSignAccountsRequired'));
           return;
         }
         await addSign(instanceId, action.task!.id, list);
       } else if (action.kind === 'rollback') {
         if (!targetNodeKey.trim()) {
-          message.warning('请输入退回节点键');
+          message.warning(tt('approval.rollbackNodeRequired'));
           return;
         }
         await rollbackTask(instanceId, action.task!.id, targetNodeKey.trim());
@@ -182,12 +172,18 @@ export default function ApprovalDetailDrawer({
       } else {
         await rejectTask(instanceId, action.task!.id, comment || undefined);
       }
-      message.success(`${ACTION_TITLES[action.kind]}成功`);
+      message.success(
+        tt('approval.action.success', { action: tt(ACTION_TITLES[action.kind]) }),
+      );
       setAction(null);
       await load();
       onChanged?.();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : `${ACTION_TITLES[action.kind]}失败`);
+      message.error(
+        err instanceof Error
+          ? err.message
+          : tt('approval.action.failed', { action: tt(ACTION_TITLES[action.kind]) }),
+      );
     } finally {
       setSubmitting(false);
     }
@@ -199,17 +195,17 @@ export default function ApprovalDetailDrawer({
       return;
     }
     Modal.confirm({
-      title: '撤销审批',
-      content: '撤销后流程将终止，确定继续吗？',
+      title: tt('approval.cancelTitle'),
+      content: tt('approval.cancelConfirm'),
       okButtonProps: { danger: true },
       onOk: async () => {
         try {
           await cancelInstance(detail.instance.workflowInstanceId);
-          message.success('审批已撤销');
+          message.success(tt('approval.cancelSuccess'));
           await load();
           onChanged?.();
         } catch (err) {
-          message.error(err instanceof Error ? err.message : '撤销失败');
+          message.error(err instanceof Error ? err.message : tt('approval.cancelFailed'));
         }
       },
     });
@@ -220,7 +216,7 @@ export default function ApprovalDetailDrawer({
 
   return (
     <Drawer
-      title={detail?.instance.title ?? '审批详情'}
+      title={detail?.instance.title ?? t('approval.detailTitle')}
       width={760}
       open={open}
       onClose={onClose}
@@ -233,32 +229,38 @@ export default function ApprovalDetailDrawer({
       ) : detail ? (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
           <Descriptions column={2} size="small" bordered>
-            <Descriptions.Item label="审批状态">
+            <Descriptions.Item label={t('approval.status')}>
               <StatusTag status={detail.instance.status} statusName={detail.instance.statusName} />
             </Descriptions.Item>
-            <Descriptions.Item label="流程定义">
+            <Descriptions.Item label={t('approval.definition')}>
               {detail.instance.definitionCode ?? '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="发起人">{detail.instance.initiator ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label="当前节点">
+            <Descriptions.Item label={t('approval.initiator')}>
+              {detail.instance.initiator ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('approval.node.current')}>
               {detail.instance.currentNodeKey ?? '-'}
             </Descriptions.Item>
-            <Descriptions.Item label="发起时间">
+            <Descriptions.Item label={t('approval.startTime')}>
               {formatTime(detail.instance.createTime)}
             </Descriptions.Item>
-            <Descriptions.Item label="更新时间">
+            <Descriptions.Item label={t('common.updateTime')}>
               {formatTime(detail.instance.updateTime)}
             </Descriptions.Item>
             {detail.instance.businessCode ? (
-              <Descriptions.Item label="业务单号">{detail.instance.businessCode}</Descriptions.Item>
+              <Descriptions.Item label={t('approval.businessCode')}>
+                {detail.instance.businessCode}
+              </Descriptions.Item>
             ) : null}
             {detail.instance.businessType ? (
-              <Descriptions.Item label="业务类型">{detail.instance.businessType}</Descriptions.Item>
+              <Descriptions.Item label={t('approval.businessType')}>
+                {detail.instance.businessType}
+              </Descriptions.Item>
             ) : null}
           </Descriptions>
 
           {detail.businessDetail ? (
-            <Card size="small" title="业务信息">
+            <Card size="small" title={t('approval.businessInfo')}>
               {detail.businessDetail.summary ? (
                 <div style={{ marginBottom: 8, fontWeight: 500 }}>
                   {detail.businessDetail.summary}
@@ -275,34 +277,42 @@ export default function ApprovalDetailDrawer({
           ) : null}
 
           {!monitor && (primaryTask || detail.canUrge || detail.canCancel) ? (
-            <Card size="small" title="审批操作">
+            <Card size="small" title={t('approval.actions')}>
               <Space wrap>
                 {primaryTask ? (
                   <>
                     <Button type="primary" onClick={() => openAction('approve', primaryTask)}>
-                      同意
+                      {t('approval.approve')}
                     </Button>
                     <Button danger onClick={() => openAction('reject', primaryTask)}>
-                      驳回
+                      {t('approval.reject')}
                     </Button>
-                    <Button onClick={() => openAction('transfer', primaryTask)}>转办</Button>
-                    <Button onClick={() => openAction('add-sign', primaryTask)}>加签</Button>
-                    <Button onClick={() => openAction('rollback', primaryTask)}>退回</Button>
+                    <Button onClick={() => openAction('transfer', primaryTask)}>
+                      {t('approval.transfer')}
+                    </Button>
+                    <Button onClick={() => openAction('add-sign', primaryTask)}>
+                      {t('approval.addSign')}
+                    </Button>
+                    <Button onClick={() => openAction('rollback', primaryTask)}>
+                      {t('approval.rollback')}
+                    </Button>
                   </>
                 ) : null}
-                {detail.canUrge ? <Button onClick={() => openAction('urge')}>催办</Button> : null}
+                {detail.canUrge ? (
+                  <Button onClick={() => openAction('urge')}>{t('approval.urge')}</Button>
+                ) : null}
                 {detail.canCancel ? (
                   <Button danger onClick={submitCancel}>
-                    撤销
+                    {t('approval.withdraw')}
                   </Button>
                 ) : null}
               </Space>
             </Card>
           ) : null}
 
-          <Card size="small" title="审批轨迹">
+          <Card size="small" title={t('approval.timeline')}>
             {(detail.tasks ?? []).length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无任务记录" />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('approval.emptyTasks')} />
             ) : (
               <Timeline
                 items={(detail.tasks ?? []).map((task) => {
@@ -312,17 +322,26 @@ export default function ApprovalDetailDrawer({
                     children: (
                       <Space direction="vertical" size={2}>
                         <Space>
-                          <strong>{task.nodeName ?? task.nodeKey ?? '审批节点'}</strong>
-                          {status ? <Tag color={status.color}>{status.text}</Tag> : null}
+                          <strong>{task.nodeName ?? task.nodeKey ?? t('approval.node.label')}</strong>
+                          {status ? <Tag color={status.color}>{t(status.textKey)}</Tag> : null}
                         </Space>
-                        <span>审批人：{task.assignee ?? '-'}</span>
+                        <span>{t('approval.timeline.assignee', { name: task.assignee ?? '-' })}</span>
                         {task.ownerId && task.ownerId !== task.assignee ? (
-                          <span>任务归属：{task.ownerId}</span>
+                          <span>{t('approval.timeline.owner', { name: task.ownerId })}</span>
                         ) : null}
-                        {task.delegateFrom ? <span>委派来源：{task.delegateFrom}</span> : null}
-                        {task.comment ? <span>意见：{task.comment}</span> : null}
+                        {task.delegateFrom ? (
+                          <span>
+                            {t('approval.timeline.delegateFrom', { name: task.delegateFrom })}
+                          </span>
+                        ) : null}
+                        {task.comment ? (
+                          <span>{t('approval.timeline.comment', { comment: task.comment })}</span>
+                        ) : null}
                         <span>
-                          创建：{formatTime(task.createTime)}，更新：{formatTime(task.updateTime)}
+                          {t('approval.timeline.time', {
+                            create: formatTime(task.createTime),
+                            update: formatTime(task.updateTime),
+                          })}
                         </span>
                       </Space>
                     ),
@@ -333,22 +352,26 @@ export default function ApprovalDetailDrawer({
           </Card>
 
           {(detail.ccs ?? []).length > 0 ? (
-            <Card size="small" title="抄送记录">
+            <Card size="small" title={t('approval.ccRecords')}>
               <Space direction="vertical" size={4}>
                 {(detail.ccs ?? []).map((cc) => (
                   <span key={cc.id}>
-                    {cc.nodeName ?? cc.nodeKey ?? '抄送'}：{cc.readFlag === 1 ? '已读' : '未读'}
-                    {cc.readTime ? `（${formatTime(cc.readTime)}）` : ''}
+                    {t('approval.cc.line', {
+                      node: cc.nodeName ?? cc.nodeKey ?? t('approval.cc'),
+                      state: cc.readFlag === 1 ? t('approval.read') : t('approval.unread'),
+                    })}
+                    {cc.readTime ? t('approval.cc.readTime', { time: formatTime(cc.readTime) }) : ''}
                   </span>
                 ))}
               </Space>
             </Card>
           ) : (
             <span style={{ color: '#999' }}>
-              业务状态：
-              {detail.businessDetail?.status
-                ? (LOCAL_STATUS[detail.businessDetail.status] ?? detail.businessDetail.status)
-                : '-'}
+              {t('approval.businessStatus', {
+                status: detail.businessDetail?.status
+                  ? labelOf(APPROVAL_STATUS_LABEL_KEYS, detail.businessDetail.status, t)
+                  : '-',
+              })}
             </span>
           )}
 
@@ -356,17 +379,17 @@ export default function ApprovalDetailDrawer({
             <Button
               type="link"
               onClick={() => {
-                message.info(`业务详情路由：${detail.instance.businessUrl}`);
+                message.info(t('approval.businessRoute', { url: detail.instance.businessUrl! }));
               }}
             >
-              查看业务单据：{detail.instance.businessUrl}
+              {t('approval.viewBusinessDoc', { url: detail.instance.businessUrl })}
             </Button>
           ) : null}
         </Space>
       ) : null}
 
       <Modal
-        title={action ? ACTION_TITLES[action.kind] : ''}
+        title={action ? t(ACTION_TITLES[action.kind]) : ''}
         open={action !== null}
         confirmLoading={submitting}
         onOk={submitAction}
@@ -375,21 +398,21 @@ export default function ApprovalDetailDrawer({
       >
         {action?.kind === 'transfer' ? (
           <Input
-            placeholder="转办目标账号"
+            placeholder={t('approval.transferTarget')}
             value={targetUser}
             onChange={(event) => setTargetUser(event.target.value)}
           />
         ) : null}
         {action?.kind === 'add-sign' ? (
           <Input
-            placeholder="加签账号，多个账号用逗号分隔"
+            placeholder={t('approval.addSignAccounts')}
             value={assignees}
             onChange={(event) => setAssignees(event.target.value)}
           />
         ) : null}
         {action?.kind === 'rollback' ? (
           <Input
-            placeholder="退回目标节点键"
+            placeholder={t('approval.rollbackNode')}
             value={targetNodeKey}
             onChange={(event) => setTargetNodeKey(event.target.value)}
           />
@@ -397,13 +420,13 @@ export default function ApprovalDetailDrawer({
         {action?.kind === 'urge' ? (
           <Space direction="vertical" style={{ width: '100%' }}>
             <Input
-              placeholder="被催办人账号（留空则催办全部待办人）"
+              placeholder={t('approval.urgeTarget')}
               value={targetUser}
               onChange={(event) => setTargetUser(event.target.value)}
             />
             <Input.TextArea
               rows={3}
-              placeholder="催办说明（可选）"
+              placeholder={t('approval.urgeComment')}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
             />
@@ -412,7 +435,7 @@ export default function ApprovalDetailDrawer({
         {action?.kind === 'approve' || action?.kind === 'reject' ? (
           <Input.TextArea
             rows={3}
-            placeholder="审批意见（可选）"
+            placeholder={t('approval.commentOptional')}
             value={comment}
             onChange={(event) => setComment(event.target.value)}
           />

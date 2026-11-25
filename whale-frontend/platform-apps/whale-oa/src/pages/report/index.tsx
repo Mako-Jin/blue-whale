@@ -15,6 +15,8 @@ import {
   type OaReportSnapshot,
 } from '../../api/report';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 报表默认编码 */
 const DEFAULT_REPORT = 'ATTENDANCE_MONTHLY';
@@ -58,6 +60,7 @@ function buildColumns(
  */
 export default function ReportPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [catalog, setCatalog] = useState<OaReportCatalogItem[]>([]);
   const [code, setCode] = useState<string>(DEFAULT_REPORT);
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().startOf('month'), dayjs()]);
@@ -161,7 +164,7 @@ export default function ReportPage() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      message.success('导出成功');
+      message.success(t('misc.report.exportSucceed'));
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -171,7 +174,7 @@ export default function ReportPage() {
     setSnapshotSaving(true);
     try {
       await createReportSnapshot(code, snapshotMonth.format('YYYY-MM'));
-      message.success('快照已生成');
+      message.success(t('misc.report.snapshotCreated'));
       setSnapshotOpen(false);
       if (snapshotPage === 1) {
         await loadSnapshots(code, 1);
@@ -195,23 +198,23 @@ export default function ReportPage() {
   };
 
   const snapshotColumns: TableProps<OaReportSnapshot>['columns'] = [
-    { title: '统计期间', dataIndex: 'period', key: 'period', width: 110 },
-    { title: '数据行数', dataIndex: 'rowCount', key: 'rowCount', width: 100 },
-    { title: '生成人', dataIndex: 'generatedByName', key: 'generatedByName', width: 120 },
+    { title: t('misc.report.period'), dataIndex: 'period', key: 'period', width: 110 },
+    { title: t('misc.report.rowCount'), dataIndex: 'rowCount', key: 'rowCount', width: 100 },
+    { title: t('misc.report.generator'), dataIndex: 'generatedByName', key: 'generatedByName', width: 120 },
     {
-      title: '生成时间',
+      title: t('misc.report.generateTime'),
       dataIndex: 'generatedAt',
       key: 'generatedAt',
       width: 170,
       render: (value: string) => dayjs(value).format('YYYY-MM-DD HH:mm:ss'),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 90,
       render: (_, record) => (
         <Button type="link" size="small" onClick={() => handleViewSnapshot(record)}>
-          查看
+          {t('common.view')}
         </Button>
       ),
     },
@@ -220,11 +223,11 @@ export default function ReportPage() {
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Card
-        title="数据报表"
+        title={t('misc.report.title')}
         extra={
           <Space>
-            {canManage ? <Button onClick={() => setSnapshotOpen(true)}>生成快照</Button> : null}
-            {canExport ? <Button onClick={handleExport}>导出 CSV</Button> : null}
+            {canManage ? <Button onClick={() => setSnapshotOpen(true)}>{t('misc.report.generateSnapshotAction')}</Button> : null}
+            {canExport ? <Button onClick={handleExport}>{t('misc.report.exportCsv')}</Button> : null}
           </Space>
         }
       >
@@ -249,11 +252,11 @@ export default function ReportPage() {
             }}
           />
           <Button type="primary" loading={loading} onClick={handleQuery}>
-            查询
+            {t('common.search')}
           </Button>
         </Space>
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-          {currentItem?.description ?? '选择报表后按区间实时聚合'}
+          {currentItem?.description ?? t('misc.report.hint')}
         </Typography.Paragraph>
         <Table<Record<string, unknown>>
           size="small"
@@ -266,7 +269,7 @@ export default function ReportPage() {
         />
       </Card>
 
-      <Card title="快照记录">
+      <Card title={t('misc.report.snapshots')}>
         <Table<OaReportSnapshot>
           size="small"
           rowKey="id"
@@ -284,15 +287,15 @@ export default function ReportPage() {
       </Card>
 
       <Modal
-        title="生成月度快照"
+        title={t('misc.report.generateSnapshot')}
         open={snapshotOpen}
         confirmLoading={snapshotSaving}
         onCancel={() => setSnapshotOpen(false)}
         onOk={handleGenerateSnapshot}
-        okText="生成"
+        okText={t('misc.report.generate')}
       >
         <Space direction="vertical" style={{ width: '100%' }}>
-          <Typography.Text>统计期间（同期间重复生成将覆盖旧快照）</Typography.Text>
+          <Typography.Text>{t('misc.report.periodHint')}</Typography.Text>
           <DatePicker
             picker="month"
             value={snapshotMonth}
@@ -307,7 +310,7 @@ export default function ReportPage() {
       </Modal>
 
       <Modal
-        title={viewResult ? `${viewResult.title}（快照）` : '快照内容'}
+        title={viewResult ? tt('misc.report.snapshotTitle', { title: viewResult.title }) : t('misc.report.snapshotContent')}
         open={viewOpen}
         width={960}
         footer={null}

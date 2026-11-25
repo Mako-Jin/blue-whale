@@ -34,6 +34,9 @@ import {
   type OaAttendanceRule,
   type OaAttendanceShift,
 } from '../../api/attendance';
+import type { MessageKey } from '../../i18n/messages';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 import { hasPermission } from '../../utils/permission';
 
 /** 班次表单值 */
@@ -77,6 +80,7 @@ function timeText(value?: string): string {
 }
 
 export default function AttendanceRulesPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [shifts, setShifts] = useState<OaAttendanceShift[]>([]);
   const [rules, setRules] = useState<OaAttendanceRule[]>([]);
@@ -111,7 +115,7 @@ export default function AttendanceRulesPage() {
       setRules(ruleList);
       setGroups(groupList);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '考勤配置查询失败');
+      message.error(error instanceof Error ? error.message : tt('attendance.rules.queryFailed'));
     } finally {
       setLoading(false);
     }
@@ -155,15 +159,15 @@ export default function AttendanceRulesPage() {
     try {
       if (editingShift) {
         await updateShift(editingShift.id, payload);
-        message.success('班次已更新');
+        message.success(t('attendance.shift.updated'));
       } else {
         await createShift(payload);
-        message.success('班次已创建');
+        message.success(t('attendance.shift.created'));
       }
       setShiftModal(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '班次保存失败');
+      message.error(error instanceof Error ? error.message : t('attendance.shift.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -203,15 +207,15 @@ export default function AttendanceRulesPage() {
     try {
       if (editingRule) {
         await updateRule(editingRule.id, payload);
-        message.success('规则已更新');
+        message.success(t('attendance.rule.updated'));
       } else {
         await createRule(payload);
-        message.success('规则已创建');
+        message.success(t('attendance.rule.created'));
       }
       setRuleModal(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '规则保存失败');
+      message.error(error instanceof Error ? error.message : t('attendance.rule.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -247,68 +251,80 @@ export default function AttendanceRulesPage() {
     try {
       if (editingGroup) {
         await updateGroup(editingGroup.id, payload);
-        message.success('考勤组已更新');
+        message.success(t('attendance.group.updated'));
       } else {
         await createGroup(payload);
-        message.success('考勤组已创建');
+        message.success(t('attendance.group.created'));
       }
       setGroupModal(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '考勤组保存失败');
+      message.error(error instanceof Error ? error.message : t('attendance.group.saveFailed'));
     } finally {
       setSaving(false);
     }
   };
 
   /** 删除动作统一处理 */
-  const handleDelete = async (action: () => Promise<void>, text: string) => {
+  const handleDelete = async (action: () => Promise<void>, deletedKey: MessageKey) => {
     try {
       await action();
-      message.success(`${text}已删除`);
+      message.success(t(deletedKey));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : t('attendance.deleteFailed'));
     }
   };
 
   const shiftColumns: TableProps<OaAttendanceShift>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code', width: 130 },
-    { title: '名称', dataIndex: 'name', key: 'name', width: 150 },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 130 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 150 },
     {
-      title: '上下班时间',
+      title: t('attendance.workRange'),
       key: 'work',
       width: 160,
       render: (_value, record) => `${timeText(record.workStart)} ~ ${timeText(record.workEnd)}`,
     },
-    { title: '弹性(分)', dataIndex: 'flexMinutes', key: 'flexMinutes', width: 100 },
-    { title: '休息(分)', dataIndex: 'breakMinutes', key: 'breakMinutes', width: 100 },
     {
-      title: '启用',
+      title: t('attendance.col.flexMinutes'),
+      dataIndex: 'flexMinutes',
+      key: 'flexMinutes',
+      width: 100,
+    },
+    {
+      title: t('attendance.col.breakMinutes'),
+      dataIndex: 'breakMinutes',
+      key: 'breakMinutes',
+      width: 100,
+    },
+    {
+      title: t('common.enabled'),
       dataIndex: 'enabled',
       key: 'enabled',
       width: 80,
-      render: (value: number) => (value === 1 ? '是' : '否'),
+      render: (value: number) => (value === 1 ? t('common.yes') : t('common.no')),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           {canEdit ? (
             <Button type="link" size="small" onClick={() => openShift(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canDelete ? (
             <Popconfirm
-              title="确认删除该班次？"
-              onConfirm={() => void handleDelete(() => deleteShift(record.id), '班次')}
+              title={t('attendance.shift.confirmDelete')}
+              onConfirm={() =>
+                void handleDelete(() => deleteShift(record.id), 'attendance.shift.deleted')
+              }
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -318,66 +334,68 @@ export default function AttendanceRulesPage() {
   ];
 
   const ruleColumns: TableProps<OaAttendanceRule>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code', width: 130 },
-    { title: '名称', dataIndex: 'name', key: 'name', width: 150 },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 130 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 150 },
     {
-      title: '允许外勤',
+      title: t('attendance.allowExternal'),
       dataIndex: 'allowExternal',
       key: 'allowExternal',
       width: 100,
-      render: (value: number) => (value === 1 ? '是' : '否'),
+      render: (value: number) => (value === 1 ? t('common.yes') : t('common.no')),
     },
     {
-      title: '需定位',
+      title: t('attendance.requireLocation'),
       dataIndex: 'requireLocation',
       key: 'requireLocation',
       width: 100,
-      render: (value: number) => (value === 1 ? '是' : '否'),
+      render: (value: number) => (value === 1 ? t('common.yes') : t('common.no')),
     },
     {
-      title: '需设备',
+      title: t('attendance.requireDevice'),
       dataIndex: 'requireDevice',
       key: 'requireDevice',
       width: 100,
-      render: (value: number) => (value === 1 ? '是' : '否'),
+      render: (value: number) => (value === 1 ? t('common.yes') : t('common.no')),
     },
     {
-      title: '月补卡上限',
+      title: t('attendance.maxCorrections'),
       dataIndex: 'maxCorrectionsPerMonth',
       key: 'maxCorrectionsPerMonth',
       width: 110,
     },
     {
-      title: '补卡窗口(天)',
+      title: t('attendance.correctionWindow'),
       dataIndex: 'correctionWindowDays',
       key: 'correctionWindowDays',
       width: 120,
     },
     {
-      title: '启用',
+      title: t('common.enabled'),
       dataIndex: 'enabled',
       key: 'enabled',
       width: 80,
-      render: (value: number) => (value === 1 ? '是' : '否'),
+      render: (value: number) => (value === 1 ? t('common.yes') : t('common.no')),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           {canEdit ? (
             <Button type="link" size="small" onClick={() => openRule(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canDelete ? (
             <Popconfirm
-              title="确认删除该规则？"
-              onConfirm={() => void handleDelete(() => deleteRule(record.id), '规则')}
+              title={t('attendance.rule.confirmDelete')}
+              onConfirm={() =>
+                void handleDelete(() => deleteRule(record.id), 'attendance.rule.deleted')
+              }
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -387,17 +405,17 @@ export default function AttendanceRulesPage() {
   ];
 
   const groupColumns: TableProps<OaAttendanceGroup>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code', width: 130 },
-    { title: '名称', dataIndex: 'name', key: 'name', width: 150 },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 130 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 150 },
     {
-      title: '班次',
+      title: t('attendance.shift'),
       dataIndex: 'shiftId',
       key: 'shiftId',
       width: 140,
       render: (value: number) => shifts.find((shift) => shift.id === value)?.name ?? value,
     },
     {
-      title: '规则',
+      title: t('attendance.rule'),
       dataIndex: 'ruleId',
       key: 'ruleId',
       width: 140,
@@ -405,37 +423,41 @@ export default function AttendanceRulesPage() {
         value ? (rules.find((rule) => rule.id === value)?.name ?? value) : '-',
     },
     {
-      title: '成员',
+      title: t('attendance.members'),
       key: 'members',
       width: 160,
       render: (_value, record) =>
-        (record.members ?? []).map((member) => member.userName || member.userId).join('、') || '-',
+        (record.members ?? [])
+          .map((member) => member.userName || member.userId)
+          .join(t('attendance.membersSeparator')) || '-',
     },
     {
-      title: '启用',
+      title: t('common.enabled'),
       dataIndex: 'enabled',
       key: 'enabled',
       width: 80,
-      render: (value: number) => (value === 1 ? '是' : '否'),
+      render: (value: number) => (value === 1 ? t('common.yes') : t('common.no')),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           {canEdit ? (
             <Button type="link" size="small" onClick={() => openGroup(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canDelete ? (
             <Popconfirm
-              title="确认删除该考勤组？"
-              onConfirm={() => void handleDelete(() => deleteGroup(record.id), '考勤组')}
+              title={t('attendance.group.confirmDelete')}
+              onConfirm={() =>
+                void handleDelete(() => deleteGroup(record.id), 'attendance.group.deleted')
+              }
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -450,17 +472,17 @@ export default function AttendanceRulesPage() {
         items={[
           {
             key: 'shifts',
-            label: '班次',
+            label: t('attendance.tab.shifts'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space>
                   {canAdd ? (
                     <Button type="primary" onClick={() => openShift(null)}>
-                      新增班次
+                      {t('attendance.shift.create')}
                     </Button>
                   ) : null}
                   <Button loading={loading} onClick={() => void load()}>
-                    刷新
+                    {t('common.refresh')}
                   </Button>
                 </Space>
                 <Table<OaAttendanceShift>
@@ -476,17 +498,17 @@ export default function AttendanceRulesPage() {
           },
           {
             key: 'rules',
-            label: '考勤规则',
+            label: t('attendance.tab.rules'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space>
                   {canAdd ? (
                     <Button type="primary" onClick={() => openRule(null)}>
-                      新增规则
+                      {t('attendance.rule.create')}
                     </Button>
                   ) : null}
                   <Button loading={loading} onClick={() => void load()}>
-                    刷新
+                    {t('common.refresh')}
                   </Button>
                 </Space>
                 <Table<OaAttendanceRule>
@@ -502,17 +524,17 @@ export default function AttendanceRulesPage() {
           },
           {
             key: 'groups',
-            label: '考勤组',
+            label: t('attendance.tab.groups'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space>
                   {canAdd ? (
                     <Button type="primary" onClick={() => openGroup(null)}>
-                      新增考勤组
+                      {t('attendance.group.create')}
                     </Button>
                   ) : null}
                   <Button loading={loading} onClick={() => void load()}>
-                    刷新
+                    {t('common.refresh')}
                   </Button>
                 </Space>
                 <Table<OaAttendanceGroup>
@@ -530,7 +552,7 @@ export default function AttendanceRulesPage() {
       />
       <Modal
         open={shiftModal}
-        title={editingShift ? '编辑班次' : '新增班次'}
+        title={editingShift ? t('attendance.shift.editTitle') : t('attendance.shift.createTitle')}
         onOk={() => void saveShift()}
         confirmLoading={saving}
         onCancel={() => setShiftModal(false)}
@@ -540,16 +562,16 @@ export default function AttendanceRulesPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="code"
-              label="班次编码"
-              rules={[{ required: true, message: '请输入班次编码' }]}
+              label={t('attendance.field.shiftCode')}
+              rules={[{ required: true, message: t('attendance.required.shiftCode') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={32} />
             </Form.Item>
             <Form.Item
               name="name"
-              label="班次名称"
-              rules={[{ required: true, message: '请输入班次名称' }]}
+              label={t('attendance.field.shiftName')}
+              rules={[{ required: true, message: t('attendance.required.shiftName') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
@@ -557,30 +579,35 @@ export default function AttendanceRulesPage() {
           </Space>
           <Form.Item
             name="workRange"
-            label="上下班时间"
-            rules={[{ required: true, message: '请选择上下班时间' }]}
+            label={t('attendance.workRange')}
+            rules={[{ required: true, message: t('attendance.workRangeRequired') }]}
           >
             <TimePicker.RangePicker style={{ width: '100%' }} format="HH:mm" />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="flexMinutes" label="弹性(分钟)" style={{ flex: 1 }}>
+            <Form.Item name="flexMinutes" label={t('attendance.flexMinutes')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={0} precision={0} />
             </Form.Item>
-            <Form.Item name="breakMinutes" label="休息(分钟)" style={{ flex: 1 }}>
+            <Form.Item name="breakMinutes" label={t('attendance.breakMinutes')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={0} precision={0} />
             </Form.Item>
-            <Form.Item name="enabled" label="启用" valuePropName="checked" style={{ flex: 1 }}>
+            <Form.Item
+              name="enabled"
+              label={t('common.enabled')}
+              valuePropName="checked"
+              style={{ flex: 1 }}
+            >
               <Switch />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={ruleModal}
-        title={editingRule ? '编辑规则' : '新增规则'}
+        title={editingRule ? t('attendance.rule.editTitle') : t('attendance.rule.createTitle')}
         onOk={() => void saveRule()}
         confirmLoading={saving}
         onCancel={() => setRuleModal(false)}
@@ -590,16 +617,16 @@ export default function AttendanceRulesPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="code"
-              label="规则编码"
-              rules={[{ required: true, message: '请输入规则编码' }]}
+              label={t('attendance.field.ruleCode')}
+              rules={[{ required: true, message: t('attendance.required.ruleCode') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={32} />
             </Form.Item>
             <Form.Item
               name="name"
-              label="规则名称"
-              rules={[{ required: true, message: '请输入规则名称' }]}
+              label={t('attendance.field.ruleName')}
+              rules={[{ required: true, message: t('attendance.required.ruleName') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
@@ -608,7 +635,7 @@ export default function AttendanceRulesPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="allowExternal"
-              label="允许外勤"
+              label={t('attendance.allowExternal')}
               valuePropName="checked"
               style={{ flex: 1 }}
             >
@@ -616,7 +643,7 @@ export default function AttendanceRulesPage() {
             </Form.Item>
             <Form.Item
               name="requireLocation"
-              label="需定位"
+              label={t('attendance.requireLocation')}
               valuePropName="checked"
               style={{ flex: 1 }}
             >
@@ -624,32 +651,45 @@ export default function AttendanceRulesPage() {
             </Form.Item>
             <Form.Item
               name="requireDevice"
-              label="需设备"
+              label={t('attendance.requireDevice')}
               valuePropName="checked"
               style={{ flex: 1 }}
             >
               <Switch />
             </Form.Item>
-            <Form.Item name="enabled" label="启用" valuePropName="checked" style={{ flex: 1 }}>
+            <Form.Item
+              name="enabled"
+              label={t('common.enabled')}
+              valuePropName="checked"
+              style={{ flex: 1 }}
+            >
               <Switch />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="maxCorrectionsPerMonth" label="月补卡上限" style={{ flex: 1 }}>
+            <Form.Item
+              name="maxCorrectionsPerMonth"
+              label={t('attendance.maxCorrections')}
+              style={{ flex: 1 }}
+            >
               <InputNumber style={{ width: '100%' }} min={0} precision={0} />
             </Form.Item>
-            <Form.Item name="correctionWindowDays" label="补卡窗口(天)" style={{ flex: 1 }}>
+            <Form.Item
+              name="correctionWindowDays"
+              label={t('attendance.correctionWindow')}
+              style={{ flex: 1 }}
+            >
               <InputNumber style={{ width: '100%' }} min={0} precision={0} />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={groupModal}
-        title={editingGroup ? '编辑考勤组' : '新增考勤组'}
+        title={editingGroup ? t('attendance.group.editTitle') : t('attendance.group.createTitle')}
         width={640}
         onOk={() => void saveGroup()}
         confirmLoading={saving}
@@ -660,16 +700,16 @@ export default function AttendanceRulesPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="code"
-              label="考勤组编码"
-              rules={[{ required: true, message: '请输入考勤组编码' }]}
+              label={t('attendance.field.groupCode')}
+              rules={[{ required: true, message: t('attendance.required.groupCode') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={32} />
             </Form.Item>
             <Form.Item
               name="name"
-              label="考勤组名称"
-              rules={[{ required: true, message: '请输入考勤组名称' }]}
+              label={t('attendance.field.groupName')}
+              rules={[{ required: true, message: t('attendance.required.groupName') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
@@ -678,16 +718,31 @@ export default function AttendanceRulesPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="shiftId"
-              label="班次"
-              rules={[{ required: true, message: '请选择班次' }]}
+              label={t('attendance.shift')}
+              rules={[{ required: true, message: t('attendance.required.shift') }]}
               style={{ flex: 1 }}
             >
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="班次ID" />
+              <InputNumber
+                style={{ width: '100%' }}
+                min={1}
+                precision={0}
+                placeholder={t('attendance.placeholder.shiftId')}
+              />
             </Form.Item>
-            <Form.Item name="ruleId" label="规则ID" style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="选填" />
+            <Form.Item name="ruleId" label={t('attendance.ruleId')} style={{ flex: 1 }}>
+              <InputNumber
+                style={{ width: '100%' }}
+                min={1}
+                precision={0}
+                placeholder={t('attendance.optional')}
+              />
             </Form.Item>
-            <Form.Item name="enabled" label="启用" valuePropName="checked" style={{ flex: 1 }}>
+            <Form.Item
+              name="enabled"
+              label={t('common.enabled')}
+              valuePropName="checked"
+              style={{ flex: 1 }}
+            >
               <Switch />
             </Form.Item>
           </Space>
@@ -695,36 +750,40 @@ export default function AttendanceRulesPage() {
             {(fields, { add, remove }) => (
               <Space direction="vertical" size="small" style={{ width: '100%' }}>
                 <Space>
-                  <span>成员</span>
+                  <span>{t('attendance.members')}</span>
                   <Button size="small" onClick={() => add()}>
-                    添加成员
+                    {t('attendance.member.add')}
                   </Button>
                 </Space>
                 {fields.map((field) => (
                   <Space key={field.key} size="small" align="baseline">
                     <Form.Item
                       name={[field.name, 'userId']}
-                      rules={[{ required: true, message: '用户ID' }]}
+                      rules={[{ required: true, message: t('attendance.required.userId') }]}
                     >
                       <InputNumber
                         style={{ width: 140 }}
                         min={1}
                         precision={0}
-                        placeholder="用户ID"
+                        placeholder={t('attendance.userId')}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'userName']}>
-                      <Input style={{ width: 180 }} placeholder="姓名" maxLength={64} />
+                      <Input
+                        style={{ width: 180 }}
+                        placeholder={t('attendance.userName')}
+                        maxLength={64}
+                      />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                      移除
+                      {t('attendance.member.remove')}
                     </Button>
                   </Space>
                 ))}
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注" style={{ marginTop: 12 }}>
+          <Form.Item name="remark" label={t('common.remark')} style={{ marginTop: 12 }}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>

@@ -32,13 +32,16 @@ import {
 } from '../../api/administrative';
 import { getCurrentUser } from '../../api/client';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 审批状态文案 */
-const STATUS_META: Record<OaAdministrativeStatus, { text: string; color: string }> = {
-  PENDING: { text: '待审批', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  CANCELLED: { text: '已撤销', color: 'default' },
+const STATUS_META: Record<OaAdministrativeStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.status.PENDING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  CANCELLED: { labelKey: 'dict.status.CANCELLED', color: 'default' },
 };
 
 /** 用章表单值 */
@@ -60,6 +63,7 @@ function timeText(value?: string): string {
 
 export default function SealAdminPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const user = getCurrentUser();
   const [data, setData] = useState<OaSealUse[]>([]);
   const [total, setTotal] = useState(0);
@@ -90,7 +94,7 @@ export default function SealAdminPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用章申请查询失败');
+      message.error(error instanceof Error ? error.message : tt('admin.seal.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -155,16 +159,16 @@ export default function SealAdminPage() {
     try {
       if (editing) {
         await updateSealUse(editing.id, payload);
-        message.success('用章申请已更新');
+        message.success(t('admin.seal.updated'));
       } else {
         await createSealUse(payload);
-        message.success('用章申请已创建并提交审批');
+        message.success(t('admin.seal.created'));
       }
       setModalOpen(false);
       await load();
     } catch (error) {
       message.error(
-        error instanceof Error ? error.message : '用章申请保存失败（请确认印章授权有效）',
+        error instanceof Error ? error.message : tt('admin.seal.saveFailed'),
       );
     } finally {
       setSaving(false);
@@ -174,30 +178,30 @@ export default function SealAdminPage() {
   const handleCancel = async (record: OaSealUse) => {
     try {
       await updateSealUseStatus(record.id, 'CANCELLED');
-      message.success('用章申请已撤销');
+      message.success(t('admin.seal.cancelled'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用章申请撤销失败');
+      message.error(error instanceof Error ? error.message : tt('admin.seal.cancelFailed'));
     }
   };
 
   const handleDelete = async (record: OaSealUse) => {
     try {
       await deleteSealUse(record.id);
-      message.success('用章申请已删除');
+      message.success(t('admin.seal.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用章申请删除失败');
+      message.error(error instanceof Error ? error.message : tt('admin.seal.deleteFailed'));
     }
   };
 
   const handleRegister = async (record: OaSealUse) => {
     try {
       await registerSealUse(record.id);
-      message.success('用印已登记');
+      message.success(t('admin.seal.registered'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用印登记失败');
+      message.error(error instanceof Error ? error.message : tt('admin.seal.registerFailed'));
     }
   };
 
@@ -205,69 +209,69 @@ export default function SealAdminPage() {
     record.sealName ?? seals.find((item) => item.id === record.sealId)?.name ?? record.sealId;
 
   const columns: TableProps<OaSealUse>['columns'] = [
-    { title: '用章单号', dataIndex: 'code', key: 'code', width: 170 },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 110 },
-    { title: '印章', key: 'seal', width: 140, render: (_value, record) => sealName(record) },
-    { title: '用章事由', dataIndex: 'reason', key: 'reason', ellipsis: true },
+    { title: t('admin.seal.code'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
+    { title: t('admin.seal.seal'), key: 'seal', width: 140, render: (_value, record) => sealName(record) },
+    { title: t('admin.seal.reason'), dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
-      title: '用章时间',
+      title: t('admin.seal.useTime'),
       dataIndex: 'useTime',
       key: 'useTime',
       width: 170,
       render: (value: string) => timeText(value),
     },
     {
-      title: '文件数',
+      title: t('admin.seal.fileCount'),
       key: 'files',
       width: 90,
       render: (_value, record) => record.fileCount ?? record.files?.length ?? 0,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaAdministrativeStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '用印登记',
+      title: t('admin.seal.register'),
       dataIndex: 'registeredTime',
       key: 'registeredTime',
       width: 170,
       render: (value?: string) => (value ? timeText(value) : '-'),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 230,
       render: (_value, record) => (
         <Space size={4}>
           {record.status === 'PENDING' && canEdit ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {record.status === 'PENDING' && canEdit ? (
-            <Popconfirm title="确认撤销该用章申请？" onConfirm={() => void handleCancel(record)}>
+            <Popconfirm title={t('admin.seal.confirmCancel')} onConfirm={() => void handleCancel(record)}>
               <Button type="link" size="small">
-                撤销
+                {t('admin.seal.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'PENDING' && canDelete ? (
-            <Popconfirm title="确认删除该用章申请？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('admin.seal.confirmDelete')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'APPROVED' && !record.registeredTime && canRegister ? (
-            <Popconfirm title="确认完成用印登记？" onConfirm={() => void handleRegister(record)}>
+            <Popconfirm title={t('admin.seal.confirmRegister')} onConfirm={() => void handleRegister(record)}>
               <Button type="link" size="small">
-                用印登记
+                {t('admin.seal.register')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -281,7 +285,7 @@ export default function SealAdminPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="单号/申请人"
+          placeholder={t('admin.keywordPlaceholder')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -291,11 +295,11 @@ export default function SealAdminPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -305,10 +309,10 @@ export default function SealAdminPage() {
         />
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新建用章申请
+            {t('admin.seal.createTitle')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaSealUse>
         rowKey="id"
@@ -325,7 +329,7 @@ export default function SealAdminPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑用章申请' : '新建用章申请'}
+        title={editing ? t('admin.seal.editTitle') : t('admin.seal.createTitle')}
         width={680}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -336,40 +340,40 @@ export default function SealAdminPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="applicant"
-              label="申请人"
-              rules={[{ required: true, message: '请输入申请人' }]}
+              label={t('common.applicant')}
+              rules={[{ required: true, message: t('admin.applicantRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="applicantId" label="申请人ID" style={{ flex: 1 }}>
+            <Form.Item name="applicantId" label={t('admin.applicantId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
-            <Form.Item name="deptId" label="部门ID" style={{ flex: 1 }}>
+            <Form.Item name="deptId" label={t('admin.deptId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="sealId"
-              label="印章"
-              rules={[{ required: true, message: '请选择印章' }]}
+              label={t('admin.seal.seal')}
+              rules={[{ required: true, message: t('admin.seal.sealRequired') }]}
               style={{ flex: 1 }}
-              extra="仅显示当前用户已获授权的印章"
+              extra={t('admin.seal.sealExtra')}
             >
               <Select
-                placeholder={seals.length ? '请选择' : '暂无可用印章'}
+                placeholder={seals.length ? t('common.pleaseSelect') : t('admin.seal.noSeal')}
                 options={seals.map((item) => ({ label: item.name, value: item.id }))}
               />
             </Form.Item>
-            <Form.Item name="useTime" label="用章时间" style={{ flex: 1 }}>
+            <Form.Item name="useTime" label={t('admin.seal.useTime')} style={{ flex: 1 }}>
               <DatePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm" />
             </Form.Item>
           </Space>
           <Form.Item
             name="reason"
-            label="用章事由"
-            rules={[{ required: true, message: '请输入用章事由' }]}
+            label={t('admin.seal.reason')}
+            rules={[{ required: true, message: t('admin.seal.reasonRequired') }]}
           >
             <Input.TextArea rows={3} maxLength={512} showCount />
           </Form.Item>
@@ -377,36 +381,36 @@ export default function SealAdminPage() {
             {(fields, { add, remove }) => (
               <Space direction="vertical" size="small" style={{ width: '100%' }}>
                 <Space>
-                  <span>用章文件</span>
+                  <span>{t('admin.seal.filesTitle')}</span>
                   <Button size="small" onClick={() => add()}>
-                    添加文件
+                    {t('admin.seal.addFile')}
                   </Button>
                 </Space>
                 {fields.map((field) => (
                   <Space key={field.key} size="small" align="baseline">
                     <Form.Item
                       name={[field.name, 'fileName']}
-                      rules={[{ required: true, message: '文件名称必填' }]}
+                      rules={[{ required: true, message: t('admin.seal.fileNameRequired') }]}
                     >
-                      <Input style={{ width: 260 }} placeholder="文件名称" maxLength={128} />
+                      <Input style={{ width: 260 }} placeholder={t('admin.seal.fileName')} maxLength={128} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'fileId']}>
                       <InputNumber
                         style={{ width: 160 }}
                         min={1}
                         precision={0}
-                        placeholder="文件ID（选填）"
+                        placeholder={t('admin.seal.fileIdPlaceholder')}
                       />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                      移除
+                      {t('admin.remove')}
                     </Button>
                   </Space>
                 ))}
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注" style={{ marginTop: 12 }}>
+          <Form.Item name="remark" label={t('common.remark')} style={{ marginTop: 12 }}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>

@@ -36,12 +36,15 @@ import {
   type PollStatus,
 } from '../../api/culture';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 投票状态文案 */
-const POLL_STATUS_META: Record<PollStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  PUBLISHED: { text: '进行中', color: 'success' },
-  CLOSED: { text: '已关闭', color: 'warning' },
+const POLL_STATUS_META: Record<PollStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'misc.poll.status.DRAFT', color: 'default' },
+  PUBLISHED: { labelKey: 'misc.poll.status.PUBLISHED', color: 'success' },
+  CLOSED: { labelKey: 'misc.poll.status.CLOSED', color: 'warning' },
 };
 
 /** 投票表单值 */
@@ -70,6 +73,7 @@ function rangeText(start?: string, end?: string): string {
 
 export default function PollPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [data, setData] = useState<Poll[]>([]);
   const [total, setTotal] = useState(0);
@@ -104,7 +108,7 @@ export default function PollPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票查询失败');
+      message.error(error instanceof Error ? error.message : tt('misc.poll.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -147,7 +151,7 @@ export default function PollPage() {
       });
       setModalOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票详情加载失败');
+      message.error(error instanceof Error ? error.message : t('misc.poll.detailLoadFailed'));
     }
   };
 
@@ -171,15 +175,15 @@ export default function PollPage() {
     try {
       if (editing) {
         await updatePoll(editing.id, payload);
-        message.success('投票已更新');
+        message.success(t('misc.poll.updated'));
       } else {
         await createPoll(payload);
-        message.success('投票已创建');
+        message.success(t('misc.poll.created'));
       }
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票保存失败');
+      message.error(error instanceof Error ? error.message : t('misc.poll.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -188,30 +192,30 @@ export default function PollPage() {
   const handlePublish = async (record: Poll) => {
     try {
       await publishPoll(record.id);
-      message.success('投票已发布');
+      message.success(t('misc.poll.published'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票发布失败');
+      message.error(error instanceof Error ? error.message : t('misc.poll.publishFailed'));
     }
   };
 
   const handleClose = async (record: Poll) => {
     try {
       await closePoll(record.id);
-      message.success('投票已关闭');
+      message.success(t('misc.poll.closed'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票关闭失败');
+      message.error(error instanceof Error ? error.message : t('misc.poll.closeFailed'));
     }
   };
 
   const handleDelete = async (record: Poll) => {
     try {
       await deletePoll(record.id);
-      message.success('投票已删除');
+      message.success(t('misc.poll.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票删除失败');
+      message.error(error instanceof Error ? error.message : t('misc.poll.deleteFailed'));
     }
   };
 
@@ -225,7 +229,7 @@ export default function PollPage() {
       setVoteDetail(detail);
       setSelectedIds(detail.options.filter((option) => option.myChoice).map((option) => option.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票详情加载失败');
+      message.error(error instanceof Error ? error.message : t('misc.poll.detailLoadFailed'));
     } finally {
       setVoteLoading(false);
     }
@@ -236,7 +240,7 @@ export default function PollPage() {
       return;
     }
     if (selectedIds.length === 0) {
-      message.error('请选择投票选项');
+      message.error(t('misc.poll.optionRequired'));
       return;
     }
     if (
@@ -244,17 +248,17 @@ export default function PollPage() {
       voteDetail.maxChoices &&
       selectedIds.length > voteDetail.maxChoices
     ) {
-      message.error(`最多选择 ${voteDetail.maxChoices} 项`);
+      message.error(tt('misc.poll.maxChoices', { count: voteDetail.maxChoices }));
       return;
     }
     setVoting(true);
     try {
       await votePoll(voteDetail.id, selectedIds);
-      message.success('投票已提交');
+      message.success(t('misc.poll.submitted'));
       setVoteOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '投票提交失败');
+      message.error(error instanceof Error ? error.message : t('misc.poll.submitFailed'));
     } finally {
       setVoting(false);
     }
@@ -263,62 +267,62 @@ export default function PollPage() {
   const votable = canVote && voteDetail?.status === 'PUBLISHED' && !voteDetail.myVoted;
 
   const columns: TableProps<Poll>['columns'] = [
-    { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: PollStatus) => {
         const meta = POLL_STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '起止时间',
+      title: t('misc.poll.timeRange'),
       key: 'timeRange',
       width: 300,
       render: (_value, record) => rangeText(record.startTime, record.endTime),
     },
     {
-      title: '创建人',
+      title: t('common.creator'),
       dataIndex: 'creatorName',
       key: 'creatorName',
       width: 110,
       render: (value: string | undefined, record) => value ?? record.creatorId ?? '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 260,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openVote(record)}>
-            {record.status === 'PUBLISHED' ? '投票' : '查看'}
+            {record.status === 'PUBLISHED' ? t('misc.poll.tab') : t('common.view')}
           </Button>
           {canManage && record.status === 'DRAFT' ? (
             <Button type="link" size="small" onClick={() => void openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canManage && record.status === 'DRAFT' ? (
-            <Popconfirm title="确认发布该投票？" onConfirm={() => void handlePublish(record)}>
+            <Popconfirm title={t('misc.poll.confirmPublish')} onConfirm={() => void handlePublish(record)}>
               <Button type="link" size="small">
-                发布
+                {t('misc.publish')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status === 'PUBLISHED' ? (
-            <Popconfirm title="确认关闭该投票？" onConfirm={() => void handleClose(record)}>
+            <Popconfirm title={t('misc.poll.confirmClose')} onConfirm={() => void handleClose(record)}>
               <Button type="link" size="small">
-                关闭
+                {t('common.close')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status !== 'PUBLISHED' ? (
-            <Popconfirm title="确认删除该投票？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('misc.poll.confirmDelete')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -332,7 +336,7 @@ export default function PollPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="投票标题"
+          placeholder={t('misc.poll.titleLabel')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -342,11 +346,11 @@ export default function PollPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(POLL_STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -356,10 +360,10 @@ export default function PollPage() {
         />
         {canManage ? (
           <Button type="primary" onClick={openCreate}>
-            新建投票
+            {t('misc.poll.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<Poll>
         rowKey="id"
@@ -376,7 +380,7 @@ export default function PollPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑投票' : '新建投票'}
+        title={editing ? t('misc.poll.edit') : t('misc.poll.create')}
         width={760}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -386,26 +390,26 @@ export default function PollPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="title"
-            label="标题"
-            rules={[{ required: true, message: '请输入投票标题' }]}
+            label={t('common.title')}
+            rules={[{ required: true, message: t('misc.poll.titleRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="description" label="说明">
-            <Input.TextArea rows={3} maxLength={1000} showCount placeholder="选填" />
+          <Form.Item name="description" label={t('common.description')}>
+            <Input.TextArea rows={3} maxLength={1000} showCount placeholder={t('misc.optional')} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="multipleChoice"
-              label="多选"
+              label={t('misc.poll.multi')}
               valuePropName="checked"
               style={{ flex: 1 }}
             >
-              <Switch checkedChildren="多选" unCheckedChildren="单选" />
+              <Switch checkedChildren={t('misc.poll.multi')} unCheckedChildren={t('misc.poll.single')} />
             </Form.Item>
             <Form.Item
               name="anonymous"
-              label="匿名投票"
+              label={t('misc.poll.anonymous')}
               valuePropName="checked"
               style={{ flex: 1 }}
             >
@@ -417,7 +421,7 @@ export default function PollPage() {
             >
               {({ getFieldValue }) =>
                 getFieldValue('multipleChoice') ? (
-                  <Form.Item name="maxChoices" label="最多可选数" style={{ flex: 1 }}>
+                  <Form.Item name="maxChoices" label={t('misc.poll.maxSelectable')} style={{ flex: 1 }}>
                     <InputNumber min={2} max={20} style={{ width: '100%' }} />
                   </Form.Item>
                 ) : null
@@ -426,8 +430,8 @@ export default function PollPage() {
           </Space>
           <Form.Item
             name="timeRange"
-            label="起止时间"
-            rules={[{ required: true, message: '请选择起止时间' }]}
+            label={t('misc.poll.timeRange')}
+            rules={[{ required: true, message: t('misc.poll.timeRangeRequired') }]}
           >
             <DatePicker.RangePicker showTime style={{ width: '100%' }} />
           </Form.Item>
@@ -437,7 +441,7 @@ export default function PollPage() {
               {
                 validator: async (_rule, value: Array<{ optionText: string }> | undefined) => {
                   if (!value || value.length < 2) {
-                    throw new Error('至少需要 2 个选项');
+                    throw new Error(t('misc.poll.minOptions'));
                   }
                 },
               },
@@ -449,10 +453,10 @@ export default function PollPage() {
                   <Space key={field.key} align="baseline" style={{ display: 'flex' }}>
                     <Form.Item
                       name={[field.name, 'optionText']}
-                      rules={[{ required: true, message: '请输入选项内容' }]}
+                      rules={[{ required: true, message: t('misc.poll.optionPlaceholder') }]}
                       style={{ flex: 1 }}
                     >
-                      <Input placeholder={`选项 ${index + 1}`} maxLength={128} />
+                      <Input placeholder={tt('misc.poll.optionLabel', { index: index + 1 })} maxLength={128} />
                     </Form.Item>
                     <Button
                       danger
@@ -460,13 +464,13 @@ export default function PollPage() {
                       disabled={fields.length <= 2}
                       onClick={() => remove(field.name)}
                     >
-                      删除
+                      {t('common.delete')}
                     </Button>
                   </Space>
                 ))}
                 <Space>
                   <Button type="dashed" onClick={() => add({ optionText: '' })}>
-                    新增选项
+                    {t('misc.poll.addOption')}
                   </Button>
                   <Form.ErrorList errors={errors} />
                 </Space>
@@ -477,9 +481,9 @@ export default function PollPage() {
       </Modal>
       <Modal
         open={voteOpen}
-        title={voteDetail?.title ?? '投票'}
+        title={voteDetail?.title ?? t('misc.poll.tab')}
         width={640}
-        okText="提交投票"
+        okText={t('misc.poll.submit')}
         onOk={() => void handleVote()}
         confirmLoading={voting}
         okButtonProps={{ disabled: !votable || selectedIds.length === 0 }}
@@ -492,16 +496,16 @@ export default function PollPage() {
               {voteDetail.description ? <div>{voteDetail.description}</div> : null}
               <Space wrap size={8}>
                 <Tag color={POLL_STATUS_META[voteDetail.status]?.color ?? 'default'}>
-                  {POLL_STATUS_META[voteDetail.status]?.text ?? voteDetail.status}
+                  {POLL_STATUS_META[voteDetail.status] ? t(POLL_STATUS_META[voteDetail.status].labelKey) : voteDetail.status}
                 </Tag>
                 <Tag color={voteDetail.multipleChoice ? 'blue' : 'default'}>
-                  {voteDetail.multipleChoice ? '多选' : '单选'}
+                  {voteDetail.multipleChoice ? t('misc.poll.multi') : t('misc.poll.single')}
                 </Tag>
                 {voteDetail.maxChoices && voteDetail.multipleChoice ? (
-                  <Tag>最多 {voteDetail.maxChoices} 项</Tag>
+                  <Tag>{t('misc.poll.maxTag', { count: voteDetail.maxChoices })}</Tag>
                 ) : null}
-                <Tag color="cyan">共 {voteDetail.totalVotes ?? 0} 票</Tag>
-                {voteDetail.myVoted ? <Tag color="success">已投票</Tag> : null}
+                <Tag color="cyan">{t('misc.poll.totalVotes', { count: voteDetail.totalVotes ?? 0 })}</Tag>
+                {voteDetail.myVoted ? <Tag color="success">{t('misc.poll.voted')}</Tag> : null}
               </Space>
               {voteDetail.multipleChoice ? (
                 <Checkbox.Group
@@ -519,7 +523,7 @@ export default function PollPage() {
                       <Checkbox key={option.id} value={option.id}>
                         {option.optionText}
                         <span style={{ color: '#888', marginLeft: 8 }}>
-                          {count} 票（{percent}%）
+                          {t('misc.poll.voteStat', { count, percent })}
                         </span>
                       </Checkbox>
                     );
@@ -541,7 +545,7 @@ export default function PollPage() {
                       <Radio key={option.id} value={option.id}>
                         {option.optionText}
                         <span style={{ color: '#888', marginLeft: 8 }}>
-                          {count} 票（{percent}%）
+                          {t('misc.poll.voteStat', { count, percent })}
                         </span>
                       </Radio>
                     );
@@ -551,10 +555,10 @@ export default function PollPage() {
               {!votable ? (
                 <span style={{ color: '#888' }}>
                   {voteDetail.myVoted
-                    ? '您已参与本次投票'
+                    ? t('misc.poll.alreadyVoted')
                     : voteDetail.status !== 'PUBLISHED'
-                      ? '该投票当前不可参与'
-                      : '暂无投票权限'}
+                      ? t('misc.poll.notOpen')
+                      : t('misc.poll.noPermission')}
                 </span>
               ) : null}
             </Space>

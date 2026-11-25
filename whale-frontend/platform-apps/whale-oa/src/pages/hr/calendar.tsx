@@ -22,6 +22,8 @@ import {
   type WorkCalendarView,
 } from '../../api/hr';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 表单字段 */
 interface FormValues {
@@ -42,6 +44,7 @@ interface Query {
 
 export default function CalendarCenter() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [form] = Form.useForm<FormValues>();
   const [data, setData] = useState<WorkCalendarView[]>([]);
   const [total, setTotal] = useState(0);
@@ -69,7 +72,7 @@ export default function CalendarCenter() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '工作日历查询失败');
+      message.error(error instanceof Error ? error.message : tt('hr.calendar.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -119,55 +122,55 @@ export default function CalendarCenter() {
     };
     try {
       await saveWorkCalendar(values.calendarDate.format('YYYY-MM-DD'), payload);
-      message.success('保存成功');
+      message.success(t('leave.saveSuccess'));
       setModalOpen(false);
       setEditing(null);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('hr.calendar.saveFailed'));
     }
   };
 
   const columns: TableProps<WorkCalendarView>['columns'] = [
-    { title: '日期', dataIndex: 'calendarDate', key: 'calendarDate', width: 140 },
+    { title: t('common.date'), dataIndex: 'calendarDate', key: 'calendarDate', width: 140 },
     {
-      title: '工作日',
+      title: t('hr.calendar.workday'),
       dataIndex: 'workday',
       key: 'workday',
       width: 100,
       render: (value: boolean) => (
-        <Tag color={value ? 'green' : 'default'}>{value ? '是' : '否'}</Tag>
+        <Tag color={value ? 'green' : 'default'}>{value ? t('common.yes') : t('common.no')}</Tag>
       ),
     },
     {
-      title: '工时',
+      title: t('hr.calendar.workHours'),
       dataIndex: 'workHours',
       key: 'workHours',
       width: 100,
       render: (value?: number) => value ?? 8,
     },
     {
-      title: '节假日名称',
+      title: t('hr.calendar.holidayName'),
       dataIndex: 'holidayName',
       key: 'holidayName',
       width: 160,
       render: (value?: string) => value || '-',
     },
     {
-      title: '备注',
+      title: t('common.remark'),
       dataIndex: 'remark',
       key: 'remark',
       ellipsis: true,
       render: (value?: string) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_value, record) =>
         canEdit ? (
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -177,7 +180,7 @@ export default function CalendarCenter() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <DatePicker
-          placeholder="开始日期"
+          placeholder={t('common.startDate')}
           value={query.startDate ? dayjs(query.startDate) : undefined}
           onChange={(value) =>
             setQuery((prev) => ({
@@ -188,7 +191,7 @@ export default function CalendarCenter() {
           }
         />
         <DatePicker
-          placeholder="结束日期"
+          placeholder={t('common.endDate')}
           value={query.endDate ? dayjs(query.endDate) : undefined}
           onChange={(value) =>
             setQuery((prev) => ({
@@ -200,10 +203,10 @@ export default function CalendarCenter() {
         />
         {canEdit ? (
           <Button type="primary" onClick={openCreate}>
-            配置工作日历
+            {t('hr.calendar.modal.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<WorkCalendarView>
         rowKey="calendarDate"
@@ -221,7 +224,7 @@ export default function CalendarCenter() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑工作日历' : '配置工作日历'}
+        title={editing ? t('hr.calendar.modal.edit') : t('hr.calendar.modal.create')}
         onOk={() => void handleOk()}
         onCancel={() => {
           setModalOpen(false);
@@ -232,22 +235,22 @@ export default function CalendarCenter() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="calendarDate"
-            label="日期"
-            rules={[{ required: true, message: '请选择日期' }]}
+            label={t('common.date')}
+            rules={[{ required: true, message: t('common.selectDate') }]}
           >
             <DatePicker style={{ width: '100%' }} disabled={Boolean(editing)} />
           </Form.Item>
-          <Form.Item name="workday" label="工作日" valuePropName="checked">
+          <Form.Item name="workday" label={t('hr.calendar.workday')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="workHours" label="当日标准工时">
+          <Form.Item name="workHours" label={t('hr.calendar.standardWorkHours')}>
             <InputNumber style={{ width: '100%' }} min={0} step={0.5} precision={1} />
           </Form.Item>
-          <Form.Item name="holidayName" label="节假日名称">
-            <Input placeholder="如 春节" maxLength={64} />
+          <Form.Item name="holidayName" label={t('hr.calendar.holidayName')}>
+            <Input placeholder={t('hr.calendar.holidayPlaceholder')} maxLength={64} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('hr.optional')} />
           </Form.Item>
         </Form>
       </Modal>

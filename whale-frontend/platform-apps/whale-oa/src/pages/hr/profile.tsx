@@ -26,13 +26,16 @@ import {
   type EmploymentStatus,
 } from '../../api/hr';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 在职状态文案与颜色 */
-const STATUS_META: Record<EmploymentStatus, { text: string; color: string }> = {
-  ACTIVE: { text: '在职', color: 'green' },
-  PROBATION: { text: '试用', color: 'blue' },
-  REGULAR: { text: '正式', color: 'cyan' },
-  LEFT: { text: '离职', color: 'default' },
+const STATUS_META: Record<EmploymentStatus, { labelKey: MessageKey; color: string }> = {
+  ACTIVE: { labelKey: 'hr.profile.status.ACTIVE', color: 'green' },
+  PROBATION: { labelKey: 'hr.profile.status.PROBATION', color: 'blue' },
+  REGULAR: { labelKey: 'hr.profile.status.REGULAR', color: 'cyan' },
+  LEFT: { labelKey: 'hr.profile.status.LEFT', color: 'default' },
 };
 
 /** 表单字段 */
@@ -65,6 +68,7 @@ function toDayjs(value?: string): Dayjs | undefined {
 
 export default function ProfileCenter() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [form] = Form.useForm<FormValues>();
   const [data, setData] = useState<EmployeeProfile[]>([]);
   const [total, setTotal] = useState(0);
@@ -88,7 +92,7 @@ export default function ProfileCenter() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '员工档案查询失败');
+      message.error(error instanceof Error ? error.message : tt('hr.profile.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -149,64 +153,64 @@ export default function ProfileCenter() {
     };
     try {
       await saveProfile(payload);
-      message.success('保存成功');
+      message.success(t('leave.saveSuccess'));
       setModalOpen(false);
       setEditing(null);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('hr.profile.saveFailed'));
     }
   };
 
   const remove = async (record: EmployeeProfile) => {
     try {
       await deleteProfile(record.userId);
-      message.success('已删除');
+      message.success(t('common.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : tt('hr.profile.deleteFailed'));
     }
   };
 
   const columns: TableProps<EmployeeProfile>['columns'] = [
-    { title: '用户ID', dataIndex: 'userId', key: 'userId', width: 140 },
+    { title: t('hr.field.userId'), dataIndex: 'userId', key: 'userId', width: 140 },
     {
-      title: '工号',
+      title: t('common.employeeNo'),
       dataIndex: 'employeeNo',
       key: 'employeeNo',
       width: 140,
       render: (value?: string) => value || '-',
     },
     {
-      title: '部门ID',
+      title: t('hr.profile.deptId'),
       dataIndex: 'deptId',
       key: 'deptId',
       width: 120,
       render: (value?: number) => value || '-',
     },
     {
-      title: '入职',
+      title: t('hr.profile.hireDate'),
       dataIndex: 'hireDate',
       key: 'hireDate',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '转正',
+      title: t('hr.profile.regularDate'),
       dataIndex: 'regularDate',
       key: 'regularDate',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '生日',
+      title: t('hr.profile.birthday'),
       dataIndex: 'birthday',
       key: 'birthday',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'employmentStatus',
       key: 'employmentStatus',
       width: 90,
@@ -214,21 +218,21 @@ export default function ProfileCenter() {
         if (!value) {
           return '-';
         }
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '文化墙展示',
+      title: t('hr.profile.cultureVisible'),
       dataIndex: 'cultureVisible',
       key: 'cultureVisible',
       width: 110,
       render: (value?: boolean) => (
-        <Tag color={value ? 'green' : 'default'}>{value ? '是' : '否'}</Tag>
+        <Tag color={value ? 'green' : 'default'}>{value ? t('common.yes') : t('common.no')}</Tag>
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => {
@@ -238,11 +242,11 @@ export default function ProfileCenter() {
         return (
           <Space size={4}>
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
-            <Popconfirm title="确认删除该员工档案？" onConfirm={() => void remove(record)}>
+            <Popconfirm title={t('hr.profile.confirmDelete')} onConfirm={() => void remove(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           </Space>
@@ -255,7 +259,7 @@ export default function ProfileCenter() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <InputNumber
-          placeholder="用户ID"
+          placeholder={t('hr.field.userId')}
           style={{ width: 160 }}
           min={1}
           precision={0}
@@ -266,7 +270,7 @@ export default function ProfileCenter() {
         />
         <Input.Search
           allowClear
-          placeholder="搜索工号"
+          placeholder={t('hr.profile.searchEmployeeNo')}
           style={{ width: 200 }}
           onSearch={(value) =>
             setQuery((prev) => ({ ...prev, current: 1, employeeNo: value.trim() }))
@@ -274,12 +278,12 @@ export default function ProfileCenter() {
         />
         <Select
           allowClear
-          placeholder="在职状态"
+          placeholder={t('hr.profile.employmentStatus')}
           style={{ width: 140 }}
           value={query.employmentStatus}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
             value,
-            label: meta.text,
+            label: t(meta.labelKey),
           }))}
           onChange={(value) =>
             setQuery((prev) => ({
@@ -291,10 +295,10 @@ export default function ProfileCenter() {
         />
         {canEdit ? (
           <Button type="primary" onClick={openCreate}>
-            新增员工档案
+            {t('hr.profile.modal.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<EmployeeProfile>
         rowKey="id"
@@ -312,7 +316,7 @@ export default function ProfileCenter() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑员工档案' : '新增员工档案'}
+        title={editing ? t('hr.profile.modal.edit') : t('hr.profile.modal.create')}
         onOk={() => void handleOk()}
         onCancel={() => {
           setModalOpen(false);
@@ -323,8 +327,8 @@ export default function ProfileCenter() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="userId"
-            label="用户ID"
-            rules={[{ required: true, message: '请输入用户ID' }]}
+            label={t('hr.field.userId')}
+            rules={[{ required: true, message: t('hr.field.pleaseInputUserId') }]}
           >
             <InputNumber
               style={{ width: '100%' }}
@@ -333,37 +337,37 @@ export default function ProfileCenter() {
               disabled={Boolean(editing)}
             />
           </Form.Item>
-          <Form.Item name="employeeNo" label="工号">
-            <Input placeholder="选填" maxLength={64} />
+          <Form.Item name="employeeNo" label={t('common.employeeNo')}>
+            <Input placeholder={t('hr.optional')} maxLength={64} />
           </Form.Item>
-          <Form.Item name="deptId" label="部门ID">
-            <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="选填" />
+          <Form.Item name="deptId" label={t('hr.profile.deptId')}>
+            <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.optional')} />
           </Form.Item>
-          <Form.Item name="hireDate" label="入职日期">
+          <Form.Item name="hireDate" label={t('hr.profile.hireDateLabel')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="regularDate" label="转正日期">
+          <Form.Item name="regularDate" label={t('hr.profile.regularDateLabel')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="birthday" label="生日">
+          <Form.Item name="birthday" label={t('hr.profile.birthday')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="employmentStatus" label="在职状态">
+          <Form.Item name="employmentStatus" label={t('hr.profile.employmentStatus')}>
             <Select
               options={Object.entries(STATUS_META).map(([value, meta]) => ({
                 value,
-                label: meta.text,
+                label: t(meta.labelKey),
               }))}
             />
           </Form.Item>
-          <Form.Item name="leaveDate" label="离职日期">
+          <Form.Item name="leaveDate" label={t('hr.profile.leaveDate')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="cultureVisible" label="文化墙展示" valuePropName="checked">
+          <Form.Item name="cultureVisible" label={t('hr.profile.cultureVisible')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('hr.optional')} />
           </Form.Item>
         </Form>
       </Modal>

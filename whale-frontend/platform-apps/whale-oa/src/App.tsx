@@ -1,4 +1,5 @@
 // OA 子应用根组件：审批中心 + 人事模块多路由菜单，按权限码过滤菜单可见性
+import { useMemo } from 'react';
 import { Layout, Menu } from 'antd';
 import type { MenuProps } from 'antd';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
@@ -39,70 +40,77 @@ import PollPage from './pages/poll';
 import SuggestionPage from './pages/suggestion';
 import ReportPage from './pages/report';
 import { hasPermission } from './utils/permission';
+import { useI18n } from './i18n';
+import type { MessageKey } from './i18n/messages';
 
 const { Header, Content, Sider } = Layout;
 
-/** 全部菜单项：key 为 basename 之后的路径，permission 为列表权限码 */
-const MENU_ITEMS = [
-  { key: '/approval', label: '审批中心', permission: 'sys:oa:approval:list' },
-  { key: '/approval/delegate', label: '代理设置', permission: 'sys:oa:approval:delegate' },
-  { key: '/approval/monitor', label: '流程监控', permission: 'sys:oa:approval:monitor' },
-  { key: '/hr/leave', label: '请假管理', permission: 'sys:oa:leave:list' },
-  { key: '/hr/overtime', label: '加班申请', permission: 'sys:oa:overtime:list' },
-  { key: '/hr/trip', label: '出差申请', permission: 'sys:oa:trip:list' },
-  { key: '/hr/leave-type', label: '假期类型', permission: 'sys:oa:hr:leave-type:list' },
-  { key: '/hr/leave-balance', label: '额度台账', permission: 'sys:oa:hr:balance:list' },
-  { key: '/hr/profile', label: '员工档案', permission: 'sys:oa:hr:profile:list' },
-  { key: '/hr/change', label: '人员异动', permission: 'sys:oa:hr:change:list' },
-  { key: '/hr/calendar', label: '工作日历', permission: 'sys:oa:hr:calendar:list' },
-  { key: '/attendance/punch', label: '打卡记录', permission: 'sys:oa:attendance:record:list' },
-  { key: '/attendance/daily', label: '考勤日报', permission: 'sys:oa:attendance:daily:list' },
-  { key: '/attendance/rules', label: '考勤配置', permission: 'sys:oa:attendance:config:list' },
+/** 全部菜单项：key 为 basename 之后的路径，labelKey 为词条键，permission 为列表权限码 */
+const MENU_ITEMS: Array<{ key: string; labelKey: MessageKey; permission: string }> = [
+  { key: '/approval', labelKey: 'nav.approval', permission: 'sys:oa:approval:list' },
+  { key: '/approval/delegate', labelKey: 'nav.delegate', permission: 'sys:oa:approval:delegate' },
+  { key: '/approval/monitor', labelKey: 'nav.monitor', permission: 'sys:oa:approval:monitor' },
+  { key: '/hr/leave', labelKey: 'nav.leave', permission: 'sys:oa:leave:list' },
+  { key: '/hr/overtime', labelKey: 'nav.overtime', permission: 'sys:oa:overtime:list' },
+  { key: '/hr/trip', labelKey: 'nav.trip', permission: 'sys:oa:trip:list' },
+  { key: '/hr/leave-type', labelKey: 'nav.leaveType', permission: 'sys:oa:hr:leave-type:list' },
+  { key: '/hr/leave-balance', labelKey: 'nav.leaveBalance', permission: 'sys:oa:hr:balance:list' },
+  { key: '/hr/profile', labelKey: 'nav.profile', permission: 'sys:oa:hr:profile:list' },
+  { key: '/hr/change', labelKey: 'nav.change', permission: 'sys:oa:hr:change:list' },
+  { key: '/hr/calendar', labelKey: 'nav.hrCalendar', permission: 'sys:oa:hr:calendar:list' },
+  { key: '/attendance/punch', labelKey: 'nav.punch', permission: 'sys:oa:attendance:record:list' },
+  { key: '/attendance/daily', labelKey: 'nav.daily', permission: 'sys:oa:attendance:daily:list' },
+  { key: '/attendance/rules', labelKey: 'nav.attendanceRules', permission: 'sys:oa:attendance:config:list' },
   {
     key: '/attendance/correction',
-    label: '补卡与异常',
+    labelKey: 'nav.correction',
     permission: 'sys:oa:attendance:config:list',
   },
-  { key: '/expense/apply', label: '报销申请', permission: 'sys:oa:expense:list' },
-  { key: '/expense/ledger', label: '报销台账', permission: 'sys:oa:expense:list' },
-  { key: '/expense/category', label: '费用类别', permission: 'sys:oa:expense:category:list' },
-  { key: '/admin/vehicle', label: '用车管理', permission: 'sys:oa:vehicle:list' },
-  { key: '/admin/seal', label: '用章申请', permission: 'sys:oa:seal:list' },
-  { key: '/admin/purchase', label: '采购申请', permission: 'sys:oa:purchase:list' },
-  { key: '/document/outgoing', label: '发文管理', permission: 'sys:oa:document:list' },
-  { key: '/document/incoming', label: '收文管理', permission: 'sys:oa:document:list' },
-  { key: '/document/template', label: '公文模板', permission: 'sys:oa:document:template' },
-  { key: '/document/archive', label: '公文归档', permission: 'sys:oa:document:archive' },
-  { key: '/collab/meeting', label: '会议管理', permission: 'sys:oa:meeting:list' },
-  { key: '/collab/calendar', label: '日程管理', permission: 'sys:oa:calendar:list' },
-  { key: '/collab/drive', label: '网盘', permission: 'sys:oa:drive:list' },
-  { key: '/collab/directory', label: '通讯录', permission: 'sys:oa:directory:view' },
-  { key: '/collab/workbench', label: '工作台', permission: 'sys:oa:workbench:view' },
-  { key: '/collab/notice', label: '公告管理', permission: 'sys:oa:notice:list' },
-  { key: '/collab/task', label: '我的任务', permission: 'sys:oa:task:list' },
-  { key: '/culture', label: '企业文化', permission: 'sys:oa:culture:list' },
-  { key: '/poll', label: '投票问卷', permission: 'sys:oa:poll:list' },
-  { key: '/suggestion', label: '建议箱', permission: 'sys:oa:suggestion:list' },
-  { key: '/report', label: '数据报表', permission: 'sys:oa:report:list' },
+  { key: '/expense/apply', labelKey: 'nav.expenseApply', permission: 'sys:oa:expense:list' },
+  { key: '/expense/ledger', labelKey: 'nav.expenseLedger', permission: 'sys:oa:expense:list' },
+  { key: '/expense/category', labelKey: 'nav.expenseCategory', permission: 'sys:oa:expense:category:list' },
+  { key: '/admin/vehicle', labelKey: 'nav.vehicle', permission: 'sys:oa:vehicle:list' },
+  { key: '/admin/seal', labelKey: 'nav.seal', permission: 'sys:oa:seal:list' },
+  { key: '/admin/purchase', labelKey: 'nav.purchase', permission: 'sys:oa:purchase:list' },
+  { key: '/document/outgoing', labelKey: 'nav.docOutgoing', permission: 'sys:oa:document:list' },
+  { key: '/document/incoming', labelKey: 'nav.docIncoming', permission: 'sys:oa:document:list' },
+  { key: '/document/template', labelKey: 'nav.docTemplate', permission: 'sys:oa:document:template' },
+  { key: '/document/archive', labelKey: 'nav.docArchive', permission: 'sys:oa:document:archive' },
+  { key: '/collab/meeting', labelKey: 'nav.meeting', permission: 'sys:oa:meeting:list' },
+  { key: '/collab/calendar', labelKey: 'nav.collabCalendar', permission: 'sys:oa:calendar:list' },
+  { key: '/collab/drive', labelKey: 'nav.drive', permission: 'sys:oa:drive:list' },
+  { key: '/collab/directory', labelKey: 'nav.directory', permission: 'sys:oa:directory:view' },
+  { key: '/collab/workbench', labelKey: 'nav.workbench', permission: 'sys:oa:workbench:view' },
+  { key: '/collab/notice', labelKey: 'nav.notice', permission: 'sys:oa:notice:list' },
+  { key: '/collab/task', labelKey: 'nav.task', permission: 'sys:oa:task:list' },
+  { key: '/culture', labelKey: 'nav.culture', permission: 'sys:oa:culture:list' },
+  { key: '/poll', labelKey: 'nav.poll', permission: 'sys:oa:poll:list' },
+  { key: '/suggestion', labelKey: 'nav.suggestion', permission: 'sys:oa:suggestion:list' },
+  { key: '/report', labelKey: 'nav.report', permission: 'sys:oa:report:list' },
 ];
-
-/** 按权限过滤后的菜单 */
-const menuItems: MenuProps['items'] = MENU_ITEMS.filter(
-  (item) => !item.permission || hasPermission(item.permission),
-).map(({ key, label }) => ({ key, label }));
 
 /** 默认落地页：首个可见菜单，避免无审批权限的用户落到 403 页面 */
 const DEFAULT_PATH =
   MENU_ITEMS.find((item) => !item.permission || hasPermission(item.permission))?.key ?? '/approval';
 
-function OaLayout() {
+export function OaLayout() {
+  const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
+
+  // 菜单标签渲染期现翻：把中文冻在模块级常量里，切语言后只有刷新才变
+  const menuItems = useMemo<MenuProps['items']>(
+    () =>
+      MENU_ITEMS.filter((item) => !item.permission || hasPermission(item.permission)).map(
+        ({ key, labelKey }) => ({ key, label: t(labelKey) }),
+      ),
+    [t],
+  );
 
   return (
     <Layout style={{ minHeight: '100%' }}>
       <Header style={{ display: 'flex', alignItems: 'center', color: '#fff' }}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>Whale OA - 办公协同</span>
+        <span style={{ fontSize: 16, fontWeight: 600 }}>Whale OA - {t('shell.appTitle')}</span>
       </Header>
       <Layout>
         <Sider width={200} theme="light">

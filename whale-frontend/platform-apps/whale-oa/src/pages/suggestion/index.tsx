@@ -29,21 +29,24 @@ import {
   type SuggestionStatus,
 } from '../../api/culture';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 建议类别文案 */
-const CATEGORY_META: Record<SuggestionCategory, { text: string; color: string }> = {
-  SUGGESTION: { text: '建议', color: 'blue' },
-  COMPLAINT: { text: '投诉', color: 'red' },
-  PRAISE: { text: '表扬', color: 'green' },
-  OTHER: { text: '其他', color: 'default' },
+const CATEGORY_META: Record<SuggestionCategory, { labelKey: MessageKey; color: string }> = {
+  SUGGESTION: { labelKey: 'misc.suggestion.category.SUGGESTION', color: 'blue' },
+  COMPLAINT: { labelKey: 'misc.suggestion.category.COMPLAINT', color: 'red' },
+  PRAISE: { labelKey: 'misc.suggestion.category.PRAISE', color: 'green' },
+  OTHER: { labelKey: 'misc.suggestion.category.OTHER', color: 'default' },
 };
 
 /** 建议状态文案 */
-const SUGGESTION_STATUS_META: Record<SuggestionStatus, { text: string; color: string }> = {
-  PENDING: { text: '待处理', color: 'default' },
-  PROCESSING: { text: '处理中', color: 'processing' },
-  REPLIED: { text: '已回复', color: 'success' },
-  CLOSED: { text: '已关闭', color: 'warning' },
+const SUGGESTION_STATUS_META: Record<SuggestionStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'misc.suggestion.status.PENDING', color: 'default' },
+  PROCESSING: { labelKey: 'misc.suggestion.status.PROCESSING', color: 'processing' },
+  REPLIED: { labelKey: 'misc.suggestion.status.REPLIED', color: 'success' },
+  CLOSED: { labelKey: 'misc.suggestion.status.CLOSED', color: 'warning' },
 };
 
 /** 建议表单值 */
@@ -68,13 +71,14 @@ function timeText(value?: string): string {
 /** 提交人展示（匿名时隐藏） */
 function submitterText(record: Suggestion): string {
   if (record.anonymous) {
-    return '匿名';
+    return tt('misc.suggestion.anonymous');
   }
   return record.submitterName || (record.submitterId ? String(record.submitterId) : '-');
 }
 
 export default function SuggestionPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [data, setData] = useState<Suggestion[]>([]);
   const [total, setTotal] = useState(0);
@@ -111,7 +115,7 @@ export default function SuggestionPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '建议查询失败');
+      message.error(error instanceof Error ? error.message : tt('misc.suggestion.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -139,11 +143,11 @@ export default function SuggestionPage() {
         content: values.content.trim(),
         anonymous: values.anonymous,
       });
-      message.success('建议已提交');
+      message.success(t('misc.suggestion.submitted'));
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '建议提交失败');
+      message.error(error instanceof Error ? error.message : t('misc.suggestion.submitFailed'));
     } finally {
       setSaving(false);
     }
@@ -157,7 +161,7 @@ export default function SuggestionPage() {
     try {
       setDetail(await getSuggestion(record.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '建议详情加载失败');
+      message.error(error instanceof Error ? error.message : t('misc.suggestion.detailLoadFailed'));
     }
   };
 
@@ -172,13 +176,13 @@ export default function SuggestionPage() {
         content: values.content.trim(),
         status: values.status,
       });
-      message.success('回复已提交');
+      message.success(t('misc.suggestion.replySubmitted'));
       replyForm.resetFields();
       replyForm.setFieldsValue({ status: 'REPLIED' });
       setDetail(await getSuggestion(detail.id));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '回复提交失败');
+      message.error(error instanceof Error ? error.message : t('misc.suggestion.replyFailed'));
     } finally {
       setReplying(false);
     }
@@ -190,56 +194,56 @@ export default function SuggestionPage() {
     }
     try {
       await closeSuggestion(detail.id);
-      message.success('建议已关闭');
+      message.success(t('misc.suggestion.closed'));
       setDetail(await getSuggestion(detail.id));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '建议关闭失败');
+      message.error(error instanceof Error ? error.message : t('misc.suggestion.closeFailed'));
     }
   };
 
   const columns: TableProps<Suggestion>['columns'] = [
-    { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '类别',
+      title: t('common.type'),
       dataIndex: 'category',
       key: 'category',
       width: 100,
       render: (value: SuggestionCategory) => {
         const meta = CATEGORY_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 110,
       render: (value: SuggestionStatus) => {
         const meta = SUGGESTION_STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '提交人',
+      title: t('misc.submitter'),
       key: 'submitter',
       width: 110,
       render: (_value, record) => submitterText(record),
     },
     {
-      title: '提交时间',
+      title: t('misc.submitTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 160,
       render: (value?: string) => timeText(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_value, record) => (
         <Button type="link" size="small" onClick={() => void openDetail(record)}>
-          详情
+          {t('common.detail')}
         </Button>
       ),
     },
@@ -250,7 +254,7 @@ export default function SuggestionPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="建议标题"
+          placeholder={t('misc.suggestion.titleLabel')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -260,11 +264,11 @@ export default function SuggestionPage() {
         />
         <Select
           allowClear
-          placeholder="类别"
+          placeholder={t('common.type')}
           style={{ width: 120 }}
           value={category || undefined}
           options={Object.entries(CATEGORY_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -274,11 +278,11 @@ export default function SuggestionPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 120 }}
           value={status || undefined}
           options={Object.entries(SUGGESTION_STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -287,7 +291,7 @@ export default function SuggestionPage() {
           }}
         />
         <Space size={6}>
-          <span>只看我的</span>
+          <span>{t('misc.suggestion.onlyMine')}</span>
           <Switch
             checked={mine}
             onChange={(checked) => {
@@ -298,10 +302,10 @@ export default function SuggestionPage() {
         </Space>
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            提交建议
+            {t('misc.suggestion.submit')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<Suggestion>
         rowKey="id"
@@ -318,7 +322,7 @@ export default function SuggestionPage() {
       />
       <Modal
         open={modalOpen}
-        title="提交建议"
+        title={t('misc.suggestion.submit')}
         width={640}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -326,29 +330,29 @@ export default function SuggestionPage() {
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}>
+          <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('misc.suggestion.titleRequired') }]}>
             <Input maxLength={128} />
           </Form.Item>
           <Form.Item
             name="category"
-            label="类别"
-            rules={[{ required: true, message: '请选择类别' }]}
+            label={t('common.type')}
+            rules={[{ required: true, message: t('misc.suggestion.categoryRequired') }]}
           >
             <Select
               options={Object.entries(CATEGORY_META).map(([value, meta]) => ({
-                label: meta.text,
+                label: t(meta.labelKey),
                 value,
               }))}
             />
           </Form.Item>
           <Form.Item
             name="content"
-            label="内容"
-            rules={[{ required: true, message: '请输入建议内容' }]}
+            label={t('common.content')}
+            rules={[{ required: true, message: t('misc.suggestion.contentRequired') }]}
           >
             <Input.TextArea rows={6} maxLength={5000} showCount />
           </Form.Item>
-          <Form.Item name="anonymous" label="匿名提交" valuePropName="checked">
+          <Form.Item name="anonymous" label={t('misc.suggestion.anonymousSubmit')} valuePropName="checked">
             <Switch />
           </Form.Item>
         </Form>
@@ -356,7 +360,7 @@ export default function SuggestionPage() {
       <Drawer
         open={detailOpen}
         width={640}
-        title={detail?.title ?? '建议详情'}
+        title={detail?.title ?? t('misc.suggestion.detailTitle')}
         onClose={() => setDetailOpen(false)}
       >
         {detail ? (
@@ -366,41 +370,41 @@ export default function SuggestionPage() {
               size="small"
               bordered
               items={[
-                { key: 'title', label: '标题', children: detail.title, span: 2 },
+                { key: 'title', label: t('common.title'), children: detail.title, span: 2 },
                 {
                   key: 'category',
-                  label: '类别',
-                  children: CATEGORY_META[detail.category]?.text ?? detail.category,
+                  label: t('common.type'),
+                  children: CATEGORY_META[detail.category] ? t(CATEGORY_META[detail.category].labelKey) : detail.category,
                 },
                 {
                   key: 'status',
-                  label: '状态',
-                  children: SUGGESTION_STATUS_META[detail.status]?.text ?? detail.status,
+                  label: t('common.status'),
+                  children: SUGGESTION_STATUS_META[detail.status] ? t(SUGGESTION_STATUS_META[detail.status].labelKey) : detail.status,
                 },
                 ...(detail.anonymous
                   ? []
                   : [
                       {
                         key: 'submitter',
-                        label: '提交人',
+                        label: t('misc.submitter'),
                         children: submitterText(detail),
                       },
                     ]),
-                { key: 'createTime', label: '提交时间', children: timeText(detail.createTime) },
-                { key: 'handler', label: '处理人', children: detail.handlerName || '-' },
-                { key: 'handledTime', label: '处理时间', children: timeText(detail.handledTime) },
+                { key: 'createTime', label: t('misc.submitTime'), children: timeText(detail.createTime) },
+                { key: 'handler', label: t('misc.suggestion.handler'), children: detail.handlerName || '-' },
+                { key: 'handledTime', label: t('misc.suggestion.handleTime'), children: timeText(detail.handledTime) },
               ]}
             />
             <div>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>内容</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('common.content')}</div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{detail.content || '-'}</div>
             </div>
             <div>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>回复</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('misc.suggestion.reply')}</div>
               <List
                 size="small"
                 dataSource={detail.replies}
-                locale={{ emptyText: '暂无回复' }}
+                locale={{ emptyText: t('misc.suggestion.noReply') }}
                 renderItem={(item) => (
                   <List.Item>
                     <Space direction="vertical" size={2} style={{ width: '100%' }}>
@@ -420,26 +424,26 @@ export default function SuggestionPage() {
               <Form form={replyForm} layout="vertical">
                 <Form.Item
                   name="content"
-                  label="回复内容"
-                  rules={[{ required: true, message: '请输入回复内容' }]}
+                  label={t('misc.suggestion.replyContent')}
+                  rules={[{ required: true, message: t('misc.suggestion.replyRequired') }]}
                 >
                   <Input.TextArea rows={3} maxLength={1000} showCount />
                 </Form.Item>
                 <Space size="middle" style={{ display: 'flex' }}>
-                  <Form.Item name="status" label="处理状态" style={{ flex: 1 }}>
+                  <Form.Item name="status" label={t('misc.suggestion.statusLabel')} style={{ flex: 1 }}>
                     <Select
                       options={[
-                        { label: '处理中', value: 'PROCESSING' },
-                        { label: '已回复', value: 'REPLIED' },
+                        { label: t('misc.suggestion.status.PROCESSING'), value: 'PROCESSING' },
+                        { label: t('misc.suggestion.status.REPLIED'), value: 'REPLIED' },
                       ]}
                     />
                   </Form.Item>
                   <Space>
                     <Button type="primary" loading={replying} onClick={() => void handleReply()}>
-                      回复
+                      {t('misc.suggestion.reply')}
                     </Button>
-                    <Popconfirm title="确认关闭该建议？" onConfirm={() => void handleClose()}>
-                      <Button danger>关闭</Button>
+                    <Popconfirm title={t('misc.suggestion.closeConfirm')} onConfirm={() => void handleClose()}>
+                      <Button danger>{t('common.close')}</Button>
                     </Popconfirm>
                   </Space>
                 </Space>

@@ -13,19 +13,12 @@ import {
 } from '../api/oa';
 import { getCurrentUser } from '../api/client';
 import { uploadOaFile } from '../api/file';
+import { useI18n } from '../i18n';
+import { tt } from '../i18n/t';
+import { enumOptions, labelOf, LEAVE_TYPE_LABEL_KEYS, PERIOD_LABEL_KEYS } from '../utils/dict';
 
-/** 请假类型选项 */
-const TYPE_OPTIONS: { value: OaLeaveType; label: string }[] = [
-  { value: 'ANNUAL', label: '年假' },
-  { value: 'SICK', label: '病假' },
-  { value: 'PERSONAL', label: '事假' },
-];
-
-/** 时段选项 */
-const PERIOD_OPTIONS: { value: OaLeavePeriod; label: string }[] = [
-  { value: 'AM', label: 'AM 上午' },
-  { value: 'PM', label: 'PM 下午' },
-];
+/** 本表单可选请假类型：其余类型只在后端字典存在，不在申请入口开放 */
+const SELECTABLE_LEAVE_TYPES: OaLeaveType[] = ['ANNUAL', 'SICK', 'PERSONAL'];
 
 /** 单笔申请附件上限 */
 const MAX_ATTACHMENTS = 5;
@@ -75,6 +68,7 @@ interface FormModalProps {
 
 export default function FormModal({ open, initial, onCancel, onSaved }: FormModalProps) {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [form] = Form.useForm<FormValues>();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
 
@@ -120,7 +114,7 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
   /** 附件选择前置校验：超过 20MB 的文件不进入待上传列表 */
   const handleBeforeUpload = (file: File) => {
     if (file.size > MAX_ATTACHMENT_SIZE) {
-      message.error('单个附件不能超过 20MB');
+      message.error(t('leave.attachmentTooLarge'));
       return Upload.LIST_IGNORE;
     }
     return true;
@@ -140,8 +134,8 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
         options.onSuccess?.(uploaded);
       } catch (error) {
         setFileList((prev) => prev.filter((item) => item.uid !== file.uid));
-        options.onError?.(error instanceof Error ? error : new Error('上传失败'));
-        message.error(error instanceof Error ? error.message : '附件上传失败');
+        options.onError?.(error instanceof Error ? error : new Error(tt('leave.uploadFailedError')));
+        message.error(error instanceof Error ? error.message : tt('leave.attachmentUploadFailed'));
       }
     })();
   };
@@ -160,11 +154,11 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
     const values = await form.validateFields();
     const doneFiles = fileList.filter((item) => item.status === 'done');
     if (fileList.some((item) => item.status === 'uploading')) {
-      message.warning('附件上传中，请稍候');
+      message.warning(t('leave.uploadingWarn'));
       return;
     }
     if (REQUIRES_ATTACHMENT_TYPES.includes(values.leaveType) && doneFiles.length === 0) {
-      message.warning('病假必须上传附件（1–5 个）');
+      message.warning(t('leave.sickNeedsAttachment'));
       return;
     }
     const fileIds = doneFiles
@@ -195,19 +189,19 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
       } else {
         await createLeave(payload);
       }
-      message.success('保存成功');
+      message.success(t('leave.saveSuccess'));
       form.resetFields();
       setFileList([]);
       onSaved();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : t('leave.saveFailed'));
     }
   };
 
   return (
     <Modal
       open={open}
-      title={initial ? '编辑请假申请' : '新增请假申请'}
+      title={initial ? t('leave.modal.edit') : t('leave.modal.create')}
       onOk={() => void handleOk()}
       onCancel={onCancel}
       destroyOnClose
@@ -215,69 +209,76 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
       <Form form={form} layout="vertical">
         <Form.Item
           name="code"
-          label="申请单号"
-          rules={[{ required: true, message: '请输入申请单号' }]}
+          label={t('leave.field.code')}
+          rules={[{ required: true, message: t('leave.required.code') }]}
         >
-          <Input placeholder="如 OA-LV-202610-001" maxLength={64} />
+          <Input placeholder={t('leave.codePlaceholder')} maxLength={64} />
         </Form.Item>
         <Form.Item
           name="applicant"
-          label="申请人"
-          rules={[{ required: true, message: '请输入申请人' }]}
+          label={t('leave.field.applicant')}
+          rules={[{ required: true, message: t('leave.required.applicant') }]}
         >
-          <Input placeholder="请输入申请人" maxLength={64} />
+          <Input placeholder={t('common.pleaseInput')} maxLength={64} />
         </Form.Item>
-        <Form.Item name="applicantId" label="申请人用户ID" extra="填用户ID后校验档案并冻结额度">
-          <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="选填" />
+        <Form.Item name="applicantId" label={t('leave.field.applicantId')}
+          extra={t('leave.field.applicantIdExtra')}>
+          <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('leave.optional')} />
         </Form.Item>
         <Form.Item
           name="leaveType"
-          label="请假类型"
-          rules={[{ required: true, message: '请选择请假类型' }]}
+          label={t('leave.field.leaveType')}
+          rules={[{ required: true, message: t('leave.required.leaveType') }]}
         >
-          <Select options={TYPE_OPTIONS} />
+          <Select
+            options={SELECTABLE_LEAVE_TYPES.map((value) => ({
+              value,
+              label: labelOf(LEAVE_TYPE_LABEL_KEYS, value, t),
+            }))}
+          />
         </Form.Item>
         <Form.Item
           name="range"
-          label="请假区间"
-          rules={[{ required: true, message: '请选择请假区间' }]}
+          label={t('leave.field.range')}
+          rules={[{ required: true, message: t('leave.required.range') }]}
         >
           <DatePicker.RangePicker style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item
           name="startPeriod"
-          label="开始时段"
-          rules={[{ required: true, message: '请选择开始时段' }]}
+          label={t('leave.field.startPeriod')}
+          rules={[{ required: true, message: t('leave.required.startPeriod') }]}
         >
-          <Select options={PERIOD_OPTIONS} />
+          <Select options={enumOptions(PERIOD_LABEL_KEYS, t)} />
         </Form.Item>
         <Form.Item
           name="endPeriod"
-          label="结束时段"
-          rules={[{ required: true, message: '请选择结束时段' }]}
+          label={t('leave.field.endPeriod')}
+          rules={[{ required: true, message: t('leave.required.endPeriod') }]}
         >
-          <Select options={PERIOD_OPTIONS} />
+          <Select options={enumOptions(PERIOD_LABEL_KEYS, t)} />
         </Form.Item>
-        <Form.Item name="handoverUserId" label="工作交接人用户ID">
-          <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="选填" />
+        <Form.Item name="handoverUserId" label={t('leave.field.handoverUserId')}>
+          <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('leave.optional')} />
         </Form.Item>
         <Form.Item
           name="days"
-          label="请假天数"
+          label={t('leave.field.days')}
           rules={[
-            { required: true, message: '请输入请假天数' },
-            { type: 'number', min: 0.5, max: 365, message: '天数需在 0.5 ~ 365 之间' },
+            { required: true, message: t('leave.required.days') },
+            { type: 'number', min: 0.5, max: 365, message: t('leave.daysRange') },
           ]}
         >
           <InputNumber style={{ width: '100%' }} min={0.5} max={365} step={0.5} precision={1} />
         </Form.Item>
-        <Form.Item name="reason" label="事由">
-          <Input.TextArea rows={3} maxLength={512} showCount placeholder="选填" />
+        <Form.Item name="reason" label={t('leave.field.reason')}>
+          <Input.TextArea rows={3} maxLength={512} showCount placeholder={t('leave.optional')} />
         </Form.Item>
-        <Form.Item name="remark" label="备注">
-          <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('leave.optional')} />
         </Form.Item>
-        <Form.Item label="附件" extra="病假必须上传；最多 5 个，单个不超过 20MB">
+        <Form.Item label={t('leave.field.attachment')}
+          extra={t('leave.field.attachmentExtra')}>
           <Upload
             multiple
             maxCount={MAX_ATTACHMENTS}
@@ -290,7 +291,7 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
               return true;
             }}
           >
-            <Button>选择文件</Button>
+            <Button>{t('leave.chooseFile')}</Button>
           </Upload>
         </Form.Item>
       </Form>

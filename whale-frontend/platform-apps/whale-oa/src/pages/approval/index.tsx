@@ -9,6 +9,10 @@ import type { ColumnsType } from 'antd/es/table';
 import ApprovalDetailDrawer from './detail';
 import { markCcRead, pageApproved, pageCc, pageInitiated, pagePending } from '../../api/approval';
 import type { ApprovalCcRow, ApprovalInstanceRow, ApprovalTaskRow } from '../../api/approval';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
+import { APPROVAL_STATUS_LABEL_KEYS, INSTANCE_STATUS_LABEL_KEYS, labelOf } from '../../utils/dict';
 
 /** 当前页签 */
 type CenterTab = 'initiated' | 'pending' | 'approved' | 'cc';
@@ -20,6 +24,7 @@ interface CenterRow {
   title?: string;
   initiator?: string;
   statusText?: string;
+  running?: boolean;
   nodeName?: string;
   createTime?: string;
   canOperate?: boolean;
@@ -28,29 +33,12 @@ interface CenterRow {
 }
 
 /** 页签定义 */
-const TABS: Array<{ key: CenterTab; label: string }> = [
-  { key: 'pending', label: '待我审批' },
-  { key: 'initiated', label: '我发起的' },
-  { key: 'approved', label: '我已审批' },
-  { key: 'cc', label: '抄送我的' },
+const TABS: Array<{ key: CenterTab; labelKey: MessageKey }> = [
+  { key: 'pending', labelKey: 'approval.tab.pending' },
+  { key: 'initiated', labelKey: 'approval.tab.initiated' },
+  { key: 'approved', labelKey: 'approval.tab.approved' },
+  { key: 'cc', labelKey: 'approval.tab.cc' },
 ];
-
-/** 实例状态文案 */
-const INSTANCE_STATUS: Record<number, string> = {
-  0: '运行中',
-  1: '已通过',
-  2: '已驳回',
-  3: '已撤销',
-};
-
-/** 本地审批状态文案 */
-const LOCAL_STATUS: Record<string, string> = {
-  RUNNING: '运行中',
-  APPROVED: '已通过',
-  REJECTED: '已驳回',
-  CANCELLED: '已撤销',
-  BROKEN: '异常',
-};
 
 /** 时间展示 */
 function formatTime(value?: string): string {
@@ -64,8 +52,10 @@ function fromInstance(row: ApprovalInstanceRow): CenterRow {
     workflowInstanceId: row.workflowInstanceId,
     title: row.businessTitle ?? row.title,
     initiator: row.initiator,
+    running: row.status === 0,
     statusText:
-      row.statusName ?? (row.status === undefined ? undefined : INSTANCE_STATUS[row.status]),
+      row.statusName ??
+      (row.status === undefined ? undefined : labelOf(INSTANCE_STATUS_LABEL_KEYS, row.status, tt)),
     nodeName: row.currentNodeKey,
     createTime: row.createTime,
   };
@@ -78,8 +68,9 @@ function fromTask(row: ApprovalTaskRow, kind: 'pending' | 'approved'): CenterRow
     workflowInstanceId: row.instanceId,
     title: row.businessTitle,
     initiator: row.initiatorName,
+    running: row.instanceStatus === 'RUNNING',
     statusText: row.instanceStatus
-      ? (LOCAL_STATUS[row.instanceStatus] ?? row.instanceStatus)
+      ? labelOf(APPROVAL_STATUS_LABEL_KEYS, row.instanceStatus, tt)
       : undefined,
     nodeName: row.nodeName,
     createTime: row.createTime,
@@ -94,8 +85,9 @@ function fromCc(row: ApprovalCcRow): CenterRow {
     workflowInstanceId: row.instanceId,
     title: row.businessTitle,
     initiator: row.initiatorName,
+    running: row.instanceStatus === 'RUNNING',
     statusText: row.instanceStatus
-      ? (LOCAL_STATUS[row.instanceStatus] ?? row.instanceStatus)
+      ? labelOf(APPROVAL_STATUS_LABEL_KEYS, row.instanceStatus, tt)
       : undefined,
     nodeName: row.nodeName,
     createTime: row.createTime,
@@ -105,6 +97,7 @@ function fromCc(row: ApprovalCcRow): CenterRow {
 }
 
 export default function ApprovalCenter() {
+  const { t } = useI18n();
   const [activeTab, setActiveTab] = useState<CenterTab>('pending');
   const [rows, setRows] = useState<CenterRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -137,7 +130,7 @@ export default function ApprovalCenter() {
         setTotal(result.total);
       }
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '加载审批列表失败');
+      message.error(err instanceof Error ? err.message : tt('approval.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -162,7 +155,7 @@ export default function ApprovalCenter() {
         await markCcRead(row.ccId);
         void load();
       } catch (err) {
-        message.warning(err instanceof Error ? err.message : '标记抄送已读失败');
+        message.warning(err instanceof Error ? err.message : tt('approval.ccMarkReadFailed'));
       }
     }
     setDetailId(row.workflowInstanceId);
@@ -171,53 +164,57 @@ export default function ApprovalCenter() {
 
   const columns: ColumnsType<CenterRow> = [
     {
-      title: '标题',
+      title: t('common.title'),
       dataIndex: 'title',
       ellipsis: true,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '发起人',
+      title: t('approval.initiator'),
       dataIndex: 'initiator',
       width: 110,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'statusText',
       width: 100,
-      render: (value: string | undefined) =>
-        value ? <Tag color={value === '运行中' ? 'processing' : 'default'}>{value}</Tag> : '-',
+      render: (value: string | undefined, row) =>
+        value ? <Tag color={row.running ? 'processing' : 'default'}>{value}</Tag> : '-',
     },
     {
-      title: activeTab === 'pending' || activeTab === 'approved' ? '审批节点' : '当前节点',
+      title:
+        activeTab === 'pending' || activeTab === 'approved'
+          ? t('approval.node.label')
+          : t('approval.node.current'),
       dataIndex: 'nodeName',
       width: 130,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '时间',
+      title: t('approval.col.time'),
       dataIndex: 'createTime',
       width: 170,
       render: (value: string | undefined) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 90,
       render: (_, row) => (
         <Button type="link" onClick={() => void openDetail(row)}>
-          查看
+          {t('common.view')}
         </Button>
       ),
     },
     ...(activeTab === 'cc'
       ? [
           {
-            title: '已读',
+            title: t('approval.read'),
             dataIndex: 'readFlag',
             width: 70,
-            render: (value: number | undefined) => (value === 1 ? '已读' : '未读'),
+            render: (value: number | undefined) =>
+              value === 1 ? t('approval.read') : t('approval.unread'),
           },
         ]
       : []),
@@ -225,26 +222,26 @@ export default function ApprovalCenter() {
 
   return (
     <Card
-      title="审批中心"
+      title={t('approval.center.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="搜索标题或业务单号"
+            placeholder={t('approval.searchPlaceholder')}
             style={{ width: 240 }}
             onSearch={(value) => {
               setKeyword(value);
               setCurrent(1);
             }}
           />
-          <Button onClick={() => void load()}>刷新</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </Space>
       }
     >
       <Tabs
         activeKey={activeTab}
         onChange={changeTab}
-        items={TABS.map((tab) => ({ key: tab.key, label: tab.label }))}
+        items={TABS.map((tab) => ({ key: tab.key, label: t(tab.labelKey) }))}
       />
       <Table<CenterRow>
         rowKey="key"
@@ -255,14 +252,16 @@ export default function ApprovalCenter() {
           activeTab === 'cc' && row.readFlag === 0 ? 'approval-unread-row' : ''
         }
         locale={{
-          emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无审批记录" />,
+          emptyText: (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('approval.empty')} />
+          ),
         }}
         pagination={{
           current,
           pageSize: size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (page, pageSize) => {
             setCurrent(page);
             setSize(pageSize);

@@ -31,21 +31,24 @@ import {
 } from '../../api/administrative';
 import { getCurrentUser } from '../../api/client';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 审批状态文案 */
-const STATUS_META: Record<OaAdministrativeStatus, { text: string; color: string }> = {
-  PENDING: { text: '待审批', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  CANCELLED: { text: '已撤销', color: 'default' },
+const STATUS_META: Record<OaAdministrativeStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.status.PENDING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  CANCELLED: { labelKey: 'dict.status.CANCELLED', color: 'default' },
 };
 
 /** ERP 推送状态文案 */
-const PUSH_META: Record<OaPurchasePushStatus, { text: string; color: string }> = {
-  NONE: { text: '未推送', color: 'default' },
-  PENDING: { text: '待推送', color: 'processing' },
-  SENT: { text: '已推送', color: 'success' },
-  FAILED: { text: '推送失败', color: 'error' },
+const PUSH_META: Record<OaPurchasePushStatus, { labelKey: MessageKey; color: string }> = {
+  NONE: { labelKey: 'dict.push.NONE', color: 'default' },
+  PENDING: { labelKey: 'dict.push.PENDING', color: 'processing' },
+  SENT: { labelKey: 'dict.push.PUSHED', color: 'success' },
+  FAILED: { labelKey: 'dict.push.FAILED', color: 'error' },
 };
 
 /** 采购单表单值 */
@@ -70,6 +73,7 @@ interface PurchaseFormValues {
 
 export default function PurchaseAdminPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const user = getCurrentUser();
   const [data, setData] = useState<OaPurchaseRequest[]>([]);
   const [total, setTotal] = useState(0);
@@ -101,7 +105,7 @@ export default function PurchaseAdminPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '采购申请查询失败');
+      message.error(error instanceof Error ? error.message : tt('admin.purchase.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -173,15 +177,15 @@ export default function PurchaseAdminPage() {
     try {
       if (editing) {
         await updatePurchase(editing.id, payload);
-        message.success('采购申请已更新');
+        message.success(t('admin.purchase.updated'));
       } else {
         await createPurchase(payload);
-        message.success('采购申请已创建并提交审批');
+        message.success(t('admin.purchase.created'));
       }
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '采购申请保存失败');
+      message.error(error instanceof Error ? error.message : tt('admin.purchase.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -190,46 +194,46 @@ export default function PurchaseAdminPage() {
   const handleCancel = async (record: OaPurchaseRequest) => {
     try {
       await updatePurchaseStatus(record.id, 'CANCELLED');
-      message.success('采购申请已撤销');
+      message.success(t('admin.purchase.cancelled'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '采购申请撤销失败');
+      message.error(error instanceof Error ? error.message : tt('admin.purchase.cancelFailed'));
     }
   };
 
   const handleDelete = async (record: OaPurchaseRequest) => {
     try {
       await deletePurchase(record.id);
-      message.success('采购申请已删除');
+      message.success(t('admin.purchase.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '采购申请删除失败');
+      message.error(error instanceof Error ? error.message : tt('admin.purchase.deleteFailed'));
     }
   };
 
   const handlePush = async (record: OaPurchaseRequest) => {
     try {
       await retryPurchasePush(record.id);
-      message.success('ERP 采购订单推送成功');
+      message.success(t('admin.purchase.pushSuccess'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'ERP 采购订单推送失败');
+      message.error(error instanceof Error ? error.message : tt('admin.purchase.pushFailed'));
     }
   };
 
   const columns: TableProps<OaPurchaseRequest>['columns'] = [
-    { title: '采购单号', dataIndex: 'code', key: 'code', width: 170 },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 110 },
-    { title: '采购事由', dataIndex: 'reason', key: 'reason', ellipsis: true },
+    { title: t('admin.purchase.code'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
+    { title: t('admin.purchase.reason'), dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
-      title: '预计到货',
+      title: t('admin.purchase.expectedDate'),
       dataIndex: 'expectedDate',
       key: 'expectedDate',
       width: 120,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '合计',
+      title: t('admin.purchase.total'),
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       width: 120,
@@ -237,54 +241,54 @@ export default function PurchaseAdminPage() {
       render: (value?: number) => Number(value ?? 0).toFixed(2),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaAdministrativeStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: 'ERP 推送',
+      title: t('admin.purchase.erpPush'),
       dataIndex: 'erpPushStatus',
       key: 'erpPushStatus',
       width: 110,
       render: (value: OaPurchasePushStatus) => {
-        const meta = PUSH_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = PUSH_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
-    { title: 'ERP 订单号', dataIndex: 'erpPoNo', key: 'erpPoNo', width: 170 },
+    { title: t('admin.purchase.erpPoNo'), dataIndex: 'erpPoNo', key: 'erpPoNo', width: 170 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 230,
       render: (_value, record) => (
         <Space size={4}>
           {record.status === 'PENDING' && canEdit ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {record.status === 'PENDING' && canEdit ? (
-            <Popconfirm title="确认撤销该采购申请？" onConfirm={() => void handleCancel(record)}>
+            <Popconfirm title={t('admin.purchase.confirmCancel')} onConfirm={() => void handleCancel(record)}>
               <Button type="link" size="small">
-                撤销
+                {t('admin.purchase.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'PENDING' && canDelete ? (
-            <Popconfirm title="确认删除该采购申请？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('admin.purchase.confirmDelete')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'APPROVED' && record.erpPushStatus !== 'SENT' && canPush ? (
             <Button type="link" size="small" onClick={() => void handlePush(record)}>
-              重试推送
+              {t('admin.purchase.retryPush')}
             </Button>
           ) : null}
         </Space>
@@ -297,7 +301,7 @@ export default function PurchaseAdminPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="单号/申请人"
+          placeholder={t('admin.keywordPlaceholder')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -307,11 +311,11 @@ export default function PurchaseAdminPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -321,10 +325,10 @@ export default function PurchaseAdminPage() {
         />
         <Select
           allowClear
-          placeholder="ERP 推送"
+          placeholder={t('admin.purchase.erpPush')}
           style={{ width: 130 }}
           value={pushStatus || undefined}
-          options={Object.entries(PUSH_META).map(([value, meta]) => ({ label: meta.text, value }))}
+          options={Object.entries(PUSH_META).map(([value, meta]) => ({ label: t(meta.labelKey), value }))}
           onChange={(value) => {
             setPushStatus((value as OaPurchasePushStatus) ?? '');
             setCurrent(1);
@@ -332,10 +336,10 @@ export default function PurchaseAdminPage() {
         />
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新建采购申请
+            {t('admin.purchase.createTitle')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaPurchaseRequest>
         rowKey="id"
@@ -352,7 +356,7 @@ export default function PurchaseAdminPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑采购申请' : '新建采购申请'}
+        title={editing ? t('admin.purchase.editTitle') : t('admin.purchase.createTitle')}
         width={900}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -363,47 +367,47 @@ export default function PurchaseAdminPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="applicant"
-              label="申请人"
-              rules={[{ required: true, message: '请输入申请人' }]}
+              label={t('common.applicant')}
+              rules={[{ required: true, message: t('admin.applicantRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="applicantId" label="申请人ID" style={{ flex: 1 }}>
+            <Form.Item name="applicantId" label={t('admin.applicantId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
-            <Form.Item name="deptId" label="部门ID" style={{ flex: 1 }}>
+            <Form.Item name="deptId" label={t('admin.deptId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Space>
           <Form.Item
             name="reason"
-            label="采购事由"
-            rules={[{ required: true, message: '请输入采购事由' }]}
+            label={t('admin.purchase.reason')}
+            rules={[{ required: true, message: t('admin.purchase.reasonRequired') }]}
           >
             <Input.TextArea rows={2} maxLength={512} showCount />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="expectedDate" label="预计到货日期" style={{ flex: 1 }}>
+            <Form.Item name="expectedDate" label={t('admin.purchase.expectedDateLabel')} style={{ flex: 1 }}>
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item
               name="supplierId"
-              label="供应商ID"
+              label={t('admin.purchase.supplierId')}
               style={{ flex: 1 }}
-              tooltip="推送 ERP 时必填，缺失将标记推送失败"
+              tooltip={t('admin.purchase.erpRequiredTip')}
             >
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
             <Form.Item
               name="warehouseId"
-              label="收货仓库ID"
+              label={t('admin.purchase.warehouseId')}
               style={{ flex: 1 }}
-              tooltip="推送 ERP 时必填，缺失将标记推送失败"
+              tooltip={t('admin.purchase.erpRequiredTip')}
             >
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
-            <Form.Item name="currency" label="币种" style={{ flex: 1 }}>
+            <Form.Item name="currency" label={t('admin.purchase.currency')} style={{ flex: 1 }}>
               <Input maxLength={8} />
             </Form.Item>
           </Space>
@@ -411,59 +415,59 @@ export default function PurchaseAdminPage() {
             {(fields, { add, remove }) => (
               <Space direction="vertical" size="small" style={{ width: '100%' }}>
                 <Space>
-                  <span>采购明细（合计由服务端重算）</span>
+                  <span>{t('admin.purchase.itemsTitle')}</span>
                   <Button
                     size="small"
                     onClick={() => add({ itemCode: '', quantity: 1, unitPrice: 0 })}
                   >
-                    添加明细
+                    {t('admin.purchase.addItem')}
                   </Button>
                 </Space>
                 {fields.map((field) => (
                   <Space key={field.key} size="small" align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'itemCode']}
-                      rules={[{ required: true, message: '物料编码必填' }]}
+                      rules={[{ required: true, message: t('admin.purchase.itemCodeRequired') }]}
                     >
-                      <Input style={{ width: 160 }} placeholder="物料编码" maxLength={64} />
+                      <Input style={{ width: 160 }} placeholder={t('admin.purchase.itemCode')} maxLength={64} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'itemName']}>
-                      <Input style={{ width: 200 }} placeholder="物料名称" maxLength={128} />
+                      <Input style={{ width: 200 }} placeholder={t('admin.purchase.itemName')} maxLength={128} />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
-                      rules={[{ required: true, message: '数量必填' }]}
+                      rules={[{ required: true, message: t('admin.purchase.quantityRequired') }]}
                     >
                       <InputNumber
                         style={{ width: 110 }}
                         min={0.001}
                         precision={3}
-                        placeholder="数量"
+                        placeholder={t('admin.purchase.quantity')}
                       />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'unitPrice']}
-                      rules={[{ required: true, message: '单价必填' }]}
+                      rules={[{ required: true, message: t('admin.purchase.unitPriceRequired') }]}
                     >
                       <InputNumber
                         style={{ width: 120 }}
                         min={0}
                         precision={2}
-                        placeholder="单价"
+                        placeholder={t('admin.purchase.unitPrice')}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'supplierAdvice']}>
-                      <Input style={{ width: 180 }} placeholder="供应商建议" maxLength={128} />
+                      <Input style={{ width: 180 }} placeholder={t('admin.purchase.supplierAdvice')} maxLength={128} />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                      移除
+                      {t('admin.remove')}
                     </Button>
                   </Space>
                 ))}
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注" style={{ marginTop: 12 }}>
+          <Form.Item name="remark" label={t('common.remark')} style={{ marginTop: 12 }}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>

@@ -8,50 +8,15 @@ import {
   type OaDeptNode,
   type OaDirectoryUser,
 } from '../../api/directory';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 通讯录分页大小 */
 const PAGE_SIZE = 20;
 
-/** 表格列：姓名、账号、部门、手机、邮箱 */
-const columns: TableProps<OaDirectoryUser>['columns'] = [
-  {
-    title: '姓名',
-    dataIndex: 'nickname',
-    key: 'nickname',
-    width: 120,
-    render: (_value: string | undefined, record) => record.nickname || record.username || '-',
-  },
-  {
-    title: '账号',
-    dataIndex: 'username',
-    key: 'username',
-    width: 140,
-    render: (value?: string) => value || '-',
-  },
-  {
-    title: '部门',
-    dataIndex: 'deptName',
-    key: 'deptName',
-    width: 160,
-    render: (_value: string | undefined, record) => record.deptName || record.deptId || '-',
-  },
-  {
-    title: '手机',
-    dataIndex: 'phone',
-    key: 'phone',
-    width: 140,
-    render: (value?: string) => value || '-',
-  },
-  {
-    title: '邮箱',
-    dataIndex: 'email',
-    key: 'email',
-    render: (value?: string) => value || '-',
-  },
-];
-
 export default function CollabDirectoryPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [depts, setDepts] = useState<OaDeptNode[]>([]);
   const [keyword, setKeyword] = useState('');
@@ -73,7 +38,7 @@ export default function CollabDirectoryPage() {
       setRecords(data.records);
       setTotal(data.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '通讯录加载失败');
+      message.error(error instanceof Error ? error.message : tt('collab.directory.loadFailed'));
       setRecords([]);
       setTotal(0);
     } finally {
@@ -94,7 +59,7 @@ export default function CollabDirectoryPage() {
           setDepts(nodes);
         }
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '部门加载失败');
+        message.error(error instanceof Error ? error.message : tt('collab.directory.deptLoadFailed'));
       }
     };
     void loadDepts();
@@ -103,12 +68,50 @@ export default function CollabDirectoryPage() {
     };
   }, [message]);
 
+  /** 表格列：姓名、账号、部门、手机、邮箱（渲染期现翻） */
+  const columns: TableProps<OaDirectoryUser>['columns'] = [
+    {
+      title: t('collab.field.userName'),
+      dataIndex: 'nickname',
+      key: 'nickname',
+      width: 120,
+      render: (_value: string | undefined, record) => record.nickname || record.username || '-',
+    },
+    {
+      title: t('collab.directory.account'),
+      dataIndex: 'username',
+      key: 'username',
+      width: 140,
+      render: (value?: string) => value || '-',
+    },
+    {
+      title: t('common.department'),
+      dataIndex: 'deptName',
+      key: 'deptName',
+      width: 160,
+      render: (_value: string | undefined, record) => record.deptName || record.deptId || '-',
+    },
+    {
+      title: t('collab.directory.phone'),
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 140,
+      render: (value?: string) => value || '-',
+    },
+    {
+      title: t('common.email'),
+      dataIndex: 'email',
+      key: 'email',
+      render: (value?: string) => value || '-',
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="姓名/账号"
+          placeholder={t('collab.directory.keyword')}
           style={{ width: 220 }}
           onSearch={(value) => {
             setKeyword(value.trim());
@@ -125,7 +128,7 @@ export default function CollabDirectoryPage() {
           allowClear
           showSearch
           treeDefaultExpandAll
-          placeholder="全部部门"
+          placeholder={t('collab.directory.allDepts')}
           style={{ width: 220 }}
           value={deptId}
           treeData={depts}
@@ -136,7 +139,7 @@ export default function CollabDirectoryPage() {
           }}
         />
         <Button loading={loading} onClick={() => void loadUsers()}>
-          刷新
+          {t('common.refresh')}
         </Button>
       </Space>
       <Table<OaDirectoryUser>
@@ -153,7 +156,9 @@ export default function CollabDirectoryPage() {
           onChange: (next) => setPage(next),
         }}
         locale={{
-          emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无通讯录数据" />,
+          emptyText: (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('collab.directory.empty')} />
+          ),
         }}
       />
     </Space>

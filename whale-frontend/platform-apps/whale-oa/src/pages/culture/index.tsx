@@ -36,19 +36,22 @@ import {
   type CultureEventType,
 } from '../../api/culture';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 动态类型文案 */
-const EVENT_TYPE_META: Record<CultureEventType, { text: string; color: string }> = {
-  MILESTONE: { text: '里程碑', color: 'gold' },
-  ACTIVITY: { text: '活动', color: 'blue' },
-  NEWS: { text: '新闻', color: 'cyan' },
+const EVENT_TYPE_META: Record<CultureEventType, { labelKey: MessageKey; color: string }> = {
+  MILESTONE: { labelKey: 'misc.culture.type.MILESTONE', color: 'gold' },
+  ACTIVITY: { labelKey: 'misc.culture.type.ACTIVITY', color: 'blue' },
+  NEWS: { labelKey: 'misc.culture.type.NEWS', color: 'cyan' },
 };
 
 /** 动态状态文案 */
-const EVENT_STATUS_META: Record<CultureEventStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  PUBLISHED: { text: '已发布', color: 'success' },
-  ARCHIVED: { text: '已归档', color: 'purple' },
+const EVENT_STATUS_META: Record<CultureEventStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'misc.culture.status.DRAFT', color: 'default' },
+  PUBLISHED: { labelKey: 'misc.culture.status.PUBLISHED', color: 'success' },
+  ARCHIVED: { labelKey: 'misc.culture.status.ARCHIVED', color: 'purple' },
 };
 
 /** 动态表单值 */
@@ -73,13 +76,14 @@ function timeText(value?: string): string {
 /** 生日/周年卡片描述 */
 function celebrationText(item: BirthdayCelebration): string {
   if (item.type === 'BIRTHDAY') {
-    return `生日：${item.birthday || '-'}`;
+    return tt('misc.culture.birthdayItem', { birthday: item.birthday || '-' });
   }
-  return `入职 ${item.hireDate || '-'}（${item.years ?? 0} 周年）`;
+  return tt('misc.culture.anniversaryItem', { date: item.hireDate || '-', years: item.years ?? 0 });
 }
 
 export default function CulturePage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [birthdays, setBirthdays] = useState<BirthdayCelebration[]>([]);
   const [events, setEvents] = useState<CultureEvent[]>([]);
@@ -117,7 +121,7 @@ export default function CulturePage() {
       setEvents(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '文化动态查询失败');
+      message.error(error instanceof Error ? error.message : tt('misc.culture.queryFailed'));
       setEvents([]);
       setTotal(0);
     } finally {
@@ -133,7 +137,7 @@ export default function CulturePage() {
     try {
       setBirthdays(await listBirthdays(dayjs().format('YYYY-MM-DD')));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '生日/周年查询失败');
+      message.error(error instanceof Error ? error.message : tt('misc.culture.birthdayQueryFailed'));
       setBirthdays([]);
     }
   }, [message]);
@@ -175,15 +179,15 @@ export default function CulturePage() {
     try {
       if (editing) {
         await updateCultureEvent(editing.id, payload);
-        message.success('文化动态已更新');
+        message.success(t('misc.culture.updated'));
       } else {
         await createCultureEvent(payload);
-        message.success('文化动态已创建');
+        message.success(t('misc.culture.created'));
       }
       setModalOpen(false);
       await loadEvents();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '文化动态保存失败');
+      message.error(error instanceof Error ? error.message : t('misc.culture.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -192,20 +196,20 @@ export default function CulturePage() {
   const handlePublish = async (record: CultureEvent) => {
     try {
       await publishCultureEvent(record.id);
-      message.success('文化动态已发布');
+      message.success(t('misc.culture.published'));
       await loadEvents();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '文化动态发布失败');
+      message.error(error instanceof Error ? error.message : t('misc.culture.publishFailed'));
     }
   };
 
   const handleDelete = async (record: CultureEvent) => {
     try {
       await deleteCultureEvent(record.id);
-      message.success('文化动态已删除');
+      message.success(t('misc.culture.deleted'));
       await loadEvents();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '文化动态删除失败');
+      message.error(error instanceof Error ? error.message : t('misc.culture.deleteFailed'));
     }
   };
 
@@ -215,7 +219,7 @@ export default function CulturePage() {
     try {
       setDetail(await getCultureEvent(record.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '文化动态详情加载失败');
+      message.error(error instanceof Error ? error.message : t('misc.culture.detailLoadFailed'));
     }
   };
 
@@ -237,76 +241,80 @@ export default function CulturePage() {
         targetName: wishTarget.userName,
         content: values.content.trim(),
       });
-      message.success('祝福已送达');
+      message.success(t('misc.culture.wishSent'));
       setWishTarget(null);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '祝福发送失败');
+      message.error(error instanceof Error ? error.message : t('misc.culture.wishFailed'));
     } finally {
       setWishing(false);
     }
   };
 
   const columns: TableProps<CultureEvent>['columns'] = [
-    { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'eventType',
       key: 'eventType',
       width: 100,
       render: (value: CultureEventType) => {
-        const meta = EVENT_TYPE_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = EVENT_TYPE_META[value];
+        return (
+          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
+        );
       },
     },
     {
-      title: '日期',
+      title: t('common.date'),
       dataIndex: 'eventDate',
       key: 'eventDate',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: CultureEventStatus) => {
-        const meta = EVENT_STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = EVENT_STATUS_META[value];
+        return (
+          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
+        );
       },
     },
     {
-      title: '发布时间',
+      title: t('misc.publishTime'),
       dataIndex: 'publishTime',
       key: 'publishTime',
       width: 160,
       render: (value?: string) => timeText(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 220,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openDetail(record)}>
-            详情
+            {t('common.detail')}
           </Button>
           {canManage && record.status === 'DRAFT' ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canManage && record.status === 'DRAFT' ? (
-            <Popconfirm title="确认发布该动态？" onConfirm={() => void handlePublish(record)}>
+            <Popconfirm title={t('misc.culture.confirmPublish')} onConfirm={() => void handlePublish(record)}>
               <Button type="link" size="small">
-                发布
+                {t('misc.publish')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status !== 'PUBLISHED' ? (
-            <Popconfirm title="确认删除该动态？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('misc.culture.confirmDelete')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -319,7 +327,7 @@ export default function CulturePage() {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Card
         size="small"
-        title="今日生日 / 周年"
+        title={t('misc.culture.birthdaySection')}
         extra={<span style={{ color: '#888' }}>{dayjs().format('YYYY-MM-DD')}</span>}
       >
         {birthdays.length > 0 ? (
@@ -332,12 +340,12 @@ export default function CulturePage() {
                 title={item.userName ?? String(item.userId)}
                 extra={
                   <Tag color={item.type === 'BIRTHDAY' ? 'red' : 'blue'}>
-                    {item.type === 'BIRTHDAY' ? '生日' : '周年'}
+                    {item.type === 'BIRTHDAY' ? t('misc.culture.birthday') : t('misc.culture.anniversary')}
                   </Tag>
                 }
                 actions={[
                   <Button key="wish" type="link" size="small" onClick={() => openWish(item)}>
-                    送祝福
+                    {t('misc.culture.wishAction')}
                   </Button>,
                 ]}
               >
@@ -346,13 +354,13 @@ export default function CulturePage() {
             ))}
           </Space>
         ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="今日暂无生日或周年" />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('misc.culture.birthdayEmpty')} />
         )}
       </Card>
       <Space wrap>
         <Input
           allowClear
-          placeholder="动态标题"
+          placeholder={t('misc.culture.titleLabel')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -362,11 +370,11 @@ export default function CulturePage() {
         />
         <Select
           allowClear
-          placeholder="类型"
+          placeholder={t('common.type')}
           style={{ width: 120 }}
           value={eventType || undefined}
           options={Object.entries(EVENT_TYPE_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -376,11 +384,11 @@ export default function CulturePage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(EVENT_STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -390,10 +398,10 @@ export default function CulturePage() {
         />
         {canManage ? (
           <Button type="primary" onClick={openCreate}>
-            发布动态
+            {t('misc.culture.publishShort')}
           </Button>
         ) : null}
-        <Button onClick={() => void loadEvents()}>刷新</Button>
+        <Button onClick={() => void loadEvents()}>{t('common.refresh')}</Button>
       </Space>
       <Table<CultureEvent>
         rowKey="id"
@@ -410,7 +418,7 @@ export default function CulturePage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑文化动态' : '发布文化动态'}
+        title={editing ? t('misc.culture.edit') : t('misc.culture.publish')}
         width={640}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -418,43 +426,43 @@ export default function CulturePage() {
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="title" label="标题" rules={[{ required: true, message: '请输入标题' }]}>
+          <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('misc.culture.titleRequired') }]}>
             <Input maxLength={128} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="eventType"
-              label="类型"
+              label={t('common.type')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请选择类型' }]}
+              rules={[{ required: true, message: t('misc.culture.typeRequired') }]}
             >
               <Select
                 options={Object.entries(EVENT_TYPE_META).map(([value, meta]) => ({
-                  label: meta.text,
+                  label: t(meta.labelKey),
                   value,
                 }))}
               />
             </Form.Item>
             <Form.Item
               name="eventDate"
-              label="日期"
+              label={t('common.date')}
               style={{ flex: 1 }}
-              rules={[{ required: true, message: '请选择日期' }]}
+              rules={[{ required: true, message: t('misc.culture.dateRequired') }]}
             >
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item name="content" label="正文">
-            <Input.TextArea rows={5} maxLength={5000} showCount placeholder="选填" />
+          <Form.Item name="content" label={t('misc.body')}>
+            <Input.TextArea rows={5} maxLength={5000} showCount placeholder={t('misc.optional')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('misc.optional')} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={wishTarget !== null}
-        title={wishTarget ? `送祝福：${wishTarget.userName ?? wishTarget.userId}` : '送祝福'}
+        title={wishTarget ? tt('misc.culture.wishTitle', { name: wishTarget.userName ?? wishTarget.userId }) : t('misc.culture.wishAction')}
         onOk={() => void handleWish()}
         confirmLoading={wishing}
         onCancel={() => setWishTarget(null)}
@@ -463,8 +471,8 @@ export default function CulturePage() {
         <Form form={wishForm} layout="vertical">
           <Form.Item
             name="content"
-            label="祝福内容"
-            rules={[{ required: true, message: '请输入祝福内容' }]}
+            label={t('misc.culture.wishContent')}
+            rules={[{ required: true, message: t('misc.culture.wishContentRequired') }]}
           >
             <Input.TextArea rows={4} maxLength={255} showCount />
           </Form.Item>
@@ -473,7 +481,7 @@ export default function CulturePage() {
       <Drawer
         open={detailOpen}
         width={640}
-        title={detail?.title ?? '文化动态详情'}
+        title={detail?.title ?? t('misc.culture.detailTitle')}
         onClose={() => setDetailOpen(false)}
       >
         {detail ? (
@@ -485,22 +493,22 @@ export default function CulturePage() {
               items={[
                 {
                   key: 'eventType',
-                  label: '类型',
-                  children: EVENT_TYPE_META[detail.eventType]?.text ?? detail.eventType,
+                  label: t('common.type'),
+                  children: EVENT_TYPE_META[detail.eventType] ? t(EVENT_TYPE_META[detail.eventType].labelKey) : detail.eventType,
                 },
                 {
                   key: 'status',
-                  label: '状态',
-                  children: EVENT_STATUS_META[detail.status]?.text ?? detail.status,
+                  label: t('common.status'),
+                  children: EVENT_STATUS_META[detail.status] ? t(EVENT_STATUS_META[detail.status].labelKey) : detail.status,
                 },
-                { key: 'eventDate', label: '日期', children: detail.eventDate || '-' },
-                { key: 'publisher', label: '发布人', children: detail.publisherName || '-' },
-                { key: 'publishTime', label: '发布时间', children: timeText(detail.publishTime) },
-                { key: 'remark', label: '备注', children: detail.remark || '-' },
+                { key: 'eventDate', label: t('common.date'), children: detail.eventDate || '-' },
+                { key: 'publisher', label: t('misc.culture.publisher'), children: detail.publisherName || '-' },
+                { key: 'publishTime', label: t('misc.publishTime'), children: timeText(detail.publishTime) },
+                { key: 'remark', label: t('common.remark'), children: detail.remark || '-' },
               ]}
             />
             <div>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>正文</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('misc.body')}</div>
               <div style={{ whiteSpace: 'pre-wrap' }}>{detail.content || '-'}</div>
             </div>
           </Space>

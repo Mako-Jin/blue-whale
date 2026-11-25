@@ -27,15 +27,18 @@ import {
   type LeaveTypeView,
 } from '../../api/hr';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 流水动作文案与颜色 */
-const ACTION_META: Record<LeaveBalanceAction, { text: string; color: string }> = {
-  INIT: { text: '初始化', color: 'blue' },
-  ADJUST: { text: '调整', color: 'purple' },
-  FREEZE: { text: '冻结', color: 'processing' },
-  RELEASE: { text: '释放', color: 'warning' },
-  DEDUCT: { text: '扣减', color: 'success' },
-  GRANT: { text: '增补', color: 'cyan' },
+const ACTION_META: Record<LeaveBalanceAction, { labelKey: MessageKey; color: string }> = {
+  INIT: { labelKey: 'hr.balance.action.INIT', color: 'blue' },
+  ADJUST: { labelKey: 'hr.balance.action.ADJUST', color: 'purple' },
+  FREEZE: { labelKey: 'hr.balance.action.FREEZE', color: 'processing' },
+  RELEASE: { labelKey: 'hr.balance.action.RELEASE', color: 'warning' },
+  DEDUCT: { labelKey: 'hr.balance.action.DEDUCT', color: 'success' },
+  GRANT: { labelKey: 'hr.balance.action.GRANT', color: 'cyan' },
 };
 
 /** 初始化表单字段 */
@@ -52,6 +55,7 @@ interface AdjustFormValues {
 
 export default function LeaveBalanceCenter() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<LeaveBalanceView[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -96,7 +100,7 @@ export default function LeaveBalanceCenter() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '额度查询失败');
+      message.error(error instanceof Error ? error.message : tt('hr.balance.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -121,7 +125,7 @@ export default function LeaveBalanceCenter() {
       setLogs(page.records);
       setLogTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '额度流水加载失败');
+      message.error(error instanceof Error ? error.message : tt('hr.balance.logFailed'));
       setLogs([]);
       setLogTotal(0);
     } finally {
@@ -148,11 +152,11 @@ export default function LeaveBalanceCenter() {
     const values = await initForm.validateFields();
     try {
       await initLeaveBalance({ userId: values.userId, year: values.year });
-      message.success('额度初始化完成');
+      message.success(t('hr.balance.initDone'));
       setInitOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '额度初始化失败');
+      message.error(error instanceof Error ? error.message : tt('hr.balance.initFailed'));
     }
   };
 
@@ -172,37 +176,37 @@ export default function LeaveBalanceCenter() {
         totalDays: values.totalDays,
         remark: values.remark?.trim() || undefined,
       });
-      message.success('额度调整成功');
+      message.success(t('hr.balance.adjustDone'));
       setAdjusting(null);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '额度调整失败');
+      message.error(error instanceof Error ? error.message : tt('hr.balance.adjustFailed'));
     }
   };
 
   const columns: TableProps<LeaveBalanceView>['columns'] = [
-    { title: '用户ID', dataIndex: 'userId', key: 'userId', width: 140 },
+    { title: t('hr.field.userId'), dataIndex: 'userId', key: 'userId', width: 140 },
     {
-      title: '假期类型',
+      title: t('hr.balance.leaveType'),
       dataIndex: 'leaveTypeId',
       key: 'leaveTypeId',
       width: 160,
       render: (value: number) => typeMap.get(value) ?? `#${value}`,
     },
-    { title: '年份', dataIndex: 'balanceYear', key: 'balanceYear', width: 90 },
-    { title: '总额', dataIndex: 'totalDays', key: 'totalDays', width: 100 },
-    { title: '已用', dataIndex: 'usedDays', key: 'usedDays', width: 100 },
-    { title: '冻结', dataIndex: 'frozenDays', key: 'frozenDays', width: 100 },
-    { title: '可用', dataIndex: 'availableDays', key: 'availableDays', width: 100 },
+    { title: t('hr.balance.year'), dataIndex: 'balanceYear', key: 'balanceYear', width: 90 },
+    { title: t('hr.balance.totalDays'), dataIndex: 'totalDays', key: 'totalDays', width: 100 },
+    { title: t('hr.balance.usedDays'), dataIndex: 'usedDays', key: 'usedDays', width: 100 },
+    { title: t('hr.balance.action.FREEZE'), dataIndex: 'frozenDays', key: 'frozenDays', width: 100 },
+    { title: t('hr.balance.availableDays'), dataIndex: 'availableDays', key: 'availableDays', width: 100 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           {canEdit ? (
             <Button type="link" size="small" onClick={() => openAdjust(record)}>
-              调整额度
+              {t('hr.balance.adjustTitle')}
             </Button>
           ) : null}
           <Button
@@ -213,7 +217,7 @@ export default function LeaveBalanceCenter() {
               setLogBalance(record);
             }}
           >
-            流水
+            {t('hr.balance.logs')}
           </Button>
         </Space>
       ),
@@ -222,49 +226,49 @@ export default function LeaveBalanceCenter() {
 
   const logColumns: TableProps<LeaveBalanceLogView>['columns'] = [
     {
-      title: '动作',
+      title: t('hr.balance.log.action'),
       dataIndex: 'action',
       key: 'action',
       width: 90,
       render: (value: LeaveBalanceAction) => {
-        const meta = ACTION_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = ACTION_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
-    { title: '变动天数', dataIndex: 'days', key: 'days', width: 90 },
+    { title: t('hr.balance.log.days'), dataIndex: 'days', key: 'days', width: 90 },
     {
-      title: '总额度',
+      title: t('hr.balance.log.totalRange'),
       key: 'totalRange',
       width: 130,
       render: (_value, record) => `${record.beforeTotal} → ${record.afterTotal}`,
     },
     {
-      title: '已使用',
+      title: t('hr.balance.log.usedRange'),
       key: 'usedRange',
       width: 130,
       render: (_value, record) => `${record.beforeUsed} → ${record.afterUsed}`,
     },
     {
-      title: '冻结',
+      title: t('hr.balance.action.FREEZE'),
       key: 'frozenRange',
       width: 130,
       render: (_value, record) => `${record.beforeFrozen} → ${record.afterFrozen}`,
     },
     {
-      title: '时间',
+      title: t('hr.balance.log.time'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 170,
       render: (value?: string) => value || '-',
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
   ];
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <InputNumber
-          placeholder="用户ID"
+          placeholder={t('hr.field.userId')}
           style={{ width: 160 }}
           min={1}
           precision={0}
@@ -276,7 +280,7 @@ export default function LeaveBalanceCenter() {
         />
         <Select
           allowClear
-          placeholder="假期类型"
+          placeholder={t('hr.balance.leaveType')}
           style={{ width: 160 }}
           value={leaveTypeId}
           options={types.map((item) => ({ label: item.name, value: item.id }))}
@@ -286,7 +290,7 @@ export default function LeaveBalanceCenter() {
           }}
         />
         <InputNumber
-          placeholder="年份"
+          placeholder={t('hr.balance.year')}
           style={{ width: 120 }}
           min={2000}
           max={2100}
@@ -299,10 +303,10 @@ export default function LeaveBalanceCenter() {
         />
         {canEdit ? (
           <Button type="primary" onClick={openInit}>
-            初始化额度
+            {t('hr.balance.initTitle')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<LeaveBalanceView>
         rowKey="id"
@@ -322,7 +326,7 @@ export default function LeaveBalanceCenter() {
       />
       <Modal
         open={initOpen}
-        title="初始化额度"
+        title={t('hr.balance.initTitle')}
         onOk={() => void handleInit()}
         onCancel={() => setInitOpen(false)}
         destroyOnClose
@@ -330,15 +334,15 @@ export default function LeaveBalanceCenter() {
         <Form form={initForm} layout="vertical">
           <Form.Item
             name="userId"
-            label="用户ID"
-            rules={[{ required: true, message: '请输入用户ID' }]}
+            label={t('hr.field.userId')}
+            rules={[{ required: true, message: t('hr.field.pleaseInputUserId') }]}
           >
             <InputNumber style={{ width: '100%' }} min={1} precision={0} />
           </Form.Item>
           <Form.Item
             name="year"
-            label="额度年份"
-            rules={[{ required: true, message: '请输入额度年份' }]}
+            label={t('hr.balance.quotaYear')}
+            rules={[{ required: true, message: t('hr.balance.pleaseInputYear') }]}
           >
             <InputNumber style={{ width: '100%' }} min={2000} max={2100} precision={0} />
           </Form.Item>
@@ -346,7 +350,7 @@ export default function LeaveBalanceCenter() {
       </Modal>
       <Modal
         open={Boolean(adjusting)}
-        title="调整额度"
+        title={t('hr.balance.adjustTitle')}
         onOk={() => void handleAdjust()}
         onCancel={() => setAdjusting(null)}
         destroyOnClose
@@ -354,20 +358,20 @@ export default function LeaveBalanceCenter() {
         <Form form={adjustForm} layout="vertical">
           <Form.Item
             name="totalDays"
-            label="新的总额度"
-            rules={[{ required: true, message: '请输入总额度' }]}
+            label={t('hr.balance.newTotal')}
+            rules={[{ required: true, message: t('hr.balance.pleaseInputTotal') }]}
           >
             <InputNumber style={{ width: '100%' }} min={0} precision={2} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('hr.optional')} />
           </Form.Item>
         </Form>
       </Modal>
       <Drawer
         open={Boolean(logBalance)}
         width={900}
-        title={logBalance ? `额度流水 - 用户 ${logBalance.userId}` : '额度流水'}
+        title={logBalance ? t('hr.balance.logTitle', { userId: logBalance.userId }) : t('hr.balance.logTitle')}
         onClose={() => setLogBalance(null)}
       >
         <Table<LeaveBalanceLogView>

@@ -42,33 +42,36 @@ import {
   type OaDriveSubjectType,
 } from '../../api/drive';
 import { uploadOaFile } from '../../api/file';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 文件列表分页大小 */
 const PAGE_SIZE = 20;
 
 /** 范围文案 */
-const SCOPE_META: Record<OaDriveScope, { text: string; color: string }> = {
-  PERSONAL: { text: '个人', color: 'blue' },
-  DEPARTMENT: { text: '部门', color: 'purple' },
+const SCOPE_META: Record<OaDriveScope, { labelKey: MessageKey; color: string }> = {
+  PERSONAL: { labelKey: 'collab.drive.scope.PERSONAL', color: 'blue' },
+  DEPARTMENT: { labelKey: 'collab.drive.scope.DEPARTMENT', color: 'purple' },
 };
 
 /** 授权主体类型选项 */
-const SUBJECT_OPTIONS = [
-  { label: '用户', value: 'USER' as OaDriveSubjectType },
-  { label: '部门', value: 'DEPT' as OaDriveSubjectType },
+const SUBJECT_OPTIONS: { labelKey: MessageKey; value: OaDriveSubjectType }[] = [
+  { labelKey: 'collab.drive.subject.USER', value: 'USER' },
+  { labelKey: 'collab.drive.subject.DEPT', value: 'DEPT' },
 ];
 
 /** 授权效果选项 */
-const EFFECT_OPTIONS = [
-  { label: '允许', value: 'ALLOW' as OaDriveAclEffect },
-  { label: '拒绝', value: 'DENY' as OaDriveAclEffect },
+const EFFECT_OPTIONS: { labelKey: MessageKey; value: OaDriveAclEffect }[] = [
+  { labelKey: 'collab.drive.effect.ALLOW', value: 'ALLOW' },
+  { labelKey: 'collab.drive.effect.DENY', value: 'DENY' },
 ];
 
 /** 授权权限选项 */
-const PERMISSION_OPTIONS = [
-  { label: '只读', value: 'READ' as OaDriveAclPermission },
-  { label: '读写', value: 'WRITE' as OaDriveAclPermission },
-  { label: '管理', value: 'MANAGE' as OaDriveAclPermission },
+const PERMISSION_OPTIONS: { labelKey: MessageKey; value: OaDriveAclPermission }[] = [
+  { labelKey: 'collab.drive.permission.READ', value: 'READ' },
+  { labelKey: 'collab.drive.permission.WRITE', value: 'WRITE' },
+  { labelKey: 'collab.drive.permission.MANAGE', value: 'MANAGE' },
 ];
 
 /** 新建文件夹表单值 */
@@ -113,6 +116,7 @@ function formatSize(bytes?: number): string {
 
 export default function CollabDrivePage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [parentId, setParentId] = useState(0);
   const [crumbs, setCrumbs] = useState<OaDriveFolder[]>([]);
@@ -158,7 +162,7 @@ export default function CollabDrivePage() {
       setTotal(filePage.total);
       setQuota(quotaData);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     } finally {
       setLoading(false);
     }
@@ -201,11 +205,11 @@ export default function CollabDrivePage() {
     setSaving(true);
     try {
       await createDriveFolder(payload);
-      message.success('文件夹已创建');
+      message.success(t('collab.drive.folderCreated'));
       setFolderModal(false);
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     } finally {
       setSaving(false);
     }
@@ -227,11 +231,11 @@ export default function CollabDrivePage() {
         name: values.name.trim(),
         sortNo: values.sortNo,
       });
-      message.success('文件夹已重命名');
+      message.success(t('collab.drive.folderRenamed'));
       setRenameTarget(null);
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     } finally {
       setSaving(false);
     }
@@ -240,20 +244,20 @@ export default function CollabDrivePage() {
   const removeFolder = async (folder: OaDriveFolder) => {
     try {
       await deleteDriveFolder(folder.id);
-      message.success('文件夹已删除');
+      message.success(t('collab.drive.folderDeleted'));
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     }
   };
 
   const removeFile = async (file: OaDriveFile) => {
     try {
       await deleteDriveFile(file.id);
-      message.success('文件已删除');
+      message.success(t('collab.drive.fileDeleted'));
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     }
   };
 
@@ -261,7 +265,7 @@ export default function CollabDrivePage() {
     try {
       await downloadDriveFile(file.id, file.fileName);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     }
   };
 
@@ -270,10 +274,10 @@ export default function CollabDrivePage() {
     try {
       const uploaded = await uploadOaFile(file);
       await registerDriveFile({ folderId: parentId, fileId: uploaded.id });
-      message.success(`${file.name} 上传成功`);
+      message.success(tt('collab.drive.uploadSuccess', { name: file.name }));
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     } finally {
       setUploading(false);
     }
@@ -297,7 +301,7 @@ export default function CollabDrivePage() {
       );
       setAclOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     }
   };
 
@@ -329,7 +333,7 @@ export default function CollabDrivePage() {
     }
     const invalid = aclRows.some((row) => row.subjectId <= 0);
     if (invalid) {
-      message.error('请输入有效的主体ID');
+      message.error(t('collab.drive.invalidSubject'));
       return;
     }
     const entries: OaDriveAcl[] = aclRows.map((row) => ({
@@ -342,10 +346,10 @@ export default function CollabDrivePage() {
     setAclSaving(true);
     try {
       await replaceDriveAcls(aclTarget.id, entries);
-      message.success('授权已保存');
+      message.success(t('collab.drive.aclSaved'));
       setAclOpen(false);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('common.failed'));
     } finally {
       setAclSaving(false);
     }
@@ -357,7 +361,7 @@ export default function CollabDrivePage() {
       : 0;
 
   const breadcrumbItems = [
-    { title: '全部文件', onClick: () => goToLevel(0) },
+    { title: t('collab.drive.allFiles'), onClick: () => goToLevel(0) },
     ...crumbs.map((folder, index) => ({
       title: folder.name,
       onClick: () => goToLevel(index + 1),
@@ -366,7 +370,7 @@ export default function CollabDrivePage() {
 
   const aclColumns: TableProps<AclRow>['columns'] = [
     {
-      title: '主体类型',
+      title: t('collab.drive.subjectType'),
       dataIndex: 'subjectType',
       key: 'subjectType',
       width: 110,
@@ -374,13 +378,13 @@ export default function CollabDrivePage() {
         <Select
           value={value}
           style={{ width: '100%' }}
-          options={SUBJECT_OPTIONS}
+          options={SUBJECT_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.value }))}
           onChange={(next: OaDriveSubjectType) => updateAclRow(row.key, { subjectType: next })}
         />
       ),
     },
     {
-      title: '主体ID',
+      title: t('collab.drive.subjectId'),
       dataIndex: 'subjectId',
       key: 'subjectId',
       width: 120,
@@ -395,20 +399,20 @@ export default function CollabDrivePage() {
       ),
     },
     {
-      title: '主体名称',
+      title: t('collab.drive.subjectName'),
       dataIndex: 'subjectName',
       key: 'subjectName',
       render: (value: string | undefined, row) => (
         <Input
           value={value}
           maxLength={64}
-          placeholder="可选"
+          placeholder={t('collab.optional')}
           onChange={(event) => updateAclRow(row.key, { subjectName: event.target.value })}
         />
       ),
     },
     {
-      title: '效果',
+      title: t('collab.drive.effect'),
       dataIndex: 'effect',
       key: 'effect',
       width: 100,
@@ -416,13 +420,13 @@ export default function CollabDrivePage() {
         <Select
           value={value}
           style={{ width: '100%' }}
-          options={EFFECT_OPTIONS}
+          options={EFFECT_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.value }))}
           onChange={(next: OaDriveAclEffect) => updateAclRow(row.key, { effect: next })}
         />
       ),
     },
     {
-      title: '权限',
+      title: t('collab.drive.permission'),
       dataIndex: 'permission',
       key: 'permission',
       width: 100,
@@ -430,18 +434,18 @@ export default function CollabDrivePage() {
         <Select
           value={value}
           style={{ width: '100%' }}
-          options={PERMISSION_OPTIONS}
+          options={PERMISSION_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.value }))}
           onChange={(next: OaDriveAclPermission) => updateAclRow(row.key, { permission: next })}
         />
       ),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 70,
       render: (_value, row) => (
         <Button type="link" size="small" danger onClick={() => removeAclRow(row.key)}>
-          移除
+          {t('collab.remove')}
         </Button>
       ),
     },
@@ -449,7 +453,7 @@ export default function CollabDrivePage() {
 
   const fileColumns: TableProps<OaDriveFile>['columns'] = [
     {
-      title: '文件名',
+      title: t('collab.drive.fileName'),
       dataIndex: 'fileName',
       key: 'fileName',
       ellipsis: true,
@@ -461,42 +465,42 @@ export default function CollabDrivePage() {
       ),
     },
     {
-      title: '大小',
+      title: t('collab.drive.size'),
       dataIndex: 'fileSize',
       key: 'fileSize',
       width: 110,
       render: (value?: number) => formatSize(value),
     },
     {
-      title: '上传人',
+      title: t('collab.drive.uploader'),
       dataIndex: 'uploaderName',
       key: 'uploaderName',
       width: 120,
       render: (value: string | undefined, record) => value ?? record.uploaderId ?? '-',
     },
     {
-      title: '上传时间',
+      title: t('collab.drive.uploadTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 170,
       render: (value?: string) => timeText(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void download(record)}>
-            下载
+            {t('common.download')}
           </Button>
           <Popconfirm
-            title="确认删除该文件？"
-            description="删除后不可恢复"
+            title={t('collab.drive.confirmDeleteFile')}
+            description={t('collab.drive.irreversible')}
             onConfirm={() => void removeFile(record)}
           >
             <Button type="link" size="small" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -518,10 +522,13 @@ export default function CollabDrivePage() {
         >
           <Breadcrumb items={breadcrumbItems} />
           <Space size={8}>
-            <span>配额</span>
+            <span>{t('collab.drive.quota')}</span>
             <Progress percent={quotaPercent} size="small" style={{ width: 160, marginBottom: 0 }} />
             <span>
-              已用 {formatSize(quota?.usedBytes)} / {formatSize(quota?.totalBytes)}
+              {t('collab.drive.used', {
+                used: formatSize(quota?.usedBytes),
+                total: formatSize(quota?.totalBytes),
+              })}
             </span>
           </Space>
         </div>
@@ -536,9 +543,9 @@ export default function CollabDrivePage() {
               minHeight: 240,
             }}
           >
-            <div style={{ fontWeight: 600, marginBottom: 8 }}>文件夹</div>
+            <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('collab.drive.folder')}</div>
             {folders.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无文件夹" />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('collab.drive.noFolders')} />
             ) : (
               <Space direction="vertical" size={6} style={{ width: '100%' }}>
                 {folders.map((folder) => (
@@ -577,11 +584,11 @@ export default function CollabDrivePage() {
                         color={SCOPE_META[folder.scope]?.color ?? 'default'}
                         style={{ marginInlineEnd: 0 }}
                       >
-                        {SCOPE_META[folder.scope]?.text ?? folder.scope}
+                        {SCOPE_META[folder.scope] ? t(SCOPE_META[folder.scope].labelKey) : folder.scope}
                       </Tag>
                     </div>
                     <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>
-                      所有者：{folder.ownerName ?? folder.ownerId}
+                      {t('collab.drive.owner', { name: folder.ownerName ?? folder.ownerId })}
                     </div>
                     {folder.manageable ? (
                       <Space
@@ -590,18 +597,18 @@ export default function CollabDrivePage() {
                         onClick={(event) => event.stopPropagation()}
                       >
                         <Button type="link" size="small" onClick={() => openRename(folder)}>
-                          重命名
+                          {t('collab.drive.rename')}
                         </Button>
                         <Button type="link" size="small" onClick={() => void openAcl(folder)}>
-                          授权
+                          {t('collab.drive.authorize')}
                         </Button>
                         <Popconfirm
-                          title="文件夹需为空才能删除"
-                          description="确认删除该文件夹？"
+                          title={t('collab.drive.folderMustEmpty')}
+                          description={t('collab.drive.confirmDeleteFolder')}
                           onConfirm={() => void removeFolder(folder)}
                         >
                           <Button type="link" size="small" danger>
-                            删除
+                            {t('common.delete')}
                           </Button>
                         </Popconfirm>
                       </Space>
@@ -615,7 +622,7 @@ export default function CollabDrivePage() {
             <Space direction="vertical" size="middle" style={{ width: '100%' }}>
               <Space wrap>
                 <Button type="primary" onClick={openCreateFolder}>
-                  新建文件夹
+                  {t('collab.drive.createFolder')}
                 </Button>
                 <Upload
                   multiple
@@ -624,12 +631,12 @@ export default function CollabDrivePage() {
                   disabled={parentId === 0}
                 >
                   <Button icon={<UploadOutlined />} loading={uploading} disabled={parentId === 0}>
-                    上传
+                    {t('common.upload')}
                   </Button>
                 </Upload>
                 <Input.Search
                   allowClear
-                  placeholder="文件名"
+                  placeholder={t('collab.drive.fileName')}
                   style={{ width: 220 }}
                   onSearch={(value) => {
                     setKeyword(value.trim());
@@ -637,7 +644,7 @@ export default function CollabDrivePage() {
                   }}
                 />
                 <Button loading={loading} onClick={() => void loadData()}>
-                  刷新
+                  {t('common.refresh')}
                 </Button>
               </Space>
               <Table<OaDriveFile>
@@ -659,7 +666,7 @@ export default function CollabDrivePage() {
       </Space>
       <Modal
         open={folderModal}
-        title="新建文件夹"
+        title={t('collab.drive.createFolder')}
         onOk={() => void saveFolder()}
         confirmLoading={saving}
         onCancel={() => setFolderModal(false)}
@@ -668,15 +675,15 @@ export default function CollabDrivePage() {
         <Form form={folderForm} layout="vertical">
           <Form.Item
             name="name"
-            label="文件夹名称"
-            rules={[{ required: true, message: '请输入文件夹名称' }]}
+            label={t('collab.drive.folderName')}
+            rules={[{ required: true, message: t('collab.drive.nameRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="scope" label="范围" rules={[{ required: true, message: '请选择范围' }]}>
+          <Form.Item name="scope" label={t('collab.drive.scope')} rules={[{ required: true, message: t('collab.drive.scopeRequired') }]}>
             <Select
               options={Object.entries(SCOPE_META).map(([value, meta]) => ({
-                label: meta.text,
+                label: t(meta.labelKey),
                 value,
               }))}
             />
@@ -686,22 +693,22 @@ export default function CollabDrivePage() {
               getFieldValue('scope') === 'DEPARTMENT' ? (
                 <Form.Item
                   name="deptId"
-                  label="部门ID"
-                  rules={[{ required: true, message: '请输入部门ID' }]}
+                  label={t('collab.field.deptId')}
+                  rules={[{ required: true, message: t('collab.validation.deptIdRequired') }]}
                 >
                   <InputNumber style={{ width: '100%' }} min={1} precision={0} />
                 </Form.Item>
               ) : null
             }
           </Form.Item>
-          <Form.Item name="sortNo" label="排序号">
+          <Form.Item name="sortNo" label={t('collab.field.sortNo')}>
             <InputNumber style={{ width: '100%' }} min={0} precision={0} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={renameTarget !== null}
-        title="重命名文件夹"
+        title={t('collab.drive.renameTitle')}
         onOk={() => void saveRename()}
         confirmLoading={saving}
         onCancel={() => setRenameTarget(null)}
@@ -710,19 +717,19 @@ export default function CollabDrivePage() {
         <Form form={renameForm} layout="vertical">
           <Form.Item
             name="name"
-            label="文件夹名称"
-            rules={[{ required: true, message: '请输入文件夹名称' }]}
+            label={t('collab.drive.folderName')}
+            rules={[{ required: true, message: t('collab.drive.nameRequired') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="sortNo" label="排序号">
+          <Form.Item name="sortNo" label={t('collab.field.sortNo')}>
             <InputNumber style={{ width: '100%' }} min={0} precision={0} />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={aclOpen}
-        title={aclTarget ? `授权：${aclTarget.name}` : '目录授权'}
+        title={aclTarget ? t('collab.drive.aclTitle', { name: aclTarget.name }) : t('collab.drive.aclDefaultTitle')}
         width={760}
         onOk={() => void saveAcls()}
         confirmLoading={aclSaving}
@@ -731,7 +738,7 @@ export default function CollabDrivePage() {
       >
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <Button type="dashed" onClick={addAclRow}>
-            添加授权条目
+            {t('collab.drive.addAcl')}
           </Button>
           <Table<AclRow>
             rowKey="key"
@@ -739,7 +746,7 @@ export default function CollabDrivePage() {
             pagination={false}
             columns={aclColumns}
             dataSource={aclRows}
-            locale={{ emptyText: '暂无授权条目' }}
+            locale={{ emptyText: t('collab.drive.noAcl') }}
           />
         </Space>
       </Modal>

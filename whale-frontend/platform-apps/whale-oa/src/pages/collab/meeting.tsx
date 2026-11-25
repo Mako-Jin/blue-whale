@@ -46,20 +46,26 @@ import {
   type OaParticipantStatus,
 } from '../../api/collab';
 import { getCurrentUser } from '../../api/client';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 import { hasPermission } from '../../utils/permission';
 
 /** 会议状态文案 */
-const MEETING_STATUS_META: Record<OaMeetingStatus, { text: string; color: string }> = {
-  SCHEDULED: { text: '已预约', color: 'processing' },
-  FINISHED: { text: '已结束', color: 'success' },
-  CANCELLED: { text: '已取消', color: 'default' },
+const MEETING_STATUS_META: Record<OaMeetingStatus, { labelKey: MessageKey; color: string }> = {
+  SCHEDULED: { labelKey: 'collab.meeting.status.SCHEDULED', color: 'processing' },
+  FINISHED: { labelKey: 'collab.meeting.status.FINISHED', color: 'success' },
+  CANCELLED: { labelKey: 'collab.meeting.status.CANCELLED', color: 'default' },
 };
 
 /** 参会状态文案 */
-const PARTICIPANT_STATUS_META: Record<OaParticipantStatus, { text: string; color: string }> = {
-  INVITED: { text: '待参会', color: 'processing' },
-  ATTENDED: { text: '已出席', color: 'success' },
-  ABSENT: { text: '缺席', color: 'error' },
+const PARTICIPANT_STATUS_META: Record<
+  OaParticipantStatus,
+  { labelKey: MessageKey; color: string }
+> = {
+  INVITED: { labelKey: 'collab.meeting.participantStatus.INVITED', color: 'processing' },
+  ATTENDED: { labelKey: 'collab.meeting.participantStatus.ATTENDED', color: 'success' },
+  ABSENT: { labelKey: 'collab.meeting.participantStatus.ABSENT', color: 'error' },
 };
 
 /** 会议室表单值 */
@@ -112,6 +118,7 @@ function timeText(value?: string): string {
 
 export default function CollabMeetingPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const user = getCurrentUser();
 
   const [rooms, setRooms] = useState<OaMeetingRoom[]>([]);
@@ -154,7 +161,7 @@ export default function CollabMeetingPage() {
       setRooms(page.records);
       setRoomTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '会议室查询失败');
+      message.error(error instanceof Error ? error.message : tt('collab.meeting.roomQueryFailed'));
       setRooms([]);
       setRoomTotal(0);
     }
@@ -164,7 +171,9 @@ export default function CollabMeetingPage() {
     try {
       setRoomOptions(await listRooms());
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '启用会议室查询失败');
+      message.error(
+        error instanceof Error ? error.message : tt('collab.meeting.roomOptionsFailed'),
+      );
     }
   }, [message]);
 
@@ -179,7 +188,7 @@ export default function CollabMeetingPage() {
       setMeetings(page.records);
       setMeetingTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '会议查询失败');
+      message.error(error instanceof Error ? error.message : tt('collab.meeting.queryFailed'));
       setMeetings([]);
       setMeetingTotal(0);
     }
@@ -223,7 +232,9 @@ export default function CollabMeetingPage() {
         fillMinuteForm(data);
         return data;
       } catch (error) {
-        message.error(error instanceof Error ? error.message : '会议详情加载失败');
+        message.error(
+          error instanceof Error ? error.message : tt('collab.meeting.detailLoadFailed'),
+        );
         return null;
       }
     },
@@ -256,15 +267,15 @@ export default function CollabMeetingPage() {
     try {
       if (editingRoom) {
         await updateRoom(editingRoom.id, payload);
-        message.success('会议室已更新');
+        message.success(t('collab.meeting.roomUpdated'));
       } else {
         await createRoom(payload);
-        message.success('会议室已创建');
+        message.success(t('collab.meeting.roomCreated'));
       }
       setRoomModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '会议室保存失败');
+      message.error(error instanceof Error ? error.message : t('collab.meeting.roomSaveFailed'));
     } finally {
       setSaving(false);
     }
@@ -273,10 +284,10 @@ export default function CollabMeetingPage() {
   const removeRoom = async (record: OaMeetingRoom) => {
     try {
       await deleteRoom(record.id);
-      message.success('会议室已删除');
+      message.success(t('collab.meeting.roomDeleted'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '会议室删除失败');
+      message.error(error instanceof Error ? error.message : t('collab.meeting.roomDeleteFailed'));
     }
   };
 
@@ -325,7 +336,7 @@ export default function CollabMeetingPage() {
         remark: item.remark?.trim() || undefined,
       }));
     if (participants.length === 0) {
-      message.error('请至少添加一名参会人');
+      message.error(t('collab.meeting.participantRequired'));
       return;
     }
     const payload: OaMeetingInput = {
@@ -344,15 +355,15 @@ export default function CollabMeetingPage() {
     try {
       if (editingMeeting) {
         await updateMeeting(editingMeeting.id, payload);
-        message.success('会议已更新');
+        message.success(t('collab.meeting.updated'));
       } else {
         await createMeeting(payload);
-        message.success('会议已创建');
+        message.success(t('collab.meeting.created'));
       }
       setMeetingModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '会议保存失败');
+      message.error(error instanceof Error ? error.message : t('collab.meeting.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -366,13 +377,13 @@ export default function CollabMeetingPage() {
   const changeStatus = async (record: OaMeeting, status: OaMeetingStatus) => {
     try {
       await changeMeetingStatus(record.id, status);
-      message.success('会议状态已更新');
+      message.success(t('collab.meeting.statusUpdated'));
       await refresh();
       if (detailOpen && detail?.id === record.id) {
         await loadDetail(record.id);
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '会议状态更新失败');
+      message.error(error instanceof Error ? error.message : t('collab.meeting.statusUpdateFailed'));
     }
   };
 
@@ -383,9 +394,11 @@ export default function CollabMeetingPage() {
     try {
       await changeParticipantStatus(detail.id, userId, status);
       await loadDetail(detail.id);
-      message.success('参会状态已更新');
+      message.success(t('collab.meeting.participantStatusUpdated'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '参会状态更新失败');
+      message.error(
+        error instanceof Error ? error.message : t('collab.meeting.participantStatusUpdateFailed'),
+      );
     }
   };
 
@@ -413,45 +426,54 @@ export default function CollabMeetingPage() {
       });
       setDetail(data);
       fillMinuteForm(data);
-      message.success('会议纪要已保存');
+      message.success(t('collab.meeting.minuteSaved'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '会议纪要保存失败');
+      message.error(error instanceof Error ? error.message : t('collab.meeting.minuteSaveFailed'));
     } finally {
       setSaving(false);
     }
   };
 
   const roomColumns: TableProps<OaMeetingRoom>['columns'] = [
-    { title: '会议室', dataIndex: 'name', key: 'name', width: 180 },
-    { title: '位置', dataIndex: 'location', key: 'location', ellipsis: true },
-    { title: '容纳人数', dataIndex: 'capacity', key: 'capacity', width: 100, align: 'right' },
+    { title: t('collab.meeting.room'), dataIndex: 'name', key: 'name', width: 180 },
+    { title: t('collab.meeting.location'), dataIndex: 'location', key: 'location', ellipsis: true },
     {
-      title: '状态',
+      title: t('collab.meeting.capacity'),
+      dataIndex: 'capacity',
+      key: 'capacity',
+      width: 100,
+      align: 'right',
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value: string) => (
         <Tag color={value === 'ENABLED' ? 'success' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('common.enabled') : t('common.disabled')}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           {canRoomManage ? (
             <Button type="link" size="small" onClick={() => openRoom(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canRoomManage ? (
-            <Popconfirm title="确认删除该会议室？" onConfirm={() => void removeRoom(record)}>
+            <Popconfirm
+              title={t('collab.meeting.confirmDeleteRoom')}
+              onConfirm={() => void removeRoom(record)}
+            >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -461,71 +483,71 @@ export default function CollabMeetingPage() {
   ];
 
   const meetingColumns: TableProps<OaMeeting>['columns'] = [
-    { title: '会议单号', dataIndex: 'code', key: 'code', width: 160 },
-    { title: '主题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('collab.meeting.code'), dataIndex: 'code', key: 'code', width: 160 },
+    { title: t('collab.meeting.subject'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '会议室',
+      title: t('collab.meeting.room'),
       dataIndex: 'roomName',
       key: 'roomName',
       width: 130,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '组织人',
+      title: t('collab.meeting.organizer'),
       dataIndex: 'organizer',
       key: 'organizer',
       width: 110,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '会议时间',
+      title: t('collab.meeting.time'),
       key: 'time',
       width: 300,
       render: (_value, record) => `${timeText(record.startTime)} ~ ${timeText(record.endTime)}`,
     },
     {
-      title: '参会人',
+      title: t('collab.meeting.attendees'),
       dataIndex: 'participantCount',
       key: 'participantCount',
       width: 90,
       align: 'right',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaMeetingStatus) => {
-        const meta = MEETING_STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = MEETING_STATUS_META[value];
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>;
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 230,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openDetail(record)}>
-            详情
+            {t('common.detail')}
           </Button>
           {record.status === 'SCHEDULED' && canManage ? (
             <Button type="link" size="small" onClick={() => void openMeeting(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {record.status === 'SCHEDULED' && canManage ? (
             <Button type="link" size="small" onClick={() => void changeStatus(record, 'FINISHED')}>
-              结束
+              {t('collab.meeting.finish')}
             </Button>
           ) : null}
           {record.status === 'SCHEDULED' && canManage ? (
             <Popconfirm
-              title="确认取消该会议？"
+              title={t('collab.meeting.confirmCancel')}
               onConfirm={() => void changeStatus(record, 'CANCELLED')}
             >
               <Button type="link" size="small" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -540,13 +562,13 @@ export default function CollabMeetingPage() {
         items={[
           {
             key: 'rooms',
-            label: '会议室',
+            label: t('collab.meeting.room'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space wrap>
                   <Input
                     allowClear
-                    placeholder="会议室名称/位置"
+                    placeholder={t('collab.meeting.roomKeyword')}
                     style={{ width: 200 }}
                     value={roomKeyword}
                     onChange={(event) => {
@@ -556,12 +578,12 @@ export default function CollabMeetingPage() {
                   />
                   <Select
                     allowClear
-                    placeholder="状态"
+                    placeholder={t('common.status')}
                     style={{ width: 130 }}
                     value={roomStatus || undefined}
                     options={[
-                      { label: '启用', value: 'ENABLED' },
-                      { label: '停用', value: 'DISABLED' },
+                      { label: t('common.enabled'), value: 'ENABLED' },
+                      { label: t('common.disabled'), value: 'DISABLED' },
                     ]}
                     onChange={(value) => {
                       setRoomStatus((value as 'ENABLED' | 'DISABLED') ?? '');
@@ -570,10 +592,10 @@ export default function CollabMeetingPage() {
                   />
                   {canRoomManage ? (
                     <Button type="primary" onClick={() => openRoom(null)}>
-                      新增会议室
+                      {t('collab.meeting.createRoom')}
                     </Button>
                   ) : null}
-                  <Button onClick={() => void refresh()}>刷新</Button>
+                  <Button onClick={() => void refresh()}>{t('common.refresh')}</Button>
                 </Space>
                 <Table<OaMeetingRoom>
                   rowKey="id"
@@ -593,13 +615,13 @@ export default function CollabMeetingPage() {
           },
           {
             key: 'meetings',
-            label: '会议',
+            label: t('collab.meeting.list'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space wrap>
                   <Input
                     allowClear
-                    placeholder="单号/主题"
+                    placeholder={t('collab.meeting.meetingKeyword')}
                     style={{ width: 200 }}
                     value={meetingKeyword}
                     onChange={(event) => {
@@ -609,11 +631,11 @@ export default function CollabMeetingPage() {
                   />
                   <Select
                     allowClear
-                    placeholder="状态"
+                    placeholder={t('common.status')}
                     style={{ width: 130 }}
                     value={meetingStatus || undefined}
                     options={Object.entries(MEETING_STATUS_META).map(([value, meta]) => ({
-                      label: meta.text,
+                      label: t(meta.labelKey),
                       value,
                     }))}
                     onChange={(value) => {
@@ -623,10 +645,10 @@ export default function CollabMeetingPage() {
                   />
                   {canManage ? (
                     <Button type="primary" onClick={() => void openMeeting(null)}>
-                      新建会议
+                      {t('collab.meeting.create')}
                     </Button>
                   ) : null}
-                  <Button onClick={() => void refresh()}>刷新</Button>
+                  <Button onClick={() => void refresh()}>{t('common.refresh')}</Button>
                 </Space>
                 <Table<OaMeeting>
                   rowKey="id"
@@ -648,7 +670,7 @@ export default function CollabMeetingPage() {
       />
       <Modal
         open={roomModal}
-        title={editingRoom ? '编辑会议室' : '新增会议室'}
+        title={editingRoom ? t('collab.meeting.editRoomTitle') : t('collab.meeting.createRoom')}
         onOk={() => void saveRoom()}
         confirmLoading={saving}
         onCancel={() => setRoomModal(false)}
@@ -658,35 +680,35 @@ export default function CollabMeetingPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="name"
-              label="会议室名称"
-              rules={[{ required: true, message: '请输入会议室名称' }]}
+              label={t('collab.meeting.roomName')}
+              rules={[{ required: true, message: t('collab.meeting.roomNameRequired') }]}
               style={{ flex: 2 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="capacity" label="容纳人数" style={{ flex: 1 }}>
+            <Form.Item name="capacity" label={t('collab.meeting.capacity')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} max={1000} precision={0} />
             </Form.Item>
-            <Form.Item name="status" label="状态" style={{ flex: 1 }}>
+            <Form.Item name="status" label={t('common.status')} style={{ flex: 1 }}>
               <Select
                 options={[
-                  { label: '启用', value: 'ENABLED' },
-                  { label: '停用', value: 'DISABLED' },
+                  { label: t('common.enabled'), value: 'ENABLED' },
+                  { label: t('common.disabled'), value: 'DISABLED' },
                 ]}
               />
             </Form.Item>
           </Space>
-          <Form.Item name="location" label="位置">
+          <Form.Item name="location" label={t('collab.meeting.location')}>
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={meetingModal}
-        title={editingMeeting ? '编辑会议' : '新建会议'}
+        title={editingMeeting ? t('collab.meeting.editTitle') : t('collab.meeting.create')}
         width={720}
         onOk={() => void saveMeeting()}
         confirmLoading={saving}
@@ -697,13 +719,13 @@ export default function CollabMeetingPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="title"
-              label="会议主题"
-              rules={[{ required: true, message: '请输入会议主题' }]}
+              label={t('collab.meeting.title')}
+              rules={[{ required: true, message: t('collab.meeting.titleRequired') }]}
               style={{ flex: 2 }}
             >
               <Input maxLength={128} />
             </Form.Item>
-            <Form.Item name="roomId" label="会议室" style={{ flex: 1 }}>
+            <Form.Item name="roomId" label={t('collab.meeting.room')} style={{ flex: 1 }}>
               <Select
                 allowClear
                 options={roomOptions.map((item) => ({ label: item.name, value: item.id }))}
@@ -712,29 +734,29 @@ export default function CollabMeetingPage() {
           </Space>
           <Form.Item
             name="timeRange"
-            label="会议时间"
-            rules={[{ required: true, message: '请选择会议时间' }]}
+            label={t('collab.meeting.time')}
+            rules={[{ required: true, message: t('collab.meeting.timeRequired') }]}
           >
             <DatePicker.RangePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm" />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="organizer" label="组织人" style={{ flex: 1 }}>
+            <Form.Item name="organizer" label={t('collab.meeting.organizer')} style={{ flex: 1 }}>
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="organizerId" label="组织人ID" style={{ flex: 1 }}>
+            <Form.Item name="organizerId" label={t('collab.meeting.organizerId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
-            <Form.Item name="deptId" label="部门ID" style={{ flex: 1 }}>
+            <Form.Item name="deptId" label={t('collab.field.deptId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Space>
-          <Form.Item name="agenda" label="会议议程">
+          <Form.Item name="agenda" label={t('collab.meeting.agenda')}>
             <Input.TextArea rows={3} maxLength={1000} showCount />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
-          <Form.Item label="参会人" required>
+          <Form.Item label={t('collab.meeting.attendees')} required>
             <Form.List name="participants">
               {(fields, { add, remove }) => (
                 <Space direction="vertical" style={{ width: '100%' }}>
@@ -742,18 +764,18 @@ export default function CollabMeetingPage() {
                     <Space key={field.key} size="small" style={{ display: 'flex' }}>
                       <Form.Item
                         name={[field.name, 'userId']}
-                        rules={[{ required: true, message: '请输入用户ID' }]}
+                        rules={[{ required: true, message: t('collab.validation.userIdRequired') }]}
                         style={{ marginBottom: 0 }}
                       >
                         <InputNumber
-                          placeholder="用户ID"
+                          placeholder={t('collab.field.userId')}
                           min={1}
                           precision={0}
                           style={{ width: 130 }}
                         />
                       </Form.Item>
                       <Form.Item name={[field.name, 'userName']} style={{ marginBottom: 0 }}>
-                        <Input placeholder="姓名" maxLength={64} style={{ width: 140 }} />
+                        <Input placeholder={t('collab.field.userName')} maxLength={64} style={{ width: 140 }} />
                       </Form.Item>
                       <Form.Item
                         name={[field.name, 'required']}
@@ -763,18 +785,18 @@ export default function CollabMeetingPage() {
                         <Select
                           style={{ width: 100 }}
                           options={[
-                            { label: '必到', value: 1 },
-                            { label: '可选', value: 0 },
+                            { label: t('collab.meeting.required'), value: 1 },
+                            { label: t('collab.optional'), value: 0 },
                           ]}
                         />
                       </Form.Item>
                       <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                        移除
+                        {t('collab.remove')}
                       </Button>
                     </Space>
                   ))}
                   <Button type="dashed" onClick={() => add({ required: 1 })}>
-                    添加参会人
+                    {t('collab.meeting.addAttendee')}
                   </Button>
                 </Space>
               )}
@@ -785,7 +807,7 @@ export default function CollabMeetingPage() {
       <Drawer
         open={detailOpen}
         width={760}
-        title={detail ? `${detail.code} ${detail.title}` : '会议详情'}
+        title={detail ? `${detail.code} ${detail.title}` : t('collab.meeting.detailTitle')}
         onClose={() => setDetailOpen(false)}
       >
         {detail ? (
@@ -793,29 +815,29 @@ export default function CollabMeetingPage() {
             items={[
               {
                 key: 'info',
-                label: '基本信息',
+                label: t('collab.meeting.basicInfo'),
                 children: (
                   <Descriptions column={2} bordered size="small">
-                    <Descriptions.Item label="会议室">{detail.roomName ?? '-'}</Descriptions.Item>
-                    <Descriptions.Item label="组织人">{detail.organizer ?? '-'}</Descriptions.Item>
-                    <Descriptions.Item label="开始时间">
+                    <Descriptions.Item label={t('collab.meeting.room')}>{detail.roomName ?? '-'}</Descriptions.Item>
+                    <Descriptions.Item label={t('collab.meeting.organizer')}>{detail.organizer ?? '-'}</Descriptions.Item>
+                    <Descriptions.Item label={t('collab.meeting.startTime')}>
                       {timeText(detail.startTime)}
                     </Descriptions.Item>
-                    <Descriptions.Item label="结束时间">
+                    <Descriptions.Item label={t('collab.meeting.endTime')}>
                       {timeText(detail.endTime)}
                     </Descriptions.Item>
-                    <Descriptions.Item label="状态">
+                    <Descriptions.Item label={t('common.status')}>
                       <Tag color={MEETING_STATUS_META[detail.status]?.color ?? 'default'}>
-                        {MEETING_STATUS_META[detail.status]?.text ?? detail.status}
+                        {MEETING_STATUS_META[detail.status] ? t(MEETING_STATUS_META[detail.status].labelKey) : detail.status}
                       </Tag>
                     </Descriptions.Item>
-                    <Descriptions.Item label="参会人数">
+                    <Descriptions.Item label={t('collab.meeting.attendeeCount')}>
                       {detail.participantCount ?? 0}
                     </Descriptions.Item>
-                    <Descriptions.Item label="议程" span={2}>
+                    <Descriptions.Item label={t('collab.meeting.agendaShort')} span={2}>
                       {detail.agenda || '-'}
                     </Descriptions.Item>
-                    <Descriptions.Item label="备注" span={2}>
+                    <Descriptions.Item label={t('common.remark')} span={2}>
                       {detail.remark || '-'}
                     </Descriptions.Item>
                   </Descriptions>
@@ -823,7 +845,7 @@ export default function CollabMeetingPage() {
               },
               {
                 key: 'participants',
-                label: `参会人（${detail.participants.length}）`,
+                label: t('collab.meeting.attendeesCount', { count: detail.participants.length }),
                 children: (
                   <Table<OaMeetingParticipant>
                     rowKey="userId"
@@ -831,33 +853,33 @@ export default function CollabMeetingPage() {
                     pagination={false}
                     dataSource={detail.participants}
                     columns={[
-                      { title: '用户ID', dataIndex: 'userId', key: 'userId', width: 100 },
+                      { title: t('collab.field.userId'), dataIndex: 'userId', key: 'userId', width: 100 },
                       {
-                        title: '姓名',
+                        title: t('collab.field.userName'),
                         dataIndex: 'userName',
                         key: 'userName',
                         render: (value?: string) => value ?? '-',
                       },
                       {
-                        title: '必到',
+                        title: t('collab.meeting.required'),
                         dataIndex: 'required',
                         key: 'required',
                         width: 80,
-                        render: (value?: number) => (value ? '是' : '否'),
+                        render: (value?: number) => (value ? t('common.yes') : t('common.no')),
                       },
                       {
-                        title: '状态',
+                        title: t('common.status'),
                         dataIndex: 'status',
                         key: 'status',
                         width: 100,
                         render: (value: OaParticipantStatus) => (
                           <Tag color={PARTICIPANT_STATUS_META[value]?.color ?? 'default'}>
-                            {PARTICIPANT_STATUS_META[value]?.text ?? value}
+                            {PARTICIPANT_STATUS_META[value] ? t(PARTICIPANT_STATUS_META[value].labelKey) : value}
                           </Tag>
                         ),
                       },
                       {
-                        title: '操作',
+                        title: t('common.actions'),
                         key: 'action',
                         width: 140,
                         render: (_value, record) => (
@@ -870,7 +892,7 @@ export default function CollabMeetingPage() {
                                 size="small"
                                 onClick={() => void markParticipant(record.userId, 'ATTENDED')}
                               >
-                                出席
+                                {t('collab.meeting.attend')}
                               </Button>
                             ) : null}
                             {canManage &&
@@ -881,7 +903,7 @@ export default function CollabMeetingPage() {
                                 size="small"
                                 onClick={() => void markParticipant(record.userId, 'ABSENT')}
                               >
-                                缺席
+                                {t('collab.meeting.absent')}
                               </Button>
                             ) : null}
                           </Space>
@@ -893,20 +915,20 @@ export default function CollabMeetingPage() {
               },
               {
                 key: 'minute',
-                label: '会议纪要',
+                label: t('collab.meeting.minutes'),
                 children: (
                   <Form form={minuteForm} layout="vertical">
                     <Form.Item
                       name="content"
-                      label="纪要内容"
-                      rules={[{ required: true, message: '请输入纪要内容' }]}
+                      label={t('collab.meeting.minuteContent')}
+                      rules={[{ required: true, message: t('collab.meeting.minuteContentRequired') }]}
                     >
                       <Input.TextArea rows={5} maxLength={2000} showCount />
                     </Form.Item>
-                    <Form.Item name="author" label="纪要作者">
+                    <Form.Item name="author" label={t('collab.meeting.minuteAuthor')}>
                       <Input maxLength={64} />
                     </Form.Item>
-                    <Form.Item label="行动项">
+                    <Form.Item label={t('collab.meeting.actions')}>
                       <Form.List name="actions">
                         {(fields, { add, remove }) => (
                           <Space direction="vertical" style={{ width: '100%' }}>
@@ -914,22 +936,22 @@ export default function CollabMeetingPage() {
                               <Space key={field.key} wrap size="small" style={{ display: 'flex' }}>
                                 <Form.Item
                                   name={[field.name, 'content']}
-                                  rules={[{ required: true, message: '请输入行动项' }]}
+                                  rules={[{ required: true, message: t('collab.meeting.actionRequired') }]}
                                   style={{ marginBottom: 0 }}
                                 >
                                   <Input
-                                    placeholder="行动项内容"
+                                    placeholder={t('collab.meeting.actionContent')}
                                     maxLength={255}
                                     style={{ width: 200 }}
                                   />
                                 </Form.Item>
                                 <Form.Item
                                   name={[field.name, 'ownerId']}
-                                  rules={[{ required: true, message: '请输入负责人ID' }]}
+                                  rules={[{ required: true, message: t('collab.validation.ownerIdRequired') }]}
                                   style={{ marginBottom: 0 }}
                                 >
                                   <InputNumber
-                                    placeholder="负责人ID"
+                                    placeholder={t('collab.meeting.ownerIdPlaceholder')}
                                     min={1}
                                     precision={0}
                                     style={{ width: 120 }}
@@ -940,7 +962,7 @@ export default function CollabMeetingPage() {
                                   style={{ marginBottom: 0 }}
                                 >
                                   <Input
-                                    placeholder="负责人姓名"
+                                    placeholder={t('collab.meeting.ownerNamePlaceholder')}
                                     maxLength={64}
                                     style={{ width: 120 }}
                                   />
@@ -949,14 +971,14 @@ export default function CollabMeetingPage() {
                                   name={[field.name, 'dueDate']}
                                   style={{ marginBottom: 0 }}
                                 >
-                                  <DatePicker placeholder="截止日期" style={{ width: 130 }} />
+                                  <DatePicker placeholder={t('collab.meeting.dueDate')} style={{ width: 130 }} />
                                 </Form.Item>
                                 <Form.Item
                                   name={[field.name, 'createTask']}
                                   valuePropName="checked"
                                   style={{ marginBottom: 0 }}
                                 >
-                                  <Checkbox>生成任务</Checkbox>
+                                  <Checkbox>{t('collab.meeting.generateTask')}</Checkbox>
                                 </Form.Item>
                                 <Button
                                   type="link"
@@ -964,7 +986,7 @@ export default function CollabMeetingPage() {
                                   danger
                                   onClick={() => remove(field.name)}
                                 >
-                                  移除
+                                  {t('collab.remove')}
                                 </Button>
                               </Space>
                             ))}
@@ -973,7 +995,7 @@ export default function CollabMeetingPage() {
                               onClick={() => add({ createTask: true })}
                               disabled={detail.status !== 'SCHEDULED'}
                             >
-                              添加行动项
+                              {t('collab.meeting.addAction')}
                             </Button>
                           </Space>
                         )}
@@ -981,7 +1003,7 @@ export default function CollabMeetingPage() {
                     </Form.Item>
                     {canManage && detail.status === 'SCHEDULED' ? (
                       <Button type="primary" loading={saving} onClick={() => void saveMinute()}>
-                        保存纪要
+                        {t('collab.meeting.saveMinute')}
                       </Button>
                     ) : null}
                   </Form>

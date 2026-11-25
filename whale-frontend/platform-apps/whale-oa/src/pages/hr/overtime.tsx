@@ -30,19 +30,22 @@ import {
   type OaOvertimeStatus,
 } from '../../api/overtime';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 状态文案与颜色 */
-const STATUS_META: Record<OaOvertimeStatus, { text: string; color: string }> = {
-  PENDING: { text: '待审批', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  CANCELLED: { text: '已撤销', color: 'default' },
+const STATUS_META: Record<OaOvertimeStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.status.PENDING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  CANCELLED: { labelKey: 'dict.status.CANCELLED', color: 'default' },
 };
 
 /** 补偿方式文案 */
-const COMPENSATION_META: Record<OaOvertimeCompensation, string> = {
-  COMP_TIME: '调休',
-  PAY: '加班费',
+const COMPENSATION_META: Record<OaOvertimeCompensation, MessageKey> = {
+  COMP_TIME: 'hr.overtime.compensation.COMP_TIME',
+  PAY: 'hr.overtime.compensation.PAY',
 };
 
 /** 表单字段 */
@@ -65,6 +68,7 @@ function formatTime(value?: string): string {
 
 export default function OvertimePage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<OaOvertime[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -99,7 +103,7 @@ export default function OvertimePage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '加班申请查询失败');
+      message.error(error instanceof Error ? error.message : tt('hr.overtime.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -157,15 +161,15 @@ export default function OvertimePage() {
     try {
       if (editing) {
         await updateOvertime(editing.id, payload);
-        message.success('加班申请已更新');
+        message.success(t('hr.overtime.updated'));
       } else {
         await createOvertime(payload);
-        message.success('加班申请已提交');
+        message.success(t('hr.overtime.submitted'));
       }
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '加班申请保存失败');
+      message.error(error instanceof Error ? error.message : tt('hr.overtime.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -174,60 +178,61 @@ export default function OvertimePage() {
   const handleCancel = async (record: OaOvertime) => {
     try {
       await updateOvertimeStatus(record.id, 'CANCELLED');
-      message.success('加班申请已撤销');
+      message.success(t('hr.overtime.cancelled'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '撤销失败');
+      message.error(error instanceof Error ? error.message : tt('hr.overtime.cancelFailed'));
     }
   };
 
   const handleDelete = async (record: OaOvertime) => {
     try {
       await deleteOvertime(record.id);
-      message.success('加班申请已删除');
+      message.success(t('hr.overtime.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '删除失败');
+      message.error(error instanceof Error ? error.message : tt('hr.overtime.deleteFailed'));
     }
   };
 
   const columns: TableProps<OaOvertime>['columns'] = [
-    { title: '申请单号', dataIndex: 'code', key: 'code', width: 170 },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 120 },
-    { title: '加班日期', dataIndex: 'overtimeDate', key: 'overtimeDate', width: 120 },
+    { title: t('common.applyCode'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 120 },
+    { title: t('hr.overtime.col.date'), dataIndex: 'overtimeDate', key: 'overtimeDate', width: 120 },
     {
-      title: '时段',
+      title: t('hr.overtime.col.timeRange'),
       key: 'period',
       width: 130,
       render: (_value, record) => `${formatTime(record.startTime)}-${formatTime(record.endTime)}`,
     },
     {
-      title: '时长(小时)',
+      title: t('hr.overtime.col.hours'),
       dataIndex: 'hours',
       key: 'hours',
       width: 110,
       render: (value: number) => value ?? '-',
     },
     {
-      title: '补偿方式',
+      title: t('hr.overtime.col.compensation'),
       dataIndex: 'compensation',
       key: 'compensation',
       width: 100,
-      render: (value: OaOvertimeCompensation) => COMPENSATION_META[value] ?? value,
+      render: (value: OaOvertimeCompensation) =>
+        COMPENSATION_META[value] ? t(COMPENSATION_META[value]) : value,
     },
-    { title: '项目', dataIndex: 'projectName', key: 'projectName', ellipsis: true },
+    { title: t('hr.overtime.col.project'), dataIndex: 'projectName', key: 'projectName', ellipsis: true },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaOvertimeStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 180,
       render: (_value, record) => {
@@ -239,17 +244,17 @@ export default function OvertimePage() {
             {canEdit ? (
               <>
                 <Button type="link" size="small" onClick={() => openEdit(record)}>
-                  编辑
+                  {t('common.edit')}
                 </Button>
                 <Button type="link" size="small" onClick={() => void handleCancel(record)}>
-                  撤销
+                  {t('hr.overtime.cancel')}
                 </Button>
               </>
             ) : null}
             {canDelete ? (
-              <Popconfirm title="确认删除该加班申请？" onConfirm={() => void handleDelete(record)}>
+              <Popconfirm title={t('hr.overtime.confirmDelete')} onConfirm={() => void handleDelete(record)}>
                 <Button type="link" size="small" danger>
-                  删除
+                  {t('common.delete')}
                 </Button>
               </Popconfirm>
             ) : null}
@@ -264,7 +269,7 @@ export default function OvertimePage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="申请单号"
+          placeholder={t('common.applyCode')}
           style={{ width: 180 }}
           value={code}
           onChange={(event) => {
@@ -274,7 +279,7 @@ export default function OvertimePage() {
         />
         <Input
           allowClear
-          placeholder="申请人账号"
+          placeholder={t('hr.overtime.applicantAccount')}
           style={{ width: 160 }}
           value={applicant}
           onChange={(event) => {
@@ -284,11 +289,11 @@ export default function OvertimePage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -305,10 +310,10 @@ export default function OvertimePage() {
         />
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新增加班
+            {t('hr.overtime.modal.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaOvertime>
         rowKey="id"
@@ -328,7 +333,7 @@ export default function OvertimePage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑加班申请' : '新增加班申请'}
+        title={editing ? t('hr.overtime.modal.edit') : t('hr.overtime.modal.create')}
         onOk={() => void handleSave()}
         confirmLoading={saving}
         onCancel={() => setModalOpen(false)}
@@ -337,37 +342,37 @@ export default function OvertimePage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="code"
-            label="申请单号"
-            rules={[{ required: true, message: '请输入申请单号' }]}
+            label={t('common.applyCode')}
+            rules={[{ required: true, message: t('hr.overtime.pleaseInputCode') }]}
           >
-            <Input maxLength={64} placeholder="租户内唯一" />
+            <Input maxLength={64} placeholder={t('hr.overtime.codePlaceholder')} />
           </Form.Item>
           <Form.Item
             name="applicant"
-            label="申请人账号"
-            rules={[{ required: true, message: '请输入申请人账号' }]}
+            label={t('hr.overtime.applicantAccount')}
+            rules={[{ required: true, message: t('hr.overtime.pleaseInputApplicant') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="applicantId" label="申请人用户ID">
+          <Form.Item name="applicantId" label={t('hr.overtime.field.applicantId')}>
             <InputNumber
               style={{ width: '100%' }}
               min={1}
               precision={0}
-              placeholder="选填，用于档案校验与调休入账"
+              placeholder={t('hr.overtime.applicantIdPlaceholder')}
             />
           </Form.Item>
           <Form.Item
             name="overtimeDate"
-            label="加班日期"
-            rules={[{ required: true, message: '请选择加班日期' }]}
+            label={t('hr.overtime.col.date')}
+            rules={[{ required: true, message: t('hr.overtime.pleaseSelectDate') }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="timeRange"
-            label="加班时段"
-            rules={[{ required: true, message: '请选择加班起止时间' }]}
+            label={t('hr.overtime.timeRange')}
+            rules={[{ required: true, message: t('hr.overtime.pleaseSelectTimeRange') }]}
           >
             <TimePicker.RangePicker
               style={{ width: '100%' }}
@@ -376,22 +381,22 @@ export default function OvertimePage() {
               order
             />
           </Form.Item>
-          <Form.Item name="compensation" label="补偿方式">
+          <Form.Item name="compensation" label={t('hr.overtime.col.compensation')}>
             <Select
-              options={Object.entries(COMPENSATION_META).map(([value, label]) => ({
-                label,
+              options={Object.entries(COMPENSATION_META).map(([value, labelKey]) => ({
+                label: t(labelKey),
                 value,
               }))}
             />
           </Form.Item>
-          <Form.Item name="projectName" label="关联项目">
-            <Input maxLength={128} placeholder="选填" />
+          <Form.Item name="projectName" label={t('hr.overtime.projectName')}>
+            <Input maxLength={128} placeholder={t('hr.optional')} />
           </Form.Item>
-          <Form.Item name="reason" label="加班事由">
-            <Input.TextArea rows={2} maxLength={512} showCount placeholder="选填" />
+          <Form.Item name="reason" label={t('hr.overtime.reason')}>
+            <Input.TextArea rows={2} maxLength={512} showCount placeholder={t('hr.optional')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('hr.optional')} />
           </Form.Item>
         </Form>
       </Modal>

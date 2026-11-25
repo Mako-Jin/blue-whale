@@ -10,17 +10,20 @@ import {
   type OaAttendanceDaily,
   type OaAttendanceDailyStatus,
 } from '../../api/attendance';
+import type { MessageKey } from '../../i18n/messages';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 import { hasPermission } from '../../utils/permission';
 
 /** 日报状态文案 */
-const STATUS_META: Record<OaAttendanceDailyStatus, { text: string; color: string }> = {
-  NORMAL: { text: '正常', color: 'success' },
-  LATE: { text: '迟到', color: 'warning' },
-  EARLY: { text: '早退', color: 'warning' },
-  LATE_AND_EARLY: { text: '迟到早退', color: 'error' },
-  ABSENT: { text: '缺勤', color: 'error' },
-  LEAVE: { text: '请假', color: 'blue' },
-  OFFICIAL: { text: '公出', color: 'purple' },
+const STATUS_META: Record<OaAttendanceDailyStatus, { textKey: MessageKey; color: string }> = {
+  NORMAL: { textKey: 'attendance.dailyStatus.NORMAL', color: 'success' },
+  LATE: { textKey: 'attendance.dailyStatus.LATE', color: 'warning' },
+  EARLY: { textKey: 'attendance.dailyStatus.EARLY', color: 'warning' },
+  LATE_AND_EARLY: { textKey: 'attendance.dailyStatus.LATE_AND_EARLY', color: 'error' },
+  ABSENT: { textKey: 'attendance.dailyStatus.ABSENT', color: 'error' },
+  LEAVE: { textKey: 'attendance.dailyStatus.LEAVE', color: 'blue' },
+  OFFICIAL: { textKey: 'attendance.dailyStatus.OFFICIAL', color: 'purple' },
 };
 
 /** 时间字段去除日期前缀 */
@@ -33,6 +36,7 @@ function formatTime(value?: string): string {
 }
 
 export default function AttendanceDailyPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const [data, setData] = useState<OaAttendanceDaily[]>([]);
   const [total, setTotal] = useState(0);
@@ -63,7 +67,7 @@ export default function AttendanceDailyPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '考勤日报查询失败');
+      message.error(error instanceof Error ? error.message : tt('attendance.daily.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -90,54 +94,64 @@ export default function AttendanceDailyPage() {
         dateTo: values.dateRange[1].format('YYYY-MM-DD'),
         userId: values.userId,
       });
-      message.success(`已重算 ${count} 条考勤日报`);
+      message.success(t('attendance.daily.recalculated', { count }));
       setRecalcOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '考勤日报重算失败');
+      message.error(error instanceof Error ? error.message : t('attendance.daily.recalculateFailed'));
     } finally {
       setRecalculating(false);
     }
   };
 
   const columns: TableProps<OaAttendanceDaily>['columns'] = [
-    { title: '日期', dataIndex: 'workDate', key: 'workDate', width: 120 },
-    { title: '用户ID', dataIndex: 'userId', key: 'userId', width: 100 },
-    { title: '姓名', dataIndex: 'userName', key: 'userName', width: 110 },
-    { title: '班次', dataIndex: 'shiftCode', key: 'shiftCode', width: 110 },
+    { title: t('common.date'), dataIndex: 'workDate', key: 'workDate', width: 120 },
+    { title: t('attendance.userId'), dataIndex: 'userId', key: 'userId', width: 100 },
+    { title: t('attendance.userName'), dataIndex: 'userName', key: 'userName', width: 110 },
+    { title: t('attendance.col.shift'), dataIndex: 'shiftCode', key: 'shiftCode', width: 110 },
     {
-      title: '班次时间',
+      title: t('attendance.col.shiftRange'),
       key: 'shift',
       width: 130,
       render: (_value, record) => `${record.shiftStart ?? '-'} ~ ${record.shiftEnd ?? '-'}`,
     },
     {
-      title: '首次上班',
+      title: t('attendance.col.firstIn'),
       dataIndex: 'firstIn',
       key: 'firstIn',
       width: 110,
       render: (value: string) => formatTime(value),
     },
     {
-      title: '末次下班',
+      title: t('attendance.col.lastOut'),
       dataIndex: 'lastOut',
       key: 'lastOut',
       width: 110,
       render: (value: string) => formatTime(value),
     },
-    { title: '迟到(分)', dataIndex: 'lateMinutes', key: 'lateMinutes', width: 90 },
-    { title: '早退(分)', dataIndex: 'earlyMinutes', key: 'earlyMinutes', width: 90 },
     {
-      title: '状态',
+      title: t('attendance.col.lateMinutes'),
+      dataIndex: 'lateMinutes',
+      key: 'lateMinutes',
+      width: 90,
+    },
+    {
+      title: t('attendance.col.earlyMinutes'),
+      dataIndex: 'earlyMinutes',
+      key: 'earlyMinutes',
+      width: 90,
+    },
+    {
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 110,
       render: (value: OaAttendanceDailyStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value];
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.textKey) : value}</Tag>;
       },
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
   ];
 
   return (
@@ -146,7 +160,7 @@ export default function AttendanceDailyPage() {
         <InputNumber
           min={1}
           precision={0}
-          placeholder="用户ID"
+          placeholder={t('attendance.userId')}
           style={{ width: 120 }}
           value={userId}
           onChange={(value) => {
@@ -156,11 +170,11 @@ export default function AttendanceDailyPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 140 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.textKey),
             value,
           }))}
           onChange={(value) => {
@@ -177,10 +191,10 @@ export default function AttendanceDailyPage() {
         />
         {canRecalculate ? (
           <Button type="primary" onClick={openRecalculate}>
-            重算日报
+            {t('attendance.daily.recalculate')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaAttendanceDaily>
         rowKey="id"
@@ -201,7 +215,7 @@ export default function AttendanceDailyPage() {
       />
       <Modal
         open={recalcOpen}
-        title="重算考勤日报"
+        title={t('attendance.daily.recalcTitle')}
         onOk={() => void handleRecalculate()}
         confirmLoading={recalculating}
         onCancel={() => setRecalcOpen(false)}
@@ -210,17 +224,17 @@ export default function AttendanceDailyPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="dateRange"
-            label="重算日期区间"
-            rules={[{ required: true, message: '请选择重算日期区间' }]}
+            label={t('attendance.daily.recalcRange')}
+            rules={[{ required: true, message: t('attendance.daily.recalcRangeRequired') }]}
           >
             <DatePicker.RangePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="userId" label="指定用户ID">
+          <Form.Item name="userId" label={t('attendance.daily.userId')}>
             <InputNumber
               style={{ width: '100%' }}
               min={1}
               precision={0}
-              placeholder="留空重算全部成员"
+              placeholder={t('attendance.daily.userIdPlaceholder')}
             />
           </Form.Item>
         </Form>

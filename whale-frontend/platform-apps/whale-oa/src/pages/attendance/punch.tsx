@@ -11,22 +11,27 @@ import {
   type OaAttendanceRecord,
   type OaAttendanceSource,
 } from '../../api/attendance';
+import type { MessageKey } from '../../i18n/messages';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import { labelOf } from '../../utils/dict';
 import { hasPermission } from '../../utils/permission';
 
 /** 打卡类型文案 */
-const PUNCH_META: Record<OaAttendancePunchType, { text: string; color: string }> = {
-  IN: { text: '上班', color: 'blue' },
-  OUT: { text: '下班', color: 'green' },
+const PUNCH_META: Record<OaAttendancePunchType, { textKey: MessageKey; color: string }> = {
+  IN: { textKey: 'attendance.punchType.IN', color: 'blue' },
+  OUT: { textKey: 'attendance.punchType.OUT', color: 'green' },
 };
 
 /** 来源文案 */
-const SOURCE_META: Record<OaAttendanceSource, string> = {
-  APP: '移动端',
-  DEVICE: '考勤机',
-  WEB: '网页',
+const SOURCE_META: Record<OaAttendanceSource, MessageKey> = {
+  APP: 'attendance.source.APP',
+  DEVICE: 'attendance.source.DEVICE',
+  WEB: 'attendance.source.WEB',
 };
 
 export default function AttendancePunchPage() {
+  const { t } = useI18n();
   const { message } = App.useApp();
   const user = getCurrentUser();
   const [data, setData] = useState<OaAttendanceRecord[]>([]);
@@ -57,7 +62,7 @@ export default function AttendancePunchPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '打卡记录查询失败');
+      message.error(error instanceof Error ? error.message : tt('attendance.punch.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -73,45 +78,52 @@ export default function AttendancePunchPage() {
     setPunching(true);
     try {
       await punch({ punchType: type, source: 'WEB', userName: user?.nickname ?? user?.username });
-      message.success(type === 'IN' ? '上班打卡成功' : '下班打卡成功');
+      message.success(
+        type === 'IN' ? t('attendance.punch.successIn') : t('attendance.punch.successOut'),
+      );
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '打卡失败');
+      message.error(error instanceof Error ? error.message : t('attendance.punch.failed'));
     } finally {
       setPunching(false);
     }
   };
 
   const columns: TableProps<OaAttendanceRecord>['columns'] = [
-    { title: '用户ID', dataIndex: 'userId', key: 'userId', width: 100 },
-    { title: '姓名', dataIndex: 'userName', key: 'userName', width: 110 },
+    { title: t('attendance.userId'), dataIndex: 'userId', key: 'userId', width: 100 },
+    { title: t('attendance.userName'), dataIndex: 'userName', key: 'userName', width: 110 },
     {
-      title: '打卡时间',
+      title: t('attendance.col.punchTime'),
       dataIndex: 'punchTime',
       key: 'punchTime',
       width: 180,
       render: (value: string) => value?.replace('T', ' ') ?? '-',
     },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'punchType',
       key: 'punchType',
       width: 90,
       render: (value: OaAttendancePunchType) => {
-        const meta = PUNCH_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = PUNCH_META[value];
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.textKey) : value}</Tag>;
       },
     },
     {
-      title: '来源',
+      title: t('attendance.col.source'),
       dataIndex: 'source',
       key: 'source',
       width: 90,
-      render: (value: OaAttendanceSource) => SOURCE_META[value] ?? value ?? '-',
+      render: (value: OaAttendanceSource) => labelOf(SOURCE_META, value, t),
     },
-    { title: '地址', dataIndex: 'address', key: 'address', ellipsis: true },
-    { title: '设备编码', dataIndex: 'deviceCode', key: 'deviceCode', width: 130 },
-    { title: '备注', dataIndex: 'remark', key: 'remark', width: 150, ellipsis: true },
+    { title: t('attendance.col.address'), dataIndex: 'address', key: 'address', ellipsis: true },
+    {
+      title: t('attendance.col.deviceCode'),
+      dataIndex: 'deviceCode',
+      key: 'deviceCode',
+      width: 130,
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', width: 150, ellipsis: true },
   ];
 
   return (
@@ -120,7 +132,7 @@ export default function AttendancePunchPage() {
         <InputNumber
           min={1}
           precision={0}
-          placeholder="用户ID"
+          placeholder={t('attendance.userId')}
           style={{ width: 120 }}
           value={userId}
           onChange={(value) => {
@@ -130,10 +142,13 @@ export default function AttendancePunchPage() {
         />
         <Select
           allowClear
-          placeholder="打卡类型"
+          placeholder={t('attendance.placeholder.punchType')}
           style={{ width: 120 }}
           value={punchType || undefined}
-          options={Object.entries(PUNCH_META).map(([value, meta]) => ({ label: meta.text, value }))}
+          options={Object.entries(PUNCH_META).map(([value, meta]) => ({
+            label: t(meta.textKey),
+            value,
+          }))}
           onChange={(value) => {
             setPunchType((value as OaAttendancePunchType) ?? '');
             setCurrent(1);
@@ -149,14 +164,14 @@ export default function AttendancePunchPage() {
         {canPunch ? (
           <>
             <Button type="primary" loading={punching} onClick={() => void handlePunch('IN')}>
-              上班打卡
+              {t('attendance.action.clockIn')}
             </Button>
             <Button loading={punching} onClick={() => void handlePunch('OUT')}>
-              下班打卡
+              {t('attendance.action.clockOut')}
             </Button>
           </>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaAttendanceRecord>
         rowKey="id"

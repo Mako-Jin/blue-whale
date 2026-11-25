@@ -41,40 +41,43 @@ import {
 import type { UploadedFile } from '../../api/file';
 import { uploadOaFile } from '../../api/file';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 发文状态文案 */
-const STATUS_META: Record<OaOutgoingStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  PENDING: { text: '审核中', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  SIGNED: { text: '已签发', color: 'blue' },
-  ISSUED: { text: '已下发', color: 'cyan' },
-  ARCHIVED: { text: '已归档', color: 'purple' },
+const STATUS_META: Record<OaOutgoingStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'dict.status.DRAFT', color: 'default' },
+  PENDING: { labelKey: 'document.status.REVIEWING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  SIGNED: { labelKey: 'document.status.SIGNED', color: 'blue' },
+  ISSUED: { labelKey: 'document.status.ISSUED', color: 'cyan' },
+  ARCHIVED: { labelKey: 'dict.status.ARCHIVED', color: 'purple' },
 };
 
 /** 文种选项 */
-const DOC_TYPE_OPTIONS = [
-  { value: 'NOTICE', label: '通知' },
-  { value: 'REQUEST', label: '请示' },
-  { value: 'REPLY', label: '批复' },
-  { value: 'LETTER', label: '函' },
-  { value: 'MINUTES', label: '纪要' },
-  { value: 'ANNOUNCEMENT', label: '公告' },
+const DOC_TYPE_OPTIONS: { value: string; labelKey: MessageKey }[] = [
+  { value: 'NOTICE', labelKey: 'dict.docKind.NOTICE' },
+  { value: 'REQUEST', labelKey: 'dict.docKind.REQUEST' },
+  { value: 'REPLY', labelKey: 'dict.docKind.REPLY' },
+  { value: 'LETTER', labelKey: 'dict.docKind.LETTER' },
+  { value: 'MINUTES', labelKey: 'dict.docKind.MINUTES' },
+  { value: 'ANNOUNCEMENT', labelKey: 'dict.docKind.ANNOUNCEMENT' },
 ];
 
 /** 密级文案 */
-const SECURITY_META: Record<number, { text: string; color: string }> = {
-  1: { text: '公开', color: 'default' },
-  2: { text: '内部', color: 'blue' },
-  3: { text: '秘密', color: 'red' },
+const SECURITY_META: Record<number, { labelKey: MessageKey; color: string }> = {
+  1: { labelKey: 'dict.security.1', color: 'default' },
+  2: { labelKey: 'dict.security.2', color: 'blue' },
+  3: { labelKey: 'dict.security.3', color: 'red' },
 };
 
 /** 紧急度文案 */
-const URGENCY_META: Record<number, { text: string; color: string }> = {
-  1: { text: '平件', color: 'default' },
-  2: { text: '急件', color: 'orange' },
-  3: { text: '特急', color: 'red' },
+const URGENCY_META: Record<number, { labelKey: MessageKey; color: string }> = {
+  1: { labelKey: 'dict.urgency.1', color: 'default' },
+  2: { labelKey: 'dict.urgency.2', color: 'orange' },
+  3: { labelKey: 'dict.urgency.3', color: 'red' },
 };
 
 /** 单笔附件上限 */
@@ -109,11 +112,13 @@ function timeText(value?: string): string {
 
 /** 文种展示 */
 function docTypeText(value?: string): string {
-  return DOC_TYPE_OPTIONS.find((item) => item.value === value)?.label ?? value ?? '-';
+  const item = DOC_TYPE_OPTIONS.find((candidate) => candidate.value === value);
+  return item ? tt(item.labelKey) : (value ?? '-');
 }
 
 export default function OutgoingDocPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<OaDocOutgoing[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -160,7 +165,7 @@ export default function OutgoingDocPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '发文查询失败');
+      message.error(error instanceof Error ? error.message : tt('document.outgoing.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -218,7 +223,7 @@ export default function OutgoingDocPage() {
 
   const beforeUpload: UploadProps['beforeUpload'] = (file) => {
     if (file.size > MAX_ATTACHMENT_SIZE) {
-      message.error('单个附件不能超过 20MB');
+      message.error(t('document.attachmentTooLarge'));
       return Upload.LIST_IGNORE;
     }
     return true;
@@ -237,8 +242,8 @@ export default function OutgoingDocPage() {
         options.onSuccess?.(uploaded);
       } catch (error) {
         setFileList((prev) => prev.filter((item) => item.uid !== file.uid));
-        options.onError?.(error instanceof Error ? error : new Error('上传失败'));
-        message.error(error instanceof Error ? error.message : '附件上传失败');
+        options.onError?.(error instanceof Error ? error : new Error(t('document.uploadFailed')));
+        message.error(error instanceof Error ? error.message : tt('document.attachmentUploadFailed'));
       }
     })();
   };
@@ -273,7 +278,7 @@ export default function OutgoingDocPage() {
   const handleSave = async () => {
     const values = await form.validateFields();
     if (fileList.some((item) => item.status === 'uploading')) {
-      message.warning('附件上传中，请稍候');
+      message.warning(t('document.attachmentUploading'));
       return;
     }
     const payload: OaDocOutgoingInput = {
@@ -292,15 +297,15 @@ export default function OutgoingDocPage() {
     try {
       if (editing) {
         await updateOutgoingDoc(editing.id, payload);
-        message.success('发文已更新');
+        message.success(t('document.outgoing.updated'));
       } else {
         await createOutgoingDoc(payload);
-        message.success('发文已拟稿并分配文号');
+        message.success(t('document.outgoing.created'));
       }
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '发文保存失败');
+      message.error(error instanceof Error ? error.message : tt('document.outgoing.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -312,17 +317,17 @@ export default function OutgoingDocPage() {
       message.success(success);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '操作失败');
+      message.error(error instanceof Error ? error.message : tt('document.actionFailed'));
     }
   };
 
   const handleDelete = async (record: OaDocOutgoing) => {
     try {
       await deleteOutgoingDoc(record.id);
-      message.success('发文已删除');
+      message.success(t('document.outgoing.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '发文删除失败');
+      message.error(error instanceof Error ? error.message : tt('document.outgoing.deleteFailed'));
     }
   };
 
@@ -343,11 +348,11 @@ export default function OutgoingDocPage() {
         signer: values.signer?.trim() || undefined,
         signDate: values.signDate?.format('YYYY-MM-DD'),
       });
-      message.success('发文已签发');
+      message.success(t('document.outgoing.signed'));
       setSignTarget(null);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '签发失败');
+      message.error(error instanceof Error ? error.message : tt('document.outgoing.signFailed'));
     } finally {
       setSigning(false);
     }
@@ -359,7 +364,7 @@ export default function OutgoingDocPage() {
       setDetail(data);
       setDetailOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '详情加载失败');
+      message.error(error instanceof Error ? error.message : tt('document.detailLoadFailed'));
     }
   };
 
@@ -371,49 +376,51 @@ export default function OutgoingDocPage() {
     try {
       await downloadDocAttachment('OUTGOING', record.id, attachmentId, fileName);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '附件下载失败');
+      message.error(error instanceof Error ? error.message : tt('document.attachmentDownloadFailed'));
     }
   };
 
   const columns: TableProps<OaDocOutgoing>['columns'] = [
-    { title: '文号', dataIndex: 'docNo', key: 'docNo', width: 170 },
-    { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('document.docNo'), dataIndex: 'docNo', key: 'docNo', width: 170 },
+    { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '文种',
+      title: t('document.docKind'),
       dataIndex: 'docType',
       key: 'docType',
       width: 90,
       render: (value?: string) => docTypeText(value),
     },
     {
-      title: '密级',
+      title: t('document.security'),
       dataIndex: 'securityLevel',
       key: 'securityLevel',
       width: 80,
       render: (value: number) => {
-        const meta = SECURITY_META[value] ?? { text: String(value), color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta =
+          SECURITY_META[value] ?? { labelKey: String(value) as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '紧急度',
+      title: t('document.urgency'),
       dataIndex: 'urgency',
       key: 'urgency',
       width: 90,
       render: (value: number) => {
-        const meta = URGENCY_META[value] ?? { text: String(value), color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta =
+          URGENCY_META[value] ?? { labelKey: String(value) as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '拟稿人',
+      title: t('document.drafter'),
       dataIndex: 'drafterName',
       key: 'drafterName',
       width: 110,
       render: (value: string | undefined, record) => value ?? record.drafterId,
     },
     {
-      title: '主送',
+      title: t('document.mainRecipients'),
       dataIndex: 'mainRecipients',
       key: 'mainRecipients',
       width: 160,
@@ -421,24 +428,24 @@ export default function OutgoingDocPage() {
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaOutgoingStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 160,
       render: (value?: string) => timeText(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 260,
       render: (_value, record) => {
@@ -446,76 +453,76 @@ export default function OutgoingDocPage() {
         return (
           <Space size={4} wrap>
             <Button type="link" size="small" onClick={() => void openDetail(record)}>
-              详情
+              {t('common.detail')}
             </Button>
             {editable && canEdit ? (
               <Button type="link" size="small" onClick={() => openEdit(record)}>
-                编辑
+                {t('common.edit')}
               </Button>
             ) : null}
             {editable && canSubmit ? (
               <Popconfirm
-                title="确认提交审核？"
-                onConfirm={() => void runAction(() => submitOutgoingDoc(record.id), '已提交审核')}
+                title={t('document.outgoing.submitConfirm')}
+                onConfirm={() => void runAction(() => submitOutgoingDoc(record.id), t('document.outgoing.submitted'))}
               >
                 <Button type="link" size="small">
-                  提交
+                  {t('common.submit')}
                 </Button>
               </Popconfirm>
             ) : null}
             {record.status === 'PENDING' && canAudit ? (
               <>
                 <Popconfirm
-                  title="确认审核通过？"
+                  title={t('document.outgoing.auditConfirm')}
                   onConfirm={() =>
-                    void runAction(() => auditOutgoingDoc(record.id, true), '审核已通过')
+                    void runAction(() => auditOutgoingDoc(record.id, true), t('document.outgoing.audited'))
                   }
                 >
                   <Button type="link" size="small">
-                    通过
+                    {t('leave.approve')}
                   </Button>
                 </Popconfirm>
                 <Popconfirm
-                  title="确认驳回该发文？"
+                  title={t('document.outgoing.rejectConfirm')}
                   onConfirm={() =>
-                    void runAction(() => auditOutgoingDoc(record.id, false), '已驳回')
+                    void runAction(() => auditOutgoingDoc(record.id, false), tt('dict.status.REJECTED'))
                   }
                 >
                   <Button type="link" size="small" danger>
-                    驳回
+                    {t('approval.reject')}
                   </Button>
                 </Popconfirm>
               </>
             ) : null}
             {record.status === 'APPROVED' && canSign ? (
               <Button type="link" size="small" onClick={() => openSign(record)}>
-                签发
+                {t('document.outgoing.signTitle')}
               </Button>
             ) : null}
             {record.status === 'SIGNED' && canSign ? (
               <Popconfirm
-                title="确认下发该发文？"
-                onConfirm={() => void runAction(() => issueOutgoingDoc(record.id), '发文已下发')}
+                title={t('document.outgoing.issueConfirm')}
+                onConfirm={() => void runAction(() => issueOutgoingDoc(record.id), t('document.outgoing.issued'))}
               >
                 <Button type="link" size="small">
-                  下发
+                  {t('document.status.ISSUED')}
                 </Button>
               </Popconfirm>
             ) : null}
             {record.status === 'ISSUED' && canArchive ? (
               <Popconfirm
-                title="确认推送归档？"
-                onConfirm={() => void runAction(() => archiveOutgoingDoc(record.id), '发文已归档')}
+                title={t('document.archiveConfirm')}
+                onConfirm={() => void runAction(() => archiveOutgoingDoc(record.id), t('document.outgoing.archived'))}
               >
                 <Button type="link" size="small">
-                  归档
+                  {t('document.archive')}
                 </Button>
               </Popconfirm>
             ) : null}
             {editable && canDelete ? (
-              <Popconfirm title="确认删除该发文？" onConfirm={() => void handleDelete(record)}>
+              <Popconfirm title={t('document.outgoing.deleteConfirm')} onConfirm={() => void handleDelete(record)}>
                 <Button type="link" size="small" danger>
-                  删除
+                  {t('common.delete')}
                 </Button>
               </Popconfirm>
             ) : null}
@@ -530,7 +537,7 @@ export default function OutgoingDocPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="文号/标题"
+          placeholder={t('document.outgoing.keyword')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -540,11 +547,11 @@ export default function OutgoingDocPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -554,7 +561,7 @@ export default function OutgoingDocPage() {
         />
         <Select
           allowClear
-          placeholder="文种"
+          placeholder={t('document.docKind')}
           style={{ width: 120 }}
           value={docType || undefined}
           options={DOC_TYPE_OPTIONS}
@@ -565,11 +572,11 @@ export default function OutgoingDocPage() {
         />
         <Select
           allowClear
-          placeholder="密级"
+          placeholder={t('document.security')}
           style={{ width: 110 }}
           value={securityLevel}
           options={Object.entries(SECURITY_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value: Number(value),
           }))}
           onChange={(value) => {
@@ -579,10 +586,10 @@ export default function OutgoingDocPage() {
         />
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新建发文
+            {t('document.outgoing.new')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaDocOutgoing>
         rowKey="id"
@@ -599,7 +606,7 @@ export default function OutgoingDocPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑发文' : '新建发文'}
+        title={editing ? t('document.outgoing.edit') : t('document.outgoing.new')}
         width={760}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -609,36 +616,36 @@ export default function OutgoingDocPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="title"
-            label="公文标题"
-            rules={[{ required: true, message: '请输入公文标题' }]}
+            label={t('document.outgoing.docTitle')}
+            rules={[{ required: true, message: t('document.outgoing.docTitleRequired') }]}
           >
             <Input maxLength={255} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="docType" label="文种" style={{ flex: 1 }}>
+            <Form.Item name="docType" label={t('document.docKind')} style={{ flex: 1 }}>
               <Select options={DOC_TYPE_OPTIONS} />
             </Form.Item>
-            <Form.Item name="securityLevel" label="密级" style={{ flex: 1 }}>
+            <Form.Item name="securityLevel" label={t('document.security')} style={{ flex: 1 }}>
               <Select
                 options={Object.entries(SECURITY_META).map(([value, meta]) => ({
-                  label: meta.text,
+                  label: t(meta.labelKey),
                   value: Number(value),
                 }))}
               />
             </Form.Item>
-            <Form.Item name="urgency" label="紧急度" style={{ flex: 1 }}>
+            <Form.Item name="urgency" label={t('document.urgency')} style={{ flex: 1 }}>
               <Select
                 options={Object.entries(URGENCY_META).map(([value, meta]) => ({
-                  label: meta.text,
+                  label: t(meta.labelKey),
                   value: Number(value),
                 }))}
               />
             </Form.Item>
           </Space>
-          <Form.Item name="templateId" label="公文模板">
+          <Form.Item name="templateId" label={t('document.template')}>
             <Select
               allowClear
-              placeholder="可选"
+              placeholder={t('document.selectOptional')}
               options={templates.map((item) => ({
                 label: `${item.name}（v${item.version}）`,
                 value: item.id,
@@ -646,20 +653,20 @@ export default function OutgoingDocPage() {
             />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="mainRecipients" label="主送" style={{ flex: 1 }}>
-              <Input maxLength={512} placeholder="选填" />
+            <Form.Item name="mainRecipients" label={t('document.mainRecipients')} style={{ flex: 1 }}>
+              <Input maxLength={512} placeholder={t('document.optional')} />
             </Form.Item>
-            <Form.Item name="copyRecipients" label="抄送" style={{ flex: 1 }}>
-              <Input maxLength={512} placeholder="选填" />
+            <Form.Item name="copyRecipients" label={t('document.copyRecipients')} style={{ flex: 1 }}>
+              <Input maxLength={512} placeholder={t('document.optional')} />
             </Form.Item>
           </Space>
-          <Form.Item name="content" label="正文">
-            <Input.TextArea rows={5} placeholder="选填" />
+          <Form.Item name="content" label={t('document.body')}>
+            <Input.TextArea rows={5} placeholder={t('document.optional')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('document.optional')} />
           </Form.Item>
-          <Form.Item label="附件" extra="最多 5 个，单个不超过 20MB">
+          <Form.Item label={t('common.attachment')} extra={t('document.attachmentLimit')}>
             <Upload
               multiple
               maxCount={MAX_ATTACHMENTS}
@@ -672,31 +679,31 @@ export default function OutgoingDocPage() {
                 return true;
               }}
             >
-              <Button>选择文件</Button>
+              <Button>{t('document.selectFile')}</Button>
             </Upload>
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={signTarget !== null}
-        title="签发文"
+        title={t('document.outgoing.signTitle')}
         onOk={() => void handleSign()}
         confirmLoading={signing}
         onCancel={() => setSignTarget(null)}
         destroyOnClose
       >
         <Form form={signForm} layout="vertical">
-          <Form.Item name="signer" label="签发人" extra="留空则使用当前登录用户">
-            <Input maxLength={64} placeholder="选填" />
+          <Form.Item name="signer" label={t('document.signer')} extra={t('document.outgoing.signerHint')}>
+            <Input maxLength={64} placeholder={t('document.optional')} />
           </Form.Item>
-          <Form.Item name="signDate" label="签发日期">
+          <Form.Item name="signDate" label={t('document.signDate')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
         </Form>
       </Modal>
       <Drawer
         open={detailOpen}
-        title={detail ? `发文详情：${detail.docNo}` : '发文详情'}
+        title={detail ? t('document.outgoing.detailWithNo', { no: detail.docNo }) : t('document.outgoing.detail')}
         width={720}
         onClose={() => setDetailOpen(false)}
       >
@@ -707,66 +714,66 @@ export default function OutgoingDocPage() {
               size="small"
               bordered
               items={[
-                { key: 'docNo', label: '文号', children: detail.docNo },
+                { key: 'docNo', label: t('document.docNo'), children: detail.docNo },
                 {
                   key: 'status',
-                  label: '状态',
-                  children: STATUS_META[detail.status]?.text ?? detail.status,
+                  label: t('common.status'),
+                  children: STATUS_META[detail.status] ? t(STATUS_META[detail.status].labelKey) : detail.status,
                 },
-                { key: 'title', label: '标题', children: detail.title, span: 2 },
+                { key: 'title', label: t('common.title'), children: detail.title, span: 2 },
                 {
                   key: 'docType',
-                  label: '文种',
+                  label: t('document.docKind'),
                   children: docTypeText(detail.docType),
                 },
                 {
                   key: 'securityLevel',
-                  label: '密级',
-                  children: SECURITY_META[detail.securityLevel]?.text ?? detail.securityLevel,
+                  label: t('document.security'),
+                  children: SECURITY_META[detail.securityLevel] ? t(SECURITY_META[detail.securityLevel].labelKey) : detail.securityLevel,
                 },
                 {
                   key: 'urgency',
-                  label: '紧急度',
-                  children: URGENCY_META[detail.urgency]?.text ?? detail.urgency,
+                  label: t('document.urgency'),
+                  children: URGENCY_META[detail.urgency] ? t(URGENCY_META[detail.urgency].labelKey) : detail.urgency,
                 },
                 {
                   key: 'drafter',
-                  label: '拟稿人',
+                  label: t('document.drafter'),
                   children: detail.drafterName ?? detail.drafterId,
                 },
-                { key: 'template', label: '模板', children: detail.templateName || '-' },
+                { key: 'template', label: t('document.templateShort'), children: detail.templateName || '-' },
                 {
                   key: 'mainRecipients',
-                  label: '主送',
+                  label: t('document.mainRecipients'),
                   children: detail.mainRecipients || '-',
                   span: 2,
                 },
                 {
                   key: 'copyRecipients',
-                  label: '抄送',
+                  label: t('document.copyRecipients'),
                   children: detail.copyRecipients || '-',
                   span: 2,
                 },
-                { key: 'signer', label: '签发人', children: detail.signer || '-' },
-                { key: 'signDate', label: '签发日期', children: detail.signDate || '-' },
-                { key: 'issuedAt', label: '下发时间', children: timeText(detail.issuedAt) },
+                { key: 'signer', label: t('document.signer'), children: detail.signer || '-' },
+                { key: 'signDate', label: t('document.signDate'), children: detail.signDate || '-' },
+                { key: 'issuedAt', label: t('document.issuedAt'), children: timeText(detail.issuedAt) },
                 {
                   key: 'approval',
-                  label: '审批实例',
+                  label: t('document.approvalInstance'),
                   children: detail.approvalInstanceId ?? '-',
                 },
                 {
                   key: 'archive',
-                  label: '档案条目',
+                  label: t('document.archiveItem'),
                   children: detail.archiveItemId || '-',
                   span: 2,
                 },
-                { key: 'remark', label: '备注', children: detail.remark || '-', span: 2 },
-                { key: 'content', label: '正文', children: detail.content || '-', span: 2 },
+                { key: 'remark', label: t('common.remark'), children: detail.remark || '-', span: 2 },
+                { key: 'content', label: t('document.body'), children: detail.content || '-', span: 2 },
               ]}
             />
             <div>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>附件</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('common.attachment')}</div>
               {detail.attachments && detail.attachments.length > 0 ? (
                 <Space direction="vertical" size={6}>
                   {detail.attachments.map((attachment) => (
@@ -784,18 +791,18 @@ export default function OutgoingDocPage() {
                             )
                           }
                         >
-                          下载
+                          {t('common.download')}
                         </Button>
                       ) : null}
                     </Space>
                   ))}
                 </Space>
               ) : (
-                <span style={{ color: '#999' }}>暂无附件</span>
+                <span style={{ color: '#999' }}>{t('document.noAttachment')}</span>
               )}
             </div>
             <div>
-              <div style={{ fontWeight: 600, marginBottom: 8 }}>归档</div>
+              <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('document.archive')}</div>
               {detail.archiveRef ? (
                 <Descriptions
                   column={2}
@@ -804,34 +811,34 @@ export default function OutgoingDocPage() {
                   items={[
                     {
                       key: 'status',
-                      label: '归档状态',
+                      label: t('document.archiveStatus'),
                       children: detail.archiveRef.status,
                     },
                     {
                       key: 'item',
-                      label: '档案条目',
+                      label: t('document.archiveItem'),
                       children: detail.archiveRef.archiveItemId || '-',
                     },
                     {
                       key: 'source',
-                      label: '来源ID',
+                      label: t('document.sourceId'),
                       children: detail.archiveRef.sourceId || '-',
                     },
                     {
                       key: 'pushedAt',
-                      label: '推送时间',
+                      label: t('document.pushedAt'),
                       children: timeText(detail.archiveRef.pushedAt),
                     },
                     {
                       key: 'error',
-                      label: '失败原因',
+                      label: t('document.failureReason'),
                       children: detail.archiveRef.errorMessage || '-',
                       span: 2,
                     },
                   ]}
                 />
               ) : (
-                <span style={{ color: '#999' }}>尚未归档</span>
+                <span style={{ color: '#999' }}>{t('document.notArchived')}</span>
               )}
             </div>
           </Space>

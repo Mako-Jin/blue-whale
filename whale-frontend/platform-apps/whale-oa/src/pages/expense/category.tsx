@@ -27,6 +27,8 @@ import {
   type OaExpenseStandard,
 } from '../../api/expense';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 类别表单值 */
 interface CategoryFormValues {
@@ -49,6 +51,7 @@ interface StandardFormValues {
 
 export default function ExpenseCategoryPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [categories, setCategories] = useState<OaExpenseCategory[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
@@ -74,7 +77,7 @@ export default function ExpenseCategoryPage() {
     try {
       setCategories(await listCategories());
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '费用类别查询失败');
+      message.error(error instanceof Error ? error.message : tt('expense.category.queryFailed'));
     } finally {
       setLoading(false);
     }
@@ -121,11 +124,11 @@ export default function ExpenseCategoryPage() {
     setSaving(true);
     try {
       await saveCategory(payload);
-      message.success(editing ? '费用类别已更新' : '费用类别已创建');
+      message.success(editing ? t('expense.category.updated') : t('expense.category.created'));
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '费用类别保存失败');
+      message.error(error instanceof Error ? error.message : tt('expense.category.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -134,10 +137,10 @@ export default function ExpenseCategoryPage() {
   const handleDelete = async (record: OaExpenseCategory) => {
     try {
       await deleteCategory(record.id);
-      message.success('费用类别已删除');
+      message.success(t('expense.category.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '费用类别删除失败');
+      message.error(error instanceof Error ? error.message : tt('expense.category.deleteFailed'));
     }
   };
 
@@ -147,7 +150,7 @@ export default function ExpenseCategoryPage() {
     try {
       setStandards(await listStandards(record.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '费用标准查询失败');
+      message.error(error instanceof Error ? error.message : tt('expense.standard.queryFailed'));
       setStandards([]);
     }
   };
@@ -179,11 +182,11 @@ export default function ExpenseCategoryPage() {
         enabled: values.enabled,
         remark: values.remark?.trim() || undefined,
       });
-      message.success(editingStandard ? '费用标准已更新' : '费用标准已创建');
+      message.success(editingStandard ? t('expense.standard.updated') : t('expense.standard.created'));
       setStandardModal(false);
       setStandards(await listStandards(standardOwner.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '费用标准保存失败');
+      message.error(error instanceof Error ? error.message : tt('expense.standard.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -195,26 +198,26 @@ export default function ExpenseCategoryPage() {
     }
     try {
       await deleteStandard(record.id);
-      message.success('费用标准已删除');
+      message.success(t('expense.standard.deleted'));
       setStandards(await listStandards(standardOwner.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '费用标准删除失败');
+      message.error(error instanceof Error ? error.message : tt('expense.standard.deleteFailed'));
     }
   };
 
   const columns: TableProps<OaExpenseCategory>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code', width: 130 },
-    { title: '名称', dataIndex: 'name', key: 'name', width: 150 },
-    { title: '记账科目', dataIndex: 'accountSubject', key: 'accountSubject', width: 160 },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 130 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 150 },
+    { title: t('expense.category.accountSubject'), dataIndex: 'accountSubject', key: 'accountSubject', width: 160 },
     {
-      title: '需发票',
+      title: t('expense.category.requireInvoice'),
       dataIndex: 'requireInvoice',
       key: 'requireInvoice',
       width: 90,
-      render: (value: boolean) => (value ? '是' : '否'),
+      render: (value: boolean) => (value ? t('common.yes') : t('common.no')),
     },
     {
-      title: '单笔上限',
+      title: t('expense.category.singleLimit'),
       dataIndex: 'singleLimit',
       key: 'singleLimit',
       width: 130,
@@ -223,33 +226,33 @@ export default function ExpenseCategoryPage() {
         value === undefined || value === null ? '-' : Number(value).toFixed(2),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'enabled',
       key: 'enabled',
       width: 90,
       render: (value: boolean) => (
-        <Tag color={value ? 'success' : 'default'}>{value ? '启用' : '停用'}</Tag>
+        <Tag color={value ? 'success' : 'default'}>{value ? t('common.enabled') : t('common.disabled')}</Tag>
       ),
     },
-    { title: '排序', dataIndex: 'sortNo', key: 'sortNo', width: 80 },
+    { title: t('expense.sortNo'), dataIndex: 'sortNo', key: 'sortNo', width: 80 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 200,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openStandards(record)}>
-            标准
+            {t('expense.category.standards')}
           </Button>
           {canEdit ? (
             <Button type="link" size="small" onClick={() => openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canDelete ? (
-            <Popconfirm title="确认删除该费用类别？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('expense.category.confirmDelete')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -263,11 +266,11 @@ export default function ExpenseCategoryPage() {
       <Space>
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新增费用类别
+            {t('expense.category.createTitle')}
           </Button>
         ) : null}
         <Button loading={loading} onClick={() => void load()}>
-          刷新
+          {t('common.refresh')}
         </Button>
       </Space>
       <Table<OaExpenseCategory>
@@ -280,7 +283,7 @@ export default function ExpenseCategoryPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑费用类别' : '新增费用类别'}
+        title={editing ? t('expense.category.editTitle') : t('expense.category.createTitle')}
         onOk={() => void handleSave()}
         confirmLoading={saving}
         onCancel={() => setModalOpen(false)}
@@ -290,35 +293,35 @@ export default function ExpenseCategoryPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="code"
-              label="类别编码"
-              rules={[{ required: true, message: '请输入类别编码' }]}
+              label={t('expense.category.code')}
+              rules={[{ required: true, message: t('expense.category.codeRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={32} disabled={!!editing} />
             </Form.Item>
             <Form.Item
               name="name"
-              label="类别名称"
-              rules={[{ required: true, message: '请输入类别名称' }]}
+              label={t('expense.category.name')}
+              rules={[{ required: true, message: t('expense.category.nameRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
           </Space>
-          <Form.Item name="accountSubject" label="记账科目">
-            <Input maxLength={64} placeholder="选填" />
+          <Form.Item name="accountSubject" label={t('expense.category.accountSubject')}>
+            <Input maxLength={64} placeholder={t('expense.category.optional')} />
           </Form.Item>
           <Space size="large">
-            <Form.Item name="requireInvoice" label="需要发票" valuePropName="checked">
+            <Form.Item name="requireInvoice" label={t('expense.category.requireInvoiceForm')} valuePropName="checked">
               <Switch />
             </Form.Item>
-            <Form.Item name="enabled" label="启用" valuePropName="checked">
+            <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
               <Switch />
             </Form.Item>
-            <Form.Item name="singleLimit" label="单笔上限">
-              <InputNumber style={{ width: 160 }} min={0} precision={2} placeholder="留空不限制" />
+            <Form.Item name="singleLimit" label={t('expense.category.singleLimit')}>
+              <InputNumber style={{ width: 160 }} min={0} precision={2} placeholder={t('expense.category.noLimit')} />
             </Form.Item>
-            <Form.Item name="sortNo" label="排序">
+            <Form.Item name="sortNo" label={t('expense.sortNo')}>
               <InputNumber style={{ width: 100 }} min={0} precision={0} />
             </Form.Item>
           </Space>
@@ -327,14 +330,14 @@ export default function ExpenseCategoryPage() {
       <Drawer
         open={standardOpen}
         width={640}
-        title={`费用标准 - ${standardOwner?.name ?? ''}`}
+        title={t('expense.standard.title', { name: standardOwner?.name ?? '' })}
         onClose={() => setStandardOpen(false)}
         destroyOnClose
       >
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           {canEdit ? (
             <Button type="primary" onClick={() => openStandard(null)}>
-              新增标准
+              {t('expense.standard.create')}
             </Button>
           ) : null}
           <Table<OaExpenseStandard>
@@ -342,9 +345,9 @@ export default function ExpenseCategoryPage() {
             pagination={false}
             dataSource={standards}
             columns={[
-              { title: '级别编码', dataIndex: 'levelCode', key: 'levelCode', width: 140 },
+              { title: t('expense.standard.levelCode'), dataIndex: 'levelCode', key: 'levelCode', width: 140 },
               {
-                title: '限额',
+                title: t('expense.standard.limitAmount'),
                 dataIndex: 'limitAmount',
                 key: 'limitAmount',
                 width: 120,
@@ -352,31 +355,31 @@ export default function ExpenseCategoryPage() {
                 render: (value: number) => Number(value ?? 0).toFixed(2),
               },
               {
-                title: '启用',
+                title: t('common.enabled'),
                 dataIndex: 'enabled',
                 key: 'enabled',
                 width: 80,
-                render: (value: boolean) => (value ? '是' : '否'),
+                render: (value: boolean) => (value ? t('common.yes') : t('common.no')),
               },
-              { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+              { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
               {
-                title: '操作',
+                title: t('common.actions'),
                 key: 'action',
                 width: 140,
                 render: (_value, record) => (
                   <Space size={4}>
                     {canEdit ? (
                       <Button type="link" size="small" onClick={() => openStandard(record)}>
-                        编辑
+                        {t('common.edit')}
                       </Button>
                     ) : null}
                     {canDelete ? (
                       <Popconfirm
-                        title="确认删除该标准？"
+                        title={t('expense.standard.confirmDelete')}
                         onConfirm={() => void handleDeleteStandard(record)}
                       >
                         <Button type="link" size="small" danger>
-                          删除
+                          {t('common.delete')}
                         </Button>
                       </Popconfirm>
                     ) : null}
@@ -389,7 +392,7 @@ export default function ExpenseCategoryPage() {
       </Drawer>
       <Modal
         open={standardModal}
-        title={editingStandard ? '编辑费用标准' : '新增费用标准'}
+        title={editingStandard ? t('expense.standard.editTitle') : t('expense.standard.createTitle')}
         onOk={() => void handleSaveStandard()}
         confirmLoading={saving}
         onCancel={() => setStandardModal(false)}
@@ -399,25 +402,25 @@ export default function ExpenseCategoryPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="levelCode"
-              label="级别编码"
-              rules={[{ required: true, message: '请输入级别编码' }]}
+              label={t('expense.standard.levelCode')}
+              rules={[{ required: true, message: t('expense.standard.levelCodeRequired') }]}
               style={{ flex: 1 }}
             >
-              <Input maxLength={32} placeholder="如 DEFAULT / P1" />
+              <Input maxLength={32} placeholder={t('expense.standard.levelCodePlaceholder')} />
             </Form.Item>
             <Form.Item
               name="limitAmount"
-              label="限额"
-              rules={[{ required: true, message: '请输入限额' }]}
+              label={t('expense.standard.limitAmount')}
+              rules={[{ required: true, message: t('expense.standard.limitRequired') }]}
               style={{ flex: 1 }}
             >
               <InputNumber style={{ width: '100%' }} min={0} precision={2} />
             </Form.Item>
-            <Form.Item name="enabled" label="启用" valuePropName="checked">
+            <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
               <Switch />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>

@@ -38,27 +38,30 @@ import {
 } from '../../api/collab';
 import { getCurrentUser } from '../../api/client';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 任务状态文案 */
-const TASK_STATUS_META: Record<OaTaskStatus, { text: string; color: string }> = {
-  TODO: { text: '待办', color: 'default' },
-  DOING: { text: '进行中', color: 'processing' },
-  DONE: { text: '已完成', color: 'success' },
-  CANCELLED: { text: '已取消', color: 'warning' },
+const TASK_STATUS_META: Record<OaTaskStatus, { labelKey: MessageKey; color: string }> = {
+  TODO: { labelKey: 'collab.task.status.TODO', color: 'default' },
+  DOING: { labelKey: 'collab.task.status.DOING', color: 'processing' },
+  DONE: { labelKey: 'collab.task.status.DONE', color: 'success' },
+  CANCELLED: { labelKey: 'collab.task.status.CANCELLED', color: 'warning' },
 };
 
 /** 优先级文案 */
-const PRIORITY_META: Record<OaTaskPriority, { text: string; color: string }> = {
-  HIGH: { text: '高', color: 'error' },
-  NORMAL: { text: '中', color: 'blue' },
-  LOW: { text: '低', color: 'default' },
+const PRIORITY_META: Record<OaTaskPriority, { labelKey: MessageKey; color: string }> = {
+  HIGH: { labelKey: 'collab.task.priority.HIGH', color: 'error' },
+  NORMAL: { labelKey: 'collab.task.priority.NORMAL', color: 'blue' },
+  LOW: { labelKey: 'collab.task.priority.LOW', color: 'default' },
 };
 
 /** 来源文案 */
-const SOURCE_META: Record<OaTaskSource, string> = {
-  PERSONAL: '个人',
-  MEETING: '会议',
-  NOTICE: '公告',
+const SOURCE_META: Record<OaTaskSource, MessageKey> = {
+  PERSONAL: 'collab.task.sourceType.PERSONAL',
+  MEETING: 'collab.task.sourceType.MEETING',
+  NOTICE: 'collab.task.sourceType.NOTICE',
 };
 
 /** 任务表单值 */
@@ -80,6 +83,7 @@ function timeText(value?: string): string {
 
 export default function CollabTaskPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const user = getCurrentUser();
 
   const [tasks, setTasks] = useState<OaTask[]>([]);
@@ -120,7 +124,7 @@ export default function CollabTaskPage() {
       setTasks(result.records);
       setTotal(result.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '任务查询失败');
+      message.error(error instanceof Error ? error.message : tt('collab.task.queryFailed'));
       setTasks([]);
       setTotal(0);
     }
@@ -171,15 +175,15 @@ export default function CollabTaskPage() {
     try {
       if (editingTask) {
         await updateTask(editingTask.id, payload);
-        message.success('任务已更新');
+        message.success(t('collab.task.updated'));
       } else {
         await createTask(payload);
-        message.success('任务已创建');
+        message.success(t('collab.task.created'));
       }
       setModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '任务保存失败');
+      message.error(error instanceof Error ? error.message : t('collab.task.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -188,20 +192,20 @@ export default function CollabTaskPage() {
   const changeStatus = async (record: OaTask, target: OaTaskStatus) => {
     try {
       await changeTaskStatus(record.id, target);
-      message.success('任务状态已更新');
+      message.success(t('collab.task.statusUpdated'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '任务状态更新失败');
+      message.error(error instanceof Error ? error.message : t('collab.task.statusUpdateFailed'));
     }
   };
 
   const removeTask = async (record: OaTask) => {
     try {
       await deleteTask(record.id);
-      message.success('任务已删除');
+      message.success(t('collab.task.deleted'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '任务删除失败');
+      message.error(error instanceof Error ? error.message : t('collab.task.deleteFailed'));
     }
   };
 
@@ -212,7 +216,7 @@ export default function CollabTaskPage() {
     try {
       setComments(await listTaskComments(record.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评论加载失败');
+      message.error(error instanceof Error ? error.message : t('collab.task.commentsLoadFailed'));
       setComments([]);
     }
   };
@@ -222,16 +226,16 @@ export default function CollabTaskPage() {
       return;
     }
     if (!commentContent.trim()) {
-      message.error('请输入评论内容');
+      message.error(t('collab.task.commentRequired'));
       return;
     }
     try {
       await addTaskComment(commentTask.id, commentContent.trim());
       setCommentContent('');
       setComments(await listTaskComments(commentTask.id));
-      message.success('评论已发布');
+      message.success(t('collab.task.commentPublished'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评论发布失败');
+      message.error(error instanceof Error ? error.message : t('collab.task.commentPublishFailed'));
     }
   };
 
@@ -242,98 +246,98 @@ export default function CollabTaskPage() {
     try {
       await deleteTaskComment(commentTask.id, commentId);
       setComments(await listTaskComments(commentTask.id));
-      message.success('评论已删除');
+      message.success(t('collab.task.commentDeleted'));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '评论删除失败');
+      message.error(error instanceof Error ? error.message : t('collab.task.commentDeleteFailed'));
     }
   };
 
   const columns: TableProps<OaTask>['columns'] = [
-    { title: '任务标题', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('collab.task.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '负责人',
+      title: t('common.owner'),
       dataIndex: 'ownerName',
       key: 'ownerName',
       width: 110,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '优先级',
+      title: t('common.priority'),
       dataIndex: 'priority',
       key: 'priority',
       width: 90,
       render: (value: OaTaskPriority) => {
-        const meta = PRIORITY_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = PRIORITY_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaTaskStatus) => {
-        const meta = TASK_STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = TASK_STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '截止日期',
+      title: t('collab.task.dueDate'),
       dataIndex: 'dueDate',
       key: 'dueDate',
       width: 120,
       render: (value?: string) => value ?? '-',
     },
     {
-      title: '来源',
+      title: t('collab.task.source'),
       dataIndex: 'source',
       key: 'source',
       width: 90,
-      render: (value: OaTaskSource) => SOURCE_META[value] ?? value,
+      render: (value: OaTaskSource) => (SOURCE_META[value] ? t(SOURCE_META[value]) : value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 300,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openComments(record)}>
-            评论
+            {t('collab.task.comment')}
           </Button>
           {canManage && record.status !== 'DONE' && record.status !== 'CANCELLED' ? (
             <Button type="link" size="small" onClick={() => void openTask(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canManage && record.status === 'TODO' ? (
             <Button type="link" size="small" onClick={() => void changeStatus(record, 'DOING')}>
-              开始
+              {t('collab.task.start')}
             </Button>
           ) : null}
           {canManage && record.status === 'DOING' ? (
             <Button type="link" size="small" onClick={() => void changeStatus(record, 'TODO')}>
-              暂停
+              {t('collab.task.pause')}
             </Button>
           ) : null}
           {canManage && record.status !== 'DONE' && record.status !== 'CANCELLED' ? (
             <Button type="link" size="small" onClick={() => void changeStatus(record, 'DONE')}>
-              完成
+              {t('collab.task.complete')}
             </Button>
           ) : null}
           {canManage && record.status !== 'DONE' && record.status !== 'CANCELLED' ? (
             <Popconfirm
-              title="确认取消该任务？"
+              title={t('collab.task.confirmCancel')}
               onConfirm={() => void changeStatus(record, 'CANCELLED')}
             >
               <Button type="link" size="small" danger>
-                取消
+                {t('common.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage ? (
-            <Popconfirm title="确认删除该任务？" onConfirm={() => void removeTask(record)}>
+            <Popconfirm title={t('collab.task.confirmDelete')} onConfirm={() => void removeTask(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -347,7 +351,7 @@ export default function CollabTaskPage() {
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <Space wrap>
           <Space size={4}>
-            <span>只看我的</span>
+            <span>{t('collab.task.onlyMine')}</span>
             <Switch
               checked={mine}
               onChange={(checked) => {
@@ -358,7 +362,7 @@ export default function CollabTaskPage() {
           </Space>
           <Input
             allowClear
-            placeholder="任务标题"
+            placeholder={t('collab.task.title')}
             style={{ width: 200 }}
             value={keyword}
             onChange={(event) => {
@@ -368,11 +372,11 @@ export default function CollabTaskPage() {
           />
           <Select
             allowClear
-            placeholder="状态"
+            placeholder={t('common.status')}
             style={{ width: 130 }}
             value={status || undefined}
             options={Object.entries(TASK_STATUS_META).map(([value, meta]) => ({
-              label: meta.text,
+              label: t(meta.labelKey),
               value,
             }))}
             onChange={(value) => {
@@ -382,11 +386,11 @@ export default function CollabTaskPage() {
           />
           <Select
             allowClear
-            placeholder="优先级"
+            placeholder={t('common.priority')}
             style={{ width: 120 }}
             value={priority || undefined}
             options={Object.entries(PRIORITY_META).map(([value, meta]) => ({
-              label: meta.text,
+              label: t(meta.labelKey),
               value,
             }))}
             onChange={(value) => {
@@ -396,10 +400,13 @@ export default function CollabTaskPage() {
           />
           <Select
             allowClear
-            placeholder="来源"
+            placeholder={t('collab.task.source')}
             style={{ width: 120 }}
             value={source || undefined}
-            options={Object.entries(SOURCE_META).map(([value, label]) => ({ label, value }))}
+            options={Object.entries(SOURCE_META).map(([value, labelKey]) => ({
+                label: t(labelKey),
+                value,
+              }))}
             onChange={(value) => {
               setSource((value as OaTaskSource) ?? '');
               setPage(1);
@@ -407,10 +414,10 @@ export default function CollabTaskPage() {
           />
           {canManage ? (
             <Button type="primary" onClick={() => openTask(null)}>
-              新建任务
+              {t('collab.task.create')}
             </Button>
           ) : null}
-          <Button onClick={() => void refresh()}>刷新</Button>
+          <Button onClick={() => void refresh()}>{t('common.refresh')}</Button>
         </Space>
         <Table<OaTask>
           rowKey="id"
@@ -428,7 +435,7 @@ export default function CollabTaskPage() {
       </Space>
       <Modal
         open={modal}
-        title={editingTask ? '编辑任务' : '新建任务'}
+        title={editingTask ? t('collab.task.editTitle') : t('collab.task.create')}
         width={640}
         onOk={() => void saveTask()}
         confirmLoading={saving}
@@ -438,45 +445,48 @@ export default function CollabTaskPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="title"
-            label="任务标题"
-            rules={[{ required: true, message: '请输入任务标题' }]}
+            label={t('collab.task.title')}
+            rules={[{ required: true, message: t('collab.task.titleRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="description" label="任务描述">
+          <Form.Item name="description" label={t('collab.task.description')}>
             <Input.TextArea rows={4} maxLength={2000} showCount />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="ownerId"
-              label="负责人ID"
-              rules={[{ required: true, message: '请输入负责人ID' }]}
+              label={t('collab.task.ownerIdLabel')}
+              rules={[{ required: true, message: t('collab.validation.ownerIdRequired') }]}
               style={{ flex: 1 }}
             >
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
-            <Form.Item name="ownerName" label="负责人姓名" style={{ flex: 1 }}>
+            <Form.Item name="ownerName" label={t('collab.task.ownerNameLabel')} style={{ flex: 1 }}>
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="priority" label="优先级" style={{ flex: 1 }}>
+            <Form.Item name="priority" label={t('common.priority')} style={{ flex: 1 }}>
               <Select
                 options={Object.entries(PRIORITY_META).map(([value, meta]) => ({
-                  label: meta.text,
+                  label: t(meta.labelKey),
                   value,
                 }))}
               />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="dueDate" label="截止日期" style={{ flex: 1 }}>
+            <Form.Item name="dueDate" label={t('collab.task.dueDate')} style={{ flex: 1 }}>
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="source" label="来源" style={{ flex: 1 }}>
+            <Form.Item name="source" label={t('collab.task.source')} style={{ flex: 1 }}>
               <Select
-                options={Object.entries(SOURCE_META).map(([value, label]) => ({ label, value }))}
+                options={Object.entries(SOURCE_META).map(([value, labelKey]) => ({
+                label: t(labelKey),
+                value,
+              }))}
               />
             </Form.Item>
-            <Form.Item name="sourceId" label="来源业务ID" style={{ flex: 1 }}>
+            <Form.Item name="sourceId" label={t('collab.task.sourceId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Space>
@@ -485,7 +495,7 @@ export default function CollabTaskPage() {
       <Drawer
         open={commentOpen}
         width={520}
-        title={commentTask ? `评论：${commentTask.title}` : '任务评论'}
+        title={commentTask ? t('collab.task.commentsOf', { title: commentTask.title }) : t('collab.task.commentsTitle')}
         onClose={() => setCommentOpen(false)}
       >
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -494,18 +504,18 @@ export default function CollabTaskPage() {
               <Input
                 value={commentContent}
                 maxLength={500}
-                placeholder="输入评论内容"
+                placeholder={t('collab.task.commentPlaceholder')}
                 onChange={(event) => setCommentContent(event.target.value)}
                 onPressEnter={() => void submitComment()}
               />
               <Button type="primary" onClick={() => void submitComment()}>
-                发布
+                {t('collab.publish')}
               </Button>
             </Space.Compact>
           ) : null}
           <List<OaTaskComment>
             dataSource={comments}
-            locale={{ emptyText: '暂无评论' }}
+            locale={{ emptyText: t('collab.task.noComments') }}
             renderItem={(item) => (
               <List.Item
                 actions={
@@ -518,7 +528,7 @@ export default function CollabTaskPage() {
                           danger
                           onClick={() => void removeComment(item.id)}
                         >
-                          删除
+                          {t('common.delete')}
                         </Button>,
                       ]
                     : undefined

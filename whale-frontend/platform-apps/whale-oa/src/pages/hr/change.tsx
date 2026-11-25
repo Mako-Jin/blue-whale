@@ -34,32 +34,35 @@ import {
   type EmploymentStatus,
 } from '../../api/hr';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 异动类型文案 */
-const TYPE_META: Record<EmployeeChangeType, string> = {
-  ONBOARD: '入职',
-  REGULAR: '转正',
-  TRANSFER: '调岗',
-  LEAVE: '离职',
-  REHIRE: '返聘',
+const TYPE_META: Record<EmployeeChangeType, MessageKey> = {
+  ONBOARD: 'hr.change.type.ONBOARD',
+  REGULAR: 'hr.change.type.REGULAR',
+  TRANSFER: 'hr.change.type.TRANSFER',
+  LEAVE: 'hr.change.type.LEAVE',
+  REHIRE: 'hr.change.type.REHIRE',
 };
 
 /** 异动状态文案与颜色 */
-const STATUS_META: Record<EmployeeChangeStatus, { text: string; color: string }> = {
-  DRAFT: { text: '草稿', color: 'default' },
-  SUBMITTED: { text: '审批中', color: 'processing' },
-  APPROVED: { text: '待执行', color: 'blue' },
-  REJECTED: { text: '已驳回', color: 'red' },
-  EXECUTED: { text: '已执行', color: 'green' },
-  EXEC_FAILED: { text: '执行失败', color: 'orange' },
+const STATUS_META: Record<EmployeeChangeStatus, { labelKey: MessageKey; color: string }> = {
+  DRAFT: { labelKey: 'hr.change.status.DRAFT', color: 'default' },
+  SUBMITTED: { labelKey: 'hr.change.status.SUBMITTED', color: 'processing' },
+  APPROVED: { labelKey: 'hr.change.status.APPROVED', color: 'blue' },
+  REJECTED: { labelKey: 'hr.change.status.REJECTED', color: 'red' },
+  EXECUTED: { labelKey: 'hr.change.status.EXECUTED', color: 'green' },
+  EXEC_FAILED: { labelKey: 'hr.change.status.EXEC_FAILED', color: 'orange' },
 };
 
 /** 在职状态文案 */
-const EMPLOYMENT_META: Record<EmploymentStatus, string> = {
-  ACTIVE: '在职',
-  PROBATION: '试用',
-  REGULAR: '正式',
-  LEFT: '离职',
+const EMPLOYMENT_META: Record<EmploymentStatus, MessageKey> = {
+  ACTIVE: 'hr.profile.status.ACTIVE',
+  PROBATION: 'hr.profile.status.PROBATION',
+  REGULAR: 'hr.profile.status.REGULAR',
+  LEFT: 'hr.profile.status.LEFT',
 };
 
 /** 表单字段 */
@@ -93,6 +96,7 @@ function toDayjs(value?: string): Dayjs | undefined {
 
 export default function EmployeeChangePage() {
   const { message, modal } = App.useApp();
+  const { t } = useI18n();
   const [form] = Form.useForm<FormValues>();
   const [data, setData] = useState<EmployeeChangeListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -118,7 +122,7 @@ export default function EmployeeChangePage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '人员异动查询失败');
+      message.error(error instanceof Error ? error.message : tt('hr.change.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -165,7 +169,7 @@ export default function EmployeeChangePage() {
       setEditing(change);
       setModalOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '详情加载失败');
+      message.error(error instanceof Error ? error.message : tt('hr.change.detailFailed'));
     }
   };
 
@@ -174,7 +178,7 @@ export default function EmployeeChangePage() {
       setDetail(await getChange(record.id));
       setDrawerOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '详情加载失败');
+      message.error(error instanceof Error ? error.message : tt('hr.change.detailFailed'));
     }
   };
 
@@ -199,22 +203,22 @@ export default function EmployeeChangePage() {
       } else {
         await createChange(payload);
       }
-      message.success('保存成功');
+      message.success(t('leave.saveSuccess'));
       setModalOpen(false);
       setEditing(null);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('hr.change.saveFailed'));
     }
   };
 
   const submit = async (record: EmployeeChangeListItem) => {
     try {
       await submitChange(record.id);
-      message.success('已提交审批');
+      message.success(t('hr.change.submitted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '提交失败');
+      message.error(error instanceof Error ? error.message : tt('hr.change.submitFailed'));
     }
   };
 
@@ -222,74 +226,74 @@ export default function EmployeeChangePage() {
     try {
       const result = await executeChange(record.id);
       if (result.status === 'EXEC_FAILED') {
-        message.error(result.message || '执行失败');
+        message.error(result.message || tt('hr.change.executeFailed'));
       } else {
-        message.success(result.message || '执行成功');
+        message.success(result.message || tt('hr.change.executeSuccess'));
       }
       if (result.temporaryPassword) {
         modal.info({
-          title: '入职账号临时口令',
-          content: `临时口令：${result.temporaryPassword}，仅本次显示，请提示员工首次登录后修改。`,
+          title: t('hr.change.tempPasswordTitle'),
+          content: tt('hr.change.tempPasswordContent', { password: result.temporaryPassword }),
         });
       }
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '执行失败');
+      message.error(error instanceof Error ? error.message : tt('hr.change.executeFailed'));
     }
   };
 
   const finishTask = async (changeId: number, task: EmployeeChangeTask) => {
     try {
       await doneChangeTask(changeId, task.id);
-      message.success('任务已完成');
+      message.success(t('hr.change.taskDone'));
       setDetail(await getChange(changeId));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '任务完成失败');
+      message.error(error instanceof Error ? error.message : tt('hr.change.taskDoneFailed'));
     }
   };
 
   const columns: TableProps<EmployeeChangeListItem>['columns'] = [
-    { title: '单号', dataIndex: 'changeNo', key: 'changeNo', width: 170 },
+    { title: t('hr.change.col.no'), dataIndex: 'changeNo', key: 'changeNo', width: 170 },
     {
-      title: '类型',
+      title: t('common.type'),
       dataIndex: 'changeType',
       key: 'changeType',
       width: 90,
-      render: (value: EmployeeChangeType) => TYPE_META[value] ?? value,
+      render: (value: EmployeeChangeType) => TYPE_META[value] ? t(TYPE_META[value]) : value,
     },
-    { title: '员工', dataIndex: 'employeeName', key: 'employeeName', width: 120 },
+    { title: t('common.employee'), dataIndex: 'employeeName', key: 'employeeName', width: 120 },
     {
-      title: '生效日期',
+      title: t('hr.change.effectiveDate'),
       dataIndex: 'effectiveDate',
       key: 'effectiveDate',
       width: 120,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: EmployeeChangeStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '申请人',
+      title: t('common.applicant'),
       dataIndex: 'applicantName',
       key: 'applicantName',
       width: 110,
       render: (value?: string) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 240,
       render: (_value, record) => (
         <Space size={4} wrap>
           <Button type="link" size="small" onClick={() => void openDetail(record)}>
-            详情
+            {t('common.detail')}
           </Button>
           {canManage ? (
             <>
@@ -297,17 +301,17 @@ export default function EmployeeChangePage() {
               record.status === 'REJECTED' ||
               record.status === 'EXEC_FAILED' ? (
                 <Button type="link" size="small" onClick={() => void openEdit(record)}>
-                  编辑
+                  {t('common.edit')}
                 </Button>
               ) : null}
               {record.status === 'DRAFT' || record.status === 'REJECTED' ? (
                 <Button type="link" size="small" onClick={() => void submit(record)}>
-                  提交审批
+                  {t('hr.change.submitted')}
                 </Button>
               ) : null}
               {record.status === 'APPROVED' || record.status === 'EXEC_FAILED' ? (
                 <Button type="link" size="small" onClick={() => void execute(record)}>
-                  执行
+                  {t('hr.change.execute')}
                 </Button>
               ) : null}
             </>
@@ -322,13 +326,13 @@ export default function EmployeeChangePage() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="搜索单号/员工/账号"
+          placeholder={t('hr.change.searchPlaceholder')}
           style={{ width: 220 }}
           onSearch={(value) => setQuery((prev) => ({ ...prev, current: 1, keyword: value.trim() }))}
         />
         <Select
           allowClear
-          placeholder="异动类型"
+          placeholder={t('hr.change.changeType')}
           style={{ width: 130 }}
           value={query.changeType}
           options={Object.entries(TYPE_META).map(([value, label]) => ({ value, label }))}
@@ -342,12 +346,12 @@ export default function EmployeeChangePage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={query.status}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
             value,
-            label: meta.text,
+            label: t(meta.labelKey),
           }))}
           onChange={(value) =>
             setQuery((prev) => ({
@@ -359,10 +363,10 @@ export default function EmployeeChangePage() {
         />
         {canManage ? (
           <Button type="primary" onClick={openCreate}>
-            新建异动
+            {t('hr.change.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<EmployeeChangeListItem>
         rowKey="id"
@@ -380,7 +384,7 @@ export default function EmployeeChangePage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑人员异动' : '新建人员异动'}
+        title={editing ? t('hr.change.modal.edit') : t('hr.change.modal.create')}
         width={640}
         onOk={() => void handleOk()}
         onCancel={() => {
@@ -392,8 +396,8 @@ export default function EmployeeChangePage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="changeType"
-            label="异动类型"
-            rules={[{ required: true, message: '请选择异动类型' }]}
+            label={t('hr.change.changeType')}
+            rules={[{ required: true, message: t('hr.change.pleaseSelectType') }]}
           >
             <Select
               options={Object.entries(TYPE_META).map(([value, label]) => ({ value, label }))}
@@ -402,32 +406,32 @@ export default function EmployeeChangePage() {
           </Form.Item>
           <Form.Item
             name="employeeName"
-            label="员工姓名"
-            rules={[{ required: true, message: '请输入员工姓名' }]}
+            label={t('hr.change.field.employeeName')}
+            rules={[{ required: true, message: t('hr.change.pleaseInputEmployeeName') }]}
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="userId" label="员工用户ID">
+          <Form.Item name="userId" label={t('hr.change.field.userId')}>
             <InputNumber
               style={{ width: '100%' }}
               min={1}
               precision={0}
-              placeholder="入职建号时选填"
+              placeholder={t('hr.change.userIdPlaceholder')}
             />
           </Form.Item>
-          <Form.Item name="username" label="登录账号">
-            <Input maxLength={64} placeholder="入职未建号时填写" />
+          <Form.Item name="username" label={t('hr.change.field.username')}>
+            <Input maxLength={64} placeholder={t('hr.change.usernamePlaceholder')} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="fromDeptId" label="原部门ID" style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="选填" />
+            <Form.Item name="fromDeptId" label={t('hr.change.field.fromDeptId')} style={{ flex: 1 }}>
+              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.optional')} />
             </Form.Item>
-            <Form.Item name="toDeptId" label="目标部门ID" style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder="调岗必填" />
+            <Form.Item name="toDeptId" label={t('hr.change.field.toDeptId')} style={{ flex: 1 }}>
+              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.change.toDeptPlaceholder')} />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="fromStatus" label="原在职状态" style={{ flex: 1 }}>
+            <Form.Item name="fromStatus" label={t('hr.change.field.fromStatus')} style={{ flex: 1 }}>
               <Select
                 allowClear
                 options={Object.entries(EMPLOYMENT_META).map(([value, label]) => ({
@@ -436,10 +440,10 @@ export default function EmployeeChangePage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="toStatus" label="目标在职状态" style={{ flex: 1 }}>
+            <Form.Item name="toStatus" label={t('hr.change.field.toStatus')} style={{ flex: 1 }}>
               <Select
                 allowClear
-                placeholder="留空按类型默认"
+                placeholder={t('hr.change.toStatusPlaceholder')}
                 options={Object.entries(EMPLOYMENT_META).map(([value, label]) => ({
                   value,
                   label,
@@ -449,46 +453,46 @@ export default function EmployeeChangePage() {
           </Space>
           <Form.Item
             name="effectiveDate"
-            label="生效日期"
-            rules={[{ required: true, message: '请选择生效日期' }]}
+            label={t('hr.change.effectiveDate')}
+            rules={[{ required: true, message: t('hr.change.pleaseSelectEffectiveDate') }]}
           >
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="reason" label="异动原因">
-            <Input.TextArea rows={2} maxLength={512} showCount placeholder="选填" />
+          <Form.Item name="reason" label={t('hr.change.field.reason')}>
+            <Input.TextArea rows={2} maxLength={512} showCount placeholder={t('hr.optional')} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('hr.optional')} />
           </Form.Item>
         </Form>
       </Modal>
       <Drawer
         open={drawerOpen}
         width={640}
-        title={detail ? `${detail.changeNo} ${detail.changeTypeLabel ?? ''}` : '异动详情'}
+        title={detail ? `${detail.changeNo} ${detail.changeTypeLabel ?? ''}` : t('hr.change.detailTitle')}
         onClose={() => setDrawerOpen(false)}
       >
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label="员工">{detail.employeeName}</Descriptions.Item>
-              <Descriptions.Item label="状态">
-                {STATUS_META[detail.status]?.text ?? detail.status}
+              <Descriptions.Item label={t('common.employee')}>{detail.employeeName}</Descriptions.Item>
+              <Descriptions.Item label={t('common.status')}>
+                {STATUS_META[detail.status] ? t(STATUS_META[detail.status].labelKey) : detail.status}
               </Descriptions.Item>
-              <Descriptions.Item label="生效日期">{detail.effectiveDate || '-'}</Descriptions.Item>
-              <Descriptions.Item label="申请人">{detail.applicantName || '-'}</Descriptions.Item>
-              <Descriptions.Item label="原部门">{detail.fromDeptId ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="目标部门">{detail.toDeptId ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label="原状态">
-                {detail.fromStatus ? EMPLOYMENT_META[detail.fromStatus] : '-'}
+              <Descriptions.Item label={t('hr.change.effectiveDate')}>{detail.effectiveDate || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.applicant')}>{detail.applicantName || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('hr.change.fromDept')}>{detail.fromDeptId ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('hr.change.toDept')}>{detail.toDeptId ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('hr.change.fromStatus')}>
+                {detail.fromStatus && EMPLOYMENT_META[detail.fromStatus] ? t(EMPLOYMENT_META[detail.fromStatus]) : '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="目标状态">
-                {detail.toStatus ? EMPLOYMENT_META[detail.toStatus] : '-'}
+              <Descriptions.Item label={t('hr.change.toStatus')}>
+                {detail.toStatus && EMPLOYMENT_META[detail.toStatus] ? t(EMPLOYMENT_META[detail.toStatus]) : '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="原因" span={2}>
+              <Descriptions.Item label={t('common.reason')} span={2}>
                 {detail.reason || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="执行结果" span={2}>
+              <Descriptions.Item label={t('hr.change.executeResult')} span={2}>
                 {detail.executeResult || '-'}
               </Descriptions.Item>
             </Descriptions>
@@ -499,20 +503,20 @@ export default function EmployeeChangePage() {
                 pagination={false}
                 dataSource={detail.tasks}
                 columns={[
-                  { title: '任务', dataIndex: 'taskName', key: 'taskName' },
+                  { title: t('hr.change.col.task'), dataIndex: 'taskName', key: 'taskName' },
                   {
-                    title: '状态',
+                    title: t('common.status'),
                     dataIndex: 'status',
                     key: 'status',
                     width: 90,
                     render: (value?: string) => (
                       <Tag color={value === 'DONE' ? 'green' : 'default'}>
-                        {value === 'DONE' ? '已完成' : '待办'}
+                        {value === 'DONE' ? t('dict.status.DONE') : t('dict.status.TODO')}
                       </Tag>
                     ),
                   },
                   {
-                    title: '操作',
+                    title: t('common.actions'),
                     key: 'action',
                     width: 100,
                     render: (_value, task) =>
@@ -522,7 +526,7 @@ export default function EmployeeChangePage() {
                           size="small"
                           onClick={() => void finishTask(detail.id, task)}
                         >
-                          完成
+                          {t('hr.change.complete')}
                         </Button>
                       ) : null,
                   },

@@ -10,18 +10,21 @@ import {
   type OaDocType,
 } from '../../api/document';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 归档状态文案 */
-const STATUS_META: Record<OaArchiveStatus, { text: string; color: string }> = {
-  PENDING: { text: '待推送', color: 'processing' },
-  ARCHIVED: { text: '已归档', color: 'success' },
-  FAILED: { text: '推送失败', color: 'error' },
+const STATUS_META: Record<OaArchiveStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.push.PENDING', color: 'processing' },
+  ARCHIVED: { labelKey: 'dict.status.ARCHIVED', color: 'success' },
+  FAILED: { labelKey: 'dict.push.FAILED', color: 'error' },
 };
 
 /** 单据类型选项 */
-const DOC_TYPE_OPTIONS = [
-  { value: 'OUTGOING', label: '发文' },
-  { value: 'INCOMING', label: '收文' },
+const DOC_TYPE_OPTIONS: { value: string; labelKey: MessageKey }[] = [
+  { value: 'OUTGOING', labelKey: 'dict.docDirection.OUTGOING' },
+  { value: 'INCOMING', labelKey: 'dict.docDirection.INCOMING' },
 ];
 
 /** 时间展示 */
@@ -31,11 +34,13 @@ function timeText(value?: string): string {
 
 /** 单据类型展示 */
 function docTypeText(value?: string): string {
-  return DOC_TYPE_OPTIONS.find((item) => item.value === value)?.label ?? value ?? '-';
+  const item = DOC_TYPE_OPTIONS.find((candidate) => candidate.value === value);
+  return item ? tt(item.labelKey) : (value ?? '-');
 }
 
 export default function DocumentArchivePage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<OaDocArchiveRef[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -59,7 +64,7 @@ export default function DocumentArchivePage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '归档记录查询失败');
+      message.error(error instanceof Error ? error.message : tt('document.archivePage.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -74,50 +79,50 @@ export default function DocumentArchivePage() {
   const handleRetry = async (record: OaDocArchiveRef) => {
     try {
       await retryArchiveRef(record.id);
-      message.success('归档已重试成功');
+      message.success(t('document.archivePage.retried'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '归档重试失败');
+      message.error(error instanceof Error ? error.message : tt('document.archivePage.retryFailed'));
       await load();
     }
   };
 
   const columns: TableProps<OaDocArchiveRef>['columns'] = [
     {
-      title: '单据类型',
+      title: t('document.archivePage.docType'),
       dataIndex: 'docType',
       key: 'docType',
       width: 100,
       render: (value?: string) => docTypeText(value),
     },
     {
-      title: '文号',
+      title: t('document.docNo'),
       dataIndex: 'docNo',
       key: 'docNo',
       width: 170,
       render: (value?: string) => value || '-',
     },
-    { title: '标题', dataIndex: 'docTitle', key: 'docTitle', ellipsis: true },
-    { title: '来源ID', dataIndex: 'sourceId', key: 'sourceId', width: 130 },
+    { title: t('common.title'), dataIndex: 'docTitle', key: 'docTitle', ellipsis: true },
+    { title: t('document.sourceId'), dataIndex: 'sourceId', key: 'sourceId', width: 130 },
     {
-      title: '档案条目',
+      title: t('document.archiveItem'),
       dataIndex: 'archiveItemId',
       key: 'archiveItemId',
       width: 140,
       render: (value?: string) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaArchiveStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '失败原因',
+      title: t('document.failureReason'),
       dataIndex: 'errorMessage',
       key: 'errorMessage',
       width: 220,
@@ -125,28 +130,28 @@ export default function DocumentArchivePage() {
       render: (value?: string) => value || '-',
     },
     {
-      title: '推送时间',
+      title: t('document.pushedAt'),
       dataIndex: 'pushedAt',
       key: 'pushedAt',
       width: 160,
       render: (value?: string) => timeText(value),
     },
     {
-      title: '创建时间',
+      title: t('common.createTime'),
       dataIndex: 'createTime',
       key: 'createTime',
       width: 160,
       render: (value?: string) => timeText(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 90,
       render: (_value, record) =>
         record.status === 'FAILED' && canArchive ? (
-          <Popconfirm title="确认重试推送归档？" onConfirm={() => void handleRetry(record)}>
+          <Popconfirm title={t('document.archivePage.retryConfirm')} onConfirm={() => void handleRetry(record)}>
             <Button type="link" size="small">
-              重试
+              {t('document.archivePage.retry')}
             </Button>
           </Popconfirm>
         ) : null,
@@ -158,7 +163,7 @@ export default function DocumentArchivePage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="来源ID/档案条目"
+          placeholder={t('document.archivePage.keyword')}
           style={{ width: 200 }}
           value={keyword}
           onChange={(event) => {
@@ -168,7 +173,7 @@ export default function DocumentArchivePage() {
         />
         <Select
           allowClear
-          placeholder="单据类型"
+          placeholder={t('document.archivePage.docType')}
           style={{ width: 120 }}
           value={docType || undefined}
           options={DOC_TYPE_OPTIONS}
@@ -179,11 +184,11 @@ export default function DocumentArchivePage() {
         />
         <Select
           allowClear
-          placeholder="归档状态"
+          placeholder={t('document.archiveStatus')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -191,7 +196,7 @@ export default function DocumentArchivePage() {
             setCurrent(1);
           }}
         />
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaDocArchiveRef>
         rowKey="id"

@@ -3,20 +3,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { App, Button, Card, Col, Empty, Row, Space, Statistic, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { getWorkbenchSummary, type OaWorkbenchSummary } from '../../api/workbench';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 任务状态文案 */
-const TASK_STATUS_META: Record<string, { text: string; color: string }> = {
-  TODO: { text: '待办', color: 'default' },
-  DOING: { text: '进行中', color: 'processing' },
-  DONE: { text: '已完成', color: 'success' },
-  CANCELLED: { text: '已取消', color: 'warning' },
+const TASK_STATUS_META: Record<string, { labelKey: MessageKey; color: string }> = {
+  TODO: { labelKey: 'collab.task.status.TODO', color: 'default' },
+  DOING: { labelKey: 'collab.task.status.DOING', color: 'processing' },
+  DONE: { labelKey: 'collab.task.status.DONE', color: 'success' },
+  CANCELLED: { labelKey: 'collab.task.status.CANCELLED', color: 'warning' },
 };
 
 /** 任务优先级文案 */
-const PRIORITY_META: Record<string, { text: string; color: string }> = {
-  HIGH: { text: '高', color: 'error' },
-  NORMAL: { text: '中', color: 'blue' },
-  LOW: { text: '低', color: 'default' },
+const PRIORITY_META: Record<string, { labelKey: MessageKey; color: string }> = {
+  HIGH: { labelKey: 'collab.task.priority.HIGH', color: 'error' },
+  NORMAL: { labelKey: 'collab.task.priority.NORMAL', color: 'blue' },
+  LOW: { labelKey: 'collab.task.priority.LOW', color: 'default' },
 };
 
 /** 时间格式化为时:分（空值或非法值显示 -） */
@@ -40,9 +43,9 @@ function monthDayText(value?: string): string {
   return date.isValid() ? date.format('MM-DD') : '-';
 }
 
-/** 距今天数文案 */
+/** 距今天数文案（非组件上下文用 tt） */
 function daysAheadText(days: number): string {
-  return days === 0 ? '今天' : `${days} 天后`;
+  return days === 0 ? tt('collab.workbench.today') : tt('collab.workbench.daysAhead', { days });
 }
 
 /** 空态提示 */
@@ -52,6 +55,7 @@ function emptyNode(description: string) {
 
 export default function CollabWorkbenchPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
 
   const [summary, setSummary] = useState<OaWorkbenchSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -61,7 +65,7 @@ export default function CollabWorkbenchPage() {
     try {
       setSummary(await getWorkbenchSummary());
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '工作台数据加载失败');
+      message.error(error instanceof Error ? error.message : tt('collab.workbench.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -88,16 +92,16 @@ export default function CollabWorkbenchPage() {
           flexWrap: 'wrap',
         }}
       >
-        <span style={{ fontSize: 18, fontWeight: 600 }}>工作台</span>
+        <span style={{ fontSize: 18, fontWeight: 600 }}>{t('collab.workbench.title')}</span>
         <Button loading={loading} onClick={() => void loadData()}>
-          刷新
+          {t('common.refresh')}
         </Button>
       </div>
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12}>
           <Card>
             <Statistic
-              title="待我审批"
+              title={t('collab.workbench.pendingApproval')}
               value={pendingApprovalCount}
               valueStyle={pendingApprovalCount === 0 ? { color: '#999' } : undefined}
             />
@@ -106,7 +110,7 @@ export default function CollabWorkbenchPage() {
         <Col xs={24} sm={12}>
           <Card>
             <Statistic
-              title="未读公告"
+              title={t('collab.workbench.unreadNotices')}
               value={unreadNoticeCount}
               valueStyle={unreadNoticeCount === 0 ? { color: '#999' } : undefined}
             />
@@ -115,9 +119,9 @@ export default function CollabWorkbenchPage() {
       </Row>
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
-          <Card title="今日会议" loading={loading}>
+          <Card title={t('collab.workbench.todayMeetings')} loading={loading}>
             {todayMeetings.length === 0 ? (
-              emptyNode('今天没有会议')
+              emptyNode(t('collab.workbench.noMeetingToday'))
             ) : (
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 {todayMeetings.map((meeting) => (
@@ -153,19 +157,19 @@ export default function CollabWorkbenchPage() {
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card title="到期任务" loading={loading}>
+          <Card title={t('collab.workbench.dueTasks')} loading={loading}>
             {dueTasks.length === 0 ? (
-              emptyNode('暂无到期任务')
+              emptyNode(t('collab.workbench.noDueTasks'))
             ) : (
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 {dueTasks.map((task) => {
                   const overdue = dayjs(task.dueDate).isBefore(dayjs(), 'day');
                   const statusMeta = TASK_STATUS_META[task.status] ?? {
-                    text: task.status,
+                    labelKey: task.status as MessageKey,
                     color: 'default',
                   };
                   const priorityMeta = PRIORITY_META[task.priority] ?? {
-                    text: task.priority,
+                    labelKey: task.priority as MessageKey,
                     color: 'default',
                   };
                   return (
@@ -192,9 +196,9 @@ export default function CollabWorkbenchPage() {
                         <span style={{ color: overdue ? '#cf1322' : '#999' }}>
                           {task.dueDate || '-'}
                         </span>
-                        {overdue ? <Tag color="error">已逾期</Tag> : null}
-                        <Tag color={priorityMeta.color}>{priorityMeta.text}</Tag>
-                        <Tag color={statusMeta.color}>{statusMeta.text}</Tag>
+                        {overdue ? <Tag color="error">{t('collab.workbench.overdue')}</Tag> : null}
+                        <Tag color={priorityMeta.color}>{t(priorityMeta.labelKey)}</Tag>
+                        <Tag color={statusMeta.color}>{t(statusMeta.labelKey)}</Tag>
                       </Space>
                     </div>
                   );
@@ -204,9 +208,9 @@ export default function CollabWorkbenchPage() {
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card title="近期生日" loading={loading}>
+          <Card title={t('collab.workbench.birthdays')} loading={loading}>
             {birthdays.length === 0 ? (
-              emptyNode('暂无生日')
+              emptyNode(t('collab.workbench.noBirthdays'))
             ) : (
               <Space direction="vertical" size={8} style={{ width: '100%' }}>
                 {birthdays.map((item) => (

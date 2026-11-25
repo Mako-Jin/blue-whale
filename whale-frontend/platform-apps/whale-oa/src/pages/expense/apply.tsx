@@ -34,13 +34,16 @@ import {
 import { pageTrips, type OaTrip } from '../../api/trip';
 import { getCurrentUser } from '../../api/client';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 报销状态文案 */
-const STATUS_META: Record<OaExpenseStatus, { text: string; color: string }> = {
-  PENDING: { text: '待审批', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  CANCELLED: { text: '已撤销', color: 'default' },
+const STATUS_META: Record<OaExpenseStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.status.PENDING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  CANCELLED: { labelKey: 'dict.status.CANCELLED', color: 'default' },
 };
 
 /** 报销单表单值 */
@@ -71,6 +74,7 @@ interface ExpenseFormValues {
 
 export default function ExpenseApplyPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const user = getCurrentUser();
   const [data, setData] = useState<OaExpense[]>([]);
   const [total, setTotal] = useState(0);
@@ -99,7 +103,7 @@ export default function ExpenseApplyPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销单查询失败');
+      message.error(error instanceof Error ? error.message : tt('expense.apply.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -135,7 +139,7 @@ export default function ExpenseApplyPage() {
     value: item.id,
   }));
   if (tripIdValue != null && !trips.some((item) => item.id === tripIdValue)) {
-    tripOptions.push({ label: `出差单 #${tripIdValue}`, value: tripIdValue });
+    tripOptions.push({ label: tt('expense.apply.tripFallback', { id: tripIdValue }), value: tripIdValue });
   }
 
   const selectedTrip = trips.find((item) => item.id === tripIdValue);
@@ -206,7 +210,7 @@ export default function ExpenseApplyPage() {
       );
       setModalOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销单详情加载失败');
+      message.error(error instanceof Error ? error.message : tt('expense.apply.detailLoadFailed'));
     }
   };
 
@@ -240,15 +244,15 @@ export default function ExpenseApplyPage() {
     try {
       if (editing) {
         await updateExpense(editing.id, payload);
-        message.success('报销单已更新');
+        message.success(t('expense.apply.updated'));
       } else {
         await createExpense(payload);
-        message.success('报销单已创建并提交审批');
+        message.success(t('expense.apply.created'));
       }
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销单保存失败');
+      message.error(error instanceof Error ? error.message : tt('expense.apply.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -257,36 +261,36 @@ export default function ExpenseApplyPage() {
   const handleSubmit = async (record: OaExpense) => {
     try {
       await submitExpense(record.id);
-      message.success('报销单已提交审批');
+      message.success(t('expense.apply.submitted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销单提交失败');
+      message.error(error instanceof Error ? error.message : tt('expense.apply.submitFailed'));
     }
   };
 
   const handleDelete = async (record: OaExpense) => {
     try {
       await deleteExpense(record.id);
-      message.success('报销单已删除');
+      message.success(t('expense.apply.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销单删除失败');
+      message.error(error instanceof Error ? error.message : tt('expense.apply.deleteFailed'));
     }
   };
 
   const columns: TableProps<OaExpense>['columns'] = [
-    { title: '单号', dataIndex: 'code', key: 'code', width: 170 },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 110 },
-    { title: '事由', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('expense.code'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
+    { title: t('expense.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '类别',
+      title: t('expense.category'),
       dataIndex: 'categoryCode',
       key: 'categoryCode',
       width: 130,
       render: (value: string) => categories.find((item) => item.code === value)?.name ?? value,
     },
     {
-      title: '合计',
+      title: t('expense.total'),
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       width: 120,
@@ -294,36 +298,36 @@ export default function ExpenseApplyPage() {
       render: (value: number) => Number(value ?? 0).toFixed(2),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaExpenseStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
-    { title: '创建时间', dataIndex: 'createTime', key: 'createTime', width: 180 },
+    { title: t('common.createTime'), dataIndex: 'createTime', key: 'createTime', width: 180 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 210,
       render: (_value, record) => (
         <Space size={4}>
           {record.status === 'PENDING' && canEdit ? (
             <Button type="link" size="small" onClick={() => void openEdit(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {record.status === 'PENDING' && canSubmit ? (
             <Button type="link" size="small" onClick={() => void handleSubmit(record)}>
-              提交审批
+              {t('expense.apply.submitApproval')}
             </Button>
           ) : null}
           {record.status === 'PENDING' && canDelete ? (
-            <Popconfirm title="确认删除该报销单？" onConfirm={() => void handleDelete(record)}>
+            <Popconfirm title={t('expense.apply.confirmDelete')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -337,7 +341,7 @@ export default function ExpenseApplyPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="单号"
+          placeholder={t('expense.code')}
           style={{ width: 200 }}
           value={code}
           onChange={(event) => {
@@ -347,11 +351,11 @@ export default function ExpenseApplyPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 130 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -361,10 +365,10 @@ export default function ExpenseApplyPage() {
         />
         {canAdd ? (
           <Button type="primary" onClick={openCreate}>
-            新建报销单
+            {t('expense.apply.createTitle')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaExpense>
         rowKey="id"
@@ -385,7 +389,7 @@ export default function ExpenseApplyPage() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑报销单' : '新建报销单'}
+        title={editing ? t('expense.apply.editTitle') : t('expense.apply.createTitle')}
         width={900}
         onOk={() => void handleSave()}
         confirmLoading={saving}
@@ -396,59 +400,59 @@ export default function ExpenseApplyPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="applicant"
-              label="申请人"
-              rules={[{ required: true, message: '请输入申请人' }]}
+              label={t('common.applicant')}
+              rules={[{ required: true, message: t('expense.apply.applicantRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="applicantId" label="申请人ID" style={{ flex: 1 }}>
+            <Form.Item name="applicantId" label={t('expense.applicantId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
-            <Form.Item name="deptId" label="部门ID" style={{ flex: 1 }}>
+            <Form.Item name="deptId" label={t('expense.deptId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="categoryCode"
-              label="费用类别"
-              rules={[{ required: true, message: '请选择费用类别' }]}
+              label={t('expense.apply.category')}
+              rules={[{ required: true, message: t('expense.apply.categoryRequired') }]}
               style={{ flex: 1 }}
             >
-              <Select options={categoryOptions} placeholder="请选择" />
+              <Select options={categoryOptions} placeholder={t('common.pleaseSelect')} />
             </Form.Item>
             <Form.Item
               name="title"
-              label="报销事由"
-              rules={[{ required: true, message: '请输入报销事由' }]}
+              label={t('expense.apply.reason')}
+              rules={[{ required: true, message: t('expense.apply.reasonRequired') }]}
               style={{ flex: 2 }}
             >
               <Input maxLength={128} />
             </Form.Item>
-            <Form.Item name="currency" label="币种" style={{ flex: 1 }}>
+            <Form.Item name="currency" label={t('expense.currency')} style={{ flex: 1 }}>
               <Input maxLength={8} />
             </Form.Item>
           </Space>
           <Space size="middle" align="baseline" style={{ display: 'flex' }}>
-            <Form.Item name="tripId" label="关联出差单" style={{ flex: 1 }}>
+            <Form.Item name="tripId" label={t('expense.apply.relatedTrip')} style={{ flex: 1 }}>
               <Select
                 allowClear
                 showSearch
                 optionFilterProp="label"
-                placeholder="可不选，仅展示已通过的出差单"
+                placeholder={t('expense.apply.tripPlaceholder')}
                 options={tripOptions}
               />
             </Form.Item>
             {tripIdValue != null && tripBudget != null ? (
-              <span>出差预算：{Number(tripBudget).toFixed(2)} 元</span>
+              <span>{t('expense.apply.tripBudget', { amount: Number(tripBudget).toFixed(2) })}</span>
             ) : null}
           </Space>
           {overBudget ? (
             <Alert
               type="warning"
               showIcon
-              message={`已超出出差预算（当前合计 ${totalAmount.toFixed(2)} 元）`}
+              message={t('expense.apply.overBudget', { amount: totalAmount.toFixed(2) })}
               style={{ marginBottom: 16 }}
             />
           ) : null}
@@ -456,37 +460,37 @@ export default function ExpenseApplyPage() {
             {(fields, { add, remove }) => (
               <Space direction="vertical" size="small" style={{ width: '100%' }}>
                 <Space>
-                  <span>费用明细（合计由服务端重算）</span>
+                  <span>{t('expense.apply.itemsTitle')}</span>
                   <Button
                     size="small"
                     onClick={() => add({ expenseDate: dayjs(), amount: 0, taxAmount: 0 })}
                   >
-                    添加明细
+                    {t('expense.apply.addItem')}
                   </Button>
                 </Space>
                 {fields.map((field) => (
                   <Space key={field.key} size="small" align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'categoryCode']}
-                      rules={[{ required: true, message: '类别必填' }]}
+                      rules={[{ required: true, message: t('expense.apply.itemCategoryRequired') }]}
                     >
-                      <Select style={{ width: 200 }} options={categoryOptions} placeholder="类别" />
+                      <Select style={{ width: 200 }} options={categoryOptions} placeholder={t('expense.category')} />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'expenseDate']}
-                      rules={[{ required: true, message: '日期必填' }]}
+                      rules={[{ required: true, message: t('expense.apply.itemDateRequired') }]}
                     >
-                      <DatePicker placeholder="日期" />
+                      <DatePicker placeholder={t('common.date')} />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'amount']}
-                      rules={[{ required: true, message: '金额必填' }]}
+                      rules={[{ required: true, message: t('expense.apply.itemAmountRequired') }]}
                     >
                       <InputNumber
                         style={{ width: 130 }}
                         min={0}
                         precision={2}
-                        placeholder="金额"
+                        placeholder={t('common.amount')}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'taxAmount']}>
@@ -494,14 +498,14 @@ export default function ExpenseApplyPage() {
                         style={{ width: 120 }}
                         min={0}
                         precision={2}
-                        placeholder="税额"
+                        placeholder={t('expense.apply.taxAmount')}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'description']}>
-                      <Input style={{ width: 220 }} placeholder="说明" maxLength={255} />
+                      <Input style={{ width: 220 }} placeholder={t('common.description')} maxLength={255} />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                      移除
+                      {t('expense.remove')}
                     </Button>
                   </Space>
                 ))}
@@ -512,31 +516,31 @@ export default function ExpenseApplyPage() {
             {(fields, { add, remove }) => (
               <Space direction="vertical" size="small" style={{ width: '100%', marginTop: 16 }}>
                 <Space>
-                  <span>发票（同单内发票号不可重复）</span>
+                  <span>{t('expense.apply.invoicesTitle')}</span>
                   <Button size="small" onClick={() => add({ amount: 0, taxAmount: 0 })}>
-                    添加发票
+                    {t('expense.apply.addInvoice')}
                   </Button>
                 </Space>
                 {fields.map((field) => (
                   <Space key={field.key} size="small" align="baseline" wrap>
                     <Form.Item
                       name={[field.name, 'invoiceNo']}
-                      rules={[{ required: true, message: '发票号必填' }]}
+                      rules={[{ required: true, message: t('expense.apply.invoiceNoRequired') }]}
                     >
-                      <Input style={{ width: 170 }} placeholder="发票号" maxLength={64} />
+                      <Input style={{ width: 170 }} placeholder={t('expense.apply.invoiceNo')} maxLength={64} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'invoiceCode']}>
-                      <Input style={{ width: 130 }} placeholder="发票代码" maxLength={64} />
+                      <Input style={{ width: 130 }} placeholder={t('expense.apply.invoiceCode')} maxLength={64} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'invoiceDate']}>
-                      <DatePicker placeholder="开票日期" />
+                      <DatePicker placeholder={t('expense.apply.invoiceDate')} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'amount']}>
                       <InputNumber
                         style={{ width: 120 }}
                         min={0}
                         precision={2}
-                        placeholder="金额"
+                        placeholder={t('common.amount')}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'taxAmount']}>
@@ -544,18 +548,18 @@ export default function ExpenseApplyPage() {
                         style={{ width: 110 }}
                         min={0}
                         precision={2}
-                        placeholder="税额"
+                        placeholder={t('expense.apply.taxAmount')}
                       />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                      移除
+                      {t('expense.remove')}
                     </Button>
                   </Space>
                 ))}
               </Space>
             )}
           </Form.List>
-          <Form.Item name="remark" label="备注" style={{ marginTop: 16 }}>
+          <Form.Item name="remark" label={t('common.remark')} style={{ marginTop: 16 }}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>

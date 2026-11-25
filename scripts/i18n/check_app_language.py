@@ -66,6 +66,7 @@ MIGRATED = (
     "whale-mes",
     "whale-pdm",
     "whale-crm",
+    "whale-oa",
 )
 
 

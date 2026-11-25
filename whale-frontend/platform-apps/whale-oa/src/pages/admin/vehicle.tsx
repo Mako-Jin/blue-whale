@@ -44,13 +44,16 @@ import {
 } from '../../api/administrative';
 import { getCurrentUser } from '../../api/client';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 审批状态文案 */
-const STATUS_META: Record<OaAdministrativeStatus, { text: string; color: string }> = {
-  PENDING: { text: '待审批', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  CANCELLED: { text: '已撤销', color: 'default' },
+const STATUS_META: Record<OaAdministrativeStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.status.PENDING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  CANCELLED: { labelKey: 'dict.status.CANCELLED', color: 'default' },
 };
 
 /** 用车申请表单值 */
@@ -93,6 +96,7 @@ function timeText(value?: string): string {
 
 export default function VehicleAdminPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const user = getCurrentUser();
 
   const [bookings, setBookings] = useState<OaVehicleBooking[]>([]);
@@ -147,7 +151,7 @@ export default function VehicleAdminPage() {
       setBookings(page.records);
       setBookingTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用车申请查询失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.queryFailed'));
       setBookings([]);
       setBookingTotal(0);
     }
@@ -162,7 +166,7 @@ export default function VehicleAdminPage() {
       setVehicles(vehiclePage.records);
       setDrivers(driverPage.records);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '车辆/司机查询失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.masterQueryFailed'));
     }
   }, [message]);
 
@@ -215,15 +219,15 @@ export default function VehicleAdminPage() {
     try {
       if (editingBooking) {
         await updateBooking(editingBooking.id, payload);
-        message.success('用车申请已更新');
+        message.success(t('admin.vehicle.bookingUpdated'));
       } else {
         await createBooking(payload);
-        message.success('用车申请已创建并提交审批');
+        message.success(t('admin.vehicle.bookingCreated'));
       }
       setBookingModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用车申请保存失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.bookingSaveFailed'));
     } finally {
       setSaving(false);
     }
@@ -232,20 +236,20 @@ export default function VehicleAdminPage() {
   const cancelBooking = async (record: OaVehicleBooking) => {
     try {
       await updateBookingStatus(record.id, 'CANCELLED');
-      message.success('用车申请已撤销');
+      message.success(t('admin.vehicle.bookingCancelled'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用车申请撤销失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.bookingCancelFailed'));
     }
   };
 
   const removeBooking = async (record: OaVehicleBooking) => {
     try {
       await deleteBooking(record.id);
-      message.success('用车申请已删除');
+      message.success(t('admin.vehicle.bookingDeleted'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '用车申请删除失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.bookingDeleteFailed'));
     }
   };
 
@@ -263,11 +267,11 @@ export default function VehicleAdminPage() {
     setSaving(true);
     try {
       await dispatchBooking(dispatchTarget.id, values);
-      message.success('已派车');
+      message.success(t('admin.vehicle.dispatched'));
       setDispatchModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '派车失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.dispatchFailed'));
     } finally {
       setSaving(false);
     }
@@ -293,11 +297,11 @@ export default function VehicleAdminPage() {
     setSaving(true);
     try {
       await returnVehicle(returnTarget.id, values);
-      message.success('回车登记成功');
+      message.success(t('admin.vehicle.returnRegistered'));
       setReturnModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '回车登记失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.returnFailed'));
     } finally {
       setSaving(false);
     }
@@ -333,15 +337,15 @@ export default function VehicleAdminPage() {
     try {
       if (editingVehicle) {
         await updateVehicle(editingVehicle.id, payload);
-        message.success('车辆已更新');
+        message.success(t('admin.vehicle.updated'));
       } else {
         await createVehicle(payload);
-        message.success('车辆已创建');
+        message.success(t('admin.vehicle.created'));
       }
       setVehicleModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '车辆保存失败');
+      message.error(error instanceof Error ? error.message : tt('admin.vehicle.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -375,38 +379,38 @@ export default function VehicleAdminPage() {
     try {
       if (editingDriver) {
         await updateDriver(editingDriver.id, payload);
-        message.success('司机已更新');
+        message.success(t('admin.driver.updated'));
       } else {
         await createDriver(payload);
-        message.success('司机已创建');
+        message.success(t('admin.driver.created'));
       }
       setDriverModal(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '司机保存失败');
+      message.error(error instanceof Error ? error.message : tt('admin.driver.saveFailed'));
     } finally {
       setSaving(false);
     }
   };
 
   const bookingColumns: TableProps<OaVehicleBooking>['columns'] = [
-    { title: '用车单号', dataIndex: 'code', key: 'code', width: 170 },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 110 },
+    { title: t('admin.vehicle.code'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
     {
-      title: '用车时间',
+      title: t('admin.vehicle.time'),
       key: 'time',
       width: 300,
       render: (_value, record) => `${timeText(record.startTime)} ~ ${timeText(record.endTime)}`,
     },
     {
-      title: '行程',
+      title: t('admin.vehicle.route'),
       key: 'route',
       ellipsis: true,
       render: (_value, record) => `${record.origin ?? '-'} → ${record.destination ?? '-'}`,
     },
-    { title: '事由', dataIndex: 'reason', key: 'reason', ellipsis: true },
+    { title: t('admin.reason'), dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
-      title: '车辆',
+      title: t('admin.vehicle.vehicle'),
       dataIndex: 'vehicleId',
       key: 'vehicleId',
       width: 120,
@@ -414,7 +418,7 @@ export default function VehicleAdminPage() {
         value ? (vehicles.find((item) => item.id === value)?.plateNo ?? value) : '-',
     },
     {
-      title: '司机',
+      title: t('admin.vehicle.driver'),
       dataIndex: 'driverId',
       key: 'driverId',
       width: 110,
@@ -422,48 +426,48 @@ export default function VehicleAdminPage() {
         value ? (drivers.find((item) => item.id === value)?.name ?? value) : '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaAdministrativeStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 250,
       render: (_value, record) => (
         <Space size={4}>
           {record.status === 'PENDING' && canBookingEdit ? (
             <Button type="link" size="small" onClick={() => openBooking(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {record.status === 'PENDING' && canBookingEdit ? (
-            <Popconfirm title="确认撤销该用车申请？" onConfirm={() => void cancelBooking(record)}>
+            <Popconfirm title={t('admin.vehicle.confirmCancelBooking')} onConfirm={() => void cancelBooking(record)}>
               <Button type="link" size="small">
-                撤销
+                {t('admin.vehicle.cancelBooking')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'PENDING' && canBookingEdit ? (
-            <Popconfirm title="确认删除该用车申请？" onConfirm={() => void removeBooking(record)}>
+            <Popconfirm title={t('admin.vehicle.confirmDeleteBooking')} onConfirm={() => void removeBooking(record)}>
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'APPROVED' && !record.vehicleId && canDispatch ? (
             <Button type="link" size="small" onClick={() => openDispatch(record)}>
-              派车
+              {t('admin.vehicle.dispatchTitle')}
             </Button>
           ) : null}
           {record.status === 'APPROVED' && record.vehicleId && canReturn ? (
             <Button type="link" size="small" onClick={() => openReturn(record)}>
-              回车登记
+              {t('admin.vehicle.returnTitle')}
             </Button>
           ) : null}
         </Space>
@@ -472,56 +476,56 @@ export default function VehicleAdminPage() {
   ];
 
   const vehicleColumns: TableProps<OaVehicle>['columns'] = [
-    { title: '车牌号', dataIndex: 'plateNo', key: 'plateNo', width: 130 },
-    { title: '车型', dataIndex: 'vehicleType', key: 'vehicleType', width: 120 },
-    { title: '座位数', dataIndex: 'seats', key: 'seats', width: 90 },
+    { title: t('admin.vehicle.plateNo'), dataIndex: 'plateNo', key: 'plateNo', width: 130 },
+    { title: t('admin.vehicle.type'), dataIndex: 'vehicleType', key: 'vehicleType', width: 120 },
+    { title: t('admin.vehicle.seats'), dataIndex: 'seats', key: 'seats', width: 90 },
     {
-      title: '当前里程',
+      title: t('admin.vehicle.currentMileage'),
       dataIndex: 'currentMileage',
       key: 'currentMileage',
       width: 120,
       align: 'right',
       render: (value?: number) => Number(value ?? 0).toFixed(1),
     },
-    { title: '购置日期', dataIndex: 'purchaseDate', key: 'purchaseDate', width: 120 },
+    { title: t('admin.vehicle.purchaseDate'), dataIndex: 'purchaseDate', key: 'purchaseDate', width: 120 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value?: string) => (
         <Tag color={value === 'ENABLED' ? 'success' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('common.enabled') : t('common.disabled')}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           {canEdit ? (
             <Button type="link" size="small" onClick={() => openVehicle(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canDelete ? (
             <Popconfirm
-              title="确认删除该车辆？"
+              title={t('admin.vehicle.confirmDeleteVehicle')}
               onConfirm={async () => {
                 try {
                   await deleteVehicle(record.id);
-                  message.success('车辆已删除');
+                  message.success(t('admin.vehicle.deleted'));
                   await refresh();
                 } catch (error) {
-                  message.error(error instanceof Error ? error.message : '车辆删除失败');
+                  message.error(error instanceof Error ? error.message : tt('admin.vehicle.deleteFailed'));
                 }
               }}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -531,48 +535,48 @@ export default function VehicleAdminPage() {
   ];
 
   const driverColumns: TableProps<OaDriver>['columns'] = [
-    { title: '姓名', dataIndex: 'name', key: 'name', width: 110 },
-    { title: '手机号', dataIndex: 'phone', key: 'phone', width: 140 },
-    { title: '驾驶证号', dataIndex: 'licenseNo', key: 'licenseNo', width: 170 },
-    { title: '准驾车型', dataIndex: 'licenseType', key: 'licenseType', width: 110 },
+    { title: t('admin.driver.name'), dataIndex: 'name', key: 'name', width: 110 },
+    { title: t('common.phone'), dataIndex: 'phone', key: 'phone', width: 140 },
+    { title: t('admin.driver.licenseNo'), dataIndex: 'licenseNo', key: 'licenseNo', width: 170 },
+    { title: t('admin.driver.licenseType'), dataIndex: 'licenseType', key: 'licenseType', width: 110 },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 90,
       render: (value?: string) => (
         <Tag color={value === 'ENABLED' ? 'success' : 'default'}>
-          {value === 'ENABLED' ? '启用' : '停用'}
+          {value === 'ENABLED' ? t('common.enabled') : t('common.disabled')}
         </Tag>
       ),
     },
-    { title: '备注', dataIndex: 'remark', key: 'remark', ellipsis: true },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark', ellipsis: true },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 140,
       render: (_value, record) => (
         <Space size={4}>
           {canEdit ? (
             <Button type="link" size="small" onClick={() => openDriver(record)}>
-              编辑
+              {t('common.edit')}
             </Button>
           ) : null}
           {canDelete ? (
             <Popconfirm
-              title="确认删除该司机？"
+              title={t('admin.driver.confirmDelete')}
               onConfirm={async () => {
                 try {
                   await deleteDriver(record.id);
-                  message.success('司机已删除');
+                  message.success(t('admin.driver.deleted'));
                   await refresh();
                 } catch (error) {
-                  message.error(error instanceof Error ? error.message : '司机删除失败');
+                  message.error(error instanceof Error ? error.message : tt('admin.driver.deleteFailed'));
                 }
               }}
             >
               <Button type="link" size="small" danger>
-                删除
+                {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
@@ -587,13 +591,13 @@ export default function VehicleAdminPage() {
         items={[
           {
             key: 'bookings',
-            label: '用车申请',
+            label: t('admin.vehicle.tabBookings'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space wrap>
                   <Input
                     allowClear
-                    placeholder="单号/申请人"
+                    placeholder={t('admin.keywordPlaceholder')}
                     style={{ width: 200 }}
                     value={bookingKeyword}
                     onChange={(event) => {
@@ -603,11 +607,11 @@ export default function VehicleAdminPage() {
                   />
                   <Select
                     allowClear
-                    placeholder="状态"
+                    placeholder={t('common.status')}
                     style={{ width: 130 }}
                     value={bookingStatus || undefined}
                     options={Object.entries(STATUS_META).map(([value, meta]) => ({
-                      label: meta.text,
+                      label: t(meta.labelKey),
                       value,
                     }))}
                     onChange={(value) => {
@@ -617,10 +621,10 @@ export default function VehicleAdminPage() {
                   />
                   {canBookingAdd ? (
                     <Button type="primary" onClick={() => openBooking(null)}>
-                      新建用车申请
+                      {t('admin.vehicle.createBookingTitle')}
                     </Button>
                   ) : null}
-                  <Button onClick={() => void refresh()}>刷新</Button>
+                  <Button onClick={() => void refresh()}>{t('common.refresh')}</Button>
                 </Space>
                 <Table<OaVehicleBooking>
                   rowKey="id"
@@ -640,17 +644,17 @@ export default function VehicleAdminPage() {
           },
           {
             key: 'vehicles',
-            label: '车辆',
+            label: t('admin.vehicle.vehicle'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space>
                   {canAdd ? (
                     <Button type="primary" onClick={() => openVehicle(null)}>
-                      新增车辆
+                      {t('admin.vehicle.createTitle')}
                     </Button>
                   ) : null}
                   <Button loading={loading} onClick={() => void refresh()}>
-                    刷新
+                    {t('common.refresh')}
                   </Button>
                 </Space>
                 <Table<OaVehicle>
@@ -666,17 +670,17 @@ export default function VehicleAdminPage() {
           },
           {
             key: 'drivers',
-            label: '司机',
+            label: t('admin.vehicle.driver'),
             children: (
               <Space direction="vertical" size="middle" style={{ width: '100%' }}>
                 <Space>
                   {canAdd ? (
                     <Button type="primary" onClick={() => openDriver(null)}>
-                      新增司机
+                      {t('admin.driver.createTitle')}
                     </Button>
                   ) : null}
                   <Button loading={loading} onClick={() => void refresh()}>
-                    刷新
+                    {t('common.refresh')}
                   </Button>
                 </Space>
                 <Table<OaDriver>
@@ -694,7 +698,7 @@ export default function VehicleAdminPage() {
       />
       <Modal
         open={bookingModal}
-        title={editingBooking ? '编辑用车申请' : '新建用车申请'}
+        title={editingBooking ? t('admin.vehicle.editBookingTitle') : t('admin.vehicle.createBookingTitle')}
         width={640}
         onOk={() => void saveBooking()}
         confirmLoading={saving}
@@ -705,45 +709,45 @@ export default function VehicleAdminPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="applicant"
-              label="申请人"
-              rules={[{ required: true, message: '请输入申请人' }]}
+              label={t('common.applicant')}
+              rules={[{ required: true, message: t('admin.applicantRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="applicantId" label="申请人ID" style={{ flex: 1 }}>
+            <Form.Item name="applicantId" label={t('admin.applicantId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
-            <Form.Item name="deptId" label="部门ID" style={{ flex: 1 }}>
+            <Form.Item name="deptId" label={t('admin.deptId')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Space>
           <Form.Item
             name="timeRange"
-            label="用车时间"
-            rules={[{ required: true, message: '请选择用车时间' }]}
+            label={t('admin.vehicle.time')}
+            rules={[{ required: true, message: t('admin.vehicle.timeRequired') }]}
           >
             <DatePicker.RangePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm" />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="origin" label="出发地" style={{ flex: 1 }}>
+            <Form.Item name="origin" label={t('admin.vehicle.origin')} style={{ flex: 1 }}>
               <Input maxLength={128} />
             </Form.Item>
-            <Form.Item name="destination" label="目的地" style={{ flex: 1 }}>
+            <Form.Item name="destination" label={t('admin.vehicle.destination')} style={{ flex: 1 }}>
               <Input maxLength={128} />
             </Form.Item>
           </Space>
-          <Form.Item name="reason" label="用车事由">
+          <Form.Item name="reason" label={t('admin.vehicle.reason')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={dispatchModal}
-        title="派车"
+        title={t('admin.vehicle.dispatchTitle')}
         onOk={() => void handleDispatch()}
         confirmLoading={saving}
         onCancel={() => setDispatchModal(false)}
@@ -752,22 +756,22 @@ export default function VehicleAdminPage() {
         <Form form={dispatchForm} layout="vertical">
           <Form.Item
             name="vehicleId"
-            label="车辆"
-            rules={[{ required: true, message: '请选择车辆' }]}
+            label={t('admin.vehicle.vehicle')}
+            rules={[{ required: true, message: t('admin.vehicle.vehicleRequired') }]}
           >
             <Select
               options={vehicles
                 .filter((item) => item.status === 'ENABLED')
                 .map((item) => ({
-                  label: `${item.plateNo}（${item.seats ?? '-'}座）`,
+                  label: t('admin.vehicle.seatsOption', { plate: item.plateNo, seats: item.seats ?? '-' }),
                   value: item.id,
                 }))}
             />
           </Form.Item>
           <Form.Item
             name="driverId"
-            label="司机"
-            rules={[{ required: true, message: '请选择司机' }]}
+            label={t('admin.vehicle.driver')}
+            rules={[{ required: true, message: t('admin.vehicle.driverRequired') }]}
           >
             <Select
               options={drivers
@@ -782,7 +786,7 @@ export default function VehicleAdminPage() {
       </Modal>
       <Modal
         open={returnModal}
-        title="回车登记"
+        title={t('admin.vehicle.returnTitle')}
         onOk={() => void handleReturn()}
         confirmLoading={saving}
         onCancel={() => setReturnModal(false)}
@@ -792,32 +796,32 @@ export default function VehicleAdminPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="startMileage"
-              label="出车里程"
-              rules={[{ required: true, message: '请输入出车里程' }]}
+              label={t('admin.vehicle.startMileage')}
+              rules={[{ required: true, message: t('admin.vehicle.startMileageRequired') }]}
               style={{ flex: 1 }}
             >
               <InputNumber style={{ width: '100%' }} min={0} precision={1} />
             </Form.Item>
             <Form.Item
               name="endMileage"
-              label="回车里程"
-              rules={[{ required: true, message: '请输入回车里程' }]}
+              label={t('admin.vehicle.endMileage')}
+              rules={[{ required: true, message: t('admin.vehicle.endMileageRequired') }]}
               style={{ flex: 1 }}
             >
               <InputNumber style={{ width: '100%' }} min={0} precision={1} />
             </Form.Item>
-            <Form.Item name="fuelCost" label="油费" style={{ flex: 1 }}>
+            <Form.Item name="fuelCost" label={t('admin.vehicle.fuelCost')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={0} precision={2} />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={vehicleModal}
-        title={editingVehicle ? '编辑车辆' : '新增车辆'}
+        title={editingVehicle ? t('admin.vehicle.editTitle') : t('admin.vehicle.createTitle')}
         onOk={() => void saveVehicle()}
         confirmLoading={saving}
         onCancel={() => setVehicleModal(false)}
@@ -827,43 +831,43 @@ export default function VehicleAdminPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="plateNo"
-              label="车牌号"
-              rules={[{ required: true, message: '请输入车牌号' }]}
+              label={t('admin.vehicle.plateNo')}
+              rules={[{ required: true, message: t('admin.vehicle.plateRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={32} />
             </Form.Item>
-            <Form.Item name="vehicleType" label="车型" style={{ flex: 1 }}>
-              <Input maxLength={32} placeholder="如 轿车 / MPV" />
+            <Form.Item name="vehicleType" label={t('admin.vehicle.type')} style={{ flex: 1 }}>
+              <Input maxLength={32} placeholder={t('admin.vehicle.typePlaceholder')} />
             </Form.Item>
-            <Form.Item name="seats" label="座位数" style={{ flex: 1 }}>
+            <Form.Item name="seats" label={t('admin.vehicle.seats')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="currentMileage" label="当前里程" style={{ flex: 1 }}>
+            <Form.Item name="currentMileage" label={t('admin.vehicle.currentMileage')} style={{ flex: 1 }}>
               <InputNumber style={{ width: '100%' }} min={0} precision={1} />
             </Form.Item>
-            <Form.Item name="purchaseDate" label="购置日期" style={{ flex: 1 }}>
+            <Form.Item name="purchaseDate" label={t('admin.vehicle.purchaseDate')} style={{ flex: 1 }}>
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="status" label="状态" style={{ flex: 1 }}>
+            <Form.Item name="status" label={t('common.status')} style={{ flex: 1 }}>
               <Select
                 options={[
-                  { label: '启用', value: 'ENABLED' },
-                  { label: '停用', value: 'DISABLED' },
+                  { label: t('common.enabled'), value: 'ENABLED' },
+                  { label: t('common.disabled'), value: 'DISABLED' },
                 ]}
               />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={driverModal}
-        title={editingDriver ? '编辑司机' : '新增司机'}
+        title={editingDriver ? t('admin.driver.editTitle') : t('admin.driver.createTitle')}
         onOk={() => void saveDriver()}
         confirmLoading={saving}
         onCancel={() => setDriverModal(false)}
@@ -873,20 +877,20 @@ export default function VehicleAdminPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="name"
-              label="姓名"
-              rules={[{ required: true, message: '请输入姓名' }]}
+              label={t('admin.driver.name')}
+              rules={[{ required: true, message: t('admin.driver.nameRequired') }]}
               style={{ flex: 1 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="phone" label="手机号" style={{ flex: 1 }}>
+            <Form.Item name="phone" label={t('common.phone')} style={{ flex: 1 }}>
               <Input maxLength={32} />
             </Form.Item>
-            <Form.Item name="status" label="状态" style={{ flex: 1 }}>
+            <Form.Item name="status" label={t('common.status')} style={{ flex: 1 }}>
               <Select
                 options={[
-                  { label: '启用', value: 'ENABLED' },
-                  { label: '停用', value: 'DISABLED' },
+                  { label: t('common.enabled'), value: 'ENABLED' },
+                  { label: t('common.disabled'), value: 'DISABLED' },
                 ]}
               />
             </Form.Item>
@@ -894,17 +898,17 @@ export default function VehicleAdminPage() {
           <Space size="middle" style={{ display: 'flex' }}>
             <Form.Item
               name="licenseNo"
-              label="驾驶证号"
-              rules={[{ required: true, message: '请输入驾驶证号' }]}
+              label={t('admin.driver.licenseNo')}
+              rules={[{ required: true, message: t('admin.driver.licenseNoRequired') }]}
               style={{ flex: 2 }}
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="licenseType" label="准驾车型" style={{ flex: 1 }}>
-              <Input maxLength={16} placeholder="如 C1" />
+            <Form.Item name="licenseType" label={t('admin.driver.licenseType')} style={{ flex: 1 }}>
+              <Input maxLength={16} placeholder={t('admin.driver.licenseTypePlaceholder')} />
             </Form.Item>
           </Space>
-          <Form.Item name="remark" label="备注">
+          <Form.Item name="remark" label={t('common.remark')}>
             <Input.TextArea rows={2} maxLength={255} showCount />
           </Form.Item>
         </Form>

@@ -26,6 +26,8 @@ import {
   updateDelegateRule,
 } from '../../api/approval';
 import type { ApprovalDelegateRule, ApprovalDelegateRuleInput } from '../../api/approval';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
 
 /** 表单字段 */
 interface DelegateFormValues {
@@ -42,6 +44,7 @@ function formatTime(value?: string): string {
 }
 
 export default function ApprovalDelegate() {
+  const { t } = useI18n();
   const [records, setRecords] = useState<ApprovalDelegateRule[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -59,7 +62,7 @@ export default function ApprovalDelegate() {
       setRecords(result.records);
       setTotal(result.total);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '加载代理规则失败');
+      message.error(err instanceof Error ? err.message : tt('approval.delegate.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -102,15 +105,15 @@ export default function ApprovalDelegate() {
     try {
       if (editing) {
         await updateDelegateRule(editing.id, input);
-        message.success('代理规则已更新');
+        message.success(tt('approval.delegate.updated'));
       } else {
         await createDelegateRule(input);
-        message.success('代理规则已创建');
+        message.success(tt('approval.delegate.created'));
       }
       setModalOpen(false);
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '保存代理规则失败');
+      message.error(err instanceof Error ? err.message : tt('approval.delegate.saveFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -120,54 +123,61 @@ export default function ApprovalDelegate() {
   const remove = async (id: number) => {
     try {
       await deleteDelegateRule(id);
-      message.success('代理规则已删除');
+      message.success(tt('approval.delegate.deleted'));
       await load();
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '删除代理规则失败');
+      message.error(err instanceof Error ? err.message : tt('approval.delegate.deleteFailed'));
     }
   };
 
   const columns: ColumnsType<ApprovalDelegateRule> = [
     {
-      title: '流程编码',
+      title: t('approval.delegate.definitionCode'),
       dataIndex: 'definitionCode',
       width: 170,
     },
     {
-      title: '代理人',
+      title: t('approval.delegate.toAccount'),
       dataIndex: 'toAccount',
       width: 140,
     },
     {
-      title: '生效时间',
+      title: t('approval.delegate.period'),
       key: 'period',
       render: (_, row) => `${formatTime(row.startTime)} ~ ${formatTime(row.endTime)}`,
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'enabled',
       width: 90,
       render: (value: number | undefined) =>
-        value === 1 ? <Tag color="success">启用</Tag> : <Tag>停用</Tag>,
+        value === 1 ? (
+          <Tag color="success">{t('common.enabled')}</Tag>
+        ) : (
+          <Tag>{t('common.disabled')}</Tag>
+        ),
     },
     {
-      title: '备注',
+      title: t('common.remark'),
       dataIndex: 'remark',
       ellipsis: true,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 140,
       render: (_, row) => (
         <Space>
           <Button type="link" onClick={() => openModal(row)}>
-            编辑
+            {t('common.edit')}
           </Button>
-          <Popconfirm title="确定删除该代理规则？" onConfirm={() => void remove(row.id)}>
+          <Popconfirm
+            title={t('approval.delegate.confirmDelete')}
+            onConfirm={() => void remove(row.id)}
+          >
             <Button type="link" danger>
-              删除
+              {t('common.delete')}
             </Button>
           </Popconfirm>
         </Space>
@@ -177,12 +187,12 @@ export default function ApprovalDelegate() {
 
   return (
     <Card
-      title="审批代理设置"
+      title={t('approval.delegate.title')}
       extra={
         <Space>
-          <Button onClick={() => void load()}>刷新</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
           <Button type="primary" onClick={() => openModal()}>
-            新建代理规则
+            {t('approval.delegate.create')}
           </Button>
         </Space>
       }
@@ -197,7 +207,7 @@ export default function ApprovalDelegate() {
           pageSize: size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (page, pageSize) => {
             setCurrent(page);
             setSize(pageSize);
@@ -206,7 +216,7 @@ export default function ApprovalDelegate() {
       />
 
       <Modal
-        title={editing ? '编辑代理规则' : '新建代理规则'}
+        title={editing ? t('approval.delegate.edit') : t('approval.delegate.create')}
         open={modalOpen}
         confirmLoading={submitting}
         onOk={() => void submit()}
@@ -215,30 +225,30 @@ export default function ApprovalDelegate() {
       >
         <Form form={form} layout="vertical">
           <Form.Item
-            label="流程编码"
+            label={t('approval.delegate.definitionCode')}
             name="definitionCode"
-            rules={[{ required: true, message: '请输入流程编码' }]}
+            rules={[{ required: true, message: t('approval.delegate.definitionCodeRequired') }]}
           >
-            <Input maxLength={64} placeholder="如 leave_apply" />
+            <Input maxLength={64} placeholder={t('approval.delegate.definitionCodePlaceholder')} />
           </Form.Item>
           <Form.Item
-            label="代理人账号"
+            label={t('approval.delegate.toAccountLabel')}
             name="toAccount"
-            rules={[{ required: true, message: '请输入代理人账号' }]}
+            rules={[{ required: true, message: t('approval.delegate.toAccountRequired') }]}
           >
-            <Input maxLength={64} placeholder="接收审批任务的账号" />
+            <Input maxLength={64} placeholder={t('approval.delegate.toAccountPlaceholder')} />
           </Form.Item>
           <Form.Item
-            label="生效时段"
+            label={t('approval.delegate.periodLabel')}
             name="period"
-            rules={[{ required: true, message: '请选择生效时段' }]}
+            rules={[{ required: true, message: t('approval.delegate.periodRequired') }]}
           >
             <DatePicker.RangePicker showTime style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item label="启用" name="enabled" valuePropName="checked">
+          <Form.Item label={t('common.enabled')} name="enabled" valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item label="备注" name="remark">
+          <Form.Item label={t('common.remark')} name="remark">
             <Input.TextArea rows={2} maxLength={200} />
           </Form.Item>
         </Form>

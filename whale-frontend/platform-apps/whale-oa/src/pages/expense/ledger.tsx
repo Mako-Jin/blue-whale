@@ -28,25 +28,29 @@ import {
   type OaExpenseStatus,
 } from '../../api/expense';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 报销状态文案 */
-const STATUS_META: Record<OaExpenseStatus, { text: string; color: string }> = {
-  PENDING: { text: '待审批', color: 'processing' },
-  APPROVED: { text: '已通过', color: 'success' },
-  REJECTED: { text: '已驳回', color: 'error' },
-  CANCELLED: { text: '已撤销', color: 'default' },
+const STATUS_META: Record<OaExpenseStatus, { labelKey: MessageKey; color: string }> = {
+  PENDING: { labelKey: 'dict.status.PENDING', color: 'processing' },
+  APPROVED: { labelKey: 'dict.status.APPROVED', color: 'success' },
+  REJECTED: { labelKey: 'dict.status.REJECTED', color: 'error' },
+  CANCELLED: { labelKey: 'dict.status.CANCELLED', color: 'default' },
 };
 
 /** ERP 推送状态文案 */
-const PUSH_META: Record<OaExpensePushStatus, { text: string; color: string }> = {
-  NONE: { text: '未推送', color: 'default' },
-  PENDING: { text: '待推送', color: 'processing' },
-  SENT: { text: '已推送', color: 'success' },
-  FAILED: { text: '推送失败', color: 'error' },
+const PUSH_META: Record<OaExpensePushStatus, { labelKey: MessageKey; color: string }> = {
+  NONE: { labelKey: 'dict.push.NONE', color: 'default' },
+  PENDING: { labelKey: 'dict.push.PENDING', color: 'processing' },
+  SENT: { labelKey: 'dict.push.PUSHED', color: 'success' },
+  FAILED: { labelKey: 'dict.push.FAILED', color: 'error' },
 };
 
 export default function ExpenseLedgerPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [data, setData] = useState<OaExpense[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -80,7 +84,7 @@ export default function ExpenseLedgerPage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销台账查询失败');
+      message.error(error instanceof Error ? error.message : tt('expense.ledger.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -104,27 +108,27 @@ export default function ExpenseLedgerPage() {
       setDetail(entity);
       setDetailOpen(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销单详情加载失败');
+      message.error(error instanceof Error ? error.message : tt('expense.apply.detailLoadFailed'));
     }
   };
 
   const handleCancel = async (record: OaExpense) => {
     try {
       await updateExpenseStatus(record.id, 'CANCELLED');
-      message.success('报销单已撤销');
+      message.success(t('expense.ledger.cancelled'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '报销单撤销失败');
+      message.error(error instanceof Error ? error.message : tt('expense.ledger.cancelFailed'));
     }
   };
 
   const handleRetryPush = async (record: OaExpense) => {
     try {
       await retryExpensePush(record.id);
-      message.success('ERP 应付单推送成功');
+      message.success(t('expense.ledger.pushSuccess'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'ERP 应付单推送失败');
+      message.error(error instanceof Error ? error.message : tt('expense.ledger.pushFailed'));
     }
   };
 
@@ -132,18 +136,18 @@ export default function ExpenseLedgerPage() {
     categories.find((item) => item.code === value)?.name ?? value;
 
   const columns: TableProps<OaExpense>['columns'] = [
-    { title: '单号', dataIndex: 'code', key: 'code', width: 170 },
-    { title: '申请人', dataIndex: 'applicant', key: 'applicant', width: 110 },
-    { title: '事由', dataIndex: 'title', key: 'title', ellipsis: true },
+    { title: t('expense.code'), dataIndex: 'code', key: 'code', width: 170 },
+    { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
+    { title: t('expense.title'), dataIndex: 'title', key: 'title', ellipsis: true },
     {
-      title: '类别',
+      title: t('expense.category'),
       dataIndex: 'categoryCode',
       key: 'categoryCode',
       width: 130,
       render: (value: string) => categoryName(value),
     },
     {
-      title: '合计',
+      title: t('expense.total'),
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       width: 120,
@@ -151,45 +155,45 @@ export default function ExpenseLedgerPage() {
       render: (value: number) => Number(value ?? 0).toFixed(2),
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
       width: 100,
       render: (value: OaExpenseStatus) => {
-        const meta = STATUS_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
     {
-      title: 'ERP 推送',
+      title: t('expense.ledger.erpPush'),
       dataIndex: 'erpPushStatus',
       key: 'erpPushStatus',
       width: 110,
       render: (value: OaExpensePushStatus) => {
-        const meta = PUSH_META[value] ?? { text: value, color: 'default' };
-        return <Tag color={meta.color}>{meta.text}</Tag>;
+        const meta = PUSH_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
-    { title: '应付单号', dataIndex: 'erpPayableNo', key: 'erpPayableNo', width: 170 },
+    { title: t('expense.ledger.erpPayableNo'), dataIndex: 'erpPayableNo', key: 'erpPayableNo', width: 170 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 200,
       render: (_value, record) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openDetail(record)}>
-            详情
+            {t('common.detail')}
           </Button>
           {record.status === 'PENDING' && canEdit ? (
-            <Popconfirm title="确认撤销该报销单？" onConfirm={() => void handleCancel(record)}>
+            <Popconfirm title={t('expense.ledger.confirmCancel')} onConfirm={() => void handleCancel(record)}>
               <Button type="link" size="small" danger>
-                撤销
+                {t('expense.ledger.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'APPROVED' && record.erpPushStatus !== 'SENT' && canPush ? (
             <Button type="link" size="small" onClick={() => void handleRetryPush(record)}>
-              重试推送
+              {t('expense.ledger.retryPush')}
             </Button>
           ) : null}
         </Space>
@@ -202,7 +206,7 @@ export default function ExpenseLedgerPage() {
       <Space wrap>
         <Input
           allowClear
-          placeholder="单号"
+          placeholder={t('expense.code')}
           style={{ width: 180 }}
           value={code}
           onChange={(event) => {
@@ -213,7 +217,7 @@ export default function ExpenseLedgerPage() {
         <InputNumber
           min={1}
           precision={0}
-          placeholder="申请人ID"
+          placeholder={t('expense.applicantId')}
           style={{ width: 130 }}
           value={applicantId}
           onChange={(value) => {
@@ -223,11 +227,11 @@ export default function ExpenseLedgerPage() {
         />
         <Select
           allowClear
-          placeholder="状态"
+          placeholder={t('common.status')}
           style={{ width: 120 }}
           value={status || undefined}
           options={Object.entries(STATUS_META).map(([value, meta]) => ({
-            label: meta.text,
+            label: t(meta.labelKey),
             value,
           }))}
           onChange={(value) => {
@@ -237,10 +241,10 @@ export default function ExpenseLedgerPage() {
         />
         <Select
           allowClear
-          placeholder="ERP 推送"
+          placeholder={t('expense.ledger.erpPush')}
           style={{ width: 130 }}
           value={pushStatus || undefined}
-          options={Object.entries(PUSH_META).map(([value, meta]) => ({ label: meta.text, value }))}
+          options={Object.entries(PUSH_META).map(([value, meta]) => ({ label: t(meta.labelKey), value }))}
           onChange={(value) => {
             setPushStatus((value as OaExpensePushStatus) ?? '');
             setCurrent(1);
@@ -253,7 +257,7 @@ export default function ExpenseLedgerPage() {
             setCurrent(1);
           }}
         />
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<OaExpense>
         rowKey="id"
@@ -275,31 +279,31 @@ export default function ExpenseLedgerPage() {
       <Drawer
         open={detailOpen}
         width={720}
-        title="报销单详情"
+        title={t('expense.ledger.detailTitle')}
         onClose={() => setDetailOpen(false)}
         destroyOnClose
       >
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} bordered size="small">
-              <Descriptions.Item label="单号">{detail.code}</Descriptions.Item>
-              <Descriptions.Item label="申请人">{detail.applicant}</Descriptions.Item>
-              <Descriptions.Item label="事由" span={2}>
+              <Descriptions.Item label={t('expense.code')}>{detail.code}</Descriptions.Item>
+              <Descriptions.Item label={t('common.applicant')}>{detail.applicant}</Descriptions.Item>
+              <Descriptions.Item label={t('expense.title')} span={2}>
                 {detail.title}
               </Descriptions.Item>
-              <Descriptions.Item label="类别">
+              <Descriptions.Item label={t('expense.category')}>
                 {categoryName(detail.categoryCode)}
               </Descriptions.Item>
-              <Descriptions.Item label="合计">
+              <Descriptions.Item label={t('expense.total')}>
                 {Number(detail.totalAmount ?? 0).toFixed(2)}
               </Descriptions.Item>
-              <Descriptions.Item label="状态">
-                {STATUS_META[detail.status]?.text ?? detail.status}
+              <Descriptions.Item label={t('common.status')}>
+                {STATUS_META[detail.status] ? t(STATUS_META[detail.status].labelKey) : detail.status}
               </Descriptions.Item>
-              <Descriptions.Item label="ERP 推送">
-                {PUSH_META[detail.erpPushStatus]?.text ?? detail.erpPushStatus}
+              <Descriptions.Item label={t('expense.ledger.erpPush')}>
+                {PUSH_META[detail.erpPushStatus] ? t(PUSH_META[detail.erpPushStatus].labelKey) : detail.erpPushStatus}
               </Descriptions.Item>
-              <Descriptions.Item label="应付单号" span={2}>
+              <Descriptions.Item label={t('expense.ledger.erpPayableNo')} span={2}>
                 {detail.erpPayableNo ?? '-'}
               </Descriptions.Item>
             </Descriptions>
@@ -309,15 +313,15 @@ export default function ExpenseLedgerPage() {
               pagination={false}
               dataSource={detail.items ?? []}
               columns={[
-                { title: '行号', dataIndex: 'lineNo', width: 70 },
+                { title: t('expense.ledger.lineNo'), dataIndex: 'lineNo', width: 70 },
                 {
-                  title: '类别',
+                  title: t('expense.category'),
                   dataIndex: 'categoryCode',
                   render: (value: string) => categoryName(value),
                 },
-                { title: '日期', dataIndex: 'expenseDate', width: 110 },
-                { title: '金额', dataIndex: 'amount', width: 100, align: 'right' },
-                { title: '说明', dataIndex: 'description', ellipsis: true },
+                { title: t('common.date'), dataIndex: 'expenseDate', width: 110 },
+                { title: t('common.amount'), dataIndex: 'amount', width: 100, align: 'right' },
+                { title: t('common.description'), dataIndex: 'description', ellipsis: true },
               ]}
             />
             <Table
@@ -326,10 +330,10 @@ export default function ExpenseLedgerPage() {
               pagination={false}
               dataSource={detail.invoices ?? []}
               columns={[
-                { title: '发票代码', dataIndex: 'invoiceCode', width: 130 },
-                { title: '发票号', dataIndex: 'invoiceNo', width: 160 },
-                { title: '开票日期', dataIndex: 'invoiceDate', width: 110 },
-                { title: '金额', dataIndex: 'amount', width: 100, align: 'right' },
+                { title: t('expense.apply.invoiceCode'), dataIndex: 'invoiceCode', width: 130 },
+                { title: t('expense.apply.invoiceNo'), dataIndex: 'invoiceNo', width: 160 },
+                { title: t('expense.apply.invoiceDate'), dataIndex: 'invoiceDate', width: 110 },
+                { title: t('common.amount'), dataIndex: 'amount', width: 100, align: 'right' },
               ]}
             />
           </Space>

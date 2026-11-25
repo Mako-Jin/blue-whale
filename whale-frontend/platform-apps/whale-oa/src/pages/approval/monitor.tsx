@@ -6,14 +6,9 @@ import type { ColumnsType } from 'antd/es/table';
 import ApprovalDetailDrawer from './detail';
 import { pageMonitor } from '../../api/approval';
 import type { ApprovalInstanceRow } from '../../api/approval';
-
-/** 实例状态文案 */
-const INSTANCE_STATUS: Record<number, string> = {
-  0: '运行中',
-  1: '已通过',
-  2: '已驳回',
-  3: '已撤销',
-};
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import { enumOptions, INSTANCE_STATUS_LABEL_KEYS, labelOf } from '../../utils/dict';
 
 /** 时间展示 */
 function formatTime(value?: string): string {
@@ -21,6 +16,7 @@ function formatTime(value?: string): string {
 }
 
 export default function ApprovalMonitor() {
+  const { t } = useI18n();
   const [records, setRecords] = useState<ApprovalInstanceRow[]>([]);
   const [total, setTotal] = useState(0);
   const [current, setCurrent] = useState(1);
@@ -45,7 +41,7 @@ export default function ApprovalMonitor() {
       setRecords(result.records);
       setTotal(result.total);
     } catch (err) {
-      message.error(err instanceof Error ? err.message : '加载流程监控失败');
+      message.error(err instanceof Error ? err.message : tt('approval.monitor.loadFailed'));
     } finally {
       setLoading(false);
     }
@@ -57,30 +53,30 @@ export default function ApprovalMonitor() {
 
   const columns: ColumnsType<ApprovalInstanceRow> = [
     {
-      title: '流程实例ID',
+      title: t('approval.monitor.col.instanceId'),
       dataIndex: 'workflowInstanceId',
       width: 110,
     },
     {
-      title: '标题',
+      title: t('common.title'),
       dataIndex: 'title',
       ellipsis: true,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '流程定义',
+      title: t('approval.definition'),
       dataIndex: 'definitionCode',
       width: 150,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '发起人',
+      title: t('approval.initiator'),
       dataIndex: 'initiator',
       width: 110,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '状态',
+      title: t('common.status'),
       dataIndex: 'status',
       width: 95,
       render: (value: number | undefined, row) => (
@@ -89,24 +85,25 @@ export default function ApprovalMonitor() {
             value === 1 ? 'success' : value === 2 ? 'error' : value === 3 ? 'default' : 'processing'
           }
         >
-          {row.statusName ?? (value === undefined ? '-' : (INSTANCE_STATUS[value] ?? value))}
+          {row.statusName ??
+            (value === undefined ? '-' : labelOf(INSTANCE_STATUS_LABEL_KEYS, value, t))}
         </Tag>
       ),
     },
     {
-      title: '当前节点',
+      title: t('approval.node.current'),
       dataIndex: 'currentNodeKey',
       width: 130,
       render: (value: string | undefined) => value || '-',
     },
     {
-      title: '发起时间',
+      title: t('approval.startTime'),
       dataIndex: 'createTime',
       width: 170,
       render: (value: string | undefined) => formatTime(value),
     },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'actions',
       width: 80,
       render: (_, row) => (
@@ -117,7 +114,7 @@ export default function ApprovalMonitor() {
             setDetailOpen(true);
           }}
         >
-          查看
+          {t('common.view')}
         </Button>
       ),
     },
@@ -125,12 +122,12 @@ export default function ApprovalMonitor() {
 
   return (
     <Card
-      title="审批流程监控"
+      title={t('approval.monitor.title')}
       extra={
         <Space>
           <Input.Search
             allowClear
-            placeholder="搜索标题或业务单号"
+            placeholder={t('approval.searchPlaceholder')}
             style={{ width: 220 }}
             onSearch={(value) => {
               setKeyword(value);
@@ -139,23 +136,21 @@ export default function ApprovalMonitor() {
           />
           <Select
             allowClear
-            placeholder="实例状态"
+            placeholder={t('approval.monitor.statusPlaceholder')}
             style={{ width: 130 }}
             value={status}
             onChange={(value) => {
               setStatus(value);
               setCurrent(1);
             }}
-            options={[
-              { value: 0, label: '运行中' },
-              { value: 1, label: '已通过' },
-              { value: 2, label: '已驳回' },
-              { value: 3, label: '已撤销' },
-            ]}
+            options={enumOptions(INSTANCE_STATUS_LABEL_KEYS, t).map((option) => ({
+              value: Number(option.value),
+              label: option.label,
+            }))}
           />
           <Input
             allowClear
-            placeholder="流程定义编码"
+            placeholder={t('approval.monitor.definitionCodePlaceholder')}
             style={{ width: 170 }}
             value={definitionCode}
             onChange={(event) => {
@@ -163,7 +158,7 @@ export default function ApprovalMonitor() {
               setCurrent(1);
             }}
           />
-          <Button onClick={() => void load()}>刷新</Button>
+          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
         </Space>
       }
     >
@@ -173,14 +168,16 @@ export default function ApprovalMonitor() {
         columns={columns}
         dataSource={records}
         locale={{
-          emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无流程实例" />,
+          emptyText: (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('approval.monitor.empty')} />
+          ),
         }}
         pagination={{
           current,
           pageSize: size,
           total,
           showSizeChanger: true,
-          showTotal: (count) => `共 ${count} 条`,
+          showTotal: (count) => t('common.total', { count }),
           onChange: (page, pageSize) => {
             setCurrent(page);
             setSize(pageSize);

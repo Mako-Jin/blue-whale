@@ -24,11 +24,14 @@ import {
   type LeaveTypeView,
 } from '../../api/hr';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import { tt } from '../../i18n/t';
+import type { MessageKey } from '../../i18n/messages';
 
 /** 计量单位文案 */
-const UNIT_LABEL: Record<LeaveTypeUnit, string> = {
-  DAY: '天',
-  HOUR: '小时',
+const UNIT_LABEL: Record<LeaveTypeUnit, MessageKey> = {
+  DAY: 'hr.leaveType.unit.DAY',
+  HOUR: 'hr.leaveType.unit.HOUR',
 };
 
 /** 表单字段 */
@@ -56,6 +59,7 @@ interface Query {
 
 export default function LeaveTypeCenter() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const [form] = Form.useForm<FormValues>();
   const [data, setData] = useState<LeaveTypeView[]>([]);
   const [total, setTotal] = useState(0);
@@ -79,7 +83,7 @@ export default function LeaveTypeCenter() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '假期类型查询失败');
+      message.error(error instanceof Error ? error.message : tt('hr.leaveType.queryFailed'));
       setData([]);
       setTotal(0);
     } finally {
@@ -152,57 +156,57 @@ export default function LeaveTypeCenter() {
       } else {
         await createLeaveType(payload);
       }
-      message.success('保存成功');
+      message.success(t('leave.saveSuccess'));
       setModalOpen(false);
       setEditing(null);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '保存失败');
+      message.error(error instanceof Error ? error.message : tt('hr.leaveType.saveFailed'));
     }
   };
 
   const changeEnabled = async (record: LeaveTypeView, enabled: boolean) => {
     try {
       await toggleLeaveType(record.id, enabled);
-      message.success(enabled ? '已启用' : '已停用');
+      message.success(enabled ? t('hr.leaveType.enabledState') : t('hr.leaveType.disabledState'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '启停失败');
+      message.error(error instanceof Error ? error.message : tt('hr.leaveType.toggleFailed'));
     }
   };
 
   const columns: TableProps<LeaveTypeView>['columns'] = [
-    { title: '编码', dataIndex: 'code', key: 'code', width: 160 },
-    { title: '名称', dataIndex: 'name', key: 'name' },
+    { title: t('common.code'), dataIndex: 'code', key: 'code', width: 160 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name' },
     {
-      title: '单位',
+      title: t('hr.leaveType.unit'),
       dataIndex: 'unit',
       key: 'unit',
       width: 90,
-      render: (value: LeaveTypeUnit) => UNIT_LABEL[value] ?? value,
+      render: (value: LeaveTypeUnit) => (UNIT_LABEL[value] ? t(UNIT_LABEL[value]) : value),
     },
-    { title: '年度额度', dataIndex: 'annualQuota', key: 'annualQuota', width: 110 },
-    { title: '最小单位', dataIndex: 'minUnit', key: 'minUnit', width: 110 },
+    { title: t('hr.leaveType.annualQuota'), dataIndex: 'annualQuota', key: 'annualQuota', width: 110 },
+    { title: t('hr.leaveType.minUnit'), dataIndex: 'minUnit', key: 'minUnit', width: 110 },
     {
-      title: '需附件',
+      title: t('hr.leaveType.requiresAttachment'),
       dataIndex: 'requiresAttachment',
       key: 'requiresAttachment',
       width: 90,
       render: (value?: boolean) => (
-        <Tag color={value ? 'blue' : 'default'}>{value ? '是' : '否'}</Tag>
+        <Tag color={value ? 'blue' : 'default'}>{value ? t('common.yes') : t('common.no')}</Tag>
       ),
     },
     {
-      title: '允许负额度',
+      title: t('hr.leaveType.allowNegative'),
       dataIndex: 'allowNegative',
       key: 'allowNegative',
       width: 110,
       render: (value?: boolean) => (
-        <Tag color={value ? 'orange' : 'default'}>{value ? '是' : '否'}</Tag>
+        <Tag color={value ? 'orange' : 'default'}>{value ? t('common.yes') : t('common.no')}</Tag>
       ),
     },
     {
-      title: '启用',
+      title: t('common.enabled'),
       dataIndex: 'enabled',
       key: 'enabled',
       width: 90,
@@ -214,15 +218,15 @@ export default function LeaveTypeCenter() {
         />
       ),
     },
-    { title: '排序', dataIndex: 'sortNo', key: 'sortNo', width: 80 },
+    { title: t('hr.leaveType.sortNo'), dataIndex: 'sortNo', key: 'sortNo', width: 80 },
     {
-      title: '操作',
+      title: t('common.actions'),
       key: 'action',
       width: 100,
       render: (_value, record) =>
         canEdit ? (
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            编辑
+            {t('common.edit')}
           </Button>
         ) : null,
     },
@@ -233,24 +237,24 @@ export default function LeaveTypeCenter() {
       <Space wrap>
         <Input.Search
           allowClear
-          placeholder="搜索编码"
+          placeholder={t('hr.leaveType.searchCode')}
           style={{ width: 200 }}
           onSearch={(value) => setQuery((prev) => ({ ...prev, current: 1, code: value.trim() }))}
         />
         <Input.Search
           allowClear
-          placeholder="搜索名称"
+          placeholder={t('hr.leaveType.searchName')}
           style={{ width: 200 }}
           onSearch={(value) => setQuery((prev) => ({ ...prev, current: 1, name: value.trim() }))}
         />
         <Select
           allowClear
-          placeholder="启用状态"
+          placeholder={t('hr.leaveType.enabledStatus')}
           style={{ width: 140 }}
           value={query.enabled}
           options={[
-            { label: '已启用', value: true },
-            { label: '已停用', value: false },
+            { label: t('hr.leaveType.enabledState'), value: true },
+            { label: t('hr.leaveType.disabledState'), value: false },
           ]}
           onChange={(value) =>
             setQuery((prev) => ({ ...prev, current: 1, enabled: value ?? undefined }))
@@ -258,10 +262,10 @@ export default function LeaveTypeCenter() {
         />
         {canEdit ? (
           <Button type="primary" onClick={openCreate}>
-            新增假期类型
+            {t('hr.leaveType.modal.create')}
           </Button>
         ) : null}
-        <Button onClick={() => void load()}>刷新</Button>
+        <Button onClick={() => void load()}>{t('common.refresh')}</Button>
       </Space>
       <Table<LeaveTypeView>
         rowKey="id"
@@ -279,7 +283,7 @@ export default function LeaveTypeCenter() {
       />
       <Modal
         open={modalOpen}
-        title={editing ? '编辑假期类型' : '新增假期类型'}
+        title={editing ? t('hr.leaveType.modal.edit') : t('hr.leaveType.modal.create')}
         onOk={() => void handleOk()}
         onCancel={() => {
           setModalOpen(false);
@@ -290,64 +294,64 @@ export default function LeaveTypeCenter() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="code"
-            label="编码"
+            label={t('common.code')}
             rules={[
-              { required: true, message: '请输入假期类型编码' },
+              { required: true, message: t('hr.leaveType.pleaseInputCode') },
               {
                 pattern: /^[A-Z][A-Z0-9_]*$/,
-                message: '编码须以大写字母开头，仅含大写字母/数字/下划线',
+                message: t('hr.leaveType.codePattern'),
               },
             ]}
           >
-            <Input placeholder="如 ANNUAL" maxLength={32} />
+            <Input placeholder={t('hr.leaveType.codePlaceholder')} maxLength={32} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="名称"
-            rules={[{ required: true, message: '请输入假期类型名称' }]}
+            label={t('common.name')}
+            rules={[{ required: true, message: t('hr.leaveType.pleaseInputName') }]}
           >
-            <Input placeholder="如 年假" maxLength={64} />
+            <Input placeholder={t('hr.leaveType.namePlaceholder')} maxLength={64} />
           </Form.Item>
           <Form.Item
             name="unit"
-            label="计量单位"
-            rules={[{ required: true, message: '请选择计量单位' }]}
+            label={t('hr.leaveType.unitLabel')}
+            rules={[{ required: true, message: t('hr.leaveType.pleaseSelectUnit') }]}
           >
             <Select
               options={[
-                { label: '天', value: 'DAY' },
-                { label: '小时', value: 'HOUR' },
+                { label: t('hr.leaveType.unit.DAY'), value: 'DAY' },
+                { label: t('hr.leaveType.unit.HOUR'), value: 'HOUR' },
               ]}
             />
           </Form.Item>
           <Form.Item
             name="annualQuota"
-            label="年度额度"
-            rules={[{ required: true, message: '请输入年度额度' }]}
+            label={t('hr.leaveType.annualQuota')}
+            rules={[{ required: true, message: t('hr.leaveType.pleaseInputAnnualQuota') }]}
           >
             <InputNumber style={{ width: '100%' }} min={0} precision={2} />
           </Form.Item>
           <Form.Item
             name="minUnit"
-            label="最小请假单位"
-            rules={[{ required: true, message: '请输入最小请假单位' }]}
+            label={t('hr.leaveType.minUnitLabel')}
+            rules={[{ required: true, message: t('hr.leaveType.pleaseInputMinUnit') }]}
           >
             <InputNumber style={{ width: '100%' }} min={0.01} step={0.01} precision={2} />
           </Form.Item>
-          <Form.Item name="requiresAttachment" label="需上传附件" valuePropName="checked">
+          <Form.Item name="requiresAttachment" label={t('hr.leaveType.requiresAttachmentUpload')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="allowNegative" label="允许负额度" valuePropName="checked">
+          <Form.Item name="allowNegative" label={t('hr.leaveType.allowNegative')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="enabled" label="启用" valuePropName="checked">
+          <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
             <Switch />
           </Form.Item>
-          <Form.Item name="sortNo" label="排序号">
+          <Form.Item name="sortNo" label={t('hr.leaveType.sortNoLabel')}>
             <InputNumber style={{ width: '100%' }} min={0} precision={0} />
           </Form.Item>
-          <Form.Item name="remark" label="备注">
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder="选填" />
+          <Form.Item name="remark" label={t('common.remark')}>
+            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('hr.optional')} />
           </Form.Item>
         </Form>
       </Modal>

@@ -39,23 +39,26 @@ import {
 import { pageMeetings, type OaMeeting } from '../../api/collab';
 import { getCurrentUser } from '../../api/client';
 import { hasPermission } from '../../utils/permission';
+import { useI18n } from '../../i18n';
+import type { MessageKey } from '../../i18n/messages';
+import { tt } from '../../i18n/t';
 
 /** 可见性文案 */
-const VISIBILITY_META: Record<OaCalendarVisibility, { text: string; color: string }> = {
-  PRIVATE: { text: '私密', color: 'default' },
-  SHARED: { text: '共享', color: 'purple' },
-  PUBLIC: { text: '公开', color: 'blue' },
+const VISIBILITY_META: Record<OaCalendarVisibility, { labelKey: MessageKey; color: string }> = {
+  PRIVATE: { labelKey: 'collab.calendar.visibility.PRIVATE', color: 'default' },
+  SHARED: { labelKey: 'collab.calendar.visibility.SHARED', color: 'purple' },
+  PUBLIC: { labelKey: 'collab.calendar.visibility.PUBLIC', color: 'blue' },
 };
 
-/** 提醒选项（分钟） */
-const REMIND_OPTIONS = [
-  { label: '不提醒', value: 0 },
-  { label: '提前 5 分钟', value: 5 },
-  { label: '提前 10 分钟', value: 10 },
-  { label: '提前 15 分钟', value: 15 },
-  { label: '提前 30 分钟', value: 30 },
-  { label: '提前 1 小时', value: 60 },
-  { label: '提前 1 天', value: 1440 },
+/** 提醒选项（分钟）：标签只存词条键，渲染期现翻 */
+const REMIND_OPTIONS: { labelKey: MessageKey; value: number }[] = [
+  { labelKey: 'collab.calendar.remind.NONE', value: 0 },
+  { labelKey: 'collab.calendar.remind.5', value: 5 },
+  { labelKey: 'collab.calendar.remind.10', value: 10 },
+  { labelKey: 'collab.calendar.remind.15', value: 15 },
+  { labelKey: 'collab.calendar.remind.30', value: 30 },
+  { labelKey: 'collab.calendar.remind.60', value: 60 },
+  { labelKey: 'collab.calendar.remind.1440', value: 1440 },
 ];
 
 /** 日程表单值 */
@@ -91,6 +94,7 @@ function timeText(value?: string): string {
 
 export default function CollabCalendarPage() {
   const { message } = App.useApp();
+  const { t } = useI18n();
   const user = getCurrentUser();
   const userId = typeof user?.userId === 'number' ? user.userId : undefined;
 
@@ -149,7 +153,7 @@ export default function CollabCalendarPage() {
         setMeetings([]);
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '日程加载失败');
+      message.error(error instanceof Error ? error.message : tt('collab.calendar.loadFailed'));
       setEntries([]);
       setMeetings([]);
       setReminders([]);
@@ -168,7 +172,7 @@ export default function CollabCalendarPage() {
       dateKey: dayjs(entry.startTime).format('YYYY-MM-DD'),
       title: entry.title,
       timeText: entry.allDay
-        ? '全天'
+        ? tt('collab.calendar.allDay')
         : `${dayjs(entry.startTime).format('HH:mm')} - ${dayjs(entry.endTime).format('HH:mm')}`,
       meeting: false,
       entry,
@@ -176,7 +180,7 @@ export default function CollabCalendarPage() {
     const fromMeetings = meetings.map<DayEvent>((meeting) => ({
       key: `meeting-${meeting.id}`,
       dateKey: dayjs(meeting.startTime).format('YYYY-MM-DD'),
-      title: `[会议] ${meeting.title}`,
+      title: tt('collab.calendar.meetingEvent', { title: meeting.title }),
       timeText: `${dayjs(meeting.startTime).format('HH:mm')} - ${dayjs(meeting.endTime).format('HH:mm')}`,
       meeting: true,
     }));
@@ -228,15 +232,15 @@ export default function CollabCalendarPage() {
     try {
       if (editing) {
         await updateCalendar(editing.id, payload);
-        message.success('日程已更新');
+        message.success(t('collab.calendar.updated'));
       } else {
         await createCalendar(payload);
-        message.success('日程已创建');
+        message.success(t('collab.calendar.created'));
       }
       setModal(false);
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '日程保存失败');
+      message.error(error instanceof Error ? error.message : t('collab.calendar.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -248,11 +252,11 @@ export default function CollabCalendarPage() {
     }
     try {
       await deleteCalendar(detail.id);
-      message.success('日程已删除');
+      message.success(t('collab.calendar.deleted'));
       setDetailOpen(false);
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '日程删除失败');
+      message.error(error instanceof Error ? error.message : t('collab.calendar.deleteFailed'));
     }
   };
 
@@ -261,7 +265,7 @@ export default function CollabCalendarPage() {
     try {
       setDetail(await getCalendar(entry.id));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '日程详情加载失败');
+      message.error(error instanceof Error ? error.message : t('collab.calendar.detailLoadFailed'));
     }
   };
 
@@ -278,7 +282,7 @@ export default function CollabCalendarPage() {
       });
       setShareModal(true);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '共享名单加载失败');
+      message.error(error instanceof Error ? error.message : t('collab.calendar.sharesLoadFailed'));
     }
   };
 
@@ -296,20 +300,20 @@ export default function CollabCalendarPage() {
     setSaving(true);
     try {
       await replaceCalendarShares(shareTarget.id, users);
-      message.success('共享名单已更新');
+      message.success(t('collab.calendar.sharesSaved'));
       setShareModal(false);
       await loadData();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : '共享名单保存失败');
+      message.error(error instanceof Error ? error.message : t('collab.calendar.sharesSaveFailed'));
     } finally {
       setSaving(false);
     }
   };
 
   const shareColumns: TableProps<OaCalendarShare>['columns'] = [
-    { title: '用户ID', dataIndex: 'userId', key: 'userId', width: 100 },
+    { title: t('collab.field.userId'), dataIndex: 'userId', key: 'userId', width: 100 },
     {
-      title: '姓名',
+      title: t('collab.field.userName'),
       dataIndex: 'userName',
       key: 'userName',
       render: (value?: string) => value ?? '-',
@@ -323,7 +327,7 @@ export default function CollabCalendarPage() {
           <Alert
             type="info"
             showIcon
-            message={`未来 30 分钟有 ${reminders.length} 项日程提醒`}
+            message={t('collab.calendar.remindAlert', { count: reminders.length })}
             description={reminders
               .map((item) => `${dayjs(item.startTime).format('HH:mm')} ${item.title}`)
               .join('；')}
@@ -332,29 +336,29 @@ export default function CollabCalendarPage() {
         <Space wrap>
           <Input
             allowClear
-            placeholder="标题/地点/描述"
+            placeholder={t('collab.calendar.keyword')}
             style={{ width: 200 }}
             value={keyword}
             onChange={(event) => setKeyword(event.target.value)}
           />
           <Select
             allowClear
-            placeholder="可见性"
+            placeholder={t('collab.calendar.visibilityLabel')}
             style={{ width: 130 }}
             value={visibility || undefined}
             options={Object.entries(VISIBILITY_META).map(([value, meta]) => ({
-              label: meta.text,
+              label: t(meta.labelKey),
               value,
             }))}
             onChange={(value) => setVisibility((value as OaCalendarVisibility) ?? '')}
           />
           {canManage ? (
             <Button type="primary" onClick={openCreate}>
-              新建日程
+              {t('collab.calendar.create')}
             </Button>
           ) : null}
           <Button loading={loading} onClick={() => void loadData()}>
-            刷新
+            {t('common.refresh')}
           </Button>
         </Space>
         <Calendar
@@ -388,7 +392,7 @@ export default function CollabCalendarPage() {
                         if (item.entry) {
                           void openDetail(item.entry);
                         } else {
-                          message.info('会议日程请在会议管理中查看');
+                          message.info(t('collab.calendar.meetingHint'));
                         }
                       }}
                       style={{
@@ -419,7 +423,7 @@ export default function CollabCalendarPage() {
       </Space>
       <Modal
         open={modal}
-        title={editing ? '编辑日程' : '新建日程'}
+        title={editing ? t('collab.calendar.editTitle') : t('collab.calendar.create')}
         width={640}
         onOk={() => void save()}
         confirmLoading={saving}
@@ -429,57 +433,59 @@ export default function CollabCalendarPage() {
         <Form form={form} layout="vertical">
           <Form.Item
             name="title"
-            label="日程标题"
-            rules={[{ required: true, message: '请输入日程标题' }]}
+            label={t('collab.calendar.titleLabel')}
+            rules={[{ required: true, message: t('collab.calendar.titleRequired') }]}
           >
             <Input maxLength={128} />
           </Form.Item>
           <Form.Item
             name="timeRange"
-            label="时间"
-            rules={[{ required: true, message: '请选择时间' }]}
+            label={t('collab.calendar.time')}
+            rules={[{ required: true, message: t('collab.calendar.timeRequired') }]}
           >
             <DatePicker.RangePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm" />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="visibility" label="可见性" style={{ flex: 1 }}>
+            <Form.Item name="visibility" label={t('collab.calendar.visibilityLabel')} style={{ flex: 1 }}>
               <Select
                 options={Object.entries(VISIBILITY_META).map(([value, meta]) => ({
-                  label: meta.text,
+                  label: t(meta.labelKey),
                   value,
                 }))}
               />
             </Form.Item>
-            <Form.Item name="remindMinutes" label="提醒" style={{ flex: 1 }}>
-              <Select options={REMIND_OPTIONS} />
+            <Form.Item name="remindMinutes" label={t('collab.calendar.reminder')} style={{ flex: 1 }}>
+              <Select
+                options={REMIND_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.value }))}
+              />
             </Form.Item>
-            <Form.Item name="allDay" label="全天" style={{ flex: 1 }}>
+            <Form.Item name="allDay" label={t('collab.calendar.allDay')} style={{ flex: 1 }}>
               <Select
                 options={[
-                  { label: '否', value: 0 },
-                  { label: '是', value: 1 },
+                  { label: t('common.no'), value: 0 },
+                  { label: t('common.yes'), value: 1 },
                 ]}
               />
             </Form.Item>
           </Space>
-          <Form.Item name="location" label="地点">
+          <Form.Item name="location" label={t('collab.calendar.location')}>
             <Input maxLength={128} />
           </Form.Item>
-          <Form.Item name="description" label="描述">
+          <Form.Item name="description" label={t('collab.calendar.description')}>
             <Input.TextArea rows={4} maxLength={2000} showCount />
           </Form.Item>
         </Form>
       </Modal>
       <Modal
         open={shareModal}
-        title="维护共享名单"
+        title={t('collab.calendar.shareTitle')}
         onOk={() => void saveShares()}
         confirmLoading={saving}
         onCancel={() => setShareModal(false)}
         destroyOnClose
       >
         <Form form={shareForm} layout="vertical">
-          <Form.Item label="共享用户">
+          <Form.Item label={t('collab.calendar.shareUsers')}>
             <Form.List name="users">
               {(fields, { add, remove }) => (
                 <Space direction="vertical" style={{ width: '100%' }}>
@@ -487,26 +493,26 @@ export default function CollabCalendarPage() {
                     <Space key={field.key} size="small" style={{ display: 'flex' }}>
                       <Form.Item
                         name={[field.name, 'userId']}
-                        rules={[{ required: true, message: '请输入用户ID' }]}
+                        rules={[{ required: true, message: t('collab.validation.userIdRequired') }]}
                         style={{ marginBottom: 0 }}
                       >
                         <InputNumber
-                          placeholder="用户ID"
+                          placeholder={t('collab.field.userId')}
                           min={1}
                           precision={0}
                           style={{ width: 140 }}
                         />
                       </Form.Item>
                       <Form.Item name={[field.name, 'userName']} style={{ marginBottom: 0 }}>
-                        <Input placeholder="姓名" maxLength={64} style={{ width: 160 }} />
+                        <Input placeholder={t('collab.field.userName')} maxLength={64} style={{ width: 160 }} />
                       </Form.Item>
                       <Button type="link" size="small" danger onClick={() => remove(field.name)}>
-                        移除
+                        {t('collab.remove')}
                       </Button>
                     </Space>
                   ))}
                   <Button type="dashed" onClick={() => add()}>
-                    添加共享用户
+                    {t('collab.calendar.addShareUser')}
                   </Button>
                 </Space>
               )}
@@ -517,20 +523,20 @@ export default function CollabCalendarPage() {
       <Drawer
         open={detailOpen}
         width={560}
-        title={detail?.title ?? '日程详情'}
+        title={detail?.title ?? t('collab.calendar.detailTitle')}
         onClose={() => setDetailOpen(false)}
         extra={
           detail && detail.editable && canManage ? (
             <Space>
               <Button size="small" onClick={() => openEdit(detail)}>
-                编辑
+                {t('common.edit')}
               </Button>
               <Button size="small" onClick={() => void openShare(detail)}>
-                共享
+                {t('collab.calendar.share')}
               </Button>
-              <Popconfirm title="确认删除该日程？" onConfirm={() => void remove()}>
+              <Popconfirm title={t('collab.calendar.confirmDelete')} onConfirm={() => void remove()}>
                 <Button size="small" danger>
-                  删除
+                  {t('common.delete')}
                 </Button>
               </Popconfirm>
             </Space>
@@ -540,25 +546,27 @@ export default function CollabCalendarPage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} bordered size="small">
-              <Descriptions.Item label="时间" span={2}>
+              <Descriptions.Item label={t('collab.calendar.time')} span={2}>
                 {timeText(detail.startTime)} ~ {timeText(detail.endTime)}
               </Descriptions.Item>
-              <Descriptions.Item label="可见性">
+              <Descriptions.Item label={t('collab.calendar.visibilityLabel')}>
                 <Tag color={VISIBILITY_META[detail.visibility]?.color ?? 'default'}>
-                  {VISIBILITY_META[detail.visibility]?.text ?? detail.visibility}
+                  {VISIBILITY_META[detail.visibility] ? t(VISIBILITY_META[detail.visibility].labelKey) : detail.visibility}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label="所有者">
+              <Descriptions.Item label={t('collab.calendar.owner')}>
                 {detail.ownerName ?? detail.ownerId}
               </Descriptions.Item>
-              <Descriptions.Item label="地点" span={2}>
+              <Descriptions.Item label={t('collab.calendar.location')} span={2}>
                 {detail.location || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="描述" span={2}>
+              <Descriptions.Item label={t('collab.calendar.description')} span={2}>
                 {detail.description || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label="提醒" span={2}>
-                {detail.remindMinutes ? `提前 ${detail.remindMinutes} 分钟` : '不提醒'}
+              <Descriptions.Item label={t('collab.calendar.reminder')} span={2}>
+                {detail.remindMinutes
+                  ? t('collab.calendar.remindAhead', { minutes: detail.remindMinutes })
+                  : t('collab.calendar.remind.NONE')}
               </Descriptions.Item>
             </Descriptions>
             {detail.editable ? (
@@ -568,7 +576,7 @@ export default function CollabCalendarPage() {
                 pagination={false}
                 columns={shareColumns}
                 dataSource={detail.shares ?? []}
-                locale={{ emptyText: '未设置共享名单' }}
+                locale={{ emptyText: t('collab.calendar.noShares') }}
               />
             ) : null}
           </Space>
