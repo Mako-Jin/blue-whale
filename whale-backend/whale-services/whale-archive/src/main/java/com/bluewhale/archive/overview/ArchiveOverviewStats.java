@@ -32,7 +32,12 @@ public record ArchiveOverviewStats(
         long syncFailed,
         List<DailyArchived> recentDays) {
 
-    /** 逐日归档量 */
+    /**
+     * 逐日归档量。
+     *
+     * @param day   归档日（零点）
+     * @param count 当日归档条数（按 archived_at 落天）
+     */
     public record DailyArchived(LocalDate day, long count) {
     }
 
