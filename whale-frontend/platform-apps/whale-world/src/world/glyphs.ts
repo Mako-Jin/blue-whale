@@ -11,6 +11,7 @@
  */
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { GlyphCard, GlyphState, GlyphTone } from './metrics';
 import type { PalaceSpec } from './layout';
 import { ct } from './city-terms';
@@ -202,6 +203,8 @@ export function createGlyphs(
 
   const postMat = new THREE.MeshStandardMaterial({ color: 0x4a2f1f, roughness: 0.92 });
   const beamMat = new THREE.MeshStandardMaterial({ color: 0x5d3a25, roughness: 0.88 });
+  const postGeos: THREE.BufferGeometry[] = [];
+  const beamGeos: THREE.BufferGeometry[] = [];
 
   for (const palace of palaces) {
     /*
@@ -222,21 +225,30 @@ export function createGlyphs(
     const stand = new THREE.Group();
     stand.position.set(px, baseY, pz);
     stand.rotation.y = faceYaw;
+    stand.updateMatrix();
+    // P5：柱/梁不再逐座建 mesh——几何烘进世界坐标后按材质全城各并成 1 个
+    // mesh（21 座 × 3 个 mesh → 2 个 DC，阴影 caster 同步减 63 个）。
+    // 牌面仍逐座独立（各自 CanvasTexture 要单独重绘），合并无益。
+    const standM = stand.matrix;
 
     // 两根立柱
     const postGeo = new THREE.BoxGeometry(0.22, 3.35, 0.22);
     for (const sign of [-1, 1]) {
       const post = new THREE.Mesh(postGeo, postMat);
       post.position.set(sign * (PANEL_W / 2 - 0.16), 1.675, 0);
-      post.castShadow = true;
-      stand.add(post);
+      post.updateMatrix();
+      postGeos.push(
+        postGeo.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(standM, post.matrix)),
+      );
     }
 
     // 顶部横梁
     const beam = new THREE.Mesh(new THREE.BoxGeometry(PANEL_W + 0.5, 0.24, 0.34), beamMat);
     beam.position.y = 3.3;
-    beam.castShadow = true;
-    stand.add(beam);
+    beam.updateMatrix();
+    beamGeos.push(
+      beam.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(standM, beam.matrix)),
+    );
 
     // 牌面：Basic 材质，不受光照影响（夜里也要看得清，它是告示不是装饰）
     const canvas = document.createElement('canvas');
@@ -255,6 +267,20 @@ export function createGlyphs(
 
     group.add(stand);
     slots.push({ palace, canvas, texture, painted: '' });
+  }
+
+  // 柱/梁合并上屏（合并失败回落原桶：宁多 60 个 DC 也不能没柱子）
+  const mergedPosts = mergeGeometries(postGeos, false);
+  const mergedBeams = mergeGeometries(beamGeos, false);
+  if (mergedPosts && mergedBeams) {
+    const postMesh = new THREE.Mesh(mergedPosts, postMat);
+    postMesh.castShadow = true;
+    const beamMesh = new THREE.Mesh(mergedBeams, beamMat);
+    beamMesh.castShadow = true;
+    group.add(postMesh, beamMesh);
+  } else {
+    group.add(...postGeos.map((g) => new THREE.Mesh(g, postMat)));
+    group.add(...beamGeos.map((g) => new THREE.Mesh(g, beamMat)));
   }
 
   /** 最近一次喂进来的卡片：语言切换时不必等下一轮采集就能重画 */

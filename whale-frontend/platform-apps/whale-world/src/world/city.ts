@@ -191,7 +191,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // P5：PCFSoft（每像素 9+ 次 taps）→ PCF（5 taps）。真机 A/B 实测阴影族整体
+  // 值 ~1.5fps（GPU-bound 下最大单项杠杆），采样降档是最便宜的让法；
+  // 1024 分辨率 + 0.5s 节流保持不变，视觉差异在本机视距下不可辨。
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   // S8/B8：阴影按位移/时间节流（animate 里置 needsUpdate），关掉逐帧自动重渲
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
@@ -2290,6 +2293,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const playerRig = createAvatar(profile);
   const avatar = playerRig.group;
   avatar.position.copy(player.pos);
+  avatar.name = 'bww-avatar'; // e2e/性能诊断：角色族（avatar/peers/npcs）可按名显隐
   scene.add(avatar);
 
   /* ==========================================================================
@@ -2299,6 +2303,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- 城内 NPC ---- */
   const npcs = createNpcs();
+  npcs.group.name = 'bww-npcs';
   scene.add(npcs.group);
 
   const npcLabels = new Map();
@@ -2630,6 +2635,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       accessory: seed % 2 === 0 ? 1 : 0,
       beard: seed % 5 === 0,
     });
+    rig.group.name = 'bww-peer';
     scene.add(rig.group);
     const el = document.createElement('div');
     el.className = 'bww-nlabel is-peer';
@@ -6405,6 +6411,31 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       renderer.shadowMap.needsUpdate = true;
       return sunLight.shadow.mapSize.x;
     };
+    /* P5 A/B 探针：按名显隐顶层组、整体开关阴影贴图——量化各块 DC/fps 贡献，
+       先测再改，别凭猜下刀。开关联动材质重编译（shadowMap.enabled 变更要
+       material.needsUpdate），首帧会顿一下，采样窗口要跳过它。 */
+    window.__bwwSetVisible = (namePart, visible) => {
+      const hits = [];
+      scene.children.forEach((c) => {
+        if ((c.name || '').includes(namePart)) {
+          c.visible = visible;
+          hits.push(c.name);
+        }
+      });
+      return hits;
+    };
+    window.__bwwShadowMap = (enabled) => {
+      renderer.shadowMap.enabled = enabled;
+      renderer.shadowMap.needsUpdate = true;
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (m.isMesh) {
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mm of mats) mm.needsUpdate = true;
+        }
+      });
+      return enabled;
+    };
     /* 场景构成探针（S8）：drawCalls 大头出自哪类对象、挂在哪个顶层容器。
        byType 按 geometry.type 分组（≈未合批 draw call 上限），byRoot 按场景
        直系子节点归组——cityGroup/palaceGroup/districtGroup 是静态建筑，
@@ -6412,6 +6443,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwScene = () => {
       const byType = {};
       const byRoot = {};
+      const byRootChild = {};
       const assets = {};
       const geomUsers = new Map();
       const matUsers = new Map();
@@ -6430,6 +6462,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         while (root.parent && root.parent !== scene) root = root.parent;
         const rootName = root === mesh ? mesh.type : root.name || root.type;
         byRoot[rootName] = (byRoot[rootName] ?? 0) + 1;
+        // P5 诊断：顶层匿名组再下钻一层（rootName → 直系子节点名），
+        // 「Group 469」这种大头必须知道具体挂的是谁才能下刀
+        let child = mesh;
+        while (child.parent && child.parent !== root && child.parent !== scene) child = child.parent;
+        const childKey = `${rootName}/${child.name || child.type}`;
+        byRootChild[childKey] = (byRootChild[childKey] ?? 0) + 1;
         if (mesh.isInstancedMesh) {
           instanced++;
           instances += mesh.count;
@@ -6450,6 +6488,25 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         shared: [...map.values()].filter((n) => n > 1).length,
         maxUsers: Math.max(0, ...map.values()),
       });
+      // P5 诊断：顶层匿名组逐子节点明细（名字 + 含 mesh 数）——「Group 469」归谁
+      const rootDump = scene.children
+        .filter((c) => !c.name || c.name === 'Group')
+        .flatMap((c) => {
+          let n = 0;
+          c.traverse((o) => {
+            if (o.isMesh || o.isLine || o.isPoints || o.isSprite) n++;
+          });
+          const self = { name: c.name || '(anon)', type: c.type, meshes: n, children: c.children.length, pos: c.position.x.toFixed(0) + ',' + c.position.z.toFixed(0) };
+          // 大组再下钻一层孙节点
+          const subs = c.children.map((s) => {
+            let m = 0;
+            s.traverse((o) => {
+              if (o.isMesh || o.isLine || o.isPoints || o.isSprite) m++;
+            });
+            return { name: s.name || '(anon)', type: s.type, meshes: m, pos: s.position.x.toFixed(0) + ',' + s.position.z.toFixed(0) };
+          });
+          return n >= 20 ? [self, ...subs.slice(0, 10)] : [];
+        });
       return {
         meshes, instanced, instances, shadowCasters, assets,
         geometryReuse: reuse(geomUsers),
@@ -6460,6 +6517,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         byRoot: Object.fromEntries(
           Object.entries(byRoot).sort((a, b) => b[1] - a[1]).slice(0, 20),
         ),
+        byRootChild: Object.fromEntries(
+          Object.entries(byRootChild).sort((a, b) => b[1] - a[1]).slice(0, 40),
+        ),
+        rootDump,
       };
     };
     /* 数据厅探针（S3）：读厅状态 / 开关 / 切厅 / 导出卡面位图（e2e 与截图评审用） */
