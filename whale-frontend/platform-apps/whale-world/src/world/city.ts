@@ -1826,69 +1826,76 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  /* ---- 传送门 ---- */
-  const PORTAL_UNIFORMS = [];
+  /* ---- 传送门 ----
+   * P7：12 座 × 4 mesh = 48 DC → 4 DC。石台（共用 matStone）与地面辉光
+   * （逐门色 → 顶点色）烘世界矩阵后各合并成 1 个 mesh；光环与旋转纹盘实例化
+   * —— ring 每帧只写实例矩阵（脉动），disc 用 instanceColor 传色、aPhase 传
+   * 相位，全局只剩一个 uTime uniform。原实现里 ring.rotation.z 转的是圆环
+   * 对称轴、material.opacity 每帧写同值，都是死代码，不再保留。 */
   function createPortal(x, z, color, yaw) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = yaw;
+    return { x, z, color, yaw };
+  }
 
-    const stone = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 0.6, 24), matStone);
-    stone.position.y = 0.3;
-    stone.receiveShadow = true;
-    g.add(stone);
-
-    const ringMat = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.9, 0.22, 12, 48), ringMat);
-    ring.position.y = 3.2;
-    g.add(ring);
-
-    const runiforms = {
-      uTime: { value: Math.random() * 10 },
-      uColor: { value: new THREE.Color(color) },
+  function buildPortalMeshes() {
+    const n = portals.length;
+    const _m = new THREE.Matrix4();
+    const paint = (geo, color) => {
+      const cnt = geo.attributes.position.count;
+      const arr = new Float32Array(cnt * 3);
+      for (let i = 0; i < cnt; i++) {
+        arr[i * 3] = color.r;
+        arr[i * 3 + 1] = color.g;
+        arr[i * 3 + 2] = color.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+      return geo;
     };
-    PORTAL_UNIFORMS.push(runiforms);
 
-    const disc = new THREE.Mesh(
-      new THREE.CircleGeometry(2.72, 48),
-      new THREE.ShaderMaterial({
-        uniforms: runiforms,
-        transparent: true,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-        fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform vec3 uColor;
-        varying vec2 vUv;
-        void main() {
-          vec2 p = vUv - 0.5;
-          float r = length(p) * 2.0;
-          float a = atan(p.y, p.x);
-          float swirl = sin(a * 5.0 + r * 14.0 - uTime * 2.4) * 0.5 + 0.5;
-          float core = smoothstep(1.0, 0.15, r);
-          float edge = smoothstep(0.75, 1.0, r);
-          float alpha = core * (0.32 + swirl * 0.42) * (1.0 - edge * 0.85);
-          vec3 col = uColor * (0.7 + swirl * 0.9);
-          gl_FragColor = vec4(col, alpha * 0.85);
-        }
-      `,
-      }),
+    /* 石台：全城合并成 1 个 mesh */
+    const stoneGeos = [];
+    const glowGeos = [];
+    const ringBase = [];
+    const phases = new Float32Array(n);
+    const ringMesh = new THREE.InstancedMesh(
+      new THREE.TorusGeometry(2.9, 0.22, 12, 48),
+      new THREE.MeshBasicMaterial({ toneMapped: false }),
+      n,
     );
-    disc.position.y = 3.2;
-    g.add(disc);
+    ringMesh.frustumCulled = false; // 实例铺满全城，包围球会错误剔除
 
-    const glow = new THREE.Mesh(
-      new THREE.CircleGeometry(4.2, 32),
+    portals.forEach((p, i) => {
+      const yaw = p.yaw ?? 0;
+      const world = new THREE.Matrix4()
+        .makeRotationY(yaw)
+        .setPosition(p.x, 0, p.z);
+      const c = new THREE.Color(p.color);
+
+      stoneGeos.push(
+        new THREE.CylinderGeometry(3.2, 3.6, 0.6, 24)
+          .translate(0, 0.3, 0)
+          .applyMatrix4(world),
+      );
+      glowGeos.push(
+        paint(
+          new THREE.CircleGeometry(4.2, 32)
+            .rotateX(-Math.PI / 2)
+            .translate(0, 0.65, 0)
+            .applyMatrix4(world),
+          c,
+        ),
+      );
+      ringMesh.setColorAt(i, c);
+      phases[i] = Math.random() * 10;
+      ringBase.push(new THREE.Matrix4().copy(world).multiply(new THREE.Matrix4().makeTranslation(0, 3.2, 0)));
+      p.ringBase = ringBase[i];
+    });
+
+    const stoneMesh = new THREE.Mesh(mergeGeometries(stoneGeos, false), matStone);
+    stoneMesh.receiveShadow = true;
+    const glowMesh = new THREE.Mesh(
+      mergeGeometries(glowGeos, false),
       new THREE.MeshBasicMaterial({
-        color,
+        vertexColors: true,
         transparent: true,
         opacity: 0.12,
         blending: THREE.AdditiveBlending,
@@ -1896,11 +1903,66 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         toneMapped: false,
       }),
     );
-    glow.position.y = 0.65;
-    glow.rotation.x = -Math.PI / 2;
-    g.add(glow);
 
-    return { group: g, ring, disc, color };
+    const discGeo = new THREE.CircleGeometry(2.72, 48);
+    discGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phases, 1));
+    const discUTime = { value: 0 };
+    const discMesh = new THREE.InstancedMesh(
+      discGeo,
+      new THREE.ShaderMaterial({
+        uniforms: { uTime: discUTime },
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vPhase;
+        attribute float aPhase;
+        void main() {
+          vUv = uv;
+          vPhase = aPhase;
+          vColor = vec3(1.0);
+          #ifdef USE_INSTANCING_COLOR
+          vColor = instanceColor;
+          #endif
+          vec4 lp = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+          lp = instanceMatrix * lp;
+          #endif
+          gl_Position = projectionMatrix * modelViewMatrix * lp;
+        }
+      `,
+        fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vPhase;
+        void main() {
+          vec2 p = vUv - 0.5;
+          float r = length(p) * 2.0;
+          float a = atan(p.y, p.x);
+          float swirl = sin(a * 5.0 + r * 14.0 - (uTime + vPhase) * 2.4) * 0.5 + 0.5;
+          float core = smoothstep(1.0, 0.15, r);
+          float edge = smoothstep(0.75, 1.0, r);
+          float alpha = core * (0.32 + swirl * 0.42) * (1.0 - edge * 0.85);
+          vec3 col = vColor * (0.7 + swirl * 0.9);
+          gl_FragColor = vec4(col, alpha * 0.85);
+        }
+      `,
+      }),
+      n,
+    );
+    discMesh.frustumCulled = false;
+    portals.forEach((p, i) => {
+      discMesh.setColorAt(i, new THREE.Color(p.color));
+      _m.copy(ringBase[i]);
+      discMesh.setMatrixAt(i, _m);
+    });
+
+    scene.add(stoneMesh, glowMesh, ringMesh, discMesh);
+    return { ringMesh, discUTime };
   }
 
   const portals = [];
@@ -1908,7 +1970,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   // 皇城传送门（数枢殿前，坐标来自 city-layout.json 的 portal.main）
   {
     const p = createPortal(MAIN_PORTAL.x, MAIN_PORTAL.z, MAIN_PORTAL.color, 0);
-    scene.add(p.group);
     portals.push({
       nodeKey: MAIN_PORTAL.nodeKey,
       name: MAIN_PORTAL.name,
@@ -1924,7 +1985,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   // 八方宫殿传送门（位置与光色在库里对应 sc_node_world.portal_*）
   palaces.forEach((pal) => {
     const p = createPortal(pal.portal.x, pal.portal.z, pal.portal.color, pal.yaw);
-    scene.add(p.group);
     portals.push({
       nodeKey: pal.nodeKey,
       name: pal.name,
@@ -1936,6 +1996,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       ...p,
     });
   });
+
+  /* 传送门 mesh 装配：portal 数据收集完再建，48 DC → 4 DC（见 createPortal 上方注释） */
+  const { ringMesh: portalRingMesh, discUTime: portalDiscUTime } = buildPortalMeshes();
 
   /* ==========================================================================
    * 7. 植被
@@ -4243,25 +4306,28 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
+  const _pulseMat = new THREE.Matrix4();
+  const _pulseVec = new THREE.Vector3();
   function updatePortals(dt) {
     let nearest = null;
     let nearestDist = 1e9;
+    portalDiscUTime.value += dt * 1.6;
     for (let i = 0; i < portals.length; i++) {
       const p = portals[i];
-      const u = PORTAL_UNIFORMS[i];
-      if (u) u.uTime.value += dt * 1.6;
+      // 脉动只写实例矩阵：原逐 mesh scale/rotation 降为 1 次 draw call 内的矩阵更新
       const s = 1 + Math.sin(clock.t * 2 + i) * 0.03;
-      p.ring.scale.setScalar(s);
-      p.ring.rotation.z += dt * 0.5;
+      _pulseVec.setScalar(s);
+      _pulseMat.copy(p.ringBase).scale(_pulseVec);
+      portalRingMesh.setMatrixAt(i, _pulseMat);
 
       const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
       if (d < nearestDist) {
         nearestDist = d;
         nearest = p;
       }
-      p.ring.material.opacity = 1;
       p.near = d < 9;
     }
+    portalRingMesh.instanceMatrix.needsUpdate = true;
     /* 这里只记"最近的传送门是谁"，不再直接写提示条：
        提示条只有一条，谁该占它由 updateInteractionHint 统一裁决。 */
     nearestPortal = nearest;
@@ -6443,6 +6509,51 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         }
       });
       return enabled;
+    };
+    /* P7：子树明细下钻——合批前先看清「这组 mesh 是谁、几个面、共用什么材质、
+       动不动」。namePart 匹配顶层组名；'anon' 特指无名顶层组。depth 1 只看直属子。 */
+    window.__bwwDump = (namePart: string) => {
+      const out: Array<Record<string, unknown>> = [];
+      scene.children.forEach((c) => {
+        const nm = c.name || '';
+        const hit = namePart === 'anon' ? !nm : nm.includes(namePart);
+        if (!hit) return;
+        const walk = (o: THREE.Object3D, d: number) => {
+          let meshes = 0;
+          let tris = 0;
+          const mats = new Set<string>();
+          o.traverse((x) => {
+            const m = x as THREE.Mesh;
+            if (m.isMesh || m.isLine || m.isPoints || m.isSprite) {
+              meshes++;
+              const g = m.geometry;
+              if (g) {
+                tris += Math.floor(
+                  (g.index ? g.index.count : g.attributes?.position?.count ?? 0) / 3,
+                );
+              }
+              const mm = m.material;
+              const list = Array.isArray(mm) ? mm : mm ? [mm] : [];
+              for (const q of list) {
+                const qm = q as THREE.Material;
+                mats.add(qm.name || qm.type || '?');
+              }
+            }
+          });
+          out.push({
+            d,
+            name: o.name || '(anon)',
+            type: o.type,
+            meshes,
+            tris,
+            mats: [...mats].slice(0, 8),
+            pos: `${o.position.x.toFixed(0)},${o.position.z.toFixed(0)}`,
+          });
+          if (d > 0) o.children.forEach((ch) => walk(ch, d - 1));
+        };
+        walk(c, 1);
+      });
+      return out;
     };
     /* 场景构成探针（S8）：drawCalls 大头出自哪类对象、挂在哪个顶层容器。
        byType 按 geometry.type 分组（≈未合批 draw call 上限），byRoot 按场景

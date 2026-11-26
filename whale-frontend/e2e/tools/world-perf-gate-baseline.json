@@ -1,9 +1,9 @@
 {
   "gpu": "ANGLE (Intel, Intel(R) HD Graphics 630 (0x00005912) Direct3D11 vs_5_0 ps_5_0, D3D11)",
   "viewport": "1440x900",
-  "fps": 16.7,
-  "dc": 502,
-  "tri": 300292,
+  "fps": 16.5,
+  "dc": 461,
+  "tri": 314304,
   "tuneLevel": 3,
-  "recordedAt": "2026-11-25T23:57:06.982Z"
+  "recordedAt": "2026-11-26T00:35:11.425Z"
 }
