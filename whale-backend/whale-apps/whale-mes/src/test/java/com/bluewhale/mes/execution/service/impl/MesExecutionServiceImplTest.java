@@ -40,9 +40,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -54,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -192,14 +195,15 @@ class MesExecutionServiceImplTest {
     }
 
     /**
-     * 报工：累加合格/不良数量，写入不良明细与在制品快照
+     * 报工：数量走库内原子累加，写入不良明细与在制品快照
      */
     @Test
-    @DisplayName("扫码报工：累加数量并写不良明细")
-    void reportShouldAppendTotalsAndDefects() {
+    @DisplayName("扫码报工：数量库内原子累加并写不良明细")
+    void reportShouldAccumulateInDatabaseAndWriteDefects() {
         MesWorkOrderTask task = task("IN_PROGRESS");
         when(taskMapper.selectById(TASK_ID)).thenReturn(task);
-        when(taskMapper.updateById(any(MesWorkOrderTask.class))).thenReturn(1);
+        when(taskMapper.accumulateReport(eq(TASK_ID), eq(new BigDecimal("10")), eq(new BigDecimal("9")),
+                eq(new BigDecimal("1")), any())).thenReturn(1);
         when(wipMapper.selectOne(any())).thenReturn(null);
 
         MesReportRequest request = reportRequest("10", "9", "1");
@@ -213,9 +217,82 @@ class MesExecutionServiceImplTest {
         verify(reportMapper).insert(any(MesProductionReport.class));
         verify(reportDefectMapper).insert(any(MesReportDefect.class));
         verify(wipMapper).insert(any(MesWipSnapshot.class));
-        assertEquals(new BigDecimal("10"), task.getReportedQuantity());
-        assertEquals(new BigDecimal("9"), task.getQualifiedQuantity());
-        assertEquals(new BigDecimal("1"), task.getDefectQuantity());
+        // 报工数量不再回写实体走乐观锁，避免并发下整单失败
+        verify(taskMapper, never()).updateById(any(MesWorkOrderTask.class));
+    }
+
+    /**
+     * 报工：库内累加被拒时按「超派工」归因
+     */
+    @Test
+    @DisplayName("扫码报工：库内累加被拒按超派工归因")
+    void reportShouldExplainOverDispatchedWhenAtomicUpdateRejected() {
+        MesWorkOrderTask task = task("IN_PROGRESS");
+        task.setReportedQuantity(new BigDecimal("90"));
+        MesWorkOrderTask latest = task("IN_PROGRESS");
+        latest.setReportedQuantity(new BigDecimal("95"));
+        when(taskMapper.selectById(TASK_ID)).thenReturn(task, latest);
+        when(taskMapper.accumulateReport(any(), any(), any(), any(), any())).thenReturn(0);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> executionService.report(reportRequest("10", "10", "0")));
+
+        assertEquals("biz.mes.execution.cumulative-reported-quantity-exceed-dispatched-quantity", exception.getMessageKey());
+        verify(reportMapper, never()).insert(any(MesProductionReport.class));
+    }
+
+    /**
+     * 报工：库内累加被拒且状态已变时按状态提示归因
+     */
+    @Test
+    @DisplayName("扫码报工：库内累加被拒按任务状态归因")
+    void reportShouldExplainStatusWhenAtomicUpdateRejected() {
+        MesWorkOrderTask task = task("IN_PROGRESS");
+        when(taskMapper.selectById(TASK_ID)).thenReturn(task, task("COMPLETED"));
+        when(taskMapper.accumulateReport(any(), any(), any(), any(), any())).thenReturn(0);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> executionService.report(reportRequest("10", "10", "0")));
+
+        assertEquals("biz.mes.execution.task-status-allowed", exception.getMessageKey());
+        assertArrayEquals(new Object[]{"COMPLETED", "报工"}, exception.getMessageArgs());
+    }
+
+    /**
+     * 报工：库内累加被拒且无法归因时回落到通用冲突提示
+     */
+    @Test
+    @DisplayName("扫码报工：库内累加被拒无法归因时回落到通用冲突提示")
+    void reportShouldFallbackToConflictMessageWhenAtomicUpdateRejected() {
+        MesWorkOrderTask task = task("IN_PROGRESS");
+        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
+        when(taskMapper.accumulateReport(any(), any(), any(), any(), any())).thenReturn(0);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> executionService.report(reportRequest("10", "10", "0")));
+
+        assertEquals("biz.mes.execution.task-was-modified-refresh-retry", exception.getMessageKey());
+    }
+
+    /**
+     * 报工：并发首建在制品快照撞唯一键时退化为更新已有行，不把报工一起打回
+     */
+    @Test
+    @DisplayName("扫码报工：并发首建快照冲突退化为更新")
+    void reportShouldFallbackToWipUpdateWhenSnapshotInsertConflicts() {
+        MesWorkOrderTask task = task("IN_PROGRESS");
+        when(taskMapper.selectById(TASK_ID)).thenReturn(task);
+        when(taskMapper.accumulateReport(any(), any(), any(), any(), any())).thenReturn(1);
+        MesWipSnapshot existing = new MesWipSnapshot();
+        existing.setId(99L);
+        when(wipMapper.selectOne(any())).thenReturn(null, existing);
+        when(wipMapper.insert(any(MesWipSnapshot.class))).thenThrow(new DuplicateKeyException("uk_mes_ex_wip_task"));
+
+        executionService.report(reportRequest("10", "10", "0"));
+
+        ArgumentCaptor<MesWipSnapshot> captor = ArgumentCaptor.forClass(MesWipSnapshot.class);
+        verify(wipMapper).updateById(captor.capture());
+        assertEquals(Long.valueOf(99L), captor.getValue().getId());
     }
 
     /**

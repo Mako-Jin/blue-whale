@@ -48,6 +48,7 @@ import com.bluewhale.mes.masterdata.mapper.MesStationMapper;
 import com.bluewhale.mes.trace.dto.MesLineSideOperationRequest;
 import com.bluewhale.mes.trace.service.MesLineSideService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -62,6 +63,9 @@ import java.util.Set;
  *
  * <p>数量口径：报工 = 合格 + 不良；累计报工不得超过已派工；在制品 = 已派工 − 已完工 − 已报废。
  * 任务状态迁移：PLANNED → DISPATCHED（派工）→ IN_PROGRESS ⇄ PAUSED → COMPLETED / SCRAPPED。</p>
+ *
+ * <p>并发口径：报工数量走库内原子累加（{@code MesWorkOrderTaskMapper#accumulateReport}），
+ * 不依赖「读-改-写 + 乐观锁」；开工/暂停/恢复/完工/报废仍是状态迁移，保留乐观锁冲突提示。</p>
  *
  * @author BlueWhale
  */
@@ -237,16 +241,57 @@ public class MesExecutionServiceImpl implements MesExecutionService {
                           "累计报工数量超过已派工数量");
         }
         validateDefects(request);
+        accumulateReport(task, request);
         MesProductionReport report = buildReport(task, request);
         reportMapper.insert(report);
         insertDefects(report.getId(), request.getDefects());
-        task.setReportedQuantity(reported);
-        task.setQualifiedQuantity(zeroIfNull(task.getQualifiedQuantity()).add(request.getQualifiedQuantity()));
-        task.setDefectQuantity(zeroIfNull(task.getDefectQuantity()).add(request.getDefectQuantity()));
-        updateTask(task);
-        updateWip(task);
-        progressService.refreshWorkOrder(task.getWorkOrderId());
+        MesWorkOrderTask latest = taskMapper.selectById(task.getId());
+        MesWorkOrderTask current = latest == null ? task : latest;
+        updateWip(current);
+        progressService.refreshWorkOrder(current.getWorkOrderId());
         return toReportVo(report);
+    }
+
+    /**
+     * 原子累加任务报工数量
+     *
+     * <p>数量在库内自增，并发报工不再互相覆盖、也不会因为版本号过期而整单失败；
+     * 影响 0 行时回读任务区分失败原因，保证用户看到的仍是可解释的业务提示，
+     * 而不是并发下的通用报错。</p>
+     *
+     * @param task    任务快照（仅用于取 ID 与兜底字段）
+     * @param request 报工请求
+     */
+    private void accumulateReport(MesWorkOrderTask task, MesReportRequest request) {
+        int updated = taskMapper.accumulateReport(task.getId(), request.getReportQuantity(),
+                request.getQualifiedQuantity(), request.getDefectQuantity(), LocalDateTime.now());
+        if (updated == 0) {
+            throw reportRejected(task.getId(), request);
+        }
+    }
+
+    /**
+     * 回读任务并构造报工拒绝原因
+     *
+     * @param taskId  任务 ID
+     * @param request 报工请求
+     * @return 拒绝原因异常
+     */
+    private BizException reportRejected(Long taskId, MesReportRequest request) {
+        MesWorkOrderTask latest = taskMapper.selectById(taskId);
+        if (latest == null) {
+            return new BizException(ErrorCode.NOT_FOUND, "biz.mes.execution.task-found", "任务不存在：{0}", taskId);
+        }
+        if (!Set.of(TASK_IN_PROGRESS, TASK_PAUSED).contains(latest.getStatus())) {
+            return new BizException(ErrorCode.PARAM_ERROR, "biz.mes.execution.task-status-allowed",
+                    "任务当前状态【{0}】不允许{1}", latest.getStatus(), "报工");
+        }
+        if (zeroIfNull(latest.getReportedQuantity()).add(request.getReportQuantity())
+                .compareTo(zeroIfNull(latest.getDispatchedQuantity())) > 0) {
+            return new BizException(ErrorCode.PARAM_ERROR, "biz.mes.execution.cumulative-reported-quantity-exceed-dispatched-quantity",
+                    "累计报工数量超过已派工数量");
+        }
+        return new BizException(ErrorCode.PARAM_ERROR, "biz.mes.execution.task-was-modified-refresh-retry", "任务已被其他用户修改，请刷新后重试");
     }
 
     @Override
@@ -501,9 +546,7 @@ public class MesExecutionServiceImpl implements MesExecutionService {
      * @param task 任务
      */
     private void updateWip(MesWorkOrderTask task) {
-        LambdaQueryWrapper<MesWipSnapshot> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(MesWipSnapshot::getTaskId, task.getId()).last("LIMIT 1");
-        MesWipSnapshot snapshot = wipMapper.selectOne(wrapper);
+        MesWipSnapshot snapshot = wipByTask(task.getId());
         if (snapshot == null) {
             snapshot = new MesWipSnapshot();
             snapshot.setWorkOrderId(task.getWorkOrderId());
@@ -524,8 +567,42 @@ public class MesExecutionServiceImpl implements MesExecutionService {
         snapshot.setWipQuantity(wip);
         snapshot.setSnapshotTime(LocalDateTime.now());
         if (snapshot.getId() == null) {
-            wipMapper.insert(snapshot);
+            insertWip(snapshot);
         } else {
+            wipMapper.updateById(snapshot);
+        }
+    }
+
+    /**
+     * 查询任务的在制品快照
+     *
+     * @param taskId 任务 ID
+     * @return 快照，不存在时返回 {@code null}
+     */
+    private MesWipSnapshot wipByTask(Long taskId) {
+        LambdaQueryWrapper<MesWipSnapshot> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(MesWipSnapshot::getTaskId, taskId).last("LIMIT 1");
+        return wipMapper.selectOne(wrapper);
+    }
+
+    /**
+     * 新建在制品快照，唯一键冲突时退化为更新已有行
+     *
+     * <p>同一任务并发首报时多个事务都会判定「快照不存在」并尝试插入，
+     * {@code uk_mes_ex_wip_task} 会让后到者整体失败，把本已成功的报工一起回滚；
+     * 这里改为按已有行更新，快照只是派生数据，不该成为报工的单点。</p>
+     *
+     * @param snapshot 待插入快照
+     */
+    private void insertWip(MesWipSnapshot snapshot) {
+        try {
+            wipMapper.insert(snapshot);
+        } catch (DuplicateKeyException exception) {
+            MesWipSnapshot existing = wipByTask(snapshot.getTaskId());
+            if (existing == null) {
+                throw exception;
+            }
+            snapshot.setId(existing.getId());
             wipMapper.updateById(snapshot);
         }
     }
