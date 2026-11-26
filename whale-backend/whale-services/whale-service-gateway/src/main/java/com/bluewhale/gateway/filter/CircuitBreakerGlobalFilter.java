@@ -36,7 +36,8 @@ import java.util.concurrent.TimeoutException;
  *
  * <p>对 {@code whale.gateway.circuit-breaker.apply-to-routes} 列出的路由，基于 resilience4j
  * {@link CircuitBreaker} 手动状态机（{@code tryAcquirePermission} + {@code onSuccess}/{@code onError}）
- * 实施熔断：单次下游调用超过 {@code timeoutMillis} 或抛出异常均计为一次失败；计数滑动窗口（COUNT_BASED，
+ * 实施熔断：单次下游调用超过该路由生效的超时（{@code route-timeout-millis} 覆盖优先，否则 {@code timeoutMillis}）
+ * 或抛出异常均计为一次失败；计数滑动窗口（COUNT_BASED，
  * {@code minimumNumberOfCalls} = 窗口大小）的失败率达到 {@code failureRateThreshold} 即打开熔断；
  * 打开后经 {@code waitDurationInOpenStateMillis} 等待期放行一次半开探测，探测成功恢复闭合、
  * 失败重新打开（由 resilience4j 状态机负责迁移，不再自研）。</p>
@@ -152,7 +153,7 @@ public class CircuitBreakerGlobalFilter implements GlobalFilter, Ordered {
         }
         long startNanos = System.nanoTime();
         return chain.filter(exchange)
-                .timeout(Duration.ofMillis(Math.max(1, properties.getTimeoutMillis())))
+                .timeout(Duration.ofMillis(properties.resolveTimeoutMillis(routeId)))
                 .doOnSuccess(unused -> {
                     breaker.onSuccess(System.nanoTime() - startNanos, TimeUnit.NANOSECONDS);
                     countCall(routeId, true);

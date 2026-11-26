@@ -23,6 +23,8 @@ import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
 
 import java.net.ConnectException;
+import java.time.Duration;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -43,6 +45,7 @@ import static org.mockito.Mockito.when;
 class CircuitBreakerGlobalFilterTest {
 
     private static final String PROTECTED_ROUTE = "whale-service-auth";
+    private static final String AUDIT_ROUTE = "whale-ops-audit";
     private static final String OTHER_ROUTE = "whale-pay";
     private static final String PATH = "http://localhost/auth/login";
     private static final String METER_CALLS = "gateway.circuit.calls";
@@ -189,6 +192,47 @@ class CircuitBreakerGlobalFilterTest {
         filter.filter(exchange, chain).block();
 
         verify(chain).filter(any());
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+    }
+
+    @Test
+    @DisplayName("filter：路由级超时覆盖优先——慢于全局阈值但快于路由阈值时放行")
+    void shouldUseRouteTimeoutOverrideWhenSlowerThanGlobal() {
+        properties.setTimeoutMillis(40);
+        properties.setRouteTimeoutMillis(Map.of(AUDIT_ROUTE, 1000));
+        MockServerWebExchange exchange = buildExchange(AUDIT_ROUTE);
+        when(chain.filter(any())).thenReturn(Mono.delay(Duration.ofMillis(150)).then());
+
+        filter.filter(exchange, chain).block();
+
+        assertNull(exchange.getResponse().getStatusCode(), "命中路由级超时 1000ms，150ms 不应被判为失败");
+        assertEquals(1.0d, callCount(AUDIT_ROUTE, RESULT_SUCCESS));
+    }
+
+    @Test
+    @DisplayName("filter：路由级超时同样可收紧——超过路由自定义阈值仍降级为 503")
+    void shouldReturnServiceUnavailableWhenExceedRouteTimeout() {
+        properties.setTimeoutMillis(5000);
+        properties.setRouteTimeoutMillis(Map.of(AUDIT_ROUTE, 40));
+        MockServerWebExchange exchange = buildExchange(AUDIT_ROUTE);
+        when(chain.filter(any())).thenReturn(Mono.never());
+
+        filter.filter(exchange, chain).block();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+        assertEquals(1.0d, callCount(AUDIT_ROUTE, RESULT_FAILURE));
+    }
+
+    @Test
+    @DisplayName("filter：未配置覆盖的路由仍按全局 timeout-millis 判定")
+    void shouldFallbackToGlobalTimeoutWhenRouteNotOverridden() {
+        properties.setTimeoutMillis(40);
+        properties.setRouteTimeoutMillis(Map.of(AUDIT_ROUTE, 5000));
+        MockServerWebExchange exchange = buildExchange(PROTECTED_ROUTE);
+        when(chain.filter(any())).thenReturn(Mono.never());
+
+        filter.filter(exchange, chain).block();
+
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
     }
 

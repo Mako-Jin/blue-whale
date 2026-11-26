@@ -167,9 +167,9 @@
   - 压测结果已回填 [m1-perf-baseline.md](../ops/m1-perf-baseline.md)：权限判定 P95 108.6ms；
     分页 P95 80.6/93.3/79.3ms；并发报工 P95 125.4/401.4/739.9ms（并发档失败均为乐观锁冲突 400）。
 - **待做项**：
-  - 网关 3000ms 熔断阈值对审计冷查询（约 4.1s）偏紧，评估预热或单独放宽；
   - CI 在完整环境 Runner 上触发 `chain-smoke.yml`。
 - **已修正问题项**：
+  - ~~网关 3000ms 熔断阈值对审计冷查询（约 4.1s）偏紧~~ → 2026-11-26 已改为按路由覆盖超时，见文末「网关熔断超时按路由覆盖」；
   - ~~并发报工的冲突重试策略（同任务并发 20 档成功率约 26%）~~ → 2026-11-26 已从根上消除冲突，见下条；
   - 脚本重复 UTF-8 BOM 导致 PS 5.1 解析失败；
   - 登录路径修正为 `/auth/v1/login`（旧 `/auth/login` 返回 401）；
@@ -192,3 +192,18 @@
   - 并发 A/B（20 并发 × 20 次、每次 1 件、已派工 400）：旧「读-改-写 + 乐观锁」成功 22/400（5.5%），新原子累加 400/400（100%）。SQL 层探针，**不替代 HTTP 全链路压测**。
 - **待做项**：在完整环境用 `scripts/perf/report-concurrent.ps1` 复测并发档并回填 [m1-perf-baseline.md](../ops/m1-perf-baseline.md)（旧数据 48%/26% 是修复前口径，保留作对照）。
 - **已修正问题项**：同上条（并发报工成功率）。
+
+### 2026-11-26 网关熔断超时按路由覆盖（审计冷查询）
+
+- **需求项**：审计查询在冷态（约 4.1s）不再被 3000ms 全局熔断超时判成失败，进而误熔断整条审计路由。
+- **取舍**：不采用「启动预热」。预热要往审计库打合成查询，命中率取决于数据量与缓冲池，无法证明「已经热了」，还把冷启动复杂度转移到启动流程；改为**按路由覆盖超时**，显式、可审、有界。
+- **实现**：
+  - `CircuitBreakerProperties#routeTimeoutMillis`（`whale.gateway.circuit-breaker.route-timeout-millis`，键为路由 id）+ `resolveTimeoutMillis(routeId)`：路由级优先，未配置回落全局；覆盖值为 `null`/非正数视为误配回落全局（否则一次 `0` 的笔误会让该路由所有调用立即超时，被熔断放大成整路由不可用）；返回值恒 ≥ 1ms。
+  - `CircuitBreakerGlobalFilter` 的超时从 `getTimeoutMillis()` 改为 `resolveTimeoutMillis(routeId)`。
+  - `application.yml`：`whale-ops-audit: 8000`（实测冷态 4.1s 的 2 倍余量，可用 `WHALE_GATEWAY_CIRCUIT_BREAKER_AUDIT_TIMEOUT_MILLIS` 覆盖）；其余路由仍 3000ms。
+- **验证**：
+  - 单测 19 项（新增 3 项：路由级放宽后 150ms 调用在全局 40ms 下放行、路由级收紧后 503、未覆盖路由仍用全局值；配置侧新增覆盖值非法回落用例），whale-service-gateway 全模块 221 项通过 + checkstyle 0。
+  - 真实 `application.yml` 绑定校验（临时测试跑完即删）：`timeoutMillis=3000`、`routeTimeoutMillis={whale-ops-audit=8000}`、`resolve(whale-ops-audit)=8000`、`resolve(whale-service-auth)=3000`。
+  - 负向验证两次：①过滤器退回全局超时 → `shouldUseRouteTimeoutOverrideWhenSlowerThanGlobal` 报红（expected null, got 503）；②去掉非正数保护 → `shouldFallbackWhenRouteTimeoutIsInvalid` 报红；均 cp 备份回拷还原后复跑全绿。
+- **待做项**：完整环境下用 `bw-gateway-circuit-breaker-smoke.ps1` 复跑一次，确认审计路由在服务不可用时仍能按连接失败快速 503（与超时阈值无关）。
+- **已修正问题项**：同上（M1 遗留①）。

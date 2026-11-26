@@ -212,7 +212,8 @@ whale:
           limit: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_UPLOAD:20}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_UPLOAD_WINDOW_SECONDS:60}
     # T4 熔断降级（轻量实现，由 CircuitBreakerGlobalFilter 执行）：
-    # timeout-millis 为单次下游调用超时；failure-rate-threshold 为触发阈值（百分比）；
+    # timeout-millis 为单次下游调用超时；route-timeout-millis 按路由覆盖该超时（未配置用全局值）；
+    # failure-rate-threshold 为触发阈值（百分比）；
     # sliding-window-size 为失败率统计窗口；wait-duration-in-open-state-millis 为打开后等待时长；
     # apply-to-routes 为启用熔断的路由 id，命中后超时/失败按失败率熔断并降级返回 503。
     # alert-base-url 为熔断打开/恢复时的告警上报地址（whale-ops-alert 内网接口）；留空表示不上报。
@@ -223,6 +224,11 @@ whale:
       # 三处统一从配置项读取，避免只配 Nacos 未设环境变量导致告警上报 401 静默丢失
       internal-token: ${WHALE_INTERNAL_TOKEN:}
       timeout-millis: ${WHALE_GATEWAY_CIRCUIT_BREAKER_TIMEOUT_MILLIS:3000}
+      # 按路由覆盖超时：审计库 audit_log 分页带 COUNT(*) 且首查命中冷缓冲池，
+      # 2026-11-19 M1 压测实测冷态约 4.1s，用 3s 会判成失败并可能误熔断整条审计路由。
+      # 8s = 实测冷态 2 倍余量；仍是有界阈值，不会把真正的挂死请求无限放大。
+      route-timeout-millis:
+        whale-ops-audit: ${WHALE_GATEWAY_CIRCUIT_BREAKER_AUDIT_TIMEOUT_MILLIS:8000}
       failure-rate-threshold: ${WHALE_GATEWAY_CIRCUIT_BREAKER_FAILURE_RATE:50}
       sliding-window-size: ${WHALE_GATEWAY_CIRCUIT_BREAKER_WINDOW_SIZE:20}
       wait-duration-in-open-state-millis: ${WHALE_GATEWAY_CIRCUIT_BREAKER_WAIT_MILLIS:10000}
