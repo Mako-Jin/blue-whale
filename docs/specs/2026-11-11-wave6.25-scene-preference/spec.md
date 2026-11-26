@@ -137,7 +137,7 @@ auth 侧新增（`UserConfigInternalController` 加一个方法）：
 ## 8. 决策点（待确认）
 
 ### D1　配置键命名
-- **A（推荐）`scene.view`** —— 与 `notify.twin-alert` 同族命名习惯，域名在前，前缀过滤 `prefix=scene` 可批量取。
+- **A（推荐）`scene.view`** —— 与 `notify.twin.alert` 同族命名习惯，域名在前，前缀过滤 `prefix=scene` 可批量取。
 - B　`scene.preference` —— 语义更宽，但后续若加 `scene.thumbnail` 之类会显得前缀不一致。
 
 ### D2　写通道
@@ -168,7 +168,7 @@ auth 侧新增（`UserConfigInternalController` 加一个方法）：
 
 | 决策 | 采纳 | 说明 |
 |---|---|---|
-| D1 配置键 | **`scene.view`** | 与 `notify.twin-alert` 同族；`prefix=scene` 可批量取 |
+| D1 配置键 | **`scene.view`** | 与 `notify.twin.alert` 同族；`prefix=scene` 可批量取 |
 | D2 写通道 | **scene 转调 auth 内网写** | 业务校验留在 scene，前端零改动 |
 | D3 存量表 | **保留 V3 迁移，代码不再引用** | 表仍在（Flyway 建出空表），`sc_user_preference` 实测 0 行 |
 | D4 读失败 | **fail-open 返回默认 2D + WARN** | 与 message 通知偏好口径一致 |

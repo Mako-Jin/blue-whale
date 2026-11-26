@@ -38,8 +38,15 @@ public class TwinMessageClient {
     /** 内网偏好解析路径（Wave 6.17c） */
     private static final String PREFERENCE_RESOLVE_PATH = "/message/v1/internal/preferences/resolve";
 
-    /** 业务类型（whale-message 侧归类用，最长 32） */
-    private static final String BIZ_TYPE = "twin-alert";
+    /**
+     * 业务类型（whale-message 侧归类用，最长 32）。
+     *
+     * <p>必须是 {@code twin.alert}（点号）：用户通知偏好中心按 {@code notify.<bizType>}
+     * 存偏好键（如 {@code notify.twin.alert}），message 的 resolve 也按调用方传来的
+     * bizType 拼前缀读取。写成短横线会让用户配的静默/渠道/阈值全部读不到而静默失效。
+     * 与幂等键前缀 {@code twin-alert-} 是两回事，不要一起改。</p>
+     */
+    private static final String BIZ_TYPE = "twin.alert";
 
     /** 站内信通道 */
     private static final String CHANNEL_INAPP = "INAPP";

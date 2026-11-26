@@ -52,7 +52,7 @@ class TwinMessageClientTest {
         server.expect(requestTo(BASE_URL + "/message/v1/internal/send"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("X-Tenant-Id", "1"))
-                .andExpect(content().json("{\"bizType\":\"twin-alert\","
+                .andExpect(content().json("{\"bizType\":\"twin.alert\","
                         + "\"idempotencyKey\":\"twin-alert-9001\",\"channels\":[\"INAPP\"]}", false))
                 .andRespond(withSuccess("{\"code\":0,\"data\":{\"messageId\":321,\"status\":\"SENT\"}}",
                         MediaType.APPLICATION_JSON));
@@ -105,6 +105,9 @@ class TwinMessageClientTest {
         // 平台把 Long 序列化成字符串：userId 是 "601"/"602"，只判 Number 会全部丢空
         server.expect(requestTo(BASE_URL + "/message/v1/internal/preferences/resolve"))
                 .andExpect(method(HttpMethod.POST))
+                // 偏好键是 notify.<bizType>：必须是点号的 twin.alert，
+                // 否则前端偏好中心写的 notify.twin.alert 永远读不到（静默 fail-open）
+                .andExpect(content().json("{\"bizType\":\"twin.alert\"}", false))
                 .andRespond(withSuccess("{\"code\":0,\"data\":["
                         + "{\"userId\":\"601\",\"channels\":[\"INAPP\"],\"quiet\":false},"
                         + "{\"userId\":\"602\",\"channels\":[\"EMAIL\"],\"quiet\":false},"
