@@ -7,9 +7,9 @@ import {
   Button,
   Card,
   Col,
+  DatePicker,
   Descriptions,
   Form,
-  Input,
   Row,
   Select,
   Space,
@@ -20,6 +20,7 @@ import {
   message,
 } from 'antd';
 import type { TableProps } from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
 import { hasPermission } from '../../utils/permission';
 import {
   createExport,
@@ -242,13 +243,15 @@ function FunnelPanel() {
       <Form
         layout="inline"
         style={{ marginBottom: 16 }}
-        onFinish={(values) => void load(values.startDate || undefined, values.endDate || undefined)}
+        onFinish={(values: { startDate?: Dayjs; endDate?: Dayjs }) =>
+          void load(values.startDate?.format('YYYY-MM-DD'), values.endDate?.format('YYYY-MM-DD'))
+        }
       >
         <Form.Item name="startDate">
-          <Input placeholder={t('an.startDatePlaceholder')} style={{ width: 180 }} />
+          <DatePicker placeholder={t('an.startDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="endDate">
-          <Input placeholder={t('an.endDatePlaceholder')} style={{ width: 180 }} />
+          <DatePicker placeholder={t('an.endDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
@@ -304,10 +307,10 @@ function CustomerPanel() {
       title={t('an.customerTitle')}
       extra={
         <Space>
-          <Input
+          <DatePicker
             placeholder={t('an.statDatePlaceholder')}
-            value={statDate}
-            onChange={(event) => setStatDate(event.target.value)}
+            value={statDate ? dayjs(statDate) : null}
+            onChange={(date) => setStatDate(date?.format('YYYY-MM-DD') ?? '')}
             style={{ width: 180 }}
           />
           <Button onClick={() => void load(statDate)}>{t('common.search')}</Button>
@@ -389,13 +392,15 @@ function RankingPanel() {
       <Form
         layout="inline"
         style={{ marginBottom: 16 }}
-        onFinish={(values) => void load(values.startDate || undefined, values.endDate || undefined)}
+        onFinish={(values: { startDate?: Dayjs; endDate?: Dayjs }) =>
+          void load(values.startDate?.format('YYYY-MM-DD'), values.endDate?.format('YYYY-MM-DD'))
+        }
       >
         <Form.Item name="startDate">
-          <Input placeholder={t('an.startDatePlaceholder')} style={{ width: 180 }} />
+          <DatePicker placeholder={t('an.startDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="endDate">
-          <Input placeholder={t('an.endDatePlaceholder')} style={{ width: 180 }} />
+          <DatePicker placeholder={t('an.endDatePlaceholder')} style={{ width: 180 }} />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">
@@ -431,10 +436,10 @@ function CollectionPanel() {
       title={t('an.collectionTitle')}
       extra={
         <Space>
-          <Input
+          <DatePicker
             placeholder={t('an.statDatePlaceholder')}
-            value={statDate}
-            onChange={(event) => setStatDate(event.target.value)}
+            value={statDate ? dayjs(statDate) : null}
+            onChange={(date) => setStatDate(date?.format('YYYY-MM-DD') ?? '')}
             style={{ width: 180 }}
           />
           <Button onClick={() => void load(statDate)}>{t('common.search')}</Button>
@@ -537,10 +542,10 @@ function SnapshotPanel() {
       title={t('an.snapshotTitle')}
       extra={
         <Space>
-          <Input
+          <DatePicker
             placeholder={t('an.snapshotDatePlaceholder')}
-            value={statDate}
-            onChange={(event) => setStatDate(event.target.value)}
+            value={statDate ? dayjs(statDate) : null}
+            onChange={(date) => setStatDate(date?.format('YYYY-MM-DD') ?? '')}
             style={{ width: 200 }}
           />
           {hasPermission('sys:crm:analytics:dashboard') && (

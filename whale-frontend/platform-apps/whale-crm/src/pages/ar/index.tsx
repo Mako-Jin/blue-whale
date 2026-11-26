@@ -1,7 +1,8 @@
 // 客户应收对账：按客户查看 ERP 应收快照与账龄分桶，支持手动同步当日快照
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Form, Input, InputNumber, Space, Table, Typography, message } from 'antd';
+import { Button, Card, DatePicker, Form, Input, InputNumber, Space, Table, Typography, message } from 'antd';
 import type { TableProps } from 'antd';
+import type { Dayjs } from 'dayjs';
 import {
   pageArSnapshots,
   syncArSnapshots,
@@ -220,8 +221,11 @@ export default function ArPage() {
         <Form.Item name="customerId">
           <InputNumber min={1} precision={0} placeholder={t('ar.customerIdPlaceholder')} style={{ width: 130 }} />
         </Form.Item>
-        <Form.Item name="snapshotDate">
-          <Input placeholder={t('ar.snapshotDatePlaceholder')} allowClear style={{ width: 180 }} />
+        <Form.Item
+          name="snapshotDate"
+          normalize={(value: Dayjs | null) => value?.format('YYYY-MM-DD') ?? undefined}
+        >
+          <DatePicker placeholder={t('ar.snapshotDatePlaceholder')} allowClear style={{ width: 180 }} />
         </Form.Item>
         <Form.Item>
           <Space>
