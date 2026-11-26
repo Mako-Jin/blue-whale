@@ -27,6 +27,9 @@ public class TwinNotifyDeptVO {
     /** 部门名称 */
     private String name;
 
-    /** 子部门（无子节点时为 null） */
+    /** 子部门（无子节点时为 null；懒加载端点返回时恒为 null，仅 {@code hasChildren} 指示可展开） */
     private List<TwinNotifyDeptVO> children;
+
+    /** 是否有子部门（懒加载端点据此显示展开箭头；与 children 是否已加载独立） */
+    private Boolean hasChildren;
 }

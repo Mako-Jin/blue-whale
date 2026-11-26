@@ -80,20 +80,48 @@ const RECIPIENT_PAGE_SIZE = 20;
 interface DeptTreeNode {
   title: string;
   value: string;
+  /** 懒加载：true = 叶子不显示展开箭头；false = 展开时触发 loadData */
+  isLeaf?: boolean;
   children?: DeptTreeNode[];
 }
 
 /**
- * 部门树 → TreeSelect 数据（后端 children 为 null 表示叶子）。
+ * 部门树 → TreeSelect 数据。
  *
- * @param nodes 后端部门树
+ * <p>全量模式（旧 departments）：children 有值就递归展开；懒加载模式
+ * （departmentChildren）：后端只给一层 + hasChildren 标记，用 isLeaf 控制展开箭头，
+ * 子节点等 antd 触发 loadData 时再挂上去。</p>
+ *
+ * @param nodes 后端部门节点（一层）
  * @returns TreeSelect 可消费的节点
  */
 function toDeptTreeData(nodes: TwinNotifyDeptVO[]): DeptTreeNode[] {
   return nodes.map((node) => {
     const children =
       node.children && node.children.length > 0 ? toDeptTreeData(node.children) : undefined;
-    return { title: node.name, value: node.id, children };
+    return {
+      title: node.name,
+      value: node.id,
+      children,
+      isLeaf: node.hasChildren === undefined ? undefined : !node.hasChildren,
+    };
+  });
+}
+
+/** 把懒加载到的子节点挂到树上对应父节点（不可变更新，触发 TreeSelect 重渲染）。 */
+function attachDeptChildren(
+  nodes: TwinNotifyDeptVO[],
+  parentId: string,
+  children: TwinNotifyDeptVO[],
+): TwinNotifyDeptVO[] {
+  return nodes.map((node) => {
+    if (node.id === parentId) {
+      return { ...node, children };
+    }
+    if (node.children?.length) {
+      return { ...node, children: attachDeptChildren(node.children, parentId, children) };
+    }
+    return node;
   });
 }
 
@@ -359,16 +387,28 @@ export default function ScenePage({ onOpenViewer }: Props) {
     void loadRecipients(keyword, recipientIds, deptId, recipientPage + 1);
   };
 
-  /** 拉取部门树（按部门筛人用；拉不到就让「部门」保持为空，不影响按关键字搜） */
+  /** 拉取部门树根节点（懒加载：展开时再逐层拉子节点；拉不到就保持为空，不影响按关键字搜） */
   const loadDepartments = useCallback(async () => {
     setDeptLoading(true);
     try {
-      setDeptTree(await notifyApi.departments());
+      setDeptTree(await notifyApi.departmentChildren());
     } catch {
       // 静默：部门树只是筛选辅助
     } finally {
       setDeptLoading(false);
     }
+  }, []);
+
+  /**
+   * TreeSelect 展开节点时按需拉直接子节点（antd loadData 契约）。
+   *
+   * @param node 被展开的节点（value = 部门ID）
+   */
+  const loadDeptChildren = useCallback(async (node: { value?: unknown }) => {
+    if (node.value == null || node.value === '') return;
+    const parentId = String(node.value);
+    const children = await notifyApi.departmentChildren(parentId);
+    setDeptTree((prev) => attachDeptChildren(prev, parentId, children));
   }, []);
 
   /**
@@ -1206,6 +1246,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
                 value={recipientDeptId}
                 onChange={changeRecipientDept}
                 treeData={toDeptTreeData(deptTree)}
+                loadData={loadDeptChildren}
                 loading={deptLoading}
                 allowClear
                 showSearch

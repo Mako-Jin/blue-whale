@@ -66,6 +66,24 @@ public class TwinNotifyRecipientController {
     }
 
     /**
+     * 部门树懒加载：按父部门取直接子节点（parentId 空 = 根节点）。
+     *
+     * <p>每个节点只带 {@code id/name/hasChildren}、不带 children 子树，前端据
+     * {@code hasChildren} 决定是否显示展开箭头、展开时再拉下一层。</p>
+     *
+     * @param parentId    父部门ID（可空表示根节点）
+     * @param httpRequest 当前请求（取租户ID透传给 auth）
+     * @return 直接子节点列表；auth 不可用时为空列表
+     */
+    @GetMapping("/departments/children")
+    @RequirePermission("sys:twin:scene")
+    public Result<List<TwinNotifyDeptVO>> departmentChildren(
+            @RequestParam(value = "parentId", required = false) Long parentId,
+            HttpServletRequest httpRequest) {
+        return Result.ok(directoryClient.departmentChildren(tenantId(httpRequest), parentId));
+    }
+
+    /**
      * 从请求头取租户ID（网关可信注入；直连时由调用方自行带头）。
      *
      * @param httpRequest 当前请求

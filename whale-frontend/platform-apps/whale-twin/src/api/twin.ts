@@ -341,6 +341,8 @@ export interface TwinNotifyDeptVO {
   id: string;
   name: string;
   children?: TwinNotifyDeptVO[] | null;
+  /** 是否有子部门（懒加载端点返回；children 恒为 null，据此显示展开箭头） */
+  hasChildren?: boolean;
 }
 
 /** 投递记录（对齐后端 TwinAlertDispatchVO） */
@@ -376,8 +378,11 @@ export const notifyApi = {
       current: params?.current ?? 1,
       size: params?.size ?? 20,
     }),
-  /** 部门树（按部门筛人；auth 不可用时返回空数组） */
+  /** 部门树全量（兼容旧调用；auth 不可用时返回空数组） */
   departments: () => http.get<TwinNotifyDeptVO[]>('/twin/v1/alert-notify/departments'),
+  /** 部门树懒加载：按父部门取直接子节点（parentId 空 = 根节点） */
+  departmentChildren: (parentId?: string) =>
+    http.get<TwinNotifyDeptVO[]>('/twin/v1/alert-notify/departments/children', { parentId }),
 };
 
 /**

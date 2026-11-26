@@ -165,6 +165,49 @@ class TwinUserDirectoryClientTest {
     }
 
     @Test
+    void lazyLoadsOnlyDirectChildrenWithFlag() {
+        server.expect(requestTo(TREE_URL))
+                .andRespond(withSuccess("{\"code\":0,\"data\":["
+                        + "{\"id\":10,\"deptName\":\"生产部\",\"children\":["
+                        + "  {\"id\":11,\"deptName\":\"设备科\",\"children\":["
+                        + "    {\"id\":111,\"deptName\":\"一车间\"}]},"
+                        + "  {\"id\":12,\"deptName\":\"安全科\"}]},"
+                        + "{\"id\":20,\"deptName\":\"信息部\"}]}", MediaType.APPLICATION_JSON));
+
+        List<TwinNotifyDeptVO> children = client.departmentChildren(TENANT_ID, 10L);
+
+        // 只给直接子节点，children 子树不随响应下发（前端展开时再逐层拉）
+        assertEquals(2, children.size());
+        assertEquals("11", children.get(0).getId());
+        assertNull(children.get(0).getChildren());
+        assertEquals(Boolean.TRUE, children.get(0).getHasChildren()); // 设备科下有一车间
+        assertEquals(Boolean.FALSE, children.get(1).getHasChildren()); // 安全科是叶子
+    }
+
+    @Test
+    void lazyLoadsRootWhenParentMissing() {
+        server.expect(requestTo(TREE_URL))
+                .andRespond(withSuccess("{\"code\":0,\"data\":["
+                        + "{\"id\":10,\"deptName\":\"生产部\",\"children\":[{\"id\":11}]},"
+                        + "{\"id\":20,\"deptName\":\"信息部\"}]}", MediaType.APPLICATION_JSON));
+
+        List<TwinNotifyDeptVO> roots = client.departmentChildren(TENANT_ID, null);
+        assertEquals(2, roots.size());
+        assertEquals(Boolean.TRUE, roots.get(0).getHasChildren());
+        assertEquals(Boolean.FALSE, roots.get(1).getHasChildren());
+    }
+
+    @Test
+    void returnsEmptyWhenParentNotFound() {
+        server.expect(requestTo(TREE_URL))
+                .andRespond(withSuccess("{\"code\":0,\"data\":[{\"id\":20}]}",
+                        MediaType.APPLICATION_JSON));
+
+        // 请求不存在的父节点返回空列表（不抛异常）
+        assertTrue(client.departmentChildren(TENANT_ID, 999L).isEmpty());
+    }
+
+    @Test
     void dropsDepartmentNodeWithoutId() {
         server.expect(requestTo(TREE_URL))
                 .andRespond(withSuccess("{\"code\":0,\"data\":["

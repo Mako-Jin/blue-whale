@@ -115,10 +115,61 @@ public class TwinUserDirectoryClient {
      * @return 部门树；不可用或无部门时返回空列表
      */
     public List<TwinNotifyDeptVO> departments(Long tenantId) {
+        return parseDepartments(fetchDepartments(tenantId));
+    }
+
+    /**
+     * 按父部门懒加载直接子节点（部门树按需展开）。
+     *
+     * <p>auth 只有全量树接口（被 OA 等多方共用，不改契约），这里拉一次全量树后在内存里
+     * 定位父节点、只返回其直接子节点（children 置 null，用 {@code hasChildren} 标记可继续
+     * 展开）。代价是每次展开多一次 auth 内网往返，换来前端首屏不再吃整棵树、TreeSelect
+     * 不必一次渲染全部节点。父ID为空表示取根节点（与 {@link #departments(Long)} 同列表）。</p>
+     *
+     * @param tenantId 租户ID（可空，空则不带头——此时 auth 会拒绝）
+     * @param parentId 父部门ID（空表示根节点）
+     * @return 直接子节点列表（无子节点或父不存在时为空列表）
+     */
+    public List<TwinNotifyDeptVO> departmentChildren(Long tenantId, Long parentId) {
+        List<TwinNotifyDeptVO> roots = parseDepartments(fetchDepartments(tenantId));
+        if (parentId == null) {
+            return shallowCopy(roots);
+        }
+        List<TwinNotifyDeptVO> found = findChildren(roots, parentId);
+        return shallowCopy(found);
+    }
+
+    /** 拉取 auth 全量树响应信封（抽出以便全量/懒加载两路共用）。 */
+    private Map<String, Object> fetchDepartments(Long tenantId) {
         UriComponentsBuilder uriBuilder = UriComponentsBuilder
                 .fromUriString(properties.getAlertNotify().getAuthBaseUrl() + DEPT_TREE_PATH);
-        Map<String, Object> response = get(tenantId, uriBuilder, "部门树查询");
-        return parseDepartments(response);
+        return get(tenantId, uriBuilder, "部门树查询");
+    }
+
+    /** 在全量树里定位父节点，返回其直接子节点（未找到返回空列表）。 */
+    private List<TwinNotifyDeptVO> findChildren(List<TwinNotifyDeptVO> nodes, Long parentId) {
+        for (TwinNotifyDeptVO node : nodes) {
+            if (parentId.equals(asLong(node.getId()))) {
+                return node.getChildren() == null ? List.of() : node.getChildren();
+            }
+            List<TwinNotifyDeptVO> nested = findChildren(
+                    node.getChildren() == null ? List.of() : node.getChildren(), parentId);
+            if (!nested.isEmpty()) {
+                return nested;
+            }
+        }
+        return List.of();
+    }
+
+    /** 去掉子节点的 children 树，仅保留 hasChildren 标记（懒加载每次只给一层）。 */
+    private List<TwinNotifyDeptVO> shallowCopy(List<TwinNotifyDeptVO> nodes) {
+        return nodes.stream()
+                .map((node) -> TwinNotifyDeptVO.builder()
+                        .id(node.getId())
+                        .name(node.getName())
+                        .hasChildren(node.getChildren() != null && !node.getChildren().isEmpty())
+                        .build())
+                .toList();
     }
 
     /**
