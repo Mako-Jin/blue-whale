@@ -8,6 +8,7 @@ import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.pay.channel.PayChannelGateway;
+import com.bluewhale.pay.channel.PayChannelQueryResult;
 import com.bluewhale.pay.channel.PayChannelResult;
 import com.bluewhale.pay.config.PayReconcileProperties;
 import com.bluewhale.pay.converter.PayOrderConverter;
@@ -249,14 +250,17 @@ public class PayOrderServiceImpl implements PayOrderService {
     @Override
     public PayReconcileVO reconcile(Long id) {
         PayOrderPo existing = requireOrder(id);
-        String channelStatus = payChannelGateway.queryStatus(existing);
+        PayChannelQueryResult channel = payChannelGateway.query(existing);
         PayReconcileVO vo = new PayReconcileVO();
         vo.setOrderId(existing.getId());
         vo.setOrderNo(existing.getOrderNo());
         vo.setLocalStatus(existing.getStatus());
-        vo.setChannelStatus(channelStatus);
-        vo.setConsistent(Objects.equals(existing.getStatus(), channelStatus));
-        vo.setProviderTradeNo(existing.getChannelTradeNo());
+        vo.setChannelStatus(channel.status());
+        vo.setConsistent(Objects.equals(existing.getStatus(), channel.status()));
+        // 本地为空时展示渠道回传的流水号：手工对账是运维发现「已支付但无流水号」的入口，
+        // 这里给出渠道侧的值，人工补录不必再登渠道后台查
+        vo.setProviderTradeNo(StringUtils.hasText(existing.getChannelTradeNo())
+                ? existing.getChannelTradeNo() : channel.providerTradeNo());
         vo.setCheckedAt(LocalDateTime.now());
         return vo;
     }
@@ -306,22 +310,26 @@ public class PayOrderServiceImpl implements PayOrderService {
             // 扫描后已被其他线程推进或删除，跳过
             return false;
         }
-        String channelStatus;
+        PayChannelQueryResult channelResult;
         try {
-            channelStatus = payChannelGateway.queryStatus(order);
+            channelResult = payChannelGateway.query(order);
         } catch (RuntimeException ex) {
             log.error("渠道状态查询失败，支付单保持 PAYING: orderNo={} channel={}",
                     order.getOrderNo(), order.getChannel(), ex);
             return false;
         }
-        if (!PayOrderStatus.PAID.code().equals(channelStatus)) {
+        if (!PayOrderStatus.PAID.code().equals(channelResult.status())) {
             // 渠道可能状态滞后：回退成 CREATED 会允许重复支付，宁可保持 PAYING 等人工确认
             log.warn("渠道状态非 PAID，支付单保持 PAYING 待人工确认: orderNo={} channelStatus={}",
-                    order.getOrderNo(), channelStatus);
+                    order.getOrderNo(), channelResult.status());
             return false;
         }
-        // 与同步支付、渠道回调共用同一落账入口：条件抢占 PAYING → PAID，避免重复流水
-        return paySettlementService.markPaid(order, new PayChannelResult(order.getChannelTradeNo()));
+        // 与同步支付、渠道回调共用同一落账入口：条件抢占 PAYING → PAID，避免重复流水。
+        // 流水号优先用本地已记录的，为空才用查询结果——否则「同步只回受理中、回调又丢」的单
+        // 收敛后 channel_trade_no 会永久为空，退款与对账都失去渠道侧对账键
+        String tradeNo = StringUtils.hasText(order.getChannelTradeNo())
+                ? order.getChannelTradeNo() : channelResult.providerTradeNo();
+        return paySettlementService.markPaid(order, new PayChannelResult(tradeNo));
     }
 
     @Override

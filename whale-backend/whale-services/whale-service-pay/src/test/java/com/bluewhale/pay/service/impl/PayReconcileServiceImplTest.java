@@ -6,6 +6,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.pay.channel.ChannelBillItem;
 import com.bluewhale.pay.channel.PayChannelGateway;
+import com.bluewhale.pay.channel.PayChannelQueryResult;
 import com.bluewhale.pay.config.PayReconcileProperties;
 import com.bluewhale.pay.dto.PayReconcileHandleRequest;
 import com.bluewhale.pay.dto.PayReconcileRunRequest;
@@ -175,7 +176,7 @@ class PayReconcileServiceImplTest {
         PayOrderPo paying = order("PAY001", PayOrderStatus.PAYING.code(), "100.00");
         when(payOrderMapper.selectReconcileOrders(eq(TENANT_ID), eq(CHANNEL), any(), any()))
                 .thenReturn(List.of(paying));
-        when(payChannelGateway.queryStatus(paying)).thenReturn(PayOrderStatus.PAID.code());
+        when(payChannelGateway.query(paying)).thenReturn(new PayChannelQueryResult(PayOrderStatus.PAID.code()));
 
         PayReconcileBatchVO batch = runOnce();
 

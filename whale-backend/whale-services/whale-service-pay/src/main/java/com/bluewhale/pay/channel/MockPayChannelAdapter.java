@@ -68,15 +68,15 @@ public class MockPayChannelAdapter implements PayChannelAdapter {
     }
 
     /**
-     * 渠道状态查询：镜像本地状态。
+     * 渠道状态查询：镜像本地状态与本地已记录的渠道流水号（MOCK 无外部渠道单）。
      *
      * @param order 支付单
-     * @return 渠道状态
+     * @return 渠道状态码 + 渠道流水号
      */
     @Override
-    public String queryStatus(PayOrderPo order) {
+    public PayChannelQueryResult query(PayOrderPo order) {
         ensureMockEnabled(order);
-        return order.getStatus();
+        return new PayChannelQueryResult(order.getStatus(), order.getChannelTradeNo());
     }
 
     @Override

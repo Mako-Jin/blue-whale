@@ -272,7 +272,7 @@ public class PayReconcileServiceImpl implements PayReconcileService {
         String error = null;
         for (PayOrderPo order : localOrders) {
             try {
-                String channelStatus = payChannelGateway.queryStatus(order);
+                String channelStatus = payChannelGateway.query(order).status();
                 diffs += diffByStatus(channel, bizDate, batchId, order, channelStatus);
             } catch (RuntimeException ex) {
                 error = "渠道状态查询失败: " + order.getOrderNo();

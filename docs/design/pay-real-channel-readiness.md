@@ -241,7 +241,7 @@ OPEN ──确认本地无误──> CONFIRMED
 |---|---|
 | 触发 | `@Scheduled(cron = "0 30 2 * * ?")` 日切后跑 T-1；另提供管理端手动触发 `POST /pay/v1/reconcile/batch` |
 | 多实例 | ShedLock（与通知重试共用锁表），同一时刻仅一个实例执行 |
-| 取数 | 渠道适配器新增 `List<ChannelBillItem> downloadBill(LocalDate bizDate)`；不支持账单下载的渠道降级为「按本地订单逐笔 `queryStatus`」，批次标记 `PARTIAL` |
+| 取数 | 渠道适配器新增 `List<ChannelBillItem> downloadBill(LocalDate bizDate)`；不支持账单下载的渠道降级为「按本地订单逐笔 `query`」（只取状态码比对），批次标记 `PARTIAL` |
 | 租户 | 批次按租户拆分：先跨租户列出 `pay_order` 的 `tenant_id`，逐租户还原上下文比对，避免流水写错租户 |
 | 幂等 | 唯一键 `uk_batch(tenant_id, channel, biz_date)`，重复触发读已有批次直接返回 |
 | 降级 | 渠道账单接口异常 → 批次 `FAILED`，记录错误，不产出差异，避免把「取不到账单」误判成「渠道无单」 |
@@ -581,8 +581,7 @@ public interface PayChannelAdapter {
 1. 归档容量与保留期按合规要求调整，并接入运维告警（当前归档结果仅落日志）。
 2. 部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy。
 3. 并发/幂等/故障注入集成测试（需 MySQL 环境）。
-4. `queryStatus` 扩展为可返回渠道流水号的 `queryResult`，补齐自动收敛时 `channel_trade_no` 为空的问题。
-5. `Money` 值对象与统计 SQL 按币种分组，最迟在批量对账（阶段 3）施工前完成——阶段 3 未引入，概览多币种仍待处理。
+4. `Money` 值对象与统计 SQL 按币种分组，最迟在批量对账（阶段 3）施工前完成——阶段 3 未引入，概览多币种仍待处理。
 
 ### 已修正问题项
 
@@ -594,6 +593,12 @@ public interface PayChannelAdapter {
    补齐（id 2426/2427）并授予 `tenant_admin`；按三员分立口径不授予 `system_admin`，`super_admin` 由内置全量覆盖。
    存量教训：`@RequirePermission` 只是字符串，漏种子时编译/启动/单测全绿、只有真人点按钮才 403，
    `scripts/security/check-perm-coverage.py` 可复查。
+6. ~~`queryStatus` 扩展为可返回渠道流水号的 `queryResult`，补齐自动收敛时 `channel_trade_no` 为空~~ → 2026-11-26 已改：
+   `PayChannelAdapter#query(PayOrderPo)` 返回 `PayChannelQueryResult(status, providerTradeNo)`（替代只回状态码的
+   `queryStatus`，仓内唯一实现 `MockPayChannelAdapter` 同步改造）。停留单自动收敛（`convergeIfChannelPaid`）与
+   手工单笔对账（`reconcile`）都优先用本地已记录流水号、为空才用查询结果，收敛落账不再出现空 `channel_trade_no`；
+   `PayReconcileServiceImpl` 降级逐笔对账改调 `query(...).status()`。单测新增 4 项（收敛补齐、本地优先、对账视图回退、
+   本地优先），支付模块 119 项 + checkstyle 0；两次负向验证（不补流水号、视图不回退）均精确报红后 cp 回拷还原。
 
 ---
 

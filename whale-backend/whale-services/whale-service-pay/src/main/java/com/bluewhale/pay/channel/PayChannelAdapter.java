@@ -49,12 +49,18 @@ public interface PayChannelAdapter {
     PayChannelResult refund(PayOrderPo order, String refundNo, BigDecimal refundAmount);
 
     /**
-     * 渠道侧订单状态查询（对账用）。
+     * 渠道侧订单状态查询（对账与停留单收敛用）。
+     *
+     * <p>必须同时返回渠道流水号：回调丢失、同步只回「受理中」的支付单，本地
+     * {@code channel_trade_no} 可能为空，靠主动查询收敛为 PAID 时若无流水号，
+     * 该字段将永久缺失，后续退款与对账都失去渠道侧对账键。</p>
+     *
+     * <p>适配器无法获得流水号时返回 {@code null}（不要返回空串），由调用方决定是否保持为空。</p>
      *
      * @param order 支付单
-     * @return 渠道状态码
+     * @return 渠道状态码 + 渠道流水号
      */
-    String queryStatus(PayOrderPo order);
+    PayChannelQueryResult query(PayOrderPo order);
 
     /**
      * 解析渠道异步回调报文并验签。

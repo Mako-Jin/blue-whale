@@ -5,7 +5,7 @@ package com.bluewhale.pay.channel;
  *
  * <p>渠道明确失败时不返回本对象，适配器直接抛异常；因此这里只需表达
  * 「即时成功」与「已受理」两种可落账状态。状态查询走
- * {@link PayChannelAdapter#queryStatus}。</p>
+ * {@link PayChannelAdapter#query}。</p>
  *
  * @param providerTradeNo 渠道流水号（受理中可能为空）
  * @param status          渠道结果状态

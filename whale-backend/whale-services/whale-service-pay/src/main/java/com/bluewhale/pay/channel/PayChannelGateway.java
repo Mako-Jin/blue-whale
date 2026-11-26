@@ -176,13 +176,13 @@ public class PayChannelGateway {
     }
 
     /**
-     * 查询渠道状态（mock 适配器镜像本地状态）
+     * 查询渠道状态与渠道流水号（对账、停留单收敛共用；mock 适配器镜像本地状态）
      *
      * @param order 支付单
-     * @return 渠道状态
+     * @return 渠道状态码 + 渠道流水号
      */
-    public String queryStatus(PayOrderPo order) {
-        return requireAdapter(order.getChannel()).queryStatus(order);
+    public PayChannelQueryResult query(PayOrderPo order) {
+        return requireAdapter(order.getChannel()).query(order);
     }
 
     /**

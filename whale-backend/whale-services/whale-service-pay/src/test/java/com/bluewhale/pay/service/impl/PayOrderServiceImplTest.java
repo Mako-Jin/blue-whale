@@ -10,6 +10,7 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.pay.channel.MockPayChannelAdapter;
 import com.bluewhale.pay.channel.PayChannelGateway;
+import com.bluewhale.pay.channel.PayChannelQueryResult;
 import com.bluewhale.pay.channel.PayChannelResult;
 import com.bluewhale.pay.config.PayChannelProperties;
 import com.bluewhale.pay.config.PayReconcileProperties;
@@ -472,6 +473,36 @@ class PayOrderServiceImplTest {
     }
 
     @Test
+    @DisplayName("reconcile：本地无流水号时展示渠道查询到的流水号，便于人工补录")
+    void shouldExposeQueriedTradeNoWhenLocalMissing() {
+        PayOrderPo existing = order(16L, "PAY20261020020", "PAID");
+        existing.setChannelTradeNo(null);
+        when(payOrderMapper.selectById(16L)).thenReturn(existing);
+        PayChannelGateway gateway = mock(PayChannelGateway.class);
+        when(gateway.query(existing)).thenReturn(new PayChannelQueryResult("PAID", "CH-9"));
+
+        PayReconcileVO vo = serviceWith(gateway).reconcile(16L);
+
+        assertEquals("CH-9", vo.getProviderTradeNo());
+        assertEquals("PAID", vo.getChannelStatus());
+        assertTrue(vo.isConsistent());
+    }
+
+    @Test
+    @DisplayName("reconcile：本地已有流水号时以本地为准，不被查询结果覆盖")
+    void shouldKeepLocalTradeNoWhenPresent() {
+        PayOrderPo existing = order(17L, "PAY20261020021", "PAID");
+        existing.setChannelTradeNo("LOCAL-1");
+        when(payOrderMapper.selectById(17L)).thenReturn(existing);
+        PayChannelGateway gateway = mock(PayChannelGateway.class);
+        when(gateway.query(existing)).thenReturn(new PayChannelQueryResult("PAID", "CH-10"));
+
+        PayReconcileVO vo = serviceWith(gateway).reconcile(17L);
+
+        assertEquals("LOCAL-1", vo.getProviderTradeNo());
+    }
+
+    @Test
     @DisplayName("listTransactions：按支付单返回流水且状态映射正确")
     void shouldListTransactions() {
         PayTransactionPo transaction = new PayTransactionPo();
@@ -501,10 +532,10 @@ class PayOrderServiceImplTest {
         paying.setNotifyUrl("whale-mall/mall/internal/order/paid");
         when(payOrderMapper.selectById(11L)).thenReturn(paying);
         PayChannelGateway gateway = mock(PayChannelGateway.class);
-        when(gateway.queryStatus(any())).thenAnswer(invocation -> {
+        when(gateway.query(any())).thenAnswer(invocation -> {
             // 对账线程必须已还原扫描结果中的租户，否则流水与通知会落到默认租户
             assertEquals(Long.valueOf(7L), TenantContext.get());
-            return "PAID";
+            return new PayChannelQueryResult("PAID");
         });
         when(payOrderMapper.update(isNull(), ArgumentMatchers.<Wrapper<PayOrderPo>>any())).thenReturn(1);
 
@@ -520,12 +551,49 @@ class PayOrderServiceImplTest {
     }
 
     @Test
+    @DisplayName("reconcileStalePaying：本地无流水号时用渠道查询结果补齐，流水不再为空")
+    void shouldBackfillTradeNoFromChannelQuery() {
+        when(payOrderMapper.selectStalePaying(any(), anyInt())).thenReturn(List.of(stale(18L, 7L)));
+        PayOrderPo paying = order(18L, "PAY20261020022", "PAYING");
+        paying.setChannelTradeNo(null);
+        when(payOrderMapper.selectById(18L)).thenReturn(paying);
+        PayChannelGateway gateway = mock(PayChannelGateway.class);
+        when(gateway.query(any())).thenReturn(new PayChannelQueryResult("PAID", "CH-TRADE-1"));
+        when(payOrderMapper.update(isNull(), ArgumentMatchers.<Wrapper<PayOrderPo>>any())).thenReturn(1);
+
+        int converged = serviceWith(gateway).reconcileStalePaying();
+
+        assertEquals(1, converged);
+        ArgumentCaptor<PayTransactionPo> txCaptor = ArgumentCaptor.forClass(PayTransactionPo.class);
+        verify(payTransactionMapper).insert(txCaptor.capture());
+        assertEquals("CH-TRADE-1", txCaptor.getValue().getProviderTradeNo());
+    }
+
+    @Test
+    @DisplayName("reconcileStalePaying：本地已有流水号时以本地为准，不被查询结果覆盖")
+    void shouldPreferLocalTradeNoWhenConverging() {
+        when(payOrderMapper.selectStalePaying(any(), anyInt())).thenReturn(List.of(stale(19L, 7L)));
+        PayOrderPo paying = order(19L, "PAY20261020023", "PAYING");
+        paying.setChannelTradeNo("LOCAL-2");
+        when(payOrderMapper.selectById(19L)).thenReturn(paying);
+        PayChannelGateway gateway = mock(PayChannelGateway.class);
+        when(gateway.query(any())).thenReturn(new PayChannelQueryResult("PAID", "CH-TRADE-2"));
+        when(payOrderMapper.update(isNull(), ArgumentMatchers.<Wrapper<PayOrderPo>>any())).thenReturn(1);
+
+        serviceWith(gateway).reconcileStalePaying();
+
+        ArgumentCaptor<PayTransactionPo> txCaptor = ArgumentCaptor.forClass(PayTransactionPo.class);
+        verify(payTransactionMapper).insert(txCaptor.capture());
+        assertEquals("LOCAL-2", txCaptor.getValue().getProviderTradeNo());
+    }
+
+    @Test
     @DisplayName("reconcileStalePaying：渠道非 PAID 时保持 PAYING，不回退也不写流水")
     void shouldKeepPayingWhenChannelNotPaid() {
         when(payOrderMapper.selectStalePaying(any(), anyInt())).thenReturn(List.of(stale(12L, 8L)));
         when(payOrderMapper.selectById(12L)).thenReturn(order(12L, "PAY20261020016", "PAYING"));
         PayChannelGateway gateway = mock(PayChannelGateway.class);
-        when(gateway.queryStatus(any())).thenReturn("CREATED");
+        when(gateway.query(any())).thenReturn(new PayChannelQueryResult("CREATED"));
 
         int converged = serviceWith(gateway).reconcileStalePaying();
 
@@ -541,7 +609,7 @@ class PayOrderServiceImplTest {
         when(payOrderMapper.selectStalePaying(any(), anyInt())).thenReturn(List.of(stale(13L, 9L)));
         when(payOrderMapper.selectById(13L)).thenReturn(order(13L, "PAY20261020017", "PAYING"));
         PayChannelGateway gateway = mock(PayChannelGateway.class);
-        when(gateway.queryStatus(any())).thenThrow(new BizException(ErrorCode.PARAM_ERROR, "渠道超时"));
+        when(gateway.query(any())).thenThrow(new BizException(ErrorCode.PARAM_ERROR, "渠道超时"));
 
         int converged = serviceWith(gateway).reconcileStalePaying();
 
@@ -557,7 +625,7 @@ class PayOrderServiceImplTest {
         when(payOrderMapper.selectStalePaying(any(), anyInt())).thenReturn(List.of(stale(14L, 10L)));
         when(payOrderMapper.selectById(14L)).thenReturn(order(14L, "PAY20261020018", "PAYING"));
         PayChannelGateway gateway = mock(PayChannelGateway.class);
-        when(gateway.queryStatus(any())).thenReturn("PAID");
+        when(gateway.query(any())).thenReturn(new PayChannelQueryResult("PAID"));
         // 条件抢占未命中：并发实例已完成 PAYING → PAID
         when(payOrderMapper.update(isNull(), ArgumentMatchers.<Wrapper<PayOrderPo>>any())).thenReturn(0);
 
