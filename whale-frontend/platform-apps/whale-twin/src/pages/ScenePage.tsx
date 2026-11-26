@@ -8,7 +8,7 @@
 // 抽屉拉跨场景未恢复列表（/twin/v1/alerts/unresolved），条目带场景名可直接跳查看器，
 // 也支持就地确认——不必先点进某个场景才知道平台在报警。
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import {
   App,
   Badge,
@@ -72,6 +72,9 @@ const OVERVIEW_LIMIT = 200;
 
 /** 角标统计轮询间隔（无订阅时告警靠无头通道落库，前端只需低频对齐） */
 const SUMMARY_POLL_MS = 30_000;
+
+/** 选人下拉单页条数：首屏只拉一页，滚动到底再逐页追加（避免一次拉全量通讯录） */
+const RECIPIENT_PAGE_SIZE = 20;
 
 /** TreeSelect 节点（antd 用 title/value，后端给的是 name/id） */
 interface DeptTreeNode {
@@ -155,6 +158,9 @@ export default function ScenePage({ onOpenViewer }: Props) {
   /** 6.12：按部门筛人（空 = 不限部门）+ 匹配总人数（用于提示「共 N 人」） */
   const [recipientDeptId, setRecipientDeptId] = useState<string | undefined>(undefined);
   const [recipientTotal, setRecipientTotal] = useState(0);
+  /** 已加载到的页码 + 当前查询词/部门：滚动触底时按同一条件拉下一页 */
+  const [recipientPage, setRecipientPage] = useState(1);
+  const recipientQuery = useRef<{ keyword: string; deptId?: string }>({ keyword: '' });
   const [deptTree, setDeptTree] = useState<TwinNotifyDeptVO[]>([]);
   const [deptLoading, setDeptLoading] = useState(false);
   /** 选人搜索防抖句柄（每敲一个字就发请求会打爆 auth） */
@@ -301,21 +307,30 @@ export default function ScenePage({ onOpenViewer }: Props) {
   }, [overviewScene, rows, overviewRows]);
 
   /**
-   * 拉取接收人候选（远程搜索，失败静默：通讯录不可用时仍保留已选的人）。
+   * 拉取接收人候选（远程搜索 + 滚动分页，失败静默：通讯录不可用时仍保留已选的人）。
    *
    * @param keyword 关键字（空 = 取前 20 人）
    * @param keep    需要保留显示的已选ID（旧配置里可能存在通讯录之外的人）
    * @param deptId  部门ID（可空 = 不限部门）
+   * @param pageNo  页码（1 = 重置列表；>1 = 追加下一页）
    */
   const loadRecipients = useCallback(
-    async (keyword: string, keep: string[] = [], deptId?: string) => {
+    async (keyword: string, keep: string[] = [], deptId?: string, pageNo = 1) => {
       setRecipientLoading(true);
       try {
-        const page = await notifyApi.recipients({ keyword, deptId, size: 20 });
+        const page = await notifyApi.recipients({
+          keyword,
+          deptId,
+          current: pageNo,
+          size: RECIPIENT_PAGE_SIZE,
+        });
         setRecipientTotal(page.total);
+        setRecipientPage(pageNo);
         setRecipientOptions((prev) => {
+          // 第一页重置（换搜索词/换部门时旧结果不该残留）；后续页在已有选项上追加
           const merged = new Map<string, TwinNotifyRecipientVO>();
-          [...prev, ...page.records].forEach((item) => merged.set(item.id, item));
+          const seed = pageNo <= 1 ? [] : prev;
+          [...seed, ...page.records].forEach((item) => merged.set(item.id, item));
           keep.forEach((id) => {
             if (!merged.has(id)) {
               merged.set(id, { id, name: tt('scene.recipientFallbackName', { id }) });
@@ -331,6 +346,18 @@ export default function ScenePage({ onOpenViewer }: Props) {
     },
     [],
   );
+
+  /**
+   * 下拉滚动到底：按当前查询条件拉下一页。用 ref 里的查询条件而非闭包里的 state，
+   * 避免防抖搜索还没写回 state 时触底拿到旧条件；已拉满或请求中则跳过。
+   */
+  const onRecipientPopupScroll = (e: UIEvent<HTMLDivElement>) => {
+    const target = e.currentTarget;
+    if (recipientLoading || recipientPage * RECIPIENT_PAGE_SIZE >= recipientTotal) return;
+    if (target.scrollTop + target.clientHeight < target.scrollHeight - 20) return;
+    const { keyword, deptId } = recipientQuery.current;
+    void loadRecipients(keyword, recipientIds, deptId, recipientPage + 1);
+  };
 
   /** 拉取部门树（按部门筛人用；拉不到就让「部门」保持为空，不影响按关键字搜） */
   const loadDepartments = useCallback(async () => {
@@ -354,7 +381,8 @@ export default function ScenePage({ onOpenViewer }: Props) {
       window.clearTimeout(recipientTimer.current);
     }
     recipientTimer.current = window.setTimeout(() => {
-      void loadRecipients(keyword, recipientIds, recipientDeptId);
+      recipientQuery.current = { keyword, deptId: recipientDeptId };
+      void loadRecipients(keyword, recipientIds, recipientDeptId, 1);
     }, 300);
   };
 
@@ -368,7 +396,8 @@ export default function ScenePage({ onOpenViewer }: Props) {
       window.clearTimeout(recipientTimer.current);
     }
     setRecipientDeptId(deptId);
-    void loadRecipients('', recipientIds, deptId);
+    recipientQuery.current = { keyword: '', deptId };
+    void loadRecipients('', recipientIds, deptId, 1);
   };
 
   /**
@@ -393,7 +422,8 @@ export default function ScenePage({ onOpenViewer }: Props) {
       setQuietEnd(settings.quietEnd ?? '');
       setRecipientIds(settings.userIds);
       setRecipientDeptId(undefined);
-      void loadRecipients('', settings.userIds);
+      recipientQuery.current = { keyword: '' };
+      void loadRecipients('', settings.userIds, undefined, 1);
       void loadDepartments();
     } catch (error) {
       message.error(t('runtime.notifyLoadFailed', { error: String(error) }));
@@ -1191,6 +1221,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
                 showSearch
                 filterOption={false}
                 onSearch={searchRecipients}
+                onPopupScroll={onRecipientPopupScroll}
                 onChange={(value: string[]) => setRecipientIds(value)}
                 options={recipientOptions.map((item) => ({
                   value: item.id,
