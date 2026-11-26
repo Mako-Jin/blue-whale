@@ -581,12 +581,15 @@ public interface PayChannelAdapter {
 1. 归档容量与保留期按合规要求调整，并接入运维告警（当前归档结果仅落日志）。
 2. 部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy。
 3. 并发/幂等/故障注入集成测试（需 MySQL 环境）。
-4. `Money` 值对象与统计 SQL 按币种分组，最迟在批量对账（阶段 3）施工前完成——阶段 3 未引入，概览多币种仍待处理。
+4. `Money` 值对象：**评估后不做**。仓库里金额口径的真实缺陷是「跨币种 `SUM` 混算」，该问题已按币种分组解决（见已修正问题项 7）；
+   `Money` 只是把「金额 + 币种」绑成一个类型，改动要穿透 PO/VO/DTO/converter、对账/通知/归档与前端契约，
+   而「每张支付单只有一个币种」已由 `pay_order.currency` 约束住，收益不足以覆盖回归面。
+   后续若出现跨币种结算（汇率、多币种余额），应以一次独立的领域改造引入，而不是在统计口径里顺手加。
 
 ### 已修正问题项
 
 1. ~~`settlePayment`、`settleReconciledPayment`、退款记账三处状态推进逻辑重复~~ → 已由 `PaySettlementService` 收敛（阶段 1）。
-2. 概览统计 SQL `SUM(amount)` 未按币种分组，多币种上线会算错；已纳入骨架二施工前约束。
+2. ~~概览统计 SQL `SUM(amount)` 未按币种分组，多币种上线会算错~~ → 2026-11-26 已修（见已修正问题项 7）。
 3. ~~`PayChannelResult` 只有流水号、无法表达「受理中」~~ → 已增加 `PayChannelStatus`（阶段 1）。
 4. 回调路径若复用 `X-Internal-Token` 会与渠道验签冲突，已明确回调独立鉴权、网关剥离权限头。
 5. ~~auth 模块缺 `sys:pay:reconcile:handle` / `sys:pay:reconcile:run` 权限种子~~ → 已由 auth `V48__pay_reconcile_action_permissions.sql`
@@ -599,6 +602,12 @@ public interface PayChannelAdapter {
    手工单笔对账（`reconcile`）都优先用本地已记录流水号、为空才用查询结果，收敛落账不再出现空 `channel_trade_no`；
    `PayReconcileServiceImpl` 降级逐笔对账改调 `query(...).status()`。单测新增 4 项（收敛补齐、本地优先、对账视图回退、
    本地优先），支付模块 119 项 + checkstyle 0；两次负向验证（不补流水号、视图不回退）均精确报红后 cp 回拷还原。
+7. ~~概览统计跨币种混算~~ → 2026-11-26 已修：`sumPaidBetween` / `sumPaidByDay` / `sumPaidByChannel` / `sumRefundBetween`
+   四处聚合全部带 `currency` 分组（`amount` 是原币金额，1000 CNY + 1000 USD 得不到有意义的数）。
+   出口 `PayOverviewProvider` 先定「展示币种」（单币种即它；多币种优先 CNY，否则取金额最大者），KPI 与两张图只统计该币种，
+   其余币种按币种码写进口径说明、`已到账`/`成功退款` 副标带币种码，本屏不做汇率换算。
+   真实 MySQL 8 复现：旧写法 `3 笔/2500.00`，新写法 `CNY 2/1500.00 + USD 1/1000.00`；
+   支付模块 123 项（新增 5）+ checkstyle 0，概览文案 i18n 门禁 517 条 PASS（新增 4 条动态模板，同批修掉文件配额告警的漏登记）。
 
 ---
 

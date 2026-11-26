@@ -22,16 +22,42 @@ import java.util.List;
 public interface PayOverviewStatQuery {
 
     /**
-     * 收款统计（按支付时间）
+     * 单一币种的金额小计
      *
-     * @param orders 收款笔数
-     * @param amount 收款金额
+     * <p><b>为什么不给"总金额"：</b>{@code amount} 是原币金额，跨币种相加得到的
+     * 是一个不存在的数（1000 CNY + 1000 USD ≠ 2000）。合计口径要么给币种列表，
+     * 要么由展示层挑一个币种，绝不在这里混算。</p>
+     *
+     * @param currency 币种（{@code pay_order.currency}，非空；历史数据为 CNY）
+     * @param orders   笔数（同一币种内）
+     * @param amount   该币种的金额小计
      */
-    record PaidStat(long orders, BigDecimal amount) {
+    record CurrencyAmount(String currency, long orders, BigDecimal amount) {
     }
 
     /**
-     * 待支付统计
+     * 按天 + 币种聚合的收款额
+     *
+     * @param day      日期
+     * @param currency 币种
+     * @param amount   当日该币种的收款金额
+     */
+    record DayAmount(LocalDate day, String currency, BigDecimal amount) {
+    }
+
+    /**
+     * 按渠道 + 币种聚合的收款额
+     *
+     * @param channel  渠道编码（历史数据为空时按 UNKNOWN 归并）
+     * @param currency 币种
+     * @param orders   笔数
+     * @param amount   该渠道该币种的金额
+     */
+    record ChannelAmount(String channel, String currency, long orders, BigDecimal amount) {
+    }
+
+    /**
+     * 待支付统计（笔数与金额无关，天然不需要币种分组）
      *
      * @param pending 当前待支付笔数
      * @param stale   其中超过阈值仍未支付的笔数
@@ -40,33 +66,14 @@ public interface PayOverviewStatQuery {
     }
 
     /**
-     * 按天聚合的收款额
-     *
-     * @param day    日期
-     * @param amount 当日收款金额
-     */
-    record DayAmount(LocalDate day, BigDecimal amount) {
-    }
-
-    /**
-     * 按渠道聚合的收款额
-     *
-     * @param channel 渠道编码（历史数据为空时按 UNKNOWN 归并）
-     * @param orders  笔数
-     * @param amount  金额
-     */
-    record ChannelAmount(String channel, long orders, BigDecimal amount) {
-    }
-
-    /**
-     * 时间窗内的收款（{@code status IN (PAID, REFUNDED)} 且 {@code pay_time} 落在窗内）
+     * 时间窗内的收款，按币种分组（{@code status IN (PAID, REFUNDED)} 且 {@code pay_time} 落在窗内）
      *
      * @param tenantId 租户 ID
      * @param from     起始时刻（含）
      * @param to       截止时刻（不含）
-     * @return 笔数与金额；参数缺失时返回零值
+     * @return 每个币种一行，金额降序；参数缺失时返回空列表
      */
-    PaidStat paidBetween(Long tenantId, LocalDateTime from, LocalDateTime to);
+    List<CurrencyAmount> paidBetween(Long tenantId, LocalDateTime from, LocalDateTime to);
 
     /**
      * 时间窗内新建的支付单笔数（{@code create_time} 落在窗内，不看状态）
@@ -98,14 +105,14 @@ public interface PayOverviewStatQuery {
     long timedOutClosedBetween(Long tenantId, LocalDateTime from, LocalDateTime to);
 
     /**
-     * 时间窗内成功退款金额（按流水，不按支付单累计值）
+     * 时间窗内成功退款金额，按币种分组（按流水，不按支付单累计值）
      *
      * @param tenantId 租户 ID
      * @param from     起始时刻（含）
      * @param to       截止时刻（不含）
-     * @return 退款金额；无数据时为 0
+     * @return 每个币种一行；无数据时为空列表
      */
-    BigDecimal refundBetween(Long tenantId, LocalDateTime from, LocalDateTime to);
+    List<CurrencyAmount> refundBetween(Long tenantId, LocalDateTime from, LocalDateTime to);
 
     /**
      * 时间窗内支付失败流水笔数
@@ -118,22 +125,22 @@ public interface PayOverviewStatQuery {
     long failedPaymentsBetween(Long tenantId, LocalDateTime from, LocalDateTime to);
 
     /**
-     * 按天聚合的收款额
+     * 按天 + 币种聚合的收款额
      *
      * @param tenantId 租户 ID
      * @param from     起始时刻（含）
      * @param to       截止时刻（不含）
-     * @return 有数据的日期各一行（缺的日期不补，由调用方补 0）
+     * @return 有数据的日期与币种各一行（缺的日期不补，由调用方补 0）
      */
     List<DayAmount> paidByDay(Long tenantId, LocalDateTime from, LocalDateTime to);
 
     /**
-     * 按渠道聚合的收款额
+     * 按渠道 + 币种聚合的收款额
      *
      * @param tenantId 租户 ID
      * @param from     起始时刻（含）
      * @param to       截止时刻（不含）
-     * @return 每个渠道一行，按金额降序
+     * @return 每个渠道每个币种一行，按金额降序
      */
     List<ChannelAmount> paidByChannel(Long tenantId, LocalDateTime from, LocalDateTime to);
 

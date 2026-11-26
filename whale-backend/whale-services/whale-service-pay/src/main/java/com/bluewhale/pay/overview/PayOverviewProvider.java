@@ -9,8 +9,8 @@ import com.bluewhale.overview.model.OverviewTone;
 import com.bluewhale.overview.support.Overviews;
 import com.bluewhale.pay.service.PayOverviewStatQuery;
 import com.bluewhale.pay.service.PayOverviewStatQuery.ChannelAmount;
+import com.bluewhale.pay.service.PayOverviewStatQuery.CurrencyAmount;
 import com.bluewhale.pay.service.PayOverviewStatQuery.DayAmount;
-import com.bluewhale.pay.service.PayOverviewStatQuery.PaidStat;
 import com.bluewhale.pay.service.PayOverviewStatQuery.PendingStat;
 import org.springframework.stereotype.Component;
 
@@ -21,9 +21,12 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 度支殿（支付结算）概览 provider（S5 / T5.3）。
@@ -40,6 +43,11 @@ import java.util.Map;
  * <p><b>退款不冲减收款：</b>收款是既成事实，退款是另一笔动作。把两者相减会让
  * "今日收款"在退款发生时变小，看起来像"今天没收到钱"，而实际是"收到了又退回去"。
  * 所以退款单列一张 KPI。</p>
+ *
+ * <p><b>多币种不混算：</b>{@code pay_order.amount} 是原币金额，1000 CNY + 1000 USD
+ * 得不到任何有意义的数。所有金额口径都按币种分组返回（见 {@link CurrencyAmount}），
+ * 牌面与两张图统一只取"展示币种"，其余币种按币种码在口径说明里交代——
+ * 既不会把外币加进本币，也不会让外币悄悄消失（明细在支付单管理页按币种可查）。</p>
  *
  * @author BlueWhale
  */
@@ -75,6 +83,9 @@ public class PayOverviewProvider implements OverviewProvider {
 
     /** 渠道缺失时的展示名 */
     private static final String UNKNOWN_CHANNEL = "未知渠道";
+
+    /** 牌面默认币种：与 {@code pay_order.currency} 默认值一致，前端金额符号也按它固定为 ¥ */
+    private static final String DEFAULT_CURRENCY = "CNY";
 
     /** 统计口径 */
     private final PayOverviewStatQuery statQuery;
@@ -121,31 +132,37 @@ public class PayOverviewProvider implements OverviewProvider {
         LocalDateTime dayEnd = today.plusDays(1L).atStartOfDay();
         LocalDateTime now = LocalDateTime.now();
 
-        /* 口径实现返回 null 时按零处理：概览是常驻轮询，不能因为一次空返回
+        /* 口径实现返回空列表时按"没有发生"处理：概览是常驻轮询，不能因为一次空返回
            把整座殿标成"没数"——"今天没有收款"与"取不到数"是两件事。 */
-        PaidStat paid = paidOrZero(statQuery.paidBetween(tenantId, dayStart, dayEnd));
+        List<CurrencyAmount> paid = rowsOrEmpty(statQuery.paidBetween(tenantId, dayStart, dayEnd));
+        List<CurrencyAmount> refunds = rowsOrEmpty(statQuery.refundBetween(tenantId, dayStart, dayEnd));
+        /* 牌面只能显示一种币种：先定币种，再让所有金额与图表都只取这一种，
+           绝不让 KPI 是 CNY 而折线图是"CNY + USD 混加"。 */
+        String currency = displayCurrency(paid, refunds);
+        BigDecimal paidAmount = amountOf(paid, currency);
+        long paidOrders = totalOrders(paid);
         long createdToday = statQuery.createdBetween(tenantId, dayStart, dayEnd);
         PendingStat pending = pendingOrZero(statQuery.pending(tenantId, now.minus(STALE_AFTER)));
         long autoClosed = statQuery.timedOutClosedBetween(tenantId, dayStart, dayEnd);
-        BigDecimal refund = refundOrZero(statQuery.refundBetween(tenantId, dayStart, dayEnd));
+        BigDecimal refund = amountOf(refunds, currency);
         long failed = statQuery.failedPaymentsBetween(tenantId, dayStart, dayEnd);
         long openDiff = tenantId == null ? 0L : statQuery.openDiffCount(tenantId);
         long amountDiff = tenantId == null ? 0L : statQuery.openAmountMismatchCount(tenantId);
         List<DayAmount> trend = statQuery.paidByDay(tenantId,
                 today.minusDays(TREND_DAYS - 1L).atStartOfDay(), dayEnd);
-        List<ChannelAmount> channels = statQuery.paidByChannel(tenantId, dayStart, dayEnd);
-        Map<LocalDate, BigDecimal> byDay = indexByDay(trend);
+        List<ChannelAmount> channels = channelsOf(statQuery.paidByChannel(tenantId, dayStart, dayEnd), currency);
+        Map<LocalDate, BigDecimal> byDay = indexByDay(trend, currency);
 
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · " + DAY_LABEL.format(today))
-                .kpi(Overviews.money("paid", "今日收款", paid.amount(), OverviewTone.GOOD, "已到账"))
-                .kpi(Overviews.count("paidOrders", "今日成交", paid.orders(), OverviewTone.FLAT,
+                .kpi(Overviews.money("paid", "今日收款", paidAmount, OverviewTone.GOOD, "已到账 · " + currency))
+                .kpi(Overviews.count("paidOrders", "今日成交", paidOrders, OverviewTone.FLAT,
                         "今日建单 " + createdToday))
                 .kpi(Overviews.count("pending", "待支付", pending.pending(),
                         pending.stale() > 0 ? OverviewTone.WARN : OverviewTone.FLAT,
                         pendingHint(pending, autoClosed)))
                 .kpi(Overviews.money("refund", "今日退款", refund,
-                        refund.signum() > 0 ? OverviewTone.WARN : OverviewTone.FLAT, "成功退款"))
+                        refund.signum() > 0 ? OverviewTone.WARN : OverviewTone.FLAT, "成功退款 · " + currency))
                 .kpi(Overviews.count("reconcileDiff", "对账差异", openDiff,
                         openDiff > 0 ? OverviewTone.WARN : OverviewTone.FLAT, "待处置"))
                 .chart(Overviews.chart("paid-trend", "近 " + TREND_DAYS + " 日收款",
@@ -156,6 +173,11 @@ public class PayOverviewProvider implements OverviewProvider {
                         Overviews.series("金额", channelValues(channels))))
                 .note("口径：收款按支付时间（PAID/REFUNDED 的实际到账额）、退款按成功退款流水、"
                         + "待支付含超时未支付、对账差异含挂起未处置，均限本租户");
+        String otherCurrencies = otherCurrencies(paid, refunds, currency);
+        if (otherCurrencies != null) {
+            builder.note("多币种：牌面只统计 " + currency + "，另有 " + otherCurrencies
+                    + " 未计入（本屏不换算汇率，明细见支付单管理）");
+        }
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为今天真的没生意。 */
             builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
@@ -168,13 +190,123 @@ public class PayOverviewProvider implements OverviewProvider {
     }
 
     /**
-     * 收款统计兜底
+     * 空列表兜底
      *
-     * @param paid 口径返回值，可空
-     * @return 非空统计
+     * @param rows 口径返回值，可空
+     * @return 非空列表
      */
-    private PaidStat paidOrZero(PaidStat paid) {
-        return paid == null ? new PaidStat(0L, BigDecimal.ZERO) : paid;
+    private List<CurrencyAmount> rowsOrEmpty(List<CurrencyAmount> rows) {
+        return rows == null ? List.of() : rows;
+    }
+
+    /**
+     * 牌面展示币种
+     *
+     * <p>只有一种币种时就是它（绝大多数租户的实际情形，牌面与改造前完全一致）；
+     * 多币种时优先 CNY（前端金额符号固定为 ¥），没有 CNY 就取金额最大的那种，
+     * 其余币种由 {@link #otherCurrencies} 交给口径说明交代。</p>
+     *
+     * @param paid    收款分币种小计
+     * @param refunds 退款分币种小计
+     * @return 展示币种
+     */
+    private String displayCurrency(List<CurrencyAmount> paid, List<CurrencyAmount> refunds) {
+        Map<String, BigDecimal> amounts = new LinkedHashMap<>();
+        mergeAmounts(amounts, paid);
+        mergeAmounts(amounts, refunds);
+        if (amounts.isEmpty()) {
+            return DEFAULT_CURRENCY;
+        }
+        if (amounts.size() == 1 || amounts.containsKey(DEFAULT_CURRENCY)) {
+            return amounts.containsKey(DEFAULT_CURRENCY) ? DEFAULT_CURRENCY : amounts.keySet().iterator().next();
+        }
+        String pick = DEFAULT_CURRENCY;
+        BigDecimal max = null;
+        for (Map.Entry<String, BigDecimal> entry : amounts.entrySet()) {
+            if (max == null || entry.getValue().compareTo(max) > 0) {
+                pick = entry.getKey();
+                max = entry.getValue();
+            }
+        }
+        return pick;
+    }
+
+    /**
+     * 把分币种小计并入金额索引（同币种累加）
+     *
+     * @param target 目标索引
+     * @param rows   分币种小计
+     */
+    private void mergeAmounts(Map<String, BigDecimal> target, List<CurrencyAmount> rows) {
+        for (CurrencyAmount row : rows) {
+            target.merge(row.currency(), row.amount(), BigDecimal::add);
+        }
+    }
+
+    /**
+     * 取指定币种的金额小计
+     *
+     * @param rows     分币种小计
+     * @param currency 展示币种
+     * @return 该币种金额；没有该币种时为 0
+     */
+    private BigDecimal amountOf(List<CurrencyAmount> rows, String currency) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (CurrencyAmount row : rows) {
+            if (currency.equals(row.currency())) {
+                sum = sum.add(row.amount());
+            }
+        }
+        return sum;
+    }
+
+    /**
+     * 成交笔数（笔数与币种无关，可以跨币种相加；金额不行）
+     *
+     * @param rows 分币种小计
+     * @return 总笔数
+     */
+    private long totalOrders(List<CurrencyAmount> rows) {
+        long total = 0L;
+        for (CurrencyAmount row : rows) {
+            total += row.orders();
+        }
+        return total;
+    }
+
+    /**
+     * 非展示币种清单
+     *
+     * <p>返回纯币种码（如 {@code USD/EUR}），中文全部留在调用处的词条模板里：
+     * 概览文案要走 i18n 词条包，拼进辅助方法的中文门禁扫不到，也就翻不出去。</p>
+     *
+     * @param paid     收款分币种小计
+     * @param refunds  退款分币种小计
+     * @param currency 展示币种
+     * @return 形如 {@code USD/EUR} 的清单；只有一种币种时返回 {@code null}
+     */
+    private String otherCurrencies(List<CurrencyAmount> paid, List<CurrencyAmount> refunds, String currency) {
+        Set<String> others = new LinkedHashSet<>();
+        for (CurrencyAmount row : paid) {
+            collectOther(others, row, currency);
+        }
+        for (CurrencyAmount row : refunds) {
+            collectOther(others, row, currency);
+        }
+        return others.isEmpty() ? null : String.join("/", others);
+    }
+
+    /**
+     * 收集非展示币种
+     *
+     * @param target   目标集合
+     * @param row      分币种小计
+     * @param currency 展示币种
+     */
+    private void collectOther(Set<String> target, CurrencyAmount row, String currency) {
+        if (!currency.equals(row.currency())) {
+            target.add(row.currency());
+        }
     }
 
     /**
@@ -185,16 +317,6 @@ public class PayOverviewProvider implements OverviewProvider {
      */
     private PendingStat pendingOrZero(PendingStat pending) {
         return pending == null ? new PendingStat(0L, 0L) : pending;
-    }
-
-    /**
-     * 金额兜底
-     *
-     * @param amount 口径返回值，可空
-     * @return 非空金额
-     */
-    private BigDecimal refundOrZero(BigDecimal amount) {
-        return amount == null ? BigDecimal.ZERO : amount;
     }
 
     /**
@@ -214,22 +336,46 @@ public class PayOverviewProvider implements OverviewProvider {
     }
 
     /**
-     * 把按天聚合折成"日期 → 金额"
+     * 把按天 + 币种聚合折成"日期 → 展示币种金额"
      *
-     * @param rows 聚合行
+     * <p>只留展示币种：把 USD 的当日金额加到 CNY 的那一天上，折线图的点
+     * 就成了一个不存在的数。</p>
+     *
+     * @param rows     聚合行
+     * @param currency 展示币种
      * @return 日期索引；入参为空时返回空表
      */
-    private Map<LocalDate, BigDecimal> indexByDay(List<DayAmount> rows) {
+    private Map<LocalDate, BigDecimal> indexByDay(List<DayAmount> rows, String currency) {
         Map<LocalDate, BigDecimal> byDay = new HashMap<>();
         if (rows == null) {
             return byDay;
         }
         for (DayAmount row : rows) {
-            if (row.day() != null && row.amount() != null) {
+            if (row.day() != null && row.amount() != null && currency.equals(row.currency())) {
                 byDay.merge(row.day(), row.amount(), BigDecimal::add);
             }
         }
         return byDay;
+    }
+
+    /**
+     * 渠道聚合里只留展示币种
+     *
+     * @param rows     渠道 + 币种聚合
+     * @param currency 展示币种
+     * @return 该币种的渠道行；入参为空时返回空列表
+     */
+    private List<ChannelAmount> channelsOf(List<ChannelAmount> rows, String currency) {
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+        List<ChannelAmount> kept = new ArrayList<>(rows.size());
+        for (ChannelAmount row : rows) {
+            if (currency.equals(row.currency())) {
+                kept.add(row);
+            }
+        }
+        return kept;
     }
 
     /**

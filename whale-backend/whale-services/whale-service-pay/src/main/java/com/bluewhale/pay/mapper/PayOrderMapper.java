@@ -198,24 +198,28 @@ public interface PayOrderMapper extends BaseMapper<PayOrderPo> {
                              @Param("to") LocalDateTime to);
 
     /**
-     * 时间窗内的收款统计（度支殿概览 T5.3）
+     * 时间窗内的收款统计，按币种分组（度支殿概览 T5.3）
      *
      * <p>口径按 {@code pay_time} 而不是 {@code create_time}：今天建的单一周后才付款，
      * 钱是后到账的。条件列不套函数（{@code >= / <}），保住 {@code idx_tenant_pay_time}。</p>
      *
+     * <p>{@code amount} 是原币金额，必须带 {@code currency} 分组：跨币种求和得到的
+     * 数字没有任何含义（1000 CNY + 1000 USD ≠ 2000）。</p>
+     *
      * @param tenantId 租户 ID
      * @param from 起始时刻（含）
      * @param to 截止时刻（不含）
-     * @return 笔数与金额；无数据时金额为 0
+     * @return 每个币种一行，金额降序；无数据时为空列表
      */
-    @Select("SELECT COUNT(*) AS paidOrders, COALESCE(SUM(amount), 0) AS paidAmount "
+    @Select("SELECT currency AS currency, COUNT(*) AS paidOrders, COALESCE(SUM(amount), 0) AS paidAmount "
             + "FROM pay_order "
             + "WHERE tenant_id = #{tenantId} AND deleted = 0 "
             + "AND status IN ('PAID', 'REFUNDED') "
-            + "AND pay_time >= #{from} AND pay_time < #{to}")
-    PayPaidStatPo sumPaidBetween(@Param("tenantId") Long tenantId,
-                                 @Param("from") LocalDateTime from,
-                                 @Param("to") LocalDateTime to);
+            + "AND pay_time >= #{from} AND pay_time < #{to} "
+            + "GROUP BY currency ORDER BY paidAmount DESC")
+    List<PayPaidStatPo> sumPaidBetween(@Param("tenantId") Long tenantId,
+                                       @Param("from") LocalDateTime from,
+                                       @Param("to") LocalDateTime to);
 
     /**
      * 今日建单量（度支殿概览 T5.3）
@@ -250,7 +254,7 @@ public interface PayOrderMapper extends BaseMapper<PayOrderPo> {
                                   @Param("staleBefore") LocalDateTime staleBefore);
 
     /**
-     * 近 N 日收款趋势（度支殿概览 T5.3）
+     * 近 N 日收款趋势，按天 + 币种分组（度支殿概览 T5.3）
      *
      * <p>只在输出上套 {@code DATE()}，条件列保持原始列：把函数写进 {@code WHERE}
      * 会让时间索引失效。</p>
@@ -258,32 +262,33 @@ public interface PayOrderMapper extends BaseMapper<PayOrderPo> {
      * @param tenantId 租户 ID
      * @param from 起始时刻（含）
      * @param to 截止时刻（不含）
-     * @return 每天一行，缺数据的日期由调用方补 0
+     * @return 每天每币种一行，缺数据的日期由调用方补 0
      */
-    @Select("SELECT DATE(pay_time) AS day, COALESCE(SUM(amount), 0) AS amount "
+    @Select("SELECT DATE(pay_time) AS day, currency AS currency, COALESCE(SUM(amount), 0) AS amount "
             + "FROM pay_order "
             + "WHERE tenant_id = #{tenantId} AND deleted = 0 "
             + "AND status IN ('PAID', 'REFUNDED') "
             + "AND pay_time >= #{from} AND pay_time < #{to} "
-            + "GROUP BY DATE(pay_time) ORDER BY day")
+            + "GROUP BY DATE(pay_time), currency ORDER BY day")
     List<PayDayAmountPo> sumPaidByDay(@Param("tenantId") Long tenantId,
                                       @Param("from") LocalDateTime from,
                                       @Param("to") LocalDateTime to);
 
     /**
-     * 时间窗内按渠道聚合收款（度支殿概览 T5.3）
+     * 时间窗内按渠道 + 币种聚合收款（度支殿概览 T5.3）
      *
      * @param tenantId 租户 ID
      * @param from 起始时刻（含）
      * @param to 截止时刻（不含）
-     * @return 每个渠道一行，按金额降序
+     * @return 每个渠道每个币种一行，按金额降序
      */
-    @Select("SELECT channel AS channel, COUNT(*) AS orders, COALESCE(SUM(amount), 0) AS amount "
+    @Select("SELECT channel AS channel, currency AS currency, COUNT(*) AS orders, "
+            + "COALESCE(SUM(amount), 0) AS amount "
             + "FROM pay_order "
             + "WHERE tenant_id = #{tenantId} AND deleted = 0 "
             + "AND status IN ('PAID', 'REFUNDED') "
             + "AND pay_time >= #{from} AND pay_time < #{to} "
-            + "GROUP BY channel ORDER BY amount DESC")
+            + "GROUP BY channel, currency ORDER BY amount DESC")
     List<PayChannelAmountPo> sumPaidByChannel(@Param("tenantId") Long tenantId,
                                               @Param("from") LocalDateTime from,
                                               @Param("to") LocalDateTime to);

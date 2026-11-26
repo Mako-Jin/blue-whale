@@ -4,6 +4,7 @@ import com.bluewhale.pay.mapper.PayOrderMapper;
 import com.bluewhale.pay.mapper.PayReconcileDiffMapper;
 import com.bluewhale.pay.mapper.PayTransactionMapper;
 import com.bluewhale.pay.mapper.stat.PayChannelAmountPo;
+import com.bluewhale.pay.mapper.stat.PayCurrencyAmountPo;
 import com.bluewhale.pay.mapper.stat.PayDayAmountPo;
 import com.bluewhale.pay.mapper.stat.PayPaidStatPo;
 import com.bluewhale.pay.mapper.stat.PayPendingStatPo;
@@ -63,36 +64,59 @@ class PayOverviewStatQueryImplTest {
     @DisplayName("paidBetween：有数据时返回笔数与金额")
     void shouldReturnPaidStat() {
         PayPaidStatPo row = new PayPaidStatPo();
+        row.setCurrency("CNY");
         row.setPaidOrders(12L);
         row.setPaidAmount(new BigDecimal("34560.00"));
-        when(payOrderMapper.sumPaidBetween(TENANT_ID, FROM, TO)).thenReturn(row);
+        when(payOrderMapper.sumPaidBetween(TENANT_ID, FROM, TO)).thenReturn(List.of(row));
 
-        PayOverviewStatQuery.PaidStat stat = query.paidBetween(TENANT_ID, FROM, TO);
+        List<PayOverviewStatQuery.CurrencyAmount> stat = query.paidBetween(TENANT_ID, FROM, TO);
 
-        assertEquals(12L, stat.orders());
-        assertEquals(0, new BigDecimal("34560.00").compareTo(stat.amount()));
+        assertEquals(1, stat.size());
+        assertEquals("CNY", stat.get(0).currency());
+        assertEquals(12L, stat.get(0).orders());
+        assertEquals(0, new BigDecimal("34560.00").compareTo(stat.get(0).amount()));
     }
 
     @Test
-    @DisplayName("paidBetween：null 行的计数与金额折算为 0")
+    @DisplayName("paidBetween：各币种分别成行，不做跨币种合并")
+    void shouldKeepCurrenciesSeparate() {
+        PayPaidStatPo cny = new PayPaidStatPo();
+        cny.setCurrency("CNY");
+        cny.setPaidOrders(2L);
+        cny.setPaidAmount(new BigDecimal("1000.00"));
+        PayPaidStatPo usd = new PayPaidStatPo();
+        usd.setCurrency("usd");
+        usd.setPaidOrders(1L);
+        usd.setPaidAmount(new BigDecimal("300.00"));
+        when(payOrderMapper.sumPaidBetween(TENANT_ID, FROM, TO)).thenReturn(List.of(cny, usd));
+
+        List<PayOverviewStatQuery.CurrencyAmount> stat = query.paidBetween(TENANT_ID, FROM, TO);
+
+        assertEquals(2, stat.size());
+        assertEquals(0, new BigDecimal("1000.00").compareTo(stat.get(0).amount()));
+        assertEquals("USD", stat.get(1).currency(), "币种统一大写，避免 cny/CNY 拆成两组");
+        assertEquals(0, new BigDecimal("300.00").compareTo(stat.get(1).amount()));
+    }
+
+    @Test
+    @DisplayName("paidBetween：null 行的计数与金额折算为 0，币种兜底 UNKNOWN")
     void shouldDefaultNullPaidRowToZero() {
-        when(payOrderMapper.sumPaidBetween(TENANT_ID, FROM, TO)).thenReturn(new PayPaidStatPo());
+        when(payOrderMapper.sumPaidBetween(TENANT_ID, FROM, TO)).thenReturn(List.of(new PayPaidStatPo()));
 
-        PayOverviewStatQuery.PaidStat stat = query.paidBetween(TENANT_ID, FROM, TO);
+        List<PayOverviewStatQuery.CurrencyAmount> stat = query.paidBetween(TENANT_ID, FROM, TO);
 
-        assertEquals(0L, stat.orders());
-        assertEquals(0, BigDecimal.ZERO.compareTo(stat.amount()));
+        assertEquals(1, stat.size());
+        assertEquals("UNKNOWN", stat.get(0).currency());
+        assertEquals(0L, stat.get(0).orders());
+        assertEquals(0, BigDecimal.ZERO.compareTo(stat.get(0).amount()));
     }
 
     @Test
-    @DisplayName("paidBetween：mapper 无聚合行返回零值")
+    @DisplayName("paidBetween：mapper 无聚合行返回空列表")
     void shouldDefaultMissingPaidRowToZero() {
         when(payOrderMapper.sumPaidBetween(TENANT_ID, FROM, TO)).thenReturn(null);
 
-        PayOverviewStatQuery.PaidStat stat = query.paidBetween(TENANT_ID, FROM, TO);
-
-        assertEquals(0L, stat.orders());
-        assertEquals(0, BigDecimal.ZERO.compareTo(stat.amount()));
+        assertTrue(query.paidBetween(TENANT_ID, FROM, TO).isEmpty());
     }
 
     @Test
@@ -103,9 +127,9 @@ class PayOverviewStatQueryImplTest {
         assertEquals(0L, query.createdBetween(TENANT_ID, FROM, null));
         assertEquals(0L, query.createdBetween(TENANT_ID, TO, FROM));
 
-        assertEquals(0L, query.paidBetween(null, FROM, TO).orders());
+        assertTrue(query.paidBetween(null, FROM, TO).isEmpty());
         assertEquals(0L, query.timedOutClosedBetween(TENANT_ID, TO, FROM));
-        assertEquals(0, BigDecimal.ZERO.compareTo(query.refundBetween(null, FROM, TO)));
+        assertTrue(query.refundBetween(null, FROM, TO).isEmpty());
         assertEquals(0L, query.failedPaymentsBetween(TENANT_ID, FROM, null));
         assertTrue(query.paidByDay(null, FROM, TO).isEmpty());
         assertTrue(query.paidByChannel(TENANT_ID, TO, FROM).isEmpty());
@@ -172,21 +196,35 @@ class PayOverviewStatQueryImplTest {
     @Test
     @DisplayName("timedOutClosedBetween / refundBetween / failedPaymentsBetween：有效窗口返回 mapper 结果")
     void shouldReturnTransactionStats() {
+        PayCurrencyAmountPo refundRow = new PayCurrencyAmountPo();
+        refundRow.setCurrency("CNY");
+        refundRow.setOrders(2L);
+        refundRow.setAmount(new BigDecimal("1200.00"));
         when(payOrderMapper.countTimedOutClosed(TENANT_ID, FROM, TO)).thenReturn(4L);
-        when(payTransactionMapper.sumRefundBetween(TENANT_ID, FROM, TO)).thenReturn(new BigDecimal("1200.00"));
+        when(payTransactionMapper.sumRefundBetween(TENANT_ID, FROM, TO)).thenReturn(List.of(refundRow));
         when(payTransactionMapper.countFailedPayBetween(TENANT_ID, FROM, TO)).thenReturn(2L);
 
         assertEquals(4L, query.timedOutClosedBetween(TENANT_ID, FROM, TO));
-        assertEquals(0, new BigDecimal("1200.00").compareTo(query.refundBetween(TENANT_ID, FROM, TO)));
+        List<PayOverviewStatQuery.CurrencyAmount> refunds = query.refundBetween(TENANT_ID, FROM, TO);
+        assertEquals(1, refunds.size());
+        assertEquals("CNY", refunds.get(0).currency());
+        assertEquals(2L, refunds.get(0).orders());
+        assertEquals(0, new BigDecimal("1200.00").compareTo(refunds.get(0).amount()));
         assertEquals(2L, query.failedPaymentsBetween(TENANT_ID, FROM, TO));
     }
 
     @Test
-    @DisplayName("refundBetween：null 退款金额折算为 0")
+    @DisplayName("refundBetween：null 退款行返回空列表，null 金额折算为 0")
     void shouldDefaultNullRefundAmountToZero() {
         when(payTransactionMapper.sumRefundBetween(TENANT_ID, FROM, TO)).thenReturn(null);
+        assertTrue(query.refundBetween(TENANT_ID, FROM, TO).isEmpty());
 
-        assertEquals(0, BigDecimal.ZERO.compareTo(query.refundBetween(TENANT_ID, FROM, TO)));
+        PayCurrencyAmountPo nullAmount = new PayCurrencyAmountPo();
+        nullAmount.setCurrency("CNY");
+        when(payTransactionMapper.sumRefundBetween(TENANT_ID, FROM, TO)).thenReturn(List.of(nullAmount));
+        List<PayOverviewStatQuery.CurrencyAmount> refunds = query.refundBetween(TENANT_ID, FROM, TO);
+        assertEquals(1, refunds.size());
+        assertEquals(0, BigDecimal.ZERO.compareTo(refunds.get(0).amount()));
     }
 
     @Test
@@ -194,9 +232,11 @@ class PayOverviewStatQueryImplTest {
     void shouldSkipNullDayAndDefaultNullAmount() {
         PayDayAmountPo nullDay = new PayDayAmountPo();
         nullDay.setDay(null);
+        nullDay.setCurrency("CNY");
         nullDay.setAmount(new BigDecimal("10.00"));
         PayDayAmountPo nullAmount = new PayDayAmountPo();
         nullAmount.setDay(LocalDate.of(2026, 11, 2));
+        nullAmount.setCurrency("CNY");
         nullAmount.setAmount(null);
         when(payOrderMapper.sumPaidByDay(TENANT_ID, FROM, TO)).thenReturn(List.of(nullDay, nullAmount));
 
@@ -208,17 +248,25 @@ class PayOverviewStatQueryImplTest {
     }
 
     @Test
-    @DisplayName("paidByDay：正常返回按天聚合，null 金额按 0 处理")
-    void shouldReturnPaidByDay() {
-        PayDayAmountPo row = new PayDayAmountPo();
-        row.setDay(LocalDate.of(2026, 11, 3));
-        row.setAmount(new BigDecimal("88.00"));
-        when(payOrderMapper.sumPaidByDay(TENANT_ID, FROM, TO)).thenReturn(List.of(row));
+    @DisplayName("paidByDay：同一天的不同币种各自成行，不合并")
+    void shouldReturnPaidByDayPerCurrency() {
+        PayDayAmountPo cny = new PayDayAmountPo();
+        cny.setDay(LocalDate.of(2026, 11, 3));
+        cny.setCurrency("CNY");
+        cny.setAmount(new BigDecimal("88.00"));
+        PayDayAmountPo usd = new PayDayAmountPo();
+        usd.setDay(LocalDate.of(2026, 11, 3));
+        usd.setCurrency("USD");
+        usd.setAmount(new BigDecimal("12.00"));
+        when(payOrderMapper.sumPaidByDay(TENANT_ID, FROM, TO)).thenReturn(List.of(cny, usd));
 
         List<PayOverviewStatQuery.DayAmount> result = query.paidByDay(TENANT_ID, FROM, TO);
 
-        assertEquals(1, result.size());
+        assertEquals(2, result.size());
+        assertEquals("CNY", result.get(0).currency());
         assertEquals(0, new BigDecimal("88.00").compareTo(result.get(0).amount()));
+        assertEquals("USD", result.get(1).currency());
+        assertEquals(0, new BigDecimal("12.00").compareTo(result.get(1).amount()));
     }
 
     @Test
@@ -226,14 +274,17 @@ class PayOverviewStatQueryImplTest {
     void shouldNormalizeChannelAndDefaultNulls() {
         PayChannelAmountPo blank = new PayChannelAmountPo();
         blank.setChannel("  ");
+        blank.setCurrency("CNY");
         blank.setOrders(null);
         blank.setAmount(null);
         PayChannelAmountPo nullChannel = new PayChannelAmountPo();
         nullChannel.setChannel(null);
+        nullChannel.setCurrency("CNY");
         nullChannel.setOrders(2L);
         nullChannel.setAmount(new BigDecimal("20.00"));
         PayChannelAmountPo normal = new PayChannelAmountPo();
         normal.setChannel("ALIPAY");
+        normal.setCurrency("CNY");
         normal.setOrders(3L);
         normal.setAmount(new BigDecimal("30.00"));
         when(payOrderMapper.sumPaidByChannel(TENANT_ID, FROM, TO))
@@ -243,12 +294,36 @@ class PayOverviewStatQueryImplTest {
 
         assertEquals(3, result.size());
         assertEquals("UNKNOWN", result.get(0).channel());
+        assertEquals("CNY", result.get(0).currency());
         assertEquals(0L, result.get(0).orders());
         assertEquals(0, BigDecimal.ZERO.compareTo(result.get(0).amount()));
         assertEquals("UNKNOWN", result.get(1).channel());
         assertEquals(2L, result.get(1).orders());
         assertEquals("ALIPAY", result.get(2).channel());
         assertEquals(0, new BigDecimal("30.00").compareTo(result.get(2).amount()));
+    }
+
+    @Test
+    @DisplayName("paidByChannel：同一渠道的不同币种各自成行，不合并")
+    void shouldReturnPaidByChannelPerCurrency() {
+        PayChannelAmountPo cny = new PayChannelAmountPo();
+        cny.setChannel("ALIPAY");
+        cny.setCurrency("CNY");
+        cny.setOrders(3L);
+        cny.setAmount(new BigDecimal("300.00"));
+        PayChannelAmountPo usd = new PayChannelAmountPo();
+        usd.setChannel("ALIPAY");
+        usd.setCurrency("USD");
+        usd.setOrders(1L);
+        usd.setAmount(new BigDecimal("50.00"));
+        when(payOrderMapper.sumPaidByChannel(TENANT_ID, FROM, TO)).thenReturn(List.of(cny, usd));
+
+        List<PayOverviewStatQuery.ChannelAmount> result = query.paidByChannel(TENANT_ID, FROM, TO);
+
+        assertEquals(2, result.size());
+        assertEquals("CNY", result.get(0).currency());
+        assertEquals("USD", result.get(1).currency());
+        assertEquals(0, new BigDecimal("50.00").compareTo(result.get(1).amount()));
     }
 
     @Test
