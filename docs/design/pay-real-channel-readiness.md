@@ -583,7 +583,6 @@ public interface PayChannelAdapter {
 3. 并发/幂等/故障注入集成测试（需 MySQL 环境）。
 4. `queryStatus` 扩展为可返回渠道流水号的 `queryResult`，补齐自动收敛时 `channel_trade_no` 为空的问题。
 5. `Money` 值对象与统计 SQL 按币种分组，最迟在批量对账（阶段 3）施工前完成——阶段 3 未引入，概览多币种仍待处理。
-6. auth 模块补 `sys:pay:reconcile:handle` / `sys:pay:reconcile:run` 权限种子，并对 `tenant_admin` 授权。
 
 ### 已修正问题项
 
@@ -591,6 +590,10 @@ public interface PayChannelAdapter {
 2. 概览统计 SQL `SUM(amount)` 未按币种分组，多币种上线会算错；已纳入骨架二施工前约束。
 3. ~~`PayChannelResult` 只有流水号、无法表达「受理中」~~ → 已增加 `PayChannelStatus`（阶段 1）。
 4. 回调路径若复用 `X-Internal-Token` 会与渠道验签冲突，已明确回调独立鉴权、网关剥离权限头。
+5. ~~auth 模块缺 `sys:pay:reconcile:handle` / `sys:pay:reconcile:run` 权限种子~~ → 已由 auth `V48__pay_reconcile_action_permissions.sql`
+   补齐（id 2426/2427）并授予 `tenant_admin`；按三员分立口径不授予 `system_admin`，`super_admin` 由内置全量覆盖。
+   存量教训：`@RequirePermission` 只是字符串，漏种子时编译/启动/单测全绿、只有真人点按钮才 403，
+   `scripts/security/check-perm-coverage.py` 可复查。
 
 ---
 

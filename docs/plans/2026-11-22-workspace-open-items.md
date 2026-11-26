@@ -58,7 +58,7 @@
 | 3 | 并发/幂等/故障注入集成测试 | MySQL 环境覆盖重复 pay、同 `refundNo` 并发、通知 DEAD、`applyRefund` 超额 |
 | 4 | `queryStatus` 扩展为 `queryResult` | 自动收敛时可回填 `channel_trade_no` |
 | 5 | `Money` 值对象 + 统计 SQL 按币种分组 | 多币种上线不出现 `SUM` 混算 |
-| 6 | auth 补 `sys:pay:reconcile:handle` / `sys:pay:reconcile:run` 权限种子 | 新增权限码可下发并对 `tenant_admin` 授权 |
+| 6 | auth 补 `sys:pay:reconcile:handle` / `sys:pay:reconcile:run` 权限种子 | **已交付（2026-11-26）**：V48（id 2426/2427）授予 `tenant_admin`；同批还补了告警静默/确认 4 个漏建权限码（V49） |
 
 #### 1.2.3 whale-file 批次 7 收尾（4 项，2026-11-26 全部收口）
 
@@ -178,3 +178,6 @@
 5. ~~auth 台账全部 AUTH-xx 与风险项~~ → 2026-11-11 全量销账，转为历史台账。
 6. ~~workflow backlog 全部 8 项~~ → 全部结案（加签/选路模拟/版本快照/BPMN-DI/画布能力/泳道/人工复核）。
 7. ~~文件批次 1–7、表单扩展批次 1–5~~ → 已完成，剩余项见 §1.2.3。
+8. ~~代码里引用、库里从未播种的 6 个权限码（对账处置/手动对账、告警静默三码、告警确认）~~ → 2026-11-26 补齐
+   （auth `V48` / `V49`，id 2426–2431）。发现方式：`scripts/security/check-perm-coverage.py` 对现网库比对，
+   当时共 9 个缺失，其中 3 个属 V40/V47 待应用迁移。教训：迁移写了不等于现网库有，门禁必须对着真库跑。
