@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
 
@@ -72,4 +73,68 @@ public interface PayArchiveMapper {
     @Delete("DELETE FROM pay_notify_task WHERE status = 'SUCCESS' AND create_time < #{before} "
             + "ORDER BY id LIMIT #{limit}")
     int deleteArchivedNotifyTasks(@Param("before") LocalDateTime before, @Param("limit") int limit);
+
+    /* ------------------------------------------------------------------
+       以下为容量 / 积压观测查询，供指标与运维告警使用。
+       谓词与上面的搬迁语句逐字一致：积压数必须等于"下一轮还要搬多少行"，
+       自造一个更宽松或更严格的谓词，指标就会与归档行为对不上。
+       ------------------------------------------------------------------ */
+
+    /**
+     * 热表中已过保留期、尚未搬迁的支付流水行数
+     *
+     * @param before 创建时间早于该时刻
+     * @return 积压行数
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT COUNT(*) FROM pay_transaction WHERE create_time < #{before}")
+    long countTransactionBacklog(@Param("before") LocalDateTime before);
+
+    /**
+     * 热表中已过保留期、尚未搬迁的成功通知任务行数
+     *
+     * @param before 创建时间早于该时刻
+     * @return 积压行数
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT COUNT(*) FROM pay_notify_task WHERE status = 'SUCCESS' AND create_time < #{before}")
+    long countNotifyTaskBacklog(@Param("before") LocalDateTime before);
+
+    /**
+     * 流水归档表总行数（容量口径）
+     *
+     * @return 行数
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT COUNT(*) FROM pay_transaction_history")
+    long countTransactionHistory();
+
+    /**
+     * 通知归档表总行数（容量口径）
+     *
+     * @return 行数
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT COUNT(*) FROM pay_notify_task_history")
+    long countNotifyTaskHistory();
+
+    /**
+     * 流水归档表中已超出合规保留期的行数（不自动删除，只提示人工评估）
+     *
+     * @param before 创建时间早于该时刻
+     * @return 行数
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT COUNT(*) FROM pay_transaction_history WHERE create_time < #{before}")
+    long countTransactionHistoryOverdue(@Param("before") LocalDateTime before);
+
+    /**
+     * 通知归档表中已超出合规保留期的行数
+     *
+     * @param before 创建时间早于该时刻
+     * @return 行数
+     */
+    @InterceptorIgnore(tenantLine = "true")
+    @Select("SELECT COUNT(*) FROM pay_notify_task_history WHERE create_time < #{before}")
+    long countNotifyTaskHistoryOverdue(@Param("before") LocalDateTime before);
 }

@@ -7,6 +7,7 @@ import com.bluewhale.overview.model.OverviewFormat;
 import com.bluewhale.overview.model.OverviewSnapshot;
 import com.bluewhale.overview.model.OverviewTone;
 import com.bluewhale.overview.support.Overviews;
+import com.bluewhale.pay.monitor.PayArchiveMonitor;
 import com.bluewhale.pay.service.PayOverviewStatQuery;
 import com.bluewhale.pay.service.PayOverviewStatQuery.ChannelAmount;
 import com.bluewhale.pay.service.PayOverviewStatQuery.CurrencyAmount;
@@ -78,6 +79,12 @@ public class PayOverviewProvider implements OverviewProvider {
     /** 待支付单"超时"判定：超过它仍未支付，按回调丢失排查 */
     private static final Duration STALE_AFTER = Duration.ofHours(24);
 
+    /** 归档断流告警阈值（天）：日常是每天 3 点跑一轮，两天没成功就不是"今天晚了" */
+    private static final long ARCHIVE_STALE_ALERT_DAYS = 2L;
+
+    /** 热表积压告警阈值（行）：到这个量级单轮归档已经追不上，得调大批次或加频次 */
+    private static final long ARCHIVE_BACKLOG_ALERT = 50_000L;
+
     /** 横轴标签：月-日 */
     private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("MM-dd", Locale.CHINA);
 
@@ -90,13 +97,18 @@ public class PayOverviewProvider implements OverviewProvider {
     /** 统计口径 */
     private final PayOverviewStatQuery statQuery;
 
+    /** 归档可观测性：断流天数与热表积压都取内存快照，概览轮询不额外查库 */
+    private final PayArchiveMonitor archiveMonitor;
+
     /**
      * 构造 provider
      *
-     * @param statQuery 统计口径
+     * @param statQuery      统计口径
+     * @param archiveMonitor 归档可观测性（内存快照，无 DB 开销）
      */
-    public PayOverviewProvider(PayOverviewStatQuery statQuery) {
+    public PayOverviewProvider(PayOverviewStatQuery statQuery, PayArchiveMonitor archiveMonitor) {
         this.statQuery = statQuery;
+        this.archiveMonitor = archiveMonitor;
     }
 
     @Override
@@ -186,6 +198,7 @@ public class PayOverviewProvider implements OverviewProvider {
             builder.link(Overviews.link("pay-orders", "支付单管理", ORDER_PAGE_PATH, PERMISSION));
         }
         appendAlerts(builder, failed, pending, openDiff, amountDiff);
+        appendArchiveAlerts(builder);
         return builder.build();
     }
 
@@ -486,6 +499,30 @@ public class PayOverviewProvider implements OverviewProvider {
         if (openDiff > 0) {
             builder.alert(OverviewAlertLevel.WARNING,
                     "存在 " + openDiff + " 笔对账差异待处理", Math.toIntExact(openDiff));
+        }
+    }
+
+    /**
+     * 追加归档告警：断流与积压各一条，根因不同可并存
+     *
+     * <p>两条都是「钱没事、账本要出事」的信号：断流说明归档作业没跑成（数据都还在，
+     * 只是热表越来越胖），积压说明单轮追不上（再拖下去查询延迟会先出问题）。
+     * 数据一行没丢，所以是 WARNING 而不是 CRITICAL——但也不能不报，这类问题在
+     * 监控缺席时的表现是彻底无声。</p>
+     *
+     * @param builder 组装器
+     */
+    private void appendArchiveAlerts(Overviews.Builder builder) {
+        long stale = archiveMonitor.staleDays();
+        if (stale >= ARCHIVE_STALE_ALERT_DAYS) {
+            builder.alert(OverviewAlertLevel.WARNING,
+                    "归档作业 " + stale + " 天未成功，支付流水未归档", Math.toIntExact(stale));
+        }
+        long backlog = archiveMonitor.hotBacklogTotal();
+        if (backlog >= ARCHIVE_BACKLOG_ALERT) {
+            builder.alert(OverviewAlertLevel.WARNING,
+                    "热表有 " + backlog + " 行已过保留期未归档，归档任务可能没跑完",
+                    (int) Math.min(Integer.MAX_VALUE, backlog));
         }
     }
 }

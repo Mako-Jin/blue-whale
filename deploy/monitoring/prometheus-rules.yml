@@ -171,3 +171,37 @@ groups:
         annotations:
           summary: '审计 MQ 毒消息增多'
           description: '近 15 分钟有 {{ $value }} 条审计消息被拒绝并转入死信队列，请检查生产者版本与消息契约，修复后经 /audit/internal/mq/dlq/replay 重放。'
+
+  # 支付服务业务指标（whale-service-pay 的 /actuator/prometheus）
+  # 归档是无人值守作业，失败形态是「什么都没发生」；这三条把静默补成可告警的正数。
+  - name: bluewhale-pay
+    rules:
+      - alert: PayArchiveStalled
+        expr: max(pay_archive_stale_days) > 1
+        for: 1h
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: '支付归档作业已停摆'
+          description: '距上次完整成功归档 {{ $value }} 天（阈值 1 天，-1 表示本次部署后从未成功，不会命中本规则）。请检查 whale.pay.archive.cron 是否被停用、ShedLock 是否卡死、上一轮是否持续失败。数据未丢失，但热表会持续膨胀。'
+
+      - alert: PayArchiveBacklogHigh
+        expr: sum(pay_archive_hot_backlog) > 50000
+        for: 30m
+        labels:
+          severity: warning
+          team: platform
+        annotations:
+          summary: '支付热表归档积压过高'
+          description: '已过保留期仍未归档的行数合计 {{ $value }} 并持续 30 分钟，单轮归档追不上写入；请调大 whale.pay.archive.max-batches-per-run / batch-size，或把 cron 改为一天多轮。'
+
+      - alert: PayArchiveHistoryOverdue
+        expr: sum(pay_archive_history_overdue) > 0
+        for: 24h
+        labels:
+          severity: info
+          team: compliance
+        annotations:
+          summary: '归档表存在超出合规保留期的支付数据'
+          description: '超过 whale.pay.archive.compliance-retention-days（默认 5 年）的归档行数 {{ $value }}。系统不自动清理资金证据，请按合规要求人工评估后走独立清理流程。'

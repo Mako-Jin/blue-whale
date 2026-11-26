@@ -101,12 +101,18 @@ whale:
       backoff-seconds: ${WHALE_PAY_CLOSE_BACKOFF_SECONDS:60}
       max-backoff-seconds: ${WHALE_PAY_CLOSE_MAX_BACKOFF_SECONDS:3600}
     # 数据归档：支付流水保留 180 天、成功通知保留 30 天；PENDING/DEAD 永不归档。
+    # compliance-retention-days 是合规下限（《非银行支付机构网络支付业务管理办法》要求
+    # 客户交易记录至少保存 5 年），历史表不做物理清理，超期只出指标与告警等人工评估。
     archive:
       transaction-retention-days: ${WHALE_PAY_ARCHIVE_TRANSACTION_DAYS:180}
       notify-success-retention-days: ${WHALE_PAY_ARCHIVE_NOTIFY_DAYS:30}
+      compliance-retention-days: ${WHALE_PAY_ARCHIVE_COMPLIANCE_DAYS:1825}
       batch-size: ${WHALE_PAY_ARCHIVE_BATCH_SIZE:500}
       max-batches-per-run: ${WHALE_PAY_ARCHIVE_MAX_BATCHES:200}
       cron: ${WHALE_PAY_ARCHIVE_CRON:0 0 3 * * ?}
+      # 指标刷新：积压走索引每 10 分钟一次；容量是无谓词 COUNT(*)，每小时一次
+      backlog-cron: ${WHALE_PAY_ARCHIVE_BACKLOG_CRON:0 */10 * * * ?}
+      capacity-cron: ${WHALE_PAY_ARCHIVE_CAPACITY_CRON:0 20 * * * ?}
 
 mybatis-plus:
   configuration:

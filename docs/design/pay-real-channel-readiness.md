@@ -545,6 +545,29 @@ public interface PayChannelAdapter {
 
 **验证**：`mvn -pl whale-services/whale-service-pay test` 100 项通过（新增归档 4 项：分批搬迁、通知截止时间、流水失败不阻断通知、单轮批次上限），Checkstyle 无 warning/error 级违规。
 
+### 7.7 待做项 1 落地记录：归档容量 / 合规保留期 / 运维告警（2026-11-26）
+
+| 改动 | 内容 |
+|---|---|
+| `PayArchiveProperties` | 新增 `compliance-retention-days`（默认 1825 = 5 年）与启动期 `@PostConstruct validate()`：批次上下界、保留天数为正、`transaction < compliance`、`notify ≤ transaction` 四组关系任一不成立即拒绝启动 |
+| `PayArchiveMapper` | 新增 6 个只读查询：热表积压 2（谓词与搬迁语句逐字一致）、归档表总行数 2、归档表超合规期 2 |
+| `PayArchiveMonitor`（新） | 6 个指标：`pay.archive.rows` / `pay.archive.failures`（Counter，按 `table` 分标签）、`pay.archive.stale.days`、`pay.archive.hot.backlog`、`pay.archive.history.rows`、`pay.archive.history.overdue`（Gauge，按 `table` 分标签）；积压每 10 分钟刷一次（走索引），容量每小时一次（无谓词 `COUNT(*)`） |
+| `PayArchiveServiceImpl` | 每轮写指标：两段分别记搬迁行数与失败数；<b>只有两段都干净结束</b>才记「完整成功」 |
+| `PayOverviewProvider` | 度支殿概览新增两条告警：归档断流 ≥ 2 天、热表积压 ≥ 50000 行（阈值均可调常量），读内存快照、轮询不查库 |
+| `V9__pay_archive_monitor_index.sql` | 四张表补单列 `idx_create_time`（热表现有 `(tenant_id, create_time)` 最左列是租户，跨租户归档谓词用不上） |
+| `deploy/monitoring/prometheus-rules.yml` | 新增 `bluewhale-pay` 组三条规则：`PayArchiveStalled`（warning，1h）、`PayArchiveBacklogHigh`（warning，30m）、`PayArchiveHistoryOverdue`（info，24h） |
+
+**与定稿的差异（理由随行）**
+
+1. <b>热表保留期（180 天）与合规保留期（5 年）拆成两个数。</b>定稿把两件事写在一句里，实际是两个不同性质的参数：热表保留期是<b>性能</b>取舍，合规保留期是<b>法律下限</b>（《非银行支付机构网络支付业务管理办法》要求客户交易记录自交易完成起至少保存 5 年）。归档只搬不删，180 天热表 + 5 年历史表同时满足两者；一旦 `transaction-retention-days ≥ compliance-retention-days`，归档就退化成「到期即删」，所以这两者的关系必须由启动期校验守住，不能只写在注释里。
+2. <b>超期数据不做自动物理清理。</b>支付流水是资金证据，`DELETE` 一次就不可回滚；`pay.archive.history.overdue` 与 `PayArchiveHistoryOverdue` 只把「该评估了」说出来，处置走独立的人工流程（对应 compliance 团队 label）。
+3. <b>断流天数在内存里，不新建心跳表。</b>代价是进程重启后归零，首轮 3 点归档前 `pay.archive.stale.days = -1`；因此 `-1` 与 `0` 必须可区分（单元测试钉住），告警表达式用 `> 1` 天然排除 `-1`，避免每次发版假报。为这一条指标新建一张心跳表，收益不抵一次迁移。
+4. <b>「完整成功」而不是「跑过」。</b>两段中任一段抛异常就不刷新成功时间——否则断流告警永远不响，失败只能靠翻日志发现，等于把本项要解决的问题又留在了原地。
+5. <b>积压 / 容量查询走定时刷新而不是 Gauge 回调。</b>沿用 `AuditArchiveBacklogGauge` 的既有取舍：`COUNT(*)` 在百万行表上是秒级扫描，Prometheus 15 秒抓一次等于让监控自己压垮库。查询失败沿用上次值（清零会让积压曲线凭空回落，看起来像"自己好了"）。
+
+**验证**：支付模块 139 项通过（新增 16 项：配置校验 6、监控 7、概览告警 3），Checkstyle 0 违规，概览文案 i18n 门禁 519 条 PASS（新增 2 条动态模板并在三份词条包登记）。三次负向验证全部精确报红后 `cp` 回拷还原：① 去掉 `recordSuccess()` → `shouldArchiveInBatches` 红；② 从未成功谎报为 0 → `shouldReportStaleDaysSemantics` 红；③ 改坏断流阈值 → `shouldAlertOnArchiveStale` 红；④ 注册表删一条 → i18n 门禁 FAIL（`[registry] 源码有模板但注册表缺失`）。
+<b>未验证</b>：`V9` 迁移与两个 `COUNT` 查询的索引命中未在真实 MySQL 上跑（本机 Docker/库不可用，受 B3 约束）；上线前须在 MySQL 8 上 `EXPLAIN` 确认 `idx_create_time` 被选中，并按迁移门禁重放两次验幂等。
+
 ---
 
 
@@ -574,17 +597,19 @@ public interface PayChannelAdapter {
 | 阶段 4：内网鉴权 + `whale-pay-client` SDK（代码侧） | 已完成（2026-11-22，见 7.4；部署侧待下发） |
 | 阶段 5：超时关单 + 通知可观测 + 部分退款/能力矩阵 | 已完成（2026-11-22，见 7.5） |
 | 阶段 6：数据生命周期与归档 | 已完成（2026-11-22，见 7.6） |
+| 归档容量 / 合规保留期 / 运维告警（待做项 1） | 已完成（2026-11-26，见 7.7） |
 | 本设计文档 | 已完成 |
 
 ### 待做项
 
-1. 归档容量与保留期按合规要求调整，并接入运维告警（当前归档结果仅落日志）。
-2. 部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy。
-3. 并发/幂等/故障注入集成测试（需 MySQL 环境）。
-4. `Money` 值对象：**评估后不做**。仓库里金额口径的真实缺陷是「跨币种 `SUM` 混算」，该问题已按币种分组解决（见已修正问题项 7）；
+1. 部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy。
+2. 并发/幂等/故障注入集成测试（需 MySQL 环境）。
+3. `Money` 值对象：**评估后不做**。仓库里金额口径的真实缺陷是「跨币种 `SUM` 混算」，该问题已按币种分组解决（见已修正问题项 7）；
    `Money` 只是把「金额 + 币种」绑成一个类型，改动要穿透 PO/VO/DTO/converter、对账/通知/归档与前端契约，
    而「每张支付单只有一个币种」已由 `pay_order.currency` 约束住，收益不足以覆盖回归面。
    后续若出现跨币种结算（汇率、多币种余额），应以一次独立的领域改造引入，而不是在统计口径里顺手加。
+4. `V9` 迁移与归档积压 / 容量两个 `COUNT` 查询的索引命中待真实 MySQL 验证（本机无库，受 B3 约束），
+   并入待做项 2 的同一轮环境作业。
 
 ### 已修正问题项
 
@@ -608,6 +633,10 @@ public interface PayChannelAdapter {
    其余币种按币种码写进口径说明、`已到账`/`成功退款` 副标带币种码，本屏不做汇率换算。
    真实 MySQL 8 复现：旧写法 `3 笔/2500.00`，新写法 `CNY 2/1500.00 + USD 1/1000.00`；
    支付模块 123 项（新增 5）+ checkstyle 0，概览文案 i18n 门禁 517 条 PASS（新增 4 条动态模板，同批修掉文件配额告警的漏登记）。
+8. ~~归档结果只落日志、容量与保留期无合规口径、失败无人知道~~ → 2026-11-26 已修（见 7.7）：
+   热表保留期（性能参数）与合规保留期（5 年法定下限）拆成两个数并由启动期校验守住关系，
+   归档结果落 6 个 `pay.archive.*` 指标 + 度支殿两条告警 + Prometheus 三条规则 + 四张表 `idx_create_time`。
+   关键取舍：超期数据不自动物理清理（资金证据），断流天数放内存不新建心跳表（`-1` 与 `0` 语义在单测里钉住）。
 
 ---
 

@@ -4,6 +4,7 @@ import com.bluewhale.overview.OverviewContext;
 import com.bluewhale.overview.model.OverviewAlertLevel;
 import com.bluewhale.overview.model.OverviewKpi;
 import com.bluewhale.overview.model.OverviewSnapshot;
+import com.bluewhale.pay.monitor.PayArchiveMonitor;
 import com.bluewhale.pay.service.PayOverviewStatQuery;
 import com.bluewhale.pay.service.PayOverviewStatQuery.ChannelAmount;
 import com.bluewhale.pay.service.PayOverviewStatQuery.CurrencyAmount;
@@ -47,6 +48,9 @@ class PayOverviewProviderTest {
 
     @Mock
     private PayOverviewStatQuery statQuery;
+
+    @Mock
+    private PayArchiveMonitor archiveMonitor;
 
     @InjectMocks
     private PayOverviewProvider provider;
@@ -263,6 +267,58 @@ class PayOverviewProviderTest {
         assertTrue(snapshot.alerts().get(0).text().contains("金额不一致"));
         assertEquals(OverviewAlertLevel.WARNING, snapshot.alerts().get(1).level());
         assertEquals(3d, kpi(snapshot, "reconcileDiff"));
+    }
+
+    /**
+     * 归档断流告警：3 天没成功 → WARNING（归档是无人值守作业，不报就彻底无声）
+     */
+    @Test
+    @DisplayName("告警：归档断流 3 天 → WARNING")
+    void shouldAlertOnArchiveStale() {
+        stubBaseline(emptyPaid(), 0L, new PendingStat(0L, 0L),
+                List.of(), 0L, List.of(), List.of());
+        when(archiveMonitor.staleDays()).thenReturn(3L);
+
+        OverviewSnapshot snapshot = provider.build(contextWith(Set.of("sys:pay:list")));
+
+        assertEquals(1, snapshot.alerts().size());
+        assertEquals(OverviewAlertLevel.WARNING, snapshot.alerts().get(0).level());
+        assertTrue(snapshot.alerts().get(0).text().contains("3 天未成功"),
+                snapshot.alerts().get(0).text());
+    }
+
+    /**
+     * 积压告警：热表积压到阈值 → WARNING（数据没丢，但查询延迟会先出问题）
+     */
+    @Test
+    @DisplayName("告警：热表积压 50000 行 → WARNING")
+    void shouldAlertOnArchiveBacklog() {
+        stubBaseline(emptyPaid(), 0L, new PendingStat(0L, 0L),
+                List.of(), 0L, List.of(), List.of());
+        when(archiveMonitor.hotBacklogTotal()).thenReturn(50_000L);
+
+        OverviewSnapshot snapshot = provider.build(contextWith(Set.of("sys:pay:list")));
+
+        assertEquals(1, snapshot.alerts().size());
+        assertEquals(OverviewAlertLevel.WARNING, snapshot.alerts().get(0).level());
+        assertTrue(snapshot.alerts().get(0).text().contains("50000"),
+                snapshot.alerts().get(0).text());
+    }
+
+    /**
+     * 从未成功（-1）与未刷新（0）都不告警：否则每次发版在 3 点归档之前都会假报一次
+     */
+    @Test
+    @DisplayName("归档从未成功或未刷新：不告警")
+    void shouldNotAlertWhenArchiveUninitialized() {
+        stubBaseline(emptyPaid(), 0L, new PendingStat(0L, 0L),
+                List.of(), 0L, List.of(), List.of());
+        when(archiveMonitor.staleDays()).thenReturn(PayArchiveMonitor.UNINITIALIZED);
+        when(archiveMonitor.hotBacklogTotal()).thenReturn(0L);
+
+        OverviewSnapshot snapshot = provider.build(contextWith(Set.of("sys:pay:list")));
+
+        assertTrue(snapshot.alerts().isEmpty(), "部署后首轮归档之前不该报归档问题");
     }
 
     /**
