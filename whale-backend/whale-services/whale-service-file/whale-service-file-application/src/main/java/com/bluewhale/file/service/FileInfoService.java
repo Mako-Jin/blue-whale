@@ -13,6 +13,7 @@ import com.bluewhale.file.model.query.FilePageQuery;
 import com.bluewhale.file.model.query.FileRecyclePageQuery;
 import com.bluewhale.file.model.result.ChunkUploadInitResult;
 import com.bluewhale.file.model.result.FileBatchDeleteResult;
+import com.bluewhale.file.model.result.FileBucketQuotaResult;
 import com.bluewhale.file.model.result.FileChangeResult;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FilePresignedResult;
@@ -184,6 +185,16 @@ public interface FileInfoService {
      * @return 配额结果
      */
     FileQuotaResult quota(Long uploaderId, UploadLimits limits);
+
+    /**
+     * 按桶查询当前租户的配额用量（租户管理员视图）。
+     *
+     * <p>无租户上下文时返回空列表：此时行级租户插件不追加条件，
+     * 聚合结果会跨租户，报出来也无法解释。</p>
+     *
+     * @return 每个桶一条，按已用字节倒序
+     */
+    List<FileBucketQuotaResult> quotaBuckets();
 
     /**
      * 分页查询文件元数据

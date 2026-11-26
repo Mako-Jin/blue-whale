@@ -76,6 +76,18 @@ public interface FileLibraryStatQuery {
     List<BucketCount> byBucket(Long tenantId);
 
     /**
+     * 按桶统计占用字节数（配额用量视图口径）。
+     *
+     * <p><b>与 {@link #byBucket(Long)} 不同口径</b>：这里统计全部未逻辑删除的行，
+     * 含版本行的字节；文件数只数根文件。与上传配额校验的 {@code sumNormalSizeByBucket}
+     * 保持一致，否则「配额页说 0.9TB、概览说 1.2TB」无法对账。</p>
+     *
+     * @param tenantId 租户 ID，{@code null} 时返回空列表（防止跨租户聚合）
+     * @return 每个桶一条，按字节数倒序
+     */
+    List<BucketBytes> bytesByBucket(Long tenantId);
+
+    /**
      * 库存总量
      *
      * @param files 根文件数（与列表条数同口径）
@@ -114,5 +126,15 @@ public interface FileLibraryStatQuery {
      * @author BlueWhale
      */
     record BucketCount(String bucket, long files) {
+    }
+
+    /**
+     * 单桶占用字节数
+     *
+     * @param bucket 桶名称
+     * @param bytes 未删除行的字节合计（含版本行）
+     * @author BlueWhale
+     */
+    record BucketBytes(String bucket, long bytes) {
     }
 }

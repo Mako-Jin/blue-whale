@@ -1,10 +1,12 @@
 package com.bluewhale.file.infrastructure.persistence.repository;
 
+import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.BucketBytes;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.BucketCount;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.DayCount;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.LibraryStat;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.RecycleStat;
 import com.bluewhale.file.mapper.FileStatMapper;
+import com.bluewhale.file.po.stat.FileBucketBytesPo;
 import com.bluewhale.file.po.stat.FileBucketCountPo;
 import com.bluewhale.file.po.stat.FileDayCountPo;
 import com.bluewhale.file.po.stat.FileLibraryStatPo;
@@ -187,5 +189,33 @@ class FileLibraryStatQueryImplTest {
 
         assertEquals(List.of(new BucketCount("UNKNOWN", 2L), new BucketCount("UNKNOWN", 3L),
                 new BucketCount("docs", 0L), new BucketCount("media", 9L)), buckets);
+    }
+
+    @Test
+    @DisplayName("bytesByBucket：租户为空不查 Mapper，避免跨租户聚合")
+    void shouldNotQueryBytesByBucketWithoutTenant() {
+        assertTrue(query.bytesByBucket(null).isEmpty());
+        verifyNoInteractions(statMapper);
+    }
+
+    @Test
+    @DisplayName("bytesByBucket：跳过空行，空桶名归 UNKNOWN，空字节折 0")
+    void shouldMapBucketBytesAndSkipDirtyRows() {
+        FileBucketBytesPo nullBytes = new FileBucketBytesPo();
+        nullBytes.setBucket("docs");
+        FileBucketBytesPo blankBucket = new FileBucketBytesPo();
+        blankBucket.setBucket("  ");
+        blankBucket.setBytes(3L);
+        FileBucketBytesPo normal = new FileBucketBytesPo();
+        normal.setBucket("media");
+        normal.setBytes(2048L);
+        when(statMapper.sumBytesByBucket(TENANT_ID))
+                .thenReturn(Arrays.asList(null, nullBytes, blankBucket, normal));
+
+        List<BucketBytes> buckets = query.bytesByBucket(TENANT_ID);
+
+        assertEquals(List.of(new BucketBytes("docs", 0L), new BucketBytes("UNKNOWN", 3L),
+                new BucketBytes("media", 2048L)), buckets);
+        verify(statMapper).sumBytesByBucket(TENANT_ID);
     }
 }

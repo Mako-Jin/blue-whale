@@ -4,12 +4,15 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.file.model.request.FileMoveRequest;
 import com.bluewhale.file.model.request.FilePageRequest;
+import com.bluewhale.file.model.request.FileQuotaSettingsRequest;
 import com.bluewhale.file.model.request.FileRapidUploadRequest;
 import com.bluewhale.file.model.request.FileRecyclePageRequest;
 import com.bluewhale.file.model.request.FileRenameRequest;
+import com.bluewhale.file.model.response.FileBucketQuotaResponse;
 import com.bluewhale.file.model.response.FileInfoResponse;
 import com.bluewhale.file.model.response.FilePresignedResponse;
 import com.bluewhale.file.model.response.FileQuotaResponse;
+import com.bluewhale.file.model.response.FileQuotaSettingsResponse;
 import com.bluewhale.file.model.response.FileRapidUploadResponse;
 import com.bluewhale.file.model.response.FileRecycleResponse;
 import com.bluewhale.file.model.response.FileUploadResponse;
@@ -130,13 +133,48 @@ public interface FileApi {
                                                 HttpServletRequest httpRequest);
 
     /**
-     * 查询当前用户的个人存储配额与用量。
+     * 查询个人、租户、桶三维存储配额与用量。
+     *
+     * <p>个人维度四字段保持原契约；租户与桶维度仅在存在租户上下文时计量，
+     * 无租户态返回不限与零用量（行级租户插件在上下文为空时不追加条件，
+     * 聚合会跨租户）。</p>
      *
      * @param httpRequest 当前请求（用于读取 {@code X-User-Id} 与 {@code X-Permission-Codes}）
      * @return 配额响应
      */
     @GetMapping("/quota")
     Result<FileQuotaResponse> quota(HttpServletRequest httpRequest);
+
+    /**
+     * 按桶查询当前租户的配额用量（租户管理员视图）。
+     *
+     * @param httpRequest 当前请求
+     * @return 每个桶一条，按已用字节倒序；无租户上下文时返回空列表
+     */
+    @GetMapping("/quota/buckets")
+    Result<List<FileBucketQuotaResponse>> quotaBuckets(HttpServletRequest httpRequest);
+
+    /**
+     * 查询当前租户的生效配额设置与来源（全局默认 / 租户覆盖）
+     *
+     * @param httpRequest 当前请求
+     * @return 当前租户配额设置
+     */
+    @GetMapping("/quota/settings")
+    Result<FileQuotaSettingsResponse> quotaSettings(HttpServletRequest httpRequest);
+
+    /**
+     * 保存当前租户的配额覆盖设置；平台超管权限，不授予租户管理员。
+     *
+     * <p>只能操作当前租户上下文：跨租户管理须先切换租户身份，避免误改别家配额。</p>
+     *
+     * @param request 租户与单桶配额字节数
+     * @param httpRequest 当前请求
+     * @return 保存后的生效设置
+     */
+    @PutMapping("/quota/settings")
+    Result<FileQuotaSettingsResponse> saveQuotaSettings(@Valid @RequestBody FileQuotaSettingsRequest request,
+                                                         HttpServletRequest httpRequest);
 
     /**
      * 分页查询文件元数据。

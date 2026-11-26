@@ -59,4 +59,34 @@ class FileMetricsTest {
         assertEquals(1.0, registry.get("file.storage.plugin.active").tag("type", "local").gauge().value());
         assertEquals(0.0, registry.get("file.storage.plugin.active").tag("type", "minio").gauge().value());
     }
+
+    @Test
+    @DisplayName("配额用量以 Gauge 上报，阈值告警按维度与级别累计")
+    void shouldRecordQuotaMetrics() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        ChunkUploadStore chunkUploadStore = mock(ChunkUploadStore.class);
+        StoragePluginCatalog catalog = mock(StoragePluginCatalog.class);
+        when(catalog.plugins()).thenReturn(List.of());
+        FileMetrics metrics = new FileMetrics(registry, chunkUploadStore, catalog);
+
+        metrics.recordQuotaUsage(800L, 1000L, 300L, 400L);
+        metrics.recordQuotaAlert("tenant", "warn");
+        metrics.recordQuotaAlert("tenant", "critical");
+        metrics.recordQuotaAlert("bucket", "warn");
+
+        assertEquals(800.0, registry.get("file.quota.used.bytes")
+                .tag("dimension", "tenant").gauge().value());
+        assertEquals(1000.0, registry.get("file.quota.limit.bytes")
+                .tag("dimension", "tenant").gauge().value());
+        assertEquals(300.0, registry.get("file.quota.used.bytes")
+                .tag("dimension", "bucket").gauge().value());
+        assertEquals(400.0, registry.get("file.quota.limit.bytes")
+                .tag("dimension", "bucket").gauge().value());
+        assertEquals(1.0, registry.get("file.quota.alert")
+                .tag("dimension", "tenant").tag("level", "warn").counter().count());
+        assertEquals(1.0, registry.get("file.quota.alert")
+                .tag("dimension", "tenant").tag("level", "critical").counter().count());
+        assertEquals(1.0, registry.get("file.quota.alert")
+                .tag("dimension", "bucket").tag("level", "warn").counter().count());
+    }
 }

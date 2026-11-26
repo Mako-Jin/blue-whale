@@ -15,6 +15,7 @@ import com.bluewhale.file.domain.model.FileRecyclePage;
 import com.bluewhale.file.domain.model.FileRecycleQuery;
 import com.bluewhale.file.domain.model.vo.StorageQuota;
 import com.bluewhale.file.domain.file.repository.FileAssetRepository;
+import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery;
 import com.bluewhale.file.domain.content.FileSignatureInspector;
 import com.bluewhale.file.domain.storage.ChunkUploadMetadata;
 import com.bluewhale.file.domain.storage.ChunkUploadSessionId;
@@ -36,6 +37,7 @@ import com.bluewhale.file.model.query.FileRecyclePageQuery;
 import com.bluewhale.file.model.result.ChunkUploadInitResult;
 import com.bluewhale.file.model.result.FileBatchDeleteItemResult;
 import com.bluewhale.file.model.result.FileBatchDeleteResult;
+import com.bluewhale.file.model.result.FileBucketQuotaResult;
 import com.bluewhale.file.model.result.FileChangeResult;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FilePresignedResult;
@@ -45,6 +47,7 @@ import com.bluewhale.file.model.result.FileRecycleResult;
 import com.bluewhale.file.model.result.FileUploadResult;
 import com.bluewhale.file.model.result.FileVersionResult;
 import com.bluewhale.file.service.FileInfoService;
+import com.bluewhale.file.service.TenantQuotaService;
 import com.bluewhale.file.service.support.CdnUrlRewriter;
 import com.bluewhale.file.service.support.FileContentPolicy;
 import lombok.RequiredArgsConstructor;
@@ -125,6 +128,8 @@ public class FileInfoServiceImpl implements FileInfoService {
     private static final char[] ZIP_ENTRY_SEPARATORS = {'/', '\\'};
 
     private final FileAssetRepository fileAssetRepository;
+    private final FileLibraryStatQuery fileLibraryStatQuery;
+    private final TenantQuotaService tenantQuotaService;
 
     private final FileStorage fileStorage;
 
@@ -483,11 +488,44 @@ public class FileInfoServiceImpl implements FileInfoService {
     public FileQuotaResult quota(Long uploaderId, UploadLimits limits) {
         long quota = effectiveLimits(limits).quotaBytes();
         // 防御性兜底：Web 入口经 requireUserId 不会为 null，内网直调或无配额时按不限处理
-        if (uploaderId == null || quota <= 0) {
-            return new FileQuotaResult(0L, quota, 0L, true);
+        long used = 0L;
+        boolean userUnlimited = true;
+        if (uploaderId != null && quota > 0) {
+            used = fileAssetRepository.sumNormalSizeByUploader(uploaderId);
+            userUnlimited = false;
         }
-        long used = fileAssetRepository.sumNormalSizeByUploader(uploaderId);
-        return new FileQuotaResult(used, quota, Math.max(quota - used, 0L), false);
+        long userRemaining = userUnlimited ? 0L : FileQuotaResult.remaining(quota, used);
+        Long tenantId = TenantContext.get();
+        // 无租户态时租户插件不追加条件，租户/桶聚合会变成跨租户统计：
+        // 报出来的数字既不属于调用方也无法解释，统一按「不限 + 零用量」返回。
+        if (tenantId == null) {
+            return new FileQuotaResult(used, quota, userRemaining, userUnlimited);
+        }
+        long tenantQuota = effectiveTenantQuotaBytes();
+        long tenantUsed = tenantQuota > 0 ? fileAssetRepository.sumNormalSizeByTenant() : 0L;
+        String bucket = resolveBucket(null);
+        long bucketQuota = effectiveBucketQuotaBytes();
+        long bucketUsed = bucketQuota > 0 ? fileAssetRepository.sumNormalSizeByBucket(bucket) : 0L;
+        return new FileQuotaResult(used, quota, userRemaining, userUnlimited,
+                tenantUsed, tenantQuota, FileQuotaResult.remaining(tenantQuota, tenantUsed), tenantQuota <= 0,
+                bucket, bucketUsed, bucketQuota, FileQuotaResult.remaining(bucketQuota, bucketUsed),
+                bucketQuota <= 0);
+    }
+
+    @Override
+    public List<FileBucketQuotaResult> quotaBuckets() {
+        Long tenantId = TenantContext.get();
+        if (tenantId == null) {
+            return List.of();
+        }
+        long quota = effectiveBucketQuotaBytes();
+        List<FileLibraryStatQuery.BucketBytes> rows = fileLibraryStatQuery.bytesByBucket(tenantId);
+        List<FileBucketQuotaResult> result = new ArrayList<>(rows.size());
+        for (FileLibraryStatQuery.BucketBytes row : rows) {
+            result.add(new FileBucketQuotaResult(row.bucket(), row.bytes(), quota,
+                    FileQuotaResult.remaining(quota, row.bytes()), quota <= 0));
+        }
+        return List.copyOf(result);
     }
 
     @Override
@@ -1202,12 +1240,12 @@ public class FileInfoServiceImpl implements FileInfoService {
         if (TenantContext.get() == null) {
             return;
         }
-        long tenantQuota = fileProperties.getQuota().getTenantBytes();
+        long tenantQuota = effectiveTenantQuotaBytes();
         if (tenantQuota > 0) {
             guardQuota(fileAssetRepository.sumNormalSizeByTenant(), incomingSize, tenantQuota,
                     "file.storage.quota.tenant-exceeded", "超出租户存储配额");
         }
-        long bucketQuota = fileProperties.getQuota().getBucketBytes();
+        long bucketQuota = effectiveBucketQuotaBytes();
         if (bucketQuota > 0) {
             guardQuota(fileAssetRepository.sumNormalSizeByBucket(bucket), incomingSize, bucketQuota,
                     "file.storage.quota.bucket-exceeded", "超出桶存储配额: " + bucket, bucket);
@@ -1239,8 +1277,28 @@ public class FileInfoServiceImpl implements FileInfoService {
      * @return 配额值对象
      */
     private StorageQuota quotaOf(long userQuotaBytes) {
-        return new StorageQuota(userQuotaBytes, fileProperties.getQuota().getTenantBytes(),
-                fileProperties.getQuota().getBucketBytes());
+        return new StorageQuota(userQuotaBytes, effectiveTenantQuotaBytes(), effectiveBucketQuotaBytes());
+    }
+
+    /**
+     * 租户维度的生效配额。
+     *
+     * <p>租户覆盖表优先、无记录时回落全局配置；预检、仓储临界区与用量查询
+     * 共用本方法，避免三处口径漂移。</p>
+     *
+     * @return 租户配额字节数；{@code <=0} 表示不限
+     */
+    private long effectiveTenantQuotaBytes() {
+        return tenantQuotaService.effectiveTenantBytes();
+    }
+
+    /**
+     * 桶维度的生效配额，口径同 {@link #effectiveTenantQuotaBytes()}。
+     *
+     * @return 单桶配额字节数；{@code <=0} 表示不限
+     */
+    private long effectiveBucketQuotaBytes() {
+        return tenantQuotaService.effectiveBucketBytes();
     }
 
     /**

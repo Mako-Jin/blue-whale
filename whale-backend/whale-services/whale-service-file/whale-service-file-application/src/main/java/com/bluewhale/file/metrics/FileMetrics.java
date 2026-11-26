@@ -51,6 +51,9 @@ public class FileMetrics {
     /** 分享下载指标名 */
     private static final String SHARE_DOWNLOAD = "file.share.download";
 
+    /** 配额告警次数指标名 */
+    private static final String QUOTA_ALERT = "file.quota.alert";
+
     private final MeterRegistry registry;
 
     /** 最近一轮对账发现的孤儿对象数（存储有、元数据无） */
@@ -58,6 +61,18 @@ public class FileMetrics {
 
     /** 最近一轮对账发现的悬空元数据数（元数据有、存储无） */
     private final AtomicLong danglingMetadata = new AtomicLong();
+
+    /** 最近一次采样的租户已用字节数 */
+    private final AtomicLong tenantQuotaUsed = new AtomicLong();
+
+    /** 最近一次采样的租户配额字节数 */
+    private final AtomicLong tenantQuotaLimit = new AtomicLong();
+
+    /** 最近一次采样的单桶最大已用字节数 */
+    private final AtomicLong bucketQuotaUsed = new AtomicLong();
+
+    /** 最近一次采样的单桶配额字节数 */
+    private final AtomicLong bucketQuotaLimit = new AtomicLong();
 
     /**
      * 注册业务指标与状态直读 Gauge。
@@ -85,6 +100,54 @@ public class FileMetrics {
         Gauge.builder("file.orphan.metadata", danglingMetadata, AtomicLong::get)
                 .description("最近一轮对账发现的悬空元数据数（元数据有、存储无）")
                 .register(registry);
+        /* 配额用量按「最近一次采样」上报，Prometheus 侧按时间点连成趋势。
+           标签不含 tenantId/bucket：一个实例服务多个租户，高基数标签会把时序打爆。 */
+        Gauge.builder("file.quota.used.bytes", tenantQuotaUsed, AtomicLong::get)
+                .description("最近一次采样的租户已用字节数")
+                .tag("dimension", "tenant")
+                .register(registry);
+        Gauge.builder("file.quota.limit.bytes", tenantQuotaLimit, AtomicLong::get)
+                .description("最近一次采样的租户配额字节数（0 不限）")
+                .tag("dimension", "tenant")
+                .register(registry);
+        Gauge.builder("file.quota.used.bytes", bucketQuotaUsed, AtomicLong::get)
+                .description("最近一次采样的单桶最大已用字节数")
+                .tag("dimension", "bucket")
+                .register(registry);
+        Gauge.builder("file.quota.limit.bytes", bucketQuotaLimit, AtomicLong::get)
+                .description("最近一次采样的单桶配额字节数（0 不限）")
+                .tag("dimension", "bucket")
+                .register(registry);
+    }
+
+    /**
+     * 记录一次配额用量采样（个人维度不计入趋势：按用户高基数会产生大量时序）
+     *
+     * @param tenantUsed 租户已用字节数
+     * @param tenantLimit 租户配额字节数
+     * @param bucketUsed 单桶最大已用字节数
+     * @param bucketLimit 单桶配额字节数
+     */
+    public void recordQuotaUsage(long tenantUsed, long tenantLimit, long bucketUsed, long bucketLimit) {
+        tenantQuotaUsed.set(tenantUsed);
+        tenantQuotaLimit.set(tenantLimit);
+        bucketQuotaUsed.set(bucketUsed);
+        bucketQuotaLimit.set(bucketLimit);
+    }
+
+    /**
+     * 记录一次配额阈值告警
+     *
+     * @param dimension 维度：tenant / bucket
+     * @param level 级别：warn / critical
+     */
+    public void recordQuotaAlert(String dimension, String level) {
+        Counter.builder(QUOTA_ALERT)
+                .description("配额阈值（80%/95%）告警次数")
+                .tag("dimension", dimension)
+                .tag("level", level)
+                .register(registry)
+                .increment();
     }
 
     /**

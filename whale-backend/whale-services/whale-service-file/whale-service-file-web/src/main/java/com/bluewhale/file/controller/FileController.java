@@ -18,18 +18,22 @@ import com.bluewhale.file.model.query.FilePageQuery;
 import com.bluewhale.file.model.query.FileRecyclePageQuery;
 import com.bluewhale.file.model.request.FileMoveRequest;
 import com.bluewhale.file.model.request.FilePageRequest;
+import com.bluewhale.file.model.request.FileQuotaSettingsRequest;
 import com.bluewhale.file.model.request.FileRapidUploadRequest;
 import com.bluewhale.file.model.request.FileRecyclePageRequest;
 import com.bluewhale.file.model.request.FileRenameRequest;
+import com.bluewhale.file.model.response.FileBucketQuotaResponse;
 import com.bluewhale.file.model.response.FileInfoResponse;
 import com.bluewhale.file.model.response.FilePresignedResponse;
 import com.bluewhale.file.model.response.FileQuotaResponse;
+import com.bluewhale.file.model.response.FileQuotaSettingsResponse;
 import com.bluewhale.file.model.response.FileRapidUploadResponse;
 import com.bluewhale.file.model.response.FileRecycleResponse;
 import com.bluewhale.file.model.response.FileUploadResponse;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FileUploadResult;
 import com.bluewhale.file.service.FileInfoService;
+import com.bluewhale.file.service.TenantQuotaService;
 import com.bluewhale.file.service.support.FileUploadPolicy;
 import com.bluewhale.file.support.FileContentResponses;
 import jakarta.servlet.http.HttpServletRequest;
@@ -80,6 +84,8 @@ public class FileController implements FileApi {
     private final FileUploadPolicy fileUploadPolicy;
 
     private final FileAssembler fileAssembler;
+
+    private final TenantQuotaService tenantQuotaService;
 
     @Override
     @RequirePermission("sys:file:upload")
@@ -163,6 +169,26 @@ public class FileController implements FileApi {
     public Result<FileQuotaResponse> quota(HttpServletRequest httpRequest) {
         return Result.ok(fileAssembler.toQuotaResponse(
                 fileInfoService.quota(UserContext.requireUserId(httpRequest), uploadLimits(httpRequest))));
+    }
+
+    @Override
+    @RequirePermission("sys:file:quota:list")
+    public Result<List<FileBucketQuotaResponse>> quotaBuckets(HttpServletRequest httpRequest) {
+        return Result.ok(fileAssembler.toBucketQuotaResponses(fileInfoService.quotaBuckets()));
+    }
+
+    @Override
+    @RequirePermission("sys:file:quota:list")
+    public Result<FileQuotaSettingsResponse> quotaSettings(HttpServletRequest httpRequest) {
+        return Result.ok(fileAssembler.toSettingsResponse(tenantQuotaService.currentSettings()));
+    }
+
+    @Override
+    @RequirePermission("sys:file:quota:manage")
+    public Result<FileQuotaSettingsResponse> saveQuotaSettings(@Valid @RequestBody FileQuotaSettingsRequest request,
+                                                                HttpServletRequest httpRequest) {
+        return Result.ok(fileAssembler.toSettingsResponse(
+                tenantQuotaService.save(request.getTenantBytes(), request.getBucketBytes())));
     }
 
     @Override

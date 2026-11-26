@@ -28,7 +28,13 @@ import type { MenuVO, MenuPayload } from './menu';
 import type { PermissionVO, PermissionPayload } from './permission';
 import type { RoleVO, RoleCreatePayload, RoleUpdatePayload } from './role';
 import type { UserVO, UserCreatePayload, UserUpdatePayload, ResetPasswordVO } from './user';
-import type { FileInfoVO } from './file';
+import type {
+  FileInfoVO,
+  FileQuotaVO,
+  FileBucketQuotaVO,
+  FileQuotaSettingsVO,
+  FileQuotaSettingsInput,
+} from './file';
 import type { DeptVO, DeptPayload } from './dept';
 import type { TenantVO, TenantMemberVO, TenantPasswordPolicyVO, TenantConfigEntry } from './tenant';
 import type { MyTenantVO } from './auth';
@@ -99,6 +105,14 @@ export type AssertAnnouncementPublish = Assert<
 // ---- 文件服务（/file/**） ----------------------------------------------------
 
 export type AssertFileInfoVO = Assert<SubsetOf<FileInfoVO, FileSchemas['FileInfoVO']>>;
+export type AssertFileQuotaVO = Assert<SubsetOf<FileQuotaVO, FileSchemas['FileQuotaVO']>>;
+export type AssertFileBucketQuotaVO = Assert<SubsetOf<FileBucketQuotaVO, FileSchemas['FileBucketQuotaVO']>>;
+export type AssertFileQuotaSettingsVO = Assert<
+  SubsetOf<FileQuotaSettingsVO, FileSchemas['FileQuotaSettingsVO']>
+>;
+export type AssertFileQuotaSettingsInput = Assert<
+  SubsetOf<FileQuotaSettingsInput, FileSchemas['FileQuotaSettingsRequest']>
+>;
 
 // ---- 定时任务（/job/**） -----------------------------------------------------
 

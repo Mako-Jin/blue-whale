@@ -1,11 +1,14 @@
 package com.bluewhale.file.overview;
 
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery;
+import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.BucketBytes;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.BucketCount;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.DayCount;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.LibraryStat;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.RecycleStat;
 import com.bluewhale.file.config.FileProperties;
+import com.bluewhale.file.metrics.FileMetrics;
+import com.bluewhale.file.service.TenantQuotaService;
 import com.bluewhale.overview.OverviewContext;
 import com.bluewhale.overview.model.OverviewAlertLevel;
 import com.bluewhale.overview.model.OverviewChart;
@@ -56,6 +59,14 @@ class FileOverviewProviderTest {
     @Mock
     private FileLibraryStatQuery statQuery;
 
+    /** 生效配额（租户覆盖优先） */
+    @Mock
+    private TenantQuotaService tenantQuotaService;
+
+    /** 配额用量与告警指标 */
+    @Mock
+    private FileMetrics fileMetrics;
+
     /** 文件服务配置（回收站保留期/开关） */
     private FileProperties properties;
 
@@ -68,7 +79,7 @@ class FileOverviewProviderTest {
     @BeforeEach
     void setUp() {
         properties = new FileProperties();
-        provider = new FileOverviewProvider(statQuery, properties);
+        provider = new FileOverviewProvider(statQuery, properties, tenantQuotaService, fileMetrics);
     }
 
     /**
@@ -239,6 +250,53 @@ class FileOverviewProviderTest {
         verify(statQuery).recycle(anyLong(), isNull());
     }
 
+    @Test
+    @DisplayName("配额用到 80%：WARNING 并采样指标")
+    void shouldAlertQuotaAt80Percent() {
+        stubBaseline(new LibraryStat(10L, 80L), 0L, new RecycleStat(0L, 0L, 0L), List.of(), List.of());
+        when(tenantQuotaService.effectiveTenantBytes()).thenReturn(100L);
+        when(tenantQuotaService.effectiveBucketBytes()).thenReturn(0L);
+
+        OverviewSnapshot snapshot = provider.build(contextWith(Set.of()));
+
+        assertTrue(snapshot.alerts().stream().anyMatch(alert ->
+                alert.level() == OverviewAlertLevel.WARNING && alert.text().contains("80%")));
+        verify(fileMetrics).recordQuotaUsage(80L, 100L, 0L, 0L);
+        verify(fileMetrics).recordQuotaAlert("tenant", "warn");
+    }
+
+    @Test
+    @DisplayName("租户 95% 与桶 80%：CRITICAL 与 WARNING 并存")
+    void shouldAlertCriticalTenantAndWarningBucket() {
+        stubBaseline(new LibraryStat(10L, 95L), 0L, new RecycleStat(0L, 0L, 0L), List.of(), List.of());
+        when(statQuery.bytesByBucket(anyLong())).thenReturn(List.of(new BucketBytes("docs", 80L)));
+        when(tenantQuotaService.effectiveTenantBytes()).thenReturn(100L);
+        when(tenantQuotaService.effectiveBucketBytes()).thenReturn(100L);
+
+        OverviewSnapshot snapshot = provider.build(contextWith(Set.of()));
+
+        assertTrue(snapshot.alerts().stream().anyMatch(alert ->
+                alert.level() == OverviewAlertLevel.CRITICAL && alert.text().contains("租户")));
+        assertTrue(snapshot.alerts().stream().anyMatch(alert ->
+                alert.level() == OverviewAlertLevel.WARNING && alert.text().contains("docs")));
+        verify(fileMetrics).recordQuotaUsage(95L, 100L, 80L, 100L);
+        verify(fileMetrics).recordQuotaAlert("bucket", "warn");
+    }
+
+    @Test
+    @DisplayName("配额不限：不报阈值告警，但仍采样用量")
+    void shouldNotAlertWhenQuotaUnlimited() {
+        stubBaseline(new LibraryStat(10L, 1000L), 0L, new RecycleStat(0L, 0L, 0L), List.of(), List.of());
+        when(tenantQuotaService.effectiveTenantBytes()).thenReturn(0L);
+        when(tenantQuotaService.effectiveBucketBytes()).thenReturn(0L);
+
+        OverviewSnapshot snapshot = provider.build(contextWith(Set.of()));
+
+        assertTrue(snapshot.alerts().isEmpty());
+        verify(fileMetrics).recordQuotaUsage(1000L, 0L, 0L, 0L);
+        verify(fileMetrics, never()).recordQuotaAlert(any(), any());
+    }
+
     /**
      * 无租户：四个数都是 0，必须写明"未识别租户"，否则看的人以为这个租户一份文件都没有
      */
@@ -301,6 +359,7 @@ class FileOverviewProviderTest {
         when(statQuery.countCreatedByDay(anyLong(), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(trend);
         when(statQuery.byBucket(anyLong())).thenReturn(buckets);
+        when(statQuery.bytesByBucket(anyLong())).thenReturn(List.of());
     }
 
     /**

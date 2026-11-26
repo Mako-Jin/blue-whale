@@ -2,24 +2,30 @@ package com.bluewhale.file.assemble;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.file.model.result.ChunkUploadInitResult;
+import com.bluewhale.file.model.result.FileBucketQuotaResult;
 import com.bluewhale.file.model.result.FileChangeResult;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FilePresignedResult;
 import com.bluewhale.file.model.result.FileQuotaResult;
+import com.bluewhale.file.model.result.FileQuotaSettingsResult;
 import com.bluewhale.file.model.result.FileRapidUploadResult;
 import com.bluewhale.file.model.result.FileRecycleResult;
 import com.bluewhale.file.model.result.FileUploadResult;
 import com.bluewhale.file.model.result.FileVersionResult;
 import com.bluewhale.file.model.response.ChunkUploadInitResponse;
+import com.bluewhale.file.model.response.FileBucketQuotaResponse;
 import com.bluewhale.file.model.response.FileChangeResponse;
 import com.bluewhale.file.model.response.FileInfoResponse;
 import com.bluewhale.file.model.response.FilePresignedResponse;
 import com.bluewhale.file.model.response.FileQuotaResponse;
+import com.bluewhale.file.model.response.FileQuotaSettingsResponse;
 import com.bluewhale.file.model.response.FileRapidUploadResponse;
 import com.bluewhale.file.model.response.FileRecycleResponse;
 import com.bluewhale.file.model.response.FileUploadResponse;
 import com.bluewhale.file.model.response.FileVersionResponse;
 import org.mapstruct.Mapper;
+
+import java.util.List;
 
 /**
  * 文件应用层结果到接口层响应的 MapStruct 装配器。
@@ -70,6 +76,32 @@ public interface FileAssembler {
      * @return 配额响应
      */
     FileQuotaResponse toQuotaResponse(FileQuotaResult result);
+
+    /**
+     * 租户配额设置结果转响应
+     *
+     * @param result 设置结果
+     * @return 设置响应
+     */
+    FileQuotaSettingsResponse toSettingsResponse(FileQuotaSettingsResult result);
+
+    /**
+     * 单桶配额结果转响应
+     *
+     * @param result 单桶配额结果
+     * @return 单桶配额响应
+     */
+    FileBucketQuotaResponse toBucketQuotaResponse(FileBucketQuotaResult result);
+
+    /**
+     * 桶级配额列表转换
+     *
+     * @param results 单桶配额结果列表
+     * @return 单桶配额响应列表
+     */
+    default List<FileBucketQuotaResponse> toBucketQuotaResponses(List<FileBucketQuotaResult> results) {
+        return results.stream().map(this::toBucketQuotaResponse).toList();
+    }
 
     /**
      * 预签名结果转响应

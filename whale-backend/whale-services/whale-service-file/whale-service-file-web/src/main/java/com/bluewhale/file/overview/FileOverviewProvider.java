@@ -1,11 +1,14 @@
 package com.bluewhale.file.overview;
 
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery;
+import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.BucketBytes;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.BucketCount;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.DayCount;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.LibraryStat;
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery.RecycleStat;
 import com.bluewhale.file.config.FileProperties;
+import com.bluewhale.file.metrics.FileMetrics;
+import com.bluewhale.file.service.TenantQuotaService;
 import com.bluewhale.overview.OverviewContext;
 import com.bluewhale.overview.OverviewProvider;
 import com.bluewhale.overview.model.OverviewAlertLevel;
@@ -74,6 +77,12 @@ public class FileOverviewProvider implements OverviewProvider {
     /** 桶构成图最多显示的类目数；超出的合并成「其他」，不静默丢弃 */
     private static final int BUCKET_TOP = 5;
 
+    /** 配额告警阈值：80% 警告、95% 严重（与 mail/map 的 80% 口径一致） */
+    private static final double QUOTA_WARN_RATIO = 0.8d;
+
+    /** 配额严重告警阈值 */
+    private static final double QUOTA_CRITICAL_RATIO = 0.95d;
+
     /** 横轴标签：月-日 */
     private static final DateTimeFormatter DAY_LABEL = DateTimeFormatter.ofPattern("MM-dd", Locale.CHINA);
 
@@ -82,6 +91,12 @@ public class FileOverviewProvider implements OverviewProvider {
 
     /** 文件服务配置：回收站保留期与清理开关决定"超期未清理"是否算故障 */
     private final FileProperties fileProperties;
+
+    /** 生效配额：租户覆盖优先、无记录回落全局配置 */
+    private final TenantQuotaService tenantQuotaService;
+
+    /** 配额用量与告警指标 */
+    private final FileMetrics fileMetrics;
 
     @Override
     public String service() {
@@ -121,6 +136,10 @@ public class FileOverviewProvider implements OverviewProvider {
                 today.minusDays(TREND_DAYS - 1L), today.plusDays(1L));
         Map<LocalDate, Long> byDay = pivot(trend);
         List<BucketCount> buckets = statQuery.byBucket(tenantId);
+        List<BucketBytes> bucketUsage = tenantId == null ? null : statQuery.bytesByBucket(tenantId);
+        if (bucketUsage == null) {
+            bucketUsage = List.of();
+        }
 
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · " + DAY_LABEL.format(today))
@@ -149,6 +168,7 @@ public class FileOverviewProvider implements OverviewProvider {
             builder.link(Overviews.link("files", "文件台账", FILE_PAGE_PATH, PERMISSION));
         }
         appendAlert(builder, recycle, now);
+        appendQuotaAlert(builder, tenantId, library.bytes(), bucketUsage);
         return builder.build();
     }
 
@@ -236,6 +256,64 @@ public class FileOverviewProvider implements OverviewProvider {
                     String.format(Locale.CHINA, "回收站占着 %.1f GB（%d 份），确认保留期或手动清理",
                             recycleGb, recycle.files()), (int) recycle.files());
         }
+    }
+
+    /**
+     * 追加配额阈值告警与用量采样指标。
+     *
+     * <p>配额为 0（不限）时不判告警，避免把"没有上限"误报成"永远 100%"。
+     * 桶维度只报用量最大的那一个：多个桶同时告警时逐条列出会把概览刷屏，
+     * 而值班真正需要知道的是"哪个桶先顶到线"。</p>
+     *
+     * @param builder 组装器
+     * @param tenantId 租户 ID；为空时跳过（无租户态聚合会跨租户）
+     * @param usedBytes 租户已用字节数（含版本行）
+     * @param bucketUsage 各桶已用字节数
+     */
+    private void appendQuotaAlert(Overviews.Builder builder, Long tenantId, long usedBytes,
+                                  List<BucketBytes> bucketUsage) {
+        if (tenantId == null) {
+            return;
+        }
+        long tenantQuota = tenantQuotaService.effectiveTenantBytes();
+        long bucketQuota = tenantQuotaService.effectiveBucketBytes();
+        BucketBytes worstBucket = null;
+        for (BucketBytes bucket : bucketUsage) {
+            if (worstBucket == null || bucket.bytes() > worstBucket.bytes()) {
+                worstBucket = bucket;
+            }
+        }
+        fileMetrics.recordQuotaUsage(usedBytes, tenantQuota,
+                worstBucket == null ? 0L : worstBucket.bytes(), bucketQuota);
+        if (tenantQuota > 0L) {
+            appendQuotaAlertForDimension(builder, "tenant", "租户", usedBytes, tenantQuota);
+        }
+        if (bucketQuota > 0L && worstBucket != null) {
+            appendQuotaAlertForDimension(builder, "bucket", "桶 " + worstBucket.bucket(),
+                    worstBucket.bytes(), bucketQuota);
+        }
+    }
+
+    /**
+     * 单个维度的 80%/95% 分级判定
+     *
+     * @param builder 组装器
+     * @param dimension 指标标签：tenant / bucket
+     * @param label 告警文案中的维度名称
+     * @param usedBytes 已用字节数
+     * @param quotaBytes 上限字节数（大于 0）
+     */
+    private void appendQuotaAlertForDimension(Overviews.Builder builder, String dimension, String label,
+                                              long usedBytes, long quotaBytes) {
+        double ratio = usedBytes / (double) quotaBytes;
+        if (ratio < QUOTA_WARN_RATIO) {
+            return;
+        }
+        int percent = (int) Math.round(ratio * 100d);
+        boolean critical = ratio >= QUOTA_CRITICAL_RATIO;
+        builder.alert(critical ? OverviewAlertLevel.CRITICAL : OverviewAlertLevel.WARNING,
+                label + "存储配额已用 " + percent + "%，建议扩容或清理旧文件", percent);
+        fileMetrics.recordQuotaAlert(dimension, critical ? "critical" : "warn");
     }
 
     /**

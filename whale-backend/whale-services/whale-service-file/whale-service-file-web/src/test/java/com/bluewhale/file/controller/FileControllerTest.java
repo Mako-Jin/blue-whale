@@ -10,12 +10,15 @@ import com.bluewhale.file.model.command.RapidUploadCommand;
 import com.bluewhale.file.model.command.UploadFileCommand;
 import com.bluewhale.file.model.query.FilePageQuery;
 import com.bluewhale.file.model.query.FileRecyclePageQuery;
+import com.bluewhale.file.model.result.FileBucketQuotaResult;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FileQuotaResult;
+import com.bluewhale.file.model.result.FileQuotaSettingsResult;
 import com.bluewhale.file.model.result.FileRapidUploadResult;
 import com.bluewhale.file.model.result.FileRecycleResult;
 import com.bluewhale.file.model.result.FileUploadResult;
 import com.bluewhale.file.service.FileInfoService;
+import com.bluewhale.file.service.TenantQuotaService;
 import com.bluewhale.file.service.support.FileUploadPolicy;
 import com.bluewhale.file.service.support.UploadPolicyRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,6 +82,8 @@ class FileControllerTest {
 
     private final FileInfoService fileInfoService = mock(FileInfoService.class);
 
+    private final TenantQuotaService tenantQuotaService = mock(TenantQuotaService.class);
+
     private final FileProperties fileProperties = new FileProperties();
 
     private final FileUploadPolicy fileUploadPolicy =
@@ -87,7 +92,7 @@ class FileControllerTest {
     private final FileAssembler fileAssembler = Mappers.getMapper(FileAssembler.class);
 
     private final FileController controller =
-            new FileController(fileInfoService, fileUploadPolicy, fileAssembler);
+            new FileController(fileInfoService, fileUploadPolicy, fileAssembler, tenantQuotaService);
 
     private MockMvc mockMvc;
 
@@ -188,6 +193,78 @@ class FileControllerTest {
                 .andExpect(jsonPath("$.data.unlimited").value(false));
 
         verify(fileInfoService).quota(eq(UPLOADER_ID), any(UploadLimits.class));
+    }
+
+    @Test
+    @DisplayName("GET /file/v1/quota：响应包含租户与桶维度字段")
+    void quotaShouldReturnTenantAndBucketDimensions() throws Exception {
+        when(fileInfoService.quota(eq(UPLOADER_ID), any(UploadLimits.class)))
+                .thenReturn(new FileQuotaResult(10L, 100L, 90L, false,
+                        50L, 500L, 450L, false, "docs", 20L, 200L, 180L, false));
+
+        mockMvc.perform(get("/file/v1/quota").header(WebHeaders.USER_ID, String.valueOf(UPLOADER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tenantUsedBytes").value(50L))
+                .andExpect(jsonPath("$.data.tenantQuotaBytes").value(500L))
+                .andExpect(jsonPath("$.data.tenantRemainingBytes").value(450L))
+                .andExpect(jsonPath("$.data.tenantUnlimited").value(false))
+                .andExpect(jsonPath("$.data.bucket").value("docs"))
+                .andExpect(jsonPath("$.data.bucketUsedBytes").value(20L))
+                .andExpect(jsonPath("$.data.bucketRemainingBytes").value(180L));
+    }
+
+    @Test
+    @DisplayName("GET /file/v1/quota/buckets：返回按桶用量列表")
+    void quotaBucketsShouldReturnList() throws Exception {
+        when(fileInfoService.quotaBuckets()).thenReturn(List.of(
+                new FileBucketQuotaResult("docs", 100L, 500L, 400L, false),
+                new FileBucketQuotaResult("media", 0L, 0L, 0L, true)));
+
+        mockMvc.perform(get("/file/v1/quota/buckets")
+                        .header(WebHeaders.USER_ID, String.valueOf(UPLOADER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(ErrorCode.SUCCESS.getCode()))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].bucket").value("docs"))
+                .andExpect(jsonPath("$.data[0].usedBytes").value(100L))
+                .andExpect(jsonPath("$.data[0].unlimited").value(false))
+                .andExpect(jsonPath("$.data[1].bucket").value("media"))
+                .andExpect(jsonPath("$.data[1].unlimited").value(true));
+
+        verify(fileInfoService).quotaBuckets();
+    }
+
+    @Test
+    @DisplayName("GET /file/v1/quota/settings：返回生效设置与来源")
+    void quotaSettingsShouldReturnSource() throws Exception {
+        when(tenantQuotaService.currentSettings())
+                .thenReturn(new FileQuotaSettingsResult(1L, 1000L, 200L,
+                        FileQuotaSettingsResult.SOURCE_OVERRIDE));
+
+        mockMvc.perform(get("/file/v1/quota/settings")
+                        .header(WebHeaders.USER_ID, String.valueOf(UPLOADER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tenantId").value(1L))
+                .andExpect(jsonPath("$.data.tenantBytes").value(1000L))
+                .andExpect(jsonPath("$.data.bucketBytes").value(200L))
+                .andExpect(jsonPath("$.data.source").value("OVERRIDE"));
+    }
+
+    @Test
+    @DisplayName("PUT /file/v1/quota/settings：保存当前租户配额")
+    void saveQuotaSettingsShouldDelegate() throws Exception {
+        when(tenantQuotaService.save(1000L, 200L))
+                .thenReturn(new FileQuotaSettingsResult(1L, 1000L, 200L,
+                        FileQuotaSettingsResult.SOURCE_OVERRIDE));
+
+        mockMvc.perform(put("/file/v1/quota/settings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"tenantBytes\":1000,\"bucketBytes\":200}")
+                        .header(WebHeaders.USER_ID, String.valueOf(UPLOADER_ID)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("OVERRIDE"));
+
+        verify(tenantQuotaService).save(1000L, 200L);
     }
 
     @Test

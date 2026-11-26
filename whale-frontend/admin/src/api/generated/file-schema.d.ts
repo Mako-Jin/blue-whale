@@ -228,6 +228,38 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/file/v1/quota/buckets': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['quotaBuckets'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/file/v1/quota/settings': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['quotaSettings'];
+    put: operations['saveQuotaSettings'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/file/v1/page': {
     parameters: {
       query?: never;
@@ -408,6 +440,46 @@ export interface components {
       quotaBytes?: string;
       remainingBytes?: string;
       unlimited?: boolean;
+      tenantUsedBytes?: string;
+      tenantQuotaBytes?: string;
+      tenantRemainingBytes?: string;
+      tenantUnlimited?: boolean;
+      bucket?: string;
+      bucketUsedBytes?: string;
+      bucketQuotaBytes?: string;
+      bucketRemainingBytes?: string;
+      bucketUnlimited?: boolean;
+    };
+    ResultListFileBucketQuotaVO: {
+      /** Format: int32 */
+      code?: number;
+      message?: string;
+      data?: components['schemas']['FileBucketQuotaVO'][];
+    };
+    FileBucketQuotaVO: {
+      bucket?: string;
+      usedBytes?: string;
+      quotaBytes?: string;
+      remainingBytes?: string;
+      unlimited?: boolean;
+    };
+    FileQuotaSettingsVO: {
+      tenantId?: string;
+      tenantBytes?: string;
+      bucketBytes?: string;
+      source?: string;
+    };
+    ResultFileQuotaSettingsVO: {
+      /** Format: int32 */
+      code?: number;
+      message?: string;
+      data?: components['schemas']['FileQuotaSettingsVO'];
+    };
+    FileQuotaSettingsRequest: {
+      /** Format: int64 */
+      tenantBytes?: string;
+      /** Format: int64 */
+      bucketBytes?: string;
     };
     ResultFileQuotaVO: {
       /** Format: int32 */
@@ -834,6 +906,70 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ResultFileQuotaVO'];
+        };
+      };
+    };
+  };
+  quotaBuckets: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ResultListFileBucketQuotaVO'];
+        };
+      };
+    };
+  };
+  quotaSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ResultFileQuotaSettingsVO'];
+        };
+      };
+    };
+  };
+  saveQuotaSettings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['FileQuotaSettingsRequest'];
+      };
+    };
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ResultFileQuotaSettingsVO'];
         };
       };
     };

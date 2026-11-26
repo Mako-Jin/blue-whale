@@ -14,6 +14,7 @@ import com.bluewhale.file.domain.model.FileAssetQuery;
 import com.bluewhale.file.domain.model.FileRecyclePage;
 import com.bluewhale.file.domain.model.FileRecycleQuery;
 import com.bluewhale.file.domain.file.repository.FileAssetRepository;
+import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery;
 import com.bluewhale.file.domain.model.vo.FileStatus;
 import com.bluewhale.file.domain.model.vo.StorageQuota;
 import com.bluewhale.file.domain.storage.ChunkUploadMetadata;
@@ -35,6 +36,7 @@ import com.bluewhale.file.model.query.FilePageQuery;
 import com.bluewhale.file.model.query.FileRecyclePageQuery;
 import com.bluewhale.file.model.result.ChunkUploadInitResult;
 import com.bluewhale.file.model.result.FileBatchDeleteResult;
+import com.bluewhale.file.model.result.FileBucketQuotaResult;
 import com.bluewhale.file.model.result.FileChangeResult;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FilePresignedResult;
@@ -43,6 +45,7 @@ import com.bluewhale.file.model.result.FileRapidUploadResult;
 import com.bluewhale.file.model.result.FileRecycleResult;
 import com.bluewhale.file.model.result.FileUploadResult;
 import com.bluewhale.file.model.result.FileVersionResult;
+import com.bluewhale.file.service.TenantQuotaService;
 import com.bluewhale.file.service.support.FileContentPolicy;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -107,6 +110,10 @@ class FileInfoServiceImplTest {
 
     private final FileAssetRepository fileAssetRepository = mock(FileAssetRepository.class);
 
+    private final FileLibraryStatQuery fileLibraryStatQuery = mock(FileLibraryStatQuery.class);
+
+    private final TenantQuotaService tenantQuotaService = mock(TenantQuotaService.class);
+
     private final FileStorage fileStorage = mock(FileStorage.class);
 
     private final FileProperties fileProperties = new FileProperties();
@@ -125,9 +132,9 @@ class FileInfoServiceImplTest {
 
     private final DomainEventPublisher domainEventPublisher = publishedEvents::add;
 
-    private final FileInfoServiceImpl fileInfoService = new FileInfoServiceImpl(fileAssetRepository, fileStorage,
-            chunkUploadStore, fileProperties, fileContentPolicy, storagePluginCatalog, fileMetrics,
-            domainEventPublisher);
+    private final FileInfoServiceImpl fileInfoService = new FileInfoServiceImpl(fileAssetRepository,
+            fileLibraryStatQuery, tenantQuotaService, fileStorage, chunkUploadStore, fileProperties,
+            fileContentPolicy, storagePluginCatalog, fileMetrics, domainEventPublisher);
 
     /**
      * 设置较小分片大小，并让仓储保存回填入参聚合。
@@ -135,6 +142,11 @@ class FileInfoServiceImplTest {
     @BeforeEach
     void setUp() {
         fileProperties.setChunkSizeBytes(TEST_CHUNK_SIZE);
+        // 未显式覆盖时按全局配置生效，保持既有配额用例语义
+        when(tenantQuotaService.effectiveTenantBytes())
+                .thenAnswer(invocation -> fileProperties.getQuota().getTenantBytes());
+        when(tenantQuotaService.effectiveBucketBytes())
+                .thenAnswer(invocation -> fileProperties.getQuota().getBucketBytes());
         when(storagePluginCatalog.activeType()).thenReturn("local");
         when(fileAssetRepository.save(any(FileAssetAggregate.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -1039,6 +1051,79 @@ class FileInfoServiceImplTest {
         assertEquals(0L, result.usedBytes());
         assertEquals(fileProperties.getQuotaBytes(), result.remainingBytes());
         assertFalse(result.unlimited());
+    }
+
+    @Test
+    @DisplayName("quota：有租户上下文时同时返回租户与桶维度用量")
+    void shouldReturnTenantAndBucketQuotaUsage() {
+        TenantContext.set(1L);
+        try {
+            fileProperties.getQuota().setTenantBytes(1000L);
+            fileProperties.getQuota().setBucketBytes(200L);
+            when(fileAssetRepository.sumNormalSizeByUploader(UPLOADER_ID)).thenReturn(300L);
+            when(fileAssetRepository.sumNormalSizeByTenant()).thenReturn(600L);
+            when(fileAssetRepository.sumNormalSizeByBucket(fileProperties.getBucket().getDefault()))
+                    .thenReturn(150L);
+
+            FileQuotaResult result = fileInfoService.quota(UPLOADER_ID, null);
+
+            assertEquals(300L, result.usedBytes());
+            assertEquals(600L, result.tenantUsedBytes());
+            assertEquals(1000L, result.tenantQuotaBytes());
+            assertEquals(400L, result.tenantRemainingBytes());
+            assertFalse(result.tenantUnlimited());
+            assertEquals(fileProperties.getBucket().getDefault(), result.bucket());
+            assertEquals(150L, result.bucketUsedBytes());
+            assertEquals(50L, result.bucketRemainingBytes());
+            assertFalse(result.bucketUnlimited());
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    @Test
+    @DisplayName("quota：无租户上下文时租户与桶维度按不限返回且不查库")
+    void shouldSkipTenantDimensionsWithoutTenantContext() {
+        when(fileAssetRepository.sumNormalSizeByUploader(UPLOADER_ID)).thenReturn(10L);
+
+        FileQuotaResult result = fileInfoService.quota(UPLOADER_ID, null);
+
+        assertTrue(result.tenantUnlimited());
+        assertEquals(0L, result.tenantUsedBytes());
+        assertNull(result.bucket());
+        assertTrue(result.bucketUnlimited());
+        verify(fileAssetRepository, never()).sumNormalSizeByTenant();
+        verify(fileAssetRepository, never()).sumNormalSizeByBucket(anyString());
+    }
+
+    @Test
+    @DisplayName("quotaBuckets：按桶返回当前租户用量与剩余量")
+    void shouldReturnQuotaUsageByBucket() {
+        TenantContext.set(1L);
+        try {
+            fileProperties.getQuota().setBucketBytes(300L);
+            when(fileLibraryStatQuery.bytesByBucket(1L)).thenReturn(List.of(
+                    new FileLibraryStatQuery.BucketBytes("alpha", 100L),
+                    new FileLibraryStatQuery.BucketBytes("beta", 300L)));
+
+            List<FileBucketQuotaResult> result = fileInfoService.quotaBuckets();
+
+            assertEquals(2, result.size());
+            assertEquals("alpha", result.get(0).bucket());
+            assertEquals(100L, result.get(0).usedBytes());
+            assertEquals(200L, result.get(0).remainingBytes());
+            assertFalse(result.get(0).unlimited());
+            assertEquals(0L, result.get(1).remainingBytes());
+        } finally {
+            TenantContext.clear();
+        }
+    }
+
+    @Test
+    @DisplayName("quotaBuckets：无租户上下文返回空列表，避免跨租户聚合")
+    void shouldReturnEmptyBucketQuotaWithoutTenant() {
+        assertTrue(fileInfoService.quotaBuckets().isEmpty());
+        verify(fileLibraryStatQuery, never()).bytesByBucket(anyLong());
     }
 
     @Test

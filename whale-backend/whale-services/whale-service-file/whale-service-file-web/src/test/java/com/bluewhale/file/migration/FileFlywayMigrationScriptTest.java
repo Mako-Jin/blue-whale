@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -96,15 +97,18 @@ class FileFlywayMigrationScriptTest {
     }
 
     /**
-     * 列出迁移脚本并按文件名字典序返回
+     * 列出迁移脚本并按版本号数值升序返回。
      *
-     * @return 迁移脚本路径
+     * <p>不能按文件名字典序：V10 会排在 V2 前面，"严格递增"断言会在第十个
+     * 脚本上线时误报。版本号解析本身仍由 {@link #versionOf(Path)} 校验命名。</p>
+     *
+     * @return 迁移脚本路径（按版本号升序）
      * @throws IOException 读取目录失败
      */
     private static List<Path> migrationScripts() throws IOException {
         try (var stream = Files.list(MIGRATION_DIR)) {
             return stream.filter(path -> path.getFileName().toString().endsWith(".sql"))
-                    .sorted()
+                    .sorted(Comparator.comparingLong(FileFlywayMigrationScriptTest::versionOf))
                     .collect(Collectors.toList());
         }
     }

@@ -1,5 +1,6 @@
 package com.bluewhale.file.mapper;
 
+import com.bluewhale.file.po.stat.FileBucketBytesPo;
 import com.bluewhale.file.po.stat.FileBucketCountPo;
 import com.bluewhale.file.po.stat.FileDayCountPo;
 import com.bluewhale.file.po.stat.FileLibraryStatPo;
@@ -97,4 +98,15 @@ public interface FileStatMapper {
             + "WHERE tenant_id = #{tenantId} AND deleted = 0 AND parent_id IS NULL "
             + "GROUP BY bucket ORDER BY COUNT(*) DESC")
     List<FileBucketCountPo> countByBucket(@Param("tenantId") Long tenantId);
+
+    /**
+     * 按桶统计占用字节数：全部未删除行（含版本行），与上传配额校验同口径。
+     *
+     * @param tenantId 租户 ID
+     * @return 每个桶一行，按字节数倒序
+     */
+    @Select("SELECT bucket AS bucket, COALESCE(SUM(file_size), 0) AS bytes FROM file_info "
+            + "WHERE tenant_id = #{tenantId} AND deleted = 0 "
+            + "GROUP BY bucket ORDER BY SUM(file_size) DESC")
+    List<FileBucketBytesPo> sumBytesByBucket(@Param("tenantId") Long tenantId);
 }

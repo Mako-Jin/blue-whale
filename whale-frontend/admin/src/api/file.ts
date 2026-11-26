@@ -3,7 +3,7 @@
 // 下载需要读取二进制 blob，统一 HTTP 客户端只解析 JSON 信封，故不复用。
 
 import { tt } from '../i18n/t';
-import { del, get, type PageResult, type Result } from './client';
+import { del, get, put, type PageResult, type Result } from './client';
 import { getToken } from './token';
 
 export interface FileInfoVO {
@@ -31,8 +31,29 @@ export interface FilePageParams {
   size: number;
 }
 
-/** 个人存储配额（GET /file/v1/quota），后端 Long 序列化为字符串 */
+/** 三维存储配额（GET /file/v1/quota），后端 Long 序列化为字符串 */
 export interface FileQuotaVO {
+  /** 个人维度（原契约字段，保持不变） */
+  usedBytes?: string;
+  quotaBytes?: string;
+  remainingBytes?: string;
+  unlimited?: boolean;
+  /** 租户维度：无租户上下文时 unlimited=true 且用量为 0 */
+  tenantUsedBytes?: string;
+  tenantQuotaBytes?: string;
+  tenantRemainingBytes?: string;
+  tenantUnlimited?: boolean;
+  /** 当前桶维度：无租户上下文时 bucket 为空且 unlimited=true */
+  bucket?: string;
+  bucketUsedBytes?: string;
+  bucketQuotaBytes?: string;
+  bucketRemainingBytes?: string;
+  bucketUnlimited?: boolean;
+}
+
+/** 单桶配额用量（GET /file/v1/quota/buckets） */
+export interface FileBucketQuotaVO {
+  bucket?: string;
   usedBytes?: string;
   quotaBytes?: string;
   remainingBytes?: string;
@@ -56,9 +77,36 @@ export function pageFiles(params: FilePageParams): Promise<PageResult<FileInfoVO
   return get<PageResult<FileInfoVO>>('/file/v1/page', { ...params });
 }
 
-/** 查询当前用户个人存储配额与用量 */
+/** 查询个人、租户、桶三维存储配额与用量 */
 export function getFileQuota(): Promise<FileQuotaVO> {
   return get<FileQuotaVO>('/file/v1/quota');
+}
+
+/** 查询当前租户下各桶的配额用量（租户管理员视图） */
+export function getFileQuotaBuckets(): Promise<FileBucketQuotaVO[]> {
+  return get<FileBucketQuotaVO[]>('/file/v1/quota/buckets');
+}
+
+/** 当前租户的生效配额设置；source=GLOBAL 表示尚无租户覆盖 */
+export interface FileQuotaSettingsVO {
+  tenantId?: string;
+  tenantBytes?: string;
+  bucketBytes?: string;
+  source?: string;
+}
+
+/** 保存租户配额覆盖；只能操作当前租户上下文 */
+export interface FileQuotaSettingsInput {
+  tenantBytes: string;
+  bucketBytes: string;
+}
+
+export function getFileQuotaSettings(): Promise<FileQuotaSettingsVO> {
+  return get<FileQuotaSettingsVO>('/file/v1/quota/settings');
+}
+
+export function saveFileQuotaSettings(input: FileQuotaSettingsInput): Promise<FileQuotaSettingsVO> {
+  return put<FileQuotaSettingsVO>('/file/v1/quota/settings', input);
 }
 
 export function deleteFile(id: string): Promise<void> {

@@ -18,6 +18,7 @@ import ConfigItemList from '../pages/config/ItemList';
 import BrandList from '../pages/system/brand/BrandList';
 import DeptList from '../pages/dept/DeptList';
 import FileList from '../pages/file/FileList';
+import FileQuota from '../pages/file/FileQuota';
 import MyFileList from '../pages/file/MyFileList';
 import GatewayAccessList from '../pages/gateway/AccessList';
 import JobList from '../pages/job/JobList';
@@ -71,6 +72,7 @@ const COMPONENT_MAP: Record<
   | 'job'
   | 'file'
   | 'file/mine'
+  | 'file/quota'
   | 'gateway/access'
   | 'message/template'
   | 'message/announce'
@@ -115,6 +117,7 @@ const COMPONENT_MAP: Record<
   job: JobList,
   file: FileList,
   'file/mine': MyFileList,
+  'file/quota': FileQuota,
   'gateway/access': GatewayAccessList,
   'message/template': TemplateList,
   'message/announce': AnnouncementList,

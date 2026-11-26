@@ -2,6 +2,7 @@ package com.bluewhale.file.infrastructure.persistence.repository;
 
 import com.bluewhale.file.domain.file.repository.FileLibraryStatQuery;
 import com.bluewhale.file.mapper.FileStatMapper;
+import com.bluewhale.file.po.stat.FileBucketBytesPo;
 import com.bluewhale.file.po.stat.FileBucketCountPo;
 import com.bluewhale.file.po.stat.FileDayCountPo;
 import com.bluewhale.file.po.stat.FileLibraryStatPo;
@@ -108,6 +109,28 @@ public class FileLibraryStatQueryImpl implements FileLibraryStatQuery {
             String bucket = row.getBucket() == null || row.getBucket().isBlank()
                     ? "UNKNOWN" : row.getBucket();
             result.add(new BucketCount(bucket, zeroIfNull(row.getFiles())));
+        }
+        return List.copyOf(result);
+    }
+
+    @Override
+    public List<BucketBytes> bytesByBucket(Long tenantId) {
+        if (tenantId == null) {
+            // 上下文为空时行级租户插件会放行，SQL 会跨租户聚合：宁可返回空，不报别人的数
+            return List.of();
+        }
+        List<FileBucketBytesPo> rows = statMapper.sumBytesByBucket(tenantId);
+        if (rows == null || rows.isEmpty()) {
+            return List.of();
+        }
+        List<BucketBytes> result = new ArrayList<>(rows.size());
+        for (FileBucketBytesPo row : rows) {
+            if (row == null) {
+                continue;
+            }
+            String bucket = row.getBucket() == null || row.getBucket().isBlank()
+                    ? "UNKNOWN" : row.getBucket();
+            result.add(new BucketBytes(bucket, zeroIfNull(row.getBytes())));
         }
         return List.copyOf(result);
     }
