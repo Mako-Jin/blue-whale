@@ -267,6 +267,7 @@ export interface components {
     MessageTemplateSaveRequest: {
       templateCode: string;
       templateName: string;
+      locale?: string;
       titleTemplate?: string;
       contentTemplate?: string;
       /** Format: int32 */
@@ -277,6 +278,7 @@ export interface components {
       id?: string;
       templateCode?: string;
       templateName?: string;
+      locale?: string;
       titleTemplate?: string;
       contentTemplate?: string;
       /** Format: int32 */
@@ -303,6 +305,7 @@ export interface components {
       id?: string;
       channel?: string;
       recipient?: string;
+      locale?: string;
       status?: string;
       providerMessageId?: string;
       errorMessage?: string;
@@ -328,6 +331,7 @@ export interface components {
       /** Format: email */
       email?: string;
       phone?: string;
+      locale?: string;
     };
     SendMessageRequest: {
       tenantId?: string;
@@ -337,6 +341,7 @@ export interface components {
       templateCode?: string;
       title?: string;
       content?: string;
+      locale?: string;
       payload?: {
         [key: string]: unknown;
       };
@@ -433,6 +438,7 @@ export interface components {
       size?: string;
       templateCode?: string;
       templateName?: string;
+      locale?: string;
       /** Format: int32 */
       status?: number;
     };
@@ -456,6 +462,7 @@ export interface components {
       idempotencyKey?: string;
       title?: string;
       content?: string;
+      locale?: string;
       payloadJson?: string;
       channels?: string;
       status?: string;

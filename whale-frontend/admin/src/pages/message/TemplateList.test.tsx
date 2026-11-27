@@ -89,6 +89,21 @@ describe('TemplateList 消息模板页', () => {
     expect(codeInput).toBeDisabled();
   });
 
+  it('列表显示模板语言，编辑弹窗锁定语言', async () => {
+    vi.mocked(pageMessageTemplates).mockResolvedValue(pageResult([{ ...template, locale: 'en-US' }]));
+    renderPage(<TemplateList />, TEMPLATE_PERMS);
+
+    expect(await screen.findByText('英文')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /编\s*辑/ }));
+    const modal = document.querySelector('.ant-modal') as HTMLElement;
+    await within(modal).findByText('英文');
+    const locked = within(modal)
+      .getAllByText('英文')
+      .some((element) => element.closest('.ant-select-disabled') !== null);
+    expect(locked).toBe(true);
+  });
+
   it('删除经确认后调用删除接口', async () => {
     vi.mocked(deleteMessageTemplate).mockResolvedValue(undefined);
     renderPage(<TemplateList />, TEMPLATE_PERMS);

@@ -10,6 +10,8 @@ export interface MessageTemplateVO {
   /** 模板编码（租户内唯一，大写） */
   templateCode: string;
   templateName: string;
+  /** 模板语言：zh-CN / en-US */
+  locale?: string;
   /** 标题模板，支持 ${key} 占位符 */
   titleTemplate?: string;
   /** 内容模板，支持 ${key} 占位符 */
@@ -26,6 +28,8 @@ export interface MessageTemplateInput {
   id?: string;
   templateCode: string;
   templateName: string;
+  /** 模板语言：zh-CN / en-US；更新时为空表示不修改 */
+  locale?: string;
   titleTemplate?: string;
   contentTemplate?: string;
   status?: number;
@@ -36,6 +40,8 @@ export interface MessageTemplateInput {
 export interface MessageTemplatePageParams {
   templateCode?: string;
   templateName?: string;
+  /** 模板语言精确过滤 */
+  locale?: string;
   status?: number;
   current: number;
   size: number;

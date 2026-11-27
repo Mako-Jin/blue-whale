@@ -24,13 +24,19 @@ import { useI18n } from '../../i18n';
 interface TemplateFormValues {
   templateCode: string;
   templateName: string;
+  locale?: string;
   titleTemplate?: string;
   contentTemplate?: string;
   status?: number;
   remark?: string;
 }
 
-type TemplateQuery = { templateCode?: string; templateName?: string; status?: number };
+type TemplateQuery = {
+  templateCode?: string;
+  templateName?: string;
+  locale?: string;
+  status?: number;
+};
 
 export default function TemplateList() {
   const { message } = App.useApp();
@@ -43,9 +49,15 @@ export default function TemplateList() {
     { value: 0, label: t('message.template.status.disabled') },
   ];
 
+  const localeOptions = [
+    { value: 'zh-CN', label: t('message.template.locale.zh') },
+    { value: 'en-US', label: t('message.template.locale.en') },
+  ];
+
   const [templateCode, setTemplateCode] = useState<string | undefined>(undefined);
   const [templateName, setTemplateName] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<number | undefined>(undefined);
+  const [locale, setLocale] = useState<string | undefined>(undefined);
 
   const [editorOpen, setEditorOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<MessageTemplateVO | null>(null);
@@ -60,7 +72,7 @@ export default function TemplateList() {
 
   const openEditor = (record: MessageTemplateVO | null) => {
     setEditRecord(record);
-    setEditorInitial(record ?? { status: 1 });
+    setEditorInitial(record ?? { status: 1, locale: 'zh-CN' });
     setEditorOpen(true);
   };
 
@@ -70,6 +82,7 @@ export default function TemplateList() {
         id: row.id,
         templateCode: row.templateCode,
         templateName: row.templateName,
+        locale: row.locale,
         titleTemplate: row.titleTemplate,
         contentTemplate: row.contentTemplate,
         status: next,
@@ -98,6 +111,7 @@ export default function TemplateList() {
     const payload: MessageTemplateInput = {
       templateCode: values.templateCode,
       templateName: values.templateName,
+      locale: values.locale,
       titleTemplate: values.titleTemplate || undefined,
       contentTemplate: values.contentTemplate || undefined,
       status: values.status,
@@ -135,6 +149,13 @@ export default function TemplateList() {
       title: t('message.template.column.templateName'),
       dataIndex: 'templateName',
       width: 180,
+    },
+    {
+      title: t('message.template.column.locale'),
+      dataIndex: 'locale',
+      width: 110,
+      render: (value: string | undefined) =>
+        localeOptions.find((item) => item.value === value)?.label ?? value ?? '-',
     },
     {
       title: t('message.template.column.titleTemplate'),
@@ -204,7 +225,7 @@ export default function TemplateList() {
         title={t('message.template.title')}
         columns={columns}
         request={pageMessageTemplates}
-        params={{ templateCode, templateName, status }}
+        params={{ templateCode, templateName, locale, status }}
         onError={(error) => showError(error, t('message.template.msg.loadFailed'))}
         search={
           <SearchForm
@@ -230,6 +251,18 @@ export default function TemplateList() {
                 ),
               },
               {
+                name: 'locale',
+                label: t('message.template.column.locale'),
+                element: (
+                  <Select
+                    allowClear
+                    options={localeOptions}
+                    placeholder={t('message.template.search.all')}
+                    style={{ width: 140 }}
+                  />
+                ),
+              },
+              {
                 name: 'status',
                 label: t('message.template.column.status'),
                 element: (
@@ -245,11 +278,13 @@ export default function TemplateList() {
             onSearch={(values) => {
               setTemplateCode((values.templateCode as string) || undefined);
               setTemplateName((values.templateName as string) || undefined);
+              setLocale((values.locale as string) || undefined);
               setStatus(values.status as number | undefined);
             }}
             onReset={() => {
               setTemplateCode(undefined);
               setTemplateName(undefined);
+              setLocale(undefined);
               setStatus(undefined);
             }}
           />
@@ -300,6 +335,17 @@ export default function TemplateList() {
           rules={[{ required: true, message: t('message.template.form.templateNameRequired') }]}
         >
           <Input />
+        </Form.Item>
+        <Form.Item
+          name="locale"
+          label={t('message.template.form.locale')}
+          extra={t('message.template.form.localeExtra')}
+        >
+          <Select
+            options={localeOptions}
+            disabled={!!editRecord}
+            placeholder={t('message.template.search.all')}
+          />
         </Form.Item>
         <Form.Item
           name="titleTemplate"
