@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import check_overview_messages as messages  # noqa: E402
 from overview_keys import BUNDLE, build, collect, load_properties  # noqa: E402
 
 EXCEPTIONS = Path(__file__).resolve().parent / "overview-key-exceptions.txt"
@@ -94,6 +95,15 @@ def main(argv):
     current = {exception_id(item) for item in unkeyed}
     recorded = load_exceptions()
 
+    # 交叉校验：文案门禁扫得到的每条中文，语义键门禁也必须扫得到。
+    # 这是防"静默漏扫"的唯一手段——语义键门禁只判定它自己扫到的条目，
+    # 一旦 provider 换了写法（String.format、三元、把横轴放进变量、多序列各写一个实参），
+    # 解析器会返回 None 并静默跳过：既不出词条，也不进白名单，删中文键后就是漏译。
+    covered = messages.extract_labels()[0] | messages.extract_notes() | messages.extract_dynamic()[0]
+    keyed_texts = {item.text for item in items}
+    for text in sorted(covered - keyed_texts):
+        errors.append(f"[unparsed] 文案门禁扫到但语义键扫不到（解析器缺支持）: {text[:50]}")
+
     if "--record" in argv:
         lines = ["# 概览语义键迁移白名单：尚未键化的文案（只减不增）",
                  "# 格式：service | domain | 中文原文；键化一条就删一行，由 check_overview_keys.py 守护",
@@ -103,9 +113,8 @@ def main(argv):
         print(f"[RECORD] 白名单已重录 {len(current)} 条")
         return 0
 
-    if skipped:
-        for path, service, node in skipped:
-            errors.append(f"[scan] 无法解析 service/nodeKey: {path.name}（service={service} node={node}）")
+    for path, detail in skipped:
+        errors.append(f"[scan] {path}: {detail}")
     for item in sorted(current - recorded):
         errors.append(f"[new] 未键化文案未登记（新增行为或改了文案）: {item}")
     for item in sorted(recorded - current):

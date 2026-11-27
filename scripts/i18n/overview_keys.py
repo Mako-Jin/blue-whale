@@ -149,7 +149,12 @@ def _text_or_ref(arg, path):
 
 
 def _value_of(arg):
-    """把实参求成（文案, 种类）。种类：static / dynamic / expr。"""
+    """把实参求成（文案, 种类）。种类：static / dynamic / expr。
+
+    三元由 `dynamic_concat` 处理：只在一支可求值时采用该支（另一支常写 `null`）；
+    两支都是中文时无法用一个键承载，落到 expr 让上层按"未键化"暴露，
+    而不是随便挑一支把另一支悄悄漏掉。
+    """
     text = literal(arg)
     if text is not None:
         return text, "static"
@@ -204,10 +209,52 @@ def _calls(src, pattern):
             opened + 1, spans, src.count("\n", 0, match.start()) + 1
 
 
+def _list_of_literals(src, opened):
+    """取 `List.of("甲", "乙")` 左括号处的字面量列表。"""
+    closed = match_paren(src, opened)
+    if closed < 0:
+        return []
+    values = []
+    for piece in split_args(src[opened + 1:closed]):
+        text = literal(piece)
+        if text is not None:
+            values.append(text)
+    return values
+
+
+def _chart_categories(src, base, arg):
+    """还原图表横轴标签：直接写 `List.of(...)` 或先声明 `List<String> categories = List.of(...)`。
+
+    后者是主流写法（文档/党务/物联网都这么写），旧实现只看实参里的字面量，
+    变量一律返回空——这些横轴标签于是既没有语义键也没有词条，英文请求下原样显示中文。
+    回溯取「调用点之前最近一次同名声明」，天然按方法作用域生效。
+    """
+    text = arg.strip()
+    if "List.of" in text:
+        opened = text.index("List.of") + len("List.of")
+        return _list_of_literals(text, text.index("(", opened))
+    if not re.fullmatch(r"[A-Za-z_]\w*", text):
+        return []
+    pattern = re.compile(r"List\s*<\s*String\s*>\s+" + re.escape(text) + r"\s*=\s*List\.of\s*\(")
+    last = None
+    for match in pattern.finditer(src, 0, base):
+        last = match
+    if last is None:
+        return []
+    return _list_of_literals(src, src.index("(", last.end() - 1))
+
+
+def _chart_series(arg):
+    """还原序列名：`new OverviewSeries("党员数", …)` 与 `Overviews.series("失败", …)` 两种写法都认。"""
+    return [match.group(1)
+            for match in re.finditer(r'(?:new\s+OverviewSeries|Overviews\.series)\s*\(\s*"((?:[^"\\]|\\.)*)"', arg)]
+
+
 def collect():
     """扫描所有 provider，返回 (条目列表, 未解析文件清单)。"""
     items = []
     skipped = []
+    unparsed = []
     for path in provider_files():
         src = strip_comments(path.read_text(encoding="utf-8"))
         service = _const(src, "SERVICE") or literal(_returned_raw(src, "service") or "") \
@@ -215,12 +262,18 @@ def collect():
         node = _const(src, "NODE_KEY") or literal(_returned_raw(src, "nodeKey") or "") \
             or _resolve_ref(_returned_raw(src, "nodeKey") or "", path)
         if not service or not node:
-            skipped.append((path, service, node))
+            skipped.append((path.name, f"service={service} node={node}"))
             continue
         rel = str(path.relative_to(BACKEND)).replace("\\", "/")
 
-        def add(domain, item_key, field, text, kind, position=None, line=0, insert_at=None):
-            if not text or not CJK.search(text):
+        def add(domain, item_key, field, text, kind, position=None, line=0, insert_at=None, raw=None):
+            if not text:
+                # 求不出文案但实参里有中文：这是解析器的盲区，不能静默跳过。
+                # 静默的后果是"既没有语义键也没进白名单"，删掉中文键后就是漏译。
+                if raw and CJK.search(raw):
+                    unparsed.append((rel, f"第 {line} 行 {domain}: {raw.strip()[:90]}"))
+                return
+            if not CJK.search(text):
                 return
             items.append(Item(service, node, domain, item_key, field, position, text, kind, rel, line,
                               insert_at))
@@ -229,28 +282,28 @@ def collect():
             text, kind = _returned_literal(src, field)
             if text is None:
                 text, kind = _text_or_ref(_returned_raw(src, field) or "", path)
-            add(field, None, "", text, kind)
+            add(field, None, "", text, kind, raw=_returned_raw(src, field))
 
         # 聚合器把标题写在 builder(...) / subtitle(...) 里，没有 title() 方法
         for name, args, base, spans, line in _calls(src, r"Overviews\.builder\s*\("):
             if len(args) > 2:
                 text, kind = _text_or_ref(args[2], path)
-                add("title", None, "", text, kind, line=line)
+                add("title", None, "", text, kind, line=line, raw=args[2])
         for name, args, base, spans, line in _calls(src, r"\.subtitle\s*\("):
             if args:
                 text, kind = _text_or_ref(args[0], path)
-                add("subtitle", None, "", text, kind, line=line)
+                add("subtitle", None, "", text, kind, line=line, raw=args[0])
 
         for name, args, base, spans, line in _calls(src, r"Overviews\.(?:count|money|percent|kpi)\s*\("):
             key = literal(args[0]) if args else None
             if not key:
                 continue
             label, kind = _value_of(args[1]) if len(args) > 1 else (None, None)
-            add("kpi", key, "label", label, kind, line=line)
+            add("kpi", key, "label", label, kind, line=line, raw=args[1] if len(args) > 1 else None)
             hint_index = 5 if name == "kpi" else 4
             if len(args) > hint_index:
                 hint, hint_kind = _value_of(args[hint_index])
-                add("kpi", key, "hint", hint, hint_kind, line=line)
+                add("kpi", key, "hint", hint, hint_kind, line=line, raw=args[hint_index])
 
         for name, args, base, spans, line in _calls(src, r"Overviews\.decorate\s*\("):
             inner = re.search(r'\(\s*"((?:[^"\\]|\\.)*)"', args[0]) if args else None
@@ -259,52 +312,56 @@ def collect():
             key = inner.group(1)
             if len(args) > 2:
                 unit, unit_kind = _value_of(args[2])
-                add("kpi", key, "unit", unit, unit_kind, line=line)
+                add("kpi", key, "unit", unit, unit_kind, line=line, raw=args[2])
             if len(args) > 3:
                 hint, hint_kind = _value_of(args[3])
-                add("kpi", key, "hint", hint, hint_kind, line=line)
+                add("kpi", key, "hint", hint, hint_kind, line=line, raw=args[3])
 
         for name, args, base, spans, line in _calls(src, r"Overviews\.chart\s*\("):
             key = literal(args[0]) if args else None
             if not key:
                 continue
             title, kind = _value_of(args[1]) if len(args) > 1 else (None, None)
-            add("chart", key, "title", title, kind, line=line)
+            add("chart", key, "title", title, kind, line=line, raw=args[1] if len(args) > 1 else None)
             if len(args) > 4:
-                for i, found in enumerate(re.finditer(r'"((?:[^"\\]|\\.)*)"', args[4])):
-                    add("chart", key, "category", found.group(1), "static", i, line)
+                for i, text in enumerate(_chart_categories(src, base, args[4])):
+                    add("chart", key, "category", text, "static", i, line)
             if len(args) > 5:
-                for i, found in enumerate(
-                        re.finditer(r'Overviews\.series\s*\(\s*"((?:[^"\\]|\\.)*)"', args[5])):
-                    add("chart", key, "series", found.group(1), "static", i, line)
+                # 多序列图把每条 series 各写一个实参（chart(key, title, type, fmt, categories, s1, s2)），
+                # 只看第 6 个实参会漏掉后面几条
+                series = []
+                for extra in args[5:]:
+                    series.extend(_chart_series(extra))
+                for i, text in enumerate(series):
+                    add("chart", key, "series", text, "static", i, line)
 
         for name, args, base, spans, line in _calls(src, r"Overviews\.link\s*\("):
             key = literal(args[0]) if args else None
             if not key:
                 continue
             label, kind = _value_of(args[1]) if len(args) > 1 else (None, None)
-            add("link", key, "label", label, kind, line=line)
+            add("link", key, "label", label, kind, line=line, raw=args[1] if len(args) > 1 else None)
 
         for name, args, base, spans, line in _calls(src, r"\.note\s*\("):
             if len(args) == 1:
                 text, kind = _value_of(args[0])
-                add("note", None, "", text, kind, line=line, insert_at=base + spans[0][0])
+                add("note", None, "", text, kind, line=line, insert_at=base + spans[0][0], raw=args[0])
             elif len(args) >= 2:
                 text, kind = _value_of(args[1])
-                add("note", literal(args[0]), "", text, kind, line=line)
+                add("note", literal(args[0]), "", text, kind, line=line, raw=args[1])
 
         for name, args, base, spans, line in _calls(src, r"\.alert\s*\("):
             if len(args) == 3:
                 text, kind = _value_of(args[1])
-                add("alert", None, "", text, kind, line=line, insert_at=base + spans[1][0])
+                add("alert", None, "", text, kind, line=line, insert_at=base + spans[1][0], raw=args[1])
             elif len(args) >= 4:
                 text, kind = _value_of(args[2])
-                add("alert", literal(args[1]), "", text, kind, line=line)
+                add("alert", literal(args[1]), "", text, kind, line=line, raw=args[2])
             elif len(args) == 1:
                 # alert(new OverviewAlert(...))：文案在构造器里，交给门禁按"未键化"提示
                 add("alert", None, "", None, "ctor", line=line)
 
-    return items, skipped
+    return items, skipped + unparsed
 
 
 def build(items):

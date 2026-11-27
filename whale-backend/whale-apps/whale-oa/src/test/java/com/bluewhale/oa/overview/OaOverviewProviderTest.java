@@ -206,7 +206,7 @@ class OaOverviewProviderTest {
         assertThat(snapshot.alerts()).extracting(OverviewAlert::text)
                 .anyMatch(text -> text.contains("考勤日汇总"));
         assertThat(snapshot.charts().get(0).series().get(0).values()).containsExactly(0d, 0d, 0d);
-        assertThat(kpis(snapshot).get("absent").hint()).isEqualTo("今日无汇总");
+        assertThat(kpis(snapshot).get("absent").hint()).isEqualTo("今日在册 0 人");
         assertThat(snapshot.state()).isEqualTo(OverviewState.LIVE);
     }
 

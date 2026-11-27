@@ -189,8 +189,9 @@ public class LmsOverviewProvider implements OverviewProvider {
         return Overviews.percent("coverage", "学习覆盖", ratio(view.getCoverageRate()),
                 noMembers ? OverviewTone.FLAT
                         : tone(view.getCoverageRate(), COVERAGE_GOOD, COVERAGE_WARN),
-                noMembers ? "尚无在职人数"
-                        : "已学 " + view.getLearnerTotal() + "/" + view.getMemberTotal());
+                // hint 只写数据摘要：状态（无在职人数）由 tone=FLAT 与 0/0 表达，
+                // 同一 hint 键两种文案在语义键下无法区分
+                "已学 " + view.getLearnerTotal() + "/" + view.getMemberTotal());
     }
 
     /**
@@ -204,8 +205,7 @@ public class LmsOverviewProvider implements OverviewProvider {
         return Overviews.percent("completion", "学习完成", ratio(view.getCompletionRate()),
                 noLearners ? OverviewTone.FLAT
                         : tone(view.getCompletionRate(), COMPLETION_GOOD, COMPLETION_WARN),
-                noLearners ? "尚无人开始学"
-                        : "学完 " + view.getLearnerCompleted() + "/" + view.getLearnerTotal());
+                "学完 " + view.getLearnerCompleted() + "/" + view.getLearnerTotal());
     }
 
     /**
@@ -218,8 +218,7 @@ public class LmsOverviewProvider implements OverviewProvider {
         boolean noTakers = view.getExamTakerTotal() <= 0;
         return Overviews.percent("pass-rate", "考试通过", ratio(view.getPassRate()),
                 noTakers ? OverviewTone.FLAT : tone(view.getPassRate(), PASS_GOOD, PASS_WARN),
-                noTakers ? "本月无人参考"
-                        : "通过 " + view.getExamPassedTotal() + "/" + view.getExamTakerTotal());
+                "通过 " + view.getExamPassedTotal() + "/" + view.getExamTakerTotal());
     }
 
     /**

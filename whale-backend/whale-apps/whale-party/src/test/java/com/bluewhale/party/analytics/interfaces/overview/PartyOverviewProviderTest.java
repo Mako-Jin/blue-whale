@@ -216,7 +216,9 @@ class PartyOverviewProviderTest {
 
         OverviewSnapshot snapshot = provider.build(null);
 
-        assertThat(kpiMap(snapshot).get("members").hint()).isEqualTo("党务看板还没有数据");
+        /* 空态不再逐牌写"还没有数据"：hint 留空，空态说明由快照 note 统一承担 */
+        assertThat(kpiMap(snapshot).get("members").hint()).isNull();
+        assertThat(snapshot.notes()).contains("党务看板还没有数据");
         assertThat(snapshot.alerts())
                 .filteredOn(alert -> alert.level() == OverviewAlertLevel.WARNING
                         || alert.level() == OverviewAlertLevel.CRITICAL)

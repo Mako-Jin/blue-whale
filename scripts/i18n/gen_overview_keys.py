@@ -47,8 +47,8 @@ def main(argv):
     print(f"  可落库 {len(resolved)}，缺英文译文 {len(missing_en)}，缺业务 key {len(no_key)}")
     if skipped:
         print(f"  [WARN] 未识别 service/nodeKey 的源文件：{len(skipped)}")
-        for path, service, node in skipped:
-            print(f"    - {path.name}: service={service} node={node}")
+        for path, detail in skipped:
+            print(f"    - {path}: {detail}")
     if conflicts:
         print(f"  [WARN] 同键不同文案（跳过，保留中文键路径）：{len(conflicts)} 处")
         for key, values in conflicts.items():

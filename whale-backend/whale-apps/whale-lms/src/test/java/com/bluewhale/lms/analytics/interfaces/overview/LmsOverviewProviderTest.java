@@ -178,7 +178,8 @@ class LmsOverviewProviderTest {
 
         assertThat(passRate.value()).isEqualTo(0d);
         assertThat(passRate.tone()).isEqualTo(OverviewTone.FLAT);
-        assertThat(passRate.hint()).isEqualTo("本月无人参考");
+        /* hint 只写数据摘要（通过 0/0），"无人参考"的状态由 FLAT 与 0/0 共同表达 */
+        assertThat(passRate.hint()).isEqualTo("通过 0/0");
     }
 
     @Test
@@ -272,7 +273,7 @@ class LmsOverviewProviderTest {
         OverviewSnapshot snapshot = provider.build(context());
 
         assertThat(kpiMap(snapshot).get("coverage").tone()).isEqualTo(OverviewTone.FLAT);
-        assertThat(kpiMap(snapshot).get("coverage").hint()).isEqualTo("尚无在职人数");
+        assertThat(kpiMap(snapshot).get("coverage").hint()).isEqualTo("已学 0/0");
         assertThat(snapshot.alerts())
                 .filteredOn(alert -> alert.level() == OverviewAlertLevel.WARNING)
                 .isEmpty();

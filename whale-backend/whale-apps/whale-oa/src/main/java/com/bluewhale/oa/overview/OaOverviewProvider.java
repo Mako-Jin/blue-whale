@@ -156,7 +156,7 @@ public class OaOverviewProvider implements OverviewProvider {
         long workDays = monthRows.stream().mapToLong(row -> value(row.getWorkDays())).sum();
         builder.kpi(Overviews.count("absent", "今日缺卡", absentToday,
                         absentToday > 0 ? OverviewTone.BAD : OverviewTone.GOOD,
-                        todayRows.isEmpty() ? "今日无汇总" : "今日在册 " + todayRows.size() + " 人"))
+                        "今日在册 " + todayRows.size() + " 人"))
                 .kpi(Overviews.count("late", "今日迟到", lateToday,
                         lateToday > 0 ? OverviewTone.WARN : OverviewTone.GOOD, "迟到分钟 > 0 的人数"))
                 .kpi(Overviews.count("work-days", "本月出勤", workDays, OverviewTone.FLAT,

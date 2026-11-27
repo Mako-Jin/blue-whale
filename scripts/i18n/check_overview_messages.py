@@ -175,12 +175,119 @@ def static_concat(arg):
     return "".join(parts)
 
 
+# String.format 占位符：%s / %d / %.1f / %08d / %1$s 等
+FMT_SLOT = re.compile(r"%(?:\d+\$)?[-+ 0#,]*\d*(?:\.\d+)?[a-zA-Z]")
+
+
+def format_template(arg):
+    """把 `String.format(Locale.X, "模板 %.1f", …)` 求成中文模板（占位换 {n}）。
+
+    provider 里用格式化串排版的文案（回收站容量、失败占比）此前完全扫不到：
+    实参数是方法调用而非字面量/拼接，旧解析一律返回 None 并**静默跳过**，
+    于是这些句子在英文请求下原样输出中文。这里按「取格式串、占位按出现顺序编号」
+    统一成与 `+` 拼接同一个模板口径，出口的反向匹配与词条生成都能复用。
+
+    `%%` 是字面百分号，先保护再还原；无占位符时返回 None（交给静态路径处理）。
+    """
+    text = arg.strip()
+    if not text.startswith("String.format"):
+        return None
+    opened = text.find("(")
+    if opened < 0:
+        return None
+    closed = match_paren(text, opened)
+    if closed < 0:
+        return None
+    pattern = None
+    for piece in split_args(text[opened + 1:closed]):
+        value = literal(piece)
+        if value is not None:
+            pattern = value
+            break
+    if pattern is None or not FMT_SLOT.search(pattern.replace("%%", "")):
+        return None
+    guard = "\x00"
+    pattern = pattern.replace("%%", guard)
+    out = []
+    pos = 0
+    slot = 0
+    for match in FMT_SLOT.finditer(pattern):
+        out.append(pattern[pos:match.start()])
+        out.append("{" + str(slot) + "}")
+        slot += 1
+        pos = match.end()
+    out.append(pattern[pos:])
+    return "".join(out).replace(guard, "%")
+
+
+def split_ternary(text):
+    """按顶层 `?` / `:` 切三元表达式，返回 (真分支, 假分支)；不是三元时返回 (None, None)。"""
+    depth = 0
+    in_str = False
+    escaped = False
+    question = -1
+    for i, ch in enumerate(text):
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "?" and depth == 0 and question < 0:
+            # `?.` / `??` 不是三元
+            if i + 1 < len(text) and text[i + 1] in ".?":
+                continue
+            question = i
+        elif ch == ":" and depth == 0 and question >= 0:
+            return text[question + 1:i], text[i + 1:]
+    return None, None
+
+
+def _branch_text(arg):
+    """三元单个分支求值：字面量 / 静态拼接 / 动态拼接，不再递归三元。"""
+    text = literal(arg)
+    if text is not None:
+        return text
+    text = static_concat(arg)
+    if text is not None:
+        return text
+    return concat_dynamic(arg)
+
+
 def dynamic_concat(arg):
     """把混合「字符串字面量 + 运行时表达式」的 + 拼接求成中文模板。
 
     字面量保留原文，表达式位按出现顺序换成 {0}/{1}。只在顶层切 + ，避免字面量内部的
     +（如「成功 + 失败」）被误当成拼接符。返回 None 表示这段没有动态位或解析失败。
+
+    三元先于拼接判定：`cond ? null : "甲 " + x + " 人"` 若按拼接切，会得到 `{0}{1} 人`
+    这种既不是原文也无法反解的模板，反而把「漏扫」伪装成「已键化」。
     """
+    formatted = format_template(arg)
+    if formatted is not None:
+        return formatted
+    left, right = split_ternary(arg.strip())
+    if left is not None:
+        left_text = _branch_text(left)
+        right_text = _branch_text(right)
+        if left_text and not right_text:
+            return left_text if CJK.search(left_text) else None
+        if right_text and not left_text:
+            return right_text if CJK.search(right_text) else None
+        return None
+    return concat_dynamic(arg)
+
+
+def concat_dynamic(arg):
+    """纯拼接求值（不含格式化串与三元），供 `dynamic_concat` 与三元分支复用。"""
     text = arg.strip()
     if not text:
         return None

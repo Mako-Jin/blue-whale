@@ -138,7 +138,7 @@ public class MesOverviewProvider implements OverviewProvider {
                         exceptions > 0 ? OverviewTone.WARN : OverviewTone.GOOD, "异常 / NCR"))
                 .kpi(Overviews.count("faults", "故障设备", faults,
                         faults > 0 ? OverviewTone.BAD : OverviewTone.GOOD,
-                        equipment == null ? "无台账" : "共 " + count(equipment.getTotalEquipmentCount()) + " 台"));
+                        "共 " + count(equipment == null ? null : equipment.getTotalEquipmentCount()) + " 台"));
     }
 
     /**

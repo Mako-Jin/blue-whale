@@ -109,6 +109,12 @@ public class CrmOverviewProvider implements OverviewProvider {
                 .subtitle(subtitle() + " · " + YearMonth.from(statDate))
                 .note("scope", "口径：CRM 销售看板 /crm/analytics/dashboard，与 2D 同源；"
                         + "数据范围按角色（管理员看全租户，其余看本人）");
+        if (amount(data.getMonthTargetAmount()).signum() == 0) {
+            // 状态类文案走 note，不占 kpi hint：hint 只承载口径。
+            // 同一个 hint 键如果既能是"本月未设目标"又能是"赢单 ÷ 目标"，
+            // 语义键就退化成"位置键"，删中文键后必有一条翻不出去。
+            builder.note("target-missing", "本月未设目标，目标达成率按 0 展示，请先给团队定指标");
+        }
         appendKpis(builder, data);
         appendTargetChart(builder, data);
         appendLinks(builder);
@@ -153,8 +159,7 @@ public class CrmOverviewProvider implements OverviewProvider {
         builder.kpi(Overviews.money("month-won", "本月赢单", won, OverviewTone.FLAT,
                         "目标 " + Overviews.formatValue(OverviewFormat.MONEY, target.doubleValue())))
                 .kpi(Overviews.percent("target-rate", "目标达成", ratio(data.getTargetCompletionRate()),
-                        rateTone(target, data.getTargetCompletionRate()),
-                        target.signum() == 0 ? "本月未设目标" : "赢单 ÷ 目标"))
+                        rateTone(target, data.getTargetCompletionRate()), "赢单 ÷ 目标"))
                 .kpi(Overviews.money("pipeline", "加权管道", pipeline, OverviewTone.FLAT, "阶段胜率折算"))
                 .kpi(Overviews.count("risk", "风险商机", risk,
                         risk > 0 ? OverviewTone.WARN : OverviewTone.GOOD, "已过关闭日"));

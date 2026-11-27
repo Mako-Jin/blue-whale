@@ -152,7 +152,7 @@ public class FileOverviewProvider implements OverviewProvider {
                         null, "份", null, null))
                 .kpi(Overviews.decorate(Overviews.count("recycle", "回收站", recycle.files(),
                                 recycle.staleFiles() > 0 ? OverviewTone.WARN : OverviewTone.FLAT,
-                                recycle.staleFiles() > 0 ? "其中超期 " + recycle.staleFiles() + " 份" : "未过保留期"),
+                                "其中超期 " + recycle.staleFiles() + " 份"),
                         null, "份", null, null))
                 .chart(Overviews.chart("upload-trend", "近 " + TREND_DAYS + " 日新增文件",
                         "line", OverviewFormat.COUNT, labels(today),

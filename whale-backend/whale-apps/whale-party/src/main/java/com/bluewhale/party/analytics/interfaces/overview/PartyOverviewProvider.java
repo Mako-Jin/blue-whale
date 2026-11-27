@@ -116,9 +116,16 @@ public class PartyOverviewProvider implements OverviewProvider {
     public OverviewSnapshot build(OverviewContext context) {
         MetricOverviewView view = analyticsAppService.partyOverview(null, null, actorOf(context));
         Map<MetricType, MetricItemView> metrics = indexItems(view);
+        // 空态只在一处说：四张牌各写一句"还没有数据"是噪音，而 kpi hint 的键按牌位推导，
+        // 同一键既装空态又装口径时必然有一支翻不出去。空态归 note，hint 只承载口径。
+        boolean empty = metrics.isEmpty();
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
-                .subtitle(subtitle() + " · 党务看板")
-                .note(noteOf(metrics));
+                .subtitle(subtitle() + " · 党务看板");
+        if (empty) {
+            builder.note("empty", "党务看板还没有数据");
+        } else {
+            builder.note("scope", noteOf(metrics));
+        }
         appendKpis(builder, metrics);
         appendAgeChart(builder, metrics);
         appendLinks(builder);
@@ -192,8 +199,7 @@ public class PartyOverviewProvider implements OverviewProvider {
         MetricItemView total = metrics.get(MetricType.MEMBER_TOTAL);
         MetricItemView probation = metrics.get(MetricType.PROBATION_DUE);
         builder.kpi(Overviews.count("members", "在册党员", count(total), OverviewTone.FLAT,
-                        total == null ? "党务看板还没有数据"
-                                : "待转正预备党员 " + count(probation) + " 人"))
+                        total == null ? null : "待转正预备党员 " + count(probation) + " 人"))
                 .kpi(feeKpi(metrics.get(MetricType.FEE_COLLECTION_AMOUNT)))
                 .kpi(holdKpi(metrics.get(MetricType.ACTIVITY_HOLD)))
                 .kpi(attendanceKpi(metrics.get(MetricType.ACTIVITY_ATTENDANCE)));
@@ -207,8 +213,8 @@ public class PartyOverviewProvider implements OverviewProvider {
      */
     private static OverviewKpi feeKpi(MetricItemView fee) {
         if (fee == null) {
-            return Overviews.percent("fee-rate", "党费收缴", BigDecimal.ZERO, OverviewTone.FLAT,
-                    "党务看板还没有数据");
+            // 空态不出 hint：空态说明统一由快照 note 承担，避免同一个 hint 键两种文案
+            return Overviews.percent("fee-rate", "党费收缴", BigDecimal.ZERO, OverviewTone.FLAT, null);
         }
         return Overviews.percent("fee-rate", "党费收缴", ratio(fee.getRate()),
                 tone(fee.getRate(), FEE_GOOD, FEE_WARN), "实收 " + fraction(fee));
@@ -222,8 +228,8 @@ public class PartyOverviewProvider implements OverviewProvider {
      */
     private static OverviewKpi holdKpi(MetricItemView hold) {
         if (hold == null) {
-            return Overviews.percent("activity-hold", "三会一课", BigDecimal.ZERO, OverviewTone.FLAT,
-                    "党务看板还没有数据");
+            // 空态不出 hint：空态说明统一由快照 note 承担，避免同一个 hint 键两种文案
+            return Overviews.percent("activity-hold", "三会一课", BigDecimal.ZERO, OverviewTone.FLAT, null);
         }
         return Overviews.percent("activity-hold", "三会一课", ratio(hold.getRate()),
                 tone(hold.getRate(), ACTIVITY_GOOD, ACTIVITY_WARN), "已开展 " + fraction(hold));
@@ -237,8 +243,8 @@ public class PartyOverviewProvider implements OverviewProvider {
      */
     private static OverviewKpi attendanceKpi(MetricItemView attend) {
         if (attend == null) {
-            return Overviews.percent("attendance", "组织生活参会", BigDecimal.ZERO, OverviewTone.FLAT,
-                    "党务看板还没有数据");
+            // 空态不出 hint：空态说明统一由快照 note 承担，避免同一个 hint 键两种文案
+            return Overviews.percent("attendance", "组织生活参会", BigDecimal.ZERO, OverviewTone.FLAT, null);
         }
         return Overviews.percent("attendance", "组织生活参会", ratio(attend.getRate()),
                 tone(attend.getRate(), ATTENDANCE_GOOD, ATTENDANCE_WARN), "实到 " + fraction(attend));

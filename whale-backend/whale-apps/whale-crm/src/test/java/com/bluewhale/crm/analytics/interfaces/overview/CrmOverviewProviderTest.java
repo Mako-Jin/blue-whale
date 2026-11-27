@@ -124,7 +124,10 @@ class CrmOverviewProviderTest {
         OverviewSnapshot snapshot = provider.build(context("crm_sales"));
 
         assertThat(kpiMap(snapshot).get("target-rate").tone()).isEqualTo(OverviewTone.FLAT);
-        assertThat(kpiMap(snapshot).get("target-rate").hint()).isEqualTo("本月未设目标");
+        /* hint 只承载口径（赢单 ÷ 目标）；"本月未设目标"是状态，走 note——
+           同一 hint 键两种文案在语义键下无法区分，删中文键后必有一条翻不出去 */
+        assertThat(kpiMap(snapshot).get("target-rate").hint()).isEqualTo("赢单 ÷ 目标");
+        assertThat(snapshot.notes()).anyMatch(note -> note.contains("本月未设目标"));
         assertThat(snapshot.alerts()).extracting(OverviewAlert::text)
                 .anyMatch(text -> text.contains("未设定销售目标"));
     }

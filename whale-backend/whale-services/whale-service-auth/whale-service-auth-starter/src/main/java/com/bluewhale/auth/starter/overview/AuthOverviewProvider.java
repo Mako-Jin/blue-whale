@@ -243,7 +243,7 @@ public class AuthOverviewProvider implements OverviewProvider {
         long attempts = successToday + failureToday;
         if (attempts > 0 && failureToday >= FAILURE_RATIO_MIN_COUNT
                 && (double) failureToday / attempts >= FAILURE_RATIO_ALERT) {
-            builder.alert(OverviewAlertLevel.WARNING,
+            builder.alert(OverviewAlertLevel.WARNING, "login-fail-ratio",
                     String.format(Locale.CHINA, "今日失败占比 %.0f%%，高于常态",
                             failureToday * 100d / attempts), (int) failureToday);
         }
