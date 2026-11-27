@@ -114,7 +114,8 @@ class IotOverviewProviderTest {
         OverviewKpi rate = kpiMap(provider.build(context())).get("online-rate");
 
         assertThat(rate.tone()).isEqualTo(OverviewTone.FLAT);
-        assertThat(rate.hint()).isEqualTo("尚无启用设备");
+        assertThat(rate.hint()).isNull();
+        assertThat(provider.build(null).notes()).contains("尚无启用设备");
     }
 
     @Test

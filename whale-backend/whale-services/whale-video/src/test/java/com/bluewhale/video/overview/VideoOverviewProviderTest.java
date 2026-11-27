@@ -130,9 +130,10 @@ class VideoOverviewProviderTest {
     void shouldSayEmptyForFreshTenant() {
         when(statsService.snapshot(1L)).thenReturn(stats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L));
 
-        Map<String, OverviewKpi> kpis = kpiMap(provider.build(OverviewContext.of(7L, 1L, java.util.Set.of())));
+        OverviewSnapshot snapshot = provider.build(OverviewContext.of(7L, 1L, java.util.Set.of()));
 
-        assertThat(kpis.get("published").hint()).isEqualTo("还没有一部片子");
+        assertThat(kpiMap(snapshot).get("published").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有一部片子");
     }
 
     @Test

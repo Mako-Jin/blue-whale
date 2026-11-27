@@ -116,8 +116,10 @@ class PmOverviewProviderTest {
         assertThat(kpiMap(provider.build(null)).get("items-overdue").tone()).isEqualTo(OverviewTone.BAD);
 
         when(statsService.snapshot()).thenReturn(stats(12L, 4L, 2L, 5L, 30L, 100L, 40L, 35L, 25L, 0L, 0L, 3L));
-        assertThat(kpiMap(provider.build(null)).get("items-overdue").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpiMap(provider.build(null)).get("items-overdue").hint()).isEqualTo("没有拖过期限的活");
+        OverviewSnapshot cleared = provider.build(null);
+        assertThat(kpiMap(cleared).get("items-overdue").tone()).isEqualTo(OverviewTone.GOOD);
+        assertThat(kpiMap(cleared).get("items-overdue").hint()).isNull();
+        assertThat(cleared.notes()).contains("没有拖过期限的活");
     }
 
     @Test
@@ -180,7 +182,8 @@ class PmOverviewProviderTest {
 
         OverviewSnapshot snapshot = provider.build(null);
 
-        assertThat(kpiMap(snapshot).get("projects").hint()).isEqualTo("还没有建项目");
+        assertThat(kpiMap(snapshot).get("projects").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有建项目", "还没有排迭代", "还没有登记工作项");
         assertThat(snapshot.alerts())
                 .filteredOn(alert -> alert.level() == OverviewAlertLevel.WARNING
                         || alert.level() == OverviewAlertLevel.CRITICAL)

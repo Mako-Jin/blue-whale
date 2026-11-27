@@ -112,55 +112,31 @@ public class MapOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, MapOverviewStats stats) {
         builder.kpi(Overviews.count("locations", "业务打点", stats.locationTotal(), OverviewTone.FLAT,
-                        locationHint(stats)))
+                        stats.locationTotal() > 0 ? "按业务对象唯一" : null))
                 .kpi(Overviews.count("fences", "围栏", stats.fenceTotal(), OverviewTone.FLAT,
-                        fenceHint(stats)))
+                        stats.fenceDisabled() <= 0 ? null : "停用 " + stats.fenceDisabled() + " 个"))
                 .kpi(Overviews.count("cache", "解析缓存", stats.cacheTotal(), OverviewTone.FLAT,
-                        cacheHint(stats)))
+                        stats.cacheExpired() <= 0 ? null : "过期 " + stats.cacheExpired() + " 条"))
                 .kpi(Overviews.count("calls", "今日调用", stats.quotaUsedToday(),
-                        quotaTone(stats), quotaHint(stats)));
-    }
-
-    /**
-     * 打点的提示语：一个都没有说明还没业务接进来。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String locationHint(MapOverviewStats stats) {
-        return stats.locationTotal() > 0 ? "按业务对象唯一" : "还没有业务打点";
-    }
-
-    /**
-     * 围栏的提示语：启用与停用分开说，停用的不参与范围判定。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String fenceHint(MapOverviewStats stats) {
+                        quotaTone(stats),
+                        stats.quotaLimitToday() <= 0 ? null : "上限 " + stats.quotaLimitToday()));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (stats.locationTotal() <= 0) {
+            builder.note("empty-locations", "还没有业务打点");
+        }
         if (stats.fenceTotal() <= 0) {
-            return "还没划过围栏";
+            builder.note("empty-fences", "还没划过围栏");
+        } else if (stats.fenceDisabled() <= 0) {
+            builder.note("all-fences-enabled", "全部启用");
         }
-        if (stats.fenceDisabled() <= 0) {
-            return "全部启用";
-        }
-        return "另停用 " + stats.fenceDisabled() + " 个";
-    }
-
-    /**
-     * 缓存的提示语：过期条数比总条数更值得说。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String cacheHint(MapOverviewStats stats) {
         if (stats.cacheTotal() <= 0) {
-            return "问过的地址还没记";
+            builder.note("empty-cache", "问过的地址还没记");
+        } else if (stats.cacheExpired() <= 0) {
+            builder.note("all-cache-fresh", "全部在有效期");
         }
-        if (stats.cacheExpired() <= 0) {
-            return "全部在有效期";
+        if (stats.quotaLimitToday() <= 0) {
+            builder.note("empty-calls", "供应商未限流");
         }
-        return "过期 " + stats.cacheExpired() + " 条";
     }
 
     /**
@@ -178,22 +154,6 @@ public class MapOverviewProvider implements OverviewProvider {
         }
         return stats.quotaUsedToday() * 100 >= stats.quotaLimitToday() * QUOTA_WARN_PERCENT
                 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 今日调用的提示语：上限一并给出，单看已用读不出轻重。
-     *
-     * <p>牌面只有一行的宽度，长句子会被 ellipsis 截断——"上限 10000，还剩…"这种
-     * 半句话比不给更糟，所以这里只写上限本身，占比交给告警条说。</p>
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String quotaHint(MapOverviewStats stats) {
-        if (stats.quotaLimitToday() <= 0) {
-            return "供应商未限流";
-        }
-        return "上限 " + stats.quotaLimitToday();
     }
 
     /**

@@ -250,13 +250,9 @@ jobs:
         uses: actions/checkout@v4
 
       # 概览 provider 的文案原本「中文原文即词条键」，2026-11-27 起迁到结构语义键
-      # （overview.<service>.<nodeKey>.<域>.<条目 key>.<字段>）。两道门禁分工：
-      # 前者守「每条中文文案都有词条、英文无中文」，后者守「每个展示位都能推导出语义键，
-      # 且该键三包齐备；未键化的必须登记在白名单且只减不增」。
-      # 只有后一条全绿，后续删除中文键（I18N-01 P3）才是安全的机械操作。
-      - name: Overview Messages Scan
-        run: python3 scripts/i18n/check_overview_messages.py
-
+      # （overview.<service>.<nodeKey>.<域>.<条目 key>.<字段>）。P3b 之后中文原文键已删除，
+      # 判定口径只剩一道门禁：每个展示位都必须推导出语义键且三包齐备，未键化的必须登记在
+      # 白名单且只减不增；同时用旧口径扫描器做交叉校验（它扫得到的文案，语义键门禁也要扫得到）。
       - name: Overview Semantic Keys Scan
         run: python3 scripts/i18n/check_overview_keys.py
 

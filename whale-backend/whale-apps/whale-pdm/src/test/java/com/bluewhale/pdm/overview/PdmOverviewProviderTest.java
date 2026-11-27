@@ -103,8 +103,10 @@ class PdmOverviewProviderTest {
         assertThat(kpiMap(provider.build(null)).get("chg-open").tone()).isEqualTo(OverviewTone.WARN);
 
         when(statsService.snapshot()).thenReturn(stats(120L, 8L, 12L, 0L, 40L, 0L, 0L, 0L, 25L, 6L, 2L));
-        assertThat(kpiMap(provider.build(null)).get("chg-open").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpiMap(provider.build(null)).get("chg-open").hint()).isEqualTo("没有压着的变更单");
+        OverviewSnapshot cleared = provider.build(null);
+        assertThat(kpiMap(cleared).get("chg-open").tone()).isEqualTo(OverviewTone.GOOD);
+        assertThat(kpiMap(cleared).get("chg-open").hint()).isNull();
+        assertThat(cleared.notes()).contains("没有压着的变更单");
     }
 
     @Test
@@ -174,7 +176,8 @@ class PdmOverviewProviderTest {
 
         OverviewSnapshot snapshot = provider.build(null);
 
-        assertThat(kpiMap(snapshot).get("parts").hint()).isEqualTo("还没有物料主数据");
+        assertThat(kpiMap(snapshot).get("parts").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有物料主数据");
         assertThat(snapshot.alerts())
                 .filteredOn(alert -> alert.level() == OverviewAlertLevel.WARNING)
                 .isEmpty();

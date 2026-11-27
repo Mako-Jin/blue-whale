@@ -101,27 +101,33 @@ public class PmOverviewProvider implements OverviewProvider {
      * @param stats   统计快照
      */
     private static void appendKpis(Overviews.Builder builder, PmOverviewStats stats) {
+        long open = stats.itemTodo() + stats.itemInProgress();
+        boolean noSprint = stats.sprintActive() + stats.sprintFuture() + stats.sprintClosed() <= 0;
         builder.kpi(Overviews.count("projects", "在建项目", stats.projectActive(), OverviewTone.FLAT,
-                        projectHint(stats)))
+                        stats.projectActive() <= 0 && stats.projectArchived() <= 0
+                                ? null : "归档 " + stats.projectArchived() + " 个"))
                 .kpi(Overviews.count("sprints", "活跃迭代", stats.sprintActive(),
-                        sprintTone(stats), sprintHint(stats)))
-                .kpi(Overviews.count("items-open", "未完成工作项", stats.itemTodo() + stats.itemInProgress(),
-                        OverviewTone.FLAT, itemHint(stats)))
+                        sprintTone(stats), noSprint ? null
+                                : "未启动 " + stats.sprintFuture() + " · 已关闭 " + stats.sprintClosed()))
+                .kpi(Overviews.count("items-open", "未完成工作项", open, OverviewTone.FLAT,
+                        stats.itemTotal() <= 0 ? null
+                                : "待办 " + stats.itemTodo() + " · 进行中 " + stats.itemInProgress()))
                 .kpi(Overviews.count("items-overdue", "逾期未完成", stats.itemOverdue(),
-                        overdueTone(stats), overdueHint(stats)));
-    }
-
-    /**
-     * 项目牌的提示语：归档项目是沉淀在库里的历史账，值得说一句。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String projectHint(PmOverviewStats stats) {
+                        overdueTone(stats), stats.itemOverdue() <= 0 ? null
+                                : "高优先级 " + stats.itemOverdueHigh()));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
         if (stats.projectActive() <= 0 && stats.projectArchived() <= 0) {
-            return "还没有建项目";
+            builder.note("empty-projects", "还没有建项目");
         }
-        return "归档 " + stats.projectArchived() + " 个";
+        if (noSprint) {
+            builder.note("empty-sprints", "还没有排迭代");
+        }
+        if (stats.itemTotal() <= 0) {
+            builder.note("empty-items", "还没有登记工作项");
+        }
+        if (stats.itemOverdue() <= 0) {
+            builder.note("empty-overdue", "没有拖过期限的活");
+        }
     }
 
     /**
@@ -136,33 +142,6 @@ public class PmOverviewProvider implements OverviewProvider {
     }
 
     /**
-     * 迭代牌的提示语：写出迭代的结构，避免"活跃 2 个"看不出节奏。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String sprintHint(PmOverviewStats stats) {
-        if (stats.sprintActive() + stats.sprintFuture() + stats.sprintClosed() <= 0) {
-            return "还没有排迭代";
-        }
-        return "未启动 " + stats.sprintFuture() + " · 已关闭 " + stats.sprintClosed();
-    }
-
-    /**
-     * 未完成牌的提示语：拆出"待办"与"进行中"——前者还没人接手，
-     * 后者有人在做，两种积压的处理方式不同。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String itemHint(PmOverviewStats stats) {
-        if (stats.itemTotal() <= 0) {
-            return "还没有登记工作项";
-        }
-        return "待办 " + stats.itemTodo() + " · 进行中 " + stats.itemInProgress();
-    }
-
-    /**
      * 逾期牌的语气：有活拖过期限就红——逾期是调度要介入的头等事。
      *
      * @param stats 统计快照
@@ -170,19 +149,6 @@ public class PmOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone overdueTone(PmOverviewStats stats) {
         return stats.itemOverdue() > 0 ? OverviewTone.BAD : OverviewTone.GOOD;
-    }
-
-    /**
-     * 逾期牌的提示语：拆出高优先级——逾期的高优活要先救。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String overdueHint(PmOverviewStats stats) {
-        if (stats.itemOverdue() <= 0) {
-            return "没有拖过期限的活";
-        }
-        return "高优先级 " + stats.itemOverdueHigh();
     }
 
     /**

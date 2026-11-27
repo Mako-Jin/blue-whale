@@ -145,7 +145,8 @@ public class MessageOverviewProvider implements OverviewProvider {
                 .kpi(Overviews.count("today", "今日投递", todaySent, OverviewTone.FLAT,
                         "本租户 · 按渠道 × 接收人计"))
                 .kpi(Overviews.percent("rate", "送达率", rate,
-                        lowRate ? OverviewTone.WARN : OverviewTone.FLAT, rateHint(recent)))
+                        lowRate ? OverviewTone.WARN : OverviewTone.FLAT, recent.total() <= 0L ? null
+                                : "近 24h · 成功 " + recent.success() + " / 失败 " + recent.failed()))
                 .kpi(Overviews.count("backlog", "积压未发", backlog,
                         backlog > 0L ? OverviewTone.WARN : OverviewTone.FLAT,
                         "超 " + BACKLOG_AFTER.toMinutes() + " 分钟未投出"))
@@ -162,6 +163,10 @@ public class MessageOverviewProvider implements OverviewProvider {
                         + "送达率与 2D 投递看板同口径（成功 = 已送达 + 已读，失败 = 失败 + 退信），"
                         + "取近 24 小时；积压 = 状态仍在待投递 / 投递中且超过 "
                         + BACKLOG_AFTER.toMinutes() + " 分钟");
+        /* 空态说明走备注：送达率 0 分不清"没投递"与"全失败"，这句只在没有投递时出现 */
+        if (recent.total() <= 0L) {
+            builder.note("empty-rate", "近 24h 无投递");
+        }
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为今天一条消息都没发。 */
             builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
@@ -194,19 +199,6 @@ public class MessageOverviewProvider implements OverviewProvider {
             return 0D;
         }
         return stat.success() * 1D / stat.total();
-    }
-
-    /**
-     * 送达率 KPI 的副标：成功与失败分开说，避免"100% 送达"其实只发了 1 条
-     *
-     * @param stat 近 24 小时投递统计
-     * @return 副标文案
-     */
-    private String rateHint(DeliveryStat stat) {
-        if (stat.total() <= 0L) {
-            return "近 24h 无投递";
-        }
-        return "近 24h · 成功 " + stat.success() + " / 失败 " + stat.failed();
     }
 
     /**

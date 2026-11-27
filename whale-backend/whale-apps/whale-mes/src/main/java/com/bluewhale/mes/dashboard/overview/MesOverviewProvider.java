@@ -131,7 +131,8 @@ public class MesOverviewProvider implements OverviewProvider {
         builder.kpi(Overviews.count("completed", "今日完成", quantity(productionOf(dashboard).getCompletedQuantity())))
                 .kpi(Overviews.percent("achievement", "达成率",
                         ratio(productionOf(dashboard).getAchievementRate()),
-                        rateTone(production), rateHint(production)))
+                        rateTone(production), production == null || production.getAchievementRate() == null
+                                ? null : "目标 " + plain(production.getTargetQuantity())))
                 /* 「异常」把两处未关闭的事合成一个数：生产异常（现场）与 NCR（质量）。
                    分两个 KPI 会让牌面变成六个数字，而值班的人只关心"还有几件事没关"。 */
                 .kpi(Overviews.count("exceptions", "未关闭", exceptions,
@@ -139,6 +140,10 @@ public class MesOverviewProvider implements OverviewProvider {
                 .kpi(Overviews.count("faults", "故障设备", faults,
                         faults > 0 ? OverviewTone.BAD : OverviewTone.GOOD,
                         "共 " + count(equipment == null ? null : equipment.getTotalEquipmentCount()) + " 台"));
+        /* 今日无计划：达成率没有分母，牌面写 0% 会被读成"干得极差"，用备注说明取不到分母 */
+        if (production == null || production.getAchievementRate() == null) {
+            builder.note("no-plan", "今日无计划");
+        }
     }
 
     /**
@@ -273,19 +278,6 @@ public class MesOverviewProvider implements OverviewProvider {
             return OverviewTone.GOOD;
         }
         return rate < RATE_WARN ? OverviewTone.WARN : OverviewTone.FLAT;
-    }
-
-    /**
-     * 达成率提示语：说清分母是多少，避免"99%" 与 "99/100" 被混为一谈
-     *
-     * @param production 生产看板
-     * @return 提示语
-     */
-    private static String rateHint(MesBoardVO production) {
-        if (production == null || production.getAchievementRate() == null) {
-            return "今日无计划";
-        }
-        return "目标 " + plain(production.getTargetQuantity());
     }
 
     /**

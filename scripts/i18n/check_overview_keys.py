@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""概览语义键门禁（I18N-01 P4）。
+"""概览语义键门禁（I18N-01 P3b）。
 
-与 `check_overview_messages.py` 的分工：那个门禁管「中文原文必须有词条」，
-本门禁管「文案必须能由结构推出语义键，且该键在三份包里齐备」。
-后者才是去掉中文键之后仍然成立的口径。
+P3b 删掉中文原文键之后，本门禁是概览文案的唯一判定口径：
 
-判定：
 1. 每个 provider / 聚合器的展示文案，按 `OverviewKeys` 推导语义键；
 2. 已键化的（含 KPI、图表、入口、带业务 key 的说明与告警）三包必须齐备：
    default / zh_CN 的值逐字等于中文原文，en_US 非空、无中文、与中文不同；
-3. 尚未键化的（note/alert 没有业务 key、同一键多份文案）必须登记在
-   `overview-key-exceptions.txt`，且清单只减不增——新增一条未键化文案即失败，
-   已键化或已消失的条目必须先删掉，防止"迁移进度"被悄悄回退；
-4. 解析不出 service/nodeKey 的源文件判失败，避免新 provider 静默漏扫。
+3. 尚未键化的（note/alert 没有业务 key、同一键多份文案、hint 表达式求不出）
+   必须登记在 `overview-key-exceptions.txt`，且清单只减不增；
+4. 解析不出 service/nodeKey 的源文件判失败，避免新 provider 静默漏扫；
+5. 交叉校验：`overview_scan` 的旧口径扫描（label / note / dynamic）扫得到的每条中文，
+   本门禁也必须扫得到——两类扫描对象任一为 0 时直接判失败，防静默全绿；
+6. KPI 副标必须收敛成单一模板：hint 表达式求不出文案（三元两支都有中文、StringBuilder
+   拼接、辅助方法里有无法求值的中文 return）会被 `overview_keys.collect()` 报成 [scan]，
+   这是「静默漏译」的唯一入口，不能放过。
 
 用法：
     python scripts/i18n/check_overview_keys.py            # 校验
@@ -23,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import check_overview_messages as messages  # noqa: E402
+import overview_scan as scan  # noqa: E402
 from overview_keys import BUNDLE, build, collect, load_properties  # noqa: E402
 
 EXCEPTIONS = Path(__file__).resolve().parent / "overview-key-exceptions.txt"
@@ -93,18 +94,26 @@ def main(argv):
     current = {exception_id(item) for item in unkeyed}
     recorded = load_exceptions()
 
-    # 交叉校验：文案门禁扫得到的每条中文，语义键门禁也必须扫得到。
+    # 交叉校验：旧口径扫得到的每条中文，语义键门禁也必须扫得到。
     # 这是防"静默漏扫"的唯一手段——语义键门禁只判定它自己扫到的条目，
     # 一旦 provider 换了写法（String.format、三元、把横轴放进变量、多序列各写一个实参），
     # 解析器会返回 None 并静默跳过：既不出词条，也不进白名单，删中文键后就是漏译。
-    covered = messages.extract_labels()[0] | messages.extract_notes() | messages.extract_dynamic()[0]
-    # subtitle 在 P3 已改为「完整模板」口径（"合同印章 · 契约台账"），老文案门禁仍按
+    labels = scan.extract_labels()[0]
+    notes = scan.extract_notes()
+    dynamic = scan.extract_dynamic()[0]
+    if not labels or not notes or not dynamic:
+        errors.append(f"[guard] 扫描对象为空（label={len(labels)}, note={len(notes)}, "
+                      f"dynamic={len(dynamic)}），门禁失效")
+        covered = set()
+    else:
+        covered = labels | notes | dynamic
+    # subtitle 在 P3 已改为「完整模板」口径（"合同印章 · 契约台账"），旧扫描仍按
     # 旧口径产生片段（"合同印章" / "{0} · 契约台账"）。两者文本必然不同，不能拿来做
     # 交叉校验；subtitle 的覆盖率由下方 keyed 侧校验独立保证（30 条完整模板三包齐备）。
     subtitle_texts = {item.text for item in items if item.domain == "subtitle"}
     keyed_texts = {item.text for item in items if item.domain != "subtitle"}
-    for text in sorted(covered - keyed_texts - subtitle_texts - messages.subtitle_fragments()):
-        errors.append(f"[unparsed] 文案门禁扫到但语义键扫不到（解析器缺支持）: {text[:50]}")
+    for text in sorted(covered - keyed_texts - subtitle_texts - scan.subtitle_fragments()):
+        errors.append(f"[unparsed] 文案扫描到但语义键扫不到（解析器缺支持）: {text[:50]}")
 
     if "--record" in argv:
         lines = ["# 概览语义键迁移白名单：尚未键化的文案（只减不增）",

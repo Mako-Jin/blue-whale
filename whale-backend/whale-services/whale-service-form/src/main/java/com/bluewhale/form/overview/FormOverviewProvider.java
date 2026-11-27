@@ -141,7 +141,8 @@ public class FormOverviewProvider implements OverviewProvider {
                         "近 " + TREND_DAYS + " 日 " + totalOf(submitsByDay) + " 条"))
                 .kpi(Overviews.count("pending", "待审批", pending,
                         stalePending > 0L ? OverviewTone.WARN : OverviewTone.FLAT,
-                        pendingHint(pending, stalePending)))
+                        stalePending <= 0L ? null : "超 " + PENDING_STALE_WINDOW.toHours()
+                                + "h 未动 " + stalePending))
                 .kpi(Overviews.count("diff", "待修差异", diffPending,
                         diffPending > 0L ? OverviewTone.WARN : OverviewTone.FLAT,
                         "主表与物理表不一致"))
@@ -153,6 +154,12 @@ public class FormOverviewProvider implements OverviewProvider {
                         Overviews.series("提交", topValues(topForms))))
                 .note("scope", "口径：只数有效数据（未删除且未作废），待审批为累计量、超时按 24 小时窗口，"
                         + "差异数为与物理表对账后仍待处理的条数，均限本租户");
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (pending <= 0L) {
+            builder.note("empty-pending", "已全部办结");
+        } else if (stalePending <= 0L) {
+            builder.note("pending-in-window", "均在观察窗口内");
+        }
         if (tenantId == null) {
             /* 直连本服务时租户上下文由 /form/** 的守卫拦下，但 provider 也可能被
                进程内直接调用（单测、总控）。四种数都会是 0，不写清楚会被当成"表单全停了"。 */
@@ -187,22 +194,6 @@ public class FormOverviewProvider implements OverviewProvider {
     private String definitionHint(DefinitionCount count) {
         long disabled = Math.max(0L, count.definitions() - count.enabled());
         return "共 " + count.definitions() + " 个定义 · 停用 " + disabled;
-    }
-
-    /**
-     * 待审批 KPI 的副标
-     *
-     * @param pending      累计待审批条数
-     * @param stalePending 其中超过观察窗口未动的条数
-     * @return 副标文案
-     */
-    private String pendingHint(long pending, long stalePending) {
-        if (pending <= 0L) {
-            return "已全部办结";
-        }
-        return stalePending > 0L
-                ? "其中超 " + PENDING_STALE_WINDOW.toHours() + "h 未动 " + stalePending
-                : "均在 " + PENDING_STALE_WINDOW.toHours() + "h 内";
     }
 
     /**

@@ -149,7 +149,8 @@ class MesOverviewProviderTest {
 
         assertThat(rate.value()).isZero();
         assertThat(rate.tone()).isEqualTo(OverviewTone.FLAT);
-        assertThat(rate.hint()).isEqualTo("今日无计划");
+        assertThat(rate.hint()).isNull();
+        assertThat(snapshot.notes()).contains("今日无计划");
     }
 
     @Test

@@ -107,46 +107,33 @@ public class TwinOverviewProvider implements OverviewProvider {
      * @param stats   统计快照
      */
     private static void appendKpis(Overviews.Builder builder, TwinOverviewStats stats) {
+        /* 全都确认过就不占副标：这条状态已由 INFO 告警条说清楚，副标只留数据摘要 */
+        boolean alarmQuiet = stats.alertUnresolved() <= 0
+                || (stats.alertCritical() <= 0 && stats.alertUnacked() <= 0);
         builder.kpi(Overviews.count("scenes", "观星场景", stats.sceneTotal(), OverviewTone.FLAT,
-                        sceneHint(stats)))
+                        stats.sceneTotal() <= 0 ? null
+                                : "已发布 " + stats.scenePublished() + " · 草稿 " + stats.sceneDraft()))
                 .kpi(Overviews.count("markers", "星标", stats.markerEnabled(), OverviewTone.FLAT,
-                        markerHint(stats)))
+                        stats.markerTotal() <= 0 ? null : "停用 " + stats.markerDisabled() + " 个"))
                 .kpi(Overviews.count("alerts", "未恢复告警", stats.alertUnresolved(),
-                        alertTone(stats), alertHint(stats)))
+                        alertTone(stats), alarmQuiet ? null
+                                : "严重 " + stats.alertCritical() + " · 待确认 " + stats.alertUnacked()))
                 .kpi(Overviews.count("snapshots", "发布快照", stats.snapshotTotal(), OverviewTone.FLAT,
-                        snapshotHint(stats)));
-    }
-
-    /**
-     * 场景的提示语：真正能运行的是已发布场景。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String sceneHint(TwinOverviewStats stats) {
+                        stats.snapshotTotal() <= 0 ? null
+                                : "近七日 +" + stats.snapshotRecent()));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
         if (stats.sceneTotal() <= 0) {
-            return "还没有场景";
+            builder.note("empty-scenes", "还没有场景");
         }
-        if (stats.scenePublished() > 0) {
-            return "已发布 " + stats.scenePublished();
-        }
-        return stats.sceneDraft() > 0 ? "全是草稿" : "都不在运行";
-    }
-
-    /**
-     * 星标的提示语：停用的不画到浑天仪上。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String markerHint(TwinOverviewStats stats) {
         if (stats.markerTotal() <= 0) {
-            return "场景里还没有星标";
+            builder.note("empty-markers", "场景里还没有星标");
         }
-        if (stats.markerDisabled() <= 0) {
-            return "全部启用";
+        if (stats.alertUnresolved() <= 0) {
+            builder.note("empty-alerts", "一切安好");
         }
-        return "另停用 " + stats.markerDisabled();
+        if (stats.snapshotTotal() <= 0) {
+            builder.note("empty-snapshots", "还没有发布过");
+        }
     }
 
     /**
@@ -160,35 +147,6 @@ public class TwinOverviewProvider implements OverviewProvider {
             return OverviewTone.BAD;
         }
         return stats.alertUnresolved() > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 告警的提示语：牌面只有一行，先说最要紧的那一档。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String alertHint(TwinOverviewStats stats) {
-        if (stats.alertCritical() > 0) {
-            return "严重 " + stats.alertCritical();
-        }
-        if (stats.alertUnacked() > 0) {
-            return "待确认 " + stats.alertUnacked();
-        }
-        return stats.alertUnresolved() > 0 ? "均已确认" : "一切安好";
-    }
-
-    /**
-     * 快照的提示语：近七日有没有发过版。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String snapshotHint(TwinOverviewStats stats) {
-        if (stats.snapshotTotal() <= 0) {
-            return "还没有发布过";
-        }
-        return stats.snapshotRecent() > 0 ? "近七日 +" + stats.snapshotRecent() : "近七日无发布";
     }
 
     /**

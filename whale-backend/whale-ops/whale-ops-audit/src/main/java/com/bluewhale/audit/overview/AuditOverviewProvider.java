@@ -148,7 +148,7 @@ public class AuditOverviewProvider implements OverviewProvider {
                         recentFailed > 0L ? OverviewTone.WARN : OverviewTone.FLAT,
                         "近 24h · biz_status=0"))
                 .kpi(Overviews.kpi("silence", "留痕断流", silenceSeconds, OverviewFormat.DURATION,
-                        silenceTone(silenceSeconds), silenceHint(silenceSeconds)))
+                        silenceTone(silenceSeconds), "超 " + SILENCE_WARN.toHours() + "h 即判断流"))
                 .kpi(Overviews.count("stale", "归档陈旧", archiveStaleDays,
                         archiveStale ? OverviewTone.WARN : OverviewTone.FLAT,
                         "归档作业最后成功距今 · 天"))
@@ -207,22 +207,6 @@ public class AuditOverviewProvider implements OverviewProvider {
             return OverviewTone.WARN;
         }
         return OverviewTone.FLAT;
-    }
-
-    /**
-     * 留痕断流牌的副标
-     *
-     * @param seconds 断流秒数，-1 表示从未写入
-     * @return 副标文案
-     */
-    private String silenceHint(long seconds) {
-        if (seconds < 0L) {
-            return "尚无审计记录";
-        }
-        if (seconds >= SILENCE_WARN.getSeconds()) {
-            return "超 " + SILENCE_WARN.toHours() + "h 无新审计 · 请查摄入链路";
-        }
-        return "最近一条审计距今 · 秒";
     }
 
     /**

@@ -105,12 +105,12 @@ class DocOverviewProviderTest {
     void shouldToneClearedState() {
         when(statsService.snapshot(9001L)).thenReturn(stats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L));
 
-        Map<String, OverviewKpi> kpis = kpiMap(provider.build(context()));
+        OverviewSnapshot snapshot = provider.build(context());
+        Map<String, OverviewKpi> kpis = kpiMap(snapshot);
 
         assertThat(kpis.get("pending").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpis.get("pending").hint()).isEqualTo("发布审批没有积压");
-        assertThat(kpis.get("spaces").hint()).isEqualTo("还没有建文书房");
-        assertThat(kpis.get("trash").hint()).isEqualTo("回收站是空的");
+        assertThat(kpis.get("pending").hint()).isNull();
+        assertThat(snapshot.notes()).contains("发布审批没有积压", "还没有建文书房", "回收站是空的");
     }
 
     @Test

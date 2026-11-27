@@ -23,6 +23,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -135,7 +136,8 @@ class MessageOverviewProviderTest {
         OverviewSnapshot snapshot = provider.build(contextWith(Set.of(PERMISSION)));
 
         assertEquals(0d, kpi(snapshot, "rate"));
-        assertEquals("近 24h 无投递", hint(snapshot, "rate"));
+        assertNull(hint(snapshot, "rate"));
+        assertTrue(snapshot.notes().contains("近 24h 无投递"));
         assertEquals(OverviewTone.FLAT, tone(snapshot, "rate"));
     }
 

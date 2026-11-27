@@ -113,13 +113,33 @@ public class MailOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, MailOverviewStats stats) {
         builder.kpi(Overviews.count("mailboxes", "在册邮箱", stats.accountEnabled(), OverviewTone.FLAT,
-                        mailboxHint(stats)))
+                        stats.accountDisabled() <= 0 ? null
+                                : "停用 " + stats.accountDisabled() + " 个"))
                 .kpi(Overviews.count("sync-overdue", "同步超时", stats.syncOverdue(),
-                        warnIfPositive(stats.syncOverdue()), overdueHint(stats)))
+                        warnIfPositive(stats.syncOverdue()),
+                        stats.syncOverdue() > 0 ? "超过一天没拉到新信" : null))
                 .kpi(Overviews.count("quota-tight", "配额吃紧", stats.quotaTight(),
-                        warnIfPositive(stats.quotaTight()), quotaHint(stats)))
+                        warnIfPositive(stats.quotaTight()),
+                        stats.quotaTight() > 0 ? "已用八成以上" : null))
                 .kpi(Overviews.count("bounce", "近七日退信", stats.bounce7d(),
-                        warnIfPositive(stats.bounce7d()), bounceHint(stats)));
+                        warnIfPositive(stats.bounce7d()), stats.bounce7d() <= 0 ? null
+                                : "永久 " + stats.bounceHard7d() + " · 临时 "
+                                + (stats.bounce7d() - stats.bounceHard7d())));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (stats.accountTotal() <= 0) {
+            builder.note("empty-mailboxes", "还没有开通邮箱");
+        } else if (stats.accountDisabled() <= 0) {
+            builder.note("all-mailboxes-enabled", "全部启用");
+        }
+        if (stats.syncOverdue() <= 0) {
+            builder.note("empty-overdue", "同步都跟得上");
+        }
+        if (stats.quotaTight() <= 0) {
+            builder.note("empty-quota", "配额都还宽裕");
+        }
+        if (stats.bounce7d() <= 0) {
+            builder.note("empty-bounce", "近七日没有退信");
+        }
     }
 
     /**
@@ -130,55 +150,6 @@ public class MailOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone warnIfPositive(long count) {
         return count > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 在册邮箱的提示语：只报启用的，停用的单独提一句。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String mailboxHint(MailOverviewStats stats) {
-        if (stats.accountTotal() <= 0) {
-            return "还没有开通邮箱";
-        }
-        return stats.accountDisabled() > 0 ? "另停用 " + stats.accountDisabled() + " 个" : "全部启用";
-    }
-
-    /**
-     * 同步超时的提示语：超时意味着屏风上的信停在过去。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String overdueHint(MailOverviewStats stats) {
-        return stats.syncOverdue() > 0 ? "超过一天没拉到新信" : "同步都跟得上";
-    }
-
-    /**
-     * 配额吃紧的提示语：八成是提醒线，不是上限。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String quotaHint(MailOverviewStats stats) {
-        /* 牌面提示只有一行的宽度：13 个字会被 ellipsis 截掉（实测"已用八成以上，该清理…"），
-     "该清理"这层意思交给告警条说。 */
-        return stats.quotaTight() > 0 ? "已用八成以上" : "配额都还宽裕";
-    }
-
-    /**
-     * 退信的提示语：永久与临时分开，两者的处置完全不同。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String bounceHint(MailOverviewStats stats) {
-        if (stats.bounce7d() <= 0) {
-            return "近七日没有退信";
-        }
-        long soft = stats.bounce7d() - stats.bounceHard7d();
-        return "永久 " + stats.bounceHard7d() + " · 临时 " + soft;
     }
 
     /**

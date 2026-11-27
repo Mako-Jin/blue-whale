@@ -108,13 +108,31 @@ public class VideoOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, VideoOverviewStats stats) {
         builder.kpi(Overviews.count("published", "已发布内容", stats.contentPublished(), OverviewTone.FLAT,
-                        publishedHint(stats)))
+                        stats.contentTotal() <= 0 ? null
+                                : "草稿 " + stats.contentDraft() + " · 已下线 "
+                                + stats.contentOffline() + " · 累计播放 " + stats.totalPlay()))
                 .kpi(Overviews.count("pending-review", "待审内容", stats.contentPendingReview(),
-                        warnIfPositive(stats.contentPendingReview()), pendingHint(stats)))
+                        warnIfPositive(stats.contentPendingReview()),
+                        stats.contentPendingReview() > 0 ? "送审中，等着运营过目" : null))
                 .kpi(Overviews.count("comment-pending", "待审评论", stats.commentPending(),
-                        warnIfPositive(stats.commentPending()), commentHint(stats)))
+                        warnIfPositive(stats.commentPending()),
+                        stats.commentPending() > 0 ? "压着没放行，观众等不到自己的留言" : null))
                 .kpi(Overviews.count("license-expiring", "授权将到期", stats.licenseExpiring(),
-                        warnIfPositive(stats.licenseExpiring()), licenseHint(stats)));
+                        warnIfPositive(stats.licenseExpiring()),
+                        stats.licenseExpiring() > 0 ? "7 天内到期，不续签就得下线" : null));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (stats.contentTotal() <= 0) {
+            builder.note("empty-published", "还没有一部片子");
+        }
+        if (stats.contentPendingReview() <= 0) {
+            builder.note("empty-pending-review", "没有待审内容");
+        }
+        if (stats.commentPending() <= 0) {
+            builder.note("empty-comment", "评论没有积压");
+        }
+        if (stats.licenseExpiring() <= 0) {
+            builder.note("empty-license", "近期没有授权到期");
+        }
     }
 
     /**
@@ -125,50 +143,6 @@ public class VideoOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone warnIfPositive(long count) {
         return count > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 已发布牌的提示语：架上成色——草稿与下线各压着几部。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String publishedHint(VideoOverviewStats stats) {
-        if (stats.contentTotal() <= 0) {
-            return "还没有一部片子";
-        }
-        return "草稿 " + stats.contentDraft() + " · 已下线 " + stats.contentOffline()
-                + " · 累计播放 " + stats.totalPlay();
-    }
-
-    /**
-     * 待审内容牌的提示语：投稿人等着放行。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String pendingHint(VideoOverviewStats stats) {
-        return stats.contentPendingReview() > 0 ? "送审中，等着运营过目" : "没有待审内容";
-    }
-
-    /**
-     * 待审评论牌的提示语：先审后发或先发后审，压着都是观众等在门外。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String commentHint(VideoOverviewStats stats) {
-        return stats.commentPending() > 0 ? "压着没放行，观众等不到自己的留言" : "评论没有积压";
-    }
-
-    /**
-     * 授权将到期牌的提示语：电影授权是外部合同，过期就得下线。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String licenseHint(VideoOverviewStats stats) {
-        return stats.licenseExpiring() > 0 ? "7 天内到期，不续签就得下线" : "近期没有授权到期";
     }
 
     /**

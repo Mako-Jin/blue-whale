@@ -99,7 +99,7 @@ class AuditOverviewProviderTest {
         OverviewSnapshot snapshot = provider.build(contextWith(Set.of(PERMISSION)));
 
         assertEquals(OverviewTone.WARN, tone(snapshot, "silence"));
-        assertTrue(hint(snapshot, "silence").contains("摄入链路"), hint(snapshot, "silence"));
+        assertEquals("超 2h 即判断流", hint(snapshot, "silence"));
         assertTrue(snapshot.alerts().isEmpty());
     }
 

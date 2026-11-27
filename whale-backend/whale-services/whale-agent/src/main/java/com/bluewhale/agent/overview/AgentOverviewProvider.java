@@ -118,42 +118,37 @@ public class AgentOverviewProvider implements OverviewProvider {
      * @param stats   统计快照
      */
     private static void appendKpis(Overviews.Builder builder, AgentOverviewStats stats) {
-        builder.kpi(Overviews.count("conversations", "问策会话", stats.conversationTotal(),
-                        OverviewTone.FLAT, conversationHint(stats)))
+        boolean noConversation = stats.conversationTotal() <= 0;
+        boolean noApproval = stats.operationPending() <= 0 && stats.operationExpiredWeek() <= 0;
+        boolean noDoc = stats.docTotal() <= 0;
+        builder                .kpi(Overviews.count("conversations", "问策会话", stats.conversationTotal(),
+                        OverviewTone.FLAT, stats.conversationToday() <= 0 ? null
+                                : "今日 +" + stats.conversationToday()))
                 .kpi(Overviews.count("messages", "问答消息", stats.messageTotal(), OverviewTone.FLAT,
-                        messageHint(stats)))
+                        stats.messageTotal() <= 0 ? null
+                                : String.format(Locale.ROOT, "平均 %.1f 条/会话 · 近七日 %d",
+                                stats.messagesPerConversation(), stats.messageRecent())))
                 .kpi(Overviews.count("approvals", "待人点头", stats.operationPending(),
-                        approvalTone(stats), approvalHint(stats)))
+                        approvalTone(stats), noApproval ? null
+                                : "卡住 " + stats.operationPending() + " · 近七日作废 "
+                                + stats.operationExpiredWeek()))
                 .kpi(Overviews.count("index-failed", "索引失败", stats.docFailed(),
                         stats.docFailed() > 0 ? OverviewTone.BAD : OverviewTone.GOOD,
-                        indexHint(stats)));
-    }
-
-    /**
-     * 会话的提示语：今天有没有人来。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String conversationHint(AgentOverviewStats stats) {
-        if (stats.conversationTotal() <= 0) {
-            return "还没有人来问";
+                        noDoc ? null : "共 " + stats.docTotal() + " 份 · 检索不到 "
+                                + stats.docFailed() + " 份"));
+        /* 副标只放得下一句数据摘要，空态说明改走备注：删掉中文原文键后，
+           牌面上每个字都必须能由语义键反解，空态句没有位置可挂。 */
+        if (noConversation) {
+            builder.note("empty-conversations", "还没有人来问");
+        } else if (stats.conversationToday() <= 0) {
+            builder.note("no-conversation-today", "今日无人来问");
         }
-        return stats.conversationToday() > 0 ? "今日 +" + stats.conversationToday() : "今日无人来问";
-    }
-
-    /**
-     * 消息的提示语：顺带给出平均轮次，冷清与"问两句就走"能分开。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String messageHint(AgentOverviewStats stats) {
-        if (stats.messageTotal() <= 0) {
-            return "还没有对话";
+        if (noApproval) {
+            builder.note("empty-approvals", "没有待办");
         }
-        String perTalk = String.format(Locale.ROOT, "平均 %.1f 条/会话", stats.messagesPerConversation());
-        return stats.messageRecent() > 0 ? perTalk + " · 近七日 " + stats.messageRecent() : perTalk;
+        if (noDoc) {
+            builder.note("empty-index", "知识库还空着");
+        }
     }
 
     /**
@@ -167,38 +162,6 @@ public class AgentOverviewProvider implements OverviewProvider {
             return OverviewTone.WARN;
         }
         return stats.operationExpiredWeek() > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 待人点头的提示语：牌面只有一行，先说卡住的那一档。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String approvalHint(AgentOverviewStats stats) {
-        if (stats.operationPending() > 0) {
-            return "卡住 " + stats.operationPending();
-        }
-        if (stats.operationExpiredWeek() > 0) {
-            return "近七日作废 " + stats.operationExpiredWeek();
-        }
-        return "没有待办";
-    }
-
-    /**
-     * 索引失败的提示语：分母要一起给，否则"失败 1 份"看不出严重程度。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String indexHint(AgentOverviewStats stats) {
-        if (stats.docTotal() <= 0) {
-            return "知识库还空着";
-        }
-        if (stats.docFailed() <= 0) {
-            return "共 " + stats.docTotal() + " 份，全部可检索";
-        }
-        return "共 " + stats.docTotal() + " 份，这些检索不到";
     }
 
     /**

@@ -101,26 +101,25 @@ public class DocOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, DocOverviewStats stats) {
         builder.kpi(Overviews.count("spaces", "文档空间", stats.spaceActive(), OverviewTone.FLAT,
-                        spaceHint(stats)))
+                        stats.spaceActive() <= 0 && stats.spaceArchived() <= 0
+                                ? null : "归档 " + stats.spaceArchived() + " 处"))
                 .kpi(Overviews.count("pages", "文稿页面", stats.pageTotal(), OverviewTone.FLAT,
                         pageHint(stats)))
                 .kpi(Overviews.count("pending", "待发布审批", stats.pagePendingApproval(),
-                        pendingTone(stats), pendingHint(stats)))
+                        pendingTone(stats), stats.pagePendingApproval() <= 0
+                                ? null : "发布审批积压，要人去核"))
                 .kpi(Overviews.count("trash", "回收站", stats.trashRoots(), OverviewTone.FLAT,
-                        trashHint(stats)));
-    }
-
-    /**
-     * 空间牌的提示语：归档空间是沉淀下来的旧账，值得说一句。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String spaceHint(DocOverviewStats stats) {
+                        stats.trashRoots() <= 0 ? null : stats.trashRoots() + " 棵删除子树待处置"));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
         if (stats.spaceActive() <= 0 && stats.spaceArchived() <= 0) {
-            return "还没有建文书房";
+            builder.note("empty-spaces", "还没有建文书房");
         }
-        return "归档 " + stats.spaceArchived() + " 处";
+        if (stats.pagePendingApproval() <= 0) {
+            builder.note("empty-pending", "发布审批没有积压");
+        }
+        if (stats.trashRoots() <= 0) {
+            builder.note("empty-trash", "回收站是空的");
+        }
     }
 
     /**
@@ -141,26 +140,6 @@ public class DocOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone pendingTone(DocOverviewStats stats) {
         return stats.pagePendingApproval() > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 待审批牌的提示语：没有积压时说清楚而不是留空。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String pendingHint(DocOverviewStats stats) {
-        return stats.pagePendingApproval() > 0 ? "发布审批积压，要人去核" : "发布审批没有积压";
-    }
-
-    /**
-     * 回收站牌的提示语：按棵数，删多深的子树都算一棵。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String trashHint(DocOverviewStats stats) {
-        return stats.trashRoots() > 0 ? stats.trashRoots() + " 棵删除子树待处置" : "回收站是空的";
     }
 
     /**

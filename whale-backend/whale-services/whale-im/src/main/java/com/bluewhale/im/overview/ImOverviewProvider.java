@@ -108,7 +108,9 @@ public class ImOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, ImOverviewStats stats) {
         builder.kpi(Overviews.count("conversations", "会话总数", stats.conversationTotal(),
-                        OverviewTone.FLAT, conversationHint(stats)))
+                        OverviewTone.FLAT, stats.conversationTotal() <= 0 ? null
+                                : "单聊 " + stats.conversationSingle() + " · 机器人 "
+                                + stats.conversationBot()))
                 .kpi(Overviews.count("messages-today", "今日消息", stats.messageToday(),
                         stats.messageToday() > 0 ? OverviewTone.GOOD : OverviewTone.FLAT,
                         "近七日 " + stats.message7d() + " 条"))
@@ -116,6 +118,10 @@ public class ImOverviewProvider implements OverviewProvider {
                         warnIfPositive(stats.idle7d()), "七日没有新消息"))
                 .kpi(Overviews.count("pending-confirm", "待确认", stats.pendingConfirm(),
                         warnIfPositive(stats.pendingConfirm()), "机器人在等人工点头"));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (stats.conversationTotal() <= 0) {
+            builder.note("empty-conversations", "还没有会话");
+        }
     }
 
     /**
@@ -126,22 +132,6 @@ public class ImOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone warnIfPositive(long count) {
         return count > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 会话总数的提示语：把单聊与机器人拆开说一句。
-     *
-     * <p>群聊不单独报：群的数量通常在个位数，占不了这一行的宽度；
-     * 单聊与机器人会话才是"这一城有多少条一对一通路"。</p>
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String conversationHint(ImOverviewStats stats) {
-        if (stats.conversationTotal() <= 0) {
-            return "还没有会话";
-        }
-        return "单聊 " + stats.conversationSingle() + " · 机器人 " + stats.conversationBot();
     }
 
     /**

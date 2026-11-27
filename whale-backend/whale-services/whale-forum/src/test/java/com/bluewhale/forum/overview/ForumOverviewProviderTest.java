@@ -157,10 +157,12 @@ class ForumOverviewProviderTest {
         OverviewSnapshot snapshot = provider.build(OverviewContext.of(7L, 9001L, Set.of()));
         Map<String, OverviewKpi> kpis = kpiMap(snapshot);
 
-        assertThat(kpis.get("published").hint()).isEqualTo("还没有人开帖");
-        assertThat(kpis.get("pending").hint()).isEqualTo("没有待审帖子");
-        assertThat(kpis.get("reports").hint()).isEqualTo("没有待受理举报");
-        assertThat(kpis.get("appeals").hint()).isEqualTo("没有待理申诉");
+        assertThat(kpis.get("published").hint()).isNull();
+        assertThat(kpis.get("pending").hint()).isNull();
+        assertThat(kpis.get("reports").hint()).isNull();
+        assertThat(kpis.get("appeals").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有人开帖", "没有待审帖子",
+                "没有待受理举报", "没有待理申诉");
     }
 
     @Test

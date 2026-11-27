@@ -118,12 +118,15 @@ class MallOverviewProviderTest {
 
         Map<String, OverviewKpi> kpis = kpiMap(provider.build(context()));
 
+        OverviewSnapshot snapshot = provider.build(context());
+
         assertThat(kpis.get("paid").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpis.get("paid").hint()).isEqualTo("没有压单");
+        assertThat(kpis.get("paid").hint()).isNull();
         assertThat(kpis.get("aftersale").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpis.get("aftersale").hint()).isEqualTo("售后没有积压");
+        assertThat(kpis.get("aftersale").hint()).isNull();
         assertThat(kpis.get("stock-zero").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpis.get("on-sale").hint()).isEqualTo("还没有上过货");
+        assertThat(kpis.get("on-sale").hint()).isNull();
+        assertThat(snapshot.notes()).contains("没有压单", "售后没有积压", "还没有上过货");
     }
 
     @Test

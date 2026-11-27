@@ -112,65 +112,32 @@ public class ArchiveOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, ArchiveOverviewStats stats) {
         builder.kpi(Overviews.count("items", "库存条目", stats.itemTotal(),
-                        OverviewTone.FLAT, itemHint(stats)))
+                        OverviewTone.FLAT, stats.itemTotal() <= 0 ? null
+                                : "在册 " + stats.itemArchived() + " · 销毁 " + stats.itemDestroyed()))
                 .kpi(Overviews.count("pending", "待整理", stats.itemPending(),
-                        warnIfPositive(stats.itemPending()), pendingHint(stats)))
+                        warnIfPositive(stats.itemPending()),
+                        stats.itemPending() <= 0 ? null : "进院未上册 " + stats.itemPending()))
                 .kpi(Overviews.count("archived-7d", "近七日归档", stats.archivedRecent(),
-                        OverviewTone.FLAT, archivedHint(stats)))
+                        OverviewTone.FLAT, stats.archivedToday() <= 0 ? null
+                                : "今日 +" + stats.archivedToday()))
                 .kpi(Overviews.count("sync-failed", "同步失败", stats.syncFailed(),
-                        warnIfPositive(stats.syncFailed()), syncHint(stats)));
-    }
-
-    /**
-     * 库存的提示语：三态各占多少一眼分清。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String itemHint(ArchiveOverviewStats stats) {
+                        warnIfPositive(stats.syncFailed()),
+                        stats.syncFailed() <= 0 ? null : "等下一轮重试 " + stats.syncFailed()));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
         if (stats.itemTotal() <= 0) {
-            return "还没有档案进册";
+            builder.note("empty-items", "还没有档案进册");
         }
-        return "在册 " + stats.itemArchived() + " · 销毁 " + stats.itemDestroyed();
-    }
-
-    /**
-     * 待整理的提示语：说清"差的是哪一步"。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String pendingHint(ArchiveOverviewStats stats) {
         if (stats.itemPending() <= 0) {
-            return "全部上册";
+            builder.note("empty-pending", "全部上册");
         }
-        return "进院未上册 " + stats.itemPending();
-    }
-
-    /**
-     * 归档量的提示语：今日有没有新账。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String archivedHint(ArchiveOverviewStats stats) {
         if (stats.archivedRecent() <= 0) {
-            return "七日无新归档";
+            builder.note("empty-archived", "七日无新归档");
+        } else if (stats.archivedToday() <= 0) {
+            builder.note("no-archive-today", "今日暂无归档");
         }
-        return stats.archivedToday() > 0 ? "今日 +" + stats.archivedToday() : "今日暂无";
-    }
-
-    /**
-     * 同步失败的提示语：重试在等下一轮，不会自己好。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String syncHint(ArchiveOverviewStats stats) {
         if (stats.syncFailed() <= 0) {
-            return "同步账全通";
+            builder.note("empty-sync", "同步账全通");
         }
-        return "等下一轮重试 " + stats.syncFailed();
     }
 
     /**

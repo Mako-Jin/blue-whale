@@ -133,21 +133,22 @@ class AgentOverviewProviderTest {
     }
 
     @Test
-    @DisplayName("会话提示：今天是零就说\"今日无人来问\"，不写成 +0")
+    @DisplayName("会话提示：今天没人来就不写副标，不写成 +0")
     void shouldHintQuietToday() {
         when(statsService.snapshot(9001L)).thenReturn(stats(5L, 0L, 20L, 3L, 0L, 0L, 4L, 0L));
 
-        assertThat(kpis(provider.build(context(9001L))).get("conversations").hint())
-                .isEqualTo("今日无人来问");
+        assertThat(kpis(provider.build(context(9001L))).get("conversations").hint()).isNull();
     }
 
     @Test
-    @DisplayName("会话提示：空院写\"还没有人来问\"，不是 0")
+    @DisplayName("会话提示：空院的说明走备注（副标只承载数据摘要）")
     void shouldHintEmptyConversations() {
         when(statsService.snapshot(9001L)).thenReturn(stats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L));
 
-        assertThat(kpis(provider.build(context(9001L))).get("conversations").hint())
-                .isEqualTo("还没有人来问");
+        OverviewSnapshot snapshot = provider.build(context(9001L));
+
+        assertThat(kpis(snapshot).get("conversations").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有人来问");
     }
 
     @Test
@@ -156,7 +157,7 @@ class AgentOverviewProviderTest {
         when(statsService.snapshot(9001L)).thenReturn(stats(4L, 1L, 12L, 0L, 0L, 0L, 3L, 0L));
 
         assertThat(kpis(provider.build(context(9001L))).get("messages").hint())
-                .isEqualTo("平均 3.0 条/会话");
+                .isEqualTo("平均 3.0 条/会话 · 近七日 0");
     }
 
     @Test
@@ -167,7 +168,7 @@ class AgentOverviewProviderTest {
         OverviewKpi approvals = kpis(provider.build(context(9001L))).get("approvals");
 
         assertThat(approvals.tone()).isEqualTo(OverviewTone.WARN);
-        assertThat(approvals.hint()).isEqualTo("卡住 2");
+        assertThat(approvals.hint()).isEqualTo("卡住 2 · 近七日作废 0");
         assertThat(approvals.value()).isEqualTo(2d);
     }
 
@@ -179,7 +180,7 @@ class AgentOverviewProviderTest {
         OverviewKpi approvals = kpis(provider.build(context(9001L))).get("approvals");
 
         assertThat(approvals.tone()).isEqualTo(OverviewTone.WARN);
-        assertThat(approvals.hint()).isEqualTo("近七日作废 3");
+        assertThat(approvals.hint()).isEqualTo("卡住 0 · 近七日作废 3");
     }
 
     @Test
@@ -190,7 +191,8 @@ class AgentOverviewProviderTest {
         OverviewKpi approvals = kpis(provider.build(context(9001L))).get("approvals");
 
         assertThat(approvals.tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(approvals.hint()).isEqualTo("没有待办");
+        assertThat(approvals.hint()).isNull();
+        assertThat(provider.build(context(9001L)).notes()).contains("没有待办");
     }
 
     @Test
@@ -202,7 +204,7 @@ class AgentOverviewProviderTest {
 
         assertThat(index.value()).isEqualTo(3d);
         assertThat(index.tone()).isEqualTo(OverviewTone.BAD);
-        assertThat(index.hint()).isEqualTo("共 40 份，这些检索不到");
+        assertThat(index.hint()).isEqualTo("共 40 份 · 检索不到 3 份");
     }
 
     @Test
@@ -210,9 +212,11 @@ class AgentOverviewProviderTest {
     void shouldHintEmptyKnowledge() {
         when(statsService.snapshot(9001L)).thenReturn(stats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L));
 
-        OverviewKpi index = kpis(provider.build(context(9001L))).get("index-failed");
+        OverviewSnapshot snapshot = provider.build(context(9001L));
+        OverviewKpi index = kpis(snapshot).get("index-failed");
 
-        assertThat(index.hint()).isEqualTo("知识库还空着");
+        assertThat(index.hint()).isNull();
+        assertThat(snapshot.notes()).contains("知识库还空着");
         assertThat(index.tone()).isEqualTo(OverviewTone.GOOD);
     }
 

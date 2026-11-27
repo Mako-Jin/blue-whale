@@ -154,13 +154,15 @@ class ArchiveOverviewProviderTest {
     }
 
     @Test
-    @DisplayName("归档提示今日有账报增量，七日无账说清是七日")
+    @DisplayName("归档提示今日有账报增量，七日无账由备注说清是七日")
     void shouldHintArchivedToday() {
         when(statsService.snapshot(9001L)).thenReturn(quiet());
         assertThat(kpis(provider.build(context(9001L))).get("archived-7d").hint()).contains("今日 +2");
 
         when(statsService.snapshot(9001L)).thenReturn(stats(5L, 0L, 5L, 0L, 0L, 0L, 0L));
-        assertThat(kpis(provider.build(context(9001L))).get("archived-7d").hint()).contains("七日无新归档");
+        OverviewSnapshot snapshot = provider.build(context(9001L));
+        assertThat(kpis(snapshot).get("archived-7d").hint()).isNull();
+        assertThat(snapshot.notes()).contains("七日无新归档");
     }
 
     @Test

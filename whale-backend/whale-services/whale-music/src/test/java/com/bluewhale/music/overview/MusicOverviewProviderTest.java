@@ -106,14 +106,15 @@ class MusicOverviewProviderTest {
     void shouldToneClearedState() {
         when(statsService.snapshot(9001L)).thenReturn(stats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L));
 
-        Map<String, OverviewKpi> kpis = kpiMap(provider.build(context()));
+        OverviewSnapshot snapshot = provider.build(context());
+        Map<String, OverviewKpi> kpis = kpiMap(snapshot);
 
         assertThat(kpis.get("comment-pending").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpis.get("comment-pending").hint()).isEqualTo("评论没有积压");
+        assertThat(kpis.get("comment-pending").hint()).isNull();
         assertThat(kpis.get("appeal-pending").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpis.get("appeal-pending").hint()).isEqualTo("申诉没有积压");
+        assertThat(kpis.get("appeal-pending").hint()).isNull();
         assertThat(kpis.get("copyright-declared").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpis.get("published").hint()).isEqualTo("还没有上过曲");
+        assertThat(snapshot.notes()).contains("评论没有积压", "申诉没有积压", "还没有上过曲");
     }
 
     @Test

@@ -199,7 +199,7 @@
 | P1（本轮） | 新增 `OverviewKeys` 按 `service/nodeKey/条目 key` 推导语义键；`OverviewLocalizer` 优先按键解析，动态参数从该键的中文模板反解；`OverviewAlert` / note 增加可选业务 key；迁移 `MessageOverviewProvider` 试点 | 英文请求下消息概览的标题、副标题、KPI、图表、入口、告警、说明全部走语义键；原快照不被修改；老 provider 行为零变化 |
 | P2 | 逐服务迁移剩余 30 个 provider，补齐 `<service>.<nodeKey>.*` 词条 | 每个服务迁移后删掉该服务独有的中文键，门禁转绿 |
 | P3 | 删除中文键兼容分支与 `overview-dynamic-templates.txt`，本地化只认语义键 | 源码中不再出现「中文即键」的注册表 |
-| P4 | 门禁升级：新增代码禁止提交中文键；未键化的展示文案直接失败 | `scripts/i18n/check_overview_messages.py` 全量通过 |
+| P4 | 门禁升级：新增代码禁止提交中文键；未键化的展示文案直接失败 | `scripts/i18n/check_overview_keys.py` 全量通过（P3b 起中文键已删除，这是唯一口径） |
 
 **兼容策略**：P1/P2 保留中文键查询作为第二级回退，未迁移的 provider 无需改动；
 新键未命中时仍返回中文原文，不会出现半截英文。
@@ -209,6 +209,7 @@
 （标题、副标题、KPI、图表、入口、告警、说明均走语义键）。`OverviewLocalizerTest` 新增
 3 例覆盖「兜底值不同仍按键翻译」「动态参数反解」「消息概览整屏英文化」；
 `check_overview_messages.py` 兼容带 key 的 `note`/`alert` 重载，门禁 515 条全绿。
+（该脚本已于 P3b 删除，扫描逻辑保留为 `overview_scan.py`，判定并入 `check_overview_keys.py`。）
 
 **P2 + P4 已落地（2026-11-27）**：30 个 provider 与数枢殿聚合器全部迁到语义键。
 
@@ -284,20 +285,49 @@
   负向验证删英文词条 rc=1；`OverviewLocalizerTest` 21 例全绿（新增静态/动态/复杂 3 例）；
   checkstyle 0；八项门禁全绿。
 
-**P3b（未做）**：删除中文键兼容分支与 `overview-dynamic-templates.txt`，本地化只认语义键。
-前置的覆盖率已满足（100%、白名单空、subtitle 已键化），但删键前仍有两件必须先做：
+**P3b（2026-11-27 已落地）**：删除中文键兼容分支与 `overview-dynamic-templates.txt`，
+本地化只认语义键。过程中发现前置清单之外的**真漏洞**，一并修掉：
 
-1. ~~subtitle 硬障碍~~ → **P3a 已消除**（30 条全部有语义键，无需改 `OverviewLocalizer`）。
-   剩余 3 条未覆盖中文键（pay 的 `已到账`/`成功退款` hint、message 的 `近 24h 无投递`）
-   是 KPI hint/动态返回值，需单独键化后再删中文键。
-2. **`check_overview_messages.py` 的判据要换**：它现在的口径是「中文原文必须有词条」，
-   删键后失去对象；其覆盖面（label / note / dynamic / 注册表同步）需先被
-   `check_overview_keys.py` 完整接管，否则会留盲区。
+- **KPI 副标整体漏译（110 条 / 62 处 / 25 个 provider）**。`hint` 几乎都写成
+  `rateHint(stats)` / `pendingHint(...)` 这类辅助方法，两个门禁都只看实参表达式，
+  方法体里的 `return` 从未被扫：这些副标**既没有语义键、也没有中文键、动态模板表里也没有**，
+  英文请求下 100% 露中文（抽查 `悬榜 {0} · 题金榜 {1}`、`今日无计划`、`还没有人开帖`
+  在三份资源里全是 0 命中）。`overview_keys.collect()` 现在会跟随方法体，把每个
+  `return` 分支都求出来；多于一支时判「同键多文案」，`StringBuilder` 与
+  「三元两支都有中文」则直接报 `[scan]`——静默跳过这条口子从此堵死。
+- **副标收敛成单一模板**：48 条空态文案（`还没有登记合同`、`没有压单`、`今日无计划`…）
+  按既有规则移出 `hint`，改为 `builder.note("<kpi>-empty", …)`；并列计数统一成
+  一个 `·` 串联的模板（`卡住 {0} · 近七日作废 {1}`），不再按状态分叉。
+  这条是「删键」的硬前提：一个语义键只能承载一个模板。
+- **门禁合并**：`check_overview_messages.py` 的判据（中文原文必须有词条）失去对象，
+  脚本降级为纯扫描库 `overview_scan.py`，交叉校验（旧口径扫得到的文案，语义键门禁
+  也必须扫得到）并入 `check_overview_keys.py`；CI 只跑后者，并保留「label/note/dynamic
+  任一为 0 即失败」的防空转守卫。
+- **删键**：三份词条包各删 557 条中文原文字键（合计 1671 行），
+  `overview-dynamic-templates.txt` 删除，`OverviewLocalizer` 去掉单参 `text(value, locale)`
+  回退路径与动态模板注册表。语义键 **573 → 696 条**（门禁推导口径；三包各 697 行，
+  多出的 1 条是静态扫描拿不到的手工键 `chart.channel-fail.category.0`），三包齐备、`en_US` 无中文。
+- **英文译文**：新增的 hint/note 中文既没有中文键、也不在旧译文表里，
+  统一在 `gen_overview_keys.MANUAL_EN` 里给出 113 条对照（`·` 译作 ` - `，占位符不变）。
+- **明确豁免**：SDK 自己的降级说明（`取数超时（>3000ms）`、`取数失败：任意异常`、
+  `provider 返回空快照`）参数是任意异常消息、无法键化，与日志同一口径不做翻译
+  （这几种今天本来也没有译文，不是回归）。
+- **收尾复跑修掉的 16 处断言/文案**：空态迁 note 后旧断言仍读 `hint`（agent / archive /
+  doc / music / message / mail / map / video / mes / pdm / pm / twin 共 12 个模块）；
+  顺带修掉三处「0 也会写出来」的回归——`今日 +0`（agent / archive）、`停用 0 个` /
+  `过期 0 条`（mail / map）、`超 24h 未动 0`（form）——一律改成「只在有值时给副标，
+  全清状态进 note」。twin 的 `均已确认` 不再占副标（INFO 告警条已说清楚）。
+- 验证：`check_overview_keys` 696 条三包齐备、未键化 0、同键多文案 0；`OverviewLocalizerTest`
+  21 例（重写为全键化口径）；21 个受影响模块 `-am test` 全绿；`check_result_messages` /
+  `check_overview_format` 不变；八项脚本门禁全绿。
+- 负向验证 5 项（各破坏一个判据，均 rc=1 且报错精确，cp 回拷还原）：删 en 键 →
+  `[en_US] 缺语义键`；en 值写中文 → `[en_US] 仍有中文`；新增一条全新 note → 三包`缺语义键`；
+  改写既有文案未同步 → `与原文不一致`；白名单留失效项 → `[stale]`。
 
-已盘清、无需再查的部分：`OverviewLocalizer.text(value, locale)` 的**单参重载没有外部调用点**
-（全仓只有 `OverviewController` 用带语义键的版本），回退路径只被 `localize` 内部各字段使用；
-全部 note/alert 都已有业务 key，不存在位置键回退；3 条静态扫描拿不到的手工键
-（message 的 `chart.channel-fail.category.0`、`kpi.rate.hint`、`subtitle`）三包齐备。
+已盘清、无需再查的部分：`OverviewLocalizer.text(value, locale)` 的单参重载在 P3b 已删除
+（全仓调用点只有 `OverviewController`，一直用带语义键的版本）；全部 note/alert 都已有业务
+key，不存在位置键回退；3 条静态扫描拿不到的手工键（message 的
+`chart.channel-fail.category.0`、`kpi.rate.hint`、`subtitle`）三包齐备。
 
 ### I18N-02 通知/异步内容补 `user.locale`
 

@@ -116,7 +116,7 @@ class MailOverviewProviderTest {
 
         assertThat(kpis).containsOnlyKeys("mailboxes", "sync-overdue", "quota-tight", "bounce");
         assertThat(kpis.get("mailboxes").value()).isEqualTo(22.0);
-        assertThat(kpis.get("mailboxes").hint()).isEqualTo("另停用 3 个");
+        assertThat(kpis.get("mailboxes").hint()).isEqualTo("停用 3 个");
         assertThat(kpis.get("sync-overdue").value()).isEqualTo(2.0);
         assertThat(kpis.get("quota-tight").value()).isEqualTo(1.0);
         assertThat(kpis.get("bounce").value()).isEqualTo(4.0);
@@ -135,11 +135,13 @@ class MailOverviewProviderTest {
         assertThat(dirty.get("mailboxes").tone()).isEqualTo(OverviewTone.FLAT);
 
         when(statsService.snapshot(9001L)).thenReturn(quiet());
-        Map<String, OverviewKpi> clean = kpiMap(provider.build(OverviewContext.of(7L, 9001L, Set.of())));
+        OverviewSnapshot snapshot = provider.build(OverviewContext.of(7L, 9001L, Set.of()));
+        Map<String, OverviewKpi> clean = kpiMap(snapshot);
         assertThat(clean.get("sync-overdue").tone()).isEqualTo(OverviewTone.GOOD);
         assertThat(clean.get("quota-tight").tone()).isEqualTo(OverviewTone.GOOD);
         assertThat(clean.get("bounce").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(clean.get("bounce").hint()).isEqualTo("近七日没有退信");
+        assertThat(clean.get("bounce").hint()).isNull();
+        assertThat(snapshot.notes()).contains("近七日没有退信");
     }
 
     @Test
@@ -147,11 +149,13 @@ class MailOverviewProviderTest {
     void shouldSpeakPlainlyWhenQuiet() {
         when(statsService.snapshot(9001L)).thenReturn(quiet());
 
-        Map<String, OverviewKpi> kpis = kpiMap(provider.build(OverviewContext.of(7L, 9001L, Set.of())));
+        OverviewSnapshot snapshot = provider.build(OverviewContext.of(7L, 9001L, Set.of()));
+        Map<String, OverviewKpi> kpis = kpiMap(snapshot);
 
-        assertThat(kpis.get("mailboxes").hint()).isEqualTo("全部启用");
-        assertThat(kpis.get("sync-overdue").hint()).isEqualTo("同步都跟得上");
-        assertThat(kpis.get("quota-tight").hint()).isEqualTo("配额都还宽裕");
+        assertThat(kpis.get("mailboxes").hint()).isNull();
+        assertThat(kpis.get("sync-overdue").hint()).isNull();
+        assertThat(kpis.get("quota-tight").hint()).isNull();
+        assertThat(snapshot.notes()).contains("全部启用", "同步都跟得上", "配额都还宽裕");
     }
 
     @Test
@@ -243,6 +247,7 @@ class MailOverviewProviderTest {
                     assertThat(alert.level()).isEqualTo(OverviewAlertLevel.INFO);
                     assertThat(alert.text()).contains("还空着");
                 });
-        assertThat(kpiMap(snapshot).get("mailboxes").hint()).isEqualTo("还没有开通邮箱");
+        assertThat(kpiMap(snapshot).get("mailboxes").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有开通邮箱");
     }
 }

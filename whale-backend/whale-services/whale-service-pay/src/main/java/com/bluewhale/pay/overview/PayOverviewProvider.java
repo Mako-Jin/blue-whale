@@ -172,7 +172,8 @@ public class PayOverviewProvider implements OverviewProvider {
                         "今日建单 " + createdToday))
                 .kpi(Overviews.count("pending", "待支付", pending.pending(),
                         pending.stale() > 0 ? OverviewTone.WARN : OverviewTone.FLAT,
-                        pendingHint(pending, autoClosed)))
+                        pending.pending() <= 0 ? null : "其中超时 " + pending.stale()
+                                + " 笔 · 今日自动关单 " + autoClosed))
                 .kpi(Overviews.money("refund", "今日退款", refund,
                         refund.signum() > 0 ? OverviewTone.WARN : OverviewTone.FLAT, "成功退款 · " + currency))
                 .kpi(Overviews.count("reconcileDiff", "对账差异", openDiff,
@@ -330,22 +331,6 @@ public class PayOverviewProvider implements OverviewProvider {
      */
     private PendingStat pendingOrZero(PendingStat pending) {
         return pending == null ? new PendingStat(0L, 0L) : pending;
-    }
-
-    /**
-     * 待支付 KPI 的副标：超时数与今日自动关单数分开说
-     *
-     * @param pending    待支付统计
-     * @param autoClosed 今日超时自动关单数
-     * @return 副标文案
-     */
-    private String pendingHint(PendingStat pending, long autoClosed) {
-        StringBuilder hint = new StringBuilder(
-                pending.stale() > 0 ? "其中超时 " + pending.stale() : "笔");
-        if (autoClosed > 0) {
-            hint.append(" · 今日自动关单 ").append(autoClosed);
-        }
-        return hint.toString();
     }
 
     /**

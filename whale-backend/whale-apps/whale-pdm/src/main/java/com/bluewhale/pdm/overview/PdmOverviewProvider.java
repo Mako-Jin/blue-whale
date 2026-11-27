@@ -99,36 +99,23 @@ public class PdmOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, PdmOverviewStats stats) {
         builder.kpi(Overviews.count("parts", "在册物料", stats.partEnabled(), OverviewTone.FLAT,
-                        partHint(stats)))
+                        stats.partEnabled() <= 0 && stats.partDisabled() <= 0
+                                ? null : "停用 " + stats.partDisabled() + " 件"))
                 .kpi(Overviews.count("boms", "生效 BOM", stats.bomReleased(), OverviewTone.FLAT,
-                        bomHint(stats)))
+                        "草稿 " + stats.bomDraft() + " · 共 " + stats.bomTotal() + " 版"))
                 .kpi(Overviews.count("chg-open", "未关闭变更", stats.chgOpen(),
-                        chgTone(stats), chgHint(stats)))
+                        chgTone(stats), stats.chgOpen() <= 0 ? null
+                                : "评估/审批 " + stats.chgAssessing() + " · 执行中 "
+                                + stats.chgExecuting()))
                 .kpi(Overviews.count("docs", "图纸文档", stats.docReleased(), OverviewTone.FLAT,
-                        docHint(stats)));
-    }
-
-    /**
-     * 物料牌的提示语：停用件是沉淀在库里的历史包袱，值得说一句。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String partHint(PdmOverviewStats stats) {
+                        "草稿 " + stats.docDraft() + " · 借出 " + stats.docCheckedOut()));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
         if (stats.partEnabled() <= 0 && stats.partDisabled() <= 0) {
-            return "还没有物料主数据";
+            builder.note("empty-parts", "还没有物料主数据");
         }
-        return "停用 " + stats.partDisabled() + " 件";
-    }
-
-    /**
-     * BOM 牌的提示语：写出版本结构，避免"生效 3 份"看不出总量。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String bomHint(PdmOverviewStats stats) {
-        return "草稿 " + stats.bomDraft() + " · 共 " + stats.bomTotal() + " 版";
+        if (stats.chgOpen() <= 0) {
+            builder.note("empty-chg", "没有压着的变更单");
+        }
     }
 
     /**
@@ -139,30 +126,6 @@ public class PdmOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone chgTone(PdmOverviewStats stats) {
         return stats.chgOpen() > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 未关闭变更牌的提示语：拆出"卡在评估/审批"与"执行中"两段——
-     * 前者要人去催，后者只能等执行人做完，两种积压的处理方式不同。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String chgHint(PdmOverviewStats stats) {
-        if (stats.chgOpen() <= 0) {
-            return "没有压着的变更单";
-        }
-        return "评估/审批 " + stats.chgAssessing() + " · 执行中 " + stats.chgExecuting();
-    }
-
-    /**
-     * 图纸牌的提示语：借出未还的单列——图纸被一人检出，全组的变更就得排队。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String docHint(PdmOverviewStats stats) {
-        return "草稿 " + stats.docDraft() + " · 借出 " + stats.docCheckedOut();
     }
 
     /**

@@ -2,9 +2,9 @@
 """概览语义键：从 provider 源码还原条目，推导语义键，读写词条包。
 
 I18N-01 P2 的公共底座：`gen_overview_keys.py` 用它生成词条，
-`check_overview_keys.py` 用它做门禁。扫描规则与
-`check_overview_messages.py` 保持同一套源码解析口径（字面量 / 静态拼接 /
-动态模板），避免两个脚本对"原文"的理解出现分歧。
+`check_overview_keys.py` 用它做门禁。纯扫描口径（字面量 / 静态拼接 / 动态模板 /
+辅助方法体内 return）已抽到 `overview_scan.py`，本模块只做「条目 → 语义键」的推导，
+两处共用同一套解析，避免对"原文"的理解出现分歧。
 
 语义键口径由 `OverviewKeys` 推导，与 Java 侧逐字对齐：
 `overview.<service>.<nodeKey>.<域>.<条目 key>.<字段>`。
@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from check_overview_messages import (  # noqa: E402
+from overview_scan import (  # noqa: E402
     BACKEND,
     BUNDLE,
     CJK,
@@ -146,6 +146,99 @@ def _text_or_ref(arg, path):
     if resolved and resolved != arg.strip() and CJK.search(resolved):
         return resolved, "static"
     return None, kind
+
+
+def _match_brace(src, opened):
+    """花括号配对，返回闭合下标；不配对时返回 -1。"""
+    depth = 0
+    in_str = False
+    escaped = False
+    for i in range(opened, len(src)):
+        ch = src[i]
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return i
+    return -1
+
+
+def _method_returns(src, name):
+    """取 `String name(...) { ... }` 方法体里每个 return 表达式的求值结果。
+
+    KPI 的副标常交给辅助方法生成（`hint(stats) -> String`），方法体内按空态 /
+    有数据态各写一个 return。旧实现拿到的是方法调用表达式，`_value_of` 一律返回
+    None 并**静默跳过**：这些副标既没有语义键、也没有中文键、动态模板表里也没有，
+    英文请求下 100% 露中文（全仓 62 处 hint、110 条文案）。这里跟随方法体，
+    把每个分支都求出来交给上层——多于一支时 `build()` 会判「同键多文案」，
+    逼迫 provider 把状态类文案移出 hint。
+
+    @return (可求值文案列表, 求不出的中文 return 表达式列表)
+    """
+    values = []
+    unresolved = []
+    pattern = re.compile(r"\bString\s+" + re.escape(name) + r"\s*\([^)]*\)\s*\{")
+    for match in pattern.finditer(src):
+        opened = src.index("{", match.end() - 1)
+        closed = _match_brace(src, opened)
+        if closed < 0:
+            continue
+        body = src[opened:closed + 1]
+        for rm in re.finditer(r"\breturn\s+([^;]+);", body):
+            expr = rm.group(1).strip()
+            text, kind = _value_of(expr)
+            if text is not None:
+                values.append((text, kind))
+            elif CJK.search(expr):
+                unresolved.append(expr[:60])
+    return values, unresolved
+
+
+def _is_method_call(arg):
+    """实参是否形如 `name(...)` 的方法调用（含 `this.name(...)` / `Cls.name(...)`）。"""
+    return re.fullmatch(r"(?:this\.)?\w+(?:\.\w+)*\s*\(.*\)", arg.strip(), re.S) is not None
+
+
+def _values_of(src, arg):
+    """把 label/hint 实参求成若干候选文案（辅助方法会展开成多支）。
+
+    @return (候选文案列表, 求不出的中文表达式列表)
+    """
+    text, kind = _value_of(arg)
+    if text is not None:
+        return [(text, kind)], []
+    if _is_method_call(arg):
+        return _method_returns(src, arg.strip().split("(")[0].split(".")[-1].strip())
+    return [], []
+
+
+def _hint_values(src, arg):
+    """求 hint 的候选文案，并返回「是否有求不出的中文」。
+
+    显式写 `null`（空态不展示副标）与显式空串属于有意为之，不算解析失败；
+    其余求不出的表达式（三元两支都有中文、StringBuilder 拼接、变量中转）
+    一律置 opaque，由门禁报错——静默跳过等于英文请求漏译。
+    """
+    raw = arg.strip()
+    values, unresolved = _values_of(src, arg)
+    if unresolved:
+        return values, True
+    if values:
+        return values, False
+    if raw in ("null", '""'):
+        return [], False
+    return [], True
 
 
 def _value_of(arg):
@@ -349,12 +442,16 @@ def collect():
             key = literal(args[0]) if args else None
             if not key:
                 continue
-            label, kind = _value_of(args[1]) if len(args) > 1 else (None, None)
+            label, kind = _text_or_ref(args[1], path) if len(args) > 1 else (None, None)
             add("kpi", key, "label", label, kind, line=line, raw=args[1] if len(args) > 1 else None)
             hint_index = 5 if name == "kpi" else 4
             if len(args) > hint_index:
-                hint, hint_kind = _value_of(args[hint_index])
-                add("kpi", key, "hint", hint, hint_kind, line=line, raw=args[hint_index])
+                values, opaque = _hint_values(src, args[hint_index])
+                if opaque:
+                    unparsed.append((rel, f"第 {line} 行 kpi[{key}].hint 求不出文案: "
+                                          f"{args[hint_index].strip()[:80]}"))
+                for text, kind in values:
+                    add("kpi", key, "hint", text, kind, line=line, raw=args[hint_index])
 
         for name, args, base, spans, line in _calls(src, r"Overviews\.decorate\s*\("):
             inner = re.search(r'\(\s*"((?:[^"\\]|\\.)*)"', args[0]) if args else None
@@ -365,8 +462,12 @@ def collect():
                 unit, unit_kind = _value_of(args[2])
                 add("kpi", key, "unit", unit, unit_kind, line=line, raw=args[2])
             if len(args) > 3:
-                hint, hint_kind = _value_of(args[3])
-                add("kpi", key, "hint", hint, hint_kind, line=line, raw=args[3])
+                values, opaque = _hint_values(src, args[3])
+                if opaque:
+                    unparsed.append((rel, f"第 {line} 行 decorate[{key}].hint 求不出文案: "
+                                          f"{args[3].strip()[:80]}"))
+                for text, kind in values:
+                    add("kpi", key, "hint", text, kind, line=line, raw=args[3])
 
         for name, args, base, spans, line in _calls(src, r"Overviews\.chart\s*\("):
             key = literal(args[0]) if args else None

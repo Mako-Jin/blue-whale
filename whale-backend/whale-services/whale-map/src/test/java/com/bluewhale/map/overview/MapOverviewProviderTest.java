@@ -115,7 +115,7 @@ class MapOverviewProviderTest {
         assertThat(kpis.get("locations").value()).isEqualTo(120.0);
         assertThat(kpis.get("locations").tone()).isEqualTo(OverviewTone.FLAT);
         assertThat(kpis.get("fences").value()).isEqualTo(6.0);
-        assertThat(kpis.get("fences").hint()).isEqualTo("另停用 2 个");
+        assertThat(kpis.get("fences").hint()).isEqualTo("停用 2 个");
         assertThat(kpis.get("cache").value()).isEqualTo(80.0);
         assertThat(kpis.get("cache").hint()).isEqualTo("过期 2 条");
         assertThat(kpis.get("calls").value()).isEqualTo(120.0);
@@ -128,12 +128,15 @@ class MapOverviewProviderTest {
         when(statsService.snapshot(9001L)).thenReturn(new MapOverviewStats(0L, 0L, 0L, 0L, 0L, 0L, 0L,
                 0L, 0L, 0, week(LocalDate.of(2026, 11, 23), 0, 0, 0, 0, 0, 0, 0)));
 
-        Map<String, OverviewKpi> kpis = kpiMap(provider.build(OverviewContext.of(7L, 9001L, Set.of())));
+        OverviewSnapshot snapshot = provider.build(OverviewContext.of(7L, 9001L, Set.of()));
+        Map<String, OverviewKpi> kpis = kpiMap(snapshot);
 
-        assertThat(kpis.get("locations").hint()).isEqualTo("还没有业务打点");
-        assertThat(kpis.get("fences").hint()).isEqualTo("还没划过围栏");
-        assertThat(kpis.get("cache").hint()).isEqualTo("问过的地址还没记");
-        assertThat(kpis.get("calls").hint()).isEqualTo("供应商未限流");
+        assertThat(kpis.get("locations").hint()).isNull();
+        assertThat(kpis.get("fences").hint()).isNull();
+        assertThat(kpis.get("cache").hint()).isNull();
+        assertThat(kpis.get("calls").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有业务打点", "还没划过围栏",
+                "问过的地址还没记", "供应商未限流");
         assertThat(kpis.get("calls").tone()).isEqualTo(OverviewTone.FLAT);
     }
 

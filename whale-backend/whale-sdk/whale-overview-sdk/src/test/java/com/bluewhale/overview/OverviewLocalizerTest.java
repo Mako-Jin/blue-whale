@@ -16,25 +16,26 @@ import java.util.Locale;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 概览出口本地化测试：翻译静态 label、保留动态文案、不改缓存里的中文原文。
+ * 概览出口本地化测试：只按语义键翻译，中文原文仅作值兜底。
+ *
+ * <p>P3b 删掉「中文原文即键」的回退路径后，这里的断言全部走
+ * {@code overview.<service>.<node>.<域>.<条目 key>.<字段>}：未键化的文案原样保留中文，
+ * 不会再被"碰巧同文"的全局词条翻成英文。</p>
  *
  * @author BlueWhale
  */
 class OverviewLocalizerTest {
 
     /**
-     * 造一份含全部文案字段的中文快照。
+     * 造一支户部快照：标题、副标题、KPI 都取真实 provider 文案。
      *
      * @return 快照
      */
     private OverviewSnapshot snapshot() {
         return Overviews.builder("erp", "hubu-hall", "户部")
-                .subtitle("经营驾驶舱")
-                .kpi(Overviews.count("orders", "订单数", 12, OverviewTone.FLAT, null))
-                .chart(Overviews.chart("status", "订单状态分布", "bar", OverviewFormat.COUNT,
-                        List.of("待支付", "待发货"), new OverviewSeries("订单数", List.of(12d, 3d))))
+                .subtitle("经营驾驶舱 · 09-01")
+                .kpi(Overviews.count("orders", "订单", 12, OverviewTone.FLAT, null))
                 .alert(OverviewAlertLevel.WARNING, "3 单已收款未发货", 3)
-                .link(new OverviewLink("ledger", "订单台账", "/erp/order", null))
                 .note("权限码集合 2")
                 .build();
     }
@@ -50,13 +51,26 @@ class OverviewLocalizerTest {
     }
 
     @Test
-    @DisplayName("英文请求翻译全部静态 label")
+    @DisplayName("英文请求按语义键翻译 title / subtitle / KPI label")
     void shouldLocalizeStaticLabels() {
         OverviewSnapshot result = OverviewLocalizer.localize(snapshot(), Locale.US);
 
         assertThat(result.title()).isEqualTo("Ministry of Revenue");
-        assertThat(result.subtitle()).isEqualTo("Business Cockpit");
+        assertThat(result.subtitle()).isEqualTo("Business Cockpit · 09-01");
         assertThat(result.kpis().get(0).label()).isEqualTo("Orders");
+    }
+
+    @Test
+    @DisplayName("图表标题/横轴/序列名与入口文案按位置绑定的语义键翻译")
+    void shouldLocalizeChartAndLinkByPositionKey() {
+        OverviewSnapshot source = Overviews.builder("mall", "shibosi-hall", "市舶司")
+                .chart(Overviews.chart("order-status", "订单状态分布", "bar", OverviewFormat.COUNT,
+                        List.of("待支付", "待发货"), new OverviewSeries("订单数", List.of(12d, 3d))))
+                .link(new OverviewLink("orders", "订单台账", "/mall/orders", null))
+                .build();
+
+        OverviewSnapshot result = OverviewLocalizer.localize(source, Locale.US);
+
         assertThat(result.charts().get(0).title()).isEqualTo("Order Status");
         assertThat(result.charts().get(0).categories()).containsExactly("Pending Payment", "To Ship");
         assertThat(result.charts().get(0).series().get(0).name()).isEqualTo("Orders");
@@ -64,8 +78,8 @@ class OverviewLocalizerTest {
     }
 
     @Test
-    @DisplayName("未键化的动态文案保持中文，不出现半截英文")
-    void shouldKeepUntranslatedDynamicText() {
+    @DisplayName("没有语义键的文案原样保留中文，不再靠中文原文撞词条")
+    void shouldKeepUntranslatedText() {
         OverviewSnapshot result = OverviewLocalizer.localize(snapshot(), Locale.US);
 
         assertThat(result.alerts().get(0).text()).isEqualTo("3 单已收款未发货");
@@ -80,17 +94,19 @@ class OverviewLocalizerTest {
         OverviewLocalizer.localize(source, Locale.US);
 
         assertThat(source.title()).isEqualTo("户部");
-        assertThat(source.kpis().get(0).label()).isEqualTo("订单数");
-        assertThat(source.charts().get(0).categories()).containsExactly("待支付", "待发货");
+        assertThat(source.kpis().get(0).label()).isEqualTo("订单");
+        assertThat(source.subtitle()).isEqualTo("经营驾驶舱 · 09-01");
     }
 
     @Test
-    @DisplayName("纯文案工具方法：命中翻译、未命中回落、中文短路")
+    @DisplayName("纯文案工具方法：命中语义键翻译、未命中回落、中文短路、空值安全")
     void shouldResolveText() {
-        assertThat(OverviewLocalizer.text("礼部", Locale.US)).isEqualTo("Ministry of Rites");
-        assertThat(OverviewLocalizer.text("不存在的文案", Locale.US)).isEqualTo("不存在的文案");
-        assertThat(OverviewLocalizer.text("礼部", Locale.SIMPLIFIED_CHINESE)).isEqualTo("礼部");
-        assertThat(OverviewLocalizer.text(null, Locale.US)).isNull();
+        assertThat(OverviewLocalizer.text("overview.crm.libu-ritual-hall.title", "礼部", Locale.US))
+                .isEqualTo("Ministry of Rites");
+        assertThat(OverviewLocalizer.text(null, "礼部", Locale.US)).isEqualTo("礼部");
+        assertThat(OverviewLocalizer.text("overview.crm.libu-ritual-hall.title", "礼部",
+                Locale.SIMPLIFIED_CHINESE)).isEqualTo("礼部");
+        assertThat(OverviewLocalizer.text("overview.crm.libu-ritual-hall.title", null, Locale.US)).isNull();
     }
 
     @Test
@@ -102,71 +118,82 @@ class OverviewLocalizerTest {
     }
 
     @Test
-    @DisplayName("note/hint 静态口径文案按语言翻译（含 = 号的键也要命中）")
+    @DisplayName("note/hint 静态口径文案按语义键翻译（含 = 号的模板也要命中）")
     void shouldLocalizeStaticNotesAndHints() {
-        // 含 "=" 的中文键在 properties 里以 \= 转义存储，解析器须能反查命中
-        assertThat(OverviewLocalizer.text("近 24h · biz_status=0", Locale.US))
-                .isEqualTo("Last 24h - biz_status=0");
-        assertThat(OverviewLocalizer.text("按根文件计", Locale.US)).isEqualTo("Counted by root file");
-        assertThat(OverviewLocalizer.text("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）", Locale.US))
-                .isEqualTo("No tenant context recognized; showing empty figures only "
-                        + "(please access with the tenant header from the gateway)");
+        assertThat(OverviewLocalizer.text("overview.audit.qiju-hall.kpi.failed.hint",
+                "近 24h · biz_status=0", Locale.US)).isEqualTo("Last 24h - biz_status=0");
+        assertThat(OverviewLocalizer.text("overview.file.cangshu-hall.kpi.today.hint",
+                "按根文件计", Locale.US)).isEqualTo("Counted by root file");
 
         OverviewSnapshot localized = OverviewLocalizer.localize(
-                Overviews.builder("audit", "audit-hall", "数枢殿")
-                        .note("口径：MES 综合看板快照")
+                Overviews.builder("audit", "qiju-hall", "御史台")
+                        .note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）")
                         .build(),
                 Locale.US);
-        assertThat(localized.notes()).containsExactly("Definition: MES overview dashboard snapshot");
+        assertThat(localized.notes()).containsExactly("No tenant context recognized; "
+                + "showing empty figures only (please access with the tenant header from the gateway)");
     }
 
     @Test
-    @DisplayName("静态告警文本按语言翻译，动态告警回落中文")
+    @DisplayName("静态告警文本按语义键翻译，无键的动态句回落中文")
     void shouldLocalizeStaticAlertText() {
-        assertThat(OverviewLocalizer.text("乐坊还是空的：曲库一支曲子都没有", Locale.US))
+        assertThat(OverviewLocalizer.text("overview.music.yuefang-stage.alert.empty",
+                "乐坊还是空的：曲库一支曲子都没有", Locale.US))
                 .isEqualTo("The music hall is empty: not a single track in the library");
-        assertThat(OverviewLocalizer.text("还没有登记合同，盟府暂时无账可理", Locale.US))
+        assertThat(OverviewLocalizer.text("overview.contract.mengfu-hall.alert.empty",
+                "还没有登记合同，盟府暂时无账可理", Locale.US))
                 .isEqualTo("No contracts registered; the alliance office has no accounts to handle");
-        // 与词条模板不匹配的动态句须回落中文原文，不能出现半截英文
-        assertThat(OverviewLocalizer.text("3 单已收款未发货", Locale.US)).isEqualTo("3 单已收款未发货");
+        // 与模板不匹配的动态句须回落中文原文，不能出现半截英文
+        assertThat(OverviewLocalizer.text("overview.contract.mengfu-hall.alert.expiring",
+                "3 单已收款未发货", Locale.US)).isEqualTo("3 单已收款未发货");
     }
 
     @Test
-    @DisplayName("动态文案按中文模板反向匹配参数，再按请求语言渲染")
+    @DisplayName("动态文案按同键中文模板反解参数，再按请求语言渲染")
     void shouldLocalizeDynamicText() {
-        assertThat(OverviewLocalizer.text("有 3 件工作项拖过期限仍未完成，调度要介入", Locale.US))
+        assertThat(OverviewLocalizer.text("overview.pm.yingzao-bureau.alert.overdue-work-items",
+                "有 3 件工作项拖过期限仍未完成，调度要介入", Locale.US))
                 .isEqualTo("3 work items are overdue and still open; scheduling must intervene");
-        assertThat(OverviewLocalizer.text("有 2 份合同 30 天内到期，续签要提前谈", Locale.US))
+        assertThat(OverviewLocalizer.text("overview.contract.mengfu-hall.alert.expiring",
+                "有 2 份合同 30 天内到期，续签要提前谈", Locale.US))
                 .isEqualTo("2 contracts expire within 30 days; negotiate renewals early");
-        assertThat(OverviewLocalizer.text("有 3 件工作项拖过期限仍未完成，调度要介入",
-                Locale.SIMPLIFIED_CHINESE)).isEqualTo("有 3 件工作项拖过期限仍未完成，调度要介入");
+        assertThat(OverviewLocalizer.text("overview.pm.yingzao-bureau.alert.overdue-work-items",
+                "有 3 件工作项拖过期限仍未完成，调度要介入", Locale.SIMPLIFIED_CHINESE))
+                .isEqualTo("有 3 件工作项拖过期限仍未完成，调度要介入");
     }
 
     @Test
-    @DisplayName("多参数动态文案按占位顺序替换，数字不做千分位分组")
+    @DisplayName("多参数动态文案按占位顺序替换，英文模板可重排占位")
     void shouldLocalizeDynamicTextWithMultipleSlots() {
-        assertThat(OverviewLocalizer.text("今日任务失败 2 次，涉及 5 个任务", Locale.US))
+        assertThat(OverviewLocalizer.text("overview.job.shichen-hall.alert.failed-count",
+                "今日任务失败 2 次，涉及 5 个任务", Locale.US))
                 .isEqualTo("2 task failures today, involving 5 tasks");
-        assertThat(OverviewLocalizer.text("待办超时 1234 个，最久已超时 12 小时", Locale.US))
+        assertThat(OverviewLocalizer.text("overview.workflow.zhengshi-hall.alert.tasks-overdue",
+                "待办超时 1234 个，最久已超时 12 小时", Locale.US))
                 .isEqualTo("1234 overdue to-dos, the oldest by 12 hours");
-        assertThat(OverviewLocalizer.text("近 7 日 42 条", Locale.US))
-                .isEqualTo("42 in the last 7 days");
+        // 中文模板是「近 {0} 日 {1} 条」，英文模板按语义重排成「{1} in the last {0} days」
+        assertThat(OverviewLocalizer.text("overview.form.kaogong-hall.kpi.submits.hint",
+                "近 7 日 42 条", Locale.US)).isEqualTo("42 in the last 7 days");
     }
 
     @Test
-    @DisplayName("短模板不抢长模板：字面量更具体的模板优先命中")
-    void shouldPreferSpecificDynamicTemplate() {
-        assertThat(OverviewLocalizer.text("已开始学 8 人", Locale.US))
-                .isEqualTo("8 people have started learning");
-        assertThat(OverviewLocalizer.text("启用 6 台", Locale.US))
-                .isEqualTo("6 enabled");
+    @DisplayName("每个语义键只认自己的模板：同形文案互不抢匹配")
+    void shouldMatchPerKeyTemplateOnly() {
+        assertThat(OverviewLocalizer.text("overview.lms.xingtan-hall.kpi.learners.hint",
+                "已开始学 8 人", Locale.US)).isEqualTo("8 people have started learning");
+        assertThat(OverviewLocalizer.text("overview.iot.bingbu-hall.kpi.devices.hint",
+                "启用 6 台", Locale.US)).isEqualTo("6 enabled");
+        // 换成别的键的文案，模板不匹配 → 原样返回中文
+        assertThat(OverviewLocalizer.text("overview.iot.bingbu-hall.kpi.devices.hint",
+                "已开始学 8 人", Locale.US)).isEqualTo("已开始学 8 人");
     }
 
     @Test
-    @DisplayName("快照里的动态告警与 hint 按语言渲染，原快照仍保留中文")
+    @DisplayName("快照里的动态告警按语言渲染，原快照仍保留中文")
     void shouldLocalizeDynamicAlertInSnapshot() {
-        OverviewSnapshot source = Overviews.builder("pm", "pm-hall", "营造司")
-                .alert(OverviewAlertLevel.CRITICAL, "有 4 件工作项拖过期限仍未完成，调度要介入", 4)
+        OverviewSnapshot source = Overviews.builder("pm", "yingzao-bureau", "营造司")
+                .alert(OverviewAlertLevel.CRITICAL, "overdue-work-items",
+                        "有 4 件工作项拖过期限仍未完成，调度要介入", 4)
                 .build();
 
         OverviewSnapshot localized = OverviewLocalizer.localize(source, Locale.US);
@@ -177,34 +204,26 @@ class OverviewLocalizerTest {
     }
 
     @Test
-    @DisplayName("已排版的中文数值串在英文出口换算成 K/M 与 s/min/h/d")
+    @DisplayName("已排版的中文数值串作为模板参数时换算成 K/M")
     void shouldLocalizeFormattedNumbers() {
-        assertThat(OverviewLocalizer.text("1.2万", Locale.US)).isEqualTo("12.0K");
-        assertThat(OverviewLocalizer.text("1.23亿", Locale.US)).isEqualTo("123.0M");
-        assertThat(OverviewLocalizer.text("¥8.6万", Locale.US)).isEqualTo("¥86.0K");
-        assertThat(OverviewLocalizer.text("42秒", Locale.US)).isEqualTo("42s");
-        assertThat(OverviewLocalizer.text("5分钟", Locale.US)).isEqualTo("5min");
-        assertThat(OverviewLocalizer.text("2.0小时", Locale.US)).isEqualTo("2.0h");
-        assertThat(OverviewLocalizer.text("2.0天", Locale.US)).isEqualTo("2.0d");
-        // 中文请求与无上下文都不换算
-        assertThat(OverviewLocalizer.text("1.2万", Locale.SIMPLIFIED_CHINESE)).isEqualTo("1.2万");
-        assertThat(OverviewLocalizer.text("1.2万", null)).isEqualTo("1.2万");
+        assertThat(OverviewLocalizer.text("overview.crm.libu-ritual-hall.alert.target-gap",
+                "按加权管道测算，本月目标还差 ¥8.6万", Locale.US))
+                .isEqualTo("Weighted pipeline shows a gap of ¥86.0K to the target for this month");
+        // 中文请求不换算
+        assertThat(OverviewLocalizer.text("overview.crm.libu-ritual-hall.alert.target-gap",
+                "按加权管道测算，本月目标还差 ¥8.6万", Locale.SIMPLIFIED_CHINESE))
+                .isEqualTo("按加权管道测算，本月目标还差 ¥8.6万");
     }
 
     @Test
     @DisplayName("口径句里带空格的数字不被误当成已排版数值")
     void shouldNotTouchSpacedNumbersInProse() {
-        assertThat(OverviewLocalizer.text("超过 24 小时未支付，回调可能丢失", Locale.US))
-                .isEqualTo("超过 24 小时未支付，回调可能丢失");
-        assertThat(OverviewLocalizer.text("3 笔支付单超过 24 小时未支付，回调可能丢失", Locale.US))
+        assertThat(OverviewLocalizer.text("overview.pay.duzhi-hall.alert.pending-timeout",
+                "3 笔支付单超过 24 小时未支付，回调可能丢失", Locale.US))
                 .isEqualTo("3 payment orders unpaid for over 24 hours; callbacks may be lost");
-    }
-
-    @Test
-    @DisplayName("动态模板抽出的已排版数值参数按英文口径重排")
-    void shouldLocalizeFormattedNumberInDynamicText() {
-        assertThat(OverviewLocalizer.text("按加权管道测算，本月目标还差 ¥8.6万", Locale.US))
-                .isEqualTo("Weighted pipeline shows a gap of ¥86.0K to the target for this month");
+        assertThat(OverviewLocalizer.text("overview.pay.duzhi-hall.alert.pending-timeout",
+                "超过 24 小时未支付，回调可能丢失", Locale.US))
+                .isEqualTo("超过 24 小时未支付，回调可能丢失");
     }
 
     @Test

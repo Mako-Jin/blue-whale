@@ -22,6 +22,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -199,7 +200,7 @@ class FormOverviewProviderTest {
         assertEquals(1, snapshot.alerts().size());
         assertEquals(OverviewAlertLevel.WARNING, snapshot.alerts().get(0).level());
         assertTrue(snapshot.alerts().get(0).text().contains("3"), snapshot.alerts().get(0).text());
-        assertEquals("其中超 24h 未动 3", hintOf(snapshot, "pending"));
+        assertEquals("超 24h 未动 3", hintOf(snapshot, "pending"));
     }
 
     /**
@@ -222,13 +223,14 @@ class FormOverviewProviderTest {
      * 待审批为 0：副标给"已全部办结"，而不是一个空括号
      */
     @Test
-    @DisplayName("待审批为 0：副标「已全部办结」")
+    @DisplayName("待审批为 0：副标留空，说明走备注「已全部办结」")
     void shouldSayAllDoneWhenNothingPending() {
         stubBaseline(new DefinitionCount(2L, 2L), 1L, 0L, 0L, 0L, List.of(), List.of());
 
         OverviewSnapshot snapshot = provider.build(contextWith(Set.of("sys:form:list")));
 
-        assertEquals("已全部办结", hintOf(snapshot, "pending"));
+        assertNull(hintOf(snapshot, "pending"));
+        assertTrue(snapshot.notes().contains("已全部办结"));
     }
 
     /**

@@ -105,14 +105,32 @@ public class MusicOverviewProvider implements OverviewProvider {
      * @param stats   统计快照
      */
     private static void appendKpis(Overviews.Builder builder, MusicOverviewStats stats) {
+        long songs = stats.songDraft() + stats.songPublished() + stats.songOffline();
         builder.kpi(Overviews.count("published", "已上架歌曲", stats.songPublished(), OverviewTone.FLAT,
-                        publishedHint(stats)))
+                        songs <= 0 ? null : "草稿 " + stats.songDraft() + " · 已下架 "
+                                + stats.songOffline()))
                 .kpi(Overviews.count("comment-pending", "待审评论", stats.commentPending(),
-                        warnIfPositive(stats.commentPending()), commentHint(stats)))
+                        warnIfPositive(stats.commentPending()),
+                        stats.commentPending() > 0 ? "先审后发，压着没放行" : null))
                 .kpi(Overviews.count("appeal-pending", "待复核申诉", stats.appealPending(),
-                        warnIfPositive(stats.appealPending()), appealHint(stats)))
+                        warnIfPositive(stats.appealPending()),
+                        stats.appealPending() > 0 ? "对下架不服，等着复核" : null))
                 .kpi(Overviews.count("copyright-declared", "版权待复核", stats.copyrightDeclared(),
-                        warnIfPositive(stats.copyrightDeclared()), copyrightHint(stats)));
+                        warnIfPositive(stats.copyrightDeclared()),
+                        stats.copyrightDeclared() > 0 ? "协议已签，等运营过目" : null));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (songs <= 0) {
+            builder.note("empty-published", "还没有上过曲");
+        }
+        if (stats.commentPending() <= 0) {
+            builder.note("empty-comment", "评论没有积压");
+        }
+        if (stats.appealPending() <= 0) {
+            builder.note("empty-appeal", "申诉没有积压");
+        }
+        if (stats.copyrightDeclared() <= 0) {
+            builder.note("empty-copyright", "版权复核没有积压");
+        }
     }
 
     /**
@@ -123,50 +141,6 @@ public class MusicOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone warnIfPositive(long count) {
         return count > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 上架牌的提示语：架上成色——草稿还压着几支。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String publishedHint(MusicOverviewStats stats) {
-        long total = stats.songDraft() + stats.songPublished() + stats.songOffline();
-        if (total <= 0) {
-            return "还没有上过曲";
-        }
-        return "草稿 " + stats.songDraft() + " · 已下架 " + stats.songOffline();
-    }
-
-    /**
-     * 待审评论牌的提示语：先审后发，积压就是听众等不到自己的留言。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String commentHint(MusicOverviewStats stats) {
-        return stats.commentPending() > 0 ? "先审后发，压着没放行" : "评论没有积压";
-    }
-
-    /**
-     * 待复核申诉牌的提示语：上传者对下架不服，等着给说法。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String appealHint(MusicOverviewStats stats) {
-        return stats.appealPending() > 0 ? "对下架不服，等着复核" : "申诉没有积压";
-    }
-
-    /**
-     * 牌照待复核牌的提示语：签了协议没过目，上架被卡在这一节。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String copyrightHint(MusicOverviewStats stats) {
-        return stats.copyrightDeclared() > 0 ? "协议已签，等运营过目" : "版权复核没有积压";
     }
 
     /**

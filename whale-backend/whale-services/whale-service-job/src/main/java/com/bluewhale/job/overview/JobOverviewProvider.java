@@ -140,7 +140,8 @@ public class JobOverviewProvider implements OverviewProvider {
                 .kpi(Overviews.count("jobs", "任务总数", jobs.jobs(), OverviewTone.FLAT,
                         runningHint(jobs)))
                 .kpi(Overviews.count("runs", "今日执行", todayRuns.total(), OverviewTone.FLAT,
-                        successHint(todayRuns)))
+                        todayRuns.total() <= 0L ? null : "成功 " + todayRuns.success() + " · "
+                                + Math.round(todayRuns.success() * 100D / todayRuns.total()) + "%"))
                 .kpi(Overviews.count("failures", "今日失败", todayRuns.failure(),
                         todayRuns.failure() > 0 ? OverviewTone.WARN : OverviewTone.FLAT,
                         "涉及 " + failedJobs + " 个任务"))
@@ -155,6 +156,10 @@ public class JobOverviewProvider implements OverviewProvider {
                         Overviews.series("失败", failValues(failTop))))
                 .note("scope", "口径：只数已结束的执行（成功 + 失败，不含执行中），静默任务按 24 小时窗口、"
                         + "只算运行中的任务，均限本租户");
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (todayRuns.total() <= 0L) {
+            builder.note("empty-runs", "今日尚未执行");
+        }
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为任务全都停了。 */
             builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
@@ -195,20 +200,6 @@ public class JobOverviewProvider implements OverviewProvider {
     private String runningHint(JobCount jobs) {
         long stopped = Math.max(0L, jobs.jobs() - jobs.running());
         return "运行中 " + jobs.running() + " · 已停 " + stopped;
-    }
-
-    /**
-     * 今日执行 KPI 的副标：成功率只在有已结束执行时才有意义
-     *
-     * @param stat 今日执行统计
-     * @return 副标文案
-     */
-    private String successHint(RunStat stat) {
-        if (stat.total() <= 0L) {
-            return "今日尚未执行";
-        }
-        long percent = Math.round(stat.success() * 100D / stat.total());
-        return "成功 " + stat.success() + " · " + percent + "%";
     }
 
     /**

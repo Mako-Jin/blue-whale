@@ -107,17 +107,20 @@ class CtOverviewProviderTest {
         when(statsService.snapshot()).thenReturn(stats(100L, 40L, 0L, 0L, 0L, 3L, 3L, 30L, 5L, 0L, 0L));
         assertThat(kpiMap(provider.build(null)).get("expiring").tone()).isEqualTo(OverviewTone.FLAT);
         assertThat(kpiMap(provider.build(null)).get("expired-active").tone()).isEqualTo(OverviewTone.GOOD);
-        assertThat(kpiMap(provider.build(null)).get("expired-active").hint()).isEqualTo("没有悬着的过期合同");
+        assertThat(kpiMap(provider.build(null)).get("expired-active").hint()).isNull();
+        assertThat(provider.build(null).notes()).contains("没有悬着的过期合同");
     }
 
     @Test
     @DisplayName("在途为 0：提示起草未提交；没有起草就说没有在途合同")
     void shouldHintIdleInFlight() {
         when(statsService.snapshot()).thenReturn(stats(100L, 40L, 0L, 0L, 0L, 3L, 3L, 30L, 5L, 0L, 0L));
-        assertThat(kpiMap(provider.build(null)).get("in-flight").hint()).isEqualTo("有 3 份起草未提交");
+        assertThat(kpiMap(provider.build(null)).get("in-flight").hint()).isNull();
+        assertThat(provider.build(null).notes()).contains("有 3 份起草未提交");
 
         when(statsService.snapshot()).thenReturn(stats(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L));
-        assertThat(kpiMap(provider.build(null)).get("in-flight").hint()).isEqualTo("没有在途合同");
+        assertThat(kpiMap(provider.build(null)).get("in-flight").hint()).isNull();
+        assertThat(provider.build(null).notes()).contains("没有在途合同");
     }
 
     @Test
@@ -180,7 +183,8 @@ class CtOverviewProviderTest {
 
         OverviewSnapshot snapshot = provider.build(null);
 
-        assertThat(kpiMap(snapshot).get("effective").hint()).isEqualTo("还没有登记合同");
+        assertThat(kpiMap(snapshot).get("effective").hint()).isNull();
+        assertThat(snapshot.notes()).contains("还没有登记合同");
         assertThat(snapshot.alerts())
                 .filteredOn(alert -> alert.level() == OverviewAlertLevel.WARNING
                         || alert.level() == OverviewAlertLevel.CRITICAL)

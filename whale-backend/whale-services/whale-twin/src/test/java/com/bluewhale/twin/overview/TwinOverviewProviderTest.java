@@ -143,12 +143,12 @@ class TwinOverviewProviderTest {
     }
 
     @Test
-    @DisplayName("场景提示：一个都没发布时说\"全是草稿\"，不让人以为星盘上有东西")
+    @DisplayName("场景副标：发布数与草稿数拆开写（一座没发布另有 WARNING 告警条）")
     void shouldHintDraftOnlyScenes() {
         when(statsService.snapshot(9001L)).thenReturn(stats(3L, 0L, 3L, 4L, 4L, 0L, 0L, 0L, 0L, 0L));
 
         assertThat(kpis(provider.build(context(9001L))).get("scenes").hint())
-                .isEqualTo("全是草稿");
+                .isEqualTo("已发布 0 · 草稿 3");
     }
 
     @Test
@@ -157,7 +157,7 @@ class TwinOverviewProviderTest {
         when(statsService.snapshot(9001L)).thenReturn(stats(2L, 2L, 0L, 9L, 6L, 0L, 0L, 0L, 1L, 0L));
 
         assertThat(kpis(provider.build(context(9001L))).get("markers").hint())
-                .isEqualTo("另停用 3");
+                .isEqualTo("停用 3 个");
     }
 
     @Test
@@ -177,7 +177,7 @@ class TwinOverviewProviderTest {
     }
 
     @Test
-    @DisplayName("告警提示：严重优先于待确认，待确认优先于\"均已确认\"")
+    @DisplayName("告警副标：严重数与待确认数一并给，全都确认过就留空（交给 INFO 告警条）")
     void shouldPreferMoreSevereAlertHint() {
         when(statsService.snapshot(9001L)).thenReturn(
                 stats(2L, 2L, 0L, 6L, 6L, 4L, 2L, 3L, 3L, 0L),
@@ -185,11 +185,11 @@ class TwinOverviewProviderTest {
                 stats(2L, 2L, 0L, 6L, 6L, 4L, 0L, 0L, 3L, 0L));
 
         assertThat(kpis(provider.build(context(9001L))).get("alerts").hint())
-                .isEqualTo("严重 2");
+                .isEqualTo("严重 2 · 待确认 3");
         assertThat(kpis(provider.build(context(9001L))).get("alerts").hint())
-                .isEqualTo("待确认 3");
+                .isEqualTo("严重 0 · 待确认 3");
         assertThat(kpis(provider.build(context(9001L))).get("alerts").hint())
-                .isEqualTo("均已确认");
+                .isNull();
     }
 
     @Test

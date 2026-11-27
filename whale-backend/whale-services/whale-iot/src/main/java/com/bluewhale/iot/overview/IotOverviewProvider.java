@@ -112,11 +112,16 @@ public class IotOverviewProvider implements OverviewProvider {
         builder.kpi(Overviews.count("devices", "设备总数", stats.deviceTotal(), OverviewTone.FLAT,
                         "启用 " + stats.deviceActive() + " 台"))
                 .kpi(Overviews.percent("online-rate", "在线率", stats.onlineRate(),
-                        onlineTone(stats), onlineHint(stats)))
+                        onlineTone(stats), stats.deviceActive() <= 0 ? null
+                                : stats.deviceOnline() + " / " + stats.deviceActive() + " 在线"))
                 .kpi(Overviews.count("telemetry-24h", "近 24h 上报", stats.telemetry24h(),
                         stats.telemetry24h() > 0 ? OverviewTone.GOOD : OverviewTone.FLAT, "全设备合计"))
                 .kpi(Overviews.count("pending-cmd", "待回指令", stats.pendingCommands(),
                         stats.pendingCommands() > 0 ? OverviewTone.WARN : OverviewTone.GOOD, "已发未回执"));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (stats.deviceActive() <= 0) {
+            builder.note("empty-online", "尚无启用设备");
+        }
     }
 
     /**
@@ -202,19 +207,6 @@ public class IotOverviewProvider implements OverviewProvider {
             return OverviewTone.GOOD;
         }
         return rate >= ONLINE_WARN ? OverviewTone.WARN : OverviewTone.BAD;
-    }
-
-    /**
-     * 在线率牌的提示语：写出分子分母，避免"90%"到底是 9/10 还是 900/1000 说不清。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String onlineHint(IotStats stats) {
-        if (stats.deviceActive() <= 0) {
-            return "尚无启用设备";
-        }
-        return stats.deviceOnline() + " / " + stats.deviceActive() + " 在线";
     }
 
     /**

@@ -102,39 +102,34 @@ public class CtOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, CtOverviewStats stats) {
         builder.kpi(Overviews.count("effective", "生效中合同", stats.effective(), OverviewTone.FLAT,
-                        effectiveHint(stats)))
+                        stats.total() <= 0 ? null
+                                : "已归档 " + stats.archived() + " · 已终止 " + stats.terminated()))
                 .kpi(Overviews.count("in-flight", "在途合同", stats.inFlight(), OverviewTone.FLAT,
-                        inFlightHint(stats)))
+                        stats.inFlight() <= 0 ? null
+                                : "审批中 " + stats.approving() + " · 签署中 " + stats.signing()))
                 .kpi(Overviews.count("expiring", "本月到期", stats.expiringSoon(),
-                        expiringTone(stats), expiringHint(stats)))
+                        expiringTone(stats),
+                        stats.expiringSoon() <= 0 ? null : "30 天续签窗口，提前谈"))
                 .kpi(Overviews.count("expired-active", "已过期仍生效", stats.expiredActive(),
-                        expiredTone(stats), expiredHint(stats)));
-    }
-
-    /**
-     * 生效牌的提示语：归档与终止是沉淀在库里的历史账，值得说一句。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String effectiveHint(CtOverviewStats stats) {
+                        expiredTone(stats),
+                        stats.expiredActive() <= 0 ? null : "要么续签要么终止，不能悬着"));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
         if (stats.total() <= 0) {
-            return "还没有登记合同";
+            builder.note("empty-effective", "还没有登记合同");
         }
-        return "已归档 " + stats.archived() + " · 已终止 " + stats.terminated();
-    }
-
-    /**
-     * 在途牌的提示语：拆出审批与签署两段——卡在哪一段，要催的人不同。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String inFlightHint(CtOverviewStats stats) {
         if (stats.inFlight() <= 0) {
-            return stats.draft() > 0 ? "有 " + stats.draft() + " 份起草未提交" : "没有在途合同";
+            if (stats.draft() > 0) {
+                builder.note("draft", "有 " + stats.draft() + " 份起草未提交");
+            } else {
+                builder.note("empty-in-flight", "没有在途合同");
+            }
         }
-        return "审批中 " + stats.approving() + " · 签署中 " + stats.signing();
+        if (stats.expiringSoon() <= 0) {
+            builder.note("empty-expiring", "30 天内没有到期合同");
+        }
+        if (stats.expiredActive() <= 0) {
+            builder.note("empty-expired", "没有悬着的过期合同");
+        }
     }
 
     /**
@@ -148,19 +143,6 @@ public class CtOverviewProvider implements OverviewProvider {
     }
 
     /**
-     * 到期牌的提示语：驳回撤回是"这版没成得重来"的账，放在一起交代。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String expiringHint(CtOverviewStats stats) {
-        if (stats.expiringSoon() <= 0) {
-            return "30 天内没有到期合同";
-        }
-        return "30 天续签窗口，提前谈";
-    }
-
-    /**
      * 过期牌的语气：到期了还挂着生效就是红——要么续签要么终止，不能悬着。
      *
      * @param stats 统计快照
@@ -168,19 +150,6 @@ public class CtOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone expiredTone(CtOverviewStats stats) {
         return stats.expiredActive() > 0 ? OverviewTone.BAD : OverviewTone.GOOD;
-    }
-
-    /**
-     * 过期牌的提示语：没过期就明说，别让读者猜"0 是好是坏"。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String expiredHint(CtOverviewStats stats) {
-        if (stats.expiredActive() <= 0) {
-            return "没有悬着的过期合同";
-        }
-        return "要么续签要么终止，不能悬着";
     }
 
     /**

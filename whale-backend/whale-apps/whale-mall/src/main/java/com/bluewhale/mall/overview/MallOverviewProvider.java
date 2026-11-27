@@ -105,16 +105,33 @@ public class MallOverviewProvider implements OverviewProvider {
      * @param stats   统计快照
      */
     private static void appendKpis(Overviews.Builder builder, MallOverviewStats stats) {
+        long aftersale = stats.aftersaleCreated() + stats.aftersaleWaitReturn();
         builder.kpi(Overviews.count("on-sale", "在售商品", stats.spuOnSale(), OverviewTone.FLAT,
-                        spuHint(stats)))
+                        stats.spuTotal() <= 0 ? null
+                                : "未上架 " + (stats.spuTotal() - stats.spuOnSale()) + " 件"))
                 .kpi(Overviews.count("paid", "待发货订单", stats.orderPaid(),
-                        warnIfPositive(stats.orderPaid()), paidHint(stats)))
-                .kpi(Overviews.count("aftersale", "待处理售后",
-                        stats.aftersaleCreated() + stats.aftersaleWaitReturn(),
-                        warnIfPositive(stats.aftersaleCreated() + stats.aftersaleWaitReturn()),
-                        aftersaleHint(stats)))
+                        warnIfPositive(stats.orderPaid()),
+                        stats.orderPaid() > 0 ? "已收款未发货，要人去发" : null))
+                .kpi(Overviews.count("aftersale", "待处理售后", aftersale,
+                        warnIfPositive(aftersale), aftersale <= 0 ? null
+                                : "待审核 " + stats.aftersaleCreated() + " · 待退货 "
+                                + stats.aftersaleWaitReturn()))
                 .kpi(Overviews.count("stock-zero", "零库存 SKU", stats.stockZero(),
-                        warnIfPositive(stats.stockZero()), stockHint(stats)));
+                        warnIfPositive(stats.stockZero()),
+                        stats.stockZero() > 0 ? "有规格缺货，下单会失败" : null));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (stats.spuTotal() <= 0) {
+            builder.note("empty-on-sale", "还没有上过货");
+        }
+        if (stats.orderPaid() <= 0) {
+            builder.note("empty-paid", "没有压单");
+        }
+        if (aftersale <= 0) {
+            builder.note("empty-aftersale", "售后没有积压");
+        }
+        if (stats.stockZero() <= 0) {
+            builder.note("empty-stock", "库存充足");
+        }
     }
 
     /**
@@ -125,54 +142,6 @@ public class MallOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone warnIfPositive(long count) {
         return count > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 商品牌的提示语：架上成色——总共几样、几样还没上架。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String spuHint(MallOverviewStats stats) {
-        long offShelf = stats.spuTotal() - stats.spuOnSale();
-        if (stats.spuTotal() <= 0) {
-            return "还没有上过货";
-        }
-        return "未上架 " + offShelf + " 件";
-    }
-
-    /**
-     * 待发货牌的提示语：钱收了货没动，压几单要说清。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String paidHint(MallOverviewStats stats) {
-        return stats.orderPaid() > 0 ? "已收款未发货，要人去发" : "没有压单";
-    }
-
-    /**
-     * 售后牌的提示语：两段未结账分开说——待审核要人裁，待退货等买家寄。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String aftersaleHint(MallOverviewStats stats) {
-        long pending = stats.aftersaleCreated() + stats.aftersaleWaitReturn();
-        if (pending <= 0) {
-            return "售后没有积压";
-        }
-        return "待审核 " + stats.aftersaleCreated() + " · 待退货 " + stats.aftersaleWaitReturn();
-    }
-
-    /**
-     * 零库存牌的提示语：按 SKU 数，一个尺码断了也算。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String stockHint(MallOverviewStats stats) {
-        return stats.stockZero() > 0 ? "有规格缺货，下单会失败" : "库存充足";
     }
 
     /**

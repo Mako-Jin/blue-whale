@@ -119,13 +119,31 @@ public class ForumOverviewProvider implements OverviewProvider {
      */
     private static void appendKpis(Overviews.Builder builder, ForumOverviewStats stats) {
         builder.kpi(Overviews.count("published", "在议帖子", stats.threadPublished(), OverviewTone.FLAT,
-                        publishedHint(stats)))
+                        stats.threadTotal() <= 0 ? null
+                                : "悬榜 " + stats.threadPinned() + " · 题金榜 " + stats.threadEssence()
+                                + " · 已解决 " + stats.threadSolved()))
                 .kpi(Overviews.count("pending", "待审帖子", stats.threadPending(),
-                        warnIfPositive(stats.threadPending()), pendingHint(stats)))
+                        warnIfPositive(stats.threadPending()),
+                        stats.threadPending() <= 0 ? null : "作者交了稿，等着放行"))
                 .kpi(Overviews.count("reports", "待受理举报", stats.reportPending(),
-                        warnIfPositive(stats.reportPending()), reportHint(stats)))
+                        warnIfPositive(stats.reportPending()),
+                        stats.reportPending() <= 0 ? null : "含处理中，SLA 24h，超时升级"))
                 .kpi(Overviews.count("appeals", "待理申诉", stats.appealPending(),
-                        warnIfPositive(stats.appealPending()), appealHint(stats)));
+                        warnIfPositive(stats.appealPending()),
+                        stats.appealPending() <= 0 ? null : "作者对驳回或处置不服，等复核"));
+        /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
+        if (stats.threadTotal() <= 0) {
+            builder.note("empty-published", "还没有人开帖");
+        }
+        if (stats.threadPending() <= 0) {
+            builder.note("empty-pending", "没有待审帖子");
+        }
+        if (stats.reportPending() <= 0) {
+            builder.note("empty-reports", "没有待受理举报");
+        }
+        if (stats.appealPending() <= 0) {
+            builder.note("empty-appeals", "没有待理申诉");
+        }
     }
 
     /**
@@ -136,53 +154,6 @@ public class ForumOverviewProvider implements OverviewProvider {
      */
     private static OverviewTone warnIfPositive(long count) {
         return count > 0 ? OverviewTone.WARN : OverviewTone.GOOD;
-    }
-
-    /**
-     * 在议帖的提示语：议事成色——悬榜几篇、题金榜几篇。
-     *
-     * <p>不写"累计回复"：那要走一次聚合 SQL 或 {@code InterceptorIgnore} 手工拼
-     * {@code tenant_id}，为一句提示语开一条跨租户风险的路不值。</p>
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String publishedHint(ForumOverviewStats stats) {
-        if (stats.threadTotal() <= 0) {
-            return "还没有人开帖";
-        }
-        return "悬榜 " + stats.threadPinned() + " · 题金榜 " + stats.threadEssence()
-                + " · 已解决 " + stats.threadSolved();
-    }
-
-    /**
-     * 待审帖的提示语：作者交了稿，等着版主过目。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String pendingHint(ForumOverviewStats stats) {
-        return stats.threadPending() > 0 ? "作者交了稿，等着放行" : "没有待审帖子";
-    }
-
-    /**
-     * 待受理举报的提示语：SLA 是承诺，超时由定时任务升级。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String reportHint(ForumOverviewStats stats) {
-        return stats.reportPending() > 0 ? "含处理中，SLA 24h，超时升级" : "没有待受理举报";
-    }
-
-    /**
-     * 待理申诉的提示语：被驳回或被处置的作者在等复核。
-     *
-     * @param stats 统计快照
-     * @return 提示语
-     */
-    private static String appealHint(ForumOverviewStats stats) {
-        return stats.appealPending() > 0 ? "作者对驳回或处置不服，等复核" : "没有待理申诉";
     }
 
     /**

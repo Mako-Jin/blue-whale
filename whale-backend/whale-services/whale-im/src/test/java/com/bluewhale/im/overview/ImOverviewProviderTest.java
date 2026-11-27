@@ -166,7 +166,8 @@ class ImOverviewProviderTest {
 
         Map<String, OverviewKpi> kpis = kpiMap(provider.build(OverviewContext.of(7L, 9001L, Set.of())));
 
-        assertThat(kpis.get("conversations").hint()).isEqualTo("还没有会话");
+        assertThat(kpis.get("conversations").hint()).isNull();
+        assertThat(provider.build(OverviewContext.of(null, 9001L, Set.of())).notes()).contains("还没有会话");
     }
 
     @Test
