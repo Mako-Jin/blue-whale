@@ -265,13 +265,23 @@
   恢复两支都可求的三元（应报未解析）/ 回归后的全量门禁。
 
 **P3（未做）**：删除中文键兼容分支与 `overview-dynamic-templates.txt`，本地化只认语义键。
-前置已满足（覆盖率 100%、白名单空），但删键前必须先处理两件事：
-1. **`check_overview_messages.py` 的判据要换**：它现在的口径是「中文原文必须有词条」，
+前置的覆盖率已满足（100%、白名单空），但删键前有两件必须先做：
+
+1. **subtitle 是唯一剩下的硬障碍（47/48 条没有语义键）**。副标题普遍是
+   `subtitle() + " · " + 日期` 的拼接（如 `合同印章` → `合同印章 · 契约台账`、
+   `{0} · 近 {1} 个统计日`），一条 `overview.<svc>.<node>.subtitle` 只能承载静态底，
+   承载不了拼接结果，于是它们全部走「中文原文键 + 动态模板」的回退路径。
+   删掉这些中文键，参数（静态底）就翻不出去，英文里会嵌中文。
+   可行方向：语义键只存**静态底**，`localize` 对 subtitle 做「底译文 + 保留原文后缀」的
+   前缀替换，残余部分继续按动态模板渲染。要改 `OverviewLocalizer`，属 P3 本体。
+2. **`check_overview_messages.py` 的判据要换**：它现在的口径是「中文原文必须有词条」，
    删键后失去对象；其覆盖面（label / note / dynamic / 注册表同步）需先被
    `check_overview_keys.py` 完整接管，否则会留盲区。
-2. **旁路文案要先盘一遍**：`OverviewLocalizer.text(value, locale)` 的回退路径还服务着
-   语义键以外的调用点（SDK 内部降级文案、聚合器、以及 3 条文案来自方法返回值、
-   静态扫描拿不到的手工键）。逐处确认走语义键后才可删。
+
+已盘清、无需再查的部分：`OverviewLocalizer.text(value, locale)` 的**单参重载没有外部调用点**
+（全仓只有 `OverviewController` 用带语义键的版本），回退路径只被 `localize` 内部各字段使用；
+全部 note/alert 都已有业务 key，不存在位置键回退；3 条静态扫描拿不到的手工键
+（message 的 `chart.channel-fail.category.0`、`kpi.rate.hint`、`subtitle`）三包齐备。
 
 ### I18N-02 通知/异步内容补 `user.locale`
 
