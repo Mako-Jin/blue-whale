@@ -183,16 +183,16 @@ public class PayOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("channel-mix", "今日渠道构成", "bar", OverviewFormat.MONEY,
                         channelLabels(channels),
                         Overviews.series("金额", channelValues(channels))))
-                .note("口径：收款按支付时间（PAID/REFUNDED 的实际到账额）、退款按成功退款流水、"
+                .note("scope", "口径：收款按支付时间（PAID/REFUNDED 的实际到账额）、退款按成功退款流水、"
                         + "待支付含超时未支付、对账差异含挂起未处置，均限本租户");
         String otherCurrencies = otherCurrencies(paid, refunds, currency);
         if (otherCurrencies != null) {
-            builder.note("多币种：牌面只统计 " + currency + "，另有 " + otherCurrencies
+            builder.note("multi-currency", "多币种：牌面只统计 " + currency + "，另有 " + otherCurrencies
                     + " 未计入（本屏不换算汇率，明细见支付单管理）");
         }
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为今天真的没生意。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("pay-orders", "支付单管理", ORDER_PAGE_PATH, PERMISSION));
@@ -484,21 +484,21 @@ public class PayOverviewProvider implements OverviewProvider {
                               long openDiff, long amountDiff) {
         if (failed >= FAILED_ALERT_COUNT) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "今日支付失败 " + failed + " 笔，请查渠道与失败流水", Math.toIntExact(failed));
+                    "pay-failed-today", "今日支付失败 " + failed + " 笔，请查渠道与失败流水", Math.toIntExact(failed));
         }
         if (pending.stale() >= STALE_PENDING_ALERT) {
             builder.alert(OverviewAlertLevel.WARNING,
-                    pending.stale() + " 笔支付单超过 24 小时未支付，回调可能丢失",
+                    "pending-timeout", pending.stale() + " 笔支付单超过 24 小时未支付，回调可能丢失",
                     Math.toIntExact(pending.stale()));
         }
         if (amountDiff > 0) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "存在 " + amountDiff + " 笔对账金额不一致，禁止自动补偿，请人工核实",
+                    "reconcile-amount-mismatch", "存在 " + amountDiff + " 笔对账金额不一致，禁止自动补偿，请人工核实",
                     Math.toIntExact(amountDiff));
         }
         if (openDiff > 0) {
             builder.alert(OverviewAlertLevel.WARNING,
-                    "存在 " + openDiff + " 笔对账差异待处理", Math.toIntExact(openDiff));
+                    "reconcile-open", "存在 " + openDiff + " 笔对账差异待处理", Math.toIntExact(openDiff));
         }
     }
 
@@ -516,12 +516,12 @@ public class PayOverviewProvider implements OverviewProvider {
         long stale = archiveMonitor.staleDays();
         if (stale >= ARCHIVE_STALE_ALERT_DAYS) {
             builder.alert(OverviewAlertLevel.WARNING,
-                    "归档作业 " + stale + " 天未成功，支付流水未归档", Math.toIntExact(stale));
+                    "archive-stale", "归档作业 " + stale + " 天未成功，支付流水未归档", Math.toIntExact(stale));
         }
         long backlog = archiveMonitor.hotBacklogTotal();
         if (backlog >= ARCHIVE_BACKLOG_ALERT) {
             builder.alert(OverviewAlertLevel.WARNING,
-                    "热表有 " + backlog + " 行已过保留期未归档，归档任务可能没跑完",
+                    "archive-backlog", "热表有 " + backlog + " 行已过保留期未归档，归档任务可能没跑完",
                     (int) Math.min(Integer.MAX_VALUE, backlog));
         }
     }

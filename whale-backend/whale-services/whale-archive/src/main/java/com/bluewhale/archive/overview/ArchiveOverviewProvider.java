@@ -91,7 +91,7 @@ public class ArchiveOverviewProvider implements OverviewProvider {
         ArchiveOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 台账 · 同步 · 销毁")
-                .note("口径：待整理取 item_status=0（同步只落账、上册要人确认）；"
+                .note("scope", "口径：待整理取 item_status=0（同步只落账、上册要人确认）；"
                         + "同步失败取 sync_status=2，这类源事件根本没有条目、台账里看不见；"
                         + "密级分布不进概览（秘密的阅读要单独的权限码）");
         appendKpis(builder, stats);
@@ -227,17 +227,17 @@ public class ArchiveOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, ArchiveOverviewStats stats) {
         if (stats.itemPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.itemPending()
+            builder.alert(OverviewAlertLevel.WARNING, "pending-shelving", "有 " + stats.itemPending()
                     + " 份条目待整理：材料已进院但还没上册，台账里查不到档号", null);
         }
         if (stats.syncFailed() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.syncFailed()
+            builder.alert(OverviewAlertLevel.WARNING, "sync-failed", "有 " + stats.syncFailed()
                     + " 条同步失败：源事件没有归上账，条目根本不会出现，重试要等下一轮", null);
         }
         if (stats.itemTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "文库还空着：一份档案都还没有", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "文库还空着：一份档案都还没有", null);
         } else if (stats.archivedRecent() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "近七日没有新归档进册", null);
+            builder.alert(OverviewAlertLevel.INFO, "idle", "近七日没有新归档进册", null);
         }
     }
 }

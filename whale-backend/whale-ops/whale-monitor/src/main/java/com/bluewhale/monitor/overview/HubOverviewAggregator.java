@@ -175,7 +175,7 @@ public class HubOverviewAggregator implements DisposableBean {
             /* 空配置也要给一个诚实的快照：KPI 全 0 加一句说明，比"接口 404"好排查得多 */
             return new HubAggregate(Overviews.builder(SERVICE, NODE_KEY, TITLE)
                     .subtitle(SUBTITLE)
-                    .note("未登记下游服务（whale.overview.aggregate.targets 为空）")
+                    .note("no-targets", "未登记下游服务（whale.overview.aggregate.targets 为空）")
                     .build(), List.of());
         }
         List<CompletableFuture<HubProbe>> futures = new ArrayList<>(targets.size());
@@ -287,13 +287,13 @@ public class HubOverviewAggregator implements DisposableBean {
                         Overviews.series("殿", live, stale, down + denied)))
                 .link(Overviews.link(LINK_KEY, "八方宫署", LIST_PATH, null));
         if (down > 0) {
-            builder.alert(OverviewAlertLevel.CRITICAL, "未通：" + names(probes, HubHallState.DEGRADED), (int) down);
+            builder.alert(OverviewAlertLevel.CRITICAL, "unreachable", "未通：" + names(probes, HubHallState.DEGRADED), (int) down);
         }
         if (denied > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "无凭据：" + names(probes, HubHallState.DENIED), (int) denied);
+            builder.alert(OverviewAlertLevel.WARNING, "no-credential", "无凭据：" + names(probes, HubHallState.DENIED), (int) denied);
         }
         if (stale > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "沿用上次快照 " + stale + " 座", (int) stale);
+            builder.alert(OverviewAlertLevel.WARNING, "stale-snapshot", "沿用上次快照 " + stale + " 座", (int) stale);
         }
         String notes = notesOf(probes);
         if (!notes.isEmpty()) {

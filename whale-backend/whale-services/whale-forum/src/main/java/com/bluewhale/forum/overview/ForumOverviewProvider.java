@@ -98,7 +98,7 @@ public class ForumOverviewProvider implements OverviewProvider {
         ForumOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 议事与秩序")
-                .note("口径：待办只数未出结论的一段（待审帖 / 待受理与处理中举报 / 待理申诉）；"
+                .note("scope", "口径：待办只数未出结论的一段（待审帖 / 待受理与处理中举报 / 待理申诉）；"
                         + "封禁是处置结果，只报存量");
         appendKpis(builder, stats);
         appendStatusChart(builder, stats);
@@ -231,23 +231,23 @@ public class ForumOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, ForumOverviewStats stats) {
         if (stats.threadPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.threadPending()
+            builder.alert(OverviewAlertLevel.WARNING, "posts-pending", "有 " + stats.threadPending()
                     + " 条帖子待审，作者等着放行", null);
         }
         if (stats.reportPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.reportPending()
+            builder.alert(OverviewAlertLevel.WARNING, "reports-pending", "有 " + stats.reportPending()
                     + " 张举报待受理，SLA 24 小时，超时会被升级", null);
         }
         if (stats.appealPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.appealPending()
+            builder.alert(OverviewAlertLevel.WARNING, "appeals-pending", "有 " + stats.appealPending()
                     + " 条申诉待理，作者对驳回或处置不服，等复核", null);
         }
         if (stats.banActive() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "当前有 " + stats.banActive()
+            builder.alert(OverviewAlertLevel.INFO, "banned", "当前有 " + stats.banActive()
                     + " 名用户处于禁言或封号，解除走处置流程", null);
         }
         if (stats.threadTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "清议堂还空着：一条帖子都没有", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "清议堂还空着：一条帖子都没有", null);
         }
     }
 }

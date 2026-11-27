@@ -90,14 +90,14 @@ public class ErpOverviewProvider implements OverviewProvider {
                                 amount(cockpit.getRevenueAmount()),
                                 amount(cockpit.getCostAmount()),
                                 amount(cockpit.getProfitAmount()))))
-                .note("口径：驾驶舱快照 " + safeSnapshotNo(cockpit));
+                .note("scope", "口径：驾驶舱快照 " + safeSnapshotNo(cockpit));
         /* 入口按权限裁剪：没有采购列表权限的人，连"能点进去"这件事都不该知道。
            截到前端再隐藏等于把入口清单白送，契约 §2.5 明确要求 provider 裁。 */
         if (context != null && context.hasPermission(PURCHASE_PERMISSION)) {
             builder.link(Overviews.link("purchase-orders", "采购订单", PURCHASE_PAGE_PATH, PURCHASE_PERMISSION));
         }
         if (alerts > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + alerts + " 条未关闭预警", alerts);
+            builder.alert(OverviewAlertLevel.WARNING, "alerts-open", "有 " + alerts + " 条未关闭预警", alerts);
         }
         return builder.build();
     }

@@ -151,12 +151,12 @@ public class FormOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("form-top", "近 " + TREND_DAYS + " 日提交最多", "bar",
                         OverviewFormat.COUNT, topLabels(topForms),
                         Overviews.series("提交", topValues(topForms))))
-                .note("口径：只数有效数据（未删除且未作废），待审批为累计量、超时按 24 小时窗口，"
+                .note("scope", "口径：只数有效数据（未删除且未作废），待审批为累计量、超时按 24 小时窗口，"
                         + "差异数为与物理表对账后仍待处理的条数，均限本租户");
         if (tenantId == null) {
             /* 直连本服务时租户上下文由 /form/** 的守卫拦下，但 provider 也可能被
                进程内直接调用（单测、总控）。四种数都会是 0，不写清楚会被当成"表单全停了"。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("forms", "表单定义", FORM_PAGE_PATH, PERMISSION));
@@ -340,12 +340,12 @@ public class FormOverviewProvider implements OverviewProvider {
     private void appendAlerts(Overviews.Builder builder, long diffPending, long stalePending) {
         if (diffPending > 0L) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "有 " + diffPending + " 条数据主表与物理表不一致，列表里看得到、详情可能是空的",
+                    "integrity-mismatch", "有 " + diffPending + " 条数据主表与物理表不一致，列表里看得到、详情可能是空的",
                     (int) Math.min(diffPending, Integer.MAX_VALUE));
         }
         if (stalePending > 0L) {
             builder.alert(OverviewAlertLevel.WARNING,
-                    "有 " + stalePending + " 条数据卡在审批中超过 "
+                    "approval-timeout", "有 " + stalePending + " 条数据卡在审批中超过 "
                             + PENDING_STALE_WINDOW.toHours() + " 小时（审批中只读，业务方既改不了也删不了）",
                     (int) Math.min(stalePending, Integer.MAX_VALUE));
         }

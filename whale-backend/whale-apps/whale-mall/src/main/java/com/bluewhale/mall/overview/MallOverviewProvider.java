@@ -85,7 +85,7 @@ public class MallOverviewProvider implements OverviewProvider {
         MallOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 通商四本账")
-                .note("口径：已支付未发货 = 钱已收款待发货；售后只数未结账"
+                .note("scope", "口径：已支付未发货 = 钱已收款待发货；售后只数未结账"
                         + "（待审核 + 待退货）；零库存按 SKU 数不按商品数");
         appendKpis(builder, stats);
         appendStatusChart(builder, stats);
@@ -221,28 +221,28 @@ public class MallOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, MallOverviewStats stats) {
         if (stats.orderPaid() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.orderPaid()
+            builder.alert(OverviewAlertLevel.WARNING, "paid-unshipped", "有 " + stats.orderPaid()
                     + " 单已收款未发货，钱收了货还没动，需要人去发", null);
         }
         if (stats.orderRefunding() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.orderRefunding()
+            builder.alert(OverviewAlertLevel.WARNING, "refunding", "有 " + stats.orderRefunding()
                     + " 单退款进行中，钱卡在支付侧，盯回调确认到账", null);
         }
         long aftersalePending = stats.aftersaleCreated() + stats.aftersaleWaitReturn();
         if (stats.aftersaleCreated() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.aftersaleCreated()
+            builder.alert(OverviewAlertLevel.WARNING, "aftersale-review", "有 " + stats.aftersaleCreated()
                     + " 单售后待审核，买家等着给说法", null);
         }
         if (stats.aftersaleWaitReturn() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.aftersaleWaitReturn()
+            builder.alert(OverviewAlertLevel.INFO, "aftersale-return", "有 " + stats.aftersaleWaitReturn()
                     + " 单售后待退货，等买家寄回商品后结单", null);
         }
         if (stats.stockZero() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.stockZero()
+            builder.alert(OverviewAlertLevel.WARNING, "out-of-stock", "有 " + stats.stockZero()
                     + " 个 SKU 零库存，在售规格下单会失败，要补货或下架", null);
         }
         if (stats.spuTotal() <= 0 && stats.orderTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "市舶还是空的：没有上过货，也没有成交过一单", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "市舶还是空的：没有上过货，也没有成交过一单", null);
         }
     }
 }

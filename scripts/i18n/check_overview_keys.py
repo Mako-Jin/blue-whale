@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""概览语义键门禁（I18N-01 P4）。
+
+与 `check_overview_messages.py` 的分工：那个门禁管「中文原文必须有词条」，
+本门禁管「文案必须能由结构推出语义键，且该键在三份包里齐备」。
+后者才是去掉中文键之后仍然成立的口径。
+
+判定：
+1. 每个 provider / 聚合器的展示文案，按 `OverviewKeys` 推导语义键；
+2. 已键化的（含 KPI、图表、入口、带业务 key 的说明与告警）三包必须齐备：
+   default / zh_CN 的值逐字等于中文原文，en_US 非空、无中文、与中文不同；
+3. 尚未键化的（note/alert 没有业务 key、同一键多份文案）必须登记在
+   `overview-key-exceptions.txt`，且清单只减不增——新增一条未键化文案即失败，
+   已键化或已消失的条目必须先删掉，防止"迁移进度"被悄悄回退；
+4. 解析不出 service/nodeKey 的源文件判失败，避免新 provider 静默漏扫。
+
+用法：
+    python scripts/i18n/check_overview_keys.py            # 校验
+    python scripts/i18n/check_overview_keys.py --record   # 重录白名单（迁移后用）
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from overview_keys import BUNDLE, build, collect, load_properties  # noqa: E402
+
+EXCEPTIONS = Path(__file__).resolve().parent / "overview-key-exceptions.txt"
+
+CJK = ("\u4e00", "\u9fff")
+
+
+def has_chinese(text):
+    """是否含中文。"""
+    return any(CJK[0] <= ch <= CJK[1] for ch in text)
+
+
+def exception_id(item):
+    """未键化条目的稳定标识：服务 + 域 + 中文原文。"""
+    return f"{item.service} | {item.domain} | {item.text}"
+
+
+def classify(items):
+    """拆成（已键化, 未键化）两组。"""
+    entries, conflicts, no_key = build(items)
+    unkeyed = list(no_key)
+    keyed = {}
+    for item in items:
+        if item.domain == "subtitle":
+            continue
+        key = item.semantic_key()
+        if key is None:
+            continue
+        if key in conflicts:
+            unkeyed.append(item)
+            continue
+        keyed[key] = item
+    return keyed, unkeyed, conflicts
+
+
+def load_exceptions():
+    """读白名单（忽略注释与空行）。"""
+    if not EXCEPTIONS.exists():
+        return set()
+    return {line.strip() for line in EXCEPTIONS.read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")}
+
+
+def main(argv):
+    items, skipped = collect()
+    keyed, unkeyed, conflicts = classify(items)
+    default = load_properties(BUNDLE / "messages.properties")
+    zh = load_properties(BUNDLE / "messages_zh_CN.properties")
+    en = load_properties(BUNDLE / "messages_en_US.properties")
+
+    errors = []
+    for key, item in sorted(keyed.items()):
+        for name, bundle in (("default", default), ("zh_CN", zh)):
+            value = bundle.get(key)
+            if value is None:
+                errors.append(f"[{name}] 缺语义键: {key}（原文 {item.text[:24]}）")
+            elif value != item.text:
+                errors.append(f"[{name}] 与原文不一致: {key} -> {value[:24]} != {item.text[:24]}")
+        value = en.get(key)
+        if value is None:
+            errors.append(f"[en_US] 缺语义键: {key}")
+        elif not value.strip():
+            errors.append(f"[en_US] 空值: {key}")
+        elif has_chinese(value):
+            errors.append(f"[en_US] 仍有中文: {key} -> {value[:24]}")
+        elif value == item.text:
+            errors.append(f"[en_US] 未翻译: {key}")
+
+    current = {exception_id(item) for item in unkeyed}
+    recorded = load_exceptions()
+
+    if "--record" in argv:
+        lines = ["# 概览语义键迁移白名单：尚未键化的文案（只减不增）",
+                 "# 格式：service | domain | 中文原文；键化一条就删一行，由 check_overview_keys.py 守护",
+                 ""]
+        lines.extend(sorted(current))
+        EXCEPTIONS.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        print(f"[RECORD] 白名单已重录 {len(current)} 条")
+        return 0
+
+    if skipped:
+        for path, service, node in skipped:
+            errors.append(f"[scan] 无法解析 service/nodeKey: {path.name}（service={service} node={node}）")
+    for item in sorted(current - recorded):
+        errors.append(f"[new] 未键化文案未登记（新增行为或改了文案）: {item}")
+    for item in sorted(recorded - current):
+        errors.append(f"[stale] 白名单条目已失效（文案已改或已键化，请删除）: {item}")
+
+    total = len(keyed) + len(unkeyed)
+    if errors:
+        print(f"[FAIL] 概览语义键：已键化 {len(keyed)} / 未键化 {len(unkeyed)}（共 {total} 条），"
+              f"问题 {len(errors)} 处：")
+        for line in errors[:40]:
+            print(f"  - {line}")
+        if len(errors) > 40:
+            print(f"  ... 另有 {len(errors) - 40} 处")
+        return 1
+    print(f"[PASS] 概览语义键：已键化 {len(keyed)} 条全部三包齐备，"
+          f"未键化 {len(unkeyed)} 条与白名单一致（共 {total} 条，{len(conflicts)} 个键存在多份文案）")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

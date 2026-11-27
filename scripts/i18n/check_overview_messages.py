@@ -42,18 +42,26 @@ CTOR_LABEL_ARG = {
 
 
 def strip_comments(src):
+    """把注释替换成等长空白（保留换行）。
+
+    不用「直接删除」：删除会让后续的行号与字符偏移和源文件错位，
+    而迁移脚本要按偏移回写源码。保持长度一致，扫描结果就能直接用于原地改代码。
+    """
     out = []
     i = 0
     n = len(src)
     while i < n:
         if src.startswith("/*", i):
             j = src.find("*/", i + 2)
-            i = n if j < 0 else j + 2
+            end = n if j < 0 else j + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in src[i:end]))
+            i = end
             continue
         if src.startswith("//", i):
             j = src.find("\n", i)
-            i = n if j < 0 else j + 1
-            out.append("\n")
+            end = n if j < 0 else j
+            out.append(" " * (end - i))
+            i = end
             continue
         out.append(src[i])
         i += 1

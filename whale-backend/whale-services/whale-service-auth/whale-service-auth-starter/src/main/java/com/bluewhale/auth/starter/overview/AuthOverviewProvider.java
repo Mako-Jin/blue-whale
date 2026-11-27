@@ -136,11 +136,11 @@ public class AuthOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("today-mix", "今日登录结果构成", "bar", OverviewFormat.COUNT,
                         List.of("成功", "失败", "登出"),
                         Overviews.series("次数", successToday, failureToday, logoutToday)))
-                .note("口径：启用账号（未删除且启用）、在用会话（未撤销且未过期）、"
+                .note("scope", "口径：启用账号（未删除且启用）、在用会话（未撤销且未过期）、"
                         + "登录结果按事件时间统计，均限本租户");
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为这个租户真的没人。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("login-history", "登录历史", HISTORY_PAGE_PATH, PERMISSION));
@@ -237,7 +237,7 @@ public class AuthOverviewProvider implements OverviewProvider {
     private void appendAlert(Overviews.Builder builder, long successToday, long failureToday) {
         if (failureToday >= FAILURE_ALERT_COUNT) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "今日登录失败 " + failureToday + " 次，疑似撞库，请查登录历史", (int) failureToday);
+                    "login-failed", "今日登录失败 " + failureToday + " 次，疑似撞库，请查登录历史", (int) failureToday);
             return;
         }
         long attempts = successToday + failureToday;

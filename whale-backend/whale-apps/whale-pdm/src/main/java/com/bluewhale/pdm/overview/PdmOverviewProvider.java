@@ -79,7 +79,7 @@ public class PdmOverviewProvider implements OverviewProvider {
         PdmOverviewStats stats = statsService.snapshot();
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 四本账")
-                .note("口径：在册物料 = pdm_product ENABLED；生效 BOM = RELEASED 版本；"
+                .note("scope", "口径：在册物料 = pdm_product ENABLED；生效 BOM = RELEASED 版本；"
                         + "未关闭变更 = 未进 完成/关闭/驳回/取消 的变更单；借出 = 图纸被检出未还");
         appendKpis(builder, stats);
         appendTypeChart(builder, stats);
@@ -211,26 +211,26 @@ public class PdmOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, PdmOverviewStats stats) {
         if (stats.chgAssessing() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.chgAssessing()
+            builder.alert(OverviewAlertLevel.WARNING, "changes-pending", "有 " + stats.chgAssessing()
                     + " 张变更单卡在评估或审批，需要人去催", alertCount(stats.chgAssessing()));
         }
         if (stats.chgExecuting() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.chgExecuting()
+            builder.alert(OverviewAlertLevel.INFO, "changes-running", "有 " + stats.chgExecuting()
                     + " 张变更单正在执行，完成前以旧版 BOM / 图纸为准", null);
         }
         if (stats.bomDraft() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.bomDraft()
+            builder.alert(OverviewAlertLevel.INFO, "bom-draft", "有 " + stats.bomDraft()
                     + " 份 BOM 草稿还没发布，发布前车间看不到", null);
         }
         if (stats.docCheckedOut() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.docCheckedOut()
+            builder.alert(OverviewAlertLevel.WARNING, "drawings-checked-out", "有 " + stats.docCheckedOut()
                     + " 份图纸被检出未还，相关的变更与修订要排队", alertCount(stats.docCheckedOut()));
         }
         if (stats.partEnabled() > 0 && stats.bomReleased() == 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有物料在册但没有任何生效 BOM，料单无人核对", null);
+            builder.alert(OverviewAlertLevel.WARNING, "materials-without-bom", "有物料在册但没有任何生效 BOM，料单无人核对", null);
         }
         if (stats.partEnabled() <= 0 && stats.partDisabled() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有录入物料主数据，将作暂时无账可理", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "还没有录入物料主数据，将作暂时无账可理", null);
         }
     }
 

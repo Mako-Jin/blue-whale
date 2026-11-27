@@ -80,7 +80,7 @@ public class DocOverviewProvider implements OverviewProvider {
         DocOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 文书四本账")
-                .note("口径：正式页面 = 未入回收站（含目录节点）；回收站按棵数"
+                .note("scope", "口径：正式页面 = 未入回收站（含目录节点）；回收站按棵数"
                         + "（整棵删除子树算一棵）；待审批 = 卡在发布审批的页面");
         appendKpis(builder, stats);
         appendStatusChart(builder, stats);
@@ -205,22 +205,22 @@ public class DocOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, DocOverviewStats stats) {
         if (stats.pagePendingApproval() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.pagePendingApproval()
+            builder.alert(OverviewAlertLevel.WARNING, "publish-pending", "有 " + stats.pagePendingApproval()
                     + " 篇页面卡在发布审批，作者改不了也撤不回，需要人去核", null);
         }
         if (stats.trashRoots() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "回收站里有 " + stats.trashRoots()
+            builder.alert(OverviewAlertLevel.INFO, "recycle-subtree", "回收站里有 " + stats.trashRoots()
                     + " 棵删除子树，恢复或彻底清除前一直占着位置", null);
         }
         if (stats.pageTotal() > 0 && stats.pagePublished() == 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有页面在写但还没有任何一篇发布过，"
+            builder.alert(OverviewAlertLevel.INFO, "nothing-published", "有页面在写但还没有任何一篇发布过，"
                     + "城里搜不到这些内容", null);
         }
         if (stats.spaceActive() <= 0 && stats.spaceArchived() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "所有文书房都已归档，页面还在但不可再编辑", null);
+            builder.alert(OverviewAlertLevel.INFO, "all-archived", "所有文书房都已归档，页面还在但不可再编辑", null);
         }
         if (stats.spaceActive() <= 0 && stats.spaceArchived() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有建文书房，翰林暂时无账可理", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "还没有建文书房，翰林暂时无账可理", null);
         }
     }
 }

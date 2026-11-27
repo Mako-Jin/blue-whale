@@ -153,11 +153,11 @@ public class JobOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("fail-top", "近 " + TREND_DAYS + " 日失败最多", "bar",
                         OverviewFormat.COUNT, failLabels(failTop),
                         Overviews.series("失败", failValues(failTop))))
-                .note("口径：只数已结束的执行（成功 + 失败，不含执行中），静默任务按 24 小时窗口、"
+                .note("scope", "口径：只数已结束的执行（成功 + 失败，不含执行中），静默任务按 24 小时窗口、"
                         + "只算运行中的任务，均限本租户");
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为任务全都停了。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("jobs", "定时任务", JOB_PAGE_PATH, PERMISSION));
@@ -331,18 +331,18 @@ public class JobOverviewProvider implements OverviewProvider {
                               long failedJobs, long silent) {
         if (jobs.running() > 0L && silent >= jobs.running()) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "运行中任务 " + jobs.running() + " 个近 24 小时全部没有执行，调度器可能停摆",
+                    "scheduler-stalled", "运行中任务 " + jobs.running() + " 个近 24 小时全部没有执行，调度器可能停摆",
                     (int) silent);
         }
         if (todayRuns.failure() >= FAILED_ALERT_COUNT) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "今日任务失败 " + todayRuns.failure() + " 次，涉及 " + failedJobs + " 个任务",
+                    "failed-count", "今日任务失败 " + todayRuns.failure() + " 次，涉及 " + failedJobs + " 个任务",
                     (int) todayRuns.failure());
         } else if (todayRuns.total() >= RATE_MIN_SAMPLE
                 && todayRuns.failure() * 1D / todayRuns.total() >= FAILED_RATE_ALERT) {
             long percent = Math.round(todayRuns.failure() * 100D / todayRuns.total());
             builder.alert(OverviewAlertLevel.WARNING,
-                    "今日失败占比 " + percent + "%，涉及 " + failedJobs + " 个任务",
+                    "failed-ratio", "今日失败占比 " + percent + "%，涉及 " + failedJobs + " 个任务",
                     (int) todayRuns.failure());
         }
     }

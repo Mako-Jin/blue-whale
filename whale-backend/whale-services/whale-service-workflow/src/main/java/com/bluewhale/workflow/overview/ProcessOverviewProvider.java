@@ -145,11 +145,11 @@ public class ProcessOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("node-backlog", "待办积压 Top " + BACKLOG_TOP_N, "bar",
                         OverviewFormat.COUNT, backlogLabels(backlog),
                         Overviews.series("待办", backlogValues(backlog))))
-                .note("口径：办结只算审批通过（驳回 / 撤销停在 update_time，不计入），"
+                .note("scope", "口径：办结只算审批通过（驳回 / 撤销停在 update_time，不计入），"
                         + "卡住实例指运行中但没有任何待办任务的实例，均限本租户");
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为审批全都停了。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("instances", "流程实例", INSTANCE_PAGE_PATH, PERMISSION));
@@ -312,16 +312,16 @@ public class ProcessOverviewProvider implements OverviewProvider {
     private void appendAlerts(Overviews.Builder builder, OverdueStat overdue, long stuck) {
         if (stuck > 0L) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "运行中流程 " + stuck + " 个没有任何待办，审批链可能断了",
+                    "instances-stuck", "运行中流程 " + stuck + " 个没有任何待办，审批链可能断了",
                     (int) stuck);
         }
         if (overdue.overdue() >= OVERDUE_ALERT_COUNT) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "待办超时 " + overdue.overdue() + " 个，最久已超时 " + hours(overdue.worstMinutes()) + " 小时",
+                    "tasks-overdue", "待办超时 " + overdue.overdue() + " 个，最久已超时 " + hours(overdue.worstMinutes()) + " 小时",
                     (int) overdue.overdue());
         } else if (overdue.overdue() > 0L) {
             builder.alert(OverviewAlertLevel.WARNING,
-                    "待办超时 " + overdue.overdue() + " 个，最久已超时 " + hours(overdue.worstMinutes()) + " 小时",
+                    "tasks-overdue", "待办超时 " + overdue.overdue() + " 个，最久已超时 " + hours(overdue.worstMinutes()) + " 小时",
                     (int) overdue.overdue());
         }
     }

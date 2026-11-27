@@ -210,6 +210,32 @@
 3 例覆盖「兜底值不同仍按键翻译」「动态参数反解」「消息概览整屏英文化」；
 `check_overview_messages.py` 兼容带 key 的 `note`/`alert` 重载，门禁 515 条全绿。
 
+**P2 + P4 已落地（2026-11-27）**：30 个 provider 与数枢殿聚合器全部迁到语义键。
+
+- **工具**：`scripts/i18n/overview_keys.py`（共享扫描 / 键推导 / properties 读写）、
+  `gen_overview_keys.py`（扫描源码生成词条，`--write` 落库）、
+  `check_overview_keys.py`（门禁，`--record` 重录白名单）、
+  `overview-key-exceptions.txt`（只减不增的未键化白名单）。
+- **规模**：484 条语义键（三份包各 487 条）；164 处 `note`/`alert` 补业务 key。
+  未键化仅 4 条：party 三个 KPI 的 hint 在「空态 / 有数据」两套文案间二选一，
+  单一键承载不了，退回中文原文键。
+- **顺带修掉三处从未被覆盖的漏译**：13 个「近 {0} 日X」图表标题（chart title 的动态拼接
+  不在旧门禁扫描范围）、数枢殿 8 条 KPI/图表文案（聚合器不是 `*OverviewProvider`，
+  旧门禁完全没扫到）、聚合器 4 条告警与说明。
+- **subtitle 刻意不键化**：多数服务的副标题是「静态底 + 动态后缀」
+  （`subtitle() + " · " + 日期`），语义键只能承载其中一段，命中后会把后缀整段丢掉；
+  中文原文键的反解路径能翻译片段再拼回，改键是退步。P1 手写的
+  `overview.message.tongzheng-hall.subtitle` 按「手工保留键」原样留着。
+- **白名单只减不增**：新增未键化文案、白名单条目已键化或原文案已改，三种情况门禁都判失败。
+  4 项负向验证（删词条 / en 值写中文 / 白名单留失效项 / 漏登记）均精确报红后回拷。
+- `check_overview_messages.strip_comments` 改为「注释替换成等长空白」（原实现直接删除，
+  会让行号与字符偏移和源文件错位，迁移脚本无法按偏移回写源码）。
+- **未覆盖**：`String.format(Locale, "格式化串", …)` 形态的文案（如文件服务回收站容量告警），
+  参数顺序绑在格式化串里，键化要先改写法，留到 P3 一并处理。
+
+**P3（未做）**：删除中文键兼容分支与 `overview-dynamic-templates.txt`。
+前置条件是 P2 覆盖到 100%，当前还差上面 4 条 party hint 与 `String.format` 那类写法。
+
 ### I18N-02 通知/异步内容补 `user.locale`
 
 **问题**：消息、告警等异步链路没有请求上下文，`LocaleContextHolder` 不可用，模板渲染只能固定中文。

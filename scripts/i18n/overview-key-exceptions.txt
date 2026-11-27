@@ -1,0 +1,7 @@
+# 概览语义键迁移白名单：尚未键化的文案（只减不增）
+# 格式：service | domain | 中文原文；键化一条就删一行，由 check_overview_keys.py 守护
+
+party | kpi | 党务看板还没有数据
+party | kpi | 实到 {0}
+party | kpi | 实收 {0}
+party | kpi | 已开展 {0}

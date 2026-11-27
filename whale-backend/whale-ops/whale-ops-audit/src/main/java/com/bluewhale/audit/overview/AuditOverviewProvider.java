@@ -158,15 +158,15 @@ public class AuditOverviewProvider implements OverviewProvider {
                 .chart(Overviews.chart("operate-type", "近 " + TREND_DAYS + " 日操作类型", "bar",
                         OverviewFormat.COUNT, typeLabels(typeTop),
                         Overviews.series("条数", typeValues(typeTop))))
-                .note("口径：断流 = 当前时刻减本租户最近一条审计写入时刻（从未写入记 -1，不算故障）；"
+                .note("scope", "口径：断流 = 当前时刻减本租户最近一条审计写入时刻（从未写入记 -1，不算故障）；"
                         + "归档陈旧 = 归档作业 audit.log.retention 最后成功距今天数，与指标 audit.job.stale.days 同口径。"
                         + "审计记录 append-only，概览全程只读。");
         if (tenantId == null) {
             /* 无租户上下文时全部计数为 0、断流为 -1——不写清楚，看的人会以为是新系统没数据。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (lastAudit == null && tenantId != null) {
-            builder.note("本租户尚无审计记录，断流时长不可判定（记 -1）");
+            builder.note("no-records", "本租户尚无审计记录，断流时长不可判定（记 -1）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("logs", "审计日志", LOG_PAGE_PATH, PERMISSION));
@@ -343,12 +343,12 @@ public class AuditOverviewProvider implements OverviewProvider {
     private void appendAlerts(Overviews.Builder builder, long silenceSeconds, long archiveStale) {
         if (silenceSeconds >= SILENCE_CRITICAL.getSeconds()) {
             builder.alert(OverviewAlertLevel.CRITICAL,
-                    "审计留痕已断流 " + Math.round(silenceSeconds / 3600D) + " 小时，写入链路可能已断",
+                    "log-silent", "审计留痕已断流 " + Math.round(silenceSeconds / 3600D) + " 小时，写入链路可能已断",
                     (int) Math.min(Integer.MAX_VALUE, silenceSeconds / 3600L));
         }
         if (archiveStale >= ARCHIVE_STALE_DAYS) {
             builder.alert(OverviewAlertLevel.WARNING,
-                    "归档作业 " + archiveStale + " 天未成功，审计证据未归档",
+                    "archive-stale", "归档作业 " + archiveStale + " 天未成功，审计证据未归档",
                     (int) archiveStale);
         }
     }

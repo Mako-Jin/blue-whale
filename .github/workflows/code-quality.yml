@@ -241,6 +241,25 @@ jobs:
       - name: Long ID Typing Scan
         run: python3 scripts/check-long-id-typing.py
 
+  overview-i18n:
+    name: Backend · 概览文案 i18n
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 概览 provider 的文案原本「中文原文即词条键」，2026-11-27 起迁到结构语义键
+      # （overview.<service>.<nodeKey>.<域>.<条目 key>.<字段>）。两道门禁分工：
+      # 前者守「每条中文文案都有词条、英文无中文」，后者守「每个展示位都能推导出语义键，
+      # 且该键三包齐备；未键化的必须登记在白名单且只减不增」。
+      # 只有后一条全绿，后续删除中文键（I18N-01 P3）才是安全的机械操作。
+      - name: Overview Messages Scan
+        run: python3 scripts/i18n/check_overview_messages.py
+
+      - name: Overview Semantic Keys Scan
+        run: python3 scripts/i18n/check_overview_keys.py
+
   ai-pytest:
     name: AI · Python 3.12 + pytest
     runs-on: ubuntu-latest

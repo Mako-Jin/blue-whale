@@ -107,7 +107,7 @@ public class OaOverviewProvider implements OverviewProvider {
 
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · " + monthStart + " ~ " + today)
-                .note("口径：考勤日报 oa_att_daily，与 2D 考勤月报同一条 SQL");
+                .note("scope", "口径：考勤日报 oa_att_daily，与 2D 考勤月报同一条 SQL");
         appendHeadcount(builder, context);
         appendAttendanceKpis(builder, todayRows, monthRows);
         appendAbnormalChart(builder, monthRows);
@@ -213,13 +213,13 @@ public class OaOverviewProvider implements OverviewProvider {
         int absentToday = (int) todayRows.stream().filter(row -> value(row.getAbsentDays()) > 0).count();
         int lateToday = (int) todayRows.stream().filter(row -> value(row.getLateDays()) > 0).count();
         if (absentToday > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "今日 " + absentToday + " 人缺卡", absentToday);
+            builder.alert(OverviewAlertLevel.WARNING, "missing-punch", "今日 " + absentToday + " 人缺卡", absentToday);
         }
         if (lateToday > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "今日 " + lateToday + " 人迟到", lateToday);
+            builder.alert(OverviewAlertLevel.INFO, "late", "今日 " + lateToday + " 人迟到", lateToday);
         }
         if (monthRows.isEmpty()) {
-            builder.alert(OverviewAlertLevel.INFO, "本月还没有考勤日汇总，重算任务可能没跑", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-summary", "本月还没有考勤日汇总，重算任务可能没跑", null);
         }
     }
 

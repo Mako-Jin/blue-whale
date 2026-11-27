@@ -86,7 +86,7 @@ public class ImOverviewProvider implements OverviewProvider {
         ImOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 会话与驿路")
-                .note("口径：会话按最后活跃时间判今日/静默（七日）；消息只数正常状态，"
+                .note("scope", "口径：会话按最后活跃时间判今日/静默（七日）；消息只数正常状态，"
                         + "撤回的不算；机器人两笔账只看待确认与近七日失败");
         appendKpis(builder, stats);
         appendTrendChart(builder, stats);
@@ -190,25 +190,25 @@ public class ImOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, ImOverviewStats stats) {
         if (stats.pendingConfirm() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.pendingConfirm()
+            builder.alert(OverviewAlertLevel.WARNING, "bot-approvals", "有 " + stats.pendingConfirm()
                     + " 次机器人运行在等人工确认，写操作不会自己往下走", null);
         }
         if (stats.runFailed7d() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "近七日有 " + stats.runFailed7d()
+            builder.alert(OverviewAlertLevel.WARNING, "bot-failed", "近七日有 " + stats.runFailed7d()
                     + " 次智能体运行失败，用户那边只看到一句「助手开小差」", null);
         }
         if (stats.idle7d() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.idle7d()
+            builder.alert(OverviewAlertLevel.INFO, "silent-conversations", "有 " + stats.idle7d()
                     + " 个会话七日没有新消息，可能是群人散了，也可能是消息没送到", null);
         }
         if (stats.conversationTotal() > 0 && stats.messageToday() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "今日还没有新消息：驿路是通的，只是没人来传", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-messages-today", "今日还没有新消息：驿路是通的，只是没人来传", null);
         }
         if (stats.conversationTotal() > 0 && stats.botEnabled() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有启用机器人绑定：助手不会在任何会话里应答", null);
+            builder.alert(OverviewAlertLevel.INFO, "bot-unbound", "还没有启用机器人绑定：助手不会在任何会话里应答", null);
         }
         if (stats.conversationTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "传信司还空着：一个会话都没有", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "传信司还空着：一个会话都没有", null);
         }
     }
 }

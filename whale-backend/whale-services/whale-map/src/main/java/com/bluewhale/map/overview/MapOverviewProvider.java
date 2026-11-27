@@ -92,7 +92,7 @@ public class MapOverviewProvider implements OverviewProvider {
         MapOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 点 · 界 · 注记")
-                .note("口径：调用量取供应商日台账（各供应商合计）；配额按已用 ≥80% 算吃紧，"
+                .note("scope", "口径：调用量取供应商日台账（各供应商合计）；配额按已用 ≥80% 算吃紧，"
                         + "上限为 0 表示不限；缓存过期不等于要清，命中时会被覆盖");
         appendKpis(builder, stats);
         appendTrendChart(builder, stats);
@@ -242,29 +242,29 @@ public class MapOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, MapOverviewStats stats) {
         if (stats.quotaLimitToday() > 0 && stats.quotaUsedToday() >= stats.quotaLimitToday()) {
-            builder.alert(OverviewAlertLevel.CRITICAL, "今日配额已打满（" + stats.quotaUsedToday()
+            builder.alert(OverviewAlertLevel.CRITICAL, "quota-exhausted", "今日配额已打满（" + stats.quotaUsedToday()
                     + " / " + stats.quotaLimitToday() + "），供应商会开始拒绝请求，地址解析与路径规划全停", null);
         } else if (stats.quotaLimitToday() > 0
                 && stats.quotaUsedToday() * 100 >= stats.quotaLimitToday() * QUOTA_WARN_PERCENT) {
-            builder.alert(OverviewAlertLevel.WARNING, "今日配额已用八成以上（" + stats.quotaUsedToday()
+            builder.alert(OverviewAlertLevel.WARNING, "quota-high", "今日配额已用八成以上（" + stats.quotaUsedToday()
                     + " / " + stats.quotaLimitToday() + "），再涨就要限流或扩容", null);
         }
         long weekTotal = stats.recentDays().stream().mapToLong(MapOverviewStats.DailyUsage::used).sum();
         if (weekTotal <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "近七日没有一次地图调用，这张舆图等于停摆", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-calls", "近七日没有一次地图调用，这张舆图等于停摆", null);
         } else if (stats.quotaUsedToday() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "今日还没有人问过地图", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-calls-today", "今日还没有人问过地图", null);
         }
         if (stats.locationTotal() <= 0 && stats.fenceTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "舆图司还空着：既没有打点也没有围栏", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "舆图司还空着：既没有打点也没有围栏", null);
         } else if (stats.fenceTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有划过围栏，范围判定（打卡、配送）无从谈起", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-fences", "还没有划过围栏，范围判定（打卡、配送）无从谈起", null);
         } else if (stats.fenceEnabled() <= 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "围栏全部停用，" + stats.fenceTotal()
+            builder.alert(OverviewAlertLevel.WARNING, "fences-off", "围栏全部停用，" + stats.fenceTotal()
                     + " 条边界一条也不参与判定", null);
         }
         if (stats.cacheTotal() > 0 && stats.cacheExpired() >= stats.cacheTotal()) {
-            builder.alert(OverviewAlertLevel.INFO, "解析缓存已全部过期，下一轮查询会重新问供应商（会吃配额）", null);
+            builder.alert(OverviewAlertLevel.INFO, "cache-expired", "解析缓存已全部过期，下一轮查询会重新问供应商（会吃配额）", null);
         }
     }
 }

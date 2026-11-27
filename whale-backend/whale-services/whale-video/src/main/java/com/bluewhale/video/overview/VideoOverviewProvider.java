@@ -87,7 +87,7 @@ public class VideoOverviewProvider implements OverviewProvider {
         VideoOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 内容流水线")
-                .note("口径：待办只数未出结论的一段（待审内容 / 待审评论）；授权到期窗口 "
+                .note("scope", "口径：待办只数未出结论的一段（待审内容 / 待审评论）；授权到期窗口 "
                         + "7 天；版权下架是处置结果不算欠账");
         appendKpis(builder, stats);
         appendStatusChart(builder, stats);
@@ -215,23 +215,23 @@ public class VideoOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, VideoOverviewStats stats) {
         if (stats.contentPendingReview() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.contentPendingReview()
+            builder.alert(OverviewAlertLevel.WARNING, "content-pending", "有 " + stats.contentPendingReview()
                     + " 部内容待审，投稿人等着放行", null);
         }
         if (stats.commentPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.commentPending()
+            builder.alert(OverviewAlertLevel.WARNING, "comments-pending", "有 " + stats.commentPending()
                     + " 条评论待审，压着没放行，观众等不到自己的留言", null);
         }
         if (stats.licenseExpiring() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.licenseExpiring()
+            builder.alert(OverviewAlertLevel.WARNING, "license-expiring", "有 " + stats.licenseExpiring()
                     + " 部电影授权 7 天内到期，不续签就得下线", null);
         }
         if (stats.copyrightTakedown() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "存量 " + stats.copyrightTakedown()
+            builder.alert(OverviewAlertLevel.INFO, "copyright-removed", "存量 " + stats.copyrightTakedown()
                     + " 部版权下架内容，处置已出结论，如需恢复走版权复核流程", null);
         }
         if (stats.contentTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "影戏院还是空的：一部片子都没有", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "影戏院还是空的：一部片子都没有", null);
         }
     }
 }

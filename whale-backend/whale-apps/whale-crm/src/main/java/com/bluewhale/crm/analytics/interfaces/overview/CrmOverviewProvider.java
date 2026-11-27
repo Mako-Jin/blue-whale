@@ -107,7 +107,7 @@ public class CrmOverviewProvider implements OverviewProvider {
         LocalDate statDate = data.getStatDate() == null ? LocalDate.now() : data.getStatDate();
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · " + YearMonth.from(statDate))
-                .note("口径：CRM 销售看板 /crm/analytics/dashboard，与 2D 同源；"
+                .note("scope", "口径：CRM 销售看板 /crm/analytics/dashboard，与 2D 同源；"
                         + "数据范围按角色（管理员看全租户，其余看本人）");
         appendKpis(builder, data);
         appendTargetChart(builder, data);
@@ -202,18 +202,18 @@ public class CrmOverviewProvider implements OverviewProvider {
     private static void appendAlerts(Overviews.Builder builder, DashboardData data) {
         long risk = data.getRiskOpportunityCount();
         if (risk > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + risk + " 个商机已过预计关闭日", (int) risk);
+            builder.alert(OverviewAlertLevel.WARNING, "opportunity-overdue", "有 " + risk + " 个商机已过预计关闭日", (int) risk);
         }
         BigDecimal target = amount(data.getMonthTargetAmount());
         if (target.signum() == 0) {
-            builder.alert(OverviewAlertLevel.INFO, "本月未设定销售目标，达成率无参考意义", null);
+            builder.alert(OverviewAlertLevel.INFO, "target-missing", "本月未设定销售目标，达成率无参考意义", null);
         } else if (amount(data.getForecastGap()).signum() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "按加权管道测算，本月目标还差 "
+            builder.alert(OverviewAlertLevel.INFO, "target-gap", "按加权管道测算，本月目标还差 "
                     + Overviews.formatValue(OverviewFormat.MONEY, amount(data.getForecastGap()).doubleValue()), null);
         }
         long open = data.getOpenActionCount();
         if (open > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + open + " 条行动计划未关闭", (int) open);
+            builder.alert(OverviewAlertLevel.INFO, "action-open", "有 " + open + " 条行动计划未关闭", (int) open);
         }
     }
 

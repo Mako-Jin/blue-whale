@@ -99,7 +99,7 @@ public class AgentOverviewProvider implements OverviewProvider {
         AgentOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 会话 · 点头 · 索引")
-                .note("口径：待人点头取 agent_operation.status=PENDING（过期令牌不会自动执行）；"
+                .note("scope", "口径：待人点头取 agent_operation.status=PENDING（过期令牌不会自动执行）；"
                         + "索引失败取 index_status=FAILED，这类文档检索不到但列表里看着正常");
         appendKpis(builder, stats);
         appendTrendChart(builder, stats);
@@ -248,21 +248,21 @@ public class AgentOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, AgentOverviewStats stats) {
         if (stats.operationPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.operationPending()
+            builder.alert(OverviewAlertLevel.WARNING, "approvals-pending", "有 " + stats.operationPending()
                     + " 个写操作卡在等人点头，令牌过期就作废、不会自动执行", null);
         }
         if (stats.operationExpiredWeek() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "近七日有 " + stats.operationExpiredWeek()
+            builder.alert(OverviewAlertLevel.INFO, "approvals-expired", "近七日有 " + stats.operationExpiredWeek()
                     + " 个确认请求到期作废，对应的操作没有执行", null);
         }
         if (stats.docFailed() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.docFailed()
+            builder.alert(OverviewAlertLevel.WARNING, "doc-index-failed", "有 " + stats.docFailed()
                     + " 份文档索引失败，问答里检索不到它们（列表里看着是正常的）", null);
         }
         if (stats.conversationTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "智囊院还空着：一次问策都还没有", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "智囊院还空着：一次问策都还没有", null);
         } else if (stats.weekMessages() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "近七日没有人来问策，院里很清静", null);
+            builder.alert(OverviewAlertLevel.INFO, "idle", "近七日没有人来问策，院里很清静", null);
         }
     }
 }

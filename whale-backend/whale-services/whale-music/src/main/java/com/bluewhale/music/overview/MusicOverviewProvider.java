@@ -85,7 +85,7 @@ public class MusicOverviewProvider implements OverviewProvider {
         MusicOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 曲库三本账")
-                .note("口径：待办只数未出结论的一段（待审评论 / 待复核申诉）；"
+                .note("scope", "口径：待办只数未出结论的一段（待审评论 / 待复核申诉）；"
                         + "版权下架是处置结果不算欠账");
         appendKpis(builder, stats);
         appendStatusChart(builder, stats);
@@ -213,24 +213,24 @@ public class MusicOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, MusicOverviewStats stats) {
         if (stats.commentPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.commentPending()
+            builder.alert(OverviewAlertLevel.WARNING, "comments-pending", "有 " + stats.commentPending()
                     + " 条评论待审，先审后发模式下听众等不到留言放行", null);
         }
         if (stats.appealPending() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.appealPending()
+            builder.alert(OverviewAlertLevel.WARNING, "appeals-pending", "有 " + stats.appealPending()
                     + " 单申诉待复核，上传者对版权下架不服，要人给说法", null);
         }
         if (stats.copyrightDeclared() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.copyrightDeclared()
+            builder.alert(OverviewAlertLevel.WARNING, "copyright-review", "有 " + stats.copyrightDeclared()
                     + " 支曲子版权待复核，协议已签但没过目，上架被卡在这一节", null);
         }
         if (stats.copyrightTakedown() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "存量 " + stats.copyrightTakedown()
+            builder.alert(OverviewAlertLevel.INFO, "copyright-removed", "存量 " + stats.copyrightTakedown()
                     + " 支版权下架曲子，处置已出结论，如需翻案走申诉流程", null);
         }
         long total = stats.songDraft() + stats.songPublished() + stats.songOffline();
         if (total <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "乐坊还是空的：曲库一支曲子都没有", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "乐坊还是空的：曲库一支曲子都没有", null);
         }
     }
 }

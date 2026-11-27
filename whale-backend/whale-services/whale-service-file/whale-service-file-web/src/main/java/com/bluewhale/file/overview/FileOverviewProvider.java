@@ -158,11 +158,11 @@ public class FileOverviewProvider implements OverviewProvider {
                         "line", OverviewFormat.COUNT, labels(today),
                         Overviews.series("新增", seriesOf(byDay, today))))
                 .chart(bucketMix(buckets))
-                .note("口径：文件数按根文件计（与文件台账同口径，不含历史版本），"
+                .note("scope", "口径：文件数按根文件计（与文件台账同口径，不含历史版本），"
                         + "占用空间含全部版本行；回收站只统计已删除的根文件");
         if (tenantId == null) {
             /* 没租户上下文时四个数都会是 0——不写清楚，看的人会以为这个租户真的一份文件都没有。 */
-            builder.note("未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
+            builder.note("tenant-missing", "未识别租户上下文，仅展示空口径（请从网关携带租户头访问）");
         }
         if (context != null && context.hasPermission(PERMISSION)) {
             builder.link(Overviews.link("files", "文件台账", FILE_PAGE_PATH, PERMISSION));
@@ -241,18 +241,18 @@ public class FileOverviewProvider implements OverviewProvider {
         long retentionDays = fileProperties.getRecycle().getRetentionDays();
         boolean purgeOn = fileProperties.getRecycle().isPurgeEnabled() && retentionDays > 0L;
         if (!purgeOn) {
-            builder.note("回收站到期清理未启用（whale.file.recycle.purge-enabled / retention-days），"
+            builder.note("recycle-purge-off", "回收站到期清理未启用（whale.file.recycle.purge-enabled / retention-days），"
                     + "回收站内的文件不会被自动清理");
             return;
         }
         if (recycle.staleFiles() > 0L) {
-            builder.alert(OverviewAlertLevel.WARNING,
+            builder.alert(OverviewAlertLevel.WARNING, "recycle-overdue",
                     "回收站有 " + recycle.staleFiles() + " 份文件已过 " + retentionDays
                             + " 天保留期未清理，清理作业可能没跑", (int) recycle.staleFiles());
         }
         double recycleGb = toGb(recycle.bytes());
         if (recycleGb >= RECYCLE_ALERT_GB) {
-            builder.alert(OverviewAlertLevel.WARNING,
+            builder.alert(OverviewAlertLevel.WARNING, "recycle-bulk",
                     String.format(Locale.CHINA, "回收站占着 %.1f GB（%d 份），确认保留期或手动清理",
                             recycleGb, recycle.files()), (int) recycle.files());
         }
@@ -311,7 +311,7 @@ public class FileOverviewProvider implements OverviewProvider {
         }
         int percent = (int) Math.round(ratio * 100d);
         boolean critical = ratio >= QUOTA_CRITICAL_RATIO;
-        builder.alert(critical ? OverviewAlertLevel.CRITICAL : OverviewAlertLevel.WARNING,
+        builder.alert(critical ? OverviewAlertLevel.CRITICAL : OverviewAlertLevel.WARNING, "quota",
                 label + "存储配额已用 " + percent + "%，建议扩容或清理旧文件", percent);
         fileMetrics.recordQuotaAlert(dimension, critical ? "critical" : "warn");
     }

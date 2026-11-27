@@ -1,0 +1,369 @@
+#!/usr/bin/env python3
+"""概览语义键：从 provider 源码还原条目，推导语义键，读写词条包。
+
+I18N-01 P2 的公共底座：`gen_overview_keys.py` 用它生成词条，
+`check_overview_keys.py` 用它做门禁。扫描规则与
+`check_overview_messages.py` 保持同一套源码解析口径（字面量 / 静态拼接 /
+动态模板），避免两个脚本对"原文"的理解出现分歧。
+
+语义键口径由 `OverviewKeys` 推导，与 Java 侧逐字对齐：
+`overview.<service>.<nodeKey>.<域>.<条目 key>.<字段>`。
+"""
+import re
+import sys
+from collections import defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from check_overview_messages import (  # noqa: E402
+    BACKEND,
+    BUNDLE,
+    CJK,
+    dynamic_concat,
+    literal,
+    match_paren,
+    split_args,
+    static_concat,
+    strip_comments,
+    unescape_key,
+)
+
+# 域排序：与快照字段的阅读顺序一致，生成出来的词条块稳定可 diff
+DOMAIN_ORDER = {"title": 0, "subtitle": 1, "kpi": 2, "chart": 3, "link": 4, "alert": 5, "note": 6}
+
+# 语义键块的头注释：重建词条块时靠它定位插入点
+BLOCK_HEADER = "# --- overview 语义键（由 scripts/i18n/gen_overview_keys.py 生成，勿手改中文键）---"
+
+
+@dataclass(frozen=True)
+class Item:
+    """provider 里的一条展示文案。"""
+
+    service: str
+    node: str
+    domain: str
+    item_key: str | None
+    field: str
+    position: int | None
+    text: str
+    kind: str
+    source: str
+    line: int
+    insert_at: int | None = None
+
+    def semantic_key(self):
+        """推导语义键；结构性 key 缺失时返回 None（视为尚未键化）。"""
+        if not self.service or not self.node:
+            return None
+        base = f"overview.{self.service}.{self.node}"
+        if self.domain in ("title", "subtitle"):
+            return f"{base}.{self.domain}"
+        if not self.item_key:
+            return None
+        if self.domain == "kpi":
+            return f"{base}.kpi.{self.item_key}.{self.field}"
+        if self.domain == "chart":
+            if self.field == "title":
+                return f"{base}.chart.{self.item_key}.title"
+            if self.field == "category":
+                return f"{base}.chart.{self.item_key}.category.{self.position}"
+            return f"{base}.chart.{self.item_key}.series.{self.position}.name"
+        if self.domain == "link":
+            return f"{base}.link.{self.item_key}.label"
+        if self.domain == "alert":
+            return f"{base}.alert.{self.item_key}"
+        if self.domain == "note":
+            return f"{base}.note.{self.item_key}"
+        return None
+
+    def sort_key(self):
+        """文件内排序键。"""
+        return (self.service, self.node, DOMAIN_ORDER.get(self.domain, 9),
+                self.item_key or "", self.field, self.position if self.position is not None else -1)
+
+
+def provider_files():
+    """所有需要扫描的源文件：*OverviewProvider.java 与 *OverviewAggregator.java。
+
+    聚合器（数枢殿总控）的文案写在 aggregator 里，不扫会留下"看得见但翻不出去"的洞。
+    排除测试与 SDK 接口。
+    """
+    files = []
+    for pattern in ("*OverviewProvider.java", "*OverviewAggregator.java"):
+        for path in sorted(BACKEND.rglob(pattern)):
+            text = str(path)
+            if "src/test" in text or "whale-overview-sdk" in text:
+                continue
+            files.append(path)
+    return files
+
+
+def _resolve_ref(value, src_path):
+    """把 `SomeClass.FIELD` 形式的常量引用解析成字面量。"""
+    if not value or "." not in value:
+        return value
+    holder, _, field = value.rpartition(".")
+    holder = holder.split(".")[-1]
+    if not holder or not field:
+        return value
+    for candidate in BACKEND.rglob(holder + ".java"):
+        if "src/test" in str(candidate):
+            continue
+        found = _const(strip_comments(candidate.read_text(encoding="utf-8")), field)
+        if found is not None:
+            return found
+    return value
+
+
+def _const(src, name):
+    """取 `private static final String NAME = "..."` 的字面量。"""
+    match = re.search(r'String\s+' + name + r'\s*=\s*"([^"]*)"', src)
+    return match.group(1) if match else None
+
+
+def _returned_literal(src, method):
+    """取 `public String method() { return "..." }` 的字面量。"""
+    match = re.search(r'public\s+String\s+' + method + r'\s*\(\s*\)\s*\{\s*return\s+([^;]+);', src)
+    if not match:
+        return None, None
+    return _value_of(match.group(1))
+
+
+def _returned_raw(src, method):
+    """取 `public String method() { return X; }` 的原始表达式（用于解析常量引用）。"""
+    match = re.search(r'public\s+String\s+' + method + r'\s*\(\s*\)\s*\{\s*return\s+([^;]+);', src)
+    return match.group(1).strip() if match else None
+
+
+def _text_or_ref(arg, path):
+    """把实参求成文案；纯常量引用（如 `HubOverviewAggregator.TITLE`）再解析一层。"""
+    text, kind = _value_of(arg)
+    if text is not None:
+        return text, kind
+    resolved = _resolve_ref(arg.strip(), path)
+    if resolved and resolved != arg.strip() and CJK.search(resolved):
+        return resolved, "static"
+    return None, kind
+
+
+def _value_of(arg):
+    """把实参求成（文案, 种类）。种类：static / dynamic / expr。"""
+    text = literal(arg)
+    if text is not None:
+        return text, "static"
+    text = static_concat(arg)
+    if text is not None:
+        return text, "static"
+    text = dynamic_concat(arg)
+    if text is not None:
+        return text, "dynamic"
+    return None, "expr"
+
+
+def split_args_pos(text):
+    """切顶层实参并返回每段的 (start, end) 偏移（相对 text）。"""
+    spans = []
+    depth = 0
+    in_str = False
+    escaped = False
+    start = 0
+    for i, ch in enumerate(text):
+        if in_str:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            spans.append((start, i))
+            start = i + 1
+    spans.append((start, len(text)))
+    return spans
+
+
+def _calls(src, pattern):
+    """遍历方法调用，产出 (方法名, 实参列表, 实参区绝对起点, 各实参偏移, 行号)。"""
+    for match in re.finditer(pattern, src):
+        opened = src.index("(", match.start())
+        closed = match_paren(src, opened)
+        if closed < 0:
+            continue
+        raw = src[opened + 1:closed]
+        spans = split_args_pos(raw)
+        yield match.group(0).rstrip("( ").split(".")[-1], [raw[a:b] for a, b in spans], \
+            opened + 1, spans, src.count("\n", 0, match.start()) + 1
+
+
+def collect():
+    """扫描所有 provider，返回 (条目列表, 未解析文件清单)。"""
+    items = []
+    skipped = []
+    for path in provider_files():
+        src = strip_comments(path.read_text(encoding="utf-8"))
+        service = _const(src, "SERVICE") or literal(_returned_raw(src, "service") or "") \
+            or _resolve_ref(_returned_raw(src, "service") or "", path)
+        node = _const(src, "NODE_KEY") or literal(_returned_raw(src, "nodeKey") or "") \
+            or _resolve_ref(_returned_raw(src, "nodeKey") or "", path)
+        if not service or not node:
+            skipped.append((path, service, node))
+            continue
+        rel = str(path.relative_to(BACKEND)).replace("\\", "/")
+
+        def add(domain, item_key, field, text, kind, position=None, line=0, insert_at=None):
+            if not text or not CJK.search(text):
+                return
+            items.append(Item(service, node, domain, item_key, field, position, text, kind, rel, line,
+                              insert_at))
+
+        for field in ("title", "subtitle"):
+            text, kind = _returned_literal(src, field)
+            if text is None:
+                text, kind = _text_or_ref(_returned_raw(src, field) or "", path)
+            add(field, None, "", text, kind)
+
+        # 聚合器把标题写在 builder(...) / subtitle(...) 里，没有 title() 方法
+        for name, args, base, spans, line in _calls(src, r"Overviews\.builder\s*\("):
+            if len(args) > 2:
+                text, kind = _text_or_ref(args[2], path)
+                add("title", None, "", text, kind, line=line)
+        for name, args, base, spans, line in _calls(src, r"\.subtitle\s*\("):
+            if args:
+                text, kind = _text_or_ref(args[0], path)
+                add("subtitle", None, "", text, kind, line=line)
+
+        for name, args, base, spans, line in _calls(src, r"Overviews\.(?:count|money|percent|kpi)\s*\("):
+            key = literal(args[0]) if args else None
+            if not key:
+                continue
+            label, kind = _value_of(args[1]) if len(args) > 1 else (None, None)
+            add("kpi", key, "label", label, kind, line=line)
+            hint_index = 5 if name == "kpi" else 4
+            if len(args) > hint_index:
+                hint, hint_kind = _value_of(args[hint_index])
+                add("kpi", key, "hint", hint, hint_kind, line=line)
+
+        for name, args, base, spans, line in _calls(src, r"Overviews\.decorate\s*\("):
+            inner = re.search(r'\(\s*"((?:[^"\\]|\\.)*)"', args[0]) if args else None
+            if not inner:
+                continue
+            key = inner.group(1)
+            if len(args) > 2:
+                unit, unit_kind = _value_of(args[2])
+                add("kpi", key, "unit", unit, unit_kind, line=line)
+            if len(args) > 3:
+                hint, hint_kind = _value_of(args[3])
+                add("kpi", key, "hint", hint, hint_kind, line=line)
+
+        for name, args, base, spans, line in _calls(src, r"Overviews\.chart\s*\("):
+            key = literal(args[0]) if args else None
+            if not key:
+                continue
+            title, kind = _value_of(args[1]) if len(args) > 1 else (None, None)
+            add("chart", key, "title", title, kind, line=line)
+            if len(args) > 4:
+                for i, found in enumerate(re.finditer(r'"((?:[^"\\]|\\.)*)"', args[4])):
+                    add("chart", key, "category", found.group(1), "static", i, line)
+            if len(args) > 5:
+                for i, found in enumerate(
+                        re.finditer(r'Overviews\.series\s*\(\s*"((?:[^"\\]|\\.)*)"', args[5])):
+                    add("chart", key, "series", found.group(1), "static", i, line)
+
+        for name, args, base, spans, line in _calls(src, r"Overviews\.link\s*\("):
+            key = literal(args[0]) if args else None
+            if not key:
+                continue
+            label, kind = _value_of(args[1]) if len(args) > 1 else (None, None)
+            add("link", key, "label", label, kind, line=line)
+
+        for name, args, base, spans, line in _calls(src, r"\.note\s*\("):
+            if len(args) == 1:
+                text, kind = _value_of(args[0])
+                add("note", None, "", text, kind, line=line, insert_at=base + spans[0][0])
+            elif len(args) >= 2:
+                text, kind = _value_of(args[1])
+                add("note", literal(args[0]), "", text, kind, line=line)
+
+        for name, args, base, spans, line in _calls(src, r"\.alert\s*\("):
+            if len(args) == 3:
+                text, kind = _value_of(args[1])
+                add("alert", None, "", text, kind, line=line, insert_at=base + spans[1][0])
+            elif len(args) >= 4:
+                text, kind = _value_of(args[2])
+                add("alert", literal(args[1]), "", text, kind, line=line)
+            elif len(args) == 1:
+                # alert(new OverviewAlert(...))：文案在构造器里，交给门禁按"未键化"提示
+                add("alert", None, "", None, "ctor", line=line)
+
+    return items, skipped
+
+
+def build(items):
+    """把条目收敛成 `语义键 -> 中文`，并给出冲突与未键化清单。
+
+    subtitle 不参与键化：多数服务的副标题是「静态底 + 动态后缀」
+    （`subtitle() + " · " + 日期`），语义键只能承载其中一段，命中后会把后缀整段丢掉；
+    现状的中文原文键反解路径能正确翻译并拼回片段，改键反而是退步。
+    """
+    entries = {}
+    conflicts = defaultdict(set)
+    no_key = []
+    for item in sorted(items, key=lambda x: x.sort_key()):
+        if item.domain == "subtitle":
+            continue
+        key = item.semantic_key()
+        if key is None:
+            no_key.append(item)
+            continue
+        if key in entries and entries[key] != item.text:
+            conflicts[key].add(entries[key])
+            conflicts[key].add(item.text)
+            continue
+        entries.setdefault(key, item.text)
+    return entries, conflicts, no_key
+
+
+def load_properties(path):
+    """读 properties 为字典（键反转义）。"""
+    props = {}
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.rstrip("\r")
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        index = -1
+        i = 0
+        while i < len(line):
+            if line[i] == "\\":
+                i += 2
+                continue
+            if line[i] == "=":
+                index = i
+                break
+            i += 1
+        if index < 0:
+            continue
+        props[unescape_key(line[:index])] = line[index + 1:]
+    return props
+
+
+def write_block(path, entries):
+    """重建语义键块：删掉旧块，把新块置于文件末尾（保持其余词条原样）。"""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if not line.startswith("overview.") and line != BLOCK_HEADER]
+    while kept and not kept[-1].strip():
+        kept.pop()
+    body = [BLOCK_HEADER]
+    body.extend(f"{key}={value}" for key, value in entries)
+    path.write_text("\n".join(kept + [""] + body) + "\n", encoding="utf-8")
+
+
+__all__ = ["Item", "build", "collect", "load_properties", "write_block", "BUNDLE", "provider_files"]

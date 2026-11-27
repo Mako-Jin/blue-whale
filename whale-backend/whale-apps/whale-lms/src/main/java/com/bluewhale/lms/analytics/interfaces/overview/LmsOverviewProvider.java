@@ -277,25 +277,25 @@ public class LmsOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, AnalyticsOverviewView view) {
         if (view.getMemberTotal() == 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有员工档案，杏坛暂时无生可教", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-employees", "还没有员工档案，杏坛暂时无生可教", null);
         }
         if (view.getMemberTotal() > 0 && below(view.getCoverageRate(), COVERAGE_WARN)) {
-            builder.alert(OverviewAlertLevel.WARNING, "学习覆盖率仅 " + pct(view.getCoverageRate())
+            builder.alert(OverviewAlertLevel.WARNING, "coverage-low", "学习覆盖率仅 " + pct(view.getCoverageRate())
                     + "，多数人还没开始学", null);
         }
         if (view.getLearnerTotal() > 0 && below(view.getCompletionRate(), COMPLETION_WARN)) {
-            builder.alert(OverviewAlertLevel.WARNING, "已开始学的人里只有 " + pct(view.getCompletionRate())
+            builder.alert(OverviewAlertLevel.WARNING, "completion-low", "已开始学的人里只有 " + pct(view.getCompletionRate())
                     + " 学完，课程可能太长或没人催", null);
         }
         if (view.getExamTakerTotal() > 0 && below(view.getPassRate(), PASS_WARN)) {
-            builder.alert(OverviewAlertLevel.WARNING, "考试通过率 " + pct(view.getPassRate())
+            builder.alert(OverviewAlertLevel.WARNING, "pass-rate-low", "考试通过率 " + pct(view.getPassRate())
                     + "，低于六成", null);
         }
         if (view.isLive()) {
-            builder.alert(OverviewAlertLevel.INFO, "今日还没有看板快照，这一屏是实时算的（不会写库）", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-snapshot", "今日还没有看板快照，这一屏是实时算的（不会写库）", null);
         }
         if (view.getTrend() == null || view.getTrend().isEmpty()) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有历史快照，趋势线要等刷新任务跑过才有", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-history", "还没有历史快照，趋势线要等刷新任务跑过才有", null);
         }
     }
 

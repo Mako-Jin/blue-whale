@@ -80,7 +80,7 @@ public class CtOverviewProvider implements OverviewProvider {
         CtOverviewStats stats = statsService.snapshot();
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 契约台账")
-                .note("口径：在途 = 审批中 + 已批待签 + 签署中 + 已签待生效；"
+                .note("scope", "口径：在途 = 审批中 + 已批待签 + 签署中 + 已签待生效；"
                         + "本月到期与 2D 台账 expiringSoon 同为 30 天窗口；"
                         + "已过期仍生效 = 到期日早于今天但状态仍是 EFFECTIVE；"
                         + "金额图只合计 CNY");
@@ -225,27 +225,27 @@ public class CtOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, CtOverviewStats stats) {
         if (stats.expiredActive() > 0) {
-            builder.alert(OverviewAlertLevel.CRITICAL, "有 " + stats.expiredActive()
+            builder.alert(OverviewAlertLevel.CRITICAL, "expired", "有 " + stats.expiredActive()
                     + " 份合同已过期仍挂着生效，续签或终止得有人拍板", alertCount(stats.expiredActive()));
         }
         if (stats.expiringSoon() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.expiringSoon()
+            builder.alert(OverviewAlertLevel.WARNING, "expiring", "有 " + stats.expiringSoon()
                     + " 份合同 30 天内到期，续签要提前谈", alertCount(stats.expiringSoon()));
         }
         if (stats.foreignCurrency() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.foreignCurrency()
+            builder.alert(OverviewAlertLevel.INFO, "fx-excluded", "有 " + stats.foreignCurrency()
                     + " 份外币生效合同未计入金额图（不同币种不相加）", alertCount(stats.foreignCurrency()));
         }
         if (stats.draft() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.draft()
+            builder.alert(OverviewAlertLevel.INFO, "draft", "有 " + stats.draft()
                     + " 份合同起草后一直没提交，纸面上还什么都没有", alertCount(stats.draft()));
         }
         if (stats.rejectWithdrawn() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.rejectWithdrawn()
+            builder.alert(OverviewAlertLevel.INFO, "rejected", "有 " + stats.rejectWithdrawn()
                     + " 份合同被驳回或撤回，这版没成得重来", alertCount(stats.rejectWithdrawn()));
         }
         if (stats.total() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有登记合同，盟府暂时无账可理", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "还没有登记合同，盟府暂时无账可理", null);
         }
     }
 

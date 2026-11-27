@@ -82,7 +82,7 @@ public class PmOverviewProvider implements OverviewProvider {
         PmOverviewStats stats = statsService.snapshot();
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 三本账")
-                .note("口径：在建项目 = status ACTIVE；活跃迭代 = ACTIVE；未完成 = 状态分类非 DONE"
+                .note("scope", "口径：在建项目 = status ACTIVE；活跃迭代 = ACTIVE；未完成 = 状态分类非 DONE"
                         + "（各项目自定义状态按分类归并）；逾期 = 截止日早于今天且未完成");
         appendKpis(builder, stats);
         appendTypeChart(builder, stats);
@@ -232,26 +232,26 @@ public class PmOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, PmOverviewStats stats) {
         if (stats.itemOverdue() > 0) {
-            builder.alert(OverviewAlertLevel.CRITICAL, "有 " + stats.itemOverdue()
+            builder.alert(OverviewAlertLevel.CRITICAL, "overdue-work-items", "有 " + stats.itemOverdue()
                     + " 件工作项拖过期限仍未完成，调度要介入", alertCount(stats.itemOverdue()));
         }
         if (stats.itemUnassigned() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.itemUnassigned()
+            builder.alert(OverviewAlertLevel.WARNING, "unassigned", "有 " + stats.itemUnassigned()
                     + " 件未完成的活没派负责人，没人接手就一直挂着", alertCount(stats.itemUnassigned()));
         }
         if (stats.projectActive() > 0 && stats.sprintActive() <= 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有在建项目但没有任何进行中的迭代，工程挂了空档", null);
+            builder.alert(OverviewAlertLevel.WARNING, "no-active-iteration", "有在建项目但没有任何进行中的迭代，工程挂了空档", null);
         }
         if (stats.sprintFuture() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.sprintFuture()
+            builder.alert(OverviewAlertLevel.INFO, "iterations-not-started", "有 " + stats.sprintFuture()
                     + " 个迭代还没启动，启动前工作项只排不办", null);
         }
         if (stats.projectArchived() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.projectArchived()
+            builder.alert(OverviewAlertLevel.INFO, "archived-projects", "有 " + stats.projectArchived()
                     + " 个项目已归档，其工作项不再更新", null);
         }
         if (stats.projectActive() <= 0 && stats.projectArchived() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有建项目，营造暂时无账可理", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "还没有建项目，营造暂时无账可理", null);
         }
     }
 

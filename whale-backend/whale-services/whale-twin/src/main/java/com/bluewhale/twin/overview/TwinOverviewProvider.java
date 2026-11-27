@@ -87,7 +87,7 @@ public class TwinOverviewProvider implements OverviewProvider {
         TwinOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 场景 · 告警 · 快照")
-                .note("口径：未恢复取 resolved=0（与告警抽屉同源）；草稿与停用都不参与运行时评估，"
+                .note("scope", "口径：未恢复取 resolved=0（与告警抽屉同源）；草稿与停用都不参与运行时评估，"
                         + "只有已发布场景会被浑天仪读出来");
         appendKpis(builder, stats);
         appendTrendChart(builder, stats);
@@ -237,26 +237,26 @@ public class TwinOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, TwinOverviewStats stats) {
         if (stats.alertCritical() > 0) {
-            builder.alert(OverviewAlertLevel.CRITICAL, "有 " + stats.alertCritical()
+            builder.alert(OverviewAlertLevel.CRITICAL, "severe-unresolved", "有 " + stats.alertCritical()
                     + " 条严重告警未恢复，绑定对应的设备状态越界后一直没回来", null);
         }
         if (stats.alertUnacked() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "还有 " + stats.alertUnacked()
+            builder.alert(OverviewAlertLevel.WARNING, "unacknowledged", "还有 " + stats.alertUnacked()
                     + " 条告警没有人工确认，值班的人可能还不知道", null);
         } else if (stats.alertUnresolved() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, stats.alertUnresolved()
+            builder.alert(OverviewAlertLevel.INFO, "unresolved-acknowledged", stats.alertUnresolved()
                     + " 条告警未恢复，但都已确认", null);
         }
         if (stats.sceneTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "观星台还空着：一座孪生场景都还没有搭", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "观星台还空着：一座孪生场景都还没有搭", null);
         } else if (stats.scenePublished() <= 0) {
-            builder.alert(OverviewAlertLevel.WARNING, stats.sceneTotal()
+            builder.alert(OverviewAlertLevel.WARNING, "none-published", stats.sceneTotal()
                     + " 座场景一座都没发布，运行时只评已发布版，改动不会生效", null);
         } else if (stats.markerEnabled() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "已发布场景里没有启用的星标，浑天仪上只有空盘", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-markers", "已发布场景里没有启用的星标，浑天仪上只有空盘", null);
         }
         if (stats.weekAlerts() <= 0 && stats.alertUnresolved() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "近七日没有一条告警，设备一直安分", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-alerts", "近七日没有一条告警，设备一直安分", null);
         }
     }
 }

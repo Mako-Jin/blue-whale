@@ -101,7 +101,7 @@ public class MesOverviewProvider implements OverviewProvider {
         MesDashboardVO dashboard = dashboardService.dashboard(null, null, null);
         Overviews.Builder builder = Overviews.builder(service(), nodeKey(), title())
                 .subtitle(subtitle() + " · " + safeBoardDate(dashboard))
-                .note("口径：MES 综合看板快照");
+                .note("scope", "口径：MES 综合看板快照");
         appendKpis(builder, dashboard);
         appendOutputChart(builder, dashboard.getProduction());
         /* 入口按权限裁剪：没有工单列表权限的人，连"能点进去"这件事都不该知道。
@@ -174,17 +174,17 @@ public class MesOverviewProvider implements OverviewProvider {
         int spcAlerts = (int) count(qualityOf(dashboard).getSpcAlertCount());
         int faults = (int) count(equipmentOf(dashboard).getFaultEquipmentCount());
         if (productionExceptions > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + productionExceptions + " 条未关闭生产异常",
+            builder.alert(OverviewAlertLevel.WARNING, "production-exceptions", "有 " + productionExceptions + " 条未关闭生产异常",
                     productionExceptions);
         }
         if (openNcr > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + openNcr + " 张 NCR 未关闭", openNcr);
+            builder.alert(OverviewAlertLevel.WARNING, "ncr-open", "有 " + openNcr + " 张 NCR 未关闭", openNcr);
         }
         if (faults > 0) {
-            builder.alert(OverviewAlertLevel.CRITICAL, faults + " 台设备处于故障状态", faults);
+            builder.alert(OverviewAlertLevel.CRITICAL, "devices-fault", faults + " 台设备处于故障状态", faults);
         }
         if (spcAlerts > 0) {
-            builder.alert(OverviewAlertLevel.INFO, spcAlerts + " 个样本命中 SPC 规则", spcAlerts);
+            builder.alert(OverviewAlertLevel.INFO, "spc-hits", spcAlerts + " 个样本命中 SPC 规则", spcAlerts);
         }
     }
 

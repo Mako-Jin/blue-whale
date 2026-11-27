@@ -92,7 +92,7 @@ public class MailOverviewProvider implements OverviewProvider {
         MailOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 驿路与信件")
-                .note("口径：同步按 24 小时判新鲜；配额按已用 ≥80% 算吃紧（配额未知的不算）；"
+                .note("scope", "口径：同步按 24 小时判新鲜；配额按已用 ≥80% 算吃紧（配额未知的不算）；"
                         + "退信只数近 7 日，永久与临时分开");
         appendKpis(builder, stats);
         appendSyncChart(builder, stats);
@@ -227,28 +227,28 @@ public class MailOverviewProvider implements OverviewProvider {
      */
     private static void appendAlerts(Overviews.Builder builder, MailOverviewStats stats) {
         if (stats.syncOverdue() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.syncOverdue()
+            builder.alert(OverviewAlertLevel.WARNING, "sync-stale", "有 " + stats.syncOverdue()
                     + " 个邮箱超过一天没同步，屏风上的信会越来越旧", null);
         }
         if (stats.syncNever() > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + stats.syncNever()
+            builder.alert(OverviewAlertLevel.INFO, "sync-never", "有 " + stats.syncNever()
                     + " 个邮箱开了同步但一次没跑成，先验协议端点与口令", null);
         }
         if (stats.quotaTight() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.quotaTight()
+            builder.alert(OverviewAlertLevel.WARNING, "quota-high", "有 " + stats.quotaTight()
                     + " 个邮箱配额已用八成以上，再满就收不进新信", null);
         }
         if (stats.bounceHard7d() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "近七日有 " + stats.bounceHard7d()
+            builder.alert(OverviewAlertLevel.WARNING, "bounce-permanent", "近七日有 " + stats.bounceHard7d()
                     + " 封永久退信（5.x.x），地址多半已失效，重发也是白发", null);
         }
         long soft = stats.bounce7d() - stats.bounceHard7d();
         if (soft > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "近七日有 " + soft
+            builder.alert(OverviewAlertLevel.INFO, "bounce-temporary", "近七日有 " + soft
                     + " 封临时退信（4.x.x），对端繁忙或限流，会自动重投", null);
         }
         if (stats.accountTotal() <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "邮驿还空着：一个邮箱账号都没开", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "邮驿还空着：一个邮箱账号都没开", null);
         }
     }
 }

@@ -294,30 +294,30 @@ public class PartyOverviewProvider implements OverviewProvider {
         MetricItemView total = metrics.get(MetricType.MEMBER_TOTAL);
 
         if (fee != null && below(fee.getRate(), FEE_WARN)) {
-            builder.alert(OverviewAlertLevel.WARNING, "党费收缴率仅 " + pct(fee.getRate())
+            builder.alert(OverviewAlertLevel.WARNING, "fee-rate-low", "党费收缴率仅 " + pct(fee.getRate())
                     + "，低于八成，欠缴要逐人催", null);
         }
         if (hold != null && below(hold.getRate(), ACTIVITY_WARN)) {
-            builder.alert(OverviewAlertLevel.WARNING, "三会一课开展率仅 " + pct(hold.getRate())
+            builder.alert(OverviewAlertLevel.WARNING, "activity-rate-low", "三会一课开展率仅 " + pct(hold.getRate())
                     + "，组织生活欠账", null);
         }
         if (attend != null && below(attend.getRate(), ATTENDANCE_WARN)) {
-            builder.alert(OverviewAlertLevel.WARNING, "组织生活参会率仅 " + pct(attend.getRate())
+            builder.alert(OverviewAlertLevel.WARNING, "attendance-low", "组织生活参会率仅 " + pct(attend.getRate())
                     + "，多数人没到场", null);
         }
         if (probation != null && count(probation) > 0) {
-            builder.alert(OverviewAlertLevel.INFO, "有 " + count(probation)
+            builder.alert(OverviewAlertLevel.INFO, "probation-due", "有 " + count(probation)
                     + " 名预备党员到了转正期，转正得有人办手续", null);
         }
         if (termDue != null && numeratorOf(termDue) > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + numeratorOf(termDue)
+            builder.alert(OverviewAlertLevel.WARNING, "term-due", "有 " + numeratorOf(termDue)
                     + " 个支部到了换届期，到期不换要出问题", null);
         }
         if (total == null || count(total) <= 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有在册党员，宣抚暂时无账可理", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "还没有在册党员，宣抚暂时无账可理", null);
         }
         if (view.isLive()) {
-            builder.alert(OverviewAlertLevel.INFO, "今日还没有党务快照，这一屏是实时算的（不会写库）", null);
+            builder.alert(OverviewAlertLevel.INFO, "no-snapshot", "今日还没有党务快照，这一屏是实时算的（不会写库）", null);
         }
     }
 

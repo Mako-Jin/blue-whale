@@ -89,7 +89,7 @@ public class IotOverviewProvider implements OverviewProvider {
         IotStats stats = statsService.snapshot(LocalDateTime.now());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 近 7 日")
-                .note("口径：设备与遥测取自 iot_device / iot_telemetry 同源表，"
+                .note("scope", "口径：设备与遥测取自 iot_device / iot_telemetry 同源表，"
                         + "在线率 = 启用中在线 ÷ 启用中（停用不计入分母）");
         appendKpis(builder, stats);
         appendTrendChart(builder, stats);
@@ -168,22 +168,22 @@ public class IotOverviewProvider implements OverviewProvider {
     private static void appendAlerts(Overviews.Builder builder, IotStats stats) {
         long offline = stats.offlineDevices();
         if (offline > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + offline + " 台启用设备不在线",
+            builder.alert(OverviewAlertLevel.WARNING, "devices-offline", "有 " + offline + " 台启用设备不在线",
                     alertCount(offline));
         }
         if (stats.pendingCommands() > 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "有 " + stats.pendingCommands()
+            builder.alert(OverviewAlertLevel.WARNING, "commands-no-ack", "有 " + stats.pendingCommands()
                     + " 条指令已发出但未收到回执", alertCount(stats.pendingCommands()));
         }
         if (stats.deviceActive() > 0 && stats.telemetry24h() == 0) {
-            builder.alert(OverviewAlertLevel.WARNING, "近 24 小时没有任何遥测上报，上报链路可能已断", null);
+            builder.alert(OverviewAlertLevel.WARNING, "telemetry-silent", "近 24 小时没有任何遥测上报，上报链路可能已断", null);
         }
         if (stats.rulesTotal() > 0 && stats.rulesEnabled() == 0) {
-            builder.alert(OverviewAlertLevel.INFO, "全部 " + stats.rulesTotal()
+            builder.alert(OverviewAlertLevel.INFO, "rules-all-disabled", "全部 " + stats.rulesTotal()
                     + " 条规则都已停用，遥测不再触发告警", null);
         }
         if (stats.deviceTotal() == 0) {
-            builder.alert(OverviewAlertLevel.INFO, "还没有登记任何设备，兵部暂时无哨可派", null);
+            builder.alert(OverviewAlertLevel.INFO, "empty", "还没有登记任何设备，兵部暂时无哨可派", null);
         }
     }
 
