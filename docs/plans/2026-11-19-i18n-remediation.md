@@ -341,15 +341,46 @@ key，不存在位置键回退；3 条静态扫描拿不到的手工键（messag
 | 阶段 | 内容 | 验收口径 |
 | --- | --- | --- |
 | P1（本轮） | `UserLocaleResolver`：用户 `ui.locale` > 租户 `ui.locale` > 平台默认 `zh-CN`，标签归一为 `zh-CN` / `en-US`；新增内网批量解析端点（供 message 等消费） | 单用户/批量解析正确；未配置回落 `zh-CN`；非法值不让调用失败；auth 单测覆盖三级回退与 JSON 两种写法 |
-| P2 | 发送链路持久化接收者 locale：`SendMessageRequest` 支持显式覆盖，`MessageSendServiceImpl` 解析并按接收者分组 | 同一请求多接收者可落到各自语言；显式覆盖优先；解析失败按 `zh-CN` |
-| P3 | `msg_template` 增加 locale 维度，按接收者语言选模板并分组发送（先 Email 试点） | 中英文接收者收到各自语言模板；缺译文回落默认模板 |
+| ~~P2~~ | ~~发送链路持久化接收者 locale：`SendMessageRequest` 支持显式覆盖，`MessageSendServiceImpl` 解析并按接收者分组~~ | **已落地（2026-11-28）** |
+| ~~P3~~ | ~~`msg_template` 增加 locale 维度，按接收者语言选模板并分组发送（先 Email 试点）~~ | **已落地（2026-11-28）** |
 
-**非目标**：不在 P1 改模板表结构，也不改现有发送行为；P2/P3 单独提测。
+**非目标**：不在 P1 改模板表结构，也不改现有发送行为。
 
 **P1 已落地（2026-11-24）**：新增 `UserConfigKeys.UI_LOCALE`、`UserLocaleResolver`
 （用户 > 租户 > `zh-CN`，兼容裸标签 / JSON 字符串 / `{"locale":...}`）、
 内网端点 `POST /user/v1/internal/config/locale/batch-resolve`；单测覆盖三级回退、
 两种 JSON 写法、非法值与缺上下文兜底。
+
+**P2/P3 已落地（2026-11-28，一次做完）**
+
+P2 单独上线没有可见效果（只落库语言、不选模板），分组代码会变成死代码，因此两阶段合并实现、
+分开验收。
+
+- **解析口径**：请求显式 `locale` > 用户 `ui.locale`（auth 已合并用户/租户/默认）> `zh-CN`。
+  `AuthUserLocaleClient` 批量调 `POST /user/v1/internal/config/locale/batch-resolve`
+  （按 `whale.message.locale.batch-size` 分批，默认 200），**任何失败折算成「未配置」**——
+  语言是展示层旁路，不能像接收人组那样拒绝发送。
+- **落库三处**：`msg_record.locale`（记录层展示语言）、`msg_delivery.locale`（该次投递语言）、
+  `recipients_json[].locale`（异步重建用）。异步投递、补偿与重试只读落库值，不再回查 auth。
+- **记录层语言规则**：显式 `locale` > 全体接收人语言一致时用该语言 > `zh-CN`。
+  站内信收件箱读的是记录层标题/正文，单人通知因此天然本地化；多语言广播回落默认语言，
+  各接收人仍按自己的语言收外部渠道消息（**已知边界**：INAPP 多语言广播无法用一条记录表达，
+  若要逐人本地化需给投递记录加标题/正文快照，本轮不做）。
+- **模板维度（V10）**：`msg_template.locale`（默认 `zh-CN`），唯一键从
+  `(tenant_id, template_code)` 放宽为 `(tenant_id, template_code, locale)`；
+  召回按「当前租户+目标语言 → 当前租户+zh-CN → 平台租户+目标语言 → 平台租户+zh-CN」
+  四级回落（`MessageTemplateLookup`）。内置 `SYSTEM_NOTICE` 补了英文版（id 尾 002）。
+- **去重口径**：显式标题/正文不被模板标题顶掉。做法是拿记录层字段与「记录语言模板」的渲染结果
+  逐字比对，相等才算「由模板渲染」、才参与本地化——OA 审批通知这类自带标题的生产者不受影响。
+- **规模**：新增 `MessageLocaleProperties`、`AuthUserLocaleClient`、`MessageLocaleResolver`、
+  `MessageTemplateLookup`；发送内核按语言分组渲染（语言 → 渠道 → 接收人），同语言共用一次召回；
+  admin 模板页加语言列/表单/筛选，契约 `message-schema.d.ts` 手工同步（服务未起无法重生成）。
+
+**验证**：message 模块 `-am test` 171 例全绿（新增 3 个组件测试 17 例、发送内核多语言 7 例、
+模板语言 2 例）；
+admin `tsc -b` 0 错、模板页 vitest 6 例全绿、eslint 0 警告；
+`check_admin_language`/`check_app_language`/`check_result_messages`/`check_overview_keys`
+与八项脚本门禁全 PASS。
 
 **管理端落库（2026-11-24）**：admin 语言切换改为正式运营能力——
 `LanguageSwitcher` 切换即调用 `PUT /auth/v1/user-config` 写入 `ui.locale`；

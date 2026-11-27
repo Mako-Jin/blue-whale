@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS msg_template (
     tenant_id        BIGINT        NOT NULL DEFAULT 1      COMMENT '租户ID（行级隔离）',
     template_code    VARCHAR(64)   NOT NULL                COMMENT '模板编码（租户内逻辑唯一）',
     template_name    VARCHAR(128)  NOT NULL                COMMENT '模板名称',
+    locale           VARCHAR(16)   NOT NULL DEFAULT 'zh-CN' COMMENT '模板语言：zh-CN / en-US',
     title_template   VARCHAR(255)  DEFAULT NULL            COMMENT '标题模板，支持 ${key} 占位符',
     content_template TEXT          DEFAULT NULL            COMMENT '内容模板，支持 ${key} 占位符',
     status           TINYINT       NOT NULL DEFAULT 1      COMMENT '状态：1 启用 / 0 停用',
@@ -27,7 +28,8 @@ CREATE TABLE IF NOT EXISTS msg_template (
     update_time      DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间',
     deleted          TINYINT       NOT NULL DEFAULT 0      COMMENT '逻辑删除：0 未删除 / 1 已删除',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_tenant_template_code (tenant_id, template_code),
+    UNIQUE KEY uk_tenant_template_code_locale (tenant_id, template_code, locale),
+    KEY idx_tenant_code_locale_status (tenant_id, template_code, locale, status),
     KEY idx_tenant_status (tenant_id, status)
 ) COMMENT='消息模板表';
 
@@ -43,6 +45,7 @@ CREATE TABLE IF NOT EXISTS msg_record (
     idempotency_key  VARCHAR(96)   DEFAULT NULL            COMMENT '幂等键（租户内唯一；NULL 不参与唯一约束）',
     title            VARCHAR(128)  DEFAULT NULL            COMMENT '消息标题',
     content          TEXT          DEFAULT NULL            COMMENT '消息正文',
+    locale           VARCHAR(16)   DEFAULT NULL            COMMENT '记录层展示语言：zh-CN / en-US',
     payload_json     TEXT          DEFAULT NULL            COMMENT '模板变量 JSON',
     recipients_json  TEXT          DEFAULT NULL            COMMENT '接收人列表 JSON（异步投递时重建投递对象）',
     channels         VARCHAR(128)  DEFAULT NULL            COMMENT '渠道列表（大写逗号分隔，如 INAPP,IM）',
@@ -71,6 +74,7 @@ CREATE TABLE IF NOT EXISTS msg_delivery (
     message_id         BIGINT       NOT NULL                COMMENT '消息ID（逻辑关联 msg_record.id）',
     channel            VARCHAR(16)  NOT NULL                COMMENT '渠道：INAPP / EMAIL / SMS / IM',
     recipient          VARCHAR(128) NOT NULL                COMMENT '接收标识：用户ID / 邮箱 / 手机号',
+    locale             VARCHAR(16)  DEFAULT NULL            COMMENT '本次投递使用的语言：zh-CN / en-US',
     status             VARCHAR(16)  NOT NULL                COMMENT '投递状态：SENT / DELIVERED / READ / BOUNCED / FAILED / SKIPPED / MOCKED',
     provider_message_id VARCHAR(128) DEFAULT NULL           COMMENT '渠道回执标识（可选）',
     error_message      VARCHAR(512) DEFAULT NULL            COMMENT '失败/跳过原因摘要',
@@ -167,10 +171,19 @@ CREATE TABLE IF NOT EXISTS msg_callback_task (
 -- ---------------------------------------------------------------------
 -- 4. 内置模板（平台租户共享）
 -- ---------------------------------------------------------------------
-INSERT INTO msg_template (id, tenant_id, template_code, template_name, title_template, content_template, status, remark)
-SELECT 900000000000000001, 1, 'SYSTEM_NOTICE', '系统通知', '系统通知', '${content}', 1, '内置示例模板：标题固定，正文取请求 content 或 payload.content'
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000001, 1, 'SYSTEM_NOTICE', '系统通知', 'zh-CN', '系统通知', '${content}', 1, '内置示例模板：标题固定，正文取请求 content 或 payload.content'
 FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000001 OR (tenant_id = 1 AND template_code = 'SYSTEM_NOTICE'));
+WHERE NOT EXISTS (SELECT 1 FROM msg_template
+                  WHERE id = 900000000000000001
+                     OR (tenant_id = 1 AND template_code = 'SYSTEM_NOTICE' AND locale = 'zh-CN'));
+
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000002, 1, 'SYSTEM_NOTICE', 'System notice', 'en-US', 'System notice', '${content}', 1, '内置示例模板英文版：标题固定，正文取请求 content 或 payload.content'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM msg_template
+                  WHERE id = 900000000000000002
+                     OR (tenant_id = 1 AND template_code = 'SYSTEM_NOTICE' AND locale = 'en-US'));
 
 -- ---------------------------------------------------------------------
 -- 5. 操作审计日志表（whale-spring-boot-starter @AuditLog 切面采集，

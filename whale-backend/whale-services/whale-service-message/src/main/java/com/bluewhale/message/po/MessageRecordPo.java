@@ -37,6 +37,14 @@ public class MessageRecordPo extends BaseEntity {
     /** 消息正文 */
     private String content;
 
+    /**
+     * 记录层展示语言（{@code zh-CN} / {@code en-US}）
+     *
+     * <p>标题/正文按该语言渲染落库；站内信收件箱读的就是这两个字段，所以单人通知
+     * 会按接收人语言展示，多语言广播回落默认语言（各接收人仍按自己的语言收外部渠道）。</p>
+     */
+    private String locale;
+
     /** 模板变量 JSON */
     private String payloadJson;
 

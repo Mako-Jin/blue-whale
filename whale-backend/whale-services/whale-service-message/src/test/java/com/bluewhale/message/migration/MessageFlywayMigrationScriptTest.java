@@ -51,8 +51,11 @@ class MessageFlywayMigrationScriptTest {
     void scriptsShouldBeVersionedAndNonDestructive() throws IOException {
         List<Path> scripts = migrationScripts();
         assertFalse(scripts.isEmpty(), "db/migration 目录下应至少存在一个迁移脚本");
+        // 版本号按数值排序后校验：文件名排序是字典序，V10 会排到 V1 前面（"V10__" < "V1__"），
+        // 直接按文件顺序断言递增会误报，也会掩盖真正的编号错乱
         List<Long> versions = scripts.stream()
                 .map(MessageFlywayMigrationScriptTest::versionOf)
+                .sorted()
                 .collect(Collectors.toList());
         assertEquals(versions.size(), Set.copyOf(versions).size(), "版本号不可重复：" + versions);
         for (int i = 1; i < versions.size(); i++) {

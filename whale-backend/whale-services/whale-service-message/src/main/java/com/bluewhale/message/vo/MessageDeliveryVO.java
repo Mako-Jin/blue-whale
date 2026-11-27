@@ -24,6 +24,9 @@ public class MessageDeliveryVO implements Serializable {
     /** 接收标识 */
     private String recipient;
 
+    /** 本次投递使用的语言（{@code zh-CN} / {@code en-US}） */
+    private String locale;
+
     /** 投递状态 */
     private String status;
 

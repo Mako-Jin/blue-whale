@@ -29,7 +29,7 @@ class MessageTemplateServiceImplTest {
     @Test
     @DisplayName("新增模板时编码规范化为大写并默认启用")
     void shouldCreateTemplateWithUppercaseCode() {
-        when(templateMapper.countByCodeIncludeDeleted("ORDER_PAID", 0L)).thenReturn(0L);
+        when(templateMapper.countByCodeIncludeDeleted("ORDER_PAID", "zh-CN", 0L)).thenReturn(0L);
         doAnswer(invocation -> {
             MessageTemplatePo template = invocation.getArgument(0);
             template.setId(1001L);
@@ -40,13 +40,41 @@ class MessageTemplateServiceImplTest {
 
         assertEquals(1001L, vo.getId());
         assertEquals("ORDER_PAID", vo.getTemplateCode());
+        assertEquals("zh-CN", vo.getLocale());
         assertEquals(1, vo.getStatus());
+    }
+
+    @Test
+    @DisplayName("同一编码可各存一份中英文，语言按标签归一")
+    void shouldAllowSameCodeForAnotherLocale() {
+        when(templateMapper.countByCodeIncludeDeleted("ORDER_PAID", "en-US", 0L)).thenReturn(0L);
+        doAnswer(invocation -> {
+            MessageTemplatePo template = invocation.getArgument(0);
+            template.setId(1002L);
+            return 1;
+        }).when(templateMapper).insert(any(MessageTemplatePo.class));
+        MessageTemplateSaveRequest request = request("order_paid");
+        request.setLocale("en");
+
+        MessageTemplateVO vo = service.create(request);
+
+        assertEquals("en-US", vo.getLocale());
+        assertEquals("ORDER_PAID", vo.getTemplateCode());
+    }
+
+    @Test
+    @DisplayName("不受支持的语言直接拒绝，避免落库后发送侧取不到")
+    void shouldRejectUnsupportedLocale() {
+        MessageTemplateSaveRequest request = request("ORDER_PAID");
+        request.setLocale("fr-FR");
+
+        assertThrows(BizException.class, () -> service.create(request));
     }
 
     @Test
     @DisplayName("模板编码重复时拒绝新增（含逻辑删除占用）")
     void shouldRejectDuplicateCode() {
-        when(templateMapper.countByCodeIncludeDeleted("ORDER_PAID", 0L)).thenReturn(1L);
+        when(templateMapper.countByCodeIncludeDeleted("ORDER_PAID", "zh-CN", 0L)).thenReturn(1L);
 
         assertThrows(BizException.class, () -> service.create(request("ORDER_PAID")));
     }

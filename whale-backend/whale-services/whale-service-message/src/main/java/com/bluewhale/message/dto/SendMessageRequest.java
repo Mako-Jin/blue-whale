@@ -55,6 +55,15 @@ public class SendMessageRequest implements Serializable {
     /** 模板变量 */
     private Map<String, Object> payload;
 
+    /**
+     * 消息语言（可选，最长 16）
+     *
+     * <p>生产者确知接收人语言时显式指定（{@code zh-CN} / {@code en-US}），优先于接收者的
+     * {@code ui.locale} 配置。不受支持的语言标签不拒绝发送，仅忽略并回落用户语言与平台默认。</p>
+     */
+    @Size(max = 16, message = "{validation.message.send.locale-size}")
+    private String locale;
+
     /** 渠道列表：INAPP / EMAIL / SMS / IM（元素级校验，非法渠道直接 400） */
     @NotEmpty(message = "{validation.message.send.channels-required}")
     @Size(max = 8, message = "{validation.message.send.channels-size}")

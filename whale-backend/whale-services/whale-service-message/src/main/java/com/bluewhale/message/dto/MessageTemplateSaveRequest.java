@@ -31,6 +31,15 @@ public class MessageTemplateSaveRequest implements Serializable {
     @Size(max = 128, message = "{validation.message.template.template-name-size}")
     private String templateName;
 
+    /**
+     * 模板语言（{@code zh-CN} / {@code en-US}）
+     *
+     * <p>新增时为空默认 {@code zh-CN}；更新时为空表示不修改。同编码可各存一份中英文，
+     * 发送时按接收者语言取对应模板，缺译文回落 {@code zh-CN}。</p>
+     */
+    @Size(max = 16, message = "{validation.message.template.locale-size}")
+    private String locale;
+
     /** 标题模板，支持 ${key} 占位符 */
     @Size(max = 255, message = "{validation.message.template.title-template-size}")
     private String titleTemplate;

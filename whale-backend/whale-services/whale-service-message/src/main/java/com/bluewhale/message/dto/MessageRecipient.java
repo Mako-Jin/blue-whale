@@ -36,6 +36,15 @@ public class MessageRecipient implements Serializable {
     private String phone;
 
     /**
+     * 生效语言（{@code zh-CN} / {@code en-US}）
+     *
+     * <p>由发送链路按「请求显式 &gt; 用户 {@code ui.locale} &gt; 平台默认」解析后写入，
+     * 随 {@code recipients_json} 落库；异步投递、补偿与重试据此选模板，不再回查 auth。</p>
+     */
+    @Size(max = 16, message = "{validation.message.recipient.locale-size}")
+    private String locale;
+
+    /**
      * 校验至少提供一个可达标识，避免落库 recipient="-" 的脏投递记录。
      *
      * <p>{@code @JsonIgnore}：这是校验派生属性而非接收字段，不参与异步投递的

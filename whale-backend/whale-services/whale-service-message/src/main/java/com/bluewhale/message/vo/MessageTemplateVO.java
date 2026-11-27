@@ -24,6 +24,9 @@ public class MessageTemplateVO implements Serializable {
     /** 模板名称 */
     private String templateName;
 
+    /** 模板语言：{@code zh-CN} / {@code en-US} */
+    private String locale;
+
     /** 标题模板 */
     private String titleTemplate;
 

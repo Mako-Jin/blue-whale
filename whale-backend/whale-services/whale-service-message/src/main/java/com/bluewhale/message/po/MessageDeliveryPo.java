@@ -30,6 +30,9 @@ public class MessageDeliveryPo extends BaseEntity {
     /** 接收标识：用户ID / 邮箱 / 手机号 */
     private String recipient;
 
+    /** 本次投递使用的语言（{@code zh-CN} / {@code en-US}）；重试按此语言重渲染 */
+    private String locale;
+
     /** 投递状态：SENT / DELIVERED / READ / BOUNCED / FAILED / SKIPPED / MOCKED */
     private String status;
 

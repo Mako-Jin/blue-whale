@@ -23,6 +23,9 @@ public class MessageTemplatePo extends BaseEntity {
     /** 模板名称 */
     private String templateName;
 
+    /** 模板语言：{@code zh-CN}（默认）/ {@code en-US}；同编码按语言各存一份 */
+    private String locale;
+
     /** 标题模板，支持 ${key} 占位符 */
     private String titleTemplate;
 

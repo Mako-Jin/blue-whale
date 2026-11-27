@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.core.i18n.LocaleSupport;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.message.converter.MessageConverter;
 import com.bluewhale.message.dto.MessageTemplateQueryRequest;
@@ -24,7 +25,8 @@ import java.util.Locale;
 /**
  * 消息模板管理服务实现。
  *
- * <p>模板编码在租户内唯一（逻辑删除行仍占用，避免复用后历史消息语义漂移）。
+ * <p>「模板编码 + 语言」在租户内唯一（逻辑删除行仍占用，避免复用后历史消息语义漂移）；
+ * 同编码可各存一份中英文，发送侧按接收者语言取模板、缺译文回落 {@code zh-CN}。
  * 平台共享模板位于默认租户，业务租户只维护自身模板；发送侧当前租户未配置时回落到平台模板。</p>
  *
  * @author BlueWhale
@@ -50,6 +52,8 @@ public class MessageTemplateServiceImpl implements MessageTemplateService {
         wrapper.like(StringUtils.hasText(request.getTemplateName()), MessageTemplatePo::getTemplateName,
                 request.getTemplateName());
         wrapper.eq(request.getStatus() != null, MessageTemplatePo::getStatus, request.getStatus());
+        wrapper.eq(StringUtils.hasText(request.getLocale()), MessageTemplatePo::getLocale,
+                StringUtils.hasText(request.getLocale()) ? normalizeLocale(request.getLocale()) : null);
         wrapper.orderByDesc(MessageTemplatePo::getCreateTime);
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
         Page<MessageTemplatePo> page = templateMapper.selectPage(new Page<>(request.getCurrent(), size), wrapper);
@@ -67,9 +71,11 @@ public class MessageTemplateServiceImpl implements MessageTemplateService {
     @Transactional(rollbackFor = Exception.class)
     public MessageTemplateVO create(MessageTemplateSaveRequest request) {
         String code = normalizeCode(request.getTemplateCode());
-        assertCodeUnique(code, null);
+        String locale = normalizeLocale(request.getLocale());
+        assertCodeUnique(code, locale, null);
         MessageTemplatePo template = MessageConverter.INSTANCE.toEntity(request);
         template.setTemplateCode(code);
+        template.setLocale(locale);
         template.setStatus(request.getStatus() == null ? STATUS_ENABLED : normalizeStatus(request.getStatus()));
         templateMapper.insert(template);
         log.info("消息模板已创建: id={}, code={}", template.getId(), template.getTemplateCode());
@@ -81,10 +87,15 @@ public class MessageTemplateServiceImpl implements MessageTemplateService {
     public MessageTemplateVO update(Long id, MessageTemplateSaveRequest request) {
         MessageTemplatePo template = requireTemplate(id);
         Integer originalStatus = template.getStatus();
+        String originalLocale = template.getLocale();
         String code = normalizeCode(request.getTemplateCode());
-        assertCodeUnique(code, id);
+        String locale = StringUtils.hasText(request.getLocale())
+                ? normalizeLocale(request.getLocale()) : originalLocale;
+        assertCodeUnique(code, locale, id);
         MessageConverter.INSTANCE.updateEntity(request, template);
         template.setTemplateCode(code);
+        // 未传语言时保留原值：MapStruct 会把 null 一并覆盖，不能直接依赖数据库的 NOT_NULL 更新策略
+        template.setLocale(locale);
         // 未传状态时保留原值：MapStruct 会把 null 一并覆盖，不能直接依赖数据库的 NOT_NULL 更新策略
         template.setStatus(request.getStatus() == null ? originalStatus : normalizeStatus(request.getStatus()));
         templateMapper.updateById(template);
@@ -116,17 +127,36 @@ public class MessageTemplateServiceImpl implements MessageTemplateService {
     }
 
     /**
-     * 校验模板编码在租户内唯一。
+     * 校验「模板编码 + 语言」在租户内唯一。
      *
      * @param code      模板编码
+     * @param locale    模板语言
      * @param excludeId 更新时排除自身ID，新增传 {@code null}
      */
-    private void assertCodeUnique(String code, Long excludeId) {
+    private void assertCodeUnique(String code, String locale, Long excludeId) {
         long exclude = excludeId == null ? 0L : excludeId;
-        if (templateMapper.countByCodeIncludeDeleted(code, exclude) > 0) {
+        if (templateMapper.countByCodeIncludeDeleted(code, locale, exclude) > 0) {
             throw new BizException(ErrorCode.PARAM_ERROR, "message.template.code-exists",
-                    "模板编码已存在: " + code, code);
+                    "模板编码已存在: " + code + "（" + locale + "）", code, locale);
         }
+    }
+
+    /**
+     * 归一化模板语言：空值按默认语言；不受支持的语言直接拒绝，避免落库后发送侧取不到。
+     *
+     * @param locale 原始语言标签
+     * @return 归一化语言（{@code zh-CN} / {@code en-US}）
+     */
+    private static String normalizeLocale(String locale) {
+        if (!StringUtils.hasText(locale)) {
+            return LocaleSupport.DEFAULT_LANGUAGE;
+        }
+        String normalized = LocaleSupport.normalize(locale);
+        if (normalized == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "message.template.locale-invalid",
+                    "模板语言仅支持 zh-CN / en-US: " + locale, locale);
+        }
+        return normalized;
     }
 
     /**

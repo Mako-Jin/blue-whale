@@ -127,6 +127,12 @@ whale:
       enabled: ${WHALE_MESSAGE_RECIPIENT_ENABLED:true}
       auth-base-url: ${WHALE_MESSAGE_RECIPIENT_AUTH_BASE_URL:http://127.0.0.1:8081}
       max-members: ${WHALE_MESSAGE_RECIPIENT_MAX_MEMBERS:100}
+    # 接收者语言：异步链路没有请求上下文，按「请求显式 > 用户 ui.locale > zh-CN」解析；
+    # 解析失败一律回落默认语言，不阻断投递（语言是展示层属性）。
+    locale:
+      enabled: ${WHALE_MESSAGE_LOCALE_ENABLED:true}
+      auth-base-url: ${WHALE_MESSAGE_LOCALE_AUTH_BASE_URL:http://127.0.0.1:8081}
+      batch-size: ${WHALE_MESSAGE_LOCALE_BATCH_SIZE:200}
     # 历史消息归档：只导出不删除，按租户水位增量上传 NDJSON 到 whale-file；默认关闭。
     archive:
       enabled: ${WHALE_MESSAGE_ARCHIVE_ENABLED:false}

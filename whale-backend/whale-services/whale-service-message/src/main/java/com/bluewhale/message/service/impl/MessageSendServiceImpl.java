@@ -6,6 +6,7 @@ import com.bluewhale.common.context.RequestContext;
 import com.bluewhale.common.context.RequestContextHolder;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.core.i18n.LocaleSupport;
 import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.message.channel.ChannelGuard;
@@ -27,12 +28,13 @@ import com.bluewhale.message.enums.MessagePriority;
 import com.bluewhale.message.enums.MessageStatus;
 import com.bluewhale.message.mapper.MessageDeliveryMapper;
 import com.bluewhale.message.mapper.MessageRecordMapper;
-import com.bluewhale.message.mapper.MessageTemplateMapper;
 import com.bluewhale.message.service.MessageSendService;
 import com.bluewhale.message.support.CallbackUrlGuard;
 import com.bluewhale.message.support.MessageMetrics;
+import com.bluewhale.message.support.MessageLocaleResolver;
 import com.bluewhale.message.support.MessageRecipientResolver;
 import com.bluewhale.message.support.MessageStatusAggregator;
+import com.bluewhale.message.support.MessageTemplateLookup;
 import com.bluewhale.message.support.TemplateRenderer;
 import com.bluewhale.message.vo.MessageDeliveryVO;
 import com.bluewhale.message.vo.SendMessageResult;
@@ -47,10 +49,11 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -70,9 +73,6 @@ import java.util.stream.Collectors;
 @Service
 public class MessageSendServiceImpl implements MessageSendService {
 
-    /** 模板启用状态 */
-    private static final int TEMPLATE_ENABLED = 1;
-
     /** 渠道侧消息标识最大长度（列宽 128） */
     private static final int PROVIDER_MESSAGE_ID_MAX_LENGTH = 128;
 
@@ -80,7 +80,6 @@ public class MessageSendServiceImpl implements MessageSendService {
 
     private final MessageDeliveryMapper deliveryMapper;
 
-    private final MessageTemplateMapper templateMapper;
 
     private final ObjectMapper objectMapper;
 
@@ -98,6 +97,11 @@ public class MessageSendServiceImpl implements MessageSendService {
 
     private final MessageRecipientResolver recipientResolver;
 
+    /** 模板召回（按租户与语言两级回落） */
+    private final MessageTemplateLookup templateLookup;
+
+    private final MessageLocaleResolver localeResolver;
+
     /** 渠道适配器缓存：Bean 生命周期内注册表不变，首次使用时构建一次 */
     private volatile Map<MessageChannel, MessageChannelSender> senderCache;
 
@@ -106,7 +110,7 @@ public class MessageSendServiceImpl implements MessageSendService {
      *
      * @param recordMapper    消息记录 Mapper
      * @param deliveryMapper  投递记录 Mapper
-     * @param templateMapper  模板 Mapper
+     * @param templateLookup  模板召回（按租户与语言回落）
      * @param objectMapper    JSON 映射器
      * @param properties      渠道配置
      * @param senders         渠道适配器
@@ -115,10 +119,11 @@ public class MessageSendServiceImpl implements MessageSendService {
      * @param sendProperties  投递配置
      * @param dispatchExecutor 异步投递调度器（按优先级出队）
      * @param recipientResolver 接收人解析（含接收人组展开）
+     * @param localeResolver    接收者语言解析（请求显式 &gt; 用户配置 &gt; 默认）
      */
     public MessageSendServiceImpl(MessageRecordMapper recordMapper,
                                   MessageDeliveryMapper deliveryMapper,
-                                  MessageTemplateMapper templateMapper,
+                                  MessageTemplateLookup templateLookup,
                                   ObjectMapper objectMapper,
                                   MessageChannelProperties properties,
                                   List<MessageChannelSender> senders,
@@ -126,10 +131,10 @@ public class MessageSendServiceImpl implements MessageSendService {
                                   MessageMetrics metrics,
                                   MessageSendProperties sendProperties,
                                   MessageDispatchExecutor dispatchExecutor,
-                                  MessageRecipientResolver recipientResolver) {
+                                  MessageRecipientResolver recipientResolver,
+                                  MessageLocaleResolver localeResolver) {
         this.recordMapper = recordMapper;
         this.deliveryMapper = deliveryMapper;
-        this.templateMapper = templateMapper;
         this.objectMapper = objectMapper;
         this.properties = properties;
         this.senders = senders;
@@ -138,6 +143,8 @@ public class MessageSendServiceImpl implements MessageSendService {
         this.sendProperties = sendProperties;
         this.dispatchExecutor = dispatchExecutor;
         this.recipientResolver = recipientResolver;
+        this.templateLookup = templateLookup;
+        this.localeResolver = localeResolver;
     }
 
     @Override
@@ -155,9 +162,14 @@ public class MessageSendServiceImpl implements MessageSendService {
                     return buildResult(existing, true);
                 }
             }
-            MessageTemplatePo template = resolveTemplate(request.getTemplateCode());
             List<MessageRecipient> recipients = recipientResolver.resolve(request, tenantId);
-            MessageRecordPo record = buildRecord(request, template, recipients);
+            // 语言必须先于模板解析：记录层语言决定标题/正文按哪种语言落库，
+            // 而模板本身也按「编码 + 语言」取（缺译文回落 zh-CN）
+            String explicitLocale = localeResolver.explicitLocale(request.getLocale());
+            localeResolver.fill(recipients, explicitLocale, tenantId);
+            String recordLocale = localeResolver.recordLocale(explicitLocale, recipients);
+            MessageTemplatePo template = templateLookup.require(request.getTemplateCode(), recordLocale);
+            MessageRecordPo record = buildRecord(request, template, recipients, recordLocale);
             try {
                 recordMapper.insert(record);
             } catch (DuplicateKeyException e) {
@@ -202,6 +214,8 @@ public class MessageSendServiceImpl implements MessageSendService {
         }
         Map<MessageChannel, MessageChannelSender> senderMap = senderMap();
         Map<String, Object> payload = parsePayload(record.getPayloadJson());
+        Map<String, Rendered> renderedCache = new HashMap<>();
+        Map<String, MessageTemplatePo> templateCache = new HashMap<>();
         for (MessageDeliveryPo delivery : failed) {
             MessageChannel channel = MessageChannel.parse(delivery.getChannel());
             if (channel == null) {
@@ -221,7 +235,11 @@ public class MessageSendServiceImpl implements MessageSendService {
                         "result.message.send.recipient-unparsable", "接收标识不可解析: {0}", delivery.getRecipient())));
                 continue;
             }
-            updateDelivery(delivery, sendGuarded(sender, record, payload, channel, recipient));
+            // 重试沿用该条投递首次使用的语言（历史行没有语言时按默认语言重渲染并回填）
+            String locale = deliveryLocale(delivery);
+            delivery.setLocale(locale);
+            Rendered rendered = renderFor(record, locale, payload, renderedCache, templateCache);
+            updateDelivery(delivery, sendGuarded(sender, record, payload, rendered, channel, recipient));
         }
         List<MessageDeliveryPo> deliveries = selectDeliveries(record.getId());
         record.setStatus(aggregateStatus(deliveries).name());
@@ -335,6 +353,8 @@ public class MessageSendServiceImpl implements MessageSendService {
         request.setChannels(splitChannels(record.getChannels()));
         request.setRecipients(parseRecipients(record.getRecipientsJson()));
         request.setPayload(parsePayload(record.getPayloadJson()));
+        // 模板编码与接收人语言都要回到请求里：异步投递按语言重渲染，不能只发记录层的单一文案
+        request.setTemplateCode(record.getTemplateCode());
         return request;
     }
 
@@ -389,46 +409,6 @@ public class MessageSendServiceImpl implements MessageSendService {
         return recordMapper.selectOne(wrapper);
     }
 
-    /**
-     * 解析模板：当前租户优先，业务租户未配置时回落到平台租户共享模板。
-     *
-     * @param templateCode 模板编码（可为空）
-     * @return 模板；未使用模板时为 {@code null}
-     */
-    private MessageTemplatePo resolveTemplate(String templateCode) {
-        if (!StringUtils.hasText(templateCode)) {
-            return null;
-        }
-        String code = templateCode.trim().toUpperCase(Locale.ROOT);
-        MessageTemplatePo template = selectTemplate(code);
-        Long tenantId = TenantContext.get();
-        if (template == null && tenantId != null && tenantId != TenantContext.DEFAULT_TENANT_ID) {
-            TenantContext.set(TenantContext.DEFAULT_TENANT_ID);
-            try {
-                template = selectTemplate(code);
-            } finally {
-                TenantContext.set(tenantId);
-            }
-        }
-        if (template == null) {
-            throw new BizException(ErrorCode.NOT_FOUND, "message.template.not-found",
-                    "消息模板不存在: " + code, code);
-        }
-        return template;
-    }
-
-    /**
-     * 在当前租户上下文中按编码查询启用模板。
-     *
-     * @param templateCode 模板编码
-     * @return 模板；不存在时为 {@code null}
-     */
-    private MessageTemplatePo selectTemplate(String templateCode) {
-        LambdaQueryWrapper<MessageTemplatePo> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(MessageTemplatePo::getTemplateCode, templateCode)
-                .eq(MessageTemplatePo::getStatus, TEMPLATE_ENABLED);
-        return templateMapper.selectOne(wrapper);
-    }
 
     /**
      * 构造消息记录。
@@ -436,10 +416,11 @@ public class MessageSendServiceImpl implements MessageSendService {
      * @param request    发送请求
      * @param template   模板（可为 {@code null}）
      * @param recipients 解析后的接收人（已展开接收人组）
+     * @param recordLocale 记录层展示语言
      * @return 消息记录
      */
     private MessageRecordPo buildRecord(SendMessageRequest request, MessageTemplatePo template,
-                                        List<MessageRecipient> recipients) {
+                                        List<MessageRecipient> recipients, String recordLocale) {
         MessageRecordPo record = new MessageRecordPo();
         record.setBizType(request.getBizType());
         record.setBizId(request.getBizId());
@@ -453,6 +434,7 @@ public class MessageSendServiceImpl implements MessageSendService {
         }
         record.setTitle(title);
         record.setContent(content);
+        record.setLocale(recordLocale);
         record.setPayloadJson(toJson(request.getPayload()));
         record.setRecipientsJson(toJson(recipients));
         record.setChannels(normalizeChannels(request.getChannels()));
@@ -539,7 +521,10 @@ public class MessageSendServiceImpl implements MessageSendService {
     }
 
     /**
-     * 逐渠道、逐接收人投递并落投递记录。
+     * 按语言分组后逐渠道、逐接收人投递并落投递记录。
+     *
+     * <p>发送顺序：语言 → 渠道 → 接收人。同一语言的接收人共用一次模板召回与渲染，
+     * 多语言消息因此只按语言种类数付出渲染成本，而不是按接收人数量。</p>
      *
      * @param record     消息记录
      * @param request    发送请求
@@ -561,21 +546,135 @@ public class MessageSendServiceImpl implements MessageSendService {
             }
             channels.add(channel);
         }
+        Map<String, Object> payload = request.getPayload();
+        Map<String, Rendered> renderedCache = new HashMap<>();
+        Map<String, MessageTemplatePo> templateCache = new HashMap<>();
         List<MessageDeliveryPo> deliveries = new ArrayList<>();
-        for (MessageChannel channel : channels) {
-            MessageChannelSender sender = senderMap.get(channel);
-            for (MessageRecipient recipient : distinctRecipients) {
-                ChannelResult result;
-                if (sender == null) {
-                    result = ChannelResult.skipped(ResultMessages.text(
-                            "result.message.send.channel-unimplemented", "渠道未实现: {0}", channel.name()));
-                } else {
-                    result = sendGuarded(sender, record, request.getPayload(), channel, recipient);
+        for (Map.Entry<String, List<MessageRecipient>> group
+                : localeResolver.groupByLocale(distinctRecipients).entrySet()) {
+            Rendered rendered = renderFor(record, group.getKey(), payload, renderedCache, templateCache);
+            for (MessageChannel channel : channels) {
+                MessageChannelSender sender = senderMap.get(channel);
+                for (MessageRecipient recipient : group.getValue()) {
+                    ChannelResult result;
+                    if (sender == null) {
+                        result = ChannelResult.skipped(ResultMessages.text(
+                                "result.message.send.channel-unimplemented", "渠道未实现: {0}", channel.name()));
+                    } else {
+                        result = sendGuarded(sender, record, payload, rendered, channel, recipient);
+                    }
+                    deliveries.add(insertDelivery(record, channel, recipient, group.getKey(), result));
                 }
-                deliveries.add(insertDelivery(record, channel, recipient, result));
             }
         }
         return deliveries;
+    }
+
+    /**
+     * 一次投递使用的标题与正文。
+     *
+     * @param title   标题
+     * @param content 正文
+     */
+    private record Rendered(String title, String content) {
+    }
+
+    /**
+     * 取指定语言的渲染结果（按语言缓存，同一语言只渲染一次）。
+     *
+     * @param record        消息记录
+     * @param locale        目标语言
+     * @param payload       模板变量
+     * @param renderedCache 语言到渲染结果的缓存
+     * @param templateCache 语言到模板的缓存
+     * @return 渲染结果
+     */
+    private Rendered renderFor(MessageRecordPo record, String locale, Map<String, Object> payload,
+                               Map<String, Rendered> renderedCache,
+                               Map<String, MessageTemplatePo> templateCache) {
+        Rendered cached = renderedCache.get(locale);
+        if (cached != null) {
+            return cached;
+        }
+        Rendered rendered = render(record, locale, payload, templateCache);
+        renderedCache.put(locale, rendered);
+        return rendered;
+    }
+
+    /**
+     * 渲染指定语言的标题与正文。
+     *
+     * <p>三条护栏：</p>
+     * <ul>
+     *   <li>记录层已按该语言渲染过 → 直接复用，避免二次渲染漂移；</li>
+     *   <li>没有模板编码 / 目标语言缺译文 / 模板已被删 → 复用记录层文案；</li>
+     *   <li>记录层字段与「记录语言模板」的渲染结果不相等 → 该字段来自请求显式文案
+     *       （如 OA 审批通知自带标题），任何语言都沿用，避免被模板标题顶掉。</li>
+     * </ul>
+     *
+     * @param record        消息记录
+     * @param locale        目标语言
+     * @param payload       模板变量
+     * @param templateCache 语言到模板的缓存
+     * @return 渲染结果
+     */
+    private Rendered render(MessageRecordPo record, String locale, Map<String, Object> payload,
+                            Map<String, MessageTemplatePo> templateCache) {
+        Rendered base = new Rendered(record.getTitle(), record.getContent());
+        String recordLocale = StringUtils.hasText(record.getLocale())
+                ? record.getLocale() : LocaleSupport.DEFAULT_LANGUAGE;
+        if (locale.equals(recordLocale) || !StringUtils.hasText(record.getTemplateCode())) {
+            return base;
+        }
+        MessageTemplatePo template = templateOf(record.getTemplateCode(), locale, templateCache);
+        if (template == null) {
+            return base;
+        }
+        MessageTemplatePo recordTemplate = templateOf(record.getTemplateCode(), recordLocale, templateCache);
+        String title = renderedFromTemplate(record.getTitle(), recordTemplate, payload, true)
+                ? TemplateRenderer.render(template.getTitleTemplate(), payload) : record.getTitle();
+        String content = renderedFromTemplate(record.getContent(), recordTemplate, payload, false)
+                ? TemplateRenderer.render(template.getContentTemplate(), payload) : record.getContent();
+        return new Rendered(title, content);
+    }
+
+    /**
+     * 取模板（按语言缓存，含四种回落组合）。
+     *
+     * @param templateCode  模板编码
+     * @param locale        目标语言
+     * @param templateCache 语言到模板的缓存
+     * @return 模板；不存在时为 {@code null}
+     */
+    private MessageTemplatePo templateOf(String templateCode, String locale,
+                                         Map<String, MessageTemplatePo> templateCache) {
+        if (templateCache.containsKey(locale)) {
+            return templateCache.get(locale);
+        }
+        MessageTemplatePo template = templateLookup.find(templateCode, locale);
+        templateCache.put(locale, template);
+        return template;
+    }
+
+    /**
+     * 判断记录层字段是否由模板渲染而来。
+     *
+     * @param value          记录层字段值
+     * @param recordTemplate 记录层语言对应的模板（可为 {@code null}）
+     * @param payload        模板变量
+     * @param title          是否判断标题（{@code false} 判断正文）
+     * @return 由模板渲染时返回 {@code true}
+     */
+    private static boolean renderedFromTemplate(String value, MessageTemplatePo recordTemplate,
+                                                Map<String, Object> payload, boolean title) {
+        if (recordTemplate == null || value == null) {
+            return false;
+        }
+        String text = title ? recordTemplate.getTitleTemplate() : recordTemplate.getContentTemplate();
+        if (!StringUtils.hasText(text)) {
+            return false;
+        }
+        return Objects.equals(value, TemplateRenderer.render(text, payload));
     }
 
     /**
@@ -632,21 +731,22 @@ public class MessageSendServiceImpl implements MessageSendService {
      * @param sender    渠道适配器
      * @param record    消息记录
      * @param payload   模板变量
+     * @param rendered  本次投递使用的标题与正文
      * @param channel   渠道
      * @param recipient 接收人
      * @return 发送结果
      */
     private ChannelResult safeSend(MessageChannelSender sender, MessageRecordPo record,
-                                   Map<String, Object> payload, MessageChannel channel,
-                                   MessageRecipient recipient) {
+                                   Map<String, Object> payload, Rendered rendered,
+                                   MessageChannel channel, MessageRecipient recipient) {
         try {
             return sender.send(ChannelMessage.builder()
                     .messageId(record.getId())
                     .tenantId(TenantContext.get())
                     .bizType(record.getBizType())
                     .bizId(record.getBizId())
-                    .title(record.getTitle())
-                    .content(record.getContent())
+                    .title(rendered.title())
+                    .content(rendered.content())
                     .payload(payload)
                     .recipient(recipient)
                     .build());
@@ -667,13 +767,14 @@ public class MessageSendServiceImpl implements MessageSendService {
      * @param sender    渠道适配器
      * @param record    消息记录
      * @param payload   模板变量
+     * @param rendered  本次投递使用的标题与正文
      * @param channel   渠道
      * @param recipient 接收人
      * @return 发送结果
      */
     private ChannelResult sendGuarded(MessageChannelSender sender, MessageRecordPo record,
-                                      Map<String, Object> payload, MessageChannel channel,
-                                      MessageRecipient recipient) {
+                                      Map<String, Object> payload, Rendered rendered,
+                                      MessageChannel channel, MessageRecipient recipient) {
         if (isExpired(record)) {
             log.info("消息已过期，跳过投递: messageId={}, channel={}, expireAt={}",
                     record.getId(), channel, record.getExpireAt());
@@ -690,7 +791,7 @@ public class MessageSendServiceImpl implements MessageSendService {
             return ChannelResult.skipped(decision.reason());
         }
         long startNanos = System.nanoTime();
-        ChannelResult result = safeSend(sender, record, payload, channel, recipient);
+        ChannelResult result = safeSend(sender, record, payload, rendered, channel, recipient);
         channelGuard.record(channel, guard, result.getStatus());
         metrics.recordSend(channel, result.getStatus(), System.nanoTime() - startNanos);
         return result;
@@ -727,15 +828,18 @@ public class MessageSendServiceImpl implements MessageSendService {
      * @param record    消息记录
      * @param channel   渠道
      * @param recipient 接收人
+     * @param locale    本次投递使用的语言
      * @param result    发送结果
      * @return 投递记录
      */
     private MessageDeliveryPo insertDelivery(MessageRecordPo record, MessageChannel channel,
-                                             MessageRecipient recipient, ChannelResult result) {
+                                             MessageRecipient recipient, String locale,
+                                             ChannelResult result) {
         MessageDeliveryPo delivery = new MessageDeliveryPo();
         delivery.setMessageId(record.getId());
         delivery.setChannel(channel.name());
         delivery.setRecipient(resolveRecipient(channel, recipient));
+        delivery.setLocale(locale);
         delivery.setStatus(result.getStatus().name());
         delivery.setProviderMessageId(truncate(result.getProviderMessageId(), PROVIDER_MESSAGE_ID_MAX_LENGTH));
         delivery.setErrorMessage(truncate(result.getErrorMessage(), 512));
@@ -864,6 +968,17 @@ public class MessageSendServiceImpl implements MessageSendService {
             case SMS -> result.setPhone(recipient);
         }
         return result;
+    }
+
+    /**
+     * 取投递记录使用的语言；历史行（语言列上线前落库）没有语言，按默认语言处理。
+     *
+     * @param delivery 投递记录
+     * @return 归一化语言
+     */
+    private static String deliveryLocale(MessageDeliveryPo delivery) {
+        String normalized = LocaleSupport.normalize(delivery.getLocale());
+        return normalized == null ? LocaleSupport.DEFAULT_LANGUAGE : normalized;
     }
 
     /**

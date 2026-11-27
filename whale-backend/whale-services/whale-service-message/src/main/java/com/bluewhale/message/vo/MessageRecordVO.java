@@ -37,6 +37,9 @@ public class MessageRecordVO implements Serializable {
     /** 正文 */
     private String content;
 
+    /** 记录层展示语言：{@code zh-CN} / {@code en-US} */
+    private String locale;
+
     /** 模板变量 JSON */
     private String payloadJson;
 

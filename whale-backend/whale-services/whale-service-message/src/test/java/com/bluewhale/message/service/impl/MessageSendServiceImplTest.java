@@ -8,6 +8,7 @@ import com.bluewhale.message.channel.ChannelMessage;
 import com.bluewhale.message.channel.ChannelResult;
 import com.bluewhale.message.channel.MessageChannelSender;
 import com.bluewhale.message.config.MessageChannelProperties;
+import com.bluewhale.message.config.MessageLocaleProperties;
 import com.bluewhale.message.config.MessageRecipientProperties;
 import com.bluewhale.message.config.MessageSendProperties;
 import com.bluewhale.message.dto.MessageRecipient;
@@ -19,8 +20,10 @@ import com.bluewhale.message.enums.MessageChannel;
 import com.bluewhale.message.enums.MessagePriority;
 import com.bluewhale.message.mapper.MessageDeliveryMapper;
 import com.bluewhale.message.mapper.MessageRecordMapper;
-import com.bluewhale.message.mapper.MessageTemplateMapper;
 import com.bluewhale.message.support.AuthRecipientGroupClient;
+import com.bluewhale.message.support.AuthUserLocaleClient;
+import com.bluewhale.message.support.MessageLocaleResolver;
+import com.bluewhale.message.support.MessageTemplateLookup;
 import com.bluewhale.message.support.MessageMetrics;
 import com.bluewhale.message.support.MessageRecipientResolver;
 import com.bluewhale.message.vo.SendMessageResult;
@@ -29,9 +32,11 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.stubbing.Answer;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -43,6 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -62,7 +68,7 @@ class MessageSendServiceImplTest {
 
     private final MessageDeliveryMapper deliveryMapper = mock(MessageDeliveryMapper.class);
 
-    private final MessageTemplateMapper templateMapper = mock(MessageTemplateMapper.class);
+    private final MessageTemplateLookup templateLookup = mock(MessageTemplateLookup.class);
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -83,6 +89,13 @@ class MessageSendServiceImplTest {
     private final MessageRecipientResolver recipientResolver = new MessageRecipientResolver(
             recipientProperties, groupClient);
 
+    private final MessageLocaleProperties localeProperties = new MessageLocaleProperties();
+
+    private final AuthUserLocaleClient localeClient = mock(AuthUserLocaleClient.class);
+
+    private final MessageLocaleResolver localeResolver = new MessageLocaleResolver(
+            localeProperties, localeClient);
+
     /**
      * 构造带指定渠道适配器的发送服务。
      *
@@ -91,13 +104,13 @@ class MessageSendServiceImplTest {
      */
     private MessageSendServiceImpl service(MessageChannelSender... senders) {
         stubInsert();
-        return new MessageSendServiceImpl(recordMapper, deliveryMapper, templateMapper,
+        return new MessageSendServiceImpl(recordMapper, deliveryMapper, templateLookup,
                 objectMapper, properties, List.of(senders), new ChannelGuard(),
                 new MessageMetrics(new SimpleMeterRegistry()), sendProperties,
                 (priority, task) -> {
                     submittedPriorities.add(priority);
                     tasks.add(task);
-                }, recipientResolver);
+                }, recipientResolver, localeResolver);
     }
 
     /**
@@ -135,7 +148,8 @@ class MessageSendServiceImplTest {
         template.setTitleTemplate("通知-${name}");
         template.setContentTemplate("内容-${name}");
         template.setStatus(1);
-        when(templateMapper.selectOne(any(Wrapper.class))).thenReturn(template);
+        when(templateLookup.require(eq("SYSTEM_NOTICE"), any())).thenReturn(template);
+        when(templateLookup.find(eq("SYSTEM_NOTICE"), any())).thenReturn(template);
 
         MessageChannelSender inapp = sender(MessageChannel.INAPP, ChannelResult.sent("1001"));
         MessageChannelSender sms = sender(MessageChannel.SMS, ChannelResult.mocked());
@@ -408,6 +422,217 @@ class MessageSendServiceImplTest {
         assertTrue(inserted.getRecipientsJson().contains("2001"));
         assertTrue(inserted.getRecipientsJson().contains("2002"));
         verify(deliveryMapper, times(3)).insert(any(MessageDeliveryPo.class));
+    }
+
+    @Test
+    @DisplayName("多语言接收人各收各的语言，投递记录写明本次语言")
+    void shouldRenderPerRecipientLocale() {
+        stubTemplates(templatePair());
+        localeClientStub(Map.of(2001L, "zh-CN", 2002L, "en-US"));
+        MessageChannelSender email = sender(MessageChannel.EMAIL, ChannelResult.sent("p-1"));
+
+        SendMessageResult result = service(email).send(bilingualRequest());
+
+        ArgumentCaptor<ChannelMessage> sent = ArgumentCaptor.forClass(ChannelMessage.class);
+        verify(email, times(2)).send(sent.capture());
+        assertEquals(List.of("内容-蓝鲸", "Body-蓝鲸"),
+                sent.getAllValues().stream().map(ChannelMessage::getContent).toList());
+        assertEquals("zh-CN", result.getDeliveries().get(0).getLocale());
+        assertEquals("en-US", result.getDeliveries().get(1).getLocale());
+        // 多语言广播无法用一条记录表达，记录层回落默认语言
+        MessageRecordPo inserted = captureInserted();
+        assertEquals("zh-CN", inserted.getLocale());
+        assertEquals("内容-蓝鲸", inserted.getContent());
+    }
+
+    @Test
+    @DisplayName("请求显式语言覆盖用户配置，记录层与投递全按该语言")
+    void shouldPreferExplicitLocale() {
+        stubTemplates(templatePair());
+        localeClientStub(Map.of(2001L, "zh-CN", 2002L, "zh-CN"));
+        SendMessageRequest request = bilingualRequest();
+        request.setLocale("en-US");
+        MessageChannelSender email = sender(MessageChannel.EMAIL, ChannelResult.sent("p-1"));
+
+        service(email).send(request);
+
+        ArgumentCaptor<ChannelMessage> sent = ArgumentCaptor.forClass(ChannelMessage.class);
+        verify(email, times(2)).send(sent.capture());
+        assertTrue(sent.getAllValues().stream().allMatch(message -> "Body-蓝鲸".equals(message.getContent())));
+        assertEquals("en-US", captureInserted().getLocale());
+        assertEquals("Notice-蓝鲸", captureInserted().getTitle());
+    }
+
+    @Test
+    @DisplayName("语言解析无结果时回落默认语言，不阻断投递")
+    void shouldFallbackToDefaultLocale() {
+        stubTemplates(templatePair());
+        localeClientStub(Map.of());
+        MessageChannelSender email = sender(MessageChannel.EMAIL, ChannelResult.sent("p-1"));
+
+        SendMessageResult result = service(email).send(bilingualRequest());
+
+        assertEquals(2, result.getDeliveries().size());
+        assertTrue(result.getDeliveries().stream().allMatch(delivery -> "zh-CN".equals(delivery.getLocale())));
+    }
+
+    @Test
+    @DisplayName("目标语言缺译文时回落中文模板，投递语言仍记接收人语言")
+    void shouldFallbackToChineseTemplate() {
+        Map<String, MessageTemplatePo> chineseOnly = new HashMap<>();
+        chineseOnly.put("zh-CN", template("zh-CN", "通知-${name}", "内容-${name}"));
+        stubTemplates(chineseOnly);
+        localeClientStub(Map.of(2001L, "zh-CN", 2002L, "en-US"));
+        MessageChannelSender email = sender(MessageChannel.EMAIL, ChannelResult.sent("p-1"));
+
+        SendMessageResult result = service(email).send(bilingualRequest());
+
+        ArgumentCaptor<ChannelMessage> sent = ArgumentCaptor.forClass(ChannelMessage.class);
+        verify(email, times(2)).send(sent.capture());
+        assertTrue(sent.getAllValues().stream().allMatch(message -> "内容-蓝鲸".equals(message.getContent())));
+        assertEquals("en-US", result.getDeliveries().get(1).getLocale());
+    }
+
+    @Test
+    @DisplayName("单人通知按接收人语言落记录层，站内信因此也本地化")
+    void shouldLocalizeRecordForSingleRecipient() {
+        stubTemplates(templatePair());
+        localeClientStub(Map.of(1001L, "en-US"));
+        MessageChannelSender inapp = sender(MessageChannel.INAPP, ChannelResult.sent("1001"));
+
+        service(inapp).send(request(List.of("INAPP"), "SYSTEM_NOTICE"));
+
+        MessageRecordPo inserted = captureInserted();
+        assertEquals("en-US", inserted.getLocale());
+        assertEquals("Notice-蓝鲸", inserted.getTitle());
+        assertEquals("Body-蓝鲸", inserted.getContent());
+    }
+
+    @Test
+    @DisplayName("生产者显式标题不被模板标题顶掉，只有正文按语言本地化")
+    void shouldKeepExplicitTitleAcrossLocales() {
+        stubTemplates(templatePair());
+        localeClientStub(Map.of(2001L, "zh-CN", 2002L, "en-US"));
+        SendMessageRequest request = bilingualRequest();
+        request.setTitle("人工标题");
+        request.setContent(null);
+        MessageChannelSender email = sender(MessageChannel.EMAIL, ChannelResult.sent("p-1"));
+
+        service(email).send(request);
+
+        ArgumentCaptor<ChannelMessage> sent = ArgumentCaptor.forClass(ChannelMessage.class);
+        verify(email, times(2)).send(sent.capture());
+        assertTrue(sent.getAllValues().stream().allMatch(message -> "人工标题".equals(message.getTitle())));
+        assertEquals(List.of("内容-蓝鲸", "Body-蓝鲸"),
+                sent.getAllValues().stream().map(ChannelMessage::getContent).toList());
+    }
+
+    @Test
+    @DisplayName("重试按投递记录的语言重渲染，不再发记录层语言")
+    void shouldRetryWithDeliveryLocale() {
+        properties.setMock(false);
+        MessageRecordPo record = new MessageRecordPo();
+        record.setId(1001L);
+        record.setStatus("PARTIAL");
+        record.setTemplateCode("SYSTEM_NOTICE");
+        record.setLocale("zh-CN");
+        record.setTitle("通知-蓝鲸");
+        record.setContent("内容-蓝鲸");
+        record.setPayloadJson("{\"name\":\"蓝鲸\"}");
+        when(recordMapper.selectById(1001L)).thenReturn(record);
+        MessageDeliveryPo failed = new MessageDeliveryPo();
+        failed.setId(2001L);
+        failed.setMessageId(1001L);
+        failed.setChannel("EMAIL");
+        failed.setRecipient("user@example.com");
+        failed.setLocale("en-US");
+        failed.setStatus("FAILED");
+        failed.setAttempts(1);
+        when(deliveryMapper.selectList(any(Wrapper.class))).thenReturn(List.of(failed));
+        stubTemplates(templatePair());
+        MessageChannelSender email = sender(MessageChannel.EMAIL, ChannelResult.sent("p-1"));
+
+        service(email).retry(1001L);
+
+        ArgumentCaptor<ChannelMessage> sent = ArgumentCaptor.forClass(ChannelMessage.class);
+        verify(email).send(sent.capture());
+        assertEquals("Notice-蓝鲸", sent.getValue().getTitle());
+        assertEquals("Body-蓝鲸", sent.getValue().getContent());
+        assertEquals("en-US", failed.getLocale());
+    }
+
+    /**
+     * 中英模板对（同编码各一份）。
+     *
+     * @return 语言到模板
+     */
+    private static Map<String, MessageTemplatePo> templatePair() {
+        Map<String, MessageTemplatePo> templates = new HashMap<>();
+        templates.put("zh-CN", template("zh-CN", "通知-${name}", "内容-${name}"));
+        templates.put("en-US", template("en-US", "Notice-${name}", "Body-${name}"));
+        return templates;
+    }
+
+    /**
+     * 构造指定语言的模板。
+     *
+     * @param locale  模板语言
+     * @param title   标题模板
+     * @param content 正文模板
+     * @return 模板实体
+     */
+    private static MessageTemplatePo template(String locale, String title, String content) {
+        MessageTemplatePo template = new MessageTemplatePo();
+        template.setTemplateCode("SYSTEM_NOTICE");
+        template.setLocale(locale);
+        template.setTitleTemplate(title);
+        template.setContentTemplate(content);
+        template.setStatus(1);
+        return template;
+    }
+
+    /**
+     * 按语言返回模板：模板查询包装器里带 locale 参数值，据此挑对应语言版本。
+     *
+     * @param byLocale 语言到模板
+     */
+    private void stubTemplates(Map<String, MessageTemplatePo> byLocale) {
+        Answer<MessageTemplatePo> answer =
+                invocation -> byLocale.get(invocation.getArgument(1, String.class));
+        when(templateLookup.find(any(), any())).thenAnswer(answer);
+        when(templateLookup.require(any(), any())).thenAnswer(answer);
+    }
+
+    /**
+     * 桩接用户语言批量解析结果。
+     *
+     * @param locales 用户 ID 到语言
+     */
+    private void localeClientStub(Map<Long, String> locales) {
+        when(localeClient.resolveBatch(any(), anyList())).thenReturn(locales);
+    }
+
+    /**
+     * 构造中英双接收人请求（2001 中文 / 2002 英文）。
+     *
+     * @return 请求
+     */
+    private static SendMessageRequest bilingualRequest() {
+        MessageRecipient chinese = new MessageRecipient();
+        chinese.setUserId(2001L);
+        chinese.setEmail("zh@example.com");
+        MessageRecipient english = new MessageRecipient();
+        english.setUserId(2002L);
+        english.setEmail("en@example.com");
+
+        SendMessageRequest request = new SendMessageRequest();
+        request.setTenantId(1L);
+        request.setBizType("PM_TASK");
+        request.setTemplateCode("SYSTEM_NOTICE");
+        request.setPayload(Map.of("name", "蓝鲸"));
+        request.setChannels(List.of("EMAIL"));
+        request.setRecipients(List.of(chinese, english));
+        return request;
     }
 
     /**

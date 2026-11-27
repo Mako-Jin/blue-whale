@@ -21,6 +21,9 @@ public class MessageTemplateQueryRequest extends PageQuery {
     /** 模板名称（模糊匹配） */
     private String templateName;
 
+    /** 模板语言：{@code zh-CN} / {@code en-US}（精确匹配；为空表示不限） */
+    private String locale;
+
     /** 状态：1 启用 / 0 停用 */
     private Integer status;
 }
