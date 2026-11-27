@@ -264,16 +264,32 @@
 - 5 项负向验证均精确报红后回拷：关掉格式化串解析 / 关掉三元解析 / 关掉横轴变量回溯 /
   恢复两支都可求的三元（应报未解析）/ 回归后的全量门禁。
 
-**P3（未做）**：删除中文键兼容分支与 `overview-dynamic-templates.txt`，本地化只认语义键。
-前置的覆盖率已满足（100%、白名单空），但删键前有两件必须先做：
+**P3a（2026-11-27 已落地）：subtitle 整体键化，推翻"subtitle 不可键化"的旧结论**。
+旧结论（本文件上方 P2 段"subtitle 刻意不键化"）建立在「语义键只能装静态底」的假设上，
+但 P1 的 `overview.message.tongzheng-hall.subtitle=消息投递 · {0}` 早已证明语义键可整体
+承载「静态底 + `{n}` 后缀」，`resolveKeyed` 能反解参数。P3a 按此样板把 30 个 provider 的
+副标题全部键化：
 
-1. **subtitle 是唯一剩下的硬障碍（47/48 条没有语义键）**。副标题普遍是
-   `subtitle() + " · " + 日期` 的拼接（如 `合同印章` → `合同印章 · 契约台账`、
-   `{0} · 近 {1} 个统计日`），一条 `overview.<svc>.<node>.subtitle` 只能承载静态底，
-   承载不了拼接结果，于是它们全部走「中文原文键 + 动态模板」的回退路径。
-   删掉这些中文键，参数（静态底）就翻不出去，英文里会嵌中文。
-   可行方向：语义键只存**静态底**，`localize` 对 subtitle 做「底译文 + 保留原文后缀」的
-   前缀替换，残余部分继续按动态模板渲染。要改 `OverviewLocalizer`，属 P3 本体。
+- `overview_keys.collect()` 把 `subtitle()` 方法调用/中文常量替换为静态底字面量，还原出
+  完整模板（静态如 `合同印章 · 契约台账`、动态如 `审计留痕 · {0}`、多段如
+  `人事考课 · {0} ~ {1}`）；`build()` 不再跳过 subtitle。语义键 543 → **573 条**。
+  数枢殿两条 subtitle（空配置分支只有底、有数据分支带后缀）取更长的完整句建键。
+- `gen_overview_keys.subtitle_english()` 用「静态底译文 + 后缀模板译文」拼接英文
+  （`{0} · 契约台账` → `{0} - Contract Ledger`），数枢殿底含 ` · ` 且无原文键，
+  用 `SUBTITLE_MANUAL` 手工给出。三包各新增 29 条，零删除。
+- `check_overview_keys` 把 subtitle 纳入三包校验；交叉校验排除 subtitle（老门禁按旧口径
+  产片段，新门禁按完整模板，文本必然不同），新增 `check_overview_messages.subtitle_fragments()`
+  供排除。`OverviewLocalizer` 无需改动，`localize()` 早已用 `OverviewKeys.subtitle(...)`。
+- 验证：`check_overview_keys` 573 条三包齐备、`check_overview_messages` 528 条双绿；
+  负向验证删英文词条 rc=1；`OverviewLocalizerTest` 21 例全绿（新增静态/动态/复杂 3 例）；
+  checkstyle 0；八项门禁全绿。
+
+**P3b（未做）**：删除中文键兼容分支与 `overview-dynamic-templates.txt`，本地化只认语义键。
+前置的覆盖率已满足（100%、白名单空、subtitle 已键化），但删键前仍有两件必须先做：
+
+1. ~~subtitle 硬障碍~~ → **P3a 已消除**（30 条全部有语义键，无需改 `OverviewLocalizer`）。
+   剩余 3 条未覆盖中文键（pay 的 `已到账`/`成功退款` hint、message 的 `近 24h 无投递`）
+   是 KPI hint/动态返回值，需单独键化后再删中文键。
 2. **`check_overview_messages.py` 的判据要换**：它现在的口径是「中文原文必须有词条」，
    删键后失去对象；其覆盖面（label / note / dynamic / 注册表同步）需先被
    `check_overview_keys.py` 完整接管，否则会留盲区。

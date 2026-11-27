@@ -258,4 +258,41 @@ class OverviewLocalizerTest {
         assertThat(source.title()).isEqualTo("通政殿");
         assertThat(source.alerts().get(0).text()).contains("业务方已认为发送成功");
     }
+
+    @Test
+    @DisplayName("P3 subtitle 键化：静态副标题整句走语义键")
+    void shouldLocalizeStaticSubtitleByKey() {
+        OverviewSnapshot source = Overviews.builder("contract", "mengfu-hall", "门府")
+                .subtitle("合同印章 · 契约台账")
+                .build();
+
+        OverviewSnapshot result = OverviewLocalizer.localize(source, Locale.US);
+
+        assertThat(result.subtitle()).isEqualTo("Contract Seals - Contract Ledger");
+        assertThat(source.subtitle()).isEqualTo("合同印章 · 契约台账");
+    }
+
+    @Test
+    @DisplayName("P3 subtitle 键化：动态副标题从中文模板反解参数后渲染")
+    void shouldLocalizeDynamicSubtitleByKey() {
+        OverviewSnapshot source = Overviews.builder("audit", "qiju-hall", "御史台")
+                .subtitle("审计留痕 · 09-01")
+                .build();
+
+        OverviewSnapshot result = OverviewLocalizer.localize(source, Locale.US);
+
+        assertThat(result.subtitle()).isEqualTo("Audit Trail · 09-01");
+        assertThat(source.subtitle()).isEqualTo("审计留痕 · 09-01");
+    }
+
+    @Test
+    @DisplayName("P3 subtitle 键化：多段后置模板与数枢殿特殊底同样可翻")
+    void shouldLocalizeComplexSubtitleByKey() {
+        assertThat(OverviewLocalizer.text("overview.lms.xingtan-hall.subtitle",
+                "学习教化 · 近 30 个统计日", Locale.US))
+                .isEqualTo("Learning and Outreach - Last 30 Reporting Days");
+        assertThat(OverviewLocalizer.text("overview.monitor.shushu-hall.subtitle",
+                "八方宫署 · 总控 · 13 殿在册", Locale.US))
+                .isEqualTo("Hub of the Pivot - 13 halls registered");
+    }
 }

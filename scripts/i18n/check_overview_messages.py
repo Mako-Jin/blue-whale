@@ -353,6 +353,40 @@ def extract_dynamic():
     return dynamic, len(files)
 
 
+def subtitle_fragments():
+    """老门禁按旧口径从 subtitle 扫出的片段（静态底 + "{0} · 后缀"）。
+
+    P3 起 subtitle 改由 check_overview_keys 按「完整模板」口径校验
+    （如 "合同印章 · 契约台账"），与这里的片段文本必然不同。
+    交叉校验须排除这些片段，否则会把口径差异误报成"解析器缺支持"。
+    """
+    fragments = set()
+    files = [p for p in BACKEND.rglob("*OverviewProvider.java") if "src/test" not in str(p)]
+    for path in files:
+        src = strip_comments(path.read_text(encoding="utf-8"))
+        for match in re.finditer(r"\.subtitle\s*\(", src):
+            opened = src.index("(", match.start())
+            closed = match_paren(src, opened)
+            if closed < 0:
+                continue
+            args = split_args(src[opened + 1:closed])
+            if not args:
+                continue
+            literal_text = literal(args[0])
+            if literal_text and CJK.search(literal_text):
+                fragments.add(literal_text)
+            dynamic = dynamic_concat(args[0])
+            if dynamic and CJK.search(dynamic):
+                fragments.add(dynamic)
+        # subtitle() 方法的静态底字面量
+        for match in re.finditer(
+                r'\bString\s+subtitle\s*\(\s*\)\s*\{\s*return\s+"((?:[^"\\]|\\.)*)"\s*;', src):
+            value = match.group(1).replace('\\"', '"')
+            if CJK.search(value):
+                fragments.add(value)
+    return fragments
+
+
 def extract_labels():
     labels = set()
     files = [p for p in BACKEND.rglob("*OverviewProvider.java") if "src/test" not in str(p)]

@@ -47,8 +47,6 @@ def classify(items):
     unkeyed = list(no_key)
     keyed = {}
     for item in items:
-        if item.domain == "subtitle":
-            continue
         key = item.semantic_key()
         if key is None:
             continue
@@ -100,8 +98,12 @@ def main(argv):
     # 一旦 provider 换了写法（String.format、三元、把横轴放进变量、多序列各写一个实参），
     # 解析器会返回 None 并静默跳过：既不出词条，也不进白名单，删中文键后就是漏译。
     covered = messages.extract_labels()[0] | messages.extract_notes() | messages.extract_dynamic()[0]
-    keyed_texts = {item.text for item in items}
-    for text in sorted(covered - keyed_texts):
+    # subtitle 在 P3 已改为「完整模板」口径（"合同印章 · 契约台账"），老文案门禁仍按
+    # 旧口径产生片段（"合同印章" / "{0} · 契约台账"）。两者文本必然不同，不能拿来做
+    # 交叉校验；subtitle 的覆盖率由下方 keyed 侧校验独立保证（30 条完整模板三包齐备）。
+    subtitle_texts = {item.text for item in items if item.domain == "subtitle"}
+    keyed_texts = {item.text for item in items if item.domain != "subtitle"}
+    for text in sorted(covered - keyed_texts - subtitle_texts - messages.subtitle_fragments()):
         errors.append(f"[unparsed] 文案门禁扫到但语义键扫不到（解析器缺支持）: {text[:50]}")
 
     if "--record" in argv:

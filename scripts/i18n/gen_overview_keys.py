@@ -13,6 +13,7 @@
     python scripts/i18n/gen_overview_keys.py            # 只报告，不写文件
     python scripts/i18n/gen_overview_keys.py --write    # 写入三份词条包
 """
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -22,6 +23,57 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from overview_keys import BUNDLE, build, collect, load_properties, write_block  # noqa: E402
 
 BUNDLES = ("messages.properties", "messages_zh_CN.properties", "messages_en_US.properties")
+
+SLOT = re.compile(r"\{\d+\}")
+CJK = re.compile(r"[\u4e00-\u9fff]")
+
+
+# 数枢殿副标题的静态底本身含 " · "，且底与后缀在 en 包里都没有独立原文键
+# （P2 阶段 subtitle 未键化，这两段被当片段跳过），无法按通用规则拼接，手工给出。
+# 底 "八方宫署 · 总控" = Hub of the Pivot；后缀 "殿在册" = halls registered。
+SUBTITLE_MANUAL = {
+    "八方宫署 · 总控 · {0} 殿在册": "Hub of the Pivot - {0} halls registered",
+}
+
+
+def subtitle_english(chinese, en):
+    """把 subtitle 完整中文模板拼成英文模板。
+
+    subtitle 形如「静态底 · 后缀」，en 包里没有整句译文，但有两类碎片译文：
+    - 静态底原文键：`合同印章` -> `Contract Seals`（数枢殿底 `八方宫署 · 总控` 需专用译文）；
+    - 含底的整句模板：`{0} · 契约台账` -> `{0} - Contract Ledger`，
+      `{0} · 近 {1} 个统计日` -> `{0} - Last {1} Reporting Days`。
+    把静态底下沉成 `{0}` 查整句模板，再把底译文填回、占位符编号回退，得到整句英文。
+    后缀是纯占位（日期等）时没有模板译文，直接用 `底译文 · 后缀`。
+    """
+    if chinese in SUBTITLE_MANUAL:
+        return SUBTITLE_MANUAL[chinese]
+    # 静态底优先取已知的最长匹配（数枢殿底本身带 " · "）
+    bases = sorted((k for k in en if CJK.search(k) and not k.startswith("overview.")
+                    and chinese.startswith(k)), key=len, reverse=True)
+    base = next((b for b in bases if chinese[len(b):].startswith(" · ")), None)
+    if not base:
+        match = re.match(r"^([\u4e00-\u9fff]+)\s*·\s*(.+)$", chinese)
+        base = match.group(1) if match else None
+    if not base or base not in en:
+        return None
+    base_en = en[base]
+    rest = chinese[len(base):].lstrip()
+    if not rest.startswith("·"):
+        return None
+    rest = rest[1:].strip()
+    # 有占位符时编号 +1，给静态底的 {0} 腾位（后缀模板键里 {0} 恒指静态底）
+    shifted = SLOT.sub(lambda m: "{" + str(int(m.group(0)[1:-1]) + 1) + "}", rest) if SLOT.search(rest) else rest
+    template = "{0} · " + shifted
+    value = en.get(template)
+    if value:
+        out = value.replace("{0}", base_en)
+        if SLOT.search(out):
+            out = SLOT.sub(lambda m: "{" + str(int(m.group(0)[1:-1]) - 1) + "}", out)
+        return out
+    if not CJK.search(rest):
+        return base_en + " · " + rest
+    return None
 
 
 def main(argv):
@@ -37,7 +89,7 @@ def main(argv):
             # 同一语义键对应多条文案（如空态与有数据态各一句 hint），
             # 键不足以区分，退回中文原文键，行为与迁移前一致
             continue
-        english = en.get(chinese)
+        english = subtitle_english(chinese, en) if key.endswith(".subtitle") else en.get(chinese)
         if not english or english == chinese or any("\u4e00" <= ch <= "\u9fff" for ch in english):
             missing_en.append((key, chinese))
             continue

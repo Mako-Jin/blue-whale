@@ -265,6 +265,7 @@ def collect():
             skipped.append((path.name, f"service={service} node={node}"))
             continue
         rel = str(path.relative_to(BACKEND)).replace("\\", "/")
+        seen_subtitle = {}
 
         def add(domain, item_key, field, text, kind, position=None, line=0, insert_at=None, raw=None):
             if not text:
@@ -278,21 +279,71 @@ def collect():
             items.append(Item(service, node, domain, item_key, field, position, text, kind, rel, line,
                               insert_at))
 
-        for field in ("title", "subtitle"):
-            text, kind = _returned_literal(src, field)
-            if text is None:
-                text, kind = _text_or_ref(_returned_raw(src, field) or "", path)
-            add(field, None, "", text, kind, raw=_returned_raw(src, field))
+        # title 由 title() 方法给出；subtitle 改由下方 .subtitle(...) 调用扫描产出完整模板
+        # （含静态底），不再单独扫 subtitle() 方法返回值——否则同一语义键会得到
+        # "合同印章" 与 "合同印章 · 契约台账" 两条，被判成同键多文案冲突。
+        text, kind = _returned_literal(src, "title")
+        if text is None:
+            text, kind = _text_or_ref(_returned_raw(src, "title") or "", path)
+        add("title", None, "", text, kind, raw=_returned_raw(src, "title"))
 
         # 聚合器把标题写在 builder(...) / subtitle(...) 里，没有 title() 方法
         for name, args, base, spans, line in _calls(src, r"Overviews\.builder\s*\("):
             if len(args) > 2:
                 text, kind = _text_or_ref(args[2], path)
                 add("title", None, "", text, kind, line=line, raw=args[2])
+        # subtitle 的典型写法是 subtitle() + " · " + 后缀。subtitle() 方法返回静态底
+        # （"合同印章"），直接求值会把方法调用当动态位丢成 "{0} · 契约台账"，
+        # 语义键只装得下静态底、翻不出整句。这里把方法调用替换成它的返回字面量，
+        # 还原成完整模板（"合同印章 · 契约台账" / "审计留痕 · {0}"），与 message 的
+        # P1 样板 `消息投递 · {0}` 同形，出口 resolveKeyed 可直接反解参数。
+        sub_base = None
+        sub_const = None
+        sub_ret, _ = _returned_literal(src, "subtitle")
+        if sub_ret:
+            sub_base = sub_ret
+        else:
+            sub_raw = (_returned_raw(src, "subtitle") or "").strip()
+            resolved, kind = _text_or_ref(sub_raw, path)
+            if resolved and kind != "expr":
+                sub_base = resolved
+            # 数枢殿把静态底写成同文件常量：public static final String SUBTITLE = "八方宫署 · 总控"
+            const_name = sub_raw.split(".")[-1]
+            if const_name:
+                from_const = _const(src, const_name)
+                if from_const and not sub_base:
+                    sub_base = from_const
+                    sub_const = const_name
+        # 本文件内的中文常量（如数枢殿 SUBTITLE = "八方宫署 · 总控"）：subtitle 实参里
+        # 直接引用裸常量名时展开成字面量，否则会被当成动态位丢掉静态底。
+        zh_consts = {}
+        for cm in re.finditer(
+                r"static\s+final\s+String\s+(\w+)\s*=\s*\"((?:[^\"\\]|\\.)*)\"\s*;", src):
+            value = cm.group(2).replace('\\"', '"')
+            if CJK.search(value):
+                zh_consts[cm.group(1)] = value
         for name, args, base, spans, line in _calls(src, r"\.subtitle\s*\("):
-            if args:
-                text, kind = _text_or_ref(args[0], path)
-                add("subtitle", None, "", text, kind, line=line, raw=args[0])
+            if not args:
+                continue
+            raw_arg = args[0].strip()
+            expanded = raw_arg
+            if sub_base:
+                expanded = expanded.replace("subtitle()", '"' + sub_base + '"')
+                if sub_const:
+                    expanded = re.sub(r"\b" + re.escape(sub_const) + r"\b", '"' + sub_base + '"', expanded)
+            for const_name, const_value in zh_consts.items():
+                expanded = re.sub(r"\b" + re.escape(const_name) + r"\b", '"' + const_value + '"', expanded)
+            text, kind = _text_or_ref(expanded, path)
+            # 数枢殿有两条 subtitle：空配置分支只有静态底 "八方宫署 · 总控"，
+            # 有数据分支是 "八方宫署 · 总控 · {0} 殿在册"。同一语义键承载不了两句，
+            # 取更长的完整句建键；静态底句是它的前缀，出口回退中文原文键翻译（该键三包齐备）。
+            # 先收集、循环结束后只 add 最长的一条，避免短句先入为主。
+            key = f"overview.{service}.{node}.subtitle"
+            prev = seen_subtitle.get(key)
+            if prev is None or (text and len(text) > len(prev[0])):
+                seen_subtitle[key] = (text, kind, line, raw_arg)
+        for text, kind, line, raw in seen_subtitle.values():
+            add("subtitle", None, "", text, kind, line=line, raw=raw)
 
         for name, args, base, spans, line in _calls(src, r"Overviews\.(?:count|money|percent|kpi)\s*\("):
             key = literal(args[0]) if args else None
@@ -367,16 +418,14 @@ def collect():
 def build(items):
     """把条目收敛成 `语义键 -> 中文`，并给出冲突与未键化清单。
 
-    subtitle 不参与键化：多数服务的副标题是「静态底 + 动态后缀」
-    （`subtitle() + " · " + 日期`），语义键只能承载其中一段，命中后会把后缀整段丢掉；
-    现状的中文原文键反解路径能正确翻译并拼回片段，改键反而是退步。
+    subtitle 自 P3 起参与键化：collect() 已把 `subtitle() + " · " + 后缀`
+    还原成完整模板（静态整句或带 `{n}` 的动态句），语义键可整体承载，
+    出口 resolveKeyed 用同一模板反解参数即可，无需再走中文原文键回退。
     """
     entries = {}
     conflicts = defaultdict(set)
     no_key = []
     for item in sorted(items, key=lambda x: x.sort_key()):
-        if item.domain == "subtitle":
-            continue
         key = item.semantic_key()
         if key is None:
             no_key.append(item)
