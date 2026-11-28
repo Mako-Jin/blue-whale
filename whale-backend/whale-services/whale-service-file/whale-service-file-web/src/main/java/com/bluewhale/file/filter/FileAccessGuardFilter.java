@@ -4,7 +4,6 @@ import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.file.config.FileProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +15,9 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.filter.OncePerRequestFilter;
+// Spring Boot 4 只自动配置 Jackson 3（tools.jackson.databind）；注入 com.fasterxml 的
+// ObjectMapper 会以「No qualifying bean」在 Tomcat 启动期失败（2026-11-28 实测）。
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;

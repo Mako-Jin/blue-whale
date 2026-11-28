@@ -56,8 +56,8 @@ class FileAuditLogAnnotationTest {
     @Test
     @DisplayName("批量打包下载：@AuditLog 记录导出操作与文件ID列表")
     void shouldAnnotateBatchDownload() throws NoSuchMethodException {
-        assertAuditLog(FileController.class.getMethod("batchDownload", List.class, HttpServletRequest.class,
-                HttpServletResponse.class), OperateType.EXPORT, "#ids");
+        assertAuditLog(FileBatchController.class.getMethod("batchDownload", List.class,
+                HttpServletRequest.class), OperateType.EXPORT, "#ids");
     }
 
     /**

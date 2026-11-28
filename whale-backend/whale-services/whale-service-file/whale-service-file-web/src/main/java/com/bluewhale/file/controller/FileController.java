@@ -37,7 +37,6 @@ import com.bluewhale.file.service.TenantQuotaService;
 import com.bluewhale.file.service.support.FileUploadPolicy;
 import com.bluewhale.file.support.FileContentResponses;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -126,22 +125,6 @@ public class FileController implements FileApi {
                 FileContentResponses.isPreviewable(info.contentType()), range, ifRange);
     }
 
-    @Override
-    @RequirePermission("sys:file:download")
-    @AuditLog(operation = "批量打包下载", type = OperateType.EXPORT,
-            targetType = AUDIT_TARGET_TYPE, targetId = "#ids")
-    public void batchDownload(@RequestParam("ids") List<Long> ids, HttpServletRequest httpRequest,
-                              HttpServletResponse response) {
-        Long requesterId = UserContext.requireUserId(httpRequest);
-        boolean canManage = canManage(httpRequest);
-        response.setContentType("application/zip");
-        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"files.zip\"");
-        try {
-            fileInfoService.downloadBatch(ids, requesterId, canManage, response.getOutputStream());
-        } catch (IOException e) {
-            throw new BizException(ErrorCode.SYSTEM_ERROR);
-        }
-    }
 
     @Override
     @RequirePermission("sys:file:download")

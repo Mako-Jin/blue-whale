@@ -81,6 +81,8 @@ public class FileBatchController implements FileBatchApi {
 
     @Override
     @RequirePermission("sys:file:download")
+    @AuditLog(operation = "批量打包下载", type = OperateType.EXPORT,
+            targetType = AUDIT_TARGET_TYPE, targetId = "#ids")
     public ResponseEntity<StreamingResponseBody> batchDownload(List<Long> ids, HttpServletRequest httpRequest) {
         Long requesterId = UserContext.requireUserId(httpRequest);
         boolean canManage = canManage(httpRequest);

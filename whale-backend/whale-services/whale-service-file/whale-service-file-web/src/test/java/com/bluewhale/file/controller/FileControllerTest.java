@@ -355,25 +355,6 @@ class FileControllerTest {
     }
 
     @Test
-    @DisplayName("GET /file/v1/batch/download：返回 ZIP 头并透传文件ID列表")
-    void batchDownloadShouldDelegate() throws Exception {
-        doAnswer(invocation -> {
-            ((OutputStream) invocation.getArgument(3)).write(new byte[]{0x50, 0x4B});
-            return null;
-        }).when(fileInfoService).downloadBatch(anyList(), eq(UPLOADER_ID), eq(false), any(OutputStream.class));
-
-        mockMvc.perform(get("/file/v1/batch/download")
-                        .param("ids", "1", "2")
-                        .header(WebHeaders.USER_ID, String.valueOf(UPLOADER_ID)))
-                .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
-                        "attachment; filename=\"files.zip\""));
-
-        verify(fileInfoService).downloadBatch(eq(List.of(1L, 2L)), eq(UPLOADER_ID), eq(false),
-                any(OutputStream.class));
-    }
-
-    @Test
     @DisplayName("PUT /file/v1/{id}/rename：透传新名称与调用者身份")
     void renameShouldDelegate() throws Exception {
         mockMvc.perform(put("/file/v1/{id}/rename", FILE_ID)
