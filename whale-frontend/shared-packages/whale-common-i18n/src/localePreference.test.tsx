@@ -59,8 +59,12 @@ describe('persistLocale', () => {
   });
 
   it('写入失败只吞掉，不阻断本地切换', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     saveMock.mockRejectedValue(new Error('offline'));
     await expect(persistLocale(gateway, 'en-US')).resolves.toBeUndefined();
+    // 静默失败会让「值被后端拒掉」这类问题长期看不见，必须留痕
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('工厂返回的薄封装与直调等价', async () => {

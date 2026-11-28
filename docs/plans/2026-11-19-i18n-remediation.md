@@ -409,3 +409,21 @@ localStorage 只负责首屏快速渲染，写入失败不阻断切换。验收�
 在新库直接执行成功，判定为库/驱动历史状态，未深挖，用关 Flyway 的旧库完成验证，事后已复原）。验收：共享包 12 例、
 基座 3 例 + 布局 2 例、mail 3 例 + 布局 4 例、admin 6 例全绿；`tsc -b`/`eslint`/`vite build`
 rc=0；语言与八项脚本门禁全 PASS。
+
+**全链路端到端（2026-11-28，直连服务补完后接着做）**：上一轮只证到「auth 8081 直连」，
+缺网关与前端代理两跳，本轮补齐并跑通「浏览器 → vite(8001) → 网关(8080) → auth(8081) → MySQL」：
+
+- 起法：`docker start bw-redis` + auth（`SERVER_PORT=8081`、关 Nacos/Flyway）+ 网关
+  （`--spring.config.additional-location` 覆盖 `spring.cloud.nacos.*.enabled=false` 并声明
+  `spring.cloud.discovery.client.simple.instances.whale-service-auth=http://127.0.0.1:8081`）
+  + admin `vite --port 8001`。**不需要 Nacos**：网关 classpath 自带
+  `gateway-routes-fallback.yaml` 冷备路由，`lb://` 由 simple discovery 解析。
+- 结果：经网关登录 200 拿到令牌；`PUT` 裸 `en-US` 返回业务码 400（复现旧缺陷）、`PUT "en-US"` 成功、
+  `GET` 读回 `"en-US"`；同样请求打 `http://127.0.0.1:8001/auth/v1/user-config` 走 vite 代理结果一致。
+- 再用共享包 **dist 的真实 `encodeLocale`/`decodeLocale`** 跑一条临时 vitest：登录 → 读 → 解码 →
+  编码 → 写 → 读 → 解码，覆盖 JSON 串 / JSON 对象 / 非法值三形态，全绿（临时文件验后删除，
+  常驻单测仍是纯前端桩，不依赖外部服务）。
+- 顺带加固：`persistLocale` 的 catch 不再完全静默，留一条 `console.warn`——写入被后端拒掉
+  在界面上看不出来，正是这次藏了三周的原因（用例断言 warn 被调用）。
+- 环境复原：`ui.locale` 记录删除、`qa_admin` 口令哈希回拷原始值、容器/进程全停、
+  `tmp/` 派生凭据与日志清空。

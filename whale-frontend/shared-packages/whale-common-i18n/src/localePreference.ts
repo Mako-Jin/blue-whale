@@ -111,8 +111,11 @@ export async function persistLocale(
 ): Promise<void> {
   try {
     await gateway.save(UI_LOCALE_CONFIG_KEY, encodeLocale(language));
-  } catch {
-    // 本地已生效，失败留给下次切换或登录同步重试
+  } catch (error) {
+    // 本地已生效，失败留给下次切换或登录同步重试。但不静默：写入被后端拒掉
+    // （例如值格式不符合要求）在界面上完全看不出来，2026-11-28 的「切了语言
+    // 服务端没记」正是靠静默藏了三周，留一条 warn 让联调时第一眼就能发现。
+    console.warn('[i18n] 语言偏好未写入服务端，换设备后将回到上次成功写入的语言', error);
   }
 }
 
