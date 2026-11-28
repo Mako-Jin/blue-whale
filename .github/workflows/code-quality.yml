@@ -200,6 +200,23 @@ jobs:
       - name: Exception Lists Monotonicity
         run: python3 scripts/check-exception-lists.py
 
+  yaml-duplicate-keys:
+    name: Quality · YAML 重复键
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Spring Boot 的 YAML 加载器把同一映射里的重复键当致命错误，但只在**服务启动**时炸：
+      # 编译、Checkstyle、单测、其余门禁全绿，容器一启动就是
+      # `Application run failed: found duplicate key forum` + 重启循环。
+      # 2026-11-28 实测：给 forum 补 whale.forum.file-base-url 时另起了一个 whale.forum 块，
+      # 而真正的键块在文件后半段，镜像构建通过、启动即失败。
+      # 解析器用标准库手写（CI 不装 PyYAML）；序列项、块标量、多文档、合并键 `<<` 都不误报。
+      - name: YAML Duplicate Key Scan
+        run: python3 scripts/check-yaml-duplicate-keys.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest
