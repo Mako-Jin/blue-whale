@@ -122,6 +122,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8086"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -175,6 +178,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9004"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -208,6 +214,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8083"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       # 审计留痕：@AuditLog 转发 whale-audit（容器内必须走容器名）
       WHALE_AUDIT_FORWARD_ENABLED: "true"
       WHALE_AUDIT_FORWARD_URL: "http://bw-audit:9101"
@@ -240,6 +249,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9002"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -272,6 +284,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8094"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -334,6 +349,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9007"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -592,6 +610,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms96m -Xmx256m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9008"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -626,6 +647,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms96m -Xmx256m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9009"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -658,6 +682,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms96m -Xmx256m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9003"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -691,6 +718,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms96m -Xmx256m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8084"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -753,6 +783,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9006"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -870,6 +903,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8100"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -898,6 +934,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9103"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -982,6 +1021,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx448m -XX:MaxMetaspaceSize=288m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8099"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -1016,6 +1058,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8087"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -1109,6 +1154,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8088"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -1138,6 +1186,9 @@ services:
     environment:
       JAVA_OPTS: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8097"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -1172,6 +1223,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms128m -Xmx448m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8089"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}

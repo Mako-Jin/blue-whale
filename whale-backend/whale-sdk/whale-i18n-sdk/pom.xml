@@ -20,7 +20,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
-        <!-- Redis 缓存（无 Redis 环境时 SDK 自动降级，不缓存） -->
+        <!--
+          Redis 缓存：i18n 缓存走 StringRedisTemplate，运行时取不到该 Bean 就降级为直查数据库
+          （见 WhaleI18nAutoConfiguration），功能不受影响。
+
+          但这里刻意**不加** optional：它同时负责把 RedisAutoConfiguration 带进接入服务，
+          让 starter 的幂等/分布式锁也能用同一套 Redis 配置，接入方不必各自声明。
+          代价是所有服务都有 redis 健康探活——部署时必须在 compose 该服务块注入
+          SPRING_DATA_REDIS_HOST/PORT，否则容器内回落 localhost:6379、`/actuator/health`
+          恒 DOWN（2026-11-28 起 pay/oa 等 18 个服务实测踩到）。
+        -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
