@@ -16,7 +16,7 @@
 |---|---|---|
 | 进行中主线 | 2 | 3D 王城 S7、支付服务收尾 |
 | 待做事项 | 按条目见 §一 | 3D 0（T8.1–T8.8 已逐项核代码收口，2026-11-28）、支付 2（部署侧 + 集成测试）、文件 0（批次 7 已收口）、其他服务 9+、网关 2 |
-| 阻塞 | 8 项 | 其中 P0 风险 2 项 |
+| 阻塞 | 6 项（B1/B4 已收口） | 其中 P0 风险 1 项（B2 国产库） |
 | 已知 Bug / 缺陷 | 0 项 + 2 项限制 | D1/D2/D3 均已消除（D2 2026-11-27 实跑取证）；L1/L2 为长期限制 |
 | 工作区未提交 | 8 改 + 12 新增 | 测试与覆盖率基线 |
 
@@ -99,7 +99,7 @@
 
 | # | 阻塞 | 级别 | 受影响事项 | 解除条件 |
 |---|---|---|---|---|
-| B1 | 多数服务「实机待环境」，代码通过但未端到端验证（RSK-11） | **P0** | 上线前全部服务 | 分服务排期实机冒烟，按 [network-boundary.md](../design/network-boundary.md) 清单收口 |
+| B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；剩余为**业务链路**级联调，不再是「起不来」类阻塞 | P0 → 中 | 上线前全部服务 | 按 [network-boundary.md](../design/network-boundary.md) 清单做跨服务业务链路联调 |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
 | B3 | ~~本机 Docker 未运行~~ → **2026-11-28 已启动**（Redis/RabbitMQ/Nacos 全 healthy）；阻塞点转为「仓库无 Testcontainers 基座，压测须先起服务实例」 | 中 | 支付并发/幂等集成测试（待做 3） | 依赖矩阵与用例设计先落地，再按需起服务实例 |
 | B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
@@ -179,7 +179,9 @@
 2. **3D S8 性能打磨**（S7 外城九处已收官；受 B8 约束，需先有真机基线）。
 3. **支付剩余 2 项**（部署侧 B5、集成测试 B3；纯代码项含归档容量与告警已于 2026-11-26 收清）。
 4. ~~**文件批次 7 收尾 4 项**~~ → 已收口（2026-11-26，详见 §1.2.3 与 batch7 文档 §八）。
-5. **网关 1 项**（① 静态路由迁 Nacos，需运维协调；② 已于 2026-11-28 真机取证）、**各服务实机联调**（受 B1 约束）。
+5. **网关 1 项**（① 静态路由迁 Nacos，需运维协调；② 已于 2026-11-28 真机取证）、
+   ~~**各服务实机联调**（受 B1 约束）~~ → **B1 已收口（2026-11-28，34/34 服务巡检通过）**，
+   剩业务链路级联调（见 §八 第 18 条）。
 6. **3D S8 性能打磨**（受 B8 约束，需先有真机基线）。
 7. **i18n 续做**：概览 P3b（2026-11-27）、通知按接收者语言渲染（2026-11-28，I18N-02 P2/P3）、语言偏好落库铺开（2026-11-28）均已收口；i18n 主线暂无剩余编码项。
 
@@ -384,3 +386,36 @@
       `kpis = 营收 2300 / 订单 2 / 预警 0`，`subtitle = 经营驾驶舱 · 202611`；
       同实例 `GET /erp/v1/bi/cockpit` 返回 `revenueAmount 2300 / orderCount 2 / alertCount 0 / periodCode 202611`，
       三项逐值一致（口径同源：`ErpOverviewProvider` 直接复用 `AnalyticsAppService#getCockpit`）。
+
+18. **B1 收口：34 个服务全部实机巡检通过（2026-11-28）**。
+    - 环境齐备后（MySQL/Docker/Redis/RabbitMQ/Nacos）新建 `scripts/service-fleet-smoke.py`，三项判据：
+      容器 `healthy` + 直连 `/actuator/health` 返 200 且 `status=UP` + `/v3/api-docs` 有映射
+      （证明 MVC 真注册了，不只是 Tomcat 起了壳）。结果 **34/34 PASS**（默认栈 20 + 带 profile 14），
+      各服务映射数 6（monitor）～ 227（erp）。
+    - **巡检前必须先重建 jar 与镜像**：34 个 jar 里有 23 个是 11-08～11-23 的，早于 starter 的
+      Jackson 3 / locale resolver / springdoc 变更。首轮拿旧 jar 跑，oa 的 `/v3/api-docs` 报 `paths=0`——
+      查下来是那版 jar 里根本没有 springdoc（构建于 starter 引入它之前），不是代码问题。
+      本轮做了一次全量 `mvn clean package`（54 模块 / 21 分 35 秒）+ 全量镜像重建（34 个 / 14 分）。
+    - **抓到并修掉三类真问题**：
+      1. **18 个服务缺 Redis 注入**（pay/oa/workflow/mes/message/crm/lms/party/pdm/form/contract/
+         map/alert/mail/assistant/iot/scene/twin）。`whale-i18n-sdk` 把 `spring-boot-starter-data-redis`
+         作为**非 optional** 依赖，34 个 jar 全带；Boot 的 `RedisProperties` 默认 localhost → 容器内探活
+         必失败 → `/actuator/health` 恒 DOWN → 永远 unhealthy。服务本身多不用 Redis（i18n 缓存/幂等/
+         分布式锁才用，缺 Bean 会降级）。上一轮补了 erp/agent/archive/monitor 4 个并加了
+         `check_jar_redis()`，本轮该门禁直接抓到 pay。
+      2. **两个 Bean 多构造器未标 `@Autowired`**（`MessageArchiveClient`、`AuditExportTaskService`），
+         都是「为单测注入替身多写了一个构造器」。Spring 多构造器时必须显式指定，否则退化为找无参
+         构造 → 启动即 `NoSuchMethodException: X.<init>()`。单测发现不了、编译不管，只有真起容器才炸。
+         新增门禁 `scripts/check-multi-ctor-beans.py`（7744 java / 1663 Bean，已进 CI，jobs 22→23）。
+      3. **i18n-sdk 的注释与实现不符**：原文「无 Redis 环境时 SDK 自动降级，不缓存」读起来像依赖
+         可选，实际硬传递。已改写注释说明「刻意不加 optional」及其代价与部署要求。
+    - **巡检脚本自身的四个假绿/假红，已内建修正**（详见脚本 docstring）：
+      - 镜像老化不能用时间比较——`docker build` 层全命中缓存时新镜像复用旧 `Created`，
+        时间比时间会误判「需重建」。改 `sha256` 比对镜像内 `/app/app.jar`；
+      - 普通 `up -d` 不重建已存在容器，跑的还是旧代码——一律 `--force-recreate`；
+      - 端口不能读 `SERVER_PORT`：workflow 的 8083 落在 Windows 保留端口段、宿主映射 18083，首轮因此
+        假红（容器 healthy 但宿主 8083 连接被拒）。改读 `ports` 段宿主端口，无映射则容器内 `wget` 自检；
+      - `/v3/api-docs` 对 gateway 不适用（WebFlux 不走 starter springdoc，404 是预期），显式跳过。
+    - **联调栈的已知放宽**（非缺陷，需在生产收敛）：`.env` 未配 `WHALE_INTERNAL_TOKEN`，starter 在 dev
+      下告警放行（日志可见「当前为 dev 环境且未配置内网令牌」），`/internal/**` 实际未校验。生产必须下发，
+      与 B5（支付部署侧身份）同批处理。
