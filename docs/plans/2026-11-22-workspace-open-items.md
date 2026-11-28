@@ -343,3 +343,29 @@
       零模块 rc=1、连不上 rc=2、缺凭据 rc=2；真库 33 个模块全 PASS。文档见 `docs/design/multi-database.md` §2.2.1。
     - 备份：动手前把 auth 的 `sys_permission`(967) / `sys_role_permission`(2856) / `sys_menu`(263) 整表拷到
       `bak_20261128_*`；迁移后权限 967 → 975（非删除），`sys:pay:reconcile:handle` 等 id 2426–2431 均在位、未回滚。
+16. **whale-file 首次拉进常态栈 + 平台语言解析真故障** → 2026-11-28 收口（同一环境窗口内）。
+    - whale-file 三个启动失败逐个修掉：Boot 4 只自动配置 Jackson 3（`com.fasterxml` → `tools.jackson`）、
+      `FileApi` 与 `FileBatchApi` 重复声明 `/file/v{version}/batch/download`（删旧声明与写死 `files.zip` 的旧实现，
+      审计注解迁到 `FileBatchController`）、`target/classes/db/migration` 残留改名前的 V0/V5/V8（clean package）。
+    - **真故障：`X-Lang` 在控制器里从未生效，且无语言头的请求一律回英文**。直连任意 Servlet 服务，
+      `X-Lang: zh-CN` 仍返回英文（只有 `Accept-Language` 有效）。根因不在过滤器：`LocaleContextFilter` 写完
+      `LocaleContextHolder` 后，`DispatcherServlet` 会用 MVC 的 `LocaleResolver` 重算覆盖；平台没注册过
+      `LocaleResolver`，于是用了 Boot 4 自带的那个（名为 `localeResolver` 的 `AcceptHeaderLocaleResolver`，
+      默认语言 null → `request.getLocale()` → 容器 `LC_ALL=en_US`）。
+      修法两处必须同时到位：新增 `WhaleLocaleResolver`（复用 `LocaleContextFilter.resolveLocale` 口径：
+      `X-Lang` → `Accept-Language` → zh-CN，**bean 名必须是 `localeResolver`**，`FrameworkServlet` 按名字取）
+      + `WebAutoConfiguration` 显式 `before = WebMvcAutoConfiguration.class`（后者带
+      `@AutoConfigureOrder(HIGHEST_PRECEDENCE+10)`，永远先处理；只要它在先，它的
+      `@ConditionalOnMissingBean(name="localeResolver")` 就会把平台解析器静默跳过）。
+      只按类型注册、bean 名取 `whaleLocaleResolver`、不加顺序声明——三种半成品真机都试过，全部无效。
+      回归测试 `WebAutoConfigurationLocaleTest` 把两个自动配置放进同一上下文比对，负向验证（改成 `after`）立刻红。
+    - **回归测试补一条口径**：`MockHttpServletRequest.addPreferredLocale` 会顺带写 `Accept-Language` 头，
+      想模拟「容器默认语言是 en 但请求没带头」必须覆写 `getLocale()`，否则测的是另一件事。
+    - 真机冒烟（重建镜像后）：file **9/9**（含内网入口、负向契约，预签名按 local 插件配置跳过）、
+      forum **188/188**、auth 管理页 **9/9**（`/auth/v1/me` 带回 953 个权限码）。语言链路五种组合全部符合口径：
+      无头→中文、`X-Lang:zh`→中文、`X-Lang:en`→英文、`Accept-Language` 两档、`X-Lang` 优先于 `Accept-Language`。
+    - **增量 package 不刷新 fat jar**：改了 starter 后只跑 `mvn package`（不 clean），`maven-jar-plugin`
+      判定本模块类未变即跳过打 jar，嵌套的旧 starter 原样留着 → 镜像里还是旧代码，白查一小时。改 starter 必须 `clean package`。
+    - 新增门禁 `scripts/check-yaml-duplicate-keys.py`（63 个 YAML 全 PASS，与 PyYAML 交叉校验一致），
+      已接进 `code-quality.yml`：forum 的 `whale.forum` 写重过一次，症状是容器启动 `found duplicate key forum`。
+    - 收尾门禁：**19 项全绿**（原有 18 + YAML 重复键），权限码对真库复查 975 / 缺失 0。
