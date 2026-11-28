@@ -145,6 +145,10 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx512m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9001"
+      # erp 代码不用 Redis，但 starter 传递引入 data-redis，/actuator/health 的 Redis 探活会回落到
+      # localhost:6379 → 容器恒 unhealthy（首次起 erp 实测：Tomcat 已就绪，健康检查却一直 DOWN）
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       # 审计留痕：@AuditLog 转发 whale-audit（容器内必须走容器名）
       WHALE_AUDIT_FORWARD_ENABLED: "true"
       WHALE_AUDIT_FORWARD_URL: "http://bw-audit:9101"
@@ -500,6 +504,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms96m -Xmx256m -XX:MaxMetaspaceSize=192m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8093"
+      # 代码不用 Redis，但 starter 传递引入 data-redis → /actuator/health 探活 localhost:6379 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}
@@ -919,6 +926,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms128m -Xmx320m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "9102"
+      # 代码不用 Redis，但 starter 传递引入 data-redis → /actuator/health 探活 localhost:6379 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
     ports:
       - "127.0.0.1:9102:9102"
@@ -1034,6 +1044,9 @@ services:
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
       JAVA_OPTS: "-Xms192m -Xmx448m -XX:MaxMetaspaceSize=320m -XX:+ExitOnOutOfMemoryError"
       SERVER_PORT: "8090"
+      # 代码不用 Redis，但 starter 传递引入 data-redis → /actuator/health 探活 localhost:6379 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       NACOS_SERVER: ${NACOS_SERVER}
       MYSQL_HOST: ${MYSQL_HOST}
       MYSQL_PORT: ${MYSQL_PORT}

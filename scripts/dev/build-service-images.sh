@@ -106,6 +106,44 @@ print(f"  迁移预检：{len(entries)} 个文件，无同版本冲突")
 PY
 }
 
+# Redis 探活预检。
+#
+# jar 里带 spring-data-redis（多为经 starter 传递引入，服务代码本身不用 Redis），但 compose 该服务块
+# 没有任何 REDIS 键时，容器内 RedisProperties 回落到 localhost:6379 → `/actuator/health` 的
+# Redis 探活恒 DOWN，容器永远 unhealthy（2026-11-28 首次起 whale-erp 实测：Tomcat 已就绪，
+# 健康检查却一直 DOWN，`depends_on: service_healthy` 的服务会跟着起不来）。
+check_jar_redis() {
+  local jar="$1" name="$2"
+  python3 - "$jar" "$name" "$ROOT/deploy/backend/docker-compose.services.yml" <<'PY'
+import re
+import sys
+import zipfile
+
+jar, name, compose_path = sys.argv[1], sys.argv[2], sys.argv[3]
+with zipfile.ZipFile(jar) as archive:
+    if not any(n.startswith("BOOT-INF/lib/spring-data-redis") for n in archive.namelist()):
+        sys.exit(0)
+try:
+    text = open(compose_path, encoding="utf-8").read()
+except OSError:
+    sys.exit(0)
+marker = f"container_name: bw-{name}"
+idx = text.find(marker)
+if idx < 0:
+    print(f"  [WARN] {name}: compose 里找不到 {marker}，跳过 Redis 预检")
+    sys.exit(0)
+rest = text[idx:]
+end = re.search(r"\n  [a-z0-9-]+:\n", rest)
+block = rest[: end.start()] if end else rest
+if re.search(r"^\s+(SPRING_DATA_REDIS_HOST|REDIS_HOST|WHALE_\w*REDIS\w*):", block, re.M):
+    sys.exit(0)
+print(f"  [FAIL] {name} 的 jar 含 spring-data-redis，但 compose 服务块未注入 Redis 主机：", file=sys.stderr)
+print("    容器内会回落到 localhost:6379，/actuator/health 的 Redis 探活恒 DOWN（服务本身可能并不用 Redis）", file=sys.stderr)
+print("    修法：给该块补 SPRING_DATA_REDIS_HOST / SPRING_DATA_REDIS_PORT（参照 bw-erp）", file=sys.stderr)
+sys.exit(1)
+PY
+}
+
 if [ "${1:-}" = "--list" ]; then
   for entry in "${SERVICE_JAR_DIRS[@]}"; do
     printf '%-10s %s\n' "${entry%%:*}" "${entry#*:}"
@@ -149,6 +187,7 @@ for name in "${TARGETS[@]}"; do
   mkdir -p "$JARS_DIR/$name"
   cp "$jar" "$JARS_DIR/$name/app.jar"
   check_jar_migrations "$JARS_DIR/$name/app.jar" "$name"
+  check_jar_redis "$JARS_DIR/$name/app.jar" "$name"
   echo "→ $name  ($(du -h "$JARS_DIR/$name/app.jar" | cut -f1))"
   if docker info >/dev/null 2>&1; then
     docker build -q -f "$DOCKERFILE" -t "bluewhale/whale-$name:dev" "$JARS_DIR/$name" >/dev/null

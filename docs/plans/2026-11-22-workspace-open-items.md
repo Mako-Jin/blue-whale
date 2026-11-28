@@ -102,7 +102,7 @@
 | B1 | 多数服务「实机待环境」，代码通过但未端到端验证（RSK-11） | **P0** | 上线前全部服务 | 分服务排期实机冒烟，按 [network-boundary.md](../design/network-boundary.md) 清单收口 |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
 | B3 | ~~本机 Docker 未运行~~ → **2026-11-28 已启动**（Redis/RabbitMQ/Nacos 全 healthy）；阻塞点转为「仓库无 Testcontainers 基座，压测须先起服务实例」 | 中 | 支付并发/幂等集成测试（待做 3） | 依赖矩阵与用例设计先落地，再按需起服务实例 |
-| B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 起 erp 实例后按 devlog 命令复核（镜像需重建，见 §八.15） |
+| B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
 | B5 | 支付部署侧身份与租户白名单未下发 | 高 | 支付内网鉴权「代码侧就绪、部署侧未落地」 | 下发 `issuer-id`/`issuer-secret` + 租户白名单 + NetworkPolicy |
 | B6 | 蓝图 §十 五项待拍板 | 高 | M2 排期：目标形态、目标行业、移动端、试点客户、商城去留 | 产品/业务方决策 |
 | B7 | 外部集成凭据缺失（RSK-13） | 中 | 地图、邮箱、支付、电子签、短信 | 统一预检作业单，无凭据时 mock/降级并显式标注 |
@@ -369,3 +369,18 @@
     - 新增门禁 `scripts/check-yaml-duplicate-keys.py`（63 个 YAML 全 PASS，与 PyYAML 交叉校验一致），
       已接进 `code-quality.yml`：forum 的 `whale.forum` 写重过一次，症状是容器启动 `found duplicate key forum`。
     - 收尾门禁：**19 项全绿**（原有 18 + YAML 重复键），权限码对真库复查 975 / 缺失 0。
+
+17. **B4 收口：erp 起实例 + `/erp/overview` 真实 HTTP 断言（2026-11-28）**。
+    - erp 镜像重建后起来，**Tomcat 已就绪但容器恒 unhealthy**：`/actuator/health` 里 Redis 探活回
+      `localhost:6379` 失败。erp 代码一行 Redis 都没用，是 `spring-data-redis` 经依赖传递进来
+      （`dependency:tree` 可见 `spring-boot-starter-data-redis:jar:4.0.8:compile`，starter 里那份是 `optional`，
+      另有一条非可选来源），Boot 的 `RedisProperties` 默认 host=localhost，于是健康端点永远 DOWN。
+      同类缺口共 4 个服务（**erp / agent / archive / monitor**），compose 已补
+      `SPRING_DATA_REDIS_HOST/PORT`（与既有 10 余个服务同写法）。
+    - **已门禁化**：`scripts/dev/build-service-images.sh` 新增 `check_jar_redis()`——jar 里带
+      `spring-data-redis` 而 compose 服务块没有任何 REDIS 键时，构建直接失败并给出修法。
+      负向验证：删掉 erp 块两行 Redis 注入 → rc=1；还原 → rc=0。
+    - **断言结果**：`GET /erp/overview`（直连 9001，注入可信身份头）→ 200，
+      `kpis = 营收 2300 / 订单 2 / 预警 0`，`subtitle = 经营驾驶舱 · 202611`；
+      同实例 `GET /erp/v1/bi/cockpit` 返回 `revenueAmount 2300 / orderCount 2 / alertCount 0 / periodCode 202611`，
+      三项逐值一致（口径同源：`ErpOverviewProvider` 直接复用 `AnalyticsAppService#getCockpit`）。
