@@ -217,6 +217,23 @@ jobs:
       - name: YAML Duplicate Key Scan
         run: python3 scripts/check-yaml-duplicate-keys.py
 
+  multi-ctor-beans:
+    name: Quality · 多构造器 Bean
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Spring 容器里只有一个构造器时自动注入；有多个时必须显式 @Autowired 选一个，
+      # 否则退化成「找无参构造器」→ 启动即
+      # `No default constructor found` + `NoSuchMethodException: X.<init>()`。
+      # 单测发现不了（直接 new 或显式装配），编译也不管，只有真起容器才炸。
+      # 2026-11-28 实机巡检一次抓到 MessageArchiveClient / AuditExportTaskService 两处，
+      # 都是「为单测注入替身多写了一个构造器」。
+      - name: Multi-constructor Bean Scan
+        run: python3 scripts/check-multi-ctor-beans.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest

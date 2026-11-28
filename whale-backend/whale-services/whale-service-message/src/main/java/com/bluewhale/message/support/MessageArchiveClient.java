@@ -4,6 +4,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.internaltoken.InternalTokenSupport;
 import com.bluewhale.message.config.MessageArchiveProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
@@ -60,8 +61,13 @@ public class MessageArchiveClient {
     /**
      * 按归档配置构建上传客户端。
      *
+     * <p>本类有两个构造器（另一个是 package-private 的测试用），Spring 在存在多个构造器时
+     * 不会自动挑选，必须显式标 {@code @Autowired}；否则退化为查找无参构造器，启动即报
+     * {@code NoSuchMethodException: MessageArchiveClient.<init>()}。</p>
+     *
      * @param properties 归档配置（提供 whale-file 基址）
      */
+    @Autowired
     public MessageArchiveClient(MessageArchiveProperties properties) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(CONNECT_TIMEOUT).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);

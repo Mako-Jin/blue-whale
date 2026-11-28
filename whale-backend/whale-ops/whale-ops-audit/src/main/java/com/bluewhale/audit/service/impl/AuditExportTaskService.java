@@ -9,6 +9,7 @@ import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.Result;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -62,9 +63,14 @@ public class AuditExportTaskService {
     /**
      * 生产构造：使用固定大小守护线程池执行导出
      *
+     * <p>本类有两个构造器（另一个是单测注入同步执行器用），Spring 在多构造器时不会自动挑选，
+     * 必须显式标 {@code @Autowired}；否则退化为查找无参构造器，启动即报
+     * {@code NoSuchMethodException: AuditExportTaskService.<init>()}。</p>
+     *
      * @param auditLogService 审计查询/导出的实际执行服务
      * @param auditMetrics    导出耗时/行数指标
      */
+    @Autowired
     public AuditExportTaskService(AuditLogService auditLogService, AuditMetrics auditMetrics) {
         this(auditLogService, newExportExecutor(), auditMetrics);
     }
