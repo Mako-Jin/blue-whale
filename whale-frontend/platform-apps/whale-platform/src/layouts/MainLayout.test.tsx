@@ -28,6 +28,12 @@ vi.mock('../api/auth', () => ({
 
 vi.mock('../hooks/useImUnread', () => ({ useImUnread: () => 0 }));
 
+// 布局里挂了 LocalePreferenceSync：不打桩会去打真实网关（jsdom 里连不上，噪声掩盖断言）
+vi.mock('../api/userConfig', () => ({
+  listUserConfig: vi.fn(() => Promise.resolve([])),
+  saveUserConfig: vi.fn(() => Promise.resolve()),
+}));
+
 /**
  * 从菜单配置里收集全部权限码。
  *

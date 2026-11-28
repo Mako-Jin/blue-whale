@@ -7,8 +7,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { listMyTenants, logout, switchTenant, type MyTenantVO } from '../api/auth';
 import { useCurrentUser } from '../api/token';
 import { ThemeSwitcher } from '@bluewhale/whale-common-theme';
-import { LanguageSwitcher, useI18n } from '../i18n';
-import { LocalePreferenceSync } from '../i18n/LocalePreferenceSync';
+import { LanguageSwitcher, LocalePreferenceSync, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/messages';
 import { collectMenuKeys, getSidebarItems, type SidebarItem } from '../router/dynamicRoutes';
 

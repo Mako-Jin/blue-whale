@@ -7,7 +7,7 @@
 import { Layout, Menu, Typography } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
-import { LanguageSwitcher, useI18n } from '../i18n';
+import { LanguageSwitcher, LocalePreferenceSync, useI18n } from '../i18n';
 
 const { Header, Content } = Layout;
 
@@ -44,6 +44,8 @@ export default function MailLayout() {
     <Layout
       style={{ height: '100%', background: '#f5f6f8', display: 'flex', flexDirection: 'column' }}
     >
+      {/* 登录后校对服务端语言偏好：换设备登录时顶栏语言跟随账号 */}
+      <LocalePreferenceSync />
       <Header
         style={{
           background: '#fff',

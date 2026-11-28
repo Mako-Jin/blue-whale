@@ -1,11 +1,14 @@
 // 语言偏好服务端闭环：切换即落库 ui.locale，登录后以服务端值校正本地。
+//
+// 实现自 2026-11-28 起在共享包 @bluewhale/whale-common-i18n，本文件只验证
+// 「admin 的网关接线」与三条同步分支。共享包内部的失败语义由那边单测覆盖。
+import { loadRemoteLocale, UI_LOCALE_CONFIG_KEY } from '@bluewhale/whale-common-i18n';
 import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { listUserConfig, saveUserConfig } from '../api/userConfig';
-import { I18nProvider } from './index';
-import { LocalePreferenceSync } from './LocalePreferenceSync';
+import { I18nProvider, LocalePreferenceSync, persistLocale } from './index';
 import { detectLanguage } from './language';
-import { loadRemoteLocale, persistLocale, UI_LOCALE_CONFIG_KEY } from './localePreference';
 
 vi.mock('../api/userConfig', () => ({
   listUserConfig: vi.fn(),
@@ -14,6 +17,12 @@ vi.mock('../api/userConfig', () => ({
 
 const listMock = vi.mocked(listUserConfig);
 const saveMock = vi.mocked(saveUserConfig);
+
+/** admin 注入的用户配置网关（与 i18n/index.tsx 内的接线同构） */
+const gateway = {
+  list: (prefix?: string) => listUserConfig(prefix),
+  save: (configKey: string, configValue: string) => saveUserConfig(configKey, configValue),
+};
 
 describe('localePreference', () => {
   beforeEach(() => {
@@ -34,13 +43,13 @@ describe('localePreference', () => {
 
   it('loadRemoteLocale 归一化服务端值，缺失或非法返回 null', async () => {
     listMock.mockResolvedValueOnce([{ configKey: 'ui.locale', configValue: 'en-GB' }]);
-    expect(await loadRemoteLocale()).toBe('en-US');
+    expect(await loadRemoteLocale(gateway)).toBe('en-US');
 
     listMock.mockResolvedValueOnce([]);
-    expect(await loadRemoteLocale()).toBeNull();
+    expect(await loadRemoteLocale(gateway)).toBeNull();
 
     listMock.mockResolvedValueOnce([{ configKey: 'ui.locale', configValue: 'fr-FR' }]);
-    expect(await loadRemoteLocale()).toBeNull();
+    expect(await loadRemoteLocale(gateway)).toBeNull();
   });
 });
 

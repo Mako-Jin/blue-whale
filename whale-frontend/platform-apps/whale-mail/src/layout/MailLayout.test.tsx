@@ -6,11 +6,17 @@
 import { App as AntdApp } from 'antd';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import ComposeModal from '../components/ComposeModal';
 import { AntdLocaleProvider, I18nProvider } from '../i18n';
 import MailLayout from './MailLayout';
+
+// 布局里挂了 LocalePreferenceSync：不打桩会去打真实网关（jsdom 里连不上，噪声掩盖断言）
+vi.mock('../api/userConfig', () => ({
+  listUserConfig: vi.fn(() => Promise.resolve([])),
+  saveUserConfig: vi.fn(() => Promise.resolve()),
+}));
 
 const CJK = /[\u4e00-\u9fff]/;
 

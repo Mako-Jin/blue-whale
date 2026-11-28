@@ -1,0 +1,53 @@
+// 邮箱语言偏好接线：切换器落库 ui.locale、登录后同步读服务端值。
+//
+// 邮箱自带顶栏切换器（不依赖基座顶栏），因此必须自己接一份落库；
+// 这里守的是「网关指向 /auth/v1/user-config 的封装」「按 ui.locale 前缀查询」。
+
+import { render, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { listUserConfig, saveUserConfig } from '../api/userConfig';
+import { I18nProvider, LocalePreferenceSync, persistLocale } from './index';
+
+vi.mock('../api/userConfig', () => ({
+  listUserConfig: vi.fn(),
+  saveUserConfig: vi.fn(),
+}));
+
+const listMock = vi.mocked(listUserConfig);
+const saveMock = vi.mocked(saveUserConfig);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  window.localStorage.clear();
+});
+
+describe('邮箱语言偏好', () => {
+  it('persistLocale 写入 ui.locale', async () => {
+    saveMock.mockResolvedValue(undefined);
+    await persistLocale('en-US');
+    expect(saveMock).toHaveBeenCalledWith('ui.locale', 'en-US');
+  });
+
+  it('LocalePreferenceSync 按 ui.locale 前缀读取服务端偏好', async () => {
+    listMock.mockResolvedValue([]);
+    render(
+      <I18nProvider>
+        <LocalePreferenceSync />
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(listMock).toHaveBeenCalledWith('ui.locale'));
+  });
+
+  it('服务端有偏好时切换当前语言', async () => {
+    window.localStorage.setItem('whale-admin-lang', 'zh-CN');
+    listMock.mockResolvedValue([{ configKey: 'ui.locale', configValue: 'en-US' }]);
+    render(
+      <I18nProvider>
+        <LocalePreferenceSync />
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(window.localStorage.getItem('whale-admin-lang')).toBe('en-US'));
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+});

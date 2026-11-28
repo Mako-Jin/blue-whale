@@ -31,7 +31,7 @@ import type { MenuProps } from 'antd';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { logout, useCurrentUser } from '../api/auth';
 import { useImUnread } from '../hooks/useImUnread';
-import { LanguageSwitcher, useI18n } from '../i18n';
+import { LanguageSwitcher, LocalePreferenceSync, useI18n } from '../i18n';
 import { tt } from '../i18n/t';
 import {
   getBreadcrumbItems,
@@ -180,6 +180,8 @@ export default function MainLayout() {
     // 否则 qiankun 子应用（如知识助手）只按自身内容高度渲染，下方留大片空白。
     // 内容区自身 overflow:auto，长页面仍在 .platform-content 内部滚动。
     <Layout style={{ height: '100vh', overflow: 'hidden' }}>
+      {/* 登录后校对服务端语言偏好：换设备登录时语言跟随账号，子应用经广播同步 */}
+      <LocalePreferenceSync />
       <Sider
         trigger={null}
         collapsible
