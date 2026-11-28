@@ -281,3 +281,11 @@
     六处均加了零值守卫（`--json` 分支同时带 `gate_failed` / `reason` 字段），
     负向验证各一条：目录指向不存在 / 注册表置空 / apps 目录为空 / java 目录为空 / 扫描根不存在 /
     后端目录改名 → 全部 rc=1，恢复后 17 项全 PASS。
+
+    同族最后一处：**触发路径与门禁读取的文件不一致**，门禁根本没跑也等于绿。
+    `code-quality.yml` 的 `paths` 不含 `deploy/**`，而 `check-compose-internal-urls` 与 `scan-id-ranges`
+    都要读 `deploy/backend/`——只改 compose（补一个环境变量是最常见的运维动作）不会触发任何检查；
+    `deploy-contract-check.yml` 的 `paths` 不含 `deploy/ci/images.json`（镜像矩阵唯一来源）与
+    `whale-backend/**/pom.xml`，改镜像清单或模块名同样不触发。两处均已补齐。
+    逐条核对过其余工作流：`docker-deploy` 已含 `deploy/**`，`frontend-e2e` 含三端源码，
+    `security-scan` 不限路径，`backend-ci`/`frontend-ci` 与其读取范围一致。

@@ -13,6 +13,10 @@ on:
       - 'infrastructure/docker/nginx/**'
       - 'infrastructure/docker/docker-compose.prod.yml'
       - 'deploy/frontend/Dockerfile'
+      # 检查器直接读这两个：镜像矩阵唯一来源 images.json，以及各模块 pom 的 artifactId/路径。
+      # 少了它们，改镜像清单或改模块名不会触发本检查（docker-deploy 会触发，但那是重流程）。
+      - 'deploy/ci/images.json'
+      - 'whale-backend/**/pom.xml'
       - '.github/workflows/docker-deploy.yml'
       - '.github/workflows/deploy-contract-check.yml'
   pull_request:
@@ -21,6 +25,10 @@ on:
       - 'infrastructure/docker/nginx/**'
       - 'infrastructure/docker/docker-compose.prod.yml'
       - 'deploy/frontend/Dockerfile'
+      # 检查器直接读这两个：镜像矩阵唯一来源 images.json，以及各模块 pom 的 artifactId/路径。
+      # 少了它们，改镜像清单或改模块名不会触发本检查（docker-deploy 会触发，但那是重流程）。
+      - 'deploy/ci/images.json'
+      - 'whale-backend/**/pom.xml'
       - '.github/workflows/docker-deploy.yml'
       - '.github/workflows/deploy-contract-check.yml'
 
