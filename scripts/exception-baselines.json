@@ -1,0 +1,40 @@
+{
+  "compose-internal-urls": [
+    "OAUTH2_ISSUER",
+    "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT",
+    "WHALE_AUTH_SOCIAL_CALLBACK_BASE_URL",
+    "WHALE_AUTH_SOCIAL_FRONTEND_BASE_URL",
+    "WHALE_GATEWAY_CORS_ALLOWED_ORIGINS",
+    "java:whale-backend/whale-common/whale-spring-boot-starter::serverUrl",
+    "java:whale-backend/whale-common/whale-spring-boot-starter::url"
+  ],
+  "overview-keys": [],
+  "long-id-allowlist": [
+    "whale-frontend/admin/src/api/archive.ts::parentId",
+    "whale-frontend/platform-apps/whale-portal/src/api/notice.ts::ruleId",
+    "whale-frontend/platform-apps/whale-portal/src/api/workflow.ts::instanceId"
+  ],
+  "art-asset-files": [
+    "whale-showcase::scene/plaque.ts"
+  ],
+  "no-backend-apps": [
+    "whale-showcase"
+  ],
+  "qiankun-skip-apps": [
+    "whale-form-designer",
+    "whale-platform",
+    "whale-ui",
+    "whale-workflow-designer"
+  ],
+  "intentional-missing-codes": [
+    "admin/src/pages/demo/ComponentsDemo.tsx::sys:demo:not-exist"
+  ],
+  "known-unrouted-menus": [
+    "10::/agent/chat",
+    "9::/agent"
+  ],
+  "known-unrouted-paths": [],
+  "audit-allowed-mutation-scripts": [
+    "V25__drop_local_log_tables.sql"
+  ]
+}

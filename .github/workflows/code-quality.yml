@@ -184,6 +184,22 @@ jobs:
       - name: Compose Internal URL Coverage
         run: python3 scripts/check-compose-internal-urls.py
 
+  exception-lists:
+    name: Quality · 豁免清单只减不增
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 各门禁的豁免清单（txt 与代码常量共 10 份）契约都是「只减不增」，此前只靠注释约束：
+      # 往 txt 加一行、往 dict 加一个 key，门禁照样绿，diff 混在几百行里也容易放过。
+      # 此步把每份清单的条目快照钉在 scripts/exception-baselines.json：
+      # 出现基线外条目 → FAIL；基线有、清单已无 → 也 FAIL（否则「删了再加回来」能蒙过去）。
+      # 收缩基线用 --update；新增豁免须 --update --allow-growth 且评审里逐条论证。
+      - name: Exception Lists Monotonicity
+        run: python3 scripts/check-exception-lists.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest
