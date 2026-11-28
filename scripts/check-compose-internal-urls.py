@@ -23,6 +23,8 @@
 3. ``@ConfigurationProperties`` 字段默认值是本机、yml 却没镜像出同名键 → FAIL。
    第 3 类是本脚本 2026-11-28 补的：yml 里根本没这个变量时，compose 覆盖无从下手，门禁也看不见，
    实际已静默坏了两个功能（auth 用户导出上传、agent 档案密级查询）。
+   边界：``@Value("${key:本机地址}")`` 的默认值不在第 3 类扫描范围（全仓仅 im 的
+   ``whale.im.agent.base-url`` 一处，该 key 已在 yml 声明并被 compose 覆盖）。
 
 豁免（``scripts/compose-internal-url-exceptions.txt``）：只放**不是容器间调用**的项——
 对外可见 URL（OAuth issuer / 前端回调 / CORS 白名单）与本地未部署的可观测端点。

@@ -227,3 +227,19 @@
     - 遗留：`docker-compose.verify.yml`（联调临时第二副本，端口 910x）不在门禁范围，起之前手工核对；
       各服务 Redis 是否有「无 yml 配置 → 回落 `localhost:6379`」的情形尚未机械核查（Redisson 自动配置不回退到本机
       仅当 yml 声明了 `spring.data.redis`，audit/file 两处已在 compose 覆盖）。
+
+12. **同日第二轮：代码里的默认值（yml 门禁的盲区）** → 已收口。
+    `@ConfigurationProperties` 字段上写死的 `= "http://127.0.0.1:xxxx"` 不在 yml 里，compose 覆盖无从下手、
+    门禁也扫不到。按此口径补扫 53 处，9 处 yml 未镜像，其中**两处是真实故障**：
+    - auth 用户导出：`whale.auth.export.file-service-url` 只有代码默认值 → 容器内导出上传打自己，
+      用户列表导出直接失败；
+    - agent 档案密级：`whale.agent.knowledge.archive-url` 同理，且 archive 桶在 `included-buckets`
+      默认白名单内、`ArchiveSecurityClient` 构造即取该地址，失败只返回 null（密级未知，不报错）。
+    修法统一为「yml 写 `${VAR:默认值}` + compose 注入容器名」；scene 的 `auth-base-url` 本靠 relaxed binding
+    生效，补 yml 镜像与 `erp-base-url` 对齐。门禁升为四类判定（新增第 4 类「代码默认值未在 yml 镜像」），
+    模块归属回溯到服务模块根（auth 属性类在 `-infrastructure`、yml 在 `-starter`，按子模块找会全误报），
+    豁免支持 `java:<模块>::<字段>`。
+    顺带清掉 crm `CrmAnalyticsProperties.fileServiceUrl/fileBucket` 两个从未被读取的死字段
+    （导出实际走 `AnalyticsFilePortImpl → CrmFileProperties`），免得运维去配一个对导出毫无影响的键。
+    `docker-compose.verify.yml` 也顺手修了：oa-verify 的 `WHALE_FILE_URL` 是死变量（OA 附件元数据走
+    DiscoveryClient 解析 whale-file），crm-verify 补默认开启的 marketing/workflow 两项。
