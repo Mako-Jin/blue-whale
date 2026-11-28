@@ -13,6 +13,10 @@
 映射方式：yml 的 ``port: ${SERVER_PORT:NNNN}`` → compose 服务块的 ``SERVER_PORT``。
 不用目录名猜，避免 ``whale-ops-audit`` 与 ``audit`` 这类命名漂移。
 
+覆盖值要按 ``deploy/backend/.env`` 展开后再判定：compose 里写 ``${REDIS_HOST}`` 并不等于
+运行时拿到的不是本机——旧主机式开发环境的 .env 常把 ``REDIS_HOST`` 留在 ``127.0.0.1`` /
+``localhost``，一进容器就是「所有 Redis 客户端连自己」。CI 没有 .env 时跳过展开（不影响判定）。
+
 豁免（``scripts/compose-internal-url-exceptions.txt``）：只放**不是容器间调用**的项——
 对外可见 URL（OAuth issuer / 前端回调 / CORS 白名单）与本地未部署的可观测端点。
 白名单只减不增：新增豁免必须在评审里说明为什么它不是内部调用。
@@ -42,6 +46,10 @@ BACKEND_DIR = "whale-backend"
 #: 豁免清单
 EXCEPTIONS_FILE = "scripts/compose-internal-url-exceptions.txt"
 
+#: 编排用的 .env（本机才有，不入库）。存在时用它展开 `${VAR}` 再判定——
+#: 「compose 里写的是 ${REDIS_HOST}」不等于「运行时拿到的不是 127.0.0.1」。
+ENV_FILE = "deploy/backend/.env"
+
 #: 需要排掉的目录名（构建产物与测试资源不参与判定）
 SKIP_DIRS = {"target", "node_modules", ".git", "test"}
 
@@ -50,6 +58,9 @@ LOCAL_DEFAULT_RE = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?(/|$)")
 
 #: 占位符 ``${VAR:default}``
 PLACEHOLDER_RE = re.compile(r"\$\{([A-Z0-9_]+):\s*([^}]*)\}")
+
+#: 展开用的占位符：``${VAR}`` 与 ``${VAR:-默认}`` 都收
+RESOLVE_RE = re.compile(r"\$\{([A-Z0-9_]+)(?::-)?([^}]*)\}")
 
 #: 服务器端口声明
 SERVER_PORT_RE = re.compile(r"port:\s*\$\{SERVER_PORT:(\d+)\}")
@@ -95,6 +106,42 @@ def load_exceptions(repo_root: Path) -> set[str]:
         if line:
             names.add(line)
     return names
+
+
+def load_dotenv(repo_root: Path) -> dict[str, str]:
+    """读编排用的 .env（不存在返回空字典）。
+
+    :param repo_root: 仓库根
+    :return: ``{键: 值}``（``#`` 起为注释，去掉包裹引号）
+    """
+    path = repo_root / ENV_FILE
+    if not path.is_file():
+        return {}
+    values: dict[str, str] = {}
+    for raw in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip().strip('"').strip("'")
+    return values
+
+
+def resolve_value(value: str, dotenv: dict[str, str]) -> str:
+    """按 .env 展开 ``${VAR}`` 与 ``${VAR:-默认}``。
+
+    :param value: compose 里的原始值
+    :param dotenv: .env 键值
+    :return: 展开后的值（未定义的变量保留占位符原文）
+    """
+    current = value
+    for _ in range(5):
+        expanded = RESOLVE_RE.sub(
+            lambda m: dotenv.get(m.group(1), m.group(2)), current)
+        if expanded == current:
+            break
+        current = expanded
+    return current
 
 
 def parse_compose(repo_root: Path) -> dict[str, dict]:
@@ -199,6 +246,7 @@ def check(repo_root: Path, verbose: bool) -> list[Finding]:
     """
     findings: list[Finding] = []
     exceptions = load_exceptions(repo_root)
+    dotenv = load_dotenv(repo_root)
     services = parse_compose(repo_root)
     modules = scan_modules(repo_root)
 
@@ -207,18 +255,18 @@ def check(repo_root: Path, verbose: bool) -> list[Finding]:
         if info["port"]:
             by_port.setdefault(info["port"], []).append(name)
 
-    # 1) 覆盖值自身不能是本机地址：否则「配了等于没配」，且更难看穿
+    # 1) 覆盖值自身不能是本机地址：否则「配了等于没配」，且更难看穿。
+    #    值里常写 ${REDIS_HOST} 之类的间接引用，所以先按 .env 展开再判——
+    #    「compose 写了变量」不等于「运行时拿到的不是 127.0.0.1」。
     for name, info in services.items():
         for key, value in info["env"].items():
             if not ENDPOINT_KEY_RE.search(key) or key in exceptions:
                 continue
-            stripped = value
-            inner = re.search(r":-([^}]*)\}", stripped)
-            if inner:
-                stripped = inner.group(1)
-            if re.search(r"(?:^|//)(127\.0\.0\.1|localhost)", stripped):
+            resolved = resolve_value(value, dotenv)
+            if re.search(r"(?:^|//)(127\.0\.0\.1|localhost)", resolved):
+                origin = "" if resolved == value else f"（展开自 {value}）"
                 findings.append(Finding(
-                    f"[{name}] 覆盖值本身指向本机：{key} = {value}"
+                    f"[{name}] 覆盖值本身指向本机：{key} = {resolved}{origin}"
                     f"（容器内 127.0.0.1 指自身，等于没覆盖）"))
 
     checked = 0
