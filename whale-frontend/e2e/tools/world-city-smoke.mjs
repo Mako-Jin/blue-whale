@@ -133,28 +133,51 @@ ok(cardsHidden === 0, `20 张卡片本身可见（隐藏 ${cardsHidden} 张）`)
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);
 
-/* 7. 门洞通行（正）+ 城墙阻挡（负） */
-const walk = async (ms) => {
+/* 7. 门洞通行（正）+ 城墙阻挡（负）
+
+   走位**不能按墙钟时间给固定时长**：软渲染下只有 1–2fps，dt 又被截顶在 0.05s，
+   所以「按住 W 14 秒」前进多远完全取决于这段时间跑了几帧——实测同一份构建连跑
+   两次，一次停在 z=58.51（差 0.5m 没进门）、一次 58.04，断言在门线上掷硬币。
+   这里按**帧数**驱动：一直按住 W，直到越过门线（正）或连续 12 帧没有位移
+   （负，= 真被挡住），只保留一个足够大的墙钟上限兜死循环。
+   注意不能用墙钟判停滞：1fps 下「2 秒没动」只是还没跑到下一帧。 */
+const walkUntil = async (done, budgetMs = 60000) => {
   await page.keyboard.down('Shift');
   await page.keyboard.down('w');
-  await page.waitForTimeout(ms);
+  const deadline = Date.now() + budgetMs;
+  let state = await page.evaluate(() => window.__bwwDebug());
+  let frames = await page.evaluate(() => window.__bwwPerf().frames);
+  let anchor = { x: state.x, z: state.z };
+  while (Date.now() < deadline) {
+    await page.waitForTimeout(400);
+    state = await page.evaluate(() => window.__bwwDebug());
+    if (done(state)) {
+      break;
+    }
+    const nowFrames = await page.evaluate(() => window.__bwwPerf().frames);
+    if (nowFrames - frames >= 12) {
+      // 12 帧是一段够长的观察窗：真在走时每帧都有位移，被挡住则一帧都不动
+      const moved =
+        Math.abs(state.x - anchor.x) >= 0.05 || Math.abs(state.z - anchor.z) >= 0.05;
+      if (!moved) {
+        break;
+      }
+      frames = nowFrames;
+      anchor = { x: state.x, z: state.z };
+    }
+  }
   await page.keyboard.up('w');
   await page.keyboard.up('Shift');
   await page.waitForTimeout(400);
+  return state;
 };
 // 内城墙在 z=58（几何扩容后；旧断言按 46 写，起点 51 其实已经在城里，等于没测门洞）。
 await page.evaluate(() => window.__bwwWarp(0, 62)); // 内城门外，门洞 |x|<6.5
-/* 走 14 秒而不是 9 秒：软件渲染下主循环被压到 ~3fps（屏风逐坊增挂，宣抚院
-   落成后又慢了一截），而 dt 上限 0.05s，9 秒实际只前进 ~4 米——
-   正好停在 z=58.04 这条门线上，"能不能穿门"就成了掷硬币。
-   这里给足余量，测的仍是"门洞可穿"，不是"帧率够不够高"。 */
-await walk(14000);
-const throughGate = await page.evaluate(() => window.__bwwDebug());
+const throughGate = await walkUntil((s) => s.z < 57.5);
 ok(throughGate.z < 58, `正：沿御道穿过内城门（z 62 → ${throughGate.z}）`);
 
 await page.evaluate(() => window.__bwwWarp(20, 62)); // 同一高度但贴墙
-await walk(6000);
-const blocked = await page.evaluate(() => window.__bwwDebug());
+const blocked = await walkUntil(() => false, 45000);
 ok(blocked.z > 59, `负：贴墙处被城墙挡住（z 62 → ${blocked.z}）`);
 
 /* 8. 城民问话（P3）：断言的是"接线对不对"，不是"AI 答得好不好"
@@ -166,12 +189,21 @@ ok(Boolean(blocked.brainReason), `offline 带人话原因（${blocked.brainReaso
 
 const guardPos = await page.evaluate(() => window.__bwwNpcAt('guard-wei'));
 await page.evaluate(([x, z]) => window.__bwwWarp(x, z + 2.2), [guardPos.x, guardPos.z]);
-/* 等 1500ms 而不是 420ms：低帧率下一帧可能隔 300–500ms，邻近检测跑在帧上，
-   420ms 可能只赶上一次检测。给足余量，测的仍是"走近会提示"。 */
-await page.waitForTimeout(1500);
-const hintShown = await page.evaluate(() =>
-  document.getElementById('bww-talk-hint')?.classList.contains('bww-show'),
-);
+/* 邻近检测跑在帧上，低帧率下要等几帧才亮提示：轮询到出现为止（上限 8s），
+   不用固定 1500ms——那等于把「帧率别太低」也写进了断言。 */
+const hintShown = await (async () => {
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    const on = await page.evaluate(() =>
+      document.getElementById('bww-talk-hint')?.classList.contains('bww-show'),
+    );
+    if (on) {
+      return true;
+    }
+    await page.waitForTimeout(200);
+  }
+  return false;
+})();
 ok(hintShown === true, '走近城民弹出「按 F 交谈」提示');
 
 await page.keyboard.press('KeyF');
