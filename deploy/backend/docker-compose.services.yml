@@ -207,6 +207,10 @@ services:
       MYSQL_PORT: ${MYSQL_PORT}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      # 超时提醒发站内信时解析接收人与发送通知：默认 127.0.0.1 在容器内指向自身。
+      # notify-enabled 默认关闭，一旦开启而不配这两个地址，提醒会静默发不出去
+      WORKFLOW_AUTH_BASE_URL: "http://bw-auth:8081"
+      WORKFLOW_MESSAGE_BASE_URL: "http://bw-message:8094"
     ports:
       # 8083 落在 Windows 保留端口段（Hyper-V 动态排除），宿主侧映射到 18083
       - "127.0.0.1:18083:8083"
@@ -268,6 +272,10 @@ services:
       # 通知偏好解析（Wave 6.17b）：偏好数据在 auth，容器内必须走容器名，
       # 默认值 127.0.0.1:8081 在容器内指向自身，失败会被 fail-open 静默吞掉
       WHALE_MESSAGE_PREFERENCE_AUTH_BASE_URL: "http://bw-auth:8081"
+      # 接收人组展开：失败直接拒绝发送（不是 fail-open），地址错会表现为「按角色发通知全部失败」
+      WHALE_MESSAGE_RECIPIENT_AUTH_BASE_URL: "http://bw-auth:8081"
+      # 接收者语言解析（I18N-02）：失败回落默认语言，不阻断投递，但会让英文用户收到中文通知
+      WHALE_MESSAGE_LOCALE_AUTH_BASE_URL: "http://bw-auth:8081"
     ports:
       - "127.0.0.1:8094:8094"
     healthcheck:
@@ -1171,6 +1179,9 @@ services:
       WHALE_FLYWAY_BASELINE_ON_MIGRATE: "true"
       WHALE_FILE_URL: "http://bw-file:8085"
       WHALE_FORUM_MESSAGE_BASE_URL: "http://bw-message:8094"
+      # @提及昵称解析经 auth 内部通讯录接口；默认 127.0.0.1:8081 在容器内指向自身，
+      # 解析超时按附属能力放弃，表现为提及的人显示成 ID
+      WHALE_FORUM_AUTH_BASE_URL: "http://bw-auth:8081"
       # 匿名编号 HMAC 密钥：为空时匿名发帖强制关闭（fail-closed），本地默认留空
       WHALE_FORUM_ANONYMOUS_SECRET: "${WHALE_FORUM_ANONYMOUS_SECRET:-}"
     ports:

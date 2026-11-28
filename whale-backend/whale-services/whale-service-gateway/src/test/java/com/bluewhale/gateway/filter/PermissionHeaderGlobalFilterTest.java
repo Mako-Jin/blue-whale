@@ -54,7 +54,7 @@ class PermissionHeaderGlobalFilterTest {
     /** 受保护请求地址 */
     private static final String REQUEST_URL = "http://localhost/audit/v1/log/frontend/page";
     /** 回落接口地址 */
-    private static final String AUTH_ME_URI = "lb://whale-service-auth/auth/v1/me";
+    private static final String AUTH_ME_URI = "http://whale-service-auth/auth/v1/me";
     /** 租户头名 */
     private static final String TENANT_ID_HEADER = "X-Tenant-Id";
     /** 测试租户 */

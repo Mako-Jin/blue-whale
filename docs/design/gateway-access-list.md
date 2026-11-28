@@ -103,8 +103,11 @@ whale:
   gateway:
     access-list:
       enabled: ${WHALE_GATEWAY_ACCESS_LIST_ENABLED:true}
-      whitelist-uri: lb://whale-service-auth/auth/v1/internal/gateway/whitelist
-      blacklist-uri: lb://whale-service-auth/auth/v1/internal/gateway/blacklist
+      # 服务名写 host 位（http://<serviceId>），不能写 lb:// —— Spring Cloud 2025.x 的
+      # @LoadBalanced 过滤器只解析 host 是服务名的 http 地址，lb:// 会抛 Invalid scheme [lb]，
+      # 而拉取失败按「保留上一份快照」降级 → 远程名单静默不生效（2026-11-28 真机取证）
+      whitelist-uri: http://whale-service-auth/auth/v1/internal/gateway/whitelist
+      blacklist-uri: http://whale-service-auth/auth/v1/internal/gateway/blacklist
       refresh-interval-ms: 60000
       initial-delay-ms: 5000
       timeout-millis: 800
@@ -119,7 +122,7 @@ whale:
 | 类 | 职责 |
 |---|---|
 | `GatewayAccessListProperties` | 配置绑定（与 `white-list` 分离，避免 List 绑定歧义） |
-| `AuthGatewayAccessListClient` | 负载均衡 WebClient 拉取；内部令牌头 + 800ms 超时；`code!=0`/解析失败抛错 |
+| `AuthGatewayAccessListClient` | `@LoadBalanced` WebClient 拉取（地址须为 `http://<serviceId>/...`）；内部令牌头 + 800ms 超时；`code!=0`/解析失败抛错 |
 | `GatewayAccessListProvider` | 白/黑两份 `AtomicReference` 快照 + 各自防重入；`@Scheduled` 首拉/周期刷新；Nacos 应急黑名单优先匹配 |
 | `JwtAuthGlobalFilter` | **先黑名单后白名单**：黑名单命中 → 403；白名单 = 本地 `white-list` 优先 ∪ 远程快照 |
 

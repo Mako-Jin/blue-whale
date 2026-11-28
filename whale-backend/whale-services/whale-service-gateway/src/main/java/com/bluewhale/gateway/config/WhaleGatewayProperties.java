@@ -1,5 +1,6 @@
 package com.bluewhale.gateway.config;
 
+import com.bluewhale.gateway.common.GatewayServiceUri;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -56,14 +57,23 @@ public class WhaleGatewayProperties {
         /** 是否启用 JWKS 验签（auth 切换 RS256 后开启）；开启后按 kid 拉取公钥，无 kid 的 HS256 令牌仍走共享密钥 */
         private boolean jwksEnabled = false;
 
-        /** JWKS 地址（lb:// 由负载均衡 WebClient 解析） */
-        private String jwksUri = "lb://whale-service-auth/oauth2/jwks";
+        /** JWKS 地址（服务名写 host 位：{@code http://<serviceId>/...}；{@code lb://} 会被改写） */
+        private String jwksUri = "http://whale-service-auth/oauth2/jwks";
 
         /** JWKS 拉取超时（毫秒）：auth 抖动时快速失败，按 HS256 回落或拒绝 RS256 令牌 */
         private long jwksTimeoutMillis = 800L;
 
         /** JWKS 本地缓存时长（分钟）：未知 kid 会强制刷新一次，不等待 TTL */
         private long jwksCacheMinutes = 10L;
+
+        /**
+         * 设置 JWKS 地址（兼容遗留 {@code lb://} 写法）。
+         *
+         * @param jwksUri 原始地址
+         */
+        public void setJwksUri(String jwksUri) {
+            this.jwksUri = GatewayServiceUri.normalize(jwksUri);
+        }
     }
 
     /**

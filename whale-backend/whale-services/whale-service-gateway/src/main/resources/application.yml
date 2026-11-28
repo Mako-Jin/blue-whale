@@ -56,7 +56,7 @@ whale:
       # E-2 JWKS 密钥轮换：auth 配置 RSA 私钥后开启，网关按 kid 拉取公钥并本地缓存；
       # 未知 kid 强制刷新一次，无 kid 的 HS256 令牌仍走上方共享密钥。
       jwks-enabled: ${WHALE_GATEWAY_JWKS_ENABLED:false}
-      jwks-uri: ${WHALE_GATEWAY_JWKS_URI:lb://whale-service-auth/oauth2/jwks}
+      jwks-uri: ${WHALE_GATEWAY_JWKS_URI:http://whale-service-auth/oauth2/jwks}
       jwks-timeout-millis: ${WHALE_GATEWAY_JWKS_TIMEOUT_MILLIS:800}
       jwks-cache-minutes: ${WHALE_GATEWAY_JWKS_CACHE_MINUTES:10}
     # P1-2 跨域配置：dev 默认放行本机任意端口（Vite 8001/8002/8003 直连网关联调）；
@@ -100,8 +100,8 @@ whale:
     # 远程失败保留上一份快照；白名单另有本地 white-list 兜底，避免 auth 抖动导致登录链路 401。
     access-list:
       enabled: ${WHALE_GATEWAY_ACCESS_LIST_ENABLED:true}
-      whitelist-uri: ${WHALE_GATEWAY_WHITELIST_URI:lb://whale-service-auth/auth/v1/internal/gateway/whitelist}
-      blacklist-uri: ${WHALE_GATEWAY_BLACKLIST_URI:lb://whale-service-auth/auth/v1/internal/gateway/blacklist}
+      whitelist-uri: ${WHALE_GATEWAY_WHITELIST_URI:http://whale-service-auth/auth/v1/internal/gateway/whitelist}
+      blacklist-uri: ${WHALE_GATEWAY_BLACKLIST_URI:http://whale-service-auth/auth/v1/internal/gateway/blacklist}
       refresh-interval-ms: ${WHALE_GATEWAY_ACCESS_LIST_REFRESH_INTERVAL_MS:60000}
       initial-delay-ms: ${WHALE_GATEWAY_ACCESS_LIST_INITIAL_DELAY_MS:5000}
       timeout-millis: ${WHALE_GATEWAY_ACCESS_LIST_TIMEOUT_MILLIS:800}
@@ -119,7 +119,7 @@ whale:
     #   快照变更即发布 RefreshRoutesEvent 重载路由（≤60s 生效、不重启），auth 不可用保留旧快照。
     route-override:
       enabled: ${WHALE_GATEWAY_ROUTE_OVERRIDE_ENABLED:true}
-      uri: ${WHALE_GATEWAY_ROUTE_OVERRIDE_URI:lb://whale-service-auth/auth/v1/internal/gateway/route-overrides}
+      uri: ${WHALE_GATEWAY_ROUTE_OVERRIDE_URI:http://whale-service-auth/auth/v1/internal/gateway/route-overrides}
       refresh-interval-ms: ${WHALE_GATEWAY_ROUTE_OVERRIDE_REFRESH_INTERVAL_MS:60000}
       initial-delay-ms: ${WHALE_GATEWAY_ROUTE_OVERRIDE_INITIAL_DELAY_MS:5000}
       timeout-millis: ${WHALE_GATEWAY_ROUTE_OVERRIDE_TIMEOUT_MILLIS:800}
@@ -132,7 +132,7 @@ whale:
     governance:
       token: ${WHALE_GATEWAY_GOVERNANCE_TOKEN:}
     # AUTH-06 权限码头注入：JwtAuthGlobalFilter 注入 X-User-Id 后，PermissionHeaderGlobalFilter(order=-80)
-    # 读 Redis 权限码缓存（命中即注入）；未命中/哨兵/异常回落 lb://whale-service-auth/auth/v1/me，两级均失败注入空串并告警。
+    # 读 Redis 权限码缓存（命中即注入）；未命中/哨兵/异常回落 http://whale-service-auth/auth/v1/me，两级均失败注入空串并告警。
     # order 必须早于熔断过滤器（-75）：否则权限码头回落耗时会被计入下游熔断超时，auth 抖动会误开熔断。
     permission-header:
       enabled: ${WHALE_GATEWAY_PERMISSION_HEADER_ENABLED:true}

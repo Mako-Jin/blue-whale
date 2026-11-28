@@ -1,5 +1,6 @@
 package com.bluewhale.gateway.route;
 
+import com.bluewhale.gateway.common.GatewayServiceUri;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -24,8 +25,8 @@ public class RouteOverrideProperties {
     /** 是否启用动态拉取；关闭后路由覆盖层不生效（Nacos/兜底路由全量放行） */
     private boolean enabled = true;
 
-    /** 路由覆盖只读内部接口地址（{@code lb://} 由负载均衡 WebClient 解析） */
-    private String uri = "lb://whale-service-auth/auth/v1/internal/gateway/route-overrides";
+    /** 路由覆盖只读内部接口地址（服务名写 host 位：{@code http://<serviceId>/...}；{@code lb://} 会被改写） */
+    private String uri = "http://whale-service-auth/auth/v1/internal/gateway/route-overrides";
 
     /** 刷新周期（毫秒） */
     private long refreshIntervalMs = 60_000L;
@@ -41,4 +42,13 @@ public class RouteOverrideProperties {
 
     /** 内网令牌请求头名 */
     private String internalTokenHeader = "X-Internal-Token";
+
+    /**
+     * 设置覆盖层接口地址（兼容遗留 {@code lb://} 写法）。
+     *
+     * @param uri 原始地址
+     */
+    public void setUri(String uri) {
+        this.uri = GatewayServiceUri.normalize(uri);
+    }
 }

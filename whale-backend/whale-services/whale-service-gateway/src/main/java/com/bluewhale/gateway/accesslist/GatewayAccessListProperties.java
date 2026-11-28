@@ -1,5 +1,6 @@
 package com.bluewhale.gateway.accesslist;
 
+import com.bluewhale.gateway.common.GatewayServiceUri;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -32,11 +33,11 @@ public class GatewayAccessListProperties {
     /** 是否启用动态拉取；关闭后白名单仅用本地 {@code white-list}，远程黑名单不生效（应急黑名单仍生效） */
     private boolean enabled = true;
 
-    /** 白名单只读内部接口地址（{@code lb://} 由负载均衡 WebClient 解析） */
-    private String whitelistUri = "lb://whale-service-auth/auth/v1/internal/gateway/whitelist";
+    /** 白名单只读内部接口地址（服务名写 host 位：{@code http://<serviceId>/...}；{@code lb://} 会被改写） */
+    private String whitelistUri = "http://whale-service-auth/auth/v1/internal/gateway/whitelist";
 
-    /** 黑名单只读内部接口地址 */
-    private String blacklistUri = "lb://whale-service-auth/auth/v1/internal/gateway/blacklist";
+    /** 黑名单只读内部接口地址（同白名单的服务名解析口径） */
+    private String blacklistUri = "http://whale-service-auth/auth/v1/internal/gateway/blacklist";
 
     /** 刷新周期（毫秒） */
     private long refreshIntervalMs = 60_000L;
@@ -59,4 +60,22 @@ public class GatewayAccessListProperties {
      * 变更后 {@code @ConfigurationProperties} 重新绑定，无需重启网关。
      */
     private List<String> emergencyBlacklist = new ArrayList<>();
+
+    /**
+     * 设置白名单地址（兼容遗留 {@code lb://} 写法）。
+     *
+     * @param whitelistUri 原始地址
+     */
+    public void setWhitelistUri(String whitelistUri) {
+        this.whitelistUri = GatewayServiceUri.normalize(whitelistUri);
+    }
+
+    /**
+     * 设置黑名单地址（兼容遗留 {@code lb://} 写法）。
+     *
+     * @param blacklistUri 原始地址
+     */
+    public void setBlacklistUri(String blacklistUri) {
+        this.blacklistUri = GatewayServiceUri.normalize(blacklistUri);
+    }
 }

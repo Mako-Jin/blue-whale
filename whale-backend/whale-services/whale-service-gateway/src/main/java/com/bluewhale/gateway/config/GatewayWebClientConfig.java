@@ -13,8 +13,15 @@ import org.springframework.web.reactive.function.client.WebClient;
  * 网关 WebClient 配置（AUTH-06，Wave 5.10）。
  *
  * <p>用于网关发起的全部内网调用：权限码头回落 {@code /auth/me}、白名单/黑名单拉取、
- * 路由覆盖拉取。提供带 {@link LoadBalanced} 能力的 {@link WebClient.Builder}，其 {@code lb://}
- * 服务名由 spring-cloud-loadbalancer 解析为实例地址。</p>
+ * 路由覆盖拉取、JWKS 公钥拉取。</p>
+ *
+ * <p><b>服务名写法必须用 {@code http://<serviceId>}，不能用 {@code lb://<serviceId>}</b>：
+ * 本构造器仍需 {@code @LoadBalanced}（后置处理器给 builder 挂负载均衡过滤器），但 Spring Cloud
+ * 2025.x 的该过滤器只把<b>host 位置的服务名</b>解析为实例地址，不再识别 {@code lb} 协议——
+ * {@code lb://} 会原样交给 HTTP 连接器并抛 {@code Invalid scheme [lb]}。又因为拉取失败按
+ * 「保留上一份快照」降级，这个错误完全静默：远程白名单/黑名单、路由覆盖层与权限码回落会一起失效
+ * （2026-11-28 真机取证：默认配置下网关加固冒烟 11 项白名单路径被误拦 401）。
+ * 遗留 {@code lb://} 由 {@link com.bluewhale.gateway.common.GatewayServiceUri} 自动改写并告警。</p>
  *
  * <p>同时挂载两件事：</p>
  * <ol>

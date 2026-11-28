@@ -37,7 +37,7 @@ import java.util.Map;
  *
  * <p>解析优先级：先读 Redis 缓存键 {@code whale:{tenantId}:cache:auth:user:perm:{userId}}（值为权限码逗号串，
  * 空集合写成哨兵 {@code __NULL__}）；未命中 / 命中哨兵 / 读取异常时回落
- * {@code GET lb://whale-service-auth/auth/me}（带原请求 Authorization），解析 {@code data.permissions} 数组。</p>
+ * {@code GET http://whale-service-auth/auth/v1/me}（带原请求 Authorization），解析 {@code data.permissions} 数组。</p>
  *
  * <p><b>fail-closed</b>：两级解析均失败时注入<b>空串</b>并仅告警（不抛异常），下游 whale-audit 的
  * {@code RequirePermissionInterceptor} 将据此拒绝受保护查询。</p>
@@ -64,8 +64,8 @@ public class PermissionHeaderGlobalFilter implements GlobalFilter, Ordered {
     /** 缺失租户头时的未知租户段 */
     private static final String UNKNOWN_TENANT = "0";
 
-    /** 回落拉取权限码的服务地址（lb:// 由负载均衡 WebClient 解析） */
-    private static final String AUTH_ME_URI = "lb://whale-service-auth/auth/v1/me";
+    /** 回落拉取权限码的服务地址（服务名写 host 位：{@code http://<serviceId>/...}；lb:// 已不被解析） */
+    private static final String AUTH_ME_URI = "http://whale-service-auth/auth/v1/me";
 
     /** /auth/me 响应体中的业务数据字段名 */
     private static final String FIELD_DATA = GatewayContract.Envelope.DATA;
@@ -172,7 +172,7 @@ public class PermissionHeaderGlobalFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 回落调用 {@code lb://whale-service-auth/auth/me}，解析 {@code data.permissions} 拼接为权限码串。
+     * 回落调用 {@code http://whale-service-auth/auth/v1/me}，解析 {@code data.permissions} 拼接为权限码串。
      *
      * <p>调用或解析失败时仅告警并返回空（由上游 {@code defaultIfEmpty("")} 归为空串），保证 fail-closed。</p>
      *
