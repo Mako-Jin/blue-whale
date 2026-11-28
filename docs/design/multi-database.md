@@ -40,6 +40,35 @@
   - **2026-11-01 决策（已实施，阶段 4 铺开完成）**：Flyway 已在 **22 个服务库**接入运行时（auth 试点 + config/audit/alert/workflow/form/agent/doc/file + 12 个业务库 + video），统一 `classpath:db/migration` + `baseline-on-migrate`；各库 V1 基线完成空库/存量库实机验证（workflow、contract 另有 V2 增量收敛历史漂移）。历史脚本保留在 `db/` 根目录且不参与扫描（口径见各服务 `db/README.md`）。国产库仍按 vendor 目录另立任务，不纳入本期试点。口径与验证证据见[安全基线设计](security-baseline.md)。
 - **禁止**：同一脚本内混用多方言 DDL；禁止 `DROP`/`ALTER` 破坏性语句混入 `init.sql`。
 
+#### 2.2.1 迁移漂移核查（本机/联调环境工具）
+
+Flyway 只在**服务启动时**把迁移应用到库上，于是开发环境长期存在一个盲区：迁移文件写了、门禁全绿、
+单测全过，而库里根本没有那一版 —— 接口在真机上才报 `Unknown column`。
+2026-11-28 实测本机开发库：**17 个模块落后、合计 70 个版本**（auth 停在 V41、磁盘有 V49；pay 停在 V2、
+磁盘有 V9；file 停在 V2、磁盘有 V10；form 停在 V1、磁盘有 V17），其中就包括「代码引用、库里从未播种」
+的 V48/V49 权限码 —— 这正是 11-26 那条教训（迁移写了 ≠ 库里有）的复现，只是当时只核了权限表。
+
+`scripts/verify/MigrationDriftCheck.java`（JDK 单文件 + mysql-connector-j，同 `AuditDbGrantCheck` 的形态）
+把这件事机械化，按模块比对磁盘 `V*.sql` 与真库 `flyway_schema_history`，三类都判 FAIL：
+
+| 类别 | 含义 | 后果 |
+|---|---|---|
+| pending | 文件有、库里没应用 | 接口报列/表不存在，启动期看不到 |
+| orphan | 库里有、文件找不到 | `validate-on-migrate` 拒绝启动（`applied migration not resolved locally`） |
+| failed | `success=0` 的残留行 | 之后每次启动都 `Validate failed`，必须 `flyway repair` |
+
+```bash
+DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.3.0/mysql-connector-j-8.3.0.jar \
+    scripts/verify/MigrationDriftCheck.java            # --host/--port/--backend/--json
+```
+
+退出码 0/1/2（干净 / 漂移 / 用法或连接失败），扫不到模块也判 1（零对象守卫）。
+**不挂 CI**：CI 没有开发库；它的位置是「实机冒烟之前先看一眼」，负向验证用临时库 + 假模块跑过
+（pending/orphan/failed 三类同报、零模块 rc=1、连不上 rc=2）。
+口径细节：`type='BASELINE'` 的历史行是「存量库自动打底」标记，不对应磁盘文件，不能算 orphan；
+但它声明的版本要当作「≤ 该版本已应用」，否则 `baseline-version=1` 的库会把 `V1` 误报成待应用。
+
+
 ### 2.3 去 MySQL 专有写法（映射表）
 
 | MySQL 写法 | 目标写法 | 处理方式 |

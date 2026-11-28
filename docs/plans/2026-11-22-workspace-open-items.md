@@ -101,8 +101,8 @@
 |---|---|---|---|---|
 | B1 | 多数服务「实机待环境」，代码通过但未端到端验证（RSK-11） | **P0** | 上线前全部服务 | 分服务排期实机冒烟，按 [network-boundary.md](../design/network-boundary.md) 清单收口 |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
-| B3 | 本机 Docker 未运行 | 高 | 支付并发/幂等集成测试（待做 3） | 启动 Docker 或用 Testcontainers 替代 |
-| B4 | 本机 Nacos 未启动 | 中 | `GET /erp/overview` 真实 HTTP 断言 | 起 Nacos 后按 devlog 命令复核 |
+| B3 | ~~本机 Docker 未运行~~ → **2026-11-28 已启动**（Redis/RabbitMQ/Nacos 全 healthy）；阻塞点转为「仓库无 Testcontainers 基座，压测须先起服务实例」 | 中 | 支付并发/幂等集成测试（待做 3） | 依赖矩阵与用例设计先落地，再按需起服务实例 |
+| B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 起 erp 实例后按 devlog 命令复核（镜像需重建，见 §八.15） |
 | B5 | 支付部署侧身份与租户白名单未下发 | 高 | 支付内网鉴权「代码侧就绪、部署侧未落地」 | 下发 `issuer-id`/`issuer-secret` + 租户白名单 + NetworkPolicy |
 | B6 | 蓝图 §十 五项待拍板 | 高 | M2 排期：目标形态、目标行业、移动端、试点客户、商城去留 | 产品/业务方决策 |
 | B7 | 外部集成凭据缺失（RSK-13） | 中 | 地图、邮箱、支付、电子签、短信 | 统一预检作业单，无凭据时 mock/降级并显式标注 |
@@ -320,3 +320,26 @@
       只会在容器里打自己），改为空值 + 构造期报错；该 SDK 目前零依赖方。
     - 负向验证：变量名拼错 / 删 compose 覆盖 / 删 yml 声明 / 模块列表为空 → 四条全 rc=1，复原后 PASS；
       18 项门禁全绿；forum / mail / auth-infrastructure 带 `-am`、pay-client 单模块编译，含 checkstyle 均通过。
+
+15. **开发库迁移落后 60+ 版本 + V9 索引真库验证 + 权限码对真库复查** → 2026-11-28 收口（MySQL 8.0.45 + Docker）。
+    - 环境解除后第一件事是核对「文件 vs 库」：**17 个模块落后、合计 70 个版本**未应用——auth 停 V41（磁盘 V49）、
+      pay 停 V2（V9）、file 停 V2（V10）、form 停 V1（V17）、message 停 V2（V10）、mall 停 V6（V10）、audit 停 V1（V4）、
+      mail/map 连 flyway 历史表都没有（全量 5 / 3 个版本才第一次应用）…
+      其中 auth V48/V49 正是「代码引用、库里从未播种」的 11 个权限码。已用 Flyway 11.14.1（flyway-core + flyway-mysql）
+      逐模块 migrate，70 个版本一次全通，无一条失败（config 只有 V1 且已被 baseline 覆盖，实际 0 个待应用）。
+    - **反常但不意外的发现**：库落后会让旧镜像**起不来**——`validate-on-migrate` 会报
+      「Detected applied migration not resolved locally」。所以「库先升、镜像后建」是错序，反过也一样卡死；
+      本地联调必须 `mvn package` + 重建镜像，不能只 restart（与 §一 红线 3 同一件事）。
+    - **V9 索引真库验证**（此前标注「本机无库未验证」）：四张表 `idx_create_time` 全部建出；克隆表按生产形态灌数
+      （20 万行 / 3% 越过 180 天）后 EXPLAIN，归档与监控七条语句全部命中 `idx_create_time`（range，估 3,681 行）；
+      `IGNORE INDEX` 对照退化为 `idx_tenant_create_time` skip scan（66,376 行，18×）与 `idx_status_retry` ref
+      （99,361 行，27×）。V9 原文重放第二次，四条 `information_schema` 守卫全走「已存在，跳过」，幂等成立。
+      数据放成「一半已过期」时通知积压会改走 `idx_status_retry`（99k vs 99k，优化器的合理选择），不算缺陷。
+    - **权限码覆盖对真库复查**：导出 `sys_permission`（975 条未删除）跑 `check-perm-coverage.py` ——
+      代码引用 959 个、缺失 0，rc=0。这是 11-26 那条「门禁必须对着真库跑」的首次正式复核。
+    - **新增工具** `scripts/verify/MigrationDriftCheck.java`：把「迁移写了 ≠ 库里有」机械化，三类（pending /
+      orphan / failed）全判 FAIL，零模块判 1；口径上把 `type=BASELINE` 行当「≤ 该版本已应用」而不是 orphan。
+      负向验证：临时库 + 假模块同时报出 V2 pending / V99·V100 orphan / V100 failed（JSON 一致），
+      零模块 rc=1、连不上 rc=2、缺凭据 rc=2；真库 33 个模块全 PASS。文档见 `docs/design/multi-database.md` §2.2.1。
+    - 备份：动手前把 auth 的 `sys_permission`(967) / `sys_role_permission`(2856) / `sys_menu`(263) 整表拷到
+      `bak_20261128_*`；迁移后权限 967 → 975（非删除），`sys:pay:reconcile:handle` 等 id 2426–2431 均在位、未回滚。

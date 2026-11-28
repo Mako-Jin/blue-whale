@@ -566,7 +566,30 @@ public interface PayChannelAdapter {
 5. <b>积压 / 容量查询走定时刷新而不是 Gauge 回调。</b>沿用 `AuditArchiveBacklogGauge` 的既有取舍：`COUNT(*)` 在百万行表上是秒级扫描，Prometheus 15 秒抓一次等于让监控自己压垮库。查询失败沿用上次值（清零会让积压曲线凭空回落，看起来像"自己好了"）。
 
 **验证**：支付模块 139 项通过（新增 16 项：配置校验 6、监控 7、概览告警 3），Checkstyle 0 违规，概览文案 i18n 门禁 519 条 PASS（新增 2 条动态模板并在三份词条包登记）。三次负向验证全部精确报红后 `cp` 回拷还原：① 去掉 `recordSuccess()` → `shouldArchiveInBatches` 红；② 从未成功谎报为 0 → `shouldReportStaleDaysSemantics` 红；③ 改坏断流阈值 → `shouldAlertOnArchiveStale` 红；④ 注册表删一条 → i18n 门禁 FAIL（`[registry] 源码有模板但注册表缺失`）。
-<b>未验证</b>：`V9` 迁移与两个 `COUNT` 查询的索引命中未在真实 MySQL 上跑（本机 Docker/库不可用，受 B3 约束）；上线前须在 MySQL 8 上 `EXPLAIN` 确认 `idx_create_time` 被选中，并按迁移门禁重放两次验幂等。
+<b>验证补充</b>：`V9` 迁移与两个 `COUNT` 查询的索引命中当时未在真实 MySQL 上跑（本机 Docker/库不可用，受 B3 约束）；
+2026-11-28 真库补验后已收口，证据见下一段。
+
+<b>2026-11-28 补验（MySQL 8.0.45 真库，Docker 已起）</b>：本条已收口。
+① 迁移：`bluewhale_pay` 当时只到 `V2`（`V3`–`V9` 七个版本全部未应用），一次 `migrate` 全部通过；
+`V9` 原文重放第二次，四条 `information_schema` 守卫全部走「已存在，跳过」，幂等成立。
+② 索引命中：克隆四张表到临时库，按生产形态灌数（各 20 万行、3% 越过 180 天保留期）后 `EXPLAIN`：
+
+| 语句（`PayArchiveMapper` 原文） | 命中索引 | 估算行数 |
+|---|---|---|
+| `COUNT(*) FROM pay_transaction WHERE create_time < ?` | `idx_create_time`（range） | 3,681 |
+| `… FROM pay_transaction WHERE create_time < ? ORDER BY id LIMIT 500` | `idx_create_time`（range + filesort） | 3,681 |
+| `DELETE FROM pay_transaction WHERE create_time < ? ORDER BY id LIMIT 500` | `idx_create_time`（range + filesort） | 3,681 |
+| `COUNT(*) FROM pay_notify_task WHERE status='SUCCESS' AND create_time < ?` | `idx_create_time`（range） | 3,681 |
+| `… FROM pay_notify_task WHERE status='SUCCESS' … ORDER BY id LIMIT 500` | `idx_create_time`（range + filesort） | 3,681 |
+| `COUNT(*) FROM pay_transaction_history WHERE create_time < ?` | `idx_create_time`（range，覆盖索引） | 3,681 |
+| `COUNT(*) FROM pay_notify_task_history WHERE create_time < ?` | `idx_create_time`（range，覆盖索引） | 3,681 |
+
+对照实验（同一语句 `IGNORE INDEX (idx_create_time)`）证明索引确实在起作用：交易积压退化为
+`idx_tenant_create_time` 的 skip scan（估 66,376 行，18×），通知积压退化为 `idx_status_retry`
+的 ref（估 99,361 行，27×）。两条谓词实际命中行数均为 3,681，与估算一致。
+注：若把数据改成「一半行已过期」（即归档长时间停摆的极端态），通知积压会改走 `idx_status_retry`——
+两种计划扫描量相当（99k vs 99k），属优化器的合理选择，不构成缺陷；生产常态是热表刚越过保留期，
+此时单列索引优势明显。
 
 ---
 
@@ -608,8 +631,11 @@ public interface PayChannelAdapter {
    `Money` 只是把「金额 + 币种」绑成一个类型，改动要穿透 PO/VO/DTO/converter、对账/通知/归档与前端契约，
    而「每张支付单只有一个币种」已由 `pay_order.currency` 约束住，收益不足以覆盖回归面。
    后续若出现跨币种结算（汇率、多币种余额），应以一次独立的领域改造引入，而不是在统计口径里顺手加。
-4. `V9` 迁移与归档积压 / 容量两个 `COUNT` 查询的索引命中待真实 MySQL 验证（本机无库，受 B3 约束），
-   并入待做项 2 的同一轮环境作业。
+4. ~~`V9` 迁移与归档积压 / 容量两个 `COUNT` 查询的索引命中待真实 MySQL 验证~~ → 2026-11-28 已在 MySQL 8.0.45
+   真库收口（`V3`–`V9` 一次 migrate 全通、`V9` 原文重放两次四守卫全跳过；七条归档/监控语句全部命中
+   `idx_create_time`，`IGNORE INDEX` 对照退化为 18×/27× 扫描量）。证据见 7.7 末段。
+   剩余待做项 2（并发/幂等/故障注入集成测试）本轮未做：仓库里没有 Testcontainers 基座，
+   需先起服务实例再压，属下一轮独立作业。
 
 ### 已修正问题项
 
