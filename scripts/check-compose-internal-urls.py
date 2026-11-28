@@ -17,7 +17,7 @@
 运行时拿到的不是本机——旧主机式开发环境的 .env 常把 ``REDIS_HOST`` 留在 ``127.0.0.1`` /
 ``localhost``，一进容器就是「所有 Redis 客户端连自己」。CI 没有 .env 时跳过展开（不影响判定）。
 
-三类判定：
+四类判定：
 1. yml 占位符默认值是本机 → 所属服务块必须声明同名变量；
 2. 服务块的覆盖值本身展开后仍是本机 → FAIL（配了等于没配，比漏配更难发现）；
 3. ``@ConfigurationProperties`` 字段默认值是本机、yml 却没镜像出同名键 → FAIL。
@@ -25,6 +25,13 @@
    实际已静默坏了两个功能（auth 用户导出上传、agent 档案密级查询）。
    边界：``@Value("${key:本机地址}")`` 的默认值不在第 3 类扫描范围（全仓仅 im 的
    ``whale.im.agent.base-url`` 一处，该 key 已在 yml 声明并被 compose 覆盖）。
+4. 注入的变量名有没有人接收 → FAIL。变量名拼错（``WHALE_FILE_URL`` 而属性是
+   ``whale.forum.file-base-url``）时 compose 照样干净启动，只有跑到那条链路才失败；
+   2026-11-28 实测 forum 申诉材料的文件归属校验因此在容器内恒失败。
+   接收方按四种来源认：yml 占位符、Java 里的 ``${prop}``、``@ConfigurationProperties``
+   的 prefix+字段（relaxed binding）、代码里硬编码的环境变量名。
+   判定范围是「一个服务目录」（auth 的 starter/infrastructure 合看）+ ``whale-common``/
+   ``whale-sdk`` 共享库；标准 Spring/运维变量（``SPRING_*`` 等）不参与判定。
 
 豁免（``scripts/compose-internal-url-exceptions.txt``）：只放**不是容器间调用**的项——
 对外可见 URL（OAuth issuer / 前端回调 / CORS 白名单）与本地未部署的可观测端点。
@@ -101,6 +108,25 @@ CONFIG_PREFIX_RE = re.compile(r'@ConfigurationProperties\s*\(\s*(?:prefix\s*=\s*
 
 #: 后端分组目录（用于从子模块回溯到「服务模块根」）
 APP_ROOTS = {"whale-apps", "whale-services", "whale-ops", "whale-common", "whale-sdk"}
+
+#: 服务分组目录：其下一级就是「一个服务」（auth 的多模块都在同一服务目录下）
+SERVICE_ROOT_PARTS = {"whale-apps", "whale-services", "whale-ops"}
+
+#: 共享库：其中的 ``@ConfigurationProperties`` 对全部服务生效（starter 注入的键）
+SHARED_DIRS = ("whale-common", "whale-sdk")
+
+#: 与业务配置无关的标准环境变量（Spring/运维/数据源），不参与「是否有人接收」判定
+STANDARD_ENV_RE = re.compile(
+    r"^(SPRING_|MANAGEMENT_|JAVA_|NACOS_|REDIS_|MYSQL_|RABBITMQ_|OTEL_|WHALE_FLYWAY_|"
+    r"TZ$|PATH$|LANG$|PYTHON|SERVER_PORT$)")
+
+#: 代码里硬编码的环境变量名（``System.getenv("WHALE_INTERNAL_TOKEN")`` 这类，
+#: 既不经过 yml 占位符也不经过 relaxed binding，只能按字面量认）
+ENV_LITERAL_RE = re.compile(r'"([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)"')
+
+#: 属性字段声明（用于把 ``@ConfigurationProperties`` 的字段展开成环境变量名）
+PROPERTY_FIELD_RE = re.compile(
+    r"(?:private|protected|public)\s+(?!static)(?:final\s+)?[\w.<>\[\], ]+?\s+(\w+)\s*(?:=|;)")
 
 
 class Finding:
@@ -486,6 +512,116 @@ def module_root(repo_root: Path, java: Path) -> str:
     return f"{BACKEND_DIR}/{'/'.join(parts[:2])}"
 
 
+def service_dir(repo_root: Path, yml: Path) -> Path | None:
+    """把模块里的某个 yml 收敛到「所属服务目录」。
+
+    auth 这类服务把配置拆在 starter / infrastructure 多个子模块里：属性类在
+    infrastructure、yml 在 starter。只按最近的 pom 取模块，会让这种键被判「yml 未声明」。
+
+    :param repo_root: 仓库根
+    :param yml: 模块内的 yml
+    :return: 服务目录；不在 ``whale-apps/whale-services/whale-ops`` 下时返回 ``None``
+    """
+    parts = yml.relative_to(repo_root).parts
+    if parts and parts[0] == BACKEND_DIR:
+        parts = parts[1:]
+    if len(parts) >= 2 and parts[0] in SERVICE_ROOT_PARTS:
+        return repo_root / BACKEND_DIR / parts[0] / parts[1]
+    return None
+
+
+def accepted_env_names(root_dir: Path) -> set[str]:
+    """收集某个目录下「确实有配置项接收」的环境变量名。
+
+    四种来源都要认，缺一种就会把正常配置误判成死变量：
+
+    1. yml 占位符 ``${VAR:...}``；
+    2. Java 里的 ``${whale.x.y}``（``@Value``、``@ConditionalOnProperty``）；
+    3. ``@ConfigurationProperties`` 的 prefix + 字段（relaxed binding：compose 可以直接
+       注入 ``WHALE_AGENT_KNOWLEDGE_ARCHIVE_URL`` 而不必在 yml 里写占位符）；
+    4. 代码里直接写的环境变量名（``System.getenv("WHALE_INTERNAL_TOKEN")``）。
+
+    :param root_dir: 服务目录或共享库目录
+    :return: 环境变量名集合
+    """
+    names: set[str] = set()
+    for path in list(root_dir.rglob("*.yml")) + list(root_dir.rglob("*.java")):
+        if set(path.parts) & SKIP_DIRS:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        names |= {match.group(1) for match in PLACEHOLDER_RE.finditer(text)}
+        if path.suffix in (".yml", ".yaml"):
+            continue
+        for prop in re.findall(r"\$\{([A-Za-z0-9_.\-]+)", text):
+            names.add(prop.replace(".", "_").replace("-", "_").upper())
+        names |= set(ENV_LITERAL_RE.findall(text))
+        prefix_match = CONFIG_PREFIX_RE.search(text)
+        if not prefix_match:
+            continue
+        cleaned = strip_java_comments(text)
+        scopes = class_scopes(cleaned)
+        for field in PROPERTY_FIELD_RE.finditer(cleaned):
+            path_key = config_key_path(cleaned, scopes, field.start(),
+                                       prefix_match.group(1), field.group(1))
+            names.add("_".join(path_key).replace(".", "_").replace("-", "_").upper())
+    return names
+
+
+def check_compose_env_names(repo_root: Path, services: dict[str, dict],
+                            modules: list[dict], exceptions: set[str]) -> tuple[int, list[Finding]]:
+    """核对 compose 注入的每个业务变量都有配置项接收。
+
+    为什么需要这一类：变量名写错（``WHALE_FILE_URL`` 而属性其实是
+    ``whale.forum.file-base-url``）时 compose 照样干净启动，只有运行到那条链路才失败。
+    2026-11-28 实测：forum 申诉材料的文件归属校验因此恒失败（容器里 DNS 解析
+    ``whale-file`` 不成立），而 yml / compose 都看不出问题；crm 与 oa-verify 也有过同款。
+
+    :param repo_root: 仓库根
+    :param services: 服务块
+    :param modules: yml 模块
+    :param exceptions: 豁免清单
+    :return: (校验变量数, FAIL 列表)
+    """
+    findings: list[Finding] = []
+    by_port: dict[str, list[str]] = {}
+    for name, info in services.items():
+        if info["port"]:
+            by_port.setdefault(info["port"], []).append(name)
+
+    shared: set[str] = set()
+    for name in SHARED_DIRS:
+        directory = repo_root / BACKEND_DIR / name
+        if directory.is_dir():
+            shared |= accepted_env_names(directory)
+
+    cache: dict[Path, set[str]] = {}
+    checked = 0
+    for module in modules:
+        targets = by_port.get(module["port"] or "", [])
+        if not targets:
+            continue
+        directory = service_dir(repo_root, repo_root / module["path"])
+        if directory is None or not directory.is_dir():
+            continue
+        if directory not in cache:
+            cache[directory] = accepted_env_names(directory) | shared
+        accepted = cache[directory]
+        for service in targets:
+            for key in services[service]["env"]:
+                checked += 1
+                if key in accepted or key in exceptions or STANDARD_ENV_RE.match(key):
+                    continue
+                findings.append(Finding(
+                    f"[{service}] 注入了变量 {key}，但 {directory.name} 里没有任何配置项接收它"
+                    f"（yml 占位符 / @ConfigurationProperties 键 / @Value / 代码里的环境变量名）"
+                    f"→ 死变量或拼错名，配了也不生效"))
+    if checked == 0:
+        findings.append(Finding(
+            "未校验到任何 compose 环境变量（模块与服务块的 SERVER_PORT 配对失效），"
+            "「变量名是否有人接收」这一类判定没有对象——门禁不允许零对象通过"))
+    return checked, findings
+
+
 def check(repo_root: Path, verbose: bool) -> list[Finding]:
     """执行对齐核对。
 
@@ -587,9 +723,14 @@ def check(repo_root: Path, verbose: bool) -> list[Finding]:
             if record["declared"]:
                 print(f"OK   [java] {record['field']} 已在 yml 声明")
 
+    # 4) 变量名写对了吗：注入的每个业务变量都必须有配置项接收，否则是死变量/拼错名。
+    env_checked, env_findings = check_compose_env_names(
+        repo_root, services, modules, exceptions)
+    findings.extend(env_findings)
+
     print(f"服务块 {len(services)} 个，模块 {len(modules)} 个，"
           f"校验项 {checked} 处，代码默认值 {len(java_defaults)} 处"
-          f"（yml 未声明 {len(undeclared)}），豁免 {skipped} 处")
+          f"（yml 未声明 {len(undeclared)}），环境变量 {env_checked} 个，豁免 {skipped} 处")
     return findings
 
 

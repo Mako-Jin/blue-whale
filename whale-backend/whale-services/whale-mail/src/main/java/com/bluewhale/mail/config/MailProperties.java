@@ -149,7 +149,7 @@ public class MailProperties {
     public static class FileClient {
 
         /** 文件服务内网基址 */
-        private String baseUrl = "http://whale-file:8085";
+        private String baseUrl = "http://127.0.0.1:8085";
 
         /** 建连超时（毫秒） */
         private int connectTimeoutMillis = 3_000;

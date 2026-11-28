@@ -110,7 +110,7 @@ whale:
       max-rules-per-account: ${WHALE_MAIL_RULE_MAX_PER_ACCOUNT:50}
     file:
       # 附件字节归 whale-file，本服务只存 fileId；内网直连，不经网关
-      base-url: ${WHALE_MAIL_FILE_BASE_URL:http://whale-file:8085}
+      base-url: ${WHALE_MAIL_FILE_BASE_URL:http://127.0.0.1:8085}
       connect-timeout-millis: ${WHALE_MAIL_FILE_CONNECT_TIMEOUT_MS:3000}
       read-timeout-millis: ${WHALE_MAIL_FILE_READ_TIMEOUT_MS:60000}
       # 单附件 25MB / 单封合计 50MB：超过的不入库但仍登记元信息并标注未缓存

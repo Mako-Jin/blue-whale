@@ -19,7 +19,7 @@ public class AuthMailProperties {
     private boolean provisionEnabled = false;
 
     /** whale-mail 内网代开地址（不经网关） */
-    private String provisionUrl = "http://whale-mail:8099/mail/internal/provision";
+    private String provisionUrl = "http://127.0.0.1:8099/mail/internal/provision";
 
     /** 建连超时（毫秒）：这个值只影响后台任务，不影响创建用户的接口响应 */
     private int connectTimeoutMillis = 2_000;

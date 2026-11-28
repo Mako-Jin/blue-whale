@@ -85,6 +85,8 @@ services:
       # 用户导出（权限中心扩展 M4）：导出文件上传走 whale-file 内网通道。
       # 该属性此前只有代码默认值、yml 与 compose 都没声明 → 容器内导出必失败且无人知晓
       WHALE_AUTH_EXPORT_FILE_SERVICE_URL: "http://bw-file:8085"
+      # 平台代开邮箱（默认关闭）：开启后 auth 回调 whale-mail 建真实邮箱。默认值已改 127.0.0.1，容器内必须给容器名，否则开启即 UnknownHost
+      WHALE_AUTH_MAIL_PROVISION_URL: "http://bw-mail:8099/mail/internal/provision"
       # 内网令牌（V-02 纵深防御）：留空时 dev 按 fail-open 放行（InternalTokenGuard 告警），
       # 非 dev 环境必须注入同一随机值——各服务出站会自动携带，缺失方调用会被 403
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
@@ -1208,7 +1210,7 @@ services:
       SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
       # 库由 01-init-databases.sql 建成但首启无 flyway 历史，需 baseline（有历史后是空操作）
       WHALE_FLYWAY_BASELINE_ON_MIGRATE: "true"
-      WHALE_FILE_URL: "http://bw-file:8085"
+      WHALE_FORUM_FILE_BASE_URL: "http://bw-file:8085"
       WHALE_FORUM_MESSAGE_BASE_URL: "http://bw-message:8094"
       # @提及昵称解析经 auth 内部通讯录接口；默认 127.0.0.1:8081 在容器内指向自身，
       # 解析超时按附属能力放弃，表现为提及的人显示成 ID

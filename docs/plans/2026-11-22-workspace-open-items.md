@@ -297,3 +297,26 @@
     `whale-backend/**/pom.xml`，改镜像清单或模块名同样不触发。两处均已补齐。
     逐条核对过其余工作流：`docker-deploy` 已含 `deploy/**`，`frontend-e2e` 含三端源码，
     `security-scan` 不限路径，`backend-ci`/`frontend-ci` 与其读取范围一致。
+
+14. **门禁基准唯一来源（第四轮）+「死变量」判定** → 2026-11-28 收口。
+    - `check-internal-boundary.py` 自带 `DEFAULT_GATEWAY_PATTERNS`（两条）与 `DEFAULT_TOKEN_PATTERNS`，
+      而运行时生效的是 `InternalApiDenyProperties` 的字段初值（一条 `/*/internal/**`）。yml 一旦丢了
+      `internal-deny.patterns`，运行时只剩单段通配、版本化端点 `/<service>/v1/internal/**` 外部可直达，
+      门禁却按自己的两条判绿——实测该场景 **57 条端点失守仍报 PASS**。现改为未声明时读属性类初值，
+      属性类解析不到即 FAIL；auth 白名单改为遍历全部 `requestMatchers().permitAll()`，解析为空即 FAIL；
+      控制器前置过滤去掉「文件里必须有 `@RequestMapping`」（只写方法级映射的控制器曾整文件跳过）。
+    - `check-compose-internal-urls.py` 的「键已声明」判定从 `^\s*key:` 改为**完整键路径**：
+      同名键（两个属性类都有 `url`）不再把未声明字段洗成已声明。负向实证：把 agent 的 `archive-url`
+      改名并在别处放一个同名诱饵键，旧版 PASS、新版 FAIL。
+    - 新增第 4 类判定「注入的变量有没有人接收」。变量名拼错时 compose 照样干净启动，只有跑到那条链路才失败。
+      本轮据此挖出**真实缺陷**：forum 的 compose 注入 `WHALE_FILE_URL`，而属性是 `whale.forum.file-base-url`
+      （默认 `http://whale-file:8085`，容器内 DNS 解析不到 `whale-file`，只有 `bw-file`）→ 申诉材料的
+      文件归属校验在容器内**恒失败**（`ForumFileMetadataClient` 抛 unavailable）。修法：yml 补
+      `${WHALE_FORUM_FILE_BASE_URL:http://127.0.0.1:8085}`、compose 改同名变量、代码默认值改 127.0.0.1。
+    - 顺带两处同族修正：auth 的「建用户代开邮箱」四个键写在 `whale.mail.*`，而属性前缀是
+      `whale.auth.mail`——yml 里那份配置从未生效（一直走代码默认值）；已移入 `whale.auth.mail`，
+      并给 compose 补 `WHALE_AUTH_MAIL_PROVISION_URL`（开关默认关闭，开启即用容器名）。
+      `whale-pay-client` SDK 删掉默认 `http://whale-pay:8086`（库模块没有 yml 可镜像，给了默认值
+      只会在容器里打自己），改为空值 + 构造期报错；该 SDK 目前零依赖方。
+    - 负向验证：变量名拼错 / 删 compose 覆盖 / 删 yml 声明 / 模块列表为空 → 四条全 rc=1，复原后 PASS；
+      18 项门禁全绿；forum / mail / auth-infrastructure 带 `-am`、pay-client 单模块编译，含 checkstyle 均通过。

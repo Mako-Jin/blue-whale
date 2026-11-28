@@ -20,8 +20,12 @@ public class WhalePayClientProperties {
     /** 是否启用自动装配 */
     private boolean enabled = true;
 
-    /** 支付服务基础地址，如 {@code http://whale-pay:8086} */
-    private String baseUrl = "http://whale-pay:8086";
+    /**
+     * 支付服务基础地址，如 {@code http://bw-pay:8086}。**不提供默认值**：库模块给本机默认值
+     * 在容器里会静默打自己（SDK 没有 application.yml 可镜像，compose 也无从覆盖），
+     * 未配置时由 {@link HttpWhalePayClient} 构造期直接报错。
+     */
+    private String baseUrl = "";
 
     /** 内网令牌；为空时取 starter 当前生效的令牌 */
     private String internalToken;

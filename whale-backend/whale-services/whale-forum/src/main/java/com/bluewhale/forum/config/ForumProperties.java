@@ -205,7 +205,7 @@ public class ForumProperties {
     private List<String> levelNames = List.of("初入鲸门", "观澜", "听潮", "破浪", "领航", "鲸首");
 
     /** whale-file 内网基础地址（申诉材料归属校验经 /file/internal/{id} 读取元数据） */
-    private String fileBaseUrl = "http://whale-file:8085";
+    private String fileBaseUrl = "http://127.0.0.1:8085";
 
     /** 文件服务连接超时（毫秒） */
     private int fileConnectTimeoutMillis = 800;

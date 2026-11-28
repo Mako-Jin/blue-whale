@@ -389,7 +389,13 @@ public class HttpWhalePayClient implements WhalePayClient {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(properties.getConnectTimeout());
         factory.setReadTimeout(properties.getReadTimeout());
-        return builder.baseUrl(properties.getBaseUrl().trim())
+        String baseUrl = properties.getBaseUrl() == null ? "" : properties.getBaseUrl().trim();
+        if (baseUrl.isEmpty()) {
+            // 库模块刻意不给默认地址：给了就一定会有人在容器里忘了覆盖，然后请求打向自己。
+            throw new IllegalStateException(
+                    "whale.pay.client.base-url 未配置：接入方必须显式指定支付服务地址");
+        }
+        return builder.baseUrl(baseUrl)
                 .requestFactory(factory)
                 .build();
     }

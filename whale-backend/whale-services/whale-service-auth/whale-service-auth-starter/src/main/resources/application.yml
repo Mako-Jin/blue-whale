@@ -178,6 +178,13 @@ whale:
     # 空值时 infrastructure 适配器使用开发默认密钥兜底（仅限本地联调，禁止生产依赖兜底值）。
     profile:
       crypto-key: ${WHALE_AUTH_PROFILE_CRYPTO_KEY:}
+    # 建用户后自动开邮箱（Wave 5.89 M2）：监听 UserDomainEvent.CREATED，异步回调 whale-mail 内网代开。
+    # 默认关闭——邮件是可选能力，不能让「建用户」依赖邮件服务的健康度。
+    mail:
+      provision-enabled: ${WHALE_AUTH_MAIL_PROVISION_ENABLED:false}
+      provision-url: ${WHALE_AUTH_MAIL_PROVISION_URL:http://127.0.0.1:8099/mail/internal/provision}
+      connect-timeout-millis: ${WHALE_AUTH_MAIL_CONNECT_TIMEOUT_MS:2000}
+      read-timeout-millis: ${WHALE_AUTH_MAIL_READ_TIMEOUT_MS:8000}
   # P1-3 审计跨库汇聚：审计记录转发 whale-audit:9101。
   # 2026-11-13 决策：auth 本地不再建 audit_log（V25 已删表），兜底由 whale-audit 多实例承担，
   # local-fallback 显式关闭；转发失败时丢弃并告警，可靠性依赖 whale-audit 部署口径。
@@ -200,13 +207,6 @@ whale:
     api:
       enabled: ${WHALE_LOG_API_ENABLED:false}
 
-  # 建用户后自动开邮箱（Wave 5.89 M2）：监听 UserDomainEvent.CREATED，异步回调 whale-mail 内网代开。
-  # 默认关闭——邮件是可选能力，不能让「建用户」依赖邮件服务的健康度。
-  mail:
-    provision-enabled: ${WHALE_AUTH_MAIL_PROVISION_ENABLED:false}
-    provision-url: ${WHALE_AUTH_MAIL_PROVISION_URL:http://whale-mail:8099/mail/internal/provision}
-    connect-timeout-millis: ${WHALE_AUTH_MAIL_CONNECT_TIMEOUT_MS:2000}
-    read-timeout-millis: ${WHALE_AUTH_MAIL_READ_TIMEOUT_MS:8000}
 
   # Wave 5.50：国际化 SDK 自治化。启动时在本服务库幂等创建 sys_i18n_message，
   # 文案回退源为 classpath:i18n/auth/messages*；本地管理接口显式开启（默认关闭）。

@@ -67,6 +67,10 @@ bluewhale:
 # AUTH-06：启用 starter 的 RequirePermissionInterceptor（默认 false，须显式开启），
 # 按网关注入的 X-Permission-Codes 判定本服务 sys:forum:* 权限。
 whale:
+  forum:
+    # 附件元数据内网直连 whale-file（/file/internal/{id}）：申诉材料的归属校验走这条路，
+    # 容器内必须是容器名，由 compose 注入；默认 127.0.0.1 供本机直跑。
+    file-base-url: ${WHALE_FORUM_FILE_BASE_URL:http://127.0.0.1:8085}
   permission:
     header:
       enabled: true
