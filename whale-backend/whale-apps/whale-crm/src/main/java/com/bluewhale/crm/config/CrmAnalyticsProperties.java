@@ -40,9 +40,8 @@ public class CrmAnalyticsProperties {
     /** 逾期应收提醒金额阈值 */
     private String overdueAmountThreshold = "0";
 
-    /** whale-file 服务地址（导出的 CSV 归文件服务统一存储） */
-    private String fileServiceUrl = "http://127.0.0.1:8085";
-
-    /** 导出文件对象存储桶 */
-    private String fileBucket = "bluewhale";
+    // 原 fileServiceUrl / fileBucket 两个字段已删除（2026-11-28）：导出实际上走
+    // AnalyticsFilePortImpl → CrmFileProperties（whale.crm.file.*），这两个字段从未被读取。
+    // 留着会误导运维去配 whale.crm.analytics.file-service-url，而容器里真正生效的是
+    // whale.crm.file.base-url（对应的环境变量是 WHALE_FILE_URL）。
 }

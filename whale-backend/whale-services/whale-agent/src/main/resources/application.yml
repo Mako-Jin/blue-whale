@@ -170,6 +170,9 @@ whale:
       max-attempts: ${WHALE_AGENT_KNOWLEDGE_MAX_ATTEMPTS:3}
       retry-base-seconds: ${WHALE_AGENT_KNOWLEDGE_RETRY_BASE_SECONDS:60}
       file-url: ${WHALE_AGENT_FILE_URL:http://127.0.0.1:8085}
+      # 档案服务（查询档案文件密级）：archive 桶在 included-buckets 默认白名单里，
+      # 该路径默认就会走到，原先只有代码默认值 127.0.0.1:8093 → 容器内指向自身，密级查询恒失败
+      archive-url: ${WHALE_AGENT_ARCHIVE_URL:http://127.0.0.1:8093}
       # 定时同步租户：留空则由租户目录（whale-service-auth）动态查询可用租户
       sync-tenant-ids: ${WHALE_AGENT_KNOWLEDGE_SYNC_TENANT_IDS:}
       auth-url: ${WHALE_AGENT_AUTH_URL:http://127.0.0.1:8081}

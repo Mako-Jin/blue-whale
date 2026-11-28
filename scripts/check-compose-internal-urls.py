@@ -17,6 +17,13 @@
 运行时拿到的不是本机——旧主机式开发环境的 .env 常把 ``REDIS_HOST`` 留在 ``127.0.0.1`` /
 ``localhost``，一进容器就是「所有 Redis 客户端连自己」。CI 没有 .env 时跳过展开（不影响判定）。
 
+三类判定：
+1. yml 占位符默认值是本机 → 所属服务块必须声明同名变量；
+2. 服务块的覆盖值本身展开后仍是本机 → FAIL（配了等于没配，比漏配更难发现）；
+3. ``@ConfigurationProperties`` 字段默认值是本机、yml 却没镜像出同名键 → FAIL。
+   第 3 类是本脚本 2026-11-28 补的：yml 里根本没这个变量时，compose 覆盖无从下手，门禁也看不见，
+   实际已静默坏了两个功能（auth 用户导出上传、agent 档案密级查询）。
+
 豁免（``scripts/compose-internal-url-exceptions.txt``）：只放**不是容器间调用**的项——
 对外可见 URL（OAuth issuer / 前端回调 / CORS 白名单）与本地未部署的可观测端点。
 白名单只减不增：新增豁免必须在评审里说明为什么它不是内部调用。
@@ -83,6 +90,13 @@ ENDPOINT_KEY_RE = re.compile(r"(URL|URI|ENDPOINT|ORIGINS|HOST)$")
 #: 硬编码的 JDBC 本机地址（auth / audit / job 三处历史写法），必须靠标准变量整条覆盖
 JDBC_LOCAL_RE = re.compile(r"jdbc:(?:mysql|mariadb|postgresql)://(?:127\.0\.0\.1|localhost)")
 
+#: ``@ConfigurationProperties`` 类里的本机地址字段默认值（yml 没镜像出来时 compose 无从覆盖）
+JAVA_DEFAULT_RE = re.compile(
+    r'private\s+String\s+(\w+)\s*=\s*"(https?://(?:127\.0\.0\.1|localhost)[^"]*)"')
+
+#: 后端分组目录（用于从子模块回溯到「服务模块根」）
+APP_ROOTS = {"whale-apps", "whale-services", "whale-ops", "whale-common", "whale-sdk"}
+
 
 class Finding:
     """一条 FAIL 记录。"""
@@ -102,7 +116,11 @@ def load_exceptions(repo_root: Path) -> set[str]:
         return set()
     names: set[str] = set()
     for raw in path.read_text(encoding="utf-8").splitlines():
-        line = raw.split("#", 1)[0].strip()
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        # 行内注释只认「空白 + #」：代码侧豁免项形如 java:<模块>::<字段>，不能把 # 当注释起点
+        line = re.split(r"\s+#", line)[0].strip()
         if line:
             names.add(line)
     return names
@@ -237,6 +255,75 @@ def scan_modules(repo_root: Path) -> list[dict]:
     return modules
 
 
+def kebab(name: str) -> str:
+    """把 Java 字段名转成配置键名（``authBaseUrl`` → ``auth-base-url``）。
+
+    :param name: 字段名
+    :return: kebab-case 键名
+    """
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", name).lower()
+
+
+def scan_java_defaults(repo_root: Path) -> list[dict]:
+    """扫描 ``@ConfigurationProperties`` 里带本机地址默认值的字段。
+
+    这类默认值不在 yml 里，门禁（以及 compose 覆盖）都看不见：字段没被 yml 镜像时，
+    容器内就是「指向服务自身」，而代码里通常是 fail-open / 返回 null / 记 WARN。
+    2026-11-28 实测两例：auth 用户导出上传（`whale.auth.export.file-service-url`）、
+    agent 档案密级查询（`whale.agent.knowledge.archive-url`）。
+
+    :param repo_root: 仓库根
+    :return: ``[{"module","field","default","file","line","declared"}]``
+    """
+    yml_cache: dict[str, str] = {}
+    records: list[dict] = []
+    for java in (repo_root / BACKEND_DIR).rglob("*.java"):
+        parts = set(java.parts)
+        if parts & SKIP_DIRS:
+            continue
+        text = java.read_text(encoding="utf-8", errors="replace")
+        if "@ConfigurationProperties" not in text:
+            continue
+        module = module_root(repo_root, java)
+        if module not in yml_cache:
+            collected = []
+            module_dir = repo_root / module
+            if module_dir.is_dir():
+                for yml in module_dir.rglob("application*.yml"):
+                    if set(yml.parts) & SKIP_DIRS:
+                        continue
+                    collected.append(yml.read_text(encoding="utf-8", errors="replace"))
+            yml_cache[module] = "\n".join(collected)
+        yml_text = yml_cache[module]
+        for match in JAVA_DEFAULT_RE.finditer(text):
+            field, default = match.group(1), match.group(2)
+            key = kebab(field)
+            records.append({
+                "module": module,
+                "field": field,
+                "default": default,
+                "file": str(java.relative_to(repo_root)).replace("\\", "/"),
+                "line": text[: match.start()].count("\n") + 1,
+                "declared": re.search(rf"(?m)^\s*{re.escape(key)}\s*:", yml_text) is not None,
+            })
+    return records
+
+
+def module_root(repo_root: Path, java: Path) -> str:
+    """从 Java 文件回溯所属服务模块根（``whale-services/whale-agent`` 这一级）。
+
+    :param repo_root: 仓库根
+    :param java: Java 文件路径
+    :return: 相对仓库根的模块路径
+    """
+    parts = java.relative_to(repo_root).parts
+    if parts and parts[0] == BACKEND_DIR:
+        parts = parts[1:]
+    if len(parts) >= 2 and parts[0] in APP_ROOTS:
+        return f"{BACKEND_DIR}/{parts[0]}/{parts[1]}"
+    return f"{BACKEND_DIR}/{'/'.join(parts[:2])}"
+
+
 def check(repo_root: Path, verbose: bool) -> list[Finding]:
     """执行对齐核对。
 
@@ -313,8 +400,28 @@ def check(repo_root: Path, verbose: bool) -> list[Finding]:
         findings.append(Finding(
             f"未扫描到任何待校验的内部地址（yml={len(modules)}），"
             f"扫描逻辑可能失效——门禁不允许在零对象上通过"))
+
+    # 3) 代码里的默认值：@ConfigurationProperties 字段带本机地址、yml 却没镜像出同名键时，
+    #    compose 既无从覆盖、本门禁也无从发现（yml 里根本没有这个变量）。
+    java_defaults = scan_java_defaults(repo_root)
+    undeclared = [r for r in java_defaults if not r["declared"]]
+    for record in undeclared:
+        token = f"java:{record['module']}::{record['field']}"
+        if token in exceptions:
+            continue
+        findings.append(Finding(
+            f"代码默认值未在 yml 声明：{record['field']} = {record['default']}"
+            f" ← {record['file']}:{record['line']}"
+            f"（compose 无法覆盖；请在 yml 里写成 ${{VAR:默认值}} 并补容器名）"))
+        continue
+    if verbose:
+        for record in java_defaults:
+            if record["declared"]:
+                print(f"OK   [java] {record['field']} 已在 yml 声明")
+
     print(f"服务块 {len(services)} 个，模块 {len(modules)} 个，"
-          f"校验项 {checked} 处，豁免 {skipped} 处")
+          f"校验项 {checked} 处，代码默认值 {len(java_defaults)} 处"
+          f"（yml 未声明 {len(undeclared)}），豁免 {skipped} 处")
     return findings
 
 
@@ -333,7 +440,9 @@ def main() -> int:
         for finding in findings:
             print(f"FAIL {finding.message}")
         print(f"\n共 {len(findings)} 处 FAIL：容器内 127.0.0.1 指向服务自身，"
-              f"调用会静默降级或直接失败，请在所属 compose 服务块的 environment 里覆盖成容器名")
+              f"调用会静默降级或直接失败。修法二选一——"
+              f"① 在所属 compose 服务块的 environment 里注入容器名；"
+              f"② 代码里的默认值改为在 yml 写 ${{VAR:默认值}}，再由 compose 注入容器名")
         return 1
     print("PASS 所有内部地址均已在所属服务块中覆盖")
     return 0

@@ -83,6 +83,9 @@ whale:
     allowed-schemes: ${WHALE_SCENE_ALLOWED_SCHEMES:http,https}
     # 3D 看板向 ERP 内网取实时数量（取数失败显式降级，不返回假数据）
     erp-base-url: ${WHALE_SCENE_ERP_BASE_URL:http://127.0.0.1:9001}
+    # auth 内网基址（Wave 6.25 用户偏好读写）：读失败 fail-open、写失败 fail-closed。
+    # 与 erp-base-url 同样镜像出占位符，容器覆盖路径才在门禁可见。
+    auth-base-url: ${WHALE_SCENE_AUTH_BASE_URL:http://127.0.0.1:8081}
 
 mybatis-plus:
   configuration:

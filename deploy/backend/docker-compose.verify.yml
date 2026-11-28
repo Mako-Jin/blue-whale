@@ -46,9 +46,14 @@ services:
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       # 不注册 Nacos，避免与 bw-crm 竞争网关路由
       SPRING_CLOUD_NACOS_DISCOVERY_REGISTER_ENABLED: "false"
-      # 内网直连验证实例（同一 docker 网络按容器名解析）
+      # 内网直连验证实例（同一 docker 网络按容器名解析）。常态编排里 crm 的整组内网地址都做了
+      # 覆盖，这里有选择地只放验证用例需要的几个——但**默认开启**的那几个必须一起带上，
+      # 否则验证实例会因为「打到了 127.0.0.1」而以别的方式失败，误判成业务缺陷：
+      #   marketing（默认 true）→ whale-message；审批类（默认 true，definition-id 为空则失败关闭，无害）
       WHALE_FILE_URL: "http://bw-file:8085"
       WHALE_CONTRACT_URL: "http://bw-contract:9006"
+      WHALE_CRM_MARKETING_MESSAGE_URL: "http://bw-message:8094"
+      WHALE_WORKFLOW_URL: "http://bw-workflow:8083"
       WHALE_CRM_CONTRACT_SYNC_ENABLED: "true"
       WHALE_CRM_CONTRACT_REFERENCE_ENABLED: "true"
     ports:
@@ -73,7 +78,9 @@ services:
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
       SPRING_CLOUD_NACOS_DISCOVERY_REGISTER_ENABLED: "false"
-      WHALE_FILE_URL: "http://bw-file:8085"
+      # OA 的附件元数据由 OaFileMetadataClient 走 DiscoveryClient 解析 whale-file（yml 里没有
+      # 文件服务地址配置），所以这里不需要 WHALE_FILE_URL——原来那行是死变量，容易让人以为
+      # 「附件链路已配好」。本实例只是不注册自己，仍能发现常态编排里已注册的 bw-file。
     ports:
       - "127.0.0.1:9104:9004"
     healthcheck:

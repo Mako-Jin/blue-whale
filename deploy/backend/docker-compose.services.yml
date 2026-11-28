@@ -82,6 +82,9 @@ services:
       # 审计留痕：@AuditLog 转发 whale-audit（容器内必须走容器名，默认 127.0.0.1 不可达）
       WHALE_AUDIT_FORWARD_ENABLED: "true"
       WHALE_AUDIT_FORWARD_URL: "http://bw-audit:9101"
+      # 用户导出（权限中心扩展 M4）：导出文件上传走 whale-file 内网通道。
+      # 该属性此前只有代码默认值、yml 与 compose 都没声明 → 容器内导出必失败且无人知晓
+      WHALE_AUTH_EXPORT_FILE_SERVICE_URL: "http://bw-file:8085"
       # 内网令牌（V-02 纵深防御）：留空时 dev 按 fail-open 放行（InternalTokenGuard 告警），
       # 非 dev 环境必须注入同一随机值——各服务出站会自动携带，缺失方调用会被 403
       WHALE_INTERNAL_TOKEN: "${WHALE_INTERNAL_TOKEN:-}"
@@ -1037,6 +1040,9 @@ services:
       WHALE_AGENT_FILE_URL: "http://bw-file:8085"
       WHALE_AGENT_AUTH_URL: "http://bw-auth:8081"
       WHALE_AGENT_DOC_URL: "http://bw-doc:8095"
+      # 档案密级查询（archive 桶在知识采集默认白名单里）：此前只有代码默认值 127.0.0.1:8093，
+      # 容器内指向自身 → ArchiveSecurityClient 恒失败、档案文件密级恒未知
+      WHALE_AGENT_ARCHIVE_URL: "http://bw-archive:8093"
       # 三平台联动只读工具（whale.agent.platform.*）：无 enabled 开关，工具被调即打这个地址，
       # 默认 127.0.0.1 在容器内指向自身 → 「查设备实时态/查孪生模型」永远报上游不可达
       WHALE_AGENT_IOT_BASE_URL: "http://bw-iot:8088"

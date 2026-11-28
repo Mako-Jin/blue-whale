@@ -111,6 +111,11 @@ whale:
     # 否则发现文档（/.well-known/oauth-authorization-server）返回的端点不可达。
     oauth2:
       issuer: ${OAUTH2_ISSUER:http://localhost:8081}
+    # 用户导出（权限中心扩展 M4）：导出文件经 whale-file 内网通道上传（不走网关）。
+    # 该项原先只有代码里的默认值 http://127.0.0.1:8085，yml 没有镜像出来 —— 容器内指向服务自身，
+    # 用户列表导出会直接失败，而 compose 侧也无从覆盖（yml 门禁扫不到）。现补占位符与容器覆盖。
+    export:
+      file-service-url: ${WHALE_AUTH_EXPORT_FILE_SERVICE_URL:http://127.0.0.1:8085}
     # 三方登录（权限中心扩展 M2：钉钉 / 飞书 / 企业微信）。总开关默认关闭；
     # 渠道凭据属敏感信息，生产经环境变量 / Nacos 注入，切勿硬编码。
     # callback-base-url 为服务侧接收渠道回调的对外基地址（经网关时填网关地址）；

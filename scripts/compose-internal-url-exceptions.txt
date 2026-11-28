@@ -19,3 +19,12 @@ WHALE_GATEWAY_CORS_ALLOWED_ORIGINS
 # OTLP 追踪导出端点：本仓库未部署 collector（infrastructure 编排里没有 otel/jaeger/tempo），
 # 配任何容器名都导出不成功。接可观测栈时在 .env 覆盖成真实 collector 地址。
 OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+
+# --- 共享 starter 里的 @ConfigurationProperties 默认值 ---
+# whale-spring-boot-starter 自身没有 application.yml（被 30+ 服务引用，配置由使用方声明），
+# 这两个字段的 yml 镜像写在「使用方服务」里，按模块根找不到，故在此单列：
+#   serverUrl → 各服务的 WHALE_SCHEDULE_EXECUTOR_SERVER_URL（compose 已逐个注入 http://bw-job:8082）
+#   url       → auth 的 WHALE_AUDIT_FORWARD_URL（auth yml 已声明 ${WHALE_AUDIT_FORWARD_URL:...}）
+# 若哪天 starter 自带 yml 或这两项改由别处声明，请一并删掉本段豁免。
+java:whale-backend/whale-common/whale-spring-boot-starter::serverUrl
+java:whale-backend/whale-common/whale-spring-boot-starter::url
