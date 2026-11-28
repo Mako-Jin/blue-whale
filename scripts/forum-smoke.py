@@ -184,10 +184,15 @@ def call_retry(name, method, path, body=None, params=None, who=None, expect=0,
 
 
 def int_of(value):
+    """把接口返回值转成整数；无法转换时返回 0。
+
+    返回 0 而非 None：请求失败时 total/level 等字段不存在，若返回 None，
+    断言里的 `>= 1` 会抛 TypeError 直接中断整个冒烟，看不到后续用例结果。
+    """
     try:
         return int(value)
     except (TypeError, ValueError):
-        return None
+        return 0
 
 
 def multipart(field, filename, content, content_type="application/octet-stream"):
@@ -252,6 +257,7 @@ def suite_core(state):
                (data.get("limits") or {}).get("maxTitleLength"))
 
     payload, meta = http("GET", "/v3/api-docs", raw=True)
+    docs = {}
     try:
         docs = json.loads(payload.decode("utf-8"))
         paths = len(docs.get("paths") or {})

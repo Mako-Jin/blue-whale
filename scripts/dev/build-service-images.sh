@@ -72,6 +72,40 @@ jar_dir_of() {
   return 1
 }
 
+# jar 内迁移版本冲突预检。
+#
+# 迁移文件改名或删除后，旧文件会以原名留在 target/classes 里；增量 `mvn package` 不打 clean，
+# 就会把「V5__file_tenant_quota.sql」和「V5__file_share.sql」两份同版本号一起打进 BOOT-INF。
+# 这种镜像能构建成功、能推送，容器一启动就是
+# `Found more than one migration with version 5` + 重启循环（2026-11-28 实测于 whale-file）。
+# 所以构建镜像前先扫 jar，发现同版本即失败，并提示改用 clean package。
+check_jar_migrations() {
+  local jar="$1" name="$2"
+  python3 - "$jar" "$name" <<'PY'
+import collections
+import re
+import sys
+import zipfile
+
+jar, name = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(jar) as archive:
+    entries = [n for n in archive.namelist()
+               if "/db/migration/" in n and re.search(r"/V\d+__.*\.sql$", n)]
+by_version = collections.defaultdict(list)
+for entry in entries:
+    version = int(re.search(r"/V(\d+)__", entry).group(1))
+    by_version[version].append(entry.rsplit("/", 1)[-1])
+duplicates = {v: files for v, files in by_version.items() if len(files) > 1}
+if duplicates:
+    print(f"  [FAIL] {name} 的 jar 内有同版本迁移文件：", file=sys.stderr)
+    for version, files in sorted(duplicates.items()):
+        print(f"    V{version}: {', '.join(sorted(files))}", file=sys.stderr)
+    print("  多为改名/删除迁移后 target/classes 未清理，改用 `mvn clean package` 重打 jar", file=sys.stderr)
+    sys.exit(1)
+print(f"  迁移预检：{len(entries)} 个文件，无同版本冲突")
+PY
+}
+
 if [ "${1:-}" = "--list" ]; then
   for entry in "${SERVICE_JAR_DIRS[@]}"; do
     printf '%-10s %s\n' "${entry%%:*}" "${entry#*:}"
@@ -114,6 +148,7 @@ for name in "${TARGETS[@]}"; do
   fi
   mkdir -p "$JARS_DIR/$name"
   cp "$jar" "$JARS_DIR/$name/app.jar"
+  check_jar_migrations "$JARS_DIR/$name/app.jar" "$name"
   echo "→ $name  ($(du -h "$JARS_DIR/$name/app.jar" | cut -f1))"
   if docker info >/dev/null 2>&1; then
     docker build -q -f "$DOCKERFILE" -t "bluewhale/whale-$name:dev" "$JARS_DIR/$name" >/dev/null
