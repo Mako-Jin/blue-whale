@@ -30,14 +30,16 @@ from pathlib import Path
 
 # ---------------------------------------------------------------- 常量
 
-#: 服务侧令牌过滤器的默认受保护路径（与 InternalTokenProperties 保持一致）
-DEFAULT_TOKEN_PATTERNS = ["/**/internal/**", "/audit/v1/log/ingest/**"]
-
-#: 网关默认收口模式（与 InternalApiDenyProperties 保持一致）
-DEFAULT_GATEWAY_PATTERNS = ["/*/internal/**", "/*/*/internal/**"]
-
 #: 控制器文件扫描的根目录（相对仓库根）
 BACKEND_DIR = "whale-backend"
+
+#: 网关收口属性类：yml 未声明 patterns 时，运行时生效的是这里的字段初值
+GATEWAY_DENY_PROPS = ("whale-backend/whale-services/whale-service-gateway/src/main/java"
+                      "/com/bluewhale/gateway/config/InternalApiDenyProperties.java")
+
+#: 服务侧令牌属性类：yml 未声明时，运行时生效的是这里的字段初值
+TOKEN_PROPS = ("whale-backend/whale-common/whale-spring-boot-starter/src/main/java"
+               "/com/bluewhale/common/internaltoken/InternalTokenProperties.java")
 
 #: 工作流目录（CI 工作目录检查）
 WORKFLOW_DIRS = [".github/workflows", ".workflow"]
@@ -264,6 +266,35 @@ def read_yaml_list(yml: Path, key: str, child: str) -> list[str] | None:
     return None
 
 
+def java_list_default(java_file: Path, field: str) -> list[str] | None:
+    """解析 ``@ConfigurationProperties`` 类里 ``List<String>`` 字段的初值。
+
+    为什么必须读代码而不是门禁自带一份常量：网关收口模式曾经同时存在**三份副本**
+    （代码默认 1 条、门禁常量 2 条、yml 实际 3 条）。yml 一旦丢了 ``patterns``，
+    运行时生效的是代码默认的 1 条，而门禁若用自己的 2 条继续判定，就会对
+    ``/user/v1/internal/**`` 这类版本化内网端点判绿，实际外部可直达。
+
+    :param java_file: 属性类文件
+    :param field: 字段名（如 ``patterns``）
+    :return: 字段初值的字符串列表；空列表表示初值为空集合；解析不出返回 ``None``
+    """
+    if not java_file.is_file():
+        return None
+    source = strip_comments(java_file.read_text(encoding="utf-8", errors="replace"))
+    matcher = re.search(
+        rf"private\s+List<String>\s+{re.escape(field)}\s*=\s*new\s+ArrayList<>\s*\((.*?)\)\s*;",
+        source, re.S)
+    if not matcher:
+        return None
+    body = matcher.group(1).strip()
+    if not body:
+        return []
+    inner = re.search(r"List\.of\s*\((.*)\)", body, re.S)
+    if not inner:
+        return None
+    return re.findall(r'"([^"]*)"', inner.group(1))
+
+
 # ---------------------------------------------------------------- 端点扫描
 
 
@@ -281,7 +312,12 @@ def collect_endpoints(repo_root: Path) -> tuple[list[Endpoint], list[Finding]]:
         if "test" in parts or "target" in parts:
             continue
         raw = java_file.read_text(encoding="utf-8", errors="replace")
-        if "@RequestMapping" not in raw or "internal" not in raw:
+        if "internal" not in raw:
+            continue
+        # 类级可以没有 @RequestMapping：只用方法级 @GetMapping("/x/internal/y") 的控制器
+        # 也是合法写法。早先用「文件里必须有 @RequestMapping」做前置过滤，这类控制器
+        # 会被整文件跳过，其内网端点完全不在三层核对范围内。
+        if not MAPPING_RE.search(raw):
             continue
         source = strip_comments(raw)
         # API 契约接口（interfaces/api/*Api）只声明映射注解，实现类在 starter 层，
@@ -333,27 +369,52 @@ def collect_endpoints(repo_root: Path) -> tuple[list[Endpoint], list[Finding]]:
 # ---------------------------------------------------------------- 各层核对
 
 
-def gateway_patterns(repo_root: Path) -> list[str]:
-    """读网关 internal-deny 的 patterns（缺失时用默认值）。
+def gateway_patterns(repo_root: Path) -> tuple[list[str], list[Finding]]:
+    """读网关 internal-deny 的 patterns；yml 未声明时按代码默认判定。
 
     :param repo_root: 仓库根
-    :return: 网关收口模式列表
+    :return: (网关收口模式列表, 读取期问题)
     """
     yml = repo_root / BACKEND_DIR / "whale-services/whale-service-gateway/src/main/resources/application.yml"
-    patterns = read_yaml_list(yml, "internal-deny", "patterns")
-    return patterns if patterns else list(DEFAULT_GATEWAY_PATTERNS)
+    configured = read_yaml_list(yml, "internal-deny", "patterns")
+    if configured is not None:
+        return configured, []
+    fallback = java_list_default(repo_root / GATEWAY_DENY_PROPS, "patterns")
+    if fallback is None:
+        return [], [Finding(
+            "FAIL",
+            f"网关 yml 未声明 internal-deny.patterns，且无法从 {GATEWAY_DENY_PROPS.rsplit('/', 1)[-1]} "
+            "解析字段初值——门禁没有可信基准，无法判定收口范围")]
+    return fallback, [Finding(
+        "WARN",
+        f"网关 yml 未声明 internal-deny.patterns，按代码默认 {fallback} 判定"
+        "（若默认未覆盖版本化内网端点，下列端点会被判 FAIL）")]
 
 
-def token_patterns(module: Path) -> tuple[list[str], list[str]]:
-    """读某个服务模块的内网令牌受保护/豁免模式。
+def token_patterns(module: Path, repo_root: Path) -> tuple[list[str], list[str], list[Finding]]:
+    """读某个服务模块的内网令牌受保护/豁免模式；未声明时按属性类默认判定。
 
     :param module: 模块根
-    :return: (受保护模式, 豁免模式)
+    :param repo_root: 仓库根
+    :return: (受保护模式, 豁免模式, 读取期问题)
     """
     yml = module / "src/main/resources/application.yml"
-    protected = read_yaml_list(yml, "internal-token", "path-patterns") or list(DEFAULT_TOKEN_PATTERNS)
-    excluded = read_yaml_list(yml, "internal-token", "exclude-patterns") or []
-    return protected, excluded
+    findings: list[Finding] = []
+    protected = read_yaml_list(yml, "internal-token", "path-patterns")
+    if protected is None:
+        fallback = java_list_default(repo_root / TOKEN_PROPS, "pathPatterns")
+        if fallback is None:
+            findings.append(Finding(
+                "FAIL",
+                "internal-token.path-patterns 未声明，且无法从 InternalTokenProperties 解析默认值——"
+                "门禁没有可信基准"))
+            protected = []
+        else:
+            protected = fallback
+    excluded = read_yaml_list(yml, "internal-token", "exclude-patterns")
+    if excluded is None:
+        excluded = java_list_default(repo_root / TOKEN_PROPS, "excludePatterns") or []
+    return protected, excluded, findings
 
 
 def auth_permit_patterns(repo_root: Path) -> list[str]:
@@ -367,10 +428,13 @@ def auth_permit_patterns(repo_root: Path) -> list[str]:
     if not config.is_file():
         return []
     source = strip_comments(config.read_text(encoding="utf-8"))
-    matcher = re.search(r"\.requestMatchers\((.*?)\)\s*\.permitAll\(\)", source, re.S)
-    if not matcher:
-        return []
-    return re.findall(r'"([^"]+)"', matcher.group(1))
+    # 必须遍历全部 requestMatchers(...).permitAll() 链：只要将来多出一段白名单，
+    # 只取第一段会让新增的白名单路径永远判「不在白名单」→ 假红；
+    # 反过来若第一段被删，只取第一段会拿到第二段而误判通过。
+    patterns: list[str] = []
+    for matcher in re.finditer(r"\.requestMatchers\((.*?)\)\s*\.permitAll\(\)", source, re.S):
+        patterns.extend(re.findall(r'"([^"]+)"', matcher.group(1)))
+    return patterns
 
 
 def check_endpoints(repo_root: Path, endpoints: list[Endpoint]) -> list[Finding]:
@@ -381,8 +445,14 @@ def check_endpoints(repo_root: Path, endpoints: list[Endpoint]) -> list[Finding]
     :return: 核对结果
     """
     findings: list[Finding] = []
-    gateway = gateway_patterns(repo_root)
+    gateway, gateway_findings = gateway_patterns(repo_root)
+    findings.extend(gateway_findings)
     permit = auth_permit_patterns(repo_root)
+    if not permit:
+        findings.append(Finding(
+            "FAIL",
+            "auth SecurityConfig 未解析到任何 requestMatchers(...).permitAll() 白名单——"
+            "白名单核对整体失效（正则或写法已变）"))
     token_cache: dict[Path, tuple[list[str], list[str]]] = {}
 
     for endpoint in endpoints:
@@ -398,7 +468,9 @@ def check_endpoints(repo_root: Path, endpoints: list[Endpoint]) -> list[Finding]
             findings.append(Finding("FAIL", f"根级内网端点未被令牌模式覆盖：{endpoint.path}"))
 
         if endpoint.module not in token_cache:
-            token_cache[endpoint.module] = token_patterns(endpoint.module)
+            protected, excluded, token_findings = token_patterns(endpoint.module, repo_root)
+            findings.extend(token_findings)
+            token_cache[endpoint.module] = (protected, excluded)
         protected, excluded = token_cache[endpoint.module]
         if matches_any(excluded, endpoint.path):
             findings.append(Finding(

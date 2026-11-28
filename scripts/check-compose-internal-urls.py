@@ -96,6 +96,9 @@ JDBC_LOCAL_RE = re.compile(r"jdbc:(?:mysql|mariadb|postgresql)://(?:127\.0\.0\.1
 JAVA_DEFAULT_RE = re.compile(
     r'private\s+String\s+(\w+)\s*=\s*"(https?://(?:127\.0\.0\.1|localhost)[^"]*)"')
 
+#: ``@ConfigurationProperties(prefix = "...")``
+CONFIG_PREFIX_RE = re.compile(r'@ConfigurationProperties\s*\(\s*(?:prefix\s*=\s*)?"([^"]+)"')
+
 #: 后端分组目录（用于从子模块回溯到「服务模块根」）
 APP_ROOTS = {"whale-apps", "whale-services", "whale-ops", "whale-common", "whale-sdk"}
 
@@ -266,6 +269,152 @@ def kebab(name: str) -> str:
     return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", name).lower()
 
 
+def strip_java_comments(source: str) -> str:
+    """把 Java 注释替换成等长空白（保留字符串字面量，保持字符位置）。
+
+    :param source: 原始源码
+    :return: 去注释后的源码
+    """
+    result: list[str] = []
+    index = 0
+    length = len(source)
+    while index < length:
+        char = source[index]
+        if char in ('"', "'"):
+            quote = char
+            result.append(char)
+            index += 1
+            while index < length:
+                result.append(source[index])
+                if source[index] == "\\" and index + 1 < length:
+                    result.append(source[index + 1])
+                    index += 2
+                    continue
+                if source[index] == quote:
+                    index += 1
+                    break
+                index += 1
+            continue
+        if char == "/" and index + 1 < length and source[index + 1] == "/":
+            while index < length and source[index] != "\n":
+                result.append(" ")
+                index += 1
+            continue
+        if char == "/" and index + 1 < length and source[index + 1] == "*":
+            result.append("  ")
+            index += 2
+            while index + 1 < length and not (source[index] == "*" and source[index + 1] == "/"):
+                result.append("\n" if source[index] == "\n" else " ")
+                index += 1
+            result.append("  ")
+            index += 2
+            continue
+        result.append(char)
+        index += 1
+    return "".join(result)
+
+
+#: 类声明（取到紧随的 ``{``）
+CLASS_DECL_RE = re.compile(r"\b(?:class|record)\s+(\w+)[^{;]*\{")
+
+
+def class_scopes(source: str) -> list[tuple[int, int, str]]:
+    """解析类声明的作用域区间，用于还原嵌套类的配置键层级。
+
+    :param source: 已去注释的源码
+    :return: ``[(类名起点, 类体结束点, 类名)]``
+    """
+    closing: dict[int, int] = {}
+    stack: list[int] = []
+    for index, char in enumerate(source):
+        if char == "{":
+            stack.append(index)
+        elif char == "}" and stack:
+            closing[stack.pop()] = index
+    scopes: list[tuple[int, int, str]] = []
+    for match in CLASS_DECL_RE.finditer(source):
+        brace = match.end() - 1
+        if brace in closing:
+            scopes.append((match.start(), closing[brace], match.group(1)))
+    return scopes
+
+
+#: 字段/属性声明，用于回溯「哪个类引用了这个类型」
+FIELD_DECL_RE = re.compile(
+    r"(?:private|protected|public)\s+(?:static\s+|final\s+)*([A-Z]\w*)\s+(\w+)\s*(?:=|;)")
+
+
+def config_key_path(cleaned: str, scopes: list[tuple[int, int, str]],
+                    position: int, prefix: str, field: str) -> tuple[str, ...]:
+    """推导某个字段的完整配置键。
+
+    不能只看「字段被哪个类包着」：``AgentProperties.Langchain`` 这个类的**声明**与
+    ``Qa`` 平级，但它是被 ``Qa`` 的 ``private Langchain langchain`` 引用的，真正的键是
+    ``whale.agent.qa.langchain.base-url``。所以要顺着「谁声明了这个类型的字段」逐级回溯，
+    每上一级就把那个字段名作为一个键段。
+
+    :param cleaned: 已去注释的源码
+    :param scopes: 类作用域
+    :param position: 字段在源码中的位置
+    :param prefix: ``@ConfigurationProperties`` 前缀
+    :param field: 字段名
+    :return: 完整键路径
+    """
+    segments = [kebab(field)]
+    enclosing = [name for start, end, name in sorted(scopes) if start < position < end]
+    current = enclosing[-1] if enclosing else None
+    guard = 0
+    while current and guard < 8:
+        guard += 1
+        host, holder_field = None, None
+        for match in FIELD_DECL_RE.finditer(cleaned):
+            if match.group(1) != current:
+                continue
+            holders = [name for start, end, name in sorted(scopes) if start < match.start() < end]
+            host, holder_field = (holders[-1] if holders else None), match.group(2)
+            break
+        if not holder_field:
+            break
+        segments.insert(0, kebab(holder_field))
+        current = host
+    return tuple(seg for seg in prefix.split(".") if seg) + tuple(segments)
+
+
+def yaml_key_paths(text: str) -> set[tuple[str, ...]]:
+    """把 yml 文本解析成「键路径」集合，用于判断某个键是否落在正确前缀下。
+
+    只按缩进栈取键名，不解释值、不处理锚点与多文档——本门禁只关心
+    「``whale.agent.archive-url`` 这个完整键是否存在」，而不是值是什么。
+
+    :param text: yml 文本（可含多份拼接）
+    :return: 键路径元组集合；扁平写法 ``a.b.c:`` 会被展开成 ``("a","b","c")``
+    """
+    raw_paths: list[tuple[str, ...]] = []
+    stack: list[tuple[int, str]] = []
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line.lstrip().startswith("- "):
+            continue
+        match = re.match(r"\s*([A-Za-z0-9_.\-]+)\s*:", line)
+        if not match:
+            continue
+        indent = len(line) - len(line.lstrip())
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, match.group(1)))
+        raw_paths.append(tuple(key for _, key in stack))
+
+    paths: set[tuple[str, ...]] = set()
+    for parts in raw_paths:
+        expanded: list[tuple[str, ...]] = [()]
+        for part in parts:
+            segments = [seg for seg in part.split(".") if seg]
+            expanded = [head + (seg,) for head in expanded for seg in segments]
+        paths.update(expanded)
+    return paths
+
+
 def scan_java_defaults(repo_root: Path) -> list[dict]:
     """扫描 ``@ConfigurationProperties`` 里带本机地址默认值的字段。
 
@@ -274,10 +423,13 @@ def scan_java_defaults(repo_root: Path) -> list[dict]:
     2026-11-28 实测两例：auth 用户导出上传（`whale.auth.export.file-service-url`）、
     agent 档案密级查询（`whale.agent.knowledge.archive-url`）。
 
+    「已声明」必须按**完整键路径**判定：只看 ``^\\s*key:`` 会让别的配置块下同名键
+    （例如两个属性类都有一个 ``url``）把未声明的字段洗成已声明。
+
     :param repo_root: 仓库根
     :return: ``[{"module","field","default","file","line","declared"}]``
     """
-    yml_cache: dict[str, str] = {}
+    yml_cache: dict[str, set[tuple[str, ...]]] = {}
     records: list[dict] = []
     for java in (repo_root / BACKEND_DIR).rglob("*.java"):
         parts = set(java.parts)
@@ -295,18 +447,26 @@ def scan_java_defaults(repo_root: Path) -> list[dict]:
                     if set(yml.parts) & SKIP_DIRS:
                         continue
                     collected.append(yml.read_text(encoding="utf-8", errors="replace"))
-            yml_cache[module] = "\n".join(collected)
-        yml_text = yml_cache[module]
+            yml_cache[module] = yaml_key_paths("\n".join(collected))
+        yml_paths = yml_cache[module]
+        cleaned = strip_java_comments(text)
+        scopes = class_scopes(cleaned)
         for match in JAVA_DEFAULT_RE.finditer(text):
             field, default = match.group(1), match.group(2)
             key = kebab(field)
+            before = text[: match.start()]
+            prefixes = list(CONFIG_PREFIX_RE.finditer(before))
+            prefix = prefixes[-1].group(1) if prefixes else ""
+            target = config_key_path(cleaned, scopes, match.start(), prefix, field)
             records.append({
                 "module": module,
                 "field": field,
                 "default": default,
                 "file": str(java.relative_to(repo_root)).replace("\\", "/"),
                 "line": text[: match.start()].count("\n") + 1,
-                "declared": re.search(rf"(?m)^\s*{re.escape(key)}\s*:", yml_text) is not None,
+                "prefix": prefix,
+                "key": ".".join(target),
+                "declared": target in yml_paths,
             })
     return records
 
@@ -406,6 +566,12 @@ def check(repo_root: Path, verbose: bool) -> list[Finding]:
     # 3) 代码里的默认值：@ConfigurationProperties 字段带本机地址、yml 却没镜像出同名键时，
     #    compose 既无从覆盖、本门禁也无从发现（yml 里根本没有这个变量）。
     java_defaults = scan_java_defaults(repo_root)
+    if not java_defaults:
+        # 第 3 类判定读的是 Java 字段初值；扫出 0 条说明扫描逻辑或目录结构已变，
+        # 此时「未声明 0 条」是假绿，必须拦住。
+        findings.append(Finding(
+            "未扫描到任何 @ConfigurationProperties 本机地址默认值，"
+            "第 3 类判定失效（JAVA_DEFAULT_RE / BACKEND_DIR 需核对）"))
     undeclared = [r for r in java_defaults if not r["declared"]]
     for record in undeclared:
         token = f"java:{record['module']}::{record['field']}"

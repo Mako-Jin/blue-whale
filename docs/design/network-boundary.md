@@ -144,7 +144,15 @@ python scripts/check-internal-boundary.py --verbose # 逐条打印内网端点
 `@RequirePermission`（服务间调用没有用户权限码，标了必 403）、CI 里 `working-directory`
 指向的目录是否存在。CI 作业名 `internal-boundary`（`.github/workflows/code-quality.yml`）。
 
-当前基线：118 条内网端点 / 24 个前缀全部三层一致；`/alert/internal/prometheus` 为
+**口径基准只认一处（2026-11-28 修）**：脚本早先自带 `DEFAULT_GATEWAY_PATTERNS` /
+`DEFAULT_TOKEN_PATTERNS` 两份常量，与 `InternalApiDenyProperties` 的字段初值分叉（代码默认
+`/*/internal/**` 一条，脚本自认两条）。yml 一旦丢了 `patterns`，运行时只剩单段通配、版本化端点
+`/<service>/v1/internal/**` 外部可直达，而脚本按自己的两条继续判绿——实测该场景下 57 条端点
+失守仍报 PASS。现改为：yml 未声明时读属性类的字段初值作为基准，属性类解析不到直接 FAIL
+（无可信基准不允许判绿）。同理 auth 白名单改为遍历全部 `requestMatchers(...).permitAll()`，
+解析为空即 FAIL。
+
+当前基线：128 条内网端点 / 26 个前缀全部三层一致；`/alert/v1/internal/prometheus` 为
 WARN（Alertmanager 入站自带 webhook token，属设计的令牌豁免）。
 
 静态门禁与本文第 5 节的部署侧取证互补：前者保证「配置口径对齐」，后者证明「网络上真的拦得住」，
