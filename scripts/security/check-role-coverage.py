@@ -168,11 +168,14 @@ def main() -> int:
                 "referenced": sorted(used),
                 "missing": {k: sorted(v) for k, v in sorted(missing.items())},
                 "init_only": {k: sorted(v) for k, v in sorted(init_only.items())},
+                "gate_failed": bool(missing) or not used,
+                "reason": "未扫描到任何角色码引用，门禁失效" if not used else None,
             },
             ensure_ascii=False,
             indent=2,
         ))
-        return 1 if missing else 0
+        # 零对象不许通过：注解/常量写法一变，used 为空时「缺失 0 个」是假绿
+        return 1 if missing or not used else 0
 
     print(f"迁移脚本播种角色 {len(migrated)} 个；代码引用角色 {len(used)} 个；"
           f"缺失 {len(missing)} 个；仅 init.sql 播种 {len(init_only)} 个")
@@ -182,6 +185,10 @@ def main() -> int:
     for code in sorted(init_only):
         refs = sorted(used[code])
         print(f"  INIT-ONLY {code}  <- {refs[0]}（只在 db/init.sql 播种，存量库不会有）")
+    if not used:
+        print("FAIL：未扫描到任何角色码引用（@RequireRole / hasRole / roles.contains 一处都没命中），"
+              "门禁失效")
+        return 1
     if not missing and not init_only:
         print("OK：代码引用的角色码全部有迁移脚本播种")
     return 1 if missing else 0

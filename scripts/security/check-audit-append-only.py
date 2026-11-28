@@ -210,16 +210,24 @@ def main() -> int:
                     "snippet": snippet(raw, match.start()),
                 })
 
+    gate_failed = bool(violations) or scanned == 0
     if args.json:
         print(json.dumps({
             "scanned_files": scanned,
             "protected_tables": list(PROTECTED_TABLES),
             "violations": violations,
             "hints": hints,
+            "gate_failed": gate_failed,
+            "reason": "扫描到 0 个文件，门禁失效" if scanned == 0 and not violations else None,
         }, ensure_ascii=False, indent=2))
-        return 1 if violations else 0
+        return 1 if gate_failed else 0
 
     print(f"扫描 {scanned} 个文件（受保护表 {len(PROTECTED_TABLES)} 张）")
+    # 零对象不许通过：`--scan-dir` 写错或仓库目录改名时，扫不到文件等于什么都没检，
+    # 却会输出「OK：未发现改写」，是最难发现的一种假绿。
+    if scanned == 0:
+        print(f"FAIL：扫描到 0 个文件（扫描目录 {', '.join(scan_dirs)}），门禁失效")
+        return 1
     for item in violations:
         print(f"  FAIL {item['file']}:{item['line']} [{item['kind']} {item['table']}] {item['snippet']}")
     for item in hints:

@@ -173,6 +173,13 @@ def main() -> int:
         if not (APPS_DIR / name).is_dir():
             fails.append(f"[F] 基座注册了 {name}（activeRule={rule}），但 platform-apps 下无该目录")
 
+    # 零对象不许通过：插件名改写、目录改名、apps.ts 结构变动都会让扫描对象变成 0，
+    # 而此时既没有 [A]~[D] 可查、也没有 [E]/[F] 可报，却输出「FAIL 0」的全绿结论。
+    if not registry:
+        fails.append(f"[G] 基座注册表解析为 0 条（{PLATFORM_REGISTRY}），门禁失效")
+    if checked == 0:
+        fails.append("[G] 未发现任何带 vite-plugin-qiankun 的子应用，门禁失效")
+
     for line in fails:
         print(f"FAIL {line}")
     for line in warns:

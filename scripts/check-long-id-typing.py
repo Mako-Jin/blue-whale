@@ -112,6 +112,13 @@ def main() -> int:
         print("不要往 ALLOWLIST 里塞。")
         return 1
 
+    # 零对象不许通过：契约目录改名或生成步骤没跑，所有应用都会走 SKIP，
+    # 于是「0 个应用、无 number 声明」变成一个看着很正常的全绿结论。
+    if checked == 0:
+        print("[FAIL] 没有任何应用匹配到契约文件（src/api/generated/*-schema.d.ts），门禁失效；"
+              "先跑 scripts/gen-openapi-contracts.py 或核对 APP_CONTRACTS 路径")
+        return 1
+
     print(f"[PASS] 雪花 ID 类型门禁：{checked} 个应用、契约覆盖范围内无 number 声明")
     return 0
 

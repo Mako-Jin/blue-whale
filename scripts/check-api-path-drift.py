@@ -355,14 +355,19 @@ def main() -> int:
                             "reason": "前缀无法匹配任何后端端点",
                         })
 
+    # 零对象不许通过：后端注解扫描或前端 api 层解析一变，两端都会是 0，
+    # 此时「全部命中」是真空真——什么都没比对到。
+    empty = len(endpoints) == 0 or total == 0
     if args.json:
         print(json.dumps({
             "endpoints": len(endpoints),
             "calls": total,
             "failures": failures,
             "skipped": skipped,
+            "gate_failed": bool(failures) or empty,
+            "reason": "后端端点或前端调用扫描为 0，门禁失效" if empty else None,
         }, ensure_ascii=False, indent=2))
-        return 1 if failures else 0
+        return 1 if failures or empty else 0
 
     print("=" * 72)
     print(f"后端端点 {len(endpoints)} 个 / 前端可判定调用 {total} 处 / 跳过 {len(skipped)} 处")
@@ -371,6 +376,9 @@ def main() -> int:
         print(f"FAIL {item['method']:6s} {item['path']}")
         print(f"     {item['reason']}   ({item['file']})")
     print("-" * 72)
+    if empty:
+        print(f"RESULT: FAIL（后端端点 {len(endpoints)} 个 / 前端调用 {total} 处，至少一侧为 0，门禁失效）")
+        return 1
     if failures:
         print(f"RESULT: FAIL（{len(failures)} 处调用在后端找不到对应端点）")
         return 1

@@ -255,6 +255,9 @@ def main() -> int:
     args = ap.parse_args()
 
     rep = scan()
+    # 零对象不许通过：INSERT 写法一变（或扫描目录改名）就一条都解析不出来，
+    # 此时「无冲突」是假的——什么都没检到而已。
+    empty = not rep.entries
     if args.json:
         payload = {
             "errors": rep.errors,
@@ -263,11 +266,16 @@ def main() -> int:
             "permissions": len([e for e in rep.entries if e.table == "sys_permission"]),
             "menus": len([e for e in rep.entries if e.table == "sys_menu"]),
             "roles": len([e for e in rep.entries if e.table == "sys_role"]),
+            "gate_failed": bool(rep.errors) or empty,
+            "reason": "未解析到任何号段声明，门禁失效" if empty else None,
         }
         print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
         print(render(rep))
-    return 1 if rep.errors or (args.strict and rep.warnings) else 0
+        if empty:
+            print("FAIL：未解析到任何 sys_permission / sys_menu / sys_role 号段声明"
+                  f"（扫描目录 {', '.join(str(d) for d in SCAN_DIRS)}），门禁失效")
+    return 1 if rep.errors or empty or (args.strict and rep.warnings) else 0
 
 
 if __name__ == "__main__":

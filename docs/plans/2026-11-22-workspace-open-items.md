@@ -269,3 +269,15 @@
     `platform-apps` 下每个带 `src` 的目录必须落到 `MIGRATED` 或 `PENDING`（`whale-world` → 由
     `check_world_language.py` 守），否则 rc=1 并提示该登记到哪。负向验证：临时建 `whale-newness/src` → rc=1，
     删除后 PASS。
+
+    继续顺着同一条线核「零对象」：把仓库既有规则（**扫描对象为 0 必须 rc=1**）逐项套到 17 个门禁上，
+    发现 6 个没有这道守卫，全部会输出「0 项 / FAIL 0 → 全绿」：
+    `security/check-audit-append-only.py`（`--scan-dir` 写错即空扫，却打印「OK：未发现改写」）、
+    `check-qiankun-lifecycle.py`（`apps.ts` 解析为 0 条时，所有子应用降级成 WARN 而非 FAIL）、
+    `security/scan-id-ranges.py`（INSERT 写法一变就一条都解析不出，报「无撞号」）、
+    `security/check-role-coverage.py`（注解写法一变 `used` 为空，报「缺失 0 个」）、
+    `check-long-id-typing.py`（契约目录改名则全部 SKIP，报「0 个应用无 number 声明」）、
+    `check-api-path-drift.py`（后端或前端任一解析为 0，报「全部命中」）。
+    六处均加了零值守卫（`--json` 分支同时带 `gate_failed` / `reason` 字段），
+    负向验证各一条：目录指向不存在 / 注册表置空 / apps 目录为空 / java 目录为空 / 扫描根不存在 /
+    后端目录改名 → 全部 rc=1，恢复后 17 项全 PASS。
