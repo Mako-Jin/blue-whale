@@ -158,6 +158,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 运行于 three.js r169（three 源码内联在同一模块作用域，无外部依赖）
    * ========================================================================== */
 
+  /* T8.5 首屏口径：模块求值即开始计时，firstFrameMs = 首个渲染帧完成、
+     interactiveMs = 遮罩收起（用户可操作）。此前遮罩是固定 1.6s 隐藏，
+     既无法证明「≤3s 可操作」，也掩盖了真实就绪时刻——先用探针把数采出来再谈优化。 */
+  const bootAt = performance.now();
+  let firstFrameMs = null;
+  let interactiveMs = null;
+
   const clock = { t: 0, dt: 0, last: performance.now() };
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -205,6 +212,25 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   // 这样 render.calls/triangles 是全帧累计，三档可比。
   renderer.info.autoReset = false;
   host.appendChild(renderer.domElement);
+
+  /* T8.8 WebGL 上下文丢失兜底。
+     集显（本项目目标环境）在驱动重置或长时间高负载下会丢上下文：three 本身不调
+     preventDefault，浏览器就不会再发 webglcontextrestored，画面从此永久黑屏且
+     没有任何提示——用户只会以为「网站挂了」。这里显式 preventDefault 换回恢复机会，
+     并在丢失/恢复时各给一次可见提示（文案走 ct，英文界面不会露出中文）。 */
+  let contextLost = false;
+  renderer.domElement.addEventListener('webglcontextlost', (event) => {
+    // preventDefault 是恢复的前提：不阻止默认行为，restored 永远不会触发
+    event.preventDefault();
+    contextLost = true;
+    console.warn('[world] WebGL 上下文丢失，等待恢复');
+    showToast(ct('画面已暂停'), ct('显卡上下文丢失，正在自动恢复…'));
+  });
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    console.info('[world] WebGL 上下文已恢复');
+    showToast(ct('画面已恢复'), ct('若仍异常，刷新页面即可'));
+  });
 
   /* ==========================================================================
    * 渲染增强底座（自 whale-showcase 移植，2026-11-20 批1）：IBL + 后处理 + 画质档
@@ -4480,13 +4506,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      与真实帧间隔对比可区分 CPU 计算瓶颈 vs GPU/合成阻塞。 */
   let frameDtEma = 1 / 60;
   let jsMsEma = 0;
+  /* 累计帧数：e2e 判「走不动了」必须按帧算而不是按墙钟——软渲染下只有 1–2fps，
+     位置隔 1–3 秒才更新一次，按时间采样会把「正在走」误判成「被挡住」。 */
+  let frameCount = 0;
 
   function animate() {
     rafId = requestAnimationFrame(animate);
     const frameStart = performance.now();
+    frameCount += 1;
     const now = frameStart;
     const rawDt = (now - clock.last) / 1000;
     clock.last = now;
+    /* 上下文丢失期间整帧跳过：此时 draw call 全是空操作，继续跑只会让
+       clock.t 照常推进（模拟时间凭空流走）、恢复后 dt 攒成一个巨值。
+       clock.last 已在上面刷新，所以恢复的第一帧 dt 是正常量级。 */
+    if (contextLost) return;
     if (rawDt > 0) {
       frameDtEma += (rawDt - frameDtEma) * 0.05;
     }
@@ -4589,6 +4623,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       renderer.render(scene, camera);
     } else {
       postfx.render(dt);
+    }
+    // T8.5：首个真正出画的帧（提交给 GPU 之前）——遮罩此时才敢谈「收起」
+    if (firstFrameMs === null) {
+      firstFrameMs = performance.now() - bootAt;
     }
     /* 屏风层紧随主场景之后：CSS3D 用同一台相机的同一帧矩阵，
        遮挡遮罩再压在最上面切掉被柱子挡住的部分。 */
@@ -6404,9 +6442,31 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     document.getElementById('bww-loading').classList.add('bww-done');
     whaleSay(ct('主公，欢迎回城。我是小鲸宝，跟着我走。'));
   }, 700);
-  setTimeout(() => {
-    document.getElementById('bww-loading').style.display = 'none';
-  }, 1600);
+  /* 遮罩收起 = 「用户真的看到城了」，所以是 max(最短展示 1.6s, 首个出画帧)。
+     原先固定 1600ms：机器要 3s 才出帧时会先露出一段空场景再补上；
+     反过来快机也不会多等——两个条件同时满足才收。软渲染实测首帧 1.5s（提前于
+     1.6s，行为不变），真机若更慢则自动等到真出画。interactiveMs 即此处的耗时。 */
+  const loadingEl = document.getElementById('bww-loading');
+  let loadingHidden = false;
+  const hideLoading = () => {
+    if (loadingHidden) {
+      return;
+    }
+    loadingHidden = true;
+    loadingEl.style.display = 'none';
+    interactiveMs = performance.now() - bootAt;
+  };
+  const loadingWatch = window.setInterval(() => {
+    if (performance.now() - bootAt >= 1600 && firstFrameMs !== null) {
+      window.clearInterval(loadingWatch);
+      hideLoading();
+    }
+  }, 100);
+  // 兜底：12s 仍不出帧（显卡异常/上下文一直丢失）也不能让遮罩永远盖着
+  window.setTimeout(() => {
+    window.clearInterval(loadingWatch);
+    hideLoading();
+  }, 12000);
 
   /* 首次入城：引导录入形象（已有档案则直接进城） */
   if (!profileState.saved) {
@@ -6470,6 +6530,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       shadow: sunLight.shadow.mapSize.x,
       bloomOn: TUNE_LEVELS[tuneLevel].bloom,
       hidden: document.hidden,
+      // 累计帧数（e2e 按帧判停滞，不按墙钟）
+      frames: frameCount,
+      // T8.5 首屏：模块求值→首个出画帧 / 遮罩收起（用户可操作）
+      firstFrameMs: firstFrameMs === null ? null : Math.round(firstFrameMs),
+      interactiveMs: interactiveMs === null ? null : Math.round(interactiveMs),
+      // T8.8：显卡上下文丢失中（true 时整帧跳过，等 restored）
+      contextLost,
     });
     /* 阴影调参探针（S8 真机 A/B）：auto=false 定格阴影贴图，省掉 324 个 casters
        的每帧重绘；size(n) 改分辨率并强制重建 FBO。仅 ?debug=1 暴露。 */

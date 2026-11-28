@@ -539,6 +539,12 @@ export const CITY_TERMS: Record<string, string> = {
   '舆图司 · 疆界图': 'Yutu Office · Territory map',
   '尚无围栏 · 空图': 'No fences yet · empty map',
   '围栏台账里还没有可画的一笔': 'Nothing to draw in the fence ledger yet',
+
+  // ---- 显卡上下文丢失兜底（T8.8）----
+  画面已暂停: 'Rendering paused',
+  画面已恢复: 'Rendering resumed',
+  '显卡上下文丢失，正在自动恢复…': 'Graphics context lost, recovering automatically…',
+  '若仍异常，刷新页面即可': 'Refresh the page if it stays broken',
 };
 
 /** 参数化整句（中文模板即键，`{name}` 为占位符） */
