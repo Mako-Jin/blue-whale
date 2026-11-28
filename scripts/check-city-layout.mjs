@@ -28,9 +28,47 @@ const JSON_PATH = join(
   HERE,
   '../whale-frontend/platform-apps/whale-world/src/world/city-layout.json',
 );
+const LAYOUT_TS_PATH = join(
+  HERE,
+  '../whale-frontend/platform-apps/whale-world/src/world/layout.ts',
+);
 const layout = JSON.parse(readFileSync(JSON_PATH, 'utf8'));
 
 const G = layout.geometry;
+
+/*
+ * 坊的尺寸常量必须从 layout.ts 读，不能在本脚本里另抄一份。
+ *
+ * 2026-11-28 修：原先这里写死 `gateHalf = 4.5`、坊墙 `13 × 11`、墙厚 `0.6`，
+ * 而真正被 city.ts（渲染）与 collision.ts（碰撞）读取的是 layout.ts 的
+ * DISTRICT_WALL / DISTRICT_FOOTPRINT。两份值一旦分叉，本脚本仍按旧值算，
+ * 结论必然是「通过」——门洞净宽判定 `4.5 * 2 < 4` 更是恒假死条件，
+ * 把 gateHalf 改成 1.5 也照样绿。自检拿被检对象的副本当基准，等于没检。
+ */
+const layoutSrc = readFileSync(LAYOUT_TS_PATH, 'utf8');
+
+/** 从 layout.ts 里解析一个形如 `{ halfW: 13, halfD: 11 }` 的对象字面量 */
+function readObjectConst(name) {
+  const match = new RegExp(`const ${name}\\s*=\\s*\\{([^}]*)\\}`).exec(layoutSrc);
+  if (!match) return null;
+  const out = {};
+  for (const item of match[1].split(',')) {
+    const pair = /^\s*([A-Za-z]\w*)\s*:\s*([\d.]+)\s*$/.exec(item);
+    if (pair) out[pair[1]] = Number(pair[2]);
+  }
+  return out;
+}
+
+const FOOT = readObjectConst('DISTRICT_FOOTPRINT');
+const DWALL = readObjectConst('DISTRICT_WALL');
+if (!FOOT || FOOT.halfW === undefined || FOOT.halfD === undefined) {
+  console.error('[FAIL] 未能从 layout.ts 解析 DISTRICT_FOOTPRINT —— 自检基准缺失，不允许在零对象上通过');
+  process.exit(1);
+}
+if (!DWALL || DWALL.gateHalf === undefined || DWALL.thick === undefined) {
+  console.error('[FAIL] 未能从 layout.ts 解析 DISTRICT_WALL —— 自检基准缺失，不允许在零对象上通过');
+  process.exit(1);
+}
 const EPS = 1e-6;
 const errors = [];
 const notes = [];
@@ -153,8 +191,8 @@ const FOOT_HALF_D = (b) => ((b.d ?? 7) + 9) / 2 * (b.scale ?? 1);
 
 const districtRects = districts.map((b) => ({
   key: b.nodeKey,
-  // 坊域比台基大一圈（13 × 11），这里是坊墙的位置，也是判定重叠的对象
-  r: rect(b.x, b.z, 13, 11, ((b.rotationDeg ?? 0) * Math.PI) / 180),
+  // 坊域 = 坊墙包起来的矩形（layout.ts 的 DISTRICT_FOOTPRINT），也是判定重叠的对象
+  r: rect(b.x, b.z, FOOT.halfW, FOOT.halfD, ((b.rotationDeg ?? 0) * Math.PI) / 180),
 }));
 
 // 2.1 相邻坊弦长
@@ -195,7 +233,9 @@ for (const b of districts) {
 notes.push(`坊台基距内城墙最小余量 ${minGap.toFixed(2)}m`);
 
 // 2.4 坊门洞净宽（2 × gateHalf）必须容得下角色往返
-const gateHalf = 4.5;
+//     gateHalf 取 layout.ts 的实值：city.ts 的视觉门洞与 collision.ts 的门洞分段都读它，
+//     这里若另抄一份常量，改窄了门本脚本也发现不了（旧版写死 4.5，判定恒真）。
+const gateHalf = DWALL.gateHalf;
 if (gateHalf * 2 < 4) {
   errors.push(`坊门净宽 ${gateHalf * 2}m 小于角色直径两倍`);
 }
@@ -210,7 +250,7 @@ notes.push(`坊门净宽 ${gateHalf * 2}m`);
  *   B) 从坊外沿局部 x 横穿侧墙 —— 必须被挡住（否则墙白画了）。
  * 两条都成立，才说明「门开在该开的位置」。
  */
-const WALL_T = 0.6;
+const WALL_T = DWALL.thick;
 const blockers = [];
 for (const b of districts) {
   const yaw = ((b.rotationDeg ?? 0) * Math.PI) / 180;
@@ -221,12 +261,12 @@ for (const b of districts) {
     const [wx, wz] = l2w(lx, lz);
     blockers.push({ x: wx, z: wz, hx, hz, yaw });
   };
-  const sideW = 13 - gateHalf;
-  push(0, -11, 13, WALL_T); // 北
-  push(-13, 0, WALL_T, 11); // 西
-  push(13, 0, WALL_T, 11); // 东
-  push(-(gateHalf + sideW / 2), 11, sideW / 2, WALL_T); // 南左
-  push(gateHalf + sideW / 2, 11, sideW / 2, WALL_T); // 南右
+  const sideW = FOOT.halfW - gateHalf;
+  push(0, -FOOT.halfD, FOOT.halfW, WALL_T); // 北
+  push(-FOOT.halfW, 0, WALL_T, FOOT.halfD); // 西
+  push(FOOT.halfW, 0, WALL_T, FOOT.halfD); // 东
+  push(-(gateHalf + sideW / 2), FOOT.halfD, sideW / 2, WALL_T); // 南左
+  push(gateHalf + sideW / 2, FOOT.halfD, sideW / 2, WALL_T); // 南右
 }
 
 /** 点是否落在任一旋转盒内 */
@@ -261,11 +301,14 @@ function walkClear(b, fromLx, fromLz, toLx, toLz, pad) {
 }
 
 const CHAR_R = 0.4; // 角色半径（与碰撞推出用的实心点略有冗余，取保守值）
+const GATE_IN = FOOT.halfD - 2; // 门内采样终点：进坊 2m 仍无阻挡才算走得进去
+const GATE_OUT = FOOT.halfD + 4; // 门外采样起点：从坊外 4m 起算
+const SIDE_OUT = FOOT.halfW + 3; // 侧墙横穿采样越出坊墙 3m
 for (const b of districts) {
-  if (!walkClear(b, 0, 15, 0, 9, CHAR_R)) {
+  if (!walkClear(b, 0, GATE_OUT, 0, GATE_IN, CHAR_R)) {
     errors.push(`${b.nodeKey} 坊门走不通：沿正门直入被挡（门洞净宽 ${gateHalf * 2}m）`);
   }
-  if (walkClear(b, -16, 0, 16, 0, CHAR_R)) {
+  if (walkClear(b, -SIDE_OUT, 0, SIDE_OUT, 0, CHAR_R)) {
     errors.push(`${b.nodeKey} 侧墙形同虚设：沿切向横穿未被挡住`);
   }
 }

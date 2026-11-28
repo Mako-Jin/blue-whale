@@ -243,3 +243,29 @@
     （导出实际走 `AnalyticsFilePortImpl → CrmFileProperties`），免得运维去配一个对导出毫无影响的键。
     `docker-compose.verify.yml` 也顺手修了：oa-verify 的 `WHALE_FILE_URL` 是死变量（OA 附件元数据走
     DiscoveryClient 解析 whale-file），crm-verify 补默认开启的 marketing/workflow 两项。
+
+13. **CI 覆盖矩阵审计：6 个校验脚本从未进 CI，另有 1 个门禁「自指」而恒绿** → 2026-11-28 收口。
+    逐个核对 `scripts/` 下的校验脚本与 `.github/workflows` 的引用关系，发现 6 个门禁只在本地手工跑过：
+    `i18n/check_admin_language.py`、`i18n/check_app_language.py`、`i18n/check_world_language.py`、
+    `i18n/check_result_messages.py`、`i18n/check_overview_format.py`、`check-city-layout.mjs`。
+    共同点是「缺陷只在英文界面或玩家走到那里才看得见」，人工跑一次绿了不代表后面的提交还绿；
+    11-27 记的「`scripts/i18n/*` 一个都没进 CI」实际只补了 `check_overview_keys.py` 一个。
+    现已全部接入 `code-quality.yml`（作业：`i18n-admin-language` / `i18n-app-language` /
+    `i18n-world-language` / `i18n-result-messages` / `i18n-overview-format` / `world-city-layout`），
+    六项均在本机负向验证 rc=1（写死中文 / 译文含中文 / 中文兜底与词条不一致 / `1e3`→`1e4` / 坊压内城墙）。
+    `check-permission-id-ranges.ps1` 与已在 CI 的 `security/scan-id-ranges.py` 同源，保留作本机工具，
+    不再重复接入。
+
+    审计中挖出 `check-city-layout.mjs` 的**自指缺陷**：脚本写死 `gateHalf = 4.5`、坊墙 `13 × 11`、
+    墙厚 `0.6`，而真正被 `city.ts`（渲染）与 `collision.ts`（碰撞）读取的是 `layout.ts` 的
+    `DISTRICT_WALL` / `DISTRICT_FOOTPRINT`。两份值分叉时脚本仍按旧值算，结论必然是「通过」；
+    其中 `if (gateHalf * 2 < 4)` 更是恒假死条件——把门宽改成 1.5m（净宽 3m，角色根本过不去）照样绿。
+    已改为从 `layout.ts` 解析常量，解析不到直接 rc=1（不允许在零基准上通过）；
+    负向验证三条：`gateHalf` 4.5→1.5、`halfW` 13→20、常量改名 → 全部 rc=1，复原后 PASS。
+    教训：**门禁不能拿被检对象的副本当基准**，常量必须单一来源。
+
+    同批补上白名单机制的固有盲区：`check_app_language.py` 只扫 `MIGRATED` 里的目录，
+    新起一个子应用（目录名没登记）就完全不在门禁范围内、写死中文也永远绿。现加「清单完整性」反向枚举：
+    `platform-apps` 下每个带 `src` 的目录必须落到 `MIGRATED` 或 `PENDING`（`whale-world` → 由
+    `check_world_language.py` 守），否则 rc=1 并提示该登记到哪。负向验证：临时建 `whale-newness/src` → rc=1，
+    删除后 PASS。

@@ -273,6 +273,91 @@ jobs:
       - name: Overview Semantic Keys Scan
         run: python3 scripts/i18n/check_overview_keys.py
 
+  i18n-admin-language:
+    name: Frontend · admin 界面语言
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 界面写死中文是「只有切到英文才看得见」的缺陷：单测、构建、e2e 全绿，
+      # 用户第二天在英文界面里读到半句中文。本步扫 admin 五项：界面零中文
+      # （字符串/模板串/JSX 文本三类）、组件库骨架文案、非组件模块走 tt()、
+      # 中英键集合一致、词典聚合不漏模块。
+      - name: Admin UI Language Scan
+        run: python3 scripts/i18n/check_admin_language.py
+
+  i18n-app-language:
+    name: Frontend · 子应用界面语言
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 26 个业务子应用按「已迁移清单」逐个扫（未迁应用此刻本就满是中文，一起扫进来
+      # 只会让门禁永远红着）。规则与 admin 同构，另加一条：每个应用必须有英文态零中文的
+      # 回归测试——没有测试的迁移等于没迁。
+      - name: App UI Language Scan
+        run: python3 scripts/i18n/check_app_language.py
+
+  i18n-world-language:
+    name: Frontend · 蓝鲸城语言设施
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 3D 城把语言设施接到数据链路上才算数：展示数据统一走 worldApi、formatValue 显式传
+      # locale、屏风页自注册、切换后就地重绘。设施建了却没接上时界面仍是中文且不报错，
+      # 六类判定中任一扫描对象为 0 同样判失败（防路径写错导致静默全绿）。
+      - name: World Language Facilities Scan
+        run: python3 scripts/i18n/check_world_language.py
+
+  i18n-result-messages:
+    name: Backend · 结果文案词条
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ResultMessages.text 的键要在 messages / messages_zh_CN / messages_en_US 三份
+      # 资源里都齐备；中文兜底改了而词条没跟、英文词条直接复制中文，都不会报错，
+      # 只是英文请求的响应里冒出一句中文。
+      - name: Result Message Keys Scan
+        run: python3 scripts/i18n/check_result_messages.py
+
+  i18n-overview-format:
+    name: Backend · 概览排版口径
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 英文排版（K/M/B 折算、d/h/min/s 时长、¥ 前缀）在服务端 Overviews.formatValue
+      # 与前端 overview.ts#formatValue 各有一套实现；单边改阈值不会报错，结果是同一份
+      # 数据在城里与数枢殿显示成两个数。本步核对两端英文分支的口径逐项一致。
+      - name: Overview Format Parity Scan
+        run: python3 scripts/i18n/check_overview_format.py
+
+  world-city-layout:
+    name: Frontend · 城池布局几何
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 12 坊是斜着摆在环路上的旋转矩形，截图只能看到一个角度：「相邻两坊墙体叠在一起」
+      # 「坊门净宽不够角色通过」在编译、类型检查、启动时都不报错，只有玩家走到那里才发现
+      # 卡住。本步用分离轴定理把重叠 / 压墙 / 门宽 / 节点键唯一性算成断言。
+      - name: City Layout Geometry Check
+        run: node scripts/check-city-layout.mjs
+
   ai-pytest:
     name: AI · Python 3.12 + pytest
     runs-on: ubuntu-latest

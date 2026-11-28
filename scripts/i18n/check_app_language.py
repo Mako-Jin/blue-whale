@@ -75,6 +75,13 @@ MIGRATED = (
 # 「HTTP 客户端注入 getLocale」对它们无从谈起，显式豁免并在此登记，新增应用不要默认加入。
 NO_BACKEND_APPS = frozenset({"whale-showcase"})
 
+# 未纳入本门禁的应用目录 → 由谁守。清单是白名单，所以「新加的应用忘了登记」会静默漏扫：
+# 页面里照旧写死中文、门禁全绿。登记在这里的必须有另一道门禁兜着，不能只是「先放着」。
+PENDING = {
+    # 3D 城：语言设施（屏风页词条、worldApi 注入语言头、切换后就地重绘）由专用门禁守
+    "whale-world": "check_world_language.py",
+}
+
 # 艺术资产文件：文案烤进 canvas 纹理 / 字体栈的展示资产（如牌匾艺术字「暮雲渡」「朝陽門」
 # 与字体名「楷体」），不随界面语言变，翻它反而破坏场景。按应用登记相对 src 的 posix
 # 路径，逐字豁免、宁缺毋滥——界面文案绝不允许借这条白名单逃逸。
@@ -192,6 +199,24 @@ def main() -> int:
     if not apps:
         print("[FAIL] MIGRATED 清单为空，门禁失效")
         return 1
+
+    if not sys.argv[1:]:
+        # 清单完整性：platform-apps 下每个应用要么已迁移，要么在 PENDING 里写明谁在守。
+        # 少了这一步，新起一个子应用（目录名不在 MIGRATED 里）就完全不在门禁范围内，
+        # 页面写死中文也永远是绿的——白名单机制的固有盲区，只能靠反向枚举堵住。
+        unlisted = sorted(
+            child.name
+            for child in APPS_DIR.iterdir()
+            if child.is_dir()
+            and (child / "src").is_dir()
+            and child.name not in MIGRATED
+            and child.name not in PENDING
+        )
+        if unlisted:
+            print("[FAIL] 以下应用既不在 MIGRATED 也不在 PENDING 清单："
+                  f"{', '.join(unlisted)}\n"
+                  "       接入语言设施后加进 MIGRATED；确实不归本门禁管的，在 PENDING 里写明守卫方式")
+            return 1
 
     errors = []
     rows = []
