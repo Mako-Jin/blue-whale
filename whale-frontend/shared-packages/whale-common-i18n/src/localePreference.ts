@@ -48,6 +48,57 @@ export interface LocaleContext {
 }
 
 /**
+ * 编码语言值为服务端存储格式。
+ *
+ * <p>{@code /auth/v1/user-config} 的写入端强制「配置值必须是合法 JSON」
+ * （`ConfigKeyValidator#requireValidValue`），裸 `en-US` 会被拒成 400；
+ * 而写入失败在这里被刻意吞掉，结果是「切了语言、界面变了、服务端没记」，
+ * 换设备后又回默认——联调时才暴露。所以必须写 JSON 字符串 `"en-US"`。</p>
+ *
+ * @param language 语言
+ * @returns JSON 字符串字面量
+ */
+export function encodeLocale(language: Language): string {
+  return JSON.stringify(language);
+}
+
+/**
+ * 解析服务端存储的语言值。
+ *
+ * <p>写入端只允许 JSON，但历史数据与后台手工配置可能是三种形态，全部宽容：
+ * JSON 字符串（`"en-US"`）、JSON 对象（`{"locale":"en-US"}`，与 auth 的
+ * `UserLocaleResolver` 同口径）以及裸标签（`en-US`，旧版本写入的）。</p>
+ *
+ * @param raw 原始配置值
+ * @returns 受支持语言；缺失或非法为 null
+ */
+export function decodeLocale(raw?: string | null): Language | null {
+  const text = (raw ?? '').trim();
+  if (!text) {
+    return null;
+  }
+  if (text.startsWith('{')) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      const value = (parsed as { locale?: unknown; lang?: unknown } | null) ?? {};
+      const candidate = value.locale ?? value.lang;
+      return typeof candidate === 'string' ? normalizeLanguage(candidate) : null;
+    } catch {
+      return null;
+    }
+  }
+  if (text.startsWith('"')) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      return typeof parsed === 'string' ? normalizeLanguage(parsed) : null;
+    } catch {
+      return null;
+    }
+  }
+  return normalizeLanguage(text);
+}
+
+/**
  * 把用户显式选择写入服务端。
  *
  * @param gateway 用户配置网关
@@ -59,7 +110,7 @@ export async function persistLocale(
   language: Language,
 ): Promise<void> {
   try {
-    await gateway.save(UI_LOCALE_CONFIG_KEY, language);
+    await gateway.save(UI_LOCALE_CONFIG_KEY, encodeLocale(language));
   } catch {
     // 本地已生效，失败留给下次切换或登录同步重试
   }
@@ -74,7 +125,7 @@ export async function persistLocale(
 export async function loadRemoteLocale(gateway: UserConfigGateway): Promise<Language | null> {
   const items = await gateway.list(UI_LOCALE_CONFIG_KEY);
   const matched = items.find((item) => item.configKey === UI_LOCALE_CONFIG_KEY);
-  return normalizeLanguage(matched?.configValue ?? null);
+  return decodeLocale(matched?.configValue);
 }
 
 /**

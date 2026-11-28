@@ -396,6 +396,16 @@ localStorage 只负责首屏快速渲染，写入失败不阻断切换。验收�
 各接一份，admin 改为同一实现（删掉自建的 `localePreference.ts` / `LocalePreferenceSync.tsx`）。
 **其余 23 个 2D 子应用不接**：它们渲染在基座 `Content` 区，头顶始终是基座 Header，
 用户在基座切一次语言即广播给全部子应用，偏好是同一份 `ui.locale` + 同一个
-`whale-admin-lang` 键，逐应用复制只会得到 23 份重复请求。验收：共享包 12 例、
+`whale-admin-lang` 键，逐应用复制只会得到 23 份重复请求。
+
+**真机联调（2026-11-28，用后即停）**：发现并修复一个静默失败——`/auth/v1/user-config` 的
+`ConfigKeyValidator#requireValidValue` 强制「配置值必须是合法 JSON」，而前端写的是裸 `en-US`，
+被 400 拒掉后又被 `persistLocale` 按设计吞掉，**界面切了语言、服务端没记、换设备回默认**
+（admin 自 2026-11-24 起的落库其实一直没生效）。共享包新增 `encodeLocale`（`JSON.stringify`）
+与 `decodeLocale`（JSON 字符串 / JSON 对象 / 旧裸标签三形态兼容，与 auth `UserLocaleResolverImpl`
+同口径），写入按 JSON、读取走解码。联调证据：登录后 `GET` 为空 → `PUT {"configValue":"\"en-US\""}`
+成功 → 再 `GET` 读回 `"\"en-US\""` → `DELETE` 复原；直连服务需带网关注入的 `X-Tenant-Id`/`X-User-Id`。
+环境侧另记录：本地 `bluewhale_auth` 库停在 V41，jar 补跑 V42 报 `Unknown column 'type'`（同一脚本
+在新库直接执行成功，判定为库/驱动历史状态，未深挖，用关 Flyway 的旧库完成验证，事后已复原）。验收：共享包 12 例、
 基座 3 例 + 布局 2 例、mail 3 例 + 布局 4 例、admin 6 例全绿；`tsc -b`/`eslint`/`vite build`
 rc=0；语言与八项脚本门禁全 PASS。

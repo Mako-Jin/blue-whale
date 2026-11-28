@@ -30,10 +30,10 @@ describe('localePreference', () => {
     window.localStorage.clear();
   });
 
-  it('persistLocale 把选择写入 ui.locale', async () => {
+  it('persistLocale 按 JSON 字符串写入 ui.locale（后端强制合法 JSON）', async () => {
     saveMock.mockResolvedValue(undefined);
     await persistLocale('en-US');
-    expect(saveMock).toHaveBeenCalledWith(UI_LOCALE_CONFIG_KEY, 'en-US');
+    expect(saveMock).toHaveBeenCalledWith(UI_LOCALE_CONFIG_KEY, '"en-US"');
   });
 
   it('persistLocale 吞掉写入失败，不阻断本地切换', async () => {
@@ -84,7 +84,7 @@ describe('LocalePreferenceSync', () => {
       </I18nProvider>,
     );
 
-    await waitFor(() => expect(saveMock).toHaveBeenCalledWith('ui.locale', 'en-US'));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledWith('ui.locale', '"en-US"'));
   });
 
   it('服务端无偏好且本地无显式选择时不写默认值', async () => {

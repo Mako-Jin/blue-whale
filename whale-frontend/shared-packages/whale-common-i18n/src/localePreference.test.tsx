@@ -52,10 +52,10 @@ beforeEach(() => {
 });
 
 describe('persistLocale', () => {
-  it('把选择写入 ui.locale', async () => {
+  it('把选择按 JSON 字符串写入 ui.locale（后端强制合法 JSON）', async () => {
     saveMock.mockResolvedValue(undefined);
     await persistLocale(gateway, 'en-US');
-    expect(saveMock).toHaveBeenCalledWith(UI_LOCALE_CONFIG_KEY, 'en-US');
+    expect(saveMock).toHaveBeenCalledWith(UI_LOCALE_CONFIG_KEY, '"en-US"');
   });
 
   it('写入失败只吞掉，不阻断本地切换', async () => {
@@ -66,12 +66,22 @@ describe('persistLocale', () => {
   it('工厂返回的薄封装与直调等价', async () => {
     saveMock.mockResolvedValue(undefined);
     await persist('zh-CN');
-    expect(saveMock).toHaveBeenCalledWith(UI_LOCALE_CONFIG_KEY, 'zh-CN');
+    expect(saveMock).toHaveBeenCalledWith(UI_LOCALE_CONFIG_KEY, '"zh-CN"');
   });
 });
 
 describe('loadRemoteLocale', () => {
-  it('归一化服务端值（en-GB → en-US）', async () => {
+  it('解析 JSON 字符串（现写入口径）', async () => {
+    listMock.mockResolvedValue([{ configKey: 'ui.locale', configValue: '"en-US"' }]);
+    expect(await loadRemoteLocale(gateway)).toBe('en-US');
+  });
+
+  it('解析 JSON 对象（与 auth UserLocaleResolver 同口径）', async () => {
+    listMock.mockResolvedValue([{ configKey: 'ui.locale', configValue: '{"locale":"en-US"}' }]);
+    expect(await loadRemoteLocale(gateway)).toBe('en-US');
+  });
+
+  it('兼容旧版裸标签并归一化（en-GB → en-US）', async () => {
     listMock.mockResolvedValue([{ configKey: 'ui.locale', configValue: 'en-GB' }]);
     expect(await loadRemoteLocale(gateway)).toBe('en-US');
   });
@@ -80,10 +90,13 @@ describe('loadRemoteLocale', () => {
     listMock.mockResolvedValueOnce([]);
     expect(await loadRemoteLocale(gateway)).toBeNull();
 
-    listMock.mockResolvedValueOnce([{ configKey: 'ui.locale', configValue: 'fr-FR' }]);
+    listMock.mockResolvedValueOnce([{ configKey: 'ui.locale', configValue: '"fr-FR"' }]);
     expect(await loadRemoteLocale(gateway)).toBeNull();
 
     listMock.mockResolvedValueOnce([{ configKey: 'ui.locale' }]);
+    expect(await loadRemoteLocale(gateway)).toBeNull();
+
+    listMock.mockResolvedValueOnce([{ configKey: 'ui.locale', configValue: '{"locale":1}' }]);
     expect(await loadRemoteLocale(gateway)).toBeNull();
   });
 
@@ -105,7 +118,7 @@ describe('hasExplicitLocalLocale', () => {
 describe('LocalePreferenceSync', () => {
   it('服务端有偏好时以服务端为准', async () => {
     window.localStorage.setItem('whale-admin-lang', 'zh-CN');
-    listMock.mockResolvedValue([{ configKey: 'ui.locale', configValue: 'en-US' }]);
+    listMock.mockResolvedValue([{ configKey: 'ui.locale', configValue: '"en-US"' }]);
 
     renderSync();
 
@@ -120,7 +133,7 @@ describe('LocalePreferenceSync', () => {
 
     renderSync();
 
-    await waitFor(() => expect(saveMock).toHaveBeenCalledWith('ui.locale', 'en-US'));
+    await waitFor(() => expect(saveMock).toHaveBeenCalledWith('ui.locale', '"en-US"'));
   });
 
   it('服务端无偏好且本地无显式选择时不写默认值', async () => {

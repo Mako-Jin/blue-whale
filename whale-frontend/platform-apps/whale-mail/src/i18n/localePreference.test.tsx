@@ -23,10 +23,10 @@ beforeEach(() => {
 });
 
 describe('邮箱语言偏好', () => {
-  it('persistLocale 写入 ui.locale', async () => {
+  it('persistLocale 按 JSON 字符串写入 ui.locale（后端强制合法 JSON）', async () => {
     saveMock.mockResolvedValue(undefined);
     await persistLocale('en-US');
-    expect(saveMock).toHaveBeenCalledWith('ui.locale', 'en-US');
+    expect(saveMock).toHaveBeenCalledWith('ui.locale', '"en-US"');
   });
 
   it('LocalePreferenceSync 按 ui.locale 前缀读取服务端偏好', async () => {
