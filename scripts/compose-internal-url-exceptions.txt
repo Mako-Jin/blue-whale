@@ -1,0 +1,21 @@
+# 容器编排内部地址覆盖门禁 · 豁免清单
+#
+# 只放**不是容器间调用**的地址。每一项都必须说明理由；本清单只减不增——
+# 新增豁免需在评审里论证「为什么它不需要容器名」，否则就属于漏配。
+#
+# 判定脚本：scripts/check-compose-internal-urls.py
+
+# OAuth2 的 iss 声明（JWT 里对外可见的签发方）。必须是与浏览器/第三方看到的一致的外部地址，
+# 指向容器名会让校验方（含第三方）找不到签发方。部署时由 .env 按真实域名覆盖。
+OAUTH2_ISSUER
+
+# 三方登录回调地址：由浏览器与第三方平台访问，必须是对外的公网/域名地址。
+WHALE_AUTH_SOCIAL_CALLBACK_BASE_URL
+WHALE_AUTH_SOCIAL_FRONTEND_BASE_URL
+
+# 网关 CORS 白名单：匹配的是浏览器 Origin，不是服务地址。
+WHALE_GATEWAY_CORS_ALLOWED_ORIGINS
+
+# OTLP 追踪导出端点：本仓库未部署 collector（infrastructure 编排里没有 otel/jaeger/tempo），
+# 配任何容器名都导出不成功。接可观测栈时在 .env 覆盖成真实 collector 地址。
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT

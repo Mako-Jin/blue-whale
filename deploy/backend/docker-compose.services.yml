@@ -276,6 +276,9 @@ services:
       WHALE_MESSAGE_RECIPIENT_AUTH_BASE_URL: "http://bw-auth:8081"
       # 接收者语言解析（I18N-02）：失败回落默认语言，不阻断投递，但会让英文用户收到中文通知
       WHALE_MESSAGE_LOCALE_AUTH_BASE_URL: "http://bw-auth:8081"
+      # 历史消息归档（archive.enabled 默认 false）：开启后需经 whale-file 上传 NDJSON，
+      # 默认 127.0.0.1:8085 在容器内指向自身 → 归档任务恒失败
+      WHALE_MESSAGE_ARCHIVE_FILE_SERVICE_URL: "http://bw-file:8085"
     ports:
       - "127.0.0.1:8094:8094"
     healthcheck:
@@ -331,8 +334,11 @@ services:
       WHALE_CRM_ERP_ENABLED: "true"
       WHALE_ERP_URL: "http://bw-erp:9001"
       WHALE_WORKFLOW_URL: "http://bw-workflow:8083"
-      # 营销触达投递：whale-message 内网地址（application.yml 未声明该段，靠 relaxed binding 注入，
-      # 落到 CrmMarketingProperties#messageUrl；默认值 127.0.0.1:8085 已被 bw-file 占用）
+      # whale-file：分析导出产物上传 + 附件代理下载。该段无 enabled 开关，
+      # 默认 127.0.0.1:8085 在容器内指向自身，导出/下载会直接 500（不是降级）
+      WHALE_FILE_URL: "http://bw-file:8085"
+      # 营销触达投递：whale-message 内网地址（yml 段 whale.crm.marketing.message-url，
+      # 占位名即为本变量名，不做 relaxed binding 双轨）
       WHALE_CRM_MARKETING_MESSAGE_URL: "http://bw-message:8094"
       # 送达回执回调：消息服务按 providerMessageId 匹配投递记录后回调本端点（容器内走容器名）
       WHALE_CRM_MARKETING_CALLBACK_URL: "http://bw-crm:9007/crm/internal/marketing/delivery-callback"
@@ -344,6 +350,10 @@ services:
       WHALE_AUDIT_FORWARD_URL: "http://bw-audit:9101"
       WHALE_CRM_RETURN_DEFINITION_ID: "2119328771817082881"
       WHALE_CRM_INVOICE_DEFINITION_ID: "2119328772467200001"
+      # 以下两项对应 yml 里默认关闭的能力（知识库正文 docs / 合同台账投影 contract），
+      # 默认值 127.0.0.1 在容器内指向自身：运维一旦打开开关就会静默降级，故预置正确地址
+      WHALE_DOC_URL: "http://bw-doc:8095"
+      WHALE_CONTRACT_URL: "http://bw-contract:9006"
       # 定时任务迁入 whale-job：关闭进程内 cron、开放内网触发端点、向调度中心注册执行器
       WHALE_SCHEDULE_LOCAL_ENABLED: "false"
       WHALE_SCHEDULE_TRIGGER_ENABLED: "true"
@@ -736,6 +746,13 @@ services:
       MYSQL_PORT: ${MYSQL_PORT}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      # 三处跨服务地址默认都是 127.0.0.1（容器内指向自身），且前两项默认开启：
+      #   approval  —— 提交合同审批必失败（enabled 默认 true，无 definition-id 时也要求可达）
+      #   file      —— 正文下载 / 签章件上传走内网通道，无 enabled 开关，直接 500
+      #   archive   —— 终态合同推归档快照必失败（enabled 默认 true）
+      CONTRACT_APPROVAL_WORKFLOW_URL: "http://bw-workflow:8083"
+      CONTRACT_FILE_URL: "http://bw-file:8085"
+      CONTRACT_ARCHIVE_URL: "http://bw-archive:8093"
     ports:
       - "127.0.0.1:9006:9006"
     healthcheck:
@@ -1020,6 +1037,14 @@ services:
       WHALE_AGENT_FILE_URL: "http://bw-file:8085"
       WHALE_AGENT_AUTH_URL: "http://bw-auth:8081"
       WHALE_AGENT_DOC_URL: "http://bw-doc:8095"
+      # 三平台联动只读工具（whale.agent.platform.*）：无 enabled 开关，工具被调即打这个地址，
+      # 默认 127.0.0.1 在容器内指向自身 → 「查设备实时态/查孪生模型」永远报上游不可达
+      WHALE_AGENT_IOT_BASE_URL: "http://bw-iot:8088"
+      WHALE_AGENT_TWIN_BASE_URL: "http://bw-twin:8089"
+      # 平台写操作（whale.agent.ops.*）默认关闭，开关打开前先把目标地址摆正
+      WHALE_AGENT_OPS_TARGET_FORM: "http://bw-form:8084"
+      # 问答引擎默认 legacy（Java 内置）；切 langchain 才走 whale-ai，同样预置容器名
+      WHALE_AI_BASE_URL: ${WHALE_AI_BASE_URL:-http://bw-ai:8092}
       # 代码/文档知识源：容器内无源码则索引恒为空（EMPTY），检索永远零证据。
       # 只读挂载仓库根，扫描器自行排除 target/node_modules/.git/.env*。
       WHALE_AGENT_REPO_ROOT: "/repo"

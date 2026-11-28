@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""容器编排内部地址覆盖门禁。
+
+背景：后端各服务 ``application.yml`` 里的跨服务地址默认值写成 ``http://127.0.0.1:<port>``
+（本地直接 ``mvn spring-boot:run`` 时可用）。一旦装进容器，``127.0.0.1`` 指的是**容器自身**，
+调不通；而调用侧普遍做了降级处理——偏好解析 fail-open、归档推送记 WARN、概览回落空数据——
+于是缺陷在外观上完全静默：服务健康、日志只有一行 WARN、前端只是「数据没了」。
+
+2026-11-28 网关 ``lb://`` 事故即同族问题（拉取失败按「保留上一份快照」降级，冒烟 11 项
+白名单被误拦却毫无报错）。因此把「模块声明的内部地址」与「compose 里该服务的 environment」
+做机械对齐：**只要 yml 给了本机默认值，就必须在对应服务块里显式覆盖成容器名**。
+
+映射方式：yml 的 ``port: ${SERVER_PORT:NNNN}`` → compose 服务块的 ``SERVER_PORT``。
+不用目录名猜，避免 ``whale-ops-audit`` 与 ``audit`` 这类命名漂移。
+
+豁免（``scripts/compose-internal-url-exceptions.txt``）：只放**不是容器间调用**的项——
+对外可见 URL（OAuth issuer / 前端回调 / CORS 白名单）与本地未部署的可观测端点。
+白名单只减不增：新增豁免必须在评审里说明为什么它不是内部调用。
+
+用法：
+    python scripts/check-compose-internal-urls.py            # 全量
+    python scripts/check-compose-internal-urls.py --verbose  # 逐条打印 OK
+
+退出码：0 通过；1 存在 FAIL（含「扫描对象为 0」，防止扫描逻辑失效后门禁恒绿）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+# ---------------------------------------------------------------- 常量
+
+#: 容器编排文件（相对仓库根）
+COMPOSE_FILE = "deploy/backend/docker-compose.services.yml"
+
+#: 后端源码根
+BACKEND_DIR = "whale-backend"
+
+#: 豁免清单
+EXCEPTIONS_FILE = "scripts/compose-internal-url-exceptions.txt"
+
+#: 需要排掉的目录名（构建产物与测试资源不参与判定）
+SKIP_DIRS = {"target", "node_modules", ".git", "test"}
+
+#: 「内部地址」的判定：占位符默认值指向本机
+LOCAL_DEFAULT_RE = re.compile(r"^https?://(127\.0\.0\.1|localhost)(:\d+)?(/|$)")
+
+#: 占位符 ``${VAR:default}``
+PLACEHOLDER_RE = re.compile(r"\$\{([A-Z0-9_]+):\s*([^}]*)\}")
+
+#: 服务器端口声明
+SERVER_PORT_RE = re.compile(r"port:\s*\$\{SERVER_PORT:(\d+)\}")
+
+#: 服务块（两个空格缩进）
+SERVICE_RE = re.compile(r"^  ([a-z][a-z0-9-]*):\s*$")
+
+#: 顶层区块（零缩进）
+SECTION_RE = re.compile(r"^([a-z][a-z-]*):\s*$")
+
+#: 环境变量行（六个空格缩进）
+ENV_RE = re.compile(r"^      ([A-Z][A-Z0-9_]+):\s*(.*)$")
+
+#: 顶层区块（不是服务）
+NON_SERVICE = {"volumes", "networks", "services"}
+
+#: 覆盖值本身的检查：这些后缀的变量指向另一跳服务，值不该是本机
+ENDPOINT_KEY_RE = re.compile(r"(URL|URI|ENDPOINT|ORIGINS|HOST)$")
+
+#: 硬编码的 JDBC 本机地址（auth / audit / job 三处历史写法），必须靠标准变量整条覆盖
+JDBC_LOCAL_RE = re.compile(r"jdbc:(?:mysql|mariadb|postgresql)://(?:127\.0\.0\.1|localhost)")
+
+
+class Finding:
+    """一条 FAIL 记录。"""
+
+    def __init__(self, message: str) -> None:
+        self.message = message
+
+
+def load_exceptions(repo_root: Path) -> set[str]:
+    """读豁免清单。
+
+    :param repo_root: 仓库根
+    :return: 豁免的变量名集合（``#`` 起为注释，可写在行尾）
+    """
+    path = repo_root / EXCEPTIONS_FILE
+    if not path.is_file():
+        return set()
+    names: set[str] = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            names.add(line)
+    return names
+
+
+def parse_compose(repo_root: Path) -> dict[str, dict]:
+    """解析 compose 的服务块。
+
+    :param repo_root: 仓库根
+    :return: ``{服务名: {"env": {键: 值}, "port": 端口或 None}}``
+    """
+    text = (repo_root / COMPOSE_FILE).read_text(encoding="utf-8")
+    services: dict[str, dict] = {}
+    current: str | None = None
+    in_env = False
+    in_services = False
+    for line in text.splitlines():
+        section = SECTION_RE.match(line)
+        if section:
+            # 顶层区块切换：只有 services: 段内的二级键才是服务
+            in_services = section.group(1) == "services"
+            current = None
+            in_env = False
+            continue
+        if not in_services:
+            continue
+        match = SERVICE_RE.match(line)
+        if match:
+            name = match.group(1)
+            if name in NON_SERVICE:
+                current = None
+                in_env = False
+                continue
+            current = name
+            services.setdefault(name, {"env": {}, "port": None})
+            in_env = False
+            continue
+        if current is None:
+            continue
+        if re.match(r"^    environment:\s*$", line):
+            in_env = True
+            continue
+        if re.match(r"^    [a-z_]+:", line):
+            in_env = False
+        if not in_env:
+            continue
+        env_match = ENV_RE.match(line)
+        if not env_match:
+            continue
+        key, value = env_match.group(1), env_match.group(2).strip()
+        services[current]["env"][key] = value
+        if key == "SERVER_PORT":
+            services[current]["port"] = value.strip('"').strip("'")
+    return services
+
+
+def scan_modules(repo_root: Path) -> list[dict]:
+    """扫描后端模块的 application.yml。
+
+    :param repo_root: 仓库根
+    :return: ``[{"path","port","vars":[{"name","default","line"}],"jdbc":[行号]}]``
+    """
+    modules: list[dict] = []
+    backend = repo_root / BACKEND_DIR
+    for yml in backend.rglob("application.yml"):
+        parts = set(yml.parts)
+        if parts & SKIP_DIRS:
+            continue
+        text = yml.read_text(encoding="utf-8", errors="replace")
+        port_match = SERVER_PORT_RE.search(text)
+        port = port_match.group(1) if port_match else None
+        variables = []
+        for match in PLACEHOLDER_RE.finditer(text):
+            name, default = match.group(1), match.group(2).strip()
+            if not LOCAL_DEFAULT_RE.match(default):
+                continue
+            variables.append({
+                "name": name,
+                "default": default,
+                "line": text[: match.start()].count("\n") + 1,
+            })
+        jdbc_lines = []
+        for index, line in enumerate(text.splitlines(), start=1):
+            if line.lstrip().startswith("#"):
+                continue
+            if JDBC_LOCAL_RE.search(line):
+                jdbc_lines.append(index)
+        if not variables and not jdbc_lines:
+            continue
+        modules.append({
+            "path": str(yml.relative_to(repo_root)).replace("\\", "/"),
+            "port": port,
+            "vars": variables,
+            "jdbc": jdbc_lines,
+        })
+    return modules
+
+
+def check(repo_root: Path, verbose: bool) -> list[Finding]:
+    """执行对齐核对。
+
+    :param repo_root: 仓库根
+    :param verbose: 是否逐条打印 OK
+    :return: FAIL 列表
+    """
+    findings: list[Finding] = []
+    exceptions = load_exceptions(repo_root)
+    services = parse_compose(repo_root)
+    modules = scan_modules(repo_root)
+
+    by_port: dict[str, list[str]] = {}
+    for name, info in services.items():
+        if info["port"]:
+            by_port.setdefault(info["port"], []).append(name)
+
+    # 1) 覆盖值自身不能是本机地址：否则「配了等于没配」，且更难看穿
+    for name, info in services.items():
+        for key, value in info["env"].items():
+            if not ENDPOINT_KEY_RE.search(key) or key in exceptions:
+                continue
+            stripped = value
+            inner = re.search(r":-([^}]*)\}", stripped)
+            if inner:
+                stripped = inner.group(1)
+            if re.search(r"(?:^|//)(127\.0\.0\.1|localhost)", stripped):
+                findings.append(Finding(
+                    f"[{name}] 覆盖值本身指向本机：{key} = {value}"
+                    f"（容器内 127.0.0.1 指自身，等于没覆盖）"))
+
+    checked = 0
+    skipped = 0
+    for module in modules:
+        ports = by_port.get(module["port"] or "", [])
+        for var in module["vars"]:
+            if var["name"] in exceptions:
+                skipped += 1
+                continue
+            if not ports:
+                findings.append(Finding(
+                    f"{module['path']}:{var['line']} 无法定位所属服务——"
+                    f"yml 的 SERVER_PORT 为 {module['port'] or '未声明'}，"
+                    f"compose 里没有匹配的服务块（{var['name']}）"))
+                continue
+            checked += 1
+            missing = [svc for svc in ports if var["name"] not in services[svc]["env"]]
+            if missing:
+                findings.append(Finding(
+                    f"[{','.join(missing)}] 未覆盖 {var['name']}"
+                    f"（默认 {var['default']}）← {module['path']}:{var['line']}"))
+            elif verbose:
+                print(f"OK   [{','.join(ports)}] {var['name']}")
+
+        # 2) 硬编码 JDBC 本机地址：只能靠标准变量整条覆盖，占位符机制救不了
+        for line_no in module["jdbc"]:
+            if not ports:
+                findings.append(Finding(
+                    f"{module['path']}:{line_no} 硬编码 JDBC 本机地址，且无法定位所属服务"
+                    f"（SERVER_PORT 为 {module['port'] or '未声明'}）"))
+                continue
+            checked += 1
+            missing = [svc for svc in ports
+                       if "SPRING_DATASOURCE_URL" not in services[svc]["env"]]
+            if missing:
+                findings.append(Finding(
+                    f"[{','.join(missing)}] 未覆盖 SPRING_DATASOURCE_URL"
+                    f"（yml 硬编码 jdbc://127.0.0.1）← {module['path']}:{line_no}"))
+            elif verbose:
+                print(f"OK   [{','.join(ports)}] SPRING_DATASOURCE_URL")
+
+    if checked == 0:
+        findings.append(Finding(
+            f"未扫描到任何待校验的内部地址（yml={len(modules)}），"
+            f"扫描逻辑可能失效——门禁不允许在零对象上通过"))
+    print(f"服务块 {len(services)} 个，模块 {len(modules)} 个，"
+          f"校验项 {checked} 处，豁免 {skipped} 处")
+    return findings
+
+
+def main() -> int:
+    """入口。
+
+    :return: 进程退出码
+    """
+    parser = argparse.ArgumentParser(description="容器编排内部地址覆盖门禁")
+    parser.add_argument("--verbose", action="store_true", help="逐条打印通过项")
+    args = parser.parse_args()
+
+    repo_root = Path(__file__).resolve().parent.parent
+    findings = check(repo_root, args.verbose)
+    if findings:
+        for finding in findings:
+            print(f"FAIL {finding.message}")
+        print(f"\n共 {len(findings)} 处 FAIL：容器内 127.0.0.1 指向服务自身，"
+              f"调用会静默降级或直接失败，请在所属 compose 服务块的 environment 里覆盖成容器名")
+        return 1
+    print("PASS 所有内部地址均已在所属服务块中覆盖")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

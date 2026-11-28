@@ -165,6 +165,23 @@ jobs:
       - name: Internal Boundary & CI Workdir Scan
         run: python3 scripts/check-internal-boundary.py
 
+  compose-internal-urls:
+    name: Deploy · 编排内部地址覆盖
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 后端 yml 里的跨服务地址默认写成 127.0.0.1（本地 mvn spring-boot:run 可用），
+      # 一旦装进容器就指向**服务自身**；而调用侧普遍 fail-open / 记 WARN / 回落空数据，
+      # 缺陷在外观上完全静默（服务健康、日志一行 WARN、前端只是「数据没了」）。
+      # 2026-11-28 网关 lb:// 事故即同族问题：拉取失败按「保留上一份快照」降级，
+      # 除冒烟外没有任何报错。此步把「模块声明的内部地址」与「compose 服务块的
+      # environment」机械对齐，豁免项须在 compose-internal-url-exceptions.txt 里论证。
+      - name: Compose Internal URL Coverage
+        run: python3 scripts/check-compose-internal-urls.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest

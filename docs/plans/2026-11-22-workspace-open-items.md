@@ -201,3 +201,29 @@
     同批修复部署缺配：`WHALE_MESSAGE_RECIPIENT_AUTH_BASE_URL` / `WHALE_MESSAGE_LOCALE_AUTH_BASE_URL` /
     `WHALE_FORUM_AUTH_BASE_URL` / `WORKFLOW_AUTH_BASE_URL`+`WORKFLOW_MESSAGE_BASE_URL` 在容器内会落到
     `127.0.0.1`（接收人组展开是直接拒绝发送，语言解析是静默回落中文）。
+
+11. ~~其余未覆盖的内部地址逐个确认是否启用、容器名是什么~~ → 2026-11-28 一次性销账并**门禁化**。
+    新脚本 `scripts/check-compose-internal-urls.py`（CI `Deploy · 编排内部地址覆盖`）用
+    「yml `port: ${SERVER_PORT:N}` ↔ compose 服务块 `SERVER_PORT`」配对，不靠目录名猜；
+    三类判定 = 占位符本机默认值未在所属服务块覆盖 / 覆盖值本身又是 `127.0.0.1` /
+    `jdbc:mysql://127.0.0.1` 硬编码却没声明 `SPRING_DATASOURCE_URL`。豁免仅 5 项
+    （OAuth issuer、三方登录回调 ×2、CORS Origin、OTLP 端点——本仓库未部署 collector），
+    `scripts/compose-internal-url-exceptions.txt` 只减不增。
+    本轮补 10 处，按「默认是否开启」排序：
+    - **真实缺陷（默认开启，容器内直接打不通）**：contract `CONTRACT_APPROVAL_WORKFLOW_URL`（提交审批必失败）、
+      `CONTRACT_FILE_URL`（正文下载/签章件上传，**无 enabled 开关**，直接 500）、`CONTRACT_ARCHIVE_URL`（终态归档推送）；
+      crm `WHALE_FILE_URL`（分析导出上传/附件代理下载，无开关）；agent `WHALE_AGENT_IOT_BASE_URL` /
+      `WHALE_AGENT_TWIN_BASE_URL`（三平台联动只读工具，无开关 → 永远「上游不可达」连自身）。
+    - **关闭态预置（运维打开开关即踩坑）**：crm `WHALE_DOC_URL`（docs 默认 false）、`WHALE_CONTRACT_URL`（contract 投影默认 false）、
+      agent `WHALE_AGENT_OPS_TARGET_FORM`（ops 默认 false）、message `WHALE_MESSAGE_ARCHIVE_FILE_SERVICE_URL`（archive 默认 false）、
+      agent `WHALE_AI_BASE_URL`（qa.engine 默认 legacy）。
+    - 顺带消除一处双轨：crm 营销 `message-url` 的 yml 占位符原名 `WHALE_MESSAGE_URL`，实际靠
+      `WHALE_CRM_MARKETING_MESSAGE_URL` 的 relaxed binding 覆盖生效——两套名字并存，改 yml 的人会以为改的是生效路径，
+      已把占位名对齐 compose 用的名字。
+    - 负向验证四条（拆一处覆盖 / 把覆盖值写回 `127.0.0.1` / 删 auth 的 `SPRING_DATASOURCE_URL` /
+      把扫描根指向不存在目录）均 rc=1；`docker compose config` 解析后 34 个服务块、
+      50 个校验项全绿。注意 `docker compose config` **默认不输出 profile 服务**（`aiot`/`collab`/`ops`/`biz` 要带
+      `--profile` 才看得到 agent/twin/forum 等）。
+    - 遗留：`docker-compose.verify.yml`（联调临时第二副本，端口 910x）不在门禁范围，起之前手工核对；
+      各服务 Redis 是否有「无 yml 配置 → 回落 `localhost:6379`」的情形尚未机械核查（Redisson 自动配置不回退到本机
+      仅当 yml 声明了 `spring.data.redis`，audit/file 两处已在 compose 覆盖）。
