@@ -38,6 +38,12 @@ PLACEHOLDER_RE = re.compile(r"^\$\{[^:}]+:([^}]*)\}$")
 
 JAVA_DEFAULT_RE = re.compile(r'private\s+String\s+\w*[Ss]erviceName\s*=\s*"([^"]+)"')
 YML_SERVICE_KEY_RE = re.compile(r"^\s+[\w-]*service(?:-name)?:\s*(\S+)\s*$")
+# 常量与直调字面量：`private static final String SERVICE_NAME = "whale-file"`、
+# `discoveryClient.getInstances("whale-file")`。2026-11-29 实机探针发现这两类完全没被覆盖，
+# 于是 doc/oa/pdm/lms/party/music 里 14 处旧名（whale-file / whale-message / whale-workflow）
+# 一路绿着——投影到线上就是「附件服务不可用」「通知发不出去」这类只剩 WARN 的静默失败。
+JAVA_SERVICE_CONST_RE = re.compile(r'static\s+final\s+String\s+\w*(?:SERVICE|ServiceName)\w*\s*=\s*"([^"]+)"')
+JAVA_GET_INSTANCES_RE = re.compile(r'getInstances\(\s*"([^"]+)"\s*\)')
 
 
 def strip_env_placeholder(value):
@@ -84,17 +90,26 @@ def collect_registered_names(backend_root, errors):
 
 
 def collect_candidates(backend_root):
-    """收集所有「服务名」取值：Java 默认值 + yml 配置项。"""
+    """收集所有「服务名」取值：Java 默认值/常量/直调字面量 + yml 配置项。"""
     candidates = []
     for dirpath, dirnames, filenames in os.walk(backend_root):
         dirnames[:] = [d for d in dirnames if d not in {"target", "node_modules", ".git"}]
         for filename in filenames:
             path = os.path.join(dirpath, filename)
             if filename.endswith(".java"):
+                # 测试源码里的服务名多为「任意标签」（BPMN 模块名、路由非法用例），不作为被检对象；
+                # 但 Java 默认值这条既有口径保持全量扫描，避免收紧后丢掉历史覆盖。
+                is_test = "/src/test/" in path.replace(os.sep, "/")
                 with open(path, encoding="utf-8", errors="replace") as handle:
                     for lineno, line in enumerate(handle, 1):
                         for match in JAVA_DEFAULT_RE.finditer(line):
                             candidates.append((path, lineno, match.group(1), "java-default"))
+                        if is_test:
+                            continue
+                        for match in JAVA_SERVICE_CONST_RE.finditer(line):
+                            candidates.append((path, lineno, match.group(1), "java-const"))
+                        for match in JAVA_GET_INSTANCES_RE.finditer(line):
+                            candidates.append((path, lineno, match.group(1), "java-call"))
             elif filename.startswith("application") and filename.endswith((".yml", ".yaml")):
                 with open(path, encoding="utf-8", errors="replace") as handle:
                     for lineno, line in enumerate(handle, 1):
@@ -141,6 +156,11 @@ def main():
 
     if not candidates:
         errors.append("零对象守卫：没有扫到任何「服务名」配置（Java 默认值 / yml service-name），说明扫描逻辑失效")
+    elif not any(item[3] in {"java-const", "java-call"} for item in candidates):
+        # 仓库里确实存在 static final SERVICE_NAME 与 getInstances("...") 两类写法；
+        # 一个都扫不到只可能是正则失效，不能让门禁因此变绿
+        errors.append("零对象守卫：static final 服务名常量与 getInstances(\"...\") 字面量一处都没扫到，"
+                      "说明这两类扫描的正则已失效")
 
     violations = []
     for path, lineno, value, source in candidates:
