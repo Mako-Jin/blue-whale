@@ -274,6 +274,47 @@ SELECT 900000000000000320, 1, 'UNION_PROPOSAL_FEEDBACK', 'Proposal feedback', 'e
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000320 OR (tenant_id = 1 AND template_code = 'UNION_PROPOSAL_FEEDBACK' AND locale = 'en-US'));
 
 -- ---------------------------------------------------------------------
+-- OA 通知模板（6 个场景 × 中英各一份，与 V13 迁移同口径）
+-- 注：OA 只传模板变量、不自带 title/content，所以正文必须保留 ${} 占位符。
+-- ---------------------------------------------------------------------
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000241, 1, 'OA_APPROVAL_TODO', '审批待办', 'zh-CN', '${applicant}提交的${title}待您审批', '申请人：${applicant}\n审批事项：${title}\n当前节点：${nodeName}\n处理入口：${businessUrl}', 1, 'M0-6 种子（V13 接管）：OA 审批待办通知'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000241 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_TODO' AND locale = 'zh-CN'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000242, 1, 'OA_APPROVAL_TODO', 'Approval pending', 'en-US', '${title} submitted by ${applicant} awaits your approval', 'Applicant: ${applicant}\nItem: ${title}\nCurrent node: ${nodeName}\nOpen: ${businessUrl}', 1, 'OA approval todo notice (en)'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000242 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_TODO' AND locale = 'en-US'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000243, 1, 'OA_APPROVAL_RESULT', '审批结果', 'zh-CN', '您的${title}已${result}', '审批事项：${title}\n审批结果：${result}\n审批意见：${comment}\n查看详情：${businessUrl}', 1, 'M0-6 种子（V13 接管）：OA 审批结果通知'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000243 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_RESULT' AND locale = 'zh-CN'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000244, 1, 'OA_APPROVAL_RESULT', 'Approval result', 'en-US', 'Your ${title} has been ${result}', 'Item: ${title}\nResult: ${result}\nComment: ${comment}\nDetails: ${businessUrl}', 1, 'OA approval result notice (en)'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000244 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_RESULT' AND locale = 'en-US'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000245, 1, 'OA_APPROVAL_CC', '审批抄送', 'zh-CN', '${applicant}的${title}已抄送给您', '申请人：${applicant}\n审批事项：${title}\n查看详情：${businessUrl}', 1, 'M0-6 种子（V13 接管）：OA 审批抄送通知'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000245 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_CC' AND locale = 'zh-CN'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000246, 1, 'OA_APPROVAL_CC', 'Approval CC', 'en-US', 'You have been CC''d on ${title} from ${applicant}', 'Applicant: ${applicant}\nItem: ${title}\nDetails: ${businessUrl}', 1, 'OA approval CC notice (en)'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000246 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_CC' AND locale = 'en-US'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000247, 1, 'OA_APPROVAL_URGE', '审批催办', 'zh-CN', '您有一条待审批被催办：${title}', '审批事项：${title}\n催办人：${urger}\n催办说明：${comment}\n处理入口：${businessUrl}', 1, 'M0-6 种子（V13 接管）：OA 审批催办通知'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000247 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_URGE' AND locale = 'zh-CN'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000248, 1, 'OA_APPROVAL_URGE', 'Approval reminder', 'en-US', 'You have a pending approval that was urged: ${title}', 'Item: ${title}\nUrged by: ${urger}\nMessage: ${comment}\nOpen: ${businessUrl}', 1, 'OA approval urge notice (en)'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000248 OR (tenant_id = 1 AND template_code = 'OA_APPROVAL_URGE' AND locale = 'en-US'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000249, 1, 'OA_LEAVE_BALANCE', '假期额度提醒', 'zh-CN', '假期额度提醒：${leaveType}', '假期类型：${leaveType}\n当前额度：${balance}\n变动说明：${action}', 1, 'M0-6 种子（V13 接管）：OA 假期额度提醒'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000249 OR (tenant_id = 1 AND template_code = 'OA_LEAVE_BALANCE' AND locale = 'zh-CN'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000250, 1, 'OA_LEAVE_BALANCE', 'Leave balance', 'en-US', 'Leave balance update: ${leaveType}', 'Leave type: ${leaveType}\nCurrent balance: ${balance}\nChange: ${action}', 1, 'OA leave balance notice (en)'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000250 OR (tenant_id = 1 AND template_code = 'OA_LEAVE_BALANCE' AND locale = 'en-US'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000251, 1, 'OA_TRIP_REPORT_REMINDER', '出差报告未交提醒', 'zh-CN', '${destination}出差报告提交提醒', '申请人：${applicant}\n出差目的地：${destination}\n出差结束日期：${endDate}\n报告状态：待提交\n提交入口：${businessUrl}', 1, 'M1B-2b 种子（V13 接管）：OA 出差报告未交提醒'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000251 OR (tenant_id = 1 AND template_code = 'OA_TRIP_REPORT_REMINDER' AND locale = 'zh-CN'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000252, 1, 'OA_TRIP_REPORT_REMINDER', 'Trip report reminder', 'en-US', 'Trip report reminder for ${destination}', 'Applicant: ${applicant}\nDestination: ${destination}\nTrip end date: ${endDate}\nReport status: not submitted\nSubmit at: ${businessUrl}', 1, 'OA trip report reminder (en)'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000252 OR (tenant_id = 1 AND template_code = 'OA_TRIP_REPORT_REMINDER' AND locale = 'en-US'));
+
+-- ---------------------------------------------------------------------
 -- 5. 操作审计日志表（whale-spring-boot-starter @AuditLog 切面采集，
 --    结构与 bluewhale_auth.audit_log 一致；模板增删改与投递重试均写入）
 -- ---------------------------------------------------------------------
