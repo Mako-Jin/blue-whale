@@ -306,6 +306,22 @@ jobs:
       - name: Seed Coverage Scan
         run: python3 scripts/check-seed-coverage.py
 
+  json-id-parsing:
+    name: Backend · 内网 JSON 长 ID 解析
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 平台口径「Long 一律字符串」：服务间用 Map<String,Object> 手工解析时，id 拿到的是字符串。
+      # 只写 `instanceof Number` 会把字符串形态整条丢掉，且不抛异常——
+      # 2026-11-29 OA 待办通知即此：用户目录返回 id:"900000101" 被丢弃，
+      # 日志只有一句「审批人账号未匹配到用户」，通知永远不发。
+      # 门禁要求 id 解析同时支持 Number 与 String；扫描对象为 0 时 FAIL。
+      - name: JSON Long ID Parsing Scan
+        run: python3 scripts/check-json-id-parsing.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest
