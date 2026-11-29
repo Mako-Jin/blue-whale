@@ -24,12 +24,12 @@ $docService = 'http://127.0.0.1:8095'
 $failures = 0
 
 function Sync-Docs() {
-    return Invoke-Api Post "$base/agent/knowledge/doc/v1/sync"
+    return Invoke-Api Post "$base/agent/v1/knowledge/doc/sync"
 }
 
 # 1) 登录与租户
 $cred = Get-SmokeAdminCredential
-$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+$login = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body $cred.JsonBody
 Assert '1.login' ($login.code -eq 0 -and $null -ne $login.data.accessToken) "(code=$($login.code))"
 $script:h = @{ Authorization = "Bearer $($login.data.accessToken)" }
@@ -77,8 +77,8 @@ $publish = Invoke-Api Post "$base/doc/v1/page/$pageId/publish"
 Assert '6.publish' ($publish.code -eq 0 -and $publish.data.status -eq 'PUBLISHED') "(status=$($publish.data.status))"
 
 # 3) 变更流：公开已发布页面可采集
-$changes = Invoke-RestMethod -Method Get -Uri `
-    "$docService/doc/v1/internal/page/changes?current=1&size=200" -Headers $internalHeaders
+$changes = Invoke-Json -Method Get -Uri `
+    "$docService/doc/internal/page/changes?current=1&size=200" -Headers $internalHeaders
 $change = @($changes.data.records | Where-Object { [long]$_.pageId -eq [long]$pageId })[0]
 Assert '7.changeCollectable' ($changes.code -eq 0 -and $null -ne $change -and $change.status -eq 'PUBLISHED' `
         -and $change.deleted -eq $false -and $change.spaceVisibility -eq 'PUBLIC' -and $change.spaceActive -eq $true) `
@@ -88,7 +88,7 @@ Assert '7.changeCollectable' ($changes.code -eq 0 -and $null -ne $change -and $c
 $sync = Sync-Docs
 Assert '8.docSync' ($sync.code -eq 0 -and $null -ne $sync.data) "(indexed=$($sync.data.indexed), failed=$($sync.data.failed))"
 
-$ledger = Invoke-Api Get "$base/agent/knowledge/doc/v1/page?keyword=$stamp&current=1&size=20"
+$ledger = Invoke-Api Get "$base/agent/v1/knowledge/doc/page?keyword=$stamp&current=1&size=20"
 $row = @($ledger.data.records | Where-Object { [long]$_.pageId -eq [long]$pageId })[0]
 Assert '9.ledgerIndexed' ($ledger.code -eq 0 -and $null -ne $row -and $row.indexStatus -eq 'INDEXED' `
         -and [int]$row.chunkCount -gt 0) `
@@ -96,7 +96,7 @@ Assert '9.ledgerIndexed' ($ledger.code -eq 0 -and $null -ne $row -and $row.index
 $expectedUrl = '/doc/space/' + $spaceId + '?pageId=' + $pageId
 Assert '10.ledgerUrl' ($row.url -eq $expectedUrl) "(url=$($row.url))"
 
-$hits = Invoke-Api Get "$base/agent/search?q=$keyword&kind=doc_page&topK=10"
+$hits = Invoke-Api Get "$base/agent/v1/search?q=$keyword&kind=doc_page&topK=10"
 $hit = @($hits.data | Where-Object { $_.path -eq "docpage:$pageId" })[0]
 Assert '11.searchHit' ($hits.code -eq 0 -and $null -ne $hit) "(hits=$(@($hits.data).Count), code=$($hits.code))"
 Assert '12.searchUrl' ($hit.url -eq $expectedUrl) "(url=$($hit.url))"
@@ -107,11 +107,11 @@ $archive = Invoke-Api Post "$base/doc/v1/page/$pageId/archive"
 Assert '14.archive' ($archive.code -eq 0 -and $archive.data.status -eq 'ARCHIVED') "(status=$($archive.data.status))"
 $syncArchived = Sync-Docs
 Assert '15.syncArchived' ($syncArchived.code -eq 0) "(code=$($syncArchived.code))"
-$ledgerArchived = @((Invoke-Api Get "$base/agent/knowledge/doc/v1/page?keyword=$stamp&current=1&size=20").data.records `
+$ledgerArchived = @((Invoke-Api Get "$base/agent/v1/knowledge/doc/page?keyword=$stamp&current=1&size=20").data.records `
         | Where-Object { [long]$_.pageId -eq [long]$pageId })[0]
 Assert '16.ledgerSkipped' ($ledgerArchived.indexStatus -eq 'SKIPPED' -and [int]$ledgerArchived.chunkCount -eq 0) `
     "(status=$($ledgerArchived.indexStatus), chunks=$($ledgerArchived.chunkCount))"
-$hitsArchived = Invoke-Api Get "$base/agent/search?q=$keyword&kind=doc_page&topK=10"
+$hitsArchived = Invoke-Api Get "$base/agent/v1/search?q=$keyword&kind=doc_page&topK=10"
 Assert '17.searchRemovedAfterArchive' (@($hitsArchived.data | Where-Object { $_.path -eq "docpage:$pageId" }).Count -eq 0) `
     "(hits=$(@($hitsArchived.data).Count))"
 
@@ -121,18 +121,18 @@ Assert '18.restore' ($restore.code -eq 0 -and $restore.data.status -eq 'DRAFT') 
 $publishAgain = Invoke-Api Post "$base/doc/v1/page/$pageId/publish"
 Assert '19.publishAgain' ($publishAgain.code -eq 0) "(code=$($publishAgain.code))"
 Sync-Docs | Out-Null
-$hitsAgain = Invoke-Api Get "$base/agent/search?q=$keyword&kind=doc_page&topK=10"
+$hitsAgain = Invoke-Api Get "$base/agent/v1/search?q=$keyword&kind=doc_page&topK=10"
 Assert '20.searchBackAfterRepublish' (@($hitsAgain.data | Where-Object { $_.path -eq "docpage:$pageId" }).Count -ge 1) `
     "(hits=$(@($hitsAgain.data).Count))"
 
-$disable = Invoke-Api Put "$base/agent/knowledge/doc/v1/$pageId/enabled?enabled=false"
+$disable = Invoke-Api Put "$base/agent/v1/knowledge/doc/$pageId/enabled?enabled=false"
 Assert '21.disable' ($disable.code -eq 0) "(code=$($disable.code))"
-$hitsDisabled = Invoke-Api Get "$base/agent/search?q=$keyword&kind=doc_page&topK=10"
+$hitsDisabled = Invoke-Api Get "$base/agent/v1/search?q=$keyword&kind=doc_page&topK=10"
 Assert '22.searchEmptyWhenDisabled' (@($hitsDisabled.data | Where-Object { $_.path -eq "docpage:$pageId" }).Count -eq 0)
 
-$enable = Invoke-Api Put "$base/agent/knowledge/doc/v1/$pageId/enabled?enabled=true"
+$enable = Invoke-Api Put "$base/agent/v1/knowledge/doc/$pageId/enabled?enabled=true"
 Assert '23.enable' ($enable.code -eq 0) "(code=$($enable.code))"
-$hitsEnabled = Invoke-Api Get "$base/agent/search?q=$keyword&kind=doc_page&topK=10"
+$hitsEnabled = Invoke-Api Get "$base/agent/v1/search?q=$keyword&kind=doc_page&topK=10"
 Assert '24.searchBackWhenEnabled' (@($hitsEnabled.data | Where-Object { $_.path -eq "docpage:$pageId" }).Count -ge 1) `
     "(hits=$(@($hitsEnabled.data).Count))"
 
@@ -162,17 +162,17 @@ Assert '25.privatePublish' ($privatePublish.code -eq 0) "(code=$($privatePublish
 
 $privateSync = Sync-Docs
 Assert '26.privateSync' ($privateSync.code -eq 0) "(code=$($privateSync.code))"
-$privateHits = Invoke-Api Get "$base/agent/search?q=$privateKeyword&kind=doc_page&topK=10"
+$privateHits = Invoke-Api Get "$base/agent/v1/search?q=$privateKeyword&kind=doc_page&topK=10"
 Assert '27.privateNotIndexed' (@($privateHits.data | Where-Object { $_.path -eq "docpage:$privatePageId" }).Count -eq 0) `
     "(hits=$(@($privateHits.data).Count))"
-$privateChanges = Invoke-RestMethod -Method Get -Uri `
-    "$docService/doc/v1/internal/page/changes?current=1&size=200" -Headers $internalHeaders
+$privateChanges = Invoke-Json -Method Get -Uri `
+    "$docService/doc/internal/page/changes?current=1&size=200" -Headers $internalHeaders
 $privateChange = @($privateChanges.data.records | Where-Object { [long]$_.pageId -eq [long]$privatePageId })[0]
 Assert '28.privateChangeMarked' ($null -ne $privateChange -and $privateChange.spaceVisibility -eq 'MEMBER') `
     "(visibility=$($privateChange.spaceVisibility))"
 
 # 8) 统计可观测
-$stats = Invoke-Api Get "$base/agent/knowledge/stats"
+$stats = Invoke-Api Get "$base/agent/v1/knowledge/stats"
 Assert '29.statsDoc' ($stats.code -eq 0 -and [long]$stats.data.docIndexed -ge 1 `
         -and [long]$stats.data.docChunkCount -ge 1) `
     "(indexed=$($stats.data.docIndexed), chunks=$($stats.data.docChunkCount))"

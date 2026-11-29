@@ -23,7 +23,7 @@ $failures = 0
 
 # 1) 登录与空间 / 页面准备
 $cred = Get-SmokeAdminCredential
-$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+$login = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body $cred.JsonBody
 Assert '1.login' ($login.code -eq 0 -and $null -ne $login.data.accessToken) "(code=$($login.code))"
 $script:h = @{ Authorization = "Bearer $($login.data.accessToken)" }
@@ -94,8 +94,8 @@ Assert '9.exportMarkdownDropsJavascriptHref' ($markdown -notmatch 'javascript:')
 # 3) SVG 附件：禁止 inline、nosniff、跨页 IDOR 拒绝
 $svgPath = Join-Path $env:TEMP "m5-smoke-$stamp.svg"
 Set-Content -LiteralPath $svgPath -Value '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>' -Encoding UTF8
-$upload = Invoke-RestMethod -Method Post -Uri "$base/doc/v1/page/$pageAId/attachment" -Headers $script:h `
-    -Form @{ file = Get-Item -LiteralPath $svgPath; usageType = 'ATTACHMENT' }
+$upload = Invoke-Multipart -Uri "$base/doc/v1/page/$pageAId/attachment" -FilePath $svgPath `
+    -Fields @{ usageType = 'ATTACHMENT' } -Headers $script:h
 Assert '10.attachmentUpload' ($upload.code -eq 0 -and $upload.data.id) "(code=$($upload.code), msg=$($upload.message))"
 $attachmentId = $upload.data.id
 Remove-Item -LiteralPath $svgPath -ErrorAction SilentlyContinue
@@ -107,11 +107,22 @@ Assert '12.attachmentNosniff' ([string]$download.Headers['X-Content-Type-Options
 Assert '13.attachmentSvgNotInline' ([string]$download.Headers['Content-Type'] -notmatch 'inline') `
     "($($download.Headers['Content-Type']))"
 
-$idor = Invoke-WebRequest -SkipHttpErrorCheck -Uri "$base/doc/v1/page/$pageBId/attachment/$attachmentId/content" -Headers $script:h
+# PS 5.1 没有 -SkipHttpErrorCheck：非 2xx 会抛，需自己把错误体读出来再判定
 $idorBody = $null
-try { $idorBody = $idor.Content | ConvertFrom-Json } catch { }
+try {
+    $idor = Invoke-WebRequest -Uri "$base/doc/v1/page/$pageBId/attachment/$attachmentId/content" `
+        -Headers $script:h -UseBasicParsing
+    $idorBody = [System.Text.Encoding]::UTF8.GetString($idor.RawContentStream.ToArray()) | ConvertFrom-Json
+} catch {
+    $errorResponse = $_.Exception.Response
+    if ($null -ne $errorResponse) {
+        $reader = New-Object System.IO.StreamReader($errorResponse.GetResponseStream(), [System.Text.Encoding]::UTF8)
+        $errorText = $reader.ReadToEnd()
+        if ($errorText) { try { $idorBody = $errorText | ConvertFrom-Json } catch { } }
+    }
+}
 Assert '14.crossPageAttachmentDenied' ($null -ne $idorBody -and [int]$idorBody.code -ne 0) `
-    "(status=$($idor.StatusCode), code=$($idorBody.code))"
+    "(code=$($idorBody.code))"
 
 # 4) 乐观锁：陈旧 baseRevision 拒绝
 $stale = Invoke-Api Put "$base/doc/v1/page/$pageAId" @{ baseRevision = 0; title = "M5 stale $stamp" }
@@ -135,9 +146,19 @@ $worker = {
             content = @(@{ type = 'paragraph'; content = @(@{ type = 'text'; text = $title }) })
         }
     } | ConvertTo-Json -Depth 10 -Compress
-    $resp = Invoke-WebRequest -SkipHttpErrorCheck -Method Put -Uri $uri -Headers $headers `
-        -ContentType 'application/json' -Body $payload
-    try { return [int]($resp.Content | ConvertFrom-Json).code } catch { return -1 }
+    # 并发里只关心业务码：40901 属于正常返回，PS 5.1 会抛，按错误体解出来即可
+    try {
+        $resp = Invoke-WebRequest -Method Put -Uri $uri -Headers $headers `
+            -ContentType 'application/json' -Body $payload -UseBasicParsing
+        $text = [System.Text.Encoding]::UTF8.GetString($resp.RawContentStream.ToArray())
+        return [int](($text | ConvertFrom-Json).code)
+    } catch {
+        $errorResponse = $_.Exception.Response
+        if ($null -eq $errorResponse) { return -1 }
+        $reader = New-Object System.IO.StreamReader($errorResponse.GetResponseStream(), [System.Text.Encoding]::UTF8)
+        $errorText = $reader.ReadToEnd()
+        try { return [int](($errorText | ConvertFrom-Json).code) } catch { return -1 }
+    }
 }
 $pool = [runspacefactory]::CreateRunspacePool(1, $jobs)
 $pool.Open()
@@ -204,7 +225,7 @@ if ($env:MYSQL_PASSWORD -and (Test-Path $mysqlBin)) {
     $orphanId = [long]$stamp
     $orphanFileId = $orphanId + 100000000
     Invoke-Sql "INSERT INTO doc_page_attachment (id, tenant_id, page_id, file_id, original_name, content_type, file_size, usage_type, sort_no, create_time, update_time, deleted) VALUES ($orphanId, $tenantId, 777777777, $orphanFileId, 'orphan.svg', 'image/svg+xml', 10, 'ATTACHMENT', 0, NOW() - INTERVAL 2 DAY, NOW() - INTERVAL 2 DAY, 0);" | Out-Null
-    $cleanup = Invoke-RestMethod -Method Post -Uri "$docService/doc/v1/internal/ops/orphan-attachment-cleanup" `
+    $cleanup = Invoke-Json -Method Post -Uri "$docService/doc/internal/ops/orphan-attachment-cleanup" `
         -Headers (New-InternalHeaders @{ 'X-Tenant-Id' = "$tenantId" })
     Assert '29.orphanCleanupTrigger' ($cleanup.code -eq 0 -and [int]$cleanup.data.removed -ge 1) `
         "(removed=$($cleanup.data.removed))"

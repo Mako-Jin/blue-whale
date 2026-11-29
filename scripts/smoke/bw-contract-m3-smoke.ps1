@@ -20,7 +20,10 @@ $mysqlBin = if ($env:MYSQL_BIN) { $env:MYSQL_BIN } else { 'D:\tools\installer\my
 $mysqlPassword = $env:MYSQL_PASSWORD
 $dbAvailable = [bool]$mysqlPassword
 $callbackSecret = if ($env:CONTRACT_ESIGN_CALLBACK_SECRET) { $env:CONTRACT_ESIGN_CALLBACK_SECRET } else { 'bluewhale-esign-dev-callback-secret' }
-$definitionId = if ($env:CONTRACT_APPROVAL_DEFINITION_ID) { [long]$env:CONTRACT_APPROVAL_DEFINITION_ID } else { 2114579272542597122 }
+if (-not $env:CONTRACT_APPROVAL_DEFINITION_ID) {
+    throw '未设置 CONTRACT_APPROVAL_DEFINITION_ID：流程定义 ID 由 workflow 的 /workflow/v1/internal/definition/ensure 幂等生成后写入 deploy/backend/.env；内置默认 ID 在新库不存在，会把用例打成假红'
+}
+$definitionId = [long]$env:CONTRACT_APPROVAL_DEFINITION_ID
 
 function Invoke-Sql($sql) {
     if (-not $dbAvailable) {
@@ -33,7 +36,7 @@ function Invoke-Sql($sql) {
 
 function Post-Json($uri, $headers, $body) {
     $json = $body | ConvertTo-Json -Depth 6 -Compress
-    return Invoke-RestMethod -Method Post -Uri $uri -Headers $headers -ContentType 'application/json; charset=utf-8' `
+    return Invoke-Json -Method Post -Uri $uri -Headers $headers -ContentType 'application/json; charset=utf-8' `
         -Body ([System.Text.Encoding]::UTF8.GetBytes($json))
 }
 
@@ -43,25 +46,25 @@ function New-ApprovedContract($title, $parties) {
         category      = 'PURCHASE'
         amount        = 99000.00
         currency      = 'CNY'
-        ownerId       = 1
+        ownerId       = $currentUserId
         deptId        = 1
         effectiveDate = '2026-11-01'
         expireDate    = '2027-10-31'
         parties       = $parties
     }
-    $created = Post-Json "$base/contract" $h $body
+    $created = Post-Json "$base/contract/v1" $h $body
     Assert "create[$title]" ($created.code -eq 0 -and $created.data.status -eq 'DRAFT')
     $cid = $created.data.id
-    $submit = Invoke-RestMethod -Method Post -Uri "$base/contract/$cid/submit" -Headers $h
+    $submit = Invoke-Json -Method Post -Uri "$base/contract/v1/$cid/submit" -Headers $h
     Assert "submit[$title]" ($submit.code -eq 0 -and $submit.data.status -eq 'APPROVING')
-    $detail = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid" -Headers $h
+    $detail = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid" -Headers $h
     $instId = [long]$detail.data.flows[0].processInstanceId
-    $tasks = Invoke-RestMethod -Method Get -Uri "$base/workflow/task/page?instanceId=$instId" -Headers $h
+    $tasks = Invoke-Json -Method Get -Uri "$base/workflow/v1/task/page?instanceId=$instId" -Headers $h
     $taskId = $tasks.data.records[0].id
-    $approve = Invoke-RestMethod -Method Post -Uri "$base/workflow/task/$taskId/approve" -Headers $h `
+    $approve = Invoke-Json -Method Post -Uri "$base/workflow/v1/task/$taskId/approve" -Headers $h `
         -ContentType 'application/json' -Body '{"comment":"M3 冒烟审批同意"}'
     Assert "approve[$title]" ($approve.code -eq 0)
-    $after = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid" -Headers $h
+    $after = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid" -Headers $h
     Assert "approved[$title]" ($after.data.status -eq 'APPROVED')
     return $cid
 }
@@ -88,7 +91,7 @@ function Send-Callback($provider, $payload, $timestampOverride, $badSignature) {
     $ts = if ($timestampOverride) { [long]$timestampOverride } else { [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() }
     $headers = New-SignHeaders $json $ts
     if ($badSignature) { $headers['X-Esign-Signature'] = 'AAAAinvalid' }
-    return Invoke-RestMethod -Method Post -Uri "$base/contract/sign/callback/$provider" -Headers $headers `
+    return Invoke-Json -Method Post -Uri "$base/contract/v1/sign/callback/$provider" -Headers $headers `
         -Body ([System.Text.Encoding]::UTF8.GetBytes($json))
 }
 
@@ -97,37 +100,36 @@ function New-SignedFile($name) {
     $content = "%PDF-1.4`n1 0 obj<</Type/Catalog>>endobj`ntrailer<</Root 1 0 R>>`n%%EOF`n$name"
     [System.IO.File]::WriteAllBytes($path, [Text.Encoding]::UTF8.GetBytes($content))
     $sha = (Get-FileHash -Algorithm SHA256 -Path $path).Hash.ToLower()
-    $uploaded = Invoke-RestMethod -Method Post -Uri "$fileBase/file/v1/internal/upload" `
-        -Headers (New-InternalHeaders @{}) -Form @{
-        file   = Get-Item $path
-        bucket = 'contract'
-    }
+    $uploaded = Invoke-Multipart -Uri "$fileBase/file/v1/internal/upload" -FilePath $path `
+        -Fields @{ bucket = 'contract' } -Headers (New-InternalHeaders @{})
     Remove-Item $path -Force
     if ($uploaded.code -ne 0) { throw "签章件上传失败: $($uploaded.message)" }
     return @{ fileId = "$($uploaded.data.id)"; sha256 = $sha }
 }
 
 $cred = Get-SmokeAdminCredential
-$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+$login = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body $cred.JsonBody
 Assert '00.login' ($login.code -eq 0 -and $null -ne $login.data.accessToken)
 $h = @{ Authorization = "Bearer $($login.data.accessToken)" }
+# 签署按「本人」校验、合同 owner 决定默认签署人：跟随当前账号，不硬编码 admin(id=1)
+$currentUserId = [long]$login.data.userId
 
 # 1) 合同一：esignbao + 工作流任务关联
 $cid1 = New-ApprovedContract 'M3 冒烟合同（e签宝回调）' @(
-    @{ partyType = 'A'; name = '蓝鲸科技有限公司'; creditCode = '91310000MA1K000001'; contact = '张三'; phone = '13800000001'; signerUserId = 1; signerName = '张三' }
+    @{ partyType = 'A'; name = '蓝鲸科技有限公司'; creditCode = '91310000MA1K000001'; contact = '张三'; phone = '13800000001'; signerUserId = $currentUserId; signerName = '张三' }
 )
-$wf1 = Post-Json "$base/workflow/instance" $h @{
+$wf1 = Post-Json "$base/workflow/v1/instance" $h @{
     definitionId = $definitionId
     title        = 'M3 冒烟签署流程'
     businessKey  = "contract:$cid1"
     variables    = @{ amount = 99000; category = 'PURCHASE' }
 }
 Assert '01.workflowStart' ($wf1.code -eq 0 -and $null -ne $wf1.data.id)
-$wfTask1 = (Invoke-RestMethod -Method Get -Uri "$base/workflow/task/page?instanceId=$($wf1.data.id)" -Headers $h).data.records[0]
+$wfTask1 = (Invoke-Json -Method Get -Uri "$base/workflow/v1/task/page?instanceId=$($wf1.data.id)" -Headers $h).data.records[0]
 Assert '02.workflowTask' ($null -ne $wfTask1.id)
 $signed1 = New-SignedFile 'esignbao'
-$start1 = Post-Json "$base/contract/$cid1/sign/start" $h @{
+$start1 = Post-Json "$base/contract/v1/$cid1/sign/start" $h @{
     provider = 'esignbao'
     tasks    = @(@{
         signerParty   = 'A'
@@ -154,9 +156,9 @@ $payload1 = @{
 # 2) 合法回调（经网关、不带 Authorization）
 $cb1 = Send-Callback 'esignbao' $payload1 $null $false
 Assert '05.callbackOk' ($cb1.code -eq 0)
-$contract1 = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid1" -Headers $h
+$contract1 = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid1" -Headers $h
 Assert '06.contractSigned' ($contract1.data.status -eq 'SIGNED')
-$wfTaskAfter1 = (Invoke-RestMethod -Method Get -Uri "$base/workflow/task/page?instanceId=$($wf1.data.id)" -Headers $h).data.records[0]
+$wfTaskAfter1 = (Invoke-Json -Method Get -Uri "$base/workflow/v1/task/page?instanceId=$($wf1.data.id)" -Headers $h).data.records[0]
 Assert '07.workflowAdvanced' ($wfTaskAfter1.status -eq 1)
 if ($dbAvailable) {
     $operatorFlag = Invoke-Sql "SELECT CONCAT(operator_type, ':', operator_source) FROM bluewhale_workflow.process_task WHERE id=$($wfTask1.id);"
@@ -164,10 +166,10 @@ if ($dbAvailable) {
 }
 
 # 3) 证据链与验签
-$evidence1 = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid1/evidence" -Headers $h
+$evidence1 = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid1/evidence" -Headers $h
 Assert '08.evidenceChain' ($evidence1.code -eq 0 -and $evidence1.data.records.Count -eq 1 -and $evidence1.data.chainValid -eq $true)
 Assert '09.evidenceProvider' ($evidence1.data.records[0].algorithm -eq 'ESIGNBAO-REMOTE')
-$verify1 = Invoke-RestMethod -Method Post -Uri "$base/contract/$cid1/verify" -Headers $h
+$verify1 = Invoke-Json -Method Post -Uri "$base/contract/v1/$cid1/verify" -Headers $h
 Assert '10.verifyOk' ($verify1.code -eq 0 -and $verify1.data.hashMatch -eq $true -and $verify1.data.chainValid -eq $true -and $verify1.data.signatureValid -eq $true)
 
 # 4) 环形重放 10 次：任务与证据不重复推进
@@ -175,7 +177,7 @@ for ($i = 1; $i -le 10; $i++) {
     $replay = Send-Callback 'esignbao' $payload1 $null $false
     Assert "11.replay$i" ($replay.code -eq 0)
 }
-$evidence2 = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid1/evidence" -Headers $h
+$evidence2 = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid1/evidence" -Headers $h
 Assert '12.replayNoNewRecord' ($evidence2.data.records.Count -eq 1)
 if ($dbAvailable) {
     $cbCount = Invoke-Sql "SELECT COUNT(*) FROM bluewhale_contract.ct_esign_callback WHERE provider='ESIGNBAO' AND provider_event_id='$event1';"
@@ -208,19 +210,19 @@ if ($dbAvailable) {
 if ($dbAvailable) {
     $originalChain = Invoke-Sql "SELECT chain_hash FROM bluewhale_contract.ct_sign_record WHERE contract_id=$cid1 ORDER BY signed_at ASC LIMIT 1;"
     Invoke-Sql "UPDATE bluewhale_contract.ct_sign_record SET chain_hash='$('f' * 64)' WHERE contract_id=$cid1;" | Out-Null
-    $tampered = Invoke-RestMethod -Method Post -Uri "$base/contract/$cid1/verify" -Headers $h
+    $tampered = Invoke-Json -Method Post -Uri "$base/contract/v1/$cid1/verify" -Headers $h
     Assert '17.chainTamperDetected' ($tampered.code -eq 0 -and $tampered.data.chainValid -eq $false)
     Invoke-Sql "UPDATE bluewhale_contract.ct_sign_record SET chain_hash='$originalChain' WHERE contract_id=$cid1;" | Out-Null
-    $restored = Invoke-RestMethod -Method Post -Uri "$base/contract/$cid1/verify" -Headers $h
+    $restored = Invoke-Json -Method Post -Uri "$base/contract/v1/$cid1/verify" -Headers $h
     Assert '18.chainRestored' ($restored.data.chainValid -eq $true)
 }
 
 # 7) provider 切换：fadada 走同一回调链路
 $cid2 = New-ApprovedContract 'M3 冒烟合同（法大大回调）' @(
-    @{ partyType = 'A'; name = '蓝鲸科技有限公司'; creditCode = '91310000MA1K000001'; contact = '张三'; phone = '13800000001'; signerUserId = 1; signerName = '张三' }
+    @{ partyType = 'A'; name = '蓝鲸科技有限公司'; creditCode = '91310000MA1K000001'; contact = '张三'; phone = '13800000001'; signerUserId = $currentUserId; signerName = '张三' }
 )
 $signed2 = New-SignedFile 'fadada'
-$start2 = Post-Json "$base/contract/$cid2/sign/start" $h @{ provider = 'fadada' }
+$start2 = Post-Json "$base/contract/v1/$cid2/sign/start" $h @{ provider = 'fadada' }
 Assert '19.startFadada' ($start2.code -eq 0 -and $start2.data[0].providerTaskId -match '^FADADA-')
 $payload2 = @{
     providerEventId = "evt-m3-$([guid]::NewGuid().ToString('N'))"
@@ -234,14 +236,14 @@ $payload2 = @{
 }
 $cb2 = Send-Callback 'fadada' $payload2 $null $false
 Assert '20.fadadaCallback' ($cb2.code -eq 0)
-$contract2 = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid2" -Headers $h
+$contract2 = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid2" -Headers $h
 Assert '21.fadadaSigned' ($contract2.data.status -eq 'SIGNED')
 
 # 8) 拒签回调：任务 REFUSED，合同停留 SIGNING
 $cid3 = New-ApprovedContract 'M3 冒烟合同（三方拒签）' @(
-    @{ partyType = 'A'; name = '蓝鲸科技有限公司'; creditCode = '91310000MA1K000001'; signerUserId = 1; signerName = '张三' }
+    @{ partyType = 'A'; name = '蓝鲸科技有限公司'; creditCode = '91310000MA1K000001'; signerUserId = $currentUserId; signerName = '张三' }
 )
-$start3 = Post-Json "$base/contract/$cid3/sign/start" $h @{ provider = 'esignbao' }
+$start3 = Post-Json "$base/contract/v1/$cid3/sign/start" $h @{ provider = 'esignbao' }
 $refusePayload = @{
     providerEventId = "evt-m3-$([guid]::NewGuid().ToString('N'))"
     action          = 'REFUSE'
@@ -251,15 +253,15 @@ $refusePayload = @{
 }
 $cb3 = Send-Callback 'esignbao' $refusePayload $null $false
 Assert '22.refuseCallback' ($cb3.code -eq 0)
-$contract3 = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid3" -Headers $h
+$contract3 = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid3" -Headers $h
 Assert '23.staySigning' ($contract3.data.status -eq 'SIGNING')
-$evidence3 = Invoke-RestMethod -Method Get -Uri "$base/contract/$cid3/evidence" -Headers $h
+$evidence3 = Invoke-Json -Method Get -Uri "$base/contract/v1/$cid3/evidence" -Headers $h
 Assert '24.refusedTask' ($evidence3.data.tasks[0].status -eq 'REFUSED' -and $evidence3.data.tasks[0].refuseReason -eq '三方签署方拒签：金额需复核')
 
 # 9) 生效 → 归档
-$effect = Invoke-RestMethod -Method Post -Uri "$base/contract/$cid1/effective" -Headers $h
+$effect = Invoke-Json -Method Post -Uri "$base/contract/v1/$cid1/effective" -Headers $h
 Assert '25.effective' ($effect.code -eq 0 -and $effect.data.status -eq 'EFFECTIVE')
-$archive = Invoke-RestMethod -Method Post -Uri "$base/contract/$cid1/archive" -Headers $h
+$archive = Invoke-Json -Method Post -Uri "$base/contract/v1/$cid1/archive" -Headers $h
 Assert '26.archive' ($archive.code -eq 0 -and $archive.data.status -eq 'ARCHIVED')
 
 # 10) 未知渠道拒绝

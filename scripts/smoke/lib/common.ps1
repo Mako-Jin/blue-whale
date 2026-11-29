@@ -365,7 +365,7 @@ function Invoke-Api {
     if (-not $Headers) {
         $Headers = $script:h
     }
-    $params = @{ Method = $Method; Uri = $Uri }
+    $params = @{ Method = $Method; Uri = $Uri; UseBasicParsing = $true }
     if ($Headers) {
         $params.Headers = $Headers
     }
@@ -374,5 +374,101 @@ function Invoke-Api {
         $params.ContentType = 'application/json;charset=utf-8'
         $params.Body = [System.Text.Encoding]::UTF8.GetBytes($json)
     }
-    return Invoke-RestMethod @params
+    # Windows PowerShell 5.1 在响应头只有 `application/json`（无 charset）时按 ISO-8859-1 解码，
+    # 中文全变「ä¸­æ」，凡是拿中文做等值断言的用例（反链 linkText、模板正文、通知标题）必然假红；
+    # pwsh 7 默认 UTF-8 才没这毛病。服务端按 RFC 8259 不加 charset 是对的，
+    # 所以这里拿原始字节自己按 UTF-8 解，再反序列化。
+    $response = Invoke-WebRequest @params
+    $text = [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
+    if (-not $text) {
+        return $null
+    }
+    return ($text | ConvertFrom-Json)
+}
+
+<#
+.SYNOPSIS
+UTF-8 安全的 JSON 请求（参数与 Invoke-RestMethod 常用子集一致）。
+.DESCRIPTION
+Windows PowerShell 5.1 的 Invoke-RestMethod 在响应头只有 `application/json`（无 charset）时
+按 ISO-8859-1 解码，中文变「ä¸­æ」，凡拿中文做等值断言必然假红。这里改为读原始字节按 UTF-8 解。
+4xx/5xx 仍抛异常（与 Invoke-RestMethod 一致），脚本里的 try/catch 逻辑不用改。
+#>
+function Invoke-Json {
+    param(
+        [string]$Method = 'GET',
+        [string]$Uri,
+        [hashtable]$Headers = $null,
+        [string]$ContentType = $null,
+        [object]$Body = $null
+    )
+
+    $params = @{ Method = $Method; Uri = $Uri; UseBasicParsing = $true }
+    if ($Headers) { $params.Headers = $Headers }
+    if ($ContentType) { $params.ContentType = $ContentType }
+    if ($null -ne $Body) { $params.Body = $Body }
+
+    $response = Invoke-WebRequest @params
+    $text = [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
+    if (-not $text) { return $null }
+    return ($text | ConvertFrom-Json)
+}
+
+<#
+.SYNOPSIS
+multipart/form-data 上传（替代仅 pwsh 7 支持的 `Invoke-RestMethod -Form`）。
+.DESCRIPTION
+本机只有 Windows PowerShell 5.1，`-Form` 参数不存在，直接报 NamedParameterNotFound；
+而附件/导入/内部上传这些用例都必须走 multipart。这里手工拼 body：
+每个字段一段、文件一段，最后边界收尾，响应同样按 UTF-8 解字节。
+.PARAMETER Uri
+目标地址。
+.PARAMETER FilePath
+待上传文件路径。
+.PARAMETER Fields
+其余表单字段（字符串）。
+.PARAMETER Headers
+请求头；为空回落到 $script:h。
+.PARAMETER FileField
+文件字段名，默认 file。
+.OUTPUTS
+反序列化后的响应对象。
+#>
+function Invoke-Multipart {
+    param(
+        [string]$Uri,
+        [string]$FilePath,
+        [hashtable]$Fields = @{},
+        [hashtable]$Headers = $null,
+        [string]$FileField = 'file'
+    )
+
+    if (-not $Headers) { $Headers = $script:h }
+    $boundary = [System.Guid]::NewGuid().ToString('N')
+    $encoding = [System.Text.Encoding]::UTF8
+    $stream = New-Object System.IO.MemoryStream
+    try {
+        foreach ($key in $Fields.Keys) {
+            $part = "--$boundary`r`nContent-Disposition: form-data; name=`"$key`"`r`n`r`n$($Fields[$key])`r`n"
+            $bytes = $encoding.GetBytes($part)
+            $stream.Write($bytes, 0, $bytes.Length)
+        }
+        $fileName = [System.IO.Path]::GetFileName($FilePath)
+        $head = "--$boundary`r`nContent-Disposition: form-data; name=`"$FileField`"; filename=`"$fileName`"`r`n" +
+                "Content-Type: application/octet-stream`r`n`r`n"
+        $headBytes = $encoding.GetBytes($head)
+        $stream.Write($headBytes, 0, $headBytes.Length)
+        $fileBytes = [System.IO.File]::ReadAllBytes($FilePath)
+        $stream.Write($fileBytes, 0, $fileBytes.Length)
+        $tail = $encoding.GetBytes("`r`n--$boundary--`r`n")
+        $stream.Write($tail, 0, $tail.Length)
+
+        $response = Invoke-WebRequest -Method Post -Uri $Uri -Headers $Headers `
+            -ContentType "multipart/form-data; boundary=$boundary" -Body $stream.ToArray() -UseBasicParsing
+        $text = [System.Text.Encoding]::UTF8.GetString($response.RawContentStream.ToArray())
+        if (-not $text) { return $null }
+        return ($text | ConvertFrom-Json)
+    } finally {
+        $stream.Dispose()
+    }
 }

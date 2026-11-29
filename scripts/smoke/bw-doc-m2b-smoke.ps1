@@ -24,7 +24,7 @@ function Json($value) {
 
 # 1) 管理员登录与租户
 $cred = Get-SmokeAdminCredential
-$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+$login = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body $cred.JsonBody
 Assert '1.login' ($login.code -eq 0 -and $null -ne $login.data.accessToken) "(code=$($login.code))"
 $script:h = @{ Authorization = "Bearer $($login.data.accessToken)" }
@@ -44,20 +44,38 @@ if (-not $env:SMOKE_TESTUSER_PASSWORD) {
 $testUserPassword = $env:SMOKE_TESTUSER_PASSWORD
 $stamp = [DateTime]::Now.ToString('yyyyMMddHHmmss')
 $username = "m2b_$stamp"
-$userCreate = Invoke-Api Post "$base/user" @{
+$userCreate = Invoke-Api Post "$base/user/v1" @{
     username = $username; password = $testUserPassword; nickname = 'M2B User'; status = 1
 }
 Assert '3.userCreate' ($userCreate.code -eq 0 -and $userCreate.data.id) "(code=$($userCreate.code), msg=$($userCreate.message))"
 $readerId = [long]$userCreate.data.id
 
-$bindTenant = Invoke-Api Post "$base/user/$readerId/tenants" @{ tenantId = $tenantId }
-Assert '4.userBindTenant' ($bindTenant.code -eq 0) "(code=$($bindTenant.code), msg=$($bindTenant.message))"
-$assignRole = Invoke-Api Post "$base/user/$readerId/roles" @{ roleIds = @(25102) }
-Assert '5.userAssignDocMember' ($assignRole.code -eq 0) "(code=$($assignRole.code), msg=$($assignRole.message))"
+$assignRole = Invoke-Api Post "$base/user/v1/$readerId/roles" @{ roleIds = @(25102) }
+Assert '4.userAssignDocMember' ($assignRole.code -eq 0) "(code=$($assignRole.code), msg=$($assignRole.message))"
 
-$readerLogin = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+# 显式绑定租户接口（POST /user/v1/{id}/tenants）是**平台租户专属**（权限码 sys:user:tenant），
+# tenant_admin 恒 403、不随租户授权变化；本脚本按 QA 账号（tenant_admin）跑，故不调它。
+# 改为断言「建号即绑定当前租户」——reader 登录后 tenantId 必须仍是当前租户，
+# 否则后面所有空间成员/ACL 断言都会跑在错误租户上（假绿）。
+$readerLogin = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body (Json @{ username = $username; password = $testUserPassword })
-Assert '6.readerLogin' ($readerLogin.code -eq 0 -and $readerLogin.data.accessToken) "(code=$($readerLogin.code))"
+$readerOk = ($readerLogin.code -eq 0) -and $readerLogin.data.accessToken -and
+    ([long]$readerLogin.data.tenantId -eq [long]$tenantId)
+Assert '5.readerLoginAndBoundTenant' $readerOk `
+    "(code=$($readerLogin.code), tenantId=$($readerLogin.data.tenantId), expect=$tenantId)"
+$readerHeaders = @{ Authorization = "Bearer $($readerLogin.data.accessToken)" }
+
+# 首登强制改密：管理员建号后 must_change_password=1，除登录外所有业务接口都回
+# 403「首次登录或口令已到期，请先修改口令」。自助改密接口用「旧口令」做 step-up，
+# 不需要 X-Reauth-Token（Wave 6.32 例外），改完必须重新登录换新令牌。
+$newTestUserPassword = $testUserPassword + '#n1'
+$pwdChange = Invoke-Api Put "$base/auth/v1/password" `
+    @{ oldPassword = $testUserPassword; newPassword = $newTestUserPassword } $readerHeaders
+Assert '6.readerChangePassword' ($pwdChange.code -eq 0) "(code=$($pwdChange.code), msg=$($pwdChange.message))"
+
+$readerLogin = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
+    -Body (Json @{ username = $username; password = $newTestUserPassword })
+Assert '7.readerRelogin' ($readerLogin.code -eq 0 -and $readerLogin.data.accessToken) "(code=$($readerLogin.code))"
 $readerHeaders = @{ Authorization = "Bearer $($readerLogin.data.accessToken)" }
 
 # 3) 空间与页面
@@ -244,20 +262,20 @@ Assert '37.markRead' ($markRead.code -eq 0 -and $markRead.data.unread -eq 0) `
     "(code=$($markRead.code), unread=$($markRead.data.unread))"
 
 # 11) M4 内网：受限页不可读取快照，变更流标记 restricted
-$internalChanges = Invoke-RestMethod -Method Get -Uri `
-    "$docService/doc/v1/internal/page/changes?current=1&size=200" -Headers $internalHeaders
+$internalChanges = Invoke-Json -Method Get -Uri `
+    "$docService/doc/internal/page/changes?current=1&size=200" -Headers $internalHeaders
 $changeC = @($internalChanges.data.records | Where-Object { [long]$_.pageId -eq [long]$pageCId })[0]
 if ($null -eq $changeC) {
     $total = [long]$internalChanges.data.total
     $lastPage = [Math]::Max(1, [Math]::Ceiling($total / 200))
-    $internalChanges = Invoke-RestMethod -Method Get -Uri `
-        "$docService/doc/v1/internal/page/changes?current=$lastPage&size=200" -Headers $internalHeaders
+    $internalChanges = Invoke-Json -Method Get -Uri `
+        "$docService/doc/internal/page/changes?current=$lastPage&size=200" -Headers $internalHeaders
     $changeC = @($internalChanges.data.records | Where-Object { [long]$_.pageId -eq [long]$pageCId })[0]
 }
 Assert '38.internalChangeRestricted' ($null -ne $changeC -and $changeC.restricted -eq $true) `
     "(restricted=$($changeC.restricted))"
 
-$internalDetail = Invoke-Api Get "$docService/doc/v1/internal/page/$pageCId" $null $internalHeaders
+$internalDetail = Invoke-Api Get "$docService/doc/internal/page/$pageCId" $null $internalHeaders
 Assert '39.internalDetailExcludesRestricted' ($internalDetail.code -eq 40401) "(code=$($internalDetail.code))"
 
 # 12) 标签删除清理与空间归档

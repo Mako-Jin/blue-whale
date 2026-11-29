@@ -20,7 +20,7 @@ function Json($value) {
 
 # 1) 登录与基础连通性
 $cred = Get-SmokeAdminCredential
-$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+$login = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body $cred.JsonBody
 Assert '1.login' ($login.code -eq 0 -and $null -ne $login.data.accessToken) "(code=$($login.code))"
 $script:h = @{ Authorization = "Bearer $($login.data.accessToken)" }
@@ -32,13 +32,13 @@ $tenantId = $meta.data.tenantId
 Assert '3.tenant' ($null -ne $tenantId) "(tenantId=$tenantId)"
 
 try {
-    Invoke-RestMethod -Method Get -Uri "$base/doc/v1/internal/page/changes" -Headers $h | Out-Null
+    Invoke-Json -Method Get -Uri "$base/doc/internal/page/changes" -Headers $h | Out-Null
     Assert '4.internalDeny' $false '(expected 403)'
 } catch {
     Assert '4.internalDeny' ($_.Exception.Response.StatusCode.value__ -eq 403)
 }
 try {
-    Invoke-RestMethod -Method Get -Uri "$base/doc/v1/meta" | Out-Null
+    Invoke-Json -Method Get -Uri "$base/doc/v1/meta" | Out-Null
     Assert '5.unauthenticatedDenied' $false '(expected 401/403)'
 } catch {
     $status = $_.Exception.Response.StatusCode.value__
@@ -212,19 +212,19 @@ Assert '46.starRemove' ($unstar.code -eq 0 -and -not $unstar.data.starred)
 # 8) 内网增量同步（服务直连，网关路径不可达已在上方校验）
 # 内网段要带 X-Internal-Token（令牌下发后裸调一律 403）
 $internalHeaders = New-InternalHeaders @{ 'X-Tenant-Id' = "$tenantId"; 'X-User-Id' = '1'; 'X-Username' = 'admin' }
-$changes = Invoke-RestMethod -Method Get -Uri "$docService/doc/v1/internal/page/changes?current=1&size=50" `
+$changes = Invoke-Json -Method Get -Uri "$docService/doc/internal/page/changes?current=1&size=50" `
     -Headers $internalHeaders
 Assert '47.internalChanges' ($changes.code -eq 0) "(code=$($changes.code))"
 $changePublished = @($changes.data.records | Where-Object { $_.pageId -eq $pageId -and -not $_.deleted })[0]
 if ($null -eq $changePublished) {
     # 库中历史冒烟数据可能超过一页（变更流按 update_time 升序），回退到最后一页查找
     $lastPage = [Math]::Max(1, [Math]::Ceiling([long]$changes.data.total / 50))
-    $changes = Invoke-RestMethod -Method Get -Uri `
-        "$docService/doc/v1/internal/page/changes?current=$lastPage&size=50" -Headers $internalHeaders
+    $changes = Invoke-Json -Method Get -Uri `
+        "$docService/doc/internal/page/changes?current=$lastPage&size=50" -Headers $internalHeaders
     $changePublished = @($changes.data.records | Where-Object { $_.pageId -eq $pageId -and -not $_.deleted })[0]
 }
 Assert '48.internalPublished' ($null -ne $changePublished) "(found=$($null -ne $changePublished), total=$($changes.data.total))"
-$internalDetail = Invoke-RestMethod -Method Get -Uri "$docService/doc/v1/internal/page/$pageId" -Headers $internalHeaders
+$internalDetail = Invoke-Json -Method Get -Uri "$docService/doc/internal/page/$pageId" -Headers $internalHeaders
 Assert '49.internalDetail' ($internalDetail.code -eq 0 -and $internalDetail.data.contentText -match 'smoke content')
 Assert '50.internalDetailNoJson' ($null -eq $internalDetail.data.contentJson)
 
@@ -249,18 +249,18 @@ Assert '56.publishAgain' ($publishAgain.code -eq 0 -and $publishAgain.data.statu
 $deletePage = Invoke-Api Delete "$base/doc/v1/page/$pageId"
 Assert '57.pageDelete' ($deletePage.code -eq 0)
 Assert '58.pageGone' ((Invoke-Api Get "$base/doc/v1/page/$pageId").code -eq 40401)
-$changesAfterDelete = Invoke-RestMethod -Method Get -Uri `
-    "$docService/doc/v1/internal/page/changes?since=2000-01-01T00:00:00&current=1&size=50" -Headers $internalHeaders
+$changesAfterDelete = Invoke-Json -Method Get -Uri `
+    "$docService/doc/internal/page/changes?since=2000-01-01T00:00:00&current=1&size=50" -Headers $internalHeaders
 $changeTombstone = @($changesAfterDelete.data.records | Where-Object { $_.pageId -eq $pageId -and $_.deleted })[0]
 if ($null -eq $changeTombstone) {
     $lastPage = [Math]::Max(1, [Math]::Ceiling([long]$changesAfterDelete.data.total / 50))
-    $changesAfterDelete = Invoke-RestMethod -Method Get -Uri `
-        "$docService/doc/v1/internal/page/changes?since=2000-01-01T00:00:00&current=$lastPage&size=50" `
+    $changesAfterDelete = Invoke-Json -Method Get -Uri `
+        "$docService/doc/internal/page/changes?since=2000-01-01T00:00:00&current=$lastPage&size=50" `
         -Headers $internalHeaders
     $changeTombstone = @($changesAfterDelete.data.records | Where-Object { $_.pageId -eq $pageId -and $_.deleted })[0]
 }
 Assert '59.internalTombstone' ($null -ne $changeTombstone) "(found=$($null -ne $changeTombstone), total=$($changesAfterDelete.data.total))"
-Assert '60.internalDetailGone' ((Invoke-RestMethod -Method Get -Uri "$docService/doc/v1/internal/page/$pageId" `
+Assert '60.internalDetailGone' ((Invoke-Json -Method Get -Uri "$docService/doc/internal/page/$pageId" `
     -Headers $internalHeaders).code -eq 40401)
 
 $folderDelete = Invoke-Api Delete "$base/doc/v1/page/$folderId"

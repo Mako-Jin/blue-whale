@@ -26,7 +26,7 @@ function New-Page($spaceId, $parentId, $title) {
 
 # 1) 登录与元信息
 $cred = Get-SmokeAdminCredential
-$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+$login = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body $cred.JsonBody
 Assert '1.login' ($login.code -eq 0 -and $null -ne $login.data.accessToken) "(code=$($login.code))"
 $script:h = @{ Authorization = "Bearer $($login.data.accessToken)" }
@@ -111,8 +111,8 @@ Assert '16.exportHtml' ($html.StatusCode -eq 200 -and $html.Content -match '<h1>
 # 6) 导入 Markdown 覆盖正文
 $tmpFile = Join-Path $env:TEMP "bw-doc-m3-import-$stamp.md"
 Set-Content -Path $tmpFile -Value "# Imported heading`n`nImported body text" -Encoding UTF8
-$import = Invoke-RestMethod -Method Post -Uri "$base/doc/v1/page/$pageAId/import" -Headers $script:h `
-    -Form @{ file = Get-Item $tmpFile; format = 'md' }
+$import = Invoke-Multipart -Uri "$base/doc/v1/page/$pageAId/import" -FilePath $tmpFile `
+    -Fields @{ format = 'md' } -Headers $script:h
 Assert '17.importMarkdown' ($import.code -eq 0 -and ([long]$import.data.revision) -eq 2) `
     "(code=$($import.code), revision=$($import.data.revision), msg=$($import.message))"
 $imported = Invoke-Api Get "$base/doc/v1/page/$pageAId"
@@ -153,7 +153,7 @@ if ($approvalEnabled) {
 
 # 9) 审批内网回调幂等（不存在的实例返回 false，不产生副作用）
 $callbackBody = '{"instanceId":999999999,"status":1}'
-$callback = Invoke-RestMethod -Method Post -Uri "$docService/doc/v1/internal/approval/callback" `
+$callback = Invoke-Json -Method Post -Uri "$docService/doc/internal/approval/callback" `
     -Headers (New-InternalHeaders @{ 'X-Tenant-Id' = '1'; 'X-User-Id' = '1' }) -ContentType 'application/json' -Body $callbackBody
 Assert '26.callbackIdempotent' ($callback.code -eq 0 -and $callback.data -eq $false) `
     "(code=$($callback.code), data=$($callback.data), msg=$($callback.message))"

@@ -22,18 +22,18 @@ $failures = 0
 
 function Find-LedgerRow($fileId) {
     # 台账 keyword 仅匹配 originalName，而本脚本的关键字位于文件内容中，故按 fileId 全量扫描定位
-    $ledger = Invoke-Api Get "$base/agent/knowledge/files/page?current=1&size=200"
+    $ledger = Invoke-Api Get "$base/agent/v1/knowledge/files/page?current=1&size=200"
     return @($ledger.data.records | Where-Object { [long]$_.fileId -eq [long]$fileId })[0]
 }
 
 # 1) 登录与租户上下文
 $cred = Get-SmokeAdminCredential
-$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" -ContentType 'application/json' `
+$login = Invoke-Json -Method Post -Uri "$base/auth/v1/login" -ContentType 'application/json' `
     -Body $cred.JsonBody
 Assert '1.login' ($login.code -eq 0 -and $null -ne $login.data.accessToken) "(code=$($login.code))"
 $script:h = @{ Authorization = "Bearer $($login.data.accessToken)" }
 
-$me = Invoke-Api Get "$base/auth/me"
+$me = Invoke-Api Get "$base/auth/v1/me"
 Assert '2.me' ($me.code -eq 0 -and $null -ne $me.data.tenantId) "(tenantId=$($me.data.tenantId))"
 $tenantId = $me.data.tenantId
 # 内网段要带 X-Internal-Token（令牌下发后裸调一律 403）
@@ -58,14 +58,14 @@ Set-Content -LiteralPath $insidePath -Encoding utf8 `
 
 # 3) 上传到白名单外的桶（default-deny 应跳过）
 $outsideBucket = "kb-private-$stamp"
-$outsideUpload = Invoke-RestMethod -Method Post -Uri "$fileService/file/v1/internal/upload" `
-    -Headers $internalHeaders -Form @{ file = Get-Item -LiteralPath $outsidePath; bucket = $outsideBucket }
+$outsideUpload = Invoke-Multipart -Uri "$fileService/file/v1/internal/upload" -FilePath $outsidePath `
+    -Fields @{ bucket = $outsideBucket } -Headers $internalHeaders
 Assert '3.uploadOutside' ($outsideUpload.code -eq 0 -and $null -ne $outsideUpload.data.id `
         -and $outsideUpload.data.bucket -eq $outsideBucket) `
     "(code=$($outsideUpload.code), bucket=$($outsideUpload.data.bucket))"
 $outsideFileId = $outsideUpload.data.id
 
-$outsideReindex = Invoke-Api Post "$base/agent/knowledge/files/$outsideFileId/reindex"
+$outsideReindex = Invoke-Api Post "$base/agent/v1/knowledge/files/$outsideFileId/reindex"
 Assert '4.reindexOutsideSkipped' ($outsideReindex.code -eq 0 -and $outsideReindex.data -eq $false) `
     "(code=$($outsideReindex.code), data=$($outsideReindex.data))"
 $outsideRow = Find-LedgerRow $outsideFileId
@@ -74,33 +74,33 @@ Assert '5.ledgerOutsideSkipped' ($null -ne $outsideRow -and $outsideRow.indexSta
     "(status=$($outsideRow.indexStatus), chunks=$($outsideRow.chunkCount))"
 Assert '6.ledgerOutsideReason' ($outsideRow.lastError -eq '文件桶未纳入知识库白名单') `
     "(lastError=$($outsideRow.lastError))"
-$outsideHits = Invoke-Api Get "$base/agent/search?q=$outsideKeyword&kind=file&topK=10"
+$outsideHits = Invoke-Api Get "$base/agent/v1/search?q=$outsideKeyword&kind=file&topK=10"
 Assert '7.searchOutsideEmpty' (@($outsideHits.data | Where-Object { $_.path -eq "file:$outsideFileId" }).Count -eq 0) `
     "(hits=$(@($outsideHits.data).Count))"
 
 # 4) 上传到白名单内的默认业务桶（应入库并可检索）
-$insideUpload = Invoke-RestMethod -Method Post -Uri "$fileService/file/v1/internal/upload" `
-    -Headers $internalHeaders -Form @{ file = Get-Item -LiteralPath $insidePath; bucket = 'bluewhale' }
+$insideUpload = Invoke-Multipart -Uri "$fileService/file/v1/internal/upload" -FilePath $insidePath `
+    -Fields @{ bucket = 'bluewhale' } -Headers $internalHeaders
 Assert '8.uploadInside' ($insideUpload.code -eq 0 -and $null -ne $insideUpload.data.id `
         -and $insideUpload.data.bucket -eq 'bluewhale') `
     "(code=$($insideUpload.code), bucket=$($insideUpload.data.bucket))"
 $insideFileId = $insideUpload.data.id
 
-$insideReindex = Invoke-Api Post "$base/agent/knowledge/files/$insideFileId/reindex"
+$insideReindex = Invoke-Api Post "$base/agent/v1/knowledge/files/$insideFileId/reindex"
 Assert '9.reindexInside' ($insideReindex.code -eq 0 -and $insideReindex.data -eq $true) `
     "(code=$($insideReindex.code), data=$($insideReindex.data))"
 $insideRow = Find-LedgerRow $insideFileId
 Assert '10.ledgerInsideIndexed' ($null -ne $insideRow -and $insideRow.indexStatus -eq 'INDEXED' `
         -and [int]$insideRow.chunkCount -gt 0) `
     "(status=$($insideRow.indexStatus), chunks=$($insideRow.chunkCount))"
-$insideHits = Invoke-Api Get "$base/agent/search?q=$insideKeyword&kind=file&topK=10"
+$insideHits = Invoke-Api Get "$base/agent/v1/search?q=$insideKeyword&kind=file&topK=10"
 $insideHit = @($insideHits.data | Where-Object { $_.path -eq "file:$insideFileId" })[0]
 Assert '11.searchInsideHit' ($insideHits.code -eq 0 -and $null -ne $insideHit) `
     "(hits=$(@($insideHits.data).Count))"
 Assert '12.searchInsideKind' ($insideHit.kind -eq 'file') "(kind=$($insideHit.kind))"
 
 # 5) 幂等：白名单外文件重复重建仍应跳过
-$outsideAgain = Invoke-Api Post "$base/agent/knowledge/files/$outsideFileId/reindex"
+$outsideAgain = Invoke-Api Post "$base/agent/v1/knowledge/files/$outsideFileId/reindex"
 Assert '13.reindexOutsideIdempotent' ($outsideAgain.code -eq 0 -and $outsideAgain.data -eq $false) `
     "(data=$($outsideAgain.data))"
 
