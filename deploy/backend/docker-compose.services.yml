@@ -796,6 +796,10 @@ services:
       #   file      —— 正文下载 / 签章件上传走内网通道，无 enabled 开关，直接 500
       #   archive   —— 终态合同推归档快照必失败（enabled 默认 true）
       CONTRACT_APPROVAL_WORKFLOW_URL: "http://bw-workflow:8083"
+      # 合同审批流程定义 ID：yml 里读 ${CONTRACT_APPROVAL_DEFINITION_ID:}，但 compose 之前没透传，
+      # 导致 .env 里配了也进不了容器，submit 恒 400「合同审批流程未配置」。
+      # 定义由 workflow 的 /workflow/v1/internal/definition/ensure 幂等生成（code=CONTRACT_APPROVAL）。
+      CONTRACT_APPROVAL_DEFINITION_ID: "${CONTRACT_APPROVAL_DEFINITION_ID:-}"
       CONTRACT_FILE_URL: "http://bw-file:8085"
       CONTRACT_ARCHIVE_URL: "http://bw-archive:8093"
     ports:
