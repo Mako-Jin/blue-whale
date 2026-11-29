@@ -1,4 +1,5 @@
-"""商城↔支付真实链路冒烟：mall 建单 → pay 建支付单 → 支付成功 → pay 异步通知 → mall 转已支付。
+"""商城↔支付真实链路冒烟：mall 建单 → pay 建支付单 → 支付成功 → pay 异步通知 → mall 转已支付
+→ mall 发支付成功站内信。
 
 与 `scripts/mall-smoke.py` 的区别（也是这个脚本存在的理由）：
 mall-smoke 里的「支付成功」是自己 `POST /mall/internal/order/paid` 伪造的，
@@ -9,11 +10,13 @@ mall-smoke 里的「支付成功」是自己 `POST /mall/internal/order/paid` �
 用法：
     python scripts/mall-pay-chain-smoke.py
     MALL_SMOKE_BASE=http://127.0.0.1:9010 PAY_SMOKE_BASE=http://127.0.0.1:8086 \
-        python scripts/mall-pay-chain-smoke.py
+        MESSAGE_SMOKE_BASE=http://127.0.0.1:8094 python scripts/mall-pay-chain-smoke.py
 
 口径：
 - 业务成功 = HTTP 200 且 code == 0；非 0 记失败并打印原因。
 - 退出码：0 全绿；1 有失败断言。依赖缺失记 SKIP 并在汇总里单列，SKIP 不计失败但会打印。
+- 「支付成功站内信」段的依赖是 whale-message：它在不在线决定这一段是 PASS 还是 SKIP，
+  不要把它当成 mall 的失败——mall 的通知是旁路，消息服务挂了订单照样 PAID。
 """
 import json
 import os
@@ -26,6 +29,11 @@ from datetime import datetime
 
 MALL_BASE = os.environ.get("MALL_SMOKE_BASE", "http://127.0.0.1:9010").rstrip("/")
 PAY_BASE = os.environ.get("PAY_SMOKE_BASE", "http://127.0.0.1:8086").rstrip("/")
+MESSAGE_BASE = os.environ.get("MESSAGE_SMOKE_BASE", "http://127.0.0.1:8094").rstrip("/")
+
+# 支付成功通知的业务类型：必须与 MallMessageClient 里的 BIZ_TYPE_ORDER_PAID 一致
+ORDER_PAID_BIZ_TYPE = "mall-order-paid"
+
 RUN = datetime.now().strftime("%m%d%H%M%S")
 
 HEADERS = {
@@ -105,6 +113,39 @@ def wait_order_paid(order_id, deadline_sec=90):
                 return status, round(time.time() - started, 1), data
         time.sleep(3)
     return status, round(time.time() - started, 1), None
+
+
+def query_paid_notices(order_no, size=10):
+    """查消息服务里该订单的支付成功通知记录；服务不可达返回 None（区别于「查到 0 条」）。
+
+    路径带版本（`/message/v1/`）：消息服务已版本化，直打 `/message/record/page` 会 404。
+    权限码用 super_admin：`sys:message:record:list` 只授平台管理员。
+    """
+    payload, _ = http(MESSAGE_BASE, "GET", "/message/v1/record/page",
+                      params={"current": 1, "size": size,
+                              "bizType": ORDER_PAID_BIZ_TYPE, "bizId": order_no},
+                      timeout=10)
+    if payload.get("code") != 0:
+        return None
+    return (payload.get("data") or {}).get("records") or []
+
+
+def wait_paid_notice(order_no, deadline_sec=60):
+    """轮询直到出现支付成功通知记录；返回 (records, unavailable)。
+
+    通知是旁路：mall 的事务提交后才发，几条轮询之内就该出现；
+    超时返回空列表交给上层判失败，服务不可达单独用 `unavailable` 标出来走 SKIP。
+    """
+    started = time.time()
+    records = []
+    while time.time() - started < deadline_sec:
+        fetched = query_paid_notices(order_no)
+        if fetched is None:
+            return [], True
+        if fetched:
+            return fetched, False
+        time.sleep(2)
+    return records, False
 
 
 def main():
@@ -200,8 +241,31 @@ def main():
                paid_detail.get("payNo"))
         record("chain.pay_to_mall.paidTime", bool(paid_detail.get("payTime")), paid_detail.get("payTime"))
 
-    # ---------- 5 负向：已支付订单不可重复支付 ----------
-    section("5 负向")
+    # ---------- 5 支付成功站内信（mall → message） ----------
+    section("5 支付成功站内信（mall → message）")
+    notices, unavailable = wait_paid_notice(order_no)
+    if unavailable:
+        skip("chain.mall_to_message.*", f"消息服务不可达 {MESSAGE_BASE}")
+    elif not notices:
+        record("chain.mall_to_message.record", False, f"订单 {order_no} 无支付成功通知记录")
+    else:
+        notice = notices[0]
+        record("chain.mall_to_message.record", True, f"id={notice.get('id')}")
+        record("chain.mall_to_message.template",
+               notice.get("templateCode") == "MALL_ORDER_PAID", notice.get("templateCode"))
+        # 渠道码必须是 INAPP：写成 IN_APP 消息服务回 400，旁路 catch 掉就静默不发
+        record("chain.mall_to_message.channel", notice.get("channels") == "INAPP", notice.get("channels"))
+        record("chain.mall_to_message.status", notice.get("status") == "SENT", notice.get("status"))
+        # 模板渲染：变量替换成功才会带上订单号，占位符没换掉会原样留 ${orderNo}
+        content = notice.get("content") or ""
+        record("chain.mall_to_message.rendered", order_no in content and "${" not in content,
+               content[:80])
+        record("chain.mall_to_message.locale", notice.get("locale") == "zh-CN", notice.get("locale"))
+        # 幂等：一条订单只应有一条通知（重放回调由 markPaid 的状态判断挡掉）
+        record("chain.mall_to_message.single", len(notices) == 1, f"记录数={len(notices)}")
+
+    # ---------- 6 负向：已支付订单不可重复支付 ----------
+    section("6 负向")
     dup, _ = http(MALL_BASE, "POST", f"/mall/v1/order/{order_id}/pay")
     record("order.pay.afterPaid.rejected", dup.get("code") not in (0, None),
            f"code={dup.get('code')} {str(dup.get('message'))[:80]}")

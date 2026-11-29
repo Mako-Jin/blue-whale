@@ -99,7 +99,7 @@
 
 | # | 阻塞 | 级别 | 受影响事项 | 解除条件 |
 |---|---|---|---|---|
-| B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 五条业务链路全部实跑全绿**：CRM→ERP、ERP→MES→ERP、全链状态+审计留痕（见第 20 条）、forum→file 申诉材料、mall→pay→mall 支付通知（见第 21 条）；「支付→消息通知」经查证**代码里不存在**（无 MQ/HTTP 通道、无模板），转为功能缺口待产品确认 | P0 → 低 | 上线前全部服务 | 缺口项：支付成功用户通知（加模板 + mall 支付后调 message，或加 PAY_PAID 事件） |
+| B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 五条业务链路全部实跑全绿**：CRM→ERP、ERP→MES→ERP、全链状态+审计留痕（见第 20 条）、forum→file 申诉材料、mall→pay→mall 支付通知（见第 21 条）；「支付→消息通知」经查证**代码里不存在**（无 MQ/HTTP 通道、无模板），转为功能缺口——**2026-11-29 已补齐站内信闭环（见第 26 条：mall 回调提交后发 `MALL_ORDER_PAID`，实跑 31/31）**，邮件/短信渠道仍待产品确认 | P0 → 低 | 上线前全部服务 | 仅剩「多渠道（邮件/短信）扩展」待产品确认，`channels` 数组已可加 |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
 | B3 | ~~本机 Docker 未运行~~ → **2026-11-29 已收口（不依赖 Testcontainers）**：`scripts/pay-concurrency-smoke.py` 对运行中的 bw-pay 打真并发，**33/33 全绿**；32 并发下只 1 单成功、流水/通知各 1 条、refund 并发只成功 1 笔且金额不翻倍（见第 22 条）。幂等的本质是「条件更新在真并发下只让一个事务命中」，真容器 + 真 MySQL 比 Mock 单测更有说服力 | 中 → 低 | 支付并发/幂等 | 若要回归到 CI，再补 Testcontainers 基座复用同一套断言 |
 | B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
@@ -598,3 +598,52 @@
       ③ `bw-chain-1` 的「15.retry 幂等」原先是打印 SKIP 不计结果的空档，改为断言
         「重推被拒（code≠0）且拒绝后 ERP 单号不变」，把这条防线真正纳入断言集。
 
+
+26. **「支付成功通知用户」从能力缺口补成闭环：mall 提交后发站内信（2026-11-29 晚）**。
+    - 背景：第 21 条查证 pay/mall **既无 message 客户端也无 MQ**、`msg_template` 只有 `SYSTEM_NOTICE`，
+      用户付完钱收不到任何通知。本次补**最小可用闭环**：只接站内信（`INAPP`），
+      邮件/短信留待产品确认——`channels` 本来就是数组，扩渠道不动模板与调用方结构。
+    - **发送点必须在事务提交之后**：`OrderAppServiceImpl#notifyOrderPaidAfterCommit` 用
+      `TransactionSynchronizationManager.registerSynchronization(...afterCommit)`。若在事务内发，
+      回滚时订单还是待支付，用户却已收到「支付成功」；`TenantContext` 是 ThreadLocal，
+      租户 ID 与订单字段在**注册前取成局部变量**，不能指望回调执行时上下文还在。
+      无事务上下文（单测直调）时直接发，行为可预期。
+    - **幂等边界落在状态判断上**：`markPaid` 对非 `PENDING_PAYMENT` 直接 return，重复回调既不置位
+      也不发通知；客户端再兜一层 `idempotencyKey = mall-order-paid:{orderNo}`（消息服务同租户同键返既有消息）。
+    - **`MallMessageClient`**：只调 `POST /message/v1/internal/send`，传 `templateCode` + `payload`
+      而不是拼中文标题正文——站内信按接收者语言渲染（V10 口径），拼中文会把语言固化在生产者侧。
+      默认服务名用**真实注册名** `whale-service-message`（写 `whale-message` 是第 24 条那个静默缺陷）。
+      失败只 `log.warn`，绝不抛回支付回调：钱已经收了，通知发不出去不能把回调打成失败，
+      否则支付方会无限重试。开关 `WHALE_MALL_ORDER_PAID_NOTIFY_ENABLED=false` 只停通知、不影响入账。
+    - **模板中英成对**：`V11__mall_order_paid_template.sql`（同时补 `init.sql`，供既有库与全新库两条路），
+      `${orderNo}` / `${amount}`；实跑记录 `title=订单支付成功`、`content=您的订单 MO… 已支付成功，实付金额 199.00 元。`
+    - **验证**：`scripts/mall-pay-chain-smoke.py` 从 24 项扩到 **31 项全绿**，新增第 5 段
+      「支付成功站内信（mall → message）」7 项：记录存在 / `templateCode=MALL_ORDER_PAID` /
+      `channels=INAPP` / `status=SENT` / 占位符已渲染（含订单号且不留 `${`）/ `locale=zh-CN` / **只有 1 条**。
+      单测另加 `MallMessageClientTest`（6 项：模板与渠道/开关关闭不发/缺接收人跳过/金额为空容错/
+      服务不可用不抛/业务码非 0 不抛）与 `OrderAppServiceImplTest` 两项（金额取实付、重复回调不重复发）。
+    - **英文渲染单独取证**：显式 `locale=en-US` 直调内网接口（临时 `bizType=mall-order-paid-en-check`），
+      记录为 `Payment successful / Your order MO-EN-CHECK has been paid successfully. Amount paid: 12.34.`，
+      说明 V11 的 en 行与 V10 的语言裁决链路都通，不必等真实英文用户来试。
+    - 口径提醒：`msg_record.channels` 落的是 `INAPP`（枚举值），不是 `IN_APP`；
+      查记录走 `/message/v1/record/page`（已版本化），权限码 `sys:message:record:list`。
+
+27. **内网令牌生效后的连带失效：冒烟脚本直调 `/internal/**` 全 403（2026-11-29 晚）**。
+    - 第 25 条把 `WHALE_INTERNAL_TOKEN` 真正打开后，**脚本这一层没人跟着改**：
+      脚本在本机直连容器端口（不经网关），`/mall/internal/**`、`/file/v1/internal/**`、
+      `/doc/v1/internal/**` 一律回 `403 内网接口令牌缺失或不正确`。
+      `mall-smoke.py` 当场从 77/77 掉到 **73/77**（4 项内网断言红），`file-smoke.py`、
+      `pay-concurrency-smoke.py` 同口径——它们绿过，但那是在令牌为空（fail-open）的时候。
+    - **修法（统一取令牌，不各写一份）**：Python 侧新增 `scripts/lib/smoke_internal_token.py`
+      （环境变量 `WHALE_INTERNAL_TOKEN` > 仓库 `deploy/backend/.env`，容器就是吃这个文件起的；
+      取不到打印 WARN 并照常发请求，由服务侧 403 暴露，**不做静默跳过**），
+      在请求头合并点统一 `apply(headers, path)`。PS 侧在 `scripts/smoke/lib/common.ps1` 增
+      `Get-WhaleInternalToken` / `New-InternalHeaders`，8 个直连内网的脚本改为 `New-InternalHeaders @{...}`。
+    - **口径边界**：故意**没有**给「经网关断言 403」的负向用例加令牌
+      （`bw-doc-smoke`、`bw-doc-m1` 的 `internalDeny`、`bw-music-m5`/`bw-video-m5` 的网关探针）——
+      带了令牌就验不出「网关拦截」。
+    - **验证**：`mall-smoke` **77/77**、`file-smoke` **9/9**（`internalUpload` 由 403 转 200）、
+      `pay-concurrency-smoke` **33/33**（8 并发档）实跑全绿；内网令牌辅助函数用
+      `/mall/internal/order/paid` 探针实机验证（带令牌回业务码 45030「订单不存在」、不带令牌 403），
+      8 个改动脚本语法解析全部通过。
+      **未实跑**：doc/contract/agent 系列脚本（对应服务未起），仅语法校验与辅助函数实机验证。

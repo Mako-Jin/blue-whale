@@ -1,6 +1,7 @@
 package com.bluewhale.mall.order.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.mall.aftersale.application.service.AfterSaleAppService;
 import com.bluewhale.mall.cart.domain.model.CartItem;
 import com.bluewhale.mall.cart.domain.repository.CartRepository;
@@ -36,11 +37,14 @@ import com.bluewhale.mall.order.domain.model.OrderItem;
 import com.bluewhale.mall.order.domain.model.OrderLog;
 import com.bluewhale.mall.order.domain.model.OrderStatus;
 import com.bluewhale.mall.order.domain.repository.OrderRepository;
+import com.bluewhale.mall.order.infrastructure.client.MallMessageClient;
 import com.bluewhale.mall.order.infrastructure.client.PayInternalClient;
 import com.bluewhale.mall.pricing.application.service.FreightTemplateAppService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -96,6 +100,9 @@ public class OrderAppServiceImpl implements OrderAppService {
 
     /** whale-pay 内网客户端（服务间直连） */
     private final PayInternalClient payInternalClient;
+
+    /** whale-message 内网客户端（支付成功站内信，旁路失败不影响订单） */
+    private final MallMessageClient mallMessageClient;
 
     /** 售后应用服务（退款唯一入口） */
     private final AfterSaleAppService afterSaleAppService;
@@ -299,6 +306,38 @@ public class OrderAppServiceImpl implements OrderAppService {
         order.pay(command.getPayNo(), LocalDateTime.now());
         orderRepository.update(order);
         orderRepository.appendLog(order.getId(), systemLog("PAY", from, statusName(order), "支付回调"));
+        // 只有真正发生状态迁移的这一次才发通知：上面的状态判断让重复回调提前 return，
+        // 幂等边界天然把「同一订单多次通知」挡在门外
+        notifyOrderPaidAfterCommit(order, command.getPaidAmount());
+    }
+
+    /**
+     * 在事务提交后发送「订单支付成功」站内信。
+     *
+     * <p>必须等提交：事务回滚时订单还是待支付，通知却已发出，用户会收到一条
+     * 指向未支付订单的消息。租户与订单字段在注册时先取成局部变量——
+     * {@code TenantContext} 是 ThreadLocal，不能指望回调执行时仍然有效。</p>
+     *
+     * @param order  已完成支付置位的订单
+     * @param amount 实付金额（回调载荷；为空时回落订单应付金额）
+     */
+    private void notifyOrderPaidAfterCommit(MallOrder order, BigDecimal amount) {
+        Long tenantId = TenantContext.get();
+        String orderNo = order.getOrderNo();
+        Long buyerId = order.getBuyerUserId();
+        BigDecimal paidAmount = amount != null ? amount : order.getTotalAmount();
+        Runnable notify = () -> mallMessageClient.sendOrderPaid(tenantId, orderNo, paidAmount, buyerId);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    notify.run();
+                }
+            });
+        } else {
+            // 无事务上下文（单测直调、非事务调用点）时直接发，行为可预期
+            notify.run();
+        }
     }
 
     @Override

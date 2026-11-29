@@ -21,6 +21,7 @@ import com.bluewhale.mall.config.MallProperties;
 import com.bluewhale.mall.coupon.application.service.CouponAppService;
 import com.bluewhale.mall.coupon.domain.model.CouponUser;
 import com.bluewhale.mall.order.application.command.OrderCreateCommand;
+import com.bluewhale.mall.order.application.command.OrderPaidCommand;
 import com.bluewhale.mall.order.application.command.OrderPreviewCommand;
 import com.bluewhale.mall.order.application.view.OrderPreviewView;
 import com.bluewhale.mall.order.application.view.OrderView;
@@ -28,6 +29,7 @@ import com.bluewhale.mall.order.domain.model.MallOrder;
 import com.bluewhale.mall.order.domain.model.OrderItem;
 import com.bluewhale.mall.order.domain.model.OrderStatus;
 import com.bluewhale.mall.order.domain.repository.OrderRepository;
+import com.bluewhale.mall.order.infrastructure.client.MallMessageClient;
 import com.bluewhale.mall.order.infrastructure.client.PayInternalClient;
 import com.bluewhale.mall.pricing.application.service.FreightTemplateAppService;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,6 +89,9 @@ class OrderAppServiceImplTest {
 
     @Mock
     private PayInternalClient payInternalClient;
+
+    @Mock
+    private MallMessageClient mallMessageClient;
 
     @Mock
     private AfterSaleAppService afterSaleAppService;
@@ -587,5 +592,47 @@ class OrderAppServiceImplTest {
         orderAppService.cancel(5L, "不想要了", actor);
 
         verify(payInternalClient).cancel("MO20261106000001");
+    }
+
+    @Test
+    @DisplayName("支付回调置为已支付后发一条站内信")
+    void markPaidSendsInAppNotice() {
+        MallOrder order = existingOrder();
+        when(orderRepository.findByOrderNo("MO20261106000001")).thenReturn(Optional.of(order));
+
+        orderAppService.markPaid(paidCommand(new BigDecimal("39.80")));
+
+        assertThat(order.getStatus()).isEqualTo(OrderStatus.PAID);
+        // 金额取回调载荷的实付金额（对账口径），不是订单应付金额
+        verify(mallMessageClient).sendOrderPaid(any(), eq("MO20261106000001"),
+                eq(new BigDecimal("39.80")), eq(7L));
+    }
+
+    @Test
+    @DisplayName("重复支付回调不改状态也不重复发站内信")
+    void markPaidTwiceSendsOnce() {
+        MallOrder order = existingOrder();
+        order.setStatus(OrderStatus.PAID);
+        when(orderRepository.findByOrderNo("MO20261106000001")).thenReturn(Optional.of(order));
+
+        orderAppService.markPaid(paidCommand(new BigDecimal("39.80")));
+
+        // 幂等边界在状态判断上：非 PENDING_PAYMENT 直接 return，通知也一并跳过
+        verify(mallMessageClient, never()).sendOrderPaid(any(), any(), any(), any());
+        verify(orderRepository, never()).update(any(MallOrder.class));
+    }
+
+    /**
+     * 构造支付回调命令。
+     *
+     * @param paidAmount 实付金额
+     * @return 回调命令
+     */
+    private OrderPaidCommand paidCommand(BigDecimal paidAmount) {
+        OrderPaidCommand command = new OrderPaidCommand();
+        command.setOrderNo("MO20261106000001");
+        command.setPayNo("PAY-20261106000001");
+        command.setPaidAmount(paidAmount);
+        return command;
     }
 }

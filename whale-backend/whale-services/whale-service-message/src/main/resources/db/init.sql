@@ -185,6 +185,21 @@ WHERE NOT EXISTS (SELECT 1 FROM msg_template
                   WHERE id = 900000000000000002
                      OR (tenant_id = 1 AND template_code = 'SYSTEM_NOTICE' AND locale = 'en-US'));
 
+-- 商城支付成功站内信（whale-mall 在订单 PENDING_PAYMENT → PAID 之后发送，见 V11 迁移）
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000003, 1, 'MALL_ORDER_PAID', '订单支付成功', 'zh-CN', '订单支付成功', '您的订单 ${orderNo} 已支付成功，实付金额 ${amount} 元。', 1, '商城支付成功站内信：变量 orderNo / amount'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM msg_template
+                  WHERE id = 900000000000000003
+                     OR (tenant_id = 1 AND template_code = 'MALL_ORDER_PAID' AND locale = 'zh-CN'));
+
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000004, 1, 'MALL_ORDER_PAID', 'Payment successful', 'en-US', 'Payment successful', 'Your order ${orderNo} has been paid successfully. Amount paid: ${amount}.', 1, 'Mall order paid notice (en): vars orderNo / amount'
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM msg_template
+                  WHERE id = 900000000000000004
+                     OR (tenant_id = 1 AND template_code = 'MALL_ORDER_PAID' AND locale = 'en-US'));
+
 -- ---------------------------------------------------------------------
 -- 5. 操作审计日志表（whale-spring-boot-starter @AuditLog 切面采集，
 --    结构与 bluewhale_auth.audit_log 一致；模板增删改与投递重试均写入）

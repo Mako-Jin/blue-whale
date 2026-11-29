@@ -90,6 +90,14 @@ whale:
       # 配置了 base-url 则跳过服务发现直连（本机联调用）
       # base-url: http://127.0.0.1:8086
       timeout-seconds: ${WHALE_MALL_PAY_TIMEOUT_SECONDS:3}
+    # 支付成功站内信（whale-message 内网客户端；通知是旁路，失败不影响订单状态）
+    message:
+      service-name: ${WHALE_MALL_MESSAGE_SERVICE:whale-service-message}
+      # 配置了 base-url 则跳过服务发现直连（本机联调用）
+      # base-url: http://127.0.0.1:8094
+      timeout-seconds: ${WHALE_MALL_MESSAGE_TIMEOUT_SECONDS:3}
+      # 关掉只停通知，不影响支付入账
+      order-paid-enabled: ${WHALE_MALL_ORDER_PAID_NOTIFY_ENABLED:true}
 
 mybatis-plus:
   configuration:
