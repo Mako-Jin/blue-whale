@@ -101,7 +101,7 @@
 |---|---|---|---|---|
 | B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 五条业务链路全部实跑全绿**：CRM→ERP、ERP→MES→ERP、全链状态+审计留痕（见第 20 条）、forum→file 申诉材料、mall→pay→mall 支付通知（见第 21 条）；「支付→消息通知」经查证**代码里不存在**（无 MQ/HTTP 通道、无模板），转为功能缺口待产品确认 | P0 → 低 | 上线前全部服务 | 缺口项：支付成功用户通知（加模板 + mall 支付后调 message，或加 PAY_PAID 事件） |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
-| B3 | ~~本机 Docker 未运行~~ → **2026-11-28 已启动**（Redis/RabbitMQ/Nacos 全 healthy）；阻塞点转为「仓库无 Testcontainers 基座，压测须先起服务实例」 | 中 | 支付并发/幂等集成测试（待做 3） | 依赖矩阵与用例设计先落地，再按需起服务实例 |
+| B3 | ~~本机 Docker 未运行~~ → **2026-11-29 已收口（不依赖 Testcontainers）**：`scripts/pay-concurrency-smoke.py` 对运行中的 bw-pay 打真并发，**33/33 全绿**；32 并发下只 1 单成功、流水/通知各 1 条、refund 并发只成功 1 笔且金额不翻倍（见第 22 条）。幂等的本质是「条件更新在真并发下只让一个事务命中」，真容器 + 真 MySQL 比 Mock 单测更有说服力 | 中 → 低 | 支付并发/幂等 | 若要回归到 CI，再补 Testcontainers 基座复用同一套断言 |
 | B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
 | B5 | 支付部署侧身份与租户白名单未下发 | 高 | 支付内网鉴权「代码侧就绪、部署侧未落地」 | 下发 `issuer-id`/`issuer-secret` + 租户白名单 + NetworkPolicy |
 | B6 | 蓝图 §十 五项待拍板 | 高 | M2 排期：目标形态、目标行业、移动端、试点客户、商城去留 | 产品/业务方决策 |
@@ -493,3 +493,18 @@
       **面向用户的通知能力缺口**（支付成功用户收不到任何消息），不是一条「待验证的链路」。
       是否补：加模板 + mall 支付成功后调 `POST /message/...` 或加 `PAY_PAID` 事件，需产品确认。
       pay 现有的「通知」只有对业务方的 HTTP 回调（含指数退避重试 + DEAD 人工重试）。
+22. **B3 支付并发/幂等实机收口（2026-11-29，`scripts/pay-concurrency-smoke.py` 33/33）**。
+    - **为什么不需要 Testcontainers**：幂等性的本质是「条件更新在真并发下只让一个事务命中」，
+      真容器 + 真 MySQL 打并发即可证伪，Mock 单测反而证不了锁与隔离级别。脚本用
+      `threading.Barrier` 让 N 个请求尽量同刻发出，业务成功按 `code==0` 统计。
+    - **并发支付（16/32 两档都跑）**：同一支付单 `POST /pay/v1/internal/order/{orderNo}/pay`，
+      **成功恒为 1**，其余全部 `code=400 只有待支付的支付单可以支付`（`CREATED → PAYING` 条件抢占，
+      `PayOrderServiceImpl#claimTransition`），单轮耗时 0.34–0.41s。
+    - **副作用只发生一次（跨服务核）**：`pay_transaction` 每单只有 1 条 PAY、1 条 REFUND
+      （`MO20261129000005/06` 真值核对），`pay_notify_task` 只有 1 条 PAID 且 `status=SUCCESS`，
+      商城订单只被推进一次且 `payNo` 与支付单一致——**32 并发也没有重复记账或重复通知**。
+    - **并发退款**：两笔不同 `clientRequestId` 的全额退款同刻打，只成功 1 笔
+      （`applyRefund` 原子累计 0 行即回滚），`refundAmount` 等于应付金额、**没有翻倍**；
+      再退一次被拒「支付单已全额退款」。
+    - **一个口径提醒**：`pay` 的 VO 字段叫 `refundAmount`（不是 `refundedAmount`），
+      另有 `refundableAmount`；写断言时按 VO 实际字段取值，别照 DTO 猜。
