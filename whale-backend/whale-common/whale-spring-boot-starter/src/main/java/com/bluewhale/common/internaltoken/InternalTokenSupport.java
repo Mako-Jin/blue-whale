@@ -1,5 +1,6 @@
 package com.bluewhale.common.internaltoken;
 
+import com.bluewhale.common.tenant.TenantHeaderInterceptor;
 import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.web.client.RestClient;
 
@@ -49,10 +50,15 @@ public final class InternalTokenSupport {
     /**
      * 构造带内网令牌头的 RestClient.Builder（等价于 {@code RestClient.builder()} 的安全替换）
      *
-     * @return 已挂载令牌拦截器的 Builder，可继续链式定制
+     * <p>同时挂载租户头拦截器 {@link TenantHeaderInterceptor}：服务间直连不经过网关，
+     * 没人替调用方补 {@code X-Tenant-Id}，而 auth 的通讯录等端点缺租户会整请求失败。</p>
+     *
+     * @return 已挂载令牌与租户拦截器的 Builder，可继续链式定制
      */
     public static RestClient.Builder builder() {
-        return RestClient.builder().requestInterceptor(interceptor());
+        return RestClient.builder()
+                .requestInterceptor(new TenantHeaderInterceptor())
+                .requestInterceptor(interceptor());
     }
 
     /**
