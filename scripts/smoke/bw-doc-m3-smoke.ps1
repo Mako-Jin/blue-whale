@@ -154,7 +154,7 @@ if ($approvalEnabled) {
 # 9) 审批内网回调幂等（不存在的实例返回 false，不产生副作用）
 $callbackBody = '{"instanceId":999999999,"status":1}'
 $callback = Invoke-RestMethod -Method Post -Uri "$docService/doc/v1/internal/approval/callback" `
-    -Headers @{ 'X-Tenant-Id' = '1'; 'X-User-Id' = '1' } -ContentType 'application/json' -Body $callbackBody
+    -Headers (New-InternalHeaders @{ 'X-Tenant-Id' = '1'; 'X-User-Id' = '1' }) -ContentType 'application/json' -Body $callbackBody
 Assert '26.callbackIdempotent' ($callback.code -eq 0 -and $callback.data -eq $false) `
     "(code=$($callback.code), data=$($callback.data), msg=$($callback.message))"
 

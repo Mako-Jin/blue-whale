@@ -210,7 +210,8 @@ $unstar = Invoke-Api Post "$base/doc/v1/page/$pageId/star"
 Assert '46.starRemove' ($unstar.code -eq 0 -and -not $unstar.data.starred)
 
 # 8) 内网增量同步（服务直连，网关路径不可达已在上方校验）
-$internalHeaders = @{ 'X-Tenant-Id' = "$tenantId"; 'X-User-Id' = '1'; 'X-Username' = 'admin' }
+# 内网段要带 X-Internal-Token（令牌下发后裸调一律 403）
+$internalHeaders = New-InternalHeaders @{ 'X-Tenant-Id' = "$tenantId"; 'X-User-Id' = '1'; 'X-Username' = 'admin' }
 $changes = Invoke-RestMethod -Method Get -Uri "$docService/doc/v1/internal/page/changes?current=1&size=50" `
     -Headers $internalHeaders
 Assert '47.internalChanges' ($changes.code -eq 0) "(code=$($changes.code))"

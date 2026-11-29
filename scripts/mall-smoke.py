@@ -14,6 +14,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+
+import smoke_internal_token as internal_token  # noqa: E402
+
 BASE = "http://127.0.0.1:9010"
 HEADERS = {
     "X-User-Id": "1",
@@ -41,7 +45,8 @@ def call(method, path, body=None, params=None, headers=None, name=None, expect=0
     elif body is not None:
         data = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=data, method=method)
-    for key, value in {**HEADERS, **(headers or {})}.items():
+    # 内网段（/mall/internal/**）在令牌下发后要校验 X-Internal-Token，脚本直连容器也不能例外
+    for key, value in internal_token.apply({**HEADERS, **(headers or {})}, path).items():
         req.add_header(key, value)
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:

@@ -204,7 +204,8 @@ if ($env:MYSQL_PASSWORD -and (Test-Path $mysqlBin)) {
     $orphanId = [long]$stamp
     $orphanFileId = $orphanId + 100000000
     Invoke-Sql "INSERT INTO doc_page_attachment (id, tenant_id, page_id, file_id, original_name, content_type, file_size, usage_type, sort_no, create_time, update_time, deleted) VALUES ($orphanId, $tenantId, 777777777, $orphanFileId, 'orphan.svg', 'image/svg+xml', 10, 'ATTACHMENT', 0, NOW() - INTERVAL 2 DAY, NOW() - INTERVAL 2 DAY, 0);" | Out-Null
-    $cleanup = Invoke-RestMethod -Method Post -Uri "$docService/doc/v1/internal/ops/orphan-attachment-cleanup"
+    $cleanup = Invoke-RestMethod -Method Post -Uri "$docService/doc/v1/internal/ops/orphan-attachment-cleanup" `
+        -Headers (New-InternalHeaders @{ 'X-Tenant-Id' = "$tenantId" })
     Assert '29.orphanCleanupTrigger' ($cleanup.code -eq 0 -and [int]$cleanup.data.removed -ge 1) `
         "(removed=$($cleanup.data.removed))"
     $orphanLeft = Invoke-Sql "SELECT COUNT(*) FROM doc_page_attachment WHERE id=$orphanId;"

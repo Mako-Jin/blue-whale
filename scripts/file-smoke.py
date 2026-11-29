@@ -14,6 +14,10 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+
+import smoke_internal_token as internal_token  # noqa: E402
 from datetime import datetime
 
 BASE = os.environ.get("FILE_SMOKE_BASE", "http://127.0.0.1:8085")
@@ -51,7 +55,9 @@ def request(method, path, body=None, content_type=None, raw=False):
     headers = dict(HEADERS)
     if content_type:
         headers["Content-Type"] = content_type
-    req = urllib.request.Request(url, data=body, headers=headers, method=method)
+    # 内网段（/file/v1/internal/**）在令牌下发后要校验 X-Internal-Token
+    req = urllib.request.Request(url, data=body, headers=internal_token.apply(headers, path),
+                                 method=method)
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
             payload = resp.read()

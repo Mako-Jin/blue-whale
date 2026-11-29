@@ -38,7 +38,8 @@ $meta = Invoke-Api Get "$base/doc/v1/meta"
 Assert '2.docMeta' ($meta.code -eq 0 -and $meta.data.service -eq 'whale-doc') "(service=$($meta.data.service))"
 $tenantId = $meta.data.tenantId
 if ($null -eq $tenantId) { $tenantId = 1 }
-$internalHeaders = @{ 'X-Tenant-Id' = "$tenantId"; 'X-User-Id' = '1'; 'X-Username' = 'admin' }
+# 内网段要带 X-Internal-Token（令牌下发后裸调一律 403）
+$internalHeaders = New-InternalHeaders @{ 'X-Tenant-Id' = "$tenantId"; 'X-User-Id' = '1'; 'X-Username' = 'admin' }
 
 # 2) 公开空间 + 已发布页面（唯一关键词用于检索断言）
 $stamp = [DateTime]::Now.ToString('yyyyMMddHHmmss')

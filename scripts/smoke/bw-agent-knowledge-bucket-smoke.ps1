@@ -36,7 +36,8 @@ $script:h = @{ Authorization = "Bearer $($login.data.accessToken)" }
 $me = Invoke-Api Get "$base/auth/me"
 Assert '2.me' ($me.code -eq 0 -and $null -ne $me.data.tenantId) "(tenantId=$($me.data.tenantId))"
 $tenantId = $me.data.tenantId
-$internalHeaders = @{
+# 内网段要带 X-Internal-Token（令牌下发后裸调一律 403）
+$internalHeaders = New-InternalHeaders @{
     'X-Tenant-Id' = "$tenantId"
     'X-User-Id'   = "$($me.data.userId)"
     'X-Username'  = "$($me.data.username)"

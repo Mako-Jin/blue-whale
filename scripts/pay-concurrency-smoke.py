@@ -26,6 +26,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib"))
+
+import smoke_internal_token as internal_token  # noqa: E402
 from datetime import datetime
 
 MALL_BASE = os.environ.get("MALL_SMOKE_BASE", "http://127.0.0.1:9010").rstrip("/")
@@ -68,7 +72,8 @@ def http(base, method, path, body=None, params=None, headers=None, timeout=30):
             url += "?" + urllib.parse.urlencode(clean)
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method)
-    for key, value in {**HEADERS, **(headers or {})}.items():
+    # 内网段（/pay/v1/internal/**）在令牌下发后要校验 X-Internal-Token，并发请求同样要带
+    for key, value in internal_token.apply({**HEADERS, **(headers or {})}, path).items():
         req.add_header(key, value)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:

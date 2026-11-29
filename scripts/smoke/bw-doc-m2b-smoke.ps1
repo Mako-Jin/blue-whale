@@ -33,7 +33,8 @@ $meta = Invoke-Api Get "$base/doc/v1/meta"
 Assert '2.meta' ($meta.code -eq 0 -and $meta.data.service -eq 'whale-doc') "(service=$($meta.data.service))"
 $tenantId = $meta.data.tenantId
 $adminId = [long]$meta.data.userId
-$internalHeaders = @{ 'X-Tenant-Id' = "$tenantId"; 'X-User-Id' = "$adminId"; 'X-Username' = 'admin' }
+# 内网段要带 X-Internal-Token（令牌下发后裸调一律 403）
+$internalHeaders = New-InternalHeaders @{ 'X-Tenant-Id' = "$tenantId"; 'X-User-Id' = "$adminId"; 'X-Username' = 'admin' }
 
 # 2) 创建协作用户并授予 doc_member，用于 ACL 可见性验证
 # T-03：测试用户初始口令不再硬编码，必须经环境变量提供

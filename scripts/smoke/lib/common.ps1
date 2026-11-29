@@ -21,6 +21,69 @@ if ($PSVersionTable.PSVersion.Major -lt 6) {
 
 <#
 .SYNOPSIS
+取内网共享令牌（X-Internal-Token），供直连服务容器的冒烟脚本使用。
+.DESCRIPTION
+2026-11-29 起 `WHALE_INTERNAL_TOKEN` 真正生效，`/internal/**` 一律校验令牌；
+冒烟脚本直连容器端口（不经网关）时若不带头就是 403，很容易被误读成「服务坏了」。
+取法：环境变量 WHALE_INTERNAL_TOKEN > 仓库 deploy/backend/.env（容器就是吃这个文件起的；
+可用 WHALE_ENV_FILE 覆盖）> 空串。取不到不报错，由服务侧 403 暴露。
+.PARAMETER EnvFile
+显式指定 .env 路径（默认 deploy/backend/.env）。
+.OUTPUTS
+字符串：令牌；取不到为空串。
+#>
+function Get-WhaleInternalToken {
+    param([string]$EnvFile)
+    if ($null -ne $script:WhaleInternalToken) { return $script:WhaleInternalToken }
+    $token = $env:WHALE_INTERNAL_TOKEN
+    if (-not $token) {
+        if (-not $EnvFile) {
+            $EnvFile = if ($env:WHALE_ENV_FILE) {
+                $env:WHALE_ENV_FILE
+            } else {
+                # 本文件在 scripts/smoke/lib 下：仓库根 = 上三级
+                Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'deploy/backend/.env'
+            }
+        }
+        if (Test-Path -LiteralPath $EnvFile) {
+            foreach ($line in (Get-Content -LiteralPath $EnvFile -Encoding UTF8)) {
+                if ($line -match '^\s*WHALE_INTERNAL_TOKEN\s*=(.*)$') {
+                    $token = $Matches[1].Trim().Trim('"').Trim("'")
+                    break
+                }
+            }
+        }
+    }
+    $script:WhaleInternalToken = $token
+    return $token
+}
+
+<#
+.SYNOPSIS
+在给定请求头上补 `X-Internal-Token`（不改入参，返回新哈希表）。
+.DESCRIPTION
+仅用于**直连服务容器**的内网调用。经网关断言 403 的负向用例不要用本函数，
+带了令牌就验不出「网关拦截」了。
+.PARAMETER Headers
+原有请求头。
+.OUTPUTS
+Hashtable：补齐令牌后的请求头。
+#>
+function New-InternalHeaders {
+    param([hashtable]$Headers = @{})
+    $merged = @{}
+    foreach ($key in $Headers.Keys) { $merged[$key] = $Headers[$key] }
+    $token = Get-WhaleInternalToken
+    if ($token) {
+        $merged['X-Internal-Token'] = $token
+    } else {
+        Write-Host '  WARN 未取到 WHALE_INTERNAL_TOKEN，直调 /internal/** 预期 403' -ForegroundColor Yellow
+    }
+    return $merged
+}
+
+<#
+.SYNOPSIS
 获取冒烟脚本的管理员登录凭据（T-03：仓库不再硬编码默认口令）。
 .DESCRIPTION
 用户名默认取 SMOKE_USERNAME（缺省 admin）；口令必须来自环境变量 SMOKE_PASSWORD，
