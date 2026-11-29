@@ -62,7 +62,7 @@ class DocFileClientTest {
         server.createContext("/", this::handle);
         server.start();
         when(instance.getUri()).thenReturn(URI.create("http://localhost:" + server.getAddress().getPort()));
-        when(discoveryClient.getInstances("whale-file")).thenReturn(List.of(instance));
+        when(discoveryClient.getInstances("whale-service-file")).thenReturn(List.of(instance));
         client = new DocFileClient(discoveryClient);
     }
 
@@ -204,7 +204,7 @@ class DocFileClientTest {
 
     @Test
     void uploadShouldFailWhenServiceUnavailable() throws IOException {
-        when(discoveryClient.getInstances("whale-file")).thenReturn(List.of());
+        when(discoveryClient.getInstances("whale-service-file")).thenReturn(List.of());
 
         assertThatThrownBy(() -> client.upload(file("a.txt", "text/plain"), "doc", 7L, 3L))
                 .isInstanceOf(BizException.class)

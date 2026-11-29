@@ -30,7 +30,7 @@ public class PdmIntAlertClientImpl implements PdmIntAlertClient {
     private static final int CODE_SUCCESS = 0;
 
     /** 消息服务名 */
-    private static final String SERVICE_NAME = "whale-message";
+    private static final String SERVICE_NAME = "whale-service-message";
 
     private final DiscoveryClient discoveryClient;
 

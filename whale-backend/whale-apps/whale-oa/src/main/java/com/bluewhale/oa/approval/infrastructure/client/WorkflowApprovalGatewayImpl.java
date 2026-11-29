@@ -56,7 +56,7 @@ public class WorkflowApprovalGatewayImpl implements WorkflowApprovalGateway {
     private static final int CODE_SUCCESS = 0;
 
     /** Workflow 服务名 */
-    private static final String SERVICE_NAME = "whale-workflow";
+    private static final String SERVICE_NAME = "whale-service-workflow";
 
     /** 内网审批来源 */
     private static final String OPERATOR_SOURCE = "OA";

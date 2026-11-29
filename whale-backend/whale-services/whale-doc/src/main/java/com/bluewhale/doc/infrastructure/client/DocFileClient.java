@@ -32,7 +32,7 @@ import java.util.Map;
 public class DocFileClient {
 
     /** 文件服务名 */
-    private static final String SERVICE_NAME = "whale-file";
+    private static final String SERVICE_NAME = "whale-service-file";
 
     private final DiscoveryClient discoveryClient;
 

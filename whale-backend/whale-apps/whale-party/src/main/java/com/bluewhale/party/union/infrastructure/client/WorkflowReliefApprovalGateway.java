@@ -37,7 +37,7 @@ public class WorkflowReliefApprovalGateway implements ReliefApprovalGateway {
     private static final int STATUS_APPROVED = 1;
 
     /** 工作流服务名 */
-    private static final String SERVICE_NAME = "whale-workflow";
+    private static final String SERVICE_NAME = "whale-service-workflow";
 
     /** 发起实例路径 */
     private static final String START_PATH = "/workflow/v1/internal/instance/start";

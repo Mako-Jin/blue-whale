@@ -30,7 +30,7 @@ import java.util.Map;
 public class PdmDocFileClient {
 
     /** 文件服务名 */
-    private static final String SERVICE_NAME = "whale-file";
+    private static final String SERVICE_NAME = "whale-service-file";
 
     /** PDM 文件桶 */
     public static final String BUCKET = "pdm";

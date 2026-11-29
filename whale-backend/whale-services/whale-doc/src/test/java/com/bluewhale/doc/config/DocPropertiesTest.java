@@ -30,8 +30,9 @@ class DocPropertiesTest {
         assertThat(properties.getArchiveSnapshotMaxBytes()).isEqualTo(1024 * 1024);
         assertThat(properties.getShareDefaultExpireDays()).isEqualTo(7);
         assertThat(properties.getShareMaxExpireDays()).isEqualTo(365);
-        assertThat(properties.getMessageServiceName()).isEqualTo("whale-message");
-        assertThat(properties.getWorkflowServiceName()).isEqualTo("whale-workflow");
+        // 必须是真实注册名：写 whale-message / whale-workflow 会在运行期解析不到实例而静默降级
+        assertThat(properties.getMessageServiceName()).isEqualTo("whale-service-message");
+        assertThat(properties.getWorkflowServiceName()).isEqualTo("whale-service-workflow");
         assertThat(properties.getArchiveServiceName()).isEqualTo("whale-archive");
         assertThat(properties.getAutoSnapshotMinutes()).isEqualTo(10);
         assertThat(properties.getAutoSnapshotRevisions()).isEqualTo(20);

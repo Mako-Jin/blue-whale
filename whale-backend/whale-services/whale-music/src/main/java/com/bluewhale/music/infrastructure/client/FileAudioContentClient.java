@@ -116,7 +116,7 @@ public class FileAudioContentClient implements AudioContentRepository {
      * @return 内容接口 URI
      */
     private URI uri(Long fileId) {
-        List<ServiceInstance> instances = discoveryClient.getInstances("whale-file");
+        List<ServiceInstance> instances = discoveryClient.getInstances("whale-service-file");
         if (instances.isEmpty()) {
             throw new BizException(ErrorCode.SYSTEM_ERROR, "music.file.service-unavailable",
                     "文件服务不可用");

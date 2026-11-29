@@ -26,7 +26,7 @@ import java.util.List;
 public class DocumentFileGatewayImpl implements DocumentFileGateway {
 
     /** 文件服务名 */
-    private static final String SERVICE_NAME = "whale-file";
+    private static final String SERVICE_NAME = "whale-service-file";
 
     /** 租户请求头 */
     private static final String HEADER_TENANT_ID = "X-Tenant-Id";

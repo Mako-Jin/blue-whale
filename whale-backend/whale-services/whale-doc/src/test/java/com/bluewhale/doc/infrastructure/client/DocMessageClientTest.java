@@ -62,7 +62,9 @@ class DocMessageClientTest {
         server.createContext("/", this::handle);
         server.start();
         when(instance.getUri()).thenReturn(URI.create("http://localhost:" + server.getAddress().getPort()));
-        when(discoveryClient.getInstances("whale-message")).thenReturn(List.of(instance));
+        // 用配置里的真实服务名打桩：写死旧名（whale-message）会与生产默认值脱钩，
+        // 测试绿而线上解析不到实例
+        when(discoveryClient.getInstances(docProperties.getMessageServiceName())).thenReturn(List.of(instance));
         client = new DocMessageClient(discoveryClient, docProperties);
     }
 
@@ -149,7 +151,7 @@ class DocMessageClientTest {
 
     @Test
     void sendShouldFailWhenServiceUnavailable() {
-        when(discoveryClient.getInstances("whale-message")).thenReturn(List.of());
+        when(discoveryClient.getInstances(docProperties.getMessageServiceName())).thenReturn(List.of());
 
         assertThatThrownBy(() -> client.send(3L, "DOC_COMMENT", "1", "key-1",
                 "标题", "正文", List.of("INAPP"), List.of(7L)))

@@ -35,7 +35,7 @@ public class PdmChgWorkflowClientImpl implements PdmChgWorkflowClient {
     private static final int CODE_SUCCESS = 0;
 
     /** 工作流服务名 */
-    private static final String SERVICE_NAME = "whale-workflow";
+    private static final String SERVICE_NAME = "whale-service-workflow";
 
     private final DiscoveryClient discoveryClient;
 
