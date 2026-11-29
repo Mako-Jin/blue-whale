@@ -54,7 +54,7 @@ public class LmsMetaController {
                 ResultMessages.text("meta.boundary.lms.1",
                         "课件字节归 whale-file，LMS 只保存引用，不点播不转码"),
                 ResultMessages.text("meta.boundary.lms.2",
-                        "通知投递走 whale-message，员工主数据只读引用 ERP"),
+                        "通知投递走 whale-service-message，员工主数据只读引用 ERP"),
                 ResultMessages.text("meta.boundary.lms.3",
                         "党政工会归 whale-oa 承载，不在本服务建表")));
         return Result.ok(view);

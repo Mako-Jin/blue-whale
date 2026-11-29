@@ -15,7 +15,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  *
  * <p>六个业务上下文（branch / member / activity / fee / content / union）与 integration / common
  * 共用本模块化单体。服务边界：员工与组织主数据只读引用 ERP，附件字节归 {@code whale-file}，
- * 通知归 {@code whale-message}，慰问与福利审批归 {@code whale-workflow}；
+ * 通知归 {@code whale-service-message}，慰问与福利审批归 {@code whale-service-workflow}；
  * <b>不读 {@code bluewhale_oa} 的任何表</b>。</p>
  *
  * @author BlueWhale

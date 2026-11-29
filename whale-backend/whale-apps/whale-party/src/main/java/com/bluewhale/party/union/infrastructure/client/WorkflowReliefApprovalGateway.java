@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 慰问审批网关实现（走 whale-workflow 内网接口）。
+ * 慰问审批网关实现（走 whale-service-workflow 内网接口）。
  *
  * <p>发起失败<b>向上抛出</b>：降级决策属于应用层（保留草稿 + 提示），
  * 客户端只负责把「没发起成功」如实报告出来，避免把网络异常吞在基础设施层后

@@ -55,7 +55,7 @@ public class PartyMetaController {
                 ResultMessages.text("meta.boundary.party.2",
                         "附件字节归 whale-file，本服务只保存引用，不转码"),
                 ResultMessages.text("meta.boundary.party.3",
-                        "通知投递走 whale-message，慰问与福利审批走 whale-workflow"),
+                        "通知投递走 whale-service-message，慰问与福利审批走 whale-service-workflow"),
                 ResultMessages.text("meta.boundary.party.4",
                         "不读 bluewhale_oa 任何表；党建内容与 OA 公告各自独立，不互相同步")));
         return Result.ok(view);
