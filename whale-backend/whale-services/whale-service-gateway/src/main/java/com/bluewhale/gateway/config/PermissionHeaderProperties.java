@@ -4,6 +4,8 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
+
 /**
  * 网关权限码头注入配置（AUTH-06，Wave 5.10）。
  *
@@ -42,4 +44,15 @@ public class PermissionHeaderProperties {
      * 超时后按 fail-closed 注入空权限码头，由下游鉴权拒绝，避免拖垮网关请求处理。</p>
      */
     private long fallbackTimeoutMillis = 800L;
+
+    /**
+     * 回落 {@code /auth/me} 成功后回写权限缓存的 TTL，默认 5 分钟（与 auth 侧
+     * {@code whale.auth.permission-cache.ttl} 默认值一致）。
+     *
+     * <p>不回写时缓存永远打不热：每次请求都要走一次远程 {@code /auth/me}，
+     * 并发一高就有请求撞上 {@link #fallbackTimeoutMillis} 超时 → 注入空权限码头 →
+     * 下游 fail-closed 回 403「无权限」（2026-11-29 实机 20 并发保存复现：18/20 变 403）。
+     * 回写值格式与 auth 侧一致（逗号拼接权限码），auth 侧失效时按同一个 key 删除，不会读到脏值。</p>
+     */
+    private Duration cacheTtl = Duration.ofMinutes(5);
 }

@@ -138,6 +138,9 @@ whale:
       enabled: ${WHALE_GATEWAY_PERMISSION_HEADER_ENABLED:true}
       # 回落 /auth/me 的强制超时（毫秒）：auth 抖动时快速失败，超时按 fail-closed 注入空权限码
       fallback-timeout-millis: ${WHALE_GATEWAY_PERMISSION_FALLBACK_TIMEOUT_MILLIS:800}
+      # 回落 /auth/me 成功后回写权限缓存的 TTL（秒）：不回写则缓存永远不热，
+      # 并发一高就有请求撞上上面的超时 → 空权限头 → 下游 403「无权限」
+      cache-ttl: ${WHALE_GATEWAY_PERMISSION_CACHE_TTL:5m}
     # T5.4 网关入口限流（Redis 计数器 + 固定窗口，REQ-DIST-003）：
     # window-seconds 为固定窗口长度（秒），limit 为单窗口允许的最大请求数，超阈值返回 HTTP 429 + Result 体；
     # Redis 不可用时降级放行（可用性优先），由 RateLimitGlobalFilter 执行。

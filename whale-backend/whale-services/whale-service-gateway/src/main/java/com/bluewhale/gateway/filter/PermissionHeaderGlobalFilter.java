@@ -157,8 +157,41 @@ public class PermissionHeaderGlobalFilter implements GlobalFilter, Ordered {
                     return Mono.empty();
                 });
         return cached
-                .switchIfEmpty(Mono.defer(() -> fallbackFromAuthMe(request, userId)))
+                .switchIfEmpty(Mono.defer(() -> fallbackFromAuthMe(request, userId)
+                        .flatMap(codes -> cacheCodes(key, codes).thenReturn(codes))))
                 .defaultIfEmpty("");
+    }
+
+    /**
+     * 把回落拿到的权限码回写 Redis，让缓存真正热起来。
+     *
+     * <p>只回写非空结果：空串代表回落失败，写进去会长期把用户钉在「无权限」上。
+     * 回写失败只告警，不影响本次请求（本次已经拿到 codes）。
+     *
+     * @param key  缓存键
+     * @param codes 逗号拼接的权限码串
+     * @return 完成信号
+     */
+    private Mono<Void> cacheCodes(String key, String codes) {
+        if (codes == null || codes.isBlank()) {
+            return Mono.empty();
+        }
+        try {
+            Mono<Boolean> written = redisTemplate.opsForValue()
+                    .set(key, codes, properties.getCacheTtl());
+            if (written == null) {
+                return Mono.empty();
+            }
+            return written
+                    .onErrorResume(e -> {
+                        log.warn("回写权限码缓存失败（不影响本次请求）: key={}, reason={}", key, e.getMessage());
+                        return Mono.empty();
+                    })
+                    .then();
+        } catch (RuntimeException e) {
+            log.warn("回写权限码缓存异常（不影响本次请求）: key={}, reason={}", key, e.getMessage());
+            return Mono.empty();
+        }
     }
 
     /**
