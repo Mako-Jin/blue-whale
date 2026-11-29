@@ -692,3 +692,31 @@
       （早前导 `.sql` 没带 `--default-character-set=utf8mb4`），按基线值回填；其余种子表扫描无同类污染。
     - **未做**：`bw-contract-m3` 需 e签宝沙箱凭据（或本地桩）；oa/pdm/lms/party/music 只做了编译校验，
       未起服务实跑（改动仅服务名字面量）。
+
+29. **whale-music 起服实跑：4 条功能脚本全绿，性能门禁在本机不达标（已定性，非回归）（2026-11-29 晚）**。
+    - **背景**：第 28 条遗留「music 只做编译校验」。本轮重建 jar（源码 15:11 改、旧 jar 12:14，必重打）
+      与 `bluewhale/whale-music:dev` 镜像，`--profile demo` 起 music + message，跑完 5 条脚本。
+    - **结果**：`bw-music-m2`（播放票据 + Range 200/206/416 + 越权，走 `FileAudioContentClient`）、
+      `m3`（歌单与发现）、`m4`（评论互动与审核）、`m5`（上传白名单 / 越权矩阵 / 版权申诉闭环，含网关 403）
+      **全部 `SMOKE-ALL-PASS`** ——第 28 条那处 `getInstances("whale-file")`→`whale-service-file` 的改动
+      由 `m2` 的 206/416 分段实测端到端验证通过。
+      内网令牌三态探针：直连 8096 无令牌 403「内网接口令牌缺失或不正确」、错令牌 403、正确令牌过闸；
+      网关 8080 无论带不带令牌一律 403（`InternalApiDenyGlobalFilter` 设计如此）。
+    - **未达标项**：`bw-music-m5-load` 的 `4.detailConcurrentP95`（50 并发 P95 阈值 200ms）实测
+      **285 / 322 / 326 / 352 / 370ms**，`streamTtfbP95`（阈值 300ms）约 740–1030ms；`homeConcurrentP95`（阈值 300ms）
+      与零错误断言全部通过。**判定：本机口径下不达标，不是本次改动引入的回归**，证据链：
+      ① music 模块本轮 diff 只有 1 行（服务名字面量），且详情路径只做 2 次 DB 查询、根本不调 file 客户端；
+      ② 服务端自身计时 `http_server_requests_seconds`（不含网络/压测客户端开销）平均 **322ms/请求**，
+         说明排队发生在服务内，不是 PowerShell 压测端拖累；
+      ③ 并发梯度呈线性排队：P50 = 1→19.5ms、5→32.9、10→65.4、20→127、50→262（有效并行度 ~3.7）；
+      ④ 调参无效：Hikari 池 5→15 后 50 并发 352ms（更差），堆 256m→384m 后 322ms（无改善）——
+         两处改动都已还原，工作区无漂移；
+      ⑤ 停掉 auth/gateway/message/workflow 清场后仍 326ms，排除容器间 CPU 争抢；
+         压测期间 music 峰值约 4/6 核、宿主与 VM 均未打满；
+      ⑥ 与历史基线（2026-10-31 记录 detail 顺序 P95 8.8ms、流 TTFB P95 220ms）差 5–10 倍，
+         本轮顺序 P95 已到 39–89ms，说明是**本机绝对性能口径整体变慢**（MySQL 在
+         `host.docker.internal:3306`，即 Windows 原生库过 Docker Desktop NAT，每请求 2 次往返）。
+    - **结论与后续**：50 并发 200ms 这条线需要「独立库同网段 / 8C 以上」的机器复测，本机不作为判据；
+      若要提升本机绝对值，方向是**数据库与压测同网段**（容器内 MySQL 或本机直连），而不是加大连接池/堆。
+    - **未做**：oa / pdm / lms / party 四个服务的服务名改动仍未起服实跑（内存只够再起 2–3 个，需分批）；
+      `bw-contract-m3` 仍阻塞于 e签宝凭据。
