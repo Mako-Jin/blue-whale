@@ -48,7 +48,7 @@ public class PdmIntErpClientImpl implements PdmIntErpClient {
                 .body(new ParameterizedTypeReference<Map<String, Object>>() {
                 });
         Map<?, ?> data = requireData(response);
-        Long id = data.get("id") instanceof Number number ? number.longValue() : null;
+        Long id = idOf(data.get("id"));
         String code = data.get("code") == null ? request.pdmPartNo() : String.valueOf(data.get("code"));
         boolean created = Boolean.TRUE.equals(data.get("created"));
         log.info("ERP 物料已同步: code={}, id={}, created={}", code, id, created);
@@ -90,7 +90,7 @@ public class PdmIntErpClientImpl implements PdmIntErpClient {
         if (!(data instanceof Map<?, ?> map)) {
             return new PdmIntErpItemInfo(null, code, null, null, false);
         }
-        Long id = map.get("id") instanceof Number number ? number.longValue() : null;
+        Long id = idOf(map.get("id"));
         String itemCode = text(map.get("code"), code);
         return new PdmIntErpItemInfo(id, itemCode, text(map.get("name"), null),
                 text(map.get("status"), null), true);
@@ -118,7 +118,7 @@ public class PdmIntErpClientImpl implements PdmIntErpClient {
                     continue;
                 }
                 warehouses.add(new PdmIntErpStockWarehouse(
-                        warehouse.get("warehouseId") instanceof Number number ? number.longValue() : null,
+                        idOf(warehouse.get("warehouseId")),
                         text(warehouse.get("warehouseCode"), null),
                         text(warehouse.get("warehouseName"), null),
                         decimal(warehouse.get("quantity"))));
@@ -153,6 +153,26 @@ public class PdmIntErpClientImpl implements PdmIntErpClient {
      */
     private static String text(Object value, String defaultText) {
         return value == null ? defaultText : String.valueOf(value);
+    }
+
+    /**
+     * 取长整型ID：平台响应体按「Long 一律字符串」口径输出，仅认 {@link Number} 会丢掉整条记录。
+     *
+     * @param value 原值（数字或字符串）
+     * @return ID，空值或非法值返回 {@code null}
+     */
+    private static Long idOf(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Long.valueOf(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /**

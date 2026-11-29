@@ -112,7 +112,7 @@ public class LeaveGatewayImpl implements LeaveGateway {
     private LeaveConflictEntry toEntry(Map<String, Object> row) {
         LeaveConflictEntry entry = new LeaveConflictEntry();
         entry.setCode(text(row.get("code")));
-        entry.setApplicantId(row.get("applicantId") instanceof Number number ? number.longValue() : null);
+        entry.setApplicantId(idOf(row.get("applicantId")));
         entry.setApplicant(text(row.get("applicant")));
         entry.setLeaveType(text(row.get("leaveType")));
         entry.setStartDate(date(row.get("startDate")));
@@ -127,6 +127,26 @@ public class LeaveGatewayImpl implements LeaveGateway {
      * @param value 原始值
      * @return 字符串
      */
+    /**
+     * 宽松解析用户ID：平台响应体按「Long 一律字符串」口径输出，仅认 {@link Number} 会丢掉整条记录。
+     *
+     * @param value 原始值（数字或字符串）
+     * @return 用户ID，无法解析返回 {@code null}
+     */
+    private static Long idOf(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Long.valueOf(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     private String text(Object value) {
         return value == null ? null : String.valueOf(value);
     }

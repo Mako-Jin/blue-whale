@@ -72,7 +72,6 @@ public class UserDirectoryGatewayImpl implements UserDirectoryGateway {
      * @param username 账号
      * @return 用户ID
      */
-    @SuppressWarnings("unchecked")
     private Optional<Long> parse(Map<?, ?> response, String username) {
         if (response == null) {
             return Optional.empty();
@@ -90,14 +89,40 @@ public class UserDirectoryGatewayImpl implements UserDirectoryGateway {
         if (!(records instanceof List<?> list)) {
             return Optional.empty();
         }
-        return list.stream()
-                .filter(Map.class::isInstance)
-                .map(item -> (Map<String, Object>) item)
-                .filter(item -> username.equalsIgnoreCase(String.valueOf(item.get("username"))))
-                .map(item -> item.get("id"))
-                .filter(Number.class::isInstance)
-                .map(item -> ((Number) item).longValue())
-                .findFirst();
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> record)) {
+                continue;
+            }
+            if (!username.equalsIgnoreCase(String.valueOf(record.get("username")))) {
+                continue;
+            }
+            Long userId = toLong(record.get("id"));
+            if (userId != null) {
+                return Optional.of(userId);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * 宽松解析用户ID：Auth 按「Long 一律字符串」口径输出，{@code id} 是 JSON 字符串；
+     * 仅认 {@link Number} 会把整条记录静默丢弃，退化成「账号未匹配」。
+     *
+     * @param value 原始值（数字或字符串）
+     * @return 用户ID，无法解析返回 {@code null}
+     */
+    private static Long toLong(Object value) {
+        if (value instanceof Number number) {
+            return number.longValue();
+        }
+        if (value instanceof String text && !text.isBlank()) {
+            try {
+                return Long.valueOf(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     /**
