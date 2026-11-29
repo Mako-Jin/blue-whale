@@ -287,6 +287,25 @@ jobs:
       - name: Internal Token Client Scan
         run: python3 scripts/check-internal-token-clients.py
 
+  seed-coverage:
+    name: Gate · 通知模板 / 流程定义种子覆盖
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 业务侧按编码引用种子（NotifyScene 的 template_code、definitionCode），
+      # 种子不存在时的表现统一是「接口 200 + 一句 WARN + 功能永不生效」：
+      #   模板缺失 → message 回 404「消息模板不存在」，调用方只记 FAILED 不回滚；
+      #   流程定义缺失 → workflow 回 404「流程定义不存在」，调用方降级成草稿。
+      # 2026-11-29 实测：lms 4 个 + party 6 个通知场景一个模板都没种（补 message V12），
+      # party 的 UNION_RELIEF 也从未建过定义（补 scripts/seed-workflow-definitions.py）。
+      # 门禁读真源：引用侧扫源码常量，种子侧扫迁移 SQL 与种子脚本；
+      # 两侧任一侧解析出 0 个对象即 FAIL，避免规则失效后空转绿。
+      - name: Seed Coverage Scan
+        run: python3 scripts/check-seed-coverage.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest
