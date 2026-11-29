@@ -647,3 +647,48 @@
       `/mall/internal/order/paid` 探针实机验证（带令牌回业务码 45030「订单不存在」、不带令牌 403），
       8 个改动脚本语法解析全部通过。
       **未实跑**：doc/contract/agent 系列脚本（对应服务未起），仅语法校验与辅助函数实机验证。
+
+28. **doc/contract/agent 九条冒烟脚本实机跑通（8 条全绿）；顺带挖出 4 个真缺陷（2026-11-29 晚）**。
+    - 背景：第 27 条遗留「doc/contract/agent 系列未实跑」。起 doc/contract/agent/workflow 四个服务后
+      发现跑不起来，根因不在服务而在**脚本自己过期**：API 版本化那批改了路径（`/auth/v{version}`、
+      `/contract/v{version}`、`/workflow/v{version}`、`/agent/v{version}`、`/user/v{version}`），
+      而这批脚本仍写 `/auth/login`、`/contract/...`；`doc` 的内网接口是**不带 v1** 的
+      `/doc/internal/page/changes`，file 的内网接口反而**带 v1**（`/file/v1/internal/upload`），
+      脚本把两处写混了。
+    - **结果**：`bw-doc-smoke`(6)、`bw-doc-m1`(65)、`bw-doc-m2b`、`bw-doc-m3`、`bw-doc-m5`、
+      `bw-contract-m2`(26)、`bw-agent-doc-m4`、`bw-agent-knowledge-bucket` **全部 PASSED**；
+      `bw-contract-m3` **阻塞**：需要 e签宝 `base-url/app-id/app-secret`（compose 未注入、也无沙箱凭据），
+      按「未验证不得判绿」记为阻塞，脚本侧改动（版本化路径、multipart、`confirmWillingness`、
+      `CONTRACT_APPROVAL_DEFINITION_ID` 必填）只验到 `03.startEsignbao` 之前。
+    - **缺陷 1（真 bug）：doc 附件上传线上必挂**。`DocFileClient` 硬编码 `whale-file`，文件服务注册名是
+      `whale-service-file` → `getInstances` 空 → 500「文件服务不可用」。同批旧名共 **14 处**：
+      `whale-file`(doc/oa×3/pdm/music)、`whale-message`(lms/oa/party/pdm×2)、
+      `whale-workflow`(oa/party/pdm)。全改为真实注册名后 m1 的附件 5 项由 FAIL 转 OK。
+    - **缺陷 2（门禁盲区）：`check-discovery-service-names.py` 只认 `private String xxxServiceName`**，
+      不认 `private static final String SERVICE_NAME = "..."` 与 `getInstances("...")` 字面量，
+      所以上面 14 处一路绿。已补这两类扫描（只扫 main，测试里的「任意标签」不算），
+      并加零对象守卫（两类都扫不到即 FAIL）。候选从 16 处涨到 **81 处**；
+      负向验证：把 `DocFileClient` 常量改回 `whale-file` → FAIL 并给出 `是否想写 whale-service-file？`，还原后 PASS。
+    - **缺陷 3（真 bug）：网关权限头在缓存未命中 + 并发时随机 403**。`PermissionHeaderGlobalFilter`
+      只读 Redis 权限缓存、**从不回写**，本环境该 key 一个都没有 → 每个请求都回落 `/auth/me`，
+      20 并发时部分请求撞上 800ms 超时 → 注入空权限头 → 下游 fail-closed 回 403「无权限」
+      （doc m5 的 20 路并发保存复现：1 成功 / 1 冲突 / **18 个 403**）。修法：回落成功后按同一 key
+      回写 Redis（TTL 默认 5m，与 auth 侧一致；空串不回写，避免把用户钉死成无权限），
+      新增 `whale.gateway.permission-header.cache-ttl`。修后 20 并发全部拿到 40901（并发冲突语义正确）。
+    - **缺陷 4（配置漏注入）**：`whale-contract` 的 `approval.definition-id` 读
+      `${CONTRACT_APPROVAL_DEFINITION_ID:}`，但 compose 从没把它传进容器，`.env` 里配了也无效 →
+      submit 恒 400「合同审批流程未配置」。已注入并把定义 ID 落 `.env`；定义本身由
+      `/workflow/v1/internal/definition/ensure`（code=`CONTRACT_APPROVAL`，单级 `tenant_admin` 审批）幂等生成。
+    - **测试脚手架三处 Windows PowerShell 5.1 适配**（脚本头写的是 pwsh 7，本机只有 5.1 且装不了）：
+      ① `Invoke-RestMethod` 在响应无 `charset` 时按 ISO-8859-1 解 → 中文变 `ä¸­æ`，**中文等值断言全假红**；
+      公共库新增 `Invoke-Json`（读原始字节按 UTF-8 解），脚本内调用统一替换。
+      ② `-Form` 是 pwsh 7 专有 → 新增 `Invoke-Multipart` 手工拼 multipart（5 处上传改用它）。
+      ③ `-SkipHttpErrorCheck` 是 6+ 专有 → 改为 try/catch 读错误体。
+    - **脚本语义修正**（不是环境问题，是脚本假设过期）：绑定租户接口是平台租户专属
+      （`sys:user:tenant`，tenant_admin 恒 403）→ 改为断言「建号即绑定当前租户」（reader 登录后 tenantId 一致）；
+      首登强制改密 → 补自助改密 + 重新登录；合同签署新增必填 `confirmWillingness`；
+      签署按「本人」校验、印章按「授权给本人」校验 → `ownerId`/`signerUserId` 由硬编码 `1` 改为当前账号。
+    - **数据修复（老坑复发）**：`ct_seal.name` 与 `msg_template.title/template_name` 被存成 `???????`
+      （早前导 `.sql` 没带 `--default-character-set=utf8mb4`），按基线值回填；其余种子表扫描无同类污染。
+    - **未做**：`bw-contract-m3` 需 e签宝沙箱凭据（或本地桩）；oa/pdm/lms/party/music 只做了编译校验，
+      未起服务实跑（改动仅服务名字面量）。
