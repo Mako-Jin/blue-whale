@@ -132,11 +132,18 @@ if ((Test-Path -LiteralPath $catalogPath) -and $serviceRoots.Count -gt 0) {
         # 定位 service-catalog 中该服务的主表行（形如「| 9 | `whale-mes` | …」，
         # 排除文件头部「最后更新」汇总长行与前端表行——那两处混有其他服务的 V 号，会造成误放行）。
         # 注意：不能用 -like "*$needle*"——通配符模式会把反引号当转义符，含反引号的 needle 永远失配。
+        # 且必须要求服务名落在**第二列**：别的服务行的正文里提到本服务名（例：whale-lms 行尾
+        # 「党政工会归独立服务 `whale-party`」）会把 `whale-party` 错配到 lms 行上，
+        # 于是 party 拿 lms 的 9008 去比自己的 9009，门禁报假红（2026-11-29 实测）。
         $needle = '`' + $catalogName + '`'
+        $rowPattern = '^\|\s*\d+\s*\|\s*' + [regex]::Escape($needle) + '\s*\|'
         $row = $catalogLines |
-            Where-Object { $_.Contains($needle) -and $_ -match '^\|\s*\d+\s*\|' } |
+            Where-Object { $_ -match $rowPattern } |
             Select-Object -First 1
-        if (-not $row) { continue }
+        if (-not $row) {
+            $errors.Add("service-catalog.md 缺少 $catalogName 的主表行（第二列为服务名，形如「| 29 | ``$catalogName`` | …」）")
+            continue
+        }
 
         if ($svcRoot -match 'whale-apps' -and (Test-Path -LiteralPath $migrationDir)) {
             # 检查 A：迁移版本覆盖
