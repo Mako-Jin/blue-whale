@@ -508,3 +508,22 @@
       再退一次被拒「支付单已全额退款」。
     - **一个口径提醒**：`pay` 的 VO 字段叫 `refundAmount`（不是 `refundedAmount`），
       另有 `refundableAmount`；写断言时按 VO 实际字段取值，别照 DTO 猜。
+23. **审计转发失败补上指标与告警（2026-11-29）**。
+    - 问题：`AuditLogForwarder#forward` 失败只 `log.warn` 并回退本服务库，**集中审计可以悄悄缺记录**，
+      只有翻各服务日志才看得见（第 20 条实测到 crm 有两条「转发失败，回退本地落库」）。
+    - 改法：`AuditLogForwarder` 注入 `MeterRegistry`（`ObjectProvider` 取，拿不到就跳过计数），
+      记录 `whale.audit.forward{result=success|fallback}`；非 2xx 但没抛异常的分支也计入 fallback
+      （原来那条路径连 WARN 都没有）。starter pom 加 `micrometer-core`（`optional=true`，
+      由使用方 actuator 提供运行时实现，不向下传递依赖）。保留两参构造，旧调用与单测不受影响。
+    - **单测 + 负向验证**：`AuditLogForwarderMetricsTest`（3 项）用不可达地址 `127.0.0.1:1` 稳定造失败；
+      把 `countFallback()` 改成空实现后 **2 项立刻红**，还原后绿——证明断言不是摆设。
+    - **运行时双向取证**（crm 换新镜像，`/actuator/prometheus`）：
+      审计服务离线时触发 `/crm/v1/analytics/snapshot` →
+      `whale_audit_forward_total{application="whale-crm",result="fallback"} 1.0`，日志同时有 1 条 WARN；
+      起 `bw-audit` 后再触发 → `result="success"} 1.0`（fallback 保持 1.0），
+      `audit_log` 里 `11:22:17` 确实落了那条「生成指标快照」。
+    - **告警规则**：`deploy/monitoring/prometheus-rules.yml` 新增组 `bluewhale-audit-forward`
+      （注意不能与已有的 `bluewhale-audit` 组重名）：`AuditForwardFallback`（10 分钟内有回退即告警，
+      warning/合规）与 `AuditForwardFallbackRatio`（回退占比 >20% 持续 10 分钟，critical）。
+    - 口径提醒：crm 等服务的 actuator **只暴露 health/info/prometheus**，`/actuator/metrics` 是 404
+      （平台异常处理器包成 `{"code":404}` 且 HTTP 200，容易误判为「端点可用」），看指标要走 `/actuator/prometheus`。

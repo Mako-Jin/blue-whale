@@ -11,6 +11,7 @@ import com.bluewhale.common.mybatis.config.MybatisPlusConfig;
 import com.bluewhale.common.context.CompositeTaskDecorator;
 import com.bluewhale.common.i18n.LocaleContextTaskDecorator;
 import com.bluewhale.common.tenant.TenantContextTaskDecorator;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -111,8 +112,10 @@ public class AuditLogAutoConfiguration {
     @ConditionalOnMissingBean
     @ConditionalOnProperty(prefix = "whale.audit.forward", name = "enabled", havingValue = "true")
     public AuditLogForwarder auditLogForwarder(AuditLogForwardProperties properties,
-                                               ObjectMapper objectMapper) {
-        return new AuditLogForwarder(properties, objectMapper);
+                                               ObjectMapper objectMapper,
+                                               ObjectProvider<MeterRegistry> meterRegistryProvider) {
+        // 指标可选：未引入 micrometer 的环境（单测、精简装配）仍能构造，只是不计数
+        return new AuditLogForwarder(properties, objectMapper, meterRegistryProvider.getIfAvailable());
     }
 
     /**

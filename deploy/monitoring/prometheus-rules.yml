@@ -205,3 +205,29 @@ groups:
         annotations:
           summary: '归档表存在超出合规保留期的支付数据'
           description: '超过 whale.pay.archive.compliance-retention-days（默认 5 年）的归档行数 {{ $value }}。系统不自动清理资金证据，请按合规要求人工评估后走独立清理流程。'
+
+  - name: bluewhale-audit-forward
+    rules:
+      - alert: AuditForwardFallback
+        expr: sum by (application) (increase(whale_audit_forward_total{result="fallback"}[10m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+          team: compliance
+        annotations:
+          summary: '集中审计缺记录：{{ $labels.application }} 转发回退本地库'
+          description: '近 10 分钟 {{ $labels.application }} 有 {{ $value | printf "%.0f" }} 条审计记录没能转发到 whale-audit（已回退本服务库）。集中审计此时不完整，请检查 bw-audit 是否在线、/audit/v1/log/ingest 是否可达（内网令牌配置）。'
+
+      - alert: AuditForwardFallbackRatio
+        expr: |
+          sum by (application) (rate(whale_audit_forward_total{result="fallback"}[10m]))
+          /
+          clamp_min(sum by (application) (rate(whale_audit_forward_total[10m])), 1e-9)
+          > 0.2
+        for: 10m
+        labels:
+          severity: critical
+          team: compliance
+        annotations:
+          summary: '审计转发失败率过高：{{ $labels.application }}'
+          description: '{{ $labels.application }} 近 10 分钟审计转发回退占比 {{ $value | humanizePercentage }}，持续 10 分钟。集中审计正在大面积缺记录，属合规风险，请立即排查审计服务与内网令牌。'
