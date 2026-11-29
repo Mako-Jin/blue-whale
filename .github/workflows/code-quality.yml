@@ -268,6 +268,25 @@ jobs:
       - name: Message Channel Code Scan
         run: python3 scripts/check-message-channel-codes.py
 
+  internal-token-clients:
+    name: Quality · 内网令牌注入
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 服务侧 InternalTokenFilter 只对**配了令牌**的环境生效：WHALE_INTERNAL_TOKEN 为空时
+      # fail-open（dev 仅告警）。于是「出站调 /internal/** 忘带令牌头」在 dev 永远不暴露，
+      # 一直到生产把令牌配上才集中 403 —— 典型「只在生产炸」的静默缺陷。
+      # 同仓还有第二种更隐蔽写法：用 resolveToken() 取令牌，启用 issuers（按服务签发）后
+      # 它返回空串，代码里 if(!token.isBlank()) 直接跳过不发头，日志连一行提示都没有；
+      # 正确入口是 resolveOutboundToken()。
+      # 2026-11-29 实测修掉 4 处该写法：archive FileArchiveClient、music FileAudioContentClient、
+      # video FileVideoContentClient、message ImChannelSender。
+      - name: Internal Token Client Scan
+        run: python3 scripts/check-internal-token-clients.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest

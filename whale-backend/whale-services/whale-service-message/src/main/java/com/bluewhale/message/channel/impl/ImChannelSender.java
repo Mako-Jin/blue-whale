@@ -103,7 +103,9 @@ public class ImChannelSender implements MessageChannelSender {
                     .header("Content-Type", "application/json; charset=UTF-8")
                     .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
             if (internalTokenProperties.isEnabled()) {
-                String token = internalTokenProperties.resolveToken();
+                // 必须用 resolveOutboundToken()：配置 issuers（按服务签发）后 resolveToken() 返回空串，
+                // 会让这里静默不发令牌头，进而在服务端被 403 —— 且只在启用签发模式的环境才炸。
+                String token = internalTokenProperties.resolveOutboundToken();
                 if (!token.isBlank()) {
                     requestBuilder.header(internalTokenProperties.getHeader(), token);
                 }

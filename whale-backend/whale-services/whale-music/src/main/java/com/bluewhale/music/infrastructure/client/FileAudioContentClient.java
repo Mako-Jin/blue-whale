@@ -70,7 +70,9 @@ public class FileAudioContentClient implements AudioContentRepository {
         if (tenantId != null) {
             builder.header("X-Tenant-Id", String.valueOf(tenantId));
         }
-        String token = internalTokenProperties.resolveToken();
+        // 必须用 resolveOutboundToken()：配置 issuers（按服务签发）后 resolveToken() 返回空串，
+        // 会让这里静默不发令牌头，进而在服务端被 403 —— 且只在启用签发模式的环境才炸。
+        String token = internalTokenProperties.resolveOutboundToken();
         if (internalTokenProperties.isEnabled() && !token.isBlank()) {
             builder.header(internalTokenProperties.getHeader(), token);
         }

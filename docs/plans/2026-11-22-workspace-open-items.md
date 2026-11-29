@@ -416,9 +416,8 @@
       - 端口不能读 `SERVER_PORT`：workflow 的 8083 落在 Windows 保留端口段、宿主映射 18083，首轮因此
         假红（容器 healthy 但宿主 8083 连接被拒）。改读 `ports` 段宿主端口，无映射则容器内 `wget` 自检；
       - `/v3/api-docs` 对 gateway 不适用（WebFlux 不走 starter springdoc，404 是预期），显式跳过。
-    - **联调栈的已知放宽**（非缺陷，需在生产收敛）：`.env` 未配 `WHALE_INTERNAL_TOKEN`，starter 在 dev
-      下告警放行（日志可见「当前为 dev 环境且未配置内网令牌」），`/internal/**` 实际未校验。生产必须下发，
-      与 B5（支付部署侧身份）同批处理。
+    - ~~**联调栈的已知放宽**：`.env` 未配 `WHALE_INTERNAL_TOKEN`，`/internal/**` 实际未校验~~
+      **2026-11-29 已收敛**（见第 25 条）：令牌已下发并实证 403/403/200 三态。
 
 19. **业务链路联调开跑：ERP→MES→ERP 全绿（2026-11-29）**。
     - 前置修通：`qa_admin` 库内哈希与 `deploy/backend/.env` 的 `QA_ADMIN_PASSWORD` 不一致 → 网关登录
@@ -554,3 +553,48 @@
       指向空目录，三种情况都 rc=1；CI `code-quality.yml` 已挂上（现 **25 个作业**）。
     - **踩坑自证**：写第二个门禁时枚举路径写错（`whale-service-message/enums/...`），
       零对象守卫当场把脚本自己判 FAIL，而不是「解析不到就 PASS」——这条守卫是有用的。
+
+25. **内网令牌首次真正生效 + 4 处「按服务签发模式会静默失灵」的写法（2026-11-29）**。
+    - **背景**：服务侧 `InternalTokenFilter` 实现其实完整（常量时间比较、按服务签发 issuers、
+      租户白名单、非 dev 缺令牌拒绝启动），但 `.env` 里 `WHALE_INTERNAL_TOKEN` 是**空值**，
+      过滤器走 fail-open —— 相当于「配没配都一样，`/internal/**` 实际零校验」，
+      而这条路径此前**从未被验证过**（一直是 200 正常，看不出差别）。
+    - **下发**：`.env` 写入 64 位十六进制令牌（生成方式 `secrets.token_hex(32)`，`.env` 已被 git 忽略），
+      compose 早已透传该变量，recreate 5 个服务即生效（无需改代码）。
+    - **实证三态**（`POST`/`GET http://bw-file:8086/file/v1/internal/1`）：
+      无令牌 → **403** `{"code":403,"message":"内网接口令牌缺失或不正确"}`；
+      错误令牌 → **403**；正确令牌 → **200**。此前三者无差别。
+    - **回归取证**：在令牌生效状态下跑 `scripts/forum-smoke.py` **188/188 通过、0 跳过**，
+      file 侧 `内网接口` 拒绝日志**只有手工造的 2 次**，真实业务
+      `/file/v1/internal/{id}/content`（申诉材料预览）全部放行 —— 证明 forum 的出站调用确实带了令牌，
+      不是靠 fail-open 蒙过去的。
+    - **修掉 4 处解析口径缺陷**：`resolveToken()` 只认共享令牌，一旦启用 issuers（按服务签发）
+      就返回空串，代码里 `if (!token.isBlank())` 直接跳过不发头 —— 请求静默变无令牌、服务端 403，
+      日志连一行提示都没有。改为 `resolveOutboundToken()`（issuers 模式返回 `<服务ID>.<密钥>`，
+      否则回退共享令牌，共享模式行为等价）：
+      `archive/FileArchiveClient`、`music/FileAudioContentClient`、
+      `video/FileVideoContentClient`、`message/ImChannelSender`。
+    - **新增门禁** `scripts/check-internal-token-clients.py`：扫描「出站 `/internal/**`」文件
+      （含 HTTP 客户端标记、含真实请求调用、非入站 controller、非测试、非 Properties），
+      判定三类 —— ① 误用 `resolveToken()`；② 裸 `RestClient.builder()/create()` 绕开拦截器；
+      ③ 完全没有任何令牌头注入迹象。**真源**取 `InternalTokenSupport.java` 并校验头名声明，
+      解析不到即 FAIL；**零对象守卫**：出站文件数为 0 → FAIL。
+      实测 **77 个出站调用全部合规**；四个负向用例全部 rc=1（裸客户端+无令牌 / 命中两类；
+      `resolveToken()` 误用；零对象；真源缺失）。CI 已挂上（`code-quality.yml` 现 **26 个作业**）。
+    - **已知未统一口径**（不阻塞、已登记）：`gateway/CircuitAlertNotifier`（`GatewayContract.Headers.INTERNAL_TOKEN`）、
+      `agent/PlatformToolClient`（`platform.internal-token`）各自持有令牌配置，能正确带令牌，
+      但是独立配置项而非统一入口 —— issuers 模式下同样不会升级为 `<服务ID>.<密钥>`，需后续统一。
+    - **生产下发口径**：`deploy/backend/docker-compose.services.yml` 早已对全部 34 个服务透传
+      `WHALE_INTERNAL_TOKEN`；`infrastructure/docker` 那套只编排中间件（mysql/redis/nacos/mq/监控），
+      生产业务按 K8s 部署，**必须用同名环境变量/Secret 注入且全服务同值** —— 单点漏配的表现是
+      该服务的全部 `/internal/**` 调用 403，且只在生产出现。
+    - **顺带修掉两处冒烟假绿**（同一天）：
+      ① `Skip-Smoke` 原先固定 `exit 0`，导致「环境不具备、一条断言没跑」与「测过且通过」在 CI
+        和本地跑批里完全同形（`bw-chain-1` 在 workflow 缺席时打印 `SKIP` 仍 `EXIT=0`）。
+        改为三态：`0` 通过 / `1` 断言失败 / **`2` 未验证**，仅 `SMOKE_ALLOW_SKIP=1` 才降级为 0。
+        负向实测：跳过场景 rc=2、放行后 rc=0。
+      ② `.github/workflows/chain-smoke.yml` 的 preflight 未就绪时三步 chain 全被 `if` 跳过，
+        job 仍显示绿色 —— 末尾补 `Gate · 未执行断言不得判绿` 步骤，未就绪即 `exit 1`。
+      ③ `bw-chain-1` 的「15.retry 幂等」原先是打印 SKIP 不计结果的空档，改为断言
+        「重推被拒（code≠0）且拒绝后 ERP 单号不变」，把这条防线真正纳入断言集。
+
