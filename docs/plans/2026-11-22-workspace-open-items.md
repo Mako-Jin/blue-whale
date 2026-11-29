@@ -753,3 +753,45 @@
       oa/pdm 仍未起服实跑；`bw-contract-m3` 仍卡 e签宝凭据。
     - **未做**：oa / pdm / lms / party 四个服务的服务名改动仍未起服实跑（内存只够再起 2–3 个，需分批）；
       `bw-contract-m3` 仍阻塞于 e签宝凭据。
+
+31. **oa/pdm 起服实跑：两条通知链路全绿，根因是「JSON 长 ID 只认 Number」（2026-11-29 夜）**。
+    - **背景**：第 30 条遗留「oa/pdm 只做了编译校验」。重建 jar + 镜像（`bluewhale/whale-oa:dev`、
+      `whale-pdm:dev`，标签不等于模块名，compose 必须 `--force-recreate`）后起 `bw-oa`(9004)/`bw-pdm`(9003)，
+      连同 `gateway`/`job`/`message`/`workflow`/`auth`/`file`/`nacos`/`redis`/`rabbitmq` 共 11 个容器 healthy。
+    - **服务名口径**：`whale-services/*` 用 `whale-service-*`（auth/message/workflow/file），
+      `whale-apps/*` 用 `whale-<app>`（oa/pdm/crm…），网关 `gateway-routes-fallback.yaml` 的 `lb://` 与之一致；
+      双侧日志已确认 `whale-service-auth` 的 `/user/v1/internal/directory`、`whale-service-workflow` 的
+      `/internal/instance/**` 均命中。
+    - **缺陷 C（租户不传播）**：审批通知跑在 `oaNotificationExecutor` 池（`@Async` +
+      `@TransactionalEventListener(AFTER_COMMIT)`），`TenantContext` 是普通 ThreadLocal 不传子线程，
+      线程里没租户 → 目录接口回「缺少租户上下文」→ 通知全部静默跳过。修法：执行器挂
+      `TenantContextTaskDecorator`（pdm/pm 早就挂了，OA 漏了）。修后 SQL 里可见 `tenant_id = 1`。
+    - **缺陷 D（真根因：长 ID 只认 Number）**：租户修好后仍然一句
+      `WARN 审批人账号未匹配到用户: account=qa_admin`，通知依旧不发。容器内直调目录接口正常返回
+      `{"id":"900000101","username":"qa_admin"}`——**`id` 是 JSON 字符串**（平台「Long 一律字符串」口径），
+      而 `UserDirectoryGatewayImpl.parse()` 只收 `Number.class::isInstance`，字符串形态被
+      `filter` 静默丢弃 → `Optional.empty()` → 该接收人直接跳过。修法：Number/String 双接。
+    - **同类缺陷（门禁扫出来的另外 3 处）**：`whale-oa` 的 `DriveDeptGatewayImpl`（部门树 `deptId`，
+      同样 `filter(Number.class::isInstance)`，会让组织架构对不上）、`whale-lms` 的 `LeaveGatewayImpl`
+      （`applicantId` 恒为 null）、`whale-pdm` 的 `PdmIntErpClientImpl`（ERP 物料/仓库 `id` 恒为 null）。
+      已全部改为宽松解析。
+    - **缺陷 E（OA 模板缺失）**：`msg_template` 里 5 个 OA 场景（TODO/RESULT/CC/URGE/TRIP_REPORT_REMINDER）
+      一个都没种，发送入口对 `templateCode` 硬必填 → 404「消息模板不存在」→ 只 WARN。修法：message
+      `V13__oa_notify_templates.sql`（中英各一份、幂等）+ `init.sql` 双写；原两个手工脚本
+      `migration-5.86-oa-m0-notify.sql` 里的 `OA_LEAVE_BALANCE` 是死码、且漏了差旅报告提醒，已合并修正。
+    - **防御：新增门禁** `scripts/check-json-id-parsing.py`（CI 作业 27 → 28）：扫 `whale-backend` 主代码，
+      命中「`get("id"/"xxxId"/FIELD_ID")` 后跟 `instanceof Number` 且 ±3 行无 String 分支」与
+      「`.filter(Number.class::isInstance)`」即 FAIL；**扫描对象为 0 时 rc=2**。负向验证三条：
+      把 `UserDirectoryGatewayImpl` 回拷成旧写法 → rc=1 并点名行号；扫描根指空目录 → rc=2；
+      非 id 字段的 `instanceof Number`（`Sample.java`）→ 不误报。
+    - **防御：新增链路脚本** `scripts/oa-pdm-chain-smoke.py`（OA 7 条 + PDM 13 条断言）：
+      OA 走「登记审批实例 → workflow 内网起流程 → 绑定 → 轮询 message 记录落 `SENT`」，顺带断言
+      模板编码与正文变量替换（`申请人/审批事项/当前节点/处理入口` 全部渲染）；
+      PDM 走「ECR 建/提/批 → ECO 建/评估/加任务/提/批 → 通知单发布 → `pdm_chg_notify_log` 落 `SUCCESS`」。
+      实测 **20/20 PASS**，`docker logs bw-oa` 近 8 分钟 0 条「未匹配」。
+    - **坑（脚本侧）**：OA 审批实例登记按 `(businessType, businessId)` 幂等，固定 `businessId` 会拿到
+      上一轮已绑定的旧实例（回「审批实例已绑定其他流程实例」），每次跑必须换业务ID；
+      PDM 的 ECR 提交要求 `impactObjects` 非空、ECO 提交前必须先 `assess` 且至少 1 条变更任务。
+    - **未做**：`scripts/oa-pdm-chain-smoke.py` 未接 `chain-smoke.yml`——它除了网关还要直连 workflow
+      `18083`（内网令牌 + `X-Tenant-Id`），CI runner 上不可达；接进去只会得到一条永远 SKIP 的假绿，
+      故保持本机手工跑。`bw-contract-m3` 仍卡 e签宝凭据，B2 国产库实机验证仍为本机做不了的 P0。
