@@ -3,8 +3,12 @@
 #
 # 说明：
 #   链路冒烟需要 gateway/auth/workflow/crm/erp/mes/audit 与中间件同时在线，
-#   GitHub 托管 runner 无法自起整套环境，因此本工作流默认只在显式触发时执行，
-#   未配置网关地址或口令时显式 SKIP 并写入 Step Summary，不做静默通过。
+#   GitHub 托管 runner 无法自起整套环境，因此本工作流默认只在显式触发时执行。
+#
+# 假绿防线（2026-11-29）：
+#   preflight 未就绪时三步 chain 全被 if 跳过，此前 job 仍显示绿色——「一条断言都没跑」
+#   和「跑了且全过」在页面上完全同形。现在末尾有 Gate 步骤：preflight 未就绪即判失败。
+#   链路脚本内部 SKIP 也改为 exit 2（未验证），不再与通过同码。
 #
 # 触发：
 #   1) workflow_dispatch（推荐，输入本次环境网关地址）
@@ -12,6 +16,8 @@
 #
 # 需要的仓库配置：
 #   secrets.SMOKE_PASSWORD         管理员初始口令（auth 启动日志或首启注入）
+#   secrets.SMOKE_AUDIT_USERNAME   审计员用户名（角色 audit_admin；缺失则 chain-3 留痕段判未验证）
+#   secrets.SMOKE_AUDIT_PASSWORD   审计员口令
 #   vars.CHAIN_SMOKE_BASE_URL      默认网关地址（workflow_dispatch 未填时使用）
 #   vars.CHAIN_SMOKE_ENABLED       push 触发开关（true 才跑）
 #   vars.CHAIN_WAIT_SECONDS        异步等待上限（默认 300）
@@ -47,6 +53,8 @@ jobs:
       CHAIN_SMOKE_BASE: ${{ inputs.gateway_base != '' && inputs.gateway_base || vars.CHAIN_SMOKE_BASE_URL }}
       CHAIN_WAIT_SECONDS: ${{ vars.CHAIN_WAIT_SECONDS }}
       SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+      SMOKE_AUDIT_USERNAME: ${{ secrets.SMOKE_AUDIT_USERNAME }}
+      SMOKE_AUDIT_PASSWORD: ${{ secrets.SMOKE_AUDIT_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -90,3 +98,16 @@ jobs:
         if: steps.preflight.outputs.ready == 'true'
         shell: pwsh
         run: ./scripts/smoke/bw-chain-3-status-audit.ps1
+
+      # 假绿防线：preflight 未就绪时上面三步全被 if 跳过，job 仍会显示绿色。
+      # 一条断言都没执行的运行，不能被当成「链路通过」交付。
+      - name: Gate · 未执行断言不得判绿
+        if: steps.preflight.outputs.ready != 'true'
+        shell: pwsh
+        run: |
+          Write-Host "::error::preflight 未就绪，本次未执行任何链路断言，按「未验证」处理"
+          if ($env:GITHUB_STEP_SUMMARY) {
+              "- ❌ NOT VERIFIED：preflight 未就绪，本次零条链路上断言执行，job 判失败（不要把它当成链路绿）" |
+                  Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          }
+          exit 1

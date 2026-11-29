@@ -177,19 +177,38 @@ function Wait-SmokeUntil {
 
 <#
 .SYNOPSIS
-显式跳过：打印 SKIP 并写 GitHub Step Summary，以 0 退出。
+显式跳过：打印 SKIP 并写 GitHub Step Summary，默认以 2（未验证）退出。
 .DESCRIPTION
 仅用于「环境不具备」的场景（如未配置链路网关地址），必须给出原因，
 禁止把断言失败伪装成跳过。
+
+退出码约定（三态，不得合并成一态）：
+  0  断言全部通过
+  1  断言失败
+  2  未验证（环境缺失，本条链路根本没有跑过）
+
+**默认 2**：此前这里固定 exit 0，「没测」和「测过且通过」在 CI 与本地跑批里完全同形，
+链路冒烟长期存在假绿（chain-1 在 whale-workflow 缺席时打印 SKIP 仍 EXIT=0）。
+只有调用方显式声明「本次允许未验证」时才降级为 0，避免把环境缺失静默当成交付结论：
+  $env:SMOKE_ALLOW_SKIP = '1'
 #>
 function Skip-Smoke {
     param([string]$Reason)
 
-    Write-Host "SKIP $Reason"
-    if ($env:GITHUB_STEP_SUMMARY) {
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- SKIP: $Reason"
+    $allow = ($env:SMOKE_ALLOW_SKIP -eq '1')
+    if ($allow) {
+        Write-Host "SKIP $Reason"
+        Write-Host "SMOKE NOT VERIFIED（SMOKE_ALLOW_SKIP=1，按调用方要求降级为成功）"
+    } else {
+        Write-Warning "SKIP $Reason"
+        Write-Host "SMOKE NOT VERIFIED：环境不具备，断言一条都没跑过；如需放行请显式设置 SMOKE_ALLOW_SKIP=1"
     }
-    exit 0
+    if ($env:GITHUB_STEP_SUMMARY) {
+        $mark = if ($allow) { '⚠️ SKIP（已放行）' } else { '⚠️ NOT VERIFIED（未执行任何断言）' }
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "- ${mark}: $Reason"
+    }
+    if ($allow) { exit 0 }
+    exit 2
 }
 
 <#

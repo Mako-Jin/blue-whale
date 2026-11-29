@@ -17,7 +17,7 @@
 #   4) 管理员账号口令经 SMOKE_PASSWORD 提供。
 #
 # 用法：pwsh -File scripts/smoke/bw-chain-3-status-audit.ps1 [-StateFile <path>]
-# 退出码：0 通过 / 0（SKIP 且已标注）/ 1 断言失败。
+# 退出码：0 通过 / 1 断言失败 / 2 未验证（环境不具备或审计账号缺失，断言未执行；放行需 SMOKE_ALLOW_SKIP=1）。
 # ============================================================
 
 param(

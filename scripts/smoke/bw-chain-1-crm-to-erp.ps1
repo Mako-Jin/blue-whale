@@ -16,7 +16,7 @@
 #   4) 管理员账号口令经 SMOKE_PASSWORD 提供。
 #
 # 用法：pwsh -File scripts/smoke/bw-chain-1-crm-to-erp.ps1 [-BaseUri http://127.0.0.1:8080]
-# 退出码：0 通过 / 0（SKIP 且已在输出与 Step Summary 标注）/ 1 断言失败。
+# 退出码：0 通过 / 1 断言失败 / 2 未验证（环境不具备，断言未执行；放行需 SMOKE_ALLOW_SKIP=1）。
 # ============================================================
 
 param(
@@ -194,7 +194,13 @@ if ($retry.code -eq 0) {
     Assert '15.idempotentErpOrderNo' ($afterRetry.data.erpOrderNo -eq $pushedOrder.erpOrderNo) `
         "before=$($pushedOrder.erpOrderNo) after=$($afterRetry.data.erpOrderNo)"
 } else {
-    Write-Host "SKIP 15.retry 幂等重推（当前状态不允许重试：$($retry.message)）"
+    # 重试被业务状态拒绝（已完成下发的单据不允许重推）。原先这里只打印 SKIP 不计结果，
+    # 等于把「拒绝之后有没有多建一张 ERP 单」这条幂等防线从断言集里摘掉了——
+    # 重推被拒本身就是防线的正常形态，真正要盯的是拒绝后 ERP 侧单号没变。
+    $afterReject = Invoke-SmokeApi -Method Get -Path "/crm/v1/order/$crmOrderId"
+    Assert '15a.retryRejected' ($retry.code -ne 0) "code=$($retry.code) message=$($retry.message)"
+    Assert '15b.erpOrderNoStableAfterReject' ($afterReject.data.erpOrderNo -eq $pushedOrder.erpOrderNo) `
+        "before=$($pushedOrder.erpOrderNo) after=$($afterReject.data.erpOrderNo)"
 }
 
 Save-SmokeChainState -Path $statePath -Values @{
