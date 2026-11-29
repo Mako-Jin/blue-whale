@@ -52,7 +52,7 @@ public class CrmMetaController {
                 ResultMessages.text("meta.boundary.crm.2",
                         "合同只保存 crmCustomerId 快照，不复制客户主数据"),
                 ResultMessages.text("meta.boundary.crm.3",
-                        "审批走 whale-workflow，消息投递走 whale-message，附件走 whale-file")));
+                        "审批走 whale-service-workflow，消息投递走 whale-service-message，附件走 whale-service-file")));
         return Result.ok(view);
     }
 

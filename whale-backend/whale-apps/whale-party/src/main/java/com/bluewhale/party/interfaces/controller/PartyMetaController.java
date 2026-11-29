@@ -53,7 +53,7 @@ public class PartyMetaController {
                 ResultMessages.text("meta.boundary.party.1",
                         "员工与组织主数据只读引用 ERP（含 orgCode），本服务不回写人事数据"),
                 ResultMessages.text("meta.boundary.party.2",
-                        "附件字节归 whale-file，本服务只保存引用，不转码"),
+                        "附件字节归 whale-service-file，本服务只保存引用，不转码"),
                 ResultMessages.text("meta.boundary.party.3",
                         "通知投递走 whale-service-message，慰问与福利审批走 whale-service-workflow"),
                 ResultMessages.text("meta.boundary.party.4",

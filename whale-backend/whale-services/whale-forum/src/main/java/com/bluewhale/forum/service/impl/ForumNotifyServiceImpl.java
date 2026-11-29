@@ -116,7 +116,7 @@ public class ForumNotifyServiceImpl implements ForumNotifyService {
         int retried = (row.getRetryCount() == null ? 0 : row.getRetryCount()) + 1;
         boolean giveUp = retried >= properties.getNotifyMaxRetry();
         outboxMapper.markFailed(row.getId(), ResultMessages.text(
-                "result.forum.notify-delivery-failed", "投递失败（whale-message 不可达或返回非 0）"),
+                "result.forum.notify-delivery-failed", "投递失败（whale-service-message 不可达或返回非 0）"),
                 retried, giveUp, RETRY_BASE_SECONDS * retried);
         if (giveUp) {
             log.warn("通知重试耗尽转 FAILED：key={}, receiver={}", row.getIdempotencyKey(), row.getReceiverId());

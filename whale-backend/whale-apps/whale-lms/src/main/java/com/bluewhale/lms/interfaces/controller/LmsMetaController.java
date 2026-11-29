@@ -52,7 +52,7 @@ public class LmsMetaController {
                 ResultMessages.text("meta.milestone.m6.lms", "M6 看板与试点")));
         view.setBoundaries(List.of(
                 ResultMessages.text("meta.boundary.lms.1",
-                        "课件字节归 whale-file，LMS 只保存引用，不点播不转码"),
+                        "课件字节归 whale-service-file，LMS 只保存引用，不点播不转码"),
                 ResultMessages.text("meta.boundary.lms.2",
                         "通知投递走 whale-service-message，员工主数据只读引用 ERP"),
                 ResultMessages.text("meta.boundary.lms.3",
