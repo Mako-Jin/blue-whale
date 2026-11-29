@@ -419,3 +419,22 @@
     - **联调栈的已知放宽**（非缺陷，需在生产收敛）：`.env` 未配 `WHALE_INTERNAL_TOKEN`，starter 在 dev
       下告警放行（日志可见「当前为 dev 环境且未配置内网令牌」），`/internal/**` 实际未校验。生产必须下发，
       与 B5（支付部署侧身份）同批处理。
+
+19. **业务链路联调开跑：ERP→MES→ERP 全绿（2026-11-29）**。
+    - 前置修通：`qa_admin` 库内哈希与 `deploy/backend/.env` 的 `QA_ADMIN_PASSWORD` 不一致 → 网关登录
+      401「用户名或密码错误」。按 cost=12 重算 BCrypt 写回库（旧哈希备份 `.workbuddy/tmp/qa_admin_pwd.bak`），
+      登录返回 accessToken；冒烟脚本的 `SMOKE_USERNAME/SMOKE_PASSWORD` 直接取 `.env` 这两个键。
+    - `scripts/smoke/bw-chain-2-erp-mes-erp.ps1` 实跑 **33 项全绿 / EXIT=0**：ERP 物料+仓库+期初库存 →
+      生产订单 → 下达（自动下发 MES）→ 领料转 IN_PROGRESS → MES 拆单/派工/开工/报工 → IPQC 质检 PASSED →
+      任务完工 → outbox 回传 ERP → ERP 完工 10/10 + 完工入库 10。链路跨 gateway / auth / erp / mes 四个容器，
+      是**首次「业务链路级」而非「服务起得来」的实机证据**（B1 只证明了后者）。
+    - 脚本在 Windows PowerShell 5.1 下即可跑（无 7.x 语法）；输出行尾多出的 `X` 来自 5.1 的进度流/换行差异，
+      不影响断言，已在 `lib/common.ps1` 里对 5.1 关掉 `$ProgressPreference`。
+    - **修掉一处 C 盘写入**：`Get-SmokeChainStatePath` 默认落 `$env:TEMP`（Windows 上就是
+      `C:\Users\<user>\AppData\Local\Temp`），违反 AGENTS.md「项目数据不落 C 盘」。改为
+      「`SMOKE_STATE_DIR` > 仓库 `.workbuddy\tmp` > `RUNNER_TEMP`（CI）」，残留文件已清。
+    - **`bw-chain-1-crm-to-erp` 依赖 whale-workflow**：未起时脚本打印
+      `SKIP whale-workflow 不可达：404`——退出码 0 但整条链路没验，属「假绿」，不能当通过。
+    - **8G VM 装不下「nacos + mq + 9 个服务」**：起 mes/crm/workflow 之后 Docker Desktop 引擎整体退出
+      （`com.docker.service` Stopped、`npipe` 消失），不是脚本问题。链路联调必须按批起服务（每批 ≤5 个），
+      跑完 `stop` 再换下一批。

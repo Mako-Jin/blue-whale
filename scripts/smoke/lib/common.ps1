@@ -13,6 +13,12 @@ if (-not (Get-Variable -Name SmokeAssertThrow -Scope Script -ErrorAction Silentl
     $script:SmokeAssertThrow = $false
 }
 
+# Windows PowerShell 5.1 的 Invoke-WebRequest 会往进度流刷「正在读取 Web 响应」，
+# 与断言输出混在一起看不清结果；5.1 没有 -SkipHttpErrorCheck，只能关进度。
+if ($PSVersionTable.PSVersion.Major -lt 6) {
+    $ProgressPreference = 'SilentlyContinue'
+}
+
 <#
 .SYNOPSIS
 获取冒烟脚本的管理员登录凭据（T-03：仓库不再硬编码默认口令）。
@@ -20,6 +26,7 @@ if (-not (Get-Variable -Name SmokeAssertThrow -Scope Script -ErrorAction Silentl
 用户名默认取 SMOKE_USERNAME（缺省 admin）；口令必须来自环境变量 SMOKE_PASSWORD，
 缺失即抛出明确提示。口令来源：auth 服务启动日志的 admin 初始随机口令（轮换器
 AdminPasswordInitializer 打印一次），或首启前设置 WHALE_AUTH_ADMIN_INIT_PASSWORD。
+本机联调（纯 dev）可用 `qa_admin` + `deploy/backend/.env` 的 `QA_ADMIN_PASSWORD`（须先让库内哈希与之一致）。
 .OUTPUTS
 Hashtable：@{ Username; Password; JsonBody }，JsonBody 为登录请求 JSON 体。
 #>
@@ -188,6 +195,10 @@ function Skip-Smoke {
 <#
 .SYNOPSIS
 链路冒烟状态文件路径（跨脚本传递单号）。
+.DESCRIPTION
+优先级：显式 -StateFile > SMOKE_STATE_DIR > 仓库内 .workbuddy\tmp（本机运行）> RUNNER_TEMP / TEMP（CI）。
+本机运行必须落仓库内：AGENTS.md 硬规则禁止把项目数据写进 C 盘临时目录，
+而 $env:TEMP 在 Windows 上正是 C:\Users\<user>\AppData\Local\Temp。
 #>
 function Get-SmokeChainStatePath {
     param([string]$Override)
@@ -195,7 +206,22 @@ function Get-SmokeChainStatePath {
     if ($Override) {
         return $Override
     }
-    $dir = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } elseif ($env:TEMP) { $env:TEMP } else { '/tmp' }
+    if ($env:SMOKE_STATE_DIR) {
+        return (Join-Path $env:SMOKE_STATE_DIR 'bw-chain-state.json')
+    }
+    if ($env:RUNNER_TEMP) {
+        return (Join-Path $env:RUNNER_TEMP 'bw-chain-state.json')
+    }
+    # lib 位于 <repo>/scripts/smoke/lib，上溯三层即仓库根
+    $repoRoot = Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent
+    if ($repoRoot -and (Test-Path (Join-Path $repoRoot '.workbuddy'))) {
+        $dir = Join-Path $repoRoot '.workbuddy\tmp'
+        if (-not (Test-Path $dir)) {
+            New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        }
+        return (Join-Path $dir 'bw-chain-state.json')
+    }
+    $dir = if ($env:TEMP) { $env:TEMP } else { '/tmp' }
     return Join-Path $dir 'bw-chain-state.json'
 }
 
