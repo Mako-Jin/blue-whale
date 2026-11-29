@@ -718,5 +718,38 @@
          `host.docker.internal:3306`，即 Windows 原生库过 Docker Desktop NAT，每请求 2 次往返）。
     - **结论与后续**：50 并发 200ms 这条线需要「独立库同网段 / 8C 以上」的机器复测，本机不作为判据；
       若要提升本机绝对值，方向是**数据库与压测同网段**（容器内 MySQL 或本机直连），而不是加大连接池/堆。
+
+30. **lms/party 起服实跑：服务名改动生效，顺带挖出「种子缺失」这一类静默缺陷（2026-11-29 晚）**。
+    - **背景**：第 28 条遗留「lms/party 只做编译校验」。重建 jar + 镜像后起 `bw-lms`(9008)/`bw-party`(9009)
+      与依赖 `message`/`workflow`，四个容器 healthy，Flyway 均 up to date（`bluewhale_lms`/`bluewhale_party` 库早已存在）。
+    - **服务名改动验证通过**：现象取证在**双侧日志**——
+      lms 报名通知落到 message 的 `/message/v1/internal/send`（remote 172.18.0.8），
+      party 提案反馈同样命中；若服务名还是旧值，`getInstances()` 会返回空、旁路只留 WARN。
+    - **缺陷 A（通知模板全缺，10 个场景）**：message 库里只有 `SYSTEM_NOTICE` / `MALL_ORDER_PAID`，
+      lms 的 4 个（报名/开班/催办/证书）与 party 的 6 个（预备期/党费/组织生活/换届/工会活动/提案反馈）
+      `template_code` **一个都没种**；发送入口 `templateLookup.require()` 对模板是硬必填，缺了回
+      `404 消息模板不存在`，而 lms/party 都是「失败只 WARN、主流程不回滚」→ 每条通知都落 `FAILED`，
+      接口却一直 200。修法：新增 `message` `V12__lms_party_notify_templates.sql`（10 场景 × 中英各一份、幂等）
+      + `init.sql` 双写；修后实测 `lr_notify_log` 由 `FAILED` 转 `SENT`、message 侧 `code=0`。
+      顺带记录：`migration-5.86-oa-m0-notify.sql` 这类**手工脚本**（OA 6 条模板）至今也没被执行过，
+      同一个坑——种子要么进 Flyway、要么进带门禁的脚本。
+    - **缺陷 B（流程定义缺失）**：party 按 `definitionCode=UNION_RELIEF` 发起慰问审批，workflow 里从未建过该定义，
+      workflow 回 `404 流程定义不存在`，party 统一映射成「审批服务不可用，已保存为草稿」→ 审批永远发不出去。
+      修法：新增 `scripts/seed-workflow-definitions.py`（幂等 ensure，含 `CONTRACT_APPROVAL` 一并收敛），
+      修后 `approvalStarted` 由 `false` 变 `true`、拿到 `approvalInstanceId`。
+    - **防御：新增种子覆盖门禁** `scripts/check-seed-coverage.py`（CI 作业 26 → 27）：引用侧扫
+      `NotifyScene` 枚举与 `*DefinitionCode` 常量，种子侧扫 message 迁移 SQL 与定义种子脚本；
+      **两侧任一解析出 0 个对象即 FAIL**。负向验证三条：改掉 `LMS_URGE` → rc=1 并点名源码文件；
+      改掉 `UNION_RELIEF` → rc=1；扫描根指到空目录 → 两条均 FAIL。
+      坑：`archiveDefinitionCode = "DOC_PAGE"` 是**归档分类编码**、与 workflow 无关且是未使用字段，
+      按「文件里提到 workflow」筛会误报，最终改为按字段名前缀 `archive` 排除。
+    - **坑：镜像标签与模块名不一致**——compose 用 `bluewhale/whale-message:dev`，模块却叫
+      `whale-service-message`，按模块名打标签会「构建成功但容器仍跑旧镜像」，且 `up -d` 不会重建
+      （只有 `--force-recreate` 或配置变化才重建）。同类还有 `-pl ... -am` 不能省（漏了报
+      「找不到符号 com.bluewhale.common.core.result.Result」）。
+    - **未做/遗留**：`meta.boundary.*` 与 `result.forum.notify-delivery-failed` 等文案里的旧服务名已改仓库侧
+      （词条 + 中文兜底，`check_result_messages` 130 key/140 引用转绿），但**生效值在各自服务库的
+      `sys_i18n_message` 表**（数据库优先于 properties），线上要对齐需数据迁移。
+      oa/pdm 仍未起服实跑；`bw-contract-m3` 仍卡 e签宝凭据。
     - **未做**：oa / pdm / lms / party 四个服务的服务名改动仍未起服实跑（内存只够再起 2–3 个，需分批）；
       `bw-contract-m3` 仍阻塞于 e签宝凭据。
