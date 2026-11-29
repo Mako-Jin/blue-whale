@@ -99,7 +99,7 @@
 
 | # | 阻塞 | 级别 | 受影响事项 | 解除条件 |
 |---|---|---|---|---|
-| B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；剩余为**业务链路**级联调，不再是「起不来」类阻塞 | P0 → 中 | 上线前全部服务 | 按 [network-boundary.md](../design/network-boundary.md) 清单做跨服务业务链路联调 |
+| B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 业务链路联调开跑，CRM→ERP、ERP→MES→ERP、全链状态+审计留痕三条实跑全绿**（见第 20 条），剩 forum→file、支付→消息两条待跑 | P0 → 低 | 上线前全部服务 | 按 [network-boundary.md](../design/network-boundary.md) 清单补齐剩余链路 |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
 | B3 | ~~本机 Docker 未运行~~ → **2026-11-28 已启动**（Redis/RabbitMQ/Nacos 全 healthy）；阻塞点转为「仓库无 Testcontainers 基座，压测须先起服务实例」 | 中 | 支付并发/幂等集成测试（待做 3） | 依赖矩阵与用例设计先落地，再按需起服务实例 |
 | B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
@@ -438,3 +438,30 @@
     - **8G VM 装不下「nacos + mq + 9 个服务」**：起 mes/crm/workflow 之后 Docker Desktop 引擎整体退出
       （`com.docker.service` Stopped、`npipe` 消失），不是脚本问题。链路联调必须按批起服务（每批 ≤5 个），
       跑完 `stop` 再换下一批。
+
+20. **三条业务链路全绿（2026-11-29，6G Docker 上限下实跑）**。
+    - 最终结果：`chain-1`（CRM 销售订单 → 审批 → ERP 销售订单）**22 项 OK + 1 项按设计 SKIP**；
+      `chain-2`（ERP 生产订单 → MES 派工报工质检 → outbox 回传 → ERP 完工入库）**35 项 OK**；
+      `chain-3`（全链状态机 + 审计留痕核对）**34 项 OK**，三条全部 EXIT=0、共 91 项断言。
+    - **链-1 卡死 300s 的真因：whale-job 不在线**。审批通过后 CRM 靠定时任务 `crm.approval.reconcile`
+      （`0 */2 * * * ?`）拉 workflow 批量状态回填 APPROVED；容器里 `WHALE_SCHEDULE_LOCAL_ENABLED=false`
+      且 `WHALE_SCHEDULE_EXECUTOR_SERVER_URL=http://bw-job:8082`，**调度中心不在则单据永远停在
+      PENDING_APPROVAL**。起 `bw-job` 后 10:42 首次触发，两张单在 1 分钟内转 APPROVED，随后
+      `crm.order.push` 每分钟下发 ERP。已把这条写进 chain-1 脚本头的前置第 2 条。
+    - **chain-3 的老路径是错的（假绿）**：脚本查 `/audit/log/page`，而控制器是 `/audit/v1/log/page`，
+      返回 `Result.code=404 资源不存在`，被脚本当成「whale-audit 不可用」直接 SKIP、EXIT=0——
+      **留痕这一段从来没真验过**。已改路径。
+    - **留痕核对必须用审计员账号**：`sys:audit:log:list` 按三员分立只授 `audit_admin`，`tenant_admin`
+      查询 HTTP 403。chain-3 现在支持 `SMOKE_AUDIT_USERNAME/SMOKE_AUDIT_PASSWORD`，缺失时显式 SKIP
+      并写明原因（不再伪装成服务不可用）。联调账号 `qa_auditor`（audit_admin 角色）建好后
+      `/auth/v1/me` 权限码 `['sys:audit:log:list','sys:login:history:list']`、审计分页可查。
+    - **两个「建号即踩」的坑**（都真机复现）：① 用户接口在 `/user/v1`（`UserApi` 的
+      `@RequestMapping("/user/v{version}")`），不是 `/auth/v1/user`，写错是 404；② 新建用户
+      `pwdChangeRequired=true`，网关 `JwtAuthGlobalFilter` 会对**所有业务接口**返 403
+      （日志「令牌携带强制改密标记，拒绝访问业务接口」）——必须先走 `PUT /auth/v1/password`
+      自助改密再拿着新令牌调用。
+    - **审计转发在审计服务不在线时静默降级**：`AuditLogForwarder#forward` 失败只 `log.warn` 并回退
+      本服务库（`whale-crm` 10:42/10:45 各有一次「审计日志转发失败，回退本地落库」）。也就是
+      **集中审计可以悄悄缺记录**，只有翻各服务日志才看得到。审计服务拉起后重跑，`audit_log` 里
+      whale-crm/erp/mes 的今日记录立刻齐全、转发失败计数归零。建议后续给 `forward` 加 Micrometer
+      计数器 + 告警规则（本轮不动 starter，避免 54 模块重建）。

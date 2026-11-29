@@ -11,7 +11,10 @@
 # 前置：
 #   1) 已执行 bw-chain-1-crm-to-erp.ps1 与 bw-chain-2-erp-mes-erp.ps1（同一状态文件）；
 #   2) whale-audit 就绪，各服务已开启审计转发（whale.audit.forward.enabled=true）；
-#   3) 管理员账号口令经 SMOKE_PASSWORD 提供。
+#   3) 留痕核对需**审计员账号**（SMOKE_AUDIT_USERNAME / SMOKE_AUDIT_PASSWORD，角色 audit_admin）：
+#      按三员分立 sys:audit:log:list 只授 audit_admin，tenant_admin 查询会 403；
+#      缺省时脚本在 1-5 项通过后显式 SKIP 留痕段，不伪装成「服务不可用」；
+#   4) 管理员账号口令经 SMOKE_PASSWORD 提供。
 #
 # 用法：pwsh -File scripts/smoke/bw-chain-3-status-audit.ps1 [-StateFile <path>]
 # 退出码：0 通过 / 0（SKIP 且已标注）/ 1 断言失败。
@@ -99,13 +102,28 @@ Assert '5c.mesErpOrderNo' ($mesOrder.data.erpOrderNo -eq $production.data.orderN
     "mes=$($mesOrder.data.erpOrderNo) erp=$($production.data.orderNo)"
 
 # 5) 审计留痕：按服务模块核对关键操作
-try {
-    $auditProbe = Invoke-SmokeApi -Method Get -Path '/audit/log/page?current=1&size=1'
-    if ($auditProbe.code -ne 0) {
-        Skip-Smoke "whale-audit 不可用（code=$($auditProbe.code) $($auditProbe.message)）：无法核对留痕"
-    }
-} catch {
-    Skip-Smoke "whale-audit 不可达：$($_.Exception.Message)"
+# 三员分立：sys:audit:log:list 只授 audit_admin，tenant_admin 查审计日志会被 403。
+# 因此留痕核对用独立账号（SMOKE_AUDIT_USERNAME / SMOKE_AUDIT_PASSWORD）；缺省时显式 SKIP 并说明原因，
+# 不能伪装成「服务不可用」。
+$auditUser = $env:SMOKE_AUDIT_USERNAME
+$auditPass = $env:SMOKE_AUDIT_PASSWORD
+if (-not $auditUser -or -not $auditPass) {
+    Skip-Smoke ("缺少审计员账号（SMOKE_AUDIT_USERNAME/SMOKE_AUDIT_PASSWORD）：按三员分立，sys:audit:log:list 只授 audit_admin，" +
+        "tenant_admin 查询会 403；1-5 项业务状态已通过，留痕核对未做")
+}
+$auditLogin = Invoke-SmokeApi -Method Post -Path '/auth/v1/login' -Body @{
+    username = $auditUser
+    password = $auditPass
+}
+if ($auditLogin.code -ne 0) {
+    Skip-Smoke "审计员登录失败（code=$($auditLogin.code) $($auditLogin.message)）：无法核对留痕"
+}
+$auditToken = $auditLogin.data.accessToken
+# 路径必须带版本段 /audit/v1/log/page：控制器 RequestMapping 是 /audit/v1/log，
+# 写成 /audit/log/page 会得到 Result.code=404 并被误判成「whale-audit 不可用」。
+$auditProbe = Invoke-SmokeApi -Method Get -Path '/audit/v1/log/page?current=1&size=1' -Token $auditToken
+if ($auditProbe.code -ne 0) {
+    Skip-Smoke "whale-audit 不可用（code=$($auditProbe.code) $($auditProbe.message)）：无法核对留痕"
 }
 
 $startIso = ([datetime]$startedAt).ToString('yyyy-MM-ddTHH:mm:ss')
@@ -117,8 +135,8 @@ $expected = [ordered]@{
         'MES 检验任务创建', 'MES 检验结果录入', 'MES 检验判定', 'MES 任务完工')
 }
 foreach ($module in $expected.Keys) {
-    $uri = "/audit/log/page?module=$module&current=1&size=200&startTime=$startIso&endTime=$endIso"
-    $records = Invoke-SmokeApi -Method Get -Path $uri
+    $uri = "/audit/v1/log/page?module=$module&current=1&size=200&startTime=$startIso&endTime=$endIso"
+    $records = Invoke-SmokeApi -Method Get -Path $uri -Token $auditToken
     Check "6.audit[$module]" $records
     $ops = @($records.data.records | ForEach-Object { $_.operation })
     foreach ($op in $expected[$module]) {

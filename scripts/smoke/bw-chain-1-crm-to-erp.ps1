@@ -9,8 +9,11 @@
 #
 # 前置：
 #   1) gateway(8080)/auth(8081)/workflow(8083)/whale-crm(9007)/whale-erp(9001) 就绪；
-#   2) whale-crm：WHALE_CRM_ORDER_DEFINITION_ID 已配置，WHALE_CRM_ERP_ENABLED=true；
-#   3) 管理员账号口令经 SMOKE_PASSWORD 提供。
+#   2) whale-job(8082) **必须在线**：审批通过后由定时任务 crm.approval.reconcile 回填 APPROVED，
+#      容器里 WHALE_SCHEDULE_LOCAL_ENABLED=false（调度全交 job 中心），job 不在则单据永远停在
+#      PENDING_APPROVAL，脚本会在 12.crmApproved 等满 300s 后超时；
+#   3) whale-crm：WHALE_CRM_ORDER_DEFINITION_ID 已配置，WHALE_CRM_ERP_ENABLED=true；
+#   4) 管理员账号口令经 SMOKE_PASSWORD 提供。
 #
 # 用法：pwsh -File scripts/smoke/bw-chain-1-crm-to-erp.ps1 [-BaseUri http://127.0.0.1:8080]
 # 退出码：0 通过 / 0（SKIP 且已在输出与 Step Summary 标注）/ 1 断言失败。
