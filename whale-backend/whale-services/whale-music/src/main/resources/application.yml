@@ -97,6 +97,9 @@ whale:
     playlist-max-songs: ${WHALE_MUSIC_PLAYLIST_MAX_SONGS:500}
     play-history-retention-days: ${WHALE_MUSIC_PLAY_HISTORY_RETENTION_DAYS:90}
     file-service-name: ${WHALE_MUSIC_FILE_SERVICE:whale-service-file}
+    # 评论通知投递目标：Nacos 服务名必须与 whale-service-message 的 spring.application.name 一致。
+    # 曾漏配此项，落到 Java 默认值 whale-message（不存在），通知被 sendSafely 吞成一行 WARN。
+    message-service-name: ${WHALE_MUSIC_MESSAGE_SERVICE:whale-service-message}
 
 mybatis-plus:
   configuration:

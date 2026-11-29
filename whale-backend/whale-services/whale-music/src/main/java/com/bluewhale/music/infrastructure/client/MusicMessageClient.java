@@ -32,7 +32,8 @@ public class MusicMessageClient implements CommentNotificationPort {
     private static final int CODE_SUCCESS = 0;
 
     /** 站内信渠道 */
-    private static final List<String> CHANNELS = List.of("IN_APP");
+    /** 站内信渠道：必须与 whale-message 的 {@code MessageChannel.INAPP} 一致（曾误写 IN_APP → 400 没有可识别的消息渠道） */
+    private static final List<String> CHANNELS = List.of("INAPP");
 
     private final DiscoveryClient discoveryClient;
 

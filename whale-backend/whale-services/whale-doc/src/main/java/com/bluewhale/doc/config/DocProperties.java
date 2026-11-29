@@ -64,10 +64,10 @@ public class DocProperties {
     private int shareMaxExpireDays = 365;
 
     /** 外部服务名：消息 */
-    private String messageServiceName = "whale-message";
+    private String messageServiceName = "whale-service-message";
 
     /** 外部服务名：工作流 */
-    private String workflowServiceName = "whale-workflow";
+    private String workflowServiceName = "whale-service-workflow";
 
     /** 外部服务名：档案 */
     private String archiveServiceName = "whale-archive";

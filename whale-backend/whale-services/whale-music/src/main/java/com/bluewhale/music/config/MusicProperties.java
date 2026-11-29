@@ -45,8 +45,8 @@ public class MusicProperties {
     /** 是否启用评论回复 / 审核结果站内通知（旁路能力，失败仅告警） */
     private boolean commentNotifyEnabled = true;
 
-    /** 消息服务（Nacos 服务名） */
-    private String messageServiceName = "whale-message";
+    /** 消息服务（Nacos 服务名，必须与 whale-service-message 的 spring.application.name 一致） */
+    private String messageServiceName = "whale-service-message";
 
     /** 单个歌单最多歌曲数 */
     private int playlistMaxSongs = 500;
@@ -54,6 +54,6 @@ public class MusicProperties {
     /** 播放历史保留天数 */
     private int playHistoryRetentionDays = 90;
 
-    /** 文件服务（Nacos 服务名） */
-    private String fileServiceName = "whale-file";
+    /** 文件服务（Nacos 服务名，必须与 whale-service-file 的 spring.application.name 一致） */
+    private String fileServiceName = "whale-service-file";
 }

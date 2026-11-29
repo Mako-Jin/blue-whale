@@ -89,7 +89,7 @@
 | OA | M1A-6 移动端适配；M6 安全/性能加固与试点部门验证（运营事项） |
 | PDM | 6 项外部依赖：CAD 插件本体、3D/Office 转换、ngram/OCR、下载票据、DEPT ACL、真实联调 |
 | whale-video | 建库与迁移实跑、实机起服与 M1–M5 冒烟、429/授权到期任务/备份恢复实测、浏览器联调、海报封面、流式网关鉴权方案 |
-| whale-music | 浏览器逐页点检 B-09、通知链路实机验证 B-10、`comment-pre-audit` 先审后发切换 |
+| whale-music | 浏览器逐页点检 B-09、`comment-pre-audit` 先审后发切换；~~通知链路实机验证 B-10~~ → **2026-11-29 已打通**：修掉服务名 `whale-message`→`whale-service-message` 与渠道码 `IN_APP`→`INAPP` 两个静默缺陷，`msg_record`/`msg_delivery` 实机可见（见第 24 条），并补两道门禁 |
 | whale-gateway | ① 38 条静态路由迁入 Nacos（需运维协调发布，本机做不了）；② ~~DB 覆盖层「停用 ≤60s 生效」真机取证~~ → **已取证（2026-11-28）**：停用白名单条目 26s 生效（转 401）、恢复 52s 生效，均在 60s 快照周期内；取证过程还挖出代理层的真缺陷（见 §八 第 10 条） |
 | i18n（跨服务） | ① 概览语义键：**P3b 已收口（2026-11-27）**——696 条语义键三包齐备、中文原文键与 `overview-dynamic-templates.txt` 全删、本地化只认语义键（过程见 `2026-11-19-i18n-remediation.md` §P3b）；② **通知按接收者语言渲染已收口（2026-11-28）**：`msg_template` 加 locale 维度（V10）、发送链路按接收者语言分组渲染、重试/补偿按落库语言重渲染、admin 模板页可维护中英文；已知边界：站内信多语言广播按记录层语言展示（逐人本地化需投递记录存正文快照，未做）；③ **语言偏好落库已收口（2026-11-28）**：`ui.locale` 闭环下沉共享包 `createLocalePreference`，admin / 基座 / mail 三处接入（唯三自带切换器的应用），其余 23 个子应用由基座一次切换广播全局、不复制落库代码 |
 
@@ -527,3 +527,30 @@
       warning/合规）与 `AuditForwardFallbackRatio`（回退占比 >20% 持续 10 分钟，critical）。
     - 口径提醒：crm 等服务的 actuator **只暴露 health/info/prometheus**，`/actuator/metrics` 是 404
       （平台异常处理器包成 `{"code":404}` 且 HTTP 200，容易误判为「端点可用」），看指标要走 `/actuator/prometheus`。
+24. **whale-music 通知链路（B-10）打通：两个「不报错但永远发不出去」的缺陷（2026-11-29）**。
+    - 起 `bw-message`(8094) + `bw-music`(8096) 后跑 `bw-music-m4-smoke.ps1`（评论/回复/审核）**全绿**，
+      但消息库 `msg_record` 里一条音乐记录都没有，只有日志里几行
+      `[MUSIC] 评论通知发送异常: … error=whale-message 不可用`。逐层扒出两个缺陷：
+    - **缺陷 1 · 服务名错**：`MusicProperties.messageServiceName` 默认值 `whale-message`，
+      而消息服务注册名是 `whale-service-message`；更关键的是 music 的 yml **根本没写**
+      `message-service-name`，所以直接落到这个错默认值（doc/video 的同名项 yml 都写了，
+      只是 Java 默认值同样是错的，属「被 yml 掩盖」）。修：yml 补
+      `message-service-name: ${WHALE_MUSIC_MESSAGE_SERVICE:whale-service-message}`，
+      同时把 doc/music/video 三个属性类的默认值全部改成真实注册名。
+    - **缺陷 2 · 渠道码错**：修完服务名后消息服务回 `code=400 没有可识别的消息渠道`，
+      日志 `忽略无法识别的消息渠道: raw=IN_APP`——music 写死 `IN_APP`，
+      而 `MessageChannel` 枚举是 `INAPP`（forum/lms/oa/party 都写对了，只有它错）。
+      修：`MusicMessageClient.CHANNELS = List.of("INAPP")`。
+    - **验证**：重跑 M4 后 `msg_record` 出现 `music-comment-reply` / `music-comment-moderation`
+      （`status=SENT`、`channels=INAPP`、`recipients_json` 指向被回复人/作者、`locale=zh-CN`），
+      `msg_delivery` 四条 `INAPP SENT`，music 侧 `评论通知发送失败` 计数为 0。
+      顺带印证 i18n 的「按接收者语言渲染」在真实链路成立（`locale` 落到投递记录）。
+    - **新增两道门禁**（都做了负向验证 + 零对象守卫）：
+      `scripts/check-discovery-service-names.py` —— 服务发现用的服务名必须等于某个
+      `spring.application.name`（真源解析 35 个注册名，被检 15 处配置）；
+      `scripts/check-message-channel-codes.py` —— 调 `/message/v1/internal/send` 的生产者
+      渠道字面量必须落在 `MessageChannel` 枚举内（15 个生产者 / 8 处字面量）。
+      负向：把 `whale-service-message` 改回 `whale-message`、把 `INAPP` 改回 `IN_APP`、
+      指向空目录，三种情况都 rc=1；CI `code-quality.yml` 已挂上（现 **25 个作业**）。
+    - **踩坑自证**：写第二个门禁时枚举路径写错（`whale-service-message/enums/...`），
+      零对象守卫当场把脚本自己判 FAIL，而不是「解析不到就 PASS」——这条守卫是有用的。

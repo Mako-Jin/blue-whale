@@ -74,7 +74,7 @@ public class VideoProperties {
     private int feedCacheSeconds = 30;
 
     /** 文件服务（Nacos 服务名） */
-    private String fileServiceName = "whale-file";
+    private String fileServiceName = "whale-service-file";
 
     /** 视频文件桶（建议独立桶；本地可留空使用默认桶） */
     private String fileBucket = "whale-video";

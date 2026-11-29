@@ -234,6 +234,40 @@ jobs:
       - name: Multi-constructor Bean Scan
         run: python3 scripts/check-multi-ctor-beans.py
 
+  discovery-service-names:
+    name: Quality · 服务发现服务名
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 跨服务调用走服务发现时（discoveryClient.getInstances(name)），服务名写错既不会启动失败、
+      # 也不会 5xx：getInstances 返回空 → 客户端抛「xxx 不可用」→ 旁路能力 catch 掉只留一行 WARN。
+      # 2026-11-29 实测：MusicProperties.messageServiceName 默认值写成 whale-message，
+      # 而消息服务注册名是 whale-service-message，评论回复/审核通知从未投递成功过；
+      # whale-doc / whale-video 的 Java 默认值同样写错，只是被 yml 覆盖着没暴露。
+      # 真源取各 application.yml 的 spring.application.name，配置项一个对不上就 FAIL；
+      # 解析不到注册名或没扫到配置项也 FAIL（零对象守卫）。
+      - name: Discovery Service Name Scan
+        run: python3 scripts/check-discovery-service-names.py
+
+  message-channel-codes:
+    name: Quality · 消息渠道码
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # POST /message/v1/internal/send 的 channels 是字符串数组，跨模块传参、编译期无约束。
+      # 写错（IN_APP vs INAPP）不会编译失败，只会让消息服务回 400「没有可识别的消息渠道」，
+      # 而调用方多是旁路能力：失败被 catch 掉或只留一行 WARN，通知就静默不发了。
+      # 2026-11-29 实测：whale-music 写死 IN_APP，评论回复/审核通知一条都没投出去，
+      # 同仓 forum/lms/oa/party 都写 INAPP，只有它错。
+      - name: Message Channel Code Scan
+        run: python3 scripts/check-message-channel-codes.py
+
   frontend-perm-mapping:
     name: Frontend · 菜单/权限码映射
     runs-on: ubuntu-latest
