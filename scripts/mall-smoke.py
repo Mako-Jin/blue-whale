@@ -80,13 +80,13 @@ def section(title):
 def main():
     # ---------- A 元数据 / 类目 ----------
     section("A 元数据与类目")
-    meta = call("GET", "/mall/meta", name="meta")
-    call("GET", "/mall/category/tree", name="category.tree")
-    cat = call("POST", "/mall/category",
+    meta = call("GET", "/mall/v1/meta", name="meta")
+    call("GET", "/mall/v1/category/tree", name="category.tree")
+    cat = call("POST", "/mall/v1/category",
                {"categoryName": f"冒烟类目-{RUN}", "sortNo": 1, "status": "ACTIVE"}, name="category.create")
     cat_id = cat if isinstance(cat, int) else (cat or {}).get("id") if isinstance(cat, dict) else None
     if cat_id:
-        call("PUT", f"/mall/category/{cat_id}",
+        call("PUT", f"/mall/v1/category/{cat_id}",
              {"categoryName": f"冒烟类目-{RUN}-改", "sortNo": 2, "status": "ACTIVE"}, name="category.update")
 
     # ---------- B 商品 / 库存 ----------
@@ -104,83 +104,83 @@ def main():
              "prices": [{"priceType": "RETAIL", "price": 219.00}]},
         ],
     }
-    spu = call("POST", "/mall/product", spu_body, name="product.create")
+    spu = call("POST", "/mall/v1/product", spu_body, name="product.create")
     spu_id = spu.get("id") if isinstance(spu, dict) else spu
-    call("GET", "/mall/product/page", params={"size": 10}, name="product.page")
-    detail = call("GET", f"/mall/product/{spu_id}", name="product.detail") if spu_id else None
+    call("GET", "/mall/v1/product/page", params={"size": 10}, name="product.page")
+    detail = call("GET", f"/mall/v1/product/{spu_id}", name="product.detail") if spu_id else None
     skus = (detail or {}).get("skus") or []
     sku_id = skus[0].get("id") if skus else None
     sku2_id = skus[1].get("id") if len(skus) > 1 else None
     if spu_id:
         spu_body["spuName"] = "冒烟商品-蓝牙耳机改"
-        call("PUT", f"/mall/product/{spu_id}", spu_body, name="product.update")
-        call("PUT", f"/mall/product/{spu_id}/status", params={"status": "ON_SALE"},
+        call("PUT", f"/mall/v1/product/{spu_id}", spu_body, name="product.update")
+        call("PUT", f"/mall/v1/product/{spu_id}/status", params={"status": "ON_SALE"},
              name="product.onSale")
     if sku_id:
-        call("PUT", f"/mall/stock/{sku_id}", {"delta": 100, "remark": "冒烟建期初"},
+        call("PUT", f"/mall/v1/stock/{sku_id}", {"delta": 100, "remark": "冒烟建期初"},
              name="stock.adjust")
-        call("GET", "/mall/stock/page", params={"size": 10}, name="stock.page")
+        call("GET", "/mall/v1/stock/page", params={"size": 10}, name="stock.page")
 
     # ---------- C 运费 / 渠道 ----------
     section("C 运费模板与渠道")
-    ft = call("POST", "/mall/freight-template",
+    ft = call("POST", "/mall/v1/freight-template",
               {"templateName": f"冒烟运费模板-{RUN}", "chargeType": "FIXED", "baseAmount": 10.00,
                "freeThreshold": 99.00, "status": "ACTIVE"}, name="freight.create")
     ft_id = ft.get("id") if isinstance(ft, dict) else ft
-    call("GET", "/mall/freight-template/page", params={"size": 10}, name="freight.page")
+    call("GET", "/mall/v1/freight-template/page", params={"size": 10}, name="freight.page")
     if ft_id:
-        call("GET", f"/mall/freight-template/{ft_id}", name="freight.detail")
-        call("PUT", f"/mall/freight-template/{ft_id}",
+        call("GET", f"/mall/v1/freight-template/{ft_id}", name="freight.detail")
+        call("PUT", f"/mall/v1/freight-template/{ft_id}",
              {"templateName": f"冒烟运费模板-{RUN}-改", "chargeType": "FIXED", "baseAmount": 8.00,
               "freeThreshold": 99.00, "status": "ACTIVE"}, name="freight.update")
-        call("POST", f"/mall/freight-template/{ft_id}/status", params={"status": "ACTIVE"},
+        call("POST", f"/mall/v1/freight-template/{ft_id}/status", params={"status": "ACTIVE"},
              name="freight.status")
-    ch = call("POST", "/mall/channel",
+    ch = call("POST", "/mall/v1/channel",
               {"channelCode": f"SMOKE-CH-{RUN}", "channelName": f"冒烟直营店-{RUN}", "mode": "RETAIL",
                "settlementType": "ONLINE", "freightTemplateId": ft_id},
               name="channel.create")
     ch_id = ch.get("id") if isinstance(ch, dict) else ch
-    call("GET", "/mall/channel/page", params={"size": 10}, name="channel.page")
+    call("GET", "/mall/v1/channel/page", params={"size": 10}, name="channel.page")
     if ch_id:
-        call("PUT", f"/mall/channel/{ch_id}",
+        call("PUT", f"/mall/v1/channel/{ch_id}",
              {"channelCode": f"SMOKE-CH-{RUN}", "channelName": f"冒烟直营店-{RUN}-改", "mode": "RETAIL",
               "settlementType": "ONLINE", "freightTemplateId": ft_id}, name="channel.update")
-        call("PUT", f"/mall/channel/{ch_id}/status", params={"status": "ACTIVE"},
+        call("PUT", f"/mall/v1/channel/{ch_id}/status", params={"status": "ACTIVE"},
              name="channel.status")
 
     # ---------- D 优惠券 ----------
     section("D 优惠券")
-    coupon = call("POST", "/mall/coupon",
+    coupon = call("POST", "/mall/v1/coupon",
                   {"couponCode": f"SMOKE-CP-{RUN}", "couponName": f"满100减10-{RUN}", "couponType": "FULL_REDUCTION",
                    "thresholdAmount": 100.00, "faceAmount": 10.00, "channelId": ch_id,
                    "totalQty": 100, "perUserLimit": 2, "validFrom": "2026-01-01 00:00:00",
                    "validTo": "2027-12-31 23:59:59", "status": "ACTIVE"}, name="coupon.create")
     cp_id = coupon.get("id") if isinstance(coupon, dict) else coupon
-    call("GET", "/mall/coupon/page", params={"size": 10}, name="coupon.page")
+    call("GET", "/mall/v1/coupon/page", params={"size": 10}, name="coupon.page")
     if cp_id:
-        call("GET", f"/mall/coupon/{cp_id}", name="coupon.detail")
-        call("PUT", f"/mall/coupon/{cp_id}",
+        call("GET", f"/mall/v1/coupon/{cp_id}", name="coupon.detail")
+        call("PUT", f"/mall/v1/coupon/{cp_id}",
              {"couponCode": f"SMOKE-CP-{RUN}", "couponName": f"满100减15-{RUN}", "couponType": "FULL_REDUCTION",
               "thresholdAmount": 100.00, "faceAmount": 15.00, "channelId": ch_id,
               "totalQty": 100, "perUserLimit": 2, "validFrom": "2026-01-01 00:00:00",
               "validTo": "2027-12-31 23:59:59", "status": "ACTIVE"}, name="coupon.update")
-        call("POST", f"/mall/coupon/{cp_id}/status", params={"status": "ACTIVE"}, name="coupon.status")
-        call("GET", "/mall/coupon/available", params={"channelId": ch_id, "amount": 200}, name="coupon.available")
-        call("POST", f"/mall/coupon/{cp_id}/claim", name="coupon.claim")
-        call("GET", "/mall/coupon/mine", params={"size": 10}, name="coupon.mine")
+        call("POST", f"/mall/v1/coupon/{cp_id}/status", params={"status": "ACTIVE"}, name="coupon.status")
+        call("GET", "/mall/v1/coupon/available", params={"channelId": ch_id, "amount": 200}, name="coupon.available")
+        call("POST", f"/mall/v1/coupon/{cp_id}/claim", name="coupon.claim")
+        call("GET", "/mall/v1/coupon/mine", params={"size": 10}, name="coupon.mine")
 
     # ---------- E 购物车 ----------
     section("E 购物车")
     cart = None
     if ch_id and sku_id:
-        cart = call("POST", "/mall/cart/item", {"channelId": ch_id, "skuId": sku_id, "quantity": 2},
+        cart = call("POST", "/mall/v1/cart/item", {"channelId": ch_id, "skuId": sku_id, "quantity": 2},
                     name="cart.add")
-        call("GET", "/mall/cart", params={"channelId": ch_id}, name="cart.view")
+        call("GET", "/mall/v1/cart", params={"channelId": ch_id}, name="cart.view")
     items = (cart or {}).get("items") or []
     cart_item_id = items[0].get("id") if items else None
     if cart_item_id:
-        call("PUT", f"/mall/cart/item/{cart_item_id}", params={"quantity": 3}, name="cart.updateQty")
-        call("PUT", "/mall/cart/select", {"channelId": ch_id, "itemIds": [cart_item_id], "selected": True},
+        call("PUT", f"/mall/v1/cart/item/{cart_item_id}", params={"quantity": 3}, name="cart.updateQty")
+        call("PUT", "/mall/v1/cart/select", {"channelId": ch_id, "itemIds": [cart_item_id], "selected": True},
              name="cart.select")
 
     # ---------- F 下单 / 支付 / 发货 / 收货 ----------
@@ -188,101 +188,101 @@ def main():
     item_ids = [cart_item_id] if cart_item_id else []
     order = None
     if ch_id and item_ids:
-        call("POST", "/mall/order/preview", {"channelId": ch_id, "itemIds": item_ids}, name="order.preview")
-        order = call("POST", "/mall/order", {"channelId": ch_id, "itemIds": item_ids, "remark": "冒烟"},
+        call("POST", "/mall/v1/order/preview", {"channelId": ch_id, "itemIds": item_ids}, name="order.preview")
+        order = call("POST", "/mall/v1/order", {"channelId": ch_id, "itemIds": item_ids, "remark": "冒烟"},
                      headers={"Idempotency-Key": f"smoke-order-{RUN}"}, name="order.create")
-        call("POST", "/mall/order", {"channelId": ch_id, "itemIds": item_ids, "remark": "冒烟重复"},
+        call("POST", "/mall/v1/order", {"channelId": ch_id, "itemIds": item_ids, "remark": "冒烟重复"},
              headers={"Idempotency-Key": f"smoke-order-{RUN}"}, name="order.create.idempotent")
         # 第二张订单专门走取消分支（取消只允许在待支付态）
-        call("POST", "/mall/cart/item", {"channelId": ch_id, "skuId": sku_id, "quantity": 1},
+        call("POST", "/mall/v1/cart/item", {"channelId": ch_id, "skuId": sku_id, "quantity": 1},
              name="cart.addForCancel")
-        cart3 = call("GET", "/mall/cart", params={"channelId": ch_id}, name="cart.viewForCancel") or {}
+        cart3 = call("GET", "/mall/v1/cart", params={"channelId": ch_id}, name="cart.viewForCancel") or {}
         ids3 = [it.get("id") for it in (cart3.get("items") or []) if it.get("id")]
-        order2 = call("POST", "/mall/order", {"channelId": ch_id, "itemIds": ids3, "remark": "冒烟待取消"},
+        order2 = call("POST", "/mall/v1/order", {"channelId": ch_id, "itemIds": ids3, "remark": "冒烟待取消"},
                       headers={"Idempotency-Key": f"smoke-order-cancel-{RUN}"},
                       name="order.createForCancel")
         if order2 and order2.get("id"):
-            call("POST", f"/mall/order/{order2.get('id')}/cancel", params={"reason": "冒烟取消"},
+            call("POST", f"/mall/v1/order/{order2.get('id')}/cancel", params={"reason": "冒烟取消"},
                  name="order.cancel")
     order_id = (order or {}).get("id")
     order_no = (order or {}).get("orderNo")
     if order_id:
-        call("GET", "/mall/order/my", params={"size": 10}, name="order.mine")
-        call("GET", "/mall/order/page", params={"size": 10}, name="order.page")
-        odetail = call("GET", f"/mall/order/{order_id}", name="order.detail") or {}
+        call("GET", "/mall/v1/order/my", params={"size": 10}, name="order.mine")
+        call("GET", "/mall/v1/order/page", params={"size": 10}, name="order.page")
+        odetail = call("GET", f"/mall/v1/order/{order_id}", name="order.detail") or {}
         pay_amount = odetail.get("payAmount") or odetail.get("totalAmount")
-        pay_no = call("POST", f"/mall/order/{order_id}/pay", name="order.pay")
+        pay_no = call("POST", f"/mall/v1/order/{order_id}/pay", name="order.pay")
         call("POST", "/mall/internal/order/paid",
              {"orderNo": order_no, "payNo": pay_no or f"SMOKE-PAY-{RUN}",
               "paidAmount": pay_amount}, name="internal.orderPaid")
         call("POST", "/mall/internal/order/paid",
              {"orderNo": order_no, "payNo": pay_no or f"SMOKE-PAY-{RUN}",
               "paidAmount": pay_amount}, name="internal.orderPaid.idempotent")
-        call("GET", f"/mall/order/{order_id}", name="order.detail.afterPaid")
+        call("GET", f"/mall/v1/order/{order_id}", name="order.detail.afterPaid")
 
     ship = None
     od_items = []
     if order_id:
-        od = call("GET", f"/mall/order/{order_id}", name="order.detail.forShip") or {}
+        od = call("GET", f"/mall/v1/order/{order_id}", name="order.detail.forShip") or {}
         od_items = od.get("items") or []
         lines = [{"orderItemId": it.get("id"), "quantity": it.get("quantity")} for it in od_items if it.get("id")]
         # 先开一张 1 件的发货单再取消：验证取消分支会释放可发数量
-        cancel_ship = call("POST", "/mall/shipment",
+        cancel_ship = call("POST", "/mall/v1/shipment",
                            {"orderId": order_id, "carrierCode": "YTO", "carrierName": "圆通",
                             "trackingNo": f"YTO{RUN}", "remark": "冒烟待取消",
                             "items": [{"orderItemId": od_items[0].get("id"), "quantity": 1}]},
                            name="shipment.cancel.create")
         if cancel_ship and cancel_ship.get("id"):
-            call("POST", f"/mall/shipment/{cancel_ship.get('id')}/cancel", params={"reason": "冒烟取消"},
+            call("POST", f"/mall/v1/shipment/{cancel_ship.get('id')}/cancel", params={"reason": "冒烟取消"},
                  name="shipment.cancel")
-        ship = call("POST", "/mall/shipment",
+        ship = call("POST", "/mall/v1/shipment",
                     {"orderId": order_id, "carrierCode": "SF", "carrierName": "顺丰",
                      "trackingNo": f"SF{RUN}", "remark": "冒烟发货", "items": lines},
                     name="shipment.create")
-        call("GET", "/mall/shipment/page", params={"size": 10}, name="shipment.page")
+        call("GET", "/mall/v1/shipment/page", params={"size": 10}, name="shipment.page")
         if order_no:
-            call("GET", f"/mall/shipment/order/{order_no}", name="shipment.byOrder")
+            call("GET", f"/mall/v1/shipment/order/{order_no}", name="shipment.byOrder")
     ship_id = (ship or {}).get("id")
     ship_no = (ship or {}).get("shipmentNo")
     if ship_id:
-        call("GET", f"/mall/shipment/{ship_id}", name="shipment.detail")
-        call("POST", f"/mall/shipment/{ship_id}/delivered", name="shipment.delivered")
+        call("GET", f"/mall/v1/shipment/{ship_id}", name="shipment.detail")
+        call("POST", f"/mall/v1/shipment/{ship_id}/delivered", name="shipment.delivered")
         if ship_no:
             call("POST", "/mall/internal/shipment/delivered",
                  {"shipmentNo": ship_no, "deliveredTime": "2026-11-08 20:00:00"},
                  name="internal.shipmentDelivered")
     if order_id:
-        current = (call("GET", f"/mall/order/{order_id}", name="order.detail.beforeComplete") or {}).get("status")
-        call("POST", f"/mall/order/{order_id}/complete", name="order.complete",
+        current = (call("GET", f"/mall/v1/order/{order_id}", name="order.detail.beforeComplete") or {}).get("status")
+        call("POST", f"/mall/v1/order/{order_id}/complete", name="order.complete",
              expect=0 if current == "SHIPPED" else 45031)
 
     # ---------- G 售后 / 退款 ----------
     section("G 售后与退款")
     if order_id:
-        od = call("GET", f"/mall/order/{order_id}", name="order.detail.forAfterSale") or {}
+        od = call("GET", f"/mall/v1/order/{order_id}", name="order.detail.forAfterSale") or {}
         od_items = od.get("items") or []
         as_lines = [{"orderItemId": od_items[0].get("id"), "quantity": 1}] if od_items else []
-        as_id = call("POST", "/mall/after-sale",
+        as_id = call("POST", "/mall/v1/after-sale",
                      {"orderId": order_id, "type": "REFUND_ONLY", "reason": "冒烟仅退款",
                       "description": "冒烟用例", "lines": as_lines}, name="aftersale.apply")
-        call("GET", "/mall/after-sale/page", params={"size": 10}, name="aftersale.pageMine")
-        call("GET", "/mall/after-sale/admin/page", params={"size": 10}, name="aftersale.pageAll")
+        call("GET", "/mall/v1/after-sale/page", params={"size": 10}, name="aftersale.pageMine")
+        call("GET", "/mall/v1/after-sale/admin/page", params={"size": 10}, name="aftersale.pageAll")
         if as_id:
-            call("GET", f"/mall/after-sale/{as_id}", name="aftersale.detail")
-            call("POST", f"/mall/after-sale/{as_id}/approve", params={"remark": "冒烟通过"},
+            call("GET", f"/mall/v1/after-sale/{as_id}", name="aftersale.detail")
+            call("POST", f"/mall/v1/after-sale/{as_id}/approve", params={"remark": "冒烟通过"},
                  name="aftersale.approve")
-            as2 = call("POST", "/mall/after-sale",
+            as2 = call("POST", "/mall/v1/after-sale",
                        {"orderId": order_id, "type": "REFUND_ONLY", "reason": "冒烟驳回",
                         "description": "冒烟用例2", "lines": as_lines}, name="aftersale.apply2")
             if as2:
-                call("POST", f"/mall/after-sale/{as2}/reject", params={"remark": "冒烟驳回"},
+                call("POST", f"/mall/v1/after-sale/{as2}/reject", params={"remark": "冒烟驳回"},
                      name="aftersale.reject")
-            as3 = call("POST", "/mall/after-sale",
+            as3 = call("POST", "/mall/v1/after-sale",
                        {"orderId": order_id, "type": "REFUND_ONLY", "reason": "冒烟撤销",
                         "description": "冒烟用例3", "lines": as_lines}, name="aftersale.apply3")
             if as3:
-                call("POST", f"/mall/after-sale/{as3}/cancel", name="aftersale.cancel")
-        call("POST", f"/mall/order/{order_id}/refund", params={"reason": "冒烟整单退款"},
+                call("POST", f"/mall/v1/after-sale/{as3}/cancel", name="aftersale.cancel")
+        call("POST", f"/mall/v1/order/{order_id}/refund", params={"reason": "冒烟整单退款"},
              name="order.refund")
         call("POST", "/mall/internal/order/refunded",
              {"orderNo": order_no, "payNo": f"SMOKE-PAY-{RUN}", "refundNo": f"SMOKE-REFUND-{RUN}",
@@ -291,25 +291,25 @@ def main():
     # ---------- H 发货单取消 / 清理 ----------
     section("H 发货取消与清理")
     if ch_id and sku2_id:
-        cart2 = call("POST", "/mall/cart/item", {"channelId": ch_id, "skuId": sku2_id, "quantity": 1},
+        cart2 = call("POST", "/mall/v1/cart/item", {"channelId": ch_id, "skuId": sku2_id, "quantity": 1},
                      name="cart.add2")
         items2 = (cart2 or {}).get("items") or []
         target = next((it.get("id") for it in items2 if it.get("skuId") == sku2_id), None)
         if target:
-            call("DELETE", f"/mall/cart/item/{target}", name="cart.remove")
+            call("DELETE", f"/mall/v1/cart/item/{target}", name="cart.remove")
     if spu_id:
-        call("PUT", f"/mall/product/{spu_id}/status", params={"status": "OFF_SALE"},
+        call("PUT", f"/mall/v1/product/{spu_id}/status", params={"status": "OFF_SALE"},
              name="product.offSale")
-        call("DELETE", f"/mall/product/{spu_id}", name="product.remove")
+        call("DELETE", f"/mall/v1/product/{spu_id}", name="product.remove")
     if cat_id:
-        call("DELETE", f"/mall/category/{cat_id}", name="category.remove")
+        call("DELETE", f"/mall/v1/category/{cat_id}", name="category.remove")
 
     # ---------- I 负向契约 ----------
     section("I 负向契约（畸形请求体应归为参数错误 400）")
-    call("POST", "/mall/product", raw_body='{"spuCode": 123, "skus": "not-an-array"}',
+    call("POST", "/mall/v1/product", raw_body='{"spuCode": 123, "skus": "not-an-array"}',
          name="negative.malformedJson", expect=400)
-    call("GET", "/mall/product/abc", name="negative.badPathVar", expect=400)
-    call("GET", "/mall/cart", name="negative.missingParam", expect=400)
+    call("GET", "/mall/v1/product/abc", name="negative.badPathVar", expect=400)
+    call("GET", "/mall/v1/cart", name="negative.missingParam", expect=400)
 
     # ---------- 汇总 ----------
     total = len(RESULTS)

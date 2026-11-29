@@ -99,7 +99,7 @@
 
 | # | 阻塞 | 级别 | 受影响事项 | 解除条件 |
 |---|---|---|---|---|
-| B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 业务链路联调开跑，CRM→ERP、ERP→MES→ERP、全链状态+审计留痕三条实跑全绿**（见第 20 条），剩 forum→file、支付→消息两条待跑 | P0 → 低 | 上线前全部服务 | 按 [network-boundary.md](../design/network-boundary.md) 清单补齐剩余链路 |
+| B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 五条业务链路全部实跑全绿**：CRM→ERP、ERP→MES→ERP、全链状态+审计留痕（见第 20 条）、forum→file 申诉材料、mall→pay→mall 支付通知（见第 21 条）；「支付→消息通知」经查证**代码里不存在**（无 MQ/HTTP 通道、无模板），转为功能缺口待产品确认 | P0 → 低 | 上线前全部服务 | 缺口项：支付成功用户通知（加模板 + mall 支付后调 message，或加 PAY_PAID 事件） |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
 | B3 | ~~本机 Docker 未运行~~ → **2026-11-28 已启动**（Redis/RabbitMQ/Nacos 全 healthy）；阻塞点转为「仓库无 Testcontainers 基座，压测须先起服务实例」 | 中 | 支付并发/幂等集成测试（待做 3） | 依赖矩阵与用例设计先落地，再按需起服务实例 |
 | B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
@@ -465,3 +465,31 @@
       **集中审计可以悄悄缺记录**，只有翻各服务日志才看得到。审计服务拉起后重跑，`audit_log` 里
       whale-crm/erp/mes 的今日记录立刻齐全、转发失败计数归零。建议后续给 `forward` 加 Micrometer
       计数器 + 告警规则（本轮不动 starter，避免 54 模块重建）。
+21. **forum→file 与支付链路实跑全绿（2026-11-29 下午，6G 上限下分批起服）**。
+    - **forum→file（申诉材料）**：停 crm/mes/workflow/job/audit/erp 腾内存后起 `bw-file` + `bw-forum`，
+      `forum-smoke` **188/188 全绿**。关键是取证到「不是本地兜底」：file 侧 `api_log` 在同一秒记录
+      `GET /file/v1/internal/{id}` 与 `GET /file/v1/internal/{id}/content` 各 200，
+      且 `ForumFileMetadataClient` 是 **fail-closed**（元数据取不到直接拒绝提交申诉），
+      所以 `appeal.material.meta`（fileName/image+png）与 `appeal.preview`（真返回 PNG 字节）
+      只能来自 whale-file。容器内 `getent hosts bw-file` → `172.18.0.4`，`WHALE_FORUM_FILE_BASE_URL`
+      确实是 `http://bw-file:8085`。
+    - **支付链路（mall→pay→mall）**：新脚本 `scripts/mall-pay-chain-smoke.py`，**24 项全绿**。它存在的理由：
+      `mall-smoke` 里的「支付成功」是自己 `POST /mall/internal/order/paid` **伪造回调**，
+      pay 服务全程没参与，那条链路等于没验。新脚本只调 `/mall/order/{id}/pay`，之后完全靠 pay 的
+      通知任务把订单推成 PAID：类目/商品/上架/期初库存/运费/渠道 → 购物车 → 下单（PENDING_PAYMENT）→
+      `mall→pay` 建单并支付（`payNo=MO2026...`）→ **3.1s 内订单变 PAID**（没手工回调）→
+      pay 侧支付单 `PAID`、金额 199.0 与订单逐值一致 → 已支付订单重复支付被拒（45031）。
+    - **pay→业务方通知是真的走服务发现**：`PayNotifyServiceImpl#doNotify` 把 `notifyUrl`
+      （`whale-mall/mall/internal/order/paid`）拆成「服务名 + 路径」，用 `discoveryClient.getInstances`
+      从 Nacos 取实例再 POST，不是写死地址。`bluewhale_pay.pay_notify_task` 落库
+      `biz_order_no=MO20261129000001 / event=PAID / status=SUCCESS / last_error=NULL`。
+    - **`mall-smoke.py` 此前全量失效**：脚本里 73 处路径都是 `/mall/xxx`，而商城已引入
+      `@RequestMapping(path="/mall/v{version}/...")`，实际必须 `/mall/v1/xxx`，未带版本号一律
+      `code=404 资源不存在`。已批量补 `/mall/v1/`（`/mall/internal/**` 无版本号，保持原样），
+      修正后 **77/77 全绿**。
+    - **「支付→消息通知」这条待办的口径要改**：代码里**没有** pay→message 的任何通道
+      （无 `@RabbitListener`/`RabbitTemplate`/MQ、无 message 客户端），商城支付成功后也不发站内信；
+      `whale_message.msg_template` 只有 `SYSTEM_NOTICE` 一条，没有支付类模板。也就是说这是
+      **面向用户的通知能力缺口**（支付成功用户收不到任何消息），不是一条「待验证的链路」。
+      是否补：加模板 + mall 支付成功后调 `POST /message/...` 或加 `PAY_PAID` 事件，需产品确认。
+      pay 现有的「通知」只有对业务方的 HTTP 回调（含指数退避重试 + DEAD 人工重试）。
