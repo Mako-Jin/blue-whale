@@ -545,6 +545,29 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V31 专项附加扣除表与工资条累计字段校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V31 专项附加扣除表与工资条累计字段齐全且唯一键正确")
+    void payrollPlusMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V31__hr_payroll_plus.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V31__hr_payroll_plus.sql"));
+        assertEquals(Set.of("erp_hr_special_deduction"), tables);
+        assertTrue(content.contains("uk_hr_special_deduction"), "扣除按员工+类型唯一");
+        assertTrue(content.contains("deduction_type"), "应包含扣除类型列");
+        assertTrue(content.contains("monthly_amount"), "应包含月扣除金额列");
+        assertTrue(content.contains("ALTER TABLE erp_hr_payslip"), "V31 应变更工资条表");
+        assertTrue(content.contains("special_deduction"), "工资条应包含本月专项附加扣除列");
+        assertTrue(content.contains("cumulative_income"), "工资条应包含本年累计收入列");
+        assertTrue(content.contains("cumulative_taxable"), "工资条应包含本年累计应纳税所得额列");
+        assertTrue(content.contains("cumulative_tax"), "工资条应包含本年累计应纳税额列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "扣除表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

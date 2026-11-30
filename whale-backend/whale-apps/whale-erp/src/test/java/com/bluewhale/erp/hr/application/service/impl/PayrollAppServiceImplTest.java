@@ -7,14 +7,18 @@ import com.bluewhale.erp.finance.application.command.AutoVoucherCommand;
 import com.bluewhale.erp.finance.application.service.AutoVoucherAppService;
 import com.bluewhale.erp.hr.application.command.PayrollCreateCommand;
 import com.bluewhale.erp.hr.application.view.PayrollRunView;
+import com.bluewhale.erp.hr.application.view.PayslipView;
 import com.bluewhale.erp.hr.domain.model.AttendanceSummary;
 import com.bluewhale.erp.hr.domain.model.Employee;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.PayrollRun;
+import com.bluewhale.erp.hr.domain.model.Payslip;
+import com.bluewhale.erp.hr.domain.model.SpecialDeduction;
 import com.bluewhale.erp.hr.domain.repository.AttendanceRepository;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
 import com.bluewhale.erp.hr.domain.repository.PayrollRepository;
+import com.bluewhale.erp.hr.domain.repository.SpecialDeductionRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -45,10 +49,13 @@ class PayrollAppServiceImplTest {
 
     private final AttendanceRepository attendanceRepository = mock(AttendanceRepository.class);
 
+    private final SpecialDeductionRepository specialDeductionRepository = mock(SpecialDeductionRepository.class);
+
     private final AutoVoucherAppService autoVoucherAppService = mock(AutoVoucherAppService.class);
 
     private final PayrollAppServiceImpl service = new PayrollAppServiceImpl(payrollRepository,
-            employeeRepository, attendanceRepository, autoVoucherAppService, payrollProperties());
+            employeeRepository, attendanceRepository, specialDeductionRepository,
+            autoVoucherAppService, payrollProperties());
 
     @Test
     @DisplayName("同一期间重复建批次拒绝")
@@ -100,6 +107,34 @@ class PayrollAppServiceImplTest {
         assertEquals(0, view.getTotalGross().compareTo(new BigDecimal("11000.00")));
         verify(payrollRepository).savePayslips(any(PayrollRun.class));
         verify(payrollRepository).update(any(PayrollRun.class));
+    }
+
+    @Test
+    @DisplayName("计算薪资：同年度历史工资条与专项附加扣除参与累计预扣")
+    void shouldCalculateWithCumulativeWithholding() {
+        PayrollRun draft = run(HrStatus.PAYROLL_DRAFT);
+        draft.setPeriod("2026-02");
+        when(payrollRepository.findById(1L)).thenReturn(Optional.of(draft));
+        when(employeeRepository.listActive()).thenReturn(List.of(employee()));
+        when(attendanceRepository.listByPeriod("2026-02")).thenReturn(List.of());
+        Payslip prior = new Payslip();
+        prior.setEmployeeNo("E001");
+        prior.setGrossPay(new BigDecimal("11000"));
+        prior.setSocialInsurance(new BigDecimal("1050"));
+        prior.setHousingFund(new BigDecimal("700"));
+        prior.setSpecialDeduction(BigDecimal.ZERO);
+        prior.setTax(new BigDecimal("127.50"));
+        when(payrollRepository.listPayslipsBefore("2026-02")).thenReturn(List.of(prior));
+        when(specialDeductionRepository.listEnabled()).thenReturn(List.of(SpecialDeduction.create("E001",
+                "CHILDREN_EDUCATION", new BigDecimal("1000"), null)));
+
+        PayrollRunView view = service.calculate(1L);
+
+        PayslipView line = view.getPayslips().get(0);
+        assertEquals(0, line.getSpecialDeduction().compareTo(new BigDecimal("1000.00")));
+        assertEquals(0, line.getCumulativeIncome().compareTo(new BigDecimal("22000.00")));
+        assertEquals(0, line.getCumulativeTaxable().compareTo(new BigDecimal("7500.00")));
+        assertEquals(0, line.getTax().compareTo(new BigDecimal("97.50")));
     }
 
     @Test

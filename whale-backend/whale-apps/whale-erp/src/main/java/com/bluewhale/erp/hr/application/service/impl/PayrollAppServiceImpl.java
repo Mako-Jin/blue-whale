@@ -15,9 +15,12 @@ import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.PayrollRun;
 import com.bluewhale.erp.hr.domain.model.Payslip;
+import com.bluewhale.erp.hr.domain.model.SpecialDeduction;
+import com.bluewhale.erp.hr.domain.model.WithholdingContext;
 import com.bluewhale.erp.hr.domain.repository.AttendanceRepository;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
 import com.bluewhale.erp.hr.domain.repository.PayrollRepository;
+import com.bluewhale.erp.hr.domain.repository.SpecialDeductionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,6 +49,8 @@ public class PayrollAppServiceImpl implements PayrollAppService {
     private final EmployeeRepository employeeRepository;
 
     private final AttendanceRepository attendanceRepository;
+
+    private final SpecialDeductionRepository specialDeductionRepository;
 
     private final AutoVoucherAppService autoVoucherAppService;
 
@@ -93,9 +98,20 @@ public class PayrollAppServiceImpl implements PayrollAppService {
         for (AttendanceSummary attendance : attendanceRepository.listByPeriod(run.getPeriod())) {
             attendanceMap.put(attendance.getEmployeeNo(), attendance);
         }
+        Map<String, List<Payslip>> priorMap = new HashMap<>();
+        for (Payslip payslip : payrollRepository.listPayslipsBefore(run.getPeriod())) {
+            priorMap.computeIfAbsent(payslip.getEmployeeNo(), key -> new ArrayList<>()).add(payslip);
+        }
+        Map<String, BigDecimal> specialMap = new HashMap<>();
+        for (SpecialDeduction deduction : specialDeductionRepository.listEnabled()) {
+            specialMap.merge(deduction.getEmployeeNo(), zero(deduction.getMonthlyAmount()), BigDecimal::add);
+        }
+        int monthIndex = YearMonth.parse(run.getPeriod()).getMonthValue();
         List<Payslip> payslips = new ArrayList<>();
         for (Employee employee : employees) {
-            payslips.add(Payslip.build(employee, attendanceMap.get(employee.getEmployeeNo()), rates()));
+            payslips.add(Payslip.build(employee, attendanceMap.get(employee.getEmployeeNo()), rates(),
+                    withholding(priorMap.get(employee.getEmployeeNo()), monthIndex,
+                            specialMap.get(employee.getEmployeeNo()))));
         }
         run.calculate(payslips);
         payrollRepository.savePayslips(run);
@@ -194,6 +210,41 @@ public class PayrollAppServiceImpl implements PayrollAppService {
         rates.setMonthlyWorkDays(payrollProperties.getMonthlyWorkDays());
         rates.setDailyHours(payrollProperties.getDailyHours());
         return rates;
+    }
+
+    /**
+     * 由同年度历史工资条与本月专项附加扣除构造累计预扣上下文。
+     *
+     * @param priorPayslips  本月之前本年度的工资条（可为空）
+     * @param monthIndex     当前计薪月份（1–12）
+     * @param specialDeduction 本月专项附加扣除
+     * @return 累计预扣上下文
+     */
+    private WithholdingContext withholding(List<Payslip> priorPayslips, int monthIndex,
+                                           BigDecimal specialDeduction) {
+        BigDecimal income = BigDecimal.ZERO;
+        BigDecimal deduction = BigDecimal.ZERO;
+        BigDecimal tax = BigDecimal.ZERO;
+        if (priorPayslips != null) {
+            for (Payslip payslip : priorPayslips) {
+                income = income.add(zero(payslip.getGrossPay()));
+                deduction = deduction.add(zero(payslip.getSocialInsurance()))
+                        .add(zero(payslip.getHousingFund()))
+                        .add(zero(payslip.getSpecialDeduction()));
+                tax = tax.add(zero(payslip.getTax()));
+            }
+        }
+        return WithholdingContext.of(income, deduction, tax, monthIndex, zero(specialDeduction));
+    }
+
+    /**
+     * 空值转零。
+     *
+     * @param value 数值
+     * @return 非空数值
+     */
+    private static BigDecimal zero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     /**

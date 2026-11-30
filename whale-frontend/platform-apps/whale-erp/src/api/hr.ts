@@ -194,8 +194,30 @@ export interface PayslipView {
   grossPay: number;
   socialInsurance: number;
   housingFund: number;
+  specialDeduction: number;
   tax: number;
   netPay: number;
+  cumulativeIncome: number;
+  cumulativeTaxable: number;
+  cumulativeTax: number;
+}
+
+/** 专项附加扣除 */
+export interface SpecialDeductionView {
+  id: number;
+  employeeNo: string;
+  deductionType: string;
+  monthlyAmount: number;
+  status: string;
+  remark?: string;
+}
+
+/** 专项附加扣除建档入参 */
+export interface SpecialDeductionInput {
+  employeeNo: string;
+  deductionType: string;
+  monthlyAmount: number;
+  remark?: string;
 }
 
 /** 薪资批次 */
@@ -776,6 +798,28 @@ export function myPayslips(params: HrQueryParams = {}): Promise<PageResult<Payro
   return http.get<PageResult<PayrollRunView>>(
     `/erp/v1/hr/payroll/payslip/my?${buildQuery(params)}`,
   );
+}
+
+/** 专项附加扣除分页 */
+export function pageSpecialDeductions(
+  params: HrQueryParams = {},
+): Promise<PageResult<SpecialDeductionView>> {
+  return http.get<PageResult<SpecialDeductionView>>(
+    `/erp/v1/hr/payroll/deduction/page?${buildQuery(params)}`,
+  );
+}
+
+/** 专项附加扣除建档 */
+export function createSpecialDeduction(input: SpecialDeductionInput): Promise<SpecialDeductionView> {
+  return http.post<SpecialDeductionView>('/erp/v1/hr/payroll/deduction', input);
+}
+
+/** 切换专项附加扣除启停状态 */
+export function changeSpecialDeductionStatus(
+  id: number,
+  status: string,
+): Promise<SpecialDeductionView> {
+  return http.post<SpecialDeductionView>(`/erp/v1/hr/payroll/deduction/${id}/status`, { status });
 }
 
 /** 绩效周期分页 */

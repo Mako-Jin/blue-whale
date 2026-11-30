@@ -2,6 +2,7 @@ package com.bluewhale.erp.hr.domain.repository;
 
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.PayrollRun;
+import com.bluewhale.erp.hr.domain.model.Payslip;
 
 import java.util.List;
 import java.util.Optional;
@@ -73,6 +74,14 @@ public interface PayrollRepository {
      * @param run 薪资批次
      */
     void savePayslips(PayrollRun run);
+
+    /**
+     * 查询指定期间之前、同一年度内未取消批次的全部工资条（累计预扣参考）。
+     *
+     * @param period 当前薪资期间（YYYY-MM）
+     * @return 工资条列表
+     */
+    List<Payslip> listPayslipsBefore(String period);
 
     /**
      * 按员工查询已审批/已发放的工资条（我的工资条）。

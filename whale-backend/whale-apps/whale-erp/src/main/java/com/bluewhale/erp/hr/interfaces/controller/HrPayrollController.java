@@ -6,8 +6,12 @@ import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.hr.application.command.PayrollCreateCommand;
+import com.bluewhale.erp.hr.application.command.SpecialDeductionCreateCommand;
+import com.bluewhale.erp.hr.application.command.SpecialDeductionStatusCommand;
 import com.bluewhale.erp.hr.application.service.PayrollAppService;
+import com.bluewhale.erp.hr.application.service.SpecialDeductionAppService;
 import com.bluewhale.erp.hr.application.view.PayrollRunView;
+import com.bluewhale.erp.hr.application.view.SpecialDeductionView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.interfaces.support.ErpUserContext;
 import com.bluewhale.erp.interfaces.support.PageParams;
@@ -34,6 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class HrPayrollController {
 
     private final PayrollAppService payrollAppService;
+
+    private final SpecialDeductionAppService specialDeductionAppService;
 
     /**
      * 薪资批次分页。
@@ -148,6 +154,59 @@ public class HrPayrollController {
     @AuditLog(operation = "取消薪资批次", targetType = "erp_hr_payroll_run", type = OperateType.UPDATE)
     public Result<PayrollRunView> cancel(@PathVariable Long id) {
         return Result.ok(payrollAppService.cancel(id));
+    }
+
+    /**
+     * 专项附加扣除分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 扣除配置分页
+     */
+    @GetMapping("/deduction/page")
+    @RequirePermission("sys:erp:hr:payroll:deduction:list")
+    public Result<PageResult<SpecialDeductionView>> pageDeductions(
+            @ModelAttribute HrQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(specialDeductionAppService.page(query));
+    }
+
+    /**
+     * 专项附加扣除建档。
+     *
+     * @param command 建档命令
+     * @return 扣除配置
+     */
+    @PostMapping("/deduction")
+    @RequirePermission("sys:erp:hr:payroll:deduction:edit")
+    @AuditLog(operation = "专项附加扣除建档", targetType = "erp_hr_special_deduction", type = OperateType.CREATE)
+    public Result<SpecialDeductionView> createDeduction(
+            @Valid @RequestBody SpecialDeductionCreateCommand command) {
+        return Result.ok(specialDeductionAppService.create(command));
+    }
+
+    /**
+     * 专项附加扣除启停。
+     *
+     * @param id      扣除配置主键
+     * @param command 状态命令
+     * @return 扣除配置
+     */
+    @PostMapping("/deduction/{id}/status")
+    @RequirePermission("sys:erp:hr:payroll:deduction:edit")
+    @AuditLog(operation = "专项附加扣除启停", targetType = "erp_hr_special_deduction", type = OperateType.UPDATE)
+    public Result<SpecialDeductionView> changeDeductionStatus(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody SpecialDeductionStatusCommand command) {
+        return Result.ok(specialDeductionAppService.changeStatus(id, command));
     }
 
     /**

@@ -9,7 +9,8 @@ import java.math.RoundingMode;
  * 工资条。
  *
  * <p>计薪规则：应发 = 基本工资 + 津贴 + 加班费 − 请假扣款 − 缺勤扣款；
- * 社保/公积金按计薪基数比例扣减；个税按 7 级超额累进（月度）；实发 = 应发 − 社保 − 公积金 − 个税。</p>
+ * 社保/公积金按计薪基数比例扣减；个税按累计预扣法（累计应纳税所得额 × 年度预扣率 − 速算扣除数 − 累计已预扣税额，
+ * 不低于 0）计算；实发 = 应发 − 社保 − 公积金 − 本月个税。</p>
  *
  * @author BlueWhale
  */
@@ -61,14 +62,26 @@ public class Payslip {
     /** 公积金个人部分 */
     private BigDecimal housingFund;
 
-    /** 个人所得税 */
+    /** 本月专项附加扣除 */
+    private BigDecimal specialDeduction;
+
+    /** 个人所得税（本月） */
     private BigDecimal tax;
 
     /** 实发工资 */
     private BigDecimal netPay;
 
+    /** 本年累计收入 */
+    private BigDecimal cumulativeIncome;
+
+    /** 本年累计应纳税所得额 */
+    private BigDecimal cumulativeTaxable;
+
+    /** 本年累计应纳税额 */
+    private BigDecimal cumulativeTax;
+
     /**
-     * 按员工档案、考勤与参数计算工资条。
+     * 按员工档案、考勤与参数计算工资条（首月或无可参考历史）。
      *
      * @param employee 员工
      * @param attendance 考勤（可为空，按无请假/加班/缺勤处理）
@@ -76,6 +89,20 @@ public class Payslip {
      * @return 工资条
      */
     public static Payslip build(Employee employee, AttendanceSummary attendance, HrPayrollRates rates) {
+        return build(employee, attendance, rates, WithholdingContext.firstMonth());
+    }
+
+    /**
+     * 按员工档案、考勤、参数与累计预扣上下文计算工资条。
+     *
+     * @param employee 员工
+     * @param attendance 考勤（可为空，按无请假/加班/缺勤处理）
+     * @param rates 薪资参数
+     * @param withholding 累计预扣上下文（为空按首月处理）
+     * @return 工资条
+     */
+    public static Payslip build(Employee employee, AttendanceSummary attendance, HrPayrollRates rates,
+                                WithholdingContext withholding) {
         Payslip payslip = new Payslip();
         payslip.employeeNo = employee.getEmployeeNo();
         payslip.employeeName = employee.getName();
@@ -106,44 +133,20 @@ public class Payslip {
         payslip.socialInsurance = money(contributionBase.multiply(rates.getSocialInsuranceRate()));
         payslip.housingFund = money(contributionBase.multiply(rates.getHousingFundRate()));
 
-        BigDecimal taxable = payslip.grossPay.subtract(payslip.socialInsurance)
-                .subtract(payslip.housingFund).subtract(rates.getTaxThreshold());
-        if (taxable.signum() < 0) {
-            taxable = BigDecimal.ZERO;
-        }
-        payslip.tax = money(monthlyTax(taxable));
+        WithholdingContext context = withholding == null ? WithholdingContext.firstMonth() : withholding;
+        BigDecimal threshold = rates.getTaxThreshold();
+        payslip.specialDeduction = money(context.getSpecialDeduction());
+        payslip.cumulativeIncome = money(context.cumulativeIncome(payslip.grossPay));
+        payslip.cumulativeTaxable = money(context.cumulativeTaxable(payslip.grossPay,
+                payslip.socialInsurance, payslip.housingFund, threshold));
+        payslip.cumulativeTax = money(context.cumulativeTax(payslip.grossPay,
+                payslip.socialInsurance, payslip.housingFund, threshold));
+        payslip.tax = money(context.monthTax(payslip.grossPay,
+                payslip.socialInsurance, payslip.housingFund, threshold));
 
         payslip.netPay = money(payslip.grossPay.subtract(payslip.socialInsurance)
                 .subtract(payslip.housingFund).subtract(payslip.tax));
         return payslip;
-    }
-
-    /**
-     * 月度个税（7 级超额累进，速算扣除数）。
-     *
-     * @param taxable 应纳税所得额
-     * @return 税额
-     */
-    static BigDecimal monthlyTax(BigDecimal taxable) {
-        if (taxable.compareTo(new BigDecimal("3000")) <= 0) {
-            return taxable.multiply(new BigDecimal("0.03"));
-        }
-        if (taxable.compareTo(new BigDecimal("12000")) <= 0) {
-            return taxable.multiply(new BigDecimal("0.10")).subtract(new BigDecimal("210"));
-        }
-        if (taxable.compareTo(new BigDecimal("25000")) <= 0) {
-            return taxable.multiply(new BigDecimal("0.20")).subtract(new BigDecimal("1410"));
-        }
-        if (taxable.compareTo(new BigDecimal("35000")) <= 0) {
-            return taxable.multiply(new BigDecimal("0.25")).subtract(new BigDecimal("2660"));
-        }
-        if (taxable.compareTo(new BigDecimal("55000")) <= 0) {
-            return taxable.multiply(new BigDecimal("0.30")).subtract(new BigDecimal("4410"));
-        }
-        if (taxable.compareTo(new BigDecimal("80000")) <= 0) {
-            return taxable.multiply(new BigDecimal("0.35")).subtract(new BigDecimal("7160"));
-        }
-        return taxable.multiply(new BigDecimal("0.45")).subtract(new BigDecimal("15160"));
     }
 
     /**

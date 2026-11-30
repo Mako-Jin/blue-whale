@@ -9,7 +9,7 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * {@link Payslip} 计薪规则单元测试。
+ * {@link Payslip} 计薪与累计预扣规则单元测试。
  *
  * @author BlueWhale
  */
@@ -25,8 +25,12 @@ class PayslipTest {
         assertEquals(0, payslip.getGrossPay().compareTo(new BigDecimal("11000.00")));
         assertEquals(0, payslip.getSocialInsurance().compareTo(new BigDecimal("1050.00")));
         assertEquals(0, payslip.getHousingFund().compareTo(new BigDecimal("700.00")));
-        assertEquals(0, payslip.getTax().compareTo(new BigDecimal("215.00")));
-        assertEquals(0, payslip.getNetPay().compareTo(new BigDecimal("9035.00")));
+        assertEquals(0, payslip.getSpecialDeduction().compareTo(BigDecimal.ZERO));
+        assertEquals(0, payslip.getCumulativeIncome().compareTo(new BigDecimal("11000.00")));
+        assertEquals(0, payslip.getCumulativeTaxable().compareTo(new BigDecimal("4250.00")));
+        assertEquals(0, payslip.getCumulativeTax().compareTo(new BigDecimal("127.50")));
+        assertEquals(0, payslip.getTax().compareTo(new BigDecimal("127.50")));
+        assertEquals(0, payslip.getNetPay().compareTo(new BigDecimal("9122.50")));
     }
 
     @Test
@@ -38,8 +42,8 @@ class PayslipTest {
         assertEquals(0, payslip.getLeaveDeduction().compareTo(new BigDecimal("459.77")));
         assertEquals(0, payslip.getAbsenceDeduction().compareTo(new BigDecimal("459.77")));
         assertEquals(0, payslip.getGrossPay().compareTo(new BigDecimal("10770.12")));
-        assertEquals(0, payslip.getTax().compareTo(new BigDecimal("192.01")));
-        assertEquals(0, payslip.getNetPay().compareTo(new BigDecimal("8828.11")));
+        assertEquals(0, payslip.getTax().compareTo(new BigDecimal("120.60")));
+        assertEquals(0, payslip.getNetPay().compareTo(new BigDecimal("8899.52")));
     }
 
     @Test
@@ -51,11 +55,41 @@ class PayslipTest {
     }
 
     @Test
-    @DisplayName("月度个税按七级超额累进计算")
-    void shouldCalculateMonthlyTax() {
-        assertEquals(0, Payslip.monthlyTax(new BigDecimal("3000")).compareTo(new BigDecimal("90.00")));
-        assertEquals(0, Payslip.monthlyTax(new BigDecimal("30000")).compareTo(new BigDecimal("4840.00")));
-        assertEquals(0, Payslip.monthlyTax(new BigDecimal("100000")).compareTo(new BigDecimal("29840.00")));
+    @DisplayName("累计预扣按同年度历史累计与本年度预扣率表计算")
+    void shouldCalculateCumulativeTax() {
+        WithholdingContext context = WithholdingContext.of(new BigDecimal("11000"), new BigDecimal("1750"),
+                new BigDecimal("127.50"), 2, new BigDecimal("1000"));
+
+        Payslip payslip = Payslip.build(employee("10000", "1000", "10000"), null, new HrPayrollRates(), context);
+
+        assertEquals(0, payslip.getSpecialDeduction().compareTo(new BigDecimal("1000.00")));
+        assertEquals(0, payslip.getCumulativeIncome().compareTo(new BigDecimal("22000.00")));
+        assertEquals(0, payslip.getCumulativeTaxable().compareTo(new BigDecimal("7500.00")));
+        assertEquals(0, payslip.getCumulativeTax().compareTo(new BigDecimal("225.00")));
+        assertEquals(0, payslip.getTax().compareTo(new BigDecimal("97.50")));
+        assertEquals(0, payslip.getNetPay().compareTo(new BigDecimal("9152.50")));
+    }
+
+    @Test
+    @DisplayName("累计税额低于已预扣税额时本月个税归零")
+    void shouldFloorMonthlyTaxAtZero() {
+        WithholdingContext context = WithholdingContext.of(new BigDecimal("100000"), new BigDecimal("10000"),
+                new BigDecimal("10000"), 12, BigDecimal.ZERO);
+
+        Payslip payslip = Payslip.build(employee("10000", "0", "10000"), null, new HrPayrollRates(), context);
+
+        assertEquals(0, payslip.getTax().compareTo(BigDecimal.ZERO));
+        assertEquals(0, payslip.getNetPay().compareTo(payslip.getGrossPay()
+                .subtract(payslip.getSocialInsurance()).subtract(payslip.getHousingFund())));
+    }
+
+    @Test
+    @DisplayName("年度累计预扣率表按速算扣除数计算")
+    void shouldCalculateAnnualTax() {
+        assertEquals(0, WithholdingContext.annualTax(new BigDecimal("36000")).compareTo(new BigDecimal("1080.00")));
+        assertEquals(0, WithholdingContext.annualTax(new BigDecimal("100000")).compareTo(new BigDecimal("7480.00")));
+        assertEquals(0, WithholdingContext.annualTax(new BigDecimal("1000000")).compareTo(new BigDecimal("268080.00")));
+        assertEquals(0, WithholdingContext.annualTax(BigDecimal.ZERO).compareTo(BigDecimal.ZERO));
     }
 
     /**

@@ -5,10 +5,13 @@ import {
   DatePicker,
   Form,
   Input,
+  InputNumber,
   Modal,
   Popconfirm,
+  Select,
   Space,
   Table,
+  Tabs,
   Tag,
   message,
 } from 'antd';
@@ -18,20 +21,61 @@ import {
   approvePayroll,
   calculatePayroll,
   cancelPayroll,
+  changeSpecialDeductionStatus,
   closePayroll,
   createPayroll,
+  createSpecialDeduction,
   getPayroll,
   hrStatusColor,
   hrStatusLabel,
   myPayslips,
+  pageEmployees,
   pagePayrolls,
+  pageSpecialDeductions,
   payPayroll,
+  type EmployeeView,
   type PayrollRunView,
   type PayslipView,
+  type SpecialDeductionView,
 } from '../api/hr';
+import type { MessageKey } from '../i18n/messages';
 import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
 import { money, quantity } from '../utils/scm';
+
+/** 法定专项附加扣除类型 */
+const DEDUCTION_TYPES = [
+  'CHILDREN_EDUCATION',
+  'CONTINUING_EDUCATION',
+  'HOUSING_LOAN',
+  'HOUSING_RENT',
+  'ELDERLY_CARE',
+  'INFANT_CARE',
+] as const;
+
+/** 扣除类型文案键 */
+const DEDUCTION_TYPE_LABEL: Record<string, MessageKey> = {
+  CHILDREN_EDUCATION: 'ehr.payroll.deduction.type.CHILDREN_EDUCATION',
+  CONTINUING_EDUCATION: 'ehr.payroll.deduction.type.CONTINUING_EDUCATION',
+  HOUSING_LOAN: 'ehr.payroll.deduction.type.HOUSING_LOAN',
+  HOUSING_RENT: 'ehr.payroll.deduction.type.HOUSING_RENT',
+  ELDERLY_CARE: 'ehr.payroll.deduction.type.ELDERLY_CARE',
+  INFANT_CARE: 'ehr.payroll.deduction.type.INFANT_CARE',
+};
+
+/** 扣除类型取文案：未登记的枚举原样返回 */
+function deductionTypeLabel(type: string, translate: (key: MessageKey) => string): string {
+  const key = DEDUCTION_TYPE_LABEL[type];
+  return key ? translate(key) : type;
+}
+
+/** 专项附加扣除表单值 */
+interface DeductionFormValues {
+  employeeNo: string;
+  deductionType: string;
+  monthlyAmount: number;
+  remark?: string;
+}
 
 /** 新建薪资批次表单 */
 interface PayrollFormValues {
@@ -87,8 +131,8 @@ function PayrollModal({
   );
 }
 
-/** 薪资页 */
-export default function PayrollPage() {
+/** 薪资批次页签 */
+function PayrollBatchTab() {
   const { t } = useI18n();
   const [data, setData] = useState<PayrollRunView[]>([]);
   const [loading, setLoading] = useState(false);
@@ -285,8 +329,29 @@ export default function PayrollPage() {
       width: 100,
       render: money,
     },
+    {
+      title: t('ehr.payslip.specialDeduction'),
+      dataIndex: 'specialDeduction',
+      key: 'specialDeduction',
+      width: 130,
+      render: money,
+    },
     { title: t('ehr.payslip.tax'), dataIndex: 'tax', key: 'tax', width: 100, render: money },
     { title: t('ehr.payslip.net'), dataIndex: 'netPay', key: 'netPay', width: 110, render: money },
+    {
+      title: t('ehr.payslip.cumulativeTaxable'),
+      dataIndex: 'cumulativeTaxable',
+      key: 'cumulativeTaxable',
+      width: 150,
+      render: money,
+    },
+    {
+      title: t('ehr.payslip.cumulativeTax'),
+      dataIndex: 'cumulativeTax',
+      key: 'cumulativeTax',
+      width: 120,
+      render: money,
+    },
   ];
 
   return (
@@ -358,7 +423,7 @@ export default function PayrollPage() {
               columns={payslipColumns}
               dataSource={detail.payslips ?? []}
               pagination={false}
-              scroll={{ x: 1400 }}
+              scroll={{ x: 1700 }}
             />
           </Space>
         ) : null}
@@ -387,12 +452,236 @@ export default function PayrollPage() {
                 columns={payslipColumns}
                 dataSource={run.payslips ?? []}
                 pagination={false}
-                scroll={{ x: 1400 }}
+                scroll={{ x: 1700 }}
               />
             </Space>
           ))}
         </Space>
       </Modal>
     </Space>
+  );
+}
+
+/** 专项附加扣除建档弹窗 */
+function DeductionModal({
+  open,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<DeductionFormValues>();
+  const [employees, setEmployees] = useState<EmployeeView[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ monthlyAmount: 0 });
+    if (!employees.length) {
+      void pageEmployees({ size: 200, status: 'ACTIVE' }).then((page) => setEmployees(page.records));
+    }
+  }, [open, form, employees.length]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await createSpecialDeduction({
+      employeeNo: values.employeeNo,
+      deductionType: values.deductionType,
+      monthlyAmount: Number(values.monthlyAmount ?? 0),
+      remark: values.remark,
+    });
+    message.success(t('ehr.payroll.deduction.saved'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.payroll.deduction.create')}
+      width={560}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="employeeNo"
+            label={t('common.employee')}
+            rules={[{ required: true, message: t('ehr.pleaseSelectEmployee') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('ehr.selectEmployee')}
+              style={{ width: 220 }}
+              options={employees.map((employee) => ({
+                value: employee.employeeNo,
+                label: `${employee.employeeNo} ${employee.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="deductionType"
+            label={t('ehr.payroll.deduction.type')}
+            rules={[{ required: true, message: t('ehr.payroll.deduction.typeRequired') }]}
+          >
+            <Select
+              style={{ width: 200 }}
+              options={DEDUCTION_TYPES.map((type) => ({
+                value: type,
+                label: deductionTypeLabel(type, t),
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="monthlyAmount"
+            label={t('ehr.payroll.deduction.amount')}
+            rules={[{ required: true, message: t('ehr.payroll.deduction.amountRequired') }]}
+          >
+            <InputNumber min={0} precision={2} style={{ width: 150 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 专项附加扣除页签 */
+function SpecialDeductionTab() {
+  const { t } = useI18n();
+  const [data, setData] = useState<SpecialDeductionView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [version, setVersion] = useState(0);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageSpecialDeductions({ size: 50, keyword });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const toggle = async (record: SpecialDeductionView) => {
+    await changeSpecialDeductionStatus(
+      record.id,
+      record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED',
+    );
+    message.success(t('ehr.payroll.deduction.statusChanged'));
+    setVersion((value) => value + 1);
+  };
+
+  const columns: TableProps<SpecialDeductionView>['columns'] = [
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
+    {
+      title: t('ehr.payroll.deduction.type'),
+      dataIndex: 'deductionType',
+      key: 'deductionType',
+      width: 180,
+      render: (value: string) => deductionTypeLabel(value, t),
+    },
+    {
+      title: t('ehr.payroll.deduction.amount'),
+      dataIndex: 'monthlyAmount',
+      key: 'monthlyAmount',
+      width: 140,
+      render: money,
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value: string) => (
+        <Tag color={value === 'ENABLED' ? 'green' : 'default'}>
+          {value === 'ENABLED'
+            ? t('ehr.payroll.deduction.enable')
+            : t('ehr.payroll.deduction.disable')}
+        </Tag>
+      ),
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 110,
+      render: (_, record) =>
+        hasPermission('sys:erp:hr:payroll:deduction:edit') ? (
+          <Button type="link" size="small" onClick={() => void toggle(record)}>
+            {record.status === 'ENABLED'
+              ? t('ehr.payroll.deduction.disable')
+              : t('ehr.payroll.deduction.enable')}
+          </Button>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('ehr.payroll.deduction.employee')}
+          style={{ width: 220 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        {hasPermission('sys:erp:hr:payroll:deduction:edit') ? (
+          <Button type="primary" onClick={() => setModalOpen(true)}>
+            {t('ehr.payroll.deduction.create')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<SpecialDeductionView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <DeductionModal
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
+/** 薪资页：薪资批次 + 专项附加扣除 */
+export default function PayrollPage() {
+  const { t } = useI18n();
+  return (
+    <Tabs
+      items={[
+        {
+          key: 'batch',
+          label: t('ehr.payroll.tab.batch'),
+          children: <PayrollBatchTab />,
+        },
+        {
+          key: 'deduction',
+          label: t('ehr.payroll.tab.deduction'),
+          children: <SpecialDeductionTab />,
+        },
+      ]}
+    />
   );
 }

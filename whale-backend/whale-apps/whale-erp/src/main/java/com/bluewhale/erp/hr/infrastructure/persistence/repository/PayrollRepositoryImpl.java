@@ -3,6 +3,7 @@ package com.bluewhale.erp.hr.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
+import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.PayrollRun;
 import com.bluewhale.erp.hr.domain.model.Payslip;
 import com.bluewhale.erp.hr.domain.repository.PayrollRepository;
@@ -116,6 +117,22 @@ public class PayrollRepositoryImpl implements PayrollRepository {
             payslipMapper.insert(entity);
             payslip.setId(entity.getId());
         }
+    }
+
+    @Override
+    public List<Payslip> listPayslipsBefore(String period) {
+        String yearPrefix = period.substring(0, 4) + "-";
+        List<Long> payrollIds = payrollRunMapper.selectList(new LambdaQueryWrapper<PayrollRunEntity>()
+                        .likeRight(PayrollRunEntity::getPeriod, yearPrefix)
+                        .lt(PayrollRunEntity::getPeriod, period)
+                        .ne(PayrollRunEntity::getStatus, HrStatus.PAYROLL_CANCELLED))
+                .stream().map(PayrollRunEntity::getId).toList();
+        if (payrollIds.isEmpty()) {
+            return List.of();
+        }
+        return payslipMapper.selectList(new LambdaQueryWrapper<PayslipEntity>()
+                        .in(PayslipEntity::getPayrollId, payrollIds))
+                .stream().map(this::toDomain).toList();
     }
 
     @Override
@@ -255,8 +272,12 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         payslip.setGrossPay(entity.getGrossPay());
         payslip.setSocialInsurance(entity.getSocialInsurance());
         payslip.setHousingFund(entity.getHousingFund());
+        payslip.setSpecialDeduction(entity.getSpecialDeduction());
         payslip.setTax(entity.getTax());
         payslip.setNetPay(entity.getNetPay());
+        payslip.setCumulativeIncome(entity.getCumulativeIncome());
+        payslip.setCumulativeTaxable(entity.getCumulativeTaxable());
+        payslip.setCumulativeTax(entity.getCumulativeTax());
         return payslip;
     }
 
@@ -300,8 +321,12 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         entity.setGrossPay(payslip.getGrossPay());
         entity.setSocialInsurance(payslip.getSocialInsurance());
         entity.setHousingFund(payslip.getHousingFund());
+        entity.setSpecialDeduction(payslip.getSpecialDeduction());
         entity.setTax(payslip.getTax());
         entity.setNetPay(payslip.getNetPay());
+        entity.setCumulativeIncome(payslip.getCumulativeIncome());
+        entity.setCumulativeTaxable(payslip.getCumulativeTaxable());
+        entity.setCumulativeTax(payslip.getCumulativeTax());
         return entity;
     }
 }

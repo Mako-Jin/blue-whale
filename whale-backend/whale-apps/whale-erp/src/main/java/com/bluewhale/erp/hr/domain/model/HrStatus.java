@@ -132,6 +132,12 @@ public final class HrStatus {
     /** 班次停用 */
     public static final String SHIFT_DISABLED = "DISABLED";
 
+    /** 专项附加扣除启用 */
+    public static final String DEDUCTION_ENABLED = "ENABLED";
+
+    /** 专项附加扣除停用 */
+    public static final String DEDUCTION_DISABLED = "DISABLED";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 

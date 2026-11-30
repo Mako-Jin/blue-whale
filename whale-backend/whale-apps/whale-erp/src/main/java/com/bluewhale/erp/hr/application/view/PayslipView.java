@@ -52,11 +52,23 @@ public class PayslipView {
     /** 公积金个人部分 */
     private BigDecimal housingFund;
 
-    /** 个人所得税 */
+    /** 本月专项附加扣除 */
+    private BigDecimal specialDeduction;
+
+    /** 个人所得税（本月） */
     private BigDecimal tax;
 
     /** 实发工资 */
     private BigDecimal netPay;
+
+    /** 本年累计收入 */
+    private BigDecimal cumulativeIncome;
+
+    /** 本年累计应纳税所得额 */
+    private BigDecimal cumulativeTaxable;
+
+    /** 本年累计应纳税额 */
+    private BigDecimal cumulativeTax;
 
     /**
      * 由领域对象构建视图。
@@ -79,8 +91,12 @@ public class PayslipView {
         view.setGrossPay(payslip.getGrossPay());
         view.setSocialInsurance(payslip.getSocialInsurance());
         view.setHousingFund(payslip.getHousingFund());
+        view.setSpecialDeduction(payslip.getSpecialDeduction());
         view.setTax(payslip.getTax());
         view.setNetPay(payslip.getNetPay());
+        view.setCumulativeIncome(payslip.getCumulativeIncome());
+        view.setCumulativeTaxable(payslip.getCumulativeTaxable());
+        view.setCumulativeTax(payslip.getCumulativeTax());
         return view;
     }
 }

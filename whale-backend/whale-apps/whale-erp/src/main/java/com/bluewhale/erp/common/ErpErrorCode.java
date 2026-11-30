@@ -458,6 +458,15 @@ public final class ErpErrorCode {
     /** 班次编码已存在 */
     public static final int SHIFT_CODE_CONFLICT = 40959;
 
+    /** 专项附加扣除参数非法（员工、类型、金额或状态校验失败） */
+    public static final int HR_PAYROLL_DEDUCTION_INVALID = 40041;
+
+    /** 专项附加扣除配置不存在 */
+    public static final int DEDUCTION_NOT_FOUND = 40456;
+
+    /** 同一员工同一扣除类型已配置 */
+    public static final int DEDUCTION_CONFLICT = 40961;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -607,7 +616,10 @@ public final class ErpErrorCode {
             Map.entry(CANDIDATE_CODE_CONFLICT, "候选人编号已存在"),
             Map.entry(HR_ATTENDANCE_INVALID, "考勤增强参数非法：请检查班次编码、名称、上下班时间与工时"),
             Map.entry(SHIFT_NOT_FOUND, "班次不存在或无权访问"),
-            Map.entry(SHIFT_CODE_CONFLICT, "班次编码已存在"));
+            Map.entry(SHIFT_CODE_CONFLICT, "班次编码已存在"),
+            Map.entry(HR_PAYROLL_DEDUCTION_INVALID, "专项附加扣除参数非法：请检查员工、扣除类型、金额与状态"),
+            Map.entry(DEDUCTION_NOT_FOUND, "专项附加扣除配置不存在或无权访问"),
+            Map.entry(DEDUCTION_CONFLICT, "该员工此扣除类型已配置，请勿重复建档"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

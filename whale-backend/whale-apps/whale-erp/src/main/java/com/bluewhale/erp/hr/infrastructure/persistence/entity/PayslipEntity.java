@@ -55,9 +55,21 @@ public class PayslipEntity extends BaseEntity {
     /** 公积金个人部分 */
     private BigDecimal housingFund;
 
-    /** 个人所得税 */
+    /** 本月专项附加扣除 */
+    private BigDecimal specialDeduction;
+
+    /** 个人所得税（本月） */
     private BigDecimal tax;
 
     /** 实发工资 */
     private BigDecimal netPay;
+
+    /** 本年累计收入 */
+    private BigDecimal cumulativeIncome;
+
+    /** 本年累计应纳税所得额 */
+    private BigDecimal cumulativeTaxable;
+
+    /** 本年累计应纳税额 */
+    private BigDecimal cumulativeTax;
 }
