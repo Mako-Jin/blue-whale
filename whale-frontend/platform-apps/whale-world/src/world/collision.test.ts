@@ -1,0 +1,115 @@
+// 城池碰撞单测：钉死"城墙按门洞分段"与"旋转盒按局部坐标计算"两条最易静默失效的规则。
+// 这两条一旦写错，编译、启动、类型检查都不报错——表现只是"门画着但走不过去"
+// 或"相机在内城环路上被一路顶到贴脸"，只能靠断言发现。
+
+import { describe, expect, it } from 'vitest';
+
+import { WORLD_BOUND, camBlocked, collide, createBlockers, type Blocker } from './collision';
+import { CITY_GEOMETRY, DISTRICTS, GATE_HALF } from './layout';
+
+/** 造一个最小碰撞盒，默认当墙体用 */
+function box(x: number, z: number, hx: number, hz: number, yaw?: number): Blocker {
+  return { x, z, hx, hz, yaw, kind: 'wall' };
+}
+
+describe('collide 推出', () => {
+  it('从最近的边推出轴对齐盒（这里 z 面更近）', () => {
+    const pos = { x: 0.5, z: 0.1 };
+    collide([box(0, 0, 2, 1)], pos);
+    // 穿透 z 面更浅（|dz|-hz=-0.9 比 |dx|-hx=-1.5 浅），沿 z 推到边界
+    expect(pos.z).toBeCloseTo(1, 6);
+    expect(pos.x).toBeCloseTo(0.5, 6);
+  });
+
+  it('沿 x 面推出时只改 x', () => {
+    const pos = { x: 1.9, z: 0 };
+    collide([box(0, 0, 2, 1)], pos);
+    expect(pos.x).toBeCloseTo(2, 6);
+    expect(pos.z).toBeCloseTo(0, 6);
+  });
+
+  it('正中心用 sign(0)=1 落到 z 正边界，不会原地卡住', () => {
+    const pos = { x: 0, z: 0 };
+    collide([box(0, 0, 2, 1)], pos);
+    expect(pos.z).toBeCloseTo(1, 6);
+    expect(pos.x).toBeCloseTo(0, 6);
+  });
+
+  it('未穿透时位置保持不变', () => {
+    const pos = { x: 5, z: 5 };
+    collide([box(0, 0, 2, 1)], pos);
+    expect(pos.x).toBe(5);
+    expect(pos.z).toBe(5);
+  });
+
+  it('旋转盒按局部坐标推出：yaw=90° 时局部 x 面落到世界 z 方向', () => {
+    const pos = { x: 10.5, z: 0 };
+    collide([box(10, 0, 1, 3, Math.PI / 2)], pos);
+    // 若忽略 yaw 按未旋转 AABB 算，会把点推到 z 方向之外；正确结果沿世界 +z 推出 x 不动
+    expect(pos.x).toBeCloseTo(10.5, 6);
+    expect(pos.z).toBeCloseTo(1, 6);
+  });
+});
+
+describe('camBlocked 相机避让', () => {
+  const rotBox = box(0, 0, 10, 1, Math.PI / 2);
+  const axisBox = box(0, 0, 10, 1);
+
+  it('缓冲范围内判遮挡，范围外放行', () => {
+    expect(camBlocked([axisBox], 0, 0)).toBe(true);
+    expect(camBlocked([axisBox], 0, 5)).toBe(false);
+  });
+
+  it('旋转盒按局部坐标判断，不能拿未旋转 AABB 近似', () => {
+    // 90° 后长边沿 z：世界 (0,10) 落在盒内，世界 (10,0) 落在盒外
+    expect(camBlocked([rotBox], 0, 10)).toBe(true);
+    expect(camBlocked([rotBox], 10, 0)).toBe(false);
+    // 对照：同一组坐标在未旋转盒上结论相反，证明上面确实用了旋转
+    expect(camBlocked([axisBox], 10, 0)).toBe(true);
+    expect(camBlocked([axisBox], 0, 10)).toBe(false);
+  });
+});
+
+describe('createBlockers 城墙按门洞切段', () => {
+  it('三圈城墙各切 8 段（4 面 × 2 段），共 24 个墙体盒', () => {
+    const walls = createBlockers().filter((b) => b.kind === 'wall');
+    expect(walls).toHaveLength(24);
+  });
+
+  it('每坊 5 段坊墙（北/西/东整段 + 南面门洞两段）', () => {
+    const districts = createBlockers().filter((b) => b.kind === 'district');
+    expect(districts).toHaveLength(DISTRICTS.length * 5);
+    // 坊墙必须是旋转盒，否则相邻两坊会被轴对齐 AABB 连成一片把坊门封死
+    expect(districts.every((b) => typeof b.yaw === 'number')).toBe(true);
+  });
+
+  it('内城门洞中心可通行，贴墙点被推到墙外', () => {
+    const blockers = createBlockers();
+    const inner = CITY_GEOMETRY.innerWall;
+    const gate = GATE_HALF.inner;
+
+    const through = { x: 0, z: inner };
+    collide(blockers, through);
+    expect(through.x).toBeCloseTo(0, 6);
+    expect(through.z).toBeCloseTo(inner, 6);
+
+    // 门洞半宽之外、仍在墙段覆盖范围内
+    const blocked = { x: gate + 10, z: inner };
+    collide(blockers, blocked);
+    expect(Math.abs(blocked.z)).toBeGreaterThan(inner);
+    expect(blocked.x).toBeCloseTo(gate + 10, 6);
+  });
+
+  it('门洞中心不判相机遮挡，贴墙点判遮挡', () => {
+    const blockers = createBlockers();
+    const inner = CITY_GEOMETRY.innerWall;
+    expect(camBlocked(blockers, 0, inner)).toBe(false);
+    expect(camBlocked(blockers, GATE_HALF.inner + 10, inner)).toBe(true);
+  });
+});
+
+describe('WORLD_BOUND', () => {
+  it('比外城墙内收 1.5m，防止穿门后无限外扩', () => {
+    expect(WORLD_BOUND).toBeCloseTo(CITY_GEOMETRY.outerWall - 1.5, 6);
+  });
+});
