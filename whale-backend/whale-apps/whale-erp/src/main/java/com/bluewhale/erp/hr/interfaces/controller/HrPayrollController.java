@@ -5,11 +5,14 @@ import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.erp.hr.application.command.AnnualBonusCreateCommand;
 import com.bluewhale.erp.hr.application.command.PayrollCreateCommand;
 import com.bluewhale.erp.hr.application.command.SpecialDeductionCreateCommand;
 import com.bluewhale.erp.hr.application.command.SpecialDeductionStatusCommand;
+import com.bluewhale.erp.hr.application.service.AnnualBonusAppService;
 import com.bluewhale.erp.hr.application.service.PayrollAppService;
 import com.bluewhale.erp.hr.application.service.SpecialDeductionAppService;
+import com.bluewhale.erp.hr.application.view.AnnualBonusView;
 import com.bluewhale.erp.hr.application.view.PayrollRunView;
 import com.bluewhale.erp.hr.application.view.SpecialDeductionView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
@@ -40,6 +43,8 @@ public class HrPayrollController {
     private final PayrollAppService payrollAppService;
 
     private final SpecialDeductionAppService specialDeductionAppService;
+
+    private final AnnualBonusAppService annualBonusAppService;
 
     /**
      * 薪资批次分页。
@@ -207,6 +212,69 @@ public class HrPayrollController {
             @PathVariable("id") Long id,
             @Valid @RequestBody SpecialDeductionStatusCommand command) {
         return Result.ok(specialDeductionAppService.changeStatus(id, command));
+    }
+
+    /**
+     * 年终奖分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 年终奖分页
+     */
+    @GetMapping("/bonus/page")
+    @RequirePermission("sys:erp:hr:bonus:list")
+    public Result<PageResult<AnnualBonusView>> pageBonuses(
+            @ModelAttribute HrQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(annualBonusAppService.page(query));
+    }
+
+    /**
+     * 年终奖建档（含单独计税）。
+     *
+     * @param command 建档命令
+     * @return 年终奖
+     */
+    @PostMapping("/bonus")
+    @RequirePermission("sys:erp:hr:bonus:edit")
+    @AuditLog(operation = "年终奖建档", targetType = "erp_hr_annual_bonus", type = OperateType.CREATE)
+    public Result<AnnualBonusView> createBonus(@Valid @RequestBody AnnualBonusCreateCommand command) {
+        return Result.ok(annualBonusAppService.create(command));
+    }
+
+    /**
+     * 年终奖发放（生成计提与发放凭证）。
+     *
+     * @param id      年终奖主键
+     * @param request HTTP 请求
+     * @return 年终奖
+     */
+    @PostMapping("/bonus/{id}/pay")
+    @RequirePermission("sys:erp:hr:bonus:edit")
+    @AuditLog(operation = "年终奖发放", targetType = "erp_hr_annual_bonus", type = OperateType.UPDATE)
+    public Result<AnnualBonusView> payBonus(@PathVariable("id") Long id, HttpServletRequest request) {
+        return Result.ok(annualBonusAppService.pay(id, ErpUserContext.userId(request)));
+    }
+
+    /**
+     * 取消未发放的年终奖。
+     *
+     * @param id 年终奖主键
+     * @return 年终奖
+     */
+    @PostMapping("/bonus/{id}/cancel")
+    @RequirePermission("sys:erp:hr:bonus:edit")
+    @AuditLog(operation = "年终奖取消", targetType = "erp_hr_annual_bonus", type = OperateType.UPDATE)
+    public Result<AnnualBonusView> cancelBonus(@PathVariable("id") Long id) {
+        return Result.ok(annualBonusAppService.cancel(id));
     }
 
     /**

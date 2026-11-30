@@ -138,11 +138,26 @@ public final class HrStatus {
     /** 专项附加扣除停用 */
     public static final String DEDUCTION_DISABLED = "DISABLED";
 
+    /** 年终奖已计税 */
+    public static final String BONUS_DRAFT = "DRAFT";
+
+    /** 年终奖已发放 */
+    public static final String BONUS_PAID = "PAID";
+
+    /** 年终奖已取消 */
+    public static final String BONUS_CANCELLED = "CANCELLED";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 
     /** 薪资发放凭证来源 */
     public static final String SOURCE_PAYROLL_PAYMENT = "PAYROLL_PAYMENT";
+
+    /** 年终奖计提凭证来源 */
+    public static final String SOURCE_BONUS_ACCRUAL = "BONUS_ACCRUAL";
+
+    /** 年终奖发放凭证来源 */
+    public static final String SOURCE_BONUS_PAYMENT = "BONUS_PAYMENT";
 
     /**
      * 私有构造器：常量类，禁止实例化。

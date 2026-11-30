@@ -20,19 +20,24 @@ import dayjs, { type Dayjs } from 'dayjs';
 import {
   approvePayroll,
   calculatePayroll,
+  cancelAnnualBonus,
   cancelPayroll,
   changeSpecialDeductionStatus,
   closePayroll,
+  createAnnualBonus,
   createPayroll,
   createSpecialDeduction,
   getPayroll,
   hrStatusColor,
   hrStatusLabel,
   myPayslips,
+  pageAnnualBonuses,
   pageEmployees,
   pagePayrolls,
   pageSpecialDeductions,
+  payAnnualBonus,
   payPayroll,
+  type AnnualBonusView,
   type EmployeeView,
   type PayrollRunView,
   type PayslipView,
@@ -75,6 +80,25 @@ interface DeductionFormValues {
   deductionType: string;
   monthlyAmount: number;
   remark?: string;
+}
+
+/** 年终奖表单值 */
+interface BonusFormValues {
+  employeeNo: string;
+  bonusYear: number;
+  amount: number;
+  remark?: string;
+}
+
+/** 年终奖状态文案 */
+function bonusStatusLabel(status: string, translate: (key: MessageKey) => string): string {
+  if (status === 'PAID') {
+    return translate('ehr.bonus.status.PAID');
+  }
+  if (status === 'CANCELLED') {
+    return translate('ehr.bonus.status.CANCELLED');
+  }
+  return translate('ehr.bonus.status.DRAFT');
 }
 
 /** 新建薪资批次表单 */
@@ -665,7 +689,206 @@ function SpecialDeductionTab() {
   );
 }
 
-/** 薪资页：薪资批次 + 专项附加扣除 */
+/** 年终奖建档弹窗 */
+function BonusModal({
+  open,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<BonusFormValues>();
+  const [employees, setEmployees] = useState<EmployeeView[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ bonusYear: new Date().getFullYear() });
+    if (!employees.length) {
+      void pageEmployees({ size: 200, status: 'ACTIVE' }).then((page) => setEmployees(page.records));
+    }
+  }, [open, form, employees.length]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await createAnnualBonus({
+      employeeNo: values.employeeNo,
+      bonusYear: Number(values.bonusYear),
+      amount: Number(values.amount ?? 0),
+      remark: values.remark,
+    });
+    message.success(t('ehr.bonus.saved'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.bonus.create')}
+      width={560}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="employeeNo"
+            label={t('common.employee')}
+            rules={[{ required: true, message: t('ehr.pleaseSelectEmployee') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('ehr.selectEmployee')}
+              style={{ width: 220 }}
+              options={employees.map((employee) => ({
+                value: employee.employeeNo,
+                label: `${employee.employeeNo} ${employee.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="bonusYear"
+            label={t('ehr.bonus.year')}
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={2000} max={2100} precision={0} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item
+            name="amount"
+            label={t('ehr.bonus.amount')}
+            rules={[{ required: true, message: t('ehr.bonus.amountRequired') }]}
+          >
+            <InputNumber min={0.01} precision={2} style={{ width: 160 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 年终奖页签 */
+function AnnualBonusTab() {
+  const { t } = useI18n();
+  const [data, setData] = useState<AnnualBonusView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [version, setVersion] = useState(0);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageAnnualBonuses({ size: 50, keyword });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const pay = async (record: AnnualBonusView) => {
+    await payAnnualBonus(record.id);
+    message.success(t('ehr.bonus.paid'));
+    setVersion((value) => value + 1);
+  };
+
+  const cancel = async (record: AnnualBonusView) => {
+    await cancelAnnualBonus(record.id);
+    message.success(t('ehr.bonus.cancelled'));
+    setVersion((value) => value + 1);
+  };
+
+  const columns: TableProps<AnnualBonusView>['columns'] = [
+    { title: t('ehr.payroll.no'), dataIndex: 'bonusNo', key: 'bonusNo', width: 150 },
+    {
+      title: t('common.employee'),
+      key: 'employee',
+      width: 180,
+      render: (_, record) => `${record.employeeName} / ${record.employeeNo}`,
+    },
+    { title: t('ehr.bonus.year'), dataIndex: 'bonusYear', key: 'bonusYear', width: 110 },
+    { title: t('ehr.bonus.amount'), dataIndex: 'amount', key: 'amount', width: 130, render: money },
+    { title: t('ehr.payslip.tax'), dataIndex: 'tax', key: 'tax', width: 110, render: money },
+    { title: t('ehr.payslip.net'), dataIndex: 'netAmount', key: 'netAmount', width: 120, render: money },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (value: string) => (
+        <Tag color={hrStatusColor(value)}>{bonusStatusLabel(value, t)}</Tag>
+      ),
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 150,
+      render: (_, record) =>
+        record.status === 'DRAFT' && hasPermission('sys:erp:hr:bonus:edit') ? (
+          <Space size={4}>
+            <Popconfirm title={t('ehr.bonus.pay')} onConfirm={() => void pay(record)}>
+              <Button type="link" size="small">
+                {t('ehr.bonus.pay')}
+              </Button>
+            </Popconfirm>
+            <Popconfirm title={t('ehr.bonus.cancel')} onConfirm={() => void cancel(record)}>
+              <Button type="link" size="small" danger>
+                {t('ehr.bonus.cancel')}
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('ehr.payroll.deduction.employee')}
+          style={{ width: 220 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        {hasPermission('sys:erp:hr:bonus:edit') ? (
+          <Button type="primary" onClick={() => setModalOpen(true)}>
+            {t('ehr.bonus.create')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<AnnualBonusView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <BonusModal
+        open={modalOpen}
+        onCancel={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
+/** 薪资页：薪资批次 + 专项附加扣除 + 年终奖 */
 export default function PayrollPage() {
   const { t } = useI18n();
   return (
@@ -680,6 +903,11 @@ export default function PayrollPage() {
           key: 'deduction',
           label: t('ehr.payroll.tab.deduction'),
           children: <SpecialDeductionTab />,
+        },
+        {
+          key: 'bonus',
+          label: t('ehr.payroll.tab.bonus'),
+          children: <AnnualBonusTab />,
         },
       ]}
     />

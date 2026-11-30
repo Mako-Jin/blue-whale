@@ -467,6 +467,15 @@ public final class ErpErrorCode {
     /** 同一员工同一扣除类型已配置 */
     public static final int DEDUCTION_CONFLICT = 40961;
 
+    /** 年终奖参数非法（员工、年度或奖金金额校验失败） */
+    public static final int BONUS_INVALID = 40042;
+
+    /** 年终奖记录不存在 */
+    public static final int BONUS_NOT_FOUND = 40457;
+
+    /** 该员工该年度年终奖已存在 */
+    public static final int BONUS_CONFLICT = 40962;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -619,7 +628,10 @@ public final class ErpErrorCode {
             Map.entry(SHIFT_CODE_CONFLICT, "班次编码已存在"),
             Map.entry(HR_PAYROLL_DEDUCTION_INVALID, "专项附加扣除参数非法：请检查员工、扣除类型、金额与状态"),
             Map.entry(DEDUCTION_NOT_FOUND, "专项附加扣除配置不存在或无权访问"),
-            Map.entry(DEDUCTION_CONFLICT, "该员工此扣除类型已配置，请勿重复建档"));
+            Map.entry(DEDUCTION_CONFLICT, "该员工此扣除类型已配置，请勿重复建档"),
+            Map.entry(BONUS_INVALID, "年终奖参数非法：请检查员工、奖金年度与奖金金额"),
+            Map.entry(BONUS_NOT_FOUND, "年终奖记录不存在或无权访问"),
+            Map.entry(BONUS_CONFLICT, "该员工该年度年终奖已存在，请勿重复创建"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

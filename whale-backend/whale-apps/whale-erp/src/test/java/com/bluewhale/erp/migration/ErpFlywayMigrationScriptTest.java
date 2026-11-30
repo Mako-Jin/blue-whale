@@ -568,6 +568,26 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V32 年终奖表字段与唯一键校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V32 年终奖表字段与唯一键齐全")
+    void bonusMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V32__hr_bonus.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V32__hr_bonus.sql"));
+        assertEquals(Set.of("erp_hr_annual_bonus"), tables);
+        assertTrue(content.contains("uk_hr_bonus_no"), "年终奖单号应租户内唯一");
+        assertTrue(content.contains("uk_hr_bonus_employee_year"), "员工同一纳税年度只允许一笔");
+        assertTrue(content.contains("bonus_year"), "应包含奖金年度列");
+        assertTrue(content.contains("net_amount"), "应包含实发金额列");
+        assertTrue(content.contains("status"), "应包含状态列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "年终奖表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

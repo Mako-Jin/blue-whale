@@ -220,6 +220,28 @@ export interface SpecialDeductionInput {
   remark?: string;
 }
 
+/** 年终奖 */
+export interface AnnualBonusView {
+  id: number;
+  bonusNo: string;
+  employeeNo: string;
+  employeeName: string;
+  bonusYear: number;
+  amount: number;
+  tax: number;
+  netAmount: number;
+  status: string;
+  remark?: string;
+}
+
+/** 年终奖建档入参 */
+export interface AnnualBonusInput {
+  employeeNo: string;
+  bonusYear: number;
+  amount: number;
+  remark?: string;
+}
+
 /** 薪资批次 */
 export interface PayrollRunView {
   id: number;
@@ -820,6 +842,28 @@ export function changeSpecialDeductionStatus(
   status: string,
 ): Promise<SpecialDeductionView> {
   return http.post<SpecialDeductionView>(`/erp/v1/hr/payroll/deduction/${id}/status`, { status });
+}
+
+/** 年终奖分页 */
+export function pageAnnualBonuses(params: HrQueryParams = {}): Promise<PageResult<AnnualBonusView>> {
+  return http.get<PageResult<AnnualBonusView>>(
+    `/erp/v1/hr/payroll/bonus/page?${buildQuery(params)}`,
+  );
+}
+
+/** 年终奖建档（含单独计税） */
+export function createAnnualBonus(input: AnnualBonusInput): Promise<AnnualBonusView> {
+  return http.post<AnnualBonusView>('/erp/v1/hr/payroll/bonus', input);
+}
+
+/** 发放年终奖 */
+export function payAnnualBonus(id: number): Promise<AnnualBonusView> {
+  return http.post<AnnualBonusView>(`/erp/v1/hr/payroll/bonus/${id}/pay`, {});
+}
+
+/** 取消年终奖 */
+export function cancelAnnualBonus(id: number): Promise<AnnualBonusView> {
+  return http.post<AnnualBonusView>(`/erp/v1/hr/payroll/bonus/${id}/cancel`, {});
 }
 
 /** 绩效周期分页 */
