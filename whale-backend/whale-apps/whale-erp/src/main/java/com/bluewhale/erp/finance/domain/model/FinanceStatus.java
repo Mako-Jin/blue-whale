@@ -52,6 +52,15 @@ public final class FinanceStatus {
     /** 来源类型：固定资产处置 */
     public static final String SOURCE_ASSET_DISPOSAL = "ASSET_DISPOSAL";
 
+    /** 成本类型：材料 */
+    public static final String COST_MATERIAL = "MATERIAL";
+
+    /** 成本类型：人工 */
+    public static final String COST_LABOR = "LABOR";
+
+    /** 成本类型：制造费用 */
+    public static final String COST_OVERHEAD = "OVERHEAD";
+
     /**
      * 私有构造器：常量类，禁止实例化。
      */

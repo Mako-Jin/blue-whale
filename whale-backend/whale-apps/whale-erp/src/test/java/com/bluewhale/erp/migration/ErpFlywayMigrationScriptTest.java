@@ -407,6 +407,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V24 成本核算表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V24 成本归集与分摊表齐全且唯一键正确")
+    void costMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V24__fin_cost.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V24__fin_cost.sql"));
+        assertEquals(Set.of("erp_fin_cost_collection", "erp_fin_cost_allocation"), tables);
+        assertTrue(content.contains("uk_fin_cost_collection"), "归集按期间+成本中心+类型唯一");
+        assertTrue(content.contains("uk_fin_cost_allocation"), "分摊按期间+产品编码唯一");
+        assertTrue(content.contains("weight_ratio"), "应包含分摊权重列");
+        assertTrue(content.contains("variance"), "应包含成本差异列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "成本表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

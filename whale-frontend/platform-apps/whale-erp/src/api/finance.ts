@@ -434,3 +434,89 @@ export function disposeFixedAsset(
 export function listAssetDepreciations(id: number): Promise<AssetDepreciationRecord[]> {
   return http.get<AssetDepreciationRecord[]>(`/erp/v1/finance/asset/${id}/depreciations`);
 }
+
+/** 成本归集记录 */
+export interface CostCollection {
+  id: number;
+  periodCode: string;
+  costCenter: string;
+  costType: string;
+  amount: number;
+  remark?: string;
+}
+
+/** 成本归集入参 */
+export interface CostCollectionInput {
+  periodCode: string;
+  costCenter: string;
+  costType: string;
+  amount: number;
+  remark?: string;
+}
+
+/** 成本归集查询入参 */
+export interface CostCollectionQueryParams {
+  periodCode?: string;
+  costCenter?: string;
+  costType?: string;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+/** 成本分摊结果 */
+export interface CostAllocation {
+  id: number;
+  periodCode: string;
+  productItemId?: number;
+  productCode: string;
+  productName: string;
+  quantity: number;
+  weightRatio: number;
+  materialCost: number;
+  laborCost: number;
+  overheadCost: number;
+  totalCost: number;
+  unitCost: number;
+  standardUnitCost: number;
+  variance: number;
+}
+
+/** 成本分摊产品行入参 */
+export interface CostAllocationLineInput {
+  productItemId?: number;
+  productCode: string;
+  productName: string;
+  quantity: number;
+  standardUnitCost?: number;
+}
+
+/** 成本分摊运行入参 */
+export interface CostAllocationInput {
+  periodCode: string;
+  lines: CostAllocationLineInput[];
+}
+
+/** 成本归集分页 */
+export function pageCostCollections(
+  params: CostCollectionQueryParams = {},
+): Promise<PageResult<CostCollection>> {
+  return http.get<PageResult<CostCollection>>(`/erp/v1/finance/cost/collection/page?${buildQuery(params)}`);
+}
+
+/** 保存成本归集（同键覆盖金额） */
+export function saveCostCollection(input: CostCollectionInput): Promise<CostCollection> {
+  return http.post<CostCollection>('/erp/v1/finance/cost/collection', input);
+}
+
+/** 查询期间成本分摊结果 */
+export function listCostAllocations(periodCode: string): Promise<CostAllocation[]> {
+  return http.get<CostAllocation[]>(
+    `/erp/v1/finance/cost/allocation?${buildQuery({ periodCode })}`,
+  );
+}
+
+/** 运行成本分摊 */
+export function runCostAllocation(input: CostAllocationInput): Promise<CostAllocation[]> {
+  return http.post<CostAllocation[]>('/erp/v1/finance/cost/allocation/run', input);
+}
+
