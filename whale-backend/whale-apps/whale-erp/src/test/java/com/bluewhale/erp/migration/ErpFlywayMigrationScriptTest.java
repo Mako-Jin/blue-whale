@@ -483,6 +483,27 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V28 劳动合同表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V28 劳动合同表齐全且唯一键正确")
+    void contractMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V28__hr_contract.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V28__hr_contract.sql"));
+        assertEquals(Set.of("erp_hr_contract"), tables);
+        assertTrue(content.contains("uk_hr_contract_no"), "合同编号租户内唯一");
+        assertTrue(content.contains("contract_type"), "应包含合同类型列");
+        assertTrue(content.contains("start_date"), "应包含开始日期列");
+        assertTrue(content.contains("end_date"), "应包含结束日期列");
+        assertTrue(content.contains("terminated_date"), "应包含终止日期列");
+        assertTrue(content.contains("idx_hr_contract_end"), "应包含到期日索引");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "劳动合同表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

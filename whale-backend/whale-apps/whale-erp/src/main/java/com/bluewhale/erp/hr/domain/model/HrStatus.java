@@ -72,6 +72,21 @@ public final class HrStatus {
     /** 绩效周期已关闭 */
     public static final String CYCLE_CLOSED = "CLOSED";
 
+    /** 合同生效中 */
+    public static final String CONTRACT_ACTIVE = "ACTIVE";
+
+    /** 合同已终止 */
+    public static final String CONTRACT_TERMINATED = "TERMINATED";
+
+    /** 固定期限合同 */
+    public static final String CONTRACT_FIXED = "FIXED";
+
+    /** 无固定期限合同 */
+    public static final String CONTRACT_OPEN_ENDED = "OPEN_ENDED";
+
+    /** 实习合同 */
+    public static final String CONTRACT_INTERN = "INTERN";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 

@@ -419,6 +419,18 @@ public final class ErpErrorCode {
     /** 票据当前状态不允许该流转 */
     public static final int NOTE_STATE_CONFLICT = 40953;
 
+    /** 劳动合同参数非法（合同编号、类型、日期或终止原因校验失败） */
+    public static final int HR_CONTRACT_INVALID = 40038;
+
+    /** 劳动合同不存在 */
+    public static final int HR_CONTRACT_NOT_FOUND = 40451;
+
+    /** 合同编号已存在 */
+    public static final int HR_CONTRACT_NO_CONFLICT = 40954;
+
+    /** 劳动合同当前状态不允许该操作 */
+    public static final int HR_CONTRACT_STATE_CONFLICT = 40955;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -555,7 +567,11 @@ public final class ErpErrorCode {
             Map.entry(NOTE_INVALID, "票据参数非法：请检查票号、类型、往来方、承兑行、金额与出票/到期日"),
             Map.entry(NOTE_NOT_FOUND, "票据不存在或无权访问"),
             Map.entry(NOTE_NO_CONFLICT, "票据号码已存在"),
-            Map.entry(NOTE_STATE_CONFLICT, "票据当前状态不允许该操作"));
+            Map.entry(NOTE_STATE_CONFLICT, "票据当前状态不允许该操作"),
+            Map.entry(HR_CONTRACT_INVALID, "劳动合同参数非法：请检查合同编号、类型、日期与终止原因"),
+            Map.entry(HR_CONTRACT_NOT_FOUND, "劳动合同不存在或无权访问"),
+            Map.entry(HR_CONTRACT_NO_CONFLICT, "合同编号已存在"),
+            Map.entry(HR_CONTRACT_STATE_CONFLICT, "劳动合同当前状态不允许该操作"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

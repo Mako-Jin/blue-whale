@@ -235,6 +235,68 @@ export interface AppraisalInput {
   remark?: string;
 }
 
+/** 劳动合同 */
+export interface ContractView {
+  id: number;
+  contractNo: string;
+  employeeNo: string;
+  employeeName: string;
+  contractType: string;
+  startDate: string;
+  endDate?: string;
+  signDate: string;
+  status: string;
+  terminatedDate?: string;
+  terminationReason?: string;
+  remark?: string;
+}
+
+/** 劳动合同录入入参 */
+export interface ContractCreateInput {
+  contractNo: string;
+  employeeNo: string;
+  contractType: string;
+  startDate: string;
+  endDate?: string;
+  signDate: string;
+  remark?: string;
+}
+
+/** 合同类型文案键 */
+export const CONTRACT_TYPE_LABEL: Record<string, MessageKey> = {
+  FIXED: 'ehr.contractType.FIXED',
+  OPEN_ENDED: 'ehr.contractType.OPEN_ENDED',
+  INTERN: 'ehr.contractType.INTERN',
+};
+
+/** 合同类型取文案 */
+export function contractTypeLabel(type: string, translate: (key: MessageKey) => string): string {
+  const key = CONTRACT_TYPE_LABEL[type];
+  return key ? translate(key) : type;
+}
+
+/** 合同状态文案键 */
+export const CONTRACT_STATUS_LABEL: Record<string, MessageKey> = {
+  ACTIVE: 'ehr.contractStatus.ACTIVE',
+  TERMINATED: 'ehr.contractStatus.TERMINATED',
+};
+
+/** 合同状态取文案 */
+export function contractStatusLabel(
+  status: string,
+  translate: (key: MessageKey) => string,
+): string {
+  const key = CONTRACT_STATUS_LABEL[status];
+  return key ? translate(key) : status;
+}
+
+/** 合同状态标签颜色 */
+export function contractStatusColor(status: string): string {
+  if (status === 'ACTIVE') return 'green';
+  if (status === 'TERMINATED') return 'default';
+  return 'default';
+}
+
 /** 人力状态文案键（渲染期 t() 现翻，与 dict / ehr 词条共用一套键） */
 export const HR_STATUS_LABEL: Record<string, MessageKey> = {
   ENABLED: 'dict.status.ENABLED',
@@ -351,6 +413,38 @@ export function createEmploymentChange(
 /** 异动单生效 */
 export function effectiveEmploymentChange(id: number): Promise<EmploymentChangeView> {
   return http.post<EmploymentChangeView>(`/erp/v1/hr/employee/change/${id}/effective`);
+}
+
+/** 劳动合同分页 */
+export function pageContracts(params: HrQueryParams = {}): Promise<PageResult<ContractView>> {
+  return http.get<PageResult<ContractView>>(`/erp/v1/hr/contract/page?${buildQuery(params)}`);
+}
+
+/** 到期提醒（默认 30 天内到期且仍生效的合同） */
+export function listExpiringContracts(days = 30): Promise<ContractView[]> {
+  return http.get<ContractView[]>(`/erp/v1/hr/contract/expiring?days=${days}`);
+}
+
+/** 新增劳动合同 */
+export function createContract(input: ContractCreateInput): Promise<ContractView> {
+  return http.post<ContractView>('/erp/v1/hr/contract', input);
+}
+
+/** 续签劳动合同 */
+export function renewContract(id: number, endDate: string): Promise<ContractView> {
+  return http.post<ContractView>(`/erp/v1/hr/contract/${id}/renew`, { endDate });
+}
+
+/** 终止劳动合同 */
+export function terminateContract(
+  id: number,
+  terminatedDate: string,
+  terminationReason: string,
+): Promise<ContractView> {
+  return http.post<ContractView>(`/erp/v1/hr/contract/${id}/terminate`, {
+    terminatedDate,
+    terminationReason,
+  });
 }
 
 /** 考勤分页 */
