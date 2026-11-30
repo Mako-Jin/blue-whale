@@ -609,6 +609,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V34 多币种结算字段校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V34 批次与工资条多币种字段齐全")
+    void payrollCurrencyMigrationShouldAddExpectedColumns() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V34__hr_payroll_currency.sql"),
+                StandardCharsets.UTF_8);
+        assertTrue(content.contains("ALTER TABLE erp_hr_payroll_run"), "V34 应变更薪资批次表");
+        assertTrue(content.contains("ALTER TABLE erp_hr_payslip"), "V34 应变更工资条表");
+        assertTrue(content.contains("currency"), "应包含币种列");
+        assertTrue(content.contains("exchange_rate"), "应包含汇率列");
+        assertTrue(content.contains("payable_amount"), "工资条应包含实发折算金额列");
+        assertTrue(content.contains("DEFAULT 'CNY'"), "币种默认 CNY");
+        assertTrue(content.contains("DEFAULT 1"), "汇率默认为 1");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

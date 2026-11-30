@@ -40,6 +40,12 @@ public class Payslip {
     /** 组织编码快照 */
     private String orgCode;
 
+    /** 发放币种 */
+    private String currency;
+
+    /** 本币兑发放币种汇率 */
+    private BigDecimal exchangeRate;
+
     /** 基本工资 */
     private BigDecimal baseSalary;
 
@@ -81,6 +87,9 @@ public class Payslip {
 
     /** 实发工资 */
     private BigDecimal netPay;
+
+    /** 实发折算发放币种金额 */
+    private BigDecimal payableAmount;
 
     /** 本年累计收入 */
     private BigDecimal cumulativeIncome;
@@ -195,6 +204,19 @@ public class Payslip {
         payslip.netPay = money(payslip.grossPay.subtract(payslip.socialInsurance)
                 .subtract(payslip.housingFund).subtract(payslip.tax));
         return payslip;
+    }
+
+    /**
+     * 按本币实发折算发放币种金额（本币计薪与计税，发放按批次币种与汇率折算）。
+     *
+     * @param currency     发放币种
+     * @param exchangeRate 本币兑发放币种汇率
+     */
+    public void settle(String currency, BigDecimal exchangeRate) {
+        this.currency = currency;
+        this.exchangeRate = (exchangeRate == null ? BigDecimal.ONE : exchangeRate)
+                .setScale(RATE_SCALE, RoundingMode.HALF_UP);
+        this.payableAmount = money(netPay.multiply(this.exchangeRate));
     }
 
     /**

@@ -26,6 +26,12 @@ public class PayrollRun {
     /** 薪资期间（YYYY-MM） */
     private String period;
 
+    /** 结算币种（ISO 4217 三位代码） */
+    private String currency;
+
+    /** 本币兑结算币种汇率 */
+    private BigDecimal exchangeRate;
+
     /** 状态：DRAFT / CALCULATED / APPROVED / PAID / CLOSED / CANCELLED */
     private String status;
 

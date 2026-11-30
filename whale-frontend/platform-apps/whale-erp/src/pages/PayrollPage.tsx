@@ -128,8 +128,13 @@ interface PayrollItemFormValues {
 /** 新建薪资批次表单 */
 interface PayrollFormValues {
   month: Dayjs;
+  currency: string;
+  exchangeRate: number;
   remark?: string;
 }
+
+/** 常用结算币种 */
+const PAYROLL_CURRENCIES = ['CNY', 'USD', 'EUR', 'HKD', 'JPY', 'GBP'] as const;
 
 /** 新建薪资批次弹窗 */
 function PayrollModal({
@@ -147,7 +152,7 @@ function PayrollModal({
   useEffect(() => {
     if (!open) return;
     form.resetFields();
-    form.setFieldsValue({ month: dayjs() });
+    form.setFieldsValue({ month: dayjs(), currency: 'CNY', exchangeRate: 1 });
   }, [open, form]);
 
   const handleOk = async () => {
@@ -155,6 +160,8 @@ function PayrollModal({
     if (!values) return;
     await createPayroll({
       period: values.month.format('YYYY-MM'),
+      currency: values.currency,
+      exchangeRate: Number(values.exchangeRate ?? 1),
       remark: values.remark,
     });
     message.success(t('ehr.payroll.created'));
@@ -171,6 +178,28 @@ function PayrollModal({
         >
           <DatePicker picker="month" format="YYYY-MM" />
         </Form.Item>
+        <Space size="middle" wrap>
+          <Form.Item
+            name="currency"
+            label={t('ehr.payroll.currency')}
+            rules={[{ required: true }]}
+          >
+            <Select
+              style={{ width: 140 }}
+              options={PAYROLL_CURRENCIES.map((currency) => ({
+                value: currency,
+                label: currency,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="exchangeRate"
+            label={t('ehr.payroll.exchangeRate')}
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={0.000001} precision={6} style={{ width: 160 }} />
+          </Form.Item>
+        </Space>
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
@@ -225,6 +254,7 @@ function PayrollBatchTab() {
   const columns: TableProps<PayrollRunView>['columns'] = [
     { title: t('ehr.payroll.no'), dataIndex: 'runNo', key: 'runNo', width: 170 },
     { title: t('ehr.payroll.period'), dataIndex: 'period', key: 'period', width: 110 },
+    { title: t('ehr.payroll.currency'), dataIndex: 'currency', key: 'currency', width: 100 },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -400,6 +430,13 @@ function PayrollBatchTab() {
     },
     { title: t('ehr.payslip.tax'), dataIndex: 'tax', key: 'tax', width: 100, render: money },
     { title: t('ehr.payslip.net'), dataIndex: 'netPay', key: 'netPay', width: 110, render: money },
+    {
+      title: t('ehr.payslip.payableAmount'),
+      dataIndex: 'payableAmount',
+      key: 'payableAmount',
+      width: 150,
+      render: (value: number, record) => `${record.currency ?? 'CNY'} ${money(value)}`,
+    },
     {
       title: t('ehr.payslip.cumulativeTaxable'),
       dataIndex: 'cumulativeTaxable',

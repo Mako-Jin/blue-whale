@@ -25,6 +25,12 @@ public class PayrollRunEntity extends BaseEntity {
     /** 薪资期间 */
     private String period;
 
+    /** 结算币种 */
+    private String currency;
+
+    /** 本币兑结算币种汇率 */
+    private BigDecimal exchangeRate;
+
     /** 状态 */
     private String status;
 

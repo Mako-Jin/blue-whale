@@ -279,6 +279,8 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         run.setId(entity.getId());
         run.setRunNo(entity.getRunNo());
         run.setPeriod(entity.getPeriod());
+        run.setCurrency(entity.getCurrency());
+        run.setExchangeRate(entity.getExchangeRate());
         run.setStatus(entity.getStatus());
         run.setEmployeeCount(entity.getEmployeeCount() == null ? 0 : entity.getEmployeeCount());
         run.setTotalGross(entity.getTotalGross());
@@ -303,6 +305,8 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         payslip.setEmployeeNo(entity.getEmployeeNo());
         payslip.setEmployeeName(entity.getEmployeeName());
         payslip.setOrgCode(entity.getOrgCode());
+        payslip.setCurrency(entity.getCurrency());
+        payslip.setExchangeRate(entity.getExchangeRate());
         payslip.setBaseSalary(entity.getBaseSalary());
         payslip.setAllowance(entity.getAllowance());
         payslip.setOvertimePay(entity.getOvertimePay());
@@ -316,6 +320,7 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         payslip.setSpecialDeduction(entity.getSpecialDeduction());
         payslip.setTax(entity.getTax());
         payslip.setNetPay(entity.getNetPay());
+        payslip.setPayableAmount(entity.getPayableAmount());
         payslip.setCumulativeIncome(entity.getCumulativeIncome());
         payslip.setCumulativeTaxable(entity.getCumulativeTaxable());
         payslip.setCumulativeTax(entity.getCumulativeTax());
@@ -331,6 +336,8 @@ public class PayrollRepositoryImpl implements PayrollRepository {
     private void fill(PayrollRunEntity entity, PayrollRun run) {
         entity.setRunNo(run.getRunNo());
         entity.setPeriod(run.getPeriod());
+        entity.setCurrency(run.getCurrency());
+        entity.setExchangeRate(run.getExchangeRate());
         entity.setStatus(run.getStatus());
         entity.setEmployeeCount(run.getEmployeeCount());
         entity.setTotalGross(run.getTotalGross());
@@ -354,6 +361,8 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         entity.setEmployeeNo(payslip.getEmployeeNo());
         entity.setEmployeeName(payslip.getEmployeeName());
         entity.setOrgCode(payslip.getOrgCode());
+        entity.setCurrency(payslip.getCurrency());
+        entity.setExchangeRate(payslip.getExchangeRate());
         entity.setBaseSalary(payslip.getBaseSalary());
         entity.setAllowance(payslip.getAllowance());
         entity.setOvertimePay(payslip.getOvertimePay());
@@ -367,6 +376,7 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         entity.setSpecialDeduction(payslip.getSpecialDeduction());
         entity.setTax(payslip.getTax());
         entity.setNetPay(payslip.getNetPay());
+        entity.setPayableAmount(payslip.getPayableAmount());
         entity.setCumulativeIncome(payslip.getCumulativeIncome());
         entity.setCumulativeTaxable(payslip.getCumulativeTaxable());
         entity.setCumulativeTax(payslip.getCumulativeTax());

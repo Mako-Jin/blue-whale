@@ -31,6 +31,12 @@ public class PayslipEntity extends BaseEntity {
     /** 组织编码 */
     private String orgCode;
 
+    /** 发放币种 */
+    private String currency;
+
+    /** 本币兑发放币种汇率 */
+    private BigDecimal exchangeRate;
+
     /** 基本工资 */
     private BigDecimal baseSalary;
 
@@ -69,6 +75,9 @@ public class PayslipEntity extends BaseEntity {
 
     /** 实发工资 */
     private BigDecimal netPay;
+
+    /** 实发折算发放币种金额 */
+    private BigDecimal payableAmount;
 
     /** 本年累计收入 */
     private BigDecimal cumulativeIncome;

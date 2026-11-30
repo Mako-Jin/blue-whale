@@ -121,6 +121,18 @@ class PayslipTest {
     }
 
     @Test
+    @DisplayName("实发按发放币种与汇率折算")
+    void shouldSettleToPayoutCurrency() {
+        Payslip payslip = Payslip.build(employee("10000", "1000", "10000"), null, new HrPayrollRates());
+
+        payslip.settle("USD", new BigDecimal("7.2"));
+
+        assertEquals("USD", payslip.getCurrency());
+        assertEquals(0, payslip.getExchangeRate().compareTo(new BigDecimal("7.2000")));
+        assertEquals(0, payslip.getPayableAmount().compareTo(payslip.getNetPay().multiply(new BigDecimal("7.2"))));
+    }
+
+    @Test
     @DisplayName("年度累计预扣率表按速算扣除数计算")
     void shouldCalculateAnnualTax() {
         assertEquals(0, WithholdingContext.annualTax(new BigDecimal("36000")).compareTo(new BigDecimal("1080.00")));

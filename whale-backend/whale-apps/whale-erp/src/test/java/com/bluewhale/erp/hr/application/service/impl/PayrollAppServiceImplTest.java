@@ -95,6 +95,53 @@ class PayrollAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("新建批次可按命令指定结算币种与汇率")
+    void shouldCreateWithCurrency() {
+        when(payrollRepository.findByPeriod("2026-11")).thenReturn(Optional.empty());
+        when(payrollRepository.nextRunNo("2026-11")).thenReturn("PR-202611-0001");
+        PayrollCreateCommand command = command("2026-11");
+        command.setCurrency("usd");
+        command.setExchangeRate(new BigDecimal("7.2"));
+
+        PayrollRunView view = service.create(command);
+
+        assertEquals("USD", view.getCurrency());
+        assertEquals(0, view.getExchangeRate().compareTo(new BigDecimal("7.200000")));
+    }
+
+    @Test
+    @DisplayName("币种格式非法或汇率非正拒绝")
+    void shouldRejectInvalidCurrencyOrRate() {
+        when(payrollRepository.findByPeriod("2026-11")).thenReturn(Optional.empty());
+        PayrollCreateCommand badCurrency = command("2026-11");
+        badCurrency.setCurrency("US");
+        assertEquals(ErpErrorCode.HR_INVALID, assertThrows(BizException.class,
+                () -> service.create(badCurrency)).getCode());
+
+        PayrollCreateCommand badRate = command("2026-11");
+        badRate.setExchangeRate(BigDecimal.ZERO);
+        assertEquals(ErpErrorCode.HR_INVALID, assertThrows(BizException.class,
+                () -> service.create(badRate)).getCode());
+    }
+
+    @Test
+    @DisplayName("计算薪资：实发按批次汇率折算发放币种金额")
+    void shouldCalculatePayableAmount() {
+        PayrollRun draft = run(HrStatus.PAYROLL_DRAFT);
+        draft.setCurrency("USD");
+        draft.setExchangeRate(new BigDecimal("7.2"));
+        when(payrollRepository.findById(1L)).thenReturn(Optional.of(draft));
+        when(employeeRepository.listActive()).thenReturn(List.of(employee()));
+        when(attendanceRepository.listByPeriod("2026-11")).thenReturn(List.of());
+
+        PayrollRunView view = service.calculate(1L);
+
+        PayslipView line = view.getPayslips().get(0);
+        assertEquals("USD", line.getCurrency());
+        assertEquals(0, line.getPayableAmount().compareTo(line.getNetPay().multiply(new BigDecimal("7.2"))));
+    }
+
+    @Test
     @DisplayName("计算薪资：在职员工结合考勤生成工资条并汇总")
     void shouldCalculate() {
         PayrollRun draft = run(HrStatus.PAYROLL_DRAFT);
@@ -256,6 +303,8 @@ class PayrollAppServiceImplTest {
         run.setId(1L);
         run.setRunNo("PR-202611-0001");
         run.setPeriod("2026-11");
+        run.setCurrency("CNY");
+        run.setExchangeRate(BigDecimal.ONE);
         run.setStatus(status);
         run.setEmployeeCount(1);
         run.setTotalGross(new BigDecimal("11000.00"));

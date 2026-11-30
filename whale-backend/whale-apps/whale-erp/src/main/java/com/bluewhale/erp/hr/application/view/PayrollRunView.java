@@ -23,6 +23,12 @@ public class PayrollRunView {
     /** 薪资期间 */
     private String period;
 
+    /** 结算币种 */
+    private String currency;
+
+    /** 本币兑结算币种汇率 */
+    private BigDecimal exchangeRate;
+
     /** 状态 */
     private String status;
 
@@ -61,6 +67,8 @@ public class PayrollRunView {
         view.setId(run.getId());
         view.setRunNo(run.getRunNo());
         view.setPeriod(run.getPeriod());
+        view.setCurrency(run.getCurrency());
+        view.setExchangeRate(run.getExchangeRate());
         view.setStatus(run.getStatus());
         view.setEmployeeCount(run.getEmployeeCount());
         view.setTotalGross(run.getTotalGross());

@@ -186,6 +186,8 @@ export interface PayslipView {
   employeeNo: string;
   employeeName?: string;
   orgCode?: string;
+  currency: string;
+  exchangeRate: number;
   baseSalary: number;
   allowance: number;
   overtimePay: number;
@@ -199,6 +201,7 @@ export interface PayslipView {
   specialDeduction: number;
   tax: number;
   netPay: number;
+  payableAmount: number;
   cumulativeIncome: number;
   cumulativeTaxable: number;
   cumulativeTax: number;
@@ -278,6 +281,8 @@ export interface PayrollRunView {
   id: number;
   runNo: string;
   period: string;
+  currency: string;
+  exchangeRate: number;
   status: string;
   employeeCount: number;
   totalGross: number;
@@ -817,7 +822,12 @@ export function getPayroll(id: number): Promise<PayrollRunView> {
 }
 
 /** 新建薪资批次 */
-export function createPayroll(input: { period: string; remark?: string }): Promise<PayrollRunView> {
+export function createPayroll(input: {
+  period: string;
+  currency?: string;
+  exchangeRate?: number;
+  remark?: string;
+}): Promise<PayrollRunView> {
   return http.post<PayrollRunView>('/erp/v1/hr/payroll', input);
 }
 

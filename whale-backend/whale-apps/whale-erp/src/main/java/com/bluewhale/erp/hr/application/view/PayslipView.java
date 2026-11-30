@@ -29,6 +29,12 @@ public class PayslipView {
     /** 组织编码 */
     private String orgCode;
 
+    /** 发放币种 */
+    private String currency;
+
+    /** 本币兑发放币种汇率 */
+    private BigDecimal exchangeRate;
+
     /** 基本工资 */
     private BigDecimal baseSalary;
 
@@ -68,6 +74,9 @@ public class PayslipView {
     /** 实发工资 */
     private BigDecimal netPay;
 
+    /** 实发折算发放币种金额 */
+    private BigDecimal payableAmount;
+
     /** 本年累计收入 */
     private BigDecimal cumulativeIncome;
 
@@ -93,6 +102,8 @@ public class PayslipView {
         view.setEmployeeNo(payslip.getEmployeeNo());
         view.setEmployeeName(payslip.getEmployeeName());
         view.setOrgCode(payslip.getOrgCode());
+        view.setCurrency(payslip.getCurrency());
+        view.setExchangeRate(payslip.getExchangeRate());
         view.setBaseSalary(payslip.getBaseSalary());
         view.setAllowance(payslip.getAllowance());
         view.setOvertimePay(payslip.getOvertimePay());
@@ -106,6 +117,7 @@ public class PayslipView {
         view.setSpecialDeduction(payslip.getSpecialDeduction());
         view.setTax(payslip.getTax());
         view.setNetPay(payslip.getNetPay());
+        view.setPayableAmount(payslip.getPayableAmount());
         view.setCumulativeIncome(payslip.getCumulativeIncome());
         view.setCumulativeTaxable(payslip.getCumulativeTaxable());
         view.setCumulativeTax(payslip.getCumulativeTax());

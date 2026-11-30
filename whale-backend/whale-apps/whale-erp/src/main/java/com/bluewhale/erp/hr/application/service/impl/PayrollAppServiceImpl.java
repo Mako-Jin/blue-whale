@@ -28,10 +28,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -82,6 +84,8 @@ public class PayrollAppServiceImpl implements PayrollAppService {
         PayrollRun run = new PayrollRun();
         run.setRunNo(payrollRepository.nextRunNo(period));
         run.setPeriod(period);
+        run.setCurrency(normalizeCurrency(command.getCurrency()));
+        run.setExchangeRate(normalizeRate(command.getExchangeRate()));
         run.setStatus(HrStatus.PAYROLL_DRAFT);
         run.setRemark(command.getRemark());
         run.setTotalGross(BigDecimal.ZERO);
@@ -114,9 +118,11 @@ public class PayrollAppServiceImpl implements PayrollAppService {
         List<PayrollItem> payrollItems = payrollItemRepository.listEnabled();
         List<Payslip> payslips = new ArrayList<>();
         for (Employee employee : employees) {
-            payslips.add(Payslip.build(employee, attendanceMap.get(employee.getEmployeeNo()), rates(),
+            Payslip payslip = Payslip.build(employee, attendanceMap.get(employee.getEmployeeNo()), rates(),
                     withholding(priorMap.get(employee.getEmployeeNo()), monthIndex,
-                            specialMap.get(employee.getEmployeeNo())), payrollItems));
+                            specialMap.get(employee.getEmployeeNo())), payrollItems);
+            payslip.settle(run.getCurrency(), run.getExchangeRate());
+            payslips.add(payslip);
         }
         run.calculate(payslips);
         payrollRepository.savePayslips(run);
@@ -250,6 +256,34 @@ public class PayrollAppServiceImpl implements PayrollAppService {
      */
     private static BigDecimal zero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * 规范化结算币种（默认 CNY，三位大写字母）。
+     *
+     * @param currency 结算币种
+     * @return 规范化币种
+     */
+    private String normalizeCurrency(String currency) {
+        String value = currency == null || currency.isBlank() ? "CNY" : currency.trim().toUpperCase(Locale.ROOT);
+        if (!value.matches("[A-Z]{3}")) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "币种应为 3 位字母代码");
+        }
+        return value;
+    }
+
+    /**
+     * 规范化汇率（默认 1，必须大于 0）。
+     *
+     * @param exchangeRate 汇率
+     * @return 规范化汇率
+     */
+    private BigDecimal normalizeRate(BigDecimal exchangeRate) {
+        BigDecimal value = exchangeRate == null ? BigDecimal.ONE : exchangeRate;
+        if (value.signum() <= 0) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "汇率必须大于 0");
+        }
+        return value.setScale(6, RoundingMode.HALF_UP);
     }
 
     /**
