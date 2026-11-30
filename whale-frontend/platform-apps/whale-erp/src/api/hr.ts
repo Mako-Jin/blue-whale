@@ -268,6 +268,37 @@ export interface HeadcountUpdateInput {
   remark?: string;
 }
 
+/** 岗位职级 */
+export interface PositionView {
+  id: number;
+  positionCode: string;
+  positionName: string;
+  jobLevel: string;
+  jobFamily?: string;
+  orgCode?: string;
+  status: string;
+  remark?: string;
+}
+
+/** 岗位建档入参 */
+export interface PositionInput {
+  positionCode: string;
+  positionName: string;
+  jobLevel: string;
+  jobFamily?: string;
+  orgCode?: string;
+  remark?: string;
+}
+
+/** 岗位调整入参（编码不可改） */
+export interface PositionUpdateInput {
+  positionName: string;
+  jobLevel: string;
+  jobFamily?: string;
+  orgCode?: string;
+  remark?: string;
+}
+
 /** 专项附加扣除 */
 export interface SpecialDeductionView {
   id: number;
@@ -977,6 +1008,26 @@ export function updateHeadcount(id: number, input: HeadcountUpdateInput): Promis
 /** 切换编制启停状态 */
 export function changeHeadcountStatus(id: number, status: string): Promise<HeadcountView> {
   return http.post<HeadcountView>(`/erp/v1/hr/headcount/${id}/status`, { status });
+}
+
+/** 岗位职级分页 */
+export function pagePositions(params: HrQueryParams = {}): Promise<PageResult<PositionView>> {
+  return http.get<PageResult<PositionView>>(`/erp/v1/hr/position/page?${buildQuery(params)}`);
+}
+
+/** 岗位建档 */
+export function createPosition(input: PositionInput): Promise<PositionView> {
+  return http.post<PositionView>('/erp/v1/hr/position', input);
+}
+
+/** 调整岗位名称、职级、序列、组织与备注 */
+export function updatePosition(id: number, input: PositionUpdateInput): Promise<PositionView> {
+  return http.put<PositionView>(`/erp/v1/hr/position/${id}`, input);
+}
+
+/** 切换岗位启停状态 */
+export function changePositionStatus(id: number, status: string): Promise<PositionView> {
+  return http.post<PositionView>(`/erp/v1/hr/position/${id}/status`, { status });
 }
 
 /** 绩效周期分页 */

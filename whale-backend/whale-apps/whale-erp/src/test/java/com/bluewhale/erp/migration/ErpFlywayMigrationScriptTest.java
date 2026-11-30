@@ -664,6 +664,27 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V37 岗位职级表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V37 岗位职级表与唯一键齐全")
+    void positionMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V37__hr_position.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V37__hr_position.sql"));
+        assertEquals(Set.of("erp_hr_position"), tables);
+        assertTrue(content.contains("uk_hr_position_code"), "岗位编码应租户内唯一");
+        assertTrue(content.contains("position_code"), "应包含岗位编码列");
+        assertTrue(content.contains("position_name"), "应包含岗位名称列");
+        assertTrue(content.contains("job_level"), "应包含职级列");
+        assertTrue(content.contains("job_family"), "应包含职级序列列");
+        assertTrue(content.contains("org_code"), "应包含组织编码列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "岗位表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

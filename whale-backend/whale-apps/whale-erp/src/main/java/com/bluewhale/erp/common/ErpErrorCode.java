@@ -494,6 +494,15 @@ public final class ErpErrorCode {
     /** 同一组织同一岗位的编制已存在 */
     public static final int HEADCOUNT_CONFLICT = 40964;
 
+    /** 岗位职级参数非法（编码、名称、职级或状态校验失败） */
+    public static final int POSITION_INVALID = 40045;
+
+    /** 岗位不存在 */
+    public static final int POSITION_NOT_FOUND = 40460;
+
+    /** 岗位编码已存在 */
+    public static final int POSITION_CONFLICT = 40965;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -655,7 +664,10 @@ public final class ErpErrorCode {
             Map.entry(PAYROLL_ITEM_CONFLICT, "薪资项编码已存在，请更换编码"),
             Map.entry(HEADCOUNT_INVALID, "编制参数非法：请检查组织、岗位、编制数与状态"),
             Map.entry(HEADCOUNT_NOT_FOUND, "编制记录不存在或无权访问"),
-            Map.entry(HEADCOUNT_CONFLICT, "该组织该岗位的编制已存在，请直接编辑"));
+            Map.entry(HEADCOUNT_CONFLICT, "该组织该岗位的编制已存在，请直接编辑"),
+            Map.entry(POSITION_INVALID, "岗位参数非法：请检查岗位编码、名称、职级与状态"),
+            Map.entry(POSITION_NOT_FOUND, "岗位不存在或无权访问"),
+            Map.entry(POSITION_CONFLICT, "岗位编码已存在，请更换编码"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

@@ -165,6 +165,12 @@ public final class HrStatus {
     /** 编制停用 */
     public static final String HEADCOUNT_DISABLED = "DISABLED";
 
+    /** 岗位启用 */
+    public static final String POSITION_ENABLED = "ENABLED";
+
+    /** 岗位停用 */
+    public static final String POSITION_DISABLED = "DISABLED";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 

@@ -26,6 +26,7 @@ import {
   candidateStatusColor,
   candidateStatusLabel,
   changeHeadcountStatus,
+  changePositionStatus,
   changeTypeLabel,
   contractStatusColor,
   contractStatusLabel,
@@ -36,6 +37,7 @@ import {
   createEmploymentChange,
   createHeadcount,
   createHrOrg,
+  createPosition,
   createOffer,
   effectiveEmploymentChange,
   getCandidate,
@@ -53,6 +55,7 @@ import {
   pageEmployees,
   pageEmploymentChanges,
   pageHeadcounts,
+  pagePositions,
   rejectOffer,
   renewContract,
   sendOffer,
@@ -61,6 +64,7 @@ import {
   updateEmployee,
   updateHeadcount,
   updateHrOrg,
+  updatePosition,
   type CandidateDetailView,
   type CandidateView,
   type ContractView,
@@ -69,6 +73,7 @@ import {
   type HeadcountView,
   type OfferView,
   type OrgUnitView,
+  type PositionView,
 } from '../api/hr';
 import { useI18n } from '../i18n';
 import { hasPermission } from '../utils/permission';
@@ -1519,6 +1524,127 @@ function HeadcountModal({
   );
 }
 
+/** 岗位表单值 */
+interface PositionFormValues {
+  positionCode: string;
+  positionName: string;
+  jobLevel: string;
+  jobFamily?: string;
+  orgCode?: string;
+  remark?: string;
+}
+
+/** 岗位建档/编辑弹窗 */
+function PositionModal({
+  open,
+  initial,
+  orgs,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  initial: PositionView | null;
+  orgs: OrgUnitView[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<PositionFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    if (initial) {
+      form.setFieldsValue({
+        positionCode: initial.positionCode,
+        positionName: initial.positionName,
+        jobLevel: initial.jobLevel,
+        jobFamily: initial.jobFamily,
+        orgCode: initial.orgCode,
+        remark: initial.remark,
+      });
+    } else {
+      form.resetFields();
+    }
+  }, [open, initial, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    if (initial) {
+      await updatePosition(initial.id, {
+        positionName: values.positionName,
+        jobLevel: values.jobLevel,
+        jobFamily: values.jobFamily,
+        orgCode: values.orgCode,
+        remark: values.remark,
+      });
+      message.success(t('ehr.position.updated'));
+    } else {
+      await createPosition({
+        positionCode: values.positionCode,
+        positionName: values.positionName,
+        jobLevel: values.jobLevel,
+        jobFamily: values.jobFamily,
+        orgCode: values.orgCode,
+        remark: values.remark,
+      });
+      message.success(t('ehr.position.created'));
+    }
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={initial ? t('ehr.position.edit') : t('ehr.position.create')}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="positionCode"
+          label={t('ehr.position.code')}
+          extra={initial ? undefined : t('ehr.position.codeHint')}
+          rules={[{ required: true, message: t('ehr.position.codeRequired') }]}
+        >
+          <Input maxLength={32} disabled={initial !== null} />
+        </Form.Item>
+        <Form.Item
+          name="positionName"
+          label={t('ehr.position.name')}
+          rules={[{ required: true, message: t('ehr.position.nameRequired') }]}
+        >
+          <Input maxLength={64} />
+        </Form.Item>
+        <Form.Item
+          name="jobLevel"
+          label={t('ehr.position.level')}
+          rules={[{ required: true, message: t('ehr.position.levelRequired') }]}
+        >
+          <Input maxLength={32} />
+        </Form.Item>
+        <Form.Item name="jobFamily" label={t('ehr.position.family')}>
+          <Input maxLength={32} />
+        </Form.Item>
+        <Form.Item name="orgCode" label={t('ehr.position.org')}>
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={orgs
+              .filter((org) => org.status === 'ENABLED')
+              .map((org) => ({ value: org.code, label: `${org.code} ${org.name}` }))}
+          />
+        </Form.Item>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 /** 人力资源页 */
 export default function EmployeePage() {
   const { t } = useI18n();
@@ -1528,6 +1654,8 @@ export default function EmployeePage() {
   const [contracts, setContracts] = useState<ContractView[]>([]);
   const [headcounts, setHeadcounts] = useState<HeadcountView[]>([]);
   const [headcountStatus, setHeadcountStatus] = useState<string | undefined>();
+  const [positions, setPositions] = useState<PositionView[]>([]);
+  const [positionStatus, setPositionStatus] = useState<string | undefined>();
   const [candidates, setCandidates] = useState<CandidateView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -1540,6 +1668,8 @@ export default function EmployeePage() {
   const [contractModalOpen, setContractModalOpen] = useState(false);
   const [headcountModalOpen, setHeadcountModalOpen] = useState(false);
   const [editingHeadcount, setEditingHeadcount] = useState<HeadcountView | null>(null);
+  const [positionModalOpen, setPositionModalOpen] = useState(false);
+  const [editingPosition, setEditingPosition] = useState<PositionView | null>(null);
   const [renewingContract, setRenewingContract] = useState<ContractView | null>(null);
   const [terminatingContract, setTerminatingContract] = useState<ContractView | null>(null);
   const [expiringOpen, setExpiringOpen] = useState(false);
@@ -1558,22 +1688,25 @@ export default function EmployeePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [employeePage, changePage, contractPage, headcountPage, candidatePage] = await Promise.all([
-        pageEmployees({ size: 50, keyword }),
-        pageEmploymentChanges({ size: 50, keyword }),
-        pageContracts({ size: 50, keyword }),
-        pageHeadcounts({ size: 50, keyword, status: headcountStatus }),
-        pageCandidates({ size: 50, keyword }),
-      ]);
+      const [employeePage, changePage, contractPage, headcountPage, positionPage, candidatePage] =
+        await Promise.all([
+          pageEmployees({ size: 50, keyword }),
+          pageEmploymentChanges({ size: 50, keyword }),
+          pageContracts({ size: 50, keyword }),
+          pageHeadcounts({ size: 50, keyword, status: headcountStatus }),
+          pagePositions({ size: 50, keyword, status: positionStatus }),
+          pageCandidates({ size: 50, keyword }),
+        ]);
       setEmployees(employeePage.records);
       setChanges(changePage.records);
       setContracts(contractPage.records);
       setHeadcounts(headcountPage.records);
+      setPositions(positionPage.records);
       setCandidates(candidatePage.records);
     } finally {
       setLoading(false);
     }
-  }, [keyword, headcountStatus]);
+  }, [keyword, headcountStatus, positionStatus]);
 
   useEffect(() => {
     void loadOrgs();
@@ -1605,6 +1738,12 @@ export default function EmployeePage() {
   const handleHeadcountStatus = async (record: HeadcountView) => {
     await changeHeadcountStatus(record.id, record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED');
     message.success(t('ehr.headcount.statusChanged'));
+    setVersion((value) => value + 1);
+  };
+
+  const handlePositionStatus = async (record: PositionView) => {
+    await changePositionStatus(record.id, record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED');
+    message.success(t('ehr.position.statusChanged'));
     setVersion((value) => value + 1);
   };
 
@@ -1871,6 +2010,57 @@ export default function EmployeePage() {
     },
   ];
 
+  const positionColumns: TableProps<PositionView>['columns'] = [
+    { title: t('ehr.position.code'), dataIndex: 'positionCode', key: 'positionCode', width: 140 },
+    { title: t('ehr.position.name'), dataIndex: 'positionName', key: 'positionName', width: 180 },
+    { title: t('ehr.position.level'), dataIndex: 'jobLevel', key: 'jobLevel', width: 100 },
+    { title: t('ehr.position.family'), dataIndex: 'jobFamily', key: 'jobFamily', width: 120 },
+    { title: t('ehr.position.org'), dataIndex: 'orgCode', key: 'orgCode', width: 140 },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 90,
+      render: (value) => (
+        <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
+      ),
+    },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 160,
+      render: (_, record) =>
+        hasPermission('sys:erp:hr:position:edit') ? (
+          <Space size="small">
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                setEditingPosition(record);
+                setPositionModalOpen(true);
+              }}
+            >
+              {t('common.edit')}
+            </Button>
+            <Popconfirm
+              title={
+                record.status === 'ENABLED'
+                  ? t('ehr.position.confirmDisable')
+                  : t('ehr.position.confirmEnable')
+              }
+              onConfirm={() => handlePositionStatus(record)}
+            >
+              <Button type="link" size="small" danger={record.status === 'ENABLED'}>
+                {record.status === 'ENABLED'
+                  ? t('ehr.position.disable')
+                  : t('ehr.position.enable')}
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : null,
+    },
+  ];
+
   const expiringColumns: TableProps<ContractView>['columns'] = [
     { title: t('ehr.contract.no'), dataIndex: 'contractNo', key: 'contractNo' },
     { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo' },
@@ -2098,6 +2288,46 @@ export default function EmployeePage() {
             ),
           },
           {
+            key: 'position',
+            label: t('ehr.position.tab'),
+            children: (
+              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                <Space>
+                  {hasPermission('sys:erp:hr:position:edit') ? (
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        setEditingPosition(null);
+                        setPositionModalOpen(true);
+                      }}
+                    >
+                      {t('ehr.position.create')}
+                    </Button>
+                  ) : null}
+                  <Select
+                    allowClear
+                    placeholder={t('common.status')}
+                    style={{ width: 140 }}
+                    value={positionStatus}
+                    onChange={(value) => setPositionStatus(value)}
+                    options={[
+                      { value: 'ENABLED', label: t('dict.status.ENABLED') },
+                      { value: 'DISABLED', label: t('dict.status.DISABLED') },
+                    ]}
+                  />
+                </Space>
+                <Table<PositionView>
+                  rowKey="id"
+                  size="small"
+                  loading={loading}
+                  columns={positionColumns}
+                  dataSource={positions}
+                  pagination={false}
+                />
+              </Space>
+            ),
+          },
+          {
             key: 'recruit',
             label: t('ehr.recruit.tab'),
             children: (
@@ -2178,6 +2408,20 @@ export default function EmployeePage() {
         onSaved={() => {
           setHeadcountModalOpen(false);
           setEditingHeadcount(null);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <PositionModal
+        open={positionModalOpen}
+        initial={editingPosition}
+        orgs={orgs}
+        onCancel={() => {
+          setPositionModalOpen(false);
+          setEditingPosition(null);
+        }}
+        onSaved={() => {
+          setPositionModalOpen(false);
+          setEditingPosition(null);
           setVersion((value) => value + 1);
         }}
       />
