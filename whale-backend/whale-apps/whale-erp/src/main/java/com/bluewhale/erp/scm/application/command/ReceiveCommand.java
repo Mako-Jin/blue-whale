@@ -41,5 +41,14 @@ public class ReceiveCommand {
         /** 本次收货数量 */
         @NotNull
         private BigDecimal quantity;
+
+        /** 批次号（可选，填写则登记批次并写入流水） */
+        private String batchNo;
+
+        /** 批次生产日期（可选） */
+        private java.time.LocalDate productionDate;
+
+        /** 批次有效期至（可选） */
+        private java.time.LocalDate expiryDate;
     }
 }

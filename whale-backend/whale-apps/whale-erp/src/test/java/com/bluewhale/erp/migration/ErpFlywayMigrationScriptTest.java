@@ -368,6 +368,26 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V22 库存批次字段与批次登记表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V22 批次追溯字段与登记表齐全且无物理外键")
+    void batchMigrationShouldAlterMovementAndCreateBatchTable() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V22__scm_batch.sql"),
+                StandardCharsets.UTF_8);
+        assertTrue(content.contains("ALTER TABLE erp_scm_stock_movement"), "V22 应变更库存流水表");
+        assertTrue(content.contains("batch_no"), "V22 应补批次号列");
+        assertTrue(content.contains("production_date"), "V22 应补生产日期列");
+        assertTrue(content.contains("expiry_date"), "V22 应补有效期列");
+        Set<String> batchTables = extractTables(MIGRATION_DIR.resolve("V22__scm_batch.sql"));
+        assertEquals(Set.of("erp_scm_stock_batch"), batchTables, "V22 应创建 1 张批次登记表");
+        assertTrue(content.contains("uk_stock_batch"), "批次按租户+物料+批次号唯一");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "批次字段不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

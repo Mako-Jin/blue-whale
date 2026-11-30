@@ -63,7 +63,7 @@ interface OrderFormValues {
 /** 发货表单值 */
 interface ShipFormValues {
   shipDate: Dayjs;
-  lines: { lineNo: number; quantity?: number }[];
+  lines: { lineNo: number; quantity?: number; batchNo?: string }[];
 }
 
 /** 转生产表单值 */
@@ -251,6 +251,7 @@ export default function SalesOrderPage() {
       lines: (values.lines ?? []).map((line) => ({
         lineNo: Number(line.lineNo),
         quantity: Number(line.quantity ?? 0),
+        batchNo: line.batchNo?.trim() || undefined,
       })),
     });
     message.success(t('scm.so.shipSubmitted'));
@@ -569,23 +570,34 @@ export default function SalesOrderPage() {
             <DatePicker />
           </Form.Item>
           {pendingLines.map((line, index) => (
-            <Form.Item
+            <div
               key={line.lineNo}
-              name={['lines', index, 'quantity']}
-              label={t('scm.common.lineRemaining', {
-                line: line.lineNo,
-                code: line.itemCode,
-                remaining: quantity(remainingOf(line)),
-              })}
-              rules={[{ required: true, message: t('scm.so.shipQtyRequired') }]}
+              style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 12, marginBottom: 12 }}
             >
-              <InputNumber
-                min={0}
-                max={remainingOf(line)}
-                precision={4}
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
+              <Form.Item
+                name={['lines', index, 'quantity']}
+                label={t('scm.common.lineRemaining', {
+                  line: line.lineNo,
+                  code: line.itemCode,
+                  remaining: quantity(remainingOf(line)),
+                })}
+                rules={[{ required: true, message: t('scm.so.shipQtyRequired') }]}
+              >
+                <InputNumber
+                  min={0}
+                  max={remainingOf(line)}
+                  precision={4}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+              <Form.Item
+                name={['lines', index, 'batchNo']}
+                label={t('scm.batch.batchNoOptional')}
+                style={{ marginBottom: 0 }}
+              >
+                <Input maxLength={64} placeholder={t('scm.batch.batchNoPlaceholder')} />
+              </Form.Item>
+            </div>
           ))}
         </Form>
       </Modal>

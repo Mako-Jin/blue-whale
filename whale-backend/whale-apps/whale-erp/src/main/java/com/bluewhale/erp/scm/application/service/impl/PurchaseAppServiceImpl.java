@@ -21,6 +21,7 @@ import com.bluewhale.erp.scm.domain.model.PurchaseOrderLine;
 import com.bluewhale.erp.scm.domain.model.ScmQuery;
 import com.bluewhale.erp.scm.domain.model.ScmStatus;
 import com.bluewhale.erp.scm.domain.model.StockBalance;
+import com.bluewhale.erp.scm.domain.model.StockBatch;
 import com.bluewhale.erp.scm.domain.model.StockMovement;
 import com.bluewhale.erp.scm.domain.port.ItemCatalog;
 import com.bluewhale.erp.scm.domain.port.ItemSnapshot;
@@ -170,16 +171,35 @@ public class PurchaseAppServiceImpl implements PurchaseAppService {
         String docNo = RECEIPT_PREFIX + UUID.randomUUID().toString().replace("-", "")
                 .substring(0, DOC_SUFFIX_LENGTH).toUpperCase();
         LocalDate receiveDate = command.getReceiveDate();
+        Map<String, ReceiveCommand.Line> keyedLines = mergeReceiveLines(command.getLines());
         BigDecimal amount = BigDecimal.ZERO;
-        for (Map.Entry<Integer, BigDecimal> entry : quantities.entrySet()) {
-            PurchaseOrderLine line = order.findLine(entry.getKey());
-            BigDecimal quantity = entry.getValue();
+        for (ReceiveCommand.Line source : keyedLines.values()) {
+            PurchaseOrderLine line = order.findLine(source.getLineNo());
+            BigDecimal quantity = source.getQuantity();
             BigDecimal lineAmount = line.getUnitPrice().multiply(quantity)
                     .setScale(Amounts.SCALE, RoundingMode.HALF_UP);
             amount = amount.add(lineAmount);
-            stockRepository.insertMovement(movement(docNo, ScmStatus.SOURCE_GOODS_RECEIPT,
+            String batchNo = source.getBatchNo();
+            LocalDate productionDate = source.getProductionDate();
+            LocalDate expiryDate = source.getExpiryDate();
+            if (batchNo != null) {
+                StockBatch batch = stockRepository.saveBatch(StockBatch.of(batchNo, line.getItemId(),
+                        line.getItemCode(), line.getItemName(), productionDate, expiryDate,
+                        ScmStatus.SOURCE_GOODS_RECEIPT, docNo));
+                productionDate = productionDate != null ? productionDate : batch.getProductionDate();
+                expiryDate = expiryDate != null ? expiryDate : batch.getExpiryDate();
+            }
+            StockMovement movement = movement(docNo, ScmStatus.SOURCE_GOODS_RECEIPT,
                     line.getItemId(), line.getItemCode(), line.getItemName(), order.getWarehouseId(),
-                    ScmStatus.IN, quantity, line.getUnitPrice(), lineAmount, receiveDate, operatorId));
+                    ScmStatus.IN, quantity, line.getUnitPrice(), lineAmount, receiveDate, operatorId);
+            movement.setBatchNo(batchNo);
+            movement.setProductionDate(productionDate);
+            movement.setExpiryDate(expiryDate);
+            if (batchNo != null) {
+                movement.setRemark("采购订单 " + order.getDocNo() + "，操作人 "
+                        + (operatorId == null ? "-" : operatorId));
+            }
+            stockRepository.insertMovement(movement);
             StockBalance balance = stockRepository.findBalance(line.getItemId(), order.getWarehouseId())
                     .orElseGet(() -> newBalance(line, order.getWarehouseId()));
             balance.inbound(quantity, line.getUnitPrice());
@@ -216,6 +236,32 @@ public class PurchaseAppServiceImpl implements PurchaseAppService {
         order.cancel();
         purchaseOrderRepository.update(order);
         return PurchaseOrderView.of(order);
+    }
+
+    /**
+     * 按「订单行 + 批次」归并收货明细（同批次同行的多次录入合并为一条流水）。
+     *
+     * @param lines 收货明细
+     * @return 归并后的明细
+     */
+    private Map<String, ReceiveCommand.Line> mergeReceiveLines(List<ReceiveCommand.Line> lines) {
+        Map<String, ReceiveCommand.Line> keyed = new LinkedHashMap<>();
+        for (ReceiveCommand.Line line : lines) {
+            String batchNo = StockBatch.normalize(line.getBatchNo());
+            String key = line.getLineNo() + "|" + batchNo;
+            ReceiveCommand.Line merged = keyed.get(key);
+            if (merged == null) {
+                merged = new ReceiveCommand.Line();
+                merged.setLineNo(line.getLineNo());
+                merged.setBatchNo(batchNo);
+                merged.setProductionDate(line.getProductionDate());
+                merged.setExpiryDate(line.getExpiryDate());
+                merged.setQuantity(BigDecimal.ZERO);
+                keyed.put(key, merged);
+            }
+            merged.setQuantity(merged.getQuantity().add(line.getQuantity()));
+        }
+        return keyed;
     }
 
     /**

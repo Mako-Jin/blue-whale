@@ -4,6 +4,7 @@ import com.bluewhale.erp.scm.domain.model.StockMovement;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -34,6 +35,15 @@ public class StockMovementView {
 
     /** 仓库主键 */
     private Long warehouseId;
+
+    /** 批次号 */
+    private String batchNo;
+
+    /** 批次生产日期 */
+    private LocalDate productionDate;
+
+    /** 批次有效期 */
+    private LocalDate expiryDate;
 
     /** 方向 */
     private String direction;
@@ -68,6 +78,9 @@ public class StockMovementView {
         view.setItemCode(movement.getItemCode());
         view.setItemName(movement.getItemName());
         view.setWarehouseId(movement.getWarehouseId());
+        view.setBatchNo(movement.getBatchNo());
+        view.setProductionDate(movement.getProductionDate());
+        view.setExpiryDate(movement.getExpiryDate());
         view.setDirection(movement.getDirection());
         view.setQuantity(movement.getQuantity());
         view.setUnitCost(movement.getUnitCost());

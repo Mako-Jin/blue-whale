@@ -365,6 +365,15 @@ public final class ErpErrorCode {
     /** MES 回传与当前订单状态冲突（不可人工确认入库） */
     public static final int MES_CALLBACK_STATE_CONFLICT = 40946;
 
+    /** 批次参数非法（批次号为空、有效期早于生产日期等） */
+    public static final int BATCH_INVALID = 40032;
+
+    /** 批次不存在或未登记 */
+    public static final int BATCH_NOT_FOUND = 40445;
+
+    /** 批次可用数量不足，禁止按批次负库存 */
+    public static final int BATCH_QUANTITY_EXCEEDED = 40947;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -483,7 +492,10 @@ public final class ErpErrorCode {
             Map.entry(MATERIAL_SCRAP_EXCEEDED, "报废数量超过已领数量"),
             Map.entry(MES_GATEWAY_FAILED, "MES 服务不可达或返回异常，请稍后重试"),
             Map.entry(MES_CALLBACK_INVALID, "MES 回传报文非法：缺少事件键、单号或数量"),
-            Map.entry(MES_CALLBACK_STATE_CONFLICT, "订单当前状态不允许 MES 完工确认"));
+            Map.entry(MES_CALLBACK_STATE_CONFLICT, "订单当前状态不允许 MES 完工确认"),
+            Map.entry(BATCH_INVALID, "批次参数非法：批次号不能为空，且有效期不得早于生产日期"),
+            Map.entry(BATCH_NOT_FOUND, "批次不存在或未登记"),
+            Map.entry(BATCH_QUANTITY_EXCEEDED, "批次可用数量不足，禁止按批次负库存"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

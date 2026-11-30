@@ -33,6 +33,7 @@ import com.bluewhale.erp.scm.domain.model.SalesOrderLine;
 import com.bluewhale.erp.scm.domain.model.ScmStatus;
 import com.bluewhale.erp.scm.domain.repository.SalesOrderRepository;
 import com.bluewhale.erp.scm.domain.model.StockBalance;
+import com.bluewhale.erp.scm.domain.model.StockBatch;
 import com.bluewhale.erp.scm.domain.model.StockMovement;
 import com.bluewhale.erp.scm.domain.port.ItemCatalog;
 import com.bluewhale.erp.scm.domain.port.ItemSnapshot;
@@ -271,9 +272,23 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
                 .orElseGet(() -> newBalance(order));
         balance.inbound(quantity, unitCost);
         stockRepository.saveBalance(balance);
-        stockRepository.insertMovement(movement(orderNo, order, order.getTargetWarehouseId(), ScmStatus.IN,
+        String batchNo = StockBatch.normalize(command.getBatchNo());
+        LocalDate productionDate = command.getProductionDate();
+        LocalDate expiryDate = command.getExpiryDate();
+        if (batchNo != null) {
+            StockBatch batch = stockRepository.saveBatch(StockBatch.of(batchNo, order.getItemId(),
+                    order.getItemCode(), order.getItemName(), productionDate, expiryDate,
+                    MfgStatus.SOURCE_PRODUCTION_RECEIPT, orderNo));
+            productionDate = productionDate != null ? productionDate : batch.getProductionDate();
+            expiryDate = expiryDate != null ? expiryDate : batch.getExpiryDate();
+        }
+        StockMovement receipt = movement(orderNo, order, order.getTargetWarehouseId(), ScmStatus.IN,
                 quantity, unitCost, amount, LocalDateTime.now(), MfgStatus.SOURCE_PRODUCTION_RECEIPT,
-                "生产完工入库：" + orderNo));
+                "生产完工入库：" + orderNo);
+        receipt.setBatchNo(batchNo);
+        receipt.setProductionDate(productionDate);
+        receipt.setExpiryDate(expiryDate);
+        stockRepository.insertMovement(receipt);
         BigDecimal coproductCost = receiveCoproducts(order, allocation);
         productionOrderRepository.update(order);
         postVouchers(order, amount, coproductCost, operatorId);

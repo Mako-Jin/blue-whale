@@ -21,12 +21,15 @@ import com.bluewhale.erp.scm.domain.model.SalesOrder;
 import com.bluewhale.erp.scm.domain.model.SalesOrderLine;
 import com.bluewhale.erp.scm.domain.model.ScmStatus;
 import com.bluewhale.erp.scm.domain.model.StockBalance;
+import com.bluewhale.erp.scm.domain.model.StockBatch;
+import com.bluewhale.erp.scm.domain.model.StockMovement;
 import com.bluewhale.erp.scm.domain.port.ItemCatalog;
 import com.bluewhale.erp.scm.domain.port.ItemSnapshot;
 import com.bluewhale.erp.scm.domain.repository.SalesOrderRepository;
 import com.bluewhale.erp.scm.domain.repository.StockRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.math.BigDecimal;
@@ -329,6 +332,82 @@ class SalesAppServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> service.ship(1L, shipCommand(), 99L));
 
         assertEquals(ErpErrorCode.STOCK_NOT_FOUND, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("发货指定批次：批次未登记拒绝")
+    void shouldRejectShipWithUnknownBatch() {
+        SalesOrder order = approvedOrder();
+        when(salesOrderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(stockRepository.findBatch(3L, "B1")).thenReturn(Optional.empty());
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.ship(1L, shipCommandWithBatch("B1"), 99L));
+
+        assertEquals(ErpErrorCode.BATCH_NOT_FOUND, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("发货指定批次：批次可用量不足拒绝")
+    void shouldRejectShipWhenBatchQuantityInsufficient() {
+        SalesOrder order = approvedOrder();
+        when(salesOrderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(stockRepository.findBatch(3L, "B1")).thenReturn(Optional.of(batch("B1")));
+        when(stockRepository.batchQuantity(3L, 7301L, "B1")).thenReturn(new BigDecimal("3"));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.ship(1L, shipCommandWithBatch("B1"), 99L));
+
+        assertEquals(ErpErrorCode.BATCH_QUANTITY_EXCEEDED, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("发货指定批次：校验通过后写批次流水")
+    void shouldShipWithBatch() {
+        SalesOrder order = approvedOrder();
+        when(salesOrderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(customerRepository.findById(7201L)).thenReturn(Optional.of(customer("0")));
+        when(stockRepository.findBatch(3L, "B1")).thenReturn(Optional.of(batch("B1")));
+        when(stockRepository.batchQuantity(3L, 7301L, "B1")).thenReturn(new BigDecimal("6"));
+        StockBalance balance = new StockBalance();
+        balance.setItemId(3L);
+        balance.setWarehouseId(7301L);
+        balance.setQuantity(new BigDecimal("10"));
+        balance.setAmount(new BigDecimal("100"));
+        when(stockRepository.findBalance(3L, 7301L)).thenReturn(Optional.of(balance));
+
+        SalesOrderView view = service.ship(1L, shipCommandWithBatch("B1"), 99L);
+
+        assertEquals(ScmStatus.SHIPPED, view.getStatus());
+        ArgumentCaptor<StockMovement> captor = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockRepository).insertMovement(captor.capture());
+        assertEquals("B1", captor.getValue().getBatchNo());
+    }
+
+    /**
+     * 构造指定批次的发货命令。
+     *
+     * @param batchNo 批次号
+     * @return 命令
+     */
+    private ShipCommand shipCommandWithBatch(String batchNo) {
+        ShipCommand command = shipCommand();
+        command.getLines().get(0).setBatchNo(batchNo);
+        return command;
+    }
+
+    /**
+     * 构造批次。
+     *
+     * @param batchNo 批次号
+     * @return 批次
+     */
+    private StockBatch batch(String batchNo) {
+        StockBatch batch = new StockBatch();
+        batch.setId(1L);
+        batch.setBatchNo(batchNo);
+        batch.setItemId(3L);
+        return batch;
     }
 
     /**

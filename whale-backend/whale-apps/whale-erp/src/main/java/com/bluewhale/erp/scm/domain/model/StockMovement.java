@@ -3,6 +3,7 @@ package com.bluewhale.erp.scm.domain.model;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -36,6 +37,15 @@ public class StockMovement {
 
     /** 仓库主键 */
     private Long warehouseId;
+
+    /** 批次号（未指定批次为空） */
+    private String batchNo;
+
+    /** 批次生产日期快照 */
+    private LocalDate productionDate;
+
+    /** 批次有效期快照 */
+    private LocalDate expiryDate;
 
     /** 方向：IN / OUT */
     private String direction;

@@ -25,6 +25,7 @@ import com.bluewhale.erp.scm.domain.model.SalesOrderLine;
 import com.bluewhale.erp.scm.domain.model.ScmQuery;
 import com.bluewhale.erp.scm.domain.model.ScmStatus;
 import com.bluewhale.erp.scm.domain.model.StockBalance;
+import com.bluewhale.erp.scm.domain.model.StockBatch;
 import com.bluewhale.erp.scm.domain.model.StockMovement;
 import com.bluewhale.erp.scm.domain.port.ItemCatalog;
 import com.bluewhale.erp.scm.domain.port.ItemSnapshot;
@@ -242,14 +243,28 @@ public class SalesAppServiceImpl implements SalesAppService {
         String docNo = SHIPMENT_PREFIX + UUID.randomUUID().toString().replace("-", "")
                 .substring(0, DOC_SUFFIX_LENGTH).toUpperCase();
         LocalDate shipDate = command.getShipDate();
+        Map<String, ShipCommand.Line> keyedLines = mergeShipLines(command.getLines());
         BigDecimal amount = BigDecimal.ZERO;
         BigDecimal costTotal = BigDecimal.ZERO;
-        for (Map.Entry<Integer, BigDecimal> entry : quantities.entrySet()) {
-            SalesOrderLine line = order.findLine(entry.getKey());
-            BigDecimal quantity = entry.getValue();
+        for (ShipCommand.Line source : keyedLines.values()) {
+            SalesOrderLine line = order.findLine(source.getLineNo());
+            BigDecimal quantity = source.getQuantity();
             BigDecimal lineAmount = line.getUnitPrice().multiply(quantity)
                     .setScale(Amounts.SCALE, RoundingMode.HALF_UP);
             amount = amount.add(lineAmount);
+            String batchNo = source.getBatchNo();
+            if (batchNo != null) {
+                stockRepository.findBatch(line.getItemId(), batchNo)
+                        .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.BATCH_NOT_FOUND,
+                                "批次 " + batchNo + " 未登记"));
+                BigDecimal batchQuantity = stockRepository.batchQuantity(line.getItemId(),
+                        order.getWarehouseId(), batchNo);
+                if (batchQuantity.compareTo(quantity) < 0) {
+                    throw ErpErrorCode.exception(ErpErrorCode.BATCH_QUANTITY_EXCEEDED,
+                            "批次 " + batchNo + " 可用 "
+                                    + batchQuantity.stripTrailingZeros().toPlainString());
+                }
+            }
             StockBalance balance = stockRepository.findBalance(line.getItemId(), order.getWarehouseId())
                     .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.STOCK_NOT_FOUND,
                             "物料 " + line.getItemCode() + " 在该仓库无库存"));
@@ -257,8 +272,10 @@ public class SalesAppServiceImpl implements SalesAppService {
             costTotal = costTotal.add(cost);
             BigDecimal unitCost = quantity.signum() == 0 ? BigDecimal.ZERO
                     : cost.divide(quantity, COST_SCALE, RoundingMode.HALF_UP);
-            stockRepository.insertMovement(movement(docNo, line, order.getWarehouseId(),
-                    quantity, unitCost, cost, shipDate, operatorId));
+            StockMovement movement = movement(docNo, line, order.getWarehouseId(),
+                    quantity, unitCost, cost, shipDate, operatorId);
+            movement.setBatchNo(batchNo);
+            stockRepository.insertMovement(movement);
             stockRepository.saveBalance(balance);
         }
         checkShipmentCreditLimit(order);
@@ -412,6 +429,30 @@ public class SalesAppServiceImpl implements SalesAppService {
     private void requireWarehouse(Long warehouseId) {
         warehouseRepository.findById(warehouseId)
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.WAREHOUSE_NOT_FOUND));
+    }
+
+    /**
+     * 按「订单行 + 批次」归并发货明细（同批次同行的多次录入合并为一条流水）。
+     *
+     * @param lines 发货明细
+     * @return 归并后的明细
+     */
+    private Map<String, ShipCommand.Line> mergeShipLines(List<ShipCommand.Line> lines) {
+        Map<String, ShipCommand.Line> keyed = new LinkedHashMap<>();
+        for (ShipCommand.Line line : lines) {
+            String batchNo = StockBatch.normalize(line.getBatchNo());
+            String key = line.getLineNo() + "|" + batchNo;
+            ShipCommand.Line merged = keyed.get(key);
+            if (merged == null) {
+                merged = new ShipCommand.Line();
+                merged.setLineNo(line.getLineNo());
+                merged.setBatchNo(batchNo);
+                merged.setQuantity(BigDecimal.ZERO);
+                keyed.put(key, merged);
+            }
+            merged.setQuantity(merged.getQuantity().add(line.getQuantity()));
+        }
+        return keyed;
     }
 
     /**

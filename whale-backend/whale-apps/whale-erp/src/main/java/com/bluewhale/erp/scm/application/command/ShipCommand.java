@@ -42,5 +42,8 @@ public class ShipCommand {
         /** 本次发货数量 */
         @NotNull
         private BigDecimal quantity;
+
+        /** 批次号（可选，填写则校验并扣减该批次） */
+        private String batchNo;
     }
 }

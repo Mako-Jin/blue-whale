@@ -86,6 +86,12 @@ export interface SalesOrderInput {
 export interface MovementLineInput {
   lineNo: number;
   quantity: number;
+  /** 批次号（可选，收货登记批次 / 发货按批次扣减） */
+  batchNo?: string;
+  /** 批次生产日期（收货可选） */
+  productionDate?: string;
+  /** 批次有效期至（收货可选） */
+  expiryDate?: string;
 }
 
 /** 采购收货入参 */
@@ -120,6 +126,12 @@ export interface StockMovementView {
   itemCode: string;
   itemName?: string;
   warehouseId: number;
+  /** 批次号（未指定批次为空） */
+  batchNo?: string;
+  /** 批次生产日期 */
+  productionDate?: string;
+  /** 批次有效期至 */
+  expiryDate?: string;
   direction: string;
   quantity: number;
   unitCost?: number;
@@ -338,6 +350,43 @@ export function pageStockMovements(
 /** 库存调整（盘盈/盘亏） */
 export function adjustStock(input: StockAdjustInput): Promise<StockMovementView> {
   return http.post<StockMovementView>('/erp/v1/scm/stock/adjust', input);
+}
+
+/** 库存批次登记 */
+export interface StockBatchView {
+  id: number;
+  batchNo: string;
+  itemId: number;
+  itemCode: string;
+  itemName: string;
+  productionDate?: string;
+  expiryDate?: string;
+  /** 批次可用数量（入库减出库） */
+  quantity: number;
+  sourceType?: string;
+  sourceId?: string;
+  remark?: string;
+}
+
+/** 批次追溯（入库来源 + 出库去向） */
+export interface BatchTraceView {
+  batch: StockBatchView;
+  inbound: StockMovementView[];
+  outbound: StockMovementView[];
+}
+
+/** 库存批次分页 */
+export function pageStockBatches(
+  params: ScmQueryParams = {},
+): Promise<PageResult<StockBatchView>> {
+  return http.get<PageResult<StockBatchView>>(
+    `/erp/v1/scm/stock/batch/page?${buildQuery(params)}`,
+  );
+}
+
+/** 库存批次正反向追溯 */
+export function traceStockBatch(id: number): Promise<BatchTraceView> {
+  return http.get<BatchTraceView>(`/erp/v1/scm/stock/batch/${id}/trace`);
 }
 
 /** 库存调拨单分页 */

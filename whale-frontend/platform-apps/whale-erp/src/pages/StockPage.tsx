@@ -1,7 +1,9 @@
-// ERP 库存页：库存余额、出入库流水与库存调整（盘盈/盘亏）
+// ERP 库存页：库存余额、出入库流水、批次追溯与库存调整（盘盈/盘亏）
 import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
+  Descriptions,
+  Drawer,
   Form,
   Input,
   InputNumber,
@@ -13,13 +15,17 @@ import {
   Tag,
   message,
 } from 'antd';
-import type { TabsProps, TableProps } from 'antd';
+import type { TableProps, TabsProps } from 'antd';
 import {
   adjustStock,
   pageStockBalances,
+  pageStockBatches,
   pageStockMovements,
+  traceStockBatch,
+  type BatchTraceView,
   type StockAdjustInput,
   type StockBalanceView,
+  type StockBatchView,
   type StockMovementView,
 } from '../api/scm';
 import { listErpItems, type ErpItem } from '../api/erp';
@@ -98,6 +104,7 @@ function MovementTab({ keyword, refreshKey }: TabProps) {
     { title: t('scm.stock.source'), dataIndex: 'sourceType', key: 'sourceType', width: 130 },
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.batch.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 130 },
     {
       title: t('scm.stock.direction'),
       dataIndex: 'direction',
@@ -121,6 +128,58 @@ function MovementTab({ keyword, refreshKey }: TabProps) {
   );
 }
 
+/** 批次登记页签 */
+function BatchTab({ keyword, refreshKey, onTrace }: TabProps & { onTrace: (batch: StockBatchView) => void }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<StockBatchView[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageStockBatches({ size: 50, keyword });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword]);
+
+  useEffect(() => {
+    void load();
+  }, [load, refreshKey]);
+
+  const columns: TableProps<StockBatchView>['columns'] = [
+    { title: t('scm.batch.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 140 },
+    { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('scm.batch.productionDate'), dataIndex: 'productionDate', key: 'productionDate', width: 120 },
+    { title: t('scm.batch.expiryDate'), dataIndex: 'expiryDate', key: 'expiryDate', width: 120 },
+    {
+      title: t('scm.batch.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 120,
+      render: quantity,
+    },
+    { title: t('scm.batch.source'), dataIndex: 'sourceType', key: 'sourceType', width: 150 },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 100,
+      render: (_, record) =>
+        hasPermission('sys:erp:stock:batch:trace') ? (
+          <Button type="link" size="small" onClick={() => onTrace(record)}>
+            {t('scm.batch.trace')}
+          </Button>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Table<StockBatchView> rowKey="id" loading={loading} columns={columns} dataSource={data} />
+  );
+}
+
 /** 库存页 */
 export default function StockPage() {
   const { t } = useI18n();
@@ -129,6 +188,9 @@ export default function StockPage() {
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [items, setItems] = useState<ErpItem[]>([]);
   const [warehouses, setWarehouses] = useState<ErpWarehouse[]>([]);
+  const [traceOpen, setTraceOpen] = useState(false);
+  const [traceLoading, setTraceLoading] = useState(false);
+  const [trace, setTrace] = useState<BatchTraceView | null>(null);
   const [form] = Form.useForm<StockAdjustInput>();
 
   const openAdjust = async () => {
@@ -156,6 +218,27 @@ export default function StockPage() {
     setRefreshKey((value) => value + 1);
   };
 
+  const handleTrace = async (batch: StockBatchView) => {
+    setTraceOpen(true);
+    setTrace(null);
+    setTraceLoading(true);
+    try {
+      setTrace(await traceStockBatch(batch.id));
+    } finally {
+      setTraceLoading(false);
+    }
+  };
+
+  const traceColumns: TableProps<StockMovementView>['columns'] = [
+    { title: t('scm.stock.docNo'), dataIndex: 'docNo', key: 'docNo', width: 160 },
+    { title: t('scm.stock.source'), dataIndex: 'sourceType', key: 'sourceType', width: 130 },
+    { title: t('scm.common.warehouse'), dataIndex: 'warehouseId', key: 'warehouseId', width: 90 },
+    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
+    { title: t('scm.common.unitCost'), dataIndex: 'unitCost', key: 'unitCost', width: 110, render: money },
+    { title: t('scm.stock.occurredAt'), dataIndex: 'occurredAt', key: 'occurredAt', width: 170 },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+  ];
+
   const items_: TabsProps['items'] = [
     {
       key: 'balance',
@@ -166,6 +249,13 @@ export default function StockPage() {
       key: 'movement',
       label: t('scm.stock.tabMovement'),
       children: <MovementTab keyword={keyword} refreshKey={refreshKey} />,
+    },
+    {
+      key: 'batch',
+      label: t('scm.stock.tabBatch'),
+      children: (
+        <BatchTab keyword={keyword} refreshKey={refreshKey} onTrace={handleTrace} />
+      ),
     },
   ];
 
@@ -233,6 +323,56 @@ export default function StockPage() {
           </Form.Item>
         </Form>
       </Modal>
+      <Drawer
+        open={traceOpen}
+        width={900}
+        title={trace ? t('scm.batch.traceTitle', { no: trace.batch.batchNo }) : t('scm.batch.traceTitlePlain')}
+        onClose={() => setTraceOpen(false)}
+        destroyOnHidden
+      >
+        {traceLoading ? null : trace ? (
+          <Space direction="vertical" size="large" style={{ width: '100%' }}>
+            <Descriptions column={2} size="small" bordered>
+              <Descriptions.Item label={t('scm.batch.batchNo')}>{trace.batch.batchNo}</Descriptions.Item>
+              <Descriptions.Item label={t('scm.common.item')}>
+                {`${trace.batch.itemCode} ${trace.batch.itemName}`}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('scm.batch.productionDate')}>
+                {trace.batch.productionDate ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('scm.batch.expiryDate')}>
+                {trace.batch.expiryDate ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('scm.batch.quantity')}>
+                {quantity(trace.batch.quantity)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('scm.batch.source')}>
+                {trace.batch.sourceType ?? '-'}
+              </Descriptions.Item>
+            </Descriptions>
+            <div>
+              <h4>{t('scm.batch.inbound')}</h4>
+              <Table<StockMovementView>
+                rowKey="id"
+                size="small"
+                pagination={false}
+                columns={traceColumns}
+                dataSource={trace.inbound}
+              />
+            </div>
+            <div>
+              <h4>{t('scm.batch.outbound')}</h4>
+              <Table<StockMovementView>
+                rowKey="id"
+                size="small"
+                pagination={false}
+                columns={traceColumns}
+                dataSource={trace.outbound}
+              />
+            </div>
+          </Space>
+        ) : null}
+      </Drawer>
     </Space>
   );
 }

@@ -54,7 +54,13 @@ interface OrderFormValues {
 /** 收货表单值 */
 interface ReceiveFormValues {
   receiveDate: Dayjs;
-  lines: { lineNo: number; quantity?: number }[];
+  lines: {
+    lineNo: number;
+    quantity?: number;
+    batchNo?: string;
+    productionDate?: Dayjs;
+    expiryDate?: Dayjs;
+  }[];
 }
 
 /** 分录剩余待收数量 */
@@ -178,6 +184,9 @@ export default function PurchaseOrderPage() {
       lines: (values.lines ?? []).map((line) => ({
         lineNo: Number(line.lineNo),
         quantity: Number(line.quantity ?? 0),
+        batchNo: line.batchNo?.trim() || undefined,
+        productionDate: line.productionDate?.format('YYYY-MM-DD'),
+        expiryDate: line.expiryDate?.format('YYYY-MM-DD'),
       })),
     });
     message.success(t('scm.po.receiveSubmitted'));
@@ -465,23 +474,46 @@ export default function PurchaseOrderPage() {
             <DatePicker />
           </Form.Item>
           {pendingLines.map((line, index) => (
-            <Form.Item
+            <div
               key={line.lineNo}
-              name={['lines', index, 'quantity']}
-              label={t('scm.common.lineRemaining', {
-                line: line.lineNo,
-                code: line.itemCode,
-                remaining: quantity(remainingOf(line)),
-              })}
-              rules={[{ required: true, message: t('scm.po.receiveQtyRequired') }]}
+              style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 12, marginBottom: 12 }}
             >
-              <InputNumber
-                min={0}
-                max={remainingOf(line)}
-                precision={4}
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
+              <Form.Item
+                name={['lines', index, 'quantity']}
+                label={t('scm.common.lineRemaining', {
+                  line: line.lineNo,
+                  code: line.itemCode,
+                  remaining: quantity(remainingOf(line)),
+                })}
+                rules={[{ required: true, message: t('scm.po.receiveQtyRequired') }]}
+              >
+                <InputNumber
+                  min={0}
+                  max={remainingOf(line)}
+                  precision={4}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+              <Form.Item name={['lines', index, 'batchNo']} label={t('scm.batch.batchNoOptional')}>
+                <Input maxLength={64} placeholder={t('scm.batch.batchNoPlaceholder')} />
+              </Form.Item>
+              <Space size="large" wrap>
+                <Form.Item
+                  name={['lines', index, 'productionDate']}
+                  label={t('scm.batch.productionDate')}
+                  style={{ marginBottom: 0 }}
+                >
+                  <DatePicker />
+                </Form.Item>
+                <Form.Item
+                  name={['lines', index, 'expiryDate']}
+                  label={t('scm.batch.expiryDate')}
+                  style={{ marginBottom: 0 }}
+                >
+                  <DatePicker />
+                </Form.Item>
+              </Space>
+            </div>
           ))}
         </Form>
       </Modal>

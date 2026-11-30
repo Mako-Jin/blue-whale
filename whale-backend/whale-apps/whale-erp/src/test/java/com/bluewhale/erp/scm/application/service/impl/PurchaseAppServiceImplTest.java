@@ -18,6 +18,8 @@ import com.bluewhale.erp.scm.domain.model.PurchaseOrderLine;
 import com.bluewhale.erp.scm.domain.model.ScmQuery;
 import com.bluewhale.erp.scm.domain.model.ScmStatus;
 import com.bluewhale.erp.scm.domain.model.StockBalance;
+import com.bluewhale.erp.scm.domain.model.StockBatch;
+import com.bluewhale.erp.scm.domain.model.StockMovement;
 import com.bluewhale.erp.scm.domain.port.ItemCatalog;
 import com.bluewhale.erp.scm.domain.port.ItemSnapshot;
 import com.bluewhale.erp.scm.domain.port.SupplierCatalog;
@@ -26,6 +28,7 @@ import com.bluewhale.erp.scm.domain.repository.PurchaseOrderRepository;
 import com.bluewhale.erp.scm.domain.repository.StockRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -151,6 +154,53 @@ class PurchaseAppServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> service.receive(1L, overReceive(), 99L));
 
         assertEquals(ErpErrorCode.RECEIVE_EXCEEDED, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("收货登记批次并写入流水批次与生产日期")
+    void shouldRegisterBatchOnReceive() {
+        when(purchaseOrderRepository.findById(1L)).thenReturn(Optional.of(approvedOrder()));
+        when(stockRepository.findBalance(3L, 7301L)).thenReturn(Optional.empty());
+        when(stockRepository.saveBatch(any(StockBatch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ReceiveCommand command = receiveCommand();
+        command.getLines().get(0).setBatchNo("B1");
+        command.getLines().get(0).setProductionDate(LocalDate.of(2026, 11, 1));
+        command.getLines().get(0).setExpiryDate(LocalDate.of(2027, 11, 1));
+
+        service.receive(1L, command, 99L);
+
+        verify(stockRepository).saveBatch(any(StockBatch.class));
+        ArgumentCaptor<StockMovement> captor = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockRepository).insertMovement(captor.capture());
+        assertEquals("B1", captor.getValue().getBatchNo());
+        assertEquals(LocalDate.of(2026, 11, 1), captor.getValue().getProductionDate());
+        assertEquals(LocalDate.of(2027, 11, 1), captor.getValue().getExpiryDate());
+        assertEquals("采购订单 PO-001，操作人 99", captor.getValue().getRemark());
+    }
+
+    @Test
+    @DisplayName("同物料同订单行分多批次收货：按批次分别写流水")
+    void shouldReceiveMultipleBatchesOfSameItem() {
+        when(purchaseOrderRepository.findById(1L)).thenReturn(Optional.of(approvedOrder()));
+        when(stockRepository.findBalance(3L, 7301L)).thenReturn(Optional.empty());
+        when(stockRepository.saveBatch(any(StockBatch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ReceiveCommand command = receiveCommand();
+        command.getLines().get(0).setBatchNo("B1");
+        command.getLines().get(0).setQuantity(new BigDecimal("2"));
+        ReceiveCommand.Line second = new ReceiveCommand.Line();
+        second.setLineNo(1);
+        second.setQuantity(new BigDecimal("3"));
+        second.setBatchNo("B2");
+        command.setLines(List.of(command.getLines().get(0), second));
+
+        service.receive(1L, command, 99L);
+
+        ArgumentCaptor<StockMovement> captor = ArgumentCaptor.forClass(StockMovement.class);
+        verify(stockRepository, org.mockito.Mockito.times(2)).insertMovement(captor.capture());
+        assertEquals(List.of("B1", "B2"),
+                captor.getAllValues().stream().map(StockMovement::getBatchNo).toList());
     }
 
     @Test

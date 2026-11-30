@@ -6,6 +6,7 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -40,6 +41,15 @@ public class StockMovementEntity extends BaseEntity {
 
     /** 仓库 ID */
     private Long warehouseId;
+
+    /** 批次号 */
+    private String batchNo;
+
+    /** 批次生产日期 */
+    private LocalDate productionDate;
+
+    /** 批次有效期 */
+    private LocalDate expiryDate;
 
     /** 方向 */
     private String direction;

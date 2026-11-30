@@ -429,7 +429,16 @@ export function issueProduction(
 /** 完工入库 */
 export function completeProduction(
   id: number,
-  input: { completeDate: string; quantity: number },
+  input: {
+    completeDate: string;
+    quantity: number;
+    /** 批次号（可选，登记批次并写入完工入库流水） */
+    batchNo?: string;
+    /** 批次生产日期（可选） */
+    productionDate?: string;
+    /** 批次有效期至（可选） */
+    expiryDate?: string;
+  },
 ): Promise<ProductionOrderView> {
   return http.post<ProductionOrderView>(`/erp/v1/mfg/production/${id}/complete`, input);
 }

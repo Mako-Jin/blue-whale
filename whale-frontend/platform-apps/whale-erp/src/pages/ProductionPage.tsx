@@ -86,6 +86,9 @@ interface IssueLineState {
 interface CompleteFormValues {
   quantity?: number;
   completeDate: Dayjs;
+  batchNo?: string;
+  productionDate?: Dayjs;
+  expiryDate?: Dayjs;
 }
 
 /** 用料调整模式 */
@@ -255,6 +258,9 @@ export default function ProductionPage() {
     await completeProduction(completeTarget.id, {
       quantity: Number(values.quantity ?? 0),
       completeDate: values.completeDate.format('YYYY-MM-DD'),
+      batchNo: values.batchNo?.trim() || undefined,
+      productionDate: values.productionDate?.format('YYYY-MM-DD'),
+      expiryDate: values.expiryDate?.format('YYYY-MM-DD'),
     });
     message.success(t('mfg.prod.completedPosted'));
     setCompleteTarget(null);
@@ -1074,6 +1080,17 @@ export default function ProductionPage() {
                 <InputNumber min={0.0001} precision={4} style={{ width: 150 }} />
               </Form.Item>
               <Form.Item name="completeDate" label={t('mfg.prod.completeDateLabel')} rules={[{ required: true }]}>
+                <DatePicker />
+              </Form.Item>
+            </Space>
+            <Form.Item name="batchNo" label={t('scm.batch.batchNoOptional')}>
+              <Input maxLength={64} placeholder={t('scm.batch.batchNoPlaceholder')} />
+            </Form.Item>
+            <Space size="large" wrap>
+              <Form.Item name="productionDate" label={t('scm.batch.productionDate')} style={{ marginBottom: 0 }}>
+                <DatePicker />
+              </Form.Item>
+              <Form.Item name="expiryDate" label={t('scm.batch.expiryDate')} style={{ marginBottom: 0 }}>
                 <DatePicker />
               </Form.Item>
             </Space>
