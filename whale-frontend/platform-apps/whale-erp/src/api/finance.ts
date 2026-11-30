@@ -520,3 +520,63 @@ export function runCostAllocation(input: CostAllocationInput): Promise<CostAlloc
   return http.post<CostAllocation[]>('/erp/v1/finance/cost/allocation/run', input);
 }
 
+/** 预算记录 */
+export interface Budget {
+  id: number;
+  periodCode: string;
+  accountCode: string;
+  accountName: string;
+  department: string;
+  budgetAmount: number;
+  remark?: string;
+}
+
+/** 预算编制入参 */
+export interface BudgetInput {
+  periodCode: string;
+  accountCode: string;
+  accountName: string;
+  department?: string;
+  budgetAmount: number;
+  remark?: string;
+}
+
+/** 预算查询入参 */
+export interface BudgetQueryParams {
+  periodCode?: string;
+  accountCode?: string;
+  department?: string;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+/** 预算执行对比行 */
+export interface BudgetExecution {
+  periodCode: string;
+  accountCode: string;
+  accountName: string;
+  department: string;
+  budgetAmount: number;
+  actualAmount: number;
+  executionRate?: number | null;
+  variance: number;
+  overBudget: boolean;
+}
+
+/** 预算分页 */
+export function pageBudgets(params: BudgetQueryParams = {}): Promise<PageResult<Budget>> {
+  return http.get<PageResult<Budget>>(`/erp/v1/finance/budget/page?${buildQuery(params)}`);
+}
+
+/** 保存预算（同期间+科目+部门覆盖金额） */
+export function saveBudget(input: BudgetInput): Promise<Budget> {
+  return http.post<Budget>('/erp/v1/finance/budget', input);
+}
+
+/** 查询期间预算执行对比 */
+export function listBudgetExecution(periodCode: string): Promise<BudgetExecution[]> {
+  return http.get<BudgetExecution[]>(
+    `/erp/v1/finance/budget/execution?${buildQuery({ periodCode })}`,
+  );
+}
+

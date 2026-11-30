@@ -426,6 +426,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V25 预算表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V25 预算表齐全且唯一键正确")
+    void budgetMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V25__fin_budget.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V25__fin_budget.sql"));
+        assertEquals(Set.of("erp_fin_budget"), tables);
+        assertTrue(content.contains("uk_fin_budget"), "预算按期间+科目+部门唯一");
+        assertTrue(content.contains("budget_amount"), "应包含预算金额列");
+        assertTrue(content.contains("department"), "应包含部门列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "预算表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -395,6 +395,9 @@ public final class ErpErrorCode {
     /** 该期间已完成成本分摊，禁止重复运行 */
     public static final int COST_PERIOD_ALREADY_ALLOCATED = 40950;
 
+    /** 预算参数非法（期间、科目编码或预算金额校验失败） */
+    public static final int BUDGET_INVALID = 40035;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -523,7 +526,8 @@ public final class ErpErrorCode {
             Map.entry(ASSET_ALREADY_DISPOSED, "固定资产已处置，不允许再次操作"),
             Map.entry(COST_INVALID, "成本核算参数非法：请检查期间、成本中心、成本类型与分摊数量"),
             Map.entry(COST_NOT_FOUND, "成本归集记录不存在，请先录入本期成本"),
-            Map.entry(COST_PERIOD_ALREADY_ALLOCATED, "该期间已完成成本分摊，禁止重复运行"));
+            Map.entry(COST_PERIOD_ALREADY_ALLOCATED, "该期间已完成成本分摊，禁止重复运行"),
+            Map.entry(BUDGET_INVALID, "预算参数非法：请检查期间、科目编码与预算金额"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

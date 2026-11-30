@@ -13,6 +13,7 @@ import ArApPage from './pages/ArApPage';
 import ReportPage from './pages/ReportPage';
 import AssetPage from './pages/AssetPage';
 import CostPage from './pages/CostPage';
+import BudgetPage from './pages/BudgetPage';
 import PurchaseOrderPage from './pages/PurchaseOrderPage';
 import SalesOrderPage from './pages/SalesOrderPage';
 import StockPage from './pages/StockPage';
@@ -58,6 +59,7 @@ const MENU_ITEMS: Array<{ key: string; labelKey: MessageKey }> = [
   { key: 'report', labelKey: 'nav.report' },
   { key: 'asset', labelKey: 'nav.asset' },
   { key: 'cost', labelKey: 'nav.cost' },
+  { key: 'budget', labelKey: 'nav.budget' },
   { key: 'purchase', labelKey: 'nav.purchase' },
   { key: 'sales', labelKey: 'nav.sales' },
   { key: 'stock', labelKey: 'nav.stock' },
@@ -99,6 +101,7 @@ type PageKind =
   | 'report'
   | 'asset'
   | 'cost'
+  | 'budget'
   | 'purchase'
   | 'sales'
   | 'stock'
@@ -138,6 +141,7 @@ function initialPage(): PageKind {
   if (path.includes('/erp/finance/arap')) return 'arap';
   if (path.includes('/erp/finance/asset')) return 'asset';
   if (path.includes('/erp/finance/cost')) return 'cost';
+  if (path.includes('/erp/finance/budget')) return 'budget';
   if (path.includes('/erp/finance/report')) return 'report';
   if (path.includes('/erp/scm/purchase-return')) return 'purchase-return';
   if (path.includes('/erp/scm/sales-return')) return 'sales-return';
@@ -189,6 +193,7 @@ function pageOfKey(key: string): PageKind {
     key === 'report' ||
     key === 'asset' ||
     key === 'cost' ||
+    key === 'budget' ||
     key === 'purchase' ||
     key === 'sales' ||
     key === 'stock' ||
@@ -235,6 +240,7 @@ const PAGE_TITLE: Record<PageKind, MessageKey> = {
   report: 'nav.report',
   asset: 'nav.asset',
   cost: 'nav.cost',
+  budget: 'nav.budget',
   purchase: 'nav.purchase',
   sales: 'nav.sales',
   stock: 'nav.stock',
@@ -362,6 +368,7 @@ export default function App() {
             {page === 'report' ? <ReportPage /> : null}
             {page === 'asset' ? <AssetPage /> : null}
             {page === 'cost' ? <CostPage /> : null}
+            {page === 'budget' ? <BudgetPage /> : null}
             {page === 'purchase' ? <PurchaseOrderPage /> : null}
             {page === 'sales' ? <SalesOrderPage /> : null}
             {page === 'stock' ? <StockPage /> : null}
