@@ -25,6 +25,7 @@ import {
   addInterview,
   candidateStatusColor,
   candidateStatusLabel,
+  changeHeadcountStatus,
   changeTypeLabel,
   contractStatusColor,
   contractStatusLabel,
@@ -33,6 +34,7 @@ import {
   createContract,
   createEmployee,
   createEmploymentChange,
+  createHeadcount,
   createHrOrg,
   createOffer,
   effectiveEmploymentChange,
@@ -50,18 +52,21 @@ import {
   pageContracts,
   pageEmployees,
   pageEmploymentChanges,
+  pageHeadcounts,
   rejectOffer,
   renewContract,
   sendOffer,
   terminateContract,
   updateCandidateStatus,
   updateEmployee,
+  updateHeadcount,
   updateHrOrg,
   type CandidateDetailView,
   type CandidateView,
   type ContractView,
   type EmployeeView,
   type EmploymentChangeView,
+  type HeadcountView,
   type OfferView,
   type OrgUnitView,
 } from '../api/hr';
@@ -1408,6 +1413,112 @@ function CandidateDetailModal({
   );
 }
 
+/** 编制表单值 */
+interface HeadcountFormValues {
+  orgCode: string;
+  position: string;
+  plannedCount: number;
+  remark?: string;
+}
+
+/** 编制建档/编辑弹窗 */
+function HeadcountModal({
+  open,
+  initial,
+  orgs,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  initial: HeadcountView | null;
+  orgs: OrgUnitView[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<HeadcountFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    if (initial) {
+      form.setFieldsValue({
+        orgCode: initial.orgCode,
+        position: initial.position,
+        plannedCount: initial.plannedCount,
+        remark: initial.remark,
+      });
+    } else {
+      form.resetFields();
+      form.setFieldsValue({ plannedCount: 1 });
+    }
+  }, [open, initial, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    if (initial) {
+      await updateHeadcount(initial.id, {
+        plannedCount: Number(values.plannedCount),
+        remark: values.remark,
+      });
+      message.success(t('ehr.headcount.updated'));
+    } else {
+      await createHeadcount({
+        orgCode: values.orgCode,
+        position: values.position,
+        plannedCount: Number(values.plannedCount),
+        remark: values.remark,
+      });
+      message.success(t('ehr.headcount.created'));
+    }
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={initial ? t('ehr.headcount.edit') : t('ehr.headcount.create')}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="orgCode"
+          label={t('ehr.headcount.org')}
+          rules={[{ required: true, message: t('ehr.headcount.orgRequired') }]}
+        >
+          <Select
+            showSearch
+            optionFilterProp="label"
+            disabled={initial !== null}
+            options={orgs
+              .filter((org) => org.status === 'ENABLED')
+              .map((org) => ({ value: org.code, label: `${org.code} ${org.name}` }))}
+          />
+        </Form.Item>
+        <Form.Item
+          name="position"
+          label={t('ehr.headcount.position')}
+          rules={[{ required: true, message: t('ehr.headcount.positionRequired') }]}
+        >
+          <Input maxLength={64} disabled={initial !== null} />
+        </Form.Item>
+        <Form.Item
+          name="plannedCount"
+          label={t('ehr.headcount.planned')}
+          rules={[{ required: true, message: t('ehr.headcount.plannedRequired') }]}
+        >
+          <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+        </Form.Item>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 /** 人力资源页 */
 export default function EmployeePage() {
   const { t } = useI18n();
@@ -1415,6 +1526,8 @@ export default function EmployeePage() {
   const [employees, setEmployees] = useState<EmployeeView[]>([]);
   const [changes, setChanges] = useState<EmploymentChangeView[]>([]);
   const [contracts, setContracts] = useState<ContractView[]>([]);
+  const [headcounts, setHeadcounts] = useState<HeadcountView[]>([]);
+  const [headcountStatus, setHeadcountStatus] = useState<string | undefined>();
   const [candidates, setCandidates] = useState<CandidateView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -1425,6 +1538,8 @@ export default function EmployeePage() {
   const [editingEmployee, setEditingEmployee] = useState<EmployeeView | null>(null);
   const [changeModalOpen, setChangeModalOpen] = useState(false);
   const [contractModalOpen, setContractModalOpen] = useState(false);
+  const [headcountModalOpen, setHeadcountModalOpen] = useState(false);
+  const [editingHeadcount, setEditingHeadcount] = useState<HeadcountView | null>(null);
   const [renewingContract, setRenewingContract] = useState<ContractView | null>(null);
   const [terminatingContract, setTerminatingContract] = useState<ContractView | null>(null);
   const [expiringOpen, setExpiringOpen] = useState(false);
@@ -1443,20 +1558,22 @@ export default function EmployeePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [employeePage, changePage, contractPage, candidatePage] = await Promise.all([
+      const [employeePage, changePage, contractPage, headcountPage, candidatePage] = await Promise.all([
         pageEmployees({ size: 50, keyword }),
         pageEmploymentChanges({ size: 50, keyword }),
         pageContracts({ size: 50, keyword }),
+        pageHeadcounts({ size: 50, keyword, status: headcountStatus }),
         pageCandidates({ size: 50, keyword }),
       ]);
       setEmployees(employeePage.records);
       setChanges(changePage.records);
       setContracts(contractPage.records);
+      setHeadcounts(headcountPage.records);
       setCandidates(candidatePage.records);
     } finally {
       setLoading(false);
     }
-  }, [keyword]);
+  }, [keyword, headcountStatus]);
 
   useEffect(() => {
     void loadOrgs();
@@ -1482,6 +1599,12 @@ export default function EmployeePage() {
   const handleRejectCandidate = async (id: number) => {
     await updateCandidateStatus(id, 'REJECTED');
     message.success(t('ehr.recruit.rejectedCandidate'));
+    setVersion((value) => value + 1);
+  };
+
+  const handleHeadcountStatus = async (record: HeadcountView) => {
+    await changeHeadcountStatus(record.id, record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED');
+    message.success(t('ehr.headcount.statusChanged'));
     setVersion((value) => value + 1);
   };
 
@@ -1675,6 +1798,79 @@ export default function EmployeePage() {
     },
   ];
 
+  const headcountColumns: TableProps<HeadcountView>['columns'] = [
+    { title: t('ehr.headcount.org'), dataIndex: 'orgCode', key: 'orgCode', width: 140 },
+    { title: t('ehr.headcount.position'), dataIndex: 'position', key: 'position', width: 160 },
+    { title: t('ehr.headcount.planned'), dataIndex: 'plannedCount', key: 'plannedCount', width: 110 },
+    {
+      title: t('ehr.headcount.actual'),
+      dataIndex: 'actualCount',
+      key: 'actualCount',
+      width: 110,
+      render: (value, record) =>
+        Number(record.actualCount) > Number(record.plannedCount) ? (
+          <span style={{ color: '#cf1322' }}>{String(value)}</span>
+        ) : (
+          String(value)
+        ),
+    },
+    {
+      title: t('ehr.headcount.vacancy'),
+      dataIndex: 'vacancy',
+      key: 'vacancy',
+      width: 100,
+      render: (value) =>
+        Number(value) < 0 ? (
+          <span style={{ color: '#cf1322' }}>{String(value)}</span>
+        ) : (
+          String(value)
+        ),
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 90,
+      render: (value) => (
+        <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
+      ),
+    },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 160,
+      render: (_, record) =>
+        hasPermission('sys:erp:hr:headcount:edit') ? (
+          <Space size="small">
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                setEditingHeadcount(record);
+                setHeadcountModalOpen(true);
+              }}
+            >
+              {t('common.edit')}
+            </Button>
+            <Popconfirm
+              title={
+                record.status === 'ENABLED'
+                  ? t('ehr.headcount.confirmDisable')
+                  : t('ehr.headcount.confirmEnable')
+              }
+              onConfirm={() => handleHeadcountStatus(record)}
+            >
+              <Button type="link" size="small" danger={record.status === 'ENABLED'}>
+                {record.status === 'ENABLED'
+                  ? t('ehr.headcount.disable')
+                  : t('ehr.headcount.enable')}
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : null,
+    },
+  ];
+
   const expiringColumns: TableProps<ContractView>['columns'] = [
     { title: t('ehr.contract.no'), dataIndex: 'contractNo', key: 'contractNo' },
     { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo' },
@@ -1862,6 +2058,46 @@ export default function EmployeePage() {
             ),
           },
           {
+            key: 'headcount',
+            label: t('ehr.headcount.tab'),
+            children: (
+              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                <Space>
+                  {hasPermission('sys:erp:hr:headcount:edit') ? (
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        setEditingHeadcount(null);
+                        setHeadcountModalOpen(true);
+                      }}
+                    >
+                      {t('ehr.headcount.create')}
+                    </Button>
+                  ) : null}
+                  <Select
+                    allowClear
+                    placeholder={t('common.status')}
+                    style={{ width: 140 }}
+                    value={headcountStatus}
+                    onChange={(value) => setHeadcountStatus(value)}
+                    options={[
+                      { value: 'ENABLED', label: t('dict.status.ENABLED') },
+                      { value: 'DISABLED', label: t('dict.status.DISABLED') },
+                    ]}
+                  />
+                </Space>
+                <Table<HeadcountView>
+                  rowKey="id"
+                  size="small"
+                  loading={loading}
+                  columns={headcountColumns}
+                  dataSource={headcounts}
+                  pagination={false}
+                />
+              </Space>
+            ),
+          },
+          {
             key: 'recruit',
             label: t('ehr.recruit.tab'),
             children: (
@@ -1928,6 +2164,20 @@ export default function EmployeePage() {
         onCancel={() => setContractModalOpen(false)}
         onSaved={() => {
           setContractModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <HeadcountModal
+        open={headcountModalOpen}
+        initial={editingHeadcount}
+        orgs={orgs}
+        onCancel={() => {
+          setHeadcountModalOpen(false);
+          setEditingHeadcount(null);
+        }}
+        onSaved={() => {
+          setHeadcountModalOpen(false);
+          setEditingHeadcount(null);
           setVersion((value) => value + 1);
         }}
       />

@@ -159,6 +159,12 @@ public final class HrStatus {
     /** 薪资项类型：扣减项 */
     public static final String ITEM_DEDUCTION = "DEDUCTION";
 
+    /** 编制启用 */
+    public static final String HEADCOUNT_ENABLED = "ENABLED";
+
+    /** 编制停用 */
+    public static final String HEADCOUNT_DISABLED = "DISABLED";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 

@@ -645,6 +645,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V36 人力编制台账校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V36 编制台账表与唯一键齐全")
+    void headcountMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V36__hr_headcount.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V36__hr_headcount.sql"));
+        assertEquals(Set.of("erp_hr_headcount"), tables);
+        assertTrue(content.contains("uk_hr_headcount"), "组织与岗位应租户内唯一");
+        assertTrue(content.contains("org_code"), "应包含组织编码列");
+        assertTrue(content.contains("position"), "应包含岗位列");
+        assertTrue(content.contains("planned_count"), "应包含计划编制数列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "编制表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -242,6 +242,32 @@ export interface PayrollItemInput {
   remark?: string;
 }
 
+/** 人力编制 */
+export interface HeadcountView {
+  id: number;
+  orgCode: string;
+  position: string;
+  plannedCount: number;
+  actualCount: number;
+  vacancy: number;
+  status: string;
+  remark?: string;
+}
+
+/** 编制建档入参 */
+export interface HeadcountInput {
+  orgCode: string;
+  position: string;
+  plannedCount: number;
+  remark?: string;
+}
+
+/** 编制调整入参 */
+export interface HeadcountUpdateInput {
+  plannedCount: number;
+  remark?: string;
+}
+
 /** 专项附加扣除 */
 export interface SpecialDeductionView {
   id: number;
@@ -931,6 +957,26 @@ export function createPayrollItem(input: PayrollItemInput): Promise<PayrollItemV
 /** 切换自定义薪资项启停状态 */
 export function changePayrollItemStatus(id: number, status: string): Promise<PayrollItemView> {
   return http.post<PayrollItemView>(`/erp/v1/hr/payroll/item/${id}/status`, { status });
+}
+
+/** 人力编制分页 */
+export function pageHeadcounts(params: HrQueryParams = {}): Promise<PageResult<HeadcountView>> {
+  return http.get<PageResult<HeadcountView>>(`/erp/v1/hr/headcount/page?${buildQuery(params)}`);
+}
+
+/** 编制建档 */
+export function createHeadcount(input: HeadcountInput): Promise<HeadcountView> {
+  return http.post<HeadcountView>('/erp/v1/hr/headcount', input);
+}
+
+/** 调整计划编制数与备注 */
+export function updateHeadcount(id: number, input: HeadcountUpdateInput): Promise<HeadcountView> {
+  return http.put<HeadcountView>(`/erp/v1/hr/headcount/${id}`, input);
+}
+
+/** 切换编制启停状态 */
+export function changeHeadcountStatus(id: number, status: string): Promise<HeadcountView> {
+  return http.post<HeadcountView>(`/erp/v1/hr/headcount/${id}/status`, { status });
 }
 
 /** 绩效周期分页 */
