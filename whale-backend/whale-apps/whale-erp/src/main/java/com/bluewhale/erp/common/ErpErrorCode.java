@@ -407,6 +407,18 @@ public final class ErpErrorCode {
     /** 银行账户编码已存在 */
     public static final int BANK_ACCOUNT_CODE_CONFLICT = 40951;
 
+    /** 票据参数非法（票号、类型、往来方、承兑行、金额或日期校验失败） */
+    public static final int NOTE_INVALID = 40037;
+
+    /** 票据不存在 */
+    public static final int NOTE_NOT_FOUND = 40450;
+
+    /** 票据号码已存在 */
+    public static final int NOTE_NO_CONFLICT = 40952;
+
+    /** 票据当前状态不允许该流转 */
+    public static final int NOTE_STATE_CONFLICT = 40953;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -539,7 +551,11 @@ public final class ErpErrorCode {
             Map.entry(BUDGET_INVALID, "预算参数非法：请检查期间、科目编码与预算金额"),
             Map.entry(FUND_INVALID, "资金参数非法：请检查期间、银行账户、方向、类别与计划金额"),
             Map.entry(BANK_ACCOUNT_NOT_FOUND, "银行账户不存在或无权访问"),
-            Map.entry(BANK_ACCOUNT_CODE_CONFLICT, "银行账户编码已存在"));
+            Map.entry(BANK_ACCOUNT_CODE_CONFLICT, "银行账户编码已存在"),
+            Map.entry(NOTE_INVALID, "票据参数非法：请检查票号、类型、往来方、承兑行、金额与出票/到期日"),
+            Map.entry(NOTE_NOT_FOUND, "票据不存在或无权访问"),
+            Map.entry(NOTE_NO_CONFLICT, "票据号码已存在"),
+            Map.entry(NOTE_STATE_CONFLICT, "票据当前状态不允许该操作"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

@@ -703,4 +703,66 @@ export function getCashFlow(periodCode: string): Promise<CashFlowSummary> {
   );
 }
 
+/** 票据 */
+export interface Note {
+  id: number;
+  noteNo: string;
+  noteType: string;
+  counterpartyName: string;
+  bankName: string;
+  faceAmount: number;
+  issueDate: string;
+  dueDate: string;
+  status: string;
+  remark?: string;
+}
+
+/** 票据录入入参 */
+export interface NoteInput {
+  noteNo: string;
+  noteType: string;
+  counterpartyName: string;
+  bankName: string;
+  faceAmount: number;
+  issueDate: string;
+  dueDate: string;
+  remark?: string;
+}
+
+/** 票据查询入参 */
+export interface NoteQueryParams {
+  keyword?: string;
+  noteType?: string;
+  status?: string;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+/** 票据分页 */
+export function pageNotes(params: NoteQueryParams = {}): Promise<PageResult<Note>> {
+  return http.get<PageResult<Note>>(
+    `/erp/v1/finance/treasury/note/page?${buildQuery(params)}`,
+  );
+}
+
+/** 录入票据 */
+export function createNote(input: NoteInput): Promise<Note> {
+  return http.post<Note>('/erp/v1/finance/treasury/note', input);
+}
+
+/** 票据背书 */
+export function endorseNote(id: number): Promise<Note> {
+  return http.post<Note>(`/erp/v1/finance/treasury/note/${id}/endorse`);
+}
+
+/** 票据贴现 */
+export function discountNote(id: number): Promise<Note> {
+  return http.post<Note>(`/erp/v1/finance/treasury/note/${id}/discount`);
+}
+
+/** 票据兑付 */
+export function settleNote(id: number): Promise<Note> {
+  return http.post<Note>(`/erp/v1/finance/treasury/note/${id}/settle`);
+}
+
 

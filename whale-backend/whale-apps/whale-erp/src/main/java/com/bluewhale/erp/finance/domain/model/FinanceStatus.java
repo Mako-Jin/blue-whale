@@ -82,6 +82,24 @@ public final class FinanceStatus {
     /** 资金类别：筹资活动 */
     public static final String FUND_CATEGORY_FINANCING = "FINANCING";
 
+    /** 票据类型：应收票据 */
+    public static final String NOTE_TYPE_RECEIVABLE = "RECEIVABLE";
+
+    /** 票据类型：应付票据 */
+    public static final String NOTE_TYPE_PAYABLE = "PAYABLE";
+
+    /** 票据状态：持有 */
+    public static final String NOTE_HOLDING = "HOLDING";
+
+    /** 票据状态：已背书 */
+    public static final String NOTE_ENDORSED = "ENDORSED";
+
+    /** 票据状态：已贴现 */
+    public static final String NOTE_DISCOUNTED = "DISCOUNTED";
+
+    /** 票据状态：已兑付 */
+    public static final String NOTE_SETTLED = "SETTLED";
+
     /**
      * 私有构造器：常量类，禁止实例化。
      */

@@ -464,6 +464,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V27 票据表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V27 票据表齐全且唯一键正确")
+    void noteMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V27__fin_note.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V27__fin_note.sql"));
+        assertEquals(Set.of("erp_fin_note"), tables);
+        assertTrue(content.contains("uk_fin_note"), "票号租户内唯一");
+        assertTrue(content.contains("note_type"), "应包含票据类型列");
+        assertTrue(content.contains("face_amount"), "应包含票面金额列");
+        assertTrue(content.contains("due_date"), "应包含到期日列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "票据表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径
