@@ -1,5 +1,6 @@
 package com.bluewhale.erp.mfg.application.view;
 
+import com.bluewhale.erp.mfg.domain.model.ProductionCoproduct;
 import com.bluewhale.erp.mfg.domain.model.ProductionMaterial;
 import com.bluewhale.erp.mfg.domain.model.ProductionOperation;
 import com.bluewhale.erp.mfg.domain.model.ProductionOrder;
@@ -108,6 +109,9 @@ public class ProductionOrderView {
     /** 用料 */
     private List<MaterialView> materials;
 
+    /** 联产品 / 副产品 */
+    private List<CoproductView> coproducts;
+
     /** 工序 */
     private List<OperationView> operations;
 
@@ -151,10 +155,71 @@ public class ProductionOrderView {
         if (order.getMaterials() != null) {
             view.setMaterials(order.getMaterials().stream().map(MaterialView::of).toList());
         }
+        if (order.getCoproducts() != null) {
+            view.setCoproducts(order.getCoproducts().stream().map(CoproductView::of).toList());
+        }
         if (order.getOperations() != null) {
             view.setOperations(order.getOperations().stream().map(OperationView::of).toList());
         }
         return view;
+    }
+
+    /**
+     * 联产品 / 副产品视图。
+     */
+    @Data
+    public static class CoproductView {
+
+        /** 行号 */
+        private Integer lineNo;
+
+        /** 物料主键 */
+        private Long itemId;
+
+        /** 物料编码 */
+        private String itemCode;
+
+        /** 物料名称 */
+        private String itemName;
+
+        /** 计量单位 */
+        private String uom;
+
+        /** 产出类型 */
+        private String outputType;
+
+        /** 整单计划产出数量 */
+        private BigDecimal plannedQuantity;
+
+        /** 材料成本分摊比例 */
+        private BigDecimal costShare;
+
+        /** 累计已入库数量 */
+        private BigDecimal receivedQuantity;
+
+        /** 累计已入库成本 */
+        private BigDecimal receivedCost;
+
+        /**
+         * 由领域对象构建视图。
+         *
+         * @param coproduct 联副产品
+         * @return 视图
+         */
+        public static CoproductView of(ProductionCoproduct coproduct) {
+            CoproductView view = new CoproductView();
+            view.setLineNo(coproduct.getLineNo());
+            view.setItemId(coproduct.getItemId());
+            view.setItemCode(coproduct.getItemCode());
+            view.setItemName(coproduct.getItemName());
+            view.setUom(coproduct.getUom());
+            view.setOutputType(coproduct.getOutputType());
+            view.setPlannedQuantity(coproduct.getPlannedQuantity());
+            view.setCostShare(coproduct.getCostShare());
+            view.setReceivedQuantity(coproduct.getReceivedQuantity());
+            view.setReceivedCost(coproduct.getReceivedCost());
+            return view;
+        }
     }
 
     /**

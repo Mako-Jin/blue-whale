@@ -74,6 +74,20 @@ export interface ProductionMaterialView {
   backflush?: boolean;
 }
 
+/** 生产订单联产品 / 副产品 */
+export interface ProductionCoproductView {
+  lineNo: number;
+  itemId?: number;
+  itemCode: string;
+  itemName?: string;
+  uom?: string;
+  outputType: string;
+  plannedQuantity: number;
+  costShare: number;
+  receivedQuantity?: number;
+  receivedCost?: number;
+}
+
 /** 生产订单 */
 export interface ProductionOrderView {
   id: number;
@@ -106,6 +120,7 @@ export interface ProductionOrderView {
   sourceOrderNo?: string;
   sourceLineNo?: number;
   materials?: ProductionMaterialView[];
+  coproducts?: ProductionCoproductView[];
   operations?: ProductionOperationView[];
 }
 
@@ -150,6 +165,13 @@ export interface ProductionOrderInput {
   planEndDate?: string;
   remark?: string;
   materials: { itemCode: string; requiredQuantity: number; uom?: string; backflush?: boolean }[];
+  coProducts?: {
+    itemCode: string;
+    outputType: string;
+    plannedQuantity: number;
+    costShare: number;
+    uom?: string;
+  }[];
 }
 
 /** 销售订单行转生产订单输入（产出物料与数量取自订单行） */

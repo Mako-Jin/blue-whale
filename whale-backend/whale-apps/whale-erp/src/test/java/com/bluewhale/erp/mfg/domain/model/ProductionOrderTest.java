@@ -212,6 +212,77 @@ class ProductionOrderTest {
                 new BigDecimal("10")).compareTo(new BigDecimal("10")));
     }
 
+    @Test
+    @DisplayName("联副产品按完工比例入库，成本按比例分摊，主产品吸收剩余")
+    void shouldAllocateCoproductCost() {
+        ProductionOrder order = issuedOrder();
+        order.setCoproducts(List.of(coproduct("ERP-003", "BYPRODUCT", "4", "0.2")));
+
+        ProductionOrder.CompletionAllocation first =
+                order.completeWithCoproducts(new BigDecimal("5"), LocalDate.of(2026, 11, 4));
+
+        assertEquals(0, first.getMainAmount().compareTo(new BigDecimal("40.00")));
+        assertEquals(0, first.getCoproductCost().compareTo(new BigDecimal("10.00")));
+        assertEquals(0, first.getCoproducts().get(0).getQuantity().compareTo(new BigDecimal("2.0000")));
+        assertEquals(0, order.getCoproducts().get(0).getReceivedCost().compareTo(new BigDecimal("10.00")));
+
+        ProductionOrder.CompletionAllocation last =
+                order.completeWithCoproducts(new BigDecimal("5"), LocalDate.of(2026, 11, 5));
+
+        assertEquals(MfgStatus.COMPLETED, order.getStatus());
+        assertEquals(0, last.getMainAmount().compareTo(new BigDecimal("40.00")));
+        assertEquals(0, last.getCoproducts().get(0).getQuantity().compareTo(new BigDecimal("2.0000")));
+        assertEquals(0, order.getCompletedCost().compareTo(new BigDecimal("80.00")));
+        assertEquals(0, order.getCoproducts().get(0).getReceivedCost().compareTo(new BigDecimal("20.00")));
+    }
+
+    @Test
+    @DisplayName("联副产品成本分摊比例合计超过 1 拒绝建单")
+    void shouldRejectCoproductShareExceeded() {
+        ProductionOrder order = newOrder();
+        order.setCoproducts(List.of(
+                coproduct("ERP-003", ProductionCoproduct.COPRODUCT, "4", "0.7"),
+                coproduct("ERP-004", ProductionCoproduct.BYPRODUCT, "2", "0.4")));
+
+        BizException exception = assertThrows(BizException.class, order::validateForCreate);
+
+        assertEquals(ErpErrorCode.MFG_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("联副产品不能与主产出物料相同")
+    void shouldRejectCoproductSameAsMainItem() {
+        ProductionOrder order = newOrder();
+        order.setCoproducts(List.of(coproduct("ERP-001", ProductionCoproduct.COPRODUCT, "4", "0.1")));
+
+        BizException exception = assertThrows(BizException.class, order::validateForCreate);
+
+        assertEquals(ErpErrorCode.MFG_INVALID, exception.getCode());
+    }
+
+    /**
+     * 构造联副产品。
+     *
+     * @param itemCode 物料编码
+     * @param outputType 产出类型
+     * @param quantity 计划数量
+     * @param share 成本分摊比例
+     * @return 联副产品
+     */
+    private ProductionCoproduct coproduct(String itemCode, String outputType, String quantity, String share) {
+        ProductionCoproduct coproduct = new ProductionCoproduct();
+        coproduct.setLineNo(1);
+        coproduct.setItemId(5L);
+        coproduct.setItemCode(itemCode);
+        coproduct.setItemName("联副产品");
+        coproduct.setOutputType(outputType);
+        coproduct.setPlannedQuantity(new BigDecimal(quantity));
+        coproduct.setCostShare(new BigDecimal(share));
+        coproduct.setReceivedQuantity(BigDecimal.ZERO);
+        coproduct.setReceivedCost(BigDecimal.ZERO);
+        return coproduct;
+    }
+
     /**
      * 构造含两道工序的已领料订单。
      *

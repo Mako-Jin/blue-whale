@@ -16,6 +16,7 @@ import com.bluewhale.erp.mfg.application.event.ProductionOrderReleasedEvent;
 import com.bluewhale.erp.mfg.application.view.ProductionOrderView;
 import com.bluewhale.erp.mfg.domain.model.MfgQuery;
 import com.bluewhale.erp.mfg.domain.model.MfgStatus;
+import com.bluewhale.erp.mfg.domain.model.ProductionCoproduct;
 import com.bluewhale.erp.mfg.domain.model.ProductionMaterial;
 import com.bluewhale.erp.mfg.domain.model.ProductionOperation;
 import com.bluewhale.erp.mfg.domain.model.ProductionOrder;
@@ -378,6 +379,36 @@ class ProductionOrderAppServiceImplTest {
         verify(productionOrderRepository).insertAdjustment(any());
     }
 
+    @Test
+    @DisplayName("新增生产订单：快照联副产品")
+    void shouldCreateOrderWithCoproduct() {
+        stubCreateDependencies();
+        when(itemCatalog.findByCode("ERP-003")).thenReturn(Optional.of(item(5L, "ERP-003", "副产C")));
+
+        ProductionOrderView view = service.create(commandWithCoproduct());
+
+        assertEquals(1, view.getCoproducts().size());
+        assertEquals("ERP-003", view.getCoproducts().get(0).getItemCode());
+        assertEquals(ProductionCoproduct.BYPRODUCT, view.getCoproducts().get(0).getOutputType());
+        assertEquals(0, view.getCoproducts().get(0).getReceivedQuantity().signum());
+    }
+
+    @Test
+    @DisplayName("完工：联副产品同批入库并单独生成入库凭证")
+    void shouldReceiveCoproductOnComplete() {
+        ProductionOrder order = issuedOrderWithCoproduct();
+        when(productionOrderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(stockRepository.findBalance(3L, 7302L)).thenReturn(Optional.empty());
+        when(stockRepository.findBalance(5L, 7302L)).thenReturn(Optional.empty());
+
+        ProductionOrderView view = service.complete(1L, completeCommand("5"), 99L);
+
+        assertEquals(0, view.getCoproducts().get(0).getReceivedQuantity().compareTo(new BigDecimal("1.0000")));
+        assertEquals(0, view.getCoproducts().get(0).getReceivedCost().compareTo(new BigDecimal("10.00")));
+        verify(stockRepository, times(2)).insertMovement(any(StockMovement.class));
+        verify(autoVoucherAppService, times(2)).postProductionReceipt(any(AutoVoucherCommand.class));
+    }
+
     /**
      * 构造用料调整命令。
      *
@@ -457,6 +488,22 @@ class ProductionOrderAppServiceImplTest {
     }
 
     /**
+     * 构造含联副产品的创建命令。
+     *
+     * @return 命令
+     */
+    private ProductionOrderCreateCommand commandWithCoproduct() {
+        ProductionOrderCreateCommand command = command();
+        ProductionOrderCreateCommand.Coproduct coproduct = new ProductionOrderCreateCommand.Coproduct();
+        coproduct.setItemCode("ERP-003");
+        coproduct.setOutputType(ProductionCoproduct.BYPRODUCT);
+        coproduct.setPlannedQuantity(new BigDecimal("2"));
+        coproduct.setCostShare(new BigDecimal("0.2"));
+        command.setCoProducts(List.of(coproduct));
+        return command;
+    }
+
+    /**
      * 构造领料命令。
      *
      * @return 命令
@@ -527,6 +574,27 @@ class ProductionOrderAppServiceImplTest {
         order.issue(order.getMaterials().get(0), new BigDecimal("10"));
         order.getMaterials().get(0).accumulateIssuedCost(new BigDecimal("100"));
         order.accumulateMaterialCost(new BigDecimal("100"));
+        return order;
+    }
+
+    /**
+     * 构造含联副产品、已领料生产中订单。
+     *
+     * @return 生产订单
+     */
+    private ProductionOrder issuedOrderWithCoproduct() {
+        ProductionOrder order = issuedOrder();
+        ProductionCoproduct coproduct = new ProductionCoproduct();
+        coproduct.setLineNo(1);
+        coproduct.setItemId(5L);
+        coproduct.setItemCode("ERP-003");
+        coproduct.setItemName("副产C");
+        coproduct.setOutputType(ProductionCoproduct.BYPRODUCT);
+        coproduct.setPlannedQuantity(new BigDecimal("2"));
+        coproduct.setCostShare(new BigDecimal("0.2"));
+        coproduct.setReceivedQuantity(BigDecimal.ZERO);
+        coproduct.setReceivedCost(BigDecimal.ZERO);
+        order.setCoproducts(List.of(coproduct));
         return order;
     }
 

@@ -20,6 +20,7 @@ import com.bluewhale.erp.mfg.application.view.ProductionOrderView;
 import com.bluewhale.erp.mfg.domain.model.MaterialAdjustment;
 import com.bluewhale.erp.mfg.domain.model.MfgQuery;
 import com.bluewhale.erp.mfg.domain.model.MfgStatus;
+import com.bluewhale.erp.mfg.domain.model.ProductionCoproduct;
 import com.bluewhale.erp.mfg.domain.model.ProductionMaterial;
 import com.bluewhale.erp.mfg.domain.model.ProductionOperation;
 import com.bluewhale.erp.mfg.domain.model.ProductionOrder;
@@ -99,7 +100,7 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
         return doCreate(command.getItemCode(), command.getPlannedQuantity(),
                 command.getIssueWarehouseId(), command.getTargetWarehouseId(),
                 command.getPlanStartDate(), command.getPlanEndDate(), command.getRemark(),
-                command.getMaterials(), null, null, null, null);
+                command.getMaterials(), command.getCoProducts(), null, null, null, null);
     }
 
     @Override
@@ -122,7 +123,7 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
         return doCreate(line.getItemCode(), line.getQuantity(),
                 command.getIssueWarehouseId(), command.getTargetWarehouseId(),
                 command.getPlanStartDate(), command.getPlanEndDate(), command.getRemark(),
-                command.getMaterials(), ProductionOrder.SOURCE_SALES_ORDER,
+                command.getMaterials(), null, ProductionOrder.SOURCE_SALES_ORDER,
                 salesOrder.getId(), salesOrder.getDocNo(), lineNo);
     }
 
@@ -137,6 +138,7 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
      * @param planEndDate       计划完工日期
      * @param remark            备注
      * @param materialSources   用料入参
+     * @param coproductSources  联副产品入参，可空
      * @param sourceType        来源单据类型，人工建单为空
      * @param sourceOrderId     来源单据主键，人工建单为空
      * @param sourceOrderNo     来源单号，人工建单为空
@@ -147,6 +149,7 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
                                          Long issueWarehouseId, Long targetWarehouseId,
                                          LocalDate planStartDate, LocalDate planEndDate, String remark,
                                          List<ProductionOrderCreateCommand.Material> materialSources,
+                                         List<ProductionOrderCreateCommand.Coproduct> coproductSources,
                                          String sourceType, Long sourceOrderId,
                                          String sourceOrderNo, Integer sourceLineNo) {
         ItemSnapshot product = requireItem(itemCode);
@@ -190,6 +193,7 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
         order.setSourceOrderNo(sourceOrderNo);
         order.setSourceLineNo(sourceLineNo);
         order.setMaterials(materials);
+        order.setCoproducts(buildCoproducts(coproductSources));
         applyRouting(order);
         order.validateForCreate();
         productionOrderRepository.insert(order);
@@ -258,8 +262,10 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
         ProductionOrder order = requireOrder(id);
         BigDecimal quantity = command.getQuantity();
         autoIssueBackflush(order, quantity);
-        BigDecimal amount = order.complete(quantity, command.getCompleteDate());
+        ProductionOrder.CompletionAllocation allocation =
+                order.completeWithCoproducts(quantity, command.getCompleteDate());
         String orderNo = order.getOrderNo();
+        BigDecimal amount = allocation.getMainAmount();
         BigDecimal unitCost = amount.divide(quantity, COST_SCALE, RoundingMode.HALF_UP);
         StockBalance balance = stockRepository.findBalance(order.getItemId(), order.getTargetWarehouseId())
                 .orElseGet(() -> newBalance(order));
@@ -268,9 +274,38 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
         stockRepository.insertMovement(movement(orderNo, order, order.getTargetWarehouseId(), ScmStatus.IN,
                 quantity, unitCost, amount, LocalDateTime.now(), MfgStatus.SOURCE_PRODUCTION_RECEIPT,
                 "生产完工入库：" + orderNo));
+        BigDecimal coproductCost = receiveCoproducts(order, allocation);
         productionOrderRepository.update(order);
-        postVouchers(order, amount, operatorId);
+        postVouchers(order, amount, coproductCost, operatorId);
         return ProductionOrderView.of(order);
+    }
+
+    /**
+     * 联副产品完工入库：按分配结果入产出仓并写库存流水。
+     *
+     * @param order      生产订单
+     * @param allocation 完工分配结果
+     * @return 本次联副产品入库成本合计
+     */
+    private BigDecimal receiveCoproducts(ProductionOrder order,
+                                         ProductionOrder.CompletionAllocation allocation) {
+        BigDecimal total = BigDecimal.ZERO;
+        LocalDateTime occurredAt = LocalDateTime.now();
+        for (ProductionOrder.CoproductAllocation line : allocation.getCoproducts()) {
+            if (line.getQuantity() == null || line.getQuantity().signum() <= 0) {
+                continue;
+            }
+            BigDecimal unitCost = line.getAmount().divide(line.getQuantity(), COST_SCALE, RoundingMode.HALF_UP);
+            ProductionCoproduct coproduct = line.getLine();
+            StockBalance balance = stockRepository.findBalance(coproduct.getItemId(), order.getTargetWarehouseId())
+                    .orElseGet(() -> newCoproductBalance(order, coproduct));
+            balance.inbound(line.getQuantity(), unitCost);
+            stockRepository.saveBalance(balance);
+            stockRepository.insertMovement(coproductMovement(order, coproduct, line.getQuantity(), unitCost,
+                    line.getAmount(), occurredAt));
+            total = total.add(line.getAmount());
+        }
+        return total;
     }
 
     @Override
@@ -500,13 +535,15 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
     }
 
     /**
-     * 生成领料与完工凭证。
+     * 生成领料与完工凭证（主产品 + 联副产品分别入账）。
      *
      * @param order 生产订单
-     * @param receiptAmount 本次完工入库金额
+     * @param receiptAmount 本次主产品完工入库金额
+     * @param coproductAmount 本次联副产品入库金额
      * @param operatorId 操作人 ID
      */
-    private void postVouchers(ProductionOrder order, BigDecimal receiptAmount, Long operatorId) {
+    private void postVouchers(ProductionOrder order, BigDecimal receiptAmount, BigDecimal coproductAmount,
+                              Long operatorId) {
         if (order.getTotalMaterialCost().signum() > 0) {
             autoVoucherAppService.postProductionIssue(voucher(MfgStatus.SOURCE_PRODUCTION_ISSUE,
                     order.getOrderNo(), order.getCompleteDate(), order.getTotalMaterialCost(), operatorId,
@@ -516,6 +553,11 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
         autoVoucherAppService.postProductionReceipt(voucher(MfgStatus.SOURCE_PRODUCTION_RECEIPT,
                 order.getOrderNo() + "-C" + suffix, order.getCompleteDate(), receiptAmount, operatorId,
                 "生产完工入库：" + order.getOrderNo()));
+        if (coproductAmount != null && coproductAmount.signum() > 0) {
+            autoVoucherAppService.postProductionReceipt(voucher(MfgStatus.SOURCE_PRODUCTION_RECEIPT,
+                    order.getOrderNo() + "-P" + suffix, order.getCompleteDate(), coproductAmount, operatorId,
+                    "联副产品入库：" + order.getOrderNo()));
+        }
     }
 
     /**
@@ -539,6 +581,86 @@ public class ProductionOrderAppServiceImpl implements ProductionOrderAppService 
         command.setOperatorId(operatorId);
         command.setRemark(remark);
         return command;
+    }
+
+    /**
+     * 构造联副产品列表。
+     *
+     * @param sources 联副产品入参
+     * @return 联副产品列表；无入参返回空列表
+     */
+    private List<ProductionCoproduct> buildCoproducts(List<ProductionOrderCreateCommand.Coproduct> sources) {
+        List<ProductionCoproduct> coproducts = new ArrayList<>();
+        if (sources == null || sources.isEmpty()) {
+            return coproducts;
+        }
+        int lineNo = 1;
+        for (ProductionOrderCreateCommand.Coproduct source : sources) {
+            ItemSnapshot item = requireItem(source.getItemCode());
+            ProductionCoproduct coproduct = new ProductionCoproduct();
+            coproduct.setLineNo(lineNo++);
+            coproduct.setItemId(item.getId());
+            coproduct.setItemCode(item.getCode());
+            coproduct.setItemName(item.getName());
+            coproduct.setUom(source.getUom());
+            coproduct.setOutputType(source.getOutputType());
+            coproduct.setPlannedQuantity(source.getPlannedQuantity());
+            coproduct.setCostShare(source.getCostShare());
+            coproduct.setReceivedQuantity(BigDecimal.ZERO);
+            coproduct.setReceivedCost(BigDecimal.ZERO);
+            coproducts.add(coproduct);
+        }
+        return coproducts;
+    }
+
+    /**
+     * 构造联副产品入库新余额。
+     *
+     * @param order 生产订单
+     * @param coproduct 联副产品
+     * @return 余额
+     */
+    private StockBalance newCoproductBalance(ProductionOrder order, ProductionCoproduct coproduct) {
+        StockBalance balance = new StockBalance();
+        balance.setItemId(coproduct.getItemId());
+        balance.setItemCode(coproduct.getItemCode());
+        balance.setItemName(coproduct.getItemName());
+        balance.setWarehouseId(order.getTargetWarehouseId());
+        balance.setQuantity(BigDecimal.ZERO);
+        balance.setAmount(BigDecimal.ZERO);
+        return balance;
+    }
+
+    /**
+     * 构造联副产品入库库存流水。
+     *
+     * @param order 生产订单
+     * @param coproduct 联副产品
+     * @param quantity 入库数量
+     * @param unitCost 单位成本
+     * @param amount 入库金额
+     * @param occurredAt 发生时间
+     * @return 库存流水
+     */
+    private StockMovement coproductMovement(ProductionOrder order, ProductionCoproduct coproduct,
+                                            BigDecimal quantity, BigDecimal unitCost, BigDecimal amount,
+                                            LocalDateTime occurredAt) {
+        String suffix = order.getCompletedQuantity().stripTrailingZeros().toPlainString();
+        StockMovement movement = new StockMovement();
+        movement.setDocNo(order.getOrderNo());
+        movement.setSourceType(MfgStatus.SOURCE_PRODUCTION_RECEIPT);
+        movement.setSourceId(order.getOrderNo() + "-CP" + coproduct.getLineNo() + "-" + suffix);
+        movement.setItemId(coproduct.getItemId());
+        movement.setItemCode(coproduct.getItemCode());
+        movement.setItemName(coproduct.getItemName());
+        movement.setWarehouseId(order.getTargetWarehouseId());
+        movement.setDirection(ScmStatus.IN);
+        movement.setQuantity(quantity);
+        movement.setUnitCost(unitCost);
+        movement.setAmount(amount);
+        movement.setOccurredAt(occurredAt);
+        movement.setRemark("联副产品入库：" + order.getOrderNo());
+        return movement;
     }
 
     /**

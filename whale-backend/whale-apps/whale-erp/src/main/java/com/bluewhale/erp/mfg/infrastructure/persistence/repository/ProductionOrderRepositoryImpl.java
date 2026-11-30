@@ -6,16 +6,19 @@ import com.bluewhale.erp.mfg.domain.model.MaterialAdjustment;
 import com.bluewhale.erp.mfg.domain.model.MesReconcileQuery;
 import com.bluewhale.erp.mfg.domain.model.MfgQuery;
 import com.bluewhale.erp.mfg.domain.model.MfgStatus;
+import com.bluewhale.erp.mfg.domain.model.ProductionCoproduct;
 import com.bluewhale.erp.mfg.domain.model.ProductionMaterial;
 import com.bluewhale.erp.mfg.domain.model.ProductionOperation;
 import com.bluewhale.erp.mfg.domain.model.ProductionOrder;
 import com.bluewhale.erp.mfg.domain.repository.ProductionOrderRepository;
 import com.bluewhale.erp.mfg.infrastructure.persistence.entity.MesProgressEntity;
+import com.bluewhale.erp.mfg.infrastructure.persistence.entity.ProductionCoproductEntity;
 import com.bluewhale.erp.mfg.infrastructure.persistence.entity.ProductionMaterialAdjustmentEntity;
 import com.bluewhale.erp.mfg.infrastructure.persistence.entity.ProductionMaterialEntity;
 import com.bluewhale.erp.mfg.infrastructure.persistence.entity.ProductionOperationEntity;
 import com.bluewhale.erp.mfg.infrastructure.persistence.entity.ProductionOrderEntity;
 import com.bluewhale.erp.mfg.infrastructure.persistence.mapper.MesProgressMapper;
+import com.bluewhale.erp.mfg.infrastructure.persistence.mapper.ProductionCoproductMapper;
 import com.bluewhale.erp.mfg.infrastructure.persistence.mapper.ProductionMaterialAdjustmentMapper;
 import com.bluewhale.erp.mfg.infrastructure.persistence.mapper.ProductionMaterialMapper;
 import com.bluewhale.erp.mfg.infrastructure.persistence.mapper.ProductionOperationMapper;
@@ -54,6 +57,8 @@ public class ProductionOrderRepositoryImpl implements ProductionOrderRepository 
 
     private final ProductionOperationMapper productionOperationMapper;
 
+    private final ProductionCoproductMapper productionCoproductMapper;
+
     private final ProductionMaterialAdjustmentMapper productionMaterialAdjustmentMapper;
 
     private final MesProgressMapper mesProgressMapper;
@@ -82,6 +87,7 @@ public class ProductionOrderRepositoryImpl implements ProductionOrderRepository 
                         .orderByAsc(ProductionMaterialEntity::getLineNo))
                 .stream().map(this::toDomain).toList());
         order.setOperations(operationsOf(id));
+        order.setCoproducts(coproductsOf(id));
         return Optional.of(order);
     }
 
@@ -99,6 +105,7 @@ public class ProductionOrderRepositoryImpl implements ProductionOrderRepository 
                         .orderByAsc(ProductionMaterialEntity::getLineNo))
                 .stream().map(this::toDomain).toList());
         order.setOperations(operationsOf(entity.getId()));
+        order.setCoproducts(coproductsOf(entity.getId()));
         return Optional.of(order);
     }
 
@@ -198,6 +205,7 @@ public class ProductionOrderRepositoryImpl implements ProductionOrderRepository 
             productionMaterialMapper.insert(materialEntity);
         }
         insertOperations(order);
+        insertCoproducts(order);
     }
 
     @Override
@@ -237,6 +245,7 @@ public class ProductionOrderRepositoryImpl implements ProductionOrderRepository 
             }
         }
         updateOperations(order);
+        updateCoproducts(order);
     }
 
     @Override
@@ -291,6 +300,102 @@ public class ProductionOrderRepositoryImpl implements ProductionOrderRepository 
             entity.setLastReportAt(operation.getLastReportAt());
             productionOperationMapper.updateById(entity);
         }
+    }
+
+    /**
+     * 更新订单联副产品累计入库数量与成本。
+     *
+     * @param order 生产订单
+     */
+    private void updateCoproducts(ProductionOrder order) {
+        if (order.getCoproducts() == null) {
+            return;
+        }
+        for (ProductionCoproduct coproduct : order.getCoproducts()) {
+            ProductionCoproductEntity entity = productionCoproductMapper.selectOne(
+                    new LambdaQueryWrapper<ProductionCoproductEntity>()
+                            .eq(ProductionCoproductEntity::getOrderId, order.getId())
+                            .eq(ProductionCoproductEntity::getLineNo, coproduct.getLineNo())
+                            .last("limit 1"));
+            if (entity == null) {
+                continue;
+            }
+            entity.setReceivedQuantity(coproduct.getReceivedQuantity());
+            entity.setReceivedCost(coproduct.getReceivedCost());
+            productionCoproductMapper.updateById(entity);
+        }
+    }
+
+    /**
+     * 写入订单联副产品。
+     *
+     * @param order 订单
+     */
+    private void insertCoproducts(ProductionOrder order) {
+        if (order.getCoproducts() == null) {
+            return;
+        }
+        order.getCoproducts().forEach(coproduct -> {
+            ProductionCoproductEntity entity = new ProductionCoproductEntity();
+            entity.setOrderId(order.getId());
+            fillCoproduct(entity, coproduct);
+            productionCoproductMapper.insert(entity);
+        });
+    }
+
+    /**
+     * 读取订单联副产品。
+     *
+     * @param orderId 订单 ID
+     * @return 联副产品列表
+     */
+    private List<ProductionCoproduct> coproductsOf(Long orderId) {
+        return productionCoproductMapper.selectList(new LambdaQueryWrapper<ProductionCoproductEntity>()
+                        .eq(ProductionCoproductEntity::getOrderId, orderId)
+                        .orderByAsc(ProductionCoproductEntity::getLineNo))
+                .stream().map(this::toDomainCoproduct).toList();
+    }
+
+    /**
+     * 联副产品实体转领域模型。
+     *
+     * @param entity 实体
+     * @return 领域模型
+     */
+    private ProductionCoproduct toDomainCoproduct(ProductionCoproductEntity entity) {
+        ProductionCoproduct coproduct = new ProductionCoproduct();
+        coproduct.setLineNo(entity.getLineNo());
+        coproduct.setItemId(entity.getItemId());
+        coproduct.setItemCode(entity.getItemCode());
+        coproduct.setItemName(entity.getItemName());
+        coproduct.setUom(entity.getUom());
+        coproduct.setOutputType(entity.getOutputType());
+        coproduct.setPlannedQuantity(entity.getPlannedQuantity());
+        coproduct.setCostShare(entity.getCostShare());
+        coproduct.setReceivedQuantity(entity.getReceivedQuantity());
+        coproduct.setReceivedCost(entity.getReceivedCost());
+        return coproduct;
+    }
+
+    /**
+     * 领域模型写入联副产品实体。
+     *
+     * @param entity 实体
+     * @param coproduct 领域模型
+     */
+    private void fillCoproduct(ProductionCoproductEntity entity, ProductionCoproduct coproduct) {
+        entity.setLineNo(coproduct.getLineNo());
+        entity.setItemId(coproduct.getItemId());
+        entity.setItemCode(coproduct.getItemCode());
+        entity.setItemName(coproduct.getItemName());
+        entity.setUom(coproduct.getUom());
+        entity.setOutputType(coproduct.getOutputType());
+        entity.setPlannedQuantity(coproduct.getPlannedQuantity());
+        entity.setCostShare(coproduct.getCostShare() == null ? BigDecimal.ZERO : coproduct.getCostShare());
+        entity.setReceivedQuantity(coproduct.getReceivedQuantity() == null
+                ? BigDecimal.ZERO : coproduct.getReceivedQuantity());
+        entity.setReceivedCost(coproduct.getReceivedCost() == null
+                ? BigDecimal.ZERO : coproduct.getReceivedCost());
     }
 
     /**

@@ -31,6 +31,7 @@ import {
   returnProductionMaterial,
   scrapProductionMaterial,
   syncProductionRouting,
+  type ProductionCoproductView,
   type ProductionMaterialView,
   type ProductionOperationView,
   type ProductionOrderView,
@@ -49,6 +50,15 @@ interface MaterialFormValues {
   backflush?: boolean;
 }
 
+/** 联副产品表单值 */
+interface CoproductFormValues {
+  itemCode: string;
+  outputType?: string;
+  plannedQuantity?: number;
+  costShare?: number;
+  uom?: string;
+}
+
 /** 生产订单表单值 */
 interface ProductionFormValues {
   itemCode: string;
@@ -59,6 +69,7 @@ interface ProductionFormValues {
   planEndDate?: Dayjs;
   remark?: string;
   materials: MaterialFormValues[];
+  coProducts?: CoproductFormValues[];
 }
 
 /** 领料行编辑状态 */
@@ -148,6 +159,7 @@ export default function ProductionPage() {
     form.setFieldsValue({
       planStartDate: dayjs(),
       materials: [{ itemCode: '', requiredQuantity: 1 }],
+      coProducts: [],
     });
     setCreateOpen(true);
   };
@@ -169,6 +181,15 @@ export default function ProductionPage() {
         uom: material.uom,
         backflush: Boolean(material.backflush),
       })),
+      coProducts: (values.coProducts ?? [])
+        .filter((coproduct) => coproduct.itemCode)
+        .map((coproduct) => ({
+          itemCode: coproduct.itemCode,
+          outputType: coproduct.outputType ?? 'COPRODUCT',
+          plannedQuantity: Number(coproduct.plannedQuantity ?? 0),
+          costShare: Number(coproduct.costShare ?? 0),
+          uom: coproduct.uom,
+        })),
     });
     message.success(t('mfg.prod.created'));
     setCreateOpen(false);
@@ -428,6 +449,48 @@ export default function ProductionPage() {
           ) : null}
         </Space>
       ),
+    },
+  ];
+
+  const coproductColumns: TableProps<ProductionCoproductView>['columns'] = [
+    { title: t('mfg.common.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
+    { title: t('mfg.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('mfg.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    {
+      title: t('mfg.prod.coproductTypeColumn'),
+      dataIndex: 'outputType',
+      key: 'outputType',
+      width: 100,
+      render: (value) =>
+        value === 'BYPRODUCT' ? t('mfg.prod.byproductType') : t('mfg.prod.coproductType'),
+    },
+    {
+      title: t('mfg.prod.coproductPlanned'),
+      dataIndex: 'plannedQuantity',
+      key: 'plannedQuantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('mfg.prod.coproductShareColumn'),
+      dataIndex: 'costShare',
+      key: 'costShare',
+      width: 100,
+      render: (value) => `${(Number(value ?? 0) * 100).toFixed(2)}%`,
+    },
+    {
+      title: t('mfg.prod.coproductReceived'),
+      dataIndex: 'receivedQuantity',
+      key: 'receivedQuantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('mfg.prod.coproductReceivedCost'),
+      dataIndex: 'receivedCost',
+      key: 'receivedCost',
+      width: 120,
+      render: money,
     },
   ];
 
@@ -794,6 +857,70 @@ export default function ProductionPage() {
               </Space>
             )}
           </Form.List>
+          <Form.List name="coProducts">
+            {(fields, { add, remove }) => (
+              <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                {fields.map((field) => (
+                  <Space key={field.key} align="baseline" wrap>
+                    <Form.Item
+                      name={[field.name, 'itemCode']}
+                      rules={[{ required: true, message: t('mfg.prod.coproductRequired') }]}
+                    >
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder={t('mfg.prod.coproductPlaceholder')}
+                        style={{ width: 260 }}
+                        options={items.map((item) => ({
+                          value: item.code,
+                          label: `${item.code} ${item.name}`,
+                        }))}
+                      />
+                    </Form.Item>
+                    <Form.Item name={[field.name, 'outputType']} initialValue="COPRODUCT">
+                      <Select
+                        style={{ width: 120 }}
+                        options={[
+                          { value: 'COPRODUCT', label: t('mfg.prod.coproductType') },
+                          { value: 'BYPRODUCT', label: t('mfg.prod.byproductType') },
+                        ]}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name={[field.name, 'plannedQuantity']}
+                      rules={[{ required: true, message: t('mfg.prod.coproductQuantity') }]}
+                    >
+                      <InputNumber
+                        placeholder={t('mfg.prod.coproductQuantity')}
+                        min={0.0001}
+                        precision={4}
+                        style={{ width: 130 }}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name={[field.name, 'costShare']}
+                      rules={[{ required: true, message: t('mfg.prod.coproductShare') }]}
+                    >
+                      <InputNumber
+                        placeholder={t('mfg.prod.coproductShare')}
+                        min={0}
+                        max={1}
+                        step={0.01}
+                        precision={4}
+                        style={{ width: 130 }}
+                      />
+                    </Form.Item>
+                    <Button type="link" danger onClick={() => remove(field.name)}>
+                      {t('mfg.common.delete')}
+                    </Button>
+                  </Space>
+                ))}
+                <Button type="dashed" onClick={() => add({ outputType: 'COPRODUCT' })} block>
+                  {t('mfg.prod.addCoproduct')}
+                </Button>
+              </Space>
+            )}
+          </Form.List>
           <Form.Item name="remark" label={t('mfg.common.remark')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
@@ -886,6 +1013,19 @@ export default function ProductionPage() {
                       size="small"
                       columns={operationColumns}
                       dataSource={detail.operations ?? []}
+                      pagination={false}
+                    />
+                  ),
+                },
+                {
+                  key: 'coproducts',
+                  label: t('mfg.prod.coproductsTab', { n: detail.coproducts?.length ?? 0 }),
+                  children: (
+                    <Table<ProductionCoproductView>
+                      rowKey="lineNo"
+                      size="small"
+                      columns={coproductColumns}
+                      dataSource={detail.coproducts ?? []}
                       pagination={false}
                     />
                   ),

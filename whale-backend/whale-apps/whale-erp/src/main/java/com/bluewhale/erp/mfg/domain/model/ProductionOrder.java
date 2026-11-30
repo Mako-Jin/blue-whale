@@ -9,8 +9,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 生产订单聚合。
@@ -123,6 +126,9 @@ public class ProductionOrder {
     /** 工序（PDM 路线快照） */
     private List<ProductionOperation> operations;
 
+    /** 联产品 / 副产品 */
+    private List<ProductionCoproduct> coproducts;
+
     /**
      * 校验建单数据。
      */
@@ -142,6 +148,32 @@ public class ProductionOrder {
         }
         if (planEndDate != null && planEndDate.isBefore(planStartDate)) {
             throw ErpErrorCode.exception(ErpErrorCode.DOC_DATE_INVALID, "计划完工日期不能早于计划开工日期");
+        }
+        validateCoproducts();
+    }
+
+    /**
+     * 校验联副产品：类型、数量、成本分摊比例合计、与主产品及彼此的物料唯一性。
+     */
+    private void validateCoproducts() {
+        if (coproducts == null || coproducts.isEmpty()) {
+            return;
+        }
+        BigDecimal shareTotal = BigDecimal.ZERO;
+        Set<String> itemCodes = new HashSet<>();
+        for (ProductionCoproduct coproduct : coproducts) {
+            coproduct.validate();
+            if (coproduct.getItemCode().equals(itemCode)) {
+                throw ErpErrorCode.exception(ErpErrorCode.MFG_INVALID, "联副产品不能与主产出物料相同");
+            }
+            if (!itemCodes.add(coproduct.getItemCode())) {
+                throw ErpErrorCode.exception(ErpErrorCode.MFG_INVALID, "联副产品物料不能重复");
+            }
+            shareTotal = shareTotal.add(coproduct.getCostShare() == null
+                    ? BigDecimal.ZERO : coproduct.getCostShare());
+        }
+        if (shareTotal.compareTo(BigDecimal.ONE) > 0) {
+            throw ErpErrorCode.exception(ErpErrorCode.MFG_INVALID, "联副产品成本分摊比例合计不能超过 1");
         }
     }
 
@@ -262,13 +294,27 @@ public class ProductionOrder {
     }
 
     /**
-     * 完工入库：返回本次入库金额，最后一批结转剩余材料成本。
+     * 完工入库：返回本次主产品入库金额，最后一批结转剩余材料成本。
      *
      * @param quantity 本次完工数量
      * @param completeDate 实际完工日期
-     * @return 本次入库金额
+     * @return 本次主产品入库金额
      */
     public BigDecimal complete(BigDecimal quantity, LocalDate completeDate) {
+        return completeWithCoproducts(quantity, completeDate).getMainAmount();
+    }
+
+    /**
+     * 完工入库并按比例分配联产品 / 副产品。
+     *
+     * <p>本次可用材料成本先按整单口径算出，再按各联副产品 {@code costShare} 分摊，
+     * 主产品吸收剩余；联副产品入库数量按整单计划数量与本次完工比例计算，最后一批取剩余量。</p>
+     *
+     * @param quantity 本次完工数量
+     * @param completeDate 实际完工日期
+     * @return 本次主产品金额与联副产品入库明细
+     */
+    public CompletionAllocation completeWithCoproducts(BigDecimal quantity, LocalDate completeDate) {
         if (!MfgStatus.IN_PROGRESS.equals(status)) {
             throw ErpErrorCode.exception(ErpErrorCode.MFG_STATE_CONFLICT, "只有生产中的订单可以完工入库");
         }
@@ -280,21 +326,104 @@ public class ProductionOrder {
         if (target.compareTo(plannedQuantity) > 0) {
             throw ErpErrorCode.exception(ErpErrorCode.PRODUCTION_COMPLETE_EXCEEDED);
         }
+        boolean lastBatch = target.compareTo(plannedQuantity) == 0;
         BigDecimal materialCost = totalMaterialCost == null ? BigDecimal.ZERO : totalMaterialCost;
         BigDecimal unitCost = materialCost.divide(plannedQuantity, COST_SCALE, RoundingMode.HALF_UP);
         BigDecimal amount = unitCost.multiply(quantity).setScale(Amounts.SCALE, RoundingMode.HALF_UP);
-        if (target.compareTo(plannedQuantity) == 0) {
+        if (lastBatch) {
             BigDecimal capitalized = completedCost == null ? BigDecimal.ZERO : completedCost;
-            BigDecimal remainder = materialCost.subtract(capitalized);
+            BigDecimal allocatedToCoproducts = coproductReceivedCost();
+            BigDecimal remainder = materialCost.subtract(capitalized).subtract(allocatedToCoproducts);
             amount = remainder.signum() < 0 ? BigDecimal.ZERO : remainder;
         }
+        CompletionAllocation allocation = allocateCoproducts(amount, quantity, lastBatch);
+        BigDecimal mainAmount = amount.subtract(allocation.getCoproductCost());
+        if (mainAmount.signum() < 0) {
+            mainAmount = BigDecimal.ZERO;
+        }
+        allocation.setMainAmount(mainAmount);
         completedQuantity = target;
-        completedCost = (completedCost == null ? BigDecimal.ZERO : completedCost).add(amount);
+        completedCost = (completedCost == null ? BigDecimal.ZERO : completedCost).add(mainAmount);
         this.completeDate = completeDate;
-        if (target.compareTo(plannedQuantity) == 0) {
+        if (lastBatch) {
             status = MfgStatus.COMPLETED;
         }
-        return amount;
+        return allocation;
+    }
+
+    /**
+     * 按成本分摊比例分配联副产品，并累计其入库数量与成本。
+     *
+     * @param batchAmount 本批可分配材料成本
+     * @param batchQuantity 本批完工数量
+     * @param lastBatch 是否最后一批
+     * @return 分配结果
+     */
+    private CompletionAllocation allocateCoproducts(BigDecimal batchAmount, BigDecimal batchQuantity,
+                                                    boolean lastBatch) {
+        CompletionAllocation allocation = new CompletionAllocation();
+        allocation.setCoproducts(new ArrayList<>());
+        if (coproducts == null || coproducts.isEmpty()) {
+            allocation.setCoproductCost(BigDecimal.ZERO);
+            return allocation;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (ProductionCoproduct coproduct : coproducts) {
+            BigDecimal share = coproduct.getCostShare() == null ? BigDecimal.ZERO : coproduct.getCostShare();
+            BigDecimal cost = batchAmount.multiply(share).setScale(Amounts.SCALE, RoundingMode.HALF_UP);
+            BigDecimal quantity = nextCoproductQuantity(coproduct, batchQuantity, lastBatch);
+            coproduct.receive(quantity, cost);
+            total = total.add(cost);
+            CoproductAllocation line = new CoproductAllocation();
+            line.setLine(coproduct);
+            line.setQuantity(quantity);
+            line.setAmount(cost);
+            allocation.getCoproducts().add(line);
+        }
+        allocation.setCoproductCost(total);
+        return allocation;
+    }
+
+    /**
+     * 计算本批联副产品入库数量：按完工比例，最后一批取剩余计划量。
+     *
+     * @param coproduct 联副产品
+     * @param batchQuantity 本批完工数量
+     * @param lastBatch 是否最后一批
+     * @return 本批入库数量
+     */
+    private BigDecimal nextCoproductQuantity(ProductionCoproduct coproduct, BigDecimal batchQuantity,
+                                             boolean lastBatch) {
+        BigDecimal received = coproduct.getReceivedQuantity() == null
+                ? BigDecimal.ZERO : coproduct.getReceivedQuantity();
+        BigDecimal planned = coproduct.getPlannedQuantity() == null
+                ? BigDecimal.ZERO : coproduct.getPlannedQuantity();
+        BigDecimal remaining = planned.subtract(received);
+        if (remaining.signum() <= 0) {
+            return BigDecimal.ZERO;
+        }
+        if (lastBatch) {
+            return remaining;
+        }
+        BigDecimal proportional = planned.multiply(batchQuantity)
+                .divide(plannedQuantity, Quantities.SCALE, RoundingMode.HALF_UP);
+        return proportional.compareTo(remaining) > 0 ? remaining : proportional;
+    }
+
+    /**
+     * 统计联副产品累计已分配成本。
+     *
+     * @return 联副产品累计入库成本
+     */
+    private BigDecimal coproductReceivedCost() {
+        if (coproducts == null) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (ProductionCoproduct coproduct : coproducts) {
+            total = total.add(coproduct.getReceivedCost() == null ? BigDecimal.ZERO : coproduct.getReceivedCost());
+        }
+        return total;
     }
 
     /**
@@ -391,5 +520,37 @@ public class ProductionOrder {
         BigDecimal remaining = cost.subtract(amount);
         totalMaterialCost = remaining.signum() < 0 ? BigDecimal.ZERO : remaining;
         return amount;
+    }
+
+    /**
+     * 完工分配结果：主产品金额与联副产品入库明细。
+     */
+    @Data
+    public static class CompletionAllocation {
+
+        /** 本次主产品入库金额 */
+        private BigDecimal mainAmount;
+
+        /** 本次联副产品入库成本合计 */
+        private BigDecimal coproductCost;
+
+        /** 联副产品入库明细 */
+        private List<CoproductAllocation> coproducts;
+    }
+
+    /**
+     * 单个联副产品入库明细。
+     */
+    @Data
+    public static class CoproductAllocation {
+
+        /** 联副产品 */
+        private ProductionCoproduct line;
+
+        /** 本次入库数量 */
+        private BigDecimal quantity;
+
+        /** 本次入库成本 */
+        private BigDecimal amount;
     }
 }

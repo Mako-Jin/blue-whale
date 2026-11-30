@@ -49,6 +49,10 @@ public class ProductionOrderCreateCommand {
     @NotEmpty
     private List<Material> materials;
 
+    /** 联产品 / 副产品（可空） */
+    @Valid
+    private List<Coproduct> coProducts;
+
     /**
      * 用料入参。
      */
@@ -68,5 +72,31 @@ public class ProductionOrderCreateCommand {
 
         /** 是否倒冲领料 */
         private Boolean backflush;
+    }
+
+    /**
+     * 联产品 / 副产品入参。
+     */
+    @Data
+    public static class Coproduct {
+
+        /** 物料编码 */
+        @NotBlank
+        private String itemCode;
+
+        /** 产出类型：COPRODUCT / BYPRODUCT */
+        @NotBlank
+        private String outputType;
+
+        /** 整单计划产出数量 */
+        @NotNull
+        private BigDecimal plannedQuantity;
+
+        /** 材料成本分摊比例（0–1） */
+        @NotNull
+        private BigDecimal costShare;
+
+        /** 计量单位 */
+        private String uom;
     }
 }
