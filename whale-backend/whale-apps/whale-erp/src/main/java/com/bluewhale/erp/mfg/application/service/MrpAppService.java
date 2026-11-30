@@ -1,6 +1,8 @@
 package com.bluewhale.erp.mfg.application.service;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.erp.mfg.application.command.MrpConvertProductionCommand;
+import com.bluewhale.erp.mfg.application.command.MrpConvertPurchaseCommand;
 import com.bluewhale.erp.mfg.application.command.MrpRunCommand;
 import com.bluewhale.erp.mfg.application.view.MrpPlannedOrderView;
 import com.bluewhale.erp.mfg.application.view.MrpRunView;
@@ -60,4 +62,26 @@ public interface MrpAppService {
      * @return 计划订单详情
      */
     MrpPlannedOrderView detailOrder(Long id);
+
+    /**
+     * 采购建议转采购申请。
+     *
+     * <p>同一计划订单只能转一次；目标单与状态回写在同一事务内完成。</p>
+     *
+     * @param id      计划订单主键
+     * @param command 转单命令
+     * @return 转单后的计划订单
+     */
+    MrpPlannedOrderView convertToPurchaseRequisition(Long id, MrpConvertPurchaseCommand command);
+
+    /**
+     * 生产建议转生产订单。
+     *
+     * <p>同一计划订单只能转一次；目标单与状态回写在同一事务内完成。</p>
+     *
+     * @param id      计划订单主键
+     * @param command 转单命令
+     * @return 转单后的计划订单
+     */
+    MrpPlannedOrderView convertToProductionOrder(Long id, MrpConvertProductionCommand command);
 }

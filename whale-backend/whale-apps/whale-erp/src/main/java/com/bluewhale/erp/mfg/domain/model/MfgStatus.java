@@ -43,6 +43,15 @@ public final class MfgStatus {
     /** 计划订单建议类型：生产 */
     public static final String ORDER_PRODUCTION = "PRODUCTION";
 
+    /** 已转单（MRP 计划订单） */
+    public static final String CONVERTED = "CONVERTED";
+
+    /** 转单目标：采购申请 */
+    public static final String CONVERT_PURCHASE_REQUISITION = "PURCHASE_REQUISITION";
+
+    /** 转单目标：生产订单 */
+    public static final String CONVERT_PRODUCTION_ORDER = "PRODUCTION_ORDER";
+
     /** 来源：生产领料 */
     public static final String SOURCE_PRODUCTION_ISSUE = "PRODUCTION_ISSUE";
 

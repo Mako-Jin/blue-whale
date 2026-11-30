@@ -1,7 +1,9 @@
 package com.bluewhale.erp.mfg.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.erp.mfg.domain.model.MfgStatus;
 import com.bluewhale.erp.mfg.domain.model.MrpPlannedOrder;
 import com.bluewhale.erp.mfg.domain.model.MrpQuery;
 import com.bluewhale.erp.mfg.domain.model.MrpRun;
@@ -149,6 +151,19 @@ public class MrpRepositoryImpl implements MrpRepository {
     }
 
     @Override
+    public boolean updateOrder(MrpPlannedOrder order) {
+        MrpPlannedOrderEntity entity = new MrpPlannedOrderEntity();
+        entity.setStatus(order.getStatus());
+        entity.setConvertedType(order.getConvertedType());
+        entity.setConvertedOrderId(order.getConvertedOrderId());
+        entity.setConvertedOrderNo(order.getConvertedOrderNo());
+        entity.setConvertedAt(order.getConvertedAt());
+        return mrpPlannedOrderMapper.update(entity, new LambdaUpdateWrapper<MrpPlannedOrderEntity>()
+                .eq(MrpPlannedOrderEntity::getId, order.getId())
+                .eq(MrpPlannedOrderEntity::getStatus, MfgStatus.PLANNED)) > 0;
+    }
+
+    @Override
     public List<MrpTrace> listTracesByOrderId(Long plannedOrderId) {
         return mrpTraceMapper.selectList(new LambdaQueryWrapper<MrpTraceEntity>()
                         .eq(MrpTraceEntity::getPlannedOrderId, plannedOrderId)
@@ -261,6 +276,10 @@ public class MrpRepositoryImpl implements MrpRepository {
         order.setBomVersion(entity.getBomVersion());
         order.setNeedDate(entity.getNeedDate());
         order.setStatus(entity.getStatus());
+        order.setConvertedType(entity.getConvertedType());
+        order.setConvertedOrderId(entity.getConvertedOrderId());
+        order.setConvertedOrderNo(entity.getConvertedOrderNo());
+        order.setConvertedAt(entity.getConvertedAt());
         return order;
     }
 
@@ -343,6 +362,10 @@ public class MrpRepositoryImpl implements MrpRepository {
         entity.setBomVersion(order.getBomVersion());
         entity.setNeedDate(order.getNeedDate());
         entity.setStatus(order.getStatus());
+        entity.setConvertedType(order.getConvertedType());
+        entity.setConvertedOrderId(order.getConvertedOrderId());
+        entity.setConvertedOrderNo(order.getConvertedOrderNo());
+        entity.setConvertedAt(order.getConvertedAt());
     }
 
     /**

@@ -108,6 +108,16 @@ public interface MrpRepository {
     Optional<MrpPlannedOrder> findOrderById(Long id);
 
     /**
+     * 回写计划订单（仅当库中状态仍为 PLANNED 时生效）。
+     *
+     * <p>条件更新用于防止并发重复转单：影响行数为 0 表示已被其他请求转单。</p>
+     *
+     * @param order 计划订单（状态、转单目标与转单时间）
+     * @return 是否更新成功
+     */
+    boolean updateOrder(MrpPlannedOrder order);
+
+    /**
      * 查询计划订单的需求追溯行。
      *
      * @param plannedOrderId 计划订单 ID

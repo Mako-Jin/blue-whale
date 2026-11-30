@@ -196,7 +196,36 @@ export interface MrpPlannedOrderView {
   bomVersion?: string;
   needDate: string;
   status: string;
+  /** 转单目标类型：PURCHASE_REQUISITION / PRODUCTION_ORDER */
+  convertedType?: string;
+  /** 转单目标单据主键 */
+  convertedOrderId?: number;
+  /** 转单目标单号 */
+  convertedOrderNo?: string;
+  /** 转单时间 */
+  convertedAt?: string;
   traces?: MrpTraceView[];
+}
+
+/** MRP 计划订单转采购申请入参（物料与数量取自计划订单） */
+export interface MrpConvertPurchaseInput {
+  supplierId: number;
+  warehouseId: number;
+  unitPrice: number;
+  docDate?: string;
+  requiredDate?: string;
+  currency?: string;
+  remark?: string;
+}
+
+/** MRP 计划订单转生产订单入参（产出物料与数量取自计划订单） */
+export interface MrpConvertProductionInput {
+  issueWarehouseId: number;
+  targetWarehouseId: number;
+  planStartDate: string;
+  planEndDate?: string;
+  remark?: string;
+  materials: { itemCode: string; requiredQuantity: number; uom?: string; backflush?: boolean }[];
 }
 
 /** MRP 运行记录 */
@@ -402,6 +431,28 @@ export function pageMrpPlannedOrders(
 /** MRP 计划订单详情（含需求追溯） */
 export function getMrpPlannedOrder(id: number): Promise<MrpPlannedOrderView> {
   return http.get<MrpPlannedOrderView>(`/erp/v1/mfg/mrp/orders/${id}`);
+}
+
+/** 计划订单转采购申请 */
+export function convertMrpOrderToPurchase(
+  id: number,
+  input: MrpConvertPurchaseInput,
+): Promise<MrpPlannedOrderView> {
+  return http.post<MrpPlannedOrderView>(
+    `/erp/v1/mfg/mrp/orders/${id}/convert/purchase`,
+    input,
+  );
+}
+
+/** 计划订单转生产订单 */
+export function convertMrpOrderToProduction(
+  id: number,
+  input: MrpConvertProductionInput,
+): Promise<MrpPlannedOrderView> {
+  return http.post<MrpPlannedOrderView>(
+    `/erp/v1/mfg/mrp/orders/${id}/convert/production`,
+    input,
+  );
 }
 
 /** 工作中心 */

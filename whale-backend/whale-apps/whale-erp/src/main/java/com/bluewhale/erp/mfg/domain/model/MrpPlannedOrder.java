@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * MRP 计划订单（按物料聚合的采购/生产建议）。
@@ -60,6 +61,18 @@ public class MrpPlannedOrder {
     /** 需求日期（来源行最早日期） */
     private LocalDate needDate;
 
-    /** 状态：PLANNED */
+    /** 状态：PLANNED（待转单）/ CONVERTED（已转单） */
     private String status;
+
+    /** 转单目标类型：PURCHASE_REQUISITION / PRODUCTION_ORDER */
+    private String convertedType;
+
+    /** 转单目标单据主键 */
+    private Long convertedOrderId;
+
+    /** 转单目标单号 */
+    private String convertedOrderNo;
+
+    /** 转单时间 */
+    private LocalDateTime convertedAt;
 }

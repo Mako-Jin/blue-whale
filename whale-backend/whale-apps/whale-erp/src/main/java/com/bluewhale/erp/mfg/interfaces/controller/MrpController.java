@@ -6,6 +6,8 @@ import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.interfaces.support.PageParams;
+import com.bluewhale.erp.mfg.application.command.MrpConvertProductionCommand;
+import com.bluewhale.erp.mfg.application.command.MrpConvertPurchaseCommand;
 import com.bluewhale.erp.mfg.application.command.MrpRunCommand;
 import com.bluewhale.erp.mfg.application.service.MrpAppService;
 import com.bluewhale.erp.mfg.application.view.MrpPlannedOrderView;
@@ -128,5 +130,39 @@ public class MrpController {
     @RequirePermission("sys:erp:mrp:order:list")
     public Result<MrpPlannedOrderView> detailOrder(@PathVariable Long id) {
         return Result.ok(mrpAppService.detailOrder(id));
+    }
+
+    /**
+     * 采购建议转采购申请。
+     *
+     * @param id      计划订单 ID
+     * @param command 转单命令
+     * @return 转单后的计划订单
+     */
+    @PostMapping("/orders/{id}/convert/purchase")
+    @RequirePermission("sys:erp:mrp:order:convert")
+    @AuditLog(operation = "MRP计划订单转采购申请", targetType = "erp_mfg_mrp_planned_order",
+            type = OperateType.UPDATE)
+    public Result<MrpPlannedOrderView> convertToPurchase(
+            @PathVariable Long id,
+            @Valid @RequestBody MrpConvertPurchaseCommand command) {
+        return Result.ok(mrpAppService.convertToPurchaseRequisition(id, command));
+    }
+
+    /**
+     * 生产建议转生产订单。
+     *
+     * @param id      计划订单 ID
+     * @param command 转单命令
+     * @return 转单后的计划订单
+     */
+    @PostMapping("/orders/{id}/convert/production")
+    @RequirePermission("sys:erp:mrp:order:convert")
+    @AuditLog(operation = "MRP计划订单转生产订单", targetType = "erp_mfg_mrp_planned_order",
+            type = OperateType.UPDATE)
+    public Result<MrpPlannedOrderView> convertToProduction(
+            @PathVariable Long id,
+            @Valid @RequestBody MrpConvertProductionCommand command) {
+        return Result.ok(mrpAppService.convertToProductionOrder(id, command));
     }
 }

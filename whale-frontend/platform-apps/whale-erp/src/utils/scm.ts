@@ -20,6 +20,7 @@ export const SCM_STATUS_LABEL: Record<string, MessageKey> = {
   RUNNING: 'dict.status.RUNNING',
   FAILED: 'dict.status.FAILED',
   PLANNED: 'dict.status.PLANNED',
+  CONVERTED: 'dict.status.CONVERTED',
 };
 
 /** 状态取文案：未登记的枚举原样返回，便于新状态灰显而不是报错 */
@@ -35,7 +36,8 @@ export function scmStatusColor(status: string): string {
     status === 'SHIPPED' ||
     status === 'POSTED' ||
     status === 'PUBLISHED' ||
-    status === 'COMPLETED'
+    status === 'COMPLETED' ||
+    status === 'CONVERTED'
   )
     return 'green';
   if (

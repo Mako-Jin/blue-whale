@@ -7,6 +7,7 @@ import lombok.EqualsAndHashCode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * MRP 计划订单实体，对应表 {@code erp_mfg_mrp_planned_order}。
@@ -62,6 +63,18 @@ public class MrpPlannedOrderEntity extends BaseEntity {
     /** 需求日期 */
     private LocalDate needDate;
 
-    /** 状态 */
+    /** 状态：PLANNED / CONVERTED */
     private String status;
+
+    /** 转单目标类型：PURCHASE_REQUISITION / PRODUCTION_ORDER */
+    private String convertedType;
+
+    /** 转单目标单据主键 */
+    private Long convertedOrderId;
+
+    /** 转单目标单号 */
+    private String convertedOrderNo;
+
+    /** 转单时间 */
+    private LocalDateTime convertedAt;
 }

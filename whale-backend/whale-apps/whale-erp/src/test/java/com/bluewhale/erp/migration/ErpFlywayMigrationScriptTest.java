@@ -349,6 +349,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V20 MRP 计划订单转单字段校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V20 计划订单转单字段齐全且无物理外键")
+    void mrpConversionMigrationShouldAlterExpectedColumns() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V20__mfg_mrp_conversion.sql"),
+                StandardCharsets.UTF_8);
+        assertTrue(content.contains("ALTER TABLE erp_mfg_mrp_planned_order"),
+                "V20 应变更 MRP 计划订单表");
+        assertTrue(content.contains("converted_type"), "V20 应补转单目标类型列");
+        assertTrue(content.contains("converted_order_id"), "V20 应补转单目标主键列");
+        assertTrue(content.contains("converted_order_no"), "V20 应补转单目标单号列");
+        assertTrue(content.contains("converted_at"), "V20 应补转单时间列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "转单字段不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

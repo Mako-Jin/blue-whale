@@ -4,12 +4,17 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.masterdata.domain.model.MasterDataStatus;
+import com.bluewhale.erp.mfg.application.command.MrpConvertProductionCommand;
+import com.bluewhale.erp.mfg.application.command.MrpConvertPurchaseCommand;
 import com.bluewhale.erp.mfg.application.command.MrpRunCommand;
+import com.bluewhale.erp.mfg.application.command.ProductionOrderCreateCommand;
 import com.bluewhale.erp.mfg.application.service.MrpAppService;
+import com.bluewhale.erp.mfg.application.service.ProductionOrderAppService;
 import com.bluewhale.erp.mfg.application.view.MrpPlannedOrderView;
 import com.bluewhale.erp.mfg.application.view.MrpRunLineView;
 import com.bluewhale.erp.mfg.application.view.MrpRunView;
 import com.bluewhale.erp.mfg.application.view.MrpTraceView;
+import com.bluewhale.erp.mfg.application.view.ProductionOrderView;
 import com.bluewhale.erp.mfg.domain.model.MfgStatus;
 import com.bluewhale.erp.mfg.domain.model.MrpPlannedOrder;
 import com.bluewhale.erp.mfg.domain.model.MrpQuery;
@@ -17,11 +22,15 @@ import com.bluewhale.erp.mfg.domain.model.MrpRun;
 import com.bluewhale.erp.mfg.domain.model.MrpRunLine;
 import com.bluewhale.erp.mfg.domain.model.MrpTrace;
 import com.bluewhale.erp.mfg.domain.repository.MrpRepository;
+import com.bluewhale.erp.scm.application.command.PurchaseRequisitionCreateCommand;
+import com.bluewhale.erp.scm.application.service.PurchaseRequisitionAppService;
+import com.bluewhale.erp.scm.application.view.PurchaseRequisitionView;
 import com.bluewhale.erp.scm.domain.port.ItemCatalog;
 import com.bluewhale.erp.scm.domain.port.ItemSnapshot;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -51,6 +60,10 @@ public class MrpAppServiceImpl implements MrpAppService {
     private final MrpRunExecutor mrpRunExecutor;
 
     private final ItemCatalog itemCatalog;
+
+    private final PurchaseRequisitionAppService purchaseRequisitionAppService;
+
+    private final ProductionOrderAppService productionOrderAppService;
 
     @Override
     public MrpRunView run(MrpRunCommand command) {
@@ -121,6 +134,87 @@ public class MrpAppServiceImpl implements MrpAppService {
         MrpPlannedOrderView view = toOrderView(order);
         view.setTraces(mrpRepository.listTracesByOrderId(id).stream().map(this::toTraceView).toList());
         return view;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MrpPlannedOrderView convertToPurchaseRequisition(Long id, MrpConvertPurchaseCommand command) {
+        MrpPlannedOrder order = requireConvertible(id, MfgStatus.ORDER_PURCHASE);
+        PurchaseRequisitionCreateCommand createCommand = new PurchaseRequisitionCreateCommand();
+        createCommand.setSupplierId(command.getSupplierId());
+        createCommand.setDocDate(command.getDocDate() != null ? command.getDocDate() : LocalDate.now());
+        createCommand.setRequiredDate(command.getRequiredDate() != null
+                ? command.getRequiredDate() : order.getNeedDate());
+        createCommand.setWarehouseId(command.getWarehouseId());
+        createCommand.setCurrency(command.getCurrency());
+        createCommand.setRemark(command.getRemark());
+        PurchaseRequisitionCreateCommand.Line line = new PurchaseRequisitionCreateCommand.Line();
+        line.setItemCode(order.getItemCode());
+        line.setQuantity(order.getNetQuantity());
+        line.setUnitPrice(command.getUnitPrice());
+        line.setUom(order.getUom());
+        createCommand.setLines(List.of(line));
+        PurchaseRequisitionView created = purchaseRequisitionAppService.create(createCommand);
+        markConverted(order, MfgStatus.CONVERT_PURCHASE_REQUISITION, created.getId(), created.getDocNo());
+        return toOrderView(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MrpPlannedOrderView convertToProductionOrder(Long id, MrpConvertProductionCommand command) {
+        MrpPlannedOrder order = requireConvertible(id, MfgStatus.ORDER_PRODUCTION);
+        ProductionOrderCreateCommand createCommand = new ProductionOrderCreateCommand();
+        createCommand.setItemCode(order.getItemCode());
+        createCommand.setPlannedQuantity(order.getNetQuantity());
+        createCommand.setIssueWarehouseId(command.getIssueWarehouseId());
+        createCommand.setTargetWarehouseId(command.getTargetWarehouseId());
+        createCommand.setPlanStartDate(command.getPlanStartDate());
+        createCommand.setPlanEndDate(command.getPlanEndDate());
+        createCommand.setRemark(command.getRemark());
+        createCommand.setMaterials(command.getMaterials());
+        ProductionOrderView created = productionOrderAppService.create(createCommand);
+        markConverted(order, MfgStatus.CONVERT_PRODUCTION_ORDER, created.getId(), created.getOrderNo());
+        return toOrderView(order);
+    }
+
+    /**
+     * 校验计划订单可转单：存在、待转单且建议类型匹配。
+     *
+     * @param id        计划订单主键
+     * @param orderType 期望的建议类型
+     * @return 计划订单
+     */
+    private MrpPlannedOrder requireConvertible(Long id, String orderType) {
+        MrpPlannedOrder order = mrpRepository.findOrderById(id)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.MRP_PLANNED_ORDER_NOT_FOUND));
+        if (!MfgStatus.PLANNED.equals(order.getStatus())) {
+            throw ErpErrorCode.exception(ErpErrorCode.MFG_STATE_CONFLICT,
+                    "计划订单已转单，不允许重复转单：" + order.getOrderNo());
+        }
+        if (!orderType.equals(order.getOrderType())) {
+            throw ErpErrorCode.exception(ErpErrorCode.MRP_INVALID, "计划订单建议类型不匹配：" + order.getOrderType());
+        }
+        return order;
+    }
+
+    /**
+     * 回写转单结果；条件更新失败说明已被并发转单，抛状态冲突并回滚目标单据。
+     *
+     * @param order       计划订单
+     * @param convertedType 目标类型
+     * @param orderId     目标单据主键
+     * @param orderNo     目标单号
+     */
+    private void markConverted(MrpPlannedOrder order, String convertedType, Long orderId, String orderNo) {
+        order.setStatus(MfgStatus.CONVERTED);
+        order.setConvertedType(convertedType);
+        order.setConvertedOrderId(orderId);
+        order.setConvertedOrderNo(orderNo);
+        order.setConvertedAt(LocalDateTime.now());
+        if (!mrpRepository.updateOrder(order)) {
+            throw ErpErrorCode.exception(ErpErrorCode.MFG_STATE_CONFLICT,
+                    "计划订单已被转单，请刷新后重试：" + order.getOrderNo());
+        }
     }
 
     /**
@@ -269,6 +363,10 @@ public class MrpAppServiceImpl implements MrpAppService {
         view.setBomVersion(order.getBomVersion());
         view.setNeedDate(order.getNeedDate());
         view.setStatus(order.getStatus());
+        view.setConvertedType(order.getConvertedType());
+        view.setConvertedOrderId(order.getConvertedOrderId());
+        view.setConvertedOrderNo(order.getConvertedOrderNo());
+        view.setConvertedAt(order.getConvertedAt());
         return view;
     }
 
