@@ -580,3 +580,127 @@ export function listBudgetExecution(periodCode: string): Promise<BudgetExecution
   );
 }
 
+/** 银行账户 */
+export interface BankAccount {
+  id: number;
+  accountNo: string;
+  accountName: string;
+  bankName: string;
+  accountNumber: string;
+  currency: string;
+  status: string;
+  remark?: string;
+}
+
+/** 银行账户新增入参 */
+export interface BankAccountInput {
+  accountNo: string;
+  accountName: string;
+  bankName: string;
+  accountNumber: string;
+  currency?: string;
+  remark?: string;
+}
+
+/** 银行账户查询入参 */
+export interface BankAccountQueryParams {
+  keyword?: string;
+  status?: string;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+/** 资金计划 */
+export interface FundPlan {
+  id: number;
+  periodCode: string;
+  accountId: number;
+  accountNo: string;
+  accountName: string;
+  direction: string;
+  category: string;
+  planAmount: number;
+  remark?: string;
+}
+
+/** 资金计划入参 */
+export interface FundPlanInput {
+  periodCode: string;
+  accountId: number;
+  direction: string;
+  category: string;
+  planAmount: number;
+  remark?: string;
+}
+
+/** 资金计划查询入参 */
+export interface FundPlanQueryParams {
+  periodCode?: string;
+  accountId?: number;
+  direction?: string;
+  category?: string;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+/** 现金流到期明细 */
+export interface CashFlowItem {
+  docNo: string;
+  partyName?: string;
+  dueDate?: string;
+  amount: number;
+}
+
+/** 现金流预测 */
+export interface CashFlowSummary {
+  periodCode: string;
+  planInflow: number;
+  planOutflow: number;
+  planNet: number;
+  receivableDue: number;
+  payableDue: number;
+  totalInflow: number;
+  totalOutflow: number;
+  netCashFlow: number;
+  plans: FundPlan[];
+  receivables: CashFlowItem[];
+  payables: CashFlowItem[];
+}
+
+/** 银行账户分页 */
+export function pageBankAccounts(params: BankAccountQueryParams = {}): Promise<PageResult<BankAccount>> {
+  return http.get<PageResult<BankAccount>>(
+    `/erp/v1/finance/treasury/bank-account/page?${buildQuery(params)}`,
+  );
+}
+
+/** 新增银行账户 */
+export function createBankAccount(input: BankAccountInput): Promise<BankAccount> {
+  return http.post<BankAccount>('/erp/v1/finance/treasury/bank-account', input);
+}
+
+/** 变更银行账户状态 */
+export function changeBankAccountStatus(id: number, status: string): Promise<BankAccount> {
+  return http.post<BankAccount>(`/erp/v1/finance/treasury/bank-account/${id}/status`, { status });
+}
+
+/** 资金计划分页 */
+export function pageFundPlans(params: FundPlanQueryParams = {}): Promise<PageResult<FundPlan>> {
+  return http.get<PageResult<FundPlan>>(
+    `/erp/v1/finance/treasury/fund-plan/page?${buildQuery(params)}`,
+  );
+}
+
+/** 保存资金计划（同期间+账户+方向+类别覆盖金额） */
+export function saveFundPlan(input: FundPlanInput): Promise<FundPlan> {
+  return http.post<FundPlan>('/erp/v1/finance/treasury/fund-plan', input);
+}
+
+/** 查询期间现金流预测 */
+export function getCashFlow(periodCode: string): Promise<CashFlowSummary> {
+  return http.get<CashFlowSummary>(
+    `/erp/v1/finance/treasury/cash-flow?${buildQuery({ periodCode })}`,
+  );
+}
+
+

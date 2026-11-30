@@ -444,6 +444,26 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V26 资金管理表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V26 银行账户与资金计划表齐全且唯一键正确")
+    void treasuryMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V26__fin_treasury.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V26__fin_treasury.sql"));
+        assertEquals(Set.of("erp_fin_bank_account", "erp_fin_fund_plan"), tables);
+        assertTrue(content.contains("uk_fin_bank_account"), "银行账户编码租户内唯一");
+        assertTrue(content.contains("uk_fin_fund_plan"), "资金计划按期间+账户+方向+类别唯一");
+        assertTrue(content.contains("account_number"), "应包含银行账号列");
+        assertTrue(content.contains("plan_amount"), "应包含计划金额列");
+        assertTrue(content.contains("category"), "应包含资金类别列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "资金表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

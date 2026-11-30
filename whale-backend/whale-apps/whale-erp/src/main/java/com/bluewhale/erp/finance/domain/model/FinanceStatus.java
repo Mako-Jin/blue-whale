@@ -61,6 +61,27 @@ public final class FinanceStatus {
     /** 成本类型：制造费用 */
     public static final String COST_OVERHEAD = "OVERHEAD";
 
+    /** 银行账户启用 */
+    public static final String BANK_ACCOUNT_ENABLED = "ENABLED";
+
+    /** 银行账户停用 */
+    public static final String BANK_ACCOUNT_DISABLED = "DISABLED";
+
+    /** 资金方向：流入 */
+    public static final String FUND_DIRECTION_IN = "IN";
+
+    /** 资金方向：流出 */
+    public static final String FUND_DIRECTION_OUT = "OUT";
+
+    /** 资金类别：经营活动 */
+    public static final String FUND_CATEGORY_OPERATING = "OPERATING";
+
+    /** 资金类别：投资活动 */
+    public static final String FUND_CATEGORY_INVESTING = "INVESTING";
+
+    /** 资金类别：筹资活动 */
+    public static final String FUND_CATEGORY_FINANCING = "FINANCING";
+
     /**
      * 私有构造器：常量类，禁止实例化。
      */

@@ -398,6 +398,15 @@ public final class ErpErrorCode {
     /** 预算参数非法（期间、科目编码或预算金额校验失败） */
     public static final int BUDGET_INVALID = 40035;
 
+    /** 资金参数非法（期间、账户、方向、类别或计划金额校验失败） */
+    public static final int FUND_INVALID = 40036;
+
+    /** 银行账户不存在 */
+    public static final int BANK_ACCOUNT_NOT_FOUND = 40449;
+
+    /** 银行账户编码已存在 */
+    public static final int BANK_ACCOUNT_CODE_CONFLICT = 40951;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -527,7 +536,10 @@ public final class ErpErrorCode {
             Map.entry(COST_INVALID, "成本核算参数非法：请检查期间、成本中心、成本类型与分摊数量"),
             Map.entry(COST_NOT_FOUND, "成本归集记录不存在，请先录入本期成本"),
             Map.entry(COST_PERIOD_ALREADY_ALLOCATED, "该期间已完成成本分摊，禁止重复运行"),
-            Map.entry(BUDGET_INVALID, "预算参数非法：请检查期间、科目编码与预算金额"));
+            Map.entry(BUDGET_INVALID, "预算参数非法：请检查期间、科目编码与预算金额"),
+            Map.entry(FUND_INVALID, "资金参数非法：请检查期间、银行账户、方向、类别与计划金额"),
+            Map.entry(BANK_ACCOUNT_NOT_FOUND, "银行账户不存在或无权访问"),
+            Map.entry(BANK_ACCOUNT_CODE_CONFLICT, "银行账户编码已存在"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。
