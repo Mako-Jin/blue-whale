@@ -581,9 +581,14 @@
       解析不到即 FAIL；**零对象守卫**：出站文件数为 0 → FAIL。
       实测 **77 个出站调用全部合规**；四个负向用例全部 rc=1（裸客户端+无令牌 / 命中两类；
       `resolveToken()` 误用；零对象；真源缺失）。CI 已挂上（`code-quality.yml` 现 **26 个作业**）。
-    - **已知未统一口径**（不阻塞、已登记）：`gateway/CircuitAlertNotifier`（`GatewayContract.Headers.INTERNAL_TOKEN`）、
-      `agent/PlatformToolClient`（`platform.internal-token`）各自持有令牌配置，能正确带令牌，
-      但是独立配置项而非统一入口 —— issuers 模式下同样不会升级为 `<服务ID>.<密钥>`，需后续统一。
+    - **令牌解析口径统一**（2026-11-30）：`agent/PlatformToolClient` 原来读自建配置
+      `whale.agent.platform.internal-token`，issuers（按服务签发）模式下不会升级为
+      `<服务ID>.<密钥>`，会静默退化成无令牌请求。已改为 `InternalTokenSupport.token()/headerName()`，
+      并删掉该配置项与 yml 行（agent 依赖 starter，自动配置已完成初始化）。
+      **仍保留独立配置**：`gateway/CircuitAlertNotifier`（`GatewayContract.Headers.INTERNAL_TOKEN`）——
+      网关是 WebFlux，**不能引 `whale-spring-boot-starter`**（会带进 `spring-boot-starter-web` 与
+      springdoc-mvc，与 WebFlux 冲突），因此它继续读 `whale.gateway.circuit-breaker.internal-token`；
+      共享令牌模式下行为一致，只有启用 issuers 时网关这条旁路仍用共享令牌。
     - **生产下发口径**：`deploy/backend/docker-compose.services.yml` 早已对全部 34 个服务透传
       `WHALE_INTERNAL_TOKEN`；`infrastructure/docker` 那套只编排中间件（mysql/redis/nacos/mq/监控），
       生产业务按 K8s 部署，**必须用同名环境变量/Secret 注入且全服务同值** —— 单点漏配的表现是

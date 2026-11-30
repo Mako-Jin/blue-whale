@@ -1,6 +1,7 @@
 package com.bluewhale.agent.support.platform;
 
 import com.bluewhale.agent.config.AgentProperties;
+import com.bluewhale.common.internaltoken.InternalTokenSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -143,9 +144,11 @@ public class PlatformToolClient {
                 .timeout(Duration.ofSeconds(Math.max(1, properties.getPlatform().getTimeoutSeconds())))
                 .header("Accept", "application/json")
                 .GET();
-        String token = properties.getPlatform().getInternalToken();
+        // 统一走平台内网令牌入口：issuers（按服务签发）模式下返回 <服务ID>.<密钥>，
+        // 自建配置项只认共享令牌，开启 issuers 后会静默变成无令牌请求。
+        String token = InternalTokenSupport.token();
         if (StringUtils.hasText(token)) {
-            builder.header("X-Internal-Token", token);
+            builder.header(InternalTokenSupport.headerName(), token);
         }
         try {
             HttpResponse<String> response = httpClient.send(builder.build(),

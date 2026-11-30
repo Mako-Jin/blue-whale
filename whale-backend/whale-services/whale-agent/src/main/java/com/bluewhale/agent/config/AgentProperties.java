@@ -466,9 +466,6 @@ public class AgentProperties {
         /** whale-twin 基地址（孪生场景概要内网读取） */
         private String twinBaseUrl = "http://127.0.0.1:8089";
 
-        /** 内网令牌（X-Internal-Token，与平台其余服务共享同一口令） */
-        private String internalToken = "";
-
         /** 调用超时（秒） */
         private int timeoutSeconds = 10;
     }

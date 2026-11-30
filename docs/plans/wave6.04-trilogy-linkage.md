@@ -29,7 +29,7 @@
 
 ## 三、Demo 验收路径（端到端）
 
-1. 环境：whale-iot/whale-twin/whale-agent/whale-ai/whale-assistant 全部就绪（`whale.agent.platform.internal-token` 与平台内网令牌一致）；
+1. 环境：whale-iot/whale-twin/whale-agent/whale-ai/whale-assistant 全部就绪（`WHALE_INTERNAL_TOKEN` 全服务同值；agent 统一经 `InternalTokenSupport` 取令牌）；
 2. IoT 侧设备上报温度（Wave 6.02 三元组 + EMQX）；
 3. admin「助手管理」给目标助手**授权工具**：勾选 `iot_device_state` / `iot_device_history` / `twin_scene_overview`（注册表校验 fail-closed，Wave 6.01 M2 机制）；
 4. 助手问答：「1号锅炉现在温度多少？」「厂区场景里有哪些设备、状态如何？」「看下锅炉最近 1 小时温度趋势」——AI 应分别调用三个工具并综合解读；
