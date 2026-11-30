@@ -14,11 +14,13 @@ import com.bluewhale.erp.hr.domain.model.HrPayrollRates;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.PayrollRun;
+import com.bluewhale.erp.hr.domain.model.PayrollItem;
 import com.bluewhale.erp.hr.domain.model.Payslip;
 import com.bluewhale.erp.hr.domain.model.SpecialDeduction;
 import com.bluewhale.erp.hr.domain.model.WithholdingContext;
 import com.bluewhale.erp.hr.domain.repository.AttendanceRepository;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
+import com.bluewhale.erp.hr.domain.repository.PayrollItemRepository;
 import com.bluewhale.erp.hr.domain.repository.PayrollRepository;
 import com.bluewhale.erp.hr.domain.repository.SpecialDeductionRepository;
 import lombok.RequiredArgsConstructor;
@@ -51,6 +53,8 @@ public class PayrollAppServiceImpl implements PayrollAppService {
     private final AttendanceRepository attendanceRepository;
 
     private final SpecialDeductionRepository specialDeductionRepository;
+
+    private final PayrollItemRepository payrollItemRepository;
 
     private final AutoVoucherAppService autoVoucherAppService;
 
@@ -107,11 +111,12 @@ public class PayrollAppServiceImpl implements PayrollAppService {
             specialMap.merge(deduction.getEmployeeNo(), zero(deduction.getMonthlyAmount()), BigDecimal::add);
         }
         int monthIndex = YearMonth.parse(run.getPeriod()).getMonthValue();
+        List<PayrollItem> payrollItems = payrollItemRepository.listEnabled();
         List<Payslip> payslips = new ArrayList<>();
         for (Employee employee : employees) {
             payslips.add(Payslip.build(employee, attendanceMap.get(employee.getEmployeeNo()), rates(),
                     withholding(priorMap.get(employee.getEmployeeNo()), monthIndex,
-                            specialMap.get(employee.getEmployeeNo()))));
+                            specialMap.get(employee.getEmployeeNo())), payrollItems));
         }
         run.calculate(payslips);
         payrollRepository.savePayslips(run);

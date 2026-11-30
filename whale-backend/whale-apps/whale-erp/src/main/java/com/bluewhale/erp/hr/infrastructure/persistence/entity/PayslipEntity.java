@@ -46,6 +46,12 @@ public class PayslipEntity extends BaseEntity {
     /** 缺勤扣款 */
     private BigDecimal absenceDeduction;
 
+    /** 其他收入（自定义收入项合计） */
+    private BigDecimal otherEarning;
+
+    /** 其他扣减（自定义扣减项合计） */
+    private BigDecimal otherDeduction;
+
     /** 应发工资 */
     private BigDecimal grossPay;
 

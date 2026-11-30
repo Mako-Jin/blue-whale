@@ -7,12 +7,16 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.hr.application.command.AnnualBonusCreateCommand;
 import com.bluewhale.erp.hr.application.command.PayrollCreateCommand;
+import com.bluewhale.erp.hr.application.command.PayrollItemCreateCommand;
+import com.bluewhale.erp.hr.application.command.PayrollItemStatusCommand;
 import com.bluewhale.erp.hr.application.command.SpecialDeductionCreateCommand;
 import com.bluewhale.erp.hr.application.command.SpecialDeductionStatusCommand;
 import com.bluewhale.erp.hr.application.service.AnnualBonusAppService;
 import com.bluewhale.erp.hr.application.service.PayrollAppService;
+import com.bluewhale.erp.hr.application.service.PayrollItemAppService;
 import com.bluewhale.erp.hr.application.service.SpecialDeductionAppService;
 import com.bluewhale.erp.hr.application.view.AnnualBonusView;
+import com.bluewhale.erp.hr.application.view.PayrollItemView;
 import com.bluewhale.erp.hr.application.view.PayrollRunView;
 import com.bluewhale.erp.hr.application.view.SpecialDeductionView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
@@ -45,6 +49,8 @@ public class HrPayrollController {
     private final SpecialDeductionAppService specialDeductionAppService;
 
     private final AnnualBonusAppService annualBonusAppService;
+
+    private final PayrollItemAppService payrollItemAppService;
 
     /**
      * 薪资批次分页。
@@ -275,6 +281,59 @@ public class HrPayrollController {
     @AuditLog(operation = "年终奖取消", targetType = "erp_hr_annual_bonus", type = OperateType.UPDATE)
     public Result<AnnualBonusView> cancelBonus(@PathVariable("id") Long id) {
         return Result.ok(annualBonusAppService.cancel(id));
+    }
+
+    /**
+     * 薪资项分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 薪资项分页
+     */
+    @GetMapping("/item/page")
+    @RequirePermission("sys:erp:hr:payroll:item:list")
+    public Result<PageResult<PayrollItemView>> pagePayrollItems(
+            @ModelAttribute HrQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(payrollItemAppService.page(query));
+    }
+
+    /**
+     * 薪资项建档。
+     *
+     * @param command 建档命令
+     * @return 薪资项
+     */
+    @PostMapping("/item")
+    @RequirePermission("sys:erp:hr:payroll:item:edit")
+    @AuditLog(operation = "薪资项建档", targetType = "erp_hr_payroll_item", type = OperateType.CREATE)
+    public Result<PayrollItemView> createPayrollItem(
+            @Valid @RequestBody PayrollItemCreateCommand command) {
+        return Result.ok(payrollItemAppService.create(command));
+    }
+
+    /**
+     * 薪资项启停。
+     *
+     * @param id      薪资项主键
+     * @param command 状态命令
+     * @return 薪资项
+     */
+    @PostMapping("/item/{id}/status")
+    @RequirePermission("sys:erp:hr:payroll:item:edit")
+    @AuditLog(operation = "薪资项启停", targetType = "erp_hr_payroll_item", type = OperateType.UPDATE)
+    public Result<PayrollItemView> changePayrollItemStatus(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody PayrollItemStatusCommand command) {
+        return Result.ok(payrollItemAppService.changeStatus(id, command));
     }
 
     /**

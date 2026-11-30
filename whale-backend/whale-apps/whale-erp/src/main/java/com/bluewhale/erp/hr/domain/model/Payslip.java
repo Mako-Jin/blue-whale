@@ -4,11 +4,13 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * 工资条。
  *
- * <p>计薪规则：应发 = 基本工资 + 津贴 + 加班费 − 请假扣款 − 缺勤扣款；
+ * <p>计薪规则：应发 = 基本工资 + 津贴 + 加班费 + 自定义收入项 − 请假扣款 − 缺勤扣款 − 自定义扣减项；
  * 社保/公积金按计薪基数比例扣减；个税按累计预扣法（累计应纳税所得额 × 年度预扣率 − 速算扣除数 − 累计已预扣税额，
  * 不低于 0）计算；实发 = 应发 − 社保 − 公积金 − 本月个税。</p>
  *
@@ -52,6 +54,15 @@ public class Payslip {
 
     /** 缺勤扣款 */
     private BigDecimal absenceDeduction;
+
+    /** 其他收入（自定义收入项合计） */
+    private BigDecimal otherEarning;
+
+    /** 其他扣减（自定义扣减项合计） */
+    private BigDecimal otherDeduction;
+
+    /** 薪资项明细 */
+    private List<PayslipItem> items;
 
     /** 应发工资 */
     private BigDecimal grossPay;
@@ -103,6 +114,21 @@ public class Payslip {
      */
     public static Payslip build(Employee employee, AttendanceSummary attendance, HrPayrollRates rates,
                                 WithholdingContext withholding) {
+        return build(employee, attendance, rates, withholding, List.of());
+    }
+
+    /**
+     * 按员工档案、考勤、参数、累计预扣上下文与启用薪资项计算工资条。
+     *
+     * @param employee 员工
+     * @param attendance 考勤（可为空，按无请假/加班/缺勤处理）
+     * @param rates 薪资参数
+     * @param withholding 累计预扣上下文（为空按首月处理）
+     * @param payrollItems 启用薪资项（可为空）
+     * @return 工资条
+     */
+    public static Payslip build(Employee employee, AttendanceSummary attendance, HrPayrollRates rates,
+                                WithholdingContext withholding, List<PayrollItem> payrollItems) {
         Payslip payslip = new Payslip();
         payslip.employeeNo = employee.getEmployeeNo();
         payslip.employeeName = employee.getName();
@@ -122,8 +148,30 @@ public class Payslip {
         payslip.leaveDeduction = money(hourlyRate.multiply(leaveHours));
         payslip.absenceDeduction = money(base.divide(monthlyDays, RATE_SCALE, RoundingMode.HALF_UP).multiply(absentDays));
 
-        BigDecimal gross = base.add(allowance).add(payslip.overtimePay)
-                .subtract(payslip.leaveDeduction).subtract(payslip.absenceDeduction);
+        List<PayslipItem> itemLines = new ArrayList<>();
+        BigDecimal otherEarning = BigDecimal.ZERO;
+        BigDecimal otherDeduction = BigDecimal.ZERO;
+        if (payrollItems != null) {
+            for (PayrollItem payrollItem : payrollItems) {
+                if (!payrollItem.enabled()) {
+                    continue;
+                }
+                PayslipItem line = PayslipItem.of(payrollItem);
+                itemLines.add(line);
+                if (line.earning()) {
+                    otherEarning = otherEarning.add(line.getAmount());
+                } else {
+                    otherDeduction = otherDeduction.add(line.getAmount());
+                }
+            }
+        }
+        payslip.items = itemLines;
+        payslip.otherEarning = money(otherEarning);
+        payslip.otherDeduction = money(otherDeduction);
+
+        BigDecimal gross = base.add(allowance).add(payslip.overtimePay).add(payslip.otherEarning)
+                .subtract(payslip.leaveDeduction).subtract(payslip.absenceDeduction)
+                .subtract(payslip.otherDeduction);
         if (gross.signum() < 0) {
             gross = BigDecimal.ZERO;
         }

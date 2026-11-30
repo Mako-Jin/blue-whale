@@ -147,6 +147,18 @@ public final class HrStatus {
     /** 年终奖已取消 */
     public static final String BONUS_CANCELLED = "CANCELLED";
 
+    /** 薪资项启用 */
+    public static final String PAYROLL_ITEM_ENABLED = "ENABLED";
+
+    /** 薪资项停用 */
+    public static final String PAYROLL_ITEM_DISABLED = "DISABLED";
+
+    /** 薪资项类型：收入项 */
+    public static final String ITEM_EARNING = "EARNING";
+
+    /** 薪资项类型：扣减项 */
+    public static final String ITEM_DEDUCTION = "DEDUCTION";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 

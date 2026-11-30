@@ -12,11 +12,13 @@ import com.bluewhale.erp.hr.domain.model.AttendanceSummary;
 import com.bluewhale.erp.hr.domain.model.Employee;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
+import com.bluewhale.erp.hr.domain.model.PayrollItem;
 import com.bluewhale.erp.hr.domain.model.PayrollRun;
 import com.bluewhale.erp.hr.domain.model.Payslip;
 import com.bluewhale.erp.hr.domain.model.SpecialDeduction;
 import com.bluewhale.erp.hr.domain.repository.AttendanceRepository;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
+import com.bluewhale.erp.hr.domain.repository.PayrollItemRepository;
 import com.bluewhale.erp.hr.domain.repository.PayrollRepository;
 import com.bluewhale.erp.hr.domain.repository.SpecialDeductionRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -51,10 +53,12 @@ class PayrollAppServiceImplTest {
 
     private final SpecialDeductionRepository specialDeductionRepository = mock(SpecialDeductionRepository.class);
 
+    private final PayrollItemRepository payrollItemRepository = mock(PayrollItemRepository.class);
+
     private final AutoVoucherAppService autoVoucherAppService = mock(AutoVoucherAppService.class);
 
     private final PayrollAppServiceImpl service = new PayrollAppServiceImpl(payrollRepository,
-            employeeRepository, attendanceRepository, specialDeductionRepository,
+            employeeRepository, attendanceRepository, specialDeductionRepository, payrollItemRepository,
             autoVoucherAppService, payrollProperties());
 
     @Test
@@ -135,6 +139,30 @@ class PayrollAppServiceImplTest {
         assertEquals(0, line.getCumulativeIncome().compareTo(new BigDecimal("22000.00")));
         assertEquals(0, line.getCumulativeTaxable().compareTo(new BigDecimal("7500.00")));
         assertEquals(0, line.getTax().compareTo(new BigDecimal("97.50")));
+    }
+
+    @Test
+    @DisplayName("计算薪资：启用自定义薪资项计入应发与扣减并生成明细")
+    void shouldCalculateWithPayrollItems() {
+        PayrollRun draft = run(HrStatus.PAYROLL_DRAFT);
+        draft.setPeriod("2026-01");
+        when(payrollRepository.findById(1L)).thenReturn(Optional.of(draft));
+        when(employeeRepository.listActive()).thenReturn(List.of(employee()));
+        when(attendanceRepository.listByPeriod("2026-01")).thenReturn(List.of());
+        when(payrollItemRepository.listEnabled()).thenReturn(List.of(
+                PayrollItem.create("MEAL_ALLOWANCE", "餐补", HrStatus.ITEM_EARNING,
+                        new BigDecimal("500"), null),
+                PayrollItem.create("UNION_FEE", "工会费", HrStatus.ITEM_DEDUCTION,
+                        new BigDecimal("200"), null)));
+
+        PayrollRunView view = service.calculate(1L);
+
+        PayslipView line = view.getPayslips().get(0);
+        assertEquals(0, line.getOtherEarning().compareTo(new BigDecimal("500.00")));
+        assertEquals(0, line.getOtherDeduction().compareTo(new BigDecimal("200.00")));
+        assertEquals(0, line.getGrossPay().compareTo(new BigDecimal("11300.00")));
+        assertEquals(2, line.getItems().size());
+        assertEquals(0, line.getTax().compareTo(new BigDecimal("136.50")));
     }
 
     @Test

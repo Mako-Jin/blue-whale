@@ -588,6 +588,27 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V33 自定义薪资项与工资条明细校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V33 自定义薪资项与工资条明细表字段齐全")
+    void payrollItemsMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V33__hr_payroll_items.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V33__hr_payroll_items.sql"));
+        assertEquals(Set.of("erp_hr_payroll_item", "erp_hr_payslip_item"), tables);
+        assertTrue(content.contains("uk_hr_payroll_item_code"), "薪资项编码应租户内唯一");
+        assertTrue(content.contains("uk_hr_payslip_item"), "同一工资条同一薪资项仅一条明细");
+        assertTrue(content.contains("item_type"), "应包含薪资项类型列");
+        assertTrue(content.contains("ALTER TABLE erp_hr_payslip"), "V33 应变更工资条表");
+        assertTrue(content.contains("other_earning"), "工资条应包含其他收入列");
+        assertTrue(content.contains("other_deduction"), "工资条应包含其他扣减列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "薪资项表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

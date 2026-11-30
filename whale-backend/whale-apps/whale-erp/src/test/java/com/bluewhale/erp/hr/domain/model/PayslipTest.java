@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -81,6 +82,42 @@ class PayslipTest {
         assertEquals(0, payslip.getTax().compareTo(BigDecimal.ZERO));
         assertEquals(0, payslip.getNetPay().compareTo(payslip.getGrossPay()
                 .subtract(payslip.getSocialInsurance()).subtract(payslip.getHousingFund())));
+    }
+
+    @Test
+    @DisplayName("自定义薪资项计入应发与扣减并生成明细快照")
+    void shouldApplyPayrollItems() {
+        List<PayrollItem> items = List.of(
+                PayrollItem.create("MEAL_ALLOWANCE", "餐补", HrStatus.ITEM_EARNING,
+                        new BigDecimal("500"), null),
+                PayrollItem.create("UNION_FEE", "工会费", HrStatus.ITEM_DEDUCTION,
+                        new BigDecimal("200"), null));
+
+        Payslip payslip = Payslip.build(employee("10000", "1000", "10000"), null,
+                new HrPayrollRates(), WithholdingContext.firstMonth(), items);
+
+        assertEquals(0, payslip.getOtherEarning().compareTo(new BigDecimal("500.00")));
+        assertEquals(0, payslip.getOtherDeduction().compareTo(new BigDecimal("200.00")));
+        assertEquals(0, payslip.getGrossPay().compareTo(new BigDecimal("11300.00")));
+        assertEquals(2, payslip.getItems().size());
+        assertEquals(0, payslip.getCumulativeTaxable().compareTo(new BigDecimal("4550.00")));
+        assertEquals(0, payslip.getTax().compareTo(new BigDecimal("136.50")));
+        assertEquals(0, payslip.getNetPay().compareTo(new BigDecimal("9413.50")));
+    }
+
+    @Test
+    @DisplayName("停用薪资项不参与计薪")
+    void shouldIgnoreDisabledPayrollItem() {
+        PayrollItem disabled = PayrollItem.create("MEAL_ALLOWANCE", "餐补", HrStatus.ITEM_EARNING,
+                new BigDecimal("500"), null);
+        disabled.changeStatus(HrStatus.PAYROLL_ITEM_DISABLED);
+
+        Payslip payslip = Payslip.build(employee("10000", "0", "10000"), null,
+                new HrPayrollRates(), WithholdingContext.firstMonth(), List.of(disabled));
+
+        assertEquals(0, payslip.getOtherEarning().compareTo(BigDecimal.ZERO));
+        assertEquals(0, payslip.getGrossPay().compareTo(new BigDecimal("10000.00")));
+        assertEquals(0, payslip.getItems().size());
     }
 
     @Test

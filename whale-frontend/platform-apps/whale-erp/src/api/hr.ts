@@ -191,6 +191,8 @@ export interface PayslipView {
   overtimePay: number;
   leaveDeduction: number;
   absenceDeduction: number;
+  otherEarning: number;
+  otherDeduction: number;
   grossPay: number;
   socialInsurance: number;
   housingFund: number;
@@ -200,6 +202,35 @@ export interface PayslipView {
   cumulativeIncome: number;
   cumulativeTaxable: number;
   cumulativeTax: number;
+  items?: PayslipItemView[];
+}
+
+/** 工资条薪资项明细 */
+export interface PayslipItemView {
+  itemCode: string;
+  itemName: string;
+  itemType: string;
+  amount: number;
+}
+
+/** 自定义薪资项 */
+export interface PayrollItemView {
+  id: number;
+  itemCode: string;
+  itemName: string;
+  itemType: string;
+  amount: number;
+  status: string;
+  remark?: string;
+}
+
+/** 自定义薪资项建档入参 */
+export interface PayrollItemInput {
+  itemCode: string;
+  itemName: string;
+  itemType: string;
+  amount: number;
+  remark?: string;
 }
 
 /** 专项附加扣除 */
@@ -864,6 +895,21 @@ export function payAnnualBonus(id: number): Promise<AnnualBonusView> {
 /** 取消年终奖 */
 export function cancelAnnualBonus(id: number): Promise<AnnualBonusView> {
   return http.post<AnnualBonusView>(`/erp/v1/hr/payroll/bonus/${id}/cancel`, {});
+}
+
+/** 自定义薪资项分页 */
+export function pagePayrollItems(params: HrQueryParams = {}): Promise<PageResult<PayrollItemView>> {
+  return http.get<PageResult<PayrollItemView>>(`/erp/v1/hr/payroll/item/page?${buildQuery(params)}`);
+}
+
+/** 自定义薪资项建档 */
+export function createPayrollItem(input: PayrollItemInput): Promise<PayrollItemView> {
+  return http.post<PayrollItemView>('/erp/v1/hr/payroll/item', input);
+}
+
+/** 切换自定义薪资项启停状态 */
+export function changePayrollItemStatus(id: number, status: string): Promise<PayrollItemView> {
+  return http.post<PayrollItemView>(`/erp/v1/hr/payroll/item/${id}/status`, { status });
 }
 
 /** 绩效周期分页 */

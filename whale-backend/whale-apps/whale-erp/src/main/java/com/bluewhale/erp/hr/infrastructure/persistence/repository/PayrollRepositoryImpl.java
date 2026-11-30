@@ -6,9 +6,12 @@ import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.PayrollRun;
 import com.bluewhale.erp.hr.domain.model.Payslip;
+import com.bluewhale.erp.hr.domain.model.PayslipItem;
 import com.bluewhale.erp.hr.domain.repository.PayrollRepository;
 import com.bluewhale.erp.hr.infrastructure.persistence.entity.PayrollRunEntity;
 import com.bluewhale.erp.hr.infrastructure.persistence.entity.PayslipEntity;
+import com.bluewhale.erp.hr.infrastructure.persistence.entity.PayslipItemEntity;
+import com.bluewhale.erp.hr.infrastructure.persistence.mapper.PayslipItemMapper;
 import com.bluewhale.erp.hr.infrastructure.persistence.mapper.PayslipMapper;
 import com.bluewhale.erp.hr.infrastructure.persistence.mapper.PayrollRunMapper;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +19,9 @@ import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 /**
  * 薪资批次仓储实现（MyBatis-Plus）。
@@ -33,6 +38,8 @@ public class PayrollRepositoryImpl implements PayrollRepository {
     private final PayrollRunMapper payrollRunMapper;
 
     private final PayslipMapper payslipMapper;
+
+    private final PayslipItemMapper payslipItemMapper;
 
     @Override
     public List<PayrollRun> page(HrQuery query) {
@@ -107,6 +114,13 @@ public class PayrollRepositoryImpl implements PayrollRepository {
 
     @Override
     public void savePayslips(PayrollRun run) {
+        List<Long> oldIds = payslipMapper.selectList(new LambdaQueryWrapper<PayslipEntity>()
+                        .eq(PayslipEntity::getPayrollId, run.getId()))
+                .stream().map(PayslipEntity::getId).toList();
+        if (!oldIds.isEmpty()) {
+            payslipItemMapper.delete(new LambdaQueryWrapper<PayslipItemEntity>()
+                    .in(PayslipItemEntity::getPayslipId, oldIds));
+        }
         payslipMapper.delete(new LambdaQueryWrapper<PayslipEntity>()
                 .eq(PayslipEntity::getPayrollId, run.getId()));
         if (run.getPayslips() == null) {
@@ -116,6 +130,11 @@ public class PayrollRepositoryImpl implements PayrollRepository {
             PayslipEntity entity = payslipEntity(run.getId(), payslip);
             payslipMapper.insert(entity);
             payslip.setId(entity.getId());
+            if (payslip.getItems() != null) {
+                for (PayslipItem item : payslip.getItems()) {
+                    payslipItemMapper.insert(payslipItemEntity(entity.getId(), item));
+                }
+            }
         }
     }
 
@@ -185,8 +204,28 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         if (StringUtils.hasText(employeeNo)) {
             wrapper.eq(PayslipEntity::getEmployeeNo, employeeNo);
         }
-        return payslipMapper.selectList(wrapper.orderByAsc(PayslipEntity::getEmployeeNo))
-                .stream().map(this::toDomain).toList();
+        return fillItems(payslipMapper.selectList(wrapper.orderByAsc(PayslipEntity::getEmployeeNo))
+                .stream().map(this::toDomain).toList());
+    }
+
+    /**
+     * 批量装载工资条薪资项明细。
+     *
+     * @param payslips 工资条列表
+     * @return 已装载明细的工资条列表
+     */
+    private List<Payslip> fillItems(List<Payslip> payslips) {
+        if (payslips.isEmpty()) {
+            return payslips;
+        }
+        List<Long> ids = payslips.stream().map(Payslip::getId).toList();
+        Map<Long, List<PayslipItem>> grouped = payslipItemMapper.selectList(
+                        new LambdaQueryWrapper<PayslipItemEntity>()
+                                .in(PayslipItemEntity::getPayslipId, ids))
+                .stream().collect(Collectors.groupingBy(PayslipItemEntity::getPayslipId,
+                        Collectors.mapping(this::toDomainItem, Collectors.toList())));
+        payslips.forEach(payslip -> payslip.setItems(grouped.getOrDefault(payslip.getId(), List.of())));
+        return payslips;
     }
 
     /**
@@ -269,6 +308,8 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         payslip.setOvertimePay(entity.getOvertimePay());
         payslip.setLeaveDeduction(entity.getLeaveDeduction());
         payslip.setAbsenceDeduction(entity.getAbsenceDeduction());
+        payslip.setOtherEarning(entity.getOtherEarning());
+        payslip.setOtherDeduction(entity.getOtherDeduction());
         payslip.setGrossPay(entity.getGrossPay());
         payslip.setSocialInsurance(entity.getSocialInsurance());
         payslip.setHousingFund(entity.getHousingFund());
@@ -318,6 +359,8 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         entity.setOvertimePay(payslip.getOvertimePay());
         entity.setLeaveDeduction(payslip.getLeaveDeduction());
         entity.setAbsenceDeduction(payslip.getAbsenceDeduction());
+        entity.setOtherEarning(payslip.getOtherEarning());
+        entity.setOtherDeduction(payslip.getOtherDeduction());
         entity.setGrossPay(payslip.getGrossPay());
         entity.setSocialInsurance(payslip.getSocialInsurance());
         entity.setHousingFund(payslip.getHousingFund());
@@ -328,5 +371,37 @@ public class PayrollRepositoryImpl implements PayrollRepository {
         entity.setCumulativeTaxable(payslip.getCumulativeTaxable());
         entity.setCumulativeTax(payslip.getCumulativeTax());
         return entity;
+    }
+
+    /**
+     * 工资条薪资项明细转实体。
+     *
+     * @param payslipId 工资条主键
+     * @param item      明细
+     * @return 实体
+     */
+    private PayslipItemEntity payslipItemEntity(Long payslipId, PayslipItem item) {
+        PayslipItemEntity entity = new PayslipItemEntity();
+        entity.setPayslipId(payslipId);
+        entity.setItemCode(item.getItemCode());
+        entity.setItemName(item.getItemName());
+        entity.setItemType(item.getItemType());
+        entity.setAmount(item.getAmount());
+        return entity;
+    }
+
+    /**
+     * 工资条薪资项明细实体转领域模型。
+     *
+     * @param entity 实体
+     * @return 明细
+     */
+    private PayslipItem toDomainItem(PayslipItemEntity entity) {
+        PayslipItem item = new PayslipItem();
+        item.setItemCode(entity.getItemCode());
+        item.setItemName(entity.getItemName());
+        item.setItemType(entity.getItemType());
+        item.setAmount(entity.getAmount());
+        return item;
     }
 }

@@ -4,6 +4,7 @@ import com.bluewhale.erp.hr.domain.model.Payslip;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * 工资条视图。
@@ -43,6 +44,12 @@ public class PayslipView {
     /** 缺勤扣款 */
     private BigDecimal absenceDeduction;
 
+    /** 其他收入（自定义收入项合计） */
+    private BigDecimal otherEarning;
+
+    /** 其他扣减（自定义扣减项合计） */
+    private BigDecimal otherDeduction;
+
     /** 应发工资 */
     private BigDecimal grossPay;
 
@@ -70,6 +77,9 @@ public class PayslipView {
     /** 本年累计应纳税额 */
     private BigDecimal cumulativeTax;
 
+    /** 薪资项明细 */
+    private List<PayslipItemView> items;
+
     /**
      * 由领域对象构建视图。
      *
@@ -88,6 +98,8 @@ public class PayslipView {
         view.setOvertimePay(payslip.getOvertimePay());
         view.setLeaveDeduction(payslip.getLeaveDeduction());
         view.setAbsenceDeduction(payslip.getAbsenceDeduction());
+        view.setOtherEarning(payslip.getOtherEarning());
+        view.setOtherDeduction(payslip.getOtherDeduction());
         view.setGrossPay(payslip.getGrossPay());
         view.setSocialInsurance(payslip.getSocialInsurance());
         view.setHousingFund(payslip.getHousingFund());
@@ -97,6 +109,9 @@ public class PayslipView {
         view.setCumulativeIncome(payslip.getCumulativeIncome());
         view.setCumulativeTaxable(payslip.getCumulativeTaxable());
         view.setCumulativeTax(payslip.getCumulativeTax());
+        if (payslip.getItems() != null) {
+            view.setItems(payslip.getItems().stream().map(PayslipItemView::of).toList());
+        }
         return view;
     }
 }
