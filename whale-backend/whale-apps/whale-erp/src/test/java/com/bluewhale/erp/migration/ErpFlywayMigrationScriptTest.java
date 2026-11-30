@@ -388,6 +388,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V23 固定资产表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V23 固定资产卡片与折旧记录表齐全且唯一键正确")
+    void assetMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V23__fin_fixed_asset.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V23__fin_fixed_asset.sql"));
+        assertEquals(Set.of("erp_fin_asset", "erp_fin_asset_depreciation"), tables);
+        assertTrue(content.contains("uk_fin_asset_no"), "资产编号租户内唯一");
+        assertTrue(content.contains("uk_fin_asset_period"), "折旧按资产+期间唯一");
+        assertTrue(content.contains("original_cost"), "应包含原值列");
+        assertTrue(content.contains("useful_life_months"), "应包含使用月数列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "资产表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

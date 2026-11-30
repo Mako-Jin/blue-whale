@@ -40,6 +40,12 @@ public class AutoVoucherCommand {
     /** 代扣社保与公积金（薪资发放，可为空） */
     private BigDecimal withholdingAmount;
 
+    /** 对方科目（资产购入资金来源 / 处置收款科目，可为空，默认银行存款） */
+    private String offsetAccount;
+
+    /** 累计折旧金额（固定资产处置，可为空） */
+    private BigDecimal accumulatedAmount;
+
     /** 操作人 ID */
     private Long operatorId;
 

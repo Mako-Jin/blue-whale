@@ -374,6 +374,18 @@ public final class ErpErrorCode {
     /** 批次可用数量不足，禁止按批次负库存 */
     public static final int BATCH_QUANTITY_EXCEEDED = 40947;
 
+    /** 固定资产参数非法（原值/使用月数/残值率等） */
+    public static final int ASSET_INVALID = 40033;
+
+    /** 固定资产不存在 */
+    public static final int ASSET_NOT_FOUND = 40446;
+
+    /** 该期间已完成折旧计提，禁止重复计提 */
+    public static final int ASSET_PERIOD_ALREADY_DEPRECIATED = 40948;
+
+    /** 资产已处置，不允许再次操作 */
+    public static final int ASSET_ALREADY_DISPOSED = 40949;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -495,7 +507,11 @@ public final class ErpErrorCode {
             Map.entry(MES_CALLBACK_STATE_CONFLICT, "订单当前状态不允许 MES 完工确认"),
             Map.entry(BATCH_INVALID, "批次参数非法：批次号不能为空，且有效期不得早于生产日期"),
             Map.entry(BATCH_NOT_FOUND, "批次不存在或未登记"),
-            Map.entry(BATCH_QUANTITY_EXCEEDED, "批次可用数量不足，禁止按批次负库存"));
+            Map.entry(BATCH_QUANTITY_EXCEEDED, "批次可用数量不足，禁止按批次负库存"),
+            Map.entry(ASSET_INVALID, "固定资产参数非法：原值须大于 0、使用月数须大于 0、残值率须在 0 到 1 之间"),
+            Map.entry(ASSET_NOT_FOUND, "固定资产不存在"),
+            Map.entry(ASSET_PERIOD_ALREADY_DEPRECIATED, "该期间已完成折旧计提，禁止重复计提"),
+            Map.entry(ASSET_ALREADY_DISPOSED, "固定资产已处置，不允许再次操作"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

@@ -11,6 +11,7 @@ import MasterDataPage from './pages/MasterDataPage';
 import VoucherPage from './pages/VoucherPage';
 import ArApPage from './pages/ArApPage';
 import ReportPage from './pages/ReportPage';
+import AssetPage from './pages/AssetPage';
 import PurchaseOrderPage from './pages/PurchaseOrderPage';
 import SalesOrderPage from './pages/SalesOrderPage';
 import StockPage from './pages/StockPage';
@@ -54,6 +55,7 @@ const MENU_ITEMS: Array<{ key: string; labelKey: MessageKey }> = [
   { key: 'voucher', labelKey: 'nav.voucher' },
   { key: 'arap', labelKey: 'nav.arap' },
   { key: 'report', labelKey: 'nav.report' },
+  { key: 'asset', labelKey: 'nav.asset' },
   { key: 'purchase', labelKey: 'nav.purchase' },
   { key: 'sales', labelKey: 'nav.sales' },
   { key: 'stock', labelKey: 'nav.stock' },
@@ -93,6 +95,7 @@ type PageKind =
   | 'voucher'
   | 'arap'
   | 'report'
+  | 'asset'
   | 'purchase'
   | 'sales'
   | 'stock'
@@ -130,6 +133,7 @@ function initialPage(): PageKind {
   if (path.includes('/erp/master-data')) return 'masterdata';
   if (path.includes('/erp/finance/voucher')) return 'voucher';
   if (path.includes('/erp/finance/arap')) return 'arap';
+  if (path.includes('/erp/finance/asset')) return 'asset';
   if (path.includes('/erp/finance/report')) return 'report';
   if (path.includes('/erp/scm/purchase-return')) return 'purchase-return';
   if (path.includes('/erp/scm/sales-return')) return 'sales-return';
@@ -179,6 +183,7 @@ function pageOfKey(key: string): PageKind {
     key === 'voucher' ||
     key === 'arap' ||
     key === 'report' ||
+    key === 'asset' ||
     key === 'purchase' ||
     key === 'sales' ||
     key === 'stock' ||
@@ -223,6 +228,7 @@ const PAGE_TITLE: Record<PageKind, MessageKey> = {
   voucher: 'nav.voucher',
   arap: 'nav.arap',
   report: 'nav.report',
+  asset: 'nav.asset',
   purchase: 'nav.purchase',
   sales: 'nav.sales',
   stock: 'nav.stock',
@@ -348,6 +354,7 @@ export default function App() {
             {page === 'voucher' ? <VoucherPage /> : null}
             {page === 'arap' ? <ArApPage /> : null}
             {page === 'report' ? <ReportPage /> : null}
+            {page === 'asset' ? <AssetPage /> : null}
             {page === 'purchase' ? <PurchaseOrderPage /> : null}
             {page === 'sales' ? <SalesOrderPage /> : null}
             {page === 'stock' ? <StockPage /> : null}

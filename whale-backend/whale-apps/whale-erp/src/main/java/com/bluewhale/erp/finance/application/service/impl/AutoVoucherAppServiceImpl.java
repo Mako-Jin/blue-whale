@@ -141,6 +141,144 @@ public class AutoVoucherAppServiceImpl implements AutoVoucherAppService {
         return postReturn(command, true);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long postAssetAcquisition(AutoVoucherCommand command) {
+        Long existing = existingId(command);
+        if (existing != null) {
+            return existing;
+        }
+        Amounts.requirePositive(command.getAmount(), "固定资产原值");
+        AccountingPeriod period = requireOpenPeriod(command.getVoucherDate());
+        Voucher voucher = draftVoucher(command, period);
+        List<VoucherLine> lines = new ArrayList<>();
+        addLine(voucher, lines, accountProperties.getFixedAsset(), command.getAmount(), null, "固定资产购入");
+        addLine(voucher, lines, accountOf(command, accountProperties.getBankDeposit()), null,
+                command.getAmount(), "固定资产购入");
+        return insertAndPost(voucher, lines, command);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long postAssetDepreciation(AutoVoucherCommand command) {
+        if (Amounts.isZero(command.getAmount())) {
+            return null;
+        }
+        Long existing = existingId(command);
+        if (existing != null) {
+            return existing;
+        }
+        Amounts.requirePositive(command.getAmount(), "折旧金额");
+        AccountingPeriod period = requireOpenPeriod(command.getVoucherDate());
+        Voucher voucher = draftVoucher(command, period);
+        List<VoucherLine> lines = new ArrayList<>();
+        addLine(voucher, lines, accountProperties.getDepreciationExpense(), command.getAmount(), null,
+                "计提固定资产折旧");
+        addLine(voucher, lines, accountProperties.getAccumulatedDepreciation(), null, command.getAmount(),
+                "计提固定资产折旧");
+        return insertAndPost(voucher, lines, command);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long postAssetDisposal(AutoVoucherCommand command) {
+        Long existing = existingId(command);
+        if (existing != null) {
+            return existing;
+        }
+        Amounts.requirePositive(command.getAmount(), "固定资产原值");
+        BigDecimal accumulated = command.getAccumulatedAmount() == null
+                ? BigDecimal.ZERO : command.getAccumulatedAmount();
+        BigDecimal proceeds = command.getCostAmount() == null ? BigDecimal.ZERO : command.getCostAmount();
+        BigDecimal netValue = command.getAmount().subtract(accumulated);
+        BigDecimal gainLoss = proceeds.subtract(netValue);
+        AccountingPeriod period = requireOpenPeriod(command.getVoucherDate());
+        Voucher voucher = draftVoucher(command, period);
+        List<VoucherLine> lines = new ArrayList<>();
+        addOptionalDebit(voucher, lines, accountProperties.getAccumulatedDepreciation(), accumulated,
+                "固定资产处置转出累计折旧");
+        addOptionalDebit(voucher, lines, accountOf(command, accountProperties.getBankDeposit()), proceeds,
+                "固定资产处置收款");
+        if (gainLoss.signum() < 0) {
+            addLine(voucher, lines, accountProperties.getStockVariance(), gainLoss.abs(), null,
+                    "固定资产处置损失");
+        }
+        addLine(voucher, lines, accountProperties.getFixedAsset(), null, command.getAmount(),
+                "固定资产处置转出原值");
+        if (gainLoss.signum() > 0) {
+            addLine(voucher, lines, accountProperties.getStockVariance(), null, gainLoss,
+                    "固定资产处置收益");
+        }
+        return insertAndPost(voucher, lines, command);
+    }
+
+    /**
+     * 构造草稿凭证头。
+     *
+     * @param command 记账命令
+     * @param period 会计期间
+     * @return 草稿凭证
+     */
+    private Voucher draftVoucher(AutoVoucherCommand command, AccountingPeriod period) {
+        String currency = StringUtils.hasText(command.getCurrency()) ? command.getCurrency() : DEFAULT_CURRENCY;
+        Voucher voucher = new Voucher();
+        voucher.setVoucherDate(command.getVoucherDate());
+        voucher.setPeriodCode(period.getPeriodCode());
+        voucher.setVoucherType(FinanceStatus.TYPE_MANUAL);
+        voucher.setStatus(FinanceStatus.VOUCHER_DRAFT);
+        voucher.setCurrency(currency);
+        voucher.setExchangeRate(BigDecimal.ONE);
+        voucher.setSourceType(command.getSourceType());
+        voucher.setSourceId(command.getSourceId());
+        voucher.setRemark(command.getRemark());
+        return voucher;
+    }
+
+    /**
+     * 保存并记账凭证。
+     *
+     * @param voucher 凭证
+     * @param lines 分录
+     * @param command 记账命令（取操作人）
+     * @return 凭证 ID
+     */
+    private Long insertAndPost(Voucher voucher, List<VoucherLine> lines, AutoVoucherCommand command) {
+        voucher.setLines(lines);
+        voucher.validateAndSum();
+        voucher.setVoucherNo(voucherRepository.nextVoucherNo(voucher.getPeriodCode()));
+        voucherRepository.insert(voucher);
+        voucher.post(command.getOperatorId(), LocalDateTime.now());
+        voucherRepository.update(voucher);
+        return voucher.getId();
+    }
+
+    /**
+     * 选取对方科目：命令指定优先，否则使用默认科目。
+     *
+     * @param command 记账命令
+     * @param fallback 默认科目
+     * @return 科目编码
+     */
+    private String accountOf(AutoVoucherCommand command, String fallback) {
+        return StringUtils.hasText(command.getOffsetAccount()) ? command.getOffsetAccount() : fallback;
+    }
+
+    /**
+     * 追加一条借方分录；金额为空或为零时跳过。
+     *
+     * @param voucher 凭证
+     * @param lines 分录集合
+     * @param accountCode 科目编码
+     * @param amount 借方金额
+     * @param summary 摘要
+     */
+    private void addOptionalDebit(Voucher voucher, List<VoucherLine> lines, String accountCode,
+                                  BigDecimal amount, String summary) {
+        if (amount != null && amount.signum() > 0) {
+            addLine(voucher, lines, accountCode, amount, null, summary);
+        }
+    }
+
     /**
      * 生成并记账退货凭证（红字）。
      *

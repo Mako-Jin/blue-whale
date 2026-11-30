@@ -37,6 +37,21 @@ public final class FinanceStatus {
     /** 银行结算 */
     public static final String SETTLE_BANK = "BANK";
 
+    /** 固定资产使用中 */
+    public static final String ASSET_IN_USE = "IN_USE";
+
+    /** 固定资产已处置 */
+    public static final String ASSET_DISPOSED = "DISPOSED";
+
+    /** 来源类型：固定资产购入 */
+    public static final String SOURCE_ASSET_ACQUISITION = "ASSET_ACQUISITION";
+
+    /** 来源类型：固定资产折旧 */
+    public static final String SOURCE_ASSET_DEPRECIATION = "ASSET_DEPRECIATION";
+
+    /** 来源类型：固定资产处置 */
+    public static final String SOURCE_ASSET_DISPOSAL = "ASSET_DISPOSAL";
+
     /**
      * 私有构造器：常量类，禁止实例化。
      */

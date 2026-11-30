@@ -346,6 +346,136 @@ class AutoVoucherAppServiceImplTest {
         return command;
     }
 
+    @Test
+    @DisplayName("固定资产购入生成借固定资产贷银行存款凭证")
+    void shouldPostAssetAcquisitionVoucher() {
+        stubOpenPeriod();
+        stubAssetAccounts();
+        when(voucherRepository.nextVoucherNo("202611")).thenReturn("V-009");
+        doAnswer(invocation -> {
+            Voucher voucher = invocation.getArgument(0);
+            voucher.setId(18L);
+            return null;
+        }).when(voucherRepository).insert(any(Voucher.class));
+
+        Long voucherId = service.postAssetAcquisition(assetCommand(FinanceStatus.SOURCE_ASSET_ACQUISITION, "1000"));
+
+        assertEquals(18L, voucherId);
+        ArgumentCaptor<Voucher> captor = ArgumentCaptor.forClass(Voucher.class);
+        verify(voucherRepository).insert(captor.capture());
+        Voucher voucher = captor.getValue();
+        assertEquals(2, voucher.getLines().size());
+        assertEquals(0, voucher.getTotalDebit().compareTo(new BigDecimal("1000")));
+        assertEquals(0, voucher.getTotalCredit().compareTo(new BigDecimal("1000")));
+        assertEquals("1601", voucher.getLines().get(0).getAccountCode());
+        assertEquals("1002", voucher.getLines().get(1).getAccountCode());
+    }
+
+    @Test
+    @DisplayName("固定资产折旧生成借折旧费用贷累计折旧凭证")
+    void shouldPostAssetDepreciationVoucher() {
+        stubOpenPeriod();
+        stubAssetAccounts();
+        when(voucherRepository.nextVoucherNo("202611")).thenReturn("V-010");
+        doAnswer(invocation -> {
+            Voucher voucher = invocation.getArgument(0);
+            voucher.setId(19L);
+            return null;
+        }).when(voucherRepository).insert(any(Voucher.class));
+
+        Long voucherId = service.postAssetDepreciation(assetCommand(FinanceStatus.SOURCE_ASSET_DEPRECIATION, "100"));
+
+        assertEquals(19L, voucherId);
+        ArgumentCaptor<Voucher> captor = ArgumentCaptor.forClass(Voucher.class);
+        verify(voucherRepository).insert(captor.capture());
+        Voucher voucher = captor.getValue();
+        assertEquals(2, voucher.getLines().size());
+        assertEquals("6602", voucher.getLines().get(0).getAccountCode());
+        assertEquals("1602", voucher.getLines().get(1).getAccountCode());
+    }
+
+    @Test
+    @DisplayName("固定资产处置亏损记入待处理财产损溢借方并保持平衡")
+    void shouldPostAssetDisposalLossVoucher() {
+        stubOpenPeriod();
+        stubAssetAccounts();
+        when(voucherRepository.nextVoucherNo("202611")).thenReturn("V-011");
+        doAnswer(invocation -> {
+            Voucher voucher = invocation.getArgument(0);
+            voucher.setId(20L);
+            return null;
+        }).when(voucherRepository).insert(any(Voucher.class));
+        AutoVoucherCommand command = assetCommand(FinanceStatus.SOURCE_ASSET_DISPOSAL, "1000");
+        command.setAccumulatedAmount(new BigDecimal("400"));
+        command.setCostAmount(new BigDecimal("300"));
+
+        service.postAssetDisposal(command);
+
+        ArgumentCaptor<Voucher> captor = ArgumentCaptor.forClass(Voucher.class);
+        verify(voucherRepository).insert(captor.capture());
+        Voucher voucher = captor.getValue();
+        assertEquals(4, voucher.getLines().size());
+        assertEquals(0, voucher.getTotalDebit().compareTo(new BigDecimal("1000")));
+        assertEquals(0, voucher.getTotalCredit().compareTo(new BigDecimal("1000")));
+        assertEquals("1901", voucher.getLines().get(2).getAccountCode());
+        assertEquals(0, voucher.getLines().get(2).getDebitAmount().compareTo(new BigDecimal("300")));
+    }
+
+    @Test
+    @DisplayName("固定资产处置收益记入待处理财产损溢贷方并保持平衡")
+    void shouldPostAssetDisposalGainVoucher() {
+        stubOpenPeriod();
+        stubAssetAccounts();
+        when(voucherRepository.nextVoucherNo("202611")).thenReturn("V-012");
+        doAnswer(invocation -> {
+            Voucher voucher = invocation.getArgument(0);
+            voucher.setId(21L);
+            return null;
+        }).when(voucherRepository).insert(any(Voucher.class));
+        AutoVoucherCommand command = assetCommand(FinanceStatus.SOURCE_ASSET_DISPOSAL, "1000");
+        command.setAccumulatedAmount(new BigDecimal("800"));
+        command.setCostAmount(new BigDecimal("300"));
+
+        service.postAssetDisposal(command);
+
+        ArgumentCaptor<Voucher> captor = ArgumentCaptor.forClass(Voucher.class);
+        verify(voucherRepository).insert(captor.capture());
+        Voucher voucher = captor.getValue();
+        assertEquals(4, voucher.getLines().size());
+        assertEquals(0, voucher.getTotalDebit().compareTo(new BigDecimal("1100")));
+        assertEquals(0, voucher.getTotalCredit().compareTo(new BigDecimal("1100")));
+        assertEquals("1901", voucher.getLines().get(3).getAccountCode());
+        assertEquals(0, voucher.getLines().get(3).getCreditAmount().compareTo(new BigDecimal("100")));
+    }
+
+    /**
+     * 构造固定资产记账命令。
+     *
+     * @param sourceType 来源类型
+     * @param amount 金额
+     * @return 命令
+     */
+    private AutoVoucherCommand assetCommand(String sourceType, String amount) {
+        AutoVoucherCommand command = new AutoVoucherCommand();
+        command.setSourceType(sourceType);
+        command.setSourceId("FA-001");
+        command.setVoucherDate(LocalDate.of(2026, 11, 30));
+        command.setAmount(new BigDecimal(amount));
+        command.setOperatorId(99L);
+        return command;
+    }
+
+    /**
+     * 打桩固定资产记账涉及的科目。
+     */
+    private void stubAssetAccounts() {
+        when(accountRepository.findByCode("1601")).thenReturn(Optional.of(account("1601", "固定资产")));
+        when(accountRepository.findByCode("1602")).thenReturn(Optional.of(account("1602", "累计折旧")));
+        when(accountRepository.findByCode("6602")).thenReturn(Optional.of(account("6602", "管理费用")));
+        when(accountRepository.findByCode("1002")).thenReturn(Optional.of(account("1002", "银行存款")));
+        when(accountRepository.findByCode("1901")).thenReturn(Optional.of(account("1901", "待处理财产损溢")));
+    }
+
     /**
      * 打桩薪资记账涉及的科目。
      */

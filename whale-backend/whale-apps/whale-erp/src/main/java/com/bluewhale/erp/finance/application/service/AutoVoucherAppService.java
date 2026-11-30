@@ -82,4 +82,30 @@ public interface AutoVoucherAppService {
      * @return 凭证 ID；金额为零或已记账时返回已有凭证 ID / null
      */
     Long postSalesReturn(AutoVoucherCommand command);
+
+    /**
+     * 固定资产购入记账：借固定资产、贷银行存款（或指定资金来源科目）。
+     *
+     * @param command 记账命令，{@code offsetAccount} 为空时使用银行存款
+     * @return 凭证 ID；已记账时返回已有凭证 ID
+     */
+    Long postAssetAcquisition(AutoVoucherCommand command);
+
+    /**
+     * 固定资产折旧记账：借折旧费用、贷累计折旧。
+     *
+     * @param command 记账命令
+     * @return 凭证 ID；金额为零或已记账时返回已有凭证 ID / null
+     */
+    Long postAssetDepreciation(AutoVoucherCommand command);
+
+    /**
+     * 固定资产处置记账：借累计折旧（{@code accumulatedAmount}）、
+     * 借银行存款（{@code costAmount} 处置收入）、差额记待处理财产损溢，
+     * 贷固定资产原值（{@code amount}）。
+     *
+     * @param command 记账命令
+     * @return 凭证 ID；已记账时返回已有凭证 ID
+     */
+    Long postAssetDisposal(AutoVoucherCommand command);
 }

@@ -52,4 +52,13 @@ public class ErpFinanceAccountProperties {
 
     /** 其他应付款科目（默认 2241，代扣社保/公积金使用） */
     private String otherPayable = "2241";
+
+    /** 固定资产科目（默认 1601） */
+    private String fixedAsset = "1601";
+
+    /** 累计折旧科目（默认 1602） */
+    private String accumulatedDepreciation = "1602";
+
+    /** 折旧费用科目（默认 6602 管理费用） */
+    private String depreciationExpense = "6602";
 }

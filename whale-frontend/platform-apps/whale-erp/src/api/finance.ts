@@ -316,3 +316,121 @@ export function getBalanceSheet(period: string): Promise<FinancialReport> {
 export function getIncomeStatement(period: string): Promise<FinancialReport> {
   return http.get<FinancialReport>(`/erp/v1/finance/report/income-statement?period=${period}`);
 }
+
+/** 固定资产 */
+export interface FixedAsset {
+  id: number;
+  assetNo: string;
+  name: string;
+  category?: string;
+  department?: string;
+  location?: string;
+  acquisitionDate: string;
+  originalCost: number;
+  salvageRate: number;
+  usefulLifeMonths: number;
+  accumulatedDepreciation: number;
+  netBookValue: number;
+  monthlyDepreciation: number;
+  status: string;
+  fundingAccount?: string;
+  disposedDate?: string;
+  disposalAmount?: number;
+  remark?: string;
+}
+
+/** 固定资产建卡入参 */
+export interface FixedAssetInput {
+  assetNo: string;
+  name: string;
+  category?: string;
+  department?: string;
+  location?: string;
+  acquisitionDate: string;
+  originalCost: number;
+  salvageRate?: number;
+  usefulLifeMonths: number;
+  fundingAccount?: string;
+  remark?: string;
+  postVoucher?: boolean;
+}
+
+/** 固定资产基础信息修改入参 */
+export interface FixedAssetUpdateInput {
+  name?: string;
+  category?: string;
+  department?: string;
+  location?: string;
+  remark?: string;
+}
+
+/** 固定资产折旧记录 */
+export interface AssetDepreciationRecord {
+  id: number;
+  assetId: number;
+  assetNo: string;
+  periodCode: string;
+  amount: number;
+  accumulatedAfter: number;
+  voucherId?: number;
+  remark?: string;
+}
+
+/** 折旧计提结果 */
+export interface DepreciationRunResult {
+  periodCode: string;
+  assetCount: number;
+  totalAmount: number;
+  voucherId?: number;
+}
+
+/** 固定资产查询入参 */
+export interface FixedAssetQueryParams {
+  keyword?: string;
+  status?: string;
+  pageNum?: number;
+  pageSize?: number;
+}
+
+/** 固定资产分页 */
+export function pageFixedAssets(
+  params: FixedAssetQueryParams = {},
+): Promise<PageResult<FixedAsset>> {
+  return http.get<PageResult<FixedAsset>>(`/erp/v1/finance/asset/page?${buildQuery(params)}`);
+}
+
+/** 新增固定资产 */
+export function createFixedAsset(input: FixedAssetInput): Promise<FixedAsset> {
+  return http.post<FixedAsset>('/erp/v1/finance/asset', input);
+}
+
+/** 修改固定资产基础信息 */
+export function updateFixedAsset(id: number, input: FixedAssetUpdateInput): Promise<FixedAsset> {
+  return http.put<FixedAsset>(`/erp/v1/finance/asset/${id}`, input);
+}
+
+/** 按期间计提折旧 */
+export function runAssetDepreciation(input: {
+  periodCode: string;
+  voucherDate?: string;
+}): Promise<DepreciationRunResult> {
+  return http.post<DepreciationRunResult>('/erp/v1/finance/asset/depreciate', input);
+}
+
+/** 处置固定资产 */
+export function disposeFixedAsset(
+  id: number,
+  input: {
+    disposedDate: string;
+    disposalAmount?: number;
+    offsetAccount?: string;
+    voucherDate?: string;
+  },
+): Promise<FixedAsset> {
+  return http.post<FixedAsset>(`/erp/v1/finance/asset/${id}/dispose`, input);
+}
+
+/** 资产折旧记录 */
+export function listAssetDepreciations(id: number): Promise<AssetDepreciationRecord[]> {
+  return http.get<AssetDepreciationRecord[]>(`/erp/v1/finance/asset/${id}/depreciations`);
+}
