@@ -15,6 +15,7 @@
  *   6. 传送门面板能开且全部卡片可见（T7.9 后 22 项）
  *   7. 门洞可通行（正）+ 城墙挡人（负）——缺负向对照就分不清"门通了"和"碰撞全废了"
  *   8. 问话链路（P3）：未登录判 offline → 走近出现 F 提示 → F 开面板 → 发问必有回应 → Esc 收起 → T 唤小鲸宝
+ *   9. 埋点出境（T8.8）：首帧 / 可操作时刻真的进了行为上报通道，而非只停在 __bwwPerf 探针
  *
  * 需要 ?debug=1 才暴露 window.__bwwDebug / __bwwWarp / __bwwNpcAt / __bwwChatLog（见 city.ts 末尾）。
  */
@@ -38,6 +39,18 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
+
+/* 截获审计行为上报（T8.8）：e2e 没有后端，接口会 404 并反复重试；
+   这里直接 200 掉并留下请求体，末尾断言埋点确实出境。
+   通配两段是为了同时兼容 /audit/log/... 与 /audit/v1/log/... 两种端点。 */
+const behaviorBatches = [];
+await page.route('**/audit/**/behavior/batch', async (route) => {
+  behaviorBatches.push(route.request().postData() || '');
+  await route.fulfill({ status: 200, contentType: 'application/json', body: '{"code":0}' });
+});
+await page.route('**/audit/**/frontend/batch', (route) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: '{"code":0}' }),
+);
 
 await page.goto(BASE, { waitUntil: 'load' });
 await page.waitForTimeout(4200);
@@ -244,6 +257,20 @@ const petTitle = await page.evaluate(
 ok(petTitle === '小鲸宝', `T 唤出小鲸宝（实际 ${petTitle}）`);
 await page.keyboard.press('Escape');
 await page.waitForTimeout(200);
+
+/* 9. T8.8 埋点出境：首帧与可操作时刻必须真的进行为上报通道。
+   批量上报可能还没到 5s 定时窗口，显式 flush 一次再断言。 */
+await page.evaluate(async () => {
+  try {
+    await window.__BLUEWHALE_LOG_SDK__?.flush();
+  } catch {
+    // SDK 未就绪时忽略，由下方断言暴露
+  }
+});
+await page.waitForTimeout(800);
+const behaviorPayload = behaviorBatches.join('\n');
+ok(behaviorPayload.includes('world.first_frame'), '首帧埋点上报 world.first_frame');
+ok(behaviorPayload.includes('world.interactive'), '可操作埋点上报 world.interactive');
 
 await browser.close();
 

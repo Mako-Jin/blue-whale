@@ -54,6 +54,7 @@ import {
   collide as resolveCollide,
   createBlockers,
 } from './collision';
+import { getGlobalLogSdk } from '@bluewhale/whale-log-sdk';
 import { createNavGrid } from './path';
 import { createQuestSystem } from './quests';
 import { createScreenLayer } from './screen';
@@ -165,6 +166,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let firstFrameMs = null;
   let interactiveMs = null;
 
+  /* T8.8 埋点出口：把首屏与显卡上下文这类只有 3D 子应用才采得到的事实，
+     经 whale-log-sdk 行为通道（behavior_log）上报。此前这些数字只停在
+     __bwwPerf 开发探针里，线上出问题时无人看得到。埋点失败一律吞掉，
+     绝不能让观测反过来影响渲染主循环。 */
+  const reportScene = (eventName, payload) => {
+    try {
+      getGlobalLogSdk()?.track(eventName, payload);
+    } catch {
+      // 上报异常静默：观测不能反向阻断业务
+    }
+  };
+
   const clock = { t: 0, dt: 0, last: performance.now() };
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -219,17 +232,27 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      没有任何提示——用户只会以为「网站挂了」。这里显式 preventDefault 换回恢复机会，
      并在丢失/恢复时各给一次可见提示（文案走 ct，英文界面不会露出中文）。 */
   let contextLost = false;
+  let contextLostAt = 0;
   renderer.domElement.addEventListener('webglcontextlost', (event) => {
     // preventDefault 是恢复的前提：不阻止默认行为，restored 永远不会触发
     event.preventDefault();
     contextLost = true;
+    contextLostAt = performance.now();
     console.warn('[world] WebGL 上下文丢失，等待恢复');
     showToast(ct('画面已暂停'), ct('显卡上下文丢失，正在自动恢复…'));
+    reportScene('world.context_lost', {
+      uptimeMs: Math.round(contextLostAt - bootAt),
+      firstFrameMs: firstFrameMs === null ? null : Math.round(firstFrameMs),
+    });
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     contextLost = false;
     console.info('[world] WebGL 上下文已恢复');
     showToast(ct('画面已恢复'), ct('若仍异常，刷新页面即可'));
+    reportScene('world.context_restored', {
+      downtimeMs: Math.round(performance.now() - contextLostAt),
+      uptimeMs: Math.round(performance.now() - bootAt),
+    });
   });
 
   /* ==========================================================================
@@ -4627,6 +4650,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // T8.5：首个真正出画的帧（提交给 GPU 之前）——遮罩此时才敢谈「收起」
     if (firstFrameMs === null) {
       firstFrameMs = performance.now() - bootAt;
+      reportScene('world.first_frame', {
+        firstFrameMs: Math.round(firstFrameMs),
+        quality,
+      });
     }
     /* 屏风层紧随主场景之后：CSS3D 用同一台相机的同一帧矩阵，
        遮挡遮罩再压在最上面切掉被柱子挡住的部分。 */
@@ -6455,6 +6482,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     loadingHidden = true;
     loadingEl.style.display = 'none';
     interactiveMs = performance.now() - bootAt;
+    reportScene('world.interactive', {
+      interactiveMs: Math.round(interactiveMs),
+      firstFrameMs: firstFrameMs === null ? null : Math.round(firstFrameMs),
+    });
   };
   const loadingWatch = window.setInterval(() => {
     if (performance.now() - bootAt >= 1600 && firstFrameMs !== null) {
