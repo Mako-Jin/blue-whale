@@ -524,6 +524,27 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V30 考勤班次与排班表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V30 班次与排班表齐全且唯一键正确")
+    void attendancePlusMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V30__hr_attendance_plus.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V30__hr_attendance_plus.sql"));
+        assertEquals(Set.of("erp_hr_shift", "erp_hr_schedule"), tables);
+        assertTrue(content.contains("uk_hr_shift_code"), "班次编码租户内唯一");
+        assertTrue(content.contains("uk_hr_schedule_day"), "排班按员工+日期唯一");
+        assertTrue(content.contains("start_time"), "应包含上班时间列");
+        assertTrue(content.contains("end_time"), "应包含下班时间列");
+        assertTrue(content.contains("work_hours"), "应包含工时列");
+        assertTrue(content.contains("idx_hr_schedule_date"), "应包含排班日期索引");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "班次与排班表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -12,6 +12,8 @@ export interface HrQueryParams {
   period?: string;
   orgCode?: string;
   employeeNo?: string;
+  fromDate?: string;
+  toDate?: string;
 }
 
 /** 组织单元 */
@@ -135,6 +137,45 @@ export interface AttendanceInput {
   leaveHours?: number;
   overtimeHours?: number;
   absentDays?: number;
+  remark?: string;
+}
+
+/** 考勤班次 */
+export interface ShiftView {
+  id: number;
+  shiftCode: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  workHours: number;
+  status: string;
+  remark?: string;
+}
+
+/** 班次建档入参 */
+export interface ShiftInput {
+  shiftCode: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  workHours: number;
+  remark?: string;
+}
+
+/** 考勤排班 */
+export interface ScheduleView {
+  id: number;
+  employeeNo: string;
+  workDate: string;
+  shiftCode: string;
+  remark?: string;
+}
+
+/** 排班保存入参（按员工 + 日期 upsert） */
+export interface ScheduleInput {
+  employeeNo: string;
+  workDate: string;
+  shiftCode: string;
   remark?: string;
 }
 
@@ -663,6 +704,31 @@ export function pageAttendances(params: HrQueryParams = {}): Promise<PageResult<
 /** 登记考勤（按员工 + 期间 upsert） */
 export function saveAttendance(input: AttendanceInput): Promise<AttendanceView> {
   return http.post<AttendanceView>('/erp/v1/hr/attendance', input);
+}
+
+/** 班次分页 */
+export function pageShifts(params: HrQueryParams = {}): Promise<PageResult<ShiftView>> {
+  return http.get<PageResult<ShiftView>>(`/erp/v1/hr/attendance/shift/page?${buildQuery(params)}`);
+}
+
+/** 班次建档 */
+export function createShift(input: ShiftInput): Promise<ShiftView> {
+  return http.post<ShiftView>('/erp/v1/hr/attendance/shift', input);
+}
+
+/** 切换班次启停状态 */
+export function changeShiftStatus(id: number, status: string): Promise<ShiftView> {
+  return http.post<ShiftView>(`/erp/v1/hr/attendance/shift/${id}/status`, { status });
+}
+
+/** 排班分页 */
+export function pageSchedules(params: HrQueryParams = {}): Promise<PageResult<ScheduleView>> {
+  return http.get<PageResult<ScheduleView>>(`/erp/v1/hr/attendance/schedule/page?${buildQuery(params)}`);
+}
+
+/** 保存排班（按员工 + 日期 upsert） */
+export function saveSchedule(input: ScheduleInput): Promise<ScheduleView> {
+  return http.post<ScheduleView>('/erp/v1/hr/attendance/schedule', input);
 }
 
 /** 薪资批次分页 */

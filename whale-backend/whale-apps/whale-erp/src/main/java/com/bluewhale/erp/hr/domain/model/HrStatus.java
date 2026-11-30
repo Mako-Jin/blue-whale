@@ -126,6 +126,12 @@ public final class HrStatus {
     /** Offer 已拒绝 */
     public static final String OFFER_REJECTED = "REJECTED";
 
+    /** 班次启用 */
+    public static final String SHIFT_ENABLED = "ENABLED";
+
+    /** 班次停用 */
+    public static final String SHIFT_DISABLED = "DISABLED";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 

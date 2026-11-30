@@ -449,6 +449,15 @@ public final class ErpErrorCode {
     /** 候选人编号已存在 */
     public static final int CANDIDATE_CODE_CONFLICT = 40958;
 
+    /** 考勤增强参数非法（班次编码/名称、上下班时间、工时或排班信息校验失败） */
+    public static final int HR_ATTENDANCE_INVALID = 40040;
+
+    /** 班次不存在 */
+    public static final int SHIFT_NOT_FOUND = 40454;
+
+    /** 班次编码已存在 */
+    public static final int SHIFT_CODE_CONFLICT = 40959;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -595,7 +604,10 @@ public final class ErpErrorCode {
             Map.entry(OFFER_NOT_FOUND, "招聘 Offer 不存在或无权访问"),
             Map.entry(CANDIDATE_STATE_CONFLICT, "候选人当前状态不允许该操作"),
             Map.entry(OFFER_STATE_CONFLICT, "Offer 当前状态不允许该操作"),
-            Map.entry(CANDIDATE_CODE_CONFLICT, "候选人编号已存在"));
+            Map.entry(CANDIDATE_CODE_CONFLICT, "候选人编号已存在"),
+            Map.entry(HR_ATTENDANCE_INVALID, "考勤增强参数非法：请检查班次编码、名称、上下班时间与工时"),
+            Map.entry(SHIFT_NOT_FOUND, "班次不存在或无权访问"),
+            Map.entry(SHIFT_CODE_CONFLICT, "班次编码已存在"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。
