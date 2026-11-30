@@ -53,8 +53,9 @@ INBOUND_MARKERS = (
 AUDITED_HELPERS = ("RemoteHttpSupport", "InternalTokenSupport", "InternalTokenProperties")
 
 # 令牌头的显式设置迹象：覆盖「统一入口以外的自建属性」写法
-# （如 gateway 用 GatewayContract.Headers.INTERNAL_TOKEN、agent 用字面量）。
+# （如 gateway 用 GatewayContract.Headers.INTERNAL_TOKEN）。
 # 这类写法虽然口径不统一，但确实带了令牌，不作为违规——口径统一由 resolveToken 规则约束。
+# 注：agent/PlatformToolClient 已于 2026-11-30 改为 InternalTokenSupport.token()/headerName()。
 TOKEN_HEADER_MARKERS = ("INTERNAL_TOKEN", "X-Internal-Token")
 
 # 实际发起请求的迹象：只有路径字符串（如 SecurityConfig 的白名单）不算出站调用
