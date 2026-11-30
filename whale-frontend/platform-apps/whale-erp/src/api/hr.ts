@@ -555,6 +555,11 @@ export function updateHrOrg(code: string, input: OrgUnitInput): Promise<OrgUnitV
   return http.put<OrgUnitView>(`/erp/v1/hr/org/${code}`, input);
 }
 
+/** 组织启停：停用级联全部下级组织 */
+export function changeHrOrgStatus(code: string, status: string): Promise<OrgUnitView[]> {
+  return http.post<OrgUnitView[]>(`/erp/v1/hr/org/${code}/status`, { status });
+}
+
 /** 员工分页 */
 export function pageEmployees(params: HrQueryParams = {}): Promise<PageResult<EmployeeView>> {
   return http.get<PageResult<EmployeeView>>(`/erp/v1/hr/employee/page?${buildQuery(params)}`);

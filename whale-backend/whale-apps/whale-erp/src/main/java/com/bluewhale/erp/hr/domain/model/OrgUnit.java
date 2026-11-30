@@ -57,4 +57,16 @@ public class OrgUnit {
     public boolean enabled() {
         return HrStatus.ORG_ENABLED.equals(status);
     }
+
+    /**
+     * 变更组织状态。
+     *
+     * @param target 目标状态：ENABLED / DISABLED
+     */
+    public void changeStatus(String target) {
+        if (!HrStatus.ORG_ENABLED.equals(target) && !HrStatus.ORG_DISABLED.equals(target)) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "组织状态仅支持启用或停用");
+        }
+        this.status = target;
+    }
 }

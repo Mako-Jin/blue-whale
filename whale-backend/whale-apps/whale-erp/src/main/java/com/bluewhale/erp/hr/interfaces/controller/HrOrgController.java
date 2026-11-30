@@ -4,6 +4,7 @@ import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.erp.hr.application.command.OrgStatusCommand;
 import com.bluewhale.erp.hr.application.command.OrgUnitSaveCommand;
 import com.bluewhale.erp.hr.application.service.OrgAppService;
 import com.bluewhale.erp.hr.application.view.OrgUnitView;
@@ -71,5 +72,20 @@ public class HrOrgController {
     public Result<OrgUnitView> update(@PathVariable String code,
                                       @Valid @RequestBody OrgUnitSaveCommand command) {
         return Result.ok(orgAppService.update(code, command));
+    }
+
+    /**
+     * 组织启停：停用级联全部下级组织，启用仅恢复当前组织。
+     *
+     * @param code 组织编码
+     * @param command 启停命令
+     * @return 受影响的组织列表
+     */
+    @PostMapping("/{code}/status")
+    @RequirePermission("sys:erp:hr:org:update")
+    @AuditLog(operation = "组织启停", targetType = "erp_hr_org_unit", type = OperateType.UPDATE)
+    public Result<List<OrgUnitView>> changeStatus(@PathVariable String code,
+                                                  @Valid @RequestBody OrgStatusCommand command) {
+        return Result.ok(orgAppService.changeStatus(code, command));
     }
 }

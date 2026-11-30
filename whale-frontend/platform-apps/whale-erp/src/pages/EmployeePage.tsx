@@ -26,6 +26,7 @@ import {
   candidateStatusColor,
   candidateStatusLabel,
   changeHeadcountStatus,
+  changeHrOrgStatus,
   changePositionStatus,
   changeTypeLabel,
   contractStatusColor,
@@ -1747,6 +1748,12 @@ export default function EmployeePage() {
     setVersion((value) => value + 1);
   };
 
+  const handleOrgStatus = async (record: OrgUnitView) => {
+    await changeHrOrgStatus(record.code, record.status === 'ENABLED' ? 'DISABLED' : 'ENABLED');
+    message.success(t('ehr.org.statusChanged'));
+    setVersion((value) => value + 1);
+  };
+
   const orgColumns: TableProps<OrgUnitView>['columns'] = [
     { title: t('ehr.org.code'), dataIndex: 'code', key: 'code', width: 140 },
     { title: t('ehr.org.name'), dataIndex: 'name', key: 'name' },
@@ -1764,19 +1771,33 @@ export default function EmployeePage() {
     {
       title: t('common.actions'),
       key: 'action',
-      width: 100,
+      width: 160,
       render: (_, record) =>
         hasPermission('sys:erp:hr:org:update') ? (
-          <Button
-            type="link"
-            size="small"
-            onClick={() => {
-              setEditingOrg(record);
-              setOrgModalOpen(true);
-            }}
-          >
-            {t('common.edit')}
-          </Button>
+          <Space size="small">
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                setEditingOrg(record);
+                setOrgModalOpen(true);
+              }}
+            >
+              {t('common.edit')}
+            </Button>
+            <Popconfirm
+              title={
+                record.status === 'ENABLED'
+                  ? t('ehr.org.confirmDisable')
+                  : t('ehr.org.confirmEnable')
+              }
+              onConfirm={() => handleOrgStatus(record)}
+            >
+              <Button type="link" size="small" danger={record.status === 'ENABLED'}>
+                {record.status === 'ENABLED' ? t('ehr.org.disable') : t('ehr.org.enable')}
+              </Button>
+            </Popconfirm>
+          </Space>
         ) : null,
     },
   ];

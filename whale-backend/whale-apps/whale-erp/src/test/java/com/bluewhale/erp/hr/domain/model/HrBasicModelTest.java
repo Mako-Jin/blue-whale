@@ -47,6 +47,22 @@ class HrBasicModelTest {
     }
 
     @Test
+    @DisplayName("组织状态仅支持启用或停用")
+    void shouldRejectIllegalOrgStatus() {
+        OrgUnit org = new OrgUnit();
+        org.setCode("ORG-01");
+        org.setName("总部");
+        org.setStatus(HrStatus.ORG_ENABLED);
+
+        BizException exception = assertThrows(BizException.class, () -> org.changeStatus("BOGUS"));
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+
+        org.changeStatus(HrStatus.ORG_DISABLED);
+        assertFalse(org.enabled());
+    }
+
+    @Test
     @DisplayName("考勤期间缺失拒绝")
     void shouldRejectAttendanceWithoutPeriod() {
         AttendanceSummary attendance = new AttendanceSummary();

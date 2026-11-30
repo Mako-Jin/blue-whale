@@ -2,11 +2,14 @@ package com.bluewhale.erp.hr.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.common.ErpErrorCode;
+import com.bluewhale.erp.hr.application.command.OrgStatusCommand;
 import com.bluewhale.erp.hr.application.command.OrgUnitSaveCommand;
 import com.bluewhale.erp.hr.application.view.OrgUnitView;
+import com.bluewhale.erp.hr.domain.model.Employee;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.OrgUnit;
+import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
 import com.bluewhale.erp.hr.domain.repository.HrOrgRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -30,7 +35,9 @@ class OrgAppServiceImplTest {
 
     private final HrOrgRepository orgRepository = mock(HrOrgRepository.class);
 
-    private final OrgAppServiceImpl service = new OrgAppServiceImpl(orgRepository);
+    private final EmployeeRepository employeeRepository = mock(EmployeeRepository.class);
+
+    private final OrgAppServiceImpl service = new OrgAppServiceImpl(orgRepository, employeeRepository);
 
     @Test
     @DisplayName("新增顶级组织默认启用")
@@ -103,6 +110,104 @@ class OrgAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("上级组织不能设为自身下级")
+    void shouldRejectDescendantParent() {
+        OrgUnit root = org();
+        OrgUnit child = org(2L, "ORG-02", "ORG-01");
+        when(orgRepository.findByCode("ORG-01")).thenReturn(Optional.of(root));
+        when(orgRepository.findByCode("ORG-02")).thenReturn(Optional.of(child));
+        when(orgRepository.list(any())).thenReturn(List.of(root, child));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.update("ORG-01", command("ORG-01", "总部", "ORG-02")));
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+        verify(orgRepository, never()).update(any(OrgUnit.class));
+    }
+
+    @Test
+    @DisplayName("停用组织级联停用全部下级")
+    void shouldCascadeDisableSubtree() {
+        OrgUnit root = org();
+        OrgUnit child = org(2L, "ORG-02", "ORG-01");
+        OrgUnit grandchild = org(3L, "ORG-03", "ORG-02");
+        when(orgRepository.findByCode("ORG-01")).thenReturn(Optional.of(root));
+        when(orgRepository.list(any())).thenReturn(List.of(root, child, grandchild));
+        when(employeeRepository.listActive()).thenReturn(List.of());
+
+        List<OrgUnitView> views = service.changeStatus("ORG-01", status(HrStatus.ORG_DISABLED));
+
+        assertEquals(3, views.size());
+        assertEquals(HrStatus.ORG_DISABLED, root.getStatus());
+        assertEquals(HrStatus.ORG_DISABLED, child.getStatus());
+        assertEquals(HrStatus.ORG_DISABLED, grandchild.getStatus());
+        verify(orgRepository, times(3)).update(any(OrgUnit.class));
+    }
+
+    @Test
+    @DisplayName("子树存在在职员工拒绝停用")
+    void shouldRejectDisableWhenSubtreeHasActiveEmployee() {
+        OrgUnit root = org();
+        OrgUnit child = org(2L, "ORG-02", "ORG-01");
+        when(orgRepository.findByCode("ORG-01")).thenReturn(Optional.of(root));
+        when(orgRepository.list(any())).thenReturn(List.of(root, child));
+        Employee employee = new Employee();
+        employee.setEmployeeNo("E001");
+        employee.setOrgCode("ORG-02");
+        when(employeeRepository.listActive()).thenReturn(List.of(employee));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.changeStatus("ORG-01", status(HrStatus.ORG_DISABLED)));
+
+        assertEquals(ErpErrorCode.HR_STATE_CONFLICT, exception.getCode());
+        verify(orgRepository, never()).update(any(OrgUnit.class));
+    }
+
+    @Test
+    @DisplayName("启用组织要求上级已启用")
+    void shouldRejectEnableWhenParentDisabled() {
+        OrgUnit child = org(2L, "ORG-02", "ORG-01");
+        child.setStatus(HrStatus.ORG_DISABLED);
+        OrgUnit parent = org();
+        parent.setStatus(HrStatus.ORG_DISABLED);
+        when(orgRepository.findByCode("ORG-02")).thenReturn(Optional.of(child));
+        when(orgRepository.findByCode("ORG-01")).thenReturn(Optional.of(parent));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.changeStatus("ORG-02", status(HrStatus.ORG_ENABLED)));
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+        verify(orgRepository, never()).update(any(OrgUnit.class));
+    }
+
+    @Test
+    @DisplayName("启用仅恢复当前组织")
+    void shouldEnableSingleOrg() {
+        OrgUnit child = org(2L, "ORG-02", "ORG-01");
+        child.setStatus(HrStatus.ORG_DISABLED);
+        when(orgRepository.findByCode("ORG-02")).thenReturn(Optional.of(child));
+        when(orgRepository.findByCode("ORG-01")).thenReturn(Optional.of(org()));
+
+        List<OrgUnitView> views = service.changeStatus("ORG-02", status(HrStatus.ORG_ENABLED));
+
+        assertEquals(1, views.size());
+        assertEquals(HrStatus.ORG_ENABLED, child.getStatus());
+        verify(orgRepository, times(1)).update(any(OrgUnit.class));
+    }
+
+    @Test
+    @DisplayName("非法组织状态拒绝")
+    void shouldRejectIllegalStatus() {
+        when(orgRepository.findByCode("ORG-01")).thenReturn(Optional.of(org()));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.changeStatus("ORG-01", status("BOGUS")));
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+        verify(orgRepository, never()).update(any(OrgUnit.class));
+    }
+
+    @Test
     @DisplayName("组织列表返回视图")
     void shouldListOrgs() {
         when(orgRepository.list(any())).thenReturn(List.of(org()));
@@ -131,15 +236,40 @@ class OrgAppServiceImplTest {
     }
 
     /**
+     * 构造启停命令。
+     *
+     * @param status 目标状态
+     * @return 命令
+     */
+    private OrgStatusCommand status(String status) {
+        OrgStatusCommand command = new OrgStatusCommand();
+        command.setStatus(status);
+        return command;
+    }
+
+    /**
      * 构造组织。
      *
      * @return 组织
      */
     private OrgUnit org() {
+        return org(1L, "ORG-01", null);
+    }
+
+    /**
+     * 构造组织。
+     *
+     * @param id 主键
+     * @param code 编码
+     * @param parentCode 上级编码
+     * @return 组织
+     */
+    private OrgUnit org(Long id, String code, String parentCode) {
         OrgUnit org = new OrgUnit();
-        org.setId(1L);
-        org.setCode("ORG-01");
-        org.setName("总部");
+        org.setId(id);
+        org.setCode(code);
+        org.setName("组织" + code);
+        org.setParentCode(parentCode);
         org.setStatus(HrStatus.ORG_ENABLED);
         return org;
     }
