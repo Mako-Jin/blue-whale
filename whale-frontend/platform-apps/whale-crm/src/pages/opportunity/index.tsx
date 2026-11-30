@@ -34,6 +34,7 @@ import {
   type OpportunityView,
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
+import { DateInput, DateTimeInput } from '../../utils/date-input';
 import {
   OPPORTUNITY_STAGE_COLOR,
   OPPORTUNITY_STAGE_LABEL_KEYS,
@@ -253,7 +254,7 @@ function OpportunityFormModal({ open, initial, onCancel, onSaved }: OpportunityF
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="expectedCloseDate" label={t('op.expectedCloseDate')} style={{ flex: 1 }}>
-            <Input placeholder="yyyy-MM-dd" />
+            <DateInput />
           </Form.Item>
           <Form.Item name="probability" label={t('op.probability')} style={{ flex: 1 }}>
             <InputNumber min={0} max={100} precision={0} style={{ width: '100%' }} />
@@ -269,7 +270,7 @@ function OpportunityFormModal({ open, initial, onCancel, onSaved }: OpportunityF
         </Space>
         <Space size={12} style={{ display: 'flex' }}>
           <Form.Item name="nextActionAt" label={t('op.nextActionAt')} style={{ flex: 1 }}>
-            <Input placeholder="yyyy-MM-dd HH:mm:ss" />
+            <DateTimeInput />
           </Form.Item>
           <Form.Item name="ownerId" label={t('common.employeeId')} style={{ flex: 1 }}>
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
@@ -582,10 +583,10 @@ function OpportunityFunnelTab() {
           <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 140 }} />
         </Form.Item>
         <Form.Item name="expectedCloseFrom">
-          <Input placeholder={t('op.closeFromPlaceholder')} style={{ width: 210 }} />
+          <DateInput style={{ width: 210 }} />
         </Form.Item>
         <Form.Item name="expectedCloseTo">
-          <Input placeholder={t('op.closeToPlaceholder')} style={{ width: 210 }} />
+          <DateInput style={{ width: 210 }} />
         </Form.Item>
         <Form.Item>
           <Space>
@@ -798,10 +799,10 @@ function OpportunityListTab() {
           <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="expectedCloseFrom">
-          <Input placeholder={t('op.closeFromShort')} style={{ width: 190 }} />
+          <DateInput style={{ width: 190 }} />
         </Form.Item>
         <Form.Item name="expectedCloseTo">
-          <Input placeholder={t('op.closeToShort')} style={{ width: 190 }} />
+          <DateInput style={{ width: 190 }} />
         </Form.Item>
         <Form.Item>
           <Space>

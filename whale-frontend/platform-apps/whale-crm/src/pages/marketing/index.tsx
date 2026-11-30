@@ -20,6 +20,7 @@ import {
 } from 'antd';
 import type { TableProps } from 'antd';
 import { hasPermission } from '../../utils/permission';
+import { DateInput } from '../../utils/date-input';
 import {
   changeCampaignStatus,
   changeNurtureStatus,
@@ -509,10 +510,10 @@ function CampaignPanel() {
           </Space>
           <Space size={12} style={{ display: 'flex' }}>
             <Form.Item name="plannedStart" label={t('common.startDate')} style={{ flex: 1 }}>
-              <Input placeholder="yyyy-MM-dd" />
+              <DateInput />
             </Form.Item>
             <Form.Item name="plannedEnd" label={t('common.endDate')} style={{ flex: 1 }}>
-              <Input placeholder="yyyy-MM-dd" />
+              <DateInput />
             </Form.Item>
           </Space>
         </Form>
@@ -825,7 +826,7 @@ function NurturePanel() {
               <InputNumber min={1} precision={0} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item name="planDate" label={t('mkt.nurture.planDate')} style={{ flex: 1 }}>
-              <Input placeholder="yyyy-MM-dd" />
+              <DateInput />
             </Form.Item>
           </Space>
           <Space size={12} style={{ display: 'flex' }}>

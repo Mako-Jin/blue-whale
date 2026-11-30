@@ -33,6 +33,7 @@ import {
   type QuoteView,
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
+import { DateInput } from '../../utils/date-input';
 import {
   QUOTE_STATUS_COLOR,
   QUOTE_STATUS_LABEL_KEYS,
@@ -246,7 +247,7 @@ function QuoteFormModal({ open, initial, onCancel, onSaved }: QuoteFormModalProp
             />
           </Form.Item>
           <Form.Item name="validUntil" label={t('qt.validUntil')} style={{ flex: 1 }}>
-            <Input placeholder="yyyy-MM-dd" />
+            <DateInput />
           </Form.Item>
           <Form.Item name="discountAmount" label={t('qt.discountAmount')} style={{ flex: 1 }}>
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />

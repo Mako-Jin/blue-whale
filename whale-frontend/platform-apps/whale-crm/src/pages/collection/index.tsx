@@ -30,6 +30,7 @@ import {
   type CollectionPlanView,
 } from '../../api/commerce';
 import { hasPermission } from '../../utils/permission';
+import { DateInput } from '../../utils/date-input';
 import { useI18n } from '../../i18n';
 import { tt } from '../../i18n/t';
 import {
@@ -251,7 +252,7 @@ function PlanEditorModal({ open, contractId, onCancel, onSaved }: PlanEditorProp
                         rules={[{ required: true, message: t('col.requiredPlannedDate') }]}
                         style={{ marginBottom: 0 }}
                       >
-                        <Input placeholder="yyyy-MM-dd" />
+                        <DateInput />
                       </Form.Item>
                     ),
                   },
@@ -368,7 +369,7 @@ function PromiseModal({ plan, onCancel, onSaved }: PromiseModalProps) {
           label={t('col.promiseDate')}
           rules={[{ required: true, message: t('col.requiredPromiseDate') }]}
         >
-          <Input placeholder="yyyy-MM-dd" />
+          <DateInput />
         </Form.Item>
         <Form.Item
           name="promiseAmount"
@@ -453,7 +454,7 @@ function ActionModal({ plan, onCancel, onSaved }: ActionModalProps) {
         {actionType === 'PROMISE' && (
           <>
             <Form.Item name="promiseDate" label={t('col.promiseDate')}>
-              <Input placeholder="yyyy-MM-dd" />
+              <DateInput />
             </Form.Item>
             <Form.Item name="promiseAmount" label={t('col.promiseAmount')}>
               <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />

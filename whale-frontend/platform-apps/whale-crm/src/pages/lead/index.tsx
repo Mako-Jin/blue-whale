@@ -33,6 +33,7 @@ import {
   type LeadView,
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
+import { DateInput, DateTimeInput } from '../../utils/date-input';
 import {
   FOLLOW_UP_CHANNEL_LABEL_KEYS,
   LEAD_STATUS_COLOR,
@@ -531,7 +532,7 @@ function LeadConvertModal({ lead, onCancel, onSaved }: LeadConvertModalProps) {
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="expectedCloseDate" label={t('ld.expectedCloseDate')} style={{ flex: 1 }}>
-            <Input placeholder="yyyy-MM-dd" />
+            <DateInput />
           </Form.Item>
         </Space>
       </Form>
@@ -710,7 +711,7 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
             <Input maxLength={200} />
           </Form.Item>
           <Form.Item name="nextActionAt" label={t('ld.nextActionAt')}>
-            <Input placeholder="yyyy-MM-dd HH:mm:ss" />
+            <DateTimeInput />
           </Form.Item>
         </Form>
       </Modal>

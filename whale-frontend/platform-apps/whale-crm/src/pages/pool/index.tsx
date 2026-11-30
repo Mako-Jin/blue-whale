@@ -26,7 +26,6 @@ import {
   listOwnerLogs,
   pagePoolCustomers,
   recyclePool,
-  releasePoolCustomer,
   savePoolRule,
   type CustomerPageQuery,
   type CustomerView,
@@ -58,12 +57,6 @@ interface PoolFilterValues {
 interface AssignFormValues {
   ownerId: number;
   deptId?: number | null;
-  remark?: string;
-}
-
-/** 释放表单值 */
-interface ReleaseFormValues {
-  customerId: number;
   remark?: string;
 }
 
@@ -229,8 +222,6 @@ export default function PoolList() {
 
   const [assignTarget, setAssignTarget] = useState<CustomerView | null>(null);
   const [assignForm] = Form.useForm<AssignFormValues>();
-  const [releaseOpen, setReleaseOpen] = useState(false);
-  const [releaseForm] = Form.useForm<ReleaseFormValues>();
   const [ruleOpen, setRuleOpen] = useState(false);
 
   const [logsTarget, setLogsTarget] = useState<CustomerView | null>(null);
@@ -338,24 +329,6 @@ export default function PoolList() {
       message.success(t('pool.assigned'));
       setAssignTarget(null);
       assignForm.resetFields();
-      reload();
-    } catch (error) {
-      if (error instanceof Error) {
-        message.error(errorText(error));
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleRelease = async () => {
-    setSaving(true);
-    try {
-      const values = await releaseForm.validateFields();
-      await releasePoolCustomer(values.customerId, values.remark);
-      message.success(t('pool.released'));
-      setReleaseOpen(false);
-      releaseForm.resetFields();
       reload();
     } catch (error) {
       if (error instanceof Error) {
@@ -536,9 +509,6 @@ export default function PoolList() {
             {hasPermission('sys:crm:pool:rule') && (
               <Button onClick={() => setRuleOpen(true)}>{t('pool.ruleButton')}</Button>
             )}
-            {hasPermission('sys:crm:pool:release') && (
-              <Button onClick={() => setReleaseOpen(true)}>{t('pool.releaseButton')}</Button>
-            )}
             {hasPermission('sys:crm:pool:recycle') && (
               <Popconfirm
                 title={t('pool.recycleConfirmTitle')}
@@ -603,33 +573,6 @@ export default function PoolList() {
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="remark" label={t('pool.assignRemark')}>
-            <Input.TextArea rows={2} maxLength={255} />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        open={releaseOpen}
-        title={t('pool.releaseTitle')}
-        okText={t('cust.release')}
-        cancelText={t('common.cancel')}
-        confirmLoading={saving}
-        onOk={handleRelease}
-        onCancel={() => {
-          setReleaseOpen(false);
-          releaseForm.resetFields();
-        }}
-      >
-        <Form form={releaseForm} layout="vertical">
-          <Form.Item
-            name="customerId"
-            label={t('common.customerId')}
-            rules={[{ required: true, message: t('pool.requiredCustomerId') }]}
-            extra={t('pool.releaseHint')}
-          >
-            <InputNumber min={1} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="remark" label={t('pool.releaseReason')}>
             <Input.TextArea rows={2} maxLength={255} />
           </Form.Item>
         </Form>

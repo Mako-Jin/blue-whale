@@ -44,6 +44,7 @@ import {
   type FollowUpView,
 } from '../../api/crm';
 import { hasPermission } from '../../utils/permission';
+import { DateTimeInput } from '../../utils/date-input';
 import {
   CUSTOMER_LEVEL_LABEL_KEYS,
   CUSTOMER_STATUS_LABEL_KEYS,
@@ -448,7 +449,7 @@ function FollowUpModal({ open, customerId, onCancel, onSaved }: FollowUpModalPro
           label={t('custDetail.nextActionAt')}
           extra={t('custDetail.nextActionAtHint')}
         >
-          <Input placeholder="2026-11-10 10:00:00" maxLength={19} />
+          <DateTimeInput />
         </Form.Item>
       </Form>
     </Modal>

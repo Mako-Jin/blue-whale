@@ -424,7 +424,7 @@ export function deleteAddress(addressId: number): Promise<void> {
   return http.del<void>(`/crm/v1/customer/address/${addressId}`);
 }
 
-/** 客户跟进分页 */
+/** 客户跟进分页（后端 append-only：仅分页与新增，无修改 / 删除接口） */
 export function pageFollowUps(
   customerId: number,
   current: number,
