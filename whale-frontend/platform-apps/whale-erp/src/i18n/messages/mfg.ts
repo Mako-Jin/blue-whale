@@ -46,6 +46,16 @@ export const mfgMessages = defineMessages(
     'mfg.forecast.detailTitle': '需求预测 {batchNo}',
     'mfg.forecast.detailTitleFallback': '需求预测详情',
     'mfg.forecast.totalQuantityWithValue': '总数量：{value}',
+    'mfg.forecast.accuracyEntry': '准确率回算',
+    'mfg.forecast.accuracyTitle': '预测准确率回算',
+    'mfg.forecast.accuracySearchPlaceholder': '物料编码 / 名称',
+    'mfg.forecast.accuracyForecast': '预测数量',
+    'mfg.forecast.accuracyActual': '实际发货',
+    'mfg.forecast.accuracyVariance': '偏差',
+    'mfg.forecast.accuracyRate': '准确率',
+    'mfg.forecast.accuracyEmpty': '该期间没有已发布预测',
+    'mfg.forecast.accuracyHint':
+      '口径：取该期间最新已发布版本预测数量，对比实际发货出库数量（不含退货冲减）；准确率 = max(0, 1 − |实际 − 预测| / max(实际, 1))。',
 
     'mfg.mps.created': '主生产计划已创建',
     'mfg.mps.released': '主生产计划已下达',
@@ -362,6 +372,16 @@ export const mfgMessages = defineMessages(
     'mfg.forecast.detailTitle': 'Demand forecast {batchNo}',
     'mfg.forecast.detailTitleFallback': 'Demand forecast details',
     'mfg.forecast.totalQuantityWithValue': 'Total quantity: {value}',
+    'mfg.forecast.accuracyEntry': 'Accuracy',
+    'mfg.forecast.accuracyTitle': 'Forecast accuracy',
+    'mfg.forecast.accuracySearchPlaceholder': 'Item code / name',
+    'mfg.forecast.accuracyForecast': 'Forecast qty',
+    'mfg.forecast.accuracyActual': 'Actual shipped',
+    'mfg.forecast.accuracyVariance': 'Variance',
+    'mfg.forecast.accuracyRate': 'Accuracy',
+    'mfg.forecast.accuracyEmpty': 'No published forecast for this period',
+    'mfg.forecast.accuracyHint':
+      'Basis: latest published forecast for the period compared with actual shipment outbound quantity (returns not deducted); accuracy = max(0, 1 − |actual − forecast| / max(actual, 1)).',
 
     'mfg.mps.created': 'MPS plan created',
     'mfg.mps.released': 'MPS plan released',

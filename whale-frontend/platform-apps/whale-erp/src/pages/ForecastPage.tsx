@@ -20,8 +20,10 @@ import {
   cancelForecast,
   createForecast,
   getForecast,
+  getForecastAccuracy,
   pageForecasts,
   publishForecast,
+  type ForecastAccuracyView,
   type ForecastLineView,
   type ForecastView,
 } from '../api/mfg';
@@ -56,6 +58,11 @@ export default function ForecastPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<ForecastView | null>(null);
   const [items, setItems] = useState<ErpItem[]>([]);
+  const [accuracyOpen, setAccuracyOpen] = useState(false);
+  const [accuracyPeriod, setAccuracyPeriod] = useState<Dayjs>(dayjs());
+  const [accuracyKeyword, setAccuracyKeyword] = useState('');
+  const [accuracyRows, setAccuracyRows] = useState<ForecastAccuracyView[]>([]);
+  const [accuracyLoading, setAccuracyLoading] = useState(false);
   const [form] = Form.useForm<ForecastFormValues>();
 
   const load = useCallback(async () => {
@@ -115,6 +122,23 @@ export default function ForecastPage() {
 
   const handleDetail = async (id: number) => {
     setDetail(await getForecast(id));
+  };
+
+  const loadAccuracy = useCallback(async (period: Dayjs, kw: string) => {
+    setAccuracyLoading(true);
+    try {
+      setAccuracyRows(await getForecastAccuracy(period.format('YYYY-MM'), kw));
+    } finally {
+      setAccuracyLoading(false);
+    }
+  }, []);
+
+  const openAccuracy = () => {
+    const period = dayjs();
+    setAccuracyPeriod(period);
+    setAccuracyKeyword('');
+    setAccuracyOpen(true);
+    void loadAccuracy(period, '');
   };
 
   const columns: TableProps<ForecastView>['columns'] = [
@@ -177,6 +201,40 @@ export default function ForecastPage() {
     { title: t('mfg.forecast.quantity'), dataIndex: 'quantity', key: 'quantity', width: 120, render: quantity },
   ];
 
+  const accuracyColumns: TableProps<ForecastAccuracyView>['columns'] = [
+    { title: t('mfg.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
+    { title: t('mfg.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
+    { title: t('mfg.common.uom'), dataIndex: 'uom', key: 'uom', width: 80 },
+    {
+      title: t('mfg.forecast.accuracyForecast'),
+      dataIndex: 'forecastQuantity',
+      key: 'forecastQuantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('mfg.forecast.accuracyActual'),
+      dataIndex: 'actualQuantity',
+      key: 'actualQuantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('mfg.forecast.accuracyVariance'),
+      dataIndex: 'variance',
+      key: 'variance',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('mfg.forecast.accuracyRate'),
+      dataIndex: 'accuracyRate',
+      key: 'accuracyRate',
+      width: 110,
+      render: (value) => `${(Number(value) * 100).toFixed(2)}%`,
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
@@ -211,6 +269,9 @@ export default function ForecastPage() {
           <Button type="primary" onClick={openCreate}>
             {t('mfg.forecast.create')}
           </Button>
+        ) : null}
+        {hasPermission('sys:erp:forecast:accuracy') ? (
+          <Button onClick={openAccuracy}>{t('mfg.forecast.accuracyEntry')}</Button>
         ) : null}
       </Space>
       <Table<ForecastView> rowKey="id" loading={loading} columns={columns} dataSource={data} />
@@ -312,6 +373,49 @@ export default function ForecastPage() {
             />
           </Space>
         ) : null}
+      </Modal>
+      <Modal
+        open={accuracyOpen}
+        title={t('mfg.forecast.accuracyTitle')}
+        footer={null}
+        width={880}
+        onCancel={() => setAccuracyOpen(false)}
+        destroyOnHidden
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Space wrap>
+            <DatePicker
+              picker="month"
+              format="YYYY-MM"
+              value={accuracyPeriod}
+              onChange={(value) => {
+                if (value) {
+                  setAccuracyPeriod(value);
+                  void loadAccuracy(value, accuracyKeyword);
+                }
+              }}
+            />
+            <Input.Search
+              allowClear
+              placeholder={t('mfg.forecast.accuracySearchPlaceholder')}
+              style={{ width: 240 }}
+              onSearch={(value) => {
+                setAccuracyKeyword(value);
+                void loadAccuracy(accuracyPeriod, value);
+              }}
+            />
+          </Space>
+          <Table<ForecastAccuracyView>
+            rowKey={(record) => `${record.period}-${record.itemId ?? record.itemCode}`}
+            size="small"
+            loading={accuracyLoading}
+            columns={accuracyColumns}
+            dataSource={accuracyRows}
+            pagination={false}
+            locale={{ emptyText: t('mfg.forecast.accuracyEmpty') }}
+          />
+          <span>{t('mfg.forecast.accuracyHint')}</span>
+        </Space>
       </Modal>
     </Space>
   );

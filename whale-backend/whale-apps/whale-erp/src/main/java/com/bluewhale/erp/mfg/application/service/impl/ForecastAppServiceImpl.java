@@ -5,20 +5,29 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.masterdata.domain.model.MasterDataStatus;
 import com.bluewhale.erp.mfg.application.command.ForecastCreateCommand;
 import com.bluewhale.erp.mfg.application.service.ForecastAppService;
+import com.bluewhale.erp.mfg.application.view.ForecastAccuracyView;
 import com.bluewhale.erp.mfg.application.view.ForecastView;
 import com.bluewhale.erp.mfg.domain.model.Forecast;
+import com.bluewhale.erp.mfg.domain.model.ForecastAccuracyQuery;
 import com.bluewhale.erp.mfg.domain.model.ForecastLine;
 import com.bluewhale.erp.mfg.domain.model.MfgQuery;
 import com.bluewhale.erp.mfg.domain.model.MfgStatus;
 import com.bluewhale.erp.mfg.domain.repository.ForecastRepository;
 import com.bluewhale.erp.scm.domain.port.ItemCatalog;
 import com.bluewhale.erp.scm.domain.port.ItemSnapshot;
+import com.bluewhale.erp.scm.domain.port.ShipmentCatalog;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 /**
  * 需求预测应用服务实现。
@@ -35,6 +44,8 @@ public class ForecastAppServiceImpl implements ForecastAppService {
     private final ForecastRepository forecastRepository;
 
     private final ItemCatalog itemCatalog;
+
+    private final ShipmentCatalog shipmentCatalog;
 
     @Override
     public PageResult<ForecastView> page(MfgQuery query) {
@@ -96,6 +107,46 @@ public class ForecastAppServiceImpl implements ForecastAppService {
         forecast.cancel();
         forecastRepository.update(forecast);
         return ForecastView.of(forecast);
+    }
+
+    @Override
+    public List<ForecastAccuracyView> accuracy(ForecastAccuracyQuery query) {
+        String period = requirePeriod(query.getPeriod());
+        Optional<Forecast> latest = forecastRepository.findLatestPublished(period);
+        if (latest.isEmpty() || latest.get().getLines() == null || latest.get().getLines().isEmpty()) {
+            return List.of();
+        }
+        YearMonth yearMonth = YearMonth.parse(period);
+        LocalDateTime from = yearMonth.atDay(1).atStartOfDay();
+        LocalDateTime to = yearMonth.plusMonths(1).atDay(1).atStartOfDay();
+        Map<Long, BigDecimal> shipped = shipmentCatalog.shippedQuantityByItem(from, to);
+        List<ForecastAccuracyView> views = new ArrayList<>();
+        for (ForecastLine line : latest.get().getLines()) {
+            if (!matches(line, query.getKeyword())) {
+                continue;
+            }
+            BigDecimal actual = line.getItemId() == null
+                    ? BigDecimal.ZERO
+                    : shipped.getOrDefault(line.getItemId(), BigDecimal.ZERO);
+            views.add(ForecastAccuracyView.of(period, line, actual));
+        }
+        return views;
+    }
+
+    /**
+     * 判断分录是否匹配物料关键字。
+     *
+     * @param line 预测分录
+     * @param keyword 物料关键字（编码或名称，可空）
+     * @return 匹配或关键字为空返回 true
+     */
+    private boolean matches(ForecastLine line, String keyword) {
+        if (!StringUtils.hasText(keyword)) {
+            return true;
+        }
+        String value = keyword.trim().toLowerCase();
+        return (line.getItemCode() != null && line.getItemCode().toLowerCase().contains(value))
+                || (line.getItemName() != null && line.getItemName().toLowerCase().contains(value));
     }
 
     /**

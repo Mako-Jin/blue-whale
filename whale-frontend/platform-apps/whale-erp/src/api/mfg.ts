@@ -312,6 +312,29 @@ export function cancelForecast(id: number): Promise<ForecastView> {
   return http.post<ForecastView>(`/erp/v1/mfg/forecast/${id}/cancel`);
 }
 
+/** 预测准确率回算行 */
+export interface ForecastAccuracyView {
+  period: string;
+  itemId?: number;
+  itemCode: string;
+  itemName?: string;
+  uom?: string;
+  forecastQuantity: number;
+  actualQuantity: number;
+  variance: number;
+  accuracyRate: number;
+}
+
+/** 预测准确率回算（按期间，取最新已发布版本预测对比实际发货） */
+export function getForecastAccuracy(
+  period: string,
+  keyword?: string,
+): Promise<ForecastAccuracyView[]> {
+  const search = new URLSearchParams({ period });
+  if (keyword) search.set('keyword', keyword);
+  return http.get<ForecastAccuracyView[]>(`/erp/v1/mfg/forecast/accuracy?${search.toString()}`);
+}
+
 /** 主生产计划分页 */
 export function pageMpsPlans(params: MfgQueryParams = {}): Promise<PageResult<MpsPlanView>> {
   return http.get<PageResult<MpsPlanView>>(`/erp/v1/mfg/mps/page?${buildQuery(params)}`);

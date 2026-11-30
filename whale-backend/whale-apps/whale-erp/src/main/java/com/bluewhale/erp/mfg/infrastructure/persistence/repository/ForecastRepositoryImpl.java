@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.erp.mfg.domain.model.Forecast;
 import com.bluewhale.erp.mfg.domain.model.ForecastLine;
 import com.bluewhale.erp.mfg.domain.model.MfgQuery;
+import com.bluewhale.erp.mfg.domain.model.MfgStatus;
 import com.bluewhale.erp.mfg.domain.repository.ForecastRepository;
 import com.bluewhale.erp.mfg.infrastructure.persistence.entity.ForecastEntity;
 import com.bluewhale.erp.mfg.infrastructure.persistence.entity.ForecastLineEntity;
@@ -54,6 +55,25 @@ public class ForecastRepositoryImpl implements ForecastRepository {
         Forecast forecast = toDomain(entity);
         forecast.setLines(forecastLineMapper.selectList(new LambdaQueryWrapper<ForecastLineEntity>()
                         .eq(ForecastLineEntity::getForecastId, id)
+                        .orderByAsc(ForecastLineEntity::getLineNo))
+                .stream().map(this::toDomain).toList());
+        return Optional.of(forecast);
+    }
+
+    @Override
+    public Optional<Forecast> findLatestPublished(String period) {
+        ForecastEntity entity = forecastMapper.selectOne(new LambdaQueryWrapper<ForecastEntity>()
+                .eq(ForecastEntity::getPeriod, period)
+                .eq(ForecastEntity::getStatus, MfgStatus.PUBLISHED)
+                .orderByDesc(ForecastEntity::getVersion)
+                .orderByDesc(ForecastEntity::getId)
+                .last("limit 1"));
+        if (entity == null) {
+            return Optional.empty();
+        }
+        Forecast forecast = toDomain(entity);
+        forecast.setLines(forecastLineMapper.selectList(new LambdaQueryWrapper<ForecastLineEntity>()
+                        .eq(ForecastLineEntity::getForecastId, entity.getId())
                         .orderByAsc(ForecastLineEntity::getLineNo))
                 .stream().map(this::toDomain).toList());
         return Optional.of(forecast);

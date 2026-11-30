@@ -8,7 +8,9 @@ import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.interfaces.support.PageParams;
 import com.bluewhale.erp.mfg.application.command.ForecastCreateCommand;
 import com.bluewhale.erp.mfg.application.service.ForecastAppService;
+import com.bluewhale.erp.mfg.application.view.ForecastAccuracyView;
 import com.bluewhale.erp.mfg.application.view.ForecastView;
+import com.bluewhale.erp.mfg.domain.model.ForecastAccuracyQuery;
 import com.bluewhale.erp.mfg.domain.model.MfgQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 需求预测接口：查询、建单、发布、取消。
@@ -66,6 +70,18 @@ public class ForecastController {
     @RequirePermission("sys:erp:forecast:list")
     public Result<ForecastView> detail(@PathVariable Long id) {
         return Result.ok(forecastAppService.detail(id));
+    }
+
+    /**
+     * 预测准确率回算：指定期间最新已发布版本预测数量对比实际发货数量。
+     *
+     * @param query 查询条件（期间必填）
+     * @return 逐物料准确率
+     */
+    @GetMapping("/accuracy")
+    @RequirePermission("sys:erp:forecast:accuracy")
+    public Result<List<ForecastAccuracyView>> accuracy(@ModelAttribute ForecastAccuracyQuery query) {
+        return Result.ok(forecastAppService.accuracy(query));
     }
 
     /**

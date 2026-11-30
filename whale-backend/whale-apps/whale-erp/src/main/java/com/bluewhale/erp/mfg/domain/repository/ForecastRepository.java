@@ -38,6 +38,16 @@ public interface ForecastRepository {
     Optional<Forecast> findById(Long id);
 
     /**
+     * 查询指定期间最新已发布版本的预测批次（含分录）。
+     *
+     * <p>同期间多条已发布批次时按版本号降序、主键降序取第一条。</p>
+     *
+     * @param period 预测期间（YYYY-MM）
+     * @return 预测批次；该期间无已发布批次返回空
+     */
+    Optional<Forecast> findLatestPublished(String period);
+
+    /**
      * 生成批次号。
      *
      * @param period 预测期间
