@@ -62,6 +62,12 @@ public class EmployeeEntity extends BaseEntity {
     /** 平台账号 ID */
     private Long userId;
 
+    /** 开户银行 */
+    private String bankName;
+
+    /** 银行账号 */
+    private String bankAccount;
+
     /** 备注 */
     private String remark;
 }

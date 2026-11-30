@@ -628,6 +628,23 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V35 员工银行账户字段校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V35 员工开户行与银行账号字段齐全")
+    void bankAccountMigrationShouldAddExpectedColumns() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V35__hr_bank_account.sql"),
+                StandardCharsets.UTF_8);
+        assertTrue(content.contains("ALTER TABLE erp_hr_employee"), "V35 应变更员工档案表");
+        assertTrue(content.contains("bank_name"), "应包含开户银行列");
+        assertTrue(content.contains("bank_account"), "应包含银行账号列");
+        assertTrue(content.contains("VARCHAR(64)"), "银行账号应保留字符串类型以保留前导零");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "员工银行账户不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

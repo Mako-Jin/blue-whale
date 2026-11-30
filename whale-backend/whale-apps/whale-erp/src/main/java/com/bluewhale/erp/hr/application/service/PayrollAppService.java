@@ -79,6 +79,14 @@ public interface PayrollAppService {
     PayrollRunView cancel(Long id);
 
     /**
+     * 导出银行代发文件（仅已审批批次，账号缺失时拒绝）。
+     *
+     * @param id 主键
+     * @return CSV 文本（UTF-8 BOM）
+     */
+    String exportBankFile(Long id);
+
+    /**
      * 我的工资条（按平台账号解析员工，仅返回本人）。
      *
      * @param userId 平台账号 ID

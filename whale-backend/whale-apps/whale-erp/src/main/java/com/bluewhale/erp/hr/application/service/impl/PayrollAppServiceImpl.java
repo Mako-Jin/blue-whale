@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 薪资批次应用服务实现。
@@ -186,6 +187,43 @@ public class PayrollAppServiceImpl implements PayrollAppService {
     }
 
     @Override
+    public String exportBankFile(Long id) {
+        PayrollRun run = requireRun(id);
+        run.ensureBankFileExportable();
+        List<Payslip> payslips = run.getPayslips() == null ? List.of() : run.getPayslips();
+        if (payslips.isEmpty()) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "薪资批次没有工资条，无法导出代发文件");
+        }
+        Map<String, Employee> employeeMap = employeeRepository
+                .listByEmployeeNos(payslips.stream().map(Payslip::getEmployeeNo).toList()).stream()
+                .collect(Collectors.toMap(Employee::getEmployeeNo, item -> item, (left, right) -> left));
+        List<String> missing = payslips.stream()
+                .filter(payslip -> {
+                    Employee employee = employeeMap.get(payslip.getEmployeeNo());
+                    return employee == null || !employee.hasSettlementAccount();
+                })
+                .map(Payslip::getEmployeeNo)
+                .toList();
+        if (!missing.isEmpty()) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID,
+                    "以下员工未维护开户银行或银行账号：" + String.join("，", missing));
+        }
+        StringBuilder csv = new StringBuilder("\uFEFF员工编号,员工姓名,开户银行,银行账号,发放金额,币种\r\n");
+        for (Payslip payslip : payslips) {
+            Employee employee = employeeMap.get(payslip.getEmployeeNo());
+            BigDecimal amount = payslip.getPayableAmount() == null ? payslip.getNetPay() : payslip.getPayableAmount();
+            csv.append(csvCell(payslip.getEmployeeNo())).append(',')
+                    .append(csvCell(employee.getName())).append(',')
+                    .append(csvCell(employee.getBankName())).append(',')
+                    .append(csvCell(employee.getBankAccount())).append(',')
+                    .append(csvCell(zero(amount).toPlainString())).append(',')
+                    .append(csvCell(payslip.getCurrency() == null ? "CNY" : payslip.getCurrency()))
+                    .append("\r\n");
+        }
+        return csv.toString();
+    }
+
+    @Override
     public PageResult<PayrollRunView> myPayslips(Long userId, HrQuery query) {
         Employee employee = employeeRepository.findByUserId(userId)
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.EMPLOYEE_NOT_FOUND,
@@ -284,6 +322,20 @@ public class PayrollAppServiceImpl implements PayrollAppService {
             throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "汇率必须大于 0");
         }
         return value.setScale(6, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * CSV 单元格转义：加引号并转义双引号，同时规避公式注入。
+     *
+     * @param value 原值
+     * @return 转义值
+     */
+    private String csvCell(String value) {
+        String text = value == null ? "" : value;
+        if (!text.isEmpty() && "=+-@\t\r".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
+        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
     /**

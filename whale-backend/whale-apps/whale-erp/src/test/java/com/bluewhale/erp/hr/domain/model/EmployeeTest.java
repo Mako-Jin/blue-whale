@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link Employee} 档案不变量单元测试。
@@ -28,6 +29,41 @@ class EmployeeTest {
         BizException exception = assertThrows(BizException.class, employee::validateForCreate);
 
         assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("开户银行与银行账号须同时维护")
+    void shouldRejectPartialBankInfo() {
+        Employee employee = employee();
+        employee.setBankName("中国工商银行");
+
+        BizException exception = assertThrows(BizException.class, employee::validateForCreate);
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("银行账号必须为 8–32 位数字")
+    void shouldRejectInvalidBankAccount() {
+        Employee employee = employee();
+        employee.setBankName("中国工商银行");
+        employee.setBankAccount("6222-0212-3456");
+
+        BizException exception = assertThrows(BizException.class, employee::validateForCreate);
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("完整银行账户可通过建档校验")
+    void shouldAcceptSettlementAccount() {
+        Employee employee = employee();
+        employee.setBankName("中国工商银行");
+        employee.setBankAccount("6222021234567890");
+
+        employee.validateForCreate();
+
+        assertTrue(employee.hasSettlementAccount());
     }
 
     @Test

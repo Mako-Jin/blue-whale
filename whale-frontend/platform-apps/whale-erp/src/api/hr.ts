@@ -53,6 +53,8 @@ export interface EmployeeView {
   allowance: number;
   socialBase: number;
   userId?: number;
+  bankName?: string;
+  bankAccount?: string;
   remark?: string;
 }
 
@@ -70,6 +72,8 @@ export interface EmployeeCreateInput {
   allowance?: number;
   socialBase?: number;
   userId?: number;
+  bankName?: string;
+  bankAccount?: string;
   remark?: string;
 }
 
@@ -84,6 +88,8 @@ export interface EmployeeUpdateInput {
   allowance?: number;
   socialBase?: number;
   userId?: number;
+  bankName?: string;
+  bankAccount?: string;
   remark?: string;
 }
 
@@ -854,6 +860,11 @@ export function closePayroll(id: number): Promise<PayrollRunView> {
 /** 取消薪资批次 */
 export function cancelPayroll(id: number): Promise<PayrollRunView> {
   return http.post<PayrollRunView>(`/erp/v1/hr/payroll/${id}/cancel`);
+}
+
+/** 导出银行代发文件（仅已审批批次） */
+export function exportPayrollBankFile(id: number): Promise<string> {
+  return http.get<string>(`/erp/v1/hr/payroll/${id}/bank-file`);
 }
 
 /** 我的工资条（仅本人） */

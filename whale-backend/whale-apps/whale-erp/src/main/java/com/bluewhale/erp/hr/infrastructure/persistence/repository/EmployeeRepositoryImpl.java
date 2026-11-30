@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -64,6 +65,17 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
     }
 
     @Override
+    public List<Employee> listByEmployeeNos(Collection<String> employeeNos) {
+        if (employeeNos == null || employeeNos.isEmpty()) {
+            return List.of();
+        }
+        return employeeMapper.selectList(new LambdaQueryWrapper<EmployeeEntity>()
+                        .in(EmployeeEntity::getEmployeeNo, employeeNos)
+                        .orderByAsc(EmployeeEntity::getEmployeeNo))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public void insert(Employee employee) {
         EmployeeEntity entity = new EmployeeEntity();
         fill(entity, employee);
@@ -87,6 +99,8 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         entity.setAllowance(employee.getAllowance());
         entity.setSocialBase(employee.getSocialBase());
         entity.setUserId(employee.getUserId());
+        entity.setBankName(employee.getBankName());
+        entity.setBankAccount(employee.getBankAccount());
         entity.setRemark(employee.getRemark());
         employeeMapper.updateById(entity);
     }
@@ -136,6 +150,8 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         employee.setAllowance(entity.getAllowance());
         employee.setSocialBase(entity.getSocialBase());
         employee.setUserId(entity.getUserId());
+        employee.setBankName(entity.getBankName());
+        employee.setBankAccount(entity.getBankAccount());
         employee.setRemark(entity.getRemark());
         return employee;
     }
@@ -161,6 +177,8 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         entity.setAllowance(employee.getAllowance());
         entity.setSocialBase(employee.getSocialBase());
         entity.setUserId(employee.getUserId());
+        entity.setBankName(employee.getBankName());
+        entity.setBankAccount(employee.getBankAccount());
         entity.setRemark(employee.getRemark());
     }
 }

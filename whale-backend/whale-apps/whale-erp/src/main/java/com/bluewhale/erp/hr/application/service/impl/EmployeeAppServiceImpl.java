@@ -70,6 +70,8 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         employee.setAllowance(command.getAllowance() == null ? BigDecimal.ZERO : command.getAllowance());
         employee.setSocialBase(command.getSocialBase() == null ? BigDecimal.ZERO : command.getSocialBase());
         employee.setUserId(command.getUserId());
+        employee.setBankName(trimToNull(command.getBankName()));
+        employee.setBankAccount(trimToNull(command.getBankAccount()));
         employee.setRemark(command.getRemark());
         employee.validateForCreate();
         employeeRepository.insert(employee);
@@ -98,6 +100,12 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         }
         if (command.getUserId() != null) {
             employee.setUserId(command.getUserId());
+        }
+        if (command.getBankName() != null) {
+            employee.setBankName(trimToNull(command.getBankName()));
+        }
+        if (command.getBankAccount() != null) {
+            employee.setBankAccount(trimToNull(command.getBankAccount()));
         }
         employee.setRemark(command.getRemark());
         employee.validateForCreate();
@@ -172,5 +180,19 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         if (!org.enabled()) {
             throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "组织 " + orgCode + " 已停用");
         }
+    }
+
+    /**
+     * 去除首尾空白，空串归一为 null。
+     *
+     * @param value 原值
+     * @return 归一值
+     */
+    private static String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

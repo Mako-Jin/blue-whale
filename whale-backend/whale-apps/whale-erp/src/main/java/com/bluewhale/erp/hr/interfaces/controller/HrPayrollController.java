@@ -168,6 +168,19 @@ public class HrPayrollController {
     }
 
     /**
+     * 导出银行代发文件（仅已审批批次）。
+     *
+     * @param id 批次主键
+     * @return CSV 文本
+     */
+    @GetMapping("/{id}/bank-file")
+    @RequirePermission("sys:erp:hr:payroll:bank:export")
+    @AuditLog(operation = "导出银行代发文件", targetType = "erp_hr_payroll_run", type = OperateType.EXPORT)
+    public Result<String> exportBankFile(@PathVariable Long id) {
+        return Result.ok(payrollAppService.exportBankFile(id));
+    }
+
+    /**
      * 专项附加扣除分页。
      *
      * @param query 查询条件

@@ -59,6 +59,12 @@ public class EmployeeView {
     /** 平台账号 ID */
     private Long userId;
 
+    /** 开户银行 */
+    private String bankName;
+
+    /** 银行账号 */
+    private String bankAccount;
+
     /** 备注 */
     private String remark;
 
@@ -85,6 +91,8 @@ public class EmployeeView {
         view.setAllowance(employee.getAllowance());
         view.setSocialBase(employee.getSocialBase());
         view.setUserId(employee.getUserId());
+        view.setBankName(employee.getBankName());
+        view.setBankAccount(employee.getBankAccount());
         view.setRemark(employee.getRemark());
         return view;
     }

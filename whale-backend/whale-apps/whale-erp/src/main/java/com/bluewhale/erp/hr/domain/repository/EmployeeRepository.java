@@ -3,6 +3,7 @@ package com.bluewhale.erp.hr.domain.repository;
 import com.bluewhale.erp.hr.domain.model.Employee;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,6 +52,14 @@ public interface EmployeeRepository {
      * @return 在职员工列表
      */
     List<Employee> listActive();
+
+    /**
+     * 按员工编号批量查询（含已离职，用于历史工资单代发）。
+     *
+     * @param employeeNos 员工编号集合
+     * @return 员工列表
+     */
+    List<Employee> listByEmployeeNos(Collection<String> employeeNos);
 
     /**
      * 新增员工。

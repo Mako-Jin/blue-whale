@@ -94,6 +94,22 @@ class PayrollRunTest {
         assertEquals(HrStatus.PAYROLL_CANCELLED, run.getStatus());
     }
 
+    @Test
+    @DisplayName("仅已审批及之后批次可导出银行代发文件")
+    void shouldAllowBankFileOnlyAfterApprove() {
+        PayrollRun draft = draftRun();
+        assertEquals(ErpErrorCode.HR_STATE_CONFLICT,
+                assertThrows(BizException.class, draft::ensureBankFileExportable).getCode());
+
+        PayrollRun approved = draftRun();
+        approved.setStatus(HrStatus.PAYROLL_APPROVED);
+        approved.ensureBankFileExportable();
+
+        PayrollRun paid = draftRun();
+        paid.setStatus(HrStatus.PAYROLL_PAID);
+        paid.ensureBankFileExportable();
+    }
+
     /**
      * 构造草稿薪资批次。
      *

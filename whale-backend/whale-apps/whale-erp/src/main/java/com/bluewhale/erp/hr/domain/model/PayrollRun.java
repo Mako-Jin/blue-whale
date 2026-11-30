@@ -132,4 +132,14 @@ public class PayrollRun {
         }
         status = HrStatus.PAYROLL_CANCELLED;
     }
+
+    /**
+     * 校验当前批次可导出银行代发文件（已审批之后才允许送银行）。
+     */
+    public void ensureBankFileExportable() {
+        if (!HrStatus.PAYROLL_APPROVED.equals(status) && !HrStatus.PAYROLL_PAID.equals(status)
+                && !HrStatus.PAYROLL_CLOSED.equals(status)) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_STATE_CONFLICT, "只有已审批的薪资批次可以导出银行代发文件");
+        }
+    }
 }

@@ -62,6 +62,12 @@ public class Employee {
     /** 平台账号 ID */
     private Long userId;
 
+    /** 开户银行 */
+    private String bankName;
+
+    /** 银行账号（数字，8–32 位） */
+    private String bankAccount;
+
     /** 备注 */
     private String remark;
 
@@ -84,6 +90,7 @@ public class Employee {
         requireNonNegative(baseSalary, "基本工资");
         requireNonNegative(allowance, "固定津贴");
         requireNonNegative(socialBase, "社保基数");
+        validateBankInfo();
     }
 
     /**
@@ -143,6 +150,16 @@ public class Employee {
     }
 
     /**
+     * 是否已维护可用的收款账户（开户银行与账号均非空）。
+     *
+     * @return 是否可代发
+     */
+    public boolean hasSettlementAccount() {
+        return bankName != null && !bankName.isBlank()
+                && bankAccount != null && !bankAccount.isBlank();
+    }
+
+    /**
      * 校验在职状态。
      *
      * @param message 失败提示
@@ -162,6 +179,20 @@ public class Employee {
     private void requireNonNegative(BigDecimal value, String label) {
         if (value != null && value.signum() < 0) {
             throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, label + "不能为负数");
+        }
+    }
+
+    /**
+     * 校验银行账户信息：开户行与账号须同时维护，账号为 8–32 位数字。
+     */
+    private void validateBankInfo() {
+        boolean hasName = bankName != null && !bankName.isBlank();
+        boolean hasAccount = bankAccount != null && !bankAccount.isBlank();
+        if (hasName != hasAccount) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "开户银行与银行账号须同时填写");
+        }
+        if (hasAccount && !bankAccount.trim().matches("\\d{8,32}")) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "银行账号应为 8–32 位数字");
         }
     }
 }

@@ -32,6 +32,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -292,6 +293,48 @@ class PayrollAppServiceImplTest {
         assertEquals(1L, page.getTotal());
     }
 
+    @Test
+    @DisplayName("未审批批次拒绝导出银行代发文件")
+    void shouldRejectBankFileBeforeApprove() {
+        when(payrollRepository.findById(1L)).thenReturn(Optional.of(run(HrStatus.PAYROLL_CALCULATED)));
+
+        BizException exception = assertThrows(BizException.class, () -> service.exportBankFile(1L));
+
+        assertEquals(ErpErrorCode.HR_STATE_CONFLICT, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("员工缺少银行账户时拒绝导出代发文件")
+    void shouldRejectBankFileWithoutAccount() {
+        PayrollRun approved = run(HrStatus.PAYROLL_APPROVED);
+        approved.setPayslips(List.of(payslipLine()));
+        when(payrollRepository.findById(1L)).thenReturn(Optional.of(approved));
+        when(employeeRepository.listByEmployeeNos(any())).thenReturn(List.of(employee()));
+
+        BizException exception = assertThrows(BizException.class, () -> service.exportBankFile(1L));
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("已审批批次导出代发文件包含员工银行信息与发放金额")
+    void shouldExportBankFile() {
+        PayrollRun approved = run(HrStatus.PAYROLL_APPROVED);
+        approved.setPayslips(List.of(payslipLine()));
+        when(payrollRepository.findById(1L)).thenReturn(Optional.of(approved));
+        Employee employee = employee();
+        employee.setBankName("中国工商银行");
+        employee.setBankAccount("6222021234567890");
+        when(employeeRepository.listByEmployeeNos(any())).thenReturn(List.of(employee));
+
+        String csv = service.exportBankFile(1L);
+
+        assertTrue(csv.startsWith("\uFEFF员工编号,员工姓名,开户银行,银行账号,发放金额,币种"));
+        assertTrue(csv.contains("\"6222021234567890\""));
+        assertTrue(csv.contains("\"9035.00\""));
+        assertTrue(csv.contains("\"CNY\""));
+    }
+
     /**
      * 构造薪资批次。
      *
@@ -313,6 +356,20 @@ class PayrollAppServiceImplTest {
         run.setTotalTax(new BigDecimal("215.00"));
         run.setTotalNet(new BigDecimal("9035.00"));
         return run;
+    }
+
+    /**
+     * 构造工资条。
+     *
+     * @return 工资条
+     */
+    private Payslip payslipLine() {
+        Payslip payslip = new Payslip();
+        payslip.setEmployeeNo("E001");
+        payslip.setEmployeeName("张三");
+        payslip.setCurrency("CNY");
+        payslip.setNetPay(new BigDecimal("9035.00"));
+        return payslip;
     }
 
     /**

@@ -29,6 +29,7 @@ import {
   createPayroll,
   createPayrollItem,
   createSpecialDeduction,
+  exportPayrollBankFile,
   getPayroll,
   hrStatusColor,
   hrStatusLabel,
@@ -135,6 +136,17 @@ interface PayrollFormValues {
 
 /** 常用结算币种 */
 const PAYROLL_CURRENCIES = ['CNY', 'USD', 'EUR', 'HKD', 'JPY', 'GBP'] as const;
+
+/** 下载文本为文件 */
+function downloadText(fileName: string, content: string): void {
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = fileName;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
 
 /** 新建薪资批次弹窗 */
 function PayrollModal({
@@ -245,6 +257,16 @@ function PayrollBatchTab() {
     setDetail(await getPayroll(id));
   };
 
+  const exportBankFile = async (record: PayrollRunView) => {
+    try {
+      const csv = await exportPayrollBankFile(record.id);
+      downloadText(`${record.runNo}-bank.csv`, csv);
+      message.success(t('ehr.payroll.bankFileDone'));
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
   const openMy = async () => {
     const page = await myPayslips({ size: 20 });
     setMyData(page.records);
@@ -334,6 +356,17 @@ function PayrollBatchTab() {
             >
               <Button type="link" size="small">
                 {t('ehr.payroll.close')}
+              </Button>
+            </Popconfirm>
+          ) : null}
+          {['APPROVED', 'PAID', 'CLOSED'].includes(record.status) &&
+          hasPermission('sys:erp:hr:payroll:bank:export') ? (
+            <Popconfirm
+              title={t('ehr.payroll.bankFileConfirm')}
+              onConfirm={() => exportBankFile(record)}
+            >
+              <Button type="link" size="small">
+                {t('ehr.payroll.bankFile')}
               </Button>
             </Popconfirm>
           ) : null}

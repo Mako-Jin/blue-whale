@@ -92,6 +92,8 @@ interface EmployeeFormValues {
   allowance?: number;
   socialBase?: number;
   userId?: number;
+  bankName?: string;
+  bankAccount?: string;
   remark?: string;
 }
 
@@ -106,6 +108,8 @@ interface EmployeeEditFormValues {
   allowance?: number;
   socialBase?: number;
   userId?: number;
+  bankName?: string;
+  bankAccount?: string;
   remark?: string;
 }
 
@@ -308,6 +312,8 @@ function EmployeeModal({
       allowance: Number(values.allowance ?? 0),
       socialBase: Number(values.socialBase ?? 0),
       userId: values.userId,
+      bankName: values.bankName,
+      bankAccount: values.bankAccount,
       remark: values.remark,
     });
     message.success(t('ehr.employee.created'));
@@ -385,6 +391,12 @@ function EmployeeModal({
           <Form.Item name="userId" label={t('ehr.employee.platformUserId')}>
             <InputNumber min={1} precision={0} style={{ width: 140 }} />
           </Form.Item>
+          <Form.Item name="bankName" label={t('ehr.employee.bankName')}>
+            <Input maxLength={128} style={{ width: 200 }} />
+          </Form.Item>
+          <Form.Item name="bankAccount" label={t('ehr.employee.bankAccount')}>
+            <Input maxLength={32} style={{ width: 200 }} />
+          </Form.Item>
           <Form.Item name="phone" label={t('common.phone')}>
             <Input maxLength={32} style={{ width: 180 }} />
           </Form.Item>
@@ -427,6 +439,8 @@ function EmployeeEditModal({
       allowance: initial.allowance,
       socialBase: initial.socialBase,
       userId: initial.userId,
+      bankName: initial.bankName,
+      bankAccount: initial.bankAccount,
       remark: initial.remark,
     });
   }, [open, initial, form]);
@@ -487,6 +501,12 @@ function EmployeeEditModal({
           </Form.Item>
           <Form.Item name="userId" label={t('ehr.employee.platformUserId')}>
             <InputNumber min={1} precision={0} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="bankName" label={t('ehr.employee.bankName')}>
+            <Input maxLength={128} style={{ width: 200 }} />
+          </Form.Item>
+          <Form.Item name="bankAccount" label={t('ehr.employee.bankAccount')}>
+            <Input maxLength={32} style={{ width: 200 }} />
           </Form.Item>
           <Form.Item name="phone" label={t('common.phone')}>
             <Input maxLength={32} style={{ width: 180 }} />
