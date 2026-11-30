@@ -504,6 +504,26 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V29 招聘与入职表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V29 招聘候选人、面试与 Offer 表齐全且唯一键正确")
+    void recruitmentMigrationShouldCreateExpectedTables() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V29__hr_recruitment.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V29__hr_recruitment.sql"));
+        assertEquals(Set.of("erp_hr_candidate", "erp_hr_interview", "erp_hr_offer"), tables);
+        assertTrue(content.contains("uk_hr_candidate_no"), "候选人编号租户内唯一");
+        assertTrue(content.contains("uk_hr_interview_round"), "面试按候选人+轮次唯一");
+        assertTrue(content.contains("uk_hr_offer_candidate"), "Offer 按候选人唯一");
+        assertTrue(content.contains("expected_salary"), "应包含期望月薪列");
+        assertTrue(content.contains("probation_months"), "应包含试用期列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "招聘表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -87,6 +87,45 @@ public final class HrStatus {
     /** 实习合同 */
     public static final String CONTRACT_INTERN = "INTERN";
 
+    /** 候选人新建 */
+    public static final String CANDIDATE_NEW = "NEW";
+
+    /** 候选人筛选中 */
+    public static final String CANDIDATE_SCREENING = "SCREENING";
+
+    /** 候选人面试中 */
+    public static final String CANDIDATE_INTERVIEW = "INTERVIEW";
+
+    /** 候选人已发 Offer */
+    public static final String CANDIDATE_OFFER = "OFFER";
+
+    /** 候选人已入职 */
+    public static final String CANDIDATE_HIRED = "HIRED";
+
+    /** 候选人已淘汰 */
+    public static final String CANDIDATE_REJECTED = "REJECTED";
+
+    /** 面试待定 */
+    public static final String INTERVIEW_PENDING = "PENDING";
+
+    /** 面试通过 */
+    public static final String INTERVIEW_PASS = "PASS";
+
+    /** 面试未通过 */
+    public static final String INTERVIEW_FAIL = "FAIL";
+
+    /** Offer 草稿 */
+    public static final String OFFER_DRAFT = "DRAFT";
+
+    /** Offer 已发送 */
+    public static final String OFFER_SENT = "SENT";
+
+    /** Offer 已接受 */
+    public static final String OFFER_ACCEPTED = "ACCEPTED";
+
+    /** Offer 已拒绝 */
+    public static final String OFFER_REJECTED = "REJECTED";
+
     /** 薪资计提凭证来源 */
     public static final String SOURCE_PAYROLL_ACCRUAL = "PAYROLL_ACCRUAL";
 

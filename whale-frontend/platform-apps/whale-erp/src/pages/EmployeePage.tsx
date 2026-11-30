@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
   DatePicker,
+  Descriptions,
   Form,
   Input,
   InputNumber,
@@ -20,29 +21,48 @@ import dayjs, { type Dayjs } from 'dayjs';
 import {
   CHANGE_TYPE_LABEL,
   CONTRACT_TYPE_LABEL,
+  acceptOffer,
+  addInterview,
+  candidateStatusColor,
+  candidateStatusLabel,
   changeTypeLabel,
   contractStatusColor,
   contractStatusLabel,
   contractTypeLabel,
+  createCandidate,
   createContract,
   createEmployee,
   createEmploymentChange,
   createHrOrg,
+  createOffer,
   effectiveEmploymentChange,
+  getCandidate,
+  hireOffer,
   hrStatusColor,
   hrStatusLabel,
+  INTERVIEW_RESULT_LABEL,
+  interviewResultLabel,
   listExpiringContracts,
   listHrOrgs,
+  offerStatusColor,
+  offerStatusLabel,
+  pageCandidates,
   pageContracts,
   pageEmployees,
   pageEmploymentChanges,
+  rejectOffer,
   renewContract,
+  sendOffer,
   terminateContract,
+  updateCandidateStatus,
   updateEmployee,
   updateHrOrg,
+  type CandidateDetailView,
+  type CandidateView,
   type ContractView,
   type EmployeeView,
   type EmploymentChangeView,
+  type OfferView,
   type OrgUnitView,
 } from '../api/hr';
 import { useI18n } from '../i18n';
@@ -120,6 +140,46 @@ interface RenewFormValues {
 interface TerminateFormValues {
   terminatedDate: Dayjs;
   terminationReason: string;
+}
+
+/** 候选人建档表单值 */
+interface CandidateFormValues {
+  name: string;
+  gender?: string;
+  phone?: string;
+  email?: string;
+  applyPosition?: string;
+  orgCode?: string;
+  source?: string;
+  expectedSalary?: number;
+  remark?: string;
+}
+
+/** 面试登记表单值 */
+interface InterviewFormValues {
+  interviewer: string;
+  interviewTime: Dayjs;
+  result?: string;
+  score?: number;
+  comment?: string;
+}
+
+/** Offer 表单值 */
+interface OfferFormValues {
+  orgCode: string;
+  position: string;
+  monthlySalary: number;
+  expectedHireDate: Dayjs;
+  probationMonths?: number;
+  remark?: string;
+}
+
+/** 入职表单值 */
+interface HireFormValues {
+  employeeNo: string;
+  hireDate: Dayjs;
+  baseSalary?: number;
+  remark?: string;
 }
 
 /** 组织表单弹窗 */
@@ -783,6 +843,551 @@ function TerminateModal({
   );
 }
 
+/** 候选人建档弹窗 */
+function CandidateModal({
+  open,
+  orgs,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  orgs: OrgUnitView[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<CandidateFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+  }, [open, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await createCandidate(values);
+    message.success(t('ehr.recruit.created'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.recruit.createTitle')}
+      width={720}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="name"
+            label={t('ehr.recruit.name')}
+            rules={[{ required: true, message: t('ehr.recruit.nameRequired') }]}
+          >
+            <Input maxLength={32} style={{ width: 160 }} />
+          </Form.Item>
+          <Form.Item name="gender" label={t('ehr.employee.gender')}>
+            <Select
+              allowClear
+              style={{ width: 100 }}
+              options={[
+                { value: 'MALE', label: t('ehr.gender.MALE') },
+                { value: 'FEMALE', label: t('ehr.gender.FEMALE') },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="phone" label={t('common.phone')}>
+            <Input maxLength={32} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item name="email" label={t('common.email')}>
+            <Input maxLength={64} style={{ width: 220 }} />
+          </Form.Item>
+          <Form.Item name="applyPosition" label={t('ehr.recruit.applyPosition')}>
+            <Input maxLength={64} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item name="orgCode" label={t('ehr.recruit.org')}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 220 }}
+              options={orgs
+                .filter((org) => org.status === 'ENABLED')
+                .map((org) => ({ value: org.code, label: `${org.code} ${org.name}` }))}
+            />
+          </Form.Item>
+          <Form.Item name="source" label={t('ehr.recruit.source')}>
+            <Input maxLength={32} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="expectedSalary" label={t('ehr.recruit.expectedSalary')}>
+            <InputNumber min={0} precision={2} style={{ width: 140 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 面试登记弹窗 */
+function InterviewModal({
+  open,
+  candidate,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  candidate: CandidateView | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<InterviewFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ interviewTime: dayjs(), result: 'PENDING' });
+  }, [open, form]);
+
+  const handleOk = async () => {
+    if (!candidate) return;
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await addInterview(candidate.id, {
+      interviewer: values.interviewer,
+      interviewTime: values.interviewTime.format('YYYY-MM-DDTHH:mm:ss'),
+      result: values.result,
+      score: values.score,
+      comment: values.comment,
+    });
+    message.success(t('ehr.recruit.interviewSaved'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.recruit.interviewTitle')}
+      width={560}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="interviewer"
+            label={t('ehr.recruit.interviewer')}
+            rules={[{ required: true, message: t('ehr.recruit.interviewerRequired') }]}
+          >
+            <Input maxLength={64} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item
+            name="interviewTime"
+            label={t('ehr.recruit.interviewTime')}
+            rules={[{ required: true, message: t('ehr.recruit.interviewTimeRequired') }]}
+          >
+            <DatePicker showTime format="YYYY-MM-DD HH:mm" />
+          </Form.Item>
+          <Form.Item name="result" label={t('ehr.recruit.interviewResult')}>
+            <Select
+              style={{ width: 120 }}
+              options={Object.entries(INTERVIEW_RESULT_LABEL).map(([value, labelKey]) => ({
+                value,
+                label: t(labelKey),
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="score" label={t('ehr.recruit.score')}>
+            <InputNumber min={0} max={100} precision={0} style={{ width: 100 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="comment" label={t('ehr.recruit.comment')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 创建 Offer 弹窗 */
+function OfferModal({
+  open,
+  candidate,
+  orgs,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  candidate: CandidateView | null;
+  orgs: OrgUnitView[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<OfferFormValues>();
+
+  useEffect(() => {
+    if (!open || !candidate) return;
+    form.resetFields();
+    form.setFieldsValue({
+      orgCode: candidate.orgCode,
+      position: candidate.applyPosition,
+      expectedHireDate: dayjs().add(1, 'month'),
+      probationMonths: 3,
+    });
+  }, [open, candidate, form]);
+
+  const handleOk = async () => {
+    if (!candidate) return;
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await createOffer(candidate.id, {
+      orgCode: values.orgCode,
+      position: values.position,
+      monthlySalary: Number(values.monthlySalary),
+      expectedHireDate: values.expectedHireDate.format('YYYY-MM-DD'),
+      probationMonths: values.probationMonths,
+      remark: values.remark,
+    });
+    message.success(t('ehr.recruit.offerCreated'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.recruit.offerTitle')}
+      width={640}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="orgCode"
+            label={t('ehr.recruit.offerOrg')}
+            rules={[{ required: true, message: t('ehr.recruit.offerOrgRequired') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              style={{ width: 220 }}
+              options={orgs
+                .filter((org) => org.status === 'ENABLED')
+                .map((org) => ({ value: org.code, label: `${org.code} ${org.name}` }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="position"
+            label={t('ehr.recruit.offerPosition')}
+            rules={[{ required: true, message: t('ehr.recruit.offerPositionRequired') }]}
+          >
+            <Input maxLength={64} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item
+            name="monthlySalary"
+            label={t('ehr.recruit.monthlySalary')}
+            rules={[{ required: true, message: t('ehr.recruit.monthlySalaryRequired') }]}
+          >
+            <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item
+            name="expectedHireDate"
+            label={t('ehr.recruit.expectedHireDate')}
+            rules={[{ required: true, message: t('ehr.recruit.expectedHireDateRequired') }]}
+          >
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          <Form.Item name="probationMonths" label={t('ehr.recruit.probationMonths')}>
+            <InputNumber min={0} precision={0} style={{ width: 100 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 入职办理弹窗 */
+function HireModal({
+  open,
+  offer,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  offer: OfferView | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<HireFormValues>();
+
+  useEffect(() => {
+    if (!open || !offer) return;
+    form.resetFields();
+    form.setFieldsValue({
+      hireDate: dayjs(offer.expectedHireDate),
+      baseSalary: offer.monthlySalary,
+    });
+  }, [open, offer, form]);
+
+  const handleOk = async () => {
+    if (!offer) return;
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await hireOffer(offer.id, {
+      employeeNo: values.employeeNo,
+      hireDate: values.hireDate.format('YYYY-MM-DD'),
+      baseSalary: values.baseSalary === undefined ? undefined : Number(values.baseSalary),
+      remark: values.remark,
+    });
+    message.success(t('ehr.recruit.hired'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.recruit.hireTitle')}
+      width={560}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="employeeNo"
+            label={t('ehr.recruit.hireEmployeeNo')}
+            rules={[{ required: true, message: t('ehr.recruit.hireEmployeeNoRequired') }]}
+          >
+            <Input maxLength={32} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item
+            name="hireDate"
+            label={t('ehr.recruit.hireDate')}
+            rules={[{ required: true, message: t('ehr.recruit.hireDateRequired') }]}
+          >
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          <Form.Item name="baseSalary" label={t('ehr.recruit.baseSalary')}>
+            <InputNumber min={0} precision={2} style={{ width: 140 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 候选人详情弹窗：面试记录与 Offer 处理 */
+function CandidateDetailModal({
+  open,
+  candidateId,
+  onClose,
+  onCreateOffer,
+  onHire,
+  onChanged,
+}: {
+  open: boolean;
+  candidateId: number | null;
+  onClose: () => void;
+  onCreateOffer: (candidate: CandidateView) => void;
+  onHire: (offer: OfferView) => void;
+  onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const [detail, setDetail] = useState<CandidateDetailView | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const reload = useCallback(async () => {
+    if (candidateId === null) return;
+    setLoading(true);
+    try {
+      setDetail(await getCandidate(candidateId));
+    } finally {
+      setLoading(false);
+    }
+  }, [candidateId]);
+
+  useEffect(() => {
+    if (open) {
+      void reload();
+    } else {
+      setDetail(null);
+    }
+  }, [open, reload]);
+
+  const handleSend = async (offer: OfferView) => {
+    await sendOffer(offer.id);
+    message.success(t('ehr.recruit.sent'));
+    await reload();
+    onChanged();
+  };
+
+  const handleAccept = async (offer: OfferView) => {
+    await acceptOffer(offer.id);
+    message.success(t('ehr.recruit.accepted'));
+    await reload();
+    onChanged();
+  };
+
+  const handleReject = async (offer: OfferView) => {
+    await rejectOffer(offer.id);
+    message.success(t('ehr.recruit.rejected'));
+    await reload();
+    onChanged();
+  };
+
+  const interviewColumns: TableProps<CandidateDetailView['interviews'][number]>['columns'] = [
+    { title: t('ehr.recruit.roundNo'), dataIndex: 'roundNo', key: 'roundNo', width: 80 },
+    { title: t('ehr.recruit.interviewer'), dataIndex: 'interviewer', key: 'interviewer', width: 120 },
+    { title: t('ehr.recruit.interviewTime'), dataIndex: 'interviewTime', key: 'interviewTime' },
+    {
+      title: t('ehr.recruit.interviewResult'),
+      dataIndex: 'result',
+      key: 'result',
+      width: 90,
+      render: (value) => interviewResultLabel(String(value), t),
+    },
+    { title: t('ehr.recruit.score'), dataIndex: 'score', key: 'score', width: 90 },
+    { title: t('ehr.recruit.comment'), dataIndex: 'comment', key: 'comment' },
+  ];
+
+  const offer = detail?.offer ?? null;
+  const candidate = detail?.candidate ?? null;
+
+  return (
+    <Modal
+      open={open}
+      title={candidate ? t('ehr.recruit.detailTitle', { name: candidate.name }) : t('ehr.recruit.detail')}
+      footer={null}
+      width={820}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      {detail && candidate ? (
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Descriptions
+            size="small"
+            column={3}
+            items={[
+              { key: 'no', label: t('ehr.recruit.no'), children: candidate.candidateNo },
+              { key: 'position', label: t('ehr.recruit.applyPosition'), children: candidate.applyPosition ?? '-' },
+              { key: 'org', label: t('ehr.recruit.org'), children: candidate.orgCode ?? '-' },
+              {
+                key: 'salary',
+                label: t('ehr.recruit.expectedSalary'),
+                children: candidate.expectedSalary === undefined ? '-' : money(candidate.expectedSalary),
+              },
+              { key: 'source', label: t('ehr.recruit.source'), children: candidate.source ?? '-' },
+              {
+                key: 'status',
+                label: t('common.status'),
+                children: (
+                  <Tag color={candidateStatusColor(candidate.status)}>
+                    {candidateStatusLabel(candidate.status, t)}
+                  </Tag>
+                ),
+              },
+            ]}
+          />
+          <Space>
+            {candidate.status === 'INTERVIEW' && !offer ? (
+              <Button size="small" onClick={() => onCreateOffer(candidate)}>
+                {t('ehr.recruit.offer')}
+              </Button>
+            ) : null}
+          </Space>
+          <Table
+            rowKey="id"
+            size="small"
+            loading={loading}
+            columns={interviewColumns}
+            dataSource={detail.interviews}
+            pagination={false}
+          />
+          {offer ? (
+            <Space direction="vertical" size="small" style={{ width: '100%' }}>
+              <Descriptions
+                size="small"
+                column={3}
+                items={[
+                  { key: 'offerOrg', label: t('ehr.recruit.offerOrg'), children: offer.orgCode },
+                  { key: 'offerPosition', label: t('ehr.recruit.offerPosition'), children: offer.position },
+                  {
+                    key: 'offerSalary',
+                    label: t('ehr.recruit.monthlySalary'),
+                    children: money(offer.monthlySalary),
+                  },
+                  {
+                    key: 'expected',
+                    label: t('ehr.recruit.expectedHireDate'),
+                    children: offer.expectedHireDate,
+                  },
+                  {
+                    key: 'probation',
+                    label: t('ehr.recruit.probationMonths'),
+                    children: offer.probationMonths,
+                  },
+                  {
+                    key: 'offerStatus',
+                    label: t('common.status'),
+                    children: (
+                      <Tag color={offerStatusColor(offer.status)}>
+                        {offerStatusLabel(offer.status, t)}
+                      </Tag>
+                    ),
+                  },
+                ]}
+              />
+              <Space>
+                {offer.status === 'DRAFT' ? (
+                  <Popconfirm title={t('ehr.recruit.confirmSend')} onConfirm={() => handleSend(offer)}>
+                    <Button size="small">{t('ehr.recruit.send')}</Button>
+                  </Popconfirm>
+                ) : null}
+                {offer.status === 'SENT' ? (
+                  <Popconfirm title={t('ehr.recruit.confirmAccept')} onConfirm={() => handleAccept(offer)}>
+                    <Button size="small">{t('ehr.recruit.accept')}</Button>
+                  </Popconfirm>
+                ) : null}
+                {offer.status === 'DRAFT' || offer.status === 'SENT' ? (
+                  <Popconfirm title={t('ehr.recruit.confirmReject')} onConfirm={() => handleReject(offer)}>
+                    <Button size="small" danger>
+                      {t('ehr.recruit.reject')}
+                    </Button>
+                  </Popconfirm>
+                ) : null}
+                {offer.status === 'ACCEPTED' && hasPermission('sys:erp:hr:recruit:hire') ? (
+                  <Popconfirm title={t('ehr.recruit.confirmHire')} onConfirm={() => onHire(offer)}>
+                    <Button size="small" type="primary">
+                      {t('ehr.recruit.hire')}
+                    </Button>
+                  </Popconfirm>
+                ) : null}
+              </Space>
+            </Space>
+          ) : null}
+        </Space>
+      ) : null}
+    </Modal>
+  );
+}
+
 /** 人力资源页 */
 export default function EmployeePage() {
   const { t } = useI18n();
@@ -790,6 +1395,7 @@ export default function EmployeePage() {
   const [employees, setEmployees] = useState<EmployeeView[]>([]);
   const [changes, setChanges] = useState<EmploymentChangeView[]>([]);
   const [contracts, setContracts] = useState<ContractView[]>([]);
+  const [candidates, setCandidates] = useState<CandidateView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [version, setVersion] = useState(0);
@@ -804,6 +1410,11 @@ export default function EmployeePage() {
   const [expiringOpen, setExpiringOpen] = useState(false);
   const [expiringContracts, setExpiringContracts] = useState<ContractView[]>([]);
   const [expiringLoading, setExpiringLoading] = useState(false);
+  const [candidateModalOpen, setCandidateModalOpen] = useState(false);
+  const [interviewingCandidate, setInterviewingCandidate] = useState<CandidateView | null>(null);
+  const [offeringCandidate, setOfferingCandidate] = useState<CandidateView | null>(null);
+  const [detailCandidateId, setDetailCandidateId] = useState<number | null>(null);
+  const [hiringOffer, setHiringOffer] = useState<OfferView | null>(null);
 
   const loadOrgs = useCallback(async () => {
     setOrgs(await listHrOrgs({ size: 200 }));
@@ -812,14 +1423,16 @@ export default function EmployeePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [employeePage, changePage, contractPage] = await Promise.all([
+      const [employeePage, changePage, contractPage, candidatePage] = await Promise.all([
         pageEmployees({ size: 50, keyword }),
         pageEmploymentChanges({ size: 50, keyword }),
         pageContracts({ size: 50, keyword }),
+        pageCandidates({ size: 50, keyword }),
       ]);
       setEmployees(employeePage.records);
       setChanges(changePage.records);
       setContracts(contractPage.records);
+      setCandidates(candidatePage.records);
     } finally {
       setLoading(false);
     }
@@ -844,6 +1457,12 @@ export default function EmployeePage() {
     } finally {
       setExpiringLoading(false);
     }
+  };
+
+  const handleRejectCandidate = async (id: number) => {
+    await updateCandidateStatus(id, 'REJECTED');
+    message.success(t('ehr.recruit.rejectedCandidate'));
+    setVersion((value) => value + 1);
   };
 
   const orgColumns: TableProps<OrgUnitView>['columns'] = [
@@ -1053,6 +1672,72 @@ export default function EmployeePage() {
     },
   ];
 
+  const recruitColumns: TableProps<CandidateView>['columns'] = [
+    { title: t('ehr.recruit.no'), dataIndex: 'candidateNo', key: 'candidateNo', width: 170 },
+    { title: t('ehr.recruit.name'), dataIndex: 'name', key: 'name', width: 110 },
+    {
+      title: t('ehr.recruit.applyPosition'),
+      dataIndex: 'applyPosition',
+      key: 'applyPosition',
+      width: 130,
+    },
+    { title: t('ehr.recruit.org'), dataIndex: 'orgCode', key: 'orgCode', width: 120 },
+    {
+      title: t('ehr.recruit.expectedSalary'),
+      dataIndex: 'expectedSalary',
+      key: 'expectedSalary',
+      width: 120,
+      render: (value) => (value === undefined || value === null ? '-' : money(value)),
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (value) => (
+        <Tag color={candidateStatusColor(String(value))}>
+          {candidateStatusLabel(String(value), t)}
+        </Tag>
+      ),
+    },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 240,
+      render: (_, record) => (
+        <Space size="small">
+          <Button type="link" size="small" onClick={() => setDetailCandidateId(record.id)}>
+            {t('ehr.recruit.detail')}
+          </Button>
+          {record.status !== 'HIRED' &&
+          record.status !== 'REJECTED' &&
+          hasPermission('sys:erp:hr:recruit:edit') ? (
+            <Button type="link" size="small" onClick={() => setInterviewingCandidate(record)}>
+              {t('ehr.recruit.interview')}
+            </Button>
+          ) : null}
+          {record.status === 'INTERVIEW' && hasPermission('sys:erp:hr:recruit:edit') ? (
+            <Button type="link" size="small" onClick={() => setOfferingCandidate(record)}>
+              {t('ehr.recruit.offer')}
+            </Button>
+          ) : null}
+          {record.status !== 'HIRED' &&
+          record.status !== 'REJECTED' &&
+          hasPermission('sys:erp:hr:recruit:edit') ? (
+            <Popconfirm
+              title={t('ehr.recruit.confirmRejectCandidate')}
+              onConfirm={() => handleRejectCandidate(record.id)}
+            >
+              <Button type="link" size="small" danger>
+                {t('ehr.recruit.rejectCandidate')}
+              </Button>
+            </Popconfirm>
+          ) : null}
+        </Space>
+      ),
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Input.Search
@@ -1156,6 +1841,27 @@ export default function EmployeePage() {
               </Space>
             ),
           },
+          {
+            key: 'recruit',
+            label: t('ehr.recruit.tab'),
+            children: (
+              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                {hasPermission('sys:erp:hr:recruit:edit') ? (
+                  <Button type="primary" onClick={() => setCandidateModalOpen(true)}>
+                    {t('ehr.recruit.create')}
+                  </Button>
+                ) : null}
+                <Table<CandidateView>
+                  rowKey="id"
+                  size="small"
+                  loading={loading}
+                  columns={recruitColumns}
+                  dataSource={candidates}
+                  pagination={false}
+                />
+              </Space>
+            ),
+          },
         ]}
       />
       <OrgModal
@@ -1222,6 +1928,57 @@ export default function EmployeePage() {
           setTerminatingContract(null);
           setVersion((value) => value + 1);
         }}
+      />
+      <CandidateModal
+        open={candidateModalOpen}
+        orgs={orgs}
+        onCancel={() => setCandidateModalOpen(false)}
+        onSaved={() => {
+          setCandidateModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <InterviewModal
+        open={interviewingCandidate !== null}
+        candidate={interviewingCandidate}
+        onCancel={() => setInterviewingCandidate(null)}
+        onSaved={() => {
+          setInterviewingCandidate(null);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <OfferModal
+        open={offeringCandidate !== null}
+        candidate={offeringCandidate}
+        orgs={orgs}
+        onCancel={() => setOfferingCandidate(null)}
+        onSaved={() => {
+          setOfferingCandidate(null);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <HireModal
+        open={hiringOffer !== null}
+        offer={hiringOffer}
+        onCancel={() => setHiringOffer(null)}
+        onSaved={() => {
+          setHiringOffer(null);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <CandidateDetailModal
+        open={detailCandidateId !== null}
+        candidateId={detailCandidateId}
+        onClose={() => setDetailCandidateId(null)}
+        onCreateOffer={(candidate) => {
+          setDetailCandidateId(null);
+          setOfferingCandidate(candidate);
+        }}
+        onHire={(offer) => {
+          setDetailCandidateId(null);
+          setHiringOffer(offer);
+        }}
+        onChanged={() => setVersion((value) => value + 1)}
       />
       <Modal
         open={expiringOpen}

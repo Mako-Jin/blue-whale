@@ -431,6 +431,24 @@ public final class ErpErrorCode {
     /** 劳动合同当前状态不允许该操作 */
     public static final int HR_CONTRACT_STATE_CONFLICT = 40955;
 
+    /** 招聘参数非法（候选人、面试或 Offer 校验失败） */
+    public static final int HR_RECRUIT_INVALID = 40039;
+
+    /** 候选人不存在 */
+    public static final int CANDIDATE_NOT_FOUND = 40452;
+
+    /** 招聘 Offer 不存在 */
+    public static final int OFFER_NOT_FOUND = 40453;
+
+    /** 候选人当前状态不允许该操作 */
+    public static final int CANDIDATE_STATE_CONFLICT = 40956;
+
+    /** Offer 当前状态不允许该操作 */
+    public static final int OFFER_STATE_CONFLICT = 40957;
+
+    /** 候选人编号已存在 */
+    public static final int CANDIDATE_CODE_CONFLICT = 40958;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -571,7 +589,13 @@ public final class ErpErrorCode {
             Map.entry(HR_CONTRACT_INVALID, "劳动合同参数非法：请检查合同编号、类型、日期与终止原因"),
             Map.entry(HR_CONTRACT_NOT_FOUND, "劳动合同不存在或无权访问"),
             Map.entry(HR_CONTRACT_NO_CONFLICT, "合同编号已存在"),
-            Map.entry(HR_CONTRACT_STATE_CONFLICT, "劳动合同当前状态不允许该操作"));
+            Map.entry(HR_CONTRACT_STATE_CONFLICT, "劳动合同当前状态不允许该操作"),
+            Map.entry(HR_RECRUIT_INVALID, "招聘参数非法：请检查候选人、面试与 Offer 信息"),
+            Map.entry(CANDIDATE_NOT_FOUND, "候选人不存在或无权访问"),
+            Map.entry(OFFER_NOT_FOUND, "招聘 Offer 不存在或无权访问"),
+            Map.entry(CANDIDATE_STATE_CONFLICT, "候选人当前状态不允许该操作"),
+            Map.entry(OFFER_STATE_CONFLICT, "Offer 当前状态不允许该操作"),
+            Map.entry(CANDIDATE_CODE_CONFLICT, "候选人编号已存在"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

@@ -447,6 +447,214 @@ export function terminateContract(
   });
 }
 
+/** 招聘候选人 */
+export interface CandidateView {
+  id: number;
+  candidateNo: string;
+  name: string;
+  gender?: string;
+  phone?: string;
+  email?: string;
+  applyPosition?: string;
+  orgCode?: string;
+  source?: string;
+  expectedSalary?: number;
+  status: string;
+  remark?: string;
+}
+
+/** 候选人建档入参 */
+export interface CandidateCreateInput {
+  name: string;
+  gender?: string;
+  phone?: string;
+  email?: string;
+  applyPosition?: string;
+  orgCode?: string;
+  source?: string;
+  expectedSalary?: number;
+  remark?: string;
+}
+
+/** 面试记录 */
+export interface InterviewView {
+  id: number;
+  candidateId: number;
+  roundNo: number;
+  interviewer: string;
+  interviewTime: string;
+  result: string;
+  score?: number;
+  comment?: string;
+}
+
+/** 面试登记入参 */
+export interface InterviewCreateInput {
+  interviewer: string;
+  interviewTime: string;
+  result?: string;
+  score?: number;
+  comment?: string;
+}
+
+/** 录用 Offer */
+export interface OfferView {
+  id: number;
+  candidateId: number;
+  orgCode: string;
+  position: string;
+  monthlySalary: number;
+  expectedHireDate: string;
+  probationMonths: number;
+  status: string;
+  remark?: string;
+}
+
+/** Offer 创建入参 */
+export interface OfferCreateInput {
+  orgCode: string;
+  position: string;
+  monthlySalary: number;
+  expectedHireDate: string;
+  probationMonths?: number;
+  remark?: string;
+}
+
+/** 入职办理入参 */
+export interface HireInput {
+  employeeNo: string;
+  hireDate: string;
+  baseSalary?: number;
+  remark?: string;
+}
+
+/** 候选人详情 */
+export interface CandidateDetailView {
+  candidate: CandidateView;
+  interviews: InterviewView[];
+  offer?: OfferView | null;
+}
+
+/** 候选人状态文案键 */
+export const CANDIDATE_STATUS_LABEL: Record<string, MessageKey> = {
+  NEW: 'ehr.recruit.status.NEW',
+  SCREENING: 'ehr.recruit.status.SCREENING',
+  INTERVIEW: 'ehr.recruit.status.INTERVIEW',
+  OFFER: 'ehr.recruit.status.OFFER',
+  HIRED: 'ehr.recruit.status.HIRED',
+  REJECTED: 'ehr.recruit.status.REJECTED',
+};
+
+/** 候选人状态取文案 */
+export function candidateStatusLabel(
+  status: string,
+  translate: (key: MessageKey) => string,
+): string {
+  const key = CANDIDATE_STATUS_LABEL[status];
+  return key ? translate(key) : status;
+}
+
+/** 候选人状态标签颜色 */
+export function candidateStatusColor(status: string): string {
+  if (status === 'HIRED') return 'green';
+  if (status === 'OFFER') return 'orange';
+  if (status === 'INTERVIEW') return 'blue';
+  if (status === 'SCREENING') return 'cyan';
+  return 'default';
+}
+
+/** 面试结果文案键 */
+export const INTERVIEW_RESULT_LABEL: Record<string, MessageKey> = {
+  PENDING: 'ehr.recruit.result.PENDING',
+  PASS: 'ehr.recruit.result.PASS',
+  FAIL: 'ehr.recruit.result.FAIL',
+};
+
+/** 面试结果取文案 */
+export function interviewResultLabel(
+  result: string,
+  translate: (key: MessageKey) => string,
+): string {
+  const key = INTERVIEW_RESULT_LABEL[result];
+  return key ? translate(key) : result;
+}
+
+/** Offer 状态文案键 */
+export const OFFER_STATUS_LABEL: Record<string, MessageKey> = {
+  DRAFT: 'ehr.recruit.offerStatus.DRAFT',
+  SENT: 'ehr.recruit.offerStatus.SENT',
+  ACCEPTED: 'ehr.recruit.offerStatus.ACCEPTED',
+  REJECTED: 'ehr.recruit.offerStatus.REJECTED',
+};
+
+/** Offer 状态取文案 */
+export function offerStatusLabel(status: string, translate: (key: MessageKey) => string): string {
+  const key = OFFER_STATUS_LABEL[status];
+  return key ? translate(key) : status;
+}
+
+/** Offer 状态标签颜色 */
+export function offerStatusColor(status: string): string {
+  if (status === 'ACCEPTED') return 'green';
+  if (status === 'SENT') return 'blue';
+  if (status === 'REJECTED') return 'default';
+  return 'orange';
+}
+
+/** 候选人分页 */
+export function pageCandidates(
+  params: HrQueryParams = {},
+): Promise<PageResult<CandidateView>> {
+  return http.get<PageResult<CandidateView>>(
+    `/erp/v1/hr/recruit/candidate/page?${buildQuery(params)}`,
+  );
+}
+
+/** 候选人详情（含面试与 Offer） */
+export function getCandidate(id: number): Promise<CandidateDetailView> {
+  return http.get<CandidateDetailView>(`/erp/v1/hr/recruit/candidate/${id}`);
+}
+
+/** 候选人建档 */
+export function createCandidate(input: CandidateCreateInput): Promise<CandidateView> {
+  return http.post<CandidateView>('/erp/v1/hr/recruit/candidate', input);
+}
+
+/** 推进候选人状态 */
+export function updateCandidateStatus(id: number, status: string): Promise<CandidateView> {
+  return http.post<CandidateView>(`/erp/v1/hr/recruit/candidate/${id}/status`, { status });
+}
+
+/** 登记面试 */
+export function addInterview(id: number, input: InterviewCreateInput): Promise<InterviewView> {
+  return http.post<InterviewView>(`/erp/v1/hr/recruit/candidate/${id}/interview`, input);
+}
+
+/** 创建 Offer */
+export function createOffer(id: number, input: OfferCreateInput): Promise<OfferView> {
+  return http.post<OfferView>(`/erp/v1/hr/recruit/candidate/${id}/offer`, input);
+}
+
+/** 发送 Offer */
+export function sendOffer(id: number): Promise<OfferView> {
+  return http.post<OfferView>(`/erp/v1/hr/recruit/offer/${id}/send`);
+}
+
+/** 接受 Offer */
+export function acceptOffer(id: number): Promise<OfferView> {
+  return http.post<OfferView>(`/erp/v1/hr/recruit/offer/${id}/accept`);
+}
+
+/** 拒绝 Offer */
+export function rejectOffer(id: number): Promise<OfferView> {
+  return http.post<OfferView>(`/erp/v1/hr/recruit/offer/${id}/reject`);
+}
+
+/** 入职办理 */
+export function hireOffer(id: number, input: HireInput): Promise<EmployeeView> {
+  return http.post<EmployeeView>(`/erp/v1/hr/recruit/offer/${id}/hire`, input);
+}
+
 /** 考勤分页 */
 export function pageAttendances(params: HrQueryParams = {}): Promise<PageResult<AttendanceView>> {
   return http.get<PageResult<AttendanceView>>(`/erp/v1/hr/attendance/page?${buildQuery(params)}`);
