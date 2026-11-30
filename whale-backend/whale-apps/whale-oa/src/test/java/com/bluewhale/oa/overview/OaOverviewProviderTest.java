@@ -102,8 +102,12 @@ class OaOverviewProviderTest {
         LocalDate monthStart = today.withDayOfMonth(1);
         when(reportRepository.attendanceMonthly(monthStart, today))
                 .thenReturn(List.of(row(0, 1, 0, 15), row(1, 0, 0, 14), row(0, 0, 0, 15)));
-        when(reportRepository.attendanceMonthly(today, today))
-                .thenReturn(List.of(row(0, 1, 0, 1), row(1, 0, 0, 1), row(0, 0, 0, 1)));
+        // 每月 1 号 monthStart == today，Provider 自身会复用月度结果；此时两组 stub
+        // 参数相同，后者会覆盖前者，把「今日」1 人次误当成全月 44 人次。
+        if (!monthStart.equals(today)) {
+            when(reportRepository.attendanceMonthly(today, today))
+                    .thenReturn(List.of(row(0, 1, 0, 1), row(1, 0, 0, 1), row(0, 0, 0, 1)));
+        }
 
         Map<String, OverviewKpi> byKey = kpis(provider.build(context()));
 
@@ -126,7 +130,10 @@ class OaOverviewProviderTest {
         LocalDate monthStart = today.withDayOfMonth(1);
         when(reportRepository.attendanceMonthly(monthStart, today))
                 .thenReturn(List.of(row(1, 2, 3, 10), row(2, 0, 1, 9)));
-        when(reportRepository.attendanceMonthly(today, today)).thenReturn(List.of(row(0, 0, 0, 1)));
+        // 同上：月初 1 号两组查询参数相同，只保留月度 stub
+        if (!monthStart.equals(today)) {
+            when(reportRepository.attendanceMonthly(today, today)).thenReturn(List.of(row(0, 0, 0, 1)));
+        }
 
         OverviewChart chart = provider.build(context()).charts().get(0);
 

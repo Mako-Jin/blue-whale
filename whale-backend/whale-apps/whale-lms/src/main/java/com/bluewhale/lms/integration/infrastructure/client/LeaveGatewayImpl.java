@@ -147,6 +147,12 @@ public class LeaveGatewayImpl implements LeaveGateway {
         return null;
     }
 
+    /**
+     * 转字符串。
+     *
+     * @param value 原始值
+     * @return 字符串；空值返回 {@code null}
+     */
     private String text(Object value) {
         return value == null ? null : String.valueOf(value);
     }

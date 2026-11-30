@@ -66,7 +66,8 @@ const scan = async (scope) =>
       seen.add(key);
       hits.push({ scope: scopeName, tag, sel, text: t.slice(0, 90) });
     };
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    // 4 === NodeFilter.SHOW_TEXT；在 page.evaluate 里引用浏览器全局会被 node 侧 ESLint 判 no-undef
+    const walker = document.createTreeWalker(document.body, 4);
     let node = walker.nextNode();
     while (node) {
       const el = node.parentElement;
@@ -185,7 +186,8 @@ const scanPlanar = (scope) =>
       seen.add(t);
       hits.push({ scope: scopeName, tag, sel, text: t.slice(0, 90) });
     };
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    // 4 === NodeFilter.SHOW_TEXT；同上，避免 no-undef
+    const walker = document.createTreeWalker(root, 4);
     let node = walker.nextNode();
     while (node) {
       const el = node.parentElement;

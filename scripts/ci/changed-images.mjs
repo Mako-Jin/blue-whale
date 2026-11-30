@@ -13,7 +13,7 @@
 //   2) 服务/应用目录变化 → 只构建对应镜像；
 //   3) 其他路径（docs、scripts、.github 等）不触发镜像构建。
 
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -66,3 +66,19 @@ const frontend = all || files.some((file) => frontendAll.includes(file) || front
   : manifest.frontend.filter((entry) => files.some((file) => under(file, `whale-frontend/${entry.dir}/`)));
 
 process.stdout.write(JSON.stringify({ backend, frontend }));
+
+// CI 里直接写 GITHUB_OUTPUT，去掉外部 jq 依赖：
+// 之前由 workflow 用 jq 拆分 stdout 再回写，jq 不可用时整个 "Changed Images" 作业
+// 以 exit 126 失败，而矩阵本身从未算错。outputs 名与旧口径保持一致。
+if (process.env.GITHUB_OUTPUT) {
+  const lines = [
+    `backend=${JSON.stringify(backend)}`,
+    `frontend=${JSON.stringify(frontend)}`,
+    `has_backend=${backend.length > 0}`,
+    `has_frontend=${frontend.length > 0}`,
+  ];
+  appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.slice(0, 2).join('\n')}\n`);
+  }
+}

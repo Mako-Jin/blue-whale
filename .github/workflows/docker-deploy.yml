@@ -90,15 +90,9 @@ jobs:
             CHANGED_FILES=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" || true)
           fi
           export ALL CHANGED_FILES
-          OUT=$(node scripts/ci/changed-images.mjs)
-          BACKEND=$(echo "$OUT" | jq -c '.backend')
-          FRONTEND=$(echo "$OUT" | jq -c '.frontend')
-          echo "backend=$BACKEND" >> "$GITHUB_OUTPUT"
-          echo "frontend=$FRONTEND" >> "$GITHUB_OUTPUT"
-          echo "has_backend=$([ "$(echo "$BACKEND" | jq 'length')" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "has_frontend=$([ "$(echo "$FRONTEND" | jq 'length')" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-          echo "backend=$BACKEND" >> "$GITHUB_STEP_SUMMARY"
-          echo "frontend=$FRONTEND" >> "$GITHUB_STEP_SUMMARY"
+          # 矩阵脚本在 GITHUB_OUTPUT 存在时自行回写四个 outputs，去掉 jq 依赖：
+          # jq 不可用时旧写法整步 exit 126，而矩阵本身从未算错。
+          node scripts/ci/changed-images.mjs
 
   # 镜像构建前置门禁（P1 修复）：后端测试（含覆盖率门禁）不通过则不构建、不推送镜像
   backend-tests:

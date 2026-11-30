@@ -24,10 +24,6 @@ await sleep(5000);
 
 const probe = await page.evaluate(() => {
   const perf = window.__bwwPerf();
-  // 主殿组：从传送门锚点反查不现实，直接扫 scene 找 GLB 模型特征——
-  // GLTFLoader 派生的节点名是导入时的 node 名（roof_lower/chiwen 等）
-  const names = new Set();
-  let found = null;
   window.__bwwSceneRootScan?.();
   return { perf };
 });
