@@ -52,6 +52,15 @@ public class AlertEvent {
     /** 计划建议 */
     private String suggestion;
 
+    /** 负责人 */
+    private String assignee;
+
+    /** 指派人 */
+    private String assignedBy;
+
+    /** 指派时间 */
+    private LocalDateTime assignedAt;
+
     /** 触发时间 */
     private LocalDateTime triggeredAt;
 
@@ -84,6 +93,25 @@ public class AlertEvent {
         thresholdValue = thresholdValue == null ? BigDecimal.ZERO : thresholdValue;
         triggeredAt = triggeredAt == null ? LocalDateTime.now() : triggeredAt;
         status = AnalyticsStatus.EVENT_OPEN;
+    }
+
+    /**
+     * 指派预警事件负责人。
+     *
+     * @param assignee 负责人
+     * @param operator 指派人
+     * @param now 指派时间
+     */
+    public void assign(String assignee, String operator, LocalDateTime now) {
+        if (assignee == null || assignee.isBlank()) {
+            throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "负责人不能为空");
+        }
+        if (AnalyticsStatus.EVENT_CLOSED.equals(status)) {
+            throw ErpErrorCode.exception(ErpErrorCode.ALERT_STATE_CONFLICT, "预警事件已关闭，不能指派");
+        }
+        this.assignee = assignee.trim();
+        this.assignedBy = operator;
+        this.assignedAt = now;
     }
 
     /**

@@ -224,6 +224,9 @@ public class AlertRepositoryImpl implements AlertRepository {
         entity.setLevel(event.getLevel());
         entity.setStatus(event.getStatus());
         entity.setSuggestion(event.getSuggestion());
+        entity.setAssignee(event.getAssignee());
+        entity.setAssignedBy(event.getAssignedBy());
+        entity.setAssignedAt(event.getAssignedAt());
         entity.setTriggeredAt(event.getTriggeredAt());
         entity.setAcknowledgedBy(event.getAcknowledgedBy());
         entity.setAcknowledgedAt(event.getAcknowledgedAt());
@@ -273,6 +276,9 @@ public class AlertRepositoryImpl implements AlertRepository {
         event.setLevel(entity.getLevel());
         event.setStatus(entity.getStatus());
         event.setSuggestion(entity.getSuggestion());
+        event.setAssignee(entity.getAssignee());
+        event.setAssignedBy(entity.getAssignedBy());
+        event.setAssignedAt(entity.getAssignedAt());
         event.setTriggeredAt(entity.getTriggeredAt());
         event.setAcknowledgedBy(entity.getAcknowledgedBy());
         event.setAcknowledgedAt(entity.getAcknowledgedAt());

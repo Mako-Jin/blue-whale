@@ -5,6 +5,7 @@ import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.service.AlertAppService;
@@ -124,6 +125,21 @@ public class AnalyticsAlertController {
             @RequestParam(value = "ruleNo", required = false) String ruleNo,
             @RequestParam(value = "operator", required = false) String operator) {
         return Result.ok(alertAppService.evaluate(ruleNo, operator));
+    }
+
+    /**
+     * 指派预警事件负责人。
+     *
+     * @param id 事件主键
+     * @param command 指派命令
+     * @return 事件
+     */
+    @PostMapping("/event/{id}/assign")
+    @RequirePermission("sys:erp:bi:alert:handle")
+    @AuditLog(operation = "指派预警事件", targetType = "erp_bi_alert_event", type = OperateType.UPDATE)
+    public Result<AlertEventView> assign(@PathVariable Long id,
+                                         @RequestBody AlertAssignCommand command) {
+        return Result.ok(alertAppService.assign(id, command));
     }
 
     /**

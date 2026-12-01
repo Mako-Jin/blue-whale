@@ -46,6 +46,15 @@ public class AlertEventView {
     /** 计划建议 */
     private String suggestion;
 
+    /** 负责人 */
+    private String assignee;
+
+    /** 指派人 */
+    private String assignedBy;
+
+    /** 指派时间 */
+    private LocalDateTime assignedAt;
+
     /** 触发时间 */
     private LocalDateTime triggeredAt;
 

@@ -1,6 +1,7 @@
 package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.service.AlertAppService;
@@ -145,6 +146,17 @@ public class AlertAppServiceImpl implements AlertAppService {
         view.setSkippedRules(List.of());
         view.setNote("评估完成，操作人 " + triggerOperator);
         return view;
+    }
+
+    @Override
+    @Transactional
+    public AlertEventView assign(Long id, AlertAssignCommand command) {
+        AlertEvent event = alertRepository.findEventById(id)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.ALERT_EVENT_NOT_FOUND));
+        String operator = StringUtils.hasText(command.getOperator()) ? command.getOperator() : DEFAULT_OPERATOR;
+        event.assign(command.getAssignee(), operator, LocalDateTime.now());
+        alertRepository.updateEvent(event);
+        return toEventView(event);
     }
 
     @Override
@@ -358,6 +370,9 @@ public class AlertAppServiceImpl implements AlertAppService {
         view.setLevel(event.getLevel());
         view.setStatus(event.getStatus());
         view.setSuggestion(event.getSuggestion());
+        view.setAssignee(event.getAssignee());
+        view.setAssignedBy(event.getAssignedBy());
+        view.setAssignedAt(event.getAssignedAt());
         view.setTriggeredAt(event.getTriggeredAt());
         view.setAcknowledgedBy(event.getAcknowledgedBy());
         view.setAcknowledgedAt(event.getAcknowledgedAt());

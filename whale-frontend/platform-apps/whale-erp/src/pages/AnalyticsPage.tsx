@@ -28,6 +28,7 @@ import {
   METRIC_LABEL,
   RULE_TYPE_LABEL,
   acknowledgeAlert,
+  assignAlert,
   closeAlert,
   createAlertRule,
   createReportDefinition,
@@ -800,6 +801,9 @@ function AlertTab() {
   const [ruleOpen, setRuleOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AlertRuleView | null>(null);
   const [ruleForm] = Form.useForm();
+  const [assignOpen, setAssignOpen] = useState(false);
+  const [assignTarget, setAssignTarget] = useState<AlertEventView | null>(null);
+  const [assignForm] = Form.useForm();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -867,6 +871,26 @@ function AlertTab() {
       if (result.note) {
         message.info(result.note);
       }
+      await load();
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
+  const openAssign = (record: AlertEventView) => {
+    setAssignTarget(record);
+    assignForm.resetFields();
+    assignForm.setFieldsValue({ assignee: record.assignee ?? '' });
+    setAssignOpen(true);
+  };
+
+  const saveAssign = async () => {
+    if (!assignTarget) return;
+    const values = await assignForm.validateFields();
+    try {
+      await assignAlert(assignTarget.id, values);
+      message.success(t('bi.alert.assigned'));
+      setAssignOpen(false);
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -971,11 +995,18 @@ function AlertTab() {
         return <Tag color={value === 'OPEN' ? 'orange' : 'green'}>{key ? t(key) : value}</Tag>;
       },
     },
+    {
+      title: t('bi.alert.assignee'),
+      dataIndex: 'assignee',
+      key: 'assignee',
+      width: 120,
+      render: (value?: string) => value || '-',
+    },
     { title: t('bi.alert.triggeredAt'), dataIndex: 'triggeredAt', key: 'triggeredAt', width: 170 },
     {
       title: t('common.actions'),
       key: 'action',
-      width: 170,
+      width: 230,
       render: (_, record) =>
         hasPermission('sys:erp:bi:alert:handle') && record.status !== 'CLOSED' ? (
           <Space>
@@ -984,6 +1015,9 @@ function AlertTab() {
                 {t('bi.alert.ack')}
               </Button>
             ) : null}
+            <Button size="small" onClick={() => openAssign(record)}>
+              {t('bi.alert.assign')}
+            </Button>
             <Button size="small" onClick={() => void handleEvent(record.id, 'close')}>
               {t('common.close')}
             </Button>
@@ -1082,6 +1116,23 @@ function AlertTab() {
                 { value: 'DISABLED', label: t('dict.status.DISABLED') },
               ]}
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+      <Modal
+        title={t('bi.alert.assignTitle')}
+        open={assignOpen}
+        onCancel={() => setAssignOpen(false)}
+        onOk={() => void saveAssign()}
+        destroyOnClose
+      >
+        <Form form={assignForm} layout="vertical">
+          <Form.Item
+            name="assignee"
+            label={t('bi.alert.assignee')}
+            rules={[{ required: true, message: t('bi.alert.assigneeRequired') }]}
+          >
+            <Input />
           </Form.Item>
         </Form>
       </Modal>

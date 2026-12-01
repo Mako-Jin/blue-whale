@@ -103,6 +103,36 @@ public class Equipment {
      */
     public void configureAsset(String assetNo, BigDecimal originalCost, BigDecimal salvageRate,
                                Integer usefulLifeMonths) {
+        BigDecimal rate = validateAssetInput(assetNo, originalCost, salvageRate, usefulLifeMonths);
+        BigDecimal cost = originalCost.setScale(Amounts.SCALE, RoundingMode.HALF_UP);
+        if (sameAssetCard(cost, usefulLifeMonths, rate)) {
+            this.assetNo = normalizeAssetNo(assetNo);
+            return;
+        }
+        if (hasAssetCard() && accumulatedDepreciation != null && accumulatedDepreciation.signum() > 0) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_STATE_CONFLICT,
+                    "已计提折旧的资产卡片参数不允许修改");
+        }
+        this.assetNo = normalizeAssetNo(assetNo);
+        this.originalCost = cost;
+        this.salvageRate = rate;
+        this.usefulLifeMonths = usefulLifeMonths;
+        this.accumulatedDepreciation = BigDecimal.ZERO.setScale(Amounts.SCALE, RoundingMode.HALF_UP);
+        this.netBookValue = cost;
+        this.lastDepreciationPeriod = null;
+    }
+
+    /**
+     * 校验资产卡片入参。
+     *
+     * @param assetNo          资产编号
+     * @param originalCost     资产原值
+     * @param salvageRate      残值率（0–1），空值按零处理
+     * @param usefulLifeMonths 预计使用月数
+     * @return 规范化后的残值率
+     */
+    private BigDecimal validateAssetInput(String assetNo, BigDecimal originalCost,
+                                          BigDecimal salvageRate, Integer usefulLifeMonths) {
         if (assetNo != null && assetNo.trim().length() > ASSET_NO_MAX_LENGTH) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "资产编号长度不能超过 64");
         }
@@ -122,26 +152,32 @@ public class Equipment {
         if (purchaseDate == null) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "资产卡片需要先填写购置日期");
         }
-        BigDecimal cost = originalCost.setScale(Amounts.SCALE, RoundingMode.HALF_UP);
-        boolean sameCard = hasAssetCard()
+        return rate;
+    }
+
+    /**
+     * 判断资产卡片参数是否与现有卡片一致。
+     *
+     * @param cost             规范化后的原值
+     * @param usefulLifeMonths 预计使用月数
+     * @param rate             规范化后的残值率
+     * @return true 表示参数未变化
+     */
+    private boolean sameAssetCard(BigDecimal cost, Integer usefulLifeMonths, BigDecimal rate) {
+        return hasAssetCard()
                 && this.originalCost.compareTo(cost) == 0
                 && usefulLifeMonths.equals(this.usefulLifeMonths)
                 && this.salvageRate.compareTo(rate) == 0;
-        if (sameCard) {
-            this.assetNo = assetNo == null || assetNo.isBlank() ? null : assetNo.trim();
-            return;
-        }
-        if (hasAssetCard() && accumulatedDepreciation != null && accumulatedDepreciation.signum() > 0) {
-            throw ErpErrorCode.exception(ErpErrorCode.QC_STATE_CONFLICT,
-                    "已计提折旧的资产卡片参数不允许修改");
-        }
-        this.assetNo = assetNo == null || assetNo.isBlank() ? null : assetNo.trim();
-        this.originalCost = cost;
-        this.salvageRate = rate;
-        this.usefulLifeMonths = usefulLifeMonths;
-        this.accumulatedDepreciation = BigDecimal.ZERO.setScale(Amounts.SCALE, RoundingMode.HALF_UP);
-        this.netBookValue = cost;
-        this.lastDepreciationPeriod = null;
+    }
+
+    /**
+     * 规范化资产编号。
+     *
+     * @param assetNo 资产编号
+     * @return 去空格后的编号，空白返回 null
+     */
+    private String normalizeAssetNo(String assetNo) {
+        return assetNo == null || assetNo.isBlank() ? null : assetNo.trim();
     }
 
     /**

@@ -68,6 +68,22 @@ public class OeeCollectBatch {
      * 校验并规范化采集批次。
      */
     public void validate() {
+        validateBatchNo();
+        validateSource();
+        validateCounts();
+        validateStatus();
+        if (collectTime == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "采集时间不能为空");
+        }
+        if (remark != null && remark.length() > REMARK_MAX_LENGTH) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "备注不能超过 255 个字符");
+        }
+    }
+
+    /**
+     * 校验批次号。
+     */
+    private void validateBatchNo() {
         if (batchNo == null || batchNo.isBlank()) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "采集批次号不能为空");
         }
@@ -75,10 +91,22 @@ public class OeeCollectBatch {
         if (batchNo.length() > BATCH_NO_MAX_LENGTH) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "采集批次号不能超过 64 个字符");
         }
+    }
+
+    /**
+     * 校验采集来源。
+     */
+    private void validateSource() {
         if (source == null || !SOURCES.contains(source.trim())) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "采集来源只能为 MES / SCADA");
         }
         source = source.trim();
+    }
+
+    /**
+     * 校验提交与写入条数。
+     */
+    private void validateCounts() {
         if (recordCount == null || recordCount < 0) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "提交条数不能为负");
         }
@@ -88,14 +116,14 @@ public class OeeCollectBatch {
         if (successCount > recordCount) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "写入条数不能超过提交条数");
         }
+    }
+
+    /**
+     * 校验批次状态。
+     */
+    private void validateStatus() {
         if (status == null || !STATUS_SUCCESS.equals(status) && !STATUS_FAILED.equals(status)) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "批次状态只能为 SUCCESS / FAILED");
-        }
-        if (collectTime == null) {
-            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "采集时间不能为空");
-        }
-        if (remark != null && remark.length() > REMARK_MAX_LENGTH) {
-            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "备注不能超过 255 个字符");
         }
     }
 }

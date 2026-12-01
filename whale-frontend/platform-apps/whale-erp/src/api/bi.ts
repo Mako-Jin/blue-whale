@@ -161,6 +161,9 @@ export interface AlertEventView {
   level: string;
   status: string;
   suggestion?: string;
+  assignee?: string;
+  assignedBy?: string;
+  assignedAt?: string;
   triggeredAt: string;
   acknowledgedBy?: string;
   acknowledgedAt?: string;
@@ -182,6 +185,12 @@ export interface AlertEvaluationView {
 export interface AlertHandleInput {
   operator?: string;
   remark?: string;
+}
+
+/** 预警事件指派入参 */
+export interface AlertAssignInput {
+  assignee: string;
+  operator?: string;
 }
 
 /** 维度文案键（渲染期 t() 现翻，不冻中文） */
@@ -368,6 +377,11 @@ export function pageAlertEvents(params: BiQueryParams = {}): Promise<PageResult<
 export function evaluateAlerts(ruleNo?: string): Promise<AlertEvaluationView> {
   const suffix = ruleNo ? `?ruleNo=${encodeURIComponent(ruleNo)}` : '';
   return http.post<AlertEvaluationView>(`/erp/v1/bi/alert/evaluate${suffix}`);
+}
+
+/** 指派预警事件负责人 */
+export function assignAlert(id: number, input: AlertAssignInput): Promise<AlertEventView> {
+  return http.post<AlertEventView>(`/erp/v1/bi/alert/event/${id}/assign`, input);
 }
 
 /** 确认预警事件 */

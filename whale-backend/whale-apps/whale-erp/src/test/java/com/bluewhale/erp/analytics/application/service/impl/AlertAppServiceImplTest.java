@@ -1,6 +1,7 @@
 package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.view.AlertEvaluationView;
@@ -151,6 +152,53 @@ class AlertAppServiceImplTest {
                 () -> service.acknowledge(1L, new AlertHandleCommand()));
 
         assertEquals(ErpErrorCode.ALERT_STATE_CONFLICT, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("指派预警事件负责人")
+    void shouldAssignEvent() {
+        AlertEvent event = event(AnalyticsStatus.EVENT_OPEN);
+        when(alertRepository.findEventById(1L)).thenReturn(Optional.of(event));
+
+        AlertAssignCommand command = new AlertAssignCommand();
+        command.setAssignee("bob");
+        command.setOperator("alice");
+        AlertEventView view = service.assign(1L, command);
+
+        assertEquals("bob", view.getAssignee());
+        assertEquals("alice", view.getAssignedBy());
+        assertTrue(view.getAssignedAt() != null);
+        verify(alertRepository).updateEvent(event);
+    }
+
+    @Test
+    @DisplayName("指派负责人为空拒绝")
+    void shouldRejectBlankAssignee() {
+        AlertEvent event = event(AnalyticsStatus.EVENT_OPEN);
+        when(alertRepository.findEventById(1L)).thenReturn(Optional.of(event));
+
+        AlertAssignCommand command = new AlertAssignCommand();
+        command.setAssignee("  ");
+
+        BizException exception = assertThrows(BizException.class, () -> service.assign(1L, command));
+
+        assertEquals(ErpErrorCode.ANALYTICS_INVALID, exception.getCode());
+        verify(alertRepository, never()).updateEvent(any(AlertEvent.class));
+    }
+
+    @Test
+    @DisplayName("已关闭事件不可指派")
+    void shouldRejectAssignClosedEvent() {
+        AlertEvent event = event(AnalyticsStatus.EVENT_CLOSED);
+        when(alertRepository.findEventById(1L)).thenReturn(Optional.of(event));
+
+        AlertAssignCommand command = new AlertAssignCommand();
+        command.setAssignee("bob");
+
+        BizException exception = assertThrows(BizException.class, () -> service.assign(1L, command));
+
+        assertEquals(ErpErrorCode.ALERT_STATE_CONFLICT, exception.getCode());
+        verify(alertRepository, never()).updateEvent(any(AlertEvent.class));
     }
 
     @Test

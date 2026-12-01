@@ -1,6 +1,7 @@
 package com.bluewhale.erp.analytics.application.service;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.view.AlertEvaluationView;
@@ -56,6 +57,15 @@ public interface AlertAppService {
      * @return 评估结果
      */
     AlertEvaluationView evaluate(String ruleNo, String operator);
+
+    /**
+     * 指派预警事件负责人。
+     *
+     * @param id 事件主键
+     * @param command 指派命令
+     * @return 事件
+     */
+    AlertEventView assign(Long id, AlertAssignCommand command);
 
     /**
      * 确认预警事件。
