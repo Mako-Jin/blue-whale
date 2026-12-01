@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Button,
+  Card,
   DatePicker,
   Form,
   Input,
@@ -32,6 +33,7 @@ import {
   pageEquipmentChecks,
   pageMaintenanceOrders,
   pageMaintenancePlans,
+  oeeTrend,
   pageOee,
   pageSpareParts,
   qcStatusColor,
@@ -47,6 +49,7 @@ import {
   type MaintenanceOrderView,
   type MaintenancePlanView,
   type OeeRecordView,
+  type OeeTrendView,
   type SparePartInput,
   type SparePartView,
 } from '../api/qc';
@@ -1188,6 +1191,7 @@ function OrderTab({
 function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: number }) {
   const { t } = useI18n();
   const [data, setData] = useState<OeeRecordView[]>([]);
+  const [trend, setTrend] = useState<OeeTrendView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [version, setVersion] = useState(0);
@@ -1196,8 +1200,12 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const page = await pageOee({ size: 50, keyword });
+      const [page, trendRows] = await Promise.all([
+        pageOee({ size: 50, keyword }),
+        oeeTrend(keyword || undefined, 6),
+      ]);
       setData(page.records);
+      setTrend(trendRows);
     } finally {
       setLoading(false);
     }
@@ -1288,6 +1296,53 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
     },
   ];
 
+  const trendColumns: TableProps<OeeTrendView>['columns'] = [
+    { title: t('qc.oee.period'), dataIndex: 'period', key: 'period', width: 100 },
+    { title: t('qc.oee.recordCount'), dataIndex: 'recordCount', key: 'recordCount', width: 100 },
+    {
+      title: t('qc.oee.outputQty'),
+      dataIndex: 'outputQty',
+      key: 'outputQty',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('qc.oee.goodQty'),
+      dataIndex: 'goodQty',
+      key: 'goodQty',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('qc.oee.availabilityRate'),
+      dataIndex: 'availabilityRate',
+      key: 'availabilityRate',
+      width: 120,
+      render: rate,
+    },
+    {
+      title: t('qc.oee.performanceRate'),
+      dataIndex: 'performanceRate',
+      key: 'performanceRate',
+      width: 120,
+      render: rate,
+    },
+    {
+      title: t('qc.oee.qualityRate'),
+      dataIndex: 'qualityRate',
+      key: 'qualityRate',
+      width: 110,
+      render: rate,
+    },
+    {
+      title: 'OEE',
+      dataIndex: 'oeeRate',
+      key: 'oeeRate',
+      width: 100,
+      render: (value) => <Tag color="blue">{rate(value)}</Tag>,
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
@@ -1310,6 +1365,15 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
         dataSource={data}
         pagination={false}
       />
+      <Card size="small" title={t('qc.oee.trendTitle')}>
+        <Table<OeeTrendView>
+          rowKey="period"
+          size="small"
+          columns={trendColumns}
+          dataSource={trend}
+          pagination={false}
+        />
+      </Card>
       <OeeModal
         open={modalOpen}
         equipment={equipment}

@@ -1,15 +1,22 @@
 package com.bluewhale.security.crypto;
 
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Arrays;
 import java.util.HexFormat;
+
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 
 /**
  * SM4 国密对称加密工具
  * <p>按 GB/T 32907-2016 以纯 JDK 实现分组加解密，工作模式为 CBC + PKCS#7 填充，
  * 每次加密生成 16 字节随机 IV 并前置于密文，密钥以 32 位十六进制字符串表示。</p>
- * <p>不依赖 BouncyCastle，便于在仅含 JDK 的运行环境使用；解密时通过重新加密比对做完整性校验。</p>
+ * <p>不依赖 BouncyCastle，便于在仅含 JDK 的运行环境使用。密文结构为
+ * {@code IV(16) || 密文主体 || HMAC-SHA256 标签(32)}，解密前先校验标签，
+ * 从而可靠识别密钥错误与密文篡改（CBC 填充校验单独使用会以约 1/255 概率漏检）。</p>
  *
  * @author BlueWhale
  */
@@ -41,6 +48,12 @@ public final class Sm4Crypto {
 
     /** 密钥十六进制长度 */
     private static final int KEY_HEX_LENGTH = BLOCK_SIZE * 2;
+
+    /** 摘要标签长度（HMAC-SHA256 输出） */
+    private static final int TAG_LENGTH = 32;
+
+    /** 摘要标签派生盐 */
+    private static final String TAG_SALT = "BlueWhale-SM4-MAC";
 
     /** 系统固定参数 FK */
     private static final int[] FK = {0xA3B1BAC6, 0x56AA3350, 0x677D9197, 0xB27022DC};
@@ -97,7 +110,7 @@ public final class Sm4Crypto {
      *
      * @param plaintext 明文（UTF-8）
      * @param hexKey    32 位十六进制密钥
-     * @return 十六进制密文（IV 前置）
+     * @return 十六进制密文（IV 前置、摘要标签后置）
      */
     public static String encrypt(String plaintext, String hexKey) {
         if (plaintext == null) {
@@ -123,7 +136,7 @@ public final class Sm4Crypto {
      *
      * @param plaintext 明文
      * @param key       16 字节密钥
-     * @return 密文（16 字节 IV 前置）
+     * @return 密文（16 字节 IV 前置、32 字节摘要标签后置）
      */
     public static byte[] encrypt(byte[] plaintext, byte[] key) {
         if (plaintext == null) {
@@ -133,27 +146,33 @@ public final class Sm4Crypto {
         byte[] iv = new byte[BLOCK_SIZE];
         RANDOM.nextBytes(iv);
         byte[] encrypted = cbcEncrypt(plaintext, key, iv);
-        byte[] result = new byte[BLOCK_SIZE + encrypted.length];
+        byte[] tag = tag(key, iv, encrypted);
+        byte[] result = new byte[BLOCK_SIZE + encrypted.length + TAG_LENGTH];
         System.arraycopy(iv, 0, result, 0, BLOCK_SIZE);
         System.arraycopy(encrypted, 0, result, BLOCK_SIZE, encrypted.length);
+        System.arraycopy(tag, 0, result, BLOCK_SIZE + encrypted.length, TAG_LENGTH);
         return result;
     }
 
     /**
      * 解密字节数组
      *
-     * @param ciphertext 密文（16 字节 IV 前置）
+     * @param ciphertext 密文（16 字节 IV 前置、32 字节摘要标签后置）
      * @param key        16 字节密钥
      * @return 明文
      */
     public static byte[] decrypt(byte[] ciphertext, byte[] key) {
         validateKey(key);
-        if (ciphertext == null || ciphertext.length <= BLOCK_SIZE
-                || (ciphertext.length - BLOCK_SIZE) % BLOCK_SIZE != 0) {
+        int bodyLength = ciphertext == null ? 0 : ciphertext.length - BLOCK_SIZE - TAG_LENGTH;
+        if (ciphertext == null || bodyLength <= 0 || bodyLength % BLOCK_SIZE != 0) {
             throw new IllegalArgumentException("SM4 密文长度非法");
         }
-        byte[] iv = Arrays.copyOf(ciphertext, BLOCK_SIZE);
-        byte[] body = Arrays.copyOfRange(ciphertext, BLOCK_SIZE, ciphertext.length);
+        byte[] iv = Arrays.copyOfRange(ciphertext, 0, BLOCK_SIZE);
+        byte[] body = Arrays.copyOfRange(ciphertext, BLOCK_SIZE, BLOCK_SIZE + bodyLength);
+        byte[] expected = Arrays.copyOfRange(ciphertext, BLOCK_SIZE + bodyLength, ciphertext.length);
+        if (!MessageDigest.isEqual(tag(key, iv, body), expected)) {
+            throw new IllegalArgumentException("SM4 解密失败：完整性校验不通过（密钥错误或密文被篡改）");
+        }
         int[] decryptKeys = reverseKeys(expandRoundKeys(key));
         byte[] plain = new byte[body.length];
         byte[] previous = iv;
@@ -164,9 +183,7 @@ public final class Sm4Crypto {
             System.arraycopy(decrypted, 0, plain, offset, BLOCK_SIZE);
             previous = block;
         }
-        byte[] unpadded = unpad(plain);
-        verifyIntegrity(unpadded, key, iv, body);
-        return unpadded;
+        return unpad(plain);
     }
 
     /**
@@ -372,17 +389,27 @@ public final class Sm4Crypto {
     }
 
     /**
-     * 完整性校验：用相同密钥与 IV 重新加密比对密文
+     * 计算 IV 与密文主体的 HMAC-SHA256 摘要标签
      *
-     * @param plaintext 去填充后的明文
-     * @param key       密钥
-     * @param iv        初始向量
-     * @param body      原始密文主体
+     * @param key  16 字节密钥
+     * @param iv   初始向量
+     * @param body 密文主体
+     * @return 32 字节标签
      */
-    private static void verifyIntegrity(byte[] plaintext, byte[] key, byte[] iv, byte[] body) {
-        byte[] reEncrypted = cbcEncrypt(plaintext, key, iv);
-        if (!Arrays.equals(reEncrypted, body)) {
-            throw new IllegalArgumentException("SM4 解密失败：完整性校验不通过（密钥错误或密文被篡改）");
+    private static byte[] tag(byte[] key, byte[] iv, byte[] body) {
+        try {
+            byte[] salt = TAG_SALT.getBytes(StandardCharsets.UTF_8);
+            byte[] material = new byte[key.length + salt.length];
+            System.arraycopy(key, 0, material, 0, key.length);
+            System.arraycopy(salt, 0, material, key.length, salt.length);
+            byte[] macKey = MessageDigest.getInstance("SHA-256").digest(material);
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(macKey, "HmacSHA256"));
+            mac.update(iv);
+            mac.update(body);
+            return mac.doFinal();
+        } catch (GeneralSecurityException ex) {
+            throw new IllegalStateException("SM4 完整性标签计算失败", ex);
         }
     }
 

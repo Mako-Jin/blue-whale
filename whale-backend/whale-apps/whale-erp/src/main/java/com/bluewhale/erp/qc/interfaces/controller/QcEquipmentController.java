@@ -19,6 +19,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.OeeTrendView;
 import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import jakarta.validation.Valid;
@@ -32,6 +33,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 设备与保养接口：设备档案、保养计划/工单与 OEE 记录。
@@ -319,5 +322,20 @@ public class QcEquipmentController {
     @AuditLog(operation = "回传设备 OEE 数据", targetType = "erp_qc_oee_record", type = OperateType.CREATE)
     public Result<OeeRecordView> recordOee(@Valid @RequestBody OeeRecordCommand command) {
         return Result.ok(equipmentAppService.recordOee(command));
+    }
+
+    /**
+     * OEE 月度趋势（按月平均各分项率与产量合计）。
+     *
+     * @param equipmentNo 设备编码（可空，空表示全部设备）
+     * @param months 统计月份数（默认 6，上限 24）
+     * @return 月度趋势
+     */
+    @GetMapping("/oee/trend")
+    @RequirePermission("sys:erp:qc:oee:list")
+    public Result<List<OeeTrendView>> oeeTrend(
+            @RequestParam(value = "equipmentNo", required = false) String equipmentNo,
+            @RequestParam(value = "months", required = false) Integer months) {
+        return Result.ok(equipmentAppService.oeeTrend(equipmentNo, months));
     }
 }

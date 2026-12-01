@@ -13,6 +13,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.OeeTrendView;
 import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
 import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
@@ -32,12 +33,14 @@ import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -166,6 +169,37 @@ class EquipmentAppServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> service.recordOee(oeeCommand()));
 
         assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("OEE 月度趋势按月升序并平均分项率")
+    void shouldAggregateOeeTrendByMonth() {
+        when(oeeRepository.listInRange(any(), any(), any())).thenReturn(List.of(
+                trendRecord(LocalDate.of(2026, 11, 1), "0.8000", new BigDecimal("100"),
+                        new BigDecimal("90"), "0.6400"),
+                trendRecord(LocalDate.of(2026, 11, 2), "1.0000", new BigDecimal("50"),
+                        new BigDecimal("45"), "0.3600"),
+                trendRecord(LocalDate.of(2026, 10, 15), "0.9000", new BigDecimal("200"),
+                        new BigDecimal("180"), "0.5000")));
+
+        List<OeeTrendView> trend = service.oeeTrend("EQ001", 6);
+
+        assertEquals(2, trend.size());
+        assertEquals("202610", trend.get(0).getPeriod());
+        assertEquals("202611", trend.get(1).getPeriod());
+        assertEquals(2, trend.get(1).getRecordCount());
+        assertEquals(0, trend.get(1).getAvailabilityRate().compareTo(new BigDecimal("0.9000")));
+        assertEquals(0, trend.get(1).getOutputQty().compareTo(new BigDecimal("150")));
+        assertEquals(0, trend.get(1).getGoodQty().compareTo(new BigDecimal("135")));
+    }
+
+    @Test
+    @DisplayName("OEE 趋势月份非法回退默认且空设备按全部设备查询")
+    void shouldFallbackTrendWindowAndBlankEquipment() {
+        when(oeeRepository.listInRange(isNull(), any(), any())).thenReturn(List.of());
+
+        assertTrue(service.oeeTrend(" ", 0).isEmpty());
+        verify(oeeRepository).listInRange(isNull(), any(), any());
     }
 
     @Test
@@ -376,6 +410,30 @@ class EquipmentAppServiceImplTest {
         command.setOutputQty(new BigDecimal("400"));
         command.setGoodQty(new BigDecimal("360"));
         return command;
+    }
+
+    /**
+     * 构造趋势用 OEE 记录。
+     *
+     * @param recordDate 统计日期
+     * @param availability 时间开动率
+     * @param output 实际产量
+     * @param good 合格产量
+     * @param oee OEE
+     * @return OEE 记录
+     */
+    private OeeRecord trendRecord(LocalDate recordDate, String availability, BigDecimal output,
+                                  BigDecimal good, String oee) {
+        OeeRecord record = new OeeRecord();
+        record.setEquipmentNo("EQ001");
+        record.setRecordDate(recordDate);
+        record.setAvailabilityRate(new BigDecimal(availability));
+        record.setPerformanceRate(BigDecimal.ONE);
+        record.setQualityRate(BigDecimal.ONE);
+        record.setOeeRate(new BigDecimal(oee));
+        record.setOutputQty(output);
+        record.setGoodQty(good);
+        return record;
     }
 
     /**

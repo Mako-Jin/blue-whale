@@ -39,6 +39,19 @@ public class OeeRepositoryImpl implements OeeRepository {
     }
 
     @Override
+    public List<OeeRecord> listInRange(String equipmentNo, LocalDate from, LocalDate to) {
+        LambdaQueryWrapper<OeeRecordEntity> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(equipmentNo)) {
+            wrapper.eq(OeeRecordEntity::getEquipmentNo, equipmentNo);
+        }
+        wrapper.ge(OeeRecordEntity::getRecordDate, from)
+                .le(OeeRecordEntity::getRecordDate, to)
+                .orderByAsc(OeeRecordEntity::getRecordDate)
+                .orderByAsc(OeeRecordEntity::getEquipmentNo);
+        return oeeRecordMapper.selectList(wrapper).stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public Optional<OeeRecord> findByEquipmentAndDate(String equipmentNo, LocalDate recordDate) {
         OeeRecordEntity entity = oeeRecordMapper.selectOne(new LambdaQueryWrapper<OeeRecordEntity>()
                 .eq(OeeRecordEntity::getEquipmentNo, equipmentNo)

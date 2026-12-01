@@ -13,8 +13,11 @@ import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.OeeTrendView;
 import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
+
+import java.util.List;
 
 /**
  * 设备、保养与 OEE 应用服务。
@@ -129,6 +132,15 @@ public interface EquipmentAppService {
      * @return OEE 记录
      */
     OeeRecordView recordOee(OeeRecordCommand command);
+
+    /**
+     * 查询 OEE 月度趋势（按月平均各分项率）。
+     *
+     * @param equipmentNo 设备编码（可空，空表示全部设备）
+     * @param months 统计月份数（空或非法回退默认 6，上限 24）
+     * @return 月度趋势
+     */
+    List<OeeTrendView> oeeTrend(String equipmentNo, Integer months);
 
     /**
      * 分页查询设备备件。

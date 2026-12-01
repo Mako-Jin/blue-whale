@@ -31,6 +31,16 @@ public interface OeeRepository {
     long count(QcQuery query);
 
     /**
+     * 查询区间内的 OEE 记录，用于月度趋势汇总。
+     *
+     * @param equipmentNo 设备编码（可空，空表示全部设备）
+     * @param from 统计日期起
+     * @param to 统计日期止
+     * @return OEE 记录列表
+     */
+    List<OeeRecord> listInRange(String equipmentNo, LocalDate from, LocalDate to);
+
+    /**
      * 按设备与统计日期查询，用于 MES 回传幂等覆盖。
      *
      * @param equipmentNo 设备编码

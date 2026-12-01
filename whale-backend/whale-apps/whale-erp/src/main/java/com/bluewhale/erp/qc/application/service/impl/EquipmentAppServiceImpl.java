@@ -15,6 +15,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.OeeTrendView;
 import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
 import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
@@ -34,8 +35,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
 
 /**
  * 设备、保养与 OEE 应用服务实现。
@@ -48,6 +55,15 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class EquipmentAppServiceImpl implements EquipmentAppService {
+
+    /** 默认趋势月份数 */
+    private static final int DEFAULT_TREND_MONTHS = 6;
+
+    /** 趋势月份数上限 */
+    private static final int MAX_TREND_MONTHS = 24;
+
+    /** 趋势比率小数位 */
+    private static final int TREND_RATE_SCALE = 4;
 
     private final EquipmentRepository equipmentRepository;
 
@@ -238,6 +254,23 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
     }
 
     @Override
+    public List<OeeTrendView> oeeTrend(String equipmentNo, Integer months) {
+        int window = months == null || months < 1 ? DEFAULT_TREND_MONTHS
+                : Math.min(months, MAX_TREND_MONTHS);
+        LocalDate to = LocalDate.now();
+        LocalDate from = YearMonth.from(to).minusMonths(window - 1L).atDay(1);
+        Map<YearMonth, List<OeeRecord>> grouped = new TreeMap<>();
+        for (OeeRecord record : oeeRepository.listInRange(
+                equipmentNo == null || equipmentNo.isBlank() ? null : equipmentNo.trim(), from, to)) {
+            grouped.computeIfAbsent(YearMonth.from(record.getRecordDate()), key -> new ArrayList<>())
+                    .add(record);
+        }
+        return grouped.entrySet().stream()
+                .map(entry -> toTrendView(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    @Override
     public PageResult<SparePartView> pageSpareParts(QcQuery query) {
         List<SparePartView> records = sparePartRepository.page(query).stream().map(SparePartView::of).toList();
         return PageResult.of(records, sparePartRepository.count(query), query.getCurrent(), query.getSize());
@@ -355,5 +388,50 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
     private MaintenancePlan requirePlan(Long id) {
         return maintenanceRepository.findPlanById(id)
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.MAINTENANCE_PLAN_NOT_FOUND));
+    }
+
+    /**
+     * 月度 OEE 记录汇总结算为趋势行。
+     *
+     * @param period 统计月份
+     * @param records 该月记录
+     * @return 趋势行
+     */
+    private OeeTrendView toTrendView(YearMonth period, List<OeeRecord> records) {
+        OeeTrendView view = new OeeTrendView();
+        view.setPeriod(period.toString().replace("-", ""));
+        view.setRecordCount(records.size());
+        view.setAvailabilityRate(average(records, OeeRecord::getAvailabilityRate));
+        view.setPerformanceRate(average(records, OeeRecord::getPerformanceRate));
+        view.setQualityRate(average(records, OeeRecord::getQualityRate));
+        view.setOeeRate(average(records, OeeRecord::getOeeRate));
+        view.setOutputQty(records.stream().map(OeeRecord::getOutputQty).map(this::zero)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        view.setGoodQty(records.stream().map(OeeRecord::getGoodQty).map(this::zero)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        return view;
+    }
+
+    /**
+     * 计算记录分项率的平均值。
+     *
+     * @param records 记录
+     * @param extractor 分项率取值
+     * @return 平均值（保留 4 位）
+     */
+    private BigDecimal average(List<OeeRecord> records, Function<OeeRecord, BigDecimal> extractor) {
+        BigDecimal sum = records.stream().map(extractor).map(this::zero)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return sum.divide(BigDecimal.valueOf(records.size()), TREND_RATE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 空值归零。
+     *
+     * @param value 数值
+     * @return 非空值
+     */
+    private BigDecimal zero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }

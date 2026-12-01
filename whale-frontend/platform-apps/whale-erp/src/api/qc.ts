@@ -258,6 +258,18 @@ export interface OeeRecordView {
   oeeRate: number;
 }
 
+/** OEE 月度趋势 */
+export interface OeeTrendView {
+  period: string;
+  recordCount: number;
+  availabilityRate: number;
+  performanceRate: number;
+  qualityRate: number;
+  oeeRate: number;
+  outputQty: number;
+  goodQty: number;
+}
+
 /** OEE 回传入参（同设备同日期幂等覆盖） */
 export interface OeeRecordInput {
   equipmentNo: string;
@@ -686,6 +698,14 @@ export function pageOee(params: QcQueryParams = {}): Promise<PageResult<OeeRecor
 /** 记录/回传 OEE 数据 */
 export function recordOee(input: OeeRecordInput): Promise<OeeRecordView> {
   return http.post<OeeRecordView>('/erp/v1/qc/oee/record', input);
+}
+
+/** OEE 月度趋势（months 默认 6，上限 24） */
+export function oeeTrend(equipmentNo?: string, months = 6): Promise<OeeTrendView[]> {
+  const params = new URLSearchParams();
+  if (equipmentNo) params.set('equipmentNo', equipmentNo);
+  params.set('months', String(months));
+  return http.get<OeeTrendView[]>(`/erp/v1/qc/oee/trend?${params.toString()}`);
 }
 
 /** 量具分页 */
