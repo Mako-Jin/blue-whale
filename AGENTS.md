@@ -65,3 +65,11 @@ pnpm config get store-dir     # 期望 f:\blue-whale\.toolchains\pnpm\store
 mvn help:evaluate -Dexpression=settings.localRepository -q -DforceStdout
                               # 期望 F:\respository\maven
 ```
+
+## 七、任务完成即提交并推送（强制）
+
+1. 每个任务完成后，必须当轮完成「精确 `git add` → `git commit` → `git pull --rebase` → `git push origin main`」，**无需再逐次询问确认**。
+2. 提交前必须跑通对应范围的验证（后端模块构建/测试与 checkstyle、前端 lint/test/build、API 漂移与文档一致性门禁）；验证未通过不得提交。
+3. 提交信息沿用 `feat(scope): description` 等既有约定；只暂存本次任务相关文件，禁止夹带无关变更。
+4. 推送目标固定为 Gitee `origin/main`；冲突或推送失败必须当轮解决，或明确告知用户阻塞原因，不得静默遗留未提交变更。
+5. 会话结束前 `git status --porcelain` 必须为空；确需保留的未完成变更，必须说明原因与后续动作。
