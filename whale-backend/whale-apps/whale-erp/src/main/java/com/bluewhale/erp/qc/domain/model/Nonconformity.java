@@ -7,6 +7,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * 不合格品处理单聚合。
@@ -31,6 +32,15 @@ public class Nonconformity {
 
     /** 预防措施最大长度 */
     private static final int PREVENTIVE_ACTION_MAX_LENGTH = 500;
+
+    /** 关闭申请人/审批人最大长度 */
+    private static final int CLOSE_OPERATOR_MAX_LENGTH = 64;
+
+    /** 审批意见最大长度 */
+    private static final int APPROVAL_REMARK_MAX_LENGTH = 255;
+
+    /** 备注最大长度 */
+    private static final int REMARK_MAX_LENGTH = 255;
 
     /** 主键 */
     private Long id;
@@ -89,6 +99,24 @@ public class Nonconformity {
     /** 预防措施（CAPA） */
     private String preventiveAction;
 
+    /** 关闭申请人 */
+    private String closeRequestBy;
+
+    /** 关闭申请时间 */
+    private LocalDateTime closeRequestTime;
+
+    /** 关闭审批状态：NONE / PENDING / APPROVED / REJECTED */
+    private String closeApprovalStatus;
+
+    /** 关闭审批人 */
+    private String closeApprovalBy;
+
+    /** 关闭审批意见 */
+    private String closeApprovalRemark;
+
+    /** 关闭审批时间 */
+    private LocalDateTime closeApprovalTime;
+
     /**
      * 校验建单数据。
      */
@@ -106,6 +134,9 @@ public class Nonconformity {
         costAmount = Amounts.nonNegative(costAmount, "质量成本");
         if (status == null) {
             status = QcStatus.NCR_OPEN;
+        }
+        if (closeApprovalStatus == null) {
+            closeApprovalStatus = QcStatus.APPROVAL_NONE;
         }
     }
 
@@ -165,6 +196,78 @@ public class Nonconformity {
             remark = note;
         }
         status = QcStatus.NCR_CLOSED;
+    }
+
+    /**
+     * 提交关闭审批：已处置且完成原因分析后进入待审批。
+     *
+     * @param requestBy 关闭申请人
+     * @param note 备注
+     * @param time 申请时间
+     */
+    public void requestClose(String requestBy, String note, LocalDateTime time) {
+        if (!QcStatus.NCR_DISPOSED.equals(status)) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_STATE_CONFLICT,
+                    "只有已处置的不合格品单可以提交关闭审批");
+        }
+        if (rootCause == null || correctiveAction == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID,
+                    "提交关闭审批前必须填写根本原因与纠正措施");
+        }
+        if (time == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.DOC_DATE_INVALID, "关闭申请时间不能为空");
+        }
+        closeRequestBy = normalize(requestBy, CLOSE_OPERATOR_MAX_LENGTH, "关闭申请人");
+        closeRequestTime = time;
+        closeApprovalStatus = QcStatus.APPROVAL_PENDING;
+        if (note != null) {
+            remark = normalize(note, REMARK_MAX_LENGTH, "备注");
+        }
+        status = QcStatus.NCR_CLOSE_PENDING;
+    }
+
+    /**
+     * 审批通过关闭申请：单据关闭并记录审批信息。
+     *
+     * @param approver 审批人
+     * @param note 审批意见
+     * @param time 审批时间
+     * @param date 关闭日期
+     */
+    public void approveClose(String approver, String note, LocalDateTime time, LocalDate date) {
+        if (!QcStatus.NCR_CLOSE_PENDING.equals(status)) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_STATE_CONFLICT, "只有待审批的不合格品单可以审批");
+        }
+        if (time == null || date == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.DOC_DATE_INVALID, "审批时间与关闭日期不能为空");
+        }
+        closeApprovalBy = normalize(approver, CLOSE_OPERATOR_MAX_LENGTH, "关闭审批人");
+        closeApprovalTime = time;
+        closeApprovalRemark = normalize(note, APPROVAL_REMARK_MAX_LENGTH, "审批意见");
+        closeApprovalStatus = QcStatus.APPROVAL_APPROVED;
+        closeDate = date;
+        status = QcStatus.NCR_CLOSED;
+    }
+
+    /**
+     * 驳回关闭申请：单据回到已处置状态，可修改后重新提交。
+     *
+     * @param approver 审批人
+     * @param note 审批意见
+     * @param time 审批时间
+     */
+    public void rejectClose(String approver, String note, LocalDateTime time) {
+        if (!QcStatus.NCR_CLOSE_PENDING.equals(status)) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_STATE_CONFLICT, "只有待审批的不合格品单可以审批");
+        }
+        if (time == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.DOC_DATE_INVALID, "审批时间不能为空");
+        }
+        closeApprovalBy = normalize(approver, CLOSE_OPERATOR_MAX_LENGTH, "关闭审批人");
+        closeApprovalTime = time;
+        closeApprovalRemark = normalize(note, APPROVAL_REMARK_MAX_LENGTH, "审批意见");
+        closeApprovalStatus = QcStatus.APPROVAL_REJECTED;
+        status = QcStatus.NCR_DISPOSED;
     }
 
     /**

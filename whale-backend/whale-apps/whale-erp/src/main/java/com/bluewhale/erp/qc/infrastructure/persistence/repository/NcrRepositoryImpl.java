@@ -90,6 +90,12 @@ public class NcrRepositoryImpl implements NcrRepository {
         entity.setResponsibility(nonconformity.getResponsibility());
         entity.setCorrectiveAction(nonconformity.getCorrectiveAction());
         entity.setPreventiveAction(nonconformity.getPreventiveAction());
+        entity.setCloseRequestBy(nonconformity.getCloseRequestBy());
+        entity.setCloseRequestTime(nonconformity.getCloseRequestTime());
+        entity.setCloseApprovalStatus(nonconformity.getCloseApprovalStatus());
+        entity.setCloseApprovalBy(nonconformity.getCloseApprovalBy());
+        entity.setCloseApprovalRemark(nonconformity.getCloseApprovalRemark());
+        entity.setCloseApprovalTime(nonconformity.getCloseApprovalTime());
         ncrMapper.updateById(entity);
     }
 
@@ -151,6 +157,12 @@ public class NcrRepositoryImpl implements NcrRepository {
         nonconformity.setResponsibility(entity.getResponsibility());
         nonconformity.setCorrectiveAction(entity.getCorrectiveAction());
         nonconformity.setPreventiveAction(entity.getPreventiveAction());
+        nonconformity.setCloseRequestBy(entity.getCloseRequestBy());
+        nonconformity.setCloseRequestTime(entity.getCloseRequestTime());
+        nonconformity.setCloseApprovalStatus(entity.getCloseApprovalStatus());
+        nonconformity.setCloseApprovalBy(entity.getCloseApprovalBy());
+        nonconformity.setCloseApprovalRemark(entity.getCloseApprovalRemark());
+        nonconformity.setCloseApprovalTime(entity.getCloseApprovalTime());
         return nonconformity;
     }
 
@@ -179,5 +191,11 @@ public class NcrRepositoryImpl implements NcrRepository {
         entity.setResponsibility(nonconformity.getResponsibility());
         entity.setCorrectiveAction(nonconformity.getCorrectiveAction());
         entity.setPreventiveAction(nonconformity.getPreventiveAction());
+        entity.setCloseRequestBy(nonconformity.getCloseRequestBy());
+        entity.setCloseRequestTime(nonconformity.getCloseRequestTime());
+        entity.setCloseApprovalStatus(nonconformity.getCloseApprovalStatus());
+        entity.setCloseApprovalBy(nonconformity.getCloseApprovalBy());
+        entity.setCloseApprovalRemark(nonconformity.getCloseApprovalRemark());
+        entity.setCloseApprovalTime(nonconformity.getCloseApprovalTime());
     }
 }

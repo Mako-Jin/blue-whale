@@ -63,6 +63,21 @@ public final class QcStatus {
     /** 不合格品单已关闭 */
     public static final String NCR_CLOSED = "CLOSED";
 
+    /** 不合格品关闭待审批 */
+    public static final String NCR_CLOSE_PENDING = "CLOSE_PENDING";
+
+    /** 未提交审批 */
+    public static final String APPROVAL_NONE = "NONE";
+
+    /** 审批中 */
+    public static final String APPROVAL_PENDING = "PENDING";
+
+    /** 审批通过 */
+    public static final String APPROVAL_APPROVED = "APPROVED";
+
+    /** 审批驳回 */
+    public static final String APPROVAL_REJECTED = "REJECTED";
+
     /** 处置：返工 */
     public static final String DISPOSITION_REWORK = "REWORK";
 

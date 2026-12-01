@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * 不合格品单视图。
@@ -71,6 +72,24 @@ public class NcrView {
     /** 预防措施 */
     private String preventiveAction;
 
+    /** 关闭申请人 */
+    private String closeRequestBy;
+
+    /** 关闭申请时间 */
+    private LocalDateTime closeRequestTime;
+
+    /** 关闭审批状态 */
+    private String closeApprovalStatus;
+
+    /** 关闭审批人 */
+    private String closeApprovalBy;
+
+    /** 关闭审批意见 */
+    private String closeApprovalRemark;
+
+    /** 关闭审批时间 */
+    private LocalDateTime closeApprovalTime;
+
     /**
      * 由领域对象构建视图。
      *
@@ -98,6 +117,12 @@ public class NcrView {
         view.setResponsibility(nonconformity.getResponsibility());
         view.setCorrectiveAction(nonconformity.getCorrectiveAction());
         view.setPreventiveAction(nonconformity.getPreventiveAction());
+        view.setCloseRequestBy(nonconformity.getCloseRequestBy());
+        view.setCloseRequestTime(nonconformity.getCloseRequestTime());
+        view.setCloseApprovalStatus(nonconformity.getCloseApprovalStatus());
+        view.setCloseApprovalBy(nonconformity.getCloseApprovalBy());
+        view.setCloseApprovalRemark(nonconformity.getCloseApprovalRemark());
+        view.setCloseApprovalTime(nonconformity.getCloseApprovalTime());
         return view;
     }
 }

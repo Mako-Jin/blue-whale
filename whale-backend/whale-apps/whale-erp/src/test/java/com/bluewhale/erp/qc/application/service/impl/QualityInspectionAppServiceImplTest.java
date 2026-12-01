@@ -4,7 +4,9 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.masterdata.domain.model.MasterDataStatus;
 import com.bluewhale.erp.qc.application.command.InspectionCreateCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseApprovalCommand;
 import com.bluewhale.erp.qc.application.command.NcrCloseCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseRequestCommand;
 import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
@@ -466,6 +468,50 @@ class QualityInspectionAppServiceImplTest {
         item.setActualValue("实测");
         item.setResult(result);
         return item;
+    }
+
+    @Test
+    @DisplayName("提交关闭审批并审批通过")
+    void shouldRequestAndApproveNcrClose() {
+        Nonconformity existing = ncr();
+        existing.setStatus(QcStatus.NCR_DISPOSED);
+        existing.setRootCause("刀具磨损");
+        existing.setCorrectiveAction("更换刀具");
+        when(ncrRepository.findById(1L)).thenReturn(Optional.of(existing));
+        NcrCloseRequestCommand request = new NcrCloseRequestCommand();
+        request.setRequestBy("张三");
+
+        NcrView requested = service.requestNcrClose(1L, request);
+
+        assertEquals(QcStatus.NCR_CLOSE_PENDING, requested.getStatus());
+        assertEquals(QcStatus.APPROVAL_PENDING, requested.getCloseApprovalStatus());
+
+        NcrCloseApprovalCommand approval = new NcrCloseApprovalCommand();
+        approval.setApprover("李四");
+        approval.setRemark("同意关闭");
+
+        NcrView approved = service.approveNcrClose(1L, approval);
+
+        assertEquals(QcStatus.NCR_CLOSED, approved.getStatus());
+        assertEquals(QcStatus.APPROVAL_APPROVED, approved.getCloseApprovalStatus());
+        assertEquals("李四", approved.getCloseApprovalBy());
+    }
+
+    @Test
+    @DisplayName("驳回关闭审批后回到已处置")
+    void shouldRejectNcrCloseRequest() {
+        Nonconformity existing = ncr();
+        existing.setStatus(QcStatus.NCR_CLOSE_PENDING);
+        existing.setCloseApprovalStatus(QcStatus.APPROVAL_PENDING);
+        when(ncrRepository.findById(1L)).thenReturn(Optional.of(existing));
+        NcrCloseApprovalCommand approval = new NcrCloseApprovalCommand();
+        approval.setApprover("李四");
+        approval.setRemark("措施不充分");
+
+        NcrView rejected = service.rejectNcrClose(1L, approval);
+
+        assertEquals(QcStatus.NCR_DISPOSED, rejected.getStatus());
+        assertEquals(QcStatus.APPROVAL_REJECTED, rejected.getCloseApprovalStatus());
     }
 
     /**

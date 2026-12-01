@@ -8,7 +8,9 @@ import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.interfaces.support.PageParams;
 import com.bluewhale.erp.qc.application.command.InspectionCreateCommand;
 import com.bluewhale.erp.qc.application.command.InspectionRecordCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseApprovalCommand;
 import com.bluewhale.erp.qc.application.command.NcrCloseCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseRequestCommand;
 import com.bluewhale.erp.qc.application.command.NcrCreateCommand;
 import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.service.QualityInspectionAppService;
@@ -200,6 +202,51 @@ public class QcInspectionController {
     @AuditLog(operation = "关闭不合格品单", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
     public Result<NcrView> closeNcr(@PathVariable Long id, @Valid @RequestBody NcrCloseCommand command) {
         return Result.ok(qualityInspectionAppService.closeNcr(id, command));
+    }
+
+    /**
+     * 提交不合格品关闭审批。
+     *
+     * @param id 主键
+     * @param command 申请命令
+     * @return 不合格品单
+     */
+    @PostMapping("/ncr/{id}/close-request")
+    @RequirePermission("sys:erp:qc:ncr:close")
+    @AuditLog(operation = "提交不合格品关闭审批", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
+    public Result<NcrView> requestNcrClose(@PathVariable Long id,
+                                           @Valid @RequestBody NcrCloseRequestCommand command) {
+        return Result.ok(qualityInspectionAppService.requestNcrClose(id, command));
+    }
+
+    /**
+     * 审批通过不合格品关闭申请。
+     *
+     * @param id 主键
+     * @param command 审批命令
+     * @return 不合格品单
+     */
+    @PostMapping("/ncr/{id}/close-approve")
+    @RequirePermission("sys:erp:qc:ncr:dispose")
+    @AuditLog(operation = "审批通过不合格品关闭", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
+    public Result<NcrView> approveNcrClose(@PathVariable Long id,
+                                           @Valid @RequestBody NcrCloseApprovalCommand command) {
+        return Result.ok(qualityInspectionAppService.approveNcrClose(id, command));
+    }
+
+    /**
+     * 驳回不合格品关闭申请。
+     *
+     * @param id 主键
+     * @param command 审批命令
+     * @return 不合格品单
+     */
+    @PostMapping("/ncr/{id}/close-reject")
+    @RequirePermission("sys:erp:qc:ncr:dispose")
+    @AuditLog(operation = "驳回不合格品关闭", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
+    public Result<NcrView> rejectNcrClose(@PathVariable Long id,
+                                          @Valid @RequestBody NcrCloseApprovalCommand command) {
+        return Result.ok(qualityInspectionAppService.rejectNcrClose(id, command));
     }
 
     /**

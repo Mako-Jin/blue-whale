@@ -26,10 +26,12 @@ import {
   FMEA_STATUS_LABEL,
   INSPECTION_STATUS_LABEL,
   INSPECTION_TYPE_LABEL,
+  NCR_APPROVAL_LABEL,
   NCR_STATUS_LABEL,
   QC_RESULT_LABEL,
   QC_SOURCE_LABEL,
   SPC_GRADE_LABEL,
+  approveNcrClose,
   closeNcr,
   createFmea,
   createInspection,
@@ -47,6 +49,8 @@ import {
   qcStatusColor,
   recordInspection,
   recordSpcSamples,
+  rejectNcrClose,
+  requestNcrClose,
   spcCapability,
   traceLot,
   updateFmea,
@@ -1000,6 +1004,67 @@ function InspectionTab({ notify }: { notify: () => void }) {
   );
 }
 
+/** 不合格品关闭审批弹窗 */
+function NcrApprovalModal({
+  open,
+  ncr,
+  mode,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  ncr: NcrView | null;
+  mode: 'request' | 'approve' | 'reject';
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<{ operator?: string; remark?: string }>();
+
+  useEffect(() => {
+    if (open) {
+      form.resetFields();
+    }
+  }, [open, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values || !ncr) return;
+    if (mode === 'request') {
+      await requestNcrClose(ncr.id, { requestBy: values.operator, remark: values.remark });
+    } else if (mode === 'approve') {
+      await approveNcrClose(ncr.id, { approver: values.operator, remark: values.remark });
+    } else {
+      await rejectNcrClose(ncr.id, { approver: values.operator, remark: values.remark });
+    }
+    message.success(t('qc.ncr.approvalSaved'));
+    onSaved();
+  };
+
+  const title =
+    mode === 'request'
+      ? t('qc.ncr.requestCloseTitle')
+      : mode === 'approve'
+        ? t('qc.ncr.approveCloseTitle')
+        : t('qc.ncr.rejectCloseTitle');
+
+  return (
+    <Modal open={open} title={title} width={520} onOk={handleOk} onCancel={onCancel} destroyOnHidden>
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="operator"
+          label={mode === 'request' ? t('qc.ncr.requestBy') : t('qc.ncr.approver')}
+        >
+          <Input maxLength={64} />
+        </Form.Item>
+        <Form.Item name="remark" label={t('qc.ncr.approvalRemark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 /** 不合格品页签 */
 function NcrTab({ ticket }: { ticket: number }) {
   const { t } = useI18n();
@@ -1011,6 +1076,10 @@ function NcrTab({ ticket }: { ticket: number }) {
   const [createOpen, setCreateOpen] = useState(false);
   const [disposing, setDisposing] = useState<NcrView | null>(null);
   const [closing, setClosing] = useState<NcrView | null>(null);
+  const [approval, setApproval] = useState<{
+    ncr: NcrView;
+    mode: 'request' | 'approve' | 'reject';
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1084,6 +1153,14 @@ function NcrTab({ ticket }: { ticket: number }) {
       ),
     },
     {
+      title: t('qc.ncr.approvalStatus'),
+      dataIndex: 'closeApprovalStatus',
+      key: 'closeApprovalStatus',
+      width: 120,
+      render: (value) =>
+        value && value !== 'NONE' ? labelFor(NCR_APPROVAL_LABEL, String(value), t) : '-',
+    },
+    {
       title: t('common.actions'),
       key: 'action',
       width: 150,
@@ -1095,9 +1172,33 @@ function NcrTab({ ticket }: { ticket: number }) {
             </Button>
           ) : null}
           {record.status === 'DISPOSED' && hasPermission('sys:erp:qc:ncr:close') ? (
-            <Button type="link" size="small" onClick={() => setClosing(record)}>
-              {t('qc.ncr.closeAction')}
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setApproval({ ncr: record, mode: 'request' })}
+            >
+              {t('qc.ncr.requestCloseAction')}
             </Button>
+          ) : null}
+          {record.status === 'CLOSE_PENDING' &&
+          hasPermission('sys:erp:qc:ncr:dispose') ? (
+            <>
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setApproval({ ncr: record, mode: 'approve' })}
+              >
+                {t('qc.ncr.approveAction')}
+              </Button>
+              <Button
+                type="link"
+                size="small"
+                danger
+                onClick={() => setApproval({ ncr: record, mode: 'reject' })}
+              >
+                {t('qc.ncr.rejectAction')}
+              </Button>
+            </>
           ) : null}
         </Space>
       ),
@@ -1116,7 +1217,7 @@ function NcrTab({ ticket }: { ticket: number }) {
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
           {t('common.all')}
         </Button>
-        {['OPEN', 'DISPOSED', 'CLOSED'].map((value) => (
+        {['OPEN', 'DISPOSED', 'CLOSE_PENDING', 'CLOSED'].map((value) => (
           <Button
             key={value}
             onClick={() => setStatus(value)}
@@ -1161,6 +1262,16 @@ function NcrTab({ ticket }: { ticket: number }) {
         onCancel={() => setClosing(null)}
         onSaved={() => {
           setClosing(null);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <NcrApprovalModal
+        open={approval !== null}
+        ncr={approval?.ncr ?? null}
+        mode={approval?.mode ?? 'request'}
+        onCancel={() => setApproval(null)}
+        onSaved={() => {
+          setApproval(null);
           setVersion((value) => value + 1);
         }}
       />

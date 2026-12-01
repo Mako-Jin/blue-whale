@@ -111,6 +111,12 @@ export interface NcrView {
   responsibility?: string;
   correctiveAction?: string;
   preventiveAction?: string;
+  closeRequestBy?: string;
+  closeRequestTime?: string;
+  closeApprovalStatus?: string;
+  closeApprovalBy?: string;
+  closeApprovalRemark?: string;
+  closeApprovalTime?: string;
 }
 
 /** 不合格品登记入参 */
@@ -139,6 +145,13 @@ export interface NcrDisposeInput {
 /** 不合格品关闭入参 */
 export interface NcrCloseInput {
   closeDate: string;
+  remark?: string;
+}
+
+/** 不合格品关闭审批入参 */
+export interface NcrApprovalInput {
+  requestBy?: string;
+  approver?: string;
   remark?: string;
 }
 
@@ -628,7 +641,16 @@ export const QC_RESULT_LABEL: Record<string, MessageKey> = {
 export const NCR_STATUS_LABEL: Record<string, MessageKey> = {
   OPEN: 'qc.ncr.statusOpen',
   DISPOSED: 'qc.ncr.statusDisposed',
+  CLOSE_PENDING: 'qc.ncr.statusClosePending',
   CLOSED: 'dict.status.CLOSED',
+};
+
+/** 不合格品关闭审批状态文案键 */
+export const NCR_APPROVAL_LABEL: Record<string, MessageKey> = {
+  NONE: 'qc.ncr.approvalNone',
+  PENDING: 'qc.ncr.approvalPending',
+  APPROVED: 'qc.ncr.approvalApproved',
+  REJECTED: 'qc.ncr.approvalRejected',
 };
 
 /** 处置方式文案键 */
@@ -793,6 +815,21 @@ export function disposeNcr(id: number, input: NcrDisposeInput): Promise<NcrView>
 /** 关闭不合格品单 */
 export function closeNcr(id: number, input: NcrCloseInput): Promise<NcrView> {
   return http.post<NcrView>(`/erp/v1/qc/ncr/${id}/close`, input);
+}
+
+/** 提交不合格品关闭审批 */
+export function requestNcrClose(id: number, input: NcrApprovalInput): Promise<NcrView> {
+  return http.post<NcrView>(`/erp/v1/qc/ncr/${id}/close-request`, input);
+}
+
+/** 审批通过不合格品关闭 */
+export function approveNcrClose(id: number, input: NcrApprovalInput): Promise<NcrView> {
+  return http.post<NcrView>(`/erp/v1/qc/ncr/${id}/close-approve`, input);
+}
+
+/** 驳回不合格品关闭 */
+export function rejectNcrClose(id: number, input: NcrApprovalInput): Promise<NcrView> {
+  return http.post<NcrView>(`/erp/v1/qc/ncr/${id}/close-reject`, input);
 }
 
 /** 质量成本分页 */

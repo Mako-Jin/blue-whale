@@ -6,7 +6,9 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.masterdata.domain.model.MasterDataStatus;
 import com.bluewhale.erp.qc.application.command.InspectionCreateCommand;
 import com.bluewhale.erp.qc.application.command.InspectionRecordCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseApprovalCommand;
 import com.bluewhale.erp.qc.application.command.NcrCloseCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseRequestCommand;
 import com.bluewhale.erp.qc.application.command.NcrCreateCommand;
 import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.service.QualityInspectionAppService;
@@ -35,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -192,6 +195,34 @@ public class QualityInspectionAppServiceImpl implements QualityInspectionAppServ
     public NcrView closeNcr(Long id, NcrCloseCommand command) {
         Nonconformity nonconformity = requireNcr(id);
         nonconformity.close(command.getCloseDate(), command.getRemark());
+        ncrRepository.update(nonconformity);
+        return NcrView.of(nonconformity);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public NcrView requestNcrClose(Long id, NcrCloseRequestCommand command) {
+        Nonconformity nonconformity = requireNcr(id);
+        nonconformity.requestClose(command.getRequestBy(), command.getRemark(), LocalDateTime.now());
+        ncrRepository.update(nonconformity);
+        return NcrView.of(nonconformity);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public NcrView approveNcrClose(Long id, NcrCloseApprovalCommand command) {
+        Nonconformity nonconformity = requireNcr(id);
+        nonconformity.approveClose(command.getApprover(), command.getRemark(),
+                LocalDateTime.now(), LocalDate.now());
+        ncrRepository.update(nonconformity);
+        return NcrView.of(nonconformity);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public NcrView rejectNcrClose(Long id, NcrCloseApprovalCommand command) {
+        Nonconformity nonconformity = requireNcr(id);
+        nonconformity.rejectClose(command.getApprover(), command.getRemark(), LocalDateTime.now());
         ncrRepository.update(nonconformity);
         return NcrView.of(nonconformity);
     }

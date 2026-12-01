@@ -1080,6 +1080,26 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V59 不合格品关闭审批列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V59 NCR 关闭审批列齐全")
+    void ncrCloseApprovalMigrationShouldAddExpectedColumns() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V59__qc_ncr_close_approval.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertTrue(content.contains("ALTER TABLE erp_qc_ncr"), "应追加到不合格品表");
+        assertTrue(content.contains("close_request_by"), "应包含关闭申请人列");
+        assertTrue(content.contains("close_request_time"), "应包含关闭申请时间列");
+        assertTrue(content.contains("close_approval_status"), "应包含关闭审批状态列");
+        assertTrue(content.contains("close_approval_by"), "应包含关闭审批人列");
+        assertTrue(content.contains("close_approval_remark"), "应包含关闭审批意见列");
+        assertTrue(content.contains("close_approval_time"), "应包含关闭审批时间列");
+        assertFalse(content.contains("DROP"), "迁移不得包含破坏性语句");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M5 质量增强：不合格品关闭审批**：`erp_qc_ncr` 追加关闭申请人/时间、审批状态/人/意见/时间 6 列（`V59__qc_ncr_close_approval.sql`），库内 ERP 表保持 **103**；新增 `POST /erp/v1/qc/ncr/{id}/close-request`（复用 `sys:erp:qc:ncr:close`）、`/close-approve` 与 `/close-reject`（复用 `sys:erp:qc:ncr:dispose`），后端端点 **2327 → 2330**；前端不合格品页签新增提交关闭审批、通过/驳回与审批状态列，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 质量增强：质量追溯与召回**：不新增表，库内 ERP 表保持 **103**；新增只读端点 `GET /erp/v1/qc/traceability?lotNo=`（复用 `sys:erp:qc:inspection:list`，按批次聚合检验单与不合格品单，统计不合格检验数、待处置单数与不合格数量并给出召回建议），后端端点 **2326 → 2327**；前端检验页新增「质量追溯」页签（批次搜索 + 汇总 + 检验/不合格品明细），中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 质量增强：FMEA 失效模式与影响分析**：新增 `erp_qc_fmea`（`V58__qc_fmea.sql`，编号租户内唯一、RPN 落库建索引），库内 ERP 表 **102 → 103**；新增 `GET /erp/v1/qc/fmea/page`（复用 `sys:erp:qc:inspection:list`）、`POST /erp/v1/qc/fmea` 与 `PUT /erp/v1/qc/fmea/{id}`（复用 `sys:erp:qc:inspection:add`），后端端点 **2323 → 2326**；前端检验页新增「FMEA 分析」页签（RPN/风险等级/状态筛选 + 新增编辑弹窗），中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 质量增强：SPC 过程能力**：新增 `erp_qc_spc_sample`（`V57__qc_spc_sample.sql`），库内 ERP 表 **101 → 102**；新增 `POST /erp/v1/qc/spc/sample`（批量录入实测值，复用 `sys:erp:qc:inspection:add`）、`GET /erp/v1/qc/spc/sample/page` 与 `GET /erp/v1/qc/spc/capability`（均复用 `sys:erp:qc:inspection:list`，日期区间默认近 90 天），后端端点 **2320 → 2323**；前端检验页新增「SPC 过程能力」页签（Cp/Cpk 能力表 + 最近样本 + 批量录入弹窗），中英文案同步。）

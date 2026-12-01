@@ -7,6 +7,7 @@ import lombok.EqualsAndHashCode;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 /**
  * 不合格品单实体，对应表 {@code erp_qc_ncr}。
@@ -73,4 +74,22 @@ public class NcrEntity extends BaseEntity {
 
     /** 预防措施 */
     private String preventiveAction;
+
+    /** 关闭申请人 */
+    private String closeRequestBy;
+
+    /** 关闭申请时间 */
+    private LocalDateTime closeRequestTime;
+
+    /** 关闭审批状态 */
+    private String closeApprovalStatus;
+
+    /** 关闭审批人 */
+    private String closeApprovalBy;
+
+    /** 关闭审批意见 */
+    private String closeApprovalRemark;
+
+    /** 关闭审批时间 */
+    private LocalDateTime closeApprovalTime;
 }

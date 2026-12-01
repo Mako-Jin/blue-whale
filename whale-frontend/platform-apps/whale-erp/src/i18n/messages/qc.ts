@@ -234,6 +234,24 @@ export const qcMessages = defineMessages(
     'qc.trace.inspectionTitle': '检验记录',
     'qc.trace.ncrTitle': '不合格品记录',
 
+    // 不合格品关闭审批
+    'qc.ncr.statusClosePending': '关闭待审批',
+    'qc.ncr.approvalStatus': '关闭审批',
+    'qc.ncr.approvalNone': '未提交审批',
+    'qc.ncr.approvalPending': '审批中',
+    'qc.ncr.approvalApproved': '审批通过',
+    'qc.ncr.approvalRejected': '已驳回',
+    'qc.ncr.requestCloseAction': '提交关闭审批',
+    'qc.ncr.approveAction': '审批通过',
+    'qc.ncr.rejectAction': '驳回',
+    'qc.ncr.requestCloseTitle': '提交关闭审批',
+    'qc.ncr.approveCloseTitle': '审批通过关闭申请',
+    'qc.ncr.rejectCloseTitle': '驳回关闭申请',
+    'qc.ncr.requestBy': '申请人',
+    'qc.ncr.approver': '审批人',
+    'qc.ncr.approvalRemark': '审批意见',
+    'qc.ncr.approvalSaved': '审批操作已提交',
+
     // 设备档案
     'qc.equipment.tabTitle': '设备档案',
     'qc.equipment.equipmentNo': '设备编码',
@@ -692,6 +710,24 @@ export const qcMessages = defineMessages(
     'qc.trace.recallNo': 'No recall',
     'qc.trace.inspectionTitle': 'Inspection records',
     'qc.trace.ncrTitle': 'NCR records',
+
+    // NCR close approval
+    'qc.ncr.statusClosePending': 'Close pending approval',
+    'qc.ncr.approvalStatus': 'Close approval',
+    'qc.ncr.approvalNone': 'Not submitted',
+    'qc.ncr.approvalPending': 'Pending',
+    'qc.ncr.approvalApproved': 'Approved',
+    'qc.ncr.approvalRejected': 'Rejected',
+    'qc.ncr.requestCloseAction': 'Submit for close approval',
+    'qc.ncr.approveAction': 'Approve',
+    'qc.ncr.rejectAction': 'Reject',
+    'qc.ncr.requestCloseTitle': 'Submit close approval',
+    'qc.ncr.approveCloseTitle': 'Approve close request',
+    'qc.ncr.rejectCloseTitle': 'Reject close request',
+    'qc.ncr.requestBy': 'Requester',
+    'qc.ncr.approver': 'Approver',
+    'qc.ncr.approvalRemark': 'Approval comment',
+    'qc.ncr.approvalSaved': 'Approval action submitted',
 
     // Equipment
     'qc.equipment.tabTitle': 'Equipment',

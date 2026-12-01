@@ -3,7 +3,9 @@ package com.bluewhale.erp.qc.application.service;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.qc.application.command.InspectionCreateCommand;
 import com.bluewhale.erp.qc.application.command.InspectionRecordCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseApprovalCommand;
 import com.bluewhale.erp.qc.application.command.NcrCloseCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseRequestCommand;
 import com.bluewhale.erp.qc.application.command.NcrCreateCommand;
 import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.view.InspectionView;
@@ -97,6 +99,33 @@ public interface QualityInspectionAppService {
      * @return 不合格品单
      */
     NcrView closeNcr(Long id, NcrCloseCommand command);
+
+    /**
+     * 提交不合格品关闭审批。
+     *
+     * @param id 主键
+     * @param command 申请命令
+     * @return 不合格品单
+     */
+    NcrView requestNcrClose(Long id, NcrCloseRequestCommand command);
+
+    /**
+     * 审批通过不合格品关闭申请。
+     *
+     * @param id 主键
+     * @param command 审批命令
+     * @return 不合格品单
+     */
+    NcrView approveNcrClose(Long id, NcrCloseApprovalCommand command);
+
+    /**
+     * 驳回不合格品关闭申请。
+     *
+     * @param id 主键
+     * @param command 审批命令
+     * @return 不合格品单
+     */
+    NcrView rejectNcrClose(Long id, NcrCloseApprovalCommand command);
 
     /**
      * 分页查询质量成本。

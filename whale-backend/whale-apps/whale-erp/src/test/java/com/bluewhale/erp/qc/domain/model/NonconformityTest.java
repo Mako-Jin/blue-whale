@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -131,6 +132,69 @@ class NonconformityTest {
         BizException exception = assertThrows(BizException.class,
                 () -> ncr.dispose(QcStatus.DISPOSITION_SCRAP, LocalDate.of(2026, 11, 6), BigDecimal.ZERO, null, null));
         assertEquals(ErpErrorCode.QC_STATE_CONFLICT, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("未处置不可提交关闭审批")
+    void shouldRejectCloseRequestBeforeDispose() {
+        Nonconformity ncr = ncr();
+
+        BizException exception = assertThrows(BizException.class,
+                () -> ncr.requestClose("张三", "申请关闭", LocalDateTime.of(2026, 11, 5, 9, 0)));
+
+        assertEquals(ErpErrorCode.QC_STATE_CONFLICT, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("提交关闭审批后进入待审批")
+    void shouldRequestCloseApproval() {
+        Nonconformity ncr = disposedNcr();
+
+        ncr.requestClose(" 张三 ", "申请关闭", LocalDateTime.of(2026, 11, 5, 9, 0));
+
+        assertEquals(QcStatus.NCR_CLOSE_PENDING, ncr.getStatus());
+        assertEquals(QcStatus.APPROVAL_PENDING, ncr.getCloseApprovalStatus());
+        assertEquals("张三", ncr.getCloseRequestBy());
+    }
+
+    @Test
+    @DisplayName("审批通过后关闭并记录审批信息")
+    void shouldApproveClose() {
+        Nonconformity ncr = disposedNcr();
+        ncr.requestClose("张三", null, LocalDateTime.of(2026, 11, 5, 9, 0));
+
+        ncr.approveClose("李四", "同意关闭", LocalDateTime.of(2026, 11, 5, 14, 0),
+                LocalDate.of(2026, 11, 5));
+
+        assertEquals(QcStatus.NCR_CLOSED, ncr.getStatus());
+        assertEquals(QcStatus.APPROVAL_APPROVED, ncr.getCloseApprovalStatus());
+        assertEquals("李四", ncr.getCloseApprovalBy());
+        assertEquals(LocalDate.of(2026, 11, 5), ncr.getCloseDate());
+    }
+
+    @Test
+    @DisplayName("审批驳回后回到已处置")
+    void shouldRejectClose() {
+        Nonconformity ncr = disposedNcr();
+        ncr.requestClose("张三", null, LocalDateTime.of(2026, 11, 5, 9, 0));
+
+        ncr.rejectClose("李四", "措施不充分", LocalDateTime.of(2026, 11, 5, 14, 0));
+
+        assertEquals(QcStatus.NCR_DISPOSED, ncr.getStatus());
+        assertEquals(QcStatus.APPROVAL_REJECTED, ncr.getCloseApprovalStatus());
+        assertEquals("措施不充分", ncr.getCloseApprovalRemark());
+    }
+
+    /**
+     * 构造已处置且完成原因分析的不合格品单。
+     *
+     * @return 不合格品单
+     */
+    private Nonconformity disposedNcr() {
+        Nonconformity ncr = ncr();
+        ncr.dispose(QcStatus.DISPOSITION_REWORK, LocalDate.of(2026, 11, 4), BigDecimal.ZERO, null,
+                new Nonconformity.Analysis("刀具磨损", "机加工车间", "更换刀具", "刀具寿命预警"));
+        return ncr;
     }
 
     /**
