@@ -6,6 +6,7 @@ import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.hr.application.command.AnnualBonusCreateCommand;
+import com.bluewhale.erp.hr.application.command.AnnualSettlementGenerateCommand;
 import com.bluewhale.erp.hr.application.command.BonusFromPerformanceCommand;
 import com.bluewhale.erp.hr.application.command.PayrollCreateCommand;
 import com.bluewhale.erp.hr.application.command.PayrollItemCreateCommand;
@@ -14,11 +15,14 @@ import com.bluewhale.erp.hr.application.command.SalaryAdjustmentFromPerformanceC
 import com.bluewhale.erp.hr.application.command.SpecialDeductionCreateCommand;
 import com.bluewhale.erp.hr.application.command.SpecialDeductionStatusCommand;
 import com.bluewhale.erp.hr.application.service.AnnualBonusAppService;
+import com.bluewhale.erp.hr.application.service.AnnualSettlementAppService;
 import com.bluewhale.erp.hr.application.service.PayrollAppService;
 import com.bluewhale.erp.hr.application.service.PayrollItemAppService;
 import com.bluewhale.erp.hr.application.service.SalaryAdjustmentAppService;
 import com.bluewhale.erp.hr.application.service.SpecialDeductionAppService;
 import com.bluewhale.erp.hr.application.view.AnnualBonusView;
+import com.bluewhale.erp.hr.application.view.AnnualSettlementGenerationView;
+import com.bluewhale.erp.hr.application.view.AnnualSettlementView;
 import com.bluewhale.erp.hr.application.view.BonusGenerationView;
 import com.bluewhale.erp.hr.application.view.PayrollItemView;
 import com.bluewhale.erp.hr.application.view.PayrollRunView;
@@ -57,6 +61,8 @@ public class HrPayrollController {
     private final AnnualBonusAppService annualBonusAppService;
 
     private final SalaryAdjustmentAppService salaryAdjustmentAppService;
+
+    private final AnnualSettlementAppService annualSettlementAppService;
 
     private final PayrollItemAppService payrollItemAppService;
 
@@ -316,6 +322,69 @@ public class HrPayrollController {
     public Result<BonusGenerationView> generateBonuses(
             @Valid @RequestBody BonusFromPerformanceCommand command) {
         return Result.ok(annualBonusAppService.generateFromPerformance(command));
+    }
+
+    /**
+     * 年度汇算分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 年度汇算分页
+     */
+    @GetMapping("/annual-settlement/page")
+    @RequirePermission("sys:erp:hr:payroll:list")
+    public Result<PageResult<AnnualSettlementView>> pageAnnualSettlements(
+            @ModelAttribute HrQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(annualSettlementAppService.page(query));
+    }
+
+    /**
+     * 按纳税年度生成年度汇算（汇总已确认工资条，重算综合所得税）。
+     *
+     * @param command 生成命令
+     * @return 生成结果
+     */
+    @PostMapping("/annual-settlement/generate")
+    @RequirePermission("sys:erp:hr:payroll:calculate")
+    @AuditLog(operation = "薪资年度汇算生成", targetType = "erp_hr_annual_settlement", type = OperateType.CREATE)
+    public Result<AnnualSettlementGenerationView> generateAnnualSettlements(
+            @Valid @RequestBody AnnualSettlementGenerateCommand command) {
+        return Result.ok(annualSettlementAppService.generateFromYear(command));
+    }
+
+    /**
+     * 确认年度汇算。
+     *
+     * @param id 年度汇算主键
+     * @return 年度汇算
+     */
+    @PostMapping("/annual-settlement/{id}/confirm")
+    @RequirePermission("sys:erp:hr:payroll:approve")
+    @AuditLog(operation = "薪资年度汇算确认", targetType = "erp_hr_annual_settlement", type = OperateType.UPDATE)
+    public Result<AnnualSettlementView> confirmAnnualSettlement(@PathVariable("id") Long id) {
+        return Result.ok(annualSettlementAppService.confirm(id));
+    }
+
+    /**
+     * 取消草稿年度汇算。
+     *
+     * @param id 年度汇算主键
+     * @return 年度汇算
+     */
+    @PostMapping("/annual-settlement/{id}/cancel")
+    @RequirePermission("sys:erp:hr:payroll:create")
+    @AuditLog(operation = "薪资年度汇算取消", targetType = "erp_hr_annual_settlement", type = OperateType.UPDATE)
+    public Result<AnnualSettlementView> cancelAnnualSettlement(@PathVariable("id") Long id) {
+        return Result.ok(annualSettlementAppService.cancel(id));
     }
 
     /**

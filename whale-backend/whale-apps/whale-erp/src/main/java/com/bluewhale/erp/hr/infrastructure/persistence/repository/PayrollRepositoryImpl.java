@@ -155,6 +155,22 @@ public class PayrollRepositoryImpl implements PayrollRepository {
     }
 
     @Override
+    public List<Payslip> listFinalizedPayslipsByYear(int year) {
+        String yearPrefix = year + "-";
+        List<Long> payrollIds = payrollRunMapper.selectList(new LambdaQueryWrapper<PayrollRunEntity>()
+                        .likeRight(PayrollRunEntity::getPeriod, yearPrefix)
+                        .in(PayrollRunEntity::getStatus, List.of(HrStatus.PAYROLL_APPROVED,
+                                HrStatus.PAYROLL_PAID, HrStatus.PAYROLL_CLOSED)))
+                .stream().map(PayrollRunEntity::getId).toList();
+        if (payrollIds.isEmpty()) {
+            return List.of();
+        }
+        return payslipMapper.selectList(new LambdaQueryWrapper<PayslipEntity>()
+                        .in(PayslipEntity::getPayrollId, payrollIds))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
     public List<PayrollRun> pageByEmployee(String employeeNo, HrQuery query) {
         List<Long> payrollIds = payrollIdsOf(employeeNo);
         if (payrollIds.isEmpty()) {

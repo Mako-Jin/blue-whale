@@ -21,11 +21,13 @@ import {
   approvePayroll,
   calculatePayroll,
   cancelAnnualBonus,
+  cancelAnnualSettlement,
   cancelPayroll,
   cancelSalaryAdjustment,
   changePayrollItemStatus,
   changeSpecialDeductionStatus,
   closePayroll,
+  confirmAnnualSettlement,
   createAnnualBonus,
   createPayroll,
   createPayrollItem,
@@ -33,12 +35,14 @@ import {
   effectiveSalaryAdjustment,
   exportPayrollBankFile,
   generateAnnualBonusesFromPerformance,
+  generateAnnualSettlements,
   generateSalaryAdjustmentsFromPerformance,
   getPayroll,
   hrStatusColor,
   hrStatusLabel,
   myPayslips,
   pageAnnualBonuses,
+  pageAnnualSettlements,
   pageEmployees,
   pagePayrollItems,
   pagePayrolls,
@@ -48,6 +52,7 @@ import {
   payAnnualBonus,
   payPayroll,
   type AnnualBonusView,
+  type AnnualSettlementView,
   type EmployeeView,
   type PayrollItemView,
   type PayrollRunView,
@@ -1189,6 +1194,246 @@ function AnnualBonusTab() {
   );
 }
 
+/** 按纳税年度生成汇算表单值 */
+interface GenerateSettlementFormValues {
+  taxYear: number;
+  remark?: string;
+}
+
+/** 按纳税年度生成汇算清缴弹窗 */
+function GenerateSettlementModal({
+  open,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<GenerateSettlementFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ taxYear: new Date().getFullYear() - 1 });
+  }, [open, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    const result = await generateAnnualSettlements({
+      taxYear: Number(values.taxYear),
+      remark: values.remark,
+    });
+    message.success(
+      t('ehr.settle.generated', {
+        created: result.createdCount,
+        skipped: result.skippedCount,
+      }),
+    );
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.settle.generateTitle')}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item name="taxYear" label={t('ehr.settle.year')} rules={[{ required: true }]}>
+          <InputNumber min={2000} max={2100} precision={0} style={{ width: 160 }} />
+        </Form.Item>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 年度汇算页签 */
+function AnnualSettlementTab() {
+  const { t } = useI18n();
+  const [data, setData] = useState<AnnualSettlementView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [version, setVersion] = useState(0);
+  const [generateOpen, setGenerateOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageAnnualSettlements({ size: 50, keyword });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const confirm = async (record: AnnualSettlementView) => {
+    await confirmAnnualSettlement(record.id);
+    message.success(t('ehr.settle.confirmDone'));
+    setVersion((value) => value + 1);
+  };
+
+  const cancel = async (record: AnnualSettlementView) => {
+    await cancelAnnualSettlement(record.id);
+    message.success(t('ehr.settle.cancelled'));
+    setVersion((value) => value + 1);
+  };
+
+  const columns: TableProps<AnnualSettlementView>['columns'] = [
+    {
+      title: t('common.employee'),
+      key: 'employee',
+      width: 180,
+      render: (_, record) => `${record.employeeName} / ${record.employeeNo}`,
+    },
+    { title: t('ehr.settle.year'), dataIndex: 'taxYear', key: 'taxYear', width: 100 },
+    {
+      title: t('ehr.settle.income'),
+      dataIndex: 'totalIncome',
+      key: 'totalIncome',
+      width: 130,
+      render: money,
+    },
+    {
+      title: t('ehr.settle.social'),
+      dataIndex: 'totalSocialInsurance',
+      key: 'totalSocialInsurance',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.settle.fund'),
+      dataIndex: 'totalHousingFund',
+      key: 'totalHousingFund',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.settle.special'),
+      dataIndex: 'totalSpecialDeduction',
+      key: 'totalSpecialDeduction',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.settle.taxable'),
+      dataIndex: 'annualTaxable',
+      key: 'annualTaxable',
+      width: 130,
+      render: money,
+    },
+    {
+      title: t('ehr.settle.tax'),
+      dataIndex: 'annualTax',
+      key: 'annualTax',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.settle.withheld'),
+      dataIndex: 'totalTaxWithheld',
+      key: 'totalTaxWithheld',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.settle.settleAmount'),
+      dataIndex: 'settleAmount',
+      key: 'settleAmount',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value: string) => (
+        <Tag
+          color={value === 'CONFIRMED' ? 'green' : value === 'CANCELLED' ? 'default' : 'orange'}
+        >
+          {value === 'CONFIRMED'
+            ? t('ehr.settle.status.CONFIRMED')
+            : value === 'CANCELLED'
+              ? t('ehr.settle.status.CANCELLED')
+              : t('ehr.settle.status.DRAFT')}
+        </Tag>
+      ),
+    },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 150,
+      render: (_, record) => {
+        if (record.status !== 'DRAFT') return null;
+        return (
+          <Space size={4}>
+            {hasPermission('sys:erp:hr:payroll:approve') ? (
+              <Popconfirm title={t('ehr.settle.confirm')} onConfirm={() => void confirm(record)}>
+                <Button type="link" size="small">
+                  {t('ehr.settle.confirm')}
+                </Button>
+              </Popconfirm>
+            ) : null}
+            {hasPermission('sys:erp:hr:payroll:create') ? (
+              <Popconfirm title={t('ehr.settle.cancel')} onConfirm={() => void cancel(record)}>
+                <Button type="link" size="small" danger>
+                  {t('ehr.settle.cancel')}
+                </Button>
+              </Popconfirm>
+            ) : null}
+          </Space>
+        );
+      },
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('ehr.payroll.deduction.employee')}
+          style={{ width: 220 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        {hasPermission('sys:erp:hr:payroll:calculate') ? (
+          <Button type="primary" onClick={() => setGenerateOpen(true)}>
+            {t('ehr.settle.generate')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<AnnualSettlementView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+        scroll={{ x: 1500 }}
+      />
+      <GenerateSettlementModal
+        open={generateOpen}
+        onCancel={() => setGenerateOpen(false)}
+        onSaved={() => {
+          setGenerateOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 按绩效生成调薪建议表单值 */
 interface GenerateAdjustFormValues {
   cycleId: number;
@@ -1684,6 +1929,11 @@ export default function PayrollPage() {
           key: 'adjust',
           label: t('ehr.payroll.tab.adjust'),
           children: <SalaryAdjustTab />,
+        },
+        {
+          key: 'settle',
+          label: t('ehr.payroll.tab.settle'),
+          children: <AnnualSettlementTab />,
         },
         {
           key: 'item',

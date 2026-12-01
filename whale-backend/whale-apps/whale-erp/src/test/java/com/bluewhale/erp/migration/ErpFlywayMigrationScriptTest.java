@@ -814,6 +814,28 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V45 薪资年度汇算表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V45 年度汇算表字段与唯一键齐全")
+    void annualSettlementMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(
+                MIGRATION_DIR.resolve("V45__hr_annual_settlement.sql"), StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V45__hr_annual_settlement.sql"));
+        assertEquals(Set.of("erp_hr_annual_settlement"), tables, "V45 应创建 1 张年度汇算表");
+        assertTrue(content.contains("uk_hr_annual_settlement"), "同一员工同一纳税年度只允许一条");
+        assertTrue(content.contains("total_income"), "应包含年度综合所得列");
+        assertTrue(content.contains("total_special_deduction"), "应包含专项附加扣除列");
+        assertTrue(content.contains("total_tax_withheld"), "应包含已预扣税额列");
+        assertTrue(content.contains("annual_taxable"), "应包含应纳税所得额列");
+        assertTrue(content.contains("annual_tax"), "应包含年度应纳税额列");
+        assertTrue(content.contains("settle_amount"), "应包含应补/应退税额列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "年度汇算表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

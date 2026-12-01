@@ -84,6 +84,14 @@ public interface PayrollRepository {
     List<Payslip> listPayslipsBefore(String period);
 
     /**
+     * 查询指定纳税年度内已确认（已审批/已发放/已结账）批次的全部工资条（年度汇算参考）。
+     *
+     * @param year 纳税年度（YYYY）
+     * @return 工资条列表
+     */
+    List<Payslip> listFinalizedPayslipsByYear(int year);
+
+    /**
      * 按员工查询已审批/已发放的工资条（我的工资条）。
      *
      * @param employeeNo 员工编号

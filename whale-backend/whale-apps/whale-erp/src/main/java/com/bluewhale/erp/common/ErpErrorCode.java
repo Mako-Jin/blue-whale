@@ -512,6 +512,15 @@ public final class ErpErrorCode {
     /** 该员工该年度调薪建议已存在 */
     public static final int SALARY_ADJUST_CONFLICT = 40966;
 
+    /** 年度汇算参数非法（员工、纳税年度或金额校验失败） */
+    public static final int ANNUAL_SETTLE_INVALID = 40047;
+
+    /** 年度汇算记录不存在 */
+    public static final int ANNUAL_SETTLE_NOT_FOUND = 40462;
+
+    /** 该员工该纳税年度汇算记录已存在 */
+    public static final int ANNUAL_SETTLE_CONFLICT = 40967;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -679,7 +688,10 @@ public final class ErpErrorCode {
             Map.entry(POSITION_CONFLICT, "岗位编码已存在，请更换编码"),
             Map.entry(SALARY_ADJUST_INVALID, "调薪参数非法：请检查员工、调薪年度、比例与生效日期"),
             Map.entry(SALARY_ADJUST_NOT_FOUND, "调薪建议不存在或无权访问"),
-            Map.entry(SALARY_ADJUST_CONFLICT, "该员工该年度调薪建议已存在，请勿重复生成"));
+            Map.entry(SALARY_ADJUST_CONFLICT, "该员工该年度调薪建议已存在，请勿重复生成"),
+            Map.entry(ANNUAL_SETTLE_INVALID, "年度汇算参数非法：请检查员工、纳税年度与金额"),
+            Map.entry(ANNUAL_SETTLE_NOT_FOUND, "年度汇算记录不存在或无权访问"),
+            Map.entry(ANNUAL_SETTLE_CONFLICT, "该员工该纳税年度汇算记录已存在，请勿重复生成"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

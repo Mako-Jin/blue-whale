@@ -447,6 +447,46 @@ export interface SalaryAdjustmentGenerationView {
   skipped: SalaryAdjustmentGenerationSkipped[];
 }
 
+/** 薪资年度汇算 */
+export interface AnnualSettlementView {
+  id: number;
+  employeeNo: string;
+  employeeName: string;
+  taxYear: number;
+  totalIncome: number;
+  totalSocialInsurance: number;
+  totalHousingFund: number;
+  totalSpecialDeduction: number;
+  totalTaxWithheld: number;
+  annualThreshold: number;
+  annualTaxable: number;
+  annualTax: number;
+  settleAmount: number;
+  status: string;
+  remark?: string;
+}
+
+/** 年度汇算生成入参 */
+export interface AnnualSettlementGenerateInput {
+  taxYear: number;
+  remark?: string;
+}
+
+/** 年度汇算生成跳过明细 */
+export interface AnnualSettlementGenerationSkipped {
+  employeeNo: string;
+  employeeName?: string;
+  reason: string;
+}
+
+/** 年度汇算生成结果 */
+export interface AnnualSettlementGenerationView {
+  createdCount: number;
+  skippedCount: number;
+  created: AnnualSettlementView[];
+  skipped: AnnualSettlementGenerationSkipped[];
+}
+
 /** 薪资批次 */
 export interface PayrollRunView {
   id: number;
@@ -1192,6 +1232,41 @@ export function effectiveSalaryAdjustment(id: number): Promise<SalaryAdjustmentV
 /** 取消草稿调薪建议 */
 export function cancelSalaryAdjustment(id: number): Promise<SalaryAdjustmentView> {
   return http.post<SalaryAdjustmentView>(`/erp/v1/hr/payroll/salary-adjust/${id}/cancel`, {});
+}
+
+/** 年度汇算分页 */
+export function pageAnnualSettlements(
+  params: HrQueryParams = {},
+): Promise<PageResult<AnnualSettlementView>> {
+  return http.get<PageResult<AnnualSettlementView>>(
+    `/erp/v1/hr/payroll/annual-settlement/page?${buildQuery(params)}`,
+  );
+}
+
+/** 按纳税年度生成年度汇算 */
+export function generateAnnualSettlements(
+  input: AnnualSettlementGenerateInput,
+): Promise<AnnualSettlementGenerationView> {
+  return http.post<AnnualSettlementGenerationView>(
+    '/erp/v1/hr/payroll/annual-settlement/generate',
+    input,
+  );
+}
+
+/** 确认年度汇算 */
+export function confirmAnnualSettlement(id: number): Promise<AnnualSettlementView> {
+  return http.post<AnnualSettlementView>(
+    `/erp/v1/hr/payroll/annual-settlement/${id}/confirm`,
+    {},
+  );
+}
+
+/** 取消草稿年度汇算 */
+export function cancelAnnualSettlement(id: number): Promise<AnnualSettlementView> {
+  return http.post<AnnualSettlementView>(
+    `/erp/v1/hr/payroll/annual-settlement/${id}/cancel`,
+    {},
+  );
 }
 
 /** 自定义薪资项分页 */

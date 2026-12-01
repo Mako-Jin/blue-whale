@@ -186,6 +186,15 @@ public final class HrStatus {
     /** 调薪建议已取消 */
     public static final String ADJUST_CANCELLED = "CANCELLED";
 
+    /** 年度汇算草稿 */
+    public static final String SETTLE_DRAFT = "DRAFT";
+
+    /** 年度汇算已确认 */
+    public static final String SETTLE_CONFIRMED = "CONFIRMED";
+
+    /** 年度汇算已取消 */
+    public static final String SETTLE_CANCELLED = "CANCELLED";
+
     /** 薪资项启用 */
     public static final String PAYROLL_ITEM_ENABLED = "ENABLED";
 
