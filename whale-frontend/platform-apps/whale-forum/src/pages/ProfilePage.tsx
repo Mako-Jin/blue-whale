@@ -356,9 +356,7 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
           <List.Item>
             <div>
               <Space size={8} wrap>
-                {item.status !== 'PUBLISHED' ? (
-                  <Tag>{threadStatusLabel(item.status)}</Tag>
-                ) : null}
+                {item.status !== 'PUBLISHED' ? <Tag>{threadStatusLabel(item.status)}</Tag> : null}
                 <Button
                   type="link"
                   style={{ padding: 0 }}
@@ -525,9 +523,13 @@ export default function ProfilePage({ boards, onOpenThread }: Props) {
               />
             ) : null}
             <Descriptions size="small" column={{ xs: 2, sm: 3, md: 5 }}>
-              <Descriptions.Item label={t('profile.exp')}>{Number(profile.expTotal)}</Descriptions.Item>
+              <Descriptions.Item label={t('profile.exp')}>
+                {Number(profile.expTotal)}
+              </Descriptions.Item>
               <Descriptions.Item label={t('profile.nextLevel')}>
-                {profile.nextLevelExp == null ? t('profile.maxLevel') : Number(profile.nextLevelExp)}
+                {profile.nextLevelExp == null
+                  ? t('profile.maxLevel')
+                  : Number(profile.nextLevelExp)}
               </Descriptions.Item>
               <Descriptions.Item label={t('profile.postCount')}>
                 {Number(profile.threadCount)}

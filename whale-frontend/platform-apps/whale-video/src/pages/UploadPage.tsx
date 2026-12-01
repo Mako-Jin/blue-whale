@@ -114,7 +114,9 @@ export default function UploadPage() {
     }
     fetchMeta()
       .then(setMeta)
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.serviceInfoLoadFailed')));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.serviceInfoLoadFailed')),
+      );
     fetchDeclaration()
       .then((status) => {
         setDeclaration(status);
@@ -123,13 +125,19 @@ export default function UploadPage() {
           setDeclarationOpen(true);
         }
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.declarationLoadFailed')));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.declarationLoadFailed')),
+      );
     fetchCategories()
       .then(setCategories)
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')),
+      );
     fetchTags()
       .then(setTags)
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.tagLoadFailed')));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.tagLoadFailed')),
+      );
     fetchSeriesPage({ size: 100 })
       .then((page) => setSeriesList(page.records))
       .catch(() => setSeriesList([]));
@@ -241,7 +249,9 @@ export default function UploadPage() {
       } else {
         await createVideo(input);
       }
-      message.success(values.publishNow ? t('runtime.workPublishedAndUploaded') : t('runtime.workSavedAsDraft'));
+      message.success(
+        values.publishNow ? t('runtime.workPublishedAndUploaded') : t('runtime.workSavedAsDraft'),
+      );
       form.resetFields();
       setVideoFileId(undefined);
       setVideoName('');
@@ -288,7 +298,9 @@ export default function UploadPage() {
         title={t('upload.title')}
         extra={
           declaration?.accepted ? (
-            <Typography.Text type="secondary">{t('upload.declared', { version: declaration.version })}</Typography.Text>
+            <Typography.Text type="secondary">
+              {t('upload.declared', { version: declaration.version })}
+            </Typography.Text>
           ) : (
             <Button size="small" danger onClick={() => setDeclarationOpen(true)}>
               {t('upload.declarePending')}
@@ -378,7 +390,11 @@ export default function UploadPage() {
             </Space>
           </Form.Item>
 
-          <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('upload.enterTitle') }]}>
+          <Form.Item
+            name="title"
+            label={t('common.title')}
+            rules={[{ required: true, message: t('upload.enterTitle') }]}
+          >
             <Input maxLength={200} showCount placeholder={t('upload.titlePlaceholder')} />
           </Form.Item>
           <Form.Item name="subtitle" label={t('common.subtitle')}>
@@ -407,7 +423,10 @@ export default function UploadPage() {
                   placeholder={t('upload.noSeries')}
                   options={seriesList.map((item) => ({
                     value: item.id,
-                    label: t('upload.seriesOption', { title: item.title, count: item.episodeCount }),
+                    label: t('upload.seriesOption', {
+                      title: item.title,
+                      count: item.episodeCount,
+                    }),
                   }))}
                 />
               </Form.Item>

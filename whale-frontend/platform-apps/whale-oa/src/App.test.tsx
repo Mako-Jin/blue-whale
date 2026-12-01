@@ -348,9 +348,9 @@ describe('whale-oa 语言回归', () => {
   it.each(routes)('英文态零中文：%s', async (path) => {
     renderShell(path);
     // 等页面首屏渲染完成：外壳标题一定在
-    expect(
-      (await screen.findAllByText('Whale OA - Collaboration suite')).length,
-    ).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Whale OA - Collaboration suite')).length).toBeGreaterThan(
+      0,
+    );
     // 空渲染会通过零中文断言，先证明页面真出了内容
     expect((window.document.body.textContent ?? '').length).toBeGreaterThan(120);
     // 日历页用 antd Calendar（.ant-picker-calendar），没有 card/table/statistic

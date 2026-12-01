@@ -132,11 +132,21 @@ export default function Todo() {
         {activeTask && (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={1} size="small" bordered>
-              <Descriptions.Item label={t('todo.col.nodeName')}>{activeTask.nodeName}</Descriptions.Item>
-              <Descriptions.Item label={t('todo.col.instance')}>{activeTask.instanceId}</Descriptions.Item>
-              <Descriptions.Item label={t('todo.field.nodeKey')}>{activeTask.nodeKey}</Descriptions.Item>
-              <Descriptions.Item label={t('todo.field.assignee')}>{activeTask.assignee ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('todo.col.createTime')}>{activeTask.createTime}</Descriptions.Item>
+              <Descriptions.Item label={t('todo.col.nodeName')}>
+                {activeTask.nodeName}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('todo.col.instance')}>
+                {activeTask.instanceId}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('todo.field.nodeKey')}>
+                {activeTask.nodeKey}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('todo.field.assignee')}>
+                {activeTask.assignee ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('todo.col.createTime')}>
+                {activeTask.createTime}
+              </Descriptions.Item>
             </Descriptions>
             <Input.TextArea
               rows={4}

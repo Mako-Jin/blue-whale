@@ -67,7 +67,10 @@ export async function postStream(
     signal,
   });
   if (!response.ok || !response.body) {
-    throw new ApiError(response.status, tt('assistant.msg.streamHttp', { status: response.status }));
+    throw new ApiError(
+      response.status,
+      tt('assistant.msg.streamHttp', { status: response.status }),
+    );
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();

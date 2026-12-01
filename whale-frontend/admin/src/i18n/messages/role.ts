@@ -87,7 +87,8 @@ export const roleMessages = defineMessages(
     'role.form.roleCodeRequired': 'Please enter the role code',
     'role.form.roleName': 'Role Name',
     'role.form.roleNameRequired': 'Please enter the role name',
-    'role.form.roleNameLocked': 'The name of a built-in role identifies its duty and cannot be changed',
+    'role.form.roleNameLocked':
+      'The name of a built-in role identifies its duty and cannot be changed',
     'role.form.description': 'Description',
     'role.form.sort': 'Sort',
     'role.form.status': 'Status',

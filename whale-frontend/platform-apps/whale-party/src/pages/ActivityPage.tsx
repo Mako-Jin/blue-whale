@@ -237,7 +237,12 @@ export default function ActivityPage() {
       width: 100,
       render: (value: string) => <Tag>{value}</Tag>,
     },
-    { title: t('activity.branch'), dataIndex: 'branchName', width: 160, render: (value) => value ?? '—' },
+    {
+      title: t('activity.branch'),
+      dataIndex: 'branchName',
+      width: 160,
+      render: (value) => value ?? '—',
+    },
     { title: t('activity.plannedDate'), dataIndex: 'plannedDate', width: 110 },
     {
       title: t('activity.heldDate'),

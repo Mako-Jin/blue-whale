@@ -251,11 +251,7 @@ export default function SpaceList() {
         destroyOnHidden
       >
         <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item
-            name="spaceKey"
-            label={t('space.fieldKey')}
-            tooltip={t('space.keyTooltip')}
-          >
+          <Form.Item name="spaceKey" label={t('space.fieldKey')} tooltip={t('space.keyTooltip')}>
             <Input
               disabled={Boolean(editing)}
               placeholder={t('space.keyPlaceholder')}

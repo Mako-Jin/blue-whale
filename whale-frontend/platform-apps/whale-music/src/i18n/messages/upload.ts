@@ -58,8 +58,7 @@ export const uploadMessages = defineMessages(
     'upload.alertTitle': 'Sign the Copyright Non-dispute Agreement before uploading',
     'upload.alertDesc':
       'Make sure you own all rights to the uploaded content. Public songs are reviewed afterwards by operators and taken down when a dispute arises.',
-    'upload.meta':
-      'Agreement version {version}; allowed formats {formats}; max file size {size}',
+    'upload.meta': 'Agreement version {version}; allowed formats {formats}; max file size {size}',
     'upload.audioLabel': 'Audio file (required)',
     'upload.audioReselect': 'Replace audio',
     'upload.audioSelect': 'Choose audio file',

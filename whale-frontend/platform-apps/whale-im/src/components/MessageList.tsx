@@ -33,9 +33,7 @@ function senderName(
   currentUserId: string | null,
 ): string {
   if (message.senderType === 'BOT') {
-    return conversation.type === 'BOT'
-      ? conversation.title || tt('shell.bot')
-      : tt('shell.bot');
+    return conversation.type === 'BOT' ? conversation.title || tt('shell.bot') : tt('shell.bot');
   }
   if (message.senderType === 'SYSTEM') {
     return tt('shell.system');

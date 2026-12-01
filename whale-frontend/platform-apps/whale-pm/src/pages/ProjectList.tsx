@@ -248,10 +248,7 @@ export default function ProjectList() {
             label={t('project.key')}
             rules={[{ required: true, message: t('project.keyRequired') }]}
           >
-            <Input
-              placeholder={t('project.keyPlaceholder')}
-              disabled={Boolean(editing)}
-            />
+            <Input placeholder={t('project.keyPlaceholder')} disabled={Boolean(editing)} />
           </Form.Item>
           <Form.Item
             name="name"

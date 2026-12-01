@@ -542,7 +542,12 @@ function StatusPanel({ equipment }: { equipment: MesEquipment[] }) {
       width: 160,
       render: (value) => formatTime(value as string | undefined),
     },
-    { title: t('eq.durationMinutes'), dataIndex: 'durationMinutes', key: 'durationMinutes', width: 100 },
+    {
+      title: t('eq.durationMinutes'),
+      dataIndex: 'durationMinutes',
+      key: 'durationMinutes',
+      width: 100,
+    },
   ];
 
   return (
@@ -1199,11 +1204,7 @@ function RepairPanel({ equipment }: { equipment: MesEquipment[] }) {
       </Modal>
 
       <Modal
-        title={
-          action
-            ? `${t(actionLabelKeys[action.type])}：${action.order.repairNo}`
-            : ''
-        }
+        title={action ? `${t(actionLabelKeys[action.type])}：${action.order.repairNo}` : ''}
         open={action !== null}
         onCancel={() => setAction(null)}
         onOk={() => void submitAction()}
@@ -1412,7 +1413,11 @@ function SparePanel() {
         onOk={() => void submitPart()}
         destroyOnHidden
       >
-        <Form form={partForm} layout="vertical" initialValues={{ status: 'ENABLED', uom: tt('eq.uomPiece') }}>
+        <Form
+          form={partForm}
+          layout="vertical"
+          initialValues={{ status: 'ENABLED', uom: tt('eq.uomPiece') }}
+        >
           <Form.Item
             name="partCode"
             label={t('eq.partCode')}
@@ -1730,7 +1735,11 @@ export default function EquipmentPage({ initialTab = 'ledger' }: { initialTab?: 
   }, [initialTab]);
 
   const items: TabsProps['items'] = [
-    { key: 'ledger', label: t('eq.tab.ledger'), children: <LedgerPanel onChanged={loadEquipment} /> },
+    {
+      key: 'ledger',
+      label: t('eq.tab.ledger'),
+      children: <LedgerPanel onChanged={loadEquipment} />,
+    },
     { key: 'status', label: t('eq.tab.status'), children: <StatusPanel equipment={equipment} /> },
     {
       key: 'maintenance',

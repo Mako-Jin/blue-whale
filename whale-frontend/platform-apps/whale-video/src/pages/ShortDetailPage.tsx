@@ -163,21 +163,27 @@ export default function ShortDetailPage() {
               </Space>
             ) : null}
             <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
-              <Descriptions.Item label={t('common.creator')}>{detail.creatorName || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.creator')}>
+                {detail.creatorName || '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('common.duration')}>
                 {formatDuration(detail.durationMs)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('common.play')}>{formatCount(detail.playCount)}</Descriptions.Item>
+              <Descriptions.Item label={t('common.play')}>
+                {formatCount(detail.playCount)}
+              </Descriptions.Item>
               <Descriptions.Item label={t('common.publishTime')}>
                 {formatDateTime(detail.publishedAt)}
               </Descriptions.Item>
             </Descriptions>
             <Space wrap>
               <Button onClick={() => void toggleLike()}>
-                {detail.liked ? t('detail.liked') : t('detail.like')} {formatCount(detail.likeCount)}
+                {detail.liked ? t('detail.liked') : t('detail.like')}{' '}
+                {formatCount(detail.likeCount)}
               </Button>
               <Button onClick={() => void toggleFavorite()}>
-                {detail.favorited ? t('detail.favorited') : t('detail.favorite')} {formatCount(detail.favoriteCount)}
+                {detail.favorited ? t('detail.favorited') : t('detail.favorite')}{' '}
+                {formatCount(detail.favoriteCount)}
               </Button>
               <Button
                 onClick={() => {
@@ -192,7 +198,12 @@ export default function ShortDetailPage() {
               </Button>
             </Space>
             {!detail.commentable ? (
-              <Alert style={{ marginTop: 16 }} type="info" showIcon message={t('runtime.commentsClosed')} />
+              <Alert
+                style={{ marginTop: 16 }}
+                type="info"
+                showIcon
+                message={t('runtime.commentsClosed')}
+              />
             ) : null}
           </div>
         </div>

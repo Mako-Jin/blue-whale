@@ -57,9 +57,7 @@ export default function SharedPage() {
   }
 
   if (error) {
-    return (
-      <Alert type="error" showIcon message={t('shared.unavailable')} description={error} />
-    );
+    return <Alert type="error" showIcon message={t('shared.unavailable')} description={error} />;
   }
 
   if (!page) {

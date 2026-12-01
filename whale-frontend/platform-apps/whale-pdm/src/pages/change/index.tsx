@@ -394,7 +394,9 @@ export default function ChangeCenter() {
 
       <Modal
         open={approveState !== null}
-        title={approveState?.action === 'reject' ? t('change.rejectTitle') : t('change.approveTitle')}
+        title={
+          approveState?.action === 'reject' ? t('change.rejectTitle') : t('change.approveTitle')
+        }
         onOk={handleApprove}
         onCancel={() => {
           setApproveState(null);

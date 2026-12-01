@@ -332,7 +332,12 @@ function GenerateModal({
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label={t('common.deptId')} style={{ flex: 1 }} extra={t('fc.deptIdExtra')}>
+          <Form.Item
+            name="deptId"
+            label={t('common.deptId')}
+            style={{ flex: 1 }}
+            extra={t('fc.deptIdExtra')}
+          >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
@@ -413,7 +418,9 @@ function ForecastAdjustModal({
     <Modal
       open={Boolean(snapshot)}
       title={
-        snapshot ? t('fc.adjustTitle', { period: snapshot.period ?? '-' }) : t('fc.adjustTitlePlain')
+        snapshot
+          ? t('fc.adjustTitle', { period: snapshot.period ?? '-' })
+          : t('fc.adjustTitlePlain')
       }
       confirmLoading={saving}
       okText={t('common.save')}
@@ -622,10 +629,20 @@ function ForecastTab() {
           />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.employeeId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="deptId">
-          <InputNumber min={1} precision={0} placeholder={t('common.deptId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.deptId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item>
           <Space>
@@ -894,7 +911,12 @@ function TargetCreateModal({
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="deptId" label={t('common.deptId')} style={{ flex: 1 }} extra={t('fc.deptIdExtra')}>
+          <Form.Item
+            name="deptId"
+            label={t('common.deptId')}
+            style={{ flex: 1 }}
+            extra={t('fc.deptIdExtra')}
+          >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
         </Space>
@@ -1162,10 +1184,20 @@ function TargetTab() {
           />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.employeeId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="deptId">
-          <InputNumber min={1} precision={0} placeholder={t('common.deptId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.deptId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item>
           <Space>

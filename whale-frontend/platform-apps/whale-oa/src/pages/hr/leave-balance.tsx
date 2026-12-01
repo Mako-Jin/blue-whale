@@ -196,8 +196,18 @@ export default function LeaveBalanceCenter() {
     { title: t('hr.balance.year'), dataIndex: 'balanceYear', key: 'balanceYear', width: 90 },
     { title: t('hr.balance.totalDays'), dataIndex: 'totalDays', key: 'totalDays', width: 100 },
     { title: t('hr.balance.usedDays'), dataIndex: 'usedDays', key: 'usedDays', width: 100 },
-    { title: t('hr.balance.action.FREEZE'), dataIndex: 'frozenDays', key: 'frozenDays', width: 100 },
-    { title: t('hr.balance.availableDays'), dataIndex: 'availableDays', key: 'availableDays', width: 100 },
+    {
+      title: t('hr.balance.action.FREEZE'),
+      dataIndex: 'frozenDays',
+      key: 'frozenDays',
+      width: 100,
+    },
+    {
+      title: t('hr.balance.availableDays'),
+      dataIndex: 'availableDays',
+      key: 'availableDays',
+      width: 100,
+    },
     {
       title: t('common.actions'),
       key: 'action',
@@ -371,7 +381,11 @@ export default function LeaveBalanceCenter() {
       <Drawer
         open={Boolean(logBalance)}
         width={900}
-        title={logBalance ? t('hr.balance.logTitle', { userId: logBalance.userId }) : t('hr.balance.logTitle')}
+        title={
+          logBalance
+            ? t('hr.balance.logTitle', { userId: logBalance.userId })
+            : t('hr.balance.logTitle')
+        }
         onClose={() => setLogBalance(null)}
       >
         <Table<LeaveBalanceLogView>

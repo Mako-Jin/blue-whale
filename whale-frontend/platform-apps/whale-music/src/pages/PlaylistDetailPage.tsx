@@ -76,9 +76,7 @@ export default function PlaylistDetailPage() {
         })
         .catch((error) => {
           setNotFound(true);
-          message.error(
-            error instanceof Error ? error.message : t('runtime.playlistNotFound'),
-          );
+          message.error(error instanceof Error ? error.message : t('runtime.playlistNotFound'));
         })
         .finally(() => setLoading(false));
     },
@@ -417,9 +415,7 @@ export default function PlaylistDetailPage() {
               emptyText: (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={
-                    isOwner ? t('playlist.detail.emptyOwn') : t('playlist.detail.empty')
-                  }
+                  description={isOwner ? t('playlist.detail.emptyOwn') : t('playlist.detail.empty')}
                 />
               ),
             }}

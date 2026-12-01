@@ -271,13 +271,14 @@ export default function AnalyticsPage() {
                 total: data?.examTakerTotal ?? 0,
               })}
             />
-            <div style={{ color: '#8c8c8c', fontSize: 12 }}>
-              {t('analytics.rateNote')}
-            </div>
+            <div style={{ color: '#8c8c8c', fontSize: 12 }}>{t('analytics.rateNote')}</div>
           </Card>
         </Col>
         <Col xs={24} md={12}>
-          <Card title={t('analytics.creditDistribution')} extra={<Tag>{t('analytics.perPerson')}</Tag>}>
+          <Card
+            title={t('analytics.creditDistribution')}
+            extra={<Tag>{t('analytics.perPerson')}</Tag>}
+          >
             {(data?.creditDistribution ?? []).length === 0 ? (
               <div style={{ color: '#8c8c8c' }}>{t('analytics.noCredit')}</div>
             ) : (
@@ -292,7 +293,9 @@ export default function AnalyticsPage() {
                       style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}
                     >
                       <span>{t('analytics.bucketScore', { label: bucket.label })}</span>
-                      <span style={{ color: '#8c8c8c' }}>{t('common.peopleCount', { count: bucket.earners })}</span>
+                      <span style={{ color: '#8c8c8c' }}>
+                        {t('common.peopleCount', { count: bucket.earners })}
+                      </span>
                     </div>
                     <Progress
                       percent={Number(((bucket.earners / max) * 100).toFixed(1))}
@@ -303,9 +306,7 @@ export default function AnalyticsPage() {
                 );
               })
             )}
-            <div style={{ color: '#8c8c8c', fontSize: 12 }}>
-              {t('analytics.bucketNote')}
-            </div>
+            <div style={{ color: '#8c8c8c', fontSize: 12 }}>{t('analytics.bucketNote')}</div>
           </Card>
         </Col>
       </Row>

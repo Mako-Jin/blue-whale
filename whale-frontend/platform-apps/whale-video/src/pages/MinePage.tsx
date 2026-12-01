@@ -98,8 +98,14 @@ export default function MinePage() {
   const [editing, setEditing] = useState<ContentEditView | null>(null);
   const [editOpen, setEditOpen] = useState(false);
 
-  const visibilityOptions = VISIBILITY_KEYS.map((item) => ({ value: item.value, label: t(item.key) }));
-  const publishStateOptions = PUBLISH_STATE_KEYS.map((item) => ({ value: item.value, label: t(item.key) }));
+  const visibilityOptions = VISIBILITY_KEYS.map((item) => ({
+    value: item.value,
+    label: t(item.key),
+  }));
+  const publishStateOptions = PUBLISH_STATE_KEYS.map((item) => ({
+    value: item.value,
+    label: t(item.key),
+  }));
 
   useEffect(() => {
     if (!canUpload) {
@@ -107,10 +113,14 @@ export default function MinePage() {
     }
     fetchCategories()
       .then(setCategories)
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')),
+      );
     fetchTags()
       .then(setTags)
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.tagLoadFailed')));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.tagLoadFailed')),
+      );
     fetchSeriesPage({ size: 100 })
       .then((page) => setSeriesList(page.records))
       .catch(() => setSeriesList([]));
@@ -223,7 +233,10 @@ export default function MinePage() {
     editing.seriesId > 0 &&
     !seriesList.some((item) => item.id === editing.seriesId)
   ) {
-    seriesOptions.unshift({ value: editing.seriesId, label: t('common.seriesFallback', { id: editing.seriesId }) });
+    seriesOptions.unshift({
+      value: editing.seriesId,
+      label: t('common.seriesFallback', { id: editing.seriesId }),
+    });
   }
 
   return (
@@ -243,7 +256,9 @@ export default function MinePage() {
         title={contentType === 'SHORT_VIDEO' ? t('mine.myShorts') : t('mine.myVideos')}
         request={request}
         params={{ keyword, visibility, publishState }}
-        onError={(error) => message.error(error instanceof Error ? error.message : t('runtime.workLoadFailed'))}
+        onError={(error) =>
+          message.error(error instanceof Error ? error.message : t('runtime.workLoadFailed'))
+        }
         search={
           <SearchForm
             items={[
@@ -379,7 +394,10 @@ export default function MinePage() {
                     {t('mine.publish')}
                   </Button>
                 )}
-                <Popconfirm title={t('runtime.confirmDeleteWork')} onConfirm={() => void handleDelete(row)}>
+                <Popconfirm
+                  title={t('runtime.confirmDeleteWork')}
+                  onConfirm={() => void handleDelete(row)}
+                >
                   <Button type="link" size="small" danger>
                     {t('common.delete')}
                   </Button>
@@ -399,14 +417,18 @@ export default function MinePage() {
         description={
           <span>
             {t('mine.declareDesc')}
-            {editing?.takedownReason ? t('mine.takedownReason', { reason: editing.takedownReason }) : ''}
+            {editing?.takedownReason
+              ? t('mine.takedownReason', { reason: editing.takedownReason })
+              : ''}
           </span>
         }
       />
 
       <FormModal<EditFormValues>
         open={editOpen}
-        title={editing ? t('mine.editWorkTitle', { title: editing.title ?? '' }) : t('mine.editWork')}
+        title={
+          editing ? t('mine.editWorkTitle', { title: editing.title ?? '' }) : t('mine.editWork')
+        }
         form={editForm}
         width={640}
         initialValues={{
@@ -422,7 +444,11 @@ export default function MinePage() {
         onOk={handleSave}
         onCancel={() => setEditOpen(false)}
       >
-        <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('upload.enterTitle') }]}>
+        <Form.Item
+          name="title"
+          label={t('common.title')}
+          rules={[{ required: true, message: t('upload.enterTitle') }]}
+        >
           <Input maxLength={200} showCount />
         </Form.Item>
         <Form.Item name="subtitle" label={t('common.subtitle')}>

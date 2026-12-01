@@ -129,7 +129,9 @@ export default function DocHome() {
                 {t('space.create')}
               </Button>
               <Typography.Text type="secondary">
-                {hasPermission('sys:doc:space:add') ? t('home.createLater') : t('home.createDenied')}
+                {hasPermission('sys:doc:space:add')
+                  ? t('home.createLater')
+                  : t('home.createDenied')}
               </Typography.Text>
             </Space>
           </div>

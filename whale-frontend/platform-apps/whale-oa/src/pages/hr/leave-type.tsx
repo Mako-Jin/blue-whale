@@ -185,7 +185,12 @@ export default function LeaveTypeCenter() {
       width: 90,
       render: (value: LeaveTypeUnit) => (UNIT_LABEL[value] ? t(UNIT_LABEL[value]) : value),
     },
-    { title: t('hr.leaveType.annualQuota'), dataIndex: 'annualQuota', key: 'annualQuota', width: 110 },
+    {
+      title: t('hr.leaveType.annualQuota'),
+      dataIndex: 'annualQuota',
+      key: 'annualQuota',
+      width: 110,
+    },
     { title: t('hr.leaveType.minUnit'), dataIndex: 'minUnit', key: 'minUnit', width: 110 },
     {
       title: t('hr.leaveType.requiresAttachment'),
@@ -338,10 +343,18 @@ export default function LeaveTypeCenter() {
           >
             <InputNumber style={{ width: '100%' }} min={0.01} step={0.01} precision={2} />
           </Form.Item>
-          <Form.Item name="requiresAttachment" label={t('hr.leaveType.requiresAttachmentUpload')} valuePropName="checked">
+          <Form.Item
+            name="requiresAttachment"
+            label={t('hr.leaveType.requiresAttachmentUpload')}
+            valuePropName="checked"
+          >
             <Switch />
           </Form.Item>
-          <Form.Item name="allowNegative" label={t('hr.leaveType.allowNegative')} valuePropName="checked">
+          <Form.Item
+            name="allowNegative"
+            label={t('hr.leaveType.allowNegative')}
+            valuePropName="checked"
+          >
             <Switch />
           </Form.Item>
           <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">

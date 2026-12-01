@@ -154,14 +154,22 @@ export default function DevicePage() {
       dataIndex: 'online',
       width: 90,
       render: (online: number) =>
-        online === 1 ? <Tag color="success">{t('common.online')}</Tag> : <Tag>{t('common.offline')}</Tag>,
+        online === 1 ? (
+          <Tag color="success">{t('common.online')}</Tag>
+        ) : (
+          <Tag>{t('common.offline')}</Tag>
+        ),
     },
     {
       title: t('common.status'),
       dataIndex: 'status',
       width: 90,
       render: (status: string) =>
-        status === 'active' ? <Tag color="processing">{t('common.enable')}</Tag> : <Tag>{t('common.disable')}</Tag>,
+        status === 'active' ? (
+          <Tag color="processing">{t('common.enable')}</Tag>
+        ) : (
+          <Tag>{t('common.disable')}</Tag>
+        ),
     },
     { title: t('device.lastReport'), dataIndex: 'lastReportTime', width: 180 },
     {
@@ -266,7 +274,9 @@ export default function DevicePage() {
             {t('device.register')}
           </Button>
         }
-        onError={(error) => message.error(error instanceof Error ? error.message : tt('common.queryFailed'))}
+        onError={(error) =>
+          message.error(error instanceof Error ? error.message : tt('common.queryFailed'))
+        }
       />
 
       <Modal
@@ -347,14 +357,22 @@ export default function DevicePage() {
         width={760}
       >
         <Descriptions column={2} size="small" bordered style={{ marginBottom: 16 }}>
-          <Descriptions.Item label={t('common.product')}>{detail?.productName ?? '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('common.product')}>
+            {detail?.productName ?? '-'}
+          </Descriptions.Item>
           <Descriptions.Item label={t('common.status')}>{detail?.status}</Descriptions.Item>
           <Descriptions.Item label={t('common.online')}>
             {detail?.online === 1 ? t('common.online') : t('common.offline')}
           </Descriptions.Item>
-          <Descriptions.Item label={t('device.shadowVersion')}>{shadow?.version ?? '-'}</Descriptions.Item>
-          <Descriptions.Item label={t('device.lastReport')}>{detail?.lastReportTime ?? '-'}</Descriptions.Item>
-          <Descriptions.Item label={t('device.shadowUpdated')}>{shadow?.updatedTime ?? '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('device.shadowVersion')}>
+            {shadow?.version ?? '-'}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('device.lastReport')}>
+            {detail?.lastReportTime ?? '-'}
+          </Descriptions.Item>
+          <Descriptions.Item label={t('device.shadowUpdated')}>
+            {shadow?.updatedTime ?? '-'}
+          </Descriptions.Item>
         </Descriptions>
 
         <Typography.Title level={5}>{t('device.reported')}</Typography.Title>

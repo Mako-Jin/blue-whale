@@ -371,7 +371,11 @@ export default function TrainingClassDetailPage() {
         size="small"
         dataSource={completion?.items ?? []}
         pagination={false}
-        locale={{ emptyText: canCompletion ? t('training.noAssigned') : t('training.noCompletionPermission') }}
+        locale={{
+          emptyText: canCompletion
+            ? t('training.noAssigned')
+            : t('training.noCompletionPermission'),
+        }}
         columns={[
           { title: t('training.studentId'), dataIndex: 'userId', width: 90 },
           { title: t('training.username'), dataIndex: 'username', width: 130 },

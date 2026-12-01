@@ -208,7 +208,9 @@ export default function MemberPage() {
       render: (value: number, row) => (
         <Space size={4}>
           <span>{t('member.partyAgeYears', { years: value })}</span>
-          {row.probationaryPending ? <Tag color="orange">{t('member.pendingConversion')}</Tag> : null}
+          {row.probationaryPending ? (
+            <Tag color="orange">{t('member.pendingConversion')}</Tag>
+          ) : null}
         </Space>
       ),
     },
@@ -248,10 +250,7 @@ export default function MemberPage() {
             </Popconfirm>
           ) : null}
           {row.status === 'ACTIVE' ? (
-            <Popconfirm
-              title={t('member.transferConfirm')}
-              onConfirm={() => void transfer(row)}
-            >
+            <Popconfirm title={t('member.transferConfirm')} onConfirm={() => void transfer(row)}>
               <Button type="link" size="small" danger>
                 {t('member.transfer')}
               </Button>

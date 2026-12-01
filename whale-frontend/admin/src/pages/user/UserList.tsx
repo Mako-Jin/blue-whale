@@ -298,10 +298,7 @@ export default function UserList() {
             {t('user.action.assignRoles')}
           </AuthButton>
           {has('sys:user:delete') && (
-            <Popconfirm
-              title={t('user.confirm.delete')}
-              onConfirm={() => void handleDelete(row)}
-            >
+            <Popconfirm title={t('user.confirm.delete')} onConfirm={() => void handleDelete(row)}>
               <Button type="link" size="small" danger>
                 {t('user.action.delete')}
               </Button>

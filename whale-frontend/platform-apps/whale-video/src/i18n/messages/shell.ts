@@ -27,10 +27,13 @@ export const shellMessages = defineMessages(
     'shell.navUpload': 'Upload',
     'shell.navMine': 'Mine',
     'shell.noBrowsePermission': 'No browse permission',
-    'shell.browsePermissionHint': 'Browsing {section} requires sys:video:browse. Please contact your tenant administrator.',
+    'shell.browsePermissionHint':
+      'Browsing {section} requires sys:video:browse. Please contact your tenant administrator.',
     'shell.noUploadPermission': 'No upload permission',
-    'shell.uploadPermissionHint': 'Uploading requires sys:video:upload. Please contact your tenant administrator.',
+    'shell.uploadPermissionHint':
+      'Uploading requires sys:video:upload. Please contact your tenant administrator.',
     'shell.noManagePermission': 'No content management permission',
-    'shell.managePermissionHint': 'Managing content requires sys:video:upload. Please contact your tenant administrator.',
+    'shell.managePermissionHint':
+      'Managing content requires sys:video:upload. Please contact your tenant administrator.',
   },
 );

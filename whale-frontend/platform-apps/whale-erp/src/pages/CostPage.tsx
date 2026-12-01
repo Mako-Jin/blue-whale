@@ -190,11 +190,12 @@ export default function CostPage() {
       width: 130,
       render: (value) => {
         const type = String(value);
-        const label = type === 'MATERIAL'
-          ? t('fin.cost.type.MATERIAL')
-          : type === 'LABOR'
-            ? t('fin.cost.type.LABOR')
-            : t('fin.cost.type.OVERHEAD');
+        const label =
+          type === 'MATERIAL'
+            ? t('fin.cost.type.MATERIAL')
+            : type === 'LABOR'
+              ? t('fin.cost.type.LABOR')
+              : t('fin.cost.type.OVERHEAD');
         return <Tag>{label}</Tag>;
       },
     },
@@ -287,108 +288,108 @@ export default function CostPage() {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-    <Tabs
-      activeKey={activeTab}
-      onChange={setActiveTab}
-      items={[
-        {
-          key: 'collection',
-          label: t('fin.cost.collectionTab'),
-          children: (
-            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-              <Space wrap>
-                <Input
-                  placeholder={t('fin.cost.period')}
-                  maxLength={6}
-                  style={{ width: 120 }}
-                  value={periodFilter}
-                  onChange={(event) => setPeriodFilter(event.target.value)}
+      <Tabs
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        items={[
+          {
+            key: 'collection',
+            label: t('fin.cost.collectionTab'),
+            children: (
+              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                <Space wrap>
+                  <Input
+                    placeholder={t('fin.cost.period')}
+                    maxLength={6}
+                    style={{ width: 120 }}
+                    value={periodFilter}
+                    onChange={(event) => setPeriodFilter(event.target.value)}
+                  />
+                  <Input
+                    allowClear
+                    placeholder={t('fin.cost.center')}
+                    style={{ width: 180 }}
+                    value={centerFilter}
+                    onChange={(event) => setCenterFilter(event.target.value)}
+                  />
+                  <Select
+                    allowClear
+                    placeholder={t('fin.cost.type')}
+                    style={{ width: 150 }}
+                    value={typeFilter}
+                    onChange={(value) => setTypeFilter(value)}
+                    options={[
+                      { value: 'MATERIAL', label: t('fin.cost.type.MATERIAL') },
+                      { value: 'LABOR', label: t('fin.cost.type.LABOR') },
+                      { value: 'OVERHEAD', label: t('fin.cost.type.OVERHEAD') },
+                    ]}
+                  />
+                  {hasPermission('sys:erp:cost:collect') ? (
+                    <Button type="primary" onClick={openCreate}>
+                      {t('fin.cost.collect')}
+                    </Button>
+                  ) : null}
+                </Space>
+                <Table<CostCollection>
+                  rowKey="id"
+                  loading={collectionLoading}
+                  columns={collectionColumns}
+                  dataSource={collections}
                 />
-                <Input
-                  allowClear
-                  placeholder={t('fin.cost.center')}
-                  style={{ width: 180 }}
-                  value={centerFilter}
-                  onChange={(event) => setCenterFilter(event.target.value)}
-                />
-                <Select
-                  allowClear
-                  placeholder={t('fin.cost.type')}
-                  style={{ width: 150 }}
-                  value={typeFilter}
-                  onChange={(value) => setTypeFilter(value)}
-                  options={[
-                    { value: 'MATERIAL', label: t('fin.cost.type.MATERIAL') },
-                    { value: 'LABOR', label: t('fin.cost.type.LABOR') },
-                    { value: 'OVERHEAD', label: t('fin.cost.type.OVERHEAD') },
-                  ]}
-                />
-                {hasPermission('sys:erp:cost:collect') ? (
-                  <Button type="primary" onClick={openCreate}>
-                    {t('fin.cost.collect')}
-                  </Button>
-                ) : null}
               </Space>
-              <Table<CostCollection>
-                rowKey="id"
-                loading={collectionLoading}
-                columns={collectionColumns}
-                dataSource={collections}
-              />
-            </Space>
-          ),
-        },
-        {
-          key: 'allocation',
-          label: t('fin.cost.allocationTab'),
-          children: (
-            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-              <Space wrap>
-                <Input
-                  placeholder={t('fin.cost.period')}
-                  maxLength={6}
-                  style={{ width: 120 }}
-                  value={allocationPeriod}
-                  onChange={(event) => setAllocationPeriod(event.target.value)}
-                />
-                <Button onClick={() => setAllocationRefreshKey((value) => value + 1)}>
-                  {t('common.search')}
-                </Button>
-                {hasPermission('sys:erp:cost:allocate') ? (
-                  <Button
-                    type="primary"
-                    onClick={() => {
-                      allocationForm.resetFields();
-                      allocationForm.setFieldsValue({
-                        periodCode: allocationPeriod || currentPeriod(),
-                        lines: [
-                          {
-                            productCode: '',
-                            productName: '',
-                            quantity: 1,
-                            standardUnitCost: 0,
-                          },
-                        ],
-                      });
-                      setAllocateOpen(true);
-                    }}
-                  >
-                    {t('fin.cost.allocate')}
+            ),
+          },
+          {
+            key: 'allocation',
+            label: t('fin.cost.allocationTab'),
+            children: (
+              <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+                <Space wrap>
+                  <Input
+                    placeholder={t('fin.cost.period')}
+                    maxLength={6}
+                    style={{ width: 120 }}
+                    value={allocationPeriod}
+                    onChange={(event) => setAllocationPeriod(event.target.value)}
+                  />
+                  <Button onClick={() => setAllocationRefreshKey((value) => value + 1)}>
+                    {t('common.search')}
                   </Button>
-                ) : null}
+                  {hasPermission('sys:erp:cost:allocate') ? (
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        allocationForm.resetFields();
+                        allocationForm.setFieldsValue({
+                          periodCode: allocationPeriod || currentPeriod(),
+                          lines: [
+                            {
+                              productCode: '',
+                              productName: '',
+                              quantity: 1,
+                              standardUnitCost: 0,
+                            },
+                          ],
+                        });
+                        setAllocateOpen(true);
+                      }}
+                    >
+                      {t('fin.cost.allocate')}
+                    </Button>
+                  ) : null}
+                </Space>
+                <Table<CostAllocation>
+                  rowKey="id"
+                  loading={allocationLoading}
+                  columns={allocationColumns}
+                  dataSource={allocations}
+                  scroll={{ x: 1300 }}
+                />
               </Space>
-              <Table<CostAllocation>
-                rowKey="id"
-                loading={allocationLoading}
-                columns={allocationColumns}
-                dataSource={allocations}
-                scroll={{ x: 1300 }}
-              />
-            </Space>
-          ),
-        },
-      ]}
-    />
+            ),
+          },
+        ]}
+      />
       <Modal
         open={formOpen}
         title={editing ? t('fin.cost.editCollection') : t('fin.cost.collect')}
@@ -404,7 +405,12 @@ export default function CostPage() {
               label={t('fin.cost.period')}
               rules={[{ required: true, message: t('fin.cost.periodRequired') }]}
             >
-              <Input placeholder="yyyyMM" maxLength={6} disabled={Boolean(editing)} style={{ width: 140 }} />
+              <Input
+                placeholder="yyyyMM"
+                maxLength={6}
+                disabled={Boolean(editing)}
+                style={{ width: 140 }}
+              />
             </Form.Item>
             <Form.Item
               name="costCenter"

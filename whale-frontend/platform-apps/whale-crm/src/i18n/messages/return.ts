@@ -49,8 +49,7 @@ export const returnMessages = defineMessages(
     'rt.itemName': '物料名称',
     'rt.unitPrice': '单价',
     'rt.lineAmount': '行金额',
-    'rt.erpNote':
-      '退货过账（库存与应收）由 ERP 负责，CRM 只保留申请、审批与 ERP 单号回写。',
+    'rt.erpNote': '退货过账（库存与应收）由 ERP 负责，CRM 只保留申请、审批与 ERP 单号回写。',
     'rt.type': '类型',
     'rt.returnAmount': '退货金额',
     'rt.tryCount': '尝试',

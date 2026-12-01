@@ -223,10 +223,7 @@ export default function RoleList() {
                 </Button>
               </Tooltip>
             ) : (
-              <Popconfirm
-                title={t('role.confirm.delete')}
-                onConfirm={() => void handleDelete(row)}
-              >
+              <Popconfirm title={t('role.confirm.delete')} onConfirm={() => void handleDelete(row)}>
                 <Button type="link" size="small" danger>
                   {t('role.action.delete')}
                 </Button>
@@ -289,14 +286,9 @@ export default function RoleList() {
         <Form.Item
           name="roleCode"
           label={t('role.form.roleCode')}
-          rules={
-            editRecord ? [] : [{ required: true, message: t('role.form.roleCodeRequired') }]
-          }
+          rules={editRecord ? [] : [{ required: true, message: t('role.form.roleCodeRequired') }]}
         >
-          <Input
-            placeholder={t('role.form.roleCodePlaceholder')}
-            disabled={Boolean(editRecord)}
-          />
+          <Input placeholder={t('role.form.roleCodePlaceholder')} disabled={Boolean(editRecord)} />
         </Form.Item>
         <Form.Item
           name="roleName"

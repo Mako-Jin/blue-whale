@@ -134,7 +134,9 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
         options.onSuccess?.(uploaded);
       } catch (error) {
         setFileList((prev) => prev.filter((item) => item.uid !== file.uid));
-        options.onError?.(error instanceof Error ? error : new Error(tt('leave.uploadFailedError')));
+        options.onError?.(
+          error instanceof Error ? error : new Error(tt('leave.uploadFailedError')),
+        );
         message.error(error instanceof Error ? error.message : tt('leave.attachmentUploadFailed'));
       }
     })();
@@ -221,9 +223,17 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
         >
           <Input placeholder={t('common.pleaseInput')} maxLength={64} />
         </Form.Item>
-        <Form.Item name="applicantId" label={t('leave.field.applicantId')}
-          extra={t('leave.field.applicantIdExtra')}>
-          <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('leave.optional')} />
+        <Form.Item
+          name="applicantId"
+          label={t('leave.field.applicantId')}
+          extra={t('leave.field.applicantIdExtra')}
+        >
+          <InputNumber
+            style={{ width: '100%' }}
+            min={1}
+            precision={0}
+            placeholder={t('leave.optional')}
+          />
         </Form.Item>
         <Form.Item
           name="leaveType"
@@ -259,7 +269,12 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
           <Select options={enumOptions(PERIOD_LABEL_KEYS, t)} />
         </Form.Item>
         <Form.Item name="handoverUserId" label={t('leave.field.handoverUserId')}>
-          <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('leave.optional')} />
+          <InputNumber
+            style={{ width: '100%' }}
+            min={1}
+            precision={0}
+            placeholder={t('leave.optional')}
+          />
         </Form.Item>
         <Form.Item
           name="days"
@@ -277,8 +292,7 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('leave.optional')} />
         </Form.Item>
-        <Form.Item label={t('leave.field.attachment')}
-          extra={t('leave.field.attachmentExtra')}>
+        <Form.Item label={t('leave.field.attachment')} extra={t('leave.field.attachmentExtra')}>
           <Upload
             multiple
             maxCount={MAX_ATTACHMENTS}

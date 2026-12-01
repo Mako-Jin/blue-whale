@@ -77,7 +77,8 @@ export const coreMessages = defineMessages(
     'nav.unmatchedTitle': 'Page not configured',
     'nav.unmatchedSub': 'No registered page component matches this menu item',
     'reauth.title': 'Confirm Your Identity',
-    'reauth.hint': 'This is a sensitive operation — re-enter your current password (valid for 5 minutes).',
+    'reauth.hint':
+      'This is a sensitive operation — re-enter your current password (valid for 5 minutes).',
     'reauth.passwordPlaceholder': 'Current password',
     'reauth.ok': 'Verify',
     'reauth.cancel': 'Cancel',

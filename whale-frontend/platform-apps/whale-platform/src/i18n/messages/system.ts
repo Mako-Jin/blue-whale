@@ -60,6 +60,7 @@ export const systemMessages = defineMessages(
     'system.col.createTime': 'Created at',
     'system.refresh': 'Refresh',
     'subapp.failed.title': 'Sub-app failed to load',
-    'subapp.failed.desc': '{name} failed to load (entry: {entry}); check that its dev server is running',
+    'subapp.failed.desc':
+      '{name} failed to load (entry: {entry}); check that its dev server is running',
   },
 );

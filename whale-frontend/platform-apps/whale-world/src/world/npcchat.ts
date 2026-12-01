@@ -270,10 +270,15 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
             ? `<div class="bww-quest-bar"><i style="width:${Math.round((done / total) * 100)}%"></i></div>`
             : '';
         const tag =
-          card.state === 'offer' ? ct('委托') : card.state === 'ready' ? ct('可回禀') : ct('进行中');
-        const btn = card.actionLabel && card.actionId
-          ? `<button type="button" class="bww-quest-act" data-quest="${escText(card.id)}" data-quest-action="${card.actionId}">${escText(card.actionLabel)}</button>`
-          : '';
+          card.state === 'offer'
+            ? ct('委托')
+            : card.state === 'ready'
+              ? ct('可回禀')
+              : ct('进行中');
+        const btn =
+          card.actionLabel && card.actionId
+            ? `<button type="button" class="bww-quest-act" data-quest="${escText(card.id)}" data-quest-action="${card.actionId}">${escText(card.actionLabel)}</button>`
+            : '';
         return `<div class="bww-quest-card is-${card.state}">
           <div class="bww-quest-top"><b>${escText(card.title)}</b><i class="bww-quest-tag">${tag}</i></div>
           <div class="bww-quest-text">${escText(card.text)}</div>
@@ -341,9 +346,11 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
         return;
       }
       pushBubble('npc', fallbackLine());
-      note(ctf('接入问数需要登录且具备 ask 权限（{reason}）。', {
-        reason: reasonText(brain.reason) || ct('未登录'),
-      }));
+      note(
+        ctf('接入问数需要登录且具备 ask 权限（{reason}）。', {
+          reason: reasonText(brain.reason) || ct('未登录'),
+        }),
+      );
       setState('');
       busy = false;
       return;
@@ -404,9 +411,11 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
         setState('');
         if (offline()) {
           setBadge();
-          note(ctf('中枢连接已降级（{reason}），此后面板走本地台词。', {
-            reason: reasonText(brain.reason),
-          }));
+          note(
+            ctf('中枢连接已降级（{reason}），此后面板走本地台词。', {
+              reason: reasonText(brain.reason),
+            }),
+          );
         }
       }
     } finally {
@@ -449,9 +458,11 @@ export function mountNpcChat(container: HTMLElement, options: NpcChatOptions): N
     }
     renderQuests();
     if (offline()) {
-      note(ctf('AI 未接入（{reason}）：先按本地台词应答。', {
-        reason: reasonText(brain.reason) || ct('未登录'),
-      }));
+      note(
+        ctf('AI 未接入（{reason}）：先按本地台词应答。', {
+          reason: reasonText(brain.reason) || ct('未登录'),
+        }),
+      );
     }
     options.onOpenChange?.(true, next);
     setTimeout(() => {

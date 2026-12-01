@@ -627,9 +627,19 @@ function EquipmentTab() {
   }, [load, version]);
 
   const columns: TableProps<EquipmentView>['columns'] = [
-    { title: t('qc.equipment.equipmentNo'), dataIndex: 'equipmentNo', key: 'equipmentNo', width: 150 },
+    {
+      title: t('qc.equipment.equipmentNo'),
+      dataIndex: 'equipmentNo',
+      key: 'equipmentNo',
+      width: 150,
+    },
     { title: t('qc.equipment.name'), dataIndex: 'name', key: 'name' },
-    { title: t('qc.equipment.equipmentType'), dataIndex: 'equipmentType', key: 'equipmentType', width: 130 },
+    {
+      title: t('qc.equipment.equipmentType'),
+      dataIndex: 'equipmentType',
+      key: 'equipmentType',
+      width: 130,
+    },
     { title: t('qc.equipment.location'), dataIndex: 'location', key: 'location', width: 160 },
     {
       title: t('common.status'),
@@ -642,7 +652,12 @@ function EquipmentTab() {
         </Tag>
       ),
     },
-    { title: t('qc.equipment.purchaseDate'), dataIndex: 'purchaseDate', key: 'purchaseDate', width: 120 },
+    {
+      title: t('qc.equipment.purchaseDate'),
+      dataIndex: 'purchaseDate',
+      key: 'purchaseDate',
+      width: 120,
+    },
     { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
       title: t('common.actions'),
@@ -744,7 +759,12 @@ function PlanTab({ equipment, notify }: { equipment: EquipmentView[]; notify: ()
 
   const columns: TableProps<MaintenancePlanView>['columns'] = [
     { title: t('qc.maintenance.planNo'), dataIndex: 'planNo', key: 'planNo', width: 170 },
-    { title: t('qc.equipment.equipmentNo'), dataIndex: 'equipmentNo', key: 'equipmentNo', width: 150 },
+    {
+      title: t('qc.equipment.equipmentNo'),
+      dataIndex: 'equipmentNo',
+      key: 'equipmentNo',
+      width: 150,
+    },
     {
       title: t('qc.maintenance.cycleDays'),
       dataIndex: 'cycleDays',
@@ -878,7 +898,12 @@ function OrderTab({
 
   const columns: TableProps<MaintenanceOrderView>['columns'] = [
     { title: t('qc.maintenance.orderNo'), dataIndex: 'orderNo', key: 'orderNo', width: 170 },
-    { title: t('qc.equipment.equipmentNo'), dataIndex: 'equipmentNo', key: 'equipmentNo', width: 150 },
+    {
+      title: t('qc.equipment.equipmentNo'),
+      dataIndex: 'equipmentNo',
+      key: 'equipmentNo',
+      width: 150,
+    },
     {
       title: t('qc.maintenance.maintenanceType'),
       dataIndex: 'maintenanceType',
@@ -1011,7 +1036,12 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   const rate = (value: number | undefined) => `${(Number(value ?? 0) * 100).toFixed(2)}%`;
 
   const columns: TableProps<OeeRecordView>['columns'] = [
-    { title: t('qc.equipment.equipmentNo'), dataIndex: 'equipmentNo', key: 'equipmentNo', width: 150 },
+    {
+      title: t('qc.equipment.equipmentNo'),
+      dataIndex: 'equipmentNo',
+      key: 'equipmentNo',
+      width: 150,
+    },
     { title: t('qc.oee.recordDate'), dataIndex: 'recordDate', key: 'recordDate', width: 120 },
     {
       title: t('qc.oee.plannedMinutesCol'),

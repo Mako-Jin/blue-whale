@@ -141,10 +141,27 @@ export default function StocktakePage() {
 
   const columns: TableProps<StocktakeView>['columns'] = [
     { title: t('scm.stocktake.docNo'), dataIndex: 'docNo', key: 'docNo', width: 180 },
-    { title: t('scm.stocktake.stocktakeDate'), dataIndex: 'stocktakeDate', key: 'stocktakeDate', width: 110 },
+    {
+      title: t('scm.stocktake.stocktakeDate'),
+      dataIndex: 'stocktakeDate',
+      key: 'stocktakeDate',
+      width: 110,
+    },
     { title: t('scm.common.warehouse'), dataIndex: 'warehouseName', key: 'warehouseName' },
-    { title: t('scm.stocktake.gainAmount'), dataIndex: 'gainAmount', key: 'gainAmount', width: 120, render: money },
-    { title: t('scm.stocktake.lossAmount'), dataIndex: 'lossAmount', key: 'lossAmount', width: 120, render: money },
+    {
+      title: t('scm.stocktake.gainAmount'),
+      dataIndex: 'gainAmount',
+      key: 'gainAmount',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('scm.stocktake.lossAmount'),
+      dataIndex: 'lossAmount',
+      key: 'lossAmount',
+      width: 120,
+      render: money,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -248,8 +265,20 @@ export default function StocktakePage() {
       width: 110,
       render: quantity,
     },
-    { title: t('scm.stocktake.difference'), dataIndex: 'difference', key: 'difference', width: 100, render: quantity },
-    { title: t('scm.common.unitCost'), dataIndex: 'unitCost', key: 'unitCost', width: 110, render: money },
+    {
+      title: t('scm.stocktake.difference'),
+      dataIndex: 'difference',
+      key: 'difference',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('scm.common.unitCost'),
+      dataIndex: 'unitCost',
+      key: 'unitCost',
+      width: 110,
+      render: money,
+    },
     { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 110, render: money },
   ];
 
@@ -310,7 +339,11 @@ export default function StocktakePage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="stocktakeDate" label={t('scm.stocktake.stocktakeDate')} rules={[{ required: true }]}>
+            <Form.Item
+              name="stocktakeDate"
+              label={t('scm.stocktake.stocktakeDate')}
+              rules={[{ required: true }]}
+            >
               <DatePicker />
             </Form.Item>
           </Space>
@@ -332,7 +365,11 @@ export default function StocktakePage() {
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? t('scm.stocktake.docTitle', { no: detail.docNo }) : t('scm.stocktake.detailTitle')}
+        title={
+          detail
+            ? t('scm.stocktake.docTitle', { no: detail.docNo })
+            : t('scm.stocktake.detailTitle')
+        }
         footer={null}
         width={980}
         onCancel={() => setDetail(null)}
@@ -341,7 +378,9 @@ export default function StocktakePage() {
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
-              <span>{t('scm.stocktake.warehouseLine', { value: String(detail.warehouseName) })}</span>
+              <span>
+                {t('scm.stocktake.warehouseLine', { value: String(detail.warehouseName) })}
+              </span>
               <span>{t('scm.common.dateLine', { value: detail.stocktakeDate })}</span>
               <span>{t('scm.common.statusLine', { value: scmStatusLabel(detail.status, t) })}</span>
               <span>{t('scm.stocktake.gainLine', { value: money(detail.gainAmount) })}</span>

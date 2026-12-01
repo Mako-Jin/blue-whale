@@ -26,7 +26,8 @@ export const assistantMessages = defineMessages(
     'assistant.role.me': 'Me',
     'assistant.role.assistant': 'Assistant',
     'assistant.input.placeholder': 'Type a question (Enter to send)',
-    'assistant.msg.listFailed': 'Failed to load assistants (whale-assistant unavailable or no permission)',
+    'assistant.msg.listFailed':
+      'Failed to load assistants (whale-assistant unavailable or no permission)',
     'assistant.msg.noAssistant': 'No published assistants',
     'assistant.msg.askFailed': 'Request failed',
     'assistant.msg.askFailedRetry': 'Request failed, please retry later',

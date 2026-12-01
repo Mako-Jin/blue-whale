@@ -254,10 +254,7 @@ export default function Backlog() {
             </Button>
           )}
           {hasPermission('sys:pm:item:delete') && (
-            <Popconfirm
-              title={t('item.deleteConfirm')}
-              onConfirm={() => void handleDelete(record)}
-            >
+            <Popconfirm title={t('item.deleteConfirm')} onConfirm={() => void handleDelete(record)}>
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>

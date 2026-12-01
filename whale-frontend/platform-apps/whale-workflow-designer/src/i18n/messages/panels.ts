@@ -10,7 +10,8 @@ export const panelsMessages = defineMessages(
     'panels.groupHint': '容器矩形按成员节点包围盒自动派生；在右侧属性面板为节点选择所属分组。',
     'panels.deleteGroupTip': '删除后成员将变为未分组',
     'panels.simulateTitle': '选路模拟',
-    'panels.simulateHint': '按当前画布定义与流程变量真实求值选路（不创建实例）。变量键可直接写在条件里，如 amount > 100。',
+    'panels.simulateHint':
+      '按当前画布定义与流程变量真实求值选路（不创建实例）。变量键可直接写在条件里，如 amount > 100。',
     'panels.startSimulate': '开始模拟',
     'panels.invalidStructure': '定义结构非法（{count} 个错误）',
     'panels.routeFailed': '选路失败：{code}',
@@ -35,10 +36,12 @@ export const panelsMessages = defineMessages(
     'panels.bpmnTitle': 'Import BPMN',
     'panels.importShort': 'Import',
     'panels.groupTitle': 'Groups / lanes',
-    'panels.groupHint': 'Group bounds are derived from member nodes; assign groups in the properties panel.',
+    'panels.groupHint':
+      'Group bounds are derived from member nodes; assign groups in the properties panel.',
     'panels.deleteGroupTip': 'Members become ungrouped after deletion',
     'panels.simulateTitle': 'Route simulation',
-    'panels.simulateHint': 'Evaluate the route from the current canvas and variables (no instance is created). Variable keys can be used in conditions, e.g. amount > 100.',
+    'panels.simulateHint':
+      'Evaluate the route from the current canvas and variables (no instance is created). Variable keys can be used in conditions, e.g. amount > 100.',
     'panels.startSimulate': 'Start simulation',
     'panels.invalidStructure': 'Invalid definition structure ({count} errors)',
     'panels.routeFailed': 'Routing failed: {code}',
@@ -51,11 +54,14 @@ export const panelsMessages = defineMessages(
     'panels.validationFailed': 'Validation failed ({count} errors)',
     'panels.warningCount': 'Warnings ({count})',
     'panels.versionTitle': 'Versions',
-    'panels.versionHint': 'New instances use the published version; migration moves running instances to the target version.',
+    'panels.versionHint':
+      'New instances use the published version; migration moves running instances to the target version.',
     'panels.publish': 'Publish',
     'panels.migrate': 'Migrate',
-    'panels.idPlaceholder': 'Instance IDs (optional, comma/newline separated; blank = all running instances)',
-    'panels.idHint': 'Instance IDs are submitted as strings to avoid losing snowflake ID precision.',
+    'panels.idPlaceholder':
+      'Instance IDs (optional, comma/newline separated; blank = all running instances)',
+    'panels.idHint':
+      'Instance IDs are submitted as strings to avoid losing snowflake ID precision.',
     'panels.migrateTitle': 'Migrate running instances',
     'panels.startMigrate': 'Start migration',
   },

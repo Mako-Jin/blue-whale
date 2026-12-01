@@ -211,8 +211,18 @@ export default function AssetPage() {
     { title: t('fin.asset.name'), dataIndex: 'name', key: 'name' },
     { title: t('fin.asset.category'), dataIndex: 'category', key: 'category', width: 110 },
     { title: t('fin.asset.department'), dataIndex: 'department', key: 'department', width: 110 },
-    { title: t('fin.asset.purchaseDate'), dataIndex: 'acquisitionDate', key: 'acquisitionDate', width: 120 },
-    { title: t('fin.asset.originalCost'), dataIndex: 'originalCost', key: 'originalCost', width: 130 },
+    {
+      title: t('fin.asset.purchaseDate'),
+      dataIndex: 'acquisitionDate',
+      key: 'acquisitionDate',
+      width: 120,
+    },
+    {
+      title: t('fin.asset.originalCost'),
+      dataIndex: 'originalCost',
+      key: 'originalCost',
+      width: 130,
+    },
     {
       title: t('fin.asset.accumulated'),
       dataIndex: 'accumulatedDepreciation',
@@ -227,7 +237,9 @@ export default function AssetPage() {
       width: 100,
       render: (value) => (
         <Tag color={String(value) === 'DISPOSED' ? 'red' : 'green'}>
-          {String(value) === 'DISPOSED' ? t('fin.asset.status.DISPOSED') : t('fin.asset.status.IN_USE')}
+          {String(value) === 'DISPOSED'
+            ? t('fin.asset.status.DISPOSED')
+            : t('fin.asset.status.IN_USE')}
         </Tag>
       ),
     },
@@ -267,7 +279,11 @@ export default function AssetPage() {
   const recordColumns: TableProps<AssetDepreciationRecord>['columns'] = [
     { title: t('fin.asset.period'), dataIndex: 'periodCode', key: 'periodCode', width: 110 },
     { title: t('fin.asset.depreciationAmount'), dataIndex: 'amount', key: 'amount', width: 140 },
-    { title: t('fin.asset.accumulatedAfter'), dataIndex: 'accumulatedAfter', key: 'accumulatedAfter' },
+    {
+      title: t('fin.asset.accumulatedAfter'),
+      dataIndex: 'accumulatedAfter',
+      key: 'accumulatedAfter',
+    },
     { title: t('fin.asset.voucherId'), dataIndex: 'voucherId', key: 'voucherId', width: 120 },
   ];
 
@@ -359,19 +375,35 @@ export default function AssetPage() {
               label={t('fin.asset.originalCost')}
               rules={[{ required: true, message: t('fin.asset.originalCostRequired') }]}
             >
-              <InputNumber min={0.01} precision={2} disabled={Boolean(editing)} style={{ width: 160 }} />
+              <InputNumber
+                min={0.01}
+                precision={2}
+                disabled={Boolean(editing)}
+                style={{ width: 160 }}
+              />
             </Form.Item>
           </Space>
           <Space size="large" wrap>
             <Form.Item name="salvageRate" label={t('fin.asset.salvageRate')}>
-              <InputNumber min={0} max={0.9999} step={0.01} precision={4} disabled={Boolean(editing)} />
+              <InputNumber
+                min={0}
+                max={0.9999}
+                step={0.01}
+                precision={4}
+                disabled={Boolean(editing)}
+              />
             </Form.Item>
             <Form.Item
               name="usefulLifeMonths"
               label={t('fin.asset.usefulLife')}
               rules={[{ required: true, message: t('fin.asset.usefulLifeRequired') }]}
             >
-              <InputNumber min={1} precision={0} disabled={Boolean(editing)} style={{ width: 140 }} />
+              <InputNumber
+                min={1}
+                precision={0}
+                disabled={Boolean(editing)}
+                style={{ width: 140 }}
+              />
             </Form.Item>
             <Form.Item name="fundingAccount" label={t('fin.asset.fundingAccount')}>
               <Input placeholder="1002" disabled={Boolean(editing)} style={{ width: 120 }} />
@@ -443,7 +475,9 @@ export default function AssetPage() {
         {recordsAsset ? (
           <Space direction="vertical" size="large" style={{ width: '100%' }}>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label={t('fin.asset.no')}>{recordsAsset.assetNo}</Descriptions.Item>
+              <Descriptions.Item label={t('fin.asset.no')}>
+                {recordsAsset.assetNo}
+              </Descriptions.Item>
               <Descriptions.Item label={t('fin.asset.name')}>{recordsAsset.name}</Descriptions.Item>
               <Descriptions.Item label={t('fin.asset.originalCost')}>
                 {recordsAsset.originalCost}

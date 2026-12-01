@@ -239,7 +239,9 @@ export default function VehicleAdminPage() {
       message.success(t('admin.vehicle.bookingCancelled'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('admin.vehicle.bookingCancelFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('admin.vehicle.bookingCancelFailed'),
+      );
     }
   };
 
@@ -249,7 +251,9 @@ export default function VehicleAdminPage() {
       message.success(t('admin.vehicle.bookingDeleted'));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('admin.vehicle.bookingDeleteFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('admin.vehicle.bookingDeleteFailed'),
+      );
     }
   };
 
@@ -447,14 +451,20 @@ export default function VehicleAdminPage() {
             </Button>
           ) : null}
           {record.status === 'PENDING' && canBookingEdit ? (
-            <Popconfirm title={t('admin.vehicle.confirmCancelBooking')} onConfirm={() => void cancelBooking(record)}>
+            <Popconfirm
+              title={t('admin.vehicle.confirmCancelBooking')}
+              onConfirm={() => void cancelBooking(record)}
+            >
               <Button type="link" size="small">
                 {t('admin.vehicle.cancelBooking')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'PENDING' && canBookingEdit ? (
-            <Popconfirm title={t('admin.vehicle.confirmDeleteBooking')} onConfirm={() => void removeBooking(record)}>
+            <Popconfirm
+              title={t('admin.vehicle.confirmDeleteBooking')}
+              onConfirm={() => void removeBooking(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -487,7 +497,12 @@ export default function VehicleAdminPage() {
       align: 'right',
       render: (value?: number) => Number(value ?? 0).toFixed(1),
     },
-    { title: t('admin.vehicle.purchaseDate'), dataIndex: 'purchaseDate', key: 'purchaseDate', width: 120 },
+    {
+      title: t('admin.vehicle.purchaseDate'),
+      dataIndex: 'purchaseDate',
+      key: 'purchaseDate',
+      width: 120,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -520,7 +535,9 @@ export default function VehicleAdminPage() {
                   message.success(t('admin.vehicle.deleted'));
                   await refresh();
                 } catch (error) {
-                  message.error(error instanceof Error ? error.message : tt('admin.vehicle.deleteFailed'));
+                  message.error(
+                    error instanceof Error ? error.message : tt('admin.vehicle.deleteFailed'),
+                  );
                 }
               }}
             >
@@ -538,7 +555,12 @@ export default function VehicleAdminPage() {
     { title: t('admin.driver.name'), dataIndex: 'name', key: 'name', width: 110 },
     { title: t('common.phone'), dataIndex: 'phone', key: 'phone', width: 140 },
     { title: t('admin.driver.licenseNo'), dataIndex: 'licenseNo', key: 'licenseNo', width: 170 },
-    { title: t('admin.driver.licenseType'), dataIndex: 'licenseType', key: 'licenseType', width: 110 },
+    {
+      title: t('admin.driver.licenseType'),
+      dataIndex: 'licenseType',
+      key: 'licenseType',
+      width: 110,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -571,7 +593,9 @@ export default function VehicleAdminPage() {
                   message.success(t('admin.driver.deleted'));
                   await refresh();
                 } catch (error) {
-                  message.error(error instanceof Error ? error.message : tt('admin.driver.deleteFailed'));
+                  message.error(
+                    error instanceof Error ? error.message : tt('admin.driver.deleteFailed'),
+                  );
                 }
               }}
             >
@@ -698,7 +722,11 @@ export default function VehicleAdminPage() {
       />
       <Modal
         open={bookingModal}
-        title={editingBooking ? t('admin.vehicle.editBookingTitle') : t('admin.vehicle.createBookingTitle')}
+        title={
+          editingBooking
+            ? t('admin.vehicle.editBookingTitle')
+            : t('admin.vehicle.createBookingTitle')
+        }
         width={640}
         onOk={() => void saveBooking()}
         confirmLoading={saving}
@@ -733,7 +761,11 @@ export default function VehicleAdminPage() {
             <Form.Item name="origin" label={t('admin.vehicle.origin')} style={{ flex: 1 }}>
               <Input maxLength={128} />
             </Form.Item>
-            <Form.Item name="destination" label={t('admin.vehicle.destination')} style={{ flex: 1 }}>
+            <Form.Item
+              name="destination"
+              label={t('admin.vehicle.destination')}
+              style={{ flex: 1 }}
+            >
               <Input maxLength={128} />
             </Form.Item>
           </Space>
@@ -763,7 +795,10 @@ export default function VehicleAdminPage() {
               options={vehicles
                 .filter((item) => item.status === 'ENABLED')
                 .map((item) => ({
-                  label: t('admin.vehicle.seatsOption', { plate: item.plateNo, seats: item.seats ?? '-' }),
+                  label: t('admin.vehicle.seatsOption', {
+                    plate: item.plateNo,
+                    seats: item.seats ?? '-',
+                  }),
                   value: item.id,
                 }))}
             />
@@ -845,10 +880,18 @@ export default function VehicleAdminPage() {
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="currentMileage" label={t('admin.vehicle.currentMileage')} style={{ flex: 1 }}>
+            <Form.Item
+              name="currentMileage"
+              label={t('admin.vehicle.currentMileage')}
+              style={{ flex: 1 }}
+            >
               <InputNumber style={{ width: '100%' }} min={0} precision={1} />
             </Form.Item>
-            <Form.Item name="purchaseDate" label={t('admin.vehicle.purchaseDate')} style={{ flex: 1 }}>
+            <Form.Item
+              name="purchaseDate"
+              label={t('admin.vehicle.purchaseDate')}
+              style={{ flex: 1 }}
+            >
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item name="status" label={t('common.status')} style={{ flex: 1 }}>

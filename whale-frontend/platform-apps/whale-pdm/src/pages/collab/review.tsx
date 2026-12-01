@@ -251,10 +251,7 @@ export default function ReviewCenter() {
             </Button>
           ) : null}
           {canEdit && row.status === 'DRAFT' ? (
-            <Popconfirm
-              title={t('review.deleteConfirm')}
-              onConfirm={() => void onDelete(row.id)}
-            >
+            <Popconfirm title={t('review.deleteConfirm')} onConfirm={() => void onDelete(row.id)}>
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>

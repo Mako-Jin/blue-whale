@@ -54,7 +54,10 @@ function toDayjs(value?: string): Dayjs | undefined {
 export default function FormModal({ open, initial, onCancel, onSaved }: FormModalProps) {
   const { t } = useI18n();
   const [form] = Form.useForm<FormValues>();
-  const statusOptions = STATUS_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }));
+  const statusOptions = STATUS_OPTIONS.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }));
   const priorityOptions = PRIORITY_OPTIONS.map(({ value, labelKey }) => ({
     value,
     label: t(labelKey),

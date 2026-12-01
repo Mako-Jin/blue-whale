@@ -114,8 +114,7 @@ export const examMessages = defineMessages(
     'exam.attemptNotFound': 'This attempt does not exist or you have no access to it',
     'exam.pendingGradeHint':
       'Objective questions are graded; subjective questions await teacher grading, so the final score may change',
-    'exam.scoreLine':
-      'Score {score} / pass mark {pass} (score version v{version})',
+    'exam.scoreLine': 'Score {score} / pass mark {pass} (score version v{version})',
     'exam.backToList': 'Back to exams',
     'exam.detailTitle': 'Answer details',
     'exam.myAnswer': 'My answer',
@@ -155,7 +154,8 @@ export const examMessages = defineMessages(
     'exam.examNameRequired': 'Enter the exam name',
     'exam.paper': 'Paper',
     'exam.paperRequired': 'Select a paper',
-    'exam.paperExtra': 'Only published papers are listed; the pass score cannot exceed the paper total',
+    'exam.paperExtra':
+      'Only published papers are listed; the pass score cannot exceed the paper total',
     'exam.paperPlaceholder': 'Select a published paper',
     'exam.paperOption': '{title} ({count} questions / total {score})',
     'exam.startTime': 'Starts at',

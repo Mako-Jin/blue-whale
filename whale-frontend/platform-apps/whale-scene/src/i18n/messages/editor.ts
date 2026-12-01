@@ -59,8 +59,10 @@ export const editorMessages = defineMessages(
     'editor.card.visibility': 'Visibility rules',
     'editor.newNode': 'Add node',
     'editor.saveRules': 'Save rules',
-    'editor.alert.nodes': '2D first: node coordinates x / y range 0–1000; the 3D height z will be enabled in M3 and is not entered in this wave.',
-    'editor.alert.bindings': 'One entry per node; saving again overwrites it. Publishing requires at least one enabled entry.',
+    'editor.alert.nodes':
+      '2D first: node coordinates x / y range 0–1000; the 3D height z will be enabled in M3 and is not entered in this wave.',
+    'editor.alert.bindings':
+      'One entry per node; saving again overwrites it. Publishing requires at least one enabled entry.',
     'editor.alert.visibility':
       'DENY takes precedence; when ALLOW rules exist they are resolved as a whitelist; a denied node hides its whole subtree. Saving replaces all existing rules.',
     'editor.empty.nodes': 'No nodes yet; add a region or entry first',
@@ -83,6 +85,7 @@ export const editorMessages = defineMessages(
     'editor.form.subjectIdError': 'Enter a subject ID unless the subject is All users',
     'editor.form.subjectIdPlaceholder': 'Role code / user ID / department ID',
     'editor.addRule': 'Add rule',
-    'editor.editScene.extra': '2–64 lowercase letters / digits / hyphens, starting with a letter; published scenes cannot be modified.',
+    'editor.editScene.extra':
+      '2–64 lowercase letters / digits / hyphens, starting with a letter; published scenes cannot be modified.',
   },
 );

@@ -50,7 +50,9 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
       key: 'status',
       render: (value) => {
         const status = value as ErpItem['status'];
-        return <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{t(STATUS_LABEL[status])}</Tag>;
+        return (
+          <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{t(STATUS_LABEL[status])}</Tag>
+        );
       },
     },
     { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },

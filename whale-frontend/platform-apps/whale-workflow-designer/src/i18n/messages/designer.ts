@@ -32,7 +32,8 @@ export const designerMessages = defineMessages(
     'designer.startLink': '以此为起点连线',
     'designer.deleteNode': '删除节点',
     'designer.conditionLabel': '条件表达式 (condition)',
-    'designer.conditionHint': "仅支持比较 / 逻辑运算，变量用 #varName（如 #amount > 1000、#dept == 'IT'）；留空表示无条件默认流。",
+    'designer.conditionHint':
+      "仅支持比较 / 逻辑运算，变量用 #varName（如 #amount > 1000、#dept == 'IT'）；留空表示无条件默认流。",
     'designer.defaultFlowLabel': '默认流 (isDefault)',
     'designer.defaultFlowHint': '同源仅允许一条默认流，设置后自动取消其它默认',
     'designer.onlyGatewayDefault': '仅排他网关的出流可设为默认流',
@@ -60,7 +61,8 @@ export const designerMessages = defineMessages(
     'designer.fitShort': 'Fit',
     'designer.resetZoom': 'Reset to 100%',
     'designer.reset': 'Reset',
-    'designer.paletteHint': 'Drag nodes onto the canvas; select a source node, click Link, then click the target.',
+    'designer.paletteHint':
+      'Drag nodes onto the canvas; select a source node, click Link, then click the target.',
     'designer.formPlaceholder': 'Select a form (optional)',
     'designer.nodeKey': 'Node key',
     'designer.nodeKeyHint': 'Letters / digits / _ / - only, 1~64 chars; commit on blur or Enter',
@@ -72,14 +74,16 @@ export const designerMessages = defineMessages(
     'designer.bindForm': 'Bound form',
     'designer.bindFormHint': 'Selecting also fills formId and formCode',
     'designer.assigneesLabel': 'Signers (assignees)',
-    'designer.assigneesHint': 'Account list separated by newlines or commas; required for COUNTER_SIGN',
+    'designer.assigneesHint':
+      'Account list separated by newlines or commas; required for COUNTER_SIGN',
     'designer.policyLabel': 'Policy (counterSignPolicy)',
     'designer.policyHint': 'ALL: all approve; ANY: any approves; RATIO:n: n% approvals',
     'designer.cancelLink': 'Cancel link',
     'designer.startLink': 'Start link here',
     'designer.deleteNode': 'Delete node',
     'designer.conditionLabel': 'Condition (condition)',
-    'designer.conditionHint': "Comparisons / logic only; use #varName (e.g. #amount > 1000, #dept == 'IT'); blank means unconditional default flow.",
+    'designer.conditionHint':
+      "Comparisons / logic only; use #varName (e.g. #amount > 1000, #dept == 'IT'); blank means unconditional default flow.",
     'designer.defaultFlowLabel': 'Default flow (isDefault)',
     'designer.defaultFlowHint': 'Only one default flow per source; setting it clears the others',
     'designer.onlyGatewayDefault': 'Only outgoing flows of an exclusive gateway can be default',

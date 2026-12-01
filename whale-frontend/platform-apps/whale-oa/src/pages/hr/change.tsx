@@ -259,7 +259,7 @@ export default function EmployeeChangePage() {
       dataIndex: 'changeType',
       key: 'changeType',
       width: 90,
-      render: (value: EmployeeChangeType) => TYPE_META[value] ? t(TYPE_META[value]) : value,
+      render: (value: EmployeeChangeType) => (TYPE_META[value] ? t(TYPE_META[value]) : value),
     },
     { title: t('common.employee'), dataIndex: 'employeeName', key: 'employeeName', width: 120 },
     {
@@ -423,15 +423,33 @@ export default function EmployeeChangePage() {
             <Input maxLength={64} placeholder={t('hr.change.usernamePlaceholder')} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="fromDeptId" label={t('hr.change.field.fromDeptId')} style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.optional')} />
+            <Form.Item
+              name="fromDeptId"
+              label={t('hr.change.field.fromDeptId')}
+              style={{ flex: 1 }}
+            >
+              <InputNumber
+                style={{ width: '100%' }}
+                min={1}
+                precision={0}
+                placeholder={t('hr.optional')}
+              />
             </Form.Item>
             <Form.Item name="toDeptId" label={t('hr.change.field.toDeptId')} style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.change.toDeptPlaceholder')} />
+              <InputNumber
+                style={{ width: '100%' }}
+                min={1}
+                precision={0}
+                placeholder={t('hr.change.toDeptPlaceholder')}
+              />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="fromStatus" label={t('hr.change.field.fromStatus')} style={{ flex: 1 }}>
+            <Form.Item
+              name="fromStatus"
+              label={t('hr.change.field.fromStatus')}
+              style={{ flex: 1 }}
+            >
               <Select
                 allowClear
                 options={Object.entries(EMPLOYMENT_META).map(([value, label]) => ({
@@ -469,25 +487,43 @@ export default function EmployeeChangePage() {
       <Drawer
         open={drawerOpen}
         width={640}
-        title={detail ? `${detail.changeNo} ${detail.changeTypeLabel ?? ''}` : t('hr.change.detailTitle')}
+        title={
+          detail ? `${detail.changeNo} ${detail.changeTypeLabel ?? ''}` : t('hr.change.detailTitle')
+        }
         onClose={() => setDrawerOpen(false)}
       >
         {detail ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label={t('common.employee')}>{detail.employeeName}</Descriptions.Item>
-              <Descriptions.Item label={t('common.status')}>
-                {STATUS_META[detail.status] ? t(STATUS_META[detail.status].labelKey) : detail.status}
+              <Descriptions.Item label={t('common.employee')}>
+                {detail.employeeName}
               </Descriptions.Item>
-              <Descriptions.Item label={t('hr.change.effectiveDate')}>{detail.effectiveDate || '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('common.applicant')}>{detail.applicantName || '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('hr.change.fromDept')}>{detail.fromDeptId ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('hr.change.toDept')}>{detail.toDeptId ?? '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.status')}>
+                {STATUS_META[detail.status]
+                  ? t(STATUS_META[detail.status].labelKey)
+                  : detail.status}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('hr.change.effectiveDate')}>
+                {detail.effectiveDate || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.applicant')}>
+                {detail.applicantName || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('hr.change.fromDept')}>
+                {detail.fromDeptId ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('hr.change.toDept')}>
+                {detail.toDeptId ?? '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('hr.change.fromStatus')}>
-                {detail.fromStatus && EMPLOYMENT_META[detail.fromStatus] ? t(EMPLOYMENT_META[detail.fromStatus]) : '-'}
+                {detail.fromStatus && EMPLOYMENT_META[detail.fromStatus]
+                  ? t(EMPLOYMENT_META[detail.fromStatus])
+                  : '-'}
               </Descriptions.Item>
               <Descriptions.Item label={t('hr.change.toStatus')}>
-                {detail.toStatus && EMPLOYMENT_META[detail.toStatus] ? t(EMPLOYMENT_META[detail.toStatus]) : '-'}
+                {detail.toStatus && EMPLOYMENT_META[detail.toStatus]
+                  ? t(EMPLOYMENT_META[detail.toStatus])
+                  : '-'}
               </Descriptions.Item>
               <Descriptions.Item label={t('common.reason')} span={2}>
                 {detail.reason || '-'}

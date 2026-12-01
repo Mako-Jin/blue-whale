@@ -269,7 +269,13 @@ export default function PurchaseOrderPage() {
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     { title: t('scm.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
+    {
+      title: t('scm.common.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 100,
+      render: quantity,
+    },
     {
       title: t('scm.common.received'),
       dataIndex: 'receivedQuantity',
@@ -277,7 +283,13 @@ export default function PurchaseOrderPage() {
       width: 100,
       render: quantity,
     },
-    { title: t('scm.common.unitPrice'), dataIndex: 'unitPrice', key: 'unitPrice', width: 110, render: money },
+    {
+      title: t('scm.common.unitPrice'),
+      dataIndex: 'unitPrice',
+      key: 'unitPrice',
+      width: 110,
+      render: money,
+    },
     { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
   ];
 
@@ -411,7 +423,11 @@ export default function PurchaseOrderPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('scm.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('scm.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
                       {t('common.delete')}
@@ -441,7 +457,9 @@ export default function PurchaseOrderPage() {
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
               <span>
-                {t('scm.common.supplierLine', { value: String(detail.supplierName ?? detail.supplierId) })}
+                {t('scm.common.supplierLine', {
+                  value: String(detail.supplierName ?? detail.supplierId),
+                })}
               </span>
               <span>{t('scm.common.dateLine', { value: detail.docDate })}</span>
               <span>{t('scm.po.expectedDateLine', { value: detail.expectedDate ?? '-' })}</span>
@@ -461,7 +479,11 @@ export default function PurchaseOrderPage() {
       </Modal>
       <Modal
         open={receiveOpen}
-        title={receiveOrder ? t('scm.po.receiveTitle', { no: receiveOrder.docNo }) : t('scm.po.receiveTitlePlain')}
+        title={
+          receiveOrder
+            ? t('scm.po.receiveTitle', { no: receiveOrder.docNo })
+            : t('scm.po.receiveTitlePlain')
+        }
         onOk={handleReceive}
         onCancel={() => {
           setReceiveOpen(false);
@@ -470,13 +492,22 @@ export default function PurchaseOrderPage() {
         destroyOnHidden
       >
         <Form form={receiveForm} layout="vertical">
-          <Form.Item name="receiveDate" label={t('scm.po.receiveDate')} rules={[{ required: true }]}>
+          <Form.Item
+            name="receiveDate"
+            label={t('scm.po.receiveDate')}
+            rules={[{ required: true }]}
+          >
             <DatePicker />
           </Form.Item>
           {pendingLines.map((line, index) => (
             <div
               key={line.lineNo}
-              style={{ border: '1px solid #f0f0f0', borderRadius: 8, padding: 12, marginBottom: 12 }}
+              style={{
+                border: '1px solid #f0f0f0',
+                borderRadius: 8,
+                padding: 12,
+                marginBottom: 12,
+              }}
             >
               <Form.Item
                 name={['lines', index, 'quantity']}

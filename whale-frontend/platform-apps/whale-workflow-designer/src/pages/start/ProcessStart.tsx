@@ -80,7 +80,9 @@ export default function ProcessStart() {
       })
       .catch((error: unknown) => {
         if (active) {
-          message.error(error instanceof Error ? error.message : tt('runtime.definitionListLoadFailed'));
+          message.error(
+            error instanceof Error ? error.message : tt('runtime.definitionListLoadFailed'),
+          );
         }
       })
       .finally(() => {
@@ -117,7 +119,9 @@ export default function ProcessStart() {
       })
       .catch((error: unknown) => {
         if (active) {
-          message.error(error instanceof Error ? error.message : tt('runtime.definitionLoadFailed'));
+          message.error(
+            error instanceof Error ? error.message : tt('runtime.definitionLoadFailed'),
+          );
         }
       })
       .finally(() => {
@@ -175,9 +179,15 @@ export default function ProcessStart() {
   const definitionOptions = useMemo(() => {
     const options = definitions
       .filter((item): item is ProcessDefinition & { id: Id } => Boolean(item.id))
-      .map((item) => ({ label: t('start.definitionLabel', { name: item.name, code: item.code }), value: item.id }));
+      .map((item) => ({
+        label: t('start.definitionLabel', { name: item.name, code: item.code }),
+        value: item.id,
+      }));
     if (definitionId && definition && !options.some((option) => option.value === definitionId)) {
-      options.unshift({ label: t('start.definitionLabel', { name: definition.name, code: definition.code }), value: definitionId });
+      options.unshift({
+        label: t('start.definitionLabel', { name: definition.name, code: definition.code }),
+        value: definitionId,
+      });
     }
     return options;
   }, [definitions, definitionId, definition, t]);

@@ -239,10 +239,7 @@ export default function CertificateListPage() {
                   </Button>
                 )}
                 {canAdjust && (row.status === 'ACTIVE' || row.status === 'EXPIRED') && (
-                  <Popconfirm
-                    title={t('cert.renewConfirm')}
-                    onConfirm={() => void onRenew(row)}
-                  >
+                  <Popconfirm title={t('cert.renewConfirm')} onConfirm={() => void onRenew(row)}>
                     <Button size="small" type="link">
                       {t('cert.renew')}
                     </Button>

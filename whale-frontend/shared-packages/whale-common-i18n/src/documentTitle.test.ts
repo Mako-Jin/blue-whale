@@ -67,7 +67,9 @@ describe('bindDocumentTitle', () => {
 
   it('解绑后不再跟随', () => {
     setHosted(false);
-    const unbind = bindDocumentTitle(() => (window.localStorage.getItem('whale-admin-lang') === 'en-US' ? 'Mail' : '邮箱'));
+    const unbind = bindDocumentTitle(() =>
+      window.localStorage.getItem('whale-admin-lang') === 'en-US' ? 'Mail' : '邮箱',
+    );
     expect(document.title).toBe('邮箱');
 
     unbind();

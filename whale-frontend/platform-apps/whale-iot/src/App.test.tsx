@@ -57,7 +57,12 @@ const rules = [
 ];
 
 const emptyPage = { records: [] as unknown[], total: '0', size: '20', current: '1' };
-const page = <T,>(records: T[]) => ({ records, total: String(records.length), size: '20', current: '1' });
+const page = <T,>(records: T[]) => ({
+  records,
+  total: String(records.length),
+  size: '20',
+  current: '1',
+});
 
 vi.mock('./api/iot', () => ({
   productApi: {

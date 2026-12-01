@@ -289,8 +289,12 @@ export default function AfterSalePage() {
         {detail ? (
           <>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label={t('aftersale.colNo')}>{detail.afterSaleNo}</Descriptions.Item>
-              <Descriptions.Item label={t('aftersale.colOrderNo')}>{detail.orderNo}</Descriptions.Item>
+              <Descriptions.Item label={t('aftersale.colNo')}>
+                {detail.afterSaleNo}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('aftersale.colOrderNo')}>
+                {detail.orderNo}
+              </Descriptions.Item>
               <Descriptions.Item label={t('aftersale.labelType')}>
                 {afterSaleTypeLabel(detail.type)}
               </Descriptions.Item>

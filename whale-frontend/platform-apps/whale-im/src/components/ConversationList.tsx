@@ -63,8 +63,18 @@ export default function ConversationList({
           onChange={(event) => setKeyword(event.target.value)}
         />
         <Space size={4}>
-          <Button size="small" icon={<PlusOutlined />} aria-label={t('conv.new')} onClick={onCreate} />
-          <Button size="small" icon={<RobotOutlined />} aria-label={t('shell.bot')} onClick={onOpenBot} />
+          <Button
+            size="small"
+            icon={<PlusOutlined />}
+            aria-label={t('conv.new')}
+            onClick={onCreate}
+          />
+          <Button
+            size="small"
+            icon={<RobotOutlined />}
+            aria-label={t('shell.bot')}
+            onClick={onOpenBot}
+          />
         </Space>
       </div>
       <div className="im-conversations-list">

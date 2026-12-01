@@ -516,9 +516,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
         });
         setPicking(false);
         message.success(
-          entityId
-            ? tt('runtime.pickedWithEntity', { json })
-            : tt('runtime.picked', { json }),
+          entityId ? tt('runtime.pickedWithEntity', { json }) : tt('runtime.picked', { json }),
         );
         return;
       }
@@ -968,7 +966,11 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
     const values = await bindingForm.validateFields();
     const bindKey = values.sourceType === 'iot_device' ? values.deviceId : values.apiPath;
     if (!bindKey) {
-      message.error(values.sourceType === 'iot_device' ? tt('runtime.deviceRequired') : tt('runtime.apiPathRequired'));
+      message.error(
+        values.sourceType === 'iot_device'
+          ? tt('runtime.deviceRequired')
+          : tt('runtime.apiPathRequired'),
+      );
       return;
     }
     const body: BindingSaveRequest = {
@@ -1231,9 +1233,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               <div key={item.bindingId} className="twin-live-item">
                 <Badge status={item.online ? 'success' : 'error'} />
                 <span className="twin-live-code">{item.entityCode}</span>
-                {!item.online && (
-                  <span className="twin-live-off">{t('viewer.deviceOffline')}</span>
-                )}
+                {!item.online && <span className="twin-live-off">{t('viewer.deviceOffline')}</span>}
                 {Object.entries(item.values).map(([key, value]) => (
                   <span key={key} className="twin-live-value">
                     {key}={String(value)}{' '}
@@ -1357,11 +1357,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               }))}
             />
           </Form.Item>
-          <Form.Item
-            name="sourceType"
-            label={t('viewer.sourceType')}
-            rules={[{ required: true }]}
-          >
+          <Form.Item name="sourceType" label={t('viewer.sourceType')} rules={[{ required: true }]}>
             <Select
               disabled={!!editingBinding}
               options={[
@@ -1463,7 +1459,9 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
           </Form.Item>
         </Form>
         <div style={{ marginTop: 16 }}>
-          <h4 style={{ marginBottom: 8 }}>{t('viewer.sceneBindings', { count: bindings.length })}</h4>
+          <h4 style={{ marginBottom: 8 }}>
+            {t('viewer.sceneBindings', { count: bindings.length })}
+          </h4>
           {bindings.map((binding) => (
             <div key={binding.id} className="twin-live-item">
               <Badge status={binding.enabled === 1 ? 'success' : 'default'} />
@@ -1588,11 +1586,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               {picking && <Tag color="processing">{t('viewer.pickingTag')}</Tag>}
             </Space>
           </Form.Item>
-          <Form.Item
-            name="linkUrl"
-            label={t('viewer.linkUrl')}
-            extra={t('viewer.linkUrlExtra')}
-          >
+          <Form.Item name="linkUrl" label={t('viewer.linkUrl')} extra={t('viewer.linkUrlExtra')}>
             <Input placeholder="https://… /iot/devices" />
           </Form.Item>
           <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
@@ -1612,9 +1606,7 @@ export default function ViewerPage({ initialSceneId }: { initialSceneId: string 
               </span>
               <span className="twin-live-value">
                 {t(MARKER_LABELS[marker.markerType])}
-                {marker.entityName
-                  ? ` · ${marker.entityName}`
-                  : t('viewer.markerSceneLevel')}
+                {marker.entityName ? ` · ${marker.entityName}` : t('viewer.markerSceneLevel')}
               </span>
               <Space size="small" style={{ float: 'right' }}>
                 <Button size="small" type="link" onClick={() => openMarkerEdit(marker)}>

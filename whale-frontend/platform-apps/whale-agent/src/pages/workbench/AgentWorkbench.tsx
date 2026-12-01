@@ -434,9 +434,7 @@ export default function AgentWorkbench() {
           ) : messages.length === 0 ? (
             <div className="agent-empty">
               <div className="agent-empty-title">{t('wb.empty.title')}</div>
-              <div className="agent-empty-sub">
-                {t('wb.empty.sub')}
-              </div>
+              <div className="agent-empty-sub">{t('wb.empty.sub')}</div>
               <Space wrap>
                 {SAMPLE_QUESTION_KEYS.map((sampleKey) => (
                   <Tag
@@ -454,7 +452,9 @@ export default function AgentWorkbench() {
           ) : (
             messages.map((item) => (
               <div key={item.key} className={`agent-message agent-message-${item.role}`}>
-                <div className="agent-message-role">{item.role === 'user' ? t('wb.role.me') : t('wb.role.assistant')}</div>
+                <div className="agent-message-role">
+                  {item.role === 'user' ? t('wb.role.me') : t('wb.role.assistant')}
+                </div>
                 <div className="agent-bubble">
                   {item.role === 'user' ? (
                     <div className="agent-user-text">{item.content}</div>
@@ -572,11 +572,7 @@ export default function AgentWorkbench() {
         <EvidencePanel
           citations={evidenceMessage?.citations ?? []}
           activeId={activeCitation}
-          footer={
-            evidenceMessage?.citations.length
-              ? t('wb.evidenceFooter')
-              : undefined
-          }
+          footer={evidenceMessage?.citations.length ? t('wb.evidenceFooter') : undefined}
         />
       </aside>
     </div>

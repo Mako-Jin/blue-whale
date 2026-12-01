@@ -474,7 +474,11 @@ export default function SealList() {
           </Space>
           <Space size={12} style={{ width: '100%' }}>
             <Form.Item name="imageFileId" label={t('common.imageFileId')}>
-              <InputNumber min={1} style={{ width: 200 }} placeholder={t('seal.imagePlaceholder')} />
+              <InputNumber
+                min={1}
+                style={{ width: 200 }}
+                placeholder={t('seal.imagePlaceholder')}
+              />
             </Form.Item>
             <Form.Item name="keeperUserId" label={t('common.keeperUserLabel')}>
               <InputNumber min={1} style={{ width: 160 }} />
@@ -508,9 +512,7 @@ export default function SealList() {
 
       <Modal
         title={
-          grantTarget
-            ? t('seal.grantTitleFor', { name: grantTarget.name })
-            : t('seal.grantTitle')
+          grantTarget ? t('seal.grantTitleFor', { name: grantTarget.name }) : t('seal.grantTitle')
         }
         open={grantOpen}
         onCancel={() => setGrantOpen(false)}

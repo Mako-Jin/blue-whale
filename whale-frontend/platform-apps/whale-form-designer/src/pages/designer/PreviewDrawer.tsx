@@ -17,7 +17,13 @@ interface PreviewDrawerProps {
 export default function PreviewDrawer({ open, onClose, fields }: PreviewDrawerProps) {
   const { t } = useI18n();
   return (
-    <Drawer open={open} width={720} title={t('designer.previewTitle')} onClose={onClose} destroyOnClose>
+    <Drawer
+      open={open}
+      width={720}
+      title={t('designer.previewTitle')}
+      onClose={onClose}
+      destroyOnClose
+    >
       <FormRenderer
         fields={fields}
         authToken={getToken() ?? undefined}

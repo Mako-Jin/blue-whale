@@ -89,9 +89,7 @@ export default function DetailDrawer({
 
   return (
     <Drawer
-      title={
-        detail ? t('data.detailTitle', { id: detail.id }) : t('data.detailTitlePlain')
-      }
+      title={detail ? t('data.detailTitle', { id: detail.id }) : t('data.detailTitlePlain')}
       width={560}
       open={open}
       onClose={onClose}

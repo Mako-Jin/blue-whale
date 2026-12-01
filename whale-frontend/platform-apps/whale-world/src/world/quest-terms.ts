@@ -26,28 +26,31 @@ export const QUEST_TERMS: Record<string, string> = {
   '这便对了。往后主公进城，不必我引路。':
     'That is right. From now on you need no guide to enter the city.',
   '门吏的腰牌 · 过正门不必再验': 'Gatekeeper pass · no inspection at the main gate',
-  '去户部牌坊下看一眼钱粮': 'Look at money and grain under the Revenue archway',
-  '去市舶司牌坊看市面上的买卖': 'See the market trade at the Maritime Trade archway',
-  '去礼部牌坊看仪典名册': 'Read the ceremony rolls at the Rites archway',
+  去户部牌坊下看一眼钱粮: 'Look at money and grain under the Revenue archway',
+  去市舶司牌坊看市面上的买卖: 'See the market trade at the Maritime Trade archway',
+  去礼部牌坊看仪典名册: 'Read the ceremony rolls at the Rites archway',
 
   // ---- 二 · 账要看三处（户部主事沈文昭） ----
   '主公来得巧。总账与分账对不上时，最忌坐在屋里算。去数枢殿看一眼总数，再去兵部牌坊核一遍军械开销，回来我就能断。':
     'Good timing, my lord. When the general ledger and the sub-ledgers disagree, the worst thing is to sit indoors and calculate. Go to the Hall of the Pivot and glance at the total, then check munitions spending at the War archway — then I can judge.',
   '总账与军械两处，主公还差几步。数目不会自己走过来。':
     'The general ledger and the munitions — a few steps remain. Numbers will not walk over by themselves.',
-  '总数与分项都看过了？那便好办了。': 'You have seen both the total and the breakdown? Then this is easy.',
+  '总数与分项都看过了？那便好办了。':
+    'You have seen both the total and the breakdown? Then this is easy.',
   '账上的窟窿，原在这里。主公这双眼，比我的算盘快。':
     'So the hole in the accounts was here. Your eyes are quicker than my abacus, my lord.',
-  '户部的一枚算珠 · 往后数目不对可以先问我': 'A bead from the Revenue abacus · ask me first when numbers disagree',
-  '去数枢殿前看一遍总账': 'Look over the general ledger before the Hall of the Pivot',
-  '去兵部牌坊核军械开销': 'Check munitions spending at the War archway',
+  '户部的一枚算珠 · 往后数目不对可以先问我':
+    'A bead from the Revenue abacus · ask me first when numbers disagree',
+  去数枢殿前看一遍总账: 'Look over the general ledger before the Hall of the Pivot',
+  去兵部牌坊核军械开销: 'Check munitions spending at the War archway',
 
   // ---- 三 · 三道门（御前侍卫卫临） ----
   '宵禁的事，纸上说不清。主公替我走一趟三道门——皇城、内城、外城，各站一站，看有无灯火不熄。':
     'The curfew is hard to explain on paper. Walk the three gates for me, my lord — Royal City, Inner City, Outer City — stand at each and see whether any lamp stays lit.',
   '三道门还差着。皇城那道在御道尽北，外城那道最远。':
     'The three gates are not done. The Royal City gate is at the far north of the Imperial Way; the Outer City gate is the farthest.',
-  '三道门都看了？好，今夜我这班就交卸了。': 'All three gates checked? Good — my shift is handed over tonight.',
+  '三道门都看了？好，今夜我这班就交卸了。':
+    'All three gates checked? Good — my shift is handed over tonight.',
   '有劳主公。城里的灯，今夜总算都是该亮的。':
     'My thanks, my lord. Tonight every lamp in the city is lit as it should be.',
   '侍卫的巡令牌 · 夜里行走无人拦': 'Guard patrol token · walk at night without challenge',

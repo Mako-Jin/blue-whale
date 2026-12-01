@@ -121,8 +121,7 @@ describe('AntdLocaleProvider', () => {
       </I18nProvider>,
     );
   };
-  const descriptionText = () =>
-    document.querySelector('.ant-empty-description')?.textContent ?? '';
+  const descriptionText = () => document.querySelector('.ant-empty-description')?.textContent ?? '';
 
   it('中文态渲染 antd 中文内置文案', () => {
     renderEmpty('zh-CN');

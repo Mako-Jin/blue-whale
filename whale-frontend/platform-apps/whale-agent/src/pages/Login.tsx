@@ -71,11 +71,20 @@ export default function LoginPage() {
           <Form.Item name="tenantCode">
             <Input placeholder={t('login.tenant.placeholder')} autoComplete="organization" />
           </Form.Item>
-          <Form.Item name="username" rules={[{ required: true, message: t('login.username.required') }]}>
+          <Form.Item
+            name="username"
+            rules={[{ required: true, message: t('login.username.required') }]}
+          >
             <Input placeholder={t('login.username.placeholder')} autoComplete="username" />
           </Form.Item>
-          <Form.Item name="password" rules={[{ required: true, message: t('login.password.required') }]}>
-            <Input.Password placeholder={t('login.password.placeholder')} autoComplete="current-password" />
+          <Form.Item
+            name="password"
+            rules={[{ required: true, message: t('login.password.required') }]}
+          >
+            <Input.Password
+              placeholder={t('login.password.placeholder')}
+              autoComplete="current-password"
+            />
           </Form.Item>
           <Form.Item style={{ marginBottom: 0 }}>
             <Button

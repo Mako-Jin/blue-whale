@@ -292,9 +292,7 @@ export default function MailPage() {
     setSyncing(true);
     try {
       const added = await syncAccount(accountId);
-      toast.success(
-        added > 0 ? t('mail.msg.syncDone', { count: added }) : t('mail.msg.syncNoNew'),
-      );
+      toast.success(added > 0 ? t('mail.msg.syncDone', { count: added }) : t('mail.msg.syncNoNew'));
       await Promise.all([loadList(), loadFolders(), loadUnread()]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : tt('mail.msg.syncFailed'));

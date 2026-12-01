@@ -258,7 +258,10 @@ export default function ChangeNoticePage() {
             </Popconfirm>
           )}
           {row.status === 'EFFECTIVE' && hasPermission('sys:pdm:change:notice:edit') && (
-            <Button size="small" onClick={() => void runAction(closeChgNotice, t('ecn.closedDone'), row.id)}>
+            <Button
+              size="small"
+              onClick={() => void runAction(closeChgNotice, t('ecn.closedDone'), row.id)}
+            >
               {t('common.close')}
             </Button>
           )}
@@ -302,12 +305,7 @@ export default function ChangeNoticePage() {
 
   return (
     <div style={{ padding: 16 }}>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message={t('ecn.alert')}
-      />
+      <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t('ecn.alert')} />
       <Card>
         <Space style={{ marginBottom: 16 }} wrap>
           <Input
@@ -406,7 +404,12 @@ export default function ChangeNoticePage() {
         </Form>
       </Modal>
 
-      <Drawer title={t('ecn.logDrawer')} open={logOpen} onClose={() => setLogOpen(false)} width={640}>
+      <Drawer
+        title={t('ecn.logDrawer')}
+        open={logOpen}
+        onClose={() => setLogOpen(false)}
+        width={640}
+      >
         <Table
           rowKey="id"
           size="small"
@@ -435,9 +438,7 @@ export default function ChangeNoticePage() {
         <Descriptions style={{ marginTop: 16 }} title={t('ecn.current')} column={3}>
           <Descriptions.Item label={t('ecn.no')}>{editing.noticeNo}</Descriptions.Item>
           <Descriptions.Item label={t('common.status')}>
-            {STATUS_META[editing.status]
-              ? t(STATUS_META[editing.status].labelKey)
-              : editing.status}
+            {STATUS_META[editing.status] ? t(STATUS_META[editing.status].labelKey) : editing.status}
           </Descriptions.Item>
           <Descriptions.Item label={t('change.impactObjects')}>
             {t('eco.itemCount', { count: editing.impactObjects?.length ?? 0 })}

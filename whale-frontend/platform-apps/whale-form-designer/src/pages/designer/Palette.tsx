@@ -70,10 +70,7 @@ export default function Palette({ columns, usedColumnMetaIds, onAddColumn }: Pal
         {t('designer.dataFields')}
       </Divider>
       {columns.length === 0 ? (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t('designer.selectTableFirst')}
-        />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('designer.selectTableFirst')} />
       ) : (
         columns.map((column) => {
           const used = column.id !== undefined && usedColumnMetaIds.has(column.id);

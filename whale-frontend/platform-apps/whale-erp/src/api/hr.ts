@@ -791,9 +791,7 @@ export function offerStatusColor(status: string): string {
 }
 
 /** 候选人分页 */
-export function pageCandidates(
-  params: HrQueryParams = {},
-): Promise<PageResult<CandidateView>> {
+export function pageCandidates(params: HrQueryParams = {}): Promise<PageResult<CandidateView>> {
   return http.get<PageResult<CandidateView>>(
     `/erp/v1/hr/recruit/candidate/page?${buildQuery(params)}`,
   );
@@ -871,7 +869,9 @@ export function changeShiftStatus(id: number, status: string): Promise<ShiftView
 
 /** 排班分页 */
 export function pageSchedules(params: HrQueryParams = {}): Promise<PageResult<ScheduleView>> {
-  return http.get<PageResult<ScheduleView>>(`/erp/v1/hr/attendance/schedule/page?${buildQuery(params)}`);
+  return http.get<PageResult<ScheduleView>>(
+    `/erp/v1/hr/attendance/schedule/page?${buildQuery(params)}`,
+  );
 }
 
 /** 保存排班（按员工 + 日期 upsert） */
@@ -946,7 +946,9 @@ export function pageSpecialDeductions(
 }
 
 /** 专项附加扣除建档 */
-export function createSpecialDeduction(input: SpecialDeductionInput): Promise<SpecialDeductionView> {
+export function createSpecialDeduction(
+  input: SpecialDeductionInput,
+): Promise<SpecialDeductionView> {
   return http.post<SpecialDeductionView>('/erp/v1/hr/payroll/deduction', input);
 }
 
@@ -959,7 +961,9 @@ export function changeSpecialDeductionStatus(
 }
 
 /** 年终奖分页 */
-export function pageAnnualBonuses(params: HrQueryParams = {}): Promise<PageResult<AnnualBonusView>> {
+export function pageAnnualBonuses(
+  params: HrQueryParams = {},
+): Promise<PageResult<AnnualBonusView>> {
   return http.get<PageResult<AnnualBonusView>>(
     `/erp/v1/hr/payroll/bonus/page?${buildQuery(params)}`,
   );
@@ -982,7 +986,9 @@ export function cancelAnnualBonus(id: number): Promise<AnnualBonusView> {
 
 /** 自定义薪资项分页 */
 export function pagePayrollItems(params: HrQueryParams = {}): Promise<PageResult<PayrollItemView>> {
-  return http.get<PageResult<PayrollItemView>>(`/erp/v1/hr/payroll/item/page?${buildQuery(params)}`);
+  return http.get<PageResult<PayrollItemView>>(
+    `/erp/v1/hr/payroll/item/page?${buildQuery(params)}`,
+  );
 }
 
 /** 自定义薪资项建档 */

@@ -172,10 +172,7 @@ export default function DeliverableCenter() {
       width: 100,
       render: (_, row) =>
         canDelete ? (
-          <Popconfirm
-            title={t('dlv.unarchiveConfirm')}
-            onConfirm={() => void onDelete(row.id)}
-          >
+          <Popconfirm title={t('dlv.unarchiveConfirm')} onConfirm={() => void onDelete(row.id)}>
             <Button type="link" danger size="small">
               {t('dlv.unarchive')}
             </Button>

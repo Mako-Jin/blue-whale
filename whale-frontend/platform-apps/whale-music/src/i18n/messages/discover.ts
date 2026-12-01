@@ -19,7 +19,8 @@ export const discoverMessages = defineMessages(
   },
   {
     'discover.title': 'Discover music',
-    'discover.subtitle': 'Trending tracks, latest releases and official playlists — click a song to play it',
+    'discover.subtitle':
+      'Trending tracks, latest releases and official playlists — click a song to play it',
     'discover.hotSongs': 'Trending songs',
     'discover.newSongs': 'New releases',
     'discover.officialPlaylists': 'Official playlists',

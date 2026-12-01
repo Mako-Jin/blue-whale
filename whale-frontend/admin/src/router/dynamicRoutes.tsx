@@ -157,9 +157,7 @@ type ComponentKey = keyof typeof COMPONENT_MAP;
 // eslint-disable-next-line react-refresh/only-export-components -- 内部占位组件，不对外导出
 function UnmatchedPage() {
   const { t } = useI18n();
-  return (
-    <Result status="404" title={t('nav.unmatchedTitle')} subTitle={t('nav.unmatchedSub')} />
-  );
+  return <Result status="404" title={t('nav.unmatchedTitle')} subTitle={t('nav.unmatchedSub')} />;
 }
 
 /** visible=0 隐藏、status=0 停用；字段缺省视为可见/启用 */

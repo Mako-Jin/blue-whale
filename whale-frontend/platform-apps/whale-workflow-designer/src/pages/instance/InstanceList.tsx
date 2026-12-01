@@ -222,7 +222,12 @@ export default function InstanceList() {
       <Card size="small">
         <Form<SearchValues> form={searchForm} layout="inline" onFinish={handleSearch}>
           <Form.Item name="status" label={t('common.status')}>
-            <Select allowClear placeholder={t('common.all')} options={STATUS_VALUES.map((value) => ({ value, label: t(STATUS_KEYS[value]) }))} style={{ width: 130 }} />
+            <Select
+              allowClear
+              placeholder={t('common.all')}
+              options={STATUS_VALUES.map((value) => ({ value, label: t(STATUS_KEYS[value]) }))}
+              style={{ width: 130 }}
+            />
           </Form.Item>
           <Form.Item name="definitionCode" label={t('common.processCode')}>
             <Input allowClear placeholder={t('common.exactMatch')} style={{ width: 200 }} />

@@ -64,7 +64,9 @@ export default function DocumentArchivePage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('document.archivePage.queryFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('document.archivePage.queryFailed'),
+      );
       setData([]);
       setTotal(0);
     } finally {
@@ -82,7 +84,9 @@ export default function DocumentArchivePage() {
       message.success(t('document.archivePage.retried'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('document.archivePage.retryFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('document.archivePage.retryFailed'),
+      );
       await load();
     }
   };
@@ -149,7 +153,10 @@ export default function DocumentArchivePage() {
       width: 90,
       render: (_value, record) =>
         record.status === 'FAILED' && canArchive ? (
-          <Popconfirm title={t('document.archivePage.retryConfirm')} onConfirm={() => void handleRetry(record)}>
+          <Popconfirm
+            title={t('document.archivePage.retryConfirm')}
+            onConfirm={() => void handleRetry(record)}
+          >
             <Button type="link" size="small">
               {t('document.archivePage.retry')}
             </Button>

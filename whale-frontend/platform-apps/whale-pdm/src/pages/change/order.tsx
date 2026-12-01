@@ -136,9 +136,9 @@ export default function ChangeOrderCenter() {
     value,
     label: t(STATUS_META[value].labelKey),
   }));
-  const objectTypeOptions = (Object.keys(OBJECT_TYPE_LABEL_KEYS) as Array<
-    'PART' | 'BOM' | 'DOCUMENT'
-  >).map((value) => {
+  const objectTypeOptions = (
+    Object.keys(OBJECT_TYPE_LABEL_KEYS) as Array<'PART' | 'BOM' | 'DOCUMENT'>
+  ).map((value) => {
     const key = OBJECT_TYPE_LABEL_KEYS[value];
     return { value, label: key ? t(key) : value };
   });
@@ -309,7 +309,10 @@ export default function ChangeOrderCenter() {
     }
     const values = await approveForm.validateFields();
     if (approveState.action === 'reject') {
-      afterOrder(await rejectChgOrder(approveState.order.id, values.comment ?? ''), t('eco.rejected'));
+      afterOrder(
+        await rejectChgOrder(approveState.order.id, values.comment ?? ''),
+        t('eco.rejected'),
+      );
     } else {
       afterOrder(await approveChgOrder(approveState.order.id, values.comment), t('eco.approved'));
     }
@@ -409,7 +412,9 @@ export default function ChangeOrderCenter() {
           {canExecute && record.status === 'APPROVED' ? (
             <Button
               type="link"
-              onClick={async () => afterOrder(await executeChgOrder(record.id), t('eco.executeStarted'))}
+              onClick={async () =>
+                afterOrder(await executeChgOrder(record.id), t('eco.executeStarted'))
+              }
             >
               {t('eco.execute')}
             </Button>
@@ -417,7 +422,9 @@ export default function ChangeOrderCenter() {
           {canExecute && record.status === 'EXECUTING' ? (
             <Button
               type="link"
-              onClick={async () => afterOrder(await completeChgOrder(record.id), t('eco.completed'))}
+              onClick={async () =>
+                afterOrder(await completeChgOrder(record.id), t('eco.completed'))
+              }
             >
               {t('eco.complete')}
             </Button>
@@ -545,12 +552,16 @@ export default function ChangeOrderCenter() {
                 <Button onClick={() => openEdit(detail)}>{t('common.edit')}</Button>
               ) : null}
               {canEdit && detail.status === 'DRAFT' ? (
-                <Button onClick={() => openAssess(detail)}>{t('eco.impactAssessmentAction')}</Button>
+                <Button onClick={() => openAssess(detail)}>
+                  {t('eco.impactAssessmentAction')}
+                </Button>
               ) : null}
               {canSubmit && detail.status === 'ASSESSING' ? (
                 <Button
                   type="primary"
-                  onClick={async () => afterOrder(await submitChgOrder(detail.id), t('eco.submitted'))}
+                  onClick={async () =>
+                    afterOrder(await submitChgOrder(detail.id), t('eco.submitted'))
+                  }
                 >
                   {t('eco.submitApproval')}
                 </Button>
@@ -569,7 +580,9 @@ export default function ChangeOrderCenter() {
               {canExecute && detail.status === 'APPROVED' ? (
                 <Button
                   type="primary"
-                  onClick={async () => afterOrder(await executeChgOrder(detail.id), t('eco.executeStarted'))}
+                  onClick={async () =>
+                    afterOrder(await executeChgOrder(detail.id), t('eco.executeStarted'))
+                  }
                 >
                   {t('eco.execute')}
                 </Button>
@@ -586,13 +599,19 @@ export default function ChangeOrderCenter() {
               {detailCanCancel ? (
                 <Button
                   danger
-                  onClick={async () => afterOrder(await cancelChgOrder(detail.id), t('eco.cancelled'))}
+                  onClick={async () =>
+                    afterOrder(await cancelChgOrder(detail.id), t('eco.cancelled'))
+                  }
                 >
                   {t('common.cancel')}
                 </Button>
               ) : null}
               {canEdit && CLOSABLE_STATUS.includes(detail.status) ? (
-                <Button onClick={async () => afterOrder(await closeChgOrder(detail.id), t('eco.closedDone'))}>
+                <Button
+                  onClick={async () =>
+                    afterOrder(await closeChgOrder(detail.id), t('eco.closedDone'))
+                  }
+                >
                   {t('common.close')}
                 </Button>
               ) : null}
@@ -666,7 +685,10 @@ export default function ChangeOrderCenter() {
                           <Popconfirm
                             title={t('eco.deleteTaskConfirm')}
                             onConfirm={async () =>
-                              afterOrder(await deleteChgTask(detail.id, task.id), t('eco.taskDeleted'))
+                              afterOrder(
+                                await deleteChgTask(detail.id, task.id),
+                                t('eco.taskDeleted'),
+                              )
                             }
                           >
                             <Button type="link" danger>
@@ -800,7 +822,11 @@ export default function ChangeOrderCenter() {
               />
             </Form.Item>
             <Form.Item name="targetId" label={t('eco.targetId')}>
-              <InputNumber style={{ width: 180 }} min={1} placeholder={t('eco.objectIdPlaceholder')} />
+              <InputNumber
+                style={{ width: 180 }}
+                min={1}
+                placeholder={t('eco.objectIdPlaceholder')}
+              />
             </Form.Item>
             <Form.Item name="targetCode" label={t('eco.targetCode')}>
               <Input
@@ -810,10 +836,18 @@ export default function ChangeOrderCenter() {
               />
             </Form.Item>
             <Form.Item name="ownerId" label={t('eco.ownerId')}>
-              <InputNumber style={{ width: 180 }} min={1} placeholder={t('eco.ownerIdPlaceholder')} />
+              <InputNumber
+                style={{ width: 180 }}
+                min={1}
+                placeholder={t('eco.ownerIdPlaceholder')}
+              />
             </Form.Item>
             <Form.Item name="sortNo" label={t('eco.sortNo')}>
-              <InputNumber style={{ width: 140 }} min={0} placeholder={t('eco.sortNoPlaceholder')} />
+              <InputNumber
+                style={{ width: 140 }}
+                min={0}
+                placeholder={t('eco.sortNoPlaceholder')}
+              />
             </Form.Item>
           </Space>
           <Form.Item name="planDesc" label={t('eco.planDesc')}>

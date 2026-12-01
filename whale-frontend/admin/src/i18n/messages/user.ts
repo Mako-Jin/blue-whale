@@ -52,7 +52,8 @@ export const userMessages = defineMessages(
     'user.assign.title': '分配角色：{name}',
     'user.assign.threeAdminTag': '三员',
     'user.assign.conflict': '已持有其他三员角色，互斥不可选',
-    'user.assign.hint': '三员互斥：系统管理员 / 安全管理员 / 安全审计员，同一用户最多持有其中一个。',
+    'user.assign.hint':
+      '三员互斥：系统管理员 / 安全管理员 / 安全审计员，同一用户最多持有其中一个。',
     'user.msg.enabled': '用户已启用',
     'user.msg.disabled': '用户已停用',
     'user.msg.deleted': '用户已删除',

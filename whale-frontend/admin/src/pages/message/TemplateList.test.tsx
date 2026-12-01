@@ -90,7 +90,9 @@ describe('TemplateList 消息模板页', () => {
   });
 
   it('列表显示模板语言，编辑弹窗锁定语言', async () => {
-    vi.mocked(pageMessageTemplates).mockResolvedValue(pageResult([{ ...template, locale: 'en-US' }]));
+    vi.mocked(pageMessageTemplates).mockResolvedValue(
+      pageResult([{ ...template, locale: 'en-US' }]),
+    );
     renderPage(<TemplateList />, TEMPLATE_PERMS);
 
     expect(await screen.findByText('英文')).toBeInTheDocument();

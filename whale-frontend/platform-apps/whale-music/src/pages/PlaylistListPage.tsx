@@ -245,9 +245,7 @@ export default function PlaylistListPage() {
 
       <FormModal<PlaylistFormValues>
         open={modalOpen}
-        title={
-          editing ? t('playlist.edit', { title: editing.title }) : t('playlist.create')
-        }
+        title={editing ? t('playlist.edit', { title: editing.title }) : t('playlist.create')}
         form={form}
         width={560}
         initialValues={{
@@ -266,12 +264,7 @@ export default function PlaylistListPage() {
           <Input maxLength={120} showCount />
         </Form.Item>
         <Form.Item name="description" label={t('playlist.introLabel')}>
-          <Input.TextArea
-            rows={3}
-            maxLength={1000}
-            showCount
-            placeholder={t('common.optional')}
-          />
+          <Input.TextArea rows={3} maxLength={1000} showCount placeholder={t('common.optional')} />
         </Form.Item>
         <Form.Item
           name="visibility"

@@ -93,7 +93,9 @@ export default function DiscoveryPage({ boards, onOpenThread }: Props) {
           setCurrent(Number(data.current));
           setError(null);
         })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : tt('runtime.loadFailed')))
+        .catch((err: unknown) =>
+          setError(err instanceof Error ? err.message : tt('runtime.loadFailed')),
+        )
         .finally(() => setLoading(false));
     },
     [enabled, mode, boardId, authorId, from, to, tag, keyword],

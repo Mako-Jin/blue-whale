@@ -47,7 +47,9 @@ export default function ContentComments({
         setTotal(result.total);
         setPage(result.current);
       })
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.commentLoadFailed')))
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.commentLoadFailed')),
+      )
       .finally(() => setLoading(false));
   };
 
@@ -138,20 +140,25 @@ export default function ContentComments({
                       size="small"
                       onClick={() => void handleLike(comment)}
                     >
-                      {comment.liked ? t('detail.praised') : t('detail.like')} {formatCount(comment.likeCount)}
+                      {comment.liked ? t('detail.praised') : t('detail.like')}{' '}
+                      {formatCount(comment.likeCount)}
                     </Button>,
                   ]}
                 >
                   <List.Item.Meta
                     title={
-                      <Typography.Text type="secondary">{t('comments.user', { id: comment.userId })}</Typography.Text>
+                      <Typography.Text type="secondary">
+                        {t('comments.user', { id: comment.userId })}
+                      </Typography.Text>
                     }
                     description={
                       <>
                         <div>{comment.content}</div>
                         {flattenReplies(comment).map((reply) => (
                           <div key={reply.id} style={{ marginTop: 6, color: 'rgba(0,0,0,0.65)' }}>
-                            <Typography.Text type="secondary">{t('comments.replyPrefix')}</Typography.Text>
+                            <Typography.Text type="secondary">
+                              {t('comments.replyPrefix')}
+                            </Typography.Text>
                             {reply.content}
                           </div>
                         ))}

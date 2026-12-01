@@ -332,7 +332,12 @@ export default function ContractPage() {
               <Input placeholder={t('ct.keywordPlaceholder')} allowClear style={{ width: 190 }} />
             </Form.Item>
             <Form.Item name="customerId">
-              <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
+              <InputNumber
+                min={1}
+                precision={0}
+                placeholder={t('common.customerId')}
+                style={{ width: 130 }}
+              />
             </Form.Item>
             <Form.Item name="status">
               <Input placeholder={t('ct.contractStatus')} allowClear style={{ width: 130 }} />
@@ -414,15 +419,17 @@ export default function ContractPage() {
             placeholder={t('common.customerId')}
             style={{ width: '100%' }}
           />
-          <Typography.Text type="secondary">
-            {t('ct.syncHint')}
-          </Typography.Text>
+          <Typography.Text type="secondary">{t('ct.syncHint')}</Typography.Text>
         </Space>
       </Modal>
 
       <Modal
         open={Boolean(renewing)}
-        title={renewing ? t('ct.renewalTitle', { name: renewing.contractNo ?? renewing.title ?? '' }) : t('ct.renewalPlain')}
+        title={
+          renewing
+            ? t('ct.renewalTitle', { name: renewing.contractNo ?? renewing.title ?? '' })
+            : t('ct.renewalPlain')
+        }
         okText={t('common.save')}
         cancelText={t('common.cancel')}
         onOk={() => void handleRenewal()}
@@ -447,29 +454,47 @@ export default function ContractPage() {
 
       <Drawer
         open={Boolean(detail)}
-        title={detail ? t('ct.detailTitle', { name: detail.contractNo ?? detail.title ?? '' }) : t('ct.detailPlain')}
+        title={
+          detail
+            ? t('ct.detailTitle', { name: detail.contractNo ?? detail.title ?? '' })
+            : t('ct.detailPlain')
+        }
         width={720}
         onClose={() => setDetail(null)}
       >
         {detail && (
           <Descriptions bordered size="small" column={2}>
-            <Descriptions.Item label={t('ct.contractNo')}>{detail.contractNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('ct.contractServiceId')}>{detail.contractId}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.contractNo')}>
+              {detail.contractNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('ct.contractServiceId')}>
+              {detail.contractId}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ct.heading')} span={2}>
               {detail.title || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label={t('common.customerId')}>{detail.customerId}</Descriptions.Item>
+            <Descriptions.Item label={t('common.customerId')}>
+              {detail.customerId}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ct.category')}>{detail.category || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('ct.amount')}>{formatAmount(detail.amount)}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.amount')}>
+              {formatAmount(detail.amount)}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ct.currency')}>{detail.currency || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('ct.contractStatus')}>{detail.status || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.contractStatus')}>
+              {detail.status || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ct.renewalStatus')}>
               <Tag color={CONTRACT_RENEWAL_COLOR[detail.renewalStatus ?? '']}>
                 {labelOf(CONTRACT_RENEWAL_LABEL_KEYS, detail.renewalStatus, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label={t('ct.effectiveDate')}>{detail.effectiveDate || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('ct.expireDate')}>{detail.expireDate || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.effectiveDate')}>
+              {detail.effectiveDate || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('ct.expireDate')}>
+              {detail.expireDate || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ct.daysToExpire')}>
               {detail.daysToExpire === null || detail.daysToExpire === undefined
                 ? '-'
@@ -478,7 +503,9 @@ export default function ContractPage() {
             <Descriptions.Item label={t('ct.lastSync')}>
               {formatDateTime(detail.lastSyncAt)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('ct.renewalOwner')}>{detail.renewalOwnerId ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ct.renewalOwner')}>
+              {detail.renewalOwnerId ?? '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ct.renewalTime')}>
               {formatDateTime(detail.renewalAt)}
             </Descriptions.Item>

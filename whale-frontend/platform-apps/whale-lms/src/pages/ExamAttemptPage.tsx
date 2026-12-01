@@ -272,13 +272,7 @@ export default function ExamAttemptPage() {
             size="small"
             format={(value) => t('exam.answeredPercent', { percent: value ?? 0 })}
           />
-          {paper.shuffle && (
-            <Alert
-              type="info"
-              showIcon
-              message={t('exam.shuffleHint')}
-            />
-          )}
+          {paper.shuffle && <Alert type="info" showIcon message={t('exam.shuffleHint')} />}
         </Space>
       </Card>
 

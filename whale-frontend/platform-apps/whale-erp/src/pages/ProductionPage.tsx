@@ -314,7 +314,9 @@ export default function ProductionPage() {
       }));
     if (lines.length === 0) {
       message.warning(
-        adjustMode === 'return' ? t('mfg.prod.fillReturnQuantity') : t('mfg.prod.fillScrapQuantity'),
+        adjustMode === 'return'
+          ? t('mfg.prod.fillReturnQuantity')
+          : t('mfg.prod.fillScrapQuantity'),
       );
       return;
     }
@@ -436,10 +438,7 @@ export default function ProductionPage() {
             </Button>
           ) : null}
           {record.status === 'COMPLETED' && hasPermission('sys:erp:production:close') ? (
-            <Popconfirm
-              title={t('mfg.prod.closeConfirm')}
-              onConfirm={() => handleClose(record.id)}
-            >
+            <Popconfirm title={t('mfg.prod.closeConfirm')} onConfirm={() => handleClose(record.id)}>
               <Button type="link" size="small">
                 {t('mfg.prod.close')}
               </Button>
@@ -447,7 +446,10 @@ export default function ProductionPage() {
           ) : null}
           {(record.status === 'DRAFT' || record.status === 'RELEASED') &&
           hasPermission('sys:erp:production:cancel') ? (
-            <Popconfirm title={t('mfg.prod.cancelConfirm')} onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm
+              title={t('mfg.prod.cancelConfirm')}
+              onConfirm={() => handleCancel(record.id)}
+            >
               <Button type="link" size="small" danger>
                 {t('mfg.common.cancel')}
               </Button>
@@ -538,7 +540,12 @@ export default function ProductionPage() {
   const operationColumns: TableProps<ProductionOperationView>['columns'] = [
     { title: t('mfg.prod.stepNo'), dataIndex: 'stepNo', key: 'stepNo', width: 80 },
     { title: t('mfg.prod.stepName'), dataIndex: 'name', key: 'name' },
-    { title: t('mfg.common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 110 },
+    {
+      title: t('mfg.common.workCenter'),
+      dataIndex: 'workCenterCode',
+      key: 'workCenterCode',
+      width: 110,
+    },
     {
       title: t('mfg.prod.standardHours'),
       dataIndex: 'standardHours',
@@ -808,7 +815,11 @@ export default function ProductionPage() {
             </Form.Item>
           </Space>
           <Space size="large" wrap>
-            <Form.Item name="planStartDate" label={t('mfg.prod.planStartDate')} rules={[{ required: true }]}>
+            <Form.Item
+              name="planStartDate"
+              label={t('mfg.prod.planStartDate')}
+              rules={[{ required: true }]}
+            >
               <DatePicker />
             </Form.Item>
             <Form.Item name="planEndDate" label={t('mfg.prod.planEndDate')}>
@@ -847,7 +858,11 @@ export default function ProductionPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('mfg.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('mfg.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'backflush']} valuePropName="checked">
                       <Checkbox>{t('mfg.prod.backflush')}</Checkbox>
@@ -934,7 +949,11 @@ export default function ProductionPage() {
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? t('mfg.prod.detailTitle', { orderNo: detail.orderNo }) : t('mfg.prod.detailTitleFallback')}
+        title={
+          detail
+            ? t('mfg.prod.detailTitle', { orderNo: detail.orderNo })
+            : t('mfg.prod.detailTitleFallback')
+        }
         footer={null}
         width={880}
         onCancel={() => setDetail(null)}
@@ -951,14 +970,28 @@ export default function ProductionPage() {
               <span>
                 {t('mfg.common.statusWithValue', { value: scmStatusLabel(detail.status, t) })}
               </span>
-              <span>{t('mfg.prod.plannedWithValue', { value: quantity(detail.plannedQuantity) })}</span>
-              <span>{t('mfg.prod.completedWithValue', { value: quantity(detail.completedQuantity) })}</span>
-              <span>{t('mfg.prod.materialCostWithValue', { value: money(detail.totalMaterialCost) })}</span>
-              <span>{t('mfg.prod.completedCostWithValue', { value: money(detail.completedCost) })}</span>
+              <span>
+                {t('mfg.prod.plannedWithValue', { value: quantity(detail.plannedQuantity) })}
+              </span>
+              <span>
+                {t('mfg.prod.completedWithValue', { value: quantity(detail.completedQuantity) })}
+              </span>
+              <span>
+                {t('mfg.prod.materialCostWithValue', { value: money(detail.totalMaterialCost) })}
+              </span>
+              <span>
+                {t('mfg.prod.completedCostWithValue', { value: money(detail.completedCost) })}
+              </span>
             </Space>
             <Space size="large" wrap>
-              <span>{t('mfg.prod.issueWarehouseWithValue', { value: detail.issueWarehouseName ?? '-' })}</span>
-              <span>{t('mfg.prod.targetWarehouseWithValue', { value: detail.targetWarehouseName ?? '-' })}</span>
+              <span>
+                {t('mfg.prod.issueWarehouseWithValue', { value: detail.issueWarehouseName ?? '-' })}
+              </span>
+              <span>
+                {t('mfg.prod.targetWarehouseWithValue', {
+                  value: detail.targetWarehouseName ?? '-',
+                })}
+              </span>
               <span>{t('mfg.prod.planStartWithValue', { value: detail.planStartDate })}</span>
               <span>{t('mfg.prod.planEndWithValue', { value: detail.planEndDate ?? '-' })}</span>
               <span>{t('mfg.prod.actualEndWithValue', { value: detail.completeDate ?? '-' })}</span>
@@ -1043,7 +1076,11 @@ export default function ProductionPage() {
       </Modal>
       <Modal
         open={issueTarget !== null}
-        title={issueTarget ? t('mfg.prod.issueTitle', { orderNo: issueTarget.orderNo }) : t('mfg.prod.issueTitleFallback')}
+        title={
+          issueTarget
+            ? t('mfg.prod.issueTitle', { orderNo: issueTarget.orderNo })
+            : t('mfg.prod.issueTitleFallback')
+        }
         width={880}
         onOk={handleIssue}
         onCancel={() => setIssueTarget(null)}
@@ -1051,7 +1088,11 @@ export default function ProductionPage() {
       >
         {issueTarget ? (
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            <span>{t('mfg.prod.issueWarehouseWithValue', { value: issueTarget.issueWarehouseName ?? '-' })}</span>
+            <span>
+              {t('mfg.prod.issueWarehouseWithValue', {
+                value: issueTarget.issueWarehouseName ?? '-',
+              })}
+            </span>
             <Table<IssueLineState>
               rowKey="lineNo"
               size="small"
@@ -1064,7 +1105,11 @@ export default function ProductionPage() {
       </Modal>
       <Modal
         open={completeTarget !== null}
-        title={completeTarget ? t('mfg.prod.completeTitle', { orderNo: completeTarget.orderNo }) : t('mfg.prod.completeTitleFallback')}
+        title={
+          completeTarget
+            ? t('mfg.prod.completeTitle', { orderNo: completeTarget.orderNo })
+            : t('mfg.prod.completeTitleFallback')
+        }
         onOk={handleComplete}
         onCancel={() => setCompleteTarget(null)}
         destroyOnHidden
@@ -1079,7 +1124,11 @@ export default function ProductionPage() {
               >
                 <InputNumber min={0.0001} precision={4} style={{ width: 150 }} />
               </Form.Item>
-              <Form.Item name="completeDate" label={t('mfg.prod.completeDateLabel')} rules={[{ required: true }]}>
+              <Form.Item
+                name="completeDate"
+                label={t('mfg.prod.completeDateLabel')}
+                rules={[{ required: true }]}
+              >
                 <DatePicker />
               </Form.Item>
             </Space>
@@ -1087,10 +1136,18 @@ export default function ProductionPage() {
               <Input maxLength={64} placeholder={t('scm.batch.batchNoPlaceholder')} />
             </Form.Item>
             <Space size="large" wrap>
-              <Form.Item name="productionDate" label={t('scm.batch.productionDate')} style={{ marginBottom: 0 }}>
+              <Form.Item
+                name="productionDate"
+                label={t('scm.batch.productionDate')}
+                style={{ marginBottom: 0 }}
+              >
                 <DatePicker />
               </Form.Item>
-              <Form.Item name="expiryDate" label={t('scm.batch.expiryDate')} style={{ marginBottom: 0 }}>
+              <Form.Item
+                name="expiryDate"
+                label={t('scm.batch.expiryDate')}
+                style={{ marginBottom: 0 }}
+              >
                 <DatePicker />
               </Form.Item>
             </Space>
@@ -1102,7 +1159,9 @@ export default function ProductionPage() {
       </Modal>
       <Modal
         open={adjustMode !== null}
-        title={adjustMode === 'return' ? t('mfg.prod.adjustTitleReturn') : t('mfg.prod.adjustTitleScrap')}
+        title={
+          adjustMode === 'return' ? t('mfg.prod.adjustTitleReturn') : t('mfg.prod.adjustTitleScrap')
+        }
         width={760}
         onOk={handleAdjust}
         onCancel={() => setAdjustMode(null)}
@@ -1110,9 +1169,7 @@ export default function ProductionPage() {
       >
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>
           <span>
-            {adjustMode === 'return'
-              ? t('mfg.prod.returnHint')
-              : t('mfg.prod.scrapHint')}
+            {adjustMode === 'return' ? t('mfg.prod.returnHint') : t('mfg.prod.scrapHint')}
           </span>
           <Table<AdjustLineState>
             rowKey="lineNo"

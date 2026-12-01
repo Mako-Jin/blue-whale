@@ -172,12 +172,16 @@ export default function SalesQuotationPage() {
       width: 110,
       render: (value) => {
         const label = QUOTATION_STATUS_LABEL[String(value)];
-        return (
-          <Tag color={scmStatusColor(String(value))}>{label ? t(label) : String(value)}</Tag>
-        );
+        return <Tag color={scmStatusColor(String(value))}>{label ? t(label) : String(value)}</Tag>;
       },
     },
-    { title: t('scm.sq.totalAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
+    {
+      title: t('scm.sq.totalAmount'),
+      dataIndex: 'totalAmount',
+      key: 'totalAmount',
+      width: 120,
+      render: money,
+    },
     {
       title: t('scm.common.convertedOrderNo'),
       dataIndex: 'convertedOrderNo',
@@ -194,10 +198,7 @@ export default function SalesQuotationPage() {
             {t('common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:sales-quotation:accept') ? (
-            <Popconfirm
-              title={t('scm.sq.acceptConfirm')}
-              onConfirm={() => handleAccept(record.id)}
-            >
+            <Popconfirm title={t('scm.sq.acceptConfirm')} onConfirm={() => handleAccept(record.id)}>
               <Button type="link" size="small">
                 {t('scm.sq.accept')}
               </Button>
@@ -214,10 +215,7 @@ export default function SalesQuotationPage() {
             </Popconfirm>
           ) : null}
           {cancellable(record) && hasPermission('sys:erp:sales-quotation:cancel') ? (
-            <Popconfirm
-              title={t('scm.sq.cancelConfirm')}
-              onConfirm={() => handleCancel(record.id)}
-            >
+            <Popconfirm title={t('scm.sq.cancelConfirm')} onConfirm={() => handleCancel(record.id)}>
               <Button type="link" size="small" danger>
                 {t('common.cancel')}
               </Button>
@@ -233,8 +231,20 @@ export default function SalesQuotationPage() {
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     { title: t('scm.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
-    { title: t('scm.sq.quotePrice'), dataIndex: 'unitPrice', key: 'unitPrice', width: 110, render: money },
+    {
+      title: t('scm.common.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('scm.sq.quotePrice'),
+      dataIndex: 'unitPrice',
+      key: 'unitPrice',
+      width: 110,
+      render: money,
+    },
     { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
   ];
 
@@ -373,7 +383,11 @@ export default function SalesQuotationPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('scm.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('scm.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
                       {t('common.delete')}
@@ -403,7 +417,9 @@ export default function SalesQuotationPage() {
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
               <span>
-                {t('scm.common.customerLine', { value: String(detail.customerName ?? detail.customerId) })}
+                {t('scm.common.customerLine', {
+                  value: String(detail.customerName ?? detail.customerId),
+                })}
               </span>
               <span>{t('scm.sq.docDateLine', { value: detail.docDate })}</span>
               <span>{t('scm.sq.validUntilLine', { value: detail.validUntil ?? '-' })}</span>

@@ -199,7 +199,9 @@ export default function RulePanel() {
       } else if (result.changed === 0) {
         toast.success(tt('rule.msg.backfillNothing', { scanned: result.scanned }));
       } else {
-        toast.success(tt('rule.msg.backfillDone', { scanned: result.scanned, changed: result.changed }));
+        toast.success(
+          tt('rule.msg.backfillDone', { scanned: result.scanned, changed: result.changed }),
+        );
       }
       await loadRules();
     } catch (err) {
@@ -339,12 +341,7 @@ export default function RulePanel() {
         dataSource={rows}
         pagination={false}
         locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={t('rule.empty')}
-            />
-          ),
+          emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('rule.empty')} />,
         }}
       />
       <Modal
@@ -402,7 +399,11 @@ export default function RulePanel() {
             />
           </Form.Item>
           <Space size={32}>
-            <Form.Item name="actionMarkSeen" label={t('rule.actionMarkSeen')} valuePropName="checked">
+            <Form.Item
+              name="actionMarkSeen"
+              label={t('rule.actionMarkSeen')}
+              valuePropName="checked"
+            >
               <Switch />
             </Form.Item>
             <Form.Item name="actionFlagged" label={t('rule.actionFlagged')} valuePropName="checked">

@@ -197,8 +197,16 @@ export default function MailReader({
             </span>
             <span style={{ marginLeft: 16 }}>{formatSize(message.sizeBytes)}</span>
           </div>
-          <div>{t('reader.to')}{message.toAddrs || '-'}</div>
-          {message.ccAddrs ? <div>{t('reader.cc')}{message.ccAddrs}</div> : null}
+          <div>
+            {t('reader.to')}
+            {message.toAddrs || '-'}
+          </div>
+          {message.ccAddrs ? (
+            <div>
+              {t('reader.cc')}
+              {message.ccAddrs}
+            </div>
+          ) : null}
         </div>
       </div>
 
@@ -282,10 +290,7 @@ export default function MailReader({
                 {message.bodyText}
               </pre>
             ) : (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={t('reader.body.empty')}
-              />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('reader.body.empty')} />
             )}
           </div>
         )}

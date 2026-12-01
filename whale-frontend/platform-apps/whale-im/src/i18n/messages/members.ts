@@ -8,7 +8,8 @@ export const membersMessages = defineMessages(
     'member.bot.info': '机器人信息',
     'member.bot.agent': '智能体',
     'member.bot.qa': '平台问答',
-    'member.bot.desc': '可直接提问平台架构、技术实现与数据口径；写操作会先发送确认卡片，确认后才执行。',
+    'member.bot.desc':
+      '可直接提问平台架构、技术实现与数据口径；写操作会先发送确认卡片，确认后才执行。',
     'member.lastActive': '最近活跃：{time}',
     'member.title': '成员',
     'member.count': '成员（{count}）',

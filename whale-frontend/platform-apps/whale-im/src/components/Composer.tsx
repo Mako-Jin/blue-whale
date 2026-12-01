@@ -101,7 +101,12 @@ export default function Composer({ disabled, sending, onSend }: ComposerProps) {
               return Upload.LIST_IGNORE;
             }}
           >
-            <Button size="small" type="text" icon={<PictureOutlined />} aria-label={t('msg.attach.image')} />
+            <Button
+              size="small"
+              type="text"
+              icon={<PictureOutlined />}
+              aria-label={t('msg.attach.image')}
+            />
           </Upload>
           <Upload
             showUploadList={false}
@@ -111,7 +116,12 @@ export default function Composer({ disabled, sending, onSend }: ComposerProps) {
               return Upload.LIST_IGNORE;
             }}
           >
-            <Button size="small" type="text" icon={<PaperClipOutlined />} aria-label={t('msg.attach.file')} />
+            <Button
+              size="small"
+              type="text"
+              icon={<PaperClipOutlined />}
+              aria-label={t('msg.attach.file')}
+            />
           </Upload>
           {uploading && <span style={{ fontSize: 12 }}>{t('msg.uploading')}</span>}
         </Space>

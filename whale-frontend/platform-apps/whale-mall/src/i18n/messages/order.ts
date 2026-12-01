@@ -124,7 +124,8 @@ export const orderMessages = defineMessages(
     'order.completed': 'Order completed',
     'order.cancelTitle': 'Cancel order',
     'order.cancelTitleWithNo': 'Cancel order · {orderNo}',
-    'order.cancelHint': 'Only unpaid orders can be cancelled; use the refund flow for paid orders (M1).',
+    'order.cancelHint':
+      'Only unpaid orders can be cancelled; use the refund flow for paid orders (M1).',
     'order.cancelReasonPlaceholder': 'Cancellation reason (optional)',
     'order.detailTitle': 'Order details',
     'order.detailTitleWithNo': 'Order details · {orderNo}',

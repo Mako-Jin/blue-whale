@@ -525,7 +525,17 @@ function paintPlaque(slot: CardSlot, name: string, sub: string): void {
   ctx.fillStyle = '#e8c86a';
   fillFit(ctx, ct(name), W / 2, H / 2 - 8, W - 140, 76, FONT, '600', 40);
   ctx.fillStyle = 'rgba(232, 200, 106, 0.62)';
-  fillFit(ctx, (ct(sub) || 'DATA HALL').toUpperCase(), W / 2, H / 2 + 52, W - 140, 22, SANS, '400', 13);
+  fillFit(
+    ctx,
+    (ct(sub) || 'DATA HALL').toUpperCase(),
+    W / 2,
+    H / 2 + 52,
+    W - 140,
+    22,
+    SANS,
+    '400',
+    13,
+  );
   ctx.textBaseline = 'alphabetic';
 }
 
@@ -800,7 +810,11 @@ export function createDataHall(options: DataHallOptions): DataHallHandle {
     slot.painted = `door|${kind}`;
   };
 
-  const makeDoor = (x: number, ry: number, kind: 'prev' | 'next'): { mesh: THREE.Mesh; slot: CardSlot } => {
+  const makeDoor = (
+    x: number,
+    ry: number,
+    kind: 'prev' | 'next',
+  ): { mesh: THREE.Mesh; slot: CardSlot } => {
     const frame = box(2.6, 4.2, 0.3, wood);
     frame.position.set(x, 2.1, ROOM_D / 2 - 2.2);
     frame.rotation.y = ry;
@@ -833,7 +847,7 @@ export function createDataHall(options: DataHallOptions): DataHallHandle {
 
   const renderHall = (): void => {
     const hall = halls[index];
-    const name = hall?.name ?? '数 枢 殿';  // ct 在 paintPlaque 里做，这里保持原文
+    const name = hall?.name ?? '数 枢 殿'; // ct 在 paintPlaque 里做，这里保持原文
     const sub = hall?.sub ?? 'OVERVIEW';
     repaint(plaqueSlot, `${name}|${sub}`, () => paintPlaque(plaqueSlot, name, sub));
 

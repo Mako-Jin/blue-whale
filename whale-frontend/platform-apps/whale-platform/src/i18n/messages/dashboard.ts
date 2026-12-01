@@ -7,8 +7,7 @@ export const dashboardMessages = defineMessages(
   {
     'dashboard.title': '工作台',
     'dashboard.welcome': '欢迎回来，{name}！这里是 BlueWhale 微服务平台基座首页。',
-    'dashboard.hint':
-      '通过左侧菜单访问平台功能；门户 / ERP / OA 子应用由 qiankun 按路由自动挂载。',
+    'dashboard.hint': '通过左侧菜单访问平台功能；门户 / ERP / OA 子应用由 qiankun 按路由自动挂载。',
     'dashboard.col.user': '当前用户',
     'dashboard.col.roles': '角色',
   },

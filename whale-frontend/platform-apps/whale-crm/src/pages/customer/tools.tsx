@@ -126,7 +126,11 @@ export default function CustomerToolsPage() {
       const result = await executeImport(csv);
       setImportResult(result);
       message.success(
-        t('tools.importDone', { created: result.created, skipped: result.skipped, failed: result.failed }),
+        t('tools.importDone', {
+          created: result.created,
+          skipped: result.skipped,
+          failed: result.failed,
+        }),
       );
     } catch (error) {
       message.error(errorText(error));
@@ -269,7 +273,9 @@ export default function CustomerToolsPage() {
           <>
             <Divider />
             <Space size={24} style={{ marginBottom: 12 }}>
-              <Typography.Text>{t('tools.totalRows', { count: importPreview.total })}</Typography.Text>
+              <Typography.Text>
+                {t('tools.totalRows', { count: importPreview.total })}
+              </Typography.Text>
               <Typography.Text type="success">
                 {t('tools.importable', { count: importPreview.valid })}
               </Typography.Text>
@@ -301,11 +307,19 @@ export default function CustomerToolsPage() {
                     <Tag
                       color={value === 'OK' ? 'success' : value === 'DUPLICATE' ? 'orange' : 'red'}
                     >
-                      {value === 'OK' ? t('tools.importableTag') : value === 'DUPLICATE' ? t('tools.duplicateTag') : t('tools.invalidTag')}
+                      {value === 'OK'
+                        ? t('tools.importableTag')
+                        : value === 'DUPLICATE'
+                          ? t('tools.duplicateTag')
+                          : t('tools.invalidTag')}
                     </Tag>
                   ),
                 },
-                { title: t('tools.reason'), dataIndex: 'reason', render: (value?: string) => value || '-' },
+                {
+                  title: t('tools.reason'),
+                  dataIndex: 'reason',
+                  render: (value?: string) => value || '-',
+                },
               ]}
             />
           </>
@@ -315,7 +329,11 @@ export default function CustomerToolsPage() {
             style={{ marginTop: 16 }}
             type="success"
             showIcon
-            message={t('tools.importResult', { created: importResult.created, skipped: importResult.skipped, failed: importResult.failed })}
+            message={t('tools.importResult', {
+              created: importResult.created,
+              skipped: importResult.skipped,
+              failed: importResult.failed,
+            })}
           />
         )}
       </Card>

@@ -283,14 +283,24 @@ export default function MesReconcilePage() {
         </Tag>
       ),
     },
-    { title: t('mfg.mes.eventKey'), dataIndex: 'sourceEventId', key: 'sourceEventId', ellipsis: true },
+    {
+      title: t('mfg.mes.eventKey'),
+      dataIndex: 'sourceEventId',
+      key: 'sourceEventId',
+      ellipsis: true,
+    },
     { title: t('mfg.mes.error'), dataIndex: 'error', key: 'error', ellipsis: true },
   ];
 
   const taskColumns: TableProps<MesTaskView>['columns'] = [
     { title: t('mfg.mes.taskNo'), dataIndex: 'taskNo', key: 'taskNo' },
     { title: t('mfg.mes.seqNo'), dataIndex: 'seqNo', key: 'seqNo', width: 70 },
-    { title: t('mfg.common.operation'), dataIndex: 'operationCode', key: 'operationCode', width: 110 },
+    {
+      title: t('mfg.common.operation'),
+      dataIndex: 'operationCode',
+      key: 'operationCode',
+      width: 110,
+    },
     {
       title: t('mfg.mes.planned'),
       dataIndex: 'plannedQuantity',
@@ -409,7 +419,9 @@ export default function MesReconcilePage() {
         {detail ? (
           <>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label={t('mfg.mes.erpStatus')}>{detail.order.status}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mes.erpStatus')}>
+                {detail.order.status}
+              </Descriptions.Item>
               <Descriptions.Item label={t('mfg.mes.mesStatus')}>
                 {detail.progress?.mesStatus ?? '-'}
               </Descriptions.Item>

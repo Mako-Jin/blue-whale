@@ -71,7 +71,13 @@ function BalanceTab({ keyword, refreshKey }: TabProps) {
       width: 120,
       render: quantity,
     },
-    { title: t('scm.common.balanceAmount'), dataIndex: 'amount', key: 'amount', width: 130, render: money },
+    {
+      title: t('scm.common.balanceAmount'),
+      dataIndex: 'amount',
+      key: 'amount',
+      width: 130,
+      render: money,
+    },
   ];
 
   return (
@@ -116,8 +122,20 @@ function MovementTab({ keyword, refreshKey }: TabProps) {
         </Tag>
       ),
     },
-    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
-    { title: t('scm.common.unitCost'), dataIndex: 'unitCost', key: 'unitCost', width: 110, render: money },
+    {
+      title: t('scm.common.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('scm.common.unitCost'),
+      dataIndex: 'unitCost',
+      key: 'unitCost',
+      width: 110,
+      render: money,
+    },
     { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
     { title: t('scm.stock.occurredAt'), dataIndex: 'occurredAt', key: 'occurredAt', width: 170 },
     { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
@@ -129,7 +147,11 @@ function MovementTab({ keyword, refreshKey }: TabProps) {
 }
 
 /** 批次登记页签 */
-function BatchTab({ keyword, refreshKey, onTrace }: TabProps & { onTrace: (batch: StockBatchView) => void }) {
+function BatchTab({
+  keyword,
+  refreshKey,
+  onTrace,
+}: TabProps & { onTrace: (batch: StockBatchView) => void }) {
   const { t } = useI18n();
   const [data, setData] = useState<StockBatchView[]>([]);
   const [loading, setLoading] = useState(false);
@@ -152,7 +174,12 @@ function BatchTab({ keyword, refreshKey, onTrace }: TabProps & { onTrace: (batch
     { title: t('scm.batch.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 140 },
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
-    { title: t('scm.batch.productionDate'), dataIndex: 'productionDate', key: 'productionDate', width: 120 },
+    {
+      title: t('scm.batch.productionDate'),
+      dataIndex: 'productionDate',
+      key: 'productionDate',
+      width: 120,
+    },
     { title: t('scm.batch.expiryDate'), dataIndex: 'expiryDate', key: 'expiryDate', width: 120 },
     {
       title: t('scm.batch.quantity'),
@@ -233,8 +260,20 @@ export default function StockPage() {
     { title: t('scm.stock.docNo'), dataIndex: 'docNo', key: 'docNo', width: 160 },
     { title: t('scm.stock.source'), dataIndex: 'sourceType', key: 'sourceType', width: 130 },
     { title: t('scm.common.warehouse'), dataIndex: 'warehouseId', key: 'warehouseId', width: 90 },
-    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
-    { title: t('scm.common.unitCost'), dataIndex: 'unitCost', key: 'unitCost', width: 110, render: money },
+    {
+      title: t('scm.common.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('scm.common.unitCost'),
+      dataIndex: 'unitCost',
+      key: 'unitCost',
+      width: 110,
+      render: money,
+    },
     { title: t('scm.stock.occurredAt'), dataIndex: 'occurredAt', key: 'occurredAt', width: 170 },
     { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
   ];
@@ -253,9 +292,7 @@ export default function StockPage() {
     {
       key: 'batch',
       label: t('scm.stock.tabBatch'),
-      children: (
-        <BatchTab keyword={keyword} refreshKey={refreshKey} onTrace={handleTrace} />
-      ),
+      children: <BatchTab keyword={keyword} refreshKey={refreshKey} onTrace={handleTrace} />,
     },
   ];
 
@@ -326,14 +363,20 @@ export default function StockPage() {
       <Drawer
         open={traceOpen}
         width={900}
-        title={trace ? t('scm.batch.traceTitle', { no: trace.batch.batchNo }) : t('scm.batch.traceTitlePlain')}
+        title={
+          trace
+            ? t('scm.batch.traceTitle', { no: trace.batch.batchNo })
+            : t('scm.batch.traceTitlePlain')
+        }
         onClose={() => setTraceOpen(false)}
         destroyOnHidden
       >
         {traceLoading ? null : trace ? (
           <Space direction="vertical" size="large" style={{ width: '100%' }}>
             <Descriptions column={2} size="small" bordered>
-              <Descriptions.Item label={t('scm.batch.batchNo')}>{trace.batch.batchNo}</Descriptions.Item>
+              <Descriptions.Item label={t('scm.batch.batchNo')}>
+                {trace.batch.batchNo}
+              </Descriptions.Item>
               <Descriptions.Item label={t('scm.common.item')}>
                 {`${trace.batch.itemCode} ${trace.batch.itemName}`}
               </Descriptions.Item>

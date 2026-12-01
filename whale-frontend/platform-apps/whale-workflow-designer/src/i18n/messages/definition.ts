@@ -37,8 +37,10 @@ export const definitionMessages = defineMessages(
     'definition.createTitle': 'New process definition',
     'definition.editTitle': 'Edit process definition',
     'definition.validateTitle': 'Validation result',
-    'definition.createHint': 'A minimal definition with one start node will be created; open the designer to continue.',
-    'definition.editHint': 'Only the code and name change; the process structure (definitionJson) stays as is.',
+    'definition.createHint':
+      'A minimal definition with one start node will be created; open the designer to continue.',
+    'definition.editHint':
+      'Only the code and name change; the process structure (definitionJson) stays as is.',
     'definition.level': 'Level',
     'definition.error': 'Error',
     'definition.warning': 'Warning',

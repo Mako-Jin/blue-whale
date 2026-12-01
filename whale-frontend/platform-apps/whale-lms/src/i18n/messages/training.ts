@@ -129,8 +129,7 @@ export const trainingMessages = defineMessages(
     'training.deleted': 'Training class deleted',
     'training.create': 'New training class',
     'training.publishConfirm': 'Publish? A class needs at least one session before publishing',
-    'training.closeConfirm':
-      'Close this class? Closing is final: no more assignment or check-in',
+    'training.closeConfirm': 'Close this class? Closing is final: no more assignment or check-in',
     'training.deleteConfirm': 'Delete this training class with its sessions?',
     'training.publish': 'Publish',
     'training.close': 'Close',

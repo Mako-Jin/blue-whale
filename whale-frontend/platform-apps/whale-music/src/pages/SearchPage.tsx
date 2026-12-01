@@ -64,8 +64,8 @@ export default function SearchPage() {
       searchMusic({ keyword: trimmed, type: searchType })
         .then(setResult)
         .catch((error) =>
-        message.error(error instanceof Error ? error.message : t('runtime.searchFailed')),
-      )
+          message.error(error instanceof Error ? error.message : t('runtime.searchFailed')),
+        )
         .finally(() => setLoading(false));
     },
     [message, t],
@@ -185,12 +185,7 @@ export default function SearchPage() {
 
   const sections = () => {
     if (!keyword) {
-      return (
-        <Empty
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t('search.idle')}
-        />
-      );
+      return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('search.idle')} />;
     }
     if (loading) {
       return <Skeleton active paragraph={{ rows: 8 }} />;
@@ -215,10 +210,7 @@ export default function SearchPage() {
           <Card size="small" title={t('search.sectionAlbums', { count: result.albumTotal })}>
             {renderAlbums(result.albums ?? [])}
           </Card>
-          <Card
-            size="small"
-            title={t('search.sectionPlaylists', { count: result.playlistTotal })}
-          >
+          <Card size="small" title={t('search.sectionPlaylists', { count: result.playlistTotal })}>
             {renderPlaylists(result.playlists ?? [])}
           </Card>
         </Space>

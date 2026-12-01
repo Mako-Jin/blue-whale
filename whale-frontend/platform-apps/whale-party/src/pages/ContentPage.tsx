@@ -312,8 +312,12 @@ export default function ContentPage() {
         content: (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Descriptions size="small" column={2}>
-              <Descriptions.Item label={t('content.colCategory')}>{detail.category}</Descriptions.Item>
-              <Descriptions.Item label={t('content.colScope')}>{detail.visibilityLabel}</Descriptions.Item>
+              <Descriptions.Item label={t('content.colCategory')}>
+                {detail.category}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('content.colScope')}>
+                {detail.visibilityLabel}
+              </Descriptions.Item>
               <Descriptions.Item label={t('content.colAuthor')}>
                 {detail.authorName ?? '—'}
               </Descriptions.Item>
@@ -396,10 +400,7 @@ export default function ContentPage() {
             </>
           ) : null}
           {row.status === 'PUBLISHED' && canAudit ? (
-            <Popconfirm
-              title={t('content.offlineConfirm')}
-              onConfirm={() => void offline(row)}
-            >
+            <Popconfirm title={t('content.offlineConfirm')} onConfirm={() => void offline(row)}>
               <Button type="link" size="small" danger>
                 {t('content.offline')}
               </Button>
@@ -510,7 +511,11 @@ export default function ContentPage() {
           <Form.Item name="attachments" label={t('content.formAttachments')}>
             <Input placeholder={t('content.formAttachmentsPlaceholder')} />
           </Form.Item>
-          <Form.Item name="visibility" label={t('content.formVisibility')} rules={[{ required: true }]}>
+          <Form.Item
+            name="visibility"
+            label={t('content.formVisibility')}
+            rules={[{ required: true }]}
+          >
             <Select
               options={VISIBILITY_OPTIONS.map((item) => ({
                 value: item.value,

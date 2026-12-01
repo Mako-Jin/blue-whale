@@ -121,7 +121,11 @@ export default function SongDetailPage() {
             items={[
               { key: 'artist', label: t('common.artist'), children: artistName },
               { key: 'album', label: t('common.album'), children: albumTitle },
-              { key: 'duration', label: t('common.duration'), children: formatDuration(song.durationMs) },
+              {
+                key: 'duration',
+                label: t('common.duration'),
+                children: formatDuration(song.durationMs),
+              },
               { key: 'language', label: t('common.language'), children: song.language ?? '-' },
               {
                 key: 'visibility',

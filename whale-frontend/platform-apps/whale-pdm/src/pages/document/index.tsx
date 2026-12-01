@@ -66,10 +66,7 @@ function saveBlob(blob: Blob, filename: string): void {
 }
 
 /** 目录树数据装配（根节点固定为「全部文档」；文案现翻，故由调用方传 t） */
-function buildTreeData(
-  folders: DocFolder[],
-  t: (key: MessageKey) => string,
-): TreeDataNode[] {
+function buildTreeData(folders: DocFolder[], t: (key: MessageKey) => string): TreeDataNode[] {
   const mapFolder = (folder: DocFolder): TreeDataNode => ({
     key: folder.id,
     title: folder.name,

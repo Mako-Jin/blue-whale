@@ -164,7 +164,9 @@ export default function ComposeModal({
         const uploaded = await uploadAttachment(file);
         setAttachmentFiles((prev) => [...prev, uploaded]);
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : tt('compose.msg.uploadFailed', { name: file.name }));
+        toast.error(
+          err instanceof Error ? err.message : tt('compose.msg.uploadFailed', { name: file.name }),
+        );
       } finally {
         setUploading(false);
       }
@@ -248,7 +250,13 @@ export default function ComposeModal({
   return (
     <Modal
       open={open}
-      title={draft ? t('compose.title.edit') : replyTo ? t('compose.title.reply') : t('compose.title.new')}
+      title={
+        draft
+          ? t('compose.title.edit')
+          : replyTo
+            ? t('compose.title.reply')
+            : t('compose.title.new')
+      }
       width={760}
       onCancel={onClose}
       maskClosable={false}
@@ -298,7 +306,9 @@ export default function ComposeModal({
                 }
                 const bad = list.filter((item) => !EMAIL_PATTERN.test(item.trim()));
                 return bad.length > 0
-                  ? Promise.reject(new Error(t('compose.to.invalid', { list: bad.join(t('common.listSep')) })))
+                  ? Promise.reject(
+                      new Error(t('compose.to.invalid', { list: bad.join(t('common.listSep')) })),
+                    )
                   : Promise.resolve();
               },
             },
@@ -313,17 +323,28 @@ export default function ComposeModal({
         </Form.Item>
         <Space style={{ width: '100%' }} size={16}>
           <Form.Item name="cc" label={t('compose.cc')} style={{ flex: 1 }}>
-            <Select mode="tags" placeholder={t('common.optional')} tokenSeparators={[',', ';', '，', '；']} />
+            <Select
+              mode="tags"
+              placeholder={t('common.optional')}
+              tokenSeparators={[',', ';', '，', '；']}
+            />
           </Form.Item>
           <Form.Item name="bcc" label={t('compose.bcc')} style={{ flex: 1 }}>
-            <Select mode="tags" placeholder={t('common.optional')} tokenSeparators={[',', ';', '，', '；']} />
+            <Select
+              mode="tags"
+              placeholder={t('common.optional')}
+              tokenSeparators={[',', ';', '，', '；']}
+            />
           </Form.Item>
         </Space>
         <Form.Item name="subject" label={t('compose.subject')}>
           <Input placeholder={t('compose.subject.placeholder')} maxLength={512} />
         </Form.Item>
         <Form.Item name="body" label={t('compose.body')}>
-          <Input.TextArea placeholder={t('compose.body.placeholder')} autoSize={{ minRows: 10, maxRows: 18 }} />
+          <Input.TextArea
+            placeholder={t('compose.body.placeholder')}
+            autoSize={{ minRows: 10, maxRows: 18 }}
+          />
         </Form.Item>
         <Form.Item label={t('compose.attachment')} tooltip={t('compose.attachment.limit')}>
           <Space direction="vertical" size={8} style={{ width: '100%' }}>

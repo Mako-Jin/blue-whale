@@ -176,15 +176,15 @@ export default function Scene3DPage() {
         <Button onClick={backTo2D}>{t('3d.backTo2d')}</Button>
       </Space>
 
-      <Alert type="info" showIcon message={t('3d.alert.message')} description={t('3d.alert.description')} />
+      <Alert
+        type="info"
+        showIcon
+        message={t('3d.alert.message')}
+        description={t('3d.alert.description')}
+      />
 
       {webglError ? (
-        <Alert
-          type="warning"
-          showIcon
-          message={t('3d.webgl.message')}
-          description={webglError}
-        />
+        <Alert type="warning" showIcon message={t('3d.webgl.message')} description={webglError} />
       ) : null}
       {error ? <Alert type="warning" showIcon message={error} /> : null}
       {board?.degraded ? (
@@ -231,9 +231,7 @@ export default function Scene3DPage() {
             <div style={{ height: 480 }} />
           </Spin>
         ) : null}
-        {!loading && scenes.length === 0 ? (
-          <Empty description={t('3d.empty.published')} />
-        ) : null}
+        {!loading && scenes.length === 0 ? <Empty description={t('3d.empty.published')} /> : null}
         <div
           ref={containerRef}
           aria-label={t('3d.canvas.aria')}

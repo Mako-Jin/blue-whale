@@ -80,12 +80,14 @@ export const runtimeMessages = defineMessages(
     'runtime.bpmnExported': 'BPMN exported',
     'runtime.fillCodeAndName': 'Enter the process code and name',
     'runtime.fillBpmnXml': 'Paste the BPMN XML',
-    'runtime.variablesObjectRequired': 'Process variables must be a JSON object, e.g. {"amount": 200}',
+    'runtime.variablesObjectRequired':
+      'Process variables must be a JSON object, e.g. {"amount": 200}',
     'runtime.variablesInvalid': 'Process variables are not valid JSON',
     'runtime.simulateDone': 'Simulation finished: reached the end event',
     'runtime.versionPublished': 'Version v{version} published',
     'runtime.migrateTargetRequired': 'Enter the target version',
-    'runtime.migrateDone': 'Migration finished: {migrated} succeeded / {skipped} skipped / {failed} failed',
+    'runtime.migrateDone':
+      'Migration finished: {migrated} succeeded / {skipped} skipped / {failed} failed',
     'runtime.cancelled': 'Cancelled',
     'runtime.definitionListLoadFailed': 'Failed to load process definitions',
     'runtime.definitionLoadFailed': 'Failed to load process definition',

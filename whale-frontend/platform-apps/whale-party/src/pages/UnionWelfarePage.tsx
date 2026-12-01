@@ -312,9 +312,7 @@ export default function UnionWelfarePage() {
       dataIndex: 'issueCount',
       width: 90,
       render: (value?: number | null) =>
-        value === null || value === undefined
-          ? '—'
-          : t('common.peopleCount', { count: value }),
+        value === null || value === undefined ? '—' : t('common.peopleCount', { count: value }),
     },
     {
       title: t('welfare.issuedAt'),
@@ -344,10 +342,7 @@ export default function UnionWelfarePage() {
             </Button>
           ) : null}
           {canManage && row.status === 'ISSUED' ? (
-            <Popconfirm
-              title={t('welfare.closeConfirm')}
-              onConfirm={() => void close(row)}
-            >
+            <Popconfirm title={t('welfare.closeConfirm')} onConfirm={() => void close(row)}>
               <Button type="link" size="small" danger>
                 {t('welfare.close')}
               </Button>

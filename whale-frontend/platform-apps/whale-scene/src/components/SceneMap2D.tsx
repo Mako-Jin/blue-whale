@@ -82,7 +82,10 @@ export function SceneNavigationList({ scene }: { scene: NavigationSceneView }) {
     return <Empty description={t('nav.map.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />;
   }
   return (
-    <ul aria-label={t('nav.list.aria', { name: scene.name })} style={{ listStyle: 'none', padding: 0 }}>
+    <ul
+      aria-label={t('nav.list.aria', { name: scene.name })}
+      style={{ listStyle: 'none', padding: 0 }}
+    >
       {nodes.map((node: NavigationNodeView) => {
         const entry = node.entries?.[0];
         return (

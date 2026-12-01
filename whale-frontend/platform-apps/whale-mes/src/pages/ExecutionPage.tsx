@@ -186,7 +186,12 @@ export default function ExecutionPage() {
 
   const columns: TableProps<MesTask>['columns'] = [
     { title: t('board.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 190 },
-    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    {
+      title: t('common.workOrderCode'),
+      dataIndex: 'workOrderCode',
+      key: 'workOrderCode',
+      width: 140,
+    },
     {
       title: t('common.operation'),
       key: 'operation',

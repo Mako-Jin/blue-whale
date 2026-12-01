@@ -121,7 +121,9 @@ export default function SignCenter() {
         title: t('common.signComplete'),
         content: (
           <Descriptions size="small" column={1} bordered>
-            <Descriptions.Item label={t('common.evidenceNo')}>{result.evidenceNo}</Descriptions.Item>
+            <Descriptions.Item label={t('common.evidenceNo')}>
+              {result.evidenceNo}
+            </Descriptions.Item>
             <Descriptions.Item label={t('common.stampedPages')}>
               {result.stampedPages ?? '-'}
             </Descriptions.Item>
@@ -293,11 +295,7 @@ export default function SignCenter() {
               options={seals.map((seal) => ({ value: Number(seal.id), label: seal.name }))}
             />
           </Form.Item>
-          <Form.Item
-            name="crossPage"
-            label={t('sign.crossPage')}
-            valuePropName="checked"
-          >
+          <Form.Item name="crossPage" label={t('sign.crossPage')} valuePropName="checked">
             <Switch />
           </Form.Item>
           <Space size={12} style={{ width: '100%' }} wrap>

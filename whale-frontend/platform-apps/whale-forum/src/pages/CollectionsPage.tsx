@@ -28,7 +28,9 @@ export default function CollectionsPage({ onOpenThread }: Props) {
         setTotal(Number(result.total));
         setError(null);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : tt('collections.loadFailed')))
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : tt('collections.loadFailed')),
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -54,7 +56,9 @@ export default function CollectionsPage({ onOpenThread }: Props) {
               renderItem={(item) => (
                 <List.Item>
                   <Space size={8} wrap>
-                    {item.status === 'SOLVED' ? <Tag color="green">{t('common.solved')}</Tag> : null}
+                    {item.status === 'SOLVED' ? (
+                      <Tag color="green">{t('common.solved')}</Tag>
+                    ) : null}
                     <Button
                       type="link"
                       style={{ padding: 0 }}

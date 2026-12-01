@@ -303,14 +303,17 @@ export default function ProductPage() {
       width: 140,
       render: (value?: string) => value || '-',
     },
-    { title: t('product.brand'), dataIndex: 'brand', width: 120, render: (value?: string) => value || '-' },
+    {
+      title: t('product.brand'),
+      dataIndex: 'brand',
+      width: 120,
+      render: (value?: string) => value || '-',
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
       width: 100,
-      render: (value: string) => (
-        <Tag color={SPU_STATUS_COLOR[value]}>{spuStatusLabel(value)}</Tag>
-      ),
+      render: (value: string) => <Tag color={SPU_STATUS_COLOR[value]}>{spuStatusLabel(value)}</Tag>,
     },
     {
       title: t('common.updateTime'),

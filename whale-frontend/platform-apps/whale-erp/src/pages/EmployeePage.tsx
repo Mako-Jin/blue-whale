@@ -717,7 +717,11 @@ function ContractModal({
               }))}
             />
           </Form.Item>
-          <Form.Item name="contractType" label={t('ehr.contract.type')} rules={[{ required: true }]}>
+          <Form.Item
+            name="contractType"
+            label={t('ehr.contract.type')}
+            rules={[{ required: true }]}
+          >
             <Select
               style={{ width: 160 }}
               options={Object.entries(CONTRACT_TYPE_LABEL).map(([value, labelKey]) => ({
@@ -1285,7 +1289,12 @@ function CandidateDetailModal({
 
   const interviewColumns: TableProps<CandidateDetailView['interviews'][number]>['columns'] = [
     { title: t('ehr.recruit.roundNo'), dataIndex: 'roundNo', key: 'roundNo', width: 80 },
-    { title: t('ehr.recruit.interviewer'), dataIndex: 'interviewer', key: 'interviewer', width: 120 },
+    {
+      title: t('ehr.recruit.interviewer'),
+      dataIndex: 'interviewer',
+      key: 'interviewer',
+      width: 120,
+    },
     { title: t('ehr.recruit.interviewTime'), dataIndex: 'interviewTime', key: 'interviewTime' },
     {
       title: t('ehr.recruit.interviewResult'),
@@ -1304,7 +1313,9 @@ function CandidateDetailModal({
   return (
     <Modal
       open={open}
-      title={candidate ? t('ehr.recruit.detailTitle', { name: candidate.name }) : t('ehr.recruit.detail')}
+      title={
+        candidate ? t('ehr.recruit.detailTitle', { name: candidate.name }) : t('ehr.recruit.detail')
+      }
       footer={null}
       width={820}
       onCancel={onClose}
@@ -1317,12 +1328,17 @@ function CandidateDetailModal({
             column={3}
             items={[
               { key: 'no', label: t('ehr.recruit.no'), children: candidate.candidateNo },
-              { key: 'position', label: t('ehr.recruit.applyPosition'), children: candidate.applyPosition ?? '-' },
+              {
+                key: 'position',
+                label: t('ehr.recruit.applyPosition'),
+                children: candidate.applyPosition ?? '-',
+              },
               { key: 'org', label: t('ehr.recruit.org'), children: candidate.orgCode ?? '-' },
               {
                 key: 'salary',
                 label: t('ehr.recruit.expectedSalary'),
-                children: candidate.expectedSalary === undefined ? '-' : money(candidate.expectedSalary),
+                children:
+                  candidate.expectedSalary === undefined ? '-' : money(candidate.expectedSalary),
               },
               { key: 'source', label: t('ehr.recruit.source'), children: candidate.source ?? '-' },
               {
@@ -1358,7 +1374,11 @@ function CandidateDetailModal({
                 column={3}
                 items={[
                   { key: 'offerOrg', label: t('ehr.recruit.offerOrg'), children: offer.orgCode },
-                  { key: 'offerPosition', label: t('ehr.recruit.offerPosition'), children: offer.position },
+                  {
+                    key: 'offerPosition',
+                    label: t('ehr.recruit.offerPosition'),
+                    children: offer.position,
+                  },
                   {
                     key: 'offerSalary',
                     label: t('ehr.recruit.monthlySalary'),
@@ -1387,17 +1407,26 @@ function CandidateDetailModal({
               />
               <Space>
                 {offer.status === 'DRAFT' ? (
-                  <Popconfirm title={t('ehr.recruit.confirmSend')} onConfirm={() => handleSend(offer)}>
+                  <Popconfirm
+                    title={t('ehr.recruit.confirmSend')}
+                    onConfirm={() => handleSend(offer)}
+                  >
                     <Button size="small">{t('ehr.recruit.send')}</Button>
                   </Popconfirm>
                 ) : null}
                 {offer.status === 'SENT' ? (
-                  <Popconfirm title={t('ehr.recruit.confirmAccept')} onConfirm={() => handleAccept(offer)}>
+                  <Popconfirm
+                    title={t('ehr.recruit.confirmAccept')}
+                    onConfirm={() => handleAccept(offer)}
+                  >
                     <Button size="small">{t('ehr.recruit.accept')}</Button>
                   </Popconfirm>
                 ) : null}
                 {offer.status === 'DRAFT' || offer.status === 'SENT' ? (
-                  <Popconfirm title={t('ehr.recruit.confirmReject')} onConfirm={() => handleReject(offer)}>
+                  <Popconfirm
+                    title={t('ehr.recruit.confirmReject')}
+                    onConfirm={() => handleReject(offer)}
+                  >
                     <Button size="small" danger>
                       {t('ehr.recruit.reject')}
                     </Button>
@@ -1913,7 +1942,12 @@ export default function EmployeePage() {
   const contractColumns: TableProps<ContractView>['columns'] = [
     { title: t('ehr.contract.no'), dataIndex: 'contractNo', key: 'contractNo', width: 160 },
     { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 120 },
-    { title: t('ehr.contract.employeeName'), dataIndex: 'employeeName', key: 'employeeName', width: 110 },
+    {
+      title: t('ehr.contract.employeeName'),
+      dataIndex: 'employeeName',
+      key: 'employeeName',
+      width: 110,
+    },
     {
       title: t('ehr.contract.type'),
       dataIndex: 'contractType',
@@ -1961,7 +1995,12 @@ export default function EmployeePage() {
   const headcountColumns: TableProps<HeadcountView>['columns'] = [
     { title: t('ehr.headcount.org'), dataIndex: 'orgCode', key: 'orgCode', width: 140 },
     { title: t('ehr.headcount.position'), dataIndex: 'position', key: 'position', width: 160 },
-    { title: t('ehr.headcount.planned'), dataIndex: 'plannedCount', key: 'plannedCount', width: 110 },
+    {
+      title: t('ehr.headcount.planned'),
+      dataIndex: 'plannedCount',
+      key: 'plannedCount',
+      width: 110,
+    },
     {
       title: t('ehr.headcount.actual'),
       dataIndex: 'actualCount',
@@ -2072,9 +2111,7 @@ export default function EmployeePage() {
               onConfirm={() => handlePositionStatus(record)}
             >
               <Button type="link" size="small" danger={record.status === 'ENABLED'}>
-                {record.status === 'ENABLED'
-                  ? t('ehr.position.disable')
-                  : t('ehr.position.enable')}
+                {record.status === 'ENABLED' ? t('ehr.position.disable') : t('ehr.position.enable')}
               </Button>
             </Popconfirm>
           </Space>

@@ -307,13 +307,21 @@ function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
             <Descriptions.Item label={t('common.customer')}>
               {detail.customerName || detail.customerCode || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label={t('tk.contact')}>{detail.contactName || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.contact')}>
+              {detail.contactName || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('tk.assignee')}>
               {detail.assigneeName || detail.assigneeId || t('tk.unassigned')}
             </Descriptions.Item>
-            <Descriptions.Item label={t('tk.productCode')}>{detail.productCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('tk.serialNoLabel')}>{detail.serialNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('tk.erpOrderNo')}>{detail.erpOrderNo || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.productCode')}>
+              {detail.productCode || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('tk.serialNoLabel')}>
+              {detail.serialNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('tk.erpOrderNo')}>
+              {detail.erpOrderNo || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('tk.category')}>{detail.category || '-'}</Descriptions.Item>
             <Descriptions.Item label={t('tk.responseDeadline')}>
               {formatDateTime(detail.responseDeadline)}
@@ -337,7 +345,9 @@ function TicketDetailDrawer({ ticketId, onClose }: TicketDetailDrawerProps) {
             <Descriptions.Item label={t('tk.pausedTotal')}>
               {detail.pausedSeconds ? t('tk.seconds', { n: detail.pausedSeconds }) : '-'}
             </Descriptions.Item>
-            <Descriptions.Item label={t('tk.reopenCount')}>{detail.reopenCount ?? 0}</Descriptions.Item>
+            <Descriptions.Item label={t('tk.reopenCount')}>
+              {detail.reopenCount ?? 0}
+            </Descriptions.Item>
             <Descriptions.Item label={t('tk.resolvedAt')}>
               {formatDateTime(detail.resolvedAt)}
             </Descriptions.Item>
@@ -708,10 +718,20 @@ export default function TicketPage() {
           />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 120 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 120 }}
+          />
         </Form.Item>
         <Form.Item name="assigneeId">
-          <InputNumber min={1} precision={0} placeholder={t('tk.assigneeId')} style={{ width: 120 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('tk.assigneeId')}
+            style={{ width: 120 }}
+          />
         </Form.Item>
         <Form.Item>
           <Space>

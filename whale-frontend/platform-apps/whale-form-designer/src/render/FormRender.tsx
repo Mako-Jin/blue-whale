@@ -157,9 +157,7 @@ export default function FormRender() {
       })
       .catch((error: unknown) => {
         if (active) {
-          message.error(
-            error instanceof Error ? error.message : tt('render.loadFailed'),
-          );
+          message.error(error instanceof Error ? error.message : tt('render.loadFailed'));
         }
       })
       .finally(() => {

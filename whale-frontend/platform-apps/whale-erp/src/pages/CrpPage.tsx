@@ -60,7 +60,12 @@ export default function CrpPage() {
   );
 
   const loadColumns: TableProps<CrpLoadView>['columns'] = [
-    { title: t('mfg.common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 140 },
+    {
+      title: t('mfg.common.workCenter'),
+      dataIndex: 'workCenterCode',
+      key: 'workCenterCode',
+      width: 140,
+    },
     { title: t('mfg.crp.date'), dataIndex: 'date', key: 'date', width: 120 },
     {
       title: t('mfg.crp.capacity'),
@@ -89,7 +94,9 @@ export default function CrpPage() {
       key: 'overload',
       width: 90,
       render: (value: boolean) => (
-        <Tag color={value ? 'red' : 'green'}>{value ? t('mfg.crp.overload') : t('mfg.crp.normal')}</Tag>
+        <Tag color={value ? 'red' : 'green'}>
+          {value ? t('mfg.crp.overload') : t('mfg.crp.normal')}
+        </Tag>
       ),
     },
   ];
@@ -103,7 +110,12 @@ export default function CrpPage() {
       width: 160,
       render: (_, record) => `${record.stepNo} ${record.name}`,
     },
-    { title: t('mfg.common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 120 },
+    {
+      title: t('mfg.common.workCenter'),
+      dataIndex: 'workCenterCode',
+      key: 'workCenterCode',
+      width: 120,
+    },
     {
       title: t('mfg.crp.qtyHours'),
       key: 'quantity',
@@ -142,7 +154,9 @@ export default function CrpPage() {
       key: 'delayed',
       width: 90,
       render: (_, record) => (
-        <Tag color={record.delayed ? 'red' : 'green'}>{record.delayed ? t('mfg.crp.delayed') : t('mfg.crp.onTime')}</Tag>
+        <Tag color={record.delayed ? 'red' : 'green'}>
+          {record.delayed ? t('mfg.crp.delayed') : t('mfg.crp.onTime')}
+        </Tag>
       ),
     },
   ];
@@ -178,13 +192,17 @@ export default function CrpPage() {
         <Button type="primary" onClick={() => void load()} loading={loading}>
           {t('mfg.crp.search')}
         </Button>
-        {overloadDays > 0 ? <Tag color="red">{t('mfg.crp.overloadTag', { n: overloadDays })}</Tag> : null}
+        {overloadDays > 0 ? (
+          <Tag color="red">{t('mfg.crp.overloadTag', { n: overloadDays })}</Tag>
+        ) : null}
         {delayedOperations > 0 ? (
           <Tag color="orange">{t('mfg.crp.delayedTag', { n: delayedOperations })}</Tag>
         ) : null}
         {result ? <Tag>{t('mfg.crp.excludedTag', { n: result.excludedOrderCount })}</Tag> : null}
         {result && Number(result.beyondHorizonHours) > 0 ? (
-          <Tag color="orange">{t('mfg.crp.beyondTag', { value: quantity(result.beyondHorizonHours) })}</Tag>
+          <Tag color="orange">
+            {t('mfg.crp.beyondTag', { value: quantity(result.beyondHorizonHours) })}
+          </Tag>
         ) : null}
       </Space>
       <Tabs

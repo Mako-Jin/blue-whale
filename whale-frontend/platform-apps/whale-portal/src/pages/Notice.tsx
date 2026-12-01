@@ -98,7 +98,9 @@ export default function Notice() {
             <List.Item extra={<Badge count={item.unread ?? 0} size="small" />}>
               <List.Item.Meta
                 title={item.title ?? item.id}
-                description={item.lastMessage?.content ?? item.lastActiveAt ?? t('notice.empty.message')}
+                description={
+                  item.lastMessage?.content ?? item.lastActiveAt ?? t('notice.empty.message')
+                }
               />
             </List.Item>
           )}

@@ -67,7 +67,9 @@ export default function ErpStockModal({ part, onClose }: ErpStockModalProps) {
         <Alert type="warning" showIcon message={data.message || t('part.erpUnavailable')} />
       ) : null}
       <Descriptions column={2} size="small" style={{ marginTop: 12 }}>
-        <Descriptions.Item label={t('part.erpItemCode')}>{data?.erpItemCode || '—'}</Descriptions.Item>
+        <Descriptions.Item label={t('part.erpItemCode')}>
+          {data?.erpItemCode || '—'}
+        </Descriptions.Item>
         <Descriptions.Item label={t('part.itemStatus')}>
           {data?.itemExists ? (
             <Tag color={data.itemStatus === 'ENABLED' ? 'green' : 'default'}>
@@ -78,7 +80,9 @@ export default function ErpStockModal({ part, onClose }: ErpStockModalProps) {
           )}
         </Descriptions.Item>
         <Descriptions.Item label={t('part.itemName')}>{data?.itemName || '—'}</Descriptions.Item>
-        <Descriptions.Item label={t('part.totalQuantity')}>{data ? data.totalQuantity : '—'}</Descriptions.Item>
+        <Descriptions.Item label={t('part.totalQuantity')}>
+          {data ? data.totalQuantity : '—'}
+        </Descriptions.Item>
       </Descriptions>
       <Table<PartErpWarehouse>
         rowKey={(row) => `${row.warehouseId ?? 'unknown'}-${row.warehouseCode ?? ''}`}

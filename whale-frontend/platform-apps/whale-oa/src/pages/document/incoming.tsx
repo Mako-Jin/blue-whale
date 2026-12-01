@@ -226,7 +226,9 @@ export default function IncomingDocPage() {
       } catch (error) {
         setFileList((prev) => prev.filter((item) => item.uid !== file.uid));
         options.onError?.(error instanceof Error ? error : new Error(t('document.uploadFailed')));
-        message.error(error instanceof Error ? error.message : tt('document.attachmentUploadFailed'));
+        message.error(
+          error instanceof Error ? error.message : tt('document.attachmentUploadFailed'),
+        );
       }
     })();
   };
@@ -394,13 +396,21 @@ export default function IncomingDocPage() {
     try {
       await downloadDocAttachment('INCOMING', record.id, attachmentId, fileName);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('document.attachmentDownloadFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('document.attachmentDownloadFailed'),
+      );
     }
   };
 
   const columns: TableProps<OaDocIncoming>['columns'] = [
     { title: t('document.incomingNo'), dataIndex: 'incomingNo', key: 'incomingNo', width: 170 },
-    { title: t('document.incoming.sourceUnit'), dataIndex: 'sourceUnit', key: 'sourceUnit', width: 140, ellipsis: true },
+    {
+      title: t('document.incoming.sourceUnit'),
+      dataIndex: 'sourceUnit',
+      key: 'sourceUnit',
+      width: 140,
+      ellipsis: true,
+    },
     {
       title: t('document.incoming.sourceNo'),
       dataIndex: 'sourceNo',
@@ -415,8 +425,10 @@ export default function IncomingDocPage() {
       key: 'securityLevel',
       width: 80,
       render: (value: number) => {
-        const meta =
-          SECURITY_META[value] ?? { labelKey: String(value) as MessageKey, color: 'default' };
+        const meta = SECURITY_META[value] ?? {
+          labelKey: String(value) as MessageKey,
+          color: 'default',
+        };
         return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
@@ -426,8 +438,10 @@ export default function IncomingDocPage() {
       key: 'urgency',
       width: 90,
       render: (value: number) => {
-        const meta =
-          URGENCY_META[value] ?? { labelKey: String(value) as MessageKey, color: 'default' };
+        const meta = URGENCY_META[value] ?? {
+          labelKey: String(value) as MessageKey,
+          color: 'default',
+        };
         return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
@@ -482,7 +496,12 @@ export default function IncomingDocPage() {
           {record.status === 'FORWARDED' && canHandle ? (
             <Popconfirm
               title={t('document.incoming.completeConfirm')}
-              onConfirm={() => void runAction(() => completeIncomingDoc(record.id), t('document.incoming.completed'))}
+              onConfirm={() =>
+                void runAction(
+                  () => completeIncomingDoc(record.id),
+                  t('document.incoming.completed'),
+                )
+              }
             >
               <Button type="link" size="small">
                 {t('document.incoming.complete')}
@@ -492,7 +511,9 @@ export default function IncomingDocPage() {
           {record.status === 'COMPLETED' && canArchive ? (
             <Popconfirm
               title={t('document.archiveConfirm')}
-              onConfirm={() => void runAction(() => archiveIncomingDoc(record.id), t('document.incoming.archived'))}
+              onConfirm={() =>
+                void runAction(() => archiveIncomingDoc(record.id), t('document.incoming.archived'))
+              }
             >
               <Button type="link" size="small">
                 {t('document.archive')}
@@ -500,7 +521,10 @@ export default function IncomingDocPage() {
             </Popconfirm>
           ) : null}
           {record.status === 'REGISTERED' && canDelete ? (
-            <Popconfirm title={t('document.incoming.deleteConfirm')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('document.incoming.deleteConfirm')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -619,7 +643,11 @@ export default function IncomingDocPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="receivedDate" label={t('document.incoming.receivedDate')} style={{ flex: 1 }}>
+            <Form.Item
+              name="receivedDate"
+              label={t('document.incoming.receivedDate')}
+              style={{ flex: 1 }}
+            >
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item name="dueDate" label={t('document.incoming.dueDate')} style={{ flex: 1 }}>
@@ -627,7 +655,12 @@ export default function IncomingDocPage() {
             </Form.Item>
           </Space>
           <Form.Item name="remark" label={t('common.remark')}>
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('document.optional')} />
+            <Input.TextArea
+              rows={2}
+              maxLength={255}
+              showCount
+              placeholder={t('document.optional')}
+            />
           </Form.Item>
           <Form.Item label={t('common.attachment')} extra={t('document.attachmentLimit')}>
             <Upload
@@ -664,10 +697,23 @@ export default function IncomingDocPage() {
             <Input.TextArea rows={4} maxLength={1024} showCount />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="assigneeId" label={t('document.incoming.assigneeId')} style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('document.optional')} />
+            <Form.Item
+              name="assigneeId"
+              label={t('document.incoming.assigneeId')}
+              style={{ flex: 1 }}
+            >
+              <InputNumber
+                style={{ width: '100%' }}
+                min={1}
+                precision={0}
+                placeholder={t('document.optional')}
+              />
             </Form.Item>
-            <Form.Item name="assigneeName" label={t('document.incoming.assigneeName')} style={{ flex: 1 }}>
+            <Form.Item
+              name="assigneeName"
+              label={t('document.incoming.assigneeName')}
+              style={{ flex: 1 }}
+            >
               <Input maxLength={64} placeholder={t('document.optional')} />
             </Form.Item>
           </Space>
@@ -683,21 +729,43 @@ export default function IncomingDocPage() {
       >
         <Form form={forwardForm} layout="vertical">
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="assigneeId" label={t('document.incoming.assigneeId')} style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('document.optional')} />
+            <Form.Item
+              name="assigneeId"
+              label={t('document.incoming.assigneeId')}
+              style={{ flex: 1 }}
+            >
+              <InputNumber
+                style={{ width: '100%' }}
+                min={1}
+                precision={0}
+                placeholder={t('document.optional')}
+              />
             </Form.Item>
-            <Form.Item name="assigneeName" label={t('document.incoming.assigneeName')} style={{ flex: 1 }}>
+            <Form.Item
+              name="assigneeName"
+              label={t('document.incoming.assigneeName')}
+              style={{ flex: 1 }}
+            >
               <Input maxLength={64} placeholder={t('document.optional')} />
             </Form.Item>
           </Space>
           <Form.Item name="remark" label={t('common.remark')}>
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('document.optional')} />
+            <Input.TextArea
+              rows={2}
+              maxLength={255}
+              showCount
+              placeholder={t('document.optional')}
+            />
           </Form.Item>
         </Form>
       </Modal>
       <Drawer
         open={detailOpen}
-        title={detail ? t('document.incoming.detailWithNo', { no: detail.incomingNo }) : t('document.incoming.detail')}
+        title={
+          detail
+            ? t('document.incoming.detailWithNo', { no: detail.incomingNo })
+            : t('document.incoming.detail')
+        }
         width={720}
         onClose={() => setDetailOpen(false)}
       >
@@ -712,11 +780,21 @@ export default function IncomingDocPage() {
                 {
                   key: 'status',
                   label: t('common.status'),
-                  children: STATUS_META[detail.status] ? t(STATUS_META[detail.status].labelKey) : detail.status,
+                  children: STATUS_META[detail.status]
+                    ? t(STATUS_META[detail.status].labelKey)
+                    : detail.status,
                 },
                 { key: 'title', label: t('common.title'), children: detail.title, span: 2 },
-                { key: 'sourceUnit', label: t('document.incoming.sourceUnit'), children: detail.sourceUnit },
-                { key: 'sourceNo', label: t('document.incoming.sourceNo'), children: detail.sourceNo || '-' },
+                {
+                  key: 'sourceUnit',
+                  label: t('document.incoming.sourceUnit'),
+                  children: detail.sourceUnit,
+                },
+                {
+                  key: 'sourceNo',
+                  label: t('document.incoming.sourceNo'),
+                  children: detail.sourceNo || '-',
+                },
                 {
                   key: 'securityLevel',
                   label: t('document.security'),
@@ -727,16 +805,30 @@ export default function IncomingDocPage() {
                 {
                   key: 'urgency',
                   label: t('document.urgency'),
-                  children: URGENCY_META[detail.urgency] ? t(URGENCY_META[detail.urgency].labelKey) : detail.urgency,
+                  children: URGENCY_META[detail.urgency]
+                    ? t(URGENCY_META[detail.urgency].labelKey)
+                    : detail.urgency,
                 },
-                { key: 'receivedDate', label: t('document.incoming.receivedDate'), children: detail.receivedDate || '-' },
-                { key: 'dueDate', label: t('document.incoming.dueDate'), children: detail.dueDate || '-' },
+                {
+                  key: 'receivedDate',
+                  label: t('document.incoming.receivedDate'),
+                  children: detail.receivedDate || '-',
+                },
+                {
+                  key: 'dueDate',
+                  label: t('document.incoming.dueDate'),
+                  children: detail.dueDate || '-',
+                },
                 {
                   key: 'assignee',
                   label: t('document.incoming.assignee'),
                   children: detail.assigneeName ?? detail.assigneeId ?? '-',
                 },
-                { key: 'handledAt', label: t('document.incoming.completedAt'), children: timeText(detail.handledAt) },
+                {
+                  key: 'handledAt',
+                  label: t('document.incoming.completedAt'),
+                  children: timeText(detail.handledAt),
+                },
                 {
                   key: 'archive',
                   label: t('document.archiveItem'),
@@ -749,7 +841,12 @@ export default function IncomingDocPage() {
                   children: detail.instruction || '-',
                   span: 2,
                 },
-                { key: 'remark', label: t('common.remark'), children: detail.remark || '-', span: 2 },
+                {
+                  key: 'remark',
+                  label: t('common.remark'),
+                  children: detail.remark || '-',
+                  span: 2,
+                },
               ]}
             />
             <div>
@@ -789,13 +886,21 @@ export default function IncomingDocPage() {
                   size="small"
                   bordered
                   items={[
-                    { key: 'status', label: t('document.archiveStatus'), children: detail.archiveRef.status },
+                    {
+                      key: 'status',
+                      label: t('document.archiveStatus'),
+                      children: detail.archiveRef.status,
+                    },
                     {
                       key: 'item',
                       label: t('document.archiveItem'),
                       children: detail.archiveRef.archiveItemId || '-',
                     },
-                    { key: 'source', label: t('document.sourceId'), children: detail.archiveRef.sourceId || '-' },
+                    {
+                      key: 'source',
+                      label: t('document.sourceId'),
+                      children: detail.archiveRef.sourceId || '-',
+                    },
                     {
                       key: 'pushedAt',
                       label: t('document.pushedAt'),

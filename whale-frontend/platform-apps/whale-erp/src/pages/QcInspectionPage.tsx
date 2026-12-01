@@ -676,9 +676,7 @@ function InspectionTab({ notify }: { notify: () => void }) {
   const handleJudge = async (record: InspectionView) => {
     const judged = await judgeInspection(record.id);
     message.success(
-      judged.status === 'PASSED'
-        ? t('qc.inspection.judgePassed')
-        : t('qc.inspection.judgeFailed'),
+      judged.status === 'PASSED' ? t('qc.inspection.judgePassed') : t('qc.inspection.judgeFailed'),
     );
     setVersion((value) => value + 1);
     if (detail?.id === record.id) {
@@ -938,7 +936,13 @@ function NcrTab({ ticket }: { ticket: number }) {
     { title: t('qc.common.sourceDoc'), dataIndex: 'sourceNo', key: 'sourceNo' },
     { title: t('qc.common.item'), dataIndex: 'itemName', key: 'itemName' },
     { title: t('qc.common.lotNo'), dataIndex: 'lotNo', key: 'lotNo', width: 130 },
-    { title: t('qc.ncr.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
+    {
+      title: t('qc.ncr.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 100,
+      render: quantity,
+    },
     { title: t('qc.ncr.defectDesc'), dataIndex: 'defectDesc', key: 'defectDesc' },
     {
       title: t('qc.ncr.disposition'),

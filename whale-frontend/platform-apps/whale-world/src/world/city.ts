@@ -65,12 +65,7 @@ import {
   relabelScreenPages,
   type ScreenPageHandle,
 } from './screenpage';
-import {
-  getUiLanguage,
-  languageButtonText,
-  setUiLanguage,
-  subscribeUiLanguage,
-} from './uiLang';
+import { getUiLanguage, languageButtonText, setUiLanguage, subscribeUiLanguage } from './uiLang';
 import {
   PURCHASE_ORDER_PAGE,
   HUB_HALLS_PAGE,
@@ -112,12 +107,7 @@ import {
   MAP_GROUND_W,
   type MapGroundHandle,
 } from './mapground';
-import {
-  createOrrery,
-  fetchPublishedScene,
-  fetchSceneMarkers,
-  type OrreryHandle,
-} from './orrery';
+import { createOrrery, fetchPublishedScene, fetchSceneMarkers, type OrreryHandle } from './orrery';
 import { createSceneEnv, type SceneEnv } from './env';
 import { createPostFx, type PostFx } from './postfx';
 import { createSky, type SkyState } from './env-sky';
@@ -1095,60 +1085,60 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      * loadModelBatch 按材质合并补上；匾额/檐灯不跳——它们带 i18n 纹理与
      * 夜间点亮逻辑，仍在合批桶里。low 档（e2e 软渲染）不跳，路径零变化。 */
     if (!name || quality === 'low' || !GATE_MODEL_ASSETS[name]) {
-    /* ---- 城台：外形与旧版一致（20×4×12 @ y=12），只加压顶石与女墙 ---- */
-    gateBox('wall', G, 20 * s, 4 * s, 9 * s, 0, 12 * s, 0);
-    /* 城台挑檐：城外机位没有阴影贴图（阴影盒只跟玩家 44m），只靠材质差读不出
-     * 城台比城墙厚 6m —— 沿底沿加一道出挑的整石，明暗交界自己就把厚度说清了。 */
-    gateBox('ashlar', G, 20.6 * s, 0.45 * s, 9.6 * s, 0, 10.1 * s, 0);
-    gateBox('ashlar', G, 20.8 * s, 0.36 * s, 9.8 * s, 0, 14.05 * s, 0);
-    /* 女墙只做两端：前后檐柱在 z=±4.55，正好压在城台前沿上，前后加墙会插进柱子；
-     * 有周围廊的城楼本来也是廊柱临边、只在山面设墙。 */
-    for (const sg of [-1, 1]) {
-      gateBox('ashlar', G, 0.42 * s, 0.9 * s, 9.6 * s, sg * 10 * s, 14.7 * s, 0);
-    }
-
-    /* ---- 城楼：台明 + 填板墙 + 周围廊十二柱（4 角 + 4 前后檐中柱 + 4 山面） ---- */
-    gateBox('ashlar', G, 16 * s, 0.5 * s, 10.4 * s, 0, 14.35 * s, 0); // 台明（顶 14.6）
-    gateBox('red', G, 14.4 * s, 4.9 * s, 8.4 * s, 0, 17.05 * s, 0);
-    const colGeo = () => new THREE.CylinderGeometry(0.25 * s, 0.27 * s, 5.2 * s, 10);
-    const column = (cx, cz) => {
-      gateBox('ashlar', G, 0.62 * s, 0.34 * s, 0.62 * s, cx * s, 14.77 * s, cz * s); // 柱础
-      gateEmit('redDark', colGeo(), G, cx * s, 17.2 * s, cz * s); // 柱顶 19.8
-    };
-    for (const cx of [-7, -2.6, 2.6, 7]) {
-      for (const cz of [-4.55, 4.55]) column(cx, cz);
-    }
-    for (const cx of [-7, 7]) {
-      for (const cz of [-2.4, 2.4]) column(cx, cz);
-    }
-
-    /* ---- 板门与直棂窗（填板墙内外两面）---- */
-    for (const sg of [-1, 1]) {
-      gateBox('wood', G, 3.6 * s, 3.4 * s, 0.22 * s, 0, 16.5 * s, sg * 4.28 * s);
-      for (const wx of [-4.8, 4.8]) {
-        gateBox('wood', G, 2.2 * s, 1.6 * s, 0.18 * s, wx * s, 17.5 * s, sg * 4.28 * s);
-      }
-    }
-
-    /* ---- 额枋 + 檐下斗拱示意（短悬臂；只有十来像素，但去掉檐口就"飘"）---- */
-    gateBox('redDark', G, 15.2 * s, 0.6 * s, 9.4 * s, 0, 20.1 * s, 0);
-    for (let i = -6; i <= 6; i++) {
+      /* ---- 城台：外形与旧版一致（20×4×12 @ y=12），只加压顶石与女墙 ---- */
+      gateBox('wall', G, 20 * s, 4 * s, 9 * s, 0, 12 * s, 0);
+      /* 城台挑檐：城外机位没有阴影贴图（阴影盒只跟玩家 44m），只靠材质差读不出
+       * 城台比城墙厚 6m —— 沿底沿加一道出挑的整石，明暗交界自己就把厚度说清了。 */
+      gateBox('ashlar', G, 20.6 * s, 0.45 * s, 9.6 * s, 0, 10.1 * s, 0);
+      gateBox('ashlar', G, 20.8 * s, 0.36 * s, 9.8 * s, 0, 14.05 * s, 0);
+      /* 女墙只做两端：前后檐柱在 z=±4.55，正好压在城台前沿上，前后加墙会插进柱子；
+       * 有周围廊的城楼本来也是廊柱临边、只在山面设墙。 */
       for (const sg of [-1, 1]) {
-        gateBox('wood', G, 0.34 * s, 0.5 * s, 1.4 * s, i * 1.1 * s, 20.65 * s, sg * 4.9 * s);
+        gateBox('ashlar', G, 0.42 * s, 0.9 * s, 9.6 * s, sg * 10 * s, 14.7 * s, 0);
       }
-    }
 
-    /* ---- 两坡瓦顶：檐口 20.9，坡度 0.33rad（showcase 同口径），正脊 22.95 ---- */
-    for (const sg of [-1, 1]) {
-      gateBox(roofBucket, G, 17.4 * s, 0.34 * s, 6.2 * s, 0, 21.9 * s, sg * 2.94 * s, sg * 0.33);
-    }
-    for (const sg of [-1, 1]) {
-      gateBox('redDark', G, 17.6 * s, 0.36 * s, 0.3 * s, 0, 20.95 * s, sg * 5.42 * s); // 封檐板
-    }
-    gateBox('gold', G, 17.8 * s, 0.5 * s, 0.64 * s, 0, 22.95 * s, 0);
-    for (const sg of [-1, 1]) {
-      gateBox('gold', G, 0.7 * s, 1.4 * s, 0.5 * s, sg * 8.6 * s, 23.6 * s, 0, 0, 0, -sg * 0.3);
-    }
+      /* ---- 城楼：台明 + 填板墙 + 周围廊十二柱（4 角 + 4 前后檐中柱 + 4 山面） ---- */
+      gateBox('ashlar', G, 16 * s, 0.5 * s, 10.4 * s, 0, 14.35 * s, 0); // 台明（顶 14.6）
+      gateBox('red', G, 14.4 * s, 4.9 * s, 8.4 * s, 0, 17.05 * s, 0);
+      const colGeo = () => new THREE.CylinderGeometry(0.25 * s, 0.27 * s, 5.2 * s, 10);
+      const column = (cx, cz) => {
+        gateBox('ashlar', G, 0.62 * s, 0.34 * s, 0.62 * s, cx * s, 14.77 * s, cz * s); // 柱础
+        gateEmit('redDark', colGeo(), G, cx * s, 17.2 * s, cz * s); // 柱顶 19.8
+      };
+      for (const cx of [-7, -2.6, 2.6, 7]) {
+        for (const cz of [-4.55, 4.55]) column(cx, cz);
+      }
+      for (const cx of [-7, 7]) {
+        for (const cz of [-2.4, 2.4]) column(cx, cz);
+      }
+
+      /* ---- 板门与直棂窗（填板墙内外两面）---- */
+      for (const sg of [-1, 1]) {
+        gateBox('wood', G, 3.6 * s, 3.4 * s, 0.22 * s, 0, 16.5 * s, sg * 4.28 * s);
+        for (const wx of [-4.8, 4.8]) {
+          gateBox('wood', G, 2.2 * s, 1.6 * s, 0.18 * s, wx * s, 17.5 * s, sg * 4.28 * s);
+        }
+      }
+
+      /* ---- 额枋 + 檐下斗拱示意（短悬臂；只有十来像素，但去掉檐口就"飘"）---- */
+      gateBox('redDark', G, 15.2 * s, 0.6 * s, 9.4 * s, 0, 20.1 * s, 0);
+      for (let i = -6; i <= 6; i++) {
+        for (const sg of [-1, 1]) {
+          gateBox('wood', G, 0.34 * s, 0.5 * s, 1.4 * s, i * 1.1 * s, 20.65 * s, sg * 4.9 * s);
+        }
+      }
+
+      /* ---- 两坡瓦顶：檐口 20.9，坡度 0.33rad（showcase 同口径），正脊 22.95 ---- */
+      for (const sg of [-1, 1]) {
+        gateBox(roofBucket, G, 17.4 * s, 0.34 * s, 6.2 * s, 0, 21.9 * s, sg * 2.94 * s, sg * 0.33);
+      }
+      for (const sg of [-1, 1]) {
+        gateBox('redDark', G, 17.6 * s, 0.36 * s, 0.3 * s, 0, 20.95 * s, sg * 5.42 * s); // 封檐板
+      }
+      gateBox('gold', G, 17.8 * s, 0.5 * s, 0.64 * s, 0, 22.95 * s, 0);
+      for (const sg of [-1, 1]) {
+        gateBox('gold', G, 0.7 * s, 1.4 * s, 0.5 * s, sg * 8.6 * s, 23.6 * s, 0, 0, 0, -sg * 0.3);
+      }
     } else {
       gateModelEntries.push({ matrix: G.clone() });
     }
@@ -1589,8 +1579,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   palaceGroup.add(mainHall);
 
   // S9/P2 资产换模登记：全部殿宇按 nodeKey 查注册表，同文件实例合并成一批
-  const swapByUrl = new Map<string, { matrix: THREE.Matrix4; strip: THREE.Group; keep?: THREE.Object3D }[]>();
-  const regSwap = (nodeKey: string | undefined, yaw: number, x: number, z: number, strip: THREE.Group) => {
+  const swapByUrl = new Map<
+    string,
+    { matrix: THREE.Matrix4; strip: THREE.Group; keep?: THREE.Object3D }[]
+  >();
+  const regSwap = (
+    nodeKey: string | undefined,
+    yaw: number,
+    x: number,
+    z: number,
+    strip: THREE.Group,
+  ) => {
     const file = nodeKey ? HALL_MODEL_FILES[nodeKey] : undefined;
     if (!file) return;
     const list = swapByUrl.get(file) ?? [];
@@ -1861,7 +1860,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
             if (merged) {
               const caps = new THREE.InstancedMesh(merged, matWood, bodies.count);
               caps.name = 'prop-lantern-caps'; // e2e 诊断：存在即说明 GLB 升级回调已执行
-              for (let i = 0; i < bodies.count; i++) bodies.getMatrixAt(i, _m4), caps.setMatrixAt(i, _m4);
+              for (let i = 0; i < bodies.count; i++)
+                (bodies.getMatrixAt(i, _m4), caps.setMatrixAt(i, _m4));
               caps.instanceMatrix.needsUpdate = true;
               cityGroup.add(caps);
             }
@@ -1914,15 +1914,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
     portals.forEach((p, i) => {
       const yaw = p.yaw ?? 0;
-      const world = new THREE.Matrix4()
-        .makeRotationY(yaw)
-        .setPosition(p.x, 0, p.z);
+      const world = new THREE.Matrix4().makeRotationY(yaw).setPosition(p.x, 0, p.z);
       const c = new THREE.Color(p.color);
 
       stoneGeos.push(
-        new THREE.CylinderGeometry(3.2, 3.6, 0.6, 24)
-          .translate(0, 0.3, 0)
-          .applyMatrix4(world),
+        new THREE.CylinderGeometry(3.2, 3.6, 0.6, 24).translate(0, 0.3, 0).applyMatrix4(world),
       );
       glowGeos.push(
         paint(
@@ -1935,7 +1931,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       );
       ringMesh.setColorAt(i, c);
       phases[i] = Math.random() * 10;
-      ringBase.push(new THREE.Matrix4().copy(world).multiply(new THREE.Matrix4().makeTranslation(0, 3.2, 0)));
+      ringBase.push(
+        new THREE.Matrix4().copy(world).multiply(new THREE.Matrix4().makeTranslation(0, 3.2, 0)),
+      );
       p.ringBase = ringBase[i];
     });
 
@@ -2602,7 +2600,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           total: def.steps.length,
         };
       }
-      const next = view && view.nextStep ? ctf('还差：{label}', { label: ct(view.nextStep.label) }) : '';
+      const next =
+        view && view.nextStep ? ctf('还差：{label}', { label: ct(view.nextStep.label) }) : '';
       return {
         id: def.id,
         title: ct(def.title),
@@ -2626,18 +2625,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         ctf('{count} 处要走 · 右键点地即可前往', { count: def.steps.length }),
       );
       npcChat?.say(ct('路上留神。都走完了回来找我。'));
-      whaleSay(ctf('接着了：{title}。头一处是「{label}」。', {
-        title: ct(def.title),
-        label: ct(def.steps[0].label),
-      }));
+      whaleSay(
+        ctf('接着了：{title}。头一处是「{label}」。', {
+          title: ct(def.title),
+          label: ct(def.steps[0].label),
+        }),
+      );
     } else if (action === 'report') {
       quests.complete(questId);
       npcChat?.say(ct(def.done));
       showToast(ctf('委托已成 · {title}', { title: ct(def.title) }), ct(def.reward));
-      whaleSay(ctf('{name}把「{reward}」给主公了。', {
-        name: questGiverName(npcId),
-        reward: ct(def.reward),
-      }));
+      whaleSay(
+        ctf('{name}把「{reward}」给主公了。', {
+          name: questGiverName(npcId),
+          reward: ct(def.reward),
+        }),
+      );
     }
     syncQuestUi();
   }
@@ -2921,10 +2924,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const renderHallHint = (nodeKey) => {
     if (nodeKey === null) return;
     const hallName = palaceName(nodeKey);
-    showToast(
-      `${hallName} · ${ct('数据厅')}`,
-      ct('← → 切厅 · Esc 出厅 · 30s 自动刷新'),
-    );
+    showToast(`${hallName} · ${ct('数据厅')}`, ct('← → 切厅 · Esc 出厅 · 30s 自动刷新'));
   };
 
   const metrics = createWorldMetrics(PALACES, {
@@ -3666,10 +3666,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           if (opts.poweredByQiankun) {
             opts.navigate(p.route);
           } else {
-            showToast(
-              ct('独立运行模式'),
-              ct('2D 宫殿跳转需在平台基座内访问 /world'),
-            );
+            showToast(ct('独立运行模式'), ct('2D 宫殿跳转需在平台基座内访问 /world'));
           }
         });
       }
@@ -3692,7 +3689,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const label = cityName(p.nodeKey, p.name);
     el.textContent = label;
     document.getElementById('bww-labels').appendChild(el);
-    return { el, pos: new THREE.Vector3(p.x, 7.4, p.z), nodeKey: p.nodeKey, zhName: p.name, name: label };
+    return {
+      el,
+      pos: new THREE.Vector3(p.x, 7.4, p.z),
+      nodeKey: p.nodeKey,
+      zhName: p.name,
+      name: label,
+    };
   });
 
   /* 工具栏 */
@@ -4062,7 +4065,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
     const dist = Math.round(Math.hypot(path.goal.x - from.x, path.goal.z - from.z));
     if (path.adjusted) {
-      showToast(ct('已改道'), ctf('落点站不住，改到 {dist} 米外的空地', { dist: Math.round(dist) }));
+      showToast(
+        ct('已改道'),
+        ctf('落点站不住，改到 {dist} 米外的空地', { dist: Math.round(dist) }),
+      );
     } else {
       showToast(ct('自动寻路中'), ctf('{dist} 米 · 按方向键或 Esc 中断', { dist }));
     }
@@ -4413,16 +4419,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
     if (nearbyScreen) {
       const title = nearbyScreen.el.querySelector('.bws-title')?.textContent ?? ct('屏风');
-      setPortalHint(true, ctf('按 <b>E</b> 或点击进入 · {title}', {
-        title: `<span>${title}</span>`,
-      }));
+      setPortalHint(
+        true,
+        ctf('按 <b>E</b> 或点击进入 · {title}', {
+          title: `<span>${title}</span>`,
+        }),
+      );
       nearbyGate = null;
       return;
     }
     if (nearestPortal && nearestPortalDist < 7) {
-      setPortalHint(true, ctf('按 <b>E</b> 打开传送门 · {name}', {
-        name: `<span>${cityName(nearestPortal.nodeKey, nearestPortal.name)}</span>`,
-      }));
+      setPortalHint(
+        true,
+        ctf('按 <b>E</b> 打开传送门 · {name}', {
+          name: `<span>${cityName(nearestPortal.nodeKey, nearestPortal.name)}</span>`,
+        }),
+      );
       nearbyGate = null;
       return;
     }
@@ -5769,7 +5781,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         const ground = createMapGround(MAP_GROUND_W, MAP_GROUND_D);
         const groundGroup = new THREE.Group();
         groundGroup.add(ground.mesh);
-        groundGroup.position.set(yutuPalace.x + 10.5 * yutuFrontX, 0, yutuPalace.z + 10.5 * yutuFrontZ);
+        groundGroup.position.set(
+          yutuPalace.x + 10.5 * yutuFrontX,
+          0,
+          yutuPalace.z + 10.5 * yutuFrontZ,
+        );
         groundGroup.rotation.y = yutuPalace.yaw;
         scene.add(groundGroup);
         yutuGround = ground;
@@ -5898,7 +5914,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           return;
         }
         const token = debugToken() ?? opts.getToken?.() ?? null;
-        const permissions = typeof opts.getPermissions === 'function' ? opts.getPermissions : undefined;
+        const permissions =
+          typeof opts.getPermissions === 'function' ? opts.getPermissions : undefined;
         const scheduleRetry = (status: number): void => {
           if (status === 403 || attempt >= 2) {
             return;
@@ -5935,7 +5952,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
             if (!markers.ok) {
               /* 场景名丢了比空盘更可惜，但"星标取不到"本身就是这一档的结论：
                  盘上不画半张图，探针里写明原因。 */
-              handle.setMode(markers.status === 403 ? 'denied' : 'error', `星标未取到：${markers.error}`);
+              handle.setMode(
+                markers.status === 403 ? 'denied' : 'error',
+                `星标未取到：${markers.error}`,
+              );
               scheduleRetry(markers.status);
               return;
             }
@@ -6396,14 +6416,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    *   - 原几何 dispose 前去重：廊柱等常共享一份 geometry，重复 dispose 无害但
    *     这里用 Set 规避；dispose 前确认没有别的 bucket 还在用。
    * ========================================================================== */
-  function batchStaticContainer(root: THREE.Group, label: string): { merged: number; saved: number } {
+  function batchStaticContainer(
+    root: THREE.Group,
+    label: string,
+  ): { merged: number; saved: number } {
     root.updateMatrixWorld(true);
     const buckets = new Map<string, THREE.Mesh[]>();
     // 只取直接挂在容器子树里的 Mesh；嵌套 Group（如每座宫殿的 g）也遍历进去
     root.traverse((o) => {
       const mesh = o;
       if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return;
-      if (typeof mesh.onBeforeRender === 'function' && mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender) {
+      if (
+        typeof mesh.onBeforeRender === 'function' &&
+        mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender
+      ) {
         return;
       }
       const mat = mesh.material;
@@ -6539,7 +6565,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       autoTune = on;
       tuneAt = clock.t;
       tuneWatch = 0;
-      return { autoTune, tuneLevel, renderScale, envSec: envIntervalSec, shadow: sunLight.shadow.mapSize.x, bloom: TUNE_LEVELS[tuneLevel].bloom };
+      return {
+        autoTune,
+        tuneLevel,
+        renderScale,
+        envSec: envIntervalSec,
+        shadow: sunLight.shadow.mapSize.x,
+        bloom: TUNE_LEVELS[tuneLevel].bloom,
+      };
     };
     /* 性能基线探针（S8/B8）：真机采帧率与渲染负载用。fps 为指数滑动平均（约一秒半
        收敛）；drawCalls/triangles 读 three 内建统计——采数时先跑动十几秒再读，
@@ -6627,7 +6660,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
               const g = m.geometry;
               if (g) {
                 tris += Math.floor(
-                  (g.index ? g.index.count : g.attributes?.position?.count ?? 0) / 3,
+                  (g.index ? g.index.count : (g.attributes?.position?.count ?? 0)) / 3,
                 );
               }
               const mm = m.material;
@@ -6682,7 +6715,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         // P5 诊断：顶层匿名组再下钻一层（rootName → 直系子节点名），
         // 「Group 469」这种大头必须知道具体挂的是谁才能下刀
         let child = mesh;
-        while (child.parent && child.parent !== root && child.parent !== scene) child = child.parent;
+        while (child.parent && child.parent !== root && child.parent !== scene)
+          child = child.parent;
         const childKey = `${rootName}/${child.name || child.type}`;
         byRootChild[childKey] = (byRootChild[childKey] ?? 0) + 1;
         if (mesh.isInstancedMesh) {
@@ -6713,29 +6747,50 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           c.traverse((o) => {
             if (o.isMesh || o.isLine || o.isPoints || o.isSprite) n++;
           });
-          const self = { name: c.name || '(anon)', type: c.type, meshes: n, children: c.children.length, pos: c.position.x.toFixed(0) + ',' + c.position.z.toFixed(0) };
+          const self = {
+            name: c.name || '(anon)',
+            type: c.type,
+            meshes: n,
+            children: c.children.length,
+            pos: c.position.x.toFixed(0) + ',' + c.position.z.toFixed(0),
+          };
           // 大组再下钻一层孙节点
           const subs = c.children.map((s) => {
             let m = 0;
             s.traverse((o) => {
               if (o.isMesh || o.isLine || o.isPoints || o.isSprite) m++;
             });
-            return { name: s.name || '(anon)', type: s.type, meshes: m, pos: s.position.x.toFixed(0) + ',' + s.position.z.toFixed(0) };
+            return {
+              name: s.name || '(anon)',
+              type: s.type,
+              meshes: m,
+              pos: s.position.x.toFixed(0) + ',' + s.position.z.toFixed(0),
+            };
           });
           return n >= 20 ? [self, ...subs.slice(0, 10)] : [];
         });
       return {
-        meshes, instanced, instances, shadowCasters, assets,
+        meshes,
+        instanced,
+        instances,
+        shadowCasters,
+        assets,
         geometryReuse: reuse(geomUsers),
         materialReuse: reuse(matUsers),
         byType: Object.fromEntries(
-          Object.entries(byType).sort((a, b) => b[1] - a[1]).slice(0, 20),
+          Object.entries(byType)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 20),
         ),
         byRoot: Object.fromEntries(
-          Object.entries(byRoot).sort((a, b) => b[1] - a[1]).slice(0, 20),
+          Object.entries(byRoot)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 20),
         ),
         byRootChild: Object.fromEntries(
-          Object.entries(byRootChild).sort((a, b) => b[1] - a[1]).slice(0, 40),
+          Object.entries(byRootChild)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 40),
         ),
         rootDump,
       };
@@ -6877,7 +6932,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         const lx = dx * cos - dz * sin;
         const lz = dx * sin + dz * cos;
         if (Math.abs(lx) <= box.hx + 0.55 && Math.abs(lz) <= box.hz + 0.55) {
-          hits.push(`${index}:${(box as { kind?: string }).kind ?? '?'}@${box.x.toFixed(1)},${box.z.toFixed(1)}`);
+          hits.push(
+            `${index}:${(box as { kind?: string }).kind ?? '?'}@${box.x.toFixed(1)},${box.z.toFixed(1)}`,
+          );
         }
       }
       return { x, z, grid: nav.walkable(x, z), hits };
@@ -7006,7 +7063,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       if (!stageScreen) {
         return null;
       }
-      return { ...stageScreen.probe(), x: stageScreen.group.position.x, z: stageScreen.group.position.z };
+      return {
+        ...stageScreen.probe(),
+        x: stageScreen.group.position.x,
+        z: stageScreen.group.position.z,
+      };
     };
     window.__bwwSound = () => toggleSound();
     /* 舆图司地面舆图探针：e2e 无法"看"，读模式（live/empty/denied/error）、
@@ -7019,7 +7080,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
          直接读 mesh.position 永远是 (0,0,0)，e2e 会以为舆图铺在皇城正中。 */
       const world = new THREE.Vector3();
       yutuGround.mesh.getWorldPosition(world);
-      return { ...yutuGround.probe(), x: Number(world.x.toFixed(2)), z: Number(world.z.toFixed(2)) };
+      return {
+        ...yutuGround.probe(),
+        x: Number(world.x.toFixed(2)),
+        z: Number(world.z.toFixed(2)),
+      };
     };
     window.__bwwOrrery = () => (guanxingOrrery ? guanxingOrrery.probe() : null);
     /* 天象探针：e2e 无法"看"，只能读强度与可见性——真好不好看仍需人眼 */

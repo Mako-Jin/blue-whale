@@ -8,8 +8,10 @@ export const uploadMessages = defineMessages(
     'upload.declared': '已签署声明 {version}',
     'upload.declarePending': '待签署声明',
     'upload.declareRequired': '上传前须签署《内容合法与版权无争议声明》',
-    'upload.declareDesc': '请确保你对上传内容拥有完整权利；公开作品由运营事后复核，存在权利争议将被下架。',
-    'upload.formats': '允许格式 {types}；短视频上限 {shortLimit}、视频上限 {videoLimit}；票据有效期 {ttl}s。',
+    'upload.declareDesc':
+      '请确保你对上传内容拥有完整权利；公开作品由运营事后复核，存在权利争议将被下架。',
+    'upload.formats':
+      '允许格式 {types}；短视频上限 {shortLimit}、视频上限 {videoLimit}；票据有效期 {ttl}s。',
     'upload.contentType': '内容类型',
     'upload.videoFile': '视频文件（必填）',
     'upload.reuploadVideo': '重新上传视频',
@@ -47,8 +49,10 @@ export const uploadMessages = defineMessages(
     'upload.declared': 'Declaration signed (v{version})',
     'upload.declarePending': 'Sign declaration',
     'upload.declareRequired': 'Sign the Content Legality & Copyright Declaration before uploading',
-    'upload.declareDesc': 'Ensure you hold full rights to the content. Public content is reviewed afterwards and may be taken down if rights disputes arise.',
-    'upload.formats': 'Allowed formats: {types}; short-video limit {shortLimit}, video limit {videoLimit}; ticket TTL {ttl}s.',
+    'upload.declareDesc':
+      'Ensure you hold full rights to the content. Public content is reviewed afterwards and may be taken down if rights disputes arise.',
+    'upload.formats':
+      'Allowed formats: {types}; short-video limit {shortLimit}, video limit {videoLimit}; ticket TTL {ttl}s.',
     'upload.contentType': 'Content type',
     'upload.videoFile': 'Video file (required)',
     'upload.reuploadVideo': 'Re-upload video',
@@ -79,6 +83,7 @@ export const uploadMessages = defineMessages(
     'upload.later': 'Later',
     'upload.version': 'Version {version}',
     'upload.declarationLoading': 'Loading declaration…',
-    'upload.agreement': 'I have read and commit to the content being legal and copyright-clear, and take full responsibility for what I upload',
+    'upload.agreement':
+      'I have read and commit to the content being legal and copyright-clear, and take full responsibility for what I upload',
   },
 );

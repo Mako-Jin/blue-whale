@@ -41,7 +41,8 @@ export const shellMessages = defineMessages(
   },
   {
     'shell.appTitle': 'Customer relationship management',
-    'shell.subtitle': 'Customer master data / Sales process / Quotes and forecast / Contracts and collections',
+    'shell.subtitle':
+      'Customer master data / Sales process / Quotes and forecast / Contracts and collections',
     'nav.customer': 'Customers',
     'nav.customerTools': 'Customer tools',
     'nav.pool': 'Public pool',

@@ -196,11 +196,14 @@ export default function TreasuryPage() {
   };
 
   const noteTypeLabel = (noteType: string) =>
-    noteType === 'PAYABLE' ? t('fin.treasury.noteTypePayable') : t('fin.treasury.noteTypeReceivable');
+    noteType === 'PAYABLE'
+      ? t('fin.treasury.noteTypePayable')
+      : t('fin.treasury.noteTypeReceivable');
 
   const noteStatusTag = (status: string) => {
     if (status === 'ENDORSED') return <Tag color="blue">{t('fin.treasury.noteEndorsed')}</Tag>;
-    if (status === 'DISCOUNTED') return <Tag color="purple">{t('fin.treasury.noteDiscounted')}</Tag>;
+    if (status === 'DISCOUNTED')
+      return <Tag color="purple">{t('fin.treasury.noteDiscounted')}</Tag>;
     if (status === 'SETTLED') return <Tag color="green">{t('fin.treasury.noteSettled')}</Tag>;
     return <Tag color="gold">{t('fin.treasury.noteHolding')}</Tag>;
   };
@@ -318,7 +321,12 @@ export default function TreasuryPage() {
     { title: t('fin.treasury.accountNo'), dataIndex: 'accountNo', key: 'accountNo', width: 130 },
     { title: t('fin.treasury.accountName'), dataIndex: 'accountName', key: 'accountName' },
     { title: t('fin.treasury.bankName'), dataIndex: 'bankName', key: 'bankName' },
-    { title: t('fin.treasury.accountNumber'), dataIndex: 'accountNumber', key: 'accountNumber', width: 200 },
+    {
+      title: t('fin.treasury.accountNumber'),
+      dataIndex: 'accountNumber',
+      key: 'accountNumber',
+      width: 200,
+    },
     { title: t('fin.treasury.currency'), dataIndex: 'currency', key: 'currency', width: 90 },
     {
       title: t('fin.treasury.status'),
@@ -406,7 +414,11 @@ export default function TreasuryPage() {
       width: 120,
       render: (value) => noteTypeLabel(value as string),
     },
-    { title: t('fin.treasury.counterparty'), dataIndex: 'counterpartyName', key: 'counterpartyName' },
+    {
+      title: t('fin.treasury.counterparty'),
+      dataIndex: 'counterpartyName',
+      key: 'counterpartyName',
+    },
     { title: t('fin.treasury.acceptorBank'), dataIndex: 'bankName', key: 'bankName' },
     {
       title: t('fin.treasury.faceAmount'),
@@ -431,13 +443,25 @@ export default function TreasuryPage() {
       render: (_, record) =>
         record.status === 'HOLDING' && hasPermission('sys:erp:treasury:note:edit') ? (
           <Space size="small">
-            <Button type="link" size="small" onClick={() => void handleNoteTransition(record, 'endorse')}>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void handleNoteTransition(record, 'endorse')}
+            >
               {t('fin.treasury.endorse')}
             </Button>
-            <Button type="link" size="small" onClick={() => void handleNoteTransition(record, 'discount')}>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void handleNoteTransition(record, 'discount')}
+            >
               {t('fin.treasury.discount')}
             </Button>
-            <Button type="link" size="small" onClick={() => void handleNoteTransition(record, 'settle')}>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => void handleNoteTransition(record, 'settle')}
+            >
               {t('fin.treasury.settle')}
             </Button>
           </Space>
@@ -705,7 +729,12 @@ export default function TreasuryPage() {
               label={t('fin.treasury.period')}
               rules={[{ required: true, message: t('fin.treasury.periodRequired') }]}
             >
-              <Input placeholder="yyyyMM" maxLength={6} disabled={Boolean(editingPlan)} style={{ width: 140 }} />
+              <Input
+                placeholder="yyyyMM"
+                maxLength={6}
+                disabled={Boolean(editingPlan)}
+                style={{ width: 140 }}
+              />
             </Form.Item>
             <Form.Item
               name="accountId"
@@ -716,7 +745,10 @@ export default function TreasuryPage() {
                 disabled={Boolean(editingPlan)}
                 style={{ width: 260 }}
                 options={accounts
-                  .filter((account) => account.status === 'ENABLED' || editingPlan?.accountId === account.id)
+                  .filter(
+                    (account) =>
+                      account.status === 'ENABLED' || editingPlan?.accountId === account.id,
+                  )
                   .map((account) => ({
                     value: account.id,
                     label: `${account.accountNo} ${account.accountName}`,

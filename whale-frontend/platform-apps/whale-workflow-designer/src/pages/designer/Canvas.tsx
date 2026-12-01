@@ -165,11 +165,19 @@ export default function Canvas({
               fontSize: 12,
             }}
           >
-            <button type="button" title={t('designer.zoomOut')} onClick={() => applyZoom(zoom / ZOOM_STEP)}>
+            <button
+              type="button"
+              title={t('designer.zoomOut')}
+              onClick={() => applyZoom(zoom / ZOOM_STEP)}
+            >
               −
             </button>
             <span style={{ minWidth: 40, textAlign: 'center' }}>{Math.round(zoom * 100)}%</span>
-            <button type="button" title={t('designer.zoomIn')} onClick={() => applyZoom(zoom * ZOOM_STEP)}>
+            <button
+              type="button"
+              title={t('designer.zoomIn')}
+              onClick={() => applyZoom(zoom * ZOOM_STEP)}
+            >
               +
             </button>
             <button type="button" title={t('designer.fit')} onClick={fitCanvas}>

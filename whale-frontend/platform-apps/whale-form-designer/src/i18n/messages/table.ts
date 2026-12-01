@@ -64,7 +64,8 @@ export const tableMessages = defineMessages(
     'table.columnCodePlaceholder': 'e.g. user_name',
     'table.columnNamePlaceholder': 'e.g. User name',
     'table.codeRequired': 'Please enter table code',
-    'table.codePattern': 'Start with a lowercase letter; lowercase letters, digits or underscores; max 40',
+    'table.codePattern':
+      'Start with a lowercase letter; lowercase letters, digits or underscores; max 40',
     'table.nameRequired': 'Please enter table name',
     'table.columnCodeRequired': 'Please enter column code',
     'table.columnNameRequired': 'Please enter column name',

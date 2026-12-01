@@ -137,7 +137,9 @@ export default function CollabNoticePage() {
         await listNoticeRecipients({ keyword: value?.trim() || undefined, limit: 100 }),
       );
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('collab.notice.candidateQueryFailed'));
+      message.error(
+        error instanceof Error ? error.message : t('collab.notice.candidateQueryFailed'),
+      );
     }
   };
 
@@ -277,8 +279,10 @@ export default function CollabNoticePage() {
       key: 'status',
       width: 100,
       render: (value: OaNoticeStatus) => {
-        const meta =
-          NOTICE_STATUS_META[value] ?? { labelKey: value as MessageKey, color: 'default' };
+        const meta = NOTICE_STATUS_META[value] ?? {
+          labelKey: value as MessageKey,
+          color: 'default',
+        };
         return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
@@ -312,7 +316,9 @@ export default function CollabNoticePage() {
       width: 100,
       render: (value?: number) =>
         tab === 'mine' ? (
-          <Tag color={value === 1 ? 'success' : 'processing'}>{value === 1 ? t('collab.read') : t('collab.unread')}</Tag>
+          <Tag color={value === 1 ? 'success' : 'processing'}>
+            {value === 1 ? t('collab.read') : t('collab.unread')}
+          </Tag>
         ) : (
           '-'
         ),
@@ -332,14 +338,20 @@ export default function CollabNoticePage() {
             </Button>
           ) : null}
           {canManage && record.status === 'DRAFT' ? (
-            <Popconfirm title={t('collab.notice.confirmPublish')} onConfirm={() => void publish(record)}>
+            <Popconfirm
+              title={t('collab.notice.confirmPublish')}
+              onConfirm={() => void publish(record)}
+            >
               <Button type="link" size="small">
                 {t('collab.publish')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status === 'PUBLISHED' ? (
-            <Popconfirm title={t('collab.notice.confirmWithdraw')} onConfirm={() => void withdraw(record)}>
+            <Popconfirm
+              title={t('collab.notice.confirmWithdraw')}
+              onConfirm={() => void withdraw(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('collab.notice.withdraw')}
               </Button>
@@ -364,7 +376,9 @@ export default function CollabNoticePage() {
       key: 'readFlag',
       width: 100,
       render: (value?: number) => (
-        <Tag color={value === 1 ? 'success' : 'default'}>{value === 1 ? t('collab.read') : t('collab.unread')}</Tag>
+        <Tag color={value === 1 ? 'success' : 'default'}>
+          {value === 1 ? t('collab.read') : t('collab.unread')}
+        </Tag>
       ),
     },
     {
@@ -532,16 +546,24 @@ export default function CollabNoticePage() {
             <Descriptions column={2} bordered size="small">
               <Descriptions.Item label={t('collab.notice.scope')}>
                 <Tag color={SCOPE_META[detail.scopeType]?.color ?? 'default'}>
-                  {SCOPE_META[detail.scopeType] ? t(SCOPE_META[detail.scopeType].labelKey) : detail.scopeType}
+                  {SCOPE_META[detail.scopeType]
+                    ? t(SCOPE_META[detail.scopeType].labelKey)
+                    : detail.scopeType}
                 </Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('common.status')}>
                 <Tag color={NOTICE_STATUS_META[detail.status]?.color ?? 'default'}>
-                  {NOTICE_STATUS_META[detail.status] ? t(NOTICE_STATUS_META[detail.status].labelKey) : detail.status}
+                  {NOTICE_STATUS_META[detail.status]
+                    ? t(NOTICE_STATUS_META[detail.status].labelKey)
+                    : detail.status}
                 </Tag>
               </Descriptions.Item>
-              <Descriptions.Item label={t('collab.notice.publisher')}>{detail.publisher ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('collab.notice.publishTime')}>{timeText(detail.publishTime)}</Descriptions.Item>
+              <Descriptions.Item label={t('collab.notice.publisher')}>
+                {detail.publisher ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('collab.notice.publishTime')}>
+                {timeText(detail.publishTime)}
+              </Descriptions.Item>
               <Descriptions.Item label={t('collab.notice.readStat')} span={2}>
                 {detail.readCount ?? 0} / {detail.recipientCount ?? 0}
               </Descriptions.Item>

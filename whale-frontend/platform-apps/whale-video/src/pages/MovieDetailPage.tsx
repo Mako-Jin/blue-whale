@@ -150,7 +150,11 @@ export default function MovieDetailPage() {
               <Typography.Text type="secondary">{detail.originalTitle}</Typography.Text>
             ) : null}
             <Space wrap size={6} style={{ marginTop: 12 }}>
-              {detail.rating ? <Tag color="gold">{detail.rating} {t('common.scoreUnit')}</Tag> : null}
+              {detail.rating ? (
+                <Tag color="gold">
+                  {detail.rating} {t('common.scoreUnit')}
+                </Tag>
+              ) : null}
               <Tag color={detail.playable ? 'green' : 'default'}>
                 {detail.playable ? t('common.playable') : t('common.notPlayable')}
               </Tag>
@@ -166,26 +170,36 @@ export default function MovieDetailPage() {
               </Typography.Paragraph>
             ) : null}
             <Descriptions column={1} size="small" style={{ marginTop: 12 }}>
-              <Descriptions.Item label={t('detail.director')}>{detail.director || '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('detail.actors')}>{detail.actors || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('detail.director')}>
+                {detail.director || '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('detail.actors')}>
+                {detail.actors || '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('detail.regionLanguage')}>
                 {[detail.region, detail.language].filter(Boolean).join(' / ') || '-'}
               </Descriptions.Item>
-              <Descriptions.Item label={t('detail.releaseDate')}>{detail.releaseDate || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('detail.releaseDate')}>
+                {detail.releaseDate || '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('common.duration')}>
                 {formatDuration(detail.durationMs)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('common.play')}>{formatCount(detail.playCount)}</Descriptions.Item>
+              <Descriptions.Item label={t('common.play')}>
+                {formatCount(detail.playCount)}
+              </Descriptions.Item>
               <Descriptions.Item label={t('common.listedAt')}>
                 {formatDateTime(detail.publishedAt)}
               </Descriptions.Item>
             </Descriptions>
             <Space wrap>
               <Button onClick={() => void toggleLike()}>
-                {detail.liked ? t('detail.liked') : t('detail.like')} {formatCount(detail.likeCount)}
+                {detail.liked ? t('detail.liked') : t('detail.like')}{' '}
+                {formatCount(detail.likeCount)}
               </Button>
               <Button onClick={() => void toggleFavorite()}>
-                {detail.favorited ? t('detail.favorited') : t('detail.favorite')} {formatCount(detail.favoriteCount)}
+                {detail.favorited ? t('detail.favorited') : t('detail.favorite')}{' '}
+                {formatCount(detail.favoriteCount)}
               </Button>
               <Button
                 onClick={() => {
@@ -200,7 +214,12 @@ export default function MovieDetailPage() {
               </Button>
             </Space>
             {!detail.commentable ? (
-              <Alert style={{ marginTop: 16 }} type="info" showIcon message={t('runtime.commentsClosedMovie')} />
+              <Alert
+                style={{ marginTop: 16 }}
+                type="info"
+                showIcon
+                message={t('runtime.commentsClosedMovie')}
+              />
             ) : null}
           </div>
         </div>
@@ -210,7 +229,9 @@ export default function MovieDetailPage() {
         <Card
           title={t('detail.inCollections')}
           size="small"
-          extra={<Typography.Text type="secondary">{t('detail.listedCollections')}</Typography.Text>}
+          extra={
+            <Typography.Text type="secondary">{t('detail.listedCollections')}</Typography.Text>
+          }
         >
           <Space wrap size={10}>
             {collections.map((item) => (

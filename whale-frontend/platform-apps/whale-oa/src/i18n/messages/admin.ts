@@ -295,7 +295,8 @@ export const adminMessages = defineMessages(
     'admin.purchase.retryPush': 'Retry push',
     'admin.purchase.supplierId': 'Supplier ID',
     'admin.purchase.warehouseId': 'Receiving warehouse ID',
-    'admin.purchase.erpRequiredTip': 'Required when pushing to ERP, otherwise the push is marked failed',
+    'admin.purchase.erpRequiredTip':
+      'Required when pushing to ERP, otherwise the push is marked failed',
     'admin.purchase.currency': 'Currency',
     'admin.purchase.itemsTitle': 'Procurement items (total recalculated by server)',
     'admin.purchase.addItem': 'Add item',

@@ -90,8 +90,16 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
         items={[
           { key: 'nodeName', label: t('common.nodeName'), children: activeTask?.nodeName || '-' },
           { key: 'assignee', label: t('common.assignee'), children: activeTask?.assignee || '-' },
-          { key: 'createTime', label: t('common.createTime'), children: activeTask?.createTime || '-' },
-          { key: 'comment', label: t('task.existingComment'), children: activeTask?.comment || '-' },
+          {
+            key: 'createTime',
+            label: t('common.createTime'),
+            children: activeTask?.createTime || '-',
+          },
+          {
+            key: 'comment',
+            label: t('task.existingComment'),
+            children: activeTask?.comment || '-',
+          },
           ...(activeTask?.signType === 'COUNTER_SIGN'
             ? [
                 {
@@ -108,7 +116,13 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
             ? [{ key: 'ownerId', label: t('task.owner'), children: activeTask.ownerId }]
             : []),
           ...(activeTask?.delegateFrom
-            ? [{ key: 'delegateFrom', label: t('task.delegateFrom'), children: activeTask.delegateFrom }]
+            ? [
+                {
+                  key: 'delegateFrom',
+                  label: t('task.delegateFrom'),
+                  children: activeTask.delegateFrom,
+                },
+              ]
             : []),
         ]}
       />
@@ -145,7 +159,10 @@ export default function ApprovalDrawer({ approval, onOpenTaskAction }: ApprovalD
             apiBaseUrl={import.meta.env.VITE_API_BASE_URL ?? ''}
           />
         ) : drawerLoading ? null : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={formError ?? t('common.noFormData')} />
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={formError ?? t('common.noFormData')}
+          />
         )}
       </Spin>
 

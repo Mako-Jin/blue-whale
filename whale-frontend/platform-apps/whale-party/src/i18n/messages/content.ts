@@ -110,7 +110,8 @@ export const contentMessages = defineMessages(
     'content.reader': 'Reader',
     'content.lastReadAt': 'Last read at',
     'content.readers': 'Readers',
-    'content.pendingNotEditable': 'Content under review cannot be edited; wait for the review result',
+    'content.pendingNotEditable':
+      'Content under review cannot be edited; wait for the review result',
     'content.offlineNotEditable': 'Offline content cannot be edited',
     'content.publishedEditWarning':
       'Saving returns the content to review; it must be approved again before publishing',

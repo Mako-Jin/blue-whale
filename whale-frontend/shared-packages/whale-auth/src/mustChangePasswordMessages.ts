@@ -61,7 +61,8 @@ const enUS: ChangePasswordMessages = {
   oldPassword: 'Current password',
   newPassword: 'New password',
   confirmPassword: 'Confirm new password',
-  strengthHint: 'At least 12 characters, including uppercase and lowercase letters, digits, and special characters',
+  strengthHint:
+    'At least 12 characters, including uppercase and lowercase letters, digits, and special characters',
   submit: 'Change password and sign in',
   submitting: 'Submitting…',
   errorOldPasswordRequired: 'Please enter your current password',

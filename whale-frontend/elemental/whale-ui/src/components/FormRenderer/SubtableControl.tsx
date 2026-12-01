@@ -128,9 +128,7 @@ export function SubtableControl({
   const minRows = field.minRows !== undefined && field.minRows > 0 ? field.minRows : 0;
 
   if (children.length === 0) {
-    return (
-      <Typography.Text type="secondary">{chromeText('subtable.noFields')}</Typography.Text>
-    );
+    return <Typography.Text type="secondary">{chromeText('subtable.noFields')}</Typography.Text>;
   }
 
   const updateCell = (index: number, key: string, cell: unknown) => {

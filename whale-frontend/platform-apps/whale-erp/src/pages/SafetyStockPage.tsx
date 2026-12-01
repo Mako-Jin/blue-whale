@@ -167,7 +167,8 @@ function SafetyStockConfigTab() {
       dataIndex: 'maxQty',
       key: 'maxQty',
       width: 110,
-      render: (value: number | undefined) => (value === undefined ? t('scm.safety.unlimited') : quantity(value)),
+      render: (value: number | undefined) =>
+        value === undefined ? t('scm.safety.unlimited') : quantity(value),
     },
     { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
@@ -322,8 +323,20 @@ function ShortageTab() {
     },
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
-    { title: t('scm.safety.onHandQty'), dataIndex: 'onHandQty', key: 'onHandQty', width: 110, render: quantity },
-    { title: t('scm.safety.safetyQty'), dataIndex: 'safetyQty', key: 'safetyQty', width: 110, render: quantity },
+    {
+      title: t('scm.safety.onHandQty'),
+      dataIndex: 'onHandQty',
+      key: 'onHandQty',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('scm.safety.safetyQty'),
+      dataIndex: 'safetyQty',
+      key: 'safetyQty',
+      width: 110,
+      render: quantity,
+    },
     {
       title: t('scm.safety.shortageQty'),
       dataIndex: 'shortageQty',
@@ -407,8 +420,20 @@ function IdleTab() {
     },
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
-    { title: t('scm.common.balanceQty'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
-    { title: t('scm.common.balanceAmount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
+    {
+      title: t('scm.common.balanceQty'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('scm.common.balanceAmount'),
+      dataIndex: 'amount',
+      key: 'amount',
+      width: 120,
+      render: money,
+    },
     {
       title: t('scm.safety.lastOutbound'),
       dataIndex: 'lastOutboundAt',

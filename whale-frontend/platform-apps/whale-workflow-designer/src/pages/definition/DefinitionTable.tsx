@@ -46,7 +46,11 @@ export default function DefinitionTable({ controller }: DefinitionTableProps) {
       dataIndex: 'status',
       width: 90,
       render: (value: number | undefined) =>
-        value === 1 ? <Tag color="green">{t('enum.definitionStatus.enabled')}</Tag> : <Tag>{t('enum.definitionStatus.disabled')}</Tag>,
+        value === 1 ? (
+          <Tag color="green">{t('enum.definitionStatus.enabled')}</Tag>
+        ) : (
+          <Tag>{t('enum.definitionStatus.disabled')}</Tag>
+        ),
     },
     {
       title: t('common.createTime'),

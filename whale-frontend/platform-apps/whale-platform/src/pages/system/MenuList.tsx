@@ -48,7 +48,11 @@ export default function MenuList() {
       width: 90,
       render: (value?: string) => <Tag>{typeLabel[value ?? ''] ?? value ?? '-'}</Tag>,
     },
-    { title: t('system.menu.col.permissionCode'), dataIndex: 'permissionCode', key: 'permissionCode' },
+    {
+      title: t('system.menu.col.permissionCode'),
+      dataIndex: 'permissionCode',
+      key: 'permissionCode',
+    },
     { title: t('system.col.sort'), dataIndex: 'sort', key: 'sort', width: 80 },
     {
       title: t('system.col.status'),

@@ -126,7 +126,13 @@ export default function VersionDrawer({
         ...(ids.length > 0 ? { instanceIds: ids } : {}),
       });
       setMigration(result);
-      message.success(t('runtime.migrateDone', { migrated: result.migrated, skipped: result.skipped, failed: result.failed }));
+      message.success(
+        t('runtime.migrateDone', {
+          migrated: result.migrated,
+          skipped: result.skipped,
+          failed: result.failed,
+        }),
+      );
     } catch (error) {
       message.error(toMessage(error));
     } finally {
@@ -146,7 +152,11 @@ export default function VersionDrawer({
       dataIndex: 'publishStatus',
       width: 100,
       render: (status?: number | null) =>
-        status === 1 ? <Tag color="green">{t('enum.versionStatus.published')}</Tag> : <Tag>{t('enum.versionStatus.draft')}</Tag>,
+        status === 1 ? (
+          <Tag color="green">{t('enum.versionStatus.published')}</Tag>
+        ) : (
+          <Tag>{t('enum.versionStatus.draft')}</Tag>
+        ),
     },
     {
       title: t('common.createTime'),
@@ -190,9 +200,7 @@ export default function VersionDrawer({
       >
         <Spin spinning={versionLoading}>
           <Space direction="vertical" style={{ width: '100%' }} size="middle">
-            <Typography.Text type="secondary">
-              {t('panels.versionHint')}
-            </Typography.Text>
+            <Typography.Text type="secondary">{t('panels.versionHint')}</Typography.Text>
             <Table
               size="small"
               rowKey="id"
@@ -226,14 +234,16 @@ export default function VersionDrawer({
             value={migrateIds}
             onChange={(event) => setMigrateIds(event.target.value)}
           />
-          <Typography.Text type="secondary">
-            {t('panels.idHint')}
-          </Typography.Text>
+          <Typography.Text type="secondary">{t('panels.idHint')}</Typography.Text>
           {migration ? (
             <Alert
               type={migration.failed > 0 ? 'warning' : 'success'}
               showIcon
-              message={t('runtime.migrateDone', { migrated: migration.migrated, skipped: migration.skipped, failed: migration.failed })}
+              message={t('runtime.migrateDone', {
+                migrated: migration.migrated,
+                skipped: migration.skipped,
+                failed: migration.failed,
+              })}
               description={
                 migration.failures.length > 0 ? (
                   <ul style={{ margin: 0, paddingLeft: 18 }}>

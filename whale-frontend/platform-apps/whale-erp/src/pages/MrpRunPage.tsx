@@ -118,7 +118,9 @@ export default function MrpRunPage() {
     setCreateOpen(false);
     setVersion((value) => value + 1);
     if (result.status === 'FAILED') {
-      message.error(t('mfg.mrp.runFailed', { reason: result.errorMessage ?? t('mfg.mrp.unknownReason') }));
+      message.error(
+        t('mfg.mrp.runFailed', { reason: result.errorMessage ?? t('mfg.mrp.unknownReason') }),
+      );
     } else {
       message.success(t('mfg.mrp.runCompleted', { n: result.plannedOrderCount }));
     }
@@ -129,7 +131,9 @@ export default function MrpRunPage() {
     const result = await rerunMrp(id);
     setVersion((value) => value + 1);
     if (result.status === 'FAILED') {
-      message.error(t('mfg.mrp.rerunFailed', { reason: result.errorMessage ?? t('mfg.mrp.unknownReason') }));
+      message.error(
+        t('mfg.mrp.rerunFailed', { reason: result.errorMessage ?? t('mfg.mrp.unknownReason') }),
+      );
     } else {
       message.success(t('mfg.mrp.rerunCompleted', { runNo: result.runNo }));
     }
@@ -147,9 +151,24 @@ export default function MrpRunPage() {
         <Tag color={scmStatusColor(String(value))}>{scmStatusLabel(String(value), t)}</Tag>
       ),
     },
-    { title: t('mfg.mrp.demandLines'), dataIndex: 'demandLineCount', key: 'demandLineCount', width: 90 },
-    { title: t('mfg.mrp.snapshotLines'), dataIndex: 'snapshotLineCount', key: 'snapshotLineCount', width: 110 },
-    { title: t('mfg.mrp.plannedOrders'), dataIndex: 'plannedOrderCount', key: 'plannedOrderCount', width: 100 },
+    {
+      title: t('mfg.mrp.demandLines'),
+      dataIndex: 'demandLineCount',
+      key: 'demandLineCount',
+      width: 90,
+    },
+    {
+      title: t('mfg.mrp.snapshotLines'),
+      dataIndex: 'snapshotLineCount',
+      key: 'snapshotLineCount',
+      width: 110,
+    },
+    {
+      title: t('mfg.mrp.plannedOrders'),
+      dataIndex: 'plannedOrderCount',
+      key: 'plannedOrderCount',
+      width: 100,
+    },
     {
       title: t('mfg.mrp.startTime'),
       dataIndex: 'startTime',
@@ -174,10 +193,7 @@ export default function MrpRunPage() {
             {t('mfg.common.view')}
           </Button>
           {record.status !== 'RUNNING' && hasPermission('sys:erp:mrp:run') ? (
-            <Popconfirm
-              title={t('mfg.mrp.rerunConfirm')}
-              onConfirm={() => handleRerun(record.id)}
-            >
+            <Popconfirm title={t('mfg.mrp.rerunConfirm')} onConfirm={() => handleRerun(record.id)}>
               <Button type="link" size="small">
                 {t('mfg.mrp.rerun')}
               </Button>
@@ -193,7 +209,13 @@ export default function MrpRunPage() {
     { title: t('mfg.mrp.demandItem'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
     { title: t('mfg.mrp.bomNo'), dataIndex: 'bomNo', key: 'bomNo', width: 160 },
     { title: t('mfg.mrp.bomVersion'), dataIndex: 'bomVersion', key: 'bomVersion', width: 110 },
-    { title: t('mfg.prod.requiredQuantity'), dataIndex: 'quantity', key: 'quantity', width: 120, render: quantity },
+    {
+      title: t('mfg.prod.requiredQuantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 120,
+      render: quantity,
+    },
     { title: t('mfg.mrp.demandDate'), dataIndex: 'dueDate', key: 'dueDate', width: 120 },
   ];
 
@@ -233,7 +255,13 @@ export default function MrpRunPage() {
       width: 110,
       render: quantity,
     },
-    { title: t('mfg.mrp.netQuantity'), dataIndex: 'netQuantity', key: 'netQuantity', width: 110, render: quantity },
+    {
+      title: t('mfg.mrp.netQuantity'),
+      dataIndex: 'netQuantity',
+      key: 'netQuantity',
+      width: 110,
+      render: quantity,
+    },
     { title: t('mfg.mrp.demandDate'), dataIndex: 'needDate', key: 'needDate', width: 110 },
   ];
 
@@ -307,13 +335,21 @@ export default function MrpRunPage() {
                       name={[field.name, 'bomNo']}
                       rules={[{ required: true, message: t('mfg.mrp.bomNoRequired') }]}
                     >
-                      <Input placeholder={t('mfg.mrp.bomNoPlaceholder')} style={{ width: 160 }} maxLength={64} />
+                      <Input
+                        placeholder={t('mfg.mrp.bomNoPlaceholder')}
+                        style={{ width: 160 }}
+                        maxLength={64}
+                      />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'versionNo']}
                       rules={[{ required: true, message: t('mfg.mrp.bomVersionRequired') }]}
                     >
-                      <Input placeholder={t('mfg.mrp.bomVersion')} style={{ width: 110 }} maxLength={32} />
+                      <Input
+                        placeholder={t('mfg.mrp.bomVersion')}
+                        style={{ width: 110 }}
+                        maxLength={32}
+                      />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
@@ -350,7 +386,11 @@ export default function MrpRunPage() {
       </Modal>
       <Drawer
         open={detailOpen}
-        title={detail ? t('mfg.mrp.detailTitle', { runNo: detail.runNo }) : t('mfg.mrp.detailTitleFallback')}
+        title={
+          detail
+            ? t('mfg.mrp.detailTitle', { runNo: detail.runNo })
+            : t('mfg.mrp.detailTitleFallback')
+        }
         width={1000}
         onClose={() => setDetailOpen(false)}
         destroyOnHidden
@@ -359,14 +399,20 @@ export default function MrpRunPage() {
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} size="small" bordered>
               <Descriptions.Item label={t('mfg.common.status')}>
-                <Tag color={scmStatusColor(detail.status)}>
-                  {scmStatusLabel(detail.status, t)}
-                </Tag>
+                <Tag color={scmStatusColor(detail.status)}>{scmStatusLabel(detail.status, t)}</Tag>
               </Descriptions.Item>
-              <Descriptions.Item label={t('mfg.common.remark')}>{detail.remark ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('mfg.mrp.demandLines')}>{detail.demandLineCount}</Descriptions.Item>
-              <Descriptions.Item label={t('mfg.mrp.snapshotLines')}>{detail.snapshotLineCount}</Descriptions.Item>
-              <Descriptions.Item label={t('mfg.mrp.plannedOrders')}>{detail.plannedOrderCount}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.common.remark')}>
+                {detail.remark ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.demandLines')}>
+                {detail.demandLineCount}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.snapshotLines')}>
+                {detail.snapshotLineCount}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.plannedOrders')}>
+                {detail.plannedOrderCount}
+              </Descriptions.Item>
               <Descriptions.Item label={t('mfg.mrp.elapsed')}>
                 {formatTime(detail.startTime)} ~ {formatTime(detail.endTime)}
               </Descriptions.Item>

@@ -74,7 +74,12 @@ export default function BoardPage() {
 
   const columns: TableProps<MesTask>['columns'] = [
     { title: t('board.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 190 },
-    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    {
+      title: t('common.workOrderCode'),
+      dataIndex: 'workOrderCode',
+      key: 'workOrderCode',
+      width: 140,
+    },
     {
       title: t('common.operation'),
       key: 'operation',
@@ -143,7 +148,10 @@ export default function BoardPage() {
       <Card loading={loading}>
         <Row gutter={16}>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title={t('common.todayTarget')} value={formatQuantity(board?.targetQuantity)} />
+            <Statistic
+              title={t('common.todayTarget')}
+              value={formatQuantity(board?.targetQuantity)}
+            />
           </Col>
           <Col xs={24} sm={12} md={6}>
             <Statistic

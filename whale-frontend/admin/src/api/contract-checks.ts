@@ -106,7 +106,9 @@ export type AssertAnnouncementPublish = Assert<
 
 export type AssertFileInfoVO = Assert<SubsetOf<FileInfoVO, FileSchemas['FileInfoVO']>>;
 export type AssertFileQuotaVO = Assert<SubsetOf<FileQuotaVO, FileSchemas['FileQuotaVO']>>;
-export type AssertFileBucketQuotaVO = Assert<SubsetOf<FileBucketQuotaVO, FileSchemas['FileBucketQuotaVO']>>;
+export type AssertFileBucketQuotaVO = Assert<
+  SubsetOf<FileBucketQuotaVO, FileSchemas['FileBucketQuotaVO']>
+>;
 export type AssertFileQuotaSettingsVO = Assert<
   SubsetOf<FileQuotaSettingsVO, FileSchemas['FileQuotaSettingsVO']>
 >;

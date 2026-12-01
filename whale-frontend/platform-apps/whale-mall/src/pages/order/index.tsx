@@ -187,7 +187,10 @@ export default function OrderPage() {
             </Button>
           )}
           {row.status === 'SHIPPED' && (
-            <Popconfirm title={t('order.confirmReceiveTitle')} onConfirm={() => handleComplete(row)}>
+            <Popconfirm
+              title={t('order.confirmReceiveTitle')}
+              onConfirm={() => handleComplete(row)}
+            >
               <Button type="link" size="small">
                 {t('order.confirmReceive')}
               </Button>

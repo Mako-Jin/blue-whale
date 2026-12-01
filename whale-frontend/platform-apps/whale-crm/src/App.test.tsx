@@ -38,7 +38,9 @@ function autoMock(actual: object): Record<string, unknown> {
 vi.mock('./api/analytics', async (importOriginal) =>
   autoMock(await importOriginal<typeof analyticsApi>()),
 );
-vi.mock('./api/client', async (importOriginal) => autoMock(await importOriginal<typeof clientApi>()));
+vi.mock('./api/client', async (importOriginal) =>
+  autoMock(await importOriginal<typeof clientApi>()),
+);
 vi.mock('./api/commerce', async (importOriginal) =>
   autoMock(await importOriginal<typeof commerceApi>()),
 );
@@ -155,7 +157,15 @@ const page = <T,>(records: T[]) => ({ records, total: records.length, current: 1
  */
 const EMPTY = Object.assign([] as unknown[], page([]));
 
-const API_MODULES = [analyticsApi, clientApi, commerceApi, crmApi, customerToolsApi, marketingApi, serviceApi];
+const API_MODULES = [
+  analyticsApi,
+  clientApi,
+  commerceApi,
+  crmApi,
+  customerToolsApi,
+  marketingApi,
+  serviceApi,
+];
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -177,7 +187,13 @@ beforeEach(() => {
 
   // 客户详情 / 客户 360 是对象型接口：页面会直接读 detail.contacts.length，
   // 桩值必须给全数组字段，否则渲染期 TypeError 会盖掉文案断言。
-  const customer = { id: 1, customerCode: 'C-0001', name: 'Acme Corp', level: 'A', status: 'ACTIVE' };
+  const customer = {
+    id: 1,
+    customerCode: 'C-0001',
+    name: 'Acme Corp',
+    level: 'A',
+    status: 'ACTIVE',
+  };
   vi.mocked(crmApi.getCustomerDetail).mockResolvedValue({
     customer,
     contacts: [],
@@ -291,16 +307,15 @@ describe('whale-crm 语言回归', () => {
     ).toBeGreaterThan(0);
     // 空渲染会通过零中文断言，先证明页面真出了内容
     expect((window.document.body.textContent ?? '').length).toBeGreaterThan(120);
-    expect(window.document.body.querySelectorAll('.ant-card, .ant-table, .ant-statistic').length)
-      .toBeGreaterThan(0);
+    expect(
+      window.document.body.querySelectorAll('.ant-card, .ant-table, .ant-statistic').length,
+    ).toBeGreaterThan(0);
     expectNoChinese();
   });
 
   it('外壳菜单文案随语言切换', async () => {
     renderShell('/kb');
-    expect(
-      await screen.findByText('Whale CRM - Customer relationship management'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Whale CRM - Customer relationship management')).toBeTruthy();
     expect(screen.getAllByText('Knowledge base').length).toBeGreaterThan(0);
     expectNoChinese();
 
@@ -311,14 +326,14 @@ describe('whale-crm 语言回归', () => {
 
   it('切换语言后页面文案即时跟随', async () => {
     renderShell('/ar');
-    expect((await screen.findAllByText('Customer receivable reconciliation')).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      (await screen.findAllByText('Customer receivable reconciliation')).length,
+    ).toBeGreaterThan(0);
     fireEvent.click(screen.getByTestId('lang-switch'));
     expect((await screen.findAllByText('客户应收对账')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByTestId('lang-switch'));
-    expect((await screen.findAllByText('Customer receivable reconciliation')).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      (await screen.findAllByText('Customer receivable reconciliation')).length,
+    ).toBeGreaterThan(0);
   });
 });

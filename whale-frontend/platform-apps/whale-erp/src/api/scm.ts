@@ -376,12 +376,8 @@ export interface BatchTraceView {
 }
 
 /** 库存批次分页 */
-export function pageStockBatches(
-  params: ScmQueryParams = {},
-): Promise<PageResult<StockBatchView>> {
-  return http.get<PageResult<StockBatchView>>(
-    `/erp/v1/scm/stock/batch/page?${buildQuery(params)}`,
-  );
+export function pageStockBatches(params: ScmQueryParams = {}): Promise<PageResult<StockBatchView>> {
+  return http.get<PageResult<StockBatchView>>(`/erp/v1/scm/stock/batch/page?${buildQuery(params)}`);
 }
 
 /** 库存批次正反向追溯 */

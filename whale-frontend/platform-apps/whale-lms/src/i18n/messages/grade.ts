@@ -55,6 +55,7 @@ export const gradeMessages = defineMessages(
     'grade.noStandardAnswer': '(subjective questions have no standard answer)',
     'grade.questionScore': 'Score for this question',
     'grade.autoGraded': 'Auto-graded: {score}',
-    'grade.remarkPlaceholder': 'Grading remark (explain re-grading; it is recorded in the score version)',
+    'grade.remarkPlaceholder':
+      'Grading remark (explain re-grading; it is recorded in the score version)',
   },
 );

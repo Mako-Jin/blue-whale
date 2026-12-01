@@ -52,11 +52,7 @@ export default function TaskActionModal({
             name="targetNodeKey"
             label={t('task.targetNode')}
             rules={[{ required: true, message: t('task.targetNodeRequired') }]}
-            extra={
-              rollbackLoading
-                ? t('task.loadingNodes')
-                : t('task.nodeExtra')
-            }
+            extra={rollbackLoading ? t('task.loadingNodes') : t('task.nodeExtra')}
           >
             <AutoComplete
               options={rollbackOptions}

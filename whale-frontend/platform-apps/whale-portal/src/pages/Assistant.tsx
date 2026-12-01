@@ -93,7 +93,8 @@ export default function Assistant() {
           } else if (event === 'error') {
             closed = true;
             try {
-              const text = (JSON.parse(data) as { message?: string }).message ?? tt('assistant.msg.askFailed');
+              const text =
+                (JSON.parse(data) as { message?: string }).message ?? tt('assistant.msg.askFailed');
               message.error(text);
             } catch {
               message.error(tt('assistant.msg.askFailed'));
@@ -121,7 +122,10 @@ export default function Assistant() {
           onChange={handleAssistantChange}
           options={assistants.map((item) => ({ value: item.id, label: item.name ?? item.code }))}
           notFoundContent={
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('assistant.msg.noAssistant')} />
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={t('assistant.msg.noAssistant')}
+            />
           }
         />
         {sessionId ? (
@@ -142,10 +146,7 @@ export default function Assistant() {
         }}
       >
         {items.length === 0 && (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={t('assistant.empty')}
-          />
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('assistant.empty')} />
         )}
         {items.map((item, index) => (
           <div

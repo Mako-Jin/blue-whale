@@ -19,8 +19,7 @@ export const sealMessages = defineMessages(
     'seal.grantRecordsTitleFor': '授权记录 · {name}',
     'seal.previewTitle': '印章预览',
     'seal.previewTitleFor': '印章预览 · {name}',
-    'seal.previewHint':
-      '预览图为低分辨率并带半透明水印，仅用于识别；原图导出需单独授权并留审计。',
+    'seal.previewHint': '预览图为低分辨率并带半透明水印，仅用于识别；原图导出需单独授权并留审计。',
   },
   {
     'seal.namePlaceholder': 'Seal name keyword',

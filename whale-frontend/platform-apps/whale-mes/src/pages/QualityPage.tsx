@@ -297,9 +297,19 @@ function PlanPanel() {
       ),
     },
     { title: t('qa.plan.col.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
-    { title: t('qa.field.operationCode'), dataIndex: 'operationCode', key: 'operationCode', width: 120 },
+    {
+      title: t('qa.field.operationCode'),
+      dataIndex: 'operationCode',
+      key: 'operationCode',
+      width: 120,
+    },
     { title: t('qa.plan.col.sampleSize'), dataIndex: 'sampleSize', key: 'sampleSize', width: 90 },
-    { title: t('qa.plan.col.frequency'), dataIndex: 'frequencyMinutes', key: 'frequencyMinutes', width: 120 },
+    {
+      title: t('qa.plan.col.frequency'),
+      dataIndex: 'frequencyMinutes',
+      key: 'frequencyMinutes',
+      width: 120,
+    },
     {
       title: t('qa.plan.col.autoNcr'),
       dataIndex: 'autoNcr',
@@ -455,7 +465,9 @@ function PlanPanel() {
                   const seen = new Set<number>();
                   for (const item of items) {
                     if (seen.has(item.itemNo)) {
-                      return Promise.reject(new Error(t('qa.plan.itemNoDuplicated', { no: item.itemNo })));
+                      return Promise.reject(
+                        new Error(t('qa.plan.itemNoDuplicated', { no: item.itemNo })),
+                      );
                     }
                     seen.add(item.itemNo);
                   }
@@ -473,14 +485,22 @@ function PlanPanel() {
                       name={[field.name, 'itemNo']}
                       rules={[{ required: true, message: t('qa.plan.itemNo') }]}
                     >
-                      <InputNumber min={1} placeholder={t('qa.plan.itemNo')} style={{ width: 80 }} />
+                      <InputNumber
+                        min={1}
+                        placeholder={t('qa.plan.itemNo')}
+                        style={{ width: 80 }}
+                      />
                     </Form.Item>
                     <Form.Item
                       {...field}
                       name={[field.name, 'itemName']}
                       rules={[{ required: true, message: t('qa.plan.itemName') }]}
                     >
-                      <Input placeholder={t('qa.plan.itemName')} maxLength={128} style={{ width: 180 }} />
+                      <Input
+                        placeholder={t('qa.plan.itemName')}
+                        maxLength={128}
+                        style={{ width: 180 }}
+                      />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'inspectionMethod']}>
                       <Select
@@ -489,7 +509,11 @@ function PlanPanel() {
                       />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'standardText']}>
-                      <Input placeholder={t('qa.plan.standardText')} maxLength={128} style={{ width: 160 }} />
+                      <Input
+                        placeholder={t('qa.plan.standardText')}
+                        maxLength={128}
+                        style={{ width: 160 }}
+                      />
                     </Form.Item>
                     <Form.Item {...field} name={[field.name, 'minValue']}>
                       <InputNumber placeholder={t('qa.plan.minValue')} style={{ width: 100 }} />
@@ -575,7 +599,11 @@ function FirstArticleGateCard() {
           />
         </Form.Item>
         <Form.Item name="operationCode" label={t('qa.field.operationCode')}>
-          <Input allowClear placeholder={t('qa.gate.operationPlaceholder')} style={{ width: 200 }} />
+          <Input
+            allowClear
+            placeholder={t('qa.gate.operationPlaceholder')}
+            style={{ width: 200 }}
+          />
         </Form.Item>
         <Button type="primary" htmlType="submit">
           {t('qa.gate.query')}
@@ -741,7 +769,9 @@ function InspectionPanel({
     }
     try {
       const judged = await judgeMesInspectionTask(currentTask.id, values);
-      message.success(judged.status === 'FAILED' ? t('qa.insp.judgedFail') : t('qa.insp.judgedPass'));
+      message.success(
+        judged.status === 'FAILED' ? t('qa.insp.judgedFail') : t('qa.insp.judgedPass'),
+      );
       setJudgeOpen(false);
       await load();
     } catch {
@@ -752,11 +782,21 @@ function InspectionPanel({
   const columns: TableProps<MesInspectionTask>['columns'] = [
     { title: t('qa.insp.col.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 170 },
     { title: t('qa.insp.col.planNo'), dataIndex: 'planNo', key: 'planNo', width: 150 },
-    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    {
+      title: t('common.workOrderCode'),
+      dataIndex: 'workOrderCode',
+      key: 'workOrderCode',
+      width: 140,
+    },
     { title: t('common.operation'), dataIndex: 'operationCode', key: 'operationCode', width: 110 },
     { title: t('qa.col.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 150 },
     { title: t('qa.insp.col.sampleSize'), dataIndex: 'sampleSize', key: 'sampleSize', width: 90 },
-    { title: t('qa.insp.col.inspected'), dataIndex: 'inspectedQuantity', key: 'inspectedQuantity', width: 90 },
+    {
+      title: t('qa.insp.col.inspected'),
+      dataIndex: 'inspectedQuantity',
+      key: 'inspectedQuantity',
+      width: 90,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -968,16 +1008,31 @@ function InspectionPanel({
                     />
                   </Form.Item>
                   <Form.Item name={['results', index, 'measuredValue']}>
-                    <Input placeholder={t('qa.insp.placeholder.measuredText')} maxLength={128} style={{ width: 180 }} />
+                    <Input
+                      placeholder={t('qa.insp.placeholder.measuredText')}
+                      maxLength={128}
+                      style={{ width: 180 }}
+                    />
                   </Form.Item>
                   <Form.Item name={['results', index, 'numericValue']}>
-                    <InputNumber placeholder={t('qa.insp.placeholder.numeric')} style={{ width: 140 }} />
+                    <InputNumber
+                      placeholder={t('qa.insp.placeholder.numeric')}
+                      style={{ width: 140 }}
+                    />
                   </Form.Item>
                   <Form.Item name={['results', index, 'sampleNo']}>
-                    <InputNumber min={1} placeholder={t('qa.insp.placeholder.sampleNo')} style={{ width: 110 }} />
+                    <InputNumber
+                      min={1}
+                      placeholder={t('qa.insp.placeholder.sampleNo')}
+                      style={{ width: 110 }}
+                    />
                   </Form.Item>
                   <Form.Item name={['results', index, 'remark']}>
-                    <Input placeholder={t('common.remark')} maxLength={255} style={{ width: 200 }} />
+                    <Input
+                      placeholder={t('common.remark')}
+                      maxLength={255}
+                      style={{ width: 200 }}
+                    />
                   </Form.Item>
                 </Space>
               </Space>
@@ -1005,11 +1060,7 @@ function InspectionPanel({
           <Form.Item name="judge" label={t('qa.insp.field.judge')}>
             <Input maxLength={64} />
           </Form.Item>
-          <Alert
-            type="info"
-            showIcon
-            message={t('qa.insp.judgeHint')}
-          />
+          <Alert type="info" showIcon message={t('qa.insp.judgeHint')} />
         </Form>
       </Modal>
     </Space>
@@ -1125,8 +1176,18 @@ function NcrPanel() {
   const columns: TableProps<MesNcr>['columns'] = [
     { title: t('qa.ncr.col.no'), dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
     { title: t('qa.ncr.col.source'), dataIndex: 'sourceType', key: 'sourceType', width: 100 },
-    { title: t('qa.ncr.col.inspectionTask'), dataIndex: 'inspectionTaskNo', key: 'inspectionTaskNo', width: 160 },
-    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    {
+      title: t('qa.ncr.col.inspectionTask'),
+      dataIndex: 'inspectionTaskNo',
+      key: 'inspectionTaskNo',
+      width: 160,
+    },
+    {
+      title: t('common.workOrderCode'),
+      dataIndex: 'workOrderCode',
+      key: 'workOrderCode',
+      width: 140,
+    },
     { title: t('common.material'), dataIndex: 'itemName', key: 'itemName', width: 130 },
     { title: t('qa.col.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 150 },
     {
@@ -1493,7 +1554,12 @@ function ReworkPanel() {
   const columns: TableProps<MesReworkOrder>['columns'] = [
     { title: t('qa.rw.col.no'), dataIndex: 'reworkNo', key: 'reworkNo', width: 170 },
     { title: t('qa.ncr.col.no'), dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
-    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    {
+      title: t('common.workOrderCode'),
+      dataIndex: 'workOrderCode',
+      key: 'workOrderCode',
+      width: 140,
+    },
     { title: t('common.material'), dataIndex: 'itemName', key: 'itemName', width: 130 },
     { title: t('qa.col.batchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 150 },
     {
@@ -1845,7 +1911,12 @@ function SpcPanel() {
     { title: t('qa.spc.col.planItemId'), dataIndex: 'planItemId', key: 'planItemId', width: 110 },
     { title: t('common.operation'), dataIndex: 'operationCode', key: 'operationCode', width: 110 },
     { title: t('qa.spc.col.chartType'), dataIndex: 'chartType', key: 'chartType', width: 100 },
-    { title: t('qa.spc.col.subgroupSize'), dataIndex: 'subgroupSize', key: 'subgroupSize', width: 100 },
+    {
+      title: t('qa.spc.col.subgroupSize'),
+      dataIndex: 'subgroupSize',
+      key: 'subgroupSize',
+      width: 100,
+    },
     {
       title: t('qa.spc.col.limits'),
       key: 'limits',
@@ -2177,11 +2248,7 @@ function SpcPanel() {
               <InputNumber style={{ width: 160 }} />
             </Form.Item>
           </Space>
-          <Alert
-            type="info"
-            showIcon
-            message={t('qa.spc.sampleHint')}
-          />
+          <Alert type="info" showIcon message={t('qa.spc.sampleHint')} />
         </Form>
       </Modal>
     </Space>
@@ -2223,7 +2290,10 @@ function BoardPanel() {
       <Card loading={loading}>
         <Row gutter={[16, 16]}>
           <Col xs={24} sm={12} md={6}>
-            <Statistic title={t('qa.board.inspectionTasks')} value={board?.inspectionTaskCount ?? 0} />
+            <Statistic
+              title={t('qa.board.inspectionTasks')}
+              value={board?.inspectionTaskCount ?? 0}
+            />
           </Col>
           <Col xs={24} sm={12} md={6}>
             <Statistic title={t('qa.board.pendingTasks')} value={board?.pendingTaskCount ?? 0} />

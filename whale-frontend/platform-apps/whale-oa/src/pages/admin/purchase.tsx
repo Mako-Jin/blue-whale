@@ -273,14 +273,20 @@ export default function PurchaseAdminPage() {
             </Button>
           ) : null}
           {record.status === 'PENDING' && canEdit ? (
-            <Popconfirm title={t('admin.purchase.confirmCancel')} onConfirm={() => void handleCancel(record)}>
+            <Popconfirm
+              title={t('admin.purchase.confirmCancel')}
+              onConfirm={() => void handleCancel(record)}
+            >
               <Button type="link" size="small">
                 {t('admin.purchase.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'PENDING' && canDelete ? (
-            <Popconfirm title={t('admin.purchase.confirmDelete')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('admin.purchase.confirmDelete')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -328,7 +334,10 @@ export default function PurchaseAdminPage() {
           placeholder={t('admin.purchase.erpPush')}
           style={{ width: 130 }}
           value={pushStatus || undefined}
-          options={Object.entries(PUSH_META).map(([value, meta]) => ({ label: t(meta.labelKey), value }))}
+          options={Object.entries(PUSH_META).map(([value, meta]) => ({
+            label: t(meta.labelKey),
+            value,
+          }))}
           onChange={(value) => {
             setPushStatus((value as OaPurchasePushStatus) ?? '');
             setCurrent(1);
@@ -388,7 +397,11 @@ export default function PurchaseAdminPage() {
             <Input.TextArea rows={2} maxLength={512} showCount />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="expectedDate" label={t('admin.purchase.expectedDateLabel')} style={{ flex: 1 }}>
+            <Form.Item
+              name="expectedDate"
+              label={t('admin.purchase.expectedDateLabel')}
+              style={{ flex: 1 }}
+            >
               <DatePicker style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item
@@ -429,10 +442,18 @@ export default function PurchaseAdminPage() {
                       name={[field.name, 'itemCode']}
                       rules={[{ required: true, message: t('admin.purchase.itemCodeRequired') }]}
                     >
-                      <Input style={{ width: 160 }} placeholder={t('admin.purchase.itemCode')} maxLength={64} />
+                      <Input
+                        style={{ width: 160 }}
+                        placeholder={t('admin.purchase.itemCode')}
+                        maxLength={64}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'itemName']}>
-                      <Input style={{ width: 200 }} placeholder={t('admin.purchase.itemName')} maxLength={128} />
+                      <Input
+                        style={{ width: 200 }}
+                        placeholder={t('admin.purchase.itemName')}
+                        maxLength={128}
+                      />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'quantity']}
@@ -457,7 +478,11 @@ export default function PurchaseAdminPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'supplierAdvice']}>
-                      <Input style={{ width: 180 }} placeholder={t('admin.purchase.supplierAdvice')} maxLength={128} />
+                      <Input
+                        style={{ width: 180 }}
+                        placeholder={t('admin.purchase.supplierAdvice')}
+                        maxLength={128}
+                      />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
                       {t('admin.remove')}

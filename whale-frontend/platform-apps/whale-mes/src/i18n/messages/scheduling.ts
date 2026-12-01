@@ -41,7 +41,8 @@ export const schedulingMessages = defineMessages(
     'sched.plannedBy': 'Planned by',
     'sched.plannedByOptional': 'Optional',
     'sched.lock': 'Lock',
-    'sched.confirmLock': 'Locking makes this the basis for execution; it can no longer be cancelled?',
+    'sched.confirmLock':
+      'Locking makes this the basis for execution; it can no longer be cancelled?',
     'sched.locked': 'Schedule locked',
     'sched.confirmCancel': 'Cancel the schedule and release all slots?',
     'sched.cancelled': 'Schedule cancelled, slots released',

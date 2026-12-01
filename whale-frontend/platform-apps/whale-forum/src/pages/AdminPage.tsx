@@ -339,7 +339,11 @@ function AppealPanel() {
       width: 150,
       render: (value: string) => t('common.user', { id: value }),
     },
-    { title: t('admin.appealTargetColumn'), width: 150, render: (_, row) => appealTargetLabel(row) },
+    {
+      title: t('admin.appealTargetColumn'),
+      width: 150,
+      render: (_, row) => appealTargetLabel(row),
+    },
     { title: t('admin.appealReason'), dataIndex: 'reason', ellipsis: true },
     {
       title: t('common.status'),
@@ -423,7 +427,11 @@ function AppealPanel() {
           </>
         ) : null}
         <Form form={form} layout="vertical">
-          <Form.Item name="approved" label={t('admin.appealConclusion')} rules={[{ required: true }]}>
+          <Form.Item
+            name="approved"
+            label={t('admin.appealConclusion')}
+            rules={[{ required: true }]}
+          >
             <Segmented
               options={[
                 { label: t('common.approve'), value: 'APPROVED' },
@@ -859,11 +867,21 @@ function OpsPanel() {
         {status ? (
           <Descriptions size="small" column={3}>
             <Descriptions.Item label={t('admin.opsEngine')}>{status.engine}</Descriptions.Item>
-            <Descriptions.Item label={t('admin.opsIndexName')}>{status.indexName}</Descriptions.Item>
-            <Descriptions.Item label={t('admin.opsTokenSize')}>{status.ngramTokenSize}</Descriptions.Item>
-            <Descriptions.Item label={t('admin.opsTotalThreads')}>{status.totalThreads}</Descriptions.Item>
-            <Descriptions.Item label={t('admin.opsIndexedThreads')}>{status.indexedThreads}</Descriptions.Item>
-            <Descriptions.Item label={t('admin.opsPendingBackfill')}>{status.pendingBackfill}</Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsIndexName')}>
+              {status.indexName}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsTokenSize')}>
+              {status.ngramTokenSize}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsTotalThreads')}>
+              {status.totalThreads}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsIndexedThreads')}>
+              {status.indexedThreads}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('admin.opsPendingBackfill')}>
+              {status.pendingBackfill}
+            </Descriptions.Item>
           </Descriptions>
         ) : (
           <Text type="secondary">{t('common.loading')}</Text>
@@ -925,9 +943,7 @@ function OpsPanel() {
             />
           </>
         ) : (
-          <Text type="secondary">
-            {t('admin.opsHint')}
-          </Text>
+          <Text type="secondary">{t('admin.opsHint')}</Text>
         )}
       </Card>
     </Space>

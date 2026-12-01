@@ -142,7 +142,11 @@ export default function VideosPage() {
         <Card
           title={t('videos.featuredSeries')}
           size="small"
-          extra={<Typography.Text type="secondary">{t('videos.seriesCount', { count: seriesTotal })}</Typography.Text>}
+          extra={
+            <Typography.Text type="secondary">
+              {t('videos.seriesCount', { count: seriesTotal })}
+            </Typography.Text>
+          }
         >
           <Row gutter={[16, 16]}>
             {series.map((item) => (
@@ -159,7 +163,8 @@ export default function VideosPage() {
                       {item.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {item.creatorName || t('enum.series')} · {t('common.episodesCount', { count: item.episodeCount })}
+                      {item.creatorName || t('enum.series')} ·{' '}
+                      {t('common.episodesCount', { count: item.episodeCount })}
                     </Typography.Text>
                   </div>
                 </Card>
@@ -232,12 +237,15 @@ export default function VideosPage() {
                       {record.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {record.creatorName || t('common.creator')} · {formatDuration(record.durationMs)} ·{' '}
+                      {record.creatorName || t('common.creator')} ·{' '}
+                      {formatDuration(record.durationMs)} ·{' '}
                       {t('common.playsCount', { count: formatCount(record.playCount) })}
                     </Typography.Text>
                     <Space size={4} wrap style={{ marginTop: 6 }}>
                       {record.seriesId && record.seriesId > 0 ? (
-                        <Tag color="purple">{t('common.episodeNo', { no: record.episodeNo || 1 })}</Tag>
+                        <Tag color="purple">
+                          {t('common.episodeNo', { no: record.episodeNo || 1 })}
+                        </Tag>
                       ) : null}
                       <Tag color={record.playable ? 'green' : 'default'}>
                         {record.playable ? t('common.playable') : t('common.notPlayable')}

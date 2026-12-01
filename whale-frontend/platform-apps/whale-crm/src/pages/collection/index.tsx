@@ -657,10 +657,20 @@ export default function CollectionPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="contractId">
-          <InputNumber min={1} precision={0} placeholder={t('col.contractId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('col.contractId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('col.customerIdShort')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('col.customerIdShort')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select
@@ -745,9 +755,15 @@ export default function CollectionPage() {
         {detailPlan && (
           <>
             <Descriptions bordered size="small" column={2} style={{ marginBottom: 16 }}>
-              <Descriptions.Item label={t('col.contractId')}>{detailPlan.contractId}</Descriptions.Item>
-              <Descriptions.Item label={t('col.customerIdShort')}>{detailPlan.customerId}</Descriptions.Item>
-              <Descriptions.Item label={t('col.installmentNo')}>{detailPlan.installmentNo}</Descriptions.Item>
+              <Descriptions.Item label={t('col.contractId')}>
+                {detailPlan.contractId}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('col.customerIdShort')}>
+                {detailPlan.customerId}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('col.installmentNo')}>
+                {detailPlan.installmentNo}
+              </Descriptions.Item>
               <Descriptions.Item label={t('col.plannedAmount')}>
                 {formatAmount(detailPlan.plannedAmount)}
               </Descriptions.Item>
@@ -763,7 +779,9 @@ export default function CollectionPage() {
                 </Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('col.overdue')}>
-                {detailPlan.overdueDays ? t('col.overdueDays', { days: detailPlan.overdueDays }) : '-'}
+                {detailPlan.overdueDays
+                  ? t('col.overdueDays', { days: detailPlan.overdueDays })
+                  : '-'}
               </Descriptions.Item>
               <Descriptions.Item label={t('col.promiseDate')}>
                 {detailPlan.promiseDate || '-'}

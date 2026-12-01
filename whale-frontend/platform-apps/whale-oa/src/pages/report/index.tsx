@@ -200,7 +200,12 @@ export default function ReportPage() {
   const snapshotColumns: TableProps<OaReportSnapshot>['columns'] = [
     { title: t('misc.report.period'), dataIndex: 'period', key: 'period', width: 110 },
     { title: t('misc.report.rowCount'), dataIndex: 'rowCount', key: 'rowCount', width: 100 },
-    { title: t('misc.report.generator'), dataIndex: 'generatedByName', key: 'generatedByName', width: 120 },
+    {
+      title: t('misc.report.generator'),
+      dataIndex: 'generatedByName',
+      key: 'generatedByName',
+      width: 120,
+    },
     {
       title: t('misc.report.generateTime'),
       dataIndex: 'generatedAt',
@@ -226,8 +231,14 @@ export default function ReportPage() {
         title={t('misc.report.title')}
         extra={
           <Space>
-            {canManage ? <Button onClick={() => setSnapshotOpen(true)}>{t('misc.report.generateSnapshotAction')}</Button> : null}
-            {canExport ? <Button onClick={handleExport}>{t('misc.report.exportCsv')}</Button> : null}
+            {canManage ? (
+              <Button onClick={() => setSnapshotOpen(true)}>
+                {t('misc.report.generateSnapshotAction')}
+              </Button>
+            ) : null}
+            {canExport ? (
+              <Button onClick={handleExport}>{t('misc.report.exportCsv')}</Button>
+            ) : null}
           </Space>
         }
       >
@@ -310,7 +321,11 @@ export default function ReportPage() {
       </Modal>
 
       <Modal
-        title={viewResult ? tt('misc.report.snapshotTitle', { title: viewResult.title }) : t('misc.report.snapshotContent')}
+        title={
+          viewResult
+            ? tt('misc.report.snapshotTitle', { title: viewResult.title })
+            : t('misc.report.snapshotContent')
+        }
         open={viewOpen}
         width={960}
         footer={null}

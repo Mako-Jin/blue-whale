@@ -43,7 +43,8 @@ export const scene3dMessages = defineMessages(
       'Bar height reflects the share of completed production orders; figures come from ERP production orders and stock balances. When the data source is unavailable the page degrades explicitly and shows no fabricated figures.',
     '3d.webgl.message': 'WebGL cannot be initialized in the current environment',
     '3d.degraded.message': 'Manufacturing data source unavailable, degraded',
-    '3d.degraded.description': 'ERP did not respond or is unauthorized; no output figures are shown',
+    '3d.degraded.description':
+      'ERP did not respond or is unauthorized; no output figures are shown',
     '3d.scene': 'Scene',
     '3d.selectScene': 'Select a 3D scene',
     '3d.selectScenePlaceholder': 'Select a scene',

@@ -129,10 +129,12 @@ export default function SeriesDetailPage() {
             ) : null}
             <Space wrap size={16}>
               <Typography.Text type="secondary">
-                {t('detail.creatorLabel')}{series.creatorName || '-'}
+                {t('detail.creatorLabel')}
+                {series.creatorName || '-'}
               </Typography.Text>
               <Typography.Text type="secondary">
-                {t('common.listedAt')}{formatDateTime(series.publishedAt)}
+                {t('common.listedAt')}
+                {formatDateTime(series.publishedAt)}
               </Typography.Text>
             </Space>
           </div>
@@ -142,10 +144,15 @@ export default function SeriesDetailPage() {
       <Card
         title={t('detail.episodeList')}
         size="small"
-        extra={<Typography.Text type="secondary">{t('detail.onlyPublishedEpisodes')}</Typography.Text>}
+        extra={
+          <Typography.Text type="secondary">{t('detail.onlyPublishedEpisodes')}</Typography.Text>
+        }
       >
         {episodes.length === 0 ? (
-          <Empty description={t('detail.noPublishedEpisodes')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+          <Empty
+            description={t('detail.noPublishedEpisodes')}
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+          />
         ) : (
           <Row gutter={[16, 16]}>
             {episodes.map((episode) => (
@@ -162,7 +169,8 @@ export default function SeriesDetailPage() {
                       {t('common.episodeNo', { no: episode.episodeNo || 1 })} · {episode.title}
                     </Typography.Text>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                      {formatDuration(episode.durationMs)} · {t('common.playsCount', { count: formatCount(episode.playCount) })}
+                      {formatDuration(episode.durationMs)} ·{' '}
+                      {t('common.playsCount', { count: formatCount(episode.playCount) })}
                     </Typography.Text>
                     <Tag style={{ marginTop: 6 }} color={episode.playable ? 'green' : 'default'}>
                       {episode.playable ? t('common.playable') : t('common.notPlayable')}

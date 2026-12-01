@@ -14,12 +14,7 @@ import App from './App';
 import BindingFormModal from './components/BindingFormModal';
 import NodeFormModal from './components/NodeFormModal';
 import { AntdLocaleProvider, I18nProvider } from './i18n';
-import type {
-  MfgBoardView,
-  NavigationSceneView,
-  SceneDetailView,
-  SceneView,
-} from './api/scene';
+import type { MfgBoardView, NavigationSceneView, SceneDetailView, SceneView } from './api/scene';
 
 // 夹具字段值全部用英文：后端原样展示的数据不能误判成界面写死中文。
 const scene: SceneView = {
@@ -106,8 +101,7 @@ vi.mock('./api/scene', () => ({
       navigationNodeLimit: 200,
     }),
   fetchNavigation: () => Promise.resolve(navigation),
-  fetchScenePage: () =>
-    Promise.resolve({ records: [scene], total: 1, current: 1, size: 20 }),
+  fetchScenePage: () => Promise.resolve({ records: [scene], total: 1, current: 1, size: 20 }),
   fetchSceneDetail: () => Promise.resolve(detail),
   fetchManufacturingBoard: () => Promise.resolve(board),
   fetchScenePreference: () => Promise.resolve({ viewMode: '2D', defaultSceneKey: 'main-scene' }),

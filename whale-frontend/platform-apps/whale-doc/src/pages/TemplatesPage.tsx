@@ -354,9 +354,7 @@ export default function TemplatesPage() {
       >
         <Form form={form} layout="vertical" preserve={false}>
           <Form.Item name="spaceId" label={t('template.fieldSpace')} initialValue={0}>
-            <Select
-              options={[{ value: 0, label: t('template.tenantOption') }, ...spaceOptions]}
-            />
+            <Select options={[{ value: 0, label: t('template.tenantOption') }, ...spaceOptions]} />
           </Form.Item>
           <Form.Item
             name="name"
@@ -417,7 +415,11 @@ export default function TemplatesPage() {
           <Form.Item name="parentId" label={t('workspace.parentNode')} initialValue={0}>
             <TreeSelect
               treeData={[
-                { title: t('workspace.rootFolder'), value: 0, children: toParentOptions(applyTree) },
+                {
+                  title: t('workspace.rootFolder'),
+                  value: 0,
+                  children: toParentOptions(applyTree),
+                },
               ]}
               treeDefaultExpandAll
               placeholder={t('template.parentPlaceholder')}

@@ -55,7 +55,11 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
       dataIndex: 'level',
       width: 100,
       render: (level: ValidationIssue['level']) =>
-        level === 'ERROR' ? <Tag color="red">{t('definition.error')}</Tag> : <Tag color="orange">{t('definition.warning')}</Tag>,
+        level === 'ERROR' ? (
+          <Tag color="red">{t('definition.error')}</Tag>
+        ) : (
+          <Tag color="orange">{t('definition.warning')}</Tag>
+        ),
     },
     { title: t('definition.validateCode'), dataIndex: 'code', width: 240 },
     { title: t('definition.description'), dataIndex: 'message' },
@@ -145,9 +149,15 @@ export default function DefinitionDialogs({ controller }: DefinitionDialogsProps
                   <Tag color="red">{t('definition.invalid')}</Tag>
                 )}
               </Descriptions.Item>
-              <Descriptions.Item label={t('definition.mode')}>{validateResult.mode}</Descriptions.Item>
-              <Descriptions.Item label={t('common.nodeCount')}>{validateResult.nodeCount}</Descriptions.Item>
-              <Descriptions.Item label={t('common.flowCount')}>{validateResult.flowCount}</Descriptions.Item>
+              <Descriptions.Item label={t('definition.mode')}>
+                {validateResult.mode}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.nodeCount')}>
+                {validateResult.nodeCount}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('common.flowCount')}>
+                {validateResult.flowCount}
+              </Descriptions.Item>
             </Descriptions>
             {issueRows.length === 0 ? (
               <Text type="secondary">{t('definition.noIssues')}</Text>

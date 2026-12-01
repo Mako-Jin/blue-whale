@@ -67,16 +67,19 @@ export default function UnionDashboardPage() {
     },
   ];
 
-  const load = useCallback(async (statDate: Dayjs) => {
-    setLoading(true);
-    try {
-      setOverview(await getUnionOverview(statDate.format('YYYY-MM-DD')));
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : t('dashboard.unionLoadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+  const load = useCallback(
+    async (statDate: Dayjs) => {
+      setLoading(true);
+      try {
+        setOverview(await getUnionOverview(statDate.format('YYYY-MM-DD')));
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : t('dashboard.unionLoadFailed'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t],
+  );
 
   useEffect(() => {
     void load(date);

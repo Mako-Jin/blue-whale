@@ -21,7 +21,8 @@ export const discoveryMessages = defineMessages(
   },
   {
     'discovery.title': 'Discover',
-    'discovery.desc': 'Featured threads and tag pages aggregate across boards you are allowed to view.',
+    'discovery.desc':
+      'Featured threads and tag pages aggregate across boards you are allowed to view.',
     'discovery.modeEssence': 'Featured',
     'discovery.modeTag': 'Tags',
     'discovery.allBoards': 'All boards',

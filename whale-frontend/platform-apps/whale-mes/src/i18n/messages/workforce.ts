@@ -343,7 +343,8 @@ export const workforceMessages = defineMessages(
     'wf.perf.col.lockedBy': 'Locked by',
     'wf.perf.tag.locked': 'Locked',
     'wf.perf.tag.unlocked': 'Unlocked',
-    'wf.perf.lockAlert': 'Monthly performance for this period is locked; no recalculation or re-lock',
+    'wf.perf.lockAlert':
+      'Monthly performance for this period is locked; no recalculation or re-lock',
     'wf.perf.aggregateBtn': 'Aggregate period',
     'wf.perf.lockBtn': 'Lock month',
     'wf.perf.lockHint': 'Switch to monthly statistics to lock',

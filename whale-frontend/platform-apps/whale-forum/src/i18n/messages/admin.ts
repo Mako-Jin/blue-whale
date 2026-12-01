@@ -93,7 +93,8 @@ export const adminMessages = defineMessages(
     'admin.opsTotalThreads': '帖子总数',
     'admin.opsIndexedThreads': '已建索引',
     'admin.opsPendingBackfill': '待回填',
-    'admin.opsIndexHint': '关键词短于分词长度时自动回退 LIKE；回填只是把历史帖的纯文本补上，可重复执行。',
+    'admin.opsIndexHint':
+      '关键词短于分词长度时自动回退 LIKE；回填只是把历史帖的纯文本补上，可重复执行。',
     'admin.opsReconcileTitle': '计数对账',
     'admin.opsReportOnly': '只报告',
     'admin.opsReportAndFix': '报告并修正',
@@ -137,7 +138,8 @@ export const adminMessages = defineMessages(
     'admin.appealReviewSubmit': 'Submit review',
     'admin.appealConclusion': 'Decision',
     'admin.appealReviewOpinion': 'Review notes',
-    'admin.appealReviewHint': 'Approving a mute appeal unmutes the user; threads and posts must be restored manually',
+    'admin.appealReviewHint':
+      'Approving a mute appeal unmutes the user; threads and posts must be restored manually',
     'admin.reportLoadFailed': 'Failed to load reports',
     'admin.reportClosedToast': 'Case closed; the reporter will be notified',
     'admin.reportHandleFailed': 'Failed to process',
@@ -197,7 +199,8 @@ export const adminMessages = defineMessages(
     'admin.opsTotalThreads': 'Total threads',
     'admin.opsIndexedThreads': 'Indexed',
     'admin.opsPendingBackfill': 'Pending backfill',
-    'admin.opsIndexHint': 'Keywords shorter than the token size fall back to LIKE; backfill only adds historical plain text and is safe to repeat.',
+    'admin.opsIndexHint':
+      'Keywords shorter than the token size fall back to LIKE; backfill only adds historical plain text and is safe to repeat.',
     'admin.opsReconcileTitle': 'Counter reconciliation',
     'admin.opsReportOnly': 'Report only',
     'admin.opsReportAndFix': 'Report and fix',
@@ -210,6 +213,7 @@ export const adminMessages = defineMessages(
     'admin.opsBefore': 'Displayed',
     'admin.opsActual': 'Actual',
     'admin.opsFixed': 'Fixed',
-    'admin.opsHint': 'Reconciliation corrects reply / like / collect counters from detail rows; views have no per-event log and are excluded.',
+    'admin.opsHint':
+      'Reconciliation corrects reply / like / collect counters from detail rows; views have no per-event log and are excluded.',
   },
 );

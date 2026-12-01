@@ -96,7 +96,9 @@ export default function DocumentTemplatePage() {
       setData(page.records);
       setTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('document.templatePage.queryFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('document.templatePage.queryFailed'),
+      );
       setData([]);
       setTotal(0);
     } finally {
@@ -157,7 +159,9 @@ export default function DocumentTemplatePage() {
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('document.templatePage.saveFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('document.templatePage.saveFailed'),
+      );
     } finally {
       setSaving(false);
     }
@@ -169,7 +173,9 @@ export default function DocumentTemplatePage() {
       message.success(t('document.templatePage.deleted'));
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('document.templatePage.deleteFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('document.templatePage.deleteFailed'),
+      );
     }
   };
 
@@ -219,7 +225,10 @@ export default function DocumentTemplatePage() {
             <Button type="link" size="small" onClick={() => openEdit(record)}>
               {t('common.edit')}
             </Button>
-            <Popconfirm title={t('document.templatePage.deleteConfirm')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('document.templatePage.deleteConfirm')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -324,7 +333,11 @@ export default function DocumentTemplatePage() {
             >
               <Select options={DOC_TYPE_OPTIONS} />
             </Form.Item>
-            <Form.Item name="version" label={t('document.templatePage.versionNo')} style={{ flex: 1 }}>
+            <Form.Item
+              name="version"
+              label={t('document.templatePage.versionNo')}
+              style={{ flex: 1 }}
+            >
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
             <Form.Item name="status" label={t('common.status')} style={{ flex: 1 }}>
@@ -346,7 +359,12 @@ export default function DocumentTemplatePage() {
             <Input.TextArea rows={6} placeholder={t('document.templatePage.bodyPlaceholder')} />
           </Form.Item>
           <Form.Item name="remark" label={t('common.remark')}>
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('document.optional')} />
+            <Input.TextArea
+              rows={2}
+              maxLength={255}
+              showCount
+              placeholder={t('document.optional')}
+            />
           </Form.Item>
         </Form>
       </Modal>

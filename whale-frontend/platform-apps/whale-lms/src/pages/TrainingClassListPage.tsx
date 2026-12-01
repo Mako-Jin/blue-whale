@@ -252,7 +252,10 @@ export default function TrainingClassListPage() {
                   </Popconfirm>
                 )}
                 {canDelete && row.status === 'DRAFT' && (
-                  <Popconfirm title={t('training.deleteConfirm')} onConfirm={() => void onDelete(row)}>
+                  <Popconfirm
+                    title={t('training.deleteConfirm')}
+                    onConfirm={() => void onDelete(row)}
+                  >
                     <Button size="small" type="link" danger>
                       {t('common.delete')}
                     </Button>

@@ -399,7 +399,11 @@ function TeamMemberPanel() {
               {t('common.edit')}
             </Button>
             <Popconfirm
-              title={record.status === 'ENABLED' ? t('wf.team.confirmDisable') : t('wf.team.confirmEnable')}
+              title={
+                record.status === 'ENABLED'
+                  ? t('wf.team.confirmDisable')
+                  : t('wf.team.confirmEnable')
+              }
               okText={t('common.confirm')}
               cancelText={t('common.cancel')}
               onConfirm={() => void toggleStatus(record)}
@@ -465,7 +469,11 @@ function TeamMemberPanel() {
         width={640}
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="teamId" label={t('common.team')} rules={[{ required: true, message: t('common.selectTeam') }]}>
+          <Form.Item
+            name="teamId"
+            label={t('common.team')}
+            rules={[{ required: true, message: t('common.selectTeam') }]}
+          >
             <Select showSearch optionFilterProp="label" options={masterDataOptions(teams)} />
           </Form.Item>
           <Form.Item
@@ -663,7 +671,12 @@ function ShiftPanel() {
     { title: t('common.shift'), dataIndex: 'shiftCode', key: 'shiftCode', width: 100 },
     { title: t('common.team'), dataIndex: 'teamCode', key: 'teamCode', width: 110 },
     { title: t('common.station'), dataIndex: 'stationCode', key: 'stationCode', width: 110 },
-    { title: t('common.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 110 },
+    {
+      title: t('common.workCenter'),
+      dataIndex: 'workCenterCode',
+      key: 'workCenterCode',
+      width: 110,
+    },
     { title: t('common.employee'), dataIndex: 'employeeName', key: 'employeeName', width: 110 },
     {
       title: t('wf.shift.col.primary'),
@@ -802,7 +815,11 @@ function ShiftPanel() {
           >
             <Select showSearch optionFilterProp="label" options={codeOptions(shifts)} />
           </Form.Item>
-          <Form.Item name="teamId" label={t('common.team')} rules={[{ required: true, message: t('common.selectTeam') }]}>
+          <Form.Item
+            name="teamId"
+            label={t('common.team')}
+            rules={[{ required: true, message: t('common.selectTeam') }]}
+          >
             <Select showSearch optionFilterProp="label" options={masterDataOptions(teams)} />
           </Form.Item>
           <Form.Item
@@ -981,10 +998,30 @@ function HandoverPanel() {
       render: (value: string) => formatDate(value),
     },
     { title: t('common.team'), dataIndex: 'teamCode', key: 'teamCode', width: 110 },
-    { title: t('wf.handover.col.fromShift'), dataIndex: 'fromShiftCode', key: 'fromShiftCode', width: 100 },
-    { title: t('wf.handover.col.toShift'), dataIndex: 'toShiftCode', key: 'toShiftCode', width: 100 },
-    { title: t('wf.handover.col.fromEmployee'), dataIndex: 'fromEmployeeName', key: 'fromEmployeeName', width: 100 },
-    { title: t('wf.handover.col.toEmployee'), dataIndex: 'toEmployeeName', key: 'toEmployeeName', width: 100 },
+    {
+      title: t('wf.handover.col.fromShift'),
+      dataIndex: 'fromShiftCode',
+      key: 'fromShiftCode',
+      width: 100,
+    },
+    {
+      title: t('wf.handover.col.toShift'),
+      dataIndex: 'toShiftCode',
+      key: 'toShiftCode',
+      width: 100,
+    },
+    {
+      title: t('wf.handover.col.fromEmployee'),
+      dataIndex: 'fromEmployeeName',
+      key: 'fromEmployeeName',
+      width: 100,
+    },
+    {
+      title: t('wf.handover.col.toEmployee'),
+      dataIndex: 'toEmployeeName',
+      key: 'toEmployeeName',
+      width: 100,
+    },
     { title: t('wf.handover.col.content'), dataIndex: 'content', key: 'content', ellipsis: true },
     {
       title: t('common.status'),
@@ -1094,7 +1131,11 @@ function HandoverPanel() {
           <Form.Item name="handoverNo" label={t('wf.handover.col.no')}>
             <Input maxLength={64} placeholder={t('wf.handover.autoNo')} />
           </Form.Item>
-          <Form.Item name="teamId" label={t('common.team')} rules={[{ required: true, message: t('common.selectTeam') }]}>
+          <Form.Item
+            name="teamId"
+            label={t('common.team')}
+            rules={[{ required: true, message: t('common.selectTeam') }]}
+          >
             <Select showSearch optionFilterProp="label" options={masterDataOptions(teams)} />
           </Form.Item>
           <Form.Item
@@ -1288,7 +1329,12 @@ function WorkHourPanel() {
       render: (value: string) => formatDate(value),
     },
     { title: t('wf.hour.col.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 140 },
-    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    {
+      title: t('common.workOrderCode'),
+      dataIndex: 'workOrderCode',
+      key: 'workOrderCode',
+      width: 140,
+    },
     {
       title: t('common.startTime'),
       dataIndex: 'startAt',
@@ -1491,10 +1537,12 @@ function PerformancePanel() {
   const [lockForm] = Form.useForm<{ lockedBy: string }>();
   const { t } = useI18n();
   const canAggregate = hasPermission('sys:mes:workforce:performance');
-  const performanceLevelOptions = Object.entries(PERFORMANCE_LEVEL_LABEL_KEYS).map(([value, key]) => ({
-    value,
-    label: t(key),
-  }));
+  const performanceLevelOptions = Object.entries(PERFORMANCE_LEVEL_LABEL_KEYS).map(
+    ([value, key]) => ({
+      value,
+      label: t(key),
+    }),
+  );
   const canLock = hasPermission('sys:mes:workforce:lock');
 
   const periodCode = statLevel === 'DAILY' ? period.format('YYYYMMDD') : period.format('YYYYMM');
@@ -1655,9 +1703,7 @@ function PerformancePanel() {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      {periodLocked && (
-        <Alert type="warning" showIcon message={t('wf.perf.lockAlert')} />
-      )}
+      {periodLocked && <Alert type="warning" showIcon message={t('wf.perf.lockAlert')} />}
       <Space wrap>
         <Select
           style={{ width: 130 }}

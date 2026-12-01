@@ -199,11 +199,7 @@ function InvoiceFormModal({ open, initial, onCancel, onSaved }: InvoiceFormModal
   return (
     <Modal
       open={open}
-      title={
-        initial
-          ? t('inv.editTitle', { invoiceNo: initial.invoiceNo })
-          : t('inv.createTitle')
-      }
+      title={initial ? t('inv.editTitle', { invoiceNo: initial.invoiceNo }) : t('inv.createTitle')}
       width={1000}
       confirmLoading={saving}
       okText={t('common.save')}
@@ -423,12 +419,18 @@ function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
             <Descriptions.Item label={t('inv.requestType')}>
               {labelOf(INVOICE_REQUEST_TYPE_LABEL_KEYS, detail.requestType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('inv.originInvoiceId')}>{detail.originInvoiceId ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.originInvoiceId')}>
+              {detail.originInvoiceId ?? '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('common.customer')}>
               {detail.customerName || detail.customerCode || '-'}
             </Descriptions.Item>
-            <Descriptions.Item label={t('inv.contractNo')}>{detail.contractNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('inv.amount')}>{formatAmount(detail.amount)}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.contractNo')}>
+              {detail.contractNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('inv.amount')}>
+              {formatAmount(detail.amount)}
+            </Descriptions.Item>
             <Descriptions.Item label={t('inv.availableAmount')}>
               {formatAmount(detail.availableAmount)}
             </Descriptions.Item>
@@ -438,10 +440,16 @@ function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
             <Descriptions.Item label={t('inv.titleType')}>
               {labelOf(INVOICE_TITLE_TYPE_LABEL_KEYS, detail.titleType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('inv.invoiceTitle')}>{detail.invoiceTitle || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.invoiceTitle')}>
+              {detail.invoiceTitle || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('inv.taxNo')}>{detail.taxNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('inv.invoiceCode')}>{detail.invoiceCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('inv.invoiceNumber')}>{detail.invoiceNumber || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.invoiceCode')}>
+              {detail.invoiceCode || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('inv.invoiceNumber')}>
+              {detail.invoiceNumber || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('inv.issuedAmount')}>
               {formatAmount(detail.issuedAmount)}
             </Descriptions.Item>
@@ -449,9 +457,15 @@ function InvoiceDetailDrawer({ invoiceId, onClose }: InvoiceDetailDrawerProps) {
               {formatDateTime(detail.issuedAt)}
             </Descriptions.Item>
             <Descriptions.Item label={t('inv.courier')}>{detail.courier || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('inv.trackingNo')}>{detail.trackingNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('inv.sentAt')}>{formatDateTime(detail.sentAt)}</Descriptions.Item>
-            <Descriptions.Item label={t('inv.redFlushReason')}>{detail.redFlushReason || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('inv.trackingNo')}>
+              {detail.trackingNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('inv.sentAt')}>
+              {formatDateTime(detail.sentAt)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('inv.redFlushReason')}>
+              {detail.redFlushReason || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('inv.redFlushedAt')}>
               {formatDateTime(detail.redFlushedAt)}
             </Descriptions.Item>
@@ -726,7 +740,9 @@ export default function InvoicePage() {
               <Popconfirm
                 title={t('inv.submitTitle')}
                 description={t('inv.submitDesc')}
-                onConfirm={() => void runAction(() => submitInvoice(row.id), t('inv.submitSuccess'))}
+                onConfirm={() =>
+                  void runAction(() => submitInvoice(row.id), t('inv.submitSuccess'))
+                }
               >
                 <Button size="small" type="link">
                   {t('common.submit')}
@@ -754,7 +770,9 @@ export default function InvoicePage() {
               <Popconfirm
                 title={t('inv.cancelTitle')}
                 description={t('inv.cancelDesc')}
-                onConfirm={() => void runAction(() => cancelInvoice(row.id), t('inv.cancelSuccess'))}
+                onConfirm={() =>
+                  void runAction(() => cancelInvoice(row.id), t('inv.cancelSuccess'))
+                }
               >
                 <Button size="small" type="link" danger>
                   {t('common.cancel')}
@@ -793,10 +811,20 @@ export default function InvoicePage() {
           <Input placeholder={t('inv.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 120 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 120 }}
+          />
         </Form.Item>
         <Form.Item name="contractId">
-          <InputNumber min={1} precision={0} placeholder={t('inv.contractIdPlaceholder')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('inv.contractIdPlaceholder')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select

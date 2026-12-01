@@ -105,10 +105,7 @@ export function decodeLocale(raw?: string | null): Language | null {
  * @param language 目标语言
  * @returns 写入结束（失败不抛，本地切换已生效）
  */
-export async function persistLocale(
-  gateway: UserConfigGateway,
-  language: Language,
-): Promise<void> {
+export async function persistLocale(gateway: UserConfigGateway, language: Language): Promise<void> {
   try {
     await gateway.save(UI_LOCALE_CONFIG_KEY, encodeLocale(language));
   } catch (error) {

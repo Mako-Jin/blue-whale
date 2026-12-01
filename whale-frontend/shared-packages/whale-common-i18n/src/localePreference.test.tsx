@@ -32,10 +32,7 @@ const { I18nProvider, useI18n } = createI18n({
   'en-US': { 'shell.title': 'Shell' },
 });
 
-const { LocalePreferenceSync, persistLocale: persist } = createLocalePreference(
-  useI18n,
-  gateway,
-);
+const { LocalePreferenceSync, persistLocale: persist } = createLocalePreference(useI18n, gateway);
 
 /** 把同步组件挂在 Provider 里渲染 */
 function renderSync() {

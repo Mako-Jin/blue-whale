@@ -159,7 +159,10 @@ function DashboardPanel() {
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title={t('an.monthTargetRate')} value={percent(data.targetCompletionRate)} />
+                <Statistic
+                  title={t('an.monthTargetRate')}
+                  value={percent(data.targetCompletionRate)}
+                />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
@@ -174,7 +177,10 @@ function DashboardPanel() {
             </Col>
             <Col xs={24} sm={12} md={6}>
               <Card>
-                <Statistic title={t('an.weightedPipeline')} value={money(data.weightedPipelineAmount)} />
+                <Statistic
+                  title={t('an.weightedPipeline')}
+                  value={money(data.weightedPipelineAmount)}
+                />
               </Card>
             </Col>
             <Col xs={24} sm={12} md={6}>
@@ -223,7 +229,12 @@ function FunnelPanel() {
       render: (value: string | null | undefined, row) => value || row.stage,
     },
     { title: t('an.count'), dataIndex: 'count', width: 120 },
-    { title: t('common.amount'), dataIndex: 'amount', width: 160, render: (value?: number) => money(value) },
+    {
+      title: t('common.amount'),
+      dataIndex: 'amount',
+      width: 160,
+      render: (value?: number) => money(value),
+    },
     {
       title: t('an.conversionRate'),
       dataIndex: 'conversionRate',
@@ -556,12 +567,7 @@ function SnapshotPanel() {
         </Space>
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message={t('an.snapshotNotice')}
-      />
+      <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t('an.snapshotNotice')} />
       <Table<MetricSnapshot>
         rowKey="id"
         loading={loading}
@@ -590,7 +596,11 @@ function SnapshotPanel() {
             width: 160,
             render: (value?: number) => (value == null ? '-' : value),
           },
-          { title: t('an.extra'), dataIndex: 'metricExtra', render: (value?: string) => value || '-' },
+          {
+            title: t('an.extra'),
+            dataIndex: 'metricExtra',
+            render: (value?: string) => value || '-',
+          },
         ]}
       />
     </Card>

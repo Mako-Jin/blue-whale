@@ -37,7 +37,9 @@ export default function DefinitionMeta({
         onChange={(event) => onNameChange(event.target.value)}
       />
       {definitionId ? (
-        <Typography.Text type="secondary">{t('designer.idLabel', { id: definitionId })}</Typography.Text>
+        <Typography.Text type="secondary">
+          {t('designer.idLabel', { id: definitionId })}
+        </Typography.Text>
       ) : (
         <Tag color="orange">{t('designer.unsaved')}</Tag>
       )}

@@ -124,7 +124,9 @@ export default function MyExamPage() {
                           type="link"
                           onClick={() => navigate(`/attempt/${row.id}`)}
                         >
-                          {row.status === 'IN_PROGRESS' ? t('exam.continueAttempt') : t('exam.viewResult')}
+                          {row.status === 'IN_PROGRESS'
+                            ? t('exam.continueAttempt')
+                            : t('exam.viewResult')}
                         </Button>
                       </Space>
                     ),

@@ -153,7 +153,10 @@ export default function MpsPage() {
             </Popconfirm>
           ) : null}
           {record.status === 'DRAFT' && hasPermission('sys:erp:mps:cancel') ? (
-            <Popconfirm title={t('mfg.mps.cancelConfirm')} onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm
+              title={t('mfg.mps.cancelConfirm')}
+              onConfirm={() => handleCancel(record.id)}
+            >
               <Button type="link" size="small" danger>
                 {t('mfg.common.cancel')}
               </Button>
@@ -270,7 +273,11 @@ export default function MpsPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('mfg.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('mfg.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
                       {t('mfg.common.delete')}
@@ -290,7 +297,11 @@ export default function MpsPage() {
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? t('mfg.mps.detailTitle', { planNo: detail.planNo }) : t('mfg.mps.detailTitleFallback')}
+        title={
+          detail
+            ? t('mfg.mps.detailTitle', { planNo: detail.planNo })
+            : t('mfg.mps.detailTitleFallback')
+        }
         footer={null}
         width={880}
         onCancel={() => setDetail(null)}
@@ -303,7 +314,9 @@ export default function MpsPage() {
               <span>
                 {t('mfg.common.statusWithValue', { value: scmStatusLabel(detail.status, t) })}
               </span>
-              <span>{t('mfg.mps.totalPlannedWithValue', { value: quantity(detail.totalPlanned) })}</span>
+              <span>
+                {t('mfg.mps.totalPlannedWithValue', { value: quantity(detail.totalPlanned) })}
+              </span>
             </Space>
             <Table<MpsLineView>
               rowKey="lineNo"

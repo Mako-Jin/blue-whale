@@ -490,8 +490,7 @@ export const qcMessages = defineMessages(
     'qc.calibration.certificateNoCol': 'Certificate no.',
     'qc.calibration.recordNo': 'Record no.',
     'qc.calibration.recordSearchPlaceholder': 'Record no. / tool no.',
-    'qc.calibration.passSaved':
-      'Calibration passed, the next calibration date has been postponed',
+    'qc.calibration.passSaved': 'Calibration passed, the next calibration date has been postponed',
     'qc.calibration.failSaved': 'Calibration failed, the tool status needs review',
   },
 );

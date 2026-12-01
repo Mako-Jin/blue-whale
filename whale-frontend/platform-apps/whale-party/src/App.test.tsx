@@ -319,9 +319,7 @@ beforeEach(() => {
   });
 
   vi.mocked(partyApi.pageBranch).mockResolvedValue(page([branch]) as never);
-  vi.mocked(partyApi.branchTree).mockResolvedValue([
-    { ...branch, children: [] },
-  ] as never);
+  vi.mocked(partyApi.branchTree).mockResolvedValue([{ ...branch, children: [] }] as never);
   vi.mocked(partyApi.pageMember).mockResolvedValue(page([member]) as never);
   vi.mocked(partyApi.pageActivity).mockResolvedValue(page([activity]) as never);
   vi.mocked(partyApi.listFeeRules).mockResolvedValue([feeRule] as never);
@@ -401,10 +399,34 @@ describe('whale-party 语言回归', () => {
     ['/content/portal', '/content/portal', 'Party library', 'Pilot article', <ContentPortalPage />],
     ['/union/member', '/union/member', 'Union members', 'UM-0001', <UnionMemberPage />],
     ['/union/relief', '/union/relief', 'Mutual aid', 'UR-0001', <UnionReliefPage />],
-    ['/union/welfare', '/union/welfare', 'Holiday benefits', 'Mid-Autumn gift', <UnionWelfarePage />],
-    ['/union/activity', '/union/activity', 'Activity management', 'Autumn hiking', <UnionActivityPage />],
-    ['/union/proposal', '/union/proposal', 'Proposal management', 'Add a shuttle bus', <UnionProposalPage />],
-    ['/union/dashboard', '/union/dashboard', 'Core metrics', 'Party members', <UnionDashboardPage />],
+    [
+      '/union/welfare',
+      '/union/welfare',
+      'Holiday benefits',
+      'Mid-Autumn gift',
+      <UnionWelfarePage />,
+    ],
+    [
+      '/union/activity',
+      '/union/activity',
+      'Activity management',
+      'Autumn hiking',
+      <UnionActivityPage />,
+    ],
+    [
+      '/union/proposal',
+      '/union/proposal',
+      'Proposal management',
+      'Add a shuttle bus',
+      <UnionProposalPage />,
+    ],
+    [
+      '/union/dashboard',
+      '/union/dashboard',
+      'Core metrics',
+      'Party members',
+      <UnionDashboardPage />,
+    ],
     ['/dashboard', '/dashboard', 'Core metrics', 'Party members', <DashboardPage />],
   ];
 

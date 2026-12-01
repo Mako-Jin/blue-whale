@@ -439,7 +439,8 @@ export const hrMessages = defineMessages(
     'ehr.org.enable': 'Enable',
     'ehr.org.disable': 'Disable',
     'ehr.org.confirmEnable': 'Enable this organization?',
-    'ehr.org.confirmDisable': 'All subordinate organizations will be disabled too. Disable this organization?',
+    'ehr.org.confirmDisable':
+      'All subordinate organizations will be disabled too. Disable this organization?',
     'ehr.org.statusChanged': 'Organization status updated',
     'ehr.org.code': 'Org code',
     'ehr.org.codeRequired': 'Please enter the org code',
@@ -551,7 +552,8 @@ export const hrMessages = defineMessages(
     'ehr.position.created': 'Position created',
     'ehr.position.updated': 'Position updated',
     'ehr.position.code': 'Position code',
-    'ehr.position.codeHint': '2–32 uppercase letters, digits or underscores, starting with a letter',
+    'ehr.position.codeHint':
+      '2–32 uppercase letters, digits or underscores, starting with a letter',
     'ehr.position.codeRequired': 'Please enter a position code',
     'ehr.position.name': 'Position name',
     'ehr.position.nameRequired': 'Please enter a position name',

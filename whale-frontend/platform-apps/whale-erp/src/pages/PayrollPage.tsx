@@ -181,7 +181,13 @@ function PayrollModal({
   };
 
   return (
-    <Modal open={open} title={t('ehr.payroll.create')} onOk={handleOk} onCancel={onCancel} destroyOnHidden>
+    <Modal
+      open={open}
+      title={t('ehr.payroll.create')}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
       <Form form={form} layout="vertical">
         <Form.Item
           name="month"
@@ -191,11 +197,7 @@ function PayrollModal({
           <DatePicker picker="month" format="YYYY-MM" />
         </Form.Item>
         <Space size="middle" wrap>
-          <Form.Item
-            name="currency"
-            label={t('ehr.payroll.currency')}
-            rules={[{ required: true }]}
-          >
+          <Form.Item name="currency" label={t('ehr.payroll.currency')} rules={[{ required: true }]}>
             <Select
               style={{ width: 140 }}
               options={PAYROLL_CURRENCIES.map((currency) => ({
@@ -286,7 +288,12 @@ function PayrollBatchTab() {
         <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
       ),
     },
-    { title: t('ehr.payroll.employeeCount'), dataIndex: 'employeeCount', key: 'employeeCount', width: 80 },
+    {
+      title: t('ehr.payroll.employeeCount'),
+      dataIndex: 'employeeCount',
+      key: 'employeeCount',
+      width: 80,
+    },
     {
       title: t('ehr.payroll.totalGross'),
       dataIndex: 'totalGross',
@@ -308,8 +315,20 @@ function PayrollBatchTab() {
       width: 130,
       render: money,
     },
-    { title: t('ehr.payroll.totalTax'), dataIndex: 'totalTax', key: 'totalTax', width: 120, render: money },
-    { title: t('ehr.payroll.totalNet'), dataIndex: 'totalNet', key: 'totalNet', width: 130, render: money },
+    {
+      title: t('ehr.payroll.totalTax'),
+      dataIndex: 'totalTax',
+      key: 'totalTax',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.payroll.totalNet'),
+      dataIndex: 'totalNet',
+      key: 'totalNet',
+      width: 130,
+      render: money,
+    },
     {
       title: t('common.actions'),
       key: 'action',
@@ -439,7 +458,13 @@ function PayrollBatchTab() {
       width: 110,
       render: money,
     },
-    { title: t('ehr.payslip.gross'), dataIndex: 'grossPay', key: 'grossPay', width: 110, render: money },
+    {
+      title: t('ehr.payslip.gross'),
+      dataIndex: 'grossPay',
+      key: 'grossPay',
+      width: 110,
+      render: money,
+    },
     {
       title: t('ehr.payslip.social'),
       dataIndex: 'socialInsurance',
@@ -489,9 +514,7 @@ function PayrollBatchTab() {
       key: 'items',
       width: 220,
       render: (_, record) =>
-        (record.items ?? [])
-          .map((item) => `${item.itemName} ${money(item.amount)}`)
-          .join(' / '),
+        (record.items ?? []).map((item) => `${item.itemName} ${money(item.amount)}`).join(' / '),
     },
   ];
 
@@ -543,7 +566,9 @@ function PayrollBatchTab() {
       />
       <Modal
         open={detail !== null}
-        title={detail ? t('ehr.payroll.detailTitle', { no: detail.runNo }) : t('ehr.payroll.detail')}
+        title={
+          detail ? t('ehr.payroll.detailTitle', { no: detail.runNo }) : t('ehr.payroll.detail')
+        }
         footer={null}
         width={1200}
         onCancel={() => setDetail(null)}
@@ -553,8 +578,12 @@ function PayrollBatchTab() {
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
               <span>{t('ehr.label.periodWithValue', { value: detail.period })}</span>
-              <span>{t('ehr.label.statusWithValue', { value: hrStatusLabel(detail.status, t) })}</span>
-              <span>{t('ehr.label.countWithValue', { value: quantity(detail.employeeCount) })}</span>
+              <span>
+                {t('ehr.label.statusWithValue', { value: hrStatusLabel(detail.status, t) })}
+              </span>
+              <span>
+                {t('ehr.label.countWithValue', { value: quantity(detail.employeeCount) })}
+              </span>
               <span>{t('ehr.label.grossWithValue', { value: money(detail.totalGross) })}</span>
               <span>{t('ehr.label.netWithValue', { value: money(detail.totalNet) })}</span>
             </Space>
@@ -622,7 +651,9 @@ function DeductionModal({
     form.resetFields();
     form.setFieldsValue({ monthlyAmount: 0 });
     if (!employees.length) {
-      void pageEmployees({ size: 200, status: 'ACTIVE' }).then((page) => setEmployees(page.records));
+      void pageEmployees({ size: 200, status: 'ACTIVE' }).then((page) =>
+        setEmployees(page.records),
+      );
     }
   }, [open, form, employees.length]);
 
@@ -825,7 +856,9 @@ function BonusModal({
     form.resetFields();
     form.setFieldsValue({ bonusYear: new Date().getFullYear() });
     if (!employees.length) {
-      void pageEmployees({ size: 200, status: 'ACTIVE' }).then((page) => setEmployees(page.records));
+      void pageEmployees({ size: 200, status: 'ACTIVE' }).then((page) =>
+        setEmployees(page.records),
+      );
     }
   }, [open, form, employees.length]);
 
@@ -869,11 +902,7 @@ function BonusModal({
               }))}
             />
           </Form.Item>
-          <Form.Item
-            name="bonusYear"
-            label={t('ehr.bonus.year')}
-            rules={[{ required: true }]}
-          >
+          <Form.Item name="bonusYear" label={t('ehr.bonus.year')} rules={[{ required: true }]}>
             <InputNumber min={2000} max={2100} precision={0} style={{ width: 140 }} />
           </Form.Item>
           <Form.Item
@@ -938,7 +967,13 @@ function AnnualBonusTab() {
     { title: t('ehr.bonus.year'), dataIndex: 'bonusYear', key: 'bonusYear', width: 110 },
     { title: t('ehr.bonus.amount'), dataIndex: 'amount', key: 'amount', width: 130, render: money },
     { title: t('ehr.payslip.tax'), dataIndex: 'tax', key: 'tax', width: 110, render: money },
-    { title: t('ehr.payslip.net'), dataIndex: 'netAmount', key: 'netAmount', width: 120, render: money },
+    {
+      title: t('ehr.payslip.net'),
+      dataIndex: 'netAmount',
+      key: 'netAmount',
+      width: 120,
+      render: money,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -1131,7 +1166,13 @@ function PayrollItemTab() {
       width: 110,
       render: (value: string) => payrollItemTypeLabel(value, t),
     },
-    { title: t('ehr.payroll.item.amount'), dataIndex: 'amount', key: 'amount', width: 130, render: money },
+    {
+      title: t('ehr.payroll.item.amount'),
+      dataIndex: 'amount',
+      key: 'amount',
+      width: 130,
+      render: money,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',

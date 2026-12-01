@@ -220,9 +220,7 @@ export default function BoardPage() {
               >
                 <Space direction="vertical" style={{ width: '100%' }} size={8}>
                   {column.items.length === 0 && (
-                    <Typography.Text type="secondary">
-                      {t('common.noWorkItems')}
-                    </Typography.Text>
+                    <Typography.Text type="secondary">{t('common.noWorkItems')}</Typography.Text>
                   )}
                   {column.items.map((item) => (
                     <div

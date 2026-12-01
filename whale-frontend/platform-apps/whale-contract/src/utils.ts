@@ -43,13 +43,13 @@ export const PARTY_TYPE_OPTIONS: Array<{ value: string; label: MessageKey }> = [
 /** 合同类别文案 */
 export function categoryLabel(category?: string): string {
   const key = CATEGORY_OPTIONS.find((option) => option.value === category)?.label;
-  return key ? tt(key) : category ?? '-';
+  return key ? tt(key) : (category ?? '-');
 }
 
 /** 合同状态文案 */
 export function statusLabel(status?: string): string {
   const key = STATUS_OPTIONS.find((option) => option.value === status)?.label;
-  return key ? tt(key) : status ?? '-';
+  return key ? tt(key) : (status ?? '-');
 }
 
 /** 合同状态标签颜色 */
@@ -79,7 +79,7 @@ export function statusColor(status?: string): string {
 /** 相对方类型文案 */
 export function partyTypeLabel(type?: string | null): string {
   const key = PARTY_TYPE_OPTIONS.find((option) => option.value === type)?.label;
-  return key ? tt(key) : type ?? '-';
+  return key ? tt(key) : (type ?? '-');
 }
 
 /** 格式化时间（空值返回 -） */
@@ -123,13 +123,13 @@ export const SIGN_TASK_STATUS_OPTIONS: Array<{ value: string; label: MessageKey 
 /** 印章类型文案 */
 export function sealTypeLabel(type?: string | null): string {
   const key = SEAL_TYPE_OPTIONS.find((option) => option.value === type)?.label;
-  return key ? tt(key) : type ?? '-';
+  return key ? tt(key) : (type ?? '-');
 }
 
 /** 签署任务状态文案 */
 export function signTaskStatusLabel(status?: string | null): string {
   const key = SIGN_TASK_STATUS_OPTIONS.find((option) => option.value === status)?.label;
-  return key ? tt(key) : status ?? '-';
+  return key ? tt(key) : (status ?? '-');
 }
 
 /** 签署任务状态标签颜色 */

@@ -154,11 +154,15 @@ function MemberPanel() {
       </Space>
       {lastSync && (
         <Descriptions size="small" bordered column={5}>
-          <Descriptions.Item label={t('integration.srcTotal')}>{lastSync.sourceTotal}</Descriptions.Item>
+          <Descriptions.Item label={t('integration.srcTotal')}>
+            {lastSync.sourceTotal}
+          </Descriptions.Item>
           <Descriptions.Item label={t('integration.created')}>{lastSync.created}</Descriptions.Item>
           <Descriptions.Item label={t('integration.updated')}>{lastSync.updated}</Descriptions.Item>
           <Descriptions.Item label={t('integration.skipped')}>{lastSync.skipped}</Descriptions.Item>
-          <Descriptions.Item label={t('integration.snapshotTotal')}>{lastSync.snapshotTotal}</Descriptions.Item>
+          <Descriptions.Item label={t('integration.snapshotTotal')}>
+            {lastSync.snapshotTotal}
+          </Descriptions.Item>
         </Descriptions>
       )}
       <Table<MemberSnapshotItem>
@@ -253,7 +257,10 @@ function NotifyPanel() {
             setScene(value);
             setCurrent(1);
           }}
-          options={Object.entries(SCENE_LABEL_KEYS).map(([value, key]) => ({ value, label: t(key) }))}
+          options={Object.entries(SCENE_LABEL_KEYS).map(([value, key]) => ({
+            value,
+            label: t(key),
+          }))}
         />
         <Select
           allowClear
@@ -403,7 +410,10 @@ function UrgePanel() {
               <Statistic title={t('integration.skippedOffboard')} value={preview.skippedOffboard} />
             </Col>
             <Col span={4}>
-              <Statistic title={t('integration.skippedUnrecorded')} value={preview.skippedUnrecorded} />
+              <Statistic
+                title={t('integration.skippedUnrecorded')}
+                value={preview.skippedUnrecorded}
+              />
             </Col>
             <Col span={8}>
               <Statistic
@@ -457,7 +467,10 @@ function UrgePanel() {
               <Statistic title={t('integration.skippedOffboard')} value={result.skippedOffboard} />
             </Col>
             <Col span={4}>
-              <Statistic title={t('integration.skippedUnrecorded')} value={result.skippedUnrecorded} />
+              <Statistic
+                title={t('integration.skippedUnrecorded')}
+                value={result.skippedUnrecorded}
+              />
             </Col>
             <Col span={4}>
               <Statistic title={t('integration.failedClasses')} value={result.failedClasses} />

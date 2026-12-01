@@ -383,7 +383,9 @@ export default function CollabMeetingPage() {
         await loadDetail(record.id);
       }
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('collab.meeting.statusUpdateFailed'));
+      message.error(
+        error instanceof Error ? error.message : t('collab.meeting.statusUpdateFailed'),
+      );
     }
   };
 
@@ -743,7 +745,11 @@ export default function CollabMeetingPage() {
             <Form.Item name="organizer" label={t('collab.meeting.organizer')} style={{ flex: 1 }}>
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="organizerId" label={t('collab.meeting.organizerId')} style={{ flex: 1 }}>
+            <Form.Item
+              name="organizerId"
+              label={t('collab.meeting.organizerId')}
+              style={{ flex: 1 }}
+            >
               <InputNumber style={{ width: '100%' }} min={1} precision={0} />
             </Form.Item>
             <Form.Item name="deptId" label={t('collab.field.deptId')} style={{ flex: 1 }}>
@@ -775,7 +781,11 @@ export default function CollabMeetingPage() {
                         />
                       </Form.Item>
                       <Form.Item name={[field.name, 'userName']} style={{ marginBottom: 0 }}>
-                        <Input placeholder={t('collab.field.userName')} maxLength={64} style={{ width: 140 }} />
+                        <Input
+                          placeholder={t('collab.field.userName')}
+                          maxLength={64}
+                          style={{ width: 140 }}
+                        />
                       </Form.Item>
                       <Form.Item
                         name={[field.name, 'required']}
@@ -818,8 +828,12 @@ export default function CollabMeetingPage() {
                 label: t('collab.meeting.basicInfo'),
                 children: (
                   <Descriptions column={2} bordered size="small">
-                    <Descriptions.Item label={t('collab.meeting.room')}>{detail.roomName ?? '-'}</Descriptions.Item>
-                    <Descriptions.Item label={t('collab.meeting.organizer')}>{detail.organizer ?? '-'}</Descriptions.Item>
+                    <Descriptions.Item label={t('collab.meeting.room')}>
+                      {detail.roomName ?? '-'}
+                    </Descriptions.Item>
+                    <Descriptions.Item label={t('collab.meeting.organizer')}>
+                      {detail.organizer ?? '-'}
+                    </Descriptions.Item>
                     <Descriptions.Item label={t('collab.meeting.startTime')}>
                       {timeText(detail.startTime)}
                     </Descriptions.Item>
@@ -828,7 +842,9 @@ export default function CollabMeetingPage() {
                     </Descriptions.Item>
                     <Descriptions.Item label={t('common.status')}>
                       <Tag color={MEETING_STATUS_META[detail.status]?.color ?? 'default'}>
-                        {MEETING_STATUS_META[detail.status] ? t(MEETING_STATUS_META[detail.status].labelKey) : detail.status}
+                        {MEETING_STATUS_META[detail.status]
+                          ? t(MEETING_STATUS_META[detail.status].labelKey)
+                          : detail.status}
                       </Tag>
                     </Descriptions.Item>
                     <Descriptions.Item label={t('collab.meeting.attendeeCount')}>
@@ -853,7 +869,12 @@ export default function CollabMeetingPage() {
                     pagination={false}
                     dataSource={detail.participants}
                     columns={[
-                      { title: t('collab.field.userId'), dataIndex: 'userId', key: 'userId', width: 100 },
+                      {
+                        title: t('collab.field.userId'),
+                        dataIndex: 'userId',
+                        key: 'userId',
+                        width: 100,
+                      },
                       {
                         title: t('collab.field.userName'),
                         dataIndex: 'userName',
@@ -874,7 +895,9 @@ export default function CollabMeetingPage() {
                         width: 100,
                         render: (value: OaParticipantStatus) => (
                           <Tag color={PARTICIPANT_STATUS_META[value]?.color ?? 'default'}>
-                            {PARTICIPANT_STATUS_META[value] ? t(PARTICIPANT_STATUS_META[value].labelKey) : value}
+                            {PARTICIPANT_STATUS_META[value]
+                              ? t(PARTICIPANT_STATUS_META[value].labelKey)
+                              : value}
                           </Tag>
                         ),
                       },
@@ -921,7 +944,9 @@ export default function CollabMeetingPage() {
                     <Form.Item
                       name="content"
                       label={t('collab.meeting.minuteContent')}
-                      rules={[{ required: true, message: t('collab.meeting.minuteContentRequired') }]}
+                      rules={[
+                        { required: true, message: t('collab.meeting.minuteContentRequired') },
+                      ]}
                     >
                       <Input.TextArea rows={5} maxLength={2000} showCount />
                     </Form.Item>
@@ -936,7 +961,9 @@ export default function CollabMeetingPage() {
                               <Space key={field.key} wrap size="small" style={{ display: 'flex' }}>
                                 <Form.Item
                                   name={[field.name, 'content']}
-                                  rules={[{ required: true, message: t('collab.meeting.actionRequired') }]}
+                                  rules={[
+                                    { required: true, message: t('collab.meeting.actionRequired') },
+                                  ]}
                                   style={{ marginBottom: 0 }}
                                 >
                                   <Input
@@ -947,7 +974,12 @@ export default function CollabMeetingPage() {
                                 </Form.Item>
                                 <Form.Item
                                   name={[field.name, 'ownerId']}
-                                  rules={[{ required: true, message: t('collab.validation.ownerIdRequired') }]}
+                                  rules={[
+                                    {
+                                      required: true,
+                                      message: t('collab.validation.ownerIdRequired'),
+                                    },
+                                  ]}
                                   style={{ marginBottom: 0 }}
                                 >
                                   <InputNumber
@@ -971,7 +1003,10 @@ export default function CollabMeetingPage() {
                                   name={[field.name, 'dueDate']}
                                   style={{ marginBottom: 0 }}
                                 >
-                                  <DatePicker placeholder={t('collab.meeting.dueDate')} style={{ width: 130 }} />
+                                  <DatePicker
+                                    placeholder={t('collab.meeting.dueDate')}
+                                    style={{ width: 130 }}
+                                  />
                                 </Form.Item>
                                 <Form.Item
                                   name={[field.name, 'createTask']}

@@ -492,10 +492,7 @@ export function convertMrpOrderToPurchase(
   id: number,
   input: MrpConvertPurchaseInput,
 ): Promise<MrpPlannedOrderView> {
-  return http.post<MrpPlannedOrderView>(
-    `/erp/v1/mfg/mrp/orders/${id}/convert/purchase`,
-    input,
-  );
+  return http.post<MrpPlannedOrderView>(`/erp/v1/mfg/mrp/orders/${id}/convert/purchase`, input);
 }
 
 /** 计划订单转生产订单 */
@@ -503,10 +500,7 @@ export function convertMrpOrderToProduction(
   id: number,
   input: MrpConvertProductionInput,
 ): Promise<MrpPlannedOrderView> {
-  return http.post<MrpPlannedOrderView>(
-    `/erp/v1/mfg/mrp/orders/${id}/convert/production`,
-    input,
-  );
+  return http.post<MrpPlannedOrderView>(`/erp/v1/mfg/mrp/orders/${id}/convert/production`, input);
 }
 
 /** 工作中心 */

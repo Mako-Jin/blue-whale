@@ -182,7 +182,10 @@ export default function ForecastPage() {
           ) : null}
           {(record.status === 'DRAFT' || record.status === 'PUBLISHED') &&
           hasPermission('sys:erp:forecast:cancel') ? (
-            <Popconfirm title={t('mfg.forecast.cancelConfirm')} onConfirm={() => handleCancel(record.id)}>
+            <Popconfirm
+              title={t('mfg.forecast.cancelConfirm')}
+              onConfirm={() => handleCancel(record.id)}
+            >
               <Button type="link" size="small" danger>
                 {t('mfg.common.cancel')}
               </Button>
@@ -198,7 +201,13 @@ export default function ForecastPage() {
     { title: t('mfg.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
     { title: t('mfg.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     { title: t('mfg.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: t('mfg.forecast.quantity'), dataIndex: 'quantity', key: 'quantity', width: 120, render: quantity },
+    {
+      title: t('mfg.forecast.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 120,
+      render: quantity,
+    },
   ];
 
   const accuracyColumns: TableProps<ForecastAccuracyView>['columns'] = [
@@ -328,7 +337,11 @@ export default function ForecastPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('mfg.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('mfg.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
                       {t('mfg.common.delete')}
@@ -348,7 +361,11 @@ export default function ForecastPage() {
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? t('mfg.forecast.detailTitle', { batchNo: detail.batchNo }) : t('mfg.forecast.detailTitleFallback')}
+        title={
+          detail
+            ? t('mfg.forecast.detailTitle', { batchNo: detail.batchNo })
+            : t('mfg.forecast.detailTitleFallback')
+        }
         footer={null}
         width={880}
         onCancel={() => setDetail(null)}
@@ -362,7 +379,11 @@ export default function ForecastPage() {
               <span>
                 {t('mfg.common.statusWithValue', { value: scmStatusLabel(detail.status, t) })}
               </span>
-              <span>{t('mfg.forecast.totalQuantityWithValue', { value: quantity(detail.totalQuantity) })}</span>
+              <span>
+                {t('mfg.forecast.totalQuantityWithValue', {
+                  value: quantity(detail.totalQuantity),
+                })}
+              </span>
             </Space>
             <Table<ForecastLineView>
               rowKey="lineNo"

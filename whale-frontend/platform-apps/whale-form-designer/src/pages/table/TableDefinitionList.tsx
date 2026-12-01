@@ -574,12 +574,20 @@ export default function TableDefinitionList() {
                           </Form.Item>
                         </Col>
                         <Col span={3}>
-                          <Form.Item {...restField} name={[name, 'sortNo']} label={t('common.sortNo')}>
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'sortNo']}
+                            label={t('common.sortNo')}
+                          >
                             <InputNumber min={0} style={{ width: '100%' }} />
                           </Form.Item>
                         </Col>
                         <Col span={3}>
-                          <Form.Item {...restField} name={[name, 'status']} label={t('common.status')}>
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'status']}
+                            label={t('common.status')}
+                          >
                             <Select options={statusOptions} />
                           </Form.Item>
                         </Col>
@@ -593,7 +601,11 @@ export default function TableDefinitionList() {
                           </Form.Item>
                         </Col>
                         <Col span={5}>
-                          <Form.Item {...restField} name={[name, 'remark']} label={t('common.remark')}>
+                          <Form.Item
+                            {...restField}
+                            name={[name, 'remark']}
+                            label={t('common.remark')}
+                          >
                             <Input />
                           </Form.Item>
                         </Col>

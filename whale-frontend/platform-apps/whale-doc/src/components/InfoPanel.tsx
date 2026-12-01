@@ -65,7 +65,11 @@ export default function InfoPanel({ open, page, onClose, onReload, onTreeChange 
             label: t('info.tabVersions'),
             children: <VersionTab page={page} onReload={onReload} onTreeChange={onTreeChange} />,
           },
-          { key: 'attachment', label: t('info.tabAttachments'), children: <AttachmentTab page={page} /> },
+          {
+            key: 'attachment',
+            label: t('info.tabAttachments'),
+            children: <AttachmentTab page={page} />,
+          },
           {
             key: 'comment',
             label: (

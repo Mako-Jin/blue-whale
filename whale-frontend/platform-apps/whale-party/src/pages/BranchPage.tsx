@@ -146,7 +146,12 @@ export default function BranchPage() {
       render: (value: string | null) => value ?? '—',
     },
     { title: t('branch.level'), dataIndex: 'branchLevel', width: 70 },
-    { title: t('branch.orgCode'), dataIndex: 'orgCode', width: 120, render: (value) => value ?? '—' },
+    {
+      title: t('branch.orgCode'),
+      dataIndex: 'orgCode',
+      width: 120,
+      render: (value) => value ?? '—',
+    },
     {
       title: t('branch.secretary'),
       dataIndex: 'secretaryName',
@@ -171,9 +176,7 @@ export default function BranchPage() {
             {t('common.edit')}
           </Button>
           <Popconfirm
-            title={
-              row.status === 'ACTIVE' ? t('branch.disableConfirm') : t('branch.enableConfirm')
-            }
+            title={row.status === 'ACTIVE' ? t('branch.disableConfirm') : t('branch.enableConfirm')}
             onConfirm={() => void toggle(row)}
           >
             <Button type="link" size="small" danger={row.status === 'ACTIVE'}>

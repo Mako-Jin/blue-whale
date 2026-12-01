@@ -145,7 +145,12 @@ export default function ProductPage() {
 
   const columns: TableProps<ProductVO>['columns'] = [
     { title: t('product.colProductName'), dataIndex: 'name', width: 180 },
-    { title: t('common.code'), dataIndex: 'code', width: 160, render: (v: string) => <code>{v}</code> },
+    {
+      title: t('common.code'),
+      dataIndex: 'code',
+      width: 160,
+      render: (v: string) => <code>{v}</code>,
+    },
     { title: t('common.protocol'), dataIndex: 'protocol', width: 90 },
     {
       title: t('common.status'),
@@ -215,7 +220,9 @@ export default function ProductPage() {
               {
                 name: 'keyword',
                 label: t('common.keyword'),
-                element: <Input placeholder={`${t('common.name')}/${t('common.code')}`} allowClear />,
+                element: (
+                  <Input placeholder={`${t('common.name')}/${t('common.code')}`} allowClear />
+                ),
               },
               {
                 name: 'status',
@@ -245,7 +252,9 @@ export default function ProductPage() {
             {t('product.btnNew')}
           </Button>
         }
-        onError={(error) => message.error(error instanceof Error ? error.message : tt('common.queryFailed'))}
+        onError={(error) =>
+          message.error(error instanceof Error ? error.message : tt('common.queryFailed'))
+        }
       />
 
       <Modal

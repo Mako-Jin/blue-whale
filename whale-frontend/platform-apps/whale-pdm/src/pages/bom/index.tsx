@@ -125,9 +125,7 @@ export default function BomLibrary() {
       width: 100,
       render: (value: BomStatus) => {
         const config = STATUS_CONFIG[value];
-        return (
-          <Tag color={config?.color ?? 'default'}>{config ? t(config.labelKey) : value}</Tag>
-        );
+        return <Tag color={config?.color ?? 'default'}>{config ? t(config.labelKey) : value}</Tag>;
       },
     },
     { title: t('common.updateTime'), dataIndex: 'updateTime', key: 'updateTime', width: 180 },

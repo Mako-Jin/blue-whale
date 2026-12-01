@@ -74,7 +74,9 @@ export default function App() {
             <Tag color={socket.color}>{t(socket.textKey)}</Tag>
           </Space>
           <Text type="secondary" style={{ fontSize: 12 }}>
-            {currentUserId ? t('shell.user.current', { id: currentUserId }) : t('shell.user.unknown')}
+            {currentUserId
+              ? t('shell.user.current', { id: currentUserId })
+              : t('shell.user.unknown')}
           </Text>
         </div>
 

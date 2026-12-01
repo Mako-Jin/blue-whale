@@ -5,7 +5,8 @@ import { defineMessages } from '@bluewhale/whale-common-i18n';
 export const threadMessages = defineMessages(
   {
     'thread.searchPlaceholder': '搜索标题与正文',
-    'thread.searchHit': '全文检索「{keyword}」命中 {total} 条（标题命中优先；单字检索走 LIKE 回退）',
+    'thread.searchHit':
+      '全文检索「{keyword}」命中 {total} 条（标题命中优先；单字检索走 LIKE 回退）',
     'thread.noThreads': '还没有帖子，来发第一帖吧',
     'thread.newThreadTitle': '在「{board}」发帖',
     'thread.newThread': '发帖',
@@ -14,7 +15,8 @@ export const threadMessages = defineMessages(
     'thread.titleMax': '标题不超过 120 字',
     'thread.titlePlaceholder': '一句话说清主题',
     'thread.contentRequired': '请输入正文',
-    'thread.contentExtra': '支持简单 HTML（p/strong/em/ul/li/pre/code/a）。含 script、on* 事件等危险内容会被服务端拒绝。',
+    'thread.contentExtra':
+      '支持简单 HTML（p/strong/em/ul/li/pre/code/a）。含 script、on* 事件等危险内容会被服务端拒绝。',
     'thread.contentPlaceholder': '<p>正文…</p>',
     'thread.tagExtra': '逗号分隔，最多 10 个，单个不超过 32 字符；标签页按标签聚合同类帖子。',
     'thread.tagPlaceholder': '例如：后端,讨论',
@@ -29,7 +31,8 @@ export const threadMessages = defineMessages(
     'thread.publishFailed': '发布失败',
     'thread.notFound': '帖子不存在或已删除',
     'thread.underAudit': '该帖正在审核中',
-    'thread.underAuditDesc': '审核通过后才会出现在版块列表；审核版块内编辑已发布帖子会重新回到待审。',
+    'thread.underAuditDesc':
+      '审核通过后才会出现在版块列表；审核版块内编辑已发布帖子会重新回到待审。',
     'thread.allReplies': '全部回复（{count}）',
     'thread.orderOldest': '最早在前',
     'thread.orderNewest': '最新在前',
@@ -37,7 +40,8 @@ export const threadMessages = defineMessages(
     'thread.quote': '引用',
     'thread.quoting': '正在引用 {floor} 楼 · {author}',
     'thread.cancelQuote': '取消引用',
-    'thread.replyPlaceholder': '写下你的回复（支持简单 HTML；10 秒内只能回一条；@昵称 + 空格 可提醒他人）',
+    'thread.replyPlaceholder':
+      '写下你的回复（支持简单 HTML；10 秒内只能回一条；@昵称 + 空格 可提醒他人）',
     'thread.reply': '回复',
     'thread.nextFloor': '下一层将是 {floor} 楼',
     'thread.replyNoPermission': '当前账号无回帖权限',
@@ -72,7 +76,8 @@ export const threadMessages = defineMessages(
   },
   {
     'thread.searchPlaceholder': 'Search titles and content',
-    'thread.searchHit': 'Full-text search for "{keyword}" found {total} results (titles first; single characters fall back to LIKE)',
+    'thread.searchHit':
+      'Full-text search for "{keyword}" found {total} results (titles first; single characters fall back to LIKE)',
     'thread.noThreads': 'No threads yet. Start the first one.',
     'thread.newThreadTitle': 'New thread in "{board}"',
     'thread.newThread': 'New thread',
@@ -81,9 +86,11 @@ export const threadMessages = defineMessages(
     'thread.titleMax': 'Title must be 120 characters or fewer',
     'thread.titlePlaceholder': 'One sentence describing the topic',
     'thread.contentRequired': 'Enter the content',
-    'thread.contentExtra': 'Simple HTML supported (p/strong/em/ul/li/pre/code/a). Scripts and on* attributes are rejected by the server.',
+    'thread.contentExtra':
+      'Simple HTML supported (p/strong/em/ul/li/pre/code/a). Scripts and on* attributes are rejected by the server.',
     'thread.contentPlaceholder': '<p>Content…</p>',
-    'thread.tagExtra': 'Comma-separated, up to 10 tags of 32 characters each; tag pages group related threads.',
+    'thread.tagExtra':
+      'Comma-separated, up to 10 tags of 32 characters each; tag pages group related threads.',
     'thread.tagPlaceholder': 'e.g. backend,discussion',
     'thread.followBoard': 'Follow board',
     'thread.following': 'Following',
@@ -96,7 +103,8 @@ export const threadMessages = defineMessages(
     'thread.publishFailed': 'Failed to publish',
     'thread.notFound': 'Thread not found or deleted',
     'thread.underAudit': 'This thread is under review',
-    'thread.underAuditDesc': 'It appears in the board only after approval; editing a published thread in a moderated board returns it to review.',
+    'thread.underAuditDesc':
+      'It appears in the board only after approval; editing a published thread in a moderated board returns it to review.',
     'thread.allReplies': 'All replies ({count})',
     'thread.orderOldest': 'Oldest first',
     'thread.orderNewest': 'Newest first',
@@ -104,7 +112,8 @@ export const threadMessages = defineMessages(
     'thread.quote': 'Quote',
     'thread.quoting': 'Quoting {author} on floor {floor}',
     'thread.cancelQuote': 'Cancel quote',
-    'thread.replyPlaceholder': 'Write your reply (simple HTML supported; one reply per 10 seconds; @name + space mentions someone)',
+    'thread.replyPlaceholder':
+      'Write your reply (simple HTML supported; one reply per 10 seconds; @name + space mentions someone)',
     'thread.reply': 'Reply',
     'thread.nextFloor': 'Next floor will be {floor}',
     'thread.replyNoPermission': 'Your account cannot reply',
@@ -116,7 +125,8 @@ export const threadMessages = defineMessages(
     'thread.editTagExtra': 'Comma-separated, up to 10; clearing removes all tags',
     'thread.editTagPlaceholder': 'e.g. expense,travel',
     'thread.editReasonLabel': 'Edit reason',
-    'thread.editReasonExtra': 'Edits in moderated boards return to review; the reason is recorded for reviewers',
+    'thread.editReasonExtra':
+      'Edits in moderated boards return to review; the reason is recorded for reviewers',
     'thread.editReasonPlaceholder': 'What changed and why',
     'thread.editSubmittedAudit': 'Changes submitted and awaiting moderator review',
     'thread.savedToast': 'Saved',

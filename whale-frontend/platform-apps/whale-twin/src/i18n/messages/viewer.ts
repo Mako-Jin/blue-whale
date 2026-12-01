@@ -252,6 +252,7 @@ export const viewerMessages = defineMessages(
     'viewer.insightScopeScene': 'the whole scene',
     'viewer.insightNotice':
       'The live binding state of {scope} will be streamed to the AI assistant for analysis; the internal token stays on the server.',
-    'viewer.insightStreaming': 'Assembling the live context and calling the AI assistant, please wait...',
+    'viewer.insightStreaming':
+      'Assembling the live context and calling the AI assistant, please wait...',
   },
 );

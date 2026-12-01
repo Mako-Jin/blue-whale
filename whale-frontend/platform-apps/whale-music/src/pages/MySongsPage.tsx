@@ -397,9 +397,7 @@ export default function MySongsPage() {
         <Form.Item name="lyricText" label={t('upload.lyricLabel')}>
           <Input.TextArea rows={4} maxLength={5000} showCount />
         </Form.Item>
-        {editing?.visibility === 'PRIVATE' && (
-          <Tag color="orange">{t('mine.privateHint')}</Tag>
-        )}
+        {editing?.visibility === 'PRIVATE' && <Tag color="orange">{t('mine.privateHint')}</Tag>}
       </FormModal>
 
       <Modal

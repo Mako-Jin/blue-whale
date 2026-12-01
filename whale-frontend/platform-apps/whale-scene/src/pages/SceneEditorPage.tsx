@@ -136,7 +136,9 @@ export default function SceneEditorPage() {
         setRules(toRuleRows(data.visibilities ?? []));
       })
       .catch((reason: unknown) => {
-        message.error(reason instanceof Error ? reason.message : tt('runtime.sceneDetailLoadFailed'));
+        message.error(
+          reason instanceof Error ? reason.message : tt('runtime.sceneDetailLoadFailed'),
+        );
       })
       .finally(() => setLoading(false));
   }, [sceneId, message]);
@@ -627,7 +629,11 @@ export default function SceneEditorPage() {
                   ]}
                 />
               </Form.Item>
-              <Form.Item name="subjectType" label={t('editor.form.subjectType')} rules={[{ required: true }]}>
+              <Form.Item
+                name="subjectType"
+                label={t('editor.form.subjectType')}
+                rules={[{ required: true }]}
+              >
                 <Select
                   style={{ width: 170 }}
                   options={SUBJECT_TYPE_OPTIONS.map((item) => ({ ...item, label: t(item.label) }))}
@@ -657,7 +663,10 @@ export default function SceneEditorPage() {
                 />
               </Form.Item>
               <Form.Item name="effect" label={t('common.effect')} rules={[{ required: true }]}>
-                <Select style={{ width: 140 }} options={EFFECT_OPTIONS.map((item) => ({ ...item, label: t(item.label) }))} />
+                <Select
+                  style={{ width: 140 }}
+                  options={EFFECT_OPTIONS.map((item) => ({ ...item, label: t(item.label) }))}
+                />
               </Form.Item>
               <Form.Item>
                 <Button onClick={handleAddRule}>{t('editor.addRule')}</Button>

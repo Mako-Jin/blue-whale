@@ -424,9 +424,7 @@ export default function OrderDetailPage() {
   return (
     <Card
       title={
-        order
-          ? t('order.detailTitleWithNo', { orderNo: order.orderNo })
-          : t('order.detailTitle')
+        order ? t('order.detailTitleWithNo', { orderNo: order.orderNo }) : t('order.detailTitle')
       }
       extra={
         <Space>
@@ -470,9 +468,7 @@ export default function OrderDetailPage() {
             <Descriptions column={3} size="small" bordered>
               <Descriptions.Item label={t('order.colOrderNo')}>{order.orderNo}</Descriptions.Item>
               <Descriptions.Item label={t('common.status')}>
-                <Tag color={ORDER_STATUS_COLOR[order.status]}>
-                  {orderStatusLabel(order.status)}
-                </Tag>
+                <Tag color={ORDER_STATUS_COLOR[order.status]}>{orderStatusLabel(order.status)}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('order.labelPayable')}>
                 <Typography.Text strong>
@@ -494,7 +490,9 @@ export default function OrderDetailPage() {
               <Descriptions.Item label={t('order.labelQuantity')}>
                 {order.totalQuantity}
               </Descriptions.Item>
-              <Descriptions.Item label={t('order.labelPayNo')}>{order.payNo || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('order.labelPayNo')}>
+                {order.payNo || '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('order.labelCreateTime')}>
                 {formatDateTime(order.createTime)}
               </Descriptions.Item>
@@ -731,7 +729,9 @@ export default function OrderDetailPage() {
                   const refundable =
                     row.refundableQuantity ?? (row.quantity ?? 0) - (row.refundedQuantity ?? 0);
                   if (typeof row.id !== 'number' || refundable <= 0) {
-                    return <Typography.Text type="secondary">{t('order.notRefundable')}</Typography.Text>;
+                    return (
+                      <Typography.Text type="secondary">{t('order.notRefundable')}</Typography.Text>
+                    );
                   }
                   return (
                     <InputNumber
@@ -832,7 +832,9 @@ export default function OrderDetailPage() {
                 render: (_: unknown, row) => {
                   const shippable = row.shippableQuantity ?? row.quantity;
                   if (typeof row.id !== 'number' || shippable <= 0) {
-                    return <Typography.Text type="secondary">{t('order.notShippable')}</Typography.Text>;
+                    return (
+                      <Typography.Text type="secondary">{t('order.notShippable')}</Typography.Text>
+                    );
                   }
                   return (
                     <InputNumber

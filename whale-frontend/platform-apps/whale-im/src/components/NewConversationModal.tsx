@@ -103,9 +103,7 @@ export default function NewConversationModal({
         <Form.Item
           label={t('conv.memberIds')}
           required
-          extra={
-            type === 'SINGLE' ? t('conv.memberIds.hintSingle') : t('conv.memberIds.hintGroup')
-          }
+          extra={type === 'SINGLE' ? t('conv.memberIds.hintSingle') : t('conv.memberIds.hintGroup')}
         >
           <Input
             placeholder={t('conv.memberIds.placeholder')}

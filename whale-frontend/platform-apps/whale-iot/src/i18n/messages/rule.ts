@@ -49,7 +49,8 @@ export const ruleMessages = defineMessages(
   {
     'rule.desc1': 'A rule fires only after the condition holds',
     'rule.desc2': 'for durationSec consecutive seconds',
-    'rule.desc3': ', then deduplicated by the silence period; alerts land in whale-alert records (source=iot).',
+    'rule.desc3':
+      ', then deduplicated by the silence period; alerts land in whale-alert records (source=iot).',
     'rule.updated': 'Rule updated',
     'rule.created': 'Rule created',
     'rule.enabled': 'Rule enabled',
@@ -85,7 +86,8 @@ export const ruleMessages = defineMessages(
     'rule.alertLevel': 'Alert level',
     'rule.silenceField': 'Silence (s)',
     'rule.silenceExtra': 'Leave empty for the global default (300s)',
-    'rule.actionHint': 'Only the alert action is supported for now: a match calls the whale-alert internal API to record an alert',
+    'rule.actionHint':
+      'Only the alert action is supported for now: a match calls the whale-alert internal API to record an alert',
     'rule.actionLabel': 'Action: alert (whale-alert)',
   },
 );

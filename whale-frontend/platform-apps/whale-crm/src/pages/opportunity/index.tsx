@@ -478,7 +478,9 @@ function StageHistoryDrawer({ opportunity, onClose }: StageHistoryDrawerProps) {
   return (
     <Drawer
       open={Boolean(opportunity)}
-      title={opportunity ? t('op.stageHistory', { name: opportunity.name }) : t('op.stageHistoryPlain')}
+      title={
+        opportunity ? t('op.stageHistory', { name: opportunity.name }) : t('op.stageHistoryPlain')
+      }
       width={760}
       onClose={onClose}
     >
@@ -580,7 +582,12 @@ function OpportunityFunnelTab() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 140 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.employeeId')}
+            style={{ width: 140 }}
+          />
         </Form.Item>
         <Form.Item name="expectedCloseFrom">
           <DateInput style={{ width: 210 }} />
@@ -785,7 +792,12 @@ function OpportunityListTab() {
           <Input placeholder={t('op.name')} allowClear style={{ width: 180 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="stage">
           <Select
@@ -796,7 +808,12 @@ function OpportunityListTab() {
           />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.employeeId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="expectedCloseFrom">
           <DateInput style={{ width: 190 }} />
@@ -872,9 +889,7 @@ export default function OpportunityPage() {
           { key: 'funnel', label: t('op.funnel'), children: <OpportunityFunnelTab /> },
         ]}
       />
-      <Typography.Text type="secondary">
-        {t('op.footnote')}
-      </Typography.Text>
+      <Typography.Text type="secondary">{t('op.footnote')}</Typography.Text>
     </Card>
   );
 }

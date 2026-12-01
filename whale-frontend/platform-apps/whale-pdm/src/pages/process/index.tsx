@@ -568,10 +568,7 @@ export default function ProcessRouteCenter() {
           detail ? (
             <Space>
               {canRelease && detail.status === 'DRAFT' ? (
-                <Popconfirm
-                  title={t('proc.releaseConfirm')}
-                  onConfirm={() => void submitRelease()}
-                >
+                <Popconfirm title={t('proc.releaseConfirm')} onConfirm={() => void submitRelease()}>
                   <Button type="primary">{t('proc.release')}</Button>
                 </Popconfirm>
               ) : null}

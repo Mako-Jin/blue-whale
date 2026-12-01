@@ -39,7 +39,8 @@ export const noticeMessages = defineMessages(
     'notice.unionSent': 'Sent {count} union notices',
     'notice.scanFailed': 'Scan failed',
     'notice.scanSummary': 'This scan sent {count} in total',
-    'notice.allDelivered': 'Every scenario was already delivered (idempotency key hit); nothing was resent.',
+    'notice.allDelivered':
+      'Every scenario was already delivered (idempotency key hit); nothing was resent.',
     'notice.sceneLine': '{scene}: {count}',
     'notice.loadFailed': 'Failed to load the delivery log',
   },

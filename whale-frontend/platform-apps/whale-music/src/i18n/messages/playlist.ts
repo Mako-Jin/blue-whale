@@ -73,7 +73,8 @@ export const playlistMessages = defineMessages(
     'playlist.detail.songCount': 'Songs: {count}',
     'playlist.detail.playCount': 'Plays: {count}',
     'playlist.detail.updateTime': 'Updated at: {time}',
-    'playlist.detail.officialReadonly': 'Official playlists are read-only and maintained by operators',
+    'playlist.detail.officialReadonly':
+      'Official playlists are read-only and maintained by operators',
     'playlist.detail.noIntro': 'No description',
     'playlist.detail.tracks': 'Tracks',
     'playlist.detail.emptyOwn': 'No songs yet — click "Add songs"',

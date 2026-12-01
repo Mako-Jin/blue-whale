@@ -9,7 +9,8 @@ export const manageMessages = defineMessages(
     'manage.title.visibility': '可见性',
     'manage.desc.manage':
       '维护城池场景、节点树与发布状态；发布前服务端会校验节点数、层级、环与入口合法性。',
-    'manage.desc.bindings': '选择场景后维护入口节点的跳转地址与所需权限码；入口仅保存跳转信息，不直连业务库。',
+    'manage.desc.bindings':
+      '选择场景后维护入口节点的跳转地址与所需权限码；入口仅保存跳转信息，不直连业务库。',
     'manage.desc.visibility':
       '选择场景后维护角色 / 用户 / 全体可见性规则；拒绝（DENY）优先，节点被拒绝时整棵子树隐藏。',
     'manage.publish.title': '发布场景「{name}」？',

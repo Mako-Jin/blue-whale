@@ -225,9 +225,7 @@ function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps)
             label={t('ld.phone')}
             style={{ flex: 1 }}
             extra={
-              maskedPhone
-                ? t('ld.maskedTip', { value: initial?.contactPhone ?? '-' })
-                : undefined
+              maskedPhone ? t('ld.maskedTip', { value: initial?.contactPhone ?? '-' }) : undefined
             }
           >
             <Input maxLength={30} />
@@ -237,9 +235,7 @@ function LeadFormModal({ open, initial, onCancel, onSaved }: LeadFormModalProps)
             label={t('ld.email')}
             style={{ flex: 1 }}
             extra={
-              maskedEmail
-                ? t('ld.maskedTip', { value: initial?.contactEmail ?? '-' })
-                : undefined
+              maskedEmail ? t('ld.maskedTip', { value: initial?.contactEmail ?? '-' }) : undefined
             }
           >
             <Input maxLength={100} />
@@ -497,7 +493,10 @@ function LeadConvertModal({ lead, onCancel, onSaved }: LeadConvertModalProps) {
         message.info(t('ld.alreadyConverted'));
       } else {
         message.success(
-          t('ld.converted', { customerId: result.customerId ?? '-', opportunityId: result.opportunityId ?? '-' }),
+          t('ld.converted', {
+            customerId: result.customerId ?? '-',
+            opportunityId: result.opportunityId ?? '-',
+          }),
         );
       }
       onSaved();
@@ -698,7 +697,10 @@ function LeadActivityDrawer({ lead, onClose, onChanged }: LeadActivityDrawerProp
             label={t('ld.followChannel')}
             rules={[{ required: true, message: t('ld.requiredChannel') }]}
           >
-            <Select options={enumOptions(FOLLOW_UP_CHANNEL_LABEL_KEYS, t)} placeholder={t('common.pleaseSelect')} />
+            <Select
+              options={enumOptions(FOLLOW_UP_CHANNEL_LABEL_KEYS, t)}
+              placeholder={t('common.pleaseSelect')}
+            />
           </Form.Item>
           <Form.Item
             name="content"
@@ -924,7 +926,12 @@ export default function LeadList() {
           <Input placeholder={t('ld.source')} allowClear style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="ownerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.employeeId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.employeeId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item>
           <Space>

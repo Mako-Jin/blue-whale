@@ -133,7 +133,9 @@ export async function worldGet(path: string, options: WorldApiOptions): Promise<
     }
 
     const payload: unknown = await response.json();
-    const wrapped = Boolean(payload && typeof payload === 'object' && 'code' in (payload as object));
+    const wrapped = Boolean(
+      payload && typeof payload === 'object' && 'code' in (payload as object),
+    );
     if (!wrapped) {
       return { ok: true, status: response.status, data: payload, failure: null, message: '' };
     }

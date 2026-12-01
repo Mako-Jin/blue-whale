@@ -177,11 +177,21 @@ export default function GradePage() {
           <>
             <Descriptions column={2} size="small" style={{ marginBottom: 12 }}>
               <Descriptions.Item label={t('grade.exam')}>{detail.examTitle}</Descriptions.Item>
-              <Descriptions.Item label={t('grade.attemptNoLabel')}>{detail.attemptNo}</Descriptions.Item>
-              <Descriptions.Item label={t('grade.submittedAt')}>{detail.submittedAt}</Descriptions.Item>
-              <Descriptions.Item label={t('grade.switchCountLabel')}>{detail.switchCount ?? 0}</Descriptions.Item>
-              <Descriptions.Item label={t('grade.objectiveScoreLabel')}>{detail.objectiveScore ?? 0}</Descriptions.Item>
-              <Descriptions.Item label={t('grade.pendingLabel')}>{detail.pendingGradeCount}</Descriptions.Item>
+              <Descriptions.Item label={t('grade.attemptNoLabel')}>
+                {detail.attemptNo}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('grade.submittedAt')}>
+                {detail.submittedAt}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('grade.switchCountLabel')}>
+                {detail.switchCount ?? 0}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('grade.objectiveScoreLabel')}>
+                {detail.objectiveScore ?? 0}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('grade.pendingLabel')}>
+                {detail.pendingGradeCount}
+              </Descriptions.Item>
             </Descriptions>
 
             {detail.answers.map((item, index) => (

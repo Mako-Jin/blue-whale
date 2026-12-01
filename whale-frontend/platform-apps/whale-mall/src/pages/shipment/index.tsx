@@ -261,12 +261,7 @@ export default function ShipmentPage() {
         </Space>
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 12 }}
-        message={t('shipment.notice')}
-      />
+      <Alert type="info" showIcon style={{ marginBottom: 12 }} message={t('shipment.notice')} />
       <Table<ShipmentView>
         rowKey="id"
         size="middle"
@@ -354,7 +349,10 @@ export default function ShipmentPage() {
 
             {canManage && detail.status === 'SHIPPED' ? (
               <Space style={{ marginTop: 20 }}>
-                <Popconfirm title={t('shipment.confirmSign')} onConfirm={() => void runDeliver(detail)}>
+                <Popconfirm
+                  title={t('shipment.confirmSign')}
+                  onConfirm={() => void runDeliver(detail)}
+                >
                   <Button type="primary" loading={busy}>
                     {t('shipment.markSigned')}
                   </Button>

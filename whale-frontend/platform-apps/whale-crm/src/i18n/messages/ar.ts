@@ -23,7 +23,8 @@ export const arMessages = defineMessages(
     'ar.keywordPlaceholder': '客户编码 / 名称',
     'ar.customerIdPlaceholder': '客户 ID',
     'ar.snapshotDatePlaceholder': '快照日期 yyyy-MM-dd',
-    'ar.footnote': '应收余额与账龄以 ERP 为准，CRM 仅保留按客户快照；同步失败时逐客户降级，不影响其余客户。',
+    'ar.footnote':
+      '应收余额与账龄以 ERP 为准，CRM 仅保留按客户快照；同步失败时逐客户降级，不影响其余客户。',
   },
   {
     'ar.title': 'Customer receivable reconciliation',

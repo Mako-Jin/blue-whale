@@ -27,7 +27,8 @@ export const deviceMessages = defineMessages(
     'device.nicknamePlaceholder': '一号车间温湿度',
     'device.credential': '设备凭据',
     'device.saved': '我已保存',
-    'device.secretHint': '密钥仅此一次可见，关闭后无法再次查看；如遗失请重置密钥（旧密钥立即失效）。',
+    'device.secretHint':
+      '密钥仅此一次可见，关闭后无法再次查看；如遗失请重置密钥（旧密钥立即失效）。',
     'device.username': '用户名',
     'device.secret': '密钥',
     'device.drawerTitle': '设备实时态 · {name}',
@@ -42,7 +43,8 @@ export const deviceMessages = defineMessages(
     'device.value': '取值',
   },
   {
-    'device.desc1': 'The device name is the second segment of the triple; the secret is issued once at registration. Connection username',
+    'device.desc1':
+      'The device name is the second segment of the triple; the secret is issued once at registration. Connection username',
     'device.desc2': ', password is HMAC-SHA256(secret, username).',
     'device.registered': 'Device registered (secret shown only once)',
     'device.registerFailed': 'Registration failed',
@@ -60,11 +62,13 @@ export const deviceMessages = defineMessages(
     'device.selectProduct': 'Select a product',
     'device.productPlaceholder': 'Select a product (published products only)',
     'device.nameRequired': 'Please enter the device name',
-    'device.namePattern': 'Start with a letter/digit; letters, digits, dot, underscore, hyphen allowed, 2-64 chars',
+    'device.namePattern':
+      'Start with a letter/digit; letters, digits, dot, underscore, hyphen allowed, 2-64 chars',
     'device.nicknamePlaceholder': 'Workshop sensor',
     'device.credential': 'Device credentials',
     'device.saved': 'I have saved it',
-    'device.secretHint': 'The secret is visible only once and cannot be viewed again after closing. If lost, reset the secret (the old one becomes invalid immediately).',
+    'device.secretHint':
+      'The secret is visible only once and cannot be viewed again after closing. If lost, reset the secret (the old one becomes invalid immediately).',
     'device.username': 'Username',
     'device.secret': 'Secret',
     'device.drawerTitle': 'Device live state · {name}',

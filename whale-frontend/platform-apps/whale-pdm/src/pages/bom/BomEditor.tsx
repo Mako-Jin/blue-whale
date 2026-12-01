@@ -489,10 +489,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
             {t('bom.releaseHistory')}
           </Button>
           {canRelease && isDraft ? (
-            <Popconfirm
-              title={t('bom.releaseConfirm')}
-              onConfirm={() => void handleRelease()}
-            >
+            <Popconfirm title={t('bom.releaseConfirm')} onConfirm={() => void handleRelease()}>
               <Button type="primary">{t('bom.release')}</Button>
             </Popconfirm>
           ) : null}
@@ -508,9 +505,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
             <Descriptions.Item label={t('bom.view')}>{viewLabel(bom.view, t)}</Descriptions.Item>
             <Descriptions.Item label={t('common.status')}>
               <Tag color={STATUS_CONFIG[bom.status]?.color ?? 'default'}>
-                {STATUS_CONFIG[bom.status]
-                  ? t(STATUS_CONFIG[bom.status].labelKey)
-                  : bom.status}
+                {STATUS_CONFIG[bom.status] ? t(STATUS_CONFIG[bom.status].labelKey) : bom.status}
               </Tag>
             </Descriptions.Item>
           </Descriptions>
@@ -531,9 +526,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
 
       <Modal
         open={lineModalOpen}
-        title={
-          editingLine ? t('bom.editLine') : t('bom.addChildOf', { part: parentPartNo })
-        }
+        title={editingLine ? t('bom.editLine') : t('bom.addChildOf', { part: parentPartNo })}
         onOk={submitLine}
         onCancel={() => setLineModalOpen(false)}
         destroyOnClose
@@ -624,9 +617,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
               options={diffOptions.map((item) => ({
                 value: item.id,
                 label: `${item.bomNo} · ${viewLabel(item.view, t)} · ${item.versionNo} · ${
-                  STATUS_CONFIG[item.status]
-                    ? t(STATUS_CONFIG[item.status].labelKey)
-                    : item.status
+                  STATUS_CONFIG[item.status] ? t(STATUS_CONFIG[item.status].labelKey) : item.status
                 }`,
               }))}
             />
@@ -646,9 +637,7 @@ export default function BomEditor({ open, bomId, onClose, onChanged }: BomEditor
                 <Descriptions.Item label={t('bom.addedRemoved')}>
                   {`${diffResult.added} / ${diffResult.removed}`}
                 </Descriptions.Item>
-                <Descriptions.Item label={t('bom.changed')}>
-                  {diffResult.changed}
-                </Descriptions.Item>
+                <Descriptions.Item label={t('bom.changed')}>{diffResult.changed}</Descriptions.Item>
               </Descriptions>
               <Table<BomDiffLine>
                 size="small"

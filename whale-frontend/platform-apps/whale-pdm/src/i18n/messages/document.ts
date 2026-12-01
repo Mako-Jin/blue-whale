@@ -155,7 +155,8 @@ export const documentMessages = defineMessages(
     'doc.uploadTitle': 'Upload a new version',
     'doc.targetDoc': 'Target document: {no} · {title}',
     'doc.dropHint': 'Click or drag a file into this area',
-    'doc.dropNote': 'A new draft version is created; the released version stays untouched until you publish',
+    'doc.dropNote':
+      'A new draft version is created; the released version stays untouched until you publish',
     'doc.changeNote': 'Change note',
     'doc.changeNotePlaceholder': 'Optional, e.g. fixed the dimension callout',
 
@@ -264,7 +265,8 @@ export const documentMessages = defineMessages(
     'doc.folderAcl': 'Folder permissions',
     'doc.renameMove': 'Rename / move',
     'doc.deleteFolderTitle': 'Delete folder',
-    'doc.deleteFolderDesc': 'Only empty folders (no sub-folders, no documents) can be deleted. Continue?',
+    'doc.deleteFolderDesc':
+      'Only empty folders (no sub-folders, no documents) can be deleted. Continue?',
     'doc.deleteFolder': 'Delete folder',
     'doc.emptyFolders': 'No folders',
     'doc.searchPlaceholder': 'No. / title / part no. / tag',

@@ -158,9 +158,7 @@ export function MustChangePasswordDialog({
           setError(msg.errorReauth);
           return;
         }
-        setError(
-          payload?.message ?? msg.errorHttp.replace('{status}', String(response.status)),
-        );
+        setError(payload?.message ?? msg.errorHttp.replace('{status}', String(response.status)));
         return;
       }
       // 尽力登出旧会话（服务端撤销存量令牌并清刷新 Cookie）；失败不阻断本地清态

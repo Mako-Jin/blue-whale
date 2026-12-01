@@ -23,7 +23,8 @@ export const mineMessages = defineMessages(
     'mine.offline': '下架',
     'mine.publish': '发布',
     'mine.declareInfo': '版权下架的作品不可播放且不对其他用户可见',
-    'mine.declareDesc': '如认为处理有误，请联系租户运营复核。版权下架原因会展示在「版权」列的提示中。',
+    'mine.declareDesc':
+      '如认为处理有误，请联系租户运营复核。版权下架原因会展示在「版权」列的提示中。',
     'mine.takedownReason': '当前编辑作品下架原因：{reason}',
     'mine.editWork': '编辑作品',
     'mine.editWorkTitle': '编辑作品：{title}',
@@ -50,11 +51,13 @@ export const mineMessages = defineMessages(
     'mine.offline': 'Take offline',
     'mine.publish': 'Publish',
     'mine.declareInfo': 'Copyright-taken-down content is not playable and hidden from other users',
-    'mine.declareDesc': 'If you believe this is a mistake, contact your tenant operator for review. The takedown reason appears in the Copyright column.',
+    'mine.declareDesc':
+      'If you believe this is a mistake, contact your tenant operator for review. The takedown reason appears in the Copyright column.',
     'mine.takedownReason': 'Current takedown reason: {reason}',
     'mine.editWork': 'Edit content',
     'mine.editWorkTitle': 'Edit content: {title}',
-    'mine.publishedHint': 'Editing published content invalidates its cache immediately; user-side visibility follows the visibility setting',
+    'mine.publishedHint':
+      'Editing published content invalidates its cache immediately; user-side visibility follows the visibility setting',
     'mine.currentPublished': 'This content is currently published',
   },
 );

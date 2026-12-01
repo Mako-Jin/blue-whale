@@ -190,7 +190,11 @@ export default function MoviesPage() {
       <Card
         title={t('videos.collections')}
         size="small"
-        extra={<Typography.Text type="secondary">{t('videos.collectionCount', { count: collections.length })}</Typography.Text>}
+        extra={
+          <Typography.Text type="secondary">
+            {t('videos.collectionCount', { count: collections.length })}
+          </Typography.Text>
+        }
       >
         {collections.length === 0 ? (
           <Empty description={t('videos.collectionEmpty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
@@ -309,7 +313,11 @@ export default function MoviesPage() {
                         .join(' · ') || t('videos.movies')}
                     </Typography.Text>
                     <Space size={4} wrap style={{ marginTop: 6 }}>
-                      {record.rating ? <Tag color="gold">{record.rating} {t('common.scoreUnit')}</Tag> : null}
+                      {record.rating ? (
+                        <Tag color="gold">
+                          {record.rating} {t('common.scoreUnit')}
+                        </Tag>
+                      ) : null}
                       <Tag color={record.playable ? 'green' : 'default'}>
                         {record.playable ? t('common.playable') : t('common.notPlayable')}
                       </Tag>

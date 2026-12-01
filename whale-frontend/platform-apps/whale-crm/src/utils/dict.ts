@@ -27,7 +27,9 @@ export function enumOptions(
   translate: Translate,
   values?: string[],
 ): { value: string; label: string }[] {
-  const entries = values ? values.map((value) => [value, table[value]] as const) : Object.entries(table);
+  const entries = values
+    ? values.map((value) => [value, table[value]] as const)
+    : Object.entries(table);
   return entries
     .filter((entry): entry is readonly [string, MessageKey] => Boolean(entry[1]))
     .map(([value, key]) => ({ value, label: translate(key) }));

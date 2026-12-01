@@ -82,8 +82,10 @@ export const runtimeMessages = defineMessages(
     'runtime.uploadNoFileId': 'Uploaded but no file id returned',
     'runtime.chunkInitFailed': 'Chunked upload initialization failed',
     'runtime.chunkCompleteNoFileId': 'Chunked upload completed but no file id returned',
-    'runtime.videoDurationError': 'Cannot read video duration. Please use a browser-playable MP4 / WebM file.',
-    'runtime.videoParseError': 'Cannot parse video file. Please use a browser-playable MP4 / WebM format.',
+    'runtime.videoDurationError':
+      'Cannot read video duration. Please use a browser-playable MP4 / WebM file.',
+    'runtime.videoParseError':
+      'Cannot parse video file. Please use a browser-playable MP4 / WebM format.',
     'runtime.homeLoadFailed': 'Failed to load home data',
     'runtime.metaLoadFailed': 'Failed to load service metadata',
     'runtime.serviceInfoLoadFailed': 'Failed to load service info',
@@ -113,7 +115,8 @@ export const runtimeMessages = defineMessages(
     'runtime.commentSubmitEmpty': 'Please enter a comment',
     'runtime.commentSubmitted': 'Comment posted',
     'runtime.workDetailLoadFailed': 'Failed to load content details',
-    'runtime.missingVideoFileId': 'Missing video file id. Cannot save, please contact your administrator.',
+    'runtime.missingVideoFileId':
+      'Missing video file id. Cannot save, please contact your administrator.',
     'runtime.missingVideoFileIdShort': 'Missing video file id',
     'runtime.workUpdated': 'Content updated',
     'runtime.workUpdateFailed': 'Failed to update content',

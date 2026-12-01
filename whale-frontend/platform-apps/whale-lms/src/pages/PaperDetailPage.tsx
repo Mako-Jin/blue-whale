@@ -36,7 +36,6 @@ import {
 import { useI18n } from '../i18n';
 import { PUBLISH_STATUS, QUESTION_TYPE_LABEL_KEYS, tagOf } from '../utils/tag';
 
-
 /** 抽题表单值 */
 interface GenerateValues {
   category?: string;
@@ -183,7 +182,9 @@ export default function PaperDetailPage() {
           {t('paper.minutes', { minutes: detail.durationMinutes })}
         </Descriptions.Item>
         <Descriptions.Item label={t('paper.passScore')}>{detail.passScore}</Descriptions.Item>
-        <Descriptions.Item label={t('paper.questionCount')}>{detail.questionCount}</Descriptions.Item>
+        <Descriptions.Item label={t('paper.questionCount')}>
+          {detail.questionCount}
+        </Descriptions.Item>
         <Descriptions.Item label={t('paper.totalScore')}>{detail.totalScore}</Descriptions.Item>
         <Descriptions.Item label={t('paper.seed')}>{detail.seed ?? '-'}</Descriptions.Item>
       </Descriptions>
@@ -205,7 +206,11 @@ export default function PaperDetailPage() {
             dataIndex: 'type',
             width: 90,
             render: (value?: string) =>
-              value ? (QUESTION_TYPE_LABEL_KEYS[value] ? t(QUESTION_TYPE_LABEL_KEYS[value]) : value) : '-',
+              value
+                ? QUESTION_TYPE_LABEL_KEYS[value]
+                  ? t(QUESTION_TYPE_LABEL_KEYS[value])
+                  : value
+                : '-',
           },
           { title: t('question.stem'), dataIndex: 'stem', ellipsis: true },
           { title: t('question.score'), dataIndex: 'score', width: 80 },
@@ -225,7 +230,10 @@ export default function PaperDetailPage() {
             width: 90,
             render: (_, row) =>
               canUpdate && isDraft ? (
-                <Popconfirm title={t('paper.removeConfirm')} onConfirm={() => void onRemove(row.questionId)}>
+                <Popconfirm
+                  title={t('paper.removeConfirm')}
+                  onConfirm={() => void onRemove(row.questionId)}
+                >
                   <Button size="small" type="link" danger>
                     {t('paper.remove')}
                   </Button>
@@ -280,11 +288,7 @@ export default function PaperDetailPage() {
           <Form.Item name="score" label={t('paper.scorePerQuestion')}>
             <InputNumber min={0.1} step={0.5} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item
-            name="seed"
-            label={t('paper.seedLabel')}
-            extra={t('paper.seedExtra')}
-          >
+          <Form.Item name="seed" label={t('paper.seedLabel')} extra={t('paper.seedExtra')}>
             <Input placeholder={t('paper.seedPlaceholder')} />
           </Form.Item>
         </Form>

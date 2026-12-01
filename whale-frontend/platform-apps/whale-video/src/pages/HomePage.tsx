@@ -127,7 +127,9 @@ export default function HomePage() {
       {meta ? (
         <Card title={t('home.capabilities')} size="small">
           <Space wrap size={24}>
-            <Typography.Text type="secondary">{t('home.service', { service: meta.service })}</Typography.Text>
+            <Typography.Text type="secondary">
+              {t('home.service', { service: meta.service })}
+            </Typography.Text>
             <Typography.Text type="secondary">
               {t('home.declarationVersion', { version: meta.declarationVersion })}
             </Typography.Text>
@@ -175,7 +177,8 @@ function ContentSection({
                     {record.title}
                   </Typography.Text>
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    {record.creatorName || t('common.creator')} · {formatDuration(record.durationMs)} ·{' '}
+                    {record.creatorName || t('common.creator')} ·{' '}
+                    {formatDuration(record.durationMs)} ·{' '}
                     {t('common.playsCount', { count: formatCount(record.playCount) })}
                   </Typography.Text>
                   <Space size={4}>

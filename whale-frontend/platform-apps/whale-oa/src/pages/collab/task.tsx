@@ -335,7 +335,10 @@ export default function CollabTaskPage() {
             </Popconfirm>
           ) : null}
           {canManage ? (
-            <Popconfirm title={t('collab.task.confirmDelete')} onConfirm={() => void removeTask(record)}>
+            <Popconfirm
+              title={t('collab.task.confirmDelete')}
+              onConfirm={() => void removeTask(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -404,9 +407,9 @@ export default function CollabTaskPage() {
             style={{ width: 120 }}
             value={source || undefined}
             options={Object.entries(SOURCE_META).map(([value, labelKey]) => ({
-                label: t(labelKey),
-                value,
-              }))}
+              label: t(labelKey),
+              value,
+            }))}
             onChange={(value) => {
               setSource((value as OaTaskSource) ?? '');
               setPage(1);
@@ -481,9 +484,9 @@ export default function CollabTaskPage() {
             <Form.Item name="source" label={t('collab.task.source')} style={{ flex: 1 }}>
               <Select
                 options={Object.entries(SOURCE_META).map(([value, labelKey]) => ({
-                label: t(labelKey),
-                value,
-              }))}
+                  label: t(labelKey),
+                  value,
+                }))}
               />
             </Form.Item>
             <Form.Item name="sourceId" label={t('collab.task.sourceId')} style={{ flex: 1 }}>
@@ -495,7 +498,11 @@ export default function CollabTaskPage() {
       <Drawer
         open={commentOpen}
         width={520}
-        title={commentTask ? t('collab.task.commentsOf', { title: commentTask.title }) : t('collab.task.commentsTitle')}
+        title={
+          commentTask
+            ? t('collab.task.commentsOf', { title: commentTask.title })
+            : t('collab.task.commentsTitle')
+        }
         onClose={() => setCommentOpen(false)}
       >
         <Space direction="vertical" size="middle" style={{ width: '100%' }}>

@@ -113,9 +113,7 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
       onCancel={onClose}
     >
       <Space direction="vertical" style={{ width: '100%' }} size="middle">
-        <Typography.Text type="secondary">
-          {t('panels.simulateHint')}
-        </Typography.Text>
+        <Typography.Text type="secondary">{t('panels.simulateHint')}</Typography.Text>
         <Input.TextArea
           rows={5}
           placeholder='{"amount": 200}'
@@ -161,7 +159,9 @@ export default function SimulateModal({ open, model, onClose, onLocate }: Simula
                   <Tag>{step.nodeType ?? '-'}</Tag>
                   <Typography.Text type="secondary">{step.nodeKey}</Typography.Text>
                   {step.flowKey ? (
-                    <Typography.Text type="secondary">{t('panels.incomingEdge', { key: step.flowKey })}</Typography.Text>
+                    <Typography.Text type="secondary">
+                      {t('panels.incomingEdge', { key: step.flowKey })}
+                    </Typography.Text>
                   ) : null}
                   {step.condition ? <Tag color="blue">{step.condition}</Tag> : null}
                   {step.isDefault ? <Tag color="orange">{t('enum.defaultFlowTag')}</Tag> : null}

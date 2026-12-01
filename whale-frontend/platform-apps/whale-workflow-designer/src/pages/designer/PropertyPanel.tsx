@@ -161,7 +161,10 @@ export default function PropertyPanel({
           <Select
             style={{ width: '100%' }}
             value={node.type}
-            options={(Object.keys(NODE_TYPE_KEYS) as NodeType[]).map((type) => ({ value: type, label: t(NODE_TYPE_KEYS[type]) }))}
+            options={(Object.keys(NODE_TYPE_KEYS) as NodeType[]).map((type) => ({
+              value: type,
+              label: t(NODE_TYPE_KEYS[type]),
+            }))}
             onChange={(value) => onChangeNode(node.key, { type: value })}
           />
         </Item>
@@ -196,10 +199,7 @@ export default function PropertyPanel({
 
         {isCounterSign ? (
           <>
-            <Item
-              label={t('designer.assigneesLabel')}
-              hint={t('designer.assigneesHint')}
-            >
+            <Item label={t('designer.assigneesLabel')} hint={t('designer.assigneesHint')}>
               <Input.TextArea
                 rows={3}
                 value={assigneesDraft}
@@ -208,14 +208,14 @@ export default function PropertyPanel({
                 onBlur={() => onChangeNode(node.key, { assignees: parseAssignees(assigneesDraft) })}
               />
             </Item>
-            <Item
-              label={t('designer.policyLabel')}
-              hint={t('designer.policyHint')}
-            >
+            <Item label={t('designer.policyLabel')} hint={t('designer.policyHint')}>
               <Select
                 style={{ width: '100%' }}
                 value={toPolicyKind(node.counterSignPolicy)}
-                options={COUNTER_SIGN_POLICY_KINDS.map((kind) => ({ value: kind, label: t(COUNTER_SIGN_POLICY_KEYS[kind]) }))}
+                options={COUNTER_SIGN_POLICY_KINDS.map((kind) => ({
+                  value: kind,
+                  label: t(COUNTER_SIGN_POLICY_KEYS[kind]),
+                }))}
                 onChange={(kind: CounterSignPolicyKind) => {
                   if (kind === 'RATIO') {
                     onChangeNode(node.key, {
@@ -275,10 +275,7 @@ export default function PropertyPanel({
           </Typography.Text>
         </Space>
 
-        <Item
-          label={t('designer.conditionLabel')}
-          hint={t('designer.conditionHint')}
-        >
+        <Item label={t('designer.conditionLabel')} hint={t('designer.conditionHint')}>
           <Input.TextArea
             rows={3}
             value={flow.condition}

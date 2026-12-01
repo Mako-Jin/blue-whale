@@ -5,7 +5,8 @@ import { defineMessages } from '@bluewhale/whale-common-i18n';
 /** 遥测页文案 */
 export const telemetryMessages = defineMessages(
   {
-    'telemetry.desc': '选择设备后订阅实时流：遥测落库即刻推送，指令回执按 messageId 收敛（待投递 → 已下发 → 成功/失败）。',
+    'telemetry.desc':
+      '选择设备后订阅实时流：遥测落库即刻推送，指令回执按 messageId 收敛（待投递 → 已下发 → 成功/失败）。',
     'telemetry.cmdPending': '待投递',
     'telemetry.cmdSent': '已下发',
     'telemetry.cmdSuccess': '成功',
@@ -41,7 +42,8 @@ export const telemetryMessages = defineMessages(
     'telemetry.payload': '参数 / 回执',
   },
   {
-    'telemetry.desc': 'Select a device and subscribe to the live stream: telemetry is pushed as soon as it lands, and command receipts are grouped by messageId (pending → sent → success/failed).',
+    'telemetry.desc':
+      'Select a device and subscribe to the live stream: telemetry is pushed as soon as it lands, and command receipts are grouped by messageId (pending → sent → success/failed).',
     'telemetry.cmdPending': 'Pending',
     'telemetry.cmdSent': 'Sent',
     'telemetry.cmdSuccess': 'Success',

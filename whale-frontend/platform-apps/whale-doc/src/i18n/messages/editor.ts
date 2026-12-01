@@ -78,8 +78,7 @@ export const editorMessages = defineMessages(
     'editor.importConfirmContent': '确认使用「{file}」覆盖当前页面正文？',
     'editor.imported': '已导入，revision r{revision}',
     'editor.duplicateConfirmTitle': '复制当前页面？',
-    'editor.duplicateConfirmContent':
-      '将复制页面及全部子页面到同一父节点下，附件引用会一并复制。',
+    'editor.duplicateConfirmContent': '将复制页面及全部子页面到同一父节点下，附件引用会一并复制。',
     'editor.duplicated': '页面已复制',
     'editor.templateNamePrompt': '模板名称',
     'editor.templateDescription': '由页面《{title}》保存',

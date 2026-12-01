@@ -133,7 +133,13 @@ export default function PurchaseReturnPage() {
     { title: t('scm.pret.docNo'), dataIndex: 'docNo', key: 'docNo', width: 180 },
     { title: t('scm.pret.docDate'), dataIndex: 'docDate', key: 'docDate', width: 110 },
     { title: t('scm.common.supplier'), dataIndex: 'supplierName', key: 'supplierName' },
-    { title: t('scm.pret.totalAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
+    {
+      title: t('scm.pret.totalAmount'),
+      dataIndex: 'totalAmount',
+      key: 'totalAmount',
+      width: 120,
+      render: money,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -153,10 +159,7 @@ export default function PurchaseReturnPage() {
             {t('common.view')}
           </Button>
           {record.status === 'DRAFT' && hasPermission('sys:erp:purchase-return:post') ? (
-            <Popconfirm
-              title={t('scm.pret.postConfirm')}
-              onConfirm={() => handlePost(record.id)}
-            >
+            <Popconfirm title={t('scm.pret.postConfirm')} onConfirm={() => handlePost(record.id)}>
               <Button type="link" size="small">
                 {t('scm.common.post')}
               </Button>
@@ -182,10 +185,28 @@ export default function PurchaseReturnPage() {
     { title: t('scm.common.orderLine'), dataIndex: 'orderLineNo', key: 'orderLineNo', width: 80 },
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
-    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
-    { title: t('scm.common.unitPrice'), dataIndex: 'unitPrice', key: 'unitPrice', width: 100, render: money },
+    {
+      title: t('scm.common.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('scm.common.unitPrice'),
+      dataIndex: 'unitPrice',
+      key: 'unitPrice',
+      width: 100,
+      render: money,
+    },
     { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 110, render: money },
-    { title: t('scm.common.costAmount'), dataIndex: 'costAmount', key: 'costAmount', width: 110, render: money },
+    {
+      title: t('scm.common.costAmount'),
+      dataIndex: 'costAmount',
+      key: 'costAmount',
+      width: 110,
+      render: money,
+    },
   ];
 
   const orderLineColumns: TableProps<OrderLineView>['columns'] = [
@@ -199,7 +220,13 @@ export default function PurchaseReturnPage() {
       width: 100,
       render: quantity,
     },
-    { title: t('scm.common.unitPrice'), dataIndex: 'unitPrice', key: 'unitPrice', width: 100, render: money },
+    {
+      title: t('scm.common.unitPrice'),
+      dataIndex: 'unitPrice',
+      key: 'unitPrice',
+      width: 100,
+      render: money,
+    },
     {
       title: t('scm.common.returnQty'),
       key: 'returnQuantity',

@@ -167,9 +167,7 @@ export default function SealAdminPage() {
       setModalOpen(false);
       await load();
     } catch (error) {
-      message.error(
-        error instanceof Error ? error.message : tt('admin.seal.saveFailed'),
-      );
+      message.error(error instanceof Error ? error.message : tt('admin.seal.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -211,7 +209,12 @@ export default function SealAdminPage() {
   const columns: TableProps<OaSealUse>['columns'] = [
     { title: t('admin.seal.code'), dataIndex: 'code', key: 'code', width: 170 },
     { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
-    { title: t('admin.seal.seal'), key: 'seal', width: 140, render: (_value, record) => sealName(record) },
+    {
+      title: t('admin.seal.seal'),
+      key: 'seal',
+      width: 140,
+      render: (_value, record) => sealName(record),
+    },
     { title: t('admin.seal.reason'), dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
       title: t('admin.seal.useTime'),
@@ -255,21 +258,30 @@ export default function SealAdminPage() {
             </Button>
           ) : null}
           {record.status === 'PENDING' && canEdit ? (
-            <Popconfirm title={t('admin.seal.confirmCancel')} onConfirm={() => void handleCancel(record)}>
+            <Popconfirm
+              title={t('admin.seal.confirmCancel')}
+              onConfirm={() => void handleCancel(record)}
+            >
               <Button type="link" size="small">
                 {t('admin.seal.cancel')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'PENDING' && canDelete ? (
-            <Popconfirm title={t('admin.seal.confirmDelete')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('admin.seal.confirmDelete')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
             </Popconfirm>
           ) : null}
           {record.status === 'APPROVED' && !record.registeredTime && canRegister ? (
-            <Popconfirm title={t('admin.seal.confirmRegister')} onConfirm={() => void handleRegister(record)}>
+            <Popconfirm
+              title={t('admin.seal.confirmRegister')}
+              onConfirm={() => void handleRegister(record)}
+            >
               <Button type="link" size="small">
                 {t('admin.seal.register')}
               </Button>
@@ -392,7 +404,11 @@ export default function SealAdminPage() {
                       name={[field.name, 'fileName']}
                       rules={[{ required: true, message: t('admin.seal.fileNameRequired') }]}
                     >
-                      <Input style={{ width: 260 }} placeholder={t('admin.seal.fileName')} maxLength={128} />
+                      <Input
+                        style={{ width: 260 }}
+                        placeholder={t('admin.seal.fileName')}
+                        maxLength={128}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'fileId']}>
                       <InputNumber

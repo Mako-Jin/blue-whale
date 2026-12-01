@@ -88,9 +88,7 @@ export default function GroupModal({
           columns={columns}
           locale={{ emptyText: t('common.noGroups') }}
         />
-        <Typography.Text type="secondary">
-          {t('panels.groupHint')}
-        </Typography.Text>
+        <Typography.Text type="secondary">{t('panels.groupHint')}</Typography.Text>
       </Space>
     </Modal>
   );

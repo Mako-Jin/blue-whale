@@ -139,7 +139,13 @@ export async function fetchFenceShapes(options: {
   listPath: string;
   size?: number;
   timeoutMillis?: number;
-}): Promise<{ ok: boolean; status: number; fences: MapFenceShape[]; total: number; error: string }> {
+}): Promise<{
+  ok: boolean;
+  status: number;
+  fences: MapFenceShape[];
+  total: number;
+  error: string;
+}> {
   if (!options.token) {
     return { ok: false, status: 401, fences: [], total: 0, error: '未登录' };
   }
@@ -192,7 +198,8 @@ function normalizeFence(raw: unknown): MapFenceShape | null {
     enabled: Number(row.enabled ?? 0) === 1 ? 1 : 0,
     centerLng: row.centerLng === null || row.centerLng === undefined ? null : Number(row.centerLng),
     centerLat: row.centerLat === null || row.centerLat === undefined ? null : Number(row.centerLat),
-    radiusMeters: row.radiusMeters === null || row.radiusMeters === undefined ? null : Number(row.radiusMeters),
+    radiusMeters:
+      row.radiusMeters === null || row.radiusMeters === undefined ? null : Number(row.radiusMeters),
     points,
   };
   if (shape.fenceType === 'CIRCLE') {
@@ -410,9 +417,7 @@ function paintCartouche(ctx: CanvasRenderingContext2D, count: number): void {
   ctx.font = '400 15px "Noto Serif SC", "Songti SC", serif';
   ctx.fillStyle = 'rgba(92, 70, 38, 0.6)';
   ctx.fillText(
-    count > 0
-      ? ctf('共 {count} 围 · 按真实经纬度缩绘', { count })
-      : ct('尚无围栏 · 空图'),
+    count > 0 ? ctf('共 {count} 围 · 按真实经纬度缩绘', { count }) : ct('尚无围栏 · 空图'),
     40,
     92,
   );
@@ -438,7 +443,11 @@ export function createMapGround(width: number, depth: number): MapGroundHandle {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   const geometry = new THREE.PlaneGeometry(width, depth);
-  const material = new THREE.MeshBasicMaterial({ map: texture, transparent: false, toneMapped: false });
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: false,
+    toneMapped: false,
+  });
   const mesh = new THREE.Mesh(geometry, material);
   /* 平铺在地面上。**必须高过环路**：环路的 RingGeometry 铺在 y=0.06（中轴御道 0.07），
      半径 65~87 米——正好盖住外城诸司门前的这段地。第一版按 y=0.02 铺，

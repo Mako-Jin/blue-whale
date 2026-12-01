@@ -178,7 +178,11 @@ const KIND_CONFIGS: KindConfig[] = [
       { titleKey: 'common.name', render: (record) => record.name },
       { titleKey: 'mdata.manager', width: 110, render: (record) => record.managerName ?? '-' },
       { titleKey: 'mdata.location', render: (record) => record.address ?? '-' },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -203,7 +207,11 @@ const KIND_CONFIGS: KindConfig[] = [
         width: 180,
         render: (record, lookups) => parentLabel(lookups, 'workshop', record.workshopId),
       },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -218,7 +226,13 @@ const KIND_CONFIGS: KindConfig[] = [
         parentKind: 'workshop',
         required: true,
       },
-      { name: 'lineId', labelKey: 'mdata.belongsLine', control: 'parent', parentKind: 'line', required: true },
+      {
+        name: 'lineId',
+        labelKey: 'mdata.belongsLine',
+        control: 'parent',
+        parentKind: 'line',
+        required: true,
+      },
       {
         name: 'centerType',
         labelKey: 'mdata.centerType',
@@ -245,8 +259,16 @@ const KIND_CONFIGS: KindConfig[] = [
         render: (record, lookups) => parentLabel(lookups, 'line', record.lineId),
       },
       { titleKey: 'common.type', width: 90, render: (record) => record.centerType ?? '-' },
-      { titleKey: 'mdata.capacityPerShift', width: 110, render: (record) => String(record.capacityPerShift ?? 0) },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'mdata.capacityPerShift',
+        width: 110,
+        render: (record) => String(record.capacityPerShift ?? 0),
+      },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -254,7 +276,13 @@ const KIND_CONFIGS: KindConfig[] = [
     labelKey: 'mdata.tab.station',
     fields: [
       ...CODE_NAME_FIELDS,
-      { name: 'lineId', labelKey: 'mdata.belongsLine', control: 'parent', parentKind: 'line', required: true },
+      {
+        name: 'lineId',
+        labelKey: 'mdata.belongsLine',
+        control: 'parent',
+        parentKind: 'line',
+        required: true,
+      },
       {
         name: 'workCenterId',
         labelKey: 'mdata.belongsWorkCenter',
@@ -277,7 +305,11 @@ const KIND_CONFIGS: KindConfig[] = [
         width: 180,
         render: (record, lookups) => parentLabel(lookups, 'work-center', record.workCenterId),
       },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -304,7 +336,11 @@ const KIND_CONFIGS: KindConfig[] = [
         render: (record, lookups) => parentLabel(lookups, 'workshop', record.workshopId),
       },
       { titleKey: 'mdata.teamLeader', width: 110, render: (record) => record.leaderName ?? '-' },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -326,7 +362,12 @@ const KIND_CONFIGS: KindConfig[] = [
         required: true,
         placeholderKey: 'mdata.shiftEndPlaceholder',
       },
-      { name: 'crossDay', labelKey: 'mdata.crossDay', control: 'select', options: CROSS_DAY_OPTIONS },
+      {
+        name: 'crossDay',
+        labelKey: 'mdata.crossDay',
+        control: 'select',
+        options: CROSS_DAY_OPTIONS,
+      },
       ...STATUS_REMARK_FIELDS,
     ],
     defaults: { crossDay: 0 },
@@ -341,7 +382,11 @@ const KIND_CONFIGS: KindConfig[] = [
         // 列渲染在模块级配置里，用 tt() 现读语言
         render: (record) => (record.crossDay === 1 ? tt('common.yes') : tt('common.no')),
       },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -370,8 +415,16 @@ const KIND_CONFIGS: KindConfig[] = [
       { titleKey: 'common.code', width: 120, render: (record) => record.code },
       { titleKey: 'common.name', render: (record) => record.name },
       { titleKey: 'common.type', width: 90, render: (record) => record.operationType ?? '-' },
-      { titleKey: 'mdata.standardMinutesShort', width: 110, render: (record) => String(record.standardMinutes ?? 0) },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'mdata.standardMinutesShort',
+        width: 110,
+        render: (record) => String(record.standardMinutes ?? 0),
+      },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -386,7 +439,11 @@ const KIND_CONFIGS: KindConfig[] = [
       { titleKey: 'common.code', width: 120, render: (record) => record.code },
       { titleKey: 'common.name', render: (record) => record.name },
       { titleKey: 'mdata.category', width: 140, render: (record) => record.category ?? '-' },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
   {
@@ -413,7 +470,11 @@ const KIND_CONFIGS: KindConfig[] = [
         width: 120,
         render: (record) => (record.affectAvailability === 1 ? tt('common.yes') : tt('common.no')),
       },
-      { titleKey: 'common.status', width: 90, render: (record) => <StatusTag status={record.status} /> },
+      {
+        titleKey: 'common.status',
+        width: 90,
+        render: (record) => <StatusTag status={record.status} />,
+      },
     ],
   },
 ];

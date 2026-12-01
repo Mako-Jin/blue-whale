@@ -558,7 +558,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       const item = h('span', 'bwsp-legend-item');
       item.append(
         h('i', 'bwsp-dot'),
-        h('span', '', `${t(category)} ${formatValue(chart.format, values[index] ?? 0, currentLocale())}`),
+        h(
+          'span',
+          '',
+          `${t(category)} ${formatValue(chart.format, values[index] ?? 0, currentLocale())}`,
+        ),
       );
       legend.appendChild(item);
     });
@@ -881,21 +885,21 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         const flowBody = h('tbody');
         for (const item of items) {
           const tr = h('tr');
-        for (const column of listSpec.columns) {
-          const td = h('td');
-          if (column.align === 'right') td.style.textAlign = 'right';
-          if (column.format === 'status') {
-            /* 流水里的状态列与主表同一套灯标：问/答、成功/失败这些列没有灯色
+          for (const column of listSpec.columns) {
+            const td = h('td');
+            if (column.align === 'right') td.style.textAlign = 'right';
+            if (column.format === 'status') {
+              /* 流水里的状态列与主表同一套灯标：问/答、成功/失败这些列没有灯色
                就只能靠字面区分，扫一眼读不出来。 */
-            const badge = h('span', 'bwsp-badge', cellText(spec, column, item));
-            const statusMap = column.statusMap ?? spec.statusMap;
-            badge.dataset.tone = statusMap?.[String(item[column.key] ?? '')]?.tone ?? 'flat';
-            td.appendChild(badge);
-          } else {
-            td.textContent = cellText(spec, column, item);
+              const badge = h('span', 'bwsp-badge', cellText(spec, column, item));
+              const statusMap = column.statusMap ?? spec.statusMap;
+              badge.dataset.tone = statusMap?.[String(item[column.key] ?? '')]?.tone ?? 'flat';
+              td.appendChild(badge);
+            } else {
+              td.textContent = cellText(spec, column, item);
+            }
+            tr.appendChild(td);
           }
-          tr.appendChild(td);
-        }
           flowBody.appendChild(tr);
         }
         flowTable.append(flowHead, flowBody);
@@ -969,7 +973,14 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (result.ok && Array.isArray(result.data)) {
       // 流水型详情（会话消息、日志轨迹）：数组本身就是内容，没有"字段"可读。
       // 标题仍用列表行的那一列，屏风上不至于只剩一个空标题。
-      detail = { open: true, row, data: row, list: result.data as Row[], state: 'ready', error: '' };
+      detail = {
+        open: true,
+        row,
+        data: row,
+        list: result.data as Row[],
+        state: 'ready',
+        error: '',
+      };
     } else if (result.ok && result.data && typeof result.data === 'object') {
       detail = { open: true, row, data: result.data as Row, list: null, state: 'ready', error: '' };
     } else {

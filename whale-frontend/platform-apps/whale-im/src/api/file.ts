@@ -42,7 +42,10 @@ export async function uploadFile(file: File, bucket = 'im'): Promise<UploadedFil
   const payload = (await response.json()) as UploadResult;
   if (!response.ok || payload.code !== 0) {
     logger.warn(tt('rt.upload.failed'), payload?.message);
-    throw new ApiError(payload?.code ?? response.status, payload?.message ?? tt('rt.upload.failed'));
+    throw new ApiError(
+      payload?.code ?? response.status,
+      payload?.message ?? tt('rt.upload.failed'),
+    );
   }
   return { ...payload.data, id: String(payload.data.id) };
 }

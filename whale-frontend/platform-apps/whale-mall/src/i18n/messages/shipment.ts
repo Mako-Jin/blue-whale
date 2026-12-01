@@ -6,7 +6,8 @@ export const shipmentMessages = defineMessages(
   {
     'shipment.title': '发货管理',
     'shipment.searchPlaceholder': '发货单号 / 订单号 / 运单号',
-    'shipment.notice': '发货由订单详情页发起（一个订单可拆成多个包裹）；这里负责跟踪、手工签收与作废。',
+    'shipment.notice':
+      '发货由订单详情页发起（一个订单可拆成多个包裹）；这里负责跟踪、手工签收与作废。',
     'shipment.empty': '还没有发货单',
     'shipment.colNo': '发货单号',
     'shipment.colOrderNo': '订单号',
@@ -69,7 +70,8 @@ export const shipmentMessages = defineMessages(
     'shipment.voidHint':
       'Voiding releases the shipped quantities and reserved stock of this shipment so the goods can ship again. A delivered shipment cannot be voided — the goods are with the buyer and should go through after-sales.',
     'shipment.voidReasonPlaceholder': 'Void reason (optional)',
-    'shipment.delivered': 'Marked as delivered; the order completes automatically once fully shipped',
+    'shipment.delivered':
+      'Marked as delivered; the order completes automatically once fully shipped',
     'shipment.voided': 'Voided; shipped quantities and reserved stock have been released',
   },
 );

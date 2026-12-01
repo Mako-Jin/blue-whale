@@ -166,12 +166,16 @@ export default function PurchaseRequisitionPage() {
       width: 110,
       render: (value) => {
         const label = REQUISITION_STATUS_LABEL[String(value)];
-        return (
-          <Tag color={scmStatusColor(String(value))}>{label ? t(label) : String(value)}</Tag>
-        );
+        return <Tag color={scmStatusColor(String(value))}>{label ? t(label) : String(value)}</Tag>;
       },
     },
-    { title: t('scm.pr.totalAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
+    {
+      title: t('scm.pr.totalAmount'),
+      dataIndex: 'totalAmount',
+      key: 'totalAmount',
+      width: 120,
+      render: money,
+    },
     {
       title: t('scm.common.convertedOrderNo'),
       dataIndex: 'convertedOrderNo',
@@ -208,10 +212,7 @@ export default function PurchaseRequisitionPage() {
             </Popconfirm>
           ) : null}
           {cancellable(record) && hasPermission('sys:erp:purchase-requisition:cancel') ? (
-            <Popconfirm
-              title={t('scm.pr.cancelConfirm')}
-              onConfirm={() => handleCancel(record.id)}
-            >
+            <Popconfirm title={t('scm.pr.cancelConfirm')} onConfirm={() => handleCancel(record.id)}>
               <Button type="link" size="small" danger>
                 {t('common.cancel')}
               </Button>
@@ -227,8 +228,20 @@ export default function PurchaseRequisitionPage() {
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     { title: t('scm.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 100, render: quantity },
-    { title: t('scm.pr.estPrice'), dataIndex: 'unitPrice', key: 'unitPrice', width: 110, render: money },
+    {
+      title: t('scm.common.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('scm.pr.estPrice'),
+      dataIndex: 'unitPrice',
+      key: 'unitPrice',
+      width: 110,
+      render: money,
+    },
     { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
   ];
 
@@ -367,7 +380,11 @@ export default function PurchaseRequisitionPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('scm.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('scm.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
                       {t('common.delete')}
@@ -397,7 +414,9 @@ export default function PurchaseRequisitionPage() {
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Space size="large" wrap>
               <span>
-                {t('scm.common.supplierLine', { value: String(detail.supplierName ?? detail.supplierId) })}
+                {t('scm.common.supplierLine', {
+                  value: String(detail.supplierName ?? detail.supplierId),
+                })}
               </span>
               <span>{t('scm.pr.docDateLine', { value: detail.docDate })}</span>
               <span>{t('scm.pr.requiredDateLine', { value: detail.requiredDate ?? '-' })}</span>

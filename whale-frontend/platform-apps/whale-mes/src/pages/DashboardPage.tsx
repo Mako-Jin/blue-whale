@@ -168,9 +168,7 @@ export default function DashboardPage() {
         <Button onClick={() => void load()} loading={loading}>
           {t('common.refresh')}
         </Button>
-        {canExport && (
-          <Button onClick={() => void handleExport()}>{t('common.exportCsv')}</Button>
-        )}
+        {canExport && <Button onClick={() => void handleExport()}>{t('common.exportCsv')}</Button>}
       </Space>
 
       {live && (
@@ -259,10 +257,7 @@ export default function DashboardPage() {
             />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic
-              title={t('dash.openNcr')}
-              value={dashboard?.quality.ncrOpenCount ?? 0}
-            />
+            <Statistic title={t('dash.openNcr')} value={dashboard?.quality.ncrOpenCount ?? 0} />
           </Col>
           <Col xs={12} md={6}>
             <Statistic
@@ -271,10 +266,7 @@ export default function DashboardPage() {
             />
           </Col>
           <Col xs={12} md={6}>
-            <Statistic
-              title={t('dash.spcAlerts')}
-              value={dashboard?.quality.spcAlertCount ?? 0}
-            />
+            <Statistic title={t('dash.spcAlerts')} value={dashboard?.quality.spcAlertCount ?? 0} />
           </Col>
         </Row>
       </Card>

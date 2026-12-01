@@ -137,7 +137,9 @@ export default function CulturePage() {
     try {
       setBirthdays(await listBirthdays(dayjs().format('YYYY-MM-DD')));
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('misc.culture.birthdayQueryFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('misc.culture.birthdayQueryFailed'),
+      );
       setBirthdays([]);
     }
   }, [message]);
@@ -259,9 +261,7 @@ export default function CulturePage() {
       width: 100,
       render: (value: CultureEventType) => {
         const meta = EVENT_TYPE_META[value];
-        return (
-          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
-        );
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>;
       },
     },
     {
@@ -278,9 +278,7 @@ export default function CulturePage() {
       width: 100,
       render: (value: CultureEventStatus) => {
         const meta = EVENT_STATUS_META[value];
-        return (
-          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
-        );
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>;
       },
     },
     {
@@ -305,14 +303,20 @@ export default function CulturePage() {
             </Button>
           ) : null}
           {canManage && record.status === 'DRAFT' ? (
-            <Popconfirm title={t('misc.culture.confirmPublish')} onConfirm={() => void handlePublish(record)}>
+            <Popconfirm
+              title={t('misc.culture.confirmPublish')}
+              onConfirm={() => void handlePublish(record)}
+            >
               <Button type="link" size="small">
                 {t('misc.publish')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status !== 'PUBLISHED' ? (
-            <Popconfirm title={t('misc.culture.confirmDelete')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('misc.culture.confirmDelete')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -340,7 +344,9 @@ export default function CulturePage() {
                 title={item.userName ?? String(item.userId)}
                 extra={
                   <Tag color={item.type === 'BIRTHDAY' ? 'red' : 'blue'}>
-                    {item.type === 'BIRTHDAY' ? t('misc.culture.birthday') : t('misc.culture.anniversary')}
+                    {item.type === 'BIRTHDAY'
+                      ? t('misc.culture.birthday')
+                      : t('misc.culture.anniversary')}
                   </Tag>
                 }
                 actions={[
@@ -354,7 +360,10 @@ export default function CulturePage() {
             ))}
           </Space>
         ) : (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('misc.culture.birthdayEmpty')} />
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t('misc.culture.birthdayEmpty')}
+          />
         )}
       </Card>
       <Space wrap>
@@ -426,7 +435,11 @@ export default function CulturePage() {
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('misc.culture.titleRequired') }]}>
+          <Form.Item
+            name="title"
+            label={t('common.title')}
+            rules={[{ required: true, message: t('misc.culture.titleRequired') }]}
+          >
             <Input maxLength={128} />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
@@ -462,7 +475,11 @@ export default function CulturePage() {
       </Modal>
       <Modal
         open={wishTarget !== null}
-        title={wishTarget ? tt('misc.culture.wishTitle', { name: wishTarget.userName ?? wishTarget.userId }) : t('misc.culture.wishAction')}
+        title={
+          wishTarget
+            ? tt('misc.culture.wishTitle', { name: wishTarget.userName ?? wishTarget.userId })
+            : t('misc.culture.wishAction')
+        }
         onOk={() => void handleWish()}
         confirmLoading={wishing}
         onCancel={() => setWishTarget(null)}
@@ -494,16 +511,28 @@ export default function CulturePage() {
                 {
                   key: 'eventType',
                   label: t('common.type'),
-                  children: EVENT_TYPE_META[detail.eventType] ? t(EVENT_TYPE_META[detail.eventType].labelKey) : detail.eventType,
+                  children: EVENT_TYPE_META[detail.eventType]
+                    ? t(EVENT_TYPE_META[detail.eventType].labelKey)
+                    : detail.eventType,
                 },
                 {
                   key: 'status',
                   label: t('common.status'),
-                  children: EVENT_STATUS_META[detail.status] ? t(EVENT_STATUS_META[detail.status].labelKey) : detail.status,
+                  children: EVENT_STATUS_META[detail.status]
+                    ? t(EVENT_STATUS_META[detail.status].labelKey)
+                    : detail.status,
                 },
                 { key: 'eventDate', label: t('common.date'), children: detail.eventDate || '-' },
-                { key: 'publisher', label: t('misc.culture.publisher'), children: detail.publisherName || '-' },
-                { key: 'publishTime', label: t('misc.publishTime'), children: timeText(detail.publishTime) },
+                {
+                  key: 'publisher',
+                  label: t('misc.culture.publisher'),
+                  children: detail.publisherName || '-',
+                },
+                {
+                  key: 'publishTime',
+                  label: t('misc.publishTime'),
+                  children: timeText(detail.publishTime),
+                },
                 { key: 'remark', label: t('common.remark'), children: detail.remark || '-' },
               ]}
             />

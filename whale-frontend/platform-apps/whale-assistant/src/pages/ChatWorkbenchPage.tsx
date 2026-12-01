@@ -219,7 +219,10 @@ export default function ChatWorkbenchPage() {
         </div>
         <div className="asst-sider-list">
           {sessions.length === 0 ? (
-            <Empty description={t('assistant.session.empty')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+            <Empty
+              description={t('assistant.session.empty')}
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+            />
           ) : (
             <List
               dataSource={sessions}

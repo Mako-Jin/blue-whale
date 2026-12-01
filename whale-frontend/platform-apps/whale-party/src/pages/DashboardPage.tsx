@@ -67,16 +67,19 @@ export default function DashboardPage() {
     },
   ];
 
-  const load = useCallback(async (statDate: Dayjs) => {
-    setLoading(true);
-    try {
-      setOverview(await getPartyOverview(statDate.format('YYYY-MM-DD')));
-    } catch (err) {
-      message.error(err instanceof Error ? err.message : t('dashboard.partyLoadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t]);
+  const load = useCallback(
+    async (statDate: Dayjs) => {
+      setLoading(true);
+      try {
+        setOverview(await getPartyOverview(statDate.format('YYYY-MM-DD')));
+      } catch (err) {
+        message.error(err instanceof Error ? err.message : t('dashboard.partyLoadFailed'));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [t],
+  );
 
   useEffect(() => {
     void load(date);

@@ -54,8 +54,7 @@ export const invoiceMessages = defineMessages(
     'inv.lineAmount': '行金额',
     'inv.detailFootnote':
       '开票审批由 whale-workflow 负责；开票事实登记在 CRM，应收与总账以 ERP 为准。',
-    'inv.footnote':
-      '开票审批由 workflow 负责；开票事实登记在 CRM，应收余额与账龄以 ERP 为准。',
+    'inv.footnote': '开票审批由 workflow 负责；开票事实登记在 CRM，应收余额与账龄以 ERP 为准。',
     'inv.issueSuccess': '已登记开票记录',
     'inv.sendSuccess': '已登记发票寄送',
     'inv.redFlushSuccess': '红冲单已生成',
@@ -106,7 +105,8 @@ export const invoiceMessages = defineMessages(
     'inv.titleType': 'Title type',
     'inv.invoiceTitle': 'Invoice title',
     'inv.taxNo': 'Taxpayer ID',
-    'inv.itemsHint': 'Request items (optional; when filled, the total must equal the requested amount)',
+    'inv.itemsHint':
+      'Request items (optional; when filled, the total must equal the requested amount)',
     'inv.itemName': 'Item name',
     'inv.specification': 'Specification',
     'inv.quantity': 'Quantity',

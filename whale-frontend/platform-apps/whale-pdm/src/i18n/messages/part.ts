@@ -87,8 +87,7 @@ export const partMessages = defineMessages(
     'dedup.empty': '暂无重复零件候选',
     'dedup.loadFailed': '去重候选加载失败',
     'dedup.mergeFailed': '合并失败',
-    'dedup.merged':
-      '已合并：改写草稿行 {rewritten}，累加重复行 {merged}，跳过已发布行 {skipped}',
+    'dedup.merged': '已合并：改写草稿行 {rewritten}，累加重复行 {merged}，跳过已发布行 {skipped}',
     'dedup.modalTitle': '人工合并零件',
     'dedup.confirmMerge': '确认合并',
     'dedup.alert':

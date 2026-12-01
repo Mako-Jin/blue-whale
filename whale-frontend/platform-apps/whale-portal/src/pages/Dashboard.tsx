@@ -14,7 +14,13 @@ import type { MessageKey } from '../i18n/messages';
 /** 门户入口：跳转到基座下已注册的兄弟子应用（/erp /oa /mes），按权限裁剪。
  *
  * 只存词条键不存文案：模块级常量会把标题冻在首次渲染的语言上，切完语言入口卡还是中文。 */
-const PORTALS: { key: string; titleKey: MessageKey; descKey: MessageKey; path: string; permission: string }[] = [
+const PORTALS: {
+  key: string;
+  titleKey: MessageKey;
+  descKey: MessageKey;
+  path: string;
+  permission: string;
+}[] = [
   {
     key: 'erp',
     titleKey: 'dashboard.portal.erp.title',
@@ -124,7 +130,11 @@ export default function Dashboard() {
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title={t('dashboard.stat.services')} value={serviceTotal} loading={loading} />
+            <Statistic
+              title={t('dashboard.stat.services')}
+              value={serviceTotal}
+              loading={loading}
+            />
           </Card>
         </Col>
       </Row>

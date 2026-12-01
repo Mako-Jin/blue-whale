@@ -42,7 +42,11 @@ export const CITY_NODE_LABELS: Record<string, CityNodeLabel> = {
   'hubu-hall': { name: 'Ministry of Revenue', sub: 'ERP · Enterprise resources' },
   'gongbu-hall': { name: 'Ministry of Works', sub: 'MES · Smart manufacturing', alias: ['工部坊'] },
   'libu-hall': { name: 'Ministry of Personnel', sub: 'OA · Collaboration', alias: ['吏部坊'] },
-  'libu-ritual-hall': { name: 'Ministry of Rites', sub: 'CRM · Customer relations', alias: ['礼部坊'] },
+  'libu-ritual-hall': {
+    name: 'Ministry of Rites',
+    sub: 'CRM · Customer relations',
+    alias: ['礼部坊'],
+  },
   'bingbu-hall': { name: 'Ministry of War', sub: 'IoT · Device sensing', alias: ['兵部坊'] },
   'hanlin-academy': { name: 'Hanlin Academy', sub: 'DOC · Documents & knowledge' },
   'xingtan-hall': { name: 'Apricot Altar', sub: 'LMS · Learning', alias: ['杏坛坊'] },
@@ -223,9 +227,9 @@ export const CITY_TERMS: Record<string, string> = {
   独立运行模式: 'Standalone mode',
   '2D 宫殿跳转需在平台基座内访问 /world': '2D hall navigation needs the platform shell at /world',
   就在脚下: 'Right underfoot',
-  '点远一点的地方': 'Pick a spot further away',
+  点远一点的地方: 'Pick a spot further away',
   过不去: 'No way through',
-  '那道墙后面得先走城门': 'That wall needs a gate — go through the city gate first',
+  那道墙后面得先走城门: 'That wall needs a gate — go through the city gate first',
   已改道: 'Route adjusted',
   自动寻路中: 'Auto-walking',
   已停止: 'Stopped',
@@ -263,11 +267,13 @@ export const CITY_TERMS: Record<string, string> = {
   '御道清静，主公慢行。': 'The Imperial Way is quiet — walk slowly, my lord.',
   '夜里巡城，灯影最配这城墙。': 'Patrolling at night, lamplight suits these walls best.',
   '城门钥在我这儿，要出城说一声。': 'The gate key is with me — say the word if you need to leave.',
-  '户部的账已平了三成，剩下的明日再核。': 'Three tenths of the Revenue ledgers are balanced; the rest tomorrow.',
+  '户部的账已平了三成，剩下的明日再核。':
+    'Three tenths of the Revenue ledgers are balanced; the rest tomorrow.',
   '仓里新到的粮，数目对得上。': 'The new grain in the storehouse — the numbers add up.',
   '城里的买卖，如今都走市舶司的账。': 'All city trade now runs through the Maritime Trade ledger.',
   '南城来的绢，摸一摸就知道好坏。': 'Silk from the south side — one touch tells good from poor.',
-  '主公要买什么？我这儿都是实在货。': 'What will you buy, my lord? Everything here is honest goods.',
+  '主公要买什么？我这儿都是实在货。':
+    'What will you buy, my lord? Everything here is honest goods.',
   '雪天路滑，担子可不好挑。': 'Snow makes the road slippery — a heavy pole is hard work.',
   '典籍阁的卷册，我已按序归好了。': 'The volumes in the Archives Pavilion are filed in order.',
   '皇城里的灯，比别处暖一些。': 'The lamps in the Royal City are warmer than elsewhere.',
@@ -276,7 +282,8 @@ export const CITY_TERMS: Record<string, string> = {
   '天干物燥，小心火烛。': 'Dry weather — mind the candles.',
   '更鼓敲过三巡，主公早些歇息。': 'The drum has sounded three times — rest early, my lord.',
   '冬夜风硬，城头的旗都冻住了。': 'Winter wind is hard; the flags on the wall are frozen stiff.',
-  '外城门申时落锁，主公留意时辰。': 'The Outer City gate locks at the Shen hour — watch the time, my lord.',
+  '外城门申时落锁，主公留意时辰。':
+    'The Outer City gate locks at the Shen hour — watch the time, my lord.',
   '传送到八方宫署，比走快得多。': 'Teleporting to the eight bureaus is far quicker than walking.',
   '这条御道，直通数枢殿。': 'This Imperial Way runs straight to the Hall of the Pivot.',
   '主公想问什么？城里的账、路上的人、殿里的文书，我都能去看一眼。':
@@ -285,7 +292,8 @@ export const CITY_TERMS: Record<string, string> = {
     'I swim fast — wait a moment, my lord, I will ask around the halls.',
   '这条路我熟——御道直走，尽头就是数枢殿。':
     'I know this way — straight down the Imperial Way, the far end is the Hall of the Pivot.',
-  '眼下连不上中枢，我先陪主公走一走。': 'The hub is out of reach just now; let me walk with you a while, my lord.',
+  '眼下连不上中枢，我先陪主公走一走。':
+    'The hub is out of reach just now; let me walk with you a while, my lord.',
 
   // ---- 城民台词里的 AI 动作（工具编码 → 动作，面板显示「正在…」）----
   检索知识库: 'Searching the knowledge base',
@@ -336,15 +344,18 @@ export const CITY_TERMS: Record<string, string> = {
   // ---- 小鲸宝的闲聊（整句，不做拼装） ----
   '主公，皇城里的「数枢殿」今日灯火通明。': 'My lord, the Hall of the Pivot is brightly lit today.',
   '户部那边账目已平，要不要去看看？': 'The Revenue ledgers are balanced — shall we take a look?',
-  '我闻到河风了……城北的水面在发光呢。': 'I smell the river wind… the water north of the city is glowing.',
-  '这里的四季，是我游过最好的风景。': 'These four seasons are the finest scenery I have ever swum through.',
+  '我闻到河风了……城北的水面在发光呢。':
+    'I smell the river wind… the water north of the city is glowing.',
+  '这里的四季，是我游过最好的风景。':
+    'These four seasons are the finest scenery I have ever swum through.',
   '跨过传送门就能到别的宫殿，我帮你看着风向。':
     'Step through a portal to reach another hall — I will watch the wind for you.',
   '若是找不到路，跟着我背上的光就行。': 'If you lose the way, just follow the light on my back.',
   '城外的山，冬天会披上一层白。': 'In winter the mountains outside the city wear a coat of white.',
   '主公，走累了就在石阶上坐一会儿吧。': 'My lord, rest on the stone steps whenever you tire.',
   '主公，欢迎回城。我是小鲸宝，跟着我走。': 'Welcome back, my lord. I am Little Whale — follow me.',
-  '那就先到这儿。主公想再走，按 G 唤我。': 'Let us stop here. Press G whenever you want to walk again.',
+  '那就先到这儿。主公想再走，按 G 唤我。':
+    'Let us stop here. Press G whenever you want to walk again.',
   '主公随我来。先绕八方宫署看一圈，最后进数枢殿看全城的账。':
     'Follow me, my lord. We will circle the eight bureaus first, then see the whole city ledger at the Hall of the Pivot.',
 
@@ -427,8 +438,8 @@ export const CITY_TERMS: Record<string, string> = {
   无可比数据: 'No comparable data',
   无可占比数据: 'No share data',
   项: 'items',
-  '上一厅': '‹ Prev',
-  '下一厅': 'Next ›',
+  上一厅: '‹ Prev',
+  下一厅: 'Next ›',
   '数 枢 殿': 'HALL OF THE PIVOT',
   主指标: 'Primary metric',
 
@@ -479,7 +490,8 @@ export const CITY_TERMS: Record<string, string> = {
   过客: 'Wayfarer',
   '主公万安。': 'Peace be with you, my lord.',
   '今日城里热闹得很。': 'The city is busy today.',
-  '听说户部在盘账，走一趟看看？': 'Word is the Revenue Ministry is balancing the books — shall we look?',
+  '听说户部在盘账，走一趟看看？':
+    'Word is the Revenue Ministry is balancing the books — shall we look?',
   '数枢殿的灯还亮着呢。': 'The lights are still on at the Data Hall.',
   '这雨要下到几时…': 'How long will this rain last…',
   '刚从市舶司回来，货都出清了。': 'Just back from the Shipping Office — all goods cleared.',
@@ -538,7 +550,7 @@ export const CITY_TERMS: Record<string, string> = {
   未名围栏: 'Unnamed fence',
   '舆图司 · 疆界图': 'Yutu Office · Territory map',
   '尚无围栏 · 空图': 'No fences yet · empty map',
-  '围栏台账里还没有可画的一笔': 'Nothing to draw in the fence ledger yet',
+  围栏台账里还没有可画的一笔: 'Nothing to draw in the fence ledger yet',
 
   // ---- 显卡上下文丢失兜底（T8.8）----
   画面已暂停: 'Rendering paused',
@@ -574,21 +586,21 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '正在{label}…': '{label}…',
   '接入问数需要登录且具备 ask 权限（{reason}）。':
     'Querying needs sign-in and the ask permission ({reason}).',
-  'AI 未接入（{reason}）：先按本地台词应答。': 'AI offline ({reason}) — answering with local lines.',
+  'AI 未接入（{reason}）：先按本地台词应答。':
+    'AI offline ({reason}) — answering with local lines.',
   '中枢连接已降级（{reason}），此后面板走本地台词。':
     'Hub connection degraded ({reason}); this panel now uses local lines.',
   '（中枢那头出了岔子：{message}）': '(Something went wrong at the hub: {message})',
   '缺少权限 {perm}': 'Missing permission {perm}',
   '离开（Esc）': 'Leave (Esc)',
   '问答服务异常 HTTP {status}': 'Chat service error HTTP {status}',
-  '模型未按要求作答': 'The model did not reply as required',
+  模型未按要求作答: 'The model did not reply as required',
   '共 {count} 围 · 按真实经纬度缩绘': '{count} fences · drawn to true lat/long',
   // ---- 面板与数据厅 ----
   '{count} 次采样': '{count} samples',
   '峰值 {max}': 'Peak {max}',
   '已取色：肤 {skin} · 衣 {robe}': 'Colors picked — skin {skin} · robe {robe}',
   问答中断: 'Chat interrupted',
-
 };
 
 /**
@@ -602,9 +614,7 @@ function compose(text: string): string {
   if (parts.length < 2) {
     return resolve(text);
   }
-  return parts
-    .map((part) => resolve(part.trim()))
-    .join(' · ');
+  return parts.map((part) => resolve(part.trim())).join(' · ');
 }
 
 /**
@@ -663,7 +673,9 @@ export function ct(text: string): string {
  */
 export function ctf(pattern: string, vars: Record<string, string | number>): string {
   const template =
-    getUiLanguage() === 'en-US' ? (CITY_TEMPLATES[pattern] ?? QUEST_TEMPLATES[pattern] ?? pattern) : pattern;
+    getUiLanguage() === 'en-US'
+      ? (CITY_TEMPLATES[pattern] ?? QUEST_TEMPLATES[pattern] ?? pattern)
+      : pattern;
   return template.replace(/\{(\w+)\}/g, (_, key: string) => String(vars[key] ?? ''));
 }
 
@@ -703,7 +715,8 @@ const GUIDE_LINES_EN: Record<string, string> = {
   'libu-hall': 'Personnel runs people and paperwork: tasks, notices and meetings all pass through.',
   'libu-ritual-hall': 'Rites handles guests: new customers, opportunities and target attainment.',
   'bingbu-hall': 'War keeps the watch: city-wide alerts and device heartbeats land here first.',
-  'hanlin-academy': 'The Hanlin Academy is the archive: platform documents and knowledge live here.',
+  'hanlin-academy':
+    'The Hanlin Academy is the archive: platform documents and knowledge live here.',
   'xingtan-hall': 'Apricot Altar teaches: learners, courses and completion rates at a glance.',
   'shibosi-hall': 'Maritime Trade handles commerce: orders, turnover and goods pass this gate.',
   'shushu-hall':

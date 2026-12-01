@@ -75,7 +75,8 @@ export const leadMessages = defineMessages(
     'ld.activity': '动态',
     'ld.keywordPlaceholder': '名称 / 编号 / 联系人',
     'ld.statusPlaceholder': '线索状态',
-    'ld.footnote': '线索联系电话与邮箱按权限脱敏展示；转化时可指定既有客户 ID，留空则自动创建客户。',
+    'ld.footnote':
+      '线索联系电话与邮箱按权限脱敏展示；转化时可指定既有客户 ID，留空则自动创建客户。',
   },
   {
     'ld.title': 'Leads',

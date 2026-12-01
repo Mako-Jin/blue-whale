@@ -251,10 +251,7 @@ export default function ExamListPage() {
                   </Popconfirm>
                 )}
                 {canPublish && row.status === 'PUBLISHED' && (
-                  <Popconfirm
-                    title={t('exam.closeConfirm')}
-                    onConfirm={() => void onClose(row)}
-                  >
+                  <Popconfirm title={t('exam.closeConfirm')} onConfirm={() => void onClose(row)}>
                     <Button size="small" type="link">
                       {t('exam.close')}
                     </Button>
@@ -368,7 +365,12 @@ export default function ExamListPage() {
             <Form.Item name="switchLimit" label={t('exam.switchLimit')} style={{ flex: 1 }}>
               <InputNumber min={0} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="shuffle" label={t('exam.shuffle')} valuePropName="checked" style={{ flex: 1 }}>
+            <Form.Item
+              name="shuffle"
+              label={t('exam.shuffle')}
+              valuePropName="checked"
+              style={{ flex: 1 }}
+            >
               <Checkbox>{t('exam.shuffleCheckbox')}</Checkbox>
             </Form.Item>
           </Space>

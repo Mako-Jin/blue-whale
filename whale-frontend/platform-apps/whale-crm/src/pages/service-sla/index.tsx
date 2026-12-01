@@ -24,11 +24,7 @@ import {
   type ServiceCalendarView,
   type SlaPolicyView,
 } from '../../api/service';
-import {
-  TICKET_PRIORITY_LABEL_KEYS,
-  enumOptions,
-  labelOf,
-} from '../../utils/dict';
+import { TICKET_PRIORITY_LABEL_KEYS, enumOptions, labelOf } from '../../utils/dict';
 import { useI18n } from '../../i18n';
 import { tt } from '../../i18n/t';
 import type { MessageKey } from '../../i18n/messages';
@@ -201,10 +197,7 @@ export default function ServiceSlaPage() {
                   Object.keys(TICKET_PRIORITY_LABEL_KEYS)[field.name];
                 return (
                   <Col span={8} key={field.key}>
-                    <Card
-                      size="small"
-                      title={labelOf(TICKET_PRIORITY_LABEL_KEYS, priority, t)}
-                    >
+                    <Card size="small" title={labelOf(TICKET_PRIORITY_LABEL_KEYS, priority, t)}>
                       <Form.Item name={[field.name, 'priority']} hidden>
                         <Input />
                       </Form.Item>

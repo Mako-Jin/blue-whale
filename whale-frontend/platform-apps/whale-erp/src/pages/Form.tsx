@@ -48,13 +48,25 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
       destroyOnClose
     >
       <Form form={form} layout="vertical" initialValues={{ status: 'ENABLED' }}>
-        <Form.Item name="code" label={t('common.code')} rules={[{ required: true, message: t('basic.codeRequired') }]}>
+        <Form.Item
+          name="code"
+          label={t('common.code')}
+          rules={[{ required: true, message: t('basic.codeRequired') }]}
+        >
           <Input placeholder={t('basic.codePlaceholder')} />
         </Form.Item>
-        <Form.Item name="name" label={t('common.name')} rules={[{ required: true, message: t('basic.nameRequired') }]}>
+        <Form.Item
+          name="name"
+          label={t('common.name')}
+          rules={[{ required: true, message: t('basic.nameRequired') }]}
+        >
           <Input placeholder={t('basic.nameRequired')} />
         </Form.Item>
-        <Form.Item name="status" label={t('common.status')} rules={[{ required: true, message: t('basic.statusRequired') }]}>
+        <Form.Item
+          name="status"
+          label={t('common.status')}
+          rules={[{ required: true, message: t('basic.statusRequired') }]}
+        >
           <Select
             options={[
               { value: 'ENABLED', label: t('basic.enabled') },

@@ -298,11 +298,7 @@ function RulePanel() {
               <InputNumber min={0.1} max={999.9} step={0.5} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
-          <Form.Item
-            name="matchId"
-            label={t('credit.matchId')}
-            extra={t('credit.matchIdExtra')}
-          >
+          <Form.Item name="matchId" label={t('credit.matchId')} extra={t('credit.matchIdExtra')}>
             <InputNumber min={0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="remark" label={t('common.remark')}>

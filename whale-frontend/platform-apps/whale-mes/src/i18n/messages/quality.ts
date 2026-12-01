@@ -387,7 +387,8 @@ export const qualityMessages = defineMessages(
 
     // 检验任务
     'qa.insp.created': 'Inspection task created',
-    'qa.insp.createFailed': 'Create failed: check that the plan is enabled and has inspection items',
+    'qa.insp.createFailed':
+      'Create failed: check that the plan is enabled and has inspection items',
     'qa.insp.resultsSaved': 'Inspection results recorded',
     'qa.insp.resultsFailed': 'Record failed: a passing measured value must stay within limits',
     'qa.insp.judgedFail': 'Judged as failed; an NCR has been created',
@@ -487,8 +488,7 @@ export const qualityMessages = defineMessages(
       'Save failed: the rule code must be unique and the plan item must be valid',
     'qa.spc.ruleInvalid': 'Please select a valid SPC rule',
     'qa.spc.sampleSaved': 'SPC sample recorded',
-    'qa.spc.sampleFailed':
-      'Record failed: the plan item must be valid and match the rule binding',
+    'qa.spc.sampleFailed': 'Record failed: the plan item must be valid and match the rule binding',
     'qa.spc.col.ruleCode': 'Rule code',
     'qa.spc.col.ruleName': 'Rule name',
     'qa.spc.col.planItemId': 'Plan item ID',

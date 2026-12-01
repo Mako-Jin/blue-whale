@@ -219,7 +219,10 @@ export default function TelemetryPage() {
         <Col span={10}>
           <Card size="small" title={t('telemetry.reported')} style={{ marginBottom: 16 }}>
             {reported.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('telemetry.noReportedData')} />
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t('telemetry.noReportedData')}
+              />
             ) : (
               <div className="iot-shadow-grid">
                 {reported.map(([key, value]) => (
@@ -276,10 +279,7 @@ export default function TelemetryPage() {
             }
           >
             {lines.length === 0 ? (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={t('telemetry.eventsHint')}
-              />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('telemetry.eventsHint')} />
             ) : (
               <div className="iot-stream-list">
                 {lines.map((line, index) => (
@@ -316,7 +316,10 @@ export default function TelemetryPage() {
                   dataIndex: 'status',
                   width: 100,
                   render: (status: string) => {
-                    const meta = COMMAND_STATUS[status] ?? { color: 'default', key: status as MessageKey };
+                    const meta = COMMAND_STATUS[status] ?? {
+                      color: 'default',
+                      key: status as MessageKey,
+                    };
                     return <Tag color={meta.color}>{t(meta.key)}</Tag>;
                   },
                 },

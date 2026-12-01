@@ -687,9 +687,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
         const critical = scene.criticalAlerts ?? 0;
         const unacked = scene.unackedAlerts ?? 0;
         return (
-          <Tooltip
-            title={t('scene.alertsTooltip', { unresolved, critical, unacked })}
-          >
+          <Tooltip title={t('scene.alertsTooltip', { unresolved, critical, unacked })}>
             <Tag
               color={critical > 0 ? 'red' : 'orange'}
               style={{ cursor: 'pointer', marginInlineEnd: 0 }}
@@ -773,7 +771,9 @@ export default function ScenePage({ onOpenViewer }: Props) {
       width: 80,
       render: (level: string | null) => {
         const meta = ALERT_LEVEL_META[level ?? ''];
-        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : (level ?? '-')}</Tag>;
+        return (
+          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : (level ?? '-')}</Tag>
+        );
       },
     },
     { title: t('common.stateKey'), dataIndex: 'stateKey', width: 140, ellipsis: true },
@@ -930,9 +930,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
           value={publishRemark}
           onChange={(event) => setPublishRemark(event.target.value)}
         />
-        <p style={{ marginTop: 8, color: '#999', marginBottom: 0 }}>
-          {t('scene.publishNotice')}
-        </p>
+        <p style={{ marginTop: 8, color: '#999', marginBottom: 0 }}>{t('scene.publishNotice')}</p>
       </Modal>
       {/* 快照抽屉（M3） */}
       <Drawer
@@ -945,9 +943,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
         open={!!snapshotScene}
         onClose={() => setSnapshotScene(null)}
       >
-        {snapshots.length === 0 && (
-          <div style={{ color: '#999' }}>{t('scene.snapshotsEmpty')}</div>
-        )}
+        {snapshots.length === 0 && <div style={{ color: '#999' }}>{t('scene.snapshotsEmpty')}</div>}
         {snapshots.map((snapshot) => (
           <div key={snapshot.id} className="twin-live-item" style={{ marginBottom: 8 }}>
             <Tag color="blue">v{snapshot.version}</Tag>
@@ -1157,7 +1153,9 @@ export default function ScenePage({ onOpenViewer }: Props) {
       {/* 6.10 M2：场景级通知设置（通道开关 / 门槛 / 接收人） */}
       <Drawer
         title={
-          notifyScene ? t('scene.notifyTitleFor', { name: notifyScene.name }) : t('scene.notifyTitle')
+          notifyScene
+            ? t('scene.notifyTitleFor', { name: notifyScene.name })
+            : t('scene.notifyTitle')
         }
         width={460}
         open={!!notifyScene}
@@ -1180,9 +1178,7 @@ export default function ScenePage({ onOpenViewer }: Props) {
                 webhook: notifySettings.globalWebhookReady
                   ? t('scene.scopeConfigured')
                   : t('scene.scopeNotConfigured'),
-                inapp: notifySettings.globalInappEnabled
-                  ? t('scene.scopeOn')
-                  : t('scene.scopeOff'),
+                inapp: notifySettings.globalInappEnabled ? t('scene.scopeOn') : t('scene.scopeOff'),
                 minLevel:
                   notifySettings.globalMinLevel === 'critical'
                     ? t('scene.scopeCriticalOnly')

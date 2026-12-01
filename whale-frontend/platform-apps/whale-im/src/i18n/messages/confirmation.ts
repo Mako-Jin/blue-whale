@@ -26,7 +26,8 @@ export const confirmationMessages = defineMessages(
     'confirm.permission': 'Required permission: {permission}',
     'confirm.expires': 'Expires at: {time}',
     'confirm.noPermission': 'You do not have permission for this action; buttons are disabled.',
-    'confirm.invalid': 'This confirmation is no longer valid; please start the action again in the chat.',
+    'confirm.invalid':
+      'This confirmation is no longer valid; please start the action again in the chat.',
     'confirm.expired': 'This confirmation has expired; please start again.',
     'confirm.execute': 'Confirm',
     'confirm.reject': 'Reject',

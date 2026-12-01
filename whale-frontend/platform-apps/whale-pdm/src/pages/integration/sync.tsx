@@ -102,9 +102,7 @@ export default function SyncCenter() {
       width: 90,
       render: (value: SyncStatus) => {
         const meta = STATUS_META[value];
-        return (
-          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
-        );
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>;
       },
     },
     { title: t('int.retry'), dataIndex: 'retryCount', width: 70 },

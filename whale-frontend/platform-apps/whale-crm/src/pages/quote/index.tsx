@@ -493,7 +493,9 @@ function QuoteDetailDrawer({ quote, onClose }: QuoteDetailDrawerProps) {
   return (
     <Drawer
       open={Boolean(quote)}
-      title={current ? t('qt.detailTitle', { no: current.quoteNo ?? current.title }) : t('qt.detail')}
+      title={
+        current ? t('qt.detailTitle', { no: current.quoteNo ?? current.title }) : t('qt.detail')
+      }
       width={1000}
       onClose={onClose}
     >
@@ -508,14 +510,24 @@ function QuoteDetailDrawer({ quote, onClose }: QuoteDetailDrawerProps) {
                 {labelOf(QUOTE_STATUS_LABEL_KEYS, current.status, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label={t('qt.opportunity')}>{current.opportunityId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('common.customerId')}>{current.customerId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('qt.currency')}>{current.currency ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('qt.validUntil')}>{current.validUntil ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('qt.opportunity')}>
+              {current.opportunityId ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.customerId')}>
+              {current.customerId ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('qt.currency')}>
+              {current.currency ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('qt.validUntil')}>
+              {current.validUntil ?? '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('qt.subtotal')}>
               {formatAmount(current.subtotalAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('qt.taxAmount')}>{formatAmount(current.taxAmount)}</Descriptions.Item>
+            <Descriptions.Item label={t('qt.taxAmount')}>
+              {formatAmount(current.taxAmount)}
+            </Descriptions.Item>
             <Descriptions.Item label={t('qt.discountTotal')}>
               {formatAmount(current.discountAmount)}
             </Descriptions.Item>
@@ -770,10 +782,20 @@ export default function QuotePage() {
           <Input placeholder={t('qt.keywordPlaceholder')} allowClear style={{ width: 190 }} />
         </Form.Item>
         <Form.Item name="opportunityId">
-          <InputNumber min={1} precision={0} placeholder={t('qt.opportunityIdShort')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('qt.opportunityIdShort')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select

@@ -334,9 +334,7 @@ export default function App() {
     <BrowserRouter basename="/erp">
       <Layout style={{ minHeight: '100%' }}>
         <Header style={{ display: 'flex', alignItems: 'center', color: '#fff' }}>
-          <span style={{ fontSize: 16, fontWeight: 600 }}>
-            Whale ERP - {t(PAGE_TITLE[page])}
-          </span>
+          <span style={{ fontSize: 16, fontWeight: 600 }}>Whale ERP - {t(PAGE_TITLE[page])}</span>
         </Header>
         <Layout>
           <Sider width={200} theme="light">

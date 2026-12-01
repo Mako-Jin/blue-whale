@@ -62,11 +62,23 @@ const MENU_ITEMS: MenuItem[] = [
   { key: '/partner', labelKey: 'nav.partner', permission: 'sys:crm:partner:manage' },
   { key: '/dashboard', labelKey: 'nav.dashboard', permission: 'sys:crm:analytics:dashboard' },
   { key: '/analytics/funnel', labelKey: 'nav.funnel', permission: 'sys:crm:analytics:funnel' },
-  { key: '/analytics/customer', labelKey: 'nav.customerAnalytics', permission: 'sys:crm:analytics:customer' },
+  {
+    key: '/analytics/customer',
+    labelKey: 'nav.customerAnalytics',
+    permission: 'sys:crm:analytics:customer',
+  },
   { key: '/analytics/ranking', labelKey: 'nav.ranking', permission: 'sys:crm:analytics:ranking' },
-  { key: '/analytics/collection', labelKey: 'nav.collectionAnalytics', permission: 'sys:crm:analytics:collection' },
+  {
+    key: '/analytics/collection',
+    labelKey: 'nav.collectionAnalytics',
+    permission: 'sys:crm:analytics:collection',
+  },
   { key: '/action-plan', labelKey: 'nav.actionPlan', permission: 'sys:crm:action:plan' },
-  { key: '/analytics/snapshot', labelKey: 'nav.snapshot', permission: 'sys:crm:analytics:dashboard' },
+  {
+    key: '/analytics/snapshot',
+    labelKey: 'nav.snapshot',
+    permission: 'sys:crm:analytics:dashboard',
+  },
   { key: '/analytics/export', labelKey: 'nav.dataExport', permission: 'sys:crm:export' },
 ];
 

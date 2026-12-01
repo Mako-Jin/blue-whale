@@ -1,17 +1,6 @@
 // ERP 预算管理页：按期间/科目/部门编制预算，并与已记账凭证发生额做执行对比
 import { useCallback, useEffect, useState } from 'react';
-import {
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Space,
-  Table,
-  Tabs,
-  Tag,
-  message,
-} from 'antd';
+import { Button, Form, Input, InputNumber, Modal, Space, Table, Tabs, Tag, message } from 'antd';
 import type { TableProps } from 'antd';
 import dayjs from 'dayjs';
 import {
@@ -147,7 +136,12 @@ export default function BudgetPage() {
 
   const budgetColumns: TableProps<Budget>['columns'] = [
     { title: t('fin.budget.period'), dataIndex: 'periodCode', key: 'periodCode', width: 110 },
-    { title: t('fin.budget.accountCode'), dataIndex: 'accountCode', key: 'accountCode', width: 130 },
+    {
+      title: t('fin.budget.accountCode'),
+      dataIndex: 'accountCode',
+      key: 'accountCode',
+      width: 130,
+    },
     { title: t('fin.budget.accountName'), dataIndex: 'accountName', key: 'accountName' },
     { title: t('fin.budget.department'), dataIndex: 'department', key: 'department', width: 140 },
     {
@@ -172,7 +166,12 @@ export default function BudgetPage() {
   ];
 
   const executionColumns: TableProps<BudgetExecution>['columns'] = [
-    { title: t('fin.budget.accountCode'), dataIndex: 'accountCode', key: 'accountCode', width: 130 },
+    {
+      title: t('fin.budget.accountCode'),
+      dataIndex: 'accountCode',
+      key: 'accountCode',
+      width: 130,
+    },
     { title: t('fin.budget.accountName'), dataIndex: 'accountName', key: 'accountName' },
     { title: t('fin.budget.department'), dataIndex: 'department', key: 'department', width: 140 },
     {
@@ -314,7 +313,12 @@ export default function BudgetPage() {
               label={t('fin.budget.period')}
               rules={[{ required: true, message: t('fin.budget.periodRequired') }]}
             >
-              <Input placeholder="yyyyMM" maxLength={6} disabled={Boolean(editing)} style={{ width: 140 }} />
+              <Input
+                placeholder="yyyyMM"
+                maxLength={6}
+                disabled={Boolean(editing)}
+                style={{ width: 140 }}
+              />
             </Form.Item>
             <Form.Item
               name="accountCode"

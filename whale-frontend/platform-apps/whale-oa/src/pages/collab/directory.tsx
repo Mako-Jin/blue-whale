@@ -59,7 +59,9 @@ export default function CollabDirectoryPage() {
           setDepts(nodes);
         }
       } catch (error) {
-        message.error(error instanceof Error ? error.message : tt('collab.directory.deptLoadFailed'));
+        message.error(
+          error instanceof Error ? error.message : tt('collab.directory.deptLoadFailed'),
+        );
       }
     };
     void loadDepts();

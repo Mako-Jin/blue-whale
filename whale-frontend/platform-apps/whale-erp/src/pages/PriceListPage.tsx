@@ -165,7 +165,9 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
 
   const handleToggle = async (record: PriceListView) => {
     await togglePriceList(record.id);
-    message.success(record.status === 'ENABLED' ? t('scm.price.disabledMsg') : t('scm.price.enabledMsg'));
+    message.success(
+      record.status === 'ENABLED' ? t('scm.price.disabledMsg') : t('scm.price.enabledMsg'),
+    );
     setVersion((value) => value + 1);
   };
 
@@ -173,9 +175,20 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
     { title: t('scm.price.partner'), dataIndex: 'partnerName', key: 'partnerName' },
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 130 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
-    { title: t('scm.common.unitPrice'), dataIndex: 'price', key: 'price', width: 110, render: money },
+    {
+      title: t('scm.common.unitPrice'),
+      dataIndex: 'price',
+      key: 'price',
+      width: 110,
+      render: money,
+    },
     { title: t('scm.common.currency'), dataIndex: 'currency', key: 'currency', width: 80 },
-    { title: t('scm.price.validity'), key: 'validity', width: 220, render: (_, record) => validity(record) },
+    {
+      title: t('scm.price.validity'),
+      key: 'validity',
+      width: 220,
+      render: (_, record) => validity(record),
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -201,7 +214,11 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
           ) : null}
           {hasPermission('sys:erp:price-list:toggle') ? (
             <Popconfirm
-              title={record.status === 'ENABLED' ? t('scm.price.disableConfirm') : t('scm.price.enableConfirm')}
+              title={
+                record.status === 'ENABLED'
+                  ? t('scm.price.disableConfirm')
+                  : t('scm.price.enableConfirm')
+              }
               onConfirm={() => handleToggle(record)}
             >
               <Button type="link" size="small" danger={record.status === 'ENABLED'}>
@@ -215,7 +232,8 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
   ];
 
   const partnerLabel = priceType === 'SALES' ? t('scm.common.customer') : t('scm.common.supplier');
-  const createTitle = priceType === 'SALES' ? t('scm.price.createSales') : t('scm.price.createPurchase');
+  const createTitle =
+    priceType === 'SALES' ? t('scm.price.createSales') : t('scm.price.createPurchase');
   const editTitle = priceType === 'SALES' ? t('scm.price.editSales') : t('scm.price.editPurchase');
 
   return (
@@ -262,7 +280,12 @@ function PriceListTab({ priceType }: { priceType: PriceType }) {
             <Form.Item
               name="partnerId"
               label={partnerLabel}
-              rules={[{ required: true, message: t('scm.price.partnerRequired', { partner: partnerLabel }) }]}
+              rules={[
+                {
+                  required: true,
+                  message: t('scm.price.partnerRequired', { partner: partnerLabel }),
+                },
+              ]}
             >
               <Select
                 showSearch
@@ -349,7 +372,8 @@ function PriceCompareTab() {
       dataIndex: 'price',
       key: 'price',
       width: 120,
-      render: (value: number | undefined) => (value === undefined ? t('scm.price.notConfigured') : money(value)),
+      render: (value: number | undefined) =>
+        value === undefined ? t('scm.price.notConfigured') : money(value),
     },
     {
       title: t('scm.price.validityRange'),
@@ -384,7 +408,8 @@ function PriceCompareTab() {
       title: t('scm.price.mark'),
       key: 'lowest',
       width: 90,
-      render: (_, record) => (record.lowest ? <Tag color="green">{t('scm.price.lowest')}</Tag> : null),
+      render: (_, record) =>
+        record.lowest ? <Tag color="green">{t('scm.price.lowest')}</Tag> : null,
     },
   ];
 
@@ -509,8 +534,16 @@ export default function PriceListPage() {
       activeKey={tab}
       onChange={setTab}
       items={[
-        { key: 'SALES', label: t('scm.price.salesPrice'), children: <PriceListTab priceType="SALES" /> },
-        { key: 'PURCHASE', label: t('scm.price.purchasePrice'), children: <PriceListTab priceType="PURCHASE" /> },
+        {
+          key: 'SALES',
+          label: t('scm.price.salesPrice'),
+          children: <PriceListTab priceType="SALES" />,
+        },
+        {
+          key: 'PURCHASE',
+          label: t('scm.price.purchasePrice'),
+          children: <PriceListTab priceType="PURCHASE" />,
+        },
         {
           key: 'COMPARE',
           label: t('scm.price.compareTab'),

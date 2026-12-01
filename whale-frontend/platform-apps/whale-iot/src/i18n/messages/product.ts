@@ -6,7 +6,8 @@ import { defineMessages } from '@bluewhale/whale-common-i18n';
 export const productMessages = defineMessages(
   {
     'product.title': '产品与物模型',
-    'product.desc': '产品是接入契约的载体：先建产品（草稿）→ 编辑物模型 → 发布 → 注册设备。已发布产品的物模型需先停用才能修改。',
+    'product.desc':
+      '产品是接入契约的载体：先建产品（草稿）→ 编辑物模型 → 发布 → 注册设备。已发布产品的物模型需先停用才能修改。',
     'product.statusDraft': '草稿',
     'product.statusPublished': '已发布',
     'product.statusDisabled': '已停用',
@@ -35,14 +36,16 @@ export const productMessages = defineMessages(
     'product.descPlaceholder': '接入协议、安装场景等',
     'product.modelTitle': '物模型 · {name}',
     'product.modelHint1': '整包覆盖式保存：数组每项',
-    'product.modelHint2': 'property 的 dataType 决定上报分流（int/double 存数值列，其余存文本列）。',
+    'product.modelHint2':
+      'property 的 dataType 决定上报分流（int/double 存数值列，其余存文本列）。',
     'product.colCategory': '类别',
     'product.colName': '名称',
     'product.colDataType': '类型',
   },
   {
     'product.title': 'Products & Thing Model',
-    'product.desc': 'A product carries the access contract: create a product (draft) → edit the thing model → publish → register devices. A published product must be disabled before its thing model can be changed.',
+    'product.desc':
+      'A product carries the access contract: create a product (draft) → edit the thing model → publish → register devices. A published product must be disabled before its thing model can be changed.',
     'product.statusDraft': 'Draft',
     'product.statusPublished': 'Published',
     'product.statusDisabled': 'Disabled',
@@ -71,7 +74,8 @@ export const productMessages = defineMessages(
     'product.descPlaceholder': 'Protocol, installation scenario, etc.',
     'product.modelTitle': 'Thing model · {name}',
     'product.modelHint1': 'Saved as a full overwrite: each array item',
-    'product.modelHint2': 'The property dataType decides where reports go (int/double in numeric column, others in text column).',
+    'product.modelHint2':
+      'The property dataType decides where reports go (int/double in numeric column, others in text column).',
     'product.colCategory': 'Category',
     'product.colName': 'Name',
     'product.colDataType': 'Data type',

@@ -29,8 +29,7 @@ export const orderMessages = defineMessages(
     'ord.cny': 'CNY 人民币',
     'ord.usd': 'USD 美元',
     'ord.eur': 'EUR 欧元',
-    'ord.quoteNotice':
-      '报价转订单将复制已审批报价的明细，物料编码留空；补录后再提交审批。',
+    'ord.quoteNotice': '报价转订单将复制已审批报价的明细，物料编码留空；补录后再提交审批。',
     'ord.lines': '订单明细',
     'ord.itemCode': '物料编码',
     'ord.itemName': '物料名称',
@@ -56,8 +55,7 @@ export const orderMessages = defineMessages(
     'ord.lastPushError': '最近失败原因',
     'ord.lineNo': '行号',
     'ord.lineAmount': '行金额',
-    'ord.erpNote':
-      '履约 / 发货 / 库存 / 应收由 ERP 负责，CRM 仅保留下发状态与 ERP 单号回写。',
+    'ord.erpNote': '履约 / 发货 / 库存 / 应收由 ERP 负责，CRM 仅保留下发状态与 ERP 单号回写。',
     'ord.submitApproval': '提交审批',
     'ord.submitDesc': '提交后将进入审批流程，草稿不可再编辑。',
     'ord.submitted': '已提交审批',
@@ -87,7 +85,8 @@ export const orderMessages = defineMessages(
     'ord.orderTitle': 'Order title',
     'ord.updated': 'Sales order updated',
     'ord.created': 'Sales order created: {no}',
-    'ord.createdWithHint': 'Sales order created: {no}. Please fill in item codes before submitting.',
+    'ord.createdWithHint':
+      'Sales order created: {no}. Please fill in item codes before submitting.',
     'ord.sourceType': 'Source type',
     'ord.source': 'Source',
     'ord.sourceManual': 'Manual',
@@ -131,7 +130,8 @@ export const orderMessages = defineMessages(
     'ord.erpNote':
       'Fulfillment, shipping, inventory and receivables are handled by ERP; CRM only keeps the push status and the ERP order number write-back.',
     'ord.submitApproval': 'Submit for approval',
-    'ord.submitDesc': 'Once submitted it enters the approval flow and the draft can no longer be edited.',
+    'ord.submitDesc':
+      'Once submitted it enters the approval flow and the draft can no longer be edited.',
     'ord.submitted': 'Submitted for approval',
     'ord.retryPush': 'Retry push',
     'ord.retryDesc': 'Resets the outbox and retries pushing to ERP as soon as possible.',

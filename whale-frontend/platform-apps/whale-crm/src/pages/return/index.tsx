@@ -433,16 +433,30 @@ function ReturnDetailDrawer({ returnId, onClose, onRefresh }: ReturnDetailDrawer
               {labelOf(RETURN_TYPE_LABEL_KEYS, detail.requestType, t)}
             </Descriptions.Item>
             <Descriptions.Item label={t('rt.orderId')}>{detail.orderId ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('rt.erpOrderNo')}>{detail.erpOrderNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('rt.erpReturnNo')}>{detail.erpReturnNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('rt.customerCode')}>{detail.customerCode || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('rt.customerName')}>{detail.customerName || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.erpOrderNo')}>
+              {detail.erpOrderNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('rt.erpReturnNo')}>
+              {detail.erpReturnNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('rt.customerCode')}>
+              {detail.customerCode || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('rt.customerName')}>
+              {detail.customerName || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('rt.totalAmount')}>
               {formatAmount(detail.totalAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('rt.pushAttempts')}>{detail.pushAttempts ?? '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('rt.erpStatus')}>{detail.erpStatus || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('rt.lastError')}>{detail.lastError || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('rt.pushAttempts')}>
+              {detail.pushAttempts ?? '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('rt.erpStatus')}>
+              {detail.erpStatus || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('rt.lastError')}>
+              {detail.lastError || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('rt.reason')} span={2}>
               {detail.reason || '-'}
             </Descriptions.Item>
@@ -579,9 +593,7 @@ export default function ReturnPage() {
       title: t('rt.type'),
       dataIndex: 'requestType',
       width: 90,
-      render: (value?: string | null) => (
-        <Tag>{labelOf(RETURN_TYPE_LABEL_KEYS, value, t)}</Tag>
-      ),
+      render: (value?: string | null) => <Tag>{labelOf(RETURN_TYPE_LABEL_KEYS, value, t)}</Tag>,
     },
     {
       title: t('rt.customerCode'),
@@ -722,7 +734,12 @@ export default function ReturnPage() {
           <InputNumber min={1} precision={0} placeholder={t('rt.orderId')} style={{ width: 130 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select

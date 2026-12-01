@@ -75,7 +75,8 @@ export const sceneMessages = defineMessages(
     'scene.notifyTitle': '通知设置',
     'scene.notifyTitleFor': '通知设置 · {name}',
     'scene.dispatches': '投递记录',
-    'scene.globalScope': '全局口径：Webhook {webhook}｜站内信 {inapp}｜最低级别 {minLevel}｜恢复通知 {recovery}｜静默 {quiet}',
+    'scene.globalScope':
+      '全局口径：Webhook {webhook}｜站内信 {inapp}｜最低级别 {minLevel}｜恢复通知 {recovery}｜静默 {quiet}',
     'scene.scopeConfigured': '已配置',
     'scene.scopeNotConfigured': '未配置',
     'scene.scopeOn': '已开启',
@@ -164,7 +165,8 @@ export const sceneMessages = defineMessages(
     'scene.snapshotsEmpty': 'No snapshots yet (one is created per publish)',
     'scene.remarkEmpty': '(no note)',
     'scene.rollbackConfirm': 'Roll back to v{version}?',
-    'scene.rollbackDescription': 'Current entities/bindings/markers will be replaced by the snapshot',
+    'scene.rollbackDescription':
+      'Current entities/bindings/markers will be replaced by the snapshot',
     'scene.rollback': 'Roll back',
     'scene.publishedHint': 'Scene is published; disable it before rolling back.',
     'scene.snapshotDetailTitle': 'Snapshot detail',
@@ -214,7 +216,8 @@ export const sceneMessages = defineMessages(
     'scene.recipientOption': '{name} ({dept})',
     'scene.fallbackCreator': 'Current: falls back to the scene creator',
     'scene.recipientCount': 'Current: {count} recipients',
-    'scene.recipientMatched': ' · {total} matched (scroll the dropdown for more, or type to narrow down)',
+    'scene.recipientMatched':
+      ' · {total} matched (scroll the dropdown for more, or type to narrow down)',
     'scene.recipientFallbackName': 'User {id}',
     'scene.recoveryOffLabel': 'Disable recovery notices for this scene',
     'scene.recoveryOn': 'Recovery notices sent',

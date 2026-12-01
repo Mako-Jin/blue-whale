@@ -21,12 +21,7 @@ import { getCurrentUser } from '../../api/client';
 import type { MessageKey } from '../../i18n/messages';
 import { useI18n } from '../../i18n';
 import { tt } from '../../i18n/t';
-import {
-  enumOptions,
-  FLOW_STATUS_LABEL_KEYS,
-  labelOf,
-  type LabelTable,
-} from '../../utils/dict';
+import { enumOptions, FLOW_STATUS_LABEL_KEYS, labelOf, type LabelTable } from '../../utils/dict';
 import { hasPermission } from '../../utils/permission';
 
 /** 补卡状态文案（四态审批流复用共享枚举，仅颜色本页自定） */
@@ -48,14 +43,12 @@ const EXCEPTION_TYPE_LABEL_KEYS: LabelTable = {
 };
 
 /** 异常状态文案 */
-const EXCEPTION_META: Record<
-  OaAttendanceExceptionStatus,
-  { textKey: MessageKey; color: string }
-> = {
-  PENDING: { textKey: 'attendance.exceptionStatus.PENDING', color: 'processing' },
-  CONFIRMED: { textKey: 'attendance.exceptionStatus.CONFIRMED', color: 'success' },
-  WAIVED: { textKey: 'attendance.exceptionStatus.WAIVED', color: 'default' },
-};
+const EXCEPTION_META: Record<OaAttendanceExceptionStatus, { textKey: MessageKey; color: string }> =
+  {
+    PENDING: { textKey: 'attendance.exceptionStatus.PENDING', color: 'processing' },
+    CONFIRMED: { textKey: 'attendance.exceptionStatus.CONFIRMED', color: 'success' },
+    WAIVED: { textKey: 'attendance.exceptionStatus.WAIVED', color: 'default' },
+  };
 
 /** 补卡表单值 */
 interface CorrectionFormValues {
@@ -103,7 +96,9 @@ export default function AttendanceCorrectionPage() {
       setCorrections(page.records);
       setCorrectionTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('attendance.correction.queryFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('attendance.correction.queryFailed'),
+      );
       setCorrections([]);
       setCorrectionTotal(0);
     }
@@ -120,7 +115,9 @@ export default function AttendanceCorrectionPage() {
       setExceptions(page.records);
       setExceptionTotal(page.total);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('attendance.exception.queryFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('attendance.exception.queryFailed'),
+      );
       setExceptions([]);
       setExceptionTotal(0);
     }
@@ -165,7 +162,9 @@ export default function AttendanceCorrectionPage() {
       setModalOpen(false);
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('attendance.correction.submitFailed'));
+      message.error(
+        error instanceof Error ? error.message : t('attendance.correction.submitFailed'),
+      );
     } finally {
       setSaving(false);
     }
@@ -181,7 +180,9 @@ export default function AttendanceCorrectionPage() {
       message.success(t(successKey));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('attendance.correction.handleFailed'));
+      message.error(
+        error instanceof Error ? error.message : t('attendance.correction.handleFailed'),
+      );
     }
   };
 
@@ -195,7 +196,9 @@ export default function AttendanceCorrectionPage() {
       message.success(t(successKey));
       await refresh();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('attendance.exception.handleFailed'));
+      message.error(
+        error instanceof Error ? error.message : t('attendance.exception.handleFailed'),
+      );
     }
   };
 
@@ -268,7 +271,12 @@ export default function AttendanceCorrectionPage() {
       width: 90,
       render: (value: OaAttendanceExceptionType) => labelOf(EXCEPTION_TYPE_LABEL_KEYS, value, t),
     },
-    { title: t('common.description'), dataIndex: 'description', key: 'description', ellipsis: true },
+    {
+      title: t('common.description'),
+      dataIndex: 'description',
+      key: 'description',
+      ellipsis: true,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',

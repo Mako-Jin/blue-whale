@@ -353,9 +353,7 @@ export default function UploadPage() {
             <Select
               allowClear
               placeholder={
-                selectedArtistId
-                  ? t('upload.albumPlaceholder')
-                  : t('upload.albumPlaceholderFirst')
+                selectedArtistId ? t('upload.albumPlaceholder') : t('upload.albumPlaceholderFirst')
               }
               disabled={!selectedArtistId}
               options={albumOptions}
@@ -425,9 +423,7 @@ export default function UploadPage() {
         onOk={() => void handleAccept()}
         onCancel={() => setAgreementOpen(false)}
       >
-        <Typography.Paragraph type="secondary">
-          {t('upload.agreementHint')}
-        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">{t('upload.agreementHint')}</Typography.Paragraph>
         <Typography.Paragraph style={{ whiteSpace: 'pre-line', maxHeight: 260, overflow: 'auto' }}>
           {agreementText}
         </Typography.Paragraph>

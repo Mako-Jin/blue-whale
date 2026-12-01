@@ -127,8 +127,17 @@ export default function TransferPage() {
 
   const columns: TableProps<TransferView>['columns'] = [
     { title: t('scm.transfer.docNo'), dataIndex: 'docNo', key: 'docNo', width: 180 },
-    { title: t('scm.transfer.transferDate'), dataIndex: 'transferDate', key: 'transferDate', width: 110 },
-    { title: t('scm.transfer.fromWarehouse'), dataIndex: 'fromWarehouseName', key: 'fromWarehouseName' },
+    {
+      title: t('scm.transfer.transferDate'),
+      dataIndex: 'transferDate',
+      key: 'transferDate',
+      width: 110,
+    },
+    {
+      title: t('scm.transfer.fromWarehouse'),
+      dataIndex: 'fromWarehouseName',
+      key: 'fromWarehouseName',
+    },
     { title: t('scm.transfer.toWarehouse'), dataIndex: 'toWarehouseName', key: 'toWarehouseName' },
     {
       title: t('scm.transfer.totalQuantity'),
@@ -137,7 +146,13 @@ export default function TransferPage() {
       width: 110,
       render: quantity,
     },
-    { title: t('scm.transfer.totalAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 120, render: money },
+    {
+      title: t('scm.transfer.totalAmount'),
+      dataIndex: 'totalAmount',
+      key: 'totalAmount',
+      width: 120,
+      render: money,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -186,8 +201,20 @@ export default function TransferPage() {
     { title: t('scm.common.itemCode'), dataIndex: 'itemCode', key: 'itemCode', width: 140 },
     { title: t('scm.common.itemName'), dataIndex: 'itemName', key: 'itemName' },
     { title: t('scm.common.uom'), dataIndex: 'uom', key: 'uom', width: 90 },
-    { title: t('scm.common.quantity'), dataIndex: 'quantity', key: 'quantity', width: 110, render: quantity },
-    { title: t('scm.common.unitCost'), dataIndex: 'unitCost', key: 'unitCost', width: 120, render: money },
+    {
+      title: t('scm.common.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('scm.common.unitCost'),
+      dataIndex: 'unitCost',
+      key: 'unitCost',
+      width: 120,
+      render: money,
+    },
     { title: t('common.amount'), dataIndex: 'amount', key: 'amount', width: 120, render: money },
   ];
 
@@ -262,7 +289,11 @@ export default function TransferPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="transferDate" label={t('scm.transfer.transferDate')} rules={[{ required: true }]}>
+            <Form.Item
+              name="transferDate"
+              label={t('scm.transfer.transferDate')}
+              rules={[{ required: true }]}
+            >
               <DatePicker />
             </Form.Item>
           </Space>
@@ -298,7 +329,11 @@ export default function TransferPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('scm.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('scm.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Button type="link" danger onClick={() => remove(field.name)}>
                       {t('common.delete')}
@@ -318,7 +353,9 @@ export default function TransferPage() {
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? t('scm.transfer.docTitle', { no: detail.docNo }) : t('scm.transfer.detailTitle')}
+        title={
+          detail ? t('scm.transfer.docTitle', { no: detail.docNo }) : t('scm.transfer.detailTitle')
+        }
         footer={null}
         width={880}
         onCancel={() => setDetail(null)}

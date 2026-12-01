@@ -34,9 +34,7 @@ describe('用户 / 角色页文案', () => {
   });
 
   it('带用户名的弹窗标题按占位符渲染，不留生 {name}', () => {
-    expect(translate('en-US', 'user.reset.title', { name: 'admin' })).toBe(
-      'Reset Password: admin',
-    );
+    expect(translate('en-US', 'user.reset.title', { name: 'admin' })).toBe('Reset Password: admin');
     expect(translate('zh-CN', 'user.form.editTitle', { name: '张三' })).toBe('编辑用户：张三');
   });
 

@@ -160,7 +160,13 @@ export function useDefinitionSession({
       });
       setValidation(result);
       if (result.valid) {
-        message.success(tt('runtime.validatePassed', { nodes: result.nodeCount, flows: result.flowCount, mode: result.mode }));
+        message.success(
+          tt('runtime.validatePassed', {
+            nodes: result.nodeCount,
+            flows: result.flowCount,
+            mode: result.mode,
+          }),
+        );
       }
     } catch (error) {
       message.error(toMessage(error));

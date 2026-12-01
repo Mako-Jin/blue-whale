@@ -154,7 +154,9 @@ export default function ContentPortalPage() {
         {detail ? (
           <Space direction="vertical" size={12} style={{ width: '100%' }}>
             <Descriptions size="small" column={2}>
-              <Descriptions.Item label={t('portal.colCategory')}>{detail.category}</Descriptions.Item>
+              <Descriptions.Item label={t('portal.colCategory')}>
+                {detail.category}
+              </Descriptions.Item>
               <Descriptions.Item label={t('portal.colScope')}>
                 {detail.visibilityLabel}
               </Descriptions.Item>

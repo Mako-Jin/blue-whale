@@ -214,7 +214,11 @@ export default function RulePage() {
       dataIndex: 'enabled',
       width: 90,
       render: (enabled: number) =>
-        enabled === 1 ? <Tag color="success">{t('common.enable')}</Tag> : <Tag>{t('common.disable')}</Tag>,
+        enabled === 1 ? (
+          <Tag color="success">{t('common.enable')}</Tag>
+        ) : (
+          <Tag>{t('common.disable')}</Tag>
+        ),
     },
     { title: t('rule.firedCount'), dataIndex: 'firedCount', width: 100 },
     { title: t('rule.lastFired'), dataIndex: 'lastFiredTime', width: 180 },
@@ -298,7 +302,9 @@ export default function RulePage() {
             {t('rule.new')}
           </Button>
         }
-        onError={(error) => message.error(error instanceof Error ? error.message : tt('common.queryFailed'))}
+        onError={(error) =>
+          message.error(error instanceof Error ? error.message : tt('common.queryFailed'))
+        }
       />
 
       <Modal
@@ -370,7 +376,12 @@ export default function RulePage() {
             >
               <InputNumber style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="durationSec" label={t('rule.durationField')} style={{ width: 120 }} extra={t('rule.durationExtra')}>
+            <Form.Item
+              name="durationSec"
+              label={t('rule.durationField')}
+              style={{ width: 120 }}
+              extra={t('rule.durationExtra')}
+            >
               <InputNumber min={0} max={86400} style={{ width: '100%' }} />
             </Form.Item>
           </Space>
@@ -393,7 +404,12 @@ export default function RulePage() {
             >
               <InputNumber min={0} max={86400} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="enabled" label={t('common.enable')} valuePropName="checked" style={{ width: 100 }}>
+            <Form.Item
+              name="enabled"
+              label={t('common.enable')}
+              valuePropName="checked"
+              style={{ width: 100 }}
+            >
               <Switch />
             </Form.Item>
           </Space>

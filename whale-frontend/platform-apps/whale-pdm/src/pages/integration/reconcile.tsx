@@ -144,9 +144,7 @@ export default function ReconcileCenter() {
       width: 90,
       render: (value: MatchStatus) => {
         const meta = MATCH_META[value];
-        return (
-          <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>
-        );
+        return <Tag color={meta?.color ?? 'default'}>{meta ? t(meta.labelKey) : value}</Tag>;
       },
     },
     {

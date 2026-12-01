@@ -30,7 +30,8 @@ export const startMessages = defineMessages(
     'start.viewInstance': 'View instance',
     'start.again': 'Start another',
     'start.noEntryNode': 'No entry approval node found',
-    'start.noEntryHint': 'This definition has no approval node or cannot be parsed; only a business title is required.',
+    'start.noEntryHint':
+      'This definition has no approval node or cannot be parsed; only a business title is required.',
     'start.entryNoForm': 'Entry approval node "{name}" has no bound form',
     'start.titleOnlyHint': 'Only a business title is required to start.',
     'start.formFailedDegraded': 'Form failed to load; you can start without filling it in',

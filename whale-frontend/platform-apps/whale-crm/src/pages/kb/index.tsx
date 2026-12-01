@@ -315,9 +315,7 @@ export default function KbPage() {
       dataIndex: 'status',
       width: 100,
       render: (value?: string | null) => (
-        <Tag color={KB_STATUS_COLOR[value ?? '']}>
-          {labelOf(KB_STATUS_LABEL_KEYS, value, t)}
-        </Tag>
+        <Tag color={KB_STATUS_COLOR[value ?? '']}>{labelOf(KB_STATUS_LABEL_KEYS, value, t)}</Tag>
       ),
     },
     {

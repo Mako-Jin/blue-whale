@@ -110,7 +110,9 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
         applyThread(data);
         setError(null);
       })
-      .catch((err: unknown) => setError(err instanceof Error ? err.message : tt('runtime.loadFailed')))
+      .catch((err: unknown) =>
+        setError(err instanceof Error ? err.message : tt('runtime.loadFailed')),
+      )
       .finally(() => setLoading(false));
   }, [threadId, applyThread]);
 
@@ -153,7 +155,9 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
         ? await removeFollow('USER', thread.authorId)
         : await addFollow('USER', thread.authorId);
       setAuthorFollowed(next.following);
-      void message.success(next.following ? t('thread.followAuthorToast') : t('thread.unfollowToast'));
+      void message.success(
+        next.following ? t('thread.followAuthorToast') : t('thread.unfollowToast'),
+      );
     } catch (err: unknown) {
       void message.error(err instanceof Error ? err.message : t('runtime.operationFailed'));
     } finally {
@@ -349,7 +353,9 @@ export default function ThreadDetailPage({ threadId, onBack }: Props) {
           // 服务端已白名单消毒（危险构造入库前拒绝），此处直接渲染
           dangerouslySetInnerHTML={{ __html: thread.content ?? '' }}
         />
-        {thread.tags ? <Paragraph type="secondary">{t('thread.tagsLabel', { tags: thread.tags })}</Paragraph> : null}
+        {thread.tags ? (
+          <Paragraph type="secondary">{t('thread.tagsLabel', { tags: thread.tags })}</Paragraph>
+        ) : null}
         <Space style={{ marginTop: 12 }}>
           <Button
             type={reaction?.liked ? 'primary' : 'default'}

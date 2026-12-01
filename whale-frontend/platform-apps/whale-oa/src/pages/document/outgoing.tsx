@@ -243,7 +243,9 @@ export default function OutgoingDocPage() {
       } catch (error) {
         setFileList((prev) => prev.filter((item) => item.uid !== file.uid));
         options.onError?.(error instanceof Error ? error : new Error(t('document.uploadFailed')));
-        message.error(error instanceof Error ? error.message : tt('document.attachmentUploadFailed'));
+        message.error(
+          error instanceof Error ? error.message : tt('document.attachmentUploadFailed'),
+        );
       }
     })();
   };
@@ -376,7 +378,9 @@ export default function OutgoingDocPage() {
     try {
       await downloadDocAttachment('OUTGOING', record.id, attachmentId, fileName);
     } catch (error) {
-      message.error(error instanceof Error ? error.message : tt('document.attachmentDownloadFailed'));
+      message.error(
+        error instanceof Error ? error.message : tt('document.attachmentDownloadFailed'),
+      );
     }
   };
 
@@ -396,8 +400,10 @@ export default function OutgoingDocPage() {
       key: 'securityLevel',
       width: 80,
       render: (value: number) => {
-        const meta =
-          SECURITY_META[value] ?? { labelKey: String(value) as MessageKey, color: 'default' };
+        const meta = SECURITY_META[value] ?? {
+          labelKey: String(value) as MessageKey,
+          color: 'default',
+        };
         return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
@@ -407,8 +413,10 @@ export default function OutgoingDocPage() {
       key: 'urgency',
       width: 90,
       render: (value: number) => {
-        const meta =
-          URGENCY_META[value] ?? { labelKey: String(value) as MessageKey, color: 'default' };
+        const meta = URGENCY_META[value] ?? {
+          labelKey: String(value) as MessageKey,
+          color: 'default',
+        };
         return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
@@ -463,7 +471,12 @@ export default function OutgoingDocPage() {
             {editable && canSubmit ? (
               <Popconfirm
                 title={t('document.outgoing.submitConfirm')}
-                onConfirm={() => void runAction(() => submitOutgoingDoc(record.id), t('document.outgoing.submitted'))}
+                onConfirm={() =>
+                  void runAction(
+                    () => submitOutgoingDoc(record.id),
+                    t('document.outgoing.submitted'),
+                  )
+                }
               >
                 <Button type="link" size="small">
                   {t('common.submit')}
@@ -475,7 +488,10 @@ export default function OutgoingDocPage() {
                 <Popconfirm
                   title={t('document.outgoing.auditConfirm')}
                   onConfirm={() =>
-                    void runAction(() => auditOutgoingDoc(record.id, true), t('document.outgoing.audited'))
+                    void runAction(
+                      () => auditOutgoingDoc(record.id, true),
+                      t('document.outgoing.audited'),
+                    )
                   }
                 >
                   <Button type="link" size="small">
@@ -485,7 +501,10 @@ export default function OutgoingDocPage() {
                 <Popconfirm
                   title={t('document.outgoing.rejectConfirm')}
                   onConfirm={() =>
-                    void runAction(() => auditOutgoingDoc(record.id, false), tt('dict.status.REJECTED'))
+                    void runAction(
+                      () => auditOutgoingDoc(record.id, false),
+                      tt('dict.status.REJECTED'),
+                    )
                   }
                 >
                   <Button type="link" size="small" danger>
@@ -502,7 +521,9 @@ export default function OutgoingDocPage() {
             {record.status === 'SIGNED' && canSign ? (
               <Popconfirm
                 title={t('document.outgoing.issueConfirm')}
-                onConfirm={() => void runAction(() => issueOutgoingDoc(record.id), t('document.outgoing.issued'))}
+                onConfirm={() =>
+                  void runAction(() => issueOutgoingDoc(record.id), t('document.outgoing.issued'))
+                }
               >
                 <Button type="link" size="small">
                   {t('document.status.ISSUED')}
@@ -512,7 +533,12 @@ export default function OutgoingDocPage() {
             {record.status === 'ISSUED' && canArchive ? (
               <Popconfirm
                 title={t('document.archiveConfirm')}
-                onConfirm={() => void runAction(() => archiveOutgoingDoc(record.id), t('document.outgoing.archived'))}
+                onConfirm={() =>
+                  void runAction(
+                    () => archiveOutgoingDoc(record.id),
+                    t('document.outgoing.archived'),
+                  )
+                }
               >
                 <Button type="link" size="small">
                   {t('document.archive')}
@@ -520,7 +546,10 @@ export default function OutgoingDocPage() {
               </Popconfirm>
             ) : null}
             {editable && canDelete ? (
-              <Popconfirm title={t('document.outgoing.deleteConfirm')} onConfirm={() => void handleDelete(record)}>
+              <Popconfirm
+                title={t('document.outgoing.deleteConfirm')}
+                onConfirm={() => void handleDelete(record)}
+              >
                 <Button type="link" size="small" danger>
                   {t('common.delete')}
                 </Button>
@@ -653,10 +682,18 @@ export default function OutgoingDocPage() {
             />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="mainRecipients" label={t('document.mainRecipients')} style={{ flex: 1 }}>
+            <Form.Item
+              name="mainRecipients"
+              label={t('document.mainRecipients')}
+              style={{ flex: 1 }}
+            >
               <Input maxLength={512} placeholder={t('document.optional')} />
             </Form.Item>
-            <Form.Item name="copyRecipients" label={t('document.copyRecipients')} style={{ flex: 1 }}>
+            <Form.Item
+              name="copyRecipients"
+              label={t('document.copyRecipients')}
+              style={{ flex: 1 }}
+            >
               <Input maxLength={512} placeholder={t('document.optional')} />
             </Form.Item>
           </Space>
@@ -664,7 +701,12 @@ export default function OutgoingDocPage() {
             <Input.TextArea rows={5} placeholder={t('document.optional')} />
           </Form.Item>
           <Form.Item name="remark" label={t('common.remark')}>
-            <Input.TextArea rows={2} maxLength={255} showCount placeholder={t('document.optional')} />
+            <Input.TextArea
+              rows={2}
+              maxLength={255}
+              showCount
+              placeholder={t('document.optional')}
+            />
           </Form.Item>
           <Form.Item label={t('common.attachment')} extra={t('document.attachmentLimit')}>
             <Upload
@@ -693,7 +735,11 @@ export default function OutgoingDocPage() {
         destroyOnClose
       >
         <Form form={signForm} layout="vertical">
-          <Form.Item name="signer" label={t('document.signer')} extra={t('document.outgoing.signerHint')}>
+          <Form.Item
+            name="signer"
+            label={t('document.signer')}
+            extra={t('document.outgoing.signerHint')}
+          >
             <Input maxLength={64} placeholder={t('document.optional')} />
           </Form.Item>
           <Form.Item name="signDate" label={t('document.signDate')}>
@@ -703,7 +749,11 @@ export default function OutgoingDocPage() {
       </Modal>
       <Drawer
         open={detailOpen}
-        title={detail ? t('document.outgoing.detailWithNo', { no: detail.docNo }) : t('document.outgoing.detail')}
+        title={
+          detail
+            ? t('document.outgoing.detailWithNo', { no: detail.docNo })
+            : t('document.outgoing.detail')
+        }
         width={720}
         onClose={() => setDetailOpen(false)}
       >
@@ -718,7 +768,9 @@ export default function OutgoingDocPage() {
                 {
                   key: 'status',
                   label: t('common.status'),
-                  children: STATUS_META[detail.status] ? t(STATUS_META[detail.status].labelKey) : detail.status,
+                  children: STATUS_META[detail.status]
+                    ? t(STATUS_META[detail.status].labelKey)
+                    : detail.status,
                 },
                 { key: 'title', label: t('common.title'), children: detail.title, span: 2 },
                 {
@@ -729,19 +781,27 @@ export default function OutgoingDocPage() {
                 {
                   key: 'securityLevel',
                   label: t('document.security'),
-                  children: SECURITY_META[detail.securityLevel] ? t(SECURITY_META[detail.securityLevel].labelKey) : detail.securityLevel,
+                  children: SECURITY_META[detail.securityLevel]
+                    ? t(SECURITY_META[detail.securityLevel].labelKey)
+                    : detail.securityLevel,
                 },
                 {
                   key: 'urgency',
                   label: t('document.urgency'),
-                  children: URGENCY_META[detail.urgency] ? t(URGENCY_META[detail.urgency].labelKey) : detail.urgency,
+                  children: URGENCY_META[detail.urgency]
+                    ? t(URGENCY_META[detail.urgency].labelKey)
+                    : detail.urgency,
                 },
                 {
                   key: 'drafter',
                   label: t('document.drafter'),
                   children: detail.drafterName ?? detail.drafterId,
                 },
-                { key: 'template', label: t('document.templateShort'), children: detail.templateName || '-' },
+                {
+                  key: 'template',
+                  label: t('document.templateShort'),
+                  children: detail.templateName || '-',
+                },
                 {
                   key: 'mainRecipients',
                   label: t('document.mainRecipients'),
@@ -755,8 +815,16 @@ export default function OutgoingDocPage() {
                   span: 2,
                 },
                 { key: 'signer', label: t('document.signer'), children: detail.signer || '-' },
-                { key: 'signDate', label: t('document.signDate'), children: detail.signDate || '-' },
-                { key: 'issuedAt', label: t('document.issuedAt'), children: timeText(detail.issuedAt) },
+                {
+                  key: 'signDate',
+                  label: t('document.signDate'),
+                  children: detail.signDate || '-',
+                },
+                {
+                  key: 'issuedAt',
+                  label: t('document.issuedAt'),
+                  children: timeText(detail.issuedAt),
+                },
                 {
                   key: 'approval',
                   label: t('document.approvalInstance'),
@@ -768,8 +836,18 @@ export default function OutgoingDocPage() {
                   children: detail.archiveItemId || '-',
                   span: 2,
                 },
-                { key: 'remark', label: t('common.remark'), children: detail.remark || '-', span: 2 },
-                { key: 'content', label: t('document.body'), children: detail.content || '-', span: 2 },
+                {
+                  key: 'remark',
+                  label: t('common.remark'),
+                  children: detail.remark || '-',
+                  span: 2,
+                },
+                {
+                  key: 'content',
+                  label: t('document.body'),
+                  children: detail.content || '-',
+                  span: 2,
+                },
               ]}
             />
             <div>

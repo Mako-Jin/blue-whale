@@ -97,8 +97,16 @@ export default function InstanceDetailDrawer({
   const basicItems: DescriptionsProps['items'] = [
     { key: 'id', label: t('instance.id'), children: detail?.id ?? '-' },
     { key: 'title', label: t('common.title'), children: detail?.title ?? '-' },
-    { key: 'definitionCode', label: t('common.processCode'), children: detail?.definitionCode ?? '-' },
-    { key: 'definitionVersion', label: t('common.version'), children: detail?.definitionVersion ?? '-' },
+    {
+      key: 'definitionCode',
+      label: t('common.processCode'),
+      children: detail?.definitionCode ?? '-',
+    },
+    {
+      key: 'definitionVersion',
+      label: t('common.version'),
+      children: detail?.definitionVersion ?? '-',
+    },
     {
       key: 'status',
       label: t('common.status'),
@@ -114,7 +122,9 @@ export default function InstanceDetailDrawer({
   const stepItems = tasks.map((task, index) => ({
     title: (
       <Space size={6}>
-        <Text strong>{task.nodeName || task.nodeKey || t('instance.nodeFallback', { index: index + 1 })}</Text>
+        <Text strong>
+          {task.nodeName || task.nodeKey || t('instance.nodeFallback', { index: index + 1 })}
+        </Text>
         <TaskStatusTag status={task.status} />
       </Space>
     ),
@@ -122,7 +132,9 @@ export default function InstanceDetailDrawer({
     description: (
       <Space direction="vertical" size={2}>
         <Text type="secondary">{t('instance.assigneePrefix', { name: task.assignee || '-' })}</Text>
-        {task.comment ? <Text type="secondary">{t('instance.commentPrefix', { text: task.comment })}</Text> : null}
+        {task.comment ? (
+          <Text type="secondary">{t('instance.commentPrefix', { text: task.comment })}</Text>
+        ) : null}
         <Text type="secondary">{t('instance.timePrefix', { time: task.createTime || '-' })}</Text>
       </Space>
     ),

@@ -330,7 +330,11 @@ export default function SuggestionPage() {
         destroyOnClose
       >
         <Form form={form} layout="vertical">
-          <Form.Item name="title" label={t('common.title')} rules={[{ required: true, message: t('misc.suggestion.titleRequired') }]}>
+          <Form.Item
+            name="title"
+            label={t('common.title')}
+            rules={[{ required: true, message: t('misc.suggestion.titleRequired') }]}
+          >
             <Input maxLength={128} />
           </Form.Item>
           <Form.Item
@@ -352,7 +356,11 @@ export default function SuggestionPage() {
           >
             <Input.TextArea rows={6} maxLength={5000} showCount />
           </Form.Item>
-          <Form.Item name="anonymous" label={t('misc.suggestion.anonymousSubmit')} valuePropName="checked">
+          <Form.Item
+            name="anonymous"
+            label={t('misc.suggestion.anonymousSubmit')}
+            valuePropName="checked"
+          >
             <Switch />
           </Form.Item>
         </Form>
@@ -374,12 +382,16 @@ export default function SuggestionPage() {
                 {
                   key: 'category',
                   label: t('common.type'),
-                  children: CATEGORY_META[detail.category] ? t(CATEGORY_META[detail.category].labelKey) : detail.category,
+                  children: CATEGORY_META[detail.category]
+                    ? t(CATEGORY_META[detail.category].labelKey)
+                    : detail.category,
                 },
                 {
                   key: 'status',
                   label: t('common.status'),
-                  children: SUGGESTION_STATUS_META[detail.status] ? t(SUGGESTION_STATUS_META[detail.status].labelKey) : detail.status,
+                  children: SUGGESTION_STATUS_META[detail.status]
+                    ? t(SUGGESTION_STATUS_META[detail.status].labelKey)
+                    : detail.status,
                 },
                 ...(detail.anonymous
                   ? []
@@ -390,9 +402,21 @@ export default function SuggestionPage() {
                         children: submitterText(detail),
                       },
                     ]),
-                { key: 'createTime', label: t('misc.submitTime'), children: timeText(detail.createTime) },
-                { key: 'handler', label: t('misc.suggestion.handler'), children: detail.handlerName || '-' },
-                { key: 'handledTime', label: t('misc.suggestion.handleTime'), children: timeText(detail.handledTime) },
+                {
+                  key: 'createTime',
+                  label: t('misc.submitTime'),
+                  children: timeText(detail.createTime),
+                },
+                {
+                  key: 'handler',
+                  label: t('misc.suggestion.handler'),
+                  children: detail.handlerName || '-',
+                },
+                {
+                  key: 'handledTime',
+                  label: t('misc.suggestion.handleTime'),
+                  children: timeText(detail.handledTime),
+                },
               ]}
             />
             <div>
@@ -430,7 +454,11 @@ export default function SuggestionPage() {
                   <Input.TextArea rows={3} maxLength={1000} showCount />
                 </Form.Item>
                 <Space size="middle" style={{ display: 'flex' }}>
-                  <Form.Item name="status" label={t('misc.suggestion.statusLabel')} style={{ flex: 1 }}>
+                  <Form.Item
+                    name="status"
+                    label={t('misc.suggestion.statusLabel')}
+                    style={{ flex: 1 }}
+                  >
                     <Select
                       options={[
                         { label: t('misc.suggestion.status.PROCESSING'), value: 'PROCESSING' },
@@ -442,7 +470,10 @@ export default function SuggestionPage() {
                     <Button type="primary" loading={replying} onClick={() => void handleReply()}>
                       {t('misc.suggestion.reply')}
                     </Button>
-                    <Popconfirm title={t('misc.suggestion.closeConfirm')} onConfirm={() => void handleClose()}>
+                    <Popconfirm
+                      title={t('misc.suggestion.closeConfirm')}
+                      onConfirm={() => void handleClose()}
+                    >
                       <Button danger>{t('common.close')}</Button>
                     </Popconfirm>
                   </Space>

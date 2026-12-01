@@ -388,7 +388,8 @@ export const scmMessages = defineMessages(
     'scm.so.created': 'Sales order created',
     'scm.so.approved': 'Sales order approved',
     'scm.so.cancelled': 'Sales order cancelled',
-    'scm.so.convertSubmitted': 'Production order draft created, release it on the production orders page',
+    'scm.so.convertSubmitted':
+      'Production order draft created, release it on the production orders page',
     'scm.so.fullyShipped': 'This order has been fully shipped',
     'scm.so.shipSubmitted': 'Sales shipment submitted, stock and receivables synced',
     'scm.so.searchPlaceholder': 'Order no. / Customer',
@@ -453,7 +454,8 @@ export const scmMessages = defineMessages(
     'scm.batch.outbound': 'Outbound destinations (forward trace)',
 
     'scm.transfer.created': 'Stock transfer order created',
-    'scm.transfer.posted': 'Transfer posted: source warehouse ships out, target warehouse receives in',
+    'scm.transfer.posted':
+      'Transfer posted: source warehouse ships out, target warehouse receives in',
     'scm.transfer.cancelled': 'Transfer order cancelled',
     'scm.transfer.docNo': 'Transfer no.',
     'scm.transfer.transferDate': 'Transfer date',
@@ -474,15 +476,18 @@ export const scmMessages = defineMessages(
     'scm.transfer.toLine': 'To: {value}',
     'scm.transfer.qtyLine': 'Quantity: {value}',
 
-    'scm.stocktake.noBalance': 'The selected warehouse has no stock balance, receive stock before counting',
+    'scm.stocktake.noBalance':
+      'The selected warehouse has no stock balance, receive stock before counting',
     'scm.stocktake.created': 'Stocktake order created',
-    'scm.stocktake.posted': 'Stocktake posted, differences have generated stock movements and vouchers',
+    'scm.stocktake.posted':
+      'Stocktake posted, differences have generated stock movements and vouchers',
     'scm.stocktake.cancelled': 'Stocktake order cancelled',
     'scm.stocktake.docNo': 'Stocktake no.',
     'scm.stocktake.stocktakeDate': 'Count date',
     'scm.stocktake.gainAmount': 'Gain amount',
     'scm.stocktake.lossAmount': 'Loss amount',
-    'scm.stocktake.postConfirm': 'Posting will generate difference movements and vouchers. Continue?',
+    'scm.stocktake.postConfirm':
+      'Posting will generate difference movements and vouchers. Continue?',
     'scm.stocktake.cancelConfirm': 'Cancel this stocktake order?',
     'scm.stocktake.bookQuantity': 'Book quantity',
     'scm.stocktake.countedQuantity': 'Counted quantity',
@@ -491,7 +496,8 @@ export const scmMessages = defineMessages(
     'scm.stocktake.createBtn': 'New stocktake',
     'scm.stocktake.createTitle': 'New stocktake order',
     'scm.stocktake.warehouseLabel': 'Counting warehouse',
-    'scm.stocktake.detailLabel': 'Count details (book quantities prefilled from the current warehouse balance)',
+    'scm.stocktake.detailLabel':
+      'Count details (book quantities prefilled from the current warehouse balance)',
     'scm.stocktake.emptyText': 'Select a warehouse to load balance details',
     'scm.stocktake.detailTitle': 'Stocktake order details',
     'scm.stocktake.docTitle': 'Stocktake order {no}',
@@ -500,7 +506,8 @@ export const scmMessages = defineMessages(
     'scm.stocktake.lossLine': 'Loss: {value}',
 
     'scm.pret.created': 'Purchase return order created (draft)',
-    'scm.pret.posted': 'Purchase return posted: stock shipped out, payables reduced and a red-letter voucher generated',
+    'scm.pret.posted':
+      'Purchase return posted: stock shipped out, payables reduced and a red-letter voucher generated',
     'scm.pret.cancelled': 'Purchase return order cancelled',
     'scm.pret.docNo': 'Return no.',
     'scm.pret.docDate': 'Return date',
@@ -515,7 +522,8 @@ export const scmMessages = defineMessages(
     'scm.pret.docTitle': 'Purchase return order {no}',
 
     'scm.sret.created': 'Sales return order created (draft)',
-    'scm.sret.posted': 'Sales return posted: stock received, receivables reduced and a red-letter voucher generated',
+    'scm.sret.posted':
+      'Sales return posted: stock received, receivables reduced and a red-letter voucher generated',
     'scm.sret.cancelled': 'Sales return order cancelled',
     'scm.sret.postConfirm': 'Posting will receive stock and reduce receivables. Continue?',
     'scm.sret.searchPlaceholder': 'Return no. / Customer',
@@ -601,7 +609,8 @@ export const scmMessages = defineMessages(
     'scm.price.lowest': 'Lowest price',
     'scm.price.selectItem': 'Select an item',
     'scm.price.compareBtn': 'Compare prices',
-    'scm.price.compareNote': 'Current price from the price list, transaction price from effective purchase orders',
+    'scm.price.compareNote':
+      'Current price from the price list, transaction price from effective purchase orders',
     'scm.price.month': 'Month',
     'scm.price.avgPrice': 'Weighted avg price',
     'scm.price.maxPrice': 'Highest price',

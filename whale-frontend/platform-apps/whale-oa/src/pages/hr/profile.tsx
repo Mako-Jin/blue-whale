@@ -341,7 +341,12 @@ export default function ProfileCenter() {
             <Input placeholder={t('hr.optional')} maxLength={64} />
           </Form.Item>
           <Form.Item name="deptId" label={t('hr.profile.deptId')}>
-            <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.optional')} />
+            <InputNumber
+              style={{ width: '100%' }}
+              min={1}
+              precision={0}
+              placeholder={t('hr.optional')}
+            />
           </Form.Item>
           <Form.Item name="hireDate" label={t('hr.profile.hireDateLabel')}>
             <DatePicker style={{ width: '100%' }} />
@@ -363,7 +368,11 @@ export default function ProfileCenter() {
           <Form.Item name="leaveDate" label={t('hr.profile.leaveDate')}>
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="cultureVisible" label={t('hr.profile.cultureVisible')} valuePropName="checked">
+          <Form.Item
+            name="cultureVisible"
+            label={t('hr.profile.cultureVisible')}
+            valuePropName="checked"
+          >
             <Switch />
           </Form.Item>
           <Form.Item name="remark" label={t('common.remark')}>

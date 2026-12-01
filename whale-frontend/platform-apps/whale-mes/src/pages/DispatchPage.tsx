@@ -172,7 +172,12 @@ export default function DispatchPage() {
 
   const taskColumns: TableProps<MesTask>['columns'] = [
     { title: t('board.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 190 },
-    { title: t('common.workOrderCode'), dataIndex: 'workOrderCode', key: 'workOrderCode', width: 140 },
+    {
+      title: t('common.workOrderCode'),
+      dataIndex: 'workOrderCode',
+      key: 'workOrderCode',
+      width: 140,
+    },
     { title: t('dispatch.seqNo'), dataIndex: 'seqNo', key: 'seqNo', width: 90 },
     {
       title: t('common.operation'),
@@ -181,7 +186,12 @@ export default function DispatchPage() {
       render: (_, record) =>
         `${record.operationCode ?? ''} ${record.operationName ?? ''}`.trim() || '-',
     },
-    { title: t('dispatch.workCenter'), dataIndex: 'workCenterCode', key: 'workCenterCode', width: 130 },
+    {
+      title: t('dispatch.workCenter'),
+      dataIndex: 'workCenterCode',
+      key: 'workCenterCode',
+      width: 130,
+    },
     {
       title: t('dispatch.plannedDispatched'),
       key: 'quantity',

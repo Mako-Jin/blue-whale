@@ -98,7 +98,9 @@ export default function AttendanceDailyPage() {
       setRecalcOpen(false);
       await load();
     } catch (error) {
-      message.error(error instanceof Error ? error.message : t('attendance.daily.recalculateFailed'));
+      message.error(
+        error instanceof Error ? error.message : t('attendance.daily.recalculateFailed'),
+      );
     } finally {
       setRecalculating(false);
     }

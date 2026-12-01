@@ -90,7 +90,9 @@ export default function SupplierFormModal({
           label={t('basic.category')}
           rules={[{ required: true, message: t('basic.categoryRequired') }]}
         >
-          <Select options={CATEGORY_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))} />
+          <Select
+            options={CATEGORY_OPTIONS.map(({ value, labelKey }) => ({ value, label: t(labelKey) }))}
+          />
         </Form.Item>
         <Form.Item name="contactName" label={t('basic.contact')}>
           <Input placeholder={t('basic.optional')} maxLength={64} />
@@ -129,7 +131,11 @@ export default function SupplierFormModal({
             ]}
           />
         </Form.Item>
-        <Form.Item name="status" label={t('common.status')} rules={[{ required: true, message: t('basic.statusRequired') }]}>
+        <Form.Item
+          name="status"
+          label={t('common.status')}
+          rules={[{ required: true, message: t('basic.statusRequired') }]}
+        >
           <Select
             options={[
               { value: 'ENABLED', label: t('basic.enabled') },

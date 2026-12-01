@@ -143,7 +143,11 @@ function parsePosition(json: string | null): [number, number, number] | null {
   }
   try {
     const parsed = JSON.parse(json) as unknown;
-    if (Array.isArray(parsed) && parsed.length === 3 && parsed.every((n) => typeof n === 'number')) {
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 3 &&
+      parsed.every((n) => typeof n === 'number')
+    ) {
       return [parsed[0] as number, parsed[1] as number, parsed[2] as number];
     }
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -198,7 +202,11 @@ export function createOrrery(): OrreryHandle {
   group.name = 'guanxing-orrery';
 
   /* ---- 石台与立柱：仪器要有个落脚的实体，否则悬在地面上像 bug ---- */
-  const stoneMaterial = new THREE.MeshStandardMaterial({ color: COLOR_STONE, roughness: 0.92, metalness: 0.05 });
+  const stoneMaterial = new THREE.MeshStandardMaterial({
+    color: COLOR_STONE,
+    roughness: 0.92,
+    metalness: 0.05,
+  });
   const baseGeometry = new THREE.CylinderGeometry(ORRERY_RADIUS * 0.92, ORRERY_RADIUS, 0.22, 40);
   const base = new THREE.Mesh(baseGeometry, stoneMaterial);
   base.position.y = 0.11;
@@ -268,12 +276,33 @@ export function createOrrery(): OrreryHandle {
     alarm: new THREE.MeshBasicMaterial({ color: COLOR_ALARM, toneMapped: false }),
   };
   const glowMaterials: Record<string, THREE.SpriteMaterial> = {
-    label: new THREE.SpriteMaterial({ map: glowTexture, color: COLOR_LABEL, transparent: true,
-      opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-    hotspot: new THREE.SpriteMaterial({ map: glowTexture, color: COLOR_HOTSPOT, transparent: true,
-      opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
-    alarm: new THREE.SpriteMaterial({ map: glowTexture, color: COLOR_ALARM, transparent: true,
-      opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    label: new THREE.SpriteMaterial({
+      map: glowTexture,
+      color: COLOR_LABEL,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    hotspot: new THREE.SpriteMaterial({
+      map: glowTexture,
+      color: COLOR_HOTSPOT,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+    alarm: new THREE.SpriteMaterial({
+      map: glowTexture,
+      color: COLOR_ALARM,
+      transparent: true,
+      opacity: 0.7,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }),
   };
   const skyPoints = new THREE.Group();
   sky.add(skyPoints);
@@ -325,7 +354,8 @@ export function createOrrery(): OrreryHandle {
       scene = next;
       markerCount = markers.length;
       clearPoints();
-      const usable: { tone: 'label' | 'hotspot' | 'alarm'; position: [number, number, number] }[] = [];
+      const usable: { tone: 'label' | 'hotspot' | 'alarm'; position: [number, number, number] }[] =
+        [];
       for (const marker of markers) {
         if (marker.enabled !== 1) {
           continue;
@@ -345,8 +375,12 @@ export function createOrrery(): OrreryHandle {
       }
       /* 包围盒 → 球心与缩放：星标按<b>相对位置</b>摆，绝对坐标（米/毫米/任意）
          不参与判断，否则一个用毫米的场景会把所有点挤成一个亮点。 */
-      let minX = Infinity; let minY = Infinity; let minZ = Infinity;
-      let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
+      let minX = Infinity;
+      let minY = Infinity;
+      let minZ = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      let maxZ = -Infinity;
       for (const item of usable) {
         minX = Math.min(minX, item.position[0]);
         minY = Math.min(minY, item.position[1]);
@@ -496,7 +530,11 @@ export async function fetchPublishedScene(options: {
     return { ok: false, status: result.status, scene: null, error: result.error };
   }
   const page = (result.data ?? {}) as { records?: unknown };
-  const records = Array.isArray(page.records) ? page.records : Array.isArray(result.data) ? result.data : [];
+  const records = Array.isArray(page.records)
+    ? page.records
+    : Array.isArray(result.data)
+      ? result.data
+      : [];
   const first = records[0] as Record<string, unknown> | undefined;
   if (!first) {
     return { ok: true, status: 200, scene: null, error: '' };
@@ -527,15 +565,14 @@ export async function fetchSceneMarkers(
   if (!options.token) {
     return { ok: false, status: 401, markers: [], error: '未登录' };
   }
-  const result = await getJson(
-    `/twin/v1/scenes/${encodeURIComponent(sceneId)}/markers`, options);
+  const result = await getJson(`/twin/v1/scenes/${encodeURIComponent(sceneId)}/markers`, options);
   if (!result.ok) {
     return { ok: false, status: result.status, markers: [], error: result.error };
   }
   const rows = Array.isArray(result.data)
     ? (result.data as unknown[])
     : Array.isArray((result.data as { records?: unknown } | null)?.records)
-      ? ((result.data as { records: unknown[] }).records)
+      ? (result.data as { records: unknown[] }).records
       : [];
   const markers = rows
     .map((raw) => {

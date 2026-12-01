@@ -149,12 +149,7 @@ export default function PartDedup() {
         </Space>
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message={t('dedup.alert')}
-      />
+      <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t('dedup.alert')} />
       <Table<PartDedupGroup>
         rowKey="dedupKey"
         loading={loading}

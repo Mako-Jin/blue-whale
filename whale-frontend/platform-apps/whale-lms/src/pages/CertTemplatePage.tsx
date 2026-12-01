@@ -144,7 +144,9 @@ export default function CertTemplatePage() {
 
   const onToggle = async (row: Row) => {
     await changeCertTemplateStatus(row.id, row.status !== 'ENABLED');
-    message.success(row.status === 'ENABLED' ? t('cert.templateDisabled') : t('cert.templateEnabled'));
+    message.success(
+      row.status === 'ENABLED' ? t('cert.templateDisabled') : t('cert.templateEnabled'),
+    );
     await load(current, keyword, status);
   };
 
@@ -297,7 +299,10 @@ export default function CertTemplatePage() {
               extra={t('cert.templateBasisExtra')}
             >
               <Select
-                options={BASIS_OPTIONS.map((value) => ({ value, label: businessSourceLabel(value, t) }))}
+                options={BASIS_OPTIONS.map((value) => ({
+                  value,
+                  label: businessSourceLabel(value, t),
+                }))}
               />
             </Form.Item>
           </Space>

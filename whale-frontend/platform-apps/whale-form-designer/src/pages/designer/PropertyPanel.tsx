@@ -134,9 +134,7 @@ function SubFieldEditor({
                 }))}
                 onChange={(value: BasicDataType) => update(index, { type: value })}
               />
-              <Typography.Text type="secondary">
-                {t('designer.subFieldRequired')}
-              </Typography.Text>
+              <Typography.Text type="secondary">{t('designer.subFieldRequired')}</Typography.Text>
               <Switch
                 size="small"
                 checked={child.required === true}

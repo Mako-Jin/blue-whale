@@ -155,10 +155,10 @@ export default function App({ getToken, getPermissions }: AppProps) {
           <kbd>{ct('右键')}</kbd> {ct('点地自动寻路')}&ensp;<kbd>Esc</kbd> {ct('停步')}
         </div>
         <div>
-          {ct('拖拽')} {ct('转视角')}&ensp;{ct('滚轮')} {ct('远近')}&ensp;<kbd>E</kbd>{' '}
-          {ct('传送')}&ensp;<kbd>F</kbd> {ct('交谈')}&ensp;<kbd>T</kbd> {ct('问小鲸宝')}&ensp;
-          <kbd>G</kbd> {ct('导览')}&ensp;<kbd>Q</kbd> {ct('喊话')}&ensp;<kbd>N</kbd>{' '}
-          {ct('静音')}&ensp;<kbd>C</kbd> {ct('形象')}&ensp;<kbd>M</kbd> {ct('城图')}&ensp;
+          {ct('拖拽')} {ct('转视角')}&ensp;{ct('滚轮')} {ct('远近')}&ensp;<kbd>E</kbd> {ct('传送')}
+          &ensp;<kbd>F</kbd> {ct('交谈')}&ensp;<kbd>T</kbd> {ct('问小鲸宝')}&ensp;
+          <kbd>G</kbd> {ct('导览')}&ensp;<kbd>Q</kbd> {ct('喊话')}&ensp;<kbd>N</kbd> {ct('静音')}
+          &ensp;<kbd>C</kbd> {ct('形象')}&ensp;<kbd>M</kbd> {ct('城图')}&ensp;
           <kbd>V</kbd> {ct('数据厅')}&ensp;<kbd>R</kbd> {ct('复位')}
         </div>
       </div>

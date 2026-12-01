@@ -212,10 +212,7 @@ export default function SchedulingPage() {
       render: (_, record) =>
         record.status === 'DRAFT' && canManage ? (
           <Space size="small">
-            <Popconfirm
-              title={t('sched.confirmLock')}
-              onConfirm={() => void handleLock(record)}
-            >
+            <Popconfirm title={t('sched.confirmLock')} onConfirm={() => void handleLock(record)}>
               <Button type="link" size="small">
                 {t('sched.lock')}
               </Button>
@@ -350,9 +347,7 @@ export default function SchedulingPage() {
       </Modal>
 
       <Drawer
-        title={
-          detail ? t('sched.detailWithNo', { no: detail.planNo }) : t('sched.detail')
-        }
+        title={detail ? t('sched.detailWithNo', { no: detail.planNo }) : t('sched.detail')}
         width={760}
         open={detail !== null}
         onClose={() => setDetail(null)}
@@ -366,7 +361,9 @@ export default function SchedulingPage() {
                 </Descriptions.Item>
                 <Descriptions.Item label={t('sched.planDate')}>{detail.planDate}</Descriptions.Item>
                 <Descriptions.Item label={t('common.status')}>
-                  <Tag color={STATUS_COLOR[detail.status]}>{t(STATUS_LABEL_KEYS[detail.status])}</Tag>
+                  <Tag color={STATUS_COLOR[detail.status]}>
+                    {t(STATUS_LABEL_KEYS[detail.status])}
+                  </Tag>
                 </Descriptions.Item>
                 <Descriptions.Item label={t('sched.plannedBy')}>
                   {detail.plannedBy || '-'}

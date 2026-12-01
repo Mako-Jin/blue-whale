@@ -500,7 +500,9 @@ export interface CostAllocationInput {
 export function pageCostCollections(
   params: CostCollectionQueryParams = {},
 ): Promise<PageResult<CostCollection>> {
-  return http.get<PageResult<CostCollection>>(`/erp/v1/finance/cost/collection/page?${buildQuery(params)}`);
+  return http.get<PageResult<CostCollection>>(
+    `/erp/v1/finance/cost/collection/page?${buildQuery(params)}`,
+  );
 }
 
 /** 保存成本归集（同键覆盖金额） */
@@ -668,7 +670,9 @@ export interface CashFlowSummary {
 }
 
 /** 银行账户分页 */
-export function pageBankAccounts(params: BankAccountQueryParams = {}): Promise<PageResult<BankAccount>> {
+export function pageBankAccounts(
+  params: BankAccountQueryParams = {},
+): Promise<PageResult<BankAccount>> {
   return http.get<PageResult<BankAccount>>(
     `/erp/v1/finance/treasury/bank-account/page?${buildQuery(params)}`,
   );
@@ -740,9 +744,7 @@ export interface NoteQueryParams {
 
 /** 票据分页 */
 export function pageNotes(params: NoteQueryParams = {}): Promise<PageResult<Note>> {
-  return http.get<PageResult<Note>>(
-    `/erp/v1/finance/treasury/note/page?${buildQuery(params)}`,
-  );
+  return http.get<PageResult<Note>>(`/erp/v1/finance/treasury/note/page?${buildQuery(params)}`);
 }
 
 /** 录入票据 */
@@ -764,5 +766,3 @@ export function discountNote(id: number): Promise<Note> {
 export function settleNote(id: number): Promise<Note> {
   return http.post<Note>(`/erp/v1/finance/treasury/note/${id}/settle`);
 }
-
-

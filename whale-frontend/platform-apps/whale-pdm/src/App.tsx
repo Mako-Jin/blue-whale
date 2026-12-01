@@ -73,9 +73,7 @@ export function PdmLayout() {
   return (
     <Layout style={{ minHeight: '100%' }}>
       <Header style={{ display: 'flex', alignItems: 'center', color: '#fff' }}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>
-          Whale PDM - {t('shell.appTitle')}
-        </span>
+        <span style={{ fontSize: 16, fontWeight: 600 }}>Whale PDM - {t('shell.appTitle')}</span>
       </Header>
       <Layout>
         <Sider width={200} theme="light">

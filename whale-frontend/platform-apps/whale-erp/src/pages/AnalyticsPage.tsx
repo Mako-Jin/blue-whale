@@ -148,17 +148,29 @@ function CockpitTab() {
       <Row gutter={16}>
         <Col span={6}>
           <Card>
-            <Statistic title={t('bi.metric.REVENUE')} value={money(cockpit?.revenueAmount)} suffix={t('bi.cockpit.yuan')} />
+            <Statistic
+              title={t('bi.metric.REVENUE')}
+              value={money(cockpit?.revenueAmount)}
+              suffix={t('bi.cockpit.yuan')}
+            />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title={t('bi.cockpit.cost')} value={money(cockpit?.costAmount)} suffix={t('bi.cockpit.yuan')} />
+            <Statistic
+              title={t('bi.cockpit.cost')}
+              value={money(cockpit?.costAmount)}
+              suffix={t('bi.cockpit.yuan')}
+            />
           </Card>
         </Col>
         <Col span={6}>
           <Card>
-            <Statistic title={t('bi.cockpit.profit')} value={money(cockpit?.profitAmount)} suffix={t('bi.cockpit.yuan')} />
+            <Statistic
+              title={t('bi.cockpit.profit')}
+              value={money(cockpit?.profitAmount)}
+              suffix={t('bi.cockpit.yuan')}
+            />
           </Card>
         </Col>
         <Col span={3}>
@@ -218,7 +230,12 @@ function CubeTab() {
   }, []);
 
   const columns: TableProps<CubeResult['rows'][number]>['columns'] = [
-    { title: t('bi.cube.dimensionKey'), dataIndex: 'dimensionKey', key: 'dimensionKey', width: 180 },
+    {
+      title: t('bi.cube.dimensionKey'),
+      dataIndex: 'dimensionKey',
+      key: 'dimensionKey',
+      width: 180,
+    },
     { title: t('common.name'), dataIndex: 'dimensionName', key: 'dimensionName' },
     {
       title: t('bi.cube.metricValue'),
@@ -539,7 +556,11 @@ function ReportTab() {
           >
             <Input />
           </Form.Item>
-          <Form.Item name="dimensionType" label={t('bi.report.dimension')} rules={[{ required: true }]}>
+          <Form.Item
+            name="dimensionType"
+            label={t('bi.report.dimension')}
+            rules={[{ required: true }]}
+          >
             <Select
               options={Object.entries(DIMENSION_LABEL).map(([value, labelKey]) => ({
                 value,
@@ -739,7 +760,12 @@ function AlertTab() {
         return key ? t(key) : value;
       },
     },
-    { title: t('bi.alert.threshold'), dataIndex: 'thresholdValue', key: 'thresholdValue', width: 100 },
+    {
+      title: t('bi.alert.threshold'),
+      dataIndex: 'thresholdValue',
+      key: 'thresholdValue',
+      width: 100,
+    },
     { title: t('bi.alert.period'), dataIndex: 'periodType', key: 'periodType', width: 90 },
     {
       title: t('bi.alert.level'),
@@ -792,9 +818,7 @@ function AlertTab() {
       width: 90,
       render: (value: string) => {
         const key = ALERT_LEVEL_LABEL[value];
-        return (
-          <Tag color={value === 'CRITICAL' ? 'red' : 'orange'}>{key ? t(key) : value}</Tag>
-        );
+        return <Tag color={value === 'CRITICAL' ? 'red' : 'orange'}>{key ? t(key) : value}</Tag>;
       },
     },
     {
@@ -804,9 +828,7 @@ function AlertTab() {
       width: 100,
       render: (value: string) => {
         const key = ALERT_STATUS_LABEL[value];
-        return (
-          <Tag color={value === 'OPEN' ? 'orange' : 'green'}>{key ? t(key) : value}</Tag>
-        );
+        return <Tag color={value === 'OPEN' ? 'orange' : 'green'}>{key ? t(key) : value}</Tag>;
       },
     },
     { title: t('bi.alert.triggeredAt'), dataIndex: 'triggeredAt', key: 'triggeredAt', width: 170 },

@@ -100,7 +100,9 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
         ? await removeFollow('BOARD', board.id)
         : await addFollow('BOARD', board.id);
       setBoardFollowed(next.following);
-      void message.success(next.following ? t('thread.followBoardToast') : t('thread.unfollowToast'));
+      void message.success(
+        next.following ? t('thread.followBoardToast') : t('thread.unfollowToast'),
+      );
     } catch (err: unknown) {
       void message.error(err instanceof Error ? err.message : t('runtime.operationFailed'));
     } finally {
@@ -124,7 +126,9 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
           setCurrent(Number(data.current));
           setError(null);
         })
-        .catch((err: unknown) => setError(err instanceof Error ? err.message : t('runtime.loadFailed')))
+        .catch((err: unknown) =>
+          setError(err instanceof Error ? err.message : t('runtime.loadFailed')),
+        )
         .finally(() => setLoading(false));
     },
     [board.id, t],
@@ -202,9 +206,7 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
       </div>
 
       {keyword ? (
-        <Paragraph type="secondary">
-          {t('thread.searchHit', { keyword, total })}
-        </Paragraph>
+        <Paragraph type="secondary">{t('thread.searchHit', { keyword, total })}</Paragraph>
       ) : null}
 
       {error ? (
@@ -286,11 +288,7 @@ export default function ThreadListPage({ board, onOpenThread }: Props) {
           >
             <Input.TextArea rows={10} placeholder={t('thread.contentPlaceholder')} />
           </Form.Item>
-          <Form.Item
-            name="tags"
-            label={t('common.tags')}
-            extra={t('thread.tagExtra')}
-          >
+          <Form.Item name="tags" label={t('common.tags')} extra={t('thread.tagExtra')}>
             <Input placeholder={t('thread.tagPlaceholder')} />
           </Form.Item>
         </Form>

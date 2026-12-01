@@ -62,7 +62,10 @@ export default function MyLearningPage() {
                 ))}
               </Space>
             ) : (
-              <Empty description={t('myLearning.emptyChapters')} image={Empty.PRESENTED_IMAGE_SIMPLE} />
+              <Empty
+                description={t('myLearning.emptyChapters')}
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+              />
             ),
         }}
         columns={[

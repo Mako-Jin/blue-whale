@@ -119,11 +119,15 @@ function SurveyDetailDrawer({ surveyId, onClose }: SurveyDetailDrawerProps) {
                 {labelOf(SURVEY_STATUS_LABEL_KEYS, detail.status, t)}
               </Tag>
             </Descriptions.Item>
-            <Descriptions.Item label={t('cs.sentAt')}>{formatDateTime(detail.sentAt)}</Descriptions.Item>
+            <Descriptions.Item label={t('cs.sentAt')}>
+              {formatDateTime(detail.sentAt)}
+            </Descriptions.Item>
             <Descriptions.Item label={t('cs.validUntil')}>
               {formatDateTime(detail.expiresAt)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('cs.usedAt')}>{formatDateTime(detail.usedAt)}</Descriptions.Item>
+            <Descriptions.Item label={t('cs.usedAt')}>
+              {formatDateTime(detail.usedAt)}
+            </Descriptions.Item>
           </Descriptions>
           {detail.response ? (
             <>
@@ -131,7 +135,9 @@ function SurveyDetailDrawer({ surveyId, onClose }: SurveyDetailDrawerProps) {
                 {t('cs.response')}
               </Typography.Text>
               <Descriptions bordered size="small" column={2}>
-                <Descriptions.Item label={t('cs.totalScore')}>{detail.response.score ?? '-'}</Descriptions.Item>
+                <Descriptions.Item label={t('cs.totalScore')}>
+                  {detail.response.score ?? '-'}
+                </Descriptions.Item>
                 <Descriptions.Item label={t('cs.lowScore')}>
                   {detail.response.lowScore ? (
                     <Tag color="red">{t('cs.lowScore')}</Tag>
@@ -149,7 +155,11 @@ function SurveyDetailDrawer({ surveyId, onClose }: SurveyDetailDrawerProps) {
                   {detail.response.professionalScore ?? '-'}
                 </Descriptions.Item>
                 <Descriptions.Item label={t('cs.followUp')}>
-                  {detail.response.followUpRequired ? <Tag color="orange">{t('cs.followUp')}</Tag> : t('common.no')}
+                  {detail.response.followUpRequired ? (
+                    <Tag color="orange">{t('cs.followUp')}</Tag>
+                  ) : (
+                    t('common.no')
+                  )}
                 </Descriptions.Item>
                 <Descriptions.Item label={t('cs.comment')} span={2}>
                   {detail.response.comment || '-'}
@@ -406,7 +416,12 @@ export default function SatisfactionPage() {
         style={{ marginBottom: 16, rowGap: 12 }}
       >
         <Form.Item name="ticketId">
-          <InputNumber min={1} precision={0} placeholder={t('cs.ticketId')} style={{ width: 140 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('cs.ticketId')}
+            style={{ width: 140 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select
@@ -465,9 +480,7 @@ export default function SatisfactionPage() {
           >
             <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Typography.Text type="secondary">
-            {t('cs.generateHint')}
-          </Typography.Text>
+          <Typography.Text type="secondary">{t('cs.generateHint')}</Typography.Text>
         </Form>
       </Modal>
 
@@ -483,9 +496,7 @@ export default function SatisfactionPage() {
           <Space direction="vertical" style={{ width: '100%' }}>
             <Typography.Text>{t('cs.surveyNoValue', { no: issued.surveyNo })}</Typography.Text>
             <Input readOnly value={issued.token ?? ''} />
-            <Typography.Text type="secondary">
-              {t('cs.tokenHint')}
-            </Typography.Text>
+            <Typography.Text type="secondary">{t('cs.tokenHint')}</Typography.Text>
           </Space>
         )}
       </Modal>

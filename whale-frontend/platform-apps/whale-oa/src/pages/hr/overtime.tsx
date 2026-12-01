@@ -198,7 +198,12 @@ export default function OvertimePage() {
   const columns: TableProps<OaOvertime>['columns'] = [
     { title: t('common.applyCode'), dataIndex: 'code', key: 'code', width: 170 },
     { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 120 },
-    { title: t('hr.overtime.col.date'), dataIndex: 'overtimeDate', key: 'overtimeDate', width: 120 },
+    {
+      title: t('hr.overtime.col.date'),
+      dataIndex: 'overtimeDate',
+      key: 'overtimeDate',
+      width: 120,
+    },
     {
       title: t('hr.overtime.col.timeRange'),
       key: 'period',
@@ -220,7 +225,12 @@ export default function OvertimePage() {
       render: (value: OaOvertimeCompensation) =>
         COMPENSATION_META[value] ? t(COMPENSATION_META[value]) : value,
     },
-    { title: t('hr.overtime.col.project'), dataIndex: 'projectName', key: 'projectName', ellipsis: true },
+    {
+      title: t('hr.overtime.col.project'),
+      dataIndex: 'projectName',
+      key: 'projectName',
+      ellipsis: true,
+    },
     {
       title: t('common.status'),
       dataIndex: 'status',
@@ -252,7 +262,10 @@ export default function OvertimePage() {
               </>
             ) : null}
             {canDelete ? (
-              <Popconfirm title={t('hr.overtime.confirmDelete')} onConfirm={() => void handleDelete(record)}>
+              <Popconfirm
+                title={t('hr.overtime.confirmDelete')}
+                onConfirm={() => void handleDelete(record)}
+              >
                 <Button type="link" size="small" danger>
                   {t('common.delete')}
                 </Button>

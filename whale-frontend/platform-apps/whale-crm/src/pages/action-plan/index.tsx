@@ -178,12 +178,7 @@ export default function ActionPlanPage() {
         )
       }
     >
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message={t('ap.notice')}
-      />
+      <Alert type="info" showIcon style={{ marginBottom: 16 }} message={t('ap.notice')} />
       <Form
         layout="inline"
         style={{ marginBottom: 16, rowGap: 12 }}
@@ -232,7 +227,12 @@ export default function ActionPlanPage() {
           />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item>
           <Button type="primary" htmlType="submit">

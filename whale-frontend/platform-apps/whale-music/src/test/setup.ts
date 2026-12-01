@@ -39,7 +39,8 @@ if (!Element.prototype.scrollIntoView) {
 // 伪元素参数，jsdom 直接抛 not-implemented 并打整条 React 调用栈，Modal 用例因此从秒级
 // 拖到 40s+，撞上 vitest 的 30s 超时。测试不依赖伪元素样式，这里丢弃该参数。
 const jsdomGetComputedStyle = window.getComputedStyle.bind(window);
-window.getComputedStyle = ((elt: Element) => jsdomGetComputedStyle(elt)) as typeof window.getComputedStyle;
+window.getComputedStyle = ((elt: Element) =>
+  jsdomGetComputedStyle(elt)) as typeof window.getComputedStyle;
 
 afterEach(() => {
   cleanup();

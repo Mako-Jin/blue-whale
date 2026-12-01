@@ -66,8 +66,7 @@ function formatTime(value?: string): string {
 function StatusTag({ status, statusName }: { status?: number; statusName?: string }) {
   const { t } = useI18n();
   const text =
-    statusName ??
-    (status === undefined ? '-' : labelOf(INSTANCE_STATUS_LABEL_KEYS, status, t));
+    statusName ?? (status === undefined ? '-' : labelOf(INSTANCE_STATUS_LABEL_KEYS, status, t));
   const color =
     status === 1 ? 'success' : status === 2 ? 'error' : status === 3 ? 'default' : 'processing';
   return <Tag color={color}>{text}</Tag>;
@@ -172,9 +171,7 @@ export default function ApprovalDetailDrawer({
       } else {
         await rejectTask(instanceId, action.task!.id, comment || undefined);
       }
-      message.success(
-        tt('approval.action.success', { action: tt(ACTION_TITLES[action.kind]) }),
-      );
+      message.success(tt('approval.action.success', { action: tt(ACTION_TITLES[action.kind]) }));
       setAction(null);
       await load();
       onChanged?.();
@@ -322,10 +319,14 @@ export default function ApprovalDetailDrawer({
                     children: (
                       <Space direction="vertical" size={2}>
                         <Space>
-                          <strong>{task.nodeName ?? task.nodeKey ?? t('approval.node.label')}</strong>
+                          <strong>
+                            {task.nodeName ?? task.nodeKey ?? t('approval.node.label')}
+                          </strong>
                           {status ? <Tag color={status.color}>{t(status.textKey)}</Tag> : null}
                         </Space>
-                        <span>{t('approval.timeline.assignee', { name: task.assignee ?? '-' })}</span>
+                        <span>
+                          {t('approval.timeline.assignee', { name: task.assignee ?? '-' })}
+                        </span>
                         {task.ownerId && task.ownerId !== task.assignee ? (
                           <span>{t('approval.timeline.owner', { name: task.ownerId })}</span>
                         ) : null}
@@ -360,7 +361,9 @@ export default function ApprovalDetailDrawer({
                       node: cc.nodeName ?? cc.nodeKey ?? t('approval.cc'),
                       state: cc.readFlag === 1 ? t('approval.read') : t('approval.unread'),
                     })}
-                    {cc.readTime ? t('approval.cc.readTime', { time: formatTime(cc.readTime) }) : ''}
+                    {cc.readTime
+                      ? t('approval.cc.readTime', { time: formatTime(cc.readTime) })
+                      : ''}
                   </span>
                 ))}
               </Space>

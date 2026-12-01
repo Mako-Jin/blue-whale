@@ -78,9 +78,7 @@ vi.mock('./api/pm', () => {
       changeStatus: ok,
     },
     memberApi: {
-      list: async () => [
-        { id: 'm1', projectId: '1', userId: '2', projectRole: 'MEMBER' },
-      ],
+      list: async () => [{ id: 'm1', projectId: '1', userId: '2', projectRole: 'MEMBER' }],
       add: ok,
       updateRole: ok,
       remove: ok,
@@ -163,9 +161,7 @@ vi.mock('./api/pm', () => {
       removeItem: ok,
     },
     boardApi: {
-      list: async () => [
-        { id: 'b1', projectId: '1', name: 'Main board', boardType: 'SCRUM' },
-      ],
+      list: async () => [{ id: 'b1', projectId: '1', name: 'Main board', boardType: 'SCRUM' }],
       view: async () => ({
         id: 'b1',
         projectId: '1',

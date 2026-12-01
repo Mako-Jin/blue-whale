@@ -124,7 +124,8 @@ export default function CollectionDetailPage() {
                 {t('common.moviesCount', { count: collection.itemCount })}
               </Tag>
               <Typography.Text type="secondary">
-                {t('common.listedAt')}{formatDateTime(collection.publishedAt)}
+                {t('common.listedAt')}
+                {formatDateTime(collection.publishedAt)}
               </Typography.Text>
             </Space>
             {collection.description ? (
@@ -168,7 +169,11 @@ export default function CollectionDetailPage() {
                         .join(' · ')}
                     </Typography.Text>
                     <Space size={4} wrap style={{ marginTop: 6 }}>
-                      {item.rating ? <Tag color="gold">{item.rating} {t('common.scoreUnit')}</Tag> : null}
+                      {item.rating ? (
+                        <Tag color="gold">
+                          {item.rating} {t('common.scoreUnit')}
+                        </Tag>
+                      ) : null}
                       <Tag color={item.playable ? 'green' : 'default'}>
                         {item.playable ? t('common.playable') : t('common.notPlayable')}
                       </Tag>

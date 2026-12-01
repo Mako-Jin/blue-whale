@@ -267,9 +267,7 @@ function OrderFormModal({ open, initial, onCancel, onSaved }: OrderFormModalProp
           <Input.TextArea rows={2} maxLength={500} showCount />
         </Form.Item>
         {sourceType === 'QUOTE' && !initial ? (
-          <Typography.Text type="secondary">
-            {t('ord.quoteNotice')}
-          </Typography.Text>
+          <Typography.Text type="secondary">{t('ord.quoteNotice')}</Typography.Text>
         ) : (
           <>
             <Typography.Text strong>{t('ord.lines')}</Typography.Text>
@@ -446,16 +444,30 @@ function OrderDetailDrawer({ orderId, onClose }: OrderDetailDrawerProps) {
             <Descriptions.Item label={t('ord.sourceType')}>
               {labelOf(ORDER_SOURCE_LABEL_KEYS, detail.sourceType, t)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('ord.sourceDoc')}>{detail.sourceOrderNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('common.customerId')}>{detail.customerId}</Descriptions.Item>
-            <Descriptions.Item label={t('ord.customerCode')}>{detail.customerCode || '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.sourceDoc')}>
+              {detail.sourceOrderNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('common.customerId')}>
+              {detail.customerId}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('ord.customerCode')}>
+              {detail.customerCode || '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ord.totalAmount')}>
               {formatAmount(detail.totalAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label={t('ord.currency')}>{detail.currency || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('ord.erpOrderNo')}>{detail.erpOrderNo || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('ord.erpFulfillStatus')}>{detail.erpStatus || '-'}</Descriptions.Item>
-            <Descriptions.Item label={t('ord.pushAttempts')}>{detail.pushAttempts ?? '-'}</Descriptions.Item>
+            <Descriptions.Item label={t('ord.currency')}>
+              {detail.currency || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('ord.erpOrderNo')}>
+              {detail.erpOrderNo || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('ord.erpFulfillStatus')}>
+              {detail.erpStatus || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('ord.pushAttempts')}>
+              {detail.pushAttempts ?? '-'}
+            </Descriptions.Item>
             <Descriptions.Item label={t('ord.pushedAt')}>
               {formatDateTime(detail.pushedAt)}
             </Descriptions.Item>
@@ -754,7 +766,12 @@ export default function OrderPage() {
           <Input placeholder={t('ord.keywordPlaceholder')} allowClear style={{ width: 200 }} />
         </Form.Item>
         <Form.Item name="customerId">
-          <InputNumber min={1} precision={0} placeholder={t('common.customerId')} style={{ width: 130 }} />
+          <InputNumber
+            min={1}
+            precision={0}
+            placeholder={t('common.customerId')}
+            style={{ width: 130 }}
+          />
         </Form.Item>
         <Form.Item name="status">
           <Select

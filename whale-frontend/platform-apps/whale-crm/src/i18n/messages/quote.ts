@@ -111,9 +111,11 @@ export const quoteMessages = defineMessages(
     'qt.submitted': 'Quote submitted for approval: {no}',
     'qt.revised': 'New version created: {no} v{version}',
     'qt.submitApproval': 'Submit quote for approval',
-    'qt.submitDesc': 'Once submitted it enters the approval flow and the quote can no longer be edited.',
+    'qt.submitDesc':
+      'Once submitted it enters the approval flow and the quote can no longer be edited.',
     'qt.reviseTitle': 'Create new quote version',
-    'qt.reviseDesc': 'Creates a new draft version from the current quote and keeps the old version.',
+    'qt.reviseDesc':
+      'Creates a new draft version from the current quote and keeps the old version.',
     'qt.generate': 'Generate',
     'qt.revise': 'Revise',
     'qt.keywordPlaceholder': 'Quote no. / title',

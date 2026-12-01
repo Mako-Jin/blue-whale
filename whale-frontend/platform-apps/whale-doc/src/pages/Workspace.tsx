@@ -238,7 +238,9 @@ export default function Workspace() {
         title: values.title.trim(),
         pageType: createType,
       });
-      message.success(createType === 'FOLDER' ? t('workspace.folderCreated') : t('workspace.pageCreated'));
+      message.success(
+        createType === 'FOLDER' ? t('workspace.folderCreated') : t('workspace.pageCreated'),
+      );
       setCreateType(null);
       await loadTree();
       selectPage(created.id);

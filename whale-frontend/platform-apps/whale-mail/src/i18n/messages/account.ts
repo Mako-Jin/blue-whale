@@ -41,7 +41,8 @@ export const accountMessages = defineMessages(
     'account.credential': '凭据引用',
     'account.credential.tip': '配置中心或环境变量里的键名，不是密码本身',
     'account.credential.required': '请输入凭据引用键名',
-    'account.endpoint.hint': '留空协议端点则使用全局默认（WHALE_MAIL_IMAP_HOST / WHALE_MAIL_SMTP_HOST）',
+    'account.endpoint.hint':
+      '留空协议端点则使用全局默认（WHALE_MAIL_IMAP_HOST / WHALE_MAIL_SMTP_HOST）',
     'account.imapHost': 'IMAP 主机',
     'account.imapPort': 'IMAP 端口',
     'account.smtpHost': 'SMTP 主机',

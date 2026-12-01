@@ -103,11 +103,7 @@ export default function HotPage({ onOpenThread }: Props) {
             dataSource={items}
             locale={{
               emptyText: (
-                <Empty
-                  description={
-                    t(window === '24h' ? 'hot.empty24h' : 'hot.empty7d')
-                  }
-                />
+                <Empty description={t(window === '24h' ? 'hot.empty24h' : 'hot.empty7d')} />
               ),
             }}
             renderItem={(item) => (

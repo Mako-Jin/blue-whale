@@ -139,7 +139,10 @@ export default function ExpenseApplyPage() {
     value: item.id,
   }));
   if (tripIdValue != null && !trips.some((item) => item.id === tripIdValue)) {
-    tripOptions.push({ label: tt('expense.apply.tripFallback', { id: tripIdValue }), value: tripIdValue });
+    tripOptions.push({
+      label: tt('expense.apply.tripFallback', { id: tripIdValue }),
+      value: tripIdValue,
+    });
   }
 
   const selectedTrip = trips.find((item) => item.id === tripIdValue);
@@ -325,7 +328,10 @@ export default function ExpenseApplyPage() {
             </Button>
           ) : null}
           {record.status === 'PENDING' && canDelete ? (
-            <Popconfirm title={t('expense.apply.confirmDelete')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('expense.apply.confirmDelete')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -445,7 +451,9 @@ export default function ExpenseApplyPage() {
               />
             </Form.Item>
             {tripIdValue != null && tripBudget != null ? (
-              <span>{t('expense.apply.tripBudget', { amount: Number(tripBudget).toFixed(2) })}</span>
+              <span>
+                {t('expense.apply.tripBudget', { amount: Number(tripBudget).toFixed(2) })}
+              </span>
             ) : null}
           </Space>
           {overBudget ? (
@@ -474,7 +482,11 @@ export default function ExpenseApplyPage() {
                       name={[field.name, 'categoryCode']}
                       rules={[{ required: true, message: t('expense.apply.itemCategoryRequired') }]}
                     >
-                      <Select style={{ width: 200 }} options={categoryOptions} placeholder={t('expense.category')} />
+                      <Select
+                        style={{ width: 200 }}
+                        options={categoryOptions}
+                        placeholder={t('expense.category')}
+                      />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'expenseDate']}
@@ -502,7 +514,11 @@ export default function ExpenseApplyPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'description']}>
-                      <Input style={{ width: 220 }} placeholder={t('common.description')} maxLength={255} />
+                      <Input
+                        style={{ width: 220 }}
+                        placeholder={t('common.description')}
+                        maxLength={255}
+                      />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
                       {t('expense.remove')}
@@ -527,10 +543,18 @@ export default function ExpenseApplyPage() {
                       name={[field.name, 'invoiceNo']}
                       rules={[{ required: true, message: t('expense.apply.invoiceNoRequired') }]}
                     >
-                      <Input style={{ width: 170 }} placeholder={t('expense.apply.invoiceNo')} maxLength={64} />
+                      <Input
+                        style={{ width: 170 }}
+                        placeholder={t('expense.apply.invoiceNo')}
+                        maxLength={64}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'invoiceCode']}>
-                      <Input style={{ width: 130 }} placeholder={t('expense.apply.invoiceCode')} maxLength={64} />
+                      <Input
+                        style={{ width: 130 }}
+                        placeholder={t('expense.apply.invoiceCode')}
+                        maxLength={64}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'invoiceDate']}>
                       <DatePicker placeholder={t('expense.apply.invoiceDate')} />

@@ -174,7 +174,12 @@ export default function ExpenseLedgerPage() {
         return <Tag color={meta.color}>{t(meta.labelKey)}</Tag>;
       },
     },
-    { title: t('expense.ledger.erpPayableNo'), dataIndex: 'erpPayableNo', key: 'erpPayableNo', width: 170 },
+    {
+      title: t('expense.ledger.erpPayableNo'),
+      dataIndex: 'erpPayableNo',
+      key: 'erpPayableNo',
+      width: 170,
+    },
     {
       title: t('common.actions'),
       key: 'action',
@@ -185,7 +190,10 @@ export default function ExpenseLedgerPage() {
             {t('common.detail')}
           </Button>
           {record.status === 'PENDING' && canEdit ? (
-            <Popconfirm title={t('expense.ledger.confirmCancel')} onConfirm={() => void handleCancel(record)}>
+            <Popconfirm
+              title={t('expense.ledger.confirmCancel')}
+              onConfirm={() => void handleCancel(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('expense.ledger.cancel')}
               </Button>
@@ -244,7 +252,10 @@ export default function ExpenseLedgerPage() {
           placeholder={t('expense.ledger.erpPush')}
           style={{ width: 130 }}
           value={pushStatus || undefined}
-          options={Object.entries(PUSH_META).map(([value, meta]) => ({ label: t(meta.labelKey), value }))}
+          options={Object.entries(PUSH_META).map(([value, meta]) => ({
+            label: t(meta.labelKey),
+            value,
+          }))}
           onChange={(value) => {
             setPushStatus((value as OaExpensePushStatus) ?? '');
             setCurrent(1);
@@ -287,7 +298,9 @@ export default function ExpenseLedgerPage() {
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
             <Descriptions column={2} bordered size="small">
               <Descriptions.Item label={t('expense.code')}>{detail.code}</Descriptions.Item>
-              <Descriptions.Item label={t('common.applicant')}>{detail.applicant}</Descriptions.Item>
+              <Descriptions.Item label={t('common.applicant')}>
+                {detail.applicant}
+              </Descriptions.Item>
               <Descriptions.Item label={t('expense.title')} span={2}>
                 {detail.title}
               </Descriptions.Item>
@@ -298,10 +311,14 @@ export default function ExpenseLedgerPage() {
                 {Number(detail.totalAmount ?? 0).toFixed(2)}
               </Descriptions.Item>
               <Descriptions.Item label={t('common.status')}>
-                {STATUS_META[detail.status] ? t(STATUS_META[detail.status].labelKey) : detail.status}
+                {STATUS_META[detail.status]
+                  ? t(STATUS_META[detail.status].labelKey)
+                  : detail.status}
               </Descriptions.Item>
               <Descriptions.Item label={t('expense.ledger.erpPush')}>
-                {PUSH_META[detail.erpPushStatus] ? t(PUSH_META[detail.erpPushStatus].labelKey) : detail.erpPushStatus}
+                {PUSH_META[detail.erpPushStatus]
+                  ? t(PUSH_META[detail.erpPushStatus].labelKey)
+                  : detail.erpPushStatus}
               </Descriptions.Item>
               <Descriptions.Item label={t('expense.ledger.erpPayableNo')} span={2}>
                 {detail.erpPayableNo ?? '-'}

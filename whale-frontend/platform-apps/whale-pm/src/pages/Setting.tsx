@@ -355,7 +355,11 @@ export default function Setting() {
           >
             <Input placeholder={t('common.numericUserId')} />
           </Form.Item>
-          <Form.Item name="projectRole" label={t('setting.projectRole')} rules={[{ required: true }]}>
+          <Form.Item
+            name="projectRole"
+            label={t('setting.projectRole')}
+            rules={[{ required: true }]}
+          >
             <Select options={roleOptions()} />
           </Form.Item>
         </Form>
@@ -405,7 +409,11 @@ export default function Setting() {
         cancelText={t('common.cancel')}
       >
         <Form form={transitionForm} layout="vertical">
-          <Form.Item name="fromStatusId" label={t('setting.fromStatus')} rules={[{ required: true }]}>
+          <Form.Item
+            name="fromStatusId"
+            label={t('setting.fromStatus')}
+            rules={[{ required: true }]}
+          >
             <Select
               options={statuses.map((status) => ({ value: status.id, label: status.name }))}
             />

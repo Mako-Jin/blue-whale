@@ -5,12 +5,7 @@
 // 语言只认用户显式选择：无记录时固定中文，绝不读 navigator.language
 // （浏览器语言不等于业务语言，en-US 环境的 CI 会因此集体看到英文）。
 
-import {
-  detectUiLang,
-  saveUiLang,
-  subscribeUiLang,
-  type UiLang,
-} from '@bluewhale/whale-auth';
+import { detectUiLang, saveUiLang, subscribeUiLang, type UiLang } from '@bluewhale/whale-auth';
 
 /** 城内受支持的语言（与 admin 的 Language 同构） */
 export type WorldLanguage = UiLang;

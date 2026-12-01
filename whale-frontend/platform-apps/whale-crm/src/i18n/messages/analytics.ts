@@ -13,8 +13,7 @@ export const analyticsMessages = defineMessages(
     'an.weightedPipeline': '加权管道金额',
     'an.riskOppCount': '风险商机数',
     'an.openActions': '待办行动项',
-    'an.dashboardNote':
-      '统计日：{date}；风险商机指停留超阈值或预计关闭日已过期的未结商机。',
+    'an.dashboardNote': '统计日：{date}；风险商机指停留超阈值或预计关闭日已过期的未结商机。',
     'an.today': '今日',
     'an.noDashboard': '暂无看板数据',
     'an.dimension': '维度',

@@ -106,7 +106,12 @@ const content = (id: number, title: string) => ({
   publishedAt: '2026-01-01T10:00:00Z',
 });
 
-const page = (records: unknown[] = []) => ({ records, total: records.length, current: 1, size: 12 });
+const page = (records: unknown[] = []) => ({
+  records,
+  total: records.length,
+  current: 1,
+  size: 12,
+});
 
 const detail = (title: string) => ({
   ...content(1, title),

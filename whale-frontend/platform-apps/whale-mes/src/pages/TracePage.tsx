@@ -845,9 +845,7 @@ function StockPanel() {
       setModalOpen(false);
       await load();
     } catch {
-      message.error(
-        modalMode === 'inbound' ? t('trace.inboundFailed') : t('trace.issueFailed'),
-      );
+      message.error(modalMode === 'inbound' ? t('trace.inboundFailed') : t('trace.issueFailed'));
     }
   };
 
@@ -1306,7 +1304,10 @@ function ScanPanel() {
         {t('trace.scanTitle')}
       </Typography.Title>
       <Form form={scanForm} layout="inline">
-        <Form.Item name="barcodeValue" rules={[{ required: true, message: t('trace.barcodeRequired') }]}>
+        <Form.Item
+          name="barcodeValue"
+          rules={[{ required: true, message: t('trace.barcodeRequired') }]}
+        >
           <Input placeholder={t('trace.scanPlaceholder')} style={{ width: 240 }} />
         </Form.Item>
         <Form.Item name="stationCode">

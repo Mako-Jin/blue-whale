@@ -81,4 +81,4 @@ export const dictionary = {
 };
 
 /** 词条键联合类型：页面里的 labelKey 用它，写错键编译期就报 */
-export type MessageKey = keyof typeof dictionary['zh-CN'];
+export type MessageKey = keyof (typeof dictionary)['zh-CN'];

@@ -349,9 +349,7 @@ export default function ChannelPage() {
             label={t('channel.freightLabel')}
             name="freightTemplateId"
             extra={
-              mode === 'WELFARE'
-                ? t('channel.freightExtraWelfare')
-                : t('channel.freightExtraEmpty')
+              mode === 'WELFARE' ? t('channel.freightExtraWelfare') : t('channel.freightExtraEmpty')
             }
           >
             <Select

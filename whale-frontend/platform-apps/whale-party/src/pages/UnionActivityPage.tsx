@@ -398,10 +398,7 @@ export default function UnionActivityPage() {
             </Popconfirm>
           ) : null}
           {canManage && (row.status === 'DRAFT' || row.status === 'PUBLISHED') ? (
-            <Popconfirm
-              title={t('unionActivity.cancelConfirm')}
-              onConfirm={() => void cancel(row)}
-            >
+            <Popconfirm title={t('unionActivity.cancelConfirm')} onConfirm={() => void cancel(row)}>
               <Button type="link" size="small" danger>
                 {t('unionActivity.cancel')}
               </Button>

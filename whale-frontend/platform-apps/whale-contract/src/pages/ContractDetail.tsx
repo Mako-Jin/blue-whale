@@ -205,9 +205,19 @@ export default function ContractDetail() {
       width: 200,
       render: (value) => value || '-',
     },
-    { title: t('common.contact'), dataIndex: 'contact', width: 110, render: (value) => value || '-' },
+    {
+      title: t('common.contact'),
+      dataIndex: 'contact',
+      width: 110,
+      render: (value) => value || '-',
+    },
     { title: t('common.phone'), dataIndex: 'phone', width: 140, render: (value) => value || '-' },
-    { title: t('common.signer'), dataIndex: 'signerName', width: 110, render: (value) => value || '-' },
+    {
+      title: t('common.signer'),
+      dataIndex: 'signerName',
+      width: 110,
+      render: (value) => value || '-',
+    },
   ];
 
   const versionColumns: ColumnsType<ContractVersion> = [
@@ -222,11 +232,7 @@ export default function ContractDetail() {
       dataIndex: 'status',
       width: 110,
       render: (value: string) => (
-        <Tag
-          color={
-            value === 'EFFECTIVE' ? 'green' : value === 'SUPERSEDED' ? 'default' : 'blue'
-          }
-        >
+        <Tag color={value === 'EFFECTIVE' ? 'green' : value === 'SUPERSEDED' ? 'default' : 'blue'}>
           {versionStatusText(value)}
         </Tag>
       ),
@@ -436,20 +442,29 @@ export default function ContractDetail() {
             </Button>
           ) : null}
           {contract.status === 'APPROVING' && hasPermission('sys:contract:withdraw') ? (
-            <Popconfirm title={t('list.withdrawConfirm')} onConfirm={() => void runAction('withdraw')}>
+            <Popconfirm
+              title={t('list.withdrawConfirm')}
+              onConfirm={() => void runAction('withdraw')}
+            >
               <Button size="small">{t('common.withdraw')}</Button>
             </Popconfirm>
           ) : null}
           {['APPROVED', 'SIGNING', 'SIGNED', 'EFFECTIVE'].includes(contract.status) &&
           hasPermission('sys:contract:terminate') ? (
-            <Popconfirm title={t('list.terminateConfirm')} onConfirm={() => void runAction('terminate')}>
+            <Popconfirm
+              title={t('list.terminateConfirm')}
+              onConfirm={() => void runAction('terminate')}
+            >
               <Button size="small" danger>
                 {t('common.terminate')}
               </Button>
             </Popconfirm>
           ) : null}
           {contract.status === 'EFFECTIVE' && hasPermission('sys:contract:archive') ? (
-            <Popconfirm title={t('list.archiveConfirm')} onConfirm={() => void runAction('archive')}>
+            <Popconfirm
+              title={t('list.archiveConfirm')}
+              onConfirm={() => void runAction('archive')}
+            >
               <Button size="small">{t('common.archive')}</Button>
             </Popconfirm>
           ) : null}
@@ -510,7 +525,9 @@ export default function ContractDetail() {
               </Tag>
             ) : null}
           </Descriptions.Item>
-          <Descriptions.Item label={t('common.ownerId')}>{contract.ownerId || '-'}</Descriptions.Item>
+          <Descriptions.Item label={t('common.ownerId')}>
+            {contract.ownerId || '-'}
+          </Descriptions.Item>
           <Descriptions.Item label={t('common.deptId')}>{contract.deptId || '-'}</Descriptions.Item>
           <Descriptions.Item label={t('common.archiveItemId')}>
             {contract.archiveItemId || '-'}

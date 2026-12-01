@@ -66,7 +66,8 @@ export const taskMessages = defineMessages(
     'task.optional': 'Optional',
     'task.signAssignees': 'Signer accounts',
     'task.signAssigneesRequired': 'Enter signer accounts',
-    'task.signExtra': 'Separate accounts with commas or newlines; up to 10 at a time; all signers must approve',
+    'task.signExtra':
+      'Separate accounts with commas or newlines; up to 10 at a time; all signers must approve',
     'task.signPlaceholder': 'e.g. zhangsan, lisi',
   },
 );

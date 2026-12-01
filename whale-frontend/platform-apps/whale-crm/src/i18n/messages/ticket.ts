@@ -49,8 +49,7 @@ export const ticketMessages = defineMessages(
     'tk.closedAt': '关闭时间',
     'tk.solution': '解决方案',
     'tk.timeline': '处理时间线',
-    'tk.slaNote':
-      'SLA 按工作时段推进；暂停期间不计入响应与解决时限，恢复后自动顺延截止时间。',
+    'tk.slaNote': 'SLA 按工作时段推进；暂停期间不计入响应与解决时限，恢复后自动顺延截止时间。',
     'tk.slaHint':
       'D7 口径：P1 2h/8h、P2 4h/24h、P3 8h/72h；7×8 工作时段（09:00–18:00）。逾期为实时派生，不落定时任务。',
     'tk.keywordPlaceholder': '工单号 / 标题 / 客户',

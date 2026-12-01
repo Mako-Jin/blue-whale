@@ -26,8 +26,10 @@ export const homeMessages = defineMessages(
   },
   {
     'home.platform': 'Video Platform',
-    'home.introMessage': 'Shorts / videos / movies are live: feed, series, rankings, collections and play tickets',
-    'home.introDesc': 'Movies are curated by operators with license checks; please sign the content & copyright declaration before uploading.',
+    'home.introMessage':
+      'Shorts / videos / movies are live: feed, series, rankings, collections and play tickets',
+    'home.introDesc':
+      'Movies are curated by operators with license checks; please sign the content & copyright declaration before uploading.',
     'home.goShorts': 'Watch shorts',
     'home.categories': 'Categories',
     'home.latestShorts': 'Latest shorts',

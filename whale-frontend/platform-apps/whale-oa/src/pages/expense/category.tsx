@@ -182,7 +182,9 @@ export default function ExpenseCategoryPage() {
         enabled: values.enabled,
         remark: values.remark?.trim() || undefined,
       });
-      message.success(editingStandard ? t('expense.standard.updated') : t('expense.standard.created'));
+      message.success(
+        editingStandard ? t('expense.standard.updated') : t('expense.standard.created'),
+      );
       setStandardModal(false);
       setStandards(await listStandards(standardOwner.id));
     } catch (error) {
@@ -208,7 +210,12 @@ export default function ExpenseCategoryPage() {
   const columns: TableProps<OaExpenseCategory>['columns'] = [
     { title: t('common.code'), dataIndex: 'code', key: 'code', width: 130 },
     { title: t('common.name'), dataIndex: 'name', key: 'name', width: 150 },
-    { title: t('expense.category.accountSubject'), dataIndex: 'accountSubject', key: 'accountSubject', width: 160 },
+    {
+      title: t('expense.category.accountSubject'),
+      dataIndex: 'accountSubject',
+      key: 'accountSubject',
+      width: 160,
+    },
     {
       title: t('expense.category.requireInvoice'),
       dataIndex: 'requireInvoice',
@@ -231,7 +238,9 @@ export default function ExpenseCategoryPage() {
       key: 'enabled',
       width: 90,
       render: (value: boolean) => (
-        <Tag color={value ? 'success' : 'default'}>{value ? t('common.enabled') : t('common.disabled')}</Tag>
+        <Tag color={value ? 'success' : 'default'}>
+          {value ? t('common.enabled') : t('common.disabled')}
+        </Tag>
       ),
     },
     { title: t('expense.sortNo'), dataIndex: 'sortNo', key: 'sortNo', width: 80 },
@@ -250,7 +259,10 @@ export default function ExpenseCategoryPage() {
             </Button>
           ) : null}
           {canDelete ? (
-            <Popconfirm title={t('expense.category.confirmDelete')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('expense.category.confirmDelete')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -312,14 +324,23 @@ export default function ExpenseCategoryPage() {
             <Input maxLength={64} placeholder={t('expense.category.optional')} />
           </Form.Item>
           <Space size="large">
-            <Form.Item name="requireInvoice" label={t('expense.category.requireInvoiceForm')} valuePropName="checked">
+            <Form.Item
+              name="requireInvoice"
+              label={t('expense.category.requireInvoiceForm')}
+              valuePropName="checked"
+            >
               <Switch />
             </Form.Item>
             <Form.Item name="enabled" label={t('common.enabled')} valuePropName="checked">
               <Switch />
             </Form.Item>
             <Form.Item name="singleLimit" label={t('expense.category.singleLimit')}>
-              <InputNumber style={{ width: 160 }} min={0} precision={2} placeholder={t('expense.category.noLimit')} />
+              <InputNumber
+                style={{ width: 160 }}
+                min={0}
+                precision={2}
+                placeholder={t('expense.category.noLimit')}
+              />
             </Form.Item>
             <Form.Item name="sortNo" label={t('expense.sortNo')}>
               <InputNumber style={{ width: 100 }} min={0} precision={0} />
@@ -345,7 +366,12 @@ export default function ExpenseCategoryPage() {
             pagination={false}
             dataSource={standards}
             columns={[
-              { title: t('expense.standard.levelCode'), dataIndex: 'levelCode', key: 'levelCode', width: 140 },
+              {
+                title: t('expense.standard.levelCode'),
+                dataIndex: 'levelCode',
+                key: 'levelCode',
+                width: 140,
+              },
               {
                 title: t('expense.standard.limitAmount'),
                 dataIndex: 'limitAmount',
@@ -392,7 +418,9 @@ export default function ExpenseCategoryPage() {
       </Drawer>
       <Modal
         open={standardModal}
-        title={editingStandard ? t('expense.standard.editTitle') : t('expense.standard.createTitle')}
+        title={
+          editingStandard ? t('expense.standard.editTitle') : t('expense.standard.createTitle')
+        }
         onOk={() => void handleSaveStandard()}
         confirmLoading={saving}
         onCancel={() => setStandardModal(false)}

@@ -186,11 +186,7 @@ export default function ShareDrawer({ pageId, open, onClose }: ShareDrawerProps)
             />
           )}
         </Spin>
-        <Input.TextArea
-          value={t('share.readonlyHint')}
-          disabled
-          autoSize={{ minRows: 1 }}
-        />
+        <Input.TextArea value={t('share.readonlyHint')} disabled autoSize={{ minRows: 1 }} />
       </Space>
     </Drawer>
   );

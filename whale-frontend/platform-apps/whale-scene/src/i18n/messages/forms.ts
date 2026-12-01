@@ -44,7 +44,8 @@ export const formsMessages = defineMessages(
     'form.binding.entryType': '入口类型',
     'form.binding.entryType.required': '请选择入口类型',
     'form.binding.targetPath': '入口地址',
-    'form.binding.targetPath.extra': '仅允许平台内 `/` 路径或 http/https 外链；发布时后端会拒绝内网地址与危险协议。',
+    'form.binding.targetPath.extra':
+      '仅允许平台内 `/` 路径或 http/https 外链；发布时后端会拒绝内网地址与危险协议。',
     'form.binding.targetPath.required': '请输入入口地址',
     'form.binding.targetPath.max': '入口地址不能超过 512 个字符',
     'form.binding.targetPath.placeholder': '例如 /oa 或 https://example.com',
@@ -94,13 +95,15 @@ export const formsMessages = defineMessages(
     'form.binding.entryType': 'Entry type',
     'form.binding.entryType.required': 'Select an entry type',
     'form.binding.targetPath': 'Entry target',
-    'form.binding.targetPath.extra': 'Only in-platform `/` paths or http/https links are allowed; the server rejects internal addresses and unsafe schemes at publish time.',
+    'form.binding.targetPath.extra':
+      'Only in-platform `/` paths or http/https links are allowed; the server rejects internal addresses and unsafe schemes at publish time.',
     'form.binding.targetPath.required': 'Enter an entry target',
     'form.binding.targetPath.max': 'Entry target cannot exceed 512 characters',
     'form.binding.targetPath.placeholder': 'e.g. /oa or https://example.com',
     'form.binding.permissionCode': 'Required permission code',
     'form.binding.permissionCode.max': 'Permission code cannot exceed 128 characters',
-    'form.binding.permissionCode.extra': 'e.g. sys:oa:leave:list; leave empty to show to all logged-in users.',
+    'form.binding.permissionCode.extra':
+      'e.g. sys:oa:leave:list; leave empty to show to all logged-in users.',
     'form.binding.enabled': 'Enabled',
   },
 );

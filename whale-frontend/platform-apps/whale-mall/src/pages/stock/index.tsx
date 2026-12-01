@@ -19,12 +19,7 @@ import {
 import type { TableProps } from 'antd';
 import { adjustStock, pageStocks, type StockView } from '../../api/mall';
 import { hasPermission } from '../../utils/permission';
-import {
-  SPU_STATUS_COLOR,
-  formatDateTime,
-  formatSpec,
-  spuStatusLabel,
-} from '../../utils/dict';
+import { SPU_STATUS_COLOR, formatDateTime, formatSpec, spuStatusLabel } from '../../utils/dict';
 import { useI18n } from '../../i18n';
 import { tt } from '../../i18n/t';
 

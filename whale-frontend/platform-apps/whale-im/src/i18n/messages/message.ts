@@ -57,7 +57,8 @@ export const messageMessages = defineMessages(
     'msg.attachment.type.image': 'image',
     'msg.attachment.type.file': 'file',
     'msg.attachment.sent': 'Sent {type}: {name} ({size})',
-    'msg.warn.uploadSendFailed': 'Attachment uploaded, but the message failed to send; please retry',
+    'msg.warn.uploadSendFailed':
+      'Attachment uploaded, but the message failed to send; please retry',
     'msg.error.upload': 'Failed to upload the attachment; please retry',
     'msg.error.download': 'Failed to download the attachment',
     'msg.error.preview': 'Failed to preview the image',

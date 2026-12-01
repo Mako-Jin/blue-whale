@@ -226,7 +226,13 @@ export default function MrpOrderPage() {
       width: 110,
       render: quantity,
     },
-    { title: t('mfg.mrp.netQuantity'), dataIndex: 'netQuantity', key: 'netQuantity', width: 110, render: quantity },
+    {
+      title: t('mfg.mrp.netQuantity'),
+      dataIndex: 'netQuantity',
+      key: 'netQuantity',
+      width: 110,
+      render: quantity,
+    },
     { title: t('mfg.mrp.demandDate'), dataIndex: 'needDate', key: 'needDate', width: 110 },
     {
       title: t('mfg.common.status'),
@@ -262,10 +268,21 @@ export default function MrpOrderPage() {
   ];
 
   const traceColumns: TableProps<MrpTraceView>['columns'] = [
-    { title: t('mfg.order.sourceDemandLine'), dataIndex: 'demandLineNo', key: 'demandLineNo', width: 110 },
+    {
+      title: t('mfg.order.sourceDemandLine'),
+      dataIndex: 'demandLineNo',
+      key: 'demandLineNo',
+      width: 110,
+    },
     { title: t('mfg.order.bomPath'), dataIndex: 'bomPath', key: 'bomPath', width: 130 },
     { title: t('mfg.mrp.level'), dataIndex: 'depth', key: 'depth', width: 80 },
-    { title: t('mfg.order.unitUsage'), dataIndex: 'unitQty', key: 'unitQty', width: 130, render: quantity },
+    {
+      title: t('mfg.order.unitUsage'),
+      dataIndex: 'unitQty',
+      key: 'unitQty',
+      width: 130,
+      render: quantity,
+    },
     {
       title: t('mfg.order.lossRate'),
       dataIndex: 'lossRate',
@@ -318,7 +335,11 @@ export default function MrpOrderPage() {
       />
       <Drawer
         open={detailOpen}
-        title={detail ? t('mfg.order.detailTitle', { orderNo: detail.orderNo }) : t('mfg.order.detailTitleFallback')}
+        title={
+          detail
+            ? t('mfg.order.detailTitle', { orderNo: detail.orderNo })
+            : t('mfg.order.detailTitleFallback')
+        }
         width={1000}
         onClose={() => setDetailOpen(false)}
         destroyOnHidden
@@ -328,13 +349,13 @@ export default function MrpOrderPage() {
             <Descriptions column={2} size="small" bordered>
               <Descriptions.Item label={t('mfg.mrp.typeLabel')}>
                 <Tag color={detail.orderType === 'PRODUCTION' ? 'blue' : 'orange'}>
-                  {ORDER_TYPE_LABEL[detail.orderType] ? t(ORDER_TYPE_LABEL[detail.orderType]) : detail.orderType}
+                  {ORDER_TYPE_LABEL[detail.orderType]
+                    ? t(ORDER_TYPE_LABEL[detail.orderType])
+                    : detail.orderType}
                 </Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('mfg.common.status')}>
-                <Tag color={scmStatusColor(detail.status)}>
-                  {scmStatusLabel(detail.status, t)}
-                </Tag>
+                <Tag color={scmStatusColor(detail.status)}>{scmStatusLabel(detail.status, t)}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('mfg.common.item')}>
                 {detail.itemCode} {detail.itemName ?? ''}
@@ -343,13 +364,21 @@ export default function MrpOrderPage() {
               <Descriptions.Item label="BOM">
                 {detail.bomNo ? `${detail.bomNo} / ${detail.bomVersion}` : '-'}
               </Descriptions.Item>
-              <Descriptions.Item label={t('mfg.order.bomMinLevel')}>{detail.itemLevel ?? '-'}</Descriptions.Item>
-              <Descriptions.Item label={t('mfg.mrp.grossQuantity')}>{quantity(detail.grossQuantity)}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.order.bomMinLevel')}>
+                {detail.itemLevel ?? '-'}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.grossQuantity')}>
+                {quantity(detail.grossQuantity)}
+              </Descriptions.Item>
               <Descriptions.Item label={t('mfg.mrp.availableQuantity')}>
                 {quantity(detail.availableQuantity)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('mfg.mrp.netQuantity')}>{quantity(detail.netQuantity)}</Descriptions.Item>
-              <Descriptions.Item label={t('mfg.mrp.demandDate')}>{detail.needDate}</Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.netQuantity')}>
+                {quantity(detail.netQuantity)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('mfg.mrp.demandDate')}>
+                {detail.needDate}
+              </Descriptions.Item>
               {detail.convertedType ? (
                 <Descriptions.Item label={t('mfg.mrp.convertType')}>
                   {CONVERT_TYPE_LABEL[detail.convertedType]
@@ -363,7 +392,9 @@ export default function MrpOrderPage() {
                 </Descriptions.Item>
               ) : null}
               {detail.convertedAt ? (
-                <Descriptions.Item label={t('mfg.mrp.convertAt')}>{detail.convertedAt}</Descriptions.Item>
+                <Descriptions.Item label={t('mfg.mrp.convertAt')}>
+                  {detail.convertedAt}
+                </Descriptions.Item>
               ) : null}
             </Descriptions>
             <Table<MrpTraceView>
@@ -489,7 +520,11 @@ export default function MrpOrderPage() {
             </Form.Item>
           </Space>
           <Space size="large" wrap>
-            <Form.Item name="planStartDate" label={t('mfg.prod.planStartDate')} rules={[{ required: true }]}>
+            <Form.Item
+              name="planStartDate"
+              label={t('mfg.prod.planStartDate')}
+              rules={[{ required: true }]}
+            >
               <DatePicker />
             </Form.Item>
             <Form.Item name="planEndDate" label={t('mfg.prod.planEndDate')}>
@@ -528,7 +563,11 @@ export default function MrpOrderPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'uom']}>
-                      <Input placeholder={t('mfg.common.uom')} style={{ width: 90 }} maxLength={16} />
+                      <Input
+                        placeholder={t('mfg.common.uom')}
+                        style={{ width: 90 }}
+                        maxLength={16}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'backflush']} valuePropName="checked">
                       <Checkbox>{t('mfg.prod.backflush')}</Checkbox>

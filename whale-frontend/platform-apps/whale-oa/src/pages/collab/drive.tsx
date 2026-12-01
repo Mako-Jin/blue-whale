@@ -434,7 +434,10 @@ export default function CollabDrivePage() {
         <Select
           value={value}
           style={{ width: '100%' }}
-          options={PERMISSION_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.value }))}
+          options={PERMISSION_OPTIONS.map((item) => ({
+            label: t(item.labelKey),
+            value: item.value,
+          }))}
           onChange={(next: OaDriveAclPermission) => updateAclRow(row.key, { permission: next })}
         />
       ),
@@ -545,7 +548,10 @@ export default function CollabDrivePage() {
           >
             <div style={{ fontWeight: 600, marginBottom: 8 }}>{t('collab.drive.folder')}</div>
             {folders.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('collab.drive.noFolders')} />
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={t('collab.drive.noFolders')}
+              />
             ) : (
               <Space direction="vertical" size={6} style={{ width: '100%' }}>
                 {folders.map((folder) => (
@@ -584,7 +590,9 @@ export default function CollabDrivePage() {
                         color={SCOPE_META[folder.scope]?.color ?? 'default'}
                         style={{ marginInlineEnd: 0 }}
                       >
-                        {SCOPE_META[folder.scope] ? t(SCOPE_META[folder.scope].labelKey) : folder.scope}
+                        {SCOPE_META[folder.scope]
+                          ? t(SCOPE_META[folder.scope].labelKey)
+                          : folder.scope}
                       </Tag>
                     </div>
                     <div style={{ fontSize: 12, color: '#999', marginTop: 2 }}>
@@ -680,7 +688,11 @@ export default function CollabDrivePage() {
           >
             <Input maxLength={64} />
           </Form.Item>
-          <Form.Item name="scope" label={t('collab.drive.scope')} rules={[{ required: true, message: t('collab.drive.scopeRequired') }]}>
+          <Form.Item
+            name="scope"
+            label={t('collab.drive.scope')}
+            rules={[{ required: true, message: t('collab.drive.scopeRequired') }]}
+          >
             <Select
               options={Object.entries(SCOPE_META).map(([value, meta]) => ({
                 label: t(meta.labelKey),
@@ -729,7 +741,11 @@ export default function CollabDrivePage() {
       </Modal>
       <Modal
         open={aclOpen}
-        title={aclTarget ? t('collab.drive.aclTitle', { name: aclTarget.name }) : t('collab.drive.aclDefaultTitle')}
+        title={
+          aclTarget
+            ? t('collab.drive.aclTitle', { name: aclTarget.name })
+            : t('collab.drive.aclDefaultTitle')
+        }
         width={760}
         onOk={() => void saveAcls()}
         confirmLoading={aclSaving}

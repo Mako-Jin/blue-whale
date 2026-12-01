@@ -163,7 +163,9 @@ export default function EvidenceCenter() {
         ) : null}
         {evidence ? (
           <Descriptions size="small" bordered column={3}>
-            <Descriptions.Item label={t('common.contractId')}>{evidence.contractId}</Descriptions.Item>
+            <Descriptions.Item label={t('common.contractId')}>
+              {evidence.contractId}
+            </Descriptions.Item>
             <Descriptions.Item label={t('common.contractCode')}>
               {evidence.contractCode || '-'}
             </Descriptions.Item>

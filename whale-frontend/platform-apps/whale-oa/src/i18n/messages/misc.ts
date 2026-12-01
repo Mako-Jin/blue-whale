@@ -205,7 +205,8 @@ export const miscMessages = defineMessages(
     'misc.suggestion.reply': 'Reply',
     'misc.report.generateSnapshotAction': 'Generate snapshot',
     'misc.report.exportCsv': 'Export CSV',
-    'misc.report.periodHint': 'Period (regenerating for the same period overwrites the old snapshot)',
+    'misc.report.periodHint':
+      'Period (regenerating for the same period overwrites the old snapshot)',
     'misc.culture.confirmPublish': 'Publish this update?',
     'misc.culture.confirmDelete': 'Delete this update?',
 

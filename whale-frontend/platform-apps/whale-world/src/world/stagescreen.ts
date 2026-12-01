@@ -94,8 +94,14 @@ function drawFrame(ctx: CanvasRenderingContext2D, t: number): void {
   ctx.clearRect(0, 0, SCREEN_W, SCREEN_H);
 
   // 灯箱底色：暖黄中心 + 两侧压暗，像油灯打在薄纱上
-  const glow = ctx.createRadialGradient(SCREEN_W / 2, SCREEN_H * 0.55, 20, SCREEN_W / 2, SCREEN_H * 0.55,
-    SCREEN_W * 0.72);
+  const glow = ctx.createRadialGradient(
+    SCREEN_W / 2,
+    SCREEN_H * 0.55,
+    20,
+    SCREEN_W / 2,
+    SCREEN_H * 0.55,
+    SCREEN_W * 0.72,
+  );
   glow.addColorStop(0, '#f6e2b8');
   glow.addColorStop(0.55, '#e0c07e');
   glow.addColorStop(1, '#8a6a3a');
@@ -243,29 +249,32 @@ export function createStageScreen(width: number, height: number): StageScreenHan
       return;
     }
     const applied = video;
-    pending = applied.play().then(() => {
-      pending = null;
-      playing = true;
-      if (disposed || upgraded) {
-        return;
-      }
-      const texture = new THREE.VideoTexture(applied);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      screenMat.map = texture;
-      screenMat.needsUpdate = true;
-      fallback.dispose();
-      upgraded = true;
-      mode = 'video';
-    }).catch((err: unknown) => {
-      pending = null;
-      playing = false;
-      const name = (err as { name?: string } | null)?.name;
-      if (name === 'AbortError') {
-        return;
-      }
-      /* 自动播放被拒等硬失败：留在 canvas 纹理上，画面一样动；原因留给探针，别静默 */
-      videoError = `video.play 失败：${String(err)}`;
-    });
+    pending = applied
+      .play()
+      .then(() => {
+        pending = null;
+        playing = true;
+        if (disposed || upgraded) {
+          return;
+        }
+        const texture = new THREE.VideoTexture(applied);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        screenMat.map = texture;
+        screenMat.needsUpdate = true;
+        fallback.dispose();
+        upgraded = true;
+        mode = 'video';
+      })
+      .catch((err: unknown) => {
+        pending = null;
+        playing = false;
+        const name = (err as { name?: string } | null)?.name;
+        if (name === 'AbortError') {
+          return;
+        }
+        /* 自动播放被拒等硬失败：留在 canvas 纹理上，画面一样动；原因留给探针，别静默 */
+        videoError = `video.play 失败：${String(err)}`;
+      });
   }
 
   /**
@@ -313,7 +322,12 @@ export function createStageScreen(width: number, height: number): StageScreenHan
    */
   function sampleContrast(context: CanvasRenderingContext2D): number {
     const size = 32;
-    const data = context.getImageData((SCREEN_W - size) / 2, (SCREEN_H - size) / 2, size, size).data;
+    const data = context.getImageData(
+      (SCREEN_W - size) / 2,
+      (SCREEN_H - size) / 2,
+      size,
+      size,
+    ).data;
     let sum = 0;
     let sumSq = 0;
     const count = size * size;

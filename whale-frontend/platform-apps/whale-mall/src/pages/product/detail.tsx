@@ -118,14 +118,14 @@ export default function ProductDetailPage() {
               <Descriptions.Item label={t('product.code')}>{detail.spuCode}</Descriptions.Item>
               <Descriptions.Item label={t('product.name')}>{detail.spuName}</Descriptions.Item>
               <Descriptions.Item label={t('common.status')}>
-                <Tag color={SPU_STATUS_COLOR[detail.status]}>
-                  {spuStatusLabel(detail.status)}
-                </Tag>
+                <Tag color={SPU_STATUS_COLOR[detail.status]}>{spuStatusLabel(detail.status)}</Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('product.category')}>
                 {detail.categoryName || detail.categoryId}
               </Descriptions.Item>
-              <Descriptions.Item label={t('product.brand')}>{detail.brand || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('product.brand')}>
+                {detail.brand || '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('common.updateTime')}>
                 {formatDateTime(detail.updateTime)}
               </Descriptions.Item>

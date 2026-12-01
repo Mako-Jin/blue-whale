@@ -177,11 +177,15 @@ export default function VideoDetailPage() {
               </Space>
             ) : null}
             <Descriptions column={1} size="small" style={{ marginBottom: 16 }}>
-              <Descriptions.Item label={t('common.creator')}>{detail.creatorName || '-'}</Descriptions.Item>
+              <Descriptions.Item label={t('common.creator')}>
+                {detail.creatorName || '-'}
+              </Descriptions.Item>
               <Descriptions.Item label={t('common.duration')}>
                 {formatDuration(detail.durationMs)}
               </Descriptions.Item>
-              <Descriptions.Item label={t('common.play')}>{formatCount(detail.playCount)}</Descriptions.Item>
+              <Descriptions.Item label={t('common.play')}>
+                {formatCount(detail.playCount)}
+              </Descriptions.Item>
               <Descriptions.Item label={t('common.publishTime')}>
                 {formatDateTime(detail.publishedAt)}
               </Descriptions.Item>
@@ -193,17 +197,20 @@ export default function VideoDetailPage() {
                     style={{ padding: 0 }}
                     onClick={() => navigate(`/series/${detail.seriesId}`)}
                   >
-                    {series?.title ?? t('common.seriesFallback', { id: detail.seriesId })} · {t('common.episodeNo', { no: detail.episodeNo || 1 })}
+                    {series?.title ?? t('common.seriesFallback', { id: detail.seriesId })} ·{' '}
+                    {t('common.episodeNo', { no: detail.episodeNo || 1 })}
                   </Button>
                 </Descriptions.Item>
               ) : null}
             </Descriptions>
             <Space wrap>
               <Button onClick={() => void toggleLike()}>
-                {detail.liked ? t('detail.liked') : t('detail.like')} {formatCount(detail.likeCount)}
+                {detail.liked ? t('detail.liked') : t('detail.like')}{' '}
+                {formatCount(detail.likeCount)}
               </Button>
               <Button onClick={() => void toggleFavorite()}>
-                {detail.favorited ? t('detail.favorited') : t('detail.favorite')} {formatCount(detail.favoriteCount)}
+                {detail.favorited ? t('detail.favorited') : t('detail.favorite')}{' '}
+                {formatCount(detail.favoriteCount)}
               </Button>
               <Button
                 onClick={() => {
@@ -218,7 +225,12 @@ export default function VideoDetailPage() {
               </Button>
             </Space>
             {!detail.commentable ? (
-              <Alert style={{ marginTop: 16 }} type="info" showIcon message={t('runtime.commentsClosedVideo')} />
+              <Alert
+                style={{ marginTop: 16 }}
+                type="info"
+                showIcon
+                message={t('runtime.commentsClosedVideo')}
+              />
             ) : null}
           </div>
         </div>
@@ -228,7 +240,11 @@ export default function VideoDetailPage() {
         <Card
           title={t('detail.seriesPrefix', { title: series.title })}
           size="small"
-          extra={<Typography.Text type="secondary">{t('common.episodesCount', { count: series.episodes.length })}</Typography.Text>}
+          extra={
+            <Typography.Text type="secondary">
+              {t('common.episodesCount', { count: series.episodes.length })}
+            </Typography.Text>
+          }
         >
           <Space wrap size={10}>
             {series.episodes.map((episode) => {

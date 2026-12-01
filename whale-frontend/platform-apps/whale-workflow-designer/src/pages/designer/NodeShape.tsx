@@ -124,7 +124,10 @@ export default function NodeShape({ node, selected = false, error = false }: Nod
   const inlineText = node.type === 'USER_TASK' || node.type === 'COUNTER_SIGN';
   const subText =
     node.type === 'COUNTER_SIGN'
-      ? t('designer.countersignCount', { count: node.assignees.length, policy: node.counterSignPolicy || 'ALL' })
+      ? t('designer.countersignCount', {
+          count: node.assignees.length,
+          policy: node.counterSignPolicy || 'ALL',
+        })
       : node.assignee
         ? `@${truncate(node.assignee, 16)}`
         : '';

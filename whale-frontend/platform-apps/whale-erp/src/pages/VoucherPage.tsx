@@ -173,7 +173,12 @@ export default function VoucherPage() {
 
   const lineColumns: TableProps<VoucherLine>['columns'] = [
     { title: t('fin.voucher.line'), dataIndex: 'lineNo', key: 'lineNo', width: 60 },
-    { title: t('fin.voucher.accountCode'), dataIndex: 'accountCode', key: 'accountCode', width: 110 },
+    {
+      title: t('fin.voucher.accountCode'),
+      dataIndex: 'accountCode',
+      key: 'accountCode',
+      width: 110,
+    },
     { title: t('fin.voucher.accountName'), dataIndex: 'accountName', key: 'accountName' },
     { title: t('fin.voucher.summary'), dataIndex: 'summary', key: 'summary' },
     {
@@ -262,10 +267,7 @@ export default function VoucherPage() {
                       name={[field.name, 'accountCode']}
                       rules={[{ required: true, message: t('fin.voucher.accountCodeRequired') }]}
                     >
-                      <Input
-                        placeholder={t('fin.voucher.accountCode')}
-                        style={{ width: 120 }}
-                      />
+                      <Input placeholder={t('fin.voucher.accountCode')} style={{ width: 120 }} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'summary']}>
                       <Input placeholder={t('fin.voucher.summary')} style={{ width: 240 }} />
@@ -301,7 +303,9 @@ export default function VoucherPage() {
       </Modal>
       <Modal
         open={detail !== null}
-        title={detail ? t('fin.voucher.detailTitle', { no: detail.voucherNo }) : t('fin.voucher.detail')}
+        title={
+          detail ? t('fin.voucher.detailTitle', { no: detail.voucherNo }) : t('fin.voucher.detail')
+        }
         footer={null}
         width={860}
         onCancel={() => setDetail(null)}

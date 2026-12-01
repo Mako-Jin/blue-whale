@@ -180,10 +180,18 @@ export default function WorkCenterPage() {
       >
         <Form form={form} layout="vertical">
           <Space size="large" wrap>
-            <Form.Item name="code" label={t('mfg.wc.code')} rules={[{ required: true, message: t('mfg.wc.codeRequired') }]}>
+            <Form.Item
+              name="code"
+              label={t('mfg.wc.code')}
+              rules={[{ required: true, message: t('mfg.wc.codeRequired') }]}
+            >
               <Input style={{ width: 200 }} maxLength={64} />
             </Form.Item>
-            <Form.Item name="name" label={t('mfg.wc.name')} rules={[{ required: true, message: t('mfg.wc.nameRequired') }]}>
+            <Form.Item
+              name="name"
+              label={t('mfg.wc.name')}
+              rules={[{ required: true, message: t('mfg.wc.nameRequired') }]}
+            >
               <Input style={{ width: 240 }} maxLength={128} />
             </Form.Item>
           </Space>

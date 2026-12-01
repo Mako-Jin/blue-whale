@@ -34,8 +34,7 @@ export const activityMessages = defineMessages(
     'activity.archiveFailed': '归档失败（需先完成并填写纪要）',
     'activity.signin': '签到',
     'activity.signinTitle': '签到',
-    'activity.signinHint':
-      '仅本支部在册党员可签到；上级列席请记入会议纪要，不计入签到明细。',
+    'activity.signinHint': '仅本支部在册党员可签到；上级列席请记入会议纪要，不计入签到明细。',
     'activity.saveSignin': '保存签到',
     'activity.signinSaved': '签到已保存',
     'activity.signinLoadFailed': '签到名单加载失败',

@@ -80,7 +80,8 @@ export const integrationMessages = defineMessages(
     'integration.loadMembersFailed': 'Failed to load the employee snapshot',
     'integration.syncDone': 'Sync finished: {created} added, {updated} updated, {skipped} skipped',
     'integration.syncFailed': 'Sync failed',
-    'integration.syncNotice': 'The employee snapshot is synced one-way from ERP; LMS never writes back',
+    'integration.syncNotice':
+      'The employee snapshot is synced one-way from ERP; LMS never writes back',
     'integration.syncNoticeDesc':
       'Records of departed employees are kept so learning and certificates stay traceable, but they are no longer reminded. Accounts that are not in the snapshot are not reminded either; run a sync first.',
     'integration.syncMembers': 'Sync employee directory',

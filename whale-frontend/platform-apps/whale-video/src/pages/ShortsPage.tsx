@@ -72,7 +72,9 @@ export default function ShortsPage() {
           ),
         ),
       )
-      .catch((error) => message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')));
+      .catch((error) =>
+        message.error(error instanceof Error ? error.message : tt('runtime.categoryLoadFailed')),
+      );
   }, [canBrowse, message]);
 
   const loadFeed = useCallback(
@@ -335,7 +337,8 @@ export default function ShortsPage() {
                   </Typography.Paragraph>
                 ) : null}
                 <Typography.Text style={{ color: 'rgba(255,255,255,0.65)', fontSize: 12 }}>
-                  {record.creatorName || t('common.creator')} · {t('common.playsCount', { count: formatCount(record.playCount) })}
+                  {record.creatorName || t('common.creator')} ·{' '}
+                  {t('common.playsCount', { count: formatCount(record.playCount) })}
                 </Typography.Text>
               </div>
 
@@ -377,7 +380,11 @@ export default function ShortsPage() {
 
         {hasMore ? (
           <div style={{ padding: 16, textAlign: 'center', background: '#000' }}>
-            {loading ? <Spin /> : <Button onClick={() => void loadFeed(false)}>{t('common.loadMore')}</Button>}
+            {loading ? (
+              <Spin />
+            ) : (
+              <Button onClick={() => void loadFeed(false)}>{t('common.loadMore')}</Button>
+            )}
           </div>
         ) : null}
       </div>

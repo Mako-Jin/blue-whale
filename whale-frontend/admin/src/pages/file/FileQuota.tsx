@@ -67,7 +67,10 @@ export default function FileQuota() {
   const handleSave = async () => {
     setSaving(true);
     try {
-      await saveFileQuotaSettings({ tenantBytes: String(tenantBytes), bucketBytes: String(bucketBytes) });
+      await saveFileQuotaSettings({
+        tenantBytes: String(tenantBytes),
+        bucketBytes: String(bucketBytes),
+      });
       message.success(t('file.quota.settings.saved'));
       load();
     } catch (error: unknown) {
@@ -131,7 +134,11 @@ export default function FileQuota() {
           title={t('file.quota.settings.title')}
           extra={
             <Tag color={override ? 'blue' : undefined}>
-              {t(override ? 'file.quota.settings.source.override' : 'file.quota.settings.source.global')}
+              {t(
+                override
+                  ? 'file.quota.settings.source.override'
+                  : 'file.quota.settings.source.global',
+              )}
             </Tag>
           }
         >
@@ -157,7 +164,12 @@ export default function FileQuota() {
       <Row gutter={12} style={{ marginBottom: 12 }}>
         <Col span={8}>
           <Card size="small" title={t('file.quota.dim.user')} loading={loading}>
-            {dimensionText(quota?.usedBytes, quota?.quotaBytes, quota?.remainingBytes, quota?.unlimited)}
+            {dimensionText(
+              quota?.usedBytes,
+              quota?.quotaBytes,
+              quota?.remainingBytes,
+              quota?.unlimited,
+            )}
           </Card>
         </Col>
         <Col span={8}>

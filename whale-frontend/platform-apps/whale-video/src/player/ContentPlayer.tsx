@@ -132,7 +132,8 @@ export default function ContentPlayer({
             if (cancelled) {
               return;
             }
-            const message = reason instanceof Error ? reason.message : tt('runtime.ticketRefreshFailed');
+            const message =
+              reason instanceof Error ? reason.message : tt('runtime.ticketRefreshFailed');
             setError(message);
             onErrorRef.current?.(message);
           });

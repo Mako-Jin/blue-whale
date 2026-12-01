@@ -145,7 +145,8 @@ export const certMessages = defineMessages(
     'cert.templateDeleted': 'Template deleted',
     'cert.templateDisableConfirm': 'Disabled templates cannot be used for new issues. Continue?',
     'cert.templateEnableConfirm': 'Enable this template?',
-    'cert.templateDeleteConfirm': 'Delete this template? Templates that issued certificates are rejected',
+    'cert.templateDeleteConfirm':
+      'Delete this template? Templates that issued certificates are rejected',
     'cert.templateEditTitle': 'Edit certificate template',
     'cert.templateNewTitle': 'New certificate template',
     'cert.templateCodeRequired': 'Enter the template code',

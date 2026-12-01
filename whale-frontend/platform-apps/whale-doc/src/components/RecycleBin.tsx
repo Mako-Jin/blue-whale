@@ -192,7 +192,9 @@ export default function RecycleBin({ spaceId, open, onClose, onChanged }: Recycl
                       <span>{item.pageType === 'FOLDER' ? '📁' : '📄'}</span>
                       <Text strong>{item.title}</Text>
                       {item.childCount > 0 && (
-                        <Tag color="blue">{t('recycle.childCount', { count: item.childCount })}</Tag>
+                        <Tag color="blue">
+                          {t('recycle.childCount', { count: item.childCount })}
+                        </Tag>
                       )}
                     </Space>
                   }

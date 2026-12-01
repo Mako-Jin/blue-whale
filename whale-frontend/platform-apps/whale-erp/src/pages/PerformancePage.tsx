@@ -551,7 +551,9 @@ export default function PerformancePage() {
             <Space size="large" wrap>
               <span>{t('ehr.label.nameWithValue', { value: detail.name })}</span>
               <span>{t('ehr.label.periodWithValue', { value: detail.period })}</span>
-              <span>{t('ehr.label.statusWithValue', { value: hrStatusLabel(detail.status, t) })}</span>
+              <span>
+                {t('ehr.label.statusWithValue', { value: hrStatusLabel(detail.status, t) })}
+              </span>
               {detail.status !== 'CLOSED' && hasPermission('sys:erp:hr:performance:appraise') ? (
                 <Space>
                   <Button size="small" onClick={() => setKpiOpen(true)}>

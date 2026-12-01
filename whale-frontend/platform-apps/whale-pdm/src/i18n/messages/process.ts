@@ -142,7 +142,8 @@ export const processMessages = defineMessages(
       'A released route is read-only and is delivered to MES immediately. Continue?',
     'proc.release': 'Release',
     'proc.retryPublish': 'Retry delivery',
-    'proc.withdrawConfirm': 'Withdrawing obsoletes the route and asks MES to withdraw it. Continue?',
+    'proc.withdrawConfirm':
+      'Withdrawing obsoletes the route and asks MES to withdraw it. Continue?',
     'proc.withdraw': 'Withdraw',
     'proc.stepNoPlaceholder': 'Leave blank to auto-increment',
     'proc.stepName': 'Operation name',

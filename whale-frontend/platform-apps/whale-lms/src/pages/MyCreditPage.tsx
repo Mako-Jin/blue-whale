@@ -131,7 +131,12 @@ export default function MyCreditPage() {
             width: 120,
             render: (value: CreditSource) => <Tag>{businessSourceLabel(value, t)}</Tag>,
           },
-          { title: t('credit.sourceObject'), dataIndex: 'sourceId', width: 120, render: (value) => `#${value}` },
+          {
+            title: t('credit.sourceObject'),
+            dataIndex: 'sourceId',
+            width: 120,
+            render: (value) => `#${value}`,
+          },
           { title: t('credit.rule'), dataIndex: 'ruleCode', width: 160 },
           { title: t('credit.credit'), dataIndex: 'credit', width: 100 },
           {

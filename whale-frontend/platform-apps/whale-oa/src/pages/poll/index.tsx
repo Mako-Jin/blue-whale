@@ -306,21 +306,30 @@ export default function PollPage() {
             </Button>
           ) : null}
           {canManage && record.status === 'DRAFT' ? (
-            <Popconfirm title={t('misc.poll.confirmPublish')} onConfirm={() => void handlePublish(record)}>
+            <Popconfirm
+              title={t('misc.poll.confirmPublish')}
+              onConfirm={() => void handlePublish(record)}
+            >
               <Button type="link" size="small">
                 {t('misc.publish')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status === 'PUBLISHED' ? (
-            <Popconfirm title={t('misc.poll.confirmClose')} onConfirm={() => void handleClose(record)}>
+            <Popconfirm
+              title={t('misc.poll.confirmClose')}
+              onConfirm={() => void handleClose(record)}
+            >
               <Button type="link" size="small">
                 {t('common.close')}
               </Button>
             </Popconfirm>
           ) : null}
           {canManage && record.status !== 'PUBLISHED' ? (
-            <Popconfirm title={t('misc.poll.confirmDelete')} onConfirm={() => void handleDelete(record)}>
+            <Popconfirm
+              title={t('misc.poll.confirmDelete')}
+              onConfirm={() => void handleDelete(record)}
+            >
               <Button type="link" size="small" danger>
                 {t('common.delete')}
               </Button>
@@ -405,7 +414,10 @@ export default function PollPage() {
               valuePropName="checked"
               style={{ flex: 1 }}
             >
-              <Switch checkedChildren={t('misc.poll.multi')} unCheckedChildren={t('misc.poll.single')} />
+              <Switch
+                checkedChildren={t('misc.poll.multi')}
+                unCheckedChildren={t('misc.poll.single')}
+              />
             </Form.Item>
             <Form.Item
               name="anonymous"
@@ -421,7 +433,11 @@ export default function PollPage() {
             >
               {({ getFieldValue }) =>
                 getFieldValue('multipleChoice') ? (
-                  <Form.Item name="maxChoices" label={t('misc.poll.maxSelectable')} style={{ flex: 1 }}>
+                  <Form.Item
+                    name="maxChoices"
+                    label={t('misc.poll.maxSelectable')}
+                    style={{ flex: 1 }}
+                  >
                     <InputNumber min={2} max={20} style={{ width: '100%' }} />
                   </Form.Item>
                 ) : null
@@ -456,7 +472,10 @@ export default function PollPage() {
                       rules={[{ required: true, message: t('misc.poll.optionPlaceholder') }]}
                       style={{ flex: 1 }}
                     >
-                      <Input placeholder={tt('misc.poll.optionLabel', { index: index + 1 })} maxLength={128} />
+                      <Input
+                        placeholder={tt('misc.poll.optionLabel', { index: index + 1 })}
+                        maxLength={128}
+                      />
                     </Form.Item>
                     <Button
                       danger
@@ -496,7 +515,9 @@ export default function PollPage() {
               {voteDetail.description ? <div>{voteDetail.description}</div> : null}
               <Space wrap size={8}>
                 <Tag color={POLL_STATUS_META[voteDetail.status]?.color ?? 'default'}>
-                  {POLL_STATUS_META[voteDetail.status] ? t(POLL_STATUS_META[voteDetail.status].labelKey) : voteDetail.status}
+                  {POLL_STATUS_META[voteDetail.status]
+                    ? t(POLL_STATUS_META[voteDetail.status].labelKey)
+                    : voteDetail.status}
                 </Tag>
                 <Tag color={voteDetail.multipleChoice ? 'blue' : 'default'}>
                   {voteDetail.multipleChoice ? t('misc.poll.multi') : t('misc.poll.single')}
@@ -504,7 +525,9 @@ export default function PollPage() {
                 {voteDetail.maxChoices && voteDetail.multipleChoice ? (
                   <Tag>{t('misc.poll.maxTag', { count: voteDetail.maxChoices })}</Tag>
                 ) : null}
-                <Tag color="cyan">{t('misc.poll.totalVotes', { count: voteDetail.totalVotes ?? 0 })}</Tag>
+                <Tag color="cyan">
+                  {t('misc.poll.totalVotes', { count: voteDetail.totalVotes ?? 0 })}
+                </Tag>
                 {voteDetail.myVoted ? <Tag color="success">{t('misc.poll.voted')}</Tag> : null}
               </Space>
               {voteDetail.multipleChoice ? (

@@ -306,11 +306,7 @@ function PointPanel({
       key: 'enabled',
       width: 80,
       render: (value: number) =>
-        value === 1 ? (
-          <Tag color="green">{t('cl.enabled')}</Tag>
-        ) : (
-          <Tag>{t('cl.disabled')}</Tag>
-        ),
+        value === 1 ? <Tag color="green">{t('cl.enabled')}</Tag> : <Tag>{t('cl.disabled')}</Tag>,
     },
     {
       title: t('common.actions'),
@@ -559,7 +555,12 @@ function BoardPanel() {
     { title: t('common.name'), dataIndex: 'boardName', key: 'boardName', width: 160 },
     { title: t('common.line'), dataIndex: 'lineCode', key: 'lineCode', width: 110 },
     { title: t('cl.metric'), dataIndex: 'metricCodes', key: 'metricCodes' },
-    { title: t('cl.refreshSeconds'), dataIndex: 'refreshSeconds', key: 'refreshSeconds', width: 100 },
+    {
+      title: t('cl.refreshSeconds'),
+      dataIndex: 'refreshSeconds',
+      key: 'refreshSeconds',
+      width: 100,
+    },
     {
       title: t('common.actions'),
       key: 'action',
@@ -760,7 +761,12 @@ function ArchivePanel() {
     { title: t('cl.policyCode'), dataIndex: 'policyCode', key: 'policyCode', width: 150 },
     { title: t('cl.tableName'), dataIndex: 'tableName', key: 'tableName', width: 200 },
     { title: t('cl.retentionDays'), dataIndex: 'retentionDays', key: 'retentionDays', width: 110 },
-    { title: t('cl.batchSize'), dataIndex: 'archiveBatchSize', key: 'archiveBatchSize', width: 110 },
+    {
+      title: t('cl.batchSize'),
+      dataIndex: 'archiveBatchSize',
+      key: 'archiveBatchSize',
+      width: 110,
+    },
     { title: t('cl.cron'), dataIndex: 'cronExpr', key: 'cronExpr', width: 150 },
     {
       title: t('cl.lastRun'),

@@ -446,7 +446,11 @@ export default function CollabCalendarPage() {
             <DatePicker.RangePicker showTime style={{ width: '100%' }} format="YYYY-MM-DD HH:mm" />
           </Form.Item>
           <Space size="middle" style={{ display: 'flex' }}>
-            <Form.Item name="visibility" label={t('collab.calendar.visibilityLabel')} style={{ flex: 1 }}>
+            <Form.Item
+              name="visibility"
+              label={t('collab.calendar.visibilityLabel')}
+              style={{ flex: 1 }}
+            >
               <Select
                 options={Object.entries(VISIBILITY_META).map(([value, meta]) => ({
                   label: t(meta.labelKey),
@@ -454,9 +458,16 @@ export default function CollabCalendarPage() {
                 }))}
               />
             </Form.Item>
-            <Form.Item name="remindMinutes" label={t('collab.calendar.reminder')} style={{ flex: 1 }}>
+            <Form.Item
+              name="remindMinutes"
+              label={t('collab.calendar.reminder')}
+              style={{ flex: 1 }}
+            >
               <Select
-                options={REMIND_OPTIONS.map((item) => ({ label: t(item.labelKey), value: item.value }))}
+                options={REMIND_OPTIONS.map((item) => ({
+                  label: t(item.labelKey),
+                  value: item.value,
+                }))}
               />
             </Form.Item>
             <Form.Item name="allDay" label={t('collab.calendar.allDay')} style={{ flex: 1 }}>
@@ -504,7 +515,11 @@ export default function CollabCalendarPage() {
                         />
                       </Form.Item>
                       <Form.Item name={[field.name, 'userName']} style={{ marginBottom: 0 }}>
-                        <Input placeholder={t('collab.field.userName')} maxLength={64} style={{ width: 160 }} />
+                        <Input
+                          placeholder={t('collab.field.userName')}
+                          maxLength={64}
+                          style={{ width: 160 }}
+                        />
                       </Form.Item>
                       <Button type="link" size="small" danger onClick={() => remove(field.name)}>
                         {t('collab.remove')}
@@ -534,7 +549,10 @@ export default function CollabCalendarPage() {
               <Button size="small" onClick={() => void openShare(detail)}>
                 {t('collab.calendar.share')}
               </Button>
-              <Popconfirm title={t('collab.calendar.confirmDelete')} onConfirm={() => void remove()}>
+              <Popconfirm
+                title={t('collab.calendar.confirmDelete')}
+                onConfirm={() => void remove()}
+              >
                 <Button size="small" danger>
                   {t('common.delete')}
                 </Button>
@@ -551,7 +569,9 @@ export default function CollabCalendarPage() {
               </Descriptions.Item>
               <Descriptions.Item label={t('collab.calendar.visibilityLabel')}>
                 <Tag color={VISIBILITY_META[detail.visibility]?.color ?? 'default'}>
-                  {VISIBILITY_META[detail.visibility] ? t(VISIBILITY_META[detail.visibility].labelKey) : detail.visibility}
+                  {VISIBILITY_META[detail.visibility]
+                    ? t(VISIBILITY_META[detail.visibility].labelKey)
+                    : detail.visibility}
                 </Tag>
               </Descriptions.Item>
               <Descriptions.Item label={t('collab.calendar.owner')}>

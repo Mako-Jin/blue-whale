@@ -204,7 +204,10 @@ export default function QuestionListPage() {
           placeholder={t('question.type')}
           allowClear
           style={{ width: 120 }}
-          options={Object.entries(TYPE_TAG).map(([value, item]) => ({ value, label: t(item.labelKey) }))}
+          options={Object.entries(TYPE_TAG).map(([value, item]) => ({
+            value,
+            label: t(item.labelKey),
+          }))}
           onChange={(value) => {
             const next = { ...filters, type: value || undefined };
             setFilters(next);
@@ -409,10 +412,10 @@ export default function QuestionListPage() {
           )}
           <Form.Item
             name="standardAnswer"
-            label={type === 'MULTIPLE' ? t('question.standardAnswerMulti') : t('question.standardAnswer')}
-            extra={
-              type === 'JUDGE' ? t('question.judgeExtra') : t('question.answerExtra')
+            label={
+              type === 'MULTIPLE' ? t('question.standardAnswerMulti') : t('question.standardAnswer')
             }
+            extra={type === 'JUDGE' ? t('question.judgeExtra') : t('question.answerExtra')}
           >
             <Input
               placeholder={

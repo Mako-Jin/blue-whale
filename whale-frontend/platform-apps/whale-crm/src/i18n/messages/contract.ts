@@ -28,8 +28,7 @@ export const contractMessages = defineMessages(
     'ct.footnote': '合同正文与签署归合同服务；CRM 只保存台账投影并按到期日生成续约提醒。',
     'ct.syncTitle': '按客户同步合同投影',
     'ct.syncOk': '同步',
-    'ct.syncHint':
-      '从合同服务拉取该客户的合同台账投影；重复同步按合同 ID 覆盖，不复制合同正文。',
+    'ct.syncHint': '从合同服务拉取该客户的合同台账投影；重复同步按合同 ID 覆盖，不复制合同正文。',
     'ct.renewalTitle': '续约标记：{name}',
     'ct.renewalPlain': '续约标记',
     'ct.requiredRenewal': '请选择续约状态',

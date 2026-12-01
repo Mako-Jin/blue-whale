@@ -408,11 +408,7 @@ function CalibrateModal({
           >
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
-          <Form.Item
-            name="result"
-            label={t('qc.calibration.result')}
-            rules={[{ required: true }]}
-          >
+          <Form.Item name="result" label={t('qc.calibration.result')} rules={[{ required: true }]}>
             <Select
               style={{ width: 130 }}
               options={Object.entries(QC_RESULT_LABEL).map(([value, key]) => ({
@@ -462,7 +458,12 @@ function ToolTab({ notify }: { notify: () => void }) {
     { title: t('qc.tool.toolNo'), dataIndex: 'toolNo', key: 'toolNo', width: 140 },
     { title: t('qc.tool.name'), dataIndex: 'name', key: 'name' },
     { title: t('common.type'), dataIndex: 'toolType', key: 'toolType', width: 120 },
-    { title: t('qc.tool.precisionValue'), dataIndex: 'precisionValue', key: 'precisionValue', width: 130 },
+    {
+      title: t('qc.tool.precisionValue'),
+      dataIndex: 'precisionValue',
+      key: 'precisionValue',
+      width: 130,
+    },
     {
       title: t('qc.tool.cycleMonths'),
       dataIndex: 'calibrationCycleMonths',
@@ -719,7 +720,12 @@ function RecordTab({
   const columns: TableProps<CalibrationRecordView>['columns'] = [
     { title: t('qc.calibration.recordNo'), dataIndex: 'recordNo', key: 'recordNo', width: 170 },
     { title: t('qc.tool.toolNo'), dataIndex: 'toolNo', key: 'toolNo', width: 150 },
-    { title: t('qc.calibration.date'), dataIndex: 'calibrationDate', key: 'calibrationDate', width: 120 },
+    {
+      title: t('qc.calibration.date'),
+      dataIndex: 'calibrationDate',
+      key: 'calibrationDate',
+      width: 120,
+    },
     {
       title: t('qc.calibration.result'),
       dataIndex: 'result',

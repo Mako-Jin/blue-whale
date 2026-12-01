@@ -273,7 +273,13 @@ export default function TripPage() {
   const columns: TableProps<OaTrip>['columns'] = [
     { title: t('common.applyCode'), dataIndex: 'code', key: 'code', width: 170 },
     { title: t('common.applicant'), dataIndex: 'applicant', key: 'applicant', width: 110 },
-    { title: t('hr.trip.col.destination'), dataIndex: 'destination', key: 'destination', width: 130, ellipsis: true },
+    {
+      title: t('hr.trip.col.destination'),
+      dataIndex: 'destination',
+      key: 'destination',
+      width: 130,
+      ellipsis: true,
+    },
     {
       title: t('hr.trip.col.dates'),
       key: 'period',
@@ -286,7 +292,8 @@ export default function TripPage() {
       dataIndex: 'transportType',
       key: 'transportType',
       width: 80,
-      render: (value: OaTripTransport) => TRANSPORT_META[value] ? t(TRANSPORT_META[value]) : value,
+      render: (value: OaTripTransport) =>
+        TRANSPORT_META[value] ? t(TRANSPORT_META[value]) : value,
     },
     {
       title: t('hr.trip.col.amount'),
@@ -460,8 +467,17 @@ export default function TripPage() {
             >
               <Input maxLength={64} />
             </Form.Item>
-            <Form.Item name="applicantId" label={t('hr.trip.field.applicantId')} style={{ flex: 1 }}>
-              <InputNumber style={{ width: '100%' }} min={1} precision={0} placeholder={t('hr.optional')} />
+            <Form.Item
+              name="applicantId"
+              label={t('hr.trip.field.applicantId')}
+              style={{ flex: 1 }}
+            >
+              <InputNumber
+                style={{ width: '100%' }}
+                min={1}
+                precision={0}
+                placeholder={t('hr.optional')}
+              />
             </Form.Item>
           </Space>
           <Space size="middle" style={{ display: 'flex' }}>
@@ -516,13 +532,21 @@ export default function TripPage() {
                       name={[field.name, 'fromPlace']}
                       rules={[{ required: true, message: t('hr.trip.fromPlace') }]}
                     >
-                      <Input style={{ width: 130 }} placeholder={t('hr.trip.fromPlace')} maxLength={128} />
+                      <Input
+                        style={{ width: 130 }}
+                        placeholder={t('hr.trip.fromPlace')}
+                        maxLength={128}
+                      />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'toPlace']}
                       rules={[{ required: true, message: t('hr.trip.toPlace') }]}
                     >
-                      <Input style={{ width: 130 }} placeholder={t('hr.trip.toPlace')} maxLength={128} />
+                      <Input
+                        style={{ width: 130 }}
+                        placeholder={t('hr.trip.toPlace')}
+                        maxLength={128}
+                      />
                     </Form.Item>
                     <Form.Item name={[field.name, 'transport']}>
                       <Select
@@ -534,7 +558,11 @@ export default function TripPage() {
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'remark']}>
-                      <Input style={{ width: 150 }} placeholder={t('common.remark')} maxLength={255} />
+                      <Input
+                        style={{ width: 150 }}
+                        placeholder={t('common.remark')}
+                        maxLength={255}
+                      />
                     </Form.Item>
                     <Button type="link" size="small" danger onClick={() => remove(field.name)}>
                       {t('hr.trip.removeRow')}

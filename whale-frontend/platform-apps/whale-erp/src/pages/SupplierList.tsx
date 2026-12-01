@@ -87,7 +87,9 @@ export default function SupplierList({ refreshKey, onCreate, onEdit }: SupplierL
       width: 90,
       render: (value) => {
         const status = value as ErpSupplier['status'];
-        return <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{t(STATUS_LABEL[status])}</Tag>;
+        return (
+          <Tag color={status === 'ENABLED' ? 'green' : 'default'}>{t(STATUS_LABEL[status])}</Tag>
+        );
       },
     },
     {

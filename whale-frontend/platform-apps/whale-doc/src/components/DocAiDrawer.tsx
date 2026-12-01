@@ -98,11 +98,7 @@ export default function DocAiDrawer({ open, onClose, pageTitle }: DocAiDrawerPro
   return (
     <Drawer width={460} title={t('ai.title')} open={open} onClose={onClose} destroyOnHidden={false}>
       <Space direction="vertical" size={12} style={{ width: '100%' }}>
-        <Alert
-          type="info"
-          showIcon
-          message={t('ai.scopeHint')}
-        />
+        <Alert type="info" showIcon message={t('ai.scopeHint')} />
         <Input.TextArea
           value={question}
           onChange={(event) => setQuestion(event.target.value)}

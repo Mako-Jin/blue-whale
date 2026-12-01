@@ -9,11 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { hasPermission } from '../api/client';
 import { useI18n } from '../i18n';
 import { businessSourceLabel, tagOf, type TagMeta } from '../utils/tag';
-import {
-  myCertificates,
-  type CertStatus,
-  type CertificateItem,
-} from '../api/cert';
+import { myCertificates, type CertStatus, type CertificateItem } from '../api/cert';
 
 const { Text, Title } = Typography;
 

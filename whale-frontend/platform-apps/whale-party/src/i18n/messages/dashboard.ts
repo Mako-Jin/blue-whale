@@ -18,8 +18,7 @@ export const dashboardMessages = defineMessages(
     'dashboard.exportStarted': '导出已开始（仅聚合数，不含个人信息）',
     'dashboard.exportFailed': '导出失败',
     'dashboard.liveTitle': '当日尚未生成快照',
-    'dashboard.liveDesc':
-      '当前展示的是实时计算结果，归档前请先刷新快照，避免把实时值当作审计值。',
+    'dashboard.liveDesc': '当前展示的是实时计算结果，归档前请先刷新快照，避免把实时值当作审计值。',
     'dashboard.coreMetrics': '核心指标',
     'dashboard.duesTrend': '近 30 日党费收缴趋势',
     'dashboard.coverTrend': '近 30 日会员覆盖率趋势',
