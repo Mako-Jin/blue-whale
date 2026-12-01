@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * 编辑员工档案命令（编号不可修改，组织变动请走异动单）。
@@ -28,6 +29,9 @@ public class EmployeeUpdateCommand {
 
     /** 岗位 */
     private String position;
+
+    /** 试用期结束日期（为空表示不修改） */
+    private LocalDate probationEndDate;
 
     /** 月基本工资 */
     private BigDecimal baseSalary;

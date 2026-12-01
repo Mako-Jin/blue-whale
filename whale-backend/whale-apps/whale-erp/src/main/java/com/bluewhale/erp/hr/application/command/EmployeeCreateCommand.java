@@ -43,6 +43,9 @@ public class EmployeeCreateCommand {
     @NotNull
     private LocalDate hireDate;
 
+    /** 试用期结束日期（可选，晚于入职日期） */
+    private LocalDate probationEndDate;
+
     /** 月基本工资 */
     private BigDecimal baseSalary;
 

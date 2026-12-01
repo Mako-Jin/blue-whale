@@ -8,6 +8,9 @@ import com.bluewhale.erp.hr.application.view.EmployeeView;
 import com.bluewhale.erp.hr.application.view.EmploymentChangeView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 
+import java.time.LocalDate;
+import java.util.List;
+
 /**
  * 员工档案与异动应用服务。
  *
@@ -71,4 +74,21 @@ public interface EmployeeAppService {
      * @return 异动单
      */
     EmploymentChangeView effectiveChange(Long id);
+
+    /**
+     * 试用期跟踪：查询试用期在指定天数内到期且未转正的在职员工。
+     *
+     * @param days 到期天数窗口（1–365）
+     * @return 员工列表（按试用期结束日期升序）
+     */
+    List<EmployeeView> probationTracking(int days);
+
+    /**
+     * 员工转正。
+     *
+     * @param employeeNo 员工编号
+     * @param date       转正日期
+     * @return 员工
+     */
+    EmployeeView regularize(String employeeNo, LocalDate date);
 }

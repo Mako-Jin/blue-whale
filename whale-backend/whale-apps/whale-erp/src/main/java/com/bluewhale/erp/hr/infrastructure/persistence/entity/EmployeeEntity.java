@@ -47,6 +47,12 @@ public class EmployeeEntity extends BaseEntity {
     /** 离职日期 */
     private LocalDate leaveDate;
 
+    /** 试用期结束日期 */
+    private LocalDate probationEndDate;
+
+    /** 转正日期 */
+    private LocalDate regularDate;
+
     /** 状态 */
     private String status;
 

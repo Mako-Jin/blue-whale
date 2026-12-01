@@ -61,6 +61,8 @@ export interface EmployeeView {
   position?: string;
   hireDate: string;
   leaveDate?: string;
+  probationEndDate?: string;
+  regularDate?: string;
   status: string;
   baseSalary: number;
   allowance: number;
@@ -81,6 +83,7 @@ export interface EmployeeCreateInput {
   orgCode: string;
   position?: string;
   hireDate: string;
+  probationEndDate?: string;
   baseSalary?: number;
   allowance?: number;
   socialBase?: number;
@@ -97,6 +100,7 @@ export interface EmployeeUpdateInput {
   phone?: string;
   email?: string;
   position?: string;
+  probationEndDate?: string;
   baseSalary?: number;
   allowance?: number;
   socialBase?: number;
@@ -663,6 +667,16 @@ export function pageEmployees(params: HrQueryParams = {}): Promise<PageResult<Em
 /** 员工详情 */
 export function getEmployee(employeeNo: string): Promise<EmployeeView> {
   return http.get<EmployeeView>(`/erp/v1/hr/employee/${employeeNo}`);
+}
+
+/** 试用期跟踪：指定天数内到期且未转正的在职员工 */
+export function listProbationEmployees(days = 30): Promise<EmployeeView[]> {
+  return http.get<EmployeeView[]>(`/erp/v1/hr/employee/probation?days=${days}`);
+}
+
+/** 员工转正 */
+export function regularizeEmployee(employeeNo: string, date: string): Promise<EmployeeView> {
+  return http.post<EmployeeView>(`/erp/v1/hr/employee/${employeeNo}/regularize`, { date });
 }
 
 /** 新增员工 */

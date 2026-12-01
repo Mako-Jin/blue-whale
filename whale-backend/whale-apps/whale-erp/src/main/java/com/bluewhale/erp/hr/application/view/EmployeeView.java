@@ -44,6 +44,12 @@ public class EmployeeView {
     /** 离职日期 */
     private LocalDate leaveDate;
 
+    /** 试用期结束日期 */
+    private LocalDate probationEndDate;
+
+    /** 转正日期 */
+    private LocalDate regularDate;
+
     /** 状态 */
     private String status;
 
@@ -86,6 +92,8 @@ public class EmployeeView {
         view.setPosition(employee.getPosition());
         view.setHireDate(employee.getHireDate());
         view.setLeaveDate(employee.getLeaveDate());
+        view.setProbationEndDate(employee.getProbationEndDate());
+        view.setRegularDate(employee.getRegularDate());
         view.setStatus(employee.getStatus());
         view.setBaseSalary(employee.getBaseSalary());
         view.setAllowance(employee.getAllowance());

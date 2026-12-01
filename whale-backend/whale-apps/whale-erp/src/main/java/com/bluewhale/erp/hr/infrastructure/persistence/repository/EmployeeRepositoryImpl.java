@@ -94,6 +94,8 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         entity.setOrgCode(employee.getOrgCode());
         entity.setPosition(employee.getPosition());
         entity.setLeaveDate(employee.getLeaveDate());
+        entity.setProbationEndDate(employee.getProbationEndDate());
+        entity.setRegularDate(employee.getRegularDate());
         entity.setStatus(employee.getStatus());
         entity.setBaseSalary(employee.getBaseSalary());
         entity.setAllowance(employee.getAllowance());
@@ -145,6 +147,8 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         employee.setPosition(entity.getPosition());
         employee.setHireDate(entity.getHireDate());
         employee.setLeaveDate(entity.getLeaveDate());
+        employee.setProbationEndDate(entity.getProbationEndDate());
+        employee.setRegularDate(entity.getRegularDate());
         employee.setStatus(entity.getStatus());
         employee.setBaseSalary(entity.getBaseSalary());
         employee.setAllowance(entity.getAllowance());
@@ -172,6 +176,8 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         entity.setPosition(employee.getPosition());
         entity.setHireDate(employee.getHireDate());
         entity.setLeaveDate(employee.getLeaveDate());
+        entity.setProbationEndDate(employee.getProbationEndDate());
+        entity.setRegularDate(employee.getRegularDate());
         entity.setStatus(employee.getStatus());
         entity.setBaseSalary(employee.getBaseSalary());
         entity.setAllowance(employee.getAllowance());

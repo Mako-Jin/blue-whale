@@ -135,6 +135,47 @@ class EmployeeTest {
         assertEquals(0, employee.contributionBase().compareTo(new BigDecimal("10000")));
     }
 
+    @Test
+    @DisplayName("转正登记转正日期")
+    void shouldRegularize() {
+        Employee employee = employee();
+        employee.setProbationEndDate(LocalDate.of(2026, 3, 31));
+
+        employee.regularize(LocalDate.of(2026, 4, 1));
+
+        assertEquals(LocalDate.of(2026, 4, 1), employee.getRegularDate());
+    }
+
+    @Test
+    @DisplayName("未设置试用期不能转正")
+    void shouldRejectRegularizeWithoutProbation() {
+        Employee employee = employee();
+
+        assertEquals(ErpErrorCode.HR_INVALID, assertThrows(BizException.class,
+                () -> employee.regularize(LocalDate.of(2026, 4, 1))).getCode());
+    }
+
+    @Test
+    @DisplayName("重复转正拒绝")
+    void shouldRejectDuplicateRegularize() {
+        Employee employee = employee();
+        employee.setProbationEndDate(LocalDate.of(2026, 3, 31));
+        employee.setRegularDate(LocalDate.of(2026, 4, 1));
+
+        assertEquals(ErpErrorCode.HR_STATE_CONFLICT, assertThrows(BizException.class,
+                () -> employee.regularize(LocalDate.of(2026, 4, 2))).getCode());
+    }
+
+    @Test
+    @DisplayName("试用期结束日期须晚于入职日期")
+    void shouldRejectInvalidProbationEndDate() {
+        Employee employee = employee();
+        employee.setProbationEndDate(LocalDate.of(2026, 1, 1));
+
+        assertEquals(ErpErrorCode.HR_INVALID, assertThrows(BizException.class,
+                employee::validateForCreate).getCode());
+    }
+
     /**
      * 构造在职员工。
      *

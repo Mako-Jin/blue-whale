@@ -747,6 +747,22 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V41 员工试用期字段校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V41 员工表追加试用期结束与转正日期")
+    void probationMigrationShouldAddColumns() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V41__hr_probation.sql"),
+                StandardCharsets.UTF_8);
+        assertTrue(content.toUpperCase().contains("ALTER TABLE ERP_HR_EMPLOYEE"),
+                "V41 应在员工表追加列");
+        assertTrue(content.contains("probation_end_date"), "应追加试用期结束日期列");
+        assertTrue(content.contains("regular_date"), "应追加转正日期列");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

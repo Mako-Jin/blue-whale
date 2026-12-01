@@ -47,6 +47,12 @@ public class Employee {
     /** 离职日期 */
     private LocalDate leaveDate;
 
+    /** 试用期结束日期（空表示未启用试用期跟踪） */
+    private LocalDate probationEndDate;
+
+    /** 转正日期（空表示未转正） */
+    private LocalDate regularDate;
+
     /** 状态：ACTIVE / LEFT */
     private String status;
 
@@ -90,7 +96,35 @@ public class Employee {
         requireNonNegative(baseSalary, "基本工资");
         requireNonNegative(allowance, "固定津贴");
         requireNonNegative(socialBase, "社保基数");
+        if (probationEndDate != null && !probationEndDate.isAfter(hireDate)) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "试用期结束日期应晚于入职日期");
+        }
+        if (regularDate != null && regularDate.isBefore(hireDate)) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "转正日期不能早于入职日期");
+        }
         validateBankInfo();
+    }
+
+    /**
+     * 转正：登记转正日期。
+     *
+     * @param date 转正日期
+     */
+    public void regularize(LocalDate date) {
+        requireActive("只有在职员工可以转正");
+        if (probationEndDate == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "该员工未设置试用期，无需转正");
+        }
+        if (regularDate != null) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_STATE_CONFLICT, "该员工已转正，不能重复操作");
+        }
+        if (date == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "转正日期不能为空");
+        }
+        if (date.isBefore(hireDate)) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "转正日期不能早于入职日期");
+        }
+        regularDate = date;
     }
 
     /**

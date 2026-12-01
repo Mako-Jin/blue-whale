@@ -50,6 +50,7 @@ import {
   listExpiringContracts,
   listHrOrgs,
   listOrgHistory,
+  listProbationEmployees,
   offerStatusColor,
   offerStatusLabel,
   pageCandidates,
@@ -58,6 +59,7 @@ import {
   pageEmploymentChanges,
   pageHeadcounts,
   pagePositions,
+  regularizeEmployee,
   rejectOffer,
   renewContract,
   sendOffer,
@@ -114,6 +116,7 @@ interface EmployeeFormValues {
   orgCode: string;
   position?: string;
   hireDate: Dayjs;
+  probationEndDate?: Dayjs;
   baseSalary?: number;
   allowance?: number;
   socialBase?: number;
@@ -334,6 +337,7 @@ function EmployeeModal({
       orgCode: values.orgCode,
       position: values.position,
       hireDate: values.hireDate.format('YYYY-MM-DD'),
+      probationEndDate: values.probationEndDate?.format('YYYY-MM-DD'),
       baseSalary: Number(values.baseSalary ?? 0),
       allowance: Number(values.allowance ?? 0),
       socialBase: Number(values.socialBase ?? 0),
@@ -403,6 +407,9 @@ function EmployeeModal({
             label={t('ehr.employee.hireDate')}
             rules={[{ required: true, message: t('ehr.employee.hireDateRequired') }]}
           >
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          <Form.Item name="probationEndDate" label={t('ehr.probation.endDate')}>
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
           <Form.Item name="baseSalary" label={t('ehr.employee.monthlyBase')}>
@@ -1690,6 +1697,136 @@ function PositionModal({
   );
 }
 
+/** 试用期跟踪页签 */
+function ProbationTab() {
+  const { t } = useI18n();
+  const [data, setData] = useState<EmployeeView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [days, setDays] = useState(30);
+  const [version, setVersion] = useState(0);
+  const [target, setTarget] = useState<EmployeeView | null>(null);
+  const [regularDay, setRegularDay] = useState<Dayjs>(dayjs());
+  const [submitting, setSubmitting] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setData(await listProbationEmployees(days));
+    } finally {
+      setLoading(false);
+    }
+  }, [days]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const handleRegularize = async () => {
+    if (!target) return;
+    setSubmitting(true);
+    try {
+      await regularizeEmployee(target.employeeNo, regularDay.format('YYYY-MM-DD'));
+      message.success(t('ehr.probation.regularized'));
+      setTarget(null);
+      setVersion((value) => value + 1);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const columns: TableProps<EmployeeView>['columns'] = [
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 120 },
+    { title: t('common.name'), dataIndex: 'name', key: 'name', width: 110 },
+    { title: t('ehr.probation.org'), dataIndex: 'orgCode', key: 'orgCode', width: 120 },
+    { title: t('ehr.probation.position'), dataIndex: 'position', key: 'position', width: 120 },
+    { title: t('ehr.probation.hireDate'), dataIndex: 'hireDate', key: 'hireDate', width: 120 },
+    {
+      title: t('ehr.probation.endDate'),
+      dataIndex: 'probationEndDate',
+      key: 'probationEndDate',
+      width: 130,
+    },
+    {
+      title: t('ehr.probation.remaining'),
+      key: 'remaining',
+      width: 130,
+      render: (_, record) => {
+        if (!record.probationEndDate) return '-';
+        const diff = dayjs(record.probationEndDate)
+          .startOf('day')
+          .diff(dayjs().startOf('day'), 'day');
+        return diff < 0
+          ? t('ehr.probation.overdue', { days: Math.abs(diff) })
+          : t('ehr.probation.daysLeft', { days: diff });
+      },
+    },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 100,
+      render: (_, record) =>
+        hasPermission('sys:erp:hr:employee:update') ? (
+          <Button
+            type="link"
+            size="small"
+            onClick={() => {
+              setRegularDay(dayjs());
+              setTarget(record);
+            }}
+          >
+            {t('ehr.probation.regularize')}
+          </Button>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space>
+        <Select
+          value={days}
+          style={{ width: 150 }}
+          onChange={(value) => setDays(value)}
+          options={[7, 15, 30, 60, 90].map((value) => ({
+            value,
+            label: t('ehr.probation.window', { days: value }),
+          }))}
+        />
+        <Button onClick={() => setVersion((value) => value + 1)}>
+          {t('ehr.probation.refresh')}
+        </Button>
+      </Space>
+      <Table<EmployeeView>
+        rowKey="id"
+        size="small"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <Modal
+        open={target !== null}
+        title={t('ehr.probation.regularizeTitle')}
+        width={420}
+        confirmLoading={submitting}
+        onOk={handleRegularize}
+        onCancel={() => setTarget(null)}
+        destroyOnHidden
+      >
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <span>{target ? `${target.employeeNo} ${target.name}` : ''}</span>
+          <DatePicker
+            value={regularDay}
+            format="YYYY-MM-DD"
+            style={{ width: '100%' }}
+            onChange={(value) => setRegularDay(value ?? dayjs())}
+          />
+        </Space>
+      </Modal>
+    </Space>
+  );
+}
+
 /** 人力资源页 */
 export default function EmployeePage() {
   const { t } = useI18n();
@@ -2319,6 +2456,11 @@ export default function EmployeePage() {
                 />
               </Space>
             ),
+          },
+          {
+            key: 'probation',
+            label: t('ehr.probation.tab'),
+            children: <ProbationTab />,
           },
           {
             key: 'change',

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -175,6 +176,39 @@ class EmployeeAppServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> service.effectiveChange(9L));
 
         assertEquals(ErpErrorCode.EMPLOYMENT_CHANGE_NOT_FOUND, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("试用期跟踪只返回窗口内未转正员工")
+    void shouldTrackProbation() {
+        Employee dueSoon = employee();
+        dueSoon.setProbationEndDate(LocalDate.now().plusDays(10));
+        Employee farAway = employee();
+        farAway.setEmployeeNo("E002");
+        farAway.setProbationEndDate(LocalDate.now().plusDays(100));
+        Employee regularized = employee();
+        regularized.setEmployeeNo("E003");
+        regularized.setProbationEndDate(LocalDate.now().plusDays(5));
+        regularized.setRegularDate(LocalDate.now().minusDays(1));
+        when(employeeRepository.listActive()).thenReturn(List.of(dueSoon, farAway, regularized));
+
+        List<EmployeeView> views = service.probationTracking(30);
+
+        assertEquals(1, views.size());
+        assertEquals("E001", views.get(0).getEmployeeNo());
+    }
+
+    @Test
+    @DisplayName("转正回写员工档案")
+    void shouldRegularizeEmployee() {
+        Employee employee = employee();
+        employee.setProbationEndDate(LocalDate.of(2026, 3, 31));
+        when(employeeRepository.findByEmployeeNo("E001")).thenReturn(Optional.of(employee));
+
+        EmployeeView view = service.regularize("E001", LocalDate.of(2026, 4, 1));
+
+        assertEquals(LocalDate.of(2026, 4, 1), view.getRegularDate());
+        verify(employeeRepository).update(any(Employee.class));
     }
 
     /**

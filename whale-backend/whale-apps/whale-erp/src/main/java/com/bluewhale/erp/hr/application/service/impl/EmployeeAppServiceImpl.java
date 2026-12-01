@@ -21,6 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -65,6 +67,7 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         employee.setOrgCode(command.getOrgCode());
         employee.setPosition(command.getPosition());
         employee.setHireDate(command.getHireDate());
+        employee.setProbationEndDate(command.getProbationEndDate());
         employee.setStatus(HrStatus.EMPLOYEE_ACTIVE);
         employee.setBaseSalary(command.getBaseSalary() == null ? BigDecimal.ZERO : command.getBaseSalary());
         employee.setAllowance(command.getAllowance() == null ? BigDecimal.ZERO : command.getAllowance());
@@ -88,6 +91,9 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         employee.setEmail(command.getEmail());
         if (command.getPosition() != null) {
             employee.setPosition(command.getPosition());
+        }
+        if (command.getProbationEndDate() != null) {
+            employee.setProbationEndDate(command.getProbationEndDate());
         }
         if (command.getBaseSalary() != null) {
             employee.setBaseSalary(command.getBaseSalary());
@@ -156,6 +162,30 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         employeeRepository.update(employee);
         changeRepository.update(change);
         return EmploymentChangeView.of(change);
+    }
+
+    @Override
+    public List<EmployeeView> probationTracking(int days) {
+        if (days < 1 || days > 365) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "试用期跟踪天数应在 1–365 之间");
+        }
+        LocalDate threshold = LocalDate.now().plusDays(days);
+        return employeeRepository.listActive().stream()
+                .filter(employee -> employee.getProbationEndDate() != null
+                        && employee.getRegularDate() == null
+                        && !employee.getProbationEndDate().isAfter(threshold))
+                .sorted(Comparator.comparing(Employee::getProbationEndDate))
+                .map(EmployeeView::of)
+                .toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public EmployeeView regularize(String employeeNo, LocalDate date) {
+        Employee employee = requireEmployee(employeeNo);
+        employee.regularize(date);
+        employeeRepository.update(employee);
+        return EmployeeView.of(employee);
     }
 
     /**
