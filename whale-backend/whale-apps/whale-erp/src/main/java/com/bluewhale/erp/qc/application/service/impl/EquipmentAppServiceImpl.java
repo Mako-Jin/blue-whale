@@ -8,6 +8,7 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
+import com.bluewhale.erp.qc.application.command.OeeCollectCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
 import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.service.EquipmentAppService;
@@ -15,6 +16,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
+import com.bluewhale.erp.qc.application.view.OeeCollectBatchView;
 import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
@@ -24,6 +26,7 @@ import com.bluewhale.erp.qc.domain.model.Equipment;
 import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
 import com.bluewhale.erp.qc.domain.model.MaintenanceOrder;
 import com.bluewhale.erp.qc.domain.model.MaintenancePlan;
+import com.bluewhale.erp.qc.domain.model.OeeCollectBatch;
 import com.bluewhale.erp.qc.domain.model.OeeRecord;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
@@ -31,6 +34,7 @@ import com.bluewhale.erp.qc.domain.model.SparePart;
 import com.bluewhale.erp.qc.domain.repository.EquipmentCheckRepository;
 import com.bluewhale.erp.qc.domain.repository.EquipmentRepository;
 import com.bluewhale.erp.qc.domain.repository.MaintenanceRepository;
+import com.bluewhale.erp.qc.domain.repository.OeeCollectBatchRepository;
 import com.bluewhale.erp.qc.domain.repository.OeeRepository;
 import com.bluewhale.erp.qc.domain.repository.SparePartRepository;
 import lombok.RequiredArgsConstructor;
@@ -40,12 +44,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Function;
 
@@ -89,6 +95,8 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
     private final MaintenanceRepository maintenanceRepository;
 
     private final OeeRepository oeeRepository;
+
+    private final OeeCollectBatchRepository oeeCollectBatchRepository;
 
     private final SparePartRepository sparePartRepository;
 
@@ -266,13 +274,58 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OeeRecordView recordOee(OeeRecordCommand command) {
+        OeeRecord record = buildOeeRecord(command);
+        upsertOee(record);
+        return OeeRecordView.of(record);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public OeeCollectBatchView collectOee(OeeCollectCommand command) {
+        String batchNo = command.getBatchNo().trim();
+        Optional<OeeCollectBatch> existing = oeeCollectBatchRepository.findByBatchNo(batchNo);
+        if (existing.isPresent()) {
+            return OeeCollectBatchView.of(existing.get());
+        }
+        Map<String, OeeRecord> records = new LinkedHashMap<>();
+        for (OeeRecordCommand item : command.getRecords()) {
+            OeeRecord record = buildOeeRecord(item);
+            records.put(record.getEquipmentNo() + "|" + record.getRecordDate(), record);
+        }
+        records.values().forEach(this::upsertOee);
+        OeeCollectBatch batch = new OeeCollectBatch();
+        batch.setBatchNo(batchNo);
+        batch.setSource(command.getSource());
+        batch.setRecordCount(command.getRecords().size());
+        batch.setSuccessCount(records.size());
+        batch.setStatus(OeeCollectBatch.STATUS_SUCCESS);
+        batch.setCollectTime(LocalDateTime.now());
+        batch.setRemark(command.getRemark());
+        batch.validate();
+        oeeCollectBatchRepository.insert(batch);
+        return OeeCollectBatchView.of(batch);
+    }
+
+    @Override
+    public PageResult<OeeCollectBatchView> pageOeeCollectBatches(QcQuery query) {
+        List<OeeCollectBatchView> records = oeeCollectBatchRepository.page(query).stream()
+                .map(OeeCollectBatchView::of).toList();
+        return PageResult.of(records, oeeCollectBatchRepository.count(query),
+                query.getCurrent(), query.getSize());
+    }
+
+    /**
+     * 构造并校验 OEE 记录（不落库）。
+     *
+     * @param command OEE 命令
+     * @return OEE 记录
+     */
+    private OeeRecord buildOeeRecord(OeeRecordCommand command) {
         Equipment equipment = requireEquipment(command.getEquipmentNo());
         if (QcStatus.EQUIPMENT_RETIRED.equals(equipment.getStatus())) {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "设备已退役，不能回传 OEE 数据");
         }
         OeeRecord record = new OeeRecord();
-        oeeRepository.findByEquipmentAndDate(command.getEquipmentNo(), command.getRecordDate())
-                .ifPresent(existing -> record.setId(existing.getId()));
         record.setEquipmentNo(command.getEquipmentNo());
         record.setRecordDate(command.getRecordDate());
         record.setPlannedMinutes(command.getPlannedMinutes());
@@ -286,12 +339,22 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         record.setOutputQty(command.getOutputQty());
         record.setGoodQty(command.getGoodQty());
         record.compute();
+        return record;
+    }
+
+    /**
+     * 写入 OEE 记录：同设备同日期存在则覆盖。
+     *
+     * @param record OEE 记录
+     */
+    private void upsertOee(OeeRecord record) {
+        oeeRepository.findByEquipmentAndDate(record.getEquipmentNo(), record.getRecordDate())
+                .ifPresent(existing -> record.setId(existing.getId()));
         if (record.getId() == null) {
             oeeRepository.insert(record);
         } else {
             oeeRepository.update(record);
         }
-        return OeeRecordView.of(record);
     }
 
     @Override

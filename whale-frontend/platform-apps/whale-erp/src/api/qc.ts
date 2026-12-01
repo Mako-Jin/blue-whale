@@ -467,6 +467,18 @@ export interface OeeTrendView {
   goodQty: number;
 }
 
+/** OEE 采集批次（MES / SCADA 推送） */
+export interface OeeCollectBatchView {
+  id: number;
+  batchNo: string;
+  source: string;
+  recordCount: number;
+  successCount: number;
+  status: string;
+  collectTime: string;
+  remark?: string;
+}
+
 /** OEE 回传入参（同设备同日期幂等覆盖） */
 export interface OeeRecordInput {
   equipmentNo: string;
@@ -1025,6 +1037,15 @@ export function pageOee(params: QcQueryParams = {}): Promise<PageResult<OeeRecor
 /** 记录/回传 OEE 数据 */
 export function recordOee(input: OeeRecordInput): Promise<OeeRecordView> {
   return http.post<OeeRecordView>('/erp/v1/qc/oee/record', input);
+}
+
+/** 分页查询 OEE 采集批次 */
+export function pageOeeCollectBatches(
+  params: QcQueryParams = {},
+): Promise<PageResult<OeeCollectBatchView>> {
+  return http.get<PageResult<OeeCollectBatchView>>(
+    `/erp/v1/qc/oee/collect/page?${buildQuery(params)}`,
+  );
 }
 
 /** OEE 月度趋势（months 默认 6，上限 24） */

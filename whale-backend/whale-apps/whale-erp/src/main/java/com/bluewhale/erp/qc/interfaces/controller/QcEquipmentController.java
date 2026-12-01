@@ -13,6 +13,7 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
+import com.bluewhale.erp.qc.application.command.OeeCollectCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
 import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.service.EquipmentAppService;
@@ -20,6 +21,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
+import com.bluewhale.erp.qc.application.view.OeeCollectBatchView;
 import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
@@ -358,6 +360,42 @@ public class QcEquipmentController {
     @AuditLog(operation = "回传设备 OEE 数据", targetType = "erp_qc_oee_record", type = OperateType.CREATE)
     public Result<OeeRecordView> recordOee(@Valid @RequestBody OeeRecordCommand command) {
         return Result.ok(equipmentAppService.recordOee(command));
+    }
+
+    /**
+     * 批量采集 OEE 数据（MES / SCADA 推送，按批次号幂等）。
+     *
+     * @param command 采集命令
+     * @return 采集批次
+     */
+    @PostMapping("/oee/collect")
+    @RequirePermission("sys:erp:qc:oee:record")
+    @AuditLog(operation = "OEE 批量采集", targetType = "erp_qc_oee_collect_batch", type = OperateType.CREATE)
+    public Result<OeeCollectBatchView> collectOee(@Valid @RequestBody OeeCollectCommand command) {
+        return Result.ok(equipmentAppService.collectOee(command));
+    }
+
+    /**
+     * 分页查询 OEE 采集批次。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 采集批次分页
+     */
+    @GetMapping("/oee/collect/page")
+    @RequirePermission("sys:erp:qc:oee:list")
+    public Result<PageResult<OeeCollectBatchView>> pageOeeCollect(
+            @ModelAttribute QcQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(equipmentAppService.pageOeeCollectBatches(query));
     }
 
     /**

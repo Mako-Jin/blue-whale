@@ -40,6 +40,7 @@ import {
   oeeShiftSummary,
   oeeTrend,
   pageOee,
+  pageOeeCollectBatches,
   pageSpareParts,
   qcStatusColor,
   recordOee,
@@ -54,6 +55,7 @@ import {
   type MaintenanceOrderView,
   type MaintenancePlanView,
   type OeeLineSummaryView,
+  type OeeCollectBatchView,
   type OeeRecordView,
   type OeeShiftSummaryView,
   type OeeTrendView,
@@ -1444,6 +1446,7 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   const [trend, setTrend] = useState<OeeTrendView[]>([]);
   const [shiftSummary, setShiftSummary] = useState<OeeShiftSummaryView[]>([]);
   const [lineSummary, setLineSummary] = useState<OeeLineSummaryView[]>([]);
+  const [batches, setBatches] = useState<OeeCollectBatchView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [version, setVersion] = useState(0);
@@ -1452,16 +1455,18 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [page, trendRows, shiftRows, lineRows] = await Promise.all([
+      const [page, trendRows, shiftRows, lineRows, batchPage] = await Promise.all([
         pageOee({ size: 50, keyword }),
         oeeTrend(keyword || undefined, 6),
         oeeShiftSummary(keyword || undefined),
         oeeLineSummary(keyword || undefined),
+        pageOeeCollectBatches({ size: 10 }),
       ]);
       setData(page.records);
       setTrend(trendRows);
       setShiftSummary(shiftRows);
       setLineSummary(lineRows);
+      setBatches(batchPage.records);
     } finally {
       setLoading(false);
     }
@@ -1563,6 +1568,38 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
       key: 'oeeRate',
       width: 100,
       render: (value) => <Tag color="blue">{rate(value)}</Tag>,
+    },
+  ];
+
+  const batchColumns: TableProps<OeeCollectBatchView>['columns'] = [
+    { title: t('qc.oee.collectBatchNo'), dataIndex: 'batchNo', key: 'batchNo', width: 180 },
+    { title: t('qc.oee.collectSource'), dataIndex: 'source', key: 'source', width: 100 },
+    {
+      title: t('qc.oee.collectRecordCount'),
+      dataIndex: 'recordCount',
+      key: 'recordCount',
+      width: 100,
+    },
+    {
+      title: t('qc.oee.collectSuccessCount'),
+      dataIndex: 'successCount',
+      key: 'successCount',
+      width: 100,
+    },
+    {
+      title: t('qc.oee.collectStatus'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value) => (
+        <Tag color={value === 'SUCCESS' ? 'green' : 'red'}>{String(value)}</Tag>
+      ),
+    },
+    {
+      title: t('qc.oee.collectTime'),
+      dataIndex: 'collectTime',
+      key: 'collectTime',
+      width: 180,
     },
   ];
 
@@ -1766,6 +1803,15 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
           size="small"
           columns={trendColumns}
           dataSource={trend}
+          pagination={false}
+        />
+      </Card>
+      <Card size="small" title={t('qc.oee.collectBatchTitle')}>
+        <Table<OeeCollectBatchView>
+          rowKey="id"
+          size="small"
+          columns={batchColumns}
+          dataSource={batches}
           pagination={false}
         />
       </Card>

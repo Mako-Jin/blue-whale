@@ -7,12 +7,14 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
+import com.bluewhale.erp.qc.application.command.OeeCollectCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
 import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
+import com.bluewhale.erp.qc.application.view.OeeCollectBatchView;
 import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
@@ -154,6 +156,22 @@ public interface EquipmentAppService {
      * @return OEE 记录
      */
     OeeRecordView recordOee(OeeRecordCommand command);
+
+    /**
+     * 批量采集 OEE 数据（MES / SCADA 推送，按批次号幂等）。
+     *
+     * @param command 采集命令
+     * @return 采集批次
+     */
+    OeeCollectBatchView collectOee(OeeCollectCommand command);
+
+    /**
+     * 分页查询 OEE 采集批次。
+     *
+     * @param query 查询条件
+     * @return 采集批次分页
+     */
+    PageResult<OeeCollectBatchView> pageOeeCollectBatches(QcQuery query);
 
     /**
      * 查询 OEE 月度趋势（按月平均各分项率）。

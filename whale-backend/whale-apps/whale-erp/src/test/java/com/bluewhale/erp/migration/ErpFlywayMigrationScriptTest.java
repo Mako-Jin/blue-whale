@@ -1100,6 +1100,27 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V61 OEE 采集批次建表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V61 新建 OEE 采集批次表")
+    void oeeCollectBatchMigrationShouldCreateTable() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V61__qc_oee_collect_batch.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertTrue(content.contains("CREATE TABLE IF NOT EXISTS erp_qc_oee_collect_batch"),
+                "应新建采集批次表");
+        assertTrue(content.contains("batch_no"), "应包含批次号列");
+        assertTrue(content.contains("source"), "应包含采集来源列");
+        assertTrue(content.contains("record_count"), "应包含提交条数列");
+        assertTrue(content.contains("success_count"), "应包含写入条数列");
+        assertTrue(content.contains("collect_time"), "应包含采集时间列");
+        assertFalse(content.contains("DROP"), "迁移不得包含破坏性语句");
+        assertFalse(content.contains("TRUNCATE"), "迁移不得包含截断语句");
+    }
+
+    /**
      * V60 设备资产卡片列校验
      *
      * @throws IOException 读取脚本失败

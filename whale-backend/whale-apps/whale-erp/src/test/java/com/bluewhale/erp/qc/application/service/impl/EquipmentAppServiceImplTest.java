@@ -8,11 +8,13 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
+import com.bluewhale.erp.qc.application.command.OeeCollectCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
 import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
+import com.bluewhale.erp.qc.application.view.OeeCollectBatchView;
 import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
@@ -22,12 +24,14 @@ import com.bluewhale.erp.qc.domain.model.Equipment;
 import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
 import com.bluewhale.erp.qc.domain.model.MaintenanceOrder;
 import com.bluewhale.erp.qc.domain.model.MaintenancePlan;
+import com.bluewhale.erp.qc.domain.model.OeeCollectBatch;
 import com.bluewhale.erp.qc.domain.model.OeeRecord;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
 import com.bluewhale.erp.qc.domain.model.SparePart;
 import com.bluewhale.erp.qc.domain.repository.EquipmentCheckRepository;
 import com.bluewhale.erp.qc.domain.repository.EquipmentRepository;
 import com.bluewhale.erp.qc.domain.repository.MaintenanceRepository;
+import com.bluewhale.erp.qc.domain.repository.OeeCollectBatchRepository;
 import com.bluewhale.erp.qc.domain.repository.OeeRepository;
 import com.bluewhale.erp.qc.domain.repository.SparePartRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -64,10 +68,13 @@ class EquipmentAppServiceImplTest {
 
     private final OeeRepository oeeRepository = mock(OeeRepository.class);
 
+    private final OeeCollectBatchRepository oeeCollectBatchRepository = mock(OeeCollectBatchRepository.class);
+
     private final SparePartRepository sparePartRepository = mock(SparePartRepository.class);
 
     private final EquipmentAppServiceImpl service = new EquipmentAppServiceImpl(equipmentRepository,
-            equipmentCheckRepository, maintenanceRepository, oeeRepository, sparePartRepository);
+            equipmentCheckRepository, maintenanceRepository, oeeRepository,
+            oeeCollectBatchRepository, sparePartRepository);
 
     @Test
     @DisplayName("新增设备默认运行状态")
@@ -204,6 +211,51 @@ class EquipmentAppServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> service.recordOee(oeeCommand()));
 
         assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("MES 批量采集按批次号写入并记录批次")
+    void shouldCollectOeeBatch() {
+        when(equipmentRepository.findByEquipmentNo("EQ001"))
+                .thenReturn(Optional.of(equipment(QcStatus.EQUIPMENT_RUNNING)));
+        when(oeeCollectBatchRepository.findByBatchNo("B001")).thenReturn(Optional.empty());
+        when(oeeRepository.findByEquipmentAndDate("EQ001", LocalDate.of(2026, 11, 4)))
+                .thenReturn(Optional.empty());
+        OeeCollectCommand command = new OeeCollectCommand();
+        command.setBatchNo("B001");
+        command.setSource(OeeCollectBatch.SOURCE_MES);
+        command.setRecords(List.of(oeeCommand()));
+
+        OeeCollectBatchView view = service.collectOee(command);
+
+        assertEquals(1, view.getRecordCount());
+        assertEquals(1, view.getSuccessCount());
+        assertEquals(OeeCollectBatch.STATUS_SUCCESS, view.getStatus());
+        verify(oeeRepository).insert(any(OeeRecord.class));
+        verify(oeeCollectBatchRepository).insert(any(OeeCollectBatch.class));
+    }
+
+    @Test
+    @DisplayName("重复批次号直接返回既有采集批次")
+    void shouldReturnExistingCollectBatch() {
+        OeeCollectBatch existing = new OeeCollectBatch();
+        existing.setBatchNo("B001");
+        existing.setSource(OeeCollectBatch.SOURCE_SCADA);
+        existing.setRecordCount(2);
+        existing.setSuccessCount(2);
+        existing.setStatus(OeeCollectBatch.STATUS_SUCCESS);
+        when(oeeCollectBatchRepository.findByBatchNo("B001")).thenReturn(Optional.of(existing));
+        OeeCollectCommand command = new OeeCollectCommand();
+        command.setBatchNo("B001");
+        command.setSource(OeeCollectBatch.SOURCE_MES);
+        command.setRecords(List.of(oeeCommand()));
+
+        OeeCollectBatchView view = service.collectOee(command);
+
+        assertEquals(OeeCollectBatch.SOURCE_SCADA, view.getSource());
+        assertEquals(2, view.getSuccessCount());
+        verify(oeeRepository, never()).insert(any(OeeRecord.class));
+        verify(oeeCollectBatchRepository, never()).insert(any(OeeCollectBatch.class));
     }
 
     @Test
