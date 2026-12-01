@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.erp.qc.domain.model.InspectionItem;
 import com.bluewhale.erp.qc.domain.model.InspectionOrder;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
+import com.bluewhale.erp.qc.domain.model.QcStatus;
 import com.bluewhale.erp.qc.domain.repository.InspectionRepository;
 import com.bluewhale.erp.qc.infrastructure.persistence.entity.InspectionItemEntity;
 import com.bluewhale.erp.qc.infrastructure.persistence.entity.InspectionOrderEntity;
@@ -48,6 +49,20 @@ public class InspectionRepositoryImpl implements InspectionRepository {
     @Override
     public long count(QcQuery query) {
         return inspectionOrderMapper.selectCount(filter(query));
+    }
+
+    @Override
+    public List<InspectionOrder> listJudgedSupplierInspections(LocalDate fromDate, LocalDate toDate) {
+        return inspectionOrderMapper.selectList(new LambdaQueryWrapper<InspectionOrderEntity>()
+                        .isNotNull(InspectionOrderEntity::getSupplierCode)
+                        .ne(InspectionOrderEntity::getSupplierCode, "")
+                        .in(InspectionOrderEntity::getStatus,
+                                QcStatus.INSPECTION_PASSED, QcStatus.INSPECTION_FAILED)
+                        .ge(fromDate != null, InspectionOrderEntity::getInspectDate, fromDate)
+                        .le(toDate != null, InspectionOrderEntity::getInspectDate, toDate)
+                        .orderByAsc(InspectionOrderEntity::getSupplierCode)
+                        .orderByAsc(InspectionOrderEntity::getInspectDate))
+                .stream().map(this::toDomain).toList();
     }
 
     @Override

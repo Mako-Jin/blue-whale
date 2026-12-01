@@ -140,6 +140,18 @@ export interface QualityCostView {
   remark?: string;
 }
 
+/** 供应商质量绩效 */
+export interface SupplierQualityView {
+  supplierCode: string;
+  totalInspections: number;
+  passedInspections: number;
+  failedInspections: number;
+  passRate: number;
+  totalQuantity: number;
+  failedQuantity: number;
+  lastInspectDate?: string;
+}
+
 /** 设备档案 */
 export interface EquipmentView {
   id: number;
@@ -602,6 +614,19 @@ export function closeNcr(id: number, input: NcrCloseInput): Promise<NcrView> {
 export function pageQualityCost(params: QcQueryParams = {}): Promise<PageResult<QualityCostView>> {
   return http.get<PageResult<QualityCostView>>(
     `/erp/v1/qc/quality-cost/page?${buildQuery(params)}`,
+  );
+}
+
+/** 供应商质量绩效汇总（按检验日期区间，可空） */
+export function listSupplierQuality(
+  fromDate?: string,
+  toDate?: string,
+): Promise<SupplierQualityView[]> {
+  const search = new URLSearchParams();
+  if (fromDate) search.set('fromDate', fromDate);
+  if (toDate) search.set('toDate', toDate);
+  return http.get<SupplierQualityView[]>(
+    `/erp/v1/qc/supplier-quality/performance?${search.toString()}`,
   );
 }
 

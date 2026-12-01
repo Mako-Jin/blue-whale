@@ -15,9 +15,11 @@ import com.bluewhale.erp.qc.application.service.QualityInspectionAppService;
 import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.QualityCostView;
+import com.bluewhale.erp.qc.application.view.SupplierQualityView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 质量检验与不合格品接口：IQC/IPQC/FQC 检验、判定、不合格品处置与质量成本。
@@ -60,6 +65,23 @@ public class QcInspectionController {
         query.setCurrent(PageParams.current(current, pageNum));
         query.setSize(PageParams.size(size, pageSize));
         return Result.ok(qualityInspectionAppService.pageInspections(query));
+    }
+
+    /**
+     * 供应商质量绩效汇总。
+     *
+     * @param fromDate 检验日期起（含），可空
+     * @param toDate 检验日期止（含），可空
+     * @return 供应商绩效列表，合格率升序
+     */
+    @GetMapping("/supplier-quality/performance")
+    @RequirePermission("sys:erp:qc:inspection:list")
+    public Result<List<SupplierQualityView>> listSupplierQuality(
+            @RequestParam(value = "fromDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(value = "toDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+        return Result.ok(qualityInspectionAppService.listSupplierQuality(fromDate, toDate));
     }
 
     /**

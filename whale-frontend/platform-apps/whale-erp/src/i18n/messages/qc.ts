@@ -120,6 +120,18 @@ export const qcMessages = defineMessages(
     'qc.cost.typeScrap': '报废成本',
     'qc.cost.typeInspection': '检验成本',
 
+    // 供应商质量绩效
+    'qc.supplierQuality.tabTitle': '供应商质量绩效',
+    'qc.supplierQuality.supplier': '供应商编码',
+    'qc.supplierQuality.total': '检验单数',
+    'qc.supplierQuality.passed': '合格单数',
+    'qc.supplierQuality.failed': '不合格单数',
+    'qc.supplierQuality.passRate': '合格率',
+    'qc.supplierQuality.totalQuantity': '送检数量',
+    'qc.supplierQuality.failedQuantity': '不合格数量',
+    'qc.supplierQuality.lastInspectDate': '最近检验日期',
+    'qc.supplierQuality.rangePlaceholder': '检验日期区间',
+
     // 设备档案
     'qc.equipment.tabTitle': '设备档案',
     'qc.equipment.equipmentNo': '设备编码',
@@ -454,6 +466,18 @@ export const qcMessages = defineMessages(
     'qc.cost.typeRework': 'Rework cost',
     'qc.cost.typeScrap': 'Scrap cost',
     'qc.cost.typeInspection': 'Inspection cost',
+
+    // Supplier quality performance
+    'qc.supplierQuality.tabTitle': 'Supplier quality',
+    'qc.supplierQuality.supplier': 'Supplier',
+    'qc.supplierQuality.total': 'Inspections',
+    'qc.supplierQuality.passed': 'Passed',
+    'qc.supplierQuality.failed': 'Failed',
+    'qc.supplierQuality.passRate': 'Pass rate',
+    'qc.supplierQuality.totalQuantity': 'Inspected qty',
+    'qc.supplierQuality.failedQuantity': 'Failed qty',
+    'qc.supplierQuality.lastInspectDate': 'Last inspection',
+    'qc.supplierQuality.rangePlaceholder': 'Inspection date range',
 
     // Equipment
     'qc.equipment.tabTitle': 'Equipment',

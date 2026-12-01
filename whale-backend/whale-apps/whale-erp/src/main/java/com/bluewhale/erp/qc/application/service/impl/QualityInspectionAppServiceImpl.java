@@ -12,6 +12,7 @@ import com.bluewhale.erp.qc.application.service.QualityInspectionAppService;
 import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.QualityCostView;
+import com.bluewhale.erp.qc.application.view.SupplierQualityView;
 import com.bluewhale.erp.qc.domain.model.InspectionItem;
 import com.bluewhale.erp.qc.domain.model.InspectionOrder;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
@@ -30,9 +31,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 质量检验与不合格品应用服务实现。
@@ -193,6 +198,24 @@ public class QualityInspectionAppServiceImpl implements QualityInspectionAppServ
         return PageResult.of(records, qualityCostRepository.count(query), query.getCurrent(), query.getSize());
     }
 
+    @Override
+    public List<SupplierQualityView> listSupplierQuality(LocalDate fromDate, LocalDate toDate) {
+        Map<String, SupplierAccumulator> accumulators = new LinkedHashMap<>();
+        for (InspectionOrder order : inspectionRepository.listJudgedSupplierInspections(fromDate, toDate)) {
+            String supplierCode = order.getSupplierCode();
+            if (supplierCode == null || supplierCode.isBlank()) {
+                continue;
+            }
+            accumulators.computeIfAbsent(supplierCode, SupplierAccumulator::new).accept(order);
+        }
+        return accumulators.values().stream()
+                .map(SupplierAccumulator::toView)
+                .sorted(Comparator.comparing(SupplierQualityView::getPassRate)
+                        .thenComparing(SupplierQualityView::getTotalInspections, Comparator.reverseOrder())
+                        .thenComparing(SupplierQualityView::getSupplierCode))
+                .toList();
+    }
+
     /**
      * 判定不合格时生成不合格品单，按来源幂等复用已有单据。
      *
@@ -290,5 +313,81 @@ public class QualityInspectionAppServiceImpl implements QualityInspectionAppServ
             throw ErpErrorCode.exception(ErpErrorCode.ITEM_INVALID, "物料 " + item.getCode() + " 已停用");
         }
         return item;
+    }
+
+    /**
+     * 供应商质量绩效累加器：按供应商汇总检验单数、合格率与不合格数量。
+     */
+    private static final class SupplierAccumulator {
+
+        /** 供应商编码 */
+        private final String supplierCode;
+
+        /** 检验单总数 */
+        private long totalInspections;
+
+        /** 合格检验单数 */
+        private long passedInspections;
+
+        /** 不合格检验单数 */
+        private long failedInspections;
+
+        /** 送检数量合计 */
+        private BigDecimal totalQuantity = BigDecimal.ZERO;
+
+        /** 不合格送检数量合计 */
+        private BigDecimal failedQuantity = BigDecimal.ZERO;
+
+        /** 最近检验日期 */
+        private LocalDate lastInspectDate;
+
+        /**
+         * 构造累加器。
+         *
+         * @param supplierCode 供应商编码
+         */
+        private SupplierAccumulator(String supplierCode) {
+            this.supplierCode = supplierCode;
+        }
+
+        /**
+         * 累加一张已判定检验单。
+         *
+         * @param order 检验单
+         */
+        private void accept(InspectionOrder order) {
+            totalInspections++;
+            BigDecimal quantity = order.getQuantity() == null ? BigDecimal.ZERO : order.getQuantity();
+            totalQuantity = totalQuantity.add(quantity);
+            if (QcStatus.INSPECTION_PASSED.equals(order.getStatus())) {
+                passedInspections++;
+            } else {
+                failedInspections++;
+                failedQuantity = failedQuantity.add(quantity);
+            }
+            if (order.getInspectDate() != null
+                    && (lastInspectDate == null || order.getInspectDate().isAfter(lastInspectDate))) {
+                lastInspectDate = order.getInspectDate();
+            }
+        }
+
+        /**
+         * 生成供应商质量绩效视图。
+         *
+         * @return 视图
+         */
+        private SupplierQualityView toView() {
+            SupplierQualityView view = new SupplierQualityView();
+            view.setSupplierCode(supplierCode);
+            view.setTotalInspections(totalInspections);
+            view.setPassedInspections(passedInspections);
+            view.setFailedInspections(failedInspections);
+            view.setPassRate(BigDecimal.valueOf(passedInspections * 100L)
+                    .divide(BigDecimal.valueOf(totalInspections), 2, RoundingMode.HALF_UP));
+            view.setTotalQuantity(totalQuantity);
+            view.setFailedQuantity(failedQuantity);
+            view.setLastInspectDate(lastInspectDate);
+            return view;
+        }
     }
 }

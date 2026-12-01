@@ -32,6 +32,7 @@ import {
   disposeNcr,
   getInspection,
   judgeInspection,
+  listSupplierQuality,
   pageInspections,
   pageNcr,
   pageQualityCost,
@@ -43,6 +44,7 @@ import {
   type MeasuringToolView,
   type NcrView,
   type QualityCostView,
+  type SupplierQualityView,
 } from '../api/qc';
 import { listErpItems, type ErpItem } from '../api/erp';
 import { useI18n } from '../i18n';
@@ -1136,6 +1138,85 @@ function CostTab({ ticket }: { ticket: number }) {
   );
 }
 
+/** 供应商质量绩效页签 */
+function SupplierQualityTab({ ticket }: { ticket: number }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<SupplierQualityView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setData(
+        await listSupplierQuality(
+          range?.[0].format('YYYY-MM-DD'),
+          range?.[1].format('YYYY-MM-DD'),
+        ),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [range]);
+
+  useEffect(() => {
+    void load();
+  }, [load, ticket]);
+
+  const columns: TableProps<SupplierQualityView>['columns'] = [
+    { title: t('qc.supplierQuality.supplier'), dataIndex: 'supplierCode', key: 'supplierCode' },
+    { title: t('qc.supplierQuality.total'), dataIndex: 'totalInspections', key: 'totalInspections' },
+    { title: t('qc.supplierQuality.passed'), dataIndex: 'passedInspections', key: 'passedInspections' },
+    { title: t('qc.supplierQuality.failed'), dataIndex: 'failedInspections', key: 'failedInspections' },
+    {
+      title: t('qc.supplierQuality.passRate'),
+      dataIndex: 'passRate',
+      key: 'passRate',
+      render: (value) => {
+        const rate = Number(value);
+        const color = rate < 90 ? 'red' : rate < 98 ? 'orange' : 'green';
+        return <Tag color={color}>{`${rate.toFixed(2)}%`}</Tag>;
+      },
+    },
+    {
+      title: t('qc.supplierQuality.totalQuantity'),
+      dataIndex: 'totalQuantity',
+      key: 'totalQuantity',
+      render: quantity,
+    },
+    {
+      title: t('qc.supplierQuality.failedQuantity'),
+      dataIndex: 'failedQuantity',
+      key: 'failedQuantity',
+      render: quantity,
+    },
+    {
+      title: t('qc.supplierQuality.lastInspectDate'),
+      dataIndex: 'lastInspectDate',
+      key: 'lastInspectDate',
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <DatePicker.RangePicker
+          placeholder={[t('qc.supplierQuality.rangePlaceholder'), t('qc.supplierQuality.rangePlaceholder')]}
+          value={range}
+          onChange={(dates) => setRange((dates as [Dayjs, Dayjs] | null) ?? null)}
+        />
+      </Space>
+      <Table<SupplierQualityView>
+        rowKey="supplierCode"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+    </Space>
+  );
+}
+
 /** 质量检验页 */
 export default function QcInspectionPage() {
   const { t } = useI18n();
@@ -1160,6 +1241,11 @@ export default function QcInspectionPage() {
         },
         { key: 'ncr', label: t('qc.ncr.tabTitle'), children: <NcrTab ticket={ticket} /> },
         { key: 'cost', label: t('qc.cost.title'), children: <CostTab ticket={ticket} /> },
+        {
+          key: 'supplier',
+          label: t('qc.supplierQuality.tabTitle'),
+          children: <SupplierQualityTab ticket={ticket} />,
+        },
       ]}
     />
   );

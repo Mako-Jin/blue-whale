@@ -6,6 +6,7 @@ import com.bluewhale.erp.masterdata.domain.model.MasterDataStatus;
 import com.bluewhale.erp.qc.application.command.InspectionCreateCommand;
 import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.view.InspectionView;
+import com.bluewhale.erp.qc.application.view.SupplierQualityView;
 import com.bluewhale.erp.qc.domain.model.InspectionItem;
 import com.bluewhale.erp.qc.domain.model.InspectionOrder;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
@@ -174,6 +175,68 @@ class QualityInspectionAppServiceImplTest {
 
         assertEquals(1L, service.pageInspections(query).getTotal());
         assertFalse(service.pageInspections(query).getRecords().isEmpty());
+    }
+
+    @Test
+    @DisplayName("供应商质量绩效按供应商汇总合格率与不合格数量，最差供应商优先")
+    void shouldAggregateSupplierQuality() {
+        LocalDate from = LocalDate.of(2026, 11, 1);
+        LocalDate to = LocalDate.of(2026, 11, 30);
+        when(inspectionRepository.listJudgedSupplierInspections(from, to)).thenReturn(List.of(
+                supplierInspection("S1", QcStatus.INSPECTION_PASSED, "10", LocalDate.of(2026, 11, 4)),
+                supplierInspection("S1", QcStatus.INSPECTION_FAILED, "5", LocalDate.of(2026, 11, 5)),
+                supplierInspection("S2", QcStatus.INSPECTION_PASSED, "8", LocalDate.of(2026, 11, 3))));
+
+        List<SupplierQualityView> views = service.listSupplierQuality(from, to);
+
+        assertEquals(2, views.size());
+        SupplierQualityView worst = views.get(0);
+        assertEquals("S1", worst.getSupplierCode());
+        assertEquals(2L, worst.getTotalInspections());
+        assertEquals(1L, worst.getPassedInspections());
+        assertEquals(1L, worst.getFailedInspections());
+        assertEquals(new BigDecimal("50.00"), worst.getPassRate());
+        assertEquals(new BigDecimal("15"), worst.getTotalQuantity());
+        assertEquals(new BigDecimal("5"), worst.getFailedQuantity());
+        assertEquals(LocalDate.of(2026, 11, 5), worst.getLastInspectDate());
+        assertEquals("S2", views.get(1).getSupplierCode());
+        assertEquals(new BigDecimal("100.00"), views.get(1).getPassRate());
+    }
+
+    @Test
+    @DisplayName("供应商质量绩效忽略未登记供应商的检验单并透传日期范围")
+    void shouldSkipInspectionsWithoutSupplier() {
+        LocalDate from = LocalDate.of(2026, 11, 1);
+        LocalDate to = LocalDate.of(2026, 11, 30);
+        when(inspectionRepository.listJudgedSupplierInspections(from, to)).thenReturn(List.of(
+                supplierInspection(null, QcStatus.INSPECTION_PASSED, "10", LocalDate.of(2026, 11, 4)),
+                supplierInspection(" ", QcStatus.INSPECTION_FAILED, "2", LocalDate.of(2026, 11, 4)),
+                supplierInspection("S3", QcStatus.INSPECTION_PASSED, "6", LocalDate.of(2026, 11, 6))));
+
+        List<SupplierQualityView> views = service.listSupplierQuality(from, to);
+
+        assertEquals(1, views.size());
+        assertEquals("S3", views.get(0).getSupplierCode());
+        verify(inspectionRepository).listJudgedSupplierInspections(from, to);
+    }
+
+    /**
+     * 构造供应商检验单。
+     *
+     * @param supplierCode 供应商编码
+     * @param status 检验单状态
+     * @param quantity 送检数量
+     * @param inspectDate 检验日期
+     * @return 检验单
+     */
+    private InspectionOrder supplierInspection(String supplierCode, String status, String quantity,
+                                               LocalDate inspectDate) {
+        InspectionOrder order = new InspectionOrder();
+        order.setSupplierCode(supplierCode);
+        order.setStatus(status);
+        order.setQuantity(new BigDecimal(quantity));
+        order.setInspectDate(inspectDate);
+        return order;
     }
 
     /**

@@ -31,6 +31,15 @@ public interface InspectionRepository {
     long count(QcQuery query);
 
     /**
+     * 查询已判定且登记供应商的检验单，用于供应商质量绩效汇总。
+     *
+     * @param fromDate 检验日期起（含），可空
+     * @param toDate 检验日期止（含），可空
+     * @return 检验单列表
+     */
+    List<InspectionOrder> listJudgedSupplierInspections(LocalDate fromDate, LocalDate toDate);
+
+    /**
      * 按主键查询检验单（含检验项）。
      *
      * @param id 主键

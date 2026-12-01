@@ -9,7 +9,11 @@ import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.QualityCostView;
+import com.bluewhale.erp.qc.application.view.SupplierQualityView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
+
+import java.time.LocalDate;
+import java.util.List;
 
 /**
  * 质量检验与不合格品应用服务。
@@ -100,4 +104,13 @@ public interface QualityInspectionAppService {
      * @return 质量成本分页
      */
     PageResult<QualityCostView> pageQualityCost(QcQuery query);
+
+    /**
+     * 供应商质量绩效汇总：按供应商统计已判定检验单的合格率与数量。
+     *
+     * @param fromDate 检验日期起（含），可空
+     * @param toDate 检验日期止（含），可空
+     * @return 供应商绩效列表，合格率升序
+     */
+    List<SupplierQualityView> listSupplierQuality(LocalDate fromDate, LocalDate toDate);
 }
