@@ -24,7 +24,7 @@ public class AnalyticsQuery extends PageQuery {
     /** 统计期间 yyyyMM */
     private String periodCode;
 
-    /** 维度：CUSTOMER / ITEM / WAREHOUSE */
+    /** 维度：CUSTOMER / ITEM / WAREHOUSE / PERIOD */
     private String dimensionType;
 
     /** 指标：REVENUE / QUANTITY / ORDER_COUNT / COST */

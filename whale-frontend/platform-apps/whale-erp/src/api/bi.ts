@@ -180,6 +180,7 @@ export const DIMENSION_LABEL: Record<string, MessageKey> = {
   CUSTOMER: 'bi.dim.CUSTOMER',
   ITEM: 'bi.dim.ITEM',
   WAREHOUSE: 'bi.dim.WAREHOUSE',
+  PERIOD: 'bi.dim.PERIOD',
 };
 
 /** 指标文案键 */

@@ -171,6 +171,51 @@ class AnalyticsAppServiceImplTest {
         assertEquals(ErpErrorCode.ANALYTICS_INVALID, exception.getCode());
     }
 
+    @Test
+    @DisplayName("多维分析按期间聚合已发货收入")
+    void shouldAggregateRevenueByPeriod() {
+        SalesFact november = sales("SO-1", "C001", "客户一", "I001",
+                new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("100"));
+        november.setDocDate(LocalDate.of(2026, 11, 2));
+        SalesFact october = sales("SO-2", "C001", "客户一", "I002",
+                new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("50"));
+        october.setDocDate(LocalDate.of(2026, 10, 2));
+        when(analyticsRepository.listSalesFacts(any(), any())).thenReturn(List.of(november, october));
+
+        AnalyticsQuery query = new AnalyticsQuery();
+        query.setDimensionType(AnalyticsStatus.DIMENSION_PERIOD);
+        query.setMetricType(AnalyticsStatus.METRIC_REVENUE);
+        query.setFromDate(LocalDate.of(2026, 10, 1));
+        query.setToDate(LocalDate.of(2026, 11, 30));
+        CubeResultView result = service.cube(query);
+
+        assertEquals(2, result.getRows().size());
+        assertEquals("2026-11", result.getRows().get(0).getDimensionKey());
+        assertEquals(0, result.getRows().get(0).getMetricValue().compareTo(new BigDecimal("100")));
+        assertEquals("2026-10", result.getRows().get(1).getDimensionKey());
+    }
+
+    @Test
+    @DisplayName("多维分析按期间聚合出库成本")
+    void shouldAggregateCostByPeriod() {
+        CostFact november = cost("I001", new BigDecimal("30"));
+        november.setOccurredDate(LocalDate.of(2026, 11, 3));
+        CostFact october = cost("I001", new BigDecimal("20"));
+        october.setOccurredDate(LocalDate.of(2026, 10, 3));
+        when(analyticsRepository.listCostFacts(any(), any())).thenReturn(List.of(november, october));
+
+        AnalyticsQuery query = new AnalyticsQuery();
+        query.setDimensionType(AnalyticsStatus.DIMENSION_PERIOD);
+        query.setMetricType(AnalyticsStatus.METRIC_COST);
+        query.setFromDate(LocalDate.of(2026, 10, 1));
+        query.setToDate(LocalDate.of(2026, 11, 30));
+        CubeResultView result = service.cube(query);
+
+        assertEquals(2, result.getRows().size());
+        assertEquals("2026-11", result.getRows().get(0).getDimensionKey());
+        assertEquals(0, result.getRows().get(0).getMetricValue().compareTo(new BigDecimal("30")));
+    }
+
     /**
      * 构造快照。
      *

@@ -20,7 +20,8 @@ public class ReportDefinition {
     private static final Set<String> DIMENSIONS = Set.of(
             AnalyticsStatus.DIMENSION_CUSTOMER,
             AnalyticsStatus.DIMENSION_ITEM,
-            AnalyticsStatus.DIMENSION_WAREHOUSE);
+            AnalyticsStatus.DIMENSION_WAREHOUSE,
+            AnalyticsStatus.DIMENSION_PERIOD);
 
     /** 指标允许集合 */
     private static final Set<String> METRICS = Set.of(
@@ -71,7 +72,7 @@ public class ReportDefinition {
         }
         if (!DIMENSIONS.contains(dimensionType)) {
             throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID,
-                    "维度仅支持 CUSTOMER / ITEM / WAREHOUSE");
+                    "维度仅支持 CUSTOMER / ITEM / WAREHOUSE / PERIOD");
         }
         if (!METRICS.contains(metricType)) {
             throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID,

@@ -49,6 +49,9 @@ public final class AnalyticsStatus {
     /** 按仓库维度 */
     public static final String DIMENSION_WAREHOUSE = "WAREHOUSE";
 
+    /** 按期间维度（按月 yyyy-MM） */
+    public static final String DIMENSION_PERIOD = "PERIOD";
+
     /** 收入指标 */
     public static final String METRIC_REVENUE = "REVENUE";
 

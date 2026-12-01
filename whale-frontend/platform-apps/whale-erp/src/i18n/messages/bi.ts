@@ -13,6 +13,7 @@ export const biMessages = defineMessages(
     'bi.dim.CUSTOMER': '客户',
     'bi.dim.ITEM': '产品/物料',
     'bi.dim.WAREHOUSE': '仓库',
+    'bi.dim.PERIOD': '期间',
 
     'bi.metric.REVENUE': '收入',
     'bi.metric.QUANTITY': '发货数量',
@@ -126,6 +127,7 @@ export const biMessages = defineMessages(
     'bi.dim.CUSTOMER': 'Customer',
     'bi.dim.ITEM': 'Item / Material',
     'bi.dim.WAREHOUSE': 'Warehouse',
+    'bi.dim.PERIOD': 'Period',
 
     'bi.metric.REVENUE': 'Revenue',
     'bi.metric.QUANTITY': 'Shipped quantity',

@@ -43,6 +43,9 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
     /** 期间格式 */
     private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
 
+    /** 期间维度格式（按月展示） */
+    private static final DateTimeFormatter CUBE_PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM");
+
     private final AnalyticsRepository analyticsRepository;
 
     private final AlertRepository alertRepository;
@@ -152,12 +155,23 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
         List<CostFact> facts = analyticsRepository.listCostFacts(from, to);
         Map<String, Agg> groups = new HashMap<>();
         for (CostFact fact : facts) {
-            String key = AnalyticsStatus.DIMENSION_ITEM.equals(dimension)
-                    ? valueOrId(fact.getItemCode(), fact.getItemId())
-                    : valueOrId(fact.getWarehouseId(), fact.getWarehouseId());
-            String name = AnalyticsStatus.DIMENSION_ITEM.equals(dimension)
-                    ? valueOrNull(fact.getItemName(), fact.getItemCode())
-                    : "仓库 #" + fact.getWarehouseId();
+            String key;
+            String name;
+            switch (dimension) {
+                case AnalyticsStatus.DIMENSION_ITEM -> {
+                    key = valueOrId(fact.getItemCode(), fact.getItemId());
+                    name = valueOrNull(fact.getItemName(), fact.getItemCode());
+                }
+                case AnalyticsStatus.DIMENSION_WAREHOUSE -> {
+                    key = valueOrId(fact.getWarehouseId(), fact.getWarehouseId());
+                    name = "仓库 #" + fact.getWarehouseId();
+                }
+                case AnalyticsStatus.DIMENSION_PERIOD -> {
+                    key = periodKey(fact.getOccurredDate());
+                    name = key;
+                }
+                default -> throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "维度不支持成本事实");
+            }
             Agg agg = groups.computeIfAbsent(key, unused -> new Agg(name));
             agg.metric = agg.metric.add(zero(fact.getAmount()));
         }
@@ -197,8 +211,19 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
             case AnalyticsStatus.DIMENSION_CUSTOMER -> valueOrId(fact.getCustomerName(), fact.getCustomerId());
             case AnalyticsStatus.DIMENSION_ITEM -> valueOrId(fact.getItemCode(), fact.getItemId());
             case AnalyticsStatus.DIMENSION_WAREHOUSE -> valueOrId(fact.getWarehouseId(), fact.getWarehouseId());
+            case AnalyticsStatus.DIMENSION_PERIOD -> periodKey(fact.getDocDate());
             default -> throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "维度不支持");
         };
+    }
+
+    /**
+     * 期间维度键：按事实日期归一到 yyyy-MM。
+     *
+     * @param date 日期
+     * @return 期间键
+     */
+    private String periodKey(LocalDate date) {
+        return date == null ? "UNKNOWN" : date.format(CUBE_PERIOD_FORMATTER);
     }
 
     /**
@@ -213,6 +238,7 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
             case AnalyticsStatus.DIMENSION_CUSTOMER -> valueOrNull(fact.getCustomerName(), "未指定客户");
             case AnalyticsStatus.DIMENSION_ITEM -> valueOrNull(fact.getItemName(), fact.getItemCode());
             case AnalyticsStatus.DIMENSION_WAREHOUSE -> "仓库 #" + fact.getWarehouseId();
+            case AnalyticsStatus.DIMENSION_PERIOD -> periodKey(fact.getDocDate());
             default -> throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "维度不支持");
         };
     }
@@ -300,9 +326,9 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
      */
     private void validateDimension(String dimension) {
         if (!Set.of(AnalyticsStatus.DIMENSION_CUSTOMER, AnalyticsStatus.DIMENSION_ITEM,
-                AnalyticsStatus.DIMENSION_WAREHOUSE).contains(dimension)) {
+                AnalyticsStatus.DIMENSION_WAREHOUSE, AnalyticsStatus.DIMENSION_PERIOD).contains(dimension)) {
             throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID,
-                    "维度仅支持 CUSTOMER / ITEM / WAREHOUSE");
+                    "维度仅支持 CUSTOMER / ITEM / WAREHOUSE / PERIOD");
         }
     }
 
