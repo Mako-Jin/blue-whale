@@ -22,6 +22,7 @@ import {
   calculatePayroll,
   cancelAnnualBonus,
   cancelPayroll,
+  cancelSalaryAdjustment,
   changePayrollItemStatus,
   changeSpecialDeductionStatus,
   closePayroll,
@@ -29,8 +30,10 @@ import {
   createPayroll,
   createPayrollItem,
   createSpecialDeduction,
+  effectiveSalaryAdjustment,
   exportPayrollBankFile,
   generateAnnualBonusesFromPerformance,
+  generateSalaryAdjustmentsFromPerformance,
   getPayroll,
   hrStatusColor,
   hrStatusLabel,
@@ -40,6 +43,7 @@ import {
   pagePayrollItems,
   pagePayrolls,
   pagePerformanceCycles,
+  pageSalaryAdjustments,
   pageSpecialDeductions,
   payAnnualBonus,
   payPayroll,
@@ -49,6 +53,7 @@ import {
   type PayrollRunView,
   type PayslipView,
   type PerformanceCycleView,
+  type SalaryAdjustmentView,
   type SpecialDeductionView,
 } from '../api/hr';
 import type { MessageKey } from '../i18n/messages';
@@ -1184,6 +1189,280 @@ function AnnualBonusTab() {
   );
 }
 
+/** 按绩效生成调薪建议表单值 */
+interface GenerateAdjustFormValues {
+  cycleId: number;
+  adjustYear: number;
+  effectiveDate: Dayjs;
+  ratioA: number;
+  ratioB: number;
+  ratioC: number;
+  ratioD: number;
+  remark?: string;
+}
+
+/** 默认绩效等级调薪比例 */
+const DEFAULT_ADJUST_RATIOS = { A: 0.1, B: 0.05, C: 0, D: -0.05 } as const;
+
+/** 按绩效生成调薪建议弹窗 */
+function GenerateAdjustModal({
+  open,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<GenerateAdjustFormValues>();
+  const [cycles, setCycles] = useState<PerformanceCycleView[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({
+      adjustYear: new Date().getFullYear(),
+      effectiveDate: dayjs(),
+      ratioA: DEFAULT_ADJUST_RATIOS.A,
+      ratioB: DEFAULT_ADJUST_RATIOS.B,
+      ratioC: DEFAULT_ADJUST_RATIOS.C,
+      ratioD: DEFAULT_ADJUST_RATIOS.D,
+    });
+    if (!cycles.length) {
+      void pagePerformanceCycles({ size: 50 }).then((page) => setCycles(page.records));
+    }
+  }, [open, form, cycles.length]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    const result = await generateSalaryAdjustmentsFromPerformance({
+      cycleId: values.cycleId,
+      adjustYear: Number(values.adjustYear),
+      effectiveDate: values.effectiveDate.format('YYYY-MM-DD'),
+      gradeRatios: {
+        A: Number(values.ratioA),
+        B: Number(values.ratioB),
+        C: Number(values.ratioC),
+        D: Number(values.ratioD),
+      },
+      remark: values.remark,
+    });
+    message.success(
+      t('ehr.adjust.generated', {
+        created: result.createdCount,
+        skipped: result.skippedCount,
+      }),
+    );
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.adjust.generateTitle')}
+      width={640}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="cycleId"
+            label={t('ehr.adjust.cycle')}
+            rules={[{ required: true, message: t('ehr.adjust.cycleRequired') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('ehr.adjust.cycleRequired')}
+              style={{ width: 240 }}
+              options={cycles.map((cycle) => ({
+                value: cycle.id,
+                label: `${cycle.cycleNo} ${cycle.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="adjustYear" label={t('ehr.adjust.year')} rules={[{ required: true }]}>
+            <InputNumber min={2000} max={2100} precision={0} style={{ width: 120 }} />
+          </Form.Item>
+          <Form.Item
+            name="effectiveDate"
+            label={t('ehr.adjust.effectiveDate')}
+            rules={[{ required: true, message: t('ehr.adjust.effectiveDateRequired') }]}
+          >
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+        </Space>
+        <Space size="middle" wrap>
+          <Form.Item name="ratioA" label={t('ehr.adjust.ratioA')}>
+            <InputNumber min={-1} max={1} step={0.01} precision={4} style={{ width: 110 }} />
+          </Form.Item>
+          <Form.Item name="ratioB" label={t('ehr.adjust.ratioB')}>
+            <InputNumber min={-1} max={1} step={0.01} precision={4} style={{ width: 110 }} />
+          </Form.Item>
+          <Form.Item name="ratioC" label={t('ehr.adjust.ratioC')}>
+            <InputNumber min={-1} max={1} step={0.01} precision={4} style={{ width: 110 }} />
+          </Form.Item>
+          <Form.Item name="ratioD" label={t('ehr.adjust.ratioD')}>
+            <InputNumber min={-1} max={1} step={0.01} precision={4} style={{ width: 110 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 调薪页签 */
+function SalaryAdjustTab() {
+  const { t } = useI18n();
+  const [data, setData] = useState<SalaryAdjustmentView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [version, setVersion] = useState(0);
+  const [generateOpen, setGenerateOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageSalaryAdjustments({ size: 50, keyword });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const effective = async (record: SalaryAdjustmentView) => {
+    await effectiveSalaryAdjustment(record.id);
+    message.success(t('ehr.adjust.effectiveDone'));
+    setVersion((value) => value + 1);
+  };
+
+  const cancel = async (record: SalaryAdjustmentView) => {
+    await cancelSalaryAdjustment(record.id);
+    message.success(t('ehr.adjust.cancelled'));
+    setVersion((value) => value + 1);
+  };
+
+  const columns: TableProps<SalaryAdjustmentView>['columns'] = [
+    {
+      title: t('common.employee'),
+      key: 'employee',
+      width: 180,
+      render: (_, record) => `${record.employeeName} / ${record.employeeNo}`,
+    },
+    { title: t('ehr.adjust.year'), dataIndex: 'adjustYear', key: 'adjustYear', width: 100 },
+    { title: t('ehr.adjust.grade'), dataIndex: 'grade', key: 'grade', width: 90 },
+    {
+      title: t('ehr.adjust.currentSalary'),
+      dataIndex: 'currentBaseSalary',
+      key: 'currentBaseSalary',
+      width: 140,
+      render: money,
+    },
+    {
+      title: t('ehr.adjust.ratio'),
+      dataIndex: 'adjustRatio',
+      key: 'adjustRatio',
+      width: 110,
+      render: (value: number) => `${(Number(value) * 100).toFixed(2)}%`,
+    },
+    {
+      title: t('ehr.adjust.amount'),
+      dataIndex: 'adjustAmount',
+      key: 'adjustAmount',
+      width: 120,
+      render: money,
+    },
+    {
+      title: t('ehr.adjust.newSalary'),
+      dataIndex: 'newBaseSalary',
+      key: 'newBaseSalary',
+      width: 140,
+      render: money,
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value: string) => (
+        <Tag color={hrStatusColor(value)}>{hrStatusLabel(value, t)}</Tag>
+      ),
+    },
+    {
+      title: t('ehr.adjust.effectiveDate'),
+      dataIndex: 'effectiveDate',
+      key: 'effectiveDate',
+      width: 120,
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 150,
+      render: (_, record) =>
+        record.status === 'DRAFT' && hasPermission('sys:erp:hr:employee:update') ? (
+          <Space size={4}>
+            <Popconfirm title={t('ehr.adjust.effective')} onConfirm={() => void effective(record)}>
+              <Button type="link" size="small">
+                {t('ehr.adjust.effective')}
+              </Button>
+            </Popconfirm>
+            <Popconfirm title={t('ehr.adjust.cancel')} onConfirm={() => void cancel(record)}>
+              <Button type="link" size="small" danger>
+                {t('ehr.adjust.cancel')}
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('ehr.payroll.deduction.employee')}
+          style={{ width: 220 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        {hasPermission('sys:erp:hr:employee:update') ? (
+          <Button type="primary" onClick={() => setGenerateOpen(true)}>
+            {t('ehr.adjust.generate')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<SalaryAdjustmentView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+        scroll={{ x: 1500 }}
+      />
+      <GenerateAdjustModal
+        open={generateOpen}
+        onCancel={() => setGenerateOpen(false)}
+        onSaved={() => {
+          setGenerateOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 自定义薪资项建档弹窗 */
 function PayrollItemModal({
   open,
@@ -1400,6 +1679,11 @@ export default function PayrollPage() {
           key: 'bonus',
           label: t('ehr.payroll.tab.bonus'),
           children: <AnnualBonusTab />,
+        },
+        {
+          key: 'adjust',
+          label: t('ehr.payroll.tab.adjust'),
+          children: <SalaryAdjustTab />,
         },
         {
           key: 'item',

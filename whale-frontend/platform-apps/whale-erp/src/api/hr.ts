@@ -404,6 +404,49 @@ export interface BonusGenerationView {
   skipped: BonusGenerationSkipped[];
 }
 
+/** 绩效联动调薪建议 */
+export interface SalaryAdjustmentView {
+  id: number;
+  employeeNo: string;
+  employeeName: string;
+  cycleId: number;
+  cycleNo: string;
+  adjustYear: number;
+  grade?: string;
+  currentBaseSalary: number;
+  adjustRatio: number;
+  adjustAmount: number;
+  newBaseSalary: number;
+  status: string;
+  effectiveDate?: string;
+  remark?: string;
+}
+
+/** 按绩效生成调薪建议入参 */
+export interface SalaryAdjustmentFromPerformanceInput {
+  cycleId: number;
+  adjustYear: number;
+  gradeRatios?: Record<string, number>;
+  effectiveDate: string;
+  remark?: string;
+}
+
+/** 按绩效生成调薪建议的跳过明细 */
+export interface SalaryAdjustmentGenerationSkipped {
+  employeeNo: string;
+  employeeName?: string;
+  grade?: string;
+  reason: string;
+}
+
+/** 按绩效生成调薪建议结果 */
+export interface SalaryAdjustmentGenerationView {
+  createdCount: number;
+  skippedCount: number;
+  created: SalaryAdjustmentView[];
+  skipped: SalaryAdjustmentGenerationSkipped[];
+}
+
 /** 薪资批次 */
 export interface PayrollRunView {
   id: number;
@@ -1120,6 +1163,35 @@ export function generateAnnualBonusesFromPerformance(
     '/erp/v1/hr/payroll/bonus/generate-from-performance',
     input,
   );
+}
+
+/** 调薪建议分页 */
+export function pageSalaryAdjustments(
+  params: HrQueryParams = {},
+): Promise<PageResult<SalaryAdjustmentView>> {
+  return http.get<PageResult<SalaryAdjustmentView>>(
+    `/erp/v1/hr/payroll/salary-adjust/page?${buildQuery(params)}`,
+  );
+}
+
+/** 按绩效周期结果生成调薪建议 */
+export function generateSalaryAdjustmentsFromPerformance(
+  input: SalaryAdjustmentFromPerformanceInput,
+): Promise<SalaryAdjustmentGenerationView> {
+  return http.post<SalaryAdjustmentGenerationView>(
+    '/erp/v1/hr/payroll/salary-adjust/generate-from-performance',
+    input,
+  );
+}
+
+/** 调薪建议生效（回写员工基本工资） */
+export function effectiveSalaryAdjustment(id: number): Promise<SalaryAdjustmentView> {
+  return http.post<SalaryAdjustmentView>(`/erp/v1/hr/payroll/salary-adjust/${id}/effective`, {});
+}
+
+/** 取消草稿调薪建议 */
+export function cancelSalaryAdjustment(id: number): Promise<SalaryAdjustmentView> {
+  return http.post<SalaryAdjustmentView>(`/erp/v1/hr/payroll/salary-adjust/${id}/cancel`, {});
 }
 
 /** 自定义薪资项分页 */

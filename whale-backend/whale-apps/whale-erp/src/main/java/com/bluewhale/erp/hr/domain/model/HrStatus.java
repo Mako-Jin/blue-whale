@@ -177,6 +177,15 @@ public final class HrStatus {
     /** 年终奖已取消 */
     public static final String BONUS_CANCELLED = "CANCELLED";
 
+    /** 调薪建议草稿 */
+    public static final String ADJUST_DRAFT = "DRAFT";
+
+    /** 调薪建议已生效 */
+    public static final String ADJUST_EFFECTIVE = "EFFECTIVE";
+
+    /** 调薪建议已取消 */
+    public static final String ADJUST_CANCELLED = "CANCELLED";
+
     /** 薪资项启用 */
     public static final String PAYROLL_ITEM_ENABLED = "ENABLED";
 

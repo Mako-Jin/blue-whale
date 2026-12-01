@@ -503,6 +503,15 @@ public final class ErpErrorCode {
     /** 岗位编码已存在 */
     public static final int POSITION_CONFLICT = 40965;
 
+    /** 调薪参数非法（员工、年度、比例或生效日期校验失败） */
+    public static final int SALARY_ADJUST_INVALID = 40046;
+
+    /** 调薪建议不存在 */
+    public static final int SALARY_ADJUST_NOT_FOUND = 40461;
+
+    /** 该员工该年度调薪建议已存在 */
+    public static final int SALARY_ADJUST_CONFLICT = 40966;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -667,7 +676,10 @@ public final class ErpErrorCode {
             Map.entry(HEADCOUNT_CONFLICT, "该组织该岗位的编制已存在，请直接编辑"),
             Map.entry(POSITION_INVALID, "岗位参数非法：请检查岗位编码、名称、职级与状态"),
             Map.entry(POSITION_NOT_FOUND, "岗位不存在或无权访问"),
-            Map.entry(POSITION_CONFLICT, "岗位编码已存在，请更换编码"));
+            Map.entry(POSITION_CONFLICT, "岗位编码已存在，请更换编码"),
+            Map.entry(SALARY_ADJUST_INVALID, "调薪参数非法：请检查员工、调薪年度、比例与生效日期"),
+            Map.entry(SALARY_ADJUST_NOT_FOUND, "调薪建议不存在或无权访问"),
+            Map.entry(SALARY_ADJUST_CONFLICT, "该员工该年度调薪建议已存在，请勿重复生成"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

@@ -10,16 +10,20 @@ import com.bluewhale.erp.hr.application.command.BonusFromPerformanceCommand;
 import com.bluewhale.erp.hr.application.command.PayrollCreateCommand;
 import com.bluewhale.erp.hr.application.command.PayrollItemCreateCommand;
 import com.bluewhale.erp.hr.application.command.PayrollItemStatusCommand;
+import com.bluewhale.erp.hr.application.command.SalaryAdjustmentFromPerformanceCommand;
 import com.bluewhale.erp.hr.application.command.SpecialDeductionCreateCommand;
 import com.bluewhale.erp.hr.application.command.SpecialDeductionStatusCommand;
 import com.bluewhale.erp.hr.application.service.AnnualBonusAppService;
 import com.bluewhale.erp.hr.application.service.PayrollAppService;
 import com.bluewhale.erp.hr.application.service.PayrollItemAppService;
+import com.bluewhale.erp.hr.application.service.SalaryAdjustmentAppService;
 import com.bluewhale.erp.hr.application.service.SpecialDeductionAppService;
 import com.bluewhale.erp.hr.application.view.AnnualBonusView;
 import com.bluewhale.erp.hr.application.view.BonusGenerationView;
 import com.bluewhale.erp.hr.application.view.PayrollItemView;
 import com.bluewhale.erp.hr.application.view.PayrollRunView;
+import com.bluewhale.erp.hr.application.view.SalaryAdjustmentGenerationView;
+import com.bluewhale.erp.hr.application.view.SalaryAdjustmentView;
 import com.bluewhale.erp.hr.application.view.SpecialDeductionView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.interfaces.support.ErpUserContext;
@@ -51,6 +55,8 @@ public class HrPayrollController {
     private final SpecialDeductionAppService specialDeductionAppService;
 
     private final AnnualBonusAppService annualBonusAppService;
+
+    private final SalaryAdjustmentAppService salaryAdjustmentAppService;
 
     private final PayrollItemAppService payrollItemAppService;
 
@@ -310,6 +316,69 @@ public class HrPayrollController {
     public Result<BonusGenerationView> generateBonuses(
             @Valid @RequestBody BonusFromPerformanceCommand command) {
         return Result.ok(annualBonusAppService.generateFromPerformance(command));
+    }
+
+    /**
+     * 调薪建议分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 调薪建议分页
+     */
+    @GetMapping("/salary-adjust/page")
+    @RequirePermission("sys:erp:hr:employee:list")
+    public Result<PageResult<SalaryAdjustmentView>> pageSalaryAdjustments(
+            @ModelAttribute HrQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(salaryAdjustmentAppService.page(query));
+    }
+
+    /**
+     * 按绩效周期结果生成调薪建议（基本工资 × 等级比例，重复跳过）。
+     *
+     * @param command 生成命令
+     * @return 生成结果
+     */
+    @PostMapping("/salary-adjust/generate-from-performance")
+    @RequirePermission("sys:erp:hr:employee:update")
+    @AuditLog(operation = "按绩效生成调薪建议", targetType = "erp_hr_salary_adjustment", type = OperateType.CREATE)
+    public Result<SalaryAdjustmentGenerationView> generateSalaryAdjustments(
+            @Valid @RequestBody SalaryAdjustmentFromPerformanceCommand command) {
+        return Result.ok(salaryAdjustmentAppService.generateFromPerformance(command));
+    }
+
+    /**
+     * 调薪建议生效（回写员工月基本工资）。
+     *
+     * @param id 调薪建议主键
+     * @return 调薪建议
+     */
+    @PostMapping("/salary-adjust/{id}/effective")
+    @RequirePermission("sys:erp:hr:employee:update")
+    @AuditLog(operation = "调薪建议生效", targetType = "erp_hr_salary_adjustment", type = OperateType.UPDATE)
+    public Result<SalaryAdjustmentView> effectiveSalaryAdjustment(@PathVariable("id") Long id) {
+        return Result.ok(salaryAdjustmentAppService.effective(id));
+    }
+
+    /**
+     * 取消草稿调薪建议。
+     *
+     * @param id 调薪建议主键
+     * @return 调薪建议
+     */
+    @PostMapping("/salary-adjust/{id}/cancel")
+    @RequirePermission("sys:erp:hr:employee:update")
+    @AuditLog(operation = "调薪建议取消", targetType = "erp_hr_salary_adjustment", type = OperateType.UPDATE)
+    public Result<SalaryAdjustmentView> cancelSalaryAdjustment(@PathVariable("id") Long id) {
+        return Result.ok(salaryAdjustmentAppService.cancel(id));
     }
 
     /**

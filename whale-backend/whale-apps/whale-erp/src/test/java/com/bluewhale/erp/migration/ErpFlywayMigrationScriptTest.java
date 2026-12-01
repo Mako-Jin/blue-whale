@@ -793,6 +793,27 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V44 绩效联动调薪建议表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V44 调薪建议表字段与唯一键齐全")
+    void salaryAdjustmentMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(
+                MIGRATION_DIR.resolve("V44__hr_salary_adjustment.sql"), StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V44__hr_salary_adjustment.sql"));
+        assertEquals(Set.of("erp_hr_salary_adjustment"), tables, "V44 应创建 1 张调薪建议表");
+        assertTrue(content.contains("uk_hr_salary_adjust"), "同一员工同一调薪年度只允许一条");
+        assertTrue(content.contains("adjust_year"), "应包含调薪年度列");
+        assertTrue(content.contains("adjust_ratio"), "应包含调薪比例列");
+        assertTrue(content.contains("adjust_amount"), "应包含调薪金额列");
+        assertTrue(content.contains("new_base_salary"), "应包含调薪后基本工资列");
+        assertTrue(content.contains("effective_date"), "应包含生效日期列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "调薪建议表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径
