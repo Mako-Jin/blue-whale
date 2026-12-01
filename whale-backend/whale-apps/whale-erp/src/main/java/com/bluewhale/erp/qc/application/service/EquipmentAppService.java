@@ -4,6 +4,7 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
+import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
@@ -116,6 +117,15 @@ public interface EquipmentAppService {
      * @return 保养工单
      */
     MaintenanceOrderView completeOrder(Long id, MaintenanceCompleteCommand command);
+
+    /**
+     * 保养工单派工（登记维修人）。
+     *
+     * @param id 主键
+     * @param command 派工命令
+     * @return 保养工单
+     */
+    MaintenanceOrderView assignOrder(Long id, MaintenanceOrderAssignCommand command);
 
     /**
      * 分页查询 OEE 记录。

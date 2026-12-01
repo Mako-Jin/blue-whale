@@ -24,6 +24,7 @@ import {
   MAINTENANCE_STATUS_LABEL,
   MAINTENANCE_TYPE_LABEL,
   OEE_STOP_CATEGORY_LABEL,
+  assignMaintenanceOrder,
   completeMaintenanceOrder,
   createEquipment,
   createMaintenanceOrder,
@@ -102,8 +103,14 @@ interface OrderFormValues {
 interface CompleteFormValues {
   completeDate: Dayjs;
   costAmount?: number;
+  laborHours?: number;
   result?: string;
   remark?: string;
+}
+
+/** 保养派工表单值 */
+interface AssignFormValues {
+  assignee: string;
 }
 
 /** OEE 表单值 */
@@ -611,7 +618,7 @@ function CompleteModal({
   useEffect(() => {
     if (!open) return;
     form.resetFields();
-    form.setFieldsValue({ completeDate: dayjs(), costAmount: 0 });
+    form.setFieldsValue({ completeDate: dayjs(), costAmount: 0, laborHours: 0 });
   }, [open, form]);
 
   const handleOk = async () => {
@@ -621,6 +628,7 @@ function CompleteModal({
     await completeMaintenanceOrder(order.id, {
       completeDate: values.completeDate.format('YYYY-MM-DD'),
       costAmount: Number(values.costAmount ?? 0),
+      laborHours: Number(values.laborHours ?? 0),
       result: values.result,
       remark: values.remark,
     });
@@ -651,11 +659,69 @@ function CompleteModal({
         <Form.Item name="costAmount" label={t('qc.maintenance.costAmount')}>
           <InputNumber min={0} precision={2} style={{ width: 180 }} />
         </Form.Item>
+        <Form.Item name="laborHours" label={t('qc.maintenance.laborHours')}>
+          <InputNumber min={0} precision={2} style={{ width: 180 }} />
+        </Form.Item>
         <Form.Item name="result" label={t('qc.maintenance.result')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 保养派工弹窗 */
+function AssignModal({
+  open,
+  order,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  order: MaintenanceOrderView | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<AssignFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ assignee: order?.assignee });
+  }, [open, order, form]);
+
+  const handleOk = async () => {
+    if (!order) return;
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await assignMaintenanceOrder(order.id, { assignee: values.assignee });
+    message.success(t('qc.maintenance.assigned'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={
+        order
+          ? t('qc.maintenance.assignTitleNo', { no: order.orderNo })
+          : t('qc.maintenance.assignTitle')
+      }
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="assignee"
+          label={t('qc.maintenance.assignee')}
+          rules={[{ required: true, message: t('qc.maintenance.assigneeRequired') }]}
+        >
+          <Input maxLength={64} />
         </Form.Item>
       </Form>
     </Modal>
@@ -1058,6 +1124,7 @@ function OrderTab({
   const [version, setVersion] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [completing, setCompleting] = useState<MaintenanceOrderView | null>(null);
+  const [assigning, setAssigning] = useState<MaintenanceOrderView | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1088,6 +1155,13 @@ function OrderTab({
       width: 130,
       render: (value) => labelFor(MAINTENANCE_TYPE_LABEL, String(value), t),
     },
+    {
+      title: t('qc.maintenance.assigneeCol'),
+      dataIndex: 'assignee',
+      key: 'assignee',
+      width: 110,
+      render: (value) => (value ? String(value) : '-'),
+    },
     { title: t('qc.maintenance.planDate'), dataIndex: 'planDate', key: 'planDate', width: 120 },
     {
       title: t('qc.maintenance.completeDateCol'),
@@ -1101,6 +1175,13 @@ function OrderTab({
       key: 'costAmount',
       width: 120,
       render: money,
+    },
+    {
+      title: t('qc.maintenance.laborHoursCol'),
+      dataIndex: 'laborHours',
+      key: 'laborHours',
+      width: 110,
+      render: (value) => (value === undefined || value === null ? '-' : Number(value).toFixed(2)),
     },
     {
       title: t('common.status'),
@@ -1117,13 +1198,21 @@ function OrderTab({
     {
       title: t('common.actions'),
       key: 'action',
-      width: 120,
+      width: 160,
       render: (_, record) =>
-        ['OPEN', 'IN_PROGRESS'].includes(record.status) &&
-        hasPermission('sys:erp:qc:maintenance:complete') ? (
-          <Button type="link" size="small" onClick={() => setCompleting(record)}>
-            {t('qc.maintenance.completeAction')}
-          </Button>
+        ['OPEN', 'IN_PROGRESS'].includes(record.status) ? (
+          <Space size={0}>
+            {hasPermission('sys:erp:qc:maintenance:save') ? (
+              <Button type="link" size="small" onClick={() => setAssigning(record)}>
+                {t('qc.maintenance.assignAction')}
+              </Button>
+            ) : null}
+            {hasPermission('sys:erp:qc:maintenance:complete') ? (
+              <Button type="link" size="small" onClick={() => setCompleting(record)}>
+                {t('qc.maintenance.completeAction')}
+              </Button>
+            ) : null}
+          </Space>
         ) : null,
     },
   ];
@@ -1171,6 +1260,15 @@ function OrderTab({
           setCreateOpen(false);
           setVersion((value) => value + 1);
           notify();
+        }}
+      />
+      <AssignModal
+        open={assigning !== null}
+        order={assigning}
+        onCancel={() => setAssigning(null)}
+        onSaved={() => {
+          setAssigning(null);
+          setVersion((value) => value + 1);
         }}
       />
       <CompleteModal

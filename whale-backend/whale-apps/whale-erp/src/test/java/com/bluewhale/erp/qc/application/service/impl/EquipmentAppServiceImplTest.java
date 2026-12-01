@@ -5,6 +5,7 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
+import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
@@ -124,6 +125,20 @@ class EquipmentAppServiceImplTest {
         verify(maintenanceRepository).updatePlan(planCaptor.capture());
         assertEquals(LocalDate.of(2026, 12, 4), planCaptor.getValue().getNextDate());
         assertEquals(LocalDate.of(2026, 11, 4), planCaptor.getValue().getLastDate());
+        assertEquals(0, view.getLaborHours().compareTo(new BigDecimal("2.5")));
+    }
+
+    @Test
+    @DisplayName("保养工单派工登记维修人并保存")
+    void shouldAssignOrder() {
+        when(maintenanceRepository.findOrderById(1L)).thenReturn(Optional.of(order()));
+        MaintenanceOrderAssignCommand command = new MaintenanceOrderAssignCommand();
+        command.setAssignee("张三");
+
+        MaintenanceOrderView view = service.assignOrder(1L, command);
+
+        assertEquals("张三", view.getAssignee());
+        verify(maintenanceRepository).updateOrder(any(MaintenanceOrder.class));
     }
 
     @Test
@@ -390,6 +405,7 @@ class EquipmentAppServiceImplTest {
         MaintenanceCompleteCommand command = new MaintenanceCompleteCommand();
         command.setCompleteDate(LocalDate.of(2026, 11, 4));
         command.setCostAmount(new BigDecimal("200"));
+        command.setLaborHours(new BigDecimal("2.5"));
         command.setResult("更换润滑油");
         return command;
     }

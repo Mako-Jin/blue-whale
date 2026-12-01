@@ -9,6 +9,7 @@ import com.bluewhale.erp.interfaces.support.PageParams;
 import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
+import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
@@ -286,6 +287,21 @@ public class QcEquipmentController {
     public Result<MaintenanceOrderView> completeOrder(@PathVariable Long id,
                                                       @Valid @RequestBody MaintenanceCompleteCommand command) {
         return Result.ok(equipmentAppService.completeOrder(id, command));
+    }
+
+    /**
+     * 保养工单派工。
+     *
+     * @param id 主键
+     * @param command 派工命令
+     * @return 保养工单
+     */
+    @PostMapping("/maintenance/order/{id}/assign")
+    @RequirePermission("sys:erp:qc:maintenance:save")
+    @AuditLog(operation = "保养工单派工", targetType = "erp_qc_maintenance_order", type = OperateType.UPDATE)
+    public Result<MaintenanceOrderView> assignOrder(@PathVariable Long id,
+                                                    @Valid @RequestBody MaintenanceOrderAssignCommand command) {
+        return Result.ok(equipmentAppService.assignOrder(id, command));
     }
 
     /**

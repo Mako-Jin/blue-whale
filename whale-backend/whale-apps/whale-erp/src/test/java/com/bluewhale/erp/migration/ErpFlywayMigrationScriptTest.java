@@ -945,6 +945,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V52 保养工单维修人与维修工时列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V52 为保养工单追加维修人与维修工时列")
+    void maintenanceDispatchMigrationShouldAddColumns() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V52__qc_maintenance_dispatch.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of(), extractTables(script), "V52 仅追加列，不新建表");
+        assertTrue(content.contains("ALTER TABLE erp_qc_maintenance_order"), "应修改保养工单表");
+        assertTrue(content.contains("assignee"), "应包含维修人列");
+        assertTrue(content.contains("labor_hours"), "应包含维修工时列");
+        assertFalse(content.toUpperCase().contains("DROP "), "迁移不得包含 DROP");
+        assertFalse(content.toUpperCase().contains("TRUNCATE"), "迁移不得包含 TRUNCATE");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

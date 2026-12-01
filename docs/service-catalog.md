@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M5 设备增强：保养工单派工与维修工时**：`ALTER TABLE erp_qc_maintenance_order` 追加 `assignee`/`labor_hours`（`V52__qc_maintenance_dispatch.sql`），不新建表，库内仍 **101 表**；新增 `POST /erp/v1/qc/maintenance/order/{id}/assign` 复用 `sys:erp:qc:maintenance:save`，完成接口入参增 `laborHours`，后端端点 **2315 → 2316**；前端派工弹窗、工时输入与维修人/工时列，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 设备增强：OEE 月度趋势**：无新增表（库内仍 **101 表**）；新增只读端点 `GET /erp/v1/qc/oee/trend?equipmentNo=&months=`（按月平均时间开动率/性能开动率/合格率/OEE 与产量合计，月份默认 6、上限 24），复用 `sys:erp:qc:oee:list`，后端端点 **2314 → 2315**；前端设备页 OEE 页签新增「月度趋势」表格，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M6 驾驶舱同比/环比**：无新增表与端点，库内仍 **101 表**、后端端点保持 **2314**；`GET /erp/v1/bi/cockpit` 与刷新接口返回收入/利润环比与同比增长率，按上月同期与去年同月同期从只读事实视图计算，基期为零为空；前端驾驶舱指标卡展示环比/同比，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 计量增强：校准机构与证书附件**：仅 `ALTER TABLE erp_qc_measuring_tool` 追加 `calibration_org`/`certificate_url`（`V51__qc_metrology_certificate.sql`），不新建表，库内仍 **101 表**；复用量具新增/编辑/查询接口与 `sys:erp:qc:metrology:list/add/update`，后端端点保持 **2314**；前端量具弹窗与列表新增校准机构/证书附件，中英文案同步。）

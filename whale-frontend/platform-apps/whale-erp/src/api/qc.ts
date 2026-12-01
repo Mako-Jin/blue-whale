@@ -214,10 +214,12 @@ export interface MaintenanceOrderView {
   equipmentNo: string;
   planId?: number;
   maintenanceType: string;
+  assignee?: string;
   status: string;
   planDate: string;
   completeDate?: string;
   costAmount: number;
+  laborHours?: number;
   result?: string;
   remark?: string;
 }
@@ -235,8 +237,14 @@ export interface MaintenanceOrderCreateInput {
 export interface MaintenanceCompleteInput {
   completeDate: string;
   costAmount?: number;
+  laborHours?: number;
   result?: string;
   remark?: string;
+}
+
+/** 保养工单派工入参 */
+export interface MaintenanceAssignInput {
+  assignee: string;
 }
 
 /** OEE 记录 */
@@ -680,6 +688,14 @@ export function createMaintenanceOrder(
   input: MaintenanceOrderCreateInput,
 ): Promise<MaintenanceOrderView> {
   return http.post<MaintenanceOrderView>('/erp/v1/qc/maintenance/order', input);
+}
+
+/** 保养工单派工（登记维修人） */
+export function assignMaintenanceOrder(
+  id: number,
+  input: MaintenanceAssignInput,
+): Promise<MaintenanceOrderView> {
+  return http.post<MaintenanceOrderView>(`/erp/v1/qc/maintenance/order/${id}/assign`, input);
 }
 
 /** 完成保养工单（回写计划下次保养日） */

@@ -5,6 +5,7 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
+import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
@@ -208,6 +209,7 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
     public MaintenanceOrderView completeOrder(Long id, MaintenanceCompleteCommand command) {
         MaintenanceOrder order = maintenanceRepository.findOrderById(id)
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.MAINTENANCE_ORDER_NOT_FOUND));
+        order.recordLaborHours(command.getLaborHours());
         order.complete(command.getCompleteDate(), command.getCostAmount(), command.getResult());
         maintenanceRepository.updateOrder(order);
         if (order.getPlanId() != null) {
@@ -215,6 +217,16 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
             plan.advance(command.getCompleteDate());
             maintenanceRepository.updatePlan(plan);
         }
+        return MaintenanceOrderView.of(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public MaintenanceOrderView assignOrder(Long id, MaintenanceOrderAssignCommand command) {
+        MaintenanceOrder order = maintenanceRepository.findOrderById(id)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.MAINTENANCE_ORDER_NOT_FOUND));
+        order.assign(command.getAssignee());
+        maintenanceRepository.updateOrder(order);
         return MaintenanceOrderView.of(order);
     }
 

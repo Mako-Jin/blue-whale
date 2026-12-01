@@ -29,6 +29,9 @@ public class MaintenanceOrderView {
     /** 类型 */
     private String maintenanceType;
 
+    /** 维修人 */
+    private String assignee;
+
     /** 状态 */
     private String status;
 
@@ -40,6 +43,9 @@ public class MaintenanceOrderView {
 
     /** 保养费用 */
     private BigDecimal costAmount;
+
+    /** 维修工时（小时） */
+    private BigDecimal laborHours;
 
     /** 保养结果 */
     private String result;
@@ -60,10 +66,12 @@ public class MaintenanceOrderView {
         view.setEquipmentNo(order.getEquipmentNo());
         view.setPlanId(order.getPlanId());
         view.setMaintenanceType(order.getMaintenanceType());
+        view.setAssignee(order.getAssignee());
         view.setStatus(order.getStatus());
         view.setPlanDate(order.getPlanDate());
         view.setCompleteDate(order.getCompleteDate());
         view.setCostAmount(order.getCostAmount());
+        view.setLaborHours(order.getLaborHours());
         view.setResult(order.getResult());
         view.setRemark(order.getRemark());
         return view;

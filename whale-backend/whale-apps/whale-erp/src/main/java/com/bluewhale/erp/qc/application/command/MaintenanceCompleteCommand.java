@@ -1,5 +1,6 @@
 package com.bluewhale.erp.qc.application.command;
 
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
@@ -20,6 +21,10 @@ public class MaintenanceCompleteCommand {
 
     /** 保养费用 */
     private BigDecimal costAmount;
+
+    /** 维修工时（小时） */
+    @DecimalMin("0")
+    private BigDecimal laborHours;
 
     /** 保养结果 */
     private String result;

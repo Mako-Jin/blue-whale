@@ -126,9 +126,11 @@ public class MaintenanceRepositoryImpl implements MaintenanceRepository {
     public void updateOrder(MaintenanceOrder order) {
         MaintenanceOrderEntity entity = new MaintenanceOrderEntity();
         entity.setId(order.getId());
+        entity.setAssignee(order.getAssignee());
         entity.setStatus(order.getStatus());
         entity.setCompleteDate(order.getCompleteDate());
         entity.setCostAmount(order.getCostAmount());
+        entity.setLaborHours(order.getLaborHours());
         entity.setResult(order.getResult());
         entity.setRemark(order.getRemark());
         maintenanceOrderMapper.updateById(entity);
@@ -221,10 +223,12 @@ public class MaintenanceRepositoryImpl implements MaintenanceRepository {
         order.setEquipmentNo(entity.getEquipmentNo());
         order.setPlanId(entity.getPlanId());
         order.setMaintenanceType(entity.getMaintenanceType());
+        order.setAssignee(entity.getAssignee());
         order.setStatus(entity.getStatus());
         order.setPlanDate(entity.getPlanDate());
         order.setCompleteDate(entity.getCompleteDate());
         order.setCostAmount(entity.getCostAmount());
+        order.setLaborHours(entity.getLaborHours());
         order.setResult(entity.getResult());
         order.setRemark(entity.getRemark());
         return order;
@@ -257,10 +261,12 @@ public class MaintenanceRepositoryImpl implements MaintenanceRepository {
         entity.setEquipmentNo(order.getEquipmentNo());
         entity.setPlanId(order.getPlanId());
         entity.setMaintenanceType(order.getMaintenanceType());
+        entity.setAssignee(order.getAssignee());
         entity.setStatus(order.getStatus());
         entity.setPlanDate(order.getPlanDate());
         entity.setCompleteDate(order.getCompleteDate());
         entity.setCostAmount(order.getCostAmount());
+        entity.setLaborHours(order.getLaborHours());
         entity.setResult(order.getResult());
         entity.setRemark(order.getRemark());
     }

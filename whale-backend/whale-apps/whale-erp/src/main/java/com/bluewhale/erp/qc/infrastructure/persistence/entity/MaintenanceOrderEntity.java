@@ -32,6 +32,9 @@ public class MaintenanceOrderEntity extends BaseEntity {
     /** 类型 */
     private String maintenanceType;
 
+    /** 维修人 */
+    private String assignee;
+
     /** 状态 */
     private String status;
 
@@ -43,6 +46,9 @@ public class MaintenanceOrderEntity extends BaseEntity {
 
     /** 保养费用 */
     private BigDecimal costAmount;
+
+    /** 维修工时（小时） */
+    private BigDecimal laborHours;
 
     /** 保养结果 */
     private String result;

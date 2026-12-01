@@ -10,7 +10,8 @@ import java.time.LocalDate;
 /**
  * 设备保养工单聚合。
  *
- * <p>不变量：设备编码与计划日期必填；完成时登记费用与结果；不可重复完成或取消已完成工单。</p>
+ * <p>不变量：设备编码与计划日期必填；派工维修人必填且已完成/已取消工单不可派工；
+ * 完成时登记费用、维修工时与结果；不可重复完成或取消已完成工单。</p>
  *
  * @author BlueWhale
  */
@@ -32,6 +33,9 @@ public class MaintenanceOrder {
     /** 类型：PREVENTIVE / CORRECTIVE */
     private String maintenanceType;
 
+    /** 维修人（未派工为空） */
+    private String assignee;
+
     /** 状态：OPEN / IN_PROGRESS / COMPLETED / CANCELLED */
     private String status;
 
@@ -43,6 +47,9 @@ public class MaintenanceOrder {
 
     /** 保养费用 */
     private BigDecimal costAmount;
+
+    /** 维修工时（小时） */
+    private BigDecimal laborHours;
 
     /** 保养结果 */
     private String result;
@@ -66,6 +73,30 @@ public class MaintenanceOrder {
             throw ErpErrorCode.exception(ErpErrorCode.DOC_DATE_INVALID, "计划保养日期不能为空");
         }
         costAmount = Amounts.nonNegative(costAmount, "保养费用");
+    }
+
+    /**
+     * 指派维修人。
+     *
+     * @param assigneeName 维修人
+     */
+    public void assign(String assigneeName) {
+        if (QcStatus.MAINTENANCE_COMPLETED.equals(status) || QcStatus.MAINTENANCE_CANCELLED.equals(status)) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_STATE_CONFLICT, "已完成或已取消的保养工单不能派工");
+        }
+        if (assigneeName == null || assigneeName.isBlank()) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "维修人不能为空");
+        }
+        assignee = assigneeName.trim();
+    }
+
+    /**
+     * 登记维修工时。
+     *
+     * @param hours 维修工时（小时）
+     */
+    public void recordLaborHours(BigDecimal hours) {
+        laborHours = Amounts.nonNegative(hours, "维修工时");
     }
 
     /**

@@ -88,6 +88,38 @@ class EquipmentMaintenanceTest {
         assertEquals(ErpErrorCode.DOC_DATE_INVALID, exception.getCode());
     }
 
+    @Test
+    @DisplayName("保养工单派工登记维修人")
+    void shouldAssignMaintenanceOrder() {
+        MaintenanceOrder order = order();
+
+        order.assign(" 张三 ");
+
+        assertEquals("张三", order.getAssignee());
+    }
+
+    @Test
+    @DisplayName("已完成工单不可派工")
+    void shouldRejectAssignCompletedOrder() {
+        MaintenanceOrder order = order();
+        order.complete(LocalDate.of(2026, 11, 4), BigDecimal.ZERO, "完成");
+
+        BizException exception = assertThrows(BizException.class, () -> order.assign("张三"));
+
+        assertEquals(ErpErrorCode.QC_STATE_CONFLICT, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("维修工时不能为负")
+    void shouldRejectNegativeLaborHours() {
+        MaintenanceOrder order = order();
+
+        BizException exception = assertThrows(BizException.class,
+                () -> order.recordLaborHours(new BigDecimal("-1")));
+
+        assertEquals(ErpErrorCode.AMOUNT_INVALID, exception.getCode());
+    }
+
     /**
      * 构造保养计划。
      *
