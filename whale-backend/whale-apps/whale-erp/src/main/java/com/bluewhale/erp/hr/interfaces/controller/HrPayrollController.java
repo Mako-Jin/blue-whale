@@ -6,6 +6,7 @@ import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.hr.application.command.AnnualBonusCreateCommand;
+import com.bluewhale.erp.hr.application.command.BonusFromPerformanceCommand;
 import com.bluewhale.erp.hr.application.command.PayrollCreateCommand;
 import com.bluewhale.erp.hr.application.command.PayrollItemCreateCommand;
 import com.bluewhale.erp.hr.application.command.PayrollItemStatusCommand;
@@ -16,6 +17,7 @@ import com.bluewhale.erp.hr.application.service.PayrollAppService;
 import com.bluewhale.erp.hr.application.service.PayrollItemAppService;
 import com.bluewhale.erp.hr.application.service.SpecialDeductionAppService;
 import com.bluewhale.erp.hr.application.view.AnnualBonusView;
+import com.bluewhale.erp.hr.application.view.BonusGenerationView;
 import com.bluewhale.erp.hr.application.view.PayrollItemView;
 import com.bluewhale.erp.hr.application.view.PayrollRunView;
 import com.bluewhale.erp.hr.application.view.SpecialDeductionView;
@@ -294,6 +296,20 @@ public class HrPayrollController {
     @AuditLog(operation = "年终奖取消", targetType = "erp_hr_annual_bonus", type = OperateType.UPDATE)
     public Result<AnnualBonusView> cancelBonus(@PathVariable("id") Long id) {
         return Result.ok(annualBonusAppService.cancel(id));
+    }
+
+    /**
+     * 按绩效周期结果生成年终奖（基础金额 × 等级系数，重复跳过）。
+     *
+     * @param command 生成命令
+     * @return 生成结果
+     */
+    @PostMapping("/bonus/generate-from-performance")
+    @RequirePermission("sys:erp:hr:bonus:edit")
+    @AuditLog(operation = "按绩效生成年终奖", targetType = "erp_hr_annual_bonus", type = OperateType.CREATE)
+    public Result<BonusGenerationView> generateBonuses(
+            @Valid @RequestBody BonusFromPerformanceCommand command) {
+        return Result.ok(annualBonusAppService.generateFromPerformance(command));
     }
 
     /**

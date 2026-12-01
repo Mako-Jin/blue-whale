@@ -339,6 +339,31 @@ export interface AnnualBonusInput {
   remark?: string;
 }
 
+/** 按绩效生成年终奖入参 */
+export interface BonusFromPerformanceInput {
+  cycleId: number;
+  bonusYear: number;
+  baseAmount: number;
+  gradeCoefficients?: Record<string, number>;
+  remark?: string;
+}
+
+/** 按绩效生成年终奖的跳过明细 */
+export interface BonusGenerationSkipped {
+  employeeNo: string;
+  employeeName?: string;
+  grade?: string;
+  reason: string;
+}
+
+/** 按绩效生成年终奖结果 */
+export interface BonusGenerationView {
+  createdCount: number;
+  skippedCount: number;
+  created: AnnualBonusView[];
+  skipped: BonusGenerationSkipped[];
+}
+
 /** 薪资批次 */
 export interface PayrollRunView {
   id: number;
@@ -1014,6 +1039,16 @@ export function payAnnualBonus(id: number): Promise<AnnualBonusView> {
 /** 取消年终奖 */
 export function cancelAnnualBonus(id: number): Promise<AnnualBonusView> {
   return http.post<AnnualBonusView>(`/erp/v1/hr/payroll/bonus/${id}/cancel`, {});
+}
+
+/** 按绩效周期结果生成年终奖 */
+export function generateAnnualBonusesFromPerformance(
+  input: BonusFromPerformanceInput,
+): Promise<BonusGenerationView> {
+  return http.post<BonusGenerationView>(
+    '/erp/v1/hr/payroll/bonus/generate-from-performance',
+    input,
+  );
 }
 
 /** 自定义薪资项分页 */

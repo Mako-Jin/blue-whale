@@ -2,7 +2,9 @@ package com.bluewhale.erp.hr.application.service;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.hr.application.command.AnnualBonusCreateCommand;
+import com.bluewhale.erp.hr.application.command.BonusFromPerformanceCommand;
 import com.bluewhale.erp.hr.application.view.AnnualBonusView;
+import com.bluewhale.erp.hr.application.view.BonusGenerationView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 
 /**
@@ -44,4 +46,12 @@ public interface AnnualBonusAppService {
      * @return 年终奖
      */
     AnnualBonusView cancel(Long id);
+
+    /**
+     * 按绩效周期汇总结果生成年终奖（基础金额 × 等级系数，重复跳过）。
+     *
+     * @param command 生成命令
+     * @return 生成结果（含创建与跳过明细）
+     */
+    BonusGenerationView generateFromPerformance(BonusFromPerformanceCommand command);
 }

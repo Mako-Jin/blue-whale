@@ -30,6 +30,7 @@ import {
   createPayrollItem,
   createSpecialDeduction,
   exportPayrollBankFile,
+  generateAnnualBonusesFromPerformance,
   getPayroll,
   hrStatusColor,
   hrStatusLabel,
@@ -38,6 +39,7 @@ import {
   pageEmployees,
   pagePayrollItems,
   pagePayrolls,
+  pagePerformanceCycles,
   pageSpecialDeductions,
   payAnnualBonus,
   payPayroll,
@@ -46,6 +48,7 @@ import {
   type PayrollItemView,
   type PayrollRunView,
   type PayslipView,
+  type PerformanceCycleView,
   type SpecialDeductionView,
 } from '../api/hr';
 import type { MessageKey } from '../i18n/messages';
@@ -94,6 +97,21 @@ interface BonusFormValues {
   amount: number;
   remark?: string;
 }
+
+/** 按绩效生成年终奖表单值 */
+interface GenerateBonusFormValues {
+  cycleId: number;
+  bonusYear: number;
+  baseAmount: number;
+  coefficientA: number;
+  coefficientB: number;
+  coefficientC: number;
+  coefficientD: number;
+  remark?: string;
+}
+
+/** 默认绩效等级系数 */
+const DEFAULT_BONUS_COEFFICIENTS = { A: 1.5, B: 1.2, C: 1, D: 0.5 } as const;
 
 /** 年终奖状态文案 */
 function bonusStatusLabel(status: string, translate: (key: MessageKey) => string): string {
@@ -921,6 +939,120 @@ function BonusModal({
   );
 }
 
+/** 按绩效生成年终奖弹窗 */
+function GenerateBonusModal({
+  open,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<GenerateBonusFormValues>();
+  const [cycles, setCycles] = useState<PerformanceCycleView[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({
+      bonusYear: new Date().getFullYear(),
+      baseAmount: 0,
+      coefficientA: DEFAULT_BONUS_COEFFICIENTS.A,
+      coefficientB: DEFAULT_BONUS_COEFFICIENTS.B,
+      coefficientC: DEFAULT_BONUS_COEFFICIENTS.C,
+      coefficientD: DEFAULT_BONUS_COEFFICIENTS.D,
+    });
+    if (!cycles.length) {
+      void pagePerformanceCycles({ size: 50 }).then((page) => setCycles(page.records));
+    }
+  }, [open, form, cycles.length]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    const result = await generateAnnualBonusesFromPerformance({
+      cycleId: values.cycleId,
+      bonusYear: Number(values.bonusYear),
+      baseAmount: Number(values.baseAmount),
+      gradeCoefficients: {
+        A: Number(values.coefficientA),
+        B: Number(values.coefficientB),
+        C: Number(values.coefficientC),
+        D: Number(values.coefficientD),
+      },
+      remark: values.remark,
+    });
+    message.success(
+      t('ehr.bonus.generated', {
+        created: result.createdCount,
+        skipped: result.skippedCount,
+      }),
+    );
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.bonus.generateTitle')}
+      width={620}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="cycleId"
+            label={t('ehr.bonus.cycle')}
+            rules={[{ required: true, message: t('ehr.bonus.cycleRequired') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('ehr.bonus.cycleRequired')}
+              style={{ width: 240 }}
+              options={cycles.map((cycle) => ({
+                value: cycle.id,
+                label: `${cycle.cycleNo} ${cycle.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="bonusYear" label={t('ehr.bonus.year')} rules={[{ required: true }]}>
+            <InputNumber min={2000} max={2100} precision={0} style={{ width: 120 }} />
+          </Form.Item>
+          <Form.Item
+            name="baseAmount"
+            label={t('ehr.bonus.baseAmount')}
+            rules={[{ required: true, message: t('ehr.bonus.baseAmountRequired') }]}
+          >
+            <InputNumber min={0.01} precision={2} style={{ width: 160 }} />
+          </Form.Item>
+        </Space>
+        <Space size="middle" wrap>
+          <Form.Item name="coefficientA" label={t('ehr.bonus.coefficientA')}>
+            <InputNumber min={0} precision={2} style={{ width: 100 }} />
+          </Form.Item>
+          <Form.Item name="coefficientB" label={t('ehr.bonus.coefficientB')}>
+            <InputNumber min={0} precision={2} style={{ width: 100 }} />
+          </Form.Item>
+          <Form.Item name="coefficientC" label={t('ehr.bonus.coefficientC')}>
+            <InputNumber min={0} precision={2} style={{ width: 100 }} />
+          </Form.Item>
+          <Form.Item name="coefficientD" label={t('ehr.bonus.coefficientD')}>
+            <InputNumber min={0} precision={2} style={{ width: 100 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={200} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
 /** 年终奖页签 */
 function AnnualBonusTab() {
   const { t } = useI18n();
@@ -929,6 +1061,7 @@ function AnnualBonusTab() {
   const [keyword, setKeyword] = useState('');
   const [version, setVersion] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
+  const [generateOpen, setGenerateOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1016,9 +1149,12 @@ function AnnualBonusTab() {
           onSearch={(value) => setKeyword(value)}
         />
         {hasPermission('sys:erp:hr:bonus:edit') ? (
-          <Button type="primary" onClick={() => setModalOpen(true)}>
-            {t('ehr.bonus.create')}
-          </Button>
+          <>
+            <Button type="primary" onClick={() => setModalOpen(true)}>
+              {t('ehr.bonus.create')}
+            </Button>
+            <Button onClick={() => setGenerateOpen(true)}>{t('ehr.bonus.generate')}</Button>
+          </>
         ) : null}
       </Space>
       <Table<AnnualBonusView>
@@ -1033,6 +1169,14 @@ function AnnualBonusTab() {
         onCancel={() => setModalOpen(false)}
         onSaved={() => {
           setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <GenerateBonusModal
+        open={generateOpen}
+        onCancel={() => setGenerateOpen(false)}
+        onSaved={() => {
+          setGenerateOpen(false);
           setVersion((value) => value + 1);
         }}
       />
