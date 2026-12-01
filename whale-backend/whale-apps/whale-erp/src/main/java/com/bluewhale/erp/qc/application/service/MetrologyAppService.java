@@ -56,6 +56,13 @@ public interface MetrologyAppService {
     List<CalibrationDueView> listCalibrationDue(Integer days);
 
     /**
+     * 冻结校准已超期的启用量具（置为停用）。
+     *
+     * @return 冻结数量
+     */
+    int freezeOverdueTools();
+
+    /**
      * 分页查询量具借还记录。
      *
      * @param query 查询条件

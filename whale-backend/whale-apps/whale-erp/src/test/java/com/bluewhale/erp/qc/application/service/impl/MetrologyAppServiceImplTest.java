@@ -186,6 +186,36 @@ class MetrologyAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("冻结超期量具：仅停用校准已超期的启用量具")
+    void shouldFreezeOverdueTools() {
+        MeasuringTool overdue = tool();
+        overdue.setNextCalibrationDate(LocalDate.now().minusDays(2));
+        MeasuringTool notOverdue = tool();
+        notOverdue.setId(2L);
+        notOverdue.setToolNo("T002");
+        notOverdue.setNextCalibrationDate(LocalDate.now().plusDays(5));
+        when(metrologyRepository.listOverdueEnabled(any(LocalDate.class)))
+                .thenReturn(List.of(overdue, notOverdue));
+
+        int frozen = service.freezeOverdueTools();
+
+        assertEquals(1, frozen);
+        ArgumentCaptor<MeasuringTool> captor = ArgumentCaptor.forClass(MeasuringTool.class);
+        verify(metrologyRepository).updateTool(captor.capture());
+        assertEquals("T001", captor.getValue().getToolNo());
+        assertEquals(QcStatus.DISABLED, captor.getValue().getStatus());
+    }
+
+    @Test
+    @DisplayName("冻结超期量具：无超期量具返回 0")
+    void shouldFreezeNothingWhenNoOverdueTools() {
+        when(metrologyRepository.listOverdueEnabled(any(LocalDate.class))).thenReturn(List.of());
+
+        assertEquals(0, service.freezeOverdueTools());
+        verify(metrologyRepository, never()).updateTool(any(MeasuringTool.class));
+    }
+
+    @Test
     @DisplayName("借出登记生成单号并置为未归还")
     void shouldCreateLoan() {
         when(metrologyRepository.findToolByNo("T001")).thenReturn(Optional.of(activeTool()));

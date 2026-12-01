@@ -81,6 +81,18 @@ public class QcMetrologyController {
     }
 
     /**
+     * 冻结校准已超期的启用量具。
+     *
+     * @return 冻结数量
+     */
+    @PostMapping("/tool/freeze-overdue")
+    @RequirePermission("sys:erp:qc:metrology:update")
+    @AuditLog(operation = "冻结超期量具", targetType = "erp_qc_measuring_tool", type = OperateType.UPDATE)
+    public Result<Integer> freezeOverdueTools() {
+        return Result.ok(metrologyAppService.freezeOverdueTools());
+    }
+
+    /**
      * 新增量具。
      *
      * @param command 保存命令

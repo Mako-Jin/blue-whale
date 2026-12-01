@@ -42,6 +42,14 @@ public interface MetrologyRepository {
     List<MeasuringTool> listCalibrationDue(LocalDate deadline);
 
     /**
+     * 查询启用但校准已超期的量具。
+     *
+     * @param date 基准日期
+     * @return 量具列表，按下次校准日升序
+     */
+    List<MeasuringTool> listOverdueEnabled(LocalDate date);
+
+    /**
      * 按量具编号查询。
      *
      * @param toolNo 量具编号

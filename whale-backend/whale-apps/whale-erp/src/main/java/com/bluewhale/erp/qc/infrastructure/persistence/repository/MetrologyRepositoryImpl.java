@@ -79,6 +79,17 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
     }
 
     @Override
+    public List<MeasuringTool> listOverdueEnabled(LocalDate date) {
+        return measuringToolMapper.selectList(new LambdaQueryWrapper<MeasuringToolEntity>()
+                        .eq(MeasuringToolEntity::getStatus, QcStatus.ENABLED)
+                        .isNotNull(MeasuringToolEntity::getNextCalibrationDate)
+                        .lt(MeasuringToolEntity::getNextCalibrationDate, date)
+                        .orderByAsc(MeasuringToolEntity::getNextCalibrationDate)
+                        .orderByAsc(MeasuringToolEntity::getToolNo))
+                .stream().map(this::toTool).toList();
+    }
+
+    @Override
     public Optional<MeasuringTool> findToolByNo(String toolNo) {
         MeasuringToolEntity entity = measuringToolMapper.selectOne(new LambdaQueryWrapper<MeasuringToolEntity>()
                 .eq(MeasuringToolEntity::getToolNo, toolNo)

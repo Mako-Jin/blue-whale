@@ -284,6 +284,9 @@ export const qcMessages = defineMessages(
     'qc.tool.calibrationAlertDetail': '{overdue} 件已超期，{expiring} 件临期',
     'qc.tool.overdueTag': '已超期',
     'qc.tool.expiringTag': '临期',
+    'qc.tool.freezeOverdueAction': '冻结超期量具',
+    'qc.tool.freezeOverdueConfirm': '将停用所有校准已超期的启用量具，是否继续？',
+    'qc.tool.freezeOverdueDone': '已冻结 {count} 件超期量具',
 
     // 校准
     'qc.calibration.tabTitle': '校准计划',
@@ -616,6 +619,10 @@ export const qcMessages = defineMessages(
     'qc.tool.calibrationAlertDetail': '{overdue} overdue, {expiring} due soon',
     'qc.tool.overdueTag': 'Overdue',
     'qc.tool.expiringTag': 'Due soon',
+    'qc.tool.freezeOverdueAction': 'Freeze overdue tools',
+    'qc.tool.freezeOverdueConfirm':
+      'All enabled tools with overdue calibration will be disabled. Continue?',
+    'qc.tool.freezeOverdueDone': '{count} overdue tools frozen',
 
     // Calibration
     'qc.calibration.tabTitle': 'Calibration plans',

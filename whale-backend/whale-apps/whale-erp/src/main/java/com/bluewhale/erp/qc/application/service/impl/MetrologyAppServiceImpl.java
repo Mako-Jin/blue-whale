@@ -84,6 +84,23 @@ public class MetrologyAppServiceImpl implements MetrologyAppService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int freezeOverdueTools() {
+        LocalDate today = LocalDate.now();
+        List<MeasuringTool> overdueTools = metrologyRepository.listOverdueEnabled(today);
+        int frozen = 0;
+        for (MeasuringTool tool : overdueTools) {
+            if (!tool.overdueOn(today)) {
+                continue;
+            }
+            tool.setStatus(QcStatus.DISABLED);
+            metrologyRepository.updateTool(tool);
+            frozen++;
+        }
+        return frozen;
+    }
+
+    @Override
     public PageResult<ToolLoanView> pageLoans(QcQuery query) {
         List<ToolLoanView> records = metrologyRepository.pageLoans(query).stream()
                 .map(ToolLoanView::of).toList();

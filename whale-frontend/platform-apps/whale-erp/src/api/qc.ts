@@ -736,6 +736,11 @@ export function listExpiringTools(days = 30): Promise<CalibrationDueView[]> {
   return http.get<CalibrationDueView[]>(`/erp/v1/qc/metrology/tool/expiring?days=${days}`);
 }
 
+/** 冻结校准已超期的启用量具，返回冻结数量 */
+export function freezeOverdueTools(): Promise<number> {
+  return http.post<number>('/erp/v1/qc/metrology/tool/freeze-overdue');
+}
+
 /** 新增量具 */
 export function createTool(input: MeasuringToolInput): Promise<MeasuringToolView> {
   return http.post<MeasuringToolView>('/erp/v1/qc/metrology/tool', input);

@@ -8,6 +8,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Select,
   Space,
   Table,
@@ -25,6 +26,7 @@ import {
   createCalibrationPlan,
   createTool,
   createToolLoan,
+  freezeOverdueTools,
   listExpiringTools,
   pageCalibrationPlans,
   pageCalibrationRecords,
@@ -740,6 +742,19 @@ function ToolTab({ notify }: { notify: () => void }) {
           >
             {t('qc.tool.addAction')}
           </Button>
+        ) : null}
+        {hasPermission('sys:erp:qc:metrology:update') ? (
+          <Popconfirm
+            title={t('qc.tool.freezeOverdueConfirm')}
+            onConfirm={async () => {
+              const count = await freezeOverdueTools();
+              message.success(t('qc.tool.freezeOverdueDone', { count }));
+              setVersion((value) => value + 1);
+              notify();
+            }}
+          >
+            <Button danger>{t('qc.tool.freezeOverdueAction')}</Button>
+          </Popconfirm>
         ) : null}
       </Space>
       {due.length > 0 ? (
