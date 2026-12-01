@@ -341,6 +341,19 @@ function CubeTab() {
             </Button>
           );
         }
+        if (dimension === 'WAREHOUSE') {
+          return (
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                navigate(`/erp/scm/stock?warehouseId=${encodeURIComponent(row.dimensionKey)}`)
+              }
+            >
+              {t('bi.cube.drill')}
+            </Button>
+          );
+        }
         return '-';
       },
     },

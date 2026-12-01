@@ -41,8 +41,13 @@ interface TabProps {
   refreshKey: number;
 }
 
+/** 库存余额页签入参：关键字 + 仓库过滤 + 调整后刷新版本 */
+interface BalanceTabProps extends TabProps {
+  warehouseId?: number;
+}
+
 /** 库存余额页签 */
-function BalanceTab({ keyword, refreshKey }: TabProps) {
+function BalanceTab({ keyword, warehouseId, refreshKey }: BalanceTabProps) {
   const { t } = useI18n();
   const [data, setData] = useState<StockBalanceView[]>([]);
   const [loading, setLoading] = useState(false);
@@ -50,12 +55,12 @@ function BalanceTab({ keyword, refreshKey }: TabProps) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const page = await pageStockBalances({ size: 50, keyword });
+      const page = await pageStockBalances({ size: 50, keyword, warehouseId });
       setData(page.records);
     } finally {
       setLoading(false);
     }
-  }, [keyword]);
+  }, [keyword, warehouseId]);
 
   useEffect(() => {
     void load();
@@ -213,6 +218,11 @@ export default function StockPage() {
   const { t } = useI18n();
   const [searchParams] = useSearchParams();
   const [keyword, setKeyword] = useState(searchParams.get('keyword') ?? '');
+  const [warehouseId, setWarehouseId] = useState<number | undefined>(() => {
+    const value = searchParams.get('warehouseId');
+    const parsed = Number(value);
+    return value && Number.isFinite(parsed) ? parsed : undefined;
+  });
   const [refreshKey, setRefreshKey] = useState(0);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [items, setItems] = useState<ErpItem[]>([]);
@@ -284,7 +294,7 @@ export default function StockPage() {
     {
       key: 'balance',
       label: t('scm.stock.tabBalance'),
-      children: <BalanceTab keyword={keyword} refreshKey={refreshKey} />,
+      children: <BalanceTab keyword={keyword} warehouseId={warehouseId} refreshKey={refreshKey} />,
     },
     {
       key: 'movement',
@@ -307,6 +317,11 @@ export default function StockPage() {
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
+        {warehouseId !== undefined ? (
+          <Tag closable onClose={() => setWarehouseId(undefined)}>
+            {t('scm.common.warehouse')} #{warehouseId}
+          </Tag>
+        ) : null}
         {hasPermission('sys:erp:stock:adjust') ? (
           <Button type="primary" onClick={openAdjust}>
             {t('scm.stock.adjust')}

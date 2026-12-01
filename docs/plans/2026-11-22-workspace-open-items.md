@@ -18,7 +18,7 @@
 | 待做事项 | 按条目见 §一 | 3D 0（T8.1–T8.8 已逐项核代码收口，2026-11-28）、支付 2（部署侧 + 集成测试）、文件 0（批次 7 已收口）、其他服务 9+、网关 2 |
 | 阻塞 | 6 项（B1/B4 已收口） | 其中 P0 风险 1 项（B2 国产库） |
 | 已知 Bug / 缺陷 | 0 项 + 2 项限制 | D1/D2/D3 均已消除（D2 2026-11-27 实跑取证）；L1/L2 为长期限制 |
-| 工作区未提交 | 8 改 + 12 新增 | 测试与覆盖率基线 |
+| 工作区未提交 | 0（2026-12-01 复核） | 主仓与 `origin/main` 同步；历史 CI repro 工作树已清理 |
 
 ---
 
@@ -124,25 +124,12 @@
 
 ---
 
-## 四、工作区未提交（2026-11-22 快照）
+## 四、工作区未提交（2026-12-01 复核）
 
-**已修改 8 个**：
-
-- `scripts/ci/coverage-baseline.json`
-- `whale-common-core`：`BizExceptionTest`、`LocaleSupportTest`
-- `whale-monitor`：`HubOverviewAggregatorTest`
-- `whale-ops-alert`：`AlertSilenceServiceImplTest`
-- `whale-service-file`：`LocalChunkUploadStoreTest`、`StoragePluginRegistryTest`、`LocalStoragePluginTest`
-
-**新增未跟踪 12 项**：
-
-- `whale-monitor`：`config/`、`HubAggregateTest`、`HubHallStateTest`、`HubOverviewControllerTest`、`HubOverviewProviderTest`、`HubProbeTest`
-- `whale-ops-audit`：`AuditOverviewStatQueryImplTest`
-- `whale-scene`：`ErpManufacturingBoardClientTest`
-- `whale-service-file`：`FileShareServiceImplQueryTest`、`FileLibraryStatQueryImplTest`、`StorageTypeBackfillRunnerTest`
-- `whale-service-pay`：`PayOverviewStatQueryImplTest`
-
-处理建议：先跑对应模块 `mvn test` + `checkstyle:check`，确认属于覆盖率基线校准后单独提交，不与文档混提。
+- 主仓 `git status --porcelain` 为空，`main` 与 `origin/main` 同步（2026-12-01）。
+- 2026-11-22 快照中的 8 改 + 12 新增已随覆盖率基线校准批次提交，不再单列。
+- `.toolchains/ci-repro` 历史 repro 工作树（406 项差异，均为已合入主线的旧格式/旧功能副本）已清理；`prettier-repro`、`push-repro` 两个干净工作树保留。
+- C 盘 `~/.m2/repository/com/bluewhale` 项目构件已清理归零，本地构建统一走 `mvn` + `F:\respository\maven`。
 
 ---
 
@@ -169,6 +156,7 @@
 | API 路径漂移门禁 D1（2 处 FAIL） | 已消除（2026-11-26 复核 PASS） |
 | 王城冒烟 D2（旧断言失败） | 已消除（2026-11-27 实跑 25 项全绿，连跑两次） |
 | 集显性能门禁复跑（S9 后回归确认） | 已通过（2026-11-27，fps 15.8 / DC 464 / tri 313,632，门禁全绿） |
+| ERP M4/M5/M6 增量（组织历史、试用期、打卡明细、入职/合同材料、薪资年度汇算、绩效调薪联动、M5 质量/设备/计量增强、M6 多维/驾驶舱增强） | 已完成（2026-12-01，见 ERP 全景计划 §14.19–§16.11） |
 | 本汇总文档 | 已完成 |
 
 ## 七、待做项
