@@ -70,6 +70,7 @@ interface InspectionFormValues {
   itemCode: string;
   lotNo?: string;
   quantity?: number;
+  aqlLevel?: number;
   supplierCode?: string;
   inspector?: string;
   inspectDate: Dayjs;
@@ -77,6 +78,9 @@ interface InspectionFormValues {
   remark?: string;
   items: Array<{ itemName: string; standardValue?: string }>;
 }
+
+/** 可选 AQL 抽样水平（%） */
+const AQL_LEVELS = [0.65, 1.0, 1.5, 2.5, 4.0];
 
 /** 不合格品登记表单值 */
 interface NcrFormValues {
@@ -148,6 +152,7 @@ function InspectionCreateModal({
       itemCode: values.itemCode,
       lotNo: values.lotNo,
       quantity: Number(values.quantity ?? 0),
+      aqlLevel: values.aqlLevel,
       supplierCode: values.supplierCode,
       inspector: values.inspector,
       inspectDate: values.inspectDate.format('YYYY-MM-DD'),
@@ -228,6 +233,14 @@ function InspectionCreateModal({
             rules={[{ required: true, message: t('qc.inspection.quantityRequired') }]}
           >
             <InputNumber min={0} precision={4} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="aqlLevel" label={t('qc.inspection.aqlLevel')}>
+            <Select
+              allowClear
+              placeholder={t('qc.inspection.aqlPlaceholder')}
+              style={{ width: 140 }}
+              options={AQL_LEVELS.map((level) => ({ value: level, label: String(level) }))}
+            />
           </Form.Item>
           <Form.Item name="supplierCode" label={t('qc.inspection.supplierCode')}>
             <Input maxLength={64} style={{ width: 160 }} />
@@ -737,6 +750,15 @@ function InspectionTab({ notify }: { notify: () => void }) {
       render: quantity,
     },
     {
+      title: t('qc.inspection.samplingPlan'),
+      key: 'sampling',
+      width: 150,
+      render: (_, record) =>
+        record.sampleSize == null
+          ? '-'
+          : `${record.sampleSize} / ${record.acceptNumber ?? '-'} / ${record.rejectNumber ?? '-'}`,
+    },
+    {
       title: t('common.status'),
       dataIndex: 'status',
       key: 'status',
@@ -877,6 +899,11 @@ function InspectionTab({ notify }: { notify: () => void }) {
               </Descriptions.Item>
               <Descriptions.Item label={t('qc.inspection.quantityRange')}>
                 {quantity(detail.quantity)} / {quantity(detail.inspectedQuantity)}
+              </Descriptions.Item>
+              <Descriptions.Item label={t('qc.inspection.samplingPlan')}>
+                {detail.sampleSize == null
+                  ? '-'
+                  : `AQL ${detail.aqlLevel} / n=${detail.sampleSize} / Ac=${detail.acceptNumber} / Re=${detail.rejectNumber}`}
               </Descriptions.Item>
               <Descriptions.Item label={t('qc.tool.toolLabel')}>
                 {detail.toolNo ?? '-'}

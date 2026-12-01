@@ -201,6 +201,10 @@ public class InspectionRepositoryImpl implements InspectionRepository {
         order.setLotNo(entity.getLotNo());
         order.setQuantity(entity.getQuantity());
         order.setInspectedQuantity(entity.getInspectedQuantity());
+        order.setAqlLevel(entity.getAqlLevel());
+        order.setSampleSize(entity.getSampleSize());
+        order.setAcceptNumber(entity.getAcceptNumber());
+        order.setRejectNumber(entity.getRejectNumber());
         order.setSupplierCode(entity.getSupplierCode());
         order.setStatus(entity.getStatus());
         order.setInspector(entity.getInspector());
@@ -246,6 +250,10 @@ public class InspectionRepositoryImpl implements InspectionRepository {
         entity.setLotNo(order.getLotNo());
         entity.setQuantity(order.getQuantity());
         entity.setInspectedQuantity(order.getInspectedQuantity());
+        entity.setAqlLevel(order.getAqlLevel());
+        entity.setSampleSize(order.getSampleSize());
+        entity.setAcceptNumber(order.getAcceptNumber());
+        entity.setRejectNumber(order.getRejectNumber());
         entity.setSupplierCode(order.getSupplierCode());
         entity.setStatus(order.getStatus());
         entity.setInspector(order.getInspector());

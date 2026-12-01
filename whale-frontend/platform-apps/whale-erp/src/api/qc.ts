@@ -44,6 +44,10 @@ export interface InspectionView {
   lotNo?: string;
   quantity: number;
   inspectedQuantity: number;
+  aqlLevel?: number;
+  sampleSize?: number;
+  acceptNumber?: number;
+  rejectNumber?: number;
   supplierCode?: string;
   status: string;
   inspector?: string;
@@ -63,6 +67,7 @@ export interface InspectionCreateInput {
   itemCode: string;
   lotNo?: string;
   quantity: number;
+  aqlLevel?: number;
   supplierCode?: string;
   inspector?: string;
   inspectDate: string;

@@ -89,6 +89,7 @@ public class QualityInspectionAppServiceImpl implements QualityInspectionAppServ
         order.setLotNo(command.getLotNo());
         order.setQuantity(command.getQuantity());
         order.setInspectedQuantity(BigDecimal.ZERO);
+        order.applySampling(command.getAqlLevel(), command.getQuantity());
         order.setSupplierCode(command.getSupplierCode());
         order.setStatus(QcStatus.INSPECTION_DRAFT);
         order.setInspector(command.getInspector());

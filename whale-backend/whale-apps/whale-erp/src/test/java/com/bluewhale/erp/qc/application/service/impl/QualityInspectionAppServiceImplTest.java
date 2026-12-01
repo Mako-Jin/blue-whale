@@ -77,6 +77,36 @@ class QualityInspectionAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("填写 AQL 水平时建单自动计算抽样方案")
+    void shouldApplyAqlSamplingOnCreate() {
+        when(itemCatalog.findByCode("M001")).thenReturn(Optional.of(item()));
+        when(inspectionRepository.nextOrderNo(any())).thenReturn("QC-20261104-0001");
+        InspectionCreateCommand command = command();
+        command.setAqlLevel(new BigDecimal("2.5"));
+
+        InspectionView view = service.createInspection(command);
+
+        assertEquals(0, new BigDecimal("2.5").compareTo(view.getAqlLevel()));
+        assertEquals(3, view.getSampleSize());
+        assertEquals(0, view.getAcceptNumber());
+        assertEquals(1, view.getRejectNumber());
+    }
+
+    @Test
+    @DisplayName("未填写 AQL 水平时抽样字段为空")
+    void shouldClearSamplingWithoutAql() {
+        when(itemCatalog.findByCode("M001")).thenReturn(Optional.of(item()));
+        when(inspectionRepository.nextOrderNo(any())).thenReturn("QC-20261104-0001");
+
+        InspectionView view = service.createInspection(command());
+
+        assertEquals(null, view.getAqlLevel());
+        assertEquals(null, view.getSampleSize());
+        assertEquals(null, view.getAcceptNumber());
+        assertEquals(null, view.getRejectNumber());
+    }
+
+    @Test
     @DisplayName("物料不存在时拒绝建单")
     void shouldRejectMissingItem() {
         when(itemCatalog.findByCode("M001")).thenReturn(Optional.empty());

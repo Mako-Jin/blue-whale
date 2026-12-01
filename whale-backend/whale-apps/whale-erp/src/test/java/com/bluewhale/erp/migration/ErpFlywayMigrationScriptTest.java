@@ -1000,6 +1000,26 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V55 检验单 AQL 抽样列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V55 为检验单追加 AQL 抽样列")
+    void inspectionAqlMigrationShouldAddColumns() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V55__qc_inspection_aql.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of(), extractTables(script), "V55 仅追加列，不新建表");
+        assertTrue(content.contains("ALTER TABLE erp_qc_inspection_order"), "应修改检验单表");
+        assertTrue(content.contains("aql_level"), "应包含 AQL 水平列");
+        assertTrue(content.contains("sample_size"), "应包含抽样数量列");
+        assertTrue(content.contains("accept_number"), "应包含接收数列");
+        assertTrue(content.contains("reject_number"), "应包含拒收数列");
+        assertFalse(content.toUpperCase().contains("DROP "), "迁移不得包含 DROP");
+        assertFalse(content.toUpperCase().contains("TRUNCATE"), "迁移不得包含 TRUNCATE");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

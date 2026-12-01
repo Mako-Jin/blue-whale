@@ -52,6 +52,18 @@ public class InspectionOrder {
     /** 已检验数量 */
     private BigDecimal inspectedQuantity;
 
+    /** AQL 抽样水平（%） */
+    private BigDecimal aqlLevel;
+
+    /** 抽样数量 */
+    private Integer sampleSize;
+
+    /** 接收数 Ac */
+    private Integer acceptNumber;
+
+    /** 拒收数 Re */
+    private Integer rejectNumber;
+
     /** 供应商编码（IQC） */
     private String supplierCode;
 
@@ -78,6 +90,27 @@ public class InspectionOrder {
 
     /** 检验项 */
     private List<InspectionItem> items;
+
+    /**
+     * 按 AQL 水平计算抽样方案；未填写 AQL 时清空抽样字段。
+     *
+     * @param level   AQL 水平(%)
+     * @param lotSize 送检批量
+     */
+    public void applySampling(BigDecimal level, BigDecimal lotSize) {
+        if (level == null) {
+            aqlLevel = null;
+            sampleSize = null;
+            acceptNumber = null;
+            rejectNumber = null;
+            return;
+        }
+        AqlSampler sampler = AqlSampler.of(level, lotSize);
+        aqlLevel = sampler.getAqlLevel();
+        sampleSize = sampler.getSampleSize();
+        acceptNumber = sampler.getAcceptNumber();
+        rejectNumber = sampler.getRejectNumber();
+    }
 
     /**
      * 校验建单数据。

@@ -40,6 +40,9 @@ public class InspectionCreateCommand {
     @NotNull
     private BigDecimal quantity;
 
+    /** AQL 抽样水平（%），可空；填写时自动计算样本量与 Ac/Re */
+    private BigDecimal aqlLevel;
+
     /** 供应商编码（IQC） */
     private String supplierCode;
 

@@ -49,6 +49,18 @@ public class InspectionView {
     /** 已检验数量 */
     private BigDecimal inspectedQuantity;
 
+    /** AQL 抽样水平（%） */
+    private BigDecimal aqlLevel;
+
+    /** 抽样数量 */
+    private Integer sampleSize;
+
+    /** 接收数 Ac */
+    private Integer acceptNumber;
+
+    /** 拒收数 Re */
+    private Integer rejectNumber;
+
     /** 供应商编码 */
     private String supplierCode;
 
@@ -95,6 +107,10 @@ public class InspectionView {
         view.setLotNo(order.getLotNo());
         view.setQuantity(order.getQuantity());
         view.setInspectedQuantity(order.getInspectedQuantity());
+        view.setAqlLevel(order.getAqlLevel());
+        view.setSampleSize(order.getSampleSize());
+        view.setAcceptNumber(order.getAcceptNumber());
+        view.setRejectNumber(order.getRejectNumber());
         view.setSupplierCode(order.getSupplierCode());
         view.setStatus(order.getStatus());
         view.setInspector(order.getInspector());
