@@ -710,6 +710,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V39 组织历史版本表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V39 组织历史版本表与索引齐全")
+    void orgHistoryMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V39__hr_org_history.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V39__hr_org_history.sql"));
+        assertEquals(Set.of("erp_hr_org_history"), tables, "V39 应创建 1 张组织历史表");
+        assertTrue(content.contains("org_code"), "应包含组织编码列");
+        assertTrue(content.contains("change_type"), "应包含变更类型列");
+        assertTrue(content.contains("changed_at"), "应包含变更时间列");
+        assertTrue(content.contains("idx_hr_org_history_code"), "组织历史按组织+时间建索引");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "组织历史表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -15,6 +15,18 @@ public final class HrStatus {
     /** 组织停用 */
     public static final String ORG_DISABLED = "DISABLED";
 
+    /** 组织变更：新增 */
+    public static final String ORG_CHANGE_CREATE = "CREATE";
+
+    /** 组织变更：编辑 */
+    public static final String ORG_CHANGE_UPDATE = "UPDATE";
+
+    /** 组织变更：启用 */
+    public static final String ORG_CHANGE_ENABLE = "ENABLE";
+
+    /** 组织变更：停用 */
+    public static final String ORG_CHANGE_DISABLE = "DISABLE";
+
     /** 员工在职 */
     public static final String EMPLOYEE_ACTIVE = "ACTIVE";
 

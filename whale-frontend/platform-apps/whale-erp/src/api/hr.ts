@@ -36,6 +36,19 @@ export interface OrgUnitInput {
   remark?: string;
 }
 
+/** 组织历史版本 */
+export interface OrgHistoryView {
+  id: number;
+  orgCode: string;
+  changeType: string;
+  name: string;
+  parentCode?: string;
+  manager?: string;
+  status: string;
+  remark?: string;
+  changedAt: string;
+}
+
 /** 员工档案 */
 export interface EmployeeView {
   id: number;
@@ -615,6 +628,11 @@ export function updateHrOrg(code: string, input: OrgUnitInput): Promise<OrgUnitV
 /** 组织启停：停用级联全部下级组织 */
 export function changeHrOrgStatus(code: string, status: string): Promise<OrgUnitView[]> {
   return http.post<OrgUnitView[]>(`/erp/v1/hr/org/${code}/status`, { status });
+}
+
+/** 查询组织历史版本 */
+export function listOrgHistory(code: string): Promise<OrgHistoryView[]> {
+  return http.get<OrgHistoryView[]>(`/erp/v1/hr/org/${code}/history`);
 }
 
 /** 员工分页 */

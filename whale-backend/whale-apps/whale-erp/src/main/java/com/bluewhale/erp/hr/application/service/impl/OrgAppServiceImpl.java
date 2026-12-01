@@ -4,17 +4,21 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.hr.application.command.OrgStatusCommand;
 import com.bluewhale.erp.hr.application.command.OrgUnitSaveCommand;
 import com.bluewhale.erp.hr.application.service.OrgAppService;
+import com.bluewhale.erp.hr.application.view.OrgHistoryView;
 import com.bluewhale.erp.hr.application.view.OrgUnitView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
+import com.bluewhale.erp.hr.domain.model.OrgHistory;
 import com.bluewhale.erp.hr.domain.model.OrgUnit;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
+import com.bluewhale.erp.hr.domain.repository.HrOrgHistoryRepository;
 import com.bluewhale.erp.hr.domain.repository.HrOrgRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -37,6 +41,8 @@ import java.util.stream.Collectors;
 public class OrgAppServiceImpl implements OrgAppService {
 
     private final HrOrgRepository orgRepository;
+
+    private final HrOrgHistoryRepository orgHistoryRepository;
 
     private final EmployeeRepository employeeRepository;
 
@@ -61,6 +67,7 @@ public class OrgAppServiceImpl implements OrgAppService {
         org.setRemark(command.getRemark());
         org.validate();
         orgRepository.insert(org);
+        recordHistory(org, HrStatus.ORG_CHANGE_CREATE);
         return OrgUnitView.of(org);
     }
 
@@ -77,6 +84,7 @@ public class OrgAppServiceImpl implements OrgAppService {
         org.setRemark(command.getRemark());
         org.validate();
         orgRepository.update(org);
+        recordHistory(org, HrStatus.ORG_CHANGE_UPDATE);
         return OrgUnitView.of(org);
     }
 
@@ -87,20 +95,29 @@ public class OrgAppServiceImpl implements OrgAppService {
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.ORG_NOT_FOUND));
         target.changeStatus(command.getStatus());
         if (!target.enabled()) {
-            return disableSubtree(target);
+            return disableSubtree(target, LocalDateTime.now());
         }
         requireEnabledParent(target.getParentCode());
         orgRepository.update(target);
+        recordHistory(target, HrStatus.ORG_CHANGE_ENABLE);
         return List.of(OrgUnitView.of(target));
+    }
+
+    @Override
+    public List<OrgHistoryView> history(String code) {
+        orgRepository.findByCode(code)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.ORG_NOT_FOUND));
+        return orgHistoryRepository.listByOrg(code).stream().map(OrgHistoryView::of).toList();
     }
 
     /**
      * 级联停用整棵子树，子树内存在在职员工时拒绝。
      *
      * @param target 停用根组织
+     * @param changedAt 变更时间
      * @return 受影响的组织列表
      */
-    private List<OrgUnitView> disableSubtree(OrgUnit target) {
+    private List<OrgUnitView> disableSubtree(OrgUnit target, LocalDateTime changedAt) {
         List<OrgUnit> subtree = collectSubtree(orgRepository.list(new HrQuery()), target);
         Set<String> codes = subtree.stream().map(OrgUnit::getCode).collect(Collectors.toSet());
         boolean hasActiveEmployee = employeeRepository.listActive().stream()
@@ -113,6 +130,7 @@ public class OrgAppServiceImpl implements OrgAppService {
         for (OrgUnit org : subtree) {
             org.changeStatus(HrStatus.ORG_DISABLED);
             orgRepository.update(org);
+            recordHistory(org, HrStatus.ORG_CHANGE_DISABLE, changedAt);
             views.add(OrgUnitView.of(org));
         }
         return views;
@@ -142,6 +160,27 @@ public class OrgAppServiceImpl implements OrgAppService {
             queue.addAll(children.getOrDefault(current.getCode(), List.of()));
         }
         return result;
+    }
+
+    /**
+     * 记录组织变更快照（变更时间为当前时间）。
+     *
+     * @param org        组织
+     * @param changeType 变更类型
+     */
+    private void recordHistory(OrgUnit org, String changeType) {
+        recordHistory(org, changeType, LocalDateTime.now());
+    }
+
+    /**
+     * 记录组织变更快照。
+     *
+     * @param org        组织
+     * @param changeType 变更类型
+     * @param changedAt  变更时间
+     */
+    private void recordHistory(OrgUnit org, String changeType, LocalDateTime changedAt) {
+        orgHistoryRepository.append(OrgHistory.snapshot(org, changeType, changedAt));
     }
 
     /**

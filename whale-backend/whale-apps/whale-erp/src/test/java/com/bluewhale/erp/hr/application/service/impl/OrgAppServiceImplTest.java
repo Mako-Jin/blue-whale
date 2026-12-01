@@ -4,16 +4,20 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.hr.application.command.OrgStatusCommand;
 import com.bluewhale.erp.hr.application.command.OrgUnitSaveCommand;
+import com.bluewhale.erp.hr.application.view.OrgHistoryView;
 import com.bluewhale.erp.hr.application.view.OrgUnitView;
 import com.bluewhale.erp.hr.domain.model.Employee;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
+import com.bluewhale.erp.hr.domain.model.OrgHistory;
 import com.bluewhale.erp.hr.domain.model.OrgUnit;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
+import com.bluewhale.erp.hr.domain.repository.HrOrgHistoryRepository;
 import com.bluewhale.erp.hr.domain.repository.HrOrgRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,9 +39,12 @@ class OrgAppServiceImplTest {
 
     private final HrOrgRepository orgRepository = mock(HrOrgRepository.class);
 
+    private final HrOrgHistoryRepository orgHistoryRepository = mock(HrOrgHistoryRepository.class);
+
     private final EmployeeRepository employeeRepository = mock(EmployeeRepository.class);
 
-    private final OrgAppServiceImpl service = new OrgAppServiceImpl(orgRepository, employeeRepository);
+    private final OrgAppServiceImpl service = new OrgAppServiceImpl(
+            orgRepository, orgHistoryRepository, employeeRepository);
 
     @Test
     @DisplayName("新增顶级组织默认启用")
@@ -48,6 +55,7 @@ class OrgAppServiceImplTest {
 
         assertEquals(HrStatus.ORG_ENABLED, view.getStatus());
         verify(orgRepository).insert(any(OrgUnit.class));
+        verify(orgHistoryRepository).append(any(OrgHistory.class));
     }
 
     @Test
@@ -96,6 +104,7 @@ class OrgAppServiceImplTest {
 
         assertEquals("集团总部", view.getName());
         verify(orgRepository).update(any(OrgUnit.class));
+        verify(orgHistoryRepository).append(any(OrgHistory.class));
     }
 
     @Test
@@ -142,6 +151,7 @@ class OrgAppServiceImplTest {
         assertEquals(HrStatus.ORG_DISABLED, child.getStatus());
         assertEquals(HrStatus.ORG_DISABLED, grandchild.getStatus());
         verify(orgRepository, times(3)).update(any(OrgUnit.class));
+        verify(orgHistoryRepository, times(3)).append(any(OrgHistory.class));
     }
 
     @Test
@@ -193,6 +203,7 @@ class OrgAppServiceImplTest {
         assertEquals(1, views.size());
         assertEquals(HrStatus.ORG_ENABLED, child.getStatus());
         verify(orgRepository, times(1)).update(any(OrgUnit.class));
+        verify(orgHistoryRepository, times(1)).append(any(OrgHistory.class));
     }
 
     @Test
@@ -216,6 +227,28 @@ class OrgAppServiceImplTest {
 
         assertEquals(1, views.size());
         assertEquals("ORG-01", views.get(0).getCode());
+    }
+
+    @Test
+    @DisplayName("组织历史版本按变更时间返回")
+    void shouldListHistory() {
+        when(orgRepository.findByCode("ORG-01")).thenReturn(Optional.of(org()));
+        OrgHistory history = OrgHistory.snapshot(org(), HrStatus.ORG_CHANGE_UPDATE, LocalDateTime.now());
+        when(orgHistoryRepository.listByOrg("ORG-01")).thenReturn(List.of(history));
+
+        List<OrgHistoryView> views = service.history("ORG-01");
+
+        assertEquals(1, views.size());
+        assertEquals(HrStatus.ORG_CHANGE_UPDATE, views.get(0).getChangeType());
+    }
+
+    @Test
+    @DisplayName("查询不存在组织的历史版本按 404 处理")
+    void shouldRejectHistoryOfMissingOrg() {
+        when(orgRepository.findByCode("ORG-09")).thenReturn(Optional.empty());
+
+        assertEquals(ErpErrorCode.ORG_NOT_FOUND, assertThrows(BizException.class,
+                () -> service.history("ORG-09")).getCode());
     }
 
     /**

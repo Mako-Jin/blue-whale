@@ -49,6 +49,7 @@ import {
   interviewResultLabel,
   listExpiringContracts,
   listHrOrgs,
+  listOrgHistory,
   offerStatusColor,
   offerStatusLabel,
   pageCandidates,
@@ -73,12 +74,26 @@ import {
   type EmploymentChangeView,
   type HeadcountView,
   type OfferView,
+  type OrgHistoryView,
   type OrgUnitView,
   type PositionView,
 } from '../api/hr';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
 import { money } from '../utils/scm';
+
+/** 组织变更类型文案 */
+function orgChangeTypeLabel(type: string, translate: (key: MessageKey) => string): string {
+  const map: Record<string, MessageKey> = {
+    CREATE: 'ehr.org.changeType.CREATE',
+    UPDATE: 'ehr.org.changeType.UPDATE',
+    ENABLE: 'ehr.org.changeType.ENABLE',
+    DISABLE: 'ehr.org.changeType.DISABLE',
+  };
+  const key = map[type];
+  return key ? translate(key) : type;
+}
 
 /** 组织表单值 */
 interface OrgFormValues {
@@ -1692,6 +1707,10 @@ export default function EmployeePage() {
   const [version, setVersion] = useState(0);
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [editingOrg, setEditingOrg] = useState<OrgUnitView | null>(null);
+  const [orgHistoryOpen, setOrgHistoryOpen] = useState(false);
+  const [orgHistoryCode, setOrgHistoryCode] = useState('');
+  const [orgHistory, setOrgHistory] = useState<OrgHistoryView[]>([]);
+  const [orgHistoryLoading, setOrgHistoryLoading] = useState(false);
   const [employeeModalOpen, setEmployeeModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<EmployeeView | null>(null);
   const [changeModalOpen, setChangeModalOpen] = useState(false);
@@ -1783,6 +1802,41 @@ export default function EmployeePage() {
     setVersion((value) => value + 1);
   };
 
+  const openOrgHistory = async (record: OrgUnitView) => {
+    setOrgHistoryCode(record.code);
+    setOrgHistoryOpen(true);
+    setOrgHistoryLoading(true);
+    try {
+      setOrgHistory(await listOrgHistory(record.code));
+    } finally {
+      setOrgHistoryLoading(false);
+    }
+  };
+
+  const orgHistoryColumns: TableProps<OrgHistoryView>['columns'] = [
+    { title: t('ehr.org.changeTime'), dataIndex: 'changedAt', key: 'changedAt', width: 170 },
+    {
+      title: t('ehr.org.changeType'),
+      dataIndex: 'changeType',
+      key: 'changeType',
+      width: 110,
+      render: (value: string) => orgChangeTypeLabel(value, t),
+    },
+    { title: t('ehr.org.name'), dataIndex: 'name', key: 'name' },
+    { title: t('ehr.org.parent'), dataIndex: 'parentCode', key: 'parentCode', width: 130 },
+    { title: t('common.owner'), dataIndex: 'manager', key: 'manager', width: 110 },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 90,
+      render: (value) => (
+        <Tag color={hrStatusColor(String(value))}>{hrStatusLabel(String(value), t)}</Tag>
+      ),
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+  ];
+
   const orgColumns: TableProps<OrgUnitView>['columns'] = [
     { title: t('ehr.org.code'), dataIndex: 'code', key: 'code', width: 140 },
     { title: t('ehr.org.name'), dataIndex: 'name', key: 'name' },
@@ -1800,34 +1854,40 @@ export default function EmployeePage() {
     {
       title: t('common.actions'),
       key: 'action',
-      width: 160,
-      render: (_, record) =>
-        hasPermission('sys:erp:hr:org:update') ? (
-          <Space size="small">
-            <Button
-              type="link"
-              size="small"
-              onClick={() => {
-                setEditingOrg(record);
-                setOrgModalOpen(true);
-              }}
-            >
-              {t('common.edit')}
-            </Button>
-            <Popconfirm
-              title={
-                record.status === 'ENABLED'
-                  ? t('ehr.org.confirmDisable')
-                  : t('ehr.org.confirmEnable')
-              }
-              onConfirm={() => handleOrgStatus(record)}
-            >
-              <Button type="link" size="small" danger={record.status === 'ENABLED'}>
-                {record.status === 'ENABLED' ? t('ehr.org.disable') : t('ehr.org.enable')}
+      width: 220,
+      render: (_, record) => (
+        <Space size="small">
+          <Button type="link" size="small" onClick={() => void openOrgHistory(record)}>
+            {t('ehr.org.history')}
+          </Button>
+          {hasPermission('sys:erp:hr:org:update') ? (
+            <>
+              <Button
+                type="link"
+                size="small"
+                onClick={() => {
+                  setEditingOrg(record);
+                  setOrgModalOpen(true);
+                }}
+              >
+                {t('common.edit')}
               </Button>
-            </Popconfirm>
-          </Space>
-        ) : null,
+              <Popconfirm
+                title={
+                  record.status === 'ENABLED'
+                    ? t('ehr.org.confirmDisable')
+                    : t('ehr.org.confirmEnable')
+                }
+                onConfirm={() => handleOrgStatus(record)}
+              >
+                <Button type="link" size="small" danger={record.status === 'ENABLED'}>
+                  {record.status === 'ENABLED' ? t('ehr.org.disable') : t('ehr.org.enable')}
+                </Button>
+              </Popconfirm>
+            </>
+          ) : null}
+        </Space>
+      ),
     },
   ];
 
@@ -2418,6 +2478,23 @@ export default function EmployeePage() {
           setVersion((value) => value + 1);
         }}
       />
+      <Modal
+        open={orgHistoryOpen}
+        title={t('ehr.org.historyTitle', { code: orgHistoryCode })}
+        footer={null}
+        width={900}
+        onCancel={() => setOrgHistoryOpen(false)}
+        destroyOnHidden
+      >
+        <Table<OrgHistoryView>
+          rowKey="id"
+          size="small"
+          loading={orgHistoryLoading}
+          columns={orgHistoryColumns}
+          dataSource={orgHistory}
+          pagination={false}
+        />
+      </Modal>
       <EmployeeModal
         open={employeeModalOpen}
         orgs={orgs}

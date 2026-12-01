@@ -2,6 +2,7 @@ package com.bluewhale.erp.hr.application.service;
 
 import com.bluewhale.erp.hr.application.command.OrgStatusCommand;
 import com.bluewhale.erp.hr.application.command.OrgUnitSaveCommand;
+import com.bluewhale.erp.hr.application.view.OrgHistoryView;
 import com.bluewhale.erp.hr.application.view.OrgUnitView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 
@@ -47,4 +48,12 @@ public interface OrgAppService {
      * @return 受影响的组织列表
      */
     List<OrgUnitView> changeStatus(String code, OrgStatusCommand command);
+
+    /**
+     * 查询组织历史版本（按变更时间倒序）。
+     *
+     * @param code 组织编码
+     * @return 历史记录
+     */
+    List<OrgHistoryView> history(String code);
 }

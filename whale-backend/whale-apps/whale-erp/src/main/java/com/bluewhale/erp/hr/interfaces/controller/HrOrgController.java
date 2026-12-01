@@ -7,6 +7,7 @@ import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.hr.application.command.OrgStatusCommand;
 import com.bluewhale.erp.hr.application.command.OrgUnitSaveCommand;
 import com.bluewhale.erp.hr.application.service.OrgAppService;
+import com.bluewhale.erp.hr.application.view.OrgHistoryView;
 import com.bluewhale.erp.hr.application.view.OrgUnitView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import jakarta.validation.Valid;
@@ -87,5 +88,17 @@ public class HrOrgController {
     public Result<List<OrgUnitView>> changeStatus(@PathVariable String code,
                                                   @Valid @RequestBody OrgStatusCommand command) {
         return Result.ok(orgAppService.changeStatus(code, command));
+    }
+
+    /**
+     * 组织历史版本（按变更时间倒序）。
+     *
+     * @param code 组织编码
+     * @return 历史记录
+     */
+    @GetMapping("/{code}/history")
+    @RequirePermission("sys:erp:hr:org:list")
+    public Result<List<OrgHistoryView>> history(@PathVariable String code) {
+        return Result.ok(orgAppService.history(code));
     }
 }
