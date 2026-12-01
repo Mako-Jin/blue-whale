@@ -9,11 +9,14 @@ import com.bluewhale.erp.interfaces.support.PageParams;
 import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanReturnCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanSaveCommand;
 import com.bluewhale.erp.qc.application.service.MetrologyAppService;
 import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationPlanView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
+import com.bluewhale.erp.qc.application.view.ToolLoanView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -190,5 +193,56 @@ public class QcMetrologyController {
     @AuditLog(operation = "登记量具校准", targetType = "erp_qc_calibration_record", type = OperateType.CREATE)
     public Result<CalibrationRecordView> calibrate(@Valid @RequestBody CalibrationRecordCommand command) {
         return Result.ok(metrologyAppService.calibrate(command));
+    }
+
+    /**
+     * 量具借还分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 借还记录分页
+     */
+    @GetMapping("/loan/page")
+    @RequirePermission("sys:erp:qc:metrology:list")
+    public Result<PageResult<ToolLoanView>> pageLoans(
+            @ModelAttribute QcQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(metrologyAppService.pageLoans(query));
+    }
+
+    /**
+     * 量具借出登记。
+     *
+     * @param command 借出命令
+     * @return 借还记录
+     */
+    @PostMapping("/loan")
+    @RequirePermission("sys:erp:qc:metrology:add")
+    @AuditLog(operation = "量具借出登记", targetType = "erp_qc_tool_loan", type = OperateType.CREATE)
+    public Result<ToolLoanView> createLoan(@Valid @RequestBody ToolLoanSaveCommand command) {
+        return Result.ok(metrologyAppService.createLoan(command));
+    }
+
+    /**
+     * 量具归还登记。
+     *
+     * @param id 借还记录主键
+     * @param command 归还命令
+     * @return 借还记录
+     */
+    @PostMapping("/loan/{id}/return")
+    @RequirePermission("sys:erp:qc:metrology:update")
+    @AuditLog(operation = "量具归还登记", targetType = "erp_qc_tool_loan", type = OperateType.UPDATE)
+    public Result<ToolLoanView> returnLoan(@PathVariable Long id,
+                                           @Valid @RequestBody ToolLoanReturnCommand command) {
+        return Result.ok(metrologyAppService.returnLoan(id, command));
     }
 }

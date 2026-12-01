@@ -5,16 +5,20 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanReturnCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanSaveCommand;
 import com.bluewhale.erp.qc.application.service.MetrologyAppService;
 import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationPlanView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
+import com.bluewhale.erp.qc.application.view.ToolLoanView;
 import com.bluewhale.erp.qc.domain.model.CalibrationPlan;
 import com.bluewhale.erp.qc.domain.model.CalibrationRecord;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
+import com.bluewhale.erp.qc.domain.model.ToolLoan;
 import com.bluewhale.erp.qc.domain.repository.MetrologyRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -77,6 +81,45 @@ public class MetrologyAppServiceImpl implements MetrologyAppService {
         int window = days == null || days < 0 ? DEFAULT_DUE_DAYS : days;
         return metrologyRepository.listCalibrationDue(today.plusDays(window)).stream()
                 .map(tool -> CalibrationDueView.of(tool, today)).toList();
+    }
+
+    @Override
+    public PageResult<ToolLoanView> pageLoans(QcQuery query) {
+        List<ToolLoanView> records = metrologyRepository.pageLoans(query).stream()
+                .map(ToolLoanView::of).toList();
+        return PageResult.of(records, metrologyRepository.countLoans(query), query.getCurrent(), query.getSize());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ToolLoanView createLoan(ToolLoanSaveCommand command) {
+        MeasuringTool tool = requireTool(command.getToolNo());
+        if (!tool.usableOn(LocalDate.now())) {
+            throw ErpErrorCode.exception(ErpErrorCode.TOOL_EXPIRED, "量具已停用或校准过期，不可借出");
+        }
+        if (metrologyRepository.findOpenLoanByToolNo(command.getToolNo()).isPresent()) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_STATE_CONFLICT, "该量具尚未归还，不能重复借出");
+        }
+        ToolLoan loan = new ToolLoan();
+        loan.setLoanNo(metrologyRepository.nextLoanNo(LocalDate.now()));
+        loan.setToolNo(command.getToolNo().trim());
+        loan.setBorrower(command.getBorrower().trim());
+        loan.setLoanDate(command.getLoanDate());
+        loan.setExpectedReturnDate(command.getExpectedReturnDate());
+        loan.setRemark(command.getRemark());
+        loan.validateForCreate();
+        metrologyRepository.insertLoan(loan);
+        return ToolLoanView.of(loan);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public ToolLoanView returnLoan(Long id, ToolLoanReturnCommand command) {
+        ToolLoan loan = metrologyRepository.findLoanById(id)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.TOOL_LOAN_NOT_FOUND));
+        loan.returnedOn(command.getReturnDate());
+        metrologyRepository.updateLoan(loan);
+        return ToolLoanView.of(loan);
     }
 
     @Override

@@ -306,6 +306,28 @@ export interface CalibrationDueView {
   overdue: boolean;
 }
 
+/** 量具借还记录 */
+export interface ToolLoanView {
+  id: number;
+  loanNo: string;
+  toolNo: string;
+  borrower: string;
+  loanDate: string;
+  expectedReturnDate?: string;
+  actualReturnDate?: string;
+  status: string;
+  remark?: string;
+}
+
+/** 量具借出登记入参 */
+export interface ToolLoanInput {
+  toolNo: string;
+  borrower: string;
+  loanDate: string;
+  expectedReturnDate?: string;
+  remark?: string;
+}
+
 /** 校准计划 */
 export interface CalibrationPlanView {
   id: number;
@@ -413,6 +435,12 @@ export const EQUIPMENT_STATUS_LABEL: Record<string, MessageKey> = {
 export const ENABLED_STATUS_LABEL: Record<string, MessageKey> = {
   ACTIVE: 'dict.status.ENABLED',
   DISABLED: 'dict.status.DISABLED',
+};
+
+/** 量具借还状态文案键 */
+export const LOAN_STATUS_LABEL: Record<string, MessageKey> = {
+  LOANED: 'qc.loan.statusLoaned',
+  RETURNED: 'qc.loan.statusReturned',
 };
 
 /** 设备点检结果文案键 */
@@ -656,4 +684,21 @@ export function pageCalibrationRecords(
 /** 登记校准记录（合格时顺延计划） */
 export function calibrate(input: CalibrationRecordInput): Promise<CalibrationRecordView> {
   return http.post<CalibrationRecordView>('/erp/v1/qc/metrology/record', input);
+}
+
+/** 量具借还分页 */
+export function pageToolLoans(params: QcQueryParams = {}): Promise<PageResult<ToolLoanView>> {
+  return http.get<PageResult<ToolLoanView>>(
+    `/erp/v1/qc/metrology/loan/page?${buildQuery(params)}`,
+  );
+}
+
+/** 量具借出登记 */
+export function createToolLoan(input: ToolLoanInput): Promise<ToolLoanView> {
+  return http.post<ToolLoanView>('/erp/v1/qc/metrology/loan', input);
+}
+
+/** 量具归还登记 */
+export function returnToolLoan(id: number, returnDate: string): Promise<ToolLoanView> {
+  return http.post<ToolLoanView>(`/erp/v1/qc/metrology/loan/${id}/return`, { returnDate });
 }

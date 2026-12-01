@@ -5,14 +5,18 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanReturnCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanSaveCommand;
 import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
+import com.bluewhale.erp.qc.application.view.ToolLoanView;
 import com.bluewhale.erp.qc.domain.model.CalibrationPlan;
 import com.bluewhale.erp.qc.domain.model.CalibrationRecord;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
+import com.bluewhale.erp.qc.domain.model.ToolLoan;
 import com.bluewhale.erp.qc.domain.repository.MetrologyRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -179,6 +183,73 @@ class MetrologyAppServiceImplTest {
         assertEquals(LocalDate.now().plusDays(30), captor.getValue());
     }
 
+    @Test
+    @DisplayName("借出登记生成单号并置为未归还")
+    void shouldCreateLoan() {
+        when(metrologyRepository.findToolByNo("T001")).thenReturn(Optional.of(activeTool()));
+        when(metrologyRepository.findOpenLoanByToolNo("T001")).thenReturn(Optional.empty());
+        when(metrologyRepository.nextLoanNo(any())).thenReturn("QCLN-202612-0001");
+
+        ToolLoanView view = service.createLoan(loanCommand());
+
+        assertEquals("QCLN-202612-0001", view.getLoanNo());
+        assertEquals(QcStatus.LOAN_LOANED, view.getStatus());
+        verify(metrologyRepository).insertLoan(any(ToolLoan.class));
+    }
+
+    @Test
+    @DisplayName("校准过期或停用的量具拒绝借出")
+    void shouldRejectLoanForExpiredTool() {
+        MeasuringTool expired = tool();
+        expired.setNextCalibrationDate(LocalDate.now().minusDays(1));
+        when(metrologyRepository.findToolByNo("T001")).thenReturn(Optional.of(expired));
+
+        BizException exception = assertThrows(BizException.class, () -> service.createLoan(loanCommand()));
+
+        assertEquals(ErpErrorCode.TOOL_EXPIRED, exception.getCode());
+        verify(metrologyRepository, never()).insertLoan(any(ToolLoan.class));
+    }
+
+    @Test
+    @DisplayName("同量具未归还时拒绝重复借出")
+    void shouldRejectDuplicateOpenLoan() {
+        when(metrologyRepository.findToolByNo("T001")).thenReturn(Optional.of(activeTool()));
+        when(metrologyRepository.findOpenLoanByToolNo("T001")).thenReturn(Optional.of(loan()));
+
+        BizException exception = assertThrows(BizException.class, () -> service.createLoan(loanCommand()));
+
+        assertEquals(ErpErrorCode.QC_STATE_CONFLICT, exception.getCode());
+        verify(metrologyRepository, never()).insertLoan(any(ToolLoan.class));
+    }
+
+    @Test
+    @DisplayName("归还登记回写实际归还日期")
+    void shouldReturnLoan() {
+        ToolLoan open = loan();
+        when(metrologyRepository.findLoanById(9L)).thenReturn(Optional.of(open));
+        ToolLoanReturnCommand command = new ToolLoanReturnCommand();
+        command.setReturnDate(LocalDate.now());
+
+        ToolLoanView view = service.returnLoan(9L, command);
+
+        assertEquals(QcStatus.LOAN_RETURNED, view.getStatus());
+        assertEquals(LocalDate.now(), view.getActualReturnDate());
+        verify(metrologyRepository).updateLoan(any(ToolLoan.class));
+    }
+
+    @Test
+    @DisplayName("归还不存在的借还记录返回 404")
+    void shouldRejectReturnMissingLoan() {
+        when(metrologyRepository.findLoanById(99L)).thenReturn(Optional.empty());
+        ToolLoanReturnCommand command = new ToolLoanReturnCommand();
+        command.setReturnDate(LocalDate.now());
+
+        BizException exception = assertThrows(BizException.class, () -> service.returnLoan(99L, command));
+
+        assertEquals(ErpErrorCode.TOOL_LOAN_NOT_FOUND, exception.getCode());
+        verify(metrologyRepository, never()).updateLoan(any(ToolLoan.class));
+    }
+
     /**
      * 构造量具命令。
      *
@@ -218,6 +289,46 @@ class MetrologyAppServiceImplTest {
         command.setCalibrationDate(LocalDate.of(2026, 11, 4));
         command.setResult(result);
         return command;
+    }
+
+    /**
+     * 构造借出命令。
+     *
+     * @return 借出命令
+     */
+    private ToolLoanSaveCommand loanCommand() {
+        ToolLoanSaveCommand command = new ToolLoanSaveCommand();
+        command.setToolNo("T001");
+        command.setBorrower("张三");
+        command.setLoanDate(LocalDate.now());
+        return command;
+    }
+
+    /**
+     * 构造未归还的借还记录。
+     *
+     * @return 借还记录
+     */
+    private ToolLoan loan() {
+        ToolLoan loan = new ToolLoan();
+        loan.setId(9L);
+        loan.setLoanNo("QCLN-202612-0001");
+        loan.setToolNo("T001");
+        loan.setBorrower("张三");
+        loan.setLoanDate(LocalDate.now());
+        loan.setStatus(QcStatus.LOAN_LOANED);
+        return loan;
+    }
+
+    /**
+     * 构造校准未过期的启用量具。
+     *
+     * @return 量具
+     */
+    private MeasuringTool activeTool() {
+        MeasuringTool tool = tool();
+        tool.setNextCalibrationDate(LocalDate.now().plusMonths(6));
+        return tool;
     }
 
     /**

@@ -4,6 +4,7 @@ import com.bluewhale.erp.qc.domain.model.CalibrationPlan;
 import com.bluewhale.erp.qc.domain.model.CalibrationRecord;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
+import com.bluewhale.erp.qc.domain.model.ToolLoan;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -61,6 +62,60 @@ public interface MetrologyRepository {
      * @param tool 量具
      */
     void updateTool(MeasuringTool tool);
+
+    /**
+     * 分页查询量具借还记录。
+     *
+     * @param query 查询条件
+     * @return 借还记录列表
+     */
+    List<ToolLoan> pageLoans(QcQuery query);
+
+    /**
+     * 统计量具借还记录数量。
+     *
+     * @param query 查询条件
+     * @return 总条数
+     */
+    long countLoans(QcQuery query);
+
+    /**
+     * 按主键查询借还记录。
+     *
+     * @param id 主键
+     * @return 借还记录
+     */
+    Optional<ToolLoan> findLoanById(Long id);
+
+    /**
+     * 查询量具当前未归还的借出记录。
+     *
+     * @param toolNo 量具编号
+     * @return 未归还记录
+     */
+    Optional<ToolLoan> findOpenLoanByToolNo(String toolNo);
+
+    /**
+     * 生成借还单号。
+     *
+     * @param date 建单日期
+     * @return 借还单号
+     */
+    String nextLoanNo(LocalDate date);
+
+    /**
+     * 新增借还记录。
+     *
+     * @param loan 借还记录
+     */
+    void insertLoan(ToolLoan loan);
+
+    /**
+     * 更新借还记录。
+     *
+     * @param loan 借还记录
+     */
+    void updateLoan(ToolLoan loan);
 
     /**
      * 分页查询校准计划。

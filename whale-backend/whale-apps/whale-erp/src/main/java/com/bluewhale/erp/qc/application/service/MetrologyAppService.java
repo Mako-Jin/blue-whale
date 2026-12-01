@@ -4,10 +4,13 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanReturnCommand;
+import com.bluewhale.erp.qc.application.command.ToolLoanSaveCommand;
 import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationPlanView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
+import com.bluewhale.erp.qc.application.view.ToolLoanView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 
 import java.util.List;
@@ -51,6 +54,31 @@ public interface MetrologyAppService {
      * @return 到期量具列表，按下次校准日升序
      */
     List<CalibrationDueView> listCalibrationDue(Integer days);
+
+    /**
+     * 分页查询量具借还记录。
+     *
+     * @param query 查询条件
+     * @return 借还记录分页
+     */
+    PageResult<ToolLoanView> pageLoans(QcQuery query);
+
+    /**
+     * 借出登记：量具须启用且校准未过期，且不存在未归还记录。
+     *
+     * @param command 借出命令
+     * @return 借还记录
+     */
+    ToolLoanView createLoan(ToolLoanSaveCommand command);
+
+    /**
+     * 归还登记。
+     *
+     * @param id 借还记录主键
+     * @param command 归还命令
+     * @return 借还记录
+     */
+    ToolLoanView returnLoan(Long id, ToolLoanReturnCommand command);
 
     /**
      * 分页查询校准计划。

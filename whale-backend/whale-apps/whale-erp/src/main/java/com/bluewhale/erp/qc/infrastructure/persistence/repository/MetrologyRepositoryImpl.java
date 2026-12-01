@@ -7,13 +7,16 @@ import com.bluewhale.erp.qc.domain.model.CalibrationRecord;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
+import com.bluewhale.erp.qc.domain.model.ToolLoan;
 import com.bluewhale.erp.qc.domain.repository.MetrologyRepository;
 import com.bluewhale.erp.qc.infrastructure.persistence.entity.CalibrationPlanEntity;
 import com.bluewhale.erp.qc.infrastructure.persistence.entity.CalibrationRecordEntity;
 import com.bluewhale.erp.qc.infrastructure.persistence.entity.MeasuringToolEntity;
+import com.bluewhale.erp.qc.infrastructure.persistence.entity.ToolLoanEntity;
 import com.bluewhale.erp.qc.infrastructure.persistence.mapper.CalibrationPlanMapper;
 import com.bluewhale.erp.qc.infrastructure.persistence.mapper.CalibrationRecordMapper;
 import com.bluewhale.erp.qc.infrastructure.persistence.mapper.MeasuringToolMapper;
+import com.bluewhale.erp.qc.infrastructure.persistence.mapper.ToolLoanMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
@@ -38,6 +41,9 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
     /** 校准记录号前缀 */
     private static final String RECORD_PREFIX = "CALR-";
 
+    /** 借还单号前缀 */
+    private static final String LOAN_PREFIX = "QCLN-";
+
     /** 单号期间格式 */
     private static final DateTimeFormatter DOC_PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
 
@@ -46,6 +52,8 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
     private final CalibrationPlanMapper calibrationPlanMapper;
 
     private final CalibrationRecordMapper calibrationRecordMapper;
+
+    private final ToolLoanMapper toolLoanMapper;
 
     @Override
     public List<MeasuringTool> pageTools(QcQuery query) {
@@ -99,6 +107,57 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
         entity.setStatus(tool.getStatus());
         entity.setRemark(tool.getRemark());
         measuringToolMapper.updateById(entity);
+    }
+
+    @Override
+    public List<ToolLoan> pageLoans(QcQuery query) {
+        Page<ToolLoanEntity> page = toolLoanMapper.selectPage(
+                new Page<>(Math.max(query.getCurrent(), 1L), Math.max(query.getSize(), 1L)), loanFilter(query));
+        return page.getRecords().stream().map(this::toLoan).toList();
+    }
+
+    @Override
+    public long countLoans(QcQuery query) {
+        return toolLoanMapper.selectCount(loanFilter(query));
+    }
+
+    @Override
+    public Optional<ToolLoan> findLoanById(Long id) {
+        ToolLoanEntity entity = toolLoanMapper.selectById(id);
+        return entity == null ? Optional.empty() : Optional.of(toLoan(entity));
+    }
+
+    @Override
+    public Optional<ToolLoan> findOpenLoanByToolNo(String toolNo) {
+        ToolLoanEntity entity = toolLoanMapper.selectOne(new LambdaQueryWrapper<ToolLoanEntity>()
+                .eq(ToolLoanEntity::getToolNo, toolNo)
+                .eq(ToolLoanEntity::getStatus, QcStatus.LOAN_LOANED)
+                .last("limit 1"));
+        return entity == null ? Optional.empty() : Optional.of(toLoan(entity));
+    }
+
+    @Override
+    public String nextLoanNo(LocalDate date) {
+        String period = date.format(DOC_PERIOD_FORMATTER);
+        long sequence = toolLoanMapper.selectCount(new LambdaQueryWrapper<ToolLoanEntity>()
+                .likeRight(ToolLoanEntity::getLoanNo, LOAN_PREFIX + period)) + 1;
+        return String.format("%s%s-%04d", LOAN_PREFIX, period, sequence);
+    }
+
+    @Override
+    public void insertLoan(ToolLoan loan) {
+        ToolLoanEntity entity = new ToolLoanEntity();
+        fillLoan(entity, loan);
+        toolLoanMapper.insert(entity);
+        loan.setId(entity.getId());
+    }
+
+    @Override
+    public void updateLoan(ToolLoan loan) {
+        ToolLoanEntity entity = new ToolLoanEntity();
+        fillLoan(entity, loan);
+        entity.setId(loan.getId());
+        toolLoanMapper.updateById(entity);
     }
 
     @Override
@@ -230,6 +289,34 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
     }
 
     /**
+     * 构建量具借还查询条件。
+     *
+     * @param query 查询条件
+     * @return Lambda 条件
+     */
+    private LambdaQueryWrapper<ToolLoanEntity> loanFilter(QcQuery query) {
+        LambdaQueryWrapper<ToolLoanEntity> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.and(w -> w.like(ToolLoanEntity::getLoanNo, query.getKeyword())
+                    .or().like(ToolLoanEntity::getToolNo, query.getKeyword())
+                    .or().like(ToolLoanEntity::getBorrower, query.getKeyword()));
+        }
+        if (StringUtils.hasText(query.getToolNo())) {
+            wrapper.eq(ToolLoanEntity::getToolNo, query.getToolNo());
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(ToolLoanEntity::getStatus, query.getStatus());
+        }
+        if (query.getFromDate() != null) {
+            wrapper.ge(ToolLoanEntity::getLoanDate, query.getFromDate());
+        }
+        if (query.getToDate() != null) {
+            wrapper.le(ToolLoanEntity::getLoanDate, query.getToDate());
+        }
+        return wrapper.orderByDesc(ToolLoanEntity::getLoanDate).orderByDesc(ToolLoanEntity::getId);
+    }
+
+    /**
      * 构建校准记录查询条件。
      *
      * @param query 查询条件
@@ -293,6 +380,26 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
     }
 
     /**
+     * 借还实体转领域模型。
+     *
+     * @param entity 实体
+     * @return 领域模型
+     */
+    private ToolLoan toLoan(ToolLoanEntity entity) {
+        ToolLoan loan = new ToolLoan();
+        loan.setId(entity.getId());
+        loan.setLoanNo(entity.getLoanNo());
+        loan.setToolNo(entity.getToolNo());
+        loan.setBorrower(entity.getBorrower());
+        loan.setLoanDate(entity.getLoanDate());
+        loan.setExpectedReturnDate(entity.getExpectedReturnDate());
+        loan.setActualReturnDate(entity.getActualReturnDate());
+        loan.setStatus(entity.getStatus());
+        loan.setRemark(entity.getRemark());
+        return loan;
+    }
+
+    /**
      * 校准记录实体转领域模型。
      *
      * @param entity 实体
@@ -327,6 +434,23 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
         entity.setNextCalibrationDate(tool.getNextCalibrationDate());
         entity.setStatus(tool.getStatus());
         entity.setRemark(tool.getRemark());
+    }
+
+    /**
+     * 领域模型写入借还实体。
+     *
+     * @param entity 实体
+     * @param loan 借还记录
+     */
+    private void fillLoan(ToolLoanEntity entity, ToolLoan loan) {
+        entity.setLoanNo(loan.getLoanNo());
+        entity.setToolNo(loan.getToolNo());
+        entity.setBorrower(loan.getBorrower());
+        entity.setLoanDate(loan.getLoanDate());
+        entity.setExpectedReturnDate(loan.getExpectedReturnDate());
+        entity.setActualReturnDate(loan.getActualReturnDate());
+        entity.setStatus(loan.getStatus());
+        entity.setRemark(loan.getRemark());
     }
 
     /**

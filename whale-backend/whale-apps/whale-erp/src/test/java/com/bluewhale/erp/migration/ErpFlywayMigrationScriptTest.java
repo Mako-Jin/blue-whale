@@ -873,6 +873,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V48 量具借还表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V48 量具借还表字段与索引齐全")
+    void toolLoanMigrationShouldCreateExpectedTable() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V48__qc_tool_loan.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of("erp_qc_tool_loan"), extractTables(script), "V48 应创建 1 张量具借还表");
+        assertTrue(content.contains("uk_qc_tool_loan_no"), "借还单号租户内唯一");
+        assertTrue(content.contains("idx_qc_tool_loan_tool"), "应按量具与状态建索引");
+        assertTrue(content.contains("borrower"), "应包含借用人列");
+        assertTrue(content.contains("actual_return_date"), "应包含实际归还日期列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "借还表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

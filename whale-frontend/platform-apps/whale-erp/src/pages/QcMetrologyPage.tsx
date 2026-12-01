@@ -19,21 +19,26 @@ import type { TableProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   ENABLED_STATUS_LABEL,
+  LOAN_STATUS_LABEL,
   QC_RESULT_LABEL,
   calibrate,
   createCalibrationPlan,
   createTool,
+  createToolLoan,
   listExpiringTools,
   pageCalibrationPlans,
   pageCalibrationRecords,
+  pageToolLoans,
   pageTools,
   qcStatusColor,
+  returnToolLoan,
   updateCalibrationPlan,
   updateTool,
   type CalibrationDueView,
   type CalibrationPlanView,
   type CalibrationRecordView,
   type MeasuringToolView,
+  type ToolLoanView,
 } from '../api/qc';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/messages';
@@ -69,6 +74,20 @@ interface PlanFormValues {
   nextDate: Dayjs;
   status: string;
   remark?: string;
+}
+
+/** 借出登记表单值 */
+interface LoanFormValues {
+  toolNo: string;
+  borrower: string;
+  loanDate: Dayjs;
+  expectedReturnDate?: Dayjs;
+  remark?: string;
+}
+
+/** 归还登记表单值 */
+interface ReturnFormValues {
+  returnDate: Dayjs;
 }
 
 /** 校准记录表单值 */
@@ -426,6 +445,134 @@ function CalibrateModal({
         </Space>
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 借出登记弹窗 */
+function LoanModal({
+  open,
+  tools,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  tools: MeasuringToolView[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<LoanFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ loanDate: dayjs() });
+  }, [open, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await createToolLoan({
+      toolNo: values.toolNo,
+      borrower: values.borrower,
+      loanDate: values.loanDate.format('YYYY-MM-DD'),
+      expectedReturnDate: values.expectedReturnDate?.format('YYYY-MM-DD'),
+      remark: values.remark,
+    });
+    message.success(t('qc.loan.created'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('qc.loan.createTitle')}
+      width={620}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="toolNo"
+            label={t('qc.tool.toolLabel')}
+            rules={[{ required: true, message: t('qc.loan.toolRequired') }]}
+          >
+            <ToolSelect tools={tools} />
+          </Form.Item>
+          <Form.Item
+            name="borrower"
+            label={t('qc.loan.borrower')}
+            rules={[{ required: true, message: t('qc.loan.borrowerRequired') }]}
+          >
+            <Input maxLength={64} style={{ width: 160 }} />
+          </Form.Item>
+          <Form.Item
+            name="loanDate"
+            label={t('qc.loan.loanDate')}
+            rules={[{ required: true, message: t('qc.loan.loanDateRequired') }]}
+          >
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          <Form.Item name="expectedReturnDate" label={t('qc.loan.expectedReturnDate')}>
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 归还登记弹窗 */
+function ReturnLoanModal({
+  loan,
+  onCancel,
+  onSaved,
+}: {
+  loan: ToolLoanView | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<ReturnFormValues>();
+
+  useEffect(() => {
+    if (!loan) return;
+    form.resetFields();
+    form.setFieldsValue({ returnDate: dayjs() });
+  }, [loan, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values || !loan) return;
+    await returnToolLoan(loan.id, values.returnDate.format('YYYY-MM-DD'));
+    message.success(t('qc.loan.returned'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={loan !== null}
+      title={loan ? t('qc.loan.returnTitleNo', { no: loan.loanNo }) : t('qc.loan.returnTitle')}
+      width={420}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="returnDate"
+          label={t('qc.loan.returnDate')}
+          rules={[{ required: true, message: t('qc.loan.returnDateRequired') }]}
+        >
+          <DatePicker format="YYYY-MM-DD" style={{ width: '100%' }} />
         </Form.Item>
       </Form>
     </Modal>
@@ -835,6 +982,128 @@ function RecordTab({
   );
 }
 
+/** 量具借还页签 */
+function LoanTab({ tools, ticket }: { tools: MeasuringToolView[]; ticket: number }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<ToolLoanView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [status, setStatus] = useState<string | undefined>();
+  const [version, setVersion] = useState(0);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [returning, setReturning] = useState<ToolLoanView | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageToolLoans({ size: 50, keyword, status });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword, status]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version, ticket]);
+
+  const columns: TableProps<ToolLoanView>['columns'] = [
+    { title: t('qc.loan.no'), dataIndex: 'loanNo', key: 'loanNo', width: 170 },
+    { title: t('qc.tool.toolNo'), dataIndex: 'toolNo', key: 'toolNo', width: 140 },
+    { title: t('qc.loan.borrower'), dataIndex: 'borrower', key: 'borrower', width: 120 },
+    { title: t('qc.loan.loanDate'), dataIndex: 'loanDate', key: 'loanDate', width: 120 },
+    {
+      title: t('qc.loan.expectedReturnDate'),
+      dataIndex: 'expectedReturnDate',
+      key: 'expectedReturnDate',
+      width: 130,
+    },
+    {
+      title: t('qc.loan.actualReturnDate'),
+      dataIndex: 'actualReturnDate',
+      key: 'actualReturnDate',
+      width: 130,
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value) => (
+        <Tag color={String(value) === 'LOANED' ? 'orange' : 'green'}>
+          {labelFor(LOAN_STATUS_LABEL, String(value), t)}
+        </Tag>
+      ),
+    },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 100,
+      render: (_, record) =>
+        record.status === 'LOANED' && hasPermission('sys:erp:qc:metrology:update') ? (
+          <Button type="link" size="small" onClick={() => setReturning(record)}>
+            {t('qc.loan.returnAction')}
+          </Button>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('qc.loan.searchPlaceholder')}
+          style={{ width: 250 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
+          {t('common.all')}
+        </Button>
+        {['LOANED', 'RETURNED'].map((value) => (
+          <Button
+            key={value}
+            onClick={() => setStatus(value)}
+            type={status === value ? 'primary' : 'default'}
+          >
+            {t(LOAN_STATUS_LABEL[value])}
+          </Button>
+        ))}
+        {hasPermission('sys:erp:qc:metrology:add') ? (
+          <Button type="primary" onClick={() => setModalOpen(true)}>
+            {t('qc.loan.createAction')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<ToolLoanView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <LoanModal
+        open={modalOpen}
+        tools={tools}
+        onCancel={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <ReturnLoanModal
+        loan={returning}
+        onCancel={() => setReturning(null)}
+        onSaved={() => {
+          setReturning(null);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 计量器具页 */
 export default function QcMetrologyPage() {
   const { t } = useI18n();
@@ -888,6 +1157,11 @@ export default function QcMetrologyPage() {
           key: 'record',
           label: t('qc.calibration.recordTabTitle'),
           children: <RecordTab tools={tools} plans={plans} ticket={ticket} />,
+        },
+        {
+          key: 'loan',
+          label: t('qc.loan.tabTitle'),
+          children: <LoanTab tools={tools} ticket={ticket} />,
         },
       ]}
     />

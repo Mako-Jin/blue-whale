@@ -230,6 +230,9 @@ public final class ErpErrorCode {
     /** 校准计划不存在 */
     public static final int CALIBRATION_PLAN_NOT_FOUND = 40429;
 
+    /** 量具借还记录不存在 */
+    public static final int TOOL_LOAN_NOT_FOUND = 40463;
+
     /** 质量单据状态不允许该操作 */
     public static final int QC_STATE_CONFLICT = 40926;
 
@@ -595,6 +598,7 @@ public final class ErpErrorCode {
             Map.entry(MAINTENANCE_ORDER_NOT_FOUND, "保养工单不存在或无权访问"),
             Map.entry(TOOL_NOT_FOUND, "量具不存在或无权访问"),
             Map.entry(CALIBRATION_PLAN_NOT_FOUND, "校准计划不存在或无权访问"),
+            Map.entry(TOOL_LOAN_NOT_FOUND, "量具借还记录不存在或无权访问"),
             Map.entry(QC_STATE_CONFLICT, "质量单据当前状态不允许该操作"),
             Map.entry(INSPECTION_ORDER_NO_CONFLICT, "检验单号已存在"),
             Map.entry(EQUIPMENT_CODE_CONFLICT, "设备编码已存在"),

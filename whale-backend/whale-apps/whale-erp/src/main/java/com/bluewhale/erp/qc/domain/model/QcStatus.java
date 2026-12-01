@@ -108,6 +108,12 @@ public final class QcStatus {
     /** 计划/量具停用 */
     public static final String DISABLED = "DISABLED";
 
+    /** 量具借出未归还 */
+    public static final String LOAN_LOANED = "LOANED";
+
+    /** 量具已归还 */
+    public static final String LOAN_RETURNED = "RETURNED";
+
     /** 保养工单待执行 */
     public static final String MAINTENANCE_OPEN = "OPEN";
 
