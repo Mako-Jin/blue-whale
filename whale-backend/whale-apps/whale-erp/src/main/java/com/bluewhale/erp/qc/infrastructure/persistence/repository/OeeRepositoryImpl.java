@@ -77,6 +77,7 @@ public class OeeRepositoryImpl implements OeeRepository {
         entity.setDownMinutes(record.getDownMinutes());
         entity.setStopCategory(record.getStopCategory());
         entity.setStopReason(record.getStopReason());
+        entity.setShift(record.getShift());
         entity.setIdealQty(record.getIdealQty());
         entity.setOutputQty(record.getOutputQty());
         entity.setGoodQty(record.getGoodQty());
@@ -127,6 +128,7 @@ public class OeeRepositoryImpl implements OeeRepository {
         record.setDownMinutes(entity.getDownMinutes());
         record.setStopCategory(entity.getStopCategory());
         record.setStopReason(entity.getStopReason());
+        record.setShift(entity.getShift());
         record.setIdealQty(entity.getIdealQty());
         record.setOutputQty(entity.getOutputQty());
         record.setGoodQty(entity.getGoodQty());
@@ -151,6 +153,7 @@ public class OeeRepositoryImpl implements OeeRepository {
         entity.setDownMinutes(record.getDownMinutes());
         entity.setStopCategory(record.getStopCategory());
         entity.setStopReason(record.getStopReason());
+        entity.setShift(record.getShift());
         entity.setIdealQty(record.getIdealQty());
         entity.setOutputQty(record.getOutputQty());
         entity.setGoodQty(record.getGoodQty());

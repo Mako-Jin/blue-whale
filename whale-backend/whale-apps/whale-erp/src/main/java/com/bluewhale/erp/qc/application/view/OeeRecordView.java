@@ -38,6 +38,9 @@ public class OeeRecordView {
     /** 停机原因 */
     private String stopReason;
 
+    /** 班次 */
+    private String shift;
+
     /** 理论产量 */
     private BigDecimal idealQty;
 
@@ -75,6 +78,7 @@ public class OeeRecordView {
         view.setDownMinutes(record.getDownMinutes());
         view.setStopCategory(record.getStopCategory());
         view.setStopReason(record.getStopReason());
+        view.setShift(record.getShift());
         view.setIdealQty(record.getIdealQty());
         view.setOutputQty(record.getOutputQty());
         view.setGoodQty(record.getGoodQty());

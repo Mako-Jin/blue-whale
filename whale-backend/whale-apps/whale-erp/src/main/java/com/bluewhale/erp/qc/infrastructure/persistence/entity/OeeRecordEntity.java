@@ -41,6 +41,9 @@ public class OeeRecordEntity extends BaseEntity {
     /** 停机原因 */
     private String stopReason;
 
+    /** 班次 */
+    private String shift;
+
     /** 理论产量 */
     private BigDecimal idealQty;
 

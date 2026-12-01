@@ -39,6 +39,9 @@ public class OeeRecordCommand {
     /** 停机原因 */
     private String stopReason;
 
+    /** 班次：DAY / NIGHT，可空 */
+    private String shift;
+
     /** 理论产量 */
     @NotNull
     private BigDecimal idealQty;

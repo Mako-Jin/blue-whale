@@ -111,6 +111,12 @@ public final class QcStatus {
     /** 停机分类：其他 */
     public static final String STOP_OTHER = "OTHER";
 
+    /** 班次：白班 */
+    public static final String SHIFT_DAY = "DAY";
+
+    /** 班次：夜班 */
+    public static final String SHIFT_NIGHT = "NIGHT";
+
     /** 设备点检结果：正常 */
     public static final String CHECK_NORMAL = "NORMAL";
 

@@ -14,6 +14,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeTrendView;
 import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
@@ -151,12 +152,14 @@ class EquipmentAppServiceImplTest {
         OeeRecordCommand command = oeeCommand();
         command.setStopCategory(QcStatus.STOP_EQUIPMENT);
         command.setStopReason("主轴故障");
+        command.setShift(QcStatus.SHIFT_DAY);
 
         OeeRecordView view = service.recordOee(command);
 
         assertEquals(0, view.getOeeRate().compareTo(new BigDecimal("0.6480")));
         assertEquals(QcStatus.STOP_EQUIPMENT, view.getStopCategory());
         assertEquals("主轴故障", view.getStopReason());
+        assertEquals(QcStatus.SHIFT_DAY, view.getShift());
         verify(oeeRepository).insert(any(OeeRecord.class));
     }
 
@@ -215,6 +218,40 @@ class EquipmentAppServiceImplTest {
 
         assertTrue(service.oeeTrend(" ", 0).isEmpty());
         verify(oeeRepository).listInRange(isNull(), any(), any());
+    }
+
+    @Test
+    @DisplayName("OEE 班次汇总按班次加权计算分项率")
+    void shouldAggregateOeeByShift() {
+        when(oeeRepository.listInRange(isNull(), any(), any())).thenReturn(List.of(
+                shiftRecord(QcStatus.SHIFT_DAY, "480", "432", "500", "400", "360"),
+                shiftRecord(QcStatus.SHIFT_DAY, "480", "480", "500", "500", "450"),
+                shiftRecord(null, "480", "240", "500", "250", "250")));
+
+        List<OeeShiftSummaryView> rows = service.oeeShiftSummary(null, null, null);
+
+        assertEquals(2, rows.size());
+        OeeShiftSummaryView day = rows.get(0);
+        assertEquals(QcStatus.SHIFT_DAY, day.getShift());
+        assertEquals(2, day.getRecordCount());
+        assertEquals(0, day.getPlannedMinutes().compareTo(new BigDecimal("960")));
+        assertEquals(0, day.getRunMinutes().compareTo(new BigDecimal("912")));
+        assertEquals(0, day.getOutputQty().compareTo(new BigDecimal("900")));
+        assertEquals(0, day.getAvailabilityRate().compareTo(new BigDecimal("0.9500")));
+        assertEquals(0, day.getPerformanceRate().compareTo(new BigDecimal("0.9000")));
+        assertEquals(0, day.getQualityRate().compareTo(new BigDecimal("0.9000")));
+        assertEquals(0, day.getOeeRate().compareTo(new BigDecimal("0.7695")));
+        assertEquals("UNSPECIFIED", rows.get(1).getShift());
+    }
+
+    @Test
+    @DisplayName("OEE 班次汇总开始日期晚于结束日期拒绝")
+    void shouldRejectInvalidShiftSummaryRange() {
+        BizException exception = assertThrows(BizException.class, () -> service.oeeShiftSummary(
+                null, LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 4)));
+
+        assertEquals(ErpErrorCode.DOC_DATE_INVALID, exception.getCode());
+        verify(oeeRepository, never()).listInRange(any(), any(), any());
     }
 
     @Test
@@ -426,6 +463,30 @@ class EquipmentAppServiceImplTest {
         command.setOutputQty(new BigDecimal("400"));
         command.setGoodQty(new BigDecimal("360"));
         return command;
+    }
+
+    /**
+     * 构造班次汇总用 OEE 记录。
+     *
+     * @param shift 班次
+     * @param planned 计划分钟
+     * @param run 运行分钟
+     * @param ideal 理论产量
+     * @param output 实际产量
+     * @param good 合格产量
+     * @return OEE 记录
+     */
+    private OeeRecord shiftRecord(String shift, String planned, String run, String ideal,
+                                  String output, String good) {
+        OeeRecord record = new OeeRecord();
+        record.setEquipmentNo("EQ001");
+        record.setShift(shift);
+        record.setPlannedMinutes(new BigDecimal(planned));
+        record.setRunMinutes(new BigDecimal(run));
+        record.setIdealQty(new BigDecimal(ideal));
+        record.setOutputQty(new BigDecimal(output));
+        record.setGoodQty(new BigDecimal(good));
+        return record;
     }
 
     /**

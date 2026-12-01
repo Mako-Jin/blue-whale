@@ -108,6 +108,31 @@ class OeeRecordTest {
     }
 
     @Test
+    @DisplayName("班次去空格后保留，空值视为未登记")
+    void shouldNormalizeShift() {
+        OeeRecord day = record();
+        day.setShift(" DAY ");
+        day.compute();
+        assertEquals(QcStatus.SHIFT_DAY, day.getShift());
+
+        OeeRecord blank = record();
+        blank.setShift("   ");
+        blank.compute();
+        assertNull(blank.getShift());
+    }
+
+    @Test
+    @DisplayName("非法班次拒绝")
+    void shouldRejectInvalidShift() {
+        OeeRecord record = record();
+        record.setShift("MORNING");
+
+        BizException exception = assertThrows(BizException.class, record::compute);
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
     @DisplayName("实际产量为零时合格率为零")
     void shouldUseZeroQualityRateWhenNoOutput() {
         OeeRecord record = record();

@@ -256,6 +256,12 @@ export const qcMessages = defineMessages(
     'qc.oee.stopCategoryChangeover': '换型换模',
     'qc.oee.stopCategoryQuality': '质量异常',
     'qc.oee.stopCategoryOther': '其他',
+    'qc.oee.shift': '班次',
+    'qc.oee.shiftPlaceholder': '请选择班次',
+    'qc.oee.shiftDay': '白班',
+    'qc.oee.shiftNight': '夜班',
+    'qc.oee.shiftUnspecified': '未登记',
+    'qc.oee.shiftSummaryTitle': '班次汇总（近 30 天）',
 
     // 设备备件
     'qc.spare.tabTitle': '备件清单',
@@ -609,6 +615,12 @@ export const qcMessages = defineMessages(
     'qc.oee.stopCategoryChangeover': 'Changeover',
     'qc.oee.stopCategoryQuality': 'Quality issue',
     'qc.oee.stopCategoryOther': 'Other',
+    'qc.oee.shift': 'Shift',
+    'qc.oee.shiftPlaceholder': 'Select a shift',
+    'qc.oee.shiftDay': 'Day',
+    'qc.oee.shiftNight': 'Night',
+    'qc.oee.shiftUnspecified': 'Not set',
+    'qc.oee.shiftSummaryTitle': 'Shift summary (last 30 days)',
 
     // Spare parts
     'qc.spare.tabTitle': 'Spare parts',

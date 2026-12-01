@@ -59,6 +59,9 @@ public class OeeRecord {
     /** 停机原因 */
     private String stopReason;
 
+    /** 班次：DAY / NIGHT，空表示未登记 */
+    private String shift;
+
     /** 理论产量 */
     private BigDecimal idealQty;
 
@@ -97,6 +100,7 @@ public class OeeRecord {
         downMinutes = Quantities.nonNegative(downMinutes, "停机分钟");
         normalizeStopCategory();
         normalizeStopReason();
+        normalizeShift();
         outputQty = Quantities.nonNegative(outputQty, "实际产量");
         goodQty = Quantities.nonNegative(goodQty, "合格产量");
         if (idealQty == null || idealQty.signum() <= 0) {
@@ -141,6 +145,21 @@ public class OeeRecord {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "停机原因不能超过 255 个字符");
         }
         stopReason = target;
+    }
+
+    /**
+     * 校验并规范化班次：空值视为未登记，取值只能为 DAY / NIGHT。
+     */
+    private void normalizeShift() {
+        if (shift == null || shift.isBlank()) {
+            shift = null;
+            return;
+        }
+        String target = shift.trim();
+        if (!QcStatus.SHIFT_DAY.equals(target) && !QcStatus.SHIFT_NIGHT.equals(target)) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "班次只能为 DAY / NIGHT");
+        }
+        shift = target;
     }
 
     /**

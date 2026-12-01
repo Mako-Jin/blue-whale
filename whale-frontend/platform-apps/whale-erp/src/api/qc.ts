@@ -277,6 +277,23 @@ export interface OeeRecordView {
   downMinutes: number;
   stopCategory?: string;
   stopReason?: string;
+  shift?: string;
+  idealQty: number;
+  outputQty: number;
+  goodQty: number;
+  availabilityRate: number;
+  performanceRate: number;
+  qualityRate: number;
+  oeeRate: number;
+}
+
+/** OEE 班次汇总 */
+export interface OeeShiftSummaryView {
+  shift: string;
+  recordCount: number;
+  plannedMinutes: number;
+  runMinutes: number;
+  downMinutes: number;
   idealQty: number;
   outputQty: number;
   goodQty: number;
@@ -307,6 +324,7 @@ export interface OeeRecordInput {
   downMinutes?: number;
   stopCategory?: string;
   stopReason?: string;
+  shift?: string;
   idealQty: number;
   outputQty?: number;
   goodQty?: number;
@@ -526,6 +544,13 @@ export const OEE_STOP_CATEGORY_LABEL: Record<string, MessageKey> = {
   CHANGEOVER: 'qc.oee.stopCategoryChangeover',
   QUALITY: 'qc.oee.stopCategoryQuality',
   OTHER: 'qc.oee.stopCategoryOther',
+};
+
+/** OEE 班次文案键 */
+export const OEE_SHIFT_LABEL: Record<string, MessageKey> = {
+  DAY: 'qc.oee.shiftDay',
+  NIGHT: 'qc.oee.shiftNight',
+  UNSPECIFIED: 'qc.oee.shiftUnspecified',
 };
 
 /** 设备点检结果文案键 */
@@ -755,6 +780,19 @@ export function oeeTrend(equipmentNo?: string, months = 6): Promise<OeeTrendView
   if (equipmentNo) params.set('equipmentNo', equipmentNo);
   params.set('months', String(months));
   return http.get<OeeTrendView[]>(`/erp/v1/qc/oee/trend?${params.toString()}`);
+}
+
+/** OEE 班次汇总（日期区间可空，默认近 30 天） */
+export function oeeShiftSummary(
+  equipmentNo?: string,
+  fromDate?: string,
+  toDate?: string,
+): Promise<OeeShiftSummaryView[]> {
+  const params = new URLSearchParams();
+  if (equipmentNo) params.set('equipmentNo', equipmentNo);
+  if (fromDate) params.set('fromDate', fromDate);
+  if (toDate) params.set('toDate', toDate);
+  return http.get<OeeShiftSummaryView[]>(`/erp/v1/qc/oee/shift-summary?${params.toString()}`);
 }
 
 /** 量具分页 */

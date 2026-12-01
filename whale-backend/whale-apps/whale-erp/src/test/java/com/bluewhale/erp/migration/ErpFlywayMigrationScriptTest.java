@@ -983,6 +983,23 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V54 OEE 班次列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V54 为 OEE 记录追加班次列")
+    void oeeShiftMigrationShouldAddColumn() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V54__qc_oee_shift.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of(), extractTables(script), "V54 仅追加列，不新建表");
+        assertTrue(content.contains("ALTER TABLE erp_qc_oee_record"), "应修改 OEE 记录表");
+        assertTrue(content.contains("shift"), "应包含班次列");
+        assertFalse(content.toUpperCase().contains("DROP "), "迁移不得包含 DROP");
+        assertFalse(content.toUpperCase().contains("TRUNCATE"), "迁移不得包含 TRUNCATE");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

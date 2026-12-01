@@ -20,11 +20,13 @@ import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeTrendView;
 import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +37,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -353,5 +356,24 @@ public class QcEquipmentController {
             @RequestParam(value = "equipmentNo", required = false) String equipmentNo,
             @RequestParam(value = "months", required = false) Integer months) {
         return Result.ok(equipmentAppService.oeeTrend(equipmentNo, months));
+    }
+
+    /**
+     * OEE 班次汇总（按班次加权计算分项率与产量合计）。
+     *
+     * @param equipmentNo 设备编码（可空，空表示全部设备）
+     * @param fromDate 统计日期起（可空，默认近 30 天）
+     * @param toDate 统计日期止（可空，默认今天）
+     * @return 班次汇总
+     */
+    @GetMapping("/oee/shift-summary")
+    @RequirePermission("sys:erp:qc:oee:list")
+    public Result<List<OeeShiftSummaryView>> oeeShiftSummary(
+            @RequestParam(value = "equipmentNo", required = false) String equipmentNo,
+            @RequestParam(value = "fromDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(value = "toDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+        return Result.ok(equipmentAppService.oeeShiftSummary(equipmentNo, fromDate, toDate));
     }
 }

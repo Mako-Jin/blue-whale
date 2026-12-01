@@ -23,6 +23,7 @@ import {
   EQUIPMENT_STATUS_LABEL,
   MAINTENANCE_STATUS_LABEL,
   MAINTENANCE_TYPE_LABEL,
+  OEE_SHIFT_LABEL,
   OEE_STOP_CATEGORY_LABEL,
   assignMaintenanceOrder,
   completeMaintenanceOrder,
@@ -34,6 +35,7 @@ import {
   pageEquipmentChecks,
   pageMaintenanceOrders,
   pageMaintenancePlans,
+  oeeShiftSummary,
   oeeTrend,
   pageOee,
   pageSpareParts,
@@ -50,6 +52,7 @@ import {
   type MaintenanceOrderView,
   type MaintenancePlanView,
   type OeeRecordView,
+  type OeeShiftSummaryView,
   type OeeTrendView,
   type SparePartInput,
   type SparePartView,
@@ -122,6 +125,7 @@ interface OeeFormValues {
   downMinutes?: number;
   stopCategory?: string;
   stopReason?: string;
+  shift?: string;
   idealQty?: number;
   outputQty?: number;
   goodQty?: number;
@@ -765,6 +769,7 @@ function OeeModal({
       downMinutes: Number(values.downMinutes ?? 0),
       stopCategory: values.stopCategory || undefined,
       stopReason: values.stopReason?.trim() || undefined,
+      shift: values.shift || undefined,
       idealQty: Number(values.idealQty ?? 0),
       outputQty: Number(values.outputQty ?? 0),
       goodQty: Number(values.goodQty ?? 0),
@@ -824,6 +829,16 @@ function OeeModal({
           </Form.Item>
           <Form.Item name="stopReason" label={t('qc.oee.stopReason')}>
             <Input maxLength={255} style={{ width: 200 }} />
+          </Form.Item>
+          <Form.Item name="shift" label={t('qc.oee.shift')}>
+            <Select
+              allowClear
+              placeholder={t('qc.oee.shiftPlaceholder')}
+              style={{ width: 120 }}
+              options={Object.entries(OEE_SHIFT_LABEL)
+                .filter(([value]) => value !== 'UNSPECIFIED')
+                .map(([value, key]) => ({ value, label: t(key) }))}
+            />
           </Form.Item>
           <Form.Item
             name="idealQty"
@@ -1290,6 +1305,7 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   const { t } = useI18n();
   const [data, setData] = useState<OeeRecordView[]>([]);
   const [trend, setTrend] = useState<OeeTrendView[]>([]);
+  const [shiftSummary, setShiftSummary] = useState<OeeShiftSummaryView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [version, setVersion] = useState(0);
@@ -1298,12 +1314,14 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [page, trendRows] = await Promise.all([
+      const [page, trendRows, shiftRows] = await Promise.all([
         pageOee({ size: 50, keyword }),
         oeeTrend(keyword || undefined, 6),
+        oeeShiftSummary(keyword || undefined),
       ]);
       setData(page.records);
       setTrend(trendRows);
+      setShiftSummary(shiftRows);
     } finally {
       setLoading(false);
     }
@@ -1323,6 +1341,13 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
       width: 150,
     },
     { title: t('qc.oee.recordDate'), dataIndex: 'recordDate', key: 'recordDate', width: 120 },
+    {
+      title: t('qc.oee.shift'),
+      dataIndex: 'shift',
+      key: 'shift',
+      width: 90,
+      render: (value) => labelFor(OEE_SHIFT_LABEL, value ? String(value) : 'UNSPECIFIED', t),
+    },
     {
       title: t('qc.oee.plannedMinutesCol'),
       dataIndex: 'plannedMinutes',
@@ -1383,6 +1408,59 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
       dataIndex: 'qualityRate',
       key: 'qualityRate',
       width: 100,
+      render: rate,
+    },
+    {
+      title: 'OEE',
+      dataIndex: 'oeeRate',
+      key: 'oeeRate',
+      width: 100,
+      render: (value) => <Tag color="blue">{rate(value)}</Tag>,
+    },
+  ];
+
+  const shiftSummaryColumns: TableProps<OeeShiftSummaryView>['columns'] = [
+    {
+      title: t('qc.oee.shift'),
+      dataIndex: 'shift',
+      key: 'shift',
+      width: 100,
+      render: (value) => labelFor(OEE_SHIFT_LABEL, String(value), t),
+    },
+    { title: t('qc.oee.recordCount'), dataIndex: 'recordCount', key: 'recordCount', width: 100 },
+    {
+      title: t('qc.oee.outputQty'),
+      dataIndex: 'outputQty',
+      key: 'outputQty',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('qc.oee.goodQty'),
+      dataIndex: 'goodQty',
+      key: 'goodQty',
+      width: 110,
+      render: quantity,
+    },
+    {
+      title: t('qc.oee.availabilityRate'),
+      dataIndex: 'availabilityRate',
+      key: 'availabilityRate',
+      width: 120,
+      render: rate,
+    },
+    {
+      title: t('qc.oee.performanceRate'),
+      dataIndex: 'performanceRate',
+      key: 'performanceRate',
+      width: 120,
+      render: rate,
+    },
+    {
+      title: t('qc.oee.qualityRate'),
+      dataIndex: 'qualityRate',
+      key: 'qualityRate',
+      width: 110,
       render: rate,
     },
     {
@@ -1463,6 +1541,15 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
         dataSource={data}
         pagination={false}
       />
+      <Card size="small" title={t('qc.oee.shiftSummaryTitle')}>
+        <Table<OeeShiftSummaryView>
+          rowKey="shift"
+          size="small"
+          columns={shiftSummaryColumns}
+          dataSource={shiftSummary}
+          pagination={false}
+        />
+      </Card>
       <Card size="small" title={t('qc.oee.trendTitle')}>
         <Table<OeeTrendView>
           rowKey="period"

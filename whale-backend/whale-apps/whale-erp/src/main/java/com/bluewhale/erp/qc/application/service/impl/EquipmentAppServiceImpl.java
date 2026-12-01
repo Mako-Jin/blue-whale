@@ -16,6 +16,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeTrendView;
 import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
@@ -40,6 +41,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -65,6 +67,12 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
 
     /** 趋势比率小数位 */
     private static final int TREND_RATE_SCALE = 4;
+
+    /** 班次汇总默认天数 */
+    private static final int DEFAULT_SHIFT_SUMMARY_DAYS = 30;
+
+    /** 班次未登记 */
+    private static final String SHIFT_UNSPECIFIED = "UNSPECIFIED";
 
     private final EquipmentRepository equipmentRepository;
 
@@ -253,6 +261,7 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         record.setDownMinutes(command.getDownMinutes());
         record.setStopCategory(command.getStopCategory());
         record.setStopReason(command.getStopReason());
+        record.setShift(command.getShift());
         record.setIdealQty(command.getIdealQty());
         record.setOutputQty(command.getOutputQty());
         record.setGoodQty(command.getGoodQty());
@@ -279,6 +288,25 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         }
         return grouped.entrySet().stream()
                 .map(entry -> toTrendView(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    @Override
+    public List<OeeShiftSummaryView> oeeShiftSummary(String equipmentNo, LocalDate fromDate, LocalDate toDate) {
+        LocalDate to = toDate == null ? LocalDate.now() : toDate;
+        LocalDate from = fromDate == null ? to.minusDays(DEFAULT_SHIFT_SUMMARY_DAYS - 1L) : fromDate;
+        if (from.isAfter(to)) {
+            throw ErpErrorCode.exception(ErpErrorCode.DOC_DATE_INVALID, "统计开始日期不能晚于结束日期");
+        }
+        Map<String, List<OeeRecord>> grouped = new LinkedHashMap<>();
+        for (OeeRecord record : oeeRepository.listInRange(
+                equipmentNo == null || equipmentNo.isBlank() ? null : equipmentNo.trim(), from, to)) {
+            String shift = record.getShift() == null ? SHIFT_UNSPECIFIED : record.getShift();
+            grouped.computeIfAbsent(shift, key -> new ArrayList<>()).add(record);
+        }
+        return grouped.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> toShiftSummary(entry.getKey(), entry.getValue()))
                 .toList();
     }
 
@@ -422,6 +450,67 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         view.setGoodQty(records.stream().map(OeeRecord::getGoodQty).map(this::zero)
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
         return view;
+    }
+
+    /**
+     * 班次 OEE 记录加权汇总为汇总行。
+     *
+     * @param shift 班次
+     * @param records 该班次记录
+     * @return 汇总行
+     */
+    private OeeShiftSummaryView toShiftSummary(String shift, List<OeeRecord> records) {
+        BigDecimal planned = sum(records, OeeRecord::getPlannedMinutes);
+        BigDecimal run = sum(records, OeeRecord::getRunMinutes);
+        BigDecimal down = sum(records, OeeRecord::getDownMinutes);
+        BigDecimal ideal = sum(records, OeeRecord::getIdealQty);
+        BigDecimal output = sum(records, OeeRecord::getOutputQty);
+        BigDecimal good = sum(records, OeeRecord::getGoodQty);
+        BigDecimal availability = cappedRatio(run, planned);
+        BigDecimal performance = cappedRatio(output, ideal);
+        BigDecimal quality = output.signum() == 0 ? BigDecimal.ZERO : cappedRatio(good, output);
+        OeeShiftSummaryView view = new OeeShiftSummaryView();
+        view.setShift(shift);
+        view.setRecordCount(records.size());
+        view.setPlannedMinutes(planned);
+        view.setRunMinutes(run);
+        view.setDownMinutes(down);
+        view.setIdealQty(ideal);
+        view.setOutputQty(output);
+        view.setGoodQty(good);
+        view.setAvailabilityRate(availability);
+        view.setPerformanceRate(performance);
+        view.setQualityRate(quality);
+        view.setOeeRate(availability.multiply(performance).multiply(quality)
+                .setScale(TREND_RATE_SCALE, RoundingMode.HALF_UP));
+        return view;
+    }
+
+    /**
+     * 计算记录字段合计。
+     *
+     * @param records 记录
+     * @param extractor 字段取值
+     * @return 合计值
+     */
+    private BigDecimal sum(List<OeeRecord> records, Function<OeeRecord, BigDecimal> extractor) {
+        return records.stream().map(extractor).map(this::zero)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /**
+     * 计算比率并封顶为 1；分母为空或为零时返回 0。
+     *
+     * @param numerator 分子
+     * @param denominator 分母
+     * @return 比率
+     */
+    private BigDecimal cappedRatio(BigDecimal numerator, BigDecimal denominator) {
+        if (denominator == null || denominator.signum() == 0) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal value = numerator.divide(denominator, TREND_RATE_SCALE, RoundingMode.HALF_UP);
+        return value.compareTo(BigDecimal.ONE) > 0 ? BigDecimal.ONE : value;
     }
 
     /**
