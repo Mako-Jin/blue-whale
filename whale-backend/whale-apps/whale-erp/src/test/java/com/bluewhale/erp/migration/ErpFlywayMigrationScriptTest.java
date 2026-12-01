@@ -778,6 +778,21 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V43 员工入职材料附件字段校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V43 员工表追加入职材料附件地址")
+    void onboardingDocsMigrationShouldAddColumn() throws IOException {
+        String content = Files.readString(
+                MIGRATION_DIR.resolve("V43__hr_employee_onboarding_docs.sql"), StandardCharsets.UTF_8);
+        assertTrue(content.toUpperCase().contains("ALTER TABLE ERP_HR_EMPLOYEE"),
+                "V43 应在员工表追加列");
+        assertTrue(content.contains("onboarding_docs_url"), "应追加入职材料附件地址列");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

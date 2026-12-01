@@ -53,6 +53,9 @@ public class EmployeeEntity extends BaseEntity {
     /** 转正日期 */
     private LocalDate regularDate;
 
+    /** 入职材料附件地址 */
+    private String onboardingDocsUrl;
+
     /** 状态 */
     private String status;
 

@@ -33,6 +33,9 @@ public class EmployeeUpdateCommand {
     /** 试用期结束日期（为空表示不修改） */
     private LocalDate probationEndDate;
 
+    /** 入职材料附件地址（为空表示不修改） */
+    private String onboardingDocsUrl;
+
     /** 月基本工资 */
     private BigDecimal baseSalary;
 

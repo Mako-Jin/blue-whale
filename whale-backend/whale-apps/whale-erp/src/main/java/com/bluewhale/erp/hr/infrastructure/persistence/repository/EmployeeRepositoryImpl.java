@@ -96,6 +96,7 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         entity.setLeaveDate(employee.getLeaveDate());
         entity.setProbationEndDate(employee.getProbationEndDate());
         entity.setRegularDate(employee.getRegularDate());
+        entity.setOnboardingDocsUrl(employee.getOnboardingDocsUrl());
         entity.setStatus(employee.getStatus());
         entity.setBaseSalary(employee.getBaseSalary());
         entity.setAllowance(employee.getAllowance());
@@ -149,6 +150,7 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         employee.setLeaveDate(entity.getLeaveDate());
         employee.setProbationEndDate(entity.getProbationEndDate());
         employee.setRegularDate(entity.getRegularDate());
+        employee.setOnboardingDocsUrl(entity.getOnboardingDocsUrl());
         employee.setStatus(entity.getStatus());
         employee.setBaseSalary(entity.getBaseSalary());
         employee.setAllowance(entity.getAllowance());
@@ -178,6 +180,7 @@ public class EmployeeRepositoryImpl implements EmployeeRepository {
         entity.setLeaveDate(employee.getLeaveDate());
         entity.setProbationEndDate(employee.getProbationEndDate());
         entity.setRegularDate(employee.getRegularDate());
+        entity.setOnboardingDocsUrl(employee.getOnboardingDocsUrl());
         entity.setStatus(employee.getStatus());
         entity.setBaseSalary(employee.getBaseSalary());
         entity.setAllowance(employee.getAllowance());

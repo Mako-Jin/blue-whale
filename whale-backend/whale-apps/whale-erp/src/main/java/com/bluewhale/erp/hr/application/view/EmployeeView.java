@@ -50,6 +50,9 @@ public class EmployeeView {
     /** 转正日期 */
     private LocalDate regularDate;
 
+    /** 入职材料附件地址 */
+    private String onboardingDocsUrl;
+
     /** 状态 */
     private String status;
 
@@ -94,6 +97,7 @@ public class EmployeeView {
         view.setLeaveDate(employee.getLeaveDate());
         view.setProbationEndDate(employee.getProbationEndDate());
         view.setRegularDate(employee.getRegularDate());
+        view.setOnboardingDocsUrl(employee.getOnboardingDocsUrl());
         view.setStatus(employee.getStatus());
         view.setBaseSalary(employee.getBaseSalary());
         view.setAllowance(employee.getAllowance());

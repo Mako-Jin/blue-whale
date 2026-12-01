@@ -53,6 +53,9 @@ public class Employee {
     /** 转正日期（空表示未转正） */
     private LocalDate regularDate;
 
+    /** 入职材料附件地址（打包件） */
+    private String onboardingDocsUrl;
+
     /** 状态：ACTIVE / LEFT */
     private String status;
 

@@ -68,6 +68,7 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         employee.setPosition(command.getPosition());
         employee.setHireDate(command.getHireDate());
         employee.setProbationEndDate(command.getProbationEndDate());
+        employee.setOnboardingDocsUrl(command.getOnboardingDocsUrl());
         employee.setStatus(HrStatus.EMPLOYEE_ACTIVE);
         employee.setBaseSalary(command.getBaseSalary() == null ? BigDecimal.ZERO : command.getBaseSalary());
         employee.setAllowance(command.getAllowance() == null ? BigDecimal.ZERO : command.getAllowance());
@@ -94,6 +95,9 @@ public class EmployeeAppServiceImpl implements EmployeeAppService {
         }
         if (command.getProbationEndDate() != null) {
             employee.setProbationEndDate(command.getProbationEndDate());
+        }
+        if (command.getOnboardingDocsUrl() != null) {
+            employee.setOnboardingDocsUrl(command.getOnboardingDocsUrl());
         }
         if (command.getBaseSalary() != null) {
             employee.setBaseSalary(command.getBaseSalary());

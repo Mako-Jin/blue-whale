@@ -63,6 +63,7 @@ export interface EmployeeView {
   leaveDate?: string;
   probationEndDate?: string;
   regularDate?: string;
+  onboardingDocsUrl?: string;
   status: string;
   baseSalary: number;
   allowance: number;
@@ -84,6 +85,7 @@ export interface EmployeeCreateInput {
   position?: string;
   hireDate: string;
   probationEndDate?: string;
+  onboardingDocsUrl?: string;
   baseSalary?: number;
   allowance?: number;
   socialBase?: number;
@@ -101,6 +103,7 @@ export interface EmployeeUpdateInput {
   email?: string;
   position?: string;
   probationEndDate?: string;
+  onboardingDocsUrl?: string;
   baseSalary?: number;
   allowance?: number;
   socialBase?: number;

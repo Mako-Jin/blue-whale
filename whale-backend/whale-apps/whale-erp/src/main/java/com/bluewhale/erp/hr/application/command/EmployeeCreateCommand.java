@@ -46,6 +46,9 @@ public class EmployeeCreateCommand {
     /** 试用期结束日期（可选，晚于入职日期） */
     private LocalDate probationEndDate;
 
+    /** 入职材料附件地址（可选） */
+    private String onboardingDocsUrl;
+
     /** 月基本工资 */
     private BigDecimal baseSalary;
 

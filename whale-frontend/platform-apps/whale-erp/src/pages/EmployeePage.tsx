@@ -117,6 +117,7 @@ interface EmployeeFormValues {
   position?: string;
   hireDate: Dayjs;
   probationEndDate?: Dayjs;
+  onboardingDocsUrl?: string;
   baseSalary?: number;
   allowance?: number;
   socialBase?: number;
@@ -133,6 +134,7 @@ interface EmployeeEditFormValues {
   phone?: string;
   email?: string;
   position?: string;
+  onboardingDocsUrl?: string;
   baseSalary?: number;
   allowance?: number;
   socialBase?: number;
@@ -339,6 +341,7 @@ function EmployeeModal({
       position: values.position,
       hireDate: values.hireDate.format('YYYY-MM-DD'),
       probationEndDate: values.probationEndDate?.format('YYYY-MM-DD'),
+      onboardingDocsUrl: values.onboardingDocsUrl,
       baseSalary: Number(values.baseSalary ?? 0),
       allowance: Number(values.allowance ?? 0),
       socialBase: Number(values.socialBase ?? 0),
@@ -413,6 +416,9 @@ function EmployeeModal({
           <Form.Item name="probationEndDate" label={t('ehr.probation.endDate')}>
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
+          <Form.Item name="onboardingDocsUrl" label={t('ehr.employee.onboardingDocs')}>
+            <Input maxLength={512} placeholder="https://" style={{ width: 240 }} />
+          </Form.Item>
           <Form.Item name="baseSalary" label={t('ehr.employee.monthlyBase')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
           </Form.Item>
@@ -469,6 +475,7 @@ function EmployeeEditModal({
       phone: initial.phone,
       email: initial.email,
       position: initial.position,
+      onboardingDocsUrl: initial.onboardingDocsUrl,
       baseSalary: initial.baseSalary,
       allowance: initial.allowance,
       socialBase: initial.socialBase,
@@ -549,6 +556,9 @@ function EmployeeEditModal({
             <Input maxLength={64} style={{ width: 220 }} />
           </Form.Item>
         </Space>
+        <Form.Item name="onboardingDocsUrl" label={t('ehr.employee.onboardingDocs')}>
+          <Input maxLength={512} placeholder="https://" />
+        </Form.Item>
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
@@ -2061,6 +2071,20 @@ export default function EmployeePage() {
       key: 'allowance',
       width: 110,
       render: money,
+    },
+    {
+      title: t('ehr.employee.onboardingDocs'),
+      dataIndex: 'onboardingDocsUrl',
+      key: 'onboardingDocsUrl',
+      width: 110,
+      render: (value?: string) =>
+        value ? (
+          <a href={value} target="_blank" rel="noreferrer">
+            {t('ehr.employee.viewOnboardingDocs')}
+          </a>
+        ) : (
+          '-'
+        ),
     },
     {
       title: t('common.actions'),
