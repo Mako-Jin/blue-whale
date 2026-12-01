@@ -1058,6 +1058,28 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V58 FMEA 失效模式与影响分析表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V58 FMEA 表字段与唯一键齐全")
+    void fmeaMigrationShouldCreateExpectedTable() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V58__qc_fmea.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of("erp_qc_fmea"), extractTables(script), "V58 应创建 1 张 FMEA 表");
+        assertTrue(content.contains("uk_qc_fmea_no"), "FMEA 编号应在租户内唯一");
+        assertTrue(content.contains("idx_qc_fmea_rpn"), "应按 RPN 建索引");
+        assertTrue(content.contains("failure_mode"), "应包含失效模式列");
+        assertTrue(content.contains("severity"), "应包含严重度列");
+        assertTrue(content.contains("occurrence"), "应包含频度列");
+        assertTrue(content.contains("detection"), "应包含探测度列");
+        assertTrue(content.contains("action_plan"), "应包含改进措施列");
+        assertFalse(content.contains("DROP"), "迁移不得包含破坏性语句");
+        assertFalse(content.contains("TRUNCATE"), "迁移不得包含截断语句");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

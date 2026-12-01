@@ -236,6 +236,9 @@ public final class ErpErrorCode {
     /** 设备备件不存在 */
     public static final int SPARE_PART_NOT_FOUND = 40464;
 
+    /** FMEA 条目不存在 */
+    public static final int FMEA_NOT_FOUND = 40465;
+
     /** 质量单据状态不允许该操作 */
     public static final int QC_STATE_CONFLICT = 40926;
 

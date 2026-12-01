@@ -153,6 +153,24 @@ public final class QcStatus {
     /** 故障性保养 */
     public static final String MAINTENANCE_CORRECTIVE = "CORRECTIVE";
 
+    /** FMEA 待改进 */
+    public static final String FMEA_OPEN = "OPEN";
+
+    /** FMEA 改进中 */
+    public static final String FMEA_IN_PROGRESS = "IN_PROGRESS";
+
+    /** FMEA 已关闭 */
+    public static final String FMEA_CLOSED = "CLOSED";
+
+    /** FMEA 高风险（RPN ≥ 200） */
+    public static final String RISK_HIGH = "HIGH";
+
+    /** FMEA 中风险（100 ≤ RPN < 200） */
+    public static final String RISK_MEDIUM = "MEDIUM";
+
+    /** FMEA 低风险（RPN < 100） */
+    public static final String RISK_LOW = "LOW";
+
     /**
      * 私有构造器：常量类，禁止实例化。
      */

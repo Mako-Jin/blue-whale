@@ -218,6 +218,46 @@ export interface SpcCapabilityView {
   grade: string;
 }
 
+/** FMEA 条目 */
+export interface FmeaView {
+  id: number;
+  fmeaNo: string;
+  itemCode: string;
+  itemName?: string;
+  processName: string;
+  failureMode: string;
+  failureEffect?: string;
+  failureCause?: string;
+  severity: number;
+  occurrence: number;
+  detection: number;
+  rpn: number;
+  riskLevel: string;
+  actionPlan?: string;
+  responsible?: string;
+  targetDate?: string;
+  status: string;
+  remark?: string;
+}
+
+/** FMEA 新增/编辑入参 */
+export interface FmeaSaveInput {
+  itemCode: string;
+  itemName?: string;
+  processName: string;
+  failureMode: string;
+  failureEffect?: string;
+  failureCause?: string;
+  severity: number;
+  occurrence: number;
+  detection: number;
+  actionPlan?: string;
+  responsible?: string;
+  targetDate?: string;
+  status?: string;
+  remark?: string;
+}
+
 /** 设备档案 */
 export interface EquipmentView {
   id: number;
@@ -644,6 +684,20 @@ export const EQUIPMENT_CHECK_RESULT_LABEL: Record<string, MessageKey> = {
   ABNORMAL: 'qc.check.ResultAbnormal',
 };
 
+/** FMEA 状态文案键 */
+export const FMEA_STATUS_LABEL: Record<string, MessageKey> = {
+  OPEN: 'qc.fmea.statusOpen',
+  IN_PROGRESS: 'qc.fmea.statusInProgress',
+  CLOSED: 'qc.fmea.statusClosed',
+};
+
+/** FMEA 风险等级文案键 */
+export const FMEA_RISK_LABEL: Record<string, MessageKey> = {
+  HIGH: 'qc.fmea.riskHigh',
+  MEDIUM: 'qc.fmea.riskMedium',
+  LOW: 'qc.fmea.riskLow',
+};
+
 /** 保养类型文案键 */
 export const MAINTENANCE_TYPE_LABEL: Record<string, MessageKey> = {
   PREVENTIVE: 'qc.maintenance.typePreventive',
@@ -767,6 +821,21 @@ export function spcCapability(params: QcQueryParams = {}): Promise<SpcCapability
   if (params.fromDate) search.set('fromDate', params.fromDate);
   if (params.toDate) search.set('toDate', params.toDate);
   return http.get<SpcCapabilityView[]>(`/erp/v1/qc/spc/capability?${search.toString()}`);
+}
+
+/** FMEA 条目分页（按 RPN 降序） */
+export function pageFmeas(params: QcQueryParams = {}): Promise<PageResult<FmeaView>> {
+  return http.get<PageResult<FmeaView>>(`/erp/v1/qc/fmea/page?${buildQuery(params)}`);
+}
+
+/** 新增 FMEA 条目 */
+export function createFmea(input: FmeaSaveInput): Promise<FmeaView> {
+  return http.post<FmeaView>('/erp/v1/qc/fmea', input);
+}
+
+/** 编辑 FMEA 条目 */
+export function updateFmea(id: number, input: FmeaSaveInput): Promise<FmeaView> {
+  return http.put<FmeaView>(`/erp/v1/qc/fmea/${id}`, input);
 }
 
 /** 设备分页 */

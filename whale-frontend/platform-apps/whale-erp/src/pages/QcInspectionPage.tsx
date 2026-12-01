@@ -21,6 +21,8 @@ import dayjs, { type Dayjs } from 'dayjs';
 import {
   COST_TYPE_LABEL,
   DISPOSITION_LABEL,
+  FMEA_RISK_LABEL,
+  FMEA_STATUS_LABEL,
   INSPECTION_STATUS_LABEL,
   INSPECTION_TYPE_LABEL,
   NCR_STATUS_LABEL,
@@ -28,12 +30,14 @@ import {
   QC_SOURCE_LABEL,
   SPC_GRADE_LABEL,
   closeNcr,
+  createFmea,
   createInspection,
   createNcr,
   disposeNcr,
   getInspection,
   judgeInspection,
   listSupplierQuality,
+  pageFmeas,
   pageInspections,
   pageNcr,
   pageQualityCost,
@@ -43,6 +47,8 @@ import {
   recordInspection,
   recordSpcSamples,
   spcCapability,
+  updateFmea,
+  type FmeaView,
   type InspectionRecordLine,
   type InspectionView,
   type MeasuringToolView,
@@ -114,6 +120,23 @@ interface DisposeFormValues {
 /** 不合格品关闭表单值 */
 interface CloseFormValues {
   closeDate: Dayjs;
+  remark?: string;
+}
+
+/** FMEA 条目表单值 */
+interface FmeaFormValues {
+  itemCode: string;
+  processName: string;
+  failureMode: string;
+  failureEffect?: string;
+  failureCause?: string;
+  severity: number;
+  occurrence: number;
+  detection: number;
+  actionPlan?: string;
+  responsible?: string;
+  targetDate?: Dayjs;
+  status?: string;
   remark?: string;
 }
 
@@ -1597,6 +1620,340 @@ function SpcTab({ ticket }: { ticket: number }) {
   );
 }
 
+/** FMEA 风险等级颜色 */
+function fmeaRiskColor(riskLevel: string): string {
+  if (riskLevel === 'HIGH') return 'red';
+  if (riskLevel === 'MEDIUM') return 'orange';
+  return 'green';
+}
+
+/** FMEA 状态颜色 */
+function fmeaStatusColor(status: string): string {
+  if (status === 'CLOSED') return 'green';
+  if (status === 'IN_PROGRESS') return 'blue';
+  return 'orange';
+}
+
+/** FMEA 条目新增/编辑弹窗 */
+function FmeaModal({
+  open,
+  fmea,
+  items,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  fmea: FmeaView | null;
+  items: ErpItem[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<FmeaFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    if (fmea) {
+      form.setFieldsValue({
+        itemCode: fmea.itemCode,
+        processName: fmea.processName,
+        failureMode: fmea.failureMode,
+        failureEffect: fmea.failureEffect,
+        failureCause: fmea.failureCause,
+        severity: fmea.severity,
+        occurrence: fmea.occurrence,
+        detection: fmea.detection,
+        actionPlan: fmea.actionPlan,
+        responsible: fmea.responsible,
+        targetDate: fmea.targetDate ? dayjs(fmea.targetDate) : undefined,
+        status: fmea.status,
+        remark: fmea.remark,
+      });
+    } else {
+      form.setFieldsValue({ severity: 5, occurrence: 5, detection: 5 });
+    }
+  }, [open, fmea, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    const payload = {
+      itemCode: values.itemCode,
+      itemName: items.find((item) => item.code === values.itemCode)?.name,
+      processName: values.processName,
+      failureMode: values.failureMode,
+      failureEffect: values.failureEffect,
+      failureCause: values.failureCause,
+      severity: values.severity,
+      occurrence: values.occurrence,
+      detection: values.detection,
+      actionPlan: values.actionPlan,
+      responsible: values.responsible,
+      targetDate: values.targetDate?.format('YYYY-MM-DD'),
+      status: values.status,
+      remark: values.remark,
+    };
+    if (fmea) {
+      await updateFmea(fmea.id, payload);
+    } else {
+      await createFmea(payload);
+    }
+    message.success(t('qc.fmea.saved'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={fmea ? t('qc.fmea.editTitle') : t('qc.fmea.createTitle')}
+      width={760}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="itemCode"
+            label={t('qc.common.item')}
+            rules={[{ required: true, message: t('qc.inspection.itemRequired') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('qc.inspection.itemPlaceholder')}
+              style={{ width: 220 }}
+              options={items.map((item) => ({
+                value: item.code,
+                label: `${item.code} ${item.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="processName"
+            label={t('qc.fmea.processName')}
+            rules={[{ required: true, message: t('qc.fmea.processNameRequired') }]}
+          >
+            <Input maxLength={128} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item name="responsible" label={t('qc.fmea.responsible')}>
+            <Input maxLength={128} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="targetDate" label={t('qc.fmea.targetDate')}>
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          {fmea ? (
+            <Form.Item name="status" label={t('common.status')}>
+              <Select
+                style={{ width: 140 }}
+                options={['OPEN', 'IN_PROGRESS', 'CLOSED'].map((value) => ({
+                  value,
+                  label: t(FMEA_STATUS_LABEL[value]),
+                }))}
+              />
+            </Form.Item>
+          ) : null}
+        </Space>
+        <Form.Item
+          name="failureMode"
+          label={t('qc.fmea.failureMode')}
+          rules={[{ required: true, message: t('qc.fmea.failureModeRequired') }]}
+        >
+          <Input maxLength={255} />
+        </Form.Item>
+        <Form.Item name="failureEffect" label={t('qc.fmea.failureEffect')}>
+          <Input.TextArea rows={2} maxLength={500} />
+        </Form.Item>
+        <Form.Item name="failureCause" label={t('qc.fmea.failureCause')}>
+          <Input.TextArea rows={2} maxLength={500} />
+        </Form.Item>
+        <Space size="middle">
+          <Form.Item
+            name="severity"
+            label={t('qc.fmea.severity')}
+            rules={[{ required: true, message: t('qc.fmea.scoreRequired') }]}
+          >
+            <InputNumber min={1} max={10} precision={0} style={{ width: 100 }} />
+          </Form.Item>
+          <Form.Item
+            name="occurrence"
+            label={t('qc.fmea.occurrence')}
+            rules={[{ required: true, message: t('qc.fmea.scoreRequired') }]}
+          >
+            <InputNumber min={1} max={10} precision={0} style={{ width: 100 }} />
+          </Form.Item>
+          <Form.Item
+            name="detection"
+            label={t('qc.fmea.detection')}
+            rules={[{ required: true, message: t('qc.fmea.scoreRequired') }]}
+          >
+            <InputNumber min={1} max={10} precision={0} style={{ width: 100 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item name="actionPlan" label={t('qc.fmea.actionPlan')}>
+          <Input.TextArea rows={2} maxLength={500} />
+        </Form.Item>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** FMEA 页签 */
+function FmeaTab({ ticket }: { ticket: number }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<FmeaView[]>([]);
+  const [items, setItems] = useState<ErpItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [status, setStatus] = useState<string | undefined>();
+  const [version, setVersion] = useState(0);
+  const [editing, setEditing] = useState<FmeaView | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    void listErpItems().then(setItems);
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageFmeas({ size: 50, keyword, status });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword, status]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version, ticket]);
+
+  const columns: TableProps<FmeaView>['columns'] = [
+    { title: t('qc.fmea.no'), dataIndex: 'fmeaNo', key: 'fmeaNo', width: 170 },
+    {
+      title: t('qc.common.item'),
+      key: 'item',
+      render: (_, record) =>
+        record.itemName ? `${record.itemCode} ${record.itemName}` : record.itemCode,
+    },
+    { title: t('qc.fmea.processName'), dataIndex: 'processName', key: 'processName', width: 130 },
+    { title: t('qc.fmea.failureMode'), dataIndex: 'failureMode', key: 'failureMode', ellipsis: true },
+    { title: t('qc.fmea.severityShort'), dataIndex: 'severity', key: 'severity', width: 60 },
+    { title: t('qc.fmea.occurrenceShort'), dataIndex: 'occurrence', key: 'occurrence', width: 60 },
+    { title: t('qc.fmea.detectionShort'), dataIndex: 'detection', key: 'detection', width: 60 },
+    {
+      title: t('qc.fmea.rpn'),
+      dataIndex: 'rpn',
+      key: 'rpn',
+      width: 100,
+      render: (value, record) => (
+        <Tag color={fmeaRiskColor(record.riskLevel)}>{String(value)}</Tag>
+      ),
+    },
+    {
+      title: t('qc.fmea.riskLevel'),
+      dataIndex: 'riskLevel',
+      key: 'riskLevel',
+      width: 100,
+      render: (value) => labelFor(FMEA_RISK_LABEL, String(value), t),
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (value) => (
+        <Tag color={fmeaStatusColor(String(value))}>
+          {labelFor(FMEA_STATUS_LABEL, String(value), t)}
+        </Tag>
+      ),
+    },
+    {
+      title: t('qc.fmea.actionPlan'),
+      dataIndex: 'actionPlan',
+      key: 'actionPlan',
+      ellipsis: true,
+    },
+    { title: t('qc.fmea.responsible'), dataIndex: 'responsible', key: 'responsible', width: 110 },
+    { title: t('qc.fmea.targetDate'), dataIndex: 'targetDate', key: 'targetDate', width: 120 },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 90,
+      render: (_, record) =>
+        hasPermission('sys:erp:qc:inspection:add') ? (
+          <Button
+            type="link"
+            size="small"
+            onClick={() => {
+              setEditing(record);
+              setModalOpen(true);
+            }}
+          >
+            {t('common.edit')}
+          </Button>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('qc.fmea.searchPlaceholder')}
+          style={{ width: 280 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
+          {t('common.all')}
+        </Button>
+        {['OPEN', 'IN_PROGRESS', 'CLOSED'].map((value) => (
+          <Button
+            key={value}
+            onClick={() => setStatus(value)}
+            type={status === value ? 'primary' : 'default'}
+          >
+            {t(FMEA_STATUS_LABEL[value])}
+          </Button>
+        ))}
+        {hasPermission('sys:erp:qc:inspection:add') ? (
+          <Button
+            type="primary"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+          >
+            {t('qc.fmea.createAction')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<FmeaView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <FmeaModal
+        open={modalOpen}
+        fmea={editing}
+        items={items}
+        onCancel={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 质量检验页 */
 export default function QcInspectionPage() {
   const { t } = useI18n();
@@ -1627,6 +1984,7 @@ export default function QcInspectionPage() {
           children: <SupplierQualityTab ticket={ticket} />,
         },
         { key: 'spc', label: t('qc.spc.tabTitle'), children: <SpcTab ticket={ticket} /> },
+        { key: 'fmea', label: t('qc.fmea.tabTitle'), children: <FmeaTab ticket={ticket} /> },
       ]}
     />
   );
