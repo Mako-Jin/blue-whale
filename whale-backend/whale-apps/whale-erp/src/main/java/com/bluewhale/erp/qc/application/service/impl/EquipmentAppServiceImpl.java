@@ -15,6 +15,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
+import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeTrendView;
@@ -73,6 +74,9 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
 
     /** 班次未登记 */
     private static final String SHIFT_UNSPECIFIED = "UNSPECIFIED";
+
+    /** 产线未登记 */
+    private static final String LINE_UNSPECIFIED = "UNSPECIFIED";
 
     private final EquipmentRepository equipmentRepository;
 
@@ -262,6 +266,7 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         record.setStopCategory(command.getStopCategory());
         record.setStopReason(command.getStopReason());
         record.setShift(command.getShift());
+        record.setProductionLine(command.getProductionLine());
         record.setIdealQty(command.getIdealQty());
         record.setOutputQty(command.getOutputQty());
         record.setGoodQty(command.getGoodQty());
@@ -307,6 +312,25 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         return grouped.entrySet().stream()
                 .sorted(Map.Entry.comparingByKey())
                 .map(entry -> toShiftSummary(entry.getKey(), entry.getValue()))
+                .toList();
+    }
+
+    @Override
+    public List<OeeLineSummaryView> oeeLineSummary(String equipmentNo, LocalDate fromDate, LocalDate toDate) {
+        LocalDate to = toDate == null ? LocalDate.now() : toDate;
+        LocalDate from = fromDate == null ? to.minusDays(DEFAULT_SHIFT_SUMMARY_DAYS - 1L) : fromDate;
+        if (from.isAfter(to)) {
+            throw ErpErrorCode.exception(ErpErrorCode.DOC_DATE_INVALID, "统计开始日期不能晚于结束日期");
+        }
+        Map<String, List<OeeRecord>> grouped = new LinkedHashMap<>();
+        for (OeeRecord record : oeeRepository.listInRange(
+                equipmentNo == null || equipmentNo.isBlank() ? null : equipmentNo.trim(), from, to)) {
+            String line = record.getProductionLine() == null ? LINE_UNSPECIFIED : record.getProductionLine();
+            grouped.computeIfAbsent(line, key -> new ArrayList<>()).add(record);
+        }
+        return grouped.entrySet().stream()
+                .sorted(Map.Entry.comparingByKey())
+                .map(entry -> toLineSummary(entry.getKey(), entry.getValue()))
                 .toList();
     }
 
@@ -471,6 +495,40 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         BigDecimal quality = output.signum() == 0 ? BigDecimal.ZERO : cappedRatio(good, output);
         OeeShiftSummaryView view = new OeeShiftSummaryView();
         view.setShift(shift);
+        view.setRecordCount(records.size());
+        view.setPlannedMinutes(planned);
+        view.setRunMinutes(run);
+        view.setDownMinutes(down);
+        view.setIdealQty(ideal);
+        view.setOutputQty(output);
+        view.setGoodQty(good);
+        view.setAvailabilityRate(availability);
+        view.setPerformanceRate(performance);
+        view.setQualityRate(quality);
+        view.setOeeRate(availability.multiply(performance).multiply(quality)
+                .setScale(TREND_RATE_SCALE, RoundingMode.HALF_UP));
+        return view;
+    }
+
+    /**
+     * 产线 OEE 记录加权汇总为汇总行。
+     *
+     * @param productionLine 产线
+     * @param records 该产线记录
+     * @return 汇总行
+     */
+    private OeeLineSummaryView toLineSummary(String productionLine, List<OeeRecord> records) {
+        BigDecimal planned = sum(records, OeeRecord::getPlannedMinutes);
+        BigDecimal run = sum(records, OeeRecord::getRunMinutes);
+        BigDecimal down = sum(records, OeeRecord::getDownMinutes);
+        BigDecimal ideal = sum(records, OeeRecord::getIdealQty);
+        BigDecimal output = sum(records, OeeRecord::getOutputQty);
+        BigDecimal good = sum(records, OeeRecord::getGoodQty);
+        BigDecimal availability = cappedRatio(run, planned);
+        BigDecimal performance = cappedRatio(output, ideal);
+        BigDecimal quality = output.signum() == 0 ? BigDecimal.ZERO : cappedRatio(good, output);
+        OeeLineSummaryView view = new OeeLineSummaryView();
+        view.setProductionLine(productionLine);
         view.setRecordCount(records.size());
         view.setPlannedMinutes(planned);
         view.setRunMinutes(run);

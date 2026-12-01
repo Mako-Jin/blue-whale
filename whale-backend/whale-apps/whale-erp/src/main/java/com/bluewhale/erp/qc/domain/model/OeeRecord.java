@@ -31,6 +31,9 @@ public class OeeRecord {
     /** 停机原因最大长度 */
     private static final int STOP_REASON_MAX_LENGTH = 255;
 
+    /** 产线最大长度 */
+    private static final int PRODUCTION_LINE_MAX_LENGTH = 64;
+
     /** 允许的停机分类 */
     private static final Set<String> STOP_CATEGORIES = Set.of(QcStatus.STOP_EQUIPMENT,
             QcStatus.STOP_MATERIAL, QcStatus.STOP_CHANGEOVER, QcStatus.STOP_QUALITY, QcStatus.STOP_OTHER);
@@ -61,6 +64,9 @@ public class OeeRecord {
 
     /** 班次：DAY / NIGHT，空表示未登记 */
     private String shift;
+
+    /** 产线，空表示未登记 */
+    private String productionLine;
 
     /** 理论产量 */
     private BigDecimal idealQty;
@@ -101,6 +107,7 @@ public class OeeRecord {
         normalizeStopCategory();
         normalizeStopReason();
         normalizeShift();
+        normalizeProductionLine();
         outputQty = Quantities.nonNegative(outputQty, "实际产量");
         goodQty = Quantities.nonNegative(goodQty, "合格产量");
         if (idealQty == null || idealQty.signum() <= 0) {
@@ -160,6 +167,21 @@ public class OeeRecord {
             throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "班次只能为 DAY / NIGHT");
         }
         shift = target;
+    }
+
+    /**
+     * 校验并规范化产线：空值视为未登记，长度不超过 64。
+     */
+    private void normalizeProductionLine() {
+        if (productionLine == null || productionLine.isBlank()) {
+            productionLine = null;
+            return;
+        }
+        String target = productionLine.trim();
+        if (target.length() > PRODUCTION_LINE_MAX_LENGTH) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "产线不能超过 64 个字符");
+        }
+        productionLine = target;
     }
 
     /**

@@ -19,6 +19,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
+import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeTrendView;
@@ -375,5 +376,24 @@ public class QcEquipmentController {
             @RequestParam(value = "toDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
         return Result.ok(equipmentAppService.oeeShiftSummary(equipmentNo, fromDate, toDate));
+    }
+
+    /**
+     * OEE 产线汇总（按产线加权计算分项率与产量合计）。
+     *
+     * @param equipmentNo 设备编码（可空，空表示全部设备）
+     * @param fromDate 统计日期起（可空，默认近 30 天）
+     * @param toDate 统计日期止（可空，默认今天）
+     * @return 产线汇总
+     */
+    @GetMapping("/oee/line-summary")
+    @RequirePermission("sys:erp:qc:oee:list")
+    public Result<List<OeeLineSummaryView>> oeeLineSummary(
+            @RequestParam(value = "equipmentNo", required = false) String equipmentNo,
+            @RequestParam(value = "fromDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
+            @RequestParam(value = "toDate", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate) {
+        return Result.ok(equipmentAppService.oeeLineSummary(equipmentNo, fromDate, toDate));
     }
 }

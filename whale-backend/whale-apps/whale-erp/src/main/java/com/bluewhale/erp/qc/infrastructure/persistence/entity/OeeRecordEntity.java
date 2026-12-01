@@ -44,6 +44,9 @@ public class OeeRecordEntity extends BaseEntity {
     /** 班次 */
     private String shift;
 
+    /** 产线 */
+    private String productionLine;
+
     /** 理论产量 */
     private BigDecimal idealQty;
 

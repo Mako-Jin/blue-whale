@@ -283,6 +283,23 @@ export interface OeeRecordView {
   stopCategory?: string;
   stopReason?: string;
   shift?: string;
+  productionLine?: string;
+  idealQty: number;
+  outputQty: number;
+  goodQty: number;
+  availabilityRate: number;
+  performanceRate: number;
+  qualityRate: number;
+  oeeRate: number;
+}
+
+/** OEE 产线汇总 */
+export interface OeeLineSummaryView {
+  productionLine: string;
+  recordCount: number;
+  plannedMinutes: number;
+  runMinutes: number;
+  downMinutes: number;
   idealQty: number;
   outputQty: number;
   goodQty: number;
@@ -330,6 +347,7 @@ export interface OeeRecordInput {
   stopCategory?: string;
   stopReason?: string;
   shift?: string;
+  productionLine?: string;
   idealQty: number;
   outputQty?: number;
   goodQty?: number;
@@ -798,6 +816,19 @@ export function oeeShiftSummary(
   if (fromDate) params.set('fromDate', fromDate);
   if (toDate) params.set('toDate', toDate);
   return http.get<OeeShiftSummaryView[]>(`/erp/v1/qc/oee/shift-summary?${params.toString()}`);
+}
+
+/** OEE 产线汇总（日期区间可空，默认近 30 天） */
+export function oeeLineSummary(
+  equipmentNo?: string,
+  fromDate?: string,
+  toDate?: string,
+): Promise<OeeLineSummaryView[]> {
+  const params = new URLSearchParams();
+  if (equipmentNo) params.set('equipmentNo', equipmentNo);
+  if (fromDate) params.set('fromDate', fromDate);
+  if (toDate) params.set('toDate', toDate);
+  return http.get<OeeLineSummaryView[]>(`/erp/v1/qc/oee/line-summary?${params.toString()}`);
 }
 
 /** 量具分页 */

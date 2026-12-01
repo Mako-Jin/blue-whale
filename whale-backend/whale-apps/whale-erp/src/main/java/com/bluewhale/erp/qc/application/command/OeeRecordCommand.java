@@ -42,6 +42,9 @@ public class OeeRecordCommand {
     /** 班次：DAY / NIGHT，可空 */
     private String shift;
 
+    /** 产线，可空 */
+    private String productionLine;
+
     /** 理论产量 */
     @NotNull
     private BigDecimal idealQty;

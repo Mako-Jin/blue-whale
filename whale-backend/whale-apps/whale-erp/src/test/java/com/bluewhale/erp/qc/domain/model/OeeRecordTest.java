@@ -133,6 +133,31 @@ class OeeRecordTest {
     }
 
     @Test
+    @DisplayName("产线去空格后保留，空值视为未登记")
+    void shouldNormalizeProductionLine() {
+        OeeRecord record = record();
+        record.setProductionLine("  一号线  ");
+        record.compute();
+        assertEquals("一号线", record.getProductionLine());
+
+        OeeRecord blank = record();
+        blank.setProductionLine("   ");
+        blank.compute();
+        assertNull(blank.getProductionLine());
+    }
+
+    @Test
+    @DisplayName("产线超过 64 个字符拒绝")
+    void shouldRejectTooLongProductionLine() {
+        OeeRecord record = record();
+        record.setProductionLine("L".repeat(65));
+
+        BizException exception = assertThrows(BizException.class, record::compute);
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
     @DisplayName("实际产量为零时合格率为零")
     void shouldUseZeroQualityRateWhenNoOutput() {
         OeeRecord record = record();

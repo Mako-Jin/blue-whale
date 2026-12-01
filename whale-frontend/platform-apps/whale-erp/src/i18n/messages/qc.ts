@@ -265,6 +265,10 @@ export const qcMessages = defineMessages(
     'qc.oee.shiftNight': '夜班',
     'qc.oee.shiftUnspecified': '未登记',
     'qc.oee.shiftSummaryTitle': '班次汇总（近 30 天）',
+    'qc.oee.productionLine': '产线',
+    'qc.oee.productionLinePlaceholder': '选填，如 一号线',
+    'qc.oee.lineUnspecified': '未登记',
+    'qc.oee.lineSummaryTitle': '产线汇总（近 30 天）',
 
     // 设备备件
     'qc.spare.tabTitle': '备件清单',
@@ -627,6 +631,10 @@ export const qcMessages = defineMessages(
     'qc.oee.shiftNight': 'Night',
     'qc.oee.shiftUnspecified': 'Not set',
     'qc.oee.shiftSummaryTitle': 'Shift summary (last 30 days)',
+    'qc.oee.productionLine': 'Production line',
+    'qc.oee.productionLinePlaceholder': 'Optional, e.g. Line 1',
+    'qc.oee.lineUnspecified': 'Not set',
+    'qc.oee.lineSummaryTitle': 'Production line summary (last 30 days)',
 
     // Spare parts
     'qc.spare.tabTitle': 'Spare parts',

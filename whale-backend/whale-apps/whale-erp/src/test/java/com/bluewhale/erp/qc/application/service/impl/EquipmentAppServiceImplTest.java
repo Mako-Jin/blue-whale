@@ -13,6 +13,7 @@ import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
+import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeTrendView;
@@ -255,6 +256,41 @@ class EquipmentAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("OEE 产线汇总按产线加权计算分项率")
+    void shouldAggregateOeeByProductionLine() {
+        when(oeeRepository.listInRange(isNull(), any(), any())).thenReturn(List.of(
+                lineRecord("一号线", "480", "432", "500", "400", "360"),
+                lineRecord("一号线", "480", "480", "500", "500", "450"),
+                lineRecord(null, "480", "240", "500", "250", "250")));
+
+        List<OeeLineSummaryView> rows = service.oeeLineSummary(null, null, null);
+
+        assertEquals(2, rows.size());
+        OeeLineSummaryView line = rows.stream()
+                .filter(row -> "一号线".equals(row.getProductionLine()))
+                .findFirst().orElseThrow();
+        assertEquals(2, line.getRecordCount());
+        assertEquals(0, line.getPlannedMinutes().compareTo(new BigDecimal("960")));
+        assertEquals(0, line.getRunMinutes().compareTo(new BigDecimal("912")));
+        assertEquals(0, line.getOutputQty().compareTo(new BigDecimal("900")));
+        assertEquals(0, line.getAvailabilityRate().compareTo(new BigDecimal("0.9500")));
+        assertEquals(0, line.getPerformanceRate().compareTo(new BigDecimal("0.9000")));
+        assertEquals(0, line.getQualityRate().compareTo(new BigDecimal("0.9000")));
+        assertEquals(0, line.getOeeRate().compareTo(new BigDecimal("0.7695")));
+        assertTrue(rows.stream().anyMatch(row -> "UNSPECIFIED".equals(row.getProductionLine())));
+    }
+
+    @Test
+    @DisplayName("OEE 产线汇总开始日期晚于结束日期拒绝")
+    void shouldRejectInvalidLineSummaryRange() {
+        BizException exception = assertThrows(BizException.class, () -> service.oeeLineSummary(
+                null, LocalDate.of(2026, 11, 5), LocalDate.of(2026, 11, 4)));
+
+        assertEquals(ErpErrorCode.DOC_DATE_INVALID, exception.getCode());
+        verify(oeeRepository, never()).listInRange(any(), any(), any());
+    }
+
+    @Test
     @DisplayName("新增备件库存为空按零保存")
     void shouldCreateSparePartWithZeroStock() {
         when(sparePartRepository.findBySpareNo("SP001")).thenReturn(Optional.empty());
@@ -481,6 +517,30 @@ class EquipmentAppServiceImplTest {
         OeeRecord record = new OeeRecord();
         record.setEquipmentNo("EQ001");
         record.setShift(shift);
+        record.setPlannedMinutes(new BigDecimal(planned));
+        record.setRunMinutes(new BigDecimal(run));
+        record.setIdealQty(new BigDecimal(ideal));
+        record.setOutputQty(new BigDecimal(output));
+        record.setGoodQty(new BigDecimal(good));
+        return record;
+    }
+
+    /**
+     * 构造产线汇总用 OEE 记录。
+     *
+     * @param productionLine 产线
+     * @param planned 计划运行分钟
+     * @param run 实际运行分钟
+     * @param ideal 理论产量
+     * @param output 实际产量
+     * @param good 合格产量
+     * @return OEE 记录
+     */
+    private OeeRecord lineRecord(String productionLine, String planned, String run, String ideal,
+                                 String output, String good) {
+        OeeRecord record = new OeeRecord();
+        record.setEquipmentNo("EQ001");
+        record.setProductionLine(productionLine);
         record.setPlannedMinutes(new BigDecimal(planned));
         record.setRunMinutes(new BigDecimal(run));
         record.setIdealQty(new BigDecimal(ideal));

@@ -13,6 +13,7 @@ import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
+import com.bluewhale.erp.qc.application.view.OeeLineSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.application.view.OeeShiftSummaryView;
 import com.bluewhale.erp.qc.application.view.OeeTrendView;
@@ -163,6 +164,16 @@ public interface EquipmentAppService {
      * @return 班次汇总
      */
     List<OeeShiftSummaryView> oeeShiftSummary(String equipmentNo, LocalDate fromDate, LocalDate toDate);
+
+    /**
+     * 按产线汇总 OEE（加权计算分项率）。
+     *
+     * @param equipmentNo 设备编码（可空，空表示全部设备）
+     * @param fromDate 统计日期起（可空，默认近 30 天）
+     * @param toDate 统计日期止（可空，默认今天）
+     * @return 产线汇总
+     */
+    List<OeeLineSummaryView> oeeLineSummary(String equipmentNo, LocalDate fromDate, LocalDate toDate);
 
     /**
      * 分页查询设备备件。
