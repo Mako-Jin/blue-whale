@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -56,6 +57,40 @@ class AnalyticsAppServiceImplTest {
         assertEquals("CPS-202611-0001", view.getSnapshotNo());
         assertEquals(AnalyticsStatus.SNAPSHOT_ACTIVE, view.getStatus());
         verify(analyticsRepository, never()).insertSnapshot(any(CockpitSnapshot.class));
+    }
+
+    @Test
+    @DisplayName("驾驶舱按上月同期与去年同月同期计算增长率")
+    void shouldComputeCockpitComparison() {
+        when(analyticsRepository.findActiveSnapshot("202611")).thenReturn(Optional.of(snapshot()));
+        when(analyticsRepository.listSalesFacts(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 4)))
+                .thenReturn(List.of(sales("SO-9", "C001", "客户一", "I001", new BigDecimal("10"),
+                        new BigDecimal("10"), new BigDecimal("80"))));
+        when(analyticsRepository.listCostFacts(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 4)))
+                .thenReturn(List.of(cost("I001", new BigDecimal("20"))));
+        when(analyticsRepository.listSalesFacts(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 4)))
+                .thenReturn(List.of(sales("SO-8", "C001", "客户一", "I001", new BigDecimal("10"),
+                        new BigDecimal("10"), new BigDecimal("125"))));
+        when(analyticsRepository.listCostFacts(LocalDate.of(2025, 11, 1), LocalDate.of(2025, 11, 4)))
+                .thenReturn(List.of(cost("I001", new BigDecimal("25"))));
+
+        CockpitView view = service.getCockpit("202611");
+
+        assertEquals(0, view.getRevenueMomRate().compareTo(new BigDecimal("25.00")));
+        assertEquals(0, view.getProfitMomRate().compareTo(new BigDecimal("0.00")));
+        assertEquals(0, view.getRevenueYoyRate().compareTo(new BigDecimal("-20.00")));
+        assertEquals(0, view.getProfitYoyRate().compareTo(new BigDecimal("-40.00")));
+    }
+
+    @Test
+    @DisplayName("对比基期为零时不计算增长率")
+    void shouldSkipRateWhenBaseZero() {
+        when(analyticsRepository.findActiveSnapshot("202611")).thenReturn(Optional.of(snapshot()));
+
+        CockpitView view = service.getCockpit("202611");
+
+        assertNull(view.getRevenueMomRate());
+        assertNull(view.getProfitYoyRate());
     }
 
     @Test

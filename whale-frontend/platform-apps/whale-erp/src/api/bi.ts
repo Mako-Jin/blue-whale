@@ -25,6 +25,10 @@ export interface CockpitView {
   revenueAmount: number;
   costAmount: number;
   profitAmount: number;
+  revenueMomRate?: number;
+  profitMomRate?: number;
+  revenueYoyRate?: number;
+  profitYoyRate?: number;
   orderCount: number;
   alertCount: number;
   status: string;

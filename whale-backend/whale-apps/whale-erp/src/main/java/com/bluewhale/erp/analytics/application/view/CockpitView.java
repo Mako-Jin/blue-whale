@@ -32,6 +32,18 @@ public class CockpitView {
     /** 利润 */
     private BigDecimal profitAmount;
 
+    /** 收入环比增长率（%），基期为零时为空 */
+    private BigDecimal revenueMomRate;
+
+    /** 利润环比增长率（%），基期为零时为空 */
+    private BigDecimal profitMomRate;
+
+    /** 收入同比增长率（%），基期为零时为空 */
+    private BigDecimal revenueYoyRate;
+
+    /** 利润同比增长率（%），基期为零时为空 */
+    private BigDecimal profitYoyRate;
+
     /** 订单数 */
     private Integer orderCount;
 

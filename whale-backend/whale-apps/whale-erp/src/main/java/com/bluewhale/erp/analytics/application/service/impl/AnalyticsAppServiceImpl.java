@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -336,7 +337,63 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
         view.setAlertCount(snapshot.getAlertCount());
         view.setStatus(snapshot.getStatus());
         view.setRefreshedAt(snapshot.getRefreshedAt());
+        fillComparison(view);
         return view;
+    }
+
+    /**
+     * 按「上月同期 / 去年同月同期」填充环比与同比增长率。
+     *
+     * <p>基期区间为基准月 1 日至同一日（该月无此日则取月末），基期金额为零时不计算增长率。</p>
+     *
+     * @param view 驾驶舱视图
+     */
+    private void fillComparison(CockpitView view) {
+        LocalDate statDate = view.getStatDate();
+        if (statDate == null) {
+            return;
+        }
+        LocalDate momEnd = statDate.minusMonths(1);
+        LocalDate yoyEnd = statDate.minusYears(1);
+        PeriodMetrics mom = metricsBetween(momEnd.withDayOfMonth(1), momEnd);
+        PeriodMetrics yoy = metricsBetween(yoyEnd.withDayOfMonth(1), yoyEnd);
+        view.setRevenueMomRate(rate(view.getRevenueAmount(), mom.revenue));
+        view.setProfitMomRate(rate(view.getProfitAmount(), mom.profit));
+        view.setRevenueYoyRate(rate(view.getRevenueAmount(), yoy.revenue));
+        view.setProfitYoyRate(rate(view.getProfitAmount(), yoy.profit));
+    }
+
+    /**
+     * 汇总区间内收入与利润。
+     *
+     * @param from 起始日期
+     * @param to 截止日期
+     * @return 期间指标
+     */
+    private PeriodMetrics metricsBetween(LocalDate from, LocalDate to) {
+        BigDecimal revenue = analyticsRepository.listSalesFacts(from, to).stream()
+                .map(SalesFact::shippedRevenue)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal cost = analyticsRepository.listCostFacts(from, to).stream()
+                .map(CostFact::getAmount).map(this::zero)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new PeriodMetrics(revenue, revenue.subtract(cost));
+    }
+
+    /**
+     * 计算增长率百分比。
+     *
+     * @param current 当期值
+     * @param base 基期值
+     * @return 百分比（保留两位）；基期为零返回空
+     */
+    private BigDecimal rate(BigDecimal current, BigDecimal base) {
+        if (base == null || base.signum() == 0) {
+            return null;
+        }
+        return zero(current).subtract(base)
+                .multiply(BigDecimal.valueOf(100))
+                .divide(base, 2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -347,6 +404,15 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
      */
     private BigDecimal zero(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * 期间收入与利润。
+     *
+     * @param revenue 收入
+     * @param profit 利润
+     */
+    private record PeriodMetrics(BigDecimal revenue, BigDecimal profit) {
     }
 
     /**

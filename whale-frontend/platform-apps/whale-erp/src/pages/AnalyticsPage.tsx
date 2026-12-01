@@ -66,6 +66,11 @@ function money(value: number | undefined): string {
   return Number(value ?? 0).toFixed(2);
 }
 
+/** 增长率格式化：空值显示 - */
+function percent(value: number | undefined): string {
+  return value === undefined || value === null ? '-' : `${Number(value).toFixed(2)}%`;
+}
+
 /** 下载文本为文件 */
 function downloadText(fileName: string, content: string): void {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
@@ -153,6 +158,12 @@ function CockpitTab() {
               value={money(cockpit?.revenueAmount)}
               suffix={t('bi.cockpit.yuan')}
             />
+            <div style={{ marginTop: 4, color: '#999', fontSize: 12 }}>
+              {t('bi.cockpit.rateLine', {
+                mom: percent(cockpit?.revenueMomRate),
+                yoy: percent(cockpit?.revenueYoyRate),
+              })}
+            </div>
           </Card>
         </Col>
         <Col span={6}>
@@ -171,6 +182,12 @@ function CockpitTab() {
               value={money(cockpit?.profitAmount)}
               suffix={t('bi.cockpit.yuan')}
             />
+            <div style={{ marginTop: 4, color: '#999', fontSize: 12 }}>
+              {t('bi.cockpit.rateLine', {
+                mom: percent(cockpit?.profitMomRate),
+                yoy: percent(cockpit?.profitYoyRate),
+              })}
+            </div>
           </Card>
         </Col>
         <Col span={3}>

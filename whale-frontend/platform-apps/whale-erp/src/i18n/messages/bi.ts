@@ -50,6 +50,7 @@ export const biMessages = defineMessages(
     'bi.cockpit.yuan': '元',
     'bi.cockpit.openAlerts': '未关闭预警',
     'bi.cockpit.snapshotLine': '快照号: {no}, 统计截止: {date}, 刷新时间: {time}',
+    'bi.cockpit.rateLine': '环比 {mom} · 同比 {yoy}',
 
     'bi.cube.dimensionKey': '维度键',
     'bi.cube.metricValue': '指标值',
@@ -162,6 +163,7 @@ export const biMessages = defineMessages(
     'bi.cockpit.yuan': 'CNY',
     'bi.cockpit.openAlerts': 'Open alerts',
     'bi.cockpit.snapshotLine': 'Snapshot: {no}, stat date: {date}, refreshed at: {time}',
+    'bi.cockpit.rateLine': 'MoM {mom} · YoY {yoy}',
 
     'bi.cube.dimensionKey': 'Dimension key',
     'bi.cube.metricValue': 'Metric value',
