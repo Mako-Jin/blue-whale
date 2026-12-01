@@ -15,6 +15,6 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     css: false,
     // antd 全量渲染在 jsdom 下单用例可达数秒，全量并发时 CPU 争抢更甚，30s 兜底
-    testTimeout: 30000,
+    testTimeout: 90000,
   },
 });

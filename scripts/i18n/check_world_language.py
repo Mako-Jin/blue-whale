@@ -207,8 +207,14 @@ def term_entries() -> dict:
         return {}
     body = src[start:end]
     entries = {}
-    for match in re.finditer(r"^\s*'([^']+)':\s*'([^']*)',\s*$", body, flags=re.M):
-        entries[match.group(1)] = match.group(2)
+    # Prettier 会把不需要引号的中文键改成裸键（'上传': → 上传:），两种写法都要认，
+    # 否则「数据里有中文、词条表里也有」却判成缺词条——门禁自己成了假红。
+    for match in re.finditer(
+        r"^\s*(?:'([^']+)'|([\w\u4e00-\u9fff]+)):\s*'((?:[^'\\]|\\.)*)',?\s*$",
+        body,
+        flags=re.M,
+    ):
+        entries[match.group(1) or match.group(2)] = match.group(3)
     return entries
 
 

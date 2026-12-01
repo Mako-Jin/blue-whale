@@ -17,6 +17,6 @@ export default defineConfig({
     // antd 全量渲染在 jsdom 下单用例可达数秒；全量并发时 CPU 争抢会把「十几秒」的
     // 抽屉/回滚类用例顶过 30s（实测 ItemList 回滚用例单跑 18s、并发跑超 30s），
     // 按超时而非逻辑失败处理最省事，60s 兜底
-    testTimeout: 60000,
+    testTimeout: 90000,
   },
 });
