@@ -60,6 +60,11 @@ export const biMessages = defineMessages(
     'bi.cube.metricValue': '指标值',
     'bi.cube.analyze': '分析',
     'bi.cube.drill': '查看明细',
+    'bi.cube.metricDictTitle': '指标口径',
+    'bi.cube.noteREVENUE': '已发货销售收入，按已发数量折算行金额之和',
+    'bi.cube.noteQUANTITY': '已发货数量合计',
+    'bi.cube.noteORDER_COUNT': '去重销售订单数，按单据号统计',
+    'bi.cube.noteCOST': '出库成本金额，取自成本事实',
     'bi.cube.total': '合计',
     'bi.cube.orderLine': '订单 {n}',
 
@@ -178,6 +183,11 @@ export const biMessages = defineMessages(
     'bi.cube.metricValue': 'Metric value',
     'bi.cube.analyze': 'Analyze',
     'bi.cube.drill': 'View details',
+    'bi.cube.metricDictTitle': 'Metric definitions',
+    'bi.cube.noteREVENUE': 'Shipped sales revenue, sum of line amounts prorated by shipped quantity',
+    'bi.cube.noteQUANTITY': 'Total shipped quantity',
+    'bi.cube.noteORDER_COUNT': 'Distinct sales orders by document number',
+    'bi.cube.noteCOST': 'Outbound cost from cost facts',
     'bi.cube.total': 'Total',
     'bi.cube.orderLine': 'Orders: {n}',
 

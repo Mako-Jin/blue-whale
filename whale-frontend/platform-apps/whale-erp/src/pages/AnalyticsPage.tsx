@@ -57,6 +57,7 @@ import {
   type ReportScheduleView,
 } from '../api/bi';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
 
 /** 当前期间 yyyyMM */
@@ -248,6 +249,14 @@ function CockpitTab() {
   );
 }
 
+/** 指标口径说明 */
+const METRIC_NOTE: Record<string, MessageKey> = {
+  REVENUE: 'bi.cube.noteREVENUE',
+  QUANTITY: 'bi.cube.noteQUANTITY',
+  ORDER_COUNT: 'bi.cube.noteORDER_COUNT',
+  COST: 'bi.cube.noteCOST',
+};
+
 /** 多维分析页签 */
 function CubeTab() {
   const { t } = useI18n();
@@ -385,6 +394,18 @@ function CubeTab() {
           </Table.Summary.Row>
         )}
       />
+      <Card size="small" title={t('bi.cube.metricDictTitle')}>
+        <Space direction="vertical" size={4} style={{ width: '100%' }}>
+          {Object.entries(METRIC_LABEL).map(([value, labelKey]) => (
+            <div key={value}>
+              <span style={{ fontWeight: 600 }}>{t(labelKey)}</span>
+              <span style={{ color: '#999', marginLeft: 8 }}>
+                {METRIC_NOTE[value] ? t(METRIC_NOTE[value]) : ''}
+              </span>
+            </div>
+          ))}
+        </Space>
+      </Card>
     </Space>
   );
 }
