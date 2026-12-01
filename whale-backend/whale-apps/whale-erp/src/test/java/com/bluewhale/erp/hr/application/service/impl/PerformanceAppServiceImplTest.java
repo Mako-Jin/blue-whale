@@ -5,16 +5,19 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.hr.application.command.AppraisalSaveCommand;
 import com.bluewhale.erp.hr.application.command.KpiCreateCommand;
 import com.bluewhale.erp.hr.application.command.PerformanceCycleCreateCommand;
+import com.bluewhale.erp.hr.application.command.RaterWeightCommand;
 import com.bluewhale.erp.hr.application.view.PerformanceCycleView;
 import com.bluewhale.erp.hr.domain.model.Appraisal;
 import com.bluewhale.erp.hr.domain.model.Employee;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.Kpi;
+import com.bluewhale.erp.hr.domain.model.PerfResult;
 import com.bluewhale.erp.hr.domain.model.PerformanceCycle;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
 import com.bluewhale.erp.hr.domain.repository.PerformanceRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,6 +27,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -140,6 +144,97 @@ class PerformanceAppServiceImplTest {
         assertEquals(ErpErrorCode.PERFORMANCE_CYCLE_NOT_FOUND, exception.getCode());
     }
 
+    @Test
+    @DisplayName("配置评估人权重：合计不等于 100 拒绝")
+    void shouldRejectInvalidRaterWeights() {
+        when(performanceRepository.findById(1L)).thenReturn(Optional.of(cycle(HrStatus.CYCLE_IN_PROGRESS)));
+        RaterWeightCommand command = new RaterWeightCommand();
+        command.setSelfWeight(new BigDecimal("30"));
+        command.setManagerWeight(new BigDecimal("60"));
+        command.setPeerWeight(new BigDecimal("20"));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.configureWeights(1L, command));
+
+        assertEquals(ErpErrorCode.HR_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("配置评估人权重：合法时保存周期")
+    void shouldConfigureRaterWeights() {
+        PerformanceCycle cycle = cycle(HrStatus.CYCLE_IN_PROGRESS);
+        when(performanceRepository.findById(1L)).thenReturn(Optional.of(cycle));
+        when(performanceRepository.listKpis(1L)).thenReturn(List.of());
+        when(performanceRepository.listAppraisals(1L)).thenReturn(List.of());
+        when(performanceRepository.listResults(1L)).thenReturn(List.of());
+        RaterWeightCommand command = new RaterWeightCommand();
+        command.setSelfWeight(new BigDecimal("10"));
+        command.setManagerWeight(new BigDecimal("70"));
+        command.setPeerWeight(new BigDecimal("20"));
+
+        PerformanceCycleView view = service.configureWeights(1L, command);
+
+        assertEquals(0, view.getSelfWeight().compareTo(new BigDecimal("10")));
+        assertEquals(0, view.getManagerWeight().compareTo(new BigDecimal("70")));
+        verify(performanceRepository).update(cycle);
+    }
+
+    @Test
+    @DisplayName("汇总绩效结果：按评估人权重计算总分并整体替换结果")
+    void shouldComputePerfResults() {
+        PerformanceCycle cycle = cycle(HrStatus.CYCLE_IN_PROGRESS);
+        when(performanceRepository.findById(1L)).thenReturn(Optional.of(cycle));
+        when(performanceRepository.listKpis(1L)).thenReturn(List.of(kpi()));
+        when(performanceRepository.listAppraisals(1L)).thenReturn(List.of(
+                appraisal("90", HrStatus.EVALUATOR_MANAGER, "E900"),
+                appraisal("80", HrStatus.EVALUATOR_SELF, "E001")));
+        when(performanceRepository.listResults(1L)).thenReturn(List.of());
+
+        service.computeResults(1L, 7L);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<PerfResult>> captor = ArgumentCaptor.forClass(List.class);
+        verify(performanceRepository).replaceResults(eq(1L), captor.capture());
+        assertEquals(1, captor.getValue().size());
+        PerfResult result = captor.getValue().get(0);
+        assertEquals("E001", result.getEmployeeNo());
+        assertEquals(0, result.getTotalScore().compareTo(new BigDecimal("87.50")));
+        assertEquals("B", result.getGrade());
+        assertEquals(7L, result.getComputedBy());
+    }
+
+    @Test
+    @DisplayName("汇总绩效结果：周期关闭后拒绝")
+    void shouldRejectComputeOnClosedCycle() {
+        when(performanceRepository.findById(1L)).thenReturn(Optional.of(cycle(HrStatus.CYCLE_CLOSED)));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.computeResults(1L, 7L));
+
+        assertEquals(ErpErrorCode.HR_STATE_CONFLICT, exception.getCode());
+    }
+
+    /**
+     * 构造考核结果。
+     *
+     * @param score 得分
+     * @param evaluatorType 评估人类型
+     * @param evaluatorNo 评估人编号
+     * @return 考核结果
+     */
+    private Appraisal appraisal(String score, String evaluatorType, String evaluatorNo) {
+        Appraisal appraisal = new Appraisal();
+        appraisal.setCycleId(1L);
+        appraisal.setKpiId(2L);
+        appraisal.setKpiName("交付及时率");
+        appraisal.setEmployeeNo("E001");
+        appraisal.setEmployeeName("张三");
+        appraisal.setEvaluatorType(evaluatorType);
+        appraisal.setEvaluatorNo(evaluatorNo);
+        appraisal.setScore(new BigDecimal(score));
+        return appraisal;
+    }
+
     /**
      * 构造新建周期命令。
      *
@@ -177,6 +272,7 @@ class PerformanceAppServiceImplTest {
         AppraisalSaveCommand command = new AppraisalSaveCommand();
         command.setEmployeeNo("E001");
         command.setKpiId(2L);
+        command.setEvaluatorNo("E900");
         command.setScore(new BigDecimal("86"));
         return command;
     }

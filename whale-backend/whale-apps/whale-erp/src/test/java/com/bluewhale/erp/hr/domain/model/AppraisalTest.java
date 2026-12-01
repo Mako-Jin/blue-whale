@@ -109,6 +109,8 @@ class AppraisalTest {
         appraisal.setKpiId(2L);
         appraisal.setEmployeeNo("E001");
         appraisal.setEmployeeName("张三");
+        appraisal.setEvaluatorType(HrStatus.EVALUATOR_MANAGER);
+        appraisal.setEvaluatorNo("E900");
         appraisal.setScore(score);
         return appraisal;
     }

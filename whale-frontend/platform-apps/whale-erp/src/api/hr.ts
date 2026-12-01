@@ -374,8 +374,26 @@ export interface AppraisalView {
   kpiName?: string;
   employeeNo: string;
   employeeName?: string;
+  evaluatorType?: string;
+  evaluatorNo?: string;
+  evaluatorName?: string;
   score: number;
   grade: string;
+  remark?: string;
+}
+
+/** 员工绩效结果（360 汇总） */
+export interface PerfResultView {
+  id: number;
+  employeeNo: string;
+  employeeName?: string;
+  selfScore?: number;
+  managerScore?: number;
+  peerScore?: number;
+  totalScore: number;
+  grade: string;
+  computedBy?: number;
+  computedAt?: string;
   remark?: string;
 }
 
@@ -387,10 +405,14 @@ export interface PerformanceCycleView {
   period: string;
   startDate: string;
   endDate: string;
+  selfWeight?: number;
+  managerWeight?: number;
+  peerWeight?: number;
   status: string;
   remark?: string;
   kpis?: KpiView[];
   appraisals?: AppraisalView[];
+  results?: PerfResultView[];
 }
 
 /** 绩效周期入参 */
@@ -415,8 +437,18 @@ export interface KpiInput {
 export interface AppraisalInput {
   employeeNo: string;
   kpiId: number;
+  evaluatorType?: string;
+  evaluatorNo: string;
+  evaluatorName?: string;
   score: number;
   remark?: string;
+}
+
+/** 评估人权重入参 */
+export interface RaterWeightInput {
+  selfWeight: number;
+  managerWeight: number;
+  peerWeight: number;
 }
 
 /** 劳动合同 */
@@ -1070,6 +1102,19 @@ export function addKpi(id: number, input: KpiInput): Promise<PerformanceCycleVie
 /** 录入考核结果 */
 export function appraise(id: number, input: AppraisalInput): Promise<PerformanceCycleView> {
   return http.post<PerformanceCycleView>(`/erp/v1/hr/performance/${id}/appraise`, input);
+}
+
+/** 配置 360 评估人权重 */
+export function configureRaterWeights(
+  id: number,
+  input: RaterWeightInput,
+): Promise<PerformanceCycleView> {
+  return http.post<PerformanceCycleView>(`/erp/v1/hr/performance/${id}/rater-weights`, input);
+}
+
+/** 汇总员工绩效结果（360 评估） */
+export function computePerformanceResults(id: number): Promise<PerformanceCycleView> {
+  return http.post<PerformanceCycleView>(`/erp/v1/hr/performance/${id}/compute`);
 }
 
 /** 关闭绩效周期 */

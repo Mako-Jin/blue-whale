@@ -20,6 +20,8 @@ import {
   addKpi,
   appraise,
   closePerformanceCycle,
+  computePerformanceResults,
+  configureRaterWeights,
   createPerformanceCycle,
   getPerformanceCycle,
   hrStatusColor,
@@ -29,6 +31,7 @@ import {
   type AppraisalView,
   type EmployeeView,
   type KpiView,
+  type PerfResultView,
   type PerformanceCycleView,
 } from '../api/hr';
 import { useI18n } from '../i18n';
@@ -58,8 +61,18 @@ interface KpiFormValues {
 interface AppraisalFormValues {
   employeeNo: string;
   kpiId: number;
+  evaluatorType?: string;
+  evaluatorNo: string;
+  evaluatorName?: string;
   score?: number;
   remark?: string;
+}
+
+/** 评估人权重表单值 */
+interface WeightFormValues {
+  selfWeight?: number;
+  managerWeight?: number;
+  peerWeight?: number;
 }
 
 /** 新建周期弹窗 */
@@ -240,7 +253,7 @@ function AppraisalModal({
   useEffect(() => {
     if (!open) return;
     form.resetFields();
-    form.setFieldsValue({ score: 80 });
+    form.setFieldsValue({ score: 80, evaluatorType: 'MANAGER' });
   }, [open, form]);
 
   const handleOk = async () => {
@@ -275,6 +288,30 @@ function AppraisalModal({
             <SelectKpiBasic kpis={kpis} />
           </Form.Item>
           <Form.Item
+            name="evaluatorType"
+            label={t('ehr.performance.evaluatorType')}
+            rules={[{ required: true, message: t('ehr.performance.evaluatorTypeRequired') }]}
+          >
+            <Select
+              style={{ width: 130 }}
+              options={[
+                { value: 'SELF', label: t('ehr.performance.evaluatorSelf') },
+                { value: 'MANAGER', label: t('ehr.performance.evaluatorManager') },
+                { value: 'PEER', label: t('ehr.performance.evaluatorPeer') },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item
+            name="evaluatorNo"
+            label={t('ehr.performance.evaluatorNo')}
+            rules={[{ required: true, message: t('ehr.performance.evaluatorNoRequired') }]}
+          >
+            <Input maxLength={64} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="evaluatorName" label={t('ehr.performance.evaluatorName')}>
+            <Input maxLength={64} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item
             name="score"
             label={t('ehr.performance.score')}
             rules={[{ required: true, message: t('ehr.performance.scoreRequired') }]}
@@ -285,6 +322,88 @@ function AppraisalModal({
         <Form.Item name="remark" label={t('ehr.performance.comment')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 评估人权重弹窗 */
+function WeightModal({
+  open,
+  cycle,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  cycle: PerformanceCycleView | null;
+  onCancel: () => void;
+  onSaved: (values: WeightFormValues) => Promise<void>;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<WeightFormValues>();
+
+  useEffect(() => {
+    if (!open || !cycle) return;
+    form.resetFields();
+    form.setFieldsValue({
+      selfWeight: cycle.selfWeight ?? 20,
+      managerWeight: cycle.managerWeight ?? 60,
+      peerWeight: cycle.peerWeight ?? 20,
+    });
+  }, [open, cycle, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await onSaved(values);
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.performance.configureWeights')}
+      width={560}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="selfWeight"
+            label={t('ehr.performance.selfWeight')}
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={0} max={100} precision={2} style={{ width: 110 }} />
+          </Form.Item>
+          <Form.Item
+            name="managerWeight"
+            label={t('ehr.performance.managerWeight')}
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={0} max={100} precision={2} style={{ width: 110 }} />
+          </Form.Item>
+          <Form.Item
+            name="peerWeight"
+            label={t('ehr.performance.peerWeight')}
+            rules={[
+              { required: true },
+              {
+                validator: (_, value) => {
+                  const { selfWeight, managerWeight } = form.getFieldsValue();
+                  const sum =
+                    Number(selfWeight ?? 0) + Number(managerWeight ?? 0) + Number(value ?? 0);
+                  return Math.abs(sum - 100) < 0.001
+                    ? Promise.resolve()
+                    : Promise.reject(new Error(t('ehr.performance.weightSumInvalid')));
+                },
+              },
+            ]}
+          >
+            <InputNumber min={0} max={100} precision={2} style={{ width: 110 }} />
+          </Form.Item>
+        </Space>
+        <div style={{ color: '#8c8c8c' }}>{t('ehr.performance.weightSumHint')}</div>
       </Form>
     </Modal>
   );
@@ -336,6 +455,7 @@ export default function PerformancePage() {
   const [detail, setDetail] = useState<PerformanceCycleView | null>(null);
   const [kpiOpen, setKpiOpen] = useState(false);
   const [appraisalOpen, setAppraisalOpen] = useState(false);
+  const [weightsOpen, setWeightsOpen] = useState(false);
   const [employees, setEmployees] = useState<EmployeeView[]>([]);
 
   const load = useCallback(async () => {
@@ -385,11 +505,35 @@ export default function PerformancePage() {
     await appraise(detail.id, {
       employeeNo: values.employeeNo,
       kpiId: values.kpiId,
+      evaluatorType: values.evaluatorType ?? 'MANAGER',
+      evaluatorNo: values.evaluatorNo,
+      evaluatorName: values.evaluatorName,
       score: Number(values.score ?? 0),
       remark: values.remark,
     });
     message.success(t('ehr.performance.appraisalSaved'));
     setAppraisalOpen(false);
+    await refreshDetail(detail.id);
+    setVersion((value) => value + 1);
+  };
+
+  const handleWeights = async (values: WeightFormValues) => {
+    if (!detail) return;
+    await configureRaterWeights(detail.id, {
+      selfWeight: Number(values.selfWeight ?? 0),
+      managerWeight: Number(values.managerWeight ?? 0),
+      peerWeight: Number(values.peerWeight ?? 0),
+    });
+    message.success(t('ehr.performance.weightsConfigured'));
+    setWeightsOpen(false);
+    await refreshDetail(detail.id);
+    setVersion((value) => value + 1);
+  };
+
+  const handleCompute = async () => {
+    if (!detail) return;
+    await computePerformanceResults(detail.id);
+    message.success(t('ehr.performance.computed'));
     await refreshDetail(detail.id);
     setVersion((value) => value + 1);
   };
@@ -476,6 +620,23 @@ export default function PerformancePage() {
     },
     { title: t('ehr.performance.kpi'), dataIndex: 'kpiName', key: 'kpiName' },
     {
+      title: t('ehr.performance.evaluatorType'),
+      dataIndex: 'evaluatorType',
+      key: 'evaluatorType',
+      width: 100,
+      render: (value?: string) => {
+        if (value === 'SELF') return t('ehr.performance.evaluatorSelf');
+        if (value === 'PEER') return t('ehr.performance.evaluatorPeer');
+        return t('ehr.performance.evaluatorManager');
+      },
+    },
+    {
+      title: t('ehr.performance.evaluatorNo'),
+      dataIndex: 'evaluatorNo',
+      key: 'evaluatorNo',
+      width: 120,
+    },
+    {
       title: t('ehr.performance.score'),
       dataIndex: 'score',
       key: 'score',
@@ -490,6 +651,58 @@ export default function PerformancePage() {
       render: (value) => <Tag color="blue">{value}</Tag>,
     },
     { title: t('ehr.performance.comment'), dataIndex: 'remark', key: 'remark' },
+  ];
+
+  const resultColumns: TableProps<PerfResultView>['columns'] = [
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 120 },
+    {
+      title: t('ehr.performance.employeeName'),
+      dataIndex: 'employeeName',
+      key: 'employeeName',
+      width: 110,
+    },
+    {
+      title: t('ehr.performance.selfScore'),
+      dataIndex: 'selfScore',
+      key: 'selfScore',
+      width: 100,
+      render: (value?: number) => (value === null || value === undefined ? '-' : quantity(value)),
+    },
+    {
+      title: t('ehr.performance.managerScore'),
+      dataIndex: 'managerScore',
+      key: 'managerScore',
+      width: 100,
+      render: (value?: number) => (value === null || value === undefined ? '-' : quantity(value)),
+    },
+    {
+      title: t('ehr.performance.peerScore'),
+      dataIndex: 'peerScore',
+      key: 'peerScore',
+      width: 100,
+      render: (value?: number) => (value === null || value === undefined ? '-' : quantity(value)),
+    },
+    {
+      title: t('ehr.performance.totalScore'),
+      dataIndex: 'totalScore',
+      key: 'totalScore',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('ehr.performance.grade'),
+      dataIndex: 'grade',
+      key: 'grade',
+      width: 80,
+      render: (value) => <Tag color="volcano">{value}</Tag>,
+    },
+    {
+      title: t('ehr.performance.computedAt'),
+      dataIndex: 'computedAt',
+      key: 'computedAt',
+      width: 170,
+      render: (value?: string) => (value ? String(value).replace('T', ' ').slice(0, 19) : ''),
+    },
   ];
 
   return (
@@ -554,6 +767,13 @@ export default function PerformancePage() {
               <span>
                 {t('ehr.label.statusWithValue', { value: hrStatusLabel(detail.status, t) })}
               </span>
+              <span>
+                {t('ehr.performance.weightsSummary', {
+                  self: quantity(detail.selfWeight ?? 0),
+                  manager: quantity(detail.managerWeight ?? 0),
+                  peer: quantity(detail.peerWeight ?? 0),
+                })}
+              </span>
               {detail.status !== 'CLOSED' && hasPermission('sys:erp:hr:performance:appraise') ? (
                 <Space>
                   <Button size="small" onClick={() => setKpiOpen(true)}>
@@ -562,7 +782,16 @@ export default function PerformancePage() {
                   <Button size="small" type="primary" onClick={() => void openAppraisal()}>
                     {t('ehr.performance.appraise')}
                   </Button>
+                  <Button size="small" onClick={() => setWeightsOpen(true)}>
+                    {t('ehr.performance.configureWeights')}
+                  </Button>
                 </Space>
+              ) : null}
+              {detail.status !== 'CLOSED' &&
+              hasPermission('sys:erp:hr:performance:compute') ? (
+                <Button size="small" type="primary" onClick={() => void handleCompute()}>
+                  {t('ehr.performance.computeResults')}
+                </Button>
               ) : null}
             </Space>
             <Table<KpiView>
@@ -581,10 +810,25 @@ export default function PerformancePage() {
               dataSource={detail.appraisals ?? []}
               pagination={false}
             />
+            <Table<PerfResultView>
+              rowKey="id"
+              size="small"
+              title={() => t('ehr.performance.resultsTitle')}
+              columns={resultColumns}
+              dataSource={detail.results ?? []}
+              pagination={false}
+              locale={{ emptyText: t('ehr.performance.notComputed') }}
+            />
           </Space>
         ) : null}
       </Modal>
       <KpiModal open={kpiOpen} onCancel={() => setKpiOpen(false)} onSaved={handleAddKpi} />
+      <WeightModal
+        open={weightsOpen}
+        cycle={detail}
+        onCancel={() => setWeightsOpen(false)}
+        onSaved={handleWeights}
+      />
       <AppraisalModal
         open={appraisalOpen}
         kpis={detail?.kpis ?? []}

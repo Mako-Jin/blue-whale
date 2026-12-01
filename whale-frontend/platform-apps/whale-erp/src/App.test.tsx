@@ -112,6 +112,7 @@ const PERMISSIONS = [
   'sys:erp:hr:payroll:pay',
   'sys:erp:hr:payslip:list',
   'sys:erp:hr:performance:appraise',
+  'sys:erp:hr:performance:compute',
   'sys:erp:hr:performance:close',
   'sys:erp:hr:performance:create',
   'sys:erp:item:add',

@@ -3,6 +3,7 @@ package com.bluewhale.erp.hr.domain.repository;
 import com.bluewhale.erp.hr.domain.model.Appraisal;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.Kpi;
+import com.bluewhale.erp.hr.domain.model.PerfResult;
 import com.bluewhale.erp.hr.domain.model.PerformanceCycle;
 
 import java.util.List;
@@ -99,4 +100,20 @@ public interface PerformanceRepository {
      * @return 考核结果列表
      */
     List<Appraisal> listAppraisals(Long cycleId);
+
+    /**
+     * 查询周期内绩效结果。
+     *
+     * @param cycleId 周期主键
+     * @return 绩效结果列表
+     */
+    List<PerfResult> listResults(Long cycleId);
+
+    /**
+     * 整体替换周期内绩效结果（先清空旧结果再写入）。
+     *
+     * @param cycleId 周期主键
+     * @param results 绩效结果
+     */
+    void replaceResults(Long cycleId, List<PerfResult> results);
 }

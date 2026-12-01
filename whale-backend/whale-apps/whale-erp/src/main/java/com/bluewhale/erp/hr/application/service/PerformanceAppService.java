@@ -4,6 +4,7 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.hr.application.command.AppraisalSaveCommand;
 import com.bluewhale.erp.hr.application.command.KpiCreateCommand;
 import com.bluewhale.erp.hr.application.command.PerformanceCycleCreateCommand;
+import com.bluewhale.erp.hr.application.command.RaterWeightCommand;
 import com.bluewhale.erp.hr.application.view.PerformanceCycleView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 
@@ -48,13 +49,31 @@ public interface PerformanceAppService {
     PerformanceCycleView addKpi(Long id, KpiCreateCommand command);
 
     /**
-     * 录入考核结果（按周期 + 员工 + 指标 upsert）。
+     * 录入考核结果（按周期 + 员工 + 指标 + 评估人 upsert，支持 360 多人评分）。
      *
      * @param id 周期主键
      * @param command 考核命令
      * @return 周期
      */
     PerformanceCycleView appraise(Long id, AppraisalSaveCommand command);
+
+    /**
+     * 配置 360 评估人权重（自评 / 上级 / 同事，合计 100）。
+     *
+     * @param id 周期主键
+     * @param command 权重命令
+     * @return 周期
+     */
+    PerformanceCycleView configureWeights(Long id, RaterWeightCommand command);
+
+    /**
+     * 汇总周期内员工绩效总分与等级（整体替换结果快照）。
+     *
+     * @param id 周期主键
+     * @param operatorId 汇总人
+     * @return 周期（含绩效结果）
+     */
+    PerformanceCycleView computeResults(Long id, Long operatorId);
 
     /**
      * 关闭周期。

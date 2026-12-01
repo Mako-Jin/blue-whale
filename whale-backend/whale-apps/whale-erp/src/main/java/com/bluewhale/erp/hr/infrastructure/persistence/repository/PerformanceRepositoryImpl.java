@@ -5,13 +5,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.erp.hr.domain.model.Appraisal;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.Kpi;
+import com.bluewhale.erp.hr.domain.model.PerfResult;
 import com.bluewhale.erp.hr.domain.model.PerformanceCycle;
 import com.bluewhale.erp.hr.domain.repository.PerformanceRepository;
 import com.bluewhale.erp.hr.infrastructure.persistence.entity.AppraisalEntity;
 import com.bluewhale.erp.hr.infrastructure.persistence.entity.KpiEntity;
+import com.bluewhale.erp.hr.infrastructure.persistence.entity.PerfResultEntity;
 import com.bluewhale.erp.hr.infrastructure.persistence.entity.PerformanceCycleEntity;
 import com.bluewhale.erp.hr.infrastructure.persistence.mapper.AppraisalMapper;
 import com.bluewhale.erp.hr.infrastructure.persistence.mapper.KpiMapper;
+import com.bluewhale.erp.hr.infrastructure.persistence.mapper.PerfResultMapper;
 import com.bluewhale.erp.hr.infrastructure.persistence.mapper.PerformanceCycleMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -37,6 +40,8 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
     private final KpiMapper kpiMapper;
 
     private final AppraisalMapper appraisalMapper;
+
+    private final PerfResultMapper perfResultMapper;
 
     @Override
     public List<PerformanceCycle> page(HrQuery query) {
@@ -76,6 +81,9 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
         PerformanceCycleEntity entity = new PerformanceCycleEntity();
         entity.setId(cycle.getId());
         entity.setStatus(cycle.getStatus());
+        entity.setSelfWeight(cycle.getSelfWeight());
+        entity.setManagerWeight(cycle.getManagerWeight());
+        entity.setPeerWeight(cycle.getPeerWeight());
         entity.setRemark(cycle.getRemark());
         performanceCycleMapper.updateById(entity);
     }
@@ -111,6 +119,8 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
                 .eq(AppraisalEntity::getCycleId, appraisal.getCycleId())
                 .eq(AppraisalEntity::getEmployeeNo, appraisal.getEmployeeNo())
                 .eq(AppraisalEntity::getKpiId, appraisal.getKpiId())
+                .eq(AppraisalEntity::getEvaluatorType, appraisal.getEvaluatorType())
+                .eq(AppraisalEntity::getEvaluatorNo, appraisal.getEvaluatorNo())
                 .last("limit 1"));
         if (existing == null) {
             AppraisalEntity entity = new AppraisalEntity();
@@ -121,6 +131,7 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
         }
         existing.setKpiName(appraisal.getKpiName());
         existing.setEmployeeName(appraisal.getEmployeeName());
+        existing.setEvaluatorName(appraisal.getEvaluatorName());
         existing.setScore(appraisal.getScore());
         existing.setGrade(appraisal.getGrade());
         existing.setRemark(appraisal.getRemark());
@@ -133,8 +144,33 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
         return appraisalMapper.selectList(new LambdaQueryWrapper<AppraisalEntity>()
                         .eq(AppraisalEntity::getCycleId, cycleId)
                         .orderByAsc(AppraisalEntity::getEmployeeNo)
-                        .orderByAsc(AppraisalEntity::getKpiId))
+                        .orderByAsc(AppraisalEntity::getKpiId)
+                        .orderByAsc(AppraisalEntity::getEvaluatorType)
+                        .orderByAsc(AppraisalEntity::getEvaluatorNo))
                 .stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public List<PerfResult> listResults(Long cycleId) {
+        return perfResultMapper.selectList(new LambdaQueryWrapper<PerfResultEntity>()
+                        .eq(PerfResultEntity::getCycleId, cycleId)
+                        .orderByAsc(PerfResultEntity::getEmployeeNo))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public void replaceResults(Long cycleId, List<PerfResult> results) {
+        perfResultMapper.delete(new LambdaQueryWrapper<PerfResultEntity>()
+                .eq(PerfResultEntity::getCycleId, cycleId));
+        if (results == null || results.isEmpty()) {
+            return;
+        }
+        for (PerfResult result : results) {
+            PerfResultEntity entity = new PerfResultEntity();
+            fillResult(entity, result);
+            perfResultMapper.insert(entity);
+            result.setId(entity.getId());
+        }
     }
 
     /**
@@ -173,6 +209,9 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
         cycle.setPeriod(entity.getPeriod());
         cycle.setStartDate(entity.getStartDate());
         cycle.setEndDate(entity.getEndDate());
+        cycle.setSelfWeight(entity.getSelfWeight());
+        cycle.setManagerWeight(entity.getManagerWeight());
+        cycle.setPeerWeight(entity.getPeerWeight());
         cycle.setStatus(entity.getStatus());
         cycle.setRemark(entity.getRemark());
         return cycle;
@@ -210,6 +249,9 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
         appraisal.setKpiName(entity.getKpiName());
         appraisal.setEmployeeNo(entity.getEmployeeNo());
         appraisal.setEmployeeName(entity.getEmployeeName());
+        appraisal.setEvaluatorType(entity.getEvaluatorType());
+        appraisal.setEvaluatorNo(entity.getEvaluatorNo());
+        appraisal.setEvaluatorName(entity.getEvaluatorName());
         appraisal.setScore(entity.getScore());
         appraisal.setGrade(entity.getGrade());
         appraisal.setRemark(entity.getRemark());
@@ -228,6 +270,9 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
         entity.setPeriod(cycle.getPeriod());
         entity.setStartDate(cycle.getStartDate());
         entity.setEndDate(cycle.getEndDate());
+        entity.setSelfWeight(cycle.getSelfWeight());
+        entity.setManagerWeight(cycle.getManagerWeight());
+        entity.setPeerWeight(cycle.getPeerWeight());
         entity.setStatus(cycle.getStatus());
         entity.setRemark(cycle.getRemark());
     }
@@ -259,8 +304,54 @@ public class PerformanceRepositoryImpl implements PerformanceRepository {
         entity.setKpiName(appraisal.getKpiName());
         entity.setEmployeeNo(appraisal.getEmployeeNo());
         entity.setEmployeeName(appraisal.getEmployeeName());
+        entity.setEvaluatorType(appraisal.getEvaluatorType());
+        entity.setEvaluatorNo(appraisal.getEvaluatorNo());
+        entity.setEvaluatorName(appraisal.getEvaluatorName());
         entity.setScore(appraisal.getScore());
         entity.setGrade(appraisal.getGrade());
         entity.setRemark(appraisal.getRemark());
+    }
+
+    /**
+     * 绩效结果实体转领域模型。
+     *
+     * @param entity 实体
+     * @return 领域模型
+     */
+    private PerfResult toDomain(PerfResultEntity entity) {
+        PerfResult result = new PerfResult();
+        result.setId(entity.getId());
+        result.setCycleId(entity.getCycleId());
+        result.setEmployeeNo(entity.getEmployeeNo());
+        result.setEmployeeName(entity.getEmployeeName());
+        result.setSelfScore(entity.getSelfScore());
+        result.setManagerScore(entity.getManagerScore());
+        result.setPeerScore(entity.getPeerScore());
+        result.setTotalScore(entity.getTotalScore());
+        result.setGrade(entity.getGrade());
+        result.setComputedBy(entity.getComputedBy());
+        result.setComputedAt(entity.getComputedAt());
+        result.setRemark(entity.getRemark());
+        return result;
+    }
+
+    /**
+     * 领域模型写入绩效结果实体。
+     *
+     * @param entity 实体
+     * @param result 绩效结果
+     */
+    private void fillResult(PerfResultEntity entity, PerfResult result) {
+        entity.setCycleId(result.getCycleId());
+        entity.setEmployeeNo(result.getEmployeeNo());
+        entity.setEmployeeName(result.getEmployeeName());
+        entity.setSelfScore(result.getSelfScore());
+        entity.setManagerScore(result.getManagerScore());
+        entity.setPeerScore(result.getPeerScore());
+        entity.setTotalScore(result.getTotalScore());
+        entity.setGrade(result.getGrade());
+        entity.setComputedBy(result.getComputedBy());
+        entity.setComputedAt(result.getComputedAt());
+        entity.setRemark(result.getRemark());
     }
 }

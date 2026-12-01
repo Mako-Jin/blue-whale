@@ -5,6 +5,7 @@ import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
@@ -33,6 +34,15 @@ public class PerformanceCycleEntity extends BaseEntity {
 
     /** 结束日期 */
     private LocalDate endDate;
+
+    /** 自评权重 */
+    private BigDecimal selfWeight;
+
+    /** 上级评估权重 */
+    private BigDecimal managerWeight;
+
+    /** 同事评估权重 */
+    private BigDecimal peerWeight;
 
     /** 状态 */
     private String status;

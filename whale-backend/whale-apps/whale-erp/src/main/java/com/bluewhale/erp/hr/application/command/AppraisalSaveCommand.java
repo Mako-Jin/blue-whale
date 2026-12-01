@@ -22,6 +22,16 @@ public class AppraisalSaveCommand {
     @NotNull
     private Long kpiId;
 
+    /** 评估人类型：SELF / MANAGER / PEER（为空按上级评估处理） */
+    private String evaluatorType;
+
+    /** 评估人员工编号 */
+    @NotBlank
+    private String evaluatorNo;
+
+    /** 评估人姓名（为空取员工姓名） */
+    private String evaluatorName;
+
     /** 得分（0–100） */
     @NotNull
     private BigDecimal score;

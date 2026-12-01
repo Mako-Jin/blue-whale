@@ -34,6 +34,15 @@ public class AppraisalEntity extends BaseEntity {
     /** 员工姓名快照 */
     private String employeeName;
 
+    /** 评估人类型：SELF / MANAGER / PEER */
+    private String evaluatorType;
+
+    /** 评估人员工编号 */
+    private String evaluatorNo;
+
+    /** 评估人姓名快照 */
+    private String evaluatorName;
+
     /** 得分 */
     private BigDecimal score;
 

@@ -8,10 +8,13 @@ import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.hr.application.command.AppraisalSaveCommand;
 import com.bluewhale.erp.hr.application.command.KpiCreateCommand;
 import com.bluewhale.erp.hr.application.command.PerformanceCycleCreateCommand;
+import com.bluewhale.erp.hr.application.command.RaterWeightCommand;
 import com.bluewhale.erp.hr.application.service.PerformanceAppService;
 import com.bluewhale.erp.hr.application.view.PerformanceCycleView;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
+import com.bluewhale.erp.interfaces.support.ErpUserContext;
 import com.bluewhale.erp.interfaces.support.PageParams;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -111,6 +114,36 @@ public class HrPerformanceController {
     public Result<PerformanceCycleView> appraise(@PathVariable Long id,
                                                  @Valid @RequestBody AppraisalSaveCommand command) {
         return Result.ok(performanceAppService.appraise(id, command));
+    }
+
+    /**
+     * 配置 360 评估人权重。
+     *
+     * @param id 周期主键
+     * @param command 权重命令
+     * @return 周期视图
+     */
+    @PostMapping("/{id}/rater-weights")
+    @RequirePermission("sys:erp:hr:performance:appraise")
+    @AuditLog(operation = "配置绩效评估人权重", targetType = "erp_hr_performance_cycle",
+            type = OperateType.UPDATE)
+    public Result<PerformanceCycleView> configureWeights(@PathVariable Long id,
+                                                         @Valid @RequestBody RaterWeightCommand command) {
+        return Result.ok(performanceAppService.configureWeights(id, command));
+    }
+
+    /**
+     * 汇总员工绩效总分与等级（360 评估）。
+     *
+     * @param id 周期主键
+     * @param request HTTP 请求（取汇总人）
+     * @return 周期视图（含绩效结果）
+     */
+    @PostMapping("/{id}/compute")
+    @RequirePermission("sys:erp:hr:performance:compute")
+    @AuditLog(operation = "汇总绩效考核结果", targetType = "erp_hr_perf_result", type = OperateType.CREATE)
+    public Result<PerformanceCycleView> computeResults(@PathVariable Long id, HttpServletRequest request) {
+        return Result.ok(performanceAppService.computeResults(id, ErpUserContext.userId(request)));
     }
 
     /**

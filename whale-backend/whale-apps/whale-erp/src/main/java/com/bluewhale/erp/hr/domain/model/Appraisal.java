@@ -46,6 +46,15 @@ public class Appraisal {
     /** 员工姓名快照 */
     private String employeeName;
 
+    /** 评估人类型：SELF / MANAGER / PEER */
+    private String evaluatorType;
+
+    /** 评估人员工编号 */
+    private String evaluatorNo;
+
+    /** 评估人姓名快照 */
+    private String evaluatorName;
+
     /** 得分 */
     private BigDecimal score;
 
@@ -64,6 +73,12 @@ public class Appraisal {
         }
         if (kpiId == null) {
             throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "考核指标不能为空");
+        }
+        if (!HrStatus.isEvaluatorType(evaluatorType)) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "评估人类型应为 SELF / MANAGER / PEER");
+        }
+        if (evaluatorNo == null || evaluatorNo.isBlank()) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "评估人不能为空");
         }
         if (score == null || score.signum() < 0 || score.compareTo(FULL_SCORE) > 0) {
             throw ErpErrorCode.exception(ErpErrorCode.HR_INVALID, "考核得分必须在 0–100 之间");

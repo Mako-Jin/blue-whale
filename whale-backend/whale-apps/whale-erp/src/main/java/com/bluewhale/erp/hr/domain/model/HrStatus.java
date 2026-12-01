@@ -72,6 +72,15 @@ public final class HrStatus {
     /** 绩效周期已关闭 */
     public static final String CYCLE_CLOSED = "CLOSED";
 
+    /** 评估人类型：自评 */
+    public static final String EVALUATOR_SELF = "SELF";
+
+    /** 评估人类型：上级评估 */
+    public static final String EVALUATOR_MANAGER = "MANAGER";
+
+    /** 评估人类型：同事评估 */
+    public static final String EVALUATOR_PEER = "PEER";
+
     /** 合同生效中 */
     public static final String CONTRACT_ACTIVE = "ACTIVE";
 
@@ -182,6 +191,16 @@ public final class HrStatus {
 
     /** 年终奖发放凭证来源 */
     public static final String SOURCE_BONUS_PAYMENT = "BONUS_PAYMENT";
+
+    /**
+     * 判断是否为合法评估人类型。
+     *
+     * @param value 评估人类型
+     * @return 是否合法
+     */
+    public static boolean isEvaluatorType(String value) {
+        return EVALUATOR_SELF.equals(value) || EVALUATOR_MANAGER.equals(value) || EVALUATOR_PEER.equals(value);
+    }
 
     /**
      * 私有构造器：常量类，禁止实例化。

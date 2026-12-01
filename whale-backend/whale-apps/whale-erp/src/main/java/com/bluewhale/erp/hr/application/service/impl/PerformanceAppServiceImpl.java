@@ -5,6 +5,7 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.hr.application.command.AppraisalSaveCommand;
 import com.bluewhale.erp.hr.application.command.KpiCreateCommand;
 import com.bluewhale.erp.hr.application.command.PerformanceCycleCreateCommand;
+import com.bluewhale.erp.hr.application.command.RaterWeightCommand;
 import com.bluewhale.erp.hr.application.service.PerformanceAppService;
 import com.bluewhale.erp.hr.application.view.PerformanceCycleView;
 import com.bluewhale.erp.hr.domain.model.Appraisal;
@@ -12,7 +13,9 @@ import com.bluewhale.erp.hr.domain.model.Employee;
 import com.bluewhale.erp.hr.domain.model.HrQuery;
 import com.bluewhale.erp.hr.domain.model.HrStatus;
 import com.bluewhale.erp.hr.domain.model.Kpi;
+import com.bluewhale.erp.hr.domain.model.PerfResult;
 import com.bluewhale.erp.hr.domain.model.PerformanceCycle;
+import com.bluewhale.erp.hr.domain.model.PerformanceScorer;
 import com.bluewhale.erp.hr.domain.repository.EmployeeRepository;
 import com.bluewhale.erp.hr.domain.repository.PerformanceRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +23,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * 绩效管理应用服务实现。
@@ -49,7 +54,7 @@ public class PerformanceAppServiceImpl implements PerformanceAppService {
     public PerformanceCycleView detail(Long id) {
         PerformanceCycle cycle = requireCycle(id);
         return PerformanceCycleView.of(cycle, performanceRepository.listKpis(id),
-                performanceRepository.listAppraisals(id));
+                performanceRepository.listAppraisals(id), performanceRepository.listResults(id));
     }
 
     @Override
@@ -109,6 +114,10 @@ public class PerformanceAppServiceImpl implements PerformanceAppService {
         appraisal.setKpiName(kpi.getName());
         appraisal.setEmployeeNo(employee.getEmployeeNo());
         appraisal.setEmployeeName(employee.getName());
+        appraisal.setEvaluatorType(normalizeEvaluatorType(command.getEvaluatorType()));
+        appraisal.setEvaluatorNo(command.getEvaluatorNo().trim());
+        appraisal.setEvaluatorName(isBlank(command.getEvaluatorName())
+                ? employee.getName() : command.getEvaluatorName().trim());
         appraisal.setScore(command.getScore());
         appraisal.setRemark(command.getRemark());
         appraisal.validateAndGrade();
@@ -118,6 +127,33 @@ public class PerformanceAppServiceImpl implements PerformanceAppService {
             performanceRepository.update(cycle);
         }
         return detail(cycle.getId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PerformanceCycleView configureWeights(Long id, RaterWeightCommand command) {
+        PerformanceCycle cycle = requireCycle(id);
+        cycle.configureRaterWeights(command.getSelfWeight(), command.getManagerWeight(), command.getPeerWeight());
+        performanceRepository.update(cycle);
+        return detail(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PerformanceCycleView computeResults(Long id, Long operatorId) {
+        PerformanceCycle cycle = requireCycle(id);
+        if (!cycle.appraisable()) {
+            throw ErpErrorCode.exception(ErpErrorCode.HR_STATE_CONFLICT, "绩效周期已关闭，不可重新汇总");
+        }
+        List<PerfResult> results = PerformanceScorer.score(cycle, performanceRepository.listKpis(id),
+                performanceRepository.listAppraisals(id));
+        LocalDateTime now = LocalDateTime.now();
+        for (PerfResult result : results) {
+            result.setComputedBy(operatorId);
+            result.setComputedAt(now);
+        }
+        performanceRepository.replaceResults(id, results);
+        return detail(id);
     }
 
     @Override
@@ -138,6 +174,27 @@ public class PerformanceAppServiceImpl implements PerformanceAppService {
     private PerformanceCycle requireCycle(Long id) {
         return performanceRepository.findById(id)
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.PERFORMANCE_CYCLE_NOT_FOUND));
+    }
+
+    /**
+     * 评估人类型归一：空按上级评估，超范围交由领域校验拒绝。
+     *
+     * @param evaluatorType 评估人类型
+     * @return 规范化类型
+     */
+    private static String normalizeEvaluatorType(String evaluatorType) {
+        return isBlank(evaluatorType)
+                ? HrStatus.EVALUATOR_MANAGER : evaluatorType.trim().toUpperCase(Locale.ROOT);
+    }
+
+    /**
+     * 判断文本为空。
+     *
+     * @param value 文本
+     * @return 是否为空
+     */
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     /**

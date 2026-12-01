@@ -685,6 +685,31 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V38 360 评估权重与绩效结果表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V38 评估人权重、多评估人唯一键与绩效结果表齐全")
+    void performance360MigrationShouldAlterAndCreateExpectedObjects() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V38__hr_performance_360.sql"),
+                StandardCharsets.UTF_8);
+        assertTrue(content.contains("ALTER TABLE erp_hr_performance_cycle"), "V38 应变更绩效周期表");
+        assertTrue(content.contains("self_weight"), "应包含自评权重列");
+        assertTrue(content.contains("manager_weight"), "应包含上级评估权重列");
+        assertTrue(content.contains("peer_weight"), "应包含同事评估权重列");
+        assertTrue(content.contains("ALTER TABLE erp_hr_appraisal"), "V38 应变更考核结果表");
+        assertTrue(content.contains("evaluator_type"), "应包含评估人类型列");
+        assertTrue(content.contains("evaluator_no"), "应包含评估人编号列");
+        assertTrue(content.contains("uk_hr_appraisal_rater"), "多人评分唯一键必须存在");
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V38__hr_performance_360.sql"));
+        assertEquals(Set.of("erp_hr_perf_result"), tables, "V38 应创建 1 张绩效结果表");
+        assertTrue(content.contains("uk_hr_perf_result"), "绩效结果按周期+员工唯一");
+        assertTrue(content.contains("total_score"), "应包含绩效总分列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "绩效结果表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径
