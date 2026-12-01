@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M5 质量增强：不合格品 8D 原因分析与 CAPA**：`ALTER TABLE erp_qc_ncr` 追加 `root_cause`/`responsibility`/`corrective_action`/`preventive_action`（`V53__qc_ncr_8d_capa.sql`），不新建表，库内仍 **101 表**；复用 `POST /erp/v1/qc/ncr/{id}/dispose` 与 `/close`（关闭前根因与纠正措施必填），后端端点保持 **2318**；前端处置弹窗新增四项输入、不合格品列表新增根因/责任列，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 质量增强：供应商质量绩效**：无新增表（库内仍 **101 表**）；新增只读端点 `GET /erp/v1/qc/supplier-quality/performance?fromDate=&toDate=`（按供应商汇总已判定检验单的合格率、送检数量与不合格数量，合格率升序），复用 `sys:erp:qc:inspection:list`，后端端点 **2317 → 2318**；前端检验页新增「供应商质量绩效」页签，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 计量增强：计量超期冻结**：无新增表（库内仍 **101 表**）；新增 `POST /erp/v1/qc/metrology/tool/freeze-overdue`（启用且下次校准日早于今天的量具置为 `DISABLED`，返回冻结数量），复用 `sys:erp:qc:metrology:update`，后端端点 **2316 → 2317**；前端量具台账新增「冻结超期量具」按钮，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 设备增强：保养工单派工与维修工时**：`ALTER TABLE erp_qc_maintenance_order` 追加 `assignee`/`labor_hours`（`V52__qc_maintenance_dispatch.sql`），不新建表，库内仍 **101 表**；新增 `POST /erp/v1/qc/maintenance/order/{id}/assign` 复用 `sys:erp:qc:maintenance:save`，完成接口入参增 `laborHours`，后端端点 **2315 → 2316**；前端派工弹窗、工时输入与维修人/工时列，中英文案同步。）

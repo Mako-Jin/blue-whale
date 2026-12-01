@@ -86,6 +86,10 @@ public class NcrRepositoryImpl implements NcrRepository {
         entity.setDisposeDate(nonconformity.getDisposeDate());
         entity.setCloseDate(nonconformity.getCloseDate());
         entity.setRemark(nonconformity.getRemark());
+        entity.setRootCause(nonconformity.getRootCause());
+        entity.setResponsibility(nonconformity.getResponsibility());
+        entity.setCorrectiveAction(nonconformity.getCorrectiveAction());
+        entity.setPreventiveAction(nonconformity.getPreventiveAction());
         ncrMapper.updateById(entity);
     }
 
@@ -143,6 +147,10 @@ public class NcrRepositoryImpl implements NcrRepository {
         nonconformity.setDisposeDate(entity.getDisposeDate());
         nonconformity.setCloseDate(entity.getCloseDate());
         nonconformity.setRemark(entity.getRemark());
+        nonconformity.setRootCause(entity.getRootCause());
+        nonconformity.setResponsibility(entity.getResponsibility());
+        nonconformity.setCorrectiveAction(entity.getCorrectiveAction());
+        nonconformity.setPreventiveAction(entity.getPreventiveAction());
         return nonconformity;
     }
 
@@ -167,5 +175,9 @@ public class NcrRepositoryImpl implements NcrRepository {
         entity.setDisposeDate(nonconformity.getDisposeDate());
         entity.setCloseDate(nonconformity.getCloseDate());
         entity.setRemark(nonconformity.getRemark());
+        entity.setRootCause(nonconformity.getRootCause());
+        entity.setResponsibility(nonconformity.getResponsibility());
+        entity.setCorrectiveAction(nonconformity.getCorrectiveAction());
+        entity.setPreventiveAction(nonconformity.getPreventiveAction());
     }
 }

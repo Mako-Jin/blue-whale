@@ -61,4 +61,16 @@ public class NcrEntity extends BaseEntity {
 
     /** 备注 */
     private String remark;
+
+    /** 根本原因 */
+    private String rootCause;
+
+    /** 责任部门/责任人 */
+    private String responsibility;
+
+    /** 纠正措施 */
+    private String correctiveAction;
+
+    /** 预防措施 */
+    private String preventiveAction;
 }

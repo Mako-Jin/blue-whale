@@ -95,6 +95,10 @@ interface DisposeFormValues {
   disposeDate: Dayjs;
   costAmount?: number;
   remark?: string;
+  rootCause?: string;
+  responsibility?: string;
+  correctiveAction?: string;
+  preventiveAction?: string;
 }
 
 /** 不合格品关闭表单值 */
@@ -544,6 +548,10 @@ function DisposeModal({
       disposeDate: values.disposeDate.format('YYYY-MM-DD'),
       costAmount: Number(values.costAmount ?? 0),
       remark: values.remark,
+      rootCause: values.rootCause,
+      responsibility: values.responsibility,
+      correctiveAction: values.correctiveAction,
+      preventiveAction: values.preventiveAction,
     });
     message.success(t('qc.ncr.disposed'));
     onSaved();
@@ -579,6 +587,26 @@ function DisposeModal({
         </Form.Item>
         <Form.Item name="costAmount" label={t('qc.ncr.costAmount')}>
           <InputNumber min={0} precision={2} style={{ width: 180 }} />
+        </Form.Item>
+        <Form.Item
+          name="rootCause"
+          label={t('qc.ncr.rootCause')}
+          rules={[{ required: true, message: t('qc.ncr.rootCauseRequired') }]}
+        >
+          <Input.TextArea rows={2} maxLength={500} />
+        </Form.Item>
+        <Form.Item name="responsibility" label={t('qc.ncr.responsibility')}>
+          <Input maxLength={128} />
+        </Form.Item>
+        <Form.Item
+          name="correctiveAction"
+          label={t('qc.ncr.correctiveAction')}
+          rules={[{ required: true, message: t('qc.ncr.correctiveActionRequired') }]}
+        >
+          <Input.TextArea rows={2} maxLength={500} />
+        </Form.Item>
+        <Form.Item name="preventiveAction" label={t('qc.ncr.preventiveAction')}>
+          <Input.TextArea rows={2} maxLength={500} />
         </Form.Item>
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
@@ -946,6 +974,18 @@ function NcrTab({ ticket }: { ticket: number }) {
       render: quantity,
     },
     { title: t('qc.ncr.defectDesc'), dataIndex: 'defectDesc', key: 'defectDesc' },
+    {
+      title: t('qc.ncr.rootCause'),
+      dataIndex: 'rootCause',
+      key: 'rootCause',
+      ellipsis: true,
+    },
+    {
+      title: t('qc.ncr.responsibility'),
+      dataIndex: 'responsibility',
+      key: 'responsibility',
+      width: 140,
+    },
     {
       title: t('qc.ncr.disposition'),
       dataIndex: 'disposition',

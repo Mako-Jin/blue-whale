@@ -101,6 +101,10 @@ export interface NcrView {
   disposeDate?: string;
   closeDate?: string;
   remark?: string;
+  rootCause?: string;
+  responsibility?: string;
+  correctiveAction?: string;
+  preventiveAction?: string;
 }
 
 /** 不合格品登记入参 */
@@ -120,6 +124,10 @@ export interface NcrDisposeInput {
   disposeDate: string;
   costAmount?: number;
   remark?: string;
+  rootCause?: string;
+  responsibility?: string;
+  correctiveAction?: string;
+  preventiveAction?: string;
 }
 
 /** 不合格品关闭入参 */

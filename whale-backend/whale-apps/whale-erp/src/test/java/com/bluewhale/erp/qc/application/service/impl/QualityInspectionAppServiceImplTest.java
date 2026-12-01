@@ -4,8 +4,10 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.masterdata.domain.model.MasterDataStatus;
 import com.bluewhale.erp.qc.application.command.InspectionCreateCommand;
+import com.bluewhale.erp.qc.application.command.NcrCloseCommand;
 import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.view.InspectionView;
+import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.SupplierQualityView;
 import com.bluewhale.erp.qc.domain.model.InspectionItem;
 import com.bluewhale.erp.qc.domain.model.InspectionOrder;
@@ -153,6 +155,41 @@ class QualityInspectionAppServiceImplTest {
         service.disposeNcr(1L, command);
 
         verify(qualityCostRepository, never()).insert(any(QualityCost.class));
+    }
+
+    @Test
+    @DisplayName("处置透传 8D 原因分析与 CAPA")
+    void shouldCarryAnalysisOnDispose() {
+        when(ncrRepository.findById(1L)).thenReturn(Optional.of(ncr()));
+        NcrDisposeCommand command = disposeCommand();
+        command.setRootCause("刀具磨损");
+        command.setResponsibility("机加工车间");
+        command.setCorrectiveAction("更换刀具并首检");
+        command.setPreventiveAction("刀具寿命台账预警");
+
+        NcrView view = service.disposeNcr(1L, command);
+
+        assertEquals("刀具磨损", view.getRootCause());
+        assertEquals("机加工车间", view.getResponsibility());
+        assertEquals("更换刀具并首检", view.getCorrectiveAction());
+        assertEquals("刀具寿命台账预警", view.getPreventiveAction());
+    }
+
+    @Test
+    @DisplayName("未完成原因分析时拒绝关闭不合格品单")
+    void shouldRejectCloseWithoutAnalysis() {
+        Nonconformity disposed = ncr();
+        disposed.setDisposition(QcStatus.DISPOSITION_REWORK);
+        disposed.setDisposeDate(LocalDate.of(2026, 11, 4));
+        disposed.setStatus(QcStatus.NCR_DISPOSED);
+        when(ncrRepository.findById(1L)).thenReturn(Optional.of(disposed));
+        NcrCloseCommand command = new NcrCloseCommand();
+        command.setCloseDate(LocalDate.of(2026, 11, 5));
+
+        BizException exception = assertThrows(BizException.class, () -> service.closeNcr(1L, command));
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+        verify(ncrRepository, never()).update(any(Nonconformity.class));
     }
 
     @Test

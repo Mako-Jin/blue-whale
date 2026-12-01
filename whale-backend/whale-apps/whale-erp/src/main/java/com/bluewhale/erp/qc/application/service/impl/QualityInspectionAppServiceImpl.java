@@ -173,8 +173,10 @@ public class QualityInspectionAppServiceImpl implements QualityInspectionAppServ
     @Transactional(rollbackFor = Exception.class)
     public NcrView disposeNcr(Long id, NcrDisposeCommand command) {
         Nonconformity nonconformity = requireNcr(id);
+        Nonconformity.Analysis analysis = new Nonconformity.Analysis(command.getRootCause(),
+                command.getResponsibility(), command.getCorrectiveAction(), command.getPreventiveAction());
         nonconformity.dispose(command.getDisposition(), command.getDisposeDate(),
-                command.getCostAmount(), command.getRemark());
+                command.getCostAmount(), command.getRemark(), analysis);
         ncrRepository.update(nonconformity);
         if (nonconformity.costRequired()) {
             registerQualityCost(nonconformity);

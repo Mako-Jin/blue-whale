@@ -963,6 +963,26 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V53 不合格品 8D 原因分析与 CAPA 列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V53 为不合格品单追加 8D 原因分析与 CAPA 列")
+    void ncrAnalysisMigrationShouldAddColumns() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V53__qc_ncr_8d_capa.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of(), extractTables(script), "V53 仅追加列，不新建表");
+        assertTrue(content.contains("ALTER TABLE erp_qc_ncr"), "应修改不合格品单表");
+        assertTrue(content.contains("root_cause"), "应包含根本原因列");
+        assertTrue(content.contains("responsibility"), "应包含责任部门列");
+        assertTrue(content.contains("corrective_action"), "应包含纠正措施列");
+        assertTrue(content.contains("preventive_action"), "应包含预防措施列");
+        assertFalse(content.toUpperCase().contains("DROP "), "迁移不得包含 DROP");
+        assertFalse(content.toUpperCase().contains("TRUNCATE"), "迁移不得包含 TRUNCATE");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

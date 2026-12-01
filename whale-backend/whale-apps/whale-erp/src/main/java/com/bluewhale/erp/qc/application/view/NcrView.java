@@ -59,6 +59,18 @@ public class NcrView {
     /** 备注 */
     private String remark;
 
+    /** 根本原因 */
+    private String rootCause;
+
+    /** 责任部门/责任人 */
+    private String responsibility;
+
+    /** 纠正措施 */
+    private String correctiveAction;
+
+    /** 预防措施 */
+    private String preventiveAction;
+
     /**
      * 由领域对象构建视图。
      *
@@ -82,6 +94,10 @@ public class NcrView {
         view.setDisposeDate(nonconformity.getDisposeDate());
         view.setCloseDate(nonconformity.getCloseDate());
         view.setRemark(nonconformity.getRemark());
+        view.setRootCause(nonconformity.getRootCause());
+        view.setResponsibility(nonconformity.getResponsibility());
+        view.setCorrectiveAction(nonconformity.getCorrectiveAction());
+        view.setPreventiveAction(nonconformity.getPreventiveAction());
         return view;
     }
 }
