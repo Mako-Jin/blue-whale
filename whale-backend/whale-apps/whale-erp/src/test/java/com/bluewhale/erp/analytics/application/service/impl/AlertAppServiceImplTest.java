@@ -8,6 +8,7 @@ import com.bluewhale.erp.analytics.application.view.AlertEventView;
 import com.bluewhale.erp.analytics.domain.model.AlertEvent;
 import com.bluewhale.erp.analytics.domain.model.AlertRule;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
+import com.bluewhale.erp.analytics.domain.model.BudgetFact;
 import com.bluewhale.erp.analytics.domain.model.ReceivableFact;
 import com.bluewhale.erp.analytics.domain.model.StockFact;
 import com.bluewhale.erp.analytics.domain.repository.AlertRepository;
@@ -95,16 +96,34 @@ class AlertAppServiceImplTest {
     }
 
     @Test
-    @DisplayName("预算预警因数据源缺失跳过并给出说明")
-    void shouldSkipBudgetRuleWithoutSource() {
-        AlertRule rule = rule("R003", AnalyticsStatus.RULE_BUDGET_EXCEEDED, BigDecimal.ZERO);
+    @DisplayName("本期预算执行率超阈值触发超预算预警")
+    void shouldTriggerBudgetExceeded() {
+        AlertRule rule = rule("R003", AnalyticsStatus.RULE_BUDGET_EXCEEDED, new BigDecimal("100"));
         when(alertRepository.listEnabledRules()).thenReturn(List.of(rule));
+        when(analyticsRepository.listBudgetFacts()).thenReturn(List.of(
+                budget("6001", new BigDecimal("1000"), new BigDecimal("1200"))));
+        when(alertRepository.nextEventNo(any())).thenReturn("AE-20261104-0001");
+
+        AlertEvaluationView view = service.evaluate(null, "tester");
+
+        assertEquals(1, view.getCreatedEvents());
+        assertTrue(view.getSkippedRules().isEmpty());
+        verify(alertRepository).insertEvent(any(AlertEvent.class));
+    }
+
+    @Test
+    @DisplayName("本期预算执行率未超阈值或预算为零不触发")
+    void shouldNotTriggerBudgetWithinThreshold() {
+        AlertRule rule = rule("R003", AnalyticsStatus.RULE_BUDGET_EXCEEDED, new BigDecimal("100"));
+        when(alertRepository.listEnabledRules()).thenReturn(List.of(rule));
+        when(analyticsRepository.listBudgetFacts()).thenReturn(List.of(
+                budget("6001", new BigDecimal("1000"), new BigDecimal("800")),
+                budget("6002", BigDecimal.ZERO, new BigDecimal("50"))));
 
         AlertEvaluationView view = service.evaluate(null, "tester");
 
         assertEquals(0, view.getCreatedEvents());
-        assertTrue(view.getSkippedRules().contains("R003"));
-        assertTrue(view.getNote().contains("BUDGET_EXCEEDED"));
+        verify(alertRepository, never()).insertEvent(any(AlertEvent.class));
     }
 
     @Test
@@ -203,6 +222,25 @@ class AlertAppServiceImplTest {
         fact.setSettledAmount(BigDecimal.ZERO);
         fact.setBadDebtAmount(BigDecimal.ZERO);
         fact.setStatus("OPEN");
+        return fact;
+    }
+
+    /**
+     * 构造预算事实（默认归属当前期间）。
+     *
+     * @param accountCode 科目编码
+     * @param budgetAmount 预算金额
+     * @param actualAmount 实际发生额
+     * @return 预算事实
+     */
+    private BudgetFact budget(String accountCode, BigDecimal budgetAmount, BigDecimal actualAmount) {
+        BudgetFact fact = new BudgetFact();
+        fact.setPeriodCode(java.time.YearMonth.now()
+                .format(DateTimeFormatter.ofPattern("yyyyMM")));
+        fact.setAccountCode(accountCode);
+        fact.setAccountName(accountCode);
+        fact.setBudgetAmount(budgetAmount);
+        fact.setActualAmount(actualAmount);
         return fact;
     }
 

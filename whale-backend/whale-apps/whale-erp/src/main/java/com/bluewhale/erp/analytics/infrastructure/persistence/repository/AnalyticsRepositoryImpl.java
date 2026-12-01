@@ -3,6 +3,7 @@ package com.bluewhale.erp.analytics.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
+import com.bluewhale.erp.analytics.domain.model.BudgetFact;
 import com.bluewhale.erp.analytics.domain.model.CockpitSnapshot;
 import com.bluewhale.erp.analytics.domain.model.CostFact;
 import com.bluewhale.erp.analytics.domain.model.QualityFact;
@@ -10,12 +11,14 @@ import com.bluewhale.erp.analytics.domain.model.ReceivableFact;
 import com.bluewhale.erp.analytics.domain.model.SalesFact;
 import com.bluewhale.erp.analytics.domain.model.StockFact;
 import com.bluewhale.erp.analytics.domain.repository.AnalyticsRepository;
+import com.bluewhale.erp.analytics.infrastructure.persistence.entity.BudgetFactEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.CockpitSnapshotEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.CostFactEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.QualityFactEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.ReceivableFactEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.SalesFactEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.StockFactEntity;
+import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.BudgetFactMapper;
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.CockpitSnapshotMapper;
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.CostFactMapper;
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.QualityFactMapper;
@@ -52,6 +55,8 @@ public class AnalyticsRepositoryImpl implements AnalyticsRepository {
     private final ReceivableFactMapper receivableFactMapper;
 
     private final QualityFactMapper qualityFactMapper;
+
+    private final BudgetFactMapper budgetFactMapper;
 
     @Override
     public Optional<CockpitSnapshot> findActiveSnapshot(String periodCode) {
@@ -144,6 +149,12 @@ public class AnalyticsRepositoryImpl implements AnalyticsRepository {
     public List<QualityFact> listQualityFacts() {
         return qualityFactMapper.selectList(new LambdaQueryWrapper<>()).stream()
                 .map(this::toQualityFact).toList();
+    }
+
+    @Override
+    public List<BudgetFact> listBudgetFacts() {
+        return budgetFactMapper.selectList(new LambdaQueryWrapper<>()).stream()
+                .map(this::toBudgetFact).toList();
     }
 
     /**
@@ -282,6 +293,22 @@ public class AnalyticsRepositoryImpl implements AnalyticsRepository {
         fact.setStatus(entity.getStatus());
         fact.setCostAmount(entity.getCostAmount());
         fact.setCreatedAt(entity.getCreatedAt());
+        return fact;
+    }
+
+    /**
+     * 预算事实转领域模型。
+     *
+     * @param entity 实体
+     * @return 事实
+     */
+    private BudgetFact toBudgetFact(BudgetFactEntity entity) {
+        BudgetFact fact = new BudgetFact();
+        fact.setPeriodCode(entity.getPeriodCode());
+        fact.setAccountCode(entity.getAccountCode());
+        fact.setAccountName(entity.getAccountName());
+        fact.setBudgetAmount(entity.getBudgetAmount());
+        fact.setActualAmount(entity.getActualAmount());
         return fact;
     }
 }

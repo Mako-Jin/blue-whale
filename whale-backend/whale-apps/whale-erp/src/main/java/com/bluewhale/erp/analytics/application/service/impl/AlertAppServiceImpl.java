@@ -11,6 +11,7 @@ import com.bluewhale.erp.analytics.domain.model.AlertEvent;
 import com.bluewhale.erp.analytics.domain.model.AlertRule;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
+import com.bluewhale.erp.analytics.domain.model.BudgetFact;
 import com.bluewhale.erp.analytics.domain.model.QualityFact;
 import com.bluewhale.erp.analytics.domain.model.ReceivableFact;
 import com.bluewhale.erp.analytics.domain.model.StockFact;
@@ -108,18 +109,14 @@ public class AlertAppServiceImpl implements AlertAppService {
         String triggerOperator = StringUtils.hasText(operator) ? operator : DEFAULT_OPERATOR;
         int created = 0;
         int duplicated = 0;
-        List<String> skipped = new ArrayList<>();
         for (AlertRule rule : rules) {
             if (!AnalyticsStatus.ENABLED.equals(rule.getStatus())) {
                 continue;
             }
             List<Candidate> candidates = candidates(rule, today);
-            if (candidates.isEmpty() && AnalyticsStatus.RULE_BUDGET_EXCEEDED.equals(rule.getRuleType())) {
-                skipped.add(rule.getRuleNo());
-                continue;
-            }
             for (Candidate candidate : candidates) {
-                String period = periodCode(rule.getPeriodType(), today);
+                String period = candidate.periodCode == null
+                        ? periodCode(rule.getPeriodType(), today) : candidate.periodCode;
                 if (alertRepository.existsEvent(rule.getId(), candidate.objectKey, period)) {
                     duplicated++;
                     continue;
@@ -145,9 +142,8 @@ public class AlertAppServiceImpl implements AlertAppService {
         view.setEvaluatedRules(rules.size());
         view.setCreatedEvents(created);
         view.setDuplicateSkipped(duplicated);
-        view.setSkippedRules(skipped);
-        view.setNote(skipped.isEmpty() ? "评估完成，操作人 " + triggerOperator
-                : "BUDGET_EXCEEDED 依赖预算模块数据（M2 财务扩展未落地），已跳过");
+        view.setSkippedRules(List.of());
+        view.setNote("评估完成，操作人 " + triggerOperator);
         return view;
     }
 
@@ -189,6 +185,7 @@ public class AlertAppServiceImpl implements AlertAppService {
             case AnalyticsStatus.RULE_STOCK_LOW -> stockCandidates(rule);
             case AnalyticsStatus.RULE_RECEIVABLE_OVERDUE -> receivableCandidates(rule, today);
             case AnalyticsStatus.RULE_QUALITY_OPEN_NCR -> qualityCandidates(rule, today);
+            case AnalyticsStatus.RULE_BUDGET_EXCEEDED -> budgetCandidates(rule, today);
             default -> new ArrayList<>();
         };
     }
@@ -204,7 +201,7 @@ public class AlertAppServiceImpl implements AlertAppService {
         for (StockFact fact : analyticsRepository.listStockFacts()) {
             BigDecimal quantity = fact.getQuantity() == null ? BigDecimal.ZERO : fact.getQuantity();
             if (quantity.compareTo(rule.getThresholdValue()) <= 0) {
-                candidates.add(new Candidate(fact.getItemCode() + "#" + fact.getWarehouseId(), quantity));
+                candidates.add(new Candidate(fact.getItemCode() + "#" + fact.getWarehouseId(), quantity, null));
             }
         }
         return candidates;
@@ -226,7 +223,7 @@ public class AlertAppServiceImpl implements AlertAppService {
             long overdueDays = ChronoUnit.DAYS.between(fact.getDueDate(), today);
             if (overdueDays > 0
                     && BigDecimal.valueOf(overdueDays).compareTo(rule.getThresholdValue()) > 0) {
-                candidates.add(new Candidate(fact.getDocNo(), BigDecimal.valueOf(overdueDays)));
+                candidates.add(new Candidate(fact.getDocNo(), BigDecimal.valueOf(overdueDays), null));
             }
         }
         return candidates;
@@ -247,8 +244,31 @@ public class AlertAppServiceImpl implements AlertAppService {
             }
             long openDays = ChronoUnit.DAYS.between(fact.getCreatedAt().toLocalDate(), today);
             if (BigDecimal.valueOf(openDays).compareTo(rule.getThresholdValue()) > 0) {
-                candidates.add(new Candidate(fact.getNcrNo(), BigDecimal.valueOf(openDays)));
+                candidates.add(new Candidate(fact.getNcrNo(), BigDecimal.valueOf(openDays), null));
             }
+        }
+        return candidates;
+    }
+
+    /**
+     * 超预算候选（本期预算与已记账发生额对比）。
+     *
+     * @param rule 规则（阈值为超预算比例百分比，如 100 表示执行率超过 100%）
+     * @param today 当天
+     * @return 候选
+     */
+    private List<Candidate> budgetCandidates(AlertRule rule, LocalDate today) {
+        String currentPeriod = YearMonth.from(today).format(DateTimeFormatter.ofPattern("yyyyMM"));
+        List<Candidate> candidates = new ArrayList<>();
+        for (BudgetFact fact : analyticsRepository.listBudgetFacts()) {
+            if (!currentPeriod.equals(fact.getPeriodCode())) {
+                continue;
+            }
+            BigDecimal rate = fact.usageRate();
+            if (rate == null || rate.compareTo(rule.getThresholdValue()) <= 0) {
+                continue;
+            }
+            candidates.add(new Candidate(fact.getAccountCode(), rate, fact.getPeriodCode()));
         }
         return candidates;
     }
@@ -358,15 +378,20 @@ public class AlertAppServiceImpl implements AlertAppService {
         /** 实际值 */
         private final BigDecimal metric;
 
+        /** 业务周期编码（空表示按规则周期取当天） */
+        private final String periodCode;
+
         /**
          * 构造候选。
          *
          * @param objectKey 对象键
          * @param metric 实际值
+         * @param periodCode 业务周期编码（可空）
          */
-        private Candidate(String objectKey, BigDecimal metric) {
+        private Candidate(String objectKey, BigDecimal metric, String periodCode) {
             this.objectKey = objectKey;
             this.metric = metric;
+            this.periodCode = periodCode;
         }
     }
 }

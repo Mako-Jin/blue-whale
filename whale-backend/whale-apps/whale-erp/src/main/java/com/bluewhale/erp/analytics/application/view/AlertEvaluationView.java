@@ -21,7 +21,7 @@ public class AlertEvaluationView {
     /** 同规则同对象同周期去重跳过数 */
     private Integer duplicateSkipped;
 
-    /** 因数据源缺失而跳过的规则编号 */
+    /** 跳过评估的规则编号（保留字段：超预算预警已接入预算事实视图，当前不再跳过） */
     private List<String> skippedRules;
 
     /** 说明 */

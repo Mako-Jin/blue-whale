@@ -836,6 +836,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V46 预算事实只读视图校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V46 预算事实只读视图存在且不新建表")
+    void budgetAlertViewShouldExist() throws IOException {
+        String content = Files.readString(
+                MIGRATION_DIR.resolve("V46__bi_budget_alert.sql"), StandardCharsets.UTF_8);
+        assertTrue(content.contains("CREATE OR REPLACE VIEW v_erp_bi_budget_fact"),
+                "预算事实只读视图必须存在");
+        assertTrue(content.contains("budget_amount"), "应包含预算金额列");
+        assertTrue(content.contains("actual_amount"), "应包含实际发生额列");
+        assertEquals(Set.of(), extractTables(MIGRATION_DIR.resolve("V46__bi_budget_alert.sql")),
+                "V46 只建视图，不新建表");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

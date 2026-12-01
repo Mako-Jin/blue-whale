@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M6 超预算预警启用**：新增只读视图 `V46__bi_budget_alert.sql` · `v_erp_bi_budget_fact`（按期间 + 科目汇总预算与已记账凭证借方净额，不新建表，库内仍 **98 表**）；`BUDGET_EXCEEDED` 预警评估接入预算事实，按本期执行率超阈值触发，移除原「数据源缺失跳过」降级；无新增端点/权限码，前端预警中心无需改动。）
 > 最后更新：2026-12-01（**ERP M4 薪资年度汇算清缴**：新增 `V45__hr_annual_settlement.sql`（`erp_hr_annual_settlement` 年度汇算，员工+纳税年度唯一）；`GET /erp/v1/hr/payroll/annual-settlement/page`、`POST .../generate`、`POST .../{id}/confirm`、`POST .../{id}/cancel` 复用薪资 list/calculate/approve/create 权限；按综合所得年度税率重算应补/应退；前端薪资页新增「年度汇算」页签。）
 > 最后更新：2026-12-01（**ERP M4 绩效与调薪联动**：新增 `V44__hr_salary_adjustment.sql`（`erp_hr_salary_adjustment` 调薪建议，员工+调薪年度唯一）；`GET /erp/v1/hr/payroll/salary-adjust/page`、`POST .../generate-from-performance`、`POST .../{id}/effective`、`POST .../{id}/cancel` 复用员工 list/update 权限；生效时回写员工月基本工资；前端薪资页新增「调薪」页签。）
 > 最后更新：2026-12-01（**ERP M4 员工入职材料附件**：`V43__hr_employee_onboarding_docs.sql` 为 `erp_hr_employee` 追加 `onboarding_docs_url`；复用员工建档/编辑/查询接口，无新增端点/权限码；前端员工建档/编辑弹窗与列表新增入职材料。）

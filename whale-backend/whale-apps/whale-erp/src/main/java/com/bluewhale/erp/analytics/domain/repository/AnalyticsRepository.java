@@ -1,5 +1,6 @@
 package com.bluewhale.erp.analytics.domain.repository;
 
+import com.bluewhale.erp.analytics.domain.model.BudgetFact;
 import com.bluewhale.erp.analytics.domain.model.CockpitSnapshot;
 import com.bluewhale.erp.analytics.domain.model.CostFact;
 import com.bluewhale.erp.analytics.domain.model.QualityFact;
@@ -102,4 +103,11 @@ public interface AnalyticsRepository {
      * @return 质量事实
      */
     List<QualityFact> listQualityFacts();
+
+    /**
+     * 查询预算事实（按期间 + 科目汇总）。
+     *
+     * @return 预算事实
+     */
+    List<BudgetFact> listBudgetFacts();
 }
