@@ -236,6 +236,75 @@ export const RULE_TYPE_LABEL: Record<string, MessageKey> = {
   BUDGET_EXCEEDED: 'bi.ruleType.BUDGET_EXCEEDED',
 };
 
+/** 预警规则模板：新增规则时一键回填类型/周期/级别/阈值/建议 */
+export interface AlertRuleTemplate {
+  key: string;
+  labelKey: MessageKey;
+  ruleType: string;
+  periodType: string;
+  level: string;
+  thresholdValue: number;
+  suggestionKey: MessageKey;
+}
+
+/** 预置规则模板（纯前端能力，不改表、不新增后端接口） */
+export const ALERT_RULE_TEMPLATES: AlertRuleTemplate[] = [
+  {
+    key: 'STOCK_LOW',
+    labelKey: 'bi.template.STOCK_LOW',
+    ruleType: 'STOCK_LOW',
+    periodType: 'DAY',
+    level: 'WARN',
+    thresholdValue: 100,
+    suggestionKey: 'bi.template.STOCK_LOW.suggestion',
+  },
+  {
+    key: 'RECEIVABLE_OVERDUE',
+    labelKey: 'bi.template.RECEIVABLE_OVERDUE',
+    ruleType: 'RECEIVABLE_OVERDUE',
+    periodType: 'DAY',
+    level: 'CRITICAL',
+    thresholdValue: 30,
+    suggestionKey: 'bi.template.RECEIVABLE_OVERDUE.suggestion',
+  },
+  {
+    key: 'QUALITY_OPEN_NCR',
+    labelKey: 'bi.template.QUALITY_OPEN_NCR',
+    ruleType: 'QUALITY_OPEN_NCR',
+    periodType: 'DAY',
+    level: 'CRITICAL',
+    thresholdValue: 1,
+    suggestionKey: 'bi.template.QUALITY_OPEN_NCR.suggestion',
+  },
+  {
+    key: 'BUDGET_EXCEEDED',
+    labelKey: 'bi.template.BUDGET_EXCEEDED',
+    ruleType: 'BUDGET_EXCEEDED',
+    periodType: 'MONTH',
+    level: 'WARN',
+    thresholdValue: 0,
+    suggestionKey: 'bi.template.BUDGET_EXCEEDED.suggestion',
+  },
+];
+
+/** 按模板生成规则表单回填值（translate 便于测试与渲染期现翻） */
+export function alertRuleTemplateValues(
+  templateKey: string,
+  translate: (key: MessageKey) => string,
+): Partial<AlertRuleInput> | undefined {
+  const template = ALERT_RULE_TEMPLATES.find((item) => item.key === templateKey);
+  if (!template) {
+    return undefined;
+  }
+  return {
+    ruleType: template.ruleType,
+    periodType: template.periodType,
+    level: template.level,
+    thresholdValue: template.thresholdValue,
+    suggestion: translate(template.suggestionKey),
+  };
+}
+
 /** 预警状态文案键 */
 export const ALERT_STATUS_LABEL: Record<string, MessageKey> = {
   OPEN: 'bi.alertStatus.OPEN',

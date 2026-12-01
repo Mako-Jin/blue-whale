@@ -23,6 +23,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import {
   ALERT_LEVEL_LABEL,
+  ALERT_RULE_TEMPLATES,
   ALERT_STATUS_LABEL,
   DIMENSION_LABEL,
   METRIC_LABEL,
@@ -30,6 +31,7 @@ import {
   PLAN_TYPE_LABEL,
   RULE_TYPE_LABEL,
   acknowledgeAlert,
+  alertRuleTemplateValues,
   assignAlert,
   cancelAlertPlan,
   closeAlert,
@@ -808,6 +810,7 @@ function AlertTab() {
   const [loading, setLoading] = useState(false);
   const [ruleOpen, setRuleOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AlertRuleView | null>(null);
+  const [templateKey, setTemplateKey] = useState<string | undefined>();
   const [ruleForm] = Form.useForm();
   const [assignOpen, setAssignOpen] = useState(false);
   const [assignTarget, setAssignTarget] = useState<AlertEventView | null>(null);
@@ -837,6 +840,7 @@ function AlertTab() {
 
   const openRule = (record: AlertRuleView | null) => {
     setEditingRule(record);
+    setTemplateKey(undefined);
     ruleForm.resetFields();
     if (record) {
       ruleForm.setFieldsValue(record);
@@ -1157,6 +1161,26 @@ function AlertTab() {
         destroyOnClose
       >
         <Form form={ruleForm} layout="vertical">
+          <Form.Item label={t('bi.alert.templateLabel')}>
+            <Select
+              allowClear
+              value={templateKey}
+              placeholder={t('bi.alert.templatePlaceholder')}
+              options={ALERT_RULE_TEMPLATES.map((template) => ({
+                value: template.key,
+                label: t(template.labelKey),
+              }))}
+              onChange={(value?: string) => {
+                setTemplateKey(value);
+                if (value) {
+                  const values = alertRuleTemplateValues(value, t);
+                  if (values) {
+                    ruleForm.setFieldsValue(values);
+                  }
+                }
+              }}
+            />
+          </Form.Item>
           <Form.Item
             name="ruleNo"
             label={t('bi.alert.ruleNo')}
