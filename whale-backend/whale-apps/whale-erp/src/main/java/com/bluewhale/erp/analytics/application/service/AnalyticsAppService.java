@@ -1,9 +1,12 @@
 package com.bluewhale.erp.analytics.application.service;
 
 import com.bluewhale.erp.analytics.application.command.CockpitRefreshCommand;
+import com.bluewhale.erp.analytics.application.view.CockpitTrendView;
 import com.bluewhale.erp.analytics.application.view.CockpitView;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
+
+import java.util.List;
 
 /**
  * 驾驶舱与多维分析应用服务。
@@ -19,6 +22,14 @@ public interface AnalyticsAppService {
      * @return 驾驶舱视图
      */
     CockpitView getCockpit(String periodCode);
+
+    /**
+     * 驾驶舱月度趋势：按自然月汇总收入、成本、利润与订单数。
+     *
+     * @param months 回溯月数（含当月），空默认 6，范围 1–24
+     * @return 月度趋势（按期间升序，无数据月份补零）
+     */
+    List<CockpitTrendView> cockpitTrend(Integer months);
 
     /**
      * 刷新驾驶舱快照：旧快照置 STALE，再写入新快照。

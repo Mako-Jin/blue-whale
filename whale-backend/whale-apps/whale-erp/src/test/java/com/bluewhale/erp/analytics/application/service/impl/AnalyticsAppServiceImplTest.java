@@ -2,6 +2,7 @@ package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.analytics.application.command.CockpitRefreshCommand;
+import com.bluewhale.erp.analytics.application.view.CockpitTrendView;
 import com.bluewhale.erp.analytics.application.view.CockpitView;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
@@ -18,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Optional;
 
@@ -214,6 +216,35 @@ class AnalyticsAppServiceImplTest {
         assertEquals(2, result.getRows().size());
         assertEquals("2026-11", result.getRows().get(0).getDimensionKey());
         assertEquals(0, result.getRows().get(0).getMetricValue().compareTo(new BigDecimal("30")));
+    }
+
+    @Test
+    @DisplayName("驾驶舱趋势按月汇总收入成本并补零")
+    void shouldBuildCockpitTrend() {
+        LocalDate today = LocalDate.now();
+        SalesFact current = sales("SO-1", "C001", "客户一", "I001",
+                new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("100"));
+        current.setDocDate(today);
+        SalesFact previous = sales("SO-2", "C001", "客户一", "I002",
+                new BigDecimal("10"), new BigDecimal("10"), new BigDecimal("40"));
+        previous.setDocDate(today.minusMonths(1));
+        CostFact cost = cost("I001", new BigDecimal("30"));
+        cost.setOccurredDate(today);
+        when(analyticsRepository.listSalesFacts(any(), any())).thenReturn(List.of(current, previous));
+        when(analyticsRepository.listCostFacts(any(), any())).thenReturn(List.of(cost));
+
+        List<CockpitTrendView> trend = service.cockpitTrend(3);
+
+        assertEquals(3, trend.size());
+        assertEquals(YearMonth.now().minusMonths(2).toString(), trend.get(0).getPeriod());
+        assertEquals(0, trend.get(0).getRevenueAmount().signum());
+        assertEquals(0, trend.get(1).getRevenueAmount()
+                .compareTo(new BigDecimal("40.00")));
+        assertEquals(0, trend.get(2).getRevenueAmount()
+                .compareTo(new BigDecimal("100.00")));
+        assertEquals(0, trend.get(2).getCostAmount().compareTo(new BigDecimal("30.00")));
+        assertEquals(0, trend.get(2).getProfitAmount().compareTo(new BigDecimal("70.00")));
+        assertEquals(1, trend.get(2).getOrderCount());
     }
 
     /**

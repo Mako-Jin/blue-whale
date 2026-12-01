@@ -6,6 +6,7 @@ import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.analytics.application.command.CockpitRefreshCommand;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
+import com.bluewhale.erp.analytics.application.view.CockpitTrendView;
 import com.bluewhale.erp.analytics.application.view.CockpitView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 经营驾驶舱接口。
@@ -38,6 +41,19 @@ public class AnalyticsCockpitController {
     public Result<CockpitView> cockpit(
             @RequestParam(value = "periodCode", required = false) String periodCode) {
         return Result.ok(analyticsAppService.getCockpit(periodCode));
+    }
+
+    /**
+     * 驾驶舱月度趋势（近 N 个月收入/成本/利润/订单数）。
+     *
+     * @param months 回溯月数，空默认 6
+     * @return 月度趋势
+     */
+    @GetMapping("/trend")
+    @RequirePermission("sys:erp:bi:cockpit:list")
+    public Result<List<CockpitTrendView>> trend(
+            @RequestParam(value = "months", required = false) Integer months) {
+        return Result.ok(analyticsAppService.cockpitTrend(months));
     }
 
     /**

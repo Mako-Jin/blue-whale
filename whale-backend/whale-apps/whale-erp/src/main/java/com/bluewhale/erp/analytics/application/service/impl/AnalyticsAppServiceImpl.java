@@ -2,6 +2,7 @@ package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.erp.analytics.application.command.CockpitRefreshCommand;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
+import com.bluewhale.erp.analytics.application.view.CockpitTrendView;
 import com.bluewhale.erp.analytics.application.view.CockpitView;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.application.view.CubeRowView;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -69,6 +71,64 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
         }
         analyticsRepository.markPeriodStale(period);
         return toCockpitView(persist(period, statDate));
+    }
+
+    @Override
+    public List<CockpitTrendView> cockpitTrend(Integer months) {
+        int size = months == null ? 6 : months;
+        if (size < 1 || size > 24) {
+            throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "趋势月数须在 1 到 24 之间");
+        }
+        YearMonth end = YearMonth.now();
+        YearMonth start = end.minusMonths(size - 1L);
+        Map<String, TrendAgg> groups = new LinkedHashMap<>();
+        for (int index = 0; index < size; index++) {
+            groups.put(start.plusMonths(index).format(CUBE_PERIOD_FORMATTER), new TrendAgg());
+        }
+        LocalDate from = start.atDay(1);
+        LocalDate to = end.atEndOfMonth();
+        for (SalesFact fact : analyticsRepository.listSalesFacts(from, to)) {
+            TrendAgg agg = groups.get(periodKey(fact.getDocDate()));
+            if (agg == null) {
+                continue;
+            }
+            agg.revenue = agg.revenue.add(fact.shippedRevenue());
+            if (fact.getDocNo() != null) {
+                agg.docNos.add(fact.getDocNo());
+            }
+        }
+        for (CostFact fact : analyticsRepository.listCostFacts(from, to)) {
+            TrendAgg agg = groups.get(periodKey(fact.getOccurredDate()));
+            if (agg != null) {
+                agg.cost = agg.cost.add(zero(fact.getAmount()));
+            }
+        }
+        List<CockpitTrendView> views = new ArrayList<>();
+        groups.forEach((period, agg) -> {
+            CockpitTrendView view = new CockpitTrendView();
+            view.setPeriod(period);
+            view.setRevenueAmount(agg.revenue);
+            view.setCostAmount(agg.cost);
+            view.setProfitAmount(agg.revenue.subtract(agg.cost));
+            view.setOrderCount(agg.docNos.size());
+            views.add(view);
+        });
+        return views;
+    }
+
+    /**
+     * 月度趋势聚合桶。
+     */
+    private static final class TrendAgg {
+
+        /** 已发货收入 */
+        private BigDecimal revenue = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+        /** 出库成本 */
+        private BigDecimal cost = BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+
+        /** 去重订单号 */
+        private final Set<String> docNos = new HashSet<>();
     }
 
     @Override

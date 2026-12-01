@@ -35,6 +35,15 @@ export interface CockpitView {
   refreshedAt: string;
 }
 
+/** 驾驶舱月度趋势 */
+export interface CockpitTrendView {
+  period: string;
+  revenueAmount: number;
+  costAmount: number;
+  profitAmount: number;
+  orderCount: number;
+}
+
 /** 驾驶舱刷新入参 */
 export interface CockpitRefreshInput {
   periodCode: string;
@@ -230,6 +239,11 @@ function buildQuery(params: BiQueryParams): string {
 export function getCockpit(periodCode?: string): Promise<CockpitView> {
   const suffix = periodCode ? `?periodCode=${encodeURIComponent(periodCode)}` : '';
   return http.get<CockpitView>(`/erp/v1/bi/cockpit${suffix}`);
+}
+
+/** 驾驶舱月度趋势（近 N 个月收入/成本/利润/订单数） */
+export function getCockpitTrend(months = 6): Promise<CockpitTrendView[]> {
+  return http.get<CockpitTrendView[]>(`/erp/v1/bi/cockpit/trend?months=${months}`);
 }
 
 /** 刷新驾驶舱快照 */

@@ -35,6 +35,7 @@ import {
   executeReport,
   exportReportCsv,
   getCockpit,
+  getCockpitTrend,
   invalidateCockpit,
   pageAlertEvents,
   pageAlertRules,
@@ -48,6 +49,7 @@ import {
   updateReportSchedule,
   type AlertEventView,
   type AlertRuleView,
+  type CockpitTrendView,
   type CockpitView,
   type CubeResult,
   type ReportDefinitionView,
@@ -87,12 +89,15 @@ function CockpitTab() {
   const { t } = useI18n();
   const [period, setPeriod] = useState(currentPeriod());
   const [cockpit, setCockpit] = useState<CockpitView | null>(null);
+  const [trend, setTrend] = useState<CockpitTrendView[]>([]);
   const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setCockpit(await getCockpit(period));
+      const [data, trendRows] = await Promise.all([getCockpit(period), getCockpitTrend(6)]);
+      setCockpit(data);
+      setTrend(trendRows);
     } catch (error) {
       message.error((error as Error).message);
     } finally {
@@ -201,6 +206,34 @@ function CockpitTab() {
           </Card>
         </Col>
       </Row>
+      <Card size="small" title={t('bi.cockpit.trendTitle')}>
+        {trend.length === 0 ? (
+          <div style={{ color: '#999' }}>{t('bi.cockpit.trendEmpty')}</div>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 16, height: 190 }}>
+            {trend.map((row) => {
+              const max = Math.max(...trend.map((item) => item.revenueAmount), 1);
+              return (
+                <div key={row.period} style={{ flex: 1, textAlign: 'center' }}>
+                  <div
+                    title={money(row.revenueAmount)}
+                    style={{
+                      height: Math.max(4, Math.round((row.revenueAmount / max) * 120)),
+                      background: '#1677ff',
+                      borderRadius: 4,
+                    }}
+                  />
+                  <div style={{ marginTop: 6, fontSize: 12 }}>{row.period}</div>
+                  <div style={{ color: '#999', fontSize: 12 }}>{money(row.revenueAmount)}</div>
+                  <div style={{ color: '#999', fontSize: 12 }}>
+                    {t('bi.cockpit.trendProfit')} {money(row.profitAmount)}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
       {cockpit ? (
         <Card size="small">
           {t('bi.cockpit.snapshotLine', {

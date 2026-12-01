@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M6 增强：驾驶舱月度趋势**：新增 `GET /erp/v1/bi/cockpit/trend?months=6`（近 N 个月收入/成本/利润/订单数，按自然月升序、无数据月份补零），复用 `sys:erp:bi:cockpit:list`，后端端点 **2333 → 2334**；驾驶舱页新增近 6 个月收入条形趋势与利润数字，中英文案同步；库内 ERP 表保持 **104**。）
 > 最后更新：2026-12-01（**ERP M6 增强：多维分析期间维度**：`GET /erp/v1/bi/cube` 维度新增 `PERIOD`（销售按单据日期、成本按发生日期归一到 `yyyy-MM` 聚合），报表定义的维度校验同步支持期间；前端多维分析与报表定义维度下拉新增「期间」，中英文案同步；端点保持 **2333**、库内 ERP 表保持 **104**。）
 > 最后更新：2026-12-01（**ERP M5 设备增强：OEE MES/SCADA 采集**：新建 `erp_qc_oee_collect_batch`（`V61__qc_oee_collect_batch.sql`，批次号租户内唯一），库内 ERP 表 **103 → 104**；新增 `POST /erp/v1/qc/oee/collect`（按批次号幂等，整批校验通过后写入 OEE 明细）与 `GET /erp/v1/qc/oee/collect/page`，复用 `sys:erp:qc:oee:record/list`，后端端点 **2331 → 2333**；前端 OEE 页签新增「采集批次」只读表格，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 质量增强：不合格品关闭审批**：`erp_qc_ncr` 追加关闭申请人/时间、审批状态/人/意见/时间 6 列（`V59__qc_ncr_close_approval.sql`），库内 ERP 表保持 **103**；新增 `POST /erp/v1/qc/ncr/{id}/close-request`（复用 `sys:erp:qc:ncr:close`）、`/close-approve` 与 `/close-reject`（复用 `sys:erp:qc:ncr:dispose`），后端端点 **2327 → 2330**；前端不合格品页签新增提交关闭审批、通过/驳回与审批状态列，中英文案同步。）
