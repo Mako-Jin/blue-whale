@@ -1,5 +1,6 @@
 // ERP 库存页：库存余额、出入库流水、批次追溯与库存调整（盘盈/盘亏）
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Button,
   Descriptions,
@@ -210,7 +211,8 @@ function BatchTab({
 /** 库存页 */
 export default function StockPage() {
   const { t } = useI18n();
-  const [keyword, setKeyword] = useState('');
+  const [searchParams] = useSearchParams();
+  const [keyword, setKeyword] = useState(searchParams.get('keyword') ?? '');
   const [refreshKey, setRefreshKey] = useState(0);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [items, setItems] = useState<ErpItem[]>([]);

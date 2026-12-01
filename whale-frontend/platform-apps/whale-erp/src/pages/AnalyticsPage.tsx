@@ -20,6 +20,7 @@ import {
 } from 'antd';
 import type { TableProps, TabsProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useNavigate } from 'react-router-dom';
 import {
   ALERT_LEVEL_LABEL,
   ALERT_STATUS_LABEL,
@@ -250,6 +251,7 @@ function CockpitTab() {
 /** 多维分析页签 */
 function CubeTab() {
   const { t } = useI18n();
+  const navigate = useNavigate();
   const [dimension, setDimension] = useState('CUSTOMER');
   const [metric, setMetric] = useState('REVENUE');
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs().startOf('month'), dayjs()]);
@@ -295,6 +297,44 @@ function CubeTab() {
       render: (value: number) => money(value),
     },
     { title: t('bi.metric.ORDER_COUNT'), dataIndex: 'orderCount', key: 'orderCount', width: 100 },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 110,
+      render: (_, row) => {
+        if (dimension === 'CUSTOMER') {
+          return (
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                navigate(
+                  `/erp/scm/sales?keyword=${encodeURIComponent(
+                    row.dimensionName || row.dimensionKey,
+                  )}`,
+                )
+              }
+            >
+              {t('bi.cube.drill')}
+            </Button>
+          );
+        }
+        if (dimension === 'ITEM') {
+          return (
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                navigate(`/erp/scm/stock?keyword=${encodeURIComponent(row.dimensionKey)}`)
+              }
+            >
+              {t('bi.cube.drill')}
+            </Button>
+          );
+        }
+        return '-';
+      },
+    },
   ];
 
   return (
@@ -341,6 +381,7 @@ function CubeTab() {
             </Table.Summary.Cell>
             <Table.Summary.Cell index={2}>{money(result?.totalMetric)}</Table.Summary.Cell>
             <Table.Summary.Cell index={3} />
+            <Table.Summary.Cell index={4} />
           </Table.Summary.Row>
         )}
       />

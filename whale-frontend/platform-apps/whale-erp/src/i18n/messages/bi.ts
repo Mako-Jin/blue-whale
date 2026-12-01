@@ -59,6 +59,7 @@ export const biMessages = defineMessages(
     'bi.cube.dimensionKey': '维度键',
     'bi.cube.metricValue': '指标值',
     'bi.cube.analyze': '分析',
+    'bi.cube.drill': '查看明细',
     'bi.cube.total': '合计',
     'bi.cube.orderLine': '订单 {n}',
 
@@ -176,6 +177,7 @@ export const biMessages = defineMessages(
     'bi.cube.dimensionKey': 'Dimension key',
     'bi.cube.metricValue': 'Metric value',
     'bi.cube.analyze': 'Analyze',
+    'bi.cube.drill': 'View details',
     'bi.cube.total': 'Total',
     'bi.cube.orderLine': 'Orders: {n}',
 

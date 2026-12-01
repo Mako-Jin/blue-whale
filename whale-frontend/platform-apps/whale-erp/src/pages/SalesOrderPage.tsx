@@ -1,5 +1,6 @@
 // ERP 销售订单页：列表、新建（多分录）、审核、发货与取消
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Button,
@@ -85,9 +86,10 @@ function remainingOf(line: OrderLineView): number {
 /** 销售订单页 */
 export default function SalesOrderPage() {
   const { t } = useI18n();
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState<SalesOrderView[]>([]);
   const [loading, setLoading] = useState(false);
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useState(searchParams.get('keyword') ?? '');
   const [status, setStatus] = useState<string | undefined>();
   const [version, setVersion] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
