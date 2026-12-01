@@ -63,6 +63,8 @@ interface ToolFormValues {
   calibrationCycleMonths?: number;
   lastCalibrationDate?: Dayjs;
   nextCalibrationDate?: Dayjs;
+  calibrationOrg?: string;
+  certificateUrl?: string;
   status: string;
   remark?: string;
 }
@@ -148,6 +150,8 @@ function ToolModal({
         nextCalibrationDate: initial.nextCalibrationDate
           ? dayjs(initial.nextCalibrationDate)
           : undefined,
+        calibrationOrg: initial.calibrationOrg,
+        certificateUrl: initial.certificateUrl,
         status: initial.status,
         remark: initial.remark,
       });
@@ -171,6 +175,8 @@ function ToolModal({
       calibrationCycleMonths: Number(values.calibrationCycleMonths ?? 0),
       lastCalibrationDate: values.lastCalibrationDate?.format('YYYY-MM-DD'),
       nextCalibrationDate: values.nextCalibrationDate?.format('YYYY-MM-DD'),
+      calibrationOrg: values.calibrationOrg,
+      certificateUrl: values.certificateUrl,
       status: values.status,
       remark: values.remark,
     };
@@ -236,6 +242,12 @@ function ToolModal({
           </Form.Item>
           <Form.Item name="nextCalibrationDate" label={t('qc.calibration.nextDate')}>
             <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          <Form.Item name="calibrationOrg" label={t('qc.tool.calibrationOrg')}>
+            <Input maxLength={128} style={{ width: 200 }} />
+          </Form.Item>
+          <Form.Item name="certificateUrl" label={t('qc.tool.certificateUrl')}>
+            <Input maxLength={512} style={{ width: 320 }} placeholder="https://" />
           </Form.Item>
         </Space>
         <Form.Item name="remark" label={t('common.remark')}>
@@ -641,6 +653,26 @@ function ToolTab({ notify }: { notify: () => void }) {
         const overdue = dayjs(String(value)).isBefore(dayjs(), 'day');
         return <Tag color={overdue ? 'red' : 'default'}>{String(value)}</Tag>;
       },
+    },
+    {
+      title: t('qc.tool.calibrationOrg'),
+      dataIndex: 'calibrationOrg',
+      key: 'calibrationOrg',
+      width: 150,
+    },
+    {
+      title: t('qc.tool.certificateUrl'),
+      dataIndex: 'certificateUrl',
+      key: 'certificateUrl',
+      width: 160,
+      render: (value) =>
+        value ? (
+          <a href={String(value)} target="_blank" rel="noreferrer">
+            {t('qc.tool.certificateView')}
+          </a>
+        ) : (
+          '-'
+        ),
     },
     {
       title: t('common.status'),

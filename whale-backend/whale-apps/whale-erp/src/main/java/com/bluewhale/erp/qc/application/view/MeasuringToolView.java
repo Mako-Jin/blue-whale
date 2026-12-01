@@ -37,6 +37,12 @@ public class MeasuringToolView {
     /** 下次校准日期 */
     private LocalDate nextCalibrationDate;
 
+    /** 校准机构 */
+    private String calibrationOrg;
+
+    /** 证书附件地址 */
+    private String certificateUrl;
+
     /** 状态 */
     private String status;
 
@@ -59,6 +65,8 @@ public class MeasuringToolView {
         view.setCalibrationCycleMonths(tool.getCalibrationCycleMonths());
         view.setLastCalibrationDate(tool.getLastCalibrationDate());
         view.setNextCalibrationDate(tool.getNextCalibrationDate());
+        view.setCalibrationOrg(tool.getCalibrationOrg());
+        view.setCertificateUrl(tool.getCertificateUrl());
         view.setStatus(tool.getStatus());
         view.setRemark(tool.getRemark());
         return view;

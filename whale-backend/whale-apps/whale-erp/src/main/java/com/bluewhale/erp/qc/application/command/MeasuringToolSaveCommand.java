@@ -38,6 +38,12 @@ public class MeasuringToolSaveCommand {
     /** 下次校准日期（为空时按上次校准日 + 周期推算） */
     private LocalDate nextCalibrationDate;
 
+    /** 校准机构 */
+    private String calibrationOrg;
+
+    /** 证书附件地址 */
+    private String certificateUrl;
+
     /** 状态：ACTIVE / DISABLED */
     private String status;
 

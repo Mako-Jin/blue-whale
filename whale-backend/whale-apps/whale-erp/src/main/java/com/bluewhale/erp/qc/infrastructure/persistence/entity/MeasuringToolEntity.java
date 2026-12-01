@@ -40,6 +40,12 @@ public class MeasuringToolEntity extends BaseEntity {
     /** 下次校准日期 */
     private LocalDate nextCalibrationDate;
 
+    /** 校准机构 */
+    private String calibrationOrg;
+
+    /** 证书附件地址 */
+    private String certificateUrl;
+
     /** 状态 */
     private String status;
 

@@ -56,6 +56,8 @@ class MetrologyAppServiceImplTest {
 
         assertEquals(LocalDate.of(2027, 11, 4), view.getNextCalibrationDate());
         assertEquals(QcStatus.ENABLED, view.getStatus());
+        assertEquals("省计量院", view.getCalibrationOrg());
+        assertEquals("https://files.example.com/cert/T001.pdf", view.getCertificateUrl());
         verify(metrologyRepository).insertTool(any(MeasuringTool.class));
     }
 
@@ -261,6 +263,8 @@ class MetrologyAppServiceImplTest {
         command.setName("卡尺");
         command.setCalibrationCycleMonths(12);
         command.setLastCalibrationDate(LocalDate.of(2026, 11, 4));
+        command.setCalibrationOrg("省计量院");
+        command.setCertificateUrl("https://files.example.com/cert/T001.pdf");
         return command;
     }
 

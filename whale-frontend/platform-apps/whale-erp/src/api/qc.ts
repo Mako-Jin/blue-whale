@@ -310,6 +310,8 @@ export interface MeasuringToolView {
   calibrationCycleMonths: number;
   lastCalibrationDate?: string;
   nextCalibrationDate?: string;
+  calibrationOrg?: string;
+  certificateUrl?: string;
   status: string;
   remark?: string;
 }
@@ -323,6 +325,8 @@ export interface MeasuringToolInput {
   calibrationCycleMonths: number;
   lastCalibrationDate?: string;
   nextCalibrationDate?: string;
+  calibrationOrg?: string;
+  certificateUrl?: string;
   status?: string;
   remark?: string;
 }

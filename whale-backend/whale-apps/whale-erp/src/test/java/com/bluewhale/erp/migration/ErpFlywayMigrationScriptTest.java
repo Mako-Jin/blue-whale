@@ -927,6 +927,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V51 计量器具校准机构与证书附件列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V51 为量具台账追加校准机构与证书附件列")
+    void metrologyCertificateMigrationShouldAddColumns() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V51__qc_metrology_certificate.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of(), extractTables(script), "V51 仅追加列，不新建表");
+        assertTrue(content.contains("ALTER TABLE erp_qc_measuring_tool"), "应修改量具台账表");
+        assertTrue(content.contains("calibration_org"), "应包含校准机构列");
+        assertTrue(content.contains("certificate_url"), "应包含证书附件地址列");
+        assertFalse(content.toUpperCase().contains("DROP "), "迁移不得包含 DROP");
+        assertFalse(content.toUpperCase().contains("TRUNCATE"), "迁移不得包含 TRUNCATE");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

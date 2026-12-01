@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M5 计量增强：校准机构与证书附件**：仅 `ALTER TABLE erp_qc_measuring_tool` 追加 `calibration_org`/`certificate_url`（`V51__qc_metrology_certificate.sql`），不新建表，库内仍 **101 表**；复用量具新增/编辑/查询接口与 `sys:erp:qc:metrology:list/add/update`，后端端点保持 **2314**；前端量具弹窗与列表新增校准机构/证书附件，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 设备增强：备件清单**：新增 `V50__qc_spare_part.sql`（`erp_qc_spare_part` 设备备件，备件编号租户内唯一，库存与最低库存量非负，库内 **100 → 101 表**）；`GET /erp/v1/qc/spare-part/page`、`POST /erp/v1/qc/spare-part`、`PUT /erp/v1/qc/spare-part/{spareNo}` 复用 `sys:erp:qc:equipment:list/add/update`，后端端点 **2311 → 2314**；前端设备与保养页新增「备件清单」页签，低于最低库存量标红。）
 > 最后更新：2026-12-01（**ERP M5 设备增强：OEE 停机原因分类**：仅 `ALTER TABLE erp_qc_oee_record` 追加 `stop_category`/`stop_reason`（`V49__qc_oee_stop_reason.sql`），不新建表，库内仍 **100 表**；分类限定 `EQUIPMENT/MATERIAL/CHANGEOVER/QUALITY/OTHER`，空值视为未登记；复用 `POST /erp/v1/qc/oee/record` 与 `GET /erp/v1/qc/oee/page`，后端端点保持 **2311**；前端 OEE 弹窗与列表新增停机分类/原因，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 计量增强：量具借还**：新增 `V48__qc_tool_loan.sql`（`erp_qc_tool_loan` 借还记录，借还单号租户内唯一，库内 **99 → 100 表**）；`GET /erp/v1/qc/metrology/loan/page`、`POST .../loan`、`POST .../loan/{id}/return` 复用 `sys:erp:qc:metrology:list/add/update`，借出校验量具启用且校准未过期、同量具仅一条未归还，后端端点 **2308 → 2311**；前端量具页新增「量具借还」页签。）

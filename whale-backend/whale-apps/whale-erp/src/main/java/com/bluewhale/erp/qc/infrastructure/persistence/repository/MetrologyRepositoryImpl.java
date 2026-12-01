@@ -104,6 +104,8 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
         entity.setCalibrationCycleMonths(tool.getCalibrationCycleMonths());
         entity.setLastCalibrationDate(tool.getLastCalibrationDate());
         entity.setNextCalibrationDate(tool.getNextCalibrationDate());
+        entity.setCalibrationOrg(tool.getCalibrationOrg());
+        entity.setCertificateUrl(tool.getCertificateUrl());
         entity.setStatus(tool.getStatus());
         entity.setRemark(tool.getRemark());
         measuringToolMapper.updateById(entity);
@@ -356,6 +358,8 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
         tool.setCalibrationCycleMonths(entity.getCalibrationCycleMonths());
         tool.setLastCalibrationDate(entity.getLastCalibrationDate());
         tool.setNextCalibrationDate(entity.getNextCalibrationDate());
+        tool.setCalibrationOrg(entity.getCalibrationOrg());
+        tool.setCertificateUrl(entity.getCertificateUrl());
         tool.setStatus(entity.getStatus());
         tool.setRemark(entity.getRemark());
         return tool;
@@ -432,6 +436,8 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
         entity.setCalibrationCycleMonths(tool.getCalibrationCycleMonths());
         entity.setLastCalibrationDate(tool.getLastCalibrationDate());
         entity.setNextCalibrationDate(tool.getNextCalibrationDate());
+        entity.setCalibrationOrg(tool.getCalibrationOrg());
+        entity.setCertificateUrl(tool.getCertificateUrl());
         entity.setStatus(tool.getStatus());
         entity.setRemark(tool.getRemark());
     }

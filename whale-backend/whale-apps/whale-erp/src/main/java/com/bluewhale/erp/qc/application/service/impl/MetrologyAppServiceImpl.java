@@ -206,6 +206,8 @@ public class MetrologyAppServiceImpl implements MetrologyAppService {
         tool.setNextCalibrationDate(command.getNextCalibrationDate() != null ? command.getNextCalibrationDate()
                 : command.getLastCalibrationDate() == null ? null
                 : command.getLastCalibrationDate().plusMonths(command.getCalibrationCycleMonths()));
+        tool.setCalibrationOrg(command.getCalibrationOrg());
+        tool.setCertificateUrl(command.getCertificateUrl());
         tool.setStatus(command.getStatus() == null || command.getStatus().isBlank()
                 ? QcStatus.ENABLED : command.getStatus());
         tool.setRemark(command.getRemark());
