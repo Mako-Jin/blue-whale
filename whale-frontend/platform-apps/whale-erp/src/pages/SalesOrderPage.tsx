@@ -91,6 +91,10 @@ export default function SalesOrderPage() {
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState(searchParams.get('keyword') ?? '');
   const [status, setStatus] = useState<string | undefined>();
+  const [fromDate, setFromDate] = useState<string | undefined>(
+    searchParams.get('fromDate') ?? undefined,
+  );
+  const [toDate, setToDate] = useState<string | undefined>(searchParams.get('toDate') ?? undefined);
   const [version, setVersion] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [detail, setDetail] = useState<SalesOrderView | null>(null);
@@ -110,12 +114,12 @@ export default function SalesOrderPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const page = await pageSalesOrders({ size: 50, keyword, status });
+      const page = await pageSalesOrders({ size: 50, keyword, status, fromDate, toDate });
       setData(page.records);
     } finally {
       setLoading(false);
     }
-  }, [keyword, status]);
+  }, [keyword, status, fromDate, toDate]);
 
   useEffect(() => {
     void load();
@@ -375,6 +379,17 @@ export default function SalesOrderPage() {
           style={{ width: 240 }}
           onSearch={(value) => setKeyword(value)}
         />
+        {fromDate || toDate ? (
+          <Tag
+            closable
+            onClose={() => {
+              setFromDate(undefined);
+              setToDate(undefined);
+            }}
+          >
+            {`${fromDate ?? '-'} ~ ${toDate ?? '-'}`}
+          </Tag>
+        ) : null}
         <Button onClick={() => setStatus(undefined)} type={status ? 'default' : 'primary'}>
           {t('common.all')}
         </Button>

@@ -354,6 +354,21 @@ function CubeTab() {
             </Button>
           );
         }
+        if (dimension === 'PERIOD') {
+          const month = dayjs(`${row.dimensionKey}-01`);
+          if (!month.isValid()) return '-';
+          const fromDate = month.startOf('month').format('YYYY-MM-DD');
+          const toDate = month.endOf('month').format('YYYY-MM-DD');
+          return (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => navigate(`/erp/scm/sales?fromDate=${fromDate}&toDate=${toDate}`)}
+            >
+              {t('bi.cube.drill')}
+            </Button>
+          );
+        }
         return '-';
       },
     },
