@@ -787,8 +787,7 @@ export default function PerformancePage() {
                   </Button>
                 </Space>
               ) : null}
-              {detail.status !== 'CLOSED' &&
-              hasPermission('sys:erp:hr:performance:compute') ? (
+              {detail.status !== 'CLOSED' && hasPermission('sys:erp:hr:performance:compute') ? (
                 <Button size="small" type="primary" onClick={() => void handleCompute()}>
                   {t('ehr.performance.computeResults')}
                 </Button>
