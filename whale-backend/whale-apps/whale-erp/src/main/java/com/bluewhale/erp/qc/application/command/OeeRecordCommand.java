@@ -33,6 +33,12 @@ public class OeeRecordCommand {
     /** 停机分钟 */
     private BigDecimal downMinutes;
 
+    /** 停机分类：EQUIPMENT / MATERIAL / CHANGEOVER / QUALITY / OTHER */
+    private String stopCategory;
+
+    /** 停机原因 */
+    private String stopReason;
+
     /** 理论产量 */
     @NotNull
     private BigDecimal idealQty;

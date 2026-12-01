@@ -247,6 +247,8 @@ export interface OeeRecordView {
   plannedMinutes: number;
   runMinutes: number;
   downMinutes: number;
+  stopCategory?: string;
+  stopReason?: string;
   idealQty: number;
   outputQty: number;
   goodQty: number;
@@ -263,6 +265,8 @@ export interface OeeRecordInput {
   plannedMinutes: number;
   runMinutes?: number;
   downMinutes?: number;
+  stopCategory?: string;
+  stopReason?: string;
   idealQty: number;
   outputQty?: number;
   goodQty?: number;
@@ -441,6 +445,15 @@ export const ENABLED_STATUS_LABEL: Record<string, MessageKey> = {
 export const LOAN_STATUS_LABEL: Record<string, MessageKey> = {
   LOANED: 'qc.loan.statusLoaned',
   RETURNED: 'qc.loan.statusReturned',
+};
+
+/** OEE 停机分类文案键 */
+export const OEE_STOP_CATEGORY_LABEL: Record<string, MessageKey> = {
+  EQUIPMENT: 'qc.oee.stopCategoryEquipment',
+  MATERIAL: 'qc.oee.stopCategoryMaterial',
+  CHANGEOVER: 'qc.oee.stopCategoryChangeover',
+  QUALITY: 'qc.oee.stopCategoryQuality',
+  OTHER: 'qc.oee.stopCategoryOther',
 };
 
 /** 设备点检结果文案键 */

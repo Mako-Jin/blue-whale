@@ -7,12 +7,14 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.Set;
 
 /**
  * 设备 OEE 记录聚合。
  *
  * <p>不变量：计划运行分钟为正；运行/停机/产量/合格量为非负；合格量不超过实际产量；
- * 各分项率与 OEE 上限为 1，OEE = 时间开动率 × 性能开动率 × 合格率（4 位小数）。
+ * 各分项率与 OEE 上限为 1，OEE = 时间开动率 × 性能开动率 × 合格率（4 位小数）；
+ * 停机分类为空或取自固定枚举，停机原因不超过 255 个字符。
  * 按「设备编码 + 统计日期」唯一，MES 重复回传覆盖同一记录。</p>
  *
  * @author BlueWhale
@@ -25,6 +27,13 @@ public class OeeRecord {
 
     /** 单件率上限 */
     private static final BigDecimal MAX_RATE = BigDecimal.ONE;
+
+    /** 停机原因最大长度 */
+    private static final int STOP_REASON_MAX_LENGTH = 255;
+
+    /** 允许的停机分类 */
+    private static final Set<String> STOP_CATEGORIES = Set.of(QcStatus.STOP_EQUIPMENT,
+            QcStatus.STOP_MATERIAL, QcStatus.STOP_CHANGEOVER, QcStatus.STOP_QUALITY, QcStatus.STOP_OTHER);
 
     /** 主键 */
     private Long id;
@@ -43,6 +52,12 @@ public class OeeRecord {
 
     /** 停机分钟 */
     private BigDecimal downMinutes;
+
+    /** 停机分类 */
+    private String stopCategory;
+
+    /** 停机原因 */
+    private String stopReason;
 
     /** 理论产量 */
     private BigDecimal idealQty;
@@ -80,6 +95,8 @@ public class OeeRecord {
         }
         runMinutes = Quantities.nonNegative(runMinutes, "实际运行分钟");
         downMinutes = Quantities.nonNegative(downMinutes, "停机分钟");
+        normalizeStopCategory();
+        normalizeStopReason();
         outputQty = Quantities.nonNegative(outputQty, "实际产量");
         goodQty = Quantities.nonNegative(goodQty, "合格产量");
         if (idealQty == null || idealQty.signum() <= 0) {
@@ -93,6 +110,37 @@ public class OeeRecord {
         qualityRate = outputQty.signum() == 0 ? BigDecimal.ZERO : ratio(goodQty, outputQty);
         oeeRate = availabilityRate.multiply(performanceRate).multiply(qualityRate)
                 .setScale(RATE_SCALE, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * 校验并规范化停机分类：空值视为未登记。
+     */
+    private void normalizeStopCategory() {
+        if (stopCategory == null || stopCategory.isBlank()) {
+            stopCategory = null;
+            return;
+        }
+        String target = stopCategory.trim();
+        if (!STOP_CATEGORIES.contains(target)) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID,
+                    "停机分类只能为 EQUIPMENT / MATERIAL / CHANGEOVER / QUALITY / OTHER");
+        }
+        stopCategory = target;
+    }
+
+    /**
+     * 校验并规范化停机原因：空值视为未登记，长度不超过 255。
+     */
+    private void normalizeStopReason() {
+        if (stopReason == null || stopReason.isBlank()) {
+            stopReason = null;
+            return;
+        }
+        String target = stopReason.trim();
+        if (target.length() > STOP_REASON_MAX_LENGTH) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "停机原因不能超过 255 个字符");
+        }
+        stopReason = target;
     }
 
     /**

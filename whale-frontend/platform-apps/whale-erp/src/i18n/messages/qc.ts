@@ -217,6 +217,15 @@ export const qcMessages = defineMessages(
     'qc.oee.availabilityRate': '时间开动率',
     'qc.oee.performanceRate': '性能开动率',
     'qc.oee.qualityRate': '合格率',
+    'qc.oee.stopCategory': '停机分类',
+    'qc.oee.stopCategoryPlaceholder': '请选择停机分类',
+    'qc.oee.stopReason': '停机原因',
+    'qc.oee.stopReasonCol': '停机原因',
+    'qc.oee.stopCategoryEquipment': '设备故障',
+    'qc.oee.stopCategoryMaterial': '物料短缺',
+    'qc.oee.stopCategoryChangeover': '换型换模',
+    'qc.oee.stopCategoryQuality': '质量异常',
+    'qc.oee.stopCategoryOther': '其他',
 
     // 量具台账
     'qc.tool.tabTitle': '量具台账',
@@ -506,6 +515,15 @@ export const qcMessages = defineMessages(
     'qc.oee.availabilityRate': 'Availability rate',
     'qc.oee.performanceRate': 'Performance rate',
     'qc.oee.qualityRate': 'Quality rate',
+    'qc.oee.stopCategory': 'Downtime category',
+    'qc.oee.stopCategoryPlaceholder': 'Select a downtime category',
+    'qc.oee.stopReason': 'Downtime reason',
+    'qc.oee.stopReasonCol': 'Downtime reason',
+    'qc.oee.stopCategoryEquipment': 'Equipment failure',
+    'qc.oee.stopCategoryMaterial': 'Material shortage',
+    'qc.oee.stopCategoryChangeover': 'Changeover',
+    'qc.oee.stopCategoryQuality': 'Quality issue',
+    'qc.oee.stopCategoryOther': 'Other',
 
     // Measuring tools
     'qc.tool.tabTitle': 'Measuring tools',

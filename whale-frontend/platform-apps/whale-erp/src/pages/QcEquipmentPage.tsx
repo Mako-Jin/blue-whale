@@ -22,6 +22,7 @@ import {
   EQUIPMENT_STATUS_LABEL,
   MAINTENANCE_STATUS_LABEL,
   MAINTENANCE_TYPE_LABEL,
+  OEE_STOP_CATEGORY_LABEL,
   completeMaintenanceOrder,
   createEquipment,
   createMaintenanceOrder,
@@ -104,6 +105,8 @@ interface OeeFormValues {
   plannedMinutes?: number;
   runMinutes?: number;
   downMinutes?: number;
+  stopCategory?: string;
+  stopReason?: string;
   idealQty?: number;
   outputQty?: number;
   goodQty?: number;
@@ -551,6 +554,8 @@ function OeeModal({
       plannedMinutes: Number(values.plannedMinutes ?? 0),
       runMinutes: Number(values.runMinutes ?? 0),
       downMinutes: Number(values.downMinutes ?? 0),
+      stopCategory: values.stopCategory || undefined,
+      stopReason: values.stopReason?.trim() || undefined,
       idealQty: Number(values.idealQty ?? 0),
       outputQty: Number(values.outputQty ?? 0),
       goodQty: Number(values.goodQty ?? 0),
@@ -596,6 +601,20 @@ function OeeModal({
           </Form.Item>
           <Form.Item name="downMinutes" label={t('qc.oee.downMinutes')}>
             <InputNumber min={0} precision={2} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="stopCategory" label={t('qc.oee.stopCategory')}>
+            <Select
+              allowClear
+              placeholder={t('qc.oee.stopCategoryPlaceholder')}
+              style={{ width: 160 }}
+              options={Object.entries(OEE_STOP_CATEGORY_LABEL).map(([value, key]) => ({
+                value,
+                label: t(key),
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="stopReason" label={t('qc.oee.stopReason')}>
+            <Input maxLength={255} style={{ width: 200 }} />
           </Form.Item>
           <Form.Item
             name="idealQty"
@@ -1071,6 +1090,19 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
       key: 'runMinutes',
       width: 110,
       render: quantity,
+    },
+    {
+      title: t('qc.oee.stopReasonCol'),
+      key: 'stopReason',
+      width: 200,
+      render: (_, record) => {
+        const category = record.stopCategory
+          ? labelFor(OEE_STOP_CATEGORY_LABEL, record.stopCategory, t)
+          : '';
+        const reason = record.stopReason ?? '';
+        if (!category && !reason) return '-';
+        return [category, reason].filter(Boolean).join(' / ');
+      },
     },
     {
       title: t('qc.oee.outputQty'),

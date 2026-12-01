@@ -891,6 +891,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V49 OEE 停机原因列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V49 为 OEE 记录追加停机分类与原因列")
+    void oeeStopReasonMigrationShouldAddColumns() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V49__qc_oee_stop_reason.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of(), extractTables(script), "V49 仅追加列，不新建表");
+        assertTrue(content.contains("ALTER TABLE erp_qc_oee_record"), "应修改 OEE 记录表");
+        assertTrue(content.contains("stop_category"), "应包含停机分类列");
+        assertTrue(content.contains("stop_reason"), "应包含停机原因列");
+        assertFalse(content.toUpperCase().contains("DROP "), "迁移不得包含 DROP");
+        assertFalse(content.toUpperCase().contains("TRUNCATE"), "迁移不得包含 TRUNCATE");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

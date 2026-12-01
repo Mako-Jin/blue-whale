@@ -123,9 +123,15 @@ class EquipmentAppServiceImplTest {
         when(oeeRepository.findByEquipmentAndDate("EQ001", LocalDate.of(2026, 11, 4)))
                 .thenReturn(Optional.empty());
 
-        OeeRecordView view = service.recordOee(oeeCommand());
+        OeeRecordCommand command = oeeCommand();
+        command.setStopCategory(QcStatus.STOP_EQUIPMENT);
+        command.setStopReason("主轴故障");
+
+        OeeRecordView view = service.recordOee(command);
 
         assertEquals(0, view.getOeeRate().compareTo(new BigDecimal("0.6480")));
+        assertEquals(QcStatus.STOP_EQUIPMENT, view.getStopCategory());
+        assertEquals("主轴故障", view.getStopReason());
         verify(oeeRepository).insert(any(OeeRecord.class));
     }
 

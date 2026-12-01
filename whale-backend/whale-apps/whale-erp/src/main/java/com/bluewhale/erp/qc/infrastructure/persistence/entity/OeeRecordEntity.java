@@ -35,6 +35,12 @@ public class OeeRecordEntity extends BaseEntity {
     /** 停机分钟 */
     private BigDecimal downMinutes;
 
+    /** 停机分类 */
+    private String stopCategory;
+
+    /** 停机原因 */
+    private String stopReason;
+
     /** 理论产量 */
     private BigDecimal idealQty;
 

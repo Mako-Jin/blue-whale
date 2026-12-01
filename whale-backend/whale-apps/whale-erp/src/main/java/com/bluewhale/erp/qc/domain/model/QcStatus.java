@@ -96,6 +96,21 @@ public final class QcStatus {
     /** 设备退役 */
     public static final String EQUIPMENT_RETIRED = "RETIRED";
 
+    /** 停机分类：设备故障 */
+    public static final String STOP_EQUIPMENT = "EQUIPMENT";
+
+    /** 停机分类：物料短缺 */
+    public static final String STOP_MATERIAL = "MATERIAL";
+
+    /** 停机分类：换型换模 */
+    public static final String STOP_CHANGEOVER = "CHANGEOVER";
+
+    /** 停机分类：质量异常 */
+    public static final String STOP_QUALITY = "QUALITY";
+
+    /** 停机分类：其他 */
+    public static final String STOP_OTHER = "OTHER";
+
     /** 设备点检结果：正常 */
     public static final String CHECK_NORMAL = "NORMAL";
 

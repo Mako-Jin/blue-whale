@@ -217,6 +217,8 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         record.setPlannedMinutes(command.getPlannedMinutes());
         record.setRunMinutes(command.getRunMinutes());
         record.setDownMinutes(command.getDownMinutes());
+        record.setStopCategory(command.getStopCategory());
+        record.setStopReason(command.getStopReason());
         record.setIdealQty(command.getIdealQty());
         record.setOutputQty(command.getOutputQty());
         record.setGoodQty(command.getGoodQty());

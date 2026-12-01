@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -67,6 +68,43 @@ class OeeRecordTest {
         BizException exception = assertThrows(BizException.class, record::compute);
 
         assertEquals(ErpErrorCode.OEE_PARAM_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("非法停机分类拒绝")
+    void shouldRejectInvalidStopCategory() {
+        OeeRecord record = record();
+        record.setStopCategory("UNKNOWN");
+
+        BizException exception = assertThrows(BizException.class, record::compute);
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("停机分类与原因去空格后保留")
+    void shouldNormalizeStopReason() {
+        OeeRecord record = record();
+        record.setStopCategory(" EQUIPMENT ");
+        record.setStopReason("  主轴故障  ");
+
+        record.compute();
+
+        assertEquals(QcStatus.STOP_EQUIPMENT, record.getStopCategory());
+        assertEquals("主轴故障", record.getStopReason());
+    }
+
+    @Test
+    @DisplayName("停机原因为空视为未登记")
+    void shouldClearBlankStopReason() {
+        OeeRecord record = record();
+        record.setStopCategory("");
+        record.setStopReason("   ");
+
+        record.compute();
+
+        assertNull(record.getStopCategory());
+        assertNull(record.getStopReason());
     }
 
     @Test

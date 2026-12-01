@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M5 设备增强：OEE 停机原因分类**：仅 `ALTER TABLE erp_qc_oee_record` 追加 `stop_category`/`stop_reason`（`V49__qc_oee_stop_reason.sql`），不新建表，库内仍 **100 表**；分类限定 `EQUIPMENT/MATERIAL/CHANGEOVER/QUALITY/OTHER`，空值视为未登记；复用 `POST /erp/v1/qc/oee/record` 与 `GET /erp/v1/qc/oee/page`，后端端点保持 **2311**；前端 OEE 弹窗与列表新增停机分类/原因，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 计量增强：量具借还**：新增 `V48__qc_tool_loan.sql`（`erp_qc_tool_loan` 借还记录，借还单号租户内唯一，库内 **99 → 100 表**）；`GET /erp/v1/qc/metrology/loan/page`、`POST .../loan`、`POST .../loan/{id}/return` 复用 `sys:erp:qc:metrology:list/add/update`，借出校验量具启用且校准未过期、同量具仅一条未归还，后端端点 **2308 → 2311**；前端量具页新增「量具借还」页签。）
 > 最后更新：2026-12-01（**ERP M5 计量增强：校准超期提醒**：无新增表（库内仍 **99 表**）；新增只读端点 `GET /erp/v1/qc/metrology/tool/expiring?days=30`（`ACTIVE` 且下次校准日 ≤ 今天+days，返回剩余天数与是否超期），复用 `sys:erp:qc:metrology:list`，后端端点 **2307 → 2308**；前端量具台账顶部提示超期/临期明细，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 设备增强：设备点检**：新增 `V47__qc_equipment_check.sql`（`erp_qc_equipment_check` 设备点检记录，同设备同点检日期唯一，库内 **99 表**）；`GET /erp/v1/qc/equipment/check/page` 与 `POST /erp/v1/qc/equipment/check` 复用 `sys:erp:qc:equipment:list/add`，同设备同日期覆盖、结果为异常必须填写描述；前端设备与保养页新增「设备点检」页签。）
