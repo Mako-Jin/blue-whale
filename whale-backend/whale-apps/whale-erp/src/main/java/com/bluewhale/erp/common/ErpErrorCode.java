@@ -290,6 +290,12 @@ public final class ErpErrorCode {
     /** 预警规则编号已存在 */
     public static final int ALERT_RULE_NO_CONFLICT = 40935;
 
+    /** 预警计划建议不存在 */
+    public static final int ALERT_PLAN_NOT_FOUND = 40466;
+
+    /** 预警事件已存在未取消的计划建议 */
+    public static final int ALERT_PLAN_ALREADY_EXISTS = 40969;
+
     /** 退货参数非法（源订单未收货/发货、仓库或行号不正确） */
     public static final int RETURN_INVALID = 40023;
 
@@ -626,6 +632,8 @@ public final class ErpErrorCode {
             Map.entry(REPORT_NO_CONFLICT, "报表编号已存在"),
             Map.entry(SCHEDULE_NO_CONFLICT, "报表计划编号已存在"),
             Map.entry(ALERT_RULE_NO_CONFLICT, "预警规则编号已存在"),
+            Map.entry(ALERT_PLAN_NOT_FOUND, "预警计划建议不存在或无权访问"),
+            Map.entry(ALERT_PLAN_ALREADY_EXISTS, "该预警事件已存在未取消的计划建议"),
             Map.entry(RETURN_INVALID, "退货参数非法：源订单未收货/发货、仓库或行号不正确"),
             Map.entry(PURCHASE_RETURN_NOT_FOUND, "采购退货单不存在或无权访问"),
             Map.entry(SALES_RETURN_NOT_FOUND, "销售退货单不存在或无权访问"),

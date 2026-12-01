@@ -1,6 +1,7 @@
 package com.bluewhale.erp.analytics.domain.repository;
 
 import com.bluewhale.erp.analytics.domain.model.AlertEvent;
+import com.bluewhale.erp.analytics.domain.model.AlertPlan;
 import com.bluewhale.erp.analytics.domain.model.AlertRule;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 
@@ -130,4 +131,58 @@ public interface AlertRepository {
      * @param event 事件
      */
     void updateEvent(AlertEvent event);
+
+    /**
+     * 分页查询计划建议。
+     *
+     * @param query 查询条件
+     * @return 计划建议列表
+     */
+    List<AlertPlan> pagePlans(AnalyticsQuery query);
+
+    /**
+     * 统计计划建议。
+     *
+     * @param query 查询条件
+     * @return 总条数
+     */
+    long countPlans(AnalyticsQuery query);
+
+    /**
+     * 按主键查询计划建议。
+     *
+     * @param id 主键
+     * @return 计划建议
+     */
+    Optional<AlertPlan> findPlanById(Long id);
+
+    /**
+     * 判断事件是否已存在未取消的计划建议。
+     *
+     * @param eventId 事件ID
+     * @return 已存在返回 true
+     */
+    boolean existsActivePlan(Long eventId);
+
+    /**
+     * 生成计划建议编号。
+     *
+     * @param date 创建日期
+     * @return 计划建议编号
+     */
+    String nextPlanNo(LocalDate date);
+
+    /**
+     * 新增计划建议。
+     *
+     * @param plan 计划建议
+     */
+    void insertPlan(AlertPlan plan);
+
+    /**
+     * 更新计划建议。
+     *
+     * @param plan 计划建议
+     */
+    void updatePlan(AlertPlan plan);
 }

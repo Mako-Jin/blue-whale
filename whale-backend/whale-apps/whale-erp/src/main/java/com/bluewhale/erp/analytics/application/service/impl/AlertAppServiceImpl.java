@@ -3,12 +3,16 @@ package com.bluewhale.erp.analytics.application.service.impl;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanCreateCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.service.AlertAppService;
 import com.bluewhale.erp.analytics.application.view.AlertEvaluationView;
 import com.bluewhale.erp.analytics.application.view.AlertEventView;
+import com.bluewhale.erp.analytics.application.view.AlertPlanView;
 import com.bluewhale.erp.analytics.application.view.AlertRuleView;
 import com.bluewhale.erp.analytics.domain.model.AlertEvent;
+import com.bluewhale.erp.analytics.domain.model.AlertPlan;
 import com.bluewhale.erp.analytics.domain.model.AlertRule;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
@@ -185,6 +189,66 @@ public class AlertAppServiceImpl implements AlertAppService {
         return toEventView(event);
     }
 
+    @Override
+    public PageResult<AlertPlanView> pagePlans(AnalyticsQuery query) {
+        long total = alertRepository.countPlans(query);
+        List<AlertPlanView> records = alertRepository.pagePlans(query).stream()
+                .map(this::toPlanView).toList();
+        return PageResult.of(records, total, query.getCurrent(), query.getSize());
+    }
+
+    @Override
+    @Transactional
+    public AlertPlanView createPlanFromEvent(Long eventId, AlertPlanCreateCommand command) {
+        AlertEvent event = alertRepository.findEventById(eventId)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.ALERT_EVENT_NOT_FOUND));
+        if (alertRepository.existsActivePlan(eventId)) {
+            throw ErpErrorCode.exception(ErpErrorCode.ALERT_PLAN_ALREADY_EXISTS);
+        }
+        String operator = StringUtils.hasText(command.getOperator()) ? command.getOperator() : DEFAULT_OPERATOR;
+        String planType = AlertPlan.planTypeOf(event.getRuleType());
+        AlertPlan plan = new AlertPlan();
+        plan.setPlanNo(alertRepository.nextPlanNo(LocalDate.now()));
+        plan.setEventId(event.getId());
+        plan.setEventNo(event.getEventNo());
+        plan.setRuleType(event.getRuleType());
+        plan.setPlanType(planType);
+        plan.setObjectKey(event.getObjectKey());
+        plan.setContent(StringUtils.hasText(event.getSuggestion())
+                ? event.getSuggestion() : AlertPlan.defaultContent(planType));
+        plan.setCreatedBy(operator);
+        plan.setRemark(command.getRemark());
+        plan.validateForCreate();
+        alertRepository.insertPlan(plan);
+        return toPlanView(plan);
+    }
+
+    @Override
+    @Transactional
+    public AlertPlanView confirmPlan(Long id, AlertPlanHandleCommand command) {
+        AlertPlan plan = alertRepository.findPlanById(id)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.ALERT_PLAN_NOT_FOUND));
+        plan.confirm(operatorOf(command), LocalDateTime.now());
+        if (StringUtils.hasText(command.getRemark())) {
+            plan.setRemark(command.getRemark());
+        }
+        alertRepository.updatePlan(plan);
+        return toPlanView(plan);
+    }
+
+    @Override
+    @Transactional
+    public AlertPlanView cancelPlan(Long id, AlertPlanHandleCommand command) {
+        AlertPlan plan = alertRepository.findPlanById(id)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.ALERT_PLAN_NOT_FOUND));
+        plan.cancel(operatorOf(command), LocalDateTime.now());
+        if (StringUtils.hasText(command.getRemark())) {
+            plan.setRemark(command.getRemark());
+        }
+        alertRepository.updatePlan(plan);
+        return toPlanView(plan);
+    }
+
     /**
      * 生成规则对应的候选预警对象。
      *
@@ -312,6 +376,16 @@ public class AlertAppServiceImpl implements AlertAppService {
     }
 
     /**
+     * 操作人兜底（计划建议命令）。
+     *
+     * @param command 命令
+     * @return 操作人
+     */
+    private String operatorOf(AlertPlanHandleCommand command) {
+        return StringUtils.hasText(command.getOperator()) ? command.getOperator() : DEFAULT_OPERATOR;
+    }
+
+    /**
      * 命令转规则。
      *
      * @param command 命令
@@ -379,6 +453,32 @@ public class AlertAppServiceImpl implements AlertAppService {
         view.setClosedBy(event.getClosedBy());
         view.setClosedAt(event.getClosedAt());
         view.setRemark(event.getRemark());
+        return view;
+    }
+
+    /**
+     * 计划建议转视图。
+     *
+     * @param plan 计划建议
+     * @return 视图
+     */
+    private AlertPlanView toPlanView(AlertPlan plan) {
+        AlertPlanView view = new AlertPlanView();
+        view.setId(plan.getId());
+        view.setPlanNo(plan.getPlanNo());
+        view.setEventId(plan.getEventId());
+        view.setEventNo(plan.getEventNo());
+        view.setRuleType(plan.getRuleType());
+        view.setPlanType(plan.getPlanType());
+        view.setObjectKey(plan.getObjectKey());
+        view.setContent(plan.getContent());
+        view.setStatus(plan.getStatus());
+        view.setCreatedBy(plan.getCreatedBy());
+        view.setConfirmedBy(plan.getConfirmedBy());
+        view.setConfirmedAt(plan.getConfirmedAt());
+        view.setCancelledBy(plan.getCancelledBy());
+        view.setCancelledAt(plan.getCancelledAt());
+        view.setRemark(plan.getRemark());
         return view;
     }
 

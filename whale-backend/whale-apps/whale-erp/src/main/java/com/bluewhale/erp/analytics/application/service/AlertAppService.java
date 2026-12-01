@@ -3,9 +3,12 @@ package com.bluewhale.erp.analytics.application.service;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanCreateCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.view.AlertEvaluationView;
 import com.bluewhale.erp.analytics.application.view.AlertEventView;
+import com.bluewhale.erp.analytics.application.view.AlertPlanView;
 import com.bluewhale.erp.analytics.application.view.AlertRuleView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 
@@ -84,4 +87,39 @@ public interface AlertAppService {
      * @return 事件
      */
     AlertEventView close(Long id, AlertHandleCommand command);
+
+    /**
+     * 预警计划建议分页。
+     *
+     * @param query 查询条件
+     * @return 分页结果
+     */
+    PageResult<AlertPlanView> pagePlans(AnalyticsQuery query);
+
+    /**
+     * 由预警事件生成计划建议。
+     *
+     * @param eventId 事件主键
+     * @param command 创建命令
+     * @return 计划建议
+     */
+    AlertPlanView createPlanFromEvent(Long eventId, AlertPlanCreateCommand command);
+
+    /**
+     * 确认计划建议。
+     *
+     * @param id 计划建议主键
+     * @param command 处理命令
+     * @return 计划建议
+     */
+    AlertPlanView confirmPlan(Long id, AlertPlanHandleCommand command);
+
+    /**
+     * 取消计划建议。
+     *
+     * @param id 计划建议主键
+     * @param command 处理命令
+     * @return 计划建议
+     */
+    AlertPlanView cancelPlan(Long id, AlertPlanHandleCommand command);
 }

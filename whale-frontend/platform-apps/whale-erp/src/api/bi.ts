@@ -181,6 +181,25 @@ export interface AlertEvaluationView {
   note?: string;
 }
 
+/** 预警计划建议 */
+export interface AlertPlanView {
+  id: number;
+  planNo: string;
+  eventId: number;
+  eventNo: string;
+  ruleType: string;
+  planType: string;
+  objectKey: string;
+  content: string;
+  status: string;
+  createdBy: string;
+  confirmedBy?: string;
+  confirmedAt?: string;
+  cancelledBy?: string;
+  cancelledAt?: string;
+  remark?: string;
+}
+
 /** 预警事件处理入参 */
 export interface AlertHandleInput {
   operator?: string;
@@ -229,6 +248,22 @@ export const ALERT_LEVEL_LABEL: Record<string, MessageKey> = {
   INFO: 'bi.alertLevel.INFO',
   WARN: 'bi.alertLevel.WARN',
   CRITICAL: 'bi.alertLevel.CRITICAL',
+};
+
+/** 计划类型文案键 */
+export const PLAN_TYPE_LABEL: Record<string, MessageKey> = {
+  REPLENISH: 'bi.planType.REPLENISH',
+  COLLECTION: 'bi.planType.COLLECTION',
+  QUALITY_ACTION: 'bi.planType.QUALITY_ACTION',
+  BUDGET_CONTROL: 'bi.planType.BUDGET_CONTROL',
+  OTHER: 'bi.planType.OTHER',
+};
+
+/** 计划状态文案键 */
+export const PLAN_STATUS_LABEL: Record<string, MessageKey> = {
+  DRAFT: 'bi.planStatus.DRAFT',
+  CONFIRMED: 'bi.planStatus.CONFIRMED',
+  CANCELLED: 'bi.planStatus.CANCELLED',
 };
 
 /** 构造查询串（空值不下发，默认每页 20 条） */
@@ -395,4 +430,27 @@ export function acknowledgeAlert(
 /** 关闭预警事件 */
 export function closeAlert(id: number, input: AlertHandleInput = {}): Promise<AlertEventView> {
   return http.post<AlertEventView>(`/erp/v1/bi/alert/event/${id}/close`, input);
+}
+
+/** 预警转计划建议 */
+export function createAlertPlan(
+  eventId: number,
+  input: AlertHandleInput = {},
+): Promise<AlertPlanView> {
+  return http.post<AlertPlanView>(`/erp/v1/bi/alert/event/${eventId}/plan`, input);
+}
+
+/** 预警计划建议分页 */
+export function pageAlertPlans(params: BiQueryParams = {}): Promise<PageResult<AlertPlanView>> {
+  return http.get<PageResult<AlertPlanView>>(`/erp/v1/bi/alert/plan/page?${buildQuery(params)}`);
+}
+
+/** 确认计划建议 */
+export function confirmAlertPlan(id: number, input: AlertHandleInput = {}): Promise<AlertPlanView> {
+  return http.post<AlertPlanView>(`/erp/v1/bi/alert/plan/${id}/confirm`, input);
+}
+
+/** 取消计划建议 */
+export function cancelAlertPlan(id: number, input: AlertHandleInput = {}): Promise<AlertPlanView> {
+  return http.post<AlertPlanView>(`/erp/v1/bi/alert/plan/${id}/cancel`, input);
 }

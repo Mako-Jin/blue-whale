@@ -28,6 +28,30 @@ public final class AnalyticsStatus {
     /** 预警事件已关闭 */
     public static final String EVENT_CLOSED = "CLOSED";
 
+    /** 计划建议草稿 */
+    public static final String PLAN_DRAFT = "DRAFT";
+
+    /** 计划建议已确认 */
+    public static final String PLAN_CONFIRMED = "CONFIRMED";
+
+    /** 计划建议已取消 */
+    public static final String PLAN_CANCELLED = "CANCELLED";
+
+    /** 计划类型：补货 */
+    public static final String PLAN_TYPE_REPLENISH = "REPLENISH";
+
+    /** 计划类型：催收 */
+    public static final String PLAN_TYPE_COLLECTION = "COLLECTION";
+
+    /** 计划类型：质量整改 */
+    public static final String PLAN_TYPE_QUALITY_ACTION = "QUALITY_ACTION";
+
+    /** 计划类型：预算控制 */
+    public static final String PLAN_TYPE_BUDGET_CONTROL = "BUDGET_CONTROL";
+
+    /** 计划类型：其他 */
+    public static final String PLAN_TYPE_OTHER = "OTHER";
+
     /** 库存不足预警 */
     public static final String RULE_STOCK_LOW = "STOCK_LOW";
 

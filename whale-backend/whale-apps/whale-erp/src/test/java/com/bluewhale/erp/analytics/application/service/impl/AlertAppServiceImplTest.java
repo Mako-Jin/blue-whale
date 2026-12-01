@@ -3,10 +3,14 @@ package com.bluewhale.erp.analytics.application.service.impl;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanCreateCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.view.AlertEvaluationView;
 import com.bluewhale.erp.analytics.application.view.AlertEventView;
+import com.bluewhale.erp.analytics.application.view.AlertPlanView;
 import com.bluewhale.erp.analytics.domain.model.AlertEvent;
+import com.bluewhale.erp.analytics.domain.model.AlertPlan;
 import com.bluewhale.erp.analytics.domain.model.AlertRule;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
 import com.bluewhale.erp.analytics.domain.model.BudgetFact;
@@ -202,6 +206,119 @@ class AlertAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("由预警事件生成计划建议并按规则类型映射")
+    void shouldCreatePlanFromEvent() {
+        AlertEvent event = event(AnalyticsStatus.EVENT_OPEN);
+        event.setSuggestion("补货 20 件");
+        when(alertRepository.findEventById(1L)).thenReturn(Optional.of(event));
+        when(alertRepository.existsActivePlan(1L)).thenReturn(false);
+        when(alertRepository.nextPlanNo(any())).thenReturn("AP-20261201-0001");
+
+        AlertPlanView view = service.createPlanFromEvent(1L, new AlertPlanCreateCommand());
+
+        assertEquals("AP-20261201-0001", view.getPlanNo());
+        assertEquals(AnalyticsStatus.PLAN_TYPE_REPLENISH, view.getPlanType());
+        assertEquals("补货 20 件", view.getContent());
+        assertEquals(AnalyticsStatus.PLAN_DRAFT, view.getStatus());
+        assertEquals("system", view.getCreatedBy());
+        verify(alertRepository).insertPlan(any(AlertPlan.class));
+    }
+
+    @Test
+    @DisplayName("事件无建议时按计划类型取默认文案")
+    void shouldUseDefaultPlanContent() {
+        AlertEvent event = event(AnalyticsStatus.EVENT_OPEN);
+        event.setSuggestion(null);
+        when(alertRepository.findEventById(1L)).thenReturn(Optional.of(event));
+        when(alertRepository.existsActivePlan(1L)).thenReturn(false);
+        when(alertRepository.nextPlanNo(any())).thenReturn("AP-20261201-0001");
+
+        AlertPlanView view = service.createPlanFromEvent(1L, new AlertPlanCreateCommand());
+
+        assertEquals(AlertPlan.defaultContent(AnalyticsStatus.PLAN_TYPE_REPLENISH), view.getContent());
+        verify(alertRepository).insertPlan(any(AlertPlan.class));
+    }
+
+    @Test
+    @DisplayName("预警事件不存在时拒绝生成计划建议")
+    void shouldRejectPlanForMissingEvent() {
+        when(alertRepository.findEventById(99L)).thenReturn(Optional.empty());
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.createPlanFromEvent(99L, new AlertPlanCreateCommand()));
+
+        assertEquals(ErpErrorCode.ALERT_EVENT_NOT_FOUND, exception.getCode());
+        verify(alertRepository, never()).insertPlan(any(AlertPlan.class));
+    }
+
+    @Test
+    @DisplayName("同一事件已存在未取消计划建议时拒绝重复生成")
+    void shouldRejectDuplicatePlan() {
+        AlertEvent event = event(AnalyticsStatus.EVENT_OPEN);
+        when(alertRepository.findEventById(1L)).thenReturn(Optional.of(event));
+        when(alertRepository.existsActivePlan(1L)).thenReturn(true);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.createPlanFromEvent(1L, new AlertPlanCreateCommand()));
+
+        assertEquals(ErpErrorCode.ALERT_PLAN_ALREADY_EXISTS, exception.getCode());
+        verify(alertRepository, never()).insertPlan(any(AlertPlan.class));
+    }
+
+    @Test
+    @DisplayName("确认计划建议后状态推进为已确认")
+    void shouldConfirmPlan() {
+        AlertPlan plan = plan(AnalyticsStatus.PLAN_DRAFT);
+        when(alertRepository.findPlanById(5L)).thenReturn(Optional.of(plan));
+
+        AlertPlanHandleCommand command = new AlertPlanHandleCommand();
+        command.setOperator("alice");
+        AlertPlanView view = service.confirmPlan(5L, command);
+
+        assertEquals(AnalyticsStatus.PLAN_CONFIRMED, view.getStatus());
+        assertEquals("alice", view.getConfirmedBy());
+        assertTrue(view.getConfirmedAt() != null);
+        verify(alertRepository).updatePlan(plan);
+    }
+
+    @Test
+    @DisplayName("取消计划建议后状态推进为已取消")
+    void shouldCancelPlan() {
+        AlertPlan plan = plan(AnalyticsStatus.PLAN_DRAFT);
+        when(alertRepository.findPlanById(5L)).thenReturn(Optional.of(plan));
+
+        AlertPlanView view = service.cancelPlan(5L, new AlertPlanHandleCommand());
+
+        assertEquals(AnalyticsStatus.PLAN_CANCELLED, view.getStatus());
+        assertEquals("system", view.getCancelledBy());
+        verify(alertRepository).updatePlan(plan);
+    }
+
+    @Test
+    @DisplayName("非草稿计划建议不可确认")
+    void shouldRejectConfirmNonDraftPlan() {
+        AlertPlan plan = plan(AnalyticsStatus.PLAN_CANCELLED);
+        when(alertRepository.findPlanById(5L)).thenReturn(Optional.of(plan));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.confirmPlan(5L, new AlertPlanHandleCommand()));
+
+        assertEquals(ErpErrorCode.ALERT_STATE_CONFLICT, exception.getCode());
+        verify(alertRepository, never()).updatePlan(any(AlertPlan.class));
+    }
+
+    @Test
+    @DisplayName("计划建议内容为空时拒绝建档")
+    void shouldRejectBlankPlanContent() {
+        AlertPlan plan = plan(AnalyticsStatus.PLAN_DRAFT);
+        plan.setContent("  ");
+
+        BizException exception = assertThrows(BizException.class, plan::validateForCreate);
+
+        assertEquals(ErpErrorCode.ANALYTICS_INVALID, exception.getCode());
+    }
+
+    @Test
     @DisplayName("规则编号重复拒绝新建")
     void shouldRejectDuplicateRule() {
         when(alertRepository.findRuleByNo("R001")).thenReturn(Optional.of(
@@ -313,5 +430,26 @@ class AlertAppServiceImplTest {
         event.setStatus(status);
         event.setTriggeredAt(LocalDateTime.now());
         return event;
+    }
+
+    /**
+     * 构造计划建议。
+     *
+     * @param status 状态
+     * @return 计划建议
+     */
+    private AlertPlan plan(String status) {
+        AlertPlan plan = new AlertPlan();
+        plan.setId(5L);
+        plan.setPlanNo("AP-20261201-0001");
+        plan.setEventId(1L);
+        plan.setEventNo("AE-20261104-0001");
+        plan.setRuleType(AnalyticsStatus.RULE_STOCK_LOW);
+        plan.setPlanType(AnalyticsStatus.PLAN_TYPE_REPLENISH);
+        plan.setObjectKey("I001#1");
+        plan.setContent("补货 20 件");
+        plan.setStatus(status);
+        plan.setCreatedBy("system");
+        return plan;
     }
 }

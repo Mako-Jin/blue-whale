@@ -3,13 +3,16 @@ package com.bluewhale.erp.analytics.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.erp.analytics.domain.model.AlertEvent;
+import com.bluewhale.erp.analytics.domain.model.AlertPlan;
 import com.bluewhale.erp.analytics.domain.model.AlertRule;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
 import com.bluewhale.erp.analytics.domain.repository.AlertRepository;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.AlertEventEntity;
+import com.bluewhale.erp.analytics.infrastructure.persistence.entity.AlertPlanEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.AlertRuleEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.AlertEventMapper;
+import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.AlertPlanMapper;
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.AlertRuleMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -32,9 +35,14 @@ public class AlertRepositoryImpl implements AlertRepository {
     /** 事件编号前缀 */
     private static final String EVENT_PREFIX = "AE-";
 
+    /** 计划建议编号前缀 */
+    private static final String PLAN_PREFIX = "AP-";
+
     private final AlertRuleMapper alertRuleMapper;
 
     private final AlertEventMapper alertEventMapper;
+
+    private final AlertPlanMapper alertPlanMapper;
 
     @Override
     public List<AlertRule> pageRules(AnalyticsQuery query) {
@@ -143,6 +151,56 @@ public class AlertRepositoryImpl implements AlertRepository {
         alertEventMapper.updateById(entity);
     }
 
+    @Override
+    public List<AlertPlan> pagePlans(AnalyticsQuery query) {
+        Page<AlertPlanEntity> page = alertPlanMapper.selectPage(
+                new Page<>(Math.max(query.getCurrent(), 1L), Math.max(query.getSize(), 1L)),
+                planFilter(query));
+        return page.getRecords().stream().map(this::toPlan).toList();
+    }
+
+    @Override
+    public long countPlans(AnalyticsQuery query) {
+        return alertPlanMapper.selectCount(planFilter(query));
+    }
+
+    @Override
+    public Optional<AlertPlan> findPlanById(Long id) {
+        AlertPlanEntity entity = alertPlanMapper.selectById(id);
+        return entity == null ? Optional.empty() : Optional.of(toPlan(entity));
+    }
+
+    @Override
+    public boolean existsActivePlan(Long eventId) {
+        return alertPlanMapper.selectCount(new LambdaQueryWrapper<AlertPlanEntity>()
+                .eq(AlertPlanEntity::getEventId, eventId)
+                .ne(AlertPlanEntity::getStatus, AnalyticsStatus.PLAN_CANCELLED)) > 0;
+    }
+
+    @Override
+    public String nextPlanNo(LocalDate date) {
+        String prefix = PLAN_PREFIX + date.format(DateTimeFormatter.BASIC_ISO_DATE) + "-";
+        long sequence = alertPlanMapper.selectCount(new LambdaQueryWrapper<AlertPlanEntity>()
+                .likeRight(AlertPlanEntity::getPlanNo, prefix)) + 1;
+        return String.format("%s%04d", prefix, sequence);
+    }
+
+    @Override
+    public void insertPlan(AlertPlan plan) {
+        AlertPlanEntity entity = new AlertPlanEntity();
+        fillPlan(entity, plan);
+        alertPlanMapper.insert(entity);
+        plan.setId(entity.getId());
+    }
+
+    @Override
+    public void updatePlan(AlertPlan plan) {
+        AlertPlanEntity entity = new AlertPlanEntity();
+        entity.setId(plan.getId());
+        fillPlan(entity, plan);
+        alertPlanMapper.updateById(entity);
+    }
+
     /**
      * 规则查询条件。
      *
@@ -186,6 +244,28 @@ public class AlertRepositoryImpl implements AlertRepository {
             wrapper.eq(AlertEventEntity::getPeriodCode, query.getPeriodCode());
         }
         return wrapper.orderByDesc(AlertEventEntity::getTriggeredAt);
+    }
+
+    /**
+     * 计划建议查询条件。
+     *
+     * @param query 查询条件
+     * @return Lambda 条件
+     */
+    private LambdaQueryWrapper<AlertPlanEntity> planFilter(AnalyticsQuery query) {
+        LambdaQueryWrapper<AlertPlanEntity> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.and(w -> w.like(AlertPlanEntity::getPlanNo, query.getKeyword())
+                    .or().like(AlertPlanEntity::getEventNo, query.getKeyword())
+                    .or().like(AlertPlanEntity::getObjectKey, query.getKeyword()));
+        }
+        if (StringUtils.hasText(query.getRuleType())) {
+            wrapper.eq(AlertPlanEntity::getRuleType, query.getRuleType());
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(AlertPlanEntity::getStatus, query.getStatus());
+        }
+        return wrapper.orderByDesc(AlertPlanEntity::getCreateTime);
     }
 
     /**
@@ -286,5 +366,54 @@ public class AlertRepositoryImpl implements AlertRepository {
         event.setClosedAt(entity.getClosedAt());
         event.setRemark(entity.getRemark());
         return event;
+    }
+
+    /**
+     * 计划建议写入实体。
+     *
+     * @param entity 实体
+     * @param plan 计划建议
+     */
+    private void fillPlan(AlertPlanEntity entity, AlertPlan plan) {
+        entity.setPlanNo(plan.getPlanNo());
+        entity.setEventId(plan.getEventId());
+        entity.setEventNo(plan.getEventNo());
+        entity.setRuleType(plan.getRuleType());
+        entity.setPlanType(plan.getPlanType());
+        entity.setObjectKey(plan.getObjectKey());
+        entity.setContent(plan.getContent());
+        entity.setStatus(plan.getStatus());
+        entity.setCreatedBy(plan.getCreatedBy());
+        entity.setConfirmedBy(plan.getConfirmedBy());
+        entity.setConfirmedAt(plan.getConfirmedAt());
+        entity.setCancelledBy(plan.getCancelledBy());
+        entity.setCancelledAt(plan.getCancelledAt());
+        entity.setRemark(plan.getRemark());
+    }
+
+    /**
+     * 计划建议实体转领域模型。
+     *
+     * @param entity 实体
+     * @return 计划建议
+     */
+    private AlertPlan toPlan(AlertPlanEntity entity) {
+        AlertPlan plan = new AlertPlan();
+        plan.setId(entity.getId());
+        plan.setPlanNo(entity.getPlanNo());
+        plan.setEventId(entity.getEventId());
+        plan.setEventNo(entity.getEventNo());
+        plan.setRuleType(entity.getRuleType());
+        plan.setPlanType(entity.getPlanType());
+        plan.setObjectKey(entity.getObjectKey());
+        plan.setContent(entity.getContent());
+        plan.setStatus(entity.getStatus());
+        plan.setCreatedBy(entity.getCreatedBy());
+        plan.setConfirmedBy(entity.getConfirmedBy());
+        plan.setConfirmedAt(entity.getConfirmedAt());
+        plan.setCancelledBy(entity.getCancelledBy());
+        plan.setCancelledAt(entity.getCancelledAt());
+        plan.setRemark(entity.getRemark());
+        return plan;
     }
 }

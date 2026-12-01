@@ -7,10 +7,13 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.analytics.application.command.AlertAssignCommand;
 import com.bluewhale.erp.analytics.application.command.AlertHandleCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanCreateCommand;
+import com.bluewhale.erp.analytics.application.command.AlertPlanHandleCommand;
 import com.bluewhale.erp.analytics.application.command.AlertRuleSaveCommand;
 import com.bluewhale.erp.analytics.application.service.AlertAppService;
 import com.bluewhale.erp.analytics.application.view.AlertEvaluationView;
 import com.bluewhale.erp.analytics.application.view.AlertEventView;
+import com.bluewhale.erp.analytics.application.view.AlertPlanView;
 import com.bluewhale.erp.analytics.application.view.AlertRuleView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.interfaces.support.PageParams;
@@ -170,5 +173,76 @@ public class AnalyticsAlertController {
     public Result<AlertEventView> close(@PathVariable Long id,
                                         @RequestBody(required = false) AlertHandleCommand command) {
         return Result.ok(alertAppService.close(id, command == null ? new AlertHandleCommand() : command));
+    }
+
+    /**
+     * 预警计划建议分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 分页结果
+     */
+    @GetMapping("/plan/page")
+    @RequirePermission("sys:erp:bi:alert:list")
+    public Result<PageResult<AlertPlanView>> pagePlans(
+            @ModelAttribute AnalyticsQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(alertAppService.pagePlans(query));
+    }
+
+    /**
+     * 由预警事件生成计划建议。
+     *
+     * @param id 事件主键
+     * @param command 创建命令
+     * @return 计划建议
+     */
+    @PostMapping("/event/{id}/plan")
+    @RequirePermission("sys:erp:bi:alert:handle")
+    @AuditLog(operation = "预警转计划建议", targetType = "erp_bi_alert_plan", type = OperateType.CREATE)
+    public Result<AlertPlanView> createPlan(@PathVariable Long id,
+                                            @RequestBody(required = false) AlertPlanCreateCommand command) {
+        return Result.ok(alertAppService.createPlanFromEvent(
+                id, command == null ? new AlertPlanCreateCommand() : command));
+    }
+
+    /**
+     * 确认计划建议。
+     *
+     * @param id 计划建议主键
+     * @param command 处理命令
+     * @return 计划建议
+     */
+    @PostMapping("/plan/{id}/confirm")
+    @RequirePermission("sys:erp:bi:alert:handle")
+    @AuditLog(operation = "确认预警计划建议", targetType = "erp_bi_alert_plan", type = OperateType.UPDATE)
+    public Result<AlertPlanView> confirmPlan(@PathVariable Long id,
+                                             @RequestBody(required = false) AlertPlanHandleCommand command) {
+        return Result.ok(alertAppService.confirmPlan(
+                id, command == null ? new AlertPlanHandleCommand() : command));
+    }
+
+    /**
+     * 取消计划建议。
+     *
+     * @param id 计划建议主键
+     * @param command 处理命令
+     * @return 计划建议
+     */
+    @PostMapping("/plan/{id}/cancel")
+    @RequirePermission("sys:erp:bi:alert:handle")
+    @AuditLog(operation = "取消预警计划建议", targetType = "erp_bi_alert_plan", type = OperateType.UPDATE)
+    public Result<AlertPlanView> cancelPlan(@PathVariable Long id,
+                                            @RequestBody(required = false) AlertPlanHandleCommand command) {
+        return Result.ok(alertAppService.cancelPlan(
+                id, command == null ? new AlertPlanHandleCommand() : command));
     }
 }

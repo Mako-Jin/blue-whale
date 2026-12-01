@@ -26,10 +26,15 @@ import {
   ALERT_STATUS_LABEL,
   DIMENSION_LABEL,
   METRIC_LABEL,
+  PLAN_STATUS_LABEL,
+  PLAN_TYPE_LABEL,
   RULE_TYPE_LABEL,
   acknowledgeAlert,
   assignAlert,
+  cancelAlertPlan,
   closeAlert,
+  confirmAlertPlan,
+  createAlertPlan,
   createAlertRule,
   createReportDefinition,
   createReportSchedule,
@@ -40,6 +45,7 @@ import {
   getCockpitTrend,
   invalidateCockpit,
   pageAlertEvents,
+  pageAlertPlans,
   pageAlertRules,
   pageReportDefinitions,
   pageReportSchedules,
@@ -50,6 +56,7 @@ import {
   updateReportDefinition,
   updateReportSchedule,
   type AlertEventView,
+  type AlertPlanView,
   type AlertRuleView,
   type CockpitTrendView,
   type CockpitView,
@@ -797,6 +804,7 @@ function AlertTab() {
   const { t } = useI18n();
   const [rules, setRules] = useState<AlertRuleView[]>([]);
   const [events, setEvents] = useState<AlertEventView[]>([]);
+  const [plans, setPlans] = useState<AlertPlanView[]>([]);
   const [loading, setLoading] = useState(false);
   const [ruleOpen, setRuleOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<AlertRuleView | null>(null);
@@ -808,12 +816,14 @@ function AlertTab() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [rulePage, eventPage] = await Promise.all([
+      const [rulePage, eventPage, planPage] = await Promise.all([
         pageAlertRules({ size: 100 }),
         pageAlertEvents({ size: 100 }),
+        pageAlertPlans({ size: 100 }),
       ]);
       setRules(rulePage.records);
       setEvents(eventPage.records);
+      setPlans(planPage.records);
     } catch (error) {
       message.error((error as Error).message);
     } finally {
@@ -905,6 +915,31 @@ function AlertTab() {
         await closeAlert(id);
       }
       message.success(t('bi.alert.eventHandled'));
+      await load();
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
+  const convertToPlan = async (eventId: number) => {
+    try {
+      await createAlertPlan(eventId);
+      message.success(t('bi.plan.created'));
+      await load();
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
+  const handlePlan = async (id: number, action: 'confirm' | 'cancel') => {
+    try {
+      if (action === 'confirm') {
+        await confirmAlertPlan(id);
+        message.success(t('bi.plan.confirmed'));
+      } else {
+        await cancelAlertPlan(id);
+        message.success(t('bi.plan.cancelled'));
+      }
       await load();
     } catch (error) {
       message.error((error as Error).message);
@@ -1006,7 +1041,7 @@ function AlertTab() {
     {
       title: t('common.actions'),
       key: 'action',
-      width: 230,
+      width: 330,
       render: (_, record) =>
         hasPermission('sys:erp:bi:alert:handle') && record.status !== 'CLOSED' ? (
           <Space>
@@ -1018,8 +1053,57 @@ function AlertTab() {
             <Button size="small" onClick={() => openAssign(record)}>
               {t('bi.alert.assign')}
             </Button>
+            <Button size="small" onClick={() => void convertToPlan(record.id)}>
+              {t('bi.plan.convert')}
+            </Button>
             <Button size="small" onClick={() => void handleEvent(record.id, 'close')}>
               {t('common.close')}
+            </Button>
+          </Space>
+        ) : null,
+    },
+  ];
+
+  const planColumns: TableProps<AlertPlanView>['columns'] = [
+    { title: t('bi.plan.planNo'), dataIndex: 'planNo', key: 'planNo', width: 170 },
+    { title: t('bi.plan.eventNo'), dataIndex: 'eventNo', key: 'eventNo', width: 170 },
+    {
+      title: t('bi.plan.type'),
+      dataIndex: 'planType',
+      key: 'planType',
+      width: 120,
+      render: (value: string) => {
+        const key = PLAN_TYPE_LABEL[value];
+        return key ? t(key) : value;
+      },
+    },
+    { title: t('bi.plan.object'), dataIndex: 'objectKey', key: 'objectKey', width: 160 },
+    { title: t('bi.plan.content'), dataIndex: 'content', key: 'content' },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value: string) => {
+        const key = PLAN_STATUS_LABEL[value];
+        return <Tag color={value === 'CONFIRMED' ? 'green' : value === 'CANCELLED' ? 'default' : 'blue'}>
+          {key ? t(key) : value}
+        </Tag>;
+      },
+    },
+    { title: t('bi.plan.createdBy'), dataIndex: 'createdBy', key: 'createdBy', width: 110 },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 170,
+      render: (_, record) =>
+        hasPermission('sys:erp:bi:alert:handle') && record.status === 'DRAFT' ? (
+          <Space>
+            <Button size="small" onClick={() => void handlePlan(record.id, 'confirm')}>
+              {t('bi.plan.confirm')}
+            </Button>
+            <Button size="small" onClick={() => void handlePlan(record.id, 'cancel')}>
+              {t('bi.plan.cancel')}
             </Button>
           </Space>
         ) : null,
@@ -1053,6 +1137,15 @@ function AlertTab() {
           loading={loading}
           columns={eventColumns}
           dataSource={events}
+          pagination={false}
+        />
+      </Card>
+      <Card title={t('bi.plan.card')} size="small">
+        <Table
+          rowKey="id"
+          loading={loading}
+          columns={planColumns}
+          dataSource={plans}
           pagination={false}
         />
       </Card>
