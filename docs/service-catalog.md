@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-01（**ERP M5 计量增强：校准超期提醒**：无新增表（库内仍 **99 表**）；新增只读端点 `GET /erp/v1/qc/metrology/tool/expiring?days=30`（`ACTIVE` 且下次校准日 ≤ 今天+days，返回剩余天数与是否超期），复用 `sys:erp:qc:metrology:list`，后端端点 **2307 → 2308**；前端量具台账顶部提示超期/临期明细，中英文案同步。）
 > 最后更新：2026-12-01（**ERP M5 设备增强：设备点检**：新增 `V47__qc_equipment_check.sql`（`erp_qc_equipment_check` 设备点检记录，同设备同点检日期唯一，库内 **99 表**）；`GET /erp/v1/qc/equipment/check/page` 与 `POST /erp/v1/qc/equipment/check` 复用 `sys:erp:qc:equipment:list/add`，同设备同日期覆盖、结果为异常必须填写描述；前端设备与保养页新增「设备点检」页签。）
 > 最后更新：2026-12-01（**ERP M6 超预算预警启用**：新增只读视图 `V46__bi_budget_alert.sql` · `v_erp_bi_budget_fact`（按期间 + 科目汇总预算与已记账凭证借方净额，不新建表，库内仍 **98 表**）；`BUDGET_EXCEEDED` 预警评估接入预算事实，按本期执行率超阈值触发，移除原「数据源缺失跳过」降级；无新增端点/权限码，前端预警中心无需改动。）
 > 最后更新：2026-12-01（**ERP M4 薪资年度汇算清缴**：新增 `V45__hr_annual_settlement.sql`（`erp_hr_annual_settlement` 年度汇算，员工+纳税年度唯一）；`GET /erp/v1/hr/payroll/annual-settlement/page`、`POST .../generate`、`POST .../{id}/confirm`、`POST .../{id}/cancel` 复用薪资 list/calculate/approve/create 权限；按综合所得年度税率重算应补/应退；前端薪资页新增「年度汇算」页签。）

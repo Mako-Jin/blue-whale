@@ -4,10 +4,13 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
+import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationPlanView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
+
+import java.util.List;
 
 /**
  * 计量器具与校准应用服务。
@@ -40,6 +43,14 @@ public interface MetrologyAppService {
      * @return 量具
      */
     MeasuringToolView updateTool(String toolNo, MeasuringToolSaveCommand command);
+
+    /**
+     * 查询校准超期与临期的启用量具。
+     *
+     * @param days 提前提醒天数，空值或负数按 30 天处理
+     * @return 到期量具列表，按下次校准日升序
+     */
+    List<CalibrationDueView> listCalibrationDue(Integer days);
 
     /**
      * 分页查询校准计划。

@@ -10,6 +10,7 @@ import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
 import com.bluewhale.erp.qc.application.service.MetrologyAppService;
+import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationPlanView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
@@ -25,6 +26,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 计量器具接口：量具台账、校准计划与校准记录。
@@ -59,6 +62,19 @@ public class QcMetrologyController {
         query.setCurrent(PageParams.current(current, pageNum));
         query.setSize(PageParams.size(size, pageSize));
         return Result.ok(metrologyAppService.pageTools(query));
+    }
+
+    /**
+     * 校准超期与临期量具。
+     *
+     * @param days 提前提醒天数，默认 30
+     * @return 到期量具列表
+     */
+    @GetMapping("/tool/expiring")
+    @RequirePermission("sys:erp:qc:metrology:list")
+    public Result<List<CalibrationDueView>> listExpiringTools(
+            @RequestParam(value = "days", required = false) Integer days) {
+        return Result.ok(metrologyAppService.listCalibrationDue(days));
     }
 
     /**

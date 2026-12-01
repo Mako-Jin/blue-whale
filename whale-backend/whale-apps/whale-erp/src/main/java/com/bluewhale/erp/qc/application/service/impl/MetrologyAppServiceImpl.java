@@ -6,6 +6,7 @@ import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
 import com.bluewhale.erp.qc.application.service.MetrologyAppService;
+import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationPlanView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
@@ -33,6 +34,9 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class MetrologyAppServiceImpl implements MetrologyAppService {
+
+    /** 默认校准提醒提前天数 */
+    private static final int DEFAULT_DUE_DAYS = 30;
 
     private final MetrologyRepository metrologyRepository;
 
@@ -65,6 +69,14 @@ public class MetrologyAppServiceImpl implements MetrologyAppService {
         tool.validateForCreate();
         metrologyRepository.updateTool(tool);
         return MeasuringToolView.of(tool);
+    }
+
+    @Override
+    public List<CalibrationDueView> listCalibrationDue(Integer days) {
+        LocalDate today = LocalDate.now();
+        int window = days == null || days < 0 ? DEFAULT_DUE_DAYS : days;
+        return metrologyRepository.listCalibrationDue(today.plusDays(window)).stream()
+                .map(tool -> CalibrationDueView.of(tool, today)).toList();
     }
 
     @Override

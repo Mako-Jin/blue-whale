@@ -4,6 +4,7 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import lombok.Data;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 
 /**
  * 计量器具台账聚合。
@@ -78,6 +79,29 @@ public class MeasuringTool {
         return QcStatus.ENABLED.equals(status)
                 && nextCalibrationDate != null
                 && (date == null || !nextCalibrationDate.isBefore(date));
+    }
+
+    /**
+     * 判断量具在指定日期是否已校准超期。
+     *
+     * @param date 基准日期
+     * @return 下次校准日早于基准日返回 true；到期当天不算超期
+     */
+    public boolean overdueOn(LocalDate date) {
+        return nextCalibrationDate != null && date != null && nextCalibrationDate.isBefore(date);
+    }
+
+    /**
+     * 计算距离下次校准日的天数，已超期返回负数。
+     *
+     * @param date 基准日期
+     * @return 剩余天数；日期缺失返回 0
+     */
+    public long daysUntilCalibration(LocalDate date) {
+        if (nextCalibrationDate == null || date == null) {
+            return 0L;
+        }
+        return ChronoUnit.DAYS.between(date, nextCalibrationDate);
     }
 
     /**

@@ -237,6 +237,10 @@ export const qcMessages = defineMessages(
     'qc.tool.created': '量具已创建',
     'qc.tool.updated': '量具已更新',
     'qc.tool.searchPlaceholder': '量具编号 / 名称',
+    'qc.tool.calibrationAlert': '校准到期提醒（{days} 天内）',
+    'qc.tool.calibrationAlertDetail': '{overdue} 件已超期，{expiring} 件临期',
+    'qc.tool.overdueTag': '已超期',
+    'qc.tool.expiringTag': '临期',
 
     // 校准
     'qc.calibration.tabTitle': '校准计划',
@@ -499,6 +503,10 @@ export const qcMessages = defineMessages(
     'qc.tool.created': 'Tool created',
     'qc.tool.updated': 'Tool updated',
     'qc.tool.searchPlaceholder': 'Tool no. / name',
+    'qc.tool.calibrationAlert': 'Calibration due alert (within {days} days)',
+    'qc.tool.calibrationAlertDetail': '{overdue} overdue, {expiring} due soon',
+    'qc.tool.overdueTag': 'Overdue',
+    'qc.tool.expiringTag': 'Due soon',
 
     // Calibration
     'qc.calibration.tabTitle': 'Calibration plans',

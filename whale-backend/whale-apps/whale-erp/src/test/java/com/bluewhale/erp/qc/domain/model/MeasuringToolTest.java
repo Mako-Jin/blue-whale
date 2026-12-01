@@ -45,6 +45,24 @@ class MeasuringToolTest {
     }
 
     @Test
+    @DisplayName("下次校准日早于基准日判定为超期")
+    void shouldDetectOverdue() {
+        MeasuringTool tool = tool();
+
+        assertTrue(tool.overdueOn(LocalDate.of(2026, 11, 5)));
+        assertFalse(tool.overdueOn(LocalDate.of(2026, 11, 4)));
+    }
+
+    @Test
+    @DisplayName("剩余校准天数按基准日计算，超期为负")
+    void shouldComputeDaysUntilCalibration() {
+        MeasuringTool tool = tool();
+
+        assertEquals(3L, tool.daysUntilCalibration(LocalDate.of(2026, 11, 1)));
+        assertEquals(-2L, tool.daysUntilCalibration(LocalDate.of(2026, 11, 6)));
+    }
+
+    @Test
     @DisplayName("校准合格后顺延下次校准日期")
     void shouldAdvanceAfterCalibration() {
         MeasuringTool tool = tool();

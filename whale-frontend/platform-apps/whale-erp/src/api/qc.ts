@@ -295,6 +295,17 @@ export interface MeasuringToolInput {
   remark?: string;
 }
 
+/** 量具校准到期视图（overdue 为 true 表示已超期） */
+export interface CalibrationDueView {
+  id: number;
+  toolNo: string;
+  name: string;
+  lastCalibrationDate?: string;
+  nextCalibrationDate?: string;
+  daysRemaining: number;
+  overdue: boolean;
+}
+
 /** 校准计划 */
 export interface CalibrationPlanView {
   id: number;
@@ -594,6 +605,11 @@ export function pageTools(params: QcQueryParams = {}): Promise<PageResult<Measur
   return http.get<PageResult<MeasuringToolView>>(
     `/erp/v1/qc/metrology/tool/page?${buildQuery(params)}`,
   );
+}
+
+/** 校准超期/临期量具（days 为提前提醒天数，默认 30） */
+export function listExpiringTools(days = 30): Promise<CalibrationDueView[]> {
+  return http.get<CalibrationDueView[]>(`/erp/v1/qc/metrology/tool/expiring?days=${days}`);
 }
 
 /** 新增量具 */

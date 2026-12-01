@@ -33,6 +33,14 @@ public interface MetrologyRepository {
     long countTools(QcQuery query);
 
     /**
+     * 查询指定截止日期前需校准的启用量具。
+     *
+     * @param deadline 截止日期（含）
+     * @return 量具列表，按下次校准日升序
+     */
+    List<MeasuringTool> listCalibrationDue(LocalDate deadline);
+
+    /**
      * 按量具编号查询。
      *
      * @param toolNo 量具编号

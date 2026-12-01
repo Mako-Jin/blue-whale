@@ -5,6 +5,7 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.qc.application.command.CalibrationPlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.CalibrationRecordCommand;
 import com.bluewhale.erp.qc.application.command.MeasuringToolSaveCommand;
+import com.bluewhale.erp.qc.application.view.CalibrationDueView;
 import com.bluewhale.erp.qc.application.view.CalibrationRecordView;
 import com.bluewhale.erp.qc.application.view.MeasuringToolView;
 import com.bluewhale.erp.qc.domain.model.CalibrationPlan;
@@ -22,7 +23,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -140,6 +143,40 @@ class MetrologyAppServiceImplTest {
         when(metrologyRepository.countTools(query)).thenReturn(1L);
 
         assertEquals(1L, service.pageTools(query).getTotal());
+    }
+
+    @Test
+    @DisplayName("校准到期列表区分超期与临期")
+    void shouldListCalibrationDue() {
+        LocalDate today = LocalDate.now();
+        MeasuringTool overdue = tool();
+        overdue.setNextCalibrationDate(today.minusDays(3));
+        MeasuringTool soon = tool();
+        soon.setId(2L);
+        soon.setToolNo("T002");
+        soon.setNextCalibrationDate(today.plusDays(10));
+        when(metrologyRepository.listCalibrationDue(any(LocalDate.class)))
+                .thenReturn(List.of(overdue, soon));
+
+        List<CalibrationDueView> views = service.listCalibrationDue(null);
+
+        assertEquals(2, views.size());
+        assertTrue(views.get(0).isOverdue());
+        assertEquals(-3L, views.get(0).getDaysRemaining());
+        assertFalse(views.get(1).isOverdue());
+        assertEquals(10L, views.get(1).getDaysRemaining());
+    }
+
+    @Test
+    @DisplayName("到期提醒提前天数非法时回退默认 30 天")
+    void shouldUseDefaultWindowForInvalidDays() {
+        when(metrologyRepository.listCalibrationDue(any(LocalDate.class))).thenReturn(List.of());
+
+        service.listCalibrationDue(-5);
+
+        ArgumentCaptor<LocalDate> captor = ArgumentCaptor.forClass(LocalDate.class);
+        verify(metrologyRepository).listCalibrationDue(captor.capture());
+        assertEquals(LocalDate.now().plusDays(30), captor.getValue());
     }
 
     /**

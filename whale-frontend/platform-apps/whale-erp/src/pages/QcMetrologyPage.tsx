@@ -1,6 +1,7 @@
 // ERP 计量器具页：量具台账、校准计划与校准记录
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Button,
   DatePicker,
   Form,
@@ -22,12 +23,14 @@ import {
   calibrate,
   createCalibrationPlan,
   createTool,
+  listExpiringTools,
   pageCalibrationPlans,
   pageCalibrationRecords,
   pageTools,
   qcStatusColor,
   updateCalibrationPlan,
   updateTool,
+  type CalibrationDueView,
   type CalibrationPlanView,
   type CalibrationRecordView,
   type MeasuringToolView,
@@ -433,6 +436,7 @@ function CalibrateModal({
 function ToolTab({ notify }: { notify: () => void }) {
   const { t } = useI18n();
   const [data, setData] = useState<MeasuringToolView[]>([]);
+  const [due, setDue] = useState<CalibrationDueView[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [status, setStatus] = useState<string | undefined>();
@@ -443,8 +447,12 @@ function ToolTab({ notify }: { notify: () => void }) {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const page = await pageTools({ size: 50, keyword, status });
+      const [page, expiring] = await Promise.all([
+        pageTools({ size: 50, keyword, status }),
+        listExpiringTools(),
+      ]);
       setData(page.records);
+      setDue(expiring);
     } finally {
       setLoading(false);
     }
@@ -480,7 +488,12 @@ function ToolTab({ notify }: { notify: () => void }) {
       title: t('qc.calibration.nextShort'),
       dataIndex: 'nextCalibrationDate',
       key: 'nextCalibrationDate',
-      width: 120,
+      width: 140,
+      render: (value) => {
+        if (!value) return '-';
+        const overdue = dayjs(String(value)).isBefore(dayjs(), 'day');
+        return <Tag color={overdue ? 'red' : 'default'}>{String(value)}</Tag>;
+      },
     },
     {
       title: t('common.status'),
@@ -513,6 +526,9 @@ function ToolTab({ notify }: { notify: () => void }) {
         ) : null,
     },
   ];
+
+  const overdueCount = due.filter((item) => item.overdue).length;
+  const expiringCount = due.length - overdueCount;
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -547,6 +563,31 @@ function ToolTab({ notify }: { notify: () => void }) {
           </Button>
         ) : null}
       </Space>
+      {due.length > 0 ? (
+        <Alert
+          type={overdueCount > 0 ? 'error' : 'warning'}
+          showIcon
+          message={t('qc.tool.calibrationAlert', { days: 30 })}
+          description={
+            <Space direction="vertical" size={4}>
+              <span>
+                {t('qc.tool.calibrationAlertDetail', {
+                  overdue: overdueCount,
+                  expiring: expiringCount,
+                })}
+              </span>
+              <Space wrap size={[8, 4]}>
+                {due.map((item) => (
+                  <Tag key={item.id} color={item.overdue ? 'red' : 'orange'}>
+                    {`${item.toolNo} ${item.name} · ${item.nextCalibrationDate} · `}
+                    {item.overdue ? t('qc.tool.overdueTag') : t('qc.tool.expiringTag')}
+                  </Tag>
+                ))}
+              </Space>
+            </Space>
+          }
+        />
+      ) : null}
       <Table<MeasuringToolView>
         rowKey="id"
         loading={loading}

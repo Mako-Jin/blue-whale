@@ -6,6 +6,7 @@ import com.bluewhale.erp.qc.domain.model.CalibrationPlan;
 import com.bluewhale.erp.qc.domain.model.CalibrationRecord;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
+import com.bluewhale.erp.qc.domain.model.QcStatus;
 import com.bluewhale.erp.qc.domain.repository.MetrologyRepository;
 import com.bluewhale.erp.qc.infrastructure.persistence.entity.CalibrationPlanEntity;
 import com.bluewhale.erp.qc.infrastructure.persistence.entity.CalibrationRecordEntity;
@@ -56,6 +57,17 @@ public class MetrologyRepositoryImpl implements MetrologyRepository {
     @Override
     public long countTools(QcQuery query) {
         return measuringToolMapper.selectCount(toolFilter(query));
+    }
+
+    @Override
+    public List<MeasuringTool> listCalibrationDue(LocalDate deadline) {
+        return measuringToolMapper.selectList(new LambdaQueryWrapper<MeasuringToolEntity>()
+                        .eq(MeasuringToolEntity::getStatus, QcStatus.ENABLED)
+                        .isNotNull(MeasuringToolEntity::getNextCalibrationDate)
+                        .le(MeasuringToolEntity::getNextCalibrationDate, deadline)
+                        .orderByAsc(MeasuringToolEntity::getNextCalibrationDate)
+                        .orderByAsc(MeasuringToolEntity::getToolNo))
+                .stream().map(this::toTool).toList();
     }
 
     @Override
