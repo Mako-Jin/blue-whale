@@ -56,6 +56,15 @@ public interface EquipmentAppService {
     EquipmentView updateEquipment(String equipmentNo, EquipmentSaveCommand command);
 
     /**
+     * 设备资产计提折旧（直线法，同一期间只允许一次）。
+     *
+     * @param equipmentNo 设备编码
+     * @param periodCode 折旧期间 yyyyMM（空表示当前月份）
+     * @return 设备
+     */
+    EquipmentView depreciateEquipment(String equipmentNo, String periodCode);
+
+    /**
      * 分页查询设备点检记录。
      *
      * @param query 查询条件

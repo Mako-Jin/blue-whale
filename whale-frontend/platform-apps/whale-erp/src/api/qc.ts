@@ -293,6 +293,13 @@ export interface EquipmentView {
   location?: string;
   status: string;
   purchaseDate?: string;
+  assetNo?: string;
+  originalCost?: number;
+  salvageRate?: number;
+  usefulLifeMonths?: number;
+  accumulatedDepreciation?: number;
+  netBookValue?: number;
+  lastDepreciationPeriod?: string;
   remark?: string;
 }
 
@@ -304,6 +311,10 @@ export interface EquipmentInput {
   location?: string;
   status?: string;
   purchaseDate?: string;
+  assetNo?: string;
+  originalCost?: number;
+  salvageRate?: number;
+  usefulLifeMonths?: number;
   remark?: string;
 }
 
@@ -925,6 +936,16 @@ export function updateEquipment(
   input: EquipmentInput,
 ): Promise<EquipmentView> {
   return http.put<EquipmentView>(`/erp/v1/qc/equipment/${equipmentNo}`, input);
+}
+
+/** 设备资产计提折旧（直线法，同一期间只允许一次） */
+export function depreciateEquipment(
+  equipmentNo: string,
+  periodCode?: string,
+): Promise<EquipmentView> {
+  return http.post<EquipmentView>(`/erp/v1/qc/equipment/${equipmentNo}/depreciate`, {
+    periodCode,
+  });
 }
 
 /** 设备备件分页 */

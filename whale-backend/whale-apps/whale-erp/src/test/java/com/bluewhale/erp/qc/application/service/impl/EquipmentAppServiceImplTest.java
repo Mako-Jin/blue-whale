@@ -104,6 +104,22 @@ class EquipmentAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("设备资产按期间计提折旧并保存")
+    void shouldDepreciateEquipment() {
+        Equipment equipment = equipment(QcStatus.EQUIPMENT_RUNNING);
+        equipment.setPurchaseDate(LocalDate.of(2026, 1, 15));
+        equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12);
+        when(equipmentRepository.findByEquipmentNo("EQ001")).thenReturn(Optional.of(equipment));
+
+        EquipmentView view = service.depreciateEquipment("EQ001", "202601");
+
+        assertEquals(0, view.getAccumulatedDepreciation().compareTo(new BigDecimal("1000.00")));
+        assertEquals(0, view.getNetBookValue().compareTo(new BigDecimal("11000.00")));
+        assertEquals("202601", view.getLastDepreciationPeriod());
+        verify(equipmentRepository).update(equipment);
+    }
+
+    @Test
     @DisplayName("保养计划必须关联已存在设备")
     void shouldRejectPlanForMissingEquipment() {
         when(equipmentRepository.findByEquipmentNo("EQ001")).thenReturn(Optional.empty());

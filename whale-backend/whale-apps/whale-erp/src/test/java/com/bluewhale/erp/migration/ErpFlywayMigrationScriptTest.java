@@ -1100,6 +1100,28 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V60 设备资产卡片列校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V60 设备资产卡片列齐全")
+    void equipmentAssetCardMigrationShouldAddExpectedColumns() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V60__qc_equipment_asset_card.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertTrue(content.contains("ALTER TABLE erp_qc_equipment"), "应追加到设备档案表");
+        assertTrue(content.contains("asset_no"), "应包含资产编号列");
+        assertTrue(content.contains("original_cost"), "应包含资产原值列");
+        assertTrue(content.contains("salvage_rate"), "应包含残值率列");
+        assertTrue(content.contains("useful_life_months"), "应包含预计使用月数列");
+        assertTrue(content.contains("accumulated_depreciation"), "应包含累计折旧列");
+        assertTrue(content.contains("net_book_value"), "应包含账面净值列");
+        assertTrue(content.contains("last_depreciation_period"), "应包含最后折旧期间列");
+        assertFalse(content.contains("DROP"), "迁移不得包含破坏性语句");
+        assertFalse(content.contains("TRUNCATE"), "迁移不得包含截断语句");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -41,6 +41,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -78,6 +79,9 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
     /** 产线未登记 */
     private static final String LINE_UNSPECIFIED = "UNSPECIFIED";
 
+    /** 折旧期间格式 */
+    private static final DateTimeFormatter PERIOD_FORMATTER = DateTimeFormatter.ofPattern("yyyyMM");
+
     private final EquipmentRepository equipmentRepository;
 
     private final EquipmentCheckRepository equipmentCheckRepository;
@@ -114,6 +118,17 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         Equipment equipment = requireEquipment(equipmentNo);
         applyEquipment(equipment, command);
         equipment.validateForCreate();
+        equipmentRepository.update(equipment);
+        return EquipmentView.of(equipment);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public EquipmentView depreciateEquipment(String equipmentNo, String periodCode) {
+        Equipment equipment = requireEquipment(equipmentNo);
+        String period = periodCode == null || periodCode.isBlank()
+                ? YearMonth.now().format(PERIOD_FORMATTER) : periodCode.trim();
+        equipment.depreciate(period);
         equipmentRepository.update(equipment);
         return EquipmentView.of(equipment);
     }
@@ -399,6 +414,10 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         equipment.setLocation(command.getLocation());
         equipment.setStatus(command.getStatus());
         equipment.setPurchaseDate(command.getPurchaseDate());
+        if (command.getOriginalCost() != null) {
+            equipment.configureAsset(command.getAssetNo(), command.getOriginalCost(),
+                    command.getSalvageRate(), command.getUsefulLifeMonths());
+        }
         equipment.setRemark(command.getRemark());
     }
 

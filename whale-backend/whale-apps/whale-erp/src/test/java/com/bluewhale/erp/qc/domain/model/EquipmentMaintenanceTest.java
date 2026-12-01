@@ -10,6 +10,7 @@ import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@link Equipment}、{@link MaintenancePlan} 与 {@link MaintenanceOrder} 设备保养规则单元测试。
@@ -118,6 +119,135 @@ class EquipmentMaintenanceTest {
                 () -> order.recordLaborHours(new BigDecimal("-1")));
 
         assertEquals(ErpErrorCode.AMOUNT_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("登记资产卡片后账面净值等于原值")
+    void shouldConfigureAssetCard() {
+        Equipment equipment = equipment();
+
+        equipment.configureAsset("FA001", new BigDecimal("12000"), new BigDecimal("0.05"), 12);
+
+        assertTrue(equipment.hasAssetCard());
+        assertEquals("FA001", equipment.getAssetNo());
+        assertEquals(0, equipment.getNetBookValue().compareTo(new BigDecimal("12000.00")));
+        assertEquals(0, equipment.getAccumulatedDepreciation().signum());
+    }
+
+    @Test
+    @DisplayName("资产原值为零拒绝登记资产卡片")
+    void shouldRejectInvalidAssetCost() {
+        Equipment equipment = equipment();
+
+        BizException exception = assertThrows(BizException.class,
+                () -> equipment.configureAsset("FA001", BigDecimal.ZERO, BigDecimal.ZERO, 12));
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("未填写购置日期拒绝登记资产卡片")
+    void shouldRejectAssetCardWithoutPurchaseDate() {
+        Equipment equipment = equipment();
+        equipment.setPurchaseDate(null);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12));
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("直线法按月计提折旧并更新净值")
+    void shouldDepreciateMonthly() {
+        Equipment equipment = equipment();
+        equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12);
+
+        BigDecimal amount = equipment.depreciate("202601");
+
+        assertEquals(0, amount.compareTo(new BigDecimal("1000.00")));
+        assertEquals(0, equipment.getAccumulatedDepreciation().compareTo(new BigDecimal("1000.00")));
+        assertEquals(0, equipment.getNetBookValue().compareTo(new BigDecimal("11000.00")));
+        assertEquals("202601", equipment.getLastDepreciationPeriod());
+    }
+
+    @Test
+    @DisplayName("同一期间重复计提折旧被拒绝")
+    void shouldRejectDuplicateDepreciation() {
+        Equipment equipment = equipment();
+        equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12);
+        equipment.depreciate("202601");
+
+        BizException exception = assertThrows(BizException.class, () -> equipment.depreciate("202601"));
+
+        assertEquals(ErpErrorCode.QC_STATE_CONFLICT, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("最后折旧期间一次提足尾差")
+    void shouldRoundUpLastPeriod() {
+        Equipment equipment = equipment();
+        equipment.configureAsset("FA001", new BigDecimal("1000"), BigDecimal.ZERO, 3);
+        equipment.depreciate("202601");
+        equipment.depreciate("202602");
+
+        BigDecimal amount = equipment.depreciate("202603");
+
+        assertEquals(0, amount.compareTo(new BigDecimal("333.34")));
+        assertEquals(0, equipment.getAccumulatedDepreciation().compareTo(new BigDecimal("1000.00")));
+        assertEquals(0, equipment.getNetBookValue().signum());
+    }
+
+    @Test
+    @DisplayName("已退役设备不能计提折旧")
+    void shouldRejectDepreciateRetiredEquipment() {
+        Equipment equipment = equipment();
+        equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12);
+        equipment.setStatus(QcStatus.EQUIPMENT_RETIRED);
+
+        BizException exception = assertThrows(BizException.class, () -> equipment.depreciate("202601"));
+
+        assertEquals(ErpErrorCode.QC_STATE_CONFLICT, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("资产卡片参数未变化时保留折旧进度")
+    void shouldKeepDepreciationWhenCardUnchanged() {
+        Equipment equipment = equipment();
+        equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12);
+        equipment.depreciate("202601");
+
+        equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12);
+
+        assertEquals(0, equipment.getAccumulatedDepreciation().compareTo(new BigDecimal("1000.00")));
+        assertEquals("202601", equipment.getLastDepreciationPeriod());
+    }
+
+    @Test
+    @DisplayName("已计提折旧后修改资产卡片参数被拒绝")
+    void shouldRejectChangeAfterDepreciation() {
+        Equipment equipment = equipment();
+        equipment.configureAsset("FA001", new BigDecimal("12000"), BigDecimal.ZERO, 12);
+        equipment.depreciate("202601");
+
+        BizException exception = assertThrows(BizException.class,
+                () -> equipment.configureAsset("FA001", new BigDecimal("13000"), BigDecimal.ZERO, 12));
+
+        assertEquals(ErpErrorCode.QC_STATE_CONFLICT, exception.getCode());
+    }
+
+    /**
+     * 构造设备。
+     *
+     * @return 设备
+     */
+    private Equipment equipment() {
+        Equipment equipment = new Equipment();
+        equipment.setEquipmentNo("EQ001");
+        equipment.setName("注塑机");
+        equipment.setStatus(QcStatus.EQUIPMENT_RUNNING);
+        equipment.setPurchaseDate(LocalDate.of(2026, 1, 15));
+        return equipment;
     }
 
     /**

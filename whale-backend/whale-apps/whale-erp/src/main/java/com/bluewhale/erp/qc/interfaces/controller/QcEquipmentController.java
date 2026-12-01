@@ -7,6 +7,7 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.interfaces.support.PageParams;
 import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
+import com.bluewhale.erp.qc.application.command.EquipmentDepreciateCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderAssignCommand;
@@ -102,6 +103,21 @@ public class QcEquipmentController {
     public Result<EquipmentView> updateEquipment(@PathVariable String equipmentNo,
                                                  @Valid @RequestBody EquipmentSaveCommand command) {
         return Result.ok(equipmentAppService.updateEquipment(equipmentNo, command));
+    }
+
+    /**
+     * 设备资产计提折旧（直线法，同一期间只允许一次）。
+     *
+     * @param equipmentNo 设备编码
+     * @param command 折旧命令
+     * @return 设备
+     */
+    @PostMapping("/equipment/{equipmentNo}/depreciate")
+    @RequirePermission("sys:erp:qc:equipment:update")
+    @AuditLog(operation = "设备资产计提折旧", targetType = "erp_qc_equipment", type = OperateType.UPDATE)
+    public Result<EquipmentView> depreciateEquipment(@PathVariable String equipmentNo,
+                                                     @Valid @RequestBody EquipmentDepreciateCommand command) {
+        return Result.ok(equipmentAppService.depreciateEquipment(equipmentNo, command.getPeriodCode()));
     }
 
     /**

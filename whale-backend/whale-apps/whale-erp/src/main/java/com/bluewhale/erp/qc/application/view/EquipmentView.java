@@ -3,6 +3,7 @@ package com.bluewhale.erp.qc.application.view;
 import com.bluewhale.erp.qc.domain.model.Equipment;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
@@ -34,6 +35,27 @@ public class EquipmentView {
     /** 购置日期 */
     private LocalDate purchaseDate;
 
+    /** 资产编号 */
+    private String assetNo;
+
+    /** 资产原值 */
+    private BigDecimal originalCost;
+
+    /** 残值率（0–1） */
+    private BigDecimal salvageRate;
+
+    /** 预计使用月数 */
+    private Integer usefulLifeMonths;
+
+    /** 累计折旧 */
+    private BigDecimal accumulatedDepreciation;
+
+    /** 账面净值 */
+    private BigDecimal netBookValue;
+
+    /** 最后折旧期间 yyyyMM */
+    private String lastDepreciationPeriod;
+
     /** 备注 */
     private String remark;
 
@@ -52,6 +74,13 @@ public class EquipmentView {
         view.setLocation(equipment.getLocation());
         view.setStatus(equipment.getStatus());
         view.setPurchaseDate(equipment.getPurchaseDate());
+        view.setAssetNo(equipment.getAssetNo());
+        view.setOriginalCost(equipment.getOriginalCost());
+        view.setSalvageRate(equipment.getSalvageRate());
+        view.setUsefulLifeMonths(equipment.getUsefulLifeMonths());
+        view.setAccumulatedDepreciation(equipment.getAccumulatedDepreciation());
+        view.setNetBookValue(equipment.getNetBookValue());
+        view.setLastDepreciationPeriod(equipment.getLastDepreciationPeriod());
         view.setRemark(equipment.getRemark());
         return view;
     }

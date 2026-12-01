@@ -31,6 +31,7 @@ import {
   createMaintenanceOrder,
   createMaintenancePlan,
   createSparePart,
+  depreciateEquipment,
   pageEquipment,
   pageEquipmentChecks,
   pageMaintenanceOrders,
@@ -82,7 +83,16 @@ interface EquipmentFormValues {
   location?: string;
   status: string;
   purchaseDate?: Dayjs;
+  assetNo?: string;
+  originalCost?: number;
+  salvageRate?: number;
+  usefulLifeMonths?: number;
   remark?: string;
+}
+
+/** 设备资产折旧表单值 */
+interface DepreciateFormValues {
+  periodCode: Dayjs;
 }
 
 /** 保养计划表单值 */
@@ -200,10 +210,14 @@ function EquipmentModal({
         location: initial.location,
         status: initial.status,
         purchaseDate: initial.purchaseDate ? dayjs(initial.purchaseDate) : undefined,
+        assetNo: initial.assetNo,
+        originalCost: initial.originalCost,
+        salvageRate: initial.salvageRate,
+        usefulLifeMonths: initial.usefulLifeMonths,
         remark: initial.remark,
       });
     } else {
-      form.setFieldsValue({ status: 'RUNNING' });
+      form.setFieldsValue({ status: 'RUNNING', salvageRate: 0 });
     }
   }, [open, initial, form]);
 
@@ -217,6 +231,10 @@ function EquipmentModal({
       location: values.location,
       status: values.status,
       purchaseDate: values.purchaseDate?.format('YYYY-MM-DD'),
+      assetNo: values.assetNo?.trim() || undefined,
+      originalCost: values.originalCost,
+      salvageRate: values.salvageRate,
+      usefulLifeMonths: values.usefulLifeMonths,
       remark: values.remark,
     };
     if (initial) {
@@ -272,9 +290,76 @@ function EquipmentModal({
           <Form.Item name="purchaseDate" label={t('qc.equipment.purchaseDate')}>
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
+          <Form.Item name="assetNo" label={t('qc.equipment.assetNo')}>
+            <Input maxLength={64} style={{ width: 160 }} />
+          </Form.Item>
+          <Form.Item name="originalCost" label={t('qc.equipment.originalCost')}>
+            <InputNumber min={0} precision={2} style={{ width: 150 }} />
+          </Form.Item>
+          <Form.Item name="salvageRate" label={t('qc.equipment.salvageRate')}>
+            <InputNumber min={0} max={0.9999} step={0.01} precision={4} style={{ width: 130 }} />
+          </Form.Item>
+          <Form.Item name="usefulLifeMonths" label={t('qc.equipment.usefulLifeMonths')}>
+            <InputNumber min={1} precision={0} style={{ width: 130 }} />
+          </Form.Item>
         </Space>
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 设备资产折旧弹窗 */
+function DepreciateModal({
+  open,
+  equipment,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  equipment: EquipmentView | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<DepreciateFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ periodCode: dayjs() });
+  }, [open, form]);
+
+  const handleOk = async () => {
+    if (!equipment) return;
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await depreciateEquipment(equipment.equipmentNo, values.periodCode.format('YYYYMM'));
+    message.success(t('qc.equipment.depreciated'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={
+        equipment
+          ? t('qc.equipment.depreciateTitleNo', { no: equipment.equipmentNo })
+          : t('qc.equipment.depreciateTitle')
+      }
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="periodCode"
+          label={t('qc.equipment.depreciatePeriod')}
+          rules={[{ required: true, message: t('qc.equipment.depreciatePeriodRequired') }]}
+        >
+          <DatePicker picker="month" format="YYYY-MM" />
         </Form.Item>
       </Form>
     </Modal>
@@ -880,6 +965,7 @@ function EquipmentTab() {
   const [version, setVersion] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EquipmentView | null>(null);
+  const [depreciating, setDepreciating] = useState<EquipmentView | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -927,24 +1013,55 @@ function EquipmentTab() {
       key: 'purchaseDate',
       width: 120,
     },
+    {
+      title: t('qc.equipment.originalCost'),
+      dataIndex: 'originalCost',
+      key: 'originalCost',
+      width: 130,
+      render: (value) => (value == null ? '-' : money(Number(value))),
+    },
+    {
+      title: t('qc.equipment.accumulatedDepreciation'),
+      dataIndex: 'accumulatedDepreciation',
+      key: 'accumulatedDepreciation',
+      width: 140,
+      render: (value) => (value == null ? '-' : money(Number(value))),
+    },
+    {
+      title: t('qc.equipment.netBookValue'),
+      dataIndex: 'netBookValue',
+      key: 'netBookValue',
+      width: 130,
+      render: (value) => (value == null ? '-' : money(Number(value))),
+    },
     { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
     {
       title: t('common.actions'),
       key: 'action',
-      width: 100,
-      render: (_, record) =>
-        hasPermission('sys:erp:qc:equipment:update') ? (
-          <Button
-            type="link"
-            size="small"
-            onClick={() => {
-              setEditing(record);
-              setModalOpen(true);
-            }}
-          >
-            {t('common.edit')}
-          </Button>
-        ) : null,
+      width: 170,
+      render: (_, record) => (
+        <Space size={0}>
+          {hasPermission('sys:erp:qc:equipment:update') ? (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                setEditing(record);
+                setModalOpen(true);
+              }}
+            >
+              {t('common.edit')}
+            </Button>
+          ) : null}
+          {hasPermission('sys:erp:qc:equipment:update')
+          && record.originalCost != null
+          && record.status !== 'RETIRED' ? (
+            <Button type="link" size="small" onClick={() => setDepreciating(record)}>
+              {t('qc.equipment.depreciate')}
+            </Button>
+          ) : null}
+        </Space>
+      ),
     },
   ];
 
@@ -994,6 +1111,15 @@ function EquipmentTab() {
         onCancel={() => setModalOpen(false)}
         onSaved={() => {
           setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+      <DepreciateModal
+        open={depreciating !== null}
+        equipment={depreciating}
+        onCancel={() => setDepreciating(null)}
+        onSaved={() => {
+          setDepreciating(null);
           setVersion((value) => value + 1);
         }}
       />

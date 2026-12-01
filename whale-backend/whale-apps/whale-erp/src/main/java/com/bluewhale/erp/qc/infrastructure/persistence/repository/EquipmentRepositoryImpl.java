@@ -62,6 +62,13 @@ public class EquipmentRepositoryImpl implements EquipmentRepository {
         entity.setLocation(equipment.getLocation());
         entity.setStatus(equipment.getStatus());
         entity.setPurchaseDate(equipment.getPurchaseDate());
+        entity.setAssetNo(equipment.getAssetNo());
+        entity.setOriginalCost(equipment.getOriginalCost());
+        entity.setSalvageRate(equipment.getSalvageRate());
+        entity.setUsefulLifeMonths(equipment.getUsefulLifeMonths());
+        entity.setAccumulatedDepreciation(equipment.getAccumulatedDepreciation());
+        entity.setNetBookValue(equipment.getNetBookValue());
+        entity.setLastDepreciationPeriod(equipment.getLastDepreciationPeriod());
         entity.setRemark(equipment.getRemark());
         equipmentMapper.updateById(entity);
     }
@@ -103,6 +110,13 @@ public class EquipmentRepositoryImpl implements EquipmentRepository {
         equipment.setLocation(entity.getLocation());
         equipment.setStatus(entity.getStatus());
         equipment.setPurchaseDate(entity.getPurchaseDate());
+        equipment.setAssetNo(entity.getAssetNo());
+        equipment.setOriginalCost(entity.getOriginalCost());
+        equipment.setSalvageRate(entity.getSalvageRate());
+        equipment.setUsefulLifeMonths(entity.getUsefulLifeMonths());
+        equipment.setAccumulatedDepreciation(entity.getAccumulatedDepreciation());
+        equipment.setNetBookValue(entity.getNetBookValue());
+        equipment.setLastDepreciationPeriod(entity.getLastDepreciationPeriod());
         equipment.setRemark(entity.getRemark());
         return equipment;
     }
@@ -120,6 +134,13 @@ public class EquipmentRepositoryImpl implements EquipmentRepository {
         entity.setLocation(equipment.getLocation());
         entity.setStatus(equipment.getStatus());
         entity.setPurchaseDate(equipment.getPurchaseDate());
+        entity.setAssetNo(equipment.getAssetNo());
+        entity.setOriginalCost(equipment.getOriginalCost());
+        entity.setSalvageRate(equipment.getSalvageRate());
+        entity.setUsefulLifeMonths(equipment.getUsefulLifeMonths());
+        entity.setAccumulatedDepreciation(equipment.getAccumulatedDepreciation());
+        entity.setNetBookValue(equipment.getNetBookValue());
+        entity.setLastDepreciationPeriod(equipment.getLastDepreciationPeriod());
         entity.setRemark(equipment.getRemark());
     }
 }

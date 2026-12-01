@@ -3,6 +3,7 @@ package com.bluewhale.erp.qc.application.command;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
@@ -32,6 +33,18 @@ public class EquipmentSaveCommand {
 
     /** 购置日期 */
     private LocalDate purchaseDate;
+
+    /** 资产编号 */
+    private String assetNo;
+
+    /** 资产原值（为空表示不登记资产卡片） */
+    private BigDecimal originalCost;
+
+    /** 残值率（0–1） */
+    private BigDecimal salvageRate;
+
+    /** 预计使用月数 */
+    private Integer usefulLifeMonths;
 
     /** 备注 */
     private String remark;
