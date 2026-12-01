@@ -217,6 +217,23 @@ export const qcMessages = defineMessages(
     'qc.fmea.riskMedium': '中风险',
     'qc.fmea.riskLow': '低风险',
 
+    // 质量追溯与召回
+    'qc.trace.tabTitle': '质量追溯',
+    'qc.trace.searchPlaceholder': '输入批次号追溯检验与不合格品记录',
+    'qc.trace.searchRequired': '请输入批次号',
+    'qc.trace.recallWarning': '该批次存在不合格检验或待处置不合格品，建议启动召回评估',
+    'qc.trace.noRecall': '该批次未发现需召回的风险',
+    'qc.trace.inspectionCount': '检验单数',
+    'qc.trace.failedCount': '不合格检验数',
+    'qc.trace.ncrCount': '不合格品单数',
+    'qc.trace.openNcrCount': '待处置单数',
+    'qc.trace.ncrQuantity': '不合格数量',
+    'qc.trace.recall': '召回建议',
+    'qc.trace.recallYes': '需要召回',
+    'qc.trace.recallNo': '无需召回',
+    'qc.trace.inspectionTitle': '检验记录',
+    'qc.trace.ncrTitle': '不合格品记录',
+
     // 设备档案
     'qc.equipment.tabTitle': '设备档案',
     'qc.equipment.equipmentNo': '设备编码',
@@ -658,6 +675,23 @@ export const qcMessages = defineMessages(
     'qc.fmea.riskHigh': 'High risk',
     'qc.fmea.riskMedium': 'Medium risk',
     'qc.fmea.riskLow': 'Low risk',
+
+    // Quality traceability and recall
+    'qc.trace.tabTitle': 'Traceability',
+    'qc.trace.searchPlaceholder': 'Enter a lot number to trace inspections and NCRs',
+    'qc.trace.searchRequired': 'Enter the lot number',
+    'qc.trace.recallWarning': 'This lot has failed inspections or open NCRs; a recall assessment is recommended',
+    'qc.trace.noRecall': 'No recall risk found for this lot',
+    'qc.trace.inspectionCount': 'Inspections',
+    'qc.trace.failedCount': 'Failed inspections',
+    'qc.trace.ncrCount': 'NCRs',
+    'qc.trace.openNcrCount': 'Open NCRs',
+    'qc.trace.ncrQuantity': 'Nonconforming qty',
+    'qc.trace.recall': 'Recall advice',
+    'qc.trace.recallYes': 'Recall needed',
+    'qc.trace.recallNo': 'No recall',
+    'qc.trace.inspectionTitle': 'Inspection records',
+    'qc.trace.ncrTitle': 'NCR records',
 
     // Equipment
     'qc.equipment.tabTitle': 'Equipment',

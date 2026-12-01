@@ -1,6 +1,7 @@
 // ERP 质量检验页：检验单（IQC/IPQC/FQC）录入与判定、不合格品处置、质量成本
 import { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Button,
   DatePicker,
   Descriptions,
@@ -47,6 +48,7 @@ import {
   recordInspection,
   recordSpcSamples,
   spcCapability,
+  traceLot,
   updateFmea,
   type FmeaView,
   type InspectionRecordLine,
@@ -57,6 +59,7 @@ import {
   type SpcCapabilityView,
   type SpcSampleView,
   type SupplierQualityView,
+  type TraceabilityView,
 } from '../api/qc';
 import { listErpItems, type ErpItem } from '../api/erp';
 import { useI18n } from '../i18n';
@@ -1954,6 +1957,162 @@ function FmeaTab({ ticket }: { ticket: number }) {
   );
 }
 
+/** 质量追溯页签：按批次号聚合检验与不合格品记录 */
+function TraceTab() {
+  const { t } = useI18n();
+  const [lotNo, setLotNo] = useState('');
+  const [result, setResult] = useState<TraceabilityView | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const search = async (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      message.warning(t('qc.trace.searchRequired'));
+      return;
+    }
+    setLoading(true);
+    try {
+      setResult(await traceLot(trimmed));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const inspectionColumns: TableProps<InspectionView>['columns'] = [
+    { title: t('qc.inspection.orderNo'), dataIndex: 'orderNo', key: 'orderNo', width: 170 },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (value) => (
+        <Tag color={qcStatusColor(String(value))}>
+          {labelFor(INSPECTION_STATUS_LABEL, String(value), t)}
+        </Tag>
+      ),
+    },
+    {
+      title: t('qc.inspection.inspectionType'),
+      dataIndex: 'inspectionType',
+      key: 'inspectionType',
+      width: 100,
+      render: (value) => labelFor(INSPECTION_TYPE_LABEL, String(value), t),
+    },
+    { title: t('qc.common.item'), dataIndex: 'itemCode', key: 'itemCode', width: 160 },
+    {
+      title: t('qc.ncr.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('qc.inspection.inspectDate'),
+      dataIndex: 'inspectDate',
+      key: 'inspectDate',
+      width: 120,
+    },
+  ];
+
+  const ncrColumns: TableProps<NcrView>['columns'] = [
+    { title: t('qc.ncr.no'), dataIndex: 'ncrNo', key: 'ncrNo', width: 170 },
+    { title: t('qc.ncr.defectDesc'), dataIndex: 'defectDesc', key: 'defectDesc' },
+    {
+      title: t('qc.ncr.quantity'),
+      dataIndex: 'quantity',
+      key: 'quantity',
+      width: 100,
+      render: quantity,
+    },
+    {
+      title: t('qc.ncr.disposition'),
+      dataIndex: 'disposition',
+      key: 'disposition',
+      width: 110,
+      render: (value) => labelFor(DISPOSITION_LABEL, value, t),
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value) => (
+        <Tag color={qcStatusColor(String(value))}>
+          {labelFor(NCR_STATUS_LABEL, String(value), t)}
+        </Tag>
+      ),
+    },
+    {
+      title: t('qc.cost.title'),
+      dataIndex: 'costAmount',
+      key: 'costAmount',
+      width: 110,
+      render: money,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Input.Search
+        allowClear
+        enterButton
+        loading={loading}
+        placeholder={t('qc.trace.searchPlaceholder')}
+        style={{ width: 360 }}
+        value={lotNo}
+        onChange={(event) => setLotNo(event.target.value)}
+        onSearch={(value) => void search(value)}
+      />
+      {result ? (
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          <Alert
+            type={result.recallRequired ? 'warning' : 'success'}
+            showIcon
+            message={result.recallRequired ? t('qc.trace.recallWarning') : t('qc.trace.noRecall')}
+          />
+          <Descriptions size="small" column={3} bordered>
+            <Descriptions.Item label={t('qc.common.lotNo')}>{result.lotNo}</Descriptions.Item>
+            <Descriptions.Item label={t('qc.trace.inspectionCount')}>
+              {result.inspectionCount}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('qc.trace.failedCount')}>
+              {result.failedInspectionCount}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('qc.trace.ncrCount')}>{result.ncrCount}</Descriptions.Item>
+            <Descriptions.Item label={t('qc.trace.openNcrCount')}>
+              {result.openNcrCount}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('qc.trace.ncrQuantity')}>
+              {quantity(result.ncrQuantity)}
+            </Descriptions.Item>
+            <Descriptions.Item label={t('qc.trace.recall')}>
+              <Tag color={result.recallRequired ? 'red' : 'green'}>
+                {result.recallRequired ? t('qc.trace.recallYes') : t('qc.trace.recallNo')}
+              </Tag>
+            </Descriptions.Item>
+          </Descriptions>
+          <Table<InspectionView>
+            rowKey="id"
+            size="small"
+            title={() => t('qc.trace.inspectionTitle')}
+            columns={inspectionColumns}
+            dataSource={result.inspections}
+            pagination={false}
+          />
+          <Table<NcrView>
+            rowKey="id"
+            size="small"
+            title={() => t('qc.trace.ncrTitle')}
+            columns={ncrColumns}
+            dataSource={result.ncrs}
+            pagination={false}
+          />
+        </Space>
+      ) : null}
+    </Space>
+  );
+}
+
 /** 质量检验页 */
 export default function QcInspectionPage() {
   const { t } = useI18n();
@@ -1985,6 +2144,7 @@ export default function QcInspectionPage() {
         },
         { key: 'spc', label: t('qc.spc.tabTitle'), children: <SpcTab ticket={ticket} /> },
         { key: 'fmea', label: t('qc.fmea.tabTitle'), children: <FmeaTab ticket={ticket} /> },
+        { key: 'trace', label: t('qc.trace.tabTitle'), children: <TraceTab /> },
       ]}
     />
   );

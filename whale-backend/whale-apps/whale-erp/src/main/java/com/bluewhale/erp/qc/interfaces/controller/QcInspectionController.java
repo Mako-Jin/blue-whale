@@ -16,6 +16,7 @@ import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.QualityCostView;
 import com.bluewhale.erp.qc.application.view.SupplierQualityView;
+import com.bluewhale.erp.qc.application.view.TraceabilityView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -199,6 +200,18 @@ public class QcInspectionController {
     @AuditLog(operation = "关闭不合格品单", targetType = "erp_qc_ncr", type = OperateType.UPDATE)
     public Result<NcrView> closeNcr(@PathVariable Long id, @Valid @RequestBody NcrCloseCommand command) {
         return Result.ok(qualityInspectionAppService.closeNcr(id, command));
+    }
+
+    /**
+     * 质量追溯与召回：按批次号聚合检验单与不合格品单。
+     *
+     * @param lotNo 批次号
+     * @return 追溯视图
+     */
+    @GetMapping("/traceability")
+    @RequirePermission("sys:erp:qc:inspection:list")
+    public Result<TraceabilityView> traceLot(@RequestParam("lotNo") String lotNo) {
+        return Result.ok(qualityInspectionAppService.traceLot(lotNo));
     }
 
     /**

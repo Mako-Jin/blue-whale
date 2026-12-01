@@ -166,6 +166,19 @@ export interface SupplierQualityView {
   lastInspectDate?: string;
 }
 
+/** 质量追溯与召回 */
+export interface TraceabilityView {
+  lotNo: string;
+  inspectionCount: number;
+  failedInspectionCount: number;
+  ncrCount: number;
+  openNcrCount: number;
+  ncrQuantity: number;
+  recallRequired: boolean;
+  inspections: InspectionView[];
+  ncrs: NcrView[];
+}
+
 /** SPC 过程能力样本 */
 export interface SpcSampleView {
   id: number;
@@ -799,6 +812,13 @@ export function listSupplierQuality(
   if (toDate) search.set('toDate', toDate);
   return http.get<SupplierQualityView[]>(
     `/erp/v1/qc/supplier-quality/performance?${search.toString()}`,
+  );
+}
+
+/** 按批次号追溯检验与不合格品记录 */
+export function traceLot(lotNo: string): Promise<TraceabilityView> {
+  return http.get<TraceabilityView>(
+    `/erp/v1/qc/traceability?lotNo=${encodeURIComponent(lotNo)}`,
   );
 }
 

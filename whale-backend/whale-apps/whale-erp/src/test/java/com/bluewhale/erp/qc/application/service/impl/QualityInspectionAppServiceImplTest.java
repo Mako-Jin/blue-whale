@@ -9,6 +9,7 @@ import com.bluewhale.erp.qc.application.command.NcrDisposeCommand;
 import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.SupplierQualityView;
+import com.bluewhale.erp.qc.application.view.TraceabilityView;
 import com.bluewhale.erp.qc.domain.model.InspectionItem;
 import com.bluewhale.erp.qc.domain.model.InspectionOrder;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
@@ -34,6 +35,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -338,6 +340,59 @@ class QualityInspectionAppServiceImplTest {
         command.setDisposeDate(LocalDate.of(2026, 11, 4));
         command.setCostAmount(new BigDecimal("120"));
         return command;
+    }
+
+    @Test
+    @DisplayName("按批次追溯汇总检验与不合格品并提示召回")
+    void shouldTraceLotAndSuggestRecall() {
+        InspectionOrder failed = inspection(QcStatus.RESULT_PASS);
+        failed.setLotNo("LOT-001");
+        failed.setStatus(QcStatus.INSPECTION_FAILED);
+        InspectionOrder passed = inspection(QcStatus.RESULT_PASS);
+        passed.setId(2L);
+        passed.setOrderNo("QC-20261104-0002");
+        passed.setLotNo("LOT-001");
+        passed.setStatus(QcStatus.INSPECTION_PASSED);
+        Nonconformity nonconformity = ncr();
+        nonconformity.setLotNo("LOT-001");
+        when(inspectionRepository.page(any())).thenReturn(List.of(failed, passed));
+        when(ncrRepository.page(any())).thenReturn(List.of(nonconformity));
+
+        TraceabilityView view = service.traceLot(" LOT-001 ");
+
+        assertEquals("LOT-001", view.getLotNo());
+        assertEquals(2, view.getInspectionCount());
+        assertEquals(1, view.getFailedInspectionCount());
+        assertEquals(1, view.getNcrCount());
+        assertEquals(1, view.getOpenNcrCount());
+        assertEquals(0, view.getNcrQuantity().compareTo(BigDecimal.ONE));
+        assertTrue(view.isRecallRequired());
+        assertEquals(2, view.getInspections().size());
+        assertEquals(1, view.getNcrs().size());
+    }
+
+    @Test
+    @DisplayName("全部合格且无待处置不合格品时不提示召回")
+    void shouldNotSuggestRecallWhenAllPassed() {
+        InspectionOrder passed = inspection(QcStatus.RESULT_PASS);
+        passed.setLotNo("LOT-002");
+        passed.setStatus(QcStatus.INSPECTION_PASSED);
+        when(inspectionRepository.page(any())).thenReturn(List.of(passed));
+        when(ncrRepository.page(any())).thenReturn(List.of());
+
+        TraceabilityView view = service.traceLot("LOT-002");
+
+        assertFalse(view.isRecallRequired());
+        assertEquals(0, view.getFailedInspectionCount());
+        assertEquals(0, view.getOpenNcrCount());
+    }
+
+    @Test
+    @DisplayName("批次号为空拒绝追溯")
+    void shouldRejectBlankLotNo() {
+        BizException exception = assertThrows(BizException.class, () -> service.traceLot("  "));
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
     }
 
     /**

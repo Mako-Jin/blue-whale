@@ -10,6 +10,7 @@ import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.QualityCostView;
 import com.bluewhale.erp.qc.application.view.SupplierQualityView;
+import com.bluewhale.erp.qc.application.view.TraceabilityView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 
 import java.time.LocalDate;
@@ -113,4 +114,12 @@ public interface QualityInspectionAppService {
      * @return 供应商绩效列表，合格率升序
      */
     List<SupplierQualityView> listSupplierQuality(LocalDate fromDate, LocalDate toDate);
+
+    /**
+     * 按批次号追溯检验与不合格品记录，并给出召回建议。
+     *
+     * @param lotNo 批次号
+     * @return 追溯视图
+     */
+    TraceabilityView traceLot(String lotNo);
 }

@@ -1,5 +1,6 @@
 package com.bluewhale.erp.qc.application.service.impl;
 
+import com.bluewhale.common.core.query.PageQuery;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.common.ErpErrorCode;
 import com.bluewhale.erp.masterdata.domain.model.MasterDataStatus;
@@ -13,6 +14,7 @@ import com.bluewhale.erp.qc.application.view.InspectionView;
 import com.bluewhale.erp.qc.application.view.NcrView;
 import com.bluewhale.erp.qc.application.view.QualityCostView;
 import com.bluewhale.erp.qc.application.view.SupplierQualityView;
+import com.bluewhale.erp.qc.application.view.TraceabilityView;
 import com.bluewhale.erp.qc.domain.model.InspectionItem;
 import com.bluewhale.erp.qc.domain.model.InspectionOrder;
 import com.bluewhale.erp.qc.domain.model.MeasuringTool;
@@ -217,6 +219,47 @@ public class QualityInspectionAppServiceImpl implements QualityInspectionAppServ
                         .thenComparing(SupplierQualityView::getTotalInspections, Comparator.reverseOrder())
                         .thenComparing(SupplierQualityView::getSupplierCode))
                 .toList();
+    }
+
+    @Override
+    public TraceabilityView traceLot(String lotNo) {
+        if (lotNo == null || lotNo.isBlank()) {
+            throw ErpErrorCode.exception(ErpErrorCode.QC_INVALID, "批次号不能为空");
+        }
+        String normalizedLotNo = lotNo.trim();
+        QcQuery query = new QcQuery();
+        query.setLotNo(normalizedLotNo);
+        query.setCurrent(1L);
+        query.setSize(PageQuery.MAX_PAGE_SIZE);
+        List<InspectionOrder> orders = inspectionRepository.page(query);
+        List<Nonconformity> nonconformities = ncrRepository.page(query);
+        TraceabilityView view = new TraceabilityView();
+        view.setLotNo(normalizedLotNo);
+        view.setInspectionCount(orders.size());
+        view.setInspections(orders.stream().map(InspectionView::of).toList());
+        view.setNcrCount(nonconformities.size());
+        view.setNcrs(nonconformities.stream().map(NcrView::of).toList());
+        int failed = 0;
+        for (InspectionOrder order : orders) {
+            if (QcStatus.INSPECTION_FAILED.equals(order.getStatus())) {
+                failed++;
+            }
+        }
+        int open = 0;
+        BigDecimal quantity = BigDecimal.ZERO;
+        for (Nonconformity nonconformity : nonconformities) {
+            if (QcStatus.NCR_OPEN.equals(nonconformity.getStatus())) {
+                open++;
+            }
+            if (nonconformity.getQuantity() != null) {
+                quantity = quantity.add(nonconformity.getQuantity());
+            }
+        }
+        view.setFailedInspectionCount(failed);
+        view.setOpenNcrCount(open);
+        view.setNcrQuantity(quantity);
+        view.setRecallRequired(failed > 0 || open > 0);
+        return view;
     }
 
     /**
