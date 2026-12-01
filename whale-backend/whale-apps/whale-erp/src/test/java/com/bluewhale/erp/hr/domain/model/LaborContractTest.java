@@ -22,7 +22,7 @@ class LaborContractTest {
     void shouldCreateFixedContract() {
         LaborContract contract = LaborContract.create("HT-2026001", "E001", "张三",
                 HrStatus.CONTRACT_FIXED, LocalDate.of(2026, 1, 1), LocalDate.of(2027, 12, 31),
-                LocalDate.of(2025, 12, 20), "首签");
+                LocalDate.of(2025, 12, 20), null, "首签");
 
         assertEquals("HT-2026001", contract.getContractNo());
         assertEquals("E001", contract.getEmployeeNo());
@@ -37,7 +37,7 @@ class LaborContractTest {
     void shouldCreateOpenEndedContract() {
         LaborContract contract = LaborContract.create("HT-2026002", "E002", "李四",
                 HrStatus.CONTRACT_OPEN_ENDED, LocalDate.of(2026, 3, 1), null,
-                LocalDate.of(2026, 2, 25), null);
+                LocalDate.of(2026, 2, 25), null, null);
 
         assertEquals(HrStatus.CONTRACT_OPEN_ENDED, contract.getContractType());
         assertEquals(null, contract.getEndDate());
@@ -49,7 +49,7 @@ class LaborContractTest {
     void shouldRejectFixedContractWithoutEndDate() {
         assertEquals(ErpErrorCode.HR_CONTRACT_INVALID, assertThrows(BizException.class,
                 () -> LaborContract.create("HT-2026001", "E001", "张三", HrStatus.CONTRACT_FIXED,
-                        LocalDate.of(2026, 1, 1), null, LocalDate.of(2026, 1, 1), null)).getCode());
+                        LocalDate.of(2026, 1, 1), null, LocalDate.of(2026, 1, 1), null, null)).getCode());
     }
 
     @Test
@@ -58,7 +58,7 @@ class LaborContractTest {
         assertEquals(ErpErrorCode.HR_CONTRACT_INVALID, assertThrows(BizException.class,
                 () -> LaborContract.create("HT-2026001", "E001", "张三", HrStatus.CONTRACT_FIXED,
                         LocalDate.of(2026, 1, 10), LocalDate.of(2026, 1, 9),
-                        LocalDate.of(2026, 1, 1), null)).getCode());
+                        LocalDate.of(2026, 1, 1), null, null)).getCode());
     }
 
     @Test
@@ -67,11 +67,11 @@ class LaborContractTest {
         assertEquals(ErpErrorCode.HR_CONTRACT_INVALID, assertThrows(BizException.class,
                 () -> LaborContract.create("HT-2026001", "E001", "张三", "OTHER",
                         LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
-                        LocalDate.of(2026, 1, 1), null)).getCode());
+                        LocalDate.of(2026, 1, 1), null, null)).getCode());
         assertEquals(ErpErrorCode.HR_CONTRACT_INVALID, assertThrows(BizException.class,
                 () -> LaborContract.create(" ", "E001", "张三", HrStatus.CONTRACT_FIXED,
                         LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
-                        LocalDate.of(2026, 1, 1), null)).getCode());
+                        LocalDate.of(2026, 1, 1), null, null)).getCode());
     }
 
     @Test
@@ -135,6 +135,6 @@ class LaborContractTest {
     private LaborContract contract() {
         return LaborContract.create("HT-2026001", "E001", "张三", HrStatus.CONTRACT_FIXED,
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
-                LocalDate.of(2025, 12, 20), null);
+                LocalDate.of(2025, 12, 20), null, null);
     }
 }

@@ -161,6 +161,7 @@ interface ContractFormValues {
   startDate: Dayjs;
   endDate?: Dayjs;
   signDate: Dayjs;
+  attachmentUrl?: string;
   remark?: string;
 }
 
@@ -700,6 +701,7 @@ function ContractModal({
       startDate: values.startDate.format('YYYY-MM-DD'),
       endDate: values.endDate ? values.endDate.format('YYYY-MM-DD') : undefined,
       signDate: values.signDate.format('YYYY-MM-DD'),
+      attachmentUrl: values.attachmentUrl,
       remark: values.remark,
     });
     message.success(t('ehr.contract.created'));
@@ -778,6 +780,9 @@ function ContractModal({
             <DatePicker format="YYYY-MM-DD" />
           </Form.Item>
         </Space>
+        <Form.Item name="attachmentUrl" label={t('ehr.contract.attachment')}>
+          <Input maxLength={512} placeholder="https://" />
+        </Form.Item>
         <Form.Item name="remark" label={t('common.remark')}>
           <Input.TextArea rows={2} maxLength={255} />
         </Form.Item>
@@ -2170,6 +2175,20 @@ export default function EmployeePage() {
           {contractStatusLabel(String(value), t)}
         </Tag>
       ),
+    },
+    {
+      title: t('ehr.contract.attachment'),
+      dataIndex: 'attachmentUrl',
+      key: 'attachmentUrl',
+      width: 110,
+      render: (value?: string) =>
+        value ? (
+          <a href={value} target="_blank" rel="noreferrer">
+            {t('ehr.contract.viewAttachment')}
+          </a>
+        ) : (
+          '-'
+        ),
     },
     {
       title: t('common.actions'),

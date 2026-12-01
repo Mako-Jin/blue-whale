@@ -763,6 +763,21 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V42 劳动合同档案附件字段校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V42 劳动合同表追加档案附件地址")
+    void contractAttachmentMigrationShouldAddColumn() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V42__hr_contract_attachment.sql"),
+                StandardCharsets.UTF_8);
+        assertTrue(content.toUpperCase().contains("ALTER TABLE ERP_HR_CONTRACT"),
+                "V42 应在劳动合同表追加列");
+        assertTrue(content.contains("attachment_url"), "应追加档案附件地址列");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

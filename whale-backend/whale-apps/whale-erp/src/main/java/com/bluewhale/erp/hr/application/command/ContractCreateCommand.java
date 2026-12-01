@@ -37,6 +37,9 @@ public class ContractCreateCommand {
     @NotNull
     private LocalDate signDate;
 
+    /** 合同档案附件地址（可选） */
+    private String attachmentUrl;
+
     /** 备注 */
     private String remark;
 }

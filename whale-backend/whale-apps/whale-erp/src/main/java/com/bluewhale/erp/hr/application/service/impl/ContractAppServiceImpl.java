@@ -64,7 +64,7 @@ public class ContractAppServiceImpl implements ContractAppService {
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.EMPLOYEE_NOT_FOUND));
         LaborContract contract = LaborContract.create(command.getContractNo(), employee.getEmployeeNo(),
                 employee.getName(), command.getContractType(), command.getStartDate(),
-                command.getEndDate(), command.getSignDate(), command.getRemark());
+                command.getEndDate(), command.getSignDate(), command.getAttachmentUrl(), command.getRemark());
         contractRepository.insert(contract);
         return ContractView.of(contract);
     }

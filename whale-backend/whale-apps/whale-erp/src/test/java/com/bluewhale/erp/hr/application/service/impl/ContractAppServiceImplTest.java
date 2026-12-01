@@ -189,7 +189,7 @@ class ContractAppServiceImplTest {
     private LaborContract contract() {
         LaborContract contract = LaborContract.create("HT-2026001", "E001", "张三",
                 HrStatus.CONTRACT_FIXED, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31),
-                LocalDate.of(2025, 12, 20), null);
+                LocalDate.of(2025, 12, 20), null, null);
         contract.setId(1L);
         return contract;
     }

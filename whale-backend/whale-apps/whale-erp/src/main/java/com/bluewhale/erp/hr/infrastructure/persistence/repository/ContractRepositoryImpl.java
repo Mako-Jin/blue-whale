@@ -128,6 +128,7 @@ public class ContractRepositoryImpl implements ContractRepository {
         contract.setTerminatedDate(entity.getTerminatedDate());
         contract.setTerminationReason(entity.getTerminationReason());
         contract.setRemark(entity.getRemark());
+        contract.setAttachmentUrl(entity.getAttachmentUrl());
         return contract;
     }
 
@@ -149,5 +150,6 @@ public class ContractRepositoryImpl implements ContractRepository {
         entity.setTerminatedDate(contract.getTerminatedDate());
         entity.setTerminationReason(contract.getTerminationReason());
         entity.setRemark(contract.getRemark());
+        entity.setAttachmentUrl(contract.getAttachmentUrl());
     }
 }

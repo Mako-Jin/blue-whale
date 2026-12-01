@@ -527,6 +527,7 @@ export interface ContractView {
   terminatedDate?: string;
   terminationReason?: string;
   remark?: string;
+  attachmentUrl?: string;
 }
 
 /** 劳动合同录入入参 */
@@ -537,6 +538,7 @@ export interface ContractCreateInput {
   startDate: string;
   endDate?: string;
   signDate: string;
+  attachmentUrl?: string;
   remark?: string;
 }
 

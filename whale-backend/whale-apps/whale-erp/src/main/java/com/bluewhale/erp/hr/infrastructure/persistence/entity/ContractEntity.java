@@ -51,4 +51,7 @@ public class ContractEntity extends BaseEntity {
 
     /** 备注 */
     private String remark;
+
+    /** 合同档案附件地址 */
+    private String attachmentUrl;
 }

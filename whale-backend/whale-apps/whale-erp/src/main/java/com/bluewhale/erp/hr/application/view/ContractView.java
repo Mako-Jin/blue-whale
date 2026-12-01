@@ -49,6 +49,9 @@ public class ContractView {
     /** 备注 */
     private String remark;
 
+    /** 合同档案附件地址 */
+    private String attachmentUrl;
+
     /**
      * 由领域对象构建视图。
      *
@@ -69,6 +72,7 @@ public class ContractView {
         view.setTerminatedDate(contract.getTerminatedDate());
         view.setTerminationReason(contract.getTerminationReason());
         view.setRemark(contract.getRemark());
+        view.setAttachmentUrl(contract.getAttachmentUrl());
         return view;
     }
 }

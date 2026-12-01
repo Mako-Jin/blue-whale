@@ -53,6 +53,9 @@ public class LaborContract {
     /** 备注 */
     private String remark;
 
+    /** 合同档案附件地址（扫描件/证照影像） */
+    private String attachmentUrl;
+
     /**
      * 新建劳动合同，初始为生效状态。
      *
@@ -63,12 +66,13 @@ public class LaborContract {
      * @param startDate    开始日期
      * @param endDate      结束日期（无固定期限可为空）
      * @param signDate     签订日期
+     * @param attachmentUrl 合同档案附件地址
      * @param remark       备注
      * @return 劳动合同
      */
     public static LaborContract create(String contractNo, String employeeNo, String employeeName,
                                        String contractType, LocalDate startDate, LocalDate endDate,
-                                       LocalDate signDate, String remark) {
+                                       LocalDate signDate, String attachmentUrl, String remark) {
         LaborContract contract = new LaborContract();
         contract.setContractNo(requireText(contractNo, "合同编号"));
         contract.setEmployeeNo(requireText(employeeNo, "员工编号"));
@@ -79,6 +83,7 @@ public class LaborContract {
         contract.setEndDate(endDate);
         contract.validatePeriod();
         contract.setStatus(HrStatus.CONTRACT_ACTIVE);
+        contract.setAttachmentUrl(attachmentUrl);
         contract.setRemark(remark);
         return contract;
     }
