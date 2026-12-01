@@ -2,22 +2,26 @@ package com.bluewhale.erp.qc.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.common.ErpErrorCode;
+import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
 import com.bluewhale.erp.qc.application.service.EquipmentAppService;
+import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
+import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
 import com.bluewhale.erp.qc.domain.model.MaintenanceOrder;
 import com.bluewhale.erp.qc.domain.model.MaintenancePlan;
 import com.bluewhale.erp.qc.domain.model.OeeRecord;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
+import com.bluewhale.erp.qc.domain.repository.EquipmentCheckRepository;
 import com.bluewhale.erp.qc.domain.repository.EquipmentRepository;
 import com.bluewhale.erp.qc.domain.repository.MaintenanceRepository;
 import com.bluewhale.erp.qc.domain.repository.OeeRepository;
@@ -42,6 +46,8 @@ import java.util.List;
 public class EquipmentAppServiceImpl implements EquipmentAppService {
 
     private final EquipmentRepository equipmentRepository;
+
+    private final EquipmentCheckRepository equipmentCheckRepository;
 
     private final MaintenanceRepository maintenanceRepository;
 
@@ -75,6 +81,39 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         equipment.validateForCreate();
         equipmentRepository.update(equipment);
         return EquipmentView.of(equipment);
+    }
+
+    @Override
+    public PageResult<EquipmentCheckView> pageChecks(QcQuery query) {
+        List<EquipmentCheckView> records = equipmentCheckRepository.page(query).stream()
+                .map(EquipmentCheckView::of).toList();
+        return PageResult.of(records, equipmentCheckRepository.count(query), query.getCurrent(), query.getSize());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public EquipmentCheckView saveCheck(EquipmentCheckSaveCommand command) {
+        requireEquipment(command.getEquipmentNo());
+        EquipmentCheck check = new EquipmentCheck();
+        equipmentCheckRepository.findByEquipmentAndDate(command.getEquipmentNo(), command.getCheckDate())
+                .ifPresent(existing -> {
+                    check.setId(existing.getId());
+                    check.setCheckNo(existing.getCheckNo());
+                });
+        check.setEquipmentNo(command.getEquipmentNo());
+        check.setCheckDate(command.getCheckDate());
+        check.setChecker(command.getChecker());
+        check.setResult(command.getResult());
+        check.setAbnormalDesc(command.getAbnormalDesc());
+        check.setRemark(command.getRemark());
+        check.validate();
+        if (check.getId() == null) {
+            check.setCheckNo(equipmentCheckRepository.nextCheckNo(command.getCheckDate()));
+            equipmentCheckRepository.insert(check);
+        } else {
+            equipmentCheckRepository.update(check);
+        }
+        return EquipmentCheckView.of(check);
     }
 
     @Override

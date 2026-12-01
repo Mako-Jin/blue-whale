@@ -18,6 +18,7 @@ import type { TableProps } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   ENABLED_STATUS_LABEL,
+  EQUIPMENT_CHECK_RESULT_LABEL,
   EQUIPMENT_STATUS_LABEL,
   MAINTENANCE_STATUS_LABEL,
   MAINTENANCE_TYPE_LABEL,
@@ -26,13 +27,17 @@ import {
   createMaintenanceOrder,
   createMaintenancePlan,
   pageEquipment,
+  pageEquipmentChecks,
   pageMaintenanceOrders,
   pageMaintenancePlans,
   pageOee,
   qcStatusColor,
   recordOee,
+  saveEquipmentCheck,
   updateEquipment,
   updateMaintenancePlan,
+  type EquipmentCheckInput,
+  type EquipmentCheckView,
   type EquipmentInput,
   type EquipmentView,
   type MaintenanceOrderView,
@@ -102,6 +107,16 @@ interface OeeFormValues {
   idealQty?: number;
   outputQty?: number;
   goodQty?: number;
+}
+
+/** 设备点检表单值 */
+interface CheckFormValues {
+  equipmentNo: string;
+  checkDate: Dayjs;
+  checker: string;
+  result: string;
+  abnormalDesc?: string;
+  remark?: string;
 }
 
 /** 设备下拉 */
@@ -1136,6 +1151,206 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   );
 }
 
+/** 设备点检弹窗 */
+function CheckModal({
+  open,
+  equipment,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  equipment: EquipmentView[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<CheckFormValues>();
+  const result = Form.useWatch('result', form);
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ checkDate: dayjs(), result: 'NORMAL' });
+  }, [open, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    const input: EquipmentCheckInput = {
+      equipmentNo: values.equipmentNo,
+      checkDate: values.checkDate.format('YYYY-MM-DD'),
+      checker: values.checker,
+      result: values.result,
+      abnormalDesc: values.abnormalDesc,
+      remark: values.remark,
+    };
+    await saveEquipmentCheck(input);
+    message.success(t('qc.check.recorded'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('qc.check.recordTitle')}
+      width={640}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="equipmentNo"
+            label={t('qc.equipment.equipmentLabel')}
+            rules={[{ required: true, message: t('qc.equipment.equipmentRequired') }]}
+          >
+            <EquipmentSelect equipment={equipment} />
+          </Form.Item>
+          <Form.Item
+            name="checkDate"
+            label={t('qc.check.checkDate')}
+            rules={[{ required: true, message: t('qc.check.checkDateRequired') }]}
+          >
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          <Form.Item
+            name="checker"
+            label={t('qc.check.checker')}
+            rules={[{ required: true, message: t('qc.check.checkerRequired') }]}
+          >
+            <Input maxLength={64} style={{ width: 160 }} />
+          </Form.Item>
+          <Form.Item
+            name="result"
+            label={t('qc.check.result')}
+            rules={[{ required: true }]}
+          >
+            <Select
+              style={{ width: 130 }}
+              options={Object.entries(EQUIPMENT_CHECK_RESULT_LABEL).map(([value, key]) => ({
+                value,
+                label: t(key),
+              }))}
+            />
+          </Form.Item>
+        </Space>
+        <Form.Item
+          name="abnormalDesc"
+          label={t('qc.check.abnormalDesc')}
+          rules={[
+            {
+              required: result === 'ABNORMAL',
+              message: t('qc.check.abnormalDescRequired'),
+            },
+          ]}
+        >
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 设备点检页签 */
+function CheckTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: number }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<EquipmentCheckView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [result, setResult] = useState<string | undefined>();
+  const [version, setVersion] = useState(0);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageEquipmentChecks({ size: 50, keyword, status: result });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword, result]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version, ticket]);
+
+  const columns: TableProps<EquipmentCheckView>['columns'] = [
+    { title: t('qc.check.checkNo'), dataIndex: 'checkNo', key: 'checkNo', width: 170 },
+    {
+      title: t('qc.equipment.equipmentNo'),
+      dataIndex: 'equipmentNo',
+      key: 'equipmentNo',
+      width: 150,
+    },
+    { title: t('qc.check.checkDate'), dataIndex: 'checkDate', key: 'checkDate', width: 120 },
+    { title: t('qc.check.checker'), dataIndex: 'checker', key: 'checker', width: 120 },
+    {
+      title: t('qc.check.result'),
+      dataIndex: 'result',
+      key: 'result',
+      width: 100,
+      render: (value) => (
+        <Tag color={value === 'ABNORMAL' ? 'red' : 'green'}>
+          {labelFor(EQUIPMENT_CHECK_RESULT_LABEL, String(value), t)}
+        </Tag>
+      ),
+    },
+    { title: t('qc.check.abnormalDesc'), dataIndex: 'abnormalDesc', key: 'abnormalDesc' },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('qc.check.searchPlaceholder')}
+          style={{ width: 260 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        <Button onClick={() => setResult(undefined)} type={result ? 'default' : 'primary'}>
+          {t('common.all')}
+        </Button>
+        {['NORMAL', 'ABNORMAL'].map((value) => (
+          <Button
+            key={value}
+            onClick={() => setResult(value)}
+            type={result === value ? 'primary' : 'default'}
+          >
+            {t(EQUIPMENT_CHECK_RESULT_LABEL[value])}
+          </Button>
+        ))}
+        {hasPermission('sys:erp:qc:equipment:add') ? (
+          <Button type="primary" onClick={() => setModalOpen(true)}>
+            {t('qc.check.recordAction')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<EquipmentCheckView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <CheckModal
+        open={modalOpen}
+        equipment={equipment}
+        onCancel={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 设备与保养页 */
 export default function QcEquipmentPage() {
   const { t } = useI18n();
@@ -1163,6 +1378,11 @@ export default function QcEquipmentPage() {
       onChange={setTab}
       items={[
         { key: 'equipment', label: t('qc.equipment.tabTitle'), children: <EquipmentTab /> },
+        {
+          key: 'check',
+          label: t('qc.check.tabTitle'),
+          children: <CheckTab equipment={equipment} ticket={ticket} />,
+        },
         {
           key: 'plan',
           label: t('qc.maintenance.tabTitle'),

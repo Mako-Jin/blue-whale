@@ -1,11 +1,13 @@
 package com.bluewhale.erp.qc.application.service;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
+import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
@@ -43,6 +45,22 @@ public interface EquipmentAppService {
      * @return 设备
      */
     EquipmentView updateEquipment(String equipmentNo, EquipmentSaveCommand command);
+
+    /**
+     * 分页查询设备点检记录。
+     *
+     * @param query 查询条件
+     * @return 点检记录分页
+     */
+    PageResult<EquipmentCheckView> pageChecks(QcQuery query);
+
+    /**
+     * 保存设备点检记录（同设备同日期覆盖同一记录）。
+     *
+     * @param command 保存命令
+     * @return 点检记录
+     */
+    EquipmentCheckView saveCheck(EquipmentCheckSaveCommand command);
 
     /**
      * 分页查询保养计划。

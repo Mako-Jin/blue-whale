@@ -854,6 +854,25 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V47 设备点检表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V47 设备点检表字段与唯一键齐全")
+    void equipmentCheckMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(
+                MIGRATION_DIR.resolve("V47__qc_equipment_check.sql"), StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V47__qc_equipment_check.sql"));
+        assertEquals(Set.of("erp_qc_equipment_check"), tables, "V47 应创建 1 张设备点检表");
+        assertTrue(content.contains("uk_qc_equip_check_no"), "点检单号租户内唯一");
+        assertTrue(content.contains("uk_qc_equip_check_day"), "同设备同日期点检唯一，保证重复上报幂等");
+        assertTrue(content.contains("checker"), "应包含点检人列");
+        assertTrue(content.contains("abnormal_desc"), "应包含异常描述列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "点检表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -6,12 +6,14 @@ import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.interfaces.support.PageParams;
+import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
 import com.bluewhale.erp.qc.application.service.EquipmentAppService;
+import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
@@ -90,6 +92,42 @@ public class QcEquipmentController {
     public Result<EquipmentView> updateEquipment(@PathVariable String equipmentNo,
                                                  @Valid @RequestBody EquipmentSaveCommand command) {
         return Result.ok(equipmentAppService.updateEquipment(equipmentNo, command));
+    }
+
+    /**
+     * 设备点检分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 点检记录分页
+     */
+    @GetMapping("/equipment/check/page")
+    @RequirePermission("sys:erp:qc:equipment:list")
+    public Result<PageResult<EquipmentCheckView>> pageChecks(
+            @ModelAttribute QcQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(equipmentAppService.pageChecks(query));
+    }
+
+    /**
+     * 保存设备点检记录（同设备同日期覆盖同一记录）。
+     *
+     * @param command 保存命令
+     * @return 点检记录
+     */
+    @PostMapping("/equipment/check")
+    @RequirePermission("sys:erp:qc:equipment:add")
+    @AuditLog(operation = "保存设备点检记录", targetType = "erp_qc_equipment_check", type = OperateType.CREATE)
+    public Result<EquipmentCheckView> saveCheck(@Valid @RequestBody EquipmentCheckSaveCommand command) {
+        return Result.ok(equipmentAppService.saveCheck(command));
     }
 
     /**

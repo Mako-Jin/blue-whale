@@ -96,6 +96,12 @@ public final class QcStatus {
     /** 设备退役 */
     public static final String EQUIPMENT_RETIRED = "RETIRED";
 
+    /** 设备点检结果：正常 */
+    public static final String CHECK_NORMAL = "NORMAL";
+
+    /** 设备点检结果：异常 */
+    public static final String CHECK_ABNORMAL = "ABNORMAL";
+
     /** 计划/量具启用 */
     public static final String ENABLED = "ACTIVE";
 

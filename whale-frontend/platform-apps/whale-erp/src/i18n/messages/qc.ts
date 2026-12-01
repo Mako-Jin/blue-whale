@@ -142,6 +142,23 @@ export const qcMessages = defineMessages(
     'qc.equipment.statusDown': '故障停机',
     'qc.equipment.statusRetired': '已退役',
 
+    // 设备点检
+    'qc.check.tabTitle': '设备点检',
+    'qc.check.checkNo': '点检单号',
+    'qc.check.checkDate': '点检日期',
+    'qc.check.checkDateRequired': '请选择点检日期',
+    'qc.check.checker': '点检人',
+    'qc.check.checkerRequired': '请输入点检人',
+    'qc.check.result': '点检结果',
+    'qc.check.ResultNormal': '正常',
+    'qc.check.ResultAbnormal': '异常',
+    'qc.check.abnormalDesc': '异常描述',
+    'qc.check.abnormalDescRequired': '点检异常时必须填写异常描述',
+    'qc.check.recordAction': '保存点检',
+    'qc.check.recordTitle': '设备点检',
+    'qc.check.recorded': '点检记录已保存(同设备同日期覆盖)',
+    'qc.check.searchPlaceholder': '点检单号 / 设备编码 / 点检人',
+
     // 保养计划/工单
     'qc.maintenance.tabTitle': '保养计划',
     'qc.maintenance.planNo': '保养计划号',
@@ -386,6 +403,23 @@ export const qcMessages = defineMessages(
     'qc.equipment.statusIdle': 'Idle',
     'qc.equipment.statusDown': 'Down',
     'qc.equipment.statusRetired': 'Retired',
+
+    // Equipment spot checks
+    'qc.check.tabTitle': 'Equipment spot checks',
+    'qc.check.checkNo': 'Check no.',
+    'qc.check.checkDate': 'Check date',
+    'qc.check.checkDateRequired': 'Select the check date',
+    'qc.check.checker': 'Inspector',
+    'qc.check.checkerRequired': 'Enter the inspector',
+    'qc.check.result': 'Result',
+    'qc.check.ResultNormal': 'Normal',
+    'qc.check.ResultAbnormal': 'Abnormal',
+    'qc.check.abnormalDesc': 'Abnormal description',
+    'qc.check.abnormalDescRequired': 'An abnormal description is required for an abnormal result',
+    'qc.check.recordAction': 'Save check',
+    'qc.check.recordTitle': 'Equipment spot check',
+    'qc.check.recorded': 'Spot check saved (one record per equipment and date is kept)',
+    'qc.check.searchPlaceholder': 'Check no. / equipment no. / inspector',
 
     // Maintenance plans / orders
     'qc.maintenance.tabTitle': 'Maintenance plans',

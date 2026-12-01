@@ -163,6 +163,28 @@ export interface EquipmentInput {
   remark?: string;
 }
 
+/** 设备点检记录 */
+export interface EquipmentCheckView {
+  id: number;
+  checkNo: string;
+  equipmentNo: string;
+  checkDate: string;
+  checker: string;
+  result: string;
+  abnormalDesc?: string;
+  remark?: string;
+}
+
+/** 设备点检保存入参（同设备同日期覆盖同一记录） */
+export interface EquipmentCheckInput {
+  equipmentNo: string;
+  checkDate: string;
+  checker: string;
+  result?: string;
+  abnormalDesc?: string;
+  remark?: string;
+}
+
 /** 保养计划 */
 export interface MaintenancePlanView {
   id: number;
@@ -382,6 +404,12 @@ export const ENABLED_STATUS_LABEL: Record<string, MessageKey> = {
   DISABLED: 'dict.status.DISABLED',
 };
 
+/** 设备点检结果文案键 */
+export const EQUIPMENT_CHECK_RESULT_LABEL: Record<string, MessageKey> = {
+  NORMAL: 'qc.check.ResultNormal',
+  ABNORMAL: 'qc.check.ResultAbnormal',
+};
+
 /** 保养类型文案键 */
 export const MAINTENANCE_TYPE_LABEL: Record<string, MessageKey> = {
   PREVENTIVE: 'qc.maintenance.typePreventive',
@@ -476,6 +504,20 @@ export function pageQualityCost(params: QcQueryParams = {}): Promise<PageResult<
 /** 设备分页 */
 export function pageEquipment(params: QcQueryParams = {}): Promise<PageResult<EquipmentView>> {
   return http.get<PageResult<EquipmentView>>(`/erp/v1/qc/equipment/page?${buildQuery(params)}`);
+}
+
+/** 设备点检分页 */
+export function pageEquipmentChecks(
+  params: QcQueryParams = {},
+): Promise<PageResult<EquipmentCheckView>> {
+  return http.get<PageResult<EquipmentCheckView>>(
+    `/erp/v1/qc/equipment/check/page?${buildQuery(params)}`,
+  );
+}
+
+/** 保存设备点检记录（同设备同日期覆盖） */
+export function saveEquipmentCheck(input: EquipmentCheckInput): Promise<EquipmentCheckView> {
+  return http.post<EquipmentCheckView>('/erp/v1/qc/equipment/check', input);
 }
 
 /** 新增设备档案 */

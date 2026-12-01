@@ -2,19 +2,23 @@ package com.bluewhale.erp.qc.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.common.ErpErrorCode;
+import com.bluewhale.erp.qc.application.command.EquipmentCheckSaveCommand;
 import com.bluewhale.erp.qc.application.command.EquipmentSaveCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
+import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
+import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
 import com.bluewhale.erp.qc.domain.model.MaintenanceOrder;
 import com.bluewhale.erp.qc.domain.model.MaintenancePlan;
 import com.bluewhale.erp.qc.domain.model.OeeRecord;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
+import com.bluewhale.erp.qc.domain.repository.EquipmentCheckRepository;
 import com.bluewhale.erp.qc.domain.repository.EquipmentRepository;
 import com.bluewhale.erp.qc.domain.repository.MaintenanceRepository;
 import com.bluewhale.erp.qc.domain.repository.OeeRepository;
@@ -43,12 +47,14 @@ class EquipmentAppServiceImplTest {
 
     private final EquipmentRepository equipmentRepository = mock(EquipmentRepository.class);
 
+    private final EquipmentCheckRepository equipmentCheckRepository = mock(EquipmentCheckRepository.class);
+
     private final MaintenanceRepository maintenanceRepository = mock(MaintenanceRepository.class);
 
     private final OeeRepository oeeRepository = mock(OeeRepository.class);
 
     private final EquipmentAppServiceImpl service = new EquipmentAppServiceImpl(equipmentRepository,
-            maintenanceRepository, oeeRepository);
+            equipmentCheckRepository, maintenanceRepository, oeeRepository);
 
     @Test
     @DisplayName("新增设备默认运行状态")
@@ -147,6 +153,79 @@ class EquipmentAppServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> service.recordOee(oeeCommand()));
 
         assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("首次点检生成单号并新增记录")
+    void shouldInsertEquipmentCheck() {
+        when(equipmentRepository.findByEquipmentNo("EQ001")).thenReturn(Optional.of(equipment(QcStatus.EQUIPMENT_RUNNING)));
+        when(equipmentCheckRepository.findByEquipmentAndDate("EQ001", LocalDate.of(2026, 11, 4)))
+                .thenReturn(Optional.empty());
+        when(equipmentCheckRepository.nextCheckNo(LocalDate.of(2026, 11, 4))).thenReturn("EQCK-202611-0001");
+
+        EquipmentCheckView view = service.saveCheck(checkCommand());
+
+        assertEquals("EQCK-202611-0001", view.getCheckNo());
+        assertEquals(QcStatus.CHECK_NORMAL, view.getResult());
+        verify(equipmentCheckRepository).insert(any(EquipmentCheck.class));
+        verify(equipmentCheckRepository, never()).update(any(EquipmentCheck.class));
+    }
+
+    @Test
+    @DisplayName("同设备同日期重复点检覆盖同一记录")
+    void shouldUpdateEquipmentCheckOnDuplicate() {
+        when(equipmentRepository.findByEquipmentNo("EQ001")).thenReturn(Optional.of(equipment(QcStatus.EQUIPMENT_RUNNING)));
+        EquipmentCheck existing = new EquipmentCheck();
+        existing.setId(9L);
+        existing.setCheckNo("EQCK-202611-0001");
+        when(equipmentCheckRepository.findByEquipmentAndDate("EQ001", LocalDate.of(2026, 11, 4)))
+                .thenReturn(Optional.of(existing));
+
+        EquipmentCheckView view = service.saveCheck(checkCommand());
+
+        assertEquals(9L, view.getId());
+        assertEquals("EQCK-202611-0001", view.getCheckNo());
+        verify(equipmentCheckRepository).update(any(EquipmentCheck.class));
+        verify(equipmentCheckRepository, never()).insert(any(EquipmentCheck.class));
+    }
+
+    @Test
+    @DisplayName("点检异常缺少描述拒绝保存")
+    void shouldRejectAbnormalCheckWithoutDescription() {
+        when(equipmentRepository.findByEquipmentNo("EQ001")).thenReturn(Optional.of(equipment(QcStatus.EQUIPMENT_RUNNING)));
+        when(equipmentCheckRepository.findByEquipmentAndDate("EQ001", LocalDate.of(2026, 11, 4)))
+                .thenReturn(Optional.empty());
+        EquipmentCheckSaveCommand command = checkCommand();
+        command.setResult(QcStatus.CHECK_ABNORMAL);
+
+        BizException exception = assertThrows(BizException.class, () -> service.saveCheck(command));
+
+        assertEquals(ErpErrorCode.QC_INVALID, exception.getCode());
+        verify(equipmentCheckRepository, never()).insert(any(EquipmentCheck.class));
+    }
+
+    @Test
+    @DisplayName("点检设备不存在返回 404")
+    void shouldRejectCheckForMissingEquipment() {
+        when(equipmentRepository.findByEquipmentNo("EQ001")).thenReturn(Optional.empty());
+
+        BizException exception = assertThrows(BizException.class, () -> service.saveCheck(checkCommand()));
+
+        assertEquals(ErpErrorCode.EQUIPMENT_NOT_FOUND, exception.getCode());
+    }
+
+    /**
+     * 构建设备点检命令。
+     *
+     * @return 命令
+     */
+    private EquipmentCheckSaveCommand checkCommand() {
+        EquipmentCheckSaveCommand command = new EquipmentCheckSaveCommand();
+        command.setEquipmentNo("EQ001");
+        command.setCheckDate(LocalDate.of(2026, 11, 4));
+        command.setChecker("张三");
+        command.setResult(QcStatus.CHECK_NORMAL);
+        return command;
     }
 
     /**
