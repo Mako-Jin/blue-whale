@@ -26,6 +26,7 @@ import {
   NCR_STATUS_LABEL,
   QC_RESULT_LABEL,
   QC_SOURCE_LABEL,
+  SPC_GRADE_LABEL,
   closeNcr,
   createInspection,
   createNcr,
@@ -36,14 +37,19 @@ import {
   pageInspections,
   pageNcr,
   pageQualityCost,
+  pageSpcSamples,
   pageTools,
   qcStatusColor,
   recordInspection,
+  recordSpcSamples,
+  spcCapability,
   type InspectionRecordLine,
   type InspectionView,
   type MeasuringToolView,
   type NcrView,
   type QualityCostView,
+  type SpcCapabilityView,
+  type SpcSampleView,
   type SupplierQualityView,
 } from '../api/qc';
 import { listErpItems, type ErpItem } from '../api/erp';
@@ -109,6 +115,19 @@ interface DisposeFormValues {
 interface CloseFormValues {
   closeDate: Dayjs;
   remark?: string;
+}
+
+/** SPC 批量录入表单值 */
+interface SpcFormValues {
+  itemCode: string;
+  characteristic: string;
+  equipmentNo?: string;
+  usl?: number;
+  lsl?: number;
+  targetValue?: number;
+  measureDate: Dayjs;
+  operator?: string;
+  valuesText: string;
 }
 
 /** 新建检验单弹窗 */
@@ -1284,6 +1303,300 @@ function SupplierQualityTab({ ticket }: { ticket: number }) {
   );
 }
 
+/** 拆分实测值文本（逗号/空格/换行分隔） */
+function splitSpcValues(text: string): number[] {
+  return text
+    .split(/[\s,，、;；]+/)
+    .filter((token) => token.length > 0)
+    .map((token) => Number(token))
+    .filter((value) => Number.isFinite(value));
+}
+
+/** 统计量展示：空值显示 -，最多 4 位小数 */
+function statText(value: number | null | undefined): string {
+  return value == null ? '-' : Number(value).toFixed(4);
+}
+
+/** 能力指数展示：空值显示 -，两位小数 */
+function indexText(value: number | null | undefined): string {
+  return value == null ? '-' : Number(value).toFixed(2);
+}
+
+/** SPC 过程能力等级颜色 */
+function spcGradeColor(grade: string): string {
+  if (grade === 'EXCELLENT') return 'green';
+  if (grade === 'ADEQUATE') return 'blue';
+  if (grade === 'MARGINAL') return 'orange';
+  if (grade === 'INADEQUATE') return 'red';
+  return 'default';
+}
+
+/** SPC 样本批量录入弹窗 */
+function SpcCreateModal({
+  open,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<SpcFormValues>();
+  const [items, setItems] = useState<ErpItem[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ measureDate: dayjs() });
+    void listErpItems().then(setItems);
+  }, [open, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await recordSpcSamples({
+      itemCode: values.itemCode,
+      itemName: items.find((item) => item.code === values.itemCode)?.name,
+      characteristic: values.characteristic,
+      equipmentNo: values.equipmentNo,
+      usl: values.usl ?? undefined,
+      lsl: values.lsl ?? undefined,
+      targetValue: values.targetValue ?? undefined,
+      measureDate: values.measureDate.format('YYYY-MM-DD'),
+      operator: values.operator,
+      values: splitSpcValues(values.valuesText),
+    });
+    message.success(t('qc.spc.recorded'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('qc.spc.recordTitle')}
+      width={720}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="itemCode"
+            label={t('qc.spc.item')}
+            rules={[{ required: true, message: t('qc.inspection.itemRequired') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('qc.inspection.itemPlaceholder')}
+              style={{ width: 220 }}
+              options={items.map((item) => ({
+                value: item.code,
+                label: `${item.code} ${item.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="characteristic"
+            label={t('qc.spc.characteristic')}
+            rules={[{ required: true, message: t('qc.spc.characteristicRequired') }]}
+          >
+            <Input maxLength={128} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item name="equipmentNo" label={t('qc.spc.equipment')}>
+            <Input maxLength={64} style={{ width: 160 }} />
+          </Form.Item>
+          <Form.Item
+            name="measureDate"
+            label={t('qc.spc.measureDate')}
+            rules={[{ required: true, message: t('qc.spc.measureDateRequired') }]}
+          >
+            <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+          <Form.Item name="operator" label={t('qc.spc.operator')}>
+            <Input maxLength={64} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="targetValue" label={t('qc.spc.targetValue')}>
+            <InputNumber precision={6} style={{ width: 140 }} />
+          </Form.Item>
+          <Form.Item name="usl" label={t('qc.spc.usl')}>
+            <InputNumber precision={6} style={{ width: 150 }} />
+          </Form.Item>
+          <Form.Item name="lsl" label={t('qc.spc.lsl')}>
+            <InputNumber precision={6} style={{ width: 150 }} />
+          </Form.Item>
+        </Space>
+        <Form.Item
+          name="valuesText"
+          label={t('qc.spc.values')}
+          rules={[
+            {
+              validator: (_, value) => {
+                const tokens = String(value ?? '')
+                  .split(/[\s,，、;；]+/)
+                  .filter((token) => token.length > 0);
+                if (tokens.length === 0) {
+                  return Promise.reject(new Error(t('qc.spc.valuesRequired')));
+                }
+                if (tokens.some((token) => !Number.isFinite(Number(token)))) {
+                  return Promise.reject(new Error(t('qc.spc.valuesInvalid')));
+                }
+                return Promise.resolve();
+              },
+            },
+          ]}
+        >
+          <Input.TextArea rows={3} placeholder={t('qc.spc.valuesPlaceholder')} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** SPC 过程能力页签 */
+function SpcTab({ ticket }: { ticket: number }) {
+  const { t } = useI18n();
+  const [capabilities, setCapabilities] = useState<SpcCapabilityView[]>([]);
+  const [samples, setSamples] = useState<SpcSampleView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
+  const [keyword, setKeyword] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [version, setVersion] = useState(0);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [capabilityRows, samplePage] = await Promise.all([
+        spcCapability({
+          fromDate: range?.[0].format('YYYY-MM-DD'),
+          toDate: range?.[1].format('YYYY-MM-DD'),
+        }),
+        pageSpcSamples({ size: 50, keyword }),
+      ]);
+      setCapabilities(capabilityRows);
+      setSamples(samplePage.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [range, keyword]);
+
+  useEffect(() => {
+    void load();
+  }, [load, ticket, version]);
+
+  const capabilityColumns: TableProps<SpcCapabilityView>['columns'] = [
+    {
+      title: t('qc.spc.item'),
+      key: 'itemCode',
+      render: (_, record) =>
+        record.itemName ? `${record.itemCode} ${record.itemName}` : record.itemCode,
+    },
+    { title: t('qc.spc.characteristic'), dataIndex: 'characteristic', key: 'characteristic' },
+    { title: t('qc.spc.equipment'), dataIndex: 'equipmentNo', key: 'equipmentNo' },
+    { title: t('qc.spc.sampleCount'), dataIndex: 'sampleCount', key: 'sampleCount', width: 90 },
+    {
+      title: t('qc.spc.specRange'),
+      key: 'specRange',
+      width: 150,
+      render: (_, record) =>
+        record.usl == null && record.lsl == null
+          ? '-'
+          : `[${record.lsl ?? '-'}, ${record.usl ?? '-'}]`,
+    },
+    {
+      title: t('qc.spc.mean'),
+      dataIndex: 'mean',
+      key: 'mean',
+      render: (value) => statText(value),
+    },
+    {
+      title: t('qc.spc.stdDev'),
+      dataIndex: 'stdDev',
+      key: 'stdDev',
+      render: (value) => statText(value),
+    },
+    { title: t('qc.spc.cp'), dataIndex: 'cp', key: 'cp', render: (value) => indexText(value) },
+    { title: t('qc.spc.cpk'), dataIndex: 'cpk', key: 'cpk', render: (value) => indexText(value) },
+    {
+      title: t('qc.spc.grade'),
+      dataIndex: 'grade',
+      key: 'grade',
+      width: 110,
+      render: (value) => (
+        <Tag color={spcGradeColor(String(value))}>{labelFor(SPC_GRADE_LABEL, String(value), t)}</Tag>
+      ),
+    },
+  ];
+
+  const sampleColumns: TableProps<SpcSampleView>['columns'] = [
+    { title: t('qc.spc.sampleNo'), dataIndex: 'sampleNo', key: 'sampleNo', width: 70 },
+    { title: t('qc.spc.measureDate'), dataIndex: 'measureDate', key: 'measureDate', width: 120 },
+    { title: t('qc.spc.item'), dataIndex: 'itemCode', key: 'itemCode', width: 160 },
+    { title: t('qc.spc.characteristic'), dataIndex: 'characteristic', key: 'characteristic' },
+    {
+      title: t('qc.spc.measuredValue'),
+      dataIndex: 'measuredValue',
+      key: 'measuredValue',
+      render: quantity,
+    },
+    { title: t('qc.spc.operator'), dataIndex: 'operator', key: 'operator', width: 110 },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <DatePicker.RangePicker
+          placeholder={[t('qc.spc.rangePlaceholder'), t('qc.spc.rangePlaceholder')]}
+          value={range}
+          onChange={(dates) => setRange((dates as [Dayjs, Dayjs] | null) ?? null)}
+        />
+        {hasPermission('sys:erp:qc:inspection:add') ? (
+          <Button type="primary" onClick={() => setCreateOpen(true)}>
+            {t('qc.spc.recordAction')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<SpcCapabilityView>
+        rowKey={(record) =>
+          `${record.itemCode}|${record.characteristic}|${record.equipmentNo ?? ''}`
+        }
+        loading={loading}
+        title={() => t('qc.spc.capabilityTitle')}
+        columns={capabilityColumns}
+        dataSource={capabilities}
+        pagination={false}
+        locale={{ emptyText: t('qc.spc.empty') }}
+      />
+      <Input.Search
+        allowClear
+        placeholder={t('qc.spc.searchPlaceholder')}
+        style={{ width: 280 }}
+        onSearch={(value) => setKeyword(value)}
+      />
+      <Table<SpcSampleView>
+        rowKey="id"
+        loading={loading}
+        title={() => t('qc.spc.sampleTitle')}
+        columns={sampleColumns}
+        dataSource={samples}
+        pagination={false}
+        locale={{ emptyText: t('qc.spc.empty') }}
+      />
+      <SpcCreateModal
+        open={createOpen}
+        onCancel={() => setCreateOpen(false)}
+        onSaved={() => {
+          setCreateOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 质量检验页 */
 export default function QcInspectionPage() {
   const { t } = useI18n();
@@ -1313,6 +1626,7 @@ export default function QcInspectionPage() {
           label: t('qc.supplierQuality.tabTitle'),
           children: <SupplierQualityTab ticket={ticket} />,
         },
+        { key: 'spc', label: t('qc.spc.tabTitle'), children: <SpcTab ticket={ticket} /> },
       ]}
     />
   );

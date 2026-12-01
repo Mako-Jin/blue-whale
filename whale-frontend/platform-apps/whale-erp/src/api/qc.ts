@@ -17,6 +17,7 @@ export interface QcQueryParams {
   equipmentNo?: string;
   toolNo?: string;
   costType?: string;
+  characteristic?: string;
   fromDate?: string;
   toDate?: string;
 }
@@ -163,6 +164,58 @@ export interface SupplierQualityView {
   totalQuantity: number;
   failedQuantity: number;
   lastInspectDate?: string;
+}
+
+/** SPC 过程能力样本 */
+export interface SpcSampleView {
+  id: number;
+  itemCode: string;
+  itemName?: string;
+  characteristic: string;
+  equipmentNo?: string;
+  usl?: number | null;
+  lsl?: number | null;
+  targetValue?: number | null;
+  measuredValue: number;
+  measureDate: string;
+  sampleNo?: number;
+  operator?: string;
+  remark?: string;
+}
+
+/** SPC 批量录入入参（同一物料 + 特性的一次测量批次） */
+export interface SpcSampleInput {
+  itemCode: string;
+  itemName?: string;
+  characteristic: string;
+  equipmentNo?: string;
+  usl?: number;
+  lsl?: number;
+  targetValue?: number;
+  measureDate: string;
+  operator?: string;
+  remark?: string;
+  values: number[];
+}
+
+/** SPC 过程能力汇总 */
+export interface SpcCapabilityView {
+  itemCode: string;
+  itemName?: string;
+  characteristic: string;
+  equipmentNo?: string;
+  sampleCount: number;
+  mean?: number | null;
+  stdDev?: number | null;
+  minValue?: number | null;
+  maxValue?: number | null;
+  usl?: number | null;
+  lsl?: number | null;
+  cp?: number | null;
+  cpu?: number | null;
+  cpl?: number | null;
+  cpk?: number | null;
+  grade: string;
 }
 
 /** 设备档案 */
@@ -576,6 +629,15 @@ export const OEE_SHIFT_LABEL: Record<string, MessageKey> = {
   UNSPECIFIED: 'qc.oee.shiftUnspecified',
 };
 
+/** SPC 过程能力等级文案键 */
+export const SPC_GRADE_LABEL: Record<string, MessageKey> = {
+  EXCELLENT: 'qc.spc.gradeExcellent',
+  ADEQUATE: 'qc.spc.gradeAdequate',
+  MARGINAL: 'qc.spc.gradeMarginal',
+  INADEQUATE: 'qc.spc.gradeInadequate',
+  UNKNOWN: 'qc.spc.gradeUnknown',
+};
+
 /** 设备点检结果文案键 */
 export const EQUIPMENT_CHECK_RESULT_LABEL: Record<string, MessageKey> = {
   NORMAL: 'qc.check.ResultNormal',
@@ -684,6 +746,27 @@ export function listSupplierQuality(
   return http.get<SupplierQualityView[]>(
     `/erp/v1/qc/supplier-quality/performance?${search.toString()}`,
   );
+}
+
+/** SPC 样本分页 */
+export function pageSpcSamples(params: QcQueryParams = {}): Promise<PageResult<SpcSampleView>> {
+  return http.get<PageResult<SpcSampleView>>(`/erp/v1/qc/spc/sample/page?${buildQuery(params)}`);
+}
+
+/** 批量录入 SPC 样本（每个实测值一条记录） */
+export function recordSpcSamples(input: SpcSampleInput): Promise<SpcSampleView[]> {
+  return http.post<SpcSampleView[]>('/erp/v1/qc/spc/sample', input);
+}
+
+/** SPC 过程能力汇总（日期区间可空，默认近 90 天；Cpk 升序） */
+export function spcCapability(params: QcQueryParams = {}): Promise<SpcCapabilityView[]> {
+  const search = new URLSearchParams();
+  if (params.itemCode) search.set('itemCode', params.itemCode);
+  if (params.characteristic) search.set('characteristic', params.characteristic);
+  if (params.equipmentNo) search.set('equipmentNo', params.equipmentNo);
+  if (params.fromDate) search.set('fromDate', params.fromDate);
+  if (params.toDate) search.set('toDate', params.toDate);
+  return http.get<SpcCapabilityView[]>(`/erp/v1/qc/spc/capability?${search.toString()}`);
 }
 
 /** 设备分页 */

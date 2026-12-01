@@ -45,6 +45,9 @@ public class QcQuery extends PageQuery {
     /** 成本类型 */
     private String costType;
 
+    /** 质量特性（SPC 过滤） */
+    private String characteristic;
+
     /** 日期起（检验日期 / 统计日期 / 计划日期） */
     private LocalDate fromDate;
 

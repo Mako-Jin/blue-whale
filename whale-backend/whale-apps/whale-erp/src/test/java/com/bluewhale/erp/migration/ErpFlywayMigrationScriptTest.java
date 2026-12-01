@@ -1037,6 +1037,27 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V57 SPC 过程能力样本表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V57 SPC 样本表字段与索引齐全")
+    void spcSampleMigrationShouldCreateExpectedTable() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V57__qc_spc_sample.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of("erp_qc_spc_sample"), extractTables(script), "V57 应创建 1 张 SPC 样本表");
+        assertTrue(content.contains("idx_qc_spc_sample_spec"), "应按物料与质量特性建索引");
+        assertTrue(content.contains("idx_qc_spc_sample_date"), "应按测量日期建索引");
+        assertTrue(content.contains("measured_value"), "应包含实测值列");
+        assertTrue(content.contains("usl"), "应包含规格上限列");
+        assertTrue(content.contains("lsl"), "应包含规格下限列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "SPC 样本表不得建立物理外键");
+        assertFalse(content.toUpperCase().contains("DROP "), "迁移不得包含 DROP");
+        assertFalse(content.toUpperCase().contains("TRUNCATE"), "迁移不得包含 TRUNCATE");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径
