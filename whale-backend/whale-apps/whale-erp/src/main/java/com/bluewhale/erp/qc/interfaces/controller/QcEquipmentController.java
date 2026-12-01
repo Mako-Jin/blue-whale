@@ -12,12 +12,14 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
+import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.service.EquipmentAppService;
 import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -92,6 +94,57 @@ public class QcEquipmentController {
     public Result<EquipmentView> updateEquipment(@PathVariable String equipmentNo,
                                                  @Valid @RequestBody EquipmentSaveCommand command) {
         return Result.ok(equipmentAppService.updateEquipment(equipmentNo, command));
+    }
+
+    /**
+     * 设备备件分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 备件分页
+     */
+    @GetMapping("/spare-part/page")
+    @RequirePermission("sys:erp:qc:equipment:list")
+    public Result<PageResult<SparePartView>> pageSpareParts(
+            @ModelAttribute QcQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(equipmentAppService.pageSpareParts(query));
+    }
+
+    /**
+     * 新增设备备件。
+     *
+     * @param command 保存命令
+     * @return 备件
+     */
+    @PostMapping("/spare-part")
+    @RequirePermission("sys:erp:qc:equipment:add")
+    @AuditLog(operation = "新增设备备件", targetType = "erp_qc_spare_part", type = OperateType.CREATE)
+    public Result<SparePartView> createSparePart(@Valid @RequestBody SparePartSaveCommand command) {
+        return Result.ok(equipmentAppService.createSparePart(command));
+    }
+
+    /**
+     * 编辑设备备件。
+     *
+     * @param spareNo 备件编号
+     * @param command 保存命令
+     * @return 备件
+     */
+    @PutMapping("/spare-part/{spareNo}")
+    @RequirePermission("sys:erp:qc:equipment:update")
+    @AuditLog(operation = "编辑设备备件", targetType = "erp_qc_spare_part", type = OperateType.UPDATE)
+    public Result<SparePartView> updateSparePart(@PathVariable String spareNo,
+                                                 @Valid @RequestBody SparePartSaveCommand command) {
+        return Result.ok(equipmentAppService.updateSparePart(spareNo, command));
     }
 
     /**

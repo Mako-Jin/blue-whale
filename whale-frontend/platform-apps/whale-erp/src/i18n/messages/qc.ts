@@ -227,6 +227,25 @@ export const qcMessages = defineMessages(
     'qc.oee.stopCategoryQuality': '质量异常',
     'qc.oee.stopCategoryOther': '其他',
 
+    // 设备备件
+    'qc.spare.tabTitle': '备件清单',
+    'qc.spare.spareNo': '备件编号',
+    'qc.spare.spareNoRequired': '请输入备件编号',
+    'qc.spare.name': '备件名称',
+    'qc.spare.nameRequired': '请输入备件名称',
+    'qc.spare.spec': '规格型号',
+    'qc.spare.unit': '计量单位',
+    'qc.spare.equipment': '适用设备',
+    'qc.spare.stockQty': '当前库存',
+    'qc.spare.minQty': '最低库存量',
+    'qc.spare.location': '存放位置',
+    'qc.spare.createTitle': '新增备件',
+    'qc.spare.editTitle': '编辑备件',
+    'qc.spare.createAction': '新增备件',
+    'qc.spare.lowStock': '低库存',
+    'qc.spare.searchPlaceholder': '备件编号 / 名称 / 规格',
+    'qc.spare.saved': '备件已保存',
+
     // 量具台账
     'qc.tool.tabTitle': '量具台账',
     'qc.tool.toolNo': '量具编号',
@@ -524,6 +543,25 @@ export const qcMessages = defineMessages(
     'qc.oee.stopCategoryChangeover': 'Changeover',
     'qc.oee.stopCategoryQuality': 'Quality issue',
     'qc.oee.stopCategoryOther': 'Other',
+
+    // Spare parts
+    'qc.spare.tabTitle': 'Spare parts',
+    'qc.spare.spareNo': 'Spare no.',
+    'qc.spare.spareNoRequired': 'Enter the spare no.',
+    'qc.spare.name': 'Spare name',
+    'qc.spare.nameRequired': 'Enter the spare name',
+    'qc.spare.spec': 'Specification',
+    'qc.spare.unit': 'Unit',
+    'qc.spare.equipment': 'Applicable equipment',
+    'qc.spare.stockQty': 'Stock quantity',
+    'qc.spare.minQty': 'Minimum stock',
+    'qc.spare.location': 'Storage location',
+    'qc.spare.createTitle': 'New spare part',
+    'qc.spare.editTitle': 'Edit spare part',
+    'qc.spare.createAction': 'New spare part',
+    'qc.spare.lowStock': 'Low stock',
+    'qc.spare.searchPlaceholder': 'Spare no. / name / specification',
+    'qc.spare.saved': 'Spare part saved',
 
     // Measuring tools
     'qc.tool.tabTitle': 'Measuring tools',

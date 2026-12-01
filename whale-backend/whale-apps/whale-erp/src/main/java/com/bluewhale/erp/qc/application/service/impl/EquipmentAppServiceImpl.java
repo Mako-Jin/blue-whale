@@ -8,12 +8,14 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
+import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.service.EquipmentAppService;
 import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
 import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
 import com.bluewhale.erp.qc.domain.model.MaintenanceOrder;
@@ -21,10 +23,12 @@ import com.bluewhale.erp.qc.domain.model.MaintenancePlan;
 import com.bluewhale.erp.qc.domain.model.OeeRecord;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
+import com.bluewhale.erp.qc.domain.model.SparePart;
 import com.bluewhale.erp.qc.domain.repository.EquipmentCheckRepository;
 import com.bluewhale.erp.qc.domain.repository.EquipmentRepository;
 import com.bluewhale.erp.qc.domain.repository.MaintenanceRepository;
 import com.bluewhale.erp.qc.domain.repository.OeeRepository;
+import com.bluewhale.erp.qc.domain.repository.SparePartRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,6 +56,8 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
     private final MaintenanceRepository maintenanceRepository;
 
     private final OeeRepository oeeRepository;
+
+    private final SparePartRepository sparePartRepository;
 
     @Override
     public PageResult<EquipmentView> pageEquipment(QcQuery query) {
@@ -231,6 +237,59 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         return OeeRecordView.of(record);
     }
 
+    @Override
+    public PageResult<SparePartView> pageSpareParts(QcQuery query) {
+        List<SparePartView> records = sparePartRepository.page(query).stream().map(SparePartView::of).toList();
+        return PageResult.of(records, sparePartRepository.count(query), query.getCurrent(), query.getSize());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public SparePartView createSparePart(SparePartSaveCommand command) {
+        if (sparePartRepository.findBySpareNo(command.getSpareNo().trim()).isPresent()) {
+            throw ErpErrorCode.exception(ErpErrorCode.SPARE_PART_CODE_CONFLICT);
+        }
+        if (command.getEquipmentNo() != null && !command.getEquipmentNo().isBlank()) {
+            requireEquipment(command.getEquipmentNo());
+        }
+        SparePart sparePart = new SparePart();
+        sparePart.setSpareNo(command.getSpareNo().trim());
+        applySparePart(sparePart, command);
+        sparePart.validateForCreate();
+        sparePartRepository.insert(sparePart);
+        return SparePartView.of(sparePart);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public SparePartView updateSparePart(String spareNo, SparePartSaveCommand command) {
+        SparePart sparePart = requireSparePart(spareNo);
+        if (command.getEquipmentNo() != null && !command.getEquipmentNo().isBlank()) {
+            requireEquipment(command.getEquipmentNo());
+        }
+        applySparePart(sparePart, command);
+        sparePart.validateForCreate();
+        sparePartRepository.update(sparePart);
+        return SparePartView.of(sparePart);
+    }
+
+    /**
+     * 填充备件可编辑字段。
+     *
+     * @param sparePart 备件
+     * @param command 保存命令
+     */
+    private void applySparePart(SparePart sparePart, SparePartSaveCommand command) {
+        sparePart.setName(command.getName());
+        sparePart.setSpec(command.getSpec());
+        sparePart.setUnit(command.getUnit());
+        sparePart.setEquipmentNo(command.getEquipmentNo());
+        sparePart.setStockQty(command.getStockQty());
+        sparePart.setMinQty(command.getMinQty());
+        sparePart.setLocation(command.getLocation());
+        sparePart.setRemark(command.getRemark());
+    }
+
     /**
      * 填充设备可编辑字段。
      *
@@ -273,6 +332,18 @@ public class EquipmentAppServiceImpl implements EquipmentAppService {
         return equipmentRepository.findByEquipmentNo(equipmentNo)
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.EQUIPMENT_NOT_FOUND,
                         "设备 " + equipmentNo + " 不存在或无权访问"));
+    }
+
+    /**
+     * 查询备件，不存在按 404 处理。
+     *
+     * @param spareNo 备件编号
+     * @return 备件
+     */
+    private SparePart requireSparePart(String spareNo) {
+        return sparePartRepository.findBySpareNo(spareNo)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.SPARE_PART_NOT_FOUND,
+                        "备件 " + spareNo + " 不存在或无权访问"));
     }
 
     /**

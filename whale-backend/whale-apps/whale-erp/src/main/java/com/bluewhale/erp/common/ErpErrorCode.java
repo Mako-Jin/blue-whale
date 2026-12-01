@@ -233,6 +233,9 @@ public final class ErpErrorCode {
     /** 量具借还记录不存在 */
     public static final int TOOL_LOAN_NOT_FOUND = 40463;
 
+    /** 设备备件不存在 */
+    public static final int SPARE_PART_NOT_FOUND = 40464;
+
     /** 质量单据状态不允许该操作 */
     public static final int QC_STATE_CONFLICT = 40926;
 
@@ -244,6 +247,9 @@ public final class ErpErrorCode {
 
     /** 量具编号已存在 */
     public static final int TOOL_CODE_CONFLICT = 40929;
+
+    /** 备件编号已存在 */
+    public static final int SPARE_PART_CODE_CONFLICT = 40968;
 
     /** 量具校准已过期，不可用于检验 */
     public static final int TOOL_EXPIRED = 40930;
@@ -599,10 +605,12 @@ public final class ErpErrorCode {
             Map.entry(TOOL_NOT_FOUND, "量具不存在或无权访问"),
             Map.entry(CALIBRATION_PLAN_NOT_FOUND, "校准计划不存在或无权访问"),
             Map.entry(TOOL_LOAN_NOT_FOUND, "量具借还记录不存在或无权访问"),
+            Map.entry(SPARE_PART_NOT_FOUND, "设备备件不存在或无权访问"),
             Map.entry(QC_STATE_CONFLICT, "质量单据当前状态不允许该操作"),
             Map.entry(INSPECTION_ORDER_NO_CONFLICT, "检验单号已存在"),
             Map.entry(EQUIPMENT_CODE_CONFLICT, "设备编码已存在"),
             Map.entry(TOOL_CODE_CONFLICT, "量具编号已存在"),
+            Map.entry(SPARE_PART_CODE_CONFLICT, "备件编号已存在"),
             Map.entry(TOOL_EXPIRED, "量具校准已过期，不可用于本次检验"),
             Map.entry(NCR_ALREADY_EXISTS, "该来源已存在不合格品单，请勿重复创建"),
             Map.entry(ANALYTICS_INVALID, "分析与报表参数非法，请检查维度、指标、周期或阈值"),

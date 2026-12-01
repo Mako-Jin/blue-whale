@@ -27,16 +27,19 @@ import {
   createEquipment,
   createMaintenanceOrder,
   createMaintenancePlan,
+  createSparePart,
   pageEquipment,
   pageEquipmentChecks,
   pageMaintenanceOrders,
   pageMaintenancePlans,
   pageOee,
+  pageSpareParts,
   qcStatusColor,
   recordOee,
   saveEquipmentCheck,
   updateEquipment,
   updateMaintenancePlan,
+  updateSparePart,
   type EquipmentCheckInput,
   type EquipmentCheckView,
   type EquipmentInput,
@@ -44,6 +47,8 @@ import {
   type MaintenanceOrderView,
   type MaintenancePlanView,
   type OeeRecordView,
+  type SparePartInput,
+  type SparePartView,
 } from '../api/qc';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/messages';
@@ -110,6 +115,19 @@ interface OeeFormValues {
   idealQty?: number;
   outputQty?: number;
   goodQty?: number;
+}
+
+/** 设备备件表单值 */
+interface SparePartFormValues {
+  spareNo: string;
+  name: string;
+  spec?: string;
+  unit?: string;
+  equipmentNo?: string;
+  stockQty?: number;
+  minQty?: number;
+  location?: string;
+  remark?: string;
 }
 
 /** 设备点检表单值 */
@@ -236,6 +254,128 @@ function EquipmentModal({
           </Form.Item>
           <Form.Item name="purchaseDate" label={t('qc.equipment.purchaseDate')}>
             <DatePicker format="YYYY-MM-DD" />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 设备备件弹窗 */
+function SparePartModal({
+  open,
+  equipment,
+  initial,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  equipment: EquipmentView[];
+  initial: SparePartView | null;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<SparePartFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    if (initial) {
+      form.setFieldsValue({
+        spareNo: initial.spareNo,
+        name: initial.name,
+        spec: initial.spec,
+        unit: initial.unit,
+        equipmentNo: initial.equipmentNo,
+        stockQty: initial.stockQty,
+        minQty: initial.minQty,
+        location: initial.location,
+        remark: initial.remark,
+      });
+    } else {
+      form.setFieldsValue({ stockQty: 0, minQty: 0 });
+    }
+  }, [open, initial, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    const input: SparePartInput = {
+      spareNo: values.spareNo.trim(),
+      name: values.name.trim(),
+      spec: values.spec,
+      unit: values.unit,
+      equipmentNo: values.equipmentNo || undefined,
+      stockQty: Number(values.stockQty ?? 0),
+      minQty: Number(values.minQty ?? 0),
+      location: values.location,
+      remark: values.remark,
+    };
+    if (initial) {
+      await updateSparePart(initial.spareNo, input);
+    } else {
+      await createSparePart(input);
+    }
+    message.success(t('qc.spare.saved'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={initial ? t('qc.spare.editTitle') : t('qc.spare.createTitle')}
+      width={640}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="spareNo"
+            label={t('qc.spare.spareNo')}
+            rules={[{ required: true, message: t('qc.spare.spareNoRequired') }]}
+          >
+            <Input maxLength={64} disabled={initial !== null} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item
+            name="name"
+            label={t('qc.spare.name')}
+            rules={[{ required: true, message: t('qc.spare.nameRequired') }]}
+          >
+            <Input maxLength={128} style={{ width: 200 }} />
+          </Form.Item>
+          <Form.Item name="spec" label={t('qc.spare.spec')}>
+            <Input maxLength={128} style={{ width: 180 }} />
+          </Form.Item>
+          <Form.Item name="unit" label={t('qc.spare.unit')}>
+            <Input maxLength={16} style={{ width: 100 }} />
+          </Form.Item>
+          <Form.Item name="equipmentNo" label={t('qc.spare.equipment')}>
+            <Select
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('qc.equipment.selectEquipment')}
+              style={{ width: 210 }}
+              options={equipment.map((record) => ({
+                value: record.equipmentNo,
+                label: `${record.equipmentNo} ${record.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item name="stockQty" label={t('qc.spare.stockQty')}>
+            <InputNumber min={0} precision={4} style={{ width: 130 }} />
+          </Form.Item>
+          <Form.Item name="minQty" label={t('qc.spare.minQty')}>
+            <InputNumber min={0} precision={4} style={{ width: 130 }} />
+          </Form.Item>
+          <Form.Item name="location" label={t('qc.spare.location')}>
+            <Input maxLength={128} style={{ width: 180 }} />
           </Form.Item>
         </Space>
         <Form.Item name="remark" label={t('common.remark')}>
@@ -1183,6 +1323,121 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
   );
 }
 
+/** 设备备件页签 */
+function SparePartTab({ equipment }: { equipment: EquipmentView[] }) {
+  const { t } = useI18n();
+  const [data, setData] = useState<SparePartView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [version, setVersion] = useState(0);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<SparePartView | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageSpareParts({ size: 50, keyword });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const columns: TableProps<SparePartView>['columns'] = [
+    { title: t('qc.spare.spareNo'), dataIndex: 'spareNo', key: 'spareNo', width: 140 },
+    { title: t('qc.spare.name'), dataIndex: 'name', key: 'name' },
+    { title: t('qc.spare.spec'), dataIndex: 'spec', key: 'spec', width: 140 },
+    { title: t('qc.spare.unit'), dataIndex: 'unit', key: 'unit', width: 90 },
+    { title: t('qc.spare.equipment'), dataIndex: 'equipmentNo', key: 'equipmentNo', width: 150 },
+    {
+      title: t('qc.spare.stockQty'),
+      dataIndex: 'stockQty',
+      key: 'stockQty',
+      width: 120,
+      render: quantity,
+    },
+    {
+      title: t('qc.spare.minQty'),
+      dataIndex: 'minQty',
+      key: 'minQty',
+      width: 120,
+      render: quantity,
+    },
+    {
+      title: t('common.status'),
+      key: 'lowStock',
+      width: 100,
+      render: (_, record) =>
+        record.lowStock ? <Tag color="red">{t('qc.spare.lowStock')}</Tag> : '-',
+    },
+    { title: t('qc.spare.location'), dataIndex: 'location', key: 'location', width: 150 },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 100,
+      render: (_, record) =>
+        hasPermission('sys:erp:qc:equipment:update') ? (
+          <Button
+            type="link"
+            size="small"
+            onClick={() => {
+              setEditing(record);
+              setModalOpen(true);
+            }}
+          >
+            {t('common.edit')}
+          </Button>
+        ) : null,
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('qc.spare.searchPlaceholder')}
+          style={{ width: 240 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        {hasPermission('sys:erp:qc:equipment:add') ? (
+          <Button
+            type="primary"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+          >
+            {t('qc.spare.createAction')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<SparePartView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <SparePartModal
+        open={modalOpen}
+        equipment={equipment}
+        initial={editing}
+        onCancel={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 设备点检弹窗 */
 function CheckModal({
   open,
@@ -1445,6 +1700,11 @@ export default function QcEquipmentPage() {
           key: 'oee',
           label: t('qc.oee.tabTitle'),
           children: <OeeTab equipment={equipment} ticket={ticket} />,
+        },
+        {
+          key: 'spare',
+          label: t('qc.spare.tabTitle'),
+          children: <SparePartTab equipment={equipment} />,
         },
       ]}
     />

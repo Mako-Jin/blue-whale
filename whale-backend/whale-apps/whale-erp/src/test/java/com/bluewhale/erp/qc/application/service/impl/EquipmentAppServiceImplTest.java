@@ -8,20 +8,24 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
+import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.Equipment;
 import com.bluewhale.erp.qc.domain.model.EquipmentCheck;
 import com.bluewhale.erp.qc.domain.model.MaintenanceOrder;
 import com.bluewhale.erp.qc.domain.model.MaintenancePlan;
 import com.bluewhale.erp.qc.domain.model.OeeRecord;
 import com.bluewhale.erp.qc.domain.model.QcStatus;
+import com.bluewhale.erp.qc.domain.model.SparePart;
 import com.bluewhale.erp.qc.domain.repository.EquipmentCheckRepository;
 import com.bluewhale.erp.qc.domain.repository.EquipmentRepository;
 import com.bluewhale.erp.qc.domain.repository.MaintenanceRepository;
 import com.bluewhale.erp.qc.domain.repository.OeeRepository;
+import com.bluewhale.erp.qc.domain.repository.SparePartRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -32,6 +36,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -53,8 +58,10 @@ class EquipmentAppServiceImplTest {
 
     private final OeeRepository oeeRepository = mock(OeeRepository.class);
 
+    private final SparePartRepository sparePartRepository = mock(SparePartRepository.class);
+
     private final EquipmentAppServiceImpl service = new EquipmentAppServiceImpl(equipmentRepository,
-            equipmentCheckRepository, maintenanceRepository, oeeRepository);
+            equipmentCheckRepository, maintenanceRepository, oeeRepository, sparePartRepository);
 
     @Test
     @DisplayName("新增设备默认运行状态")
@@ -162,6 +169,57 @@ class EquipmentAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("新增备件库存为空按零保存")
+    void shouldCreateSparePartWithZeroStock() {
+        when(sparePartRepository.findBySpareNo("SP001")).thenReturn(Optional.empty());
+
+        SparePartView view = service.createSparePart(sparePartCommand());
+
+        assertEquals("SP001", view.getSpareNo());
+        assertEquals(0, view.getStockQty().compareTo(BigDecimal.ZERO));
+        assertEquals(0, view.getMinQty().compareTo(new BigDecimal("5")));
+        verify(sparePartRepository).insert(any(SparePart.class));
+    }
+
+    @Test
+    @DisplayName("备件编号重复拒绝建档")
+    void shouldRejectDuplicateSparePart() {
+        SparePart existing = new SparePart();
+        existing.setSpareNo("SP001");
+        when(sparePartRepository.findBySpareNo("SP001")).thenReturn(Optional.of(existing));
+
+        BizException exception = assertThrows(BizException.class, () -> service.createSparePart(sparePartCommand()));
+
+        assertEquals(ErpErrorCode.SPARE_PART_CODE_CONFLICT, exception.getCode());
+        verify(sparePartRepository, never()).insert(any(SparePart.class));
+    }
+
+    @Test
+    @DisplayName("编辑不存在的备件返回 404")
+    void shouldRejectUpdateMissingSparePart() {
+        when(sparePartRepository.findBySpareNo("SP001")).thenReturn(Optional.empty());
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.updateSparePart("SP001", sparePartCommand()));
+
+        assertEquals(ErpErrorCode.SPARE_PART_NOT_FOUND, exception.getCode());
+    }
+
+    @Test
+    @DisplayName("库存低于最低量标记低库存")
+    void shouldMarkLowStockSparePart() {
+        when(sparePartRepository.findBySpareNo("SP001")).thenReturn(Optional.of(sparePart()));
+        SparePartSaveCommand command = sparePartCommand();
+        command.setStockQty(new BigDecimal("2"));
+        command.setMinQty(new BigDecimal("5"));
+
+        SparePartView view = service.updateSparePart("SP001", command);
+
+        assertTrue(view.isLowStock());
+        verify(sparePartRepository).update(any(SparePart.class));
+    }
+
+    @Test
     @DisplayName("首次点检生成单号并新增记录")
     void shouldInsertEquipmentCheck() {
         when(equipmentRepository.findByEquipmentNo("EQ001")).thenReturn(Optional.of(equipment(QcStatus.EQUIPMENT_RUNNING)));
@@ -218,6 +276,36 @@ class EquipmentAppServiceImplTest {
         BizException exception = assertThrows(BizException.class, () -> service.saveCheck(checkCommand()));
 
         assertEquals(ErpErrorCode.EQUIPMENT_NOT_FOUND, exception.getCode());
+    }
+
+    /**
+     * 构建备件保存命令。
+     *
+     * @return 命令
+     */
+    private SparePartSaveCommand sparePartCommand() {
+        SparePartSaveCommand command = new SparePartSaveCommand();
+        command.setSpareNo("SP001");
+        command.setName("轴承");
+        command.setSpec("6204");
+        command.setUnit("个");
+        command.setMinQty(new BigDecimal("5"));
+        return command;
+    }
+
+    /**
+     * 构造备件。
+     *
+     * @return 备件
+     */
+    private SparePart sparePart() {
+        SparePart sparePart = new SparePart();
+        sparePart.setId(11L);
+        sparePart.setSpareNo("SP001");
+        sparePart.setName("轴承");
+        sparePart.setStockQty(new BigDecimal("10"));
+        sparePart.setMinQty(new BigDecimal("5"));
+        return sparePart;
     }
 
     /**

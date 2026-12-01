@@ -909,6 +909,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V50 设备备件清单表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V50 备件清单表字段与唯一键齐全")
+    void sparePartMigrationShouldCreateExpectedTable() throws IOException {
+        Path script = MIGRATION_DIR.resolve("V50__qc_spare_part.sql");
+        String content = Files.readString(script, StandardCharsets.UTF_8);
+        assertEquals(Set.of("erp_qc_spare_part"), extractTables(script), "V50 应创建 1 张备件清单表");
+        assertTrue(content.contains("uk_qc_spare_part_no"), "备件编号租户内唯一");
+        assertTrue(content.contains("idx_qc_spare_part_equipment"), "应按设备编码建索引");
+        assertTrue(content.contains("stock_qty"), "应包含当前库存列");
+        assertTrue(content.contains("min_qty"), "应包含最低库存量列");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "备件清单表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径

@@ -7,11 +7,13 @@ import com.bluewhale.erp.qc.application.command.MaintenanceCompleteCommand;
 import com.bluewhale.erp.qc.application.command.MaintenanceOrderCreateCommand;
 import com.bluewhale.erp.qc.application.command.MaintenancePlanSaveCommand;
 import com.bluewhale.erp.qc.application.command.OeeRecordCommand;
+import com.bluewhale.erp.qc.application.command.SparePartSaveCommand;
 import com.bluewhale.erp.qc.application.view.EquipmentCheckView;
 import com.bluewhale.erp.qc.application.view.EquipmentView;
 import com.bluewhale.erp.qc.application.view.MaintenanceOrderView;
 import com.bluewhale.erp.qc.application.view.MaintenancePlanView;
 import com.bluewhale.erp.qc.application.view.OeeRecordView;
+import com.bluewhale.erp.qc.application.view.SparePartView;
 import com.bluewhale.erp.qc.domain.model.QcQuery;
 
 /**
@@ -127,4 +129,29 @@ public interface EquipmentAppService {
      * @return OEE 记录
      */
     OeeRecordView recordOee(OeeRecordCommand command);
+
+    /**
+     * 分页查询设备备件。
+     *
+     * @param query 查询条件
+     * @return 备件分页
+     */
+    PageResult<SparePartView> pageSpareParts(QcQuery query);
+
+    /**
+     * 新增设备备件。
+     *
+     * @param command 保存命令
+     * @return 备件
+     */
+    SparePartView createSparePart(SparePartSaveCommand command);
+
+    /**
+     * 编辑设备备件。
+     *
+     * @param spareNo 备件编号
+     * @param command 保存命令
+     * @return 备件
+     */
+    SparePartView updateSparePart(String spareNo, SparePartSaveCommand command);
 }

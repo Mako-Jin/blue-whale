@@ -272,6 +272,34 @@ export interface OeeRecordInput {
   goodQty?: number;
 }
 
+/** 设备备件 */
+export interface SparePartView {
+  id: number;
+  spareNo: string;
+  name: string;
+  spec?: string;
+  unit?: string;
+  equipmentNo?: string;
+  stockQty: number;
+  minQty: number;
+  location?: string;
+  remark?: string;
+  lowStock: boolean;
+}
+
+/** 设备备件保存入参 */
+export interface SparePartInput {
+  spareNo: string;
+  name: string;
+  spec?: string;
+  unit?: string;
+  equipmentNo?: string;
+  stockQty?: number;
+  minQty?: number;
+  location?: string;
+  remark?: string;
+}
+
 /** 量具台账 */
 export interface MeasuringToolView {
   id: number;
@@ -583,6 +611,21 @@ export function updateEquipment(
   input: EquipmentInput,
 ): Promise<EquipmentView> {
   return http.put<EquipmentView>(`/erp/v1/qc/equipment/${equipmentNo}`, input);
+}
+
+/** 设备备件分页 */
+export function pageSpareParts(params: QcQueryParams = {}): Promise<PageResult<SparePartView>> {
+  return http.get<PageResult<SparePartView>>(`/erp/v1/qc/spare-part/page?${buildQuery(params)}`);
+}
+
+/** 新增设备备件 */
+export function createSparePart(input: SparePartInput): Promise<SparePartView> {
+  return http.post<SparePartView>('/erp/v1/qc/spare-part', input);
+}
+
+/** 编辑设备备件 */
+export function updateSparePart(spareNo: string, input: SparePartInput): Promise<SparePartView> {
+  return http.put<SparePartView>(`/erp/v1/qc/spare-part/${spareNo}`, input);
 }
 
 /** 保养计划分页 */
