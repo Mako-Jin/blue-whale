@@ -5,6 +5,7 @@ import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.erp.hr.application.command.AttendancePunchSaveCommand;
 import com.bluewhale.erp.hr.application.command.AttendanceSaveCommand;
 import com.bluewhale.erp.hr.application.command.ScheduleSaveCommand;
 import com.bluewhale.erp.hr.application.command.ShiftCreateCommand;
@@ -12,6 +13,7 @@ import com.bluewhale.erp.hr.application.command.ShiftStatusCommand;
 import com.bluewhale.erp.hr.application.service.AttendanceAppService;
 import com.bluewhale.erp.hr.application.service.ScheduleAppService;
 import com.bluewhale.erp.hr.application.service.ShiftAppService;
+import com.bluewhale.erp.hr.application.view.AttendancePunchView;
 import com.bluewhale.erp.hr.application.view.AttendanceView;
 import com.bluewhale.erp.hr.application.view.ScheduleView;
 import com.bluewhale.erp.hr.application.view.ShiftView;
@@ -78,6 +80,42 @@ public class HrAttendanceController {
     @AuditLog(operation = "登记考勤汇总", targetType = "erp_hr_attendance_summary", type = OperateType.UPDATE)
     public Result<AttendanceView> save(@Valid @RequestBody AttendanceSaveCommand command) {
         return Result.ok(attendanceAppService.save(command));
+    }
+
+    /**
+     * 打卡明细分页。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 打卡明细分页
+     */
+    @GetMapping("/punch/page")
+    @RequirePermission("sys:erp:hr:attendance:list")
+    public Result<PageResult<AttendancePunchView>> punchPage(
+            @ModelAttribute HrQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(attendanceAppService.punchPage(query));
+    }
+
+    /**
+     * 登记打卡明细。
+     *
+     * @param command 登记命令
+     * @return 打卡明细
+     */
+    @PostMapping("/punch")
+    @RequirePermission("sys:erp:hr:attendance:save")
+    @AuditLog(operation = "考勤打卡登记", targetType = "erp_hr_attendance_punch", type = OperateType.CREATE)
+    public Result<AttendancePunchView> savePunch(@Valid @RequestBody AttendancePunchSaveCommand command) {
+        return Result.ok(attendanceAppService.savePunch(command));
     }
 
     /**

@@ -27,6 +27,15 @@ public final class HrStatus {
     /** 组织变更：停用 */
     public static final String ORG_CHANGE_DISABLE = "DISABLE";
 
+    /** 打卡：上班 */
+    public static final String PUNCH_IN = "IN";
+
+    /** 打卡：下班 */
+    public static final String PUNCH_OUT = "OUT";
+
+    /** 打卡来源：手动登记 */
+    public static final String PUNCH_SOURCE_MANUAL = "MANUAL";
+
     /** 员工在职 */
     public static final String EMPLOYEE_ACTIVE = "ACTIVE";
 

@@ -20,12 +20,15 @@ import dayjs, { type Dayjs } from 'dayjs';
 import {
   changeShiftStatus,
   createShift,
+  pageAttendancePunches,
   pageAttendances,
   pageEmployees,
   pageSchedules,
   pageShifts,
   saveAttendance,
+  saveAttendancePunch,
   saveSchedule,
+  type AttendancePunchView,
   type AttendanceView,
   type EmployeeView,
   type ScheduleView,
@@ -62,6 +65,14 @@ interface ScheduleFormValues {
   employeeNo: string;
   workDate: Dayjs;
   shiftCode: string;
+  remark?: string;
+}
+
+/** 打卡表单值 */
+interface PunchFormValues {
+  employeeNo: string;
+  punchTime: Dayjs;
+  punchType: string;
   remark?: string;
 }
 
@@ -747,6 +758,201 @@ function ScheduleTab() {
   );
 }
 
+/** 打卡登记弹窗 */
+function PunchModal({
+  open,
+  employees,
+  onCancel,
+  onSaved,
+}: {
+  open: boolean;
+  employees: EmployeeView[];
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const { t } = useI18n();
+  const [form] = Form.useForm<PunchFormValues>();
+
+  useEffect(() => {
+    if (!open) return;
+    form.resetFields();
+    form.setFieldsValue({ punchTime: dayjs(), punchType: 'IN' });
+  }, [open, form]);
+
+  const handleOk = async () => {
+    const values = await form.validateFields().catch(() => null);
+    if (!values) return;
+    await saveAttendancePunch({
+      employeeNo: values.employeeNo,
+      punchTime: values.punchTime.format('YYYY-MM-DDTHH:mm:ss'),
+      punchType: values.punchType,
+      remark: values.remark,
+    });
+    message.success(t('ehr.attendance.punch.saved'));
+    onSaved();
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={t('ehr.attendance.punch.create')}
+      width={560}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      <Form form={form} layout="vertical">
+        <Space size="middle" wrap>
+          <Form.Item
+            name="employeeNo"
+            label={t('common.employee')}
+            rules={[{ required: true, message: t('ehr.pleaseSelectEmployee') }]}
+          >
+            <Select
+              showSearch
+              optionFilterProp="label"
+              placeholder={t('ehr.selectEmployee')}
+              style={{ width: 220 }}
+              options={employees.map((employee) => ({
+                value: employee.employeeNo,
+                label: `${employee.employeeNo} ${employee.name}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name="punchTime"
+            label={t('ehr.attendance.punch.time')}
+            rules={[{ required: true, message: t('ehr.attendance.punch.timeRequired') }]}
+          >
+            <DatePicker showTime format="YYYY-MM-DD HH:mm:ss" style={{ width: 210 }} />
+          </Form.Item>
+          <Form.Item
+            name="punchType"
+            label={t('ehr.attendance.punch.type')}
+            rules={[{ required: true, message: t('ehr.attendance.punch.typeRequired') }]}
+          >
+            <Select
+              style={{ width: 130 }}
+              options={[
+                { value: 'IN', label: t('ehr.attendance.punch.in') },
+                { value: 'OUT', label: t('ehr.attendance.punch.out') },
+              ]}
+            />
+          </Form.Item>
+        </Space>
+        <Form.Item name="remark" label={t('common.remark')}>
+          <Input.TextArea rows={2} maxLength={255} />
+        </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+/** 打卡明细页签 */
+function PunchTab() {
+  const { t } = useI18n();
+  const [data, setData] = useState<AttendancePunchView[]>([]);
+  const [employees, setEmployees] = useState<EmployeeView[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [keyword, setKeyword] = useState('');
+  const [range, setRange] = useState<[Dayjs, Dayjs] | null>(null);
+  const [version, setVersion] = useState(0);
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const page = await pageAttendancePunches({
+        size: 50,
+        keyword,
+        fromDate: range?.[0].format('YYYY-MM-DD'),
+        toDate: range?.[1].format('YYYY-MM-DD'),
+      });
+      setData(page.records);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword, range]);
+
+  useEffect(() => {
+    void load();
+  }, [load, version]);
+
+  const openModal = async () => {
+    if (!employees.length) {
+      const page = await pageEmployees({ size: 200, status: 'ACTIVE' });
+      setEmployees(page.records);
+    }
+    setModalOpen(true);
+  };
+
+  const columns: TableProps<AttendancePunchView>['columns'] = [
+    { title: t('common.employeeNo'), dataIndex: 'employeeNo', key: 'employeeNo', width: 130 },
+    { title: t('common.name'), dataIndex: 'employeeName', key: 'employeeName', width: 130 },
+    { title: t('ehr.attendance.punch.date'), dataIndex: 'punchDate', key: 'punchDate', width: 120 },
+    {
+      title: t('ehr.attendance.punch.time'),
+      dataIndex: 'punchTime',
+      key: 'punchTime',
+      width: 120,
+      render: (value: string) => dayjs(value).format('HH:mm:ss'),
+    },
+    {
+      title: t('ehr.attendance.punch.type'),
+      dataIndex: 'punchType',
+      key: 'punchType',
+      width: 100,
+      render: (value: string) => (
+        <Tag color={value === 'IN' ? 'green' : 'orange'}>
+          {value === 'IN' ? t('ehr.attendance.punch.in') : t('ehr.attendance.punch.out')}
+        </Tag>
+      ),
+    },
+    { title: t('ehr.attendance.punch.source'), dataIndex: 'source', key: 'source', width: 110 },
+    { title: t('common.remark'), dataIndex: 'remark', key: 'remark' },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Space wrap>
+        <Input.Search
+          allowClear
+          placeholder={t('ehr.attendance.punch.employeePlaceholder')}
+          style={{ width: 220 }}
+          onSearch={(value) => setKeyword(value)}
+        />
+        <DatePicker.RangePicker
+          value={range}
+          onChange={(values) =>
+            setRange(values && values[0] && values[1] ? [values[0], values[1]] : null)
+          }
+        />
+        {hasPermission('sys:erp:hr:attendance:save') ? (
+          <Button type="primary" onClick={() => void openModal()}>
+            {t('ehr.attendance.punch.create')}
+          </Button>
+        ) : null}
+      </Space>
+      <Table<AttendancePunchView>
+        rowKey="id"
+        loading={loading}
+        columns={columns}
+        dataSource={data}
+        pagination={false}
+      />
+      <PunchModal
+        open={modalOpen}
+        employees={employees}
+        onCancel={() => setModalOpen(false)}
+        onSaved={() => {
+          setModalOpen(false);
+          setVersion((value) => value + 1);
+        }}
+      />
+    </Space>
+  );
+}
+
 /** 考勤页 */
 export default function AttendancePage() {
   const { t } = useI18n();
@@ -767,6 +973,11 @@ export default function AttendancePage() {
           key: 'schedule',
           label: t('ehr.attendance.tab.schedule'),
           children: <ScheduleTab />,
+        },
+        {
+          key: 'punch',
+          label: t('ehr.attendance.tab.punch'),
+          children: <PunchTab />,
         },
       ]}
     />

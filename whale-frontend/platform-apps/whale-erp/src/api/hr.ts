@@ -159,6 +159,26 @@ export interface AttendanceInput {
   remark?: string;
 }
 
+/** 考勤打卡明细 */
+export interface AttendancePunchView {
+  id: number;
+  employeeNo: string;
+  employeeName: string;
+  punchDate: string;
+  punchTime: string;
+  punchType: string;
+  source: string;
+  remark?: string;
+}
+
+/** 打卡登记入参 */
+export interface AttendancePunchInput {
+  employeeNo: string;
+  punchTime: string;
+  punchType: string;
+  remark?: string;
+}
+
 /** 考勤班次 */
 export interface ShiftView {
   id: number;
@@ -925,6 +945,20 @@ export function pageAttendances(params: HrQueryParams = {}): Promise<PageResult<
 /** 登记考勤（按员工 + 期间 upsert） */
 export function saveAttendance(input: AttendanceInput): Promise<AttendanceView> {
   return http.post<AttendanceView>('/erp/v1/hr/attendance', input);
+}
+
+/** 打卡明细分页 */
+export function pageAttendancePunches(
+  params: HrQueryParams = {},
+): Promise<PageResult<AttendancePunchView>> {
+  return http.get<PageResult<AttendancePunchView>>(
+    `/erp/v1/hr/attendance/punch/page?${buildQuery(params)}`,
+  );
+}
+
+/** 登记打卡明细 */
+export function saveAttendancePunch(input: AttendancePunchInput): Promise<AttendancePunchView> {
+  return http.post<AttendancePunchView>('/erp/v1/hr/attendance/punch', input);
 }
 
 /** 班次分页 */

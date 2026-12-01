@@ -729,6 +729,24 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V40 考勤打卡明细表校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V40 考勤打卡明细表与唯一键齐全")
+    void attendancePunchMigrationShouldCreateExpectedTable() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V40__hr_attendance_punch.sql"),
+                StandardCharsets.UTF_8);
+        Set<String> tables = extractTables(MIGRATION_DIR.resolve("V40__hr_attendance_punch.sql"));
+        assertEquals(Set.of("erp_hr_attendance_punch"), tables, "V40 应创建 1 张打卡明细表");
+        assertTrue(content.contains("punch_time"), "应包含打卡时间列");
+        assertTrue(content.contains("punch_type"), "应包含打卡类型列");
+        assertTrue(content.contains("uk_hr_punch"), "同一员工同一时刻同类型打卡唯一");
+        assertFalse(content.toUpperCase().contains("FOREIGN KEY ("), "打卡明细表不得建立物理外键");
+    }
+
+    /**
      * 列出迁移脚本并按版本号升序返回
      *
      * @return 迁移脚本路径
