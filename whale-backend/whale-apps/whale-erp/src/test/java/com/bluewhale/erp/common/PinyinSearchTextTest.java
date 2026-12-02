@@ -1,4 +1,4 @@
-package com.bluewhale.erp.analytics.infrastructure.support;
+package com.bluewhale.erp.common;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

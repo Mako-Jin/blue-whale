@@ -12,6 +12,7 @@ import com.bluewhale.erp.analytics.domain.model.ReportSchedule;
 import com.bluewhale.erp.analytics.domain.port.ReportNotificationPort;
 import com.bluewhale.erp.analytics.domain.repository.ReportNotifyTaskRepository;
 import com.bluewhale.erp.common.ErpErrorCode;
+import com.bluewhale.erp.common.PinyinSearchText;
 import com.bluewhale.erp.common.ReportNotifyProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -127,6 +128,38 @@ public class ReportNotificationQueueServiceImpl implements ReportNotificationQue
             log.info("[ERP] 报表通知终态任务清理完成: purged={}", purged);
         }
         return purged;
+    }
+
+    @Override
+    public int backfillPinyin() {
+        int batchSize = Math.max(properties.getRetry().getPinyinBackfillBatchSize(), 1);
+        int maxBatches = Math.max(properties.getRetry().getPinyinBackfillMaxBatches(), 1);
+        int updated = 0;
+        for (int round = 0; round < maxBatches; round++) {
+            List<ReportNotifyTask> missing = reportNotifyTaskRepository.listMissingPinyin(batchSize);
+            if (missing.isEmpty()) {
+                break;
+            }
+            for (ReportNotifyTask task : missing) {
+                try {
+                    reportNotifyTaskRepository.updatePinyin(task.getId(),
+                            PinyinSearchText.toSearchText(task.getScheduleName()),
+                            PinyinSearchText.toSearchText(task.getReportName()),
+                            PinyinSearchText.toSearchText(task.getRecipients()));
+                    updated++;
+                } catch (RuntimeException exception) {
+                    log.warn("[ERP] 通知任务拼音回填失败，保留待下轮: id={}, error={}",
+                            task.getId(), exception.getMessage());
+                }
+            }
+            if (missing.size() < batchSize) {
+                break;
+            }
+        }
+        if (updated > 0) {
+            log.info("[ERP] 通知任务拼音回填完成: updated={}", updated);
+        }
+        return updated;
     }
 
     /**

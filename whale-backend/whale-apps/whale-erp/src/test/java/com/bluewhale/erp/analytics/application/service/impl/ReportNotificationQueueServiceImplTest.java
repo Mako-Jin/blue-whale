@@ -236,6 +236,20 @@ class ReportNotificationQueueServiceImplTest {
      *
      * @return 事件
      */
+    @Test
+    @DisplayName("拼音回填按批处理缺失任务并写入检索串")
+    void shouldBackfillPinyinInBatches() {
+        ReportNotifyTask task = new ReportNotifyTask();
+        task.setId(9L);
+        task.setScheduleName("销售日报");
+        when(repository.listMissingPinyin(2)).thenReturn(List.of(task), List.of());
+        when(repository.updatePinyin(9L, "xiao shou ri bao xsrb", null, null)).thenReturn(1);
+        properties.getRetry().setPinyinBackfillBatchSize(2);
+
+        assertEquals(1, service.backfillPinyin());
+        verify(repository).updatePinyin(9L, "xiao shou ri bao xsrb", null, null);
+    }
+
     private ReportScheduleExecutedEvent event() {
         ReportSchedule schedule = new ReportSchedule();
         schedule.setScheduleNo("SCH-001");

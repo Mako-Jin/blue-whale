@@ -1,12 +1,13 @@
 package com.bluewhale.erp.analytics.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.erp.analytics.domain.model.ReportNotifyStatus;
 import com.bluewhale.erp.analytics.domain.model.ReportNotifyTask;
 import com.bluewhale.erp.analytics.domain.repository.ReportNotifyTaskRepository;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.ReportNotifyTaskEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.ReportNotifyTaskMapper;
-import com.bluewhale.erp.analytics.infrastructure.support.PinyinSearchText;
+import com.bluewhale.erp.common.PinyinSearchText;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -68,6 +69,27 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
     @Override
     public long countTasks(String status, String channel, String keyword) {
         return reportNotifyTaskMapper.selectCount(filter(status, channel, keyword));
+    }
+
+    @Override
+    public List<ReportNotifyTask> listMissingPinyin(int limit) {
+        return reportNotifyTaskMapper.selectList(new LambdaQueryWrapper<ReportNotifyTaskEntity>()
+                        .and(w -> w.isNull(ReportNotifyTaskEntity::getScheduleNamePinyin)
+                                .or().isNull(ReportNotifyTaskEntity::getReportNamePinyin)
+                                .or().isNull(ReportNotifyTaskEntity::getRecipientsPinyin))
+                        .orderByAsc(ReportNotifyTaskEntity::getCreateTime)
+                        .last("limit " + Math.max(limit, 1)))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public int updatePinyin(Long id, String scheduleNamePinyin, String reportNamePinyin,
+                            String recipientsPinyin) {
+        return reportNotifyTaskMapper.update(null, new LambdaUpdateWrapper<ReportNotifyTaskEntity>()
+                .eq(ReportNotifyTaskEntity::getId, id)
+                .set(ReportNotifyTaskEntity::getScheduleNamePinyin, scheduleNamePinyin)
+                .set(ReportNotifyTaskEntity::getReportNamePinyin, reportNamePinyin)
+                .set(ReportNotifyTaskEntity::getRecipientsPinyin, recipientsPinyin));
     }
 
     @Override

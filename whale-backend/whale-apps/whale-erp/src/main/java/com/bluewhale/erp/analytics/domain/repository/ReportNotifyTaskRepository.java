@@ -66,6 +66,25 @@ public interface ReportNotifyTaskRepository {
     long countTasks(String status, String channel, String keyword);
 
     /**
+     * 查询拼音检索列为空的任务（用于存量回填）。
+     *
+     * @param limit 单批最大条数
+     * @return 待回填任务（创建时间升序）
+     */
+    List<ReportNotifyTask> listMissingPinyin(int limit);
+
+    /**
+     * 回填拼音检索列。
+     *
+     * @param id                 任务ID
+     * @param scheduleNamePinyin 计划名称检索串
+     * @param reportNamePinyin   报表名称检索串
+     * @param recipientsPinyin   接收人检索串
+     * @return 受影响行数
+     */
+    int updatePinyin(Long id, String scheduleNamePinyin, String reportNamePinyin, String recipientsPinyin);
+
+    /**
      * 查询早于阈值的终态任务（SUCCESS / FAILED）。
      *
      * @param threshold 更新时间阈值

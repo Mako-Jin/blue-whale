@@ -49,5 +49,14 @@ public class ReportNotifyProperties {
 
         /** 单次清理最大任务数 */
         private int cleanupBatchSize = 200;
+
+        /** 拼音检索列回填开关 */
+        private boolean pinyinBackfillEnabled = true;
+
+        /** 拼音回填单批条数 */
+        private int pinyinBackfillBatchSize = 200;
+
+        /** 拼音回填单轮最大批次数 */
+        private int pinyinBackfillMaxBatches = 50;
     }
 }
