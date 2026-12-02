@@ -33,6 +33,14 @@ spring:
       max-lifetime: ${DB_POOL_MAX_LIFETIME_MS:1800000}
       keepalive-time: ${DB_POOL_KEEPALIVE_MS:120000}
       leak-detection-threshold: ${DB_POOL_LEAK_DETECTION_MS:60000}
+  # 分布式锁（报表计划调度多实例互斥）；本机 Redis 不启用 requirepass，
+  # 此处不写 password 占位符，避免空串被 Redisson 当作密码发送 AUTH 导致启动失败
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      database: ${REDIS_DATABASE:0}
+      timeout: ${REDIS_TIMEOUT_MS:3000}
   # REQ-SEC-022：Flyway 数据库版本化（阶段 4 铺开），脚本位于 classpath:db/migration
   flyway:
     enabled: ${WHALE_FLYWAY_ENABLED:true}
