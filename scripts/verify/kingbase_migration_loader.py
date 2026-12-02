@@ -112,16 +112,32 @@ UPDATE_JOIN = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-# 金仓保留字列名（如 level）需反引号引用；仅匹配列定义行，避免误伤字符串
+# MySQL 常用字符串/主键函数：金仓按 PostgreSQL 语义改写
+LOCATE_FUNC = re.compile(
+    r"LOCATE\s*\(\s*('(?:[^']|'')*'|[^,()]+?)\s*,\s*([^(),]+?)\s*\)", re.IGNORECASE)
+SUBSTRING_INDEX_FUNC = re.compile(
+    r"SUBSTRING_INDEX\s*\(\s*([^,]+?)\s*,\s*'([^']*)'\s*,\s*(\d+)\s*\)",
+    re.IGNORECASE)
+UUID_SHORT_FUNC = re.compile(r"UUID_SHORT\s*\(\s*\)", re.IGNORECASE)
+
+# 金仓保留字列名（level/online 等）需反引号引用；仅匹配列定义行，避免误伤字符串
 RESERVED_COLUMN_DEF = re.compile(
-    r"(?mi)^(\s*)(level)(\s+)(?=(?:VARCHAR|BIGINT|INT|TINYINT|SMALLINT|DATETIME|"
+    r"(?mi)^(\s*)(level|online)(\s+)(?=(?:VARCHAR|BIGINT|INT|TINYINT|SMALLINT|DATETIME|"
     r"DECIMAL|TEXT|JSON|CHAR|BOOLEAN|TIMESTAMP|DATE|DOUBLE|FLOAT|NUMERIC)\b)",
 )
 
-# 种子数据 INSERT 的列清单同样含保留字（如 level），需逐个引用
+# 种子数据 INSERT 的列清单同样含保留字（如 level/online），需逐个引用
 INSERT_COLUMNS = re.compile(
     r"(?is)\bINSERT\s+(?:IGNORE\s+)?INTO\s+[`\w.]+\s*\(([^)]*)\)")
-BARE_LEVEL = re.compile(r"(?<![`\w])level(?![`\w])", re.IGNORECASE)
+BARE_RESERVED = re.compile(r"(?<![`\w])(level|online)(?![`\w])", re.IGNORECASE)
+
+# MySQL 全文/空间索引在金仓无对应实现：整段移除（搜索仍可走扫描/应用层）
+FULLTEXT_INLINE = re.compile(
+    r"(?is),?\s*(?:FULLTEXT|SPATIAL)\s+(?:KEY|INDEX)\s+`?[A-Za-z_]\w*`?\s*"
+    r"\([^)]*\)(?:\s+WITH\s+PARSER\s+\w+)?")
+FULLTEXT_ALTER = re.compile(
+    r"(?im)^[ \t]*ALTER\s+TABLE\s+\S+\s+ADD\s+(?:FULLTEXT|SPATIAL)\s+(?:KEY|INDEX)\s+"
+    r"`?[A-Za-z_]\w*`?\s*\([^)]*\)(?:\s+WITH\s+PARSER\s+\w+)?\s*;")
 
 # 迁移脚本在空库按版本顺序执行，但 V1 基线已折叠部分增量列：统一改为幂等 DDL
 ADD_COLUMN_IDEMPOTENT = re.compile(
@@ -175,7 +191,7 @@ def _strip_index_prefix_lengths(sql: str) -> str:
             continue
         pieces.append(sql[pos:start])
         inner = INDEX_PREFIX_LENGTH.sub(r"\1", sql[start:i - 1])
-        pieces.append(BARE_LEVEL.sub("`level`", inner))
+        pieces.append(BARE_RESERVED.sub(r"`\1`", inner))
         pos = i - 1
     pieces.append(sql[pos:])
     return "".join(pieces)
@@ -215,8 +231,20 @@ def translate(sql: str) -> str:
                    f"FROM {m.group(3)} {m.group(4)} "
                    f"WHERE ({m.group(5)}) AND ({m.group(7)});"), sql)
 
+    # 3.3 MySQL 字符串/主键函数按金仓语义改写
+    sql = LOCATE_FUNC.sub(
+        lambda m: f"strpos({m.group(2).strip()}, {m.group(1).strip()})", sql)
+    sql = SUBSTRING_INDEX_FUNC.sub(
+        lambda m: f"split_part({m.group(1).strip()}, '{m.group(2)}', {m.group(3)})", sql)
+    sql = UUID_SHORT_FUNC.sub(
+        "ABS(HASHTEXT(clock_timestamp()::text || random()::text))", sql)
+
     # 4. AFTER 物理排序
     sql = AFTER_CLAUSE.sub("", sql)
+
+    # 4.0 全文/空间索引（含 WITH PARSER ngram）金仓无对应实现，整段移除
+    sql = FULLTEXT_ALTER.sub("", sql)
+    sql = FULLTEXT_INLINE.sub("", sql)
 
     # 4.1 索引前缀长度（MySQL 专用）去掉，保留列名
     sql = _strip_index_prefix_lengths(sql)
@@ -252,7 +280,7 @@ def translate(sql: str) -> str:
     sql = RESERVED_COLUMN_DEF.sub(lambda m: f"{m.group(1)}`{m.group(2)}`{m.group(3)}", sql)
 
     def _quote_insert_cols(match: re.Match) -> str:
-        cols = BARE_LEVEL.sub("`level`", match.group(1))
+        cols = BARE_RESERVED.sub(r"`\1`", match.group(1))
         return (match.string[match.start():match.start(1)]
                 + cols + match.string[match.end(1):match.end()])
 
