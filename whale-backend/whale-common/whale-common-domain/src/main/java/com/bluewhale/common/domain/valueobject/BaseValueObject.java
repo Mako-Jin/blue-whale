@@ -1,5 +1,6 @@
 package com.bluewhale.common.domain.valueobject;
 
+import java.io.Serial;
 import java.util.Objects;
 
 /**
@@ -10,6 +11,7 @@ import java.util.Objects;
 public abstract class BaseValueObject implements ValueObject {
 
     /** 序列化版本号 */
+    @Serial
     private static final long serialVersionUID = 1L;
 
     @Override

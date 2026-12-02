@@ -3,6 +3,7 @@ package com.bluewhale.common.domain.valueobject;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.domain.exception.DomainException;
 
+import java.io.Serial;
 import java.util.Objects;
 
 /**
@@ -17,6 +18,7 @@ import java.util.Objects;
 public abstract class Identifier<T> implements ValueObject {
 
     /** 序列化版本号 */
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /** 底层标识值，构造后不可变 */
