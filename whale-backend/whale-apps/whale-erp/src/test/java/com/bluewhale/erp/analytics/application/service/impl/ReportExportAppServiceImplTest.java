@@ -1,10 +1,12 @@
 package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.event.ReportExportTaskCreatedEvent;
 import com.bluewhale.erp.analytics.application.port.ReportFileStorePort;
 import com.bluewhale.erp.analytics.application.service.ReportExportAppService;
 import com.bluewhale.erp.analytics.application.view.ReportExportTaskView;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.ReportDefinition;
 import com.bluewhale.erp.analytics.domain.model.ReportExportFormat;
 import com.bluewhale.erp.analytics.domain.model.ReportExportStatus;
@@ -18,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -147,6 +150,50 @@ class ReportExportAppServiceImplTest {
 
         assertEquals(ErpErrorCode.REPORT_EXPORT_TASK_NOT_FOUND, exception.getCode());
         assertNotNull(exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("导出任务分页返回视图列表")
+    void shouldPageTasks() {
+        when(taskRepository.countTasks(any())).thenReturn(1L);
+        when(taskRepository.pageTasks(any())).thenReturn(List.of(task(ReportExportStatus.SUCCESS)));
+
+        PageResult<ReportExportTaskView> page = service.pageTasks(new AnalyticsQuery());
+
+        assertEquals(1L, page.getTotal());
+        assertEquals(1, page.getRecords().size());
+        assertEquals("RPTEXP-1", page.getRecords().get(0).getTaskNo());
+    }
+
+    @Test
+    @DisplayName("重试失败任务按原参数创建新任务")
+    void shouldRetryFailedTask() {
+        when(taskRepository.findByTaskNo("RPTEXP-1"))
+                .thenReturn(Optional.of(task(ReportExportStatus.FAILED)));
+        when(reportRepository.findDefinitionByNo("RPT-001"))
+                .thenReturn(Optional.of(definition("RPT-001")));
+        when(taskRepository.countByPrefix(any())).thenReturn(0L);
+
+        ReportExportTaskView view = service.retry("RPTEXP-1");
+
+        assertTrue(view.getTaskNo().endsWith("-0001"));
+        assertEquals(ReportExportStatus.PENDING.name(), view.getStatus());
+        assertEquals("RPT-001", view.getReportNo());
+        verify(taskRepository).insert(any(ReportExportTask.class));
+        verify(eventPublisher).publishEvent(any(ReportExportTaskCreatedEvent.class));
+    }
+
+    @Test
+    @DisplayName("非失败任务不允许重试")
+    void shouldRejectRetryNonFailedTask() {
+        when(taskRepository.findByTaskNo("RPTEXP-1"))
+                .thenReturn(Optional.of(task(ReportExportStatus.SUCCESS)));
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.retry("RPTEXP-1"));
+
+        assertEquals(ErpErrorCode.REPORT_EXPORT_TASK_STATE_INVALID, exception.getCode());
+        verify(taskRepository, never()).insert(any(ReportExportTask.class));
     }
 
     /**

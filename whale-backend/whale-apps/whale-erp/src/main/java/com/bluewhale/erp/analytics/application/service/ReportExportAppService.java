@@ -1,6 +1,8 @@
 package com.bluewhale.erp.analytics.application.service;
 
+import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.view.ReportExportTaskView;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 
 import java.time.LocalDate;
 
@@ -31,6 +33,22 @@ public interface ReportExportAppService {
      * @return 导出任务
      */
     ReportExportTaskView get(String taskNo);
+
+    /**
+     * 分页查询导出任务。
+     *
+     * @param query 查询条件
+     * @return 分页结果
+     */
+    PageResult<ReportExportTaskView> pageTasks(AnalyticsQuery query);
+
+    /**
+     * 重试失败的导出任务（按原报表/格式/期间创建新任务）。
+     *
+     * @param taskNo 任务编号
+     * @return 新导出任务
+     */
+    ReportExportTaskView retry(String taskNo);
 
     /**
      * 代理下载导出文件。

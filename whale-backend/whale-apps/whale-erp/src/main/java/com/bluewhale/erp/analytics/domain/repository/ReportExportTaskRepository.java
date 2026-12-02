@@ -1,7 +1,9 @@
 package com.bluewhale.erp.analytics.domain.repository;
 
+import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.ReportExportTask;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -40,4 +42,20 @@ public interface ReportExportTaskRepository {
      * @return 数量
      */
     long countByPrefix(String prefix);
+
+    /**
+     * 分页查询导出任务（关键字匹配任务号/报表号，状态可选）。
+     *
+     * @param query 查询条件
+     * @return 导出任务
+     */
+    List<ReportExportTask> pageTasks(AnalyticsQuery query);
+
+    /**
+     * 统计导出任务。
+     *
+     * @param query 查询条件
+     * @return 总条数
+     */
+    long countTasks(AnalyticsQuery query);
 }

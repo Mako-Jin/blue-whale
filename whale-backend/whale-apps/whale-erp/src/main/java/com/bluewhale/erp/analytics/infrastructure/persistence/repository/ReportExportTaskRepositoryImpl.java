@@ -1,6 +1,8 @@
 package com.bluewhale.erp.analytics.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.ReportExportFormat;
 import com.bluewhale.erp.analytics.domain.model.ReportExportStatus;
 import com.bluewhale.erp.analytics.domain.model.ReportExportTask;
@@ -9,7 +11,9 @@ import com.bluewhale.erp.analytics.infrastructure.persistence.entity.ReportExpor
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.ReportExportTaskMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
+import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -50,6 +54,38 @@ public class ReportExportTaskRepositoryImpl implements ReportExportTaskRepositor
     public long countByPrefix(String prefix) {
         return reportExportTaskMapper.selectCount(new LambdaQueryWrapper<ReportExportTaskEntity>()
                 .likeRight(ReportExportTaskEntity::getTaskNo, prefix));
+    }
+
+    @Override
+    public List<ReportExportTask> pageTasks(AnalyticsQuery query) {
+        Page<ReportExportTaskEntity> page = reportExportTaskMapper.selectPage(
+                new Page<>(Math.max(query.getCurrent(), 1L), Math.max(query.getSize(), 1L)),
+                taskFilter(query));
+        return page.getRecords().stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public long countTasks(AnalyticsQuery query) {
+        return reportExportTaskMapper.selectCount(taskFilter(query));
+    }
+
+    /**
+     * 构建导出任务查询条件。
+     *
+     * @param query 查询条件
+     * @return Lambda 条件
+     */
+    private LambdaQueryWrapper<ReportExportTaskEntity> taskFilter(AnalyticsQuery query) {
+        LambdaQueryWrapper<ReportExportTaskEntity> wrapper = new LambdaQueryWrapper<>();
+        if (StringUtils.hasText(query.getKeyword())) {
+            wrapper.and(w -> w.like(ReportExportTaskEntity::getTaskNo, query.getKeyword())
+                    .or().like(ReportExportTaskEntity::getReportNo, query.getKeyword()));
+        }
+        if (StringUtils.hasText(query.getStatus())) {
+            wrapper.eq(ReportExportTaskEntity::getStatus, query.getStatus());
+        }
+        return wrapper.orderByDesc(ReportExportTaskEntity::getCreateTime)
+                .orderByDesc(ReportExportTaskEntity::getId);
     }
 
     /**

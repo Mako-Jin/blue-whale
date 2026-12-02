@@ -293,6 +293,42 @@ public class AnalyticsReportController {
     }
 
     /**
+     * 分页查询报表异步导出任务。
+     *
+     * @param query 查询条件
+     * @param current 后端风格页码
+     * @param pageNum 前端风格页码
+     * @param size 后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 分页结果
+     */
+    @GetMapping("/export/task/page")
+    @RequirePermission("sys:erp:bi:report:export")
+    public Result<PageResult<ReportExportTaskView>> pageExportTasks(
+            @ModelAttribute AnalyticsQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(reportExportAppService.pageTasks(query));
+    }
+
+    /**
+     * 重试失败的报表异步导出任务（按原参数创建新任务）。
+     *
+     * @param taskNo 任务编号
+     * @return 新导出任务
+     */
+    @PostMapping("/export/task/{taskNo}/retry")
+    @RequirePermission("sys:erp:bi:report:export")
+    @AuditLog(operation = "重试报表异步导出", targetType = "erp_bi_report_export_task", type = OperateType.UPDATE)
+    public Result<ReportExportTaskView> retryExportTask(@PathVariable String taskNo) {
+        return Result.ok(reportExportAppService.retry(taskNo));
+    }
+
+    /**
      * 下载报表异步导出文件（成功后经本服务代理流式回传）。
      *
      * @param taskNo 任务编号

@@ -1,10 +1,12 @@
 package com.bluewhale.erp.analytics.application.service.impl;
 
+import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.erp.analytics.application.event.ReportExportTaskCreatedEvent;
 import com.bluewhale.erp.analytics.application.port.ReportFileStorePort;
 import com.bluewhale.erp.analytics.application.service.ReportExportAppService;
 import com.bluewhale.erp.analytics.application.view.ReportExportTaskView;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.ReportExportFormat;
 import com.bluewhale.erp.analytics.domain.model.ReportExportStatus;
 import com.bluewhale.erp.analytics.domain.model.ReportExportTask;
@@ -77,6 +79,25 @@ public class ReportExportAppServiceImpl implements ReportExportAppService {
     @Override
     public ReportExportTaskView get(String taskNo) {
         return toView(requireTask(taskNo));
+    }
+
+    @Override
+    public PageResult<ReportExportTaskView> pageTasks(AnalyticsQuery query) {
+        long total = reportExportTaskRepository.countTasks(query);
+        return PageResult.of(reportExportTaskRepository.pageTasks(query).stream()
+                .map(this::toView).toList(), total, query.getCurrent(), query.getSize());
+    }
+
+    @Override
+    @Transactional
+    public ReportExportTaskView retry(String taskNo) {
+        ReportExportTask failed = requireTask(taskNo);
+        if (failed.getStatus() != ReportExportStatus.FAILED) {
+            throw ErpErrorCode.exception(ErpErrorCode.REPORT_EXPORT_TASK_STATE_INVALID,
+                    "仅失败的导出任务可重试");
+        }
+        return create(failed.getReportNo(), failed.getFormat().name(),
+                failed.getFromDate(), failed.getToDate(), failed.getRequestedBy());
     }
 
     @Override

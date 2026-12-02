@@ -55,9 +55,11 @@ import {
   pageAlertPlans,
   pageAlertRules,
   pageReportDefinitions,
+  pageReportExportTasks,
   pageReportSchedules,
   queryCube,
   refreshCockpit,
+  retryReportExportTask,
   runReportSchedule,
   updateAlertRule,
   updateReportDefinition,
@@ -69,11 +71,20 @@ import {
   type CockpitView,
   type CubeResult,
   type ReportDefinitionView,
+  type ReportExportTaskView,
   type ReportScheduleView,
 } from '../api/bi';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/messages';
 import { hasPermission } from '../utils/permission';
+
+/** 报表异步导出任务状态文案 */
+const TASK_STATUS_LABEL: Record<string, MessageKey> = {
+  PENDING: 'bi.report.taskStatus.PENDING',
+  RUNNING: 'bi.report.taskStatus.RUNNING',
+  SUCCESS: 'bi.report.taskStatus.SUCCESS',
+  FAILED: 'bi.report.taskStatus.FAILED',
+};
 
 /** 当前期间 yyyyMM */
 function currentPeriod(): string {
@@ -463,6 +474,7 @@ function ReportTab() {
   const { t } = useI18n();
   const [definitions, setDefinitions] = useState<ReportDefinitionView[]>([]);
   const [schedules, setSchedules] = useState<ReportScheduleView[]>([]);
+  const [tasks, setTasks] = useState<ReportExportTaskView[]>([]);
   const [loading, setLoading] = useState(false);
   const [definitionOpen, setDefinitionOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -470,6 +482,15 @@ function ReportTab() {
   const [editingSchedule, setEditingSchedule] = useState<ReportScheduleView | null>(null);
   const [definitionForm] = Form.useForm();
   const [scheduleForm] = Form.useForm();
+
+  const loadTasks = useCallback(async () => {
+    try {
+      const page = await pageReportExportTasks({ size: 20 });
+      setTasks(page.records);
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -485,7 +506,8 @@ function ReportTab() {
     } finally {
       setLoading(false);
     }
-  }, []);
+    await loadTasks();
+  }, [loadTasks]);
 
   useEffect(() => {
     void load();
@@ -590,8 +612,29 @@ function ReportTab() {
       } else {
         message.warning(t('bi.report.exportAsyncTimeout'));
       }
+      void loadTasks();
     } catch (error) {
       message.destroy(key);
+      message.error((error as Error).message);
+      void loadTasks();
+    }
+  };
+
+  const downloadTask = async (record: ReportExportTaskView) => {
+    try {
+      const { blob, filename } = await downloadReportExportTask(record.taskNo);
+      downloadBlob(blob, filename || `${record.taskNo}.xlsx`);
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
+  const retryTask = async (record: ReportExportTaskView) => {
+    try {
+      const task = await retryReportExportTask(record.taskNo);
+      message.success(t('bi.report.taskRetried', { taskNo: task.taskNo }));
+      await loadTasks();
+    } catch (error) {
       message.error((error as Error).message);
     }
   };
@@ -732,6 +775,52 @@ function ReportTab() {
     },
   ];
 
+  const taskColumns: TableProps<ReportExportTaskView>['columns'] = [
+    { title: t('bi.report.taskNo'), dataIndex: 'taskNo', key: 'taskNo', width: 190 },
+    { title: t('bi.report.reportNo'), dataIndex: 'reportNo', key: 'reportNo', width: 130 },
+    { title: t('bi.report.taskFormat'), dataIndex: 'format', key: 'format', width: 80 },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value: string) => {
+        const key = TASK_STATUS_LABEL[value];
+        const color =
+          value === 'SUCCESS'
+            ? 'green'
+            : value === 'FAILED'
+              ? 'red'
+              : value === 'RUNNING'
+                ? 'blue'
+                : 'default';
+        return <Tag color={color}>{key ? t(key) : value}</Tag>;
+      },
+    },
+    { title: t('bi.report.taskRows'), dataIndex: 'rowCount', key: 'rowCount', width: 90 },
+    { title: t('bi.report.taskCreatedAt'), dataIndex: 'createTime', key: 'createTime', width: 170 },
+    { title: t('bi.report.taskError'), dataIndex: 'errorMessage', key: 'errorMessage', ellipsis: true },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 160,
+      render: (_, record) => (
+        <Space>
+          {record.status === 'SUCCESS' ? (
+            <Button size="small" onClick={() => void downloadTask(record)}>
+              {t('bi.report.taskDownload')}
+            </Button>
+          ) : null}
+          {record.status === 'FAILED' ? (
+            <Button size="small" onClick={() => void retryTask(record)}>
+              {t('bi.report.taskRetry')}
+            </Button>
+          ) : null}
+        </Space>
+      ),
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space>
@@ -759,6 +848,23 @@ function ReportTab() {
           loading={loading}
           columns={scheduleColumns}
           dataSource={schedules}
+          pagination={false}
+        />
+      </Card>
+      <Card
+        title={t('bi.report.taskCard')}
+        size="small"
+        extra={
+          <Button size="small" onClick={() => void loadTasks()}>
+            {t('common.refresh')}
+          </Button>
+        }
+      >
+        <Table
+          rowKey="taskNo"
+          loading={loading}
+          columns={taskColumns}
+          dataSource={tasks}
           pagination={false}
         />
       </Card>

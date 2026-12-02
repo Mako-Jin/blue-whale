@@ -489,6 +489,22 @@ export function getReportExportTask(taskNo: string): Promise<ReportExportTaskVie
   );
 }
 
+/** 分页查询报表异步导出任务 */
+export function pageReportExportTasks(
+  params: BiQueryParams = {},
+): Promise<PageResult<ReportExportTaskView>> {
+  return http.get<PageResult<ReportExportTaskView>>(
+    `/erp/v1/bi/report/export/task/page?${buildQuery(params)}`,
+  );
+}
+
+/** 重试失败的报表异步导出任务（按原参数创建新任务） */
+export function retryReportExportTask(taskNo: string): Promise<ReportExportTaskView> {
+  return http.post<ReportExportTaskView>(
+    `/erp/v1/bi/report/export/task/${encodeURIComponent(taskNo)}/retry`,
+  );
+}
+
 /** 下载报表异步导出文件（任务成功后调用） */
 export function downloadReportExportTask(
   taskNo: string,
