@@ -132,9 +132,10 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 7. **公共日志表与实体保留字（运行期发现）**：
    - `whale-common` 的 `ApiLogFilter` / 审计切面依赖 `api_log`、`audit_log`，但 iot / assistant（两张都缺）、mail / map（缺 `api_log`）、ops-alert（缺 `audit_log`）的迁移集未建表。表现：`api_log` 缺失时异步日志刷 `relation "api_log" does not exist`（接口仍 200，日志丢失）；`audit_log` 缺失时带 `@AuditLog` 的写接口直接 500（如 iot 设备注册）。已按服务补幂等迁移（iot `V2__common_log_tables.sql`、assistant `V2__common_log_tables.sql`、mail `V6__api_log.sql`、map `V4__api_log.sql`、alert `V3__audit_log.sql`），DDL 与既有服务同构。
    - `iot_device.online` 为金仓保留字，实体字段已补 `@TableField("`online`")`；MySQL 同样接受反引号。
-8. **MySQL 兼容模式并非全语法兼容（运行期发现）**：实测金仓 `mysql` 兼容模式**支持** `INSERT IGNORE`、`IFNULL()`、`DATE_FORMAT()`、`FIND_IN_SET()`、`TIMESTAMPDIFF()`、`LAST_INSERT_ID(expr)`（会话内保持），但**不支持** `INSERT ... ON DUPLICATE KEY UPDATE`（报唯一键冲突）与 `DATE_ADD(x, INTERVAL n DAY)`（语法错误）。处置：
+8. **MySQL 兼容模式并非全语法兼容（运行期发现）**：实测金仓 `mysql` 兼容模式**支持** `INSERT IGNORE`、`IFNULL()`、`DATE_FORMAT()`、`FIND_IN_SET()`、`LOCATE()`、`SUBSTRING_INDEX()`、`TIMESTAMPDIFF()`、`LAST_INSERT_ID(expr)`（会话内保持）、`IF()`、`LIMIT offset, size`、`DELETE ... ORDER BY ... LIMIT`、`TIMESTAMPADD()`，但**不支持** `INSERT ... ON DUPLICATE KEY UPDATE`（报唯一键冲突）与 `DATE_ADD(x, INTERVAL n DAY)`（语法错误，`INTERVAL n` 处报错）。处置：
    - **自增流水**：OA `oa_sequence` 与档案 `archive_sequence` 按方言分流——MySQL 保留原写法；金仓/openGauss 改用单语句 `INSERT ... ON CONFLICT (...) DO UPDATE ... RETURNING current_value`，方法标注 `@InterceptorIgnore(tenantLine = "true")` 且 SQL 显式携带 `tenant_id`，避免租户插件改写破坏语法。实机验证：OA 发文文号 `BW-OUT-2026-001 → 002`、档号 `BW-KB_VERIFY-2026-000001` 均按序分配。
    - **报表区间**：OA 报表用 `DATE_ADD(#{to}, INTERVAL 1 DAY)` 的 6 个方法改为服务层传入 `to.plusDays(1)`，SQL 改为 `< #{toExclusive}`，与数据库方言无关；「审批效率 / 部门报销 / 用车 / 用章 / 会议室 / 公告阅读率」6 张报表实机返回 `code=0`。
+   - **通知重试时间**：论坛 outbox `fm_notify_outbox.next_retry_time` 原用 `DATE_ADD(NOW(), INTERVAL #{delaySeconds} SECOND)`，金仓语法错误；改为 `TIMESTAMPADD(SECOND, #{delaySeconds}, NOW())`，MySQL 8 与金仓 `mysql` 模式均支持，无需方言分流。
    - **JSqlParser 关键字**：`absent` 是 JSqlParser 5.2 的保留 token（数据库本身不保留），`oa_att_daily.absent` 未加引号时租户插件解析 SQL 直接抛 `ParseException`，使「考勤月报」接口 500。已给实体补 `@TableField("`absent`")`、报表原生 SQL 补反引号；并对全仓 2310 个实体字段做 JSqlParser 解析扫描，确认仅此一处冲突。
 
 **未覆盖**：多租户分页在 500+ 权限下的长请求头、达梦/openGauss/OceanBase 尚未实机验证；全仓 25 个模块已完成迁移与对象数对账，运行期冒烟已覆盖 auth/mall/CRM/ERP/告警/档案/任务/孪生/审计/config/workflow/form/message/file/pay/doc/forum/im/iot/assistant/mail/map/music/scene/video/agent/contract/mes/oa/pdm/pm/lms/party 共 33 个服务（含表单动态物理表、工作流审批、文件上传下载、IoT 设备注册、OA 文号与档案档号序列），仅 gateway 无数据库不涉及。
@@ -149,6 +150,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | `DATETIME` / `ON UPDATE CURRENT_TIMESTAMP` | `TIMESTAMP` / `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` | **更新时间由 `MetaObjectHandler.updateFill` 写入**（已存在），DDL 去掉 `ON UPDATE` |
 | `INSERT IGNORE` | `INSERT ... WHERE NOT EXISTS` / `MERGE` | 迁移脚本改为「先查后插」或服务层幂等 |
 | `ON DUPLICATE KEY UPDATE` | `INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING`（金仓/openGauss）/ `MERGE INTO`（DM） | 按方言分流，已落地 OA 序列与档案档号；MySQL 分支保持原写法 |
+| `DATE_ADD(x, INTERVAL n UNIT)` | `TIMESTAMPADD(UNIT, n, x)` | 金仓不支持 `INTERVAL n` 表达式；`TIMESTAMPADD` 两库通用，已用于论坛通知重试 |
 | `JSON` 类型 | `CLOB` / `TEXT` / `JSONB`（openGauss） | 统一按字符串列 + 应用层序列化（现状 `tool_trace_json` 即 TEXT） |
 | `UNSIGNED` | 删除，改用 CHECK 约束 | 现状未使用，避免新增 |
 | 反引号 | 双引号或裸标识符 | 一般标识符不加；与 JSqlParser/数据库关键字冲突时加反引号（`level`/`online`/`absent`），MySQL 与金仓均接受 |

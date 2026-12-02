@@ -49,7 +49,7 @@ public interface ForumNotifyOutboxMapper extends BaseMapper<ForumNotifyOutbox> {
      */
     @Update("UPDATE fm_notify_outbox SET retry_count = #{retryCount}, last_error = #{error}, "
             + "status = IF(#{giveUp}, 'FAILED', 'PENDING'), "
-            + "next_retry_time = DATE_ADD(NOW(), INTERVAL #{delaySeconds} SECOND), update_time = NOW() "
+            + "next_retry_time = TIMESTAMPADD(SECOND, #{delaySeconds}, NOW()), update_time = NOW() "
             + "WHERE id = #{id} AND status = 'PENDING'")
     int markFailed(@Param("id") Long id,
                    @Param("error") String error,
