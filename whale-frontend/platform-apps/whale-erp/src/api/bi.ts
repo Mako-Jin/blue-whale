@@ -512,6 +512,39 @@ export function downloadReportExportTask(
   return download(`/erp/v1/bi/report/export/task/${encodeURIComponent(taskNo)}/download`);
 }
 
+/** 报表计划通知任务（重试队列运维视图） */
+export interface ReportNotifyTaskView {
+  id: number;
+  scheduleNo: string;
+  scheduleName?: string;
+  reportNo: string;
+  reportName?: string;
+  channel: string;
+  recipients?: string;
+  runTime: string;
+  status: string;
+  attemptCount: number;
+  nextRetryTime?: string;
+  lastError?: string;
+  createTime?: string;
+}
+
+/** 分页查询报表计划通知任务 */
+export function pageReportNotifyTasks(
+  params: BiQueryParams = {},
+): Promise<PageResult<ReportNotifyTaskView>> {
+  return http.get<PageResult<ReportNotifyTaskView>>(
+    `/erp/v1/bi/report/notify/task/page?${buildQuery(params)}`,
+  );
+}
+
+/** 人工重投失败的通知任务 */
+export function retryReportNotifyTask(id: number): Promise<ReportNotifyTaskView> {
+  return http.post<ReportNotifyTaskView>(
+    `/erp/v1/bi/report/notify/task/${encodeURIComponent(String(id))}/retry`,
+  );
+}
+
 /** 报表计划分页 */
 export function pageReportSchedules(
   params: BiQueryParams = {},

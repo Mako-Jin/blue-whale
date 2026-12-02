@@ -15,16 +15,21 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
+import org.springframework.util.DigestUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * whale-file 内网文件端口实现（报表异步导出）。
@@ -46,6 +51,9 @@ public class ReportFileClient implements ReportFileStorePort {
 
     /** 内网上传路径 */
     private static final String UPLOAD_PATH = "/file/v1/internal/upload";
+
+    /** 内网秒传路径 */
+    private static final String RAPID_PATH = "/file/v1/internal/upload/rapid";
 
     /** 内网分片初始化路径 */
     private static final String CHUNK_INIT_PATH = "/file/v1/internal/upload/chunk/init";
@@ -79,6 +87,9 @@ public class ReportFileClient implements ReportFileStorePort {
     /** 超过该字节数走分片上传 */
     private final long chunkThresholdBytes;
 
+    /** 分片上传失败后的最大续传重试次数 */
+    private final int chunkMaxRetries;
+
     /**
      * 构造内网文件客户端。
      *
@@ -88,18 +99,21 @@ public class ReportFileClient implements ReportFileStorePort {
      * @param bucket               导出文件桶
      * @param timeoutSeconds       连接/读取超时秒数
      * @param chunkThresholdBytes  分片上传阈值（字节）
+     * @param chunkMaxRetries      分片失败后续传重试次数
      */
     public ReportFileClient(DiscoveryClient discoveryClient,
                             @Value("${whale.erp.file.base-url:}") String baseUrl,
                             @Value("${whale.erp.file.service-name:whale-service-file}") String serviceName,
                             @Value("${whale.erp.file.bucket:bluewhale-erp-export}") String bucket,
                             @Value("${whale.erp.file.timeout-seconds:30}") long timeoutSeconds,
-                            @Value("${whale.erp.file.chunk-threshold-bytes:20971520}") long chunkThresholdBytes) {
+                            @Value("${whale.erp.file.chunk-threshold-bytes:20971520}") long chunkThresholdBytes,
+                            @Value("${whale.erp.file.chunk-max-retries:3}") int chunkMaxRetries) {
         this.discoveryClient = discoveryClient;
         this.baseUrl = StringUtils.hasText(baseUrl) ? trimTrailingSlash(baseUrl) : null;
         this.serviceName = serviceName;
         this.bucket = bucket;
         this.chunkThresholdBytes = chunkThresholdBytes;
+        this.chunkMaxRetries = Math.max(chunkMaxRetries, 0);
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(timeoutSeconds));
         factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
@@ -108,10 +122,45 @@ public class ReportFileClient implements ReportFileStorePort {
 
     @Override
     public Long upload(byte[] content, String fileName, Long userId) {
+        String md5 = DigestUtils.md5DigestAsHex(content);
+        Long rapidFileId = tryRapidUpload(content.length, fileName, md5, userId);
+        if (rapidFileId != null) {
+            log.info("[ERP] 报表导出文件命中秒传: fileName={}, fileId={}", fileName, rapidFileId);
+            return rapidFileId;
+        }
         if (content.length > chunkThresholdBytes) {
-            return uploadInChunks(content, fileName, userId);
+            return uploadInChunks(content, fileName, userId, md5);
         }
         return uploadSimple(content, fileName, userId);
+    }
+
+    /**
+     * 秒传探测：命中时直接复用已有文件，未命中或探测失败返回 {@code null} 继续正常上传。
+     *
+     * @param size     文件字节数
+     * @param fileName 文件名
+     * @param md5      文件 MD5
+     * @param userId   发起人用户ID
+     * @return 命中的文件ID；未命中返回 {@code null}
+     */
+    private Long tryRapidUpload(long size, String fileName, String md5, Long userId) {
+        try {
+            Map<String, Object> data = dataMap(postJson(RAPID_PATH,
+                    Map.of("fileName", fileName, "md5", md5, "size", size), userId));
+            if (!Boolean.TRUE.equals(data.get("hit"))) {
+                return null;
+            }
+            Object file = data.get("file");
+            if (file instanceof Map<?, ?> fileMap) {
+                Map<String, Object> fileData = new java.util.LinkedHashMap<>();
+                fileMap.forEach((key, value) -> fileData.put(String.valueOf(key), value));
+                return extractFileId(fileData);
+            }
+            return null;
+        } catch (Exception exception) {
+            log.debug("[ERP] 秒传探测不可用，转普通上传: fileName={}, error={}", fileName, exception.getMessage());
+            return null;
+        }
     }
 
     @Override
@@ -185,29 +234,47 @@ public class ReportFileClient implements ReportFileStorePort {
     }
 
     /**
-     * 内网分片上传：init → 逐片 part → complete。
+     * 内网分片上传：按内容指纹复用会话（断点续传）→ 跳过已传分片 → complete。
+     *
+     * <p>uploadId 由「文件名 + 大小 + MD5」确定性生成：同一次导出的重试会复用同一会话，
+     * 文件服务按会话返回已上传分片索引，客户端只补传缺失分片；单次调用内分片失败也会
+     * 重新 init 刷新进度后继续，最多重试 {@code whale.erp.file.chunk-max-retries} 次。</p>
      *
      * @param content  文件字节流
      * @param fileName 文件名
      * @param userId   发起人用户ID
+     * @param md5      文件 MD5
      * @return 文件ID
      */
-    private Long uploadInChunks(byte[] content, String fileName, Long userId) {
-        Map<String, Object> initData = dataMap(postJson(CHUNK_INIT_PATH,
-                Map.of("fileName", fileName, "size", content.length, "bucket", bucket), userId));
-        Object uploadIdValue = initData.get("uploadId");
-        Object chunkSizeValue = initData.get("chunkSize");
-        if (!(uploadIdValue instanceof String uploadId) || !StringUtils.hasText(uploadId)
-                || !(chunkSizeValue instanceof Number chunkSizeNumber)
-                || chunkSizeNumber.longValue() <= 0) {
-            throw ErpErrorCode.exception(ErpErrorCode.REPORT_EXPORT_FAILED, "文件服务分片初始化响应异常");
+    private Long uploadInChunks(byte[] content, String fileName, Long userId, String md5) {
+        String uploadId = resumeUploadId(fileName, content.length, md5);
+        Map<String, Object> initData = initChunk(uploadId, content.length, fileName, userId);
+        long chunkSize = chunkSizeOf(initData);
+        Set<Integer> uploaded = indexesOf(initData.get("uploadedIndexes"));
+        if (!uploaded.isEmpty()) {
+            log.info("[ERP] 报表导出分片续传：uploadId={}, 已传分片={}", uploadId, uploaded.size());
         }
-        long chunkSize = chunkSizeNumber.longValue();
+        int retries = 0;
         int index = 0;
         int offset = 0;
         while (offset < content.length) {
             int length = (int) Math.min(chunkSize, content.length - offset);
-            uploadPart(uploadId, index, Arrays.copyOfRange(content, offset, offset + length), userId);
+            if (!uploaded.contains(index)) {
+                byte[] part = Arrays.copyOfRange(content, offset, offset + length);
+                try {
+                    uploadPart(uploadId, index, part, userId);
+                } catch (RuntimeException exception) {
+                    if (retries >= chunkMaxRetries) {
+                        throw exception;
+                    }
+                    retries++;
+                    log.warn("[ERP] 分片上传中断，刷新进度后继续: uploadId={}, index={}, retry={}",
+                            uploadId, index, retries);
+                    uploaded = indexesOf(initChunk(uploadId, content.length, fileName, userId)
+                            .get("uploadedIndexes"));
+                    continue;
+                }
+            }
             offset += length;
             index++;
         }
@@ -215,6 +282,65 @@ public class ReportFileClient implements ReportFileStorePort {
                 Map.of("uploadId", uploadId, "fileName", fileName, "size", content.length, "bucket", bucket),
                 userId));
         return extractFileId(completeData);
+    }
+
+    /**
+     * 生成确定性上传会话 ID：同一次导出重试复用同一会话，实现跨调用断点续传。
+     *
+     * @param fileName 文件名
+     * @param size     文件字节数
+     * @param md5      文件 MD5
+     * @return 标准 UUID 字符串
+     */
+    static String resumeUploadId(String fileName, long size, String md5) {
+        String seed = fileName + "|" + size + "|" + md5;
+        return UUID.nameUUIDFromBytes(seed.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    /**
+     * 初始化分片上传会话（传入 uploadId 时保留已上传分片）。
+     *
+     * @param uploadId 上传会话 ID
+     * @param size     文件字节数
+     * @param fileName 文件名
+     * @param userId   发起人用户ID
+     * @return data 映射
+     */
+    private Map<String, Object> initChunk(String uploadId, long size, String fileName, Long userId) {
+        return dataMap(postJson(CHUNK_INIT_PATH, Map.of("fileName", fileName, "size", size,
+                "bucket", bucket, "uploadId", uploadId), userId));
+    }
+
+    /**
+     * 从初始化响应中解析分片大小。
+     *
+     * @param initData 初始化 data 映射
+     * @return 分片字节数
+     */
+    private static long chunkSizeOf(Map<String, Object> initData) {
+        Object chunkSizeValue = initData.get("chunkSize");
+        if (!(chunkSizeValue instanceof Number chunkSizeNumber) || chunkSizeNumber.longValue() <= 0) {
+            throw ErpErrorCode.exception(ErpErrorCode.REPORT_EXPORT_FAILED, "文件服务分片初始化响应异常");
+        }
+        return chunkSizeNumber.longValue();
+    }
+
+    /**
+     * 解析已上传分片索引集合。
+     *
+     * @param value 响应中的 uploadedIndexes
+     * @return 索引集合
+     */
+    private static Set<Integer> indexesOf(Object value) {
+        Set<Integer> indexes = new HashSet<>();
+        if (value instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Number number) {
+                    indexes.add(number.intValue());
+                }
+            }
+        }
+        return indexes;
     }
 
     /**

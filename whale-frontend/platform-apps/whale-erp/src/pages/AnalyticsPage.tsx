@@ -56,10 +56,12 @@ import {
   pageAlertRules,
   pageReportDefinitions,
   pageReportExportTasks,
+  pageReportNotifyTasks,
   pageReportSchedules,
   queryCube,
   refreshCockpit,
   retryReportExportTask,
+  retryReportNotifyTask,
   runReportSchedule,
   updateAlertRule,
   updateReportDefinition,
@@ -72,6 +74,7 @@ import {
   type CubeResult,
   type ReportDefinitionView,
   type ReportExportTaskView,
+  type ReportNotifyTaskView,
   type ReportScheduleView,
 } from '../api/bi';
 import { useI18n } from '../i18n';
@@ -84,6 +87,13 @@ const TASK_STATUS_LABEL: Record<string, MessageKey> = {
   RUNNING: 'bi.report.taskStatus.RUNNING',
   SUCCESS: 'bi.report.taskStatus.SUCCESS',
   FAILED: 'bi.report.taskStatus.FAILED',
+};
+
+/** 报表计划通知渠道文案 */
+const CHANNEL_LABEL: Record<string, MessageKey> = {
+  INTERNAL: 'bi.channel.INTERNAL',
+  EMAIL: 'bi.channel.EMAIL',
+  MESSAGE: 'bi.channel.MESSAGE',
 };
 
 /** 当前期间 yyyyMM */
@@ -475,6 +485,7 @@ function ReportTab() {
   const [definitions, setDefinitions] = useState<ReportDefinitionView[]>([]);
   const [schedules, setSchedules] = useState<ReportScheduleView[]>([]);
   const [tasks, setTasks] = useState<ReportExportTaskView[]>([]);
+  const [notifyTasks, setNotifyTasks] = useState<ReportNotifyTaskView[]>([]);
   const [loading, setLoading] = useState(false);
   const [definitionOpen, setDefinitionOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -487,6 +498,15 @@ function ReportTab() {
     try {
       const page = await pageReportExportTasks({ size: 20 });
       setTasks(page.records);
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  }, []);
+
+  const loadNotifyTasks = useCallback(async () => {
+    try {
+      const page = await pageReportNotifyTasks({ size: 20 });
+      setNotifyTasks(page.records);
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -507,7 +527,8 @@ function ReportTab() {
       setLoading(false);
     }
     await loadTasks();
-  }, [loadTasks]);
+    await loadNotifyTasks();
+  }, [loadTasks, loadNotifyTasks]);
 
   useEffect(() => {
     void load();
@@ -634,6 +655,16 @@ function ReportTab() {
       const task = await retryReportExportTask(record.taskNo);
       message.success(t('bi.report.taskRetried', { taskNo: task.taskNo }));
       await loadTasks();
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
+  const retryNotifyTask = async (record: ReportNotifyTaskView) => {
+    try {
+      await retryReportNotifyTask(record.id);
+      message.success(t('bi.report.notifyRetried', { scheduleNo: record.scheduleNo }));
+      await loadNotifyTasks();
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -821,6 +852,59 @@ function ReportTab() {
     },
   ];
 
+  const notifyColumns: TableProps<ReportNotifyTaskView>['columns'] = [
+    { title: t('bi.report.scheduleNo'), dataIndex: 'scheduleNo', key: 'scheduleNo', width: 170 },
+    { title: t('bi.report.reportNo'), dataIndex: 'reportNo', key: 'reportNo', width: 130 },
+    {
+      title: t('bi.report.channel'),
+      dataIndex: 'channel',
+      key: 'channel',
+      width: 90,
+      render: (value: string) => {
+        const key = CHANNEL_LABEL[value];
+        return key ? t(key) : value;
+      },
+    },
+    {
+      title: t('common.status'),
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      render: (value: string) => {
+        const key = TASK_STATUS_LABEL[value];
+        const color = value === 'SUCCESS' ? 'green' : value === 'FAILED' ? 'red' : 'default';
+        return <Tag color={color}>{key ? t(key) : value}</Tag>;
+      },
+    },
+    {
+      title: t('bi.report.notifyAttempts'),
+      dataIndex: 'attemptCount',
+      key: 'attemptCount',
+      width: 100,
+    },
+    {
+      title: t('bi.report.notifyNextRetry'),
+      dataIndex: 'nextRetryTime',
+      key: 'nextRetryTime',
+      width: 170,
+    },
+    { title: t('bi.report.taskError'), dataIndex: 'lastError', key: 'lastError', ellipsis: true },
+    {
+      title: t('common.actions'),
+      key: 'action',
+      width: 110,
+      render: (_, record) => (
+        <Space>
+          {record.status === 'FAILED' ? (
+            <Button size="small" onClick={() => void retryNotifyTask(record)}>
+              {t('bi.report.taskRetry')}
+            </Button>
+          ) : null}
+        </Space>
+      ),
+    },
+  ];
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space>
@@ -865,6 +949,23 @@ function ReportTab() {
           loading={loading}
           columns={taskColumns}
           dataSource={tasks}
+          pagination={false}
+        />
+      </Card>
+      <Card
+        title={t('bi.report.notifyCard')}
+        size="small"
+        extra={
+          <Button size="small" onClick={() => void loadNotifyTasks()}>
+            {t('common.refresh')}
+          </Button>
+        }
+      >
+        <Table
+          rowKey="id"
+          loading={loading}
+          columns={notifyColumns}
+          dataSource={notifyTasks}
           pagination={false}
         />
       </Card>
