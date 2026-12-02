@@ -1,5 +1,6 @@
 package com.bluewhale.common.domain.event;
 
+import java.io.Serial;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -13,6 +14,7 @@ import java.util.UUID;
 public abstract class AbstractDomainEvent implements DomainEvent {
 
     /** 序列化版本号 */
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /** 事件唯一标识 */

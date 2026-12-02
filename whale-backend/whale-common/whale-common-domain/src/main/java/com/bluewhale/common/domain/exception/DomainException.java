@@ -3,6 +3,8 @@ package com.bluewhale.common.domain.exception;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 
+import java.io.Serial;
+
 /**
  * 领域异常：表达领域不变量违规或领域规则冲突，继承 {@link BizException} 以便统一异常处理。
  *
@@ -11,6 +13,7 @@ import com.bluewhale.common.core.exception.ErrorCode;
 public class DomainException extends BizException {
 
     /** 序列化版本号 */
+    @Serial
     private static final long serialVersionUID = 1L;
 
     /**
