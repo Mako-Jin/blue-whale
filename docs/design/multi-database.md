@@ -1,6 +1,6 @@
 # 数据库可切换适配设计（REQ-ARCH-002）
 
-> 日期：2026-10-25 ｜ 状态：**T1+T2+T3 已实施（2026-10-30）**，T4–T6 后置（待国产库需求/环境明确）；当前统一使用 MySQL 8 ｜ 关联：[需求登记册](../requirements/register.md) REQ-ARCH-002、[架构说明](../architecture.md)、[分布式设计](distributed.md)
+> 日期：2026-10-25 ｜ 状态：**T1+T2 已实施（2026-10-30）；T6 金仓实机验证完成（2026-12-02）**，T3/T4/T5 按 vendor 逐步补齐；生产仍以 MySQL 8 为主 ｜ 关联：[需求登记册](../requirements/register.md) REQ-ARCH-002、[架构说明](../architecture.md)、[分布式设计](distributed.md)
 > 目标：按客户要求切换数据库，覆盖国产化选型（达梦 DM、人大金仓 KingBase、openGauss、OceanBase）；切换不改业务代码、不改 SQL 语义。
 
 ---
@@ -69,6 +69,32 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 但它声明的版本要当作「≤ 该版本已应用」，否则 `baseline-version=1` 的库会把 `V1` 误报成待应用。
 
 
+#### 2.2.2 KingBaseES 实机验证（2026-12-02，T6 首个国产库）
+
+**环境**：KingbaseES V9R1C10，实例运行在 `mysql` 兼容模式，端口 `54321`；验证库 `bluewhale_auth_verify` / `bluewhale_mall_verify`，统一建在 `app` schema；测试账号 `bw_verify`（库 owner）。MySQL 8 侧使用同名验证库 `bluewhale_auth_verify` / `bluewhale_mall_verify` 与同一账号做对照。
+
+**验证结果**（两库结果逐项一致）：
+
+| 项 | 金仓 | MySQL 8 |
+|---|---|---|
+| auth 迁移（49 个 V*.sql） | 49/49 执行成功 | 49/49 执行成功 |
+| mall 迁移（10 个 V*.sql） | 10/10 执行成功 | 10/10 执行成功 |
+| auth 服务启动 | `whale-service-auth` 启动成功，Hikari 连接 `com.kingbase8.jdbc` | 启动成功 |
+| 登录 / 首登改密 / 重新登录 | `code=0`，`mustChangePassword` 先 true 后 false | 同左 |
+| `GET /auth/v1/me` | `code=0`，`super_admin`，186 个权限码 | 同左 |
+| mall 类目新增 / 列表 / 删除 | `code=0`，树节点 1 → 0 | 同左 |
+| 租户隔离与逻辑删除 | `tenant_id=1`、`deleted=0` 条件均正确下推 | 同左 |
+
+**关键约束与处置**：
+
+1. **Flyway Community 不识别 KingbaseES**：国产库不启用 Flyway，改用 [`scripts/verify/kingbase_migration_loader.py`](../../scripts/verify/kingbase_migration_loader.py) 读取服务 `db/migration/V*.sql`，做最小方言转换后按版本升序执行。转换规则：去表选项尾（`ENGINE`/`CHARSET`/`COLLATE`/表注释）、去 `AFTER` 排序、`DROP INDEX`→`DROP CONSTRAINT`、`ADD [UNIQUE] KEY`→`CREATE INDEX`、`CONV(hex,16,10)`→`ABS(HASHTEXT(...))`、MySQL JSON 函数→`jsonb` 运算、多表 `UPDATE ... JOIN`→`UPDATE ... FROM`，并提取 `SET @ddl := IF(@has=0, ...)` 动态守卫中的真实 DDL。正式交付的 vendor DDL 与 Flyway 替代方案仍属 T3/T4。
+2. **系统视图同名冲突**：金仓系统目录统一以 `sys_*` 命名，`sys_user` 等与业务表同名。验证库把业务表建在独立 `app` schema，并对连接执行 `SET search_path TO app, sys_catalog, public`（本次通过 Hikari `connection-init-sql` 下发），确保业务表优先命中且系统视图仍可访问。
+3. **保留字**：`level` 在金仓为保留字（`catcode=R`）。CRM 的 `crm_customer.level` / `crm_partner.level` 同时出现在迁移 DDL 与实体/原生 SQL 中，故本轮业务域选择 mall；CRM 需先完成实体与原生 SQL 的标识符引号适配再纳入验证。
+4. **驱动**：父 POM 默认 `cn.com.kingbase:kingbase8:8.6.0`；本机安装包为 9.0.0，已装入本地仓库 `F:\respository\maven`，构建时以 `-Dkingbase8.version=9.0.0` 覆盖，产物 `BOOT-INF/lib/kingbase8-9.0.0.jar` 已确认。
+5. **运行期参数**（两服务一致）：`spring.datasource.url=jdbc:kingbase8://host:54321/<db>`、`driver-class-name=com.kingbase8.Driver`、`whale.db.type=kingbase`、`spring.flyway.enabled=false`，Nacos 与 MQ 关闭，`whale.audit.forward.enabled=false`；auth 另设 `WHALE_AUTH_ADMIN_INIT_PASSWORD` 以固定初始口令。
+
+**未覆盖**：多租户分页在 500+ 权限下的长请求头、工作流/动态表单等 MP 动态 SQL 重度场景、达梦/openGauss/OceanBase 尚未实机验证。
+
 ### 2.3 去 MySQL 专有写法（映射表）
 
 | MySQL 写法 | 目标写法 | 处理方式 |
@@ -102,7 +128,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | T3 | DDL 方言化：先补 `db/mysql/` 与新脚本模板，统计的 31/29/21 处逐条替换 | `whale-backend/**/src/main/resources/db/*` | MySQL 脚本语义等价；新增 DM/KingBase/openGauss 版本可执行 |
 | T4 | 初始化机制：启动自检（表/列缺失即失败）→ 评估 Flyway | 公共 starter `DatabaseSchemaVerifier` | 缺失表启动失败并输出脚本路径；Flyway 决策记录留档 |
 | T5 | SQL 兼容审计：动态表名、`LIKE`、批量插入、`last("limit 1")` 等 MP 生成 SQL | `whale-form`（动态表）、`whale-auth`（`limit 1`）、`whale-im` | 各 vendor 冒烟：登录、分页、表单动态表、IM 会话列表 |
-| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离 |
+| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall 实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
 
 ---
 
