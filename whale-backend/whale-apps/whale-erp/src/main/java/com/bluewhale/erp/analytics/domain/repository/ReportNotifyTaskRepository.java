@@ -48,7 +48,7 @@ public interface ReportNotifyTaskRepository {
      *
      * @param status  状态（空表示全部）
      * @param channel 渠道（空表示全部）
-     * @param keyword 关键字（计划编号/报表编号模糊）
+     * @param keyword 关键字（计划/报表编号或名称、接收人模糊）
      * @param current 页码（从 1 开始）
      * @param size    每页条数
      * @return 任务列表（创建时间倒序）
@@ -60,7 +60,7 @@ public interface ReportNotifyTaskRepository {
      *
      * @param status  状态（空表示全部）
      * @param channel 渠道（空表示全部）
-     * @param keyword 关键字（计划编号/报表编号模糊）
+     * @param keyword 关键字（计划/报表编号或名称、接收人模糊）
      * @return 总数
      */
     long countTasks(String status, String channel, String keyword);

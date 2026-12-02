@@ -89,7 +89,7 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
      *
      * @param status  状态（空表示全部）
      * @param channel 渠道（空表示全部）
-     * @param keyword 关键字（计划编号/报表编号模糊）
+     * @param keyword 关键字（计划/报表编号或名称、接收人模糊）
      * @return 查询条件
      */
     private LambdaQueryWrapper<ReportNotifyTaskEntity> filter(String status, String channel, String keyword) {
@@ -98,7 +98,10 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
                 .eq(channel != null && !channel.isBlank(), ReportNotifyTaskEntity::getChannel, channel);
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like(ReportNotifyTaskEntity::getScheduleNo, keyword)
-                    .or().like(ReportNotifyTaskEntity::getReportNo, keyword));
+                    .or().like(ReportNotifyTaskEntity::getReportNo, keyword)
+                    .or().like(ReportNotifyTaskEntity::getScheduleName, keyword)
+                    .or().like(ReportNotifyTaskEntity::getReportName, keyword)
+                    .or().like(ReportNotifyTaskEntity::getRecipients, keyword));
         }
         return wrapper;
     }
