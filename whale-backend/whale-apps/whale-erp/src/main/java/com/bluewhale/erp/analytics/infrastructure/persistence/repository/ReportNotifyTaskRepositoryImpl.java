@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -87,23 +88,43 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
     /**
      * 构造分页/统计过滤条件。
      *
+     * <p>关键字按空白拆分为多个词（最多 8 个），词内对计划/报表编号、名称与接收人做 OR 模糊匹配，
+     * 词与词之间为 AND，实现轻量分词检索。</p>
+     *
      * @param status  状态（空表示全部）
      * @param channel 渠道（空表示全部）
-     * @param keyword 关键字（计划/报表编号或名称、接收人模糊）
+     * @param keyword 关键字（空格分词）
      * @return 查询条件
      */
     private LambdaQueryWrapper<ReportNotifyTaskEntity> filter(String status, String channel, String keyword) {
         LambdaQueryWrapper<ReportNotifyTaskEntity> wrapper = new LambdaQueryWrapper<ReportNotifyTaskEntity>()
                 .eq(status != null && !status.isBlank(), ReportNotifyTaskEntity::getStatus, status)
                 .eq(channel != null && !channel.isBlank(), ReportNotifyTaskEntity::getChannel, channel);
-        if (keyword != null && !keyword.isBlank()) {
-            wrapper.and(w -> w.like(ReportNotifyTaskEntity::getScheduleNo, keyword)
-                    .or().like(ReportNotifyTaskEntity::getReportNo, keyword)
-                    .or().like(ReportNotifyTaskEntity::getScheduleName, keyword)
-                    .or().like(ReportNotifyTaskEntity::getReportName, keyword)
-                    .or().like(ReportNotifyTaskEntity::getRecipients, keyword));
+        for (String token : keywordTokens(keyword)) {
+            wrapper.and(w -> w.like(ReportNotifyTaskEntity::getScheduleNo, token)
+                    .or().like(ReportNotifyTaskEntity::getReportNo, token)
+                    .or().like(ReportNotifyTaskEntity::getScheduleName, token)
+                    .or().like(ReportNotifyTaskEntity::getReportName, token)
+                    .or().like(ReportNotifyTaskEntity::getRecipients, token));
         }
         return wrapper;
+    }
+
+    /**
+     * 将关键字按空白拆分为检索词。
+     *
+     * @param keyword 原始关键字
+     * @return 去空、去重后的检索词（最多 8 个）
+     */
+    static List<String> keywordTokens(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(keyword.trim().split("\\s+"))
+                .filter(token -> !token.isBlank())
+                .distinct()
+                .limit(8)
+                .toList();
     }
 
     /**
