@@ -1,5 +1,6 @@
 package com.bluewhale.crm.marketing.infrastructure.persistence.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.annotation.Version;
 import com.bluewhale.common.entity.BaseEntity;
@@ -30,7 +31,8 @@ public class PartnerEntity extends BaseEntity {
     /** 伙伴类型 */
     private String partnerType;
 
-    /** 伙伴等级 */
+    /** 伙伴等级（level 为金仓保留字，统一以反引号引用，兼容 MySQL） */
+    @TableField("`level`")
     private String level;
 
     /** 所属区域 */

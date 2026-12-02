@@ -70,6 +70,13 @@ ALTER_ADD_KEY = re.compile(
     re.IGNORECASE,
 )
 
+# 多动作 ALTER 末尾的 ADD KEY：拆成独立的 CREATE INDEX
+ALTER_ADD_KEY_INLINE = re.compile(
+    r"ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)((?:[^;])*?),\s*ADD\s+(UNIQUE\s+)?KEY\s+"
+    r"(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*\(([^)]*)\)\s*;",
+    re.IGNORECASE | re.DOTALL,
+)
+
 # MySQL CONV(hex,16,10) 生成雪花外的主键：金仓无 CONV，改用 HASHTEXT 派生确定性 ID
 MYSQL_CONV_ID = re.compile(
     r"CAST\(\s*CONV\(\s*SUBSTR\(\s*MD5\((.*?)\)\s*,\s*1\s*,\s*\d+\s*\)\s*,"
@@ -95,6 +102,12 @@ UPDATE_JOIN = re.compile(
     r"UPDATE\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)\s+JOIN\s+([A-Za-z_]\w*)\s+([A-Za-z_]\w*)"
     r"\s+ON\s+(.*?)\s+SET\s+(.*?)\s+WHERE\s+(.*?);",
     re.IGNORECASE | re.DOTALL,
+)
+
+# 金仓保留字列名（如 level）需反引号引用；仅匹配列定义行，避免误伤字符串
+RESERVED_COLUMN_DEF = re.compile(
+    r"(?mi)^(\s*)(level)(\s+)(?=(?:VARCHAR|BIGINT|INT|TINYINT|SMALLINT|DATETIME|"
+    r"DECIMAL|TEXT|JSON|CHAR|BOOLEAN|TIMESTAMP|DATE|DOUBLE|FLOAT|NUMERIC)\b)",
 )
 
 # 迁移脚本在空库按版本顺序执行，但 V1 基线已折叠部分增量列：统一改为幂等 DDL
@@ -156,6 +169,14 @@ def translate(sql: str) -> str:
     sql = ALTER_DROP_INDEX.sub(
         lambda m: f"ALTER TABLE {m.group(1)} DROP CONSTRAINT {m.group(2)};", sql
     )
+    sql = ALTER_ADD_KEY_INLINE.sub(
+        lambda m: (
+            f"ALTER TABLE {m.group(1)}{m.group(2)};\n"
+            f"CREATE {'UNIQUE ' if m.group(3) else ''}INDEX {m.group(4)} "
+            f"ON {m.group(1)} ({m.group(5)});"
+        ),
+        sql,
+    )
     sql = ALTER_ADD_KEY.sub(
         lambda m: (
             f"CREATE {'UNIQUE ' if m.group(2) else ''}INDEX {m.group(3)} "
@@ -164,7 +185,10 @@ def translate(sql: str) -> str:
         sql,
     )
 
-    # 5. 幂等化：V1 基线可能已折叠后续增量的列/索引
+    # 5. 保留字列名加反引号（金仓 level 为保留字）
+    sql = RESERVED_COLUMN_DEF.sub(lambda m: f"{m.group(1)}`{m.group(2)}`{m.group(3)}", sql)
+
+    # 6. 幂等化：V1 基线可能已折叠后续增量的列/索引
     sql = ADD_COLUMN_IDEMPOTENT.sub("ADD COLUMN IF NOT EXISTS ", sql)
     sql = CREATE_INDEX_IDEMPOTENT.sub(
         lambda m: f"CREATE {m.group(1) or ''}INDEX IF NOT EXISTS ", sql)

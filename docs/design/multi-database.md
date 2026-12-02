@@ -83,13 +83,16 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | 登录 / 首登改密 / 重新登录 | `code=0`，`mustChangePassword` 先 true 后 false | 同左 |
 | `GET /auth/v1/me` | `code=0`，`super_admin`，186 个权限码 | 同左 |
 | mall 类目新增 / 列表 / 删除 | `code=0`，树节点 1 → 0 | 同左 |
+| crm 迁移（14 个 V*.sql） | 14/14 执行成功（含保留字 `level` 列） | 14/14 执行成功 |
+| CRM 客户新增 / 按 `level` 分页 | `code=0`，`level=A` 命中 1 条 | 同左 |
+| CRM 客户分析 `levelDistribution` | `code=0`，`{"A":"1"}` | 同左 |
 | 租户隔离与逻辑删除 | `tenant_id=1`、`deleted=0` 条件均正确下推 | 同左 |
 
 **关键约束与处置**：
 
 1. **Flyway Community 不识别 KingbaseES**：国产库不启用 Flyway，改用 [`scripts/verify/kingbase_migration_loader.py`](../../scripts/verify/kingbase_migration_loader.py) 读取服务 `db/migration/V*.sql`，做最小方言转换后按版本升序执行。转换规则：去表选项尾（`ENGINE`/`CHARSET`/`COLLATE`/表注释）、去 `AFTER` 排序、`DROP INDEX`→`DROP CONSTRAINT`、`ADD [UNIQUE] KEY`→`CREATE INDEX`、`CONV(hex,16,10)`→`ABS(HASHTEXT(...))`、MySQL JSON 函数→`jsonb` 运算、多表 `UPDATE ... JOIN`→`UPDATE ... FROM`，并提取 `SET @ddl := IF(@has=0, ...)` 动态守卫中的真实 DDL。正式交付的 vendor DDL 与 Flyway 替代方案仍属 T3/T4。
 2. **系统视图同名冲突**：金仓系统目录统一以 `sys_*` 命名，`sys_user` 等与业务表同名。验证库把业务表建在独立 `app` schema，并对连接执行 `SET search_path TO app, sys_catalog, public`（本次通过 Hikari `connection-init-sql` 下发），确保业务表优先命中且系统视图仍可访问。
-3. **保留字**：`level` 在金仓为保留字（`catcode=R`）。CRM 的 `crm_customer.level` / `crm_partner.level` 同时出现在迁移 DDL 与实体/原生 SQL 中，故本轮业务域选择 mall；CRM 需先完成实体与原生 SQL 的标识符引号适配再纳入验证。
+3. **保留字**：`level` 在金仓为保留字（`catcode=R`）。CRM 的 `crm_customer.level` / `crm_partner.level` 需显式引用，已完成三处适配：实体字段加 `@TableField("`level`")`、分析/导出原生 SQL 的反引号引用、迁移加载器对列定义中的 `level` 自动加反引号。适配后在金仓与 MySQL 双库验证一致（MySQL 同样接受反引号）。
 4. **驱动**：父 POM 默认 `cn.com.kingbase:kingbase8:8.6.0`；本机安装包为 9.0.0，已装入本地仓库 `F:\respository\maven`，构建时以 `-Dkingbase8.version=9.0.0` 覆盖，产物 `BOOT-INF/lib/kingbase8-9.0.0.jar` 已确认。
 5. **运行期参数**（两服务一致）：`spring.datasource.url=jdbc:kingbase8://host:54321/<db>`、`driver-class-name=com.kingbase8.Driver`、`whale.db.type=kingbase`、`spring.flyway.enabled=false`，Nacos 与 MQ 关闭，`whale.audit.forward.enabled=false`；auth 另设 `WHALE_AUTH_ADMIN_INIT_PASSWORD` 以固定初始口令。
 

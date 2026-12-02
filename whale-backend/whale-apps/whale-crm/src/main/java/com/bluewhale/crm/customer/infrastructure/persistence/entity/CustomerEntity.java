@@ -1,5 +1,6 @@
 package com.bluewhale.crm.customer.infrastructure.persistence.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -37,7 +38,8 @@ public class CustomerEntity extends BaseEntity {
     /** 归属部门 */
     private Long deptId;
 
-    /** 等级 */
+    /** 等级（level 为金仓保留字，统一以反引号引用，兼容 MySQL） */
+    @TableField("`level`")
     private String level;
 
     /** 来源 */

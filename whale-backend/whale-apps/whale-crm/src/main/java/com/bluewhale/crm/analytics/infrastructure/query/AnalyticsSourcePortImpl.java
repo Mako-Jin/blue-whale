@@ -333,7 +333,7 @@ public class AnalyticsSourcePortImpl implements AnalyticsSourcePort {
         appendScope(activeSql, activeArgs, ownerId, deptId, "c.owner_id", "c.dept_id");
         data.setActiveCount(count(activeSql.toString(), activeArgs));
 
-        data.setLevelDistribution(distribution("level", "c.level", statDate, ownerId, deptId));
+        data.setLevelDistribution(distribution("level", "c.`level`", statDate, ownerId, deptId));
         data.setIndustryDistribution(distribution("industry", "c.industry", statDate, ownerId, deptId));
         data.setSourceDistribution(distribution("source", "c.source", statDate, ownerId, deptId));
         data.setRegionDistribution(regionDistribution(statDate, ownerId, deptId));
@@ -529,16 +529,16 @@ public class AnalyticsSourcePortImpl implements AnalyticsSourcePort {
     public List<ActionCandidate> idleCustomers(int thresholdDays, LocalDate statDate, Long ownerId, Long deptId) {
         List<Object> args = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT c.id AS customer_id, c.name AS customer_name,"
-                + " c.level AS level, c.owner_id AS owner_id, c.dept_id AS dept_id,"
+                + " c.`level` AS `level`, c.owner_id AS owner_id, c.dept_id AS dept_id,"
                 + " TIMESTAMPDIFF(DAY, COALESCE(MAX(f.create_time), c.create_time), ?) AS idle_days"
                 + " FROM crm_customer c"
                 + " LEFT JOIN crm_follow_up f ON f.customer_id = c.id"
                 + " AND f.tenant_id = " + TENANT_ID + " AND f.deleted = 0"
                 + " WHERE c.tenant_id = " + TENANT_ID + " AND c.deleted = 0 AND c.status = 'ACTIVE'"
-                + " AND c.level IN ('KEY', 'A', 'B')");
+                + " AND c.`level` IN ('KEY', 'A', 'B')");
         args.add(statDate);
         appendScope(sql, args, ownerId, deptId, "c.owner_id", "c.dept_id");
-        sql.append(" GROUP BY c.id, c.name, c.level, c.owner_id, c.dept_id, c.create_time"
+        sql.append(" GROUP BY c.id, c.name, c.`level`, c.owner_id, c.dept_id, c.create_time"
                 + " HAVING COALESCE(MAX(f.create_time), c.create_time) < ?"
                 + " ORDER BY idle_days DESC LIMIT ").append(DEFAULT_LIMIT);
         args.add(statDate.minusDays(thresholdDays));
@@ -810,7 +810,7 @@ public class AnalyticsSourcePortImpl implements AnalyticsSourcePort {
                 "province", "city", "phone", "email", "create_time");
         List<Map<String, Object>> records = jdbcTemplate.queryForList(
                 "SELECT c.customer_code AS customer_code, c.name AS name,"
-                        + " c.level AS level, c.industry AS industry, c.source AS source,"
+                        + " c.`level` AS `level`, c.industry AS industry, c.source AS source,"
                         + " a.province AS province, a.city AS city, ct.phone AS phone, ct.email AS email,"
                         + " c.create_time AS create_time"
                         + " FROM crm_customer c"
@@ -954,7 +954,7 @@ public class AnalyticsSourcePortImpl implements AnalyticsSourcePort {
     private Map<String, Long> distribution(String alias, String column, LocalDate statDate,
                                            Long ownerId, Long deptId) {
         List<Object> args = new ArrayList<>();
-        StringBuilder sql = new StringBuilder("SELECT COALESCE(" + column + ", '未填写') AS " + alias + ","
+        StringBuilder sql = new StringBuilder("SELECT COALESCE(" + column + ", '未填写') AS `" + alias + "`,"
                 + " COUNT(*) AS cnt FROM crm_customer c"
                 + " WHERE c.tenant_id = " + TENANT_ID + " AND c.deleted = 0"
                 + " AND c.create_time >= ? AND c.create_time < ?");
