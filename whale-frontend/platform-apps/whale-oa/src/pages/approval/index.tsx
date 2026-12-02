@@ -4,7 +4,7 @@
 // 抄送列表点击未读记录时先标记已读，再打开详情。
 
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Empty, Input, Space, Table, Tabs, Tag, message } from 'antd';
+import { Button, Card, Empty, Grid, Input, Space, Table, Tabs, Tag, message } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import ApprovalDetailDrawer from './detail';
 import { markCcRead, pageApproved, pageCc, pageInitiated, pagePending } from '../../api/approval';
@@ -98,6 +98,7 @@ function fromCc(row: ApprovalCcRow): CenterRow {
 
 export default function ApprovalCenter() {
   const { t } = useI18n();
+  const screens = Grid.useBreakpoint();
   const [activeTab, setActiveTab] = useState<CenterTab>('pending');
   const [rows, setRows] = useState<CenterRow[]>([]);
   const [total, setTotal] = useState(0);
@@ -224,18 +225,20 @@ export default function ApprovalCenter() {
     <Card
       title={t('approval.center.title')}
       extra={
-        <Space>
-          <Input.Search
-            allowClear
-            placeholder={t('approval.searchPlaceholder')}
-            style={{ width: 240 }}
-            onSearch={(value) => {
-              setKeyword(value);
-              setCurrent(1);
-            }}
-          />
-          <Button onClick={() => void load()}>{t('common.refresh')}</Button>
-        </Space>
+        screens.md ? (
+          <Space>
+            <Input.Search
+              allowClear
+              placeholder={t('approval.searchPlaceholder')}
+              style={{ width: 240 }}
+              onSearch={(value) => {
+                setKeyword(value);
+                setCurrent(1);
+              }}
+            />
+            <Button onClick={() => void load()}>{t('common.refresh')}</Button>
+          </Space>
+        ) : null
       }
     >
       <Tabs
@@ -248,6 +251,7 @@ export default function ApprovalCenter() {
         loading={loading}
         columns={columns}
         dataSource={rows}
+        scroll={{ x: 'max-content' }}
         rowClassName={(row) =>
           activeTab === 'cc' && row.readFlag === 0 ? 'approval-unread-row' : ''
         }

@@ -204,6 +204,7 @@ export default function FormModal({ open, initial, onCancel, onSaved }: FormModa
     <Modal
       open={open}
       title={initial ? t('leave.modal.edit') : t('leave.modal.create')}
+      width="min(520px, 92vw)"
       onOk={() => void handleOk()}
       onCancel={onCancel}
       destroyOnClose

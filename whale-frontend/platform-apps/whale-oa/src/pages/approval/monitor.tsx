@@ -167,6 +167,7 @@ export default function ApprovalMonitor() {
         loading={loading}
         columns={columns}
         dataSource={records}
+        scroll={{ x: 'max-content' }}
         locale={{
           emptyText: (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('approval.monitor.empty')} />

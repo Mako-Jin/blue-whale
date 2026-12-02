@@ -1,7 +1,8 @@
 // OA 子应用根组件：审批中心 + 人事模块多路由菜单，按权限码过滤菜单可见性
-import { useMemo } from 'react';
-import { Layout, Menu } from 'antd';
+import { useMemo, useState } from 'react';
+import { Button, Drawer, Grid, Layout, Menu } from 'antd';
 import type { MenuProps } from 'antd';
+import { MenuOutlined } from '@ant-design/icons';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import ApprovalCenter from './pages/approval';
 import ApprovalDelegate from './pages/approval/delegate';
@@ -109,6 +110,11 @@ export function OaLayout() {
   const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
+  const screens = Grid.useBreakpoint();
+  // < lg（992）走抽屉导航：375 手机与 768 竖屏平板都不保留固定侧栏，
+  // 把 200px 横向空间让给表格与表单（表格自身横向滚动）。
+  const isMobile = !screens.lg;
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // 菜单标签渲染期现翻：把中文冻在模块级常量里，切语言后只有刷新才变
   const menuItems = useMemo<MenuProps['items']>(
@@ -121,19 +127,38 @@ export function OaLayout() {
 
   return (
     <Layout style={{ minHeight: '100%' }}>
-      <Header style={{ display: 'flex', alignItems: 'center', color: '#fff' }}>
+      <Header
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          paddingInline: isMobile ? 12 : 24,
+          color: '#fff',
+        }}
+      >
+        {isMobile ? (
+          <Button
+            type="text"
+            icon={<MenuOutlined />}
+            aria-label={t('shell.menu')}
+            onClick={() => setMenuOpen(true)}
+            style={{ color: '#fff' }}
+          />
+        ) : null}
         <span style={{ fontSize: 16, fontWeight: 600 }}>Whale OA - {t('shell.appTitle')}</span>
       </Header>
       <Layout>
-        <Sider width={200} theme="light">
-          <Menu
-            mode="inline"
-            selectedKeys={[location.pathname]}
-            items={menuItems}
-            onClick={({ key }) => navigate(key)}
-          />
-        </Sider>
-        <Content style={{ padding: 16 }}>
+        {isMobile ? null : (
+          <Sider width={200} theme="light">
+            <Menu
+              mode="inline"
+              selectedKeys={[location.pathname]}
+              items={menuItems}
+              onClick={({ key }) => navigate(key)}
+            />
+          </Sider>
+        )}
+        <Content style={{ padding: isMobile ? 12 : 16 }}>
           <Routes>
             <Route path="/approval" element={<ApprovalCenter />} />
             <Route path="/approval/delegate" element={<ApprovalDelegate />} />
@@ -175,6 +200,26 @@ export function OaLayout() {
           </Routes>
         </Content>
       </Layout>
+      {isMobile ? (
+        <Drawer
+          open={menuOpen}
+          placement="left"
+          width={240}
+          title={`Whale OA - ${t('shell.appTitle')}`}
+          onClose={() => setMenuOpen(false)}
+          styles={{ body: { padding: 0 } }}
+        >
+          <Menu
+            mode="inline"
+            selectedKeys={[location.pathname]}
+            items={menuItems}
+            onClick={({ key }) => {
+              navigate(key);
+              setMenuOpen(false);
+            }}
+          />
+        </Drawer>
+      ) : null}
     </Layout>
   );
 }

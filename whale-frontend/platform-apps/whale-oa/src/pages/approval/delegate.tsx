@@ -202,6 +202,7 @@ export default function ApprovalDelegate() {
         loading={loading}
         columns={columns}
         dataSource={records}
+        scroll={{ x: 'max-content' }}
         pagination={{
           current,
           pageSize: size,
@@ -217,6 +218,7 @@ export default function ApprovalDelegate() {
 
       <Modal
         title={editing ? t('approval.delegate.edit') : t('approval.delegate.create')}
+        width="min(520px, 92vw)"
         open={modalOpen}
         confirmLoading={submitting}
         onOk={() => void submit()}

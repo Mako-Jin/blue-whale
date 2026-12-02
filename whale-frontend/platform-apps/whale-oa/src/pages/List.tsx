@@ -210,6 +210,7 @@ export default function List({ refreshKey, onCreate, onEdit }: ListProps) {
         loading={loading}
         columns={columns}
         dataSource={data}
+        scroll={{ x: 'max-content' }}
         pagination={{
           current: query.current,
           pageSize: query.size,

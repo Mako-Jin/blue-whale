@@ -214,7 +214,7 @@ export default function ApprovalDetailDrawer({
   return (
     <Drawer
       title={detail?.instance.title ?? t('approval.detailTitle')}
-      width={760}
+      width="min(760px, 94vw)"
       open={open}
       onClose={onClose}
       destroyOnClose
@@ -225,7 +225,7 @@ export default function ApprovalDetailDrawer({
         <Alert type="error" message={error} showIcon />
       ) : detail ? (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <Descriptions column={2} size="small" bordered>
+          <Descriptions column={{ xs: 1, sm: 2 }} size="small" bordered>
             <Descriptions.Item label={t('approval.status')}>
               <StatusTag status={detail.instance.status} statusName={detail.instance.statusName} />
             </Descriptions.Item>
@@ -393,6 +393,7 @@ export default function ApprovalDetailDrawer({
 
       <Modal
         title={action ? t(ACTION_TITLES[action.kind]) : ''}
+        width="min(520px, 92vw)"
         open={action !== null}
         confirmLoading={submitting}
         onOk={submitAction}

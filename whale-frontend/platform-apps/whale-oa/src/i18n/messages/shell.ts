@@ -8,6 +8,7 @@ import { defineMessages } from '@bluewhale/whale-common-i18n';
 export const shellMessages = defineMessages(
   {
     'shell.appTitle': '办公协同',
+    'shell.menu': '菜单',
     'nav.approval': '审批中心',
     'nav.delegate': '代理设置',
     'nav.monitor': '流程监控',
@@ -47,6 +48,7 @@ export const shellMessages = defineMessages(
   },
   {
     'shell.appTitle': 'Collaboration suite',
+    'shell.menu': 'Menu',
     'nav.approval': 'Approval center',
     'nav.delegate': 'Delegation',
     'nav.monitor': 'Process monitor',
