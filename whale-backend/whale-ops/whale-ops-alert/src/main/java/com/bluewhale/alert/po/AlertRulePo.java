@@ -1,5 +1,6 @@
 package com.bluewhale.alert.po;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -43,7 +44,8 @@ public class AlertRulePo extends BaseEntity {
     /** 持续时长（秒），持续超过阈值达到该时长才触发 */
     private Integer durationSeconds;
 
-    /** 告警级别：INFO / WARN / ERROR / CRITICAL */
+    /** 告警级别：INFO / WARN / ERROR / CRITICAL（level 为金仓保留字，统一以反引号引用，兼容 MySQL） */
+    @TableField("`level`")
     private String level;
 
     /** 通知通道：EMAIL / SMS / WEBHOOK / NONE */

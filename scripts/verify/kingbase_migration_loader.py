@@ -55,24 +55,25 @@ GUARD_LINES = re.compile(
 # ADD COLUMN / MODIFY COLUMN 的 AFTER 排序子句
 AFTER_CLAUSE = re.compile(r"\s+AFTER\s+`?[A-Za-z_][A-Za-z0-9_]*`?(?=\s*[,;)]|\s*$)", re.IGNORECASE)
 
+# 语句锚定行首：避免命中注释里的示例文本（如 "-- 1) ALTER TABLE ADD COLUMN ..."）
 ALTER_DROP_INDEX_ADD_UNIQUE = re.compile(
-    r"ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+DROP\s+INDEX\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)"
+    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+DROP\s+INDEX\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)"
     r"\s*,\s*ADD\s+UNIQUE\s+KEY\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*\(([^)]*)\)\s*;",
     re.IGNORECASE,
 )
 ALTER_DROP_INDEX = re.compile(
-    r"ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+DROP\s+INDEX\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*;",
+    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+DROP\s+INDEX\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*;",
     re.IGNORECASE,
 )
 ALTER_ADD_KEY = re.compile(
-    r"ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+ADD\s+(UNIQUE\s+)?KEY\s+"
+    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+ADD\s+(UNIQUE\s+)?KEY\s+"
     r"(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*\(([^)]*)\)\s*;",
     re.IGNORECASE,
 )
 
 # 多动作 ALTER 末尾的 ADD KEY：拆成独立的 CREATE INDEX
 ALTER_ADD_KEY_INLINE = re.compile(
-    r"ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)((?:[^;])*?),\s*ADD\s+(UNIQUE\s+)?KEY\s+"
+    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)((?:[^;])*?),\s*ADD\s+(UNIQUE\s+)?KEY\s+"
     r"(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*\(([^)]*)\)\s*;",
     re.IGNORECASE | re.DOTALL,
 )

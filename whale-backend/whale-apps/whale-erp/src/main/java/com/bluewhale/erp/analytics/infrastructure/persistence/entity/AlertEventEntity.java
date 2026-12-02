@@ -1,5 +1,6 @@
 package com.bluewhale.erp.analytics.infrastructure.persistence.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -44,7 +45,8 @@ public class AlertEventEntity extends BaseEntity {
     /** 阈值 */
     private BigDecimal thresholdValue;
 
-    /** 级别 */
+    /** 级别（level 为金仓保留字，统一以反引号引用，兼容 MySQL） */
+    @TableField("`level`")
     private String level;
 
     /** 状态 */

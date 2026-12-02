@@ -1,5 +1,6 @@
 package com.bluewhale.job.po;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -32,7 +33,8 @@ public class JobAlertPo extends BaseEntity {
     /** 执行批次ID（与 job_log.run_id 一致） */
     private String runId;
 
-    /** 告警级别，默认 ERROR */
+    /** 告警级别，默认 ERROR（level 为金仓保留字，统一以反引号引用，兼容 MySQL） */
+    @TableField("`level`")
     private String level;
 
     /** 告警通道：LOG 仅本地日志 / WEBHOOK 外发 */

@@ -1,5 +1,6 @@
 package com.bluewhale.twin.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -32,7 +33,8 @@ public class TwinAlertDispatch extends BaseEntity {
     /** 实体状态键 */
     private String stateKey;
 
-    /** 触发级别：warn / critical */
+    /** 触发级别：warn / critical（level 为金仓保留字，统一以反引号引用，兼容 MySQL） */
+    @TableField("`level`")
     private String level;
 
     /** 通道：WEBHOOK / INAPP */
