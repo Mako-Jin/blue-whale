@@ -15,6 +15,7 @@ import com.bluewhale.erp.analytics.domain.model.ReportSchedule;
 import com.bluewhale.erp.analytics.domain.repository.ReportRepository;
 import com.bluewhale.erp.common.ErpErrorCode;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +30,7 @@ import java.util.List;
  * @author BlueWhale
  */
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class ReportAppServiceImpl implements ReportAppService {
 
@@ -150,6 +152,22 @@ public class ReportAppServiceImpl implements ReportAppService {
         schedule.markRun(LocalDateTime.now());
         reportRepository.updateSchedule(schedule);
         return toScheduleView(schedule);
+    }
+
+    @Override
+    public int runDueSchedules() {
+        int executed = 0;
+        for (ReportSchedule schedule : reportRepository.listDueSchedules(LocalDateTime.now())) {
+            try {
+                ensureReportExists(schedule.getReportNo());
+                schedule.markRun(LocalDateTime.now());
+                reportRepository.updateSchedule(schedule);
+                executed++;
+            } catch (RuntimeException exception) {
+                log.warn("报表计划 {} 自动执行失败：{}", schedule.getScheduleNo(), exception.getMessage());
+            }
+        }
+        return executed;
     }
 
     /**

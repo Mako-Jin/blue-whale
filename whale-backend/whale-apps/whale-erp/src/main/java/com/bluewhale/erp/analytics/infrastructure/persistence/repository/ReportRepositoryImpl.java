@@ -3,6 +3,7 @@ package com.bluewhale.erp.analytics.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
 import com.bluewhale.erp.analytics.domain.model.ReportDefinition;
 import com.bluewhale.erp.analytics.domain.model.ReportSchedule;
 import com.bluewhale.erp.analytics.domain.repository.ReportRepository;
@@ -14,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -79,6 +81,19 @@ public class ReportRepositoryImpl implements ReportRepository {
     @Override
     public long countSchedules(AnalyticsQuery query) {
         return reportScheduleMapper.selectCount(scheduleFilter(query));
+    }
+
+    @Override
+    public List<ReportSchedule> listDueSchedules(LocalDateTime now) {
+        List<ReportScheduleEntity> entities = reportScheduleMapper.selectList(
+                new LambdaQueryWrapper<ReportScheduleEntity>()
+                        .eq(ReportScheduleEntity::getStatus, AnalyticsStatus.ENABLED)
+                        .and(condition -> condition
+                                .isNull(ReportScheduleEntity::getNextRunTime)
+                                .or()
+                                .le(ReportScheduleEntity::getNextRunTime, now))
+                        .orderByAsc(ReportScheduleEntity::getNextRunTime));
+        return entities.stream().map(this::toSchedule).toList();
     }
 
     @Override

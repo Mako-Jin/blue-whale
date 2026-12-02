@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -157,6 +158,31 @@ class ReportAppServiceImplTest {
 
         assertEquals(ErpErrorCode.REPORT_NOT_FOUND, exception.getCode());
         verify(reportRepository, never()).insertSchedule(any(ReportSchedule.class));
+    }
+
+    @Test
+    @DisplayName("调度器批量执行到期计划并隔离失败计划")
+    void shouldRunDueSchedules() {
+        ReportSchedule due = new ReportSchedule();
+        due.setScheduleNo("SCH-001");
+        due.setReportNo("RPT-001");
+        due.setStatus(AnalyticsStatus.ENABLED);
+        ReportSchedule broken = new ReportSchedule();
+        broken.setScheduleNo("SCH-002");
+        broken.setReportNo("RPT-999");
+        broken.setStatus(AnalyticsStatus.ENABLED);
+        when(reportRepository.listDueSchedules(any(LocalDateTime.class)))
+                .thenReturn(List.of(due, broken));
+        when(reportRepository.findDefinitionByNo("RPT-001"))
+                .thenReturn(Optional.of(definition("RPT-001")));
+        when(reportRepository.findDefinitionByNo("RPT-999")).thenReturn(Optional.empty());
+
+        int executed = service.runDueSchedules();
+
+        assertEquals(1, executed);
+        assertNotNull(due.getLastRunTime());
+        verify(reportRepository).updateSchedule(due);
+        verify(reportRepository, never()).updateSchedule(broken);
     }
 
     /**

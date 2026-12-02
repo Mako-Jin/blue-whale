@@ -94,4 +94,11 @@ public interface ReportAppService {
      * @return 报表计划
      */
     ReportScheduleView runSchedule(String scheduleNo);
+
+    /**
+     * 执行所有到期未执行的启用计划（供本地调度器调用，逐个隔离失败）。
+     *
+     * @return 成功执行的计划数
+     */
+    int runDueSchedules();
 }

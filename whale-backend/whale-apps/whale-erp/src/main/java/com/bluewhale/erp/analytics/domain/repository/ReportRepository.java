@@ -4,6 +4,7 @@ import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.ReportDefinition;
 import com.bluewhale.erp.analytics.domain.model.ReportSchedule;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -82,6 +83,14 @@ public interface ReportRepository {
      * @param schedule 定时计划
      */
     void insertSchedule(ReportSchedule schedule);
+
+    /**
+     * 查询到期未执行的启用计划（下次执行时间为空或已到期）。
+     *
+     * @param now 当前时间
+     * @return 到期计划
+     */
+    List<ReportSchedule> listDueSchedules(LocalDateTime now);
 
     /**
      * 更新定时计划。
