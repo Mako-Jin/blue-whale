@@ -114,6 +114,8 @@ whale:
       chunk-threshold-bytes: ${WHALE_ERP_FILE_CHUNK_THRESHOLD_BYTES:20971520}
       # 分片失败后的续传重试次数（同一 uploadId 刷新进度后补传缺失分片）
       chunk-max-retries: ${WHALE_ERP_FILE_CHUNK_MAX_RETRIES:3}
+      # 分片并发上传线程数
+      chunk-concurrency: ${WHALE_ERP_FILE_CHUNK_CONCURRENCY:3}
     # 报表异步导出任务与文件保留（过期清理）
     report-export:
       # 保留天数；<=0 关闭清理

@@ -486,6 +486,7 @@ function ReportTab() {
   const [schedules, setSchedules] = useState<ReportScheduleView[]>([]);
   const [tasks, setTasks] = useState<ReportExportTaskView[]>([]);
   const [notifyTasks, setNotifyTasks] = useState<ReportNotifyTaskView[]>([]);
+  const [notifyPage, setNotifyPage] = useState({ current: 1, size: 10, total: 0 });
   const [loading, setLoading] = useState(false);
   const [definitionOpen, setDefinitionOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -503,10 +504,11 @@ function ReportTab() {
     }
   }, []);
 
-  const loadNotifyTasks = useCallback(async () => {
+  const loadNotifyTasks = useCallback(async (current: number, size: number) => {
     try {
-      const page = await pageReportNotifyTasks({ size: 20 });
+      const page = await pageReportNotifyTasks({ current, size });
       setNotifyTasks(page.records);
+      setNotifyPage({ current, size, total: page.total });
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -527,7 +529,7 @@ function ReportTab() {
       setLoading(false);
     }
     await loadTasks();
-    await loadNotifyTasks();
+    await loadNotifyTasks(1, 10);
   }, [loadTasks, loadNotifyTasks]);
 
   useEffect(() => {
@@ -664,7 +666,7 @@ function ReportTab() {
     try {
       await retryReportNotifyTask(record.id);
       message.success(t('bi.report.notifyRetried', { scheduleNo: record.scheduleNo }));
-      await loadNotifyTasks();
+      await loadNotifyTasks(notifyPage.current, notifyPage.size);
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -956,7 +958,10 @@ function ReportTab() {
         title={t('bi.report.notifyCard')}
         size="small"
         extra={
-          <Button size="small" onClick={() => void loadNotifyTasks()}>
+          <Button
+            size="small"
+            onClick={() => void loadNotifyTasks(notifyPage.current, notifyPage.size)}
+          >
             {t('common.refresh')}
           </Button>
         }
@@ -966,7 +971,13 @@ function ReportTab() {
           loading={loading}
           columns={notifyColumns}
           dataSource={notifyTasks}
-          pagination={false}
+          pagination={{
+            current: notifyPage.current,
+            pageSize: notifyPage.size,
+            total: notifyPage.total,
+            showSizeChanger: true,
+            onChange: (current, size) => void loadNotifyTasks(current, size),
+          }}
         />
       </Card>
       <Modal

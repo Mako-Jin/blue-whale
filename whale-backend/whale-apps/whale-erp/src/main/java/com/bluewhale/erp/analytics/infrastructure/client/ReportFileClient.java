@@ -24,12 +24,17 @@ import org.springframework.web.client.RestClient;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * whale-file 内网文件端口实现（报表异步导出）。
@@ -90,6 +95,9 @@ public class ReportFileClient implements ReportFileStorePort {
     /** 分片上传失败后的最大续传重试次数 */
     private final int chunkMaxRetries;
 
+    /** 分片并发上传线程数 */
+    private final int chunkConcurrency;
+
     /**
      * 构造内网文件客户端。
      *
@@ -100,6 +108,7 @@ public class ReportFileClient implements ReportFileStorePort {
      * @param timeoutSeconds       连接/读取超时秒数
      * @param chunkThresholdBytes  分片上传阈值（字节）
      * @param chunkMaxRetries      分片失败后续传重试次数
+     * @param chunkConcurrency     分片并发上传线程数
      */
     public ReportFileClient(DiscoveryClient discoveryClient,
                             @Value("${whale.erp.file.base-url:}") String baseUrl,
@@ -107,13 +116,15 @@ public class ReportFileClient implements ReportFileStorePort {
                             @Value("${whale.erp.file.bucket:bluewhale-erp-export}") String bucket,
                             @Value("${whale.erp.file.timeout-seconds:30}") long timeoutSeconds,
                             @Value("${whale.erp.file.chunk-threshold-bytes:20971520}") long chunkThresholdBytes,
-                            @Value("${whale.erp.file.chunk-max-retries:3}") int chunkMaxRetries) {
+                            @Value("${whale.erp.file.chunk-max-retries:3}") int chunkMaxRetries,
+                            @Value("${whale.erp.file.chunk-concurrency:3}") int chunkConcurrency) {
         this.discoveryClient = discoveryClient;
         this.baseUrl = StringUtils.hasText(baseUrl) ? trimTrailingSlash(baseUrl) : null;
         this.serviceName = serviceName;
         this.bucket = bucket;
         this.chunkThresholdBytes = chunkThresholdBytes;
         this.chunkMaxRetries = Math.max(chunkMaxRetries, 0);
+        this.chunkConcurrency = Math.max(chunkConcurrency, 1);
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(timeoutSeconds));
         factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
@@ -234,11 +245,12 @@ public class ReportFileClient implements ReportFileStorePort {
     }
 
     /**
-     * 内网分片上传：按内容指纹复用会话（断点续传）→ 跳过已传分片 → complete。
+     * 内网分片上传：按内容指纹复用会话（断点续传）→ 并发补传缺失分片 → complete。
      *
      * <p>uploadId 由「文件名 + 大小 + MD5」确定性生成：同一次导出的重试会复用同一会话，
-     * 文件服务按会话返回已上传分片索引，客户端只补传缺失分片；单次调用内分片失败也会
-     * 重新 init 刷新进度后继续，最多重试 {@code whale.erp.file.chunk-max-retries} 次。</p>
+     * 文件服务按会话返回已上传分片索引，客户端只补传缺失分片；缺失分片按
+     * {@code whale.erp.file.chunk-concurrency} 并发上传，任一分片失败后重新 init 刷新进度
+     * 再续传，最多重试 {@code whale.erp.file.chunk-max-retries} 次。</p>
      *
      * @param content  文件字节流
      * @param fileName 文件名
@@ -250,38 +262,84 @@ public class ReportFileClient implements ReportFileStorePort {
         String uploadId = resumeUploadId(fileName, content.length, md5);
         Map<String, Object> initData = initChunk(uploadId, content.length, fileName, userId);
         long chunkSize = chunkSizeOf(initData);
-        Set<Integer> uploaded = indexesOf(initData.get("uploadedIndexes"));
+        Set<Integer> uploaded = new HashSet<>(indexesOf(initData.get("uploadedIndexes")));
         if (!uploaded.isEmpty()) {
             log.info("[ERP] 报表导出分片续传：uploadId={}, 已传分片={}", uploadId, uploaded.size());
         }
+        int total = (int) ((content.length + chunkSize - 1) / chunkSize);
         int retries = 0;
-        int index = 0;
-        int offset = 0;
-        while (offset < content.length) {
-            int length = (int) Math.min(chunkSize, content.length - offset);
-            if (!uploaded.contains(index)) {
-                byte[] part = Arrays.copyOfRange(content, offset, offset + length);
-                try {
-                    uploadPart(uploadId, index, part, userId);
-                } catch (RuntimeException exception) {
-                    if (retries >= chunkMaxRetries) {
-                        throw exception;
-                    }
-                    retries++;
-                    log.warn("[ERP] 分片上传中断，刷新进度后继续: uploadId={}, index={}, retry={}",
-                            uploadId, index, retries);
-                    uploaded = indexesOf(initChunk(uploadId, content.length, fileName, userId)
-                            .get("uploadedIndexes"));
-                    continue;
+        while (true) {
+            List<Integer> missing = new ArrayList<>();
+            for (int index = 0; index < total; index++) {
+                if (!uploaded.contains(index)) {
+                    missing.add(index);
                 }
             }
-            offset += length;
-            index++;
+            if (missing.isEmpty()) {
+                break;
+            }
+            RuntimeException failure = uploadPartsConcurrently(uploadId, content, chunkSize, missing, userId);
+            if (failure == null) {
+                break;
+            }
+            if (retries >= chunkMaxRetries) {
+                throw failure;
+            }
+            retries++;
+            log.warn("[ERP] 分片上传中断，刷新进度后继续: uploadId={}, retry={}, error={}",
+                    uploadId, retries, failure.getMessage());
+            uploaded = new HashSet<>(indexesOf(initChunk(uploadId, content.length, fileName, userId)
+                    .get("uploadedIndexes")));
         }
         Map<String, Object> completeData = dataMap(postJson(CHUNK_COMPLETE_PATH,
                 Map.of("uploadId", uploadId, "fileName", fileName, "size", content.length, "bucket", bucket),
                 userId));
         return extractFileId(completeData);
+    }
+
+    /**
+     * 并发上传一批缺失分片；全部成功返回 {@code null}，否则返回首个失败原因。
+     *
+     * <p>任一分片失败会取消其余任务，交由上层重新 init 刷新进度后继续，避免重复补传。</p>
+     *
+     * @param uploadId  上传会话 ID
+     * @param content   文件字节流
+     * @param chunkSize 分片字节数
+     * @param indexes   待上传分片索引
+     * @param userId    发起人用户ID
+     * @return 首个失败原因；全部成功返回 {@code null}
+     */
+    private RuntimeException uploadPartsConcurrently(String uploadId, byte[] content, long chunkSize,
+                                                     List<Integer> indexes, Long userId) {
+        int threads = Math.max(1, Math.min(chunkConcurrency, indexes.size()));
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        List<Future<?>> futures = new ArrayList<>(indexes.size());
+        try {
+            for (int index : indexes) {
+                futures.add(executor.submit(() -> {
+                    long start = index * chunkSize;
+                    int end = (int) Math.min(start + chunkSize, content.length);
+                    uploadPart(uploadId, index, Arrays.copyOfRange(content, (int) start, end), userId);
+                }));
+            }
+            for (Future<?> future : futures) {
+                try {
+                    future.get();
+                } catch (ExecutionException exception) {
+                    futures.forEach(pending -> pending.cancel(true));
+                    Throwable cause = exception.getCause();
+                    return cause instanceof RuntimeException runtime
+                            ? runtime : new IllegalStateException("分片上传失败", cause);
+                }
+            }
+            return null;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            futures.forEach(pending -> pending.cancel(true));
+            return new IllegalStateException("分片上传被中断", exception);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     /**
