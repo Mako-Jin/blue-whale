@@ -24,13 +24,27 @@ public class InternalTokenInterceptor implements ClientHttpRequestInterceptor {
 
     private final InternalTokenProperties properties;
 
+    /** 显式出站令牌：非空时优先于全局身份解析（同一服务对接不同下游的过渡场景） */
+    private final String explicitToken;
+
     /**
      * 构造令牌拦截器
      *
      * @param properties 内网令牌配置
      */
     public InternalTokenInterceptor(InternalTokenProperties properties) {
+        this(properties, null);
+    }
+
+    /**
+     * 构造使用显式出站令牌的拦截器
+     *
+     * @param properties    内网令牌配置
+     * @param explicitToken 显式令牌；为空时回退 {@link InternalTokenProperties#resolveOutboundToken()}
+     */
+    public InternalTokenInterceptor(InternalTokenProperties properties, String explicitToken) {
         this.properties = properties;
+        this.explicitToken = explicitToken;
     }
 
     /**
@@ -46,7 +60,8 @@ public class InternalTokenInterceptor implements ClientHttpRequestInterceptor {
     public ClientHttpResponse intercept(HttpRequest request, byte[] body,
                                         ClientHttpRequestExecution execution) throws IOException {
         if (properties.isEnabled()) {
-            String token = properties.resolveOutboundToken();
+            String token = explicitToken == null || explicitToken.isBlank()
+                    ? properties.resolveOutboundToken() : explicitToken;
             if (!token.isBlank()) {
                 HttpHeaders headers = request.getHeaders();
                 if (headers.getFirst(properties.getHeader()) == null) {

@@ -57,12 +57,12 @@
 | ~~T8.8~~ | ~~错误兜底与埋点~~ | 前端 | **已完成（2026-11-30）**：根级 `ErrorBoundary` 原已存在；WebGL 上下文丢失兜底（`preventDefault` + 丢失/恢复提示 + 整帧跳过 + `__bwwPerf().contextLost`）此前已补；本轮补**埋点出口**——首帧 `world.first_frame`、可操作 `world.interactive`、上下文 `world.context_lost/restored` 经 `whale-log-sdk` 行为通道上送 `behavior_log`，`world-city-smoke` 新增 2 项断言（27 项全过） |
 
 
-#### 1.2.2 支付服务（2 项，2026-11-26 已收 4 项）
+#### 1.2.2 支付服务（2 项，2026-12-02 已交付配置与 CI 基座）
 
 | # | 待做项 | 验收口径 |
 |---|---|---|
-| 1 | 部署侧下发 `issuer-id`/`issuer-secret`、租户白名单、K8s NetworkPolicy | 跨租户越权 403；未带令牌 403；生产不再使用共享令牌 |
-| 2 | 并发/幂等/故障注入集成测试 | MySQL 环境覆盖重复 pay、同 `refundNo` 并发、通知 DEAD、`applyRefund` 超额 |
+| ~~1~~ | ~~部署侧下发 `issuer-id`/`issuer-secret`、租户白名单、K8s NetworkPolicy~~ | **配置已落地（2026-12-02）**：pay/mall `application-issuer.yml`（profile `issuer`）+ `docker-compose.pay-issuer.yml`（密钥缺失即启动失败）+ `k8s/pay-network-policy.yaml`（仅 mall/监控可达 8086）+ `scripts/bw-pay-internal-boundary-smoke.py`。令牌层 403 口径由 `InternalTokenFilterTest` 覆盖；**实机 403 待环境执行**（本机 Docker npipe 不可用） |
+| ~~2~~ | ~~并发/幂等/故障注入集成测试~~ | **CI 基座已交付（2026-12-02）**：`PayConcurrencyIntegrationTest` 用 Testcontainers MySQL 复刻 `pay-concurrency-smoke.py` 断言（并发支付只 1 成功、流水/通知各 1、并发退款只 1 成功且金额不翻倍、重复退款被拒）；无 Docker 环境自动跳过，GitHub Actions runner 随 `mvn test` 回归 |
 | ~~3~~ | ~~归档容量与保留期按合规调整，接入运维告警~~ | **已交付（2026-11-26）**：热表保留期与 5 年合规保留期拆成两个数并由启动期校验守住关系；6 个 `pay.archive.*` 指标 + 度支殿两条告警 + Prometheus 三条规则 + `V9` 四张表 `idx_create_time`；超期数据不自动删（资金证据）。`V9` 与索引命中待真实 MySQL 验证（并入 #2） |
 | ~~4~~ | ~~`Money` 值对象 + 统计 SQL 按币种分组~~ | **已交付（2026-11-26）**：收款/退款/趋势/渠道四处聚合全部按 `currency` 分组，牌面与两张图只取展示币种、其余币种在口径说明里交代，`SUM` 不再混算；`Money` 值对象评估后不做（见支付设计 §8 待做项 3） |
 | ~~5~~ | ~~auth 补 `sys:pay:reconcile:handle` / `sys:pay:reconcile:run` 权限种子~~ | **已交付（2026-11-26）**：V48（id 2426/2427）授予 `tenant_admin`；同批还补了告警静默/确认 4 个漏建权限码（V49） |
@@ -111,9 +111,9 @@
 |---|---|---|---|---|
 | B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 五条业务链路全部实跑全绿**：CRM→ERP、ERP→MES→ERP、全链状态+审计留痕（见第 20 条）、forum→file 申诉材料、mall→pay→mall 支付通知（见第 21 条）；「支付→消息通知」经查证**代码里不存在**（无 MQ/HTTP 通道、无模板），转为功能缺口——**2026-11-29 已补齐站内信闭环（见第 26 条：mall 回调提交后发 `MALL_ORDER_PAID`，实跑 31/31）**，邮件/短信渠道仍待产品确认 | P0 → 低 | 上线前全部服务 | 仅剩「多渠道（邮件/短信）扩展」待产品确认，`channels` 数组已可加 |
 | B2 | 国产数据库未实机验证（RSK-12） | **P0** | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域 |
-| B3 | ~~本机 Docker 未运行~~ → **2026-11-29 已收口（不依赖 Testcontainers）**：`scripts/pay-concurrency-smoke.py` 对运行中的 bw-pay 打真并发，**33/33 全绿**；32 并发下只 1 单成功、流水/通知各 1 条、refund 并发只成功 1 笔且金额不翻倍（见第 22 条）。幂等的本质是「条件更新在真并发下只让一个事务命中」，真容器 + 真 MySQL 比 Mock 单测更有说服力 | 中 → 低 | 支付并发/幂等 | 若要回归到 CI，再补 Testcontainers 基座复用同一套断言 |
+| B3 | ~~本机 Docker 未运行~~ → **2026-11-29 已收口（不依赖 Testcontainers）**；**2026-12-02 已补 CI 基座**：`PayConcurrencyIntegrationTest`（Testcontainers MySQL）复用同一套断言，随 `mvn test` 在 GitHub Actions 回归，无 Docker 环境自动跳过 | 中 → 低 | 支付并发/幂等 | 已收口 |
 | B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
-| B5 | 支付部署侧身份与租户白名单未下发 | 高 | 支付内网鉴权「代码侧就绪、部署侧未落地」 | 下发 `issuer-id`/`issuer-secret` + 租户白名单 + NetworkPolicy |
+| B5 | ~~支付部署侧身份与租户白名单未下发~~ → **2026-12-02 配置已落地**：pay/mall issuer profile、compose 叠加、NetworkPolicy、验收脚本；剩余「实机 403 取证」需有 Docker/K8s 环境 | 中 | 支付内网鉴权 | 在可用环境执行 `bw-pay-internal-boundary-smoke.py` 并留存 403/200 结果 |
 | B6 | 蓝图 §十 五项待拍板 | 高 | M2 排期：目标形态、目标行业、移动端、试点客户、商城去留 | 产品/业务方决策 |
 | B7 | 外部集成凭据缺失（RSK-13） | 中 | 地图、邮箱、支付、电子签、短信 | 统一预检作业单，无凭据时 mock/降级并显式标注 |
 | B8 | 3D 性能与真实联机无数据（R2/R3/RSK-02） | 中 | 3D M5 准入门槛（全城 30 处可进、1080p ≥30fps） | 真机性能基线 + Nginx/真实网关下 WS 升级重测 |
@@ -190,7 +190,7 @@
 
 1. **制造线 M1 残留 1 项**（①–⑤ 已实跑通过；网关熔断阈值 2026-11-26 已按路由放宽，剩 CI 触发、并发档与熔断冒烟复跑）。
 2. **3D S8 性能打磨**（S7 外城九处已收官；受 B8 约束，需先有真机基线）。
-3. **支付剩余 2 项**（部署侧 B5、集成测试 B3；纯代码项含归档容量与告警已于 2026-11-26 收清）。
+3. ~~**支付剩余 2 项**~~ → **2026-12-02 已交付**：B5 部署配置（issuer profile + compose 叠加 + NetworkPolicy + 验收脚本）、B3 CI 基座（Testcontainers 并发/幂等集成测试）；仅剩 B5 实机 403 取证待可用环境。
 4. ~~**文件批次 7 收尾 4 项**~~ → 已收口（2026-11-26，详见 §1.2.3 与 batch7 文档 §八）。
 5. **网关 1 项**（① 静态路由迁 Nacos，需运维协调；② 已于 2026-11-28 真机取证）、
    ~~**各服务实机联调**（受 B1 约束）~~ → **B1 已收口（2026-11-28，34/34 服务巡检通过）**，

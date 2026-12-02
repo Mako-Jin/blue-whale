@@ -1,0 +1,32 @@
+# ============================================================
+# 支付内网「按服务签发」叠加编排（B5）
+#
+# 用途：把 pay 与 mall 从共享令牌切到按服务签发 + 租户白名单：
+#   - pay 只接受 mall.<mall密钥>，且租户必须在 WHALE_PAY_TRUSTED_TENANTS 内；
+#   - mall 只接受 pay.<pay密钥>（支付回调），出站调支付时带自己的身份；
+#   - mall 调消息服务等其余下游仍走共享令牌，不受本文件影响。
+#
+# 使用（密钥不落盘，由部署环境注入；未设置时 compose 直接失败，避免半配置上线）：
+#   export WHALE_PAY_ISSUER_SECRET=<随机值>
+#   export WHALE_MALL_ISSUER_SECRET=<另一随机值>
+#   docker compose -f docker-compose.services.yml -f docker-compose.pay-issuer.yml up -d pay mall
+#
+# 回滚：去掉 -f docker-compose.pay-issuer.yml 重新 up -d pay mall 即回到共享令牌模式。
+# ============================================================
+
+services:
+  pay:
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev},issuer"
+      WHALE_PAY_ISSUER_ID: "pay"
+      WHALE_PAY_ISSUER_SECRET: "${WHALE_PAY_ISSUER_SECRET:?启用按服务签发必须设置 WHALE_PAY_ISSUER_SECRET}"
+      WHALE_MALL_ISSUER_SECRET: "${WHALE_MALL_ISSUER_SECRET:?启用按服务签发必须设置 WHALE_MALL_ISSUER_SECRET}"
+      WHALE_PAY_TRUSTED_TENANTS: "${WHALE_PAY_TRUSTED_TENANTS:-1}"
+
+  mall:
+    environment:
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-dev},issuer"
+      WHALE_MALL_ISSUER_ID: "mall"
+      WHALE_MALL_ISSUER_SECRET: "${WHALE_MALL_ISSUER_SECRET:?启用按服务签发必须设置 WHALE_MALL_ISSUER_SECRET}"
+      WHALE_PAY_ISSUER_SECRET: "${WHALE_PAY_ISSUER_SECRET:?启用按服务签发必须设置 WHALE_PAY_ISSUER_SECRET}"
+      WHALE_PAY_TRUSTED_TENANTS: "${WHALE_PAY_TRUSTED_TENANTS:-1}"

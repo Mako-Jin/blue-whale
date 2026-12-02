@@ -407,7 +407,8 @@ public interface PayChannelAdapter {
 | 并发退款 | 同 `refundNo` 并发 → 唯一键兜底，仅一笔成功 | 既有 + 骨架三 |
 | ArchUnit | callback 控制器不直接依赖 Mapper；渠道适配器不被 controller 直接引用 | 全部 |
 
-集成测试需 MySQL（本机 Docker 未启动时以 `SKIP` 写入 Step Summary，不静默通过）。
+集成测试需 MySQL：`PayConcurrencyIntegrationTest` 用 Testcontainers MySQL 起真库 + 真 Flyway，
+无 Docker 环境由 `disabledWithoutDocker = true` 自动跳过（不静默通过，Surefire 报告保留 Skipped 计数）。
 
 ---
 
@@ -498,7 +499,8 @@ public interface PayChannelAdapter {
 | 配置 | `whale.pay.client.{base-url,internal-token,tenant-id,connect-timeout,read-timeout,max-retries,api-version,enabled}` |
 | 自动装配 | `WhalePayClientAutoConfiguration` 注册进 `AutoConfiguration.imports`；存在宿主 `RestClient.Builder` 时沿用其消息转换器 |
 
-**部署侧未随代码落地**：`whale.internal-token.issuers` 与租户白名单、网关 403、K8s NetworkPolicy 属环境配置（见 3.2），代码侧已具备按服务签发与白名单校验能力，待发布时下发。共享令牌继续作为本地开发默认。
+**部署侧**：2026-12-02 已补齐 pay/mall 的 `application-issuer.yml`、`docker-compose.pay-issuer.yml`、
+`k8s/pay-network-policy.yaml` 与 `scripts/bw-pay-internal-boundary-smoke.py`（见 7.8）；共享令牌继续作为本地开发默认。
 
 **验证**：新增 6 项单测（头部注入与单号生成、退款号生成、业务错误不重试、5xx 重试、`pay` 不重试、本地参数校验），`checkstyle:check` 通过。
 
@@ -594,6 +596,24 @@ public interface PayChannelAdapter {
 ---
 
 
+### 7.8 部署侧按服务签发 + CI 集成基座（2026-12-02）
+
+| 交付 | 内容 |
+|---|---|
+| `whale-service-pay/application-issuer.yml` | profile `issuer` 下启用：出站身份 `pay`，入站只信任 `mall`，租户白名单 `WHALE_PAY_TRUSTED_TENANTS`；密钥为空启动即失败 |
+| `whale-mall/application-issuer.yml` | 入站只信任 `pay`（支付回调）；出站调支付显式携带 `mall.<密钥>`，调消息服务仍用共享令牌 |
+| `InternalTokenSupport.builder(String outboundToken)` | 同一服务分目标签发的最小扩展，避免商城全量切换影响消息/文件等下游 |
+| `deploy/backend/docker-compose.pay-issuer.yml` | pay/mall 叠加编排；密钥缺失时 compose 直接失败，回滚即去掉 `-f` |
+| `deploy/backend/k8s/pay-network-policy.yaml` | 支付 8086 仅允许 `app=mall` 与监控入站 |
+| `PayConcurrencyIntegrationTest` | Testcontainers MySQL + 真 Flyway，断言与 `pay-concurrency-smoke.py` 一致：并发支付 1 成功、流水/通知各 1；并发全额退款 1 成功且金额不翻倍；重复退款被拒 |
+| `scripts/bw-pay-internal-boundary-smoke.py` | 实机验收：无令牌 / 共享令牌 / 跨租户均 403，白名单租户 200 |
+
+验证：pay 模块 141 项单测通过（集成用例在无 Docker 环境 Skipped 2）；starter/mall 相关测试通过；
+compose 叠加在密钥齐全时正确注入、缺失时 fail-fast；令牌层 403 口径由 `InternalTokenFilterTest` 覆盖。
+**未完成**：本机 Docker npipe 不可用，实机 403 与容器内集成用例需在 GitHub Actions 或可用 Docker 环境执行。
+
+---
+
 ## 8. 需求项 / 完成项 / 待做项 / 已修正问题项
 
 ### 需求项
@@ -617,7 +637,8 @@ public interface PayChannelAdapter {
 | 阶段 1：统一状态推进 + 状态机 + 渠道结果状态 | 已完成（2026-11-22，见 7.1） |
 | 阶段 2：渠道异步回调入站（验签/幂等/留痕/统一落账） | 已完成（2026-11-22，见 7.2） |
 | 阶段 3：批量对账 + 差异闭环（批次/差异/处置/概览告警） | 已完成（2026-11-22，见 7.3） |
-| 阶段 4：内网鉴权 + `whale-pay-client` SDK（代码侧） | 已完成（2026-11-22，见 7.4；部署侧待下发） |
+| 阶段 4：内网鉴权 + `whale-pay-client` SDK（代码 + 部署配置） | 已完成（2026-11-22 代码 / 2026-12-02 部署配置，见 7.4、7.8） |
+| 并发/幂等 CI 集成基座（Testcontainers） | 已完成（2026-12-02，见 7.8） |
 | 阶段 5：超时关单 + 通知可观测 + 部分退款/能力矩阵 | 已完成（2026-11-22，见 7.5） |
 | 阶段 6：数据生命周期与归档 | 已完成（2026-11-22，见 7.6） |
 | 归档容量 / 合规保留期 / 运维告警（待做项 1） | 已完成（2026-11-26，见 7.7） |
@@ -625,8 +646,8 @@ public interface PayChannelAdapter {
 
 ### 待做项
 
-1. 部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy。
-2. 并发/幂等/故障注入集成测试（需 MySQL 环境）。
+1. ~~部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy~~ → 已完成（2026-12-02，见 7.8）；实机 403 取证待可用 Docker/K8s 环境。
+2. ~~并发/幂等/故障注入集成测试（需 MySQL 环境）~~ → 已完成（2026-12-02，Testcontainers 基座随 CI 回归，见 7.8）。
 3. `Money` 值对象：**评估后不做**。仓库里金额口径的真实缺陷是「跨币种 `SUM` 混算」，该问题已按币种分组解决（见已修正问题项 7）；
    `Money` 只是把「金额 + 币种」绑成一个类型，改动要穿透 PO/VO/DTO/converter、对账/通知/归档与前端契约，
    而「每张支付单只有一个币种」已由 `pay_order.currency` 约束住，收益不足以覆盖回归面。
@@ -634,8 +655,7 @@ public interface PayChannelAdapter {
 4. ~~`V9` 迁移与归档积压 / 容量两个 `COUNT` 查询的索引命中待真实 MySQL 验证~~ → 2026-11-28 已在 MySQL 8.0.45
    真库收口（`V3`–`V9` 一次 migrate 全通、`V9` 原文重放两次四守卫全跳过；七条归档/监控语句全部命中
    `idx_create_time`，`IGNORE INDEX` 对照退化为 18×/27× 扫描量）。证据见 7.7 末段。
-   剩余待做项 2（并发/幂等/故障注入集成测试）本轮未做：仓库里没有 Testcontainers 基座，
-   需先起服务实例再压，属下一轮独立作业。
+   待做项 2（并发/幂等/故障注入集成测试）已于 2026-12-02 补齐 Testcontainers 基座（见 7.8）。
 
 ### 已修正问题项
 

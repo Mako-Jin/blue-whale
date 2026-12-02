@@ -1,0 +1,45 @@
+# ============================================================
+# 支付服务网络边界（B5）：只允许商城直连 8086，其余一律拒绝
+#
+# 应用：
+#   kubectl apply -f deploy/backend/k8s/pay-network-policy.yaml
+#
+# 前提：
+#   1. 集群 CNI 支持 NetworkPolicy（Calico / Cilium / Antrea 等）；
+#   2. 命名空间与 Pod 标签按实际部署调整（下面默认 namespace=bluewhale、app=pay/mall）；
+#   3. 外部流量一律经网关，网关不直连支付业务端口（见 docs/design/network-boundary.md）。
+# 说明：
+#   - 本策略只收敛入站；出站（MySQL/Nacos/Redis/消息服务）由平台默认策略或补充 egress 控制；
+#   - kubelet 健康探针来自节点，通常不受 NetworkPolicy 影响，无需额外放行。
+# ============================================================
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pay-internal-only
+  namespace: bluewhale
+spec:
+  podSelector:
+    matchLabels:
+      app: pay
+  policyTypes:
+    - Ingress
+  ingress:
+    # 商城：创建支付单、发起支付/退款、查询支付单
+    - from:
+        - podSelector:
+            matchLabels:
+              app: mall
+      ports:
+        - protocol: TCP
+          port: 8086
+    # 监控：抓取 /actuator/prometheus
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - protocol: TCP
+          port: 8086

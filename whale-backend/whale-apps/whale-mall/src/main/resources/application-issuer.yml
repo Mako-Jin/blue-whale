@@ -1,0 +1,16 @@
+# 商城内网「按服务签发」部署档（B5，与支付同批启用）。
+#
+# 入站只信任支付的业务回调；出站对支付使用 whale.mall.pay.issuer-*，
+# 对消息服务等其余下游仍走全局共享令牌（PayInternalClient 按目标显式指定身份）。
+# 支付密钥为空时 InternalTokenGuard 启动即失败，不做 fail-open。
+bluewhale:
+  internal-token:
+    issuers:
+      pay:
+        secret: ${WHALE_PAY_ISSUER_SECRET:}
+        tenants: ${WHALE_PAY_TRUSTED_TENANTS:1}
+whale:
+  mall:
+    pay:
+      issuer-id: ${WHALE_MALL_ISSUER_ID:mall}
+      issuer-secret: ${WHALE_MALL_ISSUER_SECRET:}

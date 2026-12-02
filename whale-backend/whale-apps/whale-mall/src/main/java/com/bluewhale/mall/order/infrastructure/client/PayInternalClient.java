@@ -56,11 +56,15 @@ public class PayInternalClient {
      * @param baseUrl         直连地址（配置了则不经服务发现，用于本机联调）
      * @param serviceName     whale-pay 服务名
      * @param timeoutSeconds  超时秒数
+     * @param issuerId        本服务对支付的出站身份（按服务签发模式，需与 issuerSecret 成对）
+     * @param issuerSecret    本服务对支付的出站密钥
      */
     public PayInternalClient(DiscoveryClient discoveryClient, ObjectMapper objectMapper,
             @Value("${whale.mall.pay.base-url:}") String baseUrl,
             @Value("${whale.mall.pay.service-name:whale-service-pay}") String serviceName,
-            @Value("${whale.mall.pay.timeout-seconds:3}") long timeoutSeconds) {
+            @Value("${whale.mall.pay.timeout-seconds:3}") long timeoutSeconds,
+            @Value("${whale.mall.pay.issuer-id:}") String issuerId,
+            @Value("${whale.mall.pay.issuer-secret:}") String issuerSecret) {
         this.discoveryClient = discoveryClient;
         this.objectMapper = objectMapper;
         this.serviceName = serviceName;
@@ -68,7 +72,10 @@ public class PayInternalClient {
                 new org.springframework.http.client.SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(timeoutSeconds));
         factory.setReadTimeout(Duration.ofSeconds(timeoutSeconds));
-        this.restClient = InternalTokenSupport.builder().requestFactory(factory).build();
+        // 支付已切换按服务签发时只对支付发 <mall>.<密钥>；其余下游（如消息服务）仍走全局令牌
+        String payToken = StringUtils.hasText(issuerId) && StringUtils.hasText(issuerSecret)
+                ? issuerId.trim() + "." + issuerSecret.trim() : null;
+        this.restClient = InternalTokenSupport.builder(payToken).requestFactory(factory).build();
         this.baseUrl = StringUtils.hasText(baseUrl) ? trimTrailingSlash(baseUrl) : null;
     }
 

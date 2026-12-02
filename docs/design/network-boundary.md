@@ -60,6 +60,23 @@ bluewhale:
 由 `InternalTokenGuard` 启动即拒绝。部署侧仍需按第 1～2 节收敛网络可达性——应用层令牌是
 网络边界的补充，不是替代。
 
+**支付首批启用（B5）**：
+
+- 应用配置：`whale-service-pay` 与 `whale-mall` 的 `application-issuer.yml`，
+  仅在 profile 含 `issuer` 时生效；商城调消息服务等其余下游仍用共享令牌（`PayInternalClient` 按目标显式指定身份）。
+- 编排叠加：`deploy/backend/docker-compose.pay-issuer.yml`，密钥由环境注入，
+  未设置时 compose 直接失败（不做半配置启停）：
+
+  ```bash
+  export WHALE_PAY_ISSUER_SECRET=<随机值>
+  export WHALE_MALL_ISSUER_SECRET=<另一随机值>
+  docker compose -f docker-compose.services.yml -f docker-compose.pay-issuer.yml up -d pay mall
+  ```
+
+- 网络策略：`deploy/backend/k8s/pay-network-policy.yaml` 只允许 `app=mall` 与监控访问支付 `8086`。
+- 验收：`python scripts/bw-pay-internal-boundary-smoke.py`（无令牌/共享令牌/跨租户越权均 403，
+  白名单租户 200）；令牌层 403 口径另有 `InternalTokenFilterTest` 单测回归。
+
 ## 1. 风险
 
 业务服务（auth、contract、job、archive、alert、erp/mes/pdm/oa、workflow 等）默认直接监听 `8081+` / `9001+`。

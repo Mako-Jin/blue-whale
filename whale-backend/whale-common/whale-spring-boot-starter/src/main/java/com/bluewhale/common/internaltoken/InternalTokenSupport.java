@@ -62,6 +62,25 @@ public final class InternalTokenSupport {
     }
 
     /**
+     * 构造使用指定出站身份令牌的 RestClient.Builder。
+     *
+     * <p>用于同一服务对不同下游需要不同身份的过渡场景（如商城调支付走按服务签发，
+     * 调消息服务仍走共享令牌）：显式传入 {@code <服务ID>.<密钥>} 后，本 Builder 构造的
+     * 客户端只发送该令牌，不再回退全局出站身份。</p>
+     *
+     * @param outboundToken 显式出站令牌；空白时等价于 {@link #builder()}
+     * @return 已挂载令牌与租户拦截器的 Builder
+     */
+    public static RestClient.Builder builder(String outboundToken) {
+        if (outboundToken == null || outboundToken.isBlank()) {
+            return builder();
+        }
+        return RestClient.builder()
+                .requestInterceptor(new TenantHeaderInterceptor())
+                .requestInterceptor(new InternalTokenInterceptor(currentProperties(), outboundToken));
+    }
+
+    /**
      * 取当前生效的出站内网令牌（供无法走拦截器的出站通道使用，如 SSE 流式 HttpClient）
      *
      * <p>按服务签发模式下返回 {@code <服务ID>.<密钥>}，否则回退共享令牌。</p>

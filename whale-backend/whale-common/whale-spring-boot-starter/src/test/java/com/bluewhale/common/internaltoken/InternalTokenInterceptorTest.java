@@ -123,4 +123,16 @@ class InternalTokenInterceptorTest {
 
         assertEquals(RestClient.class, restClient.getClass().getInterfaces()[0]);
     }
+
+    @Test
+    @DisplayName("interceptor：显式令牌优先于全局身份，供同一服务分目标签发")
+    void shouldUseExplicitTokenOverGlobalIdentity() throws IOException {
+        properties.setIssuerId("mall");
+        properties.setIssuerSecret("mall-secret");
+
+        MockClientHttpRequest request = intercept(
+                new InternalTokenInterceptor(properties, "pay.pay-secret"));
+
+        assertEquals("pay.pay-secret", request.getHeaders().getFirst("X-Internal-Token"));
+    }
 }
