@@ -3,6 +3,7 @@ package com.bluewhale.erp.analytics.application.service.impl;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.command.ReportDefinitionSaveCommand;
 import com.bluewhale.erp.analytics.application.command.ReportScheduleSaveCommand;
+import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.erp.analytics.application.service.ReportAppService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
@@ -16,6 +17,7 @@ import com.bluewhale.erp.analytics.domain.repository.ReportRepository;
 import com.bluewhale.erp.common.ErpErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +39,8 @@ public class ReportAppServiceImpl implements ReportAppService {
     private final ReportRepository reportRepository;
 
     private final AnalyticsAppService analyticsAppService;
+
+    private final ApplicationEventPublisher eventPublisher;
 
     @Override
     public PageResult<ReportDefinitionView> pageDefinitions(AnalyticsQuery query) {
@@ -148,9 +152,11 @@ public class ReportAppServiceImpl implements ReportAppService {
     public ReportScheduleView runSchedule(String scheduleNo) {
         ReportSchedule schedule = reportRepository.findScheduleByNo(scheduleNo)
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.REPORT_SCHEDULE_NOT_FOUND));
-        ensureReportExists(schedule.getReportNo());
-        schedule.markRun(LocalDateTime.now());
+        ReportDefinition report = requireReport(schedule.getReportNo());
+        LocalDateTime now = LocalDateTime.now();
+        schedule.markRun(now);
         reportRepository.updateSchedule(schedule);
+        eventPublisher.publishEvent(new ReportScheduleExecutedEvent(schedule, report, now));
         return toScheduleView(schedule);
     }
 
@@ -159,9 +165,11 @@ public class ReportAppServiceImpl implements ReportAppService {
         int executed = 0;
         for (ReportSchedule schedule : reportRepository.listDueSchedules(LocalDateTime.now())) {
             try {
-                ensureReportExists(schedule.getReportNo());
-                schedule.markRun(LocalDateTime.now());
+                ReportDefinition report = requireReport(schedule.getReportNo());
+                LocalDateTime now = LocalDateTime.now();
+                schedule.markRun(now);
                 reportRepository.updateSchedule(schedule);
+                eventPublisher.publishEvent(new ReportScheduleExecutedEvent(schedule, report, now));
                 executed++;
             } catch (RuntimeException exception) {
                 log.warn("报表计划 {} 自动执行失败：{}", schedule.getScheduleNo(), exception.getMessage());
@@ -171,14 +179,23 @@ public class ReportAppServiceImpl implements ReportAppService {
     }
 
     /**
+     * 取计划引用的报表定义。
+     *
+     * @param reportNo 报表编号
+     * @return 报表定义
+     */
+    private ReportDefinition requireReport(String reportNo) {
+        return reportRepository.findDefinitionByNo(reportNo)
+                .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.REPORT_NOT_FOUND, "引用的报表不存在"));
+    }
+
+    /**
      * 校验报表存在。
      *
      * @param reportNo 报表编号
      */
     private void ensureReportExists(String reportNo) {
-        if (reportRepository.findDefinitionByNo(reportNo).isEmpty()) {
-            throw ErpErrorCode.exception(ErpErrorCode.REPORT_NOT_FOUND, "引用的报表不存在");
-        }
+        requireReport(reportNo);
     }
 
     /**

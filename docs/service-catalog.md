@@ -2,6 +2,7 @@
 
 > 用途：**全平台端口 ↔ 服务 ↔ 组件**的唯一权威清单。看端口即知对应哪个服务，看服务即知其分组、库、对外前缀与职责。
 > 关联需求：REQ-ARCH-005（新增）、REQ-ARCH-004（命名规范，[naming-conventions.md](naming-conventions.md) §八）
+> 最后更新：2026-12-02（**ERP M6 收尾：报表计划执行通知**：新增 `ReportNotificationPort` 端口与 `ReportNotificationClient` 适配器，手动/调度执行后按渠道 `INTERNAL/EMAIL/MESSAGE` 调 `POST /message/v1/internal/send` 推送站内/邮件/IM，通知在事务提交后发送且失败只告警；whale-message 新增 `V14` 模板 `ERP_REPORT_SCHEDULE_RUN` 中英各一份；无新增端点、表与权限码，端点保持 **2339**、ERP 表保持 **105**。）
 > 最后更新：2026-12-01（**ERP M6 增强：报表计划本地调度器**：新增 `ReportSchedulerJob` 按固定间隔扫描到期启用计划并顺延执行时间，单个计划失败隔离；复用 `POST /erp/v1/bi/report/schedule/{no}/run` 逻辑，默认关闭（`erp.analytics.report-scheduler.enabled=true` 开启）；不接 `whale-message` 推送；无新增端点、表与权限码，端点保持 **2339**、库内 ERP 表保持 **105**。）
 > 最后更新：2026-12-01（**ERP M6 增强：多维指标口径说明**：多维分析页新增「指标口径」卡片，展示收入/数量/订单数/成本四项指标的定义与统计口径，文案走中英文案；无新增端点、表与权限码，端点保持 **2334**、库内 ERP 表保持 **104**。）
 > 最后更新：2026-12-01（**ERP M6 增强：多维钻取与联动**：多维分析结果按维度提供「查看明细」跳转——`CUSTOMER` → 销售订单页、`ITEM` → 库存余额页，目标页通过 URL `keyword` 初始化过滤；`PERIOD`/`WAREHOUSE` 暂不联动；无新增端点、表与权限码，端点保持 **2334**、库内 ERP 表保持 **104**。）

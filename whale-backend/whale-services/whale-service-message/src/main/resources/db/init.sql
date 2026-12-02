@@ -315,6 +315,16 @@ SELECT 900000000000000252, 1, 'OA_TRIP_REPORT_REMINDER', 'Trip report reminder',
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000252 OR (tenant_id = 1 AND template_code = 'OA_TRIP_REPORT_REMINDER' AND locale = 'en-US'));
 
 -- ---------------------------------------------------------------------
+-- ERP 报表计划执行通知模板（中英各一份，与 V14 迁移同口径）
+-- ---------------------------------------------------------------------
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000261, 1, 'ERP_REPORT_SCHEDULE_RUN', '报表计划已执行', 'zh-CN', '报表计划已执行：${scheduleName}', '计划编号：${scheduleNo}\n报表：${reportName}（${reportNo}）\n执行时间：${runTime}\n请登录 ERP 报表中心查看结果。', 1, 'ERP 报表计划执行通知：变量 scheduleNo / scheduleName / reportNo / reportName / runTime'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000261 OR (tenant_id = 1 AND template_code = 'ERP_REPORT_SCHEDULE_RUN' AND locale = 'zh-CN'));
+INSERT INTO msg_template (id, tenant_id, template_code, template_name, locale, title_template, content_template, status, remark)
+SELECT 900000000000000262, 1, 'ERP_REPORT_SCHEDULE_RUN', 'Report schedule executed', 'en-US', 'Report schedule executed: ${scheduleName}', 'Schedule: ${scheduleNo}\nReport: ${reportName} (${reportNo})\nExecuted at: ${runTime}\nOpen the ERP report center to view the result.', 1, 'ERP report schedule notification (en)'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM msg_template WHERE id = 900000000000000262 OR (tenant_id = 1 AND template_code = 'ERP_REPORT_SCHEDULE_RUN' AND locale = 'en-US'));
+
+-- ---------------------------------------------------------------------
 -- 5. 操作审计日志表（whale-spring-boot-starter @AuditLog 切面采集，
 --    结构与 bluewhale_auth.audit_log 一致；模板增删改与投递重试均写入）
 -- ---------------------------------------------------------------------

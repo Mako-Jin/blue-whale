@@ -71,6 +71,15 @@ whale:
     base-path: /erp/overview
     ttl: 30s
     timeout: 3s
+  # 报表计划执行通知（whale-message 内网客户端；通知是旁路，失败不影响计划执行）
+  erp:
+    message:
+      service-name: ${WHALE_ERP_MESSAGE_SERVICE:whale-service-message}
+      # 配置了 base-url 则跳过服务发现直连（本机联调用）
+      # base-url: http://127.0.0.1:8094
+      timeout-seconds: ${WHALE_ERP_MESSAGE_TIMEOUT_SECONDS:3}
+      # 关掉只停推送，不影响计划执行与 nextRunTime 顺延
+      enabled: ${WHALE_ERP_REPORT_NOTIFY_ENABLED:true}
 
 mybatis-plus:
   configuration:

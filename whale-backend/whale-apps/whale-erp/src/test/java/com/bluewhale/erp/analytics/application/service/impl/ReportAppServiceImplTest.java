@@ -3,6 +3,7 @@ package com.bluewhale.erp.analytics.application.service.impl;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.analytics.application.command.ReportDefinitionSaveCommand;
 import com.bluewhale.erp.analytics.application.command.ReportScheduleSaveCommand;
+import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.application.view.CubeRowView;
@@ -15,6 +16,7 @@ import com.bluewhale.erp.analytics.domain.repository.ReportRepository;
 import com.bluewhale.erp.common.ErpErrorCode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,8 +45,10 @@ class ReportAppServiceImplTest {
 
     private final AnalyticsAppService analyticsAppService = mock(AnalyticsAppService.class);
 
+    private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
+
     private final ReportAppServiceImpl service =
-            new ReportAppServiceImpl(reportRepository, analyticsAppService);
+            new ReportAppServiceImpl(reportRepository, analyticsAppService, eventPublisher);
 
     @Test
     @DisplayName("报表编号重复拒绝新建")
@@ -139,6 +143,7 @@ class ReportAppServiceImplTest {
         assertNotNull(view.getLastRunTime());
         assertNotNull(view.getNextRunTime());
         verify(reportRepository).updateSchedule(schedule);
+        verify(eventPublisher).publishEvent(any(ReportScheduleExecutedEvent.class));
     }
 
     @Test
@@ -182,6 +187,7 @@ class ReportAppServiceImplTest {
         assertEquals(1, executed);
         assertNotNull(due.getLastRunTime());
         verify(reportRepository).updateSchedule(due);
+        verify(eventPublisher).publishEvent(any(ReportScheduleExecutedEvent.class));
         verify(reportRepository, never()).updateSchedule(broken);
     }
 
