@@ -37,10 +37,17 @@ TABLE_OPTION_TAIL = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
-# SET @ddl := IF(@cond = 0, '<DDL>', 'SELECT 1');
+# SET @ddl := IF(<cond>, '<DDL>', '<skip>'); 条件可为 = 0、> 0 AND ... 等
 DYNAMIC_DDL = re.compile(
-    r"SET\s+@(\w+)\s*:?=\s*IF\s*\(\s*@(\w+)\s*=\s*0\s*,\s*'((?:[^']|'')*)'\s*,"
+    r"SET\s+@(\w+)\s*:?=\s*IF\s*\(\s*(.+?)\s*,\s*'((?:[^']|'')*)'\s*,"
     r"\s*'(?:[^']|'')*'\s*\)\s*;",
+    re.IGNORECASE | re.DOTALL,
+)
+
+# SET @ddl := ( SELECT IF(<cond>, '<DDL>', '<skip>') FROM information_schema... );
+DYNAMIC_DDL_SELECT = re.compile(
+    r"SET\s+@\w+\s*:?=\s*\(\s*SELECT\s+IF\s*\(\s*(.+?)\s*,\s*'((?:[^']|'')*)'\s*,"
+    r"\s*'(?:[^']|'')*'\s*\)[^;]*;\s*",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -66,14 +73,14 @@ ALTER_DROP_INDEX = re.compile(
     re.IGNORECASE,
 )
 ALTER_ADD_KEY = re.compile(
-    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+ADD\s+(UNIQUE\s+)?KEY\s+"
+    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)\s+ADD\s+(UNIQUE\s+)?(?:KEY|INDEX)\s+"
     r"(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*\(([^)]*)\)\s*;",
     re.IGNORECASE,
 )
 
-# 多动作 ALTER 末尾的 ADD KEY：拆成独立的 CREATE INDEX
+# 多动作 ALTER 末尾的 ADD KEY/INDEX：拆成独立的 CREATE INDEX
 ALTER_ADD_KEY_INLINE = re.compile(
-    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)((?:[^;])*?),\s*ADD\s+(UNIQUE\s+)?KEY\s+"
+    r"(?m)^[ \t]*ALTER\s+TABLE\s+(`?[A-Za-z_][A-Za-z0-9_]*`?)((?:[^;])*?),\s*ADD\s+(UNIQUE\s+)?(?:KEY|INDEX)\s+"
     r"(`?[A-Za-z_][A-Za-z0-9_]*`?)\s*\(([^)]*)\)\s*;",
     re.IGNORECASE | re.DOTALL,
 )
@@ -111,6 +118,11 @@ RESERVED_COLUMN_DEF = re.compile(
     r"DECIMAL|TEXT|JSON|CHAR|BOOLEAN|TIMESTAMP|DATE|DOUBLE|FLOAT|NUMERIC)\b)",
 )
 
+# 种子数据 INSERT 的列清单同样含保留字（如 level），需逐个引用
+INSERT_COLUMNS = re.compile(
+    r"(?is)\bINSERT\s+(?:IGNORE\s+)?INTO\s+[`\w.]+\s*\(([^)]*)\)")
+BARE_LEVEL = re.compile(r"(?<![`\w])level(?![`\w])", re.IGNORECASE)
+
 # 迁移脚本在空库按版本顺序执行，但 V1 基线已折叠部分增量列：统一改为幂等 DDL
 ADD_COLUMN_IDEMPOTENT = re.compile(
     r"\bADD\s+COLUMN\s+(?!IF\s+NOT\s+EXISTS)", re.IGNORECASE)
@@ -120,17 +132,64 @@ CREATE_INDEX_IDEMPOTENT = re.compile(
 VERSION_PATTERN = re.compile(r"^V(\d+)__.*\.sql$", re.IGNORECASE)
 
 
+def _drop_index_sql(table: str, index: str) -> str:
+    """生成幂等的索引删除：先按约束删（唯一键），再按索引删（普通 KEY），均容忍不存在。"""
+    return (
+        "DO $bw$\nBEGIN\n"
+        f"    ALTER TABLE {table} DROP CONSTRAINT IF EXISTS {index};\n"
+        "EXCEPTION WHEN others THEN NULL;\nEND $bw$;\n"
+        "DO $bw$\nBEGIN\n"
+        f"    DROP INDEX IF EXISTS {index};\n"
+        "EXCEPTION WHEN others THEN NULL;\nEND $bw$;\n"
+    )
+
+
+# MySQL 索引前缀长度（如 bind_key(64)）在金仓不支持，按列名保留
+INDEX_PREFIX_LENGTH = re.compile(r"([A-Za-z_]\w*)\s*\(\s*\d+\s*\)")
+INDEX_HEAD = re.compile(
+    r"(?i)\b(?:UNIQUE\s+)?(?:KEY|INDEX)\s+`?[A-Za-z_]\w*`?\s*\(")
+CREATE_INDEX_HEAD = re.compile(
+    r"(?i)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+`?[A-Za-z_]\w*`?\s+ON\s+[`\w.]+\s*\(")
+
+
+def _strip_index_prefix_lengths(sql: str) -> str:
+    """去掉索引列上的 MySQL 前缀长度（KEY idx (col(64)) -> KEY idx (col)）。"""
+    pieces = []
+    pos = 0
+    heads = sorted(
+        list(INDEX_HEAD.finditer(sql)) + list(CREATE_INDEX_HEAD.finditer(sql)),
+        key=lambda match: match.start())
+    for head in heads:
+        start = head.end()
+        if start < pos:
+            continue
+        depth = 1
+        i = start
+        while i < len(sql) and depth > 0:
+            if sql[i] == "(":
+                depth += 1
+            elif sql[i] == ")":
+                depth -= 1
+            i += 1
+        if depth != 0:
+            continue
+        pieces.append(sql[pos:start])
+        inner = INDEX_PREFIX_LENGTH.sub(r"\1", sql[start:i - 1])
+        pieces.append(BARE_LEVEL.sub("`level`", inner))
+        pos = i - 1
+    pieces.append(sql[pos:])
+    return "".join(pieces)
+
+
 def translate(sql: str) -> str:
     """把单个 MySQL 迁移文件转换为金仓 MySQL 兼容模式可执行脚本。"""
     sql = sql.replace("\r\n", "\n").lstrip("\ufeff")
 
     # 1. 动态 DDL 守卫：提取真实 DDL，丢弃 information_schema 判断
-    def _emit_ddl(match: re.Match) -> str:
-        # group(3) 为 IF 条件里的真实 DDL 字符串
-        ddl = match.group(3).replace("''", "'").strip()
-        return ddl + ";\n"
-
-    sql = DYNAMIC_DDL.sub(_emit_ddl, sql)
+    sql = DYNAMIC_DDL_SELECT.sub(
+        lambda m: m.group(2).replace("''", "'").strip() + ";\n", sql)
+    sql = DYNAMIC_DDL.sub(
+        lambda m: m.group(3).replace("''", "'").strip() + ";\n", sql)
     sql = VAR_ASSIGN.sub("", sql)
     sql = GUARD_LINES.sub("", sql)
 
@@ -159,16 +218,19 @@ def translate(sql: str) -> str:
     # 4. AFTER 物理排序
     sql = AFTER_CLAUSE.sub("", sql)
 
+    # 4.1 索引前缀长度（MySQL 专用）去掉，保留列名
+    sql = _strip_index_prefix_lengths(sql)
+
     # 4. 索引语句改写
     sql = ALTER_DROP_INDEX_ADD_UNIQUE.sub(
         lambda m: (
-            f"ALTER TABLE {m.group(1)} DROP CONSTRAINT {m.group(2)};\n"
+            f"{_drop_index_sql(m.group(1), m.group(2))}\n"
             f"CREATE UNIQUE INDEX {m.group(3)} ON {m.group(1)} ({m.group(4)});"
         ),
         sql,
     )
     sql = ALTER_DROP_INDEX.sub(
-        lambda m: f"ALTER TABLE {m.group(1)} DROP CONSTRAINT {m.group(2)};", sql
+        lambda m: _drop_index_sql(m.group(1), m.group(2)), sql
     )
     sql = ALTER_ADD_KEY_INLINE.sub(
         lambda m: (
@@ -188,6 +250,13 @@ def translate(sql: str) -> str:
 
     # 5. 保留字列名加反引号（金仓 level 为保留字）
     sql = RESERVED_COLUMN_DEF.sub(lambda m: f"{m.group(1)}`{m.group(2)}`{m.group(3)}", sql)
+
+    def _quote_insert_cols(match: re.Match) -> str:
+        cols = BARE_LEVEL.sub("`level`", match.group(1))
+        return (match.string[match.start():match.start(1)]
+                + cols + match.string[match.end(1):match.end()])
+
+    sql = INSERT_COLUMNS.sub(_quote_insert_cols, sql)
 
     # 6. 幂等化：V1 基线可能已折叠后续增量的列/索引
     sql = ADD_COLUMN_IDEMPOTENT.sub("ADD COLUMN IF NOT EXISTS ", sql)

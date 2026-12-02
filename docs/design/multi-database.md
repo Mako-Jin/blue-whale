@@ -71,7 +71,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 
 #### 2.2.2 KingBaseES 实机验证（2026-12-02，T6 首个国产库）
 
-**环境**：KingbaseES V9R1C10，实例运行在 `mysql` 兼容模式，端口 `54321`；验证库 `bluewhale_auth_verify` / `bluewhale_mall_verify` / `bluewhale_crm_verify` / `bluewhale_erp_verify`，统一建在 `app` schema；测试账号 `bw_verify`（库 owner）。MySQL 8 侧使用同名验证库与同一账号做对照。
+**环境**：KingbaseES V9R1C10，实例运行在 `mysql` 兼容模式，端口 `54321`；验证库 `bluewhale_auth_verify` / `bluewhale_mall_verify` / `bluewhale_crm_verify` / `bluewhale_erp_verify` / `bluewhale_alert_verify` / `bluewhale_archive_verify` / `bluewhale_job_verify` / `bluewhale_twin_verify` / `bluewhale_audit_verify`，统一建在 `app` schema；测试账号 `bw_verify`（库 owner）。MySQL 8 侧使用同名验证库与同一账号做对照。
 
 **验证结果**（两库结果逐项一致）：
 
@@ -93,16 +93,22 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | ERP 供应商分页（种子数据） | `code=0`，`total=2` | `total=2` |
 | `GET /erp/overview` | `code=0`，三 KPI 均为 0（空库口径） | 同左 |
 | ERP 预警规则新增 / 分页（`level=CRITICAL`） | `code=0`，规则回读 `level=CRITICAL` | 同左 |
+| 告警 / 档案 / 任务 / 孪生迁移 | 2/2、1/1、17/17、6/6 全部成功 | 同左 |
+| 四服务对象数量 | 6/10/8/10（含服务自建 `sys_i18n_message`） | 5/9/7/9 + 自建 i18n 表后一致 |
+| 告警规则分页（种子 `level`） | `code=0`，返回 WARN / CRITICAL 两条 | 同左 |
+| 档案门类新增 / 树查询（`level` 计算列） | `code=0`，根节点 `level=1`，写入与回读一致 | 同左 |
+| 任务告警分页（`level`） | `code=0`，返回 `level=ERROR` | 同左 |
+| 孪生告警汇总（`level` 过滤） | `code=0`，SQL 为 `... AND `level` = ?`，计数正常 | 同左 |
 
 **关键约束与处置**：
 
-1. **Flyway Community 不识别 KingbaseES**：国产库不启用 Flyway，改用 [`scripts/verify/kingbase_migration_loader.py`](../../scripts/verify/kingbase_migration_loader.py) 读取服务 `db/migration/V*.sql`，做最小方言转换后按版本升序执行。转换规则：去表选项尾（`ENGINE`/`CHARSET`/`COLLATE`/表注释）、去 `AFTER` 排序、`DROP INDEX`→`DROP CONSTRAINT`、`ADD [UNIQUE] KEY`→`CREATE INDEX`、`CONV(hex,16,10)`→`ABS(HASHTEXT(...))`、MySQL JSON 函数→`jsonb` 运算、多表 `UPDATE ... JOIN`→`UPDATE ... FROM`，并提取 `SET @ddl := IF(@has=0, ...)` 动态守卫中的真实 DDL。索引类 `ALTER` 规则按行首锚定匹配，避免命中注释里的示例文本（ERP V22 曾因注释 `-- ... ALTER TABLE ADD COLUMN ...` 误生成 `CREATE INDEX ... ON ADD`）。正式交付的 vendor DDL 与 Flyway 替代方案仍属 T3/T4。
+1. **Flyway Community 不识别 KingbaseES**：国产库不启用 Flyway，改用 [`scripts/verify/kingbase_migration_loader.py`](../../scripts/verify/kingbase_migration_loader.py) 读取服务 `db/migration/V*.sql`，做最小方言转换后按版本升序执行。转换规则：去表选项尾（`ENGINE`/`CHARSET`/`COLLATE`/表注释）、去 `AFTER` 排序、`DROP INDEX`→幂等 `DO` 块（先 `DROP CONSTRAINT IF EXISTS` 再 `DROP INDEX IF EXISTS`）、`ADD [UNIQUE] KEY/INDEX`→`CREATE INDEX`、索引前缀长度 `col(64)`→`col`、`CONV(hex,16,10)`→`ABS(HASHTEXT(...))`、MySQL JSON 函数→`jsonb` 运算、多表 `UPDATE ... JOIN`→`UPDATE ... FROM`；并提取 `SET @ddl := IF(...)` / `SET @ddl := (SELECT IF(...) ...)` 守卫中的真实 DDL。索引类 `ALTER` 按行首锚定，避免命中注释示例；`INSERT` 列清单与索引列清单中的保留字 `level` 自动加反引号。正式交付的 vendor DDL 与 Flyway 替代 runner 仍属 T3/T4。
 2. **系统视图同名冲突**：金仓系统目录统一以 `sys_*` 命名，`sys_user` 等与业务表同名。验证库把业务表建在独立 `app` schema，并对连接执行 `SET search_path TO app, sys_catalog, public`（本次通过 Hikari `connection-init-sql` 下发），确保业务表优先命中且系统视图仍可访问。
 3. **保留字**：`level` 在金仓为保留字（`catcode=R`）。已完成全仓 `level` 列适配：CRM `crm_customer.level` / `crm_partner.level`，ERP `erp_bi_alert_rule.level` / `erp_bi_alert_event.level`，档案 `archive_category.level`，任务 `job_alert.level`，运维告警 `alert_rule.level`，孪生 `twin_alert.level` / `twin_alert_dispatch.level` —— 对应实体字段统一加 `@TableField("`level`")`（MySQL 同样接受反引号）；CRM 分析/导出原生 SQL 补反引号；迁移加载器对列定义中的 `level` 自动加反引号。ERP 运行期已验证 MP 生成 `INSERT ... (..., `level`, ...)` 与 `SELECT ..., `level`, ...` 均可在金仓执行并正确回读。
 4. **驱动**：父 POM 默认 `cn.com.kingbase:kingbase8:8.6.0`，可从 Maven 中央（经阿里云镜像）解析，`mvn -Pdb-kingbase -pl whale-apps/whale-erp -am package` 默认版本构建成功，产物 `BOOT-INF/lib/kingbase8-8.6.0.jar`；本机安装包 9.0.0 也已装入本地仓库 `F:\respository\maven`，需要时以 `-Dkingbase8.version=9.0.0` 覆盖（auth 验证即用 9.0.0）。
 5. **运行期参数**（两服务一致）：`spring.datasource.url=jdbc:kingbase8://host:54321/<db>`、`driver-class-name=com.kingbase8.Driver`、`whale.db.type=kingbase`、`spring.flyway.enabled=false`，Nacos 与 MQ 关闭，`whale.audit.forward.enabled=false`；auth 另设 `WHALE_AUTH_ADMIN_INIT_PASSWORD` 以固定初始口令。
 
-**未覆盖**：多租户分页在 500+ 权限下的长请求头、工作流/动态表单等 MP 动态 SQL 重度场景、达梦/openGauss/OceanBase 尚未实机验证；ERP 仅覆盖迁移 + 主数据/概览/BI 预警规则，其余业务域（SCM/MFG/HR/QC）待按需扩展。
+**未覆盖**：多租户分页在 500+ 权限下的长请求头、工作流/动态表单等 MP 动态 SQL 重度场景、达梦/openGauss/OceanBase 尚未实机验证；ERP 仅覆盖迁移 + 主数据/概览/BI 预警规则，告警/档案/任务/孪生仅覆盖迁移 + 单接口冒烟，其余业务域（SCM/MFG/HR/QC 等）待按需扩展。
 
 ### 2.3 去 MySQL 专有写法（映射表）
 
@@ -137,7 +143,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | T3 | DDL 方言化：先补 `db/mysql/` 与新脚本模板，统计的 31/29/21 处逐条替换 | `whale-backend/**/src/main/resources/db/*` | MySQL 脚本语义等价；新增 DM/KingBase/openGauss 版本可执行 |
 | T4 | 初始化机制：启动自检（表/列缺失即失败）→ 评估 Flyway | 公共 starter `DatabaseSchemaVerifier` | 缺失表启动失败并输出脚本路径；Flyway 决策记录留档 |
 | T5 | SQL 兼容审计：动态表名、`LIKE`、批量插入、`last("limit 1")` 等 MP 生成 SQL | `whale-form`（动态表）、`whale-auth`（`limit 1`）、`whale-im` | 各 vendor 冒烟：登录、分页、表单动态表、IM 会话列表 |
-| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall + CRM + ERP 实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
+| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall + CRM + ERP + 告警/档案/任务/孪生实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
 
 ---
 
