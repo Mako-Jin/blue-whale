@@ -1,11 +1,15 @@
 package com.bluewhale.archive.service;
 
+import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.bluewhale.archive.config.ArchiveProperties;
 import com.bluewhale.archive.mapper.ArchiveSequenceMapper;
 import com.bluewhale.archive.support.ArchiveConstants;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
+import com.bluewhale.common.mybatis.config.DbTypeParser;
+import com.bluewhale.common.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,7 +21,8 @@ import java.util.Locale;
  * 档号生成服务。
  *
  * <p>档号格式 {@code BW-{门类编码}-{年度}-{流水号}}，流水号按「门类编码 + 年度」原子自增。
- * 并发下依赖 {@code archive_sequence} 的唯一键行锁，不使用应用层锁，避免多实例漂移。</p>
+ * 并发下依赖 {@code archive_sequence} 的唯一键行锁，不使用应用层锁，避免多实例漂移；
+ * MySQL 与金仓/openGauss 分别走各自的单语句原子递增写法。</p>
  *
  * @author BlueWhale
  */
@@ -32,10 +37,13 @@ public class ArchiveNumberService {
 
     private final ArchiveProperties archiveProperties;
 
+    private final DatabaseProperties databaseProperties;
+
     /**
      * 生成下一个档号。
      *
-     * <p>方法在本地事务内执行，保证 {@code allocate} 与 {@code LAST_INSERT_ID()} 复用同一数据库连接。</p>
+     * <p>方法在本地事务内执行；MySQL 分支的 {@code allocate} 与 {@code LAST_INSERT_ID()}
+     * 复用同一数据库连接。</p>
      *
      * @param categoryCode 门类编码
      * @param year 归档年度
@@ -47,8 +55,16 @@ public class ArchiveNumberService {
         if (year < ArchiveConstants.MIN_YEAR || year > ArchiveConstants.MAX_YEAR) {
             throw new BizException(ErrorCode.PARAM_ERROR, "archive.number.year-out-of-range", "归档年度超出允许范围");
         }
-        sequenceMapper.allocate(IdWorker.getId(), code, year);
-        long sequence = sequenceMapper.lastAllocatedValue();
+        long sequence;
+        DbType dbType = DbTypeParser.parse(databaseProperties.getType());
+        if (dbType == DbType.KINGBASE_ES || dbType == DbType.OPENGAUSS) {
+            Long allocated = sequenceMapper.allocateReturning(
+                    IdWorker.getId(), TenantContext.requireId(), code, year);
+            sequence = allocated == null ? 0L : allocated;
+        } else {
+            sequenceMapper.allocate(IdWorker.getId(), code, year);
+            sequence = sequenceMapper.lastAllocatedValue();
+        }
         if (sequence <= 0) {
             throw new BizException(ErrorCode.SYSTEM_ERROR, "archive.number.allocate-failed", "档号流水分配失败");
         }

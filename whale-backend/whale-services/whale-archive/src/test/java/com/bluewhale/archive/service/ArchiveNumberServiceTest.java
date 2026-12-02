@@ -3,6 +3,9 @@ package com.bluewhale.archive.service;
 import com.bluewhale.archive.config.ArchiveProperties;
 import com.bluewhale.archive.mapper.ArchiveSequenceMapper;
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
+import com.bluewhale.common.tenant.TenantContext;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -48,7 +51,10 @@ class ArchiveNumberServiceTest {
 
     private final ArchiveProperties properties = new ArchiveProperties();
 
-    private final ArchiveNumberService service = new ArchiveNumberService(sequenceMapper, properties);
+    private final DatabaseProperties databaseProperties = new DatabaseProperties();
+
+    private final ArchiveNumberService service =
+            new ArchiveNumberService(sequenceMapper, properties, databaseProperties);
 
     private final Map<String, AtomicLong> counters = new ConcurrentHashMap<>();
 
@@ -68,6 +74,15 @@ class ArchiveNumberServiceTest {
             return 1;
         });
         when(sequenceMapper.lastAllocatedValue()).thenAnswer(invocation -> lastValue.get());
+    }
+
+    /**
+     * 每个用例后清理租户上下文与方言，避免线程复用导致串号。
+     */
+    @AfterEach
+    void clearContext() {
+        TenantContext.clear();
+        databaseProperties.setType("mysql");
     }
 
     /**
@@ -111,6 +126,22 @@ class ArchiveNumberServiceTest {
                 .isInstanceOf(BizException.class)
                 .hasMessageContaining("门类编码");
         verify(sequenceMapper, never()).allocate(anyLong(), anyString(), anyInt());
+    }
+
+    /**
+     * 金仓/openGauss 走单语句 {@code ON CONFLICT ... RETURNING} 直接取回流水号。
+     */
+    @Test
+    void nextShouldUseReturningDialectForKingbase() {
+        databaseProperties.setType("kingbase");
+        TenantContext.set(1L);
+        when(sequenceMapper.allocateReturning(anyLong(), anyLong(), anyString(), anyInt()))
+                .thenReturn(7L);
+
+        assertThat(service.next("gl", 2026)).isEqualTo("BW-GL-2026-000007");
+
+        verify(sequenceMapper, never()).allocate(anyLong(), anyString(), anyInt());
+        verify(sequenceMapper, never()).lastAllocatedValue();
     }
 
     /**

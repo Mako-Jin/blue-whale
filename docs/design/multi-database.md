@@ -71,7 +71,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 
 #### 2.2.2 KingBaseES 实机验证（2026-12-02，T6 首个国产库）
 
-**环境**：KingbaseES V9R1C10，实例运行在 `mysql` 兼容模式，端口 `54321`；验证库 `bluewhale_auth_verify` / `bluewhale_mall_verify` / `bluewhale_crm_verify` / `bluewhale_erp_verify` / `bluewhale_alert_verify` / `bluewhale_archive_verify` / `bluewhale_job_verify` / `bluewhale_twin_verify` / `bluewhale_audit_verify`，统一建在 `app` schema；测试账号 `bw_verify`（库 owner）。MySQL 8 侧使用同名验证库与同一账号做对照。
+**环境**：KingbaseES V9R1C10，实例运行在 `mysql` 兼容模式，端口 `54321`；验证库 `bluewhale_auth_verify` / `bluewhale_mall_verify` / `bluewhale_crm_verify` / `bluewhale_erp_verify` / `bluewhale_alert_verify` / `bluewhale_archive_verify` / `bluewhale_job_verify` / `bluewhale_twin_verify` / `bluewhale_audit_verify` / `bluewhale_contract_verify` / `bluewhale_mes_verify` / `bluewhale_oa_verify` / `bluewhale_pdm_verify` / `bluewhale_pm_verify` / `bluewhale_lms_verify` / `bluewhale_party_verify` / `bluewhale_config_verify`，统一建在 `app` schema；测试账号 `bw_verify`（库 owner）。MySQL 8 侧使用同名验证库与同一账号做对照。
 
 **验证结果**（两库结果逐项一致）：
 
@@ -110,6 +110,16 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | forum 板块 / 主题 / 经验 / 我的主题 | `code=0`：板块与主题创建成功，主题分页 `total=1`，经验值 +5 | 同左 |
 | im 会话 / 发消息 / 拉取 / 已读 | `code=0`：群会话创建，消息 `seq=1`，拉取 1 条，已读成功 | 同左 |
 | iot 产品创建 / 发布 / 设备注册 / 影子 | `code=0`：产品 `draft→published`；修复 `online` 保留字与缺表后可注册设备并查询影子 | 同左 |
+| contract 合同分页（种子） | `code=0`，2 条（DRAFT/APPROVED） | 同左 |
+| mes 采集设备分页 | `code=0`，`mes_cl_device` 计数与分页正常 | 同左 |
+| oa 印章使用分页 / 报表目录 | `code=0`，`oa_seal_use` 分页与报表目录正常 | 同左 |
+| pdm 产品分页（种子） | `code=0`，2 条（ENABLED/DISABLED） | 同左 |
+| pm 项目分页（种子） | `code=0`，1 条示例项目 | 同左 |
+| lms 课程分页（种子） | `code=0`，1 条课程 | 同左 |
+| party 会员分页（种子） | `code=0`，1 条会员 | 同左 |
+| mall 商品分页 | `code=0`，`mall_spu` 计数与分页正常 | 同左 |
+| erp 销售订单分页 | `code=0`，分页结构正常 | 同左 |
+| archive / job / twin / config / ops-audit 分页 | 五服务 `code=0`：档案条目、任务告警、孪生场景、配置项、审计日志均可分页查询 | 同左 |
 
 **关键约束与处置**：
 
@@ -122,8 +132,12 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 7. **公共日志表与实体保留字（运行期发现）**：
    - `whale-common` 的 `ApiLogFilter` / 审计切面依赖 `api_log`、`audit_log`，但 iot / assistant（两张都缺）、mail / map（缺 `api_log`）、ops-alert（缺 `audit_log`）的迁移集未建表。表现：`api_log` 缺失时异步日志刷 `relation "api_log" does not exist`（接口仍 200，日志丢失）；`audit_log` 缺失时带 `@AuditLog` 的写接口直接 500（如 iot 设备注册）。已按服务补幂等迁移（iot `V2__common_log_tables.sql`、assistant `V2__common_log_tables.sql`、mail `V6__api_log.sql`、map `V4__api_log.sql`、alert `V3__audit_log.sql`），DDL 与既有服务同构。
    - `iot_device.online` 为金仓保留字，实体字段已补 `@TableField("`online`")`；MySQL 同样接受反引号。
+8. **MySQL 兼容模式并非全语法兼容（运行期发现）**：实测金仓 `mysql` 兼容模式**支持** `INSERT IGNORE`、`IFNULL()`、`DATE_FORMAT()`、`FIND_IN_SET()`、`TIMESTAMPDIFF()`、`LAST_INSERT_ID(expr)`（会话内保持），但**不支持** `INSERT ... ON DUPLICATE KEY UPDATE`（报唯一键冲突）与 `DATE_ADD(x, INTERVAL n DAY)`（语法错误）。处置：
+   - **自增流水**：OA `oa_sequence` 与档案 `archive_sequence` 按方言分流——MySQL 保留原写法；金仓/openGauss 改用单语句 `INSERT ... ON CONFLICT (...) DO UPDATE ... RETURNING current_value`，方法标注 `@InterceptorIgnore(tenantLine = "true")` 且 SQL 显式携带 `tenant_id`，避免租户插件改写破坏语法。实机验证：OA 发文文号 `BW-OUT-2026-001 → 002`、档号 `BW-KB_VERIFY-2026-000001` 均按序分配。
+   - **报表区间**：OA 报表用 `DATE_ADD(#{to}, INTERVAL 1 DAY)` 的 6 个方法改为服务层传入 `to.plusDays(1)`，SQL 改为 `< #{toExclusive}`，与数据库方言无关；「审批效率 / 部门报销 / 用车 / 用章 / 会议室 / 公告阅读率」6 张报表实机返回 `code=0`。
+   - **JSqlParser 关键字**：`absent` 是 JSqlParser 5.2 的保留 token（数据库本身不保留），`oa_att_daily.absent` 未加引号时租户插件解析 SQL 直接抛 `ParseException`，使「考勤月报」接口 500。已给实体补 `@TableField("`absent`")`、报表原生 SQL 补反引号；并对全仓 2310 个实体字段做 JSqlParser 解析扫描，确认仅此一处冲突。
 
-**未覆盖**：多租户分页在 500+ 权限下的长请求头、达梦/openGauss/OceanBase 尚未实机验证；全仓 25 个模块已完成迁移与对象数对账，运行期冒烟已覆盖 auth/mall/CRM/ERP/告警/档案/任务/孪生/workflow/form/message/file/pay/doc/forum/im/iot 共 17 个服务（含表单动态物理表全链路、工作流审批全链路、文件上传下载、IoT 设备注册），其余服务（agent/assistant/mail/map/music/scene/video 等）运行期待按需补测。
+**未覆盖**：多租户分页在 500+ 权限下的长请求头、达梦/openGauss/OceanBase 尚未实机验证；全仓 25 个模块已完成迁移与对象数对账，运行期冒烟已覆盖 auth/mall/CRM/ERP/告警/档案/任务/孪生/审计/config/workflow/form/message/file/pay/doc/forum/im/iot/assistant/mail/map/music/scene/video/agent/contract/mes/oa/pdm/pm/lms/party 共 33 个服务（含表单动态物理表、工作流审批、文件上传下载、IoT 设备注册、OA 文号与档案档号序列），仅 gateway 无数据库不涉及。
 
 ### 2.3 去 MySQL 专有写法（映射表）
 
@@ -134,10 +148,10 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | `BIGINT AUTO_INCREMENT` | `BIGINT IDENTITY` / `BIGSERIAL` / 序列 | 统一使用雪花 ID（现状已如此），主键自增仅测试脚本使用 |
 | `DATETIME` / `ON UPDATE CURRENT_TIMESTAMP` | `TIMESTAMP` / `TIMESTAMP DEFAULT CURRENT_TIMESTAMP` | **更新时间由 `MetaObjectHandler.updateFill` 写入**（已存在），DDL 去掉 `ON UPDATE` |
 | `INSERT IGNORE` | `INSERT ... WHERE NOT EXISTS` / `MERGE` | 迁移脚本改为「先查后插」或服务层幂等 |
-| `ON DUPLICATE KEY UPDATE` | `MERGE INTO`（DM/KingBase）/ `INSERT ... ON CONFLICT`（openGauss） | 按 vendor 生成；业务层优先「查询 + 更新」 |
+| `ON DUPLICATE KEY UPDATE` | `INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING`（金仓/openGauss）/ `MERGE INTO`（DM） | 按方言分流，已落地 OA 序列与档案档号；MySQL 分支保持原写法 |
 | `JSON` 类型 | `CLOB` / `TEXT` / `JSONB`（openGauss） | 统一按字符串列 + 应用层序列化（现状 `tool_trace_json` 即 TEXT） |
 | `UNSIGNED` | 删除，改用 CHECK 约束 | 现状未使用，避免新增 |
-| 反引号 | 双引号或裸标识符 | 统一去掉反引号，标识符不与保留字冲突 |
+| 反引号 | 双引号或裸标识符 | 一般标识符不加；与 JSqlParser/数据库关键字冲突时加反引号（`level`/`online`/`absent`），MySQL 与金仓均接受 |
 | `LIMIT` | `LIMIT`（DM/OceanBase 兼容）/ `FETCH FIRST`（Oracle 模式） | 由 MP 分页插件生成，不手写 |
 | `VARCHAR(n)` 长度语义 | DM 默认按字节，需显式 `VARCHAR(n CHAR)` | 中文列长度按字符声明，或统一放大 4 倍字节数 |
 
@@ -158,7 +172,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | T3 | DDL 方言化：先补 `db/mysql/` 与新脚本模板，统计的 31/29/21 处逐条替换 | `whale-backend/**/src/main/resources/db/*` | MySQL 脚本语义等价；新增 DM/KingBase/openGauss 版本可执行 |
 | T4 | 初始化机制：启动自检（表/列缺失即失败）→ 评估 Flyway | 公共 starter `DatabaseSchemaVerifier` | 缺失表启动失败并输出脚本路径；Flyway 决策记录留档 |
 | T5 | SQL 兼容审计：动态表名、`LIKE`、批量插入、`last("limit 1")` 等 MP 生成 SQL | `whale-form`（动态表）、`whale-auth`（`limit 1`）、`whale-im` | 各 vendor 冒烟：登录、分页、表单动态表、IM 会话列表 |
-| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall + CRM + ERP + 告警/档案/任务/孪生 + workflow + form（含动态物理表）实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
+| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall + CRM + ERP + 告警/档案/任务/孪生 + workflow + form（含动态物理表）+ OA 报表与文号序列 + 档案档号序列 + 其余 20 余服务分页实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
 
 ---
 

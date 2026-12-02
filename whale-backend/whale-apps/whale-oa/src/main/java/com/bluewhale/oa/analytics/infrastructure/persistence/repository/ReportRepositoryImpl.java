@@ -41,12 +41,12 @@ public class ReportRepositoryImpl implements ReportRepository {
 
     @Override
     public List<ReportRows.ApprovalRow> approvalInstances(LocalDate from, LocalDate to) {
-        return reportQueryMapper.approvalInstances(from, to);
+        return reportQueryMapper.approvalInstances(from, to.plusDays(1));
     }
 
     @Override
     public List<ReportRows.ExpenseDeptRow> expenseByDept(LocalDate from, LocalDate to) {
-        return reportQueryMapper.expenseByDept(from, to);
+        return reportQueryMapper.expenseByDept(from, to.plusDays(1));
     }
 
     @Override
@@ -56,22 +56,22 @@ public class ReportRepositoryImpl implements ReportRepository {
 
     @Override
     public List<ReportRows.VehicleRow> vehicleUtilization(LocalDate from, LocalDate to) {
-        return reportQueryMapper.vehicleUtilization(from, to);
+        return reportQueryMapper.vehicleUtilization(from, to.plusDays(1));
     }
 
     @Override
     public List<ReportRows.SealRow> sealUtilization(LocalDate from, LocalDate to) {
-        return reportQueryMapper.sealUtilization(from, to);
+        return reportQueryMapper.sealUtilization(from, to.plusDays(1));
     }
 
     @Override
     public List<ReportRows.MeetingRoomRow> meetingRoomUtilization(LocalDate from, LocalDate to) {
-        return reportQueryMapper.meetingRoomUtilization(from, to);
+        return reportQueryMapper.meetingRoomUtilization(from, to.plusDays(1));
     }
 
     @Override
     public List<ReportRows.NoticeRow> noticeReadRate(LocalDate from, LocalDate to) {
-        return reportQueryMapper.noticeReadRate(from, to);
+        return reportQueryMapper.noticeReadRate(from, to.plusDays(1));
     }
 
     @Override

@@ -32,7 +32,7 @@ public interface ReportQueryMapper {
                    COUNT(*) AS work_days,
                    SUM(CASE WHEN COALESCE(d.late_minutes, 0) > 0 THEN 1 ELSE 0 END) AS late_days,
                    SUM(CASE WHEN COALESCE(d.early_minutes, 0) > 0 THEN 1 ELSE 0 END) AS early_days,
-                   SUM(CASE WHEN COALESCE(d.absent, 0) = 1 THEN 1 ELSE 0 END) AS absent_days,
+                   SUM(CASE WHEN COALESCE(d.`absent`, 0) = 1 THEN 1 ELSE 0 END) AS absent_days,
                    COALESCE(SUM(d.late_minutes), 0) AS late_minutes,
                    COALESCE(SUM(d.early_minutes), 0) AS early_minutes
             FROM oa_att_daily d
@@ -47,7 +47,7 @@ public interface ReportQueryMapper {
      * 期间内审批实例明细。
      *
      * @param from 起始日期
-     * @param to 截止日期
+     * @param toExclusive 截止日期（不含，服务层传入截止日 +1 天）
      * @return 审批实例行
      */
     @Select("""
@@ -59,16 +59,17 @@ public interface ReportQueryMapper {
             WHERE a.deleted = 0
               AND a.submitted_at IS NOT NULL
               AND a.submitted_at >= #{from}
-              AND a.submitted_at < DATE_ADD(#{to}, INTERVAL 1 DAY)
+              AND a.submitted_at < #{toExclusive}
             ORDER BY a.business_type ASC, a.submitted_at ASC
             """)
-    List<ReportRows.ApprovalRow> approvalInstances(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<ReportRows.ApprovalRow> approvalInstances(@Param("from") LocalDate from,
+                                                   @Param("toExclusive") LocalDate toExclusive);
 
     /**
      * 部门报销聚合。
      *
      * @param from 起始日期
-     * @param to 截止日期
+     * @param toExclusive 截止日期（不含，服务层传入截止日 +1 天）
      * @return 部门报销行
      */
     @Select("""
@@ -88,11 +89,12 @@ public interface ReportQueryMapper {
             WHERE e.deleted = 0
               AND e.status = 'APPROVED'
               AND e.submit_time >= #{from}
-              AND e.submit_time < DATE_ADD(#{to}, INTERVAL 1 DAY)
+              AND e.submit_time < #{toExclusive}
             GROUP BY e.dept_id
             ORDER BY total_amount DESC
             """)
-    List<ReportRows.ExpenseDeptRow> expenseByDept(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<ReportRows.ExpenseDeptRow> expenseByDept(@Param("from") LocalDate from,
+                                                  @Param("toExclusive") LocalDate toExclusive);
 
     /**
      * 假期余额聚合。
@@ -122,7 +124,7 @@ public interface ReportQueryMapper {
      * 用车利用率聚合。
      *
      * @param from 起始日期
-     * @param to 截止日期
+     * @param toExclusive 截止日期（不含，服务层传入截止日 +1 天）
      * @return 车辆使用行
      */
     @Select("""
@@ -135,17 +137,18 @@ public interface ReportQueryMapper {
             WHERE b.deleted = 0
               AND b.status = 'APPROVED'
               AND b.start_time >= #{from}
-              AND b.start_time < DATE_ADD(#{to}, INTERVAL 1 DAY)
+              AND b.start_time < #{toExclusive}
             GROUP BY b.vehicle_id, v.plate_no
             ORDER BY total_hours DESC
             """)
-    List<ReportRows.VehicleRow> vehicleUtilization(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<ReportRows.VehicleRow> vehicleUtilization(@Param("from") LocalDate from,
+                                                   @Param("toExclusive") LocalDate toExclusive);
 
     /**
      * 用章频率聚合。
      *
      * @param from 起始日期
-     * @param to 截止日期
+     * @param toExclusive 截止日期（不含，服务层传入截止日 +1 天）
      * @return 印章使用行
      */
     @Select("""
@@ -157,17 +160,18 @@ public interface ReportQueryMapper {
             WHERE s.deleted = 0
               AND s.status = 'APPROVED'
               AND s.use_time >= #{from}
-              AND s.use_time < DATE_ADD(#{to}, INTERVAL 1 DAY)
+              AND s.use_time < #{toExclusive}
             GROUP BY s.seal_id
             ORDER BY use_count DESC
             """)
-    List<ReportRows.SealRow> sealUtilization(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<ReportRows.SealRow> sealUtilization(@Param("from") LocalDate from,
+                                             @Param("toExclusive") LocalDate toExclusive);
 
     /**
      * 会议室利用率聚合。
      *
      * @param from 起始日期
-     * @param to 截止日期
+     * @param toExclusive 截止日期（不含，服务层传入截止日 +1 天）
      * @return 会议室使用行
      */
     @Select("""
@@ -180,18 +184,18 @@ public interface ReportQueryMapper {
             WHERE m.deleted = 0
               AND m.status IN ('SCHEDULED', 'FINISHED')
               AND m.start_time >= #{from}
-              AND m.start_time < DATE_ADD(#{to}, INTERVAL 1 DAY)
+              AND m.start_time < #{toExclusive}
             GROUP BY m.room_id, r.name
             ORDER BY total_hours DESC
             """)
     List<ReportRows.MeetingRoomRow> meetingRoomUtilization(@Param("from") LocalDate from,
-            @Param("to") LocalDate to);
+            @Param("toExclusive") LocalDate toExclusive);
 
     /**
      * 公告阅读率聚合。
      *
      * @param from 起始日期
-     * @param to 截止日期
+     * @param toExclusive 截止日期（不含，服务层传入截止日 +1 天）
      * @return 公告阅读行
      */
     @Select("""
@@ -207,11 +211,12 @@ public interface ReportQueryMapper {
             WHERE n.deleted = 0
               AND n.status = 'PUBLISHED'
               AND n.publish_time >= #{from}
-              AND n.publish_time < DATE_ADD(#{to}, INTERVAL 1 DAY)
+              AND n.publish_time < #{toExclusive}
             GROUP BY n.id, n.title, n.publish_time
             ORDER BY read_rate ASC
             """)
-    List<ReportRows.NoticeRow> noticeReadRate(@Param("from") LocalDate from, @Param("to") LocalDate to);
+    List<ReportRows.NoticeRow> noticeReadRate(@Param("from") LocalDate from,
+                                              @Param("toExclusive") LocalDate toExclusive);
 
     /**
      * 网盘配额聚合（当前时点）。
