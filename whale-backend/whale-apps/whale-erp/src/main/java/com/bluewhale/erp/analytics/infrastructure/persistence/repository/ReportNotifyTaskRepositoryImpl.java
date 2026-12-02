@@ -6,6 +6,7 @@ import com.bluewhale.erp.analytics.domain.model.ReportNotifyTask;
 import com.bluewhale.erp.analytics.domain.repository.ReportNotifyTaskRepository;
 import com.bluewhale.erp.analytics.infrastructure.persistence.entity.ReportNotifyTaskEntity;
 import com.bluewhale.erp.analytics.infrastructure.persistence.mapper.ReportNotifyTaskMapper;
+import com.bluewhale.erp.analytics.infrastructure.support.PinyinSearchText;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -101,11 +102,15 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
                 .eq(status != null && !status.isBlank(), ReportNotifyTaskEntity::getStatus, status)
                 .eq(channel != null && !channel.isBlank(), ReportNotifyTaskEntity::getChannel, channel);
         for (String token : keywordTokens(keyword)) {
+            String lowerToken = token.toLowerCase();
             wrapper.and(w -> w.like(ReportNotifyTaskEntity::getScheduleNo, token)
                     .or().like(ReportNotifyTaskEntity::getReportNo, token)
                     .or().like(ReportNotifyTaskEntity::getScheduleName, token)
                     .or().like(ReportNotifyTaskEntity::getReportName, token)
-                    .or().like(ReportNotifyTaskEntity::getRecipients, token));
+                    .or().like(ReportNotifyTaskEntity::getRecipients, token)
+                    .or().like(ReportNotifyTaskEntity::getScheduleNamePinyin, lowerToken)
+                    .or().like(ReportNotifyTaskEntity::getReportNamePinyin, lowerToken)
+                    .or().like(ReportNotifyTaskEntity::getRecipientsPinyin, lowerToken));
         }
         return wrapper;
     }
@@ -163,10 +168,13 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
         entity.setId(task.getId());
         entity.setScheduleNo(task.getScheduleNo());
         entity.setScheduleName(task.getScheduleName());
+        entity.setScheduleNamePinyin(PinyinSearchText.toSearchText(task.getScheduleName()));
         entity.setReportNo(task.getReportNo());
         entity.setReportName(task.getReportName());
+        entity.setReportNamePinyin(PinyinSearchText.toSearchText(task.getReportName()));
         entity.setChannel(task.getChannel());
         entity.setRecipients(task.getRecipients());
+        entity.setRecipientsPinyin(PinyinSearchText.toSearchText(task.getRecipients()));
         entity.setRunTime(task.getRunTime());
         entity.setStatus(task.getStatus() == null ? null : task.getStatus().name());
         entity.setAttemptCount(task.getAttemptCount());

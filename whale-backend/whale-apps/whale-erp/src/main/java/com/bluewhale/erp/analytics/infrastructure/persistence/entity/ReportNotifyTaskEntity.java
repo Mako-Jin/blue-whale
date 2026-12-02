@@ -25,17 +25,26 @@ public class ReportNotifyTaskEntity extends BaseEntity {
     /** 报表计划名称 */
     private String scheduleName;
 
+    /** 报表计划名称检索串（全拼+首字母） */
+    private String scheduleNamePinyin;
+
     /** 报表编号 */
     private String reportNo;
 
     /** 报表名称 */
     private String reportName;
 
+    /** 报表名称检索串（全拼+首字母） */
+    private String reportNamePinyin;
+
     /** 计划渠道 */
     private String channel;
 
     /** 接收人 */
     private String recipients;
+
+    /** 接收人检索串（全拼+首字母） */
+    private String recipientsPinyin;
 
     /** 计划执行时间 */
     private LocalDateTime runTime;
