@@ -186,8 +186,51 @@ class ReportAppServiceImplTest {
 
         assertNotNull(view.getLastRunTime());
         assertNotNull(view.getNextRunTime());
+        assertEquals(8, view.getNextRunTime().getHour());
+        assertEquals(0, view.getNextRunTime().getMinute());
+        assertTrue(view.getNextRunTime().isAfter(view.getLastRunTime()));
         verify(reportRepository).updateSchedule(schedule);
         verify(eventPublisher).publishEvent(any(ReportScheduleExecutedEvent.class));
+    }
+
+    @Test
+    @DisplayName("新建计划按 Cron 计算首次执行时间")
+    void shouldCreateScheduleWithCronNextTime() {
+        when(reportRepository.findScheduleByNo("SCH-003")).thenReturn(Optional.empty());
+        when(reportRepository.findDefinitionByNo("RPT-001"))
+                .thenReturn(Optional.of(definition("RPT-001")));
+        ReportScheduleSaveCommand command = new ReportScheduleSaveCommand();
+        command.setScheduleNo("SCH-003");
+        command.setScheduleName("每日八点");
+        command.setReportNo("RPT-001");
+        command.setCronExpression("0 8 * * *");
+        command.setStatus(AnalyticsStatus.ENABLED);
+
+        ReportScheduleView view = service.createSchedule(command);
+
+        assertNotNull(view.getNextRunTime());
+        assertEquals(8, view.getNextRunTime().getHour());
+        assertEquals(0, view.getNextRunTime().getMinute());
+        verify(reportRepository).insertSchedule(any(ReportSchedule.class));
+    }
+
+    @Test
+    @DisplayName("非法 Cron 表达式拒绝新建计划")
+    void shouldRejectInvalidCron() {
+        when(reportRepository.findScheduleByNo("SCH-004")).thenReturn(Optional.empty());
+        when(reportRepository.findDefinitionByNo("RPT-001"))
+                .thenReturn(Optional.of(definition("RPT-001")));
+        ReportScheduleSaveCommand command = new ReportScheduleSaveCommand();
+        command.setScheduleNo("SCH-004");
+        command.setScheduleName("非法 Cron");
+        command.setReportNo("RPT-001");
+        command.setCronExpression("not-a-cron");
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.createSchedule(command));
+
+        assertEquals(ErpErrorCode.ANALYTICS_INVALID, exception.getCode());
+        verify(reportRepository, never()).insertSchedule(any(ReportSchedule.class));
     }
 
     @Test
@@ -215,10 +258,12 @@ class ReportAppServiceImplTest {
         ReportSchedule due = new ReportSchedule();
         due.setScheduleNo("SCH-001");
         due.setReportNo("RPT-001");
+        due.setCronExpression("0 8 * * *");
         due.setStatus(AnalyticsStatus.ENABLED);
         ReportSchedule broken = new ReportSchedule();
         broken.setScheduleNo("SCH-002");
         broken.setReportNo("RPT-999");
+        broken.setCronExpression("0 8 * * *");
         broken.setStatus(AnalyticsStatus.ENABLED);
         when(reportRepository.listDueSchedules(any(LocalDateTime.class)))
                 .thenReturn(List.of(due, broken));

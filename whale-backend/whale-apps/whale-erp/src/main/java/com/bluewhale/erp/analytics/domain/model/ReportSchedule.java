@@ -77,15 +77,19 @@ public class ReportSchedule {
     }
 
     /**
-     * 标记本次执行，并按日顺延下次执行时间（精确 Cron 调度由调度器接管）。
+     * 标记本次执行，并写入按 Cron 计算的下次执行时间。
      *
-     * @param now 当前时间
+     * @param now         当前时间
+     * @param nextRunTime 下次执行时间（由应用服务按 Cron 解析，必须晚于当前时间）
      */
-    public void markRun(LocalDateTime now) {
+    public void markRun(LocalDateTime now, LocalDateTime nextRunTime) {
         if (AnalyticsStatus.DISABLED.equals(status)) {
             throw ErpErrorCode.exception(ErpErrorCode.ALERT_STATE_CONFLICT, "计划已停用，不能执行");
         }
+        if (nextRunTime == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "Cron 表达式无后续执行时间");
+        }
         lastRunTime = now;
-        nextRunTime = now.plusDays(1);
+        this.nextRunTime = nextRunTime;
     }
 }

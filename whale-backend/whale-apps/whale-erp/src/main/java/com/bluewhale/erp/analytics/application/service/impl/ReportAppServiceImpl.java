@@ -13,6 +13,7 @@ import com.bluewhale.erp.analytics.application.view.CubeRowView;
 import com.bluewhale.erp.analytics.application.view.ReportDefinitionView;
 import com.bluewhale.erp.analytics.application.view.ReportScheduleView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsStatus;
 import com.bluewhale.erp.analytics.domain.model.ReportDefinition;
 import com.bluewhale.erp.analytics.domain.model.ReportSchedule;
 import com.bluewhale.erp.analytics.domain.repository.ReportRepository;
@@ -20,6 +21,7 @@ import com.bluewhale.erp.common.ErpErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -105,6 +107,7 @@ public class ReportAppServiceImpl implements ReportAppService {
         ensureReportExists(command.getReportNo());
         ReportSchedule schedule = toSchedule(command);
         schedule.validateForCreate();
+        schedule.setNextRunTime(calculateNextRunTime(schedule));
         reportRepository.insertSchedule(schedule);
         return toScheduleView(schedule);
     }
@@ -123,6 +126,7 @@ public class ReportAppServiceImpl implements ReportAppService {
         schedule.setRemark(command.getRemark());
         ensureReportExists(command.getReportNo());
         schedule.validateForCreate();
+        schedule.setNextRunTime(calculateNextRunTime(schedule));
         reportRepository.updateSchedule(schedule);
         return toScheduleView(schedule);
     }
@@ -170,7 +174,7 @@ public class ReportAppServiceImpl implements ReportAppService {
                 .orElseThrow(() -> ErpErrorCode.exception(ErpErrorCode.REPORT_SCHEDULE_NOT_FOUND));
         ReportDefinition report = requireReport(schedule.getReportNo());
         LocalDateTime now = LocalDateTime.now();
-        schedule.markRun(now);
+        schedule.markRun(now, nextRunTime(schedule.getCronExpression(), now));
         reportRepository.updateSchedule(schedule);
         eventPublisher.publishEvent(new ReportScheduleExecutedEvent(schedule, report, now));
         return toScheduleView(schedule);
@@ -183,7 +187,7 @@ public class ReportAppServiceImpl implements ReportAppService {
             try {
                 ReportDefinition report = requireReport(schedule.getReportNo());
                 LocalDateTime now = LocalDateTime.now();
-                schedule.markRun(now);
+                schedule.markRun(now, nextRunTime(schedule.getCronExpression(), now));
                 reportRepository.updateSchedule(schedule);
                 eventPublisher.publishEvent(new ReportScheduleExecutedEvent(schedule, report, now));
                 executed++;
@@ -192,6 +196,71 @@ public class ReportAppServiceImpl implements ReportAppService {
             }
         }
         return executed;
+    }
+
+    /**
+     * 按计划状态计算下次执行时间：启用时按 Cron 计算，停用时清空。
+     *
+     * @param schedule 计划
+     * @return 下次执行时间；停用返回 {@code null}
+     */
+    private LocalDateTime calculateNextRunTime(ReportSchedule schedule) {
+        CronExpression cron = parseCron(schedule.getCronExpression());
+        if (!AnalyticsStatus.ENABLED.equals(schedule.getStatus())) {
+            return null;
+        }
+        return requireNext(cron, LocalDateTime.now(), schedule.getCronExpression());
+    }
+
+    /**
+     * 解析并计算下一次执行时间（同时校验 Cron 合法性）。
+     *
+     * @param cronExpression Cron 表达式
+     * @param after          基准时间
+     * @return 下次执行时间
+     */
+    private LocalDateTime nextRunTime(String cronExpression, LocalDateTime after) {
+        return requireNext(parseCron(cronExpression), after, cronExpression);
+    }
+
+    /**
+     * 解析 Cron 表达式，非法时抛出参数错误。
+     *
+     * <p>前端与既有数据使用 5 段 Unix Cron（分 时 日 月 周），Spring 解析器要求 6 段
+     * （秒 分 时 日 月 周），此处对 5 段自动补秒位 {@code 0}。</p>
+     *
+     * @param cronExpression Cron 表达式
+     * @return 解析结果
+     */
+    private CronExpression parseCron(String cronExpression) {
+        if (cronExpression == null || cronExpression.isBlank()) {
+            throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "Cron 表达式不能为空");
+        }
+        String expression = cronExpression.trim();
+        String normalized = expression.split("\\s+").length == 5 ? "0 " + expression : expression;
+        try {
+            return CronExpression.parse(normalized);
+        } catch (IllegalArgumentException exception) {
+            throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID,
+                    "Cron 表达式非法：" + cronExpression);
+        }
+    }
+
+    /**
+     * 取下一次执行时间，无后续时间时抛出参数错误。
+     *
+     * @param cron           已解析的 Cron
+     * @param after          基准时间
+     * @param cronExpression 原始表达式（用于错误提示）
+     * @return 下次执行时间
+     */
+    private LocalDateTime requireNext(CronExpression cron, LocalDateTime after, String cronExpression) {
+        LocalDateTime next = cron.next(after);
+        if (next == null) {
+            throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID,
+                    "Cron 表达式无后续执行时间：" + cronExpression);
+        }
+        return next;
     }
 
     /**
