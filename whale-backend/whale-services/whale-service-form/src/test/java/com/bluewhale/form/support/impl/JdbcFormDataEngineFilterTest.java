@@ -1,6 +1,7 @@
 package com.bluewhale.form.support.impl;
 
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
 import com.bluewhale.form.model.dto.FormDataFilter;
 import com.bluewhale.form.support.FormField;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,6 +14,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +42,9 @@ class JdbcFormDataEngineFilterTest {
     @Mock
     private JdbcTemplate jdbcTemplate;
 
+    @Mock
+    private DatabaseProperties databaseProperties;
+
     private JdbcFormDataEngine engine;
 
     /**
@@ -46,7 +52,7 @@ class JdbcFormDataEngineFilterTest {
      */
     @BeforeEach
     void setUp() {
-        engine = new JdbcFormDataEngine(jdbcTemplate);
+        engine = new JdbcFormDataEngine(jdbcTemplate, databaseProperties);
     }
 
     /**
@@ -262,5 +268,43 @@ class JdbcFormDataEngineFilterTest {
 
         assertEquals(PARAM_ERROR_CODE, ex.getCode());
         assertTrue(ex.getMessage().contains("日期值不存在"));
+    }
+
+    @Test
+    @DisplayName("canonicalColumnType：PG 列类型归一为 MySQL 口径")
+    void shouldCanonicalizePostgresColumnTypes() {
+        assertEquals("varchar(64)", JdbcFormDataEngine.canonicalColumnType("character varying(64)"));
+        assertEquals("decimal(18,4)", JdbcFormDataEngine.canonicalColumnType("numeric(18,4)"));
+        assertEquals("int", JdbcFormDataEngine.canonicalColumnType("integer"));
+        assertEquals("datetime", JdbcFormDataEngine.canonicalColumnType("timestamp without time zone"));
+        assertEquals("tinyint", JdbcFormDataEngine.canonicalColumnType("boolean"));
+        assertEquals("bigint", JdbcFormDataEngine.canonicalColumnType("bigint"));
+        assertEquals("text", JdbcFormDataEngine.canonicalColumnType("text"));
+    }
+
+    @Test
+    @DisplayName("describeColumns：金仓走 current_schema 并归一列类型")
+    void shouldDescribeColumnsForKingbase() {
+        when(databaseProperties.getType()).thenReturn("kingbase");
+        when(jdbcTemplate.queryForList(anyString(), eq(TABLE))).thenReturn(List.of(
+                Map.<String, Object>of("column_name", "biz_key", "column_type", "character varying(64)"),
+                Map.<String, Object>of("column_name", "amount", "column_type", "numeric(18,4)")));
+
+        Map<String, String> columns = engine.describeColumns(TABLE);
+
+        assertEquals("varchar(64)", columns.get("biz_key"));
+        assertEquals("decimal(18,4)", columns.get("amount"));
+    }
+
+    @Test
+    @DisplayName("describeIndexes：金仓走 pg_indexes")
+    void shouldDescribeIndexesForKingbase() {
+        when(databaseProperties.getType()).thenReturn("kingbase");
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq(TABLE)))
+                .thenReturn(List.of("idx_f_title"));
+
+        Set<String> indexes = engine.describeIndexes(TABLE);
+
+        assertTrue(indexes.contains("idx_f_title"));
     }
 }

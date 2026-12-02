@@ -1,7 +1,10 @@
 package com.bluewhale.form.support.impl;
 
+import com.baomidou.mybatisplus.annotation.DbType;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
+import com.bluewhale.common.mybatis.config.DbTypeParser;
 import com.bluewhale.form.model.dto.FormDataFilter;
 import com.bluewhale.form.po.FormDataPo;
 import com.bluewhale.form.support.FormDataEngine;
@@ -23,6 +26,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -74,6 +78,9 @@ public class JdbcFormDataEngine implements FormDataEngine {
 
     private final JdbcTemplate jdbcTemplate;
 
+    /** 数据库方言配置（金仓/openGauss 的元数据查询与 MySQL 不同） */
+    private final DatabaseProperties databaseProperties;
+
     @Override
     public void executeDdl(String ddl) {
         jdbcTemplate.execute(ddl);
@@ -82,9 +89,22 @@ public class JdbcFormDataEngine implements FormDataEngine {
     @Override
     public Map<String, String> describeColumns(String table) {
         String target = assertTable(table);
+        Map<String, String> columns = new LinkedHashMap<>();
+        if (postgresFamily()) {
+            String sql = "SELECT column_name, column_type FROM information_schema.columns"
+                    + " WHERE table_schema = current_schema() AND table_name = ? ORDER BY ordinal_position";
+            for (Map<String, Object> row : jdbcTemplate.queryForList(sql, target)) {
+                Object name = row.get("column_name");
+                Object type = row.get("column_type");
+                if (name != null && type != null) {
+                    columns.put(name.toString(),
+                            FormTableDdlGenerator.normalizeType(canonicalColumnType(type.toString())));
+                }
+            }
+            return columns;
+        }
         String sql = "SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.COLUMNS"
                 + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION";
-        Map<String, String> columns = new LinkedHashMap<>();
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, target);
         for (Map<String, Object> row : rows) {
             Object name = row.get("COLUMN_NAME");
@@ -99,9 +119,68 @@ public class JdbcFormDataEngine implements FormDataEngine {
     @Override
     public Set<String> describeIndexes(String table) {
         String target = assertTable(table);
+        if (postgresFamily()) {
+            String sql = "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = ?";
+            return new LinkedHashSet<>(jdbcTemplate.queryForList(sql, String.class, target));
+        }
         String sql = "SELECT DISTINCT INDEX_NAME FROM information_schema.STATISTICS"
                 + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?";
         return new LinkedHashSet<>(jdbcTemplate.queryForList(sql, String.class, target));
+    }
+
+    /**
+     * 是否 PG 系方言（金仓 / openGauss），元数据须走 {@code current_schema()} 与 {@code pg_indexes}。
+     *
+     * @return true 表示 PG 系方言
+     */
+    private boolean postgresFamily() {
+        DbType dbType = DbTypeParser.parse(databaseProperties.getType());
+        return dbType == DbType.KINGBASE_ES || dbType == DbType.OPENGAUSS;
+    }
+
+    /**
+     * 把 PG 系的列类型文本归一为 MySQL 口径，避免存量表每次发布都被判定为「类型变更」。
+     *
+     * <p>金仓 {@code information_schema.columns.column_type} 返回 {@code character varying(64)}、
+     * {@code numeric(18,4)} 等 PG 口径文本，而表单元数据以 {@code VARCHAR(64)}、{@code DECIMAL(18,4)}
+     * 比对；此处做等价映射，仅覆盖表单可发布列类型。</p>
+     *
+     * @param raw 原始列类型文本
+     * @return MySQL 口径列类型文本
+     */
+    static String canonicalColumnType(String raw) {
+        String type = raw.replace("`", "").replace(" ", "").toLowerCase(Locale.ROOT);
+        if (type.startsWith("charactervarying(")) {
+            return "varchar(" + type.substring("charactervarying(".length());
+        }
+        if ("charactervarying".equals(type)) {
+            return "varchar";
+        }
+        if (type.startsWith("numeric(")) {
+            return "decimal(" + type.substring("numeric(".length());
+        }
+        if ("numeric".equals(type)) {
+            return "decimal";
+        }
+        if ("integer".equals(type) || "int4".equals(type)) {
+            return "int";
+        }
+        if ("int8".equals(type)) {
+            return "bigint";
+        }
+        if ("int2".equals(type)) {
+            return "smallint";
+        }
+        if (type.startsWith("timestamp")) {
+            return "datetime";
+        }
+        if ("boolean".equals(type) || "bool".equals(type)) {
+            return "tinyint";
+        }
+        if ("json".equals(type) || "jsonb".equals(type)) {
+            return "text";
+        }
+        return type;
     }
 
     @Override
