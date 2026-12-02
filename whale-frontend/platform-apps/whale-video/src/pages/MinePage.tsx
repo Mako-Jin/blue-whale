@@ -249,6 +249,50 @@ export default function MinePage() {
           { key: 'VIDEO', label: t('mine.myVideos') },
         ]}
       />
+      {/* 自定义查询区放在 ProTable 外：ProTable 自带搜索按钮只有中文 intl，会漏进英文界面 */}
+      <SearchForm
+        items={[
+          {
+            name: 'keyword',
+            label: t('mine.keyword'),
+            element: <Input allowClear placeholder={t('mine.keywordPlaceholder')} />,
+          },
+          {
+            name: 'visibility',
+            label: t('common.visibility'),
+            element: (
+              <Select
+                allowClear
+                placeholder={t('mine.selectAll')}
+                style={{ width: 120 }}
+                options={visibilityOptions}
+              />
+            ),
+          },
+          {
+            name: 'publishState',
+            label: t('common.status'),
+            element: (
+              <Select
+                allowClear
+                placeholder={t('mine.selectAll')}
+                style={{ width: 120 }}
+                options={publishStateOptions}
+              />
+            ),
+          },
+        ]}
+        onSearch={(values) => {
+          setKeyword((values.keyword as string) || undefined);
+          setVisibility((values.visibility as ContentVisibility) || undefined);
+          setPublishState((values.publishState as PublishState) || undefined);
+        }}
+        onReset={() => {
+          setKeyword(undefined);
+          setVisibility(undefined);
+          setPublishState(undefined);
+        }}
+      />
       <ProTable<OwnerContentView, PageQuery>
         key={contentType}
         ref={tableRef}
@@ -256,53 +300,9 @@ export default function MinePage() {
         title={contentType === 'SHORT_VIDEO' ? t('mine.myShorts') : t('mine.myVideos')}
         request={request}
         params={{ keyword, visibility, publishState }}
+        search={false}
         onError={(error) =>
           message.error(error instanceof Error ? error.message : t('runtime.workLoadFailed'))
-        }
-        search={
-          <SearchForm
-            items={[
-              {
-                name: 'keyword',
-                label: t('mine.keyword'),
-                element: <Input allowClear placeholder={t('mine.keywordPlaceholder')} />,
-              },
-              {
-                name: 'visibility',
-                label: t('common.visibility'),
-                element: (
-                  <Select
-                    allowClear
-                    placeholder={t('mine.selectAll')}
-                    style={{ width: 120 }}
-                    options={visibilityOptions}
-                  />
-                ),
-              },
-              {
-                name: 'publishState',
-                label: t('common.status'),
-                element: (
-                  <Select
-                    allowClear
-                    placeholder={t('mine.selectAll')}
-                    style={{ width: 120 }}
-                    options={publishStateOptions}
-                  />
-                ),
-              },
-            ]}
-            onSearch={(values) => {
-              setKeyword((values.keyword as string) || undefined);
-              setVisibility((values.visibility as ContentVisibility) || undefined);
-              setPublishState((values.publishState as PublishState) || undefined);
-            }}
-            onReset={() => {
-              setKeyword(undefined);
-              setVisibility(undefined);
-              setPublishState(undefined);
-            }}
-          />
         }
         toolbar={
           <Button type="primary" onClick={() => navigate('/upload')}>

@@ -7,7 +7,29 @@
 //    票据默认 300s，建议在 refreshIn 秒后主动刷新（见 PlayTicket.refreshIn）。
 // 4. 分页统一为 { records, total, current, size }；feed 使用字符串游标 { records, nextCursor, hasMore }。
 
-import { http } from './client';
+import { getToken, http } from './client';
+
+/**
+ * 以登录态拉取图片代理地址并转成 object URL。
+ *
+ * <p>封面 / 海报 / 背景图由 video 服务代理输出，网关仍要求 JWT；而 {@code <img src>}
+ * 无法携带 Authorization，直接渲染会 401。这里复用平台 token 拉 blob，再交给 img 渲染，
+ * 既不改白名单（避免匿名越过租户边界），也不向页面暴露 fileId。</p>
+ *
+ * @param url 后端返回的图片代理地址（可为相对路径）
+ * @returns 可直接用于 img 的 object URL
+ */
+export async function fetchAssetObjectUrl(url: string): Promise<string> {
+  const token = getToken();
+  const response = await fetch(url, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    credentials: 'same-origin',
+  });
+  if (!response.ok) {
+    throw new Error(`asset ${response.status}`);
+  }
+  return URL.createObjectURL(await response.blob());
+}
 
 /** 内容类型 */
 export type ContentType = 'SHORT_VIDEO' | 'VIDEO' | 'MOVIE';

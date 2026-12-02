@@ -3,8 +3,9 @@
 // 封面地址由后端返回（/video/content/{id}/cover 或 /video/series/{id}/cover），
 // 前端不接触 fileId；占位图避免无封面内容出现空白卡片。
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { fetchAssetObjectUrl } from '../api/video';
 
 export interface ContentCoverProps {
   /** 封面代理地址（后端返回，可为空） */
@@ -19,7 +20,40 @@ export interface ContentCoverProps {
 
 export default function ContentCover({ url, title, height = 160, style }: ContentCoverProps) {
   const [failed, setFailed] = useState(false);
-  const showImage = Boolean(url) && !failed;
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+
+  // 图片代理需要 JWT，img 标签带不了 Authorization：先按登录态取 blob 再渲染。
+  useEffect(() => {
+    setFailed(false);
+    setObjectUrl(null);
+    if (!url) {
+      return;
+    }
+    let cancelled = false;
+    let created: string | null = null;
+    fetchAssetObjectUrl(url)
+      .then((next) => {
+        created = next;
+        if (cancelled) {
+          URL.revokeObjectURL(next);
+        } else {
+          setObjectUrl(next);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFailed(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+      if (created) {
+        URL.revokeObjectURL(created);
+      }
+    };
+  }, [url]);
+
+  const showImage = Boolean(url) && Boolean(objectUrl) && !failed;
 
   return (
     <div
@@ -35,7 +69,7 @@ export default function ContentCover({ url, title, height = 160, style }: Conten
     >
       {showImage ? (
         <img
-          src={url}
+          src={objectUrl ?? undefined}
           alt={title}
           onError={() => setFailed(true)}
           style={{ width: '100%', height: '100%', objectFit: 'cover' }}
