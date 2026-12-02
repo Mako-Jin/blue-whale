@@ -95,6 +95,16 @@ whale:
       # base-url: http://127.0.0.1:8085
       bucket: ${WHALE_ERP_EXPORT_BUCKET:bluewhale-erp-export}
       timeout-seconds: ${WHALE_ERP_FILE_TIMEOUT_SECONDS:30}
+      # 超过该字节数的导出文件走 whale-file 内网分片上传（默认 20MB）
+      chunk-threshold-bytes: ${WHALE_ERP_FILE_CHUNK_THRESHOLD_BYTES:20971520}
+    # 报表异步导出任务与文件保留（过期清理）
+    report-export:
+      # 保留天数；<=0 关闭清理
+      retention-days: ${WHALE_ERP_REPORT_EXPORT_RETENTION_DAYS:7}
+      cleanup-batch-size: ${WHALE_ERP_REPORT_EXPORT_CLEANUP_BATCH_SIZE:200}
+      cleanup-enabled: ${WHALE_ERP_REPORT_EXPORT_CLEANUP_ENABLED:true}
+      # Spring 6 段 Cron（秒 分 时 日 月 周），默认每天 03:30
+      cleanup-cron: "${WHALE_ERP_REPORT_EXPORT_CLEANUP_CRON:0 30 3 * * *}"
 
 mybatis-plus:
   configuration:

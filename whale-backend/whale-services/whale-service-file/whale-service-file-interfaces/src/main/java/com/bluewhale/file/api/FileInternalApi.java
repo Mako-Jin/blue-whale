@@ -2,22 +2,31 @@ package com.bluewhale.file.api;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
+import com.bluewhale.file.model.request.ChunkUploadCompleteRequest;
+import com.bluewhale.file.model.request.ChunkUploadInitRequest;
+import com.bluewhale.file.model.response.ChunkUploadInitResponse;
 import com.bluewhale.file.model.response.FileChangeResponse;
 import com.bluewhale.file.model.response.FileUploadResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 文件服务内网 API 契约（只读 + 归档锁定）。
@@ -109,4 +118,57 @@ public interface FileInternalApi {
     Result<FileUploadResponse> internalUpload(@RequestParam("file") MultipartFile file,
                                               @RequestParam(value = "bucket", required = false) String bucket,
                                               HttpServletRequest httpRequest);
+
+    /**
+     * 初始化内网分片上传会话（供报表导出等可信服务上传大文件）。
+     *
+     * <p>内网路径不携带权限码，单文件上限取 {@code whale.file.internal-chunk.max-size-bytes}
+     * （默认 4GB）、配额不限，与公开分片接口的按权限码策略相互独立。</p>
+     *
+     * @param request 初始化请求
+     * @param httpRequest 当前请求
+     * @return uploadId、分片大小与已上传分片索引
+     */
+    @PostMapping("/upload/chunk/init")
+    Result<ChunkUploadInitResponse> initChunkUpload(@Valid @RequestBody ChunkUploadInitRequest request,
+                                                    HttpServletRequest httpRequest);
+
+    /**
+     * 上传内网分片上传的单个分片。
+     *
+     * @param file 分片内容，必填
+     * @param uploadId 上传会话 ID
+     * @param index 分片索引（从 0 开始）
+     * @return 已上传分片索引（升序）
+     */
+    @PostMapping("/upload/chunk/part")
+    Result<List<Integer>> uploadChunkPart(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("uploadId")
+            @NotBlank(message = "{validation.file.chunk.upload-id-required}") String uploadId,
+            @RequestParam("index")
+            @Min(value = 0, message = "{validation.file.chunk.index-min}") int index);
+
+    /**
+     * 完成内网分片上传并登记文件元数据。
+     *
+     * @param request 完成请求
+     * @param httpRequest 当前请求
+     * @return 上传结果
+     */
+    @PostMapping("/upload/chunk/complete")
+    Result<FileUploadResponse> completeChunkUpload(@Valid @RequestBody ChunkUploadCompleteRequest request,
+                                                   HttpServletRequest httpRequest);
+
+    /**
+     * 内网删除文件（逻辑删除，交由回收站保留期满后物理清理）。
+     *
+     * <p>供报表导出清理过期文件使用；以文件管理权限执行，不校验文件归属。</p>
+     *
+     * @param id 文件ID
+     * @param httpRequest 当前请求
+     * @return 空结果
+     */
+    @DeleteMapping("/{id}")
+    Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest);
 }

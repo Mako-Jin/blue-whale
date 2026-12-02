@@ -126,6 +126,10 @@ whale:
     chunk-size-bytes: ${WHALE_FILE_CHUNK_SIZE_BYTES:5242880}
     # 分片上传会话保留时长（小时）：过期会话在下次初始化新会话时清理，避免中途放弃的暂存永久占用磁盘
     chunk-upload-ttl-hours: ${WHALE_FILE_CHUNK_UPLOAD_TTL_HOURS:24}
+    # 内网服务间分片上传（/file/v1/internal/upload/chunk/*）：供报表导出等可信服务上传大文件，
+    # 不受按权限码策略影响；单文件上限默认 4GB，配额不限。
+    internal-chunk:
+      max-size-bytes: ${WHALE_FILE_INTERNAL_CHUNK_MAX_BYTES:4294967296}
     # 回收站：逻辑删除后保留 N 天，到期由定时任务物理删除对象与元数据；
     # retention-days <= 0 表示无限期保留（只停用自动清理，不影响列表与恢复）。
     recycle:

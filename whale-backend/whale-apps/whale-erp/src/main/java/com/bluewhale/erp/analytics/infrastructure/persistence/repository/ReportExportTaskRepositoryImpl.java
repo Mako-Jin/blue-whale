@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -67,6 +68,22 @@ public class ReportExportTaskRepositoryImpl implements ReportExportTaskRepositor
     @Override
     public long countTasks(AnalyticsQuery query) {
         return reportExportTaskMapper.selectCount(taskFilter(query));
+    }
+
+    @Override
+    public List<ReportExportTask> listExpired(LocalDateTime threshold, int limit) {
+        return reportExportTaskMapper.selectList(new LambdaQueryWrapper<ReportExportTaskEntity>()
+                        .in(ReportExportTaskEntity::getStatus,
+                                ReportExportStatus.SUCCESS.name(), ReportExportStatus.FAILED.name())
+                        .lt(ReportExportTaskEntity::getCreateTime, threshold)
+                        .orderByAsc(ReportExportTaskEntity::getCreateTime)
+                        .last("limit " + Math.max(limit, 1)))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public void deleteById(Long id) {
+        reportExportTaskMapper.purgeById(id);
     }
 
     /**

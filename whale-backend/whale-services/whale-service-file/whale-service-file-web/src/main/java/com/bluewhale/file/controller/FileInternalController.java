@@ -7,10 +7,16 @@ import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.UserContext;
 import com.bluewhale.file.api.FileInternalApi;
 import com.bluewhale.file.assemble.FileAssembler;
+import com.bluewhale.file.config.FileProperties;
 import com.bluewhale.file.model.UploadContent;
 import com.bluewhale.file.model.UploadLimits;
+import com.bluewhale.file.model.command.ChunkUploadCompleteCommand;
+import com.bluewhale.file.model.command.ChunkUploadInitCommand;
 import com.bluewhale.file.model.command.UploadFileCommand;
 import com.bluewhale.file.model.query.FileChangesQuery;
+import com.bluewhale.file.model.request.ChunkUploadCompleteRequest;
+import com.bluewhale.file.model.request.ChunkUploadInitRequest;
+import com.bluewhale.file.model.response.ChunkUploadInitResponse;
 import com.bluewhale.file.model.response.FileChangeResponse;
 import com.bluewhale.file.model.response.FileUploadResponse;
 import com.bluewhale.file.model.result.FileInfoResult;
@@ -19,12 +25,17 @@ import com.bluewhale.file.service.FileInfoService;
 import com.bluewhale.file.service.support.FileUploadPolicy;
 import com.bluewhale.file.support.FileContentResponses;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +43,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 文件内网接口实现（Web 适配层）：内网上传、变更流与归档锁定。
@@ -45,6 +57,7 @@ import java.time.LocalDateTime;
  * @author BlueWhale
  */
 @RestController
+@Validated
 @RequiredArgsConstructor
 public class FileInternalController implements FileInternalApi {
 
@@ -53,6 +66,8 @@ public class FileInternalController implements FileInternalApi {
     private final FileUploadPolicy fileUploadPolicy;
 
     private final FileAssembler fileAssembler;
+
+    private final FileProperties fileProperties;
 
     @Override
     public Result<PageResult<FileChangeResponse>> changes(
@@ -105,6 +120,50 @@ public class FileInternalController implements FileInternalApi {
         return Result.ok(fileAssembler.toUploadResponse(result));
     }
 
+    @Override
+    public Result<ChunkUploadInitResponse> initChunkUpload(@Valid @RequestBody ChunkUploadInitRequest request,
+                                                           HttpServletRequest httpRequest) {
+        ChunkUploadInitCommand command = new ChunkUploadInitCommand(request.getFileName(),
+                request.getContentType(), request.getSize(), request.getBucket(), request.getUploadId(),
+                internalLimits());
+        return Result.ok(fileAssembler.toChunkInitResponse(fileInfoService.initChunkUpload(command)));
+    }
+
+    @Override
+    public Result<List<Integer>> uploadChunkPart(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("uploadId")
+            @NotBlank(message = "{validation.file.chunk.upload-id-required}") String uploadId,
+            @RequestParam("index")
+            @Min(value = 0, message = "{validation.file.chunk.index-min}") int index) {
+        return Result.ok(fileInfoService.uploadChunkPart(uploadId, index,
+                toChunkContent(file, fileInfoService.chunkSizeBytes())));
+    }
+
+    @Override
+    public Result<FileUploadResponse> completeChunkUpload(@Valid @RequestBody ChunkUploadCompleteRequest request,
+                                                          HttpServletRequest httpRequest) {
+        ChunkUploadCompleteCommand command = new ChunkUploadCompleteCommand(request.getUploadId(),
+                request.getFileName(), request.getSize(), request.getBucket(),
+                UserContext.findUserId(httpRequest), internalLimits());
+        return Result.ok(fileAssembler.toUploadResponse(fileInfoService.completeChunkUpload(command)));
+    }
+
+    @Override
+    public Result<Void> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
+        fileInfoService.delete(id, UserContext.findUserId(httpRequest), true);
+        return Result.ok();
+    }
+
+    /**
+     * 内网分片上传生效上限：单文件取配置值（默认 4GB），配额不限。
+     *
+     * @return 内网上传上限
+     */
+    private UploadLimits internalLimits() {
+        return new UploadLimits(fileProperties.getInternalChunk().getMaxSizeBytes(), 0L);
+    }
+
     /**
      * 将 Web 上传对象适配为应用层中立上传内容（Web 类型仅停留在接口层）。
      *
@@ -120,6 +179,24 @@ public class FileInternalController implements FileInternalApi {
         if (file.getSize() > maxBytes) {
             throw new BizException(ErrorCode.PARAM_ERROR, "file.upload.simple-size-exceeded",
                     "文件大小超出普通上传上限，请使用分片上传接口");
+        }
+        try {
+            return new UploadContent(file.getOriginalFilename(), file.getContentType(), file.getBytes());
+        } catch (IOException e) {
+            throw new BizException(ErrorCode.SYSTEM_ERROR);
+        }
+    }
+
+    /**
+     * 将内网分片上传的单片适配为应用层中立上传内容，并按生效分片大小预检。
+     *
+     * @param file 分片内容
+     * @param maxBytes 允许单片全量读入的最大字节数
+     * @return 上传内容
+     */
+    private static UploadContent toChunkContent(MultipartFile file, long maxBytes) {
+        if (file.getSize() > maxBytes) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "file.common.chunk-size-exceeded", "分片大小超出上限");
         }
         try {
             return new UploadContent(file.getOriginalFilename(), file.getContentType(), file.getBytes());

@@ -7,6 +7,7 @@ import com.bluewhale.file.assemble.FileAssembler;
 import com.bluewhale.file.config.FileProperties;
 import com.bluewhale.file.model.command.UploadFileCommand;
 import com.bluewhale.file.model.query.FileChangesQuery;
+import com.bluewhale.file.model.result.ChunkUploadInitResult;
 import com.bluewhale.file.model.result.FileChangeResult;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FileUploadResult;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mapstruct.factory.Mappers;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -39,6 +41,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -69,7 +72,7 @@ class FileInternalControllerTest {
     private final FileAssembler fileAssembler = Mappers.getMapper(FileAssembler.class);
 
     private final FileInternalController controller =
-            new FileInternalController(fileInfoService, fileUploadPolicy, fileAssembler);
+            new FileInternalController(fileInfoService, fileUploadPolicy, fileAssembler, fileProperties);
 
     private MockMvc mockMvc;
 
@@ -251,5 +254,33 @@ class FileInternalControllerTest {
                 .andExpect(jsonPath("$.code").value(ErrorCode.SUCCESS.getCode()));
 
         verify(fileInfoService).unlock(eq(FILE_ID));
+    }
+
+    @Test
+    @DisplayName("POST /file/v1/internal/upload/chunk/init：返回上传会话与分片大小")
+    void initChunkUploadShouldDelegate() throws Exception {
+        when(fileInfoService.initChunkUpload(any()))
+                .thenReturn(new ChunkUploadInitResult("upload-1", 5242880L, List.of()));
+
+        mockMvc.perform(post("/file/v1/internal/upload/chunk/init")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fileName\":\"a.xlsx\",\"size\":104857600,"
+                                + "\"bucket\":\"bluewhale-erp-export\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(ErrorCode.SUCCESS.getCode()))
+                .andExpect(jsonPath("$.data.uploadId").value("upload-1"))
+                .andExpect(jsonPath("$.data.chunkSize").value(5242880));
+
+        verify(fileInfoService).initChunkUpload(any());
+    }
+
+    @Test
+    @DisplayName("DELETE /file/v1/internal/{id}：以管理权限逻辑删除文件")
+    void deleteShouldDelegateWithManagePermission() throws Exception {
+        mockMvc.perform(delete("/file/v1/internal/{id}", FILE_ID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(ErrorCode.SUCCESS.getCode()));
+
+        verify(fileInfoService).delete(FILE_ID, null, true);
     }
 }

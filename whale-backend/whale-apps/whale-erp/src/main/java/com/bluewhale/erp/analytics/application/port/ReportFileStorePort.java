@@ -27,4 +27,11 @@ public interface ReportFileStorePort {
      * @return 文件字节流
      */
     byte[] download(Long fileId);
+
+    /**
+     * 删除导出文件（逻辑删除，由文件服务回收站保留期满后物理清理）。
+     *
+     * @param fileId whale-file 文件ID
+     */
+    void delete(Long fileId);
 }

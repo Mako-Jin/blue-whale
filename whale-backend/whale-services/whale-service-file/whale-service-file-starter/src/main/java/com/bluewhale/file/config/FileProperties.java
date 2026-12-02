@@ -45,6 +45,22 @@ public class FileProperties {
      */
     private long chunkUploadTtlHours = 24L;
 
+    /** 内网服务间分片上传配置（报表导出等大文件，不受按权限码策略影响） */
+    private InternalChunk internalChunk = new InternalChunk();
+
+    /**
+     * 内网分片上传配置项。
+     *
+     * @author BlueWhale
+     */
+    @Data
+    public static class InternalChunk {
+
+        /** 内网分片上传单文件最大字节数，默认 4294967296（即 4GB） */
+        @Min(value = 1, message = "{validation.file.file-properties.max-size-bytes-min}")
+        private long maxSizeBytes = 4294967296L;
+    }
+
     /** 单用户存储配额字节数，默认 1073741824（即 1GB）；{@code <=0} 表示不限 */
     private long quotaBytes = 1073741824L;
 
