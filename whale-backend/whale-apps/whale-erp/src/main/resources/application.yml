@@ -92,6 +92,11 @@ mybatis-plus:
 
 # ERP 自动记账科目映射（D5 确认后改配置即可）
 erp:
+  analytics:
+    report:
+      pdf:
+        # 报表 PDF 中文字体路径（.ttf）；未配置时回退 Helvetica，非 ASCII 显示为 ?
+        font-path: ${ERP_REPORT_PDF_FONT_PATH:}
   finance:
     account:
       inventory: ${ERP_ACCOUNT_INVENTORY:1405}

@@ -43,6 +43,7 @@ import {
   evaluateAlerts,
   executeReport,
   exportReportCsv,
+  exportReportPdf,
   exportReportXlsx,
   getCockpit,
   getCockpitTrend,
@@ -548,6 +549,15 @@ function ReportTab() {
     }
   };
 
+  const exportPdf = async (record: ReportDefinitionView) => {
+    try {
+      const { blob, filename } = await exportReportPdf(record.reportNo);
+      downloadBlob(blob, filename || `${record.reportNo}.pdf`);
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
   const openSchedule = (record: ReportScheduleView | null) => {
     setEditingSchedule(record);
     scheduleForm.resetFields();
@@ -634,6 +644,11 @@ function ReportTab() {
           {hasPermission('sys:erp:bi:report:export') ? (
             <Button size="small" onClick={() => void exportXlsx(record)}>
               {t('bi.report.exportXlsx')}
+            </Button>
+          ) : null}
+          {hasPermission('sys:erp:bi:report:export') ? (
+            <Button size="small" onClick={() => void exportPdf(record)}>
+              {t('bi.report.exportPdf')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:bi:report:save') ? (

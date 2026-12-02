@@ -437,6 +437,18 @@ export function exportReportXlsx(
   return download(`/erp/v1/bi/report/${encodeURIComponent(reportNo)}/export/xlsx`, query);
 }
 
+/** 导出报表 PDF（附件流） */
+export function exportReportPdf(
+  reportNo: string,
+  from?: string,
+  to?: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const query: Record<string, unknown> = {};
+  if (from) query.from = from;
+  if (to) query.to = to;
+  return download(`/erp/v1/bi/report/${encodeURIComponent(reportNo)}/export/pdf`, query);
+}
+
 /** 报表计划分页 */
 export function pageReportSchedules(
   params: BiQueryParams = {},

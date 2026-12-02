@@ -4,7 +4,8 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.command.ReportDefinitionSaveCommand;
 import com.bluewhale.erp.analytics.application.command.ReportScheduleSaveCommand;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
-import com.bluewhale.erp.analytics.application.port.ReportExportWriter;
+import com.bluewhale.erp.analytics.application.port.ReportPdfWriter;
+import com.bluewhale.erp.analytics.application.port.ReportXlsxWriter;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.erp.analytics.application.service.ReportAppService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
@@ -43,7 +44,9 @@ public class ReportAppServiceImpl implements ReportAppService {
 
     private final ApplicationEventPublisher eventPublisher;
 
-    private final ReportExportWriter reportExportWriter;
+    private final ReportXlsxWriter reportXlsxWriter;
+
+    private final ReportPdfWriter reportPdfWriter;
 
     @Override
     public PageResult<ReportDefinitionView> pageDefinitions(AnalyticsQuery query) {
@@ -152,7 +155,12 @@ public class ReportAppServiceImpl implements ReportAppService {
 
     @Override
     public byte[] exportXlsx(String reportNo, LocalDate from, LocalDate to) {
-        return reportExportWriter.writeXlsx(execute(reportNo, from, to));
+        return reportXlsxWriter.writeXlsx(execute(reportNo, from, to));
+    }
+
+    @Override
+    public byte[] exportPdf(String reportNo, LocalDate from, LocalDate to) {
+        return reportPdfWriter.writePdf(execute(reportNo, from, to));
     }
 
     @Override

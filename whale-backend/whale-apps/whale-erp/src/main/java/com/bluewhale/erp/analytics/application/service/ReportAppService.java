@@ -98,6 +98,16 @@ public interface ReportAppService {
     byte[] exportXlsx(String reportNo, LocalDate from, LocalDate to);
 
     /**
+     * 导出报表 PDF（受权限码控制）。
+     *
+     * @param reportNo 报表编号
+     * @param from 日期起
+     * @param to 日期止
+     * @return PDF 文件字节流
+     */
+    byte[] exportPdf(String reportNo, LocalDate from, LocalDate to);
+
+    /**
      * 手动执行一次定时计划。
      *
      * @param scheduleNo 计划编号

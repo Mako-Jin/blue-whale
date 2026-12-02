@@ -1,7 +1,7 @@
 package com.bluewhale.erp.analytics.infrastructure.spreadsheet;
 
 import com.alibaba.excel.EasyExcel;
-import com.bluewhale.erp.analytics.application.port.ReportExportWriter;
+import com.bluewhale.erp.analytics.application.port.ReportXlsxWriter;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.application.view.CubeRowView;
 import org.springframework.stereotype.Component;
@@ -13,14 +13,14 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * {@link ReportExportWriter} 的 EasyExcel 实现（报表中心 M6-4）。
+ * {@link ReportXlsxWriter} 的 EasyExcel 实现（报表中心 M6-4）。
  *
  * <p>表头与 CSV 导出口径保持一致：维度键、维度名称、指标、指标值、订单数。</p>
  *
  * @author BlueWhale
  */
 @Component
-public class EasyExcelReportExportWriter implements ReportExportWriter {
+public class EasyExcelReportExportWriter implements ReportXlsxWriter {
 
     /** 导出工作表名称 */
     private static final String SHEET_NAME = "报表导出";

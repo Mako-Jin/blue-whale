@@ -161,6 +161,31 @@ public class AnalyticsReportController {
     }
 
     /**
+     * 导出报表 PDF（附件流，权限码控制）。
+     *
+     * @param reportNo 报表编号
+     * @param from 日期起
+     * @param to 日期止
+     * @return PDF 附件
+     */
+    @GetMapping("/{reportNo}/export/pdf")
+    @RequirePermission("sys:erp:bi:report:export")
+    @AuditLog(operation = "导出报表 PDF", targetType = "erp_bi_report_def", type = OperateType.EXPORT)
+    public ResponseEntity<byte[]> exportPdf(
+            @PathVariable String reportNo,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate to) {
+        byte[] body = reportAppService.exportPdf(reportNo, from, to);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(reportNo + ".pdf", StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(body);
+    }
+
+    /**
      * 报表计划分页。
      *
      * @param query 查询条件
