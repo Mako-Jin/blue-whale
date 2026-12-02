@@ -47,21 +47,23 @@ public interface ReportNotifyTaskRepository {
      * 分页查询通知任务。
      *
      * @param status  状态（空表示全部）
+     * @param channel 渠道（空表示全部）
      * @param keyword 关键字（计划编号/报表编号模糊）
      * @param current 页码（从 1 开始）
      * @param size    每页条数
      * @return 任务列表（创建时间倒序）
      */
-    List<ReportNotifyTask> pageTasks(String status, String keyword, long current, long size);
+    List<ReportNotifyTask> pageTasks(String status, String channel, String keyword, long current, long size);
 
     /**
      * 统计通知任务数。
      *
      * @param status  状态（空表示全部）
+     * @param channel 渠道（空表示全部）
      * @param keyword 关键字（计划编号/报表编号模糊）
      * @return 总数
      */
-    long countTasks(String status, String keyword);
+    long countTasks(String status, String channel, String keyword);
 
     /**
      * 查询早于阈值的终态任务（SUCCESS / FAILED）。

@@ -9,6 +9,7 @@ export interface BiQueryParams {
   size?: number;
   keyword?: string;
   status?: string;
+  channel?: string;
   periodCode?: string;
   dimensionType?: string;
   metricType?: string;

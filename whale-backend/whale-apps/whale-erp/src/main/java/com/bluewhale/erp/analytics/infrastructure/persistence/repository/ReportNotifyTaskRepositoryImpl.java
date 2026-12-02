@@ -54,17 +54,18 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
     }
 
     @Override
-    public List<ReportNotifyTask> pageTasks(String status, String keyword, long current, long size) {
+    public List<ReportNotifyTask> pageTasks(String status, String channel, String keyword,
+                                            long current, long size) {
         long offset = (Math.max(current, 1) - 1) * Math.max(size, 1);
-        return reportNotifyTaskMapper.selectList(filter(status, keyword)
+        return reportNotifyTaskMapper.selectList(filter(status, channel, keyword)
                         .orderByDesc(ReportNotifyTaskEntity::getCreateTime)
                         .last("limit " + offset + "," + Math.max(size, 1)))
                 .stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long countTasks(String status, String keyword) {
-        return reportNotifyTaskMapper.selectCount(filter(status, keyword));
+    public long countTasks(String status, String channel, String keyword) {
+        return reportNotifyTaskMapper.selectCount(filter(status, channel, keyword));
     }
 
     @Override
@@ -87,12 +88,14 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
      * 构造分页/统计过滤条件。
      *
      * @param status  状态（空表示全部）
+     * @param channel 渠道（空表示全部）
      * @param keyword 关键字（计划编号/报表编号模糊）
      * @return 查询条件
      */
-    private LambdaQueryWrapper<ReportNotifyTaskEntity> filter(String status, String keyword) {
+    private LambdaQueryWrapper<ReportNotifyTaskEntity> filter(String status, String channel, String keyword) {
         LambdaQueryWrapper<ReportNotifyTaskEntity> wrapper = new LambdaQueryWrapper<ReportNotifyTaskEntity>()
-                .eq(status != null && !status.isBlank(), ReportNotifyTaskEntity::getStatus, status);
+                .eq(status != null && !status.isBlank(), ReportNotifyTaskEntity::getStatus, status)
+                .eq(channel != null && !channel.isBlank(), ReportNotifyTaskEntity::getChannel, channel);
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like(ReportNotifyTaskEntity::getScheduleNo, keyword)
                     .or().like(ReportNotifyTaskEntity::getReportNo, keyword));

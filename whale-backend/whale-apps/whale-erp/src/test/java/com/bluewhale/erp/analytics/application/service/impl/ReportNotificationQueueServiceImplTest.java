@@ -1,8 +1,10 @@
 package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
 import com.bluewhale.erp.analytics.application.view.ReportNotifyTaskView;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.analytics.domain.model.ReportDefinition;
 import com.bluewhale.erp.analytics.domain.model.ReportNotifyStatus;
 import com.bluewhale.erp.analytics.domain.model.ReportNotifyTask;
@@ -24,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -200,6 +203,32 @@ class ReportNotificationQueueServiceImplTest {
 
         assertEquals(0, purged);
         verify(repository, never()).listTerminalBefore(any(LocalDateTime.class), anyInt());
+    }
+
+    @Test
+    @DisplayName("分页按状态/渠道/关键字归一化后查询")
+    void shouldNormalizeFiltersWhenPaging() {
+        AnalyticsQuery query = new AnalyticsQuery();
+        query.setStatus("failed");
+        query.setChannel("email");
+        query.setKeyword(" SCH-001 ");
+        when(repository.countTasks("FAILED", "EMAIL", "SCH-001")).thenReturn(0L);
+        when(repository.pageTasks("FAILED", "EMAIL", "SCH-001", 1L, 10L)).thenReturn(List.of());
+
+        PageResult<ReportNotifyTaskView> page = service.page(query);
+
+        assertEquals(0, page.getTotal());
+        assertTrue(page.getRecords().isEmpty());
+    }
+
+    @Test
+    @DisplayName("非法通知渠道返回业务异常")
+    void shouldRejectInvalidChannel() {
+        AnalyticsQuery query = new AnalyticsQuery();
+        query.setChannel("SMS");
+
+        assertThrows(BizException.class, () -> service.page(query));
+        verify(repository, never()).pageTasks(any(), any(), any(), anyLong(), anyLong());
     }
 
     /**

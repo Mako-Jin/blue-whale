@@ -74,11 +74,12 @@ public class ReportNotificationQueueServiceImpl implements ReportNotificationQue
     @Override
     public PageResult<ReportNotifyTaskView> page(AnalyticsQuery query) {
         String status = normalizeStatus(query.getStatus());
+        String channel = normalizeChannel(query.getChannel());
         String keyword = query.getKeyword() == null ? null : query.getKeyword().trim();
         long current = Math.max(query.getCurrent(), 1L);
         long size = Math.max(query.getSize(), 1L);
-        long total = reportNotifyTaskRepository.countTasks(status, keyword);
-        return PageResult.of(reportNotifyTaskRepository.pageTasks(status, keyword, current, size)
+        long total = reportNotifyTaskRepository.countTasks(status, channel, keyword);
+        return PageResult.of(reportNotifyTaskRepository.pageTasks(status, channel, keyword, current, size)
                 .stream().map(this::toView).toList(), total, current, size);
     }
 
@@ -173,6 +174,23 @@ public class ReportNotificationQueueServiceImpl implements ReportNotificationQue
             return null;
         }
         return ReportNotifyStatus.from(status).name();
+    }
+
+    /**
+     * 校验并规范化渠道过滤值。
+     *
+     * @param channel 渠道文本
+     * @return 渠道编码；空表示不过滤
+     */
+    private String normalizeChannel(String channel) {
+        if (channel == null || channel.isBlank()) {
+            return null;
+        }
+        String normalized = channel.trim().toUpperCase();
+        if (!"INTERNAL".equals(normalized) && !"EMAIL".equals(normalized) && !"MESSAGE".equals(normalized)) {
+            throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "通知渠道非法：" + channel);
+        }
+        return normalized;
     }
 
     /**

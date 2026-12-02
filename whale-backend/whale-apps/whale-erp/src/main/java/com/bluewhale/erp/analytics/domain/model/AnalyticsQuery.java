@@ -21,6 +21,9 @@ public class AnalyticsQuery extends PageQuery {
     /** 状态 */
     private String status;
 
+    /** 通知渠道：INTERNAL / EMAIL / MESSAGE（报表计划通知任务筛选） */
+    private String channel;
+
     /** 统计期间 yyyyMM */
     private String periodCode;
 

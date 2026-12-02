@@ -488,6 +488,7 @@ function ReportTab() {
   const [notifyTasks, setNotifyTasks] = useState<ReportNotifyTaskView[]>([]);
   const [notifyPage, setNotifyPage] = useState({ current: 1, size: 10, total: 0 });
   const [notifyStatus, setNotifyStatus] = useState<string | undefined>();
+  const [notifyChannel, setNotifyChannel] = useState<string | undefined>();
   const [notifyKeyword, setNotifyKeyword] = useState('');
   const [loading, setLoading] = useState(false);
   const [definitionOpen, setDefinitionOpen] = useState(false);
@@ -507,12 +508,19 @@ function ReportTab() {
   }, []);
 
   const loadNotifyTasks = useCallback(
-    async (current: number, size: number, status?: string, keyword?: string) => {
+    async (
+      current: number,
+      size: number,
+      status?: string,
+      keyword?: string,
+      channel?: string,
+    ) => {
       try {
         const page = await pageReportNotifyTasks({
           current,
           size,
           status,
+          channel,
           keyword: keyword?.trim() || undefined,
         });
         setNotifyTasks(page.records);
@@ -676,7 +684,13 @@ function ReportTab() {
     try {
       await retryReportNotifyTask(record.id);
       message.success(t('bi.report.notifyRetried', { scheduleNo: record.scheduleNo }));
-      await loadNotifyTasks(notifyPage.current, notifyPage.size, notifyStatus, notifyKeyword);
+      await loadNotifyTasks(
+        notifyPage.current,
+        notifyPage.size,
+        notifyStatus,
+        notifyKeyword,
+        notifyChannel,
+      );
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -977,7 +991,13 @@ function ReportTab() {
               value={notifyKeyword}
               onChange={(event) => setNotifyKeyword(event.target.value)}
               onPressEnter={() =>
-                void loadNotifyTasks(1, notifyPage.size, notifyStatus, notifyKeyword)
+                void loadNotifyTasks(
+                  1,
+                  notifyPage.size,
+                  notifyStatus,
+                  notifyKeyword,
+                  notifyChannel,
+                )
               }
             />
             <Select
@@ -992,9 +1012,29 @@ function ReportTab() {
                 label: t(TASK_STATUS_LABEL[status]),
               }))}
             />
+            <Select
+              allowClear
+              size="small"
+              style={{ width: 120 }}
+              placeholder={t('bi.report.notifyChannelAll')}
+              value={notifyChannel}
+              onChange={(value) => setNotifyChannel(value)}
+              options={['INTERNAL', 'EMAIL', 'MESSAGE'].map((channel) => ({
+                value: channel,
+                label: t(CHANNEL_LABEL[channel]),
+              }))}
+            />
             <Button
               size="small"
-              onClick={() => void loadNotifyTasks(1, notifyPage.size, notifyStatus, notifyKeyword)}
+              onClick={() =>
+                void loadNotifyTasks(
+                  1,
+                  notifyPage.size,
+                  notifyStatus,
+                  notifyKeyword,
+                  notifyChannel,
+                )
+              }
             >
               {t('common.search')}
             </Button>
@@ -1006,6 +1046,7 @@ function ReportTab() {
                   notifyPage.size,
                   notifyStatus,
                   notifyKeyword,
+                  notifyChannel,
                 )
               }
             >
@@ -1024,7 +1065,14 @@ function ReportTab() {
             pageSize: notifyPage.size,
             total: notifyPage.total,
             showSizeChanger: true,
-            onChange: (current, size) => void loadNotifyTasks(current, size),
+            onChange: (current, size) =>
+              void loadNotifyTasks(
+                current,
+                size,
+                notifyStatus,
+                notifyKeyword,
+                notifyChannel,
+              ),
           }}
         />
       </Card>
