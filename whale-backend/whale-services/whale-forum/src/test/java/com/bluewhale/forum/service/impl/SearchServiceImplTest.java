@@ -1,5 +1,6 @@
 package com.bluewhale.forum.service.impl;
 
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.forum.config.ForumProperties;
 import com.bluewhale.forum.dto.IndexStat;
@@ -40,6 +41,9 @@ class SearchServiceImplTest {
 
     @Spy
     private ForumProperties properties = new ForumProperties();
+
+    @Mock
+    private DatabaseProperties databaseProperties;
 
     @InjectMocks
     private SearchServiceImpl searchService;
@@ -134,6 +138,15 @@ class SearchServiceImplTest {
         assertThat(searchService.useFulltext("鲸议")).isTrue();
         assertThat(searchService.useFulltext(" 鲸 ")).isFalse();
         assertThat(searchService.useFulltext(null)).isFalse();
+    }
+
+    @Test
+    @DisplayName("方言：金仓/openGauss 不走 MySQL 全文索引，统一回退 LIKE")
+    void useFulltextFallsBackOnPostgresFamily() {
+        when(databaseProperties.getType()).thenReturn("kingbase");
+
+        assertThat(searchService.useFulltext("鲸议")).isFalse();
+        verify(threadMapper, never()).selectNgramTokenSize();
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.bluewhale.doc.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.doc.infrastructure.persistence.mapper.DocPageMapper;
 import com.bluewhale.doc.infrastructure.persistence.query.DocSearchRow;
@@ -42,6 +43,9 @@ class DocSearchServiceImplTest {
     @Mock
     private DocMetrics docMetrics;
 
+    @Mock
+    private DatabaseProperties databaseProperties;
+
     @InjectMocks
     private DocSearchServiceImpl service;
 
@@ -75,6 +79,16 @@ class DocSearchServiceImplTest {
         when(pageMapper.countSearch(1L, 2L, "a", null, null, false)).thenReturn(0L);
 
         service.search(request("a", null, null, 1, 10), 2L);
+
+        verify(docMetrics).recordSearch(eq(false), anyLong());
+    }
+
+    @Test
+    void searchShouldFallbackToLikeModeOnKingbase() {
+        when(databaseProperties.getType()).thenReturn("kingbase");
+        when(pageMapper.countSearch(1L, 2L, "关键字", null, null, false)).thenReturn(0L);
+
+        service.search(request("关键字", null, null, 1, 10), 2L);
 
         verify(docMetrics).recordSearch(eq(false), anyLong());
     }

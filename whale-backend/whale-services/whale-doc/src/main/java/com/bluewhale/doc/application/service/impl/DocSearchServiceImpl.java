@@ -1,6 +1,9 @@
 package com.bluewhale.doc.application.service.impl;
 
+import com.baomidou.mybatisplus.annotation.DbType;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
+import com.bluewhale.common.mybatis.config.DbTypeParser;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.doc.application.service.DocSearchService;
 import com.bluewhale.doc.infrastructure.persistence.mapper.DocPageMapper;
@@ -44,11 +47,14 @@ public class DocSearchServiceImpl implements DocSearchService {
 
     private final DocMetrics docMetrics;
 
+    /** 数据库方言配置：金仓/openGauss 无 MySQL ngram 全文索引，统一回退 LIKE */
+    private final DatabaseProperties databaseProperties;
+
     @Override
     public PageResult<DocSearchItemVO> search(DocSearchQueryRequest request, Long userId) {
         Long tenantId = TenantContext.requireId();
         String keyword = request.getKeyword().trim();
-        boolean useFulltext = keyword.length() >= MIN_FULLTEXT_LENGTH;
+        boolean useFulltext = !postgresFamily() && keyword.length() >= MIN_FULLTEXT_LENGTH;
         long start = System.nanoTime();
         try {
             long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
@@ -68,6 +74,16 @@ public class DocSearchServiceImpl implements DocSearchService {
         } finally {
             docMetrics.recordSearch(useFulltext, System.nanoTime() - start);
         }
+    }
+
+    /**
+     * 是否 PG 系方言（金仓 / openGauss）：无 MySQL ngram 全文索引，检索走 LIKE 回退。
+     *
+     * @return true 表示 PG 系方言
+     */
+    private boolean postgresFamily() {
+        DbType dbType = DbTypeParser.parse(databaseProperties.getType());
+        return dbType == DbType.KINGBASE_ES || dbType == DbType.OPENGAUSS;
     }
 
     /**

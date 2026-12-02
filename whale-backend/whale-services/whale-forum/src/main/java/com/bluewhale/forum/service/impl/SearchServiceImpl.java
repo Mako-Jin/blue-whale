@@ -1,5 +1,8 @@
 package com.bluewhale.forum.service.impl;
 
+import com.baomidou.mybatisplus.annotation.DbType;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
+import com.bluewhale.common.mybatis.config.DbTypeParser;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.forum.common.RichTextSanitizer;
 import com.bluewhale.forum.config.ForumProperties;
@@ -46,6 +49,9 @@ public class SearchServiceImpl implements SearchService {
     private final ForumThreadMapper threadMapper;
 
     private final ForumProperties properties;
+
+    /** 数据库方言配置：金仓/openGauss 无 MySQL ngram 全文索引，统一回退 LIKE */
+    private final DatabaseProperties databaseProperties;
 
     /** ngram 分词长度缓存：数据库变量不会在运行期变，读一次即可 */
     private volatile Integer ngramTokenSize;
@@ -106,6 +112,10 @@ public class SearchServiceImpl implements SearchService {
         if (keyword == null) {
             return false;
         }
+        if (postgresFamily()) {
+            // 金仓/openGauss 没有 MySQL ngram 全文索引，MATCH ... AGAINST 不被识别
+            return false;
+        }
         String trimmed = keyword.strip();
         // 长度按码点计：Java 的 length() 对 BMP 内汉字与字母都是 1，与 ngram 口径一致
         return trimmed.codePointCount(0, trimmed.length()) >= minKeywordLength();
@@ -118,6 +128,16 @@ public class SearchServiceImpl implements SearchService {
             return configured;
         }
         return ngramTokenSize();
+    }
+
+    /**
+     * 是否 PG 系方言（金仓 / openGauss）。
+     *
+     * @return true 表示 PG 系方言
+     */
+    private boolean postgresFamily() {
+        DbType dbType = DbTypeParser.parse(databaseProperties.getType());
+        return dbType == DbType.KINGBASE_ES || dbType == DbType.OPENGAUSS;
     }
 
     /**
