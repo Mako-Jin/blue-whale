@@ -5,6 +5,7 @@ import com.bluewhale.common.audit.annotation.AuditLog;
 import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
 import com.bluewhale.form.converter.FormConverter;
 import com.bluewhale.form.po.FormColumnMetaPo;
 import com.bluewhale.form.po.FormDefinitionPo;
@@ -27,6 +28,7 @@ import com.bluewhale.form.support.FormRegistryStatusMarker;
 import com.bluewhale.form.support.FormSchemaParser;
 import com.bluewhale.form.support.FormTableDdlGenerator;
 import com.bluewhale.form.model.vo.FormTableRegistryVO;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -86,6 +88,16 @@ public class FormPublishServiceImpl implements FormPublishService {
     private final FormMetrics formMetrics;
 
     private final FormMetadataCache metadataCache;
+
+    private final DatabaseProperties databaseProperties;
+
+    /**
+     * 按 {@code whale.db.type} 初始化物理表 DDL 方言（MySQL 默认，金仓等去掉 MySQL 专有表选项）。
+     */
+    @PostConstruct
+    void initDdlDialect() {
+        FormTableDdlGenerator.configure(databaseProperties.getType());
+    }
 
     /**
      * 发布表单物理表。

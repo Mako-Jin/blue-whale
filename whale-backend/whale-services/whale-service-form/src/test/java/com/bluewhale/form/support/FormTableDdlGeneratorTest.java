@@ -278,6 +278,28 @@ class FormTableDdlGeneratorTest {
     }
 
     /**
+     * 金仓等非 MySQL 方言：建表去掉 ENGINE/CHARSET，索引走独立语句。
+     */
+    @Test
+    @DisplayName("configure：非 MySQL 方言生成去掉表选项且索引语句独立")
+    void shouldGenerateKingbaseDialectDdl() {
+        FormTableDdlGenerator.configure("kingbase");
+        try {
+            String ddl = FormTableDdlGenerator.generate("form_data_fm_kb_v1", "fm_kb", 1,
+                    List.of(new FormField("title", "标题", "text", false, 100)));
+            assertFalse(ddl.contains("ENGINE="));
+            assertFalse(ddl.contains("CHARSET"));
+            assertTrue(ddl.startsWith("CREATE TABLE IF NOT EXISTS `form_data_fm_kb_v1` ("));
+            assertTrue(FormTableDdlGenerator.alterAddIndex("form_data_fm_kb_v1", "title")
+                    .startsWith("CREATE INDEX IF NOT EXISTS"));
+            assertTrue(FormTableDdlGenerator.alterDropIndex("form_data_fm_kb_v1", "idx_f_title")
+                    .startsWith("DROP INDEX IF EXISTS"));
+        } finally {
+            FormTableDdlGenerator.configure("mysql");
+        }
+    }
+
+    /**
      * 提取列定义中 {@code COMMENT '...'} 的注释文本（columnDef 输出以注释结尾）。
      *
      * @param def 列定义文本

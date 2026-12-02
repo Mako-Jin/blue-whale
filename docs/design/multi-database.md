@@ -100,6 +100,8 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | 任务告警分页（`level`） | `code=0`，返回 `level=ERROR` | 同左 |
 | 孪生告警汇总（`level` 过滤） | `code=0`，SQL 为 `... AND `level` = ?`，计数正常 | 同左 |
 | 全仓迁移（25 个模块 / 334 个 `V*.sql`） | 全部成功（auth 49、ERP 66、workflow 14、form 17、OA 17、job 17、message 14、CRM 14、PDM 14、forum 13、MES 11、file 10、mall 10 等） | 同左，逐库对象数一致 |
+| 工作流定义分页 | `code=0`，返回 3 条种子定义 | 同左 |
+| 表单发布 → 物理表 → 提交 → 分页 | `code=0`：发布生成 `form_data_kb_verify_form_v1`，提交 1 条后分页 `total=1` | 同左 |
 
 **关键约束与处置**：
 
@@ -108,8 +110,9 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 3. **保留字**：`level` 在金仓为保留字（`catcode=R`）。已完成全仓 `level` 列适配：CRM `crm_customer.level` / `crm_partner.level`，ERP `erp_bi_alert_rule.level` / `erp_bi_alert_event.level`，档案 `archive_category.level`，任务 `job_alert.level`，运维告警 `alert_rule.level`，孪生 `twin_alert.level` / `twin_alert_dispatch.level` —— 对应实体字段统一加 `@TableField("`level`")`（MySQL 同样接受反引号）；CRM 分析/导出原生 SQL 补反引号；迁移加载器对列定义中的 `level` 自动加反引号。ERP 运行期已验证 MP 生成 `INSERT ... (..., `level`, ...)` 与 `SELECT ..., `level`, ...` 均可在金仓执行并正确回读。
 4. **驱动**：父 POM 默认 `cn.com.kingbase:kingbase8:8.6.0`，可从 Maven 中央（经阿里云镜像）解析，`mvn -Pdb-kingbase -pl whale-apps/whale-erp -am package` 默认版本构建成功，产物 `BOOT-INF/lib/kingbase8-8.6.0.jar`；本机安装包 9.0.0 也已装入本地仓库 `F:\respository\maven`，需要时以 `-Dkingbase8.version=9.0.0` 覆盖（auth 验证即用 9.0.0）。
 5. **运行期参数**（两服务一致）：`spring.datasource.url=jdbc:kingbase8://host:54321/<db>`、`driver-class-name=com.kingbase8.Driver`、`whale.db.type=kingbase`、`spring.flyway.enabled=false`，Nacos 与 MQ 关闭，`whale.audit.forward.enabled=false`；auth 另设 `WHALE_AUTH_ADMIN_INIT_PASSWORD` 以固定初始口令。
+6. **动态物理表（表单 T5 场景）**：`FormTableDdlGenerator` 原先固定输出 `ENGINE=InnoDB DEFAULT CHARSET=...` 的 MySQL DDL，金仓发布时报 `语法错误 在 "ENGINE" 或附近`。已按 `whale.db.type` 切换方言：MySQL/OceanBase 维持原 DDL；金仓等去掉表选项尾，`ALTER ADD INDEX`→`CREATE INDEX IF NOT EXISTS`、`DROP INDEX`→`DROP INDEX IF EXISTS`、`MODIFY COLUMN`→`ALTER COLUMN ... TYPE ...`。金仓实机验证「发布表单 → 建物理表 → 提交数据 → 分页查询」全链路通过。
 
-**未覆盖**：多租户分页在 500+ 权限下的长请求头、工作流/动态表单等 MP 动态 SQL 重度场景、达梦/openGauss/OceanBase 尚未实机验证；全仓 25 个模块已完成迁移与对象数对账，运行期冒烟覆盖 auth/mall/CRM/ERP/告警/档案/任务/孪生 8 个服务，其余服务（workflow/form/message/pay/file 等）运行期待按需补测。
+**未覆盖**：多租户分页在 500+ 权限下的长请求头、达梦/openGauss/OceanBase 尚未实机验证；全仓 25 个模块已完成迁移与对象数对账，运行期冒烟覆盖 auth/mall/CRM/ERP/告警/档案/任务/孪生/workflow/form 10 个服务（含表单动态物理表全链路），其余服务（message/pay/file 等）运行期待按需补测。
 
 ### 2.3 去 MySQL 专有写法（映射表）
 
@@ -144,7 +147,7 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | T3 | DDL 方言化：先补 `db/mysql/` 与新脚本模板，统计的 31/29/21 处逐条替换 | `whale-backend/**/src/main/resources/db/*` | MySQL 脚本语义等价；新增 DM/KingBase/openGauss 版本可执行 |
 | T4 | 初始化机制：启动自检（表/列缺失即失败）→ 评估 Flyway | 公共 starter `DatabaseSchemaVerifier` | 缺失表启动失败并输出脚本路径；Flyway 决策记录留档 |
 | T5 | SQL 兼容审计：动态表名、`LIKE`、批量插入、`last("limit 1")` 等 MP 生成 SQL | `whale-form`（动态表）、`whale-auth`（`limit 1`）、`whale-im` | 各 vendor 冒烟：登录、分页、表单动态表、IM 会话列表 |
-| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall + CRM + ERP + 告警/档案/任务/孪生实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
+| T6 | 验证矩阵与文档 | 本文件 + `docs/design/cicd.md` | MySQL 8 回归全绿；国产库至少 1 种（建议 DM 或 KingBase）跑通登录 + 分页 + 租户隔离。**KingBase 已完成 auth + mall + CRM + ERP + 告警/档案/任务/孪生 + workflow + form（含动态物理表）实机验证（2026-12-02，见 §2.2.2）**，DM/openGauss/OceanBase 待环境 |
 
 ---
 

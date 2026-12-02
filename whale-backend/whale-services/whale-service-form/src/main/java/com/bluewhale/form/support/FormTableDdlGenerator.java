@@ -8,6 +8,7 @@ import com.bluewhale.form.po.FormColumnMetaPo;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -49,6 +50,22 @@ public final class FormTableDdlGenerator {
 
     /** 工具类不允许实例化 */
     private FormTableDdlGenerator() {
+    }
+
+    /** 是否按 MySQL 方言生成 DDL（默认 true，由服务启动时按 whale.db.type 配置） */
+    private static volatile boolean mysqlDialect = true;
+
+    /**
+     * 按 {@code whale.db.type} 切换物理表 DDL 方言。
+     *
+     * <p>MySQL 与 OceanBase（MySQL 模式）沿用原有包含 {@code ENGINE/CHARSET} 的 DDL；
+     * 金仓等国产库去掉表选项尾，索引改为独立 {@code CREATE INDEX} 语句。</p>
+     *
+     * @param dbType {@code whale.db.type} 配置值，可空（空视为 mysql）
+     */
+    public static void configure(String dbType) {
+        String type = dbType == null ? "" : dbType.trim().toLowerCase(Locale.ROOT);
+        mysqlDialect = type.isEmpty() || "mysql".equals(type) || "oceanbase".equals(type);
     }
 
     /**
@@ -175,6 +192,11 @@ public final class FormTableDdlGenerator {
      * @return {@code ALTER TABLE} 语句
      */
     public static String alterModify(String table, FormColumnMetaPo column) {
+        if (!mysqlDialect) {
+            return "ALTER TABLE `" + table + "` ALTER COLUMN `" + column.getColumnCode() + "` TYPE "
+                    + FormDataType.mysqlType(column.getDataType(), column.getLength(),
+                    column.getPrecision(), column.getScale());
+        }
         return "ALTER TABLE `" + table + "` MODIFY COLUMN " + columnDef(column);
     }
 
@@ -248,8 +270,11 @@ public final class FormTableDdlGenerator {
      */
     public static String alterAddIndex(String table, String columnCode) {
         String name = autoIndexName(columnCode);
-        return "ALTER TABLE `" + table + "` ADD INDEX `" + (name == null ? AUTO_INDEX_PREFIX + columnCode : name)
-                + "` (`" + columnCode + "`)";
+        String indexName = name == null ? AUTO_INDEX_PREFIX + columnCode : name;
+        if (!mysqlDialect) {
+            return "CREATE INDEX IF NOT EXISTS `" + indexName + "` ON `" + table + "` (`" + columnCode + "`)";
+        }
+        return "ALTER TABLE `" + table + "` ADD INDEX `" + indexName + "` (`" + columnCode + "`)";
     }
 
     /**
@@ -263,6 +288,9 @@ public final class FormTableDdlGenerator {
     public static String alterDropIndex(String table, String indexName) {
         if (indexName == null || !indexName.startsWith(AUTO_INDEX_PREFIX)) {
             throw paramError("仅允许删除自动索引（前缀 " + AUTO_INDEX_PREFIX + "）：" + indexName);
+        }
+        if (!mysqlDialect) {
+            return "DROP INDEX IF EXISTS `" + indexName + "`";
         }
         return "ALTER TABLE `" + table + "` DROP INDEX `" + indexName + "`";
     }
@@ -435,6 +463,9 @@ public final class FormTableDdlGenerator {
      * @return 建表 DDL 文本
      */
     private static String buildDdl(String table, String comment, List<String> defs) {
+        if (!mysqlDialect) {
+            return "CREATE TABLE IF NOT EXISTS `" + table + "` (" + String.join(", ", defs) + ")";
+        }
         return "CREATE TABLE IF NOT EXISTS `" + table + "` (" + String.join(", ", defs)
                 + ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='"
                 + escapeComment(comment) + "'";
