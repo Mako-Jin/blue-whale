@@ -56,7 +56,7 @@ public interface ReportNotificationQueueService {
      * 回填存量通知任务的拼音检索列。
      *
      * <p>V66 新增拼音列后，历史任务该列为空；按创建时间分批生成检索串，单轮最多处理
-     * {@code pinyinBackfillMaxBatches} 批，可重复执行（幂等）。</p>
+     * {@code pinyinBackfillMaxBatches} 批（{@code <=0} 表示不限），可重复执行（幂等）。</p>
      *
      * @return 回填成功条数
      */

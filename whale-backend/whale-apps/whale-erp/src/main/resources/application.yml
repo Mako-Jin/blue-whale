@@ -105,8 +105,11 @@ whale:
         cleanup-cron: "${WHALE_ERP_MESSAGE_RETRY_CLEANUP_CRON:0 40 3 * * *}"
         # 存量通知任务拼音检索列回填（V66 新增列；按创建时间分批补齐）
         pinyin-backfill-enabled: ${WHALE_ERP_MESSAGE_PINYIN_BACKFILL_ENABLED:true}
+        # 应用启动完成后立即回填一轮（后台线程执行，不阻塞启动）
+        pinyin-backfill-on-startup: ${WHALE_ERP_MESSAGE_PINYIN_BACKFILL_ON_STARTUP:true}
         pinyin-backfill-batch-size: ${WHALE_ERP_MESSAGE_PINYIN_BACKFILL_BATCH_SIZE:200}
-        pinyin-backfill-max-batches: ${WHALE_ERP_MESSAGE_PINYIN_BACKFILL_MAX_BATCHES:50}
+        # 单轮最大批次数；<=0 表示不限（一次跑完）
+        pinyin-backfill-max-batches: ${WHALE_ERP_MESSAGE_PINYIN_BACKFILL_MAX_BATCHES:0}
         pinyin-backfill-cron: "${WHALE_ERP_MESSAGE_PINYIN_BACKFILL_CRON:0 50 3 * * *}"
     # 报表异步导出文件（whale-file 内网；导出文件不落库，只存 file_id）
     file:

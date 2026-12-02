@@ -56,7 +56,10 @@ public class ReportNotifyProperties {
         /** 拼音回填单批条数 */
         private int pinyinBackfillBatchSize = 200;
 
-        /** 拼音回填单轮最大批次数 */
-        private int pinyinBackfillMaxBatches = 50;
+        /** 拼音回填单轮最大批次数；{@code <=0} 表示不限（一次跑完） */
+        private int pinyinBackfillMaxBatches = 0;
+
+        /** 应用启动完成后是否立即回填一轮 */
+        private boolean pinyinBackfillOnStartup = true;
     }
 }

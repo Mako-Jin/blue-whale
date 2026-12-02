@@ -250,6 +250,35 @@ class ReportNotificationQueueServiceImplTest {
         verify(repository).updatePinyin(9L, "xiao shou ri bao xsrb", null, null);
     }
 
+    @Test
+    @DisplayName("拼音回填 maxBatches<=0 时一次跑完")
+    void shouldBackfillAllWhenUnlimited() {
+        ReportNotifyTask first = pinyinTask(1L, "销售日报");
+        ReportNotifyTask second = pinyinTask(2L, "库存周报");
+        ReportNotifyTask third = pinyinTask(3L, "采购月报");
+        properties.getRetry().setPinyinBackfillBatchSize(2);
+        properties.getRetry().setPinyinBackfillMaxBatches(0);
+        when(repository.listMissingPinyin(2)).thenReturn(List.of(first, second), List.of(third));
+        when(repository.updatePinyin(anyLong(), any(), any(), any())).thenReturn(1);
+
+        assertEquals(3, service.backfillPinyin());
+        verify(repository, times(2)).listMissingPinyin(2);
+    }
+
+    /**
+     * 构造待回填任务。
+     *
+     * @param id           任务ID
+     * @param scheduleName 计划名称
+     * @return 通知任务
+     */
+    private ReportNotifyTask pinyinTask(Long id, String scheduleName) {
+        ReportNotifyTask task = new ReportNotifyTask();
+        task.setId(id);
+        task.setScheduleName(scheduleName);
+        return task;
+    }
+
     private ReportScheduleExecutedEvent event() {
         ReportSchedule schedule = new ReportSchedule();
         schedule.setScheduleNo("SCH-001");

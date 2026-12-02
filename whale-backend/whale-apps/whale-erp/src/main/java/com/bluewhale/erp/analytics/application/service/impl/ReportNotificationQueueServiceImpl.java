@@ -133,9 +133,10 @@ public class ReportNotificationQueueServiceImpl implements ReportNotificationQue
     @Override
     public int backfillPinyin() {
         int batchSize = Math.max(properties.getRetry().getPinyinBackfillBatchSize(), 1);
-        int maxBatches = Math.max(properties.getRetry().getPinyinBackfillMaxBatches(), 1);
+        int maxBatches = properties.getRetry().getPinyinBackfillMaxBatches();
+        boolean unlimited = maxBatches <= 0;
         int updated = 0;
-        for (int round = 0; round < maxBatches; round++) {
+        for (int round = 0; unlimited || round < maxBatches; round++) {
             List<ReportNotifyTask> missing = reportNotifyTaskRepository.listMissingPinyin(batchSize);
             if (missing.isEmpty()) {
                 break;
