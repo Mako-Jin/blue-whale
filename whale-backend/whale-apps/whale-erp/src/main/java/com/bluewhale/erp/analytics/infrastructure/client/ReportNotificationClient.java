@@ -31,8 +31,9 @@ import java.util.regex.Pattern;
  * 按接收者语言渲染。渠道口径：{@code INTERNAL} → {@code INAPP}（接收人填用户 ID）、
  * {@code MESSAGE} → {@code IM}（接收人填用户 ID）、{@code EMAIL} → {@code EMAIL}（接收人填邮箱）。</p>
  *
- * <p><b>通知是旁路能力</b>：服务不可用、网络异常或业务码非 0 只记录告警，绝不向上抛，
- * 避免通知失败把已完成的计划执行打回失败。</p>
+ * <p><b>通知是旁路能力</b>：服务不可用、网络异常或业务码非 0 时返回 {@code false}，
+ * 由通知重试队列退避重投，绝不向上抛，避免通知失败把已完成的计划执行打回失败。
+ * 关闭开关、渠道或接收人无效视为无需投递，返回 {@code true}。</p>
  *
  * <p><b>租户</b>：手动执行时取当前租户；后台调度线程没有租户上下文，回落到平台默认租户，
  * 与调度器当前「单实例、无分布式锁」的边界一致。</p>
@@ -117,16 +118,16 @@ public class ReportNotificationClient implements ReportNotificationPort {
     }
 
     @Override
-    public void notifyExecuted(ReportSchedule schedule, ReportDefinition report, LocalDateTime runTime) {
+    public boolean notifyExecuted(ReportSchedule schedule, ReportDefinition report, LocalDateTime runTime) {
         if (!enabled) {
-            return;
+            return true;
         }
         List<String> channels = channelsOf(schedule.getChannel());
         List<Map<String, Object>> recipients = recipientsOf(schedule.getChannel(), schedule.getRecipients());
         if (channels.isEmpty() || recipients.isEmpty()) {
             log.warn("[ERP] 报表计划通知跳过：渠道或接收人不可用 scheduleNo={}, channel={}, recipients={}",
                     schedule.getScheduleNo(), schedule.getChannel(), schedule.getRecipients());
-            return;
+            return true;
         }
         long tenantId = currentTenantId();
         try {
@@ -152,10 +153,13 @@ public class ReportNotificationClient implements ReportNotificationPort {
             if (!(code instanceof Number number) || number.intValue() != CODE_SUCCESS) {
                 log.warn("[ERP] 报表计划通知发送失败: scheduleNo={}, response={}",
                         schedule.getScheduleNo(), response);
+                return false;
             }
+            return true;
         } catch (Exception exception) {
             log.warn("[ERP] 报表计划通知发送异常: scheduleNo={}, error={}",
                     schedule.getScheduleNo(), exception.getMessage());
+            return false;
         }
     }
 

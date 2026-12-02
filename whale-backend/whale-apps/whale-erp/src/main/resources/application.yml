@@ -88,6 +88,16 @@ whale:
       timeout-seconds: ${WHALE_ERP_MESSAGE_TIMEOUT_SECONDS:3}
       # 关掉只停推送，不影响计划执行与 nextRunTime 顺延
       enabled: ${WHALE_ERP_REPORT_NOTIFY_ENABLED:true}
+      # 通知重试队列：失败按指数退避重投，次数耗尽置 FAILED
+      retry:
+        max-attempts: ${WHALE_ERP_MESSAGE_RETRY_MAX_ATTEMPTS:5}
+        base-delay-seconds: ${WHALE_ERP_MESSAGE_RETRY_BASE_DELAY_SECONDS:30}
+        max-delay-seconds: ${WHALE_ERP_MESSAGE_RETRY_MAX_DELAY_SECONDS:1800}
+        batch-size: ${WHALE_ERP_MESSAGE_RETRY_BATCH_SIZE:50}
+        # 入队后立即投递的并发宽限（秒），避免首投与到期扫描同时命中
+        dispatch-grace-seconds: ${WHALE_ERP_MESSAGE_RETRY_GRACE_SECONDS:30}
+        fixed-delay-ms: ${WHALE_ERP_MESSAGE_RETRY_FIXED_DELAY_MS:30000}
+        initial-delay-ms: ${WHALE_ERP_MESSAGE_RETRY_INITIAL_DELAY_MS:20000}
     # 报表异步导出文件（whale-file 内网；导出文件不落库，只存 file_id）
     file:
       service-name: ${WHALE_ERP_FILE_SERVICE:whale-service-file}

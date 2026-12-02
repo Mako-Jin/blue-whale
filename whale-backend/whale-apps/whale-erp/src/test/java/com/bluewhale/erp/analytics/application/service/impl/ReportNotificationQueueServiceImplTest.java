@@ -1,0 +1,155 @@
+package com.bluewhale.erp.analytics.application.service.impl;
+
+import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
+import com.bluewhale.erp.analytics.domain.model.ReportDefinition;
+import com.bluewhale.erp.analytics.domain.model.ReportNotifyStatus;
+import com.bluewhale.erp.analytics.domain.model.ReportNotifyTask;
+import com.bluewhale.erp.analytics.domain.model.ReportSchedule;
+import com.bluewhale.erp.analytics.domain.port.ReportNotificationPort;
+import com.bluewhale.erp.analytics.domain.repository.ReportNotifyTaskRepository;
+import com.bluewhale.erp.common.ReportNotifyProperties;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * {@link ReportNotificationQueueServiceImpl} 单元测试。
+ *
+ * @author BlueWhale
+ */
+class ReportNotificationQueueServiceImplTest {
+
+    private final ReportNotifyTaskRepository repository = mock(ReportNotifyTaskRepository.class);
+
+    private final ReportNotificationPort notificationPort = mock(ReportNotificationPort.class);
+
+    private final ReportNotifyProperties properties = new ReportNotifyProperties();
+
+    private final ReportNotificationQueueServiceImpl service =
+            new ReportNotificationQueueServiceImpl(repository, notificationPort, properties);
+
+    @Test
+    @DisplayName("入队并立即投递成功标记 SUCCESS")
+    void shouldMarkSuccessAfterImmediateDelivery() {
+        when(notificationPort.notifyExecuted(any(), any(), any())).thenReturn(true);
+
+        service.enqueue(event());
+
+        ArgumentCaptor<ReportNotifyTask> captor = ArgumentCaptor.forClass(ReportNotifyTask.class);
+        verify(repository).insert(captor.capture());
+        ReportNotifyTask inserted = captor.getValue();
+        assertEquals("SCH-001", inserted.getScheduleNo());
+        assertEquals("RPT-001", inserted.getReportNo());
+        assertEquals("INTERNAL", inserted.getChannel());
+        verify(repository).update(inserted);
+        assertEquals(ReportNotifyStatus.SUCCESS, inserted.getStatus());
+        assertNull(inserted.getNextRetryTime());
+    }
+
+    @Test
+    @DisplayName("首次投递失败按退避重排并保留 PENDING")
+    void shouldScheduleRetryWhenDeliveryFails() {
+        when(notificationPort.notifyExecuted(any(), any(), any())).thenReturn(false);
+        LocalDateTime before = LocalDateTime.now();
+
+        service.enqueue(event());
+
+        ArgumentCaptor<ReportNotifyTask> captor = ArgumentCaptor.forClass(ReportNotifyTask.class);
+        verify(repository).update(captor.capture());
+        ReportNotifyTask retried = captor.getValue();
+        assertEquals(ReportNotifyStatus.PENDING, retried.getStatus());
+        assertEquals(1, retried.getAttemptCount());
+        assertEquals("消息服务返回失败", retried.getLastError());
+        assertNotNull(retried.getNextRetryTime());
+        assertTrue(retried.getNextRetryTime().isAfter(before.plusSeconds(29)));
+    }
+
+    @Test
+    @DisplayName("重试次数耗尽置 FAILED 并停止重排")
+    void shouldMarkFailedWhenAttemptsExhausted() {
+        properties.getRetry().setMaxAttempts(2);
+        when(notificationPort.notifyExecuted(any(), any(), any())).thenReturn(false);
+        ReportNotifyTask task = new ReportNotifyTask();
+        task.setId(9L);
+        task.setScheduleNo("SCH-001");
+        task.setReportNo("RPT-001");
+        task.setChannel("EMAIL");
+        task.setRecipients("a@b.com");
+        task.setRunTime(LocalDateTime.of(2026, 12, 2, 8, 0));
+        task.setStatus(ReportNotifyStatus.PENDING);
+        task.setAttemptCount(1);
+        when(repository.listDue(any(LocalDateTime.class), anyInt())).thenReturn(List.of(task));
+
+        int dispatched = service.dispatchDue();
+
+        assertEquals(1, dispatched);
+        assertEquals(ReportNotifyStatus.FAILED, task.getStatus());
+        assertEquals(2, task.getAttemptCount());
+        assertNull(task.getNextRetryTime());
+    }
+
+    @Test
+    @DisplayName("扫描到期任务并投递成功")
+    void shouldDispatchDueTasks() {
+        ReportNotifyTask task = new ReportNotifyTask();
+        task.setId(10L);
+        task.setScheduleNo("SCH-002");
+        task.setReportNo("RPT-002");
+        task.setChannel("INTERNAL");
+        task.setRecipients("100");
+        task.setRunTime(LocalDateTime.of(2026, 12, 2, 9, 0));
+        task.setStatus(ReportNotifyStatus.PENDING);
+        task.setAttemptCount(1);
+        when(repository.listDue(any(LocalDateTime.class), eq(50))).thenReturn(List.of(task));
+        when(notificationPort.notifyExecuted(any(), any(), any())).thenReturn(true);
+
+        int dispatched = service.dispatchDue();
+
+        assertEquals(1, dispatched);
+        assertEquals(ReportNotifyStatus.SUCCESS, task.getStatus());
+        verify(repository).update(task);
+    }
+
+    @Test
+    @DisplayName("通知开关关闭时不写任务")
+    void shouldSkipWhenNotificationDisabled() {
+        properties.setEnabled(false);
+
+        service.enqueue(event());
+
+        verify(repository, never()).insert(any());
+        verify(notificationPort, never()).notifyExecuted(any(), any(), any());
+    }
+
+    /**
+     * 构造计划执行事件。
+     *
+     * @return 事件
+     */
+    private ReportScheduleExecutedEvent event() {
+        ReportSchedule schedule = new ReportSchedule();
+        schedule.setScheduleNo("SCH-001");
+        schedule.setScheduleName("日报");
+        schedule.setChannel("INTERNAL");
+        schedule.setRecipients("100,101");
+        ReportDefinition report = new ReportDefinition();
+        report.setReportNo("RPT-001");
+        report.setReportName("销售日报");
+        return new ReportScheduleExecutedEvent(schedule, report, LocalDateTime.of(2026, 12, 2, 8, 0));
+    }
+}
