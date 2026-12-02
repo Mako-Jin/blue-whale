@@ -12,12 +12,15 @@ import com.bluewhale.file.model.UploadContent;
 import com.bluewhale.file.model.UploadLimits;
 import com.bluewhale.file.model.command.ChunkUploadCompleteCommand;
 import com.bluewhale.file.model.command.ChunkUploadInitCommand;
+import com.bluewhale.file.model.command.RapidUploadCommand;
 import com.bluewhale.file.model.command.UploadFileCommand;
 import com.bluewhale.file.model.query.FileChangesQuery;
 import com.bluewhale.file.model.request.ChunkUploadCompleteRequest;
 import com.bluewhale.file.model.request.ChunkUploadInitRequest;
+import com.bluewhale.file.model.request.FileRapidUploadRequest;
 import com.bluewhale.file.model.response.ChunkUploadInitResponse;
 import com.bluewhale.file.model.response.FileChangeResponse;
+import com.bluewhale.file.model.response.FileRapidUploadResponse;
 import com.bluewhale.file.model.response.FileUploadResponse;
 import com.bluewhale.file.model.result.FileInfoResult;
 import com.bluewhale.file.model.result.FileUploadResult;
@@ -118,6 +121,15 @@ public class FileInternalController implements FileInternalApi {
         FileUploadResult result = fileInfoService.upload(new UploadFileCommand(content, bucket,
                 UserContext.findUserId(httpRequest), limits));
         return Result.ok(fileAssembler.toUploadResponse(result));
+    }
+
+    @Override
+    public Result<FileRapidUploadResponse> rapidUpload(@Valid @RequestBody FileRapidUploadRequest request,
+                                                       HttpServletRequest httpRequest) {
+        RapidUploadCommand command = new RapidUploadCommand(request.getFileName(), request.getMd5(),
+                request.getSize(), request.getContentType(), UserContext.findUserId(httpRequest),
+                internalLimits());
+        return Result.ok(fileAssembler.toRapidResponse(fileInfoService.rapidUpload(command)));
     }
 
     @Override

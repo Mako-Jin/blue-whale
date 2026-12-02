@@ -10,6 +10,7 @@ import com.bluewhale.file.model.query.FileChangesQuery;
 import com.bluewhale.file.model.result.ChunkUploadInitResult;
 import com.bluewhale.file.model.result.FileChangeResult;
 import com.bluewhale.file.model.result.FileInfoResult;
+import com.bluewhale.file.model.result.FileRapidUploadResult;
 import com.bluewhale.file.model.result.FileUploadResult;
 import com.bluewhale.file.service.FileInfoService;
 import com.bluewhale.file.service.support.FileUploadPolicy;
@@ -254,6 +255,22 @@ class FileInternalControllerTest {
                 .andExpect(jsonPath("$.code").value(ErrorCode.SUCCESS.getCode()));
 
         verify(fileInfoService).unlock(eq(FILE_ID));
+    }
+
+    @Test
+    @DisplayName("POST /file/v1/internal/upload/rapid：未命中时返回 hit=false")
+    void rapidUploadShouldReturnMiss() throws Exception {
+        when(fileInfoService.rapidUpload(any())).thenReturn(new FileRapidUploadResult(false, null));
+
+        mockMvc.perform(post("/file/v1/internal/upload/rapid")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fileName\":\"a.xlsx\",\"md5\":\"0123456789abcdef0123456789abcdef\","
+                                + "\"size\":104857600}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(ErrorCode.SUCCESS.getCode()))
+                .andExpect(jsonPath("$.data.hit").value(false));
+
+        verify(fileInfoService).rapidUpload(any());
     }
 
     @Test

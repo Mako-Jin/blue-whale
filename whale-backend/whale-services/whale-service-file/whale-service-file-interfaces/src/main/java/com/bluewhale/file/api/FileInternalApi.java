@@ -4,8 +4,10 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.file.model.request.ChunkUploadCompleteRequest;
 import com.bluewhale.file.model.request.ChunkUploadInitRequest;
+import com.bluewhale.file.model.request.FileRapidUploadRequest;
 import com.bluewhale.file.model.response.ChunkUploadInitResponse;
 import com.bluewhale.file.model.response.FileChangeResponse;
+import com.bluewhale.file.model.response.FileRapidUploadResponse;
 import com.bluewhale.file.model.response.FileUploadResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -118,6 +120,19 @@ public interface FileInternalApi {
     Result<FileUploadResponse> internalUpload(@RequestParam("file") MultipartFile file,
                                               @RequestParam(value = "bucket", required = false) String bucket,
                                               HttpServletRequest httpRequest);
+
+    /**
+     * 内网秒传：按 MD5 与大小匹配已有物理对象，命中时仅登记新元数据。
+     *
+     * <p>供报表导出等可信服务在上传前探测是否已有同内容文件，命中可跳过整个上传。</p>
+     *
+     * @param request 秒传请求（文件名、MD5、大小、MIME）
+     * @param httpRequest 当前请求（用于读取网关 {@code X-User-Id}）
+     * @return 命中标记与文件信息；未命中时 {@code hit=false} 且 {@code file=null}
+     */
+    @PostMapping("/upload/rapid")
+    Result<FileRapidUploadResponse> rapidUpload(@Valid @RequestBody FileRapidUploadRequest request,
+                                                HttpServletRequest httpRequest);
 
     /**
      * 初始化内网分片上传会话（供报表导出等可信服务上传大文件）。
