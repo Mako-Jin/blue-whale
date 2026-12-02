@@ -39,7 +39,9 @@ import {
   createAlertPlan,
   createAlertRule,
   createReportDefinition,
+  createReportExportTask,
   createReportSchedule,
+  downloadReportExportTask,
   evaluateAlerts,
   executeReport,
   exportReportCsv,
@@ -47,6 +49,7 @@ import {
   exportReportXlsx,
   getCockpit,
   getCockpitTrend,
+  getReportExportTask,
   invalidateCockpit,
   pageAlertEvents,
   pageAlertPlans,
@@ -558,6 +561,41 @@ function ReportTab() {
     }
   };
 
+  const exportAsync = async (record: ReportDefinitionView) => {
+    const key = `export-${record.reportNo}`;
+    try {
+      const task = await createReportExportTask(record.reportNo, 'XLSX');
+      message.loading({
+        content: t('bi.report.exportAsyncRunning', { taskNo: task.taskNo }),
+        key,
+        duration: 0,
+      });
+      let latest = task;
+      for (let attempt = 0; attempt < 20; attempt += 1) {
+        if (latest.status === 'SUCCESS' || latest.status === 'FAILED') {
+          break;
+        }
+        await new Promise((resolve) => {
+          setTimeout(resolve, 1500);
+        });
+        latest = await getReportExportTask(task.taskNo);
+      }
+      message.destroy(key);
+      if (latest.status === 'SUCCESS') {
+        const { blob, filename } = await downloadReportExportTask(task.taskNo);
+        downloadBlob(blob, filename || `${record.reportNo}.xlsx`);
+        message.success(t('bi.report.exportAsyncDone'));
+      } else if (latest.status === 'FAILED') {
+        message.error(latest.errorMessage || t('bi.report.exportAsyncFailed'));
+      } else {
+        message.warning(t('bi.report.exportAsyncTimeout'));
+      }
+    } catch (error) {
+      message.destroy(key);
+      message.error((error as Error).message);
+    }
+  };
+
   const openSchedule = (record: ReportScheduleView | null) => {
     setEditingSchedule(record);
     scheduleForm.resetFields();
@@ -630,7 +668,7 @@ function ReportTab() {
     {
       title: t('common.actions'),
       key: 'action',
-      width: 260,
+      width: 320,
       render: (_, record) => (
         <Space>
           <Button size="small" onClick={() => void execute(record)}>
@@ -649,6 +687,11 @@ function ReportTab() {
           {hasPermission('sys:erp:bi:report:export') ? (
             <Button size="small" onClick={() => void exportPdf(record)}>
               {t('bi.report.exportPdf')}
+            </Button>
+          ) : null}
+          {hasPermission('sys:erp:bi:report:export') ? (
+            <Button size="small" onClick={() => void exportAsync(record)}>
+              {t('bi.report.exportAsync')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:bi:report:save') ? (

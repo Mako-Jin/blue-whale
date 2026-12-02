@@ -80,6 +80,13 @@ whale:
       timeout-seconds: ${WHALE_ERP_MESSAGE_TIMEOUT_SECONDS:3}
       # 关掉只停推送，不影响计划执行与 nextRunTime 顺延
       enabled: ${WHALE_ERP_REPORT_NOTIFY_ENABLED:true}
+    # 报表异步导出文件（whale-file 内网；导出文件不落库，只存 file_id）
+    file:
+      service-name: ${WHALE_ERP_FILE_SERVICE:whale-service-file}
+      # 配置了 base-url 则跳过服务发现直连（本机联调用）
+      # base-url: http://127.0.0.1:8085
+      bucket: ${WHALE_ERP_EXPORT_BUCKET:bluewhale-erp-export}
+      timeout-seconds: ${WHALE_ERP_FILE_TIMEOUT_SECONDS:30}
 
 mybatis-plus:
   configuration:

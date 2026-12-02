@@ -8,11 +8,15 @@ import com.bluewhale.common.core.result.Result;
 import com.bluewhale.erp.analytics.application.command.ReportDefinitionSaveCommand;
 import com.bluewhale.erp.analytics.application.command.ReportScheduleSaveCommand;
 import com.bluewhale.erp.analytics.application.service.ReportAppService;
+import com.bluewhale.erp.analytics.application.service.ReportExportAppService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.application.view.ReportDefinitionView;
+import com.bluewhale.erp.analytics.application.view.ReportExportTaskView;
 import com.bluewhale.erp.analytics.application.view.ReportScheduleView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
+import com.bluewhale.erp.interfaces.support.ErpUserContext;
 import com.bluewhale.erp.interfaces.support.PageParams;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
@@ -43,6 +47,8 @@ import java.time.LocalDate;
 public class AnalyticsReportController {
 
     private final ReportAppService reportAppService;
+
+    private final ReportExportAppService reportExportAppService;
 
     /**
      * 报表定义分页。
@@ -247,5 +253,60 @@ public class AnalyticsReportController {
     @AuditLog(operation = "执行报表计划", targetType = "erp_bi_report_schedule", type = OperateType.UPDATE)
     public Result<ReportScheduleView> runSchedule(@PathVariable String scheduleNo) {
         return Result.ok(reportAppService.runSchedule(scheduleNo));
+    }
+
+    /**
+     * 创建报表异步导出任务（大数据量导出：先返回任务，轮询后下载）。
+     *
+     * @param reportNo 报表编号
+     * @param format   导出格式（XLSX / PDF，默认 XLSX）
+     * @param from     日期起
+     * @param to       日期止
+     * @param request  当前请求（取发起人）
+     * @return 导出任务
+     */
+    @PostMapping("/{reportNo}/export/async")
+    @RequirePermission("sys:erp:bi:report:export")
+    @AuditLog(operation = "创建报表异步导出", targetType = "erp_bi_report_export_task", type = OperateType.EXPORT)
+    public Result<ReportExportTaskView> createExportTask(
+            @PathVariable String reportNo,
+            @RequestParam(value = "format", required = false, defaultValue = "XLSX") String format,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate to,
+            HttpServletRequest request) {
+        return Result.ok(reportExportAppService.create(reportNo, format, from, to,
+                ErpUserContext.userId(request)));
+    }
+
+    /**
+     * 查询报表异步导出任务状态。
+     *
+     * @param taskNo 任务编号
+     * @return 导出任务
+     */
+    @GetMapping("/export/task/{taskNo}")
+    @RequirePermission("sys:erp:bi:report:export")
+    public Result<ReportExportTaskView> getExportTask(@PathVariable String taskNo) {
+        return Result.ok(reportExportAppService.get(taskNo));
+    }
+
+    /**
+     * 下载报表异步导出文件（成功后经本服务代理流式回传）。
+     *
+     * @param taskNo 任务编号
+     * @return 导出文件附件
+     */
+    @GetMapping("/export/task/{taskNo}/download")
+    @RequirePermission("sys:erp:bi:report:export")
+    @AuditLog(operation = "下载报表异步导出", targetType = "erp_bi_report_export_task", type = OperateType.EXPORT)
+    public ResponseEntity<byte[]> downloadExportTask(@PathVariable String taskNo) {
+        ReportExportAppService.ExportDownload payload = reportExportAppService.download(taskNo);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(payload.fileName(), StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType(payload.contentType()))
+                .body(payload.content());
     }
 }

@@ -542,6 +542,12 @@ public final class ErpErrorCode {
     /** 报表导出渲染失败（PDF 生成或字体加载异常） */
     public static final int REPORT_EXPORT_FAILED = 40048;
 
+    /** 报表异步导出任务不存在 */
+    public static final int REPORT_EXPORT_TASK_NOT_FOUND = 40448;
+
+    /** 报表异步导出任务未完成，不可下载 */
+    public static final int REPORT_EXPORT_TASK_NOT_READY = 40049;
+
     /** 错误码与默认提示语 */
     private static final Map<Integer, String> MESSAGES = Map.ofEntries(
             Map.entry(AMOUNT_INVALID, "金额必须大于 0，且最多保留 2 位小数"),
@@ -718,7 +724,9 @@ public final class ErpErrorCode {
             Map.entry(ANNUAL_SETTLE_INVALID, "年度汇算参数非法：请检查员工、纳税年度与金额"),
             Map.entry(ANNUAL_SETTLE_NOT_FOUND, "年度汇算记录不存在或无权访问"),
             Map.entry(ANNUAL_SETTLE_CONFLICT, "该员工该纳税年度汇算记录已存在，请勿重复生成"),
-            Map.entry(REPORT_EXPORT_FAILED, "报表导出失败，请稍后重试或联系管理员"));
+            Map.entry(REPORT_EXPORT_FAILED, "报表导出失败，请稍后重试或联系管理员"),
+            Map.entry(REPORT_EXPORT_TASK_NOT_FOUND, "报表导出任务不存在或无权访问"),
+            Map.entry(REPORT_EXPORT_TASK_NOT_READY, "报表导出任务尚未完成，请稍后再试"));
 
     /**
      * 私有构造器：错误码常量类，禁止实例化。

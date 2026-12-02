@@ -449,6 +449,53 @@ export function exportReportPdf(
   return download(`/erp/v1/bi/report/${encodeURIComponent(reportNo)}/export/pdf`, query);
 }
 
+/** 报表异步导出任务 */
+export interface ReportExportTaskView {
+  taskNo: string;
+  reportNo: string;
+  format: string;
+  fromDate?: string;
+  toDate?: string;
+  status: string;
+  rowCount?: number;
+  fileName?: string;
+  fileSize?: number;
+  errorMessage?: string;
+  requestedBy?: number;
+  startedAt?: string;
+  finishedAt?: string;
+  createTime?: string;
+}
+
+/** 创建报表异步导出任务（大数据量导出） */
+export function createReportExportTask(
+  reportNo: string,
+  format = 'XLSX',
+  from?: string,
+  to?: string,
+): Promise<ReportExportTaskView> {
+  const search = new URLSearchParams({ format });
+  if (from) search.set('from', from);
+  if (to) search.set('to', to);
+  return http.post<ReportExportTaskView>(
+    `/erp/v1/bi/report/${encodeURIComponent(reportNo)}/export/async?${search.toString()}`,
+  );
+}
+
+/** 查询报表异步导出任务状态 */
+export function getReportExportTask(taskNo: string): Promise<ReportExportTaskView> {
+  return http.get<ReportExportTaskView>(
+    `/erp/v1/bi/report/export/task/${encodeURIComponent(taskNo)}`,
+  );
+}
+
+/** 下载报表异步导出文件（任务成功后调用） */
+export function downloadReportExportTask(
+  taskNo: string,
+): Promise<{ blob: Blob; filename: string }> {
+  return download(`/erp/v1/bi/report/export/task/${encodeURIComponent(taskNo)}/download`);
+}
+
 /** 报表计划分页 */
 export function pageReportSchedules(
   params: BiQueryParams = {},
