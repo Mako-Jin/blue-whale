@@ -47,6 +47,59 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
                 .stream().map(this::toDomain).toList();
     }
 
+    @Override
+    public ReportNotifyTask findById(Long id) {
+        ReportNotifyTaskEntity entity = reportNotifyTaskMapper.selectById(id);
+        return entity == null ? null : toDomain(entity);
+    }
+
+    @Override
+    public List<ReportNotifyTask> pageTasks(String status, String keyword, long current, long size) {
+        long offset = (Math.max(current, 1) - 1) * Math.max(size, 1);
+        return reportNotifyTaskMapper.selectList(filter(status, keyword)
+                        .orderByDesc(ReportNotifyTaskEntity::getCreateTime)
+                        .last("limit " + offset + "," + Math.max(size, 1)))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public long countTasks(String status, String keyword) {
+        return reportNotifyTaskMapper.selectCount(filter(status, keyword));
+    }
+
+    @Override
+    public List<ReportNotifyTask> listTerminalBefore(LocalDateTime threshold, int limit) {
+        return reportNotifyTaskMapper.selectList(new LambdaQueryWrapper<ReportNotifyTaskEntity>()
+                        .in(ReportNotifyTaskEntity::getStatus,
+                                ReportNotifyStatus.SUCCESS.name(), ReportNotifyStatus.FAILED.name())
+                        .lt(ReportNotifyTaskEntity::getUpdateTime, threshold)
+                        .orderByAsc(ReportNotifyTaskEntity::getUpdateTime)
+                        .last("limit " + Math.max(limit, 1)))
+                .stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public void deleteById(Long id) {
+        reportNotifyTaskMapper.purgeById(id);
+    }
+
+    /**
+     * 构造分页/统计过滤条件。
+     *
+     * @param status  状态（空表示全部）
+     * @param keyword 关键字（计划编号/报表编号模糊）
+     * @return 查询条件
+     */
+    private LambdaQueryWrapper<ReportNotifyTaskEntity> filter(String status, String keyword) {
+        LambdaQueryWrapper<ReportNotifyTaskEntity> wrapper = new LambdaQueryWrapper<ReportNotifyTaskEntity>()
+                .eq(status != null && !status.isBlank(), ReportNotifyTaskEntity::getStatus, status);
+        if (keyword != null && !keyword.isBlank()) {
+            wrapper.and(w -> w.like(ReportNotifyTaskEntity::getScheduleNo, keyword)
+                    .or().like(ReportNotifyTaskEntity::getReportNo, keyword));
+        }
+        return wrapper;
+    }
+
     /**
      * 实体转领域模型。
      *

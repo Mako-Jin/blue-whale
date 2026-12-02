@@ -9,9 +9,11 @@ import com.bluewhale.erp.analytics.application.command.ReportDefinitionSaveComma
 import com.bluewhale.erp.analytics.application.command.ReportScheduleSaveCommand;
 import com.bluewhale.erp.analytics.application.service.ReportAppService;
 import com.bluewhale.erp.analytics.application.service.ReportExportAppService;
+import com.bluewhale.erp.analytics.application.service.ReportNotificationQueueService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.application.view.ReportDefinitionView;
 import com.bluewhale.erp.analytics.application.view.ReportExportTaskView;
+import com.bluewhale.erp.analytics.application.view.ReportNotifyTaskView;
 import com.bluewhale.erp.analytics.application.view.ReportScheduleView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.interfaces.support.ErpUserContext;
@@ -49,6 +51,8 @@ public class AnalyticsReportController {
     private final ReportAppService reportAppService;
 
     private final ReportExportAppService reportExportAppService;
+
+    private final ReportNotificationQueueService reportNotificationQueueService;
 
     /**
      * 报表定义分页。
@@ -344,5 +348,41 @@ public class AnalyticsReportController {
                         .filename(payload.fileName(), StandardCharsets.UTF_8).build().toString())
                 .contentType(MediaType.parseMediaType(payload.contentType()))
                 .body(payload.content());
+    }
+
+    /**
+     * 分页查询报表计划通知任务（运维查看投递失败/重试中的通知）。
+     *
+     * @param query    查询条件（status / keyword）
+     * @param current  后端风格页码
+     * @param pageNum  前端风格页码
+     * @param size     后端风格条数
+     * @param pageSize 前端风格条数
+     * @return 分页结果
+     */
+    @GetMapping("/notify/task/page")
+    @RequirePermission("sys:erp:bi:report:export")
+    public Result<PageResult<ReportNotifyTaskView>> pageNotifyTasks(
+            @ModelAttribute AnalyticsQuery query,
+            @RequestParam(value = "current", required = false) Long current,
+            @RequestParam(value = "pageNum", required = false) Long pageNum,
+            @RequestParam(value = "size", required = false) Long size,
+            @RequestParam(value = "pageSize", required = false) Long pageSize) {
+        query.setCurrent(PageParams.current(current, pageNum));
+        query.setSize(PageParams.size(size, pageSize));
+        return Result.ok(reportNotificationQueueService.page(query));
+    }
+
+    /**
+     * 人工重投失败的通知任务（重置重试次数后立即尝试一次）。
+     *
+     * @param id 任务主键
+     * @return 重投后的任务
+     */
+    @PostMapping("/notify/task/{id}/retry")
+    @RequirePermission("sys:erp:bi:report:export")
+    @AuditLog(operation = "重投报表计划通知", targetType = "erp_bi_report_notify_task", type = OperateType.UPDATE)
+    public Result<ReportNotifyTaskView> retryNotifyTask(@PathVariable Long id) {
+        return Result.ok(reportNotificationQueueService.retry(id));
     }
 }

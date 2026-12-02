@@ -1,6 +1,8 @@
 package com.bluewhale.erp.analytics.application.service.impl;
 
+import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
+import com.bluewhale.erp.analytics.application.view.ReportNotifyTaskView;
 import com.bluewhale.erp.analytics.domain.model.ReportDefinition;
 import com.bluewhale.erp.analytics.domain.model.ReportNotifyStatus;
 import com.bluewhale.erp.analytics.domain.model.ReportNotifyTask;
@@ -18,12 +20,14 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -134,6 +138,68 @@ class ReportNotificationQueueServiceImplTest {
 
         verify(repository, never()).insert(any());
         verify(notificationPort, never()).notifyExecuted(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("人工重投失败任务：重置次数并立即投递")
+    void shouldRetryFailedTask() {
+        ReportNotifyTask task = new ReportNotifyTask();
+        task.setId(7L);
+        task.setScheduleNo("SCH-003");
+        task.setReportNo("RPT-003");
+        task.setChannel("INTERNAL");
+        task.setRecipients("100");
+        task.setRunTime(LocalDateTime.of(2026, 12, 2, 7, 0));
+        task.setStatus(ReportNotifyStatus.FAILED);
+        task.setAttemptCount(5);
+        when(repository.findById(7L)).thenReturn(task);
+        when(notificationPort.notifyExecuted(any(), any(), any())).thenReturn(true);
+
+        ReportNotifyTaskView view = service.retry(7L);
+
+        assertEquals("SUCCESS", view.getStatus());
+        assertEquals(0, view.getAttemptCount());
+        verify(repository, times(2)).update(task);
+    }
+
+    @Test
+    @DisplayName("非失败任务不允许人工重投")
+    void shouldRejectRetryWhenTaskNotFailed() {
+        ReportNotifyTask task = new ReportNotifyTask();
+        task.setId(8L);
+        task.setStatus(ReportNotifyStatus.SUCCESS);
+        when(repository.findById(8L)).thenReturn(task);
+
+        assertThrows(BizException.class, () -> service.retry(8L));
+        verify(notificationPort, never()).notifyExecuted(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("清理超过保留期的终态任务")
+    void shouldCleanupExpiredTerminalTasks() {
+        ReportNotifyTask success = new ReportNotifyTask();
+        success.setId(11L);
+        ReportNotifyTask failed = new ReportNotifyTask();
+        failed.setId(12L);
+        when(repository.listTerminalBefore(any(LocalDateTime.class), eq(200)))
+                .thenReturn(List.of(success, failed));
+
+        int purged = service.cleanupExpired();
+
+        assertEquals(2, purged);
+        verify(repository).deleteById(11L);
+        verify(repository).deleteById(12L);
+    }
+
+    @Test
+    @DisplayName("保留天数非正数时关闭通知任务清理")
+    void shouldSkipCleanupWhenRetentionDisabled() {
+        properties.getRetry().setRetentionDays(0);
+
+        int purged = service.cleanupExpired();
+
+        assertEquals(0, purged);
+        verify(repository, never()).listTerminalBefore(any(LocalDateTime.class), anyInt());
     }
 
     /**

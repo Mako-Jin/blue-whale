@@ -98,6 +98,11 @@ whale:
         dispatch-grace-seconds: ${WHALE_ERP_MESSAGE_RETRY_GRACE_SECONDS:30}
         fixed-delay-ms: ${WHALE_ERP_MESSAGE_RETRY_FIXED_DELAY_MS:30000}
         initial-delay-ms: ${WHALE_ERP_MESSAGE_RETRY_INITIAL_DELAY_MS:20000}
+        # 终态任务（SUCCESS/FAILED）保留天数与清理窗口
+        retention-days: ${WHALE_ERP_MESSAGE_RETRY_RETENTION_DAYS:30}
+        cleanup-batch-size: ${WHALE_ERP_MESSAGE_RETRY_CLEANUP_BATCH_SIZE:200}
+        cleanup-enabled: ${WHALE_ERP_MESSAGE_RETRY_CLEANUP_ENABLED:true}
+        cleanup-cron: "${WHALE_ERP_MESSAGE_RETRY_CLEANUP_CRON:0 40 3 * * *}"
     # 报表异步导出文件（whale-file 内网；导出文件不落库，只存 file_id）
     file:
       service-name: ${WHALE_ERP_FILE_SERVICE:whale-service-file}

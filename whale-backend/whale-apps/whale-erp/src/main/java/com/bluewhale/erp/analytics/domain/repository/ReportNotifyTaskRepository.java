@@ -34,4 +34,48 @@ public interface ReportNotifyTaskRepository {
      * @return 到期任务（按下次尝试时间升序）
      */
     List<ReportNotifyTask> listDue(LocalDateTime now, int limit);
+
+    /**
+     * 按主键查询通知任务。
+     *
+     * @param id 主键
+     * @return 通知任务；不存在返回 {@code null}
+     */
+    ReportNotifyTask findById(Long id);
+
+    /**
+     * 分页查询通知任务。
+     *
+     * @param status  状态（空表示全部）
+     * @param keyword 关键字（计划编号/报表编号模糊）
+     * @param current 页码（从 1 开始）
+     * @param size    每页条数
+     * @return 任务列表（创建时间倒序）
+     */
+    List<ReportNotifyTask> pageTasks(String status, String keyword, long current, long size);
+
+    /**
+     * 统计通知任务数。
+     *
+     * @param status  状态（空表示全部）
+     * @param keyword 关键字（计划编号/报表编号模糊）
+     * @return 总数
+     */
+    long countTasks(String status, String keyword);
+
+    /**
+     * 查询早于阈值的终态任务（SUCCESS / FAILED）。
+     *
+     * @param threshold 更新时间阈值
+     * @param limit     单次最大条数
+     * @return 终态任务（更新时间升序）
+     */
+    List<ReportNotifyTask> listTerminalBefore(LocalDateTime threshold, int limit);
+
+    /**
+     * 物理删除通知任务。
+     *
+     * @param id 主键
+     */
+    void deleteById(Long id);
 }

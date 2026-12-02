@@ -1,6 +1,9 @@
 package com.bluewhale.erp.analytics.application.service;
 
+import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
+import com.bluewhale.erp.analytics.application.view.ReportNotifyTaskView;
+import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 
 /**
  * 报表计划通知重试队列服务。
@@ -25,4 +28,27 @@ public interface ReportNotificationQueueService {
      * @return 本轮处理的任务数
      */
     int dispatchDue();
+
+    /**
+     * 分页查询通知任务。
+     *
+     * @param query 查询条件（状态/关键字/页码）
+     * @return 分页结果
+     */
+    PageResult<ReportNotifyTaskView> page(AnalyticsQuery query);
+
+    /**
+     * 人工重投失败任务（重置重试次数后立即尝试一次）。
+     *
+     * @param id 任务主键
+     * @return 重投后的任务
+     */
+    ReportNotifyTaskView retry(Long id);
+
+    /**
+     * 清理超过保留期的终态任务（SUCCESS / FAILED）。
+     *
+     * @return 清理条数
+     */
+    int cleanupExpired();
 }

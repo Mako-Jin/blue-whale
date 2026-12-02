@@ -43,5 +43,11 @@ public class ReportNotifyProperties {
 
         /** 入队后首次立即投递的并发宽限秒数（避免首投与扫描同时命中） */
         private long dispatchGraceSeconds = 30L;
+
+        /** 终态任务（SUCCESS/FAILED）保留天数；{@code <=0} 表示关闭清理 */
+        private long retentionDays = 30L;
+
+        /** 单次清理最大任务数 */
+        private int cleanupBatchSize = 200;
     }
 }
