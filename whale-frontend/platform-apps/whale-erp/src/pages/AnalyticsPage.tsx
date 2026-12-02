@@ -487,6 +487,8 @@ function ReportTab() {
   const [tasks, setTasks] = useState<ReportExportTaskView[]>([]);
   const [notifyTasks, setNotifyTasks] = useState<ReportNotifyTaskView[]>([]);
   const [notifyPage, setNotifyPage] = useState({ current: 1, size: 10, total: 0 });
+  const [notifyStatus, setNotifyStatus] = useState<string | undefined>();
+  const [notifyKeyword, setNotifyKeyword] = useState('');
   const [loading, setLoading] = useState(false);
   const [definitionOpen, setDefinitionOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
@@ -504,15 +506,23 @@ function ReportTab() {
     }
   }, []);
 
-  const loadNotifyTasks = useCallback(async (current: number, size: number) => {
-    try {
-      const page = await pageReportNotifyTasks({ current, size });
-      setNotifyTasks(page.records);
-      setNotifyPage({ current, size, total: page.total });
-    } catch (error) {
-      message.error((error as Error).message);
-    }
-  }, []);
+  const loadNotifyTasks = useCallback(
+    async (current: number, size: number, status?: string, keyword?: string) => {
+      try {
+        const page = await pageReportNotifyTasks({
+          current,
+          size,
+          status,
+          keyword: keyword?.trim() || undefined,
+        });
+        setNotifyTasks(page.records);
+        setNotifyPage({ current, size, total: page.total });
+      } catch (error) {
+        message.error((error as Error).message);
+      }
+    },
+    [],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -666,7 +676,7 @@ function ReportTab() {
     try {
       await retryReportNotifyTask(record.id);
       message.success(t('bi.report.notifyRetried', { scheduleNo: record.scheduleNo }));
-      await loadNotifyTasks(notifyPage.current, notifyPage.size);
+      await loadNotifyTasks(notifyPage.current, notifyPage.size, notifyStatus, notifyKeyword);
     } catch (error) {
       message.error((error as Error).message);
     }
@@ -958,12 +968,50 @@ function ReportTab() {
         title={t('bi.report.notifyCard')}
         size="small"
         extra={
-          <Button
-            size="small"
-            onClick={() => void loadNotifyTasks(notifyPage.current, notifyPage.size)}
-          >
-            {t('common.refresh')}
-          </Button>
+          <Space wrap>
+            <Input
+              allowClear
+              size="small"
+              style={{ width: 180 }}
+              placeholder={t('bi.report.notifySearchPlaceholder')}
+              value={notifyKeyword}
+              onChange={(event) => setNotifyKeyword(event.target.value)}
+              onPressEnter={() =>
+                void loadNotifyTasks(1, notifyPage.size, notifyStatus, notifyKeyword)
+              }
+            />
+            <Select
+              allowClear
+              size="small"
+              style={{ width: 120 }}
+              placeholder={t('bi.report.notifyStatusAll')}
+              value={notifyStatus}
+              onChange={(value) => setNotifyStatus(value)}
+              options={['PENDING', 'SUCCESS', 'FAILED'].map((status) => ({
+                value: status,
+                label: t(TASK_STATUS_LABEL[status]),
+              }))}
+            />
+            <Button
+              size="small"
+              onClick={() => void loadNotifyTasks(1, notifyPage.size, notifyStatus, notifyKeyword)}
+            >
+              {t('common.search')}
+            </Button>
+            <Button
+              size="small"
+              onClick={() =>
+                void loadNotifyTasks(
+                  notifyPage.current,
+                  notifyPage.size,
+                  notifyStatus,
+                  notifyKeyword,
+                )
+              }
+            >
+              {t('common.refresh')}
+            </Button>
+          </Space>
         }
       >
         <Table
