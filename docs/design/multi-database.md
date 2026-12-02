@@ -101,7 +101,15 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 | 孪生告警汇总（`level` 过滤） | `code=0`，SQL 为 `... AND `level` = ?`，计数正常 | 同左 |
 | 全仓迁移（25 个模块 / 334 个 `V*.sql`） | 全部成功（auth 49、ERP 66、workflow 14、form 17、OA 17、job 17、message 14、CRM 14、PDM 14、forum 13、MES 11、file 10、mall 10 等） | 同左，逐库对象数一致 |
 | 工作流定义分页 | `code=0`，返回 3 条种子定义 | 同左 |
+| 工作流发起 → 两级审批 → 实例通过 | `code=0`：`OA_LEAVE` 发起（`dept_manager`）→ 同意（`hr`）→ 同意（`status=1/end`） | 同左 |
 | 表单发布 → 物理表 → 提交 → 分页 | `code=0`：发布生成 `form_data_kb_verify_form_v1`，提交 1 条后分页 `total=1` | 同左 |
+| message 模板新增 / 公告发布 → 站内信 → 撤回 | `code=0`：模板建成；公告投递 1 条站内信，未读 1，撤回后 `status=REVOKED` | 同左 |
+| file 上传 / 下载 / 重命名 / 删除 / 回收站 / 恢复 | `code=0`：上传 44B、下载 44B、改名生效、删除入回收站、恢复成功 | 同左 |
+| pay 创建 / 支付 / 取消 / 分页 | `code=0`：`CREATED→PAID`、另一单 `CANCELLED`，分页 `total=2` | 同左 |
+| doc 空间 / 页面 / 保存 / 树 / 发布 | `code=0`：保存 revision 0→1，树 1 节点，发布 `PUBLISHED` | 同左 |
+| forum 板块 / 主题 / 经验 / 我的主题 | `code=0`：板块与主题创建成功，主题分页 `total=1`，经验值 +5 | 同左 |
+| im 会话 / 发消息 / 拉取 / 已读 | `code=0`：群会话创建，消息 `seq=1`，拉取 1 条，已读成功 | 同左 |
+| iot 产品创建 / 发布 / 设备注册 / 影子 | `code=0`：产品 `draft→published`；修复 `online` 保留字与缺表后可注册设备并查询影子 | 同左 |
 
 **关键约束与处置**：
 
@@ -111,8 +119,11 @@ DB_USER=root DB_PWD=*** java -cp ~/.m2/repository/com/mysql/mysql-connector-j/8.
 4. **驱动**：父 POM 默认 `cn.com.kingbase:kingbase8:8.6.0`，可从 Maven 中央（经阿里云镜像）解析，`mvn -Pdb-kingbase -pl whale-apps/whale-erp -am package` 默认版本构建成功，产物 `BOOT-INF/lib/kingbase8-8.6.0.jar`；本机安装包 9.0.0 也已装入本地仓库 `F:\respository\maven`，需要时以 `-Dkingbase8.version=9.0.0` 覆盖（auth 验证即用 9.0.0）。
 5. **运行期参数**（两服务一致）：`spring.datasource.url=jdbc:kingbase8://host:54321/<db>`、`driver-class-name=com.kingbase8.Driver`、`whale.db.type=kingbase`、`spring.flyway.enabled=false`，Nacos 与 MQ 关闭，`whale.audit.forward.enabled=false`；auth 另设 `WHALE_AUTH_ADMIN_INIT_PASSWORD` 以固定初始口令。
 6. **动态物理表（表单 T5 场景）**：`FormTableDdlGenerator` 原先固定输出 `ENGINE=InnoDB DEFAULT CHARSET=...` 的 MySQL DDL，金仓发布时报 `语法错误 在 "ENGINE" 或附近`。已按 `whale.db.type` 切换方言：MySQL/OceanBase 维持原 DDL；金仓等去掉表选项尾，`ALTER ADD INDEX`→`CREATE INDEX IF NOT EXISTS`、`DROP INDEX`→`DROP INDEX IF EXISTS`、`MODIFY COLUMN`→`ALTER COLUMN ... TYPE ...`。金仓实机验证「发布表单 → 建物理表 → 提交数据 → 分页查询」全链路通过。
+7. **公共日志表与实体保留字（运行期发现）**：
+   - `whale-common` 的 `ApiLogFilter` / 审计切面依赖 `api_log`、`audit_log`，但 iot / assistant（两张都缺）、mail / map（缺 `api_log`）、ops-alert（缺 `audit_log`）的迁移集未建表。表现：`api_log` 缺失时异步日志刷 `relation "api_log" does not exist`（接口仍 200，日志丢失）；`audit_log` 缺失时带 `@AuditLog` 的写接口直接 500（如 iot 设备注册）。已按服务补幂等迁移（iot `V2__common_log_tables.sql`、assistant `V2__common_log_tables.sql`、mail `V6__api_log.sql`、map `V4__api_log.sql`、alert `V3__audit_log.sql`），DDL 与既有服务同构。
+   - `iot_device.online` 为金仓保留字，实体字段已补 `@TableField("`online`")`；MySQL 同样接受反引号。
 
-**未覆盖**：多租户分页在 500+ 权限下的长请求头、达梦/openGauss/OceanBase 尚未实机验证；全仓 25 个模块已完成迁移与对象数对账，运行期冒烟覆盖 auth/mall/CRM/ERP/告警/档案/任务/孪生/workflow/form 10 个服务（含表单动态物理表全链路），其余服务（message/pay/file 等）运行期待按需补测。
+**未覆盖**：多租户分页在 500+ 权限下的长请求头、达梦/openGauss/OceanBase 尚未实机验证；全仓 25 个模块已完成迁移与对象数对账，运行期冒烟已覆盖 auth/mall/CRM/ERP/告警/档案/任务/孪生/workflow/form/message/file/pay/doc/forum/im/iot 共 17 个服务（含表单动态物理表全链路、工作流审批全链路、文件上传下载、IoT 设备注册），其余服务（agent/assistant/mail/map/music/scene/video 等）运行期待按需补测。
 
 ### 2.3 去 MySQL 专有写法（映射表）
 

@@ -1,5 +1,6 @@
 package com.bluewhale.iot.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -46,7 +47,8 @@ public class IotDevice extends BaseEntity {
     /** 设备影子 JSON（最新上报属性快照 + 期望值） */
     private String shadowJson;
 
-    /** 在线状态：0 离线 / 1 在线（由连接/断开 Webhook 维护） */
+    /** 在线状态：0 离线 / 1 在线（由连接/断开 Webhook 维护；online 为保留字，需反引号） */
+    @TableField("`online`")
     private Integer online;
 
     /** 最近在线时间 */

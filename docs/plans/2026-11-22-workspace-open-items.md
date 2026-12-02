@@ -16,7 +16,7 @@
 |---|---|---|
 | 进行中主线 | 2 | 3D 王城 S7、支付服务收尾 |
 | 待做事项 | 按条目见 §一 | 3D 0（T8.1–T8.8 已逐项核代码收口，2026-11-28）、支付 2（部署侧 + 集成测试）、文件 0（批次 7 已收口）、其他服务 8+、网关 2；**ERP 仅剩 M6 收尾 1 项**（外部 BI 接入） |
-| 阻塞 | 9 项（B1/B3/B4 已收口，B2 已实机验证） | B2 金仓验证通过（2026-12-02，auth + mall + CRM + ERP + 告警/档案/任务/孪生）；ERP 剩余项依赖 B9（仅外部 BI） |
+| 阻塞 | 9 项（B1/B3/B4 已收口，B2 已实机验证） | B2 金仓验证通过（2026-12-02，auth + mall + CRM + ERP + 告警/档案/任务/孪生 + workflow/form + message/file/pay/doc/forum/im/iot）；ERP 剩余项依赖 B9（仅外部 BI） |
 | 已知 Bug / 缺陷 | 0 项 + 5 项限制（L1–L5） | D1/D2/D3 均已消除（D2 2026-11-27 实跑取证）；L1–L5 为长期限制 |
 | 工作区未提交 | 0（2026-12-02 复核） | 报表计划执行通知已随本轮提交推送，主仓与 `origin/main` 同步 |
 
@@ -110,7 +110,7 @@
 | # | 阻塞 | 级别 | 受影响事项 | 解除条件 |
 |---|---|---|---|---|
 | B1 | ~~多数服务「实机待环境」~~ → **2026-11-28 已收口**：34 个服务全部实机巡检通过（见第 18 条）；**2026-11-29 五条业务链路全部实跑全绿**：CRM→ERP、ERP→MES→ERP、全链状态+审计留痕（见第 20 条）、forum→file 申诉材料、mall→pay→mall 支付通知（见第 21 条）；「支付→消息通知」经查证**代码里不存在**（无 MQ/HTTP 通道、无模板），转为功能缺口——**2026-11-29 已补齐站内信闭环（见第 26 条：mall 回调提交后发 `MALL_ORDER_PAID`，实跑 31/31）**，邮件/短信渠道仍待产品确认 | P0 → 低 | 上线前全部服务 | 仅剩「多渠道（邮件/短信）扩展」待产品确认，`channels` 数组已可加 |
-| B2 | ~~国产数据库未实机验证~~ → **2026-12-02 金仓实机验证通过**：KingbaseES V9R1C10（MySQL 兼容模式）跑通 auth（登录/改密/me 186 权限）、mall（类目增删查）、CRM（客户新增/level 分页/分析分布）、ERP（66/66 迁移、主数据分页、overview、BI 预警规则 level 读写）、告警/档案/任务/孪生（迁移 + level 冒烟）与 workflow/form（定义分页、表单发布建物理表、数据提交与分页）；**全仓 25 个模块 334 个迁移全部可执行且对象数与 MySQL 一致**；MySQL 对照结果一致；剩余厂商 DDL（T3）另列 | 中 | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域（已满足） |
+| B2 | ~~国产数据库未实机验证~~ → **2026-12-02 金仓实机验证通过**：KingbaseES V9R1C10（MySQL 兼容模式）跑通 auth（登录/改密/me 186 权限）、mall（类目增删查）、CRM（客户新增/level 分页/分析分布）、ERP（66/66 迁移、主数据分页、overview、BI 预警规则 level 读写）、告警/档案/任务/孪生（迁移 + level 冒烟）、workflow/form（定义分页、发起→两级审批→实例通过、表单发布建物理表→提交→分页）、message/file/pay/doc/forum/im/iot 运行期冒烟；**全仓 25 个模块 334 个迁移全部可执行且对象数与 MySQL 一致**；运行期另修 `iot_device.online` 保留字与 iot/assistant/mail/map/alert 缺 `api_log`/`audit_log` 公共表（补幂等迁移）；MySQL 对照结果一致；剩余厂商 DDL（T3）另列 | 中 | 私有化交付 | 至少 1 个国产库跑通 auth + 一个业务域（已满足） |
 | B3 | ~~本机 Docker 未运行~~ → **2026-11-29 已收口（不依赖 Testcontainers）**；**2026-12-02 已补 CI 基座**：`PayConcurrencyIntegrationTest`（Testcontainers MySQL）复用同一套断言，随 `mvn test` 在 GitHub Actions 回归，无 Docker 环境自动跳过 | 中 → 低 | 支付并发/幂等 | 已收口 |
 | B4 | ~~本机 Nacos 未启动~~ → **2026-11-28 已启动**（bw-nacos healthy）；**同日已收口**（见第 17 条） | 低 | `GET /erp/overview` 真实 HTTP 断言 | 已起 erp 实例，`/erp/overview` 200 且三 KPI 与 2D 驾驶舱逐值一致 |
 | B5 | ~~支付部署侧身份与租户白名单未下发~~ → **2026-12-02 配置已落地**：pay/mall issuer profile、compose 叠加、NetworkPolicy、验收脚本；剩余「实机 403 取证」需有 Docker/K8s 环境 | 中 | 支付内网鉴权 | 在可用环境执行 `bw-pay-internal-boundary-smoke.py` 并留存 403/200 结果 |
