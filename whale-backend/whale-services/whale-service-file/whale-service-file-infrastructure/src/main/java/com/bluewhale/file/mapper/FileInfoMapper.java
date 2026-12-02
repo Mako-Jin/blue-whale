@@ -346,4 +346,24 @@ public interface FileInfoMapper extends BaseMapper<FileInfoPo> {
      */
     @Select("SELECT RELEASE_LOCK(#{lockName})")
     Integer releaseNamedLock(@Param("lockName") String lockName);
+
+    /**
+     * 获取 PG 顾问锁（金仓 / openGauss，无 {@code GET_LOCK}）。
+     *
+     * <p>锁名经 {@code hashtextextended} 转 64 位键；非阻塞，等待超时由调用方轮询实现。</p>
+     *
+     * @param lockName 锁名称
+     * @return 1 获取成功；0 被占用
+     */
+    @Select("SELECT CASE WHEN pg_try_advisory_lock(hashtextextended(#{lockName}, 0)) THEN 1 ELSE 0 END")
+    Integer tryAdvisoryLock(@Param("lockName") String lockName);
+
+    /**
+     * 释放 PG 顾问锁。
+     *
+     * @param lockName 锁名称
+     * @return 1 释放成功；0 当前会话未持有
+     */
+    @Select("SELECT CASE WHEN pg_advisory_unlock(hashtextextended(#{lockName}, 0)) THEN 1 ELSE 0 END")
+    Integer releaseAdvisoryLock(@Param("lockName") String lockName);
 }

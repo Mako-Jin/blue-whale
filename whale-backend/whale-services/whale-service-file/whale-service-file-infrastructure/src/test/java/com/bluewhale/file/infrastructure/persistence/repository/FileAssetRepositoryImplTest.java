@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.file.domain.file.aggregate.FileAssetAggregate;
 import com.bluewhale.file.domain.model.FileAssetPage;
@@ -56,7 +57,7 @@ class FileAssetRepositoryImplTest {
     private final FileInfoMapper fileInfoMapper = mock(FileInfoMapper.class);
 
     private final FileAssetRepositoryImpl repository =
-            new FileAssetRepositoryImpl(fileInfoMapper, new SimpleMeterRegistry());
+            new FileAssetRepositoryImpl(fileInfoMapper, new SimpleMeterRegistry(), new DatabaseProperties());
 
     /**
      * 构造指定主键与逻辑删除标记的文件持久化对象。
@@ -133,6 +134,25 @@ class FileAssetRepositoryImplTest {
         assertEquals("a.pdf", saved.getFileName());
         verify(fileInfoMapper).insert(any(FileInfoPo.class));
         verify(fileInfoMapper).releaseNamedLock("whale:file:quota:9");
+    }
+
+    @Test
+    @DisplayName("saveWithQuotaCheck：金仓使用 PG 顾问锁并释放")
+    void shouldUseAdvisoryLockForKingbase() {
+        DatabaseProperties kingbase = new DatabaseProperties();
+        kingbase.setType("kingbase");
+        FileAssetRepositoryImpl kbRepository = new FileAssetRepositoryImpl(
+                fileInfoMapper, new SimpleMeterRegistry(), kingbase);
+        when(fileInfoMapper.tryAdvisoryLock("whale:file:quota:9")).thenReturn(1);
+        when(fileInfoMapper.selectObjs(ArgumentMatchers.<Wrapper<FileInfoPo>>any()))
+                .thenReturn(List.<Object>of(100L));
+
+        kbRepository.saveWithQuotaCheck(quotaAsset(100L), userQuota(1000L));
+
+        verify(fileInfoMapper).tryAdvisoryLock("whale:file:quota:9");
+        verify(fileInfoMapper).releaseAdvisoryLock("whale:file:quota:9");
+        verify(fileInfoMapper, never()).acquireNamedLock(anyString(), anyInt());
+        verify(fileInfoMapper, never()).releaseNamedLock(anyString());
     }
 
     @Test

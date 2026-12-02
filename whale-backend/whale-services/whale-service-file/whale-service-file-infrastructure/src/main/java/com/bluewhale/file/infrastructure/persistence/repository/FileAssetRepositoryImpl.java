@@ -1,10 +1,13 @@
 package com.bluewhale.file.infrastructure.persistence.repository;
 
+import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.common.mybatis.config.DatabaseProperties;
+import com.bluewhale.common.mybatis.config.DbTypeParser;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.file.domain.file.aggregate.FileAssetAggregate;
 import com.bluewhale.file.domain.model.FileAssetPage;
@@ -72,6 +75,9 @@ public class FileAssetRepositoryImpl implements FileAssetRepository {
     private final FileInfoMapper fileInfoMapper;
 
     private final MeterRegistry meterRegistry;
+
+    /** 数据库方言配置：MySQL 用 GET_LOCK，金仓/openGauss 用 PG 顾问锁 */
+    private final DatabaseProperties databaseProperties;
 
     @Override
     public FileAssetAggregate save(FileAssetAggregate asset) {
@@ -247,7 +253,7 @@ public class FileAssetRepositoryImpl implements FileAssetRepository {
      */
     private <T> T withQuotaLock(String lockName, String operation, Supplier<T> action) {
         long startedAt = System.nanoTime();
-        Integer acquired = fileInfoMapper.acquireNamedLock(lockName, QUOTA_LOCK_TIMEOUT_SECONDS);
+        Integer acquired = acquireQuotaLock(lockName);
         meterRegistry.timer(QUOTA_LOCK_TIMER, "op", operation)
                 .record(System.nanoTime() - startedAt, TimeUnit.NANOSECONDS);
         if (acquired == null) {
@@ -528,10 +534,53 @@ public class FileAssetRepositoryImpl implements FileAssetRepository {
      */
     private void releaseQuotaLockQuietly(String lockName) {
         try {
-            fileInfoMapper.releaseNamedLock(lockName);
+            if (postgresFamily()) {
+                fileInfoMapper.releaseAdvisoryLock(lockName);
+            } else {
+                fileInfoMapper.releaseNamedLock(lockName);
+            }
         } catch (RuntimeException e) {
             log.warn("释放文件配额锁失败: lock={}", lockName, e);
         }
+    }
+
+    /**
+     * 按方言获取配额锁：MySQL 用 {@code GET_LOCK}；金仓/openGauss 无该函数，改用 PG 顾问锁并按
+     * 「50ms 轮询 + 5s 上限」模拟等待超时语义。
+     *
+     * @param lockName 锁名称
+     * @return 1 获取成功；0 超时；{@code null} 出错
+     */
+    private Integer acquireQuotaLock(String lockName) {
+        if (!postgresFamily()) {
+            return fileInfoMapper.acquireNamedLock(lockName, QUOTA_LOCK_TIMEOUT_SECONDS);
+        }
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(QUOTA_LOCK_TIMEOUT_SECONDS);
+        while (true) {
+            Integer acquired = fileInfoMapper.tryAdvisoryLock(lockName);
+            if (acquired == null || acquired == 1) {
+                return acquired;
+            }
+            if (System.nanoTime() >= deadline) {
+                return 0;
+            }
+            try {
+                Thread.sleep(50L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }
+    }
+
+    /**
+     * 是否 PG 系方言（金仓 / openGauss），决定命名锁与元数据查询的写法。
+     *
+     * @return true 表示 PG 系方言
+     */
+    private boolean postgresFamily() {
+        DbType dbType = DbTypeParser.parse(databaseProperties.getType());
+        return dbType == DbType.KINGBASE_ES || dbType == DbType.OPENGAUSS;
     }
 
     /**
