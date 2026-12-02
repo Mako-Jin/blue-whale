@@ -1,5 +1,5 @@
 // ERP 数据分析与报表中心 API：驾驶舱、多维分析、报表定义/计划、预警规则/事件
-import { http } from './client';
+import { download, http } from './client';
 import type { PageResult } from './masterdata';
 import type { MessageKey } from '../i18n/messages';
 
@@ -423,6 +423,18 @@ export function exportReportCsv(reportNo: string, from?: string, to?: string): P
   return http.get<string>(
     `/erp/v1/bi/report/${encodeURIComponent(reportNo)}/export${query ? `?${query}` : ''}`,
   );
+}
+
+/** 导出报表 Excel（xlsx 附件流） */
+export function exportReportXlsx(
+  reportNo: string,
+  from?: string,
+  to?: string,
+): Promise<{ blob: Blob; filename: string }> {
+  const query: Record<string, unknown> = {};
+  if (from) query.from = from;
+  if (to) query.to = to;
+  return download(`/erp/v1/bi/report/${encodeURIComponent(reportNo)}/export/xlsx`, query);
 }
 
 /** 报表计划分页 */

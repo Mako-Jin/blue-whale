@@ -15,6 +15,10 @@ import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
 import com.bluewhale.erp.interfaces.support.PageParams;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 /**
@@ -127,6 +132,32 @@ public class AnalyticsReportController {
             @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate to) {
         return Result.ok(reportAppService.exportCsv(reportNo, from, to));
+    }
+
+    /**
+     * 导出报表 Excel（xlsx 附件流，权限码控制）。
+     *
+     * @param reportNo 报表编号
+     * @param from 日期起
+     * @param to 日期止
+     * @return xlsx 附件
+     */
+    @GetMapping("/{reportNo}/export/xlsx")
+    @RequirePermission("sys:erp:bi:report:export")
+    @AuditLog(operation = "导出报表 Excel", targetType = "erp_bi_report_def", type = OperateType.EXPORT)
+    public ResponseEntity<byte[]> exportXlsx(
+            @PathVariable String reportNo,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate to) {
+        byte[] body = reportAppService.exportXlsx(reportNo, from, to);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(reportNo + ".xlsx", StandardCharsets.UTF_8).build().toString())
+                .contentType(MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(body);
     }
 
     /**

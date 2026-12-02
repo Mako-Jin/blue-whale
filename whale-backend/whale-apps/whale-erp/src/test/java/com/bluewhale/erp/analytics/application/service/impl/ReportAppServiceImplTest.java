@@ -4,6 +4,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.erp.analytics.application.command.ReportDefinitionSaveCommand;
 import com.bluewhale.erp.analytics.application.command.ReportScheduleSaveCommand;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
+import com.bluewhale.erp.analytics.application.port.ReportExportWriter;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
 import com.bluewhale.erp.analytics.application.view.CubeRowView;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -47,8 +49,11 @@ class ReportAppServiceImplTest {
 
     private final ApplicationEventPublisher eventPublisher = mock(ApplicationEventPublisher.class);
 
+    private final ReportExportWriter reportExportWriter = mock(ReportExportWriter.class);
+
     private final ReportAppServiceImpl service =
-            new ReportAppServiceImpl(reportRepository, analyticsAppService, eventPublisher);
+            new ReportAppServiceImpl(reportRepository, analyticsAppService, eventPublisher,
+                    reportExportWriter);
 
     @Test
     @DisplayName("报表编号重复拒绝新建")
@@ -123,6 +128,24 @@ class ReportAppServiceImplTest {
         assertTrue(csv.contains("维度键,维度名称"));
         assertTrue(csv.contains("\"客户一\""));
         assertTrue(csv.contains("REVENUE"));
+    }
+
+    @Test
+    @DisplayName("导出 Excel 委托渲染器返回字节流")
+    void shouldExportXlsx() {
+        when(reportRepository.findDefinitionByNo("RPT-001"))
+                .thenReturn(Optional.of(definition("RPT-001")));
+        CubeResultView cube = new CubeResultView();
+        cube.setMetricType(AnalyticsStatus.METRIC_REVENUE);
+        cube.setRows(List.of());
+        when(analyticsAppService.cube(any())).thenReturn(cube);
+        byte[] expected = new byte[] {1, 2, 3};
+        when(reportExportWriter.writeXlsx(cube)).thenReturn(expected);
+
+        byte[] actual = service.exportXlsx("RPT-001", null, null);
+
+        assertArrayEquals(expected, actual);
+        verify(reportExportWriter).writeXlsx(cube);
     }
 
     @Test

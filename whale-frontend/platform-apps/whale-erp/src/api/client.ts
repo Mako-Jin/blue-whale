@@ -33,4 +33,12 @@ export const http = {
   del: <T>(url: string) => request<T>(url, { method: 'DELETE' }),
 };
 
+/** 下载原始字节流（导出附件），返回 blob 与 Content-Disposition 文件名 */
+export function download(
+  url: string,
+  query?: Record<string, unknown>,
+): Promise<{ blob: Blob; filename: string }> {
+  return client.downloadBlob(url, query);
+}
+
 export type { Result } from '@bluewhale/http';

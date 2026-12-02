@@ -43,6 +43,7 @@ import {
   evaluateAlerts,
   executeReport,
   exportReportCsv,
+  exportReportXlsx,
   getCockpit,
   getCockpitTrend,
   invalidateCockpit,
@@ -88,6 +89,11 @@ function percent(value: number | undefined): string {
 /** 下载文本为文件 */
 function downloadText(fileName: string, content: string): void {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+  downloadBlob(blob, fileName);
+}
+
+/** 下载二进制内容为文件 */
+function downloadBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -533,6 +539,15 @@ function ReportTab() {
     }
   };
 
+  const exportXlsx = async (record: ReportDefinitionView) => {
+    try {
+      const { blob, filename } = await exportReportXlsx(record.reportNo);
+      downloadBlob(blob, filename || `${record.reportNo}.xlsx`);
+    } catch (error) {
+      message.error((error as Error).message);
+    }
+  };
+
   const openSchedule = (record: ReportScheduleView | null) => {
     setEditingSchedule(record);
     scheduleForm.resetFields();
@@ -614,6 +629,11 @@ function ReportTab() {
           {hasPermission('sys:erp:bi:report:export') ? (
             <Button size="small" onClick={() => void exportCsv(record)}>
               {t('common.export')}
+            </Button>
+          ) : null}
+          {hasPermission('sys:erp:bi:report:export') ? (
+            <Button size="small" onClick={() => void exportXlsx(record)}>
+              {t('bi.report.exportXlsx')}
             </Button>
           ) : null}
           {hasPermission('sys:erp:bi:report:save') ? (

@@ -4,6 +4,7 @@ import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.erp.analytics.application.command.ReportDefinitionSaveCommand;
 import com.bluewhale.erp.analytics.application.command.ReportScheduleSaveCommand;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
+import com.bluewhale.erp.analytics.application.port.ReportExportWriter;
 import com.bluewhale.erp.analytics.application.service.AnalyticsAppService;
 import com.bluewhale.erp.analytics.application.service.ReportAppService;
 import com.bluewhale.erp.analytics.application.view.CubeResultView;
@@ -41,6 +42,8 @@ public class ReportAppServiceImpl implements ReportAppService {
     private final AnalyticsAppService analyticsAppService;
 
     private final ApplicationEventPublisher eventPublisher;
+
+    private final ReportExportWriter reportExportWriter;
 
     @Override
     public PageResult<ReportDefinitionView> pageDefinitions(AnalyticsQuery query) {
@@ -145,6 +148,11 @@ public class ReportAppServiceImpl implements ReportAppService {
                     .append(row.getOrderCount()).append("\r\n");
         }
         return csv.toString();
+    }
+
+    @Override
+    public byte[] exportXlsx(String reportNo, LocalDate from, LocalDate to) {
+        return reportExportWriter.writeXlsx(execute(reportNo, from, to));
     }
 
     @Override
