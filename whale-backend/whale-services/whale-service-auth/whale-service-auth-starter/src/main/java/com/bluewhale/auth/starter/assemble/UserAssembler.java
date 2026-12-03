@@ -3,11 +3,13 @@ package com.bluewhale.auth.starter.assemble;
 import com.bluewhale.auth.application.model.vo.UserLifecycleVO;
 import com.bluewhale.auth.application.model.vo.ResetPasswordVO;
 import com.bluewhale.auth.application.model.vo.UserAttrVO;
+import com.bluewhale.auth.application.model.vo.UserDataScopeVO;
 import com.bluewhale.auth.application.model.vo.UserDirectoryVO;
 import com.bluewhale.auth.application.model.vo.UserVO;
 import com.bluewhale.auth.interfaces.dto.request.UserLifecycleRequest;
 import com.bluewhale.auth.interfaces.dto.response.ResetPasswordResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserAttrResponse;
+import com.bluewhale.auth.interfaces.dto.response.UserDataScopeResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserDirectoryResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserLifecycleResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserResponse;
@@ -110,4 +112,34 @@ public interface UserAssembler {
      */
     com.bluewhale.auth.application.model.command.UserLifecycleCommand toLifecycleCommand(
             UserLifecycleRequest request);
+
+    /**
+     * 数据范围视图 → 数据范围内网响应
+     *
+     * <p>嵌套属性项手写转换：MapStruct 对静态内部类的集合映射需要额外配置，
+     * 这里两个结构逐字段同构，显式写反而更好维护。</p>
+     *
+     * @param vo 数据范围视图对象
+     * @return 数据范围响应
+     */
+    default UserDataScopeResponse toDataScopeResponse(UserDataScopeVO vo) {
+        if (vo == null) {
+            return null;
+        }
+        UserDataScopeResponse response = new UserDataScopeResponse();
+        response.setUserId(vo.getUserId());
+        response.setDeptId(vo.getDeptId());
+        response.setDeptIds(vo.getDeptIds());
+        response.setRoleCodes(vo.getRoleCodes());
+        response.setScope(vo.getScope());
+        response.setAttributes(vo.getAttributes() == null ? List.of()
+                : vo.getAttributes().stream().map(item -> {
+                    UserDataScopeResponse.Attribute attr = new UserDataScopeResponse.Attribute();
+                    attr.setPermissionId(item.getPermissionId());
+                    attr.setAttrKey(item.getAttrKey());
+                    attr.setAttrValue(item.getAttrValue());
+                    return attr;
+                }).toList());
+        return response;
+    }
 }

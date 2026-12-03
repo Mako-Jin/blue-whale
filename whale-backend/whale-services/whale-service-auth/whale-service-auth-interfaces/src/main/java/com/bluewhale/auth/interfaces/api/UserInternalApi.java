@@ -1,11 +1,13 @@
 package com.bluewhale.auth.interfaces.api;
 
 import com.bluewhale.auth.interfaces.dto.request.UserExistsRequest;
+import com.bluewhale.auth.interfaces.dto.response.UserDataScopeResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserDirectoryResponse;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -59,4 +61,16 @@ public interface UserInternalApi {
      */
     @GetMapping("/by-role")
     Result<List<UserDirectoryResponse>> byRole(@RequestParam String roleCode);
+
+    /**
+     * 解析指定用户的数据范围（部门子树 + 角色 + ABAC 属性 + 默认范围）
+     *
+     * <p>供 CRM 客户分页、MES 生产看板等按数据范围收口的服务内网直连调用；
+     * 返回材料而不替调用方判定业务规则，默认范围仅作兜底。跨租户查询返回 404。</p>
+     *
+     * @param id 用户 ID
+     * @return 数据范围响应
+     */
+    @GetMapping("/{id}/data-scope")
+    Result<UserDataScopeResponse> dataScope(@PathVariable Long id);
 }

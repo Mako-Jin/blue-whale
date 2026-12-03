@@ -1,14 +1,17 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.service.UserDataScopeAppService;
 import com.bluewhale.auth.application.service.UserDirectoryAppService;
 import com.bluewhale.auth.interfaces.api.UserInternalApi;
 import com.bluewhale.auth.interfaces.dto.request.UserExistsRequest;
+import com.bluewhale.auth.interfaces.dto.response.UserDataScopeResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserDirectoryResponse;
 import com.bluewhale.auth.starter.assemble.UserAssembler;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.core.result.Result;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,6 +28,8 @@ import java.util.List;
 public class UserInternalController implements UserInternalApi {
 
     private final UserDirectoryAppService userDirectoryAppService;
+
+    private final UserDataScopeAppService userDataScopeAppService;
 
     private final UserAssembler userAssembler;
 
@@ -70,5 +75,16 @@ public class UserInternalController implements UserInternalApi {
     public Result<List<UserDirectoryResponse>> byRole(@RequestParam String roleCode) {
         return Result.ok(userAssembler.toDirectoryResponses(
                 userDirectoryAppService.byRole(roleCode)));
+    }
+
+    /**
+     * 解析指定用户的数据范围（部门子树 + 角色 + ABAC 属性 + 默认范围）
+     *
+     * @param id 用户 ID
+     * @return 数据范围响应；用户不存在或跨租户时业务码 404
+     */
+    @Override
+    public Result<UserDataScopeResponse> dataScope(@PathVariable Long id) {
+        return Result.ok(userAssembler.toDataScopeResponse(userDataScopeAppService.resolve(id)));
     }
 }

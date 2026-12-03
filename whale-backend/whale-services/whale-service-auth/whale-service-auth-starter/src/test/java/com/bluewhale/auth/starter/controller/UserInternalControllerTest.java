@@ -1,5 +1,6 @@
 package com.bluewhale.auth.starter.controller;
 
+import com.bluewhale.auth.application.service.UserDataScopeAppService;
 import com.bluewhale.auth.application.service.UserDirectoryAppService;
 import com.bluewhale.auth.starter.assemble.UserAssembler;
 import com.bluewhale.common.core.handler.GlobalExceptionHandler;
@@ -39,8 +40,11 @@ class UserInternalControllerTest {
 
     private final UserDirectoryAppService userDirectoryAppService = mock(UserDirectoryAppService.class);
 
+    private final UserDataScopeAppService userDataScopeAppService = mock(UserDataScopeAppService.class);
+
     private final UserInternalController controller =
-            new UserInternalController(userDirectoryAppService, Mappers.getMapper(UserAssembler.class));
+            new UserInternalController(userDirectoryAppService, userDataScopeAppService,
+                    Mappers.getMapper(UserAssembler.class));
 
     private MockMvc mockMvc;
 
