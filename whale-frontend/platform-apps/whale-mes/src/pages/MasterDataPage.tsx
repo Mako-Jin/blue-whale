@@ -18,10 +18,12 @@ import {
 import type { TableProps, TabsProps } from 'antd';
 import {
   deleteMesMasterData,
+  listMesDeptTree,
   listMesMasterDataOptions,
   pageMesMasterData,
   saveMesMasterData,
   type MasterDataKind,
+  type MesDeptNode,
   type MesMasterData,
   type MesMasterDataInput,
 } from '../api/mes';
@@ -40,7 +42,13 @@ interface SelectOption {
 type Lookup = Partial<Record<MasterDataKind, MesMasterData[]>>;
 
 /** 表单控件类型 */
-type FieldControl = 'text' | 'textarea' | 'number' | 'select' | 'parent' | 'time';
+type FieldControl = 'text' | 'textarea' | 'number' | 'select' | 'parent' | 'time' | 'dept';
+
+/** 部门下拉选项（树拍平后带层级缩进） */
+interface DeptOption {
+  value: string;
+  label: string;
+}
 
 /** 表单字段配置 */
 interface FieldConfig {
@@ -171,6 +179,8 @@ const KIND_CONFIGS: KindConfig[] = [
       ...CODE_NAME_FIELDS,
       { name: 'address', labelKey: 'mdata.workshopLocation', control: 'text', maxLength: 255 },
       { name: 'managerName', labelKey: 'mdata.workshopManager', control: 'text', maxLength: 64 },
+      // 归属部门是数据范围在 MES 的唯一映射点：不填的车间只对管理员可见
+      { name: 'deptId', labelKey: 'mdata.belongsDept', control: 'dept' },
       ...STATUS_REMARK_FIELDS,
     ],
     columns: [
@@ -480,7 +490,12 @@ const KIND_CONFIGS: KindConfig[] = [
 ];
 
 /** 渲染表单控件（t 由调用方传入：本函数是纯函数，拿不到 hook） */
-function renderControl(field: FieldConfig, lookups: Lookup, t: (key: MessageKey) => string) {
+function renderControl(
+  field: FieldConfig,
+  lookups: Lookup,
+  deptOptions: DeptOption[],
+  t: (key: MessageKey) => string,
+) {
   const placeholder = field.placeholderKey ? t(field.placeholderKey) : undefined;
   switch (field.control) {
     case 'textarea':
@@ -503,6 +518,16 @@ function renderControl(field: FieldConfig, lookups: Lookup, t: (key: MessageKey)
       }));
       return <Select allowClear showSearch optionFilterProp="label" options={options} />;
     }
+    case 'dept':
+      return (
+        <Select
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          placeholder={t('mdata.belongsDeptHint')}
+          options={deptOptions}
+        />
+      );
     case 'select':
       return (
         <Select
@@ -520,6 +545,8 @@ interface MasterDataTabProps {
   config: KindConfig;
   /** 上级字典 */
   lookups: Lookup;
+  /** 部门下拉（车间归属部门） */
+  deptOptions: DeptOption[];
   /** 外部刷新令牌（父级字典变更后递增） */
   refreshToken: number;
   /** 保存 / 删除成功后通知父级刷新字典 */
@@ -530,7 +557,7 @@ interface MasterDataTabProps {
 type MasterDataFormValues = Record<string, string | number | undefined>;
 
 /** 主数据页签：列表 + 表单弹窗 */
-function MasterDataTab({ config, lookups, refreshToken, onChanged }: MasterDataTabProps) {
+function MasterDataTab({ config, lookups, deptOptions, refreshToken, onChanged }: MasterDataTabProps) {
   const { t } = useI18n();
   const [data, setData] = useState<MesMasterData[]>([]);
   const [loading, setLoading] = useState(false);
@@ -587,6 +614,21 @@ function MasterDataTab({ config, lookups, refreshToken, onChanged }: MasterDataT
     }
   };
 
+  const deptColumn: TableProps<MesMasterData>['columns'] =
+    config.kind === 'workshop'
+      ? [
+          {
+            title: t('mdata.belongsDept'),
+            key: 'deptId',
+            width: 160,
+            render: (_: unknown, record: MesMasterData) =>
+              deptOptions.find((item) => item.value === record.deptId)?.label.trim() ??
+              record.deptId ??
+              '-',
+          },
+        ]
+      : [];
+
   const columns: TableProps<MesMasterData>['columns'] = [
     ...config.columns.map((column) => ({
       title: t(column.titleKey),
@@ -594,6 +636,7 @@ function MasterDataTab({ config, lookups, refreshToken, onChanged }: MasterDataT
       width: column.width,
       render: (_: unknown, record: MesMasterData) => column.render(record, lookups),
     })),
+    ...deptColumn,
     {
       title: t('common.actions'),
       key: 'action',
@@ -685,7 +728,7 @@ function MasterDataTab({ config, lookups, refreshToken, onChanged }: MasterDataT
                     : undefined
               }
             >
-              {renderControl(field, lookups, t)}
+              {renderControl(field, lookups, deptOptions, t)}
             </Form.Item>
           ))}
         </Form>
@@ -697,11 +740,30 @@ function MasterDataTab({ config, lookups, refreshToken, onChanged }: MasterDataT
 /** 需要作为上级下拉字典加载的主数据类型 */
 const LOOKUP_KINDS: MasterDataKind[] = ['workshop', 'line', 'work-center', 'team'];
 
+/** 部门树拍平为带层级缩进的下拉选项（不做懒加载：部门数在几十量级） */
+function flattenDeptTree(nodes: MesDeptNode[], depth: number): DeptOption[] {
+  return nodes.flatMap((node) => [
+    {
+      value: node.id,
+      label: `${'　'.repeat(depth)}${node.deptName}`,
+    },
+    ...flattenDeptTree(node.children ?? [], depth + 1),
+  ]);
+}
+
 /** 主数据页 */
 export default function MasterDataPage() {
   const { t } = useI18n();
   const [lookups, setLookups] = useState<Lookup>({});
+  const [deptOptions, setDeptOptions] = useState<DeptOption[]>([]);
   const [refreshToken, setRefreshToken] = useState(0);
+
+  useEffect(() => {
+    // 部门树取不到不影响主数据维护，只是归属部门下拉为空
+    void listMesDeptTree()
+      .then((nodes) => setDeptOptions(flattenDeptTree(nodes, 0)))
+      .catch(() => setDeptOptions([]));
+  }, []);
 
   const loadLookups = useCallback(async () => {
     const results = await Promise.all(
@@ -721,6 +783,7 @@ export default function MasterDataPage() {
       <MasterDataTab
         config={config}
         lookups={lookups}
+        deptOptions={deptOptions}
         refreshToken={refreshToken}
         onChanged={() => setRefreshToken((value) => value + 1)}
       />

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.common.support.MesCodeGenerator;
 import com.bluewhale.mes.quality.dto.MesDispositionCreateRequest;
 import com.bluewhale.mes.quality.dto.MesDispositionQueryRequest;
@@ -159,6 +161,8 @@ public class MesNcrServiceImpl implements MesNcrService {
         wrapper.eq(StringUtils.hasText(request.getBatchNo()),
                 MesNonconformingRecord::getBatchNo, request.getBatchNo());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesNonconformingRecord::getStatus, request.getStatus());
+        MesScopeQuery.byWorkOrderOrTask(wrapper, MesScopeHolder.current(),
+                MesNonconformingRecord::getWorkOrderId, MesNonconformingRecord::getExecTaskId);
         wrapper.orderByDesc(MesNonconformingRecord::getCreateTime);
         Page<MesNonconformingRecord> page = ncrMapper.selectPage(
                 pageOf(request.getCurrent(), request.getSize()), wrapper);

@@ -55,6 +55,9 @@ public class MesMasterDataVO implements Serializable {
     /** 车间负责人 */
     private String managerName;
 
+    /** 归属部门 ID（仅车间有值；为空表示未归属，仅全量范围可见） */
+    private Long deptId;
+
     /** 班组长 */
     private String leaderName;
 

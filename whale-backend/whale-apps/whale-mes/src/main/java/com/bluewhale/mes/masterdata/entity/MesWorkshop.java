@@ -19,4 +19,12 @@ public class MesWorkshop extends MesMasterDataEntity {
 
     /** 车间负责人 */
     private String managerName;
+
+    /**
+     * 归属部门 ID（auth 部门树）。
+     *
+     * <p>数据范围只认这一处映射：产线、工作中心、班组都由车间派生。
+     * 为空表示未归属，仅全量范围可见。</p>
+     */
+    private Long deptId;
 }

@@ -5,6 +5,9 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
+import com.bluewhale.mes.common.scope.MesVisibleOrg;
 import com.bluewhale.mes.common.support.MesCodeGenerator;
 import com.bluewhale.mes.converter.MesConverter;
 import com.bluewhale.mes.dispatch.dto.MesDispatchRequest;
@@ -242,6 +245,7 @@ public class MesDispatchServiceImpl implements MesDispatchService {
         }
         MesProductionLine line = requireLine(request.getLineId());
         MesTeam team = request.getTeamId() == null ? null : requireTeam(request.getTeamId());
+        assertDispatchTargetVisible(line, team);
         MesDispatchOrder order = buildDispatchOrder(tasks, line, team, request.getRemark());
         dispatchOrderMapper.insert(order);
         insertDispatchLines(order, tasks);
@@ -288,6 +292,7 @@ public class MesDispatchServiceImpl implements MesDispatchService {
                 MesWorkOrderTask::getOperationCode, request.getOperationCode());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesWorkOrderTask::getStatus, request.getStatus());
         wrapper.eq(StringUtils.hasText(request.getPriority()), MesWorkOrderTask::getPriority, request.getPriority());
+        MesScopeQuery.byWorkCenter(wrapper, MesScopeHolder.current(), MesWorkOrderTask::getWorkCenterId);
         wrapper.orderByDesc(MesWorkOrderTask::getCreateTime).orderByAsc(MesWorkOrderTask::getSeqNo);
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
         Page<MesWorkOrderTask> page = taskMapper.selectPage(new Page<>(request.getCurrent(), size), wrapper);
@@ -298,17 +303,20 @@ public class MesDispatchServiceImpl implements MesDispatchService {
     @Override
     public MesBoardVO board(Long lineId, Long teamId) {
         LocalDate boardDate = LocalDate.now();
-        List<Long> scopedTaskIds = scopedTaskIds(lineId, teamId);
-        List<MesWorkOrderTask> tasks = loadBoardTasks(scopedTaskIds);
+        List<Long> lineTaskIds = scopedTaskIds(lineId, teamId);
+        List<MesWorkOrderTask> tasks = loadBoardTasks(lineTaskIds, MesScopeHolder.current());
+        // 任务 ID 是全量口径的唯一来源：后续报工、异常都按它收口，避免「子查询只过滤任务、
+        // 报工仍按全量」的半过滤状态
+        List<Long> visibleTaskIds = tasks.stream().map(MesWorkOrderTask::getId).toList();
         LocalDateTime dayStart = boardDate.atStartOfDay();
         LocalDateTime dayEnd = boardDate.plusDays(1).atStartOfDay();
         MesBoardVO board = new MesBoardVO();
         board.setBoardDate(boardDate);
         board.setTargetQuantity(sumTarget(tasks, dayStart, dayEnd));
-        board.setCompletedQuantity(sumReports(scopedTaskIds, dayStart, dayEnd, true));
-        board.setDefectQuantity(sumReports(scopedTaskIds, dayStart, dayEnd, false));
+        board.setCompletedQuantity(sumReports(visibleTaskIds, dayStart, dayEnd, true));
+        board.setDefectQuantity(sumReports(visibleTaskIds, dayStart, dayEnd, false));
         board.setAchievementRate(achievementRate(board.getCompletedQuantity(), board.getTargetQuantity()));
-        board.setExceptionCount(countOpenExceptions(scopedTaskIds));
+        board.setExceptionCount(countOpenExceptions(visibleTaskIds));
         board.setActiveTaskCount(tasks.stream()
                 .filter(task -> TASK_IN_PROGRESS.equals(task.getStatus()) || TASK_PAUSED.equals(task.getStatus()))
                 .count());
@@ -565,6 +573,30 @@ public class MesDispatchServiceImpl implements MesDispatchService {
     }
 
     /**
+     * 校验派工目标在当前数据范围内。
+     *
+     * <p>写操作只做「目标车间可见」这一道闸：可见范围之外的产线/班组不允许被本车间的计划员把任务派过去。
+     * 不校验任务本身——任务可见性已在列表与看板收口，派工入口只能从可见任务勾选。</p>
+     *
+     * @param line 产线
+     * @param team 班组，可为 null
+     */
+    private void assertDispatchTargetVisible(MesProductionLine line, MesTeam team) {
+        MesVisibleOrg org = MesScopeHolder.current();
+        if (org == null || org.isAll()) {
+            return;
+        }
+        if (!org.getLineIds().contains(line.getId())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "biz.mes.dispatch.line-out-of-data-scope",
+                    "产线不在当前数据范围内：{0}", line.getCode());
+        }
+        if (team != null && !org.getTeamIds().contains(team.getId())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "biz.mes.dispatch.team-out-of-data-scope",
+                    "班组不在当前数据范围内：{0}", team.getCode());
+        }
+    }
+
+    /**
      * 加载并校验产线
      *
      * @param lineId 产线 ID
@@ -745,17 +777,23 @@ public class MesDispatchServiceImpl implements MesDispatchService {
     }
 
     /**
-     * 加载看板任务
+     * 加载看板任务。
      *
-     * @param taskIds 任务范围；{@code null} 表示全部
+     * <p>两个条件取交集：调用方传入的产线/班组范围（{@code taskIds} 为 {@code null} 表示不限），
+     * 以及当前请求的车间数据范围。数据范围必须在库里过滤而不是内存过滤——
+     * 看板是高频轮询接口，把全租户任务拉回来再筛会随工单量线性变慢。</p>
+     *
+     * @param taskIds 产线/班组范围内任务 ID；{@code null} 表示不限
+     * @param org     当前请求组织范围，可为 {@code null}（不过滤）
      * @return 任务列表
      */
-    private List<MesWorkOrderTask> loadBoardTasks(List<Long> taskIds) {
+    private List<MesWorkOrderTask> loadBoardTasks(List<Long> taskIds, MesVisibleOrg org) {
         if (taskIds != null && taskIds.isEmpty()) {
             return List.of();
         }
         LambdaQueryWrapper<MesWorkOrderTask> wrapper = new LambdaQueryWrapper<>();
         wrapper.in(taskIds != null, MesWorkOrderTask::getId, taskIds);
+        MesScopeQuery.byWorkCenter(wrapper, org, MesWorkOrderTask::getWorkCenterId);
         return taskMapper.selectList(wrapper);
     }
 

@@ -72,6 +72,17 @@ whale:
     integration:
       # ERP 内网基地址（容器内用容器名，如 http://bw-erp:9001）；为空时不回传
       erp-base-url: ${WHALE_ERP_URL:}
+    # 数据范围：每个带身份请求向 auth 内网解析一次「部门子树 + 默认范围」，按 TTL 缓存。
+    # 部门只映射到车间（mes_md_workshop.dept_id），产线/工作中心/班组由车间派生。
+    # auth 不可达或车间未绑定部门时降级为空车间（失败关闭）；enabled=false 退回纯功能权限口径。
+    data-scope:
+      enabled: ${WHALE_MES_DATA_SCOPE_ENABLED:true}
+      cache-ttl-seconds: ${WHALE_MES_DATA_SCOPE_CACHE_TTL_SECONDS:60}
+      failure-cache-ttl-seconds: ${WHALE_MES_DATA_SCOPE_FAILURE_CACHE_TTL_SECONDS:5}
+      cache-max-entries: ${WHALE_MES_DATA_SCOPE_CACHE_MAX_ENTRIES:5000}
+      org-cache-ttl-seconds: ${WHALE_MES_DATA_SCOPE_ORG_CACHE_TTL_SECONDS:60}
+      connect-timeout-millis: ${WHALE_MES_DATA_SCOPE_CONNECT_TIMEOUT:300}
+      read-timeout-millis: ${WHALE_MES_DATA_SCOPE_READ_TIMEOUT:800}
   # 概览契约（三维王城数据厅 - 工部坊）：SDK 注册 GET /mes/overview，本服务只提供 provider。
   # 路径带服务前缀（REQ-ARCH-003：网关不剥前缀）；TTL 30s 对应前端 30s 轮询。
   # timeout 3s 比 ERP 宽：综合看板要串四个域（生产/质量/设备/人员），ERP 只查一张快照表。

@@ -6,6 +6,8 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.mes.common.support.MesCodeGenerator;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.trace.dto.MesLineSideMovementQueryRequest;
 import com.bluewhale.mes.trace.dto.MesLineSideOperationRequest;
 import com.bluewhale.mes.trace.dto.MesLineSideStockQueryRequest;
@@ -82,6 +84,7 @@ public class MesLineSideServiceImpl implements MesLineSideService {
                 MesLineSideStock::getWarehouseCode, request.getWarehouseCode());
         wrapper.eq(StringUtils.hasText(request.getItemCode()), MesLineSideStock::getItemCode, request.getItemCode());
         wrapper.eq(StringUtils.hasText(request.getBatchNo()), MesLineSideStock::getBatchNo, request.getBatchNo());
+        MesScopeQuery.byLine(wrapper, MesScopeHolder.current(), MesLineSideStock::getLineId);
         wrapper.orderByDesc(MesLineSideStock::getUpdateTime);
         long size = Math.min(Math.max(request.getSize() == null ? 20L : request.getSize(), 1L), MAX_PAGE_SIZE);
         long current = Math.max(request.getCurrent() == null ? 1L : request.getCurrent(), 1L);
@@ -162,6 +165,7 @@ public class MesLineSideServiceImpl implements MesLineSideService {
                 MesLineSideMovement::getBatchNo, request.getBatchNo());
         wrapper.eq(StringUtils.hasText(request.getMovementType()),
                 MesLineSideMovement::getMovementType, request.getMovementType());
+        MesScopeQuery.byLine(wrapper, MesScopeHolder.current(), MesLineSideMovement::getLineId);
         wrapper.orderByDesc(MesLineSideMovement::getOccurredAt);
         long size = Math.min(Math.max(request.getSize() == null ? 20L : request.getSize(), 1L), MAX_PAGE_SIZE);
         long current = Math.max(request.getCurrent() == null ? 1L : request.getCurrent(), 1L);
@@ -209,6 +213,7 @@ public class MesLineSideServiceImpl implements MesLineSideService {
         wrapper.eq(request.getLineId() != null, MesReplenishment::getLineId, request.getLineId());
         wrapper.eq(StringUtils.hasText(request.getItemCode()), MesReplenishment::getItemCode, request.getItemCode());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesReplenishment::getStatus, request.getStatus());
+        MesScopeQuery.byLine(wrapper, MesScopeHolder.current(), MesReplenishment::getLineId);
         wrapper.orderByDesc(MesReplenishment::getRequestedAt);
         long size = Math.min(Math.max(request.getSize() == null ? 20L : request.getSize(), 1L), MAX_PAGE_SIZE);
         long current = Math.max(request.getCurrent() == null ? 1L : request.getCurrent(), 1L);

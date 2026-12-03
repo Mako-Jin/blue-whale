@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.common.support.MesCodeGenerator;
 import com.bluewhale.mes.quality.dto.MesInspectionDefectRequest;
 import com.bluewhale.mes.quality.dto.MesInspectionJudgeRequest;
@@ -178,6 +180,7 @@ public class MesInspectionServiceImpl implements MesInspectionService {
         wrapper.eq(StringUtils.hasText(request.getInspectionType()),
                 MesInspectionPlan::getInspectionType, request.getInspectionType());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesInspectionPlan::getStatus, request.getStatus());
+        MesScopeQuery.byLine(wrapper, MesScopeHolder.current(), MesInspectionPlan::getLineId);
         wrapper.orderByDesc(MesInspectionPlan::getCreateTime);
         Page<MesInspectionPlan> page = planMapper.selectPage(pageOf(request.getCurrent(), request.getSize()), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toPlanVo).toList(),
@@ -243,6 +246,8 @@ public class MesInspectionServiceImpl implements MesInspectionService {
         wrapper.eq(StringUtils.hasText(request.getOperationCode()),
                 MesInspectionTask::getOperationCode, request.getOperationCode());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesInspectionTask::getStatus, request.getStatus());
+        MesScopeQuery.byTaskOrLine(wrapper, MesScopeHolder.current(),
+                MesInspectionTask::getExecTaskId, MesInspectionTask::getLineId);
         wrapper.orderByDesc(MesInspectionTask::getCreateTime);
         Page<MesInspectionTask> page = taskMapper.selectPage(pageOf(request.getCurrent(), request.getSize()), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toTaskVo).toList(),

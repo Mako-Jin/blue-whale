@@ -6,6 +6,8 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.mes.common.support.MesCodeGenerator;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.equipment.dto.MesEquipmentQueryRequest;
 import com.bluewhale.mes.equipment.dto.MesEquipmentSaveRequest;
 import com.bluewhale.mes.equipment.dto.MesEquipmentStatusChangeRequest;
@@ -199,6 +201,7 @@ public class MesEquipmentServiceImpl implements MesEquipmentService {
                 .eq(StringUtils.hasText(request.getStatus()), MesEquipment::getStatus, request.getStatus())
                 .eq(request.getEnabled() != null, MesEquipment::getEnabled, request.getEnabled())
                 .orderByDesc(MesEquipment::getCreateTime);
+        MesScopeQuery.byWorkshop(wrapper, MesScopeHolder.current(), MesEquipment::getWorkshopId);
         Page<MesEquipment> page = equipmentMapper.selectPage(newPage(request.getCurrent(), request.getSize()),
                 wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toEquipmentVO).collect(Collectors.toList()),
@@ -300,6 +303,7 @@ public class MesEquipmentServiceImpl implements MesEquipmentService {
         LambdaQueryWrapper<MesEquipmentStatusEvent> wrapper = new LambdaQueryWrapper<MesEquipmentStatusEvent>()
                 .eq(equipmentId != null, MesEquipmentStatusEvent::getEquipmentId, equipmentId)
                 .orderByDesc(MesEquipmentStatusEvent::getOccurredAt);
+        MesScopeQuery.byEquipmentId(wrapper, MesScopeHolder.current(), MesEquipmentStatusEvent::getEquipmentId);
         Page<MesEquipmentStatusEvent> page = statusEventMapper.selectPage(newPage(current, size), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toStatusEventVO).collect(Collectors.toList()),
                 page.getTotal(), page.getCurrent(), page.getSize());
@@ -311,6 +315,7 @@ public class MesEquipmentServiceImpl implements MesEquipmentService {
         LambdaQueryWrapper<MesEquipmentDowntime> wrapper = new LambdaQueryWrapper<MesEquipmentDowntime>()
                 .eq(equipmentId != null, MesEquipmentDowntime::getEquipmentId, equipmentId)
                 .orderByDesc(MesEquipmentDowntime::getStartAt);
+        MesScopeQuery.byEquipmentId(wrapper, MesScopeHolder.current(), MesEquipmentDowntime::getEquipmentId);
         Page<MesEquipmentDowntime> page = downtimeMapper.selectPage(newPage(current, size), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toDowntimeVO).collect(Collectors.toList()),
                 page.getTotal(), page.getCurrent(), page.getSize());
@@ -370,6 +375,7 @@ public class MesEquipmentServiceImpl implements MesEquipmentService {
                         request.getEquipmentCode())
                 .eq(StringUtils.hasText(request.getStatus()), MesMaintenancePlan::getStatus, request.getStatus())
                 .orderByAsc(MesMaintenancePlan::getNextDueAt);
+        MesScopeQuery.byEquipmentId(wrapper, MesScopeHolder.current(), MesMaintenancePlan::getEquipmentId);
         Page<MesMaintenancePlan> page = maintenancePlanMapper.selectPage(newPage(request.getCurrent(),
                 request.getSize()), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toMaintenancePlanVO).collect(Collectors.toList()),
@@ -424,6 +430,7 @@ public class MesEquipmentServiceImpl implements MesEquipmentService {
                         request.getEquipmentCode())
                 .eq(StringUtils.hasText(request.getStatus()), MesMaintenanceOrder::getStatus, request.getStatus())
                 .orderByAsc(MesMaintenanceOrder::getDueAt);
+        MesScopeQuery.byEquipmentId(wrapper, MesScopeHolder.current(), MesMaintenanceOrder::getEquipmentId);
         Page<MesMaintenanceOrder> page = maintenanceOrderMapper.selectPage(newPage(request.getCurrent(),
                 request.getSize()), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toMaintenanceOrderVO).collect(Collectors.toList()),
@@ -560,6 +567,7 @@ public class MesEquipmentServiceImpl implements MesEquipmentService {
                 .eq(StringUtils.hasText(request.getStatus()), MesRepairOrder::getStatus, request.getStatus())
                 .eq(StringUtils.hasText(request.getSeverity()), MesRepairOrder::getSeverity, request.getSeverity())
                 .orderByDesc(MesRepairOrder::getReportedAt);
+        MesScopeQuery.byEquipmentId(wrapper, MesScopeHolder.current(), MesRepairOrder::getEquipmentId);
         Page<MesRepairOrder> page = repairOrderMapper.selectPage(newPage(request.getCurrent(), request.getSize()),
                 wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toRepairOrderVO).collect(Collectors.toList()),
@@ -835,6 +843,7 @@ public class MesEquipmentServiceImpl implements MesEquipmentService {
                         request.getShiftCode())
                 .orderByDesc(MesOeeSnapshot::getShiftDate)
                 .orderByAsc(MesOeeSnapshot::getShiftCode);
+        MesScopeQuery.byEquipmentId(wrapper, MesScopeHolder.current(), MesOeeSnapshot::getEquipmentId);
         Page<MesOeeSnapshot> page = oeeSnapshotMapper.selectPage(newPage(request.getCurrent(), request.getSize()),
                 wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toOeeVO).collect(Collectors.toList()),

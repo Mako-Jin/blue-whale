@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.converter.MesConverter;
 import com.bluewhale.mes.dto.MesWorkOrderQueryRequest;
 import com.bluewhale.mes.dto.MesWorkOrderSaveRequest;
@@ -89,6 +91,7 @@ public class MesWorkOrderServiceImpl implements MesWorkOrderService {
         wrapper.like(StringUtils.hasText(request.getItemCode()), MesWorkOrder::getItemCode, request.getItemCode());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesWorkOrder::getStatus, request.getStatus());
         wrapper.eq(StringUtils.hasText(request.getPriority()), MesWorkOrder::getPriority, request.getPriority());
+        MesScopeQuery.byWorkOrderId(wrapper, MesScopeHolder.current(), MesWorkOrder::getId);
         wrapper.orderByDesc(MesWorkOrder::getCreateTime);
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
         Page<MesWorkOrder> page = mesWorkOrderMapper.selectPage(new Page<>(request.getCurrent(), size), wrapper);

@@ -6,6 +6,8 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.mes.common.support.MesCodeGenerator;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.dispatch.dto.MesScheduleActionRequest;
 import com.bluewhale.mes.dispatch.dto.MesScheduleGenerateRequest;
 import com.bluewhale.mes.dispatch.dto.MesScheduleQueryRequest;
@@ -243,6 +245,7 @@ public class MesSchedulingServiceImpl implements MesSchedulingService {
         wrapper.like(StringUtils.hasText(request.getWorkOrderCode()),
                 MesSchedulePlan::getWorkOrderCode, request.getWorkOrderCode());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesSchedulePlan::getStatus, request.getStatus());
+        MesScopeQuery.bySchedulePlanId(wrapper, MesScopeHolder.current(), MesSchedulePlan::getId);
         wrapper.orderByDesc(MesSchedulePlan::getPlanDate).orderByDesc(MesSchedulePlan::getId);
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
         long current = Math.max(request.getCurrent(), 1L);

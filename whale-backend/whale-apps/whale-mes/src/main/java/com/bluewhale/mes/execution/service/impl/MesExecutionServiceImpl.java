@@ -26,6 +26,8 @@ import com.bluewhale.mes.execution.entity.MesMaterialIssue;
 import com.bluewhale.mes.execution.entity.MesMaterialIssueLine;
 import com.bluewhale.mes.execution.entity.MesMaterialReturn;
 import com.bluewhale.mes.execution.entity.MesProductionReport;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.execution.entity.MesReportDefect;
 import com.bluewhale.mes.execution.entity.MesWipSnapshot;
 import com.bluewhale.mes.execution.mapper.MesExceptionActionMapper;
@@ -303,6 +305,7 @@ public class MesExecutionServiceImpl implements MesExecutionService {
         wrapper.like(StringUtils.hasText(request.getWorkOrderCode()),
                 MesProductionReport::getWorkOrderCode, request.getWorkOrderCode());
         wrapper.like(StringUtils.hasText(request.getReportNo()), MesProductionReport::getReportNo, request.getReportNo());
+        MesScopeQuery.byTaskId(wrapper, MesScopeHolder.current(), MesProductionReport::getTaskId);
         wrapper.orderByDesc(MesProductionReport::getReportedAt);
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
         Page<MesProductionReport> page = reportMapper.selectPage(new Page<>(request.getCurrent(), size), wrapper);
@@ -314,6 +317,7 @@ public class MesExecutionServiceImpl implements MesExecutionService {
     public List<MesWipVO> wip(Long workOrderId) {
         LambdaQueryWrapper<MesWipSnapshot> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(workOrderId != null, MesWipSnapshot::getWorkOrderId, workOrderId);
+        MesScopeQuery.byWorkOrderId(wrapper, MesScopeHolder.current(), MesWipSnapshot::getWorkOrderId);
         wrapper.orderByDesc(MesWipSnapshot::getSnapshotTime);
         return wipMapper.selectList(wrapper).stream().map(this::toWipVo).toList();
     }

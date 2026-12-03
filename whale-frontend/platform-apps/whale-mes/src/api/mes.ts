@@ -154,6 +154,8 @@ export interface MesMasterData {
   address?: string;
   /** 车间负责人 */
   managerName?: string;
+  /** 归属部门 ID（仅车间；为空表示未归属，仅全量权限可见） */
+  deptId?: string;
   /** 班组长 */
   leaderName?: string;
   /** 班次开始时间 */
@@ -199,6 +201,19 @@ export function pageMesMasterData(
 /** 查询启用状态的主数据选项 */
 export function listMesMasterDataOptions(kind: MasterDataKind): Promise<MesMasterData[]> {
   return http.get<MesMasterData[]>(`/mes/v1/master-data/${kind}/options`);
+}
+
+/** 部门树节点（来自 auth `/dept/v1/tree`） */
+export interface MesDeptNode {
+  id: string;
+  parentId?: string;
+  deptName: string;
+  children?: MesDeptNode[];
+}
+
+/** 拉取部门树：车间归属部门下拉用（数据范围只认这一处映射） */
+export function listMesDeptTree(): Promise<MesDeptNode[]> {
+  return http.get<MesDeptNode[]>('/dept/v1/tree');
 }
 
 /** 保存车间主数据（无 id 走新增，有 id 走编辑） */

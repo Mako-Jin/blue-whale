@@ -71,6 +71,9 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
 
     private final MesMasterDataConverter converter;
 
+    /** 组织范围展开（主数据变更后需失效其缓存，否则新绑定的部门要等 TTL 才生效） */
+    private final MesOrgScopeProviderImpl orgScopeProvider;
+
     @Override
     public PageResult<MesMasterDataVO> page(MasterDataKind kind, MesMasterDataQueryRequest request) {
         QueryWrapper<MesMasterDataEntity> wrapper = new QueryWrapper<>();
@@ -108,6 +111,7 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
         }
         validate(kind, entity, null);
         mapper(kind).insert(entity);
+        orgScopeProvider.evict();
         return converter.toVo(entity);
     }
 
@@ -118,6 +122,7 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
         apply(entity, request);
         validate(kind, entity, id);
         mapper(kind).updateById(entity);
+        orgScopeProvider.evict();
         return converter.toVo(entity);
     }
 
@@ -127,6 +132,7 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
         MesMasterDataEntity entity = requireEntity(kind, id);
         assertNotReferenced(kind, entity.getId());
         mapper(kind).deleteById(id);
+        orgScopeProvider.evict();
     }
 
     @Override
@@ -194,6 +200,9 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
     private void applyWorkshop(MesWorkshop entity, MesMasterDataSaveRequest request) {
         entity.setAddress(request.getAddress());
         entity.setManagerName(request.getManagerName());
+        // 允许清空归属：显式传 0 视为解除绑定，避免「改不动」的死角
+        entity.setDeptId(request.getDeptId() == null || request.getDeptId() <= 0
+                ? null : request.getDeptId());
     }
 
     /**

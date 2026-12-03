@@ -20,6 +20,8 @@ import com.bluewhale.mes.masterdata.mapper.MesRoutingSnapshotMapper;
 import com.bluewhale.mes.masterdata.mapper.MesStationMapper;
 import com.bluewhale.mes.masterdata.mapper.MesTeamMapper;
 import com.bluewhale.mes.masterdata.mapper.MesWorkCenterMapper;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.workforce.dto.MesHandoverConfirmRequest;
 import com.bluewhale.mes.workforce.dto.MesHandoverQueryRequest;
 import com.bluewhale.mes.workforce.dto.MesHandoverSaveRequest;
@@ -213,6 +215,7 @@ public class MesWorkforceServiceImpl implements MesWorkforceService {
                 .eq(request.getPrimaryOperator() != null, MesTeamMember::getPrimaryOperator,
                         request.getPrimaryOperator())
                 .orderByDesc(MesTeamMember::getCreateTime);
+        MesScopeQuery.byTeam(wrapper, MesScopeHolder.current(), MesTeamMember::getTeamId);
         Page<MesTeamMember> page = teamMemberMapper.selectPage(newPage(request.getCurrent(), request.getSize()),
                 wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toTeamMemberVO).collect(Collectors.toList()),
@@ -289,6 +292,7 @@ public class MesWorkforceServiceImpl implements MesWorkforceService {
                 .eq(StringUtils.hasText(request.getStatus()), MesShiftAssignment::getStatus, request.getStatus())
                 .orderByDesc(MesShiftAssignment::getShiftDate)
                 .orderByAsc(MesShiftAssignment::getShiftCode);
+        MesScopeQuery.byTeam(wrapper, MesScopeHolder.current(), MesShiftAssignment::getTeamId);
         Page<MesShiftAssignment> page = shiftAssignmentMapper.selectPage(
                 newPage(request.getCurrent(), request.getSize()), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toShiftAssignmentVO).collect(Collectors.toList()),
@@ -348,6 +352,7 @@ public class MesWorkforceServiceImpl implements MesWorkforceService {
                 .eq(StringUtils.hasText(request.getStatus()), MesHandover::getStatus, request.getStatus())
                 .orderByDesc(MesHandover::getHandoverDate)
                 .orderByDesc(MesHandover::getCreateTime);
+        MesScopeQuery.byTeam(wrapper, MesScopeHolder.current(), MesHandover::getTeamId);
         Page<MesHandover> page = handoverMapper.selectPage(newPage(request.getCurrent(), request.getSize()),
                 wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toHandoverVO).collect(Collectors.toList()),
@@ -415,6 +420,7 @@ public class MesWorkforceServiceImpl implements MesWorkforceService {
                 .eq(StringUtils.hasText(request.getStatus()), MesWorkHour::getStatus, request.getStatus())
                 .orderByDesc(MesWorkHour::getWorkDate)
                 .orderByDesc(MesWorkHour::getStartAt);
+        MesScopeQuery.byTaskId(wrapper, MesScopeHolder.current(), MesWorkHour::getTaskId);
         Page<MesWorkHour> page = workHourMapper.selectPage(newPage(request.getCurrent(), request.getSize()),
                 wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toWorkHourVO).collect(Collectors.toList()),
@@ -451,6 +457,7 @@ public class MesWorkforceServiceImpl implements MesWorkforceService {
                 .eq(request.getLocked() != null, MesPerformanceStat::getLocked, request.getLocked())
                 .orderByDesc(MesPerformanceStat::getWorkDate)
                 .orderByAsc(MesPerformanceStat::getEmployeeId);
+        MesScopeQuery.byTeam(wrapper, MesScopeHolder.current(), MesPerformanceStat::getTeamId);
         Page<MesPerformanceStat> page = performanceStatMapper.selectPage(
                 newPage(request.getCurrent(), request.getSize()), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toPerformanceVO).collect(Collectors.toList()),

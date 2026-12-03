@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
 import com.bluewhale.mes.quality.dto.MesReworkActionRequest;
 import com.bluewhale.mes.quality.dto.MesReworkQueryRequest;
 import com.bluewhale.mes.quality.entity.MesReworkOrder;
@@ -54,6 +56,8 @@ public class MesReworkServiceImpl implements MesReworkService {
         wrapper.eq(request.getWorkOrderId() != null,
                 MesReworkOrder::getWorkOrderId, request.getWorkOrderId());
         wrapper.eq(StringUtils.hasText(request.getStatus()), MesReworkOrder::getStatus, request.getStatus());
+        MesScopeQuery.byWorkOrderOrTask(wrapper, MesScopeHolder.current(),
+                MesReworkOrder::getWorkOrderId, MesReworkOrder::getExecTaskId);
         wrapper.orderByDesc(MesReworkOrder::getCreateTime);
         Page<MesReworkOrder> page = reworkMapper.selectPage(pageOf(request.getCurrent(), request.getSize()), wrapper);
         return PageResult.of(page.getRecords().stream().map(this::toVo).toList(),

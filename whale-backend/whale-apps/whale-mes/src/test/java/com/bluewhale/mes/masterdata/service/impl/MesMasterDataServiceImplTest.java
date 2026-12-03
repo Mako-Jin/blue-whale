@@ -83,6 +83,9 @@ class MesMasterDataServiceImplTest {
     @Mock
     private MesMasterDataConverter converter;
 
+    @Mock
+    private MesOrgScopeProviderImpl orgScopeProvider;
+
     @InjectMocks
     private MesMasterDataServiceImpl mesMasterDataService;
 

@@ -64,6 +64,15 @@ public class MesMasterDataSaveRequest {
     @Size(max = 64, message = "{validation.mes.mes-master-data.manager-name-size}")
     private String managerName;
 
+    /**
+     * 归属部门 ID（仅车间使用）。
+     *
+     * <p>为空表示本次不改动；传 0 表示解除绑定。部门在 auth 库，MES 不做跨库外键校验；
+     * 填了不存在的部门只会让该车间对受限用户不可见，不会放大任何人的可见范围。</p>
+     */
+    @Min(value = 0, message = "{validation.mes.mes-master-data.dept-id-min}")
+    private Long deptId;
+
     /** 班组长 */
     @Size(max = 64, message = "{validation.mes.mes-master-data.leader-name-size}")
     private String leaderName;
