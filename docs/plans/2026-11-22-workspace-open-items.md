@@ -181,6 +181,7 @@
 | CRM 侧数据范围接入（D10 / M0-5） | 已完成（2026-12-03，分两轮）：①`AuthDataScopeResolver` 带 TTL + 负缓存直连 auth，`CrmDataScopeFilter` 按请求解析并注入 `CrmActor`；②**六个上下文全部收口**——客户、线索、商机、合同台账、报价、销售订单、开票申请、回款计划、应收快照、活动、触达、培育任务、伙伴、伙伴报单、退货申请、工单、行动项共 17 个聚合，`page/count/list` 显式接收 `CrmDataScope`，SQL 条件集中在 `CrmScopeQuery`（工单走 `applyWithAssignee`，保留「处理人可见」）；写操作一律只放宽到负责人本人，不随部门范围放宽。CRM 全量 404 项测试 + 9 条 ArchUnit + Checkstyle 0 违规 |
 | 三员分立：应用 DB 账号按表收权 | 已完成（2026-12-03）：`scripts/verify/three-admin-db-grants.sql` 收权模板 + 表级/全库级两条验证断言，与代码门禁、数据库触发器构成三层防线 |
 | 三员分立：`super_admin` 在线硬旁路拦截 | 已完成（2026-12-03）：auth `SuperAdminProperties`（`whale.auth.super-admin.enabled`）关闭后按停用拒绝登录与存量令牌，`PermissionInterceptor` 同步取消放行；网关 `whale.gateway.super-admin-enabled` 剥离角色头；auth/gateway 相关单测全绿 |
+| 视频/音乐/CRM/OA 代码侧回归 | 已完成（2026-12-03）：`whale-video` 165、`whale-music` 212、`whale-crm` 404、`whale-oa` 299 项单测全绿（含各模块 Flyway 迁移守卫/架构测试）；运行期验证（建库迁移实跑、起服冒烟、B-09 逐页点检、浏览器联调）仍需 MySQL+Redis+Nacos 环境，未伪称已验证 |
 | ERP 外部 BI 接入契约 | 已完成（2026-12-03）：V67 数据集注册表 + `v_erp_bi_catalog` + 库存视图补 `snapshot_at`，5 个只读数据集契约与收权模板（仅视图/无写/无基表三条断言）；ERP 迁移守卫 55 项全绿 |
 | 网关 Nacos 路由迁移制品 | 已完成（2026-12-03）：55 条动态路由制品 + 生成/校验/发布/回读脚本；剩余仅目标环境执行发布 |
 | PDM 下载票据与 DEPT ACL | 已完成（2026-12-03）：无状态 HMAC 短时票据（绑定用户/文档/版本，前端先取票再下载）+ DEPT 主体 ACL（复用 auth 数据范围，失败降级不命中）；PDM 240 项测试全绿 |
