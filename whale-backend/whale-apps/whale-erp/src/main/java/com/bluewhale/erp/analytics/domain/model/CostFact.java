@@ -25,6 +25,9 @@ public class CostFact {
     /** 仓库ID */
     private Long warehouseId;
 
+    /** 仓库名称 */
+    private String warehouseName;
+
     /** 发生日期 */
     private LocalDate occurredDate;
 

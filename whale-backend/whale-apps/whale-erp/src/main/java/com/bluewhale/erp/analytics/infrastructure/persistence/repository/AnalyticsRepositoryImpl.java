@@ -216,6 +216,7 @@ public class AnalyticsRepositoryImpl implements AnalyticsRepository {
         fact.setItemCode(entity.getItemCode());
         fact.setItemName(entity.getItemName());
         fact.setWarehouseId(entity.getWarehouseId());
+        fact.setWarehouseName(entity.getWarehouseName());
         fact.setQuantity(entity.getQuantity());
         fact.setShippedQuantity(entity.getShippedQuantity());
         fact.setAmount(entity.getAmount());
@@ -234,6 +235,7 @@ public class AnalyticsRepositoryImpl implements AnalyticsRepository {
         fact.setItemCode(entity.getItemCode());
         fact.setItemName(entity.getItemName());
         fact.setWarehouseId(entity.getWarehouseId());
+        fact.setWarehouseName(entity.getWarehouseName());
         fact.setOccurredDate(entity.getOccurredDate());
         fact.setQuantity(entity.getQuantity());
         fact.setAmount(entity.getAmount());

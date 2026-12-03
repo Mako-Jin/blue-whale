@@ -4,7 +4,7 @@
 |---|---|
 | 状态 | 只读数据源 + 访问契约 + 收权模板已交付（2026-12-03）；外部 BI 工具选型与连接配置由实施阶段完成 |
 | 关联需求 | REQ-DATA（分析只读消费）、D14（数据保留/归档决策） |
-| 落点 | `whale-erp` 迁移 `V67__bi_external_contract.sql`、`scripts/verify/erp-bi-readonly-grants.sql` |
+| 落点 | `whale-erp` 迁移 `V67__bi_external_contract.sql`（数据集注册）、`V68__bi_fact_warehouse_name.sql`（事实视图补仓库名称）、`scripts/verify/erp-bi-readonly-grants.sql` |
 | 台账 | ERP M6 剩余「外部 BI 接入」；[workspace-open-items](../plans/2026-11-22-workspace-open-items.md) §1.2.6 |
 
 ## 1. 设计约束
@@ -27,15 +27,15 @@
 
 列契约（全部含 `tenant_id`）：
 
-- **销售**：`doc_no, doc_date, customer_id, customer_name, item_id, item_code, item_name, warehouse_id, quantity, shipped_quantity, amount`
-- **成本**：`item_id, item_code, item_name, warehouse_id, occurred_date, quantity, amount`
+- **销售**：`doc_no, doc_date, customer_id, customer_name, item_id, item_code, item_name, warehouse_id, quantity, shipped_quantity, amount, warehouse_name`
+- **成本**：`item_id, item_code, item_name, warehouse_id, occurred_date, quantity, amount, warehouse_name`
 - **库存**：`item_id, item_code, item_name, warehouse_id, quantity, amount, snapshot_at`
 - **应收**：`doc_no, customer_id, customer_name, doc_date, due_date, amount, settled_amount, bad_debt_amount, status`
 - **质量**：`ncr_no, source_no, item_id, item_code, item_name, quantity, status, cost_amount, created_at`
 
 ## 3. 接入步骤
 
-1. DBA 执行 `V67__bi_external_contract.sql`（由 Flyway 随 ERP 发布自动执行），确认 `SELECT * FROM v_erp_bi_catalog` 返回 5 行。
+1. DBA 执行 `V67__bi_external_contract.sql`、`V68__bi_fact_warehouse_name.sql`（均由 Flyway 随 ERP 发布自动执行），确认 `SELECT * FROM v_erp_bi_catalog` 返回 5 行。
 2. DBA 替换 `scripts/verify/erp-bi-readonly-grants.sql` 中占位符并执行，三条验证全部 PASS。
 3. 外部 BI 使用该只读账号建立数据源，按 `v_erp_bi_catalog` 自动发现数据集；抽取任务必须带
    `WHERE tenant_id = ?`，并以登记的时间列做增量水位。
@@ -45,6 +45,8 @@
 
 - 新增数据集：先写迁移（`CREATE OR REPLACE VIEW` + `INSERT IGNORE` 注册），再追加授权；
   禁止修改已登记数据集的列语义，破坏性变更需新数据集编码。
+- 追加列：只能追加在原列之后（`V68` 补 `warehouse_name` 即此口径，Kingbase/PG 的
+  `CREATE OR REPLACE VIEW` 不允许在中间插列），已消费方的按名取值不受影响。
 - 停用数据集：`UPDATE erp_bi_external_dataset SET status='DISABLED'`（管理端操作），
   视图保留 1 个发布周期后再下线。
 - 回滚：撤销账号授权即可断开 BI；ERP 交易与报表不受影响。

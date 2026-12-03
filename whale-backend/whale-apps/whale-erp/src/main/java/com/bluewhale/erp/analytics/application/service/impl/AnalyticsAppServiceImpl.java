@@ -224,7 +224,7 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
                 }
                 case AnalyticsStatus.DIMENSION_WAREHOUSE -> {
                     key = valueOrId(fact.getWarehouseId(), fact.getWarehouseId());
-                    name = "仓库 #" + fact.getWarehouseId();
+                    name = warehouseName(fact.getWarehouseId(), fact.getWarehouseName());
                 }
                 case AnalyticsStatus.DIMENSION_PERIOD -> {
                     key = periodKey(fact.getOccurredDate());
@@ -297,7 +297,8 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
         return switch (dimension) {
             case AnalyticsStatus.DIMENSION_CUSTOMER -> valueOrNull(fact.getCustomerName(), "未指定客户");
             case AnalyticsStatus.DIMENSION_ITEM -> valueOrNull(fact.getItemName(), fact.getItemCode());
-            case AnalyticsStatus.DIMENSION_WAREHOUSE -> "仓库 #" + fact.getWarehouseId();
+            case AnalyticsStatus.DIMENSION_WAREHOUSE ->
+                    warehouseName(fact.getWarehouseId(), fact.getWarehouseName());
             case AnalyticsStatus.DIMENSION_PERIOD -> periodKey(fact.getDocDate());
             default -> throw ErpErrorCode.exception(ErpErrorCode.ANALYTICS_INVALID, "维度不支持");
         };
@@ -524,6 +525,17 @@ public class AnalyticsAppServiceImpl implements AnalyticsAppService {
      */
     private String valueOrNull(String value, String fallback) {
         return StringUtils.hasText(value) ? value : fallback;
+    }
+
+    /**
+     * 仓库维度展示名：优先仓库主数据名称，未关联到主数据时回落「仓库 #id」。
+     *
+     * @param warehouseId 仓库ID
+     * @param warehouseName 仓库名称
+     * @return 展示名
+     */
+    private String warehouseName(Long warehouseId, String warehouseName) {
+        return valueOrNull(warehouseName, "仓库 #" + warehouseId);
     }
 
     /**

@@ -27,6 +27,9 @@ public class CostFactEntity {
     /** 仓库ID */
     private Long warehouseId;
 
+    /** 仓库名称（只读关联仓库主数据，缺失为空） */
+    private String warehouseName;
+
     /** 发生日期 */
     private LocalDate occurredDate;
 

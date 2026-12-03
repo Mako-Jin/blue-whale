@@ -256,6 +256,32 @@ class ErpFlywayMigrationScriptTest {
     }
 
     /**
+     * V68 只读事实视图补仓库名称校验
+     *
+     * @throws IOException 读取脚本失败
+     */
+    @Test
+    @DisplayName("V68 事实视图补仓库名称且追加列在末尾")
+    void warehouseNameMigrationShouldExtendFactViews() throws IOException {
+        String content = Files.readString(MIGRATION_DIR.resolve("V68__bi_fact_warehouse_name.sql"),
+                StandardCharsets.UTF_8);
+        int salesIndex = content.indexOf("CREATE OR REPLACE VIEW v_erp_bi_sales_fact");
+        int costIndex = content.indexOf("CREATE OR REPLACE VIEW v_erp_bi_cost_fact");
+        assertTrue(salesIndex >= 0, "销售事实视图必须重建");
+        assertTrue(costIndex > salesIndex, "成本事实视图必须重建");
+        String salesView = content.substring(salesIndex, costIndex);
+        String costView = content.substring(costIndex);
+        assertTrue(salesView.contains("AS warehouse_name"), "销售事实视图须输出仓库名称");
+        assertTrue(costView.contains("AS warehouse_name"), "成本事实视图须输出仓库名称");
+        assertTrue(salesView.contains("LEFT JOIN erp_warehouse"), "仓库名称须只读关联仓库主数据");
+        assertTrue(costView.contains("LEFT JOIN erp_warehouse"), "仓库名称须只读关联仓库主数据");
+        assertTrue(salesView.indexOf("AS warehouse_name") > salesView.indexOf("AS amount"),
+                "追加列必须位于原列之后，Kingbase 的 CREATE OR REPLACE VIEW 不允许插入列");
+        assertTrue(costView.indexOf("AS warehouse_name") > costView.indexOf("AS amount"),
+                "追加列必须位于原列之后，Kingbase 的 CREATE OR REPLACE VIEW 不允许插入列");
+    }
+
+    /**
      * V9 退货表集合与单号/分录唯一键校验
      *
      * @throws IOException 读取脚本失败

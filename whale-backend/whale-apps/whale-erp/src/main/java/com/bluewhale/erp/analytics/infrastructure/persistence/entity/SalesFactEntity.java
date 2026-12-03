@@ -39,6 +39,9 @@ public class SalesFactEntity {
     /** 仓库ID */
     private Long warehouseId;
 
+    /** 仓库名称（只读关联仓库主数据，缺失为空） */
+    private String warehouseName;
+
     /** 订单数量 */
     private BigDecimal quantity;
 

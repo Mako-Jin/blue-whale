@@ -219,6 +219,74 @@ class AnalyticsAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("多维分析仓库维度优先展示仓库主数据名称")
+    void shouldAggregateRevenueByWarehouseName() {
+        SalesFact first = sales("SO-1", "C001", "客户一", "I001", new BigDecimal("10"),
+                new BigDecimal("10"), new BigDecimal("100"));
+        first.setWarehouseId(7L);
+        first.setWarehouseName("成品仓");
+        SalesFact second = sales("SO-2", "C001", "客户一", "I002", new BigDecimal("10"),
+                new BigDecimal("10"), new BigDecimal("50"));
+        second.setWarehouseId(7L);
+        second.setWarehouseName("成品仓");
+        when(analyticsRepository.listSalesFacts(any(), any())).thenReturn(List.of(first, second));
+
+        AnalyticsQuery query = new AnalyticsQuery();
+        query.setDimensionType(AnalyticsStatus.DIMENSION_WAREHOUSE);
+        query.setMetricType(AnalyticsStatus.METRIC_REVENUE);
+        query.setFromDate(LocalDate.of(2026, 11, 1));
+        query.setToDate(LocalDate.of(2026, 11, 4));
+        CubeResultView result = service.cube(query);
+
+        assertEquals(1, result.getRows().size());
+        assertEquals("7", result.getRows().get(0).getDimensionKey());
+        assertEquals("成品仓", result.getRows().get(0).getDimensionName());
+        assertEquals(0, result.getRows().get(0).getMetricValue().compareTo(new BigDecimal("150")));
+    }
+
+    @Test
+    @DisplayName("仓库未关联主数据时回落仓库编号展示")
+    void shouldFallbackWarehouseNameWhenMasterDataMissing() {
+        CostFact fact = cost("I001", new BigDecimal("30"));
+        fact.setWarehouseId(9L);
+        when(analyticsRepository.listCostFacts(any(), any())).thenReturn(List.of(fact));
+
+        AnalyticsQuery query = new AnalyticsQuery();
+        query.setDimensionType(AnalyticsStatus.DIMENSION_WAREHOUSE);
+        query.setMetricType(AnalyticsStatus.METRIC_COST);
+        query.setFromDate(LocalDate.of(2026, 11, 1));
+        query.setToDate(LocalDate.of(2026, 11, 4));
+        CubeResultView result = service.cube(query);
+
+        assertEquals(1, result.getRows().size());
+        assertEquals("9", result.getRows().get(0).getDimensionKey());
+        assertEquals("仓库 #9", result.getRows().get(0).getDimensionName());
+    }
+
+    @Test
+    @DisplayName("多维分析按仓库聚合出库成本并展示仓库名称")
+    void shouldAggregateCostByWarehouseName() {
+        CostFact first = cost("I001", new BigDecimal("30"));
+        first.setWarehouseId(7L);
+        first.setWarehouseName("原料仓");
+        CostFact second = cost("I002", new BigDecimal("20"));
+        second.setWarehouseId(7L);
+        second.setWarehouseName("原料仓");
+        when(analyticsRepository.listCostFacts(any(), any())).thenReturn(List.of(first, second));
+
+        AnalyticsQuery query = new AnalyticsQuery();
+        query.setDimensionType(AnalyticsStatus.DIMENSION_WAREHOUSE);
+        query.setMetricType(AnalyticsStatus.METRIC_COST);
+        query.setFromDate(LocalDate.of(2026, 11, 1));
+        query.setToDate(LocalDate.of(2026, 11, 4));
+        CubeResultView result = service.cube(query);
+
+        assertEquals(1, result.getRows().size());
+        assertEquals("原料仓", result.getRows().get(0).getDimensionName());
+        assertEquals(0, result.getRows().get(0).getMetricValue().compareTo(new BigDecimal("50")));
+    }
+
+    @Test
     @DisplayName("驾驶舱趋势按月汇总收入成本并补零")
     void shouldBuildCockpitTrend() {
         LocalDate today = LocalDate.now();

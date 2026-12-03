@@ -37,6 +37,9 @@ public class SalesFact {
     /** 仓库ID */
     private Long warehouseId;
 
+    /** 仓库名称 */
+    private String warehouseName;
+
     /** 订单数量 */
     private BigDecimal quantity;
 
