@@ -179,6 +179,11 @@ public class PdmDocAclResolver {
             return viewer.roles() != null && rule.getSubjectId() != null
                     && viewer.roles().contains(rule.getSubjectId());
         }
+        if (PdmDocAclConstants.SUBJECT_DEPT.equals(subjectType)) {
+            return viewer.deptIds() != null && rule.getSubjectId() != null
+                    && viewer.deptIds().stream()
+                    .anyMatch(deptId -> String.valueOf(deptId).equals(rule.getSubjectId()));
+        }
         return false;
     }
 }

@@ -22,6 +22,7 @@ import com.bluewhale.pdm.document.support.PdmDocDownload;
 import com.bluewhale.pdm.document.support.PdmDocExport;
 import com.bluewhale.pdm.document.support.PdmDocUploadFile;
 import com.bluewhale.pdm.document.support.PdmDocViewer;
+import com.bluewhale.pdm.document.support.PdmDownloadTicketService;
 import com.bluewhale.pdm.document.vo.PdmDocDocumentVO;
 import com.bluewhale.pdm.document.vo.PdmDocFolderVO;
 import com.bluewhale.pdm.document.vo.PdmDocVersionVO;
@@ -81,6 +82,9 @@ class PdmDocDocumentServiceImplTest {
 
     @Mock
     private PdmDocAclResolver aclResolver;
+
+    @Mock
+    private PdmDownloadTicketService ticketService;
 
     @InjectMocks
     private PdmDocDocumentServiceImpl documentService;

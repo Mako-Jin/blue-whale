@@ -168,6 +168,39 @@ class PdmDocAclResolverTest {
     }
 
     /**
+     * DEPT 规则按可见部门匹配。
+     */
+    @Test
+    @DisplayName("DEPT 规则按可见部门匹配")
+    void decideDocumentShouldMatchDept() {
+        PdmDocAcl rule = rule(PdmDocAclConstants.RESOURCE_DOCUMENT, 1L,
+                PdmDocAclConstants.SUBJECT_DEPT, "12", PdmDocAclConstants.ACTION_VIEW,
+                PdmDocAclConstants.EFFECT_ALLOW);
+        when(folderService.ancestorFolderIds(1L)).thenReturn(List.of(1L));
+        when(aclMapper.selectList(any())).thenReturn(List.of(rule), List.of());
+
+        assertEquals(PdmDocAclDecision.ALLOW,
+                resolver.decideDocument(1L, 1L, deptViewer(7L, Set.of(12L, 13L)),
+                        PdmDocAclConstants.ACTION_VIEW));
+
+        when(aclMapper.selectList(any())).thenReturn(List.of(rule), List.of());
+        assertEquals(PdmDocAclDecision.ABSTAIN,
+                resolver.decideDocument(1L, 1L, deptViewer(7L, Set.of(99L)),
+                        PdmDocAclConstants.ACTION_VIEW));
+    }
+
+    /**
+     * 构造带部门的访问者。
+     *
+     * @param userId  用户 ID
+     * @param deptIds 可见部门
+     * @return 访问者
+     */
+    private PdmDocViewer deptViewer(Long userId, Set<Long> deptIds) {
+        return new PdmDocViewer(userId, Set.of("pdm_member"), deptIds);
+    }
+
+    /**
      * 构造访问者。
      *
      * @param userId 用户 ID

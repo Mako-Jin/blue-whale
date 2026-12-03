@@ -8,6 +8,7 @@ import com.bluewhale.pdm.document.support.PdmDocExport;
 import com.bluewhale.pdm.document.support.PdmDocUploadFile;
 import com.bluewhale.pdm.document.support.PdmDocViewer;
 import com.bluewhale.pdm.document.vo.PdmDocDocumentVO;
+import com.bluewhale.pdm.document.vo.PdmDocDownloadTicketVO;
 import com.bluewhale.pdm.document.vo.PdmDocVersionVO;
 
 import java.util.List;
@@ -149,6 +150,27 @@ public interface PdmDocDocumentService {
      * @return 下载内容
      */
     PdmDocDownload download(Long documentId, Long versionId, PdmDocViewer viewer);
+
+    /**
+     * 签发下载票据（短时有效，绑定用户/文档/版本）
+     *
+     * @param documentId 文档 ID
+     * @param versionId  版本 ID
+     * @param viewer     访问者
+     * @return 票据视图
+     */
+    PdmDocDownloadTicketVO issueDownloadTicket(Long documentId, Long versionId, PdmDocViewer viewer);
+
+    /**
+     * 凭票据下载指定版本内容
+     *
+     * @param documentId 文档 ID
+     * @param versionId  版本 ID
+     * @param viewer     访问者
+     * @param ticket     下载票据
+     * @return 下载内容
+     */
+    PdmDocDownload download(Long documentId, Long versionId, PdmDocViewer viewer, String ticket);
 
     /**
      * 内网读取指定文档的已发布版本内容（供 MES 等内网系统读取 SOP）

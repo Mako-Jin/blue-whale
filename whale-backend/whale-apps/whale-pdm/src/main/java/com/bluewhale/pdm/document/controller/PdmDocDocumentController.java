@@ -16,6 +16,7 @@ import com.bluewhale.pdm.document.support.PdmDocRequestContext;
 import com.bluewhale.pdm.document.support.PdmDocUploadFile;
 import com.bluewhale.pdm.document.support.PdmDocViewer;
 import com.bluewhale.pdm.document.vo.PdmDocDocumentVO;
+import com.bluewhale.pdm.document.vo.PdmDocDownloadTicketVO;
 import com.bluewhale.pdm.document.vo.PdmDocVersionVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -274,19 +275,37 @@ public class PdmDocDocumentController {
     }
 
     /**
-     * 下载指定版本
+     * 申请下载票据（短时有效，绑定用户/文档/版本）
      *
      * @param id        文档 ID
      * @param versionId 版本 ID
+     * @param request   当前请求
+     * @return 下载票据
+     */
+    @PostMapping("/{id}/versions/{versionId}/download-ticket")
+    @RequirePermission("sys:pdm:doc:download")
+    @AuditLog(module = "PDM 图文档", type = OperateType.OTHER, operation = "申请图文档下载票据")
+    public Result<PdmDocDownloadTicketVO> downloadTicket(@PathVariable Long id, @PathVariable Long versionId,
+                                                         HttpServletRequest request) {
+        return Result.ok(documentService.issueDownloadTicket(id, versionId, PdmDocViewer.of(request)));
+    }
+
+    /**
+     * 下载指定版本（需先申请下载票据）
+     *
+     * @param id        文档 ID
+     * @param versionId 版本 ID
+     * @param ticket    下载票据
      * @return 文件流
      */
     @GetMapping("/{id}/versions/{versionId}/content")
     @RequirePermission("sys:pdm:doc:download")
     @AuditLog(module = "PDM 图文档", type = OperateType.OTHER, operation = "下载图文档")
     public ResponseEntity<byte[]> download(@PathVariable Long id, @PathVariable Long versionId,
+                                           @RequestParam(value = "ticket", required = false) String ticket,
                                            HttpServletRequest servletRequest) {
         PdmDocDownload download = documentService.download(id, versionId,
-                PdmDocViewer.of(servletRequest));
+                PdmDocViewer.of(servletRequest), ticket);
         MediaType mediaType;
         try {
             mediaType = download.contentType() == null

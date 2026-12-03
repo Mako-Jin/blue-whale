@@ -25,7 +25,9 @@ import com.bluewhale.pdm.document.support.PdmDocExport;
 import com.bluewhale.pdm.document.support.PdmDocUploadFile;
 import com.bluewhale.pdm.document.support.PdmDocVersionNo;
 import com.bluewhale.pdm.document.support.PdmDocViewer;
+import com.bluewhale.pdm.document.support.PdmDownloadTicketService;
 import com.bluewhale.pdm.document.vo.PdmDocDocumentVO;
+import com.bluewhale.pdm.document.vo.PdmDocDownloadTicketVO;
 import com.bluewhale.pdm.document.vo.PdmDocVersionVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -102,6 +104,8 @@ public class PdmDocDocumentServiceImpl implements PdmDocDocumentService {
     private final PdmDocFileClient fileClient;
 
     private final PdmDocAclResolver aclResolver;
+
+    private final PdmDownloadTicketService ticketService;
 
     @Override
     public PageResult<PdmDocDocumentVO> page(PdmDocDocumentQueryRequest request, PdmDocViewer viewer) {
@@ -381,6 +385,24 @@ public class PdmDocDocumentServiceImpl implements PdmDocDocumentService {
         }
         byte[] content = fileClient.content(version.getFileId());
         return new PdmDocDownload(content, version.getFileName(), version.getContentType());
+    }
+
+    @Override
+    public PdmDocDownloadTicketVO issueDownloadTicket(Long documentId, Long versionId, PdmDocViewer viewer) {
+        PdmDocDocument document = requireDocument(documentId);
+        assertReadAccess(document, viewer, PdmDocAclConstants.ACTION_DOWNLOAD);
+        PdmDocVersion version = requireVersion(documentId, versionId);
+        if (version.getFileId() == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "biz.pdm.document.version-file-found-3", "版本文件不存在");
+        }
+        String ticket = ticketService.issue(viewer.userId(), documentId, versionId);
+        return new PdmDocDownloadTicketVO(ticket, ticketService.expiresInSeconds());
+    }
+
+    @Override
+    public PdmDocDownload download(Long documentId, Long versionId, PdmDocViewer viewer, String ticket) {
+        ticketService.verify(ticket, viewer == null ? null : viewer.userId(), documentId, versionId);
+        return download(documentId, versionId, viewer);
     }
 
     @Override

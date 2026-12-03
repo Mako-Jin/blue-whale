@@ -6,16 +6,22 @@ import com.bluewhale.common.web.WebHeaders;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.util.StringUtils;
 
+import java.util.HashSet;
 import java.util.Set;
 
 /**
  * 图文档请求上下文取值
  *
- * <p>用户与角色由网关可信注入；缺失用户直接拒绝，不回落默认用户。</p>
+ * <p>用户与角色由网关可信注入；缺失用户直接拒绝，不回落默认用户。
+ * 部门集合由 {@link PdmDeptScopeFilter} 解析后写入请求属性，未解析时为空集合，
+ * 保证 DEPT 规则在拿不到部门时按不命中处理（fail-closed）。</p>
  *
  * @author BlueWhale
  */
 public final class PdmDocRequestContext {
+
+    /** 请求属性：当前用户可见部门 ID 集合 */
+    public static final String DEPT_IDS_ATTRIBUTE = "pdm.deptIds";
 
     /**
      * 工具类禁止实例化
@@ -59,6 +65,26 @@ public final class PdmDocRequestContext {
      */
     public static Set<String> roles(HttpServletRequest request) {
         return WebHeaders.splitCodes(WebHeaders.header(request, WebHeaders.USER_ROLES));
+    }
+
+    /**
+     * 当前用户可见部门集合
+     *
+     * @param request 当前请求
+     * @return 部门 ID 集合；未解析时返回空集合
+     */
+    public static Set<Long> deptIds(HttpServletRequest request) {
+        Object attribute = request.getAttribute(DEPT_IDS_ATTRIBUTE);
+        if (attribute instanceof Set<?> values) {
+            Set<Long> deptIds = new HashSet<>(values.size());
+            for (Object value : values) {
+                if (value instanceof Long id) {
+                    deptIds.add(id);
+                }
+            }
+            return Set.copyOf(deptIds);
+        }
+        return Set.of();
     }
 
     /**

@@ -264,15 +264,16 @@ public class PdmDocAclServiceImpl implements PdmDocAclService {
         if (normalized.length() > MAX_SUBJECT_ID_LENGTH) {
             throw new BizException(ErrorCode.PARAM_ERROR, "biz.pdm.document.subject-identifier-exceed-64-characters", "主体标识不能超过 64 个字符");
         }
-        if (PdmDocAclConstants.SUBJECT_USER.equals(subjectType)) {
+        if (PdmDocAclConstants.SUBJECT_USER.equals(subjectType)
+                || PdmDocAclConstants.SUBJECT_DEPT.equals(subjectType)) {
             try {
-                long userId = Long.parseLong(normalized);
-                if (userId <= 0) {
-                    throw new BizException(ErrorCode.PARAM_ERROR, "biz.pdm.document.id-invalid", "用户ID不合法");
+                long id = Long.parseLong(normalized);
+                if (id <= 0) {
+                    throw new BizException(ErrorCode.PARAM_ERROR, "biz.pdm.document.id-invalid", "ID不合法");
                 }
-                return String.valueOf(userId);
+                return String.valueOf(id);
             } catch (NumberFormatException ex) {
-                throw new BizException(ErrorCode.PARAM_ERROR, "biz.pdm.document.id-numeric", "用户ID必须为数字");
+                throw new BizException(ErrorCode.PARAM_ERROR, "biz.pdm.document.id-numeric", "ID必须为数字");
             }
         }
         return normalized;

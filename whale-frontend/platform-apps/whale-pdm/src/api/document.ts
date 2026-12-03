@@ -228,12 +228,23 @@ export function rollbackVersion(id: number, versionId: number): Promise<PdmDocum
   return http.post<PdmDocumentVersion>(`/pdm/v1/document/${id}/versions/${versionId}/rollback`);
 }
 
-/** 下载指定版本内容 */
-export function downloadVersion(
+/** 申请下载票据（短时有效，绑定用户/文档/版本） */
+export function createDownloadTicket(
+  id: number,
+  versionId: number,
+): Promise<{ ticket: string; expiresInSeconds: number }> {
+  return http.post<{ ticket: string; expiresInSeconds: number }>(
+    `/pdm/v1/document/${id}/versions/${versionId}/download-ticket`,
+  );
+}
+
+/** 下载指定版本内容（先取票据再下载） */
+export async function downloadVersion(
   id: number,
   versionId: number,
 ): Promise<{ blob: Blob; filename: string }> {
-  return download(`/pdm/v1/document/${id}/versions/${versionId}/content`);
+  const { ticket } = await createDownloadTicket(id, versionId);
+  return download(`/pdm/v1/document/${id}/versions/${versionId}/content`, { ticket });
 }
 
 /** 查询目录或文档的 ACL 规则 */

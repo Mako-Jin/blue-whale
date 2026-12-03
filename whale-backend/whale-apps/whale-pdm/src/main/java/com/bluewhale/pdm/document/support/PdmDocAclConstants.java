@@ -24,6 +24,9 @@ public final class PdmDocAclConstants {
     /** 主体类型：角色 */
     public static final String SUBJECT_ROLE = "ROLE";
 
+    /** 主体类型：部门（主体标识为部门 ID，匹配 auth 下发的可见部门） */
+    public static final String SUBJECT_DEPT = "DEPT";
+
     /** 动作：查看 */
     public static final String ACTION_VIEW = "VIEW";
 
@@ -52,7 +55,7 @@ public final class PdmDocAclConstants {
     private static final Set<String> RESOURCE_TYPES = Set.of(RESOURCE_FOLDER, RESOURCE_DOCUMENT);
 
     /** 合法主体类型 */
-    private static final Set<String> SUBJECT_TYPES = Set.of(SUBJECT_ALL, SUBJECT_USER, SUBJECT_ROLE);
+    private static final Set<String> SUBJECT_TYPES = Set.of(SUBJECT_ALL, SUBJECT_USER, SUBJECT_ROLE, SUBJECT_DEPT);
 
     /** 合法动作 */
     private static final Set<String> ACTIONS = Set.of(

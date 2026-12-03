@@ -66,6 +66,12 @@ logging:
 # 启用 starter 的 RequirePermissionInterceptor，按网关注入的
 # X-Permission-Codes 判定 PDM 产品接口的 sys:pdm:product:* 权限。
 whale:
+  pdm:
+    # 下载票据：无状态 HMAC，短时有效并绑定用户/文档/版本。
+    # 多实例部署必须配置统一密钥（PDM_DOWNLOAD_TICKET_SECRET），否则跨实例校验失败。
+    download-ticket:
+      secret: ${PDM_DOWNLOAD_TICKET_SECRET:}
+      ttl-seconds: ${PDM_DOWNLOAD_TICKET_TTL_SECONDS:120}
   permission:
     header:
       enabled: true
