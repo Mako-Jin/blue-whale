@@ -2,6 +2,7 @@ package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
 import com.bluewhale.erp.analytics.application.view.ReportNotifyTaskView;
 import com.bluewhale.erp.analytics.domain.model.AnalyticsQuery;
@@ -12,12 +13,14 @@ import com.bluewhale.erp.analytics.domain.model.ReportSchedule;
 import com.bluewhale.erp.analytics.domain.port.ReportNotificationPort;
 import com.bluewhale.erp.analytics.domain.repository.ReportNotifyTaskRepository;
 import com.bluewhale.erp.common.ReportNotifyProperties;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -49,6 +52,11 @@ class ReportNotificationQueueServiceImplTest {
 
     private final ReportNotificationQueueServiceImpl service =
             new ReportNotificationQueueServiceImpl(repository, notificationPort, properties);
+
+    @AfterEach
+    void clearTenantContext() {
+        TenantContext.clear();
+    }
 
     @Test
     @DisplayName("入队并立即投递成功标记 SUCCESS")
@@ -130,6 +138,55 @@ class ReportNotificationQueueServiceImplTest {
         assertEquals(1, dispatched);
         assertEquals(ReportNotifyStatus.SUCCESS, task.getStatus());
         verify(repository).update(task);
+    }
+
+    @Test
+    @DisplayName("后台重试按任务租户投递并在结束后恢复上下文")
+    void shouldDispatchWithTaskTenantAndRestoreContext() {
+        ReportNotifyTask task = new ReportNotifyTask();
+        task.setId(13L);
+        task.setTenantId(2L);
+        task.setScheduleNo("SCH-T2");
+        task.setReportNo("RPT-T2");
+        task.setChannel("INTERNAL");
+        task.setRecipients("200");
+        task.setRunTime(LocalDateTime.of(2026, 12, 3, 9, 0));
+        task.setStatus(ReportNotifyStatus.PENDING);
+        task.setAttemptCount(0);
+        when(repository.listDue(any(LocalDateTime.class), anyInt())).thenReturn(List.of(task));
+        AtomicReference<Long> tenantSeen = new AtomicReference<>();
+        when(notificationPort.notifyExecuted(any(), any(), any())).thenAnswer(invocation -> {
+            tenantSeen.set(TenantContext.get());
+            return true;
+        });
+
+        TenantContext.clear();
+        service.dispatchDue();
+
+        assertEquals(Long.valueOf(2L), tenantSeen.get());
+        assertNull(TenantContext.get());
+    }
+
+    @Test
+    @DisplayName("入队把计划快照中的租户写入任务")
+    void shouldCaptureScheduleTenantWhenEnqueue() {
+        when(notificationPort.notifyExecuted(any(), any(), any())).thenReturn(true);
+        ReportSchedule schedule = new ReportSchedule();
+        schedule.setTenantId(3L);
+        schedule.setScheduleNo("SCH-T3");
+        schedule.setScheduleName("租户计划");
+        schedule.setChannel("INTERNAL");
+        schedule.setRecipients("300");
+        ReportDefinition report = new ReportDefinition();
+        report.setReportNo("RPT-T3");
+        report.setReportName("租户报表");
+
+        service.enqueue(new ReportScheduleExecutedEvent(
+                schedule, report, LocalDateTime.of(2026, 12, 3, 10, 0)));
+
+        ArgumentCaptor<ReportNotifyTask> captor = ArgumentCaptor.forClass(ReportNotifyTask.class);
+        verify(repository).insert(captor.capture());
+        assertEquals(Long.valueOf(3L), captor.getValue().getTenantId());
     }
 
     @Test

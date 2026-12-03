@@ -18,6 +18,9 @@ public class ReportNotifyTask {
     /** 主键 */
     private Long id;
 
+    /** 租户 ID（后台重试线程用于还原租户上下文） */
+    private Long tenantId;
+
     /** 报表计划编号 */
     private String scheduleNo;
 

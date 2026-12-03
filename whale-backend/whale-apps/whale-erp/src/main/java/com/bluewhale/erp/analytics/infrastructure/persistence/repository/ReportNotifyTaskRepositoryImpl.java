@@ -163,6 +163,7 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
     private ReportNotifyTask toDomain(ReportNotifyTaskEntity entity) {
         ReportNotifyTask task = new ReportNotifyTask();
         task.setId(entity.getId());
+        task.setTenantId(entity.getTenantId());
         task.setScheduleNo(entity.getScheduleNo());
         task.setScheduleName(entity.getScheduleName());
         task.setReportNo(entity.getReportNo());
@@ -188,6 +189,7 @@ public class ReportNotifyTaskRepositoryImpl implements ReportNotifyTaskRepositor
     private ReportNotifyTaskEntity toEntity(ReportNotifyTask task) {
         ReportNotifyTaskEntity entity = new ReportNotifyTaskEntity();
         entity.setId(task.getId());
+        entity.setTenantId(task.getTenantId());
         entity.setScheduleNo(task.getScheduleNo());
         entity.setScheduleName(task.getScheduleName());
         entity.setScheduleNamePinyin(PinyinSearchText.toSearchText(task.getScheduleName()));

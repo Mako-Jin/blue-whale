@@ -1,6 +1,7 @@
 package com.bluewhale.erp.analytics.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.erp.analytics.application.event.ReportScheduleExecutedEvent;
 import com.bluewhale.erp.analytics.application.service.ReportNotificationQueueService;
 import com.bluewhale.erp.analytics.application.view.ReportNotifyTaskView;
@@ -49,6 +50,8 @@ public class ReportNotificationQueueServiceImpl implements ReportNotificationQue
             return;
         }
         ReportNotifyTask task = new ReportNotifyTask();
+        task.setTenantId(event.schedule().getTenantId() == null
+                ? TenantContext.get() : event.schedule().getTenantId());
         task.setScheduleNo(event.schedule().getScheduleNo());
         task.setScheduleName(event.schedule().getScheduleName());
         task.setReportNo(event.report().getReportNo());
@@ -166,9 +169,32 @@ public class ReportNotificationQueueServiceImpl implements ReportNotificationQue
     /**
      * 投递一条任务：成功置 SUCCESS，失败按退避重排或置 FAILED。
      *
+     * <p>重试线程没有请求上下文，投递前按任务快照还原租户，结束后恢复原值，
+     * 避免跨租户发送通知或把消息写进默认租户。</p>
+     *
      * @param task 通知任务
      */
     private void dispatch(ReportNotifyTask task) {
+        Long previousTenant = TenantContext.get();
+        boolean switched = task.getTenantId() != null && !task.getTenantId().equals(previousTenant);
+        if (switched) {
+            TenantContext.set(task.getTenantId());
+        }
+        try {
+            doDispatch(task);
+        } finally {
+            if (switched) {
+                TenantContext.set(previousTenant);
+            }
+        }
+    }
+
+    /**
+     * 执行一次投递并按结果更新任务状态。
+     *
+     * @param task 通知任务
+     */
+    private void doDispatch(ReportNotifyTask task) {
         boolean delivered;
         String error = null;
         try {

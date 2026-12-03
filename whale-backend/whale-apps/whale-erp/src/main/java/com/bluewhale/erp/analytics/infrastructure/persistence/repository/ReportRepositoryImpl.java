@@ -196,6 +196,7 @@ public class ReportRepositoryImpl implements ReportRepository {
     private ReportSchedule toSchedule(ReportScheduleEntity entity) {
         ReportSchedule schedule = new ReportSchedule();
         schedule.setId(entity.getId());
+        schedule.setTenantId(entity.getTenantId());
         schedule.setScheduleNo(entity.getScheduleNo());
         schedule.setReportNo(entity.getReportNo());
         schedule.setScheduleName(entity.getScheduleName());
@@ -234,6 +235,7 @@ public class ReportRepositoryImpl implements ReportRepository {
      * @param schedule 计划
      */
     private void fillSchedule(ReportScheduleEntity entity, ReportSchedule schedule) {
+        entity.setTenantId(schedule.getTenantId());
         entity.setScheduleNo(schedule.getScheduleNo());
         entity.setReportNo(schedule.getReportNo());
         entity.setScheduleName(schedule.getScheduleName());

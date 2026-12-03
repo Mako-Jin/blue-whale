@@ -22,6 +22,9 @@ public class ReportSchedule {
     /** 主键 */
     private Long id;
 
+    /** 租户 ID（后台调度无请求上下文时用于还原租户） */
+    private Long tenantId;
+
     /** 计划编号 */
     private String scheduleNo;
 

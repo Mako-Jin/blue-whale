@@ -19,6 +19,9 @@ public class ReportScheduleEntity extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
 
+    /** 租户 ID */
+    private Long tenantId;
+
     /** 计划编号 */
     private String scheduleNo;
 
