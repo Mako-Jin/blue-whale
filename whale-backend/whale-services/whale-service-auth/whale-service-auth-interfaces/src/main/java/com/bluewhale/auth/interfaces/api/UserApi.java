@@ -5,11 +5,14 @@ import com.bluewhale.auth.interfaces.dto.request.BindUserTenantRequest;
 import com.bluewhale.auth.interfaces.dto.request.UpdateAttrsRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserCreateRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserStatusRequest;
+import com.bluewhale.auth.interfaces.dto.request.UserEnableRequestCreateRequest;
+import com.bluewhale.auth.interfaces.dto.request.UserEnableRequestDecisionRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserUpdateRequest;
 import com.bluewhale.auth.interfaces.dto.response.ImportCommitResponse;
 import com.bluewhale.auth.interfaces.dto.response.ImportPreviewResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResetPasswordResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserAttrResponse;
+import com.bluewhale.auth.interfaces.dto.response.UserEnableRequestResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserResponse;
 import com.bluewhale.common.core.query.PageQuery;
 import com.bluewhale.common.core.result.PageResult;
@@ -102,6 +105,50 @@ public interface UserApi {
      */
     @PutMapping("/{id}/status")
     Result<Void> changeStatus(@PathVariable Long id, @Valid @RequestBody UserStatusRequest request);
+
+    /**
+     * 提交用户启用申请（双人复核）
+     *
+     * @param id 待启用用户 ID
+     * @param request 申请理由（可空）
+     * @return 申请 ID
+     */
+    @PostMapping("/{id}/enable-request")
+    Result<Long> requestEnable(@PathVariable Long id,
+                               @Valid @RequestBody(required = false) UserEnableRequestCreateRequest request);
+
+    /**
+     * 分页查询启用申请
+     *
+     * @param pageQuery 分页参数
+     * @param status 状态过滤（可空）
+     * @return 申请分页
+     */
+    @GetMapping("/enable-request/page")
+    Result<PageResult<UserEnableRequestResponse>> enableRequestPage(
+            PageQuery pageQuery, @RequestParam(required = false) String status);
+
+    /**
+     * 批准启用申请并启用账号
+     *
+     * @param requestId 申请 ID
+     * @param request 审批意见（可空）
+     * @return 操作结果
+     */
+    @PostMapping("/enable-request/{requestId}/approve")
+    Result<Void> approveEnableRequest(@PathVariable Long requestId,
+                                      @Valid @RequestBody(required = false) UserEnableRequestDecisionRequest request);
+
+    /**
+     * 驳回启用申请
+     *
+     * @param requestId 申请 ID
+     * @param request 审批意见（可空）
+     * @return 操作结果
+     */
+    @PostMapping("/enable-request/{requestId}/reject")
+    Result<Void> rejectEnableRequest(@PathVariable Long requestId,
+                                     @Valid @RequestBody(required = false) UserEnableRequestDecisionRequest request);
 
     /**
      * 全量覆盖分配角色

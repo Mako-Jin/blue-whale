@@ -26,9 +26,14 @@
 
 **未做 / 待评估**：
 
-- 三员账号「双人复核启用」：等保三级可选项，当前无对应审批流模型，未实现。
-  **2026-12-03 复核**：该项需要新增「启用申请 → 另一管理员批准」的聚合、迁移与管理端页面，
-  属独立特性；等保二级不强制，故保留为唯一未做项，不再计入交付阻塞。
+- ~~三员账号「双人复核启用」~~ → **已交付（2026-12-03）**：新增独立聚合 `UserEnableRequest`
+  （PENDING→APPROVED/REJECTED，申请人不得自批，DB 生成列唯一约束保证同一用户仅一条待审申请），
+  迁移 `V50__user_enable_dual_approval.sql`；API：
+  `POST /user/v1/{id}/enable-request`、`GET /user/v1/enable-request/page`、
+  `POST /user/v1/enable-request/{requestId}/approve|reject`（均受 `sys:user:status`/`sys:user:list`
+  与审计保护）。新增开关 `whale.auth.enable-approval.enforced`（`WHALE_AUTH_ENABLE_APPROVAL_ENFORCED`，
+  默认 `false`）；置 `true` 后直接「启用」被拒绝，只能走申请+另一管理员批准。
+  管理端页面属后续 UI 项，接口已可直接对接。
 - ~~应用数据库账号按表收权~~ → **已交付（2026-12-03）**：新增 `scripts/verify/three-admin-db-grants.sql`
   收权模板（专用审计账号仅 `SELECT, INSERT ON audit_log`，附两条只读验证断言），
   与代码层 `check-audit-append-only.py`、数据库触发器构成三层防线。生产按模板替换库名/账号后执行。

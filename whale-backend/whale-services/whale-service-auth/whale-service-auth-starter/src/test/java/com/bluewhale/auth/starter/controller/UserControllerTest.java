@@ -2,6 +2,7 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.service.TenantMembershipAppService;
 import com.bluewhale.auth.application.service.UserAppService;
+import com.bluewhale.auth.application.service.UserEnableRequestAppService;
 import com.bluewhale.auth.application.model.command.AssignUserRolesCommand;
 import com.bluewhale.auth.application.model.command.ChangeUserStatusCommand;
 import com.bluewhale.auth.application.model.command.CreateUserCommand;
@@ -70,11 +71,13 @@ class UserControllerTest {
     private static final int PARAM_ERROR_CODE = 400;
 
     private final UserAppService userAppService = mock(UserAppService.class);
+    private final UserEnableRequestAppService userEnableRequestAppService = mock(UserEnableRequestAppService.class);
     private final UserPermissionAppService userPermissionAppService = mock(UserPermissionAppService.class);
     private final TenantMembershipAppService tenantMembershipAppService = mock(TenantMembershipAppService.class);
     private final UserImportExportAppService userImportExportAppService = mock(UserImportExportAppService.class);
-    private final UserController controller = new UserController(userAppService, userPermissionAppService,
-            tenantMembershipAppService, userImportExportAppService, Mappers.getMapper(UserAssembler.class));
+    private final UserController controller = new UserController(userAppService, userEnableRequestAppService,
+            userPermissionAppService, tenantMembershipAppService, userImportExportAppService,
+            Mappers.getMapper(UserAssembler.class));
 
     private MockMvc mockMvc;
 

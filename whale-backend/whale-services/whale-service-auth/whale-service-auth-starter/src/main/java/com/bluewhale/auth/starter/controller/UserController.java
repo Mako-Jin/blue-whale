@@ -2,6 +2,8 @@ package com.bluewhale.auth.starter.controller;
 
 import com.bluewhale.auth.application.service.TenantMembershipAppService;
 import com.bluewhale.auth.application.service.UserAppService;
+import com.bluewhale.auth.application.service.UserEnableRequestAppService;
+import com.bluewhale.auth.application.model.vo.UserEnableRequestVO;
 import com.bluewhale.auth.application.model.command.AssignUserRolesCommand;
 import com.bluewhale.auth.application.model.command.ChangeUserStatusCommand;
 import com.bluewhale.auth.application.model.command.CreateUserCommand;
@@ -20,11 +22,14 @@ import com.bluewhale.auth.interfaces.dto.request.BindUserTenantRequest;
 import com.bluewhale.auth.interfaces.dto.request.UpdateAttrsRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserCreateRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserStatusRequest;
+import com.bluewhale.auth.interfaces.dto.request.UserEnableRequestCreateRequest;
+import com.bluewhale.auth.interfaces.dto.request.UserEnableRequestDecisionRequest;
 import com.bluewhale.auth.interfaces.dto.request.UserUpdateRequest;
 import com.bluewhale.auth.interfaces.dto.response.ImportCommitResponse;
 import com.bluewhale.auth.interfaces.dto.response.ImportPreviewResponse;
 import com.bluewhale.auth.interfaces.dto.response.ResetPasswordResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserAttrResponse;
+import com.bluewhale.auth.interfaces.dto.response.UserEnableRequestResponse;
 import com.bluewhale.auth.interfaces.dto.response.UserResponse;
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.auth.sdk.annotation.RequireReauth;
@@ -61,6 +66,7 @@ import java.util.List;
 public class UserController implements UserApi {
 
     private final UserAppService userAppService;
+    private final UserEnableRequestAppService userEnableRequestAppService;
     private final UserPermissionAppService userPermissionAppService;
     private final TenantMembershipAppService tenantMembershipAppService;
     private final UserImportExportAppService userImportExportAppService;
@@ -171,6 +177,96 @@ public class UserController implements UserApi {
                                      @Valid @RequestBody UserStatusRequest request) {
         userAppService.changeStatus(id, new ChangeUserStatusCommand(request.getStatus()));
         return Result.ok();
+    }
+
+    /**
+     * 提交用户启用申请（双人复核）
+     *
+     * @param id 待启用用户 ID
+     * @param request 申请理由（可空）
+     * @return 申请 ID
+     */
+    @Override
+    @RequirePermission("sys:user:status")
+    @AuditLog(operation = "提交用户启用申请", type = OperateType.UPDATE, targetType = "sys_user", targetId = "#id")
+    public Result<Long> requestEnable(@PathVariable Long id,
+                                      @Valid @RequestBody(required = false) UserEnableRequestCreateRequest request) {
+        String reason = request == null ? null : request.getReason();
+        return Result.ok(userEnableRequestAppService.requestEnable(id, reason));
+    }
+
+    /**
+     * 分页查询启用申请
+     *
+     * @param pageQuery 分页参数
+     * @param status 状态过滤（可空）
+     * @return 申请分页
+     */
+    @Override
+    @RequirePermission("sys:user:list")
+    public Result<PageResult<UserEnableRequestResponse>> enableRequestPage(
+            PageQuery pageQuery, @RequestParam(required = false) String status) {
+        PageResult<UserEnableRequestVO> page = userEnableRequestAppService.page(
+                pageQuery.getCurrent(), pageQuery.getSize(), status);
+        List<UserEnableRequestResponse> records = page.getRecords().stream()
+                .map(this::toEnableRequestResponse).toList();
+        return Result.ok(PageResult.of(records, page.getTotal(), page.getCurrent(), page.getSize()));
+    }
+
+    /**
+     * 批准启用申请并启用账号
+     *
+     * @param requestId 申请 ID
+     * @param request 审批意见（可空）
+     * @return 操作结果
+     */
+    @Override
+    @RequirePermission("sys:user:status")
+    @AuditLog(operation = "批准用户启用申请", type = OperateType.UPDATE,
+            targetType = "sys_user_enable_request", targetId = "#requestId")
+    public Result<Void> approveEnableRequest(@PathVariable Long requestId,
+                                             @Valid @RequestBody(required = false)
+                                             UserEnableRequestDecisionRequest request) {
+        userEnableRequestAppService.approve(requestId, request == null ? null : request.getRemark());
+        return Result.ok();
+    }
+
+    /**
+     * 驳回启用申请
+     *
+     * @param requestId 申请 ID
+     * @param request 审批意见（可空）
+     * @return 操作结果
+     */
+    @Override
+    @RequirePermission("sys:user:status")
+    @AuditLog(operation = "驳回用户启用申请", type = OperateType.UPDATE,
+            targetType = "sys_user_enable_request", targetId = "#requestId")
+    public Result<Void> rejectEnableRequest(@PathVariable Long requestId,
+                                            @Valid @RequestBody(required = false)
+                                            UserEnableRequestDecisionRequest request) {
+        userEnableRequestAppService.reject(requestId, request == null ? null : request.getRemark());
+        return Result.ok();
+    }
+
+    /**
+     * 申请视图转响应
+     *
+     * @param vo 申请视图
+     * @return 响应
+     */
+    private UserEnableRequestResponse toEnableRequestResponse(UserEnableRequestVO vo) {
+        UserEnableRequestResponse response = new UserEnableRequestResponse();
+        response.setId(vo.id());
+        response.setUserId(vo.userId());
+        response.setStatus(vo.status());
+        response.setReason(vo.reason());
+        response.setRequestedBy(vo.requestedBy());
+        response.setRequestedAt(vo.requestedAt());
+        response.setDecidedBy(vo.decidedBy());
+        response.setDecidedAt(vo.decidedAt());
+        response.setDecisionRemark(vo.decisionRemark());
+        return response;
     }
 
     /**

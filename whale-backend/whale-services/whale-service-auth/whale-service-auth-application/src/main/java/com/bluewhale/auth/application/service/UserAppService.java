@@ -85,6 +85,13 @@ public interface UserAppService {
     void changeStatus(Long id, ChangeUserStatusCommand command);
 
     /**
+     * 双人复核批准后启用账号（内部用例，跳过「需复核」闸门）
+     *
+     * @param id 用户 ID
+     */
+    void enableAfterApproval(Long id);
+
+    /**
      * 删除用户：逻辑删除用户并清理用户-角色关联，随后发布删除事件
      *
      * @param id 用户 ID

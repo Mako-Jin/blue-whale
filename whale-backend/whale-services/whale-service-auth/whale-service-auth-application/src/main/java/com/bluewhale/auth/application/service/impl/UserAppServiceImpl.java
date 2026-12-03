@@ -23,6 +23,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,6 +70,14 @@ public class UserAppServiceImpl implements UserAppService {
 
     /** 角色约束校验端口（M3：互斥/基数约束，分配角色前校验） */
     private final RoleConstraintChecker roleConstraintChecker;
+
+    /**
+     * 是否强制启用账号走双人复核（三员分立等保三级）。
+     * <p>默认关闭以兼容既有管理端；交付三员分立后置 true，
+     * 直接「启用」将被拒绝，只能走启用申请 + 另一管理员批准。</p>
+     */
+    @Value("${whale.auth.enable-approval.enforced:false}")
+    private boolean enableApprovalEnforced;
 
     /**
      * 构造器注入
@@ -252,11 +261,32 @@ public class UserAppServiceImpl implements UserAppService {
             throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "auth.common.status-invalid",
                     "状态值非法，仅支持 1（启用）/ 0（停用）");
         }
+        if (status == STATUS_ENABLED && enableApprovalEnforced) {
+            throw new BizException(ErrorCode.FORBIDDEN.getCode(), "auth.user.enable-approval-required",
+                    "启用账号需提交双人复核申请，由另一名管理员批准");
+        }
         user.changeStatus(status);
         userRepository.save(user);
         // 停用发布专用事件：失效缓存并撤销全部存量令牌；启用仅失效缓存
         domainEventPublisher.publish(new UserDomainEvent(id,
                 status == STATUS_DISABLED ? ChangeType.USER_DISABLED : ChangeType.STATUS_CHANGED));
+    }
+
+    /**
+     * 双人复核批准后启用账号：跳过「需复核」闸门，仅由启用申请批准链路调用
+     *
+     * @param id 用户 ID
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void enableAfterApproval(Long id) {
+        UserAggregate user = requireUser(id);
+        if (user.getStatus() == STATUS_ENABLED) {
+            return;
+        }
+        user.changeStatus(STATUS_ENABLED);
+        userRepository.save(user);
+        domainEventPublisher.publish(new UserDomainEvent(id, ChangeType.STATUS_CHANGED));
     }
 
     /**

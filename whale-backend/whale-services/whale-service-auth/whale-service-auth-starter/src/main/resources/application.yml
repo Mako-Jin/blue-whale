@@ -94,6 +94,10 @@ whale:
     # 且 auth 侧不再走 super_admin 全量放行。网关同名开关需同步关闭。
     super-admin:
       enabled: ${WHALE_AUTH_SUPER_ADMIN_ENABLED:true}
+    # 启用账号双人复核（三员分立等保三级可选）：开启后直接「启用」被拒绝，
+    # 只能由管理员提交申请、另一名管理员批准后生效。
+    enable-approval:
+      enforced: ${WHALE_AUTH_ENABLE_APPROVAL_ENFORCED:false}
     jwt:
       # HS256 签名密钥，与 whale-service-gateway 保持完全一致；生产环境务必覆盖。
       # 配置 private-key 后切换 RS256：secret 仅用于验签过渡期存量 HS256 令牌。

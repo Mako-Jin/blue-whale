@@ -95,6 +95,7 @@ docker-compose.override.yml
 /.workbuddy/
 # 临时日志目录（根目录）
 /.tmp/
+/whale-backend/tmp/
 # 根目录截图产物
 /.screenshots/
 # Derby 运行日志（*.log 已覆盖，显式登记避免规则调整后遗漏）
