@@ -30,6 +30,7 @@ import argparse
 import hashlib
 import os
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -76,13 +77,23 @@ def publish(base: str, content: str, namespace: str, group: str, token: str | No
 
 
 def verify(base: str, content: str, namespace: str, group: str, token: str | None) -> None:
-    """回读配置并与本地内容比较。"""
+    """回读配置并与本地内容比较（发布后短暂 404 时重试）。"""
     query = {"dataId": DATA_ID, "group": group}
     if namespace:
         query["tenant"] = namespace
     if token:
         query["accessToken"] = token
-    actual = http_request(f"{base}/nacos/v1/cs/configs?{urllib.parse.urlencode(query)}")
+    url = f"{base}/nacos/v1/cs/configs?{urllib.parse.urlencode(query)}"
+    actual = ""
+    for attempt in range(6):
+        try:
+            actual = http_request(url)
+            break
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404 and attempt < 5:
+                time.sleep(1)
+                continue
+            raise
     expected = content.rstrip("\n")
     if actual.rstrip("\n") != expected:
         raise RuntimeError(

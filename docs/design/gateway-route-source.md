@@ -58,7 +58,8 @@
    `order`，当前 **55 条**）由 `python scripts/gateway/build_nacos_routes.py` 从兜底文件生成；
    `python scripts/gateway/build_nacos_routes.py --check` 可做结构校验（重复 id / 多 pattern / 缺 uri 直接失败）。
 1. 发布：`python scripts/gateway/publish_nacos_routes.py --publish`（默认 dry-run；地址/命名空间/账号走
-   `NACOS_ADDR`、`NACOS_NAMESPACE`、`NACOS_USER`、`NACOS_PASSWORD`），发布后脚本自动回读校验内容一致。
+   `NACOS_ADDR`、`NACOS_NAMESPACE`、`NACOS_USER`、`NACOS_PASSWORD`），发布后脚本自动回读校验内容一致
+   （发布初期偶发 404，脚本已内置 6 次重试）。**2026-12-03 已在临时 Nacos 2.4.0 实测：55 条路由发布成功、回读 448 行一致**。
 2. 每批发布后核对：治理端点 `currentCount` 与预期一致、`rejectedCount` 不增长、`previousCount` 正常滚动。
 3. 全部迁完后，本地兜底文件继续保留（冷备），不再维护增量业务路由；新增/调整路由只改 Nacos。
 4. 冒烟：登录、刷新、登出、各服务一级路径、内网 403、限流/熔断降级。
