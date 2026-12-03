@@ -619,6 +619,147 @@ curl -sS -o /dev/null -w "%{http_code}\n" https://mail.example.com/
 
 ---
 
+## 十五、whale-mail 参数总表与联调步骤
+
+模板文件：[deploy/mail/whale-mail.env.example](../../deploy/mail/whale-mail.env.example)。
+本节只讲**应用侧**（`whale-mail` / `whale-auth`）参数与联调；Mailcow 主机侧见 §三～§五。
+
+### 15.1 参数总表
+
+| 变量 | 默认 | 作用 | 何时必填 |
+|---|---|---|---|
+| `WHALE_MAIL_DOMAIN` | 空 | 默认邮箱域名，代开地址 = `username@domain` | 代开必填 |
+| `WHALE_MAIL_IMAP_HOST` / `_PORT` / `_SSL` | 空 / `993` / `true` | 收信与同步 | 绑定或代开必填 |
+| `WHALE_MAIL_SMTP_HOST` / `_PORT` / `_SSL` | 空 / `587` / `false` | 发信；465 场景改 `465` + `true` | 绑定或代开必填 |
+| `WHALE_MAIL_SYNC_ENABLED` | `false` | 定时增量同步；关闭时只能手动触发 | 稳定运行后打开 |
+| `WHALE_MAIL_MAX_MESSAGES_PER_SYNC` | `200` | 单账号单次同步上限，防首同步拖垮服务 | 否 |
+| `WHALE_MAIL_SYNC_BATCH_SIZE` / `_INTERVAL_MS` | `50` / `300000` | 批大小与同步间隔 | 否 |
+| `WHALE_MAIL_SEARCH_ENGINE` | `mysql` | `mysql`(ngram) / `lucene` | 否 |
+| `WHALE_MAIL_SEARCH_INDEX_DIR` | `./data/mail-index` | 仅 lucene；多实例必须共享卷 | lucene 必填 |
+| `WHALE_MAIL_FILE_BASE_URL` | `http://127.0.0.1:8085` | 附件存取，内网直连 | 生产必填 |
+| `WHALE_MAIL_MAX_SEND_SIZE_BYTES` | `26214400` | 发信大小上限（25MB） | 否 |
+| `WHALE_MAIL_MAILCOW_ENABLED` | `false` | 是否启用平台代开 | 代开必填 `true` |
+| `WHALE_MAIL_MAILCOW_BASE_URL` | 空 | Mailcow 地址，必须带 `https://` | 代开必填 |
+| `WHALE_MAIL_MAILCOW_API_KEY` | 空 | Mailcow 全权限 API Key，**仅环境变量** | 代开必填 |
+| `WHALE_MAIL_MAILCOW_QUOTA_MB` | `2048` | 新邮箱配额（MiB，0=不限） | 否 |
+| `WHALE_CONFIG_ENC_KEY` | 空 | 代开口令落库加密口令（Jasypt PBE，至少 16 字符） | 代开必填 |
+| `WHALE_AUTH_MAIL_PROVISION_ENABLED` | `false` | auth 建用户后是否回调代开 | 自动开通必填 `true` |
+| `WHALE_AUTH_MAIL_PROVISION_URL` | `http://127.0.0.1:8099/mail/internal/provision` | 回调地址 | 否 |
+
+> `WHALE_CONFIG_ENC_KEY` 是 Jasypt PBE 口令（≥16 字符），可用 `openssl rand -base64 32` 生成，
+> 只允许环境变量 / K8s Secret 注入。缺失时代开直接返回失败，**不会退化成明文落库**——
+> 这条没有“先跑起来再补”的空间。
+
+### 15.2 代开的四个开关组合
+
+| `WHALE_AUTH_MAIL_PROVISION_ENABLED` | `WHALE_MAIL_MAILCOW_ENABLED` | 结果 |
+|---|---|---|
+| `false` | `false` | 不自动开；手工绑定可用（默认，安全） |
+| `true` | `false` | auth 发起回调，mail 返回 `DISABLED`，用户照常创建 |
+| `false` | `true` | mail 具备能力但无人触发；仅手工调 `/mail/internal/provision` 可开 |
+| `true` | `true` | 新人入职自动开邮箱（还需 `BASE_URL/API_KEY/DOMAIN/协议端点`齐全） |
+
+### 15.3 联调步骤（按序，前一步不过不做下一步）
+
+**① DNS / PTR 验收**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/ops/mail-deliverability-check.ps1 -Domain example.com
+# 要求：无 FAIL；DMARC 允许 WARN（观察期）
+```
+
+**② Mailcow 侧准备**
+
+- 管理台建好 Mailcow 域名（与 `WHALE_MAIL_DOMAIN` 一致）
+- 建一个测试邮箱 `mailtest@example.com`
+- 创建 API Key：`Configuration → Access → API`，来源 IP 限定为 `whale-mail` 出口 IP
+- 记录：`https://mail.example.com`、API Key、测试邮箱口令
+
+**③ 部署应用侧参数并重启**
+
+```bash
+# 以模板为基线，填真实值；至少保证 §15.1 中标“必填”的项非空
+cp deploy/mail/whale-mail.env.example /etc/bluewhale/whale-mail.env
+# 容器/K8s 注入后重启 whale-mail；auth 侧同步注入 WHALE_AUTH_MAIL_PROVISION_*
+```
+
+启动日志应无 `Mailcow` 相关 WARN；有 WARN 先按 §15.4 处理，不要继续。
+
+**④ 健康检查**
+
+```bash
+curl -sS http://whale-mail:8099/actuator/health          # {"status":"UP"}
+curl -sS http://whale-mail:8099/mail/overview | head -c 200
+```
+
+**⑤ 代开联调（幂等，可安全重试）**
+
+```bash
+curl -sS -X POST http://127.0.0.1:8099/mail/internal/provision \
+  -H 'Content-Type: application/json' \
+  -d '{"tenantId":1,"userId":990001,"username":"mailtest","displayName":"邮件联调"}'
+```
+
+期望 `state=CREATED` 且返回 `email`。再执行一次应返回 `state=EXISTS`（幂等）。
+若返回 `DISABLED` → 对照 §15.2 与 §15.1 补参数；`CONFLICT` → 地址被占用，换用户名；
+`FAILED` → 看 whistle-mail 日志里的 Mailcow 响应体，Mailcow 用 200 + `type=error` 表达业务失败。
+
+**⑥ 邮箱与账号落库核对**
+
+```sql
+SELECT id, email, source, status FROM bluewhale_mail.mail_account WHERE user_id = 990001;
+```
+
+**⑦ 同步联调**
+
+平台内用该账号点一次「刷新/同步」，或临时置 `WHALE_MAIL_SYNC_ENABLED=true` 等一轮。
+
+```sql
+SELECT COUNT(*) FROM bluewhale_mail.mail_message WHERE account_id = <上一步的 id>;
+SELECT imap_name, message_count FROM bluewhale_mail.mail_folder WHERE account_id = <id>;
+```
+
+期望：收件箱有历史邮件、系统文件夹齐全；自定义文件夹最多 20 个（§6.5）。
+
+**⑧ 发信联调**
+
+平台内发一封到外部（Gmail/QQ），验证：
+
+```bash
+docker compose exec postfix-mailcow postqueue -p   # 队列应为空
+```
+
+收件方原始头应满足 `spf=pass / dkim=pass / dmarc=pass`；平台「已发送」里能看到该信与附件。
+
+**⑨ 收信与正文回源**
+
+外部回信 → 平台列表出现 → 打开详情（正文按需从 IMAP 回源）→ 下载附件。
+正文空白但列表有信，通常是正文未回填或 `mail_message.imap_folder_id` 错位（§14.2）。
+
+**⑩ 退信与检索**
+
+- 给不存在的地址发信：退信应回到**原发件人**，并在 `mail_delivery_report` 落 `HARD/SOFT`
+- `/mail` 搜正文词能命中；搜单个汉字走 LIKE 兜底（慢但能中）
+
+**⑪ 降级验证**
+
+停 Mailcow 后访问 `/mail`：历史列表仍可读，新邮件/发信报可解释错误，不应 500 白屏。
+
+### 15.4 联调失败对照
+
+| 症状 | 最可能原因 | 先查 |
+|---|---|---|
+| 代开返回 `DISABLED` | 开关/基址/API Key/域名/协议端点有缺项 | §15.1、§15.2 |
+| 代开返回 `FAILED`，日志有 401/403 | API Key 错或来源 IP 不在白名单 | Mailcow API 页面与出口 IP |
+| `AUTHENTICATIONFAILED` | 邮箱开 TOTP 却用登录口令；或 `secret_ref` 指向的环境变量为空 | 改应用专用密码；查 `凭据解析失败` 日志 |
+| 同步 0 封但服务器有信 | IMAP 主机/端口/SSL 配错，或文件夹探测失败 | `WHALE_MAIL_IMAP_*`；日志 `文件夹探测失败` |
+| 发信立即 5xx | SMTP 认证失败或出站 25 被封且未配中继 | §10.3、§五 |
+| 发出后进垃圾箱 | DNS/PTR/SPF/DKIM/DMARC 未全 PASS | `mail-deliverability-check.ps1` |
+| 平台列表有信、正文空白 | 正文未回填或 `imap_folder_id` 错位 | §14.2、打开详情触发回源 |
+| 搜索无结果 | 正文未回填；单字查询未走兜底 | `GET /mail/search/status` |
+
+---
+
 ## 附：仍未完成（不是遗漏）
 
 - **邮箱口令重置入口**：管理员在 Mailcow 侧重置口令后，平台侧 `secret_cipher` 仍是旧值，
