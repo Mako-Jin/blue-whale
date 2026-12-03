@@ -3,6 +3,7 @@ package com.bluewhale.auth.infrastructure.security;
 import com.bluewhale.auth.domain.repository.RoleRepository;
 import com.bluewhale.auth.domain.aggregate.UserAggregate;
 import com.bluewhale.auth.domain.repository.UserRepository;
+import com.bluewhale.auth.infrastructure.config.SuperAdminProperties;
 import com.bluewhale.common.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -27,6 +28,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final SuperAdminProperties superAdminProperties;
 
     /**
      * 按用户名加载（Spring Security 标准接口方法）。
@@ -53,8 +55,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         TenantContext.set(tenantId);
         try {
             List<String> roles = roleRepository.listRoleCodesByUserId(user.getId());
+            // 超管退役开关：关闭时把 super_admin 账号按停用处理，登录与存量令牌一并失效
+            boolean enabled = user.isEnabled() && superAdminProperties.allows(roles);
             return new LoginUser(tenantId, user.getId(), user.getUsername().value(), user.getPassword().value(),
-                    user.getNickname(), roles, user.isEnabled(), user.isMustChangePassword(),
+                    user.getNickname(), roles, enabled, user.isMustChangePassword(),
                     user.getPasswordUpdatedTime());
         } finally {
             TenantContext.set(previous);
@@ -83,8 +87,10 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         TenantContext.set(tenantId);
         try {
             List<String> roles = roleRepository.listRoleCodesByUserId(userId);
+            // 超管退役开关：关闭时把 super_admin 账号按停用处理，登录与存量令牌一并失效
+            boolean enabled = user.isEnabled() && superAdminProperties.allows(roles);
             return new LoginUser(tenantId, user.getId(), user.getUsername().value(), user.getPassword().value(),
-                    user.getNickname(), roles, user.isEnabled(), user.isMustChangePassword(),
+                    user.getNickname(), roles, enabled, user.isMustChangePassword(),
                     user.getPasswordUpdatedTime());
         } finally {
             TenantContext.set(previous);

@@ -1,6 +1,7 @@
 package com.bluewhale.auth.infrastructure.security;
 
 import com.bluewhale.auth.domain.repository.RoleRepository;
+import com.bluewhale.auth.infrastructure.config.SuperAdminProperties;
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
@@ -55,9 +56,11 @@ class PermissionInterceptorTest {
 
     private PermissionInterceptor interceptor;
 
+    private final SuperAdminProperties superAdminProperties = new SuperAdminProperties();
+
     @BeforeEach
     void setUp() {
-        interceptor = new PermissionInterceptor(permissionCache, roleRepository);
+        interceptor = new PermissionInterceptor(permissionCache, roleRepository, superAdminProperties);
     }
 
     /**
@@ -127,6 +130,19 @@ class PermissionInterceptorTest {
     void shouldPassForSuperAdmin() throws NoSuchMethodException {
         authenticateAs(List.of(PermissionInterceptor.SUPER_ADMIN));
         assertTrue(interceptor.preHandle(request, response, handler("protectedApi")));
+    }
+
+    @Test
+    @DisplayName("超管退役开关关闭：super_admin 不再全量放行，按权限码判定拒绝")
+    void shouldRejectSuperAdminWhenRetired() throws NoSuchMethodException {
+        superAdminProperties.setEnabled(false);
+        authenticateAs(List.of(PermissionInterceptor.SUPER_ADMIN));
+        when(roleRepository.listPermissionCodesByUserId(USER_ID)).thenReturn(List.of());
+        cachePassThrough();
+
+        BizException ex = assertThrows(BizException.class,
+                () -> interceptor.preHandle(request, response, handler("protectedApi")));
+        assertEquals(ErrorCode.FORBIDDEN.getCode(), ex.getCode());
     }
 
     @Test

@@ -89,6 +89,11 @@ whale:
     degradation:
       fail-closed: ${SECURITY_DEGRADATION_FAIL_CLOSED:false}
   auth:
+    # 超级管理员硬旁路开关（三员分立收尾）：交付完成三员拆分后置 false，
+    # 超管账号立即按停用处理（登录 + 存量 accessToken 同时失效），
+    # 且 auth 侧不再走 super_admin 全量放行。网关同名开关需同步关闭。
+    super-admin:
+      enabled: ${WHALE_AUTH_SUPER_ADMIN_ENABLED:true}
     jwt:
       # HS256 签名密钥，与 whale-service-gateway 保持完全一致；生产环境务必覆盖。
       # 配置 private-key 后切换 RS256：secret 仅用于验签过渡期存量 HS256 令牌。

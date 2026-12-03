@@ -50,6 +50,10 @@ whale:
     degradation:
       fail-closed: ${SECURITY_DEGRADATION_FAIL_CLOSED:false}
   gateway:
+    # 三员分立收尾：关闭后从令牌 roles 中剥离 super_admin 再注入 X-User-Roles，
+    # 防止存量令牌在超管退役后继续命中下游全量放行。需与 auth
+    # whale.auth.super-admin.enabled 同步关闭。
+    super-admin-enabled: ${WHALE_GATEWAY_SUPER_ADMIN_ENABLED:true}
     jwt:
       # HS256 签名密钥，必须与 whale-service-auth 保持一致；auth 切换 RS256 后仅用于验签存量令牌
       secret: ${WHALE_GATEWAY_JWT_SECRET:bluewhale-jwt-secret-2026-please-change-in-production}

@@ -5,12 +5,12 @@ import com.bluewhale.auth.domain.model.vo.Username;
 import com.bluewhale.auth.domain.repository.RoleRepository;
 import com.bluewhale.auth.domain.aggregate.UserAggregate;
 import com.bluewhale.auth.domain.repository.UserRepository;
+import com.bluewhale.auth.infrastructure.config.SuperAdminProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -43,11 +43,13 @@ class UserDetailsServiceImplTest {
     @Mock
     private RoleRepository roleRepository;
 
-    @InjectMocks
+    private final SuperAdminProperties superAdminProperties = new SuperAdminProperties();
+
     private UserDetailsServiceImpl service;
 
     @BeforeEach
     void bindTenant() {
+        service = new UserDetailsServiceImpl(userRepository, roleRepository, superAdminProperties);
         LoginTenantContext.set(TENANT_ID);
     }
 
@@ -74,6 +76,26 @@ class UserDetailsServiceImplTest {
         assertTrue(details.isEnabled());
         assertTrue(details.getAuthorities().stream()
                 .anyMatch(a -> "super_admin".equals(a.getAuthority())));
+    }
+
+    @Test
+    @DisplayName("超管退役开关关闭：super_admin 账号按停用返回")
+    void shouldDisableSuperAdminWhenRetired() {
+        superAdminProperties.setEnabled(false);
+        when(userRepository.findByTenantIdAndUsername(TENANT_ID, "tester")).thenReturn(Optional.of(user(1)));
+        when(roleRepository.listRoleCodesByUserId(USER_ID)).thenReturn(List.of("super_admin"));
+
+        assertFalse(service.loadUserByUsername("tester").isEnabled());
+    }
+
+    @Test
+    @DisplayName("超管退役开关关闭：普通角色账号不受影响")
+    void shouldKeepNormalUserEnabledWhenSuperAdminRetired() {
+        superAdminProperties.setEnabled(false);
+        when(userRepository.findByTenantIdAndUsername(TENANT_ID, "tester")).thenReturn(Optional.of(user(1)));
+        when(roleRepository.listRoleCodesByUserId(USER_ID)).thenReturn(List.of("tenant_admin"));
+
+        assertTrue(service.loadUserByUsername("tester").isEnabled());
     }
 
     @Test

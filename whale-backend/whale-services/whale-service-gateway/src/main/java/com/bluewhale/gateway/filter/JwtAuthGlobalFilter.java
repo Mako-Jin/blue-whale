@@ -68,6 +68,8 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
     private static final String TOKEN_TYPE_ACCESS = GatewayContract.Claims.TYPE_ACCESS;
     /** 强制改密标记 claim（REQ-SEC-023，与 whale-service-auth 签发侧逐字一致） */
     private static final String CLAIM_PWD_CHANGE_REQUIRED = GatewayContract.Claims.PWD_CHANGE_REQUIRED;
+    /** 内置超级管理员角色编码（与 auth 侧 AuthRoleCodes.SUPER_ADMIN 逐字一致） */
+    private static final String SUPER_ADMIN_ROLE = "super_admin";
     /** 强制改密状态下仍可访问的路径（自助改密 / 登出 / 刷新 / 当前用户） */
     private static final String[] PASSWORD_CHANGE_ALLOWED_PATTERNS = {
             "/auth/v1/password", "/auth/v1/logout", "/auth/v1/refresh", "/auth/v1/me"};
@@ -381,8 +383,8 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
      * @param chain 下游过滤器链
      * @return 完成信号
      */
-    private static Mono<Void> forward(ServerWebExchange exchange, ServerHttpRequest request, Claims claims,
-                                      String tenantId, GatewayFilterChain chain) {
+    private Mono<Void> forward(ServerWebExchange exchange, ServerHttpRequest request, Claims claims,
+                               String tenantId, GatewayFilterChain chain) {
         ServerHttpRequest mutatedRequest = withIdentityHeaders(request, claims, tenantId);
         return chain.filter(exchange.mutate().request(mutatedRequest).build());
     }
@@ -437,10 +439,11 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
      * @param tenantId 令牌中的租户 ID
      * @return 注入身份头后的新请求
      */
-    private static ServerHttpRequest withIdentityHeaders(ServerHttpRequest request, Claims claims, String tenantId) {
+    private ServerHttpRequest withIdentityHeaders(ServerHttpRequest request, Claims claims, String tenantId) {
         String userId = stringify(claims.get(CLAIM_USER_ID));
         String username = stringify(claims.getSubject());
-        String roles = stringify(claims.get(CLAIM_ROLES));
+        String claimsRoles = stringify(claims.get(CLAIM_ROLES));
+        final String roles = properties.isSuperAdminEnabled() ? claimsRoles : stripSuperAdmin(claimsRoles);
         return request.mutate()
                 .headers(headers -> {
                     headers.remove(USER_ID_HEADER);
@@ -478,6 +481,34 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
                     headers.remove(TENANT_ID_HEADER);
                 })
                 .build();
+    }
+
+    /**
+     * 超管退役：从逗号分隔的角色串中移除 {@code super_admin}。
+     *
+     * <p>存量 accessToken 的 roles claim 仍可能包含超管，网关必须在注入
+     * {@code X-User-Roles} 前剥离，否则下游「权限码头含 super_admin 即放行」的
+     * 逻辑会让超管继续越权，直到令牌过期。</p>
+     *
+     * @param roles 逗号分隔的角色串，可为 {@code null}
+     * @return 移除超管后的角色串；无剩余角色时返回空串
+     */
+    static String stripSuperAdmin(String roles) {
+        if (roles == null || roles.isEmpty()) {
+            return "";
+        }
+        StringBuilder retained = new StringBuilder();
+        for (String role : roles.split(",")) {
+            String trimmed = role.trim();
+            if (trimmed.isEmpty() || SUPER_ADMIN_ROLE.equals(trimmed)) {
+                continue;
+            }
+            if (!retained.isEmpty()) {
+                retained.append(',');
+            }
+            retained.append(trimmed);
+        }
+        return retained.toString();
     }
 
     /**

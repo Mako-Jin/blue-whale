@@ -462,4 +462,14 @@ class JwtAuthGlobalFilterTest {
 
         verify(chain).filter(any());
     }
+
+    @Test
+    @DisplayName("stripSuperAdmin：移除超管角色并保留其余角色")
+    void shouldStripSuperAdminRole() {
+        assertEquals("admin,user", JwtAuthGlobalFilter.stripSuperAdmin("super_admin,admin,user"));
+        assertEquals("admin,user", JwtAuthGlobalFilter.stripSuperAdmin(" admin , super_admin , user "));
+        assertEquals("", JwtAuthGlobalFilter.stripSuperAdmin("super_admin"));
+        assertEquals("", JwtAuthGlobalFilter.stripSuperAdmin(""));
+        assertEquals("", JwtAuthGlobalFilter.stripSuperAdmin(null));
+    }
 }

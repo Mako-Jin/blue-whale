@@ -2,6 +2,7 @@ package com.bluewhale.auth.infrastructure.security;
 
 import com.bluewhale.auth.domain.model.AuthRoleCodes;
 import com.bluewhale.auth.domain.repository.RoleRepository;
+import com.bluewhale.auth.infrastructure.config.SuperAdminProperties;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
@@ -41,6 +42,7 @@ public class PermissionInterceptor implements HandlerInterceptor {
 
     private final PermissionCache permissionCache;
     private final RoleRepository roleRepository;
+    private final SuperAdminProperties superAdminProperties;
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -74,7 +76,8 @@ public class PermissionInterceptor implements HandlerInterceptor {
         Set<String> authorities = authentication.getAuthorities().stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toSet());
-        if (authorities.contains(SUPER_ADMIN) || authorities.contains(required)) {
+        // 超管退役开关关闭时不再走全量放行分支（纵深防御，登录链路已按停用拒绝）
+        if (isSuperAdminBypass(authorities) || authorities.contains(required)) {
             return true;
         }
         if (authentication.getPrincipal() instanceof LoginUser loginUser
@@ -83,5 +86,15 @@ public class PermissionInterceptor implements HandlerInterceptor {
             return true;
         }
         throw new BizException(ErrorCode.FORBIDDEN);
+    }
+
+    /**
+     * 判断是否命中内置超管全量放行。
+     *
+     * @param authorities 当前主体的角色/权限集合
+     * @return 超管开关开启且集合含 {@code super_admin} 时返回 {@code true}
+     */
+    private boolean isSuperAdminBypass(Set<String> authorities) {
+        return superAdminProperties.isEnabled() && authorities.contains(SUPER_ADMIN);
     }
 }

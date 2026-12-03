@@ -27,15 +27,25 @@
 **未做 / 待评估**：
 
 - 三员账号「双人复核启用」：等保三级可选项，当前无对应审批流模型，未实现。
-- 应用数据库账号按表收权：当前靠触发器拦改删，生产建议再 `GRANT SELECT, INSERT ON audit_log`。
+- ~~应用数据库账号按表收权~~ → **已交付（2026-12-03）**：新增 `scripts/verify/three-admin-db-grants.sql`
+  收权模板（专用审计账号仅 `SELECT, INSERT ON audit_log`，附两条只读验证断言），
+  与代码层 `check-audit-append-only.py`、数据库触发器构成三层防线。生产按模板替换库名/账号后执行。
 - 归档历史批次（配签名密钥之前）的清单 `hmac=` 为空，不可追溯补签——审计时只做哈希与链值校验。
-- `super_admin` 与三员的「互斥」只到角色分配层：超管本身是代码级硬旁路（`PermissionInterceptor`），**技术拦不住它在线**，但「是否已退役」现在有可执行闸门（上表最后一行），不再是纯流程。
+- ~~`super_admin` 与三员的「互斥」只到角色分配层：超管本身是代码级硬旁路，技术拦不住它在线~~
+  → **已收口（2026-12-03）**：新增硬旁路开关 `whale.auth.super-admin.enabled`
+  （环境变量 `WHALE_AUTH_SUPER_ADMIN_ENABLED`）。关闭后 auth 在 `UserDetailsServiceImpl` 把
+  超管账号按停用返回（登录与存量 accessToken 同时失效，JWT 过滤器每请求重新加载用户），
+  `PermissionInterceptor` 同步不走超管放行；网关 `whale.gateway.super-admin-enabled`
+  （`WHALE_GATEWAY_SUPER_ADMIN_ENABLED`）从令牌 roles 中剥离 `super_admin` 后再注入
+  `X-User-Roles`，避免存量令牌在下游继续命中「权限码头含超管即放行」。
+  两侧需同步置 `false`；`super-admin-retirement.sql` 仍作为交付前数据侧闸门。
 
 **运维口径（交付后必做）**：
 
 1. 用平台 `super_admin` 建三个独立账号，分别授 `system_admin` / `security_admin` / `audit_admin`（互斥约束会拦住一人多授）。
 2. 三员账号首次登录必须改密（系统管理员重置口令即置 `must_change_password`，登录返回 `mustChangePassword=true`）。
 3. 交付完成后停用或改密 `super_admin`，避免「硬旁路账号」长期在线；用 `scripts/verify/super-admin-retirement.sql` 验（4 条全 PASS 才签字，**不要挂 CI**）。
+   **2026-12-03 起**：同时把 auth 与网关的超管开关置 `false`，由代码层强制下线，不再只依赖停用账号。
 4. 三员角色权限集不允许在管理端调整（后端拒绝 + 前端按钮置灰）：需要变更职责边界时，改 `V36` 白名单并发新迁移。
 
 ---

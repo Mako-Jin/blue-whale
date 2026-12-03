@@ -27,6 +27,14 @@ public class WhaleGatewayProperties {
     /** 不需要认证的白名单路径（支持 Ant 通配符） */
     private List<String> whiteList = new ArrayList<>();
 
+    /**
+     * 是否允许 {@code super_admin} 角色经网关下发（三员分立收尾）。
+     * <p>关闭时从令牌 roles 中剥离 {@code super_admin} 再注入 {@code X-User-Roles}，
+     * 避免存量令牌在下游继续命中超管全量放行分支。需与 auth 侧
+     * {@code whale.auth.super-admin.enabled} 同步关闭。</p>
+     */
+    private boolean superAdminEnabled = true;
+
     /** 路由治理端点鉴权配置（P1-13） */
     private Governance governance = new Governance();
 
