@@ -1,5 +1,6 @@
 package com.bluewhale.crm.analytics.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.analytics.domain.model.ActionItem;
 import com.bluewhale.crm.analytics.domain.model.ActionItemQuery;
 
@@ -64,7 +65,7 @@ public interface ActionItemRepository {
      * @param query 查询条件
      * @return 行动项列表
      */
-    List<ActionItem> page(ActionItemQuery query);
+    List<ActionItem> page(ActionItemQuery query, CrmDataScope scope);
 
     /**
      * 查询行动项总数。
@@ -72,7 +73,7 @@ public interface ActionItemRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(ActionItemQuery query);
+    long count(ActionItemQuery query, CrmDataScope scope);
 
     /**
      * 统计未关闭行动项数量。

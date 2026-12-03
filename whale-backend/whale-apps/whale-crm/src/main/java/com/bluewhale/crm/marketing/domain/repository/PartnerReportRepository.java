@@ -1,5 +1,6 @@
 package com.bluewhale.crm.marketing.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.marketing.domain.model.PartnerReport;
 import com.bluewhale.crm.marketing.domain.model.PartnerReportQuery;
 
@@ -18,7 +19,7 @@ public interface PartnerReportRepository {
      * @param query 查询条件
      * @return 报单列表
      */
-    List<PartnerReport> page(PartnerReportQuery query);
+    List<PartnerReport> page(PartnerReportQuery query, CrmDataScope scope);
 
     /**
      * 统计渠道报单数量。
@@ -26,7 +27,7 @@ public interface PartnerReportRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(PartnerReportQuery query);
+    long count(PartnerReportQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询报单。

@@ -3,6 +3,7 @@ package com.bluewhale.crm.sales.application.service.impl;
 import com.bluewhale.common.core.query.PageQuery;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.customer.application.command.CustomerSaveCommand;
@@ -82,9 +83,9 @@ public class LeadAppServiceImpl implements LeadAppService {
     @Override
     public PageResult<LeadView> page(LeadQuery query, CrmActor actor) {
         assertGate();
-        applyDataScope(query, actor);
-        List<Lead> leads = leadRepository.page(query);
-        long total = leadRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<Lead> leads = leadRepository.page(query, scope);
+        long total = leadRepository.count(query, scope);
         List<LeadView> views = leads.stream()
                 .map(lead -> LeadView.from(lead, actor.canViewSensitive()))
                 .toList();
@@ -135,7 +136,7 @@ public class LeadAppServiceImpl implements LeadAppService {
     @Transactional(rollbackFor = Exception.class)
     public LeadView update(Long id, LeadSaveCommand command, CrmActor actor) {
         assertGate();
-        Lead lead = requireLead(id, actor);
+        Lead lead = requireWritableLead(id, actor);
         if (lead.getStatus() != null && lead.getStatus().terminal()) {
             throw CrmErrorCode.exception(CrmErrorCode.LEAD_STATE_CONFLICT);
         }
@@ -163,7 +164,7 @@ public class LeadAppServiceImpl implements LeadAppService {
     @Transactional(rollbackFor = Exception.class)
     public LeadView advance(Long id, LeadStatusCommand command, CrmActor actor) {
         assertGate();
-        Lead lead = requireLead(id, actor);
+        Lead lead = requireWritableLead(id, actor);
         LeadStatus target = LeadStatus.from(command.getStatus());
         if (lead.getStatus() == target) {
             return LeadView.from(lead, actor.canViewSensitive());
@@ -186,7 +187,7 @@ public class LeadAppServiceImpl implements LeadAppService {
         if (!actor.allDataScope()) {
             throw CrmErrorCode.exception(CrmErrorCode.DATA_SCOPE_DENIED);
         }
-        Lead lead = requireLead(id, actor);
+        Lead lead = requireWritableLead(id, actor);
         lead.assign(command.getOwnerId(), command.getDeptId());
         leadRepository.updateOwner(id, command.getOwnerId(), command.getDeptId());
         lead.setOwnerId(command.getOwnerId());
@@ -198,7 +199,7 @@ public class LeadAppServiceImpl implements LeadAppService {
     @Transactional(rollbackFor = Exception.class)
     public LeadView invalidate(Long id, LeadInvalidCommand command, CrmActor actor) {
         assertGate();
-        Lead lead = requireLead(id, actor);
+        Lead lead = requireWritableLead(id, actor);
         lead.invalidate(command.getReason());
         leadRepository.update(lead);
         return LeadView.from(lead, actor.canViewSensitive());
@@ -208,7 +209,7 @@ public class LeadAppServiceImpl implements LeadAppService {
     @Transactional(rollbackFor = Exception.class)
     public LeadConvertResultView convert(Long id, LeadConvertCommand command, CrmActor actor) {
         assertGate();
-        Lead lead = requireLead(id, actor);
+        Lead lead = requireWritableLead(id, actor);
         if (lead.converted()) {
             return existingResult(lead);
         }
@@ -263,7 +264,7 @@ public class LeadAppServiceImpl implements LeadAppService {
     @Transactional(rollbackFor = Exception.class)
     public LeadActivityView addActivity(Long id, LeadActivityCreateCommand command, CrmActor actor) {
         assertGate();
-        Lead lead = requireLead(id, actor);
+        Lead lead = requireWritableLead(id, actor);
         String channel = command.getChannel().trim().toUpperCase(Locale.ROOT);
         if (!CHANNELS.contains(channel)) {
             throw CrmErrorCode.exception(CrmErrorCode.PARAM_INVALID, "活动渠道非法");
@@ -293,19 +294,7 @@ public class LeadAppServiceImpl implements LeadAppService {
     }
 
     /**
-     * 应用数据范围。
-     *
-     * @param query 查询条件
-     * @param actor 当前操作人
-     */
-    private void applyDataScope(LeadQuery query, CrmActor actor) {
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-    }
-
-    /**
-     * 加载线索并校验数据范围。
+     * 加载线索并校验可见性（越权按不存在处理，不泄露存在性）。
      *
      * @param id 线索 ID
      * @param actor 当前操作人
@@ -316,6 +305,24 @@ public class LeadAppServiceImpl implements LeadAppService {
         if (lead == null) {
             throw CrmErrorCode.exception(CrmErrorCode.LEAD_NOT_FOUND);
         }
+        if (!actor.canAccess(lead.getOwnerId(), lead.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.LEAD_NOT_FOUND);
+        }
+        return lead;
+    }
+
+    /**
+     * 加载线索并校验可写性。
+     *
+     * <p>部门范围只放开「看得见同部门线索」，不放开「能改同事的线索」：写操作仍要求
+     * 全量范围或负责人本人。</p>
+     *
+     * @param id 线索 ID
+     * @param actor 当前操作人
+     * @return 线索
+     */
+    private Lead requireWritableLead(Long id, CrmActor actor) {
+        Lead lead = requireLead(id, actor);
         if (!actor.allDataScope() && !actor.requireUserId().equals(lead.getOwnerId())) {
             throw CrmErrorCode.exception(CrmErrorCode.LEAD_NOT_FOUND);
         }

@@ -2,6 +2,7 @@ package com.bluewhale.crm.marketing.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmMarketingProperties;
 import com.bluewhale.crm.config.CrmProperties;
@@ -83,11 +84,9 @@ public class CampaignAppServiceImpl implements CampaignAppService {
     @Override
     public PageResult<CampaignView> page(CampaignQuery query, CrmActor actor) {
         ensureGate();
-        if (!actor.allDataScope()) {
-            query.setScopeUserId(actor.requireUserId());
-        }
-        List<CampaignView> records = campaignRepository.page(query).stream().map(CampaignView::from).toList();
-        long total = campaignRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<CampaignView> records = campaignRepository.page(query, scope).stream().map(CampaignView::from).toList();
+        long total = campaignRepository.count(query, scope);
         return PageResult.of(records, total, query.getCurrent(), query.getSize());
     }
 
@@ -129,7 +128,7 @@ public class CampaignAppServiceImpl implements CampaignAppService {
     @Transactional
     public CampaignView update(Long id, CampaignUpdateCommand command, CrmActor actor) {
         ensureGate();
-        Campaign campaign = loadCampaign(id, actor);
+        Campaign campaign = loadWritableCampaign(id, actor);
         Campaign.validatePeriod(command.getPlannedStart(), command.getPlannedEnd());
         BigDecimal budget = command.getBudget() == null ? campaign.getBudget() : command.getBudget();
         if (!Objects.equals(budget, campaign.getBudget())) {
@@ -154,7 +153,7 @@ public class CampaignAppServiceImpl implements CampaignAppService {
     @Transactional
     public CampaignView changeStatus(Long id, CampaignStatusCommand command, CrmActor actor) {
         ensureGate();
-        Campaign campaign = loadCampaign(id, actor);
+        Campaign campaign = loadWritableCampaign(id, actor);
         CampaignStatus target = CampaignStatus.from(command.getStatus());
         switch (target) {
             case RUNNING -> campaign.start();
@@ -171,7 +170,7 @@ public class CampaignAppServiceImpl implements CampaignAppService {
     @Transactional
     public CampaignView updateRoi(Long id, CampaignRoiCommand command, CrmActor actor) {
         ensureGate();
-        Campaign campaign = loadCampaign(id, actor);
+        Campaign campaign = loadWritableCampaign(id, actor);
         campaign.applyRoi(command.getAttributedLeadCount(), command.getAttributedWonAmount(),
                 command.getActualCost());
         campaignRepository.update(campaign);
@@ -192,7 +191,7 @@ public class CampaignAppServiceImpl implements CampaignAppService {
     @Transactional
     public CampaignAudienceView lockAudience(Long id, AudienceLockCommand command, CrmActor actor) {
         ensureGate();
-        Campaign campaign = loadCampaign(id, actor);
+        Campaign campaign = loadWritableCampaign(id, actor);
         if (campaign.getAudienceId() != null) {
             CampaignAudience existing = campaignAudienceRepository.findById(campaign.getAudienceId());
             if (existing != null && Boolean.TRUE.equals(existing.getLocked())) {
@@ -242,6 +241,21 @@ public class CampaignAppServiceImpl implements CampaignAppService {
         if (campaign == null) {
             throw CrmErrorCode.exception(CrmErrorCode.CAMPAIGN_NOT_FOUND);
         }
+        if (!actor.canAccess(campaign.getOwnerId(), campaign.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.CAMPAIGN_NOT_FOUND);
+        }
+        return campaign;
+    }
+
+    /**
+     * 加载活动并校验可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 活动 ID
+     * @param actor 当前操作人
+     * @return 活动
+     */
+    private Campaign loadWritableCampaign(Long id, CrmActor actor) {
+        Campaign campaign = loadCampaign(id, actor);
         if (!actor.allDataScope() && !Objects.equals(campaign.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.CAMPAIGN_NOT_FOUND);
         }

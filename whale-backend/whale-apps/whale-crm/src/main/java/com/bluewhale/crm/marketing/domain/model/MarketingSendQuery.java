@@ -27,7 +27,4 @@ public class MarketingSendQuery {
 
     /** 渠道过滤 */
     private String channel;
-
-    /** 数据范围用户（非全量数据范围时按负责人过滤） */
-    private Long scopeUserId;
 }

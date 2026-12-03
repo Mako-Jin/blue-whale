@@ -3,6 +3,8 @@ package com.bluewhale.crm.commerce.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.commerce.domain.model.ContractLedger;
 import com.bluewhale.crm.commerce.domain.model.ContractQuery;
 import com.bluewhale.crm.commerce.domain.repository.ContractLedgerRepository;
@@ -27,14 +29,14 @@ public class ContractLedgerRepositoryImpl implements ContractLedgerRepository {
     private final ContractLedgerMapper contractLedgerMapper;
 
     @Override
-    public List<ContractLedger> page(ContractQuery query) {
-        Page<ContractLedgerEntity> page = contractLedgerMapper.selectPage(query.toPage(), buildWrapper(query));
+    public List<ContractLedger> page(ContractQuery query, CrmDataScope scope) {
+        Page<ContractLedgerEntity> page = contractLedgerMapper.selectPage(query.toPage(), buildWrapper(query, scope));
         return page.getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(ContractQuery query) {
-        return contractLedgerMapper.selectCount(buildWrapper(query));
+    public long count(ContractQuery query, CrmDataScope scope) {
+        return contractLedgerMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -51,10 +53,10 @@ public class ContractLedgerRepositoryImpl implements ContractLedgerRepository {
     }
 
     @Override
-    public List<ContractLedger> findExpiring(LocalDate from, LocalDate to, Long ownerId) {
+    public List<ContractLedger> findExpiring(LocalDate from, LocalDate to, CrmDataScope scope) {
         LambdaQueryWrapper<ContractLedgerEntity> wrapper = new LambdaQueryWrapper<>();
         wrapper.between(ContractLedgerEntity::getExpireDate, from, to);
-        wrapper.eq(ownerId != null, ContractLedgerEntity::getOwnerId, ownerId);
+        CrmScopeQuery.apply(wrapper, scope, ContractLedgerEntity::getOwnerId, ContractLedgerEntity::getDeptId);
         wrapper.orderByAsc(ContractLedgerEntity::getExpireDate);
         return contractLedgerMapper.selectList(wrapper).stream().map(this::toDomain).toList();
     }
@@ -122,7 +124,7 @@ public class ContractLedgerRepositoryImpl implements ContractLedgerRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<ContractLedgerEntity> buildWrapper(ContractQuery query) {
+    private LambdaQueryWrapper<ContractLedgerEntity> buildWrapper(ContractQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<ContractLedgerEntity> wrapper = new LambdaQueryWrapper<>();
         String keyword = query.getKeyword();
         if (keyword != null && !keyword.isBlank()) {
@@ -140,6 +142,7 @@ public class ContractLedgerRepositoryImpl implements ContractLedgerRepository {
         wrapper.eq(query.getOwnerId() != null, ContractLedgerEntity::getOwnerId, query.getOwnerId());
         wrapper.orderByAsc(ContractLedgerEntity::getExpireDate)
                 .orderByDesc(ContractLedgerEntity::getCreateTime);
+        CrmScopeQuery.apply(wrapper, scope, ContractLedgerEntity::getOwnerId, ContractLedgerEntity::getDeptId);
         return wrapper;
     }
 

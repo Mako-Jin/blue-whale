@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.customer.domain.model.Customer;
 import com.bluewhale.crm.customer.domain.model.CustomerLevel;
 import com.bluewhale.crm.customer.domain.model.CustomerQuery;
@@ -234,30 +235,13 @@ public class CustomerRepositoryImpl implements CustomerRepository {
     }
 
     /**
-     * 追加数据范围条件：负责人是本人，或归属部门在可见部门集合内。
-     *
-     * <p>两者用 {@code OR} 连接并整体加括号，避免与关键字、状态的 {@code AND} 混在一起
-     * 变成 {@code status = ? AND owner = ? OR dept IN (...)} —— 那样会把其他部门的
-     * 非目标状态数据一并放出来。部门集合为空时只按负责人收口，即「仅本人」。</p>
+     * 追加数据范围条件（语义统一由 {@link CrmScopeQuery} 定义）。
      *
      * @param wrapper 查询包装器
      * @param scope 数据范围；空或全量表示不限制
      */
     private void applyScope(LambdaQueryWrapper<CustomerEntity> wrapper, CrmDataScope scope) {
-        if (scope == null || scope.all()) {
-            return;
-        }
-        Long selfId = scope.getUserId();
-        if (scope.getDeptIds().isEmpty()) {
-            wrapper.eq(CustomerEntity::getOwnerId, selfId == null ? -1L : selfId);
-            return;
-        }
-        wrapper.and(inner -> {
-            if (selfId != null) {
-                inner.eq(CustomerEntity::getOwnerId, selfId).or();
-            }
-            inner.in(CustomerEntity::getDeptId, scope.getDeptIds());
-        });
+        CrmScopeQuery.apply(wrapper, scope, CustomerEntity::getOwnerId, CustomerEntity::getDeptId);
     }
 
     /**

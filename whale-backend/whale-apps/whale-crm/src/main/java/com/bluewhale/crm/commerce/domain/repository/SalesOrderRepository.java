@@ -1,5 +1,6 @@
 package com.bluewhale.crm.commerce.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.commerce.domain.model.SalesOrder;
 import com.bluewhale.crm.commerce.domain.model.SalesOrderLine;
 import com.bluewhale.crm.commerce.domain.model.SalesOrderQuery;
@@ -20,7 +21,7 @@ public interface SalesOrderRepository {
      * @param query 查询条件
      * @return 订单列表
      */
-    List<SalesOrder> page(SalesOrderQuery query);
+    List<SalesOrder> page(SalesOrderQuery query, CrmDataScope scope);
 
     /**
      * 统计订单总数。
@@ -28,7 +29,7 @@ public interface SalesOrderRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(SalesOrderQuery query);
+    long count(SalesOrderQuery query, CrmDataScope scope);
 
     /**
      * 按 ID 查询订单（不含行）。

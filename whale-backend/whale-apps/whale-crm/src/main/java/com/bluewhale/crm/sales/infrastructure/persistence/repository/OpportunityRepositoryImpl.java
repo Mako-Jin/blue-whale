@@ -2,6 +2,8 @@ package com.bluewhale.crm.sales.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.sales.domain.model.Opportunity;
 import com.bluewhale.crm.sales.domain.model.OpportunityQuery;
 import com.bluewhale.crm.sales.domain.model.OpportunityStage;
@@ -25,19 +27,20 @@ public class OpportunityRepositoryImpl implements OpportunityRepository {
     private final SalesOpportunityMapper opportunityMapper;
 
     @Override
-    public List<Opportunity> page(OpportunityQuery query) {
-        Page<SalesOpportunityEntity> page = opportunityMapper.selectPage(query.toPage(), buildWrapper(query));
+    public List<Opportunity> page(OpportunityQuery query, CrmDataScope scope) {
+        Page<SalesOpportunityEntity> page = opportunityMapper.selectPage(
+                query.toPage(), buildWrapper(query, scope));
         return page.getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(OpportunityQuery query) {
-        return opportunityMapper.selectCount(buildWrapper(query));
+    public long count(OpportunityQuery query, CrmDataScope scope) {
+        return opportunityMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
-    public List<Opportunity> list(OpportunityQuery query) {
-        return opportunityMapper.selectList(buildWrapper(query)).stream().map(this::toDomain).toList();
+    public List<Opportunity> list(OpportunityQuery query, CrmDataScope scope) {
+        return opportunityMapper.selectList(buildWrapper(query, scope)).stream().map(this::toDomain).toList();
     }
 
     @Override
@@ -72,9 +75,10 @@ public class OpportunityRepositoryImpl implements OpportunityRepository {
      * 构建查询条件。
      *
      * @param query 查询条件
+     * @param scope 数据范围
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<SalesOpportunityEntity> buildWrapper(OpportunityQuery query) {
+    private LambdaQueryWrapper<SalesOpportunityEntity> buildWrapper(OpportunityQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<SalesOpportunityEntity> wrapper = new LambdaQueryWrapper<>();
         String keyword = query.getKeyword();
         if (keyword != null && !keyword.isBlank()) {
@@ -88,6 +92,7 @@ public class OpportunityRepositoryImpl implements OpportunityRepository {
                 SalesOpportunityEntity::getExpectedCloseDate, query.getExpectedCloseFrom());
         wrapper.le(query.getExpectedCloseTo() != null,
                 SalesOpportunityEntity::getExpectedCloseDate, query.getExpectedCloseTo());
+        CrmScopeQuery.apply(wrapper, scope, SalesOpportunityEntity::getOwnerId, SalesOpportunityEntity::getDeptId);
         wrapper.orderByDesc(SalesOpportunityEntity::getCreateTime);
         return wrapper;
     }

@@ -3,6 +3,8 @@ package com.bluewhale.crm.commerce.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.commerce.domain.model.Quote;
 import com.bluewhale.crm.commerce.domain.model.QuoteLine;
 import com.bluewhale.crm.commerce.domain.model.QuoteQuery;
@@ -32,14 +34,14 @@ public class QuoteRepositoryImpl implements QuoteRepository {
     private final QuoteLineMapper quoteLineMapper;
 
     @Override
-    public List<Quote> page(QuoteQuery query) {
-        Page<QuoteEntity> page = quoteMapper.selectPage(query.toPage(), buildWrapper(query));
+    public List<Quote> page(QuoteQuery query, CrmDataScope scope) {
+        Page<QuoteEntity> page = quoteMapper.selectPage(query.toPage(), buildWrapper(query, scope));
         return page.getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(QuoteQuery query) {
-        return quoteMapper.selectCount(buildWrapper(query));
+    public long count(QuoteQuery query, CrmDataScope scope) {
+        return quoteMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -132,7 +134,7 @@ public class QuoteRepositoryImpl implements QuoteRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<QuoteEntity> buildWrapper(QuoteQuery query) {
+    private LambdaQueryWrapper<QuoteEntity> buildWrapper(QuoteQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<QuoteEntity> wrapper = new LambdaQueryWrapper<>();
         String keyword = query.getKeyword();
         if (keyword != null && !keyword.isBlank()) {
@@ -145,6 +147,7 @@ public class QuoteRepositoryImpl implements QuoteRepository {
         wrapper.eq(query.getStatus() != null && !query.getStatus().isBlank(),
                 QuoteEntity::getStatus, query.getStatus());
         wrapper.eq(query.getOwnerId() != null, QuoteEntity::getOwnerId, query.getOwnerId());
+        CrmScopeQuery.apply(wrapper, scope, QuoteEntity::getOwnerId, QuoteEntity::getDeptId);
         wrapper.orderByDesc(QuoteEntity::getCreateTime);
         return wrapper;
     }

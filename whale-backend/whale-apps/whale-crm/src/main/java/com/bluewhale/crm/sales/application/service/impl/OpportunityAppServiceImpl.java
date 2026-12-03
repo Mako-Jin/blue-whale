@@ -2,6 +2,7 @@ package com.bluewhale.crm.sales.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.customer.application.service.CustomerAppService;
@@ -64,9 +65,9 @@ public class OpportunityAppServiceImpl implements OpportunityAppService {
     @Override
     public PageResult<OpportunityView> page(OpportunityQuery query, CrmActor actor) {
         assertGate();
-        applyDataScope(query, actor);
-        List<Opportunity> opportunities = opportunityRepository.page(query);
-        long total = opportunityRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<Opportunity> opportunities = opportunityRepository.page(query, scope);
+        long total = opportunityRepository.count(query, scope);
         List<OpportunityView> views = opportunities.stream().map(OpportunityView::from).toList();
         return PageResult.of(views, total, query.getCurrent(), query.getSize());
     }
@@ -108,7 +109,7 @@ public class OpportunityAppServiceImpl implements OpportunityAppService {
     @Transactional(rollbackFor = Exception.class)
     public OpportunityView update(Long id, OpportunitySaveCommand command, CrmActor actor) {
         assertGate();
-        Opportunity opportunity = requireOpportunity(id, actor);
+        Opportunity opportunity = requireWritableOpportunity(id, actor);
         if (opportunity.closed()) {
             throw CrmErrorCode.exception(CrmErrorCode.OPPORTUNITY_STAGE_CONFLICT);
         }
@@ -135,7 +136,7 @@ public class OpportunityAppServiceImpl implements OpportunityAppService {
     @Transactional(rollbackFor = Exception.class)
     public OpportunityView changeStage(Long id, OpportunityStageCommand command, CrmActor actor) {
         assertGate();
-        Opportunity opportunity = requireOpportunity(id, actor);
+        Opportunity opportunity = requireWritableOpportunity(id, actor);
         OpportunityStage from = opportunity.getStage();
         OpportunityStage target = OpportunityStage.from(command.getStage());
         if (target == from) {
@@ -161,8 +162,7 @@ public class OpportunityAppServiceImpl implements OpportunityAppService {
     @Override
     public FunnelView funnel(OpportunityQuery query, CrmActor actor) {
         assertGate();
-        applyDataScope(query, actor);
-        List<Opportunity> opportunities = opportunityRepository.list(query);
+        List<Opportunity> opportunities = opportunityRepository.list(query, actor.effectiveDataScope());
         Map<OpportunityStage, long[]> counters = new EnumMap<>(OpportunityStage.class);
         Map<OpportunityStage, BigDecimal> amounts = new EnumMap<>(OpportunityStage.class);
         for (OpportunityStage stage : OpportunityStage.values()) {
@@ -215,19 +215,7 @@ public class OpportunityAppServiceImpl implements OpportunityAppService {
     }
 
     /**
-     * 应用数据范围。
-     *
-     * @param query 查询条件
-     * @param actor 当前操作人
-     */
-    private void applyDataScope(OpportunityQuery query, CrmActor actor) {
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-    }
-
-    /**
-     * 加载商机并校验数据范围。
+     * 加载商机并校验可见性（越权按不存在处理，不泄露存在性）。
      *
      * @param id 商机 ID
      * @param actor 当前操作人
@@ -238,6 +226,21 @@ public class OpportunityAppServiceImpl implements OpportunityAppService {
         if (opportunity == null) {
             throw CrmErrorCode.exception(CrmErrorCode.OPPORTUNITY_NOT_FOUND);
         }
+        if (!actor.canAccess(opportunity.getOwnerId(), opportunity.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.OPPORTUNITY_NOT_FOUND);
+        }
+        return opportunity;
+    }
+
+    /**
+     * 加载商机并校验可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 商机 ID
+     * @param actor 当前操作人
+     * @return 商机
+     */
+    private Opportunity requireWritableOpportunity(Long id, CrmActor actor) {
+        Opportunity opportunity = requireOpportunity(id, actor);
         if (!actor.allDataScope() && !actor.requireUserId().equals(opportunity.getOwnerId())) {
             throw CrmErrorCode.exception(CrmErrorCode.OPPORTUNITY_NOT_FOUND);
         }

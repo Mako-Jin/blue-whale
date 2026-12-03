@@ -2,6 +2,8 @@ package com.bluewhale.crm.marketing.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.marketing.domain.model.Campaign;
 import com.bluewhale.crm.marketing.domain.model.CampaignQuery;
 import com.bluewhale.crm.marketing.domain.model.CampaignStatus;
@@ -27,15 +29,15 @@ public class CampaignRepositoryImpl implements CampaignRepository {
     private final CampaignMapper campaignMapper;
 
     @Override
-    public List<Campaign> page(CampaignQuery query) {
+    public List<Campaign> page(CampaignQuery query, CrmDataScope scope) {
         Page<CampaignEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return campaignMapper.selectPage(page, buildWrapper(query)).getRecords().stream()
+        return campaignMapper.selectPage(page, buildWrapper(query, scope)).getRecords().stream()
                 .map(this::toDomain).toList();
     }
 
     @Override
-    public long count(CampaignQuery query) {
-        return campaignMapper.selectCount(buildWrapper(query));
+    public long count(CampaignQuery query, CrmDataScope scope) {
+        return campaignMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -70,7 +72,7 @@ public class CampaignRepositoryImpl implements CampaignRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<CampaignEntity> buildWrapper(CampaignQuery query) {
+    private LambdaQueryWrapper<CampaignEntity> buildWrapper(CampaignQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<CampaignEntity> wrapper = new LambdaQueryWrapper<CampaignEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), CampaignEntity::getStatus, query.getStatus())
                 .eq(StringUtils.hasText(query.getCampaignType()), CampaignEntity::getCampaignType,
@@ -78,13 +80,13 @@ public class CampaignRepositoryImpl implements CampaignRepository {
                 .eq(StringUtils.hasText(query.getChannel()), CampaignEntity::getChannel, query.getChannel())
                 .eq(query.getOwnerId() != null, CampaignEntity::getOwnerId, query.getOwnerId())
                 .eq(query.getDeptId() != null, CampaignEntity::getDeptId, query.getDeptId())
-                .eq(query.getScopeUserId() != null, CampaignEntity::getOwnerId, query.getScopeUserId())
                 .orderByDesc(CampaignEntity::getCreateTime);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(CampaignEntity::getCampaignCode, keyword)
                     .or().like(CampaignEntity::getCampaignName, keyword));
         }
+        CrmScopeQuery.apply(wrapper, scope, CampaignEntity::getOwnerId, CampaignEntity::getDeptId);
         return wrapper;
     }
 

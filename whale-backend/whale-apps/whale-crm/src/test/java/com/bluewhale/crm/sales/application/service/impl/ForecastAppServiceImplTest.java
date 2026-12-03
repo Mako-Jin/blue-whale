@@ -83,7 +83,7 @@ class ForecastAppServiceImplTest {
     @Test
     @DisplayName("个人预测：按阶段与概率汇总四类金额")
     void shouldAggregateForecast() {
-        when(opportunityRepository.list(any())).thenReturn(List.of(
+        when(opportunityRepository.list(any(), any())).thenReturn(List.of(
                 opportunity(OpportunityStage.CONTACT, "100", "10"),
                 opportunity(OpportunityStage.NEGOTIATION, "200", "60"),
                 opportunity(OpportunityStage.WON, "300", "100"),
@@ -111,7 +111,7 @@ class ForecastAppServiceImplTest {
     void shouldOverwriteExistingSnapshot() {
         ForecastSnapshot existing = snapshot(5L, "2026-11", ForecastScopeType.USER, 7L, 0L);
         existing.setPipelineAmount(new BigDecimal("888.00"));
-        when(opportunityRepository.list(any())).thenReturn(List.of(
+        when(opportunityRepository.list(any(), any())).thenReturn(List.of(
                 opportunity(OpportunityStage.PROPOSAL, "120", "30")));
         when(snapshotRepository.findByPeriodScope(any(), any(), any(), any(), any())).thenReturn(existing);
         when(snapshotRepository.update(any())).thenReturn(true);

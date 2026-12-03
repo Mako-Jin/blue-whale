@@ -3,6 +3,7 @@ package com.bluewhale.crm.service.application.service.impl;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.domain.model.SalesOrder;
 import com.bluewhale.crm.commerce.domain.model.SalesOrderLine;
@@ -109,13 +110,11 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     public PageResult<ReturnRequestView> page(ReturnRequestQuery query, CrmActor actor) {
         assertGate();
         ReturnRequestQuery safe = query == null ? new ReturnRequestQuery() : query;
-        if (!actor.allDataScope()) {
-            safe.setOwnerId(actor.requireUserId());
-        }
-        List<ReturnRequestView> records = returnRequestRepository.page(safe).stream()
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<ReturnRequestView> records = returnRequestRepository.page(safe, scope).stream()
                 .map(request -> ReturnRequestView.from(request, returnRequestRepository.findItems(request.getId())))
                 .toList();
-        return PageResult.of(records, returnRequestRepository.count(safe), safe.getCurrent(), safe.getSize());
+        return PageResult.of(records, returnRequestRepository.count(safe, scope), safe.getCurrent(), safe.getSize());
     }
 
     @Override
@@ -130,7 +129,7 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     public ReturnRequestView create(ReturnRequestCommand command, CrmActor actor) {
         assertGate();
         Long userId = actor.requireUserId();
-        SalesOrder order = requireOrder(command.getOrderId(), actor);
+        SalesOrder order = requireWritableOrder(command.getOrderId(), actor);
         ReturnRequest request = new ReturnRequest();
         request.setReturnNo(nextReturnNo());
         request.setOrderId(order.getId());
@@ -150,9 +149,9 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     public ReturnRequestView update(Long id, ReturnRequestCommand command, CrmActor actor) {
         assertGate();
         Long userId = actor.requireUserId();
-        ReturnRequest request = requireRequest(id, actor);
+        ReturnRequest request = requireWritableRequest(id, actor);
         request.requireEditable();
-        SalesOrder order = requireOrder(command.getOrderId(), actor);
+        SalesOrder order = requireWritableOrder(command.getOrderId(), actor);
         request.setOrderId(order.getId());
         request.setOwnerId(order.getOwnerId() == null ? userId : order.getOwnerId());
         request.setDeptId(order.getDeptId());
@@ -168,7 +167,7 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     public ReturnRequestView submit(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        ReturnRequest request = requireRequest(id, actor);
+        ReturnRequest request = requireWritableRequest(id, actor);
         request.setItems(returnRequestRepository.findItems(id));
         if (request.getItems().isEmpty()) {
             throw CrmErrorCode.exception(CrmErrorCode.RETURN_STATE_CONFLICT, "退换货申请至少需要一行明细");
@@ -196,7 +195,7 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     public ReturnRequestView cancel(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        ReturnRequest request = requireRequest(id, actor);
+        ReturnRequest request = requireWritableRequest(id, actor);
         request.cancel();
         returnRequestRepository.update(request);
         returnOutboxRepository.cancelByRequestId(id);
@@ -208,7 +207,7 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     public ReturnRequestView retry(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        ReturnRequest request = requireRequest(id, actor);
+        ReturnRequest request = requireWritableRequest(id, actor);
         if (request.getStatus() != ReturnStatus.FAILED && request.getStatus() != ReturnStatus.APPROVED) {
             throw CrmErrorCode.exception(CrmErrorCode.RETURN_STATE_CONFLICT,
                     "仅审批通过或下发失败的退换货申请允许重试");
@@ -225,7 +224,7 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     public ReturnRequestView reconcile(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        ReturnRequest request = requireRequest(id, actor);
+        ReturnRequest request = requireWritableRequest(id, actor);
         if (!erpProperties.isEnabled()) {
             throw CrmErrorCode.exception(CrmErrorCode.RETURN_ERP_UNAVAILABLE);
         }
@@ -462,7 +461,7 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
     }
 
     /**
-     * 读取申请并校验数据范围。
+     * 读取申请并校验可见性（越权按不存在处理）。
      *
      * @param id 申请 ID
      * @param actor 当前操作人
@@ -470,14 +469,29 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
      */
     private ReturnRequest requireRequest(Long id, CrmActor actor) {
         ReturnRequest request = returnRequestRepository.findById(id);
-        if (request == null || (!actor.allDataScope() && !Objects.equals(request.getOwnerId(), actor.requireUserId()))) {
+        if (request == null || !actor.canAccess(request.getOwnerId(), request.getDeptId())) {
             throw CrmErrorCode.exception(CrmErrorCode.RETURN_REQUEST_NOT_FOUND);
         }
         return request;
     }
 
     /**
-     * 读取来源订单并校验数据范围。
+     * 读取申请并校验可写性（流转/审批类写操作不放宽到部门）。
+     *
+     * @param id 申请 ID
+     * @param actor 当前操作人
+     * @return 申请
+     */
+    private ReturnRequest requireWritableRequest(Long id, CrmActor actor) {
+        ReturnRequest request = requireRequest(id, actor);
+        if (!actor.allDataScope() && !Objects.equals(request.getOwnerId(), actor.requireUserId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.RETURN_REQUEST_NOT_FOUND);
+        }
+        return request;
+    }
+
+    /**
+     * 读取来源订单并校验可见性（越权按不存在处理）。
      *
      * @param id 订单 ID
      * @param actor 当前操作人
@@ -485,11 +499,26 @@ public class ReturnRequestAppServiceImpl implements ReturnRequestAppService {
      */
     private SalesOrder requireOrder(Long id, CrmActor actor) {
         SalesOrder order = id == null ? null : salesOrderRepository.findById(id);
-        if (order == null || (!actor.allDataScope() && !Objects.equals(order.getOwnerId(), actor.requireUserId()))) {
+        if (order == null || !actor.canAccess(order.getOwnerId(), order.getDeptId())) {
             throw CrmErrorCode.exception(CrmErrorCode.RETURN_STATE_CONFLICT, "来源商务订单不存在或无权访问");
         }
         if (!StringUtils.hasText(order.getErpOrderNo())) {
             throw CrmErrorCode.exception(CrmErrorCode.RETURN_STATE_CONFLICT, "来源订单尚未下发 ERP，不能申请退货");
+        }
+        return order;
+    }
+
+    /**
+     * 读取来源订单并校验可写性（发起退货属于写操作，不放宽到部门）。
+     *
+     * @param id 订单 ID
+     * @param actor 当前操作人
+     * @return 订单
+     */
+    private SalesOrder requireWritableOrder(Long id, CrmActor actor) {
+        SalesOrder order = requireOrder(id, actor);
+        if (!actor.allDataScope() && !Objects.equals(order.getOwnerId(), actor.requireUserId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.RETURN_STATE_CONFLICT, "来源商务订单不存在或无权访问");
         }
         return order;
     }

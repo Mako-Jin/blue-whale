@@ -1,5 +1,6 @@
 package com.bluewhale.crm.marketing.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.marketing.domain.model.NurtureQuery;
 import com.bluewhale.crm.marketing.domain.model.NurtureTask;
 
@@ -18,7 +19,7 @@ public interface NurtureTaskRepository {
      * @param query 查询条件
      * @return 任务列表
      */
-    List<NurtureTask> page(NurtureQuery query);
+    List<NurtureTask> page(NurtureQuery query, CrmDataScope scope);
 
     /**
      * 统计培育任务数量。
@@ -26,7 +27,7 @@ public interface NurtureTaskRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(NurtureQuery query);
+    long count(NurtureQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询培育任务。

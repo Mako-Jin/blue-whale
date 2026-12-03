@@ -3,6 +3,7 @@ package com.bluewhale.crm.service.application.service.impl;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.domain.model.SalesOrder;
 import com.bluewhale.crm.commerce.domain.repository.SalesOrderRepository;
@@ -147,15 +148,18 @@ class TicketAppServiceImplTest {
     }
 
     @Test
-    @DisplayName("分页：非全量数据范围按负责人或处理人过滤")
+    @DisplayName("分页：非全量数据范围以 SELF 范围传给仓储")
     void shouldScopePageForRegularUser() {
-        when(ticketRepository.page(any(TicketQuery.class))).thenReturn(List.of());
-        when(ticketRepository.count(any(TicketQuery.class))).thenReturn(0L);
+        when(ticketRepository.page(any(TicketQuery.class), any(CrmDataScope.class))).thenReturn(List.of());
+        when(ticketRepository.count(any(TicketQuery.class), any(CrmDataScope.class))).thenReturn(0L);
         TicketQuery query = new TicketQuery();
 
         PageResult<TicketView> result = service.page(query, regularActor());
 
-        assertEquals(1L, query.getScopeUserId());
+        ArgumentCaptor<CrmDataScope> captor = ArgumentCaptor.forClass(CrmDataScope.class);
+        verify(ticketRepository).count(any(TicketQuery.class), captor.capture());
+        assertEquals(CrmDataScope.Level.SELF, captor.getValue().getLevel());
+        assertEquals(1L, captor.getValue().getUserId());
         assertEquals(0, result.getRecords().size());
     }
 

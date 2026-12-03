@@ -3,6 +3,8 @@ package com.bluewhale.crm.commerce.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.commerce.domain.model.InvoiceItem;
 import com.bluewhale.crm.commerce.domain.model.InvoiceQuery;
 import com.bluewhale.crm.commerce.domain.model.InvoiceRequest;
@@ -39,15 +41,15 @@ public class InvoiceRequestRepositoryImpl implements InvoiceRequestRepository {
     private final InvoiceItemMapper invoiceItemMapper;
 
     @Override
-    public List<InvoiceRequest> page(InvoiceQuery query) {
+    public List<InvoiceRequest> page(InvoiceQuery query, CrmDataScope scope) {
         Page<InvoiceRequestEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return invoiceRequestMapper.selectPage(page, pageWrapper(query))
+        return invoiceRequestMapper.selectPage(page, pageWrapper(query, scope))
                 .getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(InvoiceQuery query) {
-        return invoiceRequestMapper.selectCount(pageWrapper(query));
+    public long count(InvoiceQuery query, CrmDataScope scope) {
+        return invoiceRequestMapper.selectCount(pageWrapper(query, scope));
     }
 
     @Override
@@ -174,7 +176,7 @@ public class InvoiceRequestRepositoryImpl implements InvoiceRequestRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<InvoiceRequestEntity> pageWrapper(InvoiceQuery query) {
+    private LambdaQueryWrapper<InvoiceRequestEntity> pageWrapper(InvoiceQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<InvoiceRequestEntity> wrapper = new LambdaQueryWrapper<InvoiceRequestEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), InvoiceRequestEntity::getStatus, query.getStatus())
                 .eq(StringUtils.hasText(query.getRequestType()), InvoiceRequestEntity::getRequestType,
@@ -183,6 +185,7 @@ public class InvoiceRequestRepositoryImpl implements InvoiceRequestRepository {
                 .eq(query.getContractId() != null, InvoiceRequestEntity::getContractId, query.getContractId())
                 .eq(query.getOwnerId() != null, InvoiceRequestEntity::getOwnerId, query.getOwnerId())
                 .orderByDesc(InvoiceRequestEntity::getCreateTime);
+        CrmScopeQuery.apply(wrapper, scope, InvoiceRequestEntity::getOwnerId, InvoiceRequestEntity::getDeptId);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(InvoiceRequestEntity::getInvoiceNo, keyword)

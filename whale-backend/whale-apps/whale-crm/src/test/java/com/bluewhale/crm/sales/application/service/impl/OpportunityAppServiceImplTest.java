@@ -2,6 +2,7 @@ package com.bluewhale.crm.sales.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.customer.application.service.CustomerAppService;
@@ -19,15 +20,18 @@ import com.bluewhale.crm.sales.domain.repository.OpportunityStageHistoryReposito
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -188,7 +192,7 @@ class OpportunityAppServiceImplTest {
     @Test
     @DisplayName("漏斗：按阶段聚合数量 / 金额并计算环比转化率")
     void shouldAggregateFunnel() {
-        when(opportunityRepository.list(any())).thenReturn(List.of(
+        when(opportunityRepository.list(any(), any())).thenReturn(List.of(
                 opportunity(1L, 7L, OpportunityStage.CONTACT, "500"),
                 opportunity(2L, 7L, OpportunityStage.CONTACT, "500"),
                 opportunity(3L, 7L, OpportunityStage.PROPOSAL, "300"),
@@ -210,15 +214,19 @@ class OpportunityAppServiceImplTest {
     }
 
     @Test
-    @DisplayName("漏斗：普通销售仅统计本人商机")
+    @DisplayName("漏斗：普通销售以 SELF 范围统计，不就地改写查询")
     void shouldScopeFunnelToOwner() {
-        when(opportunityRepository.list(any())).thenReturn(List.of());
+        when(opportunityRepository.list(any(), any())).thenReturn(List.of());
         OpportunityQuery query = new OpportunityQuery();
         query.setOwnerId(99L);
 
         service.funnel(query, sales(7L));
 
-        assertEquals(7L, query.getOwnerId());
+        ArgumentCaptor<CrmDataScope> captor = ArgumentCaptor.forClass(CrmDataScope.class);
+        verify(opportunityRepository).list(eq(query), captor.capture());
+        assertEquals(CrmDataScope.Level.SELF, captor.getValue().getLevel());
+        assertEquals(7L, captor.getValue().getUserId());
+        assertEquals(99L, query.getOwnerId());
     }
 
     @Test

@@ -156,7 +156,7 @@ class SalesTargetAppServiceImplTest {
         SalesTarget target = target(5L, "2026-11", 7L);
         target.setTargetAmount(new BigDecimal("1000.00"));
         when(targetRepository.findById(5L)).thenReturn(target);
-        when(opportunityRepository.list(any())).thenReturn(List.of(
+        when(opportunityRepository.list(any(), any())).thenReturn(List.of(
                 won("300"), won("200")));
 
         TargetCompletionView view = service.completion(5L, manager(7L));

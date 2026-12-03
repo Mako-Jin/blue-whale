@@ -27,7 +27,4 @@ public class PartnerQuery {
 
     /** 区域过滤 */
     private String region;
-
-    /** 数据范围用户（非全量数据范围时按负责人过滤） */
-    private Long scopeUserId;
 }

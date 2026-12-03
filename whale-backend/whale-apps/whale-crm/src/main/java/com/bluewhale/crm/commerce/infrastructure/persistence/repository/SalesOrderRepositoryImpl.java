@@ -3,6 +3,8 @@ package com.bluewhale.crm.commerce.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.commerce.domain.model.SalesOrder;
 import com.bluewhale.crm.commerce.domain.model.SalesOrderLine;
 import com.bluewhale.crm.commerce.domain.model.SalesOrderQuery;
@@ -33,15 +35,15 @@ public class SalesOrderRepositoryImpl implements SalesOrderRepository {
     private final SalesOrderLineMapper salesOrderLineMapper;
 
     @Override
-    public List<SalesOrder> page(SalesOrderQuery query) {
+    public List<SalesOrder> page(SalesOrderQuery query, CrmDataScope scope) {
         Page<SalesOrderEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return salesOrderMapper.selectPage(page, pageWrapper(query))
+        return salesOrderMapper.selectPage(page, pageWrapper(query, scope))
                 .getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(SalesOrderQuery query) {
-        return salesOrderMapper.selectCount(pageWrapper(query));
+    public long count(SalesOrderQuery query, CrmDataScope scope) {
+        return salesOrderMapper.selectCount(pageWrapper(query, scope));
     }
 
     @Override
@@ -150,12 +152,13 @@ public class SalesOrderRepositoryImpl implements SalesOrderRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<SalesOrderEntity> pageWrapper(SalesOrderQuery query) {
+    private LambdaQueryWrapper<SalesOrderEntity> pageWrapper(SalesOrderQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<SalesOrderEntity> wrapper = new LambdaQueryWrapper<SalesOrderEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), SalesOrderEntity::getStatus, query.getStatus())
                 .eq(query.getCustomerId() != null, SalesOrderEntity::getCustomerId, query.getCustomerId())
                 .eq(query.getOwnerId() != null, SalesOrderEntity::getOwnerId, query.getOwnerId())
                 .orderByDesc(SalesOrderEntity::getCreateTime);
+        CrmScopeQuery.apply(wrapper, scope, SalesOrderEntity::getOwnerId, SalesOrderEntity::getDeptId);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(SalesOrderEntity::getOrderNo, keyword)

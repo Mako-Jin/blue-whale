@@ -13,6 +13,7 @@ import com.bluewhale.crm.analytics.domain.repository.ActionItemRepository;
 import com.bluewhale.crm.analytics.domain.repository.ActionRuleRepository;
 import com.bluewhale.crm.analytics.domain.service.ActionRuleEngine;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmAnalyticsProperties;
 import com.bluewhale.crm.config.CrmProperties;
@@ -70,11 +71,9 @@ public class ActionPlanAppServiceImpl implements ActionPlanAppService {
     @Override
     public PageResult<ActionItem> page(ActionItemQuery query, CrmActor actor) {
         assertGate();
-        if (!actor.allDataScope()) {
-            query.setScopeOwnerId(actor.requireUserId());
-        }
-        List<ActionItem> records = actionItemRepository.page(query);
-        long total = actionItemRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<ActionItem> records = actionItemRepository.page(query, scope);
+        long total = actionItemRepository.count(query, scope);
         return PageResult.of(records, total, query.getCurrent(), query.getSize());
     }
 

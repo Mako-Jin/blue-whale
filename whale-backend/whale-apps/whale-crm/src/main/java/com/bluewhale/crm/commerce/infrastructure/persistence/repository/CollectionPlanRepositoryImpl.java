@@ -3,6 +3,8 @@ package com.bluewhale.crm.commerce.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.commerce.domain.model.CollectionPlan;
 import com.bluewhale.crm.commerce.domain.model.CollectionPlanStatus;
 import com.bluewhale.crm.commerce.domain.model.CollectionQuery;
@@ -27,14 +29,15 @@ public class CollectionPlanRepositoryImpl implements CollectionPlanRepository {
     private final CollectionPlanMapper collectionPlanMapper;
 
     @Override
-    public List<CollectionPlan> page(CollectionQuery query) {
-        Page<CollectionPlanEntity> page = collectionPlanMapper.selectPage(query.toPage(), buildWrapper(query));
+    public List<CollectionPlan> page(CollectionQuery query, CrmDataScope scope) {
+        Page<CollectionPlanEntity> page = collectionPlanMapper.selectPage(
+                query.toPage(), buildWrapper(query, scope));
         return page.getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(CollectionQuery query) {
-        return collectionPlanMapper.selectCount(buildWrapper(query));
+    public long count(CollectionQuery query, CrmDataScope scope) {
+        return collectionPlanMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -109,7 +112,7 @@ public class CollectionPlanRepositoryImpl implements CollectionPlanRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<CollectionPlanEntity> buildWrapper(CollectionQuery query) {
+    private LambdaQueryWrapper<CollectionPlanEntity> buildWrapper(CollectionQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<CollectionPlanEntity> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(query.getContractId() != null, CollectionPlanEntity::getContractId, query.getContractId());
         wrapper.eq(query.getCustomerId() != null, CollectionPlanEntity::getCustomerId, query.getCustomerId());
@@ -121,6 +124,7 @@ public class CollectionPlanRepositoryImpl implements CollectionPlanRepository {
         wrapper.ge(query.getPlannedFrom() != null, CollectionPlanEntity::getPlannedDate, query.getPlannedFrom());
         wrapper.le(query.getPlannedTo() != null, CollectionPlanEntity::getPlannedDate, query.getPlannedTo());
         wrapper.eq(query.getOwnerId() != null, CollectionPlanEntity::getOwnerId, query.getOwnerId());
+        CrmScopeQuery.apply(wrapper, scope, CollectionPlanEntity::getOwnerId, CollectionPlanEntity::getDeptId);
         wrapper.orderByAsc(CollectionPlanEntity::getPlannedDate)
                 .orderByAsc(CollectionPlanEntity::getInstallmentNo);
         return wrapper;

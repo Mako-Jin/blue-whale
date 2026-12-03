@@ -3,6 +3,7 @@ package com.bluewhale.crm.marketing.application.service.impl;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmMarketingProperties;
 import com.bluewhale.crm.config.CrmProperties;
@@ -80,12 +81,10 @@ public class MarketingSendAppServiceImpl implements MarketingSendAppService {
     @Override
     public PageResult<MarketingSendView> page(MarketingSendQuery query, CrmActor actor) {
         ensureGate();
-        if (!actor.allDataScope()) {
-            query.setScopeUserId(actor.requireUserId());
-        }
-        List<MarketingSendView> records = marketingSendRepository.page(query).stream()
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<MarketingSendView> records = marketingSendRepository.page(query, scope).stream()
                 .map(send -> MarketingSendView.from(send, null)).toList();
-        long total = marketingSendRepository.count(query);
+        long total = marketingSendRepository.count(query, scope);
         return PageResult.of(records, total, query.getCurrent(), query.getSize());
     }
 
@@ -147,7 +146,7 @@ public class MarketingSendAppServiceImpl implements MarketingSendAppService {
     @Transactional
     public MarketingSendView execute(Long id, CrmActor actor) {
         ensureGate();
-        MarketingSend send = loadSend(id, actor);
+        MarketingSend send = loadWritableSend(id, actor);
         LocalDateTime now = LocalDateTime.now();
         send.beginExecute(now);
         List<MarketingSendItem> items = marketingSendItemRepository.findBySend(send.getId());
@@ -316,6 +315,21 @@ public class MarketingSendAppServiceImpl implements MarketingSendAppService {
         if (send == null) {
             throw CrmErrorCode.exception(CrmErrorCode.MARKETING_SEND_NOT_FOUND);
         }
+        if (!actor.canAccess(send.getOwnerId(), send.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.MARKETING_SEND_NOT_FOUND);
+        }
+        return send;
+    }
+
+    /**
+     * 加载触达任务并校验可写性（执行触达是写操作，不放宽到部门）。
+     *
+     * @param id 任务 ID
+     * @param actor 当前操作人
+     * @return 触达任务
+     */
+    private MarketingSend loadWritableSend(Long id, CrmActor actor) {
+        MarketingSend send = loadSend(id, actor);
         if (!actor.allDataScope() && !Objects.equals(send.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.MARKETING_SEND_NOT_FOUND);
         }
@@ -323,12 +337,15 @@ public class MarketingSendAppServiceImpl implements MarketingSendAppService {
     }
 
     /**
-     * 校验活动数据范围。
+     * 校验活动数据范围（新建触达属于写操作，要求全量或活动负责人本人）。
      *
      * @param campaign 活动
      * @param actor 当前操作人
      */
     private void requireCampaignScope(Campaign campaign, CrmActor actor) {
+        if (!actor.canAccess(campaign.getOwnerId(), campaign.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.CAMPAIGN_NOT_FOUND);
+        }
         if (!actor.allDataScope() && !Objects.equals(campaign.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.CAMPAIGN_NOT_FOUND);
         }

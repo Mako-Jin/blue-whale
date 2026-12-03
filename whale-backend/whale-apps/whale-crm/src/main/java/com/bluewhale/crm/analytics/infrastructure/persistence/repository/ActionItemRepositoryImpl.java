@@ -2,6 +2,8 @@ package com.bluewhale.crm.analytics.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.analytics.domain.model.ActionItem;
 import com.bluewhale.crm.analytics.domain.model.ActionItemQuery;
 import com.bluewhale.crm.analytics.domain.model.ActionItemStatus;
@@ -110,9 +112,9 @@ public class ActionItemRepositoryImpl implements ActionItemRepository {
      * @return 行动项列表
      */
     @Override
-    public List<ActionItem> page(ActionItemQuery query) {
+    public List<ActionItem> page(ActionItemQuery query, CrmDataScope scope) {
         Page<ActionItemEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return actionItemMapper.selectPage(page, pageWrapper(query))
+        return actionItemMapper.selectPage(page, pageWrapper(query, scope))
                 .getRecords().stream().map(this::toDomain).toList();
     }
 
@@ -123,8 +125,8 @@ public class ActionItemRepositoryImpl implements ActionItemRepository {
      * @return 总数
      */
     @Override
-    public long count(ActionItemQuery query) {
-        return actionItemMapper.selectCount(pageWrapper(query));
+    public long count(ActionItemQuery query, CrmDataScope scope) {
+        return actionItemMapper.selectCount(pageWrapper(query, scope));
     }
 
     /**
@@ -144,18 +146,19 @@ public class ActionItemRepositoryImpl implements ActionItemRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<ActionItemEntity> pageWrapper(ActionItemQuery query) {
-        return new LambdaQueryWrapper<ActionItemEntity>()
+    private LambdaQueryWrapper<ActionItemEntity> pageWrapper(ActionItemQuery query, CrmDataScope scope) {
+        LambdaQueryWrapper<ActionItemEntity> wrapper = new LambdaQueryWrapper<ActionItemEntity>()
                 .eq(StringUtils.hasText(query.getRuleCode()), ActionItemEntity::getRuleCode, query.getRuleCode())
                 .eq(StringUtils.hasText(query.getStatus()), ActionItemEntity::getStatus, query.getStatus())
                 .eq(StringUtils.hasText(query.getPriority()), ActionItemEntity::getPriority, query.getPriority())
                 .eq(StringUtils.hasText(query.getRefType()), ActionItemEntity::getRefType, query.getRefType())
                 .eq(query.getCustomerId() != null, ActionItemEntity::getCustomerId, query.getCustomerId())
                 .eq(query.getOwnerId() != null, ActionItemEntity::getOwnerId, query.getOwnerId())
-                .eq(query.getScopeOwnerId() != null, ActionItemEntity::getOwnerId, query.getScopeOwnerId())
                 .orderByAsc(ActionItemEntity::getPriority)
                 .orderByAsc(ActionItemEntity::getDueDate)
                 .orderByDesc(ActionItemEntity::getCreateTime);
+        CrmScopeQuery.apply(wrapper, scope, ActionItemEntity::getOwnerId, ActionItemEntity::getDeptId);
+        return wrapper;
     }
 
     /**

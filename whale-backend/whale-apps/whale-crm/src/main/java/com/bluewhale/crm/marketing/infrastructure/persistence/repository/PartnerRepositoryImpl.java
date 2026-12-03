@@ -2,6 +2,8 @@ package com.bluewhale.crm.marketing.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.marketing.domain.model.Partner;
 import com.bluewhale.crm.marketing.domain.model.PartnerQuery;
 import com.bluewhale.crm.marketing.domain.model.PartnerStatus;
@@ -27,15 +29,15 @@ public class PartnerRepositoryImpl implements PartnerRepository {
     private final PartnerMapper partnerMapper;
 
     @Override
-    public List<Partner> page(PartnerQuery query) {
+    public List<Partner> page(PartnerQuery query, CrmDataScope scope) {
         Page<PartnerEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return partnerMapper.selectPage(page, buildWrapper(query)).getRecords().stream()
+        return partnerMapper.selectPage(page, buildWrapper(query, scope)).getRecords().stream()
                 .map(this::toDomain).toList();
     }
 
     @Override
-    public long count(PartnerQuery query) {
-        return partnerMapper.selectCount(buildWrapper(query));
+    public long count(PartnerQuery query, CrmDataScope scope) {
+        return partnerMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -72,19 +74,19 @@ public class PartnerRepositoryImpl implements PartnerRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<PartnerEntity> buildWrapper(PartnerQuery query) {
+    private LambdaQueryWrapper<PartnerEntity> buildWrapper(PartnerQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<PartnerEntity> wrapper = new LambdaQueryWrapper<PartnerEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), PartnerEntity::getStatus, query.getStatus())
                 .eq(StringUtils.hasText(query.getPartnerType()), PartnerEntity::getPartnerType,
                         query.getPartnerType())
                 .eq(StringUtils.hasText(query.getRegion()), PartnerEntity::getRegion, query.getRegion())
-                .eq(query.getScopeUserId() != null, PartnerEntity::getOwnerId, query.getScopeUserId())
                 .orderByDesc(PartnerEntity::getCreateTime);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(PartnerEntity::getPartnerCode, keyword)
                     .or().like(PartnerEntity::getPartnerName, keyword));
         }
+        CrmScopeQuery.apply(wrapper, scope, PartnerEntity::getOwnerId, PartnerEntity::getDeptId);
         return wrapper;
     }
 

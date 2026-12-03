@@ -1,5 +1,6 @@
 package com.bluewhale.crm.marketing.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.marketing.domain.model.Campaign;
 import com.bluewhale.crm.marketing.domain.model.CampaignQuery;
 
@@ -18,7 +19,7 @@ public interface CampaignRepository {
      * @param query 查询条件
      * @return 活动列表
      */
-    List<Campaign> page(CampaignQuery query);
+    List<Campaign> page(CampaignQuery query, CrmDataScope scope);
 
     /**
      * 统计营销活动数量。
@@ -26,7 +27,7 @@ public interface CampaignRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(CampaignQuery query);
+    long count(CampaignQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询活动。

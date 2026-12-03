@@ -2,6 +2,8 @@ package com.bluewhale.crm.marketing.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.marketing.domain.model.NurtureQuery;
 import com.bluewhale.crm.marketing.domain.model.NurtureStatus;
 import com.bluewhale.crm.marketing.domain.model.NurtureTask;
@@ -26,15 +28,15 @@ public class NurtureTaskRepositoryImpl implements NurtureTaskRepository {
     private final NurtureTaskMapper nurtureTaskMapper;
 
     @Override
-    public List<NurtureTask> page(NurtureQuery query) {
+    public List<NurtureTask> page(NurtureQuery query, CrmDataScope scope) {
         Page<NurtureTaskEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return nurtureTaskMapper.selectPage(page, buildWrapper(query)).getRecords().stream()
+        return nurtureTaskMapper.selectPage(page, buildWrapper(query, scope)).getRecords().stream()
                 .map(this::toDomain).toList();
     }
 
     @Override
-    public long count(NurtureQuery query) {
-        return nurtureTaskMapper.selectCount(buildWrapper(query));
+    public long count(NurtureQuery query, CrmDataScope scope) {
+        return nurtureTaskMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -69,20 +71,20 @@ public class NurtureTaskRepositoryImpl implements NurtureTaskRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<NurtureTaskEntity> buildWrapper(NurtureQuery query) {
+    private LambdaQueryWrapper<NurtureTaskEntity> buildWrapper(NurtureQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<NurtureTaskEntity> wrapper = new LambdaQueryWrapper<NurtureTaskEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), NurtureTaskEntity::getStatus, query.getStatus())
                 .eq(query.getCustomerId() != null, NurtureTaskEntity::getCustomerId, query.getCustomerId())
                 .eq(query.getAssigneeId() != null, NurtureTaskEntity::getAssigneeId, query.getAssigneeId())
                 .ge(query.getPlanFrom() != null, NurtureTaskEntity::getPlanDate, query.getPlanFrom())
                 .le(query.getPlanTo() != null, NurtureTaskEntity::getPlanDate, query.getPlanTo())
-                .eq(query.getScopeUserId() != null, NurtureTaskEntity::getOwnerId, query.getScopeUserId())
                 .orderByDesc(NurtureTaskEntity::getCreateTime);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(NurtureTaskEntity::getTaskNo, keyword)
                     .or().like(NurtureTaskEntity::getCustomerName, keyword));
         }
+        CrmScopeQuery.apply(wrapper, scope, NurtureTaskEntity::getOwnerId, NurtureTaskEntity::getDeptId);
         return wrapper;
     }
 

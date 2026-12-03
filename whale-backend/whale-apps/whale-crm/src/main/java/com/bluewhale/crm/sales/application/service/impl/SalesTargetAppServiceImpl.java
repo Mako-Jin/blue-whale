@@ -2,6 +2,7 @@ package com.bluewhale.crm.sales.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.sales.application.command.SalesTargetSaveCommand;
@@ -156,7 +157,7 @@ public class SalesTargetAppServiceImpl implements SalesTargetAppService {
     public TargetCompletionView completion(Long id, CrmActor actor) {
         requireGate();
         SalesTarget target = requireTarget(id, actor);
-        List<Opportunity> opportunities = loadWonOpportunities(target);
+        List<Opportunity> opportunities = loadWonOpportunities(target, actor.effectiveDataScope());
         BigDecimal achieved = opportunities.stream()
                 .map(item -> item.getAmount() == null ? BigDecimal.ZERO : item.getAmount())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -190,7 +191,7 @@ public class SalesTargetAppServiceImpl implements SalesTargetAppService {
      * @param target 销售目标
      * @return 已赢单商机
      */
-    private List<Opportunity> loadWonOpportunities(SalesTarget target) {
+    private List<Opportunity> loadWonOpportunities(SalesTarget target, CrmDataScope scope) {
         ForecastPeriodType periodType = target.getPeriodType();
         OpportunityQuery query = new OpportunityQuery();
         query.setExpectedCloseFrom(periodType.startDate(target.getPeriod()));
@@ -201,7 +202,7 @@ public class SalesTargetAppServiceImpl implements SalesTargetAppService {
         } else {
             query.setOwnerId(target.getOwnerId());
         }
-        return opportunityRepository.list(query);
+        return opportunityRepository.list(query, scope);
     }
 
     /**

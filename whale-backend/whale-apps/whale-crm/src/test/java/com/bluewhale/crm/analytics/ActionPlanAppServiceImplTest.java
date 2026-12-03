@@ -12,12 +12,14 @@ import com.bluewhale.crm.analytics.domain.port.AnalyticsSourcePort;
 import com.bluewhale.crm.analytics.domain.repository.ActionItemRepository;
 import com.bluewhale.crm.analytics.domain.repository.ActionRuleRepository;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmAnalyticsProperties;
 import com.bluewhale.crm.config.CrmProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -131,15 +133,18 @@ class ActionPlanAppServiceImplTest {
     }
 
     @Test
-    @DisplayName("分页：非全量数据范围自动按负责人过滤")
+    @DisplayName("分页：非全量数据范围以 SELF 范围传给仓储")
     void shouldScopePageForRegularUser() {
-        when(actionItemRepository.page(any(ActionItemQuery.class))).thenReturn(List.of());
-        when(actionItemRepository.count(any(ActionItemQuery.class))).thenReturn(0L);
+        when(actionItemRepository.page(any(ActionItemQuery.class), any(CrmDataScope.class))).thenReturn(List.of());
+        when(actionItemRepository.count(any(ActionItemQuery.class), any(CrmDataScope.class))).thenReturn(0L);
         ActionItemQuery query = new ActionItemQuery();
 
         PageResult<ActionItem> result = service.page(query, regularActor());
 
-        assertEquals(1L, query.getScopeOwnerId());
+        ArgumentCaptor<CrmDataScope> captor = ArgumentCaptor.forClass(CrmDataScope.class);
+        verify(actionItemRepository).count(any(ActionItemQuery.class), captor.capture());
+        assertEquals(CrmDataScope.Level.SELF, captor.getValue().getLevel());
+        assertEquals(1L, captor.getValue().getUserId());
         assertTrue(result.getRecords().isEmpty());
     }
 

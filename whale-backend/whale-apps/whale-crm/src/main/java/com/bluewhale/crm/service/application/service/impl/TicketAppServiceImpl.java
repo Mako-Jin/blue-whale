@@ -2,6 +2,7 @@ package com.bluewhale.crm.service.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.config.CrmServiceProperties;
@@ -77,11 +78,9 @@ public class TicketAppServiceImpl implements TicketAppService {
     @Override
     public PageResult<TicketView> page(TicketQuery query, CrmActor actor) {
         assertGate();
-        if (!actor.allDataScope()) {
-            query.setScopeUserId(actor.requireUserId());
-        }
-        List<Ticket> tickets = ticketRepository.page(query);
-        long total = ticketRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<Ticket> tickets = ticketRepository.page(query, scope);
+        long total = ticketRepository.count(query, scope);
         LocalDateTime now = LocalDateTime.now();
         return PageResult.of(tickets.stream().map(ticket -> TicketView.from(ticket, null, now)).toList(),
                 total, query.getCurrent(), query.getSize());
@@ -90,7 +89,7 @@ public class TicketAppServiceImpl implements TicketAppService {
     @Override
     public TicketView detail(Long id, CrmActor actor) {
         assertGate();
-        Ticket ticket = requireTicket(id, actor);
+        Ticket ticket = requireVisibleTicket(id, actor);
         List<TicketAction> actions = ticketActionRepository.findByTicketId(id);
         return TicketView.from(ticket, actions, LocalDateTime.now());
     }
@@ -430,6 +429,17 @@ public class TicketAppServiceImpl implements TicketAppService {
      * @param actor 当前操作人
      * @return 工单
      */
+    /**
+     * 查询并校验工单可操作性。
+     *
+     * <p>工单的「负责人」通常是销售，「处理人」才是工程师，两者都可能需要流转工单，
+     * 因此这里保留「负责人或处理人」的判定，不因部门范围放开而放宽：部门范围只用于
+     * 详情可见，不用于改写同事的工单。</p>
+     *
+     * @param id 工单 ID
+     * @param actor 当前操作人
+     * @return 工单
+     */
     private Ticket requireTicket(Long id, CrmActor actor) {
         Ticket ticket = ticketRepository.findById(id);
         if (ticket == null) {
@@ -442,6 +452,29 @@ public class TicketAppServiceImpl implements TicketAppService {
             }
         }
         return ticket;
+    }
+
+    /**
+     * 查询并校验工单可见性（详情用：负责人、处理人，或归属部门在可见范围内）。
+     *
+     * @param id 工单 ID
+     * @param actor 当前操作人
+     * @return 工单
+     */
+    private Ticket requireVisibleTicket(Long id, CrmActor actor) {
+        Ticket ticket = ticketRepository.findById(id);
+        if (ticket == null) {
+            throw CrmErrorCode.exception(CrmErrorCode.TICKET_NOT_FOUND);
+        }
+        if (actor.allDataScope()) {
+            return ticket;
+        }
+        Long userId = actor.requireUserId();
+        if (Objects.equals(ticket.getOwnerId(), userId) || Objects.equals(ticket.getAssigneeId(), userId)
+                || actor.canAccess(ticket.getOwnerId(), ticket.getDeptId())) {
+            return ticket;
+        }
+        throw CrmErrorCode.exception(CrmErrorCode.TICKET_NOT_FOUND);
     }
 
     /**

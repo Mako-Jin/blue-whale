@@ -33,7 +33,4 @@ public class CampaignQuery {
 
     /** 归属部门过滤 */
     private Long deptId;
-
-    /** 数据范围用户（非全量数据范围时按负责人过滤） */
-    private Long scopeUserId;
 }

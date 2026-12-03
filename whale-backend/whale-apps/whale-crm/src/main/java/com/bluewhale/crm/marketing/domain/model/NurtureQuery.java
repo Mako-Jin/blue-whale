@@ -35,7 +35,4 @@ public class NurtureQuery {
 
     /** 计划日期止 */
     private LocalDate planTo;
-
-    /** 数据范围用户（非全量数据范围时按负责人过滤） */
-    private Long scopeUserId;
 }

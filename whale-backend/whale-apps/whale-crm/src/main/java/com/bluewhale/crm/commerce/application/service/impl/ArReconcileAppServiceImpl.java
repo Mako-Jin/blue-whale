@@ -3,6 +3,7 @@ package com.bluewhale.crm.commerce.application.service.impl;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.i18n.ResultMessages;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.service.ArReconcileAppService;
 import com.bluewhale.crm.commerce.application.view.ArSnapshotView;
@@ -64,11 +65,9 @@ public class ArReconcileAppServiceImpl implements ArReconcileAppService {
     @Override
     public PageResult<ArSnapshotView> page(ArSnapshotQuery query, CrmActor actor) {
         assertGate();
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-        List<ArSnapshot> snapshots = arSnapshotRepository.page(query);
-        long total = arSnapshotRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<ArSnapshot> snapshots = arSnapshotRepository.page(query, scope);
+        long total = arSnapshotRepository.count(query, scope);
         return PageResult.of(snapshots.stream().map(ArSnapshotView::from).toList(),
                 total, query.getCurrent(), query.getSize());
     }

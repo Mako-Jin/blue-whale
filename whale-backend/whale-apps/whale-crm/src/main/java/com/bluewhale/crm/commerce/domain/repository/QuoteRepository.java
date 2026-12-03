@@ -1,5 +1,6 @@
 package com.bluewhale.crm.commerce.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.commerce.domain.model.Quote;
 import com.bluewhale.crm.commerce.domain.model.QuoteLine;
 import com.bluewhale.crm.commerce.domain.model.QuoteQuery;
@@ -20,7 +21,7 @@ public interface QuoteRepository {
      * @param query 查询条件
      * @return 报价列表
      */
-    List<Quote> page(QuoteQuery query);
+    List<Quote> page(QuoteQuery query, CrmDataScope scope);
 
     /**
      * 统计报价总数。
@@ -28,7 +29,7 @@ public interface QuoteRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(QuoteQuery query);
+    long count(QuoteQuery query, CrmDataScope scope);
 
     /**
      * 按 ID 查询报价。

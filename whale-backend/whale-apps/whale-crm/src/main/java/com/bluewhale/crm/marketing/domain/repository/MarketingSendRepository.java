@@ -1,5 +1,6 @@
 package com.bluewhale.crm.marketing.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.marketing.domain.model.MarketingSend;
 import com.bluewhale.crm.marketing.domain.model.MarketingSendQuery;
 
@@ -18,7 +19,7 @@ public interface MarketingSendRepository {
      * @param query 查询条件
      * @return 任务列表
      */
-    List<MarketingSend> page(MarketingSendQuery query);
+    List<MarketingSend> page(MarketingSendQuery query, CrmDataScope scope);
 
     /**
      * 统计触达任务数量。
@@ -26,7 +27,7 @@ public interface MarketingSendRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(MarketingSendQuery query);
+    long count(MarketingSendQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询触达任务。

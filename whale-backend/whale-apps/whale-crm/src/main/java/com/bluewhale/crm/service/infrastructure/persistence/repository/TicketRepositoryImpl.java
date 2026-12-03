@@ -2,6 +2,8 @@ package com.bluewhale.crm.service.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.service.domain.model.Ticket;
 import com.bluewhale.crm.service.domain.model.TicketPriority;
 import com.bluewhale.crm.service.domain.model.TicketQuery;
@@ -27,15 +29,15 @@ public class TicketRepositoryImpl implements TicketRepository {
     private final TicketMapper ticketMapper;
 
     @Override
-    public List<Ticket> page(TicketQuery query) {
+    public List<Ticket> page(TicketQuery query, CrmDataScope scope) {
         Page<TicketEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return ticketMapper.selectPage(page, pageWrapper(query))
+        return ticketMapper.selectPage(page, pageWrapper(query, scope))
                 .getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(TicketQuery query) {
-        return ticketMapper.selectCount(pageWrapper(query));
+    public long count(TicketQuery query, CrmDataScope scope) {
+        return ticketMapper.selectCount(pageWrapper(query, scope));
     }
 
     @Override
@@ -68,23 +70,21 @@ public class TicketRepositoryImpl implements TicketRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<TicketEntity> pageWrapper(TicketQuery query) {
+    private LambdaQueryWrapper<TicketEntity> pageWrapper(TicketQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<TicketEntity> wrapper = new LambdaQueryWrapper<TicketEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), TicketEntity::getStatus, query.getStatus())
                 .eq(StringUtils.hasText(query.getPriority()), TicketEntity::getPriority, query.getPriority())
                 .eq(query.getCustomerId() != null, TicketEntity::getCustomerId, query.getCustomerId())
                 .eq(query.getAssigneeId() != null, TicketEntity::getAssigneeId, query.getAssigneeId())
                 .orderByDesc(TicketEntity::getCreateTime);
-        if (query.getScopeUserId() != null) {
-            wrapper.and(w -> w.eq(TicketEntity::getOwnerId, query.getScopeUserId())
-                    .or().eq(TicketEntity::getAssigneeId, query.getScopeUserId()));
-        }
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(TicketEntity::getTicketNo, keyword)
                     .or().like(TicketEntity::getTitle, keyword)
                     .or().like(TicketEntity::getCustomerName, keyword));
         }
+        CrmScopeQuery.applyWithAssignee(wrapper, scope, TicketEntity::getOwnerId,
+                TicketEntity::getAssigneeId, TicketEntity::getDeptId);
         return wrapper;
     }
 

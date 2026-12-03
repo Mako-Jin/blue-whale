@@ -4,6 +4,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.query.PageQuery;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.customer.application.service.CustomerAppService;
@@ -27,16 +28,19 @@ import com.bluewhale.crm.sales.domain.repository.OpportunityStageHistoryReposito
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -122,16 +126,20 @@ class LeadAppServiceImplTest {
     }
 
     @Test
-    @DisplayName("分页：非全量数据范围强制收口到本人")
+    @DisplayName("分页：非全量数据范围以 SELF 范围传给仓储，不就地改写查询")
     void shouldApplyOwnerScopeOnPage() {
-        when(leadRepository.page(any())).thenReturn(List.of(lead(1L, 7L, LeadStatus.NEW)));
-        when(leadRepository.count(any())).thenReturn(1L);
+        when(leadRepository.page(any(), any())).thenReturn(List.of(lead(1L, 7L, LeadStatus.NEW)));
+        when(leadRepository.count(any(), any())).thenReturn(1L);
         LeadQuery query = new LeadQuery();
         query.setOwnerId(99L);
 
         PageResult<LeadView> result = service.page(query, sales(7L));
 
-        assertEquals(7L, query.getOwnerId());
+        ArgumentCaptor<CrmDataScope> captor = ArgumentCaptor.forClass(CrmDataScope.class);
+        verify(leadRepository).count(eq(query), captor.capture());
+        assertEquals(CrmDataScope.Level.SELF, captor.getValue().getLevel());
+        assertEquals(7L, captor.getValue().getUserId());
+        assertEquals(99L, query.getOwnerId(), "查询对象保持调用方原样，范围由 scope 表达");
         assertEquals(1, result.getRecords().size());
     }
 

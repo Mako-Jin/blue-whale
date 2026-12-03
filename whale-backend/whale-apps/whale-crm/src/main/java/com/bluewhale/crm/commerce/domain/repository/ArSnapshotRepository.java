@@ -1,5 +1,6 @@
 package com.bluewhale.crm.commerce.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.commerce.domain.model.ArSnapshot;
 import com.bluewhale.crm.commerce.domain.model.ArSnapshotQuery;
 
@@ -19,7 +20,7 @@ public interface ArSnapshotRepository {
      * @param query 查询条件
      * @return 快照列表
      */
-    List<ArSnapshot> page(ArSnapshotQuery query);
+    List<ArSnapshot> page(ArSnapshotQuery query, CrmDataScope scope);
 
     /**
      * 统计快照总数。
@@ -27,7 +28,7 @@ public interface ArSnapshotRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(ArSnapshotQuery query);
+    long count(ArSnapshotQuery query, CrmDataScope scope);
 
     /**
      * 按客户与日期查询快照。

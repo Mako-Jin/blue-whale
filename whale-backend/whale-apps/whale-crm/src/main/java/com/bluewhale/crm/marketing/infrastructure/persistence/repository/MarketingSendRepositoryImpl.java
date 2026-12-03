@@ -2,6 +2,8 @@ package com.bluewhale.crm.marketing.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.marketing.domain.model.MarketingSend;
 import com.bluewhale.crm.marketing.domain.model.MarketingSendQuery;
 import com.bluewhale.crm.marketing.domain.model.MarketingSendStatus;
@@ -27,15 +29,15 @@ public class MarketingSendRepositoryImpl implements MarketingSendRepository {
     private final MarketingSendMapper marketingSendMapper;
 
     @Override
-    public List<MarketingSend> page(MarketingSendQuery query) {
+    public List<MarketingSend> page(MarketingSendQuery query, CrmDataScope scope) {
         Page<MarketingSendEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return marketingSendMapper.selectPage(page, buildWrapper(query)).getRecords().stream()
+        return marketingSendMapper.selectPage(page, buildWrapper(query, scope)).getRecords().stream()
                 .map(this::toDomain).toList();
     }
 
     @Override
-    public long count(MarketingSendQuery query) {
-        return marketingSendMapper.selectCount(buildWrapper(query));
+    public long count(MarketingSendQuery query, CrmDataScope scope) {
+        return marketingSendMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -70,18 +72,18 @@ public class MarketingSendRepositoryImpl implements MarketingSendRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<MarketingSendEntity> buildWrapper(MarketingSendQuery query) {
+    private LambdaQueryWrapper<MarketingSendEntity> buildWrapper(MarketingSendQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<MarketingSendEntity> wrapper = new LambdaQueryWrapper<MarketingSendEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), MarketingSendEntity::getStatus, query.getStatus())
                 .eq(StringUtils.hasText(query.getChannel()), MarketingSendEntity::getChannel, query.getChannel())
                 .eq(query.getCampaignId() != null, MarketingSendEntity::getCampaignId, query.getCampaignId())
-                .eq(query.getScopeUserId() != null, MarketingSendEntity::getOwnerId, query.getScopeUserId())
                 .orderByDesc(MarketingSendEntity::getCreateTime);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
             wrapper.and(w -> w.like(MarketingSendEntity::getSendNo, keyword)
                     .or().like(MarketingSendEntity::getSubject, keyword));
         }
+        CrmScopeQuery.apply(wrapper, scope, MarketingSendEntity::getOwnerId, MarketingSendEntity::getDeptId);
         return wrapper;
     }
 

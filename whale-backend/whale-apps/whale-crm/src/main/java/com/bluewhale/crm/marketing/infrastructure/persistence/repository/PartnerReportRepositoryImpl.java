@@ -2,6 +2,8 @@ package com.bluewhale.crm.marketing.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.marketing.domain.model.PartnerReport;
 import com.bluewhale.crm.marketing.domain.model.PartnerReportQuery;
 import com.bluewhale.crm.marketing.domain.model.PartnerReportStatus;
@@ -26,15 +28,15 @@ public class PartnerReportRepositoryImpl implements PartnerReportRepository {
     private final PartnerReportMapper partnerReportMapper;
 
     @Override
-    public List<PartnerReport> page(PartnerReportQuery query) {
+    public List<PartnerReport> page(PartnerReportQuery query, CrmDataScope scope) {
         Page<PartnerReportEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return partnerReportMapper.selectPage(page, buildWrapper(query)).getRecords().stream()
+        return partnerReportMapper.selectPage(page, buildWrapper(query, scope)).getRecords().stream()
                 .map(this::toDomain).toList();
     }
 
     @Override
-    public long count(PartnerReportQuery query) {
-        return partnerReportMapper.selectCount(buildWrapper(query));
+    public long count(PartnerReportQuery query, CrmDataScope scope) {
+        return partnerReportMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -81,12 +83,11 @@ public class PartnerReportRepositoryImpl implements PartnerReportRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<PartnerReportEntity> buildWrapper(PartnerReportQuery query) {
+    private LambdaQueryWrapper<PartnerReportEntity> buildWrapper(PartnerReportQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<PartnerReportEntity> wrapper = new LambdaQueryWrapper<PartnerReportEntity>()
                 .eq(StringUtils.hasText(query.getStatus()), PartnerReportEntity::getStatus, query.getStatus())
                 .eq(query.getPartnerId() != null, PartnerReportEntity::getPartnerId, query.getPartnerId())
                 .eq(query.getCustomerId() != null, PartnerReportEntity::getCustomerId, query.getCustomerId())
-                .eq(query.getScopeUserId() != null, PartnerReportEntity::getOwnerId, query.getScopeUserId())
                 .orderByDesc(PartnerReportEntity::getCreateTime);
         if (StringUtils.hasText(query.getKeyword())) {
             String keyword = query.getKeyword().trim();
@@ -94,6 +95,7 @@ public class PartnerReportRepositoryImpl implements PartnerReportRepository {
                     .or().like(PartnerReportEntity::getCustomerName, keyword)
                     .or().like(PartnerReportEntity::getProjectName, keyword));
         }
+        CrmScopeQuery.apply(wrapper, scope, PartnerReportEntity::getOwnerId, PartnerReportEntity::getDeptId);
         return wrapper;
     }
 

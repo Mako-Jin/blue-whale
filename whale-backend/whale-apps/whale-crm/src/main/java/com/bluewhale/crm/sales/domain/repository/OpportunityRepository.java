@@ -1,5 +1,6 @@
 package com.bluewhale.crm.sales.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.sales.domain.model.Opportunity;
 import com.bluewhale.crm.sales.domain.model.OpportunityQuery;
 
@@ -13,28 +14,31 @@ import java.util.List;
 public interface OpportunityRepository {
 
     /**
-     * 分页查询商机。
+     * 分页查询商机（按数据范围收口）。
      *
      * @param query 查询条件
+     * @param scope 数据范围；{@link CrmDataScope#all} 表示不做范围限制
      * @return 当前页商机
      */
-    List<Opportunity> page(OpportunityQuery query);
+    List<Opportunity> page(OpportunityQuery query, CrmDataScope scope);
 
     /**
-     * 统计符合条件的商机数。
+     * 统计符合条件的商机数（按数据范围收口）。
      *
      * @param query 查询条件
+     * @param scope 数据范围
      * @return 总数
      */
-    long count(OpportunityQuery query);
+    long count(OpportunityQuery query, CrmDataScope scope);
 
     /**
-     * 查询不分页的商机列表（漏斗聚合使用）。
+     * 查询不分页的商机列表（漏斗聚合使用，按数据范围收口）。
      *
      * @param query 查询条件
+     * @param scope 数据范围
      * @return 商机列表
      */
-    List<Opportunity> list(OpportunityQuery query);
+    List<Opportunity> list(OpportunityQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询。

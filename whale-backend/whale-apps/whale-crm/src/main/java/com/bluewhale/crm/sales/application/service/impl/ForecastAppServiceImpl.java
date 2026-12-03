@@ -2,6 +2,7 @@ package com.bluewhale.crm.sales.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.sales.application.command.ForecastAdjustCommand;
@@ -98,7 +99,8 @@ public class ForecastAppServiceImpl implements ForecastAppService {
             ownerId = actor.allDataScope() && command.getOwnerId() != null
                     ? command.getOwnerId() : actor.requireUserId();
         }
-        ForecastAggregate aggregate = aggregate(loadOpportunities(periodType, period, scopeType, ownerId, deptId));
+        ForecastAggregate aggregate = aggregate(loadOpportunities(
+                periodType, period, scopeType, ownerId, deptId, actor.effectiveDataScope()));
         LocalDateTime now = LocalDateTime.now();
         ForecastSnapshot snapshot = snapshotRepository.findByPeriodScope(
                 period, periodType, scopeType, ownerId, deptId);
@@ -167,7 +169,8 @@ public class ForecastAppServiceImpl implements ForecastAppService {
      * @return 商机列表
      */
     private List<Opportunity> loadOpportunities(ForecastPeriodType periodType, String period,
-                                                ForecastScopeType scopeType, Long ownerId, Long deptId) {
+                                                ForecastScopeType scopeType, Long ownerId, Long deptId,
+                                                CrmDataScope scope) {
         OpportunityQuery query = new OpportunityQuery();
         query.setExpectedCloseFrom(periodType.startDate(period));
         query.setExpectedCloseTo(periodType.endDate(period));
@@ -176,7 +179,7 @@ public class ForecastAppServiceImpl implements ForecastAppService {
         } else {
             query.setOwnerId(ownerId);
         }
-        return opportunityRepository.list(query);
+        return opportunityRepository.list(query, scope);
     }
 
     /**

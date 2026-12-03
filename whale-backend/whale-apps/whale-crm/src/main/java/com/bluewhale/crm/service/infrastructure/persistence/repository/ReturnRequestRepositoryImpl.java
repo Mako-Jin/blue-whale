@@ -1,6 +1,8 @@
 package com.bluewhale.crm.service.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.crm.service.domain.model.ReturnRequest;
 import com.bluewhale.crm.service.domain.model.ReturnRequestItem;
@@ -37,8 +39,8 @@ public class ReturnRequestRepositoryImpl implements ReturnRequestRepository {
     private final ReturnRequestItemMapper returnRequestItemMapper;
 
     @Override
-    public List<ReturnRequest> page(ReturnRequestQuery query) {
-        LambdaQueryWrapper<ReturnRequestEntity> wrapper = wrapper(query)
+    public List<ReturnRequest> page(ReturnRequestQuery query, CrmDataScope scope) {
+        LambdaQueryWrapper<ReturnRequestEntity> wrapper = wrapper(query, scope)
                 .orderByDesc(ReturnRequestEntity::getUpdateTime)
                 .orderByDesc(ReturnRequestEntity::getId)
                 .last("limit " + offset(query) + ", " + size(query));
@@ -46,8 +48,8 @@ public class ReturnRequestRepositoryImpl implements ReturnRequestRepository {
     }
 
     @Override
-    public long count(ReturnRequestQuery query) {
-        return returnRequestMapper.selectCount(wrapper(query));
+    public long count(ReturnRequestQuery query, CrmDataScope scope) {
+        return returnRequestMapper.selectCount(wrapper(query, scope));
     }
 
     @Override
@@ -161,7 +163,7 @@ public class ReturnRequestRepositoryImpl implements ReturnRequestRepository {
      * @param query 查询条件
      * @return 条件包装器
      */
-    private LambdaQueryWrapper<ReturnRequestEntity> wrapper(ReturnRequestQuery query) {
+    private LambdaQueryWrapper<ReturnRequestEntity> wrapper(ReturnRequestQuery query, CrmDataScope scope) {
         ReturnRequestQuery safe = query == null ? new ReturnRequestQuery() : query;
         LambdaQueryWrapper<ReturnRequestEntity> wrapper = new LambdaQueryWrapper<ReturnRequestEntity>()
                 .eq(StringUtils.hasText(safe.getStatus()), ReturnRequestEntity::getStatus, safe.getStatus())
@@ -174,6 +176,7 @@ public class ReturnRequestRepositoryImpl implements ReturnRequestRepository {
                     .or().like(ReturnRequestEntity::getCustomerName, keyword)
                     .or().like(ReturnRequestEntity::getErpOrderNo, keyword));
         }
+        CrmScopeQuery.apply(wrapper, scope, ReturnRequestEntity::getOwnerId, ReturnRequestEntity::getDeptId);
         return wrapper;
     }
 

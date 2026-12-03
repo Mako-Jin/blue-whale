@@ -4,6 +4,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.command.SalesOrderApprovalCallbackCommand;
 import com.bluewhale.crm.commerce.application.command.SalesOrderCreateCommand;
@@ -117,11 +118,9 @@ public class SalesOrderAppServiceImpl implements SalesOrderAppService {
     @Override
     public PageResult<SalesOrderView> page(SalesOrderQuery query, CrmActor actor) {
         assertGate();
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-        List<SalesOrder> orders = salesOrderRepository.page(query);
-        long total = salesOrderRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<SalesOrder> orders = salesOrderRepository.page(query, scope);
+        long total = salesOrderRepository.count(query, scope);
         return PageResult.of(orders.stream().map(SalesOrderView::from).toList(),
                 total, query.getCurrent(), query.getSize());
     }
@@ -168,7 +167,7 @@ public class SalesOrderAppServiceImpl implements SalesOrderAppService {
     public SalesOrderView update(Long id, SalesOrderUpdateCommand command, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        SalesOrder order = requireOrder(id, actor);
+        SalesOrder order = requireWritableOrder(id, actor);
         order.requireEditable();
         List<SalesOrderLine> lines = mapUpdateLines(command.getLines());
         requireLines(lines);
@@ -186,7 +185,7 @@ public class SalesOrderAppServiceImpl implements SalesOrderAppService {
     public SalesOrderView submit(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        SalesOrder order = requireOrder(id, actor);
+        SalesOrder order = requireWritableOrder(id, actor);
         order.setLines(salesOrderRepository.findLines(id));
         order.validateForSubmit();
         if (!approvalProperties.isEnabled() || approvalProperties.getDefinitionId() == null) {
@@ -209,7 +208,7 @@ public class SalesOrderAppServiceImpl implements SalesOrderAppService {
     public SalesOrderView cancel(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        SalesOrder order = requireOrder(id, actor);
+        SalesOrder order = requireWritableOrder(id, actor);
         cancelErpOrderIfNeeded(order);
         order.cancel();
         salesOrderRepository.update(order);
@@ -222,7 +221,7 @@ public class SalesOrderAppServiceImpl implements SalesOrderAppService {
     public SalesOrderView retry(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        SalesOrder order = requireOrder(id, actor);
+        SalesOrder order = requireWritableOrder(id, actor);
         if (order.getStatus() != SalesOrderStatus.APPROVED && order.getStatus() != SalesOrderStatus.PUSH_FAILED) {
             throw CrmErrorCode.exception(CrmErrorCode.ORDER_STATE_CONFLICT, "仅审批通过或下发失败订单允许重试");
         }
@@ -666,7 +665,7 @@ public class SalesOrderAppServiceImpl implements SalesOrderAppService {
     }
 
     /**
-     * 查询并校验订单数据范围。
+     * 查询并校验订单可见性（越权按不存在处理）。
      *
      * @param id 订单 ID
      * @param actor 当前操作人
@@ -674,7 +673,22 @@ public class SalesOrderAppServiceImpl implements SalesOrderAppService {
      */
     private SalesOrder requireOrder(Long id, CrmActor actor) {
         SalesOrder order = salesOrderRepository.findById(id);
-        if (order == null || (!actor.allDataScope() && !Objects.equals(order.getOwnerId(), actor.requireUserId()))) {
+        if (order == null || !actor.canAccess(order.getOwnerId(), order.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.ORDER_NOT_FOUND);
+        }
+        return order;
+    }
+
+    /**
+     * 查询并校验订单可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 订单 ID
+     * @param actor 当前操作人
+     * @return 订单
+     */
+    private SalesOrder requireWritableOrder(Long id, CrmActor actor) {
+        SalesOrder order = requireOrder(id, actor);
+        if (!actor.allDataScope() && !Objects.equals(order.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.ORDER_NOT_FOUND);
         }
         return order;

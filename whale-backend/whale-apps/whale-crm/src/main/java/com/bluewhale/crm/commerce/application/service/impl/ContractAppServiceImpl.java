@@ -3,6 +3,7 @@ package com.bluewhale.crm.commerce.application.service.impl;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.command.ContractRenewalCommand;
 import com.bluewhale.crm.commerce.application.service.ContractAppService;
@@ -65,9 +66,9 @@ public class ContractAppServiceImpl implements ContractAppService {
     @Override
     public PageResult<ContractView> page(ContractQuery query, CrmActor actor) {
         assertGate();
-        applyDataScope(query, actor);
-        List<ContractLedger> ledgers = contractLedgerRepository.page(query);
-        long total = contractLedgerRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<ContractLedger> ledgers = contractLedgerRepository.page(query, scope);
+        long total = contractLedgerRepository.count(query, scope);
         return PageResult.of(ledgers.stream().map(ContractView::from).toList(),
                 total, query.getCurrent(), query.getSize());
     }
@@ -83,8 +84,7 @@ public class ContractAppServiceImpl implements ContractAppService {
         assertGate();
         int window = days == null || days <= 0 ? contractProperties.getExpiringDays() : days;
         LocalDate today = LocalDate.now();
-        Long ownerFilter = actor.allDataScope() ? null : actor.requireUserId();
-        return contractLedgerRepository.findExpiring(today, today.plusDays(window), ownerFilter)
+        return contractLedgerRepository.findExpiring(today, today.plusDays(window), actor.effectiveDataScope())
                 .stream().map(ContractView::from).toList();
     }
 
@@ -166,7 +166,7 @@ public class ContractAppServiceImpl implements ContractAppService {
     public ContractView markRenewal(Long id, ContractRenewalCommand command, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        ContractLedger ledger = requireLedger(id, actor);
+        ContractLedger ledger = requireWritableLedger(id, actor);
         String status = command == null || command.getRenewalStatus() == null
                 ? null : command.getRenewalStatus().trim().toUpperCase(java.util.Locale.ROOT);
         if (!RENEWAL_PENDING.equals(status) && !RENEWAL_RENEWED.equals(status)
@@ -240,19 +240,7 @@ public class ContractAppServiceImpl implements ContractAppService {
     }
 
     /**
-     * 应用数据范围。
-     *
-     * @param query 查询条件
-     * @param actor 当前操作人
-     */
-    private void applyDataScope(ContractQuery query, CrmActor actor) {
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-    }
-
-    /**
-     * 加载台账并校验数据范围。
+     * 加载台账并校验可见性（越权按不存在处理）。
      *
      * @param id 台账 ID
      * @param actor 当前操作人
@@ -263,6 +251,21 @@ public class ContractAppServiceImpl implements ContractAppService {
         if (ledger == null) {
             throw CrmErrorCode.exception(CrmErrorCode.CONTRACT_NOT_FOUND);
         }
+        if (!actor.canAccess(ledger.getOwnerId(), ledger.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.CONTRACT_NOT_FOUND);
+        }
+        return ledger;
+    }
+
+    /**
+     * 加载台账并校验可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 台账 ID
+     * @param actor 当前操作人
+     * @return 台账
+     */
+    private ContractLedger requireWritableLedger(Long id, CrmActor actor) {
+        ContractLedger ledger = requireLedger(id, actor);
         if (!actor.allDataScope() && !Objects.equals(ledger.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.CONTRACT_NOT_FOUND);
         }

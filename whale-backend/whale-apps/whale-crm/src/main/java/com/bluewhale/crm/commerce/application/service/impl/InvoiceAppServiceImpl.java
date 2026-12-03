@@ -2,6 +2,7 @@ package com.bluewhale.crm.commerce.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.command.InvoiceApprovalCallbackCommand;
 import com.bluewhale.crm.commerce.application.command.InvoiceIssueCommand;
@@ -88,11 +89,9 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
     @Override
     public PageResult<InvoiceView> page(InvoiceQuery query, CrmActor actor) {
         assertGate();
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-        List<InvoiceRequest> requests = invoiceRequestRepository.page(query);
-        long total = invoiceRequestRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<InvoiceRequest> requests = invoiceRequestRepository.page(query, scope);
+        long total = invoiceRequestRepository.count(query, scope);
         return PageResult.of(requests.stream().map(InvoiceView::from).toList(),
                 total, query.getCurrent(), query.getSize());
     }
@@ -156,7 +155,7 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
     public InvoiceView update(Long id, InvoiceSaveCommand command, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        InvoiceRequest request = requireRequest(id, actor);
+        InvoiceRequest request = requireWritableRequest(id, actor);
         request.requireEditable();
         BigDecimal amount = command.getAmount();
         if (amount == null || amount.signum() <= 0) {
@@ -188,7 +187,7 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
     public InvoiceView submit(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        InvoiceRequest request = requireRequest(id, actor);
+        InvoiceRequest request = requireWritableRequest(id, actor);
         request.setItems(invoiceRequestRepository.findItems(id));
         request.validateForSubmit();
         if (!approvalProperties.isEnabled() || approvalProperties.getDefinitionId() == null) {
@@ -212,7 +211,7 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
     public InvoiceView issue(Long id, InvoiceIssueCommand command, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        InvoiceRequest request = requireRequest(id, actor);
+        InvoiceRequest request = requireWritableRequest(id, actor);
         if (!StringUtils.hasText(command.getInvoiceNumber())) {
             throw CrmErrorCode.exception(CrmErrorCode.INVOICE_LINE_INVALID, "发票号码不能为空");
         }
@@ -229,7 +228,7 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
     public InvoiceView send(Long id, InvoiceSendCommand command, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        InvoiceRequest request = requireRequest(id, actor);
+        InvoiceRequest request = requireWritableRequest(id, actor);
         request.send(command.getCourier(), command.getTrackingNo(), LocalDateTime.now());
         invoiceRequestRepository.update(request);
         request.setItems(invoiceRequestRepository.findItems(id));
@@ -242,7 +241,7 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
     public InvoiceView redFlush(Long id, InvoiceRedFlushCommand command, CrmActor actor) {
         assertGate();
         Long userId = actor.requireUserId();
-        InvoiceRequest origin = requireRequest(id, actor);
+        InvoiceRequest origin = requireWritableRequest(id, actor);
         origin.requireRedFlushable();
         BigDecimal amount = command.getAmount();
         if (amount == null || amount.signum() <= 0) {
@@ -294,7 +293,7 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
     public InvoiceView cancel(Long id, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        InvoiceRequest request = requireRequest(id, actor);
+        InvoiceRequest request = requireWritableRequest(id, actor);
         request.cancel();
         invoiceRequestRepository.update(request);
         request.setItems(invoiceRequestRepository.findItems(id));
@@ -434,8 +433,22 @@ public class InvoiceAppServiceImpl implements InvoiceAppService {
      */
     private InvoiceRequest requireRequest(Long id, CrmActor actor) {
         InvoiceRequest request = invoiceRequestRepository.findById(id);
-        if (request == null
-                || (!actor.allDataScope() && !Objects.equals(request.getOwnerId(), actor.requireUserId()))) {
+        if (request == null || !actor.canAccess(request.getOwnerId(), request.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.INVOICE_NOT_FOUND);
+        }
+        return request;
+    }
+
+    /**
+     * 查询并校验开票申请可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 申请 ID
+     * @param actor 当前操作人
+     * @return 申请
+     */
+    private InvoiceRequest requireWritableRequest(Long id, CrmActor actor) {
+        InvoiceRequest request = requireRequest(id, actor);
+        if (!actor.allDataScope() && !Objects.equals(request.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.INVOICE_NOT_FOUND);
         }
         return request;

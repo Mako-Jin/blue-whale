@@ -1,5 +1,6 @@
 package com.bluewhale.crm.commerce.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.commerce.domain.model.ContractLedger;
 import com.bluewhale.crm.commerce.domain.model.ContractQuery;
 
@@ -19,7 +20,7 @@ public interface ContractLedgerRepository {
      * @param query 查询条件
      * @return 台账列表
      */
-    List<ContractLedger> page(ContractQuery query);
+    List<ContractLedger> page(ContractQuery query, CrmDataScope scope);
 
     /**
      * 统计合同台账总数。
@@ -27,7 +28,7 @@ public interface ContractLedgerRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(ContractQuery query);
+    long count(ContractQuery query, CrmDataScope scope);
 
     /**
      * 按 ID 查询合同台账。
@@ -46,14 +47,14 @@ public interface ContractLedgerRepository {
     ContractLedger findByContractId(Long contractId);
 
     /**
-     * 查询指定到期区间内的合同台账。
+     * 查询指定到期区间内的合同台账（按数据范围收口）。
      *
      * @param from 起始日（含）
      * @param to 截止日（含）
-     * @param ownerId 负责人（空表示全量）
+     * @param scope 数据范围；{@link CrmDataScope#all} 表示不做范围限制
      * @return 台账列表
      */
-    List<ContractLedger> findExpiring(LocalDate from, LocalDate to, Long ownerId);
+    List<ContractLedger> findExpiring(LocalDate from, LocalDate to, CrmDataScope scope);
 
     /**
      * 查询指定客户的合同台账。

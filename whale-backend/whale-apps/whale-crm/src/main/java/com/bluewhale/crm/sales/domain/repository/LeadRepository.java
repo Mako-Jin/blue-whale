@@ -1,5 +1,6 @@
 package com.bluewhale.crm.sales.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.sales.domain.model.Lead;
 import com.bluewhale.crm.sales.domain.model.LeadQuery;
 
@@ -14,20 +15,22 @@ import java.util.List;
 public interface LeadRepository {
 
     /**
-     * 分页查询线索。
+     * 分页查询线索（按数据范围收口）。
      *
      * @param query 查询条件
+     * @param scope 数据范围；{@link CrmDataScope#all} 表示不做范围限制
      * @return 当前页线索
      */
-    List<Lead> page(LeadQuery query);
+    List<Lead> page(LeadQuery query, CrmDataScope scope);
 
     /**
-     * 统计符合条件的线索数。
+     * 统计符合条件的线索数（按数据范围收口）。
      *
      * @param query 查询条件
+     * @param scope 数据范围
      * @return 总数
      */
-    long count(LeadQuery query);
+    long count(LeadQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询。

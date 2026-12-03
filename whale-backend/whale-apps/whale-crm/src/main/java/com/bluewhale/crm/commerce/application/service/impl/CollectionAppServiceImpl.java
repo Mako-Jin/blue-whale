@@ -2,6 +2,7 @@ package com.bluewhale.crm.commerce.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.command.CollectionActionCommand;
 import com.bluewhale.crm.commerce.application.command.CollectionInstallmentCommand;
@@ -62,9 +63,9 @@ public class CollectionAppServiceImpl implements CollectionAppService {
     @Override
     public PageResult<CollectionPlanView> page(CollectionQuery query, CrmActor actor) {
         assertGate();
-        applyDataScope(query, actor);
-        List<CollectionPlan> plans = collectionPlanRepository.page(query);
-        long total = collectionPlanRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<CollectionPlan> plans = collectionPlanRepository.page(query, scope);
+        long total = collectionPlanRepository.count(query, scope);
         return PageResult.of(plans.stream().map(CollectionPlanView::from).toList(),
                 total, query.getCurrent(), query.getSize());
     }
@@ -86,7 +87,7 @@ public class CollectionAppServiceImpl implements CollectionAppService {
         if (command.getInstallments() == null || command.getInstallments().isEmpty()) {
             throw CrmErrorCode.exception(CrmErrorCode.COLLECTION_PLAN_INVALID, "回款计划至少需要一个分期");
         }
-        ContractLedger contract = requireContract(command.getContractId(), actor);
+        ContractLedger contract = requireWritableContract(command.getContractId(), actor);
         List<CollectionPlan> plans = buildPlans(command.getInstallments());
         BigDecimal total = plans.stream()
                 .map(CollectionPlan::getPlannedAmount)
@@ -110,7 +111,7 @@ public class CollectionAppServiceImpl implements CollectionAppService {
     public CollectionPlanView promise(Long id, CollectionPromiseCommand command, CrmActor actor) {
         assertGate();
         Long operatorId = actor.requireUserId();
-        CollectionPlan plan = requirePlan(id, actor);
+        CollectionPlan plan = requireWritablePlan(id, actor);
         requireOpen(plan);
         plan.setPromiseDate(command.getPromiseDate());
         plan.setPromiseAmount(command.getPromiseAmount());
@@ -135,7 +136,7 @@ public class CollectionAppServiceImpl implements CollectionAppService {
     public CollectionActionView addAction(Long id, CollectionActionCommand command, CrmActor actor) {
         assertGate();
         Long operatorId = actor.requireUserId();
-        CollectionPlan plan = requirePlan(id, actor);
+        CollectionPlan plan = requireWritablePlan(id, actor);
         String type = command == null || command.getActionType() == null
                 ? null : command.getActionType().trim().toUpperCase(java.util.Locale.ROOT);
         if (type == null || !ACTION_TYPES.contains(type)) {
@@ -213,19 +214,7 @@ public class CollectionAppServiceImpl implements CollectionAppService {
     }
 
     /**
-     * 应用数据范围。
-     *
-     * @param query 查询条件
-     * @param actor 当前操作人
-     */
-    private void applyDataScope(CollectionQuery query, CrmActor actor) {
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-    }
-
-    /**
-     * 加载计划并校验数据范围。
+     * 加载计划并校验可见性（越权按不存在处理）。
      *
      * @param id 计划 ID
      * @param actor 当前操作人
@@ -236,6 +225,21 @@ public class CollectionAppServiceImpl implements CollectionAppService {
         if (plan == null) {
             throw CrmErrorCode.exception(CrmErrorCode.COLLECTION_NOT_FOUND);
         }
+        if (!actor.canAccess(plan.getOwnerId(), plan.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.COLLECTION_NOT_FOUND);
+        }
+        return plan;
+    }
+
+    /**
+     * 加载计划并校验可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 计划 ID
+     * @param actor 当前操作人
+     * @return 计划
+     */
+    private CollectionPlan requireWritablePlan(Long id, CrmActor actor) {
+        CollectionPlan plan = requirePlan(id, actor);
         if (!actor.allDataScope() && !Objects.equals(plan.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.COLLECTION_NOT_FOUND);
         }
@@ -243,7 +247,7 @@ public class CollectionAppServiceImpl implements CollectionAppService {
     }
 
     /**
-     * 加载合同并校验数据范围。
+     * 加载合同并校验可见性（越权按不存在处理）。
      *
      * @param id 合同台账 ID
      * @param actor 当前操作人
@@ -254,6 +258,21 @@ public class CollectionAppServiceImpl implements CollectionAppService {
         if (contract == null) {
             throw CrmErrorCode.exception(CrmErrorCode.CONTRACT_NOT_FOUND);
         }
+        if (!actor.canAccess(contract.getOwnerId(), contract.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.CONTRACT_NOT_FOUND);
+        }
+        return contract;
+    }
+
+    /**
+     * 加载合同并校验可写性（登记回款计划属于写操作，不放宽到部门）。
+     *
+     * @param id 合同台账 ID
+     * @param actor 当前操作人
+     * @return 合同台账
+     */
+    private ContractLedger requireWritableContract(Long id, CrmActor actor) {
+        ContractLedger contract = requireContract(id, actor);
         if (!actor.allDataScope() && !Objects.equals(contract.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.CONTRACT_NOT_FOUND);
         }

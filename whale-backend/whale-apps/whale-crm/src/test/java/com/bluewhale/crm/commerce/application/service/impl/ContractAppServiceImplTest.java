@@ -2,6 +2,7 @@ package com.bluewhale.crm.commerce.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.command.ContractRenewalCommand;
 import com.bluewhale.crm.commerce.application.view.ContractView;
@@ -160,6 +161,38 @@ class ContractAppServiceImplTest {
         assertEquals(CrmErrorCode.CONTRACT_NOT_FOUND, exception.getCode());
     }
 
+    @Test
+    @DisplayName("部门范围：同部门他人合同可见（读放宽）")
+    void shouldAllowDeptScopeRead() {
+        ContractLedger ledger = new ContractLedger();
+        ledger.setId(1L);
+        ledger.setOwnerId(8L);
+        ledger.setDeptId(9L);
+        when(ledgerRepository.findById(1L)).thenReturn(ledger);
+
+        ContractView view = service.detail(1L, deptManager());
+
+        assertEquals(1L, view.getId());
+    }
+
+    @Test
+    @DisplayName("部门范围：同部门他人合同不可改（写不放宽）")
+    void shouldDenyDeptScopeWrite() {
+        ContractLedger ledger = new ContractLedger();
+        ledger.setId(1L);
+        ledger.setOwnerId(8L);
+        ledger.setDeptId(9L);
+        when(ledgerRepository.findById(1L)).thenReturn(ledger);
+        ContractRenewalCommand command = new ContractRenewalCommand();
+        command.setRenewalStatus("RENEWED");
+
+        BizException exception = assertThrows(BizException.class,
+                () -> service.markRenewal(1L, command, deptManager()));
+
+        assertEquals(CrmErrorCode.CONTRACT_NOT_FOUND, exception.getCode());
+        verify(ledgerRepository, never()).updateRenewal(any());
+    }
+
     /**
      * 构造合同投影。
      *
@@ -179,5 +212,16 @@ class ContractAppServiceImplTest {
      */
     private CrmActor actor() {
         return new CrmActor(7L, "sales", Set.of("crm_sales"), Set.of());
+    }
+
+    /**
+     * 构造部门级操作人（DEPT_AND_CHILD，可见部门 9）。
+     *
+     * @return 操作人
+     */
+    private CrmActor deptManager() {
+        // 刻意不用 crm_sales_manager：那是 CRM 的全量角色，会掩盖 auth 部门范围的效果
+        return new CrmActor(7L, "manager", Set.of("crm_sales"), Set.of(),
+                CrmDataScope.of(7L, 9L, Set.of(9L, 10L), CrmDataScope.Level.DEPT_AND_CHILD));
     }
 }

@@ -2,6 +2,7 @@ package com.bluewhale.crm.commerce.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.command.QuoteApprovalCallbackCommand;
 import com.bluewhale.crm.commerce.application.command.QuoteLineCommand;
@@ -32,10 +33,12 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -276,7 +279,10 @@ class QuoteAppServiceImplTest {
     void shouldApplyDataScope() {
         QuoteQuery query = new QuoteQuery();
         service.page(query, sales(7L));
-        assertEquals(7L, query.getOwnerId());
+        ArgumentCaptor<CrmDataScope> captor = ArgumentCaptor.forClass(CrmDataScope.class);
+        verify(quoteRepository).count(eq(query), captor.capture());
+        assertEquals(CrmDataScope.Level.SELF, captor.getValue().getLevel());
+        assertNull(query.getOwnerId(), "范围由 scope 表达，查询对象不被就地改写");
 
         when(quoteRepository.findById(2L)).thenReturn(quote(2L, 8L, QuoteStatus.DRAFT));
         BizException exception = assertThrows(BizException.class,

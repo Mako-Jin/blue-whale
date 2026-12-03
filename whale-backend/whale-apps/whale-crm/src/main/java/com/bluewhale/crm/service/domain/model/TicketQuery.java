@@ -30,7 +30,4 @@ public class TicketQuery {
 
     /** 处理人过滤 */
     private Long assigneeId;
-
-    /** 数据范围用户（非全量数据范围时按负责人或处理人过滤） */
-    private Long scopeUserId;
 }

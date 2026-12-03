@@ -1,5 +1,6 @@
 package com.bluewhale.crm.commerce.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.commerce.domain.model.InvoiceItem;
 import com.bluewhale.crm.commerce.domain.model.InvoiceQuery;
 import com.bluewhale.crm.commerce.domain.model.InvoiceRequest;
@@ -21,7 +22,7 @@ public interface InvoiceRequestRepository {
      * @param query 查询条件
      * @return 申请列表
      */
-    List<InvoiceRequest> page(InvoiceQuery query);
+    List<InvoiceRequest> page(InvoiceQuery query, CrmDataScope scope);
 
     /**
      * 统计开票申请总数。
@@ -29,7 +30,7 @@ public interface InvoiceRequestRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(InvoiceQuery query);
+    long count(InvoiceQuery query, CrmDataScope scope);
 
     /**
      * 按 ID 查询开票申请（不含行）。

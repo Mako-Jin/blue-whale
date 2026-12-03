@@ -2,6 +2,7 @@ package com.bluewhale.crm.marketing.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmMarketingProperties;
 import com.bluewhale.crm.config.CrmProperties;
@@ -52,11 +53,9 @@ public class NurtureAppServiceImpl implements NurtureAppService {
     @Override
     public PageResult<NurtureTaskView> page(NurtureQuery query, CrmActor actor) {
         ensureGate();
-        if (!actor.allDataScope()) {
-            query.setScopeUserId(actor.requireUserId());
-        }
-        List<NurtureTaskView> records = nurtureTaskRepository.page(query).stream().map(NurtureTaskView::from).toList();
-        long total = nurtureTaskRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<NurtureTaskView> records = nurtureTaskRepository.page(query, scope).stream().map(NurtureTaskView::from).toList();
+        long total = nurtureTaskRepository.count(query, scope);
         return PageResult.of(records, total, query.getCurrent(), query.getSize());
     }
 
@@ -96,7 +95,7 @@ public class NurtureAppServiceImpl implements NurtureAppService {
     @Transactional
     public NurtureTaskView update(Long id, NurtureUpdateCommand command, CrmActor actor) {
         ensureGate();
-        NurtureTask task = loadTask(id, actor);
+        NurtureTask task = loadWritableTask(id, actor);
         if (task.getStatus() != NurtureStatus.OPEN) {
             throw CrmErrorCode.exception(CrmErrorCode.NURTURE_STATE_CONFLICT, "培育任务已结束，不允许编辑");
         }
@@ -122,7 +121,7 @@ public class NurtureAppServiceImpl implements NurtureAppService {
     @Transactional
     public NurtureTaskView changeStatus(Long id, NurtureStatusCommand command, CrmActor actor) {
         ensureGate();
-        NurtureTask task = loadTask(id, actor);
+        NurtureTask task = loadWritableTask(id, actor);
         task.changeStatus(NurtureStatus.from(command.getStatus()), LocalDateTime.now());
         nurtureTaskRepository.update(task);
         return NurtureTaskView.from(task);
@@ -149,6 +148,21 @@ public class NurtureAppServiceImpl implements NurtureAppService {
         if (task == null) {
             throw CrmErrorCode.exception(CrmErrorCode.NURTURE_NOT_FOUND);
         }
+        if (!actor.canAccess(task.getOwnerId(), task.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.NURTURE_NOT_FOUND);
+        }
+        return task;
+    }
+
+    /**
+     * 加载培育任务并校验可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 任务 ID
+     * @param actor 当前操作人
+     * @return 任务
+     */
+    private NurtureTask loadWritableTask(Long id, CrmActor actor) {
+        NurtureTask task = loadTask(id, actor);
         if (!actor.allDataScope() && !Objects.equals(task.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.NURTURE_NOT_FOUND);
         }

@@ -28,9 +28,6 @@ public class ActionItemQuery {
     /** 负责人，可空 */
     private Long ownerId;
 
-    /** 数据范围负责人（非全量操作人自动填充） */
-    private Long scopeOwnerId;
-
     /** 当前页 */
     private long current = 1L;
 

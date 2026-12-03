@@ -1,6 +1,7 @@
 package com.bluewhale.crm.commerce.application.service.impl;
 
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.commerce.application.view.ArSyncResultView;
 import com.bluewhale.crm.commerce.domain.model.ArSnapshot;
 import com.bluewhale.crm.commerce.domain.model.ArSnapshotQuery;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -140,18 +142,21 @@ class ArReconcileAppServiceImplTest {
     }
 
     @Test
-    @DisplayName("分页：非全量数据范围收口到本人负责人")
+    @DisplayName("分页：非全量数据范围按 SELF 传给仓储，不再改写查询条件")
     void shouldScopeOwnerForNonAdmin() {
         CrmActor sales = new CrmActor(9L, "sales", Set.of("crm_sales"), Set.of());
         ArSnapshotQuery query = new ArSnapshotQuery();
-        when(arSnapshotRepository.page(query)).thenReturn(List.of());
-        when(arSnapshotRepository.count(query)).thenReturn(0L);
+        when(arSnapshotRepository.page(eq(query), any(CrmDataScope.class))).thenReturn(List.of());
+        when(arSnapshotRepository.count(eq(query), any(CrmDataScope.class))).thenReturn(0L);
 
         service.page(query, sales);
 
-        assertEquals(9L, query.getOwnerId());
-        verify(arSnapshotRepository).page(query);
-        verify(arSnapshotRepository).count(query);
+        ArgumentCaptor<CrmDataScope> captor = ArgumentCaptor.forClass(CrmDataScope.class);
+        verify(arSnapshotRepository).page(eq(query), captor.capture());
+        CrmDataScope scope = captor.getValue();
+        assertEquals(CrmDataScope.Level.SELF, scope.getLevel());
+        assertEquals(9L, scope.getUserId());
+        assertNull(query.getOwnerId(), "范围应由仓储按 scope 收口，查询对象不应被就地改写");
     }
 
     /**

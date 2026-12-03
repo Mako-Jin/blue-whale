@@ -27,7 +27,4 @@ public class PartnerReportQuery {
 
     /** 状态过滤 */
     private String status;
-
-    /** 数据范围用户（非全量数据范围时按负责人过滤） */
-    private Long scopeUserId;
 }

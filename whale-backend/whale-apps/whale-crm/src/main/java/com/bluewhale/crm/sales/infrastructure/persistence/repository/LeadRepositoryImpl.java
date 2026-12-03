@@ -3,6 +3,8 @@ package com.bluewhale.crm.sales.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.sales.domain.model.Lead;
 import com.bluewhale.crm.sales.domain.model.LeadQuery;
 import com.bluewhale.crm.sales.domain.model.LeadStatus;
@@ -27,14 +29,14 @@ public class LeadRepositoryImpl implements LeadRepository {
     private final LeadMapper leadMapper;
 
     @Override
-    public List<Lead> page(LeadQuery query) {
-        Page<LeadEntity> page = leadMapper.selectPage(query.toPage(), buildWrapper(query));
+    public List<Lead> page(LeadQuery query, CrmDataScope scope) {
+        Page<LeadEntity> page = leadMapper.selectPage(query.toPage(), buildWrapper(query, scope));
         return page.getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(LeadQuery query) {
-        return leadMapper.selectCount(buildWrapper(query));
+    public long count(LeadQuery query, CrmDataScope scope) {
+        return leadMapper.selectCount(buildWrapper(query, scope));
     }
 
     @Override
@@ -127,9 +129,10 @@ public class LeadRepositoryImpl implements LeadRepository {
      * 构建查询条件。
      *
      * @param query 查询条件
+     * @param scope 数据范围
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<LeadEntity> buildWrapper(LeadQuery query) {
+    private LambdaQueryWrapper<LeadEntity> buildWrapper(LeadQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<LeadEntity> wrapper = new LambdaQueryWrapper<>();
         String keyword = query.getKeyword();
         if (keyword != null && !keyword.isBlank()) {
@@ -141,6 +144,7 @@ public class LeadRepositoryImpl implements LeadRepository {
         wrapper.eq(!isBlank(query.getStatus()), LeadEntity::getStatus, query.getStatus());
         wrapper.eq(!isBlank(query.getSource()), LeadEntity::getSource, query.getSource());
         wrapper.eq(query.getOwnerId() != null, LeadEntity::getOwnerId, query.getOwnerId());
+        CrmScopeQuery.apply(wrapper, scope, LeadEntity::getOwnerId, LeadEntity::getDeptId);
         wrapper.orderByDesc(LeadEntity::getCreateTime);
         return wrapper;
     }

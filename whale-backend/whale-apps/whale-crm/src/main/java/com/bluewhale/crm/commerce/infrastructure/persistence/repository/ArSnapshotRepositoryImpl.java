@@ -2,6 +2,8 @@ package com.bluewhale.crm.commerce.infrastructure.persistence.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
+import com.bluewhale.crm.common.infrastructure.persistence.CrmScopeQuery;
 import com.bluewhale.crm.commerce.domain.model.ArSnapshot;
 import com.bluewhale.crm.commerce.domain.model.ArSnapshotQuery;
 import com.bluewhale.crm.commerce.domain.repository.ArSnapshotRepository;
@@ -26,15 +28,15 @@ public class ArSnapshotRepositoryImpl implements ArSnapshotRepository {
     private final ArSnapshotMapper arSnapshotMapper;
 
     @Override
-    public List<ArSnapshot> page(ArSnapshotQuery query) {
+    public List<ArSnapshot> page(ArSnapshotQuery query, CrmDataScope scope) {
         Page<ArSnapshotEntity> page = new Page<>(query.getCurrent(), query.getSize());
-        return arSnapshotMapper.selectPage(page, pageWrapper(query))
+        return arSnapshotMapper.selectPage(page, pageWrapper(query, scope))
                 .getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(ArSnapshotQuery query) {
-        return arSnapshotMapper.selectCount(pageWrapper(query));
+    public long count(ArSnapshotQuery query, CrmDataScope scope) {
+        return arSnapshotMapper.selectCount(pageWrapper(query, scope));
     }
 
     @Override
@@ -67,7 +69,7 @@ public class ArSnapshotRepositoryImpl implements ArSnapshotRepository {
      * @param query 查询条件
      * @return 查询包装器
      */
-    private LambdaQueryWrapper<ArSnapshotEntity> pageWrapper(ArSnapshotQuery query) {
+    private LambdaQueryWrapper<ArSnapshotEntity> pageWrapper(ArSnapshotQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<ArSnapshotEntity> wrapper = new LambdaQueryWrapper<ArSnapshotEntity>()
                 .eq(query.getCustomerId() != null, ArSnapshotEntity::getCustomerId, query.getCustomerId())
                 .eq(query.getSnapshotDate() != null, ArSnapshotEntity::getSnapshotDate, query.getSnapshotDate())
@@ -79,6 +81,7 @@ public class ArSnapshotRepositoryImpl implements ArSnapshotRepository {
             wrapper.and(w -> w.like(ArSnapshotEntity::getCustomerCode, keyword)
                     .or().like(ArSnapshotEntity::getCustomerName, keyword));
         }
+        CrmScopeQuery.apply(wrapper, scope, ArSnapshotEntity::getOwnerId, ArSnapshotEntity::getDeptId);
         return wrapper;
     }
 

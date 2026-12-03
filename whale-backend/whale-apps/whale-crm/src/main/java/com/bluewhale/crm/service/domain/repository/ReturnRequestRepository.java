@@ -1,5 +1,6 @@
 package com.bluewhale.crm.service.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.service.domain.model.ReturnRequest;
 import com.bluewhale.crm.service.domain.model.ReturnRequestItem;
 import com.bluewhale.crm.service.domain.model.ReturnRequestQuery;
@@ -21,7 +22,7 @@ public interface ReturnRequestRepository {
      * @param query 查询条件
      * @return 申请列表
      */
-    List<ReturnRequest> page(ReturnRequestQuery query);
+    List<ReturnRequest> page(ReturnRequestQuery query, CrmDataScope scope);
 
     /**
      * 统计申请总数。
@@ -29,7 +30,7 @@ public interface ReturnRequestRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(ReturnRequestQuery query);
+    long count(ReturnRequestQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询申请（不含行）。

@@ -2,6 +2,7 @@ package com.bluewhale.crm.marketing.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmMarketingProperties;
 import com.bluewhale.crm.config.CrmProperties;
@@ -62,11 +63,9 @@ public class PartnerAppServiceImpl implements PartnerAppService {
     @Override
     public PageResult<PartnerView> pagePartners(PartnerQuery query, CrmActor actor) {
         ensureGate();
-        if (!actor.allDataScope()) {
-            query.setScopeUserId(actor.requireUserId());
-        }
-        List<PartnerView> records = partnerRepository.page(query).stream().map(PartnerView::from).toList();
-        long total = partnerRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<PartnerView> records = partnerRepository.page(query, scope).stream().map(PartnerView::from).toList();
+        long total = partnerRepository.count(query, scope);
         return PageResult.of(records, total, query.getCurrent(), query.getSize());
     }
 
@@ -104,7 +103,7 @@ public class PartnerAppServiceImpl implements PartnerAppService {
     @Transactional
     public PartnerView updatePartner(Long id, PartnerUpdateCommand command, CrmActor actor) {
         ensureGate();
-        Partner partner = loadPartner(id, actor);
+        Partner partner = loadWritablePartner(id, actor);
         partner.setPartnerName(command.getPartnerName());
         partner.setPartnerType(PartnerType.from(command.getPartnerType()));
         partner.setLevel(command.getLevel());
@@ -127,12 +126,10 @@ public class PartnerAppServiceImpl implements PartnerAppService {
     @Override
     public PageResult<PartnerReportView> pageReports(PartnerReportQuery query, CrmActor actor) {
         ensureGate();
-        if (!actor.allDataScope()) {
-            query.setScopeUserId(actor.requireUserId());
-        }
-        List<PartnerReportView> records = partnerReportRepository.page(query).stream()
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<PartnerReportView> records = partnerReportRepository.page(query, scope).stream()
                 .map(PartnerReportView::from).toList();
-        long total = partnerReportRepository.count(query);
+        long total = partnerReportRepository.count(query, scope);
         return PageResult.of(records, total, query.getCurrent(), query.getSize());
     }
 
@@ -147,7 +144,7 @@ public class PartnerAppServiceImpl implements PartnerAppService {
     public PartnerReportView createReport(PartnerReportCreateCommand command, CrmActor actor) {
         ensureGate();
         Long userId = actor.requireUserId();
-        Partner partner = loadPartner(command.getPartnerId(), actor);
+        Partner partner = loadWritablePartner(command.getPartnerId(), actor);
         partner.requireEnabled();
         CustomerDetailView detail = customerAppService.detail(command.getCustomerId(), actor);
         boolean conflict = partnerReportRepository.existsActiveReport(command.getCustomerId(),
@@ -180,7 +177,7 @@ public class PartnerAppServiceImpl implements PartnerAppService {
     @Transactional
     public PartnerReportView resolveReport(Long id, PartnerReportResolveCommand command, CrmActor actor) {
         ensureGate();
-        PartnerReport report = loadReport(id, actor);
+        PartnerReport report = loadWritableReport(id, actor);
         report.resolve(PartnerReportStatus.from(command.getStatus()), command.getApprovedAmount(),
                 actor.requireUserId(), LocalDateTime.now());
         partnerReportRepository.update(report);
@@ -208,6 +205,21 @@ public class PartnerAppServiceImpl implements PartnerAppService {
         if (partner == null) {
             throw CrmErrorCode.exception(CrmErrorCode.PARTNER_NOT_FOUND);
         }
+        if (!actor.canAccess(partner.getOwnerId(), partner.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.PARTNER_NOT_FOUND);
+        }
+        return partner;
+    }
+
+    /**
+     * 加载伙伴并校验可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 伙伴 ID
+     * @param actor 当前操作人
+     * @return 伙伴
+     */
+    private Partner loadWritablePartner(Long id, CrmActor actor) {
+        Partner partner = loadPartner(id, actor);
         if (!actor.allDataScope() && !Objects.equals(partner.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.PARTNER_NOT_FOUND);
         }
@@ -215,7 +227,7 @@ public class PartnerAppServiceImpl implements PartnerAppService {
     }
 
     /**
-     * 加载渠道报单并校验数据范围。
+     * 加载渠道报单并校验可见性。
      *
      * @param id 报单 ID
      * @param actor 当前操作人
@@ -226,6 +238,21 @@ public class PartnerAppServiceImpl implements PartnerAppService {
         if (report == null) {
             throw CrmErrorCode.exception(CrmErrorCode.PARTNER_REPORT_NOT_FOUND);
         }
+        if (!actor.canAccess(report.getOwnerId(), report.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.PARTNER_REPORT_NOT_FOUND);
+        }
+        return report;
+    }
+
+    /**
+     * 加载渠道报单并校验可写性（核销报单不放宽到部门）。
+     *
+     * @param id 报单 ID
+     * @param actor 当前操作人
+     * @return 报单
+     */
+    private PartnerReport loadWritableReport(Long id, CrmActor actor) {
+        PartnerReport report = loadReport(id, actor);
         if (!actor.allDataScope() && !Objects.equals(report.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.PARTNER_REPORT_NOT_FOUND);
         }

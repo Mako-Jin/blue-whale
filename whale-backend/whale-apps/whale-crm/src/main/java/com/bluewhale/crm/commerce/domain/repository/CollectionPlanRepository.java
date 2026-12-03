@@ -1,5 +1,6 @@
 package com.bluewhale.crm.commerce.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.commerce.domain.model.CollectionPlan;
 import com.bluewhale.crm.commerce.domain.model.CollectionQuery;
 
@@ -18,7 +19,7 @@ public interface CollectionPlanRepository {
      * @param query 查询条件
      * @return 计划列表
      */
-    List<CollectionPlan> page(CollectionQuery query);
+    List<CollectionPlan> page(CollectionQuery query, CrmDataScope scope);
 
     /**
      * 统计回款计划总数。
@@ -26,7 +27,7 @@ public interface CollectionPlanRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(CollectionQuery query);
+    long count(CollectionQuery query, CrmDataScope scope);
 
     /**
      * 按 ID 查询回款计划。

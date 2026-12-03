@@ -1,5 +1,6 @@
 package com.bluewhale.crm.service.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.service.domain.model.Ticket;
 import com.bluewhale.crm.service.domain.model.TicketQuery;
 
@@ -18,7 +19,7 @@ public interface TicketRepository {
      * @param query 查询条件
      * @return 工单列表
      */
-    List<Ticket> page(TicketQuery query);
+    List<Ticket> page(TicketQuery query, CrmDataScope scope);
 
     /**
      * 统计工单数量。
@@ -26,7 +27,7 @@ public interface TicketRepository {
      * @param query 查询条件
      * @return 总数
      */
-    long count(TicketQuery query);
+    long count(TicketQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询。

@@ -4,6 +4,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.commerce.application.command.QuoteApprovalCallbackCommand;
 import com.bluewhale.crm.commerce.application.command.QuoteLineCommand;
@@ -95,9 +96,9 @@ public class QuoteAppServiceImpl implements QuoteAppService {
     @Override
     public PageResult<QuoteView> page(QuoteQuery query, CrmActor actor) {
         assertGate();
-        applyDataScope(query, actor);
-        List<Quote> quotes = quoteRepository.page(query);
-        long total = quoteRepository.count(query);
+        CrmDataScope scope = actor.effectiveDataScope();
+        List<Quote> quotes = quoteRepository.page(query, scope);
+        long total = quoteRepository.count(query, scope);
         List<QuoteView> views = quotes.stream().map(quote -> QuoteView.from(quote, null)).toList();
         return PageResult.of(views, total, query.getCurrent(), query.getSize());
     }
@@ -148,7 +149,7 @@ public class QuoteAppServiceImpl implements QuoteAppService {
     public QuoteView update(Long id, QuoteSaveCommand command, CrmActor actor) {
         assertGate();
         requireBusinessCommand(command);
-        Quote quote = requireQuote(id, actor);
+        Quote quote = requireWritableQuote(id, actor);
         quote.requireEditable();
         if (command.getOpportunityId() != null && !Objects.equals(command.getOpportunityId(), quote.getOpportunityId())) {
             throw CrmErrorCode.exception(CrmErrorCode.QUOTE_STATE_CONFLICT, "报价创建后不可更换商机");
@@ -172,7 +173,7 @@ public class QuoteAppServiceImpl implements QuoteAppService {
     @Transactional(rollbackFor = Exception.class)
     public QuoteView submit(Long id, CrmActor actor) {
         assertGate();
-        Quote quote = requireQuote(id, actor);
+        Quote quote = requireWritableQuote(id, actor);
         quote.requireEditable();
         if (!approvalProperties.isEnabled() || approvalProperties.getDefinitionId() == null) {
             throw CrmErrorCode.exception(CrmErrorCode.QUOTE_APPROVAL_UNAVAILABLE);
@@ -222,7 +223,7 @@ public class QuoteAppServiceImpl implements QuoteAppService {
     @Transactional(rollbackFor = Exception.class)
     public QuoteView revise(Long id, CrmActor actor) {
         assertGate();
-        Quote source = requireQuote(id, actor);
+        Quote source = requireWritableQuote(id, actor);
         LocalDateTime now = LocalDateTime.now();
         Quote next = source.nextVersion(now);
         List<QuoteLine> sourceLines = quoteRepository.findLines(source.getId());
@@ -312,19 +313,7 @@ public class QuoteAppServiceImpl implements QuoteAppService {
     }
 
     /**
-     * 应用数据范围。
-     *
-     * @param query 查询条件
-     * @param actor 当前操作人
-     */
-    private void applyDataScope(QuoteQuery query, CrmActor actor) {
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.requireUserId());
-        }
-    }
-
-    /**
-     * 加载报价并校验数据范围。
+     * 加载报价并校验可见性（越权按不存在处理）。
      *
      * @param id 报价 ID
      * @param actor 当前操作人
@@ -335,6 +324,21 @@ public class QuoteAppServiceImpl implements QuoteAppService {
         if (quote == null) {
             throw CrmErrorCode.exception(CrmErrorCode.QUOTE_NOT_FOUND);
         }
+        if (!actor.canAccess(quote.getOwnerId(), quote.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.QUOTE_NOT_FOUND);
+        }
+        return quote;
+    }
+
+    /**
+     * 加载报价并校验可写性（写操作不放宽到部门，仅全量或负责人本人）。
+     *
+     * @param id 报价 ID
+     * @param actor 当前操作人
+     * @return 报价
+     */
+    private Quote requireWritableQuote(Long id, CrmActor actor) {
+        Quote quote = requireQuote(id, actor);
         if (!actor.allDataScope() && !Objects.equals(quote.getOwnerId(), actor.requireUserId())) {
             throw CrmErrorCode.exception(CrmErrorCode.QUOTE_NOT_FOUND);
         }
