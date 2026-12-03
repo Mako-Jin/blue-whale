@@ -7053,6 +7053,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwScreenPage = (id?: string) => pageOf(id)?.probe() ?? null;
     window.__bwwScreenOpen = (id: string) => screens.get(id)?.enter();
     window.__bwwScreenExit = () => screens.exit();
+    /* 关掉屏风距离/视线收放：单殿 e2e 加载后直接点屏风读内容，不先走位；
+       收放会把 30m 外的屏风设成 pointer-events:none，点不动。收放本身由
+       world-screen-fade.mjs 专门验收，这里只是给内容类用例一个开关。 */
+    window.__bwwScreenFadeOff = () => screens.setFadeEnabled(false);
     window.__bwwScreenMock = (id?: string) => pageOf(id)?.mock();
     /* 声景探针：e2e 无法"听"，只能读状态（是否解锁、是否静音）与脚下地面判定 */
     window.__bwwAudio = () => ({

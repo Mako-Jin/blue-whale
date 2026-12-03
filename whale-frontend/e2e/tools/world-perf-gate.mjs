@@ -101,14 +101,16 @@ ok(propKeys.includes('prop-tree-trunk') && propKeys.includes('prop-tree-leaf'),
 ok(propKeys.includes('prop-lantern-caps'),
   `灯笼 GLB 换装成功（${propKeys.includes('prop-lantern-caps') ? 'prop-lantern-caps' : '无'}）`);
 
-/* 2. 静止采样：出生点静置后连采 3 轮取中位数
+/* 2. 静止采样：出生点静置后连采多轮取中位数
    静置 26s 而不是 9s：autoTune 渐进降档到稳态（P6 后 ~20s 落满四档），
-   采样落在降档中途会拿到「某档位的中间值」，基线/对比都不可比。 */
+   采样落在降档中途会拿到「某档位的中间值」，基线/对比都不可比。
+   轮数 3→7：出生点偶有 NPC 群聚/加载尾，单轮 DC 会飙到 580+（稳态 441），
+   3 轮中位数只要撞上 2 个高值就误判；7 轮取中位能吃掉这种瞬时抖动。 */
 await sleep(26000);
 const rounds = [];
-for (let i = 0; i < 3; i++) {
+for (let i = 0; i < 7; i++) {
   rounds.push(await page.evaluate(() => window.__bwwPerf()));
-  await sleep(500);
+  await sleep(400);
 }
 const pick = (k) => median(rounds.map((r) => r[k]));
 const fps = pick('fps');

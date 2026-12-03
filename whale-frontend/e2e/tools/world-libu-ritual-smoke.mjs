@@ -275,6 +275,9 @@ await page.screenshot({ path: `${OUT}/30-libu-ritual-list.png` });
 /* ---- 6. 进入屏风（贴脸态）：筛选、翻页、点行都要"在屏风里"才生效 ----
    `screenpage.ts` 里 statusSel / pager / row 的事件都带 `if (!engaged()) return;`，
    所以在 3D 里隔空点下拉是没反应的——必须先点屏风进去。 */
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="libu-ritual"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

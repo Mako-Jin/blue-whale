@@ -265,6 +265,9 @@ check('计划开工只到日（不把时间戳原样砸在列表上）', /^\d{4}
 await page.screenshot({ path: `${OUT}/10-gongbu-list.png` });
 
 /* ---- 6. 进入屏风（贴脸态） ---- */
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="gongbu"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

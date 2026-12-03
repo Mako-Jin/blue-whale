@@ -278,6 +278,9 @@ check('创建时间到分钟（ISO 串按位置切，不做时区换算）',
 await page.screenshot({ path: `${OUT}/70-tongzheng-list.png` });
 
 /* ---- 6. 进入屏风（贴脸态） ---- */
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="tongzheng"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

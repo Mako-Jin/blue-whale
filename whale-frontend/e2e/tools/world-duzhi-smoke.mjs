@@ -203,6 +203,9 @@ check('建单时间到分钟', rows.every((row) => /^\d{2}-\d{2} \d{2}:\d{2}$/.t
 await page.screenshot({ path: `${OUT}/20-duzhi-list.png` });
 
 /* ---- 5. 进入屏风（贴脸态） ---- */
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="duzhi"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

@@ -212,6 +212,9 @@ check('主指标是服务端排好版的字符串，不是裸数字', headlineCe
 await page.screenshot({ path: `${OUT}/00-shushu-list.png` });
 
 /* ---- 4. 进入屏风（贴脸态） ---- */
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="shushu"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

@@ -95,6 +95,9 @@ const badgeTones = await page.evaluate(() =>
 check('状态列渲染成徽标且带灯色', badgeTones.length === 6 && badgeTones.every(Boolean), badgeTones);
 
 /* ---- 3. 进入屏风：真 DOM 铺满视野 ---- */
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="hubu-erp"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

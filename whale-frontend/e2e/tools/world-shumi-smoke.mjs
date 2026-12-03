@@ -193,6 +193,9 @@ check('时间列到分钟（同一天多条时只给日期等于没给）',
 await page.screenshot({ path: `${OUT}/10-shumi-list.png` });
 
 /* ---- 5. 进入屏风（贴脸态） ---- */
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="shumi"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

@@ -293,6 +293,8 @@ await page.screenshot({ path: `${OUT}/40-bingbu-list.png` });
 /* ---- 6. 进入屏风（贴脸态）：筛选、翻页、点行都要"在屏风里"才生效 ----
    `screenpage.ts` 里 statusSel / pager / row 的事件都带 `if (!engaged()) return;`，
    所以在 3D 里隔空点搜索框是没反应的——必须先点屏风进去。 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="bingbu"]').click();
 await page.waitForTimeout(1400);
 const engaged = await page.evaluate(() => ({

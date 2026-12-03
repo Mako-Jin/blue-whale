@@ -169,6 +169,15 @@ export interface ScreenLayerHandle {
   setOccluders: (objects: THREE.Object3D[]) => void;
   /** 退出任何已进入的屏风 */
   exit: () => void;
+  /**
+   * 关闭/开启「按距离与视线收放」。
+   *
+   * <p>收放是为了让远处的屏风不穿墙浮在画面上（见 {@link SCREEN_VISIBLE_FAR}），
+   * 但它会把 30m 外的屏风设成 pointer-events:none——单殿 e2e 都是加载后直接点
+   * 屏风读内容，不先走位，于是全部点不动。给 e2e 一个可编程开关，
+   * 收放本身仍由 world-screen-fade.mjs 专门验收。</p>
+   */
+  setFadeEnabled: (on: boolean) => void;
   dispose: () => void;
 }
 
@@ -559,6 +568,8 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   occluderRoot.appendChild(occluder.domElement);
 
   const screens = new Map<string, Screen>();
+  /** 距离/视线收放总开关（默认开；e2e 可用 setFadeEnabled(false) 关掉，见接口注释） */
+  let fadeEnabled = true;
 
   /**
    * 屏风底座：全城共用 1 个 InstancedMesh（1 DC），尺寸差异靠实例矩阵缩放。
@@ -961,6 +972,10 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   function updateDistanceFade(): void {
     const cx = camera.position.x;
     const cz = camera.position.z;
+    if (!fadeEnabled) {
+      for (const screen of screens.values()) screen.setDistanceFade(1);
+      return;
+    }
     for (const screen of screens.values()) {
       let fade: number;
       if (screen.planarized || engaged === screen.id || transition?.targetId === screen.id) {
@@ -1035,6 +1050,9 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
       applyTransition(performance.now());
     },
     engagedId: () => engaged,
+    setFadeEnabled: (on) => {
+      fadeEnabled = on;
+    },
     relabelTitles,
     nearest: (x, z, radius) => {
       let best: Screen | null = null;

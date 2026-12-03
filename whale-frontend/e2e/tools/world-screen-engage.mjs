@@ -64,6 +64,9 @@ const before = await measure('shushu');
 console.log('BEFORE ' + JSON.stringify(before));
 
 // 点屏风进入
+/* 屏风按距离收放：30m 外 pointer-events:none，内容类用例先关掉收放再点 */
+await page.evaluate(() => window.__bwwScreenFadeOff?.());
+await page.waitForTimeout(300);
 await page.locator('[data-screen-id="shushu"]').click();
 await page.waitForTimeout(1400);
 const after = await measure('shushu');
