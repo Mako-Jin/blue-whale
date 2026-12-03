@@ -33,7 +33,10 @@
   `POST /user/v1/enable-request/{requestId}/approve|reject`（均受 `sys:user:status`/`sys:user:list`
   与审计保护）。新增开关 `whale.auth.enable-approval.enforced`（`WHALE_AUTH_ENABLE_APPROVAL_ENFORCED`，
   默认 `false`）；置 `true` 后直接「启用」被拒绝，只能走申请+另一管理员批准。
-  管理端页面属后续 UI 项，接口已可直接对接。
+  **管理端页面已交付（2026-12-03）**：用户页停用账号行内「申请启用」（可填理由）、
+  工具栏「启用申请」弹窗（待审/已批准/已驳回分页、批准/驳回），按钮按
+  `sys:user:list` / `sys:user:status` 控制可见性，全部文案走 i18n；管理端
+  `tsc -b` / eslint / build 与 3 例组件测试通过。
 - ~~应用数据库账号按表收权~~ → **已交付（2026-12-03）**：新增 `scripts/verify/three-admin-db-grants.sql`
   收权模板（专用审计账号仅 `SELECT, INSERT ON audit_log`，附两条只读验证断言），
   与代码层 `check-audit-append-only.py`、数据库触发器构成三层防线。生产按模板替换库名/账号后执行。

@@ -182,7 +182,7 @@
 | 三员分立：应用 DB 账号按表收权 | 已完成（2026-12-03）：`scripts/verify/three-admin-db-grants.sql` 收权模板 + 表级/全库级两条验证断言，与代码门禁、数据库触发器构成三层防线 |
 | 三员分立：`super_admin` 在线硬旁路拦截 | 已完成（2026-12-03）：auth `SuperAdminProperties`（`whale.auth.super-admin.enabled`）关闭后按停用拒绝登录与存量令牌，`PermissionInterceptor` 同步取消放行；网关 `whale.gateway.super-admin-enabled` 剥离角色头；auth/gateway 相关单测全绿 |
 | 视频/音乐建库迁移实跑 | 已完成（2026-12-03）：MySQL 8.4 容器内 Flyway 实跑，video V1–V5 / 20 表、music V1–V2 / 15 表，`flyway_schema_history.success` 全为 1；验证后容器与数据已清理 |
-| 三员账号启用双人复核 | 已完成（2026-12-03）：`UserEnableRequest` 聚合 + V50 迁移 + 申请/批准/驳回/分页 API + 强制闸门；领域单测 7 例、控制器契约 13 例，auth 全量回归通过 |
+| 三员账号启用双人复核 | 已完成（2026-12-03）：`UserEnableRequest` 聚合 + V50 迁移 + 申请/批准/驳回/分页 API + 强制闸门；领域单测 7 例、控制器契约 13 例，auth 全量回归通过；管理端用户页已接「申请启用 / 启用申请」入口与审批弹窗，中英文案齐全，admin build + 3 例组件测试通过 |
 | 视频/音乐/CRM/OA 代码侧回归 | 已完成（2026-12-03）：`whale-video` 165、`whale-music` 212、`whale-crm` 404、`whale-oa` 299 项单测全绿（含各模块 Flyway 迁移守卫/架构测试）；运行期验证（建库迁移实跑、起服冒烟、B-09 逐页点检、浏览器联调）仍需 MySQL+Redis+Nacos 环境，未伪称已验证 |
 | ERP 外部 BI 接入契约 | 已完成（2026-12-03）：V67 数据集注册表 + `v_erp_bi_catalog` + 库存视图补 `snapshot_at`，5 个只读数据集契约与收权模板（仅视图/无写/无基表三条断言）；ERP 迁移守卫 55 项全绿 |
 | 网关 Nacos 路由迁移制品 | 已完成（2026-12-03）：55 条动态路由制品 + 生成/校验/发布/回读脚本；临时 Nacos 2.4.0 实测发布成功、回读 448 行一致 |

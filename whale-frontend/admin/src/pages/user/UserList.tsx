@@ -30,15 +30,21 @@ import { useI18n } from '../../i18n';
 import { treeDepts, type DeptVO } from '../../api/dept';
 import { pageRoles, type RoleVO } from '../../api/role';
 import {
+  approveUserEnableRequest,
   assignUserRoles,
   changeUserStatus,
   createUser,
   deleteUser,
   getUserRoleIds,
+  pageUserEnableRequests,
   pageUsers,
+  rejectUserEnableRequest,
+  requestUserEnable,
   resetUserPassword,
   updateUser,
   type ResetPasswordVO,
+  type UserEnableRequestStatus,
+  type UserEnableRequestVO,
   type UserVO,
 } from '../../api/user';
 
@@ -54,6 +60,9 @@ interface UserFormValues {
 }
 
 type UserQuery = { keyword?: string };
+
+/** 启用申请列表默认只看待审批 */
+const ENABLE_REQ_FILTER: { status: UserEnableRequestStatus } = { status: 'PENDING' };
 
 function flattenDepts(nodes: DeptVO[], acc: DeptVO[] = []): DeptVO[] {
   nodes.forEach((node) => {
@@ -76,6 +85,12 @@ export default function UserList() {
     { value: 0, label: t('user.status.disabled') },
   ];
 
+  const enableReqStatusOptions = [
+    { value: 'PENDING', label: t('user.enable.status.pending') },
+    { value: 'APPROVED', label: t('user.enable.status.approved') },
+    { value: 'REJECTED', label: t('user.enable.status.rejected') },
+  ];
+
   const [keyword, setKeyword] = useState<string | undefined>(undefined);
   const [depts, setDepts] = useState<DeptVO[]>([]);
   const [roles, setRoles] = useState<RoleVO[]>([]);
@@ -96,6 +111,14 @@ export default function UserList() {
   const [assignRecord, setAssignRecord] = useState<UserVO | null>(null);
   const [assignSaving, setAssignSaving] = useState(false);
   const [checkedRoleIds, setCheckedRoleIds] = useState<string[]>([]);
+
+  // 启用申请（三员双人复核）：停用账号需申请，另一名管理员批准后才真正启用
+  const enableRequestTableRef = useRef<ProTableRef>(null);
+  const [enableReqOpen, setEnableReqOpen] = useState(false);
+  const [enableReqRow, setEnableReqRow] = useState<UserVO | null>(null);
+  const [enableReason, setEnableReason] = useState('');
+  const [enableSubmitting, setEnableSubmitting] = useState(false);
+  const [enableReqStatus, setEnableReqStatus] = useState<UserEnableRequestStatus>('PENDING');
 
   useEffect(() => {
     treeDepts()
@@ -138,6 +161,39 @@ export default function UserList() {
       tableRef.current?.reload();
     } catch (error) {
       showError(error, t('user.msg.deleteFailed'));
+    }
+  };
+
+  const handleRequestEnable = async () => {
+    if (!enableReqRow) {
+      return;
+    }
+    setEnableSubmitting(true);
+    try {
+      await requestUserEnable(enableReqRow.id, enableReason.trim() || undefined);
+      message.success(t('user.enable.requested'));
+      setEnableReqRow(null);
+      setEnableReason('');
+      enableRequestTableRef.current?.reset();
+    } catch (error) {
+      showError(error, t('user.enable.requestFailed'));
+    } finally {
+      setEnableSubmitting(false);
+    }
+  };
+
+  const handleDecideEnable = async (row: UserEnableRequestVO, approve: boolean) => {
+    try {
+      if (approve) {
+        await approveUserEnableRequest(row.id);
+      } else {
+        await rejectUserEnableRequest(row.id);
+      }
+      message.success(t(approve ? 'user.enable.approved' : 'user.enable.rejected'));
+      enableRequestTableRef.current?.reload();
+      tableRef.current?.reload();
+    } catch (error) {
+      showError(error, t('user.enable.actionFailed'));
     }
   };
 
@@ -297,6 +353,19 @@ export default function UserList() {
           >
             {t('user.action.assignRoles')}
           </AuthButton>
+          {row.status === 0 && (
+            <AuthButton
+              perm="sys:user:status"
+              type="link"
+              size="small"
+              onClick={() => {
+                setEnableReqRow(row);
+                setEnableReason('');
+              }}
+            >
+              {t('user.action.requestEnable')}
+            </AuthButton>
+          )}
           {has('sys:user:delete') && (
             <Popconfirm title={t('user.confirm.delete')} onConfirm={() => void handleDelete(row)}>
               <Button type="link" size="small" danger>
@@ -306,6 +375,92 @@ export default function UserList() {
           )}
         </Space>
       ),
+    },
+  ];
+
+  const renderEnableStatus = (value: UserEnableRequestStatus) => {
+    const meta = {
+      PENDING: { color: 'gold', label: t('user.enable.status.pending') },
+      APPROVED: { color: 'green', label: t('user.enable.status.approved') },
+      REJECTED: { color: 'red', label: t('user.enable.status.rejected') },
+    }[value];
+    return <Tag color={meta?.color}>{meta?.label ?? value}</Tag>;
+  };
+
+  const enableRequestColumns: TableProps<UserEnableRequestVO>['columns'] = [
+    {
+      title: t('user.enable.col.userId'),
+      dataIndex: 'userId',
+      width: 180,
+      render: (value: string | undefined) => value ?? '-',
+    },
+    {
+      title: t('user.enable.col.status'),
+      dataIndex: 'status',
+      width: 110,
+      render: (value: UserEnableRequestStatus) => renderEnableStatus(value),
+    },
+    {
+      title: t('user.enable.col.reason'),
+      dataIndex: 'reason',
+      render: (value: string | undefined) => value ?? '-',
+    },
+    {
+      title: t('user.enable.col.requestedBy'),
+      dataIndex: 'requestedBy',
+      width: 180,
+      render: (value: string | undefined) => value ?? '-',
+    },
+    {
+      title: t('user.enable.col.requestedAt'),
+      dataIndex: 'requestedAt',
+      width: 180,
+      render: (value: string | undefined) => value ?? '-',
+    },
+    {
+      title: t('user.enable.col.decidedBy'),
+      dataIndex: 'decidedBy',
+      width: 180,
+      render: (value: string | undefined) => value ?? '-',
+    },
+    {
+      title: t('user.enable.col.decidedAt'),
+      dataIndex: 'decidedAt',
+      width: 180,
+      render: (value: string | undefined) => value ?? '-',
+    },
+    {
+      title: t('user.enable.col.decisionRemark'),
+      dataIndex: 'decisionRemark',
+      render: (value: string | undefined) => value ?? '-',
+    },
+    {
+      title: t('user.enable.col.action'),
+      key: 'action',
+      width: 170,
+      render: (_, row) =>
+        row.status === 'PENDING' && has('sys:user:status') ? (
+          <Space size={4}>
+            <Popconfirm
+              title={t('user.enable.confirm.approve')}
+              onConfirm={() => void handleDecideEnable(row, true)}
+            >
+              <Button type="link" size="small">
+                {t('user.enable.action.approve')}
+              </Button>
+            </Popconfirm>
+            <Popconfirm
+              title={t('user.enable.confirm.reject')}
+              onConfirm={() => void handleDecideEnable(row, false)}
+            >
+              <Button type="link" size="small" danger>
+                {t('user.enable.action.reject')}
+              </Button>
+            </Popconfirm>
+          </Space>
+        ) : (
+          '-'
+        ),
     },
   ];
 
@@ -333,16 +488,28 @@ export default function UserList() {
           />
         }
         toolbar={
-          <AuthButton
-            perm="sys:user:add"
-            type="primary"
-            onClick={() => {
-              setEditRecord(null);
-              setEditorOpen(true);
-            }}
-          >
-            {t('user.action.create')}
-          </AuthButton>
+          <Space>
+            <AuthButton
+              perm="sys:user:add"
+              type="primary"
+              onClick={() => {
+                setEditRecord(null);
+                setEditorOpen(true);
+              }}
+            >
+              {t('user.action.create')}
+            </AuthButton>
+            {has('sys:user:list') && has('sys:user:status') && (
+              <Button
+                onClick={() => {
+                  setEnableReqStatus('PENDING');
+                  setEnableReqOpen(true);
+                }}
+              >
+                {t('user.action.enableRequests')}
+              </Button>
+            )}
+          </Space>
         }
       />
 
@@ -468,6 +635,61 @@ export default function UserList() {
           })}
         </Checkbox.Group>
         <div className="admin-hint">{t('user.assign.hint')}</div>
+      </Modal>
+
+      <Modal
+        open={enableReqRow !== null}
+        title={t('user.enable.requestTitle', { name: enableReqRow?.username ?? '' })}
+        okText={t('user.enable.submit')}
+        confirmLoading={enableSubmitting}
+        onOk={() => void handleRequestEnable()}
+        onCancel={() => setEnableReqRow(null)}
+        destroyOnHidden
+      >
+        <p style={{ marginTop: 0 }}>{t('user.enable.requestHint')}</p>
+        <Input.TextArea
+          rows={3}
+          maxLength={255}
+          showCount
+          value={enableReason}
+          onChange={(event) => setEnableReason(event.target.value)}
+          placeholder={t('user.enable.reasonPlaceholder')}
+        />
+      </Modal>
+
+      <Modal
+        open={enableReqOpen}
+        title={t('user.enable.listTitle')}
+        footer={null}
+        width={1200}
+        onCancel={() => setEnableReqOpen(false)}
+        destroyOnHidden
+      >
+        <ProTable<UserEnableRequestVO, { status?: UserEnableRequestStatus }>
+          ref={enableRequestTableRef}
+          rowKey="id"
+          columns={enableRequestColumns}
+          request={pageUserEnableRequests}
+          params={{ status: enableReqStatus }}
+          onError={(error) => showError(error, t('user.enable.loadFailed'))}
+          search={
+            <SearchForm
+              items={[
+                {
+                  name: 'status',
+                  label: t('user.enable.statusFilter'),
+                  element: <Select options={enableReqStatusOptions} allowClear />,
+                },
+              ]}
+              initialValues={ENABLE_REQ_FILTER}
+              onSearch={(values) =>
+                setEnableReqStatus((values.status as UserEnableRequestStatus) || 'PENDING')
+              }
+              onReset={() => setEnableReqStatus('PENDING')}
+            />
+          }
+        />
+        <div className="admin-hint">{t('user.enable.hint')}</div>
       </Modal>
     </>
   );

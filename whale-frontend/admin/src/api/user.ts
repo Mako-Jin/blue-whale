@@ -90,3 +90,45 @@ export function getUserRoleIds(id: string): Promise<string[]> {
 export function assignUserRoles(id: string, roleIds: string[]): Promise<void> {
   return post<void>(`/user/v1/${id}/roles`, { roleIds });
 }
+
+/** 启用申请状态（双人复核） */
+export type UserEnableRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** 用户启用申请 */
+export interface UserEnableRequestVO {
+  /** 后端 Long 序列化为字符串 */
+  id: string;
+  userId: string;
+  status: UserEnableRequestStatus;
+  reason?: string;
+  requestedBy?: string;
+  requestedAt?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  decisionRemark?: string;
+}
+
+export interface UserEnableRequestPageParams {
+  status?: UserEnableRequestStatus;
+  current: number;
+  size: number;
+}
+
+/** 提交启用申请：需另一名管理员批准后才真正启用（三员双人复核） */
+export function requestUserEnable(id: string, reason?: string): Promise<string> {
+  return post<string>(`/user/v1/${id}/enable-request`, { reason });
+}
+
+export function pageUserEnableRequests(
+  params: UserEnableRequestPageParams,
+): Promise<PageResult<UserEnableRequestVO>> {
+  return get<PageResult<UserEnableRequestVO>>('/user/v1/enable-request/page', { ...params });
+}
+
+export function approveUserEnableRequest(requestId: string, remark?: string): Promise<void> {
+  return post<void>(`/user/v1/enable-request/${requestId}/approve`, { remark });
+}
+
+export function rejectUserEnableRequest(requestId: string, remark?: string): Promise<void> {
+  return post<void>(`/user/v1/enable-request/${requestId}/reject`, { remark });
+}
