@@ -90,7 +90,7 @@
 | PDM | 6 项外部依赖中 **下载票据、DEPT ACL 已收口（2026-12-03）**：下载改为登录态绑定的无状态 HMAC 短时票据（前端先取票再下载，绑定用户/文档/版本），DEPT 主体 ACL 复用 auth 内网数据范围（`PdmDeptScopeFilter`，失败降级为不命中）。剩余真实外部依赖：CAD 插件本体、3D/Office 转换、ngram/OCR、真实联调（均需外部工程或部署单元） |
 | whale-video | 建库与迁移实跑、实机起服与 M1–M5 冒烟、429/授权到期任务/备份恢复实测、浏览器联调仍待环境；~~海报封面、流式网关鉴权方案~~ → **2026-12-02 已收口**：图片改为登录态取 blob（不放开匿名白名单），流式沿用 V13 `/video/stream/**` 白名单 + 播放票据 + 120/60s 独立限流 |
 | whale-music | 浏览器逐页点检 B-09、`comment-pre-audit` 先审后发切换；~~通知链路实机验证 B-10~~ → **2026-11-29 已打通**：修掉服务名 `whale-message`→`whale-service-message` 与渠道码 `IN_APP`→`INAPP` 两个静默缺陷，`msg_record`/`msg_delivery` 实机可见（见第 24 条），并补两道门禁 |
-| whale-gateway | ① 38 条静态路由迁入 Nacos（需运维协调发布，本机做不了）；② ~~DB 覆盖层「停用 ≤60s 生效」真机取证~~ → **已取证（2026-11-28）**：停用白名单条目 26s 生效（转 401）、恢复 52s 生效，均在 60s 快照周期内；取证过程还挖出代理层的真缺陷（见 §八 第 10 条） |
+| whale-gateway | ① ~~38 条静态路由迁入 Nacos（需运维协调发布，本机做不了）~~ → **2026-12-03 制品与脚本已就绪**：`deploy/nacos/whale-gateway-routes.yaml`（实际 **55 条**，order 按路径具体度补齐）、`scripts/gateway/build_nacos_routes.py`（结构校验/生成）、`scripts/gateway/publish_nacos_routes.py`（dry-run/发布/回读校验）；剩余仅运维在目标环境执行 `--publish`；② ~~DB 覆盖层「停用 ≤60s 生效」真机取证~~ → **已取证（2026-11-28）**：停用白名单条目 26s 生效（转 401）、恢复 52s 生效，均在 60s 快照周期内；取证过程还挖出代理层的真缺陷（见 §八 第 10 条） |
 | i18n（跨服务） | ① 概览语义键：**P3b 已收口（2026-11-27）**——696 条语义键三包齐备、中文原文键与 `overview-dynamic-templates.txt` 全删、本地化只认语义键（过程见 `2026-11-19-i18n-remediation.md` §P3b）；② **通知按接收者语言渲染已收口（2026-11-28）**：`msg_template` 加 locale 维度（V10）、发送链路按接收者语言分组渲染、重试/补偿按落库语言重渲染、admin 模板页可维护中英文；已知边界：站内信多语言广播按记录层语言展示（逐人本地化需投递记录存正文快照，未做）；③ **语言偏好落库已收口（2026-11-28）**：`ui.locale` 闭环下沉共享包 `createLocalePreference`，admin / 基座 / mail 三处接入（唯三自带切换器的应用），其余 23 个子应用由基座一次切换广播全局、不复制落库代码 |
 
 #### 1.2.5 ERP M5/M6 收口（2026-12-02 更新）
@@ -181,6 +181,7 @@
 | CRM 侧数据范围接入（D10 / M0-5） | 已完成（2026-12-03，分两轮）：①`AuthDataScopeResolver` 带 TTL + 负缓存直连 auth，`CrmDataScopeFilter` 按请求解析并注入 `CrmActor`；②**六个上下文全部收口**——客户、线索、商机、合同台账、报价、销售订单、开票申请、回款计划、应收快照、活动、触达、培育任务、伙伴、伙伴报单、退货申请、工单、行动项共 17 个聚合，`page/count/list` 显式接收 `CrmDataScope`，SQL 条件集中在 `CrmScopeQuery`（工单走 `applyWithAssignee`，保留「处理人可见」）；写操作一律只放宽到负责人本人，不随部门范围放宽。CRM 全量 404 项测试 + 9 条 ArchUnit + Checkstyle 0 违规 |
 | 三员分立：应用 DB 账号按表收权 | 已完成（2026-12-03）：`scripts/verify/three-admin-db-grants.sql` 收权模板 + 表级/全库级两条验证断言，与代码门禁、数据库触发器构成三层防线 |
 | 三员分立：`super_admin` 在线硬旁路拦截 | 已完成（2026-12-03）：auth `SuperAdminProperties`（`whale.auth.super-admin.enabled`）关闭后按停用拒绝登录与存量令牌，`PermissionInterceptor` 同步取消放行；网关 `whale.gateway.super-admin-enabled` 剥离角色头；auth/gateway 相关单测全绿 |
+| 网关 Nacos 路由迁移制品 | 已完成（2026-12-03）：55 条动态路由制品 + 生成/校验/发布/回读脚本；剩余仅目标环境执行发布 |
 | PDM 下载票据与 DEPT ACL | 已完成（2026-12-03）：无状态 HMAC 短时票据（绑定用户/文档/版本，前端先取票再下载）+ DEPT 主体 ACL（复用 auth 数据范围，失败降级不命中）；PDM 240 项测试全绿 |
 | MES 看板与主数据数据范围收口 | 已完成（2026-12-03）：综合看板设备/人员域按可见车间收口，主数据列表/选项/明细/上下级校验按范围过滤（不可见即 404），共享字典保持租户级；MES 188 项测试全绿 |
 | ERP M5 质量增强 6 项（SPC/CPK、FMEA、追溯与召回、不合格品关闭审批、设备资产折旧、OEE 采集） | 已完成（2026-12-01，见 ERP 计划 §15.17–§15.24） |

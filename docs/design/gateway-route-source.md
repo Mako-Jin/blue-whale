@@ -50,11 +50,15 @@
 - **治理端点**：路由摘要新增 `order`，顶层新增 `currentCount` / `previousCount`，保留 `rejectedCount`。
 - **测试**：网关全量 163/163 通过；`NacosRouteDefinitionRepositoryTest` 23/23（含 order 解析、非法 order 跳过、重复 id 拒绝、仅 order 变化刷新、兜底加载、Nacos 同 id 覆盖兜底、生产兜底文件解析校验）。
 
-## 4. Nacos 权威化迁移 runbook（待运维执行）
+## 4. Nacos 权威化迁移 runbook（制品已就绪，2026-12-03）
 
 > 目标：Nacos 成为路由定义的唯一写入源，本地文件仅作冷备。**因已按 id 合并，可分批发布，无需与代码发布严格同刻。**
 
-1. 将 `classpath:gateway-routes-fallback.yaml` 的 38 条路由按需补齐 `order`（建议按路径具体度从 -100 到 0 递增），分批发布到 Nacos `whale-gateway-routes.yaml`。
+0. **制品与脚本已落库（2026-12-03）**：`deploy/nacos/whale-gateway-routes.yaml`（按路径具体度补齐
+   `order`，当前 **55 条**）由 `python scripts/gateway/build_nacos_routes.py` 从兜底文件生成；
+   `python scripts/gateway/build_nacos_routes.py --check` 可做结构校验（重复 id / 多 pattern / 缺 uri 直接失败）。
+1. 发布：`python scripts/gateway/publish_nacos_routes.py --publish`（默认 dry-run；地址/命名空间/账号走
+   `NACOS_ADDR`、`NACOS_NAMESPACE`、`NACOS_USER`、`NACOS_PASSWORD`），发布后脚本自动回读校验内容一致。
 2. 每批发布后核对：治理端点 `currentCount` 与预期一致、`rejectedCount` 不增长、`previousCount` 正常滚动。
 3. 全部迁完后，本地兜底文件继续保留（冷备），不再维护增量业务路由；新增/调整路由只改 Nacos。
 4. 冒烟：登录、刷新、登出、各服务一级路径、内网 403、限流/熔断降级。
