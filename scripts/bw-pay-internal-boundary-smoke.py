@@ -63,22 +63,30 @@ def main():
     issuer_token = f"{ISSUER_ID}.{ISSUER_SECRET}"
     print(f"目标 {PAY_BASE}，issuer={ISSUER_ID}，白名单租户={ALLOWED_TENANT}")
 
-    status, payload = post(f"/pay/v1/internal/order/B5-NONE-{RUN}", token=None)
+    # 建单端点是 POST /pay/v1/internal/order（单号在请求体里）；
+    # /order/{orderNo} 只是 GET 查询，POST 过去会命中 405——第一批 403 断言挡在前面时不暴露，
+    # 直到带上合法身份才现形。故五条用例统一打建单端点，只改凭证与租户，
+    # 让「能否越权」成为唯一变量，而不是把失败归因混进路由错误。
+    def create_body(tag):
+        return {"orderNo": f"B5-{tag}-{RUN}", "bizType": "MALL_ORDER", "amount": 1.00,
+                "currency": "CNY", "channel": "MOCK",
+                "notifyUrl": "whale-mall/mall/internal/order/paid", "remark": "B5 验收"}
+
+    endpoint = "/pay/v1/internal/order"
+
+    status, payload = post(endpoint, token=None, body=create_body("NONE"))
     record("no-token.rejected", status == 403, f"http={status} {payload.get('message')}")
 
-    status, payload = post(f"/pay/v1/internal/order/B5-SHARED-{RUN}", token="shared-token-should-fail")
+    status, payload = post(endpoint, token="shared-token-should-fail", body=create_body("SHARED"))
     record("shared-token.rejected", status == 403, f"http={status} {payload.get('message')}")
 
-    status, payload = post(f"/pay/v1/internal/order/B5-CROSS-{RUN}", token=issuer_token, tenant=DENIED_TENANT)
+    status, payload = post(endpoint, token=issuer_token, tenant=DENIED_TENANT, body=create_body("CROSS"))
     record("cross-tenant.rejected", status == 403, f"http={status} {payload.get('message')}")
 
-    status, payload = post(f"/pay/v1/internal/order/B5-NOTENANT-{RUN}", token=issuer_token, tenant=None)
+    status, payload = post(endpoint, token=issuer_token, tenant=None, body=create_body("NOTENANT"))
     record("missing-tenant.rejected", status == 403, f"http={status} {payload.get('message')}")
 
-    status, payload = post(f"/pay/v1/internal/order/B5-OK-{RUN}", token=issuer_token, tenant=ALLOWED_TENANT,
-                           body={"orderNo": f"B5-OK-{RUN}", "bizType": "MALL_ORDER", "amount": 1.00,
-                                 "currency": "CNY", "channel": "MOCK",
-                                 "notifyUrl": "whale-mall/mall/internal/order/paid", "remark": "B5 验收"})
+    status, payload = post(endpoint, token=issuer_token, tenant=ALLOWED_TENANT, body=create_body("OK"))
     record("issuer.allowed", status == 200 and payload.get("code") == 0,
            f"http={status} code={payload.get('code')}")
 

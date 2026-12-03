@@ -606,11 +606,21 @@ public interface PayChannelAdapter {
 | `deploy/backend/docker-compose.pay-issuer.yml` | pay/mall 叠加编排；密钥缺失时 compose 直接失败，回滚即去掉 `-f` |
 | `deploy/backend/k8s/pay-network-policy.yaml` | 支付 8086 仅允许 `app=mall` 与监控入站 |
 | `PayConcurrencyIntegrationTest` | Testcontainers MySQL + 真 Flyway，断言与 `pay-concurrency-smoke.py` 一致：并发支付 1 成功、流水/通知各 1；并发全额退款 1 成功且金额不翻倍；重复退款被拒 |
-| `scripts/bw-pay-internal-boundary-smoke.py` | 实机验收：无令牌 / 共享令牌 / 跨租户均 403，白名单租户 200 |
+| `PayArchiveIndexPlanTest` | Testcontainers MySQL：每表造 1000 行 + `ANALYZE TABLE`，`EXPLAIN` 断言四条归档/监控查询均 `type=range` 且命中 `idx_create_time`（把 7.7 的一次性真库取证固化为随 CI 回归的门禁） |
+| `scripts/bw-pay-internal-boundary-smoke.py` | 实机验收：无令牌 / 共享令牌 / 跨租户 / 缺租户头均 403，白名单租户 200 且业务码 0 |
 
-验证：pay 模块 141 项单测通过（集成用例在无 Docker 环境 Skipped 2）；starter/mall 相关测试通过；
-compose 叠加在密钥齐全时正确注入、缺失时 fail-fast；令牌层 403 口径由 `InternalTokenFilterTest` 覆盖。
-**未完成**：本机 Docker npipe 不可用，实机 403 与容器内集成用例需在 GitHub Actions 或可用 Docker 环境执行。
+验证（2026-12-03 更新，Docker 29.9.2 / Compose v5.6.1 实机）：
+pay 模块 **144 项 0 跳过全绿**（含并发集成 2 项 + 索引计划 3 项，此前无 Docker 时恒为 Skipped）；
+Checkstyle 0 违规；starter/mall 相关测试通过；compose 叠加在密钥齐全时正确注入、缺失时 fail-fast；
+令牌层 403 口径由 `InternalTokenFilterTest` 覆盖。
+
+实机取证方式（无需整栈，单服务即可复现）：
+`docker run -d --name bw-b5-mysql -e MYSQL_ROOT_PASSWORD=<口令> -e MYSQL_DATABASE=bluewhale_pay -p 127.0.0.1:13306:3306 mysql:8.4`，
+再用 `SPRING_PROFILES_ACTIVE=dev,issuer` + `WHALE_PAY_ISSUER_SECRET` / `WHALE_MALL_ISSUER_SECRET` / `WHALE_PAY_TRUSTED_TENANTS`
+直跑 `whale-service-pay.jar`（关闭 Nacos 即可，pay 只依赖 MySQL，ShedLock 走 JDBC）。结果 **5/5 通过**：
+`no-token` / `shared-token` / `cross-tenant` / `missing-tenant` 四个 403，`issuer.allowed` 200 且 `code=0`；
+库中只多出 `B5-OK-*` 一张 CREATED 单，四类被拒请求零落库。
+（`PayConcurrencyIntegrationTest` 与 `PayArchiveIndexPlanTest` 同为 `disabledWithoutDocker`，CI runner 与有 Docker 的开发机自动执行。）
 
 ---
 
@@ -646,7 +656,7 @@ compose 叠加在密钥齐全时正确注入、缺失时 fail-fast；令牌层 4
 
 ### 待做项
 
-1. ~~部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy~~ → 已完成（2026-12-02，见 7.8）；实机 403 取证待可用 Docker/K8s 环境。
+1. ~~部署侧下发 `issuer-id`/`issuer-secret` 与租户白名单，配置 NetworkPolicy~~ → 已完成（2026-12-02 配置，2026-12-03 实机取证 5/5，见 7.8）。
 2. ~~并发/幂等/故障注入集成测试（需 MySQL 环境）~~ → 已完成（2026-12-02，Testcontainers 基座随 CI 回归，见 7.8）。
 3. `Money` 值对象：**评估后不做**。仓库里金额口径的真实缺陷是「跨币种 `SUM` 混算」，该问题已按币种分组解决（见已修正问题项 7）；
    `Money` 只是把「金额 + 币种」绑成一个类型，改动要穿透 PO/VO/DTO/converter、对账/通知/归档与前端契约，
@@ -655,6 +665,8 @@ compose 叠加在密钥齐全时正确注入、缺失时 fail-fast；令牌层 4
 4. ~~`V9` 迁移与归档积压 / 容量两个 `COUNT` 查询的索引命中待真实 MySQL 验证~~ → 2026-11-28 已在 MySQL 8.0.45
    真库收口（`V3`–`V9` 一次 migrate 全通、`V9` 原文重放两次四守卫全跳过；七条归档/监控语句全部命中
    `idx_create_time`，`IGNORE INDEX` 对照退化为 18×/27× 扫描量）。证据见 7.7 末段。
+   2026-12-03 再固化为自动化用例 `PayArchiveIndexPlanTest`（四条查询断言 `type=range` + `idx_create_time`），
+   避免后续改索引或改谓词时静默退化为全索引扫描。
    待做项 2（并发/幂等/故障注入集成测试）已于 2026-12-02 补齐 Testcontainers 基座（见 7.8）。
 
 ### 已修正问题项
