@@ -103,6 +103,7 @@ export const SEAL_TYPE_OPTIONS: Array<{ value: string; label: MessageKey }> = [
   { value: 'CONTRACT', label: 'enum.sealType.contract' },
   { value: 'LEGAL', label: 'enum.sealType.legal' },
   { value: 'FINANCE', label: 'enum.sealType.finance' },
+  { value: 'SIGNATURE', label: 'enum.sealType.signature' },
 ];
 
 /** 印章状态选项 */

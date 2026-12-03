@@ -108,6 +108,14 @@ public class SignServiceImpl implements SignService {
     /** 印章/授权状态：启用 */
     private static final String STATUS_ENABLED = "ENABLED";
 
+    /**
+     * 印章类型：个人签名。
+     *
+     * <p>个人签名属于签署人本人，不存在「保管人授权他人用章」的语义，
+     * 因此不参与 {@link #assertGranted} 的用章授权校验。</p>
+     */
+    private static final String SEAL_TYPE_SIGNATURE = "SIGNATURE";
+
     /** 本地签署渠道 */
     private static final String PROVIDER_LOCAL = "local";
 
@@ -546,6 +554,10 @@ public class SignServiceImpl implements SignService {
      * @param granteeId   用章人
      */
     private void assertGranted(CtSeal seal, CtContract contract, Long granteeId) {
+        // 个人签名由本人使用，不需要、也不应该走公司章的用章授权
+        if (seal.getSealType() != null && SEAL_TYPE_SIGNATURE.equalsIgnoreCase(seal.getSealType())) {
+            return;
+        }
         List<CtSealGrant> grants = grantMapper.selectList(new LambdaQueryWrapper<CtSealGrant>()
                 .eq(CtSealGrant::getSealId, seal.getId())
                 .eq(CtSealGrant::getGranteeUserId, granteeId)

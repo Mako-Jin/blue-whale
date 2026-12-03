@@ -22,7 +22,7 @@ public class SealSaveRequest implements Serializable {
     @Size(max = 128, message = "{validation.contract.seal.name-size}")
     private String name;
 
-    /** 印章类型：COMPANY/CONTRACT/LEGAL/FINANCE */
+    /** 印章类型：COMPANY/CONTRACT/LEGAL/FINANCE/SIGNATURE（个人签名） */
     private String sealType;
 
     /** 印章图片文件ID */
