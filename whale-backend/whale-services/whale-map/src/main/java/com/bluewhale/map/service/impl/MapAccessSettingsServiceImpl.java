@@ -46,15 +46,32 @@ public class MapAccessSettingsServiceImpl implements MapAccessSettingsService {
     /** 生效规则快照 */
     private volatile List<IpRule> rules = List.of();
 
+    /** 是否已完成首次装载（Flyway 建表可能晚于本 bean 初始化，首次访问时重试） */
+    private volatile boolean loaded;
+
     /**
-     * 启动时装载规则；数据库不可用时不阻断启动（按不限制处理）
+     * 启动时尝试装载规则；数据库不可用时不阻断启动（按不限制处理）
      */
     @PostConstruct
     public void init() {
-        try {
-            refreshRules();
-        } catch (RuntimeException ex) {
-            log.warn("地图 IP 白名单加载失败，暂不限制访问：{}", ex.getMessage());
+        ensureLoaded();
+    }
+
+    /**
+     * 确保规则已装载
+     */
+    private void ensureLoaded() {
+        if (loaded) {
+            return;
+        }
+        synchronized (this) {
+            if (!loaded) {
+                try {
+                    refreshRules();
+                } catch (RuntimeException ex) {
+                    log.warn("地图 IP 白名单加载失败，暂不限制访问：{}", ex.getMessage());
+                }
+            }
         }
     }
 
@@ -101,6 +118,7 @@ public class MapAccessSettingsServiceImpl implements MapAccessSettingsService {
      */
     @Override
     public boolean allowed(String clientIp) {
+        ensureLoaded();
         List<IpRule> snapshot = rules;
         if (snapshot.isEmpty()) {
             return true;
@@ -128,6 +146,7 @@ public class MapAccessSettingsServiceImpl implements MapAccessSettingsService {
     private void refreshRules() {
         MapAccessSetting row = findRow();
         this.rules = List.copyOf(parseAll(row == null ? null : row.getIpWhitelist(), false));
+        this.loaded = true;
     }
 
     /**

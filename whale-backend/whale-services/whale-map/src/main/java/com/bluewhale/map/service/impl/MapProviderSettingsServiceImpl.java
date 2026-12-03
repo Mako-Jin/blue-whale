@@ -78,12 +78,29 @@ public class MapProviderSettingsServiceImpl implements MapProviderSettingsServic
     /** 生效配置快照 */
     private volatile Map<String, MapProperties.ProviderConfig> resolved = Map.of();
 
+    /** 是否已完成首次装载（Flyway 建表可能晚于本 bean 初始化，首次访问时重试） */
+    private volatile boolean loaded;
+
     /**
-     * 启动时装载配置；数据库不可用不阻断启动，回落环境变量
+     * 启动时尝试装载配置；数据库不可用不阻断启动，回落环境变量
      */
     @PostConstruct
     public void init() {
-        reload();
+        ensureLoaded();
+    }
+
+    /**
+     * 确保配置已装载
+     */
+    private void ensureLoaded() {
+        if (loaded) {
+            return;
+        }
+        synchronized (this) {
+            if (!loaded) {
+                reload();
+            }
+        }
     }
 
     /**
@@ -91,6 +108,7 @@ public class MapProviderSettingsServiceImpl implements MapProviderSettingsServic
      */
     @Override
     public List<MapProviderSettingVO> list() {
+        ensureLoaded();
         List<MapProviderSettingVO> list = new ArrayList<>();
         for (String provider : properties.getProviders().keySet()) {
             list.add(toVo(provider));
@@ -131,6 +149,7 @@ public class MapProviderSettingsServiceImpl implements MapProviderSettingsServic
      */
     @Override
     public MapProperties.ProviderConfig effective(String provider) {
+        ensureLoaded();
         MapProperties.ProviderConfig config = resolved.get(provider);
         return config != null ? config : fallbackOf(provider);
     }
@@ -157,6 +176,7 @@ public class MapProviderSettingsServiceImpl implements MapProviderSettingsServic
         }
         this.rows = Collections.unmodifiableMap(loaded);
         this.resolved = Collections.unmodifiableMap(snapshot);
+        this.loaded = true;
     }
 
     /**
