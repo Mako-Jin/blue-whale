@@ -152,6 +152,80 @@ export function collide(blockers: Blocker[], pos: { x: number; z: number }): voi
 }
 
 /**
+ * 2D 视线是否被墙体/建筑挡住。
+ *
+ * <p><b>为什么需要它：</b>屏风是 CSS3D 元素，永远画在 WebGL 画布之上，不做深度测试。
+ * 屏风立在隔壁街上、隔着三道城墙，也照样整块糊在画面最上层——现场表现就是
+ * "一块纸板浮在墙头"。距离剔除只能减少数量，解决不了"近处穿墙"。</p>
+ *
+ * <p>用碰撞盒做平面线段判断，比让遮挡层（{@code OCCLUDER_LAYER}）每帧重画整个
+ * 场景便宜两个数量级：后者代价接近渲染翻倍，这里只是一次线段-矩形相交。</p>
+ *
+ * <p><b>只算盒内的一段</b>：起点或终点落在盒内（相机贴墙、屏风紧挨台基）不算遮挡，
+ * 否则站在墙边时所有屏风都会被自己脚下的盒子判成"挡住"。</p>
+ *
+ * @param blockers 碰撞盒（与角色推挤、相机避让同源）
+ * @param x0       视线起点（相机）
+ * @param z0       视线起点
+ * @param x1       视线终点（屏风中心）
+ * @param z1       视线终点
+ * @param pad      盒子外扩（米）：擦着墙角看也算挡住，避免边缘闪烁
+ * @returns 中间被任一盒截断则 true
+ */
+export function segmentBlocked(
+  blockers: Blocker[],
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  pad = 0.25,
+): boolean {
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  for (const b of blockers) {
+    const cos = b.yaw ? Math.cos(b.yaw) : 1;
+    const sin = b.yaw ? Math.sin(b.yaw) : 0;
+    const ox = x0 - b.x;
+    const oz = z0 - b.z;
+    const lx0 = ox * cos + oz * sin;
+    const lz0 = -ox * sin + oz * cos;
+    const ldx = dx * cos + dz * sin;
+    const ldz = -dx * sin + dz * cos;
+    const hx = b.hx + pad;
+    const hz = b.hz + pad;
+
+    // slab 法：线段参数 t ∈ [0,1] 与轴对齐盒的重叠区间
+    let t0 = 0;
+    let t1 = 1;
+    if (Math.abs(ldx) < 1e-6) {
+      if (Math.abs(lx0) > hx) continue;
+    } else {
+      const a = (-hx - lx0) / ldx;
+      const c = (hx - lx0) / ldx;
+      t0 = Math.max(t0, Math.min(a, c));
+      t1 = Math.min(t1, Math.max(a, c));
+      if (t0 > t1) continue;
+    }
+    if (Math.abs(ldz) < 1e-6) {
+      if (Math.abs(lz0) > hz) continue;
+    } else {
+      const a = (-hz - lz0) / ldz;
+      const c = (hz - lz0) / ldz;
+      t0 = Math.max(t0, Math.min(a, c));
+      t1 = Math.min(t1, Math.max(a, c));
+      if (t0 > t1) continue;
+    }
+    /* 只有"完全横在中间"的盒才算遮挡：t0≈0 说明起点就在盒里（相机贴墙），
+       t1≈1 说明终点落在盒里（屏风紧贴台基/坊墙）。这两种都不该判成遮挡，
+       否则站在墙边或屏风贴着墙时，屏风会被自己脚下的盒子永久藏掉。 */
+    if (t0 > 0.02 && t1 < 0.98) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * 相机落点是否被墙体或建筑挡住。
  *
  * <p>统一按盒的局部坐标系判断（带 yaw 的先逆旋），不能对坊墙用外接圆近似：

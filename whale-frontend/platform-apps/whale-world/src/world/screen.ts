@@ -129,6 +129,13 @@ export interface ScreenLayerOptions {
    * 这里只给"原文进、译文出"的纯函数，屏风层不认识 i18n，也不持有原文副本之外的状态。</p>
    */
   resolveLabel?: (text: string) => string;
+  /**
+   * 视线遮挡判断：从相机到屏风中心是否被城墙/建筑截断。
+   *
+   * <p>CSS3D 元素不参与深度测试，隔着墙也会画在最上层。这里用碰撞盒做一次
+   * 2D 线段判断，把"穿墙的屏风"收掉。不传则不做遮挡剔除（单测/演示环境）。</p>
+   */
+  isOccluded?: (fromX: number, fromZ: number, toX: number, toZ: number) => boolean;
 }
 
 export interface ScreenLayerHandle {
@@ -170,6 +177,44 @@ const TRANSITION_MS = 680;
 
 /** 进入屏风后屏风占屏幕的比例（按短边算） */
 const ENTER_FILL = 0.82;
+
+/**
+ * 屏风的可见半径（米，水平距离）。
+ *
+ * <p><b>为什么必须按距离隐藏：</b>CSS3DRenderer 的元素是 DOM，永远画在 WebGL
+ * 画布之上，<b>不做深度测试</b>——屏风哪怕立在内城另一头、隔着三道城墙，
+ * 也会被整块画在画面最上层。31 座殿坊各一块屏风，站在出生点就能同时看到十几块
+ * 米色纸板"浮"在半空，既穿墙又挡视线，城池看起来像飘满了告示牌。</p>
+ *
+ * <p>屏风本来就是"走近才读"的物件（脚注写的就是"走近立屏"），所以远处直接收掉，
+ * 只留建筑、匾额、牌坊这些真几何。30 米是外城一个坊的尺度：站在街口能看见
+ * 最近一两块，回头看不见隔壁坊的。淡入区间 8 米，避免走位时"凭空弹出"。</p>
+ */
+const SCREEN_VISIBLE_FAR = 30;
+
+/** 淡入起点（米）：这个距离内完全显示 */
+const SCREEN_VISIBLE_NEAR = 22;
+
+/**
+ * 屏风底边离地高度（米）——它决定屏风插进底座槽口多深。
+ *
+ * <p>原来屏风中心 y=1.55、中屏高 2.1，底边就悬在地面上方半米，配着 drop-shadow
+ * 看就是一块纸板飘着。屏风在城里的身份是"立在街边的告示屏"，底边必须落进底座里，
+ * 所以构造时统一把底边压到 16cm（底座高 22cm，屏风插进去 6cm）。</p>
+ */
+const SCREEN_FOOT_LIFT = 0.16;
+
+/** 底座厚度（米）：矮木座，顶面接住屏风底边 */
+const PEDESTAL_H = 0.22;
+
+/**
+ * 允许的贴地修正幅度（米）。
+ *
+ * <p>spec 的 y 是美术按"屏风中心"手工给的，31 处不完全一致（中屏 1.55、小屏 0.85）。
+ * 统一压到底边 16cm 时，偏差在 ±0.35m 内的按新规则摆；超出说明这块屏风本来就
+ * 在台基或高台上，位置是有意的，一律不动——否则会把屏风拽进台基里。</p>
+ */
+const SCREEN_FOOT_TOLERANCE = 0.35;
 
 /** 缓动：两端慢中间快，像"走近灯下"而不是"瞬移" */
 function easeInOutCubic(t: number): number {
@@ -213,6 +258,8 @@ class Screen {
   planarized = false;
   /** 脚注当前是否处于"贴脸"态（语言切换时按这个状态重画脚注） */
   private focusOn = false;
+  /** 上次写进 style 的距离淡入值；相同就跳过，避免每帧触发样式重算 */
+  private distFade = 1;
 
   constructor(spec: ScreenSpec, resolveLabel: (text: string) => string = (text) => text) {
     this.spec = spec;
@@ -221,7 +268,16 @@ class Screen {
     this.subZh = spec.subtitle ?? '';
     this.resolveLabel = resolveLabel;
     const size = SCREEN_SIZES[spec.size ?? 'medium'];
-    this.worldPosition = new THREE.Vector3(...spec.position);
+    /* 贴地：把底边摆到 16cm（底座顶面下方 6cm）。
+       偏差超过 SCREEN_FOOT_TOLERANCE 的不动——那是在台基上的屏风。 */
+    const originalBottom = spec.position[1] - size.h / 2;
+    const drop = originalBottom - SCREEN_FOOT_LIFT;
+    const applied = Math.abs(drop) <= SCREEN_FOOT_TOLERANCE ? drop : 0;
+    this.worldPosition = new THREE.Vector3(
+      spec.position[0],
+      spec.position[1] - applied,
+      spec.position[2],
+    );
     this.worldFacing = spec.facing ?? 0;
 
     /* DOM 结构：外框 → 纸面 → 题头 / 内容 / 脚注。
@@ -314,6 +370,48 @@ class Screen {
   center(): THREE.Vector3 {
     return this.worldPosition.clone();
   }
+
+  /** 水平距离（米）：可见性只按水平距离算，抬头低头不该让屏风闪 */
+  distanceTo(x: number, z: number): number {
+    return Math.hypot(this.worldPosition.x - x, this.worldPosition.z - z);
+  }
+
+  /** 屏风朝向（弧度，绕 y 轴）：底座要跟着它转，不能一律朝南 */
+  facing(): number {
+    return this.worldFacing;
+  }
+
+  /**
+   * 按距离设置淡入度（0 = 完全隐藏，1 = 完全显示）。
+   *
+   * <p>用 opacity 而不是 visibility/display：opacity 不会让元素从 CSS3DRenderer
+   * 的样式缓存里掉出去，也不会打断正在进行的贴脸过场（过场里屏风是被搬到
+   * 平面化层的，那种状态由调用方强制设 1）。</p>
+   *
+   * <p>隐藏时同时关掉 pointer-events：CSS3D 层是整块透明画布，看不见的屏风
+   * 仍然会接点击，玩家会点到"空气"。</p>
+   */
+  setDistanceFade(fade: number): boolean {
+    const v = fade <= 0.01 ? 0 : fade >= 0.99 ? 1 : Math.round(fade * 1000) / 1000;
+    if (v === this.distFade) {
+      return false;
+    }
+    this.distFade = v;
+    this.el.style.opacity = v === 1 ? '' : String(v);
+    this.el.style.pointerEvents = v === 0 ? 'none' : '';
+    return true;
+  }
+
+  /** 当前淡入值（0 = 隐藏）：底座要跟着它一起收放 */
+  get fade(): number {
+    return this.distFade;
+  }
+
+  /** 底座在 InstancedMesh 里的实例序号；-1 = 没分到（超上限） */
+  pedestalIndex = -1;
+
+  /** 这块屏风的底座矩阵（世界坐标已烘进去）：显隐切换时按它写回 */
+  readonly pedestalMatrix = new THREE.Matrix4();
 
   sizeWorld(): { w: number; h: number } {
     return SCREEN_SIZES[this.spec.size ?? 'medium'];
@@ -461,6 +559,74 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   occluderRoot.appendChild(occluder.domElement);
 
   const screens = new Map<string, Screen>();
+
+  /**
+   * 屏风底座：全城共用 1 个 InstancedMesh（1 DC），尺寸差异靠实例矩阵缩放。
+   *
+   * <p>为什么要有它：屏风是 CSS3D 元素，在 WebGL 里没有任何几何，贴地之后
+   * 仍然像"一片纸立在地上"。加一块矮木座，屏风就是插在座子里的告示屏，
+   * 底座还会被主渲染器正常遮挡、正常投影，城池的实体感才对得上。</p>
+   *
+   * <p>上限 64：屏风现有 31 块，留一倍余量；超出的直接不画底座（宁可少个座，
+   * 不能在运行中重建 InstancedMesh）。</p>
+   */
+  const PEDESTAL_MAX = 64;
+  const pedestalGeo = new THREE.BoxGeometry(1, 1, 1);
+  const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x3b2717, roughness: 0.93 });
+  const pedestals = new THREE.InstancedMesh(pedestalGeo, pedestalMat, PEDESTAL_MAX);
+  pedestals.name = 'bww-screen-pedestals';
+  pedestals.count = 0;
+  pedestals.castShadow = true;
+  pedestals.receiveShadow = true;
+  pedestals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(pedestals);
+  /** 复用同一个矩阵拼装对象，避免每次 add 都新建 */
+  const pedestalDummy = new THREE.Object3D();
+
+  /**
+   * 给一面屏风放底座。
+   *
+   * <p>底座顶面比屏风底边高 {@link SCREEN_FOOT_LIFT}：屏风下沿插进座子里，
+   * 不是"摆在上面"——摆在上面会因为 CSS3D 永远画在最上层而露一条缝。</p>
+   */
+  function placePedestal(screen: Screen): void {
+    if (pedestals.count >= PEDESTAL_MAX) {
+      return;
+    }
+    const { w, h } = screen.sizeWorld();
+    const center = screen.center();
+    const groundY = center.y - h / 2 - SCREEN_FOOT_LIFT;
+    pedestalDummy.position.set(center.x, groundY + PEDESTAL_H / 2, center.z);
+    pedestalDummy.rotation.set(0, screen.facing(), 0);
+    pedestalDummy.scale.set(w + 0.5, PEDESTAL_H, 0.52);
+    pedestalDummy.updateMatrix();
+    screen.pedestalIndex = pedestals.count;
+    screen.pedestalMatrix.copy(pedestalDummy.matrix);
+    pedestals.setMatrixAt(pedestals.count, pedestalDummy.matrix);
+    pedestals.count += 1;
+    pedestals.instanceMatrix.needsUpdate = true;
+    pedestals.computeBoundingSphere();
+  }
+
+  /**
+   * 底座跟着屏风一起显隐。
+   *
+   * <p>屏风被收起时如果底座还立着，城里就会散落一堆"没有屏风的空木座"——
+   * 远看像地上摆了三十个板凳。这里把实例矩阵换成零缩放，实例退化成不可见。</p>
+   */
+  /* 隐藏用"缩到 1e-4 + 沉到地下"，而不是全 0 矩阵：
+     全 0 会把顶点塌到世界原点，InstancedMesh 的包围球随之缩成一个点，
+     整批底座可能被视锥剔除——一块屏风显出来时座子却没了。 */
+  const hiddenMatrix = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(0, -500, 0);
+  function syncPedestal(screen: Screen): void {
+    const index = screen.pedestalIndex;
+    if (index < 0) {
+      return;
+    }
+    pedestals.setMatrixAt(index, screen.fade > 0 ? screen.pedestalMatrix : hiddenMatrix);
+    pedestals.instanceMatrix.needsUpdate = true;
+  }
+
   /** 题头解析函数（语言切换时整体换掉，新加的屏风也用它） */
   let resolveLabel: (text: string) => string = options.resolveLabel ?? ((text) => text);
   /** 进入屏风时压暗背景的遮罩：在过场一开始就淡入，比"到了才暗"自然 */
@@ -742,6 +908,7 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     const screen = new Screen(spec, resolveLabel);
     screens.set(spec.id, screen);
     css3dScene.add(screen.object);
+    placePedestal(screen);
     screen.resetFoot();
 
     const clickHandler = (e: MouseEvent) => onScreenClick(e, screen);
@@ -784,9 +951,44 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     });
   }
 
+  /**
+   * 按相机距离收放屏风（每帧一次）。
+   *
+   * <p>见 {@link SCREEN_VISIBLE_FAR} 的说明：CSS3D 不参与深度测试，远处的屏风
+   * 会穿透城墙画在最上层。这里只处理"没进屏风"的常态；贴脸态与过场目标
+   * 一律强制显示，否则相机会飞向一块被自己隐藏起来的屏风。</p>
+   */
+  function updateDistanceFade(): void {
+    const cx = camera.position.x;
+    const cz = camera.position.z;
+    for (const screen of screens.values()) {
+      let fade: number;
+      if (screen.planarized || engaged === screen.id || transition?.targetId === screen.id) {
+        fade = 1;
+      } else {
+        const d = screen.distanceTo(cx, cz);
+        if (d >= SCREEN_VISIBLE_FAR) {
+          fade = 0;
+        } else {
+          const c = screen.center();
+          // 隔着城墙/殿宇的屏风必须收掉：CSS3D 会把它画在墙前面，看着就是"浮空纸板"
+          fade = options.isOccluded?.(cx, cz, c.x, c.z)
+            ? 0
+            : d <= SCREEN_VISIBLE_NEAR
+              ? 1
+              : (SCREEN_VISIBLE_FAR - d) / (SCREEN_VISIBLE_FAR - SCREEN_VISIBLE_NEAR);
+        }
+      }
+      if (screen.setDistanceFade(fade)) {
+        syncPedestal(screen);
+      }
+    }
+  }
+
   function render(): void {
     if (disposed) return;
     camera.updateMatrixWorld();
+    updateDistanceFade();
     css3d.render(css3dScene, camera);
 
     /* 遮挡 pass：只在真的有屏风、且注册了遮挡实体时才画。
@@ -862,6 +1064,10 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
         screen.destroy();
       }
       screens.clear();
+      scene.remove(pedestals);
+      pedestals.dispose();
+      pedestalGeo.dispose();
+      pedestalMat.dispose();
       css3d.domElement.remove();
       occluder.domElement.remove();
       occluder.dispose();

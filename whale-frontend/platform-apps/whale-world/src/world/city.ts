@@ -53,6 +53,7 @@ import {
   camBlocked as isCamBlocked,
   collide as resolveCollide,
   createBlockers,
+  segmentBlocked,
 } from './collision';
 import { getGlobalLogSdk } from '@bluewhale/whale-log-sdk';
 import { createNavGrid } from './path';
@@ -417,6 +418,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     occluderRoot: layerRoot('bww-occluder', 'bww-occluder-root'),
     camera,
     scene,
+    /* 隔着城墙/殿宇的屏风要收掉：CSS3D 不参与深度测试，穿墙的屏风看起来
+       就是一块浮在墙头的纸板。BLOCKERS 在本函数后半段才初始化，但回调只在
+       每帧渲染时执行，那时早已就绪。 */
+    isOccluded: (fromX, fromZ, toX, toZ) => segmentBlocked(BLOCKERS, fromX, fromZ, toX, toZ),
     onEngagedChange: (id) => {
       /* 进殿后收起城里的操作提示与工具栏——由 screen.css 里
          body[data-screen-engaged] 统一控制，一条选择器就够。

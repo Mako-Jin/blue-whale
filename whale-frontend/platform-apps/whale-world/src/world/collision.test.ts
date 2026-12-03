@@ -4,7 +4,14 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { WORLD_BOUND, camBlocked, collide, createBlockers, type Blocker } from './collision';
+import {
+  WORLD_BOUND,
+  camBlocked,
+  collide,
+  createBlockers,
+  segmentBlocked,
+  type Blocker,
+} from './collision';
 import { CITY_GEOMETRY, DISTRICTS, GATE_HALF } from './layout';
 
 /** 造一个最小碰撞盒，默认当墙体用 */
@@ -67,6 +74,30 @@ describe('camBlocked 相机避让', () => {
     // 对照：同一组坐标在未旋转盒上结论相反，证明上面确实用了旋转
     expect(camBlocked([axisBox], 10, 0)).toBe(true);
     expect(camBlocked([axisBox], 0, 10)).toBe(false);
+  });
+});
+
+describe('segmentBlocked 屏风视线遮挡', () => {
+  it('盒子横在中间判遮挡，盒子挪开后放行', () => {
+    expect(segmentBlocked([box(0, 5, 3, 1)], 0, 0, 0, 10)).toBe(true);
+    expect(segmentBlocked([box(0, 5, 3, 1)], 0, 0, 0, 2)).toBe(false);
+  });
+
+  it('起点落在盒内（相机贴墙）不判遮挡', () => {
+    expect(segmentBlocked([box(0, 0, 3, 3)], 0, 0, 0, 20)).toBe(false);
+  });
+
+  it('终点落在盒内（屏风紧贴坊墙）不判遮挡', () => {
+    // 屏风立在墙内侧 0.2m：盒包住终点，不能因此把屏风永久藏掉
+    expect(segmentBlocked([box(0, 10, 5, 1)], 0, 0, 0, 10.2)).toBe(false);
+  });
+
+  it('旋转盒按局部坐标判断：90° 后挡的是世界 z 方向', () => {
+    const rot = box(0, 0, 10, 1, Math.PI / 2);
+    // 旋转后长边沿 z，从 (5,0) 沿 x 走到 (0,0) 会被挡住
+    expect(segmentBlocked([rot], 5, 0, -5, 0)).toBe(true);
+    // 沿 z 走则整段都在盒内，不判遮挡
+    expect(segmentBlocked([rot], 0, -5, 0, 5)).toBe(false);
   });
 });
 
