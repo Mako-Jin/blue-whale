@@ -1,33 +1,50 @@
 package com.bluewhale.mes.dashboard.service.impl;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesVisibleOrg;
 import com.bluewhale.mes.dashboard.vo.MesDashboardVO;
 import com.bluewhale.mes.dispatch.service.MesDispatchService;
 import com.bluewhale.mes.dispatch.vo.MesBoardVO;
 import com.bluewhale.mes.equipment.entity.MesEquipment;
+import com.bluewhale.mes.equipment.entity.MesEquipmentDowntime;
 import com.bluewhale.mes.equipment.entity.MesOeeSnapshot;
 import com.bluewhale.mes.equipment.mapper.MesEquipmentDowntimeMapper;
 import com.bluewhale.mes.equipment.mapper.MesEquipmentMapper;
 import com.bluewhale.mes.equipment.mapper.MesOeeSnapshotMapper;
+import com.bluewhale.mes.execution.entity.MesProductionReport;
 import com.bluewhale.mes.execution.mapper.MesProductionReportMapper;
 import com.bluewhale.mes.quality.service.MesInspectionService;
 import com.bluewhale.mes.quality.vo.MesQualityBoardVO;
+import com.bluewhale.mes.workforce.entity.MesHandover;
 import com.bluewhale.mes.workforce.entity.MesPerformanceStat;
+import com.bluewhale.mes.workforce.entity.MesShiftAssignment;
 import com.bluewhale.mes.workforce.entity.MesWorkHour;
 import com.bluewhale.mes.workforce.mapper.MesHandoverMapper;
 import com.bluewhale.mes.workforce.mapper.MesPerformanceStatMapper;
 import com.bluewhale.mes.workforce.mapper.MesShiftAssignmentMapper;
 import com.bluewhale.mes.workforce.mapper.MesWorkHourMapper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -36,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -81,6 +99,56 @@ class MesDashboardServiceImplTest {
 
     @InjectMocks
     private MesDashboardServiceImpl service;
+
+    @AfterEach
+    void clearScope() {
+        RequestContextHolder.resetRequestAttributes();
+    }
+
+    /**
+     * 初始化 MyBatis-Plus 表元数据（范围条件会解析 lambda 列缓存）。
+     */
+    @BeforeAll
+    static void initTableInfo() {
+        MybatisConfiguration configuration = new MybatisConfiguration();
+        MapperBuilderAssistant assistant = new MapperBuilderAssistant(configuration, "");
+        for (Class<?> type : List.of(MesEquipment.class, MesEquipmentDowntime.class, MesOeeSnapshot.class,
+                MesProductionReport.class, MesWorkHour.class, MesShiftAssignment.class,
+                MesHandover.class, MesPerformanceStat.class)) {
+            TableInfoHelper.initTableInfo(assistant, type);
+        }
+    }
+
+    @Test
+    @DisplayName("设备域与人员域按当前请求可见车间收口")
+    void dashboardShouldApplyVisibleWorkshopScope() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(MesScopeHolder.ATTRIBUTE,
+                MesVisibleOrg.of(Set.of(11L), Set.of(), Set.of(31L), Set.of(41L)));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        when(dispatchService.board(null, null)).thenReturn(new MesBoardVO());
+        when(inspectionService.board(anyString(), any())).thenReturn(new MesQualityBoardVO());
+        when(equipmentMapper.selectList(any())).thenReturn(List.of());
+        when(downtimeMapper.selectCount(any())).thenReturn(0L);
+        when(oeeSnapshotMapper.selectList(any())).thenReturn(List.of());
+        when(productionReportMapper.selectCount(any())).thenReturn(0L);
+        when(workHourMapper.selectList(any())).thenReturn(List.of());
+        when(shiftAssignmentMapper.selectCount(any())).thenReturn(0L);
+        when(handoverMapper.selectCount(any())).thenReturn(0L);
+        when(performanceStatMapper.selectList(any())).thenReturn(List.of());
+
+        service.dashboard(null, null, null);
+
+        ArgumentCaptor<Wrapper> equipmentQuery = ArgumentCaptor.forClass(Wrapper.class);
+        verify(equipmentMapper).selectList(equipmentQuery.capture());
+        assertTrue(equipmentQuery.getValue().getSqlSegment().contains("workshop_id IN"));
+        ArgumentCaptor<Wrapper> shiftQuery = ArgumentCaptor.forClass(Wrapper.class);
+        verify(shiftAssignmentMapper).selectCount(shiftQuery.capture());
+        assertTrue(shiftQuery.getValue().getSqlSegment().contains("work_center_id IN"));
+        ArgumentCaptor<Wrapper> handoverQuery = ArgumentCaptor.forClass(Wrapper.class);
+        verify(handoverMapper).selectCount(handoverQuery.capture());
+        assertTrue(handoverQuery.getValue().getSqlSegment().contains("team_id IN"));
+    }
 
     @Test
     @DisplayName("生产与质量域复用独立看板服务，口径一致")

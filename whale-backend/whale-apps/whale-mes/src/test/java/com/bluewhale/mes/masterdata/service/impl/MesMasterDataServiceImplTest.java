@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesVisibleOrg;
 import com.bluewhale.mes.masterdata.converter.MesMasterDataConverter;
 import com.bluewhale.mes.masterdata.dto.MesMasterDataQueryRequest;
 import com.bluewhale.mes.masterdata.dto.MesMasterDataSaveRequest;
@@ -23,15 +25,20 @@ import com.bluewhale.mes.masterdata.mapper.MesTeamMapper;
 import com.bluewhale.mes.masterdata.mapper.MesWorkCenterMapper;
 import com.bluewhale.mes.masterdata.mapper.MesWorkshopMapper;
 import com.bluewhale.mes.masterdata.vo.MesMasterDataVO;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -261,6 +268,58 @@ class MesMasterDataServiceImplTest {
 
         assertEquals(1, options.size());
         verify(shiftMapper).selectList(any());
+    }
+
+    @AfterEach
+    void clearScope() {
+        RequestContextHolder.resetRequestAttributes();
+    }
+
+    /**
+     * 受限用户分页：按可见车间收口，不能看到其他车间的产线。
+     */
+    @Test
+    void pageShouldRestrictByVisibleWorkshop() {
+        bindScope(Set.of(11L));
+        MesMasterDataQueryRequest request = new MesMasterDataQueryRequest();
+        Page<MesProductionLine> page = new Page<>(1, 10);
+        page.setRecords(List.of());
+        when(lineMapper.selectPage(any(), any())).thenReturn(page);
+
+        mesMasterDataService.page(MasterDataKind.LINE, request);
+
+        ArgumentCaptor<Wrapper> captor = ArgumentCaptor.forClass(Wrapper.class);
+        verify(lineMapper).selectPage(any(), captor.capture());
+        assertTrue(captor.getValue().getSqlSegment().contains("workshop_id IN"));
+    }
+
+    /**
+     * 不可见明细按 404 处理，不暴露其他车间数据的存在性。
+     */
+    @Test
+    void detailShouldHideRecordOutsideVisibleScope() {
+        bindScope(Set.of(11L));
+        MesProductionLine line = new MesProductionLine();
+        line.setId(501L);
+        line.setWorkshopId(99L);
+        when(lineMapper.selectById(501L)).thenReturn(line);
+
+        BizException exception = assertThrows(BizException.class,
+                () -> mesMasterDataService.detail(MasterDataKind.LINE, 501L));
+
+        assertEquals(ErrorCode.NOT_FOUND.getCode(), exception.getCode());
+    }
+
+    /**
+     * 绑定请求级可见范围。
+     *
+     * @param workshopIds 可见车间
+     */
+    private void bindScope(Set<Long> workshopIds) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(MesScopeHolder.ATTRIBUTE,
+                MesVisibleOrg.of(workshopIds, Set.of(), Set.of(), Set.of()));
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
     }
 
     /**

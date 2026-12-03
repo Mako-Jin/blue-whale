@@ -3,6 +3,9 @@ package com.bluewhale.mes.dashboard.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesScopeQuery;
+import com.bluewhale.mes.common.scope.MesVisibleOrg;
 import com.bluewhale.mes.dashboard.service.MesDashboardService;
 import com.bluewhale.mes.dashboard.vo.MesDashboardVO;
 import com.bluewhale.mes.dashboard.vo.MesEquipmentBoardVO;
@@ -128,10 +131,13 @@ public class MesDashboardServiceImpl implements MesDashboardService {
         }
     }
 
-    /** 构建设备域聚合：台账状态计数 + 当日停机单数 + 当日 OEE 均值 */
+    /** 构建设备域聚合：台账状态计数 + 当日停机单数 + 当日 OEE 均值（按当前用户车间范围收口） */
     private MesEquipmentBoardVO buildEquipmentBoard(LocalDate date) {
+        MesVisibleOrg org = MesScopeHolder.current();
         MesEquipmentBoardVO vo = new MesEquipmentBoardVO();
-        List<MesEquipment> equipments = equipmentMapper.selectList(null);
+        LambdaQueryWrapper<MesEquipment> equipmentQuery = new LambdaQueryWrapper<>();
+        MesScopeQuery.byWorkshop(equipmentQuery, org, MesEquipment::getWorkshopId);
+        List<MesEquipment> equipments = equipmentMapper.selectList(equipmentQuery);
         vo.setTotalEquipmentCount((long) equipments.size());
         vo.setEnabledEquipmentCount(equipments.stream().filter(e -> Integer.valueOf(1).equals(e.getEnabled())).count());
         vo.setStatusCounts(equipments.stream()
@@ -141,12 +147,16 @@ public class MesDashboardServiceImpl implements MesDashboardService {
 
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
-        vo.setTodayDowntimeCount(downtimeMapper.selectCount(new LambdaQueryWrapper<MesEquipmentDowntime>()
+        LambdaQueryWrapper<MesEquipmentDowntime> downtimeQuery = new LambdaQueryWrapper<MesEquipmentDowntime>()
                 .ge(MesEquipmentDowntime::getStartAt, dayStart)
-                .lt(MesEquipmentDowntime::getStartAt, dayEnd)));
+                .lt(MesEquipmentDowntime::getStartAt, dayEnd);
+        MesScopeQuery.byEquipmentId(downtimeQuery, org, MesEquipmentDowntime::getEquipmentId);
+        vo.setTodayDowntimeCount(downtimeMapper.selectCount(downtimeQuery));
 
-        List<MesOeeSnapshot> snapshots = oeeSnapshotMapper.selectList(new LambdaQueryWrapper<MesOeeSnapshot>()
-                .eq(MesOeeSnapshot::getShiftDate, date));
+        LambdaQueryWrapper<MesOeeSnapshot> oeeQuery = new LambdaQueryWrapper<MesOeeSnapshot>()
+                .eq(MesOeeSnapshot::getShiftDate, date);
+        MesScopeQuery.byEquipmentId(oeeQuery, org, MesOeeSnapshot::getEquipmentId);
+        List<MesOeeSnapshot> snapshots = oeeSnapshotMapper.selectList(oeeQuery);
         vo.setOeeSnapshotCount((long) snapshots.size());
         vo.setAvgAvailability(averageRate(snapshots, MesOeeSnapshot::getAvailability));
         vo.setAvgPerformance(averageRate(snapshots, MesOeeSnapshot::getPerformance));
@@ -155,19 +165,24 @@ public class MesDashboardServiceImpl implements MesDashboardService {
         return vo;
     }
 
-    /** 构建人员域聚合：当日报工 / 工时 / 排班 / 交接班与当月绩效锁定进度 */
+    /** 构建人员域聚合：当日报工 / 工时 / 排班 / 交接班与当月绩效锁定进度（按当前用户车间范围收口） */
     private MesWorkforceBoardVO buildWorkforceBoard(LocalDate date) {
+        MesVisibleOrg org = MesScopeHolder.current();
         MesWorkforceBoardVO vo = new MesWorkforceBoardVO();
         LocalDateTime dayStart = date.atStartOfDay();
         LocalDateTime dayEnd = date.plusDays(1).atStartOfDay();
 
-        vo.setTodayReportCount(productionReportMapper.selectCount(new LambdaQueryWrapper<MesProductionReport>()
+        LambdaQueryWrapper<MesProductionReport> reportQuery = new LambdaQueryWrapper<MesProductionReport>()
                 .ge(MesProductionReport::getReportedAt, dayStart)
-                .lt(MesProductionReport::getReportedAt, dayEnd)));
+                .lt(MesProductionReport::getReportedAt, dayEnd);
+        MesScopeQuery.byTaskId(reportQuery, org, MesProductionReport::getTaskId);
+        vo.setTodayReportCount(productionReportMapper.selectCount(reportQuery));
 
-        List<MesWorkHour> workHours = workHourMapper.selectList(new LambdaQueryWrapper<MesWorkHour>()
+        LambdaQueryWrapper<MesWorkHour> workHourQuery = new LambdaQueryWrapper<MesWorkHour>()
                 .eq(MesWorkHour::getWorkDate, date)
-                .eq(MesWorkHour::getStatus, "VALID"));
+                .eq(MesWorkHour::getStatus, "VALID");
+        MesScopeQuery.byTaskId(workHourQuery, org, MesWorkHour::getTaskId);
+        List<MesWorkHour> workHours = workHourMapper.selectList(workHourQuery);
         vo.setTodayWorkHourCount((long) workHours.size());
         vo.setTodayNetWorkSeconds(workHours.stream()
                 .map(MesWorkHour::getNetSeconds)
@@ -175,17 +190,22 @@ public class MesDashboardServiceImpl implements MesDashboardService {
                 .mapToLong(Long::longValue)
                 .sum());
 
-        vo.setActiveShiftCount(shiftAssignmentMapper.selectCount(new LambdaQueryWrapper<MesShiftAssignment>()
+        LambdaQueryWrapper<MesShiftAssignment> shiftQuery = new LambdaQueryWrapper<MesShiftAssignment>()
                 .eq(MesShiftAssignment::getShiftDate, date)
-                .eq(MesShiftAssignment::getStatus, "ASSIGNED")));
-        vo.setDraftHandoverCount(handoverMapper.selectCount(new LambdaQueryWrapper<MesHandover>()
-                .eq(MesHandover::getStatus, "DRAFT")));
+                .eq(MesShiftAssignment::getStatus, "ASSIGNED");
+        MesScopeQuery.byWorkCenter(shiftQuery, org, MesShiftAssignment::getWorkCenterId);
+        vo.setActiveShiftCount(shiftAssignmentMapper.selectCount(shiftQuery));
 
-        List<MesPerformanceStat> monthly = performanceStatMapper.selectList(
-                new LambdaQueryWrapper<MesPerformanceStat>()
-                        .eq(MesPerformanceStat::getStatLevel, "MONTHLY")
-                        .eq(MesPerformanceStat::getPeriodCode,
-                                date.format(DateTimeFormatter.ofPattern("yyyyMM"))));
+        LambdaQueryWrapper<MesHandover> handoverQuery = new LambdaQueryWrapper<MesHandover>()
+                .eq(MesHandover::getStatus, "DRAFT");
+        MesScopeQuery.byTeam(handoverQuery, org, MesHandover::getTeamId);
+        vo.setDraftHandoverCount(handoverMapper.selectCount(handoverQuery));
+
+        LambdaQueryWrapper<MesPerformanceStat> performanceQuery = new LambdaQueryWrapper<MesPerformanceStat>()
+                .eq(MesPerformanceStat::getStatLevel, "MONTHLY")
+                .eq(MesPerformanceStat::getPeriodCode, date.format(DateTimeFormatter.ofPattern("yyyyMM")));
+        MesScopeQuery.byTeam(performanceQuery, org, MesPerformanceStat::getTeamId);
+        List<MesPerformanceStat> monthly = performanceStatMapper.selectList(performanceQuery);
         vo.setMonthlyStatCount((long) monthly.size());
         vo.setMonthlyLockedCount(monthly.stream().filter(s -> Integer.valueOf(1).equals(s.getLocked())).count());
         vo.setMonthlyProductionQuantity(monthly.stream()

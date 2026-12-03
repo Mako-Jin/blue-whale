@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.common.core.result.PageResult;
+import com.bluewhale.mes.common.scope.MesScopeHolder;
+import com.bluewhale.mes.common.scope.MesVisibleOrg;
 import com.bluewhale.mes.masterdata.converter.MesMasterDataConverter;
 import com.bluewhale.mes.masterdata.dto.MesMasterDataQueryRequest;
 import com.bluewhale.mes.masterdata.dto.MesMasterDataSaveRequest;
@@ -37,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -89,6 +92,7 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
         if (kind.isWorkCenterDimension() && request.getWorkCenterId() != null) {
             wrapper.eq("work_center_id", request.getWorkCenterId());
         }
+        applyScope(kind, wrapper);
         wrapper.orderByAsc("code");
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
         Page<MesMasterDataEntity> page = mapper(kind).selectPage(new Page<>(request.getCurrent(), size), wrapper);
@@ -138,7 +142,9 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
     @Override
     public List<MesMasterDataVO> options(MasterDataKind kind) {
         QueryWrapper<MesMasterDataEntity> wrapper = new QueryWrapper<>();
-        wrapper.eq("status", "ENABLED").orderByAsc("code");
+        wrapper.eq("status", "ENABLED");
+        applyScope(kind, wrapper);
+        wrapper.orderByAsc("code");
         return mapper(kind).selectList(wrapper).stream().map(converter::toVo).toList();
     }
 
@@ -151,7 +157,8 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
      */
     private MesMasterDataEntity requireEntity(MasterDataKind kind, Long id) {
         MesMasterDataEntity entity = id == null ? null : mapper(kind).selectById(id);
-        if (entity == null) {
+        // 越权访问与不存在统一返回 404，避免通过 403/404 差异探测其他车间的数据
+        if (entity == null || !isVisible(kind, entity)) {
             throw new BizException(ErrorCode.NOT_FOUND, "biz.mes.masterdata.found", "{0}不存在：{1}", kind.getLabel(), id);
         }
         return entity;
@@ -386,10 +393,89 @@ public class MesMasterDataServiceImpl implements MesMasterDataService {
             throw new BizException(ErrorCode.PARAM_ERROR, "biz.mes.masterdata.empty", "{0}不能为空", label);
         }
         MesMasterDataEntity parent = mapper(parentKind).selectById(id);
-        if (parent == null) {
+        // 上级不在可见范围内时同样按 404 处理，避免把子数据挂到其他车间的树上
+        if (parent == null || !isVisible(parentKind, parent)) {
             throw new BizException(ErrorCode.NOT_FOUND, "biz.mes.masterdata.found-2", "{0}不存在：{1}", label, id);
         }
         return parent;
+    }
+
+    /**
+     * 按当前请求可见组织给主数据列表追加范围条件。
+     *
+     * <p>只收口与车间树相关的主数据（车间/产线/工作中心/工位/班组）；
+     * 班次、工序、缺陷代码、异常原因为租户级共享字典，不随车间裁剪。</p>
+     *
+     * @param kind 主数据类型
+     * @param wrapper 查询包装器
+     */
+    private void applyScope(MasterDataKind kind, QueryWrapper<MesMasterDataEntity> wrapper) {
+        MesVisibleOrg org = MesScopeHolder.current();
+        if (org == null || org.isAll()) {
+            return;
+        }
+        switch (kind) {
+            case WORKSHOP -> restrict(wrapper, "id", org.getWorkshopIds());
+            case LINE, WORK_CENTER, TEAM -> restrict(wrapper, "workshop_id", org.getWorkshopIds());
+            case STATION -> restrict(wrapper, "line_id", org.getLineIds());
+            default -> {
+                // 共享字典保持租户级口径
+            }
+        }
+    }
+
+    /**
+     * 追加 {@code column IN (ids)}；空集合翻译成恒假，避免「无可见车间」放大成全量。
+     *
+     * @param wrapper 查询包装器
+     * @param column 列名
+     * @param ids 可见 ID 集合
+     */
+    private void restrict(QueryWrapper<MesMasterDataEntity> wrapper, String column, Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            wrapper.apply("1 = 0");
+            return;
+        }
+        wrapper.in(column, ids);
+    }
+
+    /**
+     * 判断主数据是否落在当前请求的可见范围内。
+     *
+     * @param kind 主数据类型
+     * @param entity 主数据实体
+     * @return 无请求范围或全量可见时返回 {@code true}
+     */
+    private boolean isVisible(MasterDataKind kind, MesMasterDataEntity entity) {
+        MesVisibleOrg org = MesScopeHolder.current();
+        if (org == null || org.isAll()) {
+            return true;
+        }
+        return switch (kind) {
+            case WORKSHOP -> org.getWorkshopIds().contains(entity.getId());
+            case LINE, WORK_CENTER, TEAM -> org.getWorkshopIds().contains(workshopIdOf(entity));
+            case STATION -> org.getLineIds().contains(((MesStation) entity).getLineId());
+            default -> true;
+        };
+    }
+
+    /**
+     * 取主数据归属车间 ID。
+     *
+     * @param entity 主数据实体
+     * @return 车间 ID；共享字典返回 {@code null}
+     */
+    private Long workshopIdOf(MesMasterDataEntity entity) {
+        if (entity instanceof MesProductionLine line) {
+            return line.getWorkshopId();
+        }
+        if (entity instanceof MesWorkCenter workCenter) {
+            return workCenter.getWorkshopId();
+        }
+        if (entity instanceof MesTeam team) {
+            return team.getWorkshopId();
+        }
+        return null;
     }
 
     /**
