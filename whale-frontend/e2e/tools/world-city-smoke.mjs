@@ -59,8 +59,11 @@ await page.waitForTimeout(4200);
 ok(pageErrors.length === 0, `加载期无 pageerror（实际 ${pageErrors.length} 条）${pageErrors[0] || ''}`);
 
 /* 2. 首访自动弹面板 + 预览画布
-   等元素而不是写死 4.2s：3D 首帧要编译着色器，机器忙时 4.2s 会偶发不够。 */
-await page.locator('#bww-char-panel.bww-open').waitFor({ state: 'attached', timeout: 15000 }).catch(() => {});
+   等元素而不是写死 4.2s：3D 首帧要编译着色器，机器忙时 4.2s 会偶发不够。
+   15s 也不够——机器同时跑 IDE + 浏览器时首帧实测 10~12s，面板落在 15~16s
+   正好卡在超时线上（本机 85% CPU 时稳定复现）。放宽到 30s：断言的是
+   「首访会自动弹」，不是「弹得多快」。 */
+await page.locator('#bww-char-panel.bww-open').waitFor({ state: 'attached', timeout: 30000 }).catch(() => {});
 ok((await page.locator('#bww-char-panel.bww-open').count()) === 1, '首次入城自动打开「录名入城」');
 const previewSize = await page.evaluate(() => {
   const c = document.querySelector('.bww-cp-canvas');

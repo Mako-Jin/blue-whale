@@ -55,9 +55,15 @@ await page.addInitScript(() => {
   }
 });
 await page.goto(BASE, { waitUntil: 'load', timeout: 60000 });
-/* 首帧要编译着色器，等场景真的开始动（软渲染下 4s 不够） */
+/* 首帧要编译着色器，等场景真的开始动（软渲染下 4s 不够）。
+   __bwwLandmarks 是建场期就挂上的，比首帧早得多——机器忙时（首帧实测
+   10~12s）光等它会让后面「warp 过去看提示」落在还没开始渲染的时间点上，
+   读到的是空提示条。所以再等几帧真的画出来。 */
 await page.waitForFunction(() => Boolean(window.__bwwLandmarks), null, { timeout: 60000 });
-await page.waitForTimeout(2500);
+await page.waitForFunction(() => (window.__bwwPerf?.()?.frames ?? 0) >= 5, null, {
+  timeout: 60000,
+});
+await page.waitForTimeout(800);
 
 const hintNow = () =>
   page.evaluate(() => {
@@ -94,7 +100,10 @@ check('出生点不在门楼提示圈内', landmarks.near === null, landmarks.ne
 
 /* ---- 3. 走到南薰門门洞前：提示出现，且写的是"过门"不是"进入" ---- */
 await page.evaluate(() => window.__bwwWarp?.(0, 100));
-await page.waitForTimeout(900);
+/* 900ms 在机器忙时不够：warp 之后要等一帧跑完邻近判定 + 提示条挂类，
+   本机 85% CPU（fps 15~20）时 900ms 稳定读到 shown:false，而 1.5s 就有了。
+   断言的是"提示会出现"，不是"多快出现"，放宽到 2.5s。 */
+await page.waitForTimeout(2500);
 const nearGate = await page.evaluate(() => window.__bwwLandmarks());
 check('走到南薰門前识别到该地标', nearGate.near?.nodeKey === 'gate-nanxun', nearGate.near);
 check('提示条出现', nearGate.hint.shown === true, nearGate.hint);

@@ -909,6 +909,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 4. 城墙
    * ========================================================================== */
   const merlonMatrices = [];
+  /** 垛口尺寸（米）：宽 × 高 × 厚。高度同时被 addMerlons 用来算站立高度 */
+  const MERLON_W = 1.75;
+  const MERLON_H = 1.3;
+  const MERLON_D = 0.8;
   const _q = new THREE.Quaternion();
   const _m4 = new THREE.Matrix4();
   const _v3 = new THREE.Vector3();
@@ -971,7 +975,135 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     gateEmit(bucket, geo, G, px, py, pz, rx, ry, rz);
   }
 
-  function addMerlons(x0, z0, x1, z1, yTop, step = 3.6) {
+  /**
+   * 城墙收分：按高度把墙面沿**厚度轴**内收，形成下宽上窄的墙体。
+   *
+   * <p>实城墙是梯形断面（城脚最厚、城顶最薄），直上直下的盒体看着就是一道水泥
+   * 挡墙。这里只动厚度方向：`t=0` 在墙脚不内收、`t=1` 在墙顶内收 `inset`，
+   * 中间按高度线性过渡——所以它也能直接套在券门上方那块挤出体上，
+   * 让券顶那段墙和两侧的收分接得上（否则券门处会鼓出一块）。</p>
+   */
+  function batter(geo, axis, inset, yBase, yTop) {
+    if (inset <= 0) return;
+    const pos = geo.attributes.position;
+    const span = Math.max(0.001, yTop - yBase);
+    for (let i = 0; i < pos.count; i++) {
+      const t = Math.min(1, Math.max(0, (pos.getY(i) - yBase) / span));
+      if (t <= 0) continue;
+      const v = axis === 'x' ? pos.getX(i) : pos.getZ(i);
+      const d = Math.sign(v) * inset * t;
+      if (axis === 'x') pos.setX(i, v - d);
+      else pos.setZ(i, v - d);
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+  }
+
+  /**
+   * 券门上方墙体：矩形挖掉一条上凸的二次曲线（券顶），沿墙厚挤出。
+   *
+   * <p>局部坐标：x = 沿墙方向、y = 高度、z = 墙厚（挤出方向，居中）。
+   * 底部从 `yBottom` 起算、顶到 `yTop`；券顶在 `yBottom + rise`。
+   * ExtrudeGeometry 的 UV 是米制世界坐标，必须按 TEX_METERS 归一，
+   * 否则砖纹在券脸上会缩成一小块（和两侧墙接不上）。</p>
+   */
+  function archSpandrel(halfW, yBottom, yTop, rise, depth) {
+    const s = new THREE.Shape();
+    s.moveTo(-halfW, yBottom);
+    s.quadraticCurveTo(0, yBottom + 2 * rise, halfW, yBottom);
+    s.lineTo(halfW, yTop);
+    s.lineTo(-halfW, yTop);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth,
+      bevelEnabled: false,
+      curveSegments: 12,
+    });
+    geo.translate(0, 0, -depth / 2);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) / TEX_METERS, uv.getY(i) / TEX_METERS);
+    }
+    uv.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /** 带米制 UV 的盒体几何（不建 mesh，交给合批） */
+  function boxGeo(w, h, d) {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    scaleBoxUV(geo, w, h, d);
+    return geo;
+  }
+
+  /**
+   * 城墙几何合批桶：`wall`（砖）/ `ashlar`（整石）两桶，flush 时各并成 1 个 mesh。
+   *
+   * <p>一段墙现在有墙体、台基、券门券顶、券脸、压顶、女墙六件，四面墙三层就是
+   * 上百件；逐件 add 会白吃上百 draw call（实测 441 → 558，直接顶穿门禁的
+   * 498）。按材质并成 2 个 mesh 后与改造前同量级。</p>
+   */
+  function createWallBatch() {
+    const buckets = { wall: [], ashlar: [] };
+    return {
+      emit(bucket, geo, x, y, z, ry = 0) {
+        if (ry) geo.rotateY(ry);
+        geo.translate(x, y, z);
+        /* 盒体是带索引的、挤出体（券顶/券脸）是不带索引的，混在一起
+           mergeGeometries 会直接返回 null——墙体就整段消失，而且只在控制台
+           留一行 warning，画面里是「城墙不见了」而不是报错。统一拆成非索引。 */
+        const flat = geo.index ? geo.toNonIndexed() : geo;
+        if (flat !== geo) geo.dispose();
+        buckets[bucket].push(flat);
+      },
+      flush(group) {
+        for (const [key, list] of Object.entries(buckets)) {
+          if (!list.length) continue;
+          const merged = mergeGeometries(list, false);
+          list.forEach((g) => g.dispose());
+          if (!merged) continue;
+          const mesh = new THREE.Mesh(merged, key === 'wall' ? matWall : matAshlar);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.name = `wall-${key}`;
+          group.add(mesh);
+        }
+      },
+    };
+  }
+
+  /** 券脸石：沿券顶一圈的整石带（内缘走券线、外缘同形外扩 `band`） */
+  function archRing(halfW, yBottom, rise, band, depth) {
+    const s = new THREE.Shape();
+    s.moveTo(-halfW, yBottom);
+    s.quadraticCurveTo(0, yBottom + 2 * rise, halfW, yBottom);
+    s.lineTo(halfW + band, yBottom);
+    s.quadraticCurveTo(0, yBottom + 2 * (rise + band), -halfW - band, yBottom);
+    s.closePath();
+    const geo = new THREE.ExtrudeGeometry(s, {
+      depth,
+      bevelEnabled: false,
+      curveSegments: 12,
+    });
+    geo.translate(0, 0, -depth / 2);
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) / TEX_METERS, uv.getY(i) / TEX_METERS);
+    }
+    uv.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  /**
+   * 沿墙顶铺一排垛口。
+   *
+   * <p>`yTop` 是**垛口站立的面**（压顶石顶面），垛口底边贴着它。
+   * 原来写的是 `yTop + 0.75`（按墙高算），而墙体实际顶到 `height + 1`，
+   * 于是 1.6 高的垛口有 1.05 埋在墙里，只露 0.55——远看就是一条平边，
+   * 「城墙」立刻退化成围墙。这一处必须按站立面算。</p>
+   */
+  function addMerlons(sink, x0, z0, x1, z1, yTop, step = 3.6) {
     const dx = x1 - x0;
     const dz = z1 - z0;
     const len = Math.hypot(dx, dz);
@@ -980,81 +1112,170 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     _q.setFromAxisAngle(Y_AXIS, yaw);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      _v3.set(x0 + dx * t, yTop + 0.75, z0 + dz * t);
+      _v3.set(x0 + dx * t, yTop + MERLON_H / 2, z0 + dz * t);
       _m4.compose(_v3, _q, _s3);
-      merlonMatrices.push(_m4.clone());
+      sink.push(_m4.clone());
     }
   }
 
   /**
-   * 建造一段带门洞的城墙。
+   * 把攒下来的垛口并成一个 InstancedMesh。
+   *
+   * <p>必须**按组**flush：外城/内城的垛口进 cityGroup，皇城的进 palaceGroup
+   * （皇城整组会被距离裁剪）。原来只在建完外城/内城后 flush 一次，皇城墙在
+   * 那之后才建，于是皇城一排垛口全丢——远看皇城墙就是一条平边，这就是
+   * 「三重城的档次断层」的真因，不是没做垛口。</p>
+   */
+  function flushMerlons(sink, group) {
+    if (!sink.length) return;
+    const geo = new THREE.BoxGeometry(MERLON_W, MERLON_H, MERLON_D);
+    scaleBoxUV(geo, MERLON_W, MERLON_H, MERLON_D);
+    const mesh = new THREE.InstancedMesh(geo, matWall, sink.length);
+    sink.forEach((m, i) => mesh.setMatrixAt(i, m));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    mesh.name = 'wall-merlons';
+    group.add(mesh);
+  }
+
+  /**
+   * 建造一段带券门的城墙。
+   *
+   * <p>断面是**梯形**（城脚最厚、城顶内收 `thick*0.11`），墙脚压一圈整石台基、
+   * 墙顶压一道石压顶、垛口站在压顶上。这三件是「城墙」和「一堵墙」的分界：
+   * 直上直下的纯砖盒体无论贴多好的砖纹，远看都是一道水泥挡墙。</p>
+   *
+   * <p>门洞是**券门**（矩形洞口 + 上凸的二次曲线券顶），券脸一圈整石带。
+   * 洞口净宽净高一个毫米都不动——collision.ts 的穿门断言依赖它，
+   * 券顶只吃洞口上方的墙体，不侵入通行高度。</p>
+   *
    * @param {number} half 半边长
-   * @param {number} height 墙高
-   * @param {number} thick 墙厚
+   * @param {number} height 墙高（墙顶实际到 height+1）
+   * @param {number} thick 墙脚厚度
    * @param {'x'|'z'} along 延伸方向
    * @param {number} sign 位置符号
    */
-  function buildWallSide(half, height, thick, along, sign, gateW, gateH, group, frame = true) {
+  function buildWallSide(
+    half,
+    height,
+    thick,
+    along,
+    sign,
+    gateW,
+    gateH,
+    batch,
+    frame = true,
+    merlonSink = merlonMatrices,
+  ) {
     const len = half * 2;
     const segW = (len - gateW) / 2;
-    const yBase = 0;
+    const yBase = -1;
+    const wallTop = height + 1;
+    const inset = thick * 0.11;
+    const plinthH = 2.4;
+    const topThick = thick - 2 * inset;
 
+    /* 墙体：盒体 + 收分。沿墙方向的尺寸不动，只把厚度轴的上沿往里收。 */
     for (const s of [-1, 1]) {
       const c = s * (gateW / 2 + segW / 2);
-      let m;
-      if (along === 'x') {
-        m = box(segW, height + 2, thick, matWall);
-        m.position.set(c, (height + 2) / 2 - 1, sign * half);
-      } else {
-        m = box(thick, height + 2, segW, matWall);
-        m.position.set(sign * half, (height + 2) / 2 - 1, c);
-      }
-      group.add(m);
+      const w = along === 'x' ? segW : thick;
+      const d = along === 'x' ? thick : segW;
+      const geo = boxGeo(w, height + 2, d);
+      batter(geo, along === 'x' ? 'z' : 'x', inset, yBase, wallTop);
+      const y = (height + 2) / 2 - 1;
+      if (along === 'x') batch.emit('wall', geo, c, y, sign * half);
+      else batch.emit('wall', geo, sign * half, y, c);
+
+      /* 台基：墙脚一圈整石，比墙脚再厚 0.55，顶面与地面齐平略高。
+         只在墙段上铺，绝不跨过门洞——跨过去就把门堵死了。 */
+      const bw = along === 'x' ? segW : thick + 0.55;
+      const bd = along === 'x' ? thick + 0.55 : segW;
+      const by = yBase + plinthH / 2;
+      if (along === 'x') batch.emit('ashlar', boxGeo(bw, plinthH, bd), c, by, sign * half);
+      else batch.emit('ashlar', boxGeo(bw, plinthH, bd), sign * half, by, c);
     }
 
-    // 门洞上方过梁
-    const lintelH = height - gateH;
-    if (lintelH > 1) {
-      let m;
-      if (along === 'x') {
-        m = box(gateW, lintelH, thick, matWall);
-        m.position.set(0, gateH + lintelH / 2, sign * half);
-      } else {
-        m = box(thick, lintelH, gateW, matWall);
-        m.position.set(sign * half, gateH + lintelH / 2, 0);
-      }
-      group.add(m);
+    /* 券门上方墙体：矩形挖掉券顶。底边从「券脚」起算，顶到墙顶，
+       原来只填到 height，墙顶以上还漏着 1m 的横缝（从内侧看是一条亮线）。 */
+    /* 券顶矢高：取洞宽的 0.2（外门 17m 跨 → 3.0m 矢高，皇城门 11m → 2.2m）。
+       0.13 那版在 11m 跨上只有 1.4m，券顶几乎是一条直线，读不出「券」。 */
+    const rise = Math.min(3, gateW * 0.2);
+    const springY = gateH - rise;
+    const spanGeo = archSpandrel(gateW / 2, springY, wallTop, rise, thick);
+    batter(spanGeo, 'z', inset, yBase, wallTop);
+    if (along === 'x') batch.emit('wall', spanGeo, 0, 0, sign * half);
+    else batch.emit('wall', spanGeo, sign * half, 0, 0, Math.PI / 2);
+
+    /* 券脸石：券顶一圈整石带，内外两面各一条。它是「券门」最认人的一笔——
+       深色洞口外面套一圈浅色整石，远看就是城门；没有它，洞口就是墙上开了个方洞。 */
+    const ringBand = Math.min(0.62, gateW * 0.05);
+    for (const f of [-1, 1]) {
+      /* 深 0.6、嵌进墙里 0.25：墙体有收分，越往高处墙面越往里退，
+         券脸若只做 0.34 厚贴在墙面上，到券顶就会浮在墙外 0.19。 */
+      const ringGeo = archRing(gateW / 2, springY, rise, ringBand, 0.6);
+      const off = f * (thick / 2 + 0.05);
+      if (along === 'x') batch.emit('ashlar', ringGeo, 0, 0, sign * half + off);
+      else batch.emit('ashlar', ringGeo, sign * half + off, 0, 0, Math.PI / 2);
     }
 
-    /* 门洞石框（批4）：门额石带 + 两侧抱框，内外两面各一套。纯装饰——洞口
-     * 尺寸分毫不动（collision.ts 的穿门断言依赖它）。没有这一圈，穿门时看到的
-     * 是墙体截断面：砖纹贴图在截面上是一片横切撕口，很脏。 */
+    /* 压顶石：整条墙顶一道石条，把砖纹的横切断面盖住。
+       门洞到不了墙顶，所以这里是整段一条，不必按门洞断开。 */
+    const copeY = wallTop + 0.18;
+    if (along === 'x')
+      batch.emit('ashlar', boxGeo(len, 0.36, topThick + 0.34), 0, copeY, sign * half);
+    else batch.emit('ashlar', boxGeo(topThick + 0.34, 0.36, len), sign * half, copeY, 0);
+
+    /* 女墙：压顶石上一道连续的矮墙，垛口从它上面长出来。
+       只有一排孤立的方块、底下没有连续墙身时，看着是一排「摆上去的砖头」，
+       不是垛口——垛口的读法靠的是「连续女墙 + 等距缺口」这个组合。 */
+    const parapetH = 0.75;
+    const parapetBase = copeY + 0.18;
+    const parapetY = parapetBase + parapetH / 2;
+    if (along === 'x')
+      batch.emit('wall', boxGeo(len, parapetH, topThick), 0, parapetY, sign * half);
+    else batch.emit('wall', boxGeo(topThick, parapetH, len), sign * half, parapetY, 0);
+
+    /* 门洞抱框（批4）：两侧竖抱框，内外两面各一套。纯装饰——洞口尺寸分毫不动
+     * （collision.ts 的穿门断言依赖它）。原来还有一条横门额石带，券门化之后
+     * 它和券脸在券顶打架（叠成一块厚灰边），已去掉：券顶的石边交给券脸。 */
     const fz = thick / 2 + 0.2;
     if (frame) {
       for (const f of [-1, 1]) {
         if (along === 'x') {
           const zf = sign * half + f * fz;
-          gateBox('ashlar', GATE_ID, gateW + 1.7, 0.9, 0.4, 0, gateH + 0.45, zf);
           for (const ps of [-1, 1]) {
-            gateBox('ashlar', GATE_ID, 0.55, gateH, 0.4, ps * (gateW / 2 + 0.28), gateH / 2, zf);
+            batch.emit(
+              'ashlar',
+              boxGeo(0.55, springY, 0.4),
+              ps * (gateW / 2 + 0.28),
+              springY / 2,
+              zf,
+            );
           }
         } else {
           const xf = sign * half + f * fz;
-          gateBox('ashlar', GATE_ID, 0.4, 0.9, gateW + 1.7, xf, gateH + 0.45, 0);
           for (const ps of [-1, 1]) {
-            gateBox('ashlar', GATE_ID, 0.4, gateH, 0.55, xf, gateH / 2, ps * (gateW / 2 + 0.28));
+            batch.emit(
+              'ashlar',
+              boxGeo(0.4, springY, 0.55),
+              xf,
+              springY / 2,
+              ps * (gateW / 2 + 0.28),
+            );
           }
         }
       }
     }
 
-    // 垛口
+    // 垛口：站在女墙顶面上（原来按墙高算，1.05 埋在墙里只露 0.55）
+    const merlonY = parapetBase + parapetH;
     if (along === 'x') {
-      addMerlons(-half, sign * half, -gateW / 2 - 0.5, sign * half, height);
-      addMerlons(gateW / 2 + 0.5, sign * half, half, sign * half, height);
+      addMerlons(merlonSink, -half, sign * half, -gateW / 2 - 0.5, sign * half, merlonY);
+      addMerlons(merlonSink, gateW / 2 + 0.5, sign * half, half, sign * half, merlonY);
     } else {
-      addMerlons(sign * half, -half, sign * half, -gateW / 2 - 0.5, height);
-      addMerlons(sign * half, gateW / 2 + 0.5, sign * half, half, height);
+      addMerlons(merlonSink, sign * half, -half, sign * half, -gateW / 2 - 0.5, merlonY);
+      addMerlons(merlonSink, sign * half, gateW / 2 + 0.5, sign * half, half, merlonY);
     }
   }
 
@@ -1209,10 +1430,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   // gateW 取 GATE_HALF × 2：视觉门洞与 collision.ts 的门洞分段必须同宽，
   // 否则会出现「看得见门、走不过去」的经典静默缺陷。
   const OUTER = CITY_GEOMETRY.outerWall;
-  buildWallSide(OUTER, 10, 3.2, 'x', -1, GATE_HALF.outer * 2, 9.2, cityGroup);
-  buildWallSide(OUTER, 10, 3.2, 'x', 1, GATE_HALF.outer * 2, 9.2, cityGroup);
-  buildWallSide(OUTER, 10, 3.2, 'z', -1, GATE_HALF.outer * 2, 9.2, cityGroup);
-  buildWallSide(OUTER, 10, 3.2, 'z', 1, GATE_HALF.outer * 2, 9.2, cityGroup);
+  const cityWallBatch = createWallBatch();
+  buildWallSide(OUTER, 10, 3.2, 'x', -1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
+  buildWallSide(OUTER, 10, 3.2, 'x', 1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
+  buildWallSide(OUTER, 10, 3.2, 'z', -1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
+  buildWallSide(OUTER, 10, 3.2, 'z', 1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
   /* 四座外城门：指北针以 -Z 为北（小地图口径），故南 +Z、北 -Z、东 +X、西 -X。
    * yaw 必须把门楼局部 +Z 转到"门外"，匾额与檐灯才朝向城外。
    *
@@ -1226,16 +1448,36 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   // 内城
   const INNER = CITY_GEOMETRY.innerWall;
-  buildWallSide(INNER, 8, 2.4, 'x', -1, GATE_HALF.inner * 2, 7.2, cityGroup);
-  buildWallSide(INNER, 8, 2.4, 'x', 1, GATE_HALF.inner * 2, 7.2, cityGroup);
-  buildWallSide(INNER, 8, 2.4, 'z', -1, GATE_HALF.inner * 2, 7.2, cityGroup);
-  buildWallSide(INNER, 8, 2.4, 'z', 1, GATE_HALF.inner * 2, 7.2, cityGroup);
+  buildWallSide(INNER, 8, 2.4, 'x', -1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
+  buildWallSide(INNER, 8, 2.4, 'x', 1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
+  buildWallSide(INNER, 8, 2.4, 'z', -1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
+  buildWallSide(INNER, 8, 2.4, 'z', 1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
+  cityWallBatch.flush(cityGroup);
   buildGateTower(0, INNER, 0, 0.78, 'roofInner', null);
   buildGateTower(0, -INNER, Math.PI, 0.78, 'roofInner', null);
 
   // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
   if (gateModelEntries.length) {
-    loadModelBatch(GATE_MODEL_ASSETS['南薰門'].url, gateModelEntries, cityGroup);
+    /* 材质换名：GLB 里的 wall/ashlar/red… 直接换成城里的共享材质。
+       城台墙身因此和两侧城墙共用 matWall（同一张砖纹、同一个颜色），
+       不再是一块浅灰纯色板；压顶、台明换 matAshlar。
+       UV 按世界坐标重铺（每 4 米一循环），砖缝才和两侧墙接得上。 */
+    const gateModelMats = {
+      wall: matWall,
+      ashlar: matAshlar,
+      red: matRed,
+      red_dark: matRedDark,
+      wood: matWood,
+      gold: matGold,
+      roof: M(0x2f6b5f, { roughness: 0.55, metalness: 0.18 }),
+    };
+    loadModelBatch(
+      GATE_MODEL_ASSETS['南薰門'].url,
+      gateModelEntries,
+      cityGroup,
+      gateModelMats,
+      TEX_METERS,
+    );
   }
 
   /* ---- 门楼合批收口（批4）：每材质桶并成 1 个 mesh ---- */
@@ -1285,17 +1527,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  // 垛口合批
-  {
-    const merlonGeo = new THREE.BoxGeometry(1.7, 1.6, 0.8);
-    scaleBoxUV(merlonGeo, 1.7, 1.6, 0.8);
-    const merlonMesh = new THREE.InstancedMesh(merlonGeo, matWallDark, merlonMatrices.length);
-    merlonMatrices.forEach((m, i) => merlonMesh.setMatrixAt(i, m));
-    merlonMesh.instanceMatrix.needsUpdate = true;
-    merlonMesh.castShadow = true;
-    merlonMesh.receiveShadow = true;
-    cityGroup.add(merlonMesh);
-  }
+  // 垛口合批（外城 + 内城；皇城的在皇城墙建完后单独 flush，见 §5）
+  flushMerlons(merlonMatrices, cityGroup);
 
   /* ==========================================================================
    * 5. 宫殿
@@ -1374,15 +1607,49 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     'wenku-stage': 'hall-wenku.glb',
   };
 
+  /**
+   * 按**世界坐标**重铺盒式 UV：拿顶点法线挑主轴，把该面投到对应的两个世界轴上，
+   * 再除以 `meters` 得到「每 4 米一循环」的贴图密度。
+   *
+   * <p>Blender 导出的每个 box 面的 UV 都是 0..1，砖纹贴上去会被拉成整面一块
+   * （20 米宽的城台正面 = 一张砖纹放大 20 倍）。门楼换模后城台要和两侧城墙
+   * 用同一张 matWall，UV 必须按米重铺，砖缝才对得上。</p>
+   */
+  function reprojectBoxUV(geo: THREE.BufferGeometry, meters: number) {
+    const pos = geo.attributes.position;
+    const nor = geo.attributes.normal;
+    const uv = geo.attributes.uv;
+    if (!pos || !nor || !uv) return;
+    for (let i = 0; i < pos.count; i++) {
+      const ax = Math.abs(nor.getX(i));
+      const ay = Math.abs(nor.getY(i));
+      const az = Math.abs(nor.getZ(i));
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (ay >= ax && ay >= az) uv.setXY(i, x / meters, z / meters);
+      else if (ax >= az) uv.setXY(i, z / meters, y / meters);
+      else uv.setXY(i, x / meters, y / meters);
+    }
+    uv.needsUpdate = true;
+  }
+
   /** 批量换模入口：同一资产多实例只 load 一次，加载后把各实例几何按实例
    *  矩阵烘进世界坐标、按材质合并成大 mesh 挂到 parent——N 实例 × M 材质
    *  只占 M 个 draw call，与程序化合批同量级。strip 组中除 keep（匾额）外
    *  的程序化几何被替换并释放；strip 省略时只叠加（门楼：结构在构建期已
-   *  跳过）。加载失败静默兜底：程序化几何原样保留。 */
+   *  跳过）。加载失败静默兜底：程序化几何原样保留。
+   *
+   *  @param matMap 可选：把 GLB 里的材质名（wall/ashlar/red…）换成城里的共享
+   *         材质。门楼必须给——否则城台用 GLB 自带的浅灰纯色，和两侧的
+   *         砖纹城墙站在一起就是「一块白板堵在门洞上」。
+   *  @param uvMeters 可选：给 matMap 换上的材质重铺世界坐标 UV（砖纹按米）。 */
   function loadModelBatch(
     url: string,
     entries: { matrix: THREE.Matrix4; strip?: THREE.Group; keep?: THREE.Object3D }[],
     parent: THREE.Object3D,
+    matMap?: Record<string, THREE.Material>,
+    uvMeters = 0,
   ) {
     new GLTFLoader().load(
       url,
@@ -1418,12 +1685,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           }
         }
         const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+        const pick = (m: THREE.Material) => {
+          if (!matMap) return m;
+          const key = (m.name || '').split('.')[0].toLowerCase();
+          return matMap[key] ?? m;
+        };
         for (const e of entries) {
           for (const s of src) {
             const g = s.geo.clone().applyMatrix4(e.matrix);
-            const list = byMat.get(s.mat);
+            if (uvMeters > 0) reprojectBoxUV(g, uvMeters);
+            const mat = pick(s.mat);
+            const list = byMat.get(mat);
             if (list) list.push(g);
-            else byMat.set(s.mat, [g]);
+            else byMat.set(mat, [g]);
           }
         }
         for (const [mat, geos] of byMat) {
@@ -1559,13 +1833,32 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /** 计算宫殿朝向：面向城池中心 */
   const faceCenter = (x, z) => Math.atan2(-x, -z);
 
-  // 皇城墙
+  // 皇城墙（门洞同样走券门 + 券脸 + 抱框；皇城是玩家最常穿的一道门）
   {
     const R = CITY_GEOMETRY.royalWall;
-    buildWallSide(R, 12, 2.6, 'x', -1, GATE_HALF.royal * 2, 8.5, palaceGroup, false);
-    buildWallSide(R, 12, 2.6, 'x', 1, GATE_HALF.royal * 2, 8.5, palaceGroup, false);
-    buildWallSide(R, 12, 2.6, 'z', -1, GATE_HALF.royal * 2, 8.5, palaceGroup, false);
-    buildWallSide(R, 12, 2.6, 'z', 1, GATE_HALF.royal * 2, 8.5, palaceGroup, false);
+    const royalMerlons = [];
+    const royalWallBatch = createWallBatch();
+    for (const [along, sign] of [
+      ['x', -1],
+      ['x', 1],
+      ['z', -1],
+      ['z', 1],
+    ]) {
+      buildWallSide(
+        R,
+        12,
+        2.6,
+        along,
+        sign,
+        GATE_HALF.royal * 2,
+        8.5,
+        royalWallBatch,
+        true,
+        royalMerlons,
+      );
+    }
+    royalWallBatch.flush(palaceGroup);
+    flushMerlons(royalMerlons, palaceGroup);
   }
 
   // 主殿：数枢殿 → 核心数据（参数来自 city-layout.json）
