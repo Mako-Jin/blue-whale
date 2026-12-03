@@ -2,6 +2,7 @@ package com.bluewhale.crm.customer.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.customer.application.command.PoolAssignCommand;
@@ -56,8 +57,11 @@ public class CustomerPoolAppServiceImpl implements CustomerPoolAppService {
     public PageResult<CustomerView> page(CustomerQuery query, CrmActor actor) {
         assertGate();
         query.setPoolStatus(PoolStatus.IN_POOL.name());
-        long total = customerRepository.count(query);
-        List<CustomerView> views = customerRepository.page(query).stream()
+        // 公海按设计全员可见（客户已无负责人，领取是显式动作），因此显式传全量范围；
+        // 不用 effectiveDataScope 是为了让「这里故意不收口」在代码里看得见。
+        CrmDataScope scope = CrmDataScope.all(actor.getUserId());
+        long total = customerRepository.count(query, scope);
+        List<CustomerView> views = customerRepository.page(query, scope).stream()
                 .map(customer -> CustomerView.from(customer, actor.canViewSensitive()))
                 .toList();
         return PageResult.of(views, total, query.getCurrent(), query.getSize());

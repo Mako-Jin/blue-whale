@@ -2,6 +2,7 @@ package com.bluewhale.crm.customer.application.service.impl;
 
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.customer.application.command.AddressSaveCommand;
@@ -52,6 +53,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -97,9 +99,9 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     @Override
     public PageResult<CustomerView> page(CustomerQuery query, CrmActor actor) {
         assertGate();
-        applyDataScope(query, actor);
-        long total = customerRepository.count(query);
-        List<CustomerView> views = customerRepository.page(query).stream()
+        CrmDataScope scope = actor.effectiveDataScope();
+        long total = customerRepository.count(query, scope);
+        List<CustomerView> views = customerRepository.page(query, scope).stream()
                 .map(customer -> CustomerView.from(customer, actor.canViewSensitive()))
                 .toList();
         return PageResult.of(views, total, query.getCurrent(), query.getSize());
@@ -174,7 +176,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     @Transactional(rollbackFor = Exception.class)
     public CustomerView update(Long id, CustomerSaveCommand command, CrmActor actor) {
         assertGate();
-        Customer customer = requireCustomer(id, actor);
+        Customer customer = requireWritableCustomer(id, actor);
         if (customer.merged()) {
             throw CrmErrorCode.exception(CrmErrorCode.CUSTOMER_MERGED_READONLY);
         }
@@ -216,7 +218,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     @Transactional(rollbackFor = Exception.class)
     public CustomerView changeStatus(Long id, CustomerStatusCommand command, CrmActor actor) {
         assertGate();
-        Customer customer = requireCustomer(id, actor);
+        Customer customer = requireWritableCustomer(id, actor);
         if (customer.merged()) {
             CustomerStatus target = CustomerStatus.from(command.getStatus());
             if (target == CustomerStatus.MERGED) {
@@ -233,7 +235,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     @Transactional(rollbackFor = Exception.class)
     public CustomerView changeLevel(Long id, CustomerLevelCommand command, CrmActor actor) {
         assertGate();
-        Customer customer = requireCustomer(id, actor);
+        Customer customer = requireWritableCustomer(id, actor);
         customer.changeLevel(command.getLevel());
         customerRepository.update(customer);
         return CustomerView.from(customer, actor.canViewSensitive());
@@ -269,7 +271,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id, CrmActor actor) {
         assertGate();
-        Customer customer = requireCustomer(id, actor);
+        Customer customer = requireWritableCustomer(id, actor);
         customerRepository.delete(customer.getId());
     }
 
@@ -287,7 +289,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     public ContactView createContact(Long customerId, ContactSaveCommand command, CrmActor actor) {
         assertGate();
         actor.requireUserId();
-        Customer customer = requireCustomer(customerId, actor);
+        Customer customer = requireWritableCustomer(customerId, actor);
         assertWritable(customer);
         String name = requireText(command.getName(), "联系人姓名不能为空");
         String normalizedPhone = CustomerNormalizer.normalizePhone(command.getPhone());
@@ -325,7 +327,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
         assertGate();
         Contact contact = contactRepository.findById(contactId)
                 .orElseThrow(() -> CrmErrorCode.exception(CrmErrorCode.CONTACT_NOT_FOUND));
-        Customer customer = requireCustomer(contact.getCustomerId(), actor);
+        Customer customer = requireWritableCustomer(contact.getCustomerId(), actor);
         assertWritable(customer);
         String name = requireText(command.getName(), "联系人姓名不能为空");
         String normalizedPhone = CustomerNormalizer.normalizePhone(command.getPhone());
@@ -365,7 +367,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
         assertGate();
         Contact contact = contactRepository.findById(contactId)
                 .orElseThrow(() -> CrmErrorCode.exception(CrmErrorCode.CONTACT_NOT_FOUND));
-        requireCustomer(contact.getCustomerId(), actor);
+        requireWritableCustomer(contact.getCustomerId(), actor);
         if (Boolean.TRUE.equals(contact.getPrimary())) {
             throw CrmErrorCode.exception(CrmErrorCode.CONTACT_PRIMARY_CONFLICT,
                     "主联系人不能直接删除，请先指定其他联系人为主联系人");
@@ -386,7 +388,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     @Transactional(rollbackFor = Exception.class)
     public CustomerAddressView createAddress(Long customerId, AddressSaveCommand command, CrmActor actor) {
         assertGate();
-        Customer customer = requireCustomer(customerId, actor);
+        Customer customer = requireWritableCustomer(customerId, actor);
         assertWritable(customer);
         CustomerAddress address = new CustomerAddress();
         address.setCustomerId(customerId);
@@ -406,7 +408,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
         assertGate();
         CustomerAddress address = addressRepository.findById(addressId)
                 .orElseThrow(() -> CrmErrorCode.exception(CrmErrorCode.ADDRESS_NOT_FOUND));
-        Customer customer = requireCustomer(address.getCustomerId(), actor);
+        Customer customer = requireWritableCustomer(address.getCustomerId(), actor);
         assertWritable(customer);
         fillAddress(address, command);
         boolean shipping = Boolean.TRUE.equals(address.getDefaultShipping());
@@ -424,7 +426,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
         assertGate();
         CustomerAddress address = addressRepository.findById(addressId)
                 .orElseThrow(() -> CrmErrorCode.exception(CrmErrorCode.ADDRESS_NOT_FOUND));
-        requireCustomer(address.getCustomerId(), actor);
+        requireWritableCustomer(address.getCustomerId(), actor);
         addressRepository.delete(addressId);
     }
 
@@ -441,7 +443,7 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     @Transactional(rollbackFor = Exception.class)
     public CustomerProfileView saveProfile(Long customerId, ProfileSaveCommand command, CrmActor actor) {
         assertGate();
-        Customer customer = requireCustomer(customerId, actor);
+        Customer customer = requireWritableCustomer(customerId, actor);
         assertWritable(customer);
         validateDecisionChain(customerId, command.getDecisionChain());
         CustomerProfile profile = profileRepository.findByCustomerId(customerId)
@@ -491,19 +493,10 @@ public class CustomerAppServiceImpl implements CustomerAppService {
     }
 
     /**
-     * 应用数据范围：非全量角色只能查看本人负责的客户。
-     *
-     * @param query 查询条件
-     * @param actor 当前操作人
-     */
-    private void applyDataScope(CustomerQuery query, CrmActor actor) {
-        if (!actor.allDataScope()) {
-            query.setOwnerId(actor.getUserId() == null ? -1L : actor.getUserId());
-        }
-    }
-
-    /**
      * 加载客户并校验数据范围；越权按不存在处理。
+     *
+     * <p>按负责人或归属部门判定，与列表收口口径一致：列表能看到的客户，详情也必须能看，
+     * 否则会出现「列表有、点进去 404」的自相矛盾。</p>
      *
      * @param id 客户 ID
      * @param actor 当前操作人
@@ -515,11 +508,27 @@ public class CustomerAppServiceImpl implements CustomerAppService {
         }
         Customer customer = customerRepository.findById(id)
                 .orElseThrow(() -> CrmErrorCode.exception(CrmErrorCode.CUSTOMER_NOT_FOUND));
-        if (!actor.allDataScope()) {
-            Long userId = actor.getUserId();
-            if (userId == null || !userId.equals(customer.getOwnerId())) {
-                throw CrmErrorCode.exception(CrmErrorCode.CUSTOMER_NOT_FOUND);
-            }
+        if (!actor.canAccess(customer.getOwnerId(), customer.getDeptId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.CUSTOMER_NOT_FOUND);
+        }
+        return customer;
+    }
+
+    /**
+     * 加载客户并校验可写范围；越权按不存在处理。
+     *
+     * <p>写入比可见更严：只有全量范围或负责人本人可以改。部门范围放开的是「看得见同部门客户」，
+     * 不是「能改同事的客户」——否则一个销售只要和主管同部门，就能改掉主管名下客户的等级与状态。
+     * 需要部门级管理能力时应授予租户级角色，而不是放宽这一层。</p>
+     *
+     * @param id 客户 ID
+     * @param actor 当前操作人
+     * @return 客户
+     */
+    private Customer requireWritableCustomer(Long id, CrmActor actor) {
+        Customer customer = requireCustomer(id, actor);
+        if (!actor.allDataScope() && !Objects.equals(actor.getUserId(), customer.getOwnerId())) {
+            throw CrmErrorCode.exception(CrmErrorCode.CUSTOMER_NOT_FOUND);
         }
         return customer;
     }

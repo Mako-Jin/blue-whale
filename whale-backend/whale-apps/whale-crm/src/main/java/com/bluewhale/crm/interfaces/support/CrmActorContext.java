@@ -2,6 +2,7 @@ package com.bluewhale.crm.interfaces.support;
 
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import jakarta.servlet.http.HttpServletRequest;
 
 /**
@@ -9,6 +10,9 @@ import jakarta.servlet.http.HttpServletRequest;
  *
  * <p>服务不解析 JWT；若请求绕过网关、缺少 {@code X-User-Id}，则构建匿名操作人，
  * 由应用服务在执行写操作时失败关闭。</p>
+ *
+ * <p>数据范围由 {@link CrmDataScopeFilter} 在同请求内解析并挂到请求属性，
+ * 这里只负责取用；缺失时保持 {@code null}，操作人退回角色口径。</p>
  *
  * @author BlueWhale
  */
@@ -34,7 +38,19 @@ public final class CrmActorContext {
         return new CrmActor(userId,
                 WebHeaders.username(request),
                 WebHeaders.splitCodes(WebHeaders.header(request, WebHeaders.USER_ROLES)),
-                WebHeaders.splitCodes(WebHeaders.header(request, WebHeaders.PERMISSION_CODES)));
+                WebHeaders.splitCodes(WebHeaders.header(request, WebHeaders.PERMISSION_CODES)),
+                scopeOf(request));
+    }
+
+    /**
+     * 取过滤器解析出的数据范围。
+     *
+     * @param request 当前请求
+     * @return 数据范围；未解析时为 null
+     */
+    private static CrmDataScope scopeOf(HttpServletRequest request) {
+        Object attribute = request.getAttribute(CrmDataScopeFilter.ATTRIBUTE);
+        return attribute instanceof CrmDataScope scope ? scope : null;
     }
 
     /**

@@ -61,8 +61,8 @@ class CustomerPoolAppServiceImplTest {
     @Test
     @DisplayName("公海分页：强制附加公海状态条件")
     void shouldForcePoolStatusOnPage() {
-        when(customerRepository.count(any())).thenReturn(0L);
-        when(customerRepository.page(any())).thenReturn(List.of());
+        when(customerRepository.count(any(), any())).thenReturn(0L);
+        when(customerRepository.page(any(), any())).thenReturn(List.of());
         CustomerQuery query = new CustomerQuery();
 
         service.page(query, manager(1L));

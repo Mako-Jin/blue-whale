@@ -3,6 +3,7 @@ package com.bluewhale.crm.customer.infrastructure.persistence.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.customer.domain.model.Customer;
 import com.bluewhale.crm.customer.domain.model.CustomerLevel;
 import com.bluewhale.crm.customer.domain.model.CustomerQuery;
@@ -33,15 +34,16 @@ public class CustomerRepositoryImpl implements CustomerRepository {
     private final CustomerMapper customerMapper;
 
     @Override
-    public List<Customer> page(CustomerQuery query) {
+    public List<Customer> page(CustomerQuery query, CrmDataScope scope) {
         Page<CustomerEntity> page = customerMapper.selectPage(
-                new Page<>(Math.max(query.getCurrent(), 1L), Math.max(query.getSize(), 1L)), filter(query));
+                new Page<>(Math.max(query.getCurrent(), 1L), Math.max(query.getSize(), 1L)),
+                filter(query, scope));
         return page.getRecords().stream().map(this::toDomain).toList();
     }
 
     @Override
-    public long count(CustomerQuery query) {
-        return customerMapper.selectCount(filter(query));
+    public long count(CustomerQuery query, CrmDataScope scope) {
+        return customerMapper.selectCount(filter(query, scope));
     }
 
     @Override
@@ -196,7 +198,7 @@ public class CustomerRepositoryImpl implements CustomerRepository {
      * @param query 查询条件
      * @return Lambda 条件
      */
-    private LambdaQueryWrapper<CustomerEntity> filter(CustomerQuery query) {
+    private LambdaQueryWrapper<CustomerEntity> filter(CustomerQuery query, CrmDataScope scope) {
         LambdaQueryWrapper<CustomerEntity> wrapper = new LambdaQueryWrapper<>();
         if (StringUtils.hasText(query.getKeyword())) {
             wrapper.and(w -> w.like(CustomerEntity::getCustomerCode, query.getKeyword())
@@ -221,6 +223,7 @@ public class CustomerRepositoryImpl implements CustomerRepository {
         if (query.getOwnerId() != null) {
             wrapper.eq(CustomerEntity::getOwnerId, query.getOwnerId());
         }
+        applyScope(wrapper, scope);
         if (query.getCreatedFrom() != null) {
             wrapper.ge(CustomerEntity::getCreateTime, query.getCreatedFrom());
         }
@@ -228,6 +231,33 @@ public class CustomerRepositoryImpl implements CustomerRepository {
             wrapper.le(CustomerEntity::getCreateTime, query.getCreatedTo());
         }
         return wrapper.orderByDesc(CustomerEntity::getCreateTime);
+    }
+
+    /**
+     * 追加数据范围条件：负责人是本人，或归属部门在可见部门集合内。
+     *
+     * <p>两者用 {@code OR} 连接并整体加括号，避免与关键字、状态的 {@code AND} 混在一起
+     * 变成 {@code status = ? AND owner = ? OR dept IN (...)} —— 那样会把其他部门的
+     * 非目标状态数据一并放出来。部门集合为空时只按负责人收口，即「仅本人」。</p>
+     *
+     * @param wrapper 查询包装器
+     * @param scope 数据范围；空或全量表示不限制
+     */
+    private void applyScope(LambdaQueryWrapper<CustomerEntity> wrapper, CrmDataScope scope) {
+        if (scope == null || scope.all()) {
+            return;
+        }
+        Long selfId = scope.getUserId();
+        if (scope.getDeptIds().isEmpty()) {
+            wrapper.eq(CustomerEntity::getOwnerId, selfId == null ? -1L : selfId);
+            return;
+        }
+        wrapper.and(inner -> {
+            if (selfId != null) {
+                inner.eq(CustomerEntity::getOwnerId, selfId).or();
+            }
+            inner.in(CustomerEntity::getDeptId, scope.getDeptIds());
+        });
     }
 
     /**

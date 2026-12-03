@@ -1,6 +1,7 @@
 package com.bluewhale.crm.customer.application.service.impl;
 
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.config.CrmProperties;
 import com.bluewhale.crm.customer.application.service.CustomerImportExportAppService;
@@ -130,11 +131,9 @@ public class CustomerImportExportAppServiceImpl implements CustomerImportExportA
     public String export(CustomerQuery query, CrmActor actor) {
         assertGate();
         CustomerQuery condition = query == null ? new CustomerQuery() : query;
-        Long userId = actor.requireUserId();
-        if (!actor.allDataScope()) {
-            condition.setOwnerId(userId);
-        }
-        long total = customerRepository.count(condition);
+        // 导出与列表同口径：越权数据既不能出现在页面上，也不能从 CSV 里漏出去
+        CrmDataScope scope = actor.effectiveDataScope();
+        long total = customerRepository.count(condition, scope);
         int maxRows = properties.getCustomerExportMaxRows();
         if (total > maxRows) {
             throw CrmErrorCode.exception(CrmErrorCode.CUSTOMER_EXPORT_INVALID,
@@ -142,7 +141,7 @@ public class CustomerImportExportAppServiceImpl implements CustomerImportExportA
         }
         condition.setCurrent(1L);
         condition.setSize(maxRows);
-        List<CustomerCsv.Row> rows = customerRepository.page(condition).stream()
+        List<CustomerCsv.Row> rows = customerRepository.page(condition, scope).stream()
                 .map(customer -> toExportRow(customer))
                 .toList();
         return CustomerCsv.export(rows, actor.canViewSensitive());

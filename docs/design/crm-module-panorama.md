@@ -539,6 +539,15 @@ com.bluewhale.crm
 - 合同/订单/回款：按客户归属与负责人收口；财务字段只读。
 - 导出：独立权限码 + 脱敏 + 审计；超过阈值走异步任务。
 
+**落地方式（2026-12-03）**：`CrmDataScopeFilter` 在每个带身份请求上解析一次
+（`AuthDataScopeResolver` → auth 内网 `data-scope`，按 TTL 缓存、失败负缓存并降级为本人），
+结果挂到请求属性并由 `CrmActorContext` 装配进 `CrmActor`；应用层调 `actor.effectiveDataScope()`
+拿生效范围传给仓储，仓储统一生成 `(owner_id = 本人 OR dept_id IN 可见部门)`。
+范围与角色按「取宽」合并：auth 的 `ALL` 或 CRM 租户级业务角色任一成立即全量。
+失败一律收窄到本人，不存在「解析失败就放行全量」的分支。
+写操作比可见更严：`requireWritableCustomer` 要求全量范围或负责人本人，
+部门范围只放开「看得见同部门客户」，不放开「改同事的客户」。
+
 ---
 
 ## 十、非功能与安全

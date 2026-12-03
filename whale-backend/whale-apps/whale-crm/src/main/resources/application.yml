@@ -67,6 +67,15 @@ whale:
     follow-up-page-limit: ${WHALE_CRM_FOLLOW_UP_PAGE_LIMIT:100}
     contract-reference-enabled: ${WHALE_CRM_CONTRACT_REFERENCE_ENABLED:false}
     default-customer-level: ${WHALE_CRM_DEFAULT_CUSTOMER_LEVEL:C}
+    # 数据范围：每个带身份请求向 auth 内网解析一次「部门子树 + 默认范围」，按 TTL 缓存。
+    # auth 不可达时降级为本人范围（失败关闭），不会放行全量；enabled=false 退回纯角色口径。
+    data-scope:
+      enabled: ${WHALE_CRM_DATA_SCOPE_ENABLED:true}
+      cache-ttl-seconds: ${WHALE_CRM_DATA_SCOPE_CACHE_TTL_SECONDS:60}
+      failure-cache-ttl-seconds: ${WHALE_CRM_DATA_SCOPE_FAILURE_CACHE_TTL_SECONDS:5}
+      cache-max-entries: ${WHALE_CRM_DATA_SCOPE_CACHE_MAX_ENTRIES:5000}
+      connect-timeout-millis: ${WHALE_CRM_DATA_SCOPE_CONNECT_TIMEOUT:300}
+      read-timeout-millis: ${WHALE_CRM_DATA_SCOPE_READ_TIMEOUT:800}
     # 售后服务（M4 工单 / SLA）：D7 默认口径 P1 2h/8h、P2 4h/24h、P3 8h/72h，7×8 工作时段
     # （时间值必须加引号：YAML 1.1 把裸 `09:00` 当六十进制数解析成 540）
     service:

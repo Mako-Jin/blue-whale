@@ -1,5 +1,6 @@
 package com.bluewhale.crm.customer.domain.repository;
 
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.customer.domain.model.Customer;
 import com.bluewhale.crm.customer.domain.model.CustomerQuery;
 
@@ -15,20 +16,22 @@ import java.util.Optional;
 public interface CustomerRepository {
 
     /**
-     * 分页查询客户。
+     * 分页查询客户（按数据范围收口）。
      *
      * @param query 查询条件
+     * @param scope 数据范围；{@link CrmDataScope#all} 表示不做范围限制
      * @return 客户列表
      */
-    List<Customer> page(CustomerQuery query);
+    List<Customer> page(CustomerQuery query, CrmDataScope scope);
 
     /**
-     * 统计客户数量。
+     * 统计客户数量（按数据范围收口）。
      *
      * @param query 查询条件
+     * @param scope 数据范围；{@link CrmDataScope#all} 表示不做范围限制
      * @return 总条数
      */
-    long count(CustomerQuery query);
+    long count(CustomerQuery query, CrmDataScope scope);
 
     /**
      * 按主键查询。

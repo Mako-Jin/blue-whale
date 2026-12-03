@@ -2,6 +2,7 @@ package com.bluewhale.crm.customer.application.service.impl;
 
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.config.CrmProperties;
@@ -17,6 +18,7 @@ import com.bluewhale.crm.customer.domain.repository.CustomerRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -124,16 +126,19 @@ class CustomerImportExportAppServiceImplTest {
         contact.setPhone("13800138000");
         contact.setEmail("a@x.com");
         contact.setPrimary(true);
-        when(customerRepository.count(any())).thenReturn(1L);
-        when(customerRepository.page(any())).thenReturn(List.of(customer));
+        when(customerRepository.count(any(), any())).thenReturn(1L);
+        when(customerRepository.page(any(), any())).thenReturn(List.of(customer));
         when(contactRepository.list(1L)).thenReturn(List.of(contact));
         CustomerQuery query = new CustomerQuery();
         CrmActor sales = new CrmActor(7L, "sales", Set.of("crm_sales"),
                 Set.of(CrmPermissions.CUSTOMER_EXPORT));
+        ArgumentCaptor<CrmDataScope> scopeCaptor = ArgumentCaptor.forClass(CrmDataScope.class);
 
         String csv = service.export(query, sales);
 
-        assertEquals(7L, query.getOwnerId());
+        verify(customerRepository).count(any(), scopeCaptor.capture());
+        assertEquals(CrmDataScope.Level.SELF, scopeCaptor.getValue().getLevel());
+        assertEquals(7L, scopeCaptor.getValue().getUserId());
         assertTrue(csv.contains("138****8000"));
         assertTrue(csv.contains("a****@x.com"));
     }

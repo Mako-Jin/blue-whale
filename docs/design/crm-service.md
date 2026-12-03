@@ -140,7 +140,7 @@ com.bluewhale.crm
 
 | 项 | 计划 | 本波实现 | 原因 |
 |---|---|---|---|
-| M0-5 数据范围 | auth 内网 `data-scope` 接口 + 部门树 | 角色判定：`tenant_admin/crm_admin/crm_sales_manager/crm_analyst` 全量，其余仅本人 | **2026-12-03 auth 侧已提供** `GET /user/v1/internal/{id}/data-scope`（部门子树 + 角色 + ABAC 属性）；CRM 侧仍按角色安全降级，替换 `CrmActor.allDataScope()` 待接入 |
+| M0-5 数据范围 | auth 内网 `data-scope` 接口 + 部门树 | ✅ 已接入（2026-12-03）：`AuthDataScopeResolver`（TTL + 负缓存，失败降级本人）+ `CrmDataScopeFilter`（请求级解析注入 `CrmActor`）；客户列表/导出/详情按「负责人=本人 或 归属部门可见」收口，公海显式全量；角色与 ABAC 取宽合并 | 已完成（客户上下文）；其余上下文待各自仓储支持部门条件 |
 | M0-6 集成底座 | 合同/ERP/工作流/消息/文件/文档 6 个客户端 + outbox 重试 | V2 已建 outbox / 同步日志 / 外部引用 / 幂等四表；仅商机摘要端口真实接读，其余在 360 中声明“不可用” | 按里程碑分阶段接入，避免未联调的空壳客户端 |
 | M1-4 客户合并 | 合并预览 + 引用重写 | **已实现**：合并预览 + 执行，`MergeReferencePort` 端口下发 `sales` / `commerce` / `service` 三个适配器重写引用；合同域由 `ContractServiceMergeReferenceAdapter` 调 `whale-contract` 内网 `references/count`、`references/rewrite`（`biz_type=CRM_CUSTOMER`）重写「合同服务」引用，受 `whale.crm.contract.enabled` 开关控制（默认 `false`） | 权限 1831 |
 | M1-9 导入导出 | CSV 预检 + 异步导出 | **已实现**：CSV 解析/预检/落库与导出，受 `customer-import-max-rows` / `customer-export-max-rows` 限制，展示侧掩码 | 权限 1832–1833；异步任务与 `whale-file` 联通后置 |

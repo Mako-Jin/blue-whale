@@ -3,6 +3,7 @@ package com.bluewhale.crm.customer.application.service.impl;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.crm.common.CrmActor;
+import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.CrmErrorCode;
 import com.bluewhale.crm.common.CrmPermissions;
 import com.bluewhale.crm.config.CrmProperties;
@@ -32,6 +33,7 @@ import com.bluewhale.crm.customer.domain.repository.CustomerRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -150,24 +152,44 @@ class CustomerAppServiceImplTest {
     }
 
     @Test
-    @DisplayName("分页查询：非全量角色强制按本人过滤")
+    @DisplayName("分页查询：非全量角色的范围以「本人」传给仓储")
     void shouldApplyDataScopeOnPage() {
-        when(customerRepository.count(any())).thenReturn(1L);
-        when(customerRepository.page(any())).thenReturn(List.of(existingCustomer(1L, 7L)));
+        when(customerRepository.count(any(), any())).thenReturn(1L);
+        when(customerRepository.page(any(), any())).thenReturn(List.of(existingCustomer(1L, 7L)));
         CustomerQuery query = new CustomerQuery();
+        ArgumentCaptor<CrmDataScope> scopeCaptor = ArgumentCaptor.forClass(CrmDataScope.class);
 
         PageResult<CustomerView> result = service.page(query, sales(7L));
 
-        assertEquals(7L, query.getOwnerId());
+        verify(customerRepository).count(any(), scopeCaptor.capture());
+        assertEquals(CrmDataScope.Level.SELF, scopeCaptor.getValue().getLevel());
+        assertEquals(7L, scopeCaptor.getValue().getUserId());
         assertEquals(1, result.getTotal());
         assertEquals(1, result.getRecords().size());
     }
 
     @Test
+    @DisplayName("部门范围：同部门客户可读，但写操作仍限负责人本人")
+    void deptScopeReadsPeerCustomerButCannotWriteIt() {
+        Customer peer = existingCustomer(5L, 9L);
+        peer.setDeptId(10L);
+        when(customerRepository.findById(5L)).thenReturn(Optional.of(peer));
+        when(contactRepository.list(5L)).thenReturn(List.of());
+        CrmActor deptActor = new CrmActor(7L, "sales", Set.of("crm_sales"), Set.of(),
+                CrmDataScope.of(7L, 10L, List.of(10L), CrmDataScope.Level.DEPT));
+
+        assertEquals(0, service.listContacts(5L, deptActor).size());
+        BizException exception = assertThrows(BizException.class,
+                () -> service.update(5L, customerCommand("改名", null), deptActor));
+        assertEquals(CrmErrorCode.CUSTOMER_NOT_FOUND, exception.getCode());
+        verify(customerRepository, never()).update(any());
+    }
+
+    @Test
     @DisplayName("分页查询：销售主管可见全量，不改写负责人条件")
     void shouldKeepQueryForAllDataScope() {
-        when(customerRepository.count(any())).thenReturn(0L);
-        when(customerRepository.page(any())).thenReturn(List.of());
+        when(customerRepository.count(any(), any())).thenReturn(0L);
+        when(customerRepository.page(any(), any())).thenReturn(List.of());
         CustomerQuery query = new CustomerQuery();
 
         service.page(query, manager(1L));
