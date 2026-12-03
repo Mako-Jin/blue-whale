@@ -84,13 +84,24 @@ def _fix_roof_normals(mesh):
 
 
 def _hip_roof(scene, name, ex, ey, rx, height, base_z, material, lift,
-              n_longs=16, u_levels=5, amp=0.17, ridge_h=0.20, corner_lift=0.34):
+              n_longs=16, u_levels=5, amp=0.17, ridge_h=0.20, corner_lift=0.42,
+              k=1.0, corner_span=0.55, corner_plateau=1.25):
     """庑殿顶：檐口矩形(ex,ey) → 正脊半长 rx，四坡带瓦垄。
 
     参数化：u ∈ [0,1] 檐→脊（举折 h=H·u^1.7 + 起翘 lift·e^-4u）；
     s ∈ [0,1] 沿檐口（垄向）。瓦垄用 1-cos 半圆截面，靠近正脊自然收薄。
-    s=0 / s=1 两列抬高 ridge_h 形成垂脊；两端 38% 额外抬 corner_lift
+    s=0 / s=1 两列抬高 ridge_h 形成垂脊；两端额外抬 corner_lift
     形成「角部起翘」——中式屋顶的剪影全靠这一翘。
+
+    <b>三条细部幅度必须乘 k（殿身缩放）</b>：amp / ridge_h / corner_lift 原来是
+    绝对米数，主殿（k=1）上比例正常，可侧殿 k=0.72、小阁 k=0.5 时同一组数值
+    相对屋面宽了 2 倍——屋面檐口只有 4.5m 半宽却要翘 0.34m，四角就成了四根
+    上翘的尖针（P9 走查问题③）。瓦垄间距本来就是 1.15·k，所以幅度也按 k 走，
+    比例才与主殿一致。
+
+    起翘曲线也从 c² 放缓到 c^1.6、过渡区从檐口外侧 38% 放宽到 45%：
+    c² 的斜率在 c→1 处最大，视觉上最后十分之一檐口"突然"翘起，像折断的角；
+    c^1.6 在中间就抬起、末端更平，是整条檐口缓缓上扬、角部最高。
 
     瓦垄必须按**檐口**等距排布（x = 檐口坐标），到脊部被坡面宽度裁掉（排山），
     不能按当前层宽度归一化——那样垄会呈扇形放射，像一把扇子（第二版即此）。
@@ -98,9 +109,27 @@ def _hip_roof(scene, name, ex, ey, rx, height, base_z, material, lift,
 
     注意：不调 shade_smooth。瓦垄的辨识度全靠棱线明暗，平滑插值会把它抹成
     一块光板（第一版就是这么失败的：8cm 起伏 + 全平滑 = 完全看不出垄）。
+
+    :return: (对象, eave_z) —— eave_z(s) 给出檐口（u=0）在垄向 s 处的高度，
+             供脊兽/走兽坐上去，免得缩放后它们陷进瓦里或浮在半空。
     """
     verts, faces = [], []
     seg = 2 * n_longs  # 每条垄两段（脊/沟），保证起伏
+
+    amp_k, ridge_k, corner_k = amp * k, ridge_h * k, corner_lift * k
+
+    def corner_ratio(s):
+        """s 处的角部权重：檐口中间 0，两端 1，过渡区宽 (1-corner_span)。
+
+        两处整形，都是为了"翘檐角"而不是"翘针尖"：
+        ① 先放大 corner_plateau 倍再钳到 1——最外侧约 20% 的檐口落到同一高度，
+           形成一小段平直的上扬檐口（真实角梁抬起的样子）；
+        ② 再过一遍 smoothstep，让过渡两端导数都为 0——中间不会突然折起，
+           末端也不会在最后一个顶点上留一个尖。
+        """
+        raw = max(0.0, abs(2.0 * s - 1.0) - corner_span) / (1.0 - corner_span)
+        c = min(1.0, raw * corner_plateau)
+        return c * c * (3.0 - 2.0 * c)
 
     def add_side(axis, sign):
         base = len(verts)
@@ -112,10 +141,9 @@ def _hip_roof(scene, name, ex, ey, rx, height, base_z, material, lift,
             for j in range(seg + 1):
                 s = j / seg
                 wave = 0.5 - 0.5 * cos(2 * pi * n_longs * s)
-                bump = amp * (1.0 - u) * wave
-                edge = ridge_h * (1.0 - u) if (j == 0 or j == seg) else 0.0
-                c = max(0.0, abs(2.0 * s - 1.0) - 0.62) / 0.38
-                corner = corner_lift * (1.0 - u) * (c ** 2.0)
+                bump = amp_k * (1.0 - u) * wave
+                edge = ridge_k * (1.0 - u) if (j == 0 or j == seg) else 0.0
+                corner = corner_k * (1.0 - u) * corner_ratio(s)
                 z = base_z + z0 + bump + edge + corner
                 if axis == 'y':
                     xp = (-1.0 + 2.0 * s) * ex
@@ -145,7 +173,14 @@ def _hip_roof(scene, name, ex, ey, rx, height, base_z, material, lift,
     o = bpy.data.objects.new(name, mesh)
     scene.collection.objects.link(o)
     o.data.materials.append(material)
-    return o
+
+    def eave_z(s):
+        """檐口（u=0）在垄向 s 处的实际高度：瓦垄起伏 + 垂脊 + 起翘。"""
+        wave = 0.5 - 0.5 * cos(2 * pi * n_longs * s)
+        edge = ridge_k if (s <= 1e-9 or s >= 1.0 - 1e-9) else 0.0
+        return base_z + lift + amp_k * wave + edge + corner_k * corner_ratio(s)
+
+    return o, eave_z
 
 
 def _balustrade(scene, hx, hy, top_z, mat, gap_half, s):
@@ -341,23 +376,31 @@ def build_scene(W, D, K, roof_hex, body_hex, col_n):
             _cyl(f'colbase_{i}_{sy}', col_r * 1.3, 0.34 * S, cx, cy, 0.17 * S, M_STONE, 12)
 
     # ---- 重檐屋顶：瓦垄 + 垂脊（举折曲线；檐口宽度与程序化 (w±n)*S 同口径）----
+    # 细部幅度（瓦垄起伏/垂脊/起翘）统一传 k=S：侧殿与小阁的屋面尺寸按 S 缩，
+    # 幅度不缩就会翘成尖针（见 _hip_roof 注释）。
     roof_base = BASE_H + BODY_H + 0.75 * S
     lower_ex, lower_ey = (w + 12 * S) / 2, (d + 12 * S) / 2
     n_low = max(8, min(26, int(round((w + 12 * S) / (1.15 * S)))))
-    _hip_roof(scene, 'roof_lower', lower_ex, lower_ey, (w + 2 * S) / 2,
-              2.3 * S, roof_base, M_ROOF, 0.24 * S, n_longs=n_low, u_levels=5)
+    _, eave_z_lower = _hip_roof(
+        scene, 'roof_lower', lower_ex, lower_ey, (w + 2 * S) / 2,
+        2.3 * S, roof_base, M_ROOF, 0.24 * S, n_longs=n_low, u_levels=5, k=S)
 
     up_ex, up_ey = (w + 2 * S) * 0.43, (d + 2 * S) * 0.43
     n_up = max(6, int(n_low * 0.58))
     _hip_roof(scene, 'roof_upper', up_ex, up_ey, (w + 2 * S) * 0.31,
-              2.9 * S, roof_base + 2.3 * S, M_ROOF, 0.24 * S, n_longs=n_up, u_levels=4)
+              2.9 * S, roof_base + 2.3 * S, M_ROOF, 0.24 * S, n_longs=n_up, u_levels=4, k=S)
 
     # ---- 檐角脊兽：下檐四角各三只（沿垂脊方向向内上方排开）----
-    z_corner = roof_base + 0.24 * S + 0.18 * S
+    # 坐高必须取"该点檐口实际瓦面高度"：起翘随 k 缩放后，固定写死的高度
+    # 在 k=0.5 的小阁上会让脊兽浮在半空、在 k=1 的主殿上又陷进瓦里。
     for sx in (-1, 1):
         for sy in (-1, 1):
-            _roof_beasts(sx * (lower_ex - 0.55 * S), sy * (lower_ey - 0.55 * S), z_corner,
-                         S, M_GOLD, f'{sx}_{sy}', -sx * 0.60, -sy * 0.60)
+            bx, by = sx * (lower_ex - 0.55 * S), sy * (lower_ey - 0.55 * S)
+            # 脊兽站在前/后坡靠近角部的位置，垄向参数按 x 取（前坡的 s 沿 x）。
+            # 它在檐口内侧 0.55S 处，实际瓦面比檐口略高（举折），差 ~1cm，忽略。
+            s_beast = (bx / lower_ex + 1.0) / 2.0 if lower_ex > 1e-6 else 0.0
+            z_corner = eave_z_lower(min(1.0, max(0.0, s_beast)))
+            _roof_beasts(bx, by, z_corner, S, M_GOLD, f'{sx}_{sy}', -sx * 0.60, -sy * 0.60)
 
     # ---- 正脊 + 鸱吻 ----
     ridge_z = roof_base + 2.3 * S + 2.9 * S + 0.31 * S
