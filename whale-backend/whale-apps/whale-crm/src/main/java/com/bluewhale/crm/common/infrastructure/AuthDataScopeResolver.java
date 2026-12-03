@@ -5,6 +5,7 @@ import com.bluewhale.crm.common.CrmDataScope;
 import com.bluewhale.crm.common.DataScopeResolver;
 import com.bluewhale.crm.config.CrmDataScopeProperties;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.core.ParameterizedTypeReference;
@@ -72,6 +73,7 @@ public class AuthDataScopeResolver implements DataScopeResolver {
      * @param discoveryClient 服务发现客户端
      * @param properties 解析配置
      */
+    @Autowired
     public AuthDataScopeResolver(DiscoveryClient discoveryClient, CrmDataScopeProperties properties) {
         this(discoveryClient, properties, null);
     }
