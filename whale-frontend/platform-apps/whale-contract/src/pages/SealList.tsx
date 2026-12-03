@@ -298,12 +298,12 @@ export default function SealList() {
               {t('common.edit')}
             </Button>
           ) : null}
-          {hasPermission('sys:contract:seal:grant') ? (
+          {record.sealType !== 'SIGNATURE' && hasPermission('sys:contract:seal:grant') ? (
             <Button type="link" size="small" onClick={() => openGrant(record)}>
               {t('common.grant')}
             </Button>
           ) : null}
-          {hasPermission('sys:contract:seal:list') ? (
+          {record.sealType !== 'SIGNATURE' && hasPermission('sys:contract:seal:list') ? (
             <Button type="link" size="small" onClick={() => void openGrantList(record)}>
               {t('common.grantRecords')}
             </Button>
