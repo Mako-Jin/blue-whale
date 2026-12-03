@@ -133,7 +133,10 @@ public class RateLimitGlobalFilter implements GlobalFilter, Ordered {
         }
         String clientId = resolveClientId(exchange);
         LimitRule rule = resolveRule(matchRule(exchange.getRequest().getPath().value()), clientId);
-        return redisTemplate.execute(INCR_WITH_EXPIRE, List.of(rule.key), rule.windowSeconds)
+        // 脚本参数必须传字符串：ReactiveStringRedisTemplate 的脚本参数序列化器是 StringRedisSerializer，
+        // 直接传 Integer 会抛 "Cannot serialize value of type java.lang.Integer"，被 onErrorResume
+        // 捕获后降级放行，表现为限流静默失效。
+        return redisTemplate.execute(INCR_WITH_EXPIRE, List.of(rule.key), String.valueOf(rule.windowSeconds))
                 .next()
                 // 脚本异常返回空时按「窗口内首个请求」处理，避免请求悬挂
                 .defaultIfEmpty(1L)

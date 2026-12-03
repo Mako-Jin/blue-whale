@@ -253,6 +253,23 @@ class RateLimitGlobalFilterTest {
         assertEquals(-190, filter.getOrder());
     }
 
+    @Test
+    @DisplayName("filter：Lua 脚本参数以字符串传入，避免 StringRedisSerializer 无法序列化 Integer 而静默失效")
+    void shouldPassWindowSecondsAsString() {
+        MockServerWebExchange exchange = buildExchange();
+        stubCount(1L);
+        when(chain.filter(any())).thenReturn(Mono.empty());
+
+        filter.filter(exchange, chain).block();
+
+        ArgumentCaptor<Object[]> argsCaptor = ArgumentCaptor.forClass(Object[].class);
+        verify(redisTemplate).execute(any(RedisScript.class), anyList(), argsCaptor.capture());
+        Object[] args = argsCaptor.getValue();
+        assertEquals(1, args.length, "Lua 脚本仅需窗口秒数一个参数");
+        assertTrue(args[0] instanceof String, "脚本参数须为 String，否则 ReactiveStringRedisTemplate 序列化失败");
+        assertTrue(((String) args[0]).matches("\\d+"), "窗口秒数参数须为数字字符串");
+    }
+
     /**
      * 捕获本次请求实际使用的 Redis 限流计数键
      *

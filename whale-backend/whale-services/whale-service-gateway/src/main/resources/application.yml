@@ -183,39 +183,39 @@ whale:
         - path-pattern: /music/stream/**
           limit: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_STREAM:120}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_STREAM_WINDOW_SECONDS:60}
-        # Wave 5.75 评论与收藏按用户写操作，单独收紧阈值
-        - path-pattern: /music/song/*/comment
+        # Wave 5.75 评论与收藏按用户写操作，单独收紧阈值（路径须含 /v1 版本段，否则规则永不命中）
+        - path-pattern: /music/v1/song/*/comment
           limit: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_COMMENT:20}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_COMMENT_WINDOW_SECONDS:60}
         # Wave 5.75 M5-4 播放票据签发：防止刷票与歌曲探测（正常播放一次播放仅签发一次）
-        - path-pattern: /music/play/ticket
+        - path-pattern: /music/v1/play/ticket
           limit: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_TICKET:60}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_TICKET_WINDOW_SECONDS:60}
         # Wave 5.75 M5-4 收藏 / 取消收藏：写操作防刷（幂等但会触发计数回写）
-        - path-pattern: /music/song/*/like
+        - path-pattern: /music/v1/song/*/like
           limit: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_LIKE:30}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_MUSIC_LIKE_WINDOW_SECONDS:60}
         # Wave 5.77 视频流：一次播放会发起多次 Range 请求，按路径独立阈值防止直连刷流
         - path-pattern: /video/stream/**
           limit: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_STREAM:120}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_STREAM_WINDOW_SECONDS:60}
-        # Wave 5.77 播放票据签发（单个 / 批量）：防止刷票与内容探测
-        - path-pattern: /video/play/ticket
+        # Wave 5.77 播放票据签发（单个 / 批量）：防止刷票与内容探测（路径须含 /v1 版本段）
+        - path-pattern: /video/v1/play/ticket
           limit: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_TICKET:60}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_TICKET_WINDOW_SECONDS:60}
         # Wave 5.77 评论发表：按用户写操作，单独收紧阈值
-        - path-pattern: /video/content/*/comment
+        - path-pattern: /video/v1/content/*/comment
           limit: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_COMMENT:20}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_COMMENT_WINDOW_SECONDS:60}
         # Wave 5.77 点赞 / 收藏：写操作防刷（幂等但会触发计数回写）
-        - path-pattern: /video/content/*/like
+        - path-pattern: /video/v1/content/*/like
           limit: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_LIKE:30}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_LIKE_WINDOW_SECONDS:60}
-        - path-pattern: /video/content/*/favorite
+        - path-pattern: /video/v1/content/*/favorite
           limit: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_LIKE:30}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_LIKE_WINDOW_SECONDS:60}
-        # Wave 5.77 上传代理（若前端经网关调用文件上传）：收紧阈值
-        - path-pattern: /video/upload/**
+        # Wave 5.77 上传实际经文件服务 /file/v1/upload：按该真实路径收紧阈值
+        - path-pattern: /file/v1/upload
           limit: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_UPLOAD:20}
           window-seconds: ${WHALE_GATEWAY_RATE_LIMIT_VIDEO_UPLOAD_WINDOW_SECONDS:60}
     # T4 熔断降级（轻量实现，由 CircuitBreakerGlobalFilter 执行）：
