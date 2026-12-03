@@ -23,6 +23,7 @@
 
 import * as THREE from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
+import { createScreenHalls, HALL_BASE_W } from './screen-hall';
 
 /**
  * 每世界单位对应的屏风像素数。
@@ -178,6 +179,25 @@ export interface ScreenLayerHandle {
    * 收放本身仍由 world-screen-fade.mjs 专门验收。</p>
    */
   setFadeEnabled: (on: boolean) => void;
+  /**
+   * 只显示某一面屏风（含它的告示亭），其余全部收起；传 null 恢复。
+   *
+   * <p>截图评审用：附近殿坊的屏风与亭子都是实心的，会糊满画面，
+   * 而 CSS3D 的 display 每帧被渲染器重置、亭子又是 WebGL 实体，藏不掉。</p>
+   */
+  debugSolo: (id: string | null) => void;
+  /**
+   * 屏风实体感计数（e2e 用）：屏风数 / 底座数 / 接触阴影数 / 当前处于背面的数量。
+   *
+   * <p>正反面切换与脚下暗斑都不体现在 DOM 尺寸上，只能读这里。</p>
+   */
+  stats: () => {
+    screens: number;
+    halls: number;
+    shadows: number;
+    back: number;
+    list: { id: string; x: number; z: number; facing: number; front: boolean }[];
+  };
   dispose: () => void;
 }
 
@@ -205,16 +225,13 @@ const SCREEN_VISIBLE_FAR = 30;
 const SCREEN_VISIBLE_NEAR = 22;
 
 /**
- * 屏风底边离地高度（米）——它决定屏风插进底座槽口多深。
+ * 屏风底边离地高度（米）——它决定屏风插进石台多深。
  *
  * <p>原来屏风中心 y=1.55、中屏高 2.1，底边就悬在地面上方半米，配着 drop-shadow
- * 看就是一块纸板飘着。屏风在城里的身份是"立在街边的告示屏"，底边必须落进底座里，
- * 所以构造时统一把底边压到 16cm（底座高 22cm，屏风插进去 6cm）。</p>
+ * 看就是一块纸板飘着。屏风在城里的身份是"挂在告示亭里的那块板"，底边必须落进石台，
+ * 所以构造时统一把底边压到 16cm（石台高 22cm，屏风插进去 6cm）。</p>
  */
 const SCREEN_FOOT_LIFT = 0.16;
-
-/** 底座厚度（米）：矮木座，顶面接住屏风底边 */
-const PEDESTAL_H = 0.22;
 
 /**
  * 允许的贴地修正幅度（米）。
@@ -269,6 +286,8 @@ class Screen {
   private focusOn = false;
   /** 上次写进 style 的距离淡入值；相同就跳过，避免每帧触发样式重算 */
   private distFade = 1;
+  /** 相机当前是否在屏风正面（false = 背面，显示木背板） */
+  private faceFront = true;
 
   constructor(spec: ScreenSpec, resolveLabel: (text: string) => string = (text) => text) {
     this.spec = spec;
@@ -331,6 +350,16 @@ class Screen {
 
     paper.append(head, body, foot);
     el.appendChild(paper);
+
+    /* 背面：CSS3D 的元素是单面片，从背后看到的是<b>镜像的纸面</b>——
+       文字反着、表格反着，一眼就是贴图。真实屏风背面是木板加横枨，
+       这里补一块只在"相机在背面"时显示的背板（切换见 setFace）。
+       用 DOM 覆盖而不是 backface-visibility + preserve-3d：后者要求
+       .bws-screen 设 transform-style: preserve-3d，而它的 filter: drop-shadow
+       会强制把 transform-style 打回 flat（CSS 规范），整条路走不通。 */
+    const back = document.createElement('div');
+    back.className = 'bws-back';
+    el.appendChild(back);
 
     this.el = el;
     this.body = body;
@@ -416,11 +445,41 @@ class Screen {
     return this.distFade;
   }
 
-  /** 底座在 InstancedMesh 里的实例序号；-1 = 没分到（超上限） */
-  pedestalIndex = -1;
+  /**
+   * 切换正/背面。
+   *
+   * <p>CSS3D 元素没有背面几何，从背后看就是一块水平翻转的纸面——字全是反的。
+   * 真实屏风背面是木框加横枨，所以相机绕到背面时盖一块背板（见 .bws-back）。</p>
+   *
+   * <p>由调用方带滞回地调（见 {@link updateDistanceFade}），这里只负责"变没变"。</p>
+   *
+   * @returns 是否真的切换了（false = 状态没变，不必动 DOM）
+   */
+  setFace(front: boolean): boolean {
+    if (front === this.faceFront) {
+      return false;
+    }
+    this.faceFront = front;
+    this.el.dataset.face = front ? 'front' : 'back';
+    return true;
+  }
 
-  /** 这块屏风的底座矩阵（世界坐标已烘进去）：显隐切换时按它写回 */
-  readonly pedestalMatrix = new THREE.Matrix4();
+  /** 当前是否显示正面（调试/e2e 用） */
+  isFront(): boolean {
+    return this.faceFront;
+  }
+
+  /** 告示亭在 InstancedMesh 里的实例序号；-1 = 没分到（超上限） */
+  hallIndex = -1;
+
+  /** 这座亭子的实例矩阵（世界坐标已烘进去）：显隐切换时按它写回 */
+  readonly hallMatrix = new THREE.Matrix4();
+
+  /** 接触阴影在 InstancedMesh 里的实例序号；-1 = 没分到（超上限） */
+  shadowIndex = -1;
+
+  /** 接触阴影矩阵：显隐切换时按它写回 */
+  readonly shadowMatrix = new THREE.Matrix4();
 
   sizeWorld(): { w: number; h: number } {
     return SCREEN_SIZES[this.spec.size ?? 'medium'];
@@ -570,72 +629,173 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   const screens = new Map<string, Screen>();
   /** 距离/视线收放总开关（默认开；e2e 可用 setFadeEnabled(false) 关掉，见接口注释） */
   let fadeEnabled = true;
+  /**
+   * 只显示某一面屏风（截图评审/调试用）。
+   *
+   * <p>为什么需要：屏风是 CSS3D、亭子是 WebGL，两者都是"实心的"——
+   * 想给某座亭子拍一张干净的特写，附近殿坊的屏风与亭子会糊满画面，
+   * 而 CSS3D 的 display 每帧会被渲染器重置（只能用 visibility），
+   * 亭子更是 WebGL 实体，藏不掉。这里直接让收放逻辑把其他屏风连同亭子一起收掉。</p>
+   */
+  let soloId: string | null = null;
 
   /**
-   * 屏风底座：全城共用 1 个 InstancedMesh（1 DC），尺寸差异靠实例矩阵缩放。
+   * 告示亭：每面屏风一座真亭子（石台/柱/枋/瓦顶），2 个 InstancedMesh。
    *
-   * <p>为什么要有它：屏风是 CSS3D 元素，在 WebGL 里没有任何几何，贴地之后
-   * 仍然像"一片纸立在地上"。加一块矮木座，屏风就是插在座子里的告示屏，
-   * 底座还会被主渲染器正常遮挡、正常投影，城池的实体感才对得上。</p>
+   * <p>为什么要有它：屏风是 CSS3D 元素，在 WebGL 里没有任何几何——贴地之后
+   * 像"一片纸立在地上"，绕到侧面就是一张纸。给它一座真亭子，屏风才是
+   * "挂在亭子中间的那块板"，从任何角度看都是城里的一个实体。</p>
    *
-   * <p>上限 64：屏风现有 31 块，留一倍余量；超出的直接不画底座（宁可少个座，
+   * <p>上限 64：屏风现有 31 块，留一倍余量；超出的直接不画亭子（宁可少座，
    * 不能在运行中重建 InstancedMesh）。</p>
    */
-  const PEDESTAL_MAX = 64;
-  const pedestalGeo = new THREE.BoxGeometry(1, 1, 1);
-  const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x3b2717, roughness: 0.93 });
-  const pedestals = new THREE.InstancedMesh(pedestalGeo, pedestalMat, PEDESTAL_MAX);
-  pedestals.name = 'bww-screen-pedestals';
-  pedestals.count = 0;
-  pedestals.castShadow = true;
-  pedestals.receiveShadow = true;
-  pedestals.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  scene.add(pedestals);
+  const HALL_MAX = 64;
+  const halls = createScreenHalls(scene, HALL_MAX);
   /** 复用同一个矩阵拼装对象，避免每次 add 都新建 */
-  const pedestalDummy = new THREE.Object3D();
+  const hallDummy = new THREE.Object3D();
 
   /**
-   * 给一面屏风放底座。
+   * 屏风脚下的接触阴影：一块贴地的柔和暗斑。
    *
-   * <p>底座顶面比屏风底边高 {@link SCREEN_FOOT_LIFT}：屏风下沿插进座子里，
-   * 不是"摆在上面"——摆在上面会因为 CSS3D 永远画在最上层而露一条缝。</p>
+   * <p>屏风本体是 CSS3D，WebGL 里一个三角形都没有，所以它<b>不投影</b>——
+   * 阳光明明从侧面来，地上却什么都没有，加上底座投出的一小块硬阴影，
+   * 整块屏风看着像"贴"在地面上的一张贴纸。这里补一圈软暗斑（模拟 AO），
+   * 让屏风与地面之间有过渡。</p>
+   *
+   * <p>为什么不用真阴影：真阴影要 castShadow + 一份几何，屏风没有几何；
+   * 而 CSS3D 层永远画在 WebGL 之上，阴影画在屏风下沿反而会被屏风自己盖住。
+   * 一块带径向渐变的贴地平面是唯一能同时满足"软""不穿帮""1 个 DC"的做法。</p>
+   *
+   * <p>上限同样 64，与底座一致；超出直接不画。</p>
    */
-  function placePedestal(screen: Screen): void {
-    if (pedestals.count >= PEDESTAL_MAX) {
+  const SHADOW_MAX = 64;
+  const shadowGeo = new THREE.PlaneGeometry(1, 1);
+  shadowGeo.rotateX(-Math.PI / 2);
+  const shadowMat = new THREE.MeshBasicMaterial({
+    map: createContactShadowTexture(),
+    color: 0x120c05,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    /* 不受色调映射：ACES 会把这块纯黑的软阴影提亮成灰雾，
+       而它本来就该是"地面变暗一点"，不是受光物体。 */
+    toneMapped: false,
+  });
+  const screenShadows = new THREE.InstancedMesh(shadowGeo, shadowMat, SHADOW_MAX);
+  screenShadows.name = 'bww-screen-shadows';
+  screenShadows.count = 0;
+  screenShadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  /* 关掉视锥剔除：实例矩阵会随屏风显隐在"地面"和"地下 500 米"之间跳，
+     包围球算不准；64 个实例全画也就 2 个三角形，不值得为它做剔除。 */
+  screenShadows.frustumCulled = false;
+  screenShadows.renderOrder = 1;
+  scene.add(screenShadows);
+  const shadowDummy = new THREE.Object3D();
+
+  /** 径向渐变的软暗斑贴图（64×64 足够，它会被拉成椭圆且永远在半透明状态） */
+  function createContactShadowTexture(): THREE.Texture {
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.45, 'rgba(255,255,255,0.55)');
+      g.addColorStop(0.75, 'rgba(255,255,255,0.16)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  /** 给一面屏风铺接触阴影：中心对齐屏风，沿法线方向略扁（贴地的暗斑是椭圆） */
+  function placeShadow(screen: Screen): void {
+    if (screenShadows.count >= SHADOW_MAX) {
       return;
     }
     const { w, h } = screen.sizeWorld();
     const center = screen.center();
     const groundY = center.y - h / 2 - SCREEN_FOOT_LIFT;
-    pedestalDummy.position.set(center.x, groundY + PEDESTAL_H / 2, center.z);
-    pedestalDummy.rotation.set(0, screen.facing(), 0);
-    pedestalDummy.scale.set(w + 0.5, PEDESTAL_H, 0.52);
-    pedestalDummy.updateMatrix();
-    screen.pedestalIndex = pedestals.count;
-    screen.pedestalMatrix.copy(pedestalDummy.matrix);
-    pedestals.setMatrixAt(pedestals.count, pedestalDummy.matrix);
-    pedestals.count += 1;
-    pedestals.instanceMatrix.needsUpdate = true;
-    pedestals.computeBoundingSphere();
+    shadowDummy.position.set(center.x, groundY + 0.02, center.z);
+    shadowDummy.rotation.set(0, screen.facing(), 0);
+    /* 沿屏风宽度方向铺到"宽 + 2.4"：暗斑要比屏风宽出一截，
+       正好等于"光被挡住后地面渐暗"的范围；进深方向 1.7 米。 */
+    shadowDummy.scale.set(w + 2.4, 1, 1.7);
+    shadowDummy.updateMatrix();
+    screen.shadowIndex = screenShadows.count;
+    screen.shadowMatrix.copy(shadowDummy.matrix);
+    screenShadows.setMatrixAt(screenShadows.count, shadowDummy.matrix);
+    screenShadows.count += 1;
+    screenShadows.instanceMatrix.needsUpdate = true;
   }
 
-  /**
-   * 底座跟着屏风一起显隐。
-   *
-   * <p>屏风被收起时如果底座还立着，城里就会散落一堆"没有屏风的空木座"——
-   * 远看像地上摆了三十个板凳。这里把实例矩阵换成零缩放，实例退化成不可见。</p>
-   */
-  /* 隐藏用"缩到 1e-4 + 沉到地下"，而不是全 0 矩阵：
-     全 0 会把顶点塌到世界原点，InstancedMesh 的包围球随之缩成一个点，
-     整批底座可能被视锥剔除——一块屏风显出来时座子却没了。 */
-  const hiddenMatrix = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(0, -500, 0);
-  function syncPedestal(screen: Screen): void {
-    const index = screen.pedestalIndex;
+  /** 阴影跟着屏风一起显隐（否则远处会散落一堆"没有屏风的黑斑"） */
+  function syncShadow(screen: Screen): void {
+    const index = screen.shadowIndex;
     if (index < 0) {
       return;
     }
-    pedestals.setMatrixAt(index, screen.fade > 0 ? screen.pedestalMatrix : hiddenMatrix);
-    pedestals.instanceMatrix.needsUpdate = true;
+    screenShadows.setMatrixAt(index, screen.fade > 0 ? screen.shadowMatrix : hiddenMatrix);
+    screenShadows.instanceMatrix.needsUpdate = true;
+  }
+
+  /**
+   * 给一面屏风立一座亭子。
+   *
+   * <p>亭子按中屏尺寸建、实例统一缩放 {@code w / HALL_BASE_W}：三档屏风几乎等比，
+   * 缩放后柱子会跟着粗一点、顶会跟着高一点，正好是大亭配大屏（见 screen-hall.ts）。</p>
+   *
+   * <p>石台顶面比屏风底边高 {@link SCREEN_FOOT_LIFT}：屏风下沿插进台子里，
+   * 不是"摆在上面"——摆在上面会因为 CSS3D 永远画在最上层而露一条缝。</p>
+   */
+  function placeHall(screen: Screen): void {
+    if (halls.wood.count >= HALL_MAX) {
+      return;
+    }
+    const { w, h } = screen.sizeWorld();
+    const center = screen.center();
+    const groundY = center.y - h / 2 - SCREEN_FOOT_LIFT;
+    const s = w / HALL_BASE_W;
+    hallDummy.position.set(center.x, groundY, center.z);
+    hallDummy.rotation.set(0, screen.facing(), 0);
+    hallDummy.scale.setScalar(s);
+    hallDummy.updateMatrix();
+    screen.hallIndex = halls.wood.count;
+    screen.hallMatrix.copy(hallDummy.matrix);
+    halls.set(halls.wood.count, hallDummy.matrix);
+    /* 三批共用同一个实例序号：count 必须一起推进，否则只有 wood 会画出来
+       （stone / tile 停在 0，看着就是"只剩一副空架子"）。 */
+    for (const mesh of [halls.stone, halls.wood, halls.tile]) {
+      mesh.count += 1;
+      mesh.computeBoundingSphere();
+    }
+  }
+
+  /**
+   * 亭子跟着屏风一起显隐。
+   *
+   * <p>屏风被收起时如果亭子还立着，城里就会散落一堆"空亭子"——远看像立了
+   * 三十个没有内容的告示架。这里把实例矩阵换成零缩放，实例退化成不可见。</p>
+   */
+  /* 隐藏用"缩到 1e-4 + 沉到地下"，而不是全 0 矩阵：
+     全 0 会把顶点塌到世界原点，InstancedMesh 的包围球随之缩成一个点，
+     整批可能被视锥剔除——一块屏风显出来时亭子却没了。 */
+  const hiddenMatrix = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(0, -500, 0);
+  function syncHall(screen: Screen): void {
+    const index = screen.hallIndex;
+    if (index < 0) {
+      return;
+    }
+    if (screen.fade > 0) {
+      halls.set(index, screen.hallMatrix);
+    } else {
+      halls.hide(index);
+    }
   }
 
   /** 题头解析函数（语言切换时整体换掉，新加的屏风也用它） */
@@ -919,7 +1079,8 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     const screen = new Screen(spec, resolveLabel);
     screens.set(spec.id, screen);
     css3dScene.add(screen.object);
-    placePedestal(screen);
+    placeHall(screen);
+    placeShadow(screen);
     screen.resetFoot();
 
     const clickHandler = (e: MouseEvent) => onScreenClick(e, screen);
@@ -973,12 +1134,21 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     const cx = camera.position.x;
     const cz = camera.position.z;
     if (!fadeEnabled) {
-      for (const screen of screens.values()) screen.setDistanceFade(1);
+      for (const screen of screens.values()) {
+        if (screen.setDistanceFade(1)) syncShadow(screen);
+      }
+      updateFacing(cx, cz);
       return;
     }
     for (const screen of screens.values()) {
       let fade: number;
-      if (screen.planarized || engaged === screen.id || transition?.targetId === screen.id) {
+      if (soloId && screen.id !== soloId) {
+        fade = 0;
+      } else if (
+        screen.planarized ||
+        engaged === screen.id ||
+        transition?.targetId === screen.id
+      ) {
         fade = 1;
       } else {
         const d = screen.distanceTo(cx, cz);
@@ -995,7 +1165,41 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
         }
       }
       if (screen.setDistanceFade(fade)) {
-        syncPedestal(screen);
+        syncHall(screen);
+        syncShadow(screen);
+      }
+    }
+    updateFacing(cx, cz);
+  }
+
+  /**
+   * 按相机相对屏风法线的方向切换正/背面（带滞回）。
+   *
+   * <p>为什么要滞回：相机贴着屏风平面侧移时，dot 会在 0 附近来回抖，
+   * 背板就会一帧一帧地闪。±0.12 的余弦死区相当于"必须明显转到侧面以外
+   * 才算翻面"，肉眼看不到切换过程。</p>
+   *
+   * <p>贴脸态（planarized）恒为正面：那时相机被锁在法线方向上。</p>
+   */
+  function updateFacing(cx: number, cz: number): void {
+    for (const screen of screens.values()) {
+      if (screen.planarized) {
+        screen.setFace(true);
+        continue;
+      }
+      const c = screen.center();
+      const dx = cx - c.x;
+      const dz = cz - c.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 1e-3) {
+        continue;
+      }
+      const n = screen.normal();
+      const cos = (n.x * dx + n.z * dz) / dist;
+      if (cos > 0.12) {
+        screen.setFace(true);
+      } else if (cos < -0.12) {
+        screen.setFace(false);
       }
     }
   }
@@ -1053,6 +1257,44 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     setFadeEnabled: (on) => {
       fadeEnabled = on;
     },
+    debugSolo: (id) => {
+      soloId = id;
+    },
+    stats: () => ({
+      screens: screens.size,
+      halls: halls.wood.count,
+      shadows: screenShadows.count,
+      back: [...screens.values()].filter((s) => !s.isFront()).length,
+      /* 每面屏风的世界位姿：e2e 要能"走到它正面/背面"去验翻面，
+         光靠相机绕角色转，远处屏风的方向角根本转不过 90°。 */
+      list: [...screens.values()].map((s) => {
+        const c = s.center();
+        return { id: s.id, x: c.x, z: c.z, facing: s.facing(), front: s.isFront() };
+      }),
+      /* 亭子批的渲染状态：可见性、包围球、第一个实例的世界位置。
+         亭子看不见时，先看这三项就知道是"没写进去"还是"被剔除了"。 */
+      hallDebug: {
+        visible: halls.wood.visible,
+        count: halls.wood.count,
+        verts: halls.wood.geometry.attributes.position?.count ?? -1,
+        tileCount: halls.tile.count,
+        stoneCount: halls.stone.count,
+        tileVerts: halls.tile.geometry.attributes.position?.count ?? -1,
+        tileVisible: halls.tile.visible,
+        frustumCulled: halls.wood.frustumCulled,
+        parentIsScene: halls.wood.parent === scene,
+        sphere: halls.wood.boundingSphere
+          ? { r: halls.wood.boundingSphere.radius, cx: halls.wood.boundingSphere.center.x, cz: halls.wood.boundingSphere.center.z }
+          : null,
+        first: (() => {
+          const m = new THREE.Matrix4();
+          halls.wood.getMatrixAt(0, m);
+          const p = new THREE.Vector3().setFromMatrixPosition(m);
+          const sc = new THREE.Vector3().setFromMatrixScale(m);
+          return { x: p.x, y: p.y, z: p.z, s: sc.x };
+        })(),
+      },
+    }),
     relabelTitles,
     nearest: (x, z, radius) => {
       let best: Screen | null = null;
@@ -1082,10 +1324,12 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
         screen.destroy();
       }
       screens.clear();
-      scene.remove(pedestals);
-      pedestals.dispose();
-      pedestalGeo.dispose();
-      pedestalMat.dispose();
+      halls.dispose();
+      scene.remove(screenShadows);
+      screenShadows.dispose();
+      shadowGeo.dispose();
+      shadowMat.map?.dispose();
+      shadowMat.dispose();
       css3d.domElement.remove();
       occluder.domElement.remove();
       occluder.dispose();

@@ -4572,7 +4572,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     return isCamBlocked(BLOCKERS, x, z);
   }
 
+  /** 自由相机（截图评审用）：为真时 updateCamera 不再接管相机 */
+  let freeCam = false;
+
   function updateCamera(dt) {
+    if (freeCam) return;
     camTarget.copy(player.pos).add(new THREE.Vector3(0, 2.4 + cam.rise, 0));
     const cp = Math.cos(cam.pitch);
     // 玩家在城内时，相机不允许越过外墙（避免城墙挡镜头）
@@ -7350,6 +7354,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        收放会把 30m 外的屏风设成 pointer-events:none，点不动。收放本身由
        world-screen-fade.mjs 专门验收，这里只是给内容类用例一个开关。 */
     window.__bwwScreenFadeOff = () => screens.setFadeEnabled(false);
+    /* 屏风实体感计数（P9 问题④）：正反面切换与脚下接触阴影都不在 DOM 尺寸上，
+       e2e 只能读计数——shadows 少于 screens 就是有屏风浮在地上。 */
+    window.__bwwScreenSolid = () => screens.stats();
+    /* 只留一面屏风（连它的亭子），用于给某座告示亭拍干净的特写 */
+    window.__bwwScreenSolo = (id: string | null) => screens.debugSolo(id);
+    /* 相机世界坐标：屏风翻面是按"相机在法线哪一侧"判的，e2e 要拿它独立复算。
+       第三人称相机在殿前会被建筑碰撞拉近，靠 warp 角色绕不到屏风背面，
+       只能读相机实际位置来验。 */
+    window.__bwwCamera = () => ({
+      x: camera.position.x,
+      y: camera.position.y,
+      z: camera.position.z,
+    });
     window.__bwwScreenMock = (id?: string) => pageOf(id)?.mock();
     /* 声景探针：e2e 无法"听"，只能读状态（是否解锁、是否静音）与脚下地面判定 */
     window.__bwwAudio = () => ({
@@ -7479,6 +7496,34 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       cam.pitch = clamp(pitch, -0.6, 1.15);
       cam.dist = Math.max(3, dist);
       cam.rise = rise;
+    };
+    /* 自由相机：第三人称相机永远把角色放在画面中心，给某座亭子拍特写时
+       角色会把屏风整个挡住；截图评审需要"相机就在那里"的能力。
+       __bwwFreeCamOff() 交还给跟随逻辑。 */
+    window.__bwwFreeCam = (x, y, z, tx, ty, tz) => {
+      freeCam = true;
+      camera.position.set(x, y, z);
+      camera.lookAt(tx, ty, tz);
+      camera.updateMatrixWorld();
+    };
+    window.__bwwFreeCamOff = () => {
+      freeCam = false;
+    };
+    /* 射线探针：从相机朝某点打一条线，列出前几个命中物。
+       用来回答"这东西到底在不在画面里、被谁挡着"——比看截图快得多。 */
+    window.__bwwRaycast = (x: number, y: number, z: number) => {
+      const dir = new THREE.Vector3(x, y, z).sub(camera.position).normalize();
+      const rc = new THREE.Raycaster(camera.position.clone(), dir);
+      /* 只对 Mesh 求交：Sprite / CSS3DObject 的 raycast 会踩到未初始化的
+         matrixWorld（Sprite.raycast 读 worldPosition），整个调用直接抛错。 */
+      const meshes: THREE.Object3D[] = [];
+      scene.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) meshes.push(o);
+      });
+      return rc
+        .intersectObjects(meshes, false)
+        .slice(0, 6)
+        .map((h) => `${h.object.name || h.object.type}@${h.distance.toFixed(2)}`);
     };
     window.__bwwLook = (yaw, pitch, dist) => {
       cam.rise = 0;

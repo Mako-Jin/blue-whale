@@ -25,8 +25,10 @@
   /* 纸面在暗场景里要往下压一点，否则夜城里像块发光的白板 */
   font-family: 'Noto Serif SC', 'Songti SC', 'STSong', 'Microsoft YaHei', system-ui, sans-serif;
   color: #241c12;
-  /* 屏风投在纸上的自阴影，让它"立"在场景里而不是浮在表面 */
-  filter: drop-shadow(0 18px 32px rgba(0, 0, 0, 0.55));
+  /* 屏风投在纸上的自阴影，让它"立"在场景里而不是浮在表面。
+     幅度很小：屏风现在挂在告示亭里，四周是柱子与石台，
+     一块板不会有 18px/32px 那种"悬空大投影"——那是贴纸的特征。 */
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.42));
   transition:
     filter 0.35s ease,
     transform 0.35s ease;
@@ -50,6 +52,60 @@
   filter: drop-shadow(0 22px 44px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 26px rgba(216, 180, 90, 0.22));
 }
 
+/* ---------- 背面（木背板） ---------- */
+/* CSS3D 的元素是单面片：相机绕到背后，看到的是水平翻转的纸面，字全是反的。
+   所以背面盖一块木板——真实屏风的背面就是这样：木框 + 竖板 + 两道穿带。
+   只由 screen.ts 的 setFace 切换（带 0.12 余弦滞回，避免侧移时来回闪）。 */
+.bws-back {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* 竖板：每 0.9em 一条接缝，缝比板暗；再叠一层横向的木色渐变，
+     让同一块板上有上下明暗（纯竖条会像卷帘门） */
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.34) 0px,
+      rgba(0, 0, 0, 0.34) 1px,
+      rgba(255, 255, 255, 0.022) 1px,
+      rgba(255, 255, 255, 0.022) 3px,
+      transparent 3px,
+      transparent 0.9em
+    ),
+    linear-gradient(178deg, #4b2f1b 0%, #3a2413 46%, #2c1a0d 100%);
+  /* 外框 + 内圈金线，与正面 ::before 的木框同宽（0.9em） */
+  box-shadow:
+    inset 0 0 0 0.9em #35200f,
+    inset 0 0 0 0.96em rgba(198, 156, 84, 0.26),
+    inset 0 0 3.2em rgba(0, 0, 0, 0.62);
+}
+
+.bws-screen[data-face='back'] .bws-back {
+  display: block;
+}
+
+/* 两道穿带（横枨）：压在竖板上，是"这块板后面有木骨架"的证据 */
+.bws-back::before,
+.bws-back::after {
+  content: '';
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  height: 6.2%;
+  background: linear-gradient(180deg, #5e3a1f 0%, #462a15 55%, #331e0e 100%);
+  box-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.7),
+    0 -1px 0 rgba(196, 148, 92, 0.16),
+    0 0 0.9em rgba(0, 0, 0, 0.35);
+}
+.bws-back::before {
+  top: 25%;
+}
+.bws-back::after {
+  bottom: 25%;
+}
+
 /* ---------- 纸面 ---------- */
 .bws-paper {
   position: relative;
@@ -71,6 +127,25 @@
     ),
     linear-gradient(168deg, #fbf6e7 0%, #f5edd8 55%, #efe5c9 100%);
   box-shadow: inset 0 0 42px rgba(146, 118, 70, 0.14);
+}
+
+/* 檐下压暗：屏风都立在殿前檐口下，纸面顶上该有一道淡阴影。
+   没有它，纸面从下到上一样亮，在 3D 里就是一块自发光白板。
+   用普通 rgba 渐变而不是 mix-blend-mode：31 块屏风每帧合成，
+   blend 的代价在集显上很实在，而这个效果用 rgba 已经够了。 */
+.bws-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(58, 40, 18, 0.19) 0%,
+    rgba(58, 40, 18, 0.07) 7%,
+    transparent 15%,
+    transparent 86%,
+    rgba(58, 40, 18, 0.09) 100%
+  );
 }
 
 /* ---------- 题头 ---------- */
