@@ -242,7 +242,13 @@ public class MusicConcurrentProbe
 '@
 
 if (-not ('MusicConcurrentProbe' -as [type])) {
-    Add-Type -TypeDefinition $probeSource -ReferencedAssemblies 'System.Net.Http', 'System.Diagnostics.Debug' -ErrorAction Stop
+    # PowerShell 7 自动引用运行时程序集，无需逐个列举（列 System.Net.Http 反而会遮断
+    # System.Net.Primitives 等间接依赖）；5.1 下退回到显式引用，保持两代 PowerShell 都可编译。
+    try {
+        Add-Type -TypeDefinition $probeSource -ErrorAction Stop
+    } catch {
+        Add-Type -TypeDefinition $probeSource -ReferencedAssemblies 'System.Net.Http', 'System.Diagnostics.Debug' -ErrorAction Stop
+    }
 }
 [MusicConcurrentProbe]::Init($concurrency)
 
@@ -364,7 +370,8 @@ Assert '4.streamTtfbP95' ($streamConcurrentP95 -le $streamThreshold) ('P95={0:N1
 # 5) 抓取指标可用性（M5-5：直方图桶 → 线上 SLO 面板 / SLO-6/7/8）
 $metrics = Invoke-WebRequest -Uri "$musicBase/actuator/prometheus" -UseBasicParsing
 $metricLines = $metrics.Content -split "`n"
-foreach ($uriPattern in @('/music/v1/home', '/music/v1/public/song/{id}', '/music/stream/{songId}')) {
+# 指标 uri 标签为模板化路径：Spring 7 的版本段输出为 {version}，与实际桶标签一致
+foreach ($uriPattern in @('/music/v{version}/home', '/music/v{version}/public/song/{id}', '/music/stream/{songId}')) {
     $escaped = [regex]::Escape($uriPattern)
     $bucket = $metricLines | Where-Object { $_ -match ('http_server_requests_seconds_bucket\{[^}]*uri="' + $escaped + '"') }
     $label = '5.histogram' + $uriPattern.Replace('/', '_')

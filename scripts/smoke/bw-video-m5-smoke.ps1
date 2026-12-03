@@ -196,10 +196,12 @@ Write-Host "== M5 安全与上线硬化冒烟 运营=$userId 创作者=3 读者=
 Assert-VideoBaseline -Milestone 'm5' -IncludeFile
 
 # 0) 内网接口不经网关不可直接触达（服务侧未暴露 internal 控制器即视为通过）
-# 说明：全局异常处理器把未匹配路由统一收敛为 HTTP 200 + code=500「系统异常」，
-#      因此除 HTTP 404 外，也接受「无对应处理器」的 500 信封，二者都证明不存在 internal 控制器。
+# 说明：全局异常处理器把未匹配路由收敛为 HTTP 200 + code=404「资源不存在」
+#      （部分异常类型走 500「系统异常」）；因此除 HTTP 404 外，也接受
+#      「无对应处理器」的 404 / 500 信封，三者都证明不存在 internal 控制器。
 $internal = Send-VideoProbe -Method 'Get' -Path '/video/v1/internal/meta'
-$internalAbsent = $internal.Status -eq 404 -or ($internal.Status -eq 200 -and $null -ne $internal.Result -and $internal.Result.code -eq 500)
+$internalAbsent = $internal.Status -eq 404 -or ($internal.Status -eq 200 -and $null -ne $internal.Result `
+    -and ($internal.Result.code -eq 404 -or $internal.Result.code -eq 500))
 Assert '0.internalNotExposed' $internalAbsent "HTTP $($internal.Status) code=$($internal.Result.code)"
 
 # 1) 造数：签署声明 → 上传 MP4 + PNG 封面 → 建短视频 → 发布
@@ -341,7 +343,10 @@ $null = Assert-VideoOk -Label '6.deleteHistory' -Probe $delHistory
 $null = Send-VideoProbe -Method 'Get' -Path '/video/v1/home' -Headers $h
 $metrics = Invoke-WebRequest -Uri ($videoBase + '/actuator/prometheus') -UseBasicParsing
 $metricLines = $metrics.Content -split "`n"
-foreach ($uriPattern in @('/video/v1/meta', '/video/v1/home', '/video/v1/content/{id}', '/video/stream/{contentId}')) {
+# 指标 uri 标签为模板化路径：Spring 7 API 版本段被模板化为 {version}，
+# 因此实际输出是 /video/v{version}/meta 而非 /video/v1/meta（见 docs/ops/video-service-ops.md）。
+foreach ($uriPattern in @('/video/v{version}/meta', '/video/v{version}/home',
+        '/video/v{version}/content/{id}', '/video/stream/{contentId}')) {
     $escaped = [regex]::Escape($uriPattern)
     $buckets = $metricLines | Where-Object {
         $_ -match ('http_server_requests_seconds_bucket\{[^}]*uri="' + $escaped + '"')

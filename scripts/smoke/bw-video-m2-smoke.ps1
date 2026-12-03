@@ -406,7 +406,14 @@ if ($env:SMOKE_VIDEO_FILE_ID) {
         '我的作品未包含新建私密短视频'
     $null = Assert-VideoOk '8.ownerOffline' `
         (Send-VideoProbe -Method 'Post' -Path ("/video/v1/user/shorts/" + $privateId + '/offline'))
-    Assert-VideoBizError '8.offlineOwnerHidden' (Send-VideoProbe -Path ("/video/v1/shorts/" + $privateId)) 40401
+    # 作品可见性规则（Content.visibleTo）：上传者始终可见自己的内容（含已下架），
+    # 以便回填编辑 / 重新发布 / 删除；下架只影响可播放与他人可见性。
+    $offlineOwnerDetail = Assert-VideoOk '8.offlineOwnerDetail' `
+        (Send-VideoProbe -Path ("/video/v1/shorts/" + $privateId))
+    Assert '8.offlineOwnerNotPlayable' ($offlineOwnerDetail.playable -eq $false) `
+        "playable=$($offlineOwnerDetail.playable)"
+    Assert-VideoBizError '8.offlineOtherHidden' `
+        (Send-VideoProbe -Path ("/video/v1/shorts/" + $privateId) -Headers (New-VideoOtherUserHeaders)) 40401
     $myShortsAfterOffline = Assert-VideoOk '8.myShortsOffline' `
         (Send-VideoProbe -Path '/video/v1/my/shorts?pageNum=1&pageSize=5')
     Assert '8.myShortsKeepsOffline' `
@@ -452,10 +459,16 @@ if ($env:SMOKE_VIDEO_CONTENT_ID) {
         (Send-VideoProbe -Method 'Post' -Path ("/video/v1/admin/content/" + $managedId + '/offline'))
     Assert '9.offlineState' ($offline.publishState -eq 'OFFLINE') "state=$($offline.publishState)"
 
-    # 下架立即生效：旧票据（未过期）也不能继续读取，详情按不存在处理
+    # 下架立即生效：旧票据（未过期）也不能继续读取。上传者仍可见自己的内容，
+    # 因此走「看得见但不可播」40303；他人则按不存在 40401（不泄露存在性）。
     Assert-VideoBizError '9.oldTicketRejected' `
-        (Send-VideoProbe -Path ([string]$managedTicket.streamUrl)) 40401
-    Assert-VideoBizError '9.detailHidden' (Send-VideoProbe -Path ("/video/v1/shorts/" + $managedId)) 40401
+        (Send-VideoProbe -Path ([string]$managedTicket.streamUrl)) 40303
+    $offlineDetail = Assert-VideoOk '9.offlineDetail' `
+        (Send-VideoProbe -Path ("/video/v1/shorts/" + $managedId))
+    Assert '9.offlineNotPlayable' ($offlineDetail.playable -eq $false) `
+        "playable=$($offlineDetail.playable)"
+    Assert-VideoBizError '9.offlineOtherHidden' `
+        (Send-VideoProbe -Path ("/video/v1/shorts/" + $managedId) -Headers (New-VideoOtherUserHeaders)) 40401
     $feedAfterOffline = Assert-VideoOk '9.feedAfterOffline' (Send-VideoProbe -Path '/video/v1/shorts/feed?size=10')
     Assert '9.feedEvicted' ((-not (Test-VideoFeedContains $feedAfterOffline $managedId))) `
         "下架后 feed 仍含 id=$managedId"
