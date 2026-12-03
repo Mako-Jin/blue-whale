@@ -1,6 +1,6 @@
 // Whale Contract 电子签章接口：印章 / 用章授权 / 签署任务 / 证据链 / 验签
 
-import { http, requestBlob, type PageResult } from './client';
+import { http, request, requestBlob, type PageResult } from './client';
 
 /** 印章 */
 export interface Seal {
@@ -170,6 +170,11 @@ export const sealApi = {
   grants: (id: string) => http.get<SealGrant[]>(`/contract/v1/seal/${id}/grants`),
   preview: (id: string) => requestBlob(`/contract/v1/seal/${id}/preview`),
   download: (id: string) => requestBlob(`/contract/v1/seal/${id}/download`),
+  uploadImage: (file: Blob) => {
+    const form = new FormData();
+    form.append('file', file, 'seal.png');
+    return request<string>('/contract/v1/seal/upload-image', { method: 'POST', body: form });
+  },
 };
 
 /** 签署与证据链接口 */

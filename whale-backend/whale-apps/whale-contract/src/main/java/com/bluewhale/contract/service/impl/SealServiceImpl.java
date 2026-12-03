@@ -12,6 +12,7 @@ import com.bluewhale.contract.entity.CtSeal;
 import com.bluewhale.contract.entity.CtSealGrant;
 import com.bluewhale.contract.esign.FileClient;
 import com.bluewhale.contract.esign.PdfStampService;
+import com.bluewhale.contract.esign.SealImageProcessor;
 import com.bluewhale.contract.mapper.CtSealGrantMapper;
 import com.bluewhale.contract.mapper.CtSealMapper;
 import com.bluewhale.contract.service.SealService;
@@ -55,6 +56,8 @@ public class SealServiceImpl implements SealService {
     private final FileClient fileClient;
 
     private final PdfStampService pdfStampService;
+
+    private final SealImageProcessor imageProcessor;
 
     @Override
     public PageResult<SealVO> page(long current, long size, String keyword, String status) {
@@ -189,12 +192,10 @@ public class SealServiceImpl implements SealService {
         if (!StringUtils.hasText(contentType) || !contentType.toLowerCase(Locale.ROOT).startsWith("image/")) {
             throw new BizException(ErrorCode.PARAM_ERROR, "biz.contract.service.seal-image-image-type", "印章图片必须为图片类型");
         }
-        String extension = ".png";
-        if (StringUtils.hasText(filename) && filename.lastIndexOf('.') > 0) {
-            extension = filename.substring(filename.lastIndexOf('.')).toLowerCase(Locale.ROOT);
-        }
-        String targetName = "seal-" + System.currentTimeMillis() + extension;
-        return fileClient.upload(targetName, contentType, content);
+        // 统一转成透明 PNG：去白底、裁边、限尺寸，保证不同来源的章盖出来比例一致
+        byte[] normalized = imageProcessor.normalize(content);
+        String targetName = "seal-" + System.currentTimeMillis() + ".png";
+        return fileClient.upload(targetName, "image/png", normalized);
     }
 
     /**

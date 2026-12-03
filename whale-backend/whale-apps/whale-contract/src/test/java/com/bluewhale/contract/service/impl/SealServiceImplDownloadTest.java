@@ -4,6 +4,7 @@ import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.contract.entity.CtSeal;
 import com.bluewhale.contract.esign.FileClient;
 import com.bluewhale.contract.esign.PdfStampService;
+import com.bluewhale.contract.esign.SealImageProcessor;
 import com.bluewhale.contract.mapper.CtSealGrantMapper;
 import com.bluewhale.contract.mapper.CtSealMapper;
 import com.bluewhale.contract.service.SealService;
@@ -41,7 +42,7 @@ class SealServiceImplDownloadTest {
         sealMapper = mock(CtSealMapper.class);
         fileClient = mock(FileClient.class);
         service = new SealServiceImpl(sealMapper, mock(CtSealGrantMapper.class), fileClient,
-                mock(PdfStampService.class));
+                mock(PdfStampService.class), mock(SealImageProcessor.class));
     }
 
     /**

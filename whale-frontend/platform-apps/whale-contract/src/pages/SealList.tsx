@@ -26,6 +26,7 @@ import {
   type SealGrantInput,
   type SealSaveInput,
 } from '../api/esign';
+import SealImageField from '../components/SealImageField';
 import { useI18n } from '../i18n';
 import {
   CATEGORY_OPTIONS,
@@ -472,18 +473,12 @@ export default function SealList() {
               />
             </Form.Item>
           </Space>
-          <Space size={12} style={{ width: '100%' }}>
-            <Form.Item name="imageFileId" label={t('common.imageFileId')}>
-              <InputNumber
-                min={1}
-                style={{ width: 200 }}
-                placeholder={t('seal.imagePlaceholder')}
-              />
-            </Form.Item>
-            <Form.Item name="keeperUserId" label={t('common.keeperUserLabel')}>
-              <InputNumber min={1} style={{ width: 160 }} />
-            </Form.Item>
-          </Space>
+          <Form.Item name="imageFileId" label={t('seal.image')}>
+            <SealImageField sealId={editing?.id} />
+          </Form.Item>
+          <Form.Item name="keeperUserId" label={t('common.keeperUserLabel')}>
+            <InputNumber min={1} style={{ width: 160 }} />
+          </Form.Item>
           <Space size={12} style={{ width: '100%' }}>
             <Form.Item name="validFrom" label={t('common.validFrom')}>
               <DatePicker style={{ width: 160 }} />
