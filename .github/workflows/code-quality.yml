@@ -184,6 +184,21 @@ jobs:
       - name: Compose Internal URL Coverage
         run: python3 scripts/check-compose-internal-urls.py
 
+  compose-redis-binding:
+    name: Deploy · Redis 连接绑定
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 同上一族问题的盲区：URL 门禁只认 http://127.0.0.1，Redis 的 host 不在其正则里。
+      # 两条路径会让容器连自己：yml 写 ${REDIS_HOST:127.0.0.1} 但服务块没注入，
+      # 或 yml 压根没有 spring.data.redis（只用 @DistributedLock）却没注入 SPRING_DATA_REDIS_HOST。
+      # 后者 2026-11-28 已在 audit 块手工补过，此步把它变成机械判定，防新增服务再漏。
+      - name: Redis Connection Binding
+        run: python3 scripts/check-redis-connection-binding.py
+
   exception-lists:
     name: Quality · 豁免清单只减不增
     runs-on: ubuntu-latest
