@@ -20,6 +20,7 @@ import com.bluewhale.map.provider.RouteQuery;
 import com.bluewhale.map.provider.RouteResult;
 import com.bluewhale.map.provider.support.JsonNodes;
 import com.bluewhale.map.provider.support.ProviderHttp;
+import com.bluewhale.map.service.MapProviderSettingsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -78,22 +79,22 @@ public class AmapMapProvider implements MapProvider {
     /** 折线点数量上限：超出只取前 N 个，避免一条长途路线把响应撑到几 MB */
     private static final int MAX_POLYLINE_POINTS = 2000;
 
-    /** 供应商配置；未开通时为 {@code null} */
-    private final MapProperties.ProviderConfig config;
+    /** 供应商配置服务；每次外呼按运行时配置解析，支持管理页保存后即时生效 */
+    private final MapProviderSettingsService settings;
 
-    /** HTTP 客户端；未开通时为 {@code null} */
-    private final RestClient client;
+    /** HTTP 客户端；按 Key 与基址签名懒重建 */
+    private volatile RestClient client;
+
+    /** 当前客户端对应的配置签名 */
+    private volatile String clientSignature;
 
     /**
-     * 按配置构建适配器
+     * 注入配置服务
      *
-     * @param properties 地图服务配置
+     * @param settings 供应商配置服务
      */
-    public AmapMapProvider(MapProperties properties) {
-        this.config = properties.getProviders().get(NAME);
-        boolean ready = config != null && StringUtils.hasText(config.getKey())
-                && StringUtils.hasText(config.getBaseUrl());
-        this.client = ready ? ProviderHttp.build(config) : null;
+    public AmapMapProvider(MapProviderSettingsService settings) {
+        this.settings = settings;
     }
 
     /**
@@ -117,7 +118,9 @@ public class AmapMapProvider implements MapProvider {
      */
     @Override
     public boolean configured() {
-        return client != null;
+        MapProperties.ProviderConfig config = settings.effective(NAME);
+        return config != null && StringUtils.hasText(config.getKey())
+                && StringUtils.hasText(config.getBaseUrl());
     }
 
     /**
@@ -130,7 +133,7 @@ public class AmapMapProvider implements MapProvider {
         if (query.city() != null) {
             params.add("city", query.city());
         }
-        JsonNode root = ProviderHttp.get(client, NAME, PATH_GEOCODE, params);
+        JsonNode root = ProviderHttp.get(client(), NAME, PATH_GEOCODE, params);
         requireOk(root);
         List<JsonNode> geocodes = JsonNodes.items(root, "geocodes");
         if (geocodes.isEmpty()) {
@@ -155,7 +158,7 @@ public class AmapMapProvider implements MapProvider {
         params.add("location", gcj.lng() + "," + gcj.lat());
         params.add("radius", String.valueOf(query.radiusMeters()));
         params.add("extensions", "base");
-        JsonNode root = ProviderHttp.get(client, NAME, PATH_REGEO, params);
+        JsonNode root = ProviderHttp.get(client(), NAME, PATH_REGEO, params);
         requireOk(root);
         JsonNode regeocode = root.get("regeocode");
         String formatted = JsonNodes.text(regeocode, "formatted_address");
@@ -179,7 +182,7 @@ public class AmapMapProvider implements MapProvider {
         params.add("city", query.city() == null ? "" : query.city());
         params.add("page", String.valueOf(query.page()));
         params.add("offset", String.valueOf(query.size()));
-        JsonNode root = ProviderHttp.get(client, NAME, PATH_PLACE, params);
+        JsonNode root = ProviderHttp.get(client(), NAME, PATH_PLACE, params);
         requireOk(root);
         List<Poi> items = new ArrayList<>();
         for (JsonNode node : JsonNodes.items(root, "pois")) {
@@ -204,7 +207,7 @@ public class AmapMapProvider implements MapProvider {
         MultiValueMap<String, String> params = baseParams();
         params.add("origin", from.lng() + "," + from.lat());
         params.add("destination", to.lng() + "," + to.lat());
-        JsonNode root = ProviderHttp.get(client, NAME, pathOf(query.mode()), params);
+        JsonNode root = ProviderHttp.get(client(), NAME, pathOf(query.mode()), params);
         requireOk(root);
         List<JsonNode> paths = JsonNodes.items(JsonNodes.child(root, "route"), "paths");
         if (paths.isEmpty()) {
@@ -226,8 +229,38 @@ public class AmapMapProvider implements MapProvider {
      */
     private MultiValueMap<String, String> baseParams() {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        params.add(PARAM_KEY, config.getKey());
+        MapProperties.ProviderConfig config = settings.effective(NAME);
+        params.add(PARAM_KEY, config == null ? "" : config.getKey());
         return params;
+    }
+
+    /**
+     * 取当前可用的 HTTP 客户端。
+     *
+     * <p>配置在管理页保存后会被重载，这里用 Key 与基址签名判断是否需要重建客户端，
+     * 避免每个请求都新建连接池。</p>
+     *
+     * @return REST 客户端
+     * @throws BizException 供应商未配置时抛出
+     */
+    private RestClient client() {
+        MapProperties.ProviderConfig config = settings.effective(NAME);
+        if (config == null || !StringUtils.hasText(config.getKey())
+                || !StringUtils.hasText(config.getBaseUrl())) {
+            throw new BizException(MapErrorCode.PROVIDER_UNAVAILABLE, "map.provider.amap.not-configured",
+                    "amap 未配置 Key");
+        }
+        String signature = config.getKey() + "|" + config.getBaseUrl() + "|"
+                + config.getConnectTimeoutMillis() + "|" + config.getReadTimeoutMillis();
+        if (!signature.equals(clientSignature)) {
+            synchronized (this) {
+                if (!signature.equals(clientSignature)) {
+                    this.client = ProviderHttp.build(config);
+                    this.clientSignature = signature;
+                }
+            }
+        }
+        return this.client;
     }
 
     /**

@@ -12,7 +12,7 @@
 |---|---|
 | 进程 | `WhaleMapApplication`（Spring Boot，JDK 21） |
 | 端口 | `SERVER_PORT`，默认 **8100** |
-| 库 | `bluewhale_map`（Flyway 自动建表，5 张：打点 / 解析缓存 / 配额 / 围栏 / Flyway 历史） |
+| 库 | `bluewhale_map`（Flyway 自动建表，8 张：打点 / 解析缓存 / 日配额流水 / 围栏 / 供应商配置 / IP 白名单 / 月度配额 / Flyway 历史） |
 | 对外前缀 | `/map/**`（网关只转发不 StripPrefix） |
 | 内网接口 | M0 无。后续如需内部批量打点，用 `/map/internal/**` 并加入网关 `internal-deny` |
 | 依赖 | 腾讯位置服务 WebService API、高德开放平台 Web 服务 API（均出站 443） |
@@ -36,10 +36,11 @@
 | `WHALE_MAP_FALLBACK` | `amap` | 降级顺序（逗号分隔） |
 | `TENCENT_MAP_KEY` | 空 | 腾讯 Key。空 = 该供应商视为未配置，自动跳过 |
 | `TENCENT_MAP_BASE_URL` | `https://apis.map.qq.com` | 腾讯基址 |
-| `WHALE_MAP_TENCENT_QUOTA` | `10000` | 腾讯日配额（0 = 不限） |
+| `WHALE_MAP_TENCENT_MONTHLY_QUOTA` | `10000` | 腾讯月度配额（0 = 不限），管理页配置优先 |
 | `AMAP_MAP_KEY` | 空 | 高德 Key |
 | `AMAP_MAP_BASE_URL` | `https://restapi.amap.com` | 高德基址 |
-| `WHALE_MAP_AMAP_QUOTA` | `10000` | 高德日配额 |
+| `WHALE_MAP_AMAP_MONTHLY_QUOTA` | `150000` | 高德月度配额（个人/企业免费 LBS 基础服务口径） |
+| `WHALE_MAP_SECRET_KEY` | 空 | 管理页 Key 的 AES-GCM 密钥（Base64 的 16/24/32 字节）。缺失时数据库 Key 不可用，环境变量 Key 仍生效 |
 | `WHALE_MAP_CONNECT_TIMEOUT_MS` | `2000` | 建连超时 |
 | `WHALE_MAP_READ_TIMEOUT_MS` | `5000` | 读超时 |
 | `WHALE_MAP_CACHE_ENABLED` | `true` | 解析缓存开关 |
@@ -51,7 +52,9 @@
 
 ### Key 放哪
 
-- **生产**：环境变量注入（容器 secret / K8s Secret），或 Nacos 加密配置（`ENC(...)`）。**禁止**写进 `application.yml` 明文、禁止进 Git。
+- **优先**：管理端「系统 → 地图供应商配置」页（`/system/map-provider`）填写，密文落库、页面只显示脱敏值（如 `f24b****3bc3`）、保存后即时生效。
+- **兜底**：环境变量注入（容器 secret / K8s Secret），或 Nacos 加密配置（`ENC(...)`）。**禁止**写进 `application.yml` 明文、禁止进 Git。
+- 管理页写库需要 `WHALE_MAP_SECRET_KEY`（Base64 的 16/24/32 字节），密钥只放部署环境。未配置时页面保存 Key 会明确报错。
 - **测试**：本地 `export TENCENT_MAP_KEY=...`，不要提交 `.env`。
 - Key 只在服务端出现。前端若需要底图 Key，用另一把带 **Referer 白名单** 的前端 Key，两把 Key 不共用。
 
@@ -97,7 +100,20 @@ curl -s "localhost:8100/map/location/nearby?lng=116.404&lat=39.915&radiusMeters=
 
 ---
 
-## 四、切换供应商
+## 四、切换供应商与在线配置
+
+### 4.1 管理页（推荐）
+
+「系统 → 地图供应商配置」（`/system/map-provider`，权限 `sys:map:provider:view` 查看 / `sys:map:provider:manage` 保存）可在线维护：
+
+- **供应商 Key / 接口基址 / 月度配额 / 启停状态**：保存后立即重载运行时快照，下一次外呼即生效，**无需重启**。
+- **调用方 IP 白名单**：每行一个 IP 或 CIDR（如 `10.0.0.0/8`），`#` 开头为注释；留空表示不限制。保存多数情况下无需重启。
+
+配置范围是**平台级共享**：全租户共用一套 Key 与月度额度，不是每个租户各一套。
+
+> 数据库配置优先于环境变量；把供应商状态设为「停用」即视为未配置，不会回落到环境变量。Key 更新时留空表示不修改。
+
+### 4.2 环境变量路由（需重启）
 
 改 `WHALE_MAP_ROUTING_*` 或 `WHALE_MAP_DEFAULT_PROVIDER` 后**重启生效**（配置为启动期绑定）。
 
@@ -119,8 +135,8 @@ curl -s "localhost:8100/map/location/nearby?lng=116.404&lat=39.915&radiusMeters=
 curl -s localhost:8100/map/provider/health | jq
 ```
 
-- 全部 `configured=false` → Key 没注入。检查环境变量名拼写（`TENCENT_MAP_KEY` / `AMAP_MAP_KEY`）。
-- 有 `configured=true` 但 `remaining=0` → 今日配额用尽。看下面 5.3。
+- 全部 `configured=false` → Key 没注入，且管理页也未配置。检查环境变量名拼写（`TENCENT_MAP_KEY` / `AMAP_MAP_KEY`）或管理页配置。
+- 有 `configured=true` 但 `monthlyRemaining=0` → 本月配额用尽。看下面 5.3。
 
 ### 5.2 地址解析结果偏 300–500 米
 
@@ -132,11 +148,19 @@ curl -s localhost:8100/map/provider/health | jq
 
 ### 5.3 配额异常
 
+准入按**月度**判定（`map_quota_monthly`），日表 `map_quota_usage` 只用于趋势统计。
+
 ```sql
--- 今日各供应商用量
-SELECT provider, usage_date, used_count, limit_count
+-- 本月各供应商用量与上限
+SELECT provider, usage_month, used_count, limit_count
+FROM bluewhale_map.map_quota_monthly
+WHERE usage_month = DATE_FORMAT(CURDATE(), '%Y-%m');
+
+-- 近七日调用流水（按租户，仅趋势）
+SELECT tenant_id, provider, usage_date, used_count
 FROM bluewhale_map.map_quota_usage
-WHERE usage_date = CURDATE();
+WHERE usage_date >= CURDATE() - INTERVAL 6 DAY
+ORDER BY usage_date DESC;
 
 -- 缓存命中率（越低说明地址越分散或缓存被清过）
 SELECT provider, query_type, COUNT(*) AS rows_cnt, SUM(hit_count) AS hits
@@ -145,21 +169,29 @@ WHERE expire_time > NOW()
 GROUP BY provider, query_type;
 ```
 
-临时提额：改 `WHALE_MAP_*_QUOTA` 并重启；或直接更新当日行的 `limit_count`（立即生效，无需重启）：
+临时提额：优先在管理页改「月度配额」并保存（即时生效）；也可直接改环境变量后重启。直接改库时以管理页/环境变量配置为准，`limit_count` 会在下一次调用时被刷新：
 
 ```sql
-UPDATE bluewhale_map.map_quota_usage
-SET limit_count = 50000
-WHERE provider = 'tencent' AND usage_date = CURDATE();
+UPDATE bluewhale_map.map_quota_monthly
+SET limit_count = 200000
+WHERE provider = 'amap' AND usage_month = DATE_FORMAT(CURDATE(), '%Y-%m');
 ```
 
-### 5.4 附近查询查不到明明存在点
+### 5.4 调用方被 403（IP 白名单）
+
+`/map/**` 非管理接口返回 403 且提示「调用方 IP 不在地图服务白名单内」时：
+
+1. 管理页「调用方 IP 白名单」确认是否配置了规则（空 = 不限制）。
+2. 确认网关是否正确传递 `X-Forwarded-For` 或 `X-Real-IP`；服务取 XFF 首个有效值。
+3. 管理配置、王城概览（`/map/overview`）、供应商健康与 `/actuator/**` 不在白名单约束内，管理员与监控不会被锁死。
+
+### 5.5 附近查询查不到明明存在点
 
 1. 确认点的 `geohash` 与查询半径匹配：`SELECT biz_type, biz_id, geohash, lng, lat FROM map_location WHERE biz_id='1001'`。
 2. `geohash` 为空或长度异常 → 打点是用旧版本写的，重打一次即可。
 3. 半径 5000 米时前缀长度为 4–5，候选集会很大，`CANDIDATE_LIMIT=1000` 可能截断。这是有意的保护：市中心一个点配大半径，本质是「按距离扫全城」，应该收敛到具体业务类型。
 
-### 5.5 缓存表膨胀
+### 5.6 缓存表膨胀
 
 ```sql
 -- 过期缓存（可安全物理删除）
@@ -225,7 +257,7 @@ Prometheus job：`whale-map`（`127.0.0.1:8100/actuator/prometheus`）。
 |---|---|---|
 | `http_server_requests_seconds_count{status="5xx"}` | 5 分钟 > 10 | 供应商大面积失败或本服务异常 |
 | `http_server_requests_seconds_sum / _count{uri="/map/geocode"}` | > 2s | 供应商变慢（超时 5s，接近即需关注） |
-| `map_quota_usage.used_count` 当日值 | > 80% 上限 | 配额将尽，提前评估（业务指标，可用 SQL 导出为自定义指标） |
+| `map_quota_monthly.used_count` 当月值 | > 80% 上限 | 本月配额将尽，提前评估（业务指标，可用 SQL 导出为自定义指标） |
 
 日志关键词：
 

@@ -57,8 +57,8 @@ public class MapProperties {
         /** 接口基址（测试环境或代理网关可改） */
         private String baseUrl;
 
-        /** 日配额上限（0 表示不限） */
-        private int quotaPerDay = 10000;
+        /** 月度配额上限（0 表示不限；数据库配置优先于此处） */
+        private int monthlyQuota = 0;
 
         /** 建连超时（毫秒） */
         private int connectTimeoutMillis = 2000;

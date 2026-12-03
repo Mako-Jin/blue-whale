@@ -23,8 +23,17 @@ public final class MapErrorCode {
     /** 坐标点不在服务范围内（境外坐标不做偏移换算） */
     public static final int COORD_OUT_OF_CHINA = 44003;
 
-    /** 供应商日配额已用尽 */
+    /** 供应商月度配额已用尽 */
     public static final int QUOTA_EXCEEDED = 44004;
+
+    /** 供应商配置非法（未知供应商或基址为空） */
+    public static final int PROVIDER_SETTING_INVALID = 44005;
+
+    /** 加密密钥不可用（未配置 WHALE_MAP_SECRET_KEY 或格式非法） */
+    public static final int SECRET_KEY_UNAVAILABLE = 44006;
+
+    /** IP 白名单配置非法（存在无法解析的 IP/CIDR） */
+    public static final int ACCESS_SETTING_INVALID = 44007;
 
     /** 地址解析无结果 */
     public static final int GEOCODE_EMPTY = 44010;

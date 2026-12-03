@@ -20,6 +20,7 @@ import com.bluewhale.map.provider.RouteQuery;
 import com.bluewhale.map.provider.RouteResult;
 import com.bluewhale.map.provider.support.JsonNodes;
 import com.bluewhale.map.provider.support.ProviderHttp;
+import com.bluewhale.map.service.MapProviderSettingsService;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
@@ -74,21 +75,22 @@ public class TencentMapProvider implements MapProvider {
     /** 参数名：Key */
     private static final String PARAM_KEY = "key";
 
-    /** 供应商配置；未开通时为 {@code null} */
-    private final MapProperties.ProviderConfig config;
+    /** 供应商配置服务；每次外呼按运行时配置解析，支持管理页保存后即时生效 */
+    private final MapProviderSettingsService settings;
 
-    /** HTTP 客户端；未开通时为 {@code null} */
-    private final RestClient client;
+    /** HTTP 客户端；按 Key 与基址签名懒重建 */
+    private volatile RestClient client;
+
+    /** 当前客户端对应的配置签名 */
+    private volatile String clientSignature;
 
     /**
-     * 按配置构建适配器
+     * 注入配置服务
      *
-     * @param properties 地图服务配置
+     * @param settings 供应商配置服务
      */
-    public TencentMapProvider(MapProperties properties) {
-        this.config = properties.getProviders().get(NAME);
-        boolean ready = config != null && StringUtils.hasText(config.getKey()) && StringUtils.hasText(config.getBaseUrl());
-        this.client = ready ? ProviderHttp.build(config) : null;
+    public TencentMapProvider(MapProviderSettingsService settings) {
+        this.settings = settings;
     }
 
     /**
@@ -112,7 +114,9 @@ public class TencentMapProvider implements MapProvider {
      */
     @Override
     public boolean configured() {
-        return client != null;
+        MapProperties.ProviderConfig config = settings.effective(NAME);
+        return config != null && StringUtils.hasText(config.getKey())
+                && StringUtils.hasText(config.getBaseUrl());
     }
 
     /**
@@ -125,7 +129,7 @@ public class TencentMapProvider implements MapProvider {
         if (query.city() != null) {
             params.add("region", query.city());
         }
-        JsonNode root = ProviderHttp.get(client, NAME, PATH_GEOCODER, params);
+        JsonNode root = ProviderHttp.get(client(), NAME, PATH_GEOCODER, params);
         JsonNode result = requireResult(root, MapErrorCode.GEOCODE_EMPTY);
         GeoPoint point = toWgs84(result.get("location"), MapErrorCode.GEOCODE_EMPTY);
         JsonNode comp = result.get("address_components");
@@ -145,7 +149,7 @@ public class TencentMapProvider implements MapProvider {
         params.add("location", gcj.lat() + "," + gcj.lng());
         params.add("get_poi", "0");
         params.add("radius", String.valueOf(query.radiusMeters()));
-        JsonNode root = ProviderHttp.get(client, NAME, PATH_GEOCODER, params);
+        JsonNode root = ProviderHttp.get(client(), NAME, PATH_GEOCODER, params);
         JsonNode result = requireResult(root, MapErrorCode.REGEO_EMPTY);
         JsonNode comp = result.get("address_component");
         return new RegeoResult(JsonNodes.text(result, "address"),
@@ -164,7 +168,7 @@ public class TencentMapProvider implements MapProvider {
         params.add("boundary", "region(" + (query.city() == null ? "全国" : query.city()) + ",0)");
         params.add("page_index", String.valueOf(query.page()));
         params.add("page_size", String.valueOf(query.size()));
-        JsonNode root = ProviderHttp.get(client, NAME, PATH_PLACE, params);
+        JsonNode root = ProviderHttp.get(client(), NAME, PATH_PLACE, params);
         requireStatus(root, MapErrorCode.PROVIDER_FAILED);
         List<Poi> items = new ArrayList<>();
         for (JsonNode node : JsonNodes.items(root, "data")) {
@@ -188,7 +192,7 @@ public class TencentMapProvider implements MapProvider {
         MultiValueMap<String, String> params = baseParams();
         params.add("from", from.lat() + "," + from.lng());
         params.add("to", to.lat() + "," + to.lng());
-        JsonNode root = ProviderHttp.get(client, NAME, pathOf(query.mode()), params);
+        JsonNode root = ProviderHttp.get(client(), NAME, pathOf(query.mode()), params);
         requireStatus(root, MapErrorCode.ROUTE_EMPTY);
         JsonNode routes = JsonNodes.child(root, "result", "routes");
         JsonNode first = routes == null || !routes.isArray() || routes.isEmpty() ? null : routes.get(0);
@@ -210,8 +214,38 @@ public class TencentMapProvider implements MapProvider {
      */
     private MultiValueMap<String, String> baseParams() {
         MultiValueMap<String, String> params = new LinkedMultiValueMap<>();
-        params.add(PARAM_KEY, config.getKey());
+        MapProperties.ProviderConfig config = settings.effective(NAME);
+        params.add(PARAM_KEY, config == null ? "" : config.getKey());
         return params;
+    }
+
+    /**
+     * 取当前可用的 HTTP 客户端。
+     *
+     * <p>配置在管理页保存后会被重载，这里用 Key 与基址签名判断是否需要重建客户端，
+     * 避免每个请求都新建连接池。</p>
+     *
+     * @return REST 客户端
+     * @throws BizException 供应商未配置时抛出
+     */
+    private RestClient client() {
+        MapProperties.ProviderConfig config = settings.effective(NAME);
+        if (config == null || !StringUtils.hasText(config.getKey())
+                || !StringUtils.hasText(config.getBaseUrl())) {
+            throw new BizException(MapErrorCode.PROVIDER_UNAVAILABLE, "map.provider.tencent.not-configured",
+                    "tencent 未配置 Key");
+        }
+        String signature = config.getKey() + "|" + config.getBaseUrl() + "|"
+                + config.getConnectTimeoutMillis() + "|" + config.getReadTimeoutMillis();
+        if (!signature.equals(clientSignature)) {
+            synchronized (this) {
+                if (!signature.equals(clientSignature)) {
+                    this.client = ProviderHttp.build(config);
+                    this.clientSignature = signature;
+                }
+            }
+        }
+        return this.client;
     }
 
     /**

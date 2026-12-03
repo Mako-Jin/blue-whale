@@ -9,6 +9,7 @@ import { demoMessages } from './demo';
 import { deptMessages } from './dept';
 import { fileMessages } from './file';
 import { jobMessages } from './job';
+import { mapMessages } from './map';
 import { menuPermissionMessages } from './menuPermission';
 import { messageMessages } from './message';
 import { musicMessages } from './music';
@@ -35,6 +36,7 @@ const zhCN = {
   ...messageMessages.zh,
   ...fileMessages.zh,
   ...jobMessages.zh,
+  ...mapMessages.zh,
   ...musicMessages.zh,
   ...videoMessages.zh,
   ...videoCatalogMessages.zh,
@@ -61,6 +63,7 @@ const enUS: Record<MessageKey, string> = {
   ...messageMessages.en,
   ...fileMessages.en,
   ...jobMessages.en,
+  ...mapMessages.en,
   ...musicMessages.en,
   ...videoMessages.en,
   ...videoCatalogMessages.en,

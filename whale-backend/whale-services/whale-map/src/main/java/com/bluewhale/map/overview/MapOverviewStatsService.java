@@ -9,6 +9,7 @@ import com.bluewhale.map.mapper.MapFenceMapper;
 import com.bluewhale.map.mapper.MapGeocodeCacheMapper;
 import com.bluewhale.map.mapper.MapLocationMapper;
 import com.bluewhale.map.mapper.MapQuotaUsageMapper;
+import com.bluewhale.map.service.MapQuotaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -70,6 +71,9 @@ public class MapOverviewStatsService {
 
     private final MapQuotaUsageMapper quotaMapper;
 
+    /** 月度配额（平台级共享口径） */
+    private final MapQuotaService quotaService;
+
     /**
      * 取一次统计快照。
      *
@@ -106,23 +110,13 @@ public class MapOverviewStatsService {
 
         List<MapQuotaUsage> usages = quotaMapper.selectList(new LambdaQueryWrapper<MapQuotaUsage>()
                 .ge(MapQuotaUsage::getUsageDate, today.minusDays(TREND_WINDOW_DAYS - 1L)));
-        long usedToday = 0L;
-        long limitToday = 0L;
-        int providersToday = 0;
         Map<LocalDate, Long> byDay = new HashMap<>();
         for (MapQuotaUsage usage : usages) {
             if (usage == null || usage.getUsageDate() == null) {
                 continue;
             }
             long used = usage.getUsedCount() == null ? 0L : usage.getUsedCount();
-            long limit = usage.getLimitCount() == null ? 0L : usage.getLimitCount();
             byDay.merge(usage.getUsageDate(), used, Long::sum);
-            if (today.equals(usage.getUsageDate())) {
-                usedToday += used;
-                /* 0 是"不限"，加进上限合计会把其他供应商的真实上限一起稀释掉 */
-                limitToday += Math.max(0L, limit);
-                providersToday++;
-            }
         }
 
         List<MapOverviewStats.DailyUsage> recentDays = new ArrayList<>(TREND_WINDOW_DAYS);
@@ -131,8 +125,9 @@ public class MapOverviewStatsService {
             recentDays.add(new MapOverviewStats.DailyUsage(day, byDay.getOrDefault(day, 0L)));
         }
 
+        MapQuotaService.MonthlyQuota monthly = quotaService.monthlyQuota();
         return new MapOverviewStats(locationTotal, fenceTotal, fenceEnabled, fenceCircle, fencePolygon,
-                cacheTotal, cacheExpired, usedToday, limitToday, providersToday, recentDays);
+                cacheTotal, cacheExpired, monthly.used(), monthly.limit(), monthly.providers(), recentDays);
     }
 
     /**

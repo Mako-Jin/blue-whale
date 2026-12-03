@@ -76,6 +76,9 @@ whale:
     auto-init: true
     module-scan-enabled: true
   map:
+    # 供应商 Key 加密密钥（Base64 编码的 16/24/32 字节）。不配置时数据库 Key 不可用，
+    # 但环境变量注入的 Key 仍生效；页面上保存 Key 会明确报错提示先配置。
+    secret-key: ${WHALE_MAP_SECRET_KEY:}
     # 默认供应商：能力路由未显式指定时使用
     default-provider: ${WHALE_MAP_DEFAULT_PROVIDER:tencent}
     # 对外（前端）统一坐标系；内部存储统一 WGS84。两者都在服务端定死，不接受调用方改
@@ -95,13 +98,15 @@ whale:
         # Key 只存服务端（环境变量或配置中心加密项），前端不得出现明文
         key: ${TENCENT_MAP_KEY:}
         base-url: ${TENCENT_MAP_BASE_URL:https://apis.map.qq.com}
-        quota-per-day: ${WHALE_MAP_TENCENT_QUOTA:10000}
+        # 月度配额上限（0 表示不限）；管理页配置优先于此处
+        monthly-quota: ${WHALE_MAP_TENCENT_MONTHLY_QUOTA:10000}
         connect-timeout-millis: ${WHALE_MAP_CONNECT_TIMEOUT_MS:2000}
         read-timeout-millis: ${WHALE_MAP_READ_TIMEOUT_MS:5000}
       amap:
         key: ${AMAP_MAP_KEY:}
         base-url: ${AMAP_MAP_BASE_URL:https://restapi.amap.com}
-        quota-per-day: ${WHALE_MAP_AMAP_QUOTA:10000}
+        # 个人/企业免费额度 150000 次/月（LBS 基础服务），按高德控制台口径
+        monthly-quota: ${WHALE_MAP_AMAP_MONTHLY_QUOTA:150000}
         connect-timeout-millis: ${WHALE_MAP_CONNECT_TIMEOUT_MS:2000}
         read-timeout-millis: ${WHALE_MAP_READ_TIMEOUT_MS:5000}
     cache:

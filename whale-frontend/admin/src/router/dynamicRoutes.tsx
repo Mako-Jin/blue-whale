@@ -23,6 +23,7 @@ import MyFileList from '../pages/file/MyFileList';
 import GatewayAccessList from '../pages/gateway/AccessList';
 import JobList from '../pages/job/JobList';
 import LoginHistoryList from '../pages/system/login-history/LoginHistoryList';
+import MapProviderSettings from '../pages/map/ProviderSettings';
 import MenuList from '../pages/menu/MenuList';
 import OAuthClientList from '../pages/system/oauth-client/OAuthClientList';
 import PermStrategyList from '../pages/system/perm-strategy/PermStrategyList';
@@ -74,6 +75,7 @@ const COMPONENT_MAP: Record<
   | 'file/mine'
   | 'file/quota'
   | 'gateway/access'
+  | 'map/provider'
   | 'message/template'
   | 'message/announce'
   | 'pay/order'
@@ -119,6 +121,7 @@ const COMPONENT_MAP: Record<
   'file/mine': MyFileList,
   'file/quota': FileQuota,
   'gateway/access': GatewayAccessList,
+  'map/provider': MapProviderSettings,
   'message/template': TemplateList,
   'message/announce': AnnouncementList,
   'pay/order': OrderList,

@@ -3,19 +3,29 @@ package com.bluewhale.map.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bluewhale.common.tenant.TenantContext;
 import com.bluewhale.map.config.MapProperties;
+import com.bluewhale.map.entity.MapQuotaMonthly;
 import com.bluewhale.map.entity.MapQuotaUsage;
+import com.bluewhale.map.mapper.MapQuotaMonthlyMapper;
 import com.bluewhale.map.mapper.MapQuotaUsageMapper;
+import com.bluewhale.map.service.MapProviderSettingsService;
 import com.bluewhale.map.service.MapQuotaService;
 import com.bluewhale.map.vo.ProviderHealthVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
 
 /**
  * 配额服务实现。
+ *
+ * <p><b>准入按月度、统计按日。</b>供应商的免费额度（如高德 150000 次/月）是按月计的，
+ * 按日卡一个「一万次」既挡不住月初第一天打穿，也会在跨月时释放不出新额度。
+ * 因此判定统一落在 {@code map_quota_monthly}，日表只作为近七日趋势的流水。</p>
  *
  * <p><b>兜底口径</b>：数据库异常时放行。理由是这个方法在每次外呼前被调用，
  * 如果计数表不可用就拒绝服务，等于把「统计功能」升级成「单点故障」；
@@ -34,8 +44,14 @@ public class MapQuotaServiceImpl implements MapQuotaService {
     /** 剩余量「不限」的返回值 */
     private static final int REMAINING_UNLIMITED = -1;
 
-    /** 配额用量 Mapper */
+    /** 月度配额 Mapper */
+    private final MapQuotaMonthlyMapper monthlyMapper;
+
+    /** 日配额用量 Mapper */
     private final MapQuotaUsageMapper quotaMapper;
+
+    /** 供应商配置服务（月度上限来源） */
+    private final MapProviderSettingsService settings;
 
     /** 服务配置 */
     private final MapProperties properties;
@@ -45,11 +61,15 @@ public class MapQuotaServiceImpl implements MapQuotaService {
      */
     @Override
     public boolean tryAcquire(String provider) {
-        Long tenantId = TenantContext.requireId();
-        LocalDate today = LocalDate.now();
+        int limit = monthlyLimitOf(provider);
+        String month = YearMonth.now().toString();
         try {
-            ensureRow(tenantId, provider, today);
-            return quotaMapper.tryConsume(tenantId, provider, today) > 0;
+            ensureMonthlyRow(provider, month, limit);
+            boolean allowed = monthlyMapper.tryConsume(provider, month, limit) > 0;
+            if (allowed) {
+                recordDaily(provider);
+            }
+            return allowed;
         } catch (RuntimeException ex) {
             log.warn("配额计数失败，本次放行：provider={}，原因={}", provider, ex.getMessage());
             return true;
@@ -63,27 +83,115 @@ public class MapQuotaServiceImpl implements MapQuotaService {
     public ProviderHealthVO quotaOf(String provider) {
         ProviderHealthVO view = new ProviderHealthVO();
         view.setName(provider);
-        MapQuotaUsage usage = findRow(provider);
-        int used = usage == null ? 0 : usage.getUsedCount();
-        int limit = usage == null ? limitOf(provider) : usage.getLimitCount();
+
+        MapQuotaUsage usage = findDailyRow(provider);
+        int used = usage == null || usage.getUsedCount() == null ? 0 : usage.getUsedCount();
+        int limit = usage == null || usage.getLimitCount() == null ? UNLIMITED : usage.getLimitCount();
         view.setUsedToday(used);
         view.setLimitToday(limit);
         view.setRemaining(limit == UNLIMITED ? REMAINING_UNLIMITED : Math.max(limit - used, 0));
+
+        MapQuotaMonthly monthly = findMonthlyRow(provider);
+        int monthUsed = monthly == null || monthly.getUsedCount() == null ? 0 : monthly.getUsedCount();
+        int monthLimit = monthlyLimitOf(provider);
+        view.setUsedThisMonth(monthUsed);
+        view.setMonthlyLimit(monthLimit);
+        view.setMonthlyRemaining(monthLimit == UNLIMITED
+                ? REMAINING_UNLIMITED : Math.max(monthLimit - monthUsed, 0));
         return view;
     }
 
     /**
-     * 查询今日用量行
+     * {@inheritDoc}
+     */
+    @Override
+    public MonthlyQuota monthlyQuota() {
+        String month = YearMonth.now().toString();
+        List<MapQuotaMonthly> rows = monthlyMapper.selectList(new LambdaQueryWrapper<MapQuotaMonthly>()
+                .eq(MapQuotaMonthly::getUsageMonth, month));
+        long used = 0L;
+        for (MapQuotaMonthly row : rows) {
+            used += row == null || row.getUsedCount() == null ? 0L : row.getUsedCount();
+        }
+        long limit = 0L;
+        int providers = 0;
+        for (String provider : properties.getProviders().keySet()) {
+            MapProperties.ProviderConfig config = settings.effective(provider);
+            if (config == null || !StringUtils.hasText(config.getKey())) {
+                continue;
+            }
+            /* 0 是"不限"，加进上限合计会把其他供应商的真实上限一起稀释掉 */
+            limit += Math.max(0, config.getMonthlyQuota());
+            providers++;
+        }
+        return new MonthlyQuota(used, limit, providers);
+    }
+
+    /**
+     * 查询今日用量行（租户维度）
      *
      * @param provider 供应商名
      * @return 用量行；不存在返回 {@code null}
      */
-    private MapQuotaUsage findRow(String provider) {
+    private MapQuotaUsage findDailyRow(String provider) {
         LambdaQueryWrapper<MapQuotaUsage> wrapper = new LambdaQueryWrapper<MapQuotaUsage>()
                 .eq(MapQuotaUsage::getProvider, provider)
                 .eq(MapQuotaUsage::getUsageDate, LocalDate.now())
                 .last("LIMIT 1");
         return quotaMapper.selectOne(wrapper);
+    }
+
+    /**
+     * 查询本月用量行（平台维度）
+     *
+     * @param provider 供应商名
+     * @return 用量行；不存在返回 {@code null}
+     */
+    private MapQuotaMonthly findMonthlyRow(String provider) {
+        return monthlyMapper.selectOne(new LambdaQueryWrapper<MapQuotaMonthly>()
+                .eq(MapQuotaMonthly::getProvider, provider)
+                .eq(MapQuotaMonthly::getUsageMonth, YearMonth.now().toString())
+                .last("LIMIT 1"));
+    }
+
+    /**
+     * 确保本月用量行存在
+     *
+     * @param provider 供应商名
+     * @param month    统计月份
+     * @param limit    本月上限
+     */
+    private void ensureMonthlyRow(String provider, String month, int limit) {
+        if (findMonthlyRow(provider) != null) {
+            return;
+        }
+        MapQuotaMonthly row = new MapQuotaMonthly();
+        row.setProvider(provider);
+        row.setUsageMonth(month);
+        row.setUsedCount(0);
+        row.setLimitCount(limit);
+        try {
+            monthlyMapper.insert(row);
+        } catch (DuplicateKeyException ex) {
+            // 并发下另一个请求已经插入：唯一键就是这里的互斥手段，冲突即代表成功
+            log.debug("月度配额行已由并发请求创建：provider={}，month={}", provider, month);
+        }
+    }
+
+    /**
+     * 记录一次当日调用量（只用于趋势统计，失败不影响准入）
+     *
+     * @param provider 供应商名
+     */
+    private void recordDaily(String provider) {
+        try {
+            Long tenantId = TenantContext.requireId();
+            LocalDate today = LocalDate.now();
+            ensureDailyRow(tenantId, provider, today);
+            quotaMapper.incrementDaily(tenantId, provider, today);
+        } catch (RuntimeException ex) {
+            log.debug("日用量记录失败（不影响配额判定）：provider={}，原因={}", provider, ex.getMessage());
+        }
     }
 
     /**
@@ -93,31 +201,30 @@ public class MapQuotaServiceImpl implements MapQuotaService {
      * @param provider 供应商名
      * @param today    统计日期
      */
-    private void ensureRow(Long tenantId, String provider, LocalDate today) {
-        if (findRow(provider) != null) {
+    private void ensureDailyRow(Long tenantId, String provider, LocalDate today) {
+        if (findDailyRow(provider) != null) {
             return;
         }
         MapQuotaUsage row = new MapQuotaUsage();
         row.setProvider(provider);
         row.setUsageDate(today);
         row.setUsedCount(0);
-        row.setLimitCount(limitOf(provider));
+        row.setLimitCount(UNLIMITED);
         try {
             quotaMapper.insert(row);
         } catch (DuplicateKeyException ex) {
-            // 并发下另一个请求已经插入：唯一键就是这里的互斥手段，冲突即代表成功
-            log.debug("配额行已由并发请求创建：tenant={}，provider={}，date={}", tenantId, provider, today);
+            log.debug("日配额行已由并发请求创建：tenant={}，provider={}，date={}", tenantId, provider, today);
         }
     }
 
     /**
-     * 读取供应商配置的日配额
+     * 读取供应商生效配置的月度上限
      *
      * @param provider 供应商名
-     * @return 日配额（0 表示不限）
+     * @return 月度上限（0 表示不限）
      */
-    private int limitOf(String provider) {
-        MapProperties.ProviderConfig config = properties.getProviders().get(provider);
-        return config == null ? UNLIMITED : config.getQuotaPerDay();
+    private int monthlyLimitOf(String provider) {
+        MapProperties.ProviderConfig config = settings.effective(provider);
+        return config == null ? UNLIMITED : config.getMonthlyQuota();
     }
 }

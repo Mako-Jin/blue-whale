@@ -92,7 +92,7 @@ public class MapOverviewProvider implements OverviewProvider {
         MapOverviewStats stats = statsService.snapshot(context == null ? null : context.tenantId());
         Overviews.Builder builder = Overviews.builder(SERVICE, NODE_KEY, title())
                 .subtitle(subtitle() + " · 点 · 界 · 注记")
-                .note("scope", "口径：调用量取供应商日台账（各供应商合计）；配额按已用 ≥80% 算吃紧，"
+                .note("scope", "口径：调用量取供应商日台账（各供应商合计）；配额按本月已用 ≥80% 算吃紧，"
                         + "上限为 0 表示不限；缓存过期不等于要清，命中时会被覆盖");
         appendKpis(builder, stats);
         appendTrendChart(builder, stats);
@@ -117,9 +117,9 @@ public class MapOverviewProvider implements OverviewProvider {
                         stats.fenceDisabled() <= 0 ? null : "停用 " + stats.fenceDisabled() + " 个"))
                 .kpi(Overviews.count("cache", "解析缓存", stats.cacheTotal(), OverviewTone.FLAT,
                         stats.cacheExpired() <= 0 ? null : "过期 " + stats.cacheExpired() + " 条"))
-                .kpi(Overviews.count("calls", "今日调用", stats.quotaUsedToday(),
+                .kpi(Overviews.count("calls", "本月调用", stats.quotaUsedMonth(),
                         quotaTone(stats),
-                        stats.quotaLimitToday() <= 0 ? null : "上限 " + stats.quotaLimitToday()));
+                        stats.quotaLimitMonth() <= 0 ? null : "上限 " + stats.quotaLimitMonth()));
         /* 空态说明走备注：副标只承载一句数据摘要，空态句没有位置可挂 */
         if (stats.locationTotal() <= 0) {
             builder.note("empty-locations", "还没有业务打点");
@@ -134,7 +134,7 @@ public class MapOverviewProvider implements OverviewProvider {
         } else if (stats.cacheExpired() <= 0) {
             builder.note("all-cache-fresh", "全部在有效期");
         }
-        if (stats.quotaLimitToday() <= 0) {
+        if (stats.quotaLimitMonth() <= 0) {
             builder.note("empty-calls", "供应商未限流");
         }
     }
@@ -146,13 +146,13 @@ public class MapOverviewProvider implements OverviewProvider {
      * @return 语气
      */
     private static OverviewTone quotaTone(MapOverviewStats stats) {
-        if (stats.quotaLimitToday() <= 0) {
+        if (stats.quotaLimitMonth() <= 0) {
             return OverviewTone.FLAT;
         }
-        if (stats.quotaUsedToday() >= stats.quotaLimitToday()) {
+        if (stats.quotaUsedMonth() >= stats.quotaLimitMonth()) {
             return OverviewTone.BAD;
         }
-        return stats.quotaUsedToday() * 100 >= stats.quotaLimitToday() * QUOTA_WARN_PERCENT
+        return stats.quotaUsedMonth() * 100 >= stats.quotaLimitMonth() * QUOTA_WARN_PERCENT
                 ? OverviewTone.WARN : OverviewTone.GOOD;
     }
 
@@ -201,13 +201,13 @@ public class MapOverviewProvider implements OverviewProvider {
      * @param stats   统计快照
      */
     private static void appendAlerts(Overviews.Builder builder, MapOverviewStats stats) {
-        if (stats.quotaLimitToday() > 0 && stats.quotaUsedToday() >= stats.quotaLimitToday()) {
-            builder.alert(OverviewAlertLevel.CRITICAL, "quota-exhausted", "今日配额已打满（" + stats.quotaUsedToday()
-                    + " / " + stats.quotaLimitToday() + "），供应商会开始拒绝请求，地址解析与路径规划全停", null);
-        } else if (stats.quotaLimitToday() > 0
-                && stats.quotaUsedToday() * 100 >= stats.quotaLimitToday() * QUOTA_WARN_PERCENT) {
-            builder.alert(OverviewAlertLevel.WARNING, "quota-high", "今日配额已用八成以上（" + stats.quotaUsedToday()
-                    + " / " + stats.quotaLimitToday() + "），再涨就要限流或扩容", null);
+        if (stats.quotaLimitMonth() > 0 && stats.quotaUsedMonth() >= stats.quotaLimitMonth()) {
+            builder.alert(OverviewAlertLevel.CRITICAL, "quota-exhausted", "本月配额已打满（" + stats.quotaUsedMonth()
+                    + " / " + stats.quotaLimitMonth() + "），供应商会开始拒绝请求，地址解析与路径规划全停", null);
+        } else if (stats.quotaLimitMonth() > 0
+                && stats.quotaUsedMonth() * 100 >= stats.quotaLimitMonth() * QUOTA_WARN_PERCENT) {
+            builder.alert(OverviewAlertLevel.WARNING, "quota-high", "本月配额已用八成以上（" + stats.quotaUsedMonth()
+                    + " / " + stats.quotaLimitMonth() + "），再涨就要限流或扩容", null);
         }
         long weekTotal = stats.recentDays().stream().mapToLong(MapOverviewStats.DailyUsage::used).sum();
         if (weekTotal <= 0) {

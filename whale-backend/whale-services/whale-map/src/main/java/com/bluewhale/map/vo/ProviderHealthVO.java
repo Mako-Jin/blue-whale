@@ -32,4 +32,13 @@ public class ProviderHealthVO {
 
     /** 今日剩余（上限为 0 时返回 -1，表示不限） */
     private int remaining;
+
+    /** 本月已用次数（平台级共享额度） */
+    private int usedThisMonth;
+
+    /** 本月上限（0 表示不限） */
+    private int monthlyLimit;
+
+    /** 本月剩余（上限为 0 时返回 -1，表示不限） */
+    private int monthlyRemaining;
 }

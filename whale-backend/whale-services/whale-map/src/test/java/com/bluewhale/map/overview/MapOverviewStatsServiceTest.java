@@ -5,6 +5,8 @@ import com.bluewhale.map.mapper.MapFenceMapper;
 import com.bluewhale.map.mapper.MapGeocodeCacheMapper;
 import com.bluewhale.map.mapper.MapLocationMapper;
 import com.bluewhale.map.mapper.MapQuotaUsageMapper;
+import com.bluewhale.map.service.MapQuotaService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -40,8 +42,18 @@ class MapOverviewStatsServiceTest {
 
     private final MapQuotaUsageMapper quotaMapper = mock(MapQuotaUsageMapper.class);
 
+    private final MapQuotaService quotaService = mock(MapQuotaService.class);
+
     private final MapOverviewStatsService service =
-            new MapOverviewStatsService(locationMapper, fenceMapper, cacheMapper, quotaMapper);
+            new MapOverviewStatsService(locationMapper, fenceMapper, cacheMapper, quotaMapper, quotaService);
+
+    /**
+     * 默认月度口径为零：各用例只断言自己关心的部分。
+     */
+    @BeforeEach
+    void stubMonthly() {
+        when(quotaService.monthlyQuota()).thenReturn(new MapQuotaService.MonthlyQuota(0L, 0L, 0));
+    }
 
     /**
      * 按调用顺序喂各家计数。
@@ -106,19 +118,17 @@ class MapOverviewStatsServiceTest {
     }
 
     @Test
-    @DisplayName("同一日多供应商相加；上限为 0 的不参与合计，也不稀释别家")
+    @DisplayName("本月多供应商相加；上限为 0 的不参与合计，也不稀释别家")
     void shouldSumQuotaAcrossProviders() {
         stubCounts(0L, 0L, 0L, 0L, 0L, 0L, 0L);
-        LocalDate today = NOW.toLocalDate();
-        when(quotaMapper.selectList(any())).thenReturn(List.of(
-                usage("tencent", today, 300, 1000),
-                usage("amap", today, 120, 0)));
+        when(quotaMapper.selectList(any())).thenReturn(List.of());
+        when(quotaService.monthlyQuota()).thenReturn(new MapQuotaService.MonthlyQuota(420L, 1000L, 2));
 
         MapOverviewStats stats = service.snapshot(9001L, NOW);
 
-        assertThat(stats.quotaUsedToday()).isEqualTo(420L);
-        assertThat(stats.quotaLimitToday()).isEqualTo(1000L);
-        assertThat(stats.providersToday()).isEqualTo(2);
+        assertThat(stats.quotaUsedMonth()).isEqualTo(420L);
+        assertThat(stats.quotaLimitMonth()).isEqualTo(1000L);
+        assertThat(stats.providersMonth()).isEqualTo(2);
     }
 
     @Test
@@ -153,7 +163,7 @@ class MapOverviewStatsServiceTest {
         MapOverviewStats stats = service.snapshot(9001L, NOW);
 
         assertThat(stats.recentDays()).allSatisfy(day -> assertThat(day.used()).isZero());
-        assertThat(stats.quotaUsedToday()).isZero();
+        assertThat(stats.quotaUsedMonth()).isZero();
     }
 
     @Test
@@ -170,9 +180,9 @@ class MapOverviewStatsServiceTest {
         assertThat(stats.locationTotal()).isZero();
         assertThat(stats.fenceTotal()).isZero();
         assertThat(stats.cacheTotal()).isZero();
-        assertThat(stats.quotaUsedToday()).isZero();
-        assertThat(stats.quotaLimitToday()).isZero();
-        assertThat(stats.providersToday()).isEqualTo(1);
+        assertThat(stats.quotaUsedMonth()).isZero();
+        assertThat(stats.quotaLimitMonth()).isZero();
+        assertThat(stats.providersMonth()).isZero();
     }
 
     @Test
