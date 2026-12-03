@@ -53,8 +53,13 @@ from pathlib import Path
 
 # ---------------------------------------------------------------- 常量
 
-#: 容器编排文件（相对仓库根）
-COMPOSE_FILE = "deploy/backend/docker-compose.services.yml"
+#: 容器编排文件（相对仓库根）。verify 是联调用的第二副本（crm-verify / oa-verify，
+#: 端口与常态一致、不注册 Nacos），同样会跑容器，漏配照样静默失效，故一并纳入。
+#: 此前它被列为「起之前手工核对」的盲区，2026-12-03 收口。
+COMPOSE_FILES = (
+    "deploy/backend/docker-compose.services.yml",
+    "deploy/backend/docker-compose.verify.yml",
+)
 
 #: 后端源码根
 BACKEND_DIR = "whale-backend"
@@ -194,53 +199,54 @@ def resolve_value(value: str, dotenv: dict[str, str]) -> str:
 
 
 def parse_compose(repo_root: Path) -> dict[str, dict]:
-    """解析 compose 的服务块。
+    """解析 compose 的服务块（多份编排合并）。
 
     :param repo_root: 仓库根
-    :return: ``{服务名: {"env": {键: 值}, "port": 端口或 None}}``
+    :return: ``{服务名: {"env": {键: 值}, "port": 端口或 None, "file": 来源文件}}``
     """
-    text = (repo_root / COMPOSE_FILE).read_text(encoding="utf-8")
     services: dict[str, dict] = {}
-    current: str | None = None
-    in_env = False
-    in_services = False
-    for line in text.splitlines():
-        section = SECTION_RE.match(line)
-        if section:
-            # 顶层区块切换：只有 services: 段内的二级键才是服务
-            in_services = section.group(1) == "services"
-            current = None
-            in_env = False
-            continue
-        if not in_services:
-            continue
-        match = SERVICE_RE.match(line)
-        if match:
-            name = match.group(1)
-            if name in NON_SERVICE:
+    for compose_file in COMPOSE_FILES:
+        text = (repo_root / compose_file).read_text(encoding="utf-8")
+        current: str | None = None
+        in_env = False
+        in_services = False
+        for line in text.splitlines():
+            section = SECTION_RE.match(line)
+            if section:
+                # 顶层区块切换：只有 services: 段内的二级键才是服务
+                in_services = section.group(1) == "services"
                 current = None
                 in_env = False
                 continue
-            current = name
-            services.setdefault(name, {"env": {}, "port": None})
-            in_env = False
-            continue
-        if current is None:
-            continue
-        if re.match(r"^    environment:\s*$", line):
-            in_env = True
-            continue
-        if re.match(r"^    [a-z_]+:", line):
-            in_env = False
-        if not in_env:
-            continue
-        env_match = ENV_RE.match(line)
-        if not env_match:
-            continue
-        key, value = env_match.group(1), env_match.group(2).strip()
-        services[current]["env"][key] = value
-        if key == "SERVER_PORT":
-            services[current]["port"] = value.strip('"').strip("'")
+            if not in_services:
+                continue
+            match = SERVICE_RE.match(line)
+            if match:
+                name = match.group(1)
+                if name in NON_SERVICE:
+                    current = None
+                    in_env = False
+                    continue
+                current = name
+                services.setdefault(name, {"env": {}, "port": None, "file": compose_file})
+                in_env = False
+                continue
+            if current is None:
+                continue
+            if re.match(r"^    environment:\s*$", line):
+                in_env = True
+                continue
+            if re.match(r"^    [a-z_]+:", line):
+                in_env = False
+            if not in_env:
+                continue
+            env_match = ENV_RE.match(line)
+            if not env_match:
+                continue
+            key, value = env_match.group(1), env_match.group(2).strip()
+            services[current]["env"][key] = value
+            if key == "SERVER_PORT":
+                services[current]["port"] = value.strip('"').strip("'")
     return services
 
 

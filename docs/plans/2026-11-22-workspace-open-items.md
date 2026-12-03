@@ -174,6 +174,7 @@
 | 本汇总文档 | 已完成 |
 | Redis 连接绑定门禁（容器内回落 `localhost:6379` 盲区） | 已完成（2026-12-03：`scripts/check-redis-connection-binding.py` + CI `Deploy · Redis 连接绑定`；10 个使用方全覆盖，两条负向验证 rc=1） |
 | L5 通知重试队列口径刷新（原描述「无重试队列」已过期） | 已完成（2026-12-03：§16.24 V65 队列已交付，L5 收敛为「后台调度线程无租户上下文」） |
+| `docker-compose.verify.yml` 纳入编排门禁 | 已完成（2026-12-03：URL 门禁支持多编排文件，纳入后抓出 crm-verify 4 处漏配并补齐） |
 | ERP M5 质量增强 6 项（SPC/CPK、FMEA、追溯与召回、不合格品关闭审批、设备资产折旧、OEE 采集） | 已完成（2026-12-01，见 ERP 计划 §15.17–§15.24） |
 | ERP M6 分析增强 9 项（期间维度、驾驶舱趋势、四维钻取、指标口径、预警指派/转计划/模板、报表本地调度器） | 已完成（2026-12-01/02，见 ERP 计划 §16.7–§16.16） |
 | ERP M6 收尾：报表计划执行通知（端口 + 内网客户端 + 事务后监听 + V14 中英模板） | 已完成（2026-12-02，见 ERP 计划 §16.17） |
@@ -259,8 +260,12 @@
       ③注入值按 `.env` 展开后仍是本机（配了等于没配）；扫描对象为 0 直接 rc=1。
       当前 **10 个使用方**（auth/gateway/erp/job/doc/im/video/music/pm/audit）全部命中且全覆盖；
       负向验证两条：删掉 audit 整条注入 → rc=1 精准命中该服务，注入值改 `127.0.0.1` → rc=1 命中 5 处，复原后 PASS。
-      边界：`docker-compose.verify.yml` 仍不在范围（与 URL 门禁一致）。
-    - 遗留：`docker-compose.verify.yml`（联调临时第二副本，端口 910x）不在门禁范围，起之前手工核对。
+    - ~~`docker-compose.verify.yml`（联调第二副本）不在门禁范围，起之前手工核对~~ → **2026-12-03 已纳入**：
+      URL 门禁改为读多份编排（`COMPOSE_FILES`），verify 的 `crm-verify` / `oa-verify` 与常态同端口（9007/9004），
+      按 `SERVER_PORT` 自然对齐、无需目录名猜。纳入后当场抓出 **crm-verify 4 处漏配**：
+      `WHALE_DOC_URL`（默认 false，运维一开即踩）、`WHALE_ERP_URL`（两处，客户等级同步默认开启）、
+      `WHALE_CRM_MARKETING_CALLBACK_URL`（回落 `127.0.0.1:9007`，本实例收不到投递回执）——已全部补齐，
+      回调显式指向 `bw-crm-verify`（指 `bw-crm` 会把回执送到常态副本）。补齐后 36 个服务块全绿。
 
 12. **同日第二轮：代码里的默认值（yml 门禁的盲区）** → 已收口。
     `@ConfigurationProperties` 字段上写死的 `= "http://127.0.0.1:xxxx"` 不在 yml 里，compose 覆盖无从下手、

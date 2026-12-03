@@ -188,7 +188,7 @@ docker inspect bw-<svc> --format 'Restart={{.RestartCount}} OOM={{.State.OOMKill
 
 - `deploy/backend/Dockerfile.runtime` — 运行时镜像模板（`ARG JRE_IMAGE` 可换源）
 - `deploy/backend/docker-compose.services.yml` — 33 服务编排（5 个扩展 profile + demo）
-- `deploy/backend/docker-compose.verify.yml` — 多副本验证编排（只放第二副本）
+- `deploy/backend/docker-compose.verify.yml` — 多副本验证编排（只放第二副本，端口与常态一致、不注册 Nacos；已纳入 `check-compose-internal-urls.py` 的门禁范围）
 - `scripts/dev/build-service-images.sh` — jar → 镜像构建脚本
 - `scripts/dev/profile-swap.sh` — 扩展 profile 换位（停核心服务腾内存 → 起扩展组 → 可回滚）
 - `deploy/backend/.env` — 凭据与主机名（已 gitignore）

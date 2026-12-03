@@ -181,6 +181,8 @@ jobs:
       # 2026-11-28 网关 lb:// 事故即同族问题：拉取失败按「保留上一份快照」降级，
       # 除冒烟外没有任何报错。此步把「模块声明的内部地址」与「compose 服务块的
       # environment」机械对齐，豁免项须在 compose-internal-url-exceptions.txt 里论证。
+      # 范围含常态编排与 verify 第二副本（COMPOSE_FILES）：副本漏配同样静默，
+      # 2026-12-03 纳入时当场抓出 crm-verify 三处漏配。
       - name: Compose Internal URL Coverage
         run: python3 scripts/check-compose-internal-urls.py
 

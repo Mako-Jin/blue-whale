@@ -12,6 +12,9 @@
 #   否则会与常态容器争抢同名 container_name。
 #
 # 验证实例不注册 Nacos（避免与常态副本抢路由），直接按 910x 端口调用。
+# 门禁：本文件已纳入 scripts/check-compose-internal-urls.py（COMPOSE_FILES）。
+#   因端口与常态一致（crm 9007 / oa 9004），服务块会按 SERVER_PORT 自然对齐；
+#   改这里的内部地址时必须整组覆盖，否则容器内回落到 127.0.0.1 而不报错。
 # 启动：docker compose -f deploy/backend/docker-compose.verify.yml --env-file .env up -d
 # 清理：docker compose -f deploy/backend/docker-compose.verify.yml --env-file .env down
 # ============================================================
@@ -47,12 +50,17 @@ services:
       # 不注册 Nacos，避免与 bw-crm 竞争网关路由
       SPRING_CLOUD_NACOS_DISCOVERY_REGISTER_ENABLED: "false"
       # 内网直连验证实例（同一 docker 网络按容器名解析）。常态编排里 crm 的整组内网地址都做了
-      # 覆盖，这里有选择地只放验证用例需要的几个——但**默认开启**的那几个必须一起带上，
-      # 否则验证实例会因为「打到了 127.0.0.1」而以别的方式失败，误判成业务缺陷：
-      #   marketing（默认 true）→ whale-message；审批类（默认 true，definition-id 为空则失败关闭，无害）
+      # 覆盖，这里必须同样整组覆盖：验证实例打到 127.0.0.1 时不一定报错，往往以「数据没同步」
+      # 「回调没到」的形式失败，最终被误判成业务缺陷。
+      #   2026-12-03 纳入 URL 门禁后补齐三处漏配：DOC（默认 false，运维一开即踩）、ERP（客户等级
+      #   同步，默认开启）、marketing 回调（原缺 → 回落 127.0.0.1，本实例收不到投递回执）。
+      #   回调地址必须指向本验证实例的容器名，指 bw-crm 会把回执送到常态副本。
       WHALE_FILE_URL: "http://bw-file:8085"
       WHALE_CONTRACT_URL: "http://bw-contract:9006"
+      WHALE_DOC_URL: "http://bw-doc:8095"
+      WHALE_ERP_URL: "http://bw-erp:9001"
       WHALE_CRM_MARKETING_MESSAGE_URL: "http://bw-message:8094"
+      WHALE_CRM_MARKETING_CALLBACK_URL: "http://bw-crm-verify:9007/crm/internal/marketing/delivery-callback"
       WHALE_WORKFLOW_URL: "http://bw-workflow:8083"
       WHALE_CRM_CONTRACT_SYNC_ENABLED: "true"
       WHALE_CRM_CONTRACT_REFERENCE_ENABLED: "true"
