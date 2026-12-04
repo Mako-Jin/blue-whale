@@ -12,8 +12,8 @@
 //      keyword），硬拼一个关键字要么只匹配编号要么只匹配标题，宁可不摆；
 //   ④ 类别列用**列级字典**（PURCHASE/SALES/SERVICE/LEASE/OTHER），
 //      页面级字典留给状态列（十一态）——两套码空间同屏，只有列级覆盖分得开；
-//   ⑤ 列表行即详情（不配 detailPath）：ContractVO 行内带回 parties/versions/flows，
-//      详情字段用行数据；
+//   ⑤ 详情走 detailPath：page 只装配主表字段，三本分录（相对方/版本/流程）
+//      只在 GET /{id} 里返回，点开必须发一次详情请求；
 //   ⑥ 状态灯：生效=绿、审批/签署=黄、归档/草稿/撤回=灰、驳回/终止/作废=红——
 //      归档是沉淀不是事故，驳回是"这版没成得重来"；
 //   ⑦ 金额走 money 口径：1280000 → ¥128.0万，8500 → ¥8,500（不猜币种）；
@@ -27,7 +27,10 @@ import { mkdirSync } from 'node:fs';
 const SCOPE = '[data-screen-id="mengfu"] ';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1';
-const OUT = 'F:/blue-whale/.toolchains/tmp/s6-shots';
+/* 截图目录不写死盘符：换机器/换盘之后 F: 不存在，mkdirSync 直接抛 EPERM，
+   整条用例连跑都跑不起来。要固定位置就传 SHOT_DIR。 */
+const OUT =
+  process.env.SHOT_DIR ?? new URL('../../../tmp/e2e-shots', import.meta.url).pathname.slice(1);
 mkdirSync(OUT, { recursive: true });
 
 let pass = 0;
@@ -131,7 +134,7 @@ await page.route('**/contract/overview**', async (route) => {
 });
 
 /* 详情路由先注册、列表路由后注册：Playwright 后注册的优先匹配。
-   盟府不配 detailPath，这条路由只用来断言"点行不会打详情接口"。 */
+   盟府配了 detailPath，点行 → GET /contract/v1/{id}，这里回该行 + 三本分录。 */
 await page.route('**/contract/v1/*', async (route) => {
   const url = new URL(route.request().url());
   if (url.pathname.endsWith('/page') || url.pathname.endsWith('/overview')) {
@@ -139,7 +142,23 @@ await page.route('**/contract/v1/*', async (route) => {
     return;
   }
   detailHits.push(url.pathname);
-  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json(null)) });
+  const id = Number(url.pathname.split('/').pop());
+  const row = CONTRACTS.find((item) => item.id === id);
+  const detail = row
+    ? {
+        ...row,
+        currentVersion: 1,
+        parties: [
+          { partyType: 'A', name: '蓝鲸装备', creditCode: '91330100MA2AB001X1', contact: '沈砚', phone: '0571-88010001' },
+          { partyType: 'B', name: '东海铜业', creditCode: '91330100MA2AB001X2', contact: '柳三娘', phone: '0571-88010002' },
+        ],
+        versions: [
+          { versionNo: 1, changeNote: '初始版本', status: 'EFFECTIVE', createTime: '2026-01-01T09:30:00' },
+        ],
+        flows: [],
+      }
+    : null;
+  await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(json(detail)) });
 });
 
 await page.route('**/contract/v1/page**', async (route) => {
@@ -360,17 +379,20 @@ check('第 2 页第一行是年度审计服务（page 参数真的生效了）',
 await page.locator(SCOPE + '.bwsp-pager .bwsp-btn').first().click();
 await page.waitForTimeout(600);
 
-/* ---- 9. 列表行即详情：点行不打详情接口 ---- */
+/* ---- 9. 详情走 detailPath：点行发一次 /{id}，三本分录由它带回 ---- */
 await page.locator(SCOPE + '.bwsp-table tbody tr').first().click();
 await page.waitForTimeout(700);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('mengfu'));
 check('点行打开详情态', probe?.detail.open === true, probe?.detail);
-check('不配 detailPath：不打详情接口（ContractVO 行内带回分录）',
-  detailHits.length === 0, detailHits);
-check('详情 10 个字段用列表行数据（含币种 / 距到期）',
-  probe?.detail.fields === 10 && probe?.detail.lines === 0, probe?.detail);
+check('配了 detailPath：点行发一次详情请求（列表行没有分录）',
+  detailHits.length === 1 && /\/contract\/v1\/\d+$/.test(detailHits[0] ?? ''), detailHits);
+check('详情 11 个字段（多了当前版本）+ 三本分录',
+  probe?.detail.fields === 11 && probe?.detail.sections?.length === 3, {
+    fields: probe?.detail.fields,
+    sections: probe?.detail.sections,
+  });
 await page.screenshot({ path: `${OUT}/72-mengfu-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('mengfu'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -404,7 +426,10 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="mengfu"] .bwsp-tool .bwsp-btn').click();
+await page
+  .locator('[data-screen-id="mengfu"] .bwsp-tool .bwsp-btn')
+  .filter({ hasText: '刷新' })
+  .click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('mengfu');

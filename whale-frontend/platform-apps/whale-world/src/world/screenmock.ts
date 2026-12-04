@@ -650,3 +650,257 @@ export function mockOrders(): MockRow[] {
   });
   return orderStore;
 }
+
+/* ------------------------------------------------------------------ *
+ * 合同台账（盟府）
+ * ------------------------------------------------------------------ */
+
+/** 合同台账（惰性建一次）：提交/撤回/生效/归档就地改这一份，切页看得见 */
+let contractStore: MockRow[] | null = null;
+
+/**
+ * 合同：字段与 `ContractVO` 对齐，十一态各来一张。
+ *
+ * <p>三类分录都按状态给，不统一铺满：草稿没有审批流，撤回过的流是
+ * `CANCELLED`，驳回过的那张有两个版本。演示数据若把所有单子都画成
+ * "有版本、有流程"，评审时就看不出"状态机在管什么"。</p>
+ */
+export function mockContracts(): MockRow[] {
+  if (contractStore) return contractStore;
+  const plan: Array<{
+    status: string;
+    category: string;
+    title: string;
+    amount: number;
+    version: number;
+    versionStatus: string;
+    flows: Array<{ status: string; daysAgo: number }>;
+  }> = [
+    {
+      status: 'DRAFT',
+      category: 'PURCHASE',
+      title: '青铜锭年度框架采购',
+      amount: 1280000,
+      version: 1,
+      versionStatus: 'DRAFT',
+      flows: [],
+    },
+    {
+      status: 'APPROVING',
+      category: 'SALES',
+      title: '云锦披帛供货合同',
+      amount: 460000,
+      version: 1,
+      versionStatus: 'DRAFT',
+      flows: [{ status: 'RUNNING', daysAgo: 1 }],
+    },
+    {
+      status: 'APPROVED',
+      category: 'SERVICE',
+      title: '码头装卸劳务外包',
+      amount: 320000,
+      version: 2,
+      versionStatus: 'EFFECTIVE',
+      flows: [{ status: 'APPROVED', daysAgo: 6 }],
+    },
+    {
+      status: 'REJECTED',
+      category: 'PURCHASE',
+      title: '越窑青瓷器具采购',
+      amount: 88000,
+      version: 2,
+      versionStatus: 'DRAFT',
+      flows: [{ status: 'REJECTED', daysAgo: 4 }],
+    },
+    {
+      status: 'WITHDRAWN',
+      category: 'LEASE',
+      title: '东市仓房租赁',
+      amount: 156000,
+      version: 1,
+      versionStatus: 'DRAFT',
+      flows: [{ status: 'CANCELLED', daysAgo: 3 }],
+    },
+    {
+      status: 'SIGNING',
+      category: 'SALES',
+      title: '缂丝团扇批量订单',
+      amount: 264000,
+      version: 1,
+      versionStatus: 'EFFECTIVE',
+      flows: [{ status: 'APPROVED', daysAgo: 9 }],
+    },
+    {
+      status: 'SIGNED',
+      category: 'PURCHASE',
+      title: '澄心堂纸长期供应',
+      amount: 94000,
+      version: 1,
+      versionStatus: 'EFFECTIVE',
+      flows: [{ status: 'APPROVED', daysAgo: 12 }],
+    },
+    {
+      status: 'EFFECTIVE',
+      category: 'SALES',
+      title: '官窑瓷器年度经销',
+      amount: 1860000,
+      version: 1,
+      versionStatus: 'EFFECTIVE',
+      flows: [{ status: 'APPROVED', daysAgo: 40 }],
+    },
+    {
+      status: 'ARCHIVED',
+      category: 'SERVICE',
+      title: '城门修缮工程监理',
+      amount: 72000,
+      version: 1,
+      versionStatus: 'EFFECTIVE',
+      flows: [{ status: 'APPROVED', daysAgo: 210 }],
+    },
+    {
+      status: 'TERMINATED',
+      category: 'LEASE',
+      title: '西市铺面租赁（提前终止）',
+      amount: 120000,
+      version: 1,
+      versionStatus: 'EFFECTIVE',
+      flows: [{ status: 'APPROVED', daysAgo: 150 }],
+    },
+    {
+      status: 'VOID',
+      category: 'OTHER',
+      title: '旧版运输协议（作废）',
+      amount: 36000,
+      version: 2,
+      versionStatus: 'SUPERSEDED',
+      flows: [{ status: 'CANCELLED', daysAgo: 60 }],
+    },
+  ];
+  const sellers = [
+    '东海铜业',
+    '云梦木行',
+    '中原铁器',
+    '江南丝坊',
+    '西凉马场',
+    '越窑窑场',
+    '澄心纸坊',
+    '缂丝作',
+    '官窑督造司',
+    '东市仓廪',
+  ];
+  contractStore = plan.map((item, index) => {
+    const created = dayOffset(-(60 - index * 4));
+    const expire = dayOffset(365 - index * 12);
+    /* 相对方固定两位：甲方是自己（盟府），乙方按序号换。
+       单写一个乙方会让"谁跟谁签"这件事在屏风上缺一半。 */
+    const parties = [
+      {
+        id: index * 10 + 1,
+        partyType: 'A',
+        name: '蓝鲸商号',
+        creditCode: '91330100MA2AB001X1',
+        contact: '沈砚',
+        phone: '0571-88010001',
+        signerName: '沈砚',
+      },
+      {
+        id: index * 10 + 2,
+        partyType: 'B',
+        name: sellers[index % sellers.length],
+        creditCode: `91330100MA2AB${String(index + 10).padStart(4, '0')}X`,
+        contact: ['柳三娘', '周大郎', '顾长史', '崔掌柜'][index % 4],
+        phone: `0571-8801${String(index + 20).padStart(4, '0')}`,
+        signerName: ['柳三娘', '周大郎', '顾长史', '崔掌柜'][index % 4],
+      },
+    ];
+    const versions = Array.from({ length: item.version }, (_, versionIndex) => ({
+      id: index * 10 + 3 + versionIndex,
+      versionNo: versionIndex + 1,
+      changeNote: versionIndex === 0 ? '初始版本' : '按驳回意见修订金额与付款条款',
+      status:
+        versionIndex < item.version - 1 ? 'SUPERSEDED' : item.versionStatus,
+      createTime: `${dayOffset(-(58 - index * 4 - versionIndex * 2))}T09:30:00`,
+    }));
+    const flows = item.flows.map((flow, flowIndex) => ({
+      id: index * 10 + 6 + flowIndex,
+      processInstanceId: `PI-${20261200 + index * 10 + flowIndex}`,
+      stage: 'APPROVAL',
+      status: flow.status,
+      createTime: `${dayOffset(-flow.daysAgo)}T10:15:00`,
+      updateTime: `${dayOffset(-flow.daysAgo)}T16:40:00`,
+    }));
+    return {
+      id: 4100 + index,
+      code: `CT-2026-${String(index + 1).padStart(4, '0')}`,
+      title: item.title,
+      category: item.category,
+      amount: item.amount,
+      currency: 'CNY',
+      status: item.status,
+      currentVersion: item.version,
+      effectiveDate: ['EFFECTIVE', 'ARCHIVED', 'TERMINATED'].includes(item.status)
+        ? created
+        : '',
+      expireDate: expire,
+      daysToExpire: Math.round(
+        (new Date(`${expire}T00:00:00`).getTime() - Date.now()) / 86400000,
+      ),
+      remark: '',
+      createTime: `${created}T09:30:00`,
+      updateTime: `${created}T09:30:00`,
+      parties,
+      versions,
+      flows,
+    };
+  });
+  return contractStore;
+}
+
+/** 当前时刻，本地时区（`YYYY-MM-DDTHH:mm:00`）；与报工种子同一口径 */
+function stampNow(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(
+    now.getHours(),
+  )}:${pad(now.getMinutes())}:00`;
+}
+
+/**
+ * 合同动作的演示效果：提交起一条审批流，撤回把进行中的那条改成已取消。
+ *
+ * <p>只改状态不改流程，"提交审批"之后底下那段流程表仍是空的——评审时
+ * 会当成"提交没起流程"。真链路的流程由后端写，这段只在 ?debug=1 下跑。</p>
+ *
+ * @param row    合同行（就地改）
+ * @param status 流程要变成的状态：`RUNNING` 新起一条，其余改现有那条
+ */
+export function pushMockContractFlow(row: MockRow, status: string): void {
+  const flows = Array.isArray(row.flows) ? (row.flows as MockRow[]) : [];
+  const at = stampNow();
+  if (status === 'RUNNING') {
+    flows.unshift({
+      id: 900000 + flows.length + 1,
+      processInstanceId: `PI-MOCK-${String(flows.length + 1).padStart(4, '0')}`,
+      stage: 'APPROVAL',
+      status: 'RUNNING',
+      createTime: at,
+      updateTime: at,
+    });
+  } else {
+    const running = flows.find((item) => item.status === 'RUNNING');
+    if (running) {
+      running.status = status;
+      running.updateTime = at;
+    } else if (flows.length === 0) {
+      flows.unshift({
+        id: 900000 + flows.length + 1,
+        processInstanceId: `PI-MOCK-${String(flows.length + 1).padStart(4, '0')}`,
+        stage: 'APPROVAL',
+        status,
+        createTime: at,
+        updateTime: at,
+      });
+    }
+  }
+  row.flows = flows;
+}

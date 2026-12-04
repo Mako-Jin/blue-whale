@@ -13,6 +13,7 @@
 import {
   mockBatchIssues,
   pushMockComplete,
+  pushMockContractFlow,
   pushMockDispatch,
   pushMockReport,
   pushMockTasks,
@@ -2595,6 +2596,38 @@ export const CONTRACT_CATEGORY_STYLE: Record<string, ScreenStatusStyle> = {
 };
 
 /**
+ * 相对方角色：与 `ct_contract_party.party_type` 的注释一致（A 甲方 / B 乙方 / OTHER）。
+ *
+ * <p>这是第三个码空间：既不是合同状态，也不是合同类别。三种码值混用一本字典，
+ * 「乙方」会被画成「生效中」那种颜色。</p>
+ */
+export const CONTRACT_PARTY_TYPE_STYLE: Record<string, ScreenStatusStyle> = {
+  A: { label: '甲方', tone: 'flat' },
+  B: { label: '乙方', tone: 'flat' },
+  OTHER: { label: '其他', tone: 'flat' },
+};
+
+/** 流程阶段：后端只写 `APPROVAL`（签署走签章表，不进 `ct_contract_flow`） */
+export const CONTRACT_FLOW_STAGE_STYLE: Record<string, ScreenStatusStyle> = {
+  APPROVAL: { label: '审批', tone: 'flat' },
+};
+
+/** 流程状态：与 `ContractServiceImpl` 里的 FLOW_* 常量一一对应 */
+export const CONTRACT_FLOW_STATUS_STYLE: Record<string, ScreenStatusStyle> = {
+  RUNNING: { label: '进行中', tone: 'warn' },
+  APPROVED: { label: '已通过', tone: 'good' },
+  REJECTED: { label: '已驳回', tone: 'bad' },
+  CANCELLED: { label: '已取消', tone: 'flat' },
+};
+
+/** 版本状态：`VERSION_DRAFT` / `VERSION_SUPERSEDED`，以及归档时写入的 `EFFECTIVE` */
+export const CONTRACT_VERSION_STATUS_STYLE: Record<string, ScreenStatusStyle> = {
+  DRAFT: { label: '草稿', tone: 'flat' },
+  EFFECTIVE: { label: '当前版', tone: 'good' },
+  SUPERSEDED: { label: '已被取代', tone: 'flat' },
+};
+
+/**
  * 盟府（CONTRACT）合同台账页。
  *
  * <p><b>不配搜索框</b>：合同查询的 {@code code} 与 {@code title} 是两个独立条件
@@ -2605,13 +2638,21 @@ export const CONTRACT_CATEGORY_STYLE: Record<string, ScreenStatusStyle> = {
  * 同码不同义），页面级字典全覆盖；类别是列级字典——类别与状态是两个
  * 独立码值空间，绝不能混用同一本字典。</p>
  *
- * <p><b>不配 `detailPath`：列表行已经带回 parties/versions/flows 三本分录，
- * 再请求一次只会让点开有半秒空白。</b></p>
+ * <p><b>详情走 `detailPath`</b>：`page` 只装配主表字段，三本分录（相对方 /
+ * 版本 / 流程）只在 `GET /{id}` 里返回。点开就发一次详情请求，比"列表顺带
+ * 背三张表"省得多；另外审批中的合同在详情里会静默同步一次工作流，
+ * 状态不会停在"审批中"直到刷新。</p>
+ *
+ * <p><b>五颗动作逐条照抄后端 `requireStatus`</b>：提交给 DRAFT/REJECTED/WITHDRAWN
+ * 三个（驳回与撤回都能改完重提）、撤回只给 APPROVING、终止给已过审到生效中四个、
+ * 生效只给 SIGNED、归档只给 EFFECTIVE。ARCHIVED / VOID 是终态，一颗按钮都没有。
+ * 少配一条会让人对着按钮点出"当前状态不允许"，多配一条等于教错状态机。</p>
  */
 export const CONTRACT_PAGE: ScreenListPageSpec = {
   key: 'contracts',
   title: '合同台账',
   listPath: '/contract/v1/page',
+  detailPath: (id) => `/contract/v1/${id}`,
   permission: 'sys:contract:list',
   idKey: 'id',
   statusParam: 'status',
@@ -2648,10 +2689,129 @@ export const CONTRACT_PAGE: ScreenListPageSpec = {
     { key: 'amount', label: '金额', format: 'money', align: 'right' },
     { key: 'currency', label: '币种' },
     { key: 'status', label: '状态', format: 'status' },
+    { key: 'currentVersion', label: '当前版本' },
     { key: 'effectiveDate', label: '生效日', format: 'date' },
     { key: 'expireDate', label: '到期日', format: 'date' },
     { key: 'daysToExpire', label: '距到期（天）' },
     { key: 'remark', label: '备注' },
+  ],
+  detailSections: [
+    {
+      source: 'parties',
+      label: '相对方',
+      emptyText: '还没有登记相对方，这份合同签不了',
+      columns: [
+        {
+          key: 'partyType',
+          label: '角色',
+          width: '10%',
+          format: 'status',
+          statusMap: CONTRACT_PARTY_TYPE_STYLE,
+        },
+        { key: 'name', label: '名称', width: '28%' },
+        { key: 'creditCode', label: '统一社会信用代码', width: '26%' },
+        { key: 'contact', label: '联系人', width: '16%' },
+        { key: 'phone', label: '电话', width: '20%' },
+      ],
+    },
+    {
+      source: 'versions',
+      label: '版本记录',
+      emptyText: '还没有正文版本',
+      columns: [
+        { key: 'versionNo', label: '版次', width: '10%' },
+        {
+          key: 'status',
+          label: '状态',
+          width: '18%',
+          format: 'status',
+          statusMap: CONTRACT_VERSION_STATUS_STYLE,
+        },
+        { key: 'changeNote', label: '变更说明', width: '44%' },
+        { key: 'createTime', label: '建立时间', width: '28%', format: 'datetime' },
+      ],
+    },
+    {
+      source: 'flows',
+      label: '审批流程',
+      emptyText: '还没走过审批：草稿提交后才起流程',
+      columns: [
+        {
+          key: 'stage',
+          label: '阶段',
+          width: '14%',
+          format: 'status',
+          statusMap: CONTRACT_FLOW_STAGE_STYLE,
+        },
+        {
+          key: 'status',
+          label: '状态',
+          width: '18%',
+          format: 'status',
+          statusMap: CONTRACT_FLOW_STATUS_STYLE,
+        },
+        { key: 'processInstanceId', label: '流程实例', width: '34%' },
+        { key: 'createTime', label: '发起时间', width: '34%', format: 'datetime' },
+      ],
+    },
+  ],
+  actions: [
+    {
+      key: 'submit',
+      label: '提交审批',
+      tone: 'good',
+      permission: 'sys:contract:submit',
+      /* 撤回与驳回都能改完重提：三个状态都放行，别把 REJECTED 关死在门外 */
+      when: (row) => ['DRAFT', 'REJECTED', 'WITHDRAWN'].includes(String(row.status)),
+      path: (row) => `/contract/v1/${row.id}/submit`,
+      nextStatus: 'APPROVING',
+      doneText: '已提交审批',
+      mock: (row) => pushMockContractFlow(row, 'RUNNING'),
+    },
+    {
+      key: 'withdraw',
+      label: '撤回审批',
+      permission: 'sys:contract:withdraw',
+      when: (row) => row.status === 'APPROVING',
+      path: (row) => `/contract/v1/${row.id}/withdraw`,
+      nextStatus: 'WITHDRAWN',
+      confirm: '撤回会中止正在跑的审批流程，确定撤回？',
+      doneText: '已撤回',
+      mock: (row) => pushMockContractFlow(row, 'CANCELLED'),
+    },
+    {
+      key: 'terminate',
+      label: '终止合同',
+      tone: 'bad',
+      permission: 'sys:contract:terminate',
+      /* 后端给的是"已过审之后、还在生效"。草稿终止没有意义，终态不能再终止 */
+      when: (row) =>
+        ['APPROVED', 'SIGNING', 'SIGNED', 'EFFECTIVE'].includes(String(row.status)),
+      path: (row) => `/contract/v1/${row.id}/terminate`,
+      nextStatus: 'TERMINATED',
+      confirm: '终止不可撤销，确定终止这份合同？',
+      doneText: '已终止',
+    },
+    {
+      key: 'effective',
+      label: '确认生效',
+      tone: 'good',
+      permission: 'sys:contract:effective',
+      when: (row) => row.status === 'SIGNED',
+      path: (row) => `/contract/v1/${row.id}/effective`,
+      nextStatus: 'EFFECTIVE',
+      doneText: '已生效',
+    },
+    {
+      key: 'archive',
+      label: '归档',
+      permission: 'sys:contract:archive',
+      when: (row) => row.status === 'EFFECTIVE',
+      path: (row) => `/contract/v1/${row.id}/archive`,
+      nextStatus: 'ARCHIVED',
+      confirm: '归档后合同转入档案，不再参与在办统计。确定归档？',
+      doneText: '已归档',
+    },
   ],
   titleKey: 'title',
 };

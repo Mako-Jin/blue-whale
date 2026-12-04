@@ -691,6 +691,44 @@ export const SCREEN_TERMS: Record<string, string> = {
   销售发货: 'Sales shipment',
   调拨: 'Transfer',
   盘点: 'Stocktake',
+  // ---- 合同台账（盟府）：相对方 / 版本 / 流程三段 ----
+  相对方: 'Counterparties',
+  甲方: 'Party A',
+  乙方: 'Party B',
+  联系人: 'Contact',
+  电话: 'Phone',
+  统一社会信用代码: 'Unified social credit code',
+  阶段: 'Stage',
+  进行中: 'Running',
+  当前版本: 'Current version',
+  版本记录: 'Version history',
+  版次: 'Version',
+  变更说明: 'Change note',
+  建立时间: 'Created at',
+  当前版: 'Current',
+  已被取代: 'Superseded',
+  审批流程: 'Approval flows',
+  审批: 'Approval',
+  /* 空态写明"提交后才起流程"：草稿本来就没有流程，写成"没有记录"
+     会被当成数据缺失 */
+  '还没走过审批：草稿提交后才起流程': 'No approval yet — a draft gets its flow on submit',
+  '还没有登记相对方，这份合同签不了': 'No counterparty registered — this contract cannot be signed',
+  还没有正文版本: 'No text version yet',
+  提交审批: 'Submit for approval',
+  撤回审批: 'Withdraw',
+  终止合同: 'Terminate contract',
+  确认生效: 'Confirm effective',
+  归档: 'Archive',
+  已提交审批: 'Submitted for approval',
+  已生效: 'Effective',
+  /* 两处二次确认：撤回会中止流程，归档会退出在办统计——都不是"点错了
+     再点一次"能回来的事 */
+  '撤回会中止正在跑的审批流程，确定撤回？':
+    'Withdrawing stops the running approval flow. Withdraw anyway?',
+  '终止不可撤销，确定终止这份合同？':
+    'Termination cannot be undone. Terminate this contract?',
+  '归档后合同转入档案，不再参与在办统计。确定归档？':
+    'Archiving moves the contract to the archive and removes it from open items. Archive anyway?',
 };
 
 /**

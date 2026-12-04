@@ -39,6 +39,7 @@ import {
   MOCK_DEFECT_CODES,
   mockBatchTrace,
   mockBatches,
+  mockContracts,
   mockOrders,
   mockReports,
   mockTasks,
@@ -2264,6 +2265,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (key === 'production-reports') return mockReports();
     if (key === 'stock-batches') return mockBatches();
     if (key === 'orders') return mockOrders();
+    if (key === 'contracts') return mockContracts();
     const statuses = ['DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
     const suppliers = ['东海铜业', '云梦木行', '中原铁器', '江南丝坊', '西凉马场'];
     // 20 条 = 4 页（每页 6 条）：足够验证"翻页后不是同一批行"

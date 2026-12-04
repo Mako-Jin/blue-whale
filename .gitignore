@@ -98,6 +98,8 @@ docker-compose.override.yml
 /whale-backend/tmp/
 # 根目录截图产物
 /.screenshots/
+# e2e 截图产物（跑用例时生成，不入库；曾误提过 4 张市舶司截图，已从索引移除）
+/whale-frontend/.toolchains/tmp/
 # Derby 运行日志（*.log 已覆盖，显式登记避免规则调整后遗漏）
 derby.log
 # 本机 Redis 持久化文件（运行时生成，不入库）
