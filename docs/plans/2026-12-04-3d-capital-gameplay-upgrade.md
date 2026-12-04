@@ -28,7 +28,8 @@
 | 外城护城河 | `src/world/moat.ts` | 外墙外 14 米方形水濠、两岸石驳岸、四座正对城门的石桥；地形同步开槽、植被避让 |
 | 环城市集摊棚 | `src/world/ring-market.ts` | 十二坊间八个空档（四个正方位让给御道）内外各一只摊位：柜台、布棚、货箱、灯笼、幌子 |
 | 乐坊戏台 | `src/world/yuefang-stage.ts` | 外城 75° 空地：台基、台板、后墙红柱、金匾瓦顶、两面幡旗与三级看台，台面朝城心 |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/戏台落位范围 |
+| 乐坊开演 | `src/world/stage-show.ts` | 看台四角灯柱随距离点亮（8 米满亮 / 20 米全灭），首次开演弹一次提示；琴音声源同步改到戏台 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/戏台落位范围 |
 
 **尚未落地**：真正的室内外空间互通（P0-2）、坊内街巷与厢房（P2.1/P2.3）、
 外城小玩法（P3.9）、任务 2.0（P4.3）、移动端触控（P2-1）。当前门外庭院仍是

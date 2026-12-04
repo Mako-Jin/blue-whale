@@ -87,7 +87,8 @@ import { createOuterDecor } from './outer-decor';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
-import { createYuefangStage } from './yuefang-stage';
+import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
+import { createStageShow } from './stage-show';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -986,6 +987,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       lamp: matLantern,
     }),
   );
+
+  /* ---- 看台灯柱：动态材质，单独挂场景（不能进静态合批，否则再也改不动） ---- */
+  const stageShow = createStageShow({
+    wood: matWood,
+    gold: matGold,
+    dimColor: 0x5a3020,
+    litColor: 0xffb060,
+  });
+  scene.add(stageShow.group);
 
   // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
   if (gateModelEntries.length) {
@@ -3366,8 +3376,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     npcs.setWet(wet);
   }
 
-  /** 乐坊舞台（S7/T7.1）：静态数据，查找提到帧循环外（S8 性能批） */
-  const yuefangStage = PALACES.find((p) => p.nodeKey === 'yuefang-stage') ?? null;
+  /** 乐坊戏台（S7/T7.1 + P3.9）：静态数据，落位由 yuefang-stage.ts 提供 */
 
   /* 帧诊断与阴影节流的策略在 frame-policy.ts（有单测）：这里只持有状态并接线。 */
   const frameStats = createFrameStats();
@@ -3450,12 +3459,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 殿内统一按"金砖地"（stone）：厅在 z=600，按城外地形取样会拿到草地，
     // 屋里踩着草地声是明显的错。
     audio.update(dt, player.speed, indoorActive ? 'stone' : groundAt(player.pos.x, player.pos.z));
-    // 乐坊琴音（S7/T7.1 空间音频）：距离衰减 + 按玩家朝向的立体声方位。
-    // 不进 update 签名——只有乐坊用得上，别为九分之一的需求改所有人的调用。
-    // 舞台是静态数据，查找提到循环外（S8 性能批），别每帧扫 PALACES。
-    if (yuefangStage) {
-      const dx = yuefangStage.x - player.pos.x;
-      const dz = yuefangStage.z - player.pos.z;
+    /* 乐坊戏台开演：坐进看台 8 米内，台口灯柱亮起；第一次亮过半时弹一次提示。
+       琴音声源同步改到戏台——坐得越近越响，绕到乐坊殿后自然减弱。 */
+    const stageStarted = stageShow.update(dt, player.pos.x, player.pos.z);
+    if (stageStarted && !indoorActive) {
+      showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
+    }
+    {
+      const dx = YUEFANG_STAGE.x - player.pos.x;
+      const dz = YUEFANG_STAGE.z - player.pos.z;
       const bearing = Math.atan2(dx, dz) - player.yaw;
       audio.setStageProximity(Math.hypot(dx, dz), bearing);
     }
