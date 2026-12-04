@@ -1,7 +1,7 @@
 // AdminLayout - 后台主框架：左侧导航 + 顶部用户区（登出）+ 内容出口
 // 侧边导航优先由 /auth/me 的 menus 驱动，menus 为空时回退静态导航
 
-import { App, Button, Layout, Menu, Select, Space, Tag } from 'antd';
+import { App, Breadcrumb, Button, Layout, Menu, Select, Space, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { listMyTenants, logout, switchTenant, type MyTenantVO } from '../api/auth';
@@ -9,7 +9,12 @@ import { useCurrentUser } from '../api/token';
 import { ThemeSwitcher } from '@bluewhale/whale-common-theme';
 import { LanguageSwitcher, LocalePreferenceSync, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/messages';
-import { collectMenuKeys, getSidebarItems, type SidebarItem } from '../router/dynamicRoutes';
+import {
+  collectMenuKeys,
+  findMenuTrail,
+  getSidebarItems,
+  type SidebarItem,
+} from '../router/dynamicRoutes';
 
 const { Header, Sider, Content } = Layout;
 
@@ -92,6 +97,20 @@ export default function AdminLayout() {
       : fallbackItems;
   const selectedKey = findSelectedKey(collectMenuKeys(navItems), location.pathname);
   const tenantLabel = user?.tenantCode || user?.tenantId;
+
+  // 面包屑：优先按菜单树回溯祖先链；静态路由回退到固定标题
+  const menuTrail = findMenuTrail(user?.menus, location.pathname).filter(
+    (item) => item.path !== '/',
+  );
+  const staticNav = NAV_ITEMS.find((item) => item.key === location.pathname);
+  const breadcrumbItems: { key: string; label: string }[] = [
+    { key: '/', label: t('nav.dashboard') },
+    ...(menuTrail.length > 0
+      ? menuTrail.map((item) => ({ key: item.path, label: item.label }))
+      : staticNav && staticNav.key !== '/'
+        ? [{ key: staticNav.key, label: t(staticNav.labelKey) }]
+        : []),
+  ];
 
   // 一人多租户：可进入租户 > 1 时以切换器替代静态标签（Wave 5.54 Phase 5.2）
   const [myTenants, setMyTenants] = useState<MyTenantVO[]>([]);
@@ -186,6 +205,24 @@ export default function AdminLayout() {
           </Space>
         </Header>
         <Content className="admin-content">
+          <Breadcrumb
+            style={{ marginBottom: 16 }}
+            items={breadcrumbItems.map((item, index) => ({
+              title:
+                index === 0 && breadcrumbItems.length > 1 ? (
+                  <a
+                    onClick={(event) => {
+                      event.preventDefault();
+                      navigate(item.key);
+                    }}
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  item.label
+                ),
+            }))}
+          />
           <Outlet />
         </Content>
       </Layout>

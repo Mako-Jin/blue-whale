@@ -246,6 +246,57 @@ function buildSidebarItems(nodes: MenuNode[]): SidebarItem[] {
     });
 }
 
+/** 面包屑节点：key 用于 React 列表，path 用于定位菜单层级 */
+export interface MenuTrailEntry {
+  key: string;
+  label: string;
+  path: string;
+}
+
+/**
+ * 按当前路径在菜单树中回溯祖先链（含自身）。
+ *
+ * <p>目录节点 path 是子路径前缀，因此先按前缀进入分支再递归；叶节点要求路径完全相等。
+ * 未命中返回空数组，由调用方回退到静态路由标题。</p>
+ */
+export function findMenuTrail(
+  menus: MenuNode[] | undefined,
+  pathname: string,
+): MenuTrailEntry[] {
+  if (!menus?.length || !pathname) {
+    return [];
+  }
+  const walk = (
+    nodes: MenuNode[],
+    acc: MenuTrailEntry[],
+  ): MenuTrailEntry[] | undefined => {
+    for (const node of nodes) {
+      if (!isActive(node)) {
+        continue;
+      }
+      const path = node.path?.trim();
+      if (!path) {
+        continue;
+      }
+      const prefix = path.endsWith('/') ? path : `${path}/`;
+      if (pathname !== path && !pathname.startsWith(prefix)) {
+        continue;
+      }
+      const entry: MenuTrailEntry = { key: String(node.id), label: node.name, path };
+      const next = [...acc, entry];
+      if (pathname === path) {
+        return next;
+      }
+      const hit = walk(node.children ?? [], next);
+      if (hit) {
+        return hit;
+      }
+    }
+    return undefined;
+  };
+  return walk(menus, []) ?? [];
+}
+
 /** 由菜单树生成动态子路由（绝对路径）；菜单为空返回 [] */
 export function getDynamicRoutes(menus?: MenuNode[]): RouteObject[] {
   if (!menus?.length) {
