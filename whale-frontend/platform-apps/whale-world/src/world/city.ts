@@ -87,6 +87,7 @@ import { createOuterDecor } from './outer-decor';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
+import { createYuefangStage } from './yuefang-stage';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -972,6 +973,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     scene.add(moat.water);
     cityGroup.add(moat.statics);
   }
+
+  /* ---- 乐坊戏台：外城 75° 空地上的台子与三级看台（随外城装饰合批） ---- */
+  outerDecorGroup.add(
+    createYuefangStage({
+      stone: matStone,
+      stoneDark: matWallDark,
+      wood: matWood,
+      red: matRed,
+      gold: matGold,
+      roof: matRoyalRoof,
+      lamp: matLantern,
+    }),
+  );
 
   // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
   if (gateModelEntries.length) {
