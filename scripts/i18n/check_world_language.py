@@ -55,6 +55,9 @@ PANEL_FILES = (
     (STAGESCREEN_FILE, "stagescreen"),
 )
 CITY = SRC / "city.ts"
+# 屏风接线（31 块屏风的题头、正文、就地重绘入口）已抽到 city-screens.ts：
+# 门禁必须跟着真源走，只扫 city.ts 会「扫不到屏风题头」而失效。
+CITY_SCREENS = SRC / "city-screens.ts"
 APP = WORLD / "src/App.tsx"
 PKG = WORLD / "package.json"
 
@@ -354,9 +357,14 @@ def npc_display_texts() -> set:
     return {text for text in texts if CJK.search(text)}
 
 
+def city_source() -> str:
+    """城市源码真源：city.ts + 抽出的 city-screens.ts（屏风题头在后者）。"""
+    return strip_comments(read(CITY)) + "\n" + strip_comments(read(CITY_SCREENS))
+
+
 def screen_titles() -> list:
-    """city.ts 里屏风规格的 title / subtitle 字面量（含中文的才算）。"""
-    src = strip_comments(read(CITY))
+    """屏风规格的 title / subtitle 字面量（含中文的才算）。"""
+    src = city_source()
     values = re.findall(r"\b(?:title|subtitle):\s*'([^']*)'", src)
     return sorted({value for value in values if CJK.search(value)})
 
@@ -469,7 +477,7 @@ def main() -> int:
     elif CJK.search(title.group(1)):
         errors.append(f"[index.html] 静态标题含中文（首屏会闪中文）: {title.group(1)}")
 
-    city = strip_comments(read(CITY))
+    city = city_source()
     scanned += 1
     for token in ("setUiLanguage(", "subscribeUiLanguage(", "hallOverview?.refresh()",
                   "relabelScreenPages()", "refreshScreenPages()"):
