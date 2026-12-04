@@ -133,7 +133,7 @@
 | P1-1 昵称 XSS | 已修复 | `ab5533075`：名牌改 `textContent` + 服务端剥离 `<>`/控制字符 + 恶意昵称单测 |
 | P2-1 离场显存泄漏 | 已修复 | `ab5533075`：离场调用 `rig.dispose()` |
 | P3-1 挂载空节点 | 已修复 | `ab5533075`：`#root` 缺失时抛出带应用名的错误 |
-| P1-2 大文件/类型豁免 | 进行中（已拆地形/几何/贴图/气候/气象粒子/传送门/HUD 文案/植被/城墙/门楼/资产换模/小鲸宝） | 门禁：`scripts/check-world-debt.mjs` + CI `world-tech-debt`；已抽出 `terrain.ts`（6 例）、`city-geometry.ts`（4 例）、`climate.ts`（5 例）、`weather-fx.ts`（4 例）、`portals.ts`（3 例）、`hud-text.ts`（5 例）、`vegetation.ts`（4 例）、`city-wall.ts`（5 例）、`city-gate.ts`（3 例）、`city-assets.ts`（GLB 换模/注册表/UV 重铺，10 例）、`whale-pet.ts`（小鲸宝几何与姿态，7 例），匾额贴图归入 `textures.ts`，`city.ts` 8,089 → 6,776 行 |
+| P1-2 大文件/类型豁免 | 进行中（已拆地形/几何/贴图/气候/气象粒子/传送门/HUD 文案/植被/城墙/门楼/殿宇/资产换模/小鲸宝） | 门禁：`scripts/check-world-debt.mjs` + CI `world-tech-debt`；已抽出 `terrain.ts`（6 例）、`city-geometry.ts`（4 例）、`climate.ts`（5 例）、`weather-fx.ts`（4 例）、`portals.ts`（3 例）、`hud-text.ts`（5 例）、`vegetation.ts`（4 例）、`city-wall.ts`（5 例）、`city-gate.ts`（3 例）、`palace.ts`（殿宇层级/廊柱/匾额/朝向，4 例）、`city-assets.ts`（GLB 换模/注册表/UV 重铺，10 例）、`whale-pet.ts`（小鲸宝几何与姿态，7 例），匾额贴图归入 `textures.ts`，`city.ts` 8,089 → 6,683 行 |
 | P2-3 分包 | 部分完成 | `manualChunks` 拆出 `vendor-three`（690KB）/`vendor-antd`（294KB）/`vendor-react`（224KB），入口 490KB；GLB 懒加载与压缩待做 |
 | P3-3 world 冒烟入 CI | 部分完成 | 新增 `.github/workflows/world-smoke.yml`：构建 + preview + `world-city-smoke`（Chromium 软渲染，27 项断言）；`world-perf-gate` 需真实 GPU，保持集显真机手工执行 |
 | P2-2 / P2-4 / P2-5 / P3-2 | 待排期 | 单测补齐、三套 3D 栈收敛、移动端范围、showcase 定位 |

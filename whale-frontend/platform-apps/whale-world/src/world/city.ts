@@ -132,6 +132,7 @@ import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hu
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
+import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import {
   MODEL_BASE,
   createSwapBatch,
@@ -1029,107 +1030,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 建造一座宫殿。
    * @param cfg 坐标、面宽/进深、配色、朝向与缩放（取自 city-layout.json）
    */
-  function createPalace(cfg) {
-    const { x, z, w, d, name } = cfg;
-    const scale = cfg.scale ?? 1;
-    const roofColor = cfg.roof ?? 0x2f6b5f;
-    const bodyColor = cfg.body ?? 0x8f3a2c;
-    const yaw = cfg.yaw ?? 0;
-
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    g.rotation.y = yaw;
-
-    const baseH = 2.6 * scale;
-    const bodyH = 6.4 * scale;
-
-    // 台基
-    const base = box((w + 9) * scale, baseH, (d + 9) * scale, matStone);
-    base.position.y = baseH / 2;
-    g.add(base);
-
-    // 台阶（南向）
-    for (let i = 0; i < 4; i++) {
-      const st = box(w * 0.42 * scale, 0.5 * scale, (1.5 - i * 0.18) * scale, matStone);
-      st.position.set(0, 0.25 + i * 0.55 * scale, ((d + 9) / 2) * scale + (0.75 + i * 0.3) * scale);
-      g.add(st);
-    }
-
-    // 殿身
-    const bodyMat = M(bodyColor, { roughness: 0.85 });
-    const body = box(w * scale, bodyH, d * scale, bodyMat);
-    body.position.y = baseH + bodyH / 2;
-    g.add(body);
-
-    // 廊柱
-    const colMat = M(0x6d2a20, { roughness: 0.8 });
-    const colGeo = new THREE.CylinderGeometry(0.42 * scale, 0.46 * scale, bodyH, 10);
-    const front = Math.round(w / 3);
-    for (let i = 0; i < front; i++) {
-      const cx = (-w / 2 + (i * w) / (front - 1)) * scale;
-      for (const face of [-1, 1]) {
-        const col = new THREE.Mesh(colGeo, colMat);
-        col.position.set(cx, baseH + bodyH / 2, face * (d / 2 + 0.75) * scale);
-        col.castShadow = true;
-        g.add(col);
-      }
-    }
-
-    // 门窗
-    const doorMat = M(0x2a1c14, { roughness: 0.7, emissive: 0x2a1408, emissiveIntensity: 0.5 });
-    const doors = box(w * 0.5 * scale, bodyH * 0.62, 0.25, doorMat);
-    doors.position.set(0, baseH + bodyH * 0.32, (d / 2) * scale + 0.15);
-    g.add(doors);
-
-    // 重檐屋顶
-    const eaveB = (w + 12) * scale;
-    const eaveT = (w + 2) * scale;
-    const lower = new THREE.Mesh(
-      new THREE.CylinderGeometry(eaveT / Math.SQRT2, eaveB / Math.SQRT2, 2.3 * scale, 4),
-      M(roofColor, { roughness: 0.55, metalness: 0.18, flat: false }),
-    );
-    lower.rotation.y = Math.PI / 4;
-    lower.position.y = baseH + bodyH + 1.15 * scale;
-    lower.castShadow = true;
-    lower.receiveShadow = true;
-    g.add(lower);
-
-    const upper = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        (w * 0.45 * scale) / Math.SQRT2,
-        (eaveT * 0.86) / Math.SQRT2,
-        2.9 * scale,
-        4,
-      ),
-      M(roofColor, { roughness: 0.5, metalness: 0.2 }),
-    );
-    upper.rotation.y = Math.PI / 4;
-    upper.position.y = baseH + bodyH + 3.5 * scale;
-    upper.castShadow = true;
-    g.add(upper);
-
-    // 正脊 + 鸱吻
-    const ridge = box(eaveT * 0.62, 0.62 * scale, 0.62 * scale, matGold);
-    ridge.position.y = baseH + bodyH + 5.05 * scale;
-    g.add(ridge);
-    for (const s of [-1, 1]) {
-      const kiss = box(0.8 * scale, 1.5 * scale, 0.5 * scale, matGold);
-      kiss.position.set(s * eaveT * 0.31, baseH + bodyH + 5.65 * scale, 0);
-      kiss.rotation.z = s * 0.32;
-      g.add(kiss);
-    }
-
-    // 匾额
-    const plaque = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.4 * scale, 2.1 * scale),
-      new THREE.MeshBasicMaterial({ map: plaqueTexture(name), toneMapped: false }),
-    );
-    plaque.position.set(0, baseH + bodyH * 0.82, (d / 2) * scale + 0.32);
-    g.add(plaque);
-    g.userData.plaque = plaque; // 批量换模时保留（i18n 动态纹理）
-
-    return g;
-  }
+  /* 殿宇几何见 palace.ts（换模失败与 low 档的兜底形态）；这里只固定工厂口径：
+     盒体与材质必须走城里的 box()/M()，否则砖石纹与相邻建筑对不上。 */
+  const createPalace = (cfg) =>
+    createPalaceImpl(cfg, {
+      box,
+      material: M,
+      plaqueTexture,
+      stone: matStone,
+      gold: matGold,
+    });
 
   /* ---- 皇城 ---- */
   const palaceGroup = new THREE.Group();
@@ -1141,8 +1051,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   districtGroup.name = 'static-district';
   scene.add(districtGroup);
 
-  /** 计算宫殿朝向：面向城池中心 */
-  const faceCenter = (x, z) => Math.atan2(-x, -z);
 
   // 皇城墙（门洞同样走券门 + 券脸 + 抱框；皇城是玩家最常穿的一道门）
   {
