@@ -21,6 +21,10 @@ export interface NpcDef {
   brief: string;
   /** 巡逻航点（世界坐标 x,z），循环 */
   route: Array<[number, number]>;
+  /** 初始朝向（弧度，绕 Y）；缺省 0（朝南），站位型 NPC 用得到 */
+  yaw?: number;
+  /** 离地高度：站在台基/看台这类抬高的面上时补上，缺省贴地 */
+  yOffset?: number;
   /** 移动速度 m/s */
   speed: number;
   lines: string[];
@@ -188,6 +192,28 @@ export const NPCS: NpcDef[] = [
     ],
     appearance: { robe: '#2f5f78', hairStyle: 0, accessory: 2, height: 1.02, build: 1.04 },
   },
+  {
+    id: 'musician-yue',
+    name: '阿箬',
+    role: '乐坊琴师',
+    place: '外城·乐坊戏台',
+    brief:
+      '乐坊戏台的琴师：说曲目、说台前台后的规矩，也能指路去乐坊与影戏院；对城里的灯与更鼓有几分耳力。',
+    // 单点航点 + 初始朝向看台外：站在台口不移动
+    route: [[23.45, 87.51]],
+    yaw: -2.88,
+    // 戏台台板顶面 1.12 米：不补高度会陷进台基里
+    yOffset: 1.12,
+    speed: 1.0,
+    lines: ['主公坐近些，这一段是《平沙》。', '台口的灯亮了，就该起弦了。', '琴听三遍，城里的路就不急了。'],
+    appearance: {
+      robe: '#3f6b5f',
+      hairStyle: 1,
+      accessory: 1,
+      height: 0.96,
+      build: 0.94,
+    },
+  },
 ];
 
 /**
@@ -238,6 +264,7 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
     const start = def.route[0];
     const pos = new THREE.Vector3(start[0], 0, start[1]);
     handle.group.position.copy(pos);
+    handle.group.rotation.y = def.yaw ?? 0;
     // 伞挂在人物 group 上：人物转身、走路，伞跟着，不必单独维护朝向
     const umbrella = makeUmbrella();
     handle.group.add(umbrella.group);
@@ -247,7 +274,7 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
       def,
       handle,
       pos,
-      yaw: 0,
+      yaw: def.yaw ?? 0,
       speed: 0,
       waypoint: 1 % def.route.length,
       wait: Math.random() * 1.5,
@@ -276,7 +303,7 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
         // 对话中：原地停步（仍要贴地），否则玩家一路追着气泡跑
         if (npc.hold) {
           npc.speed = Math.max(0, npc.speed - dt * 8);
-          npc.pos.y = groundAt(npc.pos.x, npc.pos.z);
+          npc.pos.y = groundAt(npc.pos.x, npc.pos.z) + (npc.def.yOffset ?? 0);
           npc.handle.group.position.copy(npc.pos);
           npc.handle.update(dt, npc.speed);
           continue;
@@ -306,7 +333,7 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
           }
         }
 
-        npc.pos.y = groundAt(npc.pos.x, npc.pos.z);
+        npc.pos.y = groundAt(npc.pos.x, npc.pos.z) + (npc.def.yOffset ?? 0);
         npc.handle.group.position.copy(npc.pos);
         npc.handle.group.rotation.y = npc.yaw;
         npc.handle.update(dt, npc.speed);
