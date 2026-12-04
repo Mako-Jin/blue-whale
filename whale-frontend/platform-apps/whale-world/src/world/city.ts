@@ -85,6 +85,15 @@ import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
+import {
+  countFrame,
+  createFrameStats,
+  createShadowRefresh,
+  fpsOf,
+  shadowRefreshDue,
+  stepFrameDt,
+  stepJsMs,
+} from './frame-policy';
 import { projectLabelToScreen } from './label-projection';
 import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
 import { createQuestUi } from './quest-ui';
@@ -3237,23 +3246,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /** 乐坊舞台（S7/T7.1）：静态数据，查找提到帧循环外（S8 性能批） */
   const yuefangStage = PALACES.find((p) => p.nodeKey === 'yuefang-stage') ?? null;
 
-  /** 帧率指数滑动平均（S8 性能基线）：真机采数用；EWMA 系数 0.05 ≈ 一秒半收敛，无每帧分配 */
-  let shadowSince = 0;
-  const shadowAnchor = new THREE.Vector3(0, 0, 66);
-
-  /* 帧诊断（S8）：fps 用「帧间隔的 EWMA 再取倒数」而非 1/dt 的 EWMA——后者
-     会被短帧放大、系统性高估。jsMs 是本帧 JS 段（到提交渲染为止）的耗时，
-     与真实帧间隔对比可区分 CPU 计算瓶颈 vs GPU/合成阻塞。 */
-  let frameDtEma = 1 / 60;
-  let jsMsEma = 0;
-  /* 累计帧数：e2e 判「走不动了」必须按帧算而不是按墙钟——软渲染下只有 1–2fps，
-     位置隔 1–3 秒才更新一次，按时间采样会把「正在走」误判成「被挡住」。 */
-  let frameCount = 0;
+  /* 帧诊断与阴影节流的策略在 frame-policy.ts（有单测）：这里只持有状态并接线。 */
+  const frameStats = createFrameStats();
+  const shadowRefresh = createShadowRefresh(0, 0, 66);
 
   function animate() {
     rafId = requestAnimationFrame(animate);
     const frameStart = performance.now();
-    frameCount += 1;
+    countFrame(frameStats);
     const now = frameStart;
     const rawDt = (now - clock.last) / 1000;
     clock.last = now;
@@ -3261,9 +3261,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        clock.t 照常推进（模拟时间凭空流走）、恢复后 dt 攒成一个巨值。
        clock.last 已在上面刷新，所以恢复的第一帧 dt 是正常量级。 */
     if (contextLost) return;
-    if (rawDt > 0) {
-      frameDtEma += (rawDt - frameDtEma) * 0.05;
-    }
+    stepFrameDt(frameStats, rawDt);
     /* 集显自适应调档（S8/B9，P6 改真实时间冷却）：帧间隔 EWMA 每 2.5s 评一次。
        <17fps 降档压 GPU 成本（renderScale→env 间隔→阴影 512→关 bloom 渐进），
        连续两窗 >26fps 才升档（防抖动）。降/升档后 6s 真实时间冷却给 EWMA
@@ -3279,7 +3277,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           maxLevel: TUNE_LEVELS.length - 1,
         },
         rawDt,
-        1 / frameDtEma,
+        fpsOf(frameStats),
         now / 1000,
       );
       tuneWatch = decision.state.watch;
@@ -3297,16 +3295,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     updateSky();
     // 阴影节流（S8/B8）：2048→1024 + 每 0.5s / 玩家每走 3m 才重渲一次。
     // 灯位只在更新帧同步，否则贴图内容与灯位错位（updateSky 已不再逐帧挪灯）。
-    // 昼夜 150s 一圈，0.5s 内太阳只走 1.2°，阴影转向看不出来；±44m 阴影盒
-    // 走 3m 仍在中心附近，边缘不穿帮。
-    shadowSince += dt;
-    if (shadowSince >= 0.5 || player.pos.distanceToSquared(shadowAnchor) >= 9) {
+    if (shadowRefreshDue(shadowRefresh, player.pos.x, player.pos.y, player.pos.z, dt)) {
       sunLight.target.position.set(player.pos.x, 0, player.pos.z);
       sunLight.position.copy(sunLight.target.position).addScaledVector(world.sunDir, 220);
       sunLight.target.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
-      shadowAnchor.copy(player.pos);
-      shadowSince = 0;
     }
     // 天气粒子跟着相机生成：殿内会直接下在屋里，所以进殿后停更
     if (!indoorActive) {
@@ -3389,7 +3382,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     speech?.update();
     updateMinimap();
     // JS 段结束——后面的 rAF 等待时间归入 GPU/合成，不混入 jsMs
-    jsMsEma += (performance.now() - frameStart - jsMsEma) * 0.05;
+    stepJsMs(frameStats, performance.now() - frameStart);
   }
 
   on(window, 'resize', () => {
@@ -3560,8 +3553,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        收敛）；drawCalls/triangles 读 three 内建统计——采数时先跑动十几秒再读，
        别拿刚入城的第一帧当基线。hidden 用于识别后台节流（rAF 停跑，fps 不可信）。 */
     window.__bwwPerf = () => ({
-      fps: Number((1 / frameDtEma).toFixed(1)),
-      jsMs: Number(jsMsEma.toFixed(1)),
+      fps: Number(fpsOf(frameStats).toFixed(1)),
+      jsMs: Number(frameStats.jsMsEma.toFixed(1)),
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -3577,7 +3570,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       bloomOn: TUNE_LEVELS[tuneLevel].bloom,
       hidden: document.hidden,
       // 累计帧数（e2e 按帧判停滞，不按墙钟）
-      frames: frameCount,
+      frames: frameStats.frames,
       // T8.5 首屏：模块求值→首个出画帧 / 遮罩收起（用户可操作）
       firstFrameMs: firstFrameMs === null ? null : Math.round(firstFrameMs),
       interactiveMs: interactiveMs === null ? null : Math.round(interactiveMs),
