@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  stepQualityTune,
-  TUNE_COOLDOWN_SEC,
-  TUNE_EVAL_SEC,
-  type TuneState,
-} from './quality-tune';
+import { stepQualityTune, TUNE_COOLDOWN_SEC, TUNE_EVAL_SEC, type TuneState } from './quality-tune';
 
 const base = (over: Partial<TuneState> = {}): TuneState => ({
   level: 0,
