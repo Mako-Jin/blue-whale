@@ -176,6 +176,13 @@ export interface ScreenLineFieldSpec {
   minText?: string;
   /** 下拉选项的接口路径（主数据），与 {@link ScreenFieldSpec#optionsPath} 同语义 */
   optionsPath?: string;
+  /**
+   * 静态下拉选项（码值固定的那种，例如相对方角色 A/B/OTHER）。
+   *
+   * <p>与 `optionsPath` 二选一：码值是枚举就写死，是主数据才去取。给枚举配
+   * 一个不存在的接口，下拉会只剩"主数据取不到"，人连甲方都选不了。</p>
+   */
+  options?: Array<{ value: string; label: string }>;
   /** 远程选项的取值字段，缺省 `id` */
   optionsValueKey?: string;
   /** 远程选项的显示字段，缺省 `name` */
@@ -211,6 +218,14 @@ export interface ScreenFormSpec {
   path:
     | string
     | ((row: Record<string, unknown>, values?: Record<string, unknown>) => string);
+  /**
+   * 保存方法，缺省 `POST`。
+   *
+   * <p>新建是 POST 到集合（`/contract/v1`），改草稿是 PUT 到单条
+   * （`/contract/v1/{id}`）——后端把这两件事分开，前端不能拿 POST 顶：
+   * 打到集合上会多开一张单，打到单条上没有 PUT 之外的语义。</p>
+   */
+  method?: 'POST' | 'PUT';
   /** 提交要求的权限码；缺它就不显示「新建」按钮 */
   permission?: string;
   /** 主表字段 */
@@ -230,6 +245,14 @@ export interface ScreenFormSpec {
    */
   lines?: {
     label: string;
+    /**
+     * 行数组在命令体里的字段名，缺省 `lines`。
+     *
+     * <p>采购单叫 `lines`，合同叫 `parties`——都是"一对多"，只是契约里的名字
+     * 不同。写死 `lines` 的话，合同交上去后端只会看到一堆未知字段，
+     * 而报错是"相对方不能为空"，人对着屏风上填好的三个乙方无从改起。</p>
+     */
+    key?: string;
     /** 最少行数，缺省 1（0 允许时不配 lines 更省事） */
     min?: number;
     /** 最多行数，缺省 20：屏风上再多人也不会填，超过只是把小表撑成滚轮 */
@@ -296,10 +319,11 @@ export interface ScreenActionSpec {
    * HTTP 方法，缺省 `POST`。
    *
    * <p>采购订单有 `/{id}/approve`、`/{id}/cancel` 这种动作端点，POST 到路径即可；
-   * MES 工单没有——它的状态是 `PUT /work-order/{id}` 里随整单一起换的字段。
-   * 两种后端风格都要接得住，否则"能开单不能派工"就成了半截功能。</p>
+   * MES 工单没有——它的状态是 `PUT /work-order/{id}` 里随整单一起换的字段；
+   * 合同草稿的删除是 `DELETE /contract/v1/{id}`。三种后端风格都要接得住，
+   * 否则"能开单不能派工""能起草不能删"就成了半截功能。</p>
    */
-  method?: 'POST' | 'PUT';
+  method?: 'POST' | 'PUT' | 'DELETE';
   /**
    * 请求体：按当前单据现算。
    *
@@ -2628,6 +2652,96 @@ export const CONTRACT_VERSION_STATUS_STYLE: Record<string, ScreenStatusStyle> = 
 };
 
 /**
+ * 合同表单的主表字段（新建与编辑共用一份）。
+ *
+ * <p><b>没有编码：</b>`code` 由后端 `nextCode(category)` 按类别生成，前端多填一格
+ * 只会让两边各生成一个编号，后端还会以"编码重复"为由拒掉整张单。</p>
+ *
+ * <p><b>没有负责人/部门：</b>`ownerId` 缺省由后端取当前操作人，填一个前端并不
+ * 掌握的 id 才是错的。</p>
+ */
+const CONTRACT_FORM_FIELDS: ScreenFieldSpec[] = [
+  { key: 'title', label: '标题', required: true },
+  {
+    key: 'category',
+    label: '类别',
+    required: true,
+    kind: 'select',
+    half: true,
+    options: [
+      { value: 'PURCHASE', label: '采购' },
+      { value: 'SALES', label: '销售' },
+      { value: 'SERVICE', label: '服务' },
+      { value: 'LEASE', label: '租赁' },
+      { value: 'OTHER', label: '其他' },
+    ],
+  },
+  {
+    key: 'currency',
+    label: '币种',
+    kind: 'select',
+    half: true,
+    value: 'CNY',
+    options: [
+      { value: 'CNY', label: '人民币 CNY' },
+      { value: 'USD', label: '美元 USD' },
+      { value: 'EUR', label: '欧元 EUR' },
+    ],
+  },
+  { key: 'amount', label: '金额', kind: 'number', half: true, min: 0 },
+  { key: 'effectiveDate', label: '生效日', kind: 'date', half: true },
+  { key: 'expireDate', label: '到期日', kind: 'date', half: true },
+  { key: 'remark', label: '备注', kind: 'textarea', rows: 1 },
+];
+
+/**
+ * 合同的相对方分录。
+ *
+ * <p><b>角色是下拉不是文本框</b>：`party_type` 只收 A / B / OTHER 三个码值，
+ * 手打"甲方"会被后端当成未知码值存进去，界面上既不是甲方也不是乙方。</p>
+ *
+ * <p><b>最少一方</b>：后端对 `parties` 没做 `@NotEmpty`，但它也允许不传；
+ * 前端把下限设成 1 而不是 2——历史上有只登记了一方的单，硬卡两行会让它们
+ * 连编辑都保存不了。</p>
+ */
+const CONTRACT_PARTY_LINES: NonNullable<ScreenFormSpec['lines']> = {
+  key: 'parties',
+  label: '相对方',
+  min: 1,
+  fields: [
+    {
+      key: 'partyType',
+      label: '角色',
+      kind: 'select',
+      width: '12%',
+      required: true,
+      value: 'A',
+      options: [
+        { value: 'A', label: '甲方' },
+        { value: 'B', label: '乙方' },
+        { value: 'OTHER', label: '其他' },
+      ],
+    },
+    { key: 'name', label: '名称', required: true, width: '30%' },
+    { key: 'creditCode', label: '统一社会信用代码', width: '24%' },
+    { key: 'contact', label: '联系人', width: '16%' },
+    { key: 'phone', label: '电话', width: '18%' },
+  ],
+};
+
+/**
+ * 合同表单的跨字段规则：到期日不能早于生效日。
+ *
+ * <p>后端 `assertDateRange` 会拒，但那是在"填完一整张表之后"；两个日期格子
+ * 各自都填对了，只是先后颠倒——只有并排看一眼才拦得住。</p>
+ */
+function contractDateRule(values: Record<string, unknown>): string | null {
+  const from = String(values.effectiveDate ?? '');
+  const to = String(values.expireDate ?? '');
+  return from && to && to < from ? '到期日不能早于生效日' : null;
+}
+
+/**
  * 盟府（CONTRACT）合同台账页。
  *
  * <p><b>不配搜索框</b>：合同查询的 {@code code} 与 {@code title} 是两个独立条件
@@ -2647,6 +2761,10 @@ export const CONTRACT_VERSION_STATUS_STYLE: Record<string, ScreenStatusStyle> = 
  * 三个（驳回与撤回都能改完重提）、撤回只给 APPROVING、终止给已过审到生效中四个、
  * 生效只给 SIGNED、归档只给 EFFECTIVE。ARCHIVED / VOID 是终态，一颗按钮都没有。
  * 少配一条会让人对着按钮点出"当前状态不允许"，多配一条等于教错状态机。</p>
+ *
+ * <p><b>编辑与删除只给 DRAFT</b>：后端 `update` / `delete` 都写了
+ * `requireStatus(…, DRAFT)`。已提交的单要改内容得先撤回，审计链上才留得下
+ * "改了什么"；屏风上直接放开编辑，等于绕过整条审批。</p>
  */
 export const CONTRACT_PAGE: ScreenListPageSpec = {
   key: 'contracts',
@@ -2655,6 +2773,16 @@ export const CONTRACT_PAGE: ScreenListPageSpec = {
   detailPath: (id) => `/contract/v1/${id}`,
   permission: 'sys:contract:list',
   idKey: 'id',
+  create: {
+    title: '新建合同',
+    path: '/contract/v1',
+    permission: 'sys:contract:add',
+    submitLabel: '存为草稿',
+    doneText: '合同已起草',
+    fields: CONTRACT_FORM_FIELDS,
+    validate: contractDateRule,
+    lines: CONTRACT_PARTY_LINES,
+  },
   statusParam: 'status',
   statuses: [
     { value: '', label: '全部状态' },
@@ -2756,6 +2884,64 @@ export const CONTRACT_PAGE: ScreenListPageSpec = {
     },
   ],
   actions: [
+    {
+      key: 'edit',
+      label: '编辑',
+      permission: 'sys:contract:edit',
+      when: (row) => row.status === 'DRAFT',
+      form: {
+        title: '编辑合同',
+        /* PUT 到单条：POST 回集合会多开一张草稿，而不是改掉这一张 */
+        path: (row) => `/contract/v1/${row.id}`,
+        method: 'PUT',
+        permission: 'sys:contract:edit',
+        submitLabel: '保存',
+        doneText: '草稿已保存',
+        fields: CONTRACT_FORM_FIELDS,
+        validate: contractDateRule,
+        /* 预填现有值：空表让人重填一遍，等于把"改一个字"变成"重录一张单" */
+        seed: (row) => ({
+          title: row.title,
+          category: row.category,
+          currency: row.currency ?? 'CNY',
+          amount: row.amount,
+          effectiveDate: row.effectiveDate,
+          expireDate: row.expireDate,
+          remark: row.remark,
+        }),
+        lines: {
+          ...CONTRACT_PARTY_LINES,
+          /* 相对方由详情带过来；行可增删（合同中途加担保方是常事） */
+          seed: (row) => (Array.isArray(row.parties) ? (row.parties as Record<string, unknown>[]) : []),
+        },
+      },
+      /* 演示数据：把改后的值写回这一行。不配这段会落到采购收货的兜底逻辑上，
+         给合同加出「已收金额」这种字段，状态也可能被推成 APPROVED。 */
+      mock: (row, payload) => {
+        const body = payload ?? {};
+        Object.assign(row, {
+          title: body.title,
+          category: body.category,
+          currency: body.currency,
+          amount: body.amount,
+          effectiveDate: body.effectiveDate,
+          expireDate: body.expireDate,
+          remark: body.remark,
+          parties: body.parties,
+        });
+      },
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      tone: 'bad',
+      permission: 'sys:contract:delete',
+      method: 'DELETE',
+      when: (row) => row.status === 'DRAFT',
+      path: (row) => `/contract/v1/${row.id}`,
+      confirm: '删除后不可恢复，确定删除这份草稿？',
+      doneText: '草稿已删除',
+    },
     {
       key: 'submit',
       label: '提交审批',

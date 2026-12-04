@@ -137,7 +137,11 @@ ok((await cellText(0, 4)) === '草稿', '首行是草稿', await cellText(0, 4))
 await openRow(0);
 ok((await detailBadge()) === '草稿', '详情状态草稿', await detailBadge());
 let keys = await actionKeys();
-ok(keys.length === 1 && keys[0] === 'submit', '草稿只露提交审批', keys);
+ok(
+  keys.join('/') === 'edit/delete/submit',
+  '草稿：编辑、删除、提交审批（改完才交，顺序也是这个顺序）',
+  keys,
+);
 
 /* 三本分录：草稿有相对方与版本，但没有流程 —— 三种"没有"要分开表达 */
 state = await probe();
@@ -236,7 +240,103 @@ await openRow(4);
 keys = await actionKeys();
 ok(keys.length === 0, '已作废零按钮', keys);
 
-/* ---- 7. 无 JS 异常 ---- */
+/* ---- 7. 起草一份新合同：编码由后端生成，前端不填 ---- */
+await backToList();
+/* 回第一页：新建的行 unshift 在数组头，停在第二页会看不见它 */
+await page.locator(SCOPE + '.bwsp-pager .bwsp-btn').first().click();
+await page.waitForTimeout(600);
+await page.locator(SCOPE + '.bwsp-new').click();
+await page.waitForTimeout(700);
+state = await probe();
+ok(
+  state?.form.open === true && state?.form.mode === 'create',
+  '点新建打开起草表单',
+  state?.form,
+);
+ok(state?.form.fields === 7, '主表 7 格（标题/类别/币种/金额/生效/到期/备注）', state?.form);
+ok(state?.form.lines === 1, '相对方至少一行', state?.form);
+
+/* 两格日期各自都对，先后颠倒只有跨字段规则拦得住 */
+await page.locator(`${SCOPE}.bwsp-form [data-field="title"]`).fill('测试新建合同');
+await page.locator(`${SCOPE}.bwsp-form [data-field="category"]`).selectOption('PURCHASE');
+await page.locator(`${SCOPE}.bwsp-form [data-field="effectiveDate"]`).fill('2026-12-31');
+await page.locator(`${SCOPE}.bwsp-form [data-field="expireDate"]`).fill('2026-06-30');
+await page
+  .locator(`${SCOPE}.bwsp-formtable tbody tr.bwsp-formline [data-field="name"]`)
+  .first()
+  .fill('蓝鲸商号');
+await page.locator(`${SCOPE}.bwsp-formfoot .bwsp-primary`).click();
+await page.waitForTimeout(500);
+state = await probe();
+ok(state?.form.open === true, '到期早于生效不关表单', state?.form);
+ok(
+  (state?.form.error ?? '').includes('到期日不能早于生效日'),
+  '提示指向日期先后，不是"请填写"',
+  state?.form.error,
+);
+
+await page.locator(`${SCOPE}.bwsp-form [data-field="expireDate"]`).fill('2027-12-31');
+await page
+  .locator(`${SCOPE}.bwsp-formtable tbody tr.bwsp-formline [data-field="creditCode"]`)
+  .first()
+  .fill('91330100MA2AB999X9');
+await page
+  .locator(`${SCOPE}.bwsp-formtable tbody tr.bwsp-formline [data-field="contact"]`)
+  .first()
+  .fill('沈砚');
+await page.locator(`${SCOPE}.bwsp-formfoot .bwsp-primary`).click();
+await page.waitForTimeout(900);
+state = await probe();
+ok(state?.form.open === false, '填对了才提交成功', state?.form);
+ok(state?.list.total === 12, '列表多出一张（11 → 12）', state?.list);
+ok((await cellText(0, 1)) === '测试新建合同', '新单排在第一行', await cellText(0, 1));
+ok((await cellText(0, 4)) === '草稿', '新单是草稿', await cellText(0, 4));
+ok(/^CT-2026-\d{4}$/.test((await cellText(0, 0)) ?? ''), '编码由后端规则生成', await cellText(0, 0));
+
+/* ---- 8. 草稿可编辑：预填现有值，改完就地保存 ---- */
+await openRow(0);
+keys = await actionKeys();
+ok(
+  keys.includes('edit') && keys.includes('delete') && keys.includes('submit'),
+  '草稿：能编辑、能删除、能提交',
+  keys,
+);
+await page.locator(`${SCOPE}.bwsp-act[data-action="edit"]`).click();
+await page.waitForTimeout(600);
+state = await probe();
+ok(state?.form.open === true, '编辑打开表单', state?.form);
+const seededTitle = await page
+  .locator(`${SCOPE}.bwsp-form [data-field="title"]`)
+  .inputValue();
+ok(seededTitle === '测试新建合同', '主表按现有值预填（不是空表）', seededTitle);
+const seededParty = await page
+  .locator(`${SCOPE}.bwsp-formtable tbody tr.bwsp-formline [data-field="name"]`)
+  .first()
+  .inputValue();
+ok(seededParty === '蓝鲸商号', '相对方也预填（不是让人重录）', seededParty);
+const seededRole = await page
+  .locator(`${SCOPE}.bwsp-formtable tbody tr.bwsp-formline [data-field="partyType"]`)
+  .first()
+  .inputValue();
+ok(seededRole === 'A', '角色下拉回填到「甲方」（选项在设值之前就位）', seededRole);
+
+await page.locator(`${SCOPE}.bwsp-form [data-field="title"]`).fill('测试新建合同（改）');
+await page.locator(`${SCOPE}.bwsp-formfoot .bwsp-primary`).click();
+await page.waitForTimeout(900);
+state = await probe();
+ok(state?.form.open === false, '保存后关闭表单', state?.form);
+ok(state?.detail.title === '测试新建合同（改）', '详情标题跟着改', state?.detail.title);
+ok((await detailBadge()) === '草稿', '编辑不改状态', await detailBadge());
+
+/* ---- 9. 删除草稿：真的从列表里拿掉 ---- */
+await page.locator(`${SCOPE}.bwsp-act[data-action="delete"]`).click();
+await page.waitForTimeout(900);
+state = await probe();
+ok(state?.detail.open === false, '删除后回列表（不停在已删的单上）', state?.detail);
+ok(state?.list.total === 11, '列表少回一张（12 → 11）', state?.list);
+ok((await cellText(0, 1)) !== '测试新建合同（改）', '删掉的那张不在列表上', await cellText(0, 1));
+
+/* ---- 10. 无 JS 异常 ---- */
 ok(errors.length === 0, '无 JS 异常', errors.slice(0, 3));
 
 await browser.close();

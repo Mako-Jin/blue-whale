@@ -47,7 +47,7 @@ import {
   pushMockBatches,
 } from './screenmock';
 import { t, tf } from './screen-terms';
-import { worldGet, worldPost, worldPut } from './worldApi';
+import { worldDelete, worldGet, worldPost, worldPut } from './worldApi';
 
 /* ---------------------------------------------------------------- 类型 */
 
@@ -423,6 +423,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       token: options.getToken(),
       timeoutMillis,
       body: payload,
+    });
+    return { ok: result.ok, status: result.status, data: result.data, error: result.message };
+  }
+
+  /** 发一次 DELETE：只给"删草稿"这种按单条删除的动作；不带体 */
+  async function deleteJson(path: string): Promise<JsonResult> {
+    const result = await worldDelete(path, {
+      token: options.getToken(),
+      timeoutMillis,
     });
     return { ok: result.ok, status: result.status, data: result.data, error: result.message };
   }
@@ -1131,6 +1140,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         const select = h('select', 'bws-input');
         select.dataset.field = field.key;
         select.appendChild(new Option(t('请选择'), ''));
+        /* 选项先就位、再设值：反过来那句 `select.value = initial` 会因为
+           目标 option 还不存在而静默失败，预填的「甲方」变成"请选择" */
+        for (const item of field.options ?? []) {
+          select.appendChild(new Option(t(item.label), item.value));
+        }
         if (initial !== undefined && initial !== '') select.value = initial;
         if (field.optionsPath) void fillRemoteOptions(select, field);
         td.appendChild(select);
@@ -1335,7 +1349,8 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         if (filled) lines.push(line);
       }
       if (lines.length < (spec.lines.min ?? 1) && !bad) bad = spec.lines.label;
-      body.lines = lines;
+      /* 行数组的键名由契约定：采购/收货叫 lines，合同叫 parties */
+      body[spec.lines.key ?? 'lines'] = lines;
     }
     return { body, bad, badText };
   }
@@ -1415,7 +1430,10 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       return;
     }
 
-    const result = await postJson(path, payload);
+    const result =
+      spec.method === 'PUT'
+        ? await putJson(path, payload)
+        : await postJson(path, payload);
     if (disposed) return;
     if (!result.ok) {
       // 表单不关：后端说"为什么不成"（供应商停用、收货数量超量…）时，
@@ -1714,6 +1732,20 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     paintDetail();
 
     if (mocked) {
+      /* 演示数据里的删除要把行真的拿掉：只改状态的话，列表上那张"已删除"的单
+         还在原地，评审时会被当成"删除没生效"。 */
+      if (item.method === 'DELETE') {
+        const idKey = activeSpec()?.idKey ?? 'id';
+        const at = (mockData ?? []).findIndex(
+          (row0) => String(row0[idKey] ?? '') === String(row[idKey] ?? ''),
+        );
+        if (at >= 0) mockData?.splice(at, 1);
+        detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+        act = { busy: null, done: item.doneText ?? '已删除', error: '' };
+        applyMockPage();
+        showNotice(item.doneText ?? '已删除');
+        return;
+      }
       // 演示数据：本地改状态，证明"动作 → 重绘"这条链路是通的
       if (item.nextStatus) row.status = item.nextStatus;
       /* 只改状态不够：拆工序要真的拆出工序行，开工要真的把任务推到生产中，
@@ -1735,7 +1767,13 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
        不带体时传 undefined，才能与"空对象体"区分开——Spring 里前者不会触发
        `@RequestBody`，后者会，混起来至少有一边 400。 */
     const payload = item.body?.(row);
-    const result = item.method === 'PUT' ? await putJson(path, payload) : await postJson(path, payload);
+    const result =
+      item.method === 'DELETE'
+        ? /* 删除没有体：后端是 `@DeleteMapping`，带体反而有可能被中间层吃掉 */
+          await deleteJson(path)
+        : item.method === 'PUT'
+          ? await putJson(path, payload)
+          : await postJson(path, payload);
     if (disposed) return;
     if (!result.ok) {
       act = { busy: null, done: '', error: result.error };
@@ -1743,6 +1781,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       return;
     }
     act = { busy: null, done: item.doneText ?? '已办理', error: '' };
+    /* 删掉之后不能还停在详情上：这张单已经没了，再按 id 去取详情只会拿到 404，
+       而屏风上会显示一张"字段全是旧值、按钮还亮着"的幽灵单据。 */
+    if (item.method === 'DELETE') {
+      detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+      await refresh();
+      if (disposed) return;
+      showNotice(item.doneText ?? '已删除');
+      return;
+    }
     /* 后端多半把改完的实体回给我们（采购审核、工单 PUT 都是）：拿它盖在旧行上，
        详情里的状态与新按钮就能当帧对齐。只靠 refresh() 不够——列表重取回来是
        另一批对象，`detail.row` 还指着原来那一份，状态与按钮会停在动作前。 */
@@ -2185,6 +2232,50 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         plannedStart: body.plannedStart ?? '',
         plannedEnd: body.plannedEnd ?? '',
         remark: body.remark ?? '',
+      });
+      return;
+    }
+    /* 合同：主表里没有 docNo，单号由后端按类别生成；分录叫 parties，
+       每方都有角色。按采购单那套拼会拼出一张「有 supplierName 没 title」的单。 */
+    if (activeSpec()?.key === 'contracts') {
+      const parties = Array.isArray(body.parties) ? (body.parties as Row[]) : [];
+      /* 序号取现有编号的最大值 +1，不数行数：删过一张再建，按行数会撞号，
+         列表上出现两张 CT-2026-0007 比缺号更像个 bug。 */
+      const seq =
+        Math.max(
+          0,
+          ...mockData.map((row0) => Number(String(row0.code ?? '').match(/-(\d+)$/)?.[1] ?? 0)),
+        ) + 1;
+      mockData.unshift({
+        id,
+        code: `CT-2026-${String(seq).padStart(4, '0')}`,
+        title: String(body.title ?? ''),
+        category: String(body.category ?? 'OTHER'),
+        amount: Number(body.amount ?? 0),
+        currency: String(body.currency ?? 'CNY'),
+        status: 'DRAFT',
+        currentVersion: 1,
+        effectiveDate: body.effectiveDate ?? '',
+        expireDate: body.expireDate ?? '',
+        daysToExpire: body.expireDate
+          ? Math.round(
+              (new Date(`${body.expireDate}T00:00:00`).getTime() - Date.now()) / 86400000,
+            )
+          : null,
+        remark: body.remark ?? '',
+        createTime: new Date().toISOString().slice(0, 19),
+        updateTime: new Date().toISOString().slice(0, 19),
+        parties: parties.map((party, index) => ({ ...party, id: id * 10 + index + 1 })),
+        versions: [
+          {
+            id: id * 10 + 90,
+            versionNo: 1,
+            changeNote: '初始版本',
+            status: 'DRAFT',
+            createTime: new Date().toISOString().slice(0, 19),
+          },
+        ],
+        flows: [],
       });
       return;
     }

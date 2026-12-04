@@ -89,13 +89,13 @@ function buildQuery(query?: Record<string, string | number | null | undefined>):
  * `Result.ok()`）：按 content-type 判 JSON 会把成功当失败；而 204 连 content-type
  * 都没有。先读文本、空则视为成功、非空再 parse，读写的成功口径就一致了。</p>
  *
- * @param method GET / POST / PUT
+ * @param method GET / POST / PUT / DELETE
  * @param path   接口路径（可自带查询串，会与 options.query 合并）
  * @param options token、超时、查询参数、请求体
  * @returns 统一结果对象；不抛异常
  */
 async function worldRequest(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   options: WorldSendOptions,
 ): Promise<WorldApiResult> {
@@ -245,4 +245,19 @@ export async function worldPost(path: string, options: WorldSendOptions): Promis
  */
 export async function worldPut(path: string, options: WorldSendOptions): Promise<WorldApiResult> {
   return worldRequest('PUT', path, options);
+}
+
+/**
+ * 发一次带鉴权与语言头的 DELETE（通常无体），失败口径与 {@link worldGet} 完全一致。
+ *
+ * <p><b>为什么单独有一个。</b>编辑草稿是 PUT，删除草稿是 DELETE——后端把
+ * 这两件事分开，前端不能拿 POST 顶。合同这类单据的删除只放开 DRAFT，
+ * 拿 POST 打到 `/{id}` 会 405，而错误文案是框架给的，人看不出是"方法不对"。</p>
+ *
+ * @param path 接口路径
+ * @param options token、超时（删除不带体）
+ * @returns 统一结果对象；不抛异常
+ */
+export async function worldDelete(path: string, options: WorldApiOptions): Promise<WorldApiResult> {
+  return worldRequest('DELETE', path, options);
 }

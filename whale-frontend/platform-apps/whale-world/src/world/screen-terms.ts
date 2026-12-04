@@ -729,6 +729,22 @@ export const SCREEN_TERMS: Record<string, string> = {
     'Termination cannot be undone. Terminate this contract?',
   '归档后合同转入档案，不再参与在办统计。确定归档？':
     'Archiving moves the contract to the archive and removes it from open items. Archive anyway?',
+  // ---- 合同起草（新建 / 编辑 / 删除草稿） ----
+  新建合同: 'New contract',
+  编辑合同: 'Edit contract',
+  存为草稿: 'Save as draft',
+  保存: 'Save',
+  删除: 'Delete',
+  编辑: 'Edit',
+  合同已起草: 'Contract drafted',
+  草稿已保存: 'Draft saved',
+  草稿已删除: 'Draft deleted',
+  '删除后不可恢复，确定删除这份草稿？':
+    'Deleting a draft cannot be undone. Delete this draft?',
+  到期日不能早于生效日: 'Expiry cannot be earlier than the effective date',
+  '人民币 CNY': 'CNY — Chinese yuan',
+  '美元 USD': 'USD — US dollar',
+  '欧元 EUR': 'EUR — Euro',
 };
 
 /**
