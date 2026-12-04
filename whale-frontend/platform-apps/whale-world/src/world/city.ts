@@ -85,6 +85,7 @@ import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
+import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -3302,23 +3303,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (freeCam) return;
     /* 殿内视线压低到 1.95 米：厅里要看的是公案与屏风（屏心 1.9 米），
        按城里的 2.4 米取景会把屏风顶出画面上沿。 */
-    camTarget
-      .copy(player.pos)
-      .add(new THREE.Vector3(0, (indoorActive ? 1.95 : 2.4) + cam.rise, 0));
+    camTarget.copy(player.pos).add(new THREE.Vector3(0, cameraEyeHeight(indoorActive, cam.rise), 0));
     const cp = Math.cos(cam.pitch);
-    // 玩家在城内时，相机不允许越过外墙（避免城墙挡镜头）；殿内没有外墙，
-    // 只按室内墙盒避让。两个分支的退出条件必须分开写，否则厅会被城池边界判成"外面"。
-    let d = cam.dist;
-    const targetInside = indoorActive || Math.max(Math.abs(camTarget.x), Math.abs(camTarget.z)) < OUTER - 2;
-    if (targetInside) {
-      for (let k = 0; k < 16; k++) {
-        const px = camTarget.x + Math.sin(cam.yaw) * d * cp;
-        const pz = camTarget.z + Math.cos(cam.yaw) * d * cp;
-        const outOfCity = indoorActive ? false : Math.max(Math.abs(px), Math.abs(pz)) >= OUTER - 2.5;
-        if (!camBlocked(px, pz) && !outOfCity) break;
-        d *= 0.8;
-      }
-    }
+    const d = pullInCameraDistance({
+      target: camTarget,
+      yaw: cam.yaw,
+      pitch: cam.pitch,
+      dist: cam.dist,
+      indoor: indoorActive,
+      outer: OUTER,
+      blocked: camBlocked,
+    });
     camPos.set(
       camTarget.x + Math.sin(cam.yaw) * d * cp,
       camTarget.y + Math.sin(cam.pitch) * d,
