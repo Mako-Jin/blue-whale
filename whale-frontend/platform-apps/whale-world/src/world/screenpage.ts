@@ -39,6 +39,7 @@ import {
   MOCK_DEFECT_CODES,
   mockBatchTrace,
   mockBatches,
+  mockOrders,
   mockReports,
   mockTasks,
   mockWorkOrders,
@@ -1368,7 +1369,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     form = { ...form, busy: true, error: '', done: '' };
     paintFormMsg();
     const doneText = spec.doneText ?? '已提交';
-    const path = typeof spec.path === 'function' ? spec.path(target ?? {}) : spec.path;
+    const path = typeof spec.path === 'function' ? spec.path(target ?? {}, body) : spec.path;
 
     if (mocked) {
       if (target) {
@@ -1376,10 +1377,12 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
            只记了已派工数量却把状态留在待派工，屏风上就成了"派了但没派"。 */
         if (formAction?.nextStatus) target.status = formAction.nextStatus;
         /* 动作表单优先走动作自带的本地效果（报工累加、完工落数）；
-           没有的话退回页面级的演示办理（收货记数量）。 */
+           有 nextStatus 的（取消/退款这类纯状态流转）只推状态，不再兜底——
+           兜底那套是采购收货的"加已收量、推收货状态"，落到订单上会把
+           CANCELLED 覆盖成 APPROVED。 */
         if (formAction?.mock) {
           formAction.mock(target, payload);
-        } else {
+        } else if (!formAction?.nextStatus) {
           mockAction(target, body);
         }
         /* 演示数据是同一份数组，改动就地生效：重取一次当前页即可 */
@@ -2260,6 +2263,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (key === 'work-order-tasks') return mockTasks();
     if (key === 'production-reports') return mockReports();
     if (key === 'stock-batches') return mockBatches();
+    if (key === 'orders') return mockOrders();
     const statuses = ['DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
     const suppliers = ['东海铜业', '云梦木行', '中原铁器', '江南丝坊', '西凉马场'];
     // 20 条 = 4 页（每页 6 条）：足够验证"翻页后不是同一批行"

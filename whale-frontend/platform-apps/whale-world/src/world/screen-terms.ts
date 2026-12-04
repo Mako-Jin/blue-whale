@@ -623,6 +623,22 @@ export const SCREEN_TERMS: Record<string, string> = {
   '这批料还没有被领用到工单': 'This batch has not been issued to any work order',
   '工单侧读不到（可能没有 MES 权限或服务未启动）':
     'Work order side unavailable (no MES permission, or the service is down)',
+  取消订单: 'Cancel order',
+  取消原因: 'Cancellation reason',
+  '买家改主意 / 地址有误…': 'Buyer changed mind / wrong address…',
+  确认取消: 'Confirm cancellation',
+  整单退款: 'Refund the order',
+  退款原因: 'Refund reason',
+  '商品有瑕 / 买家申请…': 'Defective item / buyer request…',
+  发起退款: 'Request refund',
+  已发起退款: 'Refund requested',
+  '退款会原路退回并生成售后单，确定发起？':
+    'The refund goes back to the original payment and creates an after-sales order. Proceed?',
+  确认完成: 'Confirm completion',
+  '完成后买家不能再申请售后，确定？':
+    'After completion the buyer can no longer request after-sales service. Proceed?',
+  订单已完成: 'Order completed',
+  商品: 'Item',
   报工数量: 'Reported quantity',
   '报工数量需大于 0': 'Reported quantity must be greater than 0',
   记下这批: 'Record batch',

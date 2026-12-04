@@ -22,7 +22,7 @@ const SCOPE = '[data-screen-id="gongbu"] ';
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1';
 /* 截图目录可用 SHOT_DIR 覆盖：CI/另一台机器上没有 F: 盘时，
    原路径会让整条用例在 mkdir 就挂掉，看起来像"工部坏了"。 */
-const OUT = process.env.SHOT_DIR || 'F:/blue-whale/.toolchains/tmp/s6-shots';
+const OUT = process.env.SHOT_DIR || './.toolchains/tmp/s6-shots';
 mkdirSync(OUT, { recursive: true });
 
 let pass = 0;

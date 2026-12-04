@@ -207,7 +207,9 @@ export interface ScreenFormSpec {
    * <p>动作表单的路径带单据 id（`/purchase-order/12/receive`），所以既要能写死
    * 字符串，也要能按当前单据现算——开单是前者，收货是后者。</p>
    */
-  path: string | ((row: Record<string, unknown>) => string);
+  path:
+    | string
+    | ((row: Record<string, unknown>, values?: Record<string, unknown>) => string);
   /** 提交要求的权限码；缺它就不显示「新建」按钮 */
   permission?: string;
   /** 主表字段 */
@@ -282,8 +284,13 @@ export interface ScreenActionSpec {
   tone?: 'good' | 'warn' | 'bad' | 'flat';
   /** 要求的权限码；缺它这个按钮不出现 */
   permission?: string;
-  /** 请求路径（POST，无体）；配了 `form` 的动作不填，路径由表单现算 */
-  path?: (row: Record<string, unknown>) => string;
+  /**
+   * 请求路径（POST，无体）；配了 `form` 的动作不填，路径由表单现算。
+   *
+   * <p>第二参数是表单值（有表单时）：商城取消/退款把原因放在 <b>query</b> 上
+   * （`?reason=…`），不是请求体——路径不拿到它，原因就只能丢掉。</p>
+   */
+  path?: (row: Record<string, unknown>, values?: Record<string, unknown>) => string;
   /**
    * HTTP 方法，缺省 `POST`。
    *
@@ -2861,6 +2868,82 @@ export const ORDER_PAGE: ScreenListPageSpec = {
     { key: 'payTime', label: '支付时间', format: 'datetime' },
     { key: 'shipTime', label: '发货时间', format: 'datetime' },
     { key: 'createTime', label: '下单时间', format: 'datetime' },
+  ],
+  /* 订单行在 `items`（`OrderView` 的字段名），不是通用的 `lines` */
+  lineSource: 'items',
+  lineColumns: [
+    { key: 'spuName', label: '商品', width: '34%' },
+    { key: 'skuCode', label: '规格', width: '24%' },
+    { key: 'quantity', label: '数量', width: '12%', format: 'count', align: 'right' },
+    { key: 'unitPrice', label: '单价', width: '15%', format: 'money' },
+    { key: 'amount', label: '金额', width: '15%', format: 'money' },
+  ],
+  /* 三颗动作逐条照抄后端 `OrderStatus`：cancel 只给待支付、complete 只给已发货、
+     refund 给"钱已经收了"的三种状态。多露一颗注定被拒的按钮，就是让人白填一张单。 */
+  actions: [
+    {
+      key: 'cancel',
+      label: '取消订单',
+      tone: 'bad',
+      permission: 'sys:mall:order:cancel',
+      /* 原因走 query：后端是 `@RequestParam`，塞进请求体只会被静默忽略，
+         取消原因就这么永久丢了。 */
+      form: {
+        title: '取消订单',
+        path: (row, values) =>
+          `/mall/v1/order/${String(row.id ?? '')}/cancel?reason=${encodeURIComponent(
+            String(values?.reason ?? ''),
+          )}`,
+        permission: 'sys:mall:order:cancel',
+        fields: [
+          {
+            key: 'reason',
+            label: '取消原因',
+            required: true,
+            placeholder: '买家改主意 / 地址有误…',
+          },
+        ],
+        submitLabel: '确认取消',
+        doneText: '订单已取消',
+      },
+      when: (row) => row.status === 'PENDING_PAYMENT',
+      confirm: '取消后不可恢复，确定取消这张单？',
+      doneText: '订单已取消',
+      nextStatus: 'CANCELLED',
+    },
+    {
+      key: 'refund',
+      label: '整单退款',
+      tone: 'warn',
+      permission: 'sys:mall:order:refund',
+      form: {
+        title: '整单退款',
+        path: (row, values) =>
+          `/mall/v1/order/${String(row.id ?? '')}/refund?reason=${encodeURIComponent(
+            String(values?.reason ?? ''),
+          )}`,
+        permission: 'sys:mall:order:refund',
+        fields: [{ key: 'reason', label: '退款原因', required: true, placeholder: '商品有瑕 / 买家申请…' }],
+        submitLabel: '发起退款',
+        doneText: '已发起退款',
+      },
+      when: (row) =>
+        row.status === 'PAID' || row.status === 'SHIPPED' || row.status === 'COMPLETED',
+      confirm: '退款会原路退回并生成售后单，确定发起？',
+      doneText: '已发起退款',
+      nextStatus: 'REFUNDING',
+    },
+    {
+      key: 'complete',
+      label: '确认完成',
+      tone: 'good',
+      permission: 'sys:mall:order:list',
+      path: (row) => `/mall/v1/order/${String(row.id ?? '')}/complete`,
+      when: (row) => row.status === 'SHIPPED',
+      confirm: '完成后买家不能再申请售后，确定？',
+      doneText: '订单已完成',
+      nextStatus: 'COMPLETED',
+    },
   ],
   titleKey: 'orderNo',
 };

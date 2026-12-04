@@ -590,3 +590,63 @@ export function pushMockBatches(order: MockRow, lines: MockRow[]): void {
     });
   }
 }
+
+/* ------------------------------------------------------------------ *
+ * 商城订单（市舶坊）
+ * ------------------------------------------------------------------ */
+
+/** 订单台账（惰性建一次）：取消/退款/完成就地改这一份，切页看得见 */
+let orderStore: MockRow[] | null = null;
+
+/** 商城订单：字段与 `OrderView` 对齐（行是 `items`，不是 `lines`） */
+export function mockOrders(): MockRow[] {
+  if (orderStore) return orderStore;
+  const statuses = ['PENDING_PAYMENT', 'PAID', 'SHIPPED', 'COMPLETED', 'REFUNDING', 'CANCELLED'];
+  const buyers = ['柳三娘', '周大郎', '沈九娘', '顾长史', '崔掌柜', '陆船主'];
+  const goods = [
+    { code: 'SKU-JUE-01', name: '青铜酒爵', price: 680 },
+    { code: 'SKU-BO-02', name: '云锦披帛', price: 1280 },
+    { code: 'SKU-CI-03', name: '越窑青瓷盏', price: 420 },
+    { code: 'SKU-ZHI-04', name: '澄心堂纸', price: 260 },
+    { code: 'SKU-MO-05', name: '徽墨', price: 180 },
+    { code: 'SKU-SHAN-06', name: '缂丝团扇', price: 960 },
+  ];
+  orderStore = Array.from({ length: 18 }, (_, index) => {
+    const status = statuses[index % statuses.length];
+    const lineCount = (index % 3) + 1;
+    const items = Array.from({ length: lineCount }, (_, lineIndex) => {
+      const good = goods[(index + lineIndex) % goods.length];
+      const quantity = (lineIndex % 3) + 1;
+      return {
+        id: index * 10 + lineIndex + 1,
+        skuCode: good.code,
+        spuName: good.name,
+        quantity,
+        unitPrice: good.price,
+        amount: quantity * good.price,
+      };
+    });
+    /* 单头金额与件数都由行算出来：编一个总数，明细一加就对不上，
+       这种演示数据在评审时最容易被当成真 bug */
+    const totalAmount = items.reduce((sum, item) => sum + Number(item.amount), 0);
+    const totalQuantity = items.reduce((sum, item) => sum + Number(item.quantity), 0);
+    const created = dayOffset(-(index % 12) - 1);
+    return {
+      id: 3100 + index,
+      orderNo: `SO-202612-${String(index + 1).padStart(4, '0')}`,
+      buyerName: buyers[index % buyers.length],
+      status,
+      totalAmount,
+      totalQuantity,
+      channelCode: index % 2 === 0 ? 'H5' : 'MINI',
+      payTime: status === 'PENDING_PAYMENT' ? '' : `${created}T11:20:00`,
+      shipTime: ['SHIPPED', 'COMPLETED'].includes(status) ? `${created}T16:40:00` : '',
+      completeTime: status === 'COMPLETED' ? `${created}T20:05:00` : '',
+      cancelTime: status === 'CANCELLED' ? `${created}T12:10:00` : '',
+      createTime: `${created}T10:00:00`,
+      remark: '',
+      items,
+    };
+  });
+  return orderStore;
+}

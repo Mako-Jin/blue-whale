@@ -26,7 +26,9 @@ import { mkdirSync } from 'node:fs';
 const SCOPE = '[data-screen-id="shibo"] ';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1';
-const OUT = 'F:/blue-whale/.toolchains/tmp/s6-shots';
+/* 截图目录可用 SHOT_DIR 覆盖：另一台机器上没有 F: 盘时，
+   原路径会让整条用例在 mkdir 就挂掉，看起来像"市舶司坏了"。 */
+const OUT = process.env.SHOT_DIR || './.toolchains/tmp/s6-shots';
 mkdirSync(OUT, { recursive: true });
 
 let pass = 0;
@@ -385,9 +387,10 @@ check('点行打开详情态', probe?.detail.open === true, probe?.detail);
 check('不配 detailPath：不打详情接口（OrderView 平铺，行内字段够用）',
   detailHits.length === 0, detailHits);
 check('详情 9 个字段用列表行数据（含支付/发货时间）',
-  probe?.detail.fields === 9 && probe?.detail.lines === 0, probe?.detail);
+  probe?.detail.fields === 9, probe?.detail);
 await page.screenshot({ path: `${OUT}/92-shibo-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+/* 详情与动作表单各有一颗"返回"：不加 :not 会命中两个（strict mode 直接报错） */
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('shibo'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -421,7 +424,8 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="shibo"] .bwsp-tool .bwsp-btn').click();
+/* 工具条不止一颗按钮（还有筛选/清空）：按文字点"刷新"，否则 strict mode 报错 */
+await page.locator('[data-screen-id="shibo"] .bwsp-tool .bwsp-btn').filter({ hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('shibo');
