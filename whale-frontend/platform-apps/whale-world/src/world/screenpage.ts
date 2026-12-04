@@ -266,6 +266,13 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   };
   /** 当前打开的表单规格：提交途中切页不会把规格一起换掉 */
   let formSpec: ScreenFormSpec | null = null;
+  /**
+   * 动作表单针对的那张单据；`null` 表示这是"新建"表单。
+   *
+   * <p>两者的差别只在两处：提交路径按这张单现算、成功后回到这张单的详情。
+   * 版面、校验、分录渲染完全共用——收货单和采购单本来就是同一种纸。</p>
+   */
+  let formRow: Row | null = null;
   /** 详情动作的瞬时状态：busy 存动作 key，"点了哪个按钮"才亮得准 */
   let act: { busy: string | null; done: string; error: string } = {
     busy: null,
@@ -918,8 +925,24 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     const spec = activeSpec();
     if (!spec?.create || lacksPermission(spec.create.permission, options)) return;
     formSpec = spec.create;
+    formRow = null;
     form = { open: true, busy: false, error: '', done: '' };
     detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+    act = { busy: null, done: '', error: '' };
+    paintMain();
+  }
+
+  /**
+   * 打开一个动作的表单（收货、报工）。
+   *
+   * <p>详情<b>不关</b>：表单取消时应该退回这张单据，而不是退回列表——人是从
+   * 单据上点进来的，退回列表等于让他重新找一遍。</p>
+   */
+  function openActionForm(item: ScreenActionSpec, row: Row): void {
+    if (!item.form || lacksPermission(item.form.permission ?? item.permission, options)) return;
+    formSpec = item.form;
+    formRow = row;
+    form = { open: true, busy: false, error: '', done: '' };
     act = { busy: null, done: '', error: '' };
     paintMain();
   }
@@ -927,11 +950,17 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   function closeForm(): void {
     form = { open: false, busy: false, error: '', done: '' };
     formSpec = null;
+    formRow = null;
     paintMain();
   }
 
-  /** 一个主表字段的控件：下拉/文本域/数字/日期都从这里出，校验靠 data-field 找回来 */
-  function fieldControl(field: ScreenFieldSpec): HTMLElement {
+  /**
+   * 一个主表字段的控件：下拉/文本域/数字/日期都从这里出，校验靠 data-field 找回来。
+   *
+   * @param seed 单据预填值（动作表单）；缺省用字段规格里的静态值
+   */
+  function fieldControl(field: ScreenFieldSpec, seed?: unknown): HTMLElement {
+    const initial = seed !== undefined && seed !== null ? String(seed) : field.value;
     if (field.kind === 'select') {
       const select = h('select', 'bws-input');
       select.dataset.field = field.key;
@@ -939,7 +968,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       for (const item of field.options ?? []) {
         select.appendChild(new Option(t(item.label), item.value));
       }
-      if (field.value !== undefined) select.value = field.value;
+      if (initial !== undefined) select.value = initial;
       if (field.optionsPath) void fillRemoteOptions(select, field);
       return select;
     }
@@ -948,7 +977,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       area.rows = 2;
       area.dataset.field = field.key;
       if (field.placeholder) area.placeholder = t(field.placeholder);
-      if (field.value !== undefined) area.value = field.value;
+      if (initial !== undefined) area.value = initial;
       return area;
     }
     const input = h('input', 'bws-input');
@@ -957,7 +986,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (field.min !== undefined) input.min = String(field.min);
     if (field.step) input.step = field.step;
     if (field.placeholder) input.placeholder = t(field.placeholder);
-    if (field.value !== undefined) input.value = field.value;
+    if (initial !== undefined) input.value = initial;
     return input;
   }
 
@@ -992,8 +1021,17 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     }
   }
 
-  /** 分录的一行：输入框 + 删除；删到下限以下自动补一行，免得留下一张空单 */
-  function lineRow(lines: NonNullable<ScreenFormSpec['lines']>): HTMLElement {
+  /**
+   * 分录的一行：输入框 + 删除；删到下限以下自动补一行，免得留下一张空单。
+   *
+   * @param values 单据带过来的初值（动作表单：行号、物料、待收）
+   * @param locked 行由单据决定时不给删除按钮——删一行等于丢一条收货行
+   */
+  function lineRow(
+    lines: NonNullable<ScreenFormSpec['lines']>,
+    values?: Record<string, unknown>,
+    locked = false,
+  ): HTMLElement {
     const tr = h('tr', 'bwsp-formline');
     for (const field of lines.fields) {
       const td = h('td');
@@ -1002,11 +1040,20 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       const input = h('input', 'bws-input');
       input.type = field.kind === 'number' ? 'number' : field.kind === 'date' ? 'date' : 'text';
       input.dataset.field = field.key;
-      if (field.kind === 'number') input.min = '0';
-      if (field.value !== undefined) input.value = field.value;
+      if (field.kind === 'number') input.min = String(field.min ?? 0);
+      const seeded = values?.[field.key];
+      const initial = seeded !== undefined && seeded !== null ? String(seeded) : field.value;
+      if (initial !== undefined) input.value = initial;
+      if (field.readOnly) {
+        input.readOnly = true;
+        /* readonly 而不是 disabled：disabled 的输入框不进表单提交，
+           行号会跟着丢掉，收货就成了"第 undefined 行"。 */
+        input.classList.add('is-ro');
+      }
       td.appendChild(input);
       tr.appendChild(td);
     }
+    if (locked) return tr;
     const ops = h('td', 'bwsp-lineops');
     const del = h('button', 'bwsp-btn', t('删'));
     del.type = 'button';
@@ -1028,13 +1075,16 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (!spec) return;
     formTitle.textContent = t(spec.title);
     formSubmit.textContent = t(spec.submitLabel ?? '提交');
+    // 从单据打开的（收货）退回单据，从工具栏打开的退回列表
+    formBack.textContent = formRow ? t('← 返回单据') : t('← 返回列表');
 
+    const seed = formRow && spec.seed ? spec.seed(formRow) : {};
     formFields.replaceChildren();
     for (const field of spec.fields) {
       const cell = h('div', `bwsp-field${field.half ? ' is-half' : ''}`);
       const label = h('span', 'bwsp-flabel', t(field.label));
       if (field.required) label.classList.add('is-req');
-      cell.append(label, fieldControl(field));
+      cell.append(label, fieldControl(field, seed[field.key]));
       if (field.hint) cell.appendChild(h('span', 'bwsp-fhint', t(field.hint)));
       formFields.appendChild(cell);
     }
@@ -1042,34 +1092,42 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     formLinesWrap.replaceChildren();
     formLinesWrap.hidden = !spec.lines;
     if (spec.lines) {
+      const lineSpec = spec.lines;
+      const locked = Boolean(lineSpec.fixed);
       const bar = h('div', 'bwsp-formbar');
-      bar.appendChild(h('span', 'bwsp-h5', t(spec.lines.label)));
+      bar.appendChild(h('span', 'bwsp-h5', t(lineSpec.label)));
       const add = h('button', 'bwsp-btn', t('加一行'));
       add.type = 'button';
       add.addEventListener('click', () => {
         const tbodyEl = formLinesWrap.querySelector('tbody');
         if (!tbodyEl) return;
-        if (tbodyEl.querySelectorAll('tr.bwsp-formline').length >= (spec.lines?.max ?? 20)) return;
-        tbodyEl.appendChild(lineRow(spec.lines!));
+        if (tbodyEl.querySelectorAll('tr.bwsp-formline').length >= (lineSpec.max ?? 20)) return;
+        tbodyEl.appendChild(lineRow(lineSpec));
       });
-      bar.appendChild(add);
+      // 行由单据带过来（收货）时不给"加一行"：新行没有行号，交上去只会被拒
+      if (!locked) bar.appendChild(add);
       formLinesWrap.appendChild(bar);
 
       const tableEl = h('table', 'bws-list bwsp-formtable');
       const head = h('thead');
       const headRow = h('tr');
-      for (const field of spec.lines.fields) {
+      for (const field of lineSpec.fields) {
         const th = h('th', '', t(field.label));
         if (field.width) th.style.width = field.width;
         if (field.align === 'right') th.style.textAlign = 'right';
         headRow.appendChild(th);
       }
       // 多出的这一列是删除按钮的位置：不给表头文字，否则屏风上会出现一个无意义的空格
-      headRow.appendChild(h('th', '', ''));
+      if (!locked) headRow.appendChild(h('th', '', ''));
       head.appendChild(headRow);
       const tbodyEl = h('tbody');
-      const count = Math.max(spec.lines.min ?? 1, 1);
-      for (let i = 0; i < count; i += 1) tbodyEl.appendChild(lineRow(spec.lines));
+      const seeded = formRow && lineSpec.seed ? lineSpec.seed(formRow) : [];
+      if (seeded.length > 0) {
+        for (const values of seeded) tbodyEl.appendChild(lineRow(lineSpec, values, locked));
+      } else {
+        const count = Math.max(lineSpec.min ?? 1, 1);
+        for (let i = 0; i < count; i += 1) tbodyEl.appendChild(lineRow(lineSpec, undefined, locked));
+      }
       tableEl.append(head, tbodyEl);
       formLinesWrap.appendChild(tableEl);
     }
@@ -1089,11 +1147,12 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
    * <p>返回 `bad` 而不是直接弹提示：调用方决定提示放哪（表单底部），
    * 校验本身不碰 DOM 状态，e2e 才能在无后端环境下断言"必填拦住了"。</p>
    */
-  function formValues(): { body: Row | null; bad: string } {
+  function formValues(): { body: Row | null; bad: string; badText?: string } {
     const spec = formSpec;
     if (!spec) return { body: null, bad: '' };
     const body: Row = {};
     let bad = '';
+    let badText: string | undefined;
 
     for (const field of spec.fields) {
       const control = formFields.querySelector<HTMLInputElement>(`[data-field="${field.key}"]`);
@@ -1107,9 +1166,13 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       control.classList.remove('is-bad');
       if (field.kind === 'number') {
         const value = Number(raw);
-        if (!Number.isFinite(value) || (field.min !== undefined && value < field.min)) {
+        const tooLow = Number.isFinite(value) && field.min !== undefined && value < field.min;
+        if (!Number.isFinite(value) || tooLow) {
           control.classList.add('is-bad');
-          if (!bad) bad = field.label;
+          if (!bad) {
+            bad = field.label;
+            badText = tooLow ? field.minText : undefined;
+          }
           continue;
         }
         body[field.key] = value;
@@ -1137,7 +1200,22 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
             continue;
           }
           control?.classList.remove('is-bad');
-          line[field.key] = field.kind === 'number' ? Number(raw) : raw;
+          if (field.kind === 'number') {
+            const value = Number(raw);
+            const tooLow = Number.isFinite(value) && field.min !== undefined && value < field.min;
+            if (!Number.isFinite(value) || tooLow) {
+              control?.classList.add('is-bad');
+              if (!bad) {
+                bad = field.label;
+                badText = tooLow ? field.minText : undefined;
+              }
+              continue;
+            }
+            // submit: false 的是参照列（物料、待收），命令体里没有它
+            if (field.submit !== false) line[field.key] = value;
+          } else if (field.submit !== false) {
+            line[field.key] = raw;
+          }
         }
         // 整行没动的空行不提交：加了行却没填是手误，不是"要一条空分录"
         if (filled) lines.push(line);
@@ -1145,15 +1223,18 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       if (lines.length < (spec.lines.min ?? 1) && !bad) bad = spec.lines.label;
       body.lines = lines;
     }
-    return { body, bad };
+    return { body, bad, badText };
   }
 
   async function submitForm(): Promise<void> {
     const spec = formSpec;
     if (!spec || form.busy) return;
-    const { body, bad } = formValues();
+    const { body, bad, badText } = formValues();
     if (!body || bad) {
-      form = { ...form, error: tf('请填写 {field}', { field: t(bad) }) };
+      form = {
+        ...form,
+        error: badText ? t(badText) : tf('请填写 {field}', { field: t(bad) }),
+      };
       paintFormMsg();
       return;
     }
@@ -1161,21 +1242,32 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     form = { ...form, busy: true, error: '', done: '' };
     paintFormMsg();
     const doneText = spec.doneText ?? '已提交';
+    const target = formRow;
+    const path = typeof spec.path === 'function' ? spec.path(target ?? {}) : spec.path;
 
     if (mocked) {
-      mockCreate(body);
+      if (target) {
+        mockAction(target, body);
+      } else {
+        mockCreate(body);
+      }
       form = { open: false, busy: false, error: '', done: doneText };
       formSpec = null;
+      formRow = null;
       applyMockPage();
-      paintMain();
+      if (target && detail.open) {
+        act = { busy: null, done: doneText, error: '' };
+        paintMain();
+        return;
+      }
       showNotice(doneText);
       return;
     }
 
-    const result = await postJson(spec.path, body);
+    const result = await postJson(path, body);
     if (disposed) return;
     if (!result.ok) {
-      // 表单不关：后端说"为什么不成"（供应商停用、日期早于账期…）时，
+      // 表单不关：后端说"为什么不成"（供应商停用、收货数量超量…）时，
       // 人还得在原表单上改，关掉就等于让他从头再填一遍
       form = { ...form, busy: false, error: result.error };
       paintFormMsg();
@@ -1183,8 +1275,18 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     }
     form = { open: false, busy: false, error: '', done: doneText };
     formSpec = null;
+    formRow = null;
     await refresh();
     if (disposed) return;
+    /* 动作表单办完要回单据：状态、已收金额、剩下的收货按钮都变了，
+       直接回列表会让人以为"点了没反应"。 */
+    if (target && detail.open) {
+      await openDetail(target);
+      if (disposed) return;
+      act = { busy: null, done: doneText, error: '' };
+      paintMain();
+      return;
+    }
     showNotice(doneText);
   }
 
@@ -1353,7 +1455,14 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       btn.type = 'button';
       btn.dataset.action = item.key;
       btn.disabled = act.busy !== null;
-      btn.addEventListener('click', () => void runAction(item, row));
+      btn.addEventListener('click', () => {
+        /* 要填单的动作（收货）先开表单；审核、取消这类一点就办完的直接发请求 */
+        if (item.form) {
+          openActionForm(item, row);
+          return;
+        }
+        void runAction(item, row);
+      });
       box.appendChild(btn);
     }
     if (act.done) box.appendChild(h('span', 'bwsp-note is-good', t(act.done)));
@@ -1378,7 +1487,14 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       return;
     }
 
-    const result = await postJson(item.path(row));
+    const path = item.path?.(row);
+    if (!path) {
+      // 配置错误：既没有表单也没有路径，点了什么也不会发生——说清楚，别装成"成功了"
+      act = { busy: null, done: '', error: '动作未配置提交路径' };
+      paintDetail();
+      return;
+    }
+    const result = await postJson(path);
     if (disposed) return;
     if (!result.ok) {
       act = { busy: null, done: '', error: result.error };
@@ -1714,32 +1830,78 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     });
   }
 
+  /**
+   * 演示办理（收货）：把数量记到单据行上并按行重算状态。
+   *
+   * <p>不这么做就没有"收货后变成部分收货/已收货"这回事——按钮点完屏风上
+   * 什么都不变，e2e 也就验不出"动作 → 重绘"这条链路。</p>
+   */
+  function mockAction(row: Row, body: Row): void {
+    const incoming = Array.isArray(body.lines) ? (body.lines as Row[]) : [];
+    const rowLines = Array.isArray(row.lines) ? (row.lines as Row[]) : [];
+    for (const line of incoming) {
+      const target = rowLines.find((item) => Number(item.lineNo) === Number(line.lineNo));
+      if (!target) continue;
+      target.receivedQuantity = Number(target.receivedQuantity ?? 0) + Number(line.quantity ?? 0);
+    }
+    const fully =
+      rowLines.length > 0 &&
+      rowLines.every(
+        (item) => Number(item.receivedQuantity ?? 0) >= Number(item.quantity ?? 0),
+      );
+    const any = rowLines.some((item) => Number(item.receivedQuantity ?? 0) > 0);
+    row.status = fully ? 'RECEIVED' : any ? 'PARTIALLY_RECEIVED' : 'APPROVED';
+    row.receivedAmount = rowLines.reduce(
+      (sum, item) => sum + Number(item.receivedQuantity ?? 0) * Number(item.unitPrice ?? 0),
+      0,
+    );
+  }
+
   function mockRows(): Row[] {
     const statuses = ['DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
     const suppliers = ['东海铜业', '云梦木行', '中原铁器', '江南丝坊', '西凉马场'];
     // 20 条 = 4 页（每页 6 条）：足够验证"翻页后不是同一批行"
     return Array.from({ length: 20 }, (_, index) => {
-      const amount = 18600 + index * 3275.5;
-      // 12 行分录：详情区必须能滚，否则接到真单据（几十行）时会被裁掉
-      const lines = Array.from({ length: 12 }, (_, lineIndex) => ({
-        lineNo: lineIndex + 1,
-        itemCode: `MT-${String(index + 1).padStart(3, '0')}-${lineIndex + 1}`,
-        itemName: lineIndex % 2 === 0 ? '青铜锭' : '辅料',
-        uom: '件',
-        quantity: 4 + lineIndex,
-        unitPrice: 1550 + lineIndex * 35,
-        amount: (4 + lineIndex) * (1550 + lineIndex * 35),
-      }));
+      const status = statuses[index % statuses.length];
+      /* 已收量跟着状态走，不再随便填一半：草稿/已审核的单"已收 20.2 万"
+         比订单总额还大，截图评审时一眼就是假数据。 */
+      const lines = Array.from({ length: 12 }, (_, lineIndex) => {
+        const quantity = 4 + lineIndex;
+        const received =
+          status === 'RECEIVED'
+            ? quantity
+            : status === 'PARTIALLY_RECEIVED'
+              ? Math.floor(quantity / 2)
+              : 0;
+        const unitPrice = 1550 + lineIndex * 35;
+        return {
+          lineNo: lineIndex + 1,
+          itemCode: `MT-${String(index + 1).padStart(3, '0')}-${lineIndex + 1}`,
+          itemName: lineIndex % 2 === 0 ? '青铜锭' : '辅料',
+          uom: '件',
+          quantity,
+          receivedQuantity: received,
+          unitPrice,
+          amount: quantity * unitPrice,
+        };
+      });
+      /* 合计由分录算出来，不另编一个数：单头与分录对不上，是"演示数据"
+         最容易被当成真 bug 的地方。 */
+      const totalAmount = lines.reduce((sum, line) => sum + line.amount, 0);
+      const receivedAmount = lines.reduce(
+        (sum, line) => sum + line.receivedQuantity * line.unitPrice,
+        0,
+      );
       return {
         id: 9000 + index,
         docNo: `PO-202611-${String(index + 1).padStart(4, '0')}`,
         supplierName: suppliers[index % suppliers.length],
         docDate: `2026-11-${String((index % 20) + 1).padStart(2, '0')}`,
         expectedDate: `2026-12-${String((index % 20) + 1).padStart(2, '0')}`,
-        status: statuses[index % statuses.length],
+        status,
         currency: 'CNY',
-        totalAmount: amount,
-        receivedAmount: index % 3 === 0 ? amount : amount / 2,
+        totalAmount,
+        receivedAmount,
         // 备注会走 `备注：{remark}` 模板显示，读起来像界面词而不是业务数据，跟着语言走
         remark: index === 0 ? t('演示数据：首行带备注') : '',
         lines,
@@ -1790,6 +1952,8 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       },
       form: {
         open: form.open,
+        /** create = 工具栏新建；action = 从某张单据上点开的动作表单（收货） */
+        mode: formRow ? 'action' : 'create',
         busy: form.busy,
         fields: formSpec?.fields.length ?? 0,
         lines: formLinesWrap.querySelectorAll('tr.bwsp-formline').length,
@@ -1809,6 +1973,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
       form = { open: false, busy: false, error: '', done: '' };
       formSpec = null;
+      formRow = null;
       act = { busy: null, done: '', error: '' };
       overview = {
         nodeKey: options.nodeKey,

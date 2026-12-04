@@ -144,12 +144,14 @@ ok(probe?.actions.available === 2, '草稿单露出两个动作（审核 / 取�
 const actionLabels = await page.locator(SCOPE + '.bwsp-act').allTextContents();
 ok(actionLabels.join('/') === '审核/取消', '动作条是审核与取消', actionLabels);
 
-/* ---- 9. 审核：状态变已审核，审核按钮消失（不能重复审） ---- */
+/* ---- 9. 审核：状态变已审核，审核按钮消失（不能重复审），并出现收货 ---- */
 await page.locator(SCOPE + '.bwsp-act[data-action="approve"]').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.());
-ok(probe?.actions.available === 1, '审核后只剩取消一个动作', probe?.actions);
+ok(probe?.actions.available === 2, '审核后审核消失，只剩收货与取消', probe?.actions);
 ok(probe?.actions.done.includes('已审核'), '审核成功留一句话', probe?.actions.done);
+const approveLabels = await page.locator(SCOPE + '.bwsp-act').allTextContents();
+ok(approveLabels.join('/') === '收货/取消', '动作条换成收货与取消', approveLabels);
 const detailStatus = await page.locator(SCOPE + '.bwsp-dbody .bwsp-badge').first().textContent();
 ok(String(detailStatus ?? '') === '已审核', '详情状态已更新为已审核', detailStatus);
 

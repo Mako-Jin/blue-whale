@@ -852,6 +852,13 @@ body[data-screen-engaged] .bww-speech-layer {
   border-color: #b5452f;
   box-shadow: 0 0 0 2px rgba(181, 69, 47, 0.14);
 }
+/* 单据带过来的只读格（行号、物料、待收）：淡底、字压暗一档。
+   仍是输入框而不是纯文字，只为与旁边可填的格子同高——扫一行不会跳。 */
+.bws-input.is-ro {
+  background: rgba(120, 92, 52, 0.08);
+  color: rgba(74, 56, 34, 0.86);
+  cursor: default;
+}
 
 .bwsp-formlines {
   flex: 0 1 auto;
@@ -884,8 +891,10 @@ body[data-screen-engaged] .bww-speech-layer {
   align-items: center;
   gap: 0.6em;
   flex: 0 0 auto;
-  padding-top: 0.3em;
-  border-top: 1px solid rgba(120, 92, 52, 0.16);
+  /* 分录滚动区正好切在整行中间，脚注不拉开一点距离，按钮会像压在表上 */
+  margin-top: 0.2em;
+  padding-top: 0.5em;
+  border-top: 1px solid rgba(120, 92, 52, 0.26);
 }
 .bwsp-formmsg {
   font-size: 0.76em;

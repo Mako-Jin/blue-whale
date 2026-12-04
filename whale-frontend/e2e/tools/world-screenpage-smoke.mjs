@@ -176,7 +176,7 @@ check('详情态下列表让位（不是叠在一起）', listHidden === true, l
 await page.screenshot({ path: `${OUT}/10-screenpage-detail.png` });
 
 /* ---- 8. 返回列表 ---- */
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(400);
 probe = await page.evaluate(() => window.__bwwScreenPage?.());
 check('返回后回到列表且行还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -198,7 +198,7 @@ const scrolled = await page.evaluate(() => {
 });
 check('分录区可滚动且在屏风内部', scrolled?.after > scrolled?.before, scrolled);
 check('整页不跟着滚（表头/返回按钮不跑掉）', scrolled?.bodyScroll === 0, scrolled?.bodyScroll);
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(300);
 
 await page.screenshot({ path: `${OUT}/11-screenpage-list.png` });

@@ -82,6 +82,13 @@ export interface ScreenFieldSpec {
   hint?: string;
   /** 数字下限（数量/单价不能为负） */
   min?: number;
+  /**
+   * 下限不满足时的整句说明，例如「本次收货需大于 0」。
+   *
+   * <p>缺省会退成「请填写 X」——对一个填了 0 的格子说"请填写"，人只会以为
+   * 自己没填进去。下限是业务规则（收货必须为正），就得说业务话。</p>
+   */
+  minText?: string;
   /** 数字步进 */
   step?: string;
   /** 静态选项（kind=select 时用） */
@@ -115,18 +122,50 @@ export interface ScreenLineFieldSpec {
   align?: 'left' | 'right';
   /** 默认值（新加一行时填什么） */
   value?: string;
+  /** 数字下限；不收 0 的量（收货数量）要显式配 0.0001 */
+  min?: number;
+  /** 下限不满足时的整句说明，见 {@link ScreenFieldSpec#minText} */
+  minText?: string;
+  /**
+   * 只读：值照常显示、照常提交，但不允许改。
+   *
+   * <p>动作表单（收货、报工）里的行号、物料编码是<b>单据带过来的</b>，不是让人填的。
+   * 做成可编辑输入框，等于允许他把第 3 行的量记到第 4 行上——后端只认行号，
+   * 记错了不会报错，只会把账记错。</p>
+   */
+  readOnly?: boolean;
+  /**
+   * 是否随分录提交，缺省 true。
+   *
+   * <p>收货表里"物料 / 待收"是给人看的参照列，命令体里没有这两个字段。
+   * 靠后端忽略未知字段也能过，但那就把契约松紧交给框架配置了——哪天有人
+   * 打开 `FAIL_ON_UNKNOWN_PROPERTIES`，收货会在生产上突然 400。</p>
+   */
+  submit?: boolean;
 }
 
-/** 新建单据的表单规格 */
+/** 新建单据的表单规格；动作表单（收货这类按单据填的）复用同一套渲染 */
 export interface ScreenFormSpec {
   /** 面板标题，例如「新建采购订单」 */
   title: string;
-  /** 提交路径（POST JSON） */
-  path: string;
+  /**
+   * 提交路径（POST JSON）。
+   *
+   * <p>动作表单的路径带单据 id（`/purchase-order/12/receive`），所以既要能写死
+   * 字符串，也要能按当前单据现算——开单是前者，收货是后者。</p>
+   */
+  path: string | ((row: Record<string, unknown>) => string);
   /** 提交要求的权限码；缺它就不显示「新建」按钮 */
   permission?: string;
   /** 主表字段 */
   fields: ScreenFieldSpec[];
+  /**
+   * 打开时按当前单据预填主表字段（动作表单用）。
+   *
+   * <p>收货日期默认今天、来源单号带出来——这些值人不该手打，打错一次就是
+   * 一笔记在别的日期的库存。</p>
+   */
+  seed?: (row: Record<string, unknown>) => Record<string, unknown>;
   /**
    * 可重复分录块。
    *
@@ -140,6 +179,15 @@ export interface ScreenFormSpec {
     /** 最多行数，缺省 20：屏风上再多人也不会填，超过只是把小表撑成滚轮 */
     max?: number;
     fields: ScreenLineFieldSpec[];
+    /**
+     * 按当前单据生成分录行（动作表单用）。
+     *
+     * <p>收货只收"还有未收量的行"：把已收满的行也列出来并预填 0，人一按提交
+     * 后端就报"收货数量必须大于 0"，而他并不知道该删哪一行。</p>
+     */
+    seed?: (row: Record<string, unknown>) => Record<string, unknown>[];
+    /** 行由单据决定、不能增删（收货、报工）；缺省可增删 */
+    fixed?: boolean;
   };
   /** 提交按钮文字，缺省「提交」 */
   submitLabel?: string;
@@ -161,8 +209,16 @@ export interface ScreenActionSpec {
   tone?: 'good' | 'warn' | 'bad' | 'flat';
   /** 要求的权限码；缺它这个按钮不出现 */
   permission?: string;
-  /** 请求路径（POST，无体） */
-  path: (row: Record<string, unknown>) => string;
+  /** 请求路径（POST，无体）；配了 `form` 的动作不填，路径由表单现算 */
+  path?: (row: Record<string, unknown>) => string;
+  /**
+   * 需要先填一张单再提交（收货、报工）。
+   *
+   * <p>配了它，点这颗按钮打开的是表单而不是直接发请求：`path` 改用表单里的
+   * {@link ScreenFormSpec#path}，提交成功后回到这张单据。不收量、不填批次的
+   * 动作（审核、取消）不配，点一下就办完。</p>
+   */
+  form?: ScreenFormSpec;
   /** 只在该行满足条件时出现；缺省恒出现 */
   when?: (row: Record<string, unknown>) => boolean;
   /** 二次确认文案；缺省不确认（只给不可撤销的动作配） */
@@ -322,11 +378,14 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
     { key: 'receivedAmount', label: '已收金额', format: 'money', align: 'right' },
   ],
   lineColumns: [
-    { key: 'lineNo', label: '#', width: '8%' },
-    { key: 'itemCode', label: '物料编码', width: '24%' },
-    { key: 'itemName', label: '物料', width: '28%' },
-    { key: 'quantity', label: '数量', width: '14%', format: 'count', align: 'right' },
-    { key: 'unitPrice', label: '单价', width: '12%', format: 'money', align: 'right' },
+    { key: 'lineNo', label: '#', width: '6%' },
+    { key: 'itemCode', label: '物料编码', width: '20%' },
+    { key: 'itemName', label: '物料', width: '22%' },
+    { key: 'quantity', label: '数量', width: '12%', format: 'count', align: 'right' },
+    /* 已收单列一栏：收货之后这行收到哪儿了，得在单据上看得到，
+       否则"部分收货"只是一个状态词，人还得去库存流水里倒推。 */
+    { key: 'receivedQuantity', label: '已收', width: '12%', format: 'count', align: 'right' },
+    { key: 'unitPrice', label: '单价', width: '14%', format: 'money', align: 'right' },
     { key: 'amount', label: '金额', width: '14%', format: 'money', align: 'right' },
   ],
   lineSource: 'lines',
@@ -396,6 +455,87 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
       when: (row) => row.status === 'DRAFT',
       doneText: '已审核，可通知供应商发货',
       nextStatus: 'APPROVED',
+    },
+    {
+      key: 'receive',
+      label: '收货',
+      tone: 'warn',
+      permission: 'sys:erp:purchase:receive',
+      /* 只有已审核/部分收货能收：草稿还没批准，已收货再收后端会拒。
+         收货要按行报价，所以挂一张动作表单，而不是点一下直接 POST。 */
+      when: (row) => row.status === 'APPROVED' || row.status === 'PARTIALLY_RECEIVED',
+      form: {
+        title: '登记收货',
+        path: (row) => `/erp/v1/scm/purchase-order/${String(row.id ?? '')}/receive`,
+        permission: 'sys:erp:purchase:receive',
+        fields: [
+          {
+            key: 'receiveDate',
+            label: '收货日期',
+            kind: 'date',
+            required: true,
+            half: true,
+          },
+        ],
+        /* 日期在打开时取今天：写成静态 value 会在屏风上挂一整天，跨零点就错一天 */
+        seed: () => ({ receiveDate: new Date().toISOString().slice(0, 10) }),
+        lines: {
+          label: '收货分录',
+          min: 1,
+          /* 行由这张单决定：行号、物料是单据带过来的，允许增删只会让人
+             凭空造一个后端不存在的行号。 */
+          fixed: true,
+          fields: [
+            { key: 'lineNo', label: '行号', kind: 'number', width: '10%', readOnly: true },
+            { key: 'itemCode', label: '物料编码', width: '24%', readOnly: true, submit: false },
+            { key: 'itemName', label: '物料', width: '24%', readOnly: true, submit: false },
+            {
+              key: 'remaining',
+              label: '待收',
+              kind: 'number',
+              width: '18%',
+              align: 'right',
+              readOnly: true,
+              submit: false,
+            },
+            {
+              key: 'quantity',
+              label: '本次收货',
+              kind: 'number',
+              width: '24%',
+              align: 'right',
+              required: true,
+              /* 后端 `Quantities.requirePositive`：0 会被拒，前端先拦一道 */
+              min: 0.0001,
+              minText: '本次收货需大于 0',
+            },
+          ],
+          /* 只列还有未收量的行：已收满的行预填 0 交上去，后端只会回一句
+             "收货数量必须大于 0"，而人不知道该删哪一行。 */
+          seed: (row) => {
+            const lines = Array.isArray(row.lines) ? (row.lines as Record<string, unknown>[]) : [];
+            const pending: Record<string, unknown>[] = [];
+            for (const line of lines) {
+              const remaining =
+                Math.round(
+                  (Number(line.quantity ?? 0) - Number(line.receivedQuantity ?? 0)) * 1000,
+                ) / 1000;
+              if (remaining <= 0) continue;
+              pending.push({
+                lineNo: line.lineNo,
+                itemCode: line.itemCode ?? '',
+                itemName: line.itemName ?? '',
+                remaining,
+                quantity: remaining,
+              });
+            }
+            return pending;
+          },
+        },
+        submitLabel: '确认收货',
+        doneText: '收货已登记',
+      },
+      doneText: '收货已登记',
     },
     {
       key: 'cancel',
