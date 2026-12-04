@@ -103,7 +103,15 @@ import {
   mountSwapBatch,
   regSwap,
 } from './city-assets';
-import { createWhalePet, whaleIdlePose } from './whale-pet';
+import {
+  createWhalePet,
+  whaleChatDelay,
+  whaleFacingYaw,
+  whaleFollowTarget,
+  whaleIdlePose,
+  whaleStepToward,
+  WHALE_GUIDE_HEIGHT,
+} from './whale-pet';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -3298,27 +3306,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
     }
 
-    const target = new THREE.Vector3();
-    if (guiding && tick?.target) {
-      const gx = tick.target.x;
-      const gz = tick.target.z;
-      target.set(gx, terrainHeight(gx, gz) + 3.2, gz);
-    } else {
-      const off = new THREE.Vector3(3.0, 3.1, 2.6).applyAxisAngle(Y_AXIS, player.yaw);
-      target.copy(player.pos).add(off);
-    }
-    target.y += idle.bob;
-
-    whale.position.lerp(target, 1 - Math.exp(-dt * 2.6));
+    /* 跟随/领路的取位与转身见 whale-pet.ts：偏移随玩家朝向旋转、导览时
+       直接飞向该站、转身按最短弧且比玩家慢（笨重感）。 */
+    const stop = guiding && tick?.target ? tick.target : null;
+    const guideTarget = stop
+      ? { x: stop.x, y: terrainHeight(stop.x, stop.z) + WHALE_GUIDE_HEIGHT, z: stop.z }
+      : null;
+    const target = whaleFollowTarget(player.pos, player.yaw, guideTarget, idle.bob);
+    const next = whaleStepToward(whale.position, target, dt);
+    whale.position.set(next.x, next.y, next.z);
 
     // 朝向：领路时朝目标飞，平时的朝向仍看着主公
-    const faceX = guiding && tick?.target ? target.x : player.pos.x;
-    const faceZ = guiding && tick?.target ? target.z : player.pos.z;
-    const desired = Math.atan2(faceX - whale.position.x, faceZ - whale.position.z);
-    let diff = desired - whale.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    whale.rotation.y += diff * Math.min(1, dt * 2.4);
+    whale.rotation.y = whaleFacingYaw(whale.rotation.y, whale.position, guideTarget ?? player.pos, dt);
 
     whale.rotation.z = idle.roll;
     whale.rotation.x = idle.pitch;
@@ -3330,7 +3329,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     whaleTimer -= dt;
     if (whaleTimer <= 0) {
-      whaleTimer = 16 + Math.random() * 12;
+      whaleTimer = whaleChatDelay(Math.random());
       if (Math.random() < 0.7)
         whaleSay(ct(WHALE_LINES[Math.floor(Math.random() * WHALE_LINES.length)]));
     }

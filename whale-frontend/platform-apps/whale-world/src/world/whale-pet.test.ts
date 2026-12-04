@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createWhalePet, whaleIdlePose, type PetMatFactory } from './whale-pet';
+import {
+  createWhalePet,
+  whaleChatDelay,
+  whaleFacingYaw,
+  whaleFollowTarget,
+  whaleIdlePose,
+  whaleStepToward,
+  type PetMatFactory,
+} from './whale-pet';
 
 const makeMat: PetMatFactory = (color, opts) =>
   new THREE.MeshStandardMaterial({ color, ...(opts ?? {}) });
@@ -64,5 +72,65 @@ describe('whaleIdlePose', () => {
     const a = whaleIdlePose(0.5);
     const b = whaleIdlePose(0.5 + Math.PI / 1.4);
     expect(Math.sign(a.bob)).not.toBe(Math.sign(b.bob));
+  });
+});
+
+describe('whaleFollowTarget', () => {
+  const player = { x: 10, y: 0, z: 20 };
+
+  it('跟随时落在玩家右后上方，且随玩家朝向旋转', () => {
+    const north = whaleFollowTarget(player, 0, null, 0);
+    // yaw=0 面朝 -Z：鲸鱼在右侧（+X 3.0）与身后（+Z 2.6）
+    expect(north.x).toBeCloseTo(10 + 3.0, 6);
+    expect(north.z).toBeCloseTo(20 + 2.6, 6);
+    expect(north.y).toBeCloseTo(3.1, 6);
+
+    // 转 90°（面朝 -X 西）后，同样的偏移要跟着绕过去：身后是 +X，右手边是 -Z
+    const west = whaleFollowTarget(player, Math.PI / 2, null, 0);
+    expect(west.x).toBeCloseTo(10 + 2.6, 6);
+    expect(west.z).toBeCloseTo(20 - 3.0, 6);
+  });
+
+  it('起伏只加在高度上，不影响水平位置', () => {
+    const a = whaleFollowTarget(player, 0.7, null, 0);
+    const b = whaleFollowTarget(player, 0.7, null, 0.42);
+    expect(b.x).toBeCloseTo(a.x, 6);
+    expect(b.z).toBeCloseTo(a.z, 6);
+    expect(b.y - a.y).toBeCloseTo(0.42, 6);
+  });
+
+  it('导览领路时直接飞向该站（y 已含离地高度）', () => {
+    const t = whaleFollowTarget(player, 0, { x: -50, y: 6, z: 80 }, 0.1);
+    expect(t.x).toBe(-50);
+    expect(t.z).toBe(80);
+    expect(t.y).toBeCloseTo(6.1, 6);
+  });
+});
+
+describe('whaleStepToward / whaleFacingYaw / whaleChatDelay', () => {
+  it('缓动与帧率无关：两小步 ≈ 一大步', () => {
+    const from = { x: 0, y: 0, z: 0 };
+    const to = { x: 10, y: 0, z: 0 };
+    const once = whaleStepToward(from, to, 1 / 30);
+    const twice = whaleStepToward(whaleStepToward(from, to, 1 / 60), to, 1 / 60);
+    expect(twice.x).toBeCloseTo(once.x, 3);
+    // 不会一步跳到位
+    expect(once.x).toBeGreaterThan(0);
+    expect(once.x).toBeLessThan(10);
+  });
+
+  it('转身按最短弧，一帧拉满时正好对齐目标', () => {
+    const pos = { x: 0, y: 0, z: 0 };
+    const look = { x: 0, y: 0, z: 5 };
+    expect(whaleFacingYaw(0, pos, look, 10)).toBeCloseTo(0, 6);
+    expect(whaleFacingYaw(Math.PI, pos, look, 10)).toBeCloseTo(0, 6);
+    // 目标在 +X 侧 → yaw 收向 +π/2
+    expect(whaleFacingYaw(0, pos, { x: 5, y: 0, z: 0 }, 10)).toBeCloseTo(Math.PI / 2, 6);
+  });
+
+  it('闲聊间隔落在 16~28 秒', () => {
+    expect(whaleChatDelay(0)).toBe(16);
+    expect(whaleChatDelay(0.5)).toBe(22);
+    expect(whaleChatDelay(1)).toBe(28);
   });
 });
