@@ -529,6 +529,41 @@ jobs:
       - name: World Tech Debt Ratchet
         run: node scripts/check-world-debt.mjs
 
+  world-undefined-identifiers:
+    name: Frontend · 3D 城内未定义标识符
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: whale-frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # 本作业需要 TypeScript 编译器 API，不能像其他 world 门禁那样零依赖跑
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: pnpm Install
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # city.ts 的 @ts-nocheck + eslint-disable 让 tsc/lint/构建三绿都不代表「符号都在」：
+      # 抽模块时整段替换把夹在中间的 import 一起删掉，运行时 ReferenceError 会被 React
+      # 错误边界吞成一行 console.error，症状只剩「某块界面不出现」。本步临时剥掉
+      # @ts-nocheck，只挑 TS2304 / TS2552 / TS2305 这类「符号不存在」的诊断。
+      # 扫描对象不存在、或文件已无 @ts-nocheck（门禁空转）同样判失败。
+      - name: Undefined Identifier Scan
+        working-directory: .
+        run: node scripts/check-world-undefined-identifiers.mjs
+
   ai-pytest:
     name: AI · Python 3.12 + pytest
     runs-on: ubuntu-latest

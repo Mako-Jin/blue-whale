@@ -86,6 +86,7 @@ import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import { projectLabelToScreen } from './label-projection';
+import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
 import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
@@ -2266,91 +2267,60 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     setWalkTarget(pickHit.x, pickHit.z);
   });
 
-  on(window, 'keydown', (e) => {
-    kickAudio();
-    // 问话面板的输入框本身是 typing target：Esc 要能整块收起，而不是只让输入框失焦
-    if (e.code === 'Escape' && npcChat?.isOpen()) {
-      npcChat.close();
-      return;
-    }
-    // 喊话面板同理：Esc 收面板（输入框有焦点时也要整块收起）
-    if (e.code === 'Escape' && sayPanel?.isOpen()) {
-      sayPanel.close();
-      return;
-    }
-    // 面板输入中不劫持按键，否则在姓名框里打 W 会驱动角色走路
-    if (isTypingTarget(e.target)) {
-      if (e.code === 'Escape' && e.target instanceof HTMLElement) {
-        e.target.blur();
-      }
-      return;
-    }
-    /* 数据厅内：方向键/A/D 切厅、Esc 出厅，先于行走与面板快捷键消费掉，
-       否则按 ← 切厅的同时角色也会横移（厅在 y=400，位移看不见但状态会脏）。 */
-    if (dataHall?.isActive() && dataHall.handleKey(e.code)) {
-      return;
-    }
-    /* 殿内 Esc = 出殿。必须在"停步/收面板"之前判定：站在厅里按 Esc，
-       玩家要的是出去，不是把自动寻路的标记擦掉。贴脸看屏风时 Esc 由屏风层
-       在捕获阶段截走（它 stopPropagation），所以这里只在非贴脸时生效。 */
-    if (e.code === 'Escape' && indoorActive && !screens.isControlling()) {
-      exitHall();
-      return;
-    }
-    keys.add(e.code);
-    /* 进入数据厅（S3）：按 V 开第一厅。玩家若站在某殿坊前，优先开那一厅。 */
-    if (e.code === 'KeyV') {
-      /* 殿内不开数据厅：两者都是"室内场景"，同时激活会出现两间厅叠在一起 */
-      if (indoorActive) return;
-      let idx = 0;
-      const keys = [...metrics.cards.keys()];
-      let best = Infinity;
-      for (let i = 0; i < PALACES.length; i++) {
-        const p = PALACES[i];
-        const at = keys.indexOf(p.nodeKey);
-        if (at < 0) continue;
-        const dist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-        if (dist < best) {
-          best = dist;
-          idx = at;
-        }
-      }
-      dataHall?.open(idx);
-      return;
-    }
-    if (e.code === 'KeyE') {
-      /* 屏风优先于传送门：玩家既然已经站到屏风前，想做的就是看这块屏风。
-         没有近处屏风时才回到"开传送门"的旧行为。 */
-      if (nearbyScreen) {
-        nearbyScreen.enter();
-      } else if (!indoorActive) {
-        /* 城门楼（S5/T5.10）：E 在这里仍然是"过门"（开传送门列表），
-           但先补一句解释——否则站在门洞里按 E 弹出一张殿宇清单，
-           会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
-        if (nearbyGate) {
-          showToast(
-            ctf('城门楼 · {name}', { name: ct(nearbyGate.spec.name) }),
-            ct(nearbyGate.spec.duty),
-          );
-        }
-        togglePortalPanel();
+  /** 开数据厅：默认开第一厅；玩家站在某殿坊前时优先开那一厅（已开卡且最近的） */
+  function openNearestDataHall() {
+    let idx = 0;
+    const cards = [...metrics.cards.keys()];
+    let best = Infinity;
+    for (const p of PALACES) {
+      const at = cards.indexOf(p.nodeKey);
+      if (at < 0) continue;
+      const dist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+      if (dist < best) {
+        best = dist;
+        idx = at;
       }
     }
-    /* 入殿：Enter 是"推门而入"，与 E（阅卷）分开，两者在屏风前可以并存 */
-    if (e.code === 'Enter' && !indoorActive && !indoorBusy && nearbyHallEntry) {
-      enterHall(nearbyHallEntry);
-      return;
-    }
-    if (e.code === 'KeyF') talkToNearestNpc();
-    if (e.code === 'KeyT') talkToPet();
-    if (e.code === 'KeyG' && !indoorActive) toggleGuide();
-    if (e.code === 'KeyQ' && !indoorActive) {
+    dataHall?.open(idx);
+  }
+
+  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 21 个动作接到具体对象上 */
+  const keyHandlers: KeyHandlers = {
+    walk: (code) => keys.add(code),
+    blur: (target) => {
+      if (target instanceof HTMLElement) target.blur();
+    },
+    closeNpcChat: () => npcChat?.close(),
+    closeSayPanel: () => sayPanel?.close(),
+    dataHallKey: (code) => dataHall?.handleKey(code),
+    exitHall: () => exitHall(),
+    openDataHall: () => openNearestDataHall(),
+    enterScreen: () => nearbyScreen?.enter(),
+    gateToastAndPortalPanel: () => {
+      /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
+         否则站在门洞里按 E 弹出一张殿宇清单，会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
+      if (nearbyGate) {
+        showToast(
+          ctf('城门楼 · {name}', { name: ct(nearbyGate.spec.name) }),
+          ct(nearbyGate.spec.duty),
+        );
+      }
+      togglePortalPanel();
+    },
+    togglePortalPanel: () => togglePortalPanel(),
+    enterHall: () => {
+      if (nearbyHallEntry) enterHall(nearbyHallEntry);
+    },
+    talkNpc: () => talkToNearestNpc(),
+    talkPet: () => talkToPet(),
+    toggleGuide: () => toggleGuide(),
+    toggleSay: () => {
       closePortalPanel();
       charPanel?.close();
       npcChat?.close();
       sayPanel?.toggle();
-    }
-    if (e.code === 'Escape') {
+    },
+    closePanels: () => {
       closePortalPanel();
       charPanel?.close();
       npcChat?.close();
@@ -2362,22 +2332,40 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         guide.stop();
         renderGuideHud();
       }
-    }
-    if (e.code === 'KeyR') {
-      /* 视角复位：殿内回到"肩后看公案"的构图，不要复位成城外那套 16 米远 */
-      Object.assign(cam, resetView(indoorActive, player.yaw));
-    }
-    if (e.code === 'KeyC') {
+    },
+    resetView: () => Object.assign(cam, resetView(indoorActive, player.yaw)),
+    toggleChar: () => {
       closePortalPanel();
       charPanel?.toggle();
-    }
-    if (e.code === 'KeyM') toggleMap();
-    if (e.code === 'KeyN') toggleSound();
-    const num = e.code.match(/^Digit([1-9])$/);
-    if (num && !indoorActive) {
-      const idx = Number(num[1]) - 1;
+    },
+    toggleMap: () => toggleMap(),
+    toggleSound: () => toggleSound(),
+    teleport: (idx) => {
       if (portals[idx]) teleportTo(portals[idx]);
-    }
+    },
+  };
+
+  on(window, 'keydown', (e) => {
+    // 任何按键都算用户手势，顺手解锁音频（否则第一次听到声音要等到拖拽）
+    kickAudio();
+    /* 状态全部现取：这里每读一次都是"此刻"的值，缓存成常量会让殿内外的互斥判定过期 */
+    const intents = resolveKeyIntents(
+      {
+        npcChatOpen: Boolean(npcChat?.isOpen()),
+        sayPanelOpen: Boolean(sayPanel?.isOpen()),
+        typing: isTypingTarget(e.target),
+        indoor: indoorActive,
+        indoorBusy,
+        screensControlling: screens.isControlling(),
+        hasNearbyScreen: Boolean(nearbyScreen),
+        hasNearbyGate: Boolean(nearbyGate),
+        hasNearbyHallEntry: Boolean(nearbyHallEntry),
+        portalCount: portals.length,
+        dataHallHandlesKey: (code) => Boolean(dataHall?.isActive() && dataHall.handleKey(code)),
+      },
+      e.code,
+    );
+    dispatchKeyIntents(intents, keyHandlers, e);
   });
   on(window, 'keyup', (e) => keys.delete(e.code));
   on(window, 'blur', () => keys.clear());
