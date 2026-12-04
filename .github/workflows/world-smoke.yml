@@ -1,0 +1,95 @@
+# ============================================================
+# 蓝鲸城 3D 冒烟（P3-3）：构建产物 + preview + Playwright 软渲染
+# 覆盖：无 pageerror、首访面板、形象落地、NPC/其他玩家、城图、
+#       22 传送门、门洞通行/城墙碰撞、问话链路、埋点出境
+# 说明：world-perf-gate.mjs 需要真实 GPU（检测到软渲染直接失败），
+#       不能在 CI runner 上跑，仍由集显真机手工执行。
+# ============================================================
+
+name: World 3D Smoke
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'whale-frontend/platform-apps/whale-world/**'
+      - 'whale-frontend/e2e/**'
+      - 'whale-frontend/shared-packages/**'
+      - 'whale-frontend/pnpm-lock.yaml'
+      - '.github/workflows/world-smoke.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'whale-frontend/platform-apps/whale-world/**'
+      - 'whale-frontend/e2e/**'
+      - 'whale-frontend/shared-packages/**'
+      - 'whale-frontend/pnpm-lock.yaml'
+      - '.github/workflows/world-smoke.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: world-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  world-smoke:
+    name: 王城冒烟（Chromium + SwiftShader）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: whale-frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: pnpm Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build whale-world
+        run: pnpm --filter whale-world build
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @bluewhale/e2e exec playwright install --with-deps chromium
+
+      # preview（8125）只做静态产物 + 代理；冒烟不依赖后端：
+      # 问话链路会 404 而走本地台词，审计上报在脚本里被 200 掉。
+      - name: Start preview
+        working-directory: whale-frontend/platform-apps/whale-world
+        run: |
+          nohup pnpm exec vite preview --port 8125 --host 127.0.0.1 > ../../world-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8125/world/ > /dev/null; then
+              echo "preview ready after ${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo '::error::preview 8125 未就绪'
+          cat ../../world-preview.log
+          exit 1
+
+      - name: World City Smoke
+        working-directory: whale-frontend/e2e
+        env:
+          BASE: http://127.0.0.1:8125/world/
+          PW_CHANNEL: chromium
+        run: node tools/world-city-smoke.mjs
+
+      - name: Dump preview log on failure
+        if: failure()
+        run: |
+          echo '===== world-preview.log ====='
+          cat world-preview.log 2>/dev/null || true

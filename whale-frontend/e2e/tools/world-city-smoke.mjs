@@ -32,7 +32,8 @@ const ok = (cond, msg) => {
 };
 
 const browser = await chromium.launch({
-  channel: 'msedge',
+  // 本机默认用系统 Edge；CI 里没有 Edge，传 PW_CHANNEL=chromium 走 Playwright 自带内核
+  channel: process.env.PW_CHANNEL || 'msedge',
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
