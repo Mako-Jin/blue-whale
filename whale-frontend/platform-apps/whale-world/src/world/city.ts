@@ -84,6 +84,7 @@ import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
+import { isTypingTarget, nearestBy } from './proximity';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -2049,16 +2050,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   function nearestNpc(maxDist = 5.2) {
-    let best = null;
-    let bestDist = maxDist;
-    for (const n of npcs.list) {
-      const d = Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
-      if (d < bestDist) {
-        bestDist = d;
-        best = n;
-      }
-    }
-    return best;
+    return nearestBy(npcs.list, player.pos, maxDist, (n) => n.pos);
   }
 
   function talkToNearestNpc() {
@@ -2234,14 +2226,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let lastPointer = { x: 0, y: 0 };
 
   /** 焦点在输入类控件上时，键盘事件不参与世界操作 */
-  function isTypingTarget(target) {
-    if (!(target instanceof HTMLElement)) {
-      return false;
-    }
-    const tag = target.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-  }
-
   renderer.domElement.addEventListener('pointerdown', (e) => {
     // 拖拽本身也是用户手势，顺手解锁音频（否则第一次听到声音要等到按键）
     kickAudio();
@@ -3123,16 +3107,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 找离玩家最近的殿门槛（半径内） */
   function entryNear(x: number, z: number, radius: number): HallEntry | null {
-    let best: HallEntry | null = null;
-    let bestDist = radius;
-    for (const e of HALL_ENTRIES) {
-      const d = Math.hypot(e.x - x, e.z - z);
-      if (d < bestDist) {
-        bestDist = d;
-        best = e;
-      }
-    }
-    return best;
+    return nearestBy(HALL_ENTRIES, { x, z }, radius, (e) => e);
   }
 
   /**
