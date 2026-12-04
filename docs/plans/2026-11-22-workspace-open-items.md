@@ -2,10 +2,10 @@
 
 | 项 | 内容 |
 |---|---|
-| 日期 | 2026-12-03 |
+| 日期 | 2026-12-04 |
 | 定位 | **当前未收口事项的唯一汇总入口**。各服务主题计划的细节仍以原计划为准，本表只做横向汇总与状态追踪。 |
 | 口径 | 只登记「现在仍存在」的事项；已闭环项进入 §六 已修正问题项或原计划，不在本表重复维护。 |
-| 数据来源 | [roadmap.md](roadmap.md) Phase 15、[bluewhale-blueprint-2026Q4.md](bluewhale-blueprint-2026Q4.md)、[risk-register.md](../risk-register.md)、[2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md)、[pay-real-channel-readiness.md](../design/pay-real-channel-readiness.md)、[whale-file-extension-batch7.md](whale-file-extension-batch7.md)、[2026-11-06-five-services-backlog-stepwise.md](2026-11-06-five-services-backlog-stepwise.md)、[2026-11-19-three-admin-backlog.md](2026-11-19-three-admin-backlog.md)、[whale-gateway-backlog.md](whale-gateway-backlog.md)、[2026-11-19-i18n-remediation.md](2026-11-19-i18n-remediation.md)、[devlog/2026-11-21.md](../devlog/2026-11-21.md)、`git status`（2026-12-02；ERP M5/M6 条目 2026-12-01/02 回填） |
+| 数据来源 | [roadmap.md](roadmap.md) Phase 15、[bluewhale-blueprint-2026Q4.md](bluewhale-blueprint-2026Q4.md)、[risk-register.md](../risk-register.md)、[2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md)、[pay-real-channel-readiness.md](../design/pay-real-channel-readiness.md)、[whale-file-extension-batch7.md](whale-file-extension-batch7.md)、[2026-11-06-five-services-backlog-stepwise.md](2026-11-06-five-services-backlog-stepwise.md)、[2026-11-19-three-admin-backlog.md](2026-11-19-three-admin-backlog.md)、[whale-gateway-backlog.md](whale-gateway-backlog.md)、[2026-11-19-i18n-remediation.md](2026-11-19-i18n-remediation.md)、[devlog/2026-11-21.md](../devlog/2026-11-21.md)、`git status`（2026-12-04；ERP M5/M6 条目 2026-12-01/02 回填，12-03/04 增量见 §六） |
 | 维护规则 | 每周一更新一次；处理完成即在本表划掉并回填对应主题计划；新增事项必须写来源链接与验收口径。 |
 
 ---
@@ -18,7 +18,7 @@
 | 待做事项 | 按条目见 §一 | 3D 0（T8.1–T8.8 已逐项核代码收口，2026-11-28）、支付 0（部署侧与集成测试均已实机验收，2026-12-03）、文件 0（批次 7 已收口）、**ERP 0**（M6 外部 BI 接入契约已交付，2026-12-03）；其他服务：制造线 3（CI 触发/并发档/熔断冒烟复跑）、PDM 4（外部依赖）、视频/音乐/CRM 浏览器联调、OA M6 运营验证；网关 1（真实实例加载冒烟） |
 | 阻塞 | 3 项开放（B6/B7/B8） | B1/B3/B4/B5 已收口，B2 金仓已实机验证（2026-12-02，33 个服务；另修 OA 文号/档案档号序列与考勤月报）；B9 ERP 侧已交付接入契约 |
 | 已知 Bug / 缺陷 | 0 项 + 2 项长期限制（L1/L4） | D1/D2/D3 均已消除（D2 2026-11-27 实跑取证）；L2 已核实无真实 TODO/FIXME，L3 调度精度与 L5 后台租户上下文均已收口 |
-| 工作区未提交 | 0（2026-12-03 复核） | 主仓与 `origin/main` 同步；本轮为文档口径刷新与 Redis 连接绑定门禁，随提交推送 |
+| 工作区未提交 | 0（2026-12-04 复核） | 主仓与 `origin/main` 同步；12-03 晚至 12-04 的王城视觉、合同手写签名、地图配置、Mailcow 文档均已成批提交推送 |
 
 ---
 
@@ -200,6 +200,11 @@
 | ERP M6 增强：报表计划精确 Cron（5 段 Unix Cron 补秒 + 新建/编辑/执行统一计算 nextRunTime） | 已完成（2026-12-02，见 ERP 计划 §16.22） |
 | ERP M6 增强：报表计划调度分布式锁（Redisson，多实例互斥，锁冲突静默跳过） | 已完成（2026-12-02，见 ERP 计划 §16.21） |
 | ERP M6 增强：报表异步大数据量导出（V64 任务表 + 独立线程池 + whale-file 内网存储 + 前端轮询下载 + 任务列表/失败重试） | 已完成（2026-12-02，见 ERP 计划 §16.20） |
+| 王城视觉深化（殿宇/门楼资产城池化、屋顶起翘、城墙梯形断面 + 券门、屏风改告示亭） | 已完成（2026-12-03/04）：GLB 全量重做瓦垄/起翘/栏杆/斗拱/格扇，城墙与门楼城台换砖纹，屏风改为 WebGL 立亭承托 CSS3D 牌面；配套 `world-screen-hall-shot`、`world-screen-solid`、`world-gate-smoke` 断言同步 |
+| 王城动线走查补强（绕城多机位实拍脚本） | 已完成（2026-12-03）：新增 `world-city-tour` 按玩家动线多机位截图，配合既有 22 传送门走查覆盖视觉回归 |
+| 合同印章手写签名（个人签名免用章授权） | 已完成（2026-12-03）：新增 `SealImageProcessor`（照片去白底、统一透明 PNG）与手写签名板，个人签名作为印章类型、签署时跳过用章授权入口；配套 `SealImageProcessorTest` 与下载鉴权回归用例 |
+| 地图供应商配置管理页（Key/月度配额/IP 白名单） | 已完成（2026-12-03）：`MapSettingsController` + 密文存储 + IP 白名单过滤器；配置快照延迟首次访问装载，规避 Flyway 建表时序 |
+| 自建 Mailcow 应用侧参数模板与联调步骤 | 已完成（2026-12-03）：`deploy/mail/whale-mail.env.example` + `docs/ops/mail-service-ops.md` 补齐参数模板与联调顺序 |
 
 ## 七、待做项
 
