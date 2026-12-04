@@ -1041,7 +1041,10 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         select.appendChild(new Option(t(item.label), item.value));
       }
       if (initial !== undefined) select.value = initial;
-      if (field.optionsPath) void fillRemoteOptions(select, field);
+      /* 远程选项是异步到的：初值必须交给它，等选项就位后再选一次。
+         否则编辑档案时支部下拉停在「请选择」，保存被必填拦住——而人明明看见
+         这一格填着支部（只是它被后来的 options 覆盖掉了）。 */
+      if (field.optionsPath) void fillRemoteOptions(select, field, initial);
       return select;
     }
     if (field.kind === 'textarea') {
@@ -1091,12 +1094,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       optionsValueKey?: string;
       optionsLabelKey?: string;
     },
+    /** 预填值：选项到位后再设一次，否则异步取回的主数据会把初值顶掉 */
+    initial?: string,
   ): Promise<void> {
     const path = field.optionsPath;
     if (!path) return;
     if (mocked) {
       const demo = mockMasterOptions(field.key);
       for (const item of demo) select.appendChild(new Option(item.label, item.value));
+      if (initial !== undefined && initial !== '') select.value = initial;
       return;
     }
     const result = await getJson(path, { current: '1', size: '50' });
@@ -1114,6 +1120,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       if (!value) continue;
       select.appendChild(new Option(String(row[labelKey] ?? value), value));
     }
+    if (initial !== undefined && initial !== '') select.value = initial;
   }
 
   /**
@@ -1146,7 +1153,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
           select.appendChild(new Option(t(item.label), item.value));
         }
         if (initial !== undefined && initial !== '') select.value = initial;
-        if (field.optionsPath) void fillRemoteOptions(select, field);
+        if (field.optionsPath) void fillRemoteOptions(select, field, initial);
         td.appendChild(select);
         tr.appendChild(td);
         continue;
