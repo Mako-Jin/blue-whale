@@ -292,6 +292,66 @@
   color: var(--bww-cyan);
 }
 
+/* 观戏 HUD：入座后浮出的曲牌与进度（城市世界模块挂载） */
+.bww-show-hud {
+  position: absolute;
+  left: 50%;
+  bottom: 172px;
+  width: 236px;
+  transform: translate(-50%, 10px);
+  z-index: 13;
+  padding: 10px 16px 9px;
+  text-align: center;
+  background: rgba(8, 16, 22, 0.68);
+  border: 1px solid rgba(216, 180, 90, 0.34);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.3s,
+    transform 0.3s;
+  backdrop-filter: blur(6px);
+}
+.bww-show-hud.bww-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.bww-show-title {
+  font-size: 15px;
+  letter-spacing: 5px;
+  color: #f6ecd4;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+}
+.bww-show-sub {
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  color: rgba(216, 180, 90, 0.72);
+}
+.bww-show-line {
+  position: relative;
+  height: 2px;
+  margin: 9px 0 5px;
+  background: rgba(236, 223, 196, 0.16);
+  overflow: hidden;
+}
+.bww-show-line > i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 0;
+  background: var(--bww-gold);
+  box-shadow: 0 0 6px rgba(216, 180, 90, 0.6);
+}
+.bww-show-time {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9.5px;
+  letter-spacing: 1px;
+  color: rgba(236, 223, 196, 0.4);
+}
+
 /* 工具栏 */
 .bww-toolbar {
   position: absolute;

@@ -90,6 +90,7 @@ import { createRingMarket } from './ring-market';
 import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
 import { createStageShow } from './stage-show';
 import { createSeatController } from './seat';
+import { mountShowHud } from './show-hud';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -1012,6 +1013,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     x: -Math.sin(YUEFANG_STAGE.yaw),
     z: -Math.cos(YUEFANG_STAGE.yaw),
   };
+  /* 观戏 HUD：入座才浮出，起身自动收起（DOM 随世界卸载一起清理） */
+  const showHud = mountShowHud(host, {
+    title: ct('平沙'),
+    sub: ct('乐坊戏台 · 琴师阿箬'),
+  });
+  cleanups.push(showHud.dispose);
 
   // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
   if (gateModelEntries.length) {
@@ -3512,6 +3519,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     } else {
       updatePlayer(dt);
     }
+    // 入座后浮出曲牌与进度；起身、进殿或切到别的场景时自动收起
+    showHud.tick(dt, seat.isSeated() && !indoorActive);
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
     if (!indoorActive) {
       questUi.update(dt);
