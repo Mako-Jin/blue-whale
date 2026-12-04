@@ -174,7 +174,12 @@ export function whaleFollowTarget(
 }
 
 /** 位置缓动（指数逼近，与帧率无关）。 */
-export function whaleStepToward(current: Vec3, target: Vec3, dt: number, rate = WHALE_FOLLOW_RATE): Vec3 {
+export function whaleStepToward(
+  current: Vec3,
+  target: Vec3,
+  dt: number,
+  rate = WHALE_FOLLOW_RATE,
+): Vec3 {
   const k = 1 - Math.exp(-dt * rate);
   return {
     x: current.x + (target.x - current.x) * k,

@@ -130,11 +130,9 @@ export interface WorldOptions {
   /** 读取权限码（基座经 qiankun props 注入）；缺 sys:agent:chat 时 NPC 只回本地台词 */
   getPermissions?: () => string[] | null;
 }
-
 export interface WorldHandle {
   dispose: () => void;
 }
-
 export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle {
   let disposed = false;
   let rafId = 0;
@@ -148,14 +146,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 纯程序化生成：地形 / 水系 / 城墙 / 宫殿 / 植被 / 昼夜 / 天气 / 传送门 / 小鲸宝
    * 运行于 three.js r169（three 源码内联在同一模块作用域，无外部依赖）
    * ========================================================================== */
-
   /* T8.5 首屏口径：模块求值即开始计时，firstFrameMs = 首个渲染帧完成、
      interactiveMs = 遮罩收起（用户可操作）。此前遮罩是固定 1.6s 隐藏，
      既无法证明「≤3s 可操作」，也掩盖了真实就绪时刻——先用探针把数采出来再谈优化。 */
   const bootAt = performance.now();
   let firstFrameMs = null;
   let interactiveMs = null;
-
   /* T8.8 埋点出口：把首屏与显卡上下文这类只有 3D 子应用才采得到的事实，
      经 whale-log-sdk 行为通道（behavior_log）上报。此前这些数字只停在
      __bwwPerf 开发探针里，线上出问题时无人看得到。埋点失败一律吞掉，
@@ -167,7 +163,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       // 上报异常静默：观测不能反向阻断业务
     }
   };
-
   const clock = { t: 0, dt: 0, last: performance.now() };
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -3317,7 +3312,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     whale.position.set(next.x, next.y, next.z);
 
     // 朝向：领路时朝目标飞，平时的朝向仍看着主公
-    whale.rotation.y = whaleFacingYaw(whale.rotation.y, whale.position, guideTarget ?? player.pos, dt);
+    whale.rotation.y = whaleFacingYaw(
+      whale.rotation.y,
+      whale.position,
+      guideTarget ?? player.pos,
+      dt,
+    );
 
     whale.rotation.z = idle.roll;
     whale.rotation.x = idle.pitch;
