@@ -92,6 +92,7 @@ import { stepQualityTune } from './quality-tune';
 import { orbitDrag, orbitZoom, resetView } from './orbit';
 import { PeerRegistry, peerAppearance } from './peers';
 import { batchStaticContainer } from './static-batch';
+import { dumpSubtree, sceneStats } from './scene-probe';
 import {
   FADE_MS,
   buildHallEntries,
@@ -3818,160 +3819,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       });
       return enabled;
     };
-    /* P7：子树明细下钻——合批前先看清「这组 mesh 是谁、几个面、共用什么材质、
-       动不动」。namePart 匹配顶层组名；'anon' 特指无名顶层组。depth 1 只看直属子。 */
-    window.__bwwDump = (namePart: string) => {
-      const out: Array<Record<string, unknown>> = [];
-      scene.children.forEach((c) => {
-        const nm = c.name || '';
-        const hit = namePart === 'anon' ? !nm : nm.includes(namePart);
-        if (!hit) return;
-        const walk = (o: THREE.Object3D, d: number) => {
-          let meshes = 0;
-          let tris = 0;
-          const mats = new Set<string>();
-          o.traverse((x) => {
-            const m = x as THREE.Mesh;
-            if (m.isMesh || m.isLine || m.isPoints || m.isSprite) {
-              meshes++;
-              const g = m.geometry;
-              if (g) {
-                tris += Math.floor(
-                  (g.index ? g.index.count : (g.attributes?.position?.count ?? 0)) / 3,
-                );
-              }
-              const mm = m.material;
-              const list = Array.isArray(mm) ? mm : mm ? [mm] : [];
-              for (const q of list) {
-                const qm = q as THREE.Material;
-                mats.add(qm.name || qm.type || '?');
-              }
-            }
-          });
-          out.push({
-            d,
-            name: o.name || '(anon)',
-            type: o.type,
-            meshes,
-            tris,
-            mats: [...mats].slice(0, 8),
-            pos: `${o.position.x.toFixed(0)},${o.position.z.toFixed(0)}`,
-          });
-          if (d > 0) o.children.forEach((ch) => walk(ch, d - 1));
-        };
-        walk(c, 1);
-      });
-      return out;
-    };
-    /* 场景构成探针（S8）：drawCalls 大头出自哪类对象、挂在哪个顶层容器。
-       byType 按 geometry.type 分组（≈未合批 draw call 上限），byRoot 按场景
-       直系子节点归组——cityGroup/palaceGroup/districtGroup 是静态建筑，
-       npcs/avatar/whale/粒子组是动态的，优化只挑静态且未实例化的组。 */
-    window.__bwwScene = () => {
-      const byType = {};
-      const byRoot = {};
-      const byRootChild = {};
-      const assets = {};
-      const geomUsers = new Map();
-      const matUsers = new Map();
-      let meshes = 0;
-      let instanced = 0;
-      let instances = 0;
-      let shadowCasters = 0;
-      scene.traverse((o) => {
-        const mesh = o;
-        if (!mesh.isMesh && !mesh.isLine && !mesh.isPoints && !mesh.isSprite) return;
-        meshes++;
-        const type = mesh.geometry?.type ?? mesh.type;
-        byType[type] = (byType[type] ?? 0) + 1;
-        // 找场景直系祖先：静态建筑三大容器 vs 动态对象（NPC/鲸/粒子）
-        let root = mesh;
-        while (root.parent && root.parent !== scene) root = root.parent;
-        const rootName = root === mesh ? mesh.type : root.name || root.type;
-        byRoot[rootName] = (byRoot[rootName] ?? 0) + 1;
-        // P5 诊断：顶层匿名组再下钻一层（rootName → 直系子节点名），
-        // 「Group 469」这种大头必须知道具体挂的是谁才能下刀
-        let child = mesh;
-        while (child.parent && child.parent !== root && child.parent !== scene)
-          child = child.parent;
-        const childKey = `${rootName}/${child.name || child.type}`;
-        byRootChild[childKey] = (byRootChild[childKey] ?? 0) + 1;
-        if (mesh.isInstancedMesh) {
-          instanced++;
-          instances += mesh.count;
-        }
-        if (mesh.castShadow) shadowCasters++;
-        // S9：loadModelBatch 合并网格以源资产文件名命名——用于 e2e 验证换模到位；
-        // prop-* 前缀用于实例化点缀（灯笼等）的同目的诊断
-        if (mesh.name.endsWith('.glb') || mesh.name.startsWith('prop-'))
-          assets[mesh.name] = (assets[mesh.name] ?? 0) + 1;
-        if (mesh.geometry) geomUsers.set(mesh.geometry, (geomUsers.get(mesh.geometry) ?? 0) + 1);
-        if (mesh.material) {
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          for (const m of mats) matUsers.set(m, (matUsers.get(m) ?? 0) + 1);
-        }
-      });
-      const reuse = (map) => ({
-        unique: map.size,
-        shared: [...map.values()].filter((n) => n > 1).length,
-        maxUsers: Math.max(0, ...map.values()),
-      });
-      // P5 诊断：顶层匿名组逐子节点明细（名字 + 含 mesh 数）——「Group 469」归谁
-      const rootDump = scene.children
-        .filter((c) => !c.name || c.name === 'Group')
-        .flatMap((c) => {
-          let n = 0;
-          c.traverse((o) => {
-            if (o.isMesh || o.isLine || o.isPoints || o.isSprite) n++;
-          });
-          const self = {
-            name: c.name || '(anon)',
-            type: c.type,
-            meshes: n,
-            children: c.children.length,
-            pos: c.position.x.toFixed(0) + ',' + c.position.z.toFixed(0),
-          };
-          // 大组再下钻一层孙节点
-          const subs = c.children.map((s) => {
-            let m = 0;
-            s.traverse((o) => {
-              if (o.isMesh || o.isLine || o.isPoints || o.isSprite) m++;
-            });
-            return {
-              name: s.name || '(anon)',
-              type: s.type,
-              meshes: m,
-              pos: s.position.x.toFixed(0) + ',' + s.position.z.toFixed(0),
-            };
-          });
-          return n >= 20 ? [self, ...subs.slice(0, 10)] : [];
-        });
-      return {
-        meshes,
-        instanced,
-        instances,
-        shadowCasters,
-        assets,
-        geometryReuse: reuse(geomUsers),
-        materialReuse: reuse(matUsers),
-        byType: Object.fromEntries(
-          Object.entries(byType)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 20),
-        ),
-        byRoot: Object.fromEntries(
-          Object.entries(byRoot)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 20),
-        ),
-        byRootChild: Object.fromEntries(
-          Object.entries(byRootChild)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 40),
-        ),
-        rootDump,
-      };
-    };
+    /* P7：子树明细下钻（实现见 scene-probe.ts） */
+    window.__bwwDump = (namePart: string) => dumpSubtree(scene, namePart);
+    /* 场景构成探针（S8，实现见 scene-probe.ts） */
+    window.__bwwScene = () => sceneStats(scene);
     /* 数据厅探针（S3）：读厅状态 / 开关 / 切厅 / 导出卡面位图（e2e 与截图评审用） */
     window.__bwwDataHall = () => ({
       active: Boolean(dataHall?.isActive()),
