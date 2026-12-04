@@ -83,6 +83,7 @@ import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createDistrictDecor } from './district-decor';
+import { createOuterDecor } from './outer-decor';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -1057,6 +1058,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   districtGroup.name = 'static-district';
   scene.add(districtGroup);
 
+  /* ---- 外城九处入口氛围件（不挂在 palaces 组下）----
+   * 外城殿宇会被 GLB 换模整组 strip（只保留匾额），若挂在殿组里，
+   * 换模成功的那一刻灯笼与招牌就一起没了。这里按世界位姿单独成组，
+   * 只参与末尾的静态合批。 */
+  const outerDecorGroup = new THREE.Group();
+  outerDecorGroup.name = 'static-outer-decor';
+  scene.add(outerDecorGroup);
+
   // 皇城墙（门洞同样走券门 + 券脸 + 抱框；皇城是玩家最常穿的一道门）
   {
     const R = CITY_GEOMETRY.royalWall;
@@ -1146,6 +1155,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- 内城十二坊（对应业务子系统，坐标与配色来自 city-layout.json） ---- */
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
+  // 有坊墙的才是内城；其余 PALACES 即外城九处，需要入口氛围件
+  const innerKeys = new Set(DISTRICTS.map((d) => d.nodeKey));
   const palaces: Array<(typeof PALACES)[number] & { group: THREE.Object3D }> = [];
   PALACES.forEach((p) => {
     const g = createPalace({
@@ -1163,6 +1174,27 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     palaceGroup.add(g);
     palaces.push({ ...p, group: g });
     swap(p.nodeKey, p.yaw, p.x, p.z, g);
+
+    if (!innerKeys.has(p.nodeKey)) {
+      // 外城入口氛围件按殿的同一位姿落世界坐标，单独成组等末尾合批
+      const decor = new THREE.Group();
+      decor.position.set(p.x, 0, p.z);
+      decor.rotation.y = p.yaw;
+      decor.add(
+        createOuterDecor(
+          {
+            stone: matStone,
+            stoneDark: matWallDark,
+            wood: matWood,
+            red: matRed,
+            gold: matGold,
+            lamp: matLantern,
+          },
+          { nodeKey: p.nodeKey, w: p.w, d: p.d, scale: p.scale },
+        ),
+      );
+      outerDecorGroup.add(decor);
+    }
   });
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
@@ -3500,6 +3532,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     batchStaticContainer(cityGroup, 'city'),
     batchStaticContainer(palaceGroup, 'palace'),
     batchStaticContainer(districtGroup, 'district'),
+    batchStaticContainer(outerDecorGroup, 'outer-decor'),
   ];
   console.info('[world] static batch:', JSON.stringify(batchStats));
   world.time = 0.34;

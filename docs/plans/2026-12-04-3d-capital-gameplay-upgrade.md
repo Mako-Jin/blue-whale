@@ -23,7 +23,8 @@
 | 换殿只换内脏 | `src/world/interior.ts` | 壳复用；陈设组重建、背景重画、光色与格扇色随主题切换 |
 | 皇城中轴序列 | `src/world/royal-axis.ts` | 御道、金水河三桥、华表、太和门牌楼、东西廊庑、四角楼、铜缸、日晷 |
 | 内城坊门氛围 | `src/world/district-decor.ts` | 12 坊各补门墩、三级门阶、一对灯笼、拴马桩、旗幡、门楣挂铃 |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙范围 |
+| 外城入口氛围 | `src/world/outer-decor.ts` | 9 处各补一对灯笼、招幌、前庭石栏与 1 件主题小件（戏台鼓 / 海报架 / 茶旗 / 信匣 / 烽信杆 / 地图石 / 星盘 / 讲席 / 书车） |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭范围 |
 
 **尚未落地**：真正的室内外空间互通（P0-2）、坊内街巷与厢房（P2.1/P2.3）、
 外城小玩法（P3.9）、任务 2.0（P4.3）、移动端触控（P2-1）。当前门外庭院仍是
