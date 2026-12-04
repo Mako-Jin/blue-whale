@@ -52,10 +52,11 @@ export interface QuestDef {
 }
 
 /**
- * 三件委托，各占一块城。
+ * 四件委托，各占一块城。
  *
  * <p>坐标直接取自 city-layout：户部 (26, 62.8)、市舶司 (-26, 62.8)、礼部 (26, -62.8)、
- * 兵部 (-26, -62.8)、数枢殿 (0, -2)、三道门洞都在御道 x≈0 上（皇城 22 / 内城 48 / 外城 92）。</p>
+ * 兵部 (-26, -62.8)、数枢殿 (0, -2)、三道门洞都在御道 x≈0 上（皇城 22 / 内城 48 / 外城 92）。
+ * 乐坊戏台坐标取自 yuefang-stage.ts 的 YUEFANG_STAGE（75°, r=92）。</p>
  */
 export const QUESTS: QuestDef[] = [
   {
@@ -103,6 +104,26 @@ export const QUESTS: QuestDef[] = [
       { kind: 'visit', x: 0, z: 22, radius: 8, label: '巡到皇城门洞' },
       { kind: 'visit', x: 0, z: 48, radius: 8, label: '巡到内城门洞' },
       { kind: 'visit', x: 0, z: 88, radius: 9, label: '巡到外城门洞' },
+    ],
+  },
+  {
+    id: 'chen-yuefang-show',
+    title: '乐坊听一曲',
+    giver: 'peddler-chen',
+    offer:
+      '乐坊东边新搭了座戏台，今晚开台。主公得闲去三级看台上坐一坐——灯亮、琴起，才算真听过这一曲。',
+    remind: '戏台在乐坊东侧，看台前立着四根灯柱。走到灯下坐一坐便算。',
+    report: '主公眉梢都松快了，是听完曲回来的吧？',
+    done: '那便好。往后夜里开台，主公只管去，位子我替主公留着。',
+    reward: '乐坊的铜拨片 · 开台前可先入席',
+    steps: [
+      {
+        kind: 'visit',
+        x: 23.81,
+        z: 88.86,
+        radius: 12,
+        label: '到乐坊戏台的看台坐下听一曲',
+      },
     ],
   },
 ];
