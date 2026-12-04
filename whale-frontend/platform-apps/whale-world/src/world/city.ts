@@ -88,6 +88,7 @@ import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
 import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
+import { stepQualityTune } from './quality-tune';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -3521,28 +3522,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        收敛留时间（改档后 renderScale 立即生效，~60 帧 EWMA 即收敛）；
        刚入城的加载尖峰由首评延迟（tuneAt 初始 0，第 8s 才可能首次降档）挡住。 */
     if (autoTune && quality === 'mid' && !document.hidden) {
-      tuneWatch += rawDt;
-      if (tuneWatch >= 2.5) {
-        tuneWatch = 0;
-        const fpsNow = 1 / frameDtEma;
-        const tReal = now / 1000;
-        if (tReal - tuneAt > 6) {
-          if (fpsNow < 17 && tuneLevel < TUNE_LEVELS.length - 1) {
-            applyTune(tuneLevel + 1);
-            tuneAt = tReal;
-            upStreak = 0;
-          } else if (fpsNow > 26) {
-            upStreak++;
-            if (upStreak >= 2 && tuneLevel > 0) {
-              applyTune(tuneLevel - 1);
-              tuneAt = tReal;
-              upStreak = 0;
-            }
-          } else {
-            upStreak = 0;
-          }
-        }
-      }
+      const decision = stepQualityTune(
+        {
+          level: tuneLevel,
+          watch: tuneWatch,
+          at: tuneAt,
+          upStreak,
+          maxLevel: TUNE_LEVELS.length - 1,
+        },
+        rawDt,
+        1 / frameDtEma,
+        now / 1000,
+      );
+      tuneWatch = decision.state.watch;
+      tuneAt = decision.state.at;
+      upStreak = decision.state.upStreak;
+      if (decision.change !== 0) applyTune(decision.state.level);
     }
     const dt = Math.min(rawDt, 0.05);
     clock.t += dt;
