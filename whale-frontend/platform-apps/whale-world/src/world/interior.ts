@@ -18,11 +18,20 @@
  * <p><b>尺寸：</b>面阔 18m × 进深 14m × 檐高 7m。大屏（5.0×3.1）立在公案之后
  * 仍有富余，玩家站在案前 4 米处能一眼看到整块屏风；两侧留出 3 米以上的
  * 通行带，撑得开第三人称相机（室内相机距离收到 7.5 米）。</p>
+ *
+ * <p><b>主题化（本轮改造）：</b>壳（地面/四壁/柱梁/天花/公案/屏座）只建一次；
+ * 每殿的差异由 {@link interiorTheme} 数据驱动——主题陈设在 `present()` 时
+ * 重建（`interior-props.ts`），门外庭院背景重画一张 Canvas，光色、地毯色、
+ * 格扇透光色随分区切换。换殿不重建壳，只换「内脏」，室内始终是一个 draw call
+ * 预算可控的自包含 Group。</p>
  */
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Blocker } from './collision';
+import { interiorTheme, type InteriorTheme } from './interior-themes';
+import { buildThemeProps, type PropMaterials } from './interior-props';
+import { BACKDROP_SIZE, paintInteriorBackdrop } from './interior-backdrop';
 
 /**
  * 厅堂驻地：城池上空、且水平方向远离所有碰撞盒。
@@ -256,6 +265,56 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   const matLattice = new THREE.MeshBasicMaterial({ map: latticeTexture(), toneMapped: false });
   /** 案上摊开的卷宗：米色纸 */
   const matPaper = new THREE.MeshStandardMaterial({ color: 0xd9cbaa, roughness: 0.95 });
+  /** 深栗木：柜体背板、抽屉、桌椅腿 */
+  const matWoodDark = new THREE.MeshStandardMaterial({ color: 0x2b1d13, roughness: 0.9 });
+  /** 铁 / 青铜件：包角、锁、兵器 */
+  const matMetal = new THREE.MeshStandardMaterial({
+    color: 0x55595e,
+    roughness: 0.42,
+    metalness: 0.75,
+  });
+  /** 陶器：粮罐、茶具 */
+  const matCeramic = new THREE.MeshStandardMaterial({ color: 0x6d8a7c, roughness: 0.35 });
+  /** 粮食 / 土黄：粮囤、舆图山形 */
+  const matGrain = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.9 });
+  /** 玉 / 水色：漏刻水面、浑仪中心 */
+  const matJade = new THREE.MeshStandardMaterial({
+    color: 0x4f7f6a,
+    roughness: 0.32,
+    metalness: 0.1,
+  });
+  /** 朱红：印泥、旗帜、鼓身 */
+  const matRed = new THREE.MeshStandardMaterial({ color: 0x8f2f24, roughness: 0.8 });
+  /** 深红：戏台梁枋 */
+  const matRedDark = new THREE.MeshStandardMaterial({ color: 0x5e1d16, roughness: 0.85 });
+  /** 炭火：炉膛自发光 */
+  const matEmber = new THREE.MeshStandardMaterial({
+    color: 0xff7a2a,
+    emissive: 0xff5a10,
+    emissiveIntensity: 1.4,
+    roughness: 0.7,
+  });
+  /** 经史子集四色卷轴：后墙书格与主题书格共用 */
+  const scrollColors = [0xb08d3e, 0x8a5a34, 0x4a6b5a, 0x6b3a3a].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }),
+  );
+  /** 主题陈设共用材质包（与壳同源，换殿只重建几何、不重建材质） */
+  const propMaterials: PropMaterials = {
+    wood: matWood,
+    woodDark: matWoodDark,
+    gold: matGold,
+    stone: matStone,
+    textile: matTextile,
+    paper: matPaper,
+    metal: matMetal,
+    ceramic: matCeramic,
+    grain: matGrain,
+    jade: matJade,
+    red: matRed,
+    redDark: matRedDark,
+    ember: matEmber,
+    scrolls: scrollColors,
+  };
 
   /* ---------------------------------------------------------------- 合批 */
   /* 每类材质一个 BufferGeometry 列表，最后 merge 成一个 mesh：
@@ -369,29 +428,10 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   }
   put(matTextile, box(0.86, 0.08, 0.76, 0, 0.62, deskZ - 1.35));
 
-  /* ---------------------------------------------------------------- 书架 */
-  /* 两侧各一具：立柱 + 四层隔板 + 卷轴（竖放的小圆柱）。
-     卷轴颜色按"经史子集"四色分，远看是颜色块，近看是一排卷。 */
-  const scrollColors = [0xb08d3e, 0x8a5a34, 0x4a6b5a, 0x6b3a3a].map(
-    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }),
-  );
-  for (const sx of [-1, 1]) {
-    const bx = sx * (W / 2 - 3.4);
-    const bz = -D / 2 + 1.2;
-    put(matWood, box(2.6, 3.4, 0.5, bx, 1.7, bz));
-    // 四层隔板（把整块挖空太贵，用"深色面板 + 亮面板"压出层次）
-    for (let i = 0; i < 4; i++) {
-      const y = 0.55 + i * 0.82;
-      put(matWood, box(2.3, 0.08, 0.42, bx, y, bz + 0.08));
-      // 每层 7 卷，颜色轮转
-      for (let j = 0; j < 7; j++) {
-        put(
-          scrollColors[(i + j) % scrollColors.length],
-          cyl(0.1, 0.1, 0.62, 8, bx - 0.95 + j * 0.31, y + 0.36, bz + 0.08),
-        );
-      }
-    }
-  }
+  /* ---------------------------------------------------------------- 后墙书格 */
+  /* 后墙两具立柜由主题陈设统一生成（`interior-props.ts` 的 backCabinet）：
+     皇家放卷轴、内城放陶罐货品、外城放书册。这样换殿时柜内东西跟着换，
+     但柜体位置不变——室内碰撞盒仍可固定复用。 */
 
   /* ---------------------------------------------------------------- 屏座 */
   /* 室内不用告示亭（那是街上的东西），改用落地座屏的须弥座：
@@ -457,6 +497,8 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   }
 
   /* ---------------------------------------------------------------- 灯罩与光源 */
+  /* 灯罩材质与点光都留引用：换殿时按主题改色（皇城暖黄、内城米白、外城偏橙） */
+  const lampLights: THREE.PointLight[] = [];
   for (const [lx, lz] of lampPositions) {
     const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.52, 12), lampMat);
     shade.position.set(lx, 3.6, lz);
@@ -465,6 +507,7 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     const light = new THREE.PointLight(0xffc07a, 92, 20, 1.7);
     light.position.set(lx, 3.6, lz);
     group.add(light);
+    lampLights.push(light);
   }
   /* 屏风洗墙灯：从上方偏前打向屏面。不开阴影——室内一盏阴影灯就够贵，
      而屏面是 CSS3D（不参与光照），照亮的是它背后的墙与座。 */
@@ -472,46 +515,82 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   wash.position.set(0, 5.2, INTERIOR_SCREEN.z + 1.6);
   group.add(wash);
   /* 环境光：把暗部抬起来。室内没有天光，纯点光会让梁下与墙角全黑 */
-  group.add(new THREE.AmbientLight(0xffe7c8, 0.85));
+  const ambient = new THREE.AmbientLight(0xffe7c8, 0.85);
+  group.add(ambient);
 
-  /* ---------------------------------------------------------------- 门廊与门外夜色 */
-  /* 厅悬在城池上空 400 米：门洞若敞着，玩家回头会直接看到天空盒与脚下的城，
-     "殿内"当场穿帮。这里在门外 3 米处立一块夜色幕（深蓝近黑 + 一点檐下灯火），
-     门内看出去就是"门外天已黑"，既挡穿帮又不必真建一座室外廊庑。 */
-  {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const g = ctx.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, '#0d1620');
-      g.addColorStop(0.55, '#101c26');
-      g.addColorStop(1, '#070d13');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 512, 256);
-      // 檐下一线暖光：像门外廊下挂着灯
-      const warm = ctx.createRadialGradient(256, 96, 8, 256, 96, 200);
-      warm.addColorStop(0, 'rgba(255,190,110,0.30)');
-      warm.addColorStop(1, 'rgba(255,190,110,0)');
-      ctx.fillStyle = warm;
-      ctx.fillRect(0, 0, 512, 256);
+  /* ---------------------------------------------------------------- 主题陈设组 */
+  /* 壳只建一次；每殿的陈设在这里按主题重建。合批口径与壳一致：同材质合并，
+     换一次殿多出的常驻 draw call 约 10 个，且只在进殿时可见。 */
+  const propGroup = new THREE.Group();
+  propGroup.name = 'bww-interior-props';
+  group.add(propGroup);
+  const propBuckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  let propMeshes: THREE.Mesh[] = [];
+  let currentTheme: InteriorTheme | null = null;
+  let dynamicBlockers: Blocker[] = [];
+  let blockerCache: Blocker[] | null = null;
+
+  function clearProps(): void {
+    for (const mesh of propMeshes) {
+      propGroup.remove(mesh);
+      mesh.geometry.dispose();
     }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const curtain = new THREE.Mesh(
-      new THREE.PlaneGeometry(26, 15),
-      new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }),
-    );
-    curtain.position.set(0, 6.2, D / 2 + 3.4);
-    curtain.rotation.y = Math.PI;
-    group.add(curtain);
-
-    // 门廊地面：门外一小段砖地，玩家站在门口不至于看到脚下一片虚空。
-    // 这块在合批之后才加，所以单独成 mesh（不要再 put——buckets 已经烧成静态 mesh 了）。
-    const porch = new THREE.Mesh(box(DOOR_W + 3, 0.3, 3.4, 0, -0.15, D / 2 + 1.7), matStone);
-    group.add(porch);
+    propMeshes = [];
+    propBuckets.clear();
+    dynamicBlockers = [];
   }
+
+  function rebuildProps(theme: InteriorTheme): void {
+    clearProps();
+    const putProp = (mat: THREE.Material, geo: THREE.BufferGeometry) => {
+      const list = propBuckets.get(mat);
+      if (list) list.push(geo);
+      else propBuckets.set(mat, [geo]);
+    };
+    const locals = buildThemeProps(theme, { w: W, d: D, h: H }, propMaterials, putProp);
+    for (const [mat, list] of propBuckets) {
+      if (list.length === 0) continue;
+      const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      propGroup.add(mesh);
+      propMeshes.push(mesh);
+    }
+    dynamicBlockers = locals.map((b) => {
+      const p = world(b.x, b.z);
+      return { x: p.x, z: p.z, hx: b.hx, hz: b.hz, kind: 'hall' as const };
+    });
+    blockerCache = null;
+  }
+
+  /* ---------------------------------------------------------------- 门外庭院背景 */
+  /* 厅悬在城池上空 400 米：门洞若敞着，玩家回头会直接看到天空盒与脚下的城，
+     "殿内"当场穿帮。这里在门外 3 米处立一块 Canvas 幕：按主题画红墙金瓦 /
+     灰瓦院墙 / 外城店招，门内看出去就是"门外是哪个区"，且零 GLB 体积。 */
+  const backdropCanvas = document.createElement('canvas');
+  backdropCanvas.width = BACKDROP_SIZE.w;
+  backdropCanvas.height = BACKDROP_SIZE.h;
+  const backdropCtx = backdropCanvas.getContext('2d');
+  const backdropTex = new THREE.CanvasTexture(backdropCanvas);
+  backdropTex.colorSpace = THREE.SRGBColorSpace;
+  const curtainMat = new THREE.MeshBasicMaterial({ map: backdropTex, toneMapped: false });
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(28, 16), curtainMat);
+  curtain.position.set(0, 6.2, D / 2 + 3.4);
+  curtain.rotation.y = Math.PI;
+  group.add(curtain);
+
+  function paintBackdrop(theme: InteriorTheme): void {
+    if (!backdropCtx) return;
+    paintInteriorBackdrop(backdropCtx, theme.backdrop);
+    backdropTex.needsUpdate = true;
+  }
+
+  // 门廊地面：门外一小段砖地，玩家站在门口不至于看到脚下一片虚空。
+  // 这块在合批之后才加，所以单独成 mesh（不要再 put——buckets 已经烧成静态 mesh 了）。
+  const porch = new THREE.Mesh(box(DOOR_W + 3, 0.3, 3.4, 0, -0.15, D / 2 + 1.7), matStone);
+  group.add(porch);
 
   /* ---------------------------------------------------------------- 匾额 */
   const plaque = new THREE.Mesh(
@@ -563,7 +642,6 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     }
     return list;
   }
-  let blockerCache: Blocker[] | null = null;
 
   return {
     group,
@@ -578,6 +656,23 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       // 直接用殿色（很多殿是深绿/深蓝）会把地毯变成一块冷色塑料地垫。
       const accent = spec.accent ?? 0x7a2f28;
       matTextile.color.setHex(0x6e2a24).lerp(new THREE.Color(accent), 0.25);
+
+      // 主题：同一间厅换「内脏」——陈设、庭院背景、光色、格扇透光色
+      const theme = interiorTheme(spec.nodeKey);
+      if (!currentTheme || currentTheme.key !== theme.key) {
+        rebuildProps(theme);
+        currentTheme = theme;
+      }
+      paintBackdrop(theme);
+      matLattice.color.setHex(
+        theme.zone === 'royal' ? 0xffefcf : theme.zone === 'district' ? 0xe9f0e2 : 0xd8e6ff,
+      );
+      ambient.color.setHex(theme.ambient);
+      lampMat.color.setHex(theme.lamp);
+      lampMat.emissive.setHex(theme.lamp);
+      for (const light of lampLights) {
+        light.color.setHex(theme.lamp);
+      }
     },
     spawn() {
       /* 门内 6 米、面朝殿内（-z）。
@@ -591,7 +686,7 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     },
     blockers() {
       if (!blockerCache) {
-        blockerCache = makeBlockers();
+        blockerCache = makeBlockers().concat(dynamicBlockers);
       }
       return blockerCache;
     },
@@ -599,6 +694,7 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       return { x: INTERIOR_ORIGIN.x, y: INTERIOR_ORIGIN.y, z: INTERIOR_ORIGIN.z };
     },
     dispose() {
+      clearProps();
       for (const mesh of merged) {
         mesh.geometry.dispose();
       }
@@ -613,6 +709,14 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
         matTextile,
         matLattice,
         matPaper,
+        matWoodDark,
+        matMetal,
+        matCeramic,
+        matGrain,
+        matJade,
+        matRed,
+        matRedDark,
+        matEmber,
         lampMat,
       ]) {
         mat.dispose();
@@ -620,6 +724,10 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       for (const mat of scrollColors) {
         mat.dispose();
       }
+      matLattice.map?.dispose();
+      backdropTex.dispose();
+      curtainMat.dispose();
+      curtain.geometry.dispose();
       plaqueTex?.dispose();
       (plaque.material as THREE.Material).dispose();
       plaque.geometry.dispose();

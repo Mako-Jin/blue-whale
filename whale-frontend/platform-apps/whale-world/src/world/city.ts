@@ -81,6 +81,7 @@ import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
+import { createRoyalAxis } from './royal-axis';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -504,6 +505,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const matRedDark = M(0x6b2a20, { roughness: 0.85 });
   const matGold = M(0xc9a13a, { roughness: 0.45, metalness: 0.55 });
   const matWood = M(0x5d3a25, { roughness: 0.9 });
+  /* 皇城中轴专用：黄琉璃瓦与金水河水面。只在皇城序列里用，避免污染其他殿的配色 */
+  const matRoyalRoof = M(0x9c7426, { roughness: 0.58, metalness: 0.18 });
+  const matWater = M(0x2f5a66, { roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.74 });
   const matLantern = new THREE.MeshBasicMaterial({ color: 0xff5a3c });
   const matLanternGlow = new THREE.MeshBasicMaterial({
     color: 0xff6a3c,
@@ -1079,6 +1083,26 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     royalWallBatch.flush(palaceGroup);
     flushMerlons(royalMerlons, palaceGroup, cityWallMats);
   }
+
+  /* ---- 皇城中轴礼制序列（御道 / 金水桥 / 华表 / 太和门 / 廊庑 / 角楼） ----
+   * 纯装饰、不进碰撞（见 royal-axis.ts 顶部说明）；按材质合批，常驻约 9 DC。
+   * low 档只保留御道、金水桥、廊庑与牌楼等大形，跳到铜缸/日晷/灯柱小件。 */
+  palaceGroup.add(
+    createRoyalAxis(
+      {
+        stone: matStone,
+        ashlar: matAshlar,
+        red: matRed,
+        redDark: matRedDark,
+        gold: matGold,
+        wood: matWood,
+        roof: matRoyalRoof,
+        water: matWater,
+        lamp: matLantern,
+      },
+      { detail: quality !== 'low' },
+    ),
+  );
 
   // 主殿：数枢殿 → 核心数据（参数来自 city-layout.json）
   const mainHall = createPalace({
