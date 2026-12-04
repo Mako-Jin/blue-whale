@@ -145,6 +145,9 @@ jobs:
           # CI 冷启动首调 /auth/me 需全量加载权限/菜单（run#11 实测 4.5s），
           # 超过网关熔断默认 3s 会误降级 503，CI 环境放宽到 10s（仅作用于 runner 内进程）
           export WHALE_GATEWAY_CIRCUIT_BREAKER_TIMEOUT_MILLIS=10000
+          # 网关登录限流默认 10 次/60s；E2E 8 个用例各自 UI + API 登录会撞到 429
+          # （run#47327263969 实证）。CI 专用放宽到 200 次/60s，仅作用于 runner 内网关进程。
+          export WHALE_GATEWAY_RATE_LIMIT_LOGIN=200
           # 不要传 SPRING_DATA_REDIS_PASSWORD：compose 里的 bw-redis 关闭了 requirepass
           # （redis.conf 明确「服务端未支持密码，容器不启用」）。一旦注入该变量，
           # Redisson 会先 AUTH，被无密码的 Redis 拒绝，表现为

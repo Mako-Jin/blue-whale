@@ -131,3 +131,77 @@ export function whaleIdlePose(t: number): WhaleIdlePose {
     tail: Math.sin(t * 2.2) * 0.42,
   };
 }
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** 跟随时相对玩家的偏移（右后上方），随玩家朝向一起转 */
+export const WHALE_FOLLOW_OFFSET = { x: 3.0, y: 3.1, z: 2.6 };
+/** 导览领路时鲸鱼悬浮的高度（离地） */
+export const WHALE_GUIDE_HEIGHT = 3.2;
+/** 位置缓动与转身速率；转身比玩家慢，才有"鲸鱼笨重"的观感 */
+export const WHALE_FOLLOW_RATE = 2.6;
+export const WHALE_TURN_RATE = 2.4;
+
+/**
+ * 这一帧鲸鱼该在的位置（尚未缓动）。
+ *
+ * @param guideTarget 导览领路的目标（y 已含离地高度）；为 null 时跟随玩家
+ * @param bob `whaleIdlePose().bob`：起伏叠在高度上，不参与水平跟随
+ */
+export function whaleFollowTarget(
+  playerPos: Vec3,
+  playerYaw: number,
+  guideTarget: Vec3 | null,
+  bob: number,
+): Vec3 {
+  if (guideTarget) {
+    return { x: guideTarget.x, y: guideTarget.y + bob, z: guideTarget.z };
+  }
+  /* 偏移按玩家朝向绕 Y 旋转——与 THREE 的 applyAxisAngle(Y, yaw) 同向：
+     (x, z) → (x cos + z sin, -x sin + z cos)。方向写反的话鲸鱼会跑到主公
+     身前挡镜头。 */
+  const s = Math.sin(playerYaw);
+  const c = Math.cos(playerYaw);
+  return {
+    x: playerPos.x + WHALE_FOLLOW_OFFSET.x * c + WHALE_FOLLOW_OFFSET.z * s,
+    y: playerPos.y + WHALE_FOLLOW_OFFSET.y + bob,
+    z: playerPos.z - WHALE_FOLLOW_OFFSET.x * s + WHALE_FOLLOW_OFFSET.z * c,
+  };
+}
+
+/** 位置缓动（指数逼近，与帧率无关）。 */
+export function whaleStepToward(
+  current: Vec3,
+  target: Vec3,
+  dt: number,
+  rate = WHALE_FOLLOW_RATE,
+): Vec3 {
+  const k = 1 - Math.exp(-dt * rate);
+  return {
+    x: current.x + (target.x - current.x) * k,
+    y: current.y + (target.y - current.y) * k,
+    z: current.z + (target.z - current.z) * k,
+  };
+}
+
+/** 朝 `lookAt` 转身（角差折到最短弧，避免 179°→-179° 时原地打旋）。 */
+export function whaleFacingYaw(currentYaw: number, pos: Vec3, lookAt: Vec3, dt: number): number {
+  const desired = Math.atan2(lookAt.x - pos.x, lookAt.z - pos.z);
+  let diff = desired - currentYaw;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return currentYaw + diff * Math.min(1, dt * WHALE_TURN_RATE);
+}
+
+/**
+ * 下一次闲聊的间隔（秒）。
+ *
+ * @param rand [0,1) 的随机数
+ */
+export function whaleChatDelay(rand: number): number {
+  return 16 + rand * 12;
+}

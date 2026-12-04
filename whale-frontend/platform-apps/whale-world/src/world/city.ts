@@ -88,6 +88,21 @@ import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
 import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
+import { stepQualityTune } from './quality-tune';
+import { orbitDrag, orbitZoom, resetView } from './orbit';
+import { PeerRegistry, peerAppearance } from './peers';
+import { batchStaticContainer } from './static-batch';
+import {
+  FADE_MS,
+  buildHallEntries,
+  canEnterHall,
+  canExitHall,
+  hallSpawnPose,
+  rememberHallReturn,
+  restoreHallPose,
+  snapCameraPose,
+  type HallEntryPoint,
+} from './hall-transition';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -103,7 +118,15 @@ import {
   mountSwapBatch,
   regSwap,
 } from './city-assets';
-import { createWhalePet, whaleIdlePose } from './whale-pet';
+import {
+  createWhalePet,
+  whaleChatDelay,
+  whaleFacingYaw,
+  whaleFollowTarget,
+  whaleIdlePose,
+  whaleStepToward,
+  WHALE_GUIDE_HEIGHT,
+} from './whale-pet';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -122,11 +145,9 @@ export interface WorldOptions {
   /** 读取权限码（基座经 qiankun props 注入）；缺 sys:agent:chat 时 NPC 只回本地台词 */
   getPermissions?: () => string[] | null;
 }
-
 export interface WorldHandle {
   dispose: () => void;
 }
-
 export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle {
   let disposed = false;
   let rafId = 0;
@@ -140,14 +161,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 纯程序化生成：地形 / 水系 / 城墙 / 宫殿 / 植被 / 昼夜 / 天气 / 传送门 / 小鲸宝
    * 运行于 three.js r169（three 源码内联在同一模块作用域，无外部依赖）
    * ========================================================================== */
-
   /* T8.5 首屏口径：模块求值即开始计时，firstFrameMs = 首个渲染帧完成、
      interactiveMs = 遮罩收起（用户可操作）。此前遮罩是固定 1.6s 隐藏，
      既无法证明「≤3s 可操作」，也掩盖了真实就绪时刻——先用探针把数采出来再谈优化。 */
   const bootAt = performance.now();
   let firstFrameMs = null;
   let interactiveMs = null;
-
   /* T8.8 埋点出口：把首屏与显卡上下文这类只有 3D 子应用才采得到的事实，
      经 whale-log-sdk 行为通道（behavior_log）上报。此前这些数字只停在
      __bwwPerf 开发探针里，线上出问题时无人看得到。埋点失败一律吞掉，
@@ -159,7 +178,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       // 上报异常静默：观测不能反向阻断业务
     }
   };
-
   const clock = { t: 0, dt: 0, last: performance.now() };
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -1713,44 +1731,48 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       })
     : null;
 
-  /** 由 id 派生稳定的形象差异，避免所有人长一样 */
-  function hashOf(value: string): number {
-    let hash = 0;
-    for (let i = 0; i < value.length; i++) {
-      hash = (hash * 31 + value.charCodeAt(i)) | 0;
-    }
-    return Math.abs(hash);
-  }
-
   /**
    * 其他玩家按 id 增量维护：联机模式下 peers 会随进出场景变化，
    * 早期把数组与模型一一绑定（静态 map）在有人进场时就会漏人。
+   * 建/更/回收的顺序与显存回收口径见 peers.ts。
    */
-  const peerRigs = new Map();
-  function createPeerRig(peer) {
-    const seed = hashOf(peer.id);
-    const rig = createAvatar({
-      ...DEFAULT_AVATAR,
-      name: peer.name,
-      robe: peer.robe,
-      hairStyle: seed % 3,
-      accessory: seed % 2 === 0 ? 1 : 0,
-      beard: seed % 5 === 0,
-    });
-    rig.group.name = 'bww-peer';
-    scene.add(rig.group);
-    const el = document.createElement('div');
-    el.className = 'bww-nlabel is-peer';
-    // 昵称来自 WS 下行、可被其他玩家自设，只能走 textContent；
-    // 用 innerHTML 拼字符串会让 `<svg onload=...>` 这类昵称在本机执行脚本。
-    const nameEl = document.createElement('b');
-    nameEl.textContent = ct(peer.name);
-    const stateEl = document.createElement('span');
-    stateEl.textContent = ct('在线');
-    el.append(nameEl, stateEl);
-    labelsRoot.appendChild(el);
-    return { peer, rig, el, nameEl };
-  }
+  const peerRigs = new PeerRegistry({
+    create(peer) {
+      const look = peerAppearance(peer.id);
+      const rig = createAvatar({
+        ...DEFAULT_AVATAR,
+        name: peer.name,
+        robe: peer.robe,
+        hairStyle: look.hairStyle,
+        accessory: look.accessory,
+        beard: look.beard,
+      });
+      rig.group.name = 'bww-peer';
+      scene.add(rig.group);
+      const el = document.createElement('div');
+      el.className = 'bww-nlabel is-peer';
+      // 昵称来自 WS 下行、可被其他玩家自设，只能走 textContent；
+      // 用 innerHTML 拼字符串会让 `<svg onload=...>` 这类昵称在本机执行脚本。
+      const nameEl = document.createElement('b');
+      nameEl.textContent = ct(peer.name);
+      const stateEl = document.createElement('span');
+      stateEl.textContent = ct('在线');
+      el.append(nameEl, stateEl);
+      labelsRoot.appendChild(el);
+      return { peer, rig, el, nameEl };
+    },
+    place(item, peer, dt) {
+      item.peer = peer;
+      item.rig.group.position.set(peer.x, terrainHeight(peer.x, peer.z), peer.z);
+      item.rig.group.rotation.y = peer.yaw;
+      item.rig.update(dt, peer.speed);
+    },
+    destroy(item) {
+      item.rig.dispose();
+      scene.remove(item.rig.group);
+      item.el.remove();
+    },
+  });
 
   /**
    * 重画他人名牌。
@@ -1766,29 +1788,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   function syncPeerRigs(dt) {
-    const alive = new Set();
-    for (const peer of channel.peers) {
-      alive.add(peer.id);
-      let item = peerRigs.get(peer.id);
-      if (!item) {
-        item = createPeerRig(peer);
-        peerRigs.set(peer.id, item);
-      }
-      item.peer = peer;
-      const gh = terrainHeight(peer.x, peer.z);
-      item.rig.group.position.set(peer.x, gh, peer.z);
-      item.rig.group.rotation.y = peer.yaw;
-      item.rig.update(dt, peer.speed);
-    }
-    for (const [id, item] of peerRigs) {
-      if (!alive.has(id)) {
-        // 离场即回收角色几何/材质，否则长时间运行下显存会随进出次数单调上涨。
-        item.rig.dispose();
-        scene.remove(item.rig.group);
-        item.el.remove();
-        peerRigs.delete(id);
-      }
-    }
+    peerRigs.sync(channel.peers, dt);
   }
 
   /* ---- 城图 ---- */
@@ -2219,8 +2219,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const dx = e.clientX - lastPointer.x;
     const dy = e.clientY - lastPointer.y;
     lastPointer = { x: e.clientX, y: e.clientY };
-    cam.yaw -= dx * 0.005;
-    cam.pitch = clamp(cam.pitch + dy * 0.0035, 0.08, 1.15);
+    Object.assign(cam, orbitDrag(cam, dx, dy));
   });
   renderer.domElement.addEventListener(
     'wheel',
@@ -2229,7 +2228,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       /* 屏风接管相机期间不准变焦：屏风铺满视野时，用户在纸面外滚两下
          会把 cam.dist 改掉，退出屏风的瞬间镜头突然弹到另一个距离。 */
       if (screens.isControlling()) return;
-      cam.dist = clamp(cam.dist + e.deltaY * 0.014, 8, 48);
+      cam.dist = orbitZoom(cam, e.deltaY).dist;
     },
     { passive: false },
   );
@@ -2366,9 +2365,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     if (e.code === 'KeyR') {
       /* 视角复位：殿内回到"肩后看公案"的构图，不要复位成城外那套 16 米远 */
-      cam.yaw = indoorActive ? player.yaw + Math.PI : 0;
-      cam.pitch = indoorActive ? 0.3 : 0.44;
-      cam.dist = indoorActive ? 4.6 : 16;
+      Object.assign(cam, resetView(indoorActive, player.yaw));
     }
     if (e.code === 'KeyC') {
       closePortalPanel();
@@ -2421,8 +2418,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         teleporting = false;
-      }, 420);
-    }, 420);
+      }, FADE_MS);
+    }, FADE_MS);
   }
 
   /* ==========================================================================
@@ -2436,14 +2433,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 而 lerp 收敛要 1 秒以上，遮罩退去时画面还在半空。所以瞬移必须配 snap。</p>
    */
   function snapCamera() {
-    const ty = player.pos.y + 2.4 + cam.rise;
-    const cp = Math.cos(cam.pitch);
-    camera.position.set(
-      player.pos.x + Math.sin(cam.yaw) * cam.dist * cp,
-      ty + Math.sin(cam.pitch) * cam.dist,
-      player.pos.z + Math.cos(cam.yaw) * cam.dist * cp,
-    );
-    camera.lookAt(player.pos.x, ty, player.pos.z);
+    const pose = snapCameraPose(player.pos, cam);
+    camera.position.set(pose.eye.x, pose.eye.y, pose.eye.z);
+    camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
   }
 
   /**
@@ -2453,7 +2445,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 出殿时按进殿前记下的坐标搬回去，玩家看到的就是"刚才那块屏风还在原处"。</p>
    */
   function enterHall(entry: HallEntry) {
-    if (indoorActive || indoorBusy || teleporting || screens.isControlling()) {
+    if (
+      !canEnterHall({
+        active: indoorActive,
+        busy: indoorBusy,
+        teleporting,
+        screenControlling: screens.isControlling(),
+      })
+    ) {
       return;
     }
     indoorBusy = true;
@@ -2463,14 +2462,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     sayPanel?.close();
     cancelAutoWalk('入殿');
 
-    indoorReturn = {
-      x: player.pos.x,
-      z: player.pos.z,
-      yaw: player.yaw,
-      camYaw: cam.yaw,
-      camPitch: cam.pitch,
-      camDist: cam.dist,
-    };
+    indoorReturn = rememberHallReturn(player, cam);
     const screen = screenForHall(entry);
 
     fadeEl.style.opacity = '1';
@@ -2488,15 +2480,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       });
       interior.group.visible = true;
 
-      const spawn = interior.spawn();
-      player.pos.set(spawn.x, INTERIOR_ORIGIN.y, spawn.z);
-      player.yaw = spawn.yaw;
+      const pose = hallSpawnPose(interior.spawn(), INTERIOR_ORIGIN.y);
+      player.pos.set(pose.player.x, pose.player.y, pose.player.z);
+      player.yaw = pose.player.yaw;
       player.speed = 0;
-      /* 相机在玩家背后、略高一点：室内层高 7 米，pitch 0.28 / dist 5.2 时
-         镜头在 3.4 米高、离屏风约 9 米，整个公案与屏风都在画面里。 */
-      cam.yaw = spawn.yaw + Math.PI;
-      cam.pitch = 0.28;
-      cam.dist = 4.4;
+      Object.assign(cam, pose.cam);
 
       if (screen) {
         const c = screen.center();
@@ -2523,13 +2511,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         indoorBusy = false;
-      }, 420);
-    }, 420);
+      }, FADE_MS);
+    }, FADE_MS);
   }
 
   /** 出殿：遮罩 → 回到进殿前的落脚点 → 屏风搬回原位 → 开遮罩 */
   function exitHall() {
-    if (!indoorActive || indoorBusy) {
+    if (!canExitHall({ active: indoorActive, busy: indoorBusy })) {
       return;
     }
     indoorBusy = true;
@@ -2545,12 +2533,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       interior.group.visible = false;
 
       if (indoorReturn) {
-        player.pos.set(indoorReturn.x, 0, indoorReturn.z);
-        player.pos.y = terrainHeight(indoorReturn.x, indoorReturn.z);
-        player.yaw = indoorReturn.yaw;
-        cam.yaw = indoorReturn.camYaw;
-        cam.pitch = indoorReturn.camPitch;
-        cam.dist = indoorReturn.camDist;
+        const pose = restoreHallPose(indoorReturn, terrainHeight(indoorReturn.x, indoorReturn.z));
+        player.pos.set(pose.player.x, pose.player.y, pose.player.z);
+        player.yaw = pose.player.yaw;
+        Object.assign(cam, pose.cam);
         indoorReturn = null;
       }
 
@@ -2565,8 +2551,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         indoorBusy = false;
-      }, 420);
-    }, 420);
+      }, FADE_MS);
+    }, FADE_MS);
   }
 
   /* ==========================================================================
@@ -2955,49 +2941,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * E 键（阅卷）与 Enter（入殿）会互相抢；把门槛退到屏风外 7.5 米，
    * 玩家从御道走来先看到"可入殿"，再走近才切到"可阅卷"，两条动线不打架。</p>
    * ========================================================================== */
-  interface HallEntry {
-    nodeKey: string;
-    name: string;
-    sub: string;
-    x: number;
-    z: number;
-    yaw: number;
-    accent: number;
-  }
+  /** 殿门槛（位姿算法见 hall-transition.ts） */
+  type HallEntry = HallEntryPoint;
 
-  /** 门槛离台基外缘的距离（米）：屏风在 +2 米处，这里再退 7.5 米 */
-  const ENTRY_GAP = 7.5;
-
-  const HALL_ENTRIES: HallEntry[] = [];
-  {
-    const collect = (
-      nodeKey: string,
-      name: string,
-      sub: string,
-      x: number,
-      z: number,
-      yaw: number,
-      halfZ: number,
-      accent: number,
-    ) => {
-      const gap = halfZ + ENTRY_GAP;
-      HALL_ENTRIES.push({
-        nodeKey,
-        name,
-        sub,
-        x: x + Math.sin(yaw) * gap,
-        z: z + Math.cos(yaw) * gap,
-        yaw,
-        accent,
-      });
-    };
-    for (const p of PALACES) {
-      collect(p.nodeKey, p.name, p.sub, p.x, p.z, p.yaw, p.collider.halfZ, p.roof);
-    }
-    for (const h of [MAIN_HALL, ...SIDE_HALLS]) {
-      collect(h.nodeKey, h.name, '', h.x, h.z, h.yaw, h.collider.halfZ, h.roof);
-    }
-  }
+  const HALL_ENTRIES: HallEntry[] = buildHallEntries([...PALACES, MAIN_HALL, ...SIDE_HALLS]);
 
   const interior = createInterior(scene);
   /** 是否正在殿内（决定玩家碰撞、相机、天气、提示走哪一套） */
@@ -3298,27 +3245,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
     }
 
-    const target = new THREE.Vector3();
-    if (guiding && tick?.target) {
-      const gx = tick.target.x;
-      const gz = tick.target.z;
-      target.set(gx, terrainHeight(gx, gz) + 3.2, gz);
-    } else {
-      const off = new THREE.Vector3(3.0, 3.1, 2.6).applyAxisAngle(Y_AXIS, player.yaw);
-      target.copy(player.pos).add(off);
-    }
-    target.y += idle.bob;
-
-    whale.position.lerp(target, 1 - Math.exp(-dt * 2.6));
+    /* 跟随/领路的取位与转身见 whale-pet.ts：偏移随玩家朝向旋转、导览时
+       直接飞向该站、转身按最短弧且比玩家慢（笨重感）。 */
+    const stop = guiding && tick?.target ? tick.target : null;
+    const guideTarget = stop
+      ? { x: stop.x, y: terrainHeight(stop.x, stop.z) + WHALE_GUIDE_HEIGHT, z: stop.z }
+      : null;
+    const target = whaleFollowTarget(player.pos, player.yaw, guideTarget, idle.bob);
+    const next = whaleStepToward(whale.position, target, dt);
+    whale.position.set(next.x, next.y, next.z);
 
     // 朝向：领路时朝目标飞，平时的朝向仍看着主公
-    const faceX = guiding && tick?.target ? target.x : player.pos.x;
-    const faceZ = guiding && tick?.target ? target.z : player.pos.z;
-    const desired = Math.atan2(faceX - whale.position.x, faceZ - whale.position.z);
-    let diff = desired - whale.rotation.y;
-    while (diff > Math.PI) diff -= Math.PI * 2;
-    while (diff < -Math.PI) diff += Math.PI * 2;
-    whale.rotation.y += diff * Math.min(1, dt * 2.4);
+    whale.rotation.y = whaleFacingYaw(
+      whale.rotation.y,
+      whale.position,
+      guideTarget ?? player.pos,
+      dt,
+    );
 
     whale.rotation.z = idle.roll;
     whale.rotation.x = idle.pitch;
@@ -3330,7 +3273,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     whaleTimer -= dt;
     if (whaleTimer <= 0) {
-      whaleTimer = 16 + Math.random() * 12;
+      whaleTimer = whaleChatDelay(Math.random());
       if (Math.random() < 0.7)
         whaleSay(ct(WHALE_LINES[Math.floor(Math.random() * WHALE_LINES.length)]));
     }
@@ -3522,28 +3465,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        收敛留时间（改档后 renderScale 立即生效，~60 帧 EWMA 即收敛）；
        刚入城的加载尖峰由首评延迟（tuneAt 初始 0，第 8s 才可能首次降档）挡住。 */
     if (autoTune && quality === 'mid' && !document.hidden) {
-      tuneWatch += rawDt;
-      if (tuneWatch >= 2.5) {
-        tuneWatch = 0;
-        const fpsNow = 1 / frameDtEma;
-        const tReal = now / 1000;
-        if (tReal - tuneAt > 6) {
-          if (fpsNow < 17 && tuneLevel < TUNE_LEVELS.length - 1) {
-            applyTune(tuneLevel + 1);
-            tuneAt = tReal;
-            upStreak = 0;
-          } else if (fpsNow > 26) {
-            upStreak++;
-            if (upStreak >= 2 && tuneLevel > 0) {
-              applyTune(tuneLevel - 1);
-              tuneAt = tReal;
-              upStreak = 0;
-            }
-          } else {
-            upStreak = 0;
-          }
-        }
-      }
+      const decision = stepQualityTune(
+        {
+          level: tuneLevel,
+          watch: tuneWatch,
+          at: tuneAt,
+          upStreak,
+          maxLevel: TUNE_LEVELS.length - 1,
+        },
+        rawDt,
+        1 / frameDtEma,
+        now / 1000,
+      );
+      tuneWatch = decision.state.watch;
+      tuneAt = decision.state.at;
+      upStreak = decision.state.upStreak;
+      if (decision.change !== 0) applyTune(decision.state.level);
     }
     const dt = Math.min(rawDt, 0.05);
     clock.t += dt;
@@ -3717,87 +3654,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     getPermissions: opts.getPermissions,
   });
 
-  /* ==========================================================================
-   * S8 静态建筑合批（B8 真机基线驱动）
-   *
-   * 真机（HD 630）实测：1486 个 Mesh、1154 份独立几何、全帧 1100+ draw calls，
-   * 其中 static-palace 620 / static-district 168 / static-city 84 全是恒不动的
-   * 建筑。门楼已在批4 做过按材质合桶，这里把同一招推广到三大静态容器。
-   *
-   * 口径：
-   *   - 按「材质对象 + 投影标志 + 接收阴影 + 几何属性签名」分桶——不同材质的
-   *     瓦/墙/柱不能并，否则材质分配丢失；匾额自带贴图各自独立，天然不误并。
-   *   - 半透明、InstancedMesh、带 onBeforeRender 的有为对象跳过（前者排序会乱，
-   *     后者已被实例化，后者还有运行时回调）。
-   *   - 子节点的局部变换先 updateMatrixWorld，再 applyMatrix4 烘进几何；合批后
-   *     mesh 挂回原容器，容器本身无位移，世界位置不变。
-   *   - mergeGeometries 要求所有几何属性一致，签名相同才并；万一并失败（属性
-   *     数量/类型不符）整桶原样保留，绝不丢可见性。
-   *   - 原几何 dispose 前去重：廊柱等常共享一份 geometry，重复 dispose 无害但
-   *     这里用 Set 规避；dispose 前确认没有别的 bucket 还在用。
-   * ========================================================================== */
-  function batchStaticContainer(
-    root: THREE.Group,
-    label: string,
-  ): { merged: number; saved: number } {
-    root.updateMatrixWorld(true);
-    const buckets = new Map<string, THREE.Mesh[]>();
-    // 只取直接挂在容器子树里的 Mesh；嵌套 Group（如每座宫殿的 g）也遍历进去
-    root.traverse((o) => {
-      const mesh = o;
-      if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return;
-      if (
-        typeof mesh.onBeforeRender === 'function' &&
-        mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender
-      ) {
-        return;
-      }
-      const mat = mesh.material;
-      if (Array.isArray(mat) || !mat || mat.transparent || mat.opacity < 1) return;
-      // 属性签名：mergeGeometries 只并属性集合完全一致的几何
-      const attrs = Object.keys(mesh.geometry.attributes).sort().join(',');
-      const indexed = mesh.geometry.index ? 'i' : 'n';
-      const groups = mesh.geometry.groups.length > 0 ? `g${mesh.geometry.groups.length}` : 'g0';
-      const key = `${mat.uuid}|${mesh.castShadow ? 1 : 0}${mesh.receiveShadow ? 1 : 0}|${attrs}|${indexed}|${groups}`;
-      const list = buckets.get(key);
-      if (list) list.push(mesh);
-      else buckets.set(key, [mesh]);
-    });
-
-    let merged = 0;
-    let saved = 0;
-    for (const [key, list] of buckets) {
-      if (list.length < 3) continue; // 2 个以下合并收益不抵拷贝开销
-      const geos = list.map((m) => m.geometry.clone().applyMatrix4(m.matrixWorld));
-      let combined: THREE.BufferGeometry;
-      try {
-        const result = mergeGeometries(geos, false);
-        if (!result) {
-          geos.forEach((g) => g.dispose());
-          continue;
-        }
-        combined = result;
-      } catch {
-        geos.forEach((g) => g.dispose());
-        continue;
-      }
-      const template = list[0];
-      const batch = new THREE.Mesh(combined, template.material);
-      batch.name = `batch-${label}-${key.slice(0, 8)}`;
-      batch.castShadow = template.castShadow;
-      batch.receiveShadow = template.receiveShadow;
-      batch.matrixAutoUpdate = false;
-      batch.updateMatrix();
-      // 几何已烘焙世界变换，再挂到 root（root 无位移/旋转）不会二次偏移
-      root.add(batch);
-      const oldGeos = new Set(list.map((m) => m.geometry));
-      list.forEach((m) => m.parent?.remove(m));
-      oldGeos.forEach((g) => g.dispose());
-      merged++;
-      saved += list.length - 1;
-    }
-    return { merged, saved };
-  }
+  /* S8 静态建筑合批：分桶/烘焙/回收口径见 static-batch.ts */
 
   /* 开场 */
   applySeason();

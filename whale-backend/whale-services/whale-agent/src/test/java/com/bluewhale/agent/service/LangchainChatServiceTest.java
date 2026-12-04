@@ -5,15 +5,12 @@ import com.bluewhale.agent.dto.ChatRequest;
 import com.bluewhale.agent.entity.AgentConversation;
 import com.bluewhale.agent.entity.AgentMessage;
 import com.bluewhale.agent.support.langchain.LangchainStreamClient;
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -23,6 +20,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
@@ -32,36 +31,25 @@ import static org.mockito.Mockito.when;
 /**
  * LangChain 引擎问答：SSE 透传、引用落库与上游失败处理。
  *
+ * <p>流客户端以 mock 注入：这里要验证的是本服务对事件的状态机与落库行为，
+ * 真实 HTTP/SSE 往返交给集成测试；用本地 HttpServer 曾在 CI 上偶发
+ * 「事件尚未读完就断言」的假失败（run#47327263919），与业务逻辑无关。</p>
+ *
  * @author BlueWhale
  */
 class LangchainChatServiceTest {
 
-    private static final String SUCCESS_SSE = """
-            event: meta
-            data: {"conversationId":"5","intent":"SEMANTIC","degraded":false,"citations":[]}
+    private static final String META = "{\"conversationId\":\"5\",\"intent\":\"SEMANTIC\","
+            + "\"degraded\":false,\"citations\":[]}";
 
-            event: tool
-            data: {"name":"knowledge_search","status":"ok","count":1}
+    private static final String DELTA = "{\"text\":\"网关 [S1]。\"}";
 
-            event: delta
-            data: {"text":"网关 [S1]。"}
-
-            event: done
-            data: {"tokens":12,"degraded":false,"citations":[{"sourceId":"S1","kind":"chunk","path":"docs/a.md","startLine":1,"endLine":2,"snippet":"x"}]}
-
-            """;
-
-    private HttpServer server;
-
-    @AfterEach
-    void tearDown() {
-        if (server != null) {
-            server.stop(0);
-        }
-    }
+    private static final String DONE = "{\"tokens\":12,\"degraded\":false,\"citations\":["
+            + "{\"sourceId\":\"S1\",\"kind\":\"chunk\",\"path\":\"docs/a.md\","
+            + "\"startLine\":1,\"endLine\":2,\"snippet\":\"x\"}]}";
 
     @Test
-    void relaysAnswerAndPersistsCitations() throws IOException {
+    void relaysAnswerAndPersistsCitations() throws Exception {
         AgentConversationService conversationService = mock(AgentConversationService.class);
         AgentConversation conversation = new AgentConversation();
         conversation.setId(5L);
@@ -73,9 +61,17 @@ class LangchainChatServiceTest {
                     message.setId(messageIds.getAndIncrement());
                     return message;
                 });
-        LangchainChatService service = service(conversationService, 200, SUCCESS_SSE);
+        LangchainStreamClient streamClient = mock(LangchainStreamClient.class);
+        doAnswer(invocation -> {
+            @SuppressWarnings("unchecked")
+            BiConsumer<String, String> consumer = invocation.getArgument(3);
+            consumer.accept("meta", META);
+            consumer.accept("delta", DELTA);
+            consumer.accept("done", DONE);
+            return null;
+        }).when(streamClient).stream(anyString(), anyLong(), anyString(), any());
 
-        SseEmitter emitter = service.chat(request(), 7L, "sys:agent:chat");
+        SseEmitter emitter = service(conversationService, streamClient).chat(request(), 7L, "sys:agent:chat");
 
         assertNotNull(emitter);
         verify(conversationService, timeout(3000))
@@ -89,9 +85,11 @@ class LangchainChatServiceTest {
         AgentConversation conversation = new AgentConversation();
         conversation.setId(5L);
         when(conversationService.resolve(any(), any(), anyString(), any())).thenReturn(conversation);
-        LangchainChatService service = service(conversationService, 503, "");
+        LangchainStreamClient streamClient = mock(LangchainStreamClient.class);
+        doThrow(new IOException("whale-ai 返回 HTTP 503"))
+                .when(streamClient).stream(anyString(), anyLong(), anyString(), any());
 
-        service.chat(request(), 7L, "sys:agent:chat");
+        service(conversationService, streamClient).chat(request(), 7L, "sys:agent:chat");
 
         verify(conversationService, timeout(3000))
                 .append(eq(5L), eq(AgentConversationService.ROLE_USER), anyString(), isNull(), eq(0));
@@ -100,21 +98,9 @@ class LangchainChatServiceTest {
                 .append(eq(5L), eq(AgentConversationService.ROLE_ASSISTANT), anyString(), any(), anyInt());
     }
 
-    private LangchainChatService service(AgentConversationService conversationService, int status,
-                                         String body) throws IOException {
-        server = HttpServer.create(new InetSocketAddress(0), 0);
-        server.createContext("/v1/agent/stream", exchange -> {
-            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
-            exchange.sendResponseHeaders(status, bytes.length);
-            exchange.getResponseBody().write(bytes);
-            exchange.close();
-        });
-        server.start();
-        AgentProperties properties = new AgentProperties();
-        properties.getQa().getLangchain().setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
-        return new LangchainChatService(conversationService,
-                new LangchainStreamClient(properties), properties);
+    private static LangchainChatService service(AgentConversationService conversationService,
+                                                LangchainStreamClient streamClient) {
+        return new LangchainChatService(conversationService, streamClient, new AgentProperties());
     }
 
     private static ChatRequest request() {
