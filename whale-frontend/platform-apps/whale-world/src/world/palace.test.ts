@@ -23,7 +23,9 @@ describe('palace', () => {
     const bodyH = 6.4;
 
     const meshes = g.children as THREE.Mesh[];
-    const base = meshes.find((m) => m.geometry.type === 'BoxGeometry' && m.position.y === baseH / 2)!;
+    const base = meshes.find(
+      (m) => m.geometry.type === 'BoxGeometry' && m.position.y === baseH / 2,
+    )!;
     expect(boxParams(base).width).toBeCloseTo(27 + 9, 6);
     expect(boxParams(base).depth).toBeCloseTo(16 + 9, 6);
 

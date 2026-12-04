@@ -10,7 +10,13 @@ import {
 } from './quest-view';
 
 const defs: QuestDefLike[] = [
-  { id: 'q1', title: '巡城', offer: '去南门看看', report: '说说见闻', steps: [{ label: '南薰門' }, { label: '御道' }] },
+  {
+    id: 'q1',
+    title: '巡城',
+    offer: '去南门看看',
+    report: '说说见闻',
+    steps: [{ label: '南薰門' }, { label: '御道' }],
+  },
   { id: 'q2', title: '问药', offer: '去药铺', report: '药拿到了', steps: [{ label: '药铺' }] },
   { id: 'q3', title: '送信', offer: '送封信', report: '送达了', steps: [{ label: '驿站' }] },
 ];
@@ -35,7 +41,12 @@ describe('quest-view', () => {
   it('三类状态各自的卡片：可接 / 可回禀 / 进行中', () => {
     const active: QuestActiveView[] = [
       { quest: { id: 'q2', title: '问药', giver: 'n1' }, nextStep: null, done: 1, total: 1 },
-      { quest: { id: 'q3', title: '送信', giver: 'n1' }, nextStep: { label: '驿站', x: 0, z: 0 }, done: 0, total: 1 },
+      {
+        quest: { id: 'q3', title: '送信', giver: 'n1' },
+        nextStep: { label: '驿站', x: 0, z: 0 },
+        done: 0,
+        total: 1,
+      },
     ];
     const cards = questCards(source({ q1: 'available', q2: 'ready', q3: 'active' }, active), 'n1');
 
@@ -61,13 +72,15 @@ describe('quest-view', () => {
 
   it('追踪行：有下一步报步骤名，走完报「回去复命」并标 ready', () => {
     const rows = questHudRows(
-      source(
-        {},
-        [
-          { quest: { id: 'q1', title: '巡城', giver: 'n1' }, nextStep: { label: '御道', x: 0, z: 60 }, done: 1, total: 2 },
-          { quest: { id: 'q2', title: '问药', giver: 'n1' }, nextStep: null, done: 1, total: 1 },
-        ],
-      ),
+      source({}, [
+        {
+          quest: { id: 'q1', title: '巡城', giver: 'n1' },
+          nextStep: { label: '御道', x: 0, z: 60 },
+          done: 1,
+          total: 2,
+        },
+        { quest: { id: 'q2', title: '问药', giver: 'n1' }, nextStep: null, done: 1, total: 1 },
+      ]),
     );
     expect(rows[0]).toMatchObject({ id: 'q1', goal: '御道', done: 1, total: 2, ready: false });
     expect(rows[1]).toMatchObject({ goal: '回去向委托人复命', ready: true });

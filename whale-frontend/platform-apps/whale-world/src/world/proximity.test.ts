@@ -42,10 +42,9 @@ describe('proximity', () => {
 
     it('INPUT / TEXTAREA / SELECT 与 contentEditable 都算在打字', () => {
       const mk = (tag: string, editable = false) =>
-        new (globalThis as unknown as { HTMLElement: new (t: string, e?: boolean) => EventTarget }).HTMLElement(
-          tag,
-          editable,
-        );
+        new (
+          globalThis as unknown as { HTMLElement: new (t: string, e?: boolean) => EventTarget }
+        ).HTMLElement(tag, editable);
       expect(isTypingTarget(mk('INPUT'))).toBe(true);
       expect(isTypingTarget(mk('TEXTAREA'))).toBe(true);
       expect(isTypingTarget(mk('SELECT'))).toBe(true);
@@ -54,7 +53,9 @@ describe('proximity', () => {
 
     it('普通元素与非元素一律放行', () => {
       const mk = (tag: string) =>
-        new (globalThis as unknown as { HTMLElement: new (t: string) => EventTarget }).HTMLElement(tag);
+        new (globalThis as unknown as { HTMLElement: new (t: string) => EventTarget }).HTMLElement(
+          tag,
+        );
       expect(isTypingTarget(mk('DIV'))).toBe(false);
       expect(isTypingTarget(mk('BUTTON'))).toBe(false);
       expect(isTypingTarget(null)).toBe(false);

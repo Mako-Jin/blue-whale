@@ -259,17 +259,11 @@ export interface MenuTrailEntry {
  * <p>目录节点 path 是子路径前缀，因此先按前缀进入分支再递归；叶节点要求路径完全相等。
  * 未命中返回空数组，由调用方回退到静态路由标题。</p>
  */
-export function findMenuTrail(
-  menus: MenuNode[] | undefined,
-  pathname: string,
-): MenuTrailEntry[] {
+export function findMenuTrail(menus: MenuNode[] | undefined, pathname: string): MenuTrailEntry[] {
   if (!menus?.length || !pathname) {
     return [];
   }
-  const walk = (
-    nodes: MenuNode[],
-    acc: MenuTrailEntry[],
-  ): MenuTrailEntry[] | undefined => {
+  const walk = (nodes: MenuNode[], acc: MenuTrailEntry[]): MenuTrailEntry[] | undefined => {
     for (const node of nodes) {
       if (!isActive(node)) {
         continue;

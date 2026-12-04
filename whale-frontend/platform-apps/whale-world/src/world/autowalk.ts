@@ -123,11 +123,7 @@ export function setWalkTarget(
 }
 
 /** 停止自动行走；返回是否原本在走（供 Esc 判断要不要消费这次按键） */
-export function cancelAutoWalk(
-  deps: AutoWalkDeps,
-  st: AutoWalkState,
-  reason?: string,
-): boolean {
+export function cancelAutoWalk(deps: AutoWalkDeps, st: AutoWalkState, reason?: string): boolean {
   if (!st.active) return false;
   st.active = false;
   st.points = [];
@@ -205,11 +201,7 @@ export function steerAutoWalk(
  * 之间可能隔着四十米直路，按节点推进计时会把正常长跑误判成卡住，然后在半路
  * 无端停下（这正是斜穿全城用例一度停在城门洞里的原因）。</p>
  */
-export function updateAutoWalkGuard(
-  deps: AutoWalkDeps,
-  st: AutoWalkState,
-  dt: number,
-): void {
+export function updateAutoWalkGuard(deps: AutoWalkDeps, st: AutoWalkState, dt: number): void {
   if (!st.active) return;
   st.idle += dt;
   if (st.idle < 2) return;

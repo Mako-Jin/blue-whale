@@ -53,7 +53,14 @@ describe('autowalk', () => {
   });
 
   it('起步成功：状态落位、点亮落点光环、改道时提示实际距离', () => {
-    const d = deps({ points: [{ x: 10, z: 0 }, { x: 20, z: 0 }], goal: { x: 20, z: 0 }, adjusted: true });
+    const d = deps({
+      points: [
+        { x: 10, z: 0 },
+        { x: 20, z: 0 },
+      ],
+      goal: { x: 20, z: 0 },
+      adjusted: true,
+    });
     const st = createAutoWalkState();
     expect(setWalkTarget(d, st, 20, 0)).toBe(true);
     expect(st.active).toBe(true);
@@ -64,7 +71,13 @@ describe('autowalk', () => {
   });
 
   it('沿路径推进：接近拐点时把下一段方向混进来', () => {
-    const d = deps({ points: [{ x: 0, z: 10 }, { x: 10, z: 10 }], goal: { x: 10, z: 10 } });
+    const d = deps({
+      points: [
+        { x: 0, z: 10 },
+        { x: 10, z: 10 },
+      ],
+      goal: { x: 10, z: 10 },
+    });
     const st = createAutoWalkState();
     setWalkTarget(d, st, 10, 10);
     d.pos.z = 8; // 距拐点 2 米 < TURN_AHEAD

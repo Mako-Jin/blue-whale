@@ -108,7 +108,8 @@ export function questCards(src: QuestSource, npcId: string): QuestCard[] {
         total: def.steps.length,
       };
     }
-    const next = view && view.nextStep ? ctf('还差：{label}', { label: ct(view.nextStep.label) }) : '';
+    const next =
+      view && view.nextStep ? ctf('还差：{label}', { label: ct(view.nextStep.label) }) : '';
     return {
       id: def.id,
       title: ct(def.title),

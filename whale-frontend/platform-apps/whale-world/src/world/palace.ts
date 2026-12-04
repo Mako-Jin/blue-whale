@@ -98,7 +98,11 @@ export function createPalace(cfg: PalaceConfigLike, deps: PalaceDeps): THREE.Gro
   }
 
   // 门窗
-  const doorMat = deps.material(0x2a1c14, { roughness: 0.7, emissive: 0x2a1408, emissiveIntensity: 0.5 });
+  const doorMat = deps.material(0x2a1c14, {
+    roughness: 0.7,
+    emissive: 0x2a1408,
+    emissiveIntensity: 0.5,
+  });
   const doors = deps.box(w * 0.5 * scale, bodyH * 0.62, 0.25, doorMat);
   doors.position.set(0, baseH + bodyH * 0.32, (d / 2) * scale + 0.15);
   g.add(doors);

@@ -112,7 +112,6 @@ import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
 import type { ScreenLayerHandle } from './screen';
-
 export interface WorldOptions {
   /** 是否运行在 qiankun 基座内（决定传送门「进入」是否跳转 2D） */
   poweredByQiankun: boolean;
@@ -1022,7 +1021,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   districtGroup.name = 'static-district';
   scene.add(districtGroup);
 
-
   // 皇城墙（门洞同样走券门 + 券脸 + 抱框；皇城是玩家最常穿的一道门）
   {
     const R = CITY_GEOMETRY.royalWall;
@@ -1522,7 +1520,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     questHud.innerHTML = rows
       .map(
-        (row) => `<div class="bww-quest-row${row.ready ? ' is-ready' : ''}" data-quest-row="${row.id}">
+        (
+          row,
+        ) => `<div class="bww-quest-row${row.ready ? ' is-ready' : ''}" data-quest-row="${row.id}">
         <div class="bww-quest-row-top"><b>${row.title}</b><i>${row.done}/${row.total}</i></div>
         <div class="bww-quest-row-goal">${row.goal}</div>
         <div class="bww-quest-row-dist" data-quest-dist="${row.id}">—</div>
@@ -3249,7 +3249,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (freeCam) return;
     /* 殿内视线压低到 1.95 米：厅里要看的是公案与屏风（屏心 1.9 米），
        按城里的 2.4 米取景会把屏风顶出画面上沿。 */
-    camTarget.copy(player.pos).add(new THREE.Vector3(0, cameraEyeHeight(indoorActive, cam.rise), 0));
+    camTarget
+      .copy(player.pos)
+      .add(new THREE.Vector3(0, cameraEyeHeight(indoorActive, cam.rise), 0));
     const cp = Math.cos(cam.pitch);
     const d = pullInCameraDistance({
       target: camTarget,
@@ -3704,8 +3706,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }),
   );
 
-
-/* 屏风布置（S2/S3，S5–S7 扩到 31 块）全部在 ./city-screens：各殿坊屏风、业务页挂载、
+  /* 屏风布置（S2/S3，S5–S7 扩到 31 块）全部在 ./city-screens：各殿坊屏风、业务页挂载、
      坊落位公式与页句柄分派都在那边，这里只给宿主能力并收回三个晚到句柄。 */
   const cityScreens = setupCityScreens({
     screens,
@@ -4343,7 +4344,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        政事殿 / 考功殿 / 通政殿 / 起居殿），S6 起逐坊增加内城坊（工部 / 吏部 / 礼部 / 兵部 / 杏坛 …），
        按 id 分派；不给 id 时仍落到户部（S4 的老脚本靠这个默认）。 */
     /* 屏风 id → 业务页句柄。默认给户部：老脚本不带 id 调探针时的历史行为。 */
-/* 屏风 id → 业务页句柄的分派在 ./city-screens（同一张 switch，只是搬了家） */
+    /* 屏风 id → 业务页句柄的分派在 ./city-screens（同一张 switch，只是搬了家） */
     const pageOf = cityScreens.pageOf;
     /* 老脚本不带 id 调探针时落到户部；这条默认值在模块里维护。 */
     window.__bwwScreenPage = (id?: string) => pageOf(id)?.probe() ?? null;
