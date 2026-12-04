@@ -92,6 +92,17 @@ import { stepQualityTune } from './quality-tune';
 import { orbitDrag, orbitZoom, resetView } from './orbit';
 import { PeerRegistry, peerAppearance } from './peers';
 import {
+  FADE_MS,
+  buildHallEntries,
+  canEnterHall,
+  canExitHall,
+  hallSpawnPose,
+  rememberHallReturn,
+  restoreHallPose,
+  snapCameraPose,
+  type HallEntryPoint,
+} from './hall-transition';
+import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
   createAutoWalkState,
@@ -2406,8 +2417,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         teleporting = false;
-      }, 420);
-    }, 420);
+      }, FADE_MS);
+    }, FADE_MS);
   }
 
   /* ==========================================================================
@@ -2421,14 +2432,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 而 lerp 收敛要 1 秒以上，遮罩退去时画面还在半空。所以瞬移必须配 snap。</p>
    */
   function snapCamera() {
-    const ty = player.pos.y + 2.4 + cam.rise;
-    const cp = Math.cos(cam.pitch);
-    camera.position.set(
-      player.pos.x + Math.sin(cam.yaw) * cam.dist * cp,
-      ty + Math.sin(cam.pitch) * cam.dist,
-      player.pos.z + Math.cos(cam.yaw) * cam.dist * cp,
-    );
-    camera.lookAt(player.pos.x, ty, player.pos.z);
+    const pose = snapCameraPose(player.pos, cam);
+    camera.position.set(pose.eye.x, pose.eye.y, pose.eye.z);
+    camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
   }
 
   /**
@@ -2438,7 +2444,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 出殿时按进殿前记下的坐标搬回去，玩家看到的就是"刚才那块屏风还在原处"。</p>
    */
   function enterHall(entry: HallEntry) {
-    if (indoorActive || indoorBusy || teleporting || screens.isControlling()) {
+    if (
+      !canEnterHall({
+        active: indoorActive,
+        busy: indoorBusy,
+        teleporting,
+        screenControlling: screens.isControlling(),
+      })
+    ) {
       return;
     }
     indoorBusy = true;
@@ -2448,14 +2461,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     sayPanel?.close();
     cancelAutoWalk('入殿');
 
-    indoorReturn = {
-      x: player.pos.x,
-      z: player.pos.z,
-      yaw: player.yaw,
-      camYaw: cam.yaw,
-      camPitch: cam.pitch,
-      camDist: cam.dist,
-    };
+    indoorReturn = rememberHallReturn(player, cam);
     const screen = screenForHall(entry);
 
     fadeEl.style.opacity = '1';
@@ -2473,15 +2479,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       });
       interior.group.visible = true;
 
-      const spawn = interior.spawn();
-      player.pos.set(spawn.x, INTERIOR_ORIGIN.y, spawn.z);
-      player.yaw = spawn.yaw;
+      const pose = hallSpawnPose(interior.spawn(), INTERIOR_ORIGIN.y);
+      player.pos.set(pose.player.x, pose.player.y, pose.player.z);
+      player.yaw = pose.player.yaw;
       player.speed = 0;
-      /* 相机在玩家背后、略高一点：室内层高 7 米，pitch 0.28 / dist 5.2 时
-         镜头在 3.4 米高、离屏风约 9 米，整个公案与屏风都在画面里。 */
-      cam.yaw = spawn.yaw + Math.PI;
-      cam.pitch = 0.28;
-      cam.dist = 4.4;
+      Object.assign(cam, pose.cam);
 
       if (screen) {
         const c = screen.center();
@@ -2508,13 +2510,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         indoorBusy = false;
-      }, 420);
-    }, 420);
+      }, FADE_MS);
+    }, FADE_MS);
   }
 
   /** 出殿：遮罩 → 回到进殿前的落脚点 → 屏风搬回原位 → 开遮罩 */
   function exitHall() {
-    if (!indoorActive || indoorBusy) {
+    if (!canExitHall({ active: indoorActive, busy: indoorBusy })) {
       return;
     }
     indoorBusy = true;
@@ -2530,12 +2532,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       interior.group.visible = false;
 
       if (indoorReturn) {
-        player.pos.set(indoorReturn.x, 0, indoorReturn.z);
-        player.pos.y = terrainHeight(indoorReturn.x, indoorReturn.z);
-        player.yaw = indoorReturn.yaw;
-        cam.yaw = indoorReturn.camYaw;
-        cam.pitch = indoorReturn.camPitch;
-        cam.dist = indoorReturn.camDist;
+        const pose = restoreHallPose(indoorReturn, terrainHeight(indoorReturn.x, indoorReturn.z));
+        player.pos.set(pose.player.x, pose.player.y, pose.player.z);
+        player.yaw = pose.player.yaw;
+        Object.assign(cam, pose.cam);
         indoorReturn = null;
       }
 
@@ -2550,8 +2550,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         indoorBusy = false;
-      }, 420);
-    }, 420);
+      }, FADE_MS);
+    }, FADE_MS);
   }
 
   /* ==========================================================================
@@ -2940,49 +2940,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * E 键（阅卷）与 Enter（入殿）会互相抢；把门槛退到屏风外 7.5 米，
    * 玩家从御道走来先看到"可入殿"，再走近才切到"可阅卷"，两条动线不打架。</p>
    * ========================================================================== */
-  interface HallEntry {
-    nodeKey: string;
-    name: string;
-    sub: string;
-    x: number;
-    z: number;
-    yaw: number;
-    accent: number;
-  }
+  /** 殿门槛（位姿算法见 hall-transition.ts） */
+  type HallEntry = HallEntryPoint;
 
-  /** 门槛离台基外缘的距离（米）：屏风在 +2 米处，这里再退 7.5 米 */
-  const ENTRY_GAP = 7.5;
-
-  const HALL_ENTRIES: HallEntry[] = [];
-  {
-    const collect = (
-      nodeKey: string,
-      name: string,
-      sub: string,
-      x: number,
-      z: number,
-      yaw: number,
-      halfZ: number,
-      accent: number,
-    ) => {
-      const gap = halfZ + ENTRY_GAP;
-      HALL_ENTRIES.push({
-        nodeKey,
-        name,
-        sub,
-        x: x + Math.sin(yaw) * gap,
-        z: z + Math.cos(yaw) * gap,
-        yaw,
-        accent,
-      });
-    };
-    for (const p of PALACES) {
-      collect(p.nodeKey, p.name, p.sub, p.x, p.z, p.yaw, p.collider.halfZ, p.roof);
-    }
-    for (const h of [MAIN_HALL, ...SIDE_HALLS]) {
-      collect(h.nodeKey, h.name, '', h.x, h.z, h.yaw, h.collider.halfZ, h.roof);
-    }
-  }
+  const HALL_ENTRIES: HallEntry[] = buildHallEntries([...PALACES, MAIN_HALL, ...SIDE_HALLS]);
 
   const interior = createInterior(scene);
   /** 是否正在殿内（决定玩家碰撞、相机、天气、提示走哪一套） */
