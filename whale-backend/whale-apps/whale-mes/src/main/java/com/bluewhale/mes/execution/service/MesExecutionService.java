@@ -9,6 +9,7 @@ import com.bluewhale.mes.execution.dto.MesMaterialReturnRequest;
 import com.bluewhale.mes.execution.dto.MesReportQueryRequest;
 import com.bluewhale.mes.execution.dto.MesReportRequest;
 import com.bluewhale.mes.execution.dto.MesTaskActionRequest;
+import com.bluewhale.mes.execution.vo.MesBatchIssueVO;
 import com.bluewhale.mes.execution.vo.MesExceptionVO;
 import com.bluewhale.mes.execution.vo.MesProductionReportVO;
 import com.bluewhale.mes.execution.vo.MesWipVO;
@@ -118,6 +119,15 @@ public interface MesExecutionService {
      * @return 领料单号
      */
     String issueMaterial(MesMaterialIssueRequest request);
+
+    /**
+     * 按批次号查领用去向（正向追溯：这批料领到了哪几张工单）。
+     *
+     * @param batchNo  批次号（必填）
+     * @param itemCode 物料编码（可选；批次号在不同物料间可能重复）
+     * @return 领用去向，按领料时间倒序
+     */
+    List<MesBatchIssueVO> issuesByBatch(String batchNo, String itemCode);
 
     /**
      * 登记退料

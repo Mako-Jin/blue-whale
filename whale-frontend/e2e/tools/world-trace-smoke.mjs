@@ -120,8 +120,9 @@ ok(
     JSON.stringify([
       { source: 'inbound', rows: 1 },
       { source: 'outbound', rows: 0 },
+      { source: 'issues', rows: 0 },
     ]),
-  '追溯两段：入库 1 条、出库 0 条',
+  '追溯三段：入库 1 条、出库 0 条、领用 0 条',
   probe?.detail.sections,
 );
 
@@ -140,10 +141,12 @@ await backToList();
 /* ---- 3. 动过的批次：入库减出库必须等于可用数量 ---- */
 await openBatchRow(1);
 view = await readDetail();
-ok(view?.sections?.length === 2, '两段流水表都画出来了', view?.sections?.length);
+ok(view?.sections?.length === 3, '三段流水表都画出来了', view?.sections?.length);
 ok(
-  view?.sections?.[0]?.rows?.length === 1 && view?.sections?.[1]?.rows?.length === 1,
-  '被领过料的批次：入库 1 条、出库 1 条',
+  view?.sections?.[0]?.rows?.length === 1 &&
+    view?.sections?.[1]?.rows?.length === 1 &&
+    view?.sections?.[2]?.rows?.length === 1,
+  '被领过料的批次：入库 1 条、出库 1 条、领用 1 条',
   view?.sections?.map((s) => s.rows?.length),
 );
 ok(
@@ -155,6 +158,11 @@ ok(
   view?.sections?.[0]?.heads?.join('/') === '单号/来源/数量/发生时间',
   '入库段表头',
   view?.sections?.[0]?.heads,
+);
+ok(
+  view?.sections?.[2]?.heads?.join('/') === '领料单/工单/工序/数量/领用时间',
+  '第三段是领用到工单（领料单 / 工单 / 工序）',
+  view?.sections?.[2]?.heads,
 );
 
 const inboundQty = num(view?.sections?.[0]?.rows?.[0]?.[2]);
@@ -170,8 +178,23 @@ ok(
 /* 两段表都不内滚：内滚叠外滚时，鼠轮落在哪段就滚哪段，翻不到底 */
 ok(
   view?.sections?.every((section) => section.flat && !section.innerScroll),
-  '两段表不内滚（交给详情区统一滚）',
+  '各段表都不内滚（交给详情区统一滚）',
   view?.sections?.map((s) => ({ flat: s.flat, inner: s.innerScroll })),
+);
+
+/* 第三段的领料单号必须与"出库去向"那条流水同一个号：两段各演一份，
+   追溯就只是两张好看的假表 */
+const outboundDocNo = String(view?.sections?.[1]?.rows?.[0]?.[0] ?? '');
+const issueDocNo = String(view?.sections?.[2]?.rows?.[0]?.[0] ?? '');
+ok(
+  issueDocNo.length > 0 && issueDocNo === outboundDocNo,
+  '领料单号与出库流水单号一致（同一条出库）',
+  { outboundDocNo, issueDocNo },
+);
+ok(
+  /^WO-\d{6}-\d{4}$/.test(String(view?.sections?.[2]?.rows?.[0]?.[1] ?? '')),
+  '领用段第二列是能对回工单的工单号',
+  view?.sections?.[2]?.rows?.[0],
 );
 
 /* 来源码必须译成中文：屏风上给仓库看的是"采购收货/生产领料"，不是 GOODS_RECEIPT */
@@ -218,8 +241,9 @@ ok(
     JSON.stringify([
       { source: 'inbound', rows: 1 },
       { source: 'outbound', rows: 0 },
+      { source: 'issues', rows: 0 },
     ]),
-  '刚收的货：入库 1 条、出库 0 条',
+  '刚收的货：入库 1 条、出库 0 条、领用 0 条',
   probe?.detail.sections,
 );
 const traceDocNo = String(view?.sections?.[0]?.rows?.[0]?.[0] ?? '');

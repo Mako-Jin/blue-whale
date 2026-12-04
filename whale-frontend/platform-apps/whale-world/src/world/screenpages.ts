@@ -10,7 +10,13 @@
  * 屏风页不重复这个错误：猜不出来就按原文显示，宁可不漂亮，也不要显示错的数。</p>
  */
 
-import { pushMockComplete, pushMockDispatch, pushMockReport, pushMockTasks } from './screenmock';
+import {
+  mockBatchIssues,
+  pushMockComplete,
+  pushMockDispatch,
+  pushMockReport,
+  pushMockTasks,
+} from './screenmock';
 
 /**
  * 本地今天的 `YYYY-MM-DD`。
@@ -149,8 +155,14 @@ export interface ScreenFieldSpec {
 export interface ScreenLineFieldSpec {
   key: string;
   label: string;
-  /** 只开放文本/数字/日期：分录一行放不下下拉与长文本 */
-  kind?: 'text' | 'number' | 'date';
+  /**
+   * 控件种类：文本 / 数字 / 日期 / 下拉。
+   *
+   * <p>下拉是后加的：报工的不良明细要选「缺陷编码」，让人手打编码，
+   * 后端只会在提交后回一句"缺陷编码不存在"——而那时表单已经关了。
+   * 分录里也只放下拉，不放开长文本（textarea 在表格行里会把行高撑成两倍）。</p>
+   */
+  kind?: 'text' | 'number' | 'date' | 'select';
   required?: boolean;
   /** 列宽，例如 `22%` */
   width?: string;
@@ -161,6 +173,12 @@ export interface ScreenLineFieldSpec {
   min?: number;
   /** 下限不满足时的整句说明，见 {@link ScreenFieldSpec#minText} */
   minText?: string;
+  /** 下拉选项的接口路径（主数据），与 {@link ScreenFieldSpec#optionsPath} 同语义 */
+  optionsPath?: string;
+  /** 远程选项的取值字段，缺省 `id` */
+  optionsValueKey?: string;
+  /** 远程选项的显示字段，缺省 `name` */
+  optionsLabelKey?: string;
   /**
    * 只读：值照常显示、照常提交，但不允许改。
    *
@@ -421,7 +439,7 @@ export interface ScreenDetailListSpec {
 
 /** 详情里的一段表格：数据取自详情响应自身的某个数组字段 */
 export interface ScreenDetailSectionSpec {
-  /** 详情 JSON 里的数组字段名 */
+  /** 详情 JSON 里的数组字段名（配了 {@link #path} 时是请求结果的缓存键） */
   source: string;
   /** 小节标题（不带条数，条数由渲染器补） */
   label: string;
@@ -436,6 +454,28 @@ export interface ScreenDetailSectionSpec {
    * 前者说明你看不全。把两者画成同一张空表，等于让人拿"看不见"当"没有"。</p>
    */
   permission?: string;
+  /**
+   * 单独取数的路径：配了就不读详情响应，而是按当前单据再请求一次。
+   *
+   * <p>批次追溯要回答"这批料领到了哪几张工单"，而工单在 MES、批次在 ERP——
+   * 一个详情响应里装不下两个模块的数据。硬把 MES 的查询塞进 ERP 的 trace
+   * 接口，会让 ERP 反过来依赖 MES。所以让这一段自己发一次请求：
+   * 段级失败只让这一段说"读不到"，不该把整张详情拖成错误页。</p>
+   *
+   * <p>返回数组或分页信封（`records`）都认。</p>
+   */
+  path?: (row: Record<string, unknown>) => string;
+  /** 这一段自己的权限码；与 {@link #permission} 同语义，写在这里更贴近取数 */
+  pathPermission?: string;
+  /** 段级请求失败时的说明，缺省「读取失败，明细不可用」 */
+  errorText?: string;
+  /**
+   * 演示数据下这一段的内容（`?debug=1`）。
+   *
+   * <p>没有它，批次追溯里"领用到工单"这一段在演示环境永远是空的——
+   * 评审时看不出这个功能存在过。</p>
+   */
+  mock?: (row: Record<string, unknown>) => Record<string, unknown>[];
 }
 
 /** 采购订单状态：与 `ScmStatus` 一一对应，前端只做展示 */
@@ -772,6 +812,30 @@ export const STOCK_BATCH_PAGE: ScreenListPageSpec = {
         { key: 'sourceType', label: '去向', width: '20%', format: 'status' },
         { key: 'quantity', label: '数量', width: '16%', format: 'count', align: 'right' },
         { key: 'occurredAt', label: '发生时间', width: '38%', format: 'datetime' },
+      ],
+    },
+    {
+      /* 第三段跨模块取数：批次在 ERP，工单在 MES。ERP 的 trace 响应里没有工单号，
+         硬塞会让 ERP 反过来依赖 MES，所以这一段自己发一次请求（见 `path`）。
+         缺 `sys:mes:execution:list` 的人整段不画——"看不见工单"与"没领用过"
+         是两件事，不能画成同一张空表。 */
+      source: 'issues',
+      label: '领用到工单',
+      emptyText: '这批料还没有被领用到工单',
+      pathPermission: 'sys:mes:execution:list',
+      path: (row) => {
+        const batchNo = encodeURIComponent(String(row.batchNo ?? ''));
+        const itemCode = encodeURIComponent(String(row.itemCode ?? ''));
+        return `/mes/v1/execution/material-issue/by-batch?batchNo=${batchNo}&itemCode=${itemCode}`;
+      },
+      mock: (row) => mockBatchIssues(row),
+      errorText: '工单侧读不到（可能没有 MES 权限或服务未启动）',
+      columns: [
+        { key: 'issueNo', label: '领料单', width: '20%' },
+        { key: 'workOrderCode', label: '工单', width: '22%' },
+        { key: 'operationCode', label: '工序', width: '12%' },
+        { key: 'quantity', label: '数量', width: '12%', format: 'count', align: 'right' },
+        { key: 'issuedAt', label: '领用时间', width: '34%', format: 'datetime' },
       ],
     },
   ],
@@ -1834,21 +1898,67 @@ export const WORK_ORDER_TASK_PAGE: ScreenListPageSpec = {
           },
           { key: 'remark', label: '备注', kind: 'textarea', rows: 1 },
         ],
-        /* 后端规矩：合格 + 不良 = 报工数量，且报工数量 > 0。
-           两个格子各自都合法、合起来是 0 的时候，只有跨字段校验拦得住。 */
-        validate: (values) =>
-          Number(values.qualifiedQuantity ?? 0) + Number(values.defectQuantity ?? 0) > 0
-            ? null
-            : '报工数量需大于 0',
+        /* 不良明细：不良数量不是"一个数"，车间要问的是"坏在哪"。
+           不填明细后端也收（`defects` 可空），但那就等于把不良原因丢了；
+           所以这里默认展开一行，并在合计不等于不良数量时当场拦住。 */
+        lines: {
+          label: '不良明细',
+          min: 0,
+          max: 8,
+          fields: [
+            {
+              key: 'defectCode',
+              label: '缺陷编码',
+              kind: 'select',
+              required: true,
+              width: '60%',
+              optionsPath: '/mes/master-data/defect-code/options',
+              optionsValueKey: 'code',
+              optionsLabelKey: 'name',
+            },
+            {
+              key: 'quantity',
+              label: '数量',
+              kind: 'number',
+              required: true,
+              width: '40%',
+              align: 'right',
+              min: 0.0001,
+              minText: '不良数量需大于 0',
+            },
+          ],
+        },
+        /* 后端三条规矩，这里全在发请求前对一遍：
+           ① 合格 + 不良 = 报工数量，且报工数量 > 0；
+           ② 有不良就必须写明细（否则不良原因永久丢失）；
+           ③ 明细合计 = 不良数量（后端 `validateDefects` 同样校验）。 */
+        validate: (values) => {
+          const qualified = Number(values.qualifiedQuantity ?? 0);
+          const defect = Number(values.defectQuantity ?? 0);
+          if (qualified + defect <= 0) return '报工数量需大于 0';
+          const lines = Array.isArray(values.lines) ? (values.lines as Record<string, unknown>[]) : [];
+          if (defect <= 0) return null;
+          if (lines.length === 0) return '有不良数量时须填不良明细';
+          const total = lines.reduce((sum, line) => sum + Number(line.quantity ?? 0), 0);
+          if (Math.abs(total - defect) > 1e-9) return '不良明细合计须等于不良数量';
+          return null;
+        },
         body: (row, values) => {
           const qualified = Number(values.qualifiedQuantity ?? 0);
           const defect = Number(values.defectQuantity ?? 0);
+          const lines = Array.isArray(values.lines) ? (values.lines as Record<string, unknown>[]) : [];
           return {
             taskId: Number(row.id ?? 0),
             reportQuantity: qualified + defect,
             qualifiedQuantity: qualified,
             defectQuantity: defect,
             remark: values.remark ?? null,
+            /* 名称不用前端传：后端按缺陷编码从主数据补一次快照，
+               前端少一个"把选项文字当数据发出去"的机会。 */
+            defects: lines.map((line) => ({
+              defectCode: String(line.defectCode ?? ''),
+              quantity: Number(line.quantity ?? 0),
+            })),
           };
         },
         submitLabel: '记下这批',
@@ -1865,6 +1975,7 @@ export const WORK_ORDER_TASK_PAGE: ScreenListPageSpec = {
           Number(body?.qualifiedQuantity ?? 0),
           Number(body?.defectQuantity ?? 0),
           String(body?.remark ?? ''),
+          Array.isArray(body?.defects) ? (body.defects as Record<string, unknown>[]) : [],
         ),
     },
     {
@@ -1967,6 +2078,20 @@ export const PRODUCTION_REPORT_PAGE: ScreenListPageSpec = {
     { key: 'defectQuantity', label: '不良数量', format: 'count', align: 'right' },
     { key: 'status', label: '状态', format: 'status' },
     { key: 'reportedAt', label: '报工时间', format: 'datetime' },
+  ],
+  /* 不良明细：这张单坏在哪、各多少。没有不良时给一句"没有"，
+     而不是把整段藏起来——"没有不良"本身是车间想看的结论。 */
+  detailSections: [
+    {
+      source: 'defects',
+      label: '不良明细',
+      emptyText: '这批没有不良',
+      columns: [
+        { key: 'defectCode', label: '缺陷编码', width: '30%' },
+        { key: 'defectName', label: '缺陷名称', width: '46%' },
+        { key: 'quantity', label: '数量', width: '24%', format: 'count', align: 'right' },
+      ],
+    },
   ],
   titleKey: 'reportNo',
 };

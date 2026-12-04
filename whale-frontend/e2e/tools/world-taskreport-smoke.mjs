@@ -178,12 +178,12 @@ ok(
   keys,
 );
 
-/* ---- 5. 报工：跨字段规则（合格 + 不良 > 0） ---- */
+/* ---- 5. 报工：跨字段规则（合格 + 不良 > 0，有不良必须写明细） ---- */
 await clickAction('report');
 state = await probe();
 ok(
-  state?.form.open === true && state?.form.fields === 3,
-  '报工表单：合格 / 不良 / 备注',
+  state?.form.open === true && state?.form.fields === 3 && state?.form.lines === 1,
+  '报工表单：合格 / 不良 / 备注 + 一行不良明细',
   state?.form,
 );
 
@@ -199,8 +199,43 @@ ok(
   state?.form.error,
 );
 
+/* 有不良却不写明细：后端 `validateDefects` 只校验"明细合计 = 不良数量"，
+   明细为空时直接放行——不良原因就这么永久丢了。表单先一步拦住。 */
 await page.locator(`${SCOPE}.bwsp-form [data-field="qualifiedQuantity"]`).fill('18');
 await page.locator(`${SCOPE}.bwsp-form [data-field="defectQuantity"]`).fill('2');
+await page.locator(`${SCOPE}.bwsp-formfoot .bwsp-primary`).click();
+await page.waitForTimeout(400);
+state = await probe();
+ok(state?.form.open === true, '有不良没写明细时不关表单', state?.form);
+ok(
+  (state?.form.error ?? '').includes('有不良数量时须填不良明细'),
+  '提示说清缺的是不良明细',
+  state?.form.error,
+);
+
+/* 明细数量与不良数量对不上：单行各自合法，合起来不合法 */
+const defectOptions = await page.$$eval(
+  `${SCOPE}.bwsp-form [data-field="defectCode"] option`,
+  (els) => els.map((el) => ({ value: el.value, text: (el.textContent ?? '').trim() })),
+);
+ok(
+  defectOptions.some((item) => item.value === 'DF-SAND' && item.text === '砂眼'),
+  '缺陷编码下拉来自缺陷码主数据（演示数据同结构）',
+  defectOptions,
+);
+await page.locator(`${SCOPE}.bwsp-form [data-field="defectCode"]`).selectOption('DF-SAND');
+await page.locator(`${SCOPE}.bwsp-form [data-field="quantity"]`).fill('1');
+await page.locator(`${SCOPE}.bwsp-formfoot .bwsp-primary`).click();
+await page.waitForTimeout(400);
+state = await probe();
+ok(state?.form.open === true, '明细合计 1 ≠ 不良 2 时不关表单', state?.form);
+ok(
+  (state?.form.error ?? '').includes('不良明细合计须等于不良数量'),
+  '提示说清明细合计对不上',
+  state?.form.error,
+);
+
+await page.locator(`${SCOPE}.bwsp-form [data-field="quantity"]`).fill('2');
 await page.locator(`${SCOPE}.bwsp-formfoot .bwsp-primary`).click();
 await page.waitForTimeout(900);
 state = await probe();
@@ -237,6 +272,35 @@ ok(
   '合格 18 / 不良 2 与刚报的一致',
   firstReport,
 );
+
+/* 点开这一笔：刚填的缺陷明细要能在台账里读回来（"坏在哪"才是报工的意义） */
+await page.locator(`${SCOPE}.bwsp-table tbody tr`).first().click();
+await page.waitForTimeout(600);
+const sectionHeads = await page.evaluate(
+  (scope) =>
+    [...document.querySelectorAll(`${scope}.bwsp-dbody .bwsp-h5`)].map((el) =>
+      (el.textContent ?? '').trim(),
+    ),
+  SCOPE,
+);
+ok(
+  sectionHeads.some((text) => text.includes('不良明细')),
+  '报工详情里有不良明细段',
+  sectionHeads,
+);
+const defectRows = await page.evaluate((scope) => {
+  const wrap = document.querySelector(`${scope}.bwsp-dbody .bwsp-lines.is-flat`);
+  if (!wrap) return null;
+  return [...wrap.querySelectorAll('tbody tr')].map((tr) =>
+    [...tr.querySelectorAll('td')].map((td) => (td.textContent ?? '').trim()),
+  );
+}, SCOPE);
+ok(
+  defectRows?.[0]?.[0] === 'DF-SAND' && defectRows?.[0]?.[1] === '砂眼' && defectRows?.[0]?.[2] === '2',
+  '缺陷编码 / 名称 / 数量三列对得上',
+  defectRows,
+);
+await backToList();
 
 /* ---- 8. 拆工序：给还没拆的工单补工序 ---- */
 await clickTab('work-orders');

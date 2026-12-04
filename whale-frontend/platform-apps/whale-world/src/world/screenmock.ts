@@ -126,6 +126,9 @@ function appendTasks(order: MockRow, status = 'PLANNED'): void {
         : taskStatus === 'IN_PROGRESS' || taskStatus === 'PAUSED'
           ? Math.floor(perTask / 2)
           : 0;
+    /* 生产中的工序留两件不良：报工记录的"不良明细"段要有东西可看，
+       否则那张演示单永远只有一句空态，等于没做这个功能。 */
+    const defect = taskStatus === 'IN_PROGRESS' ? Math.min(2, reported) : 0;
     taskStore.push({
       id: taskSeq,
       taskNo: `TSK-202612-${String(taskSeq).slice(-4)}`,
@@ -138,8 +141,8 @@ function appendTasks(order: MockRow, status = 'PLANNED'): void {
       plannedQuantity: perTask,
       dispatchedQuantity: dispatched,
       reportedQuantity: reported,
-      qualifiedQuantity: reported,
-      defectQuantity: 0,
+      qualifiedQuantity: reported - defect,
+      defectQuantity: defect,
       completedQuantity: taskStatus === 'COMPLETED' ? perTask : 0,
       scrappedQuantity: 0,
       status: taskStatus,
@@ -167,6 +170,18 @@ export function pushMockTasks(order: MockRow): void {
 }
 
 /**
+ * 演示缺陷码：屏风上的下拉选项、报工明细的名称快照共用这一份。
+ *
+ * <p>与后端 `mes_md_defect_code` 同结构（`code` / `name`），所以屏风里
+ * `optionsValueKey: 'code'` 在演示模式与真接口下取到的是同一个值。</p>
+ */
+export const MOCK_DEFECT_CODES = [
+  { code: 'DF-SAND', name: '砂眼' },
+  { code: 'DF-SIZE', name: '尺寸超差' },
+  { code: 'DF-BURR', name: '毛刺' },
+];
+
+/**
  * 报工记录列表。
  *
  * @returns 报工行（同一份数组）
@@ -177,9 +192,20 @@ export function mockReports(): MockRow[] {
   /* 种子只给"已报过工"的任务各一条：任务表上累计报工 0 的任务却在报工记录里
      有单，是演示数据最容易被当成真 bug 的地方。 */
   for (const task of mockTasks()) {
-    const quantity = Number(task.reportedQuantity ?? 0);
-    if (quantity <= 0) continue;
-    reportStore.push(reportRow(task, quantity, 0, '演示数据：随任务种下'));
+    const qualified = Number(task.qualifiedQuantity ?? 0);
+    const defect = Number(task.defectQuantity ?? 0);
+    if (qualified + defect <= 0) continue;
+    reportStore.push(
+      reportRow(
+        task,
+        qualified,
+        defect,
+        '演示数据：随任务种下',
+        /* 有不良就带一条明细，与任务上的不良总数对得上：
+           种子里"不良 2 件但明细合计 0"是最容易被当成 bug 的假数据。 */
+        defect > 0 ? [{ defectCode: 'DF-SAND', quantity: defect }] : [],
+      ),
+    );
   }
   return reportStore;
 }
@@ -191,8 +217,15 @@ export function mockReports(): MockRow[] {
  * @param qualified 合格数量
  * @param defect 不良数量
  * @param remark 备注
+ * @param defects 不良明细（合计须等于不良数量）
  */
-function reportRow(task: MockRow, qualified: number, defect: number, remark: string): MockRow {
+function reportRow(
+  task: MockRow,
+  qualified: number,
+  defect: number,
+  remark: string,
+  defects: MockRow[] = [],
+): MockRow {
   reportSeq += 1;
   const today = new Date();
   const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(
@@ -217,6 +250,7 @@ function reportRow(task: MockRow, qualified: number, defect: number, remark: str
     reporter: '',
     reportedAt: stamp,
     remark,
+    defects,
   };
 }
 
@@ -231,6 +265,7 @@ function reportRow(task: MockRow, qualified: number, defect: number, remark: str
  * @param qualified 合格数量
  * @param defect 不良数量
  * @param remark 备注
+ * @param defects 不良明细
  * @returns 是否记上了（任务不存在时为 false）
  */
 export function pushMockReport(
@@ -238,13 +273,30 @@ export function pushMockReport(
   qualified: number,
   defect: number,
   remark: string,
+  defects: MockRow[] = [],
 ): boolean {
   const task = mockTasks().find((item) => Number(item.id) === taskId);
   if (!task) return false;
   task.reportedQuantity = Number(task.reportedQuantity ?? 0) + qualified + defect;
   task.qualifiedQuantity = Number(task.qualifiedQuantity ?? 0) + qualified;
   task.defectQuantity = Number(task.defectQuantity ?? 0) + defect;
-  mockReports().unshift(reportRow(task, qualified, defect, remark));
+  mockReports().unshift(
+    reportRow(
+      task,
+      qualified,
+      defect,
+      remark,
+      /* 名称与后端一致：按缺陷编码在演示缺陷码里查一次快照，查不到退回编码 */
+      defects.map((line) => {
+        const code = String(line.defectCode ?? '');
+        return {
+          defectCode: code,
+          defectName: MOCK_DEFECT_CODES.find((item) => item.code === code)?.name ?? code,
+          quantity: Number(line.quantity ?? 0),
+        };
+      }),
+    ),
+  );
   return true;
 }
 
@@ -434,6 +486,49 @@ export function mockBatchTrace(row: MockRow): MockRow {
     inbound: own.filter((movement) => movement.direction === 'IN'),
     outbound: own.filter((movement) => movement.direction === 'OUT'),
   };
+}
+
+/**
+ * 批次领用去向（演示）：与 `/mes/v1/execution/material-issue/by-batch` 同形。
+ *
+ * <p>数据源就是上面那张出库流水：一条 `PRODUCTION_ISSUE` 出库对应一张领料单，
+ * 领料单挂在某张工单的某道工序上。这样"出库去向"与"领用到工单"两段里的
+ * 单号是同一个——两段对不上，追溯就是在演两份不同的戏。</p>
+ *
+ * @param row 批次行
+ * @returns 领用去向（工单/工序/数量/时间）
+ */
+export function mockBatchIssues(row: MockRow): MockRow[] {
+  const batchNo = String(row.batchNo ?? '');
+  const itemCode = String(row.itemCode ?? '');
+  return mockMovements()
+    .filter(
+      (movement) =>
+        movement.direction === 'OUT' &&
+        String(movement.batchNo ?? '') === batchNo &&
+        String(movement.itemCode ?? '') === itemCode,
+    )
+    .map((movement, index) => {
+      /* 单号里取模落回真实存在的六张在制工单：编一个 WO-9999 只会在
+         "点开工单"这一步露馅 */
+      const digits = Number(String(movement.docNo ?? '').replace(/\D/g, '')) || index;
+      const seq = (digits % 6) + 1;
+      return {
+        issueNo: String(movement.docNo ?? ''),
+        issueType: 'ISSUE',
+        workOrderId: 7000 + seq - 1,
+        workOrderCode: `WO-202612-${String(seq).padStart(4, '0')}`,
+        workOrderName: '',
+        taskNo: `TSK-202612-${String(6000 + index).slice(-4)}`,
+        operationCode: ['OP10', 'OP20', 'OP30'][index % 3],
+        itemCode,
+        itemName: String(row.itemName ?? ''),
+        quantity: movement.quantity,
+        uom: '件',
+        batchNo,
+        issuedAt: movement.occurredAt,
+      };
+    });
 }
 
 /**

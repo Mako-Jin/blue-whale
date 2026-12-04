@@ -2,7 +2,9 @@ package com.bluewhale.mes.execution.service.impl;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.core.result.PageResult;
 import com.bluewhale.mes.dispatch.entity.MesWorkOrderTask;
 import com.bluewhale.mes.dispatch.mapper.MesWorkOrderTaskMapper;
 import com.bluewhale.mes.dispatch.service.MesTaskProgressService;
@@ -12,6 +14,7 @@ import com.bluewhale.mes.equipment.vo.MesEquipmentGateVO;
 import com.bluewhale.mes.execution.dto.MesExceptionActionRequest;
 import com.bluewhale.mes.execution.dto.MesExceptionCreateRequest;
 import com.bluewhale.mes.execution.dto.MesMaterialIssueRequest;
+import com.bluewhale.mes.execution.dto.MesReportQueryRequest;
 import com.bluewhale.mes.execution.dto.MesReportRequest;
 import com.bluewhale.mes.execution.dto.MesTaskActionRequest;
 import com.bluewhale.mes.execution.entity.MesExceptionAction;
@@ -29,8 +32,11 @@ import com.bluewhale.mes.execution.mapper.MesMaterialReturnMapper;
 import com.bluewhale.mes.execution.mapper.MesProductionReportMapper;
 import com.bluewhale.mes.execution.mapper.MesReportDefectMapper;
 import com.bluewhale.mes.execution.mapper.MesWipSnapshotMapper;
+import com.bluewhale.mes.execution.vo.MesBatchIssueVO;
 import com.bluewhale.mes.mapper.MesWorkOrderMapper;
+import com.bluewhale.mes.masterdata.entity.MesDefectCode;
 import com.bluewhale.mes.masterdata.entity.MesReasonCode;
+import com.bluewhale.mes.masterdata.mapper.MesDefectCodeMapper;
 import com.bluewhale.mes.masterdata.mapper.MesReasonCodeMapper;
 import com.bluewhale.mes.masterdata.mapper.MesStationMapper;
 import com.bluewhale.mes.trace.dto.MesLineSideOperationRequest;
@@ -47,6 +53,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -116,6 +123,9 @@ class MesExecutionServiceImplTest {
     private MesReasonCodeMapper reasonCodeMapper;
 
     @Mock
+    private MesDefectCodeMapper defectCodeMapper;
+
+    @Mock
     private MesTaskProgressService progressService;
 
     @Mock
@@ -135,7 +145,8 @@ class MesExecutionServiceImplTest {
         MybatisConfiguration configuration = new MybatisConfiguration();
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(configuration, "");
         for (Class<?> type : List.of(MesWorkOrderTask.class, MesProductionReport.class,
-                MesWipSnapshot.class, MesReasonCode.class, MesExceptionEvent.class)) {
+                MesReportDefect.class, MesWipSnapshot.class, MesReasonCode.class,
+                MesDefectCode.class, MesExceptionEvent.class)) {
             TableInfoHelper.initTableInfo(assistant, type);
         }
     }
@@ -211,14 +222,112 @@ class MesExecutionServiceImplTest {
         defect.setDefectCode("D1");
         defect.setQuantity(new BigDecimal("1"));
         request.setDefects(List.of(defect));
+        /* 前端只传编码，名称由后端按主数据补快照 */
+        MesDefectCode sand = new MesDefectCode();
+        sand.setCode("D1");
+        sand.setName("砂眼");
+        when(defectCodeMapper.selectList(any())).thenReturn(List.of(sand));
 
         executionService.report(request);
 
         verify(reportMapper).insert(any(MesProductionReport.class));
-        verify(reportDefectMapper).insert(any(MesReportDefect.class));
+        ArgumentCaptor<MesReportDefect> defectCaptor = ArgumentCaptor.forClass(MesReportDefect.class);
+        verify(reportDefectMapper).insert(defectCaptor.capture());
+        assertEquals("砂眼", defectCaptor.getValue().getDefectName());
         verify(wipMapper).insert(any(MesWipSnapshot.class));
         // 报工数量不再回写实体走乐观锁，避免并发下整单失败
         verify(taskMapper, never()).updateById(any(MesWorkOrderTask.class));
+    }
+
+    /**
+     * 批次领用去向：按批次号查领料单，补上工单与工序
+     */
+    @Test
+    @DisplayName("批次领用去向：领料单补工单与工序")
+    void issuesByBatchShouldJoinOrderAndTask() {
+        MesMaterialIssueLine line = new MesMaterialIssueLine();
+        line.setIssueId(101L);
+        line.setItemCode("MT-0001");
+        line.setItemName("青铜锭");
+        line.setBatchNo("B1");
+        line.setQuantity(new BigDecimal("5"));
+        when(materialIssueLineMapper.selectList(any())).thenReturn(List.of(line));
+
+        MesMaterialIssue issue = new MesMaterialIssue();
+        issue.setId(101L);
+        issue.setIssueNo("MIS-1");
+        issue.setWorkOrderId(1L);
+        issue.setTaskId(11L);
+        issue.setIssueType("ISSUE");
+        issue.setIssuedAt(LocalDateTime.now());
+        when(materialIssueMapper.selectBatchIds(any())).thenReturn(List.of(issue));
+
+        MesWorkOrder order = new MesWorkOrder();
+        order.setId(1L);
+        order.setCode("WO-202612-0001");
+        order.setName("青铜锭·第 1 批");
+        when(mesWorkOrderMapper.selectBatchIds(any())).thenReturn(List.of(order));
+
+        MesWorkOrderTask task = new MesWorkOrderTask();
+        task.setId(11L);
+        task.setTaskNo("TSK-202612-0001");
+        task.setOperationCode("OP10");
+        when(taskMapper.selectBatchIds(any())).thenReturn(List.of(task));
+
+        List<MesBatchIssueVO> views = executionService.issuesByBatch("B1", null);
+
+        assertEquals(1, views.size());
+        assertEquals("MIS-1", views.get(0).getIssueNo());
+        assertEquals("WO-202612-0001", views.get(0).getWorkOrderCode());
+        assertEquals("OP10", views.get(0).getOperationCode());
+        assertEquals(0, new BigDecimal("5").compareTo(views.get(0).getQuantity()));
+    }
+
+    /**
+     * 批次领用去向：空批次号直接拒绝，不查库
+     */
+    @Test
+    @DisplayName("批次领用去向：空批次号拒绝")
+    void issuesByBatchShouldRejectBlankBatchNo() {
+        BizException exception = assertThrows(BizException.class,
+                () -> executionService.issuesByBatch("  ", null));
+
+        assertEquals("biz.mes.execution.batch-no-required", exception.getMessageKey());
+        verify(materialIssueLineMapper, never()).selectList(any());
+    }
+
+    /**
+     * 报工分页：不良明细按报工单一次装配，没有明细的行返回空数组
+     */
+    @Test
+    @DisplayName("报工分页：不良明细按报工单装配，空明细为空数组")
+    void pageReportsShouldAttachDefectsByReport() {
+        MesProductionReport first = new MesProductionReport();
+        first.setId(1L);
+        first.setReportNo("RPT-1");
+        MesProductionReport second = new MesProductionReport();
+        second.setId(2L);
+        second.setReportNo("RPT-2");
+        Page<MesProductionReport> page = new Page<>(1, 10);
+        page.setRecords(List.of(first, second));
+        page.setTotal(2L);
+        when(reportMapper.selectPage(any(), any())).thenReturn(page);
+
+        MesReportDefect defect = new MesReportDefect();
+        defect.setReportId(1L);
+        defect.setDefectCode("D1");
+        defect.setDefectName("砂眼");
+        defect.setQuantity(new BigDecimal("2"));
+        when(reportDefectMapper.selectList(any())).thenReturn(List.of(defect));
+
+        PageResult<com.bluewhale.mes.execution.vo.MesProductionReportVO> result =
+                executionService.pageReports(new MesReportQueryRequest());
+
+        assertEquals(1, result.getRecords().get(0).getDefects().size());
+        assertEquals("砂眼", result.getRecords().get(0).getDefects().get(0).getDefectName());
+        // 没有明细的单不是 null：前端靠"数组长度"判断要不要画空态
+        assertNotNull(result.getRecords().get(1).getDefects());
+        assertTrue(result.getRecords().get(1).getDefects().isEmpty());
     }
 
     /**

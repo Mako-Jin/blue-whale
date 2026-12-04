@@ -39,12 +39,16 @@ import com.bluewhale.mes.execution.mapper.MesProductionReportMapper;
 import com.bluewhale.mes.execution.mapper.MesReportDefectMapper;
 import com.bluewhale.mes.execution.mapper.MesWipSnapshotMapper;
 import com.bluewhale.mes.execution.service.MesExecutionService;
+import com.bluewhale.mes.execution.vo.MesBatchIssueVO;
 import com.bluewhale.mes.execution.vo.MesExceptionVO;
 import com.bluewhale.mes.execution.vo.MesProductionReportVO;
+import com.bluewhale.mes.execution.vo.MesReportDefectVO;
 import com.bluewhale.mes.execution.vo.MesWipVO;
 import com.bluewhale.mes.mapper.MesWorkOrderMapper;
+import com.bluewhale.mes.masterdata.entity.MesDefectCode;
 import com.bluewhale.mes.masterdata.entity.MesReasonCode;
 import com.bluewhale.mes.masterdata.entity.MesStation;
+import com.bluewhale.mes.masterdata.mapper.MesDefectCodeMapper;
 import com.bluewhale.mes.masterdata.mapper.MesReasonCodeMapper;
 import com.bluewhale.mes.masterdata.mapper.MesStationMapper;
 import com.bluewhale.mes.trace.dto.MesLineSideOperationRequest;
@@ -58,7 +62,10 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * MES 生产执行应用服务实现
@@ -121,6 +128,8 @@ public class MesExecutionServiceImpl implements MesExecutionService {
     private final MesProductionReportMapper reportMapper;
 
     private final MesReportDefectMapper reportDefectMapper;
+
+    private final MesDefectCodeMapper defectCodeMapper;
 
     private final MesWipSnapshotMapper wipMapper;
 
@@ -251,7 +260,11 @@ public class MesExecutionServiceImpl implements MesExecutionService {
         MesWorkOrderTask current = latest == null ? task : latest;
         updateWip(current);
         progressService.refreshWorkOrder(current.getWorkOrderId());
-        return toReportVo(report);
+        /* 提交回执也把刚记下的明细带上：屏风点完"记下这批"要在同一口气里
+           显示"其中砂眼 2 件"，不该再发一次分页请求去把它捞回来。 */
+        MesProductionReportVO vo = toReportVo(report);
+        fillReportDefects(List.of(vo));
+        return vo;
     }
 
     /**
@@ -310,6 +323,7 @@ public class MesExecutionServiceImpl implements MesExecutionService {
         long size = Math.min(Math.max(request.getSize(), 1L), MAX_PAGE_SIZE);
         Page<MesProductionReport> page = reportMapper.selectPage(new Page<>(request.getCurrent(), size), wrapper);
         List<MesProductionReportVO> records = page.getRecords().stream().map(this::toReportVo).toList();
+        fillReportDefects(records);
         return PageResult.of(records, page.getTotal(), page.getCurrent(), page.getSize());
     }
 
@@ -391,6 +405,93 @@ public class MesExecutionServiceImpl implements MesExecutionService {
             issueLineSide(request, issue.getIssueNo());
         }
         return issue.getIssueNo();
+    }
+
+    @Override
+    public List<MesBatchIssueVO> issuesByBatch(String batchNo, String itemCode) {
+        if (!StringUtils.hasText(batchNo)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "biz.mes.execution.batch-no-required", "批次号不能为空");
+        }
+        List<MesMaterialIssueLine> lines = materialIssueLineMapper.selectList(
+                new LambdaQueryWrapper<MesMaterialIssueLine>()
+                        .eq(MesMaterialIssueLine::getBatchNo, batchNo)
+                        .eq(StringUtils.hasText(itemCode), MesMaterialIssueLine::getItemCode, itemCode)
+                        .orderByDesc(MesMaterialIssueLine::getId));
+        if (lines.isEmpty()) {
+            return List.of();
+        }
+        List<Long> issueIds = lines.stream()
+                .map(MesMaterialIssueLine::getIssueId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, MesMaterialIssue> issueById = materialIssueMapper.selectBatchIds(issueIds).stream()
+                .collect(Collectors.toMap(MesMaterialIssue::getId, item -> item, (left, right) -> left));
+        Map<Long, MesWorkOrder> orderById = ordersById(issueById.values().stream()
+                .map(MesMaterialIssue::getWorkOrderId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        Map<Long, MesWorkOrderTask> taskById = tasksById(issueById.values().stream()
+                .map(MesMaterialIssue::getTaskId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        List<MesBatchIssueVO> views = new java.util.ArrayList<>(lines.size());
+        for (MesMaterialIssueLine line : lines) {
+            MesMaterialIssue issue = issueById.get(line.getIssueId());
+            /* 单据被删（逻辑删）时明细还在：没有单号就没有"去了哪"，宁可少一行也不造假行 */
+            if (issue == null) {
+                continue;
+            }
+            MesWorkOrder order = orderById.get(issue.getWorkOrderId());
+            MesWorkOrderTask task = taskById.get(issue.getTaskId());
+            MesBatchIssueVO vo = new MesBatchIssueVO();
+            vo.setIssueNo(issue.getIssueNo());
+            vo.setIssueType(issue.getIssueType());
+            vo.setWorkOrderId(issue.getWorkOrderId());
+            vo.setWorkOrderCode(order == null ? null : order.getCode());
+            vo.setWorkOrderName(order == null ? null : order.getName());
+            vo.setTaskId(issue.getTaskId());
+            vo.setTaskNo(task == null ? null : task.getTaskNo());
+            vo.setOperationCode(task == null ? null : task.getOperationCode());
+            vo.setItemCode(line.getItemCode());
+            vo.setItemName(line.getItemName());
+            vo.setQuantity(line.getQuantity());
+            vo.setUom(line.getUom());
+            vo.setBatchNo(line.getBatchNo());
+            vo.setIssuedAt(issue.getIssuedAt());
+            views.add(vo);
+        }
+        return views;
+    }
+
+    /**
+     * 批量取工单（一次查询）。
+     *
+     * @param ids 工单 ID，可为空
+     * @return ID → 工单
+     */
+    private Map<Long, MesWorkOrder> ordersById(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return mesWorkOrderMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(MesWorkOrder::getId, item -> item, (left, right) -> left));
+    }
+
+    /**
+     * 批量取工序任务（一次查询）。
+     *
+     * @param ids 任务 ID，可为空
+     * @return ID → 任务
+     */
+    private Map<Long, MesWorkOrderTask> tasksById(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return taskMapper.selectBatchIds(ids).stream()
+                .collect(Collectors.toMap(MesWorkOrderTask::getId, item -> item, (left, right) -> left));
     }
 
     /**
@@ -512,22 +613,50 @@ public class MesExecutionServiceImpl implements MesExecutionService {
     /**
      * 写入不良明细
      *
+     * <p>名称是<b>快照</b>：前端（屏风）只传缺陷编码，名称在这里按主数据补一次。
+     * 主数据后来改了名，历史报工仍应显示当时那个名字，所以这里写进去的是副本，
+     * 不是从主数据 join 出来的引用。</p>
+     *
      * @param reportId 报工 ID
      * @param defects  不良明细
      */
     private void insertDefects(Long reportId, List<MesReportRequest.DefectItem> defects) {
-        if (defects == null) {
+        if (defects == null || defects.isEmpty()) {
             return;
         }
+        Map<String, String> nameByCode = defectNameSnapshot(defects);
         for (MesReportRequest.DefectItem item : defects) {
             MesReportDefect defect = new MesReportDefect();
             defect.setReportId(reportId);
             defect.setDefectCode(item.getDefectCode());
             defect.setDefectName(StringUtils.hasText(item.getDefectName())
-                    ? item.getDefectName() : item.getDefectCode());
+                    ? item.getDefectName()
+                    : nameByCode.getOrDefault(item.getDefectCode(), item.getDefectCode()));
             defect.setQuantity(item.getQuantity());
             reportDefectMapper.insert(defect);
         }
+    }
+
+    /**
+     * 按缺陷编码批量取名称（一次查询，不按行发）。
+     *
+     * @param defects 不良明细
+     * @return 编码 → 名称；主数据里没有的编码不在结果里
+     */
+    private Map<String, String> defectNameSnapshot(List<MesReportRequest.DefectItem> defects) {
+        List<String> codes = defects.stream()
+                .map(MesReportRequest.DefectItem::getDefectCode)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .toList();
+        if (codes.isEmpty()) {
+            return Map.of();
+        }
+        return defectCodeMapper.selectList(new LambdaQueryWrapper<MesDefectCode>()
+                        .in(MesDefectCode::getCode, codes))
+                .stream()
+                .filter(item -> item.getCode() != null && item.getName() != null)
+                .collect(Collectors.toMap(MesDefectCode::getCode, MesDefectCode::getName, (left, right) -> left));
     }
 
     /**
@@ -859,6 +988,49 @@ public class MesExecutionServiceImpl implements MesExecutionService {
         vo.setReporter(report.getReporter());
         vo.setReportedAt(report.getReportedAt());
         vo.setRemark(report.getRemark());
+        vo.setDefects(List.of());
+        return vo;
+    }
+
+    /**
+     * 批量装配不良明细：一次查询按 reportId 分组回填，避免每行一次 SQL。
+     *
+     * <p>明细为空时保持 {@code List.of()}，不写成 null——前端用"数组长度"判断
+     * 该不该画空态，null 会让"这批没有不良"和"明细没取到"看起来一样。</p>
+     *
+     * @param records 报工视图（可能为空）
+     */
+    private void fillReportDefects(List<MesProductionReportVO> records) {
+        if (records == null || records.isEmpty()) {
+            return;
+        }
+        List<Long> reportIds = records.stream().map(MesProductionReportVO::getId).filter(Objects::nonNull).toList();
+        if (reportIds.isEmpty()) {
+            return;
+        }
+        Map<Long, List<MesReportDefectVO>> grouped = reportDefectMapper
+                .selectList(new LambdaQueryWrapper<MesReportDefect>()
+                        .in(MesReportDefect::getReportId, reportIds)
+                        .orderByAsc(MesReportDefect::getId))
+                .stream()
+                .collect(Collectors.groupingBy(MesReportDefect::getReportId,
+                        Collectors.mapping(this::toDefectVo, Collectors.toList())));
+        for (MesProductionReportVO vo : records) {
+            vo.setDefects(grouped.getOrDefault(vo.getId(), List.of()));
+        }
+    }
+
+    /**
+     * 不良明细实体转视图
+     *
+     * @param defect 明细实体
+     * @return 明细视图
+     */
+    private MesReportDefectVO toDefectVo(MesReportDefect defect) {
+        MesReportDefectVO vo = new MesReportDefectVO();
+        vo.setDefectCode(defect.getDefectCode());
+        vo.setDefectName(defect.getDefectName());
+        vo.setQuantity(defect.getQuantity());
         return vo;
     }
 

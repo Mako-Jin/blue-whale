@@ -12,6 +12,7 @@ import com.bluewhale.mes.execution.dto.MesReportQueryRequest;
 import com.bluewhale.mes.execution.dto.MesReportRequest;
 import com.bluewhale.mes.execution.dto.MesTaskActionRequest;
 import com.bluewhale.mes.execution.service.MesExecutionService;
+import com.bluewhale.mes.execution.vo.MesBatchIssueVO;
 import com.bluewhale.mes.execution.vo.MesProductionReportVO;
 import com.bluewhale.mes.execution.vo.MesWipVO;
 import jakarta.validation.Valid;
@@ -172,6 +173,20 @@ public class MesExecutionController {
     @AuditLog(operation = "MES 领料登记", type = OperateType.CREATE, targetType = TARGET_TYPE)
     public Result<String> issueMaterial(@Valid @RequestBody MesMaterialIssueRequest request) {
         return Result.ok(executionService.issueMaterial(request));
+    }
+
+    /**
+     * 按批次查领用去向（正向追溯：这批料领到了哪几张工单）
+     *
+     * @param batchNo  批次号
+     * @param itemCode 物料编码（可选）
+     * @return 领用去向
+     */
+    @GetMapping("/material-issue/by-batch")
+    @RequirePermission("sys:mes:execution:list")
+    public Result<List<MesBatchIssueVO>> issuesByBatch(@RequestParam String batchNo,
+                                                       @RequestParam(required = false) String itemCode) {
+        return Result.ok(executionService.issuesByBatch(batchNo, itemCode));
     }
 
     /**

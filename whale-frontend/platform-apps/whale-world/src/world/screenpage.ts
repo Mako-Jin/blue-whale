@@ -29,12 +29,14 @@ import type { OverviewChart, OverviewSnapshot } from './overview.types';
 import type {
   ScreenActionSpec,
   ScreenColumn,
+  ScreenDetailSectionSpec,
   ScreenFieldSpec,
   ScreenFormSpec,
   ScreenListPageSpec,
 } from './screenpages';
 import type { ScreenTone } from './screen';
 import {
+  MOCK_DEFECT_CODES,
   mockBatchTrace,
   mockBatches,
   mockReports,
@@ -267,6 +269,18 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     state: 'idle' | 'loading' | 'ready' | 'error';
     error: string;
   } = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+  /**
+   * 段级取数缓存（详见 {@link ScreenDetailSectionSpec.path}）。
+   *
+   * <p>key 是「单据 id + 段 source」：同一张单重新打开时直接复用，切到别的单
+   * 不会串段。只在详情重新打开时整体清空——段数据属于一次"看这张单"。</p>
+   */
+  const sectionCache = new Map<
+    string,
+    { state: 'loading' | 'ready' | 'error'; items: Row[] }
+  >();
+  /** 已经发出去的段级请求：详情重绘很频繁，不挡住会一发一串同样的请求 */
+  const sectionInflight = new Set<string>();
   let mocked = false;
   let mockData: Row[] | null = null;
   /** 这批演示数据属于哪张页：切标签后不重取就会拿采购单的行去填工单的列 */
@@ -1058,7 +1072,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
    * <p>取不到就留一句"主数据取不到"，而不是让整张表单打不开：至少人还知道
    * 这个功能存在、也看得见问题出在主数据上。</p>
    */
-  async function fillRemoteOptions(select: HTMLSelectElement, field: ScreenFieldSpec): Promise<void> {
+  async function fillRemoteOptions(
+    select: HTMLSelectElement,
+    field: {
+      key: string;
+      optionsPath?: string;
+      optionsValueKey?: string;
+      optionsLabelKey?: string;
+    },
+  ): Promise<void> {
     const path = field.optionsPath;
     if (!path) return;
     if (mocked) {
@@ -1099,12 +1121,24 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       const td = h('td');
       if (field.width) td.style.width = field.width;
       if (field.align === 'right') td.style.textAlign = 'right';
+      const seeded = values?.[field.key];
+      const initial = seeded !== undefined && seeded !== null ? String(seeded) : field.value;
+      /* 下拉行（报工的不良明细选缺陷编码）：选项要么来自主数据，要么退化成一个
+         "主数据取不到"的提示项——空下拉会让人以为这道工序没有缺陷可选。 */
+      if (field.kind === 'select') {
+        const select = h('select', 'bws-input');
+        select.dataset.field = field.key;
+        select.appendChild(new Option(t('请选择'), ''));
+        if (initial !== undefined && initial !== '') select.value = initial;
+        if (field.optionsPath) void fillRemoteOptions(select, field);
+        td.appendChild(select);
+        tr.appendChild(td);
+        continue;
+      }
       const input = h('input', 'bws-input');
       input.type = field.kind === 'number' ? 'number' : field.kind === 'date' ? 'date' : 'text';
       input.dataset.field = field.key;
       if (field.kind === 'number') input.min = String(field.min ?? 0);
-      const seeded = values?.[field.key];
-      const initial = seeded !== undefined && seeded !== null ? String(seeded) : field.value;
       if (initial !== undefined) input.value = initial;
       if (field.readOnly) {
         input.readOnly = true;
@@ -1254,11 +1288,24 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       const lines: Row[] = [];
       for (const tr of trs) {
         const line: Row = {};
+        /* 先判这一行到底动过没有：没动过的空行是"没填明细"，不是"缺了必填"。
+           按字段逐个判必填，会让"不良 0 但明细默认留了一行"直接提交不了——
+           而这恰恰是最常见的报工（全合格）。 */
         let filled = false;
         for (const field of spec.lines.fields) {
           const control = tr.querySelector<HTMLInputElement>(`[data-field="${field.key}"]`);
+          if ((control?.value ?? '').trim() !== '') {
+            filled = true;
+            break;
+          }
+        }
+        if (!filled) {
+          for (const el of tr.querySelectorAll('.bws-input.is-bad')) el.classList.remove('is-bad');
+          continue;
+        }
+        for (const field of spec.lines.fields) {
+          const control = tr.querySelector<HTMLInputElement>(`[data-field="${field.key}"]`);
           const raw = control?.value.trim() ?? '';
-          if (raw) filled = true;
           if (raw === '') {
             control?.classList.toggle('is-bad', Boolean(field.required));
             if (field.required && !bad) bad = field.label;
@@ -1508,10 +1555,33 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     }
 
     /* 分段表格（追溯的入库/出库）：数据在详情响应里，一段一个数组。
+       配了 path 的段自己发一次请求（跨模块数据，一个响应装不下）。
        缺权限的那段整段不画——"看不见"和"确实没有"画成同一张空表就是骗人。 */
     for (const section of spec.detailSections ?? []) {
       if (lacksPermission(section.permission, options)) continue;
-      const raw = detail.data[section.source];
+      if (lacksPermission(section.pathPermission, options)) continue;
+      const owner = detail.row ?? row;
+      const key = sectionKey(section, owner);
+      let raw: unknown;
+      let sectionState: 'idle' | 'loading' | 'ready' | 'error' = 'ready';
+      if (section.path) {
+        if (mocked) {
+          raw = section.mock?.(owner) ?? [];
+        } else {
+          const cached = sectionCache.get(key);
+          if (cached) {
+            raw = cached.items;
+            sectionState = cached.state;
+          } else {
+            raw = [];
+            sectionState = 'loading';
+            void ensureSection(section, owner, key);
+          }
+        }
+      } else {
+        raw = detail.data[section.source];
+        sectionState = detail.state;
+      }
       const items = Array.isArray(raw) ? (raw as Row[]) : [];
       detailBody.appendChild(
         h(
@@ -1529,10 +1599,10 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
             /* 一屏里有好几段：空态不能把剩下的地方全占了，否则"这批没出库"
                看起来像整页没内容 */
             'bwsp-empty is-inline',
-            detail.state === 'loading'
+            sectionState === 'loading' || sectionState === 'idle'
               ? t('取其中…')
-              : detail.state === 'error'
-                ? t('读取失败，明细不可用')
+              : sectionState === 'error'
+                ? t(section.errorText ?? '读取失败，明细不可用')
                 : t(section.emptyText ?? '没有记录'),
           ),
         );
@@ -1707,10 +1777,49 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     return { ...(inner as Row), ...data };
   }
 
+  /** 段级缓存的键：单据 id + 段名。切到别的单不会串段，重开同一张单直接复用 */
+  function sectionKey(
+    section: ScreenDetailSectionSpec,
+    owner: Record<string, unknown> | null,
+  ): string {
+    const idKey = activeSpec()?.idKey ?? 'id';
+    return `${owner ? String(owner[idKey] ?? '') : ''}|${section.source}`;
+  }
+
+  /**
+   * 段级取数：只有配了 `path` 的段会走到这里。
+   *
+   * <p>失败只把这一段标成"读不到"，不把整张详情打成错误页——批次信息与
+   * 入库/出库流水都还在，少一段不该让人以为整个追溯坏了。</p>
+   */
+  async function ensureSection(
+    section: ScreenDetailSectionSpec,
+    owner: Row,
+    key: string,
+  ): Promise<void> {
+    if (!section.path || sectionInflight.has(key) || sectionCache.has(key)) return;
+    sectionInflight.add(key);
+    sectionCache.set(key, { state: 'loading', items: [] });
+    const result = await getJson(section.path(owner));
+    sectionInflight.delete(key);
+    if (disposed) return;
+    const payload = result.data as { records?: Row[] } | Row[] | null;
+    const items = Array.isArray(payload) ? payload : (payload?.records ?? []);
+    sectionCache.set(key, {
+      state: result.ok ? 'ready' : 'error',
+      items: result.ok ? items : [],
+    });
+    const current = detail.row ?? detail.data;
+    /* 只在还看着这张单时重绘：人可能已经切走，重绘会把当前界面冲掉 */
+    if (detail.open && current && sectionKey(section, current) === key) paintMain();
+  }
+
   async function openDetail(row: Row): Promise<void> {
     const spec = activeSpec();
     if (!spec) return;
     act = { busy: null, done: '', error: '' };
+    /* 换了单就换一套段数据：上一张单的"领用到工单"留在这里会被当成本单的 */
+    sectionCache.clear();
     detail = { open: true, row, data: row, list: null, state: 'ready', error: '' };
     paintMain();
     /* 演示数据：需要拆包的详情（批次追溯）没有真接口可打，用本地流水现算一份。
@@ -1920,6 +2029,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
   backBtn.addEventListener('click', () => {
     if (!engaged()) return;
+    sectionCache.clear();
     detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
     act = { busy: null, done: '', error: '' };
     paintMain();
@@ -2037,6 +2147,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         value: String(index + 1),
         label: t(name),
       }));
+    }
+    /* 缺陷码用编码做值（与后端 `MesMasterDataVO.code` 对齐）：
+       演示里选的编码会原样进报工命令体，和后端补名称的快照是同一条路。 */
+    if (key === 'defectCode') {
+      return MOCK_DEFECT_CODES.map((item) => ({ value: item.code, label: t(item.name) }));
     }
     return ['中枢仓', '东市仓'].map((name, index) => ({
       value: String(index + 1),
@@ -2259,6 +2374,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       mocked = true;
       mockData = mockRows();
       mockPageKey = activeSpec()?.key ?? null;
+      sectionCache.clear();
       detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
       form = { open: false, busy: false, error: '', done: '' };
       formSpec = null;

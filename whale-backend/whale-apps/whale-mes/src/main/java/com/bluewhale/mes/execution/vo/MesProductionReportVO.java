@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 报工记录视图对象
@@ -60,4 +61,12 @@ public class MesProductionReportVO {
 
     /** 备注 */
     private String remark;
+
+    /**
+     * 不良明细。
+     *
+     * <p>没有不良时是空数组而不是 null：前端按「数组长度」决定画几段空态，
+     * null 会让"没填明细"和"明细没取到"看起来一样。</p>
+     */
+    private List<MesReportDefectVO> defects;
 }
