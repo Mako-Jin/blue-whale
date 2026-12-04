@@ -87,6 +87,7 @@ import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
 import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
 import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
+import { pickInteractionHint } from './interaction-hint';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -3397,6 +3398,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
+  /** 屏风题头：题头文字是屏风页写的，取不到就退回通名 */
+  const screenTitleOf = (screen) =>
+    screen ? (screen.el.querySelector('.bws-title')?.textContent ?? ct('屏风')) : null;
+
   function updateInteractionHint() {
     if (screens.isControlling()) {
       nearbyScreen = null;
@@ -3406,70 +3411,33 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return;
     }
 
-    /* 殿内：只剩两条提示——阅卷 / 出殿。传送门、城门楼、导览在殿里都无意义，
-       一并清空，免得玩家在厅里看到"按 E 打开传送门"却找不到门。 */
+    /* 优先级表见 interaction-hint.ts：屏风 > 殿门槛 > 传送门 > 城门楼，
+       同层次命中就合并成一条，所以这里只负责"找最近"，不判顺序。 */
     if (indoorActive) {
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
       nearbyHallEntry = null;
       nearbyGate = null;
-      if (nearbyScreen) {
-        const title = nearbyScreen.el.querySelector('.bws-title')?.textContent ?? ct('屏风');
-        setPortalHint(
-          true,
-          ctf('按 <b>E</b> 阅卷 · {title}', { title: `<span>${title}</span>` }),
-        );
-      } else {
-        setPortalHint(true, ct('WASD 游览 · 走近公案按 <b>E</b> 阅卷 · <b>Esc</b> 出殿'));
-      }
-      return;
+    } else {
+      nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
+      nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
+    }
+    const portal = !indoorActive && nearestPortal && nearestPortalDist < 7 ? nearestPortal : null;
+    if (!indoorActive && !nearbyScreen && !nearbyHallEntry && !portal) {
+      nearbyGate = nearestGate(player.pos.x, player.pos.z);
     }
 
-    /* 门槛在屏风外侧 7.5 米：先看到"可入殿"，再走近才切到"可阅卷"。
-       两者同时命中时不抢提示，合并成一条——玩家站在屏风前也能直接进殿。 */
-    nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
-    nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
-    if (nearbyScreen) {
-      const title = nearbyScreen.el.querySelector('.bws-title')?.textContent ?? ct('屏风');
-      const base = ctf('按 <b>E</b> 或点击进入 · {title}', {
-        title: `<span>${title}</span>`,
-      });
-      setPortalHint(true, nearbyHallEntry ? `${base} &nbsp;·&nbsp; ${ct('按 <b>Enter</b> 入殿')}` : base);
-      nearbyGate = null;
-      return;
-    }
-    if (nearbyHallEntry) {
-      const entryName = `<span>${cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)}</span>`;
-      /* 传送门就落在殿门槛半径内（户部实测两者只差 2.5 米）：只报"入殿"，
-         玩家不知道脚下还能按 E 开传送门；两条都成立时并列写出来。 */
-      const portalHere = nearestPortal && nearestPortalDist < 7;
-      setPortalHint(
-        true,
-        portalHere
-          ? ctf('按 <b>Enter</b> 入殿 · 按 <b>E</b> 打开传送门 · {name}', { name: entryName })
-          : ctf('按 <b>Enter</b> 入殿 · {name}', { name: entryName }),
-      );
-      nearbyGate = null;
-      return;
-    }
-    if (nearestPortal && nearestPortalDist < 7) {
-      setPortalHint(
-        true,
-        ctf('按 <b>E</b> 打开传送门 · {name}', {
-          name: `<span>${cityName(nearestPortal.nodeKey, nearestPortal.name)}</span>`,
-        }),
-      );
-      nearbyGate = null;
-      return;
-    }
-    /* 城门楼（S5/T5.10）：网关在城里的化身，只有地标、没有内页。
-       文案刻意不写"进入"——写"过门"才是真的（按 E 开的是传送门列表）。 */
-    nearbyGate = nearestGate(player.pos.x, player.pos.z);
-    if (nearbyGate) {
-      const hint = gateHintText(nearbyGate.spec);
-      setPortalHint(true, `${ct(hint.lead)} · <span>${ct(hint.name)}</span>`);
-      return;
-    }
-    setPortalHint(false, '');
+    const hint = pickInteractionHint({
+      controlling: false,
+      indoor: indoorActive,
+      screenTitle: screenTitleOf(nearbyScreen),
+      hallName:
+        nearbyHallEntry && !indoorActive
+          ? cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)
+          : null,
+      portalName: portal ? cityName(portal.nodeKey, portal.name) : null,
+      gate: nearbyGate ? gateHintText(nearbyGate.spec) : null,
+    });
+    setPortalHint(hint.show, hint.html);
   }
 
   function updateLabels() {

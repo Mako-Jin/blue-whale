@@ -1,0 +1,97 @@
+/**
+ * 交互提示的优先级（自 city.ts 抽出，纳入类型检查）。
+ *
+ * <p>脚下可能同时压着屏风、殿门、传送门、城门楼，但提示条只有一条位置。
+ * 这里把「谁压谁」定死成一张优先级表：</p>
+ * <ol>
+ *   <li>屏风页接管视角时全部隐藏（此时按 E 是屏风自己的事）；</li>
+ *   <li>殿内只剩「阅卷 / 出殿」，传送门、城门楼、导览在殿里都无意义；</li>
+ *   <li>殿门槛与屏风同时命中时不抢提示，合并成一条；</li>
+ *   <li>传送门落在殿门槛内（户部实测只差 2.5 米）时，两条并列写出来；</li>
+ *   <li>城门楼只报「过门」，不写「进入」——网关在城里只有地标、没有内页。</li>
+ * </ol>
+ *
+ * <p>入参都是**已解析好的名字**（`cityName` / `gateHintText` / 屏风标题都走
+ * 过词表），本模块只负责拼 HTML 与决定显示与否。</p>
+ */
+import { ct, ctf } from './city-terms';
+
+export interface InteractionHintInput {
+  /** 屏风页正在接管视角 */
+  controlling: boolean;
+  /** 是否在殿内 */
+  indoor: boolean;
+  /** 4.6 米内屏风的题头（已过词表） */
+  screenTitle: string | null;
+  /** 6.5 米内殿门的显示名（已过 cityName） */
+  hallName: string | null;
+  /** 7 米内传送门的显示名（已过 cityName） */
+  portalName: string | null;
+  /** 脚下的城门楼（已过 gateHintText） */
+  gate: { lead: string; name: string } | null;
+}
+
+export interface InteractionHint {
+  show: boolean;
+  /** 直接写进提示条的 innerHTML（只含 <b>/<span>） */
+  html: string;
+}
+
+const HIDDEN: InteractionHint = { show: false, html: '' };
+
+/**
+ * 按优先级选出这一帧要显示的提示。
+ *
+ * @returns 永不返回 null：无提示时返回 `{ show: false, html: '' }`
+ */
+export function pickInteractionHint(input: InteractionHintInput): InteractionHint {
+  if (input.controlling) return HIDDEN;
+
+  /* 殿内：只剩两条提示——阅卷 / 出殿。 */
+  if (input.indoor) {
+    if (input.screenTitle) {
+      return {
+        show: true,
+        html: ctf('按 <b>E</b> 阅卷 · {title}', { title: `<span>${input.screenTitle}</span>` }),
+      };
+    }
+    return { show: true, html: ct('WASD 游览 · 走近公案按 <b>E</b> 阅卷 · <b>Esc</b> 出殿') };
+  }
+
+  /* 门槛在屏风外侧 7.5 米：先看到"可入殿"，再走近才切到"可阅卷"。
+     两者同时命中时不抢提示，合并成一条——玩家站在屏风前也能直接进殿。 */
+  if (input.screenTitle) {
+    const base = ctf('按 <b>E</b> 或点击进入 · {title}', {
+      title: `<span>${input.screenTitle}</span>`,
+    });
+    return {
+      show: true,
+      html: input.hallName ? `${base} &nbsp;·&nbsp; ${ct('按 <b>Enter</b> 入殿')}` : base,
+    };
+  }
+
+  if (input.hallName) {
+    const entryName = `<span>${input.hallName}</span>`;
+    /* 传送门就落在殿门槛半径内时，只报"入殿"玩家不知道脚下还能按 E 开传送门，
+       两条都成立就并列写出来。 */
+    return {
+      show: true,
+      html: input.portalName
+        ? ctf('按 <b>Enter</b> 入殿 · 按 <b>E</b> 打开传送门 · {name}', { name: entryName })
+        : ctf('按 <b>Enter</b> 入殿 · {name}', { name: entryName }),
+    };
+  }
+
+  if (input.portalName) {
+    return {
+      show: true,
+      html: ctf('按 <b>E</b> 打开传送门 · {name}', { name: `<span>${input.portalName}</span>` }),
+    };
+  }
+
+  if (input.gate) {
+    return { show: true, html: `${input.gate.lead} · <span>${input.gate.name}</span>` };
+  }
+
+  return HIDDEN;
+}

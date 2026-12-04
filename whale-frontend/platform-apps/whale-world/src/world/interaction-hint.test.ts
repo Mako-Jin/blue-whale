@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { UI_LANG_STORAGE_KEY } from '@bluewhale/whale-auth';
+import { pickInteractionHint, type InteractionHintInput } from './interaction-hint';
+
+const EMPTY: InteractionHintInput = {
+  controlling: false,
+  indoor: false,
+  screenTitle: null,
+  hallName: null,
+  portalName: null,
+  gate: null,
+};
+
+describe('interaction-hint', () => {
+  beforeEach(() => {
+    const store = new Map<string, string>([[UI_LANG_STORAGE_KEY, 'zh-CN']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+    });
+  });
+
+  it('屏风页接管视角时全部隐藏', () => {
+    const hint = pickInteractionHint({
+      ...EMPTY,
+      controlling: true,
+      screenTitle: '河工图',
+      hallName: '户部',
+    });
+    expect(hint).toEqual({ show: false, html: '' });
+  });
+
+  it('殿内只报阅卷/出殿，传送门与城门楼一律不出现', () => {
+    const screen = pickInteractionHint({ ...EMPTY, indoor: true, screenTitle: '河工图' });
+    expect(screen.show).toBe(true);
+    expect(screen.html).toContain('阅卷');
+    expect(screen.html).toContain('河工图');
+
+    const empty = pickInteractionHint({ ...EMPTY, indoor: true, portalName: '南薰門' });
+    expect(empty.html).toContain('出殿');
+    expect(empty.html).not.toContain('传送门');
+  });
+
+  it('屏风与殿门槛同时命中时合并成一条（不抢提示）', () => {
+    const hint = pickInteractionHint({ ...EMPTY, screenTitle: '河工图', hallName: '户部' });
+    expect(hint.html).toContain('点击进入');
+    // 合并后只留"按 Enter 入殿"，不再重复殿名（殿名留给入殿那一条）
+    expect(hint.html).toContain('Enter');
+    expect(hint.html).not.toContain('户部');
+  });
+
+  it('殿门槛内压着传送门时并列写出来（户部实测只差 2.5 米）', () => {
+    const withPortal = pickInteractionHint({ ...EMPTY, hallName: '户部', portalName: '南薰門' });
+    expect(withPortal.html).toContain('入殿');
+    expect(withPortal.html).toContain('打开传送门');
+    const without = pickInteractionHint({ ...EMPTY, hallName: '户部' });
+    expect(without.html).not.toContain('打开传送门');
+  });
+
+  it('传送门优先于城门楼；都没有则隐藏', () => {
+    const gate = { lead: '按 <b>E</b> 过门', name: '望江門' };
+    const portal = pickInteractionHint({ ...EMPTY, portalName: '南薰門', gate });
+    expect(portal.html).toContain('打开传送门');
+    expect(portal.html).not.toContain('过门');
+
+    const onlyGate = pickInteractionHint({ ...EMPTY, gate });
+    expect(onlyGate.show).toBe(true);
+    expect(onlyGate.html).toContain('望江門');
+
+    expect(pickInteractionHint(EMPTY)).toEqual({ show: false, html: '' });
+  });
+});
