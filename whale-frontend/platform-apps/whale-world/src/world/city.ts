@@ -87,7 +87,7 @@ import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import { projectLabelToScreen } from './label-projection';
 import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
-import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
+import { createQuestUi } from './quest-ui';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
 import { stepQualityTune } from './quality-tune';
@@ -1482,190 +1482,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   paintNpcLabels();
 
   /* ---- 城民委托 ----
-   * 状态机自己管存档（localStorage），这里只管三件事：把玩家位置喂进去、
-   * 把头顶标记画对、把追踪面板刷新。 */
+   * 状态机自己管存档（localStorage）；头顶标记、追踪面板、距离节流的实现
+   * 全在 quest-ui.ts（有单测）。这里只把它接到场景上：名牌表、面板容器、
+   * 玩家位置与宿主能力（toast / 小鲸宝 / 问话面板晚到句柄）。 */
   const quests = createQuestSystem();
-
-  /** 头顶委托标记：! 可接 · ? 可交 · · 进行中（只画状态，不带数字，远处也认得出） */
-  function paintQuestMarks() {
-    for (const n of npcs.list) {
-      const el = npcLabels.get(n.def.id);
-      if (!el) {
-        continue;
-      }
-      const mine = quests.forGiver(n.def.id);
-      let mark = '';
-      let kind = '';
-      if (mine.some((q) => quests.stateOf(q.id) === 'ready')) {
-        mark = '?';
-        kind = 'ready';
-      } else if (mine.some((q) => quests.stateOf(q.id) === 'available')) {
-        mark = '!';
-        kind = 'offer';
-      } else if (mine.some((q) => quests.stateOf(q.id) === 'active')) {
-        mark = '·';
-        kind = 'active';
-      }
-      let badge = el.querySelector('.bww-nlabel-quest');
-      if (!mark) {
-        badge?.remove();
-        delete el.dataset.quest;
-        continue;
-      }
-      if (!badge) {
-        badge = document.createElement('div');
-        badge.className = 'bww-nlabel-quest';
-        el.appendChild(badge);
-      }
-      badge.textContent = mark;
-      el.dataset.quest = kind;
-    }
-  }
-
-  /* ---- 委托追踪面板（右侧、城图之下） ---- */
   const questHud = document.getElementById('bww-quest');
-  /** questId -> 这一行的距离元素，每帧只改 textContent，不重建 DOM */
-  const questHudRows = new Map();
-
-  function renderQuestHud() {
-    if (!questHud) {
-      return;
-    }
-    questHudRows.clear();
-    const list = quests.active();
-    const rows = buildQuestRows(quests);
-    if (rows.length === 0) {
-      questHud.innerHTML = '';
-      questHud.classList.remove('bww-show');
-      return;
-    }
-    questHud.innerHTML = rows
-      .map(
-        (
-          row,
-        ) => `<div class="bww-quest-row${row.ready ? ' is-ready' : ''}" data-quest-row="${row.id}">
-        <div class="bww-quest-row-top"><b>${row.title}</b><i>${row.done}/${row.total}</i></div>
-        <div class="bww-quest-row-goal">${row.goal}</div>
-        <div class="bww-quest-row-dist" data-quest-dist="${row.id}">—</div>
-      </div>`,
-      )
-      .join('');
-    questHud.classList.add('bww-show');
-    for (const item of list) {
-      const el = questHud.querySelector(`[data-quest-dist="${item.quest.id}"]`);
-      if (el) {
-        questHudRows.set(item.quest.id, { el, item });
-      }
-    }
-  }
-
-  /** 距离刷新节流：每帧改 DOM 文字没有意义，4Hz 足够读 */
-  let questDistTimer = 0;
-  function updateQuestHud(dt) {
-    if (questHudRows.size === 0) {
-      return;
-    }
-    questDistTimer -= dt;
-    if (questDistTimer > 0) {
-      return;
-    }
-    questDistTimer = 0.25;
-    for (const row of questHudRows.values()) {
-      const step = row.item.nextStep;
-      // 可交时目标不再是地点，而是"人在哪儿"——所以改报委托人距离
-      let tx = 0;
-      let tz = 0;
-      let ok = false;
-      if (step) {
-        tx = step.x;
-        tz = step.z;
-        ok = true;
-      } else {
-        const giver = npcs.list.find((n) => n.def.id === row.item.quest.giver);
-        if (giver) {
-          tx = giver.pos.x;
-          tz = giver.pos.z;
-          ok = true;
-        }
-      }
-      if (!ok) {
-        row.el.textContent = '';
-        continue;
-      }
-      const d = Math.hypot(player.pos.x - tx, player.pos.z - tz);
-      // 可交时不再报"还差多少米"，那句话已经没意义了
-      // 距离每秒重算四遍，所以走 ctf 直接换模板 + 填数，不经过词表里再登记一条带数字的句子
-      row.el.textContent = questRowHint(!!step, d);
-    }
-  }
-
-  /** 接取/交付后统一收尾：标记、面板、对话里的卡片一起刷新 */
-  function syncQuestUi() {
-    paintQuestMarks();
-    renderQuestHud();
-    npcChat?.refreshQuests();
-  }
-
-  function questGiverName(npcId) {
-    const name = npcs.list.find((n) => n.def.id === npcId)?.def.name;
-    return ct(name ?? '委托人');
-  }
-
-  /** 交给问话面板的委托卡（面板只画，不做判断）——模型见 quest-view.ts */
-  function questCardsFor(npcId) {
-    return questCards(quests, npcId);
-  }
-
-  function handleQuestAction(npcId, questId, action) {
-    const def = quests.defs.find((q) => q.id === questId);
-    if (!def) {
-      return;
-    }
-    if (action === 'accept') {
-      quests.accept(questId);
-      showToast(
-        ctf('接下委托 · {title}', { title: ct(def.title) }),
-        ctf('{count} 处要走 · 右键点地即可前往', { count: def.steps.length }),
-      );
-      npcChat?.say(ct('路上留神。都走完了回来找我。'));
-      whaleSay(
-        ctf('接着了：{title}。头一处是「{label}」。', {
-          title: ct(def.title),
-          label: ct(def.steps[0].label),
-        }),
-      );
-    } else if (action === 'report') {
-      quests.complete(questId);
-      npcChat?.say(ct(def.done));
-      showToast(ctf('委托已成 · {title}', { title: ct(def.title) }), ct(def.reward));
-      whaleSay(
-        ctf('{name}把「{reward}」给主公了。', {
-          name: questGiverName(npcId),
-          reward: ct(def.reward),
-        }),
-      );
-    }
-    syncQuestUi();
-  }
-
-  /* ---- 推进：每帧喂位置，达成一步给一次回执 ---- */
-  function updateQuests(dt) {
-    const events = quests.tick(player.pos.x, player.pos.z);
-    for (const ev of events) {
-      if (ev.kind === 'step') {
-        showToast(ctf('委托 · {title}', { title: ct(ev.quest.title) }), `${ct(ev.label)} ✓`);
-      } else {
-        showToast(
-          ctf('委托可回禀 · {title}', { title: ct(ev.quest.title) }),
-          ctf('回去找{name}复命', { name: questGiverName(ev.quest.giver) }),
-        );
-      }
-    }
-    if (events.length > 0) {
-      syncQuestUi();
-    }
-    updateQuestHud(dt);
-  }
+  const questUi = createQuestUi({
+    quests,
+    npcs,
+    labels: npcLabels,
+    hud: questHud,
+    playerPos: () => ({ x: player.pos.x, z: player.pos.z }),
+    toast: showToast,
+    whaleSay,
+    getNpcChat: () => npcChat,
+  });
 
   /* ---- 城中声景 ----
    * 浏览器禁止无手势播放，所以这里只建对象不出声，等第一次按键/点击再 unlock。
@@ -1998,8 +1829,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     ? mountNpcChat(chatEl, {
         brain,
         // 面板只负责画：能不能接、能不能交，全由 quests 状态机说了算
-        quests: (npcId) => questCardsFor(npcId),
-        onQuestAction: (npcId, questId, action) => handleQuestAction(npcId, questId, action),
+        quests: (npcId) => questUi.cardsFor(npcId),
+        onQuestAction: (npcId, questId, action) => questUi.handleAction(npcId, questId, action),
         onOpenChange: (open, persona) => {
           setTalking(open && persona ? persona.id : null);
           if (open) {
@@ -2011,8 +1842,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     : null;
 
   // 委托标记要在面板挂好之后再画一次（首次渲染时 npcChat 可能还不存在）
-  paintQuestMarks();
-  renderQuestHud();
+  questUi.paintMarks();
+  questUi.renderHud();
 
   /** 正在对话的 NPC：停步并转身看向玩家 */
   let talkingId = null;
@@ -3496,7 +3327,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
     if (!indoorActive) {
-      updateQuests(dt);
+      questUi.update(dt);
       updateWalkMarker(dt);
     }
     // 脚步声跟速度走：静止时 update 内部会自己归零，不必在外面判。
@@ -3600,7 +3431,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       renderGuideHud();
       paintNpcLabels();
       paintPeerLabels();
-      renderQuestHud();
+      questUi.renderHud();
       npcChat?.relabel();
       charPanel?.relabel();
       sayPanel?.relabel();
@@ -4128,15 +3959,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }));
     window.__bwwQuestAccept = (id) => {
       quests.accept(id);
-      syncQuestUi();
+      questUi.sync();
     };
     window.__bwwQuestComplete = (id) => {
       quests.complete(id);
-      syncQuestUi();
+      questUi.sync();
     };
     window.__bwwQuestReset = () => {
       quests.reset();
-      syncQuestUi();
+      questUi.sync();
     };
     /* NPC 坐标：e2e 要"走到韩五身边按 F"，而他是巡逻的，位置不固定 */
     window.__bwwNpcs = () =>
