@@ -117,6 +117,15 @@ import { createOrrery, fetchPublishedScene, fetchSceneMarkers, type OrreryHandle
 import { createSceneEnv, type SceneEnv } from './env';
 import { createPostFx, type PostFx } from './postfx';
 import { createSky, type SkyState } from './env-sky';
+import {
+  LANTERN_BASE_COLOR,
+  LANTERN_LIT_COLOR,
+  SEASON_GROUND_TINT,
+  computeSky,
+  createSkyFrame,
+  crownColor,
+  stepWeatherMix,
+} from './climate';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -372,10 +381,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     haze: 0,
     stars: 0,
   };
-  const ENV_MOON_COLOR = new THREE.Color(0x9fb2ff);
-  /* 云受光/背光色的逐帧计算底稿（getHex 后写进 envState，避免每帧 new Color） */
-  const cloudLightCol = new THREE.Color();
-  const cloudShadeCol = new THREE.Color();
 
   /* 工具栏、HUD、各种面板都是 #bww-scene 的**兄弟节点**（React 里同一层渲染），
    * 不在 host 里面。所有按 data-action 找按钮的代码必须从页面根查，
@@ -4034,82 +4039,47 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
   refreshToolbarLabels();
 
+  const seasonScratch = new THREE.Color();
   function applySeason() {
     const c = vegetation.colorSeason[world.season];
-    const dummy = new THREE.Color();
     for (let i = 0; i < vegetation.crowns.count; i++) {
-      dummy
-        .copy(c)
-        .offsetHSL(
-          Math.sin(i * 12.9898) * 0.5 * 0.06,
-          Math.sin(i * 7.233) * 0.5 * 0.09,
-          Math.sin(i * 3.117) * 0.5 * 0.1,
-        );
-      vegetation.crowns.setColorAt(i, dummy);
+      crownColor(c, i, seasonScratch);
+      vegetation.crowns.setColorAt(i, seasonScratch);
     }
     if (vegetation.crowns.instanceColor) vegetation.crowns.instanceColor.needsUpdate = true;
-    const groundTint = [
-      new THREE.Color(0xc8e8a8),
-      new THREE.Color(0xffffff),
-      new THREE.Color(0xe8c98a),
-      new THREE.Color(0xc8d8e8),
-    ];
-    groundMat.color.copy(groundTint[world.season]);
+    groundMat.color.setHex(SEASON_GROUND_TINT[world.season]);
   }
 
   /* ==========================================================================
    * 14. 昼夜与天气
+   *
+   * <p>日角、天光色、雾浓度、云量、星空强度的数学全在 climate.ts（纯函数，
+   * 有单测）；这里只负责把一帧快照 copy 到灯光 / 雾 / envState / postfx 上。
    * ========================================================================== */
-  const SKY_DAY_TOP = new THREE.Color(0x2c6cb0);
-  const SKY_DAY_BOT = new THREE.Color(0xc4e2f7);
-  const SKY_NIGHT_TOP = new THREE.Color(0x030612);
-  const SKY_NIGHT_BOT = new THREE.Color(0x0a1730);
-  const SKY_DUSK_TOP = new THREE.Color(0x2b2350);
-  const SKY_DUSK_BOT = new THREE.Color(0xf08a3c);
+  const skyFrame = createSkyFrame();
+  const LANTERN_BASE = new THREE.Color(LANTERN_BASE_COLOR);
+  const LANTERN_LIT = new THREE.Color(LANTERN_LIT_COLOR);
 
-  const fogColor = new THREE.Color();
+  function updateSky() {
+    const f = computeSky(skyFrame, world);
+    world.sunDir.copy(f.sunDir);
 
-  function updateSky(dt) {
-    const ang = world.time * Math.PI * 2 - Math.PI / 2;
-    // 太阳沿东→西弧线
-    const sunDir = world.sunDir
-      .set(Math.cos(ang) * 0.85, Math.sin(ang), 0.42 * Math.cos(ang * 0.5))
-      .normalize();
+    /* 平行光方向由 position→target 决定：位置只在阴影更新帧同步（见 animate
+       的节流块）——若每帧移动灯光却不重渲阴影贴图，贴图内容会与灯位错位。 */
+    sunLight.intensity = f.sunIntensity;
+    sunLight.color.copy(f.sunColor);
+    moonLight.position.copy(f.sunDir).multiplyScalar(-220);
+    moonLight.intensity = f.moonIntensity;
 
-    const h = sunDir.y; // -1..1
-    const dayF = smooth(h, -0.06, 0.34);
-    const duskF = 1 - smooth(Math.abs(h), 0.02, 0.42);
+    hemi.intensity = f.hemiIntensity;
+    hemi.color.copy(f.hemiColor);
 
-    const top = new THREE.Color().copy(SKY_NIGHT_TOP).lerp(SKY_DAY_TOP, dayF);
-    const bot = new THREE.Color().copy(SKY_NIGHT_BOT).lerp(SKY_DAY_BOT, dayF);
-    top.lerp(SKY_DUSK_TOP, duskF * 0.75);
-    bot.lerp(SKY_DUSK_BOT, duskF * 0.8);
-
-    const haze = world.weatherMix[3];
-
-    // 平行光方向由 position→target 决定：位置只在阴影更新帧同步（见 animate
-    // 的节流块）——若每帧移动灯光却不重渲阴影贴图，贴图内容会与灯位错位。
-    sunLight.intensity = lerp(0.05, 2.5, dayF);
-    const sunCol = new THREE.Color(0xffe0b0).lerp(new THREE.Color(0xfff6e0), smooth(h, 0, 0.4));
-    sunLight.color.copy(sunCol).lerp(new THREE.Color(0xff8a3c), duskF * 0.7);
-
-    moonLight.position.copy(sunDir).multiplyScalar(-220);
-    moonLight.intensity = lerp(0.55, 0.0, dayF);
-
-    hemi.intensity = lerp(0.06, 0.2, dayF);
-    hemi.color.copy(new THREE.Color(0x2a3f6b).lerp(new THREE.Color(0xa8ccff), dayF));
-
-    const starsOpacity = clamp(1 - dayF * 1.5, 0, 0.95) * (1 - haze * 0.9);
-
-    fogColor.copy(bot).lerp(new THREE.Color(0x8f9aa0), haze * 0.6);
-    scene.fog.color.copy(fogColor);
-    scene.fog.density =
-      lerp(0.0016, 0.0052, haze) + world.weatherMix[1] * 0.0016 + world.weatherMix[2] * 0.0012;
+    scene.fog.color.copy(f.fogColor);
+    scene.fog.density = f.fogDensity;
 
     // 灯笼夜间点亮
-    const lanternOn = 1 - dayF;
-    matLantern.color.copy(new THREE.Color(0x4a3226).lerp(new THREE.Color(0xff5a3c), lanternOn));
-    matLanternGlow.opacity = 0.05 + lanternOn * 0.2;
+    matLantern.color.copy(LANTERN_BASE).lerp(LANTERN_LIT, f.lanternOn);
+    matLanternGlow.opacity = 0.05 + f.lanternOn * 0.2;
 
     /* 门楼檐灯的照明：一盏点光跟到最近的门楼外侧，50m 内才点（超出即熄灭）。
      * 灯位取门楼中轴外 7m、高 13m——城台立面、匾额、门洞上沿都在照射角内。 */
@@ -4130,52 +4100,37 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           13,
           best.z + Math.cos(best.yaw) * 7,
         );
-        gateLight.intensity = lanternOn * 120 * clamp(1 - d / 50, 0, 1);
+        gateLight.intensity = f.lanternOn * 120 * clamp(1 - d / 50, 0, 1);
       } else {
         gateLight.intensity = 0;
       }
     }
 
-    waterUniforms.uSky.value.copy(bot).multiplyScalar(1.0);
+    waterUniforms.uSky.value.copy(f.horizon).multiplyScalar(1.0);
     visibleSky.mesh.position.copy(camera.position);
 
     /* ---------------------------------------------------------------- 渲染增强同步
-     * 后处理昼夜风味 + IBL 节流重烘。IBL 接管漫射后 hemi 只补死角（上面已压到 0.06~0.2）。
-     * lanternOn 复用上面灯笼段的声明。 */
-    postfx.setBloom(lerp(0.22, 0.7, lanternOn));
-    postfx.setVignette(lerp(0.32, 0.55, lanternOn));
-    gradeShadowTint.setHex(0x1a2440).lerp(new THREE.Color(0x2a1f3e), duskF * 0.6);
-    postfx.setTint(gradeShadowTint, gradeHighTint, lerp(0.22, 0.3, duskF));
+     * 后处理昼夜风味 + IBL 节流重烘。IBL 接管漫射后 hemi 只补死角（上面已压到 0.06~0.2）。 */
+    postfx.setBloom(f.bloom);
+    postfx.setVignette(f.vignette);
+    gradeShadowTint.copy(f.shadowTint);
+    postfx.setTint(gradeShadowTint, gradeHighTint, f.tintBlend);
 
-    /* ---------------------------------------------------- skyState（批3 合并）
+    /* ---------------------------------------------------- envState（批3 合并）
      * 可见天空与 PMREM env 共用一份快照：白天太阳方向烘日景，夜里换月亮方向——
      * env-sky 的 moonK 判据 uSunIntensity<1 会自动带月盘月海与星空，环境光与
      * 主天空永远同源。visibleSky 每帧 update（uniform 拷贝，开销可忽略）。 */
-    const night = h < -0.02;
-    envState.top.copy(top);
-    envState.horizon.copy(bot);
-    envState.ground.copy(bot).multiplyScalar(0.3);
-    if (night) {
-      envState.sunDir.copy(sunDir).multiplyScalar(-1); // 月亮在太阳对面
-      envState.sunColor.copy(ENV_MOON_COLOR);
-      envState.sunIntensity = 0.15;
-      envState.stars = starsOpacity;
-    } else {
-      envState.sunDir.copy(sunDir);
-      envState.sunColor.copy(sunCol);
-      envState.sunIntensity = 1;
-      envState.stars = 0;
-    }
-    envState.haze = haze;
-    /* 云量：晴天给一点底云，雨/雪按 weatherMix 加厚；受光色随昼夜与太阳色走 */
-    envState.cloud = clamp(0.22 + world.weatherMix[1] * 0.7 + world.weatherMix[2] * 0.55, 0, 0.95);
-    cloudLightCol
-      .setHex(0xffffff)
-      .lerp(sunCol, 0.35)
-      .multiplyScalar(0.2 + dayF * 0.8);
-    envState.cloudLight = cloudLightCol.getHex();
-    cloudShadeCol.setHex(0x9aa4b0).multiplyScalar(0.15 + dayF * 0.85);
-    envState.cloudShade = cloudShadeCol.getHex();
+    envState.top.copy(f.top);
+    envState.horizon.copy(f.horizon);
+    envState.ground.copy(f.horizon).multiplyScalar(0.3);
+    envState.sunDir.copy(f.envSunDir);
+    envState.sunColor.copy(f.envSunColor);
+    envState.sunIntensity = f.envSunIntensity;
+    envState.stars = f.envStars;
+    envState.haze = f.haze;
+    envState.cloud = f.cloud;
+    envState.cloudLight = f.cloudLight.getHex();
+    envState.cloudShade = f.cloudShade.getHex();
     visibleSky.update(envState);
     visibleSky.tick(clock.t);
 
@@ -4187,7 +4142,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (env && clock.t - lastEnvAt > envIntervalSec) {
       lastEnvAt = clock.t;
       scene.environment = env.update(envState);
-      scene.environmentIntensity = lerp(0.55, 0.85, dayF);
+      scene.environmentIntensity = f.environmentIntensity;
     }
   }
 
@@ -4978,11 +4933,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   function updateWeather(dt) {
-    const target = [0, 0, 0, 0];
-    target[world.weather] = 1;
-    for (let i = 0; i < 4; i++) {
-      world.weatherMix[i] = lerp(world.weatherMix[i], target[i], 1 - Math.exp(-dt * 2.2));
-    }
+    stepWeatherMix(world.weatherMix, world.weather, dt);
     const wet = world.weatherMix[1];
     updateParticles(rain, dt, camera, wet * 0.9);
     updateParticles(snow, dt, camera, world.weatherMix[2] * 0.95);
@@ -5057,7 +5008,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (!world.paused) world.time = (world.time + dt * world.daySpeed) % 1;
     waterUniforms.uTime.value = clock.t;
 
-    updateSky(dt);
+    updateSky();
     // 阴影节流（S8/B8）：2048→1024 + 每 0.5s / 玩家每走 3m 才重渲一次。
     // 灯位只在更新帧同步，否则贴图内容与灯位错位（updateSky 已不再逐帧挪灯）。
     // 昼夜 150s 一圈，0.5s 内太阳只走 1.2°，阴影转向看不出来；±44m 阴影盒
