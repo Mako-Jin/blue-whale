@@ -59,15 +59,14 @@ export const QUEST_TERMS: Record<string, string> = {
   巡到内城门洞: 'Patrol to the Inner City gate arch',
   巡到外城门洞: 'Patrol to the Outer City gate arch',
 
-  // ---- 四 · 乐坊听一曲（货郎陈九） ----
-  '乐坊东边新搭了座戏台，今晚开台。主公得闲去三级看台上坐一坐——灯亮、琴起，才算真听过这一曲。':
-    'A stage has just been built east of the Music Hall, and it opens tonight. If you have time, my lord, sit on the three-tier stand — lamps lit and strings playing, that is when you have truly heard a tune.',
-  '戏台在乐坊东侧，看台前立着四根灯柱。走到灯下坐一坐便算。':
-    'The stage is east of the Music Hall, with four lamp posts before the stand. Sitting under the lamps is enough.',
-  '主公眉梢都松快了，是听完曲回来的吧？':
-    'You look lighter, my lord — you came back from the music, did you not?',
-  '那便好。往后夜里开台，主公只管去，位子我替主公留着。':
-    'Good. On any night the stage opens, just go — I will keep a seat for you.',
+  // ---- 四 · 乐坊听一曲（琴师阿箬） ----
+  '主公来得正好。今晚这一段是《平沙》，先到台前看台上坐定——灯亮了、弦起了，再回来与我说话。':
+    'You come at the right moment, my lord. Tonight it is "Level Sand" — first take a seat on the stand before the stage. Once the lamps are lit and the strings begin, come back and speak with me.',
+  '看台就在台前，寻个灯下的位子坐一坐，听我起完这一曲。':
+    'The stand is right before the stage. Find a seat under the lamps and hear this piece through.',
+  '主公听完了？这一段可还入耳？': 'You heard it through, my lord? Did this piece please you?',
+  '那便好。往后夜里开台，主公只管来，台前第一位给主公留着。':
+    'Good. On any night the stage opens, just come — the first seat before the stage is kept for you.',
   '乐坊的铜拨片 · 开台前可先入席':
     'A bronze plectrum from the Music Hall · early seat before the show',
   到乐坊戏台的看台坐下听一曲: 'Sit on the Music Hall stand and hear a tune',
