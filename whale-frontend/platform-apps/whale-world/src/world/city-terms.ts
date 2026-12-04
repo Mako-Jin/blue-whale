@@ -581,6 +581,10 @@ export const CITY_TEMPLATES: Record<string, string> = {
   入殿: 'Enter hall',
   '按 <b>Enter</b> 入殿': 'Press <b>Enter</b> to enter',
   '按 <b>Enter</b> 入殿 · {name}': 'Press <b>Enter</b> to enter · {name}',
+  /* 殿门槛与传送门重叠时（户部两者只差 2.5 米）合并成一条：
+     只报"入殿"会让站在传送门上的玩家以为这里不能开传送门。 */
+  '按 <b>Enter</b> 入殿 · 按 <b>E</b> 打开传送门 · {name}':
+    'Press <b>Enter</b> to enter · <b>E</b> for portals · {name}',
   '已入殿 · {name}': 'Entered · {name}',
   '走近公案按 E 阅卷 · Esc 出殿': 'Approach the desk, press E to read · Esc to leave',
   '本殿暂无内页 · 四处看看 · Esc 出殿': 'No ledger wired yet · look around · Esc to leave',

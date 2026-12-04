@@ -132,6 +132,14 @@ import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hu
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
+import {
+  MODEL_BASE,
+  createSwapBatch,
+  loadModelBatch,
+  mountSwapBatch,
+  regSwap,
+} from './city-assets';
+import { createWhalePet, whaleIdlePose } from './whale-pet';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -1008,169 +1016,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * ========================================================================== */
   /** 匾额贴图见 ./textures#plaqueTexture（i18n 动态纹理，换语言时重生成）。 */
 
-  /**
-   * 建造一座宫殿。
-   * @param {{x:number,z:number,w:number,d:number,name:string,roof:number,body?:number,yaw?:number,scale?:number}} cfg
-   */
   /* ---- S9 资产替换（只换皮不换骨）----
    * 配置了的建筑异步加载 GLB 模型换掉程序化网格：碰撞/寻路/屏风锚点仍走
    * city-layout.json 的逻辑数据（模型外形与其同构，Blender 脚本按同一套
    * w/d/scale 参数建，tools/blender/*.py）；匾额是 i18n 动态纹理，不烘进
    * 模型、换模后保留。low 档（SwiftShader e2e）不加载，路径零变化。 */
-  // 注意：BASE_URL 可能无尾斜杠（qiankun 注入场景观测到 '/world'），直接拼会变成
-  // '/worldassets/...' 全部 404——P1/P2 的换模曾因此静默失败整整两批。
-  const MODEL_BASE = `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models`;
-  /* 资产注册表：nodeKey → GLB 文件名（tools/blender/hall-variants.json 清单生成，
-   * 同尺寸同色对的殿共享一个变体文件，由 loadModelBatch 按文件分批合批）。 */
-  const HALL_MODEL_FILES: Record<string, string> = {
-    [MAIN_HALL.nodeKey]: 'main-hall.glb',
-    // 皇城内：八中枢配殿 + 南广场两角小阁（小阁 w6/d5/s0.5，勿套配殿模型）
-    'shumi-hall': 'side-hall.glb',
-    'duzhi-hall': 'side-hall.glb',
-    'cangshu-hall': 'side-hall.glb',
-    'shichen-hall': 'side-hall.glb',
-    'zhengshi-hall': 'side-hall.glb',
-    'kaogong-hall': 'side-hall.glb',
-    'tongzheng-hall': 'side-hall.glb',
-    'qiju-hall': 'side-hall.glb',
-    'dianji-pavilion': 'pavilion.glb',
-    'yuheng-pavilion': 'pavilion.glb',
-    // 内城十二坊（绿顶红墙五殿共用 hall-hubu，其余按色顶/色墙一殿一变体）
-    'hubu-hall': 'hall-hubu.glb',
-    'jiangzuo-bureau': 'hall-hubu.glb',
-    'yingzao-bureau': 'hall-hubu.glb',
-    'mengfu-hall': 'hall-hubu.glb',
-    'xuanfu-court': 'hall-hubu.glb',
-    'gongbu-hall': 'hall-gongbu.glb',
-    'libu-hall': 'hall-libu.glb',
-    'libu-ritual-hall': 'hall-libu-ritual.glb',
-    'bingbu-hall': 'hall-bingbu.glb',
-    'hanlin-academy': 'hall-hanlin.glb',
-    'xingtan-hall': 'hall-xingtan.glb',
-    'shibosi-hall': 'hall-shibosi.glb',
-    // 外城九处
-    'yuefang-stage': 'hall-yuefang.glb',
-    'yingxi-stage': 'hall-yingxi.glb',
-    'qingyi-stage': 'hall-qingyi.glb',
-    'youyi-stage': 'hall-youyi.glb',
-    'chuanxin-stage': 'hall-chuanxin.glb',
-    'yutu-stage': 'hall-yutu.glb',
-    'guanxing-stage': 'hall-guanxing.glb',
-    'zhinang-stage': 'hall-zhinang.glb',
-    'wenku-stage': 'hall-wenku.glb',
-  };
+  /* 资产换模（GLB 皮）已抽到 ./city-assets：MODEL_BASE / HALL_MODEL_FILES /
+     reprojectBoxUV / loadModelBatch / regSwap / mountSwapBatch。换皮不换骨——
+     碰撞、寻路、屏风锚点仍走 city-layout.json，匾额（i18n 动态纹理）不烘进模型。 */
 
   /**
-   * 按**世界坐标**重铺盒式 UV：拿顶点法线挑主轴，把该面投到对应的两个世界轴上，
-   * 再除以 `meters` 得到「每 4 米一循环」的贴图密度。
-   *
-   * <p>Blender 导出的每个 box 面的 UV 都是 0..1，砖纹贴上去会被拉成整面一块
-   * （20 米宽的城台正面 = 一张砖纹放大 20 倍）。门楼换模后城台要和两侧城墙
-   * 用同一张 matWall，UV 必须按米重铺，砖缝才对得上。</p>
+   * 建造一座宫殿。
+   * @param cfg 坐标、面宽/进深、配色、朝向与缩放（取自 city-layout.json）
    */
-  function reprojectBoxUV(geo: THREE.BufferGeometry, meters: number) {
-    const pos = geo.attributes.position;
-    const nor = geo.attributes.normal;
-    const uv = geo.attributes.uv;
-    if (!pos || !nor || !uv) return;
-    for (let i = 0; i < pos.count; i++) {
-      const ax = Math.abs(nor.getX(i));
-      const ay = Math.abs(nor.getY(i));
-      const az = Math.abs(nor.getZ(i));
-      const x = pos.getX(i);
-      const y = pos.getY(i);
-      const z = pos.getZ(i);
-      if (ay >= ax && ay >= az) uv.setXY(i, x / meters, z / meters);
-      else if (ax >= az) uv.setXY(i, z / meters, y / meters);
-      else uv.setXY(i, x / meters, y / meters);
-    }
-    uv.needsUpdate = true;
-  }
-
-  /** 批量换模入口：同一资产多实例只 load 一次，加载后把各实例几何按实例
-   *  矩阵烘进世界坐标、按材质合并成大 mesh 挂到 parent——N 实例 × M 材质
-   *  只占 M 个 draw call，与程序化合批同量级。strip 组中除 keep（匾额）外
-   *  的程序化几何被替换并释放；strip 省略时只叠加（门楼：结构在构建期已
-   *  跳过）。加载失败静默兜底：程序化几何原样保留。
-   *
-   *  @param matMap 可选：把 GLB 里的材质名（wall/ashlar/red…）换成城里的共享
-   *         材质。门楼必须给——否则城台用 GLB 自带的浅灰纯色，和两侧的
-   *         砖纹城墙站在一起就是「一块白板堵在门洞上」。
-   *  @param uvMeters 可选：给 matMap 换上的材质重铺世界坐标 UV（砖纹按米）。 */
-  function loadModelBatch(
-    url: string,
-    entries: { matrix: THREE.Matrix4; strip?: THREE.Group; keep?: THREE.Object3D }[],
-    parent: THREE.Object3D,
-    matMap?: Record<string, THREE.Material>,
-    uvMeters = 0,
-  ) {
-    new GLTFLoader().load(
-      url,
-      (gltf) => {
-        const src: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
-        gltf.scene.updateMatrixWorld(true);
-        gltf.scene.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (mesh.isMesh) {
-            // 把节点自身 TRS 烘进顶点：Blender 导出的 box 部件尺寸在节点 scale 上，
-            // 不烘的话合并后全部塌成 1³ 方块（石狮/门/窗曾因此消失）。
-            src.push({
-              geo: mesh.geometry.clone().applyMatrix4(mesh.matrixWorld),
-              mat: mesh.material as THREE.Material,
-            });
-          }
-        });
-        if (!src.length) return;
-        for (const e of entries) {
-          if (!e.strip) continue;
-          for (const child of [...e.strip.children]) {
-            if (child === e.keep) continue;
-            e.strip.remove(child);
-            child.traverse((o) => {
-              const mesh = o as THREE.Mesh;
-              if (mesh.isMesh) {
-                mesh.geometry.dispose();
-                const m = mesh.material;
-                if (Array.isArray(m)) m.forEach((mm) => mm.dispose());
-                else m.dispose();
-              }
-            });
-          }
-        }
-        const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
-        const pick = (m: THREE.Material) => {
-          if (!matMap) return m;
-          const key = (m.name || '').split('.')[0].toLowerCase();
-          return matMap[key] ?? m;
-        };
-        for (const e of entries) {
-          for (const s of src) {
-            const g = s.geo.clone().applyMatrix4(e.matrix);
-            if (uvMeters > 0) reprojectBoxUV(g, uvMeters);
-            const mat = pick(s.mat);
-            const list = byMat.get(mat);
-            if (list) list.push(g);
-            else byMat.set(mat, [g]);
-          }
-        }
-        for (const [mat, geos] of byMat) {
-          const merged = mergeGeometries(geos, false);
-          geos.forEach((g) => g.dispose());
-          if (!merged) continue;
-          const mesh = new THREE.Mesh(merged, mat);
-          mesh.castShadow = true;
-          mesh.receiveShadow = true;
-          mesh.name = url.slice(url.lastIndexOf('/') + 1); // e2e 诊断：能认出合并网格来自哪个资产
-          parent.add(mesh);
-        }
-      },
-      undefined,
-      () => {
-        /* 加载失败静默保留程序化几何兜底：首帧即有形，不白屏不报错弹窗 */
-      },
-    );
-  }
-
   function createPalace(cfg) {
     const { x, z, w, d, name } = cfg;
     const scale = cfg.scale ?? 1;
@@ -1330,28 +1188,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   palaceGroup.add(mainHall);
 
   // S9/P2 资产换模登记：全部殿宇按 nodeKey 查注册表，同文件实例合并成一批
-  const swapByUrl = new Map<
-    string,
-    { matrix: THREE.Matrix4; strip: THREE.Group; keep?: THREE.Object3D }[]
-  >();
-  const regSwap = (
-    nodeKey: string | undefined,
-    yaw: number,
-    x: number,
-    z: number,
-    strip: THREE.Group,
-  ) => {
-    const file = nodeKey ? HALL_MODEL_FILES[nodeKey] : undefined;
-    if (!file) return;
-    const list = swapByUrl.get(file) ?? [];
-    list.push({
-      matrix: new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z),
-      strip,
-      keep: strip.userData.plaque,
-    });
-    swapByUrl.set(file, list);
-  };
-  regSwap(MAIN_HALL.nodeKey, MAIN_HALL.yaw, MAIN_HALL.x, MAIN_HALL.z, mainHall);
+  const swapByUrl = createSwapBatch();
+  const swap = (nodeKey: string | undefined, yaw: number, x: number, z: number, g: THREE.Group) =>
+    regSwap(swapByUrl, nodeKey, yaw, x, z, g);
+  swap(MAIN_HALL.nodeKey, MAIN_HALL.yaw, MAIN_HALL.x, MAIN_HALL.z, mainHall);
 
   // 皇城内配殿
   SIDE_HALLS.forEach((hall) => {
@@ -1368,7 +1208,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       yaw: hall.yaw,
     });
     palaceGroup.add(g);
-    regSwap(hall.nodeKey, hall.yaw, hall.x, hall.z, g);
+    swap(hall.nodeKey, hall.yaw, hall.x, hall.z, g);
   });
 
   /* ---- 内城十二坊（对应业务子系统，坐标与配色来自 city-layout.json） ---- */
@@ -1389,7 +1229,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
     palaceGroup.add(g);
     palaces.push({ ...p, group: g });
-    regSwap(p.nodeKey, p.yaw, p.x, p.z, g);
+    swap(p.nodeKey, p.yaw, p.x, p.z, g);
   });
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
@@ -1415,9 +1255,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   // S9/P2：全城殿宇批量换模（low 档不加载，e2e 路径零变化；失败静默兑底）
   if (quality !== 'low') {
-    for (const [file, entries] of swapByUrl) {
-      loadModelBatch(`${MODEL_BASE}/${file}`, entries, palaceGroup);
-    }
+    mountSwapBatch(swapByUrl, palaceGroup);
   }
 
   /* ---- 坊墙 + 坊门（十二坊各一圈矮墙，朝圆心一侧开坊门挂匾额） ----
@@ -2503,94 +2341,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 10. 小鲸宝
    * ========================================================================== */
-  const whale = new THREE.Group();
-  let whaleTail = null;
-  let whaleFlukes = [];
-  {
-    const bodyMat = M(0x3f8fce, {
-      roughness: 0.42,
-      metalness: 0.08,
-      emissive: 0x0b2d4a,
-      emissiveIntensity: 0.55,
-    });
-    const bellyMat = M(0xd7ecf9, { roughness: 0.55 });
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x0a0f14 });
-
-    const body = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 20), bodyMat);
-    body.scale.set(1.05, 0.94, 1.85);
-    body.castShadow = true;
-    whale.add(body);
-
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), bellyMat);
-    belly.scale.set(0.88, 0.72, 1.62);
-    belly.position.set(0, -0.22, 0.05);
-    whale.add(belly);
-
-    // 头部隆起
-    const headBump = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 14), bodyMat);
-    headBump.scale.set(1, 0.9, 1.1);
-    headBump.position.set(0, 0.32, -1.05);
-    whale.add(headBump);
-
-    // 眼睛
-    for (const s of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), eyeMat);
-      eye.position.set(s * 0.72, 0.12, -0.98);
-      whale.add(eye);
-      const shine = new THREE.Mesh(
-        new THREE.SphereGeometry(0.045, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      );
-      shine.position.set(s * 0.76, 0.18, -1.05);
-      whale.add(shine);
-    }
-
-    // 胸鳍
-    for (const s of [-1, 1]) {
-      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.15, 4), bodyMat);
-      fin.position.set(s * 1.02, -0.16, -0.35);
-      fin.rotation.z = s * 1.2;
-      fin.rotation.x = 0.35;
-      fin.scale.set(1, 1, 0.42);
-      whale.add(fin);
-    }
-
-    // 尾鳍（水平）
-    whaleTail = new THREE.Group();
-    whaleTail.position.set(0, 0.05, 1.7);
-    for (const s of [-1, 1]) {
-      const fluke = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.35, 4), bodyMat);
-      fluke.rotation.z = s * Math.PI * 0.5;
-      fluke.rotation.y = s * 0.35;
-      fluke.position.set(s * 0.62, 0, 0.42);
-      fluke.scale.set(1, 1, 0.3);
-      whaleTail.add(fluke);
-      whaleFlukes.push(fluke);
-    }
-    whale.add(whaleTail);
-
-    // 喷气孔
-    const blowhole = new THREE.Mesh(
-      new THREE.SphereGeometry(0.1, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0x2a5f85 }),
-    );
-    blowhole.position.set(0, 0.92, -0.65);
-    whale.add(blowhole);
-
-    // 环绕光点
-    const aura = new THREE.Mesh(
-      new THREE.SphereGeometry(1.9, 16, 12),
-      new THREE.MeshBasicMaterial({
-        color: 0x7fd8ff,
-        transparent: true,
-        opacity: 0.07,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    );
-    aura.scale.set(1.1, 0.9, 1.9);
-    whale.add(aura);
-  }
+  /* 几何与姿态在 ./whale-pet（createWhalePet / whaleIdlePose），这里只摆位置。 */
+  const pet = createWhalePet(M);
+  const whale = pet.group;
+  const whaleTail = pet.tail;
   whale.position.set(4, 4, 72);
   // 体型收敛：P0 里按"宠物"的感觉调小一点，避免比主角还抢镜
   whale.scale.setScalar(0.8);
@@ -3903,6 +3657,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   function updateWhale(dt) {
     const t = clock.t;
+    const idle = whaleIdlePose(t);
     const guiding = guide.isActive();
 
     // 导览时鲸鱼不再是"跟着玩家"，而是"领着玩家"：先飞到该站等，主公到了再讲解、再走下一站
@@ -3927,7 +3682,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const off = new THREE.Vector3(3.0, 3.1, 2.6).applyAxisAngle(Y_AXIS, player.yaw);
       target.copy(player.pos).add(off);
     }
-    target.y += Math.sin(t * 1.4) * 0.42;
+    target.y += idle.bob;
 
     whale.position.lerp(target, 1 - Math.exp(-dt * 2.6));
 
@@ -3940,9 +3695,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     while (diff < -Math.PI) diff += Math.PI * 2;
     whale.rotation.y += diff * Math.min(1, dt * 2.4);
 
-    whale.rotation.z = Math.sin(t * 1.6) * 0.09;
-    whale.rotation.x = Math.sin(t * 1.1) * 0.05;
-    if (whaleTail) whaleTail.rotation.x = Math.sin(t * 2.2) * 0.42;
+    whale.rotation.z = idle.roll;
+    whale.rotation.x = idle.pitch;
+    whaleTail.rotation.x = idle.tail;
 
     // 定时说话：导览中闭嘴，否则闲聊会把讲解词顶掉
     if (guiding) {
@@ -4045,11 +3800,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return;
     }
     if (nearbyHallEntry) {
+      const entryName = `<span>${cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)}</span>`;
+      /* 传送门就落在殿门槛半径内（户部实测两者只差 2.5 米）：只报"入殿"，
+         玩家不知道脚下还能按 E 开传送门；两条都成立时并列写出来。 */
+      const portalHere = nearestPortal && nearestPortalDist < 7;
       setPortalHint(
         true,
-        ctf('按 <b>Enter</b> 入殿 · {name}', {
-          name: `<span>${cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)}</span>`,
-        }),
+        portalHere
+          ? ctf('按 <b>Enter</b> 入殿 · 按 <b>E</b> 打开传送门 · {name}', { name: entryName })
+          : ctf('按 <b>Enter</b> 入殿 · {name}', { name: entryName }),
       );
       nearbyGate = null;
       return;
