@@ -128,6 +128,7 @@ import {
 } from './climate';
 import { createWeatherFx } from './weather-fx';
 import { buildPortals } from './portals';
+import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hud-text';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -3477,9 +3478,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const hudOnline = document.getElementById('bww-hud-online');
   const guideHud = document.getElementById('bww-guide');
 
-  const SHICHEN = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
-  const SEASONS = ['春', '夏', '秋', '冬'];
-  const WEATHER = ['晴', '雨', '雪', '雾'];
+  /* 时辰 / 季候 / 天象词表与 HUD 文案见 hud-text.ts */
 
   let toastTimer = 0;
   function showToast(title, sub = '') {
@@ -4573,32 +4572,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let hudOnlineModeCache = '';
 
   function updateHUD() {
-    const totalH = world.time * 24;
-    const hh = Math.floor(totalH);
-    const mm = Math.floor((totalH - hh) * 60);
-    const sc = SHICHEN[Math.floor(((hh + 1) % 24) / 2)];
-    const timeText = ctf('{chen}时 · {time}', {
-      chen: ct(sc),
-      time: `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`,
-    });
+    const timeText = hudClockText(world.time);
     if (timeText !== hudTimeCache) {
       hudTime.textContent = timeText;
       hudTimeCache = timeText;
     }
-    const w = ct(WEATHER[world.weather]);
-    // 季候与天象都是单词，语序在两种语言里一致；靠 ct 换值即可，不必再套模板
-    const dateText = `${ct(SEASONS[world.season])} · ${w}`;
+    const dateText = hudDateText(world.season, world.weather);
     if (dateText !== hudDateCache) {
       hudDate.textContent = dateText;
       hudDateCache = dateText;
     }
     if (hudOnline) {
-      const net = ct(channel.mode === 'local' ? '单机模拟' : '联机');
-      const onlineText = ctf('同屏 {count} 人 · NPC {npc} · {net}', {
-        count: channel.peers.length + 1,
-        npc: npcs.list.length,
-        net,
-      });
+      const onlineText = hudOnlineText(
+        channel.peers.length + 1,
+        npcs.list.length,
+        channel.mode,
+      );
       if (onlineText !== hudOnlineCache) {
         hudOnline.textContent = onlineText;
         hudOnlineCache = onlineText;
