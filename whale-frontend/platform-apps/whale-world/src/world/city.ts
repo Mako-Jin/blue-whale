@@ -3061,9 +3061,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     scene.add(rig.group);
     const el = document.createElement('div');
     el.className = 'bww-nlabel is-peer';
-    el.innerHTML = `<b>${ct(peer.name)}</b><span>${ct('在线')}</span>`;
+    // 昵称来自 WS 下行、可被其他玩家自设，只能走 textContent；
+    // 用 innerHTML 拼字符串会让 `<svg onload=...>` 这类昵称在本机执行脚本。
+    const nameEl = document.createElement('b');
+    nameEl.textContent = ct(peer.name);
+    const stateEl = document.createElement('span');
+    stateEl.textContent = ct('在线');
+    el.append(nameEl, stateEl);
     labelsRoot.appendChild(el);
-    return { peer, rig, el };
+    return { peer, rig, el, nameEl };
   }
 
   /**
@@ -3075,7 +3081,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    */
   function paintPeerLabels(): void {
     for (const item of peerRigs.values()) {
-      item.el.innerHTML = `<b>${ct(item.peer.name)}</b><span>${ct('在线')}</span>`;
+      item.nameEl.textContent = ct(item.peer.name);
     }
   }
 
@@ -3096,6 +3102,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     for (const [id, item] of peerRigs) {
       if (!alive.has(id)) {
+        // 离场即回收角色几何/材质，否则长时间运行下显存会随进出次数单调上涨。
+        item.rig.dispose();
         scene.remove(item.rig.group);
         item.el.remove();
         peerRigs.delete(id);

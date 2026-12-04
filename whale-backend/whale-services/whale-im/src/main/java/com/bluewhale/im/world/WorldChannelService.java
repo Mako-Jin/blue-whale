@@ -454,7 +454,10 @@ public class WorldChannelService {
     }
 
     /**
-     * 名字兜底：去空白、限长，空名用「过客{id尾号}」。
+     * 名字兜底：去空白、剥离标签字符与控制字符、限长，空名用「过客{id尾号}」。
+     *
+     * <p>昵称会被前端渲染到名牌上。即便客户端某处漏用 textContent，
+     * 服务端也不应把 {@code <svg onload=...>} 这类可执行片段发给其他玩家。</p>
      *
      * @param name   原始名字
      * @param userId 用户ID
@@ -462,11 +465,12 @@ public class WorldChannelService {
      */
     private String safeName(String name, long userId) {
         String trimmed = name == null ? "" : name.trim();
-        if (trimmed.isEmpty()) {
+        String cleaned = trimmed.replaceAll("[<>\\p{Cntrl}]", "");
+        if (cleaned.isBlank()) {
             return ResultMessages.text("ws.frame.guest-name", "过客{0}",
                     String.valueOf(Math.abs(userId % 1000L)));
         }
-        return trimmed.length() > 24 ? trimmed.substring(0, 24) : trimmed;
+        return cleaned.length() > 24 ? cleaned.substring(0, 24) : cleaned;
     }
 
     /**

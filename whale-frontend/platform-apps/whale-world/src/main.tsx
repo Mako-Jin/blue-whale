@@ -26,7 +26,10 @@ interface QiankunProps {
 
 function render(props?: QiankunProps) {
   const container = props?.container ?? document;
-  const mountNode = container.querySelector('#root') as HTMLElement;
+  const mountNode = container.querySelector<HTMLElement>('#root');
+  if (!mountNode) {
+    throw new Error('[whale-world] 挂载失败：容器内缺少 #root 节点');
+  }
 
   root = ReactDOM.createRoot(mountNode);
   root.render(

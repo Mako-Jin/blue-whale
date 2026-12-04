@@ -132,7 +132,7 @@ class WorldChannelServiceTest {
     }
 
     @Test
-    @DisplayName("脏衣袍色回落默认值，超长名字截断")
+    @DisplayName("脏衣袍色回落默认值，超长名字截断，标签字符被剥离")
     void profileShouldBeSanitized() {
         WorldChannelService service = service();
         service.join("city", 1L, "一二三四五六七八九十一二三四五六七八九十一二三四五六", "javascript:x", 0D, 0D, 0D);
@@ -140,6 +140,15 @@ class WorldChannelServiceTest {
         Map<?, ?> frame = (Map<?, ?>) ((List<?>) outcome.snapshot().get("peers")).get(0);
         assertEquals("#2b4a63", frame.get("robe"), "非法色值应回落默认衣色");
         assertTrue(String.valueOf(frame.get("name")).length() <= 24, "名字应截断到 24 字");
+
+        // 昵称是其他玩家可控输入：尖括号必须剥离，前端名牌才不可能被拼成标签
+        WorldChannelService hostile = service();
+        hostile.join("city", 5L, "<svg/onload=alert(1)>", "#112233", 0D, 0D, 0D);
+        WorldChannelService.JoinOutcome viewer = hostile.join("city", 6L, "看客", "#aabbcc", 10D, 0D, 0D);
+        String hostileName = String.valueOf(
+                ((Map<?, ?>) ((List<?>) viewer.snapshot().get("peers")).get(0)).get("name"));
+        assertFalse(hostileName.contains("<"), "昵称不应保留左尖括号：" + hostileName);
+        assertFalse(hostileName.contains(">"), "昵称不应保留右尖括号：" + hostileName);
     }
 
     @Test
