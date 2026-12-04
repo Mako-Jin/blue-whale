@@ -270,7 +270,7 @@ check('详情标题是殿名', probe?.detail.title === '户部', probe?.detail.t
 check('详情 5 个字段 + 3 行指标', probe?.detail.fields === 5 && probe?.detail.lines === 3, probe?.detail);
 await page.screenshot({ path: `${OUT}/01-shushu-detail.png` });
 
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(400);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('shushu'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -292,7 +292,7 @@ await page.route('**/monitor/overview**', (route) =>
 await page.locator('[data-screen-id="shushu"]').click();
 await page.waitForTimeout(1400);
 // 屏风页只在挂载时取一次数，之后靠"刷新"或 60s 定时器；这里手动刷一次，让失败真的发生
-await page.locator('[data-screen-id="shushu"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="shushu"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('shushu');

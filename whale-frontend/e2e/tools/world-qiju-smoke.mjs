@@ -317,7 +317,7 @@ check('不配 detailPath：不打详情接口（没有 /audit/v1/log/{id} 请求
   detailHits.length === 0, detailHits);
 check('详情字段用列表行数据（审计页无 detailFields，不额外定义分录）',
   probe?.detail.fields === 0, probe?.detail);
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('qiju'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -348,7 +348,7 @@ await page.route('**/audit/v1/log/page**', (route) =>
 );
 await page.locator('[data-screen-id="qiju"]').click();
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="qiju"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="qiju"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('qiju');

@@ -441,7 +441,7 @@ check('详情里多边形的圆心写"多边形"（口径跟列一致）',
   detailValues.filter((value) => value === '多边形').length >= 3, detailValues);
 check('详情里有备注原文', detailValues.includes('冷链单独划一片'), detailValues);
 await page.screenshot({ path: `${OUT}/121-yutu-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('yutu'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 3, probe);
@@ -476,7 +476,7 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="yutu"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="yutu"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('yutu');

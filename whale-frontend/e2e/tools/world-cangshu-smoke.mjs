@@ -263,7 +263,7 @@ check('详情里的对象键没被吞掉',
 check('详情里的大小也是 size 口径', detailText.some((text) => text === '1.5 GB'), detailText.slice(0, 9));
 await page.screenshot({ path: `${OUT}/31-cangshu-detail.png` });
 
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('cangshu'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -295,7 +295,7 @@ await page.route('**/file/v1/page**', (route) =>
 await page.locator('[data-screen-id="cangshu"]').click();
 await page.waitForTimeout(1200);
 // 屏风页只在挂载时取一次数，之后靠"刷新"或 60s 定时器；这里手动刷一次，让失败真的发生
-await page.locator('[data-screen-id="cangshu"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="cangshu"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('cangshu');

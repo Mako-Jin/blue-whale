@@ -364,7 +364,7 @@ check('排序号是数字', lines[0]?.sort === '1', lines.map((row) => row.sort)
 check('停用字段按字典译成"禁用"', lines[3]?.status === '禁用', lines.map((row) => row.status));
 await page.screenshot({ path: `${OUT}/61-kaogong-detail.png` });
 
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(600);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('kaogong'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -396,7 +396,7 @@ await page.route('**/form/v1/definition/page**', (route) =>
 await page.locator('[data-screen-id="kaogong"]').click();
 await page.waitForTimeout(1200);
 // 屏风页只在挂载时取一次数，之后靠"刷新"或 60s 定时器；这里手动刷一次，让失败真的发生
-await page.locator('[data-screen-id="kaogong"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="kaogong"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('kaogong');

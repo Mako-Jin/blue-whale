@@ -338,7 +338,7 @@ check('不配 detailPath：不打详情接口（列表行就是详情）', detai
 check('详情 13 个字段用列表行数据（含编码/负责人/地址）',
   probe?.detail.fields === 13 && probe?.detail.lines === 0, probe?.detail);
 await page.screenshot({ path: `${OUT}/31-libu-ritual-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('libu-ritual'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -369,7 +369,7 @@ await page.route('**/crm/v1/customer/page**', (route) =>
 );
 await page.locator('[data-screen-id="libu-ritual"]').click();
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="libu-ritual"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="libu-ritual"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('libu-ritual');

@@ -384,7 +384,7 @@ const detailValues = await page.evaluate(() =>
 check('详情里的"最后一句"也走嵌套字段', detailValues.includes('改道走北线，明早动工'), detailValues);
 check('详情里"最后发言"走字典显示中文（不是裸的 USER）', detailValues.includes('用户'), detailValues);
 await page.screenshot({ path: `${OUT}/111-chuanxin-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('chuanxin'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 3, probe);
@@ -421,7 +421,7 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="chuanxin"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="chuanxin"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('chuanxin');

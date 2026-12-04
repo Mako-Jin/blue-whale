@@ -307,7 +307,7 @@ check('详情里的错过策略是原文（FIRE_ONCE 不翻译）',
   detailText.some((text) => text === 'FIRE_ONCE'), detailText.slice(0, 12));
 await page.screenshot({ path: `${OUT}/41-shichen-detail.png` });
 
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('shichen'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -339,7 +339,7 @@ await page.route('**/job/v1/info/page**', (route) =>
 await page.locator('[data-screen-id="shichen"]').click();
 await page.waitForTimeout(1200);
 // 屏风页只在挂载时取一次数，之后靠"刷新"或 60s 定时器；这里手动刷一次，让失败真的发生
-await page.locator('[data-screen-id="shichen"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="shichen"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('shichen');

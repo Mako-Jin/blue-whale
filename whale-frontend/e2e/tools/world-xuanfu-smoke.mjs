@@ -383,7 +383,7 @@ check('不配 detailPath：不打详情接口（MemberView 平铺，行内字段
 check('详情 10 个字段用列表行数据（含入党日期 / 联系电话）',
   probe?.detail.fields === 10 && probe?.detail.lines === 0, probe?.detail);
 await page.screenshot({ path: `${OUT}/82-xuanfu-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('xuanfu'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -417,7 +417,7 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="xuanfu"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="xuanfu"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('xuanfu');

@@ -423,7 +423,7 @@ check('答是绿灯（assistant → 答）', flowRows[1]?.role === '答' && flow
 check('正文照原样', String(flowRows[0]?.content).includes('南市今夜巡防'), flowRows[0]?.content);
 check('正文为空渲染成（空）', flowRows[2]?.content === '（空）', flowRows[2]);
 await page.screenshot({ path: `${OUT}/150-zhinang-flow.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('zhinang'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 4, probe);
@@ -438,7 +438,7 @@ const emptyFlow = await page.evaluate(() => ({
 }));
 check('没有消息的会话：流水 0 条', emptyFlow.flow === 0, emptyFlow.flow);
 check('空流水给"这条会话还没有消息"（不是空白框）', /还没有消息/.test(emptyFlow.raw), emptyFlow.raw);
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(400);
 
 /* ---- 7. 贴脸态翻页：会话页 9 条 → 第 2 页 4 行、第 3 页 1 行 ----
@@ -516,7 +516,7 @@ const detailValues = await page.evaluate(() =>
 check('详情里状态走字典（中文，不是裸的 published）', detailValues.includes('已发布'), detailValues);
 check('详情里描述照原样', detailValues.includes('盯漕粮与运河水位'), detailValues);
 await page.screenshot({ path: `${OUT}/153-zhinang-definition.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(400);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('zhinang'));
 check('返回后名册列表还在', probe?.detail.open === false && probe?.list.rows === 5, probe);
@@ -554,7 +554,7 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="zhinang"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="zhinang"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('zhinang');

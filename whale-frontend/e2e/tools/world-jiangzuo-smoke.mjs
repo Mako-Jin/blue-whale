@@ -357,7 +357,7 @@ check('不配 detailPath：不打详情接口（PdmProductVO 平铺，行内字�
 check('详情 10 个字段用列表行数据（含材质 / 单位 / ERP 编码）',
   probe?.detail.fields === 10 && probe?.detail.lines === 0, probe?.detail);
 await page.screenshot({ path: `${OUT}/51-jiangzuo-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('jiangzuo'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -388,7 +388,7 @@ await page.route('**/pdm/v1/part/page**', (route) =>
 );
 await page.locator('[data-screen-id="jiangzuo"]').click();
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="jiangzuo"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="jiangzuo"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('jiangzuo');

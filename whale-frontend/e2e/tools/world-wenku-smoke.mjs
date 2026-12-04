@@ -373,7 +373,7 @@ check('附件角色走字典（原件灰）', lineRows[0]?.role === '原件' && 
 check('fileSize 走 size 口径（2.4 MB 一类人话，不是裸字节数）', /MB/.test(lineRows[0]?.size ?? ''), lineRows[0]?.size);
 check('快照也是字典译名（不是裸 SNAPSHOT）', lineRows[1]?.role === '快照', lineRows[1]);
 await page.screenshot({ path: `${OUT}/162-wenku-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('wenku'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 5, probe);
@@ -390,7 +390,7 @@ const emptyDetail = await page.evaluate(() => ({
     : (document.querySelector('[data-screen-id="wenku"] .bwsp-detail .bwsp-empty')?.textContent ?? ''),
 }));
 check('无附件条目：没有附件小节或给空说明', emptyDetail.flow === 0, emptyDetail);
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(400);
 
 /* ---- 7. 贴脸态翻页：11 条 → 第 2 页 5 行、第 3 页 1 行 ---- */
@@ -447,7 +447,7 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="wenku"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="wenku"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('wenku');

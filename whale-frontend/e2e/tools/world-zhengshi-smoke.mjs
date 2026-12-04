@@ -379,7 +379,7 @@ check('待办用任务字典（不是实例字典的"运行中"）',
 check('审批意见原样显示（驳回理由要让人看见）', chain[0]?.comment === '同意，按年框执行', chain[0]?.comment);
 await page.screenshot({ path: `${OUT}/51-zhengshi-detail.png` });
 
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(600);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('zhengshi'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -411,7 +411,7 @@ await page.route('**/workflow/v1/instance/page**', (route) =>
 await page.locator('[data-screen-id="zhengshi"]').click();
 await page.waitForTimeout(1200);
 // 屏风页只在挂载时取一次数，之后靠"刷新"或 60s 定时器；这里手动刷一次，让失败真的发生
-await page.locator('[data-screen-id="zhengshi"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="zhengshi"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('zhengshi');

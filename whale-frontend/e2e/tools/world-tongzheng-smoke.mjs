@@ -352,7 +352,7 @@ check('失败原因原样显示', lines[2]?.error === '号码不存在', lines.m
 check('投递时间到分钟', /^\d{2}-\d{2} \d{2}:\d{2}$/.test(lines[0]?.sentAt ?? ''), lines.map((row) => row.sentAt));
 await page.screenshot({ path: `${OUT}/71-tongzheng-detail.png` });
 
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(600);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('tongzheng'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -384,7 +384,7 @@ await page.route('**/message/v1/record/page**', (route) =>
 await page.locator('[data-screen-id="tongzheng"]').click();
 await page.waitForTimeout(1200);
 // 屏风页只在挂载时取一次数，之后靠"刷新"或 60s 定时器；这里手动刷一次，让失败真的发生
-await page.locator('[data-screen-id="tongzheng"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="tongzheng"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('tongzheng');

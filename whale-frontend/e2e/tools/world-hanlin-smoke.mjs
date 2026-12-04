@@ -376,7 +376,7 @@ check('不配 detailPath：不打详情接口（DocSpaceVO 平铺，行内字段
 check('详情 7 个字段用列表行数据（含创建/更新时间）',
   probe?.detail.fields === 7 && probe?.detail.lines === 0, probe?.detail);
 await page.screenshot({ path: `${OUT}/92-hanlin-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('hanlin'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -410,7 +410,7 @@ await page.evaluate(() => {
   el?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 });
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="hanlin"] .bwsp-tool .bwsp-btn').click();
+await page.locator('[data-screen-id="hanlin"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('hanlin');
