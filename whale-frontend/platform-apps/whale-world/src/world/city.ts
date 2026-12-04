@@ -134,6 +134,14 @@ import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import {
+  AUTO_SPEED,
+  cancelAutoWalk as cancelAutoWalkImpl,
+  createAutoWalkState,
+  setWalkTarget as setWalkTargetImpl,
+  steerAutoWalk as steerAutoWalkImpl,
+  updateAutoWalkGuard as updateAutoWalkGuardImpl,
+} from './autowalk';
+import {
   MODEL_BASE,
   createSwapBatch,
   loadModelBatch,
@@ -3181,26 +3189,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 若用更大的 WORLD_BOUND，A* 会把落点安排在贴墙外侧，玩家看着有标记却永远走不到。
    */
   const nav = createNavGrid(BLOCKERS, { bound: OUTER - 4 });
-
-  /** 自动行走速率（米/秒）：比步行快一点，跨城不至于等到烦 */
-  const AUTO_SPEED = 12.5;
-
-  /** 提前转向的距离（米）：转向是插值的，等到拐点上再急转会甩到墙上 */
-  const TURN_AHEAD = 2.6;
-
-  const autoWalk = {
-    active: false,
-    points: [] as Array<{ x: number; z: number }>,
-    index: 0,
-    /** 距上次"看它有没有真的在动"的秒数 */
-    idle: 0,
-    /** 上次采样时的位置，用位移判断是不是卡住（用节点推进判断会误伤长直段） */
-    lastX: 0,
-    lastZ: 0,
-    /** 本次寻路已经重算过几次，避免无限重试 */
-    retries: 0,
-    goal: { x: 0, z: 0 },
-  };
+  const autoWalk = createAutoWalkState();
 
   /* ---- 目的地光环：落地一圈脉冲 + 一道淡光柱，让"点哪儿"有回执 ----
    * 尺寸是实机截图调出来的：最初 0.82~1.06 米、纯青色 0.9 的半透明环，
@@ -3268,160 +3257,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  /**
-   * 设定自动寻路目的地（世界坐标）。
-   *
-   * @param x 落点 x（米）
-   * @param z 落点 z（米）
-   * @returns 是否成功起步
-   */
-  function setWalkTarget(x, z) {
-    if (!Number.isFinite(x) || !Number.isFinite(z)) {
-      return false;
-    }
-    const from = { x: player.pos.x, z: player.pos.z };
-    const direct = Math.hypot(x - from.x, z - from.z);
-    if (direct < 1.2) {
-      showToast(ct('就在脚下'), ct('点远一点的地方'));
-      return false;
-    }
-
-    const path = nav.findPath(from, { x, z });
-    if (!path || path.points.length === 0) {
-      showToast(ct('过不去'), ct('那道墙后面得先走城门'));
-      return false;
-    }
-
-    autoWalk.active = true;
-    autoWalk.points = path.points;
-    autoWalk.index = 0;
-    autoWalk.idle = 0;
-    autoWalk.retries = 0;
-    autoWalk.lastX = player.pos.x;
-    autoWalk.lastZ = player.pos.z;
-    autoWalk.goal = { x: path.goal.x, z: path.goal.z };
-    showMarker(path.goal.x, path.goal.z);
-
-    const dist = Math.round(Math.hypot(path.goal.x - from.x, path.goal.z - from.z));
-    if (path.adjusted) {
-      showToast(
-        ct('已改道'),
-        ctf('落点站不住，改到 {dist} 米外的空地', { dist: Math.round(dist) }),
-      );
-    } else {
-      showToast(ct('自动寻路中'), ctf('{dist} 米 · 按方向键或 Esc 中断', { dist }));
-    }
-    return true;
-  }
-
-  /** 停止自动行走；返回是否原本在走（供 Esc 判断要不要消费这次按键） */
-  function cancelAutoWalk(reason) {
-    if (!autoWalk.active) {
-      return false;
-    }
-    autoWalk.active = false;
-    autoWalk.points = [];
-    autoWalk.index = 0;
-    autoWalk.idle = 0;
-    if (reason) {
-      showToast(ct('已停止'), ct(reason));
-    }
-    return true;
-  }
-
-  /** 抵达 */
-  function finishAutoWalk() {
-    if (!autoWalk.active) {
-      return;
-    }
-    autoWalk.active = false;
-    autoWalk.points = [];
-    autoWalk.index = 0;
-    showToast(ct('已抵达'), ct('到了，主公'));
-  }
-
-  /**
-   * 沿路径推进并把方向写进 moveDir。
-   *
-   * @returns 是否仍在自动行走（false 表示接下来按静止处理）
-   */
-  function steerAutoWalk(dt, moveDir) {
-    if (!autoWalk.active) {
-      return false;
-    }
-    while (autoWalk.index < autoWalk.points.length) {
-      const pt = autoWalk.points[autoWalk.index];
-      const dx = pt.x - player.pos.x;
-      const dz = pt.z - player.pos.z;
-      const dist = Math.hypot(dx, dz);
-      const last = autoWalk.index === autoWalk.points.length - 1;
-      // 终点要求踩准一点（标记就落在那儿），中间拐点可以提前切，避免绕着拐点打转
-      const reach = last ? 0.5 : Math.max(0.8, player.speed * dt * 1.5);
-      if (dist > reach) {
-        moveDir.set(dx / dist, 0, dz / dist);
-        /* 临近拐点时把下一段方向混进来：速度与朝向都是插值过去的，
-         等踩到点再急转会冲过半个身位贴到墙上，接着被碰撞推回来，
-         表现就是"在墙角来回抽"。前瞻一点，拐得圆滑。 */
-        const next = autoWalk.points[autoWalk.index + 1];
-        if (next && dist < TURN_AHEAD) {
-          const ndx = next.x - player.pos.x;
-          const ndz = next.z - player.pos.z;
-          const nlen = Math.hypot(ndx, ndz);
-          if (nlen > 0.001) {
-            const w = (1 - dist / TURN_AHEAD) * 0.6;
-            const mx = (dx / dist) * (1 - w) + (ndx / nlen) * w;
-            const mz = (dz / dist) * (1 - w) + (ndz / nlen) * w;
-            const mlen = Math.hypot(mx, mz);
-            // 两段夹角接近 180° 时混合方向会趋近零向量，此时保持原方向更稳
-            if (mlen > 0.35) {
-              moveDir.set(mx / mlen, 0, mz / mlen);
-            }
-          }
-        }
-        return true;
-      }
-      autoWalk.index += 1;
-      autoWalk.idle = 0;
-    }
-    finishAutoWalk();
-    return false;
-  }
-
-  /**
-   * 卡住检测：推挤、拐角擦墙都可能让角色原地磨。
-   *
-   * <p><b>必须按"实际位移"判，不能按"路径节点推进"判</b>——拉直之后的两个拐点之间
-   * 可能隔着四十米直路，按节点推进计时会把正常长跑误判成卡住，然后在半路无端停下
-   * （这正是斜穿全城用例一度停在城门洞里的原因）。</p>
-   */
-  function updateAutoWalkGuard(dt) {
-    if (!autoWalk.active) {
-      return;
-    }
-    autoWalk.idle += dt;
-    if (autoWalk.idle < 2) {
-      return;
-    }
-    autoWalk.idle = 0;
-    const moved = Math.hypot(player.pos.x - autoWalk.lastX, player.pos.z - autoWalk.lastZ);
-    autoWalk.lastX = player.pos.x;
-    autoWalk.lastZ = player.pos.z;
-    if (moved > 1.2) {
-      return; // 在动，只是这一段长
-    }
-    // 磨住了就按当前位置重算（起点变了，路也可能变）；两次都不行才放弃，
-    // 一次性放弃太容易把"擦墙角"这种小磕绊升级成"这功能不好用"
-    if (autoWalk.retries < 2) {
-      autoWalk.retries += 1;
-      const retry = nav.findPath({ x: player.pos.x, z: player.pos.z }, autoWalk.goal);
-      if (retry && retry.points.length > 0) {
-        autoWalk.points = retry.points;
-        autoWalk.index = 0;
-        return;
-      }
-    }
-    cancelAutoWalk('路上受阻，先停下');
-  }
+  /* 自动行走状态机见 autowalk.ts（太近不起步 / 提前转向 / 按位移判卡住都有单测）；
+     这里只把场景侧的玩家、导航、提示与落点光环绑定进去。 */
+  const autoWalkDeps = {
+    nav,
+    toast: showToast,
+    playerPos: () => ({ x: player.pos.x, z: player.pos.z }),
+    playerSpeed: () => player.speed,
+    showMarker,
+  };
+  const setWalkTarget = (x, z) => setWalkTargetImpl(autoWalkDeps, autoWalk, x, z);
+  const cancelAutoWalk = (reason) => cancelAutoWalkImpl(autoWalkDeps, autoWalk, reason);
+  const steerAutoWalk = (dt, dir) => steerAutoWalkImpl(autoWalkDeps, autoWalk, dt, dir);
+  const updateAutoWalkGuard = (dt) => updateAutoWalkGuardImpl(autoWalkDeps, autoWalk, dt);
 
   /* ==========================================================================
    * 15. 主循环
