@@ -649,6 +649,19 @@ export const SCREEN_TERMS: Record<string, string> = {
   '搜索批次号 / 物料…': 'Search batch no. / item…',
   /* 说清"为什么拦"：两张日期格子各自都填对了，只是先后颠倒 */
   有效期不能早于生产日期: 'Expiry cannot be earlier than production date',
+  // ---- 批次追溯（S13）：同一批料的两向流水 ----
+  入库来源: 'Inbound from',
+  出库去向: 'Outbound to',
+  去向: 'To',
+  发生时间: 'Occurred at',
+  没有入库流水: 'No inbound movements',
+  /* 空态说"原封未动"而不是"没有记录"：查批次的人真正想知道的是
+     "这批还在不在库里"，不是"接口有没有返回空数组" */
+  '还没有出库，这批料原封未动': 'Not issued yet — this batch is still untouched',
+  生产领料: 'Production issue',
+  销售发货: 'Sales shipment',
+  调拨: 'Transfer',
+  盘点: 'Stocktake',
 };
 
 /**

@@ -34,7 +34,14 @@ import type {
   ScreenListPageSpec,
 } from './screenpages';
 import type { ScreenTone } from './screen';
-import { mockBatches, mockReports, mockTasks, mockWorkOrders, pushMockBatches } from './screenmock';
+import {
+  mockBatchTrace,
+  mockBatches,
+  mockReports,
+  mockTasks,
+  mockWorkOrders,
+  pushMockBatches,
+} from './screenmock';
 import { t, tf } from './screen-terms';
 import { worldGet, worldPost, worldPut } from './worldApi';
 
@@ -87,7 +94,17 @@ export interface ScreenPageProbe {
     status: string;
     error: string;
   };
-  detail: { open: boolean; title: string; fields: number; lines: number; state: string };
+  detail: {
+    open: boolean;
+    title: string;
+    fields: number;
+    lines: number;
+    state: string;
+    /** 流水型详情的行数（会话消息、日志轨迹） */
+    flow: number;
+    /** 分段表格（追溯的入库/出库）：一段一行，带各自的条数 */
+    sections: { source: string; rows: number }[];
+  };
   /** 新建表单：字段/分录行数与忙态，e2e 用来确认"表单真的开了、真的在交" */
   form: { open: boolean; busy: boolean; fields: number; lines: number; error: string; done: string };
   /** 详情动作：露出几个按钮、正在办哪个、上次办成的提示 */
@@ -1376,6 +1393,56 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
   /* ---- 详情 ---- */
 
+  /**
+   * 画一张流水表（详情分录、会话消息、追溯流水共用）。
+   *
+   * <p>抽出来是因为三种详情都要"表头 + 状态灯 + 语气 + 右对齐"这一份逻辑；
+   * 各写一遍时，后来补的列级语气只加在了列表上，流水表里的过期日期就还是黑的。</p>
+   */
+  function flowTable(
+    spec: ScreenListPageSpec,
+    columns: ScreenColumn[],
+    items: Row[],
+    /** true = 不内滚：一屏里有多段表时，交给详情区统一滚（否则会出现两层滚动条） */
+    flat = false,
+  ): HTMLElement {
+    const wrap = h('div', flat ? 'bwsp-lines is-flat' : 'bwsp-lines');
+    const table = h('table', 'bws-list');
+    const head = h('thead');
+    const headRow = h('tr');
+    for (const column of columns) {
+      const th = h('th', '', t(column.label));
+      if (column.align === 'right') th.style.textAlign = 'right';
+      headRow.appendChild(th);
+    }
+    head.appendChild(headRow);
+    const body = h('tbody');
+    for (const item of items) {
+      const tr = h('tr');
+      for (const column of columns) {
+        const td = h('td');
+        if (column.align === 'right') td.style.textAlign = 'right';
+        if (column.format === 'status') {
+          /* 流水里的状态列与主表同一套灯标：问/答、成功/失败这些列没有灯色
+             就只能靠字面区分，扫一眼读不出来。 */
+          const badge = h('span', 'bwsp-badge', cellText(spec, column, item));
+          const statusMap = column.statusMap ?? spec.statusMap;
+          badge.dataset.tone = statusMap?.[String(item[column.key] ?? '')]?.tone ?? 'flat';
+          td.appendChild(badge);
+        } else {
+          td.textContent = cellText(spec, column, item);
+          const tone = column.tone?.(item) ?? null;
+          if (tone) td.dataset.tone = tone;
+        }
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    }
+    table.append(head, body);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
   function paintDetail(): void {
     const spec = activeSpec();
     detailBody.replaceChildren();
@@ -1428,43 +1495,49 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
           h(
             'div',
             'bwsp-empty',
-            detail.state === 'loading' ? t('取其中…') : t(listSpec.emptyText ?? '没有明细'),
+            detail.state === 'loading'
+              ? t('取其中…')
+              : detail.state === 'error'
+                ? t('读取失败，明细不可用')
+                : t(listSpec.emptyText ?? '没有明细'),
           ),
         );
       } else {
-        const flowWrap = h('div', 'bwsp-lines');
-        const flowTable = h('table', 'bws-list');
-        const flowHead = h('thead');
-        const flowHeadRow = h('tr');
-        for (const column of listSpec.columns) {
-          const th = h('th', '', t(column.label));
-          if (column.align === 'right') th.style.textAlign = 'right';
-          flowHeadRow.appendChild(th);
-        }
-        flowHead.appendChild(flowHeadRow);
-        const flowBody = h('tbody');
-        for (const item of items) {
-          const tr = h('tr');
-          for (const column of listSpec.columns) {
-            const td = h('td');
-            if (column.align === 'right') td.style.textAlign = 'right';
-            if (column.format === 'status') {
-              /* 流水里的状态列与主表同一套灯标：问/答、成功/失败这些列没有灯色
-               就只能靠字面区分，扫一眼读不出来。 */
-              const badge = h('span', 'bwsp-badge', cellText(spec, column, item));
-              const statusMap = column.statusMap ?? spec.statusMap;
-              badge.dataset.tone = statusMap?.[String(item[column.key] ?? '')]?.tone ?? 'flat';
-              td.appendChild(badge);
-            } else {
-              td.textContent = cellText(spec, column, item);
-            }
-            tr.appendChild(td);
-          }
-          flowBody.appendChild(tr);
-        }
-        flowTable.append(flowHead, flowBody);
-        flowWrap.appendChild(flowTable);
-        detailBody.appendChild(flowWrap);
+        detailBody.appendChild(flowTable(spec, listSpec.columns, items));
+      }
+    }
+
+    /* 分段表格（追溯的入库/出库）：数据在详情响应里，一段一个数组。
+       缺权限的那段整段不画——"看不见"和"确实没有"画成同一张空表就是骗人。 */
+    for (const section of spec.detailSections ?? []) {
+      if (lacksPermission(section.permission, options)) continue;
+      const raw = detail.data[section.source];
+      const items = Array.isArray(raw) ? (raw as Row[]) : [];
+      detailBody.appendChild(
+        h(
+          'h5',
+          'bwsp-h5',
+          items.length > 0
+            ? tf('{label} · {count} 条', { label: t(section.label), count: items.length })
+            : t(section.label),
+        ),
+      );
+      if (items.length === 0) {
+        detailBody.appendChild(
+          h(
+            'div',
+            /* 一屏里有好几段：空态不能把剩下的地方全占了，否则"这批没出库"
+               看起来像整页没内容 */
+            'bwsp-empty is-inline',
+            detail.state === 'loading'
+              ? t('取其中…')
+              : detail.state === 'error'
+                ? t('读取失败，明细不可用')
+                : t(section.emptyText ?? '没有记录'),
+          ),
+        );
+      } else {
+        detailBody.appendChild(flowTable(spec, section.columns, items, true));
       }
     }
 
@@ -1621,13 +1694,43 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     paintMain();
   }
 
+  /**
+   * 详情接口把主体包在一层里时摊平（追溯的 `{batch, inbound, outbound}`）。
+   *
+   * <p>外层键覆盖内层：这样 `inbound/outbound` 留在顶层，`batchNo` 这些字段
+   * 也能按原名读——`detailFields` 与列语气一个字都不用改。</p>
+   */
+  function unwrapDetail(data: Row, key: string | undefined): Row {
+    if (!key) return data;
+    const inner = data[key];
+    if (!inner || typeof inner !== 'object' || Array.isArray(inner)) return data;
+    return { ...(inner as Row), ...data };
+  }
+
   async function openDetail(row: Row): Promise<void> {
     const spec = activeSpec();
     if (!spec) return;
     act = { busy: null, done: '', error: '' };
     detail = { open: true, row, data: row, list: null, state: 'ready', error: '' };
     paintMain();
-    if (!spec.detailPath || mocked) return;
+    /* 演示数据：需要拆包的详情（批次追溯）没有真接口可打，用本地流水现算一份。
+       少了这一步，?debug=1 下点开批次只有九个字段、两段空表——评审时看不出追溯长什么样。 */
+    if (mocked) {
+      if (!spec.detailUnwrap) return;
+      detail = {
+        open: true,
+        row,
+        /* 演示数据走同一条拆包路径：不拆的话标题取不到批次号、
+           九个字段全是「—」，只有两段流水能看。 */
+        data: unwrapDetail(mockBatchTrace(row), spec.detailUnwrap),
+        list: null,
+        state: 'ready',
+        error: '',
+      };
+      paintMain();
+      return;
+    }
+    if (!spec.detailPath) return;
     const id = String(row[spec.idKey ?? 'id'] ?? '');
     if (!id) return;
     detail.state = 'loading';
@@ -1646,7 +1749,14 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         error: '',
       };
     } else if (result.ok && result.data && typeof result.data === 'object') {
-      detail = { open: true, row, data: result.data as Row, list: null, state: 'ready', error: '' };
+      detail = {
+        open: true,
+        row,
+        data: unwrapDetail(result.data as Row, spec.detailUnwrap),
+        list: null,
+        state: 'ready',
+        error: '',
+      };
     } else {
       // 详情失败不清空：列表行里已有的字段仍然可读，只是少了分录
       detail = { open: true, row, data: row, list: null, state: 'error', error: result.error };
@@ -2125,6 +2235,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         fields: spec0Fields(),
         lines: detailLines(),
         flow: detailFlow(),
+        sections: detailSections(),
         state: detail.state,
       },
       form: {
@@ -2187,6 +2298,19 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   /** 探针里数"流水"行数：消息类详情有没有真的取到，e2e 只能从这里看 */
   function detailFlow(): number {
     return detail.open && detail.list ? detail.list.length : 0;
+  }
+
+  /** 分段表格各自的条数：e2e 用它确认"点开批次真的有入库/出库两段" */
+  function detailSections(): { source: string; rows: number }[] {
+    const spec = activeSpec();
+    if (!detail.open || !detail.data || !spec?.detailSections) return [];
+    return spec.detailSections
+      /* 缺权限的那段没画，探针里也不该报数——否则"看不见"与"有数据"在探针上一样 */
+      .filter((section) => !lacksPermission(section.permission, options))
+      .map((section) => {
+        const raw = detail.data?.[section.source];
+        return { source: section.source, rows: Array.isArray(raw) ? raw.length : 0 };
+      });
   }
 
   // 自注册：挂载即进入活跃表，切语言/批量刷新不需要调用方维护清单

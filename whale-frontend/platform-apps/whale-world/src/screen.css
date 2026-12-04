@@ -771,6 +771,19 @@ body[data-screen-engaged] .bww-speech-layer {
   overflow: auto;
   scrollbar-width: thin;
 }
+/* 一屏里有多段表（批次追溯的入库/出库）：各段不内滚，交给详情区统一滚。
+   内滚 + 外滚叠在一起时，鼠轮落在哪一段就滚哪一段，人很难翻到底。 */
+.bwsp-lines.is-flat {
+  max-height: none;
+  overflow: visible;
+}
+/* 分段表的空态：只占一行，不把整屏剩白吃掉——"这批没出库"不该看起来像整页没内容 */
+.bwsp-empty.is-inline {
+  flex: 0 0 auto;
+  align-items: flex-start;
+  padding: 0.85em 0.2em;
+  text-align: left;
+}
 .bwsp-note {
   margin: 0.5em 0 0;
   font-size: 0.8em;

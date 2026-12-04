@@ -277,6 +277,12 @@ export function pushMockDispatch(taskId: number): void {
 /** 批次台账（惰性建一次）：收货时填的批次往这里加，批次页读的就是它 */
 let batchStore: MockRow[] | null = null;
 
+/** 库存流水（惰性建一次）：批次追溯读的就是它，收货时往里记一条入库 */
+let movementStore: MockRow[] | null = null;
+
+/** 流水主键发号器：与批次号段错开，免得两处 id 撞上看不出来 */
+let movementSeq = 40000;
+
 /** 入库单号发号器：每收一次货一张入库单，一张单下挂多行批次 */
 let receiptSeq = 300;
 
@@ -347,6 +353,90 @@ export function mockBatches(): MockRow[] {
 }
 
 /**
+ * 库存流水（演示）：批次追溯读的就是这张表。
+ *
+ * <p>口径照抄后端 `BatchAppServiceImpl.trace`：按「物料 + 批次号」筛流水，
+ * 再按方向分成入库、出库两向。批次可用数量 = 入库合计 − 出库合计——
+ * 这三个数必须算得回来，否则屏风上"入库 120 / 出库 48 / 可用 72"只是三个
+ * 各自独立的数字，对账的人第一眼就会算一遍。</p>
+ *
+ * @returns 流水行（同一份数组，收货往这里追加）
+ */
+export function mockMovements(): MockRow[] {
+  if (movementStore) return movementStore;
+  movementStore = [];
+  for (const batch of mockBatches()) {
+    const available = Number(batch.quantity ?? 0);
+    /* 三分之一批次原封未动：刚到库还没动过的货就是这个账。
+       每批都先出一半，"出库去向"看起来像必填项，也让"没有出库"没机会被看到。 */
+    const issued = Number(batch.id) % 3 === 0 ? 0 : Math.round(available * 0.4);
+    const made = String(batch.productionDate ?? '') || dayOffset(-30);
+    addMockMovement({
+      docNo: String(batch.sourceId ?? ''),
+      sourceType: String(batch.sourceType ?? 'GOODS_RECEIPT'),
+      direction: 'IN',
+      itemId: batch.itemId,
+      itemCode: String(batch.itemCode ?? ''),
+      itemName: String(batch.itemName ?? ''),
+      batchNo: String(batch.batchNo ?? ''),
+      quantity: available + issued,
+      occurredAt: `${made}T09:20:00`,
+    });
+    if (issued > 0) {
+      addMockMovement({
+        /* 领料单号与工单号段相近但不同：现场看单号就能分清这张是采购还是车间领的 */
+        docNo: `MO-202612-${String((Number(batch.id) % 40) + 1).padStart(4, '0')}`,
+        sourceType: 'PRODUCTION_ISSUE',
+        direction: 'OUT',
+        itemId: batch.itemId,
+        itemCode: String(batch.itemCode ?? ''),
+        itemName: String(batch.itemName ?? ''),
+        batchNo: String(batch.batchNo ?? ''),
+        quantity: issued,
+        occurredAt: `${dayOffset(-4)}T14:05:00`,
+      });
+    }
+  }
+  return movementStore;
+}
+
+/** 往流水表里追加一条（演示用，不做幂等校验：真后端每次出入库本来就记一条） */
+function addMockMovement(fields: {
+  docNo: string;
+  sourceType: string;
+  direction: 'IN' | 'OUT';
+  itemId: unknown;
+  itemCode: string;
+  itemName: string;
+  batchNo: string;
+  quantity: number;
+  occurredAt: string;
+}): void {
+  movementSeq += 1;
+  mockMovements().push({ id: movementSeq, ...fields, remark: '' });
+}
+
+/**
+ * 批次追溯（演示）：`{batch, inbound, outbound}`，与 `/stock/batch/{id}/trace` 同形。
+ *
+ * @param row 批次行（列表行就够，追溯接口只多给两向流水）
+ * @returns 摊平前的那层包装
+ */
+export function mockBatchTrace(row: MockRow): MockRow {
+  const batchNo = String(row.batchNo ?? '');
+  const itemCode = String(row.itemCode ?? '');
+  const own = mockMovements().filter(
+    (movement) =>
+      String(movement.batchNo ?? '') === batchNo && String(movement.itemCode ?? '') === itemCode,
+  );
+  return {
+    batch: { ...row },
+    inbound: own.filter((movement) => movement.direction === 'IN'),
+    outbound: own.filter((movement) => movement.direction === 'OUT'),
+  };
+}
+
+/**
  * 收货登记批次（演示）：与后端 `receive()` 同口径。
  *
  * <p>两条规矩照抄后端：批次按「物料 + 批次号」唯一，同一批次再次收货只加数量、
@@ -358,6 +448,9 @@ export function mockBatches(): MockRow[] {
  */
 export function pushMockBatches(order: MockRow, lines: MockRow[]): void {
   const store = mockBatches();
+  /* 先把握手建好：mockMovements 会给"当时已在库"的批次补流水，
+     本次刚收进来的批次不该被补一遍——它的入库由下面那一条显式记。 */
+  mockMovements();
   receiptSeq += 1;
   const docNo = `GR-202612-${String(receiptSeq).padStart(4, '0')}`;
   const orderLines = Array.isArray(order.lines) ? (order.lines as MockRow[]) : [];
@@ -372,20 +465,33 @@ export function pushMockBatches(order: MockRow, lines: MockRow[]): void {
     );
     if (existing) {
       existing.quantity = Number(existing.quantity ?? 0) + quantity;
-      continue;
+    } else {
+      store.unshift({
+        id: 9000 + store.length + 100,
+        batchNo,
+        itemId: source?.itemId ?? null,
+        itemCode,
+        itemName: String(source?.itemName ?? ''),
+        productionDate: String(line.productionDate ?? ''),
+        expiryDate: String(line.expiryDate ?? ''),
+        quantity,
+        sourceType: 'GOODS_RECEIPT',
+        sourceId: docNo,
+        remark: '',
+      });
     }
-    store.unshift({
-      id: 9000 + store.length + 100,
-      batchNo,
+    /* 收货即一条入库流水：批次页点开这批料，得能看见"这批是这张收货单进来的"。
+       少这一条，收完货详情里只剩一行字段和两段空表，追溯等于没做。 */
+    addMockMovement({
+      docNo,
+      sourceType: 'GOODS_RECEIPT',
+      direction: 'IN',
       itemId: source?.itemId ?? null,
       itemCode,
       itemName: String(source?.itemName ?? ''),
-      productionDate: String(line.productionDate ?? ''),
-      expiryDate: String(line.expiryDate ?? ''),
+      batchNo,
       quantity,
-      sourceType: 'GOODS_RECEIPT',
-      sourceId: docNo,
-      remark: '',
+      occurredAt: `${dayOffset(0)}T10:00:00`,
     });
   }
 }

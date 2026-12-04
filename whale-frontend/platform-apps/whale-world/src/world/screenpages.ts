@@ -381,6 +381,23 @@ export interface ScreenListPageSpec {
    */
   detailList?: ScreenDetailListSpec;
   /**
+   * 详情接口把主体包在外层字段里时，摊平再读。
+   *
+   * <p>批次追溯返回的是 `{batch: {…}, inbound: […], outbound: […]}`——
+   * 主体在那层 `batch` 里。不摊平，`batchNo` 这些字段就读成 `undefined`，
+   * 标题和键值对全空，屏风上只剩两段空表，而且不报错。填 `'batch'` 后按
+   * `{...batch, inbound, outbound}` 读，`detailFields` 一个字都不用改。</p>
+   */
+  detailUnwrap?: string;
+  /**
+   * 详情里的多段表格（入库来源 / 出库去向这类"同一份数据分两向"的清单）。
+   *
+   * <p>与 {@link ScreenListPageSpec#lineColumns} 的区别：分录在<b>当前单据的字段</b>里
+   * （`row.lines`），分段表格在<b>详情响应</b>里、一段一个数组。追溯必须分成两向看——
+   * 混成一张表再加"方向"列，人得逐行读方向才知道料从哪来、去了哪。</p>
+   */
+  detailSections?: ScreenDetailSectionSpec[];
+  /**
    * 新建表单：配上就有「新建」按钮，提交走 `POST {path}`。
    *
    * <p>不配就是纯台账——不是每张表都该能开单（审计日志、登录历史天生只读）。</p>
@@ -400,6 +417,25 @@ export interface ScreenDetailListSpec {
   label?: string;
   /** 流水为空时的说明，缺省「没有明细」 */
   emptyText?: string;
+}
+
+/** 详情里的一段表格：数据取自详情响应自身的某个数组字段 */
+export interface ScreenDetailSectionSpec {
+  /** 详情 JSON 里的数组字段名 */
+  source: string;
+  /** 小节标题（不带条数，条数由渲染器补） */
+  label: string;
+  /** 列 */
+  columns: ScreenColumn[];
+  /** 为空时的说明，缺省「没有记录」 */
+  emptyText?: string;
+  /**
+   * 这 段 的 权 限 码：缺权限时整段不画，而不是画一张空表。
+   *
+   * <p>"没有权限"和"确实没有出库"在屏风上是两件事：后者说明这批料还在库里，
+   * 前者说明你看不全。把两者画成同一张空表，等于让人拿"看不见"当"没有"。</p>
+   */
+  permission?: string;
 }
 
 /** 采购订单状态：与 `ScmStatus` 一一对应，前端只做展示 */
@@ -709,14 +745,46 @@ export const STOCK_BATCH_PAGE: ScreenListPageSpec = {
     { key: 'sourceId', label: '入库单号' },
     { key: 'remark', label: '备注' },
   ],
-  /* 来源类型是 `ScmStatus.SOURCE_*` 的码：不翻译，详情里会显示 GOODS_RECEIPT，
-     看着像接口漏填了字段 */
+  /* 追溯：`/stock/batch/{id}/trace` 返回 `{batch, inbound, outbound}`。
+     摊平后字段照旧可读，两向流水各画一张表。 */
+  detailPath: (id) => `/erp/v1/scm/stock/batch/${id}/trace`,
+  detailUnwrap: 'batch',
+  detailSections: [
+    {
+      source: 'inbound',
+      label: '入库来源',
+      emptyText: '没有入库流水',
+      /* 记量不记钱：仓库查批次要的是"这批还有多少、从哪来"，
+         金额属于成本口径，屏风上给一行会让人以为那是可退的数量。 */
+      columns: [
+        { key: 'docNo', label: '单号', width: '26%' },
+        { key: 'sourceType', label: '来源', width: '20%', format: 'status' },
+        { key: 'quantity', label: '数量', width: '16%', format: 'count', align: 'right' },
+        { key: 'occurredAt', label: '发生时间', width: '38%', format: 'datetime' },
+      ],
+    },
+    {
+      source: 'outbound',
+      label: '出库去向',
+      emptyText: '还没有出库，这批料原封未动',
+      columns: [
+        { key: 'docNo', label: '单号', width: '26%' },
+        { key: 'sourceType', label: '去向', width: '20%', format: 'status' },
+        { key: 'quantity', label: '数量', width: '16%', format: 'count', align: 'right' },
+        { key: 'occurredAt', label: '发生时间', width: '38%', format: 'datetime' },
+      ],
+    },
+  ],
+  /* 来源类型是 `ScmStatus.SOURCE_*` / `MfgStatus.SOURCE_*` 的码：不翻译，
+     详情里会显示 GOODS_RECEIPT，看着像接口漏填了字段。出入库两向共用这张表。 */
   statusMap: {
     GOODS_RECEIPT: { label: '采购收货', tone: 'good' },
     PRODUCTION_RECEIPT: { label: '完工入库', tone: 'good' },
-    TRANSFER: { label: '调拨入库', tone: 'flat' },
+    PRODUCTION_ISSUE: { label: '生产领料', tone: 'warn' },
+    SHIPMENT: { label: '销售发货', tone: 'warn' },
+    TRANSFER: { label: '调拨', tone: 'flat' },
     STOCK_ADJUST: { label: '库存调整', tone: 'warn' },
-    STOCKTAKE: { label: '盘盈', tone: 'warn' },
+    STOCKTAKE: { label: '盘点', tone: 'warn' },
     SALES_RETURN: { label: '销售退货', tone: 'flat' },
     PURCHASE_RETURN: { label: '采购退货', tone: 'bad' },
   },
