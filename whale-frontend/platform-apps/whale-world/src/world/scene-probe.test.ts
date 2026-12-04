@@ -94,6 +94,11 @@ describe('sceneStats', () => {
     const { scene } = buildScene();
     const stats = sceneStats(scene);
     expect(stats.rootDump).toHaveLength(11); // 自己 + 前 10 个子
-    expect(stats.rootDump[0]).toMatchObject({ name: '(anon)', type: 'Group', meshes: 25, children: 25 });
+    expect(stats.rootDump[0]).toMatchObject({
+      name: '(anon)',
+      type: 'Group',
+      meshes: 25,
+      children: 25,
+    });
   });
 });
