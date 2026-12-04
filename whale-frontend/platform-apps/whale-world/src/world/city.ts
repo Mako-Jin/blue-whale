@@ -89,6 +89,7 @@ import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
 import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
 import { createStageShow } from './stage-show';
+import { createSeatController } from './seat';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -996,6 +997,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     litColor: 0xffb060,
   });
   scene.add(stageShow.group);
+
+  /* ---- 看台入座：走到第三级看台站稳约 0.6 秒自动坐下，按方向键起身 ---- */
+  const SEAT_LOCAL_Z = 9.5;
+  const seat = createSeatController({
+    x: YUEFANG_STAGE.x + Math.sin(YUEFANG_STAGE.yaw) * SEAT_LOCAL_Z,
+    z: YUEFANG_STAGE.z + Math.cos(YUEFANG_STAGE.yaw) * SEAT_LOCAL_Z,
+    radius: 3,
+  });
+  /** 第三级看台顶面：入座后脚抬到台面上，别陷进石阶 */
+  const SEAT_Y = 0.66;
+  /** 入座后的朝向：面向台口（局部 -z 方向） */
+  const seatFace = {
+    x: -Math.sin(YUEFANG_STAGE.yaw),
+    z: -Math.cos(YUEFANG_STAGE.yaw),
+  };
 
   // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
   if (gateModelEntries.length) {
@@ -3085,6 +3101,44 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   function updatePlayer(dt) {
     const input = readMoveInput(keys, cam.yaw);
+    const manualMoving = input.dir.lengthSq() > 0.001;
+
+    // 进殿 / 截图模式：立刻起身，别让入座状态跨场景残留
+    if ((indoorActive || freeRoam) && seat.isSeated()) seat.stand();
+    const seatEvent =
+      indoorActive || freeRoam
+        ? null
+        : seat.update(dt, player.pos.x, player.pos.z, manualMoving || player.speed > 0.25);
+    if (seatEvent === 'sit') {
+      // 镜头转到戏台一侧；camera.position 的阻尼会把这一下摆镜磨平
+      cam.yaw = YUEFANG_STAGE.yaw;
+      cancelAutoWalk('入座观戏');
+      showToast(ct('入座观戏'), ct('按方向键起身'));
+    }
+
+    if (seat.isSeated()) {
+      /* 入座：锁步、身体往座位移、转身朝台口，脚抬到第三级台面。
+         角色是参数化拼装，没有坐姿骨骼，所以用低机位取景表达"坐下来听"，
+         而不是硬掰一个坐姿把腿插进石阶里。 */
+      player.speed = 0;
+      const settle = 1 - Math.exp(-dt * 4);
+      player.pos.x = lerp(player.pos.x, seat.spec.x, settle);
+      player.pos.z = lerp(player.pos.z, seat.spec.z, settle);
+      player.yaw = turnTowardYaw(player.yaw, seatFace.x, seatFace.z, dt);
+      player.pos.y = lerp(player.pos.y, SEAT_Y, 1 - Math.exp(-dt * 6));
+
+      const lim = OUTER - 4;
+      player.pos.x = clamp(player.pos.x, -lim, lim);
+      player.pos.z = clamp(player.pos.z, -lim, lim);
+      collide(player.pos);
+
+      channel.report(player.pos.x, player.pos.z, player.yaw, player.speed);
+      avatar.position.copy(player.pos);
+      avatar.rotation.y = player.yaw;
+      playerRig.update(dt, 0);
+      return;
+    }
+
     moveDir.set(input.dir.x, 0, input.dir.z);
 
     // 一按方向键就交还控制权：自动寻路是"省手"，不是"接管"
@@ -3151,14 +3205,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 自由相机（截图评审用）：为真时 updateCamera 不再接管相机 */
   let freeCam = false;
+  /** 入座取景混合：0 站立、1 入座；相机参数在两者之间插值，避免硬切 */
+  let seatBlend = 0;
+  const camView = { yaw: 0, pitch: 0, dist: 0, rise: 0 };
 
   function updateCamera(dt) {
     if (freeCam) return;
+    seatBlend += ((seat.isSeated() ? 1 : 0) - seatBlend) * (1 - Math.exp(-dt * 4));
+    camView.yaw = cam.yaw;
+    camView.pitch = lerp(cam.pitch, 0.14, seatBlend);
+    camView.dist = lerp(cam.dist, 8.5, seatBlend);
+    camView.rise = cam.rise - 0.55 * seatBlend;
     /* 注视点高度、避让、阻尼逼近与不穿地在 camera-rig.ts（纯计算，有单测）。 */
     stepFollowCamera({
       camera,
       player: player.pos,
-      cam,
+      cam: camView,
       indoor: indoorActive,
       outer: OUTER,
       blocked: camBlocked,

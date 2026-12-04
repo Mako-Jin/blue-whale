@@ -31,7 +31,8 @@
 | 乐坊开演 | `src/world/stage-show.ts` | 看台四角灯柱随距离点亮（8 米满亮 / 20 米全灭），首次开演弹一次提示；琴音声源同步改到戏台 |
 | 乐坊听曲委托 | `src/world/quests.ts` + `quest-terms.ts` | 改由台上琴师阿箬发布：目标落在第三级看台（半径 3.5 米），避免站在琴师旁接取即完成；中英词条同步 |
 | 乐坊琴师 NPC | `src/world/npc.ts` | 新增阿箬：单点站位、补 1.12 米台面高度、朝向看台外；NPC 定义新增 `yaw` / `yOffset` |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/戏台落位范围、委托词条覆盖与委托人存在性、NPC 站位高度 |
+| 看台入座 | `src/world/seat.ts` | 看台前站稳 0.6 秒自动入座：锁步、落位第三级台面、转身朝台口；按方向键 / 进殿 / 传送自动起身；相机低机位平滑过渡 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/戏台落位范围、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身 |
 
 **尚未落地**：真正的室内外空间互通（P0-2）、坊内街巷与厢房（P2.1/P2.3）、
 外城小玩法（P3.9）、任务 2.0（P4.3）、移动端触控（P2-1）。当前门外庭院仍是
