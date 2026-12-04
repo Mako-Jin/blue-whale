@@ -85,6 +85,7 @@ import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
+import { projectLabelToScreen } from './label-projection';
 import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
@@ -2124,23 +2125,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  /* ---- 名字标签投影 ---- */
-  const _labelV = new THREE.Vector3();
+  /* ---- 名字标签投影（剔除与淡出口径见 label-projection.ts） ---- */
   function projectLabel(el, x, y, z, maxDist = 58) {
-    _labelV.set(x, y, z);
-    const dist = camera.position.distanceTo(_labelV);
-    const p = _labelV.project(camera);
-    if (p.z > 1 || dist > maxDist) {
+    const p = projectLabelToScreen(
+      { x, y, z },
+      camera,
+      renderer.domElement.clientWidth,
+      renderer.domElement.clientHeight,
+      { maxDist },
+    );
+    if (!p.visible) {
       setLabelOpacity(el, '0');
       return;
     }
-    const w = renderer.domElement.clientWidth;
-    const h = renderer.domElement.clientHeight;
-    const sx = (p.x * 0.5 + 0.5) * w;
-    const sy = (-p.y * 0.5 + 0.5) * h;
-    el.style.transform = `translate(-50%,-100%) translate(${sx}px,${sy}px)`;
-    const fade = 1 - Math.max(0, dist - maxDist * 0.65) / (maxDist * 0.35);
-    setLabelOpacity(el, String(clamp(fade, 0.12, 1)));
+    el.style.transform = `translate(-50%,-100%) translate(${p.x}px,${p.y}px)`;
+    setLabelOpacity(el, String(p.opacity));
   }
 
   /* ---- 标签透明度去重（S8 性能批）：不可见的标签每帧重写 opacity='0' 会反复触发
@@ -3122,7 +3121,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const moveDir = new THREE.Vector3();
   const camPos = new THREE.Vector3();
   const camTarget = new THREE.Vector3();
-  const tmpV = new THREE.Vector3();
 
   function updatePlayer(dt) {
     const input = readMoveInput(keys, cam.yaw);
@@ -3361,18 +3359,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const w = renderer.domElement.clientWidth;
     const h = renderer.domElement.clientHeight;
     for (const l of portalLabels) {
-      const p = tmpV.copy(l.pos).project(camera);
-      const d = camera.position.distanceTo(l.pos);
-      // 远处传送门的标签会在屏幕顶聚成一排遮住 HUD，这里收到 60m 内
-      const visible = p.z < 1 && d < 42;
-      if (!visible) {
+      // 传送门标签收到 42 米内（26 米起淡出）：远处的会在屏幕顶聚成一排遮住 HUD
+      const p = projectLabelToScreen(l.pos, camera, w, h, {
+        maxDist: 42,
+        fadeStart: 26,
+        fadeSpan: 16,
+      });
+      if (!p.visible) {
         setLabelOpacity(l.el, '0');
         continue;
       }
-      const x = (p.x * 0.5 + 0.5) * w;
-      const y = (-p.y * 0.5 + 0.5) * h;
-      l.el.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
-      setLabelOpacity(l.el, String(clamp(1 - (d - 26) / 16, 0.12, 1)));
+      l.el.style.transform = `translate(-50%,-50%) translate(${p.x}px,${p.y}px)`;
+      setLabelOpacity(l.el, String(p.opacity));
     }
   }
 
