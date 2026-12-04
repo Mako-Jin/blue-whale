@@ -12,11 +12,12 @@
  *       按城里的高度取景会把屏风顶出画面上沿。</li>
  * </ul>
  */
+import * as THREE from 'three';
+
 export interface XZ {
   x: number;
   z: number;
 }
-
 export interface CameraPullInOptions {
   /** 相机注视点（玩家位置 + 视高） */
   target: XZ;
@@ -65,4 +66,50 @@ export function pullInCameraDistance(opts: CameraPullInOptions): number {
 /** 注视点高度：殿内 1.95 米、城外 2.4 米，再叠加玩家主观高度补偿。 */
 export function cameraEyeHeight(indoor: boolean, rise: number): number {
   return (indoor ? 1.95 : 2.4) + rise;
+}
+
+export interface FollowCameraOptions {
+  camera: THREE.PerspectiveCamera;
+  /** 玩家脚下位置 */
+  player: { x: number; y: number; z: number };
+  /** 环绕角 / 俯角 / 期望距离 / 取景抬升 */
+  cam: { yaw: number; pitch: number; dist: number; rise: number };
+  indoor: boolean;
+  outer: number;
+  blocked: (x: number, z: number) => boolean;
+  terrainHeight: (x: number, z: number) => number;
+  dt: number;
+  /** 复用的机位与注视点（退出屏风时还要读这两份位姿，故由调用方持有） */
+  pos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+}
+
+/**
+ * 第三人称跟随一帧：算注视点 → 沿视线避让 → 指数阻尼逼近 → 不穿地 → lookAt。
+ *
+ * <p>阻尼写成 `1 - exp(-dt * 9)` 而不是固定比例：掉帧时不会出现"帧率越低相机越慢"。</p>
+ */
+export function stepFollowCamera(opts: FollowCameraOptions): void {
+  const { camera, player, cam, dt, pos, targetPos } = opts;
+  targetPos.set(player.x, player.y + cameraEyeHeight(opts.indoor, cam.rise), player.z);
+  const cp = Math.cos(cam.pitch);
+  const d = pullInCameraDistance({
+    target: targetPos,
+    yaw: cam.yaw,
+    pitch: cam.pitch,
+    dist: cam.dist,
+    indoor: opts.indoor,
+    outer: opts.outer,
+    blocked: opts.blocked,
+  });
+  pos.set(
+    targetPos.x + Math.sin(cam.yaw) * d * cp,
+    targetPos.y + Math.sin(cam.pitch) * d,
+    targetPos.z + Math.cos(cam.yaw) * d * cp,
+  );
+  // 不穿地
+  const gh = opts.terrainHeight(pos.x, pos.z) + 1.6;
+  if (pos.y < gh) pos.y = gh;
+  camera.position.lerp(pos, 1 - Math.exp(-dt * 9));
+  camera.lookAt(targetPos);
 }

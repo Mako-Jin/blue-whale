@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
+import { cameraEyeHeight, pullInCameraDistance, stepFollowCamera } from './camera-rig';
 
 const BASE = {
   target: { x: 0, z: 0 },
@@ -62,5 +63,49 @@ describe('camera-rig', () => {
     expect(cameraEyeHeight(true, 0)).toBeCloseTo(1.95, 6);
     expect(cameraEyeHeight(false, 0)).toBeCloseTo(2.4, 6);
     expect(cameraEyeHeight(false, 0.6)).toBeCloseTo(3, 6);
+  });
+});
+
+describe('stepFollowCamera', () => {
+  const makeOpts = (over: Partial<Parameters<typeof stepFollowCamera>[0]> = {}) => ({
+    camera: new THREE.PerspectiveCamera(52, 1.6, 0.4, 4000),
+    player: { x: 4, y: 2, z: -6 },
+    cam: { yaw: 0, pitch: 0.4, dist: 16, rise: 0 },
+    indoor: false,
+    outer: 96,
+    blocked: () => false,
+    terrainHeight: () => 0,
+    dt: 10, // 足够大：阻尼逼近一帧到位，方便断言终态
+    pos: new THREE.Vector3(),
+    targetPos: new THREE.Vector3(),
+    ...over,
+  });
+
+  it('注视点在玩家眼睛高度，机位在其正后方 dist 米并按俯角抬高', () => {
+    const opts = makeOpts();
+    stepFollowCamera(opts);
+    expect(opts.targetPos.toArray()).toEqual([4, 4.4, -6]);
+    expect(opts.pos.x).toBeCloseTo(4, 6);
+    expect(opts.pos.z).toBeCloseTo(-6 + 16 * Math.cos(0.4), 6);
+    expect(opts.pos.y).toBeCloseTo(4.4 + 16 * Math.sin(0.4), 6);
+    expect(opts.camera.position.toArray().map((n) => Number(n.toFixed(4)))).toEqual(
+      opts.pos.toArray().map((n) => Number(n.toFixed(4))),
+    );
+  });
+
+  it('殿内注视点压低到 1.95 米（屏心 1.9 米要留在画面里）', () => {
+    const opts = makeOpts({ indoor: true, outer: 0, blocked: () => false });
+    stepFollowCamera(opts);
+    expect(opts.targetPos.y).toBeCloseTo(2 + 1.95, 6);
+  });
+
+  it('机位低于地形时被抬到地面以上 1.6 米（不入地）', () => {
+    const opts = makeOpts({
+      cam: { yaw: 0, pitch: -0.9, dist: 16, rise: 0 },
+      terrainHeight: () => 50,
+    });
+    stepFollowCamera(opts);
+    expect(opts.pos.y).toBeGreaterThanOrEqual(51.6 - 1e-9);
+    expect(opts.camera.position.y).toBeGreaterThanOrEqual(51.6 - 1e-6);
   });
 });

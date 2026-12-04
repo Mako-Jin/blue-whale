@@ -84,7 +84,7 @@ import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
-import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
+import { stepFollowCamera } from './camera-rig';
 import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
@@ -3195,32 +3195,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   function updateCamera(dt) {
     if (freeCam) return;
-    /* 殿内视线压低到 1.95 米：厅里要看的是公案与屏风（屏心 1.9 米），
-       按城里的 2.4 米取景会把屏风顶出画面上沿。 */
-    camTarget
-      .copy(player.pos)
-      .add(new THREE.Vector3(0, cameraEyeHeight(indoorActive, cam.rise), 0));
-    const cp = Math.cos(cam.pitch);
-    const d = pullInCameraDistance({
-      target: camTarget,
-      yaw: cam.yaw,
-      pitch: cam.pitch,
-      dist: cam.dist,
+    /* 注视点高度、避让、阻尼逼近与不穿地在 camera-rig.ts（纯计算，有单测）。 */
+    stepFollowCamera({
+      camera,
+      player: player.pos,
+      cam,
       indoor: indoorActive,
       outer: OUTER,
       blocked: camBlocked,
+      terrainHeight,
+      dt,
+      pos: camPos,
+      targetPos: camTarget,
     });
-    camPos.set(
-      camTarget.x + Math.sin(cam.yaw) * d * cp,
-      camTarget.y + Math.sin(cam.pitch) * d,
-      camTarget.z + Math.cos(cam.yaw) * d * cp,
-    );
-    // 不穿地
-    const gh = terrainHeight(camPos.x, camPos.z) + 1.6;
-    if (camPos.y < gh) camPos.y = gh;
-
-    camera.position.lerp(camPos, 1 - Math.exp(-dt * 9));
-    camera.lookAt(camTarget);
     /* 记下这一帧的跟随位姿：退出屏风时按它插值回去。
        不重算一遍是因为 updateCamera 里有一整套相机避让（不穿墙、不入地），
        复刻一份必然出现"两处算法不一致"的经典故障。 */
