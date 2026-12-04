@@ -126,6 +126,7 @@ import {
   crownColor,
   stepWeatherMix,
 } from './climate';
+import { createWeatherFx } from './weather-fx';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -2278,212 +2279,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   /* ==========================================================================
-   * 8. 天气粒子
-   * ========================================================================== */
-  function makeSprite(kind) {
-    const c = document.createElement('canvas');
-    c.width = 32;
-    c.height = 64;
-    const ctx = c.getContext('2d');
-    if (kind === 'rain') {
-      const grd = ctx.createLinearGradient(0, 0, 0, 64);
-      grd.addColorStop(0, 'rgba(200,225,255,0)');
-      grd.addColorStop(0.5, 'rgba(200,225,255,0.85)');
-      grd.addColorStop(1, 'rgba(200,225,255,0.1)');
-      ctx.fillStyle = grd;
-      ctx.fillRect(13, 0, 6, 64);
-    } else {
-      const grd = ctx.createRadialGradient(16, 32, 0, 16, 32, 16);
-      grd.addColorStop(0, 'rgba(255,255,255,1)');
-      grd.addColorStop(0.6, 'rgba(255,255,255,0.75)');
-      grd.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grd;
-      ctx.beginPath();
-      ctx.arc(16, 32, 16, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  function makeParticles(count, kind, area, height) {
-    const geo = new THREE.BufferGeometry();
-    const pos = new Float32Array(count * 3);
-    const vel = new Float32Array(count);
-    for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * area;
-      pos[i * 3 + 1] = Math.random() * height;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * area;
-      vel[i] = 0.6 + Math.random() * 0.8;
-    }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({
-      size: kind === 'rain' ? 1.1 : 0.55,
-      map: makeSprite(kind),
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      sizeAttenuation: true,
-      color: kind === 'rain' ? 0xbdd8f0 : 0xffffff,
-    });
-    const pts = new THREE.Points(geo, mat);
-    pts.frustumCulled = false;
-    scene.add(pts);
-    return { pts, geo, mat, pos, vel, area, height, kind };
-  }
-
-  const rain = makeParticles(4200, 'rain', 130, 70);
-  const snow = makeParticles(3200, 'snow', 170, 80);
-
-  function updateParticles(p, dt, camera, strength) {
-    p.mat.opacity = strength;
-    if (strength < 0.01) {
-      p.pts.visible = false;
-      return;
-    }
-    p.pts.visible = true;
-    p.pts.position.set(Math.round(camera.position.x), 0, Math.round(camera.position.z));
-    const pos = p.pos;
-    const isRain = p.kind === 'rain';
-    const fall = isRain ? 62 : 5.2;
-    const drift = isRain ? 2.5 : 4.5;
-    for (let i = 0; i < pos.length / 3; i++) {
-      pos[i * 3 + 1] -= fall * p.vel[i] * dt;
-      if (isRain) {
-        pos[i * 3] += drift * dt;
-      } else {
-        pos[i * 3] += Math.sin(clock.t * 0.8 + i) * drift * dt;
-        pos[i * 3 + 2] += Math.cos(clock.t * 0.6 + i * 0.7) * drift * dt;
-      }
-      if (pos[i * 3 + 1] < -6) {
-        pos[i * 3 + 1] = p.height;
-        pos[i * 3] = (Math.random() - 0.5) * p.area;
-        pos[i * 3 + 2] = (Math.random() - 0.5) * p.area;
-      }
-      if (pos[i * 3] > p.area / 2) pos[i * 3] -= p.area;
-    }
-    p.geo.attributes.position.needsUpdate = true;
-  }
-
-  /* ---- 雨点落地水花 ----
-   * 4200 颗粒子不可能每颗都真打在地面上再算水花（也没人看得见远处的）。
-   * 这里用"玩家脚边随机落点"近似：人只会注意到近处溅起的那几圈，
-   * 远处的雨丝本来在视野里就糊成一片。 */
-  const SPLASH_COUNT = 24;
-
-  /**
-   * 水花贴图：径向渐变 + 一圈细外环，一次生成所有水花共用。
+   * 8. 天气粒子（雨丝 / 雪花 / 落地水花）
    *
-   * <p>为什么不用 RingGeometry：纯几何细环在浅色石板上既不"水"也不明显
-   * （实机连改三版仍然像地面上的划痕）。渐变贴图自带柔边，中心亮、边缘散，
-   * 才像雨点砸出来的那一圈；外环留给"扩散"一个可读的方向。</p>
-   */
-  function makeSplashTexture() {
-    const size = 96;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return null;
-    }
-    const c = size / 2;
-    const grad = ctx.createRadialGradient(c, c, 2, c, c, c);
-    grad.addColorStop(0, 'rgba(255,255,255,0.78)');
-    grad.addColorStop(0.34, 'rgba(216,240,255,0.32)');
-    grad.addColorStop(0.62, 'rgba(200,230,255,0.07)');
-    grad.addColorStop(1, 'rgba(200,230,255,0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(c, c, c, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.84)';
-    ctx.lineWidth = size * 0.045;
-    ctx.beginPath();
-    ctx.arc(c, c, c * 0.76, 0, Math.PI * 2);
-    ctx.stroke();
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const splashTex = makeSplashTexture();
-  // 1×1 的方片贴图，靠 scale 控制水花直径（0.5 → 1.9 米）
-  const splashGeom = new THREE.PlaneGeometry(1, 1);
-  const splashRoot = new THREE.Group();
-  splashRoot.visible = false;
-  const splashes = [];
-  for (let i = 0; i < SPLASH_COUNT; i += 1) {
-    const mat = new THREE.MeshBasicMaterial({
-      map: splashTex,
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      // 必须用普通混合：地面是浅色石板/草地，additive 叠上去几乎没有变化，
-      // 实机看就是"雨下得挺大，地上什么都不溅"
-      side: THREE.DoubleSide,
-    });
-    const mesh = new THREE.Mesh(splashGeom, mat);
-    // 方片是竖着的，绕 x 转 90° 才平铺在地面
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.visible = false;
-    splashRoot.add(mesh);
-    splashes.push({ mesh, mat, life: 0, dur: 1, fade: 0 });
-  }
-  scene.add(splashRoot);
-
-  let splashTimer = 0;
-  /** 取相机朝向用的临时向量（每帧只算一次，不新建对象） */
-  const splashDir = new THREE.Vector3();
-  /**
-   * @param amount 雨强 0..1；0 时整组隐藏（不隐藏的话每帧仍会遍历 24 个空对象）
-   */
-  function updateSplashes(dt, amount) {
-    for (const s of splashes) {
-      if (s.life <= 0) {
-        continue;
-      }
-      s.life -= dt;
-      const t = 1 - Math.max(0, s.life) / s.dur;
-      // 从贴着地面的一小圈扩到近一米，同时淡出——像水花开的那一下
-      const scale = 0.5 + t * 1.4;
-      s.mesh.scale.set(scale, scale, 1);
-      s.mat.opacity = (1 - t) * s.fade;
-      if (s.life <= 0) {
-        s.mesh.visible = false;
-      }
-    }
-    if (amount < 0.05) {
-      splashRoot.visible = false;
-      return;
-    }
-    splashRoot.visible = true;
-    splashTimer -= dt;
-    if (splashTimer > 0) {
-      return;
-    }
-    splashTimer = 0.05;
-    const free = splashes.find((s) => s.life <= 0);
-    if (!free) {
-      return;
-    }
-    // 必须落在**相机前方**：早先按"相机周围一圈"生成，结果一半水花溅在背后，
-    // 屏幕上看着像什么都没发生（探针里 11 个活跃水花，画面里一个都找不到）。
-    camera.getWorldDirection(splashDir);
-    const ahead = 5 + Math.random() * 18;
-    const side = (Math.random() - 0.5) * 18;
-    const x = camera.position.x + splashDir.x * ahead - splashDir.z * side;
-    const z = camera.position.z + splashDir.z * ahead + splashDir.x * side;
-    // 必须抬到路面之上：环形路 y=0.06、御道 y=0.07，早先放在 +0.03 会被石板整片盖住
-    // （实机表现是"雨下得挺大，地上什么都不溅"，探针里却一直有十几个活跃水花）。
-    free.mesh.position.set(x, terrainHeight(x, z) + 0.12, z);
-    free.life = 0.5 + Math.random() * 0.4;
-    free.dur = free.life;
-    free.fade = amount;
-    free.mesh.visible = true;
-  }
+   * <p>粒子推进、贴图与水花池都在 weather-fx.ts（推进是纯函数，有单测）；
+   * 这里只留句柄，帧循环里按天象权重推一次。</p>
+   * ========================================================================== */
+  const weatherFx = createWeatherFx(scene);
 
   /* ==========================================================================
    * 9. 玩家角色（参数化形象，形象取自本地档案）
@@ -4935,9 +4736,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   function updateWeather(dt) {
     stepWeatherMix(world.weatherMix, world.weather, dt);
     const wet = world.weatherMix[1];
-    updateParticles(rain, dt, camera, wet * 0.9);
-    updateParticles(snow, dt, camera, world.weatherMix[2] * 0.95);
-    updateSplashes(dt, wet);
+    weatherFx.update(dt, wet, world.weatherMix[2], camera, clock.t);
     // 城里的人不是纸片：雨天自己撑伞（雪天暂不撑，雪不湿衣）
     npcs.setWet(wet);
   }
@@ -7583,28 +7382,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     };
     window.__bwwOrrery = () => (guanxingOrrery ? guanxingOrrery.probe() : null);
     /* 天象探针：e2e 无法"看"，只能读强度与可见性——真好不好看仍需人眼 */
-    window.__bwwWeather = () => ({
-      weather: world.weather,
-      wet: Number(world.weatherMix[1].toFixed(3)),
-      snow: Number(world.weatherMix[2].toFixed(3)),
-      splashes: splashes.filter((s) => s.life > 0).length,
-      splashVisible: splashRoot.visible,
-      /* 第一个活跃水花的实际状态：看不见时用来分辨"没画"还是"太淡" */
-      splashSample: (() => {
-        const s = splashes.find((item) => item.life > 0);
-        return s
-          ? {
-              x: Number(s.mesh.position.x.toFixed(1)),
-              y: Number(s.mesh.position.y.toFixed(2)),
-              z: Number(s.mesh.position.z.toFixed(1)),
-              op: Number(s.mat.opacity.toFixed(2)),
-              scale: Number(s.mesh.scale.x.toFixed(2)),
-              vis: s.mesh.visible,
-            }
-          : null;
-      })(),
-      umbrella: Number(npcs.wetOpacity().toFixed(3)),
-    });
+    window.__bwwWeather = () => {
+      const fx = weatherFx.probe();
+      return {
+        weather: world.weather,
+        wet: Number(world.weatherMix[1].toFixed(3)),
+        snow: Number(world.weatherMix[2].toFixed(3)),
+        splashes: fx.active,
+        splashVisible: fx.visible,
+        /* 第一个活跃水花的实际状态：看不见时用来分辨"没画"还是"太淡" */
+        splashSample: fx.sample,
+        umbrella: Number(npcs.wetOpacity().toFixed(3)),
+      };
+    };
     window.__bwwSetWeather = (kind) => {
       world.weather = kind;
       audio.setWeather(kind);
@@ -7804,6 +7594,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     peerRigs.clear();
     minimap?.dispose();
     screens.dispose();
+    /* 天气粒子：几何/材质/贴图由它自己持有，先收再走 scene.traverse */
+    weatherFx.dispose();
     scene.traverse((obj) => {
       const o = obj;
       if (o.geometry) o.geometry.dispose();

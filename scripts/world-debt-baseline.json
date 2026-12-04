@@ -1,7 +1,7 @@
 {
   "note": "3D 城技术债基线（只减不增）：增长须评审；清理后用 --update 收缩",
   "maxLines": {
-    "whale-frontend/platform-apps/whale-world/src/world/city.ts": 7827,
+    "whale-frontend/platform-apps/whale-world/src/world/city.ts": 7619,
     "whale-frontend/platform-apps/whale-world/src/world/screenpage.ts": 2541,
     "whale-frontend/platform-apps/whale-world/src/world/screenpages.ts": 4285
   },
