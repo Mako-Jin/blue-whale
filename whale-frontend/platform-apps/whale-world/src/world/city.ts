@@ -129,6 +129,7 @@ import {
 import { createWeatherFx } from './weather-fx';
 import { buildPortals } from './portals';
 import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hud-text';
+import { createVegetation } from './vegetation';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -2022,140 +2023,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   } = buildPortals(scene, portals, matStone);
 
   /* ==========================================================================
-   * 7. 植被
+   * 7. 植被（城外树林 + 城内草丛）
+   *
+   * <p>落点规则（避河道/避御道/避水面）、实例矩阵与 GLB 换装都在 vegetation.ts，
+   * 其中两个落点谓词有单测。这里只留句柄，季候重染色用它。</p>
    * ========================================================================== */
-  function scatterVegetation() {
-    const treeCount = 620;
-    const trunkGeo = new THREE.CylinderGeometry(0.24, 0.42, 3.4, 6);
-    trunkGeo.translate(0, 1.7, 0); // P3：底部锚点——树干/树冠共用「树根」矩阵
-    const crownGeo = new THREE.ConeGeometry(2.5, 7.4, 7);
-    crownGeo.translate(0, 6.4, 0);
-    const trunkMat = M(0x4a3524, { roughness: 0.95 });
-    const crownMat = M(0xffffff, { roughness: 0.92 });
-
-    const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
-    const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treeCount);
-    crowns.castShadow = false;
-    trunks.castShadow = false;
-    crowns.receiveShadow = true;
-
-    const colorSeason = [
-      new THREE.Color(0x5f8f42),
-      new THREE.Color(0x38632c),
-      new THREE.Color(0xb8782a),
-      new THREE.Color(0x7d8f7a),
-    ];
-
-    let n = 0;
-    let guard = 0;
-    while (n < treeCount && guard < treeCount * 40) {
-      guard++;
-      const a = Math.random() * Math.PI * 2;
-      const r = 105 + Math.pow(Math.random(), 0.7) * 210;
-      const x = Math.cos(a) * r;
-      const z = Math.sin(a) * r;
-      // 避开全部河道（北江 + 三支流；南岭密林带照常覆盖）
-      if (riverDist(x, z) < 22) continue;
-      const y = terrainHeight(x, z);
-      if (y < -3) continue;
-      const s = 0.6 + Math.random() * 0.9;
-      _q.setFromAxisAngle(Y_AXIS, Math.random() * Math.PI * 2);
-      _v3.set(x, y, z); // 树根锚点（原树干中心 y+1.7s / 树冠中心 y+6.4s 两份矩阵已并入几何平移）
-      _s3.set(s, s, s);
-      _m4.compose(_v3, _q, _s3);
-      trunks.setMatrixAt(n, _m4);
-      crowns.setMatrixAt(n, _m4);
-
-      const tint = colorSeason[world.season]
-        .clone()
-        .offsetHSL(
-          (Math.random() - 0.5) * 0.06,
-          (Math.random() - 0.5) * 0.1,
-          (Math.random() - 0.5) * 0.12,
-        );
-      crowns.setColorAt(n, tint);
-      n++;
-    }
-    trunks.count = n;
-    crowns.count = n;
-    trunks.instanceMatrix.needsUpdate = true;
-    crowns.instanceMatrix.needsUpdate = true;
-    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
-    scene.add(trunks, crowns);
-
-    // P3：树形 GLB 升级（low 档不换，e2e 路径零变化）——只换几何不换矩阵/实例色，
-    // 季节染色（vegetation.crowns.setColorAt）与 2 DC 结构完全保留。
-    if (quality !== 'low') {
-      new GLTFLoader().load(
-        `${MODEL_BASE}/tree.glb`,
-        (gltf) => {
-          const byName = new Map<string, THREE.BufferGeometry[]>();
-          gltf.scene.traverse((o) => {
-            const mesh = o as THREE.Mesh;
-            if (mesh.isMesh) {
-              const name = (mesh.material as THREE.MeshStandardMaterial).name || '';
-              const list = byName.get(name);
-              if (list) list.push(mesh.geometry);
-              else byName.set(name, [mesh.geometry]);
-            }
-          });
-          const swap = (key: string, target: THREE.InstancedMesh) => {
-            const list = byName.get(key);
-            if (!list?.length) return;
-            const merged = mergeGeometries(list, false);
-            if (!merged) return;
-            target.geometry.dispose();
-            target.geometry = merged;
-            target.name = `prop-tree-${key}`; // e2e 诊断：存在即说明 GLB 换装回调已执行
-          };
-          swap('trunk', trunks);
-          swap('leaf', crowns);
-        },
-        undefined,
-        () => {
-          /* 加载失败静默：圆锥树兜底 */
-        },
-      );
-    }
-
-    return { trunks, crowns, colorSeason };
-  }
-
-  const vegetation = scatterVegetation();
-
-  // 城内草丛（用四棱锥做草簇，任意角度都不会变成"绿卡片"）
-  {
-    const grassCount = 2600;
-    const gGeo = new THREE.ConeGeometry(0.13, 0.55, 4);
-    gGeo.translate(0, 0.27, 0);
-    const gMat = M(0x5d7a38, { roughness: 1 });
-    const grass = new THREE.InstancedMesh(gGeo, gMat, grassCount);
-    grass.receiveShadow = true;
-    let n = 0;
-    let guard = 0;
-    while (n < grassCount && guard < grassCount * 6) {
-      guard++;
-      const x = (Math.random() - 0.5) * 300;
-      const z = (Math.random() - 0.5) * 300;
-      const d = Math.max(Math.abs(x), Math.abs(z));
-      if (d > 150) continue;
-      // 避开道路与建筑密集区
-      if (d < 26) continue;
-      if (Math.abs(x) < 8 || Math.abs(z) < 8) continue;
-      const y = terrainHeight(x, z);
-      if (y < -2.6) continue;
-      const s = 0.7 + Math.random() * 0.7;
-      _q.setFromAxisAngle(Y_AXIS, Math.random() * Math.PI * 2);
-      _v3.set(x, y, z);
-      _s3.set(s, s, s);
-      _m4.compose(_v3, _q, _s3);
-      grass.setMatrixAt(n, _m4);
-      n++;
-    }
-    grass.count = n;
-    grass.instanceMatrix.needsUpdate = true;
-    scene.add(grass);
-  }
+  const vegetation = createVegetation(scene, {
+    quality,
+    modelBase: MODEL_BASE,
+    season: world.season,
+    material: M,
+  });
 
   /* ==========================================================================
    * 8. 天气粒子（雨丝 / 雪花 / 落地水花）
