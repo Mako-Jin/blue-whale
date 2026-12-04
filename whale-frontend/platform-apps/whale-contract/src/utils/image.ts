@@ -3,15 +3,14 @@
 // 与后端 SealImageProcessor 采用同一套口径（最小通道亮度键控），前端先处理一次：
 // 用户能立即看到透明效果，上传体积也更小；后端入库前仍会再规范化一次兜底。
 
+import { tt } from '../i18n/t';
+
 const WHITE_THRESHOLD = 240;
 const INK_THRESHOLD = 160;
 const MAX_EDGE = 1600;
 const ALPHA_CUTOFF = 8;
 const TRIM_PADDING = 8;
 const MIN_EDGE = 8;
-
-/** 图片去背景后没有有效内容 */
-export const EMPTY_IMAGE_MESSAGE = '图片去背景后没有有效内容，请重新上传';
 
 /**
  * 处理签名/印章图片。
@@ -47,7 +46,7 @@ export async function processSignatureImage(source: Blob): Promise<Blob> {
 function contextOf(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const context = canvas.getContext('2d');
   if (!context) {
-    throw new Error('当前浏览器不支持 Canvas');
+    throw new Error(tt('runtime.canvasUnsupported'));
   }
   return context;
 }
@@ -113,14 +112,14 @@ function trim(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D): HTM
     }
   }
   if (maxX < 0) {
-    throw new Error(EMPTY_IMAGE_MESSAGE);
+    throw new Error(tt('runtime.imageEmpty'));
   }
   const x = Math.max(0, minX - TRIM_PADDING);
   const y = Math.max(0, minY - TRIM_PADDING);
   const w = Math.min(width, maxX + TRIM_PADDING + 1) - x;
   const h = Math.min(height, maxY + TRIM_PADDING + 1) - y;
   if (w < MIN_EDGE || h < MIN_EDGE) {
-    throw new Error('图片有效区域过小，请上传更清晰的图片');
+    throw new Error(tt('runtime.imageTooSmall'));
   }
   const target = document.createElement('canvas');
   target.width = w;
@@ -164,7 +163,7 @@ export function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
       if (blob) {
         resolve(blob);
       } else {
-        reject(new Error('图片导出失败'));
+        reject(new Error(tt('runtime.imageExportFailed')));
       }
     }, 'image/png');
   });

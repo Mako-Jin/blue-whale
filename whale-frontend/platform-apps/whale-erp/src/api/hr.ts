@@ -1255,18 +1255,12 @@ export function generateAnnualSettlements(
 
 /** 确认年度汇算 */
 export function confirmAnnualSettlement(id: number): Promise<AnnualSettlementView> {
-  return http.post<AnnualSettlementView>(
-    `/erp/v1/hr/payroll/annual-settlement/${id}/confirm`,
-    {},
-  );
+  return http.post<AnnualSettlementView>(`/erp/v1/hr/payroll/annual-settlement/${id}/confirm`, {});
 }
 
 /** 取消草稿年度汇算 */
 export function cancelAnnualSettlement(id: number): Promise<AnnualSettlementView> {
-  return http.post<AnnualSettlementView>(
-    `/erp/v1/hr/payroll/annual-settlement/${id}/cancel`,
-    {},
-  );
+  return http.post<AnnualSettlementView>(`/erp/v1/hr/payroll/annual-settlement/${id}/cancel`, {});
 }
 
 /** 自定义薪资项分页 */

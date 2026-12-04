@@ -40,6 +40,7 @@ export const mapMessages = defineMessages(
       '每行一个 IP 或 CIDR 网段（如 10.0.0.0/8），以 # 开头为注释；留空表示不限制。仅作用于 /map/** 业务接口，探活与管理端点始终放行。',
     'map.access.save': '保存白名单',
     'map.access.empty': '尚未设置白名单，当前不限制调用方 IP',
+    'map.access.placeholder': '10.0.0.0/8\n192.168.1.10\n# 每行一个 IP 或 CIDR',
   },
   {
     'map.settings.title': 'Map Provider Settings',
@@ -80,5 +81,6 @@ export const mapMessages = defineMessages(
       'One IP or CIDR per line (e.g. 10.0.0.0/8); lines starting with # are comments. Empty means no restriction. Applies to /map/** only; health and admin endpoints are always allowed.',
     'map.access.save': 'Save Whitelist',
     'map.access.empty': 'No whitelist configured; caller IP is not restricted',
+    'map.access.placeholder': '10.0.0.0/8\n192.168.1.10\n# One IP or CIDR per line',
   },
 );

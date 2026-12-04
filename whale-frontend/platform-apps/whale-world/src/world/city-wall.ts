@@ -237,8 +237,7 @@ export function buildWallSide(opts: WallSideOptions): void {
   const parapetH = 0.75;
   const parapetBase = copeY + 0.18;
   const parapetY = parapetBase + parapetH / 2;
-  if (along === 'x')
-    batch.emit('wall', boxGeo(len, parapetH, topThick), 0, parapetY, sign * half);
+  if (along === 'x') batch.emit('wall', boxGeo(len, parapetH, topThick), 0, parapetY, sign * half);
   else batch.emit('wall', boxGeo(topThick, parapetH, len), sign * half, parapetY, 0);
 
   /* 门洞抱框（批4）：两侧竖抱框，内外两面各一套。纯装饰——洞口尺寸分毫不动
@@ -250,12 +249,24 @@ export function buildWallSide(opts: WallSideOptions): void {
       if (along === 'x') {
         const zf = sign * half + f * fz;
         for (const ps of [-1, 1]) {
-          batch.emit('ashlar', boxGeo(0.55, springY, 0.4), ps * (gateW / 2 + 0.28), springY / 2, zf);
+          batch.emit(
+            'ashlar',
+            boxGeo(0.55, springY, 0.4),
+            ps * (gateW / 2 + 0.28),
+            springY / 2,
+            zf,
+          );
         }
       } else {
         const xf = sign * half + f * fz;
         for (const ps of [-1, 1]) {
-          batch.emit('ashlar', boxGeo(0.4, springY, 0.55), xf, springY / 2, ps * (gateW / 2 + 0.28));
+          batch.emit(
+            'ashlar',
+            boxGeo(0.4, springY, 0.55),
+            xf,
+            springY / 2,
+            ps * (gateW / 2 + 0.28),
+          );
         }
       }
     }

@@ -30,6 +30,10 @@ export const runtimeMessages = defineMessages(
     'runtime.refuseReasonRequired': '请填写拒签原因',
     'runtime.signWillingnessRequired': '请确认签署意愿',
     'runtime.sealRequired': '请选择印章',
+    'runtime.imageEmpty': '图片去背景后没有有效内容，请重新上传',
+    'runtime.canvasUnsupported': '当前浏览器不支持 Canvas',
+    'runtime.imageTooSmall': '图片有效区域过小，请上传更清晰的图片',
+    'runtime.imageExportFailed': '图片导出失败',
   },
   {
     'runtime.requestFailed': 'Request failed (HTTP {status})',
@@ -58,5 +62,10 @@ export const runtimeMessages = defineMessages(
     'runtime.refuseReasonRequired': 'Enter a refusal reason',
     'runtime.signWillingnessRequired': 'Confirm your intent to sign',
     'runtime.sealRequired': 'Select a seal',
+    'runtime.imageEmpty':
+      'No valid content after removing the background; please upload another image',
+    'runtime.canvasUnsupported': 'Canvas is not supported in this browser',
+    'runtime.imageTooSmall': 'The valid image area is too small; please upload a clearer image',
+    'runtime.imageExportFailed': 'Failed to export the image',
   },
 );

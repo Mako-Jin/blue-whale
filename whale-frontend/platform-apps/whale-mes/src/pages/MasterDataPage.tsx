@@ -557,7 +557,13 @@ interface MasterDataTabProps {
 type MasterDataFormValues = Record<string, string | number | undefined>;
 
 /** 主数据页签：列表 + 表单弹窗 */
-function MasterDataTab({ config, lookups, deptOptions, refreshToken, onChanged }: MasterDataTabProps) {
+function MasterDataTab({
+  config,
+  lookups,
+  deptOptions,
+  refreshToken,
+  onChanged,
+}: MasterDataTabProps) {
   const { t } = useI18n();
   const [data, setData] = useState<MesMasterData[]>([]);
   const [loading, setLoading] = useState(false);

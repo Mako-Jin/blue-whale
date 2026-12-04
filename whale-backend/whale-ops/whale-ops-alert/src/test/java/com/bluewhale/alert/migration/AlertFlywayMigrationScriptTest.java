@@ -106,12 +106,13 @@ class AlertFlywayMigrationScriptTest {
         }
         assertFalse(initTables.isEmpty(), "init.sql 未解析到建表语句");
         assertEquals(initTables, versionedTables, "版本化脚本与 init.sql 的建表集合不一致");
-        assertEquals(5, versionedTables.size(), "alert 应包含 5 张表");
+        assertEquals(6, versionedTables.size(), "alert 应包含 5 张业务表 + 1 张公共审计表");
         assertTrue(versionedTables.contains("alert_rule"), "必须包含告警规则表");
         assertTrue(versionedTables.contains("alert_record"), "必须包含告警记录表");
         assertTrue(versionedTables.contains("api_log"), "必须包含接口日志表");
         assertTrue(versionedTables.contains("alert_silence"), "必须包含告警静默表");
         assertTrue(versionedTables.contains("alert_notify_log"), "必须包含通知发送日志表");
+        assertTrue(versionedTables.contains("audit_log"), "必须包含公共操作审计日志表");
 
         String baseline = Files.readString(
                 MIGRATION_DIR.resolve("V1__baseline.sql"), StandardCharsets.UTF_8);

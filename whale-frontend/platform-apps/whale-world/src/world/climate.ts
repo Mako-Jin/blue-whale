@@ -161,9 +161,7 @@ export interface SkyInput {
 export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
   const mix = input.weatherMix;
   const ang = input.time * Math.PI * 2 - Math.PI / 2;
-  frame.sunDir
-    .set(Math.cos(ang) * 0.85, Math.sin(ang), 0.42 * Math.cos(ang * 0.5))
-    .normalize();
+  frame.sunDir.set(Math.cos(ang) * 0.85, Math.sin(ang), 0.42 * Math.cos(ang * 0.5)).normalize();
 
   const h = frame.sunDir.y;
   const dayF = smooth(h, -0.06, 0.34);
@@ -171,8 +169,14 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
   frame.dayF = dayF;
   frame.duskF = duskF;
 
-  frame.top.copy(NIGHT_TOP).lerp(DAY_TOP, dayF).lerp(DUSK_TOP, duskF * 0.75);
-  frame.horizon.copy(NIGHT_BOT).lerp(DAY_BOT, dayF).lerp(DUSK_BOT, duskF * 0.8);
+  frame.top
+    .copy(NIGHT_TOP)
+    .lerp(DAY_TOP, dayF)
+    .lerp(DUSK_TOP, duskF * 0.75);
+  frame.horizon
+    .copy(NIGHT_BOT)
+    .lerp(DAY_BOT, dayF)
+    .lerp(DUSK_BOT, duskF * 0.8);
 
   const haze = mix[WEATHER_HAZE];
   frame.haze = haze;
@@ -190,9 +194,7 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
 
   frame.fogColor.copy(frame.horizon).lerp(FOG_HAZE, haze * 0.6);
   frame.fogDensity =
-    lerp(0.0016, 0.0052, haze)
-    + mix[WEATHER_RAIN] * 0.0016
-    + mix[WEATHER_SNOW] * 0.0012;
+    lerp(0.0016, 0.0052, haze) + mix[WEATHER_RAIN] * 0.0016 + mix[WEATHER_SNOW] * 0.0012;
 
   frame.lanternOn = 1 - dayF;
   frame.bloom = lerp(0.22, 0.7, frame.lanternOn);
@@ -215,11 +217,7 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
   }
 
   /* 云量：晴天给一点底云，雨/雪按权重加厚；受光色随昼夜与太阳色走。 */
-  frame.cloud = clamp(
-    0.22 + mix[WEATHER_RAIN] * 0.7 + mix[WEATHER_SNOW] * 0.55,
-    0,
-    0.95,
-  );
+  frame.cloud = clamp(0.22 + mix[WEATHER_RAIN] * 0.7 + mix[WEATHER_SNOW] * 0.55, 0, 0.95);
   frame.cloudLight
     .setHex(0xffffff)
     .lerp(frame.sunColor, 0.35)

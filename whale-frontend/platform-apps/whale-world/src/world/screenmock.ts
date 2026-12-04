@@ -817,8 +817,7 @@ export function mockContracts(): MockRow[] {
       id: index * 10 + 3 + versionIndex,
       versionNo: versionIndex + 1,
       changeNote: versionIndex === 0 ? '初始版本' : '按驳回意见修订金额与付款条款',
-      status:
-        versionIndex < item.version - 1 ? 'SUPERSEDED' : item.versionStatus,
+      status: versionIndex < item.version - 1 ? 'SUPERSEDED' : item.versionStatus,
       createTime: `${dayOffset(-(58 - index * 4 - versionIndex * 2))}T09:30:00`,
     }));
     const flows = item.flows.map((flow, flowIndex) => ({
@@ -838,13 +837,9 @@ export function mockContracts(): MockRow[] {
       currency: 'CNY',
       status: item.status,
       currentVersion: item.version,
-      effectiveDate: ['EFFECTIVE', 'ARCHIVED', 'TERMINATED'].includes(item.status)
-        ? created
-        : '',
+      effectiveDate: ['EFFECTIVE', 'ARCHIVED', 'TERMINATED'].includes(item.status) ? created : '',
       expireDate: expire,
-      daysToExpire: Math.round(
-        (new Date(`${expire}T00:00:00`).getTime() - Date.now()) / 86400000,
-      ),
+      daysToExpire: Math.round((new Date(`${expire}T00:00:00`).getTime() - Date.now()) / 86400000),
       remark: '',
       createTime: `${created}T09:30:00`,
       updateTime: `${created}T09:30:00`,

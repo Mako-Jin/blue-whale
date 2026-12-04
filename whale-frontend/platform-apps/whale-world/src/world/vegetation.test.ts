@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { riverDist, terrainHeight } from './terrain';
-import { GRASS_COUNT, SEASON_CROWN_COLORS, TREE_COUNT, isGrassSpot, isTreeSpot } from './vegetation';
+import {
+  GRASS_COUNT,
+  SEASON_CROWN_COLORS,
+  TREE_COUNT,
+  isGrassSpot,
+  isTreeSpot,
+} from './vegetation';
 
 describe('vegetation', () => {
   it('树避开河道：北江主槽与支流中心都不种', () => {

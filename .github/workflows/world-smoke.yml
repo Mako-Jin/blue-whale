@@ -58,8 +58,11 @@ jobs:
       - name: pnpm Install
         run: pnpm install --frozen-lockfile
 
-      - name: Build whale-world
-        run: pnpm --filter whale-world build
+      # whale-world 的 tsc -b 依赖 @bluewhale/* workspace 包的 dist/.d.ts；
+      # 只 build 单个应用会报 TS2307（CI run#47294043900 实证）。
+      # 与 frontend-e2e.yml 保持一致，先按拓扑构建全部 workspace 包。
+      - name: Build workspace packages
+        run: pnpm turbo run build
 
       - name: Install Playwright Chromium
         run: pnpm --filter @bluewhale/e2e exec playwright install --with-deps chromium

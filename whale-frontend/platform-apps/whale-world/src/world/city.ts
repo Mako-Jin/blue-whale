@@ -15,7 +15,6 @@
  * （东关垭口）/ 冲积平原田块 / 北江江湾 / 三条北向支流 / 滩湿地（详见 §1 注释）。
  * TODO(P2)：拆分本文件的城墙/宫殿/天气等子系统为独立模块并补全类型。
  * ========================================================================== */
-
 import * as THREE from 'three';
 import { DEFAULT_AVATAR, createAvatar } from './avatar';
 import { loadProfile, saveProfile } from './profile';
@@ -836,8 +835,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     modelEntries: gateModelEntries,
   };
   const buildGateTower = (x, z, yaw, scale, roofBucket, name) =>
-    buildGateTowerImpl(gateSink, { quality, modelAssets: GATE_MODEL_ASSETS }, x, z, yaw, scale, roofBucket, name);
-
+    buildGateTowerImpl(
+      gateSink,
+      { quality, modelAssets: GATE_MODEL_ASSETS },
+      x,
+      z,
+      yaw,
+      scale,
+      roofBucket,
+      name,
+    );
 
   const cityGroup = new THREE.Group();
   cityGroup.name = 'static-city';
@@ -3456,11 +3463,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       hudDateCache = dateText;
     }
     if (hudOnline) {
-      const onlineText = hudOnlineText(
-        channel.peers.length + 1,
-        npcs.list.length,
-        channel.mode,
-      );
+      const onlineText = hudOnlineText(channel.peers.length + 1, npcs.list.length, channel.mode);
       if (onlineText !== hudOnlineCache) {
         hudOnline.textContent = onlineText;
         hudOnlineCache = onlineText;
@@ -3586,11 +3589,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 脚步声跟速度走：静止时 update 内部会自己归零，不必在外面判。
     // 殿内统一按"金砖地"（stone）：厅在 z=600，按城外地形取样会拿到草地，
     // 屋里踩着草地声是明显的错。
-    audio.update(
-      dt,
-      player.speed,
-      indoorActive ? 'stone' : groundAt(player.pos.x, player.pos.z),
-    );
+    audio.update(dt, player.speed, indoorActive ? 'stone' : groundAt(player.pos.x, player.pos.z));
     // 乐坊琴音（S7/T7.1 空间音频）：距离衰减 + 按玩家朝向的立体声方位。
     // 不进 update 签名——只有乐坊用得上，别为九分之一的需求改所有人的调用。
     // 舞台是静态数据，查找提到循环外（S8 性能批），别每帧扫 PALACES。

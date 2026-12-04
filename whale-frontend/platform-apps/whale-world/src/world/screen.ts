@@ -1186,11 +1186,7 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
       let fade: number;
       if (soloId && screen.id !== soloId) {
         fade = 0;
-      } else if (
-        screen.planarized ||
-        engaged === screen.id ||
-        transition?.targetId === screen.id
-      ) {
+      } else if (screen.planarized || engaged === screen.id || transition?.targetId === screen.id) {
         fade = 1;
       } else {
         const d = screen.distanceTo(cx, cz);
@@ -1326,7 +1322,11 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
         frustumCulled: halls.wood.frustumCulled,
         parentIsScene: halls.wood.parent === scene,
         sphere: halls.wood.boundingSphere
-          ? { r: halls.wood.boundingSphere.radius, cx: halls.wood.boundingSphere.center.x, cz: halls.wood.boundingSphere.center.z }
+          ? {
+              r: halls.wood.boundingSphere.radius,
+              cx: halls.wood.boundingSphere.center.x,
+              cz: halls.wood.boundingSphere.center.z,
+            }
           : null,
         first: (() => {
           const m = new THREE.Matrix4();

@@ -1049,7 +1049,14 @@ function NcrApprovalModal({
         : t('qc.ncr.rejectCloseTitle');
 
   return (
-    <Modal open={open} title={title} width={520} onOk={handleOk} onCancel={onCancel} destroyOnHidden>
+    <Modal
+      open={open}
+      title={title}
+      width={520}
+      onOk={handleOk}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
       <Form form={form} layout="vertical">
         <Form.Item
           name="operator"
@@ -1180,8 +1187,7 @@ function NcrTab({ ticket }: { ticket: number }) {
               {t('qc.ncr.requestCloseAction')}
             </Button>
           ) : null}
-          {record.status === 'CLOSE_PENDING' &&
-          hasPermission('sys:erp:qc:ncr:dispose') ? (
+          {record.status === 'CLOSE_PENDING' && hasPermission('sys:erp:qc:ncr:dispose') ? (
             <>
               <Button
                 type="link"
@@ -1372,10 +1378,7 @@ function SupplierQualityTab({ ticket }: { ticket: number }) {
     setLoading(true);
     try {
       setData(
-        await listSupplierQuality(
-          range?.[0].format('YYYY-MM-DD'),
-          range?.[1].format('YYYY-MM-DD'),
-        ),
+        await listSupplierQuality(range?.[0].format('YYYY-MM-DD'), range?.[1].format('YYYY-MM-DD')),
       );
     } finally {
       setLoading(false);
@@ -1388,9 +1391,21 @@ function SupplierQualityTab({ ticket }: { ticket: number }) {
 
   const columns: TableProps<SupplierQualityView>['columns'] = [
     { title: t('qc.supplierQuality.supplier'), dataIndex: 'supplierCode', key: 'supplierCode' },
-    { title: t('qc.supplierQuality.total'), dataIndex: 'totalInspections', key: 'totalInspections' },
-    { title: t('qc.supplierQuality.passed'), dataIndex: 'passedInspections', key: 'passedInspections' },
-    { title: t('qc.supplierQuality.failed'), dataIndex: 'failedInspections', key: 'failedInspections' },
+    {
+      title: t('qc.supplierQuality.total'),
+      dataIndex: 'totalInspections',
+      key: 'totalInspections',
+    },
+    {
+      title: t('qc.supplierQuality.passed'),
+      dataIndex: 'passedInspections',
+      key: 'passedInspections',
+    },
+    {
+      title: t('qc.supplierQuality.failed'),
+      dataIndex: 'failedInspections',
+      key: 'failedInspections',
+    },
     {
       title: t('qc.supplierQuality.passRate'),
       dataIndex: 'passRate',
@@ -1424,7 +1439,10 @@ function SupplierQualityTab({ ticket }: { ticket: number }) {
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Space wrap>
         <DatePicker.RangePicker
-          placeholder={[t('qc.supplierQuality.rangePlaceholder'), t('qc.supplierQuality.rangePlaceholder')]}
+          placeholder={[
+            t('qc.supplierQuality.rangePlaceholder'),
+            t('qc.supplierQuality.rangePlaceholder'),
+          ]}
           value={range}
           onChange={(dates) => setRange((dates as [Dayjs, Dayjs] | null) ?? null)}
         />
@@ -1663,7 +1681,9 @@ function SpcTab({ ticket }: { ticket: number }) {
       key: 'grade',
       width: 110,
       render: (value) => (
-        <Tag color={spcGradeColor(String(value))}>{labelFor(SPC_GRADE_LABEL, String(value), t)}</Tag>
+        <Tag color={spcGradeColor(String(value))}>
+          {labelFor(SPC_GRADE_LABEL, String(value), t)}
+        </Tag>
       ),
     },
   ];
@@ -1955,7 +1975,12 @@ function FmeaTab({ ticket }: { ticket: number }) {
         record.itemName ? `${record.itemCode} ${record.itemName}` : record.itemCode,
     },
     { title: t('qc.fmea.processName'), dataIndex: 'processName', key: 'processName', width: 130 },
-    { title: t('qc.fmea.failureMode'), dataIndex: 'failureMode', key: 'failureMode', ellipsis: true },
+    {
+      title: t('qc.fmea.failureMode'),
+      dataIndex: 'failureMode',
+      key: 'failureMode',
+      ellipsis: true,
+    },
     { title: t('qc.fmea.severityShort'), dataIndex: 'severity', key: 'severity', width: 60 },
     { title: t('qc.fmea.occurrenceShort'), dataIndex: 'occurrence', key: 'occurrence', width: 60 },
     { title: t('qc.fmea.detectionShort'), dataIndex: 'detection', key: 'detection', width: 60 },
@@ -1964,9 +1989,7 @@ function FmeaTab({ ticket }: { ticket: number }) {
       dataIndex: 'rpn',
       key: 'rpn',
       width: 100,
-      render: (value, record) => (
-        <Tag color={fmeaRiskColor(record.riskLevel)}>{String(value)}</Tag>
-      ),
+      render: (value, record) => <Tag color={fmeaRiskColor(record.riskLevel)}>{String(value)}</Tag>,
     },
     {
       title: t('qc.fmea.riskLevel'),

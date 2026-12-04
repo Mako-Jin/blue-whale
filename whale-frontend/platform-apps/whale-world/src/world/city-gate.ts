@@ -177,20 +177,54 @@ export function buildGateTower(
     gateBox(buckets, 'redDark', G, 15.2 * s, 0.6 * s, 9.4 * s, 0, 20.1 * s, 0);
     for (let i = -6; i <= 6; i++) {
       for (const sg of [-1, 1]) {
-        gateBox(buckets, 'wood', G, 0.34 * s, 0.5 * s, 1.4 * s, i * 1.1 * s, 20.65 * s, sg * 4.9 * s);
+        gateBox(
+          buckets,
+          'wood',
+          G,
+          0.34 * s,
+          0.5 * s,
+          1.4 * s,
+          i * 1.1 * s,
+          20.65 * s,
+          sg * 4.9 * s,
+        );
       }
     }
 
     /* ---- 两坡瓦顶：檐口 20.9，坡度 0.33rad（showcase 同口径），正脊 22.95 ---- */
     for (const sg of [-1, 1]) {
-      gateBox(buckets, roofBucket, G, 17.4 * s, 0.34 * s, 6.2 * s, 0, 21.9 * s, sg * 2.94 * s, sg * 0.33);
+      gateBox(
+        buckets,
+        roofBucket,
+        G,
+        17.4 * s,
+        0.34 * s,
+        6.2 * s,
+        0,
+        21.9 * s,
+        sg * 2.94 * s,
+        sg * 0.33,
+      );
     }
     for (const sg of [-1, 1]) {
       gateBox(buckets, 'redDark', G, 17.6 * s, 0.36 * s, 0.3 * s, 0, 20.95 * s, sg * 5.42 * s); // 封檐板
     }
     gateBox(buckets, 'gold', G, 17.8 * s, 0.5 * s, 0.64 * s, 0, 22.95 * s, 0);
     for (const sg of [-1, 1]) {
-      gateBox(buckets, 'gold', G, 0.7 * s, 1.4 * s, 0.5 * s, sg * 8.6 * s, 23.6 * s, 0, 0, 0, -sg * 0.3);
+      gateBox(
+        buckets,
+        'gold',
+        G,
+        0.7 * s,
+        1.4 * s,
+        0.5 * s,
+        sg * 8.6 * s,
+        23.6 * s,
+        0,
+        0,
+        0,
+        -sg * 0.3,
+      );
     }
   } else {
     sink.modelEntries.push({ matrix: G.clone() });
@@ -233,7 +267,15 @@ export function buildGateTower(
   for (const lx of [-6.3, -3.3, 3.3, 6.3]) {
     for (const sg of [-1, 1]) {
       const lz = sg * 5.55 * s;
-      gateEmit(buckets, 'wood', new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 1.5 * s, 6), G, lx * s, 20.5 * s, lz);
+      gateEmit(
+        buckets,
+        'wood',
+        new THREE.CylinderGeometry(0.04 * s, 0.04 * s, 1.5 * s, 6),
+        G,
+        lx * s,
+        20.5 * s,
+        lz,
+      );
       sink.lanternPos.push(new THREE.Vector3(lx * s, 19.3 * s, lz).applyMatrix4(G));
     }
   }

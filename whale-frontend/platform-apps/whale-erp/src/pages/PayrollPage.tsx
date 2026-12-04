@@ -1360,9 +1360,7 @@ function AnnualSettlementTab() {
       key: 'status',
       width: 100,
       render: (value: string) => (
-        <Tag
-          color={value === 'CONFIRMED' ? 'green' : value === 'CANCELLED' ? 'default' : 'orange'}
-        >
+        <Tag color={value === 'CONFIRMED' ? 'green' : value === 'CANCELLED' ? 'default' : 'orange'}>
           {value === 'CONFIRMED'
             ? t('ehr.settle.status.CONFIRMED')
             : value === 'CANCELLED'
@@ -1640,9 +1638,7 @@ function SalaryAdjustTab() {
       dataIndex: 'status',
       key: 'status',
       width: 100,
-      render: (value: string) => (
-        <Tag color={hrStatusColor(value)}>{hrStatusLabel(value, t)}</Tag>
-      ),
+      render: (value: string) => <Tag color={hrStatusColor(value)}>{hrStatusLabel(value, t)}</Tag>,
     },
     {
       title: t('ehr.adjust.effectiveDate'),

@@ -84,8 +84,7 @@ export const userMessages = defineMessages(
     'user.enable.rejected': '申请已驳回',
     'user.enable.actionFailed': '审批操作失败',
     'user.enable.loadFailed': '启用申请加载失败',
-    'user.enable.hint':
-      '双人复核：申请人不能批准自己的申请；同一账号同时仅允许一条待审批申请。',
+    'user.enable.hint': '双人复核：申请人不能批准自己的申请；同一账号同时仅允许一条待审批申请。',
     'user.msg.enabled': '用户已启用',
     'user.msg.disabled': '用户已停用',
     'user.msg.deleted': '用户已删除',
@@ -178,8 +177,7 @@ export const userMessages = defineMessages(
     'user.enable.col.action': 'Actions',
     'user.enable.action.approve': 'Approve',
     'user.enable.action.reject': 'Reject',
-    'user.enable.confirm.approve':
-      'Approving enables the account immediately. Continue?',
+    'user.enable.confirm.approve': 'Approving enables the account immediately. Continue?',
     'user.enable.confirm.reject': 'Reject this enablement request?',
     'user.enable.approved': 'Request approved — the account is now enabled',
     'user.enable.rejected': 'Request rejected',

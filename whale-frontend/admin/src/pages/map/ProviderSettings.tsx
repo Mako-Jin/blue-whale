@@ -54,7 +54,9 @@ export default function ProviderSettings() {
 
   const [editing, setEditing] = useState<MapProviderSettingVO | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [formInitial, setFormInitial] = useState<Partial<ProviderFormValues> | undefined>(undefined);
+  const [formInitial, setFormInitial] = useState<Partial<ProviderFormValues> | undefined>(
+    undefined,
+  );
   const [form] = Form.useForm<ProviderFormValues>();
 
   const showError = (error: unknown, fallback: string) => {
@@ -236,7 +238,7 @@ export default function ProviderSettings() {
           rows={8}
           value={whitelist}
           disabled={!canManage}
-          placeholder={'10.0.0.0/8\n192.168.1.10\n# 每行一个 IP 或 CIDR'}
+          placeholder={t('map.access.placeholder')}
           onChange={(event) => setWhitelist(event.target.value)}
         />
       </Card>
@@ -253,11 +255,7 @@ export default function ProviderSettings() {
         onOk={handleSaveProvider}
         onCancel={() => setFormOpen(false)}
       >
-        <Form.Item
-          name="apiKey"
-          label={t('map.form.apiKey')}
-          extra={t('map.form.apiKeyExtra')}
-        >
+        <Form.Item name="apiKey" label={t('map.form.apiKey')} extra={t('map.form.apiKeyExtra')}>
           <Input.Password
             autoComplete="new-password"
             placeholder={t('map.form.apiKeyPlaceholder')}

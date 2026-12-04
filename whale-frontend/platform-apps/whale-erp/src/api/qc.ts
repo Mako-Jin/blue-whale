@@ -877,9 +877,7 @@ export function listSupplierQuality(
 
 /** 按批次号追溯检验与不合格品记录 */
 export function traceLot(lotNo: string): Promise<TraceabilityView> {
-  return http.get<TraceabilityView>(
-    `/erp/v1/qc/traceability?lotNo=${encodeURIComponent(lotNo)}`,
-  );
+  return http.get<TraceabilityView>(`/erp/v1/qc/traceability?lotNo=${encodeURIComponent(lotNo)}`);
 }
 
 /** SPC 样本分页 */
@@ -1147,9 +1145,7 @@ export function calibrate(input: CalibrationRecordInput): Promise<CalibrationRec
 
 /** 量具借还分页 */
 export function pageToolLoans(params: QcQueryParams = {}): Promise<PageResult<ToolLoanView>> {
-  return http.get<PageResult<ToolLoanView>>(
-    `/erp/v1/qc/metrology/loan/page?${buildQuery(params)}`,
-  );
+  return http.get<PageResult<ToolLoanView>>(`/erp/v1/qc/metrology/loan/page?${buildQuery(params)}`);
 }
 
 /** 量具借出登记 */

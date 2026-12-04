@@ -11,20 +11,7 @@
 import { ct, ctf } from './city-terms';
 
 /** 十二时辰：子时跨日（23:00~01:00），故下标要按 (hh+1)%24 算。 */
-export const SHICHEN = [
-  '子',
-  '丑',
-  '寅',
-  '卯',
-  '辰',
-  '巳',
-  '午',
-  '未',
-  '申',
-  '酉',
-  '戌',
-  '亥',
-];
+export const SHICHEN = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
 
 /** 季候：春 / 夏 / 秋 / 冬（与 world.season 取值一致）。 */
 export const SEASONS = ['春', '夏', '秋', '冬'];
@@ -63,11 +50,7 @@ export function hudDateText(season: number, weather: number): string {
  * @param npcCount 城内 NPC 数
  * @param mode 联机通道模式（local = 本地模拟）
  */
-export function hudOnlineText(
-  peerCount: number,
-  npcCount: number,
-  mode: 'local' | 'ws',
-): string {
+export function hudOnlineText(peerCount: number, npcCount: number, mode: 'local' | 'ws'): string {
   const net = ct(mode === 'local' ? '单机模拟' : '联机');
   return ctf('同屏 {count} 人 · NPC {npc} · {net}', {
     count: peerCount,

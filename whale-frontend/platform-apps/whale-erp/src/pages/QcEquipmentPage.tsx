@@ -1055,9 +1055,9 @@ function EquipmentTab() {
               {t('common.edit')}
             </Button>
           ) : null}
-          {hasPermission('sys:erp:qc:equipment:update')
-          && record.originalCost != null
-          && record.status !== 'RETIRED' ? (
+          {hasPermission('sys:erp:qc:equipment:update') &&
+          record.originalCost != null &&
+          record.status !== 'RETIRED' ? (
             <Button type="link" size="small" onClick={() => setDepreciating(record)}>
               {t('qc.equipment.depreciate')}
             </Button>
@@ -1591,9 +1591,7 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
       dataIndex: 'status',
       key: 'status',
       width: 100,
-      render: (value) => (
-        <Tag color={value === 'SUCCESS' ? 'green' : 'red'}>{String(value)}</Tag>
-      ),
+      render: (value) => <Tag color={value === 'SUCCESS' ? 'green' : 'red'}>{String(value)}</Tag>,
     },
     {
       title: t('qc.oee.collectTime'),
@@ -1662,8 +1660,7 @@ function OeeTab({ equipment, ticket }: { equipment: EquipmentView[]; ticket: num
       dataIndex: 'productionLine',
       key: 'productionLine',
       width: 140,
-      render: (value) =>
-        value === 'UNSPECIFIED' ? t('qc.oee.lineUnspecified') : String(value),
+      render: (value) => (value === 'UNSPECIFIED' ? t('qc.oee.lineUnspecified') : String(value)),
     },
     { title: t('qc.oee.recordCount'), dataIndex: 'recordCount', key: 'recordCount', width: 100 },
     {
@@ -2013,11 +2010,7 @@ function CheckModal({
           >
             <Input maxLength={64} style={{ width: 160 }} />
           </Form.Item>
-          <Form.Item
-            name="result"
-            label={t('qc.check.result')}
-            rules={[{ required: true }]}
-          >
+          <Form.Item name="result" label={t('qc.check.result')} rules={[{ required: true }]}>
             <Select
               style={{ width: 130 }}
               options={Object.entries(EQUIPMENT_CHECK_RESULT_LABEL).map(([value, key]) => ({

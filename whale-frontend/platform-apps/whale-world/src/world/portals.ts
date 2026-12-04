@@ -71,9 +71,7 @@ export function buildPortals(
     const c = new THREE.Color(p.color);
 
     stoneGeos.push(
-      new THREE.CylinderGeometry(3.2, 3.6, 0.6, 24)
-        .translate(0, 0.3, 0)
-        .applyMatrix4(world),
+      new THREE.CylinderGeometry(3.2, 3.6, 0.6, 24).translate(0, 0.3, 0).applyMatrix4(world),
     );
     glowGeos.push(
       paint(

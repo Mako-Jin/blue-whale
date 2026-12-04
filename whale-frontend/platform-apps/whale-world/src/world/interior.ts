@@ -229,7 +229,11 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   /* ---------------------------------------------------------------- 材质 */
 
   /** 金砖地：深灰褐、低反光。 roughness 卡在 0.62——太亮会像塑料，太哑看不出砖缝 */
-  const matFloor = new THREE.MeshStandardMaterial({ color: 0x33291f, roughness: 0.62, metalness: 0.08 });
+  const matFloor = new THREE.MeshStandardMaterial({
+    color: 0x33291f,
+    roughness: 0.62,
+    metalness: 0.08,
+  });
   /** 台明与柱础：汉白玉偏暖 */
   const matStone = new THREE.MeshStandardMaterial({ color: 0x9d907a, roughness: 0.9 });
   /** 墙面：米色抹灰 */
@@ -241,7 +245,11 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   /** 天花与家具：深栗木 */
   const matWood = new THREE.MeshStandardMaterial({ color: 0x3d2a1c, roughness: 0.85 });
   /** 描金构件 */
-  const matGold = new THREE.MeshStandardMaterial({ color: 0xb08d3e, roughness: 0.5, metalness: 0.55 });
+  const matGold = new THREE.MeshStandardMaterial({
+    color: 0xb08d3e,
+    roughness: 0.5,
+    metalness: 0.55,
+  });
   /** 坐垫/地毯：随殿换色 */
   const matTextile = new THREE.MeshStandardMaterial({ color: 0x7a2f28, roughness: 0.95 });
   /** 格扇（自发光，模拟天光透纸） */
@@ -594,7 +602,19 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       for (const mesh of merged) {
         mesh.geometry.dispose();
       }
-      for (const mat of [matFloor, matStone, matWall, matPillar, matBeam, matWood, matGold, matTextile, matLattice, matPaper, lampMat]) {
+      for (const mat of [
+        matFloor,
+        matStone,
+        matWall,
+        matPillar,
+        matBeam,
+        matWood,
+        matGold,
+        matTextile,
+        matLattice,
+        matPaper,
+        lampMat,
+      ]) {
         mat.dispose();
       }
       for (const mat of scrollColors) {

@@ -508,13 +508,7 @@ function ReportTab() {
   }, []);
 
   const loadNotifyTasks = useCallback(
-    async (
-      current: number,
-      size: number,
-      status?: string,
-      keyword?: string,
-      channel?: string,
-    ) => {
+    async (current: number, size: number, status?: string, keyword?: string, channel?: string) => {
       try {
         const page = await pageReportNotifyTasks({
           current,
@@ -856,7 +850,12 @@ function ReportTab() {
     },
     { title: t('bi.report.taskRows'), dataIndex: 'rowCount', key: 'rowCount', width: 90 },
     { title: t('bi.report.taskCreatedAt'), dataIndex: 'createTime', key: 'createTime', width: 170 },
-    { title: t('bi.report.taskError'), dataIndex: 'errorMessage', key: 'errorMessage', ellipsis: true },
+    {
+      title: t('bi.report.taskError'),
+      dataIndex: 'errorMessage',
+      key: 'errorMessage',
+      ellipsis: true,
+    },
     {
       title: t('common.actions'),
       key: 'action',
@@ -991,13 +990,7 @@ function ReportTab() {
               value={notifyKeyword}
               onChange={(event) => setNotifyKeyword(event.target.value)}
               onPressEnter={() =>
-                void loadNotifyTasks(
-                  1,
-                  notifyPage.size,
-                  notifyStatus,
-                  notifyKeyword,
-                  notifyChannel,
-                )
+                void loadNotifyTasks(1, notifyPage.size, notifyStatus, notifyKeyword, notifyChannel)
               }
             />
             <Select
@@ -1027,13 +1020,7 @@ function ReportTab() {
             <Button
               size="small"
               onClick={() =>
-                void loadNotifyTasks(
-                  1,
-                  notifyPage.size,
-                  notifyStatus,
-                  notifyKeyword,
-                  notifyChannel,
-                )
+                void loadNotifyTasks(1, notifyPage.size, notifyStatus, notifyKeyword, notifyChannel)
               }
             >
               {t('common.search')}
@@ -1066,13 +1053,7 @@ function ReportTab() {
             total: notifyPage.total,
             showSizeChanger: true,
             onChange: (current, size) =>
-              void loadNotifyTasks(
-                current,
-                size,
-                notifyStatus,
-                notifyKeyword,
-                notifyChannel,
-              ),
+              void loadNotifyTasks(current, size, notifyStatus, notifyKeyword, notifyChannel),
           }}
         />
       </Card>
@@ -1482,9 +1463,11 @@ function AlertTab() {
       width: 100,
       render: (value: string) => {
         const key = PLAN_STATUS_LABEL[value];
-        return <Tag color={value === 'CONFIRMED' ? 'green' : value === 'CANCELLED' ? 'default' : 'blue'}>
-          {key ? t(key) : value}
-        </Tag>;
+        return (
+          <Tag color={value === 'CONFIRMED' ? 'green' : value === 'CANCELLED' ? 'default' : 'blue'}>
+            {key ? t(key) : value}
+          </Tag>
+        );
       },
     },
     { title: t('bi.plan.createdBy'), dataIndex: 'createdBy', key: 'createdBy', width: 110 },

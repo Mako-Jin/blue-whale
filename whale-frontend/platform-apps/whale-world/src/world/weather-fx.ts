@@ -167,13 +167,7 @@ export interface WeatherFx {
    * @param wet 雨强 0..1
    * @param snowAmount 雪强 0..1
    */
-  update(
-    dt: number,
-    wet: number,
-    snowAmount: number,
-    camera: THREE.Camera,
-    elapsed: number,
-  ): void;
+  update(dt: number, wet: number, snowAmount: number, camera: THREE.Camera, elapsed: number): void;
   probe(): WeatherFxProbe;
   dispose(): void;
 }
@@ -223,18 +217,20 @@ export function createWeatherFx(scene: THREE.Scene): WeatherFx {
   /** 取相机朝向用的临时向量（每帧只算一次，不新建对象） */
   const splashDir = new THREE.Vector3();
 
-  function updateParticles(p: Precipitation, dt: number, camera: THREE.Camera, strength: number, elapsed: number) {
+  function updateParticles(
+    p: Precipitation,
+    dt: number,
+    camera: THREE.Camera,
+    strength: number,
+    elapsed: number,
+  ) {
     p.mat.opacity = strength;
     if (strength < 0.01) {
       p.pts.visible = false;
       return;
     }
     p.pts.visible = true;
-    p.pts.position.set(
-      Math.round(camera.position.x),
-      0,
-      Math.round(camera.position.z),
-    );
+    p.pts.position.set(Math.round(camera.position.x), 0, Math.round(camera.position.z));
     stepPrecipitation(p.state, dt, elapsed);
     p.pts.geometry.getAttribute('position').needsUpdate = true;
   }

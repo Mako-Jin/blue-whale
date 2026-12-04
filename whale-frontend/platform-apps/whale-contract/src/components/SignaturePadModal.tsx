@@ -149,8 +149,7 @@ export default function SignaturePadModal({ open, onCancel, onConfirm }: Signatu
           borderRadius: 6,
           cursor: 'crosshair',
           touchAction: 'none',
-          background:
-            'repeating-conic-gradient(#f5f5f5 0% 25%, #ffffff 0% 50%) 50% / 16px 16px',
+          background: 'repeating-conic-gradient(#f5f5f5 0% 25%, #ffffff 0% 50%) 50% / 16px 16px',
         }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}

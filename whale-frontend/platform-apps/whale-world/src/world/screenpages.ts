@@ -9,7 +9,6 @@
  * {@link PurchaseStatusMap} 转中文与灯色）。S3 的教训是"前端猜百分比"，
  * 屏风页不重复这个错误：猜不出来就按原文显示，宁可不漂亮，也不要显示错的数。</p>
  */
-
 import {
   mockBatchIssues,
   pushMockComplete,
@@ -18,7 +17,6 @@ import {
   pushMockReport,
   pushMockTasks,
 } from './screenmock';
-
 /**
  * 本地今天的 `YYYY-MM-DD`。
  *
@@ -31,7 +29,6 @@ function localToday(): string {
     date.getDate(),
   ).padStart(2, '0')}`;
 }
-
 /** 列排版口径：与 overview 契约的 format 同构，另加 date / datetime / status / size 几种表格专用口径 */
 export type ColumnFormat =
   | 'text'
@@ -44,7 +41,6 @@ export type ColumnFormat =
   /* 字节数 → "1.2 MB"：文件大小不能套 money（会显示成 ¥1.2），也不能套 count
      （1234567 个字节没人读得出来是 1.2MB） */
   | 'size';
-
 /** 一列 */
 export interface ScreenColumn {
   /** 取值字段名（后端 JSON 的 key）；支持 `a.b` 取嵌套字段（IM 的 lastMessage.content） */
@@ -83,13 +79,11 @@ export interface ScreenColumn {
    */
   tone?: (row: Record<string, unknown>) => 'good' | 'warn' | 'bad' | null;
 }
-
 /** 状态码 → 中文 + 灯色 */
 export interface ScreenStatusStyle {
   label: string;
   tone: 'good' | 'warn' | 'bad' | 'flat';
 }
-
 /**
  * 表单控件种类。
  *
@@ -215,9 +209,7 @@ export interface ScreenFormSpec {
    * <p>动作表单的路径带单据 id（`/purchase-order/12/receive`），所以既要能写死
    * 字符串，也要能按当前单据现算——开单是前者，收货是后者。</p>
    */
-  path:
-    | string
-    | ((row: Record<string, unknown>, values?: Record<string, unknown>) => string);
+  path: string | ((row: Record<string, unknown>, values?: Record<string, unknown>) => string);
   /**
    * 保存方法，缺省 `POST`。
    *
@@ -288,10 +280,7 @@ export interface ScreenFormSpec {
    * 让人手填"报工数量"这一格，等于给他一次把两个数写岔的机会；由表单在提交时
    * 相加，岔不了。所以命令体不能只是"字段键值对"，必须允许按单据与值现算。</p>
    */
-  body?: (
-    row: Record<string, unknown>,
-    values: Record<string, unknown>,
-  ) => Record<string, unknown>;
+  body?: (row: Record<string, unknown>, values: Record<string, unknown>) => Record<string, unknown>;
 }
 
 /**
@@ -625,7 +614,15 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
       max: 12,
       fields: [
         { key: 'itemCode', label: '物料编码', required: true, width: '30%' },
-        { key: 'quantity', label: '数量', kind: 'number', required: true, width: '18%', align: 'right', value: '1' },
+        {
+          key: 'quantity',
+          label: '数量',
+          kind: 'number',
+          required: true,
+          width: '18%',
+          align: 'right',
+          value: '1',
+        },
         { key: 'unitPrice', label: '单价', kind: 'number', width: '18%', align: 'right' },
         { key: 'uom', label: '单位', width: '16%' },
       ],
@@ -673,7 +670,9 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
            等它回话的代价是整张 12 行的表已经填完了，而屏风上没有第二处能看出
            是哪一行填反了——所以在发请求前就按行拦。 */
         validate: (values) => {
-          const lines = Array.isArray(values.lines) ? (values.lines as Record<string, unknown>[]) : [];
+          const lines = Array.isArray(values.lines)
+            ? (values.lines as Record<string, unknown>[])
+            : [];
           for (const line of lines) {
             const made = String(line.productionDate ?? '');
             const expires = String(line.expiryDate ?? '');
@@ -1484,10 +1483,7 @@ export const WORK_ORDER_PRIORITY: Record<string, ScreenStatusStyle> = {
  * @param status 目标状态（必须落在后端 `STATUS_TRANSITIONS` 允许的边上）
  * @returns 可直接 PUT 的整单请求体
  */
-function workOrderBody(
-  row: Record<string, unknown>,
-  status: string,
-): Record<string, unknown> {
+function workOrderBody(row: Record<string, unknown>, status: string): Record<string, unknown> {
   return {
     code: row.code ?? '',
     name: row.name ?? '',
@@ -1824,13 +1820,13 @@ export const WORK_ORDER_TASK_PAGE: ScreenListPageSpec = {
       key: 'dispatch',
       label: '派工',
       tone: 'good',
-      permission: 'sys:mes:dispatch:dispatch',
+      permission: 'sys:mes:dispatch:add',
       /* 派工是一次批量接口（`taskIds`），但屏风上人是从某一道工序点进来的，
          所以永远只派这一条：一次派三道工序等于替人决定了三件事，而他只按了一下。 */
       form: {
         title: '派工到产线',
         path: '/mes/v1/dispatch/dispatch',
-        permission: 'sys:mes:dispatch:dispatch',
+        permission: 'sys:mes:dispatch:add',
         fields: [
           {
             key: 'lineId',
@@ -1968,7 +1964,9 @@ export const WORK_ORDER_TASK_PAGE: ScreenListPageSpec = {
           const qualified = Number(values.qualifiedQuantity ?? 0);
           const defect = Number(values.defectQuantity ?? 0);
           if (qualified + defect <= 0) return '报工数量需大于 0';
-          const lines = Array.isArray(values.lines) ? (values.lines as Record<string, unknown>[]) : [];
+          const lines = Array.isArray(values.lines)
+            ? (values.lines as Record<string, unknown>[])
+            : [];
           if (defect <= 0) return null;
           if (lines.length === 0) return '有不良数量时须填不良明细';
           const total = lines.reduce((sum, line) => sum + Number(line.quantity ?? 0), 0);
@@ -1978,7 +1976,9 @@ export const WORK_ORDER_TASK_PAGE: ScreenListPageSpec = {
         body: (row, values) => {
           const qualified = Number(values.qualifiedQuantity ?? 0);
           const defect = Number(values.defectQuantity ?? 0);
-          const lines = Array.isArray(values.lines) ? (values.lines as Record<string, unknown>[]) : [];
+          const lines = Array.isArray(values.lines)
+            ? (values.lines as Record<string, unknown>[])
+            : [];
           return {
             taskId: Number(row.id ?? 0),
             reportQuantity: qualified + defect,
@@ -2060,9 +2060,7 @@ export const WORK_ORDER_TASK_PAGE: ScreenListPageSpec = {
         doneText: '报废已记账',
       },
       when: (row) =>
-        row.status === 'DISPATCHED' ||
-        row.status === 'IN_PROGRESS' ||
-        row.status === 'PAUSED',
+        row.status === 'DISPATCHED' || row.status === 'IN_PROGRESS' || row.status === 'PAUSED',
       confirm: '报废会从可执行数量里扣掉，确定？',
       doneText: '报废已记账',
     },
@@ -2912,7 +2910,8 @@ export const CONTRACT_PAGE: ScreenListPageSpec = {
         lines: {
           ...CONTRACT_PARTY_LINES,
           /* 相对方由详情带过来；行可增删（合同中途加担保方是常事） */
-          seed: (row) => (Array.isArray(row.parties) ? (row.parties as Record<string, unknown>[]) : []),
+          seed: (row) =>
+            Array.isArray(row.parties) ? (row.parties as Record<string, unknown>[]) : [],
         },
       },
       /* 演示数据：把改后的值写回这一行。不配这段会落到采购收货的兜底逻辑上，
@@ -2971,8 +2970,7 @@ export const CONTRACT_PAGE: ScreenListPageSpec = {
       tone: 'bad',
       permission: 'sys:contract:terminate',
       /* 后端给的是"已过审之后、还在生效"。草稿终止没有意义，终态不能再终止 */
-      when: (row) =>
-        ['APPROVED', 'SIGNING', 'SIGNED', 'EFFECTIVE'].includes(String(row.status)),
+      when: (row) => ['APPROVED', 'SIGNING', 'SIGNED', 'EFFECTIVE'].includes(String(row.status)),
       path: (row) => `/contract/v1/${row.id}/terminate`,
       nextStatus: 'TERMINATED',
       confirm: '终止不可撤销，确定终止这份合同？',
@@ -3269,7 +3267,9 @@ export const ORDER_PAGE: ScreenListPageSpec = {
             String(values?.reason ?? ''),
           )}`,
         permission: 'sys:mall:order:refund',
-        fields: [{ key: 'reason', label: '退款原因', required: true, placeholder: '商品有瑕 / 买家申请…' }],
+        fields: [
+          { key: 'reason', label: '退款原因', required: true, placeholder: '商品有瑕 / 买家申请…' },
+        ],
         submitLabel: '发起退款',
         doneText: '已发起退款',
       },

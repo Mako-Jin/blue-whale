@@ -4,7 +4,11 @@ import { stepPrecipitation, type PrecipitationState } from './weather-fx';
 /** 固定随机源：回收后的撒点位置可预测。 */
 const fixed = (v: number) => () => v;
 
-function makeState(kind: 'rain' | 'snow', positions: number[][], vel: number[]): PrecipitationState {
+function makeState(
+  kind: 'rain' | 'snow',
+  positions: number[][],
+  vel: number[],
+): PrecipitationState {
   return {
     pos: new Float32Array(positions.flat()),
     vel: new Float32Array(vel),
@@ -16,7 +20,14 @@ function makeState(kind: 'rain' | 'snow', positions: number[][], vel: number[]):
 
 describe('weather-fx', () => {
   it('雨丝按速度系数下落，落到地面以下即回收重撒', () => {
-    const state = makeState('rain', [[0, -5.9, 0], [0, 30, 0]], [1, 2]);
+    const state = makeState(
+      'rain',
+      [
+        [0, -5.9, 0],
+        [0, 30, 0],
+      ],
+      [1, 2],
+    );
 
     stepPrecipitation(state, 0.01, 0, fixed(0.5));
     // 第一颗越过了 -6 的地板：回到生成高度并重新撒点（rand 0.5 → 正中）

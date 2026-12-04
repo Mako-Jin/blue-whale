@@ -259,7 +259,8 @@ export const biMessages = defineMessages(
     'bi.cube.analyze': 'Analyze',
     'bi.cube.drill': 'View details',
     'bi.cube.metricDictTitle': 'Metric definitions',
-    'bi.cube.noteREVENUE': 'Shipped sales revenue, sum of line amounts prorated by shipped quantity',
+    'bi.cube.noteREVENUE':
+      'Shipped sales revenue, sum of line amounts prorated by shipped quantity',
     'bi.cube.noteQUANTITY': 'Total shipped quantity',
     'bi.cube.noteORDER_COUNT': 'Distinct sales orders by document number',
     'bi.cube.noteCOST': 'Outbound cost from cost facts',

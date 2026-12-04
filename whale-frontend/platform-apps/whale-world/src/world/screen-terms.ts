@@ -510,9 +510,9 @@ export const SCREEN_TERMS: Record<string, string> = {
   '提交中…': 'Submitting…',
   '办理中…': 'Working…',
   已办理: 'Done',
-  '加一行': 'Add line',
+  加一行: 'Add line',
   删: 'Remove',
-  '请选择': 'Select…',
+  请选择: 'Select…',
   主数据取不到: 'Master data unavailable',
   审核: 'Approve',
   取消: 'Cancel',
@@ -575,8 +575,7 @@ export const SCREEN_TERMS: Record<string, string> = {
     'The team will stop the current batch. Pause this work order?',
   '报完工后不能再回到生产，确定这批做完了？':
     'Completion cannot be undone. Is this batch finished?',
-  '取消后不可恢复，确定取消这张工单？':
-    'Cancelling cannot be undone. Cancel this work order?',
+  '取消后不可恢复，确定取消这张工单？': 'Cancelling cannot be undone. Cancel this work order?',
   // ---- 工部工序任务与报工（S11）：一屏从"改状态"到"记账" ----
   生产执行: 'Production execution',
   工序任务: 'Operations',
@@ -598,7 +597,7 @@ export const SCREEN_TERMS: Record<string, string> = {
   累计合格: 'Good total',
   累计不良: 'Defect total',
   累计完工: 'Completed total',
-  '累计报工不得超过已派工数量': 'Reported total cannot exceed the dispatched quantity',
+  累计报工不得超过已派工数量: 'Reported total cannot exceed the dispatched quantity',
   只列启用的产线: 'Only enabled lines are listed',
   不填则按产线默认班组: 'Leave blank to use the line default team',
   '搜索任务号…': 'Search task no.…',
@@ -613,14 +612,14 @@ export const SCREEN_TERMS: Record<string, string> = {
   缺陷编码: 'Defect code',
   缺陷名称: 'Defect name',
   不良明细: 'Defect details',
-  '有不良数量时须填不良明细': 'Defect details are required when defect quantity is greater than 0',
-  '不良明细合计须等于不良数量': 'Defect detail total must equal the defect quantity',
+  有不良数量时须填不良明细: 'Defect details are required when defect quantity is greater than 0',
+  不良明细合计须等于不良数量: 'Defect detail total must equal the defect quantity',
   '不良数量需大于 0': 'Defect quantity must be greater than 0',
-  '这批没有不良': 'No defects in this batch',
+  这批没有不良: 'No defects in this batch',
   领用到工单: 'Issued to work orders',
   领料单: 'Material issue no.',
   领用时间: 'Issued at',
-  '这批料还没有被领用到工单': 'This batch has not been issued to any work order',
+  这批料还没有被领用到工单: 'This batch has not been issued to any work order',
   '工单侧读不到（可能没有 MES 权限或服务未启动）':
     'Work order side unavailable (no MES permission, or the service is down)',
   取消订单: 'Cancel order',
@@ -655,12 +654,10 @@ export const SCREEN_TERMS: Record<string, string> = {
   '砂眼 / 尺寸超差…': 'Porosity / oversize…',
   已按工艺路线拆成工序: 'Split into operations by routing',
   拆工序: 'Split operations',
-  '暂停后产线会停下这道工序，确定暂停？':
-    'The line will stop this operation. Pause it?',
+  '暂停后产线会停下这道工序，确定暂停？': 'The line will stop this operation. Pause it?',
   '完工后不能回到生产，确定这道工序做完了？':
     'Completion cannot be undone. Is this operation finished?',
-  '报废会从可执行数量里扣掉，确定？':
-    'Scrap is deducted from the executable quantity. Continue?',
+  '报废会从可执行数量里扣掉，确定？': 'Scrap is deducted from the executable quantity. Continue?',
   // ---- 库存批次（S12）：收货填的三列，以及批次台账 ----
   库存批次: 'Stock batches',
   批次号: 'Batch no.',
@@ -725,8 +722,7 @@ export const SCREEN_TERMS: Record<string, string> = {
      再点一次"能回来的事 */
   '撤回会中止正在跑的审批流程，确定撤回？':
     'Withdrawing stops the running approval flow. Withdraw anyway?',
-  '终止不可撤销，确定终止这份合同？':
-    'Termination cannot be undone. Terminate this contract?',
+  '终止不可撤销，确定终止这份合同？': 'Termination cannot be undone. Terminate this contract?',
   '归档后合同转入档案，不再参与在办统计。确定归档？':
     'Archiving moves the contract to the archive and removes it from open items. Archive anyway?',
   // ---- 合同起草（新建 / 编辑 / 删除草稿） ----
@@ -739,8 +735,7 @@ export const SCREEN_TERMS: Record<string, string> = {
   合同已起草: 'Contract drafted',
   草稿已保存: 'Draft saved',
   草稿已删除: 'Draft deleted',
-  '删除后不可恢复，确定删除这份草稿？':
-    'Deleting a draft cannot be undone. Delete this draft?',
+  '删除后不可恢复，确定删除这份草稿？': 'Deleting a draft cannot be undone. Delete this draft?',
   到期日不能早于生效日: 'Expiry cannot be earlier than the effective date',
   '人民币 CNY': 'CNY — Chinese yuan',
   '美元 USD': 'USD — US dollar',

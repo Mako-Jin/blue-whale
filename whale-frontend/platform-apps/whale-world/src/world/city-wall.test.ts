@@ -58,7 +58,8 @@ describe('city-wall', () => {
     expect(sideBoxes).toHaveLength(2);
     for (const e of sideBoxes) {
       // 内侧边不侵入门洞：|中心| − 半宽 ≥ 门半宽
-      const inner = Math.abs(e.box.getCenter(new THREE.Vector3()).x) - (e.box.max.x - e.box.min.x) / 2;
+      const inner =
+        Math.abs(e.box.getCenter(new THREE.Vector3()).x) - (e.box.max.x - e.box.min.x) / 2;
       expect(inner).toBeGreaterThanOrEqual(BASE.gateW / 2 - 1e-6);
     }
   });

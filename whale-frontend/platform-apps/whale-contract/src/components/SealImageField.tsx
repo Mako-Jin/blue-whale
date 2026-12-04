@@ -18,8 +18,7 @@ interface SealImageFieldProps {
 }
 
 /** 透明背景棋盘格样式 */
-const CHECKERBOARD =
-  'repeating-conic-gradient(#f0f0f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px';
+const CHECKERBOARD = 'repeating-conic-gradient(#f0f0f0 0% 25%, #ffffff 0% 50%) 50% / 16px 16px';
 
 export default function SealImageField({ value, onChange, sealId }: SealImageFieldProps) {
   const { t } = useI18n();

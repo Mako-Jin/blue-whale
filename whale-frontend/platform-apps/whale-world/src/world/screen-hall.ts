@@ -37,7 +37,14 @@ const STONE = 0xada596;
 const TILE = 0x7b8284;
 
 /** 造一个已经摆好位的长方体几何 */
-function box(w: number, h: number, d: number, x: number, y: number, z: number): THREE.BufferGeometry {
+function box(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   g.translate(x, y, z);
   /* 统一转非索引：BoxGeometry 带索引，而 mergeGeometries 在索引/非索引混用时

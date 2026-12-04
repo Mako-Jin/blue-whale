@@ -717,7 +717,8 @@ export const qcMessages = defineMessages(
     'qc.trace.tabTitle': 'Traceability',
     'qc.trace.searchPlaceholder': 'Enter a lot number to trace inspections and NCRs',
     'qc.trace.searchRequired': 'Enter the lot number',
-    'qc.trace.recallWarning': 'This lot has failed inspections or open NCRs; a recall assessment is recommended',
+    'qc.trace.recallWarning':
+      'This lot has failed inspections or open NCRs; a recall assessment is recommended',
     'qc.trace.noRecall': 'No recall risk found for this lot',
     'qc.trace.inspectionCount': 'Inspections',
     'qc.trace.failedCount': 'Failed inspections',

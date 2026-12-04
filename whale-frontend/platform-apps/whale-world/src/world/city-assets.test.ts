@@ -62,10 +62,7 @@ describe('reprojectBoxUV', () => {
 
   it('缺少 normal/uv 属性时静默返回，不抛异常', () => {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3),
-    );
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
     expect(() => reprojectBoxUV(geo, 4)).not.toThrow();
   });
 });

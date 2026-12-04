@@ -110,7 +110,14 @@ export interface ScreenPageProbe {
     sections: { source: string; rows: number }[];
   };
   /** 新建表单：字段/分录行数与忙态，e2e 用来确认"表单真的开了、真的在交" */
-  form: { open: boolean; busy: boolean; fields: number; lines: number; error: string; done: string };
+  form: {
+    open: boolean;
+    busy: boolean;
+    fields: number;
+    lines: number;
+    error: string;
+    done: string;
+  };
   /** 详情动作：露出几个按钮、正在办哪个、上次办成的提示 */
   actions: { available: number; busy: string | null; error: string; done: string };
 }
@@ -277,10 +284,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
    * <p>key 是「单据 id + 段 source」：同一张单重新打开时直接复用，切到别的单
    * 不会串段。只在详情重新打开时整体清空——段数据属于一次"看这张单"。</p>
    */
-  const sectionCache = new Map<
-    string,
-    { state: 'loading' | 'ready' | 'error'; items: Row[] }
-  >();
+  const sectionCache = new Map<string, { state: 'loading' | 'ready' | 'error'; items: Row[] }>();
   /** 已经发出去的段级请求：详情重绘很频繁，不挡住会一发一串同样的请求 */
   const sectionInflight = new Set<string>();
   let mocked = false;
@@ -1248,7 +1252,8 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         for (const values of seeded) tbodyEl.appendChild(lineRow(lineSpec, values, locked));
       } else {
         const count = Math.max(lineSpec.min ?? 1, 1);
-        for (let i = 0; i < count; i += 1) tbodyEl.appendChild(lineRow(lineSpec, undefined, locked));
+        for (let i = 0; i < count; i += 1)
+          tbodyEl.appendChild(lineRow(lineSpec, undefined, locked));
       }
       tableEl.append(head, tbodyEl);
       formLinesWrap.appendChild(tableEl);
@@ -1438,9 +1443,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     }
 
     const result =
-      spec.method === 'PUT'
-        ? await putJson(path, payload)
-        : await postJson(path, payload);
+      spec.method === 'PUT' ? await putJson(path, payload) : await postJson(path, payload);
     if (disposed) return;
     if (!result.ok) {
       // 表单不关：后端说"为什么不成"（供应商停用、收货数量超量…）时，
@@ -1801,9 +1804,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
        详情里的状态与新按钮就能当帧对齐。只靠 refresh() 不够——列表重取回来是
        另一批对象，`detail.row` 还指着原来那一份，状态与按钮会停在动作前。 */
     const patched =
-      result.data && typeof result.data === 'object'
-        ? { ...row, ...(result.data as Row) }
-        : null;
+      result.data && typeof result.data === 'object' ? { ...row, ...(result.data as Row) } : null;
     // 办完状态变了：列表里的灯色与详情的按钮都得跟着变，不能靠本地猜
     await refresh();
     if (disposed) return;
@@ -2265,9 +2266,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         effectiveDate: body.effectiveDate ?? '',
         expireDate: body.expireDate ?? '',
         daysToExpire: body.expireDate
-          ? Math.round(
-              (new Date(`${body.expireDate}T00:00:00`).getTime() - Date.now()) / 86400000,
-            )
+          ? Math.round((new Date(`${body.expireDate}T00:00:00`).getTime() - Date.now()) / 86400000)
           : null,
         remark: body.remark ?? '',
         createTime: new Date().toISOString().slice(0, 19),
@@ -2334,9 +2333,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     pushMockBatches(row, incoming);
     const fully =
       rowLines.length > 0 &&
-      rowLines.every(
-        (item) => Number(item.receivedQuantity ?? 0) >= Number(item.quantity ?? 0),
-      );
+      rowLines.every((item) => Number(item.receivedQuantity ?? 0) >= Number(item.quantity ?? 0));
     const any = rowLines.some((item) => Number(item.receivedQuantity ?? 0) > 0);
     row.status = fully ? 'RECEIVED' : any ? 'PARTIALLY_RECEIVED' : 'APPROVED';
     row.receivedAmount = rowLines.reduce(
@@ -2524,13 +2521,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   function detailSections(): { source: string; rows: number }[] {
     const spec = activeSpec();
     if (!detail.open || !detail.data || !spec?.detailSections) return [];
-    return spec.detailSections
-      /* 缺权限的那段没画，探针里也不该报数——否则"看不见"与"有数据"在探针上一样 */
-      .filter((section) => !lacksPermission(section.permission, options))
-      .map((section) => {
-        const raw = detail.data?.[section.source];
-        return { source: section.source, rows: Array.isArray(raw) ? raw.length : 0 };
-      });
+    return (
+      spec.detailSections
+        /* 缺权限的那段没画，探针里也不该报数——否则"看不见"与"有数据"在探针上一样 */
+        .filter((section) => !lacksPermission(section.permission, options))
+        .map((section) => {
+          const raw = detail.data?.[section.source];
+          return { source: section.source, rows: Array.isArray(raw) ? raw.length : 0 };
+        })
+    );
   }
 
   // 自注册：挂载即进入活跃表，切语言/批量刷新不需要调用方维护清单
