@@ -35,10 +35,9 @@ import { OVERVIEW_HALLS } from './halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
 import { createWorldAudio } from './audio';
-import type { GroundKind } from './audio';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
-import { NORTH_RIVER, TRIBS, riverDist, smooth, terrainHeight } from './terrain';
+import { NORTH_RIVER, TRIBS, groundAt, riverDist, smooth, terrainHeight } from './terrain';
 import { TEX_METERS, archRing, archSpandrel, batter, boxGeo, scaleBoxUV } from './city-geometry';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
@@ -118,7 +117,7 @@ import { createOrrery, fetchPublishedScene, fetchSceneMarkers, type OrreryHandle
 import { createSceneEnv, type SceneEnv } from './env';
 import { createPostFx, type PostFx } from './postfx';
 import { createSky, type SkyState } from './env-sky';
-import { applyBrickMap, applyStoneMap, applyPlasterMap } from './textures';
+import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { BOARD_D, SIGN_PROUD, drawGoldPlaqueTexture, goldSignMaterial } from './plaque';
@@ -526,17 +525,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     return m;
   }
 
-  /* 地形与河道已抽到 ./terrain（terrainHeight / riverDist / smooth），纳入类型检查。 */
-
-  /** 脚下是什么地面：只影响脚步音色，判错也不影响玩法，故用最省事的启发式。
-   *  玩家被限在城墙内（OUTER - 4 = 106 米），够不到 132 米外的河，所以没有"涉水"这一档。
-   *  城内也不是一整块铺装：中轴御道与环路是石板，其余是夯土与草地。 */
-  function groundAt(x: number, z: number): GroundKind {
-    if (Math.abs(x) < 7) return 'stone'; // 御道
-    const r = Math.sqrt(x * x + z * z);
-    if (Math.abs(r - CITY_GEOMETRY.ringRoadRadius) < 6) return 'stone'; // 环路
-    return 'grass';
-  }
+  /* 地形与河道已抽到 ./terrain（terrainHeight / riverDist / smooth / groundAt），纳入类型检查。 */
 
   const GROUND_SIZE = 760;
   const groundGeo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 200, 200);
@@ -1355,27 +1344,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 5. 宫殿
    * ========================================================================== */
-  /** 生成匾额贴图 */
-  function plaqueTexture(text, bg = '#221a15', fg = '#d8b45a') {
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 200;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 512, 200);
-    ctx.strokeStyle = fg;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(12, 12, 488, 176);
-    ctx.fillStyle = fg;
-    ctx.font = 'bold 96px "Songti SC", "STSong", "SimSun", serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 106);
-    const tex = new THREE.CanvasTexture(c);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    return tex;
-  }
+  /** 匾额贴图见 ./textures#plaqueTexture（i18n 动态纹理，换语言时重生成）。 */
 
   /**
    * 建造一座宫殿。

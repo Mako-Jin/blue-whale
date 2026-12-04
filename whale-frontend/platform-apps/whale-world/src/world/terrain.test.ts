@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NORTH_RIVER, TRIBS, riverDist, terrainHeight } from './terrain';
+import { NORTH_RIVER, TRIBS, groundAt, riverDist, terrainHeight } from './terrain';
 
 describe('terrain', () => {
   it('城内（|x|,|z| ≤ 96）恒为 0，守住落点/角色/相机依赖的 y=0 平面', () => {
@@ -35,5 +35,12 @@ describe('terrain', () => {
         expect(Math.abs(t.x(z))).toBeGreaterThan(140);
       }
     }
+  });
+
+  it('地面判定：御道与环路是石板，其余草地', () => {
+    expect(groundAt(0, 50)).toBe('stone');
+    expect(groundAt(76, 0)).toBe('stone');
+    expect(groundAt(0, -76)).toBe('stone');
+    expect(groundAt(40, 40)).toBe('grass');
   });
 });

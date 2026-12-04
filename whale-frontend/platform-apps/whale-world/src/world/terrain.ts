@@ -14,6 +14,8 @@
  * <p><b>红线</b>：城内（max(|x|,|z|) &lt; 96）terrainHeight 恒为 0 —— 落点拾取/角色/相机
  * 都依赖 y=0 平面，改地形只许动城外权重 out 的部分。</p>
  */
+import type { GroundKind } from './audio';
+import { CITY_GEOMETRY } from './layout';
 
 /** 0..1 平滑阶跃（地形与地面配色共用）。 */
 export function smooth(x: number, a: number, b: number): number {
@@ -97,4 +99,17 @@ export function terrainHeight(x: number, z: number): number {
     h -= tmask * (5 + 7 * deep) * out;
   }
   return h;
+}
+
+/**
+ * 脚下是什么地面：只影响脚步音色，判错也不影响玩法，故用最省事的启发式。
+ *
+ * <p>玩家被限在城墙内（OUTER - 4 = 106 米），够不到 132 米外的河，所以没有「涉水」这一档。
+ * 城内也不是一整块铺装：中轴御道与环路是石板，其余是夯土与草地。</p>
+ */
+export function groundAt(x: number, z: number): GroundKind {
+  if (Math.abs(x) < 7) return 'stone'; // 御道
+  const r = Math.sqrt(x * x + z * z);
+  if (Math.abs(r - CITY_GEOMETRY.ringRoadRadius) < 6) return 'stone'; // 环路
+  return 'grass';
 }

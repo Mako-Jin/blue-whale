@@ -424,3 +424,33 @@ export function tuneSurfaces(root: THREE.Object3D): void {
     }
   });
 }
+
+/**
+ * 生成匾额贴图（自 city.ts 抽出）。
+ *
+ * <p>黑底金字 + 一圈描边，512×200 的 canvas 纹理；文字由调用方传入，
+ * 换语言时重新生成即可，不烘进 GLB。</p>
+ */
+export function plaqueTexture(text: string, bg = '#221a15', fg = '#d8b45a'): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 200;
+  const ctx = c.getContext('2d');
+  if (!ctx) {
+    throw new Error('plaqueTexture: 无法获取 2D 画布上下文');
+  }
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 200);
+  ctx.strokeStyle = fg;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(12, 12, 488, 176);
+  ctx.fillStyle = fg;
+  ctx.font = 'bold 96px "Songti SC", "STSong", "SimSun", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, 256, 106);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
