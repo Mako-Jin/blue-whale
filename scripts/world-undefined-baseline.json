@@ -1,0 +1,6 @@
+{
+  "note": "3D 城「@ts-nocheck 文件语义诊断数」棘轮基线（只减不增）：清理一批后用 --update 收缩",
+  "semanticDiagnostics": {
+    "whale-frontend/platform-apps/whale-world/src/world/city.ts": 327
+  }
+}
