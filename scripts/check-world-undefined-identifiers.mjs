@@ -107,8 +107,12 @@ host.getSourceFile = (fileName, languageVersion, onError, shouldCreate) => {
 // 只检查目标文件本身，别去管整个工程的类型错误
 host.getSourceFileByPath = undefined;
 
+// 全局声明（如 world-globals.d.ts 里给 `window.__bww*` 的索引签名）不是 import 进来的，
+// 必须和 tsc 一样作为 rootNames 参与，否则剥壳后的检查会比真实编译更严、误报一片。
+const GLOBALS = config.fileNames.filter((f) => f.endsWith('.d.ts'));
+
 const program = ts.createProgram({
-  rootNames: [TARGET],
+  rootNames: [TARGET, ...GLOBALS],
   options: { ...config.options, noEmit: true, skipLibCheck: true },
   host,
 });

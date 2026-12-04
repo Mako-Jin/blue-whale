@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { DEFAULT_AVATAR, createAvatar } from './avatar';
 import { loadProfile, saveProfile } from './profile';
-import { NPCS, PET_PERSONA, createNpcs, npcPersona } from './npc';
+import { PET_PERSONA, createNpcs, npcPersona } from './npc';
 import { createWorldChannel } from './net';
 import { createMinimap } from './minimap';
 import { mountCharPanel } from './charpanel';
@@ -27,7 +27,6 @@ import { mountNpcChat } from './npcchat';
 import { createGlyphs } from './glyphs';
 import { createWorldMetrics } from './metrics';
 import { createDataHall } from './datahall';
-import type { HallData } from './datahall';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createHallOverview } from './halls';
 import { OVERVIEW_HALLS } from './halls';
@@ -37,7 +36,7 @@ import { createWorldAudio } from './audio';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { NORTH_RIVER, TRIBS, groundAt, riverDist, smooth, terrainHeight } from './terrain';
-import { TEX_METERS, archRing, archSpandrel, batter, boxGeo, scaleBoxUV } from './city-geometry';
+import { TEX_METERS, scaleBoxUV } from './city-geometry';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
@@ -50,7 +49,6 @@ import {
   SIDE_HALLS,
 } from './layout';
 import {
-  WORLD_BOUND,
   camBlocked as isCamBlocked,
   collide as resolveCollide,
   createBlockers,
@@ -142,11 +140,11 @@ import {
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { BOARD_D, SIGN_PROUD, drawGoldPlaqueTexture, goldSignMaterial } from './plaque';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
 import type { ScreenLayerHandle } from './screen';
+
 export interface WorldOptions {
   /** 是否运行在 qiankun 基座内（决定传送门「进入」是否跳转 2D） */
   poweredByQiankun: boolean;
@@ -177,8 +175,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      interactiveMs = 遮罩收起（用户可操作）。此前遮罩是固定 1.6s 隐藏，
      既无法证明「≤3s 可操作」，也掩盖了真实就绪时刻——先用探针把数采出来再谈优化。 */
   const bootAt = performance.now();
-  let firstFrameMs = null;
-  let interactiveMs = null;
+  let firstFrameMs: number | null = null;
+  let interactiveMs: number | null = null;
   /* T8.8 埋点出口：把首屏与显卡上下文这类只有 3D 子应用才采得到的事实，
      经 whale-log-sdk 行为通道（behavior_log）上报。此前这些数字只停在
      __bwwPerf 开发探针里，线上出问题时无人看得到。埋点失败一律吞掉，
@@ -191,7 +189,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   };
   const clock = { t: 0, dt: 0, last: performance.now() };
-  const Y_AXIS = new THREE.Vector3(0, 1, 0);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -479,7 +476,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   scene.add(moonLight);
 
   /* ------------------------------------------------------------------ 材质工厂 */
-  const M = (color, opts = {}) =>
+  interface MatOptions {
+    roughness?: number; metalness?: number; emissive?: number; emissiveIntensity?: number;
+    transparent?: boolean; opacity?: number; side?: THREE.Side; flat?: boolean;
+  }
+  const M = (color: number, opts: MatOptions = {}) =>
     new THREE.MeshStandardMaterial({
       color,
       roughness: opts.roughness ?? 0.88,
@@ -815,7 +816,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 4. 城墙
    * ========================================================================== */
-  const merlonMatrices = [];
+  const merlonMatrices: THREE.Matrix4[] = [];
   const _q = new THREE.Quaternion();
   const _m4 = new THREE.Matrix4();
   const _v3 = new THREE.Vector3();
@@ -897,7 +898,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     gateW,
     gateH,
     batch,
-    frame,
+    frame = true,
     sink = merlonMatrices,
   ) =>
     buildWallSide({
@@ -1054,7 +1055,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   // 皇城墙（门洞同样走券门 + 券脸 + 抱框；皇城是玩家最常穿的一道门）
   {
     const R = CITY_GEOMETRY.royalWall;
-    const royalMerlons = [];
+    const royalMerlons: THREE.Matrix4[] = [];
     const royalWallBatch = createWallBatch(cityWallMats);
     for (const [along, sign] of [
       ['x', -1],
@@ -1120,7 +1121,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- 内城十二坊（对应业务子系统，坐标与配色来自 city-layout.json） ---- */
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
-  const palaces = [];
+  const palaces: Array<(typeof PALACES)[number] & { group: THREE.Object3D }> = [];
   PALACES.forEach((p) => {
     const g = createPalace({
       nodeKey: p.nodeKey,
@@ -1390,8 +1391,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nodeKey: MAIN_PORTAL.nodeKey,
       name: MAIN_PORTAL.name,
       sub: MAIN_PORTAL.sub,
-      x: MAIN_PORTAL.x,
-      z: MAIN_PORTAL.z,
       route: MAIN_PORTAL.route,
       ...p,
       main: true,
@@ -1405,8 +1404,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nodeKey: pal.nodeKey,
       name: pal.name,
       sub: pal.sub,
-      x: pal.portal.x,
-      z: pal.portal.z,
       route: pal.route,
       palace: pal,
       ...p,
