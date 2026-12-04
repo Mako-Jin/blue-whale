@@ -91,6 +91,7 @@ import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement
 import { stepQualityTune } from './quality-tune';
 import { orbitDrag, orbitZoom, resetView } from './orbit';
 import { PeerRegistry, peerAppearance } from './peers';
+import { batchStaticContainer } from './static-batch';
 import {
   FADE_MS,
   buildHallEntries,
@@ -3653,87 +3654,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     getPermissions: opts.getPermissions,
   });
 
-  /* ==========================================================================
-   * S8 静态建筑合批（B8 真机基线驱动）
-   *
-   * 真机（HD 630）实测：1486 个 Mesh、1154 份独立几何、全帧 1100+ draw calls，
-   * 其中 static-palace 620 / static-district 168 / static-city 84 全是恒不动的
-   * 建筑。门楼已在批4 做过按材质合桶，这里把同一招推广到三大静态容器。
-   *
-   * 口径：
-   *   - 按「材质对象 + 投影标志 + 接收阴影 + 几何属性签名」分桶——不同材质的
-   *     瓦/墙/柱不能并，否则材质分配丢失；匾额自带贴图各自独立，天然不误并。
-   *   - 半透明、InstancedMesh、带 onBeforeRender 的有为对象跳过（前者排序会乱，
-   *     后者已被实例化，后者还有运行时回调）。
-   *   - 子节点的局部变换先 updateMatrixWorld，再 applyMatrix4 烘进几何；合批后
-   *     mesh 挂回原容器，容器本身无位移，世界位置不变。
-   *   - mergeGeometries 要求所有几何属性一致，签名相同才并；万一并失败（属性
-   *     数量/类型不符）整桶原样保留，绝不丢可见性。
-   *   - 原几何 dispose 前去重：廊柱等常共享一份 geometry，重复 dispose 无害但
-   *     这里用 Set 规避；dispose 前确认没有别的 bucket 还在用。
-   * ========================================================================== */
-  function batchStaticContainer(
-    root: THREE.Group,
-    label: string,
-  ): { merged: number; saved: number } {
-    root.updateMatrixWorld(true);
-    const buckets = new Map<string, THREE.Mesh[]>();
-    // 只取直接挂在容器子树里的 Mesh；嵌套 Group（如每座宫殿的 g）也遍历进去
-    root.traverse((o) => {
-      const mesh = o;
-      if (!mesh.isMesh || mesh.isInstancedMesh || mesh.isSkinnedMesh) return;
-      if (
-        typeof mesh.onBeforeRender === 'function' &&
-        mesh.onBeforeRender !== THREE.Object3D.prototype.onBeforeRender
-      ) {
-        return;
-      }
-      const mat = mesh.material;
-      if (Array.isArray(mat) || !mat || mat.transparent || mat.opacity < 1) return;
-      // 属性签名：mergeGeometries 只并属性集合完全一致的几何
-      const attrs = Object.keys(mesh.geometry.attributes).sort().join(',');
-      const indexed = mesh.geometry.index ? 'i' : 'n';
-      const groups = mesh.geometry.groups.length > 0 ? `g${mesh.geometry.groups.length}` : 'g0';
-      const key = `${mat.uuid}|${mesh.castShadow ? 1 : 0}${mesh.receiveShadow ? 1 : 0}|${attrs}|${indexed}|${groups}`;
-      const list = buckets.get(key);
-      if (list) list.push(mesh);
-      else buckets.set(key, [mesh]);
-    });
+  /* S8 静态建筑合批：分桶/烘焙/回收口径见 static-batch.ts */
 
-    let merged = 0;
-    let saved = 0;
-    for (const [key, list] of buckets) {
-      if (list.length < 3) continue; // 2 个以下合并收益不抵拷贝开销
-      const geos = list.map((m) => m.geometry.clone().applyMatrix4(m.matrixWorld));
-      let combined: THREE.BufferGeometry;
-      try {
-        const result = mergeGeometries(geos, false);
-        if (!result) {
-          geos.forEach((g) => g.dispose());
-          continue;
-        }
-        combined = result;
-      } catch {
-        geos.forEach((g) => g.dispose());
-        continue;
-      }
-      const template = list[0];
-      const batch = new THREE.Mesh(combined, template.material);
-      batch.name = `batch-${label}-${key.slice(0, 8)}`;
-      batch.castShadow = template.castShadow;
-      batch.receiveShadow = template.receiveShadow;
-      batch.matrixAutoUpdate = false;
-      batch.updateMatrix();
-      // 几何已烘焙世界变换，再挂到 root（root 无位移/旋转）不会二次偏移
-      root.add(batch);
-      const oldGeos = new Set(list.map((m) => m.geometry));
-      list.forEach((m) => m.parent?.remove(m));
-      oldGeos.forEach((g) => g.dispose());
-      merged++;
-      saved += list.length - 1;
-    }
-    return { merged, saved };
-  }
 
   /* 开场 */
   applySeason();
