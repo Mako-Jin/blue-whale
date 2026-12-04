@@ -85,7 +85,18 @@ import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
-import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
+import {
+  countFrame,
+  createFrameStats,
+  createShadowRefresh,
+  fpsOf,
+  shadowRefreshDue,
+  stepFrameDt,
+  stepJsMs,
+} from './frame-policy';
+import { projectLabelToScreen } from './label-projection';
+import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
+import { createQuestUi } from './quest-ui';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
 import { stepQualityTune } from './quality-tune';
@@ -1480,190 +1491,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   paintNpcLabels();
 
   /* ---- 城民委托 ----
-   * 状态机自己管存档（localStorage），这里只管三件事：把玩家位置喂进去、
-   * 把头顶标记画对、把追踪面板刷新。 */
+   * 状态机自己管存档（localStorage）；头顶标记、追踪面板、距离节流的实现
+   * 全在 quest-ui.ts（有单测）。这里只把它接到场景上：名牌表、面板容器、
+   * 玩家位置与宿主能力（toast / 小鲸宝 / 问话面板晚到句柄）。 */
   const quests = createQuestSystem();
-
-  /** 头顶委托标记：! 可接 · ? 可交 · · 进行中（只画状态，不带数字，远处也认得出） */
-  function paintQuestMarks() {
-    for (const n of npcs.list) {
-      const el = npcLabels.get(n.def.id);
-      if (!el) {
-        continue;
-      }
-      const mine = quests.forGiver(n.def.id);
-      let mark = '';
-      let kind = '';
-      if (mine.some((q) => quests.stateOf(q.id) === 'ready')) {
-        mark = '?';
-        kind = 'ready';
-      } else if (mine.some((q) => quests.stateOf(q.id) === 'available')) {
-        mark = '!';
-        kind = 'offer';
-      } else if (mine.some((q) => quests.stateOf(q.id) === 'active')) {
-        mark = '·';
-        kind = 'active';
-      }
-      let badge = el.querySelector('.bww-nlabel-quest');
-      if (!mark) {
-        badge?.remove();
-        delete el.dataset.quest;
-        continue;
-      }
-      if (!badge) {
-        badge = document.createElement('div');
-        badge.className = 'bww-nlabel-quest';
-        el.appendChild(badge);
-      }
-      badge.textContent = mark;
-      el.dataset.quest = kind;
-    }
-  }
-
-  /* ---- 委托追踪面板（右侧、城图之下） ---- */
   const questHud = document.getElementById('bww-quest');
-  /** questId -> 这一行的距离元素，每帧只改 textContent，不重建 DOM */
-  const questHudRows = new Map();
-
-  function renderQuestHud() {
-    if (!questHud) {
-      return;
-    }
-    questHudRows.clear();
-    const list = quests.active();
-    const rows = buildQuestRows(quests);
-    if (rows.length === 0) {
-      questHud.innerHTML = '';
-      questHud.classList.remove('bww-show');
-      return;
-    }
-    questHud.innerHTML = rows
-      .map(
-        (
-          row,
-        ) => `<div class="bww-quest-row${row.ready ? ' is-ready' : ''}" data-quest-row="${row.id}">
-        <div class="bww-quest-row-top"><b>${row.title}</b><i>${row.done}/${row.total}</i></div>
-        <div class="bww-quest-row-goal">${row.goal}</div>
-        <div class="bww-quest-row-dist" data-quest-dist="${row.id}">—</div>
-      </div>`,
-      )
-      .join('');
-    questHud.classList.add('bww-show');
-    for (const item of list) {
-      const el = questHud.querySelector(`[data-quest-dist="${item.quest.id}"]`);
-      if (el) {
-        questHudRows.set(item.quest.id, { el, item });
-      }
-    }
-  }
-
-  /** 距离刷新节流：每帧改 DOM 文字没有意义，4Hz 足够读 */
-  let questDistTimer = 0;
-  function updateQuestHud(dt) {
-    if (questHudRows.size === 0) {
-      return;
-    }
-    questDistTimer -= dt;
-    if (questDistTimer > 0) {
-      return;
-    }
-    questDistTimer = 0.25;
-    for (const row of questHudRows.values()) {
-      const step = row.item.nextStep;
-      // 可交时目标不再是地点，而是"人在哪儿"——所以改报委托人距离
-      let tx = 0;
-      let tz = 0;
-      let ok = false;
-      if (step) {
-        tx = step.x;
-        tz = step.z;
-        ok = true;
-      } else {
-        const giver = npcs.list.find((n) => n.def.id === row.item.quest.giver);
-        if (giver) {
-          tx = giver.pos.x;
-          tz = giver.pos.z;
-          ok = true;
-        }
-      }
-      if (!ok) {
-        row.el.textContent = '';
-        continue;
-      }
-      const d = Math.hypot(player.pos.x - tx, player.pos.z - tz);
-      // 可交时不再报"还差多少米"，那句话已经没意义了
-      // 距离每秒重算四遍，所以走 ctf 直接换模板 + 填数，不经过词表里再登记一条带数字的句子
-      row.el.textContent = questRowHint(!!step, d);
-    }
-  }
-
-  /** 接取/交付后统一收尾：标记、面板、对话里的卡片一起刷新 */
-  function syncQuestUi() {
-    paintQuestMarks();
-    renderQuestHud();
-    npcChat?.refreshQuests();
-  }
-
-  function questGiverName(npcId) {
-    const name = npcs.list.find((n) => n.def.id === npcId)?.def.name;
-    return ct(name ?? '委托人');
-  }
-
-  /** 交给问话面板的委托卡（面板只画，不做判断）——模型见 quest-view.ts */
-  function questCardsFor(npcId) {
-    return questCards(quests, npcId);
-  }
-
-  function handleQuestAction(npcId, questId, action) {
-    const def = quests.defs.find((q) => q.id === questId);
-    if (!def) {
-      return;
-    }
-    if (action === 'accept') {
-      quests.accept(questId);
-      showToast(
-        ctf('接下委托 · {title}', { title: ct(def.title) }),
-        ctf('{count} 处要走 · 右键点地即可前往', { count: def.steps.length }),
-      );
-      npcChat?.say(ct('路上留神。都走完了回来找我。'));
-      whaleSay(
-        ctf('接着了：{title}。头一处是「{label}」。', {
-          title: ct(def.title),
-          label: ct(def.steps[0].label),
-        }),
-      );
-    } else if (action === 'report') {
-      quests.complete(questId);
-      npcChat?.say(ct(def.done));
-      showToast(ctf('委托已成 · {title}', { title: ct(def.title) }), ct(def.reward));
-      whaleSay(
-        ctf('{name}把「{reward}」给主公了。', {
-          name: questGiverName(npcId),
-          reward: ct(def.reward),
-        }),
-      );
-    }
-    syncQuestUi();
-  }
-
-  /* ---- 推进：每帧喂位置，达成一步给一次回执 ---- */
-  function updateQuests(dt) {
-    const events = quests.tick(player.pos.x, player.pos.z);
-    for (const ev of events) {
-      if (ev.kind === 'step') {
-        showToast(ctf('委托 · {title}', { title: ct(ev.quest.title) }), `${ct(ev.label)} ✓`);
-      } else {
-        showToast(
-          ctf('委托可回禀 · {title}', { title: ct(ev.quest.title) }),
-          ctf('回去找{name}复命', { name: questGiverName(ev.quest.giver) }),
-        );
-      }
-    }
-    if (events.length > 0) {
-      syncQuestUi();
-    }
-    updateQuestHud(dt);
-  }
+  const questUi = createQuestUi({
+    quests,
+    npcs,
+    labels: npcLabels,
+    hud: questHud,
+    playerPos: () => ({ x: player.pos.x, z: player.pos.z }),
+    toast: showToast,
+    whaleSay,
+    getNpcChat: () => npcChat,
+  });
 
   /* ---- 城中声景 ----
    * 浏览器禁止无手势播放，所以这里只建对象不出声，等第一次按键/点击再 unlock。
@@ -1996,8 +1838,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     ? mountNpcChat(chatEl, {
         brain,
         // 面板只负责画：能不能接、能不能交，全由 quests 状态机说了算
-        quests: (npcId) => questCardsFor(npcId),
-        onQuestAction: (npcId, questId, action) => handleQuestAction(npcId, questId, action),
+        quests: (npcId) => questUi.cardsFor(npcId),
+        onQuestAction: (npcId, questId, action) => questUi.handleAction(npcId, questId, action),
         onOpenChange: (open, persona) => {
           setTalking(open && persona ? persona.id : null);
           if (open) {
@@ -2009,8 +1851,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     : null;
 
   // 委托标记要在面板挂好之后再画一次（首次渲染时 npcChat 可能还不存在）
-  paintQuestMarks();
-  renderQuestHud();
+  questUi.paintMarks();
+  questUi.renderHud();
 
   /** 正在对话的 NPC：停步并转身看向玩家 */
   let talkingId = null;
@@ -2124,23 +1966,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  /* ---- 名字标签投影 ---- */
-  const _labelV = new THREE.Vector3();
+  /* ---- 名字标签投影（剔除与淡出口径见 label-projection.ts） ---- */
   function projectLabel(el, x, y, z, maxDist = 58) {
-    _labelV.set(x, y, z);
-    const dist = camera.position.distanceTo(_labelV);
-    const p = _labelV.project(camera);
-    if (p.z > 1 || dist > maxDist) {
+    const p = projectLabelToScreen(
+      { x, y, z },
+      camera,
+      renderer.domElement.clientWidth,
+      renderer.domElement.clientHeight,
+      { maxDist },
+    );
+    if (!p.visible) {
       setLabelOpacity(el, '0');
       return;
     }
-    const w = renderer.domElement.clientWidth;
-    const h = renderer.domElement.clientHeight;
-    const sx = (p.x * 0.5 + 0.5) * w;
-    const sy = (-p.y * 0.5 + 0.5) * h;
-    el.style.transform = `translate(-50%,-100%) translate(${sx}px,${sy}px)`;
-    const fade = 1 - Math.max(0, dist - maxDist * 0.65) / (maxDist * 0.35);
-    setLabelOpacity(el, String(clamp(fade, 0.12, 1)));
+    el.style.transform = `translate(-50%,-100%) translate(${p.x}px,${p.y}px)`;
+    setLabelOpacity(el, String(p.opacity));
   }
 
   /* ---- 标签透明度去重（S8 性能批）：不可见的标签每帧重写 opacity='0' 会反复触发
@@ -2267,91 +2107,60 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     setWalkTarget(pickHit.x, pickHit.z);
   });
 
-  on(window, 'keydown', (e) => {
-    kickAudio();
-    // 问话面板的输入框本身是 typing target：Esc 要能整块收起，而不是只让输入框失焦
-    if (e.code === 'Escape' && npcChat?.isOpen()) {
-      npcChat.close();
-      return;
-    }
-    // 喊话面板同理：Esc 收面板（输入框有焦点时也要整块收起）
-    if (e.code === 'Escape' && sayPanel?.isOpen()) {
-      sayPanel.close();
-      return;
-    }
-    // 面板输入中不劫持按键，否则在姓名框里打 W 会驱动角色走路
-    if (isTypingTarget(e.target)) {
-      if (e.code === 'Escape' && e.target instanceof HTMLElement) {
-        e.target.blur();
-      }
-      return;
-    }
-    /* 数据厅内：方向键/A/D 切厅、Esc 出厅，先于行走与面板快捷键消费掉，
-       否则按 ← 切厅的同时角色也会横移（厅在 y=400，位移看不见但状态会脏）。 */
-    if (dataHall?.isActive() && dataHall.handleKey(e.code)) {
-      return;
-    }
-    /* 殿内 Esc = 出殿。必须在"停步/收面板"之前判定：站在厅里按 Esc，
-       玩家要的是出去，不是把自动寻路的标记擦掉。贴脸看屏风时 Esc 由屏风层
-       在捕获阶段截走（它 stopPropagation），所以这里只在非贴脸时生效。 */
-    if (e.code === 'Escape' && indoorActive && !screens.isControlling()) {
-      exitHall();
-      return;
-    }
-    keys.add(e.code);
-    /* 进入数据厅（S3）：按 V 开第一厅。玩家若站在某殿坊前，优先开那一厅。 */
-    if (e.code === 'KeyV') {
-      /* 殿内不开数据厅：两者都是"室内场景"，同时激活会出现两间厅叠在一起 */
-      if (indoorActive) return;
-      let idx = 0;
-      const keys = [...metrics.cards.keys()];
-      let best = Infinity;
-      for (let i = 0; i < PALACES.length; i++) {
-        const p = PALACES[i];
-        const at = keys.indexOf(p.nodeKey);
-        if (at < 0) continue;
-        const dist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-        if (dist < best) {
-          best = dist;
-          idx = at;
-        }
-      }
-      dataHall?.open(idx);
-      return;
-    }
-    if (e.code === 'KeyE') {
-      /* 屏风优先于传送门：玩家既然已经站到屏风前，想做的就是看这块屏风。
-         没有近处屏风时才回到"开传送门"的旧行为。 */
-      if (nearbyScreen) {
-        nearbyScreen.enter();
-      } else if (!indoorActive) {
-        /* 城门楼（S5/T5.10）：E 在这里仍然是"过门"（开传送门列表），
-           但先补一句解释——否则站在门洞里按 E 弹出一张殿宇清单，
-           会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
-        if (nearbyGate) {
-          showToast(
-            ctf('城门楼 · {name}', { name: ct(nearbyGate.spec.name) }),
-            ct(nearbyGate.spec.duty),
-          );
-        }
-        togglePortalPanel();
+  /** 开数据厅：默认开第一厅；玩家站在某殿坊前时优先开那一厅（已开卡且最近的） */
+  function openNearestDataHall() {
+    let idx = 0;
+    const cards = [...metrics.cards.keys()];
+    let best = Infinity;
+    for (const p of PALACES) {
+      const at = cards.indexOf(p.nodeKey);
+      if (at < 0) continue;
+      const dist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
+      if (dist < best) {
+        best = dist;
+        idx = at;
       }
     }
-    /* 入殿：Enter 是"推门而入"，与 E（阅卷）分开，两者在屏风前可以并存 */
-    if (e.code === 'Enter' && !indoorActive && !indoorBusy && nearbyHallEntry) {
-      enterHall(nearbyHallEntry);
-      return;
-    }
-    if (e.code === 'KeyF') talkToNearestNpc();
-    if (e.code === 'KeyT') talkToPet();
-    if (e.code === 'KeyG' && !indoorActive) toggleGuide();
-    if (e.code === 'KeyQ' && !indoorActive) {
+    dataHall?.open(idx);
+  }
+
+  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 21 个动作接到具体对象上 */
+  const keyHandlers: KeyHandlers = {
+    walk: (code) => keys.add(code),
+    blur: (target) => {
+      if (target instanceof HTMLElement) target.blur();
+    },
+    closeNpcChat: () => npcChat?.close(),
+    closeSayPanel: () => sayPanel?.close(),
+    dataHallKey: (code) => dataHall?.handleKey(code),
+    exitHall: () => exitHall(),
+    openDataHall: () => openNearestDataHall(),
+    enterScreen: () => nearbyScreen?.enter(),
+    gateToastAndPortalPanel: () => {
+      /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
+         否则站在门洞里按 E 弹出一张殿宇清单，会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
+      if (nearbyGate) {
+        showToast(
+          ctf('城门楼 · {name}', { name: ct(nearbyGate.spec.name) }),
+          ct(nearbyGate.spec.duty),
+        );
+      }
+      togglePortalPanel();
+    },
+    togglePortalPanel: () => togglePortalPanel(),
+    enterHall: () => {
+      if (nearbyHallEntry) enterHall(nearbyHallEntry);
+    },
+    talkNpc: () => talkToNearestNpc(),
+    talkPet: () => talkToPet(),
+    toggleGuide: () => toggleGuide(),
+    toggleSay: () => {
       closePortalPanel();
       charPanel?.close();
       npcChat?.close();
       sayPanel?.toggle();
-    }
-    if (e.code === 'Escape') {
+    },
+    closePanels: () => {
       closePortalPanel();
       charPanel?.close();
       npcChat?.close();
@@ -2363,22 +2172,40 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         guide.stop();
         renderGuideHud();
       }
-    }
-    if (e.code === 'KeyR') {
-      /* 视角复位：殿内回到"肩后看公案"的构图，不要复位成城外那套 16 米远 */
-      Object.assign(cam, resetView(indoorActive, player.yaw));
-    }
-    if (e.code === 'KeyC') {
+    },
+    resetView: () => Object.assign(cam, resetView(indoorActive, player.yaw)),
+    toggleChar: () => {
       closePortalPanel();
       charPanel?.toggle();
-    }
-    if (e.code === 'KeyM') toggleMap();
-    if (e.code === 'KeyN') toggleSound();
-    const num = e.code.match(/^Digit([1-9])$/);
-    if (num && !indoorActive) {
-      const idx = Number(num[1]) - 1;
+    },
+    toggleMap: () => toggleMap(),
+    toggleSound: () => toggleSound(),
+    teleport: (idx) => {
       if (portals[idx]) teleportTo(portals[idx]);
-    }
+    },
+  };
+
+  on(window, 'keydown', (e) => {
+    // 任何按键都算用户手势，顺手解锁音频（否则第一次听到声音要等到拖拽）
+    kickAudio();
+    /* 状态全部现取：这里每读一次都是"此刻"的值，缓存成常量会让殿内外的互斥判定过期 */
+    const intents = resolveKeyIntents(
+      {
+        npcChatOpen: Boolean(npcChat?.isOpen()),
+        sayPanelOpen: Boolean(sayPanel?.isOpen()),
+        typing: isTypingTarget(e.target),
+        indoor: indoorActive,
+        indoorBusy,
+        screensControlling: screens.isControlling(),
+        hasNearbyScreen: Boolean(nearbyScreen),
+        hasNearbyGate: Boolean(nearbyGate),
+        hasNearbyHallEntry: Boolean(nearbyHallEntry),
+        portalCount: portals.length,
+        dataHallHandlesKey: (code) => Boolean(dataHall?.isActive() && dataHall.handleKey(code)),
+      },
+      e.code,
+    );
+    dispatchKeyIntents(intents, keyHandlers, e);
   });
   on(window, 'keyup', (e) => keys.delete(e.code));
   on(window, 'blur', () => keys.clear());
@@ -3122,7 +2949,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const moveDir = new THREE.Vector3();
   const camPos = new THREE.Vector3();
   const camTarget = new THREE.Vector3();
-  const tmpV = new THREE.Vector3();
 
   function updatePlayer(dt) {
     const input = readMoveInput(keys, cam.yaw);
@@ -3361,18 +3187,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const w = renderer.domElement.clientWidth;
     const h = renderer.domElement.clientHeight;
     for (const l of portalLabels) {
-      const p = tmpV.copy(l.pos).project(camera);
-      const d = camera.position.distanceTo(l.pos);
-      // 远处传送门的标签会在屏幕顶聚成一排遮住 HUD，这里收到 60m 内
-      const visible = p.z < 1 && d < 42;
-      if (!visible) {
+      // 传送门标签收到 42 米内（26 米起淡出）：远处的会在屏幕顶聚成一排遮住 HUD
+      const p = projectLabelToScreen(l.pos, camera, w, h, {
+        maxDist: 42,
+        fadeStart: 26,
+        fadeSpan: 16,
+      });
+      if (!p.visible) {
         setLabelOpacity(l.el, '0');
         continue;
       }
-      const x = (p.x * 0.5 + 0.5) * w;
-      const y = (-p.y * 0.5 + 0.5) * h;
-      l.el.style.transform = `translate(-50%,-50%) translate(${x}px,${y}px)`;
-      setLabelOpacity(l.el, String(clamp(1 - (d - 26) / 16, 0.12, 1)));
+      l.el.style.transform = `translate(-50%,-50%) translate(${p.x}px,${p.y}px)`;
+      setLabelOpacity(l.el, String(p.opacity));
     }
   }
 
@@ -3420,23 +3246,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /** 乐坊舞台（S7/T7.1）：静态数据，查找提到帧循环外（S8 性能批） */
   const yuefangStage = PALACES.find((p) => p.nodeKey === 'yuefang-stage') ?? null;
 
-  /** 帧率指数滑动平均（S8 性能基线）：真机采数用；EWMA 系数 0.05 ≈ 一秒半收敛，无每帧分配 */
-  let shadowSince = 0;
-  const shadowAnchor = new THREE.Vector3(0, 0, 66);
-
-  /* 帧诊断（S8）：fps 用「帧间隔的 EWMA 再取倒数」而非 1/dt 的 EWMA——后者
-     会被短帧放大、系统性高估。jsMs 是本帧 JS 段（到提交渲染为止）的耗时，
-     与真实帧间隔对比可区分 CPU 计算瓶颈 vs GPU/合成阻塞。 */
-  let frameDtEma = 1 / 60;
-  let jsMsEma = 0;
-  /* 累计帧数：e2e 判「走不动了」必须按帧算而不是按墙钟——软渲染下只有 1–2fps，
-     位置隔 1–3 秒才更新一次，按时间采样会把「正在走」误判成「被挡住」。 */
-  let frameCount = 0;
+  /* 帧诊断与阴影节流的策略在 frame-policy.ts（有单测）：这里只持有状态并接线。 */
+  const frameStats = createFrameStats();
+  const shadowRefresh = createShadowRefresh(0, 0, 66);
 
   function animate() {
     rafId = requestAnimationFrame(animate);
     const frameStart = performance.now();
-    frameCount += 1;
+    countFrame(frameStats);
     const now = frameStart;
     const rawDt = (now - clock.last) / 1000;
     clock.last = now;
@@ -3444,9 +3261,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        clock.t 照常推进（模拟时间凭空流走）、恢复后 dt 攒成一个巨值。
        clock.last 已在上面刷新，所以恢复的第一帧 dt 是正常量级。 */
     if (contextLost) return;
-    if (rawDt > 0) {
-      frameDtEma += (rawDt - frameDtEma) * 0.05;
-    }
+    stepFrameDt(frameStats, rawDt);
     /* 集显自适应调档（S8/B9，P6 改真实时间冷却）：帧间隔 EWMA 每 2.5s 评一次。
        <17fps 降档压 GPU 成本（renderScale→env 间隔→阴影 512→关 bloom 渐进），
        连续两窗 >26fps 才升档（防抖动）。降/升档后 6s 真实时间冷却给 EWMA
@@ -3462,7 +3277,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           maxLevel: TUNE_LEVELS.length - 1,
         },
         rawDt,
-        1 / frameDtEma,
+        fpsOf(frameStats),
         now / 1000,
       );
       tuneWatch = decision.state.watch;
@@ -3480,16 +3295,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     updateSky();
     // 阴影节流（S8/B8）：2048→1024 + 每 0.5s / 玩家每走 3m 才重渲一次。
     // 灯位只在更新帧同步，否则贴图内容与灯位错位（updateSky 已不再逐帧挪灯）。
-    // 昼夜 150s 一圈，0.5s 内太阳只走 1.2°，阴影转向看不出来；±44m 阴影盒
-    // 走 3m 仍在中心附近，边缘不穿帮。
-    shadowSince += dt;
-    if (shadowSince >= 0.5 || player.pos.distanceToSquared(shadowAnchor) >= 9) {
+    if (shadowRefreshDue(shadowRefresh, player.pos.x, player.pos.y, player.pos.z, dt)) {
       sunLight.target.position.set(player.pos.x, 0, player.pos.z);
       sunLight.position.copy(sunLight.target.position).addScaledVector(world.sunDir, 220);
       sunLight.target.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
-      shadowAnchor.copy(player.pos);
-      shadowSince = 0;
     }
     // 天气粒子跟着相机生成：殿内会直接下在屋里，所以进殿后停更
     if (!indoorActive) {
@@ -3510,7 +3320,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
     if (!indoorActive) {
-      updateQuests(dt);
+      questUi.update(dt);
       updateWalkMarker(dt);
     }
     // 脚步声跟速度走：静止时 update 内部会自己归零，不必在外面判。
@@ -3572,7 +3382,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     speech?.update();
     updateMinimap();
     // JS 段结束——后面的 rAF 等待时间归入 GPU/合成，不混入 jsMs
-    jsMsEma += (performance.now() - frameStart - jsMsEma) * 0.05;
+    stepJsMs(frameStats, performance.now() - frameStart);
   }
 
   on(window, 'resize', () => {
@@ -3614,7 +3424,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       renderGuideHud();
       paintNpcLabels();
       paintPeerLabels();
-      renderQuestHud();
+      questUi.renderHud();
       npcChat?.relabel();
       charPanel?.relabel();
       sayPanel?.relabel();
@@ -3743,8 +3553,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        收敛）；drawCalls/triangles 读 three 内建统计——采数时先跑动十几秒再读，
        别拿刚入城的第一帧当基线。hidden 用于识别后台节流（rAF 停跑，fps 不可信）。 */
     window.__bwwPerf = () => ({
-      fps: Number((1 / frameDtEma).toFixed(1)),
-      jsMs: Number(jsMsEma.toFixed(1)),
+      fps: Number(fpsOf(frameStats).toFixed(1)),
+      jsMs: Number(frameStats.jsMsEma.toFixed(1)),
       drawCalls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,
@@ -3760,7 +3570,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       bloomOn: TUNE_LEVELS[tuneLevel].bloom,
       hidden: document.hidden,
       // 累计帧数（e2e 按帧判停滞，不按墙钟）
-      frames: frameCount,
+      frames: frameStats.frames,
       // T8.5 首屏：模块求值→首个出画帧 / 遮罩收起（用户可操作）
       firstFrameMs: firstFrameMs === null ? null : Math.round(firstFrameMs),
       interactiveMs: interactiveMs === null ? null : Math.round(interactiveMs),
@@ -4142,15 +3952,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }));
     window.__bwwQuestAccept = (id) => {
       quests.accept(id);
-      syncQuestUi();
+      questUi.sync();
     };
     window.__bwwQuestComplete = (id) => {
       quests.complete(id);
-      syncQuestUi();
+      questUi.sync();
     };
     window.__bwwQuestReset = () => {
       quests.reset();
-      syncQuestUi();
+      questUi.sync();
     };
     /* NPC 坐标：e2e 要"走到韩五身边按 F"，而他是巡逻的，位置不固定 */
     window.__bwwNpcs = () =>

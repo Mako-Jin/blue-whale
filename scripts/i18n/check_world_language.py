@@ -61,6 +61,9 @@ CITY_SCREENS = SRC / "city-screens.ts"
 # 委托卡与追踪行已抽到 quest-view.ts：文案换语言后的就地重绘入口与
 # 「动作标识不能用显示文案」这两条口径的真源在那里，门禁跟着真源走。
 QUEST_VIEW = SRC / "quest-view.ts"
+# 委托的头顶标记与追踪面板已抽到 quest-ui.ts：回执文案与就地重绘入口在后者，
+# 与 city-screens.ts 同理，只扫 city.ts 会「扫不到委托文案」而静默失效。
+QUEST_UI = SRC / "quest-ui.ts"
 APP = WORLD / "src/App.tsx"
 PKG = WORLD / "package.json"
 
@@ -361,8 +364,12 @@ def npc_display_texts() -> set:
 
 
 def city_source() -> str:
-    """城市源码真源：city.ts + 抽出的 city-screens.ts（屏风题头在后者）。"""
-    return strip_comments(read(CITY)) + "\n" + strip_comments(read(CITY_SCREENS))
+    """城市源码真源：city.ts + 抽出的 city-screens.ts / quest-ui.ts（文案在后者）。"""
+    return (
+        strip_comments(read(CITY))
+        + "\n" + strip_comments(read(CITY_SCREENS))
+        + "\n" + strip_comments(read(QUEST_UI))
+    )
 
 
 def screen_titles() -> list:
@@ -640,9 +647,14 @@ def main() -> int:
 
     # 委托/城民的接线点：文案换语言后必须就地重绘，动作标识不能是显示文案
     scanned += 1
-    for token in ("paintNpcLabels()", "npcChat?.relabel()", "ctf('委托可回禀 · {title}'"):
+    for token in ("paintNpcLabels()", "npcChat?.relabel()"):
         if token not in city:
             errors.append(f"[city] 城民往来未接词表: {token}")
+    quest_ui = strip_comments(read(QUEST_UI))
+    scanned += 1
+    for token in ("ctf('委托可回禀 · {title}'", "paintMarks()", "renderHud()"):
+        if token not in quest_ui:
+            errors.append(f"[quest-ui] 委托接线未接词表: {token}")
     quest_view = strip_comments(read(QUEST_VIEW))
     scanned += 1
     for token in ("ct(item.quest.title)", "ctf('还差 {dist} 米'", "actionId: 'accept'",
@@ -796,7 +808,7 @@ def main() -> int:
     for token in ("relabelTitles(ct)", "portalLabels.forEach", "relabelGuideStops()",
                   "refreshToolbarLabels()", "minimap?.redraw()",
                   "relabelBody: renderNoticeBody", "paintNpcLabels()", "paintPeerLabels()",
-                  "renderQuestHud()", "yutuGround?.relabel()"):
+                  "questUi.renderHud()", "yutuGround?.relabel()"):
         if token not in city:
             errors.append(f"[city] 语言切换缺少就地重绘: {token}")
 
