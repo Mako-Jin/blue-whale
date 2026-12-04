@@ -34,6 +34,7 @@ import type {
   ScreenListPageSpec,
 } from './screenpages';
 import type { ScreenTone } from './screen';
+import { mockReports, mockTasks, mockWorkOrders } from './screenmock';
 import { t, tf } from './screen-terms';
 import { worldGet, worldPost, worldPut } from './worldApi';
 
@@ -275,6 +276,13 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
    * 版面、校验、分录渲染完全共用——收货单和采购单本来就是同一种纸。</p>
    */
   let formRow: Row | null = null;
+  /**
+   * 动作表单是从哪颗动作点开的。
+   *
+   * <p>提交成功后的本地效果（演示数据下的报工累加）挂在这颗动作上，不在表单规格上：
+   * 同一张纸可能被两颗动作复用，而"记完账要动哪张表"是动作的事。</p>
+   */
+  let formAction: ScreenActionSpec | null = null;
   /** 详情动作的瞬时状态：busy 存动作 key，"点了哪个按钮"才亮得准 */
   let act: { busy: string | null; done: string; error: string } = {
     busy: null,
@@ -941,6 +949,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (!spec?.create || lacksPermission(spec.create.permission, options)) return;
     formSpec = spec.create;
     formRow = null;
+    formAction = null;
     form = { open: true, busy: false, error: '', done: '' };
     detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
     act = { busy: null, done: '', error: '' };
@@ -957,6 +966,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (!item.form || lacksPermission(item.form.permission ?? item.permission, options)) return;
     formSpec = item.form;
     formRow = row;
+    formAction = item;
     form = { open: true, busy: false, error: '', done: '' };
     act = { busy: null, done: '', error: '' };
     paintMain();
@@ -966,6 +976,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     form = { open: false, busy: false, error: '', done: '' };
     formSpec = null;
     formRow = null;
+    formAction = null;
     paintMain();
   }
 
@@ -1272,32 +1283,67 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       return;
     }
 
+    /* 跨字段规则（合格 + 不良 = 报工数量这类）：单字段校验各自都过，
+       合起来不合法时只有这里拦得住，而且要在发请求之前拦。 */
+    const rejected = spec.validate?.(body);
+    if (rejected) {
+      form = { ...form, error: t(rejected) };
+      paintFormMsg();
+      return;
+    }
+
+    /* 字段键值对不等于命令体：报工要带单据 id、合计要现算，都由表单自己拼。
+       没有 `body` 的表单（采购单、工单）照旧原样提交。 */
+    const target = formRow;
+    const payload = spec.body ? spec.body(target ?? {}, body) : body;
+
     form = { ...form, busy: true, error: '', done: '' };
     paintFormMsg();
     const doneText = spec.doneText ?? '已提交';
-    const target = formRow;
     const path = typeof spec.path === 'function' ? spec.path(target ?? {}) : spec.path;
 
     if (mocked) {
       if (target) {
-        mockAction(target, body);
-      } else {
-        mockCreate(body);
+        /* 动作表单也要把状态推过去：派工是"填一张单再提交"的动作，
+           只记了已派工数量却把状态留在待派工，屏风上就成了"派了但没派"。 */
+        if (formAction?.nextStatus) target.status = formAction.nextStatus;
+        /* 动作表单优先走动作自带的本地效果（报工累加、完工落数）；
+           没有的话退回页面级的演示办理（收货记数量）。 */
+        if (formAction?.mock) {
+          formAction.mock(target, payload);
+        } else {
+          mockAction(target, body);
+        }
+        /* 演示数据是同一份数组，改动就地生效：重取一次当前页即可 */
+        const idKey = activeSpec()?.idKey ?? 'id';
+        const fresh = (mockData ?? []).find(
+          (item) => String(item[idKey] ?? '') === String(target[idKey] ?? ''),
+        );
+        form = { open: false, busy: false, error: '', done: doneText };
+        formSpec = null;
+        formRow = null;
+        formAction = null;
+        applyMockPage();
+        if (fresh && detail.open) {
+          detail = { ...detail, row: fresh, data: fresh };
+          act = { busy: null, done: doneText, error: '' };
+          paintMain();
+          return;
+        }
+        showNotice(doneText);
+        return;
       }
+      mockCreate(body);
       form = { open: false, busy: false, error: '', done: doneText };
       formSpec = null;
       formRow = null;
+      formAction = null;
       applyMockPage();
-      if (target && detail.open) {
-        act = { busy: null, done: doneText, error: '' };
-        paintMain();
-        return;
-      }
       showNotice(doneText);
       return;
     }
 
-    const result = await postJson(path, body);
+    const result = await postJson(path, payload);
     if (disposed) return;
     if (!result.ok) {
       // 表单不关：后端说"为什么不成"（供应商停用、收货数量超量…）时，
@@ -1309,6 +1355,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     form = { open: false, busy: false, error: '', done: doneText };
     formSpec = null;
     formRow = null;
+    formAction = null;
     await refresh();
     if (disposed) return;
     /* 动作表单办完要回单据：状态、已收金额、剩下的收货按钮都变了，
@@ -1515,6 +1562,9 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (mocked) {
       // 演示数据：本地改状态，证明"动作 → 重绘"这条链路是通的
       if (item.nextStatus) row.status = item.nextStatus;
+      /* 只改状态不够：拆工序要真的拆出工序行，开工要真的把任务推到生产中，
+         否则"拆完切到任务页还是空的"这件事会被当成功能没做 */
+      item.mock?.(row);
       act = { busy: null, done: item.doneText ?? '已办理', error: '' };
       paintDetail();
       return;
@@ -1807,7 +1857,6 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   /* ---- 句柄 ---- */
 
   function mockSnapshot(): OverviewSnapshot {
-    const spec = activeSpec() ?? options.pages[0];
     return {
       service: options.nodeKey,
       nodeKey: options.nodeKey,
@@ -1831,9 +1880,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         },
       ],
       alerts: [{ level: 'warning', text: '有 2 条未关闭预警', count: 2 }],
-      links: spec
-        ? [{ key: spec.key, label: spec.title, path: spec.listPath, permission: spec.permission }]
-        : [],
+      /* 演示概览的入口清单要与真接口同形：真链路是服务端按权限下发 links，
+         这里就按挂载的页表逐条发。只发当前页那一颗，多页的殿在演示数据下
+         看起来像"只有一页"——而多页正是 S11 要验的东西。 */
+      links: options.pages.map((page) => ({
+        key: page.key,
+        label: page.title,
+        path: page.listPath,
+        permission: page.permission,
+      })),
       notes: ['演示数据 · 仅 ?debug=1 下注入'],
     };
   }
@@ -1848,6 +1903,20 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   function mockMasterOptions(key: string): { value: string; label: string }[] {
     if (key === 'supplierId') {
       return ['东海铜业', '云梦木行', '中原铁器'].map((name, index) => ({
+        value: String(index + 1),
+        label: t(name),
+      }));
+    }
+    /* 产线/班组不共用仓库那份假数据：派工表单里出现"中枢仓"当产线，
+       截图评审时是个连演示数据都算不上的错。 */
+    if (key === 'lineId') {
+      return ['总装一线', '机加二线'].map((name, index) => ({
+        value: String(index + 1),
+        label: t(name),
+      }));
+    }
+    if (key === 'teamId') {
+      return ['甲班', '乙班'].map((name, index) => ({
         value: String(index + 1),
         label: t(name),
       }));
@@ -1939,44 +2008,22 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     );
   }
 
-  /** 工单形状的演示数据：字段与 `MesWorkOrderVO` 对齐，状态覆盖整条状态机 */
+  /**
+   * 工单形状的演示数据。
+   *
+   * <p>搬到 `screenmock.ts` 去了：工序任务与报工记录要按工单号挂上去，
+   * 拆工序动作还要往任务表里加行——三份数据得住在一起，否则"拆完工序回任务页
+   * 看不见新行"这类问题只能靠对两份写死的工单号。</p>
+   */
   function mockWorkOrderRows(): Row[] {
-    const statuses = [
-      'RECEIVED',
-      'DISPATCHED',
-      'IN_PROGRESS',
-      'PAUSED',
-      'COMPLETED',
-      'CLOSED',
-      'CANCELLED',
-    ];
-    const items = ['青铜锭', '主轴箱体', '液压阀组', '锚链节', '舱门铰件'];
-    return Array.from({ length: 20 }, (_, index) => {
-      const day = String((index % 20) + 1).padStart(2, '0');
-      const item = items[index % items.length];
-      return {
-        id: 7000 + index,
-        code: `WO-202612-${String(index + 1).padStart(4, '0')}`,
-        name: `${item}·第 ${index + 1} 批`,
-        status: statuses[index % statuses.length],
-        /* 三分之一的单没有 ERP 生产订单：试制、返修单本来就没有，
-           全填上会让人以为"没单号就开不了工"。 */
-        erpOrderNo: index % 3 === 0 ? '' : `PP-202612-${String(index + 1).padStart(4, '0')}`,
-        itemCode: `MT-${String(index + 1).padStart(4, '0')}`,
-        itemName: item,
-        plannedQuantity: 60 + index * 15,
-        uom: '件',
-        routingVersion: `V${(index % 3) + 1}`,
-        priority: index % 5 === 1 ? 'URGENT' : 'NORMAL',
-        plannedStart: `2026-12-${day}T08:00:00`,
-        plannedEnd: `2026-12-${day}T18:00:00`,
-        remark: '',
-      };
-    });
+    return mockWorkOrders();
   }
 
   function mockRows(): Row[] {
-    if (activeSpec()?.key === 'work-orders') return mockWorkOrderRows();
+    const key = activeSpec()?.key;
+    if (key === 'work-orders') return mockWorkOrderRows();
+    if (key === 'work-order-tasks') return mockTasks();
+    if (key === 'production-reports') return mockReports();
     const statuses = ['DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
     const suppliers = ['东海铜业', '云梦木行', '中原铁器', '江南丝坊', '西凉马场'];
     // 20 条 = 4 页（每页 6 条）：足够验证"翻页后不是同一批行"

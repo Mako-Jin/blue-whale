@@ -80,6 +80,8 @@ import {
   MESSAGE_RECORD_PAGE,
   AUDIT_LOG_PAGE,
   WORK_ORDER_PAGE,
+  WORK_ORDER_TASK_PAGE,
+  PRODUCTION_REPORT_PAGE,
   ATTENDANCE_DAILY_PAGE,
   CUSTOMER_PAGE,
   DEVICE_PAGE,
@@ -5700,7 +5702,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           position: [gongbuPose.x, 1.55, gongbuPose.z],
           facing: gongbuPose.facing,
           size: 'large',
-          title: '工部坊 · 生产工单',
+          title: '工部坊 · 生产执行',
           subtitle: 'MES / WORK ORDER',
           tone: 'idle',
           mount: (body) => {
@@ -5708,14 +5710,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
               nodeKey: 'gongbu-hall',
               overviewPath: '/mes/overview',
               overviewPermission: 'sys:mes:dashboard:view',
-              pages: [WORK_ORDER_PAGE],
+              /* 三页一条链：工单 → 工序任务 → 报工记录。
+                 只挂工单页时，屏风上能"把单推到已完工"，却看不见是哪道工序
+                 做的、做了多少——那不是干活，那是改状态。 */
+              pages: [WORK_ORDER_PAGE, WORK_ORDER_TASK_PAGE, PRODUCTION_REPORT_PAGE],
               getToken: () => debugToken() ?? opts.getToken?.() ?? null,
               getPermissions: opts.getPermissions,
               // 题头灯跟业务页状态走：概览陈旧/失败时不该还亮绿灯
               onTone: (tone) => gongbuScreen?.setTone(tone),
               onTitle: (title, subtitle) => {
                 gongbuScreen?.setTitle(
-                  title ? `${title} · 生产工单` : '工部坊 · 生产工单',
+                  title ? `${title} · 生产执行` : '工部坊 · 生产执行',
                   subtitle ?? 'MES / WORK ORDER',
                 );
               },

@@ -10,6 +10,8 @@
  * 屏风页不重复这个错误：猜不出来就按原文显示，宁可不漂亮，也不要显示错的数。</p>
  */
 
+import { pushMockComplete, pushMockDispatch, pushMockReport, pushMockTasks } from './screenmock';
+
 /** 列排版口径：与 overview 契约的 format 同构，另加 date / datetime / status / size 几种表格专用口径 */
 export type ColumnFormat =
   | 'text'
@@ -204,6 +206,26 @@ export interface ScreenFormSpec {
   submitLabel?: string;
   /** 成功提示，缺省「已提交」 */
   doneText?: string;
+  /**
+   * 提交前的跨字段校验：返回一句人话就拦下，返回 null 才发请求。
+   *
+   * <p>单字段的必填/下限由 {@link ScreenFieldSpec} 管，管不了"两个数加起来"——
+   * 报工要求「合格 + 不良 = 报工数量」，两个格子各自都合法、合起来却不合法。
+   * 这种规则交给后端拒绝也行，但拒绝的时机是"填完一整张表之后"，而屏风上
+   * 没有第二个地方能让他看到自己刚填了什么。</p>
+   */
+  validate?: (values: Record<string, unknown>) => string | null;
+  /**
+   * 把表单值改写成真正的命令体。
+   *
+   * <p>报工的命令体要 `taskId`（来自单据）与 `reportQuantity`（= 合格 + 不良）。
+   * 让人手填"报工数量"这一格，等于给他一次把两个数写岔的机会；由表单在提交时
+   * 相加，岔不了。所以命令体不能只是"字段键值对"，必须允许按单据与值现算。</p>
+   */
+  body?: (
+    row: Record<string, unknown>,
+    values: Record<string, unknown>,
+  ) => Record<string, unknown>;
 }
 
 /**
@@ -259,6 +281,17 @@ export interface ScreenActionSpec {
    * 我们不去猜状态机。</p>
    */
   nextStatus?: string;
+  /**
+   * 演示数据下这颗按钮的真实效果（仅 `?debug=1` 用）。
+   *
+   * <p>无后端时动作只剩一句"已办理"，屏风上什么都不变——报工填了 100 件、
+   * 累计报工还是 0，截图评审时看不出这条链路通不通。所以每颗动作自己带一段
+   * 本地效果：给任务加产量、把工单拆成工序。真链路永远走接口，这段代码不参与。</p>
+   *
+   * <p>带表单的动作拿到的是<b>改写后的命令体</b>（{@link ScreenFormSpec#body} 的结果），
+   * 不是表单里的原始值——演示效果与真请求应当看到同一份数据。</p>
+   */
+  mock?: (row: Record<string, unknown>, body?: Record<string, unknown>) => void;
 }
 
 /** 一张列表页 */
@@ -1314,6 +1347,28 @@ export const WORK_ORDER_PAGE: ScreenListPageSpec = {
      人只会以为屏风坏了。 */
   actions: [
     {
+      key: 'split',
+      label: '拆工序',
+      tone: 'flat',
+      permission: 'sys:mes:dispatch:split',
+      /* 拆单不带体里的工序清单：`items` 为空时后端按工单物料对应的已发布工艺路线
+         自动拆。让屏风上填"每道工序做多少"是把工艺路线抄一遍，抄错一次就多出一批
+         不存在的工序——那件事属于工艺科，不属于车间值班。 */
+      path: (row) => `/mes/v1/dispatch/work-order/${String(row.id ?? '')}/split`,
+      body: () => ({ items: [] }),
+      when: (row) =>
+        row.status === 'RECEIVED' ||
+        row.status === 'DISPATCHED' ||
+        row.status === 'IN_PROGRESS' ||
+        row.status === 'PAUSED',
+      /* 后端对已拆过的单会拒绝（"工单已拆分，请勿重复操作"）。这是**好事**：
+         拆单会按工艺路线建工序，重复拆会把同一道工序建两遍、产量记到两条任务上。
+         所以这里不做"拆过就隐藏"——前端拿不到"拆过没有"这个字段，猜错的那一侧
+         代价更高。 */
+      doneText: '已按工艺路线拆成工序',
+      mock: (row) => pushMockTasks(row),
+    },
+    {
       key: 'dispatch',
       label: '派工',
       tone: 'good',
@@ -1405,6 +1460,335 @@ export const WORK_ORDER_PAGE: ScreenListPageSpec = {
       nextStatus: 'CANCELLED',
     },
   ],
+};
+
+/**
+ * 工序任务状态：与后端 `MesWorkOrderTask.status` 一一对应。
+ *
+ * <p>六个状态与工单的七个不是同一套词：「已派工」在工单上表示"这单下到班组了"，
+ * 在任务上表示"这道工序的活派到产线了"；「已完工」在任务上还意味着累计合格数
+ * 已经落到完工数上。所以这里不共用 {@link WORK_ORDER_STATUS}——共用会让同一张
+ * 屏风的两页对同一个字节给出两种解释。</p>
+ */
+export const TASK_STATUS: Record<string, ScreenStatusStyle> = {
+  PLANNED: { label: '待派工', tone: 'flat' },
+  DISPATCHED: { label: '已派工', tone: 'warn' },
+  IN_PROGRESS: { label: '生产中', tone: 'good' },
+  PAUSED: { label: '暂停', tone: 'warn' },
+  COMPLETED: { label: '已完工', tone: 'flat' },
+  SCRAPPED: { label: '已报废', tone: 'bad' },
+};
+
+/**
+ * 工序任务页（S11 / T11.4）：工部的第二张屏风页。
+ *
+ * <p><b>为什么报工挂在这张页上，而不是工单上。</b>{@code POST /mes/v1/execution/report}
+ * 的第一个字段是 `taskId`，不是 `workOrderId`——报工记的是"哪道工序做了多少"。
+ * 挂在工单上就得先在下拉里挑一道工序，挑错的那一次不会报错，只会把产量记到
+ * 隔壁工序的账上，而月底对账时没人看得出是哪一次挑错的。</p>
+ *
+ * <p><b>任务从哪来。</b>工单本身不带工序，要 `POST /dispatch/work-order/{id}/split`
+ * 按工艺路线拆（工单页上那颗「拆工序」）。所以这里的列表在"刚接单还没拆"时是空的，
+ * 空态文案照实写成"这张单还没拆工序"，而不是让人以为屏风挂了。</p>
+ *
+ * <p><b>动作条件逐条照抄后端。</b>开工会 `assertStatus(DISPATCHED)`、报工与完工要
+ * `IN_PROGRESS / PAUSED`、报废三个在制状态都允许——按钮多露一颗，点下去就是一句
+ * 「任务当前状态【待派工】不允许开工」，读起来像屏风坏了。</p>
+ */
+export const WORK_ORDER_TASK_PAGE: ScreenListPageSpec = {
+  key: 'work-order-tasks',
+  title: '工序任务',
+  listPath: '/mes/v1/dispatch/task/page',
+  permission: 'sys:mes:dispatch:list',
+  idKey: 'id',
+  keywordParam: 'taskNo',
+  searchPlaceholder: '搜索任务号…',
+  statusParam: 'status',
+  statuses: [
+    { value: '', label: '全部状态' },
+    { value: 'PLANNED', label: '待派工' },
+    { value: 'DISPATCHED', label: '已派工' },
+    { value: 'IN_PROGRESS', label: '生产中' },
+    { value: 'PAUSED', label: '暂停' },
+    { value: 'COMPLETED', label: '已完工' },
+    { value: 'SCRAPPED', label: '已报废' },
+  ],
+  statusMap: TASK_STATUS,
+  pageSize: 6,
+  /* 六列只留"哪道工序、计划多少、做了多少、合格多少、什么状态"：
+     工作中心与报废数埋在详情里——列表是"这道工序做到哪了"，
+     详情才是"哪个工作中心、废了几件"。 */
+  columns: [
+    { key: 'taskNo', label: '任务号', width: '22%' },
+    { key: 'operationName', label: '工序', width: '24%' },
+    { key: 'plannedQuantity', label: '计划量', width: '14%', format: 'count', align: 'right' },
+    { key: 'reportedQuantity', label: '已报', width: '12%', format: 'count', align: 'right' },
+    { key: 'qualifiedQuantity', label: '合格', width: '14%', format: 'count', align: 'right' },
+    { key: 'status', label: '状态', width: '14%', format: 'status' },
+  ],
+  detailFields: [
+    { key: 'taskNo', label: '任务号' },
+    { key: 'workOrderCode', label: '工单编码' },
+    { key: 'operationCode', label: '工序编码' },
+    { key: 'operationName', label: '工序名称' },
+    { key: 'workCenterCode', label: '工作中心' },
+    { key: 'status', label: '状态', format: 'status' },
+    { key: 'plannedQuantity', label: '计划数量', format: 'count', align: 'right' },
+    { key: 'dispatchedQuantity', label: '已派工数量', format: 'count', align: 'right' },
+    { key: 'reportedQuantity', label: '累计报工', format: 'count', align: 'right' },
+    { key: 'qualifiedQuantity', label: '累计合格', format: 'count', align: 'right' },
+    { key: 'defectQuantity', label: '累计不良', format: 'count', align: 'right' },
+    { key: 'completedQuantity', label: '累计完工', format: 'count', align: 'right' },
+    { key: 'plannedStart', label: '计划开工', format: 'datetime' },
+    { key: 'plannedEnd', label: '计划完工', format: 'datetime' },
+  ],
+  titleKey: 'taskNo',
+  actions: [
+    {
+      key: 'dispatch',
+      label: '派工',
+      tone: 'good',
+      permission: 'sys:mes:dispatch:dispatch',
+      /* 派工是一次批量接口（`taskIds`），但屏风上人是从某一道工序点进来的，
+         所以永远只派这一条：一次派三道工序等于替人决定了三件事，而他只按了一下。 */
+      form: {
+        title: '派工到产线',
+        path: '/mes/v1/dispatch/dispatch',
+        permission: 'sys:mes:dispatch:dispatch',
+        fields: [
+          {
+            key: 'lineId',
+            label: '产线',
+            kind: 'select',
+            required: true,
+            half: true,
+            optionsPath: '/mes/v1/master-data/line/options',
+            hint: '只列启用的产线',
+          },
+          {
+            key: 'teamId',
+            label: '班组',
+            kind: 'select',
+            half: true,
+            optionsPath: '/mes/v1/master-data/team/options',
+            hint: '不填则按产线默认班组',
+          },
+          { key: 'remark', label: '备注', kind: 'textarea', rows: 1 },
+        ],
+        body: (row, values) => ({
+          taskIds: [Number(row.id ?? 0)],
+          lineId: values.lineId ?? null,
+          // 班组可以空着：后端 `teamId` 不是 @NotNull，空串却过不了 Long 解析
+          teamId: values.teamId ?? null,
+          remark: values.remark ?? null,
+        }),
+        submitLabel: '派下去',
+        doneText: '已派工到产线',
+      },
+      when: (row) => row.status === 'PLANNED',
+      doneText: '已派工到产线',
+      nextStatus: 'DISPATCHED',
+      mock: (row) => pushMockDispatch(Number(row.id ?? 0)),
+    },
+    {
+      key: 'start',
+      label: '开工',
+      tone: 'good',
+      permission: 'sys:mes:execution:action',
+      path: (row) => `/mes/v1/execution/task/${String(row.id ?? '')}/start`,
+      when: (row) => row.status === 'DISPATCHED',
+      doneText: '已开工',
+      nextStatus: 'IN_PROGRESS',
+    },
+    {
+      key: 'pause',
+      label: '暂停生产',
+      tone: 'warn',
+      permission: 'sys:mes:execution:action',
+      path: (row) => `/mes/v1/execution/task/${String(row.id ?? '')}/pause`,
+      when: (row) => row.status === 'IN_PROGRESS',
+      confirm: '暂停后产线会停下这道工序，确定暂停？',
+      doneText: '已暂停',
+      nextStatus: 'PAUSED',
+    },
+    {
+      key: 'resume',
+      label: '复工',
+      tone: 'good',
+      permission: 'sys:mes:execution:action',
+      path: (row) => `/mes/v1/execution/task/${String(row.id ?? '')}/resume`,
+      when: (row) => row.status === 'PAUSED',
+      doneText: '已复工',
+      nextStatus: 'IN_PROGRESS',
+    },
+    {
+      key: 'report',
+      label: '报工',
+      tone: 'flat',
+      permission: 'sys:mes:execution:report',
+      /* 报工的单子只填三个数：合格、不良、备注。报工数量由表单相加——
+         让人自己再填一遍"合计"，等于给他一次把三个数写岔的机会。 */
+      form: {
+        title: '报工',
+        path: '/mes/v1/execution/report',
+        permission: 'sys:mes:execution:report',
+        fields: [
+          {
+            key: 'qualifiedQuantity',
+            label: '合格数量',
+            kind: 'number',
+            required: true,
+            half: true,
+            min: 0,
+            step: '1',
+            hint: '累计报工不得超过已派工数量',
+          },
+          {
+            key: 'defectQuantity',
+            label: '不良数量',
+            kind: 'number',
+            half: true,
+            min: 0,
+            step: '1',
+            value: '0',
+          },
+          { key: 'remark', label: '备注', kind: 'textarea', rows: 1 },
+        ],
+        /* 后端规矩：合格 + 不良 = 报工数量，且报工数量 > 0。
+           两个格子各自都合法、合起来是 0 的时候，只有跨字段校验拦得住。 */
+        validate: (values) =>
+          Number(values.qualifiedQuantity ?? 0) + Number(values.defectQuantity ?? 0) > 0
+            ? null
+            : '报工数量需大于 0',
+        body: (row, values) => {
+          const qualified = Number(values.qualifiedQuantity ?? 0);
+          const defect = Number(values.defectQuantity ?? 0);
+          return {
+            taskId: Number(row.id ?? 0),
+            reportQuantity: qualified + defect,
+            qualifiedQuantity: qualified,
+            defectQuantity: defect,
+            remark: values.remark ?? null,
+          };
+        },
+        submitLabel: '记下这批',
+        doneText: '报工已记账',
+      },
+      when: (row) => row.status === 'IN_PROGRESS' || row.status === 'PAUSED',
+      doneText: '报工已记账',
+      /* 演示：把这次报的量累加进任务，并往报工记录里插一条。
+         只有真发了这条本地效果，屏风上"报工 → 累计合格变大 → 三页数据对得上"
+         才是一条能看见的链；否则点完只剩一句"已记账"。 */
+      mock: (row, body) =>
+        pushMockReport(
+          Number(row.id ?? 0),
+          Number(body?.qualifiedQuantity ?? 0),
+          Number(body?.defectQuantity ?? 0),
+          String(body?.remark ?? ''),
+        ),
+    },
+    {
+      key: 'complete',
+      label: '完工',
+      tone: 'good',
+      permission: 'sys:mes:execution:action',
+      path: (row) => `/mes/v1/execution/task/${String(row.id ?? '')}/complete`,
+      /* 后端要求"任务尚未报工不能完工"：露一颗注定被拒的按钮，等于让人先填一遍
+         报工再回来——不如等有产量了再出现。 */
+      when: (row) =>
+        (row.status === 'IN_PROGRESS' || row.status === 'PAUSED') &&
+        Number(row.reportedQuantity ?? 0) > 0,
+      confirm: '完工后不能回到生产，确定这道工序做完了？',
+      doneText: '工序已完工',
+      nextStatus: 'COMPLETED',
+      mock: (row) => pushMockComplete(Number(row.id ?? 0)),
+    },
+    {
+      key: 'scrap',
+      label: '报废',
+      tone: 'bad',
+      permission: 'sys:mes:execution:action',
+      /* 报废要两个数（数量 + 原因），后端两个都校验，所以必须填单：
+         不填原因就提交，后端回的是"报废必须填写原因"，而那时表单已经关了。 */
+      form: {
+        title: '报废',
+        path: (row) => `/mes/v1/execution/task/${String(row.id ?? '')}/scrap`,
+        permission: 'sys:mes:execution:action',
+        fields: [
+          {
+            key: 'quantity',
+            label: '报废数量',
+            kind: 'number',
+            required: true,
+            min: 0.0001,
+            minText: '报废数量需大于 0',
+            step: '1',
+            half: true,
+          },
+          {
+            key: 'remark',
+            label: '报废原因',
+            required: true,
+            half: true,
+            placeholder: '砂眼 / 尺寸超差…',
+          },
+        ],
+        submitLabel: '报报废',
+        doneText: '报废已记账',
+      },
+      when: (row) =>
+        row.status === 'DISPATCHED' ||
+        row.status === 'IN_PROGRESS' ||
+        row.status === 'PAUSED',
+      confirm: '报废会从可执行数量里扣掉，确定？',
+      doneText: '报废已记账',
+    },
+  ],
+};
+
+/**
+ * 报工记录页（S11 / T11.5）：工部的第三张屏风页。
+ *
+ * <p>为什么要有一张只读的报工台账：任务详情上的"累计报工"是<b>一个数</b>，
+ * 车间真正要问的是"这些数是什么时候、由谁记的"——同一天记了三次还是记错了一次，
+ * 只有流水能回答。所以这一页不给动作，只给按时间倒序的记账明细。</p>
+ *
+ * <p>搜索口接 `workOrderCode`（`MesReportQueryRequest` 的 like 条件）：值班的人
+ * 手里拿的是工单号，不是报工单号。</p>
+ */
+export const PRODUCTION_REPORT_PAGE: ScreenListPageSpec = {
+  key: 'production-reports',
+  title: '报工记录',
+  listPath: '/mes/v1/execution/report/page',
+  permission: 'sys:mes:execution:list',
+  idKey: 'id',
+  keywordParam: 'workOrderCode',
+  searchPlaceholder: '搜索工单编码…',
+  /* 报工没有可筛的状态（后端提交即 SUBMITTED，没有审批链），所以这一页
+     不给状态筛选：一个只有一项的下拉，比没有下拉更像坏了。 */
+  statusMap: { SUBMITTED: { label: '已提交', tone: 'good' } },
+  pageSize: 6,
+  columns: [
+    { key: 'reportNo', label: '报工单号', width: '22%' },
+    { key: 'workOrderCode', label: '工单', width: '22%' },
+    { key: 'operationCode', label: '工序', width: '14%' },
+    { key: 'qualifiedQuantity', label: '合格', width: '14%', format: 'count', align: 'right' },
+    { key: 'defectQuantity', label: '不良', width: '12%', format: 'count', align: 'right' },
+    { key: 'reportedAt', label: '报工时间', width: '16%', format: 'datetime' },
+  ],
+  detailFields: [
+    { key: 'reportNo', label: '报工单号' },
+    { key: 'workOrderCode', label: '工单编码' },
+    { key: 'taskNo', label: '任务号' },
+    { key: 'operationCode', label: '工序编码' },
+    { key: 'stationCode', label: '工位' },
+    { key: 'reportQuantity', label: '报工数量', format: 'count', align: 'right' },
+    { key: 'qualifiedQuantity', label: '合格数量', format: 'count', align: 'right' },
+    { key: 'defectQuantity', label: '不良数量', format: 'count', align: 'right' },
+    { key: 'status', label: '状态', format: 'status' },
+    { key: 'reportedAt', label: '报工时间', format: 'datetime' },
+  ],
+  titleKey: 'reportNo',
 };
 
 /**
@@ -3148,6 +3532,8 @@ export const SCREEN_PAGES: Record<string, ScreenListPageSpec> = {
   [MESSAGE_RECORD_PAGE.key]: MESSAGE_RECORD_PAGE,
   [AUDIT_LOG_PAGE.key]: AUDIT_LOG_PAGE,
   [WORK_ORDER_PAGE.key]: WORK_ORDER_PAGE,
+  [WORK_ORDER_TASK_PAGE.key]: WORK_ORDER_TASK_PAGE,
+  [PRODUCTION_REPORT_PAGE.key]: PRODUCTION_REPORT_PAGE,
   [ATTENDANCE_DAILY_PAGE.key]: ATTENDANCE_DAILY_PAGE,
   [CUSTOMER_PAGE.key]: CUSTOMER_PAGE,
   [DEVICE_PAGE.key]: DEVICE_PAGE,

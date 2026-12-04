@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -214,6 +215,29 @@ class MesOverviewProviderTest {
         assertThat(denied.links()).isEmpty();
         // 上下文缺失也不能 500：概览宁可少一个入口
         assertThat(provider.build(null).links()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("三页一条链：顺序即屏风标签顺序，缺哪条权限就少哪一页")
+    void shouldExposeWorkExecutionChainInOrder() {
+        when(dashboardService.dashboard(null, null, null)).thenReturn(dashboard(new BigDecimal("90.00")));
+
+        List<OverviewLink> links = provider.build(OverviewContext.of(1L, 1L, Set.of(
+                "sys:mes:dashboard:view",
+                "sys:mes:workorder:list",
+                "sys:mes:dispatch:list",
+                "sys:mes:execution:list"))).links();
+        assertThat(links).extracting(OverviewLink::key)
+                .containsExactly("work-orders", "work-order-tasks", "production-reports");
+        assertThat(links).extracting(OverviewLink::path).containsExactly(
+                "/mes/v1/work-order/page",
+                "/mes/v1/dispatch/task/page",
+                "/mes/v1/execution/report/page");
+
+        // 只有派工权限的人：看不到工单页与报工台账，但工序任务照旧能进
+        OverviewSnapshot onlyTasks = provider.build(OverviewContext.of(1L, 1L,
+                Set.of("sys:mes:dashboard:view", "sys:mes:dispatch:list")));
+        assertThat(onlyTasks.links()).extracting(OverviewLink::key).containsExactly("work-order-tasks");
     }
 
     /**

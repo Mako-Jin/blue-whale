@@ -94,8 +94,8 @@ await page.waitForTimeout(700);
 ok((await detailBadge()) === '已接收', '首行状态已接收', await detailBadge());
 let keys = await actionKeys();
 ok(
-  keys.length === 2 && keys[0] === 'dispatch' && keys[1] === 'cancel',
-  '已接收只露派工 / 取消',
+  keys.length === 3 && keys[0] === 'split' && keys[1] === 'dispatch' && keys[2] === 'cancel',
+  '已接收露拆工序 / 派工 / 取消',
   keys,
 );
 
@@ -104,8 +104,8 @@ await clickAction('dispatch');
 ok((await detailBadge()) === '已派工', '派工后状态已派工', await detailBadge());
 keys = await actionKeys();
 ok(
-  keys.length === 2 && keys[0] === 'start' && keys[1] === 'cancel',
-  '已派工只露开工 / 取消',
+  keys.length === 3 && keys[0] === 'split' && keys[1] === 'start' && keys[2] === 'cancel',
+  '已派工露拆工序 / 开工 / 取消',
   keys,
 );
 
@@ -113,8 +113,8 @@ await clickAction('start');
 ok((await detailBadge()) === '生产中', '开工后状态生产中', await detailBadge());
 keys = await actionKeys();
 ok(
-  keys.length === 3 && keys[0] === 'pause' && keys[1] === 'complete',
-  '生产中露暂停 / 完工 / 取消',
+  keys.length === 4 && keys[0] === 'split' && keys[1] === 'pause' && keys[2] === 'complete',
+  '生产中露拆工序 / 暂停 / 完工 / 取消',
   keys,
 );
 
@@ -122,7 +122,7 @@ await clickAction('pause');
 ok((await detailBadge()) === '暂停', '暂停后状态暂停', await detailBadge());
 keys = await actionKeys();
 ok(
-  keys.length === 3 && keys[0] === 'resume',
+  keys.length === 4 && keys[0] === 'split' && keys[1] === 'resume',
   '暂停露复工（不是开工）',
   keys,
 );

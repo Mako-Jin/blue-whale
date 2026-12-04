@@ -20,7 +20,9 @@ import { mkdirSync } from 'node:fs';
 const SCOPE = '[data-screen-id="gongbu"] ';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1';
-const OUT = 'F:/blue-whale/.toolchains/tmp/s6-shots';
+/* 截图目录可用 SHOT_DIR 覆盖：CI/另一台机器上没有 F: 盘时，
+   原路径会让整条用例在 mkdir 就挂掉，看起来像"工部坏了"。 */
+const OUT = process.env.SHOT_DIR || 'F:/blue-whale/.toolchains/tmp/s6-shots';
 mkdirSync(OUT, { recursive: true });
 
 let pass = 0;
@@ -68,6 +70,10 @@ const OVERVIEW = {
   ],
   links: [
     { key: 'work-orders', label: '生产工单', path: '/mes/v1/work-order/page', permission: 'sys:mes:workorder:list' },
+    /* S11 起工部是三页一条链：工单 → 工序任务 → 报工记录。
+       三张标签都在概览 links 里下发，屏风按 links 顺序排标签。 */
+    { key: 'work-order-tasks', label: '工序任务', path: '/mes/v1/dispatch/task/page', permission: 'sys:mes:dispatch:list' },
+    { key: 'production-reports', label: '报工记录', path: '/mes/v1/execution/report/page', permission: 'sys:mes:execution:list' },
   ],
   notes: ['口径：MES 综合看板快照'],
 };
@@ -177,8 +183,15 @@ const mounted = await page.evaluate(() => {
 check('工部坊屏风挂上了业务页', Boolean(mounted?.hasPage), mounted);
 check('屏风 id 是 gongbu（探针与 e2e 都靠它定位）', mounted?.id === 'gongbu', mounted?.id);
 check('大屏规格（五列表 + 6 行分页要横向空间）', mounted?.size === 'large', mounted?.size);
-check('题头是工部坊 · 生产工单', String(mounted?.title).includes('生产工单'), mounted?.title);
-check('入口标签来自概览 links（生产工单）', mounted?.tabs?.length === 1 && mounted.tabs[0] === '生产工单', mounted?.tabs);
+check('题头是工部坊 · 生产执行', String(mounted?.title).includes('生产执行'), mounted?.title);
+check(
+  '入口标签来自概览 links（工单 / 工序 / 报工三页）',
+  mounted?.tabs?.length === 3 &&
+    mounted.tabs[0] === '生产工单' &&
+    mounted.tabs[1] === '工序任务' &&
+    mounted.tabs[2] === '报工记录',
+  mounted?.tabs,
+);
 
 /* ---- 2. 概览走 /mes/overview（不是别的殿的路径） ---- */
 check('概览请求打到 /mes/overview', overviewHits.length > 0 && overviewHits.every((p) => p === '/mes/overview'), overviewHits);
@@ -318,7 +331,9 @@ check('不配 detailPath：不打详情接口（没有 /mes/v1/work-order/{id} �
 check('详情 12 个字段用列表行数据（工单无分录，不额外请求）',
   probe?.detail.fields === 12 && probe?.detail.lines === 0, probe?.detail);
 await page.screenshot({ path: `${OUT}/11-gongbu-detail.png` });
-await page.locator(SCOPE + '.bwsp-dhead .bwsp-btn').click();
+/* 两个返回按钮（详情 / 表单）共用 `.bwsp-dhead .bwsp-btn`：
+   不排除表单那颗，strict mode 会同时命中两个而直接报错。 */
+await page.locator(SCOPE + '.bwsp-detail:not(.bwsp-form) .bwsp-dhead .bwsp-btn').click();
 await page.waitForTimeout(500);
 probe = await page.evaluate(() => window.__bwwScreenPage?.('gongbu'));
 check('返回后列表还在', probe?.detail.open === false && probe?.list.rows === 6, probe);
@@ -349,7 +364,9 @@ await page.route('**/mes/v1/work-order/page**', (route) =>
 );
 await page.locator('[data-screen-id="gongbu"]').click();
 await page.waitForTimeout(1200);
-await page.locator('[data-screen-id="gongbu"] .bwsp-tool .bwsp-btn').click();
+/* 工具栏里有两颗按钮（新建 / 刷新）：按文字取刷新那颗，
+   否则 strict mode 直接报"命中 2 个元素"。 */
+await page.locator('[data-screen-id="gongbu"] .bwsp-tool .bwsp-btn', { hasText: '刷新' }).click();
 await page.waitForTimeout(1500);
 const degraded = await page.evaluate(() => {
   const probeNow = window.__bwwScreenPage?.('gongbu');

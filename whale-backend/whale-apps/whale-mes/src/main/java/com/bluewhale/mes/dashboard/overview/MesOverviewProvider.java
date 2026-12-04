@@ -48,8 +48,20 @@ public class MesOverviewProvider implements OverviewProvider {
     /** 屏风页（生产工单）的权限码：与 2D 工单列表同一码 */
     private static final String WORK_ORDER_PERMISSION = "sys:mes:workorder:list";
 
+    /** 屏风页（工序任务）的权限码：与 2D 派工任务列表同一码 */
+    private static final String TASK_PERMISSION = "sys:mes:dispatch:list";
+
+    /** 屏风页（报工记录）的权限码：与 2D 报工台账同一码 */
+    private static final String REPORT_PERMISSION = "sys:mes:execution:list";
+
     /** 生产工单列表接口：屏风页直接取这个路径，不再单发一套只读接口 */
     private static final String WORK_ORDER_PAGE_PATH = "/mes/v1/work-order/page";
+
+    /** 工序任务列表接口 */
+    private static final String TASK_PAGE_PATH = "/mes/v1/dispatch/task/page";
+
+    /** 报工记录列表接口 */
+    private static final String REPORT_PAGE_PATH = "/mes/v1/execution/report/page";
 
     /** 城内节点 key（工部坊），与 city-layout.json 对齐 */
     private static final String NODE_KEY = "gongbu-hall";
@@ -108,6 +120,15 @@ public class MesOverviewProvider implements OverviewProvider {
            截到前端再隐藏等于把入口清单白送，契约 §2.5 明确要求 provider 裁。 */
         if (context != null && context.hasPermission(WORK_ORDER_PERMISSION)) {
             builder.link(Overviews.link("work-orders", "生产工单", WORK_ORDER_PAGE_PATH, WORK_ORDER_PERMISSION));
+        }
+        /* 三页是一条链，不是三个入口：工单 → 它的工序任务 → 这些任务的报工流水。
+           只给工单页时，3D 里能"把单推到已完工"，却看不见哪道工序做的、做了多少，
+           那只是改状态；补上后两页，"殿内办公"才有账可对。链接顺序即屏风上的标签顺序。 */
+        if (context != null && context.hasPermission(TASK_PERMISSION)) {
+            builder.link(Overviews.link("work-order-tasks", "工序任务", TASK_PAGE_PATH, TASK_PERMISSION));
+        }
+        if (context != null && context.hasPermission(REPORT_PERMISSION)) {
+            builder.link(Overviews.link("production-reports", "报工记录", REPORT_PAGE_PATH, REPORT_PERMISSION));
         }
         appendAlerts(builder, dashboard);
         return builder.build();
