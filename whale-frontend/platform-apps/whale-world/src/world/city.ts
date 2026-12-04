@@ -86,6 +86,7 @@ import { createDistrictDecor } from './district-decor';
 import { createOuterDecor } from './outer-decor';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
+import { createRingMarket } from './ring-market';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -1385,8 +1386,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     scene.add(cross);
   }
 
-  // 灯笼：沿御道两侧，从外城南门内缘走到皇城与内城墙之间。
-  // P3 改造：原来是每根灯柱 3 个独立 Mesh（≈120 DC），现全部实例化（≤5 DC），
+  /* ---- 环城市集：十二坊之间的空档内外各一只摊棚（四个正方位让给御道） ---- */
+  cityGroup.add(
+    createRingMarket({
+      wood: matWood,
+      red: matRed,
+      gold: matGold,
+      lamp: matLantern,
+      stoneDark: matWallDark,
+    }),
+  );
+
+  // 灯笼：沿御道两侧，从外城南门内缘走到皇城与内城墙之间。  // P3 改造：原来是每根灯柱 3 个独立 Mesh（≈120 DC），现全部实例化（≤5 DC），
   // 灯体几何异步升级为 GLB（纸罩/帽/流苏，tools/blender/build_props.py）。
   {
     // 皇城内（含广场）不放；内城墙带（墙心 ±10）也跳过，避免灯柱插在墙上
