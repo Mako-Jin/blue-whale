@@ -3656,7 +3656,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* S8 静态建筑合批：分桶/烘焙/回收口径见 static-batch.ts */
 
-
   /* 开场 */
   applySeason();
   // 静态建筑合批：必须在 setupScreens 之后——屏风的遮挡体也来自 post，别把
