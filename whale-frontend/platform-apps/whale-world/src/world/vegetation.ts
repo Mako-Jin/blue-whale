@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { riverDist, terrainHeight } from './terrain';
+import { moatCarve } from './moat';
 
 /** 城外树：620 株；城内草：2600 簇（S8 定档，超过后实例矩阵更新开始吃 CPU）。 */
 export const TREE_COUNT = 620;
@@ -31,6 +32,8 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
  */
 export function isTreeSpot(x: number, z: number): boolean {
   if (riverDist(x, z) < 22) return false;
+  // 护城河：水带与岸坡都不种树（否则树根泡在水里、树冠戳出驳岸）
+  if (moatCarve(x, z) > 0.05) return false;
   return terrainHeight(x, z) >= -3;
 }
 
@@ -45,6 +48,7 @@ export function isGrassSpot(x: number, z: number): boolean {
   if (d > 150) return false;
   if (d < 26) return false;
   if (Math.abs(x) < 8 || Math.abs(z) < 8) return false;
+  if (moatCarve(x, z) > 0.05) return false;
   return terrainHeight(x, z) >= -2.6;
 }
 

@@ -24,7 +24,9 @@
 | 皇城中轴序列 | `src/world/royal-axis.ts` | 御道、金水河三桥、华表、太和门牌楼、东西廊庑、四角楼、铜缸、日晷 |
 | 内城坊门氛围 | `src/world/district-decor.ts` | 12 坊各补门墩、三级门阶、一对灯笼、拴马桩、旗幡、门楣挂铃 |
 | 外城入口氛围 | `src/world/outer-decor.ts` | 9 处各补一对灯笼、招幌、前庭石栏与 1 件主题小件（戏台鼓 / 海报架 / 茶旗 / 信匣 / 烽信杆 / 地图石 / 星盘 / 讲席 / 书车） |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭范围 |
+| 外墙角楼与马面 | `src/world/wall-corner.ts` | 四角 12×12 墩台角楼（红身金瓦）+ 每面两座外凸马面，外缘贴护城河内岸 |
+| 外城护城河 | `src/world/moat.ts` | 外墙外 14 米方形水濠、两岸石驳岸、四座正对城门的石桥；地形同步开槽、植被避让 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`wall-corner.test.ts`、`moat.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河范围 |
 
 **尚未落地**：真正的室内外空间互通（P0-2）、坊内街巷与厢房（P2.1/P2.3）、
 外城小玩法（P3.9）、任务 2.0（P4.3）、移动端触控（P2-1）。当前门外庭院仍是

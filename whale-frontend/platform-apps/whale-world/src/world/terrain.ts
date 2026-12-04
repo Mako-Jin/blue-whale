@@ -16,6 +16,7 @@
  */
 import type { GroundKind } from './audio';
 import { CITY_GEOMETRY } from './layout';
+import { moatCarve } from './moat';
 
 /** 0..1 平滑阶跃（地形与地面配色共用）。 */
 export function smooth(x: number, a: number, b: number): number {
@@ -98,6 +99,8 @@ export function terrainHeight(x: number, z: number): number {
     const deep = 1 - smooth(z, t.joinZ, t.joinZ + 130); // 近汇入口更深
     h -= tmask * (5 + 7 * deep) * out;
   }
+  // ④ 护城河：外墙外的方形水濠（参数与渲染共用 moat.ts 的 MOAT）
+  h -= moatCarve(x, z);
   return h;
 }
 

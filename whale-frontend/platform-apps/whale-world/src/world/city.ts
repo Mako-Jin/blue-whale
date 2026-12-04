@@ -84,6 +84,8 @@ import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createDistrictDecor } from './district-decor';
 import { createOuterDecor } from './outer-decor';
+import { createMoat } from './moat';
+import { createWallDecor } from './wall-corner';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -943,6 +945,32 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   cityWallBatch.flush(cityGroup);
   buildGateTower(0, INNER, 0, 0.78, 'roofInner', null);
   buildGateTower(0, -INNER, Math.PI, 0.78, 'roofInner', null);
+
+  /* ---- 外墙角楼与马面（纯装饰，贴住护城河内岸，随 cityGroup 合批） ---- */
+  cityGroup.add(
+    createWallDecor({
+      ashlar: matAshlar,
+      wallDark: matWallDark,
+      red: matRed,
+      gold: matGold,
+      roof: matRoyalRoof,
+    }),
+  );
+
+  /* ---- 护城河：外墙外方形水濠 + 四座门桥（纯装饰，玩家被限制在墙内） ---- */
+  {
+    const moat = createMoat({
+      water: matWater,
+      ashlar: matAshlar,
+      stone: matStone,
+      stoneDark: matWallDark,
+      gold: matGold,
+      lamp: matLantern,
+    });
+    // 水面是半透明材质，不进静态合批（排序会乱），单独挂场景
+    scene.add(moat.water);
+    cityGroup.add(moat.statics);
+  }
 
   // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
   if (gateModelEntries.length) {
