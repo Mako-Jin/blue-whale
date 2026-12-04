@@ -5,17 +5,22 @@ if (-not (Test-Path "$javaHome\bin\java.exe")) { throw "未找到 JDK：$javaHom
 $env:JAVA_HOME = $javaHome
 $env:NACOS_SERVER = '127.0.0.1:8848'
 $java = "$($env:JAVA_HOME)\bin\java.exe"
-$base = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'whale-backend'
-$logDir = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'logs'
+$workspaceRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$base = Join-Path $workspaceRoot 'whale-backend'
+$logDir = Join-Path $workspaceRoot 'logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 
 foreach ($name in @('MYSQL_PASSWORD','SPRING_DATA_REDIS_PASSWORD','SPRING_CLOUD_NACOS_USERNAME','SPRING_CLOUD_NACOS_PASSWORD')) {
   if (-not [Environment]::GetEnvironmentVariable($name)) { throw "缺少环境变量 $name（凭据不入仓，请先在当前终端设置）" }
 }
 
+$nacosClientHome = Join-Path $workspaceRoot '.toolchains\nacos-client'
+New-Item -ItemType Directory -Force -Path $nacosClientHome | Out-Null
+
 function Start-Svc($name, $jar, $port) {
   $env:SERVER_PORT = "$port"
-  Start-Process -FilePath $java -ArgumentList @('-jar', $jar) -WindowStyle Hidden `
+  # Nacos 客户端默认把快照写到 %USERPROFILE%\nacos，重定向到工作区避免占用 C 盘
+  Start-Process -FilePath $java -ArgumentList @("-Duser.home=$nacosClientHome", '-jar', $jar) -WindowStyle Hidden `
     -RedirectStandardOutput "$logDir\$name.log" -RedirectStandardError "$logDir\$name.err"
   Write-Host "started $name port=$port"
 }

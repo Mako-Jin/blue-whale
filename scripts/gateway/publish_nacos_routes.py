@@ -21,6 +21,8 @@
     python scripts/gateway/publish_nacos_routes.py            # dry-run
     python scripts/gateway/publish_nacos_routes.py --publish  # 发布并回读校验
 
+兼容 Nacos 2.x（v1 接口）与 Nacos 3.x（v3 管理接口，需显式提供账号）。
+
 退出码：0 成功；1 失败。
 """
 
@@ -51,13 +53,19 @@ def http_request(url: str, method: str = "GET", form: dict | None = None,
 
 
 def login(base: str, user: str | None, password: str | None) -> str | None:
-    """开启鉴权时登录并返回 accessToken。"""
+    """开启鉴权时登录并返回 accessToken；兼容 Nacos 3.x 的 v3 登录接口。"""
     if not user:
         return None
     import json
 
-    body = http_request(f"{base}/nacos/v1/auth/login", method="POST",
-                        form={"username": user, "password": password or ""})
+    try:
+        body = http_request(f"{base}/nacos/v1/auth/login", method="POST",
+                            form={"username": user, "password": password or ""})
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (404, 405):
+            raise
+        query = urllib.parse.urlencode({"username": user, "password": password or ""})
+        body = http_request(f"{base}/nacos/v3/auth/user/login?{query}", method="POST")
     token = json.loads(body).get("accessToken")
     if not token:
         raise RuntimeError("Nacos 登录失败：响应中没有 accessToken")
@@ -65,19 +73,40 @@ def login(base: str, user: str | None, password: str | None) -> str | None:
 
 
 def publish(base: str, content: str, namespace: str, group: str, token: str | None) -> None:
-    """发布配置。"""
+    """发布配置；Nacos 2.x 走 v1，Nacos 3.x 回退到 v3 管理接口。"""
     form = {"dataId": DATA_ID, "group": group, "type": "yaml", "content": content}
     if namespace:
         form["tenant"] = namespace
     if token:
         form["accessToken"] = token
-    body = http_request(f"{base}/nacos/v1/cs/configs", method="POST", form=form)
-    if body.strip().lower() != "true":
+    try:
+        body = http_request(f"{base}/nacos/v1/cs/configs", method="POST", form=form)
+        if body.strip().lower() != "true":
+            raise RuntimeError(f"Nacos 发布失败：{body[:200]}")
+        return
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (404, 405):
+            raise
+    if not token:
+        raise RuntimeError("Nacos 3.x 管理接口需要鉴权，请提供 --user/--password 或 NACOS_USER/NACOS_PASSWORD")
+    import json
+
+    v3_form = {
+        "namespaceId": namespace,
+        "groupName": group,
+        "dataId": DATA_ID,
+        "type": "yaml",
+        "content": content,
+    }
+    body = http_request(f"{base}/nacos/v3/admin/cs/config", method="POST", form=v3_form,
+                        headers={"accessToken": token})
+    result = json.loads(body)
+    if result.get("code") != 0:
         raise RuntimeError(f"Nacos 发布失败：{body[:200]}")
 
 
 def verify(base: str, content: str, namespace: str, group: str, token: str | None) -> None:
-    """回读配置并与本地内容比较（发布后短暂 404 时重试）。"""
+    """回读配置并与本地内容比较（发布后短暂 404 时重试）；兼容 Nacos 3.x 的 v3 管理接口。"""
     query = {"dataId": DATA_ID, "group": group}
     if namespace:
         query["tenant"] = namespace
@@ -90,6 +119,9 @@ def verify(base: str, content: str, namespace: str, group: str, token: str | Non
             actual = http_request(url)
             break
         except urllib.error.HTTPError as exc:
+            if exc.code in (404, 405) and attempt == 0:
+                actual = _fetch_v3(base, namespace, group, token)
+                break
             if exc.code == 404 and attempt < 5:
                 time.sleep(1)
                 continue
@@ -100,6 +132,18 @@ def verify(base: str, content: str, namespace: str, group: str, token: str | Non
             f"回读内容与本地不一致：local={hashlib.md5(content.encode()).hexdigest()[:8]} "
             f"remote={hashlib.md5(actual.encode()).hexdigest()[:8]}")
     print(f"[OK] 回读校验通过（{len(expected.splitlines())} 行）")
+
+
+def _fetch_v3(base: str, namespace: str, group: str, token: str | None) -> str:
+    """通过 Nacos 3.x 管理接口回读配置内容。"""
+    if not token:
+        raise RuntimeError("Nacos 3.x 管理接口需要鉴权，请提供 --user/--password")
+    import json
+
+    query = urllib.parse.urlencode(
+        {"namespaceId": namespace, "groupName": group, "dataId": DATA_ID})
+    body = http_request(f"{base}/nacos/v3/admin/cs/config?{query}", headers={"accessToken": token})
+    return json.loads(body).get("data", {}).get("content", "")
 
 
 def main() -> int:

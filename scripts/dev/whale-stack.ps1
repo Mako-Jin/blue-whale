@@ -68,9 +68,13 @@ $env:NACOS_SERVER = '127.0.0.1:8848'
 $java = "$($env:JAVA_HOME)\bin\java.exe"
 $base = Join-Path $workspaceRoot 'whale-backend'
 
+$nacosClientHome = Join-Path $workspaceRoot '.toolchains\nacos-client'
+New-Item -ItemType Directory -Force -Path $nacosClientHome | Out-Null
+
 function Start-Svc($name, $jar, $port) {
   $env:SERVER_PORT = "$port"
-  Start-Process -FilePath $java -ArgumentList @('-jar', $jar) -WindowStyle Hidden `
+  # Nacos 客户端默认把快照写到 %USERPROFILE%\nacos，重定向到工作区避免占用 C 盘
+  Start-Process -FilePath $java -ArgumentList @("-Duser.home=$nacosClientHome", '-jar', $jar) -WindowStyle Hidden `
     -RedirectStandardOutput "$logDir\$name.log" -RedirectStandardError "$logDir\$name.err"
   Write-Host "started $name port=$port"
 }
