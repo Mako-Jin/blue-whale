@@ -91,6 +91,7 @@ import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
 import { stepQualityTune } from './quality-tune';
 import { orbitDrag, orbitZoom, resetView } from './orbit';
+import { PeerRegistry, peerAppearance } from './peers';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -1716,44 +1717,48 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       })
     : null;
 
-  /** 由 id 派生稳定的形象差异，避免所有人长一样 */
-  function hashOf(value: string): number {
-    let hash = 0;
-    for (let i = 0; i < value.length; i++) {
-      hash = (hash * 31 + value.charCodeAt(i)) | 0;
-    }
-    return Math.abs(hash);
-  }
-
   /**
    * 其他玩家按 id 增量维护：联机模式下 peers 会随进出场景变化，
    * 早期把数组与模型一一绑定（静态 map）在有人进场时就会漏人。
+   * 建/更/回收的顺序与显存回收口径见 peers.ts。
    */
-  const peerRigs = new Map();
-  function createPeerRig(peer) {
-    const seed = hashOf(peer.id);
-    const rig = createAvatar({
-      ...DEFAULT_AVATAR,
-      name: peer.name,
-      robe: peer.robe,
-      hairStyle: seed % 3,
-      accessory: seed % 2 === 0 ? 1 : 0,
-      beard: seed % 5 === 0,
-    });
-    rig.group.name = 'bww-peer';
-    scene.add(rig.group);
-    const el = document.createElement('div');
-    el.className = 'bww-nlabel is-peer';
-    // 昵称来自 WS 下行、可被其他玩家自设，只能走 textContent；
-    // 用 innerHTML 拼字符串会让 `<svg onload=...>` 这类昵称在本机执行脚本。
-    const nameEl = document.createElement('b');
-    nameEl.textContent = ct(peer.name);
-    const stateEl = document.createElement('span');
-    stateEl.textContent = ct('在线');
-    el.append(nameEl, stateEl);
-    labelsRoot.appendChild(el);
-    return { peer, rig, el, nameEl };
-  }
+  const peerRigs = new PeerRegistry({
+    create(peer) {
+      const look = peerAppearance(peer.id);
+      const rig = createAvatar({
+        ...DEFAULT_AVATAR,
+        name: peer.name,
+        robe: peer.robe,
+        hairStyle: look.hairStyle,
+        accessory: look.accessory,
+        beard: look.beard,
+      });
+      rig.group.name = 'bww-peer';
+      scene.add(rig.group);
+      const el = document.createElement('div');
+      el.className = 'bww-nlabel is-peer';
+      // 昵称来自 WS 下行、可被其他玩家自设，只能走 textContent；
+      // 用 innerHTML 拼字符串会让 `<svg onload=...>` 这类昵称在本机执行脚本。
+      const nameEl = document.createElement('b');
+      nameEl.textContent = ct(peer.name);
+      const stateEl = document.createElement('span');
+      stateEl.textContent = ct('在线');
+      el.append(nameEl, stateEl);
+      labelsRoot.appendChild(el);
+      return { peer, rig, el, nameEl };
+    },
+    place(item, peer, dt) {
+      item.peer = peer;
+      item.rig.group.position.set(peer.x, terrainHeight(peer.x, peer.z), peer.z);
+      item.rig.group.rotation.y = peer.yaw;
+      item.rig.update(dt, peer.speed);
+    },
+    destroy(item) {
+      item.rig.dispose();
+      scene.remove(item.rig.group);
+      item.el.remove();
+    },
+  });
 
   /**
    * 重画他人名牌。
@@ -1769,29 +1774,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   function syncPeerRigs(dt) {
-    const alive = new Set();
-    for (const peer of channel.peers) {
-      alive.add(peer.id);
-      let item = peerRigs.get(peer.id);
-      if (!item) {
-        item = createPeerRig(peer);
-        peerRigs.set(peer.id, item);
-      }
-      item.peer = peer;
-      const gh = terrainHeight(peer.x, peer.z);
-      item.rig.group.position.set(peer.x, gh, peer.z);
-      item.rig.group.rotation.y = peer.yaw;
-      item.rig.update(dt, peer.speed);
-    }
-    for (const [id, item] of peerRigs) {
-      if (!alive.has(id)) {
-        // 离场即回收角色几何/材质，否则长时间运行下显存会随进出次数单调上涨。
-        item.rig.dispose();
-        scene.remove(item.rig.group);
-        item.el.remove();
-        peerRigs.delete(id);
-      }
-    }
+    peerRigs.sync(channel.peers, dt);
   }
 
   /* ---- 城图 ---- */
