@@ -1,0 +1,609 @@
+/**
+ * 殿内 —— 可以走进去的室内厅堂。
+ *
+ * <p><b>为什么要另起一间厅，而不是把城里的殿身挖空：</b>城里 30 座殿坊的殿身
+ * 都是实心 box（7×9 米上下），台基、屋顶、廊柱、匾额全按"从外面看"建的，
+ * 既没有内墙面也没有顶棚内面；要在原地挖出可走的内部，等于把 30 座建筑几何、
+ * 碰撞、屋顶遮挡、室内光照全部重做一遍。而玩家的动线其实只有一条：
+ * <b>走到殿门前 → 进殿 → 在殿里走 → 到案前看数 → 出殿</b>。所以这里按
+ * {@code datahall.ts} 已经验证过的"空间隔离"做法：厅堂是一间自包含的 Group，
+ * 驻留在城池上空（{@link INTERIOR_ORIGIN}），平时 {@code visible=false}，
+ * 进殿时才显形、才参与渲染与光照，对城池的 drawcall 零影响。</p>
+ *
+ * <p><b>和"数据厅"的区别：</b>数据厅（V 键）是固定机位的只读展厅；这里是
+ * <b>可自由行走</b>的殿内，玩家用同一套 WASD / 相机在厅里游览，走到公案前
+ * 按 E 才把该殿的业务屏风贴脸打开——屏风是"搬"进来的，不是另建一块，
+ * 所以登录态、权限、轮询都是同一份。</p>
+ *
+ * <p><b>尺寸：</b>面阔 18m × 进深 14m × 檐高 7m。大屏（5.0×3.1）立在公案之后
+ * 仍有富余，玩家站在案前 4 米处能一眼看到整块屏风；两侧留出 3 米以上的
+ * 通行带，撑得开第三人称相机（室内相机距离收到 7.5 米）。</p>
+ */
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { Blocker } from './collision';
+
+/**
+ * 厅堂驻地：城池上空、且水平方向远离所有碰撞盒。
+ *
+ * <p>水平坐标必须离开城池（|x|、|z| 都远大于 150）：屏风的"视线遮挡剔除"
+ * 是拿城池的碰撞盒做 2D 线段判断，厅堂若落在城池正上方，从相机到屏风的
+ * 线段会和下方某座殿的盒子相交，屏风会被自己的厅判成"隔墙"而整块收掉。</p>
+ */
+export const INTERIOR_ORIGIN = { x: 0, y: 400, z: 600 };
+
+/** 厅堂内部尺寸（局部坐标，原点在地面中心） */
+export const INTERIOR_SIZE = { w: 18, d: 14, h: 7 };
+
+/** 门洞（南墙中央）：宽 3.6、高 4.2，够第三人称相机跟着进出 */
+const DOOR_W = 3.6;
+const DOOR_H = 4.2;
+
+/** 墙厚（米）。薄墙省顶点，但太薄会让相机贴墙时穿帮，0.4 是能挡住的最小值 */
+const WALL_T = 0.4;
+
+/** 主屏风落位（局部坐标）：公案之后、后墙之前 */
+export const INTERIOR_SCREEN = { x: 0, y: 1.9, z: -5.2 };
+
+/** 一殿的室内身份：只换匾额、色彩与案上陈设，几何复用 */
+export interface InteriorSpec {
+  nodeKey: string;
+  /** 殿名（已按当前语言解析） */
+  name: string;
+  /** 副题（英文/拼音条） */
+  sub?: string;
+  /** 主色：地毯与坐垫取它，缺省朱红 */
+  accent?: number;
+}
+
+export interface InteriorPose {
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+export interface InteriorHandle {
+  group: THREE.Group;
+  /** 设为某殿（重画匾额、换地毯色）。同一间厅反复用，不重建几何 */
+  present: (spec: InteriorSpec) => void;
+  /** 入殿落点（门内 2.4 米，面朝殿内） */
+  spawn: () => InteriorPose;
+  /** 出殿落点（门内 1 米，面朝门外） */
+  exitAt: () => InteriorPose;
+  /** 室内碰撞盒（世界坐标；替换城池 BLOCKERS 用） */
+  blockers: () => Blocker[];
+  /** 厅中心（调试与相机用） */
+  center: () => { x: number; y: number; z: number };
+  dispose: () => void;
+}
+
+/** 世界坐标 = 驻地 + 局部坐标 */
+function world(lx: number, lz: number): { x: number; z: number } {
+  return { x: INTERIOR_ORIGIN.x + lx, z: INTERIOR_ORIGIN.z + lz };
+}
+
+/** 把几何转成非索引并烘焙位移，便于按材质合批 */
+function box(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  ry = 0,
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  g.translate(x, y, z);
+  if (ry !== 0) {
+    g.rotateY(ry);
+  }
+  return g.toNonIndexed();
+}
+
+function cyl(
+  rTop: number,
+  rBottom: number,
+  h: number,
+  seg: number,
+  x: number,
+  y: number,
+  z: number,
+): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(rTop, rBottom, h, seg);
+  g.translate(x, y, z);
+  return g.toNonIndexed();
+}
+
+/**
+ * 匾额纹理：深底金字，横排。
+ *
+ * <p>与城里 `plaqueTexture` 同口径（深底 + 描金），但室内匾是<b>背光</b>的，
+ * 所以底色更亮一档、字更亮，否则站在案前看过去是一块黑洞。</p>
+ */
+function plaqueTexture(name: string, sub: string): THREE.CanvasTexture {
+  const W = 1024;
+  const H = 384;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#3a2a1c');
+    grad.addColorStop(1, '#241a11');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 双层描金边框
+    ctx.strokeStyle = '#c9a24a';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.strokeStyle = 'rgba(201,162,74,0.45)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(38, 38, W - 76, H - 76);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e8c877';
+    ctx.shadowColor = 'rgba(232,200,119,0.55)';
+    ctx.shadowBlur = 18;
+    // 殿名可能 2–5 字，按字数收字号，最长的一档（如"数枢殿"）也能撑满
+    const size = Math.min(190, Math.floor(760 / Math.max(name.length, 1)));
+    ctx.font = `600 ${size}px "Songti SC", "STSong", "SimSun", serif`;
+    ctx.fillText(name, W / 2, H / 2 - (sub ? 18 : 0));
+
+    if (sub) {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(201,162,74,0.72)';
+      ctx.font = '600 44px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(sub.slice(0, 28).toUpperCase(), W / 2, H / 2 + 118);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * 格扇纹理：木格 + 糊纸的暖光。
+ *
+ * <p>室内不能真开窗（一开就看见天空盒和城池），但四壁全封闭会闷得像地窖。
+ * 做法是在侧墙上贴一块自发光的面：格心透出暮色般的暖光，看起来像"外面天还亮着"，
+ * 实际一点光都没透进来。</p>
+ */
+function latticeTexture(): THREE.CanvasTexture {
+  const W = 512;
+  const H = 768;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const glow = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.7);
+    glow.addColorStop(0, '#f6e3bd');
+    glow.addColorStop(0.6, '#dcc094');
+    glow.addColorStop(1, '#8f7554');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // 格心：细木条切成小方格
+    ctx.strokeStyle = 'rgba(74,46,28,0.85)';
+    ctx.lineWidth = 6;
+    const cols = 4;
+    const rows = 6;
+    for (let i = 1; i < cols; i++) {
+      ctx.beginPath();
+      ctx.moveTo((W / cols) * i, 0);
+      ctx.lineTo((W / cols) * i, H);
+      ctx.stroke();
+    }
+    for (let i = 1; i < rows; i++) {
+      ctx.beginPath();
+      ctx.moveTo(0, (H / rows) * i);
+      ctx.lineTo(W, (H / rows) * i);
+      ctx.stroke();
+    }
+    // 外框加粗
+    ctx.lineWidth = 18;
+    ctx.strokeRect(9, 9, W - 18, H - 18);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+export function createInterior(scene: THREE.Scene): InteriorHandle {
+  const group = new THREE.Group();
+  group.name = 'bww-interior';
+  group.position.set(INTERIOR_ORIGIN.x, INTERIOR_ORIGIN.y, INTERIOR_ORIGIN.z);
+  group.visible = false;
+  scene.add(group);
+
+  const W = INTERIOR_SIZE.w;
+  const D = INTERIOR_SIZE.d;
+  const H = INTERIOR_SIZE.h;
+
+  /* ---------------------------------------------------------------- 材质 */
+
+  /** 金砖地：深灰褐、低反光。 roughness 卡在 0.62——太亮会像塑料，太哑看不出砖缝 */
+  const matFloor = new THREE.MeshStandardMaterial({ color: 0x33291f, roughness: 0.62, metalness: 0.08 });
+  /** 台明与柱础：汉白玉偏暖 */
+  const matStone = new THREE.MeshStandardMaterial({ color: 0x9d907a, roughness: 0.9 });
+  /** 墙面：米色抹灰 */
+  const matWall = new THREE.MeshStandardMaterial({ color: 0x8d7b62, roughness: 0.96 });
+  /** 朱柱 */
+  const matPillar = new THREE.MeshStandardMaterial({ color: 0x76291f, roughness: 0.78 });
+  /** 梁枋：青绿彩画底 */
+  const matBeam = new THREE.MeshStandardMaterial({ color: 0x2c5548, roughness: 0.8 });
+  /** 天花与家具：深栗木 */
+  const matWood = new THREE.MeshStandardMaterial({ color: 0x3d2a1c, roughness: 0.85 });
+  /** 描金构件 */
+  const matGold = new THREE.MeshStandardMaterial({ color: 0xb08d3e, roughness: 0.5, metalness: 0.55 });
+  /** 坐垫/地毯：随殿换色 */
+  const matTextile = new THREE.MeshStandardMaterial({ color: 0x7a2f28, roughness: 0.95 });
+  /** 格扇（自发光，模拟天光透纸） */
+  const matLattice = new THREE.MeshBasicMaterial({ map: latticeTexture(), toneMapped: false });
+  /** 案上摊开的卷宗：米色纸 */
+  const matPaper = new THREE.MeshStandardMaterial({ color: 0xd9cbaa, roughness: 0.95 });
+
+  /* ---------------------------------------------------------------- 合批 */
+  /* 每类材质一个 BufferGeometry 列表，最后 merge 成一个 mesh：
+     室内有 8 根柱、十几道梁枋、几十根格条，逐件 add 会产生上百个 draw call，
+     在集显上比整座城的城墙还贵。合批后固定 7 个静态 mesh。 */
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const put = (mat: THREE.Material, geo: THREE.BufferGeometry) => {
+    const list = buckets.get(mat);
+    if (list) {
+      list.push(geo);
+    } else {
+      buckets.set(mat, [geo]);
+    }
+  };
+
+  /* ---------------------------------------------------------------- 地面与台明 */
+  // 台明：比厅堂外扩 1.2 米、下沉 1 米，俯视时不至于像悬空的一块板
+  put(matStone, box(W + 2.4, 1.0, D + 2.4, 0, -0.9, 0));
+  // 金砖地：略高于台明顶面
+  put(matFloor, box(W, 0.3, D, 0, -0.15, 0));
+
+  /* ---------------------------------------------------------------- 四壁 */
+  // 后墙
+  put(matWall, box(W, H, WALL_T, 0, H / 2, -D / 2));
+  // 东西山墙
+  put(matWall, box(WALL_T, H, D, -W / 2, H / 2, 0));
+  put(matWall, box(WALL_T, H, D, W / 2, H / 2, 0));
+  // 前墙（南）：留门洞，左右各一段 + 门上过梁
+  {
+    const sideW = (W - DOOR_W) / 2;
+    const sideX = DOOR_W / 2 + sideW / 2;
+    put(matWall, box(sideW, H, WALL_T, -sideX, H / 2, D / 2));
+    put(matWall, box(sideW, H, WALL_T, sideX, H / 2, D / 2));
+    put(matWall, box(DOOR_W, H - DOOR_H, WALL_T, 0, DOOR_H + (H - DOOR_H) / 2, D / 2));
+  }
+
+  /* ---------------------------------------------------------------- 门框 */
+  // 门洞两侧抱框 + 上槛：朱红，明确"这里是一道门"
+  put(matPillar, box(0.34, DOOR_H, 0.5, -DOOR_W / 2 - 0.1, DOOR_H / 2, D / 2));
+  put(matPillar, box(0.34, DOOR_H, 0.5, DOOR_W / 2 + 0.1, DOOR_H / 2, D / 2));
+  put(matPillar, box(DOOR_W + 0.9, 0.4, 0.5, 0, DOOR_H + 0.1, D / 2));
+
+  /* ---------------------------------------------------------------- 柱与梁 */
+  // 檐柱 8 根：四角 + 每边中点。柱础石鼓另配
+  const colX = W / 2 - 1.7;
+  const colZ = D / 2 - 1.7;
+  const columns: Array<[number, number]> = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      columns.push([sx * colX, sz * colZ]);
+    }
+  }
+  columns.push([-colX, 0], [colX, 0]);
+  for (const [x, z] of columns) {
+    put(matPillar, cyl(0.27, 0.31, H - 0.2, 12, x, (H - 0.2) / 2, z));
+    put(matStone, cyl(0.42, 0.46, 0.26, 12, x, 0.13, z));
+  }
+
+  // 纵向大梁（沿 x）：两根，架在檐柱上
+  for (const sz of [-1, 1]) {
+    put(matBeam, box(W - 0.8, 0.5, 0.42, 0, H - 0.5, sz * colZ));
+  }
+  // 横向次梁（沿 z）：三根
+  for (const x of [-colX, 0, colX]) {
+    put(matBeam, box(0.36, 0.42, D - 0.8, x, H - 0.95, 0));
+  }
+  // 额枋（贴着四壁一圈，压住墙顶与梁的接缝）
+  put(matBeam, box(W - 0.2, 0.34, 0.3, 0, H - 1.3, -D / 2 + 0.3));
+  put(matBeam, box(0.3, 0.34, D - 0.2, -W / 2 + 0.3, H - 1.3, 0));
+  put(matBeam, box(0.3, 0.34, D - 0.2, W / 2 - 0.3, H - 1.3, 0));
+
+  /* ---------------------------------------------------------------- 天花与藻井 */
+  put(matWood, box(W, 0.3, D, 0, H + 0.15, 0));
+  // 藻井：三层递减方框，越往里越金
+  for (let i = 0; i < 3; i++) {
+    const s = 11 - i * 3.2;
+    put(matGold, box(s, 0.14, s * (D / W), 0, H - 0.02 - i * 0.08, 0));
+  }
+  // 中心明镜（小圆盘）
+  put(matGold, cyl(1.5, 1.5, 0.1, 24, 0, H - 0.35, 0));
+
+  /* ---------------------------------------------------------------- 地衣（毯） */
+  put(matTextile, box(6.4, 0.05, 9.2, 0, 0.025, -0.6));
+  // 毯边描金两道
+  put(matGold, box(6.8, 0.03, 0.16, 0, 0.04, -5.25));
+  put(matGold, box(6.8, 0.03, 0.16, 0, 0.04, 4.05));
+
+  /* ---------------------------------------------------------------- 公案 */
+  /* 公案是"在这里办公"的视觉锚点：案面、围板、四条腿，案上摊着卷宗与笔架。
+     屏风立在案后 1.2 米，玩家走到案前按 E，视线正好越过案面看到整块屏风。 */
+  const deskZ = -4.0;
+  put(matWood, box(4.0, 0.16, 1.5, 0, 1.0, deskZ));
+  put(matWood, box(3.8, 0.62, 1.2, 0, 0.62, deskZ));
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      put(matWood, box(0.18, 0.9, 0.18, sx * 1.75, 0.45, deskZ + sz * 0.55));
+    }
+  }
+  // 案上：摊开的卷宗（浅色薄板）+ 笔架 + 笔 + 印盒
+  put(matPaper, box(1.5, 0.03, 0.9, -0.6, 1.1, deskZ + 0.1, 0.06));
+  put(matWood, box(0.7, 0.14, 0.28, 0.95, 1.15, deskZ));
+  put(matWood, box(0.05, 0.5, 0.05, 0.95, 1.42, deskZ));
+  put(matGold, box(0.34, 0.22, 0.34, 1.55, 1.19, deskZ + 0.2));
+
+  // 案后一张圈椅（简化：坐面 + 靠背 + 扶手）
+  put(matWood, box(1.0, 0.14, 0.9, 0, 0.52, deskZ - 1.35));
+  put(matWood, box(1.0, 1.1, 0.16, 0, 1.1, deskZ - 1.78));
+  for (const sx of [-1, 1]) {
+    put(matWood, box(0.14, 0.55, 0.9, sx * 0.42, 0.28, deskZ - 1.35));
+    put(matWood, box(0.14, 0.22, 0.8, sx * 0.5, 0.78, deskZ - 1.35));
+  }
+  put(matTextile, box(0.86, 0.08, 0.76, 0, 0.62, deskZ - 1.35));
+
+  /* ---------------------------------------------------------------- 书架 */
+  /* 两侧各一具：立柱 + 四层隔板 + 卷轴（竖放的小圆柱）。
+     卷轴颜色按"经史子集"四色分，远看是颜色块，近看是一排卷。 */
+  const scrollColors = [0xb08d3e, 0x8a5a34, 0x4a6b5a, 0x6b3a3a].map(
+    (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }),
+  );
+  for (const sx of [-1, 1]) {
+    const bx = sx * (W / 2 - 3.4);
+    const bz = -D / 2 + 1.2;
+    put(matWood, box(2.6, 3.4, 0.5, bx, 1.7, bz));
+    // 四层隔板（把整块挖空太贵，用"深色面板 + 亮面板"压出层次）
+    for (let i = 0; i < 4; i++) {
+      const y = 0.55 + i * 0.82;
+      put(matWood, box(2.3, 0.08, 0.42, bx, y, bz + 0.08));
+      // 每层 7 卷，颜色轮转
+      for (let j = 0; j < 7; j++) {
+        put(
+          scrollColors[(i + j) % scrollColors.length],
+          cyl(0.1, 0.1, 0.62, 8, bx - 0.95 + j * 0.31, y + 0.36, bz + 0.08),
+        );
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- 屏座 */
+  /* 室内不用告示亭（那是街上的东西），改用落地座屏的须弥座：
+     一条厚木座 + 两侧抱鼓，屏风插在座中。 */
+  put(matWood, box(5.6, 0.3, 0.7, INTERIOR_SCREEN.x, 0.15, INTERIOR_SCREEN.z));
+  put(matStone, box(5.9, 0.12, 0.9, INTERIOR_SCREEN.x, 0.05, INTERIOR_SCREEN.z));
+  for (const sx of [-1, 1]) {
+    put(matGold, box(0.3, 0.5, 0.3, INTERIOR_SCREEN.x + sx * 2.6, 0.42, INTERIOR_SCREEN.z));
+  }
+  /* 屏壁：屏风之后一块深色木壁。
+     屏风纸面是米色的，后墙也是米色的，远看两块糊在一起——刚进殿时玩家
+     根本认不出"那里立着一块屏"。加一层深色壁板把纸面衬出来，顺便像是
+     屏风本来就嵌在壁龛里。 */
+  put(matWood, box(6.6, 4.2, 0.14, 0, 2.2, -D / 2 + 0.36));
+  put(matBeam, box(7.0, 0.22, 0.2, 0, 4.38, -D / 2 + 0.36));
+
+  /* ---------------------------------------------------------------- 香炉 */
+  put(matGold, cyl(0.34, 0.42, 0.44, 12, 0, 0.32, -1.9));
+  put(matGold, cyl(0.4, 0.36, 0.16, 12, 0, 0.62, -1.9));
+  put(matGold, cyl(0.08, 0.08, 0.3, 8, 0, 0.82, -1.9));
+  // 三足
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    put(matGold, cyl(0.06, 0.08, 0.24, 6, Math.cos(a) * 0.28, 0.12, -1.9 + Math.sin(a) * 0.28));
+  }
+
+  /* ---------------------------------------------------------------- 落地灯架 */
+  /* 两座灯架：木柱 + 挑出的灯托 + 灯罩（暖色自发光）。
+     灯罩单独成 mesh，方便后面按殿调色；PointLight 也挂在灯罩位置。 */
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0xffd9a0,
+    emissive: 0xffb45e,
+    emissiveIntensity: 1.5,
+    roughness: 0.6,
+  });
+  const lampPositions: Array<[number, number]> = [
+    [-W / 2 + 3.4, -1.2],
+    [W / 2 - 3.4, -1.2],
+  ];
+  for (const [lx, lz] of lampPositions) {
+    put(matWood, cyl(0.11, 0.14, 3.2, 8, lx, 1.6, lz));
+    put(matGold, cyl(0.5, 0.42, 0.1, 10, lx, 3.24, lz));
+    put(matWood, cyl(0.34, 0.42, 0.2, 10, lx, 0.1, lz));
+  }
+
+  /* ---------------------------------------------------------------- 合批写场景 */
+  const merged: THREE.Mesh[] = [];
+  for (const [mat, list] of buckets) {
+    if (list.length === 0) {
+      continue;
+    }
+    const geo = list.length === 1 ? list[0] : mergeGeometries(list, false);
+    if (!geo) {
+      continue;
+    }
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
+    group.add(mesh);
+    merged.push(mesh);
+  }
+
+  /* ---------------------------------------------------------------- 灯罩与光源 */
+  for (const [lx, lz] of lampPositions) {
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.52, 12), lampMat);
+    shade.position.set(lx, 3.6, lz);
+    group.add(shade);
+
+    const light = new THREE.PointLight(0xffc07a, 92, 20, 1.7);
+    light.position.set(lx, 3.6, lz);
+    group.add(light);
+  }
+  /* 屏风洗墙灯：从上方偏前打向屏面。不开阴影——室内一盏阴影灯就够贵，
+     而屏面是 CSS3D（不参与光照），照亮的是它背后的墙与座。 */
+  const wash = new THREE.PointLight(0xffd7a8, 72, 18, 1.8);
+  wash.position.set(0, 5.2, INTERIOR_SCREEN.z + 1.6);
+  group.add(wash);
+  /* 环境光：把暗部抬起来。室内没有天光，纯点光会让梁下与墙角全黑 */
+  group.add(new THREE.AmbientLight(0xffe7c8, 0.85));
+
+  /* ---------------------------------------------------------------- 门廊与门外夜色 */
+  /* 厅悬在城池上空 400 米：门洞若敞着，玩家回头会直接看到天空盒与脚下的城，
+     "殿内"当场穿帮。这里在门外 3 米处立一块夜色幕（深蓝近黑 + 一点檐下灯火），
+     门内看出去就是"门外天已黑"，既挡穿帮又不必真建一座室外廊庑。 */
+  {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, '#0d1620');
+      g.addColorStop(0.55, '#101c26');
+      g.addColorStop(1, '#070d13');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 256);
+      // 檐下一线暖光：像门外廊下挂着灯
+      const warm = ctx.createRadialGradient(256, 96, 8, 256, 96, 200);
+      warm.addColorStop(0, 'rgba(255,190,110,0.30)');
+      warm.addColorStop(1, 'rgba(255,190,110,0)');
+      ctx.fillStyle = warm;
+      ctx.fillRect(0, 0, 512, 256);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const curtain = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 15),
+      new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }),
+    );
+    curtain.position.set(0, 6.2, D / 2 + 3.4);
+    curtain.rotation.y = Math.PI;
+    group.add(curtain);
+
+    // 门廊地面：门外一小段砖地，玩家站在门口不至于看到脚下一片虚空。
+    // 这块在合批之后才加，所以单独成 mesh（不要再 put——buckets 已经烧成静态 mesh 了）。
+    const porch = new THREE.Mesh(box(DOOR_W + 3, 0.3, 3.4, 0, -0.15, D / 2 + 1.7), matStone);
+    group.add(porch);
+  }
+
+  /* ---------------------------------------------------------------- 匾额 */
+  const plaque = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.2, 1.95),
+    new THREE.MeshBasicMaterial({ toneMapped: false }),
+  );
+  plaque.position.set(0, 4.6, -D / 2 + 0.26);
+  group.add(plaque);
+  let plaqueTex: THREE.CanvasTexture | null = null;
+
+  /* ---------------------------------------------------------------- 格扇（山墙内侧） */
+  for (const sx of [-1, 1]) {
+    const lat = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.8), matLattice);
+    lat.position.set(sx * (W / 2 - 0.22), 3.0, -0.4);
+    lat.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+    group.add(lat);
+  }
+
+  /* ---------------------------------------------------------------- 室内碰撞 */
+  /* 与渲染同一套数字（墙厚、门洞宽、案与书架的位置），不另写一组坐标：
+     "看得见却走不过去"和"撞空气"都是两套数字各改各的结果。 */
+  function makeBlockers(): Blocker[] {
+    const list: Blocker[] = [];
+    const push = (lx: number, lz: number, hx: number, hz: number) => {
+      const p = world(lx, lz);
+      list.push({ x: p.x, z: p.z, hx, hz, kind: 'hall' });
+    };
+    const halfT = WALL_T / 2 + 0.05;
+    // 后墙
+    push(0, -D / 2, W / 2, halfT);
+    // 东西山墙
+    push(-W / 2, 0, halfT, D / 2);
+    push(W / 2, 0, halfT, D / 2);
+    // 前墙两段（留门洞）
+    {
+      const sideW = (W - DOOR_W) / 2;
+      const sideX = DOOR_W / 2 + sideW / 2;
+      push(-sideX, D / 2, sideW / 2, halfT);
+      push(sideX, D / 2, sideW / 2, halfT);
+    }
+    // 公案（含椅子：玩家不该从案后穿过去）
+    push(0, deskZ - 0.6, 2.1, 1.5);
+    // 书架
+    push(-(W / 2 - 3.4), -D / 2 + 1.2, 1.35, 0.35);
+    push(W / 2 - 3.4, -D / 2 + 1.2, 1.35, 0.35);
+    // 角柱（细，但不加会从柱子里穿过去）
+    for (const [x, z] of columns) {
+      push(x, z, 0.36, 0.36);
+    }
+    return list;
+  }
+  let blockerCache: Blocker[] | null = null;
+
+  return {
+    group,
+    present(spec: InteriorSpec) {
+      // 匾额：换殿就重画一张，旧纹理显式 dispose（CanvasTexture 不会自己回收）
+      plaqueTex?.dispose();
+      plaqueTex = plaqueTexture(spec.name, spec.sub ?? '');
+      (plaque.material as THREE.MeshBasicMaterial).map = plaqueTex;
+      (plaque.material as THREE.MeshBasicMaterial).needsUpdate = true;
+
+      // 地毯与坐垫：以暖红为基底、向该殿主色偏 25%。
+      // 直接用殿色（很多殿是深绿/深蓝）会把地毯变成一块冷色塑料地垫。
+      const accent = spec.accent ?? 0x7a2f28;
+      matTextile.color.setHex(0x6e2a24).lerp(new THREE.Color(accent), 0.25);
+    },
+    spawn() {
+      /* 门内 6 米、面朝殿内（-z）。
+         落点必须离门够远：第三人称相机在玩家背后约 5.2 米，站在门口会把相机
+         顶到门墙上（避让把 dist 一路压到 2 米以内，镜头就贴在角色后脑勺上）。
+         yaw = π 时前进方向是 (sin π, cos π) = (0,-1)，即朝屏风走。 */
+      return { x: world(0, D / 2 - 6.6).x, z: world(0, D / 2 - 6.6).z, yaw: Math.PI };
+    },
+    exitAt() {
+      return { x: world(0, D / 2 - 1.0).x, z: world(0, D / 2 - 1.0).z, yaw: 0 };
+    },
+    blockers() {
+      if (!blockerCache) {
+        blockerCache = makeBlockers();
+      }
+      return blockerCache;
+    },
+    center() {
+      return { x: INTERIOR_ORIGIN.x, y: INTERIOR_ORIGIN.y, z: INTERIOR_ORIGIN.z };
+    },
+    dispose() {
+      for (const mesh of merged) {
+        mesh.geometry.dispose();
+      }
+      for (const mat of [matFloor, matStone, matWall, matPillar, matBeam, matWood, matGold, matTextile, matLattice, matPaper, lampMat]) {
+        mat.dispose();
+      }
+      for (const mat of scrollColors) {
+        mat.dispose();
+      }
+      plaqueTex?.dispose();
+      (plaque.material as THREE.Material).dispose();
+      plaque.geometry.dispose();
+      scene.remove(group);
+    },
+  };
+}

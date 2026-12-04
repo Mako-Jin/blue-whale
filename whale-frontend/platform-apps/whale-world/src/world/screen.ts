@@ -99,6 +99,12 @@ export interface ScreenHandle {
   enter: () => void;
   /** 退出到城中 */
   exit: () => void;
+  /** 搬到新世界坐标（进出殿时用：同一面屏风换个立处，内容与鉴权不变） */
+  move: (position: [number, number, number], facing?: number) => void;
+  /** 当前世界坐标（进出殿前记录原位，退出时搬回） */
+  center: () => { x: number; y: number; z: number };
+  /** 当前朝向（弧度） */
+  facing: () => number;
   isEngaged: () => boolean;
   destroy: () => void;
 }
@@ -270,8 +276,11 @@ class Screen {
   private readonly lamp: HTMLElement;
   private readonly foot: HTMLElement;
   private readonly cleanup: (() => void) | null;
-  private readonly worldPosition: THREE.Vector3;
-  private readonly worldFacing: number;
+  /* 位置与朝向不是常量：进殿时同一面屏风会被搬进室内（内容、鉴权、轮询都不变），
+     出殿时再搬回原位。只换 transform，不重建屏风——重建会让 30 路概览重新鉴权，
+     还会踩 CSS3DRenderer 的样式缓存坑（见 reattach3d）。 */
+  private worldPosition: THREE.Vector3;
+  private worldFacing: number;
   private readonly spec: ScreenSpec;
 
   /** 题头原文（spec 给的或后改的），语言切换时按它重绘 */
@@ -403,6 +412,33 @@ class Screen {
     next.renderOrder = previous.renderOrder;
     next.layers.mask = previous.layers.mask;
     this.object = next;
+  }
+
+  /**
+   * 把屏风搬到新的世界位置（可选新朝向）。
+   *
+   * <p><b>为什么搬而不是重建：</b>殿内的业务屏与殿前那块是同一面屏风——同一份
+   * 页面定义、同一条鉴权、同一个轮询定时器。重建等于把 30 路概览重新问一遍，
+   * 且旧屏风的 DOM 必须彻底拆干净，否则 CSS3D 层会留下看不见但吃点击的残片。</p>
+   *
+   * <p>告示亭与接触阴影<b>不跟着搬</b>：它们是"城里那座亭子"的实体，
+   * 搬进室内会变成厅堂中间立一座瓦顶亭子。实例矩阵留在城里原位，
+   * 而玩家此时在 400 米高空，看不到它们。</p>
+   *
+   * <p>调用方负责在贴脸态之外调用（贴脸时屏风在平面化层，位置由 2D transform 决定）。</p>
+   */
+  moveTo(position: [number, number, number], facing?: number): void {
+    this.worldPosition.set(position[0], position[1], position[2]);
+    if (facing !== undefined) {
+      this.worldFacing = facing;
+    }
+    this.object.position.copy(this.worldPosition);
+    this.object.rotation.y = this.worldFacing;
+    this.object.updateMatrixWorld();
+    /* 位置变了，正/背面判定与脚注里的"距离"都要按新位置重算；
+       下一帧 updateDistanceFade 会写回 fade，这里先按"在正面"重置，
+       避免搬进室内后第一帧还挂着"背面木框"。 */
+    this.setFace(true);
   }
 
   center(): THREE.Vector3 {
@@ -1070,6 +1106,12 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
       },
       enter: () => enterScreen(screen),
       exit: exitScreen,
+      move: (position, facing) => screen.moveTo(position, facing),
+      center: () => {
+        const c = screen.center();
+        return { x: c.x, y: c.y, z: c.z };
+      },
+      facing: () => screen.facing(),
       isEngaged: () => engaged === screen.id,
       destroy: () => disposeScreen(screen.id),
     };

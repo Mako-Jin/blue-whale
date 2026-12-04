@@ -235,9 +235,18 @@ export function segmentBlocked(
  * @param blockers 碰撞盒
  * @param x        相机落点 x
  * @param z        相机落点 z
+ * @param padding  外扩（米）。城里用 {@link CAM_PADDING}：贴墙 2 米内就收镜，
+ *                 否则镜头会切进墙里看到墙背面。**室内要用小得多的值**——
+ *                 厅只有 18×14 米，2 米缓冲会把可用的镜头距离压到 2 米以内，
+ *                 相机永远贴在角色后脑勺上。
  * @returns 落入任一盒的缓冲范围返回 true
  */
-export function camBlocked(blockers: Blocker[], x: number, z: number): boolean {
+export function camBlocked(
+  blockers: Blocker[],
+  x: number,
+  z: number,
+  padding = CAM_PADDING,
+): boolean {
   for (const b of blockers) {
     const dx = x - b.x;
     const dz = z - b.z;
@@ -245,7 +254,7 @@ export function camBlocked(blockers: Blocker[], x: number, z: number): boolean {
     const sin = b.yaw ? Math.sin(b.yaw) : 0;
     const lx = dx * cos + dz * sin;
     const lz = -dx * sin + dz * cos;
-    if (Math.abs(lx) < b.hx + CAM_PADDING && Math.abs(lz) < b.hz + CAM_PADDING) {
+    if (Math.abs(lx) < b.hx + padding && Math.abs(lz) < b.hz + padding) {
       return true;
     }
   }

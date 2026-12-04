@@ -574,6 +574,16 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '按 G 结束': 'G to exit',
   '按 <b>E</b> 或点击进入 · {title}': 'Press <b>E</b> or click to enter · {title}',
   '按 <b>E</b> 打开传送门 · {name}': 'Press <b>E</b> for portals · {name}',
+  // ---- 入殿（S9）----
+  入殿: 'Enter hall',
+  '按 <b>Enter</b> 入殿': 'Press <b>Enter</b> to enter',
+  '按 <b>Enter</b> 入殿 · {name}': 'Press <b>Enter</b> to enter · {name}',
+  '已入殿 · {name}': 'Entered · {name}',
+  '走近公案按 E 阅卷 · Esc 出殿': 'Approach the desk, press E to read · Esc to leave',
+  '本殿暂无内页 · 四处看看 · Esc 出殿': 'No ledger wired yet · look around · Esc to leave',
+  '按 <b>E</b> 阅卷 · {title}': 'Press <b>E</b> to read · {title}',
+  'WASD 游览 · 走近公案按 <b>E</b> 阅卷 · <b>Esc</b> 出殿':
+    'WASD to look around · E at the desk to read · <b>Esc</b> to leave',
   '按 <b>E</b> 过门': 'Press <b>E</b> to pass the gate',
   '按 <b>F</b> 与 {name} 交谈': 'Press <b>F</b> to talk to {name}',
   '{name} · 通道非殿': '{name} · Gateway, not a hall',
