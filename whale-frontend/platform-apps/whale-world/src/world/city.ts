@@ -88,6 +88,7 @@ import { isTypingTarget, nearestBy } from './proximity';
 import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
 import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
 import { pickInteractionHint } from './interaction-hint';
+import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -3169,36 +3170,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const tmpV = new THREE.Vector3();
 
   function updatePlayer(dt) {
-    const forward = tmpV.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
-    const right = new THREE.Vector3(-forward.z, 0, forward.x);
-
-    moveDir.set(0, 0, 0);
-    let manual = false;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) {
-      moveDir.add(forward);
-      manual = true;
-    }
-    if (keys.has('KeyS') || keys.has('ArrowDown')) {
-      moveDir.sub(forward);
-      manual = true;
-    }
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) {
-      moveDir.sub(right);
-      manual = true;
-    }
-    if (keys.has('KeyD') || keys.has('ArrowRight')) {
-      moveDir.add(right);
-      manual = true;
-    }
+    const input = readMoveInput(keys, cam.yaw);
+    moveDir.set(input.dir.x, 0, input.dir.z);
 
     // 一按方向键就交还控制权：自动寻路是"省手"，不是"接管"
-    if (manual) {
+    if (input.manual) {
       cancelAutoWalk('已切回手动');
     }
-    const auto = !manual && steerAutoWalk(dt, moveDir);
+    const auto = !input.manual && steerAutoWalk(dt, moveDir);
 
-    const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    const maxSpeed = auto ? AUTO_SPEED : running ? 16 : 7.5;
+    const maxSpeed = auto ? AUTO_SPEED : maxSpeedFor(isRunning(keys));
     const moving = moveDir.lengthSq() > 0.001;
     if (moving) moveDir.normalize();
 
@@ -3206,11 +3187,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     player.speed = lerp(player.speed, targetSpeed, 1 - Math.exp(-dt * 9));
 
     if (moving) {
-      const targetYaw = Math.atan2(moveDir.x, moveDir.z);
-      let diff = targetYaw - player.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      player.yaw += diff * Math.min(1, dt * 12);
+      player.yaw = turnTowardYaw(player.yaw, moveDir.x, moveDir.z, dt);
     }
 
     const step = player.speed * dt;
