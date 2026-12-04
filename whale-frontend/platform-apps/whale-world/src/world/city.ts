@@ -82,6 +82,7 @@ import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
+import { createDistrictDecor } from './district-decor';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -1252,6 +1253,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       );
       plaque.position.set(0, 5.85, HD - 0.6);
       g.add(plaque);
+
+      /* 坊门氛围件：门墩石、三级门阶、灯笼、拴马桩、旗幡、挂铃。
+         全部是静态几何，最后随 districtGroup 一起合批。 */
+      g.add(
+        createDistrictDecor(
+          {
+            stone: matStone,
+            stoneDark: matWallDark,
+            wood: matWood,
+            red: matRed,
+            gold: matGold,
+            lamp: matLantern,
+          },
+          { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W },
+        ),
+      );
 
       districtGroup.add(g);
     });

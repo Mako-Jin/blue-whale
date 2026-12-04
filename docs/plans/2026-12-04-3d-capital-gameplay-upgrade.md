@@ -22,11 +22,12 @@
 | 门外庭院背景 | `src/world/interior-backdrop.ts` | 7 套 Canvas 背景：红墙金瓦 / 灰瓦院墙 / 外城店招 / 戏台 / 观星台 |
 | 换殿只换内脏 | `src/world/interior.ts` | 壳复用；陈设组重建、背景重画、光色与格扇色随主题切换 |
 | 皇城中轴序列 | `src/world/royal-axis.ts` | 御道、金水河三桥、华表、太和门牌楼、东西廊庑、四角楼、铜缸、日晷 |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙范围 |
+| 内城坊门氛围 | `src/world/district-decor.ts` | 12 坊各补门墩、三级门阶、一对灯笼、拴马桩、旗幡、门楣挂铃 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙范围 |
 
 **尚未落地**：真正的室内外空间互通（P0-2）、坊内街巷与厢房（P2.1/P2.3）、
 外城小玩法（P3.9）、任务 2.0（P4.3）、移动端触控（P2-1）。当前门外庭院仍是
-Canvas 背景，不是可走出的真实院落。
+Canvas 背景，不是可走出的真实院落；坊内仍只有主殿，没有可穿的巷与厢房。
 
 ---
 
