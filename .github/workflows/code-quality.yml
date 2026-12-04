@@ -515,6 +515,20 @@ jobs:
       - name: City Layout Geometry Check
         run: node scripts/check-city-layout.mjs
 
+  world-tech-debt:
+    name: Frontend · 3D 技术债只减不增
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # city.ts 带着 @ts-nocheck + 文件级 eslint-disable，tsc 与 lint 的绿灯并不覆盖
+      # 城内核心渲染逻辑；单文件也已数千行。拆分是渐进的，但必须先挡住「债继续涨」：
+      # 新增豁免、文件继续变长在此失败；清理后用 --update 收缩基线。
+      - name: World Tech Debt Ratchet
+        run: node scripts/check-world-debt.mjs
+
   ai-pytest:
     name: AI · Python 3.12 + pytest
     runs-on: ubuntu-latest

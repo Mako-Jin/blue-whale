@@ -11,9 +11,9 @@
 
 | 工程 | 定位 | 规模 | 备注 |
 |---|---|---|---|
-| `platform-apps/whale-world` | 3D 王城主应用（qiankun 子应用，`/world`，8124） | 51 个 TS/TSX，约 28,332 行 | `city.ts` 单文件 7,585 行 / 324KB；屏风页 `screenpage.ts` 2,017 行 / 137KB |
-| `platform-apps/whale-showcase` | 3D 美术样板间（河谷渡口，不接后端） | 22 个文件，约 6,073 行 | `props.ts` 单文件 122KB；未注册为子应用 |
-| `platform-apps/whale-scene` | 场景服务 2D 编辑器 + 3D 页 | 26 个文件，约 3,409 行 | 3D 页复用 `@bluewhale/whale-common-three` |
+| `platform-apps/whale-world` | 3D 王城主应用（qiankun 子应用，`/world`，8124） | 52 个 TS/TSX，约 33,088 行 | `city.ts` 单文件 8,089 行 / 324KB；屏风页 `screenpage.ts` 2,541 行 / 137KB |
+| `platform-apps/whale-showcase` | 3D 美术样板间（河谷渡口，不接后端） | 22 个文件，约 6,596 行 | `props.ts` 单文件 122KB；未注册为子应用 |
+| `platform-apps/whale-scene` | 场景服务 2D 编辑器 + 3D 页 | 26 个文件，约 3,681 行 | 3D 页复用 `@bluewhale/whale-common-three` |
 | `shared-packages/whale-common-three` | 3D 共享内核（`WhaleSceneManager` + loader） | 2 个源文件，约 9.8KB | 无单测；目前仅 whale-scene 使用 |
 | `e2e/tools/world-*.mjs` | 3D 验收与取景脚本 | 93 个脚本 | 覆盖冒烟、性能、首屏、i18n、联机、逐殿屏风 |
 
@@ -38,9 +38,9 @@
   2. 服务端 `safeName` 增加白名单（去掉 `< > & " '` 或只允许中英文数字常用符号）；
   3. 补一条 e2e：注入恶意昵称，断言页面以纯文本显示且无脚本执行。
 
-#### P1-2 核心场景 7,585 行被 `@ts-nocheck` + `eslint-disable` 整体豁免
+#### P1-2 核心场景 8,089 行被 `@ts-nocheck` + `eslint-disable` 整体豁免
 
-- **证据**：`city.ts:1-2` 为 `/* eslint-disable */`、`// @ts-nocheck`；文件 7,585 行 / 324KB，文件头自带 `TODO(P2)：拆分本文件的城墙/宫殿/天气等子系统并补全类型`。
+- **证据**：`city.ts:1-2` 为 `/* eslint-disable */`、`// @ts-nocheck`；文件 8,089 行 / 324KB，文件头自带 `TODO(P2)：拆分本文件的城墙/宫殿/天气等子系统并补全类型`。
 - **影响**：
   - `tsc -b` 与 `eslint --max-warnings 0` 的绿灯**不覆盖**城内核心渲染逻辑；类型错误、未使用变量、Hook 之外的生命周期错误都不会被拦住。
   - 单文件同时承担地形、城墙、宫殿、天气、输入、HUD、传送门、屏风接线，回归定位成本高。
@@ -125,3 +125,15 @@
 4. 做 P2-3（vendor 分包 + 模型懒加载/压缩），用既有首屏与性能门禁验收。
 5. 澄清 P2-4 / P2-5 / P3-2：`whale-showcase` 定位、三套 3D 栈收敛边界、移动端是否在范围内。
 6. 把 `world-city-smoke` 与 `world-perf-gate` 接入 CI（P3-3）。
+
+## 六、整改进度（2026-12-04）
+
+| 项 | 状态 | 落地内容 |
+|---|---|---|
+| P1-1 昵称 XSS | 已修复 | `ab5533075`：名牌改 `textContent` + 服务端剥离 `<>`/控制字符 + 恶意昵称单测 |
+| P2-1 离场显存泄漏 | 已修复 | `ab5533075`：离场调用 `rig.dispose()` |
+| P3-1 挂载空节点 | 已修复 | `ab5533075`：`#root` 缺失时抛出带应用名的错误 |
+| P1-2 大文件/类型豁免 | 门禁已加，拆分待做 | 新增 `scripts/check-world-debt.mjs` + CI `world-tech-debt`：`@ts-nocheck`、文件级 `eslint-disable`、单文件行数只减不增（基线 `scripts/world-debt-baseline.json`） |
+| P2-3 分包 | 部分完成 | `manualChunks` 拆出 `vendor-three`（690KB）/`vendor-antd`（294KB）/`vendor-react`（224KB），入口 490KB；GLB 懒加载与压缩待做 |
+| P2-2 / P2-4 / P2-5 / P3-2 / P3-3 | 待排期 | 单测补齐、三套 3D 栈收敛、移动端范围、showcase 定位、world e2e 接入 CI |
+

@@ -73,5 +73,20 @@ export default defineConfig({
   build: {
     target: 'esnext',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        // three / antd / react 各自成 chunk：三者体积都大且很少同时变更，
+        // 分块后首屏可并行下载，升级 antd 也不会让 three 的缓存整体失效。
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (id.includes('/three/')) return 'vendor-three';
+          if (id.includes('/antd/') || id.includes('/@ant-design/')) return 'vendor-antd';
+          if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) {
+            return 'vendor-react';
+          }
+          return undefined;
+        },
+      },
+    },
   },
 });
