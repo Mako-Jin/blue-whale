@@ -119,7 +119,9 @@ export function createQuestUi(deps: QuestUiDeps): QuestUi {
     }
     hud.innerHTML = viewRows
       .map(
-        (row) => `<div class="bww-quest-row${row.ready ? ' is-ready' : ''}" data-quest-row="${row.id}">
+        (
+          row,
+        ) => `<div class="bww-quest-row${row.ready ? ' is-ready' : ''}" data-quest-row="${row.id}">
         <div class="bww-quest-row-top"><b>${row.title}</b><i>${row.done}/${row.total}</i></div>
         <div class="bww-quest-row-goal">${row.goal}</div>
         <div class="bww-quest-row-dist" data-quest-dist="${row.id}">—</div>
