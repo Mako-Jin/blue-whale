@@ -1,4 +1,4 @@
-// 城内唯一的接口出口（GET 取数 + POST 办事）。
+// 城内唯一的接口出口（GET 取数 + POST/PUT 办事）。
 //
 // 为什么要有这一层：语言头、超时、401/403 分类、信封拆包、凭证口径这五件事，
 // 原来在 overview / screenpage / orrery / mapground / metrics 各写了一遍——
@@ -89,13 +89,13 @@ function buildQuery(query?: Record<string, string | number | null | undefined>):
  * `Result.ok()`）：按 content-type 判 JSON 会把成功当失败；而 204 连 content-type
  * 都没有。先读文本、空则视为成功、非空再 parse，读写的成功口径就一致了。</p>
  *
- * @param method GET / POST
+ * @param method GET / POST / PUT
  * @param path   接口路径（可自带查询串，会与 options.query 合并）
  * @param options token、超时、查询参数、请求体
  * @returns 统一结果对象；不抛异常
  */
 async function worldRequest(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   path: string,
   options: WorldSendOptions,
 ): Promise<WorldApiResult> {
@@ -108,7 +108,7 @@ async function worldRequest(
     () => controller.abort(),
     options.timeoutMillis ?? DEFAULT_TIMEOUT,
   );
-  const hasBody = method === 'POST' && options.body !== undefined;
+  const hasBody = method !== 'GET' && options.body !== undefined;
 
   try {
     const response = await fetch(`${path}${buildQuery(options.query)}`, {
@@ -229,4 +229,20 @@ export async function worldGet(path: string, options: WorldApiOptions): Promise<
  */
 export async function worldPost(path: string, options: WorldSendOptions): Promise<WorldApiResult> {
   return worldRequest('POST', path, options);
+}
+
+/**
+ * 发一次带鉴权与语言头的 PUT（JSON 体），失败口径与 {@link worldGet} 完全一致。
+ *
+ * <p><b>为什么需要 PUT。</b>MES 的工单没有 `/{id}/dispatch`、`/{id}/start` 这类
+ * 动作端点，状态是 {@code PUT /work-order/{id}} 里随整单一起换的字段。只发一个
+ * `{status:'DISPATCHED'}` 会被 `@Valid` 的 `@NotBlank code/name` 拒掉，所以调用方
+ * 必须交整单——这也是动作规格要支持 `body` 的原因。</p>
+ *
+ * @param path 接口路径
+ * @param options token、超时、JSON 请求体
+ * @returns 统一结果对象；不抛异常
+ */
+export async function worldPut(path: string, options: WorldSendOptions): Promise<WorldApiResult> {
+  return worldRequest('PUT', path, options);
 }

@@ -807,12 +807,31 @@ body[data-screen-engaged] .bww-speech-layer {
   display: flex;
   flex-direction: column;
   gap: 0.5em;
+  /* 表单自己分成三段：题头 / 可滚的字段区 / 常驻的提交行。
+     11 个字段的工单表单如果整块滚，"下单"就被挤到屏风折线以下——
+     内容确实滚得到，但主按钮看不见是设计问题，不是"用一下就会"的技巧。 */
+  overflow: hidden;
 }
 .bwsp-formgrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.42em 0.7em;
+  /* 行距比默认再收一档：工单表单有 6 行字段，宽一点的行距会把最后一行
+     （备注）切成一条缝——看起来像控件坏了，其实只是差 20 像素。 */
+  gap: 0.3em 0.7em;
+  /* 只在这块里滚：footer 留在原地 */
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  /* 滚动时右侧滚动条会压住第二列输入框的边框，留一格 */
+  padding-right: 2px;
+}
+/* 带分录的表单（采购、收货）正好相反：字段区必须完整，让分录区去滚。
+   两边都允许压缩时，flex 会按基准高度分摊——字段区被切掉半行输入框，
+   分录区也只露八行，看着像两处都坏了。 */
+.bwsp-form.has-lines .bwsp-formgrid {
   flex: 0 0 auto;
+  overflow: visible;
 }
 .bwsp-field {
   display: flex;
@@ -841,7 +860,7 @@ body[data-screen-engaged] .bww-speech-layer {
 }
 .bwsp-formgrid .bws-input {
   font-size: 0.88em;
-  padding: 0.3em 0.45em;
+  padding: 0.26em 0.45em;
 }
 .bwsp-textarea {
   resize: none;

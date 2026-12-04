@@ -35,7 +35,7 @@ import type {
 } from './screenpages';
 import type { ScreenTone } from './screen';
 import { t, tf } from './screen-terms';
-import { worldGet, worldPost } from './worldApi';
+import { worldGet, worldPost, worldPut } from './worldApi';
 
 /* ---------------------------------------------------------------- 类型 */
 
@@ -251,6 +251,8 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   } = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
   let mocked = false;
   let mockData: Row[] | null = null;
+  /** 这批演示数据属于哪张页：切标签后不重取就会拿采购单的行去填工单的列 */
+  let mockPageKey: string | null = null;
   let disposed = false;
   let refreshTimer: number | null = null;
   let keywordTimer: number | null = null;
@@ -367,6 +369,16 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   /** 发一次 POST：与 GET 共用 thrownless 口径，调用方照旧只看 ok/message */
   async function postJson(path: string, payload?: unknown): Promise<JsonResult> {
     const result = await worldPost(path, {
+      token: options.getToken(),
+      timeoutMillis,
+      body: payload,
+    });
+    return { ok: result.ok, status: result.status, data: result.data, error: result.message };
+  }
+
+  /** 发一次 PUT：整单保存类接口（MES 工单的状态流转）走这里 */
+  async function putJson(path: string, payload?: unknown): Promise<JsonResult> {
+    const result = await worldPut(path, {
       token: options.getToken(),
       timeoutMillis,
       body: payload,
@@ -838,7 +850,10 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
        KPI 与图表，会让人以为那是个浮层，填一半就被数字分心。 */
     const formOpen = form.open && formSpec !== null;
     formBox.style.display = formOpen ? '' : 'none';
-    mainBox.style.display = formOpen ? 'none' : '';
+    /* 详情态要连列表容器一起收起：只把 tableWrap/pager 设 none，外层
+       `.bwsp-main` 仍是 flex:1，会留出一条 120px 的空白把详情往下顶——
+       屏风上看起来像"详情页从半页开始"，分录多几张就滚不出底。 */
+    mainBox.style.display = formOpen || detail.open ? 'none' : '';
     detailBox.style.display = formOpen || !detail.open ? 'none' : '';
     banner.style.display = formOpen || detail.open || !notice ? 'none' : '';
     banner.textContent = notice;
@@ -974,19 +989,34 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     }
     if (field.kind === 'textarea') {
       const area = h('textarea', 'bws-input bwsp-textarea');
-      area.rows = 2;
+      area.rows = field.rows ?? 2;
       area.dataset.field = field.key;
       if (field.placeholder) area.placeholder = t(field.placeholder);
       if (initial !== undefined) area.value = initial;
       return area;
     }
     const input = h('input', 'bws-input');
-    input.type = field.kind === 'number' ? 'number' : field.kind === 'date' ? 'date' : 'text';
+    input.type =
+      field.kind === 'number'
+        ? 'number'
+        : field.kind === 'date'
+          ? 'date'
+          : field.kind === 'datetime'
+            ? 'datetime-local'
+            : 'text';
     input.dataset.field = field.key;
     if (field.min !== undefined) input.min = String(field.min);
     if (field.step) input.step = field.step;
     if (field.placeholder) input.placeholder = t(field.placeholder);
-    if (initial !== undefined) input.value = initial;
+    if (initial !== undefined) {
+      /* 后端回的 LocalDateTime 常带秒（`2026-11-20T09:00:00`），
+         datetime-local 只认到分。带秒的字符串在部分浏览器里会被直接清空，
+         人看到的是"计划开工没填"——所以截到分钟再塞进去。 */
+      input.value =
+        field.kind === 'datetime' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(initial)
+          ? initial.slice(0, 16)
+          : initial;
+    }
     return input;
   }
 
@@ -1077,6 +1107,9 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     formSubmit.textContent = t(spec.submitLabel ?? '提交');
     // 从单据打开的（收货）退回单据，从工具栏打开的退回列表
     formBack.textContent = formRow ? t('← 返回单据') : t('← 返回列表');
+    /* 有分录时字段区不参与压缩（见 `.bwsp-form.has-lines`）：
+       两类表单要滚的地方不一样，靠布局自己猜只会两边都被切一半。 */
+    formBox.classList.toggle('has-lines', Boolean(spec.lines));
 
     const seed = formRow && spec.seed ? spec.seed(formRow) : {};
     formFields.replaceChildren();
@@ -1494,7 +1527,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       paintDetail();
       return;
     }
-    const result = await postJson(path);
+    /* 动作可以带体（整单 PUT 的状态流转）也可以不带（`/{id}/approve` 式端点）：
+       不带体时传 undefined，才能与"空对象体"区分开——Spring 里前者不会触发
+       `@RequestBody`，后者会，混起来至少有一边 400。 */
+    const payload = item.body?.(row);
+    const result = item.method === 'PUT' ? await putJson(path, payload) : await postJson(path, payload);
     if (disposed) return;
     if (!result.ok) {
       act = { busy: null, done: '', error: result.error };
@@ -1502,11 +1539,24 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       return;
     }
     act = { busy: null, done: item.doneText ?? '已办理', error: '' };
+    /* 后端多半把改完的实体回给我们（采购审核、工单 PUT 都是）：拿它盖在旧行上，
+       详情里的状态与新按钮就能当帧对齐。只靠 refresh() 不够——列表重取回来是
+       另一批对象，`detail.row` 还指着原来那一份，状态与按钮会停在动作前。 */
+    const patched =
+      result.data && typeof result.data === 'object'
+        ? { ...row, ...(result.data as Row) }
+        : null;
     // 办完状态变了：列表里的灯色与详情的按钮都得跟着变，不能靠本地猜
     await refresh();
     if (disposed) return;
     if (detail.open) {
-      await openDetail(detail.row ?? row);
+      const idKey = activeSpec()?.idKey ?? 'id';
+      const fresh =
+        patched ??
+        rows.find((item) => String(item[idKey] ?? '') === String(row[idKey] ?? '')) ??
+        detail.row ??
+        row;
+      await openDetail(fresh);
       if (disposed) return;
       // openDetail 会重置动作提示，成功那一句要放回去
       act = { busy: null, done: item.doneText ?? '已办理', error: '' };
@@ -1551,12 +1601,23 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
 
   function applyMockPage(): void {
     const spec = activeSpec();
-    if (!spec || !mockData) return;
+    if (!spec) return;
+    // 演示数据是"每张页一份"：切到工单页还拿采购单的行去填，第一列全是空的
+    if (mockPageKey !== spec.key) {
+      mockData = mockRows();
+      mockPageKey = spec.key;
+    }
+    if (!mockData) return;
     const filtered = mockData.filter((row) => {
       if (status && spec.statusParam && String(row.status ?? '') !== status) return false;
       if (!keyword) return true;
-      const hay =
-        `${row.docNo ?? ''} ${row.supplierName ?? ''} ${row.itemName ?? ''}`.toLowerCase();
+      /* 关键字扫所有字符串字段，而不是写死 docNo/supplierName：
+         采购单搜"单号/供应商/物料"，工单搜"编码/物料"，写死三个键的话，
+         换一张页搜索框就变成"按了没反应"。 */
+      const hay = Object.values(row)
+        .filter((value) => typeof value === 'string' || typeof value === 'number')
+        .join(' ')
+        .toLowerCase();
       return hay.includes(keyword.toLowerCase());
     });
     total = filtered.length;
@@ -1801,6 +1862,27 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   function mockCreate(body: Row): void {
     if (!mockData) return;
     const id = Math.max(0, ...mockData.map((row) => Number(row.id) || 0)) + 1;
+    /* 工单没有分录，形状与采购单完全不同：按同一段代码拼，会拼出一条
+       有 docNo 没 code 的"工单"，列表上第一列永远是空的。 */
+    if (activeSpec()?.key === 'work-orders') {
+      mockData.unshift({
+        id,
+        code: String(body.code ?? ''),
+        name: String(body.name ?? ''),
+        status: 'RECEIVED',
+        erpOrderNo: '',
+        itemCode: body.itemCode ?? '',
+        itemName: body.itemName ?? '',
+        plannedQuantity: Number(body.plannedQuantity ?? 0),
+        uom: body.uom ?? '件',
+        routingVersion: body.routingVersion ?? '',
+        priority: body.priority === 'URGENT' ? 'URGENT' : 'NORMAL',
+        plannedStart: body.plannedStart ?? '',
+        plannedEnd: body.plannedEnd ?? '',
+        remark: body.remark ?? '',
+      });
+      return;
+    }
     const lines = Array.isArray(body.lines) ? (body.lines as Row[]) : [];
     const amount = lines.reduce(
       (sum, line) => sum + Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0),
@@ -1857,7 +1939,44 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     );
   }
 
+  /** 工单形状的演示数据：字段与 `MesWorkOrderVO` 对齐，状态覆盖整条状态机 */
+  function mockWorkOrderRows(): Row[] {
+    const statuses = [
+      'RECEIVED',
+      'DISPATCHED',
+      'IN_PROGRESS',
+      'PAUSED',
+      'COMPLETED',
+      'CLOSED',
+      'CANCELLED',
+    ];
+    const items = ['青铜锭', '主轴箱体', '液压阀组', '锚链节', '舱门铰件'];
+    return Array.from({ length: 20 }, (_, index) => {
+      const day = String((index % 20) + 1).padStart(2, '0');
+      const item = items[index % items.length];
+      return {
+        id: 7000 + index,
+        code: `WO-202612-${String(index + 1).padStart(4, '0')}`,
+        name: `${item}·第 ${index + 1} 批`,
+        status: statuses[index % statuses.length],
+        /* 三分之一的单没有 ERP 生产订单：试制、返修单本来就没有，
+           全填上会让人以为"没单号就开不了工"。 */
+        erpOrderNo: index % 3 === 0 ? '' : `PP-202612-${String(index + 1).padStart(4, '0')}`,
+        itemCode: `MT-${String(index + 1).padStart(4, '0')}`,
+        itemName: item,
+        plannedQuantity: 60 + index * 15,
+        uom: '件',
+        routingVersion: `V${(index % 3) + 1}`,
+        priority: index % 5 === 1 ? 'URGENT' : 'NORMAL',
+        plannedStart: `2026-12-${day}T08:00:00`,
+        plannedEnd: `2026-12-${day}T18:00:00`,
+        remark: '',
+      };
+    });
+  }
+
   function mockRows(): Row[] {
+    if (activeSpec()?.key === 'work-orders') return mockWorkOrderRows();
     const statuses = ['DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
     const suppliers = ['东海铜业', '云梦木行', '中原铁器', '江南丝坊', '西凉马场'];
     // 20 条 = 4 页（每页 6 条）：足够验证"翻页后不是同一批行"
@@ -1970,6 +2089,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     mock: () => {
       mocked = true;
       mockData = mockRows();
+      mockPageKey = activeSpec()?.key ?? null;
       detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
       form = { open: false, busy: false, error: '', done: '' };
       formSpec = null;

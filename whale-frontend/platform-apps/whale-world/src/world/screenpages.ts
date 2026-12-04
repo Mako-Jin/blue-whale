@@ -65,8 +65,12 @@ export interface ScreenStatusStyle {
  * <p>`select` 的选项要么写死（币种这类枚举），要么由 {@link ScreenFieldSpec#optionsPath}
  * 远程取（供应商、仓库这类主数据）。不给自由文本：主键填错只会在提交后报一句
  * "供应商不存在"，而屏风上没有第二个地方能让他改对。</p>
+ *
+ * <p>`datetime` 走 `input[type=datetime-local]`，值形如 `2026-12-04T09:00`，
+ * 正好是后端 `LocalDateTime` 能吃下的格式。写成 `date` 会得到 `2026-12-04`，
+ * 后端反序列化直接 400——这是"填了也提交不了"里最容易被当成网络问题的一种。</p>
  */
-export type ScreenFieldKind = 'text' | 'number' | 'date' | 'select' | 'textarea';
+export type ScreenFieldKind = 'text' | 'number' | 'date' | 'datetime' | 'select' | 'textarea';
 
 /** 新建表单里的一个字段 */
 export interface ScreenFieldSpec {
@@ -91,6 +95,13 @@ export interface ScreenFieldSpec {
   minText?: string;
   /** 数字步进 */
   step?: string;
+  /**
+   * 文本域行数，缺省 2（仅 `kind: 'textarea'` 有效）。
+   *
+   * <p>字段多的表单（工单 11 项）里，一个 2 行的备注框会把最后一行挤出屏风；
+   * 备注本来也常是一句话，压到 1 行就能整张表单落在纸面之内。</p>
+   */
+  rows?: number;
   /** 静态选项（kind=select 时用） */
   options?: { value: string; label: string }[];
   /**
@@ -211,6 +222,22 @@ export interface ScreenActionSpec {
   permission?: string;
   /** 请求路径（POST，无体）；配了 `form` 的动作不填，路径由表单现算 */
   path?: (row: Record<string, unknown>) => string;
+  /**
+   * HTTP 方法，缺省 `POST`。
+   *
+   * <p>采购订单有 `/{id}/approve`、`/{id}/cancel` 这种动作端点，POST 到路径即可；
+   * MES 工单没有——它的状态是 `PUT /work-order/{id}` 里随整单一起换的字段。
+   * 两种后端风格都要接得住，否则"能开单不能派工"就成了半截功能。</p>
+   */
+  method?: 'POST' | 'PUT';
+  /**
+   * 请求体：按当前单据现算。
+   *
+   * <p>整单保存类接口要求把 `code / name / ...` 一起交回来——只发一个
+   * `{status:'DISPATCHED'}` 会被 `@NotBlank` 拒掉，而且报的是"工单编码不能为空"，
+   * 人会以为是工单数据坏了。所以这里由列表行拼整单，只改要改的那个字段。</p>
+   */
+  body?: (row: Record<string, unknown>) => Record<string, unknown>;
   /**
    * 需要先填一张单再提交（收货、报工）。
    *
@@ -1125,6 +1152,53 @@ export const WORK_ORDER_STATUS: Record<string, ScreenStatusStyle> = {
 };
 
 /**
+ * 优先级：后端存 `NORMAL / URGENT`，屏风上要写成人话。
+ *
+ * <p>不加这一层，详情里就会露一个 `NORMAL`——同一页上"状态：已接收"是中文、
+ * "优先级：NORMAL"是英文缩写，读起来像两个系统拼的。</p>
+ */
+export const WORK_ORDER_PRIORITY: Record<string, ScreenStatusStyle> = {
+  NORMAL: { label: '普通', tone: 'flat' },
+  URGENT: { label: '紧急', tone: 'warn' },
+};
+
+/**
+ * 拼一张工单的整单请求体，只把状态换成目标值。
+ *
+ * <p>MES 没有 `/{id}/dispatch` 这类动作端点，状态是 `PUT /work-order/{id}` 里
+ * 随整单一起换的字段；`@Valid` 又要求 `code / name` 非空，所以只发
+ * `{status:'DISPATCHED'}` 会被拒，并报"工单编码不能为空"——听起来像数据坏了，
+ * 其实是请求没带全。字段一律从列表行取：列表就是 `MesWorkOrderVO`，详情需要的
+ * 那几列本来就在。</p>
+ *
+ * @param row    当前列表行
+ * @param status 目标状态（必须落在后端 `STATUS_TRANSITIONS` 允许的边上）
+ * @returns 可直接 PUT 的整单请求体
+ */
+function workOrderBody(
+  row: Record<string, unknown>,
+  status: string,
+): Record<string, unknown> {
+  return {
+    code: row.code ?? '',
+    name: row.name ?? '',
+    status,
+    erpOrderNo: row.erpOrderNo ?? null,
+    itemCode: row.itemCode ?? null,
+    itemName: row.itemName ?? null,
+    plannedQuantity: row.plannedQuantity ?? null,
+    uom: row.uom ?? null,
+    routingVersion: row.routingVersion ?? null,
+    /* 后端只认 NORMAL / URGENT：旧数据里是空值时留空会退成 NORMAL，但显式给
+       一个合法值更稳——@Pattern 对 null 放行，对 "" 不放行。 */
+    priority: row.priority === 'URGENT' ? 'URGENT' : 'NORMAL',
+    plannedStart: row.plannedStart ?? null,
+    plannedEnd: row.plannedEnd ?? null,
+    remark: row.remark ?? null,
+  };
+}
+
+/**
  * 生产工单页（S6 / T6.5）：工部坊的屏风页。
  *
  * <p><b>关键字参数名是 `code`，不是 `keyword`。</b>MES 的工单分页查询
@@ -1177,12 +1251,160 @@ export const WORK_ORDER_PAGE: ScreenListPageSpec = {
     { key: 'itemName', label: '物料名称' },
     { key: 'plannedQuantity', label: '计划数量', format: 'count', align: 'right' },
     { key: 'uom', label: '计量单位' },
-    { key: 'priority', label: '优先级' },
+    { key: 'priority', label: '优先级', format: 'status', statusMap: WORK_ORDER_PRIORITY },
     { key: 'routingVersion', label: '工艺路线版本' },
     { key: 'plannedStart', label: '计划开工', format: 'datetime' },
     { key: 'plannedEnd', label: '计划完工', format: 'datetime' },
   ],
   titleKey: 'code',
+  /* 下单（S10）：工部自己开的工单。没有 ERP 生产订单也能开——试制、返修、
+     设备自用件都是"先有活、后补单"，逼着填 erpOrderNo 只会让人乱编一个。 */
+  create: {
+    title: '新建生产工单',
+    path: '/mes/v1/work-order',
+    permission: 'sys:mes:workorder:add',
+    fields: [
+      {
+        key: 'code',
+        label: '工单编码',
+        required: true,
+        half: true,
+        placeholder: 'WO-202612-0001',
+      },
+      { key: 'name', label: '工单名称', required: true, half: true },
+      { key: 'itemCode', label: '物料编码', half: true },
+      { key: 'itemName', label: '物料名称', half: true },
+      {
+        key: 'plannedQuantity',
+        label: '计划数量',
+        kind: 'number',
+        required: true,
+        half: true,
+        /* 后端 `@DecimalMin("0.0001")`：0 会被拒，前端先拦一道并说清是"数量"的问题 */
+        min: 0.0001,
+        minText: '计划数量需大于 0',
+        step: '1',
+      },
+      { key: 'uom', label: '计量单位', half: true, value: '件' },
+      {
+        key: 'priority',
+        label: '优先级',
+        kind: 'select',
+        half: true,
+        value: 'NORMAL',
+        options: [
+          { value: 'NORMAL', label: '普通' },
+          { value: 'URGENT', label: '紧急' },
+        ],
+      },
+      { key: 'routingVersion', label: '工艺路线版本', half: true, placeholder: 'V1' },
+      /* 时间是 LocalDateTime，必须用 datetime-local：给 date 控件只会得到
+         `2026-12-04`，后端反序列化直接 400，而人看不出是哪里填错了。 */
+      { key: 'plannedStart', label: '计划开工', kind: 'datetime', half: true },
+      { key: 'plannedEnd', label: '计划完工', kind: 'datetime', half: true },
+      /* 备注单行：这张表单有六行字段，2 行的备注框会把最后一行顶出纸面 */
+      { key: 'remark', label: '备注', kind: 'textarea', rows: 1 },
+    ],
+    submitLabel: '下单',
+    doneText: '生产工单已下达',
+  },
+  /* 状态机照抄后端 `STATUS_TRANSITIONS`，不自己发明一套：
+     RECEIVED→DISPATCHED→IN_PROGRESS⇄PAUSED→COMPLETED→CLOSED，在制状态可取消。
+     每个状态只露"下一步真能走"的按钮——已完工的工单上还留一颗灰"派工"，
+     人只会以为屏风坏了。 */
+  actions: [
+    {
+      key: 'dispatch',
+      label: '派工',
+      tone: 'good',
+      permission: 'sys:mes:workorder:edit',
+      method: 'PUT',
+      path: (row) => `/mes/v1/work-order/${String(row.id ?? '')}`,
+      body: (row) => workOrderBody(row, 'DISPATCHED'),
+      when: (row) => row.status === 'RECEIVED',
+      doneText: '已派工到班组',
+      nextStatus: 'DISPATCHED',
+    },
+    {
+      key: 'start',
+      label: '开工',
+      tone: 'good',
+      permission: 'sys:mes:workorder:edit',
+      method: 'PUT',
+      path: (row) => `/mes/v1/work-order/${String(row.id ?? '')}`,
+      body: (row) => workOrderBody(row, 'IN_PROGRESS'),
+      when: (row) => row.status === 'DISPATCHED',
+      doneText: '已开工',
+      nextStatus: 'IN_PROGRESS',
+    },
+    {
+      key: 'resume',
+      label: '复工',
+      tone: 'good',
+      permission: 'sys:mes:workorder:edit',
+      method: 'PUT',
+      path: (row) => `/mes/v1/work-order/${String(row.id ?? '')}`,
+      body: (row) => workOrderBody(row, 'IN_PROGRESS'),
+      when: (row) => row.status === 'PAUSED',
+      doneText: '已复工',
+      nextStatus: 'IN_PROGRESS',
+    },
+    {
+      key: 'pause',
+      label: '暂停生产',
+      tone: 'warn',
+      permission: 'sys:mes:workorder:edit',
+      method: 'PUT',
+      path: (row) => `/mes/v1/work-order/${String(row.id ?? '')}`,
+      body: (row) => workOrderBody(row, 'PAUSED'),
+      when: (row) => row.status === 'IN_PROGRESS',
+      confirm: '暂停后班组会停下手上这批，确定暂停？',
+      doneText: '已暂停',
+      nextStatus: 'PAUSED',
+    },
+    {
+      key: 'complete',
+      label: '完工',
+      tone: 'good',
+      permission: 'sys:mes:workorder:edit',
+      method: 'PUT',
+      path: (row) => `/mes/v1/work-order/${String(row.id ?? '')}`,
+      body: (row) => workOrderBody(row, 'COMPLETED'),
+      when: (row) => row.status === 'IN_PROGRESS' || row.status === 'PAUSED',
+      confirm: '报完工后不能再回到生产，确定这批做完了？',
+      doneText: '已报完工',
+      nextStatus: 'COMPLETED',
+    },
+    {
+      key: 'close',
+      label: '关闭',
+      tone: 'flat',
+      permission: 'sys:mes:workorder:edit',
+      method: 'PUT',
+      path: (row) => `/mes/v1/work-order/${String(row.id ?? '')}`,
+      body: (row) => workOrderBody(row, 'CLOSED'),
+      when: (row) => row.status === 'COMPLETED',
+      doneText: '工单已关闭',
+      nextStatus: 'CLOSED',
+    },
+    {
+      key: 'cancel',
+      label: '取消',
+      tone: 'bad',
+      permission: 'sys:mes:workorder:edit',
+      method: 'PUT',
+      path: (row) => `/mes/v1/work-order/${String(row.id ?? '')}`,
+      body: (row) => workOrderBody(row, 'CANCELLED'),
+      when: (row) =>
+        row.status === 'RECEIVED' ||
+        row.status === 'DISPATCHED' ||
+        row.status === 'IN_PROGRESS' ||
+        row.status === 'PAUSED',
+      confirm: '取消后不可恢复，确定取消这张工单？',
+      doneText: '工单已取消',
+      nextStatus: 'CANCELLED',
+    },
+  ],
 };
 
 /**

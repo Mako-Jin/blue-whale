@@ -546,6 +546,33 @@ export const SCREEN_TERMS: Record<string, string> = {
   中原铁器: 'Zhongyuan Ironworks',
   中枢仓: 'Central warehouse',
   东市仓: 'East market warehouse',
+  // ---- 工部工单（S10.3）：建单与状态机 ----
+  新建生产工单: 'New work order',
+  下单: 'Release',
+  生产工单已下达: 'Work order released',
+  紧急: 'Urgent',
+  '计划数量需大于 0': 'Planned quantity must be greater than 0',
+  派工: 'Dispatch',
+  开工: 'Start',
+  复工: 'Resume',
+  /* 动作按钮用「暂停生产」，不复用「暂停」：后者是状态词（Paused），
+     同一把钥匙开两扇门，按钮上就会写着"Paused"，读起来像已经停了。 */
+  暂停生产: 'Pause',
+  完工: 'Complete',
+  关闭: 'Close',
+  已派工到班组: 'Dispatched to the team',
+  已开工: 'Started',
+  已复工: 'Resumed',
+  已暂停: 'Paused',
+  已报完工: 'Completion reported',
+  工单已关闭: 'Work order closed',
+  工单已取消: 'Work order cancelled',
+  '暂停后班组会停下手上这批，确定暂停？':
+    'The team will stop the current batch. Pause this work order?',
+  '报完工后不能再回到生产，确定这批做完了？':
+    'Completion cannot be undone. Is this batch finished?',
+  '取消后不可恢复，确定取消这张工单？':
+    'Cancelling cannot be undone. Cancel this work order?',
 };
 
 /**
