@@ -38,6 +38,7 @@ import { createWorldAudio } from './audio';
 import type { GroundKind } from './audio';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
+import { NORTH_RIVER, TRIBS, riverDist, smooth, terrainHeight } from './terrain';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
@@ -176,10 +177,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const clock = { t: 0, dt: 0, last: performance.now() };
   const Y_AXIS = new THREE.Vector3(0, 1, 0);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const smooth = (x, a, b) => {
-    const t = clamp((x - a) / (b - a), 0, 1);
-    return t * t * (3 - 2 * t);
-  };
   const lerp = (a, b, t) => a + (b - a) * t;
 
   /* ------------------------------------------------------------------ 世界状态 */
@@ -551,80 +548,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     return m;
   }
 
-  /* ==========================================================================
-   * 1. 地形 —— 按「虚拟都城（圣京）分层制作参考」规格重塑城外（视觉层）
-   * 五步工序：① 起南岭与东山丘陵 → ② 塑中央平原与台地 → ③ 做北江与支流凹陷
-   *           → ④ 分植被遮罩 → ⑤ 放置城池与关隘（⑤即既有蓝鲸城，见 §4+）
-   * 高度层：江面 0 / 平原 -3~+6 / 台地(城内) 恒 0 / 丘陵 6~18 / 南岭主脉 14~46
-   * 水系层：北江沿北部平原东西向，「江湾」在城东北向城凸；三条支流自南岭垭口向北汇流
-   * 地貌层：南岭主脉 / 东山丘陵（东关垭口）/ 江北冲积平原 / 河湾阶地 / 滩湿地
-   * 坐标约定与城图一致：-z 为北、+z 为南、+x 为东。
-   * 红线：城内（max(|x|,|z|) < 96）terrainHeight 恒为 0 —— 落点拾取/角色/相机
-   * 都依赖 y=0 平面，改地形只许动城外权重 out 的部分。
-   * ========================================================================== */
-
-  // 高斯权重（江湾凸出、东关垭口豁口用）
-  const gauss = (t) => Math.exp(-t * t);
-
-  // 北江：沿北部平原东西向；x≈130 处向城凸出成「江湾」（仍离外墙 ~54m）
-  const NORTH_RIVER = (x) => -200 + Math.sin(x * 0.011) * 16 + 34 * gauss((x - 130) / 85);
-
-  // 支流：自南岭垭口向北汇入北江（中线 x 随 z 变化；joinZ 为汇入口纬度）。
-  // 红线：城占 x∈[-92,92]，支流中线必须 |x|≥150，否则河道会贴/穿城墙。
-  const TRIBS = [
-    { x: (z) => -168 + Math.sin(z * 0.021) * 12, joinZ: -186 }, // 西支·玉溪
-    { x: (z) => 155 + Math.sin(z * 0.017) * 10, joinZ: -153 }, // 中支·清溪（城东南侧；joinZ=主河在中线处的实算 z，勿拍脑袋定）
-    { x: (z) => 226 + Math.sin(z * 0.024) * 14, joinZ: -174 }, // 东支·云川
-  ];
-
-  /** 到任意河道的平面距离（河谷切槽 / 植被避让 / 滩涂遮罩共用） */
-  function riverDist(x, z) {
-    let d = Math.abs(z - NORTH_RIVER(x));
-    for (const t of TRIBS) {
-      if (z > t.joinZ - 20) d = Math.min(d, Math.abs(x - t.x(z)));
-    }
-    return d;
-  }
-
-  function terrainHeight(x, z) {
-    const d = Math.max(Math.abs(x), Math.abs(z));
-    const out = smooth(d, 96, 150); // 城外权重：城内恒 0
-    if (out <= 0) return 0;
-    let h = 0;
-
-    // ② 中央平原与台地：城建于台地（城内 0），四周冲积平原略低并带田块微起伏
-    const plain =
-      -1.2 + Math.sin(x * 0.05) * Math.cos(z * 0.043) * 1.1 + Math.sin(x * 0.013 - z * 0.017) * 1.4;
-    h += out * plain;
-
-    // ① 南岭主脉（+z 南缘）：分形山脊，越靠南越高；主脊走向沿 x 起伏
-    const southW = smooth(z, 150, 320) * out;
-    const ridge =
-      1 - Math.abs(Math.sin(x * 0.016 + 2.1) * 0.72 + Math.sin(x * 0.041 + z * 0.013) * 0.28);
-    h += southW * (14 + ridge * ridge * 26 + Math.sin(x * 0.05 + z * 0.037) * 3.2);
-
-    // ① 东山丘陵（+x 东缘）：中低丘；z≈-30 处按规格留「东关」垭口豁口
-    const eastW = smooth(x, 170, 320) * out * (1 - 0.75 * gauss((z + 30) / 55));
-    const ridgeE =
-      1 - Math.abs(Math.sin(z * 0.019 + 0.7) * 0.65 + Math.sin(x * 0.031 + z * 0.021) * 0.35);
-    h += eastW * (6 + ridgeE * ridgeE * 12 + Math.cos(x * 0.045) * 2.4);
-
-    // 西缘缓丘：衔接南岭与北部平原，高度克制（河湾阶地观感）
-    const westW = smooth(-x, 210, 360) * out;
-    h += westW * (4 + Math.sin(x * 0.024 - 1.2) * Math.cos(z * 0.02) * 5);
-
-    // ③ 河谷切槽：北江主槽（深 13）+ 支流槽（愈近汇入口愈深；槽口与水带起点对齐）
-    const rmask = 1 - smooth(riverDist(x, z), 8, 34);
-    h -= rmask * 13 * out;
-    for (const t of TRIBS) {
-      if (z < t.joinZ - 30) continue;
-      const tmask = 1 - smooth(Math.abs(x - t.x(z)), 4, 14);
-      if (tmask <= 0) continue;
-      const deep = 1 - smooth(z, t.joinZ, t.joinZ + 130); // 近汇入口更深
-      h -= tmask * (5 + 7 * deep) * out;
-    }
-    return h;
-  }
+  /* 地形与河道已抽到 ./terrain（terrainHeight / riverDist / smooth），纳入类型检查。 */
 
   /** 脚下是什么地面：只影响脚步音色，判错也不影响玩法，故用最省事的启发式。
    *  玩家被限在城墙内（OUTER - 4 = 106 米），够不到 132 米外的河，所以没有"涉水"这一档。
