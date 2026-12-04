@@ -89,6 +89,7 @@ import { questCards, questHudRows as buildQuestRows, questRowHint } from './ques
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
 import { stepQualityTune } from './quality-tune';
+import { orbitDrag, orbitZoom, resetView } from './orbit';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -2223,8 +2224,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const dx = e.clientX - lastPointer.x;
     const dy = e.clientY - lastPointer.y;
     lastPointer = { x: e.clientX, y: e.clientY };
-    cam.yaw -= dx * 0.005;
-    cam.pitch = clamp(cam.pitch + dy * 0.0035, 0.08, 1.15);
+    Object.assign(cam, orbitDrag(cam, dx, dy));
   });
   renderer.domElement.addEventListener(
     'wheel',
@@ -2233,7 +2233,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       /* 屏风接管相机期间不准变焦：屏风铺满视野时，用户在纸面外滚两下
          会把 cam.dist 改掉，退出屏风的瞬间镜头突然弹到另一个距离。 */
       if (screens.isControlling()) return;
-      cam.dist = clamp(cam.dist + e.deltaY * 0.014, 8, 48);
+      cam.dist = orbitZoom(cam, e.deltaY).dist;
     },
     { passive: false },
   );
@@ -2370,9 +2370,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     if (e.code === 'KeyR') {
       /* 视角复位：殿内回到"肩后看公案"的构图，不要复位成城外那套 16 米远 */
-      cam.yaw = indoorActive ? player.yaw + Math.PI : 0;
-      cam.pitch = indoorActive ? 0.3 : 0.44;
-      cam.dist = indoorActive ? 4.6 : 16;
+      Object.assign(cam, resetView(indoorActive, player.yaw));
     }
     if (e.code === 'KeyC') {
       closePortalPanel();
