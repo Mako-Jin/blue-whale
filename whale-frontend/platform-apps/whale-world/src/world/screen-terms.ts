@@ -502,6 +502,36 @@ export const SCREEN_TERMS: Record<string, string> = {
   经营驾驶舱: 'Operations cockpit',
   '本期 营收 / 成本 / 利润': 'Revenue / cost / profit this period',
   '演示数据：首行带备注': 'Demo data: the first row carries a remark',
+
+  // ---- 办事（S10）：表单与动作 ----
+  新建: 'New',
+  开单: 'Create',
+  提交: 'Submit',
+  '提交中…': 'Submitting…',
+  '办理中…': 'Working…',
+  已办理: 'Done',
+  '加一行': 'Add line',
+  删: 'Remove',
+  '请选择': 'Select…',
+  主数据取不到: 'Master data unavailable',
+  审核: 'Approve',
+  取消: 'Cancel',
+  人民币: 'CNY',
+  美元: 'USD',
+  单位: 'UoM',
+  收货仓库: 'Receiving warehouse',
+  新建采购订单: 'New purchase order',
+  采购分录: 'Order lines',
+  订单已取消: 'Order cancelled',
+  采购订单已开立: 'Purchase order created',
+  '取消后不可恢复，确定取消这张单？': 'Cancelling cannot be undone. Cancel this order?',
+  '已审核，可通知供应商发货': 'Approved — you can notify the supplier',
+  // 演示主数据：表单下拉在无后端环境里也得有值可选，否则新建流程一步都走不到
+  东海铜业: 'Donghai Copper',
+  云梦木行: 'Yunmeng Timber',
+  中原铁器: 'Zhongyuan Ironworks',
+  中枢仓: 'Central warehouse',
+  东市仓: 'East market warehouse',
 };
 
 /**
@@ -530,6 +560,7 @@ export const SCREEN_TEMPLATES: Record<string, string> = {
   '分录 · {count} 行': 'Lines · {count}',
   '备注：{remark}': 'Remark: {remark}',
   '详情未能取到：{reason}': 'Could not load detail: {reason}',
+  '请填写 {field}': 'Please fill in {field}',
 };
 
 /**

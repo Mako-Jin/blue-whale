@@ -777,3 +777,149 @@ body[data-screen-engaged] .bww-speech-layer {
   border-color: rgba(181, 69, 47, 0.38);
   color: #8f2f1c;
 }
+
+/* ---------- 办事（S10）：主按钮 / 表单纸面 / 动作条 ---------- */
+/* 主按钮只在"真的会写数据"的地方出现（开单、提交），与刷新这类只读按钮
+   必须一眼可分：屏风上点错一颗按钮的代价是往库里写一条脏单。 */
+.bwsp-btn.bwsp-primary {
+  border-color: #8a5f22;
+  background: #8a5f22;
+  color: #fdf6e6;
+}
+.bwsp-btn.bwsp-primary:hover:not(:disabled) {
+  border-color: #a8702c;
+  background: #a8702c;
+  color: #fffaf0;
+}
+
+/* 页面级提示：开单成功、动作成功这类"回到列表后仍要知道"的一句话 */
+.bwsp-banner {
+  flex: 0 0 auto;
+  padding: 0.28em 0.6em;
+  border: 1px solid rgba(63, 158, 110, 0.4);
+  border-left: 2px solid #3f9e6e;
+  background: rgba(63, 158, 110, 0.1);
+  font-size: 0.78em;
+  color: #21724b;
+}
+
+.bwsp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+.bwsp-formgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.42em 0.7em;
+  flex: 0 0 auto;
+}
+.bwsp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.16em;
+  /* 不配 half 的字段占整行：备注/长文本挤半栏只会变成一行字 */
+  grid-column: span 2;
+  min-width: 0;
+}
+.bwsp-field.is-half {
+  grid-column: span 1;
+}
+.bwsp-flabel {
+  font-size: 0.74em;
+  letter-spacing: 0.06em;
+  color: rgba(74, 56, 34, 0.9);
+}
+/* 必填用符号而不是"（必填）"三个字：一行标签里加三个字，两列表单会开始折行 */
+.bwsp-flabel.is-req::after {
+  content: ' *';
+  color: #b5452f;
+}
+.bwsp-fhint {
+  font-size: 0.68em;
+  color: rgba(110, 88, 52, 0.78);
+}
+.bwsp-formgrid .bws-input {
+  font-size: 0.88em;
+  padding: 0.3em 0.45em;
+}
+.bwsp-textarea {
+  resize: none;
+  line-height: 1.4;
+}
+/* 校验失败就地标红：等提交后才弹一句"请检查输入"，人还得自己找是哪一格 */
+.bws-input.is-bad {
+  border-color: #b5452f;
+  box-shadow: 0 0 0 2px rgba(181, 69, 47, 0.14);
+}
+
+.bwsp-formlines {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.bwsp-formbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.bwsp-formtable {
+  font-size: 0.78em;
+}
+.bwsp-formtable td {
+  padding: 0.14em 0.28em;
+}
+.bwsp-formtable .bws-input {
+  font-size: 0.96em;
+  padding: 0.16em 0.34em;
+}
+.bwsp-lineops {
+  width: 3.2em;
+  text-align: right;
+}
+.bwsp-formfoot {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  flex: 0 0 auto;
+  padding-top: 0.3em;
+  border-top: 1px solid rgba(120, 92, 52, 0.16);
+}
+.bwsp-formmsg {
+  font-size: 0.76em;
+  color: rgba(96, 74, 42, 0.86);
+}
+.bwsp-formmsg.is-bad {
+  color: #8f2f1c;
+}
+
+/* 详情底部动作条：与"返回列表"分开，靠右，避免与只读导航混成一排 */
+.bwsp-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  margin-top: 0.8em;
+  padding-top: 0.5em;
+  border-top: 1px solid rgba(120, 92, 52, 0.16);
+}
+.bwsp-act.is-good {
+  border-color: rgba(63, 158, 110, 0.55);
+  color: #21724b;
+}
+.bwsp-act.is-warn {
+  border-color: rgba(201, 150, 47, 0.6);
+  color: #8a6416;
+}
+.bwsp-act.is-bad {
+  border-color: rgba(181, 69, 47, 0.5);
+  color: #8f2f1c;
+}
+.bwsp-note.is-good {
+  color: #21724b;
+}
+.bwsp-note.is-bad {
+  color: #8f2f1c;
+}

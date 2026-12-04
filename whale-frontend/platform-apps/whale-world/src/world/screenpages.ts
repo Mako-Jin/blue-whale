@@ -59,6 +59,125 @@ export interface ScreenStatusStyle {
   tone: 'good' | 'warn' | 'bad' | 'flat';
 }
 
+/**
+ * 表单控件种类。
+ *
+ * <p>`select` 的选项要么写死（币种这类枚举），要么由 {@link ScreenFieldSpec#optionsPath}
+ * 远程取（供应商、仓库这类主数据）。不给自由文本：主键填错只会在提交后报一句
+ * "供应商不存在"，而屏风上没有第二个地方能让他改对。</p>
+ */
+export type ScreenFieldKind = 'text' | 'number' | 'date' | 'select' | 'textarea';
+
+/** 新建表单里的一个字段 */
+export interface ScreenFieldSpec {
+  /** 提交时的字段名，与后端命令对象对齐 */
+  key: string;
+  label: string;
+  /** 控件种类，缺省 `text` */
+  kind?: ScreenFieldKind;
+  /** 必填：空值就地标红，不发请求 */
+  required?: boolean;
+  placeholder?: string;
+  /** 字段下方的一句说明（写"为什么"而不是重复标签） */
+  hint?: string;
+  /** 数字下限（数量/单价不能为负） */
+  min?: number;
+  /** 数字步进 */
+  step?: string;
+  /** 静态选项（kind=select 时用） */
+  options?: { value: string; label: string }[];
+  /**
+   * 远程选项接口：GET 一页主数据后按 valueKey/labelKey 取值。
+   *
+   * <p>只在表单打开时取一次，失败就退化成空下拉并给一句提示——主数据取不到
+   * 时整张表单不该打不开，玩家至少还能看到"新建"这件事存在。</p>
+   */
+  optionsPath?: string;
+  /** 远程选项的取值字段，缺省 `id` */
+  optionsValueKey?: string;
+  /** 远程选项的显示字段，缺省 `name` */
+  optionsLabelKey?: string;
+  /** 默认值 */
+  value?: string;
+  /** 占半栏（两列栅格）；不填占整行 */
+  half?: boolean;
+}
+
+/** 分录块里的一个字段 */
+export interface ScreenLineFieldSpec {
+  key: string;
+  label: string;
+  /** 只开放文本/数字/日期：分录一行放不下下拉与长文本 */
+  kind?: 'text' | 'number' | 'date';
+  required?: boolean;
+  /** 列宽，例如 `22%` */
+  width?: string;
+  align?: 'left' | 'right';
+  /** 默认值（新加一行时填什么） */
+  value?: string;
+}
+
+/** 新建单据的表单规格 */
+export interface ScreenFormSpec {
+  /** 面板标题，例如「新建采购订单」 */
+  title: string;
+  /** 提交路径（POST JSON） */
+  path: string;
+  /** 提交要求的权限码；缺它就不显示「新建」按钮 */
+  permission?: string;
+  /** 主表字段 */
+  fields: ScreenFieldSpec[];
+  /**
+   * 可重复分录块。
+   *
+   * <p>采购订单、收货单这类单据的 `lines` 是 `@NotEmpty` 的，不能只交主表；
+   * 而"一张单几行"事前不知道，所以必须能增删。不配就是普通单表表单。</p>
+   */
+  lines?: {
+    label: string;
+    /** 最少行数，缺省 1（0 允许时不配 lines 更省事） */
+    min?: number;
+    /** 最多行数，缺省 20：屏风上再多人也不会填，超过只是把小表撑成滚轮 */
+    max?: number;
+    fields: ScreenLineFieldSpec[];
+  };
+  /** 提交按钮文字，缺省「提交」 */
+  submitLabel?: string;
+  /** 成功提示，缺省「已提交」 */
+  doneText?: string;
+}
+
+/**
+ * 详情页上的一行动作（审核、取消、收货……）。
+ *
+ * <p><b>为什么动作要带 `when`。</b>草稿单露一个"取消"是合理的，已收货单露
+ * "审核"就是错的——后端会拒，玩家会以为是屏风坏了。按状态决定"出不出现"，
+ * 比出现后置灰更省一次往返，也省一句解释。</p>
+ */
+export interface ScreenActionSpec {
+  key: string;
+  label: string;
+  /** 按钮色调：good 通过 / bad 取消 / warn 需要留意 / flat 普通 */
+  tone?: 'good' | 'warn' | 'bad' | 'flat';
+  /** 要求的权限码；缺它这个按钮不出现 */
+  permission?: string;
+  /** 请求路径（POST，无体） */
+  path: (row: Record<string, unknown>) => string;
+  /** 只在该行满足条件时出现；缺省恒出现 */
+  when?: (row: Record<string, unknown>) => boolean;
+  /** 二次确认文案；缺省不确认（只给不可撤销的动作配） */
+  confirm?: string;
+  /** 成功提示，缺省「已办理」 */
+  doneText?: string;
+  /**
+   * 成功后该行应变成的状态码。
+   *
+   * <p>只用于演示数据与"立刻重绘"：真链路的下一状态以后端返回为准，
+   * 我们不去猜状态机。</p>
+   */
+  nextStatus?: string;
+}
+
 /** 一张列表页 */
 export interface ScreenListPageSpec {
   /** 与 `/overview` 的 `links[].key` 对齐；未在概览里登记的也能单独打开 */
@@ -123,6 +242,14 @@ export interface ScreenListPageSpec {
    * 才成立；不配它就是"列表行即详情"，行为与以前完全一致。</p>
    */
   detailList?: ScreenDetailListSpec;
+  /**
+   * 新建表单：配上就有「新建」按钮，提交走 `POST {path}`。
+   *
+   * <p>不配就是纯台账——不是每张表都该能开单（审计日志、登录历史天生只读）。</p>
+   */
+  create?: ScreenFormSpec;
+  /** 详情页动作（审核 / 取消 / 收货 …）；空数组等于只读 */
+  actions?: ScreenActionSpec[];
   /** 详情页标题用的字段，缺省第一列 */
   titleKey?: string;
 }
@@ -204,6 +331,84 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
   ],
   lineSource: 'lines',
   titleKey: 'docNo',
+  /* 建单（S10）：采购订单是"主表 + 分录"的单据，光有主表会被 `@NotEmpty` 拒；
+     所以这里同时配了可增删的分录块。供应商与仓库取远程主数据——采购单上
+     填的是主键，让人手打主键只会填错。 */
+  create: {
+    title: '新建采购订单',
+    path: '/erp/v1/scm/purchase-order',
+    permission: 'sys:erp:purchase:add',
+    fields: [
+      {
+        key: 'supplierId',
+        label: '供应商',
+        kind: 'select',
+        required: true,
+        optionsPath: '/erp/v1/supplier/page',
+        optionsLabelKey: 'name',
+      },
+      {
+        key: 'warehouseId',
+        label: '收货仓库',
+        kind: 'select',
+        required: true,
+        optionsPath: '/erp/v1/master-data/warehouse/page',
+        optionsLabelKey: 'name',
+      },
+      { key: 'docDate', label: '单据日期', kind: 'date', required: true, half: true },
+      { key: 'expectedDate', label: '预计到货', kind: 'date', half: true },
+      {
+        key: 'currency',
+        label: '币种',
+        kind: 'select',
+        half: true,
+        value: 'CNY',
+        options: [
+          { value: 'CNY', label: '人民币' },
+          { value: 'USD', label: '美元' },
+        ],
+      },
+      { key: 'remark', label: '备注', kind: 'textarea', half: true },
+    ],
+    lines: {
+      label: '采购分录',
+      min: 1,
+      max: 12,
+      fields: [
+        { key: 'itemCode', label: '物料编码', required: true, width: '30%' },
+        { key: 'quantity', label: '数量', kind: 'number', required: true, width: '18%', align: 'right', value: '1' },
+        { key: 'unitPrice', label: '单价', kind: 'number', width: '18%', align: 'right' },
+        { key: 'uom', label: '单位', width: '16%' },
+      ],
+    },
+    submitLabel: '开单',
+    doneText: '采购订单已开立',
+  },
+  /* 能办的事就挂在这张单上：草稿可审核、可取消，已审核只能取消。
+     已收货/已关闭不露按钮——那两种状态后端会拒，露出来等于骗人。 */
+  actions: [
+    {
+      key: 'approve',
+      label: '审核',
+      tone: 'good',
+      permission: 'sys:erp:purchase:approve',
+      path: (row) => `/erp/v1/scm/purchase-order/${String(row.id ?? '')}/approve`,
+      when: (row) => row.status === 'DRAFT',
+      doneText: '已审核，可通知供应商发货',
+      nextStatus: 'APPROVED',
+    },
+    {
+      key: 'cancel',
+      label: '取消',
+      tone: 'bad',
+      permission: 'sys:erp:purchase:cancel',
+      path: (row) => `/erp/v1/scm/purchase-order/${String(row.id ?? '')}/cancel`,
+      when: (row) => row.status === 'DRAFT' || row.status === 'APPROVED',
+      confirm: '取消后不可恢复，确定取消这张单？',
+      doneText: '订单已取消',
+      nextStatus: 'CANCELLED',
+    },
+  ],
 };
 
 /**

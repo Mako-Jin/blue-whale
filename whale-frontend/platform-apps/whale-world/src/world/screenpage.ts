@@ -1,5 +1,5 @@
 /**
- * 屏风业务页（S4 / T4.5）：把一个"真业务页"装进屏风里。
+ * 屏风业务页（S4 / T4.5 只读台账 → S10 可办事）：把一个"真业务页"装进屏风里。
  *
  * <p>与数据厅（`datahall.ts`）的分工：数据厅是<b>只读</b>的 3D 展厅，画在 Canvas 上；
  * 屏风页是<b>可交互</b>的真 DOM —— 搜索框能输入中文、表格能滚、行能点、
@@ -9,6 +9,10 @@
  * 每殿都手写一张页，三周后就是 21 套各不相同的表格与分页逻辑。这里把
  * "取数 / 筛选 / 分页 / 详情 / 降级"做成一次，接入成本降为
  * {@link ScreenListPageSpec} 一条配置（见 `screenpages.ts`）。</p>
+ *
+ * <p>S10 起这台渲染器也<b>能办事</b>：{@link ScreenFormSpec} 生成一张纸面表单
+ * （主表字段 + 可增删分录），{@link ScreenActionSpec} 在详情页挂上审核/取消这类
+ * 状态动作。写操作与读共用 `worldApi` 的失败口径，403 说的是同一句"无此殿凭据"。</p>
  *
  * <p><b>三条硬约束</b>（与 `overview.ts` 同口径，都是踩过的坑）：</p>
  * <ol>
@@ -22,10 +26,16 @@
 import { fetchOverview, formatKpiValue, formatValue, type OverviewResult } from './overview';
 import { currentLocale } from './uiLang';
 import type { OverviewChart, OverviewSnapshot } from './overview.types';
-import type { ScreenColumn, ScreenListPageSpec } from './screenpages';
+import type {
+  ScreenActionSpec,
+  ScreenColumn,
+  ScreenFieldSpec,
+  ScreenFormSpec,
+  ScreenListPageSpec,
+} from './screenpages';
 import type { ScreenTone } from './screen';
 import { t, tf } from './screen-terms';
-import { worldGet } from './worldApi';
+import { worldGet, worldPost } from './worldApi';
 
 /* ---------------------------------------------------------------- 类型 */
 
@@ -77,6 +87,10 @@ export interface ScreenPageProbe {
     error: string;
   };
   detail: { open: boolean; title: string; fields: number; lines: number; state: string };
+  /** 新建表单：字段/分录行数与忙态，e2e 用来确认"表单真的开了、真的在交" */
+  form: { open: boolean; busy: boolean; fields: number; lines: number; error: string; done: string };
+  /** 详情动作：露出几个按钮、正在办哪个、上次办成的提示 */
+  actions: { available: number; busy: string | null; error: string; done: string };
 }
 
 /** 屏风页句柄 */
@@ -243,6 +257,25 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   /** 已铺过状态选项的页 key：切页时重建，避免"长度相同但选项不同"的脏下拉 */
   let statusPageKey: string | null = null;
 
+  /** 新建表单：open 期间列表与详情都让位，屏风上只留这一张纸 */
+  let form: { open: boolean; busy: boolean; error: string; done: string } = {
+    open: false,
+    busy: false,
+    error: '',
+    done: '',
+  };
+  /** 当前打开的表单规格：提交途中切页不会把规格一起换掉 */
+  let formSpec: ScreenFormSpec | null = null;
+  /** 详情动作的瞬时状态：busy 存动作 key，"点了哪个按钮"才亮得准 */
+  let act: { busy: string | null; done: string; error: string } = {
+    busy: null,
+    done: '',
+    error: '',
+  };
+  /** 页面级提示（开单成功这类"回到列表后还得知道"的一句话） */
+  let notice = '';
+  let noticeTimer: number | null = null;
+
   /* ---- DOM 骨架 ---- */
   const root = h('div', 'bwsp');
   const kpiBox = h('div', 'bwsp-kpis');
@@ -253,10 +286,15 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   search.type = 'text';
   search.placeholder = t('搜索…');
   const statusSel = h('select', 'bws-input bwsp-status');
+  /* 「新建」只在配置了 create 的页出现：审计日志、登录历史这类天生只读的台账
+     多一个灰按钮只是噪音。权限不足时整颗按钮收起来，而不是点了才说没权限。 */
+  const createBtn = h('button', 'bwsp-btn bwsp-primary bwsp-new', t('新建'));
+  createBtn.type = 'button';
+  createBtn.hidden = true;
   const refreshBtn = h('button', 'bwsp-btn', t('刷新'));
   refreshBtn.type = 'button';
   const countEl = h('span', 'bwsp-count', '');
-  tool.append(search, statusSel, refreshBtn, countEl);
+  tool.append(search, statusSel, createBtn, refreshBtn, countEl);
 
   const mainBox = h('div', 'bwsp-main');
   const tableWrap = h('div', 'bwsp-tablewrap');
@@ -284,7 +322,27 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
   const detailBody = h('div', 'bwsp-dbody');
   detailBox.append(detailHead, detailBody);
 
-  root.append(kpiBox, chartBox, tabsBox, tool, mainBox, detailBox);
+  /* 新建表单：与详情同一块版面（一张纸、一个返回），只是中间换成可填的格子。
+     不复用详情容器——详情是只读渲染，混进去以后"什么时候该清空"会变得难判。 */
+  const formBox = h('section', 'bwsp-detail bwsp-form');
+  const formHead = h('div', 'bwsp-dhead');
+  const formBack = h('button', 'bwsp-btn', t('← 返回列表'));
+  formBack.type = 'button';
+  const formTitle = h('b', 'bwsp-dtitle', '');
+  formHead.append(formBack, formTitle);
+  const formFields = h('div', 'bwsp-formgrid');
+  const formLinesWrap = h('div', 'bwsp-formlines');
+  const formFoot = h('div', 'bwsp-formfoot');
+  const formSubmit = h('button', 'bwsp-btn bwsp-primary', t('提交'));
+  formSubmit.type = 'button';
+  const formMsg = h('div', 'bwsp-formmsg', '');
+  formFoot.append(formSubmit, formMsg);
+  formBox.append(formHead, formFields, formLinesWrap, formFoot);
+
+  const banner = h('div', 'bwsp-banner', '');
+  banner.style.display = 'none';
+
+  root.append(kpiBox, chartBox, tabsBox, tool, banner, mainBox, detailBox, formBox);
   body.appendChild(root);
 
   /* ---- 请求 ---- */
@@ -295,6 +353,16 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       token: options.getToken(),
       timeoutMillis,
       query: params,
+    });
+    return { ok: result.ok, status: result.status, data: result.data, error: result.message };
+  }
+
+  /** 发一次 POST：与 GET 共用 thrownless 口径，调用方照旧只看 ok/message */
+  async function postJson(path: string, payload?: unknown): Promise<JsonResult> {
+    const result = await worldPost(path, {
+      token: options.getToken(),
+      timeoutMillis,
+      body: payload,
     });
     return { ok: result.ok, status: result.status, data: result.data, error: result.message };
   }
@@ -388,6 +456,11 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         keyword = '';
         search.value = '';
         detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+        // 换页等于换台账：上一页的成功提示与表单不该跟过来
+        act = { busy: null, done: '', error: '' };
+        form = { open: false, busy: false, error: '', done: '' };
+        formSpec = null;
+        notice = '';
         paintTabs();
         paintTool();
         void loadList();
@@ -577,6 +650,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     search.hidden = !spec?.keywordParam;
     if (spec?.searchPlaceholder) search.placeholder = t(spec.searchPlaceholder);
     statusSel.hidden = !spec?.statusParam;
+    createBtn.hidden = !spec?.create || lacksPermission(spec.create.permission, options);
     if (spec?.statuses && statusPageKey !== spec.key) {
       statusPageKey = spec.key;
       statusSel.replaceChildren();
@@ -753,18 +827,27 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     const denied = Boolean(spec) && lacksPermission(spec?.permission, options);
     const showEmpty = listState !== 'ready' || rows.length === 0;
 
-    detailBox.style.display = detail.open ? '' : 'none';
-    tableWrap.style.display = detail.open ? 'none' : '';
-    pager.style.display = detail.open ? 'none' : '';
-    emptyBox.style.display = detail.open ? 'none' : '';
-    /* 详情态收起 KPI/图表/标签/工具栏：大屏只有 620px 高，留着它们
-       分录表会被挤到屏幕外——详情本来就该占满整块屏。 */
-    const chrome = detail.open ? 'none' : '';
+    /* 三种版面互斥：列表 / 详情 / 表单。表单独占整块屏——填单时旁边还挂着
+       KPI 与图表，会让人以为那是个浮层，填一半就被数字分心。 */
+    const formOpen = form.open && formSpec !== null;
+    formBox.style.display = formOpen ? '' : 'none';
+    mainBox.style.display = formOpen ? 'none' : '';
+    detailBox.style.display = formOpen || !detail.open ? 'none' : '';
+    banner.style.display = formOpen || detail.open || !notice ? 'none' : '';
+    banner.textContent = notice;
+    const chrome = formOpen || detail.open ? 'none' : '';
     kpiBox.style.display = chrome;
     chartBox.style.display = chrome;
     tabsBox.style.display = chrome;
     tool.style.display = chrome;
+    if (formOpen) {
+      paintForm();
+      return;
+    }
 
+    tableWrap.style.display = detail.open ? 'none' : '';
+    pager.style.display = detail.open ? 'none' : '';
+    emptyBox.style.display = detail.open ? 'none' : '';
     if (!detail.open) {
       if (!spec) {
         emptyBox.textContent = t('本殿暂无可用页面');
@@ -815,6 +898,294 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       default:
         return t('暂无数据');
     }
+  }
+
+  /* ---- 新建表单 ---- */
+
+  /** 页面级提示：开单成功后回到列表，得有一句话告诉人"成了" */
+  function showNotice(text: string): void {
+    notice = text;
+    if (noticeTimer !== null) window.clearTimeout(noticeTimer);
+    noticeTimer = window.setTimeout(() => {
+      notice = '';
+      noticeTimer = null;
+      paintMain();
+    }, 6_000);
+    paintMain();
+  }
+
+  function openForm(): void {
+    const spec = activeSpec();
+    if (!spec?.create || lacksPermission(spec.create.permission, options)) return;
+    formSpec = spec.create;
+    form = { open: true, busy: false, error: '', done: '' };
+    detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+    act = { busy: null, done: '', error: '' };
+    paintMain();
+  }
+
+  function closeForm(): void {
+    form = { open: false, busy: false, error: '', done: '' };
+    formSpec = null;
+    paintMain();
+  }
+
+  /** 一个主表字段的控件：下拉/文本域/数字/日期都从这里出，校验靠 data-field 找回来 */
+  function fieldControl(field: ScreenFieldSpec): HTMLElement {
+    if (field.kind === 'select') {
+      const select = h('select', 'bws-input');
+      select.dataset.field = field.key;
+      select.appendChild(new Option(t('请选择'), ''));
+      for (const item of field.options ?? []) {
+        select.appendChild(new Option(t(item.label), item.value));
+      }
+      if (field.value !== undefined) select.value = field.value;
+      if (field.optionsPath) void fillRemoteOptions(select, field);
+      return select;
+    }
+    if (field.kind === 'textarea') {
+      const area = h('textarea', 'bws-input bwsp-textarea');
+      area.rows = 2;
+      area.dataset.field = field.key;
+      if (field.placeholder) area.placeholder = t(field.placeholder);
+      if (field.value !== undefined) area.value = field.value;
+      return area;
+    }
+    const input = h('input', 'bws-input');
+    input.type = field.kind === 'number' ? 'number' : field.kind === 'date' ? 'date' : 'text';
+    input.dataset.field = field.key;
+    if (field.min !== undefined) input.min = String(field.min);
+    if (field.step) input.step = field.step;
+    if (field.placeholder) input.placeholder = t(field.placeholder);
+    if (field.value !== undefined) input.value = field.value;
+    return input;
+  }
+
+  /**
+   * 异步填下拉选项（供应商、仓库这类主数据）。
+   *
+   * <p>取不到就留一句"主数据取不到"，而不是让整张表单打不开：至少人还知道
+   * 这个功能存在、也看得见问题出在主数据上。</p>
+   */
+  async function fillRemoteOptions(select: HTMLSelectElement, field: ScreenFieldSpec): Promise<void> {
+    const path = field.optionsPath;
+    if (!path) return;
+    if (mocked) {
+      const demo = mockMasterOptions(field.key);
+      for (const item of demo) select.appendChild(new Option(item.label, item.value));
+      return;
+    }
+    const result = await getJson(path, { current: '1', size: '50' });
+    if (disposed) return;
+    const payload = result.data as { records?: Row[] } | Row[] | null;
+    const list = Array.isArray(payload) ? payload : (payload?.records ?? []);
+    if (!result.ok || list.length === 0) {
+      select.options[0].text = t('主数据取不到');
+      return;
+    }
+    const valueKey = field.optionsValueKey ?? 'id';
+    const labelKey = field.optionsLabelKey ?? 'name';
+    for (const row of list) {
+      const value = String(row[valueKey] ?? '');
+      if (!value) continue;
+      select.appendChild(new Option(String(row[labelKey] ?? value), value));
+    }
+  }
+
+  /** 分录的一行：输入框 + 删除；删到下限以下自动补一行，免得留下一张空单 */
+  function lineRow(lines: NonNullable<ScreenFormSpec['lines']>): HTMLElement {
+    const tr = h('tr', 'bwsp-formline');
+    for (const field of lines.fields) {
+      const td = h('td');
+      if (field.width) td.style.width = field.width;
+      if (field.align === 'right') td.style.textAlign = 'right';
+      const input = h('input', 'bws-input');
+      input.type = field.kind === 'number' ? 'number' : field.kind === 'date' ? 'date' : 'text';
+      input.dataset.field = field.key;
+      if (field.kind === 'number') input.min = '0';
+      if (field.value !== undefined) input.value = field.value;
+      td.appendChild(input);
+      tr.appendChild(td);
+    }
+    const ops = h('td', 'bwsp-lineops');
+    const del = h('button', 'bwsp-btn', t('删'));
+    del.type = 'button';
+    del.addEventListener('click', () => {
+      const tbodyEl = tr.parentElement;
+      tr.remove();
+      const min = lines.min ?? 1;
+      if (tbodyEl && tbodyEl.querySelectorAll('tr.bwsp-formline').length < min) {
+        tbodyEl.appendChild(lineRow(lines));
+      }
+    });
+    ops.appendChild(del);
+    tr.appendChild(ops);
+    return tr;
+  }
+
+  function paintForm(): void {
+    const spec = formSpec;
+    if (!spec) return;
+    formTitle.textContent = t(spec.title);
+    formSubmit.textContent = t(spec.submitLabel ?? '提交');
+
+    formFields.replaceChildren();
+    for (const field of spec.fields) {
+      const cell = h('div', `bwsp-field${field.half ? ' is-half' : ''}`);
+      const label = h('span', 'bwsp-flabel', t(field.label));
+      if (field.required) label.classList.add('is-req');
+      cell.append(label, fieldControl(field));
+      if (field.hint) cell.appendChild(h('span', 'bwsp-fhint', t(field.hint)));
+      formFields.appendChild(cell);
+    }
+
+    formLinesWrap.replaceChildren();
+    formLinesWrap.hidden = !spec.lines;
+    if (spec.lines) {
+      const bar = h('div', 'bwsp-formbar');
+      bar.appendChild(h('span', 'bwsp-h5', t(spec.lines.label)));
+      const add = h('button', 'bwsp-btn', t('加一行'));
+      add.type = 'button';
+      add.addEventListener('click', () => {
+        const tbodyEl = formLinesWrap.querySelector('tbody');
+        if (!tbodyEl) return;
+        if (tbodyEl.querySelectorAll('tr.bwsp-formline').length >= (spec.lines?.max ?? 20)) return;
+        tbodyEl.appendChild(lineRow(spec.lines!));
+      });
+      bar.appendChild(add);
+      formLinesWrap.appendChild(bar);
+
+      const tableEl = h('table', 'bws-list bwsp-formtable');
+      const head = h('thead');
+      const headRow = h('tr');
+      for (const field of spec.lines.fields) {
+        const th = h('th', '', t(field.label));
+        if (field.width) th.style.width = field.width;
+        if (field.align === 'right') th.style.textAlign = 'right';
+        headRow.appendChild(th);
+      }
+      // 多出的这一列是删除按钮的位置：不给表头文字，否则屏风上会出现一个无意义的空格
+      headRow.appendChild(h('th', '', ''));
+      head.appendChild(headRow);
+      const tbodyEl = h('tbody');
+      const count = Math.max(spec.lines.min ?? 1, 1);
+      for (let i = 0; i < count; i += 1) tbodyEl.appendChild(lineRow(spec.lines));
+      tableEl.append(head, tbodyEl);
+      formLinesWrap.appendChild(tableEl);
+    }
+    paintFormMsg();
+  }
+
+  /** 只更新提交态与提示：重绘整张表单会把人已经填好的值清空 */
+  function paintFormMsg(): void {
+    formSubmit.disabled = form.busy;
+    formMsg.className = `bwsp-formmsg${form.error ? ' is-bad' : ''}`;
+    formMsg.textContent = form.busy ? t('提交中…') : form.error ? t(form.error) : '';
+  }
+
+  /**
+   * 收集表单值并做就地校验。
+   *
+   * <p>返回 `bad` 而不是直接弹提示：调用方决定提示放哪（表单底部），
+   * 校验本身不碰 DOM 状态，e2e 才能在无后端环境下断言"必填拦住了"。</p>
+   */
+  function formValues(): { body: Row | null; bad: string } {
+    const spec = formSpec;
+    if (!spec) return { body: null, bad: '' };
+    const body: Row = {};
+    let bad = '';
+
+    for (const field of spec.fields) {
+      const control = formFields.querySelector<HTMLInputElement>(`[data-field="${field.key}"]`);
+      if (!control) continue;
+      const raw = control.value.trim();
+      if (raw === '') {
+        control.classList.toggle('is-bad', Boolean(field.required));
+        if (field.required && !bad) bad = field.label;
+        continue;
+      }
+      control.classList.remove('is-bad');
+      if (field.kind === 'number') {
+        const value = Number(raw);
+        if (!Number.isFinite(value) || (field.min !== undefined && value < field.min)) {
+          control.classList.add('is-bad');
+          if (!bad) bad = field.label;
+          continue;
+        }
+        body[field.key] = value;
+      } else if (field.kind === 'select') {
+        // 主键类下拉：能转数字就转——后端是 @NotNull Long，字符串能过但不该赌
+        body[field.key] = /^\d+$/.test(raw) ? Number(raw) : raw;
+      } else {
+        body[field.key] = raw;
+      }
+    }
+
+    if (spec.lines) {
+      const trs = [...formLinesWrap.querySelectorAll<HTMLElement>('tr.bwsp-formline')];
+      const lines: Row[] = [];
+      for (const tr of trs) {
+        const line: Row = {};
+        let filled = false;
+        for (const field of spec.lines.fields) {
+          const control = tr.querySelector<HTMLInputElement>(`[data-field="${field.key}"]`);
+          const raw = control?.value.trim() ?? '';
+          if (raw) filled = true;
+          if (raw === '') {
+            control?.classList.toggle('is-bad', Boolean(field.required));
+            if (field.required && !bad) bad = field.label;
+            continue;
+          }
+          control?.classList.remove('is-bad');
+          line[field.key] = field.kind === 'number' ? Number(raw) : raw;
+        }
+        // 整行没动的空行不提交：加了行却没填是手误，不是"要一条空分录"
+        if (filled) lines.push(line);
+      }
+      if (lines.length < (spec.lines.min ?? 1) && !bad) bad = spec.lines.label;
+      body.lines = lines;
+    }
+    return { body, bad };
+  }
+
+  async function submitForm(): Promise<void> {
+    const spec = formSpec;
+    if (!spec || form.busy) return;
+    const { body, bad } = formValues();
+    if (!body || bad) {
+      form = { ...form, error: tf('请填写 {field}', { field: t(bad) }) };
+      paintFormMsg();
+      return;
+    }
+
+    form = { ...form, busy: true, error: '', done: '' };
+    paintFormMsg();
+    const doneText = spec.doneText ?? '已提交';
+
+    if (mocked) {
+      mockCreate(body);
+      form = { open: false, busy: false, error: '', done: doneText };
+      formSpec = null;
+      applyMockPage();
+      paintMain();
+      showNotice(doneText);
+      return;
+    }
+
+    const result = await postJson(spec.path, body);
+    if (disposed) return;
+    if (!result.ok) {
+      // 表单不关：后端说"为什么不成"（供应商停用、日期早于账期…）时，
+      // 人还得在原表单上改，关掉就等于让他从头再填一遍
+      form = { ...form, busy: false, error: result.error };
+      paintFormMsg();
+      return;
+    }
+    form = { open: false, busy: false, error: '', done: doneText };
+    formSpec = null;
+    await refresh();
+    if (disposed) return;
+    showNotice(doneText);
   }
 
   /* ---- 详情 ---- */
@@ -956,11 +1327,81 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         h('p', 'bwsp-note', tf('详情未能取到：{reason}', { reason: t(detail.error) })),
       );
     }
+    const bar = actionBar(row);
+    if (bar) detailBody.appendChild(bar);
+  }
+
+  /**
+   * 详情底部的动作条（审核 / 取消 …）。
+   *
+   * <p>按状态过滤而不是全部列出置灰：坐在对面的人看到"已收货"的单上还有
+   * 一颗灰"审核"，只会想"这屏坏了"。不适用就不出现。</p>
+   */
+  function actionBar(row: Row): HTMLElement | null {
+    const spec = activeSpec();
+    const actions = (spec?.actions ?? []).filter(
+      (item) => (!item.when || item.when(row)) && !lacksPermission(item.permission, options),
+    );
+    if (actions.length === 0 && !act.done && !act.error) return null;
+    const box = h('div', 'bwsp-actions');
+    for (const item of actions) {
+      const btn = h(
+        'button',
+        `bwsp-btn bwsp-act is-${item.tone ?? 'flat'}`,
+        act.busy === item.key ? t('办理中…') : t(item.label),
+      );
+      btn.type = 'button';
+      btn.dataset.action = item.key;
+      btn.disabled = act.busy !== null;
+      btn.addEventListener('click', () => void runAction(item, row));
+      box.appendChild(btn);
+    }
+    if (act.done) box.appendChild(h('span', 'bwsp-note is-good', t(act.done)));
+    if (act.error) box.appendChild(h('span', 'bwsp-note is-bad', t(act.error)));
+    return box;
+  }
+
+  /** 办一个动作：确认 → POST → 重取列表与详情。失败留在原地，成功留一句话 */
+  async function runAction(item: ScreenActionSpec, row: Row): Promise<void> {
+    if (act.busy !== null) return;
+    // 不可撤销的动作才配 confirm；只读的审核也弹一次，免得误触
+    if (item.confirm && !window.confirm(t(item.confirm))) return;
+
+    act = { busy: item.key, done: '', error: '' };
+    paintDetail();
+
+    if (mocked) {
+      // 演示数据：本地改状态，证明"动作 → 重绘"这条链路是通的
+      if (item.nextStatus) row.status = item.nextStatus;
+      act = { busy: null, done: item.doneText ?? '已办理', error: '' };
+      paintDetail();
+      return;
+    }
+
+    const result = await postJson(item.path(row));
+    if (disposed) return;
+    if (!result.ok) {
+      act = { busy: null, done: '', error: result.error };
+      paintDetail();
+      return;
+    }
+    act = { busy: null, done: item.doneText ?? '已办理', error: '' };
+    // 办完状态变了：列表里的灯色与详情的按钮都得跟着变，不能靠本地猜
+    await refresh();
+    if (disposed) return;
+    if (detail.open) {
+      await openDetail(detail.row ?? row);
+      if (disposed) return;
+      // openDetail 会重置动作提示，成功那一句要放回去
+      act = { busy: null, done: item.doneText ?? '已办理', error: '' };
+    }
+    paintMain();
   }
 
   async function openDetail(row: Row): Promise<void> {
     const spec = activeSpec();
     if (!spec) return;
+    act = { busy: null, done: '', error: '' };
     detail = { open: true, row, data: row, list: null, state: 'ready', error: '' };
     paintMain();
     if (!spec.detailPath || mocked) return;
@@ -1118,9 +1559,25 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     void refresh();
   });
 
+  createBtn.addEventListener('click', () => {
+    if (!engaged()) return;
+    openForm();
+  });
+
+  formBack.addEventListener('click', () => {
+    if (!engaged()) return;
+    closeForm();
+  });
+
+  formSubmit.addEventListener('click', () => {
+    if (!engaged()) return;
+    void submitForm();
+  });
+
   backBtn.addEventListener('click', () => {
     if (!engaged()) return;
     detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+    act = { busy: null, done: '', error: '' };
     paintMain();
   });
 
@@ -1145,9 +1602,12 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     // 控件文案是挂载时创建的一次性节点，不重绘就得单独改
     search.placeholder = t('搜索…');
     refreshBtn.textContent = t('刷新');
+    createBtn.textContent = t('新建');
     prevBtn.textContent = t('上一页');
     nextBtn.textContent = t('下一页');
     backBtn.textContent = t('← 返回列表');
+    formBack.textContent = t('← 返回列表');
+    formSubmit.textContent = t(formSpec?.submitLabel ?? '提交');
     paintTabs();
     paintOverview();
     paintTool();
@@ -1201,6 +1661,59 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     };
   }
 
+  /**
+   * 演示用的主数据（仅 ?debug=1 注入）。
+   *
+   * <p>为什么连主数据都要假一份：真实链路的表单靠"远程下拉"才能提交，
+   * 没有这份假主数据，无后端环境里表单永远停在"主数据取不到"，
+   * 新建流程一步都走不到，也就没法当回归用例。</p>
+   */
+  function mockMasterOptions(key: string): { value: string; label: string }[] {
+    if (key === 'supplierId') {
+      return ['东海铜业', '云梦木行', '中原铁器'].map((name, index) => ({
+        value: String(index + 1),
+        label: t(name),
+      }));
+    }
+    return ['中枢仓', '东市仓'].map((name, index) => ({
+      value: String(index + 1),
+      label: t(name),
+    }));
+  }
+
+  /** 演示建单：按提交的主表 + 分录拼一行塞到列表头部，顺着 id 取一个像样的单号 */
+  function mockCreate(body: Row): void {
+    if (!mockData) return;
+    const id = Math.max(0, ...mockData.map((row) => Number(row.id) || 0)) + 1;
+    const lines = Array.isArray(body.lines) ? (body.lines as Row[]) : [];
+    const amount = lines.reduce(
+      (sum, line) => sum + Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0),
+      0,
+    );
+    const supplierId = String(body.supplierId ?? '');
+    const supplier =
+      mockMasterOptions('supplierId').find((item) => item.value === supplierId)?.label ?? '—';
+    const today = new Date().toISOString().slice(0, 10);
+    mockData.unshift({
+      id,
+      docNo: `PO-${today.slice(0, 7).replace('-', '')}-${String(id).slice(-4)}`,
+      supplierName: supplier,
+      docDate: String(body.docDate ?? today),
+      expectedDate: body.expectedDate ?? '',
+      status: 'DRAFT',
+      currency: body.currency ?? 'CNY',
+      totalAmount: amount,
+      receivedAmount: 0,
+      remark: body.remark ?? '',
+      lines: lines.map((line, index) => ({
+        ...line,
+        lineNo: index + 1,
+        // 行金额自己算：分录里 quantity/unitPrice 有值而 amount 是 0，看起来像算错了
+        amount: Number(line.quantity ?? 0) * Number(line.unitPrice ?? 0),
+      })),
+    });
+  }
+
   function mockRows(): Row[] {
     const statuses = ['DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
     const suppliers = ['东海铜业', '云梦木行', '中原铁器', '江南丝坊', '西凉马场'];
@@ -1242,6 +1755,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       LIVE_PAGES.delete(handle);
       if (refreshTimer !== null) window.clearInterval(refreshTimer);
       if (keywordTimer !== null) window.clearTimeout(keywordTimer);
+      if (noticeTimer !== null) window.clearTimeout(noticeTimer);
       root.remove();
     },
     probe: () => ({
@@ -1274,11 +1788,28 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         flow: detailFlow(),
         state: detail.state,
       },
+      form: {
+        open: form.open,
+        busy: form.busy,
+        fields: formSpec?.fields.length ?? 0,
+        lines: formLinesWrap.querySelectorAll('tr.bwsp-formline').length,
+        error: form.error,
+        done: form.done,
+      },
+      actions: {
+        available: detailBody.querySelectorAll('.bwsp-act').length,
+        busy: act.busy,
+        error: act.error,
+        done: act.done,
+      },
     }),
     mock: () => {
       mocked = true;
       mockData = mockRows();
       detail = { open: false, row: null, data: null, list: null, state: 'idle', error: '' };
+      form = { open: false, busy: false, error: '', done: '' };
+      formSpec = null;
+      act = { busy: null, done: '', error: '' };
       overview = {
         nodeKey: options.nodeKey,
         state: 'live',

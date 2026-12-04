@@ -1,11 +1,13 @@
-// 城内唯一的只读请求出口。
+// 城内唯一的接口出口（GET 取数 + POST 办事）。
 //
 // 为什么要有这一层：语言头、超时、401/403 分类、信封拆包、凭证口径这五件事，
 // 原来在 overview / screenpage / orrery / mapground / metrics 各写了一遍——
 // 结果就是接语言头时漏了四处，屏风上的数字成了英文、观星台和舆图司还是中文，
 // 而且**不报错**。把口径收到一个函数里，新增请求天然继承，不靠人记。
 //
-// 约定：只做 GET（含查询串）。POST/SSE（智囊院的对话流）与换票接口不走这里——
+// S10 起这里也走写：屏风里的「新建 / 审核 / 取消」必须与读同一套失败口径，
+// 否则读失败说"登录已失效"、写失败弹一句 `HTTP 403`，同一个人同一分钟看到
+// 两种说法。约定：只认 JSON 体；SSE（智囊院的对话流）与换票接口不走这里——
 // 前者是流式响应、后者是刻意与会话层隔离的裸请求，都不属于"展示文案"链路。
 
 import { languageHeaders } from './uiLang';
@@ -46,6 +48,16 @@ export interface WorldApiOptions {
   query?: Record<string, string | number | null | undefined>;
 }
 
+export interface WorldSendOptions extends WorldApiOptions {
+  /**
+   * JSON 请求体。
+   *
+   * <p>undefined 表示"没有体"（审核、取消这类只认路径的动作）；空对象是合法的
+   * 有体请求——两者在 Spring 里不是一回事，`@RequestBody` 缺体会直接 400。</p>
+   */
+  body?: unknown;
+}
+
 /** 默认超时：与屏风页、概览同一口径 */
 const DEFAULT_TIMEOUT = 6_000;
 
@@ -71,13 +83,22 @@ function buildQuery(query?: Record<string, string | number | null | undefined>):
 }
 
 /**
- * 发一次带鉴权与语言头的 GET，并把各种失败折成统一结果。
+ * 发一次带鉴权与语言头的请求，并把各种失败折成统一结果。
  *
- * @param path 接口路径（可自带查询串，会与 options.query 合并）
- * @param options token、超时、查询参数
+ * <p><b>为什么响应体先读 text 再 parse。</b>写接口常见"200 + 空体"（后端只回
+ * `Result.ok()`）：按 content-type 判 JSON 会把成功当失败；而 204 连 content-type
+ * 都没有。先读文本、空则视为成功、非空再 parse，读写的成功口径就一致了。</p>
+ *
+ * @param method GET / POST
+ * @param path   接口路径（可自带查询串，会与 options.query 合并）
+ * @param options token、超时、查询参数、请求体
  * @returns 统一结果对象；不抛异常
  */
-export async function worldGet(path: string, options: WorldApiOptions): Promise<WorldApiResult> {
+async function worldRequest(
+  method: 'GET' | 'POST',
+  path: string,
+  options: WorldSendOptions,
+): Promise<WorldApiResult> {
   if (!options.token) {
     return { ok: false, status: 0, data: null, failure: 'no-token', message: '未登录' };
   }
@@ -87,17 +108,20 @@ export async function worldGet(path: string, options: WorldApiOptions): Promise<
     () => controller.abort(),
     options.timeoutMillis ?? DEFAULT_TIMEOUT,
   );
+  const hasBody = method === 'POST' && options.body !== undefined;
 
   try {
     const response = await fetch(`${path}${buildQuery(options.query)}`, {
-      method: 'GET',
+      method,
       headers: {
         Authorization: `Bearer ${options.token}`,
         Accept: 'application/json',
         // 服务端按请求语言本地化出口文案；缓存里始终是中文
         ...languageHeaders(),
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
       },
-      // 不种 cookie：这些是只读统计，带凭证只会让 401 的成因更难判断
+      body: hasBody ? JSON.stringify(options.body) : undefined,
+      // 不种 cookie：鉴权全走 Bearer，带凭证只会让 401 的成因更难判断
       credentials: 'omit',
       signal: controller.signal,
     });
@@ -121,6 +145,12 @@ export async function worldGet(path: string, options: WorldApiOptions): Promise<
       };
     }
 
+    // 204 与"200 + 空体"都是成功：写接口只回 Result.ok() 是常态
+    const text = await response.text();
+    if (response.status === 204 || text.trim() === '') {
+      return { ok: true, status: response.status, data: null, failure: null, message: '' };
+    }
+
     const contentType = response.headers.get('content-type') ?? '';
     if (!contentType.includes('json')) {
       return {
@@ -132,7 +162,19 @@ export async function worldGet(path: string, options: WorldApiOptions): Promise<
       };
     }
 
-    const payload: unknown = await response.json();
+    let payload: unknown;
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      return {
+        ok: false,
+        status: response.status,
+        data: null,
+        failure: 'not-json',
+        message: '响应不是合法 JSON',
+      };
+    }
+
     const wrapped = Boolean(
       payload && typeof payload === 'object' && 'code' in (payload as object),
     );
@@ -147,6 +189,7 @@ export async function worldGet(path: string, options: WorldApiOptions): Promise<
         status: response.status,
         data: null,
         failure: 'business',
+        // 业务拒绝的原话是"为什么没成"，直接展示比"操作失败"有用得多
         message: String(body.message ?? '业务拒绝'),
       };
     }
@@ -164,4 +207,26 @@ export async function worldGet(path: string, options: WorldApiOptions): Promise<
   } finally {
     window.clearTimeout(timer);
   }
+}
+
+/**
+ * 发一次带鉴权与语言头的 GET，并把各种失败折成统一结果。
+ *
+ * @param path 接口路径（可自带查询串，会与 options.query 合并）
+ * @param options token、超时、查询参数
+ * @returns 统一结果对象；不抛异常
+ */
+export async function worldGet(path: string, options: WorldApiOptions): Promise<WorldApiResult> {
+  return worldRequest('GET', path, options);
+}
+
+/**
+ * 发一次带鉴权与语言头的 POST（JSON 体），失败口径与 {@link worldGet} 完全一致。
+ *
+ * @param path 接口路径
+ * @param options token、超时、JSON 请求体
+ * @returns 统一结果对象；不抛异常
+ */
+export async function worldPost(path: string, options: WorldSendOptions): Promise<WorldApiResult> {
+  return worldRequest('POST', path, options);
 }
