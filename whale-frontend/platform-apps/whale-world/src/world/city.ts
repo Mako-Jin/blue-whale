@@ -91,6 +91,7 @@ import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
 import { createStageShow } from './stage-show';
 import { createSeatController } from './seat';
 import { mountShowHud } from './show-hud';
+import { SOUVENIR_PINGSHA, addSouvenir, type SouvenirStorage } from './souvenirs';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -1014,9 +1015,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     z: -Math.cos(YUEFANG_STAGE.yaw),
   };
   /* 观戏 HUD：入座才浮出，起身自动收起（DOM 随世界卸载一起清理） */
+  let souvenirStorage: SouvenirStorage | null = null;
+  try {
+    souvenirStorage = window.localStorage;
+  } catch {
+    // 隐私模式/存储被禁：收藏静默失效，观戏本身不受影响
+    souvenirStorage = null;
+  }
   const showHud = mountShowHud(host, {
     title: ct('平沙'),
     sub: ct('乐坊戏台 · 琴师阿箬'),
+    onComplete: () => {
+      if (souvenirStorage && addSouvenir(souvenirStorage, SOUVENIR_PINGSHA)) {
+        showToast(ct('收得曲牌 · 平沙'), ct('听罢全曲，已收入琴谱'));
+      }
+    },
   });
   cleanups.push(showHud.dispose);
 

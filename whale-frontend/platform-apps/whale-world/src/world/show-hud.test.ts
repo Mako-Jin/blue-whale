@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatShowTime, showProgress } from './show-hud';
+import { advanceShow, formatShowTime, showProgress } from './show-hud';
 
 describe('show-hud 观戏 HUD', () => {
   it('进度归一化并钳在 0..1', () => {
@@ -16,5 +16,14 @@ describe('show-hud 观戏 HUD', () => {
     expect(formatShowTime(65.9)).toBe('1:05');
     expect(formatShowTime(180)).toBe('3:00');
     expect(formatShowTime(-1)).toBe('0:00');
+  });
+
+  it('走满一曲记一次完成并回绕', () => {
+    expect(advanceShow(0, 1, 180)).toEqual({ elapsed: 1, completed: false });
+    expect(advanceShow(179, 1, 180)).toEqual({ elapsed: 0, completed: true });
+    // 大 dt 跨过整曲：仍然只记一次完成（dt 被回绕）
+    expect(advanceShow(170, 15, 180)).toEqual({ elapsed: 5, completed: true });
+    expect(advanceShow(10, -5, 180)).toEqual({ elapsed: 10, completed: false });
+    expect(advanceShow(10, 5, 0)).toEqual({ elapsed: 0, completed: false });
   });
 });

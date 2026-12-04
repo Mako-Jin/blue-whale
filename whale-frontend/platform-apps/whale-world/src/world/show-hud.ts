@@ -26,6 +26,20 @@ export function formatShowTime(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
+export interface ShowAdvance {
+  /** 循环后的进度秒数 */
+  elapsed: number;
+  /** 这一帧是否走满一整曲 */
+  completed: boolean;
+}
+
+/** 推进一曲：走满 duration 记一次完成并回绕（dt 为负按 0）。 */
+export function advanceShow(elapsed: number, dt: number, duration: number): ShowAdvance {
+  if (!(duration > 0)) return { elapsed: 0, completed: false };
+  const next = elapsed + Math.max(0, dt);
+  return { elapsed: next % duration, completed: next >= duration };
+}
+
 export interface ShowHudHandle {
   /** 每帧推进；active 由入座状态驱动，只在状态翻转时改 DOM 显隐 */
   tick(dt: number, active: boolean): void;
@@ -35,6 +49,8 @@ export interface ShowHudHandle {
 export interface ShowHudOptions {
   title: string;
   sub: string;
+  /** 走满一整曲时回调（每循环一次触发一次，去重交给调用方） */
+  onComplete?: () => void;
 }
 
 export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHandle {
@@ -68,7 +84,9 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
       }
       if (!active) return;
 
-      elapsed = (elapsed + dt) % SHOW_SECONDS;
+      const step = advanceShow(elapsed, dt, SHOW_SECONDS);
+      elapsed = step.elapsed;
+      if (step.completed) opts.onComplete?.();
       fill.style.width = `${(showProgress(elapsed, SHOW_SECONDS) * 100).toFixed(2)}%`;
       // 秒数不变时不动 textContent，省掉每帧的 DOM 写入
       const sec = Math.floor(elapsed);
