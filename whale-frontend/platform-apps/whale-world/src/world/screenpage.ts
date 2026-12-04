@@ -34,7 +34,7 @@ import type {
   ScreenListPageSpec,
 } from './screenpages';
 import type { ScreenTone } from './screen';
-import { mockReports, mockTasks, mockWorkOrders } from './screenmock';
+import { mockBatches, mockReports, mockTasks, mockWorkOrders, pushMockBatches } from './screenmock';
 import { t, tf } from './screen-terms';
 import { worldGet, worldPost, worldPut } from './worldApi';
 
@@ -838,6 +838,10 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
           td.appendChild(badge);
         } else {
           td.textContent = cellText(spec, column, row);
+          /* 列级语气：过期批次的效期这类"值合法但该被看见"的格子，只改颜色，
+             不改内容——数字还是那个数字，改字就等于替后端编了个新字段。 */
+          const tone = column.tone?.(row) ?? null;
+          if (tone) td.dataset.tone = tone;
         }
         tr.appendChild(td);
       }
@@ -1400,6 +1404,9 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
           dd.appendChild(badge);
         } else {
           dd.textContent = cellText(spec, field, row);
+          /* 详情里同样按列语气上色：列表上标红的过期批次，点开以后不该变回普通黑字 */
+          const tone = field.tone?.(row) ?? null;
+          if (tone) dd.dataset.tone = tone;
         }
         grid.appendChild(dd);
       }
@@ -1995,6 +2002,9 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       if (!target) continue;
       target.receivedQuantity = Number(target.receivedQuantity ?? 0) + Number(line.quantity ?? 0);
     }
+    /* 填了批次号就登记批次：不登记，切到批次页还是那几条种子，"收了带批次的货"
+       这件事在城里的另一半就看不见了。 */
+    pushMockBatches(row, incoming);
     const fully =
       rowLines.length > 0 &&
       rowLines.every(
@@ -2024,6 +2034,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     if (key === 'work-orders') return mockWorkOrderRows();
     if (key === 'work-order-tasks') return mockTasks();
     if (key === 'production-reports') return mockReports();
+    if (key === 'stock-batches') return mockBatches();
     const statuses = ['DRAFT', 'APPROVED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
     const suppliers = ['东海铜业', '云梦木行', '中原铁器', '江南丝坊', '西凉马场'];
     // 20 条 = 4 页（每页 6 条）：足够验证"翻页后不是同一批行"

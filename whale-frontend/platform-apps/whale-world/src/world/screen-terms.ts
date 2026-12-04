@@ -632,6 +632,23 @@ export const SCREEN_TERMS: Record<string, string> = {
     'Completion cannot be undone. Is this operation finished?',
   '报废会从可执行数量里扣掉，确定？':
     'Scrap is deducted from the executable quantity. Continue?',
+  // ---- 库存批次（S12）：收货填的三列，以及批次台账 ----
+  库存批次: 'Stock batches',
+  批次号: 'Batch no.',
+  生产日期: 'Made on',
+  有效期至: 'Expires on',
+  可用数量: 'Available',
+  入库单号: 'Receipt no.',
+  采购收货: 'Goods receipt',
+  完工入库: 'Production receipt',
+  调拨入库: 'Transfer in',
+  库存调整: 'Stock adjustment',
+  盘盈: 'Stocktake gain',
+  销售退货: 'Sales return',
+  采购退货: 'Purchase return',
+  '搜索批次号 / 物料…': 'Search batch no. / item…',
+  /* 说清"为什么拦"：两张日期格子各自都填对了，只是先后颠倒 */
+  有效期不能早于生产日期: 'Expiry cannot be earlier than production date',
 };
 
 /**

@@ -359,6 +359,18 @@
 .bws-list tbody tr:hover {
   background: rgba(232, 210, 164, 0.28);
 }
+/* 单元格语气（列级 `tone`）：只染字色，不加底色——整格反白会让一行看起来
+   像"被选中"，而过期批次的效期只是这一行里某一格该被注意。 */
+.bws-list td[data-tone='good'] {
+  color: #21724b;
+}
+.bws-list td[data-tone='warn'] {
+  color: #8a6416;
+}
+.bws-list td[data-tone='bad'] {
+  color: #8f2f1c;
+  font-weight: 600;
+}
 
 /* 屏风里的输入控件：沿用纸面质感，不用暗色 antd 默认皮肤 */
 .bws-input {
@@ -735,6 +747,18 @@ body[data-screen-engaged] .bww-speech-layer {
 .bwsp-kv dd {
   margin: 0;
   color: #2c2116;
+}
+/* 详情里的列级语气，与表格同色：同一批货在两处一个红一个黑，
+   人会以为其中一处是缓存 */
+.bwsp-kv dd[data-tone='good'] {
+  color: #21724b;
+}
+.bwsp-kv dd[data-tone='warn'] {
+  color: #8a6416;
+}
+.bwsp-kv dd[data-tone='bad'] {
+  color: #8f2f1c;
+  font-weight: 600;
 }
 .bwsp-h5 {
   margin: 0.3em 0 0.3em;

@@ -364,6 +364,9 @@ export const CITY_TERMS: Record<string, string> = {
 
   // ---- 屏风题头里的页名（屏风页词表未收录的才补在这里） ----
   采购台账: 'Purchase ledger',
+  /* 户部从"一页台账"变成"单据 + 批次"两页后，题头不再叫采购台账：
+     题头得概括这一屏能办的整件事，不然第二页看着像走错了殿。 */
+  采购与库存: 'Purchasing & stock',
 
   // ---- 屏风副题里夹着的中文（保留系统代号，只译中文段） ----
   'CONTRACT / 契约': 'CONTRACT / Contracts',

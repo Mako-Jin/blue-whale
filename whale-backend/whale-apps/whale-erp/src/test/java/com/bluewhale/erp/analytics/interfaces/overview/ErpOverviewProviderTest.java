@@ -48,7 +48,10 @@ class ErpOverviewProviderTest {
     }
 
     private static OverviewContext context() {
-        return OverviewContext.of(1L, 1L, Set.of("sys:erp:bi:cockpit:list", "sys:erp:purchase:list"));
+        return OverviewContext.of(
+                1L,
+                1L,
+                Set.of("sys:erp:bi:cockpit:list", "sys:erp:purchase:list", "sys:erp:stock:batch:list"));
     }
 
     @Test
@@ -140,5 +143,30 @@ class ErpOverviewProviderTest {
         assertThat(denied.links()).isEmpty();
         // 上下文缺失也不能 500：概览宁可少一个入口
         assertThat(provider.build(null).links()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("库存批次入口：排在采购订单之后，两颗入口各自按自己的权限裁剪")
+    void shouldAppendBatchLinkAfterPurchase() {
+        when(analyticsAppService.getCockpit(null)).thenReturn(cockpit(0));
+
+        /* 顺序即屏风标签顺序：先单据后台账。反过来会让"收完货去哪核对批次"
+           变成往回翻一页。 */
+        OverviewSnapshot both = provider.build(context());
+        assertThat(both.links()).extracting(OverviewLink::key)
+                .containsExactly("purchase-orders", "stock-batches");
+        OverviewLink batch = both.links().get(1);
+        assertThat(batch.path()).isEqualTo("/erp/v1/scm/stock/batch/page");
+        assertThat(batch.permission()).isEqualTo("sys:erp:stock:batch:list");
+
+        // 只有采购权限：批次页不该跟着露出来——那是两套授权
+        OverviewSnapshot onlyPurchase = provider.build(OverviewContext.of(1L, 1L,
+                Set.of("sys:erp:bi:cockpit:list", "sys:erp:purchase:list")));
+        assertThat(onlyPurchase.links()).extracting(OverviewLink::key).containsExactly("purchase-orders");
+
+        // 反过来也一样：只给批次权限时，采购单据页不下发
+        OverviewSnapshot onlyBatch = provider.build(OverviewContext.of(1L, 1L,
+                Set.of("sys:erp:bi:cockpit:list", "sys:erp:stock:batch:list")));
+        assertThat(onlyBatch.links()).extracting(OverviewLink::key).containsExactly("stock-batches");
     }
 }

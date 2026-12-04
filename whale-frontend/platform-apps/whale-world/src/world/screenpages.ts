@@ -12,6 +12,19 @@
 
 import { pushMockComplete, pushMockDispatch, pushMockReport, pushMockTasks } from './screenmock';
 
+/**
+ * 本地今天的 `YYYY-MM-DD`。
+ *
+ * <p>**不能用 `toISOString()`**：它按 UTC 走，东八区零点到八点之间取到的是昨天。
+ * 收货日期与效期判断都靠这一天，错一天就是把货记到前一天、把没过期的批次标红。</p>
+ */
+function localToday(): string {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate(),
+  ).padStart(2, '0')}`;
+}
+
 /** 列排版口径：与 overview 契约的 format 同构，另加 date / datetime / status / size 几种表格专用口径 */
 export type ColumnFormat =
   | 'text'
@@ -53,6 +66,15 @@ export interface ScreenColumn {
    * 状态空间时（流程实例 + 它的审批链），必须能逐列指定。</p>
    */
   statusMap?: Record<string, ScreenStatusStyle>;
+  /**
+   * 单元格语气（只对非 status 列生效）：返回 null 表示这行这列没什么好说的。
+   *
+   * <p><b>为什么需要这一档。</b>有些"有问题"不是状态码：批次的效期是一个日子，
+   * 过期了它依然是合法的 `2026-10-30`，表格里跟好行长得一模一样。台账页的
+   * 全部价值就是"一眼看出哪一行该先处理"，所以让列自己按行判语气——
+   * 只标事实（早于今天），不发明"临期 30 天"这种阈值。</p>
+   */
+  tone?: (row: Record<string, unknown>) => 'good' | 'warn' | 'bad' | null;
 }
 
 /** 状态码 → 中文 + 灯色 */
@@ -538,7 +560,20 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
           },
         ],
         /* 日期在打开时取今天：写成静态 value 会在屏风上挂一整天，跨零点就错一天 */
-        seed: () => ({ receiveDate: new Date().toISOString().slice(0, 10) }),
+        seed: () => ({ receiveDate: localToday() }),
+        /* 效期早于生产日期会被后端 `StockBatch.validateDates` 拒（BATCH_INVALID）。
+           等它回话的代价是整张 12 行的表已经填完了，而屏风上没有第二处能看出
+           是哪一行填反了——所以在发请求前就按行拦。 */
+        validate: (values) => {
+          const lines = Array.isArray(values.lines) ? (values.lines as Record<string, unknown>[]) : [];
+          for (const line of lines) {
+            const made = String(line.productionDate ?? '');
+            const expires = String(line.expiryDate ?? '');
+            /* YYYY-MM-DD 直接比字符串就是比日期，不用造 Date（时区会把日期挪一天） */
+            if (made && expires && expires < made) return '有效期不能早于生产日期';
+          }
+          return null;
+        },
         lines: {
           label: '收货分录',
           min: 1,
@@ -546,14 +581,14 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
              凭空造一个后端不存在的行号。 */
           fixed: true,
           fields: [
-            { key: 'lineNo', label: '行号', kind: 'number', width: '10%', readOnly: true },
-            { key: 'itemCode', label: '物料编码', width: '24%', readOnly: true, submit: false },
-            { key: 'itemName', label: '物料', width: '24%', readOnly: true, submit: false },
+            { key: 'lineNo', label: '行号', kind: 'number', width: '6%', readOnly: true },
+            { key: 'itemCode', label: '物料编码', width: '14%', readOnly: true, submit: false },
+            { key: 'itemName', label: '物料', width: '14%', readOnly: true, submit: false },
             {
               key: 'remaining',
               label: '待收',
               kind: 'number',
-              width: '18%',
+              width: '9%',
               align: 'right',
               readOnly: true,
               submit: false,
@@ -562,13 +597,19 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
               key: 'quantity',
               label: '本次收货',
               kind: 'number',
-              width: '24%',
+              width: '11%',
               align: 'right',
               required: true,
               /* 后端 `Quantities.requirePositive`：0 会被拒，前端先拦一道 */
               min: 0.0001,
               minText: '本次收货需大于 0',
             },
+            /* 批次三列可选：不填就是不登记批次（后端按 `batchNo == null` 分流）。
+               留空的格子**不进命令体**——送空串会被 `StockBatch.of` 判成
+               "批次号不能为空" 而整单被拒，这条坑在表单层就堵住。 */
+            { key: 'batchNo', label: '批次号', width: '17%' },
+            { key: 'productionDate', label: '生产日期', kind: 'date', width: '14%' },
+            { key: 'expiryDate', label: '有效期至', kind: 'date', width: '15%' },
           ],
           /* 只列还有未收量的行：已收满的行预填 0 交上去，后端只会回一句
              "收货数量必须大于 0"，而人不知道该删哪一行。 */
@@ -609,6 +650,77 @@ export const PURCHASE_ORDER_PAGE: ScreenListPageSpec = {
       nextStatus: 'CANCELLED',
     },
   ],
+};
+
+/**
+ * 效期语气：早于今天就标红。
+ *
+ * <p>列表与详情共用一条规则——同一批货在两处一个红一个黑，人会以为其中一处是
+ * 缓存。只标"过期"这个事实，不标"临期"：临期多少天是仓库口径，前端替它定
+ * 等于把一条业务规则藏进了配色里。</p>
+ */
+function expiryTone(row: Record<string, unknown>): 'bad' | null {
+  const expires = String(row.expiryDate ?? '');
+  if (!expires) return null;
+  return expires < localToday() ? 'bad' : null;
+}
+
+/**
+ * 库存批次页（S12）：收货时填的批次，在这里对得上账。
+ *
+ * <p><b>为什么收货之后必须有一页能看批次。</b>批次号、生产日期、有效期是收货时
+ * 手填进去的；填完在城里再也找不到，它就只是"填了个寂寞"——批次的全部价值在于
+ * 事后能按批次反查到物料与入库单。接口是现成的只读分页
+ * （`/scm/stock/batch/page`），不配动作用不着写任何新后端。</p>
+ *
+ * <p><b>为什么没有「新建批次」。</b>批次只能由入库动作产生（采购收货、完工入库），
+ * 手开一条等于凭空造一个没有流水的库存对象。台账页天生只读。</p>
+ */
+export const STOCK_BATCH_PAGE: ScreenListPageSpec = {
+  key: 'stock-batches',
+  title: '库存批次',
+  listPath: '/erp/v1/scm/stock/batch/page',
+  permission: 'sys:erp:stock:batch:list',
+  keywordParam: 'keyword',
+  searchPlaceholder: '搜索批次号 / 物料…',
+  columns: [
+    { key: 'batchNo', label: '批次号', width: '20%' },
+    { key: 'itemName', label: '物料', width: '24%' },
+    /* 效期是这一页最该被扫到的信息：日期列留够宽度，不跟物料名称抢位置 */
+    { key: 'productionDate', label: '生产日期', width: '13%', format: 'date' },
+    {
+      key: 'expiryDate',
+      label: '有效期至',
+      width: '13%',
+      format: 'date',
+      tone: expiryTone,
+    },
+    { key: 'quantity', label: '可用数量', width: '14%', format: 'count', align: 'right' },
+    { key: 'sourceId', label: '入库单号', width: '16%' },
+  ],
+  detailFields: [
+    { key: 'batchNo', label: '批次号' },
+    { key: 'itemCode', label: '物料编码' },
+    { key: 'itemName', label: '物料' },
+    { key: 'productionDate', label: '生产日期', format: 'date' },
+    { key: 'expiryDate', label: '有效期至', format: 'date', tone: expiryTone },
+    { key: 'quantity', label: '可用数量', format: 'count', align: 'right' },
+    { key: 'sourceType', label: '来源', format: 'status' },
+    { key: 'sourceId', label: '入库单号' },
+    { key: 'remark', label: '备注' },
+  ],
+  /* 来源类型是 `ScmStatus.SOURCE_*` 的码：不翻译，详情里会显示 GOODS_RECEIPT，
+     看着像接口漏填了字段 */
+  statusMap: {
+    GOODS_RECEIPT: { label: '采购收货', tone: 'good' },
+    PRODUCTION_RECEIPT: { label: '完工入库', tone: 'good' },
+    TRANSFER: { label: '调拨入库', tone: 'flat' },
+    STOCK_ADJUST: { label: '库存调整', tone: 'warn' },
+    STOCKTAKE: { label: '盘盈', tone: 'warn' },
+    SALES_RETURN: { label: '销售退货', tone: 'flat' },
+    PURCHASE_RETURN: { label: '采购退货', tone: 'bad' },
+  },
+  titleKey: 'batchNo',
 };
 
 /**
@@ -3522,6 +3634,7 @@ export const ARCHIVE_ITEM_PAGE: ScreenListPageSpec = {
  */
 export const SCREEN_PAGES: Record<string, ScreenListPageSpec> = {
   [PURCHASE_ORDER_PAGE.key]: PURCHASE_ORDER_PAGE,
+  [STOCK_BATCH_PAGE.key]: STOCK_BATCH_PAGE,
   [HUB_HALLS_PAGE.key]: HUB_HALLS_PAGE,
   [LOGIN_HISTORY_PAGE.key]: LOGIN_HISTORY_PAGE,
   [PAY_ORDER_PAGE.key]: PAY_ORDER_PAGE,

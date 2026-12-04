@@ -70,6 +70,7 @@ import {
 import { getUiLanguage, languageButtonText, setUiLanguage, subscribeUiLanguage } from './uiLang';
 import {
   PURCHASE_ORDER_PAGE,
+  STOCK_BATCH_PAGE,
   HUB_HALLS_PAGE,
   LOGIN_HISTORY_PAGE,
   PAY_ORDER_PAGE,
@@ -5657,23 +5658,25 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         position: [15.2, 1.55, 64.6],
         facing: -2.88,
         size: 'large',
-        title: '户部 · 采购台账',
-        subtitle: 'ERP / PURCHASE',
+        title: '户部 · 采购与库存',
+        subtitle: 'ERP / PURCHASE & STOCK',
         tone: 'idle',
         mount: (body) => {
           hubuPage = mountScreenPage(body, {
             nodeKey: 'hubu-hall',
             overviewPath: '/erp/overview',
             overviewPermission: 'sys:erp:bi:cockpit:list',
-            pages: [PURCHASE_ORDER_PAGE],
+            /* 两页一条链：收货时填的批次，在库存批次页上要能查到。标签顺序即
+               概览 `links` 顺序（采购订单 → 库存批次）。 */
+            pages: [PURCHASE_ORDER_PAGE, STOCK_BATCH_PAGE],
             getToken: () => debugToken() ?? opts.getToken?.() ?? null,
             getPermissions: opts.getPermissions,
             // 题头灯跟业务页状态走：概览陈旧/失败时不该还亮绿灯
             onTone: (tone) => hubuScreen?.setTone(tone),
             onTitle: (title, subtitle) => {
               hubuScreen?.setTitle(
-                title ? `${title} · 采购台账` : '户部 · 采购台账',
-                subtitle ?? 'ERP / PURCHASE',
+                title ? `${title} · 采购与库存` : '户部 · 采购与库存',
+                subtitle ?? 'ERP / PURCHASE & STOCK',
               );
             },
           });

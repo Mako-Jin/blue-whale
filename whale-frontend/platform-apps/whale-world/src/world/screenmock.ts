@@ -269,3 +269,123 @@ export function pushMockDispatch(taskId: number): void {
   if (!task) return;
   task.dispatchedQuantity = Number(task.plannedQuantity ?? 0);
 }
+
+/* ------------------------------------------------------------------ *
+ * 库存批次（采购收货填的那三列）
+ * ------------------------------------------------------------------ */
+
+/** 批次台账（惰性建一次）：收货时填的批次往这里加，批次页读的就是它 */
+let batchStore: MockRow[] | null = null;
+
+/** 入库单号发号器：每收一次货一张入库单，一张单下挂多行批次 */
+let receiptSeq = 300;
+
+/** 批次里的物料与采购分录同名同码：两边不一致，演示数据一眼就是假的 */
+const BATCH_ITEMS = [
+  { code: 'MT-0001', name: '青铜锭' },
+  { code: 'MT-0002', name: '主轴箱体' },
+  { code: 'MT-0003', name: '液压阀组' },
+  { code: 'MT-0004', name: '锚链节' },
+  { code: 'MT-0005', name: '舱门铰件' },
+];
+
+/**
+ * 日期偏移成 `YYYY-MM-DD`。
+ *
+ * <p>本地时区算，不用 `toISOString()`——那个按 UTC 走，东八区早上八点前会
+ * 把日期算成昨天，演示数据的效期会莫名其妙差一天。</p>
+ *
+ * @param days 相对今天的天数（可为负）
+ */
+function dayOffset(days: number): string {
+  const date = new Date(Date.now() + days * 86400000);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+    date.getDate(),
+  ).padStart(2, '0')}`;
+}
+
+/**
+ * 库存批次列表。
+ *
+ * <p><b>为什么种子里要有一条已过期的批次。</b>效期这一列如果全是"半年后"，
+ * 它看起来就只是个装饰；真实仓库里总有压了半年的旧料，而这一列的全部意义
+ * 就是让人看见那一行。</p>
+ *
+ * @returns 批次行（同一份数组）
+ */
+export function mockBatches(): MockRow[] {
+  if (batchStore) return batchStore;
+  batchStore = [];
+  /* 生产日期 → 效期跨度各不相同：同一批料不该长得像复制出来的 */
+  const seeds = [
+    { made: -20, days: 365, quantity: 120 },
+    { made: -45, days: 240, quantity: 80 },
+    { made: -120, days: 180, quantity: 36 },
+    { made: -200, days: 365, quantity: 240 },
+    { made: -300, days: 300, quantity: 18 },
+    { made: -400, days: 365, quantity: 12 },
+    { made: -15, days: 90, quantity: 60 },
+    { made: -60, days: 720, quantity: 150 },
+  ];
+  seeds.forEach((seed, index) => {
+    const item = BATCH_ITEMS[index % BATCH_ITEMS.length]!;
+    batchStore!.push({
+      id: 9000 + index,
+      batchNo: `B${String(index + 1).padStart(2, '0')}-${dayOffset(seed.made).slice(2, 7).replace('-', '')}`,
+      itemId: index + 1,
+      itemCode: item.code,
+      itemName: item.name,
+      productionDate: dayOffset(seed.made),
+      expiryDate: dayOffset(seed.made + seed.days),
+      quantity: seed.quantity,
+      sourceType: 'GOODS_RECEIPT',
+      sourceId: `GR-202612-${String(281 + index).padStart(4, '0')}`,
+      remark: '',
+    });
+  });
+  return batchStore;
+}
+
+/**
+ * 收货登记批次（演示）：与后端 `receive()` 同口径。
+ *
+ * <p>两条规矩照抄后端：批次按「物料 + 批次号」唯一，同一批次再次收货只加数量、
+ * 不覆盖已登记的日期（效期以第一次登记为准）；没填批次号的行不登记——空串在
+ * 后端会被判成"批次号不能为空"，所以这里也按"空即不分批"处理。</p>
+ *
+ * @param order 收货的采购订单行
+ * @param lines 本次收货的分录（含 batchNo / productionDate / expiryDate）
+ */
+export function pushMockBatches(order: MockRow, lines: MockRow[]): void {
+  const store = mockBatches();
+  receiptSeq += 1;
+  const docNo = `GR-202612-${String(receiptSeq).padStart(4, '0')}`;
+  const orderLines = Array.isArray(order.lines) ? (order.lines as MockRow[]) : [];
+  for (const line of lines) {
+    const batchNo = String(line.batchNo ?? '').trim();
+    if (!batchNo) continue;
+    const source = orderLines.find((item) => Number(item.lineNo) === Number(line.lineNo));
+    const itemCode = String(source?.itemCode ?? '');
+    const quantity = Number(line.quantity ?? 0);
+    const existing = store.find(
+      (batch) => batch.batchNo === batchNo && batch.itemCode === itemCode,
+    );
+    if (existing) {
+      existing.quantity = Number(existing.quantity ?? 0) + quantity;
+      continue;
+    }
+    store.unshift({
+      id: 9000 + store.length + 100,
+      batchNo,
+      itemId: source?.itemId ?? null,
+      itemCode,
+      itemName: String(source?.itemName ?? ''),
+      productionDate: String(line.productionDate ?? ''),
+      expiryDate: String(line.expiryDate ?? ''),
+      quantity,
+      sourceType: 'GOODS_RECEIPT',
+      sourceId: docNo,
+      remark: '',
+    });
+  }
+}

@@ -41,6 +41,12 @@ public class ErpOverviewProvider implements OverviewProvider {
     /** 采购订单列表接口：屏风页 T4.5 直接取这个路径，不再单发一套只读接口 */
     private static final String PURCHASE_PAGE_PATH = "/erp/v1/scm/purchase-order/page";
 
+    /** 屏风页（库存批次）的权限码：与 2D 批次台账同一码 */
+    private static final String BATCH_PERMISSION = "sys:erp:stock:batch:list";
+
+    /** 库存批次列表接口：收货填的批次，屏风第二页取这里 */
+    private static final String BATCH_PAGE_PATH = "/erp/v1/scm/stock/batch/page";
+
     /** 城内节点 key（户部坊），与 city-layout.json 对齐 */
     private static final String NODE_KEY = "hubu-hall";
 
@@ -95,6 +101,11 @@ public class ErpOverviewProvider implements OverviewProvider {
            截到前端再隐藏等于把入口清单白送，契约 §2.5 明确要求 provider 裁。 */
         if (context != null && context.hasPermission(PURCHASE_PERMISSION)) {
             builder.link(Overviews.link("purchase-orders", "采购订单", PURCHASE_PAGE_PATH, PURCHASE_PERMISSION));
+        }
+        /* 批次页紧跟采购订单：收货时填的批次号/效期，收完就在这一页上核对。
+           两条 links 的顺序即屏风标签顺序，所以先单据后台账。 */
+        if (context != null && context.hasPermission(BATCH_PERMISSION)) {
+            builder.link(Overviews.link("stock-batches", "库存批次", BATCH_PAGE_PATH, BATCH_PERMISSION));
         }
         if (alerts > 0) {
             builder.alert(OverviewAlertLevel.WARNING, "alerts-open", "有 " + alerts + " 条未关闭预警", alerts);
