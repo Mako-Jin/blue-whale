@@ -86,6 +86,7 @@ import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { isTypingTarget, nearestBy } from './proximity';
 import { cameraEyeHeight, pullInCameraDistance } from './camera-rig';
+import { questCards, questHudRows as buildQuestRows, questRowHint } from './quest-view';
 import {
   AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
@@ -1504,20 +1505,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     questHudRows.clear();
     const list = quests.active();
-    if (list.length === 0) {
+    const rows = buildQuestRows(quests);
+    if (rows.length === 0) {
       questHud.innerHTML = '';
       questHud.classList.remove('bww-show');
       return;
     }
-    questHud.innerHTML = list
-      .map((item) => {
-        const goal = item.nextStep ? ct(item.nextStep.label) : ct('回去向委托人复命');
-        return `<div class="bww-quest-row${item.nextStep ? '' : ' is-ready'}" data-quest-row="${item.quest.id}">
-        <div class="bww-quest-row-top"><b>${ct(item.quest.title)}</b><i>${item.done}/${item.total}</i></div>
-        <div class="bww-quest-row-goal">${goal}</div>
-        <div class="bww-quest-row-dist" data-quest-dist="${item.quest.id}">—</div>
-      </div>`;
-      })
+    questHud.innerHTML = rows
+      .map(
+        (row) => `<div class="bww-quest-row${row.ready ? ' is-ready' : ''}" data-quest-row="${row.id}">
+        <div class="bww-quest-row-top"><b>${row.title}</b><i>${row.done}/${row.total}</i></div>
+        <div class="bww-quest-row-goal">${row.goal}</div>
+        <div class="bww-quest-row-dist" data-quest-dist="${row.id}">—</div>
+      </div>`,
+      )
       .join('');
     questHud.classList.add('bww-show');
     for (const item of list) {
@@ -1564,9 +1565,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const d = Math.hypot(player.pos.x - tx, player.pos.z - tz);
       // 可交时不再报"还差多少米"，那句话已经没意义了
       // 距离每秒重算四遍，所以走 ctf 直接换模板 + 填数，不经过词表里再登记一条带数字的句子
-      row.el.textContent = step
-        ? ctf('还差 {dist} 米', { dist: Math.round(d) })
-        : ctf('委托人 {dist} 米外', { dist: Math.round(d) });
+      row.el.textContent = questRowHint(!!step, d);
     }
   }
 
@@ -1582,47 +1581,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     return ct(name ?? '委托人');
   }
 
-  /** 交给问话面板的委托卡（面板只画，不做判断） */
+  /** 交给问话面板的委托卡（面板只画，不做判断）——模型见 quest-view.ts */
   function questCardsFor(npcId) {
-    const list = quests.active();
-    return quests.forGiver(npcId).map((def) => {
-      const state = quests.stateOf(def.id);
-      const view = list.find((v) => v.quest.id === def.id);
-      /* actionId 与 actionLabel 分开：文案随语言变（Accept / 接下此事），
-         协议不能变——拿显示文案当动作标识，切一次语言按钮就点不动了。 */
-      if (state === 'available') {
-        return {
-          id: def.id,
-          title: ct(def.title),
-          state: 'offer',
-          text: ct(def.offer),
-          actionLabel: ct('接下此事'),
-          actionId: 'accept',
-        };
-      }
-      if (state === 'ready') {
-        return {
-          id: def.id,
-          title: ct(def.title),
-          state: 'ready',
-          text: ct(def.report),
-          actionLabel: ct('回禀'),
-          actionId: 'report',
-          done: view ? view.done : def.steps.length,
-          total: def.steps.length,
-        };
-      }
-      const next =
-        view && view.nextStep ? ctf('还差：{label}', { label: ct(view.nextStep.label) }) : '';
-      return {
-        id: def.id,
-        title: ct(def.title),
-        state: 'active',
-        text: next,
-        done: view ? view.done : 0,
-        total: def.steps.length,
-      };
-    });
+    return questCards(quests, npcId);
   }
 
   function handleQuestAction(npcId, questId, action) {

@@ -58,6 +58,9 @@ CITY = SRC / "city.ts"
 # 屏风接线（31 块屏风的题头、正文、就地重绘入口）已抽到 city-screens.ts：
 # 门禁必须跟着真源走，只扫 city.ts 会「扫不到屏风题头」而失效。
 CITY_SCREENS = SRC / "city-screens.ts"
+# 委托卡与追踪行已抽到 quest-view.ts：文案换语言后的就地重绘入口与
+# 「动作标识不能用显示文案」这两条口径的真源在那里，门禁跟着真源走。
+QUEST_VIEW = SRC / "quest-view.ts"
 APP = WORLD / "src/App.tsx"
 PKG = WORLD / "package.json"
 
@@ -637,10 +640,15 @@ def main() -> int:
 
     # 委托/城民的接线点：文案换语言后必须就地重绘，动作标识不能是显示文案
     scanned += 1
-    for token in ("paintNpcLabels()", "npcChat?.relabel()", "ct(item.quest.title)",
-                  "ctf('还差 {dist} 米'", "actionId: 'accept'", "ctf('委托可回禀 · {title}'"):
+    for token in ("paintNpcLabels()", "npcChat?.relabel()", "ctf('委托可回禀 · {title}'"):
         if token not in city:
             errors.append(f"[city] 城民往来未接词表: {token}")
+    quest_view = strip_comments(read(QUEST_VIEW))
+    scanned += 1
+    for token in ("ct(item.quest.title)", "ctf('还差 {dist} 米'", "actionId: 'accept'",
+                  "ct('回去向委托人复命')"):
+        if token not in quest_view:
+            errors.append(f"[quest-view] 委托卡片未接词表: {token}")
     chat_src = strip_comments(read(NPCCHAT_FILE))
     scanned += 1
     for token in ("ct(next.name)", "ctf('问{name}一句…'", "card.actionId",
