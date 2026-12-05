@@ -186,6 +186,14 @@ if (typeof recorded !== 'number') {
 }
 
 if (semantic.length > recorded) {
+  // CI 日志正文需管理员权限才能经 API 读取，这里额外发一条 annotation，
+  // 让失败原因（诊断数 + 新增诊断码）能直接从 check-runs API 看到。
+  const codeCounts = new Map();
+  for (const d of semantic) codeCounts.set(d.code, (codeCounts.get(d.code) ?? 0) + 1);
+  const summary = [...codeCounts].map(([code, n]) => `TS${code}x${n}`).join(',');
+  console.error(
+    `::error::[undefined-id] ${REL} 诊断 ${recorded}→${semantic.length}（基线文件 ${relative(ROOT, BASELINE)}；诊断码 ${summary}）`,
+  );
   console.error(
     `[undefined-id] FAIL — ${REL} 语义诊断从 ${recorded} 涨到 ${semantic.length}` +
       `（+${semantic.length - recorded}）：\n`,

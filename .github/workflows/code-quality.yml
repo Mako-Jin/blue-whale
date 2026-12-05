@@ -559,8 +559,11 @@ jobs:
       # 包一起做语义检查，dist/.d.ts 不存在就多出 TS2307，把诊断数从 208 推到 209，
       # 棘轮误判「诊断增长」。本地有历史构建产物所以发现不了，CI 每次都是干净 checkout。
       - name: Build workspace packages for type resolution
+        # city.ts 及其间接依赖引用了 5 个 @bluewhale/* 包；只构建 log-sdk 仍会因为
+        # http / whale-auth / common-theme / ui 缺 dist/.d.ts 而多出 TS2307，
+        # 让棘轮误判「诊断增长」。与 world-smoke / frontend-e2e 同口径全量拓扑构建。
         run: |
-          pnpm --filter @bluewhale/whale-log-sdk... build
+          pnpm turbo run build
           test -f shared-packages/whale-log-sdk/dist/index.d.ts || {
             echo '::error::whale-log-sdk dist/.d.ts 未产出，门禁会因 TS2307 误判'; exit 1; }
 
