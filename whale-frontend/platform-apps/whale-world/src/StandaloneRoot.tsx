@@ -10,15 +10,15 @@ import { bootstrapWorldAuth, getWorldPermissions, getWorldToken } from './worldA
 export default function StandaloneRoot() {
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
-  // e2e 用 ?debug=1&guest=1 直接进入「无 token 的游客态」世界：城民问话等链路
-  // 断言的是未登录走本地台词，不能带令牌。生产 URL 不会出现 guest 参数。
-  const guestMode =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).has('guest') &&
-    new URLSearchParams(window.location.search).has('debug');
-
+  const [guestMode] = useState(
+    () =>
+      new URLSearchParams(window.location.search).has('guest') &&
+      new URLSearchParams(window.location.search).has('debug'),
+  );
   useEffect(() => {
     let cancelled = false;
+    // e2e 用 ?debug=1&guest=1 直接进入「无 token 的游客态」世界：城民问话等链路
+    // 断言的是未登录走本地台词，不能带令牌。生产 URL 不会出现 guest 参数。
     if (guestMode) {
       setReady(true);
       return undefined;
@@ -38,7 +38,7 @@ export default function StandaloneRoot() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [guestMode]);
 
   if (!ready) {
     return (

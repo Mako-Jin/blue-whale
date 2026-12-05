@@ -559,7 +559,10 @@ jobs:
       # 包一起做语义检查，dist/.d.ts 不存在就多出 TS2307，把诊断数从 208 推到 209，
       # 棘轮误判「诊断增长」。本地有历史构建产物所以发现不了，CI 每次都是干净 checkout。
       - name: Build workspace packages for type resolution
-        run: pnpm --filter @bluewhale/whale-log-sdk... build
+        run: |
+          pnpm --filter @bluewhale/whale-log-sdk... build
+          test -f shared-packages/whale-log-sdk/dist/index.d.ts || {
+            echo '::error::whale-log-sdk dist/.d.ts 未产出，门禁会因 TS2307 误判'; exit 1; }
 
       # city.ts 的 @ts-nocheck + eslint-disable 让 tsc/lint/构建三绿都不代表「符号都在」：
       # 抽模块时整段替换把夹在中间的 import 一起删掉，运行时 ReferenceError 会被 React
@@ -569,7 +572,10 @@ jobs:
       # 扫描对象不存在、文件已无 @ts-nocheck（门禁空转）、或基线缺失同样判失败。
       - name: Undefined Identifier Scan
         working-directory: .
-        run: node scripts/check-world-undefined-identifiers.mjs
+        run: |
+          echo "--- workspace dist state ---"
+          ls -l shared-packages/whale-log-sdk/dist/index.d.ts 2>&1 || true
+          node scripts/check-world-undefined-identifiers.mjs
 
   ai-pytest:
     name: AI · Python 3.12 + pytest
