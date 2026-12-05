@@ -87,6 +87,7 @@ import { createDistrictCourt } from './district-court';
 import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
+import { createShadowPlay } from './shadow-play';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -518,12 +519,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const matRedDark = M(0x6b2a20, { roughness: 0.85 });
   const matGold = M(0xc9a13a, { roughness: 0.45, metalness: 0.55 });
   const matWood = M(0x5d3a25, { roughness: 0.9 });
+  /** 深色木作：长凳腿、影戏台框这类小件 */
+  const matWoodDark = M(0x3f2a1c, { roughness: 0.92 });
   /** 坊内前庭的树冠：只给院中小树用，别拿去刷山体植被 */
   const matLeaf = M(0x3f6b45, { roughness: 0.95 });
   /* 皇城中轴专用：黄琉璃瓦与金水河水面。只在皇城序列里用，避免污染其他殿的配色 */
   const matRoyalRoof = M(0x9c7426, { roughness: 0.58, metalness: 0.18 });
   const matWater = M(0x2f5a66, { roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.74 });
   const matLantern = new THREE.MeshBasicMaterial({ color: 0xff5a3c });
+  /** 影戏剪影：不参与光照，始终是纸人般的深色 */
+  const matSilhouette = new THREE.MeshBasicMaterial({ color: 0x14100c });
   const matLanternGlow = new THREE.MeshBasicMaterial({
     color: 0xff6a3c,
     transparent: true,
@@ -1332,6 +1337,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   outerDecorGroup.add(gateLamps.statics);
   // 灯头是动态材质，不能进静态合批
   scene.add(gateLamps.glow);
+
+  /* ---- 影戏院影戏台：木框白幕 + 两个剪影 + 三排长凳，走近亮、走远灭 ---- */
+  const shadowPlay = createShadowPlay({
+    wood: matWood,
+    woodDark: matWoodDark,
+    screenDim: 0x4a453c,
+    screenLit: 0xfff2cf,
+    silhouette: matSilhouette,
+  });
+  outerDecorGroup.add(shadowPlay.statics);
+  scene.add(shadowPlay.dynamic);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
@@ -3618,6 +3634,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const stageStarted = stageShow.update(dt, player.pos.x, player.pos.z);
     // 外城门灯：只按距离调一块共享材质，18 个灯头一张网格；白天不点
     gateLamps.update(dt, player.pos.x, player.pos.z, gateNightFactor(world.sunDir.y));
+    // 影戏台：走近亮幕、剪影走动；同样只在日落后开演
+    shadowPlay.update(dt, player.pos.x, player.pos.z, gateNightFactor(world.sunDir.y));
     if (stageStarted && !indoorActive) {
       showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
     }
