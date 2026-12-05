@@ -3635,7 +3635,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 外城门灯：只按距离调一块共享材质，18 个灯头一张网格；白天不点
     gateLamps.update(dt, player.pos.x, player.pos.z, gateNightFactor(world.sunDir.y));
     // 影戏台：走近亮幕、剪影走动；同样只在日落后开演
-    shadowPlay.update(dt, player.pos.x, player.pos.z, gateNightFactor(world.sunDir.y));
+    const shadowStarted = shadowPlay.update(
+      dt,
+      player.pos.x,
+      player.pos.z,
+      gateNightFactor(world.sunDir.y),
+    );
+    if (shadowStarted) {
+      showToast(ct('影戏开演'), ct('幕布亮了，到长凳前看一会儿'));
+    }
     if (stageStarted && !indoorActive) {
       showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
     }

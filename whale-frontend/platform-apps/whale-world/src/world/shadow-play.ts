@@ -32,8 +32,8 @@ export interface ShadowPlay {
   statics: THREE.Group;
   /** 幕布与两个剪影：动态，单独挂场景 */
   dynamic: THREE.Group;
-  /** 每帧推进；night 为 0 时白天不点灯 */
-  update(dt: number, x: number, z: number, night?: number): void;
+  /** 每帧推进；night 为 0 时白天不点灯。返回本次是否「刚开演」（供提示只弹一次）。 */
+  update(dt: number, x: number, z: number, night?: number): boolean;
   /** 当前亮度 0..1（e2e 读状态用） */
   intensity(): number;
 }
@@ -171,6 +171,7 @@ export function createShadowPlay(mats: ShadowPlayMaterials): ShadowPlay {
   const lit = new THREE.Color(mats.screenLit);
   let level = 0;
   let clock = 0;
+  let announced = false;
 
   return {
     statics,
@@ -192,6 +193,16 @@ export function createShadowPlay(mats: ShadowPlayMaterials): ShadowPlay {
         actor.position.y = 0.16 + Math.abs(Math.sin(phase * 1.8)) * 0.06;
         actor.rotation.z = Math.sin(phase * 1.8) * 0.07;
       });
+
+      // 亮度过半记为「开演」；走远熄灯后复位，下次再来还能再提示
+      if (!announced && level > 0.5) {
+        announced = true;
+        return true;
+      }
+      if (announced && level < 0.1) {
+        announced = false;
+      }
+      return false;
     },
   };
 }

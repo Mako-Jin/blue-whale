@@ -72,6 +72,26 @@ describe('shadow-play 影戏台', () => {
     expect(actors[0].position.x).not.toBe(before);
   });
 
+  it('开演只提示一次，走远后再回来可再次触发', () => {
+    const play = createShadowPlay(mats());
+    const pose = shadowPlayPose();
+    let starts = 0;
+    for (let i = 0; i < 60; i += 1) {
+      if (play.update(0.1, pose.x, pose.z)) starts += 1;
+    }
+    expect(starts).toBe(1);
+
+    for (let i = 0; i < 200; i += 1) {
+      if (play.update(0.1, 0, 0)) starts += 1;
+    }
+    expect(starts).toBe(1);
+
+    for (let i = 0; i < 60; i += 1) {
+      if (play.update(0.1, pose.x, pose.z)) starts += 1;
+    }
+    expect(starts).toBe(2);
+  });
+
   it('白天站在台前也不点亮', () => {
     const play = createShadowPlay(mats());
     const pose = shadowPlayPose();
