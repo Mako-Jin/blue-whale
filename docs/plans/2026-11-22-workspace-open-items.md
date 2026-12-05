@@ -224,6 +224,7 @@
 | 角色组与注册/添加用户默认角色绑定 | 已完成（2026-12-05）：V54 角色组表 + `sys_role.group_id`；`DefaultRoleGroupResolver` 按租户配置解析并过滤三员；admin 角色组管理 + 租户默认组配置；admin vitest 75 项通过 |
 | `/world/` 生产反代与镜像矩阵 | 已完成（2026-12-05）：`whale-world` 入 `deploy/ci/images.json`（base `/world`）+ 生产 Nginx 补 `world` 前缀转发 + 部署契约检查更新，`RESULT: PASSED` |
 | 租户级注册验证码 | 已完成（2026-12-05）：`auth.register.captcha-enabled` 开关 + 算术题 + Redis 一次性消费（fail-closed）；`/auth/v1/register/captcha` 网关白名单 V55；admin 与 3D 注册页按策略展示 |
+| 3D `city.ts` 语义诊断清零 | 已完成（2026-12-05）：剥离 `@ts-nocheck` 后语义诊断 **208 → 0**（TS7005×33、TS7034×8、TS7006×107、TS18047×29、TS2339×15 等全部消除），`world-undefined-baseline` 棘轮收缩到 0；文件行数 4466 → 4464，`check-world-debt` 基线同步下调；lint / vitest 335 例 / `tsc -b` + build 全绿 |
 
 ## 七、待做项
 

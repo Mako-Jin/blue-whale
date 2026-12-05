@@ -47,7 +47,7 @@ export interface QuestCard {
   state: 'offer' | 'ready' | 'active';
   text: string;
   actionLabel?: string;
-  actionId?: string;
+  actionId?: 'accept' | 'report';
   done?: number;
   total?: number;
 }

@@ -155,7 +155,7 @@ export interface ScreenLayerHandle {
   /** 屏风层是否正在接管相机（过场中或已进入） */
   isControlling: () => boolean;
   /** 接管期间推进相机过场 */
-  updateCamera: (dt: number) => void;
+  updateCamera: () => void;
   /** 当前已进入的屏风 id */
   engagedId: () => string | null;
   /**

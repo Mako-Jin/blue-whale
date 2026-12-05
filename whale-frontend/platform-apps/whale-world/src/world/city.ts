@@ -25,8 +25,8 @@ import { mountCharPanel } from './charpanel';
 import { createWorldBrain } from './brain';
 import { mountNpcChat } from './npcchat';
 import { createGlyphs } from './glyphs';
-import { createWorldMetrics } from './metrics';
-import { createDataHall } from './datahall';
+import { createWorldMetrics, type GlyphCard, type GlyphTone } from './metrics';
+import { createDataHall, type HallData } from './datahall';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createHallOverview } from './halls';
 import { OVERVIEW_HALLS } from './halls';
@@ -75,12 +75,12 @@ import {
   stepWeatherMix,
 } from './climate';
 import { createWeatherFx } from './weather-fx';
-import { buildPortals } from './portals';
+import { buildPortals, type PortalSpec } from './portals';
 import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hud-text';
 import { createVegetation } from './vegetation';
-import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
+import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './city-wall';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
-import { createPalace as createPalaceImpl, faceCenter } from './palace';
+import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createDistrictDecor } from './district-decor';
 import { createDistrictCourt } from './district-court';
@@ -135,6 +135,7 @@ import {
   setWalkTarget as setWalkTargetImpl,
   steerAutoWalk as steerAutoWalkImpl,
   updateAutoWalkGuard as updateAutoWalkGuardImpl,
+  type DirSink,
 } from './autowalk';
 import {
   MODEL_BASE,
@@ -156,7 +157,7 @@ import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharPanelHandle } from './charpanel';
-import type { AvatarParams } from './avatar';
+import type { Accessory, AvatarParams, HairStyle } from './avatar';
 import type { NpcChatHandle } from './npcchat';
 import type { ScreenLayerHandle } from './screen';
 
@@ -196,7 +197,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      经 whale-log-sdk 行为通道（behavior_log）上报。此前这些数字只停在
      __bwwPerf 开发探针里，线上出问题时无人看得到。埋点失败一律吞掉，
      绝不能让观测反过来影响渲染主循环。 */
-  const reportScene = (eventName, payload) => {
+  const reportScene = (eventName: string, payload: unknown) => {
     try {
       getGlobalLogSdk()?.track(eventName, payload);
     } catch {
@@ -204,8 +205,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   };
   const clock = { t: 0, dt: 0, last: performance.now() };
-  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const lerp = (a, b, t) => a + (b - a) * t;
+  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
   /* ------------------------------------------------------------------ 世界状态 */
   const world = {
@@ -413,7 +414,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    *
    * 容器节点由 App.tsx 渲染；万一缺了（例如被基座裁剪），这里兜底自建，
    * 宁可位置可能不完美，也不要整块屏风系统静默失效。 */
-  const layerRoot = (id, cls) => {
+  const layerRoot = (id: string, cls: string) => {
     let el = document.getElementById(id);
     if (!el) {
       el = document.createElement('div');
@@ -426,10 +427,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 屏风接管相机期间，DOM 里有输入框聚焦时玩家不该继续走 */
   let domFocused = false;
+  type PortalEntry = PortalSpec & {
+    nodeKey: string; name: string; sub: string; route: string; main?: boolean;
+    palace?: (typeof PALACES)[number] & { group: THREE.Object3D }; near?: boolean;
+  };
   /** 每帧算出的"脚下最近的屏风"，供 E 键与提示条复用 */
-  let nearbyScreen = null;
+  let nearbyScreen: ScreenHandle | null = null;
   /** 每帧算出的"脚下最近的传送门"与距离（提示条按优先级裁决，见 updateInteractionHint） */
-  let nearestPortal = null;
+  let nearestPortal: PortalEntry | null = null;
   let nearestPortalDist = Infinity;
   /** 每帧算出的"脚下最近的城门楼"（S5/T5.10）：只有地标，没有内页 */
   let nearbyGate: NearestGate | null = null;
@@ -494,7 +499,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   interface MatOptions {
     roughness?: number;
     metalness?: number;
-    emissive?: number;
+    emissive?: THREE.ColorRepresentation;
     emissiveIntensity?: number;
     transparent?: boolean;
     opacity?: number;
@@ -564,7 +569,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* 盒体 UV 与券门几何已抽到 ./city-geometry（TEX_METERS / scaleBoxUV / boxGeo / batter / arch*）。 */
 
-  function box(w, h, d, mat, cast = true) {
+  function box(w: number, h: number, d: number, mat: THREE.Material, cast = true) {
     const geo = new THREE.BoxGeometry(w, h, d);
     scaleBoxUV(geo, w, h, d);
     const m = new THREE.Mesh(geo, mat);
@@ -797,7 +802,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 沿河道中线铺水面条带（替代整块水平面：北江有江湾、支流走向各异）。
    *  centerAt(t) 返回中线点 {x,z}；条带顶点沿切向法线左右展开，恒定高度 y。 */
-  function riverRibbon(centerAt, t0, t1, halfWidth, y, steps = 90) {
+  function riverRibbon(centerAt: (t: number) => { x: number; z: number }, t0: number, t1: number, halfWidth: number, y: number, steps = 90) {
     const posArr = [];
     const idx = [];
     for (let i = 0; i <= steps; i++) {
@@ -830,11 +835,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   // 半宽 34 与河谷切槽口对齐（切槽 smooth(d,8,34)）：水沿延伸到槽口外被地形
   // 盖住，水线自然落在槽深 = 水面处；半宽 24 时 d∈[24,34] 有一条宽达 10m 的
   // 干河床滩地（批3 评审发现）。
-  scene.add(riverRibbon((t) => ({ x: t, z: NORTH_RIVER(t) }), -380, 380, 34, -4.4));
+  scene.add(riverRibbon((t: number) => ({ x: t, z: NORTH_RIVER(t) }), -380, 380, 34, -4.4));
   // 支流（南 → 北汇入北江；水面与主河同高避免汇口台阶，上游没入南岭山体；
   // 半宽 14 与支流槽口 smooth(d,4,14) 对齐，同上防干滩）
   for (const t of TRIBS) {
-    scene.add(riverRibbon((s) => ({ x: t.x(s), z: s }), t.joinZ - 22, 300, 14, -4.4, 60));
+    scene.add(riverRibbon((s: number) => ({ x: t.x(s), z: s }), t.joinZ - 22, 300, 14, -4.4, 60));
   }
 
   /* ==========================================================================
@@ -899,7 +904,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     anchors: gateAnchors,
     modelEntries: gateModelEntries,
   };
-  const buildGateTower = (x, z, yaw, scale, roofBucket, name) =>
+  const buildGateTower = (x: number, z: number, yaw: number, scale: number, roofBucket: 'roofOuter' | 'roofInner', name: string | null) =>
     buildGateTowerImpl(
       gateSink,
       { quality, modelAssets: GATE_MODEL_ASSETS },
@@ -924,18 +929,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const cityWallBatch = createWallBatch(cityWallMats);
   /* 城墙三段（外城/内城/皇城）共用同一条装配口径：位置参数顺序固定在
      city-wall.ts 的 WallSideOptions，这里只补材质桶与垛口桶的默认值。 */
-  const buildWall = (
-    half,
-    height,
-    thick,
-    along,
-    sign,
-    gateW,
-    gateH,
-    batch,
-    frame = true,
-    sink = merlonMatrices,
-  ) =>
+  const buildWall = (half: number, height: number, thick: number, along: 'x' | 'z', sign: number, gateW: number, gateH: number, batch: WallBatch, frame = true, sink: THREE.Matrix4[] = merlonMatrices) =>
     buildWallSide({
       half,
       height,
@@ -1119,7 +1113,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       if (!list.length) continue;
       const merged = mergeGeometries(list, false);
       list.forEach((geo) => geo.dispose());
-      const mesh = new THREE.Mesh(merged, gateMats[key]);
+      const mesh = new THREE.Mesh(merged, gateMats[key as keyof typeof gateMats]);
       mesh.name = `gate-${key}`;
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -1172,7 +1166,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    */
   /* 殿宇几何见 palace.ts（换模失败与 low 档的兜底形态）；这里只固定工厂口径：
      盒体与材质必须走城里的 box()/M()，否则砖石纹与相邻建筑对不上。 */
-  const createPalace = (cfg) =>
+  const createPalace = (cfg: PalaceConfigLike & { nodeKey?: string }) =>
     createPalaceImpl(cfg, {
       box,
       material: M,
@@ -1201,7 +1195,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       ['x', 1],
       ['z', -1],
       ['z', 1],
-    ]) {
+    ] as Array<['x' | 'z', number]>) {
       buildWall(
         R,
         12,
@@ -1604,7 +1598,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
             const merged = mergeGeometries(paper, false);
             if (merged) {
               bodies.geometry.dispose();
-              bodies.geometry = merged;
+              bodies.geometry = merged as THREE.SphereGeometry;
             }
           }
           const wood = byName.get('wood');
@@ -1634,11 +1628,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * —— ring 每帧只写实例矩阵（脉动），disc 用 instanceColor 传色、aPhase 传
    * 相位，全局只剩一个 uTime uniform。原实现里 ring.rotation.z 转的是圆环
    * 对称轴、material.opacity 每帧写同值，都是死代码，不再保留。 */
-  function createPortal(x, z, color, yaw) {
+  function createPortal(x: number, z: number, color: number, yaw: number) {
     return { x, z, color, yaw };
   }
 
-  const portals = [];
+  const portals: PortalEntry[] = [];
 
   // 皇城传送门（数枢殿前，坐标来自 city-layout.json 的 portal.main）
   {
@@ -1717,7 +1711,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 9.5 NPC / 其他玩家 / 城图 / 角色面板
    * ========================================================================== */
-  const labelsRoot = document.getElementById('bww-labels');
+  const labelsRoot = document.getElementById('bww-labels')!;
 
   /* ---- 城内 NPC ---- */
   const npcs = createNpcs();
@@ -1838,9 +1832,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const rig = createAvatar({
         ...DEFAULT_AVATAR,
         name: peer.name,
-        robe: peer.robe,
-        hairStyle: look.hairStyle,
-        accessory: look.accessory,
+        robe: peer.robe as string,
+        hairStyle: look.hairStyle as HairStyle,
+        accessory: look.accessory as Accessory,
         beard: look.beard,
       });
       rig.group.name = 'bww-peer';
@@ -1883,13 +1877,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  function syncPeerRigs(dt) {
+  function syncPeerRigs(dt: number) {
     peerRigs.sync(channel.peers, dt);
   }
 
   /* ---- 城图 ---- */
   const minimapCanvas = document.getElementById('bww-minimap');
-  const minimap = minimapCanvas ? createMinimap(minimapCanvas) : null;
+  const minimap = minimapCanvas ? createMinimap(minimapCanvas as HTMLCanvasElement) : null;
   const mapPanel = document.getElementById('bww-map-panel');
   let mapVisible = true;
 
@@ -1965,10 +1959,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ---- 数据厅（S3）：只读数据走 WebGL 层，数据全部来自上面这套 metrics 采集 ----
      把 GlyphCard 映射成厅配置。tone 取该牌所有指标里最"严重"的一档（bad>warn>good>flat），
      没有指标时跟状态走——这样厅名匾下的状态灯与该殿牌坊永远同色。 */
-  let dataHall = null;
-  const hallTone = (card) => {
+  let dataHall: ReturnType<typeof createDataHall> | null = null;
+  const hallTone = (card: GlyphCard): GlyphTone => {
     const order = { flat: 0, good: 1, warn: 2, bad: 3 };
-    let tone = 'flat';
+    let tone: GlyphTone = 'flat';
     for (const m of card.metrics) {
       if (order[m.tone ?? 'flat'] > order[tone]) tone = m.tone ?? 'flat';
     }
@@ -1978,7 +1972,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     return tone;
   };
-  const palaceName = (nodeKey) => {
+  const palaceName = (nodeKey: string) => {
     const palace = PALACES.find((p) => p.nodeKey === nodeKey);
     return cityName(nodeKey, palace?.name ?? nodeKey);
   };
@@ -2011,7 +2005,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   };
 
   /** 进出厅的操作提示：用现成 toast，不新增 DOM（守住 bww-* 契约） */
-  const renderHallHint = (nodeKey) => {
+  const renderHallHint = (nodeKey: string | null) => {
     if (nodeKey === null) return;
     const hallName = palaceName(nodeKey);
     showToast(`${hallName} · ${ct('数据厅')}`, ct('← → 切厅 · Esc 出厅 · 30s 自动刷新'));
@@ -2032,7 +2026,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* 数据厅刷新调度（T3.6）：进厅停掉城池那套 60s 定时器，改由这里 30s 刷一次；
      离厅恢复城池采集。两套定时器不能同时跑，否则 8 路接口被刷两遍。 */
-  let hallRefreshTimer = null;
+  let hallRefreshTimer: number | null = null;
   const stopHallRefresh = () => {
     if (hallRefreshTimer !== null) {
       window.clearInterval(hallRefreshTimer);
@@ -2047,7 +2041,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       void metrics.refresh();
     }, 30_000);
   };
-  const onHallEngaged = (nodeKey) => {
+  const onHallEngaged = (nodeKey: string | null) => {
     if (nodeKey === null) {
       stopHallRefresh();
       hallOverview?.stop(); // 出厅：契约概览不再轮询（它的数据只在厅里用）
@@ -2108,8 +2102,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   questUi.renderHud();
 
   /** 正在对话的 NPC：停步并转身看向玩家 */
-  let talkingId = null;
-  function setTalking(id) {
+  let talkingId: string | null = null;
+  function setTalking(id: string | null) {
     talkingId = id;
     for (const n of npcs.list) {
       n.hold = id === n.def.id;
@@ -2156,9 +2150,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- NPC 搭话 ---- */
   let npcTalkCooldown = 0;
-  const npcSayTimers = new Set();
+  const npcSayTimers = new Set<number>();
 
-  function updateNpcTalk(dt) {
+  function updateNpcTalk(dt: number) {
     npcTalkCooldown -= dt;
     // 正在问话：别让本地台词插进面板，也免得气泡跟着人走
     if (npcTalkCooldown > 0 || disposed || npcChat?.isOpen()) {
@@ -2192,7 +2186,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   /* ---- 每帧推进 NPC 与其他玩家 ---- */
-  function updateActors(dt) {
+  function updateActors(dt: number) {
     npcs.update(dt, terrainHeight);
     channel.update(dt);
     syncPeerRigs(dt);
@@ -2227,7 +2221,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   /* ---- 名字标签投影（剔除与淡出口径见 label-projection.ts） ---- */
-  function projectLabel(el, x, y, z, maxDist = 58) {
+  function projectLabel(el: HTMLElement, x: number, y: number, z: number, maxDist = 58) {
     const p = projectLabelToScreen(
       { x, y, z },
       camera,
@@ -2446,6 +2440,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   };
 
   on(window, 'keydown', (e) => {
+    const ke = e as KeyboardEvent;
     // 任何按键都算用户手势，顺手解锁音频（否则第一次听到声音要等到拖拽）
     kickAudio();
     /* 状态全部现取：这里每读一次都是"此刻"的值，缓存成常量会让殿内外的互斥判定过期 */
@@ -2453,7 +2448,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       {
         npcChatOpen: Boolean(npcChat?.isOpen()),
         sayPanelOpen: Boolean(sayPanel?.isOpen()),
-        typing: isTypingTarget(e.target),
+        typing: isTypingTarget(ke.target),
         indoor: indoorActive,
         indoorBusy,
         screensControlling: screens.isControlling(),
@@ -2463,20 +2458,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         portalCount: portals.length,
         dataHallHandlesKey: (code) => Boolean(dataHall?.isActive() && dataHall.handleKey(code)),
       },
-      e.code,
+      ke.code,
     );
-    dispatchKeyIntents(intents, keyHandlers, e);
+    dispatchKeyIntents(intents, keyHandlers, ke);
   });
-  on(window, 'keyup', (e) => keys.delete(e.code));
+  on(window, 'keyup', (e) => keys.delete((e as KeyboardEvent).code));
   on(window, 'blur', () => keys.clear());
 
   /* ==========================================================================
    * 12. 传送
    * ========================================================================== */
-  const fadeEl = document.getElementById('bww-fade');
+  const fadeEl = document.getElementById('bww-fade')!;
   let teleporting = false;
 
-  function teleportTo(portal) {
+  function teleportTo(portal: PortalEntry) {
     if (teleporting) return;
     teleporting = true;
     closePortalPanel();
@@ -2646,23 +2641,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 13. HUD
    * ========================================================================== */
-  const hudTime = document.getElementById('bww-hud-time');
-  const hudDate = document.getElementById('bww-hud-date');
-  const petBubble = document.getElementById('bww-pet-bubble');
-  const petText = document.getElementById('bww-pet-text');
-  const portalHint = document.getElementById('bww-portal-hint');
-  const portalPanel = document.getElementById('bww-portal-panel');
-  const portalList = document.getElementById('bww-portal-list');
-  const toast = document.getElementById('bww-toast');
-  const toastTitle = document.getElementById('bww-toast-title');
-  const toastSub = document.getElementById('bww-toast-sub');
+  const hudTime = document.getElementById('bww-hud-time')!;
+  const hudDate = document.getElementById('bww-hud-date')!;
+  const petBubble = document.getElementById('bww-pet-bubble')!;
+  const petText = document.getElementById('bww-pet-text')!;
+  const portalHint = document.getElementById('bww-portal-hint')!;
+  const portalPanel = document.getElementById('bww-portal-panel')!;
+  const portalList = document.getElementById('bww-portal-list')!;
+  const toast = document.getElementById('bww-toast')!;
+  const toastTitle = document.getElementById('bww-toast-title')!;
+  const toastSub = document.getElementById('bww-toast-sub')!;
   const hudOnline = document.getElementById('bww-hud-online');
   const guideHud = document.getElementById('bww-guide');
 
   /* 时辰 / 季候 / 天象词表与 HUD 文案见 hud-text.ts */
 
   let toastTimer = 0;
-  function showToast(title, sub = '') {
+  function showToast(title: string, sub = '') {
     toastTitle.textContent = title;
     toastSub.textContent = sub;
     toast.classList.add('bww-show');
@@ -2681,11 +2676,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     '主公，走累了就在石阶上坐一会儿吧。',
   ];
   let whaleTimer = 6;
-  function whaleSay(text) {
+  let whaleSayTimer = 0;
+  function whaleSay(text: string) {
     petText.textContent = text;
     petBubble.classList.add('bww-show');
-    clearTimeout(whaleSay.timer);
-    whaleSay.timer = setTimeout(() => petBubble.classList.remove('bww-show'), 5200);
+    clearTimeout(whaleSayTimer);
+    whaleSayTimer = setTimeout(() => petBubble.classList.remove('bww-show'), 5200);
   }
 
   /* ---- 带路导览：小鲸宝领着绕八方宫署走一圈，最后进数枢殿 ---- */
@@ -2817,7 +2813,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     el.className = 'bww-plabel';
     const label = cityName(p.nodeKey, p.name);
     el.textContent = label;
-    document.getElementById('bww-labels').appendChild(el);
+    document.getElementById('bww-labels')!.appendChild(el);
     return {
       el,
       pos: new THREE.Vector3(p.x, 7.4, p.z),
@@ -2828,7 +2824,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
 
   /* 工具栏 */
-  uiRoot.querySelectorAll('[data-action]').forEach((btn) => {
+  uiRoot.querySelectorAll<HTMLElement>('[data-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const a = btn.dataset.action;
       if (a === 'lang') {
@@ -2933,8 +2929,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     hemi.intensity = f.hemiIntensity;
     hemi.color.copy(f.hemiColor);
 
-    scene.fog.color.copy(f.fogColor);
-    scene.fog.density = f.fogDensity;
+    const fog = scene.fog as THREE.FogExp2;
+    fog.color.copy(f.fogColor);
+    fog.density = f.fogDensity;
 
     // 灯笼夜间点亮
     matLantern.color.copy(LANTERN_BASE).lerp(LANTERN_LIT, f.lanternOn);
@@ -3127,11 +3124,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 尺寸是实机截图调出来的：最初 0.82~1.06 米、纯青色 0.9 的半透明环，
    * 在草地上几乎看不见（颜色被地面吃掉），等于没有反馈。现在做成"厚环 + 外发光"，
    * 外圈用 additive 混出光晕，远一点也认得出落点在哪。 */
-  const markerMats = [];
+  const markerMats: THREE.MeshBasicMaterial[] = [];
   const markerRoot = new THREE.Group();
   markerRoot.visible = false;
   /** 造标记材质：基础透明度记在 userData 上，淡入淡出时按比例缩放（各层不同） */
-  const mkMat = (baseOpacity, additive = false) => {
+  const mkMat = (baseOpacity: number, additive = false) => {
     const m = new THREE.MeshBasicMaterial({
       color: 0x9ff0ff,
       transparent: true,
@@ -3163,13 +3160,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /** 标记透明度：出发淡入，抵达/取消淡出 */
   let markerFade = 0;
 
-  function showMarker(x, z) {
+  function showMarker(x: number, z: number) {
     markerRoot.position.set(x, terrainHeight(x, z) + 0.04, z);
     markerRoot.visible = true;
     markerFade = 0.001;
   }
 
-  function updateWalkMarker(dt) {
+  function updateWalkMarker(dt: number) {
     if (!markerRoot.visible) {
       return;
     }
@@ -3198,10 +3195,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     playerSpeed: () => player.speed,
     showMarker,
   };
-  const setWalkTarget = (x, z) => setWalkTargetImpl(autoWalkDeps, autoWalk, x, z);
-  const cancelAutoWalk = (reason) => cancelAutoWalkImpl(autoWalkDeps, autoWalk, reason);
-  const steerAutoWalk = (dt, dir) => steerAutoWalkImpl(autoWalkDeps, autoWalk, dt, dir);
-  const updateAutoWalkGuard = (dt) => updateAutoWalkGuardImpl(autoWalkDeps, autoWalk, dt);
+  const setWalkTarget = (x: number, z: number) => setWalkTargetImpl(autoWalkDeps, autoWalk, x, z);
+  const cancelAutoWalk = (reason?: string | null) => cancelAutoWalkImpl(autoWalkDeps, autoWalk, reason ?? undefined);
+  const steerAutoWalk = (dt: number, dir: DirSink) => steerAutoWalkImpl(autoWalkDeps, autoWalk, dt, dir);
+  const updateAutoWalkGuard = (dt: number) => updateAutoWalkGuardImpl(autoWalkDeps, autoWalk, dt);
 
   /* ==========================================================================
    * 15. 主循环
@@ -3210,7 +3207,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const camPos = new THREE.Vector3();
   const camTarget = new THREE.Vector3();
 
-  function updatePlayer(dt) {
+  function updatePlayer(dt: number) {
     const input = readMoveInput(keys, cam.yaw);
     const manualMoving = input.dir.x * input.dir.x + input.dir.z * input.dir.z > 0.001; // dir 是普通 {x,z}，不是 Vector3
 
@@ -3311,12 +3308,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   /** 建筑碰撞：几何全部由 collision 模块按布局生成，这里只保留调用点 */
-  function collide(pos) {
+  function collide(pos: { x: number; z: number }) {
     resolveCollide(indoorActive ? interior.blockers() : BLOCKERS, pos);
   }
 
   /** 相机避让：落入墙体/建筑缓冲区则视为阻挡（殿内换成室内墙盒，缓冲收到 0.4 米） */
-  function camBlocked(x, z) {
+  function camBlocked(x: number, z: number) {
     return indoorActive
       ? isCamBlocked(interior.blockers(), x, z, 0.4)
       : isCamBlocked(BLOCKERS, x, z);
@@ -3328,7 +3325,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let seatBlend = 0;
   const camView = { yaw: 0, pitch: 0, dist: 0, rise: 0 };
 
-  function updateCamera(dt) {
+  function updateCamera(dt: number) {
     if (freeCam) return;
     seatBlend += ((seat.isSeated() ? 1 : 0) - seatBlend) * (1 - Math.exp(-dt * 4));
     camView.yaw = cam.yaw;
@@ -3355,7 +3352,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     followTarget.copy(camTarget);
   }
 
-  function updateWhale(dt) {
+  function updateWhale(dt: number) {
     const t = clock.t;
     const idle = whaleIdlePose(t);
     const guiding = guide.isActive();
@@ -3409,7 +3406,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   const _pulseMat = new THREE.Matrix4();
   const _pulseVec = new THREE.Vector3();
-  function updatePortals(dt) {
+  function updatePortals(dt: number) {
     let nearest = null;
     let nearestDist = 1e9;
     portalDiscUTime.value += dt * 1.6;
@@ -3456,7 +3453,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   /** 屏风题头：题头文字是屏风页写的，取不到就退回通名 */
-  const screenTitleOf = (screen) =>
+  const screenTitleOf = (screen: ScreenHandle | null) =>
     screen ? (screen.el.querySelector('.bws-title')?.textContent ?? ct('屏风')) : null;
 
   function updateInteractionHint() {
@@ -3549,7 +3546,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  function updateWeather(dt) {
+  function updateWeather(dt: number) {
     stepWeatherMix(world.weatherMix, world.weather, dt);
     const wet = world.weatherMix[1];
     weatherFx.update(dt, wet, world.weatherMix[2], camera, clock.t);
@@ -3798,14 +3795,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   world.time = 0.34;
   animate();
   setTimeout(() => {
-    document.getElementById('bww-loading').classList.add('bww-done');
+    document.getElementById('bww-loading')!.classList.add('bww-done');
     whaleSay(ct('主公，欢迎回城。我是小鲸宝，跟着我走。'));
   }, 700);
   /* 遮罩收起 = 「用户真的看到城了」，所以是 max(最短展示 1.6s, 首个出画帧)。
      原先固定 1600ms：机器要 3s 才出帧时会先露出一段空场景再补上；
      反过来快机也不会多等——两个条件同时满足才收。软渲染实测首帧 1.5s（提前于
      1.6s，行为不变），真机若更慢则自动等到真出画。interactiveMs 即此处的耗时。 */
-  const loadingEl = document.getElementById('bww-loading');
+  const loadingEl = document.getElementById('bww-loading')!;
   let loadingHidden = false;
   const hideLoading = () => {
     if (loadingHidden) {
@@ -3910,12 +3907,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
     /* 阴影调参探针（S8 真机 A/B）：auto=false 定格阴影贴图，省掉 324 个 casters
        的每帧重绘；size(n) 改分辨率并强制重建 FBO。仅 ?debug=1 暴露。 */
-    window.__bwwShadow = (auto, once = false) => {
+    window.__bwwShadow = (auto: boolean, once = false) => {
       renderer.shadowMap.autoUpdate = auto;
       if (once) renderer.shadowMap.needsUpdate = true;
       return { auto, enabled: renderer.shadowMap.enabled, size: sunLight.shadow.mapSize.x };
     };
-    window.__bwwShadowSize = (size) => {
+    window.__bwwShadowSize = (size: number) => {
       sunLight.shadow.mapSize.set(size, size);
       sunLight.shadow.map?.dispose();
       sunLight.shadow.map = null;
@@ -3925,8 +3922,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* P5 A/B 探针：按名显隐顶层组、整体开关阴影贴图——量化各块 DC/fps 贡献，
        先测再改，别凭猜下刀。开关联动材质重编译（shadowMap.enabled 变更要
        material.needsUpdate），首帧会顿一下，采样窗口要跳过它。 */
-    window.__bwwSetVisible = (namePart, visible) => {
-      const hits = [];
+    window.__bwwSetVisible = (namePart: string, visible: boolean) => {
+      const hits: string[] = [];
       scene.children.forEach((c) => {
         if ((c.name || '').includes(namePart)) {
           c.visible = visible;
@@ -3935,7 +3932,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       });
       return hits;
     };
-    window.__bwwShadowMap = (enabled) => {
+    window.__bwwShadowMap = (enabled: boolean) => {
       renderer.shadowMap.enabled = enabled;
       renderer.shadowMap.needsUpdate = true;
       scene.traverse((o) => {
@@ -3964,11 +3961,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       overviewRunning: hallOverview?.isRunning() ?? false,
       overviewHalls: [...overviewHallData.keys()],
     });
-    window.__bwwHallOpen = (index) => dataHall?.open(index ?? 0);
+    window.__bwwHallOpen = (index?: number) => dataHall?.open(index ?? 0);
     window.__bwwHallClose = () => dataHall?.close();
     window.__bwwHallNext = () => dataHall?.next();
     window.__bwwHallPrev = () => dataHall?.prev();
-    window.__bwwHallFace = (kind, index) => dataHall?.faceOf(kind, index) ?? null;
+    window.__bwwHallFace = (kind: string, index?: number) => dataHall?.faceOf(kind, index) ?? null;
     /* 演示数据探针：无后端/无权限时图表全是"无可比数据"，评审看不到真出图。
        这里注入一份确定的假数据（只在 ?debug=1 下存在、只喂数据厅、不碰牌坊与正常路径），
        连喂 5 次让折线积累 5 个采样点，便于截图评审 KPI/曲线/柱/环在"有数"时的样子。 */
@@ -3976,7 +3973,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const keys = [...metrics.cards.keys()];
       // 连喂 5 次，每次微增主指标，让折线积累 5 个真实采样点
       for (let k = 0; k < 5; k++) {
-        const demo = [];
+        const demo: HallData[] = [];
         for (let n = 0; n < keys.length; n++) {
           const key = keys[n];
           const revenue = 12.4 + n * 0.7 + k * 0.3;
@@ -4026,12 +4023,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         metrics: card.metrics.map((m) => `${m.label}=${m.value}`),
       }));
     /* 导出牌面位图：牌立着但远处读不清时，直接看画出来的那张图 */
-    window.__bwwGlyphFace = (nodeKey) => glyphs.faceOf(nodeKey);
+    window.__bwwGlyphFace = (nodeKey: string) => glyphs.faceOf(nodeKey);
     /* 喊话探针：不经过 UI 直接发一句（验证通道），以及读当前屏幕上的气泡 */
-    window.__bwwSay = (text) => channel.say(text);
+    window.__bwwSay = (text: string) => channel.say(text);
     window.__bwwSpeeches = () =>
       [...document.querySelectorAll('#bww-speech .bww-speech')].map((el) => el.textContent ?? '');
-    window.__bwwWarp = (x, z) => {
+    window.__bwwWarp = (x: number, z: number) => {
       // 传送式挪位会作废现有路径，先停掉自动行走，否则会朝旧目标倒着走回去
       cancelAutoWalk(null);
       player.speed = 0;
@@ -4109,7 +4106,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         ? Number(autoWalk.points[autoWalk.index].z.toFixed(2))
         : null,
     });
-    window.__bwwWalkTo = (x, z) => setWalkTarget(x, z);
+    window.__bwwWalkTo = (x: number, z: number) => setWalkTarget(x, z);
     /* 殿内探针（S9）：进出殿是 400 米瞬移，截图与 e2e 都靠它定位与断言。
        不带 nodeKey 时按"离玩家最近的殿"入殿，方便脚本用 warp 定位后直接进。 */
     window.__bwwIndoor = () => ({
@@ -4163,7 +4160,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       opacity: Number((markerMats[0]?.opacity ?? 0).toFixed(2)),
     });
     /* 世界点 → 屏幕像素：e2e 要用真正的鼠标右键（而不是直接调函数）验证事件绑定 */
-    window.__bwwScreenOf = (x, z) => {
+    window.__bwwScreenOf = (x: number, z: number) => {
       const v = new THREE.Vector3(x, terrainHeight(x, z), z).project(camera);
       const rect = renderer.domElement.getBoundingClientRect();
       return {
@@ -4258,7 +4255,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         umbrella: Number(npcs.wetOpacity().toFixed(3)),
       };
     };
-    window.__bwwSetWeather = (kind) => {
+    window.__bwwSetWeather = (kind: number) => {
       world.weather = kind;
       audio.setWeather(kind);
       uiRoot.querySelectorAll('[data-action="weather"]').forEach((b) => {
@@ -4281,11 +4278,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         mark: npcLabels.get(n.def.id)?.dataset.quest ?? null,
         text: npcLabels.get(n.def.id)?.querySelector('.bww-nlabel-quest')?.textContent ?? '',
       }));
-    window.__bwwQuestAccept = (id) => {
+    window.__bwwQuestAccept = (id: string) => {
       quests.accept(id);
       questUi.sync();
     };
-    window.__bwwQuestComplete = (id) => {
+    window.__bwwQuestComplete = (id: string) => {
       quests.complete(id);
       questUi.sync();
     };
@@ -4320,7 +4317,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        注意这里的 yaw 是**相机**绕玩家的方位（cam.yaw），不是角色朝向（player.yaw） */
     /* 取景探针（视觉合并批4）：把相机环绕点抬到 rise 米，用于评审匾额/屋顶。
      * 正常操作里的 pitch 是俯角且不许为负，抬高处的构件只能靠这个看。 */
-    window.__bwwLookAt = (yaw, pitch, dist, rise = 0) => {
+    window.__bwwLookAt = (yaw: number, pitch: number, dist: number, rise = 0) => {
       cam.yaw = yaw;
       cam.pitch = clamp(pitch, -0.6, 1.15);
       cam.dist = Math.max(3, dist);
@@ -4329,7 +4326,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 自由相机：第三人称相机永远把角色放在画面中心，给某座亭子拍特写时
        角色会把屏风整个挡住；截图评审需要"相机就在那里"的能力。
        __bwwFreeCamOff() 交还给跟随逻辑。 */
-    window.__bwwFreeCam = (x, y, z, tx, ty, tz) => {
+    window.__bwwFreeCam = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
       freeCam = true;
       camera.position.set(x, y, z);
       camera.lookAt(tx, ty, tz);
@@ -4354,7 +4351,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         .slice(0, 6)
         .map((h) => `${h.object.name || h.object.type}@${h.distance.toFixed(2)}`);
     };
-    window.__bwwLook = (yaw, pitch, dist) => {
+    window.__bwwLook = (yaw: number, pitch: number, dist: number) => {
       cam.rise = 0;
       cam.yaw = yaw;
       if (typeof pitch === 'number') {
@@ -4365,7 +4362,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
     };
     /* 问话链路探针：定位到某个 NPC 身旁（真实走 F 键的邻近判定），或直接点名要问谁 */
-    window.__bwwNpcAt = (id) => {
+    window.__bwwNpcAt = (id: string) => {
       const npc = npcs.list.find((n) => n.def.id === id) ?? null;
       if (!npc) {
         return null;
@@ -4377,7 +4374,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         z: Number(npc.pos.z.toFixed(2)),
       };
     };
-    window.__bwwTalk = (id) => {
+    window.__bwwTalk = (id: string) => {
       if (id === 'pet-whale') {
         talkToPet();
         return true;
@@ -4389,7 +4386,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       npcChat?.open(npcPersona(npc.def));
       return true;
     };
-    window.__bwwAsk = (text) => {
+    window.__bwwAsk = (text: string) => {
       npcChat?.ask(text);
     };
     window.__bwwChatLog = () =>
@@ -4415,7 +4412,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     cleanups.forEach((fn) => fn());
     cleanups.length = 0;
     clearTimeout(toastTimer);
-    clearTimeout(whaleSay.timer);
+    clearTimeout(whaleSayTimer);
     npcSayTimers.forEach((timer) => clearTimeout(timer));
     npcSayTimers.clear();
     charPanel?.destroy();
@@ -4444,12 +4441,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 天气粒子：几何/材质/贴图由它自己持有，先收再走 scene.traverse */
     weatherFx.dispose();
     scene.traverse((obj) => {
-      const o = obj;
+      const o = obj as THREE.Mesh;
       if (o.geometry) o.geometry.dispose();
       const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
       for (const mat of mats) {
         for (const v of Object.values(mat)) {
-          if (v && v.isTexture) v.dispose();
+          const tex = v as THREE.Texture;
+          if (tex && tex.isTexture) tex.dispose();
         }
         mat.dispose();
       }
