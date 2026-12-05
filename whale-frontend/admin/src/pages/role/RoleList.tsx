@@ -26,6 +26,7 @@ import {
   type ProTableRef,
 } from '@bluewhale/whale-ui';
 import { useI18n } from '../../i18n';
+import RoleGroupManager from './RoleGroupManager';
 import {
   assignRolePermissions,
   createRole,
@@ -60,6 +61,7 @@ export default function RoleList() {
 
   const [keyword, setKeyword] = useState<string | undefined>(undefined);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [groupOpen, setGroupOpen] = useState(false);
   const [editRecord, setEditRecord] = useState<RoleVO | null>(null);
   const [editorForm] = Form.useForm<RoleFormValues>();
 
@@ -258,18 +260,25 @@ export default function RoleList() {
           />
         }
         toolbar={
-          <AuthButton
-            perm="sys:role:add"
-            type="primary"
-            onClick={() => {
-              setEditRecord(null);
-              setEditorOpen(true);
-            }}
-          >
-            {t('role.action.create')}
-          </AuthButton>
+          <Space>
+            <AuthButton perm="sys:role:list" onClick={() => setGroupOpen(true)}>
+              {t('role.group.entry')}
+            </AuthButton>
+            <AuthButton
+              perm="sys:role:add"
+              type="primary"
+              onClick={() => {
+                setEditRecord(null);
+                setEditorOpen(true);
+              }}
+            >
+              {t('role.action.create')}
+            </AuthButton>
+          </Space>
         }
       />
+
+      <RoleGroupManager open={groupOpen} onClose={() => setGroupOpen(false)} />
 
       <FormModal<RoleFormValues>
         open={editorOpen}

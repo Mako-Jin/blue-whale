@@ -6,11 +6,12 @@
 //
 // 权限码：sys:tenant:config:list（页面可见）/ sys:tenant:config:edit（保存按钮）
 
-import { Alert, App, Button, Card, Form, Input, Modal, Space, Switch, Table, Tooltip, Typography } from 'antd';
+import { Alert, App, Button, Card, Form, Input, Modal, Select, Space, Switch, Table, Tooltip, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePermission } from '@bluewhale/whale-ui';
 import { listTenantConfig, upsertTenantConfig, type TenantConfigEntry } from '../../api/tenant';
+import { listRoleGroups, type RoleGroupVO } from '../../api/role';
 import { useI18n } from '../../i18n';
 
 /** 值长度上限（与 auth ConfigKeyValidator.MAX_VALUE_LENGTH 对齐） */
@@ -31,6 +32,10 @@ const KEY_HINTS: readonly string[] = ['notify.twin.alert'];
 /** 租户自助注册开关配置键（与后端 RegistrationAppServiceImpl 保持一致） */
 const SELF_REGISTER_KEY = 'auth.register.self-service-enabled';
 
+/** 默认角色组配置键（与后端 DefaultRoleGroupKeys 保持一致） */
+const REGISTER_ROLE_GROUP_KEY = 'auth.register.default-role-group-id';
+const ADMIN_ROLE_GROUP_KEY = 'auth.user.default-role-group-id';
+
 /** 解析并格式化 JSON，非法时返回 null（仅用于展示美化） */
 function prettyJson(raw: string): string | null {
   try {
@@ -38,6 +43,15 @@ function prettyJson(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** 解析默认角色组配置值：空 / 0 / null 均视为未绑定 */
+function toGroupId(entries: TenantConfigEntry[] | undefined, key: string): string | undefined {
+  const raw = entries?.find((entry) => entry.configKey === key)?.configValue?.trim();
+  if (!raw || raw === '0' || raw === 'null') {
+    return undefined;
+  }
+  return raw;
 }
 
 export default function TenantConfigList() {
@@ -58,6 +72,12 @@ export default function TenantConfigList() {
   /** 注册策略是否已加载（未加载完成前禁用开关，避免误写默认值） */
   const [registerLoaded, setRegisterLoaded] = useState(false);
   const [registerSaving, setRegisterSaving] = useState(false);
+  /** 默认角色组：可选组列表与两个入口当前选择 */
+  const [roleGroups, setRoleGroups] = useState<RoleGroupVO[]>([]);
+  const [registerGroupId, setRegisterGroupId] = useState<string | undefined>(undefined);
+  const [adminGroupId, setAdminGroupId] = useState<string | undefined>(undefined);
+  const [defaultRoleLoaded, setDefaultRoleLoaded] = useState(false);
+  const [defaultRoleSaving, setDefaultRoleSaving] = useState(false);
 
   /** 拉取配置列表（按前缀过滤） */
   const load = useCallback(
@@ -161,6 +181,57 @@ export default function TenantConfigList() {
     }
   }, [form, load, message, prefix, t]);
 
+  // 读取角色组与两个默认角色组配置（值为 "0" 或空表示不绑定）
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      listRoleGroups(),
+      listTenantConfig(REGISTER_ROLE_GROUP_KEY),
+      listTenantConfig(ADMIN_ROLE_GROUP_KEY),
+    ])
+      .then(([groups, registerEntries, adminEntries]) => {
+        if (cancelled) {
+          return;
+        }
+        setRoleGroups((groups ?? []).filter((group) => group.status === 1));
+        setRegisterGroupId(toGroupId(registerEntries, REGISTER_ROLE_GROUP_KEY));
+        setAdminGroupId(toGroupId(adminEntries, ADMIN_ROLE_GROUP_KEY));
+        setDefaultRoleLoaded(true);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          message.error(
+            error instanceof Error ? error.message : t('tenant.config.defaultRoleLoadFailed'),
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [message, t]);
+
+  /** 保存两个入口的默认角色组（同一组或不同组均可） */
+  const saveDefaultRoleGroups = async () => {
+    setDefaultRoleSaving(true);
+    try {
+      await Promise.all([
+        upsertTenantConfig({
+          configKey: REGISTER_ROLE_GROUP_KEY,
+          configValue: registerGroupId ?? '0',
+        }),
+        upsertTenantConfig({
+          configKey: ADMIN_ROLE_GROUP_KEY,
+          configValue: adminGroupId ?? '0',
+        }),
+      ]);
+      message.success(t('tenant.config.defaultRoleSaved'));
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : t('tenant.config.registerSaveFailed'));
+    } finally {
+      setDefaultRoleSaving(false);
+    }
+  };
+
   const columns: TableProps<TenantConfigEntry>['columns'] = useMemo(
     () => [
       {
@@ -226,6 +297,56 @@ export default function TenantConfigList() {
         <Typography.Text type="secondary">
           {`${t('tenant.config.registerEnabled')}：${t('tenant.config.registerDescription')}`}
         </Typography.Text>
+      </Card>
+
+      <Card
+        size="small"
+        style={{ marginBottom: 16 }}
+        title={t('tenant.config.defaultRoleTitle')}
+      >
+        <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+          {t('tenant.config.defaultRoleDescription')}
+        </Typography.Paragraph>
+        <Space direction="vertical" size={12} style={{ width: '100%' }}>
+          <div>
+            <div style={{ marginBottom: 4 }}>{t('tenant.config.registerDefaultRole')}</div>
+            <Select
+              allowClear
+              style={{ width: '100%' }}
+              loading={!defaultRoleLoaded}
+              value={registerGroupId}
+              onChange={(value?: string) => setRegisterGroupId(value)}
+              placeholder={t('tenant.config.defaultRoleNone')}
+              options={roleGroups.map((group) => ({
+                label: `${group.groupName} (${group.groupCode})`,
+                value: group.id,
+              }))}
+            />
+          </div>
+          <div>
+            <div style={{ marginBottom: 4 }}>{t('tenant.config.adminDefaultRole')}</div>
+            <Select
+              allowClear
+              style={{ width: '100%' }}
+              loading={!defaultRoleLoaded}
+              value={adminGroupId}
+              onChange={(value?: string) => setAdminGroupId(value)}
+              placeholder={t('tenant.config.defaultRoleNone')}
+              options={roleGroups.map((group) => ({
+                label: `${group.groupName} (${group.groupCode})`,
+                value: group.id,
+              }))}
+            />
+          </div>
+          <Button
+            type="primary"
+            loading={defaultRoleSaving}
+            disabled={!canEdit || !defaultRoleLoaded}
+            onClick={() => void saveDefaultRoleGroups()}
+          >
+            {t('tenant.config.defaultRoleSave')}
+          </Button>
+        </Space>
       </Card>
 
       <Space style={{ marginBottom: 16 }} wrap>

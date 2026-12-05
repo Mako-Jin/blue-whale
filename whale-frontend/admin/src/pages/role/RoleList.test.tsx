@@ -13,6 +13,12 @@ vi.mock('../../api/role', () => ({
   deleteRole: vi.fn(),
   getRolePermissionIds: vi.fn(),
   assignRolePermissions: vi.fn(),
+  listRoleGroups: vi.fn(),
+  createRoleGroup: vi.fn(),
+  updateRoleGroup: vi.fn(),
+  deleteRoleGroup: vi.fn(),
+  getRoleGroupRoleIds: vi.fn(),
+  assignRoleGroupRoles: vi.fn(),
 }));
 vi.mock('../../api/permission', () => ({ pagePermissions: vi.fn() }));
 

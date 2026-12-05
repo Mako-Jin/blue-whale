@@ -34,6 +34,8 @@ public class SysRolePo implements Serializable {
     private String inheritStrategy;
     /** 角色分类：GENERAL 通用 / BUSINESS 业务 / SYSTEM 系统 */
     private String category;
+    /** 所属角色组 ID（0 表示未分组；角色保存路径不覆写该列，由角色组仓储维护） */
+    private Long groupId;
     private Integer deleted;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;

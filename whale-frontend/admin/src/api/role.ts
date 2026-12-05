@@ -68,3 +68,54 @@ export function getRolePermissionIds(id: string): Promise<string[]> {
 export function assignRolePermissions(id: string, permissionIds: string[]): Promise<void> {
   return post<void>(`/role/v1/${id}/permissions`, { permissionIds });
 }
+
+/** 角色组：一组角色可整体授予用户（默认角色配置以组为单位） */
+export interface RoleGroupVO {
+  id: string;
+  groupCode: string;
+  groupName: string;
+  description?: string;
+  sortNo?: number;
+  status?: number;
+  /** 组内角色数 */
+  roleCount: number;
+}
+
+export interface RoleGroupCreatePayload {
+  groupCode: string;
+  groupName: string;
+  description?: string;
+  sortNo?: number;
+  status?: number;
+}
+
+export interface RoleGroupUpdatePayload {
+  groupName: string;
+  description?: string;
+  sortNo?: number;
+  status?: number;
+}
+
+export function listRoleGroups(): Promise<RoleGroupVO[]> {
+  return get<RoleGroupVO[]>('/role/v1/groups');
+}
+
+export function createRoleGroup(payload: RoleGroupCreatePayload): Promise<RoleGroupVO> {
+  return post<RoleGroupVO>('/role/v1/groups', payload);
+}
+
+export function updateRoleGroup(id: string, payload: RoleGroupUpdatePayload): Promise<RoleGroupVO> {
+  return put<RoleGroupVO>(`/role/v1/groups/${id}`, payload);
+}
+
+export function deleteRoleGroup(id: string): Promise<void> {
+  return del<void>(`/role/v1/groups/${id}`);
+}
+
+export function getRoleGroupRoleIds(id: string): Promise<string[]> {
+  return get<string[]>(`/role/v1/groups/${id}/roles`);
+}
+
+export function assignRoleGroupRoles(id: string, roleIds: string[]): Promise<void> {
+  return post<void>(`/role/v1/groups/${id}/roles`, { roleIds });
+}

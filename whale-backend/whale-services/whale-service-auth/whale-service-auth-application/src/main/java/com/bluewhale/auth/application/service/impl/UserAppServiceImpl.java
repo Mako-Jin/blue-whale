@@ -8,7 +8,9 @@ import com.bluewhale.auth.application.model.command.UpdateUserCommand;
 import com.bluewhale.auth.application.model.query.UserPageQuery;
 import com.bluewhale.auth.application.model.vo.ResetPasswordVO;
 import com.bluewhale.auth.application.model.vo.UserVO;
+import com.bluewhale.auth.application.model.DefaultRoleGroupKeys;
 import com.bluewhale.auth.application.port.RoleConstraintChecker;
+import com.bluewhale.auth.application.service.DefaultRoleGroupResolver;
 import com.bluewhale.auth.application.service.PasswordPolicyService;
 import com.bluewhale.auth.application.service.TenantMembershipAppService;
 import com.bluewhale.auth.application.service.UserAppService;
@@ -71,6 +73,9 @@ public class UserAppServiceImpl implements UserAppService {
     /** 角色约束校验端口（M3：互斥/基数约束，分配角色前校验） */
     private final RoleConstraintChecker roleConstraintChecker;
 
+    /** 默认角色组解析器（管理员创建用户时按租户配置自动绑角色） */
+    private final DefaultRoleGroupResolver defaultRoleGroupResolver;
+
     /**
      * 是否强制启用账号走双人复核（三员分立等保三级）。
      * <p>默认关闭以兼容既有管理端；交付三员分立后置 true，
@@ -89,13 +94,15 @@ public class UserAppServiceImpl implements UserAppService {
      * @param domainEventPublisher 领域事件发布端口
      * @param tenantMembershipAppService 用户-租户关系服务
      * @param roleConstraintChecker 角色约束校验端口
+     * @param defaultRoleGroupResolver 默认角色组解析器
      */
     public UserAppServiceImpl(UserRepository userRepository, RoleRepository roleRepository,
                           PasswordPolicyService passwordPolicyService,
                           TemporaryPasswordGenerator temporaryPasswordGenerator,
                           DomainEventPublisher domainEventPublisher,
                           TenantMembershipAppService tenantMembershipAppService,
-                          RoleConstraintChecker roleConstraintChecker) {
+                          RoleConstraintChecker roleConstraintChecker,
+                          DefaultRoleGroupResolver defaultRoleGroupResolver) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordPolicyService = passwordPolicyService;
@@ -103,6 +110,7 @@ public class UserAppServiceImpl implements UserAppService {
         this.domainEventPublisher = domainEventPublisher;
         this.tenantMembershipAppService = tenantMembershipAppService;
         this.roleConstraintChecker = roleConstraintChecker;
+        this.defaultRoleGroupResolver = defaultRoleGroupResolver;
     }
 
     /**
@@ -156,6 +164,13 @@ public class UserAppServiceImpl implements UserAppService {
         // 一人多租户：新账号必须拥有首页租户关系，否则切换器与刷新校验都会判为无关系
         tenantMembershipAppService.ensureHomeMembership(persisted.getId(), tenantId);
         passwordPolicyService.recordHistory(tenantId, persisted.getId(), persisted.getPassword().value());
+        // 管理员创建入口按租户配置自动绑定默认角色组（未配置/组停用则不绑定）
+        List<Long> defaultRoleIds = defaultRoleGroupResolver.resolveRoleIds(tenantId,
+                DefaultRoleGroupKeys.ADMIN_CREATE);
+        if (!defaultRoleIds.isEmpty()) {
+            roleConstraintChecker.checkAssignRoles(tenantId, persisted.getId(), defaultRoleIds);
+            userRepository.replaceRoles(persisted.getId(), defaultRoleIds);
+        }
         domainEventPublisher.publish(new UserDomainEvent(persisted.getId(), ChangeType.CREATED));
         return UserVO.from(persisted);
     }

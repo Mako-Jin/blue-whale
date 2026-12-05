@@ -1,0 +1,154 @@
+package com.bluewhale.auth.application.rolegroup;
+
+import com.bluewhale.auth.application.model.DefaultRoleGroupKeys;
+import com.bluewhale.auth.application.model.command.CreateRoleGroupCommand;
+import com.bluewhale.auth.application.model.vo.RoleGroupVO;
+import com.bluewhale.auth.application.port.TenantConfigRepository;
+import com.bluewhale.auth.application.service.impl.RoleGroupAppServiceImpl;
+import com.bluewhale.auth.domain.aggregate.RoleAggregate;
+import com.bluewhale.auth.domain.aggregate.RoleGroupAggregate;
+import com.bluewhale.auth.domain.model.vo.RoleCode;
+import com.bluewhale.auth.domain.repository.RoleGroupRepository;
+import com.bluewhale.auth.domain.repository.RoleRepository;
+import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.tenant.TenantContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * 角色组应用服务单元测试：编码唯一、删除保护、三员禁入与成员覆盖。
+ *
+ * @author BlueWhale
+ */
+@ExtendWith(MockitoExtension.class)
+class RoleGroupAppServiceImplTest {
+
+    private static final long TENANT_ID = 2L;
+    private static final long GROUP_ID = 10L;
+
+    @Mock
+    private RoleGroupRepository roleGroupRepository;
+
+    @Mock
+    private RoleRepository roleRepository;
+
+    @Mock
+    private TenantConfigRepository tenantConfigRepository;
+
+    @InjectMocks
+    private RoleGroupAppServiceImpl service;
+
+    @BeforeEach
+    void bindTenant() {
+        TenantContext.set(TENANT_ID);
+    }
+
+    @AfterEach
+    void clearTenant() {
+        TenantContext.clear();
+    }
+
+    @Test
+    @DisplayName("create：角色组编码重复时拒绝")
+    void createRejectsDuplicateCode() {
+        when(roleGroupRepository.existsByCode(TENANT_ID, "G1")).thenReturn(true);
+
+        assertThrows(BizException.class, () -> service.create(
+                new CreateRoleGroupCommand("G1", "组1", null, 0, 1)));
+    }
+
+    @Test
+    @DisplayName("create：编码唯一时保存并返回角色数 0")
+    void createSavesGroup() {
+        when(roleGroupRepository.existsByCode(TENANT_ID, "G1")).thenReturn(false);
+        when(roleGroupRepository.save(any(RoleGroupAggregate.class))).thenReturn(group());
+
+        RoleGroupVO result = service.create(new CreateRoleGroupCommand("G1", "组1", null, 0, 1));
+
+        assertEquals(String.valueOf(GROUP_ID), result.id());
+        assertEquals("G1", result.groupCode());
+        assertEquals(0L, result.roleCount());
+    }
+
+    @Test
+    @DisplayName("delete：组内仍有角色时拒绝")
+    void deleteRejectsWhenRolesExist() {
+        when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));
+        when(roleGroupRepository.countRoles(TENANT_ID, GROUP_ID)).thenReturn(2L);
+
+        assertThrows(BizException.class, () -> service.delete(GROUP_ID));
+        verify(roleGroupRepository, never()).deleteById(anyLong(), anyLong());
+    }
+
+    @Test
+    @DisplayName("delete：被默认角色配置引用时拒绝")
+    void deleteRejectsWhenReferencedByDefault() {
+        when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));
+        when(roleGroupRepository.countRoles(TENANT_ID, GROUP_ID)).thenReturn(0L);
+        when(tenantConfigRepository.findValues(TENANT_ID, DefaultRoleGroupKeys.ALL))
+                .thenReturn(Map.of(DefaultRoleGroupKeys.REGISTER, String.valueOf(GROUP_ID)));
+
+        assertThrows(BizException.class, () -> service.delete(GROUP_ID));
+        verify(roleGroupRepository, never()).deleteById(anyLong(), anyLong());
+    }
+
+    @Test
+    @DisplayName("assignRoles：三员角色不允许加入角色组")
+    void assignRolesRejectsThreeAdmin() {
+        when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));
+        when(roleRepository.countByIds(List.of(5L))).thenReturn(1L);
+        when(roleRepository.listEnabledByIds(List.of(5L))).thenReturn(List.of(threeAdminRole()));
+
+        assertThrows(BizException.class, () -> service.assignRoles(GROUP_ID, List.of(5L)));
+        verify(roleGroupRepository, never()).replaceRoles(anyLong(), anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("assignRoles：校验通过后全量覆盖组内角色")
+    void assignRolesReplacesMembers() {
+        when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));
+        when(roleRepository.countByIds(List.of(5L, 6L))).thenReturn(2L);
+        when(roleRepository.listEnabledByIds(List.of(5L, 6L)))
+                .thenReturn(List.of(normalRole(5L), normalRole(6L)));
+
+        service.assignRoles(GROUP_ID, List.of(5L, 6L));
+
+        verify(roleGroupRepository).replaceRoles(TENANT_ID, GROUP_ID, List.of(5L, 6L));
+    }
+
+    private RoleGroupAggregate group() {
+        LocalDateTime now = LocalDateTime.now();
+        return RoleGroupAggregate.reconstitute(GROUP_ID, TENANT_ID, "G1", "组1", null, 0, 1, now, now);
+    }
+
+    private RoleAggregate normalRole(Long id) {
+        LocalDateTime now = LocalDateTime.now();
+        return RoleAggregate.reconstituteWithHierarchy(id, TENANT_ID, RoleCode.of("role_member"), "成员",
+                null, 0, 1, 0L, 1, "NONE", "GENERAL", now, now);
+    }
+
+    private RoleAggregate threeAdminRole() {
+        LocalDateTime now = LocalDateTime.now();
+        return RoleAggregate.reconstituteWithHierarchy(5L, TENANT_ID, RoleCode.of("audit_admin"), "安全审计员",
+                null, 0, 1, 0L, 1, "NONE", "SYSTEM", now, now);
+    }
+}

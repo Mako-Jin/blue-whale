@@ -1,10 +1,13 @@
 package com.bluewhale.auth.application.service.impl;
 
 import com.bluewhale.auth.application.event.DomainEventPublisher;
+import com.bluewhale.auth.application.model.DefaultRoleGroupKeys;
 import com.bluewhale.auth.application.model.command.RegisterCommand;
 import com.bluewhale.auth.application.model.result.RegisterResult;
 import com.bluewhale.auth.application.model.result.RegistrationPolicyResult;
+import com.bluewhale.auth.application.port.RoleConstraintChecker;
 import com.bluewhale.auth.application.port.TenantConfigRepository;
+import com.bluewhale.auth.application.service.DefaultRoleGroupResolver;
 import com.bluewhale.auth.application.service.PasswordPolicyService;
 import com.bluewhale.auth.application.service.RegistrationAppService;
 import com.bluewhale.auth.application.service.TenantAppService;
@@ -33,8 +36,8 @@ import java.util.Map;
  * 自助注册应用服务实现。
  *
  * <p>开关存放在 {@code sys_tenant_config}，键 {@value #SELF_REGISTER_CONFIG_KEY}，
- * 值固定为 JSON 布尔；未配置视为关闭（安全默认）。注册用户默认不授予角色，
- * 仅写入首页租户关系，后续由管理员按需授权。</p>
+ * 值固定为 JSON 布尔；未配置视为关闭（安全默认）。注册用户按租户配置的
+ * 「注册默认角色组」绑定角色，未配置则不授予角色，后续由管理员按需授权。</p>
  *
  * @author BlueWhale
  */
@@ -56,6 +59,8 @@ public class RegistrationAppServiceImpl implements RegistrationAppService {
     private final PasswordPolicyService passwordPolicyService;
     private final TenantMembershipAppService tenantMembershipAppService;
     private final DomainEventPublisher domainEventPublisher;
+    private final DefaultRoleGroupResolver defaultRoleGroupResolver;
+    private final RoleConstraintChecker roleConstraintChecker;
 
     /**
      * 查询租户注册策略
@@ -104,6 +109,13 @@ public class RegistrationAppServiceImpl implements RegistrationAppService {
             UserAggregate persisted = userRepository.save(user);
             tenantMembershipAppService.ensureHomeMembership(persisted.getId(), tenantId);
             passwordPolicyService.recordHistory(tenantId, persisted.getId(), persisted.getPassword().value());
+            // 按租户「注册默认角色组」绑定角色（未配置/组停用则不绑定）
+            List<Long> defaultRoleIds = defaultRoleGroupResolver.resolveRoleIds(tenantId,
+                    DefaultRoleGroupKeys.REGISTER);
+            if (!defaultRoleIds.isEmpty()) {
+                roleConstraintChecker.checkAssignRoles(tenantId, persisted.getId(), defaultRoleIds);
+                userRepository.replaceRoles(persisted.getId(), defaultRoleIds);
+            }
             domainEventPublisher.publish(new UserDomainEvent(persisted.getId(), ChangeType.CREATED));
             log.info("自助注册成功: tenantId={}, userId={}, username={}",
                     tenantId, persisted.getId(), username.value());
