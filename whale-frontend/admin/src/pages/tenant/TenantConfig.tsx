@@ -45,13 +45,16 @@ function prettyJson(raw: string): string | null {
   }
 }
 
-/** 解析默认角色组配置值：空 / 0 / null 均视为未绑定 */
-function toGroupId(entries: TenantConfigEntry[] | undefined, key: string): string | undefined {
+/** 解析默认角色组配置值：支持逗号分隔的多个组，空 / 0 / null 均忽略 */
+function toGroupIds(entries: TenantConfigEntry[] | undefined, key: string): string[] {
   const raw = entries?.find((entry) => entry.configKey === key)?.configValue?.trim();
-  if (!raw || raw === '0' || raw === 'null') {
-    return undefined;
+  if (!raw) {
+    return [];
   }
-  return raw;
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item && item !== '0' && item !== 'null');
 }
 
 export default function TenantConfigList() {
@@ -72,10 +75,10 @@ export default function TenantConfigList() {
   /** 注册策略是否已加载（未加载完成前禁用开关，避免误写默认值） */
   const [registerLoaded, setRegisterLoaded] = useState(false);
   const [registerSaving, setRegisterSaving] = useState(false);
-  /** 默认角色组：可选组列表与两个入口当前选择 */
+  /** 默认角色组：可选组列表与两个入口当前选择（可多选） */
   const [roleGroups, setRoleGroups] = useState<RoleGroupVO[]>([]);
-  const [registerGroupId, setRegisterGroupId] = useState<string | undefined>(undefined);
-  const [adminGroupId, setAdminGroupId] = useState<string | undefined>(undefined);
+  const [registerGroupIds, setRegisterGroupIds] = useState<string[]>([]);
+  const [adminGroupIds, setAdminGroupIds] = useState<string[]>([]);
   const [defaultRoleLoaded, setDefaultRoleLoaded] = useState(false);
   const [defaultRoleSaving, setDefaultRoleSaving] = useState(false);
 
@@ -194,8 +197,8 @@ export default function TenantConfigList() {
           return;
         }
         setRoleGroups((groups ?? []).filter((group) => group.status === 1));
-        setRegisterGroupId(toGroupId(registerEntries, REGISTER_ROLE_GROUP_KEY));
-        setAdminGroupId(toGroupId(adminEntries, ADMIN_ROLE_GROUP_KEY));
+        setRegisterGroupIds(toGroupIds(registerEntries, REGISTER_ROLE_GROUP_KEY));
+        setAdminGroupIds(toGroupIds(adminEntries, ADMIN_ROLE_GROUP_KEY));
         setDefaultRoleLoaded(true);
       })
       .catch((error) => {
@@ -210,18 +213,18 @@ export default function TenantConfigList() {
     };
   }, [message, t]);
 
-  /** 保存两个入口的默认角色组（同一组或不同组均可） */
+  /** 保存两个入口的默认角色组（同一组或不同组、单组或多组均可） */
   const saveDefaultRoleGroups = async () => {
     setDefaultRoleSaving(true);
     try {
       await Promise.all([
         upsertTenantConfig({
           configKey: REGISTER_ROLE_GROUP_KEY,
-          configValue: registerGroupId ?? '0',
+          configValue: registerGroupIds.length > 0 ? registerGroupIds.join(',') : '0',
         }),
         upsertTenantConfig({
           configKey: ADMIN_ROLE_GROUP_KEY,
-          configValue: adminGroupId ?? '0',
+          configValue: adminGroupIds.length > 0 ? adminGroupIds.join(',') : '0',
         }),
       ]);
       message.success(t('tenant.config.defaultRoleSaved'));
@@ -312,10 +315,11 @@ export default function TenantConfigList() {
             <div style={{ marginBottom: 4 }}>{t('tenant.config.registerDefaultRole')}</div>
             <Select
               allowClear
+              mode="multiple"
               style={{ width: '100%' }}
               loading={!defaultRoleLoaded}
-              value={registerGroupId}
-              onChange={(value?: string) => setRegisterGroupId(value)}
+              value={registerGroupIds}
+              onChange={(values: string[]) => setRegisterGroupIds(values)}
               placeholder={t('tenant.config.defaultRoleNone')}
               options={roleGroups.map((group) => ({
                 label: `${group.groupName} (${group.groupCode})`,
@@ -327,10 +331,11 @@ export default function TenantConfigList() {
             <div style={{ marginBottom: 4 }}>{t('tenant.config.adminDefaultRole')}</div>
             <Select
               allowClear
+              mode="multiple"
               style={{ width: '100%' }}
               loading={!defaultRoleLoaded}
-              value={adminGroupId}
-              onChange={(value?: string) => setAdminGroupId(value)}
+              value={adminGroupIds}
+              onChange={(values: string[]) => setAdminGroupIds(values)}
               placeholder={t('tenant.config.defaultRoleNone')}
               options={roleGroups.map((group) => ({
                 label: `${group.groupName} (${group.groupCode})`,

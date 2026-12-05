@@ -112,6 +112,18 @@ class RoleGroupAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("delete：多组默认配置中任一组引用时拒绝")
+    void deleteRejectsWhenReferencedInMultiGroupConfig() {
+        when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));
+        when(roleGroupRepository.countRoles(TENANT_ID, GROUP_ID)).thenReturn(0L);
+        when(tenantConfigRepository.findValues(TENANT_ID, DefaultRoleGroupKeys.ALL))
+                .thenReturn(Map.of(DefaultRoleGroupKeys.REGISTER, "11," + GROUP_ID));
+
+        assertThrows(BizException.class, () -> service.delete(GROUP_ID));
+        verify(roleGroupRepository, never()).deleteById(anyLong(), anyLong());
+    }
+
+    @Test
     @DisplayName("assignRoles：三员角色不允许加入角色组")
     void assignRolesRejectsThreeAdmin() {
         when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));

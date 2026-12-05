@@ -62,12 +62,12 @@
 - [x] 接口层 API/DTO/Controller 与 i18n
 - [x] 后端单测（`RoleGroupAppServiceImplTest` 6 项 + `RegistrationAppServiceImplTest`）
 - [x] admin 角色组管理 + 租户默认组配置
+- [x] 默认角色组支持多组（2026-12-05）：配置值改为逗号分隔 ID 列表，单值保持向后兼容；解析端合并去重、跳过停用/不存在组；删除保护按多组引用判定；admin 两个入口改为多选
 - [x] 验证：后端单测通过；admin lint / tsc+build / vitest 75 项通过
 
 ## 五、待做项
 
 - 角色组变更的审计事件（当前仅审计管理端接口调用）。
-- 默认角色组支持多组（当前每入口一个组）。
 
 ## 六、已修正问题项
 

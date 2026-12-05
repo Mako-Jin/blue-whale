@@ -11,14 +11,16 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 默认角色组解析器：把租户配置里的角色组 ID 解析为一组可绑定角色。
  *
- * <p>解析规则：配置为空/非法 → 空；角色组不存在或停用 → 空；只保留本租户启用角色；
- * 三员角色一律过滤（互斥职责不允许随默认角色自动授予）。解析失败不抛异常，
- * 创建用户仍可成功，仅不绑定角色。</p>
+ * <p>解析规则：配置为空/非法 → 空；支持逗号分隔的多个角色组，组不存在或停用则跳过；
+ * 只保留本租户启用角色并去重；三员角色一律过滤（互斥职责不允许随默认角色自动授予）。
+ * 解析失败不抛异常，创建用户仍可成功，仅不绑定角色。</p>
  *
  * @author BlueWhale
  */
@@ -43,28 +45,27 @@ public class DefaultRoleGroupResolver {
         if (!StringUtils.hasText(raw)) {
             return List.of();
         }
-        long groupId;
-        try {
-            groupId = Long.parseLong(raw.trim());
-        } catch (NumberFormatException ex) {
-            log.warn("默认角色组配置不是合法数字: tenantId={}, key={}, value={}", tenantId, configKey, raw);
+        List<Long> groupIds = DefaultRoleGroupKeys.parseGroupIds(raw);
+        if (groupIds.isEmpty()) {
+            log.warn("默认角色组配置不含合法ID: tenantId={}, key={}, value={}", tenantId, configKey, raw);
             return List.of();
         }
-        if (groupId <= 0) {
-            return List.of();
+        Set<Long> roleIds = new LinkedHashSet<>();
+        for (Long groupId : groupIds) {
+            RoleGroupAggregate group = roleGroupRepository.findById(tenantId, groupId).orElse(null);
+            if (group == null || !group.isEnabled()) {
+                continue;
+            }
+            roleIds.addAll(roleGroupRepository.listRoleIds(tenantId, groupId));
         }
-        RoleGroupAggregate group = roleGroupRepository.findById(tenantId, groupId).orElse(null);
-        if (group == null || !group.isEnabled()) {
-            return List.of();
-        }
-        List<Long> roleIds = roleGroupRepository.listRoleIds(tenantId, groupId);
         if (roleIds.isEmpty()) {
             return List.of();
         }
-        return roleRepository.listEnabledByIds(roleIds).stream()
+        return roleRepository.listEnabledByIds(List.copyOf(roleIds)).stream()
                 .filter(role -> tenantId.equals(role.getTenantId()))
                 .filter(role -> !role.isThreeAdmin())
                 .map(RoleAggregate::getId)
+                .distinct()
                 .toList();
     }
 }

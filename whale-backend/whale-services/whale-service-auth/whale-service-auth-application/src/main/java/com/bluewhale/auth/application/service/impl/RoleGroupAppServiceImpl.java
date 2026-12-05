@@ -85,12 +85,11 @@ public class RoleGroupAppServiceImpl implements RoleGroupAppService {
             throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "auth.role-group.has-roles",
                     "角色组内仍有角色，请先移出后再删除");
         }
-        String groupIdText = String.valueOf(id);
         Map<String, String> values = tenantConfigRepository.findValues(tenantId, DefaultRoleGroupKeys.ALL);
         boolean referenced = values.values().stream()
                 .filter(Objects::nonNull)
-                .map(String::trim)
-                .anyMatch(groupIdText::equals);
+                .flatMap(value -> DefaultRoleGroupKeys.parseGroupIds(value).stream())
+                .anyMatch(id::equals);
         if (referenced) {
             throw new BizException(ErrorCode.PARAM_ERROR.getCode(), "auth.role-group.used-by-default",
                     "角色组正被默认角色配置引用，请先修改租户配置");
