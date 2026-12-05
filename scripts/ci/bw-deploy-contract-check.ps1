@@ -87,7 +87,7 @@ foreach ($entry in $manifest.backend) {
 }
 
 Assert-Contract '后端镜像 28 项' ($backendServices.Count -eq 28) "count=$($backendServices.Count)"
-Assert-Contract '前端镜像 19 项' ($frontendImages.Count -eq 19) "count=$($frontendImages.Count)"
+Assert-Contract '前端镜像 20 项' ($frontendImages.Count -eq 20) "count=$($frontendImages.Count)"
 Assert-Contract '前端按冲突项使用 whale-frontend/ 命名空间' `
     ($workflow.Contains("matrix.namespace == 'frontend'") -and $workflow.Contains("'whale-frontend/'"))
 Assert-Contract '后端 cache scope 使用 be- 前缀' `
@@ -137,6 +137,7 @@ $expectedBases = @{
     'whale-music'    = '/music'
     'whale-scene'    = '/scene'
     'whale-video'    = '/video'
+    'whale-world'    = '/world'
 }
 foreach ($app in $expectedBases.Keys | Sort-Object) {
     $actual = if ($frontendBases.ContainsKey($app)) { $frontendBases[$app] } else { '<missing>' }
@@ -151,8 +152,8 @@ if ($feAppMatch.Success) {
 }
 $expectedNginxApps = @($expectedBases.Values | ForEach-Object { $_.TrimStart('/') } | Sort-Object)
 $nginxDiff = @(Compare-Object -ReferenceObject $nginxApps -DifferenceObject $expectedNginxApps)
-Assert-Contract 'Nginx 覆盖 12 个 qiankun 子应用' `
-    ($nginxApps.Count -eq 12 -and $nginxDiff.Count -eq 0) `
+Assert-Contract 'Nginx 覆盖 13 个前端子路径' `
+    ($nginxApps.Count -eq 13 -and $nginxDiff.Count -eq 0) `
     "actual=$($nginxApps -join ',')"
 Assert-Contract 'Nginx 使用变量延迟解析前端上游' `
     ($nginx.Contains('proxy_pass $fe_upstream;') -and $nginx.Contains('whale-fe-$fe_app:80'))

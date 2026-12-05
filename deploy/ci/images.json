@@ -48,6 +48,7 @@
     { "image": "whale-video", "app": "whale-video", "dir": "platform-apps/whale-video", "base": "/video", "namespace": "frontend" },
     { "image": "whale-mail", "app": "whale-mail", "dir": "platform-apps/whale-mail", "base": "/mail", "namespace": "frontend" },
     { "image": "whale-form-designer", "app": "whale-form-designer", "dir": "platform-apps/whale-form-designer", "base": "/", "namespace": "root" },
-    { "image": "whale-workflow-designer", "app": "whale-workflow-designer", "dir": "platform-apps/whale-workflow-designer", "base": "/", "namespace": "root" }
+    { "image": "whale-workflow-designer", "app": "whale-workflow-designer", "dir": "platform-apps/whale-workflow-designer", "base": "/", "namespace": "root" },
+    { "image": "whale-world", "app": "whale-world", "dir": "platform-apps/whale-world", "base": "/world", "namespace": "root" }
   ]
 }

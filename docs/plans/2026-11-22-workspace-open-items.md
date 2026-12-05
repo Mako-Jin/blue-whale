@@ -2,10 +2,10 @@
 
 | 项 | 内容 |
 |---|---|
-| 日期 | 2026-12-04 |
+| 日期 | 2026-12-05 |
 | 定位 | **当前未收口事项的唯一汇总入口**。各服务主题计划的细节仍以原计划为准，本表只做横向汇总与状态追踪。 |
 | 口径 | 只登记「现在仍存在」的事项；已闭环项进入 §六 已修正问题项或原计划，不在本表重复维护。 |
-| 数据来源 | [roadmap.md](roadmap.md) Phase 15、[bluewhale-blueprint-2026Q4.md](bluewhale-blueprint-2026Q4.md)、[risk-register.md](../risk-register.md)、[2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md)、[pay-real-channel-readiness.md](../design/pay-real-channel-readiness.md)、[whale-file-extension-batch7.md](whale-file-extension-batch7.md)、[2026-11-06-five-services-backlog-stepwise.md](2026-11-06-five-services-backlog-stepwise.md)、[2026-11-19-three-admin-backlog.md](2026-11-19-three-admin-backlog.md)、[whale-gateway-backlog.md](whale-gateway-backlog.md)、[2026-11-19-i18n-remediation.md](2026-11-19-i18n-remediation.md)、[devlog/2026-11-21.md](../devlog/2026-11-21.md)、`git status`（2026-12-04；ERP M5/M6 条目 2026-12-01/02 回填，12-03/04 增量见 §六） |
+| 数据来源 | [roadmap.md](roadmap.md) Phase 15、[bluewhale-blueprint-2026Q4.md](bluewhale-blueprint-2026Q4.md)、[risk-register.md](../risk-register.md)、[2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md)、[pay-real-channel-readiness.md](../design/pay-real-channel-readiness.md)、[whale-file-extension-batch7.md](whale-file-extension-batch7.md)、[2026-11-06-five-services-backlog-stepwise.md](2026-11-06-five-services-backlog-stepwise.md)、[2026-11-19-three-admin-backlog.md](2026-11-19-three-admin-backlog.md)、[whale-gateway-backlog.md](whale-gateway-backlog.md)、[2026-11-19-i18n-remediation.md](2026-11-19-i18n-remediation.md)、[2026-12-05-3d-standalone-login-and-tenant-registration.md](2026-12-05-3d-standalone-login-and-tenant-registration.md)、[2026-12-05-role-group-default-roles.md](2026-12-05-role-group-default-roles.md)、`git status`（2026-12-05；ERP M5/M6 条目 2026-12-01/02 回填，12-03/04/05 增量见 §六） |
 | 维护规则 | 每周一更新一次；处理完成即在本表划掉并回填对应主题计划；新增事项必须写来源链接与验收口径。 |
 
 ---
@@ -15,10 +15,10 @@
 | 类别 | 数量 | 说明 |
 |---|---|---|
 | 进行中主线 | 0 | 3D 王城 S0–S9 与支付阶段 1–6 均已收官（2026-12-02/03），剩余事项见 §七 |
-| 待做事项 | 按条目见 §一 | 3D 0（T8.1–T8.8 已逐项核代码收口，2026-11-28）、支付 0（部署侧与集成测试均已实机验收，2026-12-03）、文件 0（批次 7 已收口）、**ERP 0**（M6 外部 BI 接入契约已交付，2026-12-03）；其他服务：制造线 2（CI 触发/并发档复测）、PDM 4（外部依赖）、视频/音乐/CRM 浏览器联调、OA M6 运营验证；网关 0（Nacos 3.x 实机闭环，2026-12-04） |
+| 待做事项 | 按条目见 §一 | 3D 0（T8.1–T8.8 已逐项核代码收口，2026-11-28）、支付 0（部署侧与集成测试均已实机验收，2026-12-03）、文件 0（批次 7 已收口）、**ERP 0**（M6 外部 BI 接入契约已交付，2026-12-03）；其他服务：制造线 2（CI 触发/并发档复测）、PDM 4（外部依赖）、视频/音乐/CRM 浏览器联调、OA M6 运营验证；网关 0（Nacos 3.x 实机闭环，2026-12-04）；**2026-12-05 增量见 §1.2.6**（角色组增强、注册验证码/邮箱、/world/ 生产容器） |
 | 阻塞 | 3 项开放（B6/B7/B8） | B1/B3/B4/B5 已收口，B2 金仓已实机验证（2026-12-02，33 个服务；另修 OA 文号/档案档号序列与考勤月报）；B9 ERP 侧已交付接入契约 |
 | 已知 Bug / 缺陷 | 0 项 + 2 项长期限制（L1/L4） | D1/D2/D3 均已消除（D2 2026-11-27 实跑取证）；L2 已核实无真实 TODO/FIXME，L3 调度精度与 L5 后台租户上下文均已收口 |
-| 工作区未提交 | 0（2026-12-04 复核） | 主仓与 `origin/main` 同步；12-03 晚至 12-04 的王城视觉、合同手写签名、地图配置、Mailcow 文档均已成批提交推送 |
+| 工作区未提交 | 0（2026-12-05 复核） | 主仓与 `origin/main` 同步；12-03 晚至 12-05 的王城视觉、合同手写签名、地图配置、Mailcow 文档、租户自助注册、2D/3D 独立双入口、角色组默认角色均已成批提交推送 |
 
 ---
 
@@ -102,6 +102,16 @@
 | 剩余 1：外部 BI 接入 | 依赖架构决策 D14；当前以只读事实视图与驾驶舱快照作为数据源，未对接外部 BI 工具 |
 | M6 报表增强 | 已完成（异步导出任务表 + 独立线程池 + whale-file 内网存储 + 任务列表/失败重试 + 过期清理/分片上传 + 通知重试队列，§16.20/§16.23/§16.24） |
 | 验证基线 | ERP 全量 **1067 项**（2026-12-03 复核，含 V68 守卫与租户上下文 2 例）+ whale-file web **110 项** 0 失败；API 漂移 PASS（**2353** 端点 / **1677** 调用）；前端 lint/tsc/vitest（57 项）通过；内网令牌与消息渠道码门禁 PASS；文档一致性 PASS；ERP 表 **107** 张 |
+
+#### 1.2.6 角色组 / 自助注册 / 2D-3D 拆分（2026-12-05 增量）
+
+| # | 待做项 | 状态 / 验收口径 |
+|---|---|---|
+| 1 | 角色组变更的领域审计事件 | 管理端接口已有 `@AuditLog`；领域事件级审计未做（增强项） |
+| 2 | 默认角色组支持多组 | 当前每个入口一个组；多组为增强项，未排期 |
+| 3 | 注册验证码 / 邮箱验证 | 当前仅用户名+口令；邮箱凭据受 B7 约束 |
+| 4 | ops 端自助注册 | 运营账号仍由管理员创建；如需开放复用 `/auth/v1/register` |
+| 5 | `/world/` 生产部署 | 反代与镜像矩阵已收口（2026-12-05）；部署时需实际起 `whale-fe-world` 容器 |
 
 ---
 
@@ -209,6 +219,10 @@
 | 网关熔断半开冒烟复跑（M1 残留） | 已完成（2026-12-04）：本机网关 8080 + `whale-ops-audit` 无实例注入真实失败，`bw-gateway-circuit-breaker-smoke.ps1` PASS——连续 20 次 503 → `CLOSED → OPEN` → 短路降级 → `OPEN → HALF_OPEN` → 探测失败 `HALF_OPEN → OPEN`，Prometheus 状态/短路计数同步 |
 | 网关 Nacos 3.x 动态路由实机闭环 | 已完成（2026-12-04）：`publish_nacos_routes.py` 增加 v1→v3 回退（Nacos 3.x 管理接口 + accessToken），发布 55 条路由并回读 448 行一致；真实网关加载 Nacos 配置（请求日志 md5 匹配），`/actuator/routeGovernance` 返回 `currentCount=55 / rejectedCount=0`，登录与地图健康业务冒烟通过 |
 | 管理端深链空白与面包屑缺失 | 已完成（2026-12-04）：补通配兜底路由 + menus 加载等待，未登录深链稳定跳登录页；AdminLayout 按菜单树回溯渲染面包屑；开发代理补 `/map` 前缀 |
+| 租户自助注册与 3D 独立登录 | 已完成（2026-12-05）：`auth.register.self-service-enabled` 开关 + 免 JWT 注册策略/注册接口 + 网关白名单（V53）；2D 注册页与租户配置开关；3D 独立登录/注册页（StandaloneRoot + worldAuth） |
+| 2D 与 3D 拆分为独立双入口 | 已完成（2026-12-05）：2D 移除 qiankun `/world/*` 注册，菜单与顶栏整页跳转 `worldEntryUrl()`；3D 移除 qiankun 生命周期与依赖，HUD/登录页提供「返回工作台」 |
+| 角色组与注册/添加用户默认角色绑定 | 已完成（2026-12-05）：V54 角色组表 + `sys_role.group_id`；`DefaultRoleGroupResolver` 按租户配置解析并过滤三员；admin 角色组管理 + 租户默认组配置；admin vitest 75 项通过 |
+| `/world/` 生产反代与镜像矩阵 | 已完成（2026-12-05）：`whale-world` 入 `deploy/ci/images.json`（base `/world`）+ 生产 Nginx 补 `world` 前缀转发 + 部署契约检查更新，`RESULT: PASSED` |
 
 ## 七、待做项
 
@@ -221,6 +235,7 @@
 5. **三员历史归档补签**：配签名密钥之前的历史批次不可追溯补签，审计时只做哈希与链值校验。
 6. **3D 准入门槛（受 B8 约束）**：1080p ≥30fps 真机基线 + Nginx/真实网关下 WS 升级重测。
 7. **业务决策类（受 B6/B7 约束）**：蓝图 §十 五项拍板；邮箱/支付/电子签/短信凭据预检（地图已于 2026-12-04 完成配置与冒烟）。
+8. **2026-12-05 增量（§1.2.6）**：角色组多组默认与领域审计（增强）、注册验证码/邮箱验证（受 B7）、`whale-fe-world` 容器实部署。
 
 ## 八、已修正问题项
 
