@@ -17,7 +17,8 @@
 
 > **2026-12-05 Phase 0 进展**：P0.1 [ADR-004](../design/adr/ADR-004-3d-city-gameplay-scope.md)、
 > P0.2 [city-zoning.md](../specs/city-zoning.md)、P0.3 内景 schema、P0.4
-> [performance-budget.md](../specs/performance-budget.md) 已落地；P0.5–P0.6 待推进。
+> [performance-budget.md](../specs/performance-budget.md)、P0.5
+> [asset-spec.md](../specs/asset-spec.md) 已落地；仅剩 P0.6 样板殿。
 > 原计划中的 `ADR-003` 编号已被 CRM 边界 ADR 占用，本计划统一改用 `ADR-004`。
 
 | 已落地 | 文件 | 说明 |
@@ -64,7 +65,7 @@ Canvas 背景，不是可走出的真实院落；坊内仍只有主殿，没有�
 | 需求项 | 列出游戏化改造计划 | 已完成（见 §4） |
 | 完成项 | 走查 `city.ts`、`interior.ts`、`palace.ts`、`city-assets.ts`、`layout.ts`、`city-screens.ts`、`halls.ts`、`city-layout.json` | 已完成 |
 | 完成项 | 对照总纲 v2、前端 3D 评审、ADR-002 核对已落地范围 | 已完成 |
-| 待做项 | Phase 0 口径与地基：P0.1–P0.4 已落地；P0.5 资产规范、P0.6 样板殿未开始 | 进行中 |
+| 待做项 | Phase 0 口径与地基：P0.1–P0.5 已落地；仅 P0.6 样板殿未开始 | 进行中 |
 | 待做项 | Phase 1 皇城紫禁城化（中轴序列 + 九殿差异化内景） | 未开始 |
 | 待做项 | Phase 2 内城十二坊宅邸化 | 未开始 |
 | 待做项 | Phase 3 外城娱乐区与小玩法 | 未开始 |
@@ -279,7 +280,7 @@ Canvas 背景，不是可走出的真实院落；坊内仍只有主殿，没有�
 | P0.2 | 统一四级分区与建筑映射 | ✅ `docs/specs/city-zoning.md`：皇城/内城/外城/城外，30 建筑一览（2026-12-05 初稿） | 每座建筑有唯一分区、服务、权限码 | — |
 | P0.3 | 定义内景数据 schema | ✅ `interior-layout.schema.json` + `interior-layout.ts`（类型 + 引用校验）+ `scripts/validate-interior-layout.mjs` + 数枢殿样品（2026-12-05） | 非法配置在 CI 失败：Vitest 覆盖 + `pnpm --filter whale-world check:interior` | P0.2 |
 | P0.4 | 制定性能预算 | ✅ [performance-budget.md](../specs/performance-budget.md) + `performance-budget.json` + `performance-budget.test.ts` + `check:assets`（2026-12-05 定稿） | 数值可被 e2e 断言：`world-perf-gate.mjs` 读预算档，GLB 体积与预算自洽性进 Vitest | — |
-| P0.5 | 制定资产规范 | 1 unit=1m、UV 按米、材质命名、LOD、碰撞体导出 | 新资产按规范入库 | — |
+| P0.5 | 制定资产规范 | ✅ [asset-spec.md](../specs/asset-spec.md) + `asset-manifest.ts` + 数枢殿清单样品 + 10 例校验（2026-12-05） | 新资产按规范入库：命名/单位/UV/LOD/碰撞进清单，GLB 对账与体积进 CI | — |
 | P0.6 | 资产生产流水线 | Blender 参数化模板 + AI 装饰件 + 人工验收清单 | 产出一座样板殿并通过验收 | P0.5 |
 
 **性能预算（P0.4 已定稿，见 [performance-budget.md](../specs/performance-budget.md)）**

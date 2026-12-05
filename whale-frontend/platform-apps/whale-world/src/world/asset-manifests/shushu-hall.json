@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "nodeKey": "shushu-hall",
+  "zone": "royal",
+  "grade": "S",
+  "legacy": true,
+  "source": {
+    "tool": "Blender 4.x / glTF Blender I/O v5.2.40",
+    "file": "main-hall.glb",
+    "license": "internal"
+  },
+  "units": {
+    "scale": 1,
+    "up": "+Y",
+    "origin": "footprint-center",
+    "groundAtY": 0
+  },
+  "uv": {
+    "perMeter": true,
+    "texelDensityPxPerM": 256
+  },
+  "materials": [
+    { "name": "stone", "part": "stone", "textureMaxPx": 1024 },
+    { "name": "gold", "part": "metal", "textureMaxPx": 1024 },
+    { "name": "body_red", "part": "wall", "textureMaxPx": 1024 },
+    { "name": "column_red", "part": "wood", "textureMaxPx": 1024 },
+    { "name": "door_dark", "part": "wood", "textureMaxPx": 1024 },
+    { "name": "roof", "part": "roof", "textureMaxPx": 1024 }
+  ],
+  "lods": [{ "level": 0, "file": "main-hall.glb", "triangles": 6084 }],
+  "collision": {
+    "mode": "procedural",
+    "footprintM": { "width": 14, "depth": 11 },
+    "heightM": 15,
+    "passableEntrance": true
+  },
+  "notes": "存量资产：材质沿用旧命名、仅 L0；按 asset-spec 重建时改 mat-<nodeKey>-<part> 并补 L1/L2。"
+}
