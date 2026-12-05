@@ -56,6 +56,28 @@ describe('interior-layout schema', () => {
     const schemaKinds = schema.$defs.prop.properties.kind.enum as string[];
     expect([...schemaKinds].sort()).toEqual([...INTERIOR_PROP_KINDS].sort());
   });
+
+  it('皇城九中枢殿内景齐全，且每殿 3 个记忆点', () => {
+    const royalHalls = layouts
+      .map(({ data }) => data as InteriorLayout)
+      .filter((layout) => layout.zone === 'royal' && !['dianji-pavilion', 'yuheng-pavilion'].includes(layout.nodeKey));
+    expect(royalHalls.map((layout) => layout.nodeKey).sort()).toEqual(
+      [
+        'cangshu-hall',
+        'duzhi-hall',
+        'kaogong-hall',
+        'qiju-hall',
+        'shichen-hall',
+        'shumi-hall',
+        'shushu-hall',
+        'tongzheng-hall',
+        'zhengshi-hall',
+      ].sort(),
+    );
+    for (const layout of royalHalls) {
+      expect(layout.memoryPoints, `${layout.nodeKey} 记忆点`).toHaveLength(3);
+    }
+  });
 });
 
 describe('interior-layout 非法配置', () => {
