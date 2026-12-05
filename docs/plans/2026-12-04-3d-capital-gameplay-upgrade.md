@@ -32,7 +32,7 @@
 | 乐坊听曲委托 | `src/world/quests.ts` + `quest-terms.ts` | 改由台上琴师阿箬发布：目标落在第三级看台（半径 3.5 米），避免站在琴师旁接取即完成；中英词条同步 |
 | 乐坊琴师 NPC | `src/world/npc.ts` | 新增阿箬：单点站位、补 1.12 米台面高度、朝向看台外；NPC 定义新增 `yaw` / `yOffset` |
 | 看台入座 | `src/world/seat.ts` | 看台前站稳 0.6 秒自动入座：锁步、落位第三级台面、转身朝台口；按方向键 / 进殿 / 传送自动起身；相机低机位平滑过渡 |
-| 观戏 HUD | `src/world/show-hud.ts` + `index.css` | 入座浮出曲牌「平沙 / 乐坊戏台 · 琴师阿箬」、3 分钟循环进度与时间；起身、进殿自动收起 |
+| 观戏 HUD | `src/world/show-hud.ts` + `index.css` | 入座浮出曲牌「平沙 / 乐坊戏台 · 琴师阿箬」、3 分钟循环进度与时间；已收藏时右上角显示「已收曲牌」角标；起身、进殿自动收起 |
 | 曲牌收藏 | `src/world/souvenirs.ts` | 观戏走满一曲自动收藏「平沙」到独立本地存档；重复听不重复奖励，读写异常静默降级 |
 | 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/戏台落位范围、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级 |
 

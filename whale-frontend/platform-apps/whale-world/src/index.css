@@ -316,6 +316,20 @@
   opacity: 1;
   transform: translate(-50%, 0);
 }
+.bww-show-badge {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  padding: 1px 5px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #1b2228;
+  background: var(--bww-gold);
+  border-radius: 3px;
+}
+.bww-show-badge[hidden] {
+  display: none;
+}
 .bww-show-title {
   font-size: 15px;
   letter-spacing: 5px;

@@ -91,7 +91,7 @@ import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
 import { createStageShow } from './stage-show';
 import { createSeatController } from './seat';
 import { mountShowHud } from './show-hud';
-import { SOUVENIR_PINGSHA, addSouvenir, type SouvenirStorage } from './souvenirs';
+import { SOUVENIR_PINGSHA, addSouvenir, hasSouvenir, type SouvenirStorage } from './souvenirs';
 import { isTypingTarget, nearestBy } from './proximity';
 import { stepFollowCamera } from './camera-rig';
 import {
@@ -1025,10 +1025,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const showHud = mountShowHud(host, {
     title: ct('平沙'),
     sub: ct('乐坊戏台 · 琴师阿箬'),
+    badge:
+      souvenirStorage && hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA) ? ct('已收曲牌') : undefined,
     onComplete: () => {
-      if (souvenirStorage && addSouvenir(souvenirStorage, SOUVENIR_PINGSHA)) {
-        showToast(ct('收得曲牌 · 平沙'), ct('听罢全曲，已收入琴谱'));
-      }
+      if (!souvenirStorage || !addSouvenir(souvenirStorage, SOUVENIR_PINGSHA)) return;
+      showHud.setBadge(ct('已收曲牌'));
+      showToast(ct('收得曲牌 · 平沙'), ct('听罢全曲，已收入琴谱'));
     },
   });
   cleanups.push(showHud.dispose);

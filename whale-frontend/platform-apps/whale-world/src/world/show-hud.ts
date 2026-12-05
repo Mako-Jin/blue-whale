@@ -43,12 +43,16 @@ export function advanceShow(elapsed: number, dt: number, duration: number): Show
 export interface ShowHudHandle {
   /** 每帧推进；active 由入座状态驱动，只在状态翻转时改 DOM 显隐 */
   tick(dt: number, active: boolean): void;
+  /** 右上角收藏角标；传 null 收起 */
+  setBadge(text: string | null): void;
   dispose(): void;
 }
 
 export interface ShowHudOptions {
   title: string;
   sub: string;
+  /** 初始角标（例如已收藏过的曲牌） */
+  badge?: string;
   /** 走满一整曲时回调（每循环一次触发一次，去重交给调用方） */
   onComplete?: () => void;
 }
@@ -57,6 +61,7 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
   const root = document.createElement('div');
   root.className = 'bww-show-hud';
   root.innerHTML =
+    '<span class="bww-show-badge" hidden></span>' +
     '<div class="bww-show-title"></div>' +
     '<div class="bww-show-sub"></div>' +
     '<div class="bww-show-line"><i></i></div>' +
@@ -66,7 +71,14 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
   (root.querySelector('.dur') as HTMLElement).textContent = formatShowTime(SHOW_SECONDS);
   const fill = root.querySelector('.bww-show-line > i') as HTMLElement;
   const cur = root.querySelector('.cur') as HTMLElement;
+  const badge = root.querySelector('.bww-show-badge') as HTMLElement;
   host.appendChild(root);
+
+  const setBadge = (text: string | null): void => {
+    badge.hidden = !text;
+    badge.textContent = text ?? '';
+  };
+  setBadge(opts.badge ?? null);
 
   let active = false;
   let elapsed = 0;
@@ -95,6 +107,7 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
         cur.textContent = formatShowTime(sec);
       }
     },
+    setBadge,
     dispose() {
       root.remove();
     },
