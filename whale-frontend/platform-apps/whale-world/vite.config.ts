@@ -17,6 +17,9 @@ const GATEWAY = 'http://127.0.0.1:8080';
  * 但网络面板里 HTTP 状态是 200，极易误判。</p>
  */
 const API_PROXY = {
+  // 登录 / 注册 / 续期 / 当前用户：3D 独立运行必须自己代理，
+  // 否则请求落到 SPA 回退页，登录页会表现为「所有请求都返回 HTML」。
+  '^/auth(/|$)': { target: GATEWAY, changeOrigin: true },
   // 城民问话
   '^/agent(/|$)': { target: GATEWAY, changeOrigin: true },
   // 同城频道：/im/ws-ticket 换票 + /im/world 升级长连接。

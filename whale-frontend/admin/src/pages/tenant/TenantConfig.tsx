@@ -6,7 +6,7 @@
 //
 // 权限码：sys:tenant:config:list（页面可见）/ sys:tenant:config:edit（保存按钮）
 
-import { Alert, App, Button, Form, Input, Modal, Space, Table, Tooltip, Typography } from 'antd';
+import { Alert, App, Button, Card, Form, Input, Modal, Space, Switch, Table, Tooltip, Typography } from 'antd';
 import type { TableProps } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePermission } from '@bluewhale/whale-ui';
@@ -27,6 +27,9 @@ interface ConfigFormValues {
 
 /** 常用配置键（当前仅通知域有消费方；新增域在此登记后页面给出建议项） */
 const KEY_HINTS: readonly string[] = ['notify.twin.alert'];
+
+/** 租户自助注册开关配置键（与后端 RegistrationAppServiceImpl 保持一致） */
+const SELF_REGISTER_KEY = 'auth.register.self-service-enabled';
 
 /** 解析并格式化 JSON，非法时返回 null（仅用于展示美化） */
 function prettyJson(raw: string): string | null {
@@ -50,6 +53,11 @@ export default function TenantConfigList() {
   const [saving, setSaving] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [form] = Form.useForm<ConfigFormValues>();
+  /** 是否允许本租户用户自助注册 */
+  const [selfRegisterEnabled, setSelfRegisterEnabled] = useState(false);
+  /** 注册策略是否已加载（未加载完成前禁用开关，避免误写默认值） */
+  const [registerLoaded, setRegisterLoaded] = useState(false);
+  const [registerSaving, setRegisterSaving] = useState(false);
 
   /** 拉取配置列表（按前缀过滤） */
   const load = useCallback(
@@ -70,6 +78,52 @@ export default function TenantConfigList() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 读取注册策略开关（独立于列表加载：即使当前列表按其它前缀过滤也要显示当前值）
+  useEffect(() => {
+    let cancelled = false;
+    listTenantConfig('auth.register')
+      .then((list) => {
+        if (cancelled) {
+          return;
+        }
+        const entry = (list ?? []).find((item) => item.configKey === SELF_REGISTER_KEY);
+        setSelfRegisterEnabled(entry?.configValue.trim() === 'true');
+        setRegisterLoaded(true);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          message.error(
+            error instanceof Error ? error.message : t('tenant.config.registerLoadFailed'),
+          );
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [message, t]);
+
+  /** 保存注册策略开关（值固定为 JSON 布尔） */
+  const saveRegisterPolicy = useCallback(
+    async (enabled: boolean) => {
+      setRegisterSaving(true);
+      try {
+        await upsertTenantConfig({
+          configKey: SELF_REGISTER_KEY,
+          configValue: enabled ? 'true' : 'false',
+        });
+        setSelfRegisterEnabled(enabled);
+        message.success(t('tenant.config.registerSaved'));
+      } catch (error) {
+        message.error(
+          error instanceof Error ? error.message : t('tenant.config.registerSaveFailed'),
+        );
+      } finally {
+        setRegisterSaving(false);
+      }
+    },
+    [message, t],
+  );
 
   const openCreate = useCallback(() => {
     setEditingKey(null);
@@ -155,6 +209,24 @@ export default function TenantConfigList() {
         message={t('tenant.config.alertTitle')}
         description={<span>{t('tenant.config.alertDescription')}</span>}
       />
+
+      <Card
+        size="small"
+        style={{ marginBottom: 16 }}
+        title={t('tenant.config.registerTitle')}
+        extra={
+          <Switch
+            checked={selfRegisterEnabled}
+            loading={!registerLoaded || registerSaving}
+            disabled={!canEdit || !registerLoaded}
+            onChange={(checked) => void saveRegisterPolicy(checked)}
+          />
+        }
+      >
+        <Typography.Text type="secondary">
+          {`${t('tenant.config.registerEnabled')}：${t('tenant.config.registerDescription')}`}
+        </Typography.Text>
+      </Card>
 
       <Space style={{ marginBottom: 16 }} wrap>
         <Input.Search

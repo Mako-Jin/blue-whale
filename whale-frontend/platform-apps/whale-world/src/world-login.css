@@ -1,0 +1,139 @@
+/* 3D 独立登录页样式：深色古风城门意象，与城内 HUD 的暖金色一致 */
+
+.bww-login-page {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 50% at 50% 0%, rgba(96, 126, 168, 0.35), transparent 70%),
+    radial-gradient(50% 40% at 50% 100%, rgba(148, 112, 54, 0.22), transparent 70%),
+    linear-gradient(180deg, #0a1019 0%, #0d1520 55%, #080c12 100%);
+  font-family: inherit;
+}
+
+.bww-login-glow {
+  position: absolute;
+  width: 62vmin;
+  height: 62vmin;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 190, 130, 0.18);
+  box-shadow:
+    0 0 120px rgba(120, 156, 208, 0.18) inset,
+    0 0 90px rgba(214, 190, 130, 0.08);
+  animation: bww-login-breathe 7s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes bww-login-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+.bww-login-card.ant-card {
+  position: relative;
+  width: min(92vw, 420px);
+  padding: 8px 8px 12px;
+  border: 1px solid rgba(214, 190, 130, 0.28);
+  border-radius: 16px;
+  background: rgba(10, 16, 24, 0.9);
+  box-shadow:
+    0 24px 80px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  backdrop-filter: blur(10px);
+}
+
+.bww-login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.bww-login-seal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  border: 1px solid rgba(214, 190, 130, 0.55);
+  background: rgba(148, 40, 34, 0.35);
+  color: #f5e6c8;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.bww-login-brand h1 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 4px;
+  color: #f3ead6;
+}
+
+.bww-login-brand p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: rgba(226, 214, 188, 0.6);
+}
+
+.bww-login-tabs {
+  margin-bottom: 18px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.bww-login-card .ant-form-item-label > label {
+  color: rgba(238, 228, 206, 0.8);
+}
+
+.bww-login-card .ant-input,
+.bww-login-card .ant-input-affix-wrapper {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(214, 190, 130, 0.28);
+  color: #f3ead6;
+}
+
+.bww-login-card .ant-input::placeholder,
+.bww-login-card .ant-input-affix-wrapper input::placeholder {
+  color: rgba(226, 214, 188, 0.45);
+}
+
+.bww-login-card .ant-input-affix-wrapper .ant-input {
+  background: transparent;
+}
+
+.bww-login-card .ant-btn-primary {
+  height: 44px;
+  border: none;
+  background: linear-gradient(135deg, #b98c3c, #8d6428);
+  color: #120d05;
+  font-weight: 600;
+  letter-spacing: 2px;
+}
+
+.bww-login-card .ant-btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #cda052, #9c7130);
+  color: #120d05;
+}
+
+.bww-login-card .ant-segmented-item-selected {
+  background: rgba(185, 140, 60, 0.28);
+  color: #f3ead6;
+}
+
+.bww-login-card .ant-segmented-item {
+  color: rgba(226, 214, 188, 0.65);
+}

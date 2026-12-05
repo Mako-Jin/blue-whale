@@ -10,6 +10,7 @@ import AdminLayout from './layouts/AdminLayout';
 import ComponentsDemo from './pages/demo/ComponentsDemo';
 import HomePage from './pages/Home';
 import LoginPage from './pages/Login';
+import RegisterPage from './pages/Register';
 import MenuList from './pages/menu/MenuList';
 import RoleList from './pages/role/RoleList';
 import TenantList from './pages/tenant/TenantList';
@@ -49,6 +50,14 @@ export default function App() {
       element: (
         <GuestOnly>
           <LoginPage />
+        </GuestOnly>
+      ),
+    },
+    {
+      path: '/register',
+      element: (
+        <GuestOnly>
+          <RegisterPage />
         </GuestOnly>
       ),
     },

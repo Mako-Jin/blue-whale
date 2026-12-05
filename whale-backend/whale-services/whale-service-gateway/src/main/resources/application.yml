@@ -78,6 +78,9 @@ whale:
       # 登录与续期（登录页在未认证状态必须可用）
       - /auth/v1/login
       - /auth/v1/refresh
+      # 租户自助注册（登录前查询开关与创建账号，开关由 auth 服务二次校验）
+      - /auth/v1/register
+      - /auth/v1/register/policy
       # 登录页品牌解析（登录前渲染品牌，免 JWT）
       - /brand/v1/resolve
       # 三方登录渠道回调：外部 IdP 浏览器跳转，失败不可重试

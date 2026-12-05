@@ -5,12 +5,15 @@ import { ThemeProvider } from '@bluewhale/whale-common-theme';
 import { initAuditLogging } from '@bluewhale/whale-log-sdk';
 import { renderWithQiankun } from 'vite-plugin-qiankun/dist/helper';
 import App from './App';
+import StandaloneRoot from './StandaloneRoot';
 import { ct } from './world/city-terms';
 import { subscribeUiLanguage } from './world/uiLang';
 import './index.css';
 import './world-ui.css';
 // 屏风系统（S2）：3D 城里的真 DOM 界面，样式独立于 2D 后台的 UI 体系
 import './screen.css';
+// 独立运行的登录页样式（仅在非 qiankun 模式使用）
+import './world-login.css';
 
 // 前端日志与审计接入：console 开发者日志 + 全局事件审计（REQ-SEC-006 通道③④）
 initAuditLogging();
@@ -44,7 +47,20 @@ function render(props?: QiankunProps) {
 }
 
 if (!(window as unknown as { __POWERED_BY_QIANKUN__?: boolean }).__POWERED_BY_QIANKUN__) {
-  render();
+  const standaloneNode = document.getElementById('root');
+  if (!standaloneNode) {
+    throw new Error('[whale-world] 启动失败：缺少 #root 节点');
+  }
+  root = ReactDOM.createRoot(standaloneNode);
+  root.render(
+    <ThemeProvider>
+      <AntdApp>
+        <ErrorBoundary>
+          <StandaloneRoot />
+        </ErrorBoundary>
+      </AntdApp>
+    </ThemeProvider>,
+  );
   /* 浏览器标签页标题只在独立页（直接开 /world/）时归本应用；作为微前端嵌进基座时
      document.title 是基座的，改了会把整个后台的标签名换成「蓝鲸城 3D」。
      静态 index.html 里的标题是语言中立的品牌串，真正的语言化在这里做。 */

@@ -1,12 +1,19 @@
 // 登录页 - 对接 whale-service-auth 真实接口（POST /auth/login，经网关转发）
 // 首登强制改密：mustChangePassword=true 时弹出不可关闭对话框（T-03）
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { App, Alert, Button, Card, Form, Input } from 'antd';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { MustChangePasswordDialog, formatRemaining, useLoginLockout } from '@bluewhale/whale-auth';
 import { useI18n } from '../i18n';
-import { clearAuth, getCurrentUser, getToken, login, type LoginResponse } from '../api/auth';
+import {
+  clearAuth,
+  getCurrentUser,
+  getRegistrationPolicy,
+  getToken,
+  login,
+  type LoginResponse,
+} from '../api/auth';
 
 interface LoginFormValues {
   tenantCode?: string;
@@ -23,6 +30,32 @@ export default function LoginPage() {
   const lockout = useLoginLockout();
   /** 待强制改密的登录响应（非 null 时渲染不可关闭对话框） */
   const [pendingChange, setPendingChange] = useState<LoginResponse | null>(null);
+  /** 当前租户是否允许自助注册（决定是否展示注册入口） */
+  const [registrationEnabled, setRegistrationEnabled] = useState(false);
+  const [form] = Form.useForm<LoginFormValues>();
+  const watchedTenantCode = Form.useWatch('tenantCode', form);
+
+  // 租户编码变化后查询注册开关：关闭时不展示入口，最终仍由注册接口二次校验
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      getRegistrationPolicy(watchedTenantCode?.trim() || undefined)
+        .then((policy) => {
+          if (!cancelled) {
+            setRegistrationEnabled(policy.selfRegisterEnabled);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setRegistrationEnabled(false);
+          }
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [watchedTenantCode]);
 
   const handleFinish = async (values: LoginFormValues) => {
     setLoading(true);
@@ -63,6 +96,7 @@ export default function LoginPage() {
           />
         ) : null}
         <Form<LoginFormValues>
+          form={form}
           onFinish={handleFinish}
           initialValues={{ tenantCode: 'default', username: 'admin', password: '' }}
           size="large"
@@ -92,6 +126,11 @@ export default function LoginPage() {
                 : t('login.submit')}
             </Button>
           </Form.Item>
+          {registrationEnabled ? (
+            <div style={{ marginTop: 8, textAlign: 'center' }}>
+              <Link to="/register">{t('login.registerLink')}</Link>
+            </div>
+          ) : null}
         </Form>
       </Card>
       {pendingChange ? (
