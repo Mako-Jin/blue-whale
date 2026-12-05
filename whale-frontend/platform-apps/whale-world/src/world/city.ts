@@ -85,6 +85,7 @@ import { createRoyalAxis } from './royal-axis';
 import { createDistrictDecor } from './district-decor';
 import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
+import { createGateLamps } from './gate-lamps';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -1316,6 +1317,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       },
     ),
   );
+
+  /* ---- 外城门灯：九处入口各一对，走近亮、走远灭 ---- */
+  const gateLamps = createGateLamps({
+    stone: matStone,
+    wood: matWood,
+    gold: matGold,
+    dimColor: 0x2a2118,
+    litColor: 0xffb45a,
+  });
+  outerDecorGroup.add(gateLamps.statics);
+  // 灯头是动态材质，不能进静态合批
+  scene.add(gateLamps.glow);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
@@ -3592,6 +3605,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 乐坊戏台开演：坐进看台 8 米内，台口灯柱亮起；第一次亮过半时弹一次提示。
        琴音声源同步改到戏台——坐得越近越响，绕到乐坊殿后自然减弱。 */
     const stageStarted = stageShow.update(dt, player.pos.x, player.pos.z);
+    // 外城门灯：只按距离调一块共享材质，18 个灯头一张网格
+    gateLamps.update(dt, player.pos.x, player.pos.z);
     if (stageStarted && !indoorActive) {
       showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
     }
