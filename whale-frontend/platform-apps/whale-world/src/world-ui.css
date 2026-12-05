@@ -694,8 +694,8 @@
   color: rgba(236, 223, 196, 0.32);
 }
 
-/* 富文本气泡：检索摘要带 Markdown（**粗体**/
-`代码`/列表），原样显示就是一堆星号 */ .bww-chat-msg {
+/* 富文本气泡：检索摘要带 Markdown（粗体、行内代码、列表），原样显示就是一堆星号 */
+.bww-chat-msg {
   flex-wrap: wrap;
 }
 .bww-chat-body .bww-chat-p {

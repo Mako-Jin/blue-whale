@@ -264,6 +264,8 @@
     （登录后前端上报、三方登录、IM 握手、文档协作、音视频流都在其中）；改 `http://whale-service-auth/...` 后
     24 条白名单加载、冒烟 29 PASS/3 SKIP/0 FAIL。改动：三处兜底 URI + `/auth/v1/me` 常量改 `http://`，
     新增 `GatewayServiceUri.normalize`（遗留 `lb://` 自动改写并告警），`@LoadBalanced` 保留（删掉会变 DNS 解析失败）。
+11. ~~3D 聊天气泡 CSS 注释被 `**/` 提前闭合，导致 `.bww-chat-msg` 规则可能被丢弃~~ → 2026-12-05 修复：
+    重写注释避免 `*/` 与反引号，构建不再出现 `Unexpected "`"` 警告。
 
 11. ~~`bw-pay-internal-boundary-smoke.py` 的成功路径打错路由，`issuer.allowed` 从未被真正验证过~~
     → 2026-12-03 实测暴露并修复。脚本五条用例全部 `POST /pay/v1/internal/order/{orderNo}`，
