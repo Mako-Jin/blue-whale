@@ -15,6 +15,7 @@ import {
   Table,
   Tag,
 } from 'antd';
+import { usePermission } from '@bluewhale/whale-ui';
 import { useI18n } from '../../i18n';
 import {
   assignRoleGroupRoles,
@@ -44,6 +45,11 @@ interface GroupFormValues {
 export default function RoleGroupManager({ open, onClose }: RoleGroupManagerProps) {
   const { message } = App.useApp();
   const { t } = useI18n();
+  const { has } = usePermission();
+  const canAdd = has('sys:role:add');
+  const canEdit = has('sys:role:edit');
+  const canDelete = has('sys:role:delete');
+  const canAssign = has('sys:role:assign');
   const [form] = Form.useForm<GroupFormValues>();
   const [groups, setGroups] = useState<RoleGroupVO[]>([]);
   const [loading, setLoading] = useState(false);
@@ -181,9 +187,11 @@ export default function RoleGroupManager({ open, onClose }: RoleGroupManagerProp
         width={720}
         title={t('role.group.title')}
         extra={
-          <Button type="primary" onClick={openCreate}>
-            {t('role.group.create')}
-          </Button>
+          canAdd ? (
+            <Button type="primary" onClick={openCreate}>
+              {t('role.group.create')}
+            </Button>
+          ) : null
         }
       >
         <Table<RoleGroupVO>
@@ -218,20 +226,26 @@ export default function RoleGroupManager({ open, onClose }: RoleGroupManagerProp
               width: 200,
               render: (_value, record) => (
                 <Space size={4}>
-                  <Button type="link" size="small" onClick={() => openMembers(record)}>
-                    {t('role.group.members')}
-                  </Button>
-                  <Button type="link" size="small" onClick={() => openEdit(record)}>
-                    {t('role.action.edit')}
-                  </Button>
-                  <Popconfirm
-                    title={t('role.group.deleteConfirm')}
-                    onConfirm={() => void removeGroup(record)}
-                  >
-                    <Button type="link" size="small" danger>
-                      {t('role.action.delete')}
+                  {canAssign && (
+                    <Button type="link" size="small" onClick={() => openMembers(record)}>
+                      {t('role.group.members')}
                     </Button>
-                  </Popconfirm>
+                  )}
+                  {canEdit && (
+                    <Button type="link" size="small" onClick={() => openEdit(record)}>
+                      {t('role.action.edit')}
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Popconfirm
+                      title={t('role.group.deleteConfirm')}
+                      onConfirm={() => void removeGroup(record)}
+                    >
+                      <Button type="link" size="small" danger>
+                        {t('role.action.delete')}
+                      </Button>
+                    </Popconfirm>
+                  )}
                 </Space>
               ),
             },
