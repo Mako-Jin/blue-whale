@@ -93,6 +93,17 @@ export interface RegistrationPolicy {
   tenantName: string;
   /** 是否允许自助注册 */
   selfRegisterEnabled: boolean;
+  /** 注册是否要求验证码 */
+  captchaEnabled: boolean;
+}
+
+/** 注册验证码挑战：GET /auth/v1/register/captcha（登录前免 JWT） */
+export interface CaptchaChallenge {
+  captchaId: string;
+  /** 算术题目，如 3 + 7 = ? */
+  question: string;
+  /** 有效期（秒） */
+  ttlSeconds: number;
 }
 
 /** 自助注册请求体 */
@@ -102,6 +113,10 @@ export interface RegisterPayload {
   password: string;
   nickname?: string;
   email?: string;
+  /** 租户开启验证码时必填 */
+  captchaId?: string;
+  /** 租户开启验证码时必填 */
+  captchaAnswer?: string;
 }
 
 /** 查询租户注册策略：决定登录页是否展示「注册账号」入口 */
@@ -110,6 +125,11 @@ export async function getRegistrationPolicy(tenantCode?: string): Promise<Regist
     '/auth/v1/register/policy',
     tenantCode ? { tenantCode } : undefined,
   );
+}
+
+/** 签发注册验证码：仅在注册策略 captchaEnabled 为 true 时调用 */
+export async function getRegistrationCaptcha(): Promise<CaptchaChallenge> {
+  return get<CaptchaChallenge>('/auth/v1/register/captcha');
 }
 
 /** 自助注册账号：成功后需再走登录接口获取令牌 */

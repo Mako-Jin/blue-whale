@@ -18,4 +18,6 @@ public class RegistrationPolicyResponse implements Serializable {
     private String tenantName;
     /** 是否允许自助注册 */
     private boolean selfRegisterEnabled;
+    /** 注册是否要求验证码 */
+    private boolean captchaEnabled;
 }

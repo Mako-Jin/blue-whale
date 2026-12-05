@@ -10,8 +10,10 @@ package com.bluewhale.auth.application.model.command;
  * @param rawPassword 明文口令
  * @param nickname 昵称（可空，缺省使用用户名）
  * @param email 邮箱（可空）
+ * @param captchaId 验证码 ID（租户开启验证码时必填）
+ * @param captchaAnswer 验证码答案（租户开启验证码时必填）
  * @author BlueWhale
  */
 public record RegisterCommand(String tenantCode, String username, String rawPassword,
-                              String nickname, String email) {
+                              String nickname, String email, String captchaId, String captchaAnswer) {
 }

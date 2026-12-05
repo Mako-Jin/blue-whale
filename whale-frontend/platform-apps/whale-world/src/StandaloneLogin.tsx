@@ -2,13 +2,15 @@
 //
 // 未登录时由 StandaloneRoot 渲染；登录成功后挂载 3D 世界。
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, App as AntdApp, Button, Card, Form, Input, Segmented } from 'antd';
 import { getUiLanguage, subscribeUiLanguage, type WorldLanguage } from './world/uiLang';
 import {
   worldLogin,
   worldRegister,
+  worldRegistrationCaptcha,
   worldRegistrationPolicy,
+  type WorldCaptchaChallenge,
   type WorldRegistrationPolicy,
 } from './worldAuth';
 import { platformEntryUrl } from './platformEntry';
@@ -24,6 +26,7 @@ interface AuthFormValues {
   password: string;
   nickname?: string;
   confirm?: string;
+  captchaAnswer?: string;
 }
 
 type Mode = 'login' | 'register';
@@ -46,6 +49,9 @@ const TEXT = {
     registerSuccess: '注册成功，请使用新账号登录',
     mismatch: '两次输入的密码不一致',
     disabled: '当前租户未开放自助注册，请联系管理员添加账号',
+    captcha: '验证码答案',
+    captchaRefresh: '换一题',
+    captchaLoadFailed: '验证码加载失败，请点击「换一题」重试',
     failed: '登录失败，请稍后重试',
   },
   'en-US': {
@@ -64,6 +70,9 @@ const TEXT = {
     registerSuccess: 'Registered successfully, please sign in',
     mismatch: 'Passwords do not match',
     disabled: 'Self-registration is disabled for this tenant. Please contact your administrator.',
+    captcha: 'Captcha answer',
+    captchaRefresh: 'New question',
+    captchaLoadFailed: 'Failed to load captcha, please click "New question" to retry',
     failed: 'Sign-in failed, please try again later',
   },
 } as const;
@@ -74,6 +83,8 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
   const t = TEXT[language];
   const [mode, setMode] = useState<Mode>('login');
   const [policy, setPolicy] = useState<WorldRegistrationPolicy | null>(null);
+  const [captcha, setCaptcha] = useState<WorldCaptchaChallenge | null>(null);
+  const [captchaLoading, setCaptchaLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form] = Form.useForm<AuthFormValues>();
@@ -104,6 +115,28 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
   }, [watchedTenantCode]);
 
   const registrationEnabled = policy?.selfRegisterEnabled === true;
+  const captchaEnabled = mode === 'register' && policy?.captchaEnabled === true;
+
+  /** 拉取一道新验证码；失败时清空，由提交前的必填校验兜底 */
+  const loadCaptcha = useCallback(async () => {
+    setCaptchaLoading(true);
+    try {
+      setCaptcha(await worldRegistrationCaptcha());
+    } catch {
+      setCaptcha(null);
+    } finally {
+      setCaptchaLoading(false);
+    }
+  }, []);
+
+  // 进入注册态且租户开启验证码时拉题，离开注册态则清空
+  useEffect(() => {
+    if (captchaEnabled) {
+      void loadCaptcha();
+    } else {
+      setCaptcha(null);
+    }
+  }, [captchaEnabled, loadCaptcha]);
 
   // 开关关闭时强制回到登录态，避免停留在不可提交的注册表单
   useEffect(() => {
@@ -118,6 +151,10 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
       setError(t.mismatch);
       return;
     }
+    if (mode === 'register' && captchaEnabled && !captcha) {
+      setError(t.captchaLoadFailed);
+      return;
+    }
     setLoading(true);
     try {
       if (mode === 'register') {
@@ -126,10 +163,12 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
           username: values.username.trim(),
           password: values.password,
           nickname: values.nickname,
+          captchaId: captchaEnabled ? captcha?.captchaId : undefined,
+          captchaAnswer: captchaEnabled ? values.captchaAnswer?.trim() : undefined,
         });
         message.success(t.registerSuccess);
         setMode('login');
-        form.setFieldsValue({ password: '', confirm: '', nickname: '' });
+        form.setFieldsValue({ password: '', confirm: '', nickname: '', captchaAnswer: '' });
         return;
       }
       await worldLogin(values.username.trim(), values.password, values.tenantCode);
@@ -137,6 +176,11 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
       onSignedIn();
     } catch (err) {
       setError(err instanceof Error ? err.message : t.failed);
+      // 验证码一次性：失败后刷新，避免用户拿旧题反复重试
+      if (mode === 'register' && captchaEnabled) {
+        form.setFieldValue('captchaAnswer', '');
+        void loadCaptcha();
+      }
     } finally {
       setLoading(false);
     }
@@ -145,7 +189,7 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
   const switchMode = (next: Mode) => {
     setError(null);
     setMode(next);
-    form.setFieldsValue({ password: '', confirm: '' });
+    form.setFieldsValue({ password: '', confirm: '', captchaAnswer: '' });
   };
 
   return (
@@ -229,6 +273,29 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
             >
               <Input.Password placeholder={t.confirm} autoComplete="new-password" />
             </Form.Item>
+          ) : null}
+          {mode === 'register' && captchaEnabled ? (
+            <>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <span style={{ fontFamily: 'monospace', fontSize: 16 }}>
+                  {captcha?.question ?? '—'}
+                </span>
+                <Button
+                  type="link"
+                  size="small"
+                  loading={captchaLoading}
+                  onClick={() => void loadCaptcha()}
+                >
+                  {t.captchaRefresh}
+                </Button>
+              </div>
+              <Form.Item
+                name="captchaAnswer"
+                rules={[{ required: true, message: t.captcha }]}
+              >
+                <Input placeholder={t.captcha} autoComplete="off" inputMode="numeric" />
+              </Form.Item>
+            </>
           ) : null}
           <Form.Item style={{ marginBottom: 0 }}>
             <Button type="primary" htmlType="submit" block loading={loading}>

@@ -66,6 +66,15 @@ export interface WorldRegistrationPolicy {
   tenantCode: string;
   tenantName: string;
   selfRegisterEnabled: boolean;
+  captchaEnabled: boolean;
+}
+
+/** 注册验证码挑战 */
+export interface WorldCaptchaChallenge {
+  captchaId: string;
+  /** 算术题目，如 3 + 7 = ? */
+  question: string;
+  ttlSeconds: number;
 }
 
 /** 注册请求 */
@@ -74,6 +83,8 @@ export interface WorldRegisterPayload {
   username: string;
   password: string;
   nickname?: string;
+  captchaId?: string;
+  captchaAnswer?: string;
 }
 
 /**
@@ -205,9 +216,25 @@ export async function worldRegister(payload: WorldRegisterPayload): Promise<void
       username: payload.username,
       password: payload.password,
       nickname: payload.nickname?.trim() || undefined,
+      captchaId: payload.captchaId,
+      captchaAnswer: payload.captchaAnswer,
     }),
   });
   await parseResult<unknown>(response);
+}
+
+/**
+ * 签发注册验证码
+ *
+ * @returns 验证码挑战
+ */
+export async function worldRegistrationCaptcha(): Promise<WorldCaptchaChallenge> {
+  const response = await fetch('/auth/v1/register/captcha');
+  const payload = await parseResult<WorldCaptchaChallenge>(response);
+  if (!payload.data) {
+    throw new Error('验证码响应缺少数据');
+  }
+  return payload.data;
 }
 
 /**

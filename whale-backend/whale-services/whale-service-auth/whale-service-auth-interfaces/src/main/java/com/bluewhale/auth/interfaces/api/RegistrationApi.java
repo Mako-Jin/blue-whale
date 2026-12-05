@@ -1,6 +1,7 @@
 package com.bluewhale.auth.interfaces.api;
 
 import com.bluewhale.auth.interfaces.dto.request.RegisterRequest;
+import com.bluewhale.auth.interfaces.dto.response.CaptchaResponse;
 import com.bluewhale.auth.interfaces.dto.response.RegisterResponse;
 import com.bluewhale.auth.interfaces.dto.response.RegistrationPolicyResponse;
 import com.bluewhale.common.core.result.Result;
@@ -29,6 +30,14 @@ public interface RegistrationApi {
      */
     @GetMapping("/register/policy")
     Result<RegistrationPolicyResponse> policy(@RequestParam(required = false) String tenantCode);
+
+    /**
+     * 签发注册验证码（登录前调用，租户开启验证码时前端在注册表单展示）
+     *
+     * @return 验证码挑战
+     */
+    @GetMapping("/register/captcha")
+    Result<CaptchaResponse> captcha();
 
     /**
      * 自助注册账号

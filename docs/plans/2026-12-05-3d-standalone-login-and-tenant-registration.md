@@ -62,6 +62,7 @@
 - [x] 2D 注册页与登录入口（admin `/register` + 登录页按开关展示）
 - [x] 2D 租户配置开关（租户配置页「账号注册策略」）
 - [x] 3D 独立登录/注册页与鉴权引导（StandaloneRoot + worldAuth）
+- [x] 租户级注册验证码（2026-12-05）：配置键 `auth.register.captcha-enabled`，算术题目 + Redis 一次性消费（TTL 300s，fail-closed）；`GET /auth/v1/register/captcha` 免 JWT 并补网关白名单 V55；admin 与 3D 独立注册页均按策略展示验证码
 - [x] 验证（后端编译/单测、admin lint+build、whale-world lint+test+tsc）
 - [x] 提交并推送（2026-12-05）
 - [x] 生产反代 `/world/` 收口（2026-12-05）：`deploy/ci/images.json` 补 `whale-world` 镜像（base `/world`，root 命名空间）、`infrastructure/docker/nginx/conf.d/micro-frontend.conf` 补 `world` 前缀转发到 `whale-fe-world:80`、部署契约检查同步更新并通过
@@ -69,7 +70,8 @@
 ## 五、待做项
 
 - ~~自助注册用户的默认角色策略~~ → 已由「角色组」能力补齐（`2026-12-05-role-group-default-roles.md`）。
-- 注册验证码 / 邮箱验证（当前仅用户名+口令；邮箱凭据受 B7 约束）。
+- ~~注册验证码~~ → 已完成（2026-12-05，租户级开关 + 算术题 + Redis 一次性校验）。
+- 邮箱验证（当前仅用户名+口令；邮箱凭据受 B7 约束）。
 - ops 运维端不开放自助注册（运营账号仍由管理员创建），如需开放复用同一接口。
 
 ## 六、已修正问题项

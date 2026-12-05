@@ -8,6 +8,7 @@ import com.bluewhale.auth.application.port.RoleConstraintChecker;
 import com.bluewhale.auth.application.port.TenantConfigRepository;
 import com.bluewhale.auth.application.service.DefaultRoleGroupResolver;
 import com.bluewhale.auth.application.service.PasswordPolicyService;
+import com.bluewhale.auth.application.service.RegistrationCaptchaService;
 import com.bluewhale.auth.application.service.TenantAppService;
 import com.bluewhale.auth.application.service.TenantMembershipAppService;
 import com.bluewhale.auth.application.service.impl.RegistrationAppServiceImpl;
@@ -41,7 +42,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -87,6 +90,9 @@ class RegistrationAppServiceImplTest {
     @Mock
     private RoleConstraintChecker roleConstraintChecker;
 
+    @Mock
+    private RegistrationCaptchaService registrationCaptchaService;
+
     @InjectMocks
     private RegistrationAppServiceImpl service;
 
@@ -126,13 +132,42 @@ class RegistrationAppServiceImplTest {
     }
 
     @Test
+    @DisplayName("policy：验证码开关透出到注册策略")
+    void policyReturnsCaptchaEnabled() {
+        when(tenantAppService.resolveEnabledTenantId(TENANT_CODE)).thenReturn(TENANT_ID);
+        when(tenantRepository.findById(TENANT_ID)).thenReturn(Optional.of(tenant()));
+        when(tenantConfigRepository.findValues(TENANT_ID, List.of(KEY))).thenReturn(Map.of(KEY, "true"));
+        when(registrationCaptchaService.isEnabled(TENANT_ID)).thenReturn(true);
+
+        RegistrationPolicyResult result = service.policy(TENANT_CODE);
+
+        assertTrue(result.selfRegisterEnabled());
+        assertTrue(result.captchaEnabled());
+    }
+
+    @Test
     @DisplayName("register：租户未开启自助注册时拒绝")
     void registerRejectsWhenDisabled() {
         when(tenantAppService.resolveEnabledTenantId(TENANT_CODE)).thenReturn(TENANT_ID);
         when(tenantConfigRepository.findValues(TENANT_ID, List.of(KEY))).thenReturn(Map.of());
 
         assertThrows(BizException.class,
-                () -> service.register(new RegisterCommand(TENANT_CODE, "alice", "Passw0rd!", null, null)));
+                () -> service.register(new RegisterCommand(TENANT_CODE, "alice", "Passw0rd!", null, null,
+                        null, null)));
+    }
+
+    @Test
+    @DisplayName("register：验证码校验失败时不创建用户")
+    void registerRejectsWhenCaptchaInvalid() {
+        when(tenantAppService.resolveEnabledTenantId(TENANT_CODE)).thenReturn(TENANT_ID);
+        when(tenantConfigRepository.findValues(TENANT_ID, List.of(KEY))).thenReturn(Map.of(KEY, "true"));
+        doThrow(new BizException(400, "auth.register.captcha-invalid", "验证码错误"))
+                .when(registrationCaptchaService).verifyOrThrow(TENANT_ID, "cid", "1");
+
+        assertThrows(BizException.class,
+                () -> service.register(new RegisterCommand(TENANT_CODE, "alice", "Passw0rd!", null, null,
+                        "cid", "1")));
+        verify(userRepository, never()).save(any(UserAggregate.class));
     }
 
     @Test
@@ -145,10 +180,12 @@ class RegistrationAppServiceImplTest {
         when(userRepository.save(any(UserAggregate.class))).thenReturn(persisted());
 
         RegisterResult result = service.register(
-                new RegisterCommand(TENANT_CODE, "alice", "Passw0rd!", "爱丽丝", "alice@example.com"));
+                new RegisterCommand(TENANT_CODE, "alice", "Passw0rd!", "爱丽丝", "alice@example.com",
+                        null, null));
 
         assertEquals(USER_ID, result.userId());
         assertEquals("alice", result.username());
+        verify(registrationCaptchaService).verifyOrThrow(TENANT_ID, null, null);
         verify(tenantMembershipAppService).ensureHomeMembership(USER_ID, TENANT_ID);
         verify(passwordPolicyService).recordHistory(TENANT_ID, USER_ID, ENCODED);
         verify(domainEventPublisher).publish(any());

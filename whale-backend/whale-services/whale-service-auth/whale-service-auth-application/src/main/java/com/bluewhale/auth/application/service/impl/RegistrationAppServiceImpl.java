@@ -10,6 +10,7 @@ import com.bluewhale.auth.application.port.TenantConfigRepository;
 import com.bluewhale.auth.application.service.DefaultRoleGroupResolver;
 import com.bluewhale.auth.application.service.PasswordPolicyService;
 import com.bluewhale.auth.application.service.RegistrationAppService;
+import com.bluewhale.auth.application.service.RegistrationCaptchaService;
 import com.bluewhale.auth.application.service.TenantAppService;
 import com.bluewhale.auth.application.service.TenantMembershipAppService;
 import com.bluewhale.auth.domain.aggregate.TenantAggregate;
@@ -61,6 +62,7 @@ public class RegistrationAppServiceImpl implements RegistrationAppService {
     private final DomainEventPublisher domainEventPublisher;
     private final DefaultRoleGroupResolver defaultRoleGroupResolver;
     private final RoleConstraintChecker roleConstraintChecker;
+    private final RegistrationCaptchaService registrationCaptchaService;
 
     /**
      * 查询租户注册策略
@@ -75,7 +77,7 @@ public class RegistrationAppServiceImpl implements RegistrationAppService {
                 .orElseThrow(() -> new BizException(ErrorCode.UNAUTHORIZED.getCode(),
                         "auth.tenant.missing-or-disabled", "租户不存在或已停用"));
         return new RegistrationPolicyResult(tenant.getTenantCode(), tenant.getTenantName(),
-                isSelfRegisterEnabled(tenantId));
+                isSelfRegisterEnabled(tenantId), registrationCaptchaService.isEnabled(tenantId));
     }
 
     /**
@@ -92,6 +94,8 @@ public class RegistrationAppServiceImpl implements RegistrationAppService {
             throw new BizException(ErrorCode.FORBIDDEN.getCode(), "auth.register.disabled",
                     "该租户未开放自助注册，请联系管理员添加账号");
         }
+        // 租户开启验证码时先校验，避免无效请求进入用户创建与角色绑定链路
+        registrationCaptchaService.verifyOrThrow(tenantId, command.captchaId(), command.captchaAnswer());
         // 免认证链路没有网关注入的租户上下文：显式绑定并在结束后恢复，避免污染其他调用
         Long previousTenantId = TenantContext.get();
         TenantContext.set(tenantId);

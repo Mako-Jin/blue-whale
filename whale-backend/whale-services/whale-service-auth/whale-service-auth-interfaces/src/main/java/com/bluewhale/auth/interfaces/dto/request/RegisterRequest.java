@@ -28,4 +28,10 @@ public class RegisterRequest {
     private String nickname;
 
     private String email;
+
+    /** 验证码 ID（租户开启验证码时必填） */
+    private String captchaId;
+
+    /** 验证码答案（租户开启验证码时必填） */
+    private String captchaAnswer;
 }
