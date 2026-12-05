@@ -1022,13 +1022,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 隐私模式/存储被禁：收藏静默失效，观戏本身不受影响
     souvenirStorage = null;
   }
+  /** 同一次入座只结算一次（收藏或重温点评），避免循环播放反复弹提示 */
+  let showRewarded = false;
   const showHud = mountShowHud(host, {
     title: ct('平沙'),
     sub: ct('乐坊戏台 · 琴师阿箬'),
     badge:
       souvenirStorage && hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA) ? ct('已收曲牌') : undefined,
     onComplete: () => {
-      if (!souvenirStorage || !addSouvenir(souvenirStorage, SOUVENIR_PINGSHA)) return;
+      if (showRewarded) return;
+      showRewarded = true;
+      if (!souvenirStorage) return;
+      // 已收藏：这一遍是重温，不再发奖，只给一句琴师点评
+      if (hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA)) {
+        showToast(ct('重温一曲'), ct('阿箬：这一遍，比上回稳。'));
+        return;
+      }
+      if (!addSouvenir(souvenirStorage, SOUVENIR_PINGSHA)) return;
       showHud.setBadge(ct('已收曲牌'));
       showToast(ct('收得曲牌 · 平沙'), ct('听罢全曲，已收入琴谱'));
     },
@@ -3142,6 +3152,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       // 镜头转到戏台一侧；camera.position 的阻尼会把这一下摆镜磨平
       cam.yaw = YUEFANG_STAGE.yaw;
       cancelAutoWalk('入座观戏');
+      // 已收藏过的客人给一段 30 秒重温，不必再坐满整曲
+      const owned = souvenirStorage ? hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA) : false;
+      showHud.setProgram(
+        owned
+          ? { title: ct('平沙 · 重温'), sub: ct('乐坊戏台 · 琴师阿箬'), duration: 30 }
+          : { title: ct('平沙'), sub: ct('乐坊戏台 · 琴师阿箬'), duration: 180 },
+      );
+      showRewarded = false;
       showToast(ct('入座观戏'), ct('按方向键起身'));
     }
 

@@ -40,11 +40,21 @@ export function advanceShow(elapsed: number, dt: number, duration: number): Show
   return { elapsed: next % duration, completed: next >= duration };
 }
 
+export interface ShowProgram {
+  title: string;
+  /** 省略时沿用当前副标题 */
+  sub?: string;
+  /** 本曲时长（秒） */
+  duration: number;
+}
+
 export interface ShowHudHandle {
   /** 每帧推进；active 由入座状态驱动，只在状态翻转时改 DOM 显隐 */
   tick(dt: number, active: boolean): void;
   /** 右上角收藏角标；传 null 收起 */
   setBadge(text: string | null): void;
+  /** 换曲目 / 时长（例如已收藏后的 30 秒重温）；进度清零 */
+  setProgram(p: ShowProgram): void;
   dispose(): void;
 }
 
@@ -69,6 +79,9 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
   (root.querySelector('.bww-show-title') as HTMLElement).textContent = opts.title;
   (root.querySelector('.bww-show-sub') as HTMLElement).textContent = opts.sub;
   (root.querySelector('.dur') as HTMLElement).textContent = formatShowTime(SHOW_SECONDS);
+  const titleEl = root.querySelector('.bww-show-title') as HTMLElement;
+  const subEl = root.querySelector('.bww-show-sub') as HTMLElement;
+  const durEl = root.querySelector('.dur') as HTMLElement;
   const fill = root.querySelector('.bww-show-line > i') as HTMLElement;
   const cur = root.querySelector('.cur') as HTMLElement;
   const badge = root.querySelector('.bww-show-badge') as HTMLElement;
@@ -83,6 +96,18 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
   let active = false;
   let elapsed = 0;
   let lastSecond = -1;
+  let duration = SHOW_SECONDS;
+
+  const setProgram = (p: ShowProgram): void => {
+    titleEl.textContent = p.title;
+    if (p.sub !== undefined) subEl.textContent = p.sub;
+    duration = Math.max(1, p.duration);
+    durEl.textContent = formatShowTime(duration);
+    elapsed = 0;
+    lastSecond = -1;
+    fill.style.width = '0%';
+    cur.textContent = '0:00';
+  };
 
   return {
     tick(dt, nextActive) {
@@ -96,10 +121,10 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
       }
       if (!active) return;
 
-      const step = advanceShow(elapsed, dt, SHOW_SECONDS);
+      const step = advanceShow(elapsed, dt, duration);
       elapsed = step.elapsed;
       if (step.completed) opts.onComplete?.();
-      fill.style.width = `${(showProgress(elapsed, SHOW_SECONDS) * 100).toFixed(2)}%`;
+      fill.style.width = `${(showProgress(elapsed, duration) * 100).toFixed(2)}%`;
       // 秒数不变时不动 textContent，省掉每帧的 DOM 写入
       const sec = Math.floor(elapsed);
       if (sec !== lastSecond) {
@@ -108,6 +133,7 @@ export function mountShowHud(host: HTMLElement, opts: ShowHudOptions): ShowHudHa
       }
     },
     setBadge,
+    setProgram,
     dispose() {
       root.remove();
     },
