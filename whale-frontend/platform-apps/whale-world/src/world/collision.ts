@@ -18,6 +18,7 @@ import {
   DISTRICT_WALL,
   HALL_COLLIDERS,
   PALACE_COLLIDERS,
+  SCENERY_COLLIDERS,
   WALL_RINGS,
   type ColliderSpec,
 } from './layout';
@@ -25,7 +26,7 @@ import {
 /** 碰撞盒（hx/hz 为半长；带 yaw 时为绕中心旋转的盒，否则轴对齐） */
 export interface Blocker extends ColliderSpec {
   /** 语义标签，便于调试与后续按区域裁剪 */
-  kind: 'wall' | 'hall' | 'palace' | 'district';
+  kind: 'wall' | 'hall' | 'palace' | 'district' | 'scenery';
   /** 绕 Y 轴旋转（弧度），缺省 0 表示轴对齐 */
   yaw?: number;
 }
@@ -44,6 +45,9 @@ export function createBlockers(): Blocker[] {
   }
   for (const palace of PALACE_COLLIDERS) {
     blockers.push({ ...palace, kind: 'palace' });
+  }
+  for (const scenery of SCENERY_COLLIDERS) {
+    blockers.push({ ...scenery, kind: 'scenery' });
   }
 
   for (const ring of WALL_RINGS) {

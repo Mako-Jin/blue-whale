@@ -36,6 +36,7 @@ export const CITY_NODE_LABELS: Record<string, CityNodeLabel> = {
   'royal-city': { name: 'Royal City', sub: 'Central halls · core data' },
 
   'shushu-hall': { name: 'Hall of the Pivot', sub: 'Core data · Royal City' },
+  'rear-hall': { name: 'Rear Palace', sub: 'Imperial residence · Royal City' },
   'dianji-pavilion': { name: 'Archives Pavilion', sub: 'Records · west Royal City' },
   'yuheng-pavilion': { name: 'Jade Balance Pavilion', sub: 'Calendar · east Royal City' },
 

@@ -27,6 +27,15 @@
       "royal": 1.6
     }
   },
+  "royalAxis": [
+    { "nodeKey": "wu-men", "name": "午门", "kind": "gate", "x": 0, "z": 30 },
+    { "nodeKey": "jinshui-bridge", "name": "金水桥", "kind": "bridge", "x": 0, "z": 23.2 },
+    { "nodeKey": "taihe-gate", "name": "太和门", "kind": "gate", "x": 0, "z": 13 },
+    { "nodeKey": "court-plaza", "name": "殿前广场", "kind": "plaza", "x": 0, "z": 7 },
+    { "nodeKey": "shushu-hall", "name": "数枢殿", "kind": "hall", "x": 0, "z": -8 },
+    { "nodeKey": "rear-hall", "name": "后寝", "kind": "hall", "x": 0, "z": -20 },
+    { "nodeKey": "imperial-garden", "name": "御花园", "kind": "garden", "x": 0, "z": -26.4 }
+  ],
   "buildings": [
     {
       "nodeKey": "outer-city",
@@ -1062,6 +1071,23 @@
         "label": "文库",
         "subLabel": "ARCHIVE · 归档与销毁"
       }
+    },
+    {
+      "nodeKey": "rear-hall",
+      "parentKey": "royal-city",
+      "nodeType": "SCENERY",
+      "name": "后寝",
+      "x": 0,
+      "z": -20,
+      "y": 0,
+      "w": 12,
+      "d": 7,
+      "modelKey": "scenery-rear-hall",
+      "collider": {
+        "halfX": 7,
+        "halfZ": 4.5
+      },
+      "sortNo": 36
     }
   ]
 }

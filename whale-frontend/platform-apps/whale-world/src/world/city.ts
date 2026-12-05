@@ -1228,6 +1228,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         roof: matRoyalRoof,
         water: matWater,
         lamp: matLantern,
+        leaf: matLeaf,
       },
       { detail: quality !== 'low' },
     ),

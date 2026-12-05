@@ -14,6 +14,7 @@ function mats(): RoyalAxisMaterials {
     roof: make(0x9c7426),
     water: make(0x2f5a66),
     lamp: new THREE.MeshBasicMaterial({ color: 0xff5a3c }),
+    leaf: make(0x3f6b45),
   };
 }
 

@@ -12,7 +12,16 @@
 import raw from './city-layout.json';
 
 /** 节点类型（与 sc_scene_node.node_type 同构） */
-export type NodeType = 'REGION' | 'BUILDING' | 'ENTRANCE' | 'DISTRICT';
+export type NodeType = 'REGION' | 'BUILDING' | 'ENTRANCE' | 'DISTRICT' | 'SCENERY';
+
+/** 皇城中轴序列节点（只用于布局表达与验收，不参与菜单/传送门） */
+export interface RoyalAxisNode {
+  nodeKey: string;
+  name: string;
+  kind: 'gate' | 'bridge' | 'plaza' | 'hall' | 'garden';
+  x: number;
+  z: number;
+}
 
 /** 二维入口绑定（与 sc_node_binding 同构） */
 export interface EntryLayout {
@@ -68,6 +77,8 @@ export interface CityLayoutData {
     wallThickness: { outer: number; inner: number; royal: number };
   };
   buildings: BuildingLayout[];
+  /** 皇城中轴礼制序列：午门 → 金水桥 → 太和门 → 广场 → 数枢殿 → 后寝 → 御花园 */
+  royalAxis?: RoyalAxisNode[];
 }
 
 /** 布局原始数据（只读，勿就地修改） */
@@ -302,6 +313,16 @@ export const PALACE_COLLIDERS: ColliderSpec[] = PALACES.map((pal) => ({
   hx: pal.collider.halfX,
   hz: pal.collider.halfZ,
 }));
+
+/** 皇城后寝等纯景观建筑的碰撞盒（SCENERY 节点可选带 collider） */
+export const SCENERY_COLLIDERS: ColliderSpec[] = buildings
+  .filter((node) => node.nodeType === 'SCENERY' && node.collider)
+  .map((node) => ({
+    x: node.x,
+    z: node.z,
+    hx: node.collider?.halfX ?? 0,
+    hz: node.collider?.halfZ ?? 0,
+  }));
 
 /** 三层城墙的几何参数（半边长 / 墙厚 / 门洞半宽） */
 export const WALL_RINGS = [

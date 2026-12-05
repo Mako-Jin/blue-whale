@@ -1,15 +1,16 @@
 /**
- * 皇城中轴礼制序列：御道 → 金水河三桥 → 华表 → 太和门牌楼 → 广场 → 数枢殿。
+ * 皇城中轴礼制序列：御道 → 金水河三桥 → 华表 → 太和门牌楼 → 广场 → 数枢殿
+ * → 后寝 → 御花园。
  *
  * <p>改造前皇城是「中间一座主殿 + 东西两列配殿 + 南门」的九宫格，读起来像
  * 一个园区里的九栋楼，而不是一座宫城。紫禁城的核心不是九宫格，而是<b>中轴
  * 上的门—庭—殿序列</b>：从南门进来先过金水桥、再穿牌楼、再上御道，视线一路
- * 被收束又放开。这里用程序化几何补上这条序列，全部按材质合批，常驻约 9 个
+ * 被收束又放开。这里用程序化几何补上这条序列，全部按材质合批，常驻约 10 个
  * draw call。</p>
  *
  * <p><b>纯装饰，不进碰撞</b>：御道与桥面只有几厘米高，华表/铜缸/牌楼柱都在
  * 动线两侧。若给它们加碰撞，玩家会被一根看不见的柱子卡住，比穿过去更糟；
- * 真正的「走不过去」由皇城墙与殿台基的碰撞盒负责。</p>
+ * 真正的「走不过去」由皇城墙、殿台基与后寝的 SCENERY 碰撞盒负责。</p>
  */
 
 import * as THREE from 'three';
@@ -34,6 +35,8 @@ export interface RoyalAxisMaterials {
   water: THREE.Material;
   /** 灯笼自发光 */
   lamp: THREE.Material;
+  /** 御花园树冠 */
+  leaf: THREE.Material;
 }
 
 export interface RoyalAxisOptions {
@@ -251,6 +254,51 @@ export function createRoyalAxis(
         put(mats.gold, cylG(0.34, 0.34, 0.08, 10, x, 3.62, z));
         put(mats.lamp, cylG(0.3, 0.26, 0.44, 10, x, 3.92, z));
         put(mats.roof, coneG(0.42, 0.3, 8, x, 4.28, z));
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------- 后寝 */
+  /* 数枢殿以北的第二进院落。台基略小于 SCENERY 碰撞盒（13×8 vs 14×9），
+     玩家不会踩进墙体也不会悬空。 */
+  {
+    const hz = -20;
+    put(mats.stone, boxG(13, 0.6, 8, 0, 0.3, hz));
+    put(mats.red, boxG(11, 3.4, 6, 0, 2.3, hz));
+    put(mats.redDark, boxG(11.6, 0.45, 6.6, 0, 4.05, hz));
+    put(mats.wood, boxG(2.4, 2.4, 0.18, 0, 1.8, hz + 3.05));
+    put(mats.roof, boxG(12.4, 0.3, 7.4, 0, 4.35, hz));
+    put(mats.roof, coneG(8.4, 1.9, 4, 0, 5.3, hz, Math.PI / 4));
+    put(mats.gold, boxG(9.6, 0.18, 0.5, 0, 6.3, hz));
+    if (detail) {
+      for (const x of [-4.6, -1.6, 1.6, 4.6]) {
+        put(mats.red, cylG(0.2, 0.22, 3.2, 10, x, 2.2, hz + 3.2));
+      }
+      put(mats.gold, boxG(1.9, 0.55, 0.1, 0, 3.9, hz + 3.16));
+    }
+  }
+
+  /* ---------------------------------------------------------------- 御花园 */
+  /* 后寝以北到皇城北墙之间的窄带：铺地 + 中轴小径 + 两株松 + 湖石。
+     纯装饰，玩家可以走进花园，不设碰撞。 */
+  {
+    const gz = -26.4;
+    put(mats.stone, boxG(20, 0.08, 4.6, 0, 0.04, gz));
+    put(mats.ashlar, boxG(3.2, 0.12, 4.8, 0, 0.12, gz));
+    if (detail) {
+      for (const sx of [-1, 1]) {
+        const x = sx * 6.4;
+        put(mats.wood, cylG(0.22, 0.28, 1.2, 8, x, 0.6, gz));
+        put(mats.leaf, coneG(1.9, 2.2, 10, x, 2.0, gz));
+        put(mats.leaf, coneG(1.5, 1.8, 10, x, 3.1, gz));
+        put(mats.leaf, coneG(1.1, 1.4, 10, x, 4.0, gz));
+      }
+      for (const [x, y, z, w, h, d] of [
+        [-3.6, 0.6, -27.2, 1.8, 1.2, 1.4],
+        [-2.4, 0.4, -26.9, 1.2, 0.8, 1.0],
+        [3.7, 0.5, -27.3, 1.6, 1.0, 1.2],
+      ] as Array<[number, number, number, number, number, number]>) {
+        put(mats.stone, boxG(w, h, d, x, y, z));
       }
     }
   }
