@@ -49,9 +49,9 @@
   （`WHALE_GATEWAY_SUPER_ADMIN_ENABLED`）从令牌 roles 中剥离 `super_admin` 后再注入
   `X-User-Roles`，避免存量令牌在下游继续命中「权限码头含超管即放行」。
   两侧需同步置 `false`；`super-admin-retirement.sql` 仍作为交付前数据侧闸门。
-- 三角色登录后的菜单/接口可见性矩阵未单列自动化用例（2026-12-05 复核）：当前由
-  `scripts/verify/three-admin-assertions.sql` 11 条数据断言、各控制器 `@RequirePermission`
-  与管理端/ops 的权限渲染共同覆盖；补真实登录矩阵需可用的库与三员账号环境。
+- 三角色登录后的菜单/接口可见性矩阵已补（2026-12-05）：`LiveThreeAdminMatrixIT` 以真实
+  MySQL + 已启动 auth 跑通三员登录、权限码矩阵与 12 组接口放行/拒绝断言；默认跳过，
+  传 `-Dwhale.live.http=true` 启用。
 
 **运维口径（交付后必做）**：
 
@@ -75,9 +75,8 @@
 
 ## 二、待办清单
 
-> **2026-12-05 逐条核代码复核**：下表除第 7 节「登录级可见性矩阵集成测试」外均已落地，
-> 勾选处附落地位置；该残留项由 `scripts/verify/three-admin-assertions.sql` 数据断言与
-> 各控制器 `@RequirePermission` 覆盖，未单列三角色登录自动化用例（受完整环境约束）。
+> **2026-12-05 逐条核代码复核**：下表 28 项均已落地，勾选处附落地位置；
+> 登录级矩阵由 `LiveThreeAdminMatrixIT` 在真实 MySQL + auth 下覆盖，默认跳过。
 
 ### 1. 角色与权限建模
 
@@ -155,8 +154,10 @@
 
 - [x] 单测：互斥校验、权限矩阵、三员不可删除
   — `RoleConstraintCheckerImplTest`、`RoleConstraintAggregateTest`、`RoleAppServiceTest`、`TenantProvisioningAppServiceTest`
-- [ ] 集成测试：三角色登录后的菜单/接口可见性矩阵
-  — **残留**：未单列三角色登录自动化用例；当前由 `three-admin-assertions.sql` 11 条数据断言 + 各控制器 `@RequirePermission` + 前端权限渲染覆盖，完整登录矩阵需真实库与三账号环境
+- [x] 集成测试：三角色登录后的菜单/接口可见性矩阵
+  — `LiveThreeAdminMatrixIT`：造三个只持单一三员角色的账号，经 `/auth/v1/login` 与
+  `/auth/v1/me` 断言权限码，并对 user/role/permission/session 四组接口验证放行 / 拒绝
+  （默认跳过，`-Dwhale.live.http=true` + 真实 MySQL + 已启动 auth 时执行）
 - [x] 更新 `docs/` 权限说明、初始化脚本说明与部署手册
   — 权限与账号流程落在合规归档 §四/§五；权限码清单见 `docs/whale-auth/final/README.md`；迁移说明见 V36/V37 头注释
 
