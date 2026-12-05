@@ -1302,12 +1302,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- 外城接驳路：入口石 → 殿前台基，靠城心一侧立指路牌 ---- */
   outerDecorGroup.add(
-    createOuterPaths({
-      stone: matStone,
-      stoneDark: matWallDark,
-      wood: matWood,
-      gold: matGold,
-    }),
+    createOuterPaths(
+      {
+        stone: matStone,
+        stoneDark: matWallDark,
+        wood: matWood,
+        gold: matGold,
+      },
+      {
+        // 牌面写字要 DOM canvas，由这里生成；单测走注入的纯色材质
+        plaque: (name) =>
+          new THREE.MeshBasicMaterial({ map: plaqueTexture(name), toneMapped: false }),
+      },
+    ),
   );
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；

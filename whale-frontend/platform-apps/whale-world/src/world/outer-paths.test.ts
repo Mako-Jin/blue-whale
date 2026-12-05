@@ -23,6 +23,15 @@ describe('createOuterPaths 外城接驳路', () => {
     expect(group.children.length).toBeGreaterThanOrEqual(outer.length * 9);
   });
 
+  it('注入牌面后每处多一块可读牌', () => {
+    const plain = createOuterPaths(mats());
+    const sign = new THREE.MeshBasicMaterial({ color: 0x221a15 });
+    const withPlaque = createOuterPaths(mats(), { plaque: () => sign });
+    expect(withPlaque.children.length).toBe(plain.children.length + 9);
+    const plaques = withPlaque.children.filter((c) => (c as THREE.Mesh).material === sign);
+    expect(plaques).toHaveLength(9);
+  });
+
   it('所有构件落在环路外缘与外墙之间，且顶点有限', () => {
     const group = createOuterPaths(mats());
     for (const child of group.children) {

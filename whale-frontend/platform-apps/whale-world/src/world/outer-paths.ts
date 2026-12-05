@@ -24,10 +24,24 @@ export interface OuterPathMaterials {
   gold: THREE.Material;
 }
 
+export interface OuterPathOptions {
+  /**
+   * 指路牌牌面材质；给定殿名，返回带字材质。
+   *
+   * <p>做成注入而不是在本模块里直接画 Canvas：牌面要写字，需要 DOM canvas，
+   * 而本模块的单测跑在 node 环境。调用方（city.ts）用 plaqueTexture 生成，
+   * 单测传一块纯色材质即可。</p>
+   */
+  plaque?: (name: string) => THREE.Material;
+}
+
 /** 路宽的一半（总宽 3.2 米） */
 const PATH_HALF_WIDTH = 1.6;
 
-export function createOuterPaths(mats: OuterPathMaterials): THREE.Group {
+export function createOuterPaths(
+  mats: OuterPathMaterials,
+  opts: OuterPathOptions = {},
+): THREE.Group {
   const group = new THREE.Group();
   group.name = 'outer-paths';
 
@@ -101,6 +115,18 @@ export function createOuterPaths(mats: OuterPathMaterials): THREE.Group {
     add(new THREE.BoxGeometry(0.15, 2.35, 0.15), mats.wood, sx, 1.3, sz, yaw);
     add(new THREE.BoxGeometry(1.15, 0.44, 0.07), mats.wood, sx, 2.15, sz, yaw);
     add(new THREE.BoxGeometry(1.21, 0.06, 0.09), mats.gold, sx, 2.36, sz, yaw);
+
+    // 牌面朝城心（本地 -z），让从城里走出来的玩家先看到殿名
+    if (opts.plaque) {
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.4), opts.plaque(p.name));
+      plaque.position.set(
+        sx - Math.sin(yaw) * 0.04,
+        2.15,
+        sz - Math.cos(yaw) * 0.04,
+      );
+      plaque.rotation.y = yaw + Math.PI;
+      group.add(plaque);
+    }
   }
 
   return group;
