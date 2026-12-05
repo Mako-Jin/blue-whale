@@ -285,7 +285,11 @@ export default function RoleGroupManager({ open, onClose }: RoleGroupManagerProp
             <Form.Item name="sortNo" label={t('role.group.form.sort')} style={{ marginBottom: 0 }}>
               <InputNumber min={0} precision={0} />
             </Form.Item>
-            <Form.Item name="status" label={t('role.group.form.status')} style={{ marginBottom: 0 }}>
+            <Form.Item
+              name="status"
+              label={t('role.group.form.status')}
+              style={{ marginBottom: 0 }}
+            >
               <Select
                 style={{ width: 140 }}
                 options={[

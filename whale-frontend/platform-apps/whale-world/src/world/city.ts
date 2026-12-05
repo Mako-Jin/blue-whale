@@ -492,8 +492,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ------------------------------------------------------------------ 材质工厂 */
   interface MatOptions {
-    roughness?: number; metalness?: number; emissive?: number; emissiveIntensity?: number;
-    transparent?: boolean; opacity?: number; side?: THREE.Side; flat?: boolean;
+    roughness?: number;
+    metalness?: number;
+    emissive?: number;
+    emissiveIntensity?: number;
+    transparent?: boolean;
+    opacity?: number;
+    side?: THREE.Side;
+    flat?: boolean;
   }
   const M = (color: number, opts: MatOptions = {}) =>
     new THREE.MeshStandardMaterial({
@@ -525,7 +531,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const matLeaf = M(0x3f6b45, { roughness: 0.95 });
   /* 皇城中轴专用：黄琉璃瓦与金水河水面。只在皇城序列里用，避免污染其他殿的配色 */
   const matRoyalRoof = M(0x9c7426, { roughness: 0.58, metalness: 0.18 });
-  const matWater = M(0x2f5a66, { roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.74 });
+  const matWater = M(0x2f5a66, {
+    roughness: 0.16,
+    metalness: 0.08,
+    transparent: true,
+    opacity: 0.74,
+  });
   const matLantern = new THREE.MeshBasicMaterial({ color: 0xff5a3c });
   /** 影戏剪影：不参与光照，始终是纸人般的深色 */
   const matSilhouette = new THREE.MeshBasicMaterial({ color: 0x14100c });
@@ -1047,7 +1058,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     title: ct('平沙'),
     sub: ct('乐坊戏台 · 琴师阿箬'),
     badge:
-      souvenirStorage && hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA) ? ct('已收曲牌') : undefined,
+      souvenirStorage && hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA)
+        ? ct('已收曲牌')
+        : undefined,
     onComplete: () => {
       if (showRewarded) return;
       showRewarded = true;

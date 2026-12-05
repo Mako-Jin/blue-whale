@@ -1,10 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import {
-  YUEFANG_STAGE,
-  createYuefangStage,
-  type StageMaterials,
-} from './yuefang-stage';
+import { YUEFANG_STAGE, createYuefangStage, type StageMaterials } from './yuefang-stage';
 
 function mats(): StageMaterials {
   const make = (color: number) => new THREE.MeshStandardMaterial({ color });

@@ -119,11 +119,7 @@ export function createOuterPaths(
     // 牌面朝城心（本地 -z），让从城里走出来的玩家先看到殿名
     if (opts.plaque) {
       const plaque = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.4), opts.plaque(p.name));
-      plaque.position.set(
-        sx - Math.sin(yaw) * 0.04,
-        2.15,
-        sz - Math.cos(yaw) * 0.04,
-      );
+      plaque.position.set(sx - Math.sin(yaw) * 0.04, 2.15, sz - Math.cos(yaw) * 0.04);
       plaque.rotation.y = yaw + Math.PI;
       group.add(plaque);
     }

@@ -41,7 +41,15 @@ export interface RoyalAxisOptions {
   detail?: boolean;
 }
 
-function boxG(w: number, h: number, d: number, x: number, y: number, z: number, ry = 0): THREE.BufferGeometry {
+function boxG(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  ry = 0,
+): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   if (ry !== 0) g.rotateY(ry);
   g.translate(x, y, z);
@@ -62,7 +70,15 @@ function cylG(
   return g.toNonIndexed();
 }
 
-function coneG(r: number, h: number, seg: number, x: number, y: number, z: number, ry = 0): THREE.BufferGeometry {
+function coneG(
+  r: number,
+  h: number,
+  seg: number,
+  x: number,
+  y: number,
+  z: number,
+  ry = 0,
+): THREE.BufferGeometry {
   const g = new THREE.ConeGeometry(r, h, seg);
   if (ry !== 0) g.rotateY(ry);
   g.translate(x, y, z);
@@ -75,7 +91,10 @@ function coneG(r: number, h: number, seg: number, x: number, y: number, z: numbe
  * <p>坐标与 `city-layout.json` 同源：皇城墙半径 30、南门在 z=+30，数枢殿
  * 中心 (0,-8)、台基前沿 z=2。因此序列落在 z ∈ [2, 30] 这段 28 米的中轴上。</p>
  */
-export function createRoyalAxis(mats: RoyalAxisMaterials, options: RoyalAxisOptions = {}): THREE.Group {
+export function createRoyalAxis(
+  mats: RoyalAxisMaterials,
+  options: RoyalAxisOptions = {},
+): THREE.Group {
   const group = new THREE.Group();
   group.name = 'royal-axis';
   const detail = options.detail !== false;
@@ -153,7 +172,10 @@ export function createRoyalAxis(mats: RoyalAxisMaterials, options: RoyalAxisOpti
       put(mats.water, cylG(0.5, 0.5, 0.03, 14, x, 1.0, z));
       for (let i = 0; i < 3; i += 1) {
         const a = (i / 3) * Math.PI * 2;
-        put(mats.gold, cylG(0.06, 0.08, 0.26, 6, x + Math.cos(a) * 0.34, 0.13, z + Math.sin(a) * 0.34));
+        put(
+          mats.gold,
+          cylG(0.06, 0.08, 0.26, 6, x + Math.cos(a) * 0.34, 0.13, z + Math.sin(a) * 0.34),
+        );
       }
     }
     // 日晷：石座 + 晷盘 + 斜置晷针

@@ -1,11 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DISTRICTS } from './layout';
-import {
-  createRingMarket,
-  marketGapAngles,
-  type MarketMaterials,
-} from './ring-market';
+import { createRingMarket, marketGapAngles, type MarketMaterials } from './ring-market';
 
 function mats(): MarketMaterials {
   const make = (color: number) => new THREE.MeshStandardMaterial({ color });

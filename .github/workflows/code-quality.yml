@@ -555,6 +555,12 @@ jobs:
       - name: pnpm Install
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # city.ts 从 @bluewhale/whale-log-sdk 取 getGlobalLogSdk()；门禁剥壳后连 workspace
+      # 包一起做语义检查，dist/.d.ts 不存在就多出 TS2307，把诊断数从 208 推到 209，
+      # 棘轮误判「诊断增长」。本地有历史构建产物所以发现不了，CI 每次都是干净 checkout。
+      - name: Build workspace packages for type resolution
+        run: pnpm --filter @bluewhale/whale-log-sdk... build
+
       # city.ts 的 @ts-nocheck + eslint-disable 让 tsc/lint/构建三绿都不代表「符号都在」：
       # 抽模块时整段替换把夹在中间的 import 一起删掉，运行时 ReferenceError 会被 React
       # 错误边界吞成一行 console.error，症状只剩「某块界面不出现」。本步临时剥掉

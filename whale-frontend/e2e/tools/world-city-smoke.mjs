@@ -21,7 +21,9 @@
  */
 import { chromium } from '@playwright/test';
 
-const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1';
+// guest=1：独立入口的 e2e 游客态，跳过 StandaloneRoot 登录、不注入 token，
+// 使「未登录走本地台词」等断言保持原意（生产 URL 不会带 guest）。
+const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1';
 
 const failures = [];
 const ok = (cond, msg) => {
@@ -85,7 +87,7 @@ ok(savedObj.robe === '#5a4a7a' && savedObj.beard === true, '形象写入 localSt
 
 /* 4. NPC 与联机骨架 */
 const world = await page.evaluate(() => window.__bwwDebug());
-ok(world && world.npcs === 6, `注入 6 名 NPC（实际 ${world?.npcs}）`);
+ok(world && world.npcs === 7, `注入 7 名 NPC（含乐坊琴师阿箬，实际 ${world?.npcs}）`);
 ok(world && world.peers === 4, `注入 4 名其他玩家（实际 ${world?.peers}）`);
 
 /* 5. 城图真的画了东西 */

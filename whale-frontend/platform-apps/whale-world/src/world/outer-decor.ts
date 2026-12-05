@@ -51,10 +51,7 @@ export const OUTER_NODE_KEYS = [
   'wenku-stage',
 ] as const;
 
-export function createOuterDecor(
-  mats: OuterDecorMaterials,
-  spec: OuterDecorSpec,
-): THREE.Group {
+export function createOuterDecor(mats: OuterDecorMaterials, spec: OuterDecorSpec): THREE.Group {
   const group = new THREE.Group();
   group.name = `outer-decor-${spec.nodeKey}`;
 
@@ -102,8 +99,14 @@ export function createOuterDecor(
   ): THREE.Mesh => mesh(new THREE.CylinderGeometry(rTop, rBottom, h, seg), mat, x, y, z, cast);
   const sph = (r: number, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh =>
     mesh(new THREE.SphereGeometry(r, 10, 8), mat, x, y, z);
-  const cone = (r: number, h: number, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh =>
-    mesh(new THREE.ConeGeometry(r, h, 8), mat, x, y, z);
+  const cone = (
+    r: number,
+    h: number,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+  ): THREE.Mesh => mesh(new THREE.ConeGeometry(r, h, 8), mat, x, y, z);
 
   /* ---------------------------------------------------------------- 入口灯笼 */
   for (const sx of [-1, 1]) {
@@ -236,11 +239,32 @@ export function createOuterDecor(
       /* 观星台：星盘石——石座上三只铜环，中心一颗红星 */
       box(1.3, 0.2, 1.3, mats.stoneDark, x0, 0.1, z0);
       cyl(0.55, 0.65, 1.0, 12, mats.stone, x0, 0.7, z0);
-      const ringA = mesh(new THREE.TorusGeometry(0.62, 0.035, 6, 24), mats.gold, x0, 1.75, z0, false);
+      const ringA = mesh(
+        new THREE.TorusGeometry(0.62, 0.035, 6, 24),
+        mats.gold,
+        x0,
+        1.75,
+        z0,
+        false,
+      );
       ringA.rotation.x = Math.PI / 2;
-      const ringB = mesh(new THREE.TorusGeometry(0.58, 0.032, 6, 24), mats.gold, x0, 1.75, z0, false);
+      const ringB = mesh(
+        new THREE.TorusGeometry(0.58, 0.032, 6, 24),
+        mats.gold,
+        x0,
+        1.75,
+        z0,
+        false,
+      );
       ringB.rotation.set(0.9, 0.4, 0);
-      const ringC = mesh(new THREE.TorusGeometry(0.54, 0.03, 6, 24), mats.gold, x0, 1.75, z0, false);
+      const ringC = mesh(
+        new THREE.TorusGeometry(0.54, 0.03, 6, 24),
+        mats.gold,
+        x0,
+        1.75,
+        z0,
+        false,
+      );
       ringC.rotation.set(1.4, 0, 0.8);
       sph(0.13, mats.lamp, x0, 1.75, z0);
       break;

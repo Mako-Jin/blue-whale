@@ -191,10 +191,7 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
           <Form.Item name="tenantCode">
             <Input placeholder={t.tenant} autoComplete="organization" />
           </Form.Item>
-          <Form.Item
-            name="username"
-            rules={[{ required: true, message: t.username }]}
-          >
+          <Form.Item name="username" rules={[{ required: true, message: t.username }]}>
             <Input placeholder={t.username} autoComplete="username" />
           </Form.Item>
           {mode === 'register' ? (
@@ -204,7 +201,10 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
           ) : null}
           <Form.Item
             name="password"
-            rules={[{ required: true, message: t.password }, { min: 6, message: t.password }]}
+            rules={[
+              { required: true, message: t.password },
+              { min: 6, message: t.password },
+            ]}
           >
             <Input.Password
               placeholder={t.password}
@@ -235,11 +235,7 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
               {mode === 'register' ? t.register : t.login}
             </Button>
           </Form.Item>
-          <Button
-            type="link"
-            block
-            onClick={() => window.location.assign(platformEntryUrl())}
-          >
+          <Button type="link" block onClick={() => window.location.assign(platformEntryUrl())}>
             {language === 'en-US' ? 'Back to workspace' : '返回工作台'}
           </Button>
         </Form>

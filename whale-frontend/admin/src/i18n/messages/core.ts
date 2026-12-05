@@ -114,7 +114,8 @@ export const coreMessages = defineMessages(
     'register.confirmPlaceholder': 'Confirm password',
     'register.submit': 'Register',
     'register.success': 'Registered successfully, please sign in',
-    'register.disabled': 'Self-registration is disabled for this tenant. Please contact your administrator.',
+    'register.disabled':
+      'Self-registration is disabled for this tenant. Please contact your administrator.',
     'register.passwordMismatch': 'Passwords do not match',
     'register.backToLogin': 'Back to sign in',
     'language.label': 'Language',

@@ -6,7 +6,21 @@
 //
 // 权限码：sys:tenant:config:list（页面可见）/ sys:tenant:config:edit（保存按钮）
 
-import { Alert, App, Button, Card, Form, Input, Modal, Select, Space, Switch, Table, Tooltip, Typography } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tooltip,
+  Typography,
+} from 'antd';
 import type { TableProps } from 'antd';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePermission } from '@bluewhale/whale-ui';
@@ -302,11 +316,7 @@ export default function TenantConfigList() {
         </Typography.Text>
       </Card>
 
-      <Card
-        size="small"
-        style={{ marginBottom: 16 }}
-        title={t('tenant.config.defaultRoleTitle')}
-      >
+      <Card size="small" style={{ marginBottom: 16 }} title={t('tenant.config.defaultRoleTitle')}>
         <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
           {t('tenant.config.defaultRoleDescription')}
         </Typography.Paragraph>

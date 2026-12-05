@@ -219,9 +219,7 @@ export async function worldRegister(payload: WorldRegisterPayload): Promise<void
 export async function worldRegistrationPolicy(
   tenantCode?: string,
 ): Promise<WorldRegistrationPolicy> {
-  const query = tenantCode?.trim()
-    ? `?tenantCode=${encodeURIComponent(tenantCode.trim())}`
-    : '';
+  const query = tenantCode?.trim() ? `?tenantCode=${encodeURIComponent(tenantCode.trim())}` : '';
   const response = await fetch(`/auth/v1/register/policy${query}`);
   const payload = await parseResult<WorldRegistrationPolicy>(response);
   if (!payload.data) {

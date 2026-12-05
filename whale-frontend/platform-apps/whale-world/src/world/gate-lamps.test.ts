@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createGateLamps, gateLampIntensity, gateNightFactor, type GateLampMaterials } from './gate-lamps';
+import {
+  createGateLamps,
+  gateLampIntensity,
+  gateNightFactor,
+  type GateLampMaterials,
+} from './gate-lamps';
 
 function mats(): GateLampMaterials {
   const make = (color: number) => new THREE.MeshStandardMaterial({ color });

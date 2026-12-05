@@ -106,7 +106,10 @@ export interface RegisterPayload {
 
 /** 查询租户注册策略：决定登录页是否展示「注册账号」入口 */
 export async function getRegistrationPolicy(tenantCode?: string): Promise<RegistrationPolicy> {
-  return get<RegistrationPolicy>('/auth/v1/register/policy', tenantCode ? { tenantCode } : undefined);
+  return get<RegistrationPolicy>(
+    '/auth/v1/register/policy',
+    tenantCode ? { tenantCode } : undefined,
+  );
 }
 
 /** 自助注册账号：成功后需再走登录接口获取令牌 */
@@ -115,7 +118,8 @@ export async function register(payload: RegisterPayload): Promise<void> {
 }
 
 // 登出：POST /auth/logout（需 accessToken；CSRF 头由 http 客户端自动回传，服务端清刷新 Cookie）
-export async function logout(): Promise<void> {  const user = getCurrentUser();
+export async function logout(): Promise<void> {
+  const user = getCurrentUser();
   try {
     await post<void>('/auth/v1/logout');
   } catch {

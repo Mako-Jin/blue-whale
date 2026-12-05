@@ -50,7 +50,15 @@ export type PutGeometry = (mat: THREE.Material, geo: THREE.BufferGeometry) => vo
 
 /* ------------------------------------------------------------------ 几何 */
 
-function boxG(w: number, h: number, d: number, x: number, y: number, z: number, ry = 0): THREE.BufferGeometry {
+function boxG(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  ry = 0,
+): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(w, h, d);
   if (ry !== 0) g.rotateY(ry);
   g.translate(x, y, z);
@@ -75,7 +83,15 @@ function cylG(
   return g.toNonIndexed();
 }
 
-function coneG(r: number, h: number, seg: number, x: number, y: number, z: number, ry = 0): THREE.BufferGeometry {
+function coneG(
+  r: number,
+  h: number,
+  seg: number,
+  x: number,
+  y: number,
+  z: number,
+  ry = 0,
+): THREE.BufferGeometry {
   const g = new THREE.ConeGeometry(r, h, seg);
   if (ry !== 0) g.rotateY(ry);
   g.translate(x, y, z);
@@ -121,7 +137,10 @@ function table(
   put(mats.wood, boxG(w, 0.12, d, x, h, z));
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      put(mats.woodDark, boxG(0.12, h, 0.12, x + sx * (w / 2 - 0.16), h / 2, z + sz * (d / 2 - 0.16)));
+      put(
+        mats.woodDark,
+        boxG(0.12, h, 0.12, x + sx * (w / 2 - 0.16), h / 2, z + sz * (d / 2 - 0.16)),
+      );
     }
   }
 }
@@ -142,7 +161,10 @@ function backCabinet(
     for (let j = 0; j < 7; j += 1) {
       const px = x - 0.95 + j * 0.31;
       if (variant === 'scroll') {
-        put(mats.scrolls[(i + j) % mats.scrolls.length], cylG(0.1, 0.1, 0.62, 8, px, y + 0.36, z + 0.08));
+        put(
+          mats.scrolls[(i + j) % mats.scrolls.length],
+          cylG(0.1, 0.1, 0.62, 8, px, y + 0.36, z + 0.08),
+        );
       } else if (variant === 'jar') {
         put(mats.ceramic, cylG(0.11, 0.14, 0.34, 8, px, y + 0.22, z + 0.08));
       } else {
@@ -183,19 +205,30 @@ function propCoffer(x: number, z: number, mats: PropMaterials, put: PutGeometry)
   }
   put(mats.wood, boxG(0.92, 0.06, 0.42, x, 1.12, z + 0.16));
   for (let i = 0; i < 5; i += 1) {
-    put(mats.gold, cylG(0.012, 0.012, 0.34, 6, x - 0.36 + i * 0.18, 1.16, z + 0.16, 0, Math.PI / 2));
+    put(
+      mats.gold,
+      cylG(0.012, 0.012, 0.34, 6, x - 0.36 + i * 0.18, 1.16, z + 0.16, 0, Math.PI / 2),
+    );
   }
   return { x, z, hx: 1.0, hz: 0.75 };
 }
 
 /** 卷轴书格：高柜 + 四层卷轴。 */
-function propArchiveScrolls(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
+function propArchiveScrolls(
+  x: number,
+  z: number,
+  mats: PropMaterials,
+  put: PutGeometry,
+): LocalBlocker {
   put(mats.wood, boxG(2.4, 3.2, 0.55, x, 1.6, z));
   for (let i = 0; i < 4; i += 1) {
     const y = 0.5 + i * 0.74;
     put(mats.woodDark, boxG(2.1, 0.08, 0.46, x, y, z + 0.06));
     for (let j = 0; j < 7; j += 1) {
-      put(mats.scrolls[(i + j) % mats.scrolls.length], cylG(0.1, 0.1, 0.58, 8, x - 0.85 + j * 0.28, y + 0.34, z + 0.06));
+      put(
+        mats.scrolls[(i + j) % mats.scrolls.length],
+        cylG(0.1, 0.1, 0.58, 8, x - 0.85 + j * 0.28, y + 0.34, z + 0.06),
+      );
     }
   }
   put(mats.gold, boxG(2.5, 0.08, 0.6, x, 3.22, z));
@@ -224,13 +257,21 @@ function propClepsydra(x: number, z: number, mats: PropMaterials, put: PutGeomet
 }
 
 /** 文牍架：成摞文牍 + 悬挂卷宗 + 笔架。 */
-function propDocumentRacks(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
+function propDocumentRacks(
+  x: number,
+  z: number,
+  mats: PropMaterials,
+  put: PutGeometry,
+): LocalBlocker {
   put(mats.wood, boxG(1.9, 0.12, 0.7, x, 0.9, z));
   for (const sx of [-1, 1]) {
     put(mats.woodDark, boxG(0.1, 0.9, 0.1, x + sx * 0.8, 0.45, z - 0.2));
   }
   for (let i = 0; i < 4; i += 1) {
-    put(mats.paper, boxG(0.5, 0.06, 0.38, x - 0.55 + (i % 2) * 0.6, 1.02 + Math.floor(i / 2) * 0.14, z + 0.05));
+    put(
+      mats.paper,
+      boxG(0.5, 0.06, 0.38, x - 0.55 + (i % 2) * 0.6, 1.02 + Math.floor(i / 2) * 0.14, z + 0.05),
+    );
   }
   put(mats.wood, boxG(0.5, 0.16, 0.24, x + 0.15, 1.05, z - 0.06));
   put(mats.wood, boxG(0.05, 0.44, 0.05, x + 0.3, 1.28, z - 0.06));
@@ -256,7 +297,12 @@ function propRoster(x: number, z: number, mats: PropMaterials, put: PutGeometry)
 }
 
 /** 信匣：多格信箱 + 三封彩色信。 */
-function propLetterBoxes(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
+function propLetterBoxes(
+  x: number,
+  z: number,
+  mats: PropMaterials,
+  put: PutGeometry,
+): LocalBlocker {
   put(mats.wood, boxG(2.0, 2.0, 0.5, x, 1.4, z));
   for (let row = 0; row < 3; row += 1) {
     for (let col = 0; col < 3; col += 1) {
@@ -362,13 +408,21 @@ function propWeaponRack(x: number, z: number, mats: PropMaterials, put: PutGeome
 }
 
 /** 礼器：石台 + 铜鼎 + 两件豆。 */
-function propRitualVessels(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
+function propRitualVessels(
+  x: number,
+  z: number,
+  mats: PropMaterials,
+  put: PutGeometry,
+): LocalBlocker {
   put(mats.stone, boxG(2.0, 0.5, 0.9, x, 0.25, z));
   put(mats.gold, cylG(0.46, 0.4, 0.5, 12, x - 0.35, 0.78, z));
   put(mats.gold, cylG(0.52, 0.5, 0.1, 12, x - 0.35, 1.08, z));
   for (let i = 0; i < 3; i += 1) {
     const a = (i / 3) * Math.PI * 2;
-    put(mats.gold, cylG(0.05, 0.07, 0.3, 6, x - 0.35 + Math.cos(a) * 0.26, 0.55, z + Math.sin(a) * 0.26));
+    put(
+      mats.gold,
+      cylG(0.05, 0.07, 0.3, 6, x - 0.35 + Math.cos(a) * 0.26, 0.55, z + Math.sin(a) * 0.26),
+    );
   }
   for (const dx of [0.35, 0.68]) {
     put(mats.ceramic, cylG(0.13, 0.1, 0.16, 10, x + dx, 0.98, z));
@@ -394,7 +448,12 @@ function propStudyDesk(x: number, z: number, mats: PropMaterials, put: PutGeomet
 }
 
 /** 讲堂鼓：立鼓 + 鼓架 + 鼓槌。 */
-function propAcademyDrum(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
+function propAcademyDrum(
+  x: number,
+  z: number,
+  mats: PropMaterials,
+  put: PutGeometry,
+): LocalBlocker {
   put(mats.wood, boxG(0.18, 1.5, 0.2, x - 0.65, 1.0, z));
   put(mats.wood, boxG(0.18, 1.5, 0.2, x + 0.65, 1.0, z));
   put(mats.red, cylG(0.62, 0.62, 0.9, 14, x, 1.25, z, 0, Math.PI / 2));
@@ -447,7 +506,10 @@ function propForge(x: number, z: number, mats: PropMaterials, put: PutGeometry):
 function propTimber(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
   for (let i = 0; i < 3; i += 1) {
     for (let j = 0; j < 2; j += 1) {
-      put(mats.wood, boxG(1.8, 0.24, 0.34, x, 0.18 + i * 0.28, z - 0.35 + j * 0.42, j === 1 ? Math.PI / 2 : 0));
+      put(
+        mats.wood,
+        boxG(1.8, 0.24, 0.34, x, 0.18 + i * 0.28, z - 0.35 + j * 0.42, j === 1 ? Math.PI / 2 : 0),
+      );
     }
   }
   put(mats.wood, boxG(0.12, 1.6, 0.12, x + 1.0, 0.8, z + 0.4));
@@ -459,7 +521,12 @@ function propTimber(x: number, z: number, mats: PropMaterials, put: PutGeometry)
 }
 
 /** 盟誓鼎：大型铜鼎 + 盟书木牌。 */
-function propOathCauldron(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
+function propOathCauldron(
+  x: number,
+  z: number,
+  mats: PropMaterials,
+  put: PutGeometry,
+): LocalBlocker {
   put(mats.stone, boxG(1.6, 0.36, 1.3, x, 0.18, z));
   put(mats.gold, cylG(0.62, 0.5, 0.72, 14, x, 0.86, z));
   put(mats.gold, cylG(0.7, 0.66, 0.1, 14, x, 1.26, z));
@@ -502,7 +569,12 @@ function propStage(x: number, z: number, mats: PropMaterials, put: PutGeometry):
 }
 
 /** 影戏院：白幕 + 放映机 + 长凳。 */
-function propScreenBooth(x: number, z: number, mats: PropMaterials, put: PutGeometry): LocalBlocker {
+function propScreenBooth(
+  x: number,
+  z: number,
+  mats: PropMaterials,
+  put: PutGeometry,
+): LocalBlocker {
   put(mats.paper, boxG(2.8, 1.8, 0.05, x, 2.0, z - 0.3));
   put(mats.woodDark, boxG(3.0, 0.1, 0.12, x, 2.95, z - 0.3));
   put(mats.woodDark, boxG(3.0, 0.1, 0.12, x, 1.05, z - 0.3));

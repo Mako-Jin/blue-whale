@@ -98,7 +98,10 @@ export default function RegisterPage() {
           <Form.Item name="tenantCode">
             <Input placeholder={t('login.tenantPlaceholder')} autoComplete="organization" />
           </Form.Item>
-          <Form.Item name="username" rules={[{ required: true, message: t('register.usernamePlaceholder') }]}>
+          <Form.Item
+            name="username"
+            rules={[{ required: true, message: t('register.usernamePlaceholder') }]}
+          >
             <Input placeholder={t('register.usernamePlaceholder')} autoComplete="username" />
           </Form.Item>
           <Form.Item name="nickname">

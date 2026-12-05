@@ -42,9 +42,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
+import com.bluewhale.auth.application.service.DefaultRoleGroupResolver;
 import com.bluewhale.auth.application.service.UserAppService;
 import com.bluewhale.auth.application.service.impl.UserAppServiceImpl;
 
@@ -91,12 +95,17 @@ class UserAppServiceTest {
     @Mock
     private RoleConstraintChecker roleConstraintChecker;
 
+    @Mock
+    private DefaultRoleGroupResolver defaultRoleGroupResolver;
+
     @InjectMocks
     private UserAppServiceImpl userAppService;
 
     @BeforeEach
     void bindTenant() {
         TenantContext.set(1L);
+        lenient().when(defaultRoleGroupResolver.resolveRoleIds(anyLong(), anyString()))
+                .thenReturn(List.of());
     }
 
     @AfterEach
