@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class AuthDomainEventTest {
 
     @Test
-    @DisplayName("六类事件均可构造且是 AuthDomainEvent 的合法实现")
+    @DisplayName("全部事件均可构造且是 AuthDomainEvent 的合法实现")
     void shouldConstructAllPermittedEvents() {
         assertInstanceOf(AuthDomainEvent.class, new UserDomainEvent(1L, ChangeType.CREATED));
         assertInstanceOf(AuthDomainEvent.class, new RoleDomainEvent(2L, ChangeType.UPDATED));
@@ -25,6 +25,8 @@ class AuthDomainEventTest {
         assertInstanceOf(AuthDomainEvent.class, new DeptDomainEvent(5L, ChangeType.UPDATED));
         assertInstanceOf(AuthDomainEvent.class,
                 new UserPermissionDomainEvent(6L, ChangeType.ATTRS_REPLACED));
+        assertInstanceOf(AuthDomainEvent.class,
+                new RoleGroupDomainEvent(7L, 2L, ChangeType.GROUP_ROLES_ASSIGNED, 0L));
     }
 
     @Test
@@ -39,7 +41,7 @@ class AuthDomainEventTest {
     @Test
     @DisplayName("ChangeType：枚举值齐全且顺序稳定")
     void shouldContainAllChangeTypes() {
-        assertEquals(12, ChangeType.values().length);
+        assertEquals(13, ChangeType.values().length);
         assertEquals(ChangeType.CREATED, ChangeType.valueOf("CREATED"));
         assertEquals(ChangeType.UPDATED, ChangeType.valueOf("UPDATED"));
         assertEquals(ChangeType.DELETED, ChangeType.valueOf("DELETED"));
@@ -52,5 +54,6 @@ class AuthDomainEventTest {
         assertEquals(ChangeType.ATTRS_REPLACED, ChangeType.valueOf("ATTRS_REPLACED"));
         assertEquals(ChangeType.SESSION_REVOKED, ChangeType.valueOf("SESSION_REVOKED"));
         assertEquals(ChangeType.DEVICE_TRUSTED, ChangeType.valueOf("DEVICE_TRUSTED"));
+        assertEquals(ChangeType.GROUP_ROLES_ASSIGNED, ChangeType.valueOf("GROUP_ROLES_ASSIGNED"));
     }
 }

@@ -1,22 +1,28 @@
 package com.bluewhale.auth.application.rolegroup;
 
+import com.bluewhale.auth.application.event.DomainEventPublisher;
 import com.bluewhale.auth.application.model.DefaultRoleGroupKeys;
 import com.bluewhale.auth.application.model.command.CreateRoleGroupCommand;
+import com.bluewhale.auth.application.model.command.UpdateRoleGroupCommand;
 import com.bluewhale.auth.application.model.vo.RoleGroupVO;
 import com.bluewhale.auth.application.port.TenantConfigRepository;
 import com.bluewhale.auth.application.service.impl.RoleGroupAppServiceImpl;
 import com.bluewhale.auth.domain.aggregate.RoleAggregate;
 import com.bluewhale.auth.domain.aggregate.RoleGroupAggregate;
+import com.bluewhale.auth.domain.event.AuthDomainEvent.ChangeType;
+import com.bluewhale.auth.domain.event.RoleGroupDomainEvent;
 import com.bluewhale.auth.domain.model.vo.RoleCode;
 import com.bluewhale.auth.domain.repository.RoleGroupRepository;
 import com.bluewhale.auth.domain.repository.RoleRepository;
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.common.domain.event.DomainEvent;
 import com.bluewhale.common.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -54,6 +60,9 @@ class RoleGroupAppServiceImplTest {
     @Mock
     private TenantConfigRepository tenantConfigRepository;
 
+    @Mock
+    private DomainEventPublisher domainEventPublisher;
+
     @InjectMocks
     private RoleGroupAppServiceImpl service;
 
@@ -74,6 +83,7 @@ class RoleGroupAppServiceImplTest {
 
         assertThrows(BizException.class, () -> service.create(
                 new CreateRoleGroupCommand("G1", "组1", null, 0, 1)));
+        verify(domainEventPublisher, never()).publish(any(DomainEvent.class));
     }
 
     @Test
@@ -87,6 +97,32 @@ class RoleGroupAppServiceImplTest {
         assertEquals(String.valueOf(GROUP_ID), result.id());
         assertEquals("G1", result.groupCode());
         assertEquals(0L, result.roleCount());
+        assertEquals(ChangeType.CREATED, captureEvent().changeType());
+    }
+
+    @Test
+    @DisplayName("update：状态变更发布 STATUS_CHANGED 事件")
+    void updatePublishesStatusChangedEvent() {
+        when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));
+        when(roleGroupRepository.save(any(RoleGroupAggregate.class))).thenReturn(group());
+        when(roleGroupRepository.countRoles(TENANT_ID, GROUP_ID)).thenReturn(0L);
+
+        service.update(GROUP_ID, new UpdateRoleGroupCommand("组1", null, null, 0));
+
+        assertEquals(ChangeType.STATUS_CHANGED, captureEvent().changeType());
+    }
+
+    @Test
+    @DisplayName("delete：删除成功后发布 DELETED 事件")
+    void deletePublishesDeletedEvent() {
+        when(roleGroupRepository.findById(TENANT_ID, GROUP_ID)).thenReturn(Optional.of(group()));
+        when(roleGroupRepository.countRoles(TENANT_ID, GROUP_ID)).thenReturn(0L);
+        when(tenantConfigRepository.findValues(TENANT_ID, DefaultRoleGroupKeys.ALL)).thenReturn(Map.of());
+
+        service.delete(GROUP_ID);
+
+        verify(roleGroupRepository).deleteById(TENANT_ID, GROUP_ID);
+        assertEquals(ChangeType.DELETED, captureEvent().changeType());
     }
 
     @Test
@@ -109,6 +145,7 @@ class RoleGroupAppServiceImplTest {
 
         assertThrows(BizException.class, () -> service.delete(GROUP_ID));
         verify(roleGroupRepository, never()).deleteById(anyLong(), anyLong());
+        verify(domainEventPublisher, never()).publish(any(DomainEvent.class));
     }
 
     @Test
@@ -132,6 +169,7 @@ class RoleGroupAppServiceImplTest {
 
         assertThrows(BizException.class, () -> service.assignRoles(GROUP_ID, List.of(5L)));
         verify(roleGroupRepository, never()).replaceRoles(anyLong(), anyLong(), any());
+        verify(domainEventPublisher, never()).publish(any(DomainEvent.class));
     }
 
     @Test
@@ -145,6 +183,18 @@ class RoleGroupAppServiceImplTest {
         service.assignRoles(GROUP_ID, List.of(5L, 6L));
 
         verify(roleGroupRepository).replaceRoles(TENANT_ID, GROUP_ID, List.of(5L, 6L));
+        assertEquals(ChangeType.GROUP_ROLES_ASSIGNED, captureEvent().changeType());
+    }
+
+    /**
+     * 捕获唯一一次领域事件发布并断言为角色组事件
+     *
+     * @return 角色组领域事件
+     */
+    private RoleGroupDomainEvent captureEvent() {
+        ArgumentCaptor<DomainEvent> captor = ArgumentCaptor.forClass(DomainEvent.class);
+        verify(domainEventPublisher).publish(captor.capture());
+        return (RoleGroupDomainEvent) captor.getValue();
     }
 
     private RoleGroupAggregate group() {

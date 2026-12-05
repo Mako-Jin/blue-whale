@@ -1,5 +1,6 @@
 package com.bluewhale.auth.application.service.impl;
 
+import com.bluewhale.auth.application.event.DomainEventPublisher;
 import com.bluewhale.auth.application.model.DefaultRoleGroupKeys;
 import com.bluewhale.auth.application.model.command.CreateRoleGroupCommand;
 import com.bluewhale.auth.application.model.command.UpdateRoleGroupCommand;
@@ -8,6 +9,8 @@ import com.bluewhale.auth.application.port.TenantConfigRepository;
 import com.bluewhale.auth.application.service.RoleGroupAppService;
 import com.bluewhale.auth.domain.aggregate.RoleAggregate;
 import com.bluewhale.auth.domain.aggregate.RoleGroupAggregate;
+import com.bluewhale.auth.domain.event.AuthDomainEvent.ChangeType;
+import com.bluewhale.auth.domain.event.RoleGroupDomainEvent;
 import com.bluewhale.auth.domain.repository.RoleGroupRepository;
 import com.bluewhale.auth.domain.repository.RoleRepository;
 import com.bluewhale.common.core.exception.BizException;
@@ -36,6 +39,7 @@ public class RoleGroupAppServiceImpl implements RoleGroupAppService {
     private final RoleGroupRepository roleGroupRepository;
     private final RoleRepository roleRepository;
     private final TenantConfigRepository tenantConfigRepository;
+    private final DomainEventPublisher domainEventPublisher;
 
     @Override
     public List<RoleGroupVO> list() {
@@ -56,6 +60,7 @@ public class RoleGroupAppServiceImpl implements RoleGroupAppService {
         RoleGroupAggregate group = RoleGroupAggregate.create(tenantId, code, command.groupName(),
                 command.description(), command.sortNo(), command.status());
         RoleGroupAggregate persisted = roleGroupRepository.save(group);
+        publish(persisted.getId(), tenantId, ChangeType.CREATED);
         return RoleGroupVO.from(persisted, 0L);
     }
 
@@ -64,6 +69,8 @@ public class RoleGroupAppServiceImpl implements RoleGroupAppService {
     public RoleGroupVO update(Long id, UpdateRoleGroupCommand command) {
         Long tenantId = TenantContext.requireId();
         RoleGroupAggregate group = requireGroup(tenantId, id);
+        // 启停变更与一般字段更新区分事件类型，消费方按精确类型匹配
+        boolean statusChanged = command.status() != null && command.status() != group.getStatus();
         group.rename(command.groupName());
         group.changeDescription(command.description());
         if (command.sortNo() != null) {
@@ -73,6 +80,7 @@ public class RoleGroupAppServiceImpl implements RoleGroupAppService {
             group.changeStatus(command.status());
         }
         RoleGroupAggregate persisted = roleGroupRepository.save(group);
+        publish(id, tenantId, statusChanged ? ChangeType.STATUS_CHANGED : ChangeType.UPDATED);
         return RoleGroupVO.from(persisted, roleGroupRepository.countRoles(tenantId, id));
     }
 
@@ -95,6 +103,7 @@ public class RoleGroupAppServiceImpl implements RoleGroupAppService {
                     "角色组正被默认角色配置引用，请先修改租户配置");
         }
         roleGroupRepository.deleteById(tenantId, id);
+        publish(id, tenantId, ChangeType.DELETED);
     }
 
     @Override
@@ -131,6 +140,19 @@ public class RoleGroupAppServiceImpl implements RoleGroupAppService {
             }
         }
         roleGroupRepository.replaceRoles(tenantId, id, normalized);
+        publish(id, tenantId, ChangeType.GROUP_ROLES_ASSIGNED);
+    }
+
+    /**
+     * 发布角色组领域事件，供审计事件流消费。
+     *
+     * @param groupId 角色组 ID
+     * @param tenantId 租户 ID
+     * @param type 变更类型
+     */
+    private void publish(Long groupId, Long tenantId, ChangeType type) {
+        domainEventPublisher.publish(new RoleGroupDomainEvent(groupId, tenantId, type,
+                System.currentTimeMillis()));
     }
 
     /**

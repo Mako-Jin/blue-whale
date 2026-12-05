@@ -14,7 +14,8 @@ public sealed interface AuthDomainEvent extends DomainEvent
         permits UserDomainEvent, RoleDomainEvent, PermissionDomainEvent, MenuDomainEvent,
         DeptDomainEvent, UserPermissionDomainEvent, SocialBindingDomainEvent,
         UserProfileDomainEvent, UserGroupDomainEvent, PermissionStrategyDomainEvent,
-        RoleConstraintDomainEvent, RoleHierarchyDomainEvent, SessionDomainEvent {
+        RoleConstraintDomainEvent, RoleHierarchyDomainEvent, SessionDomainEvent,
+        RoleGroupDomainEvent {
 
     /**
      * 聚合根标识
@@ -63,6 +64,8 @@ public sealed interface AuthDomainEvent extends DomainEvent
         /** 会话吊销（管理端强制下线 / 记录级撤销） */
         SESSION_REVOKED,
         /** 设备信任变更（标记信任 / 取消信任） */
-        DEVICE_TRUSTED
+        DEVICE_TRUSTED,
+        /** 角色组内角色全量覆盖（{@code sys_role.group_id} 重建） */
+        GROUP_ROLES_ASSIGNED
     }
 }
