@@ -254,6 +254,7 @@ export const CITY_TERMS: Record<string, string> = {
   女官: 'Palace Official',
   更夫: 'Night Watchman',
   门吏: 'Gatekeeper',
+  乐坊琴师: 'Music House Luthier',
   引路灵兽: 'Guide Spirit',
   '皇城·御道': 'Royal City · Imperial Way',
   '内城·户部': 'Inner City · Revenue',
@@ -261,6 +262,7 @@ export const CITY_TERMS: Record<string, string> = {
   '皇城·典籍阁': 'Royal City · Archives Pavilion',
   '外城·更楼': 'Outer City · Drum Tower',
   '外城·正门': 'Outer City · Main Gate',
+  '外城·乐坊戏台': 'Outer City · Music House Stage',
   全城: 'City-wide',
 
   // ---- 城民台词（走近时说的话，也是 AI 未接入时的兜底池）----
@@ -478,6 +480,7 @@ export const CITY_TERMS: Record<string, string> = {
   或点击进入: 'or click to enter',
   '退出屏风 · 内容可滚动': 'Leave the screen · content scrolls',
   尚未接入: 'Not connected yet',
+  尚未收录: 'Not in the collection yet',
 
   // ---- 城头印面（品牌纹章上的字）----
   鲸: 'Whale',

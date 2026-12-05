@@ -80,6 +80,17 @@ KNOWN_UNROUTED_MENUS = {
 #: 自动恢复 FAIL。此后新增「只有菜单种子没有页面」的菜单时在此登记。
 KNOWN_UNROUTED_PATHS: dict[str, str] = {}
 
+#: 独立入口菜单：2D/3D 拆分后不再由 qiankun 承载，而是基座 MainLayout 拦截点击、
+#: 整页跳转独立应用（见 router/worldEntry.ts）。键为菜单 path，值为接线证据
+#: （仓库相对前端路径 + 必须同时出现的 token）。这里不是「加个 path 就放过」的
+#: 白名单——证据缺失仍判 FAIL，避免拆分后菜单静静变成 404。
+STANDALONE_ENTRIES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "/world": (
+        "platform-apps/whale-platform/src/layouts/MainLayout.tsx",
+        ("key === '/world'", "worldEntryUrl()"),
+    ),
+}
+
 #: 前端扫描排除目录
 FRONTEND_EXCLUDES = {"node_modules", "dist", "build", ".turbo", "coverage"}
 
@@ -464,8 +475,10 @@ def resolve_menu_target(menu: MenuSeed, keys: dict[str, Path], subapps: set[str]
     :param menu: 菜单种子
     :param keys: admin 契约键集合
     :param subapps: 基座子应用前缀集合
-    :return: ``"admin"`` / ``"subapp"`` / ``None``（无法解析）
+    :return: ``"admin"`` / ``"subapp"`` / ``"standalone"`` / ``None``（无法解析）
     """
+    if (menu.path or "").strip() in STANDALONE_ENTRIES:
+        return "standalone"
     if menu.component and resolve_component(menu.component, keys):
         return "admin"
     first = (menu.path or "").strip("/").split("/")[0]
@@ -578,6 +591,27 @@ def main() -> int:
                     f"OK menu-subapp menu#{menu.menu_id} {menu.name}: "
                     f"{menu.path} (基座子应用承载, component='{menu.component}')"
                 )
+        elif target == "standalone":
+            rel, tokens = STANDALONE_ENTRIES[(menu.path or "").strip()]
+            evidence = FRONTEND_DIR / rel
+            text = (
+                strip_line_comments(evidence.read_text(encoding="utf-8", errors="replace"))
+                if evidence.exists()
+                else ""
+            )
+            missing = [token for token in tokens if token not in text]
+            if missing:
+                findings.append(
+                    Finding(
+                        "FAIL",
+                        f"菜单 #{menu.menu_id}「{menu.name}」path={menu.path} 登记为独立入口，"
+                        f"但 {rel} 缺少接线证据 {missing} → 点击后无处可去",
+                    )
+                )
+            else:
+                ok_count += 1
+                if args.verbose:
+                    print(f"OK menu-standalone menu#{menu.menu_id} {menu.name}: {menu.path} → {rel}")
         elif (menu.menu_id, menu.path or "") in KNOWN_UNROUTED_MENUS:
             findings.append(
                 Finding(

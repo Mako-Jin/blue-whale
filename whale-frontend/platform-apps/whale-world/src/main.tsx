@@ -36,8 +36,11 @@ ReactDOM.createRoot(mountNode).render(
   </ThemeProvider>,
 );
 
-// 浏览器标签页标题：3D 是独立应用，标题归本应用所有
+// 浏览器标签页标题：3D 通常是独立应用，标题归本应用所有；
+// 但仍保留 qiankun 嵌入分支的判定——一旦被基座拉起，改 document.title 会把
+// 整个后台的标签名换成「蓝鲸城」，所以嵌入时一律不碰宿主的标题。
 const syncTitle = () => {
+  if ((window as { __POWERED_BY_QIANKUN__?: boolean }).__POWERED_BY_QIANKUN__) return;
   document.title = `${ct('蓝鲸城')} · 3D`;
 };
 syncTitle();

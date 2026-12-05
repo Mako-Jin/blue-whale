@@ -3199,7 +3199,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   function updatePlayer(dt) {
     const input = readMoveInput(keys, cam.yaw);
-    const manualMoving = input.dir.lengthSq() > 0.001;
+    const manualMoving = input.dir.x * input.dir.x + input.dir.z * input.dir.z > 0.001; // dir 是普通 {x,z}，不是 Vector3
 
     // 进殿 / 截图模式：立刻起身，别让入座状态跨场景残留
     if ((indoorActive || freeRoam) && seat.isSeated()) seat.stand();
