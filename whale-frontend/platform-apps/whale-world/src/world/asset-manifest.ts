@@ -283,6 +283,17 @@ function validateLods(manifest: AssetManifest): string[] {
       errors.push(`lods: level ${sorted[i].level} 的三角面必须少于 level ${sorted[i - 1].level}`);
     }
   }
+  const lod0 = sorted.find((lod) => lod.level === 0);
+  if (lod0) {
+    for (const lod of sorted) {
+      if (lod.level === 1 && lod.triangles > lod0.triangles * 0.5) {
+        errors.push('lods: L1 三角面必须 ≤ L0 的 50%');
+      }
+      if (lod.level === 2 && lod.triangles > lod0.triangles * 0.2) {
+        errors.push('lods: L2 三角面必须 ≤ L0 的 20%');
+      }
+    }
+  }
   if (!manifest.legacy) {
     for (const required of REQUIRED_LOD_LEVELS[manifest.grade]) {
       if (!levels.has(required)) {

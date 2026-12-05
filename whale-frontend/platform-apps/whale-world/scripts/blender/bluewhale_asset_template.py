@@ -22,6 +22,7 @@ import os
 import sys
 
 import bpy
+from mathutils import Vector
 
 
 def parse_args() -> argparse.Namespace:
@@ -35,6 +36,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--height", type=float, default=6.0, help="檐口高（米，不含台基与屋顶）")
     parser.add_argument("--door-width", type=float, default=2.4, help="门洞宽（米）")
     parser.add_argument("--output-dir", required=True, help="GLB 输出目录")
+    parser.add_argument("--preview", default="", help="可选：L0 预览图输出路径（PNG）")
     return parser.parse_args(raw)
 
 
@@ -43,10 +45,30 @@ def make_material(name: str, color: tuple[float, float, float, float], roughness
     material = bpy.data.materials.new(name=name)
     material.use_nodes = True
     material.use_backface_culling = False
+    material.diffuse_color = color
     bsdf = material.node_tree.nodes.get("Principled BSDF")
     bsdf.inputs["Base Color"].default_value = color
     bsdf.inputs["Roughness"].default_value = roughness
     return material
+
+
+def apply_planar_uv_per_meter(obj: bpy.types.Object) -> None:
+    """按主法线方向做平面投影，保证 1 UV 单位 = 1 米。"""
+    mesh = obj.data
+    if not mesh.uv_layers:
+        mesh.uv_layers.new(name="UVMap")
+    uv_data = mesh.uv_layers.active.data
+    for polygon in mesh.polygons:
+        nx, ny, nz = abs(polygon.normal.x), abs(polygon.normal.y), abs(polygon.normal.z)
+        if nz >= nx and nz >= ny:
+            axis_u, axis_v = 0, 1
+        elif nx >= ny:
+            axis_u, axis_v = 1, 2
+        else:
+            axis_u, axis_v = 0, 2
+        for loop_index in polygon.loop_indices:
+            vertex = mesh.vertices[mesh.loops[loop_index].vertex_index]
+            uv_data[loop_index].uv = (vertex.co[axis_u], vertex.co[axis_v])
 
 
 def add_box(name: str, size: tuple[float, float, float], location: tuple[float, float, float],
@@ -58,16 +80,18 @@ def add_box(name: str, size: tuple[float, float, float], location: tuple[float, 
     obj.dimensions = size
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     obj.data.materials.append(material)
+    apply_planar_uv_per_meter(obj)
     return obj
 
 
 def add_column(name: str, radius: float, height: float, x: float, y: float, z: float,
-               material: bpy.types.Material) -> bpy.types.Object:
-    """添加圆柱形檐柱。"""
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=radius, depth=height, location=(x, y, z))
+               material: bpy.types.Material, segments: int = 12) -> bpy.types.Object:
+    """添加圆柱形檐柱；远 LOD 可降低分段数。"""
+    bpy.ops.mesh.primitive_cylinder_add(vertices=segments, radius=radius, depth=height, location=(x, y, z))
     obj = bpy.context.active_object
     obj.name = name
     obj.data.materials.append(material)
+    apply_planar_uv_per_meter(obj)
     return obj
 
 
@@ -101,6 +125,7 @@ def add_roof(name: str, width: float, depth: float, eave_z: float, height: float
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
     obj.data.materials.append(material)
+    apply_planar_uv_per_meter(obj)
     return obj
 
 
@@ -166,27 +191,26 @@ def build_lod(lod: int, args: argparse.Namespace, mats: dict[str, bpy.types.Mate
             (0.0, front_y, base_h + door_h + lintel_h / 2), mats["wall"],
         ))
 
-    # 檐柱：L0 八根，L1 四角，L2 无
+    # 檐柱：L0 八根，L1 四角，L2 无；放在立面外侧，避免被墙体挡住
     column_h = wall_h
     column_z = base_h + column_h / 2
-    inset = 0.6
+    out = 0.25
     if lod == 0:
         positions = [
-            (-width / 2 + inset, -depth / 2 + inset), (width / 2 - inset, -depth / 2 + inset),
-            (-width / 2 + inset, depth / 2 - inset), (width / 2 - inset, depth / 2 - inset),
-            (0.0, -depth / 2 + inset), (0.0, depth / 2 - inset),
-            (-width / 2 + inset, 0.0), (width / 2 - inset, 0.0),
+            (-width * 0.3, -depth / 2 - out), (width * 0.3, -depth / 2 - out),
+            (-width / 2 + 0.8, depth / 2 + out), (0.0, depth / 2 + out), (width / 2 - 0.8, depth / 2 + out),
+            (-width / 2 - out, 0.0), (width / 2 + out, 0.0),
         ]
     elif lod == 1:
         positions = [
-            (-width / 2 + inset, -depth / 2 + inset), (width / 2 - inset, -depth / 2 + inset),
-            (-width / 2 + inset, depth / 2 - inset), (width / 2 - inset, depth / 2 - inset),
+            (-width / 2 + 0.6, -depth / 2 - out), (width / 2 - 0.6, -depth / 2 - out),
+            (-width / 2 + 0.6, depth / 2 + out), (width / 2 - 0.6, depth / 2 + out),
         ]
     else:
         positions = []
     for index, (x, y) in enumerate(positions):
         objects.append(add_column(f"SM_{args.node_key}_column_{index}", 0.3, column_h, x, y,
-                                  column_z, mats["wood"]))
+                                  column_z, mats["wood"], segments=12 if lod == 0 else 6))
 
     # 斗拱与门框：仅 L0
     if lod == 0:
@@ -237,6 +261,27 @@ def export_lod(lod: int, objects: list[bpy.types.Object], output_path: str) -> N
     )
 
 
+def render_preview(path: str, width: float, depth: float, height: float) -> None:
+    """用 Workbench 渲染一张 L0 预览图，供人工验收。"""
+    scene = bpy.context.scene
+    camera_data = bpy.data.cameras.new("PreviewCamera")
+    camera = bpy.data.objects.new("PreviewCamera", camera_data)
+    bpy.context.collection.objects.link(camera)
+    camera.location = (width * 1.5, -depth * 2.0, height * 1.3)
+    direction = Vector((0.0, 0.0, height * 0.45)) - camera.location
+    camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    scene.camera = camera
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "MATERIAL"
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 720
+    scene.render.film_transparent = False
+    scene.render.filepath = path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.render.render(write_still=True)
+
+
 def main() -> None:
     """生成 L0/L1/L2 并输出 JSON 摘要。"""
     args = parse_args()
@@ -256,6 +301,8 @@ def main() -> None:
         filename = f"{args.node_key}.glb" if lod == 0 else f"{args.node_key}-lod{lod}.glb"
         export_lod(lod, objects, os.path.join(args.output_dir, filename))
         lods.append({"level": lod, "file": filename, "triangles": triangle_count(objects)})
+        if lod == 0 and args.preview:
+            render_preview(args.preview, args.width, args.depth, args.height)
     summary = {
         "nodeKey": args.node_key,
         "widthM": args.width,
@@ -263,7 +310,7 @@ def main() -> None:
         "totalHeightM": round(total_h, 2),
         "lods": lods,
     }
-    print("ASSET-TEMPLATE-SUMMARY " + json.dumps(summary, ensure_ascii=False))
+    print("ASSET-TEMPLATE-SUMMARY " + json.dumps(summary, ensure_ascii=False), flush=True)
 
 
 if __name__ == "__main__":

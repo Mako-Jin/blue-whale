@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "nodeKey": "dianji-pavilion",
+  "zone": "royal",
+  "grade": "D",
+  "source": {
+    "tool": "Blender 5.2.2 LTS / glTF Blender I/O v5.2.40",
+    "file": "dianji-pavilion.glb",
+    "license": "internal"
+  },
+  "units": {
+    "scale": 1,
+    "up": "+Y",
+    "origin": "footprint-center",
+    "groundAtY": 0
+  },
+  "uv": {
+    "perMeter": true,
+    "texelDensityPxPerM": 256
+  },
+  "materials": [
+    { "name": "mat-dianji-pavilion-stone", "part": "stone", "textureMaxPx": 1024 },
+    { "name": "mat-dianji-pavilion-wall", "part": "wall", "textureMaxPx": 1024 },
+    { "name": "mat-dianji-pavilion-wood", "part": "wood", "textureMaxPx": 1024 },
+    { "name": "mat-dianji-pavilion-roof", "part": "roof", "textureMaxPx": 1024 },
+    { "name": "mat-dianji-pavilion-trim", "part": "trim", "textureMaxPx": 1024 }
+  ],
+  "lods": [
+    { "level": 0, "file": "dianji-pavilion.glb", "triangles": 520 },
+    { "level": 1, "file": "dianji-pavilion-lod1.glb", "triangles": 172 },
+    { "level": 2, "file": "dianji-pavilion-lod2.glb", "triangles": 68 }
+  ],
+  "collision": {
+    "mode": "procedural",
+    "footprintM": { "width": 12, "depth": 9 },
+    "heightM": 8.42,
+    "passableEntrance": true
+  }
+}

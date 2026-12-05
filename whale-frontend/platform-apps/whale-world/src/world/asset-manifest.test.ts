@@ -152,6 +152,19 @@ describe('asset-manifest', () => {
     expect(validateAssetManifest(broken).join('\n')).toContain('必须提供 level 1');
   });
 
+  it('拒绝 L1 超过 L0 的 50%', () => {
+    const broken = structuredClone(sample);
+    broken.legacy = false;
+    delete broken.notes;
+    broken.materials = [{ name: 'mat-shushu-hall-wall', part: 'wall', textureMaxPx: 1024 }];
+    broken.lods = [
+      { level: 0, file: 'main-hall.glb', triangles: 6000 },
+      { level: 1, file: 'main-hall-lod1.glb', triangles: 4000 },
+      { level: 2, file: 'main-hall-lod2.glb', triangles: 1000 },
+    ];
+    expect(validateAssetManifest(broken).join('\n')).toContain('L1 三角面');
+  });
+
   it('拒绝 procedural 碰撞缺少占地', () => {
     const broken = structuredClone(sample);
     broken.collision = { mode: 'procedural', heightM: 15, passableEntrance: true };

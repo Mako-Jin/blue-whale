@@ -18,8 +18,9 @@
 > **2026-12-05 Phase 0 进展**：P0.1 [ADR-004](../design/adr/ADR-004-3d-city-gameplay-scope.md)、
 > P0.2 [city-zoning.md](../specs/city-zoning.md)、P0.3 内景 schema、P0.4
 > [performance-budget.md](../specs/performance-budget.md)、P0.5
-> [asset-spec.md](../specs/asset-spec.md) 已落地；P0.6 模板与流水线已交付，
-> 样板殿待 Blender 环境，Phase 0 暂不关闭。
+> [asset-spec.md](../specs/asset-spec.md)、P0.6
+> [asset-pipeline.md](../specs/asset-pipeline.md) 与 `dianji-pavilion` 样板殿已全部完成，
+> **Phase 0 收口（2026-12-06）**，Phase 1 可开工。
 > 原计划中的 `ADR-003` 编号已被 CRM 边界 ADR 占用，本计划统一改用 `ADR-004`。
 
 | 已落地 | 文件 | 说明 |
@@ -66,7 +67,7 @@ Canvas 背景，不是可走出的真实院落；坊内仍只有主殿，没有�
 | 需求项 | 列出游戏化改造计划 | 已完成（见 §4） |
 | 完成项 | 走查 `city.ts`、`interior.ts`、`palace.ts`、`city-assets.ts`、`layout.ts`、`city-screens.ts`、`halls.ts`、`city-layout.json` | 已完成 |
 | 完成项 | 对照总纲 v2、前端 3D 评审、ADR-002 核对已落地范围 | 已完成 |
-| 待做项 | Phase 0 口径与地基：P0.1–P0.5 已落地；P0.6 模板已交付，样板殿待 Blender 环境 | 进行中（P0.6 待资产环境） |
+| 待做项 | Phase 0 口径与地基：P0.1–P0.6 全部完成（2026-12-06） | 已完成，Phase 1 可开工 |
 | 待做项 | Phase 1 皇城紫禁城化（中轴序列 + 九殿差异化内景） | 未开始 |
 | 待做项 | Phase 2 内城十二坊宅邸化 | 未开始 |
 | 待做项 | Phase 3 外城娱乐区与小玩法 | 未开始 |
@@ -282,7 +283,7 @@ Canvas 背景，不是可走出的真实院落；坊内仍只有主殿，没有�
 | P0.3 | 定义内景数据 schema | ✅ `interior-layout.schema.json` + `interior-layout.ts`（类型 + 引用校验）+ `scripts/validate-interior-layout.mjs` + 数枢殿样品（2026-12-05） | 非法配置在 CI 失败：Vitest 覆盖 + `pnpm --filter whale-world check:interior` | P0.2 |
 | P0.4 | 制定性能预算 | ✅ [performance-budget.md](../specs/performance-budget.md) + `performance-budget.json` + `performance-budget.test.ts` + `check:assets`（2026-12-05 定稿） | 数值可被 e2e 断言：`world-perf-gate.mjs` 读预算档，GLB 体积与预算自洽性进 Vitest | — |
 | P0.5 | 制定资产规范 | ✅ [asset-spec.md](../specs/asset-spec.md) + `asset-manifest.ts` + 数枢殿清单样品 + 10 例校验（2026-12-05） | 新资产按规范入库：命名/单位/UV/LOD/碰撞进清单，GLB 对账与体积进 CI | — |
-| P0.6 | 资产生产流水线 | 🔶 模板 `whale-frontend/platform-apps/whale-world/scripts/blender/bluewhale_asset_template.py` + [asset-pipeline.md](../specs/asset-pipeline.md) 已交付；样板殿待 Blender 环境（2026-12-05） | 产出一座样板殿并通过验收（**未执行**：本机未安装 Blender） | P0.5 |
+| P0.6 | 资产生产流水线 | ✅ 模板 `.../scripts/blender/bluewhale_asset_template.py` + [asset-pipeline.md](../specs/asset-pipeline.md) + `dianji-pavilion` 三个 GLB 与清单（2026-12-06） | 样板殿已产出：520/172/68 三角面，体积/命名/LOD 比例/预览全部通过 | P0.5 |
 
 **性能预算（P0.4 已定稿，见 [performance-budget.md](../specs/performance-budget.md)）**
 

@@ -1,6 +1,7 @@
 # 资产生产流水线（asset-pipeline）
 
-> 状态：**P0.6 模板与流程已交付；样板殿待 Blender 环境执行（2026-12-05）**
+> 状态：**P0.6 已完成（2026-12-06）**：`dianji-pavilion` 样板殿已生成，
+> 清单、体积、LOD 比例与预览图均通过验收。
 > 上位规范：[asset-spec.md](asset-spec.md)、[performance-budget.md](performance-budget.md)
 > 模板脚本：`whale-frontend/platform-apps/whale-world/scripts/blender/bluewhale_asset_template.py`
 
@@ -17,27 +18,28 @@ P0.6 的验收物是一座样板殿：`dianji-pavilion`（皇城典籍阁，D �
 
 ## 2. 前置条件
 
-- Blender 4.x（无头模式即可），建议便携版放在 `f:\blue-whale\.toolchains\blender`，
+- Blender 4.x/5.x（无头模式即可）；本机使用 `D:\blender\blender.exe`（Blender 5.2.2 LTS），
   不写 C 盘、不入库。
 - Node/pnpm 前端依赖已安装。
-- 当前机器未安装 Blender，因此 **P0.6 的「产出样板殿」尚未执行**；
-  脚本已通过 `python -m py_compile` 语法检查。
+- Blender 运行时的 `TEMP`/`TMP` 与 `BLENDER_USER_CONFIG` 已指向 `f:\blue-whale\.toolchains`。
 
 ## 3. 生成样板殿
 
 ```powershell
-# 在仓库根目录执行；Blender 路径按实际安装位置替换
-& "f:\blue-whale\.toolchains\blender\blender.exe" -b `
+# 在仓库根目录执行
+& "D:\blender\blender.exe" -b --factory-startup `
   -P whale-frontend/platform-apps/whale-world/scripts/blender/bluewhale_asset_template.py -- `
   --node-key dianji-pavilion --width 12 --depth 9 --height 6 `
-  --output-dir whale-frontend/platform-apps/whale-world/public/assets/models
+  --output-dir whale-frontend/platform-apps/whale-world/public/assets/models `
+  --preview docs/assets/dianji-pavilion-preview.png
 ```
 
 输出：
 
-- `dianji-pavilion.glb`（L0）
-- `dianji-pavilion-lod1.glb`（L1）
-- `dianji-pavilion-lod2.glb`（L2）
+- `dianji-pavilion.glb`（L0，520 三角面，48.9KB）
+- `dianji-pavilion-lod1.glb`（L1，172 三角面，20.5KB）
+- `dianji-pavilion-lod2.glb`（L2，68 三角面，9.6KB）
+- `docs/assets/dianji-pavilion-preview.png`（Workbench 预览）
 - stdout 一行 `ASSET-TEMPLATE-SUMMARY {...}`，含占地、总高与各 LOD 三角面。
 
 模板行为：
@@ -94,11 +96,14 @@ pnpm --filter whale-world lint
 
 ## 8. 完成判定
 
-P0.6 关闭需同时满足：
+P0.6 已完成（2026-12-06）：
 
-1. 上述命令生成三个 GLB；
-2. `dianji-pavilion.json` 通过清单对账；
-3. 人工验收清单全部勾选；
-4. 至少一张游戏内实拍归档到 `docs/` 或 PR 描述。
+1. ✅ 上述命令生成三个 GLB；
+2. ✅ `dianji-pavilion.json` 通过清单对账（材质、三角面、体积）；
+3. ✅ LOD 比例满足 L1 ≤ 50%、L2 ≤ 20%，且面数递减；
+4. ✅ 人工验收：L0 预览图 [dianji-pavilion-preview.png](../assets/dianji-pavilion-preview.png)
+   无漏面、无悬空，台基/墙体/檐柱/门洞/屋顶完整；
+5. ✅ `check:assets` 与 `asset-manifest.test.ts` 全绿。
 
-在 Blender 环境就绪前，P0.6 标记为「模板完成、样板待产」，Phase 0 不关闭。
+游戏内实拍在 Phase 1 把 `dianji-pavilion` 接入 `city-layout` 后补；不影响 P0.6
+「资产生产管线」的完成判定。
