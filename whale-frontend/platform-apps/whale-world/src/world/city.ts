@@ -84,6 +84,7 @@ import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createDistrictDecor } from './district-decor';
 import { createOuterDecor } from './outer-decor';
+import { createOuterPaths } from './outer-paths';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -978,6 +979,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     cityGroup.add(moat.statics);
   }
 
+  /* ---- 外城装饰组：戏台、入口氛围件、接驳路等按世界位姿单独成组 ----
+   * 外城殿宇会被 GLB 换模整组 strip（只保留匾额），若挂在殿组里，
+   * 换模成功的那一刻灯笼与招牌就一起没了。这里独立成组，只参与末尾的静态合批。
+   * 注意：本组必须先于下方任何 add 声明（早期版本把声明放在使用之后，
+   * ESM 的 const 处于暂时性死区，会直接让建城抛错）。 */
+  const outerDecorGroup = new THREE.Group();
+  outerDecorGroup.name = 'static-outer-decor';
+  scene.add(outerDecorGroup);
+
   /* ---- 乐坊戏台：外城 75° 空地上的台子与三级看台（随外城装饰合批） ---- */
   outerDecorGroup.add(
     createYuefangStage({
@@ -1159,14 +1169,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   districtGroup.name = 'static-district';
   scene.add(districtGroup);
 
-  /* ---- 外城九处入口氛围件（不挂在 palaces 组下）----
-   * 外城殿宇会被 GLB 换模整组 strip（只保留匾额），若挂在殿组里，
-   * 换模成功的那一刻灯笼与招牌就一起没了。这里按世界位姿单独成组，
-   * 只参与末尾的静态合批。 */
-  const outerDecorGroup = new THREE.Group();
-  outerDecorGroup.name = 'static-outer-decor';
-  scene.add(outerDecorGroup);
-
   // 皇城墙（门洞同样走券门 + 券脸 + 抱框；皇城是玩家最常穿的一道门）
   {
     const R = CITY_GEOMETRY.royalWall;
@@ -1297,6 +1299,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       outerDecorGroup.add(decor);
     }
   });
+
+  /* ---- 外城接驳路：入口石 → 殿前台基，靠城心一侧立指路牌 ---- */
+  outerDecorGroup.add(
+    createOuterPaths({
+      stone: matStone,
+      stoneDark: matWallDark,
+      wood: matWood,
+      gold: matGold,
+    }),
+  );
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。

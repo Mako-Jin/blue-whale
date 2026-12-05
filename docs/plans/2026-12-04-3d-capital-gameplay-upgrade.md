@@ -37,7 +37,9 @@
 | 琴谱 | `src/world/charpanel.ts` + `souvenirs.ts` | 角色面板新增「琴谱」组：列出本地已收曲牌与 1/1 进度，每次打开面板重读收藏 |
 | 琴师台词 | `src/world/city.ts` | 已收「平沙」且没有待办委托时，琴师开场白改为收藏专属台词 |
 | 重温 | `src/world/show-hud.ts` + `city.ts` | 已收藏后再入座改走 30 秒「平沙 · 重温」，完成只给琴师点评、不重复发奖；每次入座只结算一次 |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/戏台落位范围、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级 |
+| 外城接驳路 | `src/world/outer-paths.ts` | 九处外城从入口石到殿前台基铺 3.2 米错缝石板路、双侧牙石与指路牌；起点在环城市集之外，不进碰撞，随外城装饰合批 |
+| 建城顺序修正 | `src/world/city.ts` | 外城装饰组声明移到首次使用之前，避免 `const` 暂时性死区导致建城抛错 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/接驳路/戏台落位范围、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级 |
 
 **尚未落地**：真正的室内外空间互通（P0-2）、坊内街巷与厢房（P2.1/P2.3）、
 外城小玩法（P3.9）、任务 2.0（P4.3）、移动端触控（P2-1）。当前门外庭院仍是
