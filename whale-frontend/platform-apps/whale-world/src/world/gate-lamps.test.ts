@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createGateLamps, gateLampIntensity, type GateLampMaterials } from './gate-lamps';
+import { createGateLamps, gateLampIntensity, gateNightFactor, type GateLampMaterials } from './gate-lamps';
 
 function mats(): GateLampMaterials {
   const make = (color: number) => new THREE.MeshStandardMaterial({ color });
@@ -20,6 +20,21 @@ describe('gate-lamps 外城门灯', () => {
     expect(gateLampIntensity(11)).toBeCloseTo(0.5, 5);
     expect(gateLampIntensity(16)).toBe(0);
     expect(gateLampIntensity(30)).toBe(0);
+  });
+
+  it('日落系数：太阳高挂全灭，落到地平线下全亮', () => {
+    expect(gateNightFactor(0.5)).toBe(0);
+    expect(gateNightFactor(0.12)).toBe(0);
+    expect(gateNightFactor(-0.03)).toBeCloseTo(0.5, 5);
+    expect(gateNightFactor(-0.18)).toBe(1);
+    expect(gateNightFactor(-0.6)).toBe(1);
+  });
+
+  it('白天站在灯下也不点灯', () => {
+    const lamps = createGateLamps(mats());
+    const near = lamps.statics.children[0].position;
+    for (let i = 0; i < 60; i += 1) lamps.update(0.1, near.x, near.z, 0);
+    expect(lamps.intensity()).toBeLessThan(0.02);
   });
 
   it('九处各一对灯，灯头合并成一张网格', () => {

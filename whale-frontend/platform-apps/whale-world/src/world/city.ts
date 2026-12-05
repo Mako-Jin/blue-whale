@@ -85,7 +85,7 @@ import { createRoyalAxis } from './royal-axis';
 import { createDistrictDecor } from './district-decor';
 import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
-import { createGateLamps } from './gate-lamps';
+import { createGateLamps, gateNightFactor } from './gate-lamps';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -3605,8 +3605,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 乐坊戏台开演：坐进看台 8 米内，台口灯柱亮起；第一次亮过半时弹一次提示。
        琴音声源同步改到戏台——坐得越近越响，绕到乐坊殿后自然减弱。 */
     const stageStarted = stageShow.update(dt, player.pos.x, player.pos.z);
-    // 外城门灯：只按距离调一块共享材质，18 个灯头一张网格
-    gateLamps.update(dt, player.pos.x, player.pos.z);
+    // 外城门灯：只按距离调一块共享材质，18 个灯头一张网格；白天不点
+    gateLamps.update(dt, player.pos.x, player.pos.z, gateNightFactor(world.sunDir.y));
     if (stageStarted && !indoorActive) {
       showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
     }

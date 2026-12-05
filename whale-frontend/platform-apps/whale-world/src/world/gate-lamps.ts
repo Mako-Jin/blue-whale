@@ -27,8 +27,8 @@ export interface GateLamps {
   statics: THREE.Group;
   /** 18 个灯头：动态材质，单独挂场景 */
   glow: THREE.Group;
-  /** 每帧推进 */
-  update(dt: number, x: number, z: number): void;
+  /** 每帧推进；night 为 0 时白天完全不点灯，缺省 1 便于单测 */
+  update(dt: number, x: number, z: number, night?: number): void;
   /** 当前亮度 0..1（e2e 读状态用） */
   intensity(): number;
 }
@@ -41,6 +41,15 @@ export function gateLampIntensity(dist: number): number {
   if (dist <= NEAR) return 1;
   if (dist >= FAR) return 0;
   return 1 - (dist - NEAR) / (FAR - NEAR);
+}
+
+/**
+ * 日落系数：太阳高度 0.12 以上全灭，-0.18 以下全亮，中间平滑。
+ * 用高度角而不是钟点，阴天/季节变化时也能跟上实际光照。
+ */
+export function gateNightFactor(sunY: number): number {
+  const v = (0.12 - sunY) / 0.3;
+  return Math.min(1, Math.max(0, v));
 }
 
 /** 九处外城入口（与接驳路、入口氛围件同一批建筑） */
@@ -108,13 +117,13 @@ export function createGateLamps(mats: GateLampMaterials): GateLamps {
     statics,
     glow,
     intensity: () => level,
-    update(dt, x, z) {
+    update(dt, x, z, night = 1) {
       let nearest = Infinity;
       for (const s of spots) {
         const d = Math.hypot(s.x - x, s.z - z);
         if (d < nearest) nearest = d;
       }
-      const target = gateLampIntensity(nearest);
+      const target = gateLampIntensity(nearest) * night;
       const k = 1 - Math.exp(-dt * (target > level ? 2.0 : 1.2));
       level += (target - level) * k;
       lampMat.color.copy(dim).lerp(lit, level);
