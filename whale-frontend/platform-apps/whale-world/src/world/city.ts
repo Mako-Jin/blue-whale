@@ -83,6 +83,7 @@ import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-
 import { createPalace as createPalaceImpl, faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createDistrictDecor } from './district-decor';
+import { createDistrictCourt } from './district-court';
 import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
@@ -517,6 +518,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const matRedDark = M(0x6b2a20, { roughness: 0.85 });
   const matGold = M(0xc9a13a, { roughness: 0.45, metalness: 0.55 });
   const matWood = M(0x5d3a25, { roughness: 0.9 });
+  /** 坊内前庭的树冠：只给院中小树用，别拿去刷山体植被 */
+  const matLeaf = M(0x3f6b45, { roughness: 0.95 });
   /* 皇城中轴专用：黄琉璃瓦与金水河水面。只在皇城序列里用，避免污染其他殿的配色 */
   const matRoyalRoof = M(0x9c7426, { roughness: 0.58, metalness: 0.18 });
   const matWater = M(0x2f5a66, { roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.74 });
@@ -1431,6 +1434,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
             gold: matGold,
             lamp: matLantern,
           },
+          { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W },
+        ),
+      );
+
+      /* 坊内前庭：门内甬路与两侧石槽小树，穿门后先见院子再见殿身 */
+      g.add(
+        createDistrictCourt(
+          { stone: matStone, stoneDark: matWallDark, wood: matWood, leaf: matLeaf },
           { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W },
         ),
       );

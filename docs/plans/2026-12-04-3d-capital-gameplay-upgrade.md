@@ -40,7 +40,8 @@
 | 外城接驳路 | `src/world/outer-paths.ts` | 九处外城从入口石到殿前台基铺 3.2 米错缝石板路、双侧牙石与指路牌；牌面用 Canvas 写殿名、朝城心；起点在环城市集之外，不进碰撞，随外城装饰合批 |
 | 建城顺序修正 | `src/world/city.ts` | 外城装饰组声明移到首次使用之前，避免 `const` 暂时性死区导致建城抛错 |
 | 外城门灯 | `src/world/gate-lamps.ts` | 九处入口各一对灯：6 米内满亮、16 米外全灭，按太阳高度角判断白天不点灯；灯杆随外城装饰合批，18 个灯头合并为一张动态网格 |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/护城河/环路/接驳路/门灯/戏台落位范围、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级 |
+| 坊内前庭 | `src/world/district-court.ts` | 十二坊门内铺甬路、两侧牙石与石槽小树；穿门先见院子再见殿身，纯静态随坊组合批，不参与碰撞 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/坊内前庭/护城河/环路/接驳路/门灯/戏台落位范围、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级 |
 
 **尚未落地**：真正的室内外空间互通（P0-2）、坊内街巷与厢房（P2.1/P2.3）、
 外城小玩法（P3.9）、任务 2.0（P4.3）、移动端触控（P2-1）。当前门外庭院仍是
