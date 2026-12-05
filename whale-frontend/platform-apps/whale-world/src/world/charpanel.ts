@@ -17,6 +17,7 @@ import {
 } from './avatar';
 import type { AvatarParams, AvatarPreview } from './avatar';
 import { analyzePhoto } from './profile';
+import { SOUVENIRS, readSouvenirs } from './souvenirs';
 import { ct, ctf } from './city-terms';
 
 export interface CharPanelOptions {
@@ -117,6 +118,11 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
           <div class="bww-cp-chips" data-chips="accessory">${chips([0, 1, 2], 'accessory', ACC_LABELS)}</div>
         </div>
 
+        <div class="bww-cp-group">
+          <div class="bww-cp-label" data-cp-text="琴谱">琴谱</div>
+          <div class="bww-cp-songbook"></div>
+        </div>
+
         <div class="bww-cp-photo">
           <input type="file" accept="image/*" class="bww-cp-file" hidden />
           <button type="button" class="bww-cp-photo-btn" data-cp-text="照片取色">照片取色</button>
@@ -133,6 +139,24 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
   `;
 
   /**
+   * 琴谱：把本地收藏的曲牌列出来。读盘失败按空表显示，不影响面板其余部分。
+   */
+  const refreshSongbook = () => {
+    const el = container.querySelector<HTMLElement>('.bww-cp-songbook');
+    if (!el) return;
+    let owned: string[] = [];
+    try {
+      owned = readSouvenirs(window.localStorage);
+    } catch {
+      owned = [];
+    }
+    const names = SOUVENIRS.filter((s) => owned.includes(s.id)).map((s) => ct(s.name));
+    el.textContent = names.length
+      ? `${names.join('、')} · ${ct('已收')} ${names.length}/${SOUVENIRS.length}`
+      : `${ct('尚未收录')} 0/${SOUVENIRS.length}`;
+  };
+
+  /**
    * 静态文案按当前语言重写。
    *
    * <p>原文挂在 `data-cp-text` 上，切语言只改 textContent——不重建 innerHTML，
@@ -143,6 +167,7 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
       el.textContent = ct(el.dataset.cpText ?? '');
     }
     container.querySelector('.bww-cp-close')?.setAttribute('aria-label', ct('关闭'));
+    refreshSongbook();
   };
   applyLabels();
 
@@ -298,6 +323,8 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
       }
       opened = true;
       container.classList.add('bww-open');
+      // 面板可能在世界里听过曲之后才打开：每次打开重读收藏
+      refreshSongbook();
       if (!preview) {
         preview = createAvatarPreview(canvas, params);
       }

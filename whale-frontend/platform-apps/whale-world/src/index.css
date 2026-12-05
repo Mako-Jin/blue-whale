@@ -366,6 +366,16 @@
   color: rgba(236, 223, 196, 0.4);
 }
 
+/* 角色面板·琴谱：本地收藏的曲牌名录 */
+.bww-cp-songbook {
+  padding: 5px 9px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: rgba(236, 223, 196, 0.72);
+  background: rgba(216, 180, 90, 0.06);
+  border-left: 2px solid rgba(216, 180, 90, 0.45);
+}
+
 /* 工具栏 */
 .bww-toolbar {
   position: absolute;

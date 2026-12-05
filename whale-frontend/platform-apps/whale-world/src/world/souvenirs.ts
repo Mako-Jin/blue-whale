@@ -9,8 +9,19 @@
 /** 本地存档键：与角色档案、任务进度分开，互不覆盖 */
 const STORAGE_KEY = 'bww-souvenirs';
 
+/** 曲牌目录：id 存盘、name 展示、from 来源 */
+export interface SouvenirDef {
+  id: string;
+  name: string;
+  from: string;
+}
+
+export const SOUVENIRS: readonly SouvenirDef[] = [
+  { id: 'yuefang-pingsha', name: '平沙', from: '乐坊戏台' },
+];
+
 /** 乐坊戏台·《平沙》 */
-export const SOUVENIR_PINGSHA = 'yuefang-pingsha';
+export const SOUVENIR_PINGSHA = SOUVENIRS[0].id;
 
 export interface SouvenirStorage {
   getItem(key: string): string | null;
