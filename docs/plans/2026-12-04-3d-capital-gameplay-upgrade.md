@@ -15,9 +15,10 @@
 
 已落地「室内主题化」与「皇城中轴」两批，其余阶段仍按本计划推进。
 
-> **2026-12-05 Phase 0 进展**：P0.1 [ADR-004](../design/adr/ADR-004-3d-city-gameplay-scope.md)
-> 与 P0.2 [city-zoning.md](../specs/city-zoning.md) 初稿已出；P0.3–P0.6 待推进。
-> 原计划中的 `ADR-003` 编号已被 CRM 边界 ADR 占用，本计划统一改用 `ADR-004`。
+> **2026-12-05 Phase 0 进展**：P0.1 [ADR-004](../design/adr/ADR-004-3d-city-gameplay-scope.md)、
+> P0.2 [city-zoning.md](../specs/city-zoning.md)、P0.3 内景 schema（含数枢殿样品与校验脚本）
+> 已落地；P0.4–P0.6 待推进。原计划中的 `ADR-003` 编号已被 CRM 边界 ADR 占用，
+> 本计划统一改用 `ADR-004`。
 
 | 已落地 | 文件 | 说明 |
 |---|---|---|
@@ -63,7 +64,7 @@ Canvas 背景，不是可走出的真实院落；坊内仍只有主殿，没有�
 | 需求项 | 列出游戏化改造计划 | 已完成（见 §4） |
 | 完成项 | 走查 `city.ts`、`interior.ts`、`palace.ts`、`city-assets.ts`、`layout.ts`、`city-screens.ts`、`halls.ts`、`city-layout.json` | 已完成 |
 | 完成项 | 对照总纲 v2、前端 3D 评审、ADR-002 核对已落地范围 | 已完成 |
-| 待做项 | Phase 0 口径与地基：P0.1 ADR-004、P0.2 `city-zoning.md` 初稿已出；P0.3–P0.6 未开始 | 进行中 |
+| 待做项 | Phase 0 口径与地基：P0.1 ADR-004、P0.2 `city-zoning.md`、P0.3 内景 schema 已落地；P0.4–P0.6 未开始 | 进行中 |
 | 待做项 | Phase 1 皇城紫禁城化（中轴序列 + 九殿差异化内景） | 未开始 |
 | 待做项 | Phase 2 内城十二坊宅邸化 | 未开始 |
 | 待做项 | Phase 3 外城娱乐区与小玩法 | 未开始 |
@@ -276,7 +277,7 @@ Canvas 背景，不是可走出的真实院落；坊内仍只有主殿，没有�
 |---|---|---|---|---|
 | P0.1 | 裁决 ADR-002 与总纲 v2 | ✅ `docs/design/adr/ADR-004-3d-city-gameplay-scope.md`（2026-12-05 初稿） | 已明确：Web 桌面优先、移动端延后、2D 不新增功能、室内方案 C | — |
 | P0.2 | 统一四级分区与建筑映射 | ✅ `docs/specs/city-zoning.md`：皇城/内城/外城/城外，30 建筑一览（2026-12-05 初稿） | 每座建筑有唯一分区、服务、权限码 | — |
-| P0.3 | 定义内景数据 schema | `interior-layout.schema.json` + TS 类型 + 校验脚本 | 非法配置在 CI 失败 | P0.2 |
+| P0.3 | 定义内景数据 schema | ✅ `interior-layout.schema.json` + `interior-layout.ts`（类型 + 引用校验）+ `scripts/validate-interior-layout.mjs` + 数枢殿样品（2026-12-05） | 非法配置在 CI 失败：Vitest 覆盖 + `pnpm --filter whale-world check:interior` | P0.2 |
 | P0.4 | 制定性能预算 | 文档：draw call、三角面、GLB 体积、进殿加载、FPS | 数值可被 e2e 断言 | — |
 | P0.5 | 制定资产规范 | 1 unit=1m、UV 按米、材质命名、LOD、碰撞体导出 | 新资产按规范入库 | — |
 | P0.6 | 资产生产流水线 | Blender 参数化模板 + AI 装饰件 + 人工验收清单 | 产出一座样板殿并通过验收 | P0.5 |

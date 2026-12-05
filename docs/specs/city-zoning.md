@@ -18,6 +18,8 @@
 4. **分级**：S / A / B / C / D，定义见改造计划 §3.2；D 级不计入 30 座主建筑。
 5. **内景范围**：`必进` / `门厅` / `不进入`，首期必进共 24 座。
 6. `nodeKey` 必须与 `city-layout.json` 一致；迁移或改键名需同步本表。
+7. 内景配置结构由 `src/world/interior-layout.schema.json` 约束，逐座 JSON 放
+   `src/world/interior-layouts/`，用 `pnpm --filter whale-world check:interior` 校验。
 
 ## 2. 四级分区
 

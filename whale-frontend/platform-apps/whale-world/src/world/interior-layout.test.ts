@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+
+import cityLayout from './city-layout.json';
+import schema from './interior-layout.schema.json';
+import {
+  validateInteriorLayout,
+  validateInteriorLayouts,
+  type InteriorLayout,
+} from './interior-layout';
+import { INTERIOR_PROP_KINDS } from './interior-themes';
+
+/** 分区映射：city-layout 父节点 → 四级分区 */
+const ZONE_BY_PARENT: Record<string, InteriorLayout['zone']> = {
+  'royal-city': 'royal',
+  'inner-city': 'inner',
+  'outer-city': 'outer',
+};
+
+type CityNode = { nodeKey: string; nodeType: string; parentKey: string | null };
+
+const cityNodes = (cityLayout as { buildings: CityNode[] }).buildings;
+const zoneByNode = new Map<string, InteriorLayout['zone']>();
+for (const node of cityNodes) {
+  if (node.nodeType !== 'BUILDING' || !node.parentKey) {
+    continue;
+  }
+  const zone = ZONE_BY_PARENT[node.parentKey];
+  if (zone) {
+    zoneByNode.set(node.nodeKey, zone);
+  }
+}
+
+const layoutModules = import.meta.glob('./interior-layouts/*.json', {
+  eager: true,
+  import: 'default',
+}) as Record<string, unknown>;
+
+const layouts = Object.entries(layoutModules).map(([source, data]) => ({ source, data }));
+const sample = structuredClone(layoutModules['./interior-layouts/shushu-hall.json']) as InteriorLayout;
+
+describe('interior-layout schema', () => {
+  it('示例与全部已登记布局通过校验', () => {
+    expect(layouts.length).toBeGreaterThan(0);
+    expect(validateInteriorLayouts(layouts)).toEqual([]);
+    expect(validateInteriorLayout(sample)).toEqual([]);
+  });
+
+  it('每份布局的 nodeKey 与分区都能在 city-layout 中对上', () => {
+    for (const { source, data } of layouts) {
+      const layout = data as InteriorLayout;
+      expect(zoneByNode.get(layout.nodeKey), `${source} 的 nodeKey`).toBe(layout.zone);
+    }
+  });
+
+  it('schema 的陈设枚举与 INTERIOR_PROP_KINDS 保持同步', () => {
+    const schemaKinds = schema.$defs.prop.properties.kind.enum as string[];
+    expect([...schemaKinds].sort()).toEqual([...INTERIOR_PROP_KINDS].sort());
+  });
+});
+
+describe('interior-layout 非法配置', () => {
+  it('拒绝未知陈设', () => {
+    const layout = structuredClone(sample);
+    layout.props[0] = { ...layout.props[0], kind: 'hologram' as never };
+    expect(validateInteriorLayout(layout).join('\n')).toContain('props/0/kind');
+  });
+
+  it('拒绝重复房间 id', () => {
+    const layout = structuredClone(sample);
+    layout.rooms[1] = { ...layout.rooms[1], id: layout.rooms[0].id };
+    expect(validateInteriorLayout(layout).join('\n')).toContain('重复');
+  });
+
+  it('拒绝入口房间不存在', () => {
+    const layout = structuredClone(sample);
+    layout.entrance.roomId = 'missing-room';
+    expect(validateInteriorLayout(layout).join('\n')).toContain('entrance.roomId');
+  });
+
+  it('拒绝陈设引用不存在房间', () => {
+    const layout = structuredClone(sample);
+    layout.props[0] = { ...layout.props[0], roomId: 'missing-room' };
+    expect(validateInteriorLayout(layout).join('\n')).toContain('props/0/roomId');
+  });
+
+  it('拒绝非正尺寸', () => {
+    const layout = structuredClone(sample);
+    layout.dimensions.widthM = 0;
+    expect(validateInteriorLayout(layout).join('\n')).toContain('dimensions/widthM');
+  });
+
+  it('非 D 级缺少 3 个记忆点时拒绝', () => {
+    const layout = structuredClone(sample);
+    layout.memoryPoints = layout.memoryPoints.slice(0, 2);
+    expect(validateInteriorLayout(layout).join('\n')).toContain('memoryPoints');
+  });
+
+  it('拒绝重复 nodeKey', () => {
+    const errors = validateInteriorLayouts([
+      { source: 'a.json', data: structuredClone(sample) },
+      { source: 'b.json', data: structuredClone(sample) },
+    ]);
+    expect(errors.join('\n')).toContain('重复');
+  });
+
+  it('分区与 city-layout 不一致时能被发现', () => {
+    const layout = structuredClone(sample);
+    layout.zone = 'outer';
+    expect(zoneByNode.get(layout.nodeKey)).not.toBe(layout.zone);
+  });
+});

@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "nodeKey": "shushu-hall",
+  "zone": "royal",
+  "grade": "S",
+  "dimensions": {
+    "widthM": 16,
+    "depthM": 13,
+    "heightM": 10
+  },
+  "entrance": {
+    "side": "south",
+    "roomId": "front-hall"
+  },
+  "rooms": [
+    {
+      "id": "front-hall",
+      "name": "前厅",
+      "kind": "front-hall",
+      "widthM": 12,
+      "depthM": 4,
+      "heightM": 6,
+      "xM": 0,
+      "zM": -3.5
+    },
+    {
+      "id": "office",
+      "name": "公案",
+      "kind": "office",
+      "widthM": 10,
+      "depthM": 4,
+      "heightM": 6,
+      "xM": 0,
+      "zM": 1
+    },
+    {
+      "id": "back-room",
+      "name": "后室",
+      "kind": "back-room",
+      "widthM": 8,
+      "depthM": 3,
+      "heightM": 5,
+      "xM": 0,
+      "zM": 4.5
+    },
+    {
+      "id": "east-side-room",
+      "name": "东耳房",
+      "kind": "side-room",
+      "widthM": 3,
+      "depthM": 3,
+      "heightM": 4,
+      "xM": 5.5,
+      "zM": 4.5
+    }
+  ],
+  "props": [
+    {
+      "kind": "seal",
+      "roomId": "office",
+      "xM": 0,
+      "zM": 1
+    },
+    {
+      "kind": "documentRacks",
+      "roomId": "back-room",
+      "xM": -2,
+      "zM": 4.5
+    },
+    {
+      "kind": "chronicle",
+      "roomId": "east-side-room",
+      "xM": 5.5,
+      "zM": 4.5
+    }
+  ],
+  "backdrop": "royal-court",
+  "lighting": {
+    "dayColor": "#fff3d6",
+    "nightColor": "#ffb066",
+    "intensity": 1.2
+  },
+  "screen": {
+    "roomId": "office",
+    "screenId": "portal"
+  },
+  "memoryPoints": ["中轴御道与广场", "三层台基与重檐庑殿", "前殿总控屏风"]
+}
