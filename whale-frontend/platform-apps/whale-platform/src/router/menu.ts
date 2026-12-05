@@ -217,7 +217,7 @@ export const menuConfig: MenuNode[] = [
   { key: '/twin', labelKey: 'menu.twin', permission: 'sys:twin:scene' },
   // 员工论坛（whale-forum 子应用，Wave 6.43；版块/收藏/管理由子应用内部导航承载）
   { key: '/forum', labelKey: 'menu.forum', permission: 'sys:forum:browse' },
-  // 蓝鲸城 3D（whale-world 子应用；种子脚本未执行前菜单不显示，可 URL 直达 /world）
+  // 蓝鲸城 3D（whale-world 已拆为独立应用；点击整页跳转 /world/，不走基座路由）
   { key: '/world', labelKey: 'menu.world', permission: 'sys:world:browse' },
 ];
 

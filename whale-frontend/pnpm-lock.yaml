@@ -2149,9 +2149,6 @@ importers:
       three:
         specifier: ^0.169.0
         version: 0.169.0
-      vite-plugin-qiankun:
-        specifier: ^1.0.15
-        version: 1.0.15(typescript@5.9.3)(vite@6.4.4(@types/node@22.20.5))
     devDependencies:
       '@types/react':
         specifier: ^19.0.0

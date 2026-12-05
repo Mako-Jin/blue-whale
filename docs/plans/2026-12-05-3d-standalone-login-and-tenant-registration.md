@@ -78,3 +78,36 @@
 - 迁移脚本在同表 `INSERT ... SELECT` 中计算主键可能触发目标表引用限制：改为 `SET` 变量后再插入。
 - PowerShell 5 解析 `-Dsurefire.failIfNoSpecifiedTests=false` 时截断参数：改用引号包裹。
 - 单测用非 BCrypt 字符串构造 `EncryptedPassword` 触发领域校验异常并污染后续 stub：改用合法 BCrypt 占位密文。
+
+## 七、2D / 3D 完全独立双入口（追加）
+
+### 需求
+
+- 2D（whale-platform）与 3D（whale-world）拆成两个独立应用；
+- 两边都要有切换入口；
+- 3D 使用同域子路径 `/world/`。
+
+### 改动
+
+- 2D 移除 `whale-world` 的 qiankun 注册与 `/world/*` 路由。
+- 菜单 `/world` 与顶栏「蓝鲸城 3D」按钮改为整页跳转到 `worldEntryUrl()`。
+- 3D 移除 qiankun 生命周期、vite 插件与 `vite-plugin-qiankun` 依赖，入口直接挂载 StandaloneRoot。
+- 3D 顶部 HUD 增加「返回工作台」，登录页增加「返回工作台」链接，均整页跳回 `platformEntryUrl()`。
+- 3D 传送门「进入」改为整页跳转到 2D 子应用（原 pushState 在独立应用下不会加载 2D）。
+
+### 切换地址
+
+| 场景 | 2D → 3D | 3D → 2D |
+| --- | --- | --- |
+| 生产（同域） | `/world/` | `/` |
+| 开发 | `//localhost:8124/` | `//localhost:8000/` |
+| 覆盖 | `VITE_SUBAPP_ENTRY_WORLD` | `VITE_PLATFORM_URL` |
+
+### 登录态
+
+- 同域下共享 HttpOnly 刷新 Cookie，跨应用整页跳转后各自静默续期；
+- 3D 已具备独立登录/注册页；2D 启动已有 `bootstrapAuth`。
+
+### 待做
+
+- 生产反代需确认 `/world/` 指向 whale-world 的 dist（原 qiankun entry 已要求同样托管）。

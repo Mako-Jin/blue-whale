@@ -1,6 +1,6 @@
 // 3D 独立登录页：不经过 2D 基座，直接在本应用内完成登录/注册
 //
-// 只在独立运行（非 qiankun）且未登录时渲染；登录成功后由 StandaloneRoot 挂载 3D 世界。
+// 未登录时由 StandaloneRoot 渲染；登录成功后挂载 3D 世界。
 
 import { useEffect, useState } from 'react';
 import { Alert, App as AntdApp, Button, Card, Form, Input, Segmented } from 'antd';
@@ -11,6 +11,7 @@ import {
   worldRegistrationPolicy,
   type WorldRegistrationPolicy,
 } from './worldAuth';
+import { platformEntryUrl } from './platformEntry';
 
 interface StandaloneLoginProps {
   /** 登录成功回调：由外层切换到 3D 世界 */
@@ -234,6 +235,13 @@ export function StandaloneLogin({ onSignedIn }: StandaloneLoginProps) {
               {mode === 'register' ? t.register : t.login}
             </Button>
           </Form.Item>
+          <Button
+            type="link"
+            block
+            onClick={() => window.location.assign(platformEntryUrl())}
+          >
+            {language === 'en-US' ? 'Back to workspace' : '返回工作台'}
+          </Button>
         </Form>
       </Card>
     </div>

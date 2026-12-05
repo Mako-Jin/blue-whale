@@ -1,8 +1,7 @@
-// 3D 独立运行时的登录态与认证请求
+// 3D 独立应用的登录态与认证请求
 //
-// qiankun 内嵌时 token 由基座注入，本模块不参与；只有直接访问 /world（8124/8125）
-// 时才走这里：登录、注册、静默续期与退出，存储口径与 2D 各应用一致
-// （accessToken 仅内存，刷新依赖 HttpOnly Cookie）。
+// 3D 已从 2D 基座拆出，不再由 qiankun 注入 token：本模块负责登录、注册、
+// 静默续期与退出，存储口径与 2D 各应用一致（accessToken 仅内存，刷新依赖 HttpOnly Cookie）。
 
 import {
   bootstrapAuth as sharedBootstrap,

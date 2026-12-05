@@ -161,13 +161,13 @@ import type { NpcChatHandle } from './npcchat';
 import type { ScreenLayerHandle } from './screen';
 
 export interface WorldOptions {
-  /** 是否运行在 qiankun 基座内（决定传送门「进入」是否跳转 2D） */
+  /** 是否允许传送门「进入」跳转 2D（3D 独立应用固定传 true） */
   poweredByQiankun: boolean;
-  /** 跳转到 2D 子应用路由（qiankun 劫持 pushState 触发 activeRule 切换） */
+  /** 跳转到 2D 子应用路由（独立应用由调用方整页跳转） */
   navigate: (route: string) => void;
-  /** 读取 accessToken（基座经 qiankun props 注入）；缺省时世界频道只跑本地模拟 */
+  /** 读取 accessToken（独立运行时由登录态注入）；缺省时世界频道只跑本地模拟 */
   getToken?: () => string | null;
-  /** 读取权限码（基座经 qiankun props 注入）；缺 sys:agent:chat 时 NPC 只回本地台词 */
+  /** 读取权限码（独立运行时由登录态注入）；缺 sys:agent:chat 时 NPC 只回本地台词 */
   getPermissions?: () => string[] | null;
 }
 export interface WorldHandle {

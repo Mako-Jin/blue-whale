@@ -21,8 +21,7 @@
     "antd": "^5.21.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "three": "^0.169.0",
-    "vite-plugin-qiankun": "^1.0.15"
+    "three": "^0.169.0"
   },
   "devDependencies": {
     "@types/react": "^19.0.0",

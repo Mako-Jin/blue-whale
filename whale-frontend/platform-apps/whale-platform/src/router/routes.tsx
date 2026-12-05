@@ -70,8 +70,8 @@ export const routes = [
       { path: 'mail/*', element: <SubAppContainer /> },
       // 知识助手（whale-agent 子应用，Wave 6.18a 接入基座）
       { path: 'agent/*', element: <SubAppContainer /> },
-      // 蓝鲸城 3D（whale-world 子应用，独立新域，不影响既有 2D 路由）
-      { path: 'world/*', element: <SubAppContainer /> },
+      // 蓝鲸城 3D 已拆为独立入口（/world/），不再作为 qiankun 子应用挂载；
+      // 2D 菜单与顶栏通过整页跳转进入，3D 内提供「返回工作台」。
     ],
   },
 ];

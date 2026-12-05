@@ -1,8 +1,7 @@
-// 蓝鲸城 3D 子应用根组件
+// 蓝鲸城 3D 根组件
 //
-// P0 边界（对 2D 零侵入）：本应用是独立子应用（/world，端口 8124），不调用任何后端
-// 接口、不改基座既有路由；传送门跳转 2D 子应用通过 window.history.pushState 走
-// qiankun 的 activeRule 切换（qiankun 2.x 劫持 pushState 会触发 reroute）。
+// 3D 已拆为独立应用（/world/，端口 8124）：不再由 2D 基座以 qiankun 加载，
+// 登录态由 StandaloneRoot 注入（内存 token + 权限码），2D 与 3D 之间通过整页跳转切换。
 //
 // HUD 覆盖层的 DOM 与事件由 world/city.ts 托管；本组件只负责结构与生命周期：
 // 挂载时 createWorld(host)，卸载时 dispose（three 场景 / 事件 / raf 全量回收）。
@@ -17,8 +16,9 @@ import { createWorld } from './world/city';
 import { ct } from './world/city-terms';
 import { getUiLanguage, languageButtonText, subscribeUiLanguage } from './world/uiLang';
 import type { WorldLanguage } from './world/uiLang';
+import { platformEntryUrl } from './platformEntry';
 
-/** 基座经 qiankun props 注入的能力（缺省时按独立站点运行） */
+/** 独立登录后注入的会话能力 */
 export interface AppProps {
   /** 读取 accessToken：有值才尝试连世界频道，否则只跑本地模拟 */
   getToken?: () => string | null;
@@ -44,13 +44,12 @@ export default function App({ getToken, getPermissions }: AppProps) {
     if (!host) {
       return undefined;
     }
-    const inQiankun = Boolean(
-      (window as unknown as { __POWERED_BY_QIANKUN__?: boolean }).__POWERED_BY_QIANKUN__,
-    );
     const world = createWorld(host, {
-      poweredByQiankun: inQiankun,
+      // 拆分后 3D 是独立应用，但城里的传送门仍需进入 2D 子应用：
+      // 固定允许跳转，并改为整页跳转（pushState 只会改地址，不会加载 2D 应用）。
+      poweredByQiankun: true,
       navigate: (route: string) => {
-        window.history.pushState(null, '', route);
+        window.location.assign(`${platformEntryUrl()}${route.replace(/^\/+/, '')}`);
       },
       getToken: () => tokenRef.current?.() ?? null,
       getPermissions: () => permRef.current?.() ?? null,
@@ -102,6 +101,17 @@ export default function App({ getToken, getPermissions }: AppProps) {
             aria-label={ct(language === 'en-US' ? '切换到中文' : '切换到英文')}
           >
             {languageButtonText(language)}
+          </button>
+          {/* 3D 独立应用与 2D 工作台是两个入口：此处整页跳回工作台 */}
+          <button
+            data-action="back-to-platform"
+            className="bww-lang"
+            type="button"
+            title={language === 'en-US' ? 'Back to workspace' : '返回工作台'}
+            aria-label={language === 'en-US' ? 'Back to workspace' : '返回工作台'}
+            onClick={() => window.location.assign(platformEntryUrl())}
+          >
+            {language === 'en-US' ? 'Workspace' : '返回'}
           </button>
         </div>
       </header>

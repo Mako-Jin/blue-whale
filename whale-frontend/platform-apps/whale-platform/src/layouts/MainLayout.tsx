@@ -41,6 +41,7 @@ import {
   menuConfig,
   localizedMenuLabel,
 } from '../router/menu';
+import { worldEntryUrl } from '../router/worldEntry';
 import { ThemeSwitcher } from '@bluewhale/whale-common-theme';
 
 const { Header, Sider, Content } = Layout;
@@ -76,6 +77,7 @@ const MENU_ICONS: Record<string, ReactNode> = {
   '/scene/manage': <AppstoreOutlined />,
   '/scene/bindings': <LinkOutlined />,
   '/scene/visibility': <EyeOutlined />,
+  '/world': <BankOutlined />,
 };
 
 export default function MainLayout() {
@@ -89,6 +91,9 @@ export default function MainLayout() {
   ]);
   const user = useCurrentUser();
   const imUnread = useImUnread(user?.permissions?.includes('sys:im:chat') ?? false);
+  /** 3D 独立入口：与菜单同权限码，点击后整页跳转（不再走基座路由） */
+  const canEnterWorld = user?.permissions?.includes('sys:world:browse') ?? false;
+  const enterWorld = () => window.location.assign(worldEntryUrl());
 
   const activeKey = location.pathname;
 
@@ -196,7 +201,14 @@ export default function MainLayout() {
           items={siderMenuItems}
           selectedKeys={[activeKey]}
           defaultOpenKeys={['/system', '/scene']}
-          onClick={({ key }) => navigate(key)}
+          onClick={({ key }) => {
+            // /world 是独立应用入口：整页跳转，保持基座与 3D 各自独立的运行态
+            if (key === '/world') {
+              enterWorld();
+              return;
+            }
+            navigate(key);
+          }}
           style={{ borderRight: 0 }}
         />
       </Sider>
@@ -217,6 +229,11 @@ export default function MainLayout() {
             items={getBreadcrumbItems(activeKey, t).map((title) => ({ title }))}
           />
           <Space className="platform-header-actions">
+            {canEnterWorld ? (
+              <Button type="text" icon={<BankOutlined />} onClick={enterWorld}>
+                {t('menu.world')}
+              </Button>
+            ) : null}
             <ThemeSwitcher compact />
             <LanguageSwitcher />
             <Dropdown
