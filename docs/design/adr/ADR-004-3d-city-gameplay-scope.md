@@ -52,9 +52,10 @@
 - 分区、建筑、权限码以 [city-zoning.md](../../specs/city-zoning.md) 为唯一清单；
   新增建筑必须先补清单与 `interior-layout` 配置，再进建模。
 - 内景配置由 `interior-layout.schema.json` + TS 类型 + CI 校验共同约束（P0.3）。
-- 性能预算以计划 §Phase 0 的初稿为基线，P0.4 定稿后写入 e2e 断言：
-  城池 draw call ≤420、单内景 ≤60、城池三角面 ≤600k、单建筑 GLB ≤400KB（核心殿 800KB）、
-  进殿到可操作 ≤800ms、1080p 中档 ≥30 FPS、首屏可交互 ≤2.5s。
+- 性能预算以 [performance-budget.md](../../specs/performance-budget.md) 为唯一口径：
+  `gate` 档（HD 630、1440×900）城池 DC ≤500、三角面 ≤600k、FPS ≥14；
+  `product` 档（1080p 中档）DC ≤420、FPS ≥30；内景 DC ≤60、三角面 ≤150k、
+  进殿到可操作 ≤800ms、单 GLB ≤400KB（核心殿 800KB）、首屏可交互 ≤2.5s。
 - 输入层保持「键盘 + 指针」抽象，不写触控实现；后续移动端只加适配层，不改空间逻辑。
 
 ### 2.3 备选方案与取舍

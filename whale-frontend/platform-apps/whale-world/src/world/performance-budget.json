@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "profiles": {
+    "gate": {
+      "name": "集显回归门禁",
+      "gpu": "Intel HD Graphics 630",
+      "viewport": "1440x900",
+      "quality": "auto",
+      "autoTune": true
+    },
+    "product": {
+      "name": "桌面产品线",
+      "gpu": "近三年独显 / 集显",
+      "viewport": "1920x1080",
+      "quality": "medium",
+      "autoTune": true
+    }
+  },
+  "city": {
+    "gate": {
+      "drawCallsMax": 500,
+      "trianglesMax": 600000,
+      "fpsMin": 14
+    },
+    "product": {
+      "drawCallsMax": 420,
+      "trianglesMax": 600000,
+      "fpsMin": 30
+    }
+  },
+  "interior": {
+    "drawCallsMax": 60,
+    "trianglesMax": 150000,
+    "enterToInteractiveMsMax": 800
+  },
+  "assets": {
+    "glbBytesMax": 409600,
+    "coreGlbBytesMax": 819200,
+    "coreModels": ["main-hall.glb", "side-hall.glb"]
+  },
+  "firstScreen": {
+    "interactiveMsMax": 2500
+  }
+}

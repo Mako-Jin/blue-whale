@@ -10,12 +10,14 @@
  * 关键：不带 --use-angle=swiftshader——真实 GPU（本机 Intel HD 630 即目标环境）。
  * 检测到软渲染立即失败，整份数据无效（集显口径下软渲染数字毫无意义）。
  *
- * 门禁口径（2026-11-25 真实 GLB 全量上屏后重采，旧 B8/B9 数字作废）：
+ * 门禁口径（2026-12-05 P0.4 定稿后）：
+ *   绝对阈值统一取自 whale-world/src/world/performance-budget.json，
+ *   本脚本额外保留「基线 × 余量」这一层机器相关回归保护：
  *   1. 资产证据：public/assets/models 下每个 .glb 都在 __bwwScene().assets 里
  *      ——静默兜底曾把两批换模失败冒充成功，必须有可编程证据（tri/DC 只看汇总不够）
- *   2. tri ≤ 600,000（真实 GLB 基线 294k，门禁线给 2 倍余量防资产膨胀）
- *   3. DC ≤ 基线 ×1.08（真实 GLB 后全城 ~510；视锥波动大，给 8% 余量）
- *   4. 静止 fps ≥ 14 且不低于基线 10%（HD 630 基准线 ~14.3，与 S8 结论持平）
+ *   2. tri ≤ 预算 city.gate.trianglesMax（600,000；真实 GLB 基线 294k，给 2 倍余量防资产膨胀）
+ *   3. DC ≤ 预算 city.gate.drawCallsMax（当前 500），且 ≤ 基线 ×1.08（真实 GLB 后全城 ~461）
+ *   4. 静止 fps ≥ 预算 city.gate.fpsMin（14）且不低于基线 10%（HD 630 基准线 ~16.5）
  *
  * 采样：出生点静置 26s（等 autoTune 渐进降档收敛，P6 后 ~20s 落稳），
  * 连采 3 轮取中位数。autoTune 保持开启——门禁测的就是「用户实际拿到的画质」。
@@ -29,10 +31,15 @@ const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODELS_DIR = join(HERE, '../../platform-apps/whale-world/public/assets/models');
 const BASELINE_FILE = join(HERE, 'world-perf-gate-baseline.json');
+const BUDGET_FILE = join(HERE, '../../platform-apps/whale-world/src/world/performance-budget.json');
 
-const TRI_MAX = 600_000;
+/* 绝对阈值以 P0.4 的 performance-budget.json 为唯一口径；
+   本脚本只保留「基线 × 余量」这一层机器相关回归保护。 */
+const budget = JSON.parse(readFileSync(BUDGET_FILE, 'utf8'));
+const TRI_MAX = budget.city.gate.trianglesMax;
+const DC_MAX = budget.city.gate.drawCallsMax;
 const DC_HEADROOM = 1.08;
-const FPS_MIN = 14;
+const FPS_MIN = budget.city.gate.fpsMin;
 const FPS_HEADROOM = 0.9;
 const RECORD = process.argv.includes('--record');
 
@@ -121,6 +128,7 @@ console.log('SAMPLE:', JSON.stringify({ fps, dc, tri, lvl, quality: rounds[0].qu
 
 /* 3. 硬指标 */
 ok(tri <= TRI_MAX, `tri ≤ ${TRI_MAX.toLocaleString()}（实际 ${Math.round(tri).toLocaleString()}）`);
+ok(dc <= DC_MAX, `DC ≤ 预算 ${DC_MAX}（实际 ${Math.round(dc)}）`);
 
 const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : null;
 if (RECORD || !baseline) {

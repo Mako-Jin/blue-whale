@@ -12,7 +12,8 @@
     "test": "vitest run",
     "gen:overview": "node scripts/gen-overview-types.mjs",
     "check:overview": "node scripts/gen-overview-types.mjs --check",
-    "check:interior": "node scripts/validate-interior-layout.mjs"
+    "check:interior": "node scripts/validate-interior-layout.mjs",
+    "check:assets": "node scripts/check-asset-budget.mjs"
   },
   "dependencies": {
     "@bluewhale/whale-auth": "workspace:*",
