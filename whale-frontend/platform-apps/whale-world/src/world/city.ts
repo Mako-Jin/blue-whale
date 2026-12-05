@@ -2057,6 +2057,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       persona.greeting = ready.report;
     } else if (active) {
       persona.greeting = active.remind;
+    } else if (
+      npc.def.id === 'musician-yue' &&
+      souvenirStorage &&
+      hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA)
+    ) {
+      // 曲牌已收：琴师记得这位听过全曲的客人，寒暄换一句
+      persona.greeting = ct('曲牌已收进琴谱了。往后夜里开台，主公只管来坐，台前第一位仍是主公的。');
     }
     npcChat.open(persona);
   }
