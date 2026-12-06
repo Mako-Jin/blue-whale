@@ -86,6 +86,16 @@ describe('INTERIOR_THEMES 主题表', () => {
     }
   });
 
+  it('九中枢殿各落三件主题陈设（P1.7 3D 落位）', () => {
+    const nine = [...ROYAL_KEYS].filter((key) => !key.endsWith('-pavilion'));
+    expect(nine).toHaveLength(9);
+    for (const key of nine) {
+      const theme = interiorTheme(key);
+      expect(theme.props, key).toHaveLength(3);
+      expect(new Set(theme.props).size, key).toBe(3);
+    }
+  });
+
   it('九中枢殿各有一个不重复的记忆点（不能两殿同一套陈设）', () => {
     const seen = new Set<string>();
     for (const key of ROYAL_KEYS) {
