@@ -20,7 +20,7 @@ export const MARKER_DIAMETER = 4.6;
  * <p>三层同速、只错相位的话，环距永远等宽，看着像靶盘；速度差一点点，
  * 环距就会慢慢拉开、追上，才像水面上几道互不相干的波。</p>
  */
-const RIPPLE_SPEEDS = [0.42, 0.36, 0.30];
+const RIPPLE_SPEEDS = [0.42, 0.36, 0.3];
 
 /** 相位错开，起点均匀铺开，与速度表写在一起，改层数不用两头对 */
 const RIPPLE_BANDS = RIPPLE_SPEEDS.map(
@@ -151,6 +151,12 @@ export function createWalkMarker(): WalkMarker {
     fragmentShader: FRAG,
     transparent: true,
     depthWrite: false,
+    /* 水膜跟路面几乎共面（御道 / 环路都在 y≈0.06~0.07），只靠抬高几厘米在远机位
+       一定会 z-fighting：深度精度按 1/z 分布，20 米外两厘米就是同一层。
+       polygon offset 把这片水膜的深度值整体往相机拉一点，配合外面的抬升才稳。 */
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
     side: THREE.DoubleSide,
     blending: THREE.NormalBlending,
   });

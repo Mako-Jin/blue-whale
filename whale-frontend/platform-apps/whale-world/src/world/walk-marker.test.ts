@@ -62,4 +62,17 @@ describe('walk-marker', () => {
     tick(marker, 120, false);
     expect(marker.state().visible).toBe(false);
   });
+
+  it('水膜材质带 polygon offset：跟路面共面时也要压过地砖', () => {
+    /* 2026-12-06 的"右键什么都没出来"就是这个：水膜在 y=0.06，环路也在 0.06、
+       御道 0.065/0.07，整片水被路面盖住。状态机全绿，人眼一片空。
+       抬高是 city.ts 的事（那儿能读到 terrainHeight），这里只钉住材质这一半。 */
+    const marker = createWalkMarker();
+    const plane = marker.root.children[0] as unknown as {
+      material: { polygonOffset: boolean; polygonOffsetUnits: number; depthWrite: boolean };
+    };
+    expect(plane.material.polygonOffset).toBe(true);
+    expect(plane.material.polygonOffsetUnits).toBeLessThan(0);
+    expect(plane.material.depthWrite).toBe(false);
+  });
 });

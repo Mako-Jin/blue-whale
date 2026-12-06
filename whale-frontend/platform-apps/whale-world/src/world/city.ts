@@ -3690,8 +3690,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   scene.add(marker.root);
 
   function showMarker(x: number, z: number) {
-    // 抬 6cm：贴太近会和地砖 z-fighting，抬太高又会"浮着"
-    marker.show(x, terrainHeight(x, z) + 0.06, z);
+    /* 抬 12cm：城内路面分三层——环路 0.06、横向御道 0.065、中轴御道 0.07。
+       原先按 6cm 抬，正好与环路共面、又被御道压住，于是"点了没反应"（水膜整片
+       埋在路面下，连 z-fighting 都看不见）。12cm 是压过最高一层路面再留 5cm；
+       walk-marker 的材质另挂了 polygon offset，远机位深度精度不够时也压得住。 */
+    marker.show(x, terrainHeight(x, z) + 0.12, z);
   }
 
   /* 自动行走状态机见 autowalk.ts（太近不起步 / 提前转向 / 按位移判卡住都有单测）；
