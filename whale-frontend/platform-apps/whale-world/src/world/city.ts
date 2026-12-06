@@ -16,7 +16,7 @@
  * TODO(P2)：拆分本文件的城墙/宫殿/天气等子系统为独立模块并补全类型。
  * ========================================================================== */
 import * as THREE from 'three';
-import { DEFAULT_AVATAR, createAvatar } from './avatar';
+import { createAvatar } from './avatar';
 import { loadProfile, saveProfile } from './profile';
 import { PET_PERSONA, createNpcs, npcPersona } from './npc';
 import { createWorldChannel } from './net';
@@ -100,6 +100,7 @@ import {
 } from './city-calendar';
 import { createClimateActions } from './city-climate-toolbar';
 import { createNpcLabels } from './city-npc-labels';
+import { createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -158,7 +159,6 @@ import {
 import { stepQualityTune } from './quality-tune';
 import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
-import { PeerRegistry, peerAppearance } from './peers';
 import { batchStaticContainer } from './static-batch';
 import { dumpSubtree, sceneStats } from './scene-probe';
 import {
@@ -202,7 +202,7 @@ import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharPanelHandle } from './charpanel';
-import type { Accessory, AvatarParams, HairStyle } from './avatar';
+import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
 import type { ScreenLayerHandle } from './screen';
 
@@ -2042,7 +2042,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const questUi = createQuestUi({
     quests,
     npcs,
-    labels: npcLabels,
+    /* 委托角标要「id → 名牌元素」这张表：npcLabels 是名片句柄，Map 在 .els 上。
+       直接塞句柄会让 labels.get 抛 TypeError，整页被 ErrorBoundary 接走。 */
+    labels: npcLabels.els,
     hud: questHud,
     playerPos: () => ({ x: player.pos.x, z: player.pos.z }),
     toast: showToast,
@@ -2119,65 +2121,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       })
     : null;
 
-  /**
-   * 其他玩家按 id 增量维护：联机模式下 peers 会随进出场景变化，
-   * 早期把数组与模型一一绑定（静态 map）在有人进场时就会漏人。
-   * 建/更/回收的顺序与显存回收口径见 peers.ts。
-   */
-  const peerRigs = new PeerRegistry({
-    create(peer) {
-      const look = peerAppearance(peer.id);
-      const rig = createAvatar({
-        ...DEFAULT_AVATAR,
-        name: peer.name,
-        robe: peer.robe as string,
-        hairStyle: look.hairStyle as HairStyle,
-        accessory: look.accessory as Accessory,
-        beard: look.beard,
-      });
-      rig.group.name = 'bww-peer';
-      scene.add(rig.group);
-      const el = document.createElement('div');
-      el.className = 'bww-nlabel is-peer';
-      // 昵称来自 WS 下行、可被其他玩家自设，只能走 textContent；
-      // 用 innerHTML 拼字符串会让 `<svg onload=...>` 这类昵称在本机执行脚本。
-      const nameEl = document.createElement('b');
-      nameEl.textContent = ct(peer.name);
-      const stateEl = document.createElement('span');
-      stateEl.textContent = ct('在线');
-      el.append(nameEl, stateEl);
-      labelsRoot.appendChild(el);
-      return { peer, rig, el, nameEl };
-    },
-    place(item, peer, dt) {
-      item.peer = peer;
-      item.rig.group.position.set(peer.x, terrainHeight(peer.x, peer.z), peer.z);
-      item.rig.group.rotation.y = peer.yaw;
-      item.rig.update(dt, peer.speed);
-    },
-    destroy(item) {
-      item.rig.dispose();
-      scene.remove(item.rig.group);
-      item.el.remove();
-    },
-  });
-
-  /**
-   * 重画他人名牌。
-   *
-   * <p>名字**照常过 ct()**：系统给的假路人（云中客 / 阿箬）在词表里有英文名，
-   * 真人昵称查不到词条就原样保留——「查不到即原文」这条规则让两者共用一条路径，
-   * 不必给 PeerState 加一个 "isFake" 标记。</p>
-   */
-  function paintPeerLabels(): void {
-    for (const item of peerRigs.values()) {
-      item.nameEl.textContent = ct(item.peer.name);
-    }
-  }
-
-  function syncPeerRigs(dt: number) {
-    peerRigs.sync(channel.peers, dt);
-  }
+  /* 其他玩家：模型 + 名牌的建 / 更 / 投影 / 回收（P5.2：已拆到 city-actors.ts） */
+  const peerActors = createPeerActors({ scene, labelsRoot, heightAt: terrainHeight });
 
   /* ---- 城图 ---- */
   const minimapCanvas = document.getElementById('bww-minimap');
@@ -2458,42 +2403,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     npcChat?.open(PET_PERSONA);
   }
 
-  /* ---- NPC 搭话 ---- */
-  let npcTalkCooldown = 0;
-  const npcSayTimers = new Set<number>();
-
-  function updateNpcTalk(dt: number) {
-    npcTalkCooldown -= dt;
-    // 正在问话：别让本地台词插进面板，也免得气泡跟着人走
-    if (npcTalkCooldown > 0 || disposed || npcChat?.isOpen()) {
-      return;
-    }
-    for (const n of npcs.list) {
-      const d = Math.hypot(player.pos.x - n.pos.x, player.pos.z - n.pos.z);
-      if (d > 5.2) {
-        continue;
-      }
-      const el = npcLabels.els.get(n.def.id);
-      if (el) {
-        let say = el.querySelector('.bww-nlabel-say');
-        if (!say) {
-          say = document.createElement('div');
-          say.className = 'bww-nlabel-say';
-          el.appendChild(say);
-        }
-        /* 走近时城民自己嘟囔的那句也要翻译：词条在 city-terms（lines 与身份同表） */
-        say.textContent = ct(n.def.lines[Math.floor(Math.random() * n.def.lines.length)]);
-        el.classList.add('is-talking');
-        const timer = window.setTimeout(() => {
-          el.classList.remove('is-talking');
-          npcSayTimers.delete(timer);
-        }, 4200);
-        npcSayTimers.add(timer);
-      }
-      npcTalkCooldown = 10;
-      return;
-    }
-  }
+  /* ---- NPC 搭话：走近时自说自话（P5.2：已拆到 city-actors.ts） ---- */
+  const npcTalk = createNpcTalkBubbles({
+    npcs: npcs.list,
+    labels: npcLabels.els,
+    player: () => player.pos,
+    paused: () => disposed || Boolean(npcChat?.isOpen()),
+  });
 
   /* ---- 每帧推进 NPC 与其他玩家 ---- */
   function updateActors(dt: number) {
@@ -2502,8 +2418,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     npcs.setTime(world.time);
     npcs.update(dt, terrainHeight);
     channel.update(dt);
-    syncPeerRigs(dt);
-    updateNpcTalk(dt);
+    peerActors.sync(channel.peers, dt);
+    npcTalk.update(dt);
     // 对话对象转身面向玩家（hold 状态下 npc.update 不再改朝向，这里接管）
     if (talkingId) {
       const npc = npcs.list.find((n) => n.def.id === talkingId);
@@ -2513,25 +2429,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         npc.handle.group.rotation.y = yaw;
       }
     }
-    updateTalkHint();
+    talkHint.update();
   }
 
-  /* ---- 走近提示：按 F 交谈 ---- */
-  const talkHint = document.getElementById('bww-talk-hint');
-  function updateTalkHint() {
-    if (!talkHint) {
-      return;
-    }
-    const npc = npcChat?.isOpen() ? null : nearestNpc();
-    if (npc) {
-      talkHint.innerHTML = ctf('按 <b>F</b> 与 {name} 交谈', {
-        name: `<span>${ct(npc.def.name)}</span>`,
-      });
-      talkHint.classList.add('bww-show');
-    } else {
-      talkHint.classList.remove('bww-show');
-    }
-  }
+  /* ---- 走近提示：按 F 交谈（P5.2：已拆到 city-actors.ts） ---- */
+  const talkHint = createTalkHint({
+    el: document.getElementById('bww-talk-hint'),
+    nearestNpc,
+    isChatOpen: () => Boolean(npcChat?.isOpen()),
+  });
 
   /* ---- 名字标签投影（剔除与淡出口径见 label-projection.ts） ---- */
   function projectLabel(el: HTMLElement, x: number, y: number, z: number, maxDist = 58) {
@@ -2565,10 +2471,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   function updateNameLabels() {
     npcLabels.update();
-    for (const item of peerRigs.values()) {
-      const gh = terrainHeight(item.peer.x, item.peer.z);
-      projectLabel(item.el, item.peer.x, gh + 2.95, item.peer.z, 50);
-    }
+    peerActors.project(projectLabel);
   }
 
   /* ==========================================================================
@@ -4254,7 +4157,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       relabelGuideStops();
       renderGuideHud();
       paintNpcLabels();
-      paintPeerLabels();
+      peerActors.paint();
       questUi.renderHud();
       npcChat?.relabel();
       charPanel?.relabel();
@@ -4984,11 +4887,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     interior.dispose();
     cleanups.forEach((fn) => fn());
     cleanups.length = 0;
-    /* toast / 鲸宝说话的定时器现在归 cityHud（它自己的 dispose 里清），
-       这里原先留着 `clearTimeout(toastTimer)` 两个已迁走的变量——运行到这一行
-       就是 ReferenceError，后面 charPanel/audio/cityScreens/npcs 的 dispose 全被跳过。 */
-    npcSayTimers.forEach((timer) => clearTimeout(timer));
-    npcSayTimers.clear();
+    /* toast / 鲸宝说话的定时器现在归 cityHud（它自己的 dispose 里清）；
+       NPC 搭话气泡的定时器随 city-actors 一起收。 */
+    npcTalk.dispose();
     charPanel?.destroy();
     charPanel = null;
     npcChat?.destroy();
@@ -5006,10 +4907,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     playerRig.dispose();
     npcs.dispose();
     channel.dispose();
-    for (const item of peerRigs.values()) {
-      item.rig.dispose();
-    }
-    peerRigs.clear();
+    peerActors.dispose();
     minimap?.dispose();
     cityHud.dispose();
     portalLabels.dispose();
