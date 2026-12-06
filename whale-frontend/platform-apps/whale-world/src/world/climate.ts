@@ -187,8 +187,12 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
     .lerp(SUN_NOON, smooth(h, 0, 0.4))
     .lerp(SUN_DUSK, duskF * 0.7);
 
-  frame.moonIntensity = lerp(0.55, 0, dayF);
-  frame.hemiIntensity = lerp(0.06, 0.2, dayF);
+  /* 夜间底光：原先 hemi 0.06 + 月 0.55 + env 0.55，实机画面平均亮度只有 4/255，
+     除了灯笼自己亮以外什么都看不见。抬到 0.11 / 0.78 / 0.64 后仍有明确的夜色
+     （天顶/地平线色不变），但屋瓦、路面、树冠能读出轮廓——灯再多也照不亮的
+     那些地方靠这三档兜住。 */
+  frame.moonIntensity = lerp(0.78, 0, dayF);
+  frame.hemiIntensity = lerp(0.11, 0.2, dayF);
   frame.hemiColor.copy(HEMI_NIGHT).lerp(HEMI_DAY, dayF);
   frame.starsOpacity = clamp(1 - dayF * 1.5, 0, 0.95) * (1 - haze * 0.9);
 
@@ -198,7 +202,7 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
 
   frame.lanternOn = 1 - dayF;
   frame.bloom = lerp(0.22, 0.7, frame.lanternOn);
-  frame.vignette = lerp(0.32, 0.55, frame.lanternOn);
+  frame.vignette = lerp(0.32, 0.44, frame.lanternOn);
   frame.shadowTint.copy(SHADOW_BASE).lerp(SHADOW_DUSK, duskF * 0.6);
   frame.tintBlend = lerp(0.22, 0.3, duskF);
 
@@ -223,7 +227,7 @@ export function computeSky(frame: SkyFrame, input: SkyInput): SkyFrame {
     .lerp(frame.sunColor, 0.35)
     .multiplyScalar(0.2 + dayF * 0.8);
   frame.cloudShade.setHex(0x9aa4b0).multiplyScalar(0.15 + dayF * 0.85);
-  frame.environmentIntensity = lerp(0.55, 0.85, dayF);
+  frame.environmentIntensity = lerp(0.64, 0.85, dayF);
   return frame;
 }
 

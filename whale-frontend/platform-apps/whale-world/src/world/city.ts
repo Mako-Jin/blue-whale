@@ -182,6 +182,7 @@ import {
   type DirSink,
 } from './autowalk';
 import { createWalkMarker } from './walk-marker';
+import { createLampField } from './night-lamps';
 import {
   MODEL_BASE,
   createSwapBatch,
@@ -200,7 +201,6 @@ import {
 } from './whale-pet';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
@@ -976,10 +976,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 4. 城墙
    * ========================================================================== */
   const merlonMatrices: THREE.Matrix4[] = [];
-  const _q = new THREE.Quaternion();
-  const _m4 = new THREE.Matrix4();
-  const _v3 = new THREE.Vector3();
-  const _s3 = new THREE.Vector3(1, 1, 1);
 
   /* ==========================================================================
    * 城门楼合批设施（视觉合并批4）
@@ -1839,92 +1835,34 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }),
   );
 
-  // 灯笼：沿御道两侧，从外城南门内缘走到皇城与内城墙之间。  // P3 改造：原来是每根灯柱 3 个独立 Mesh（≈120 DC），现全部实例化（≤5 DC），
-  // 灯体几何异步升级为 GLB（纸罩/帽/流苏，tools/blender/build_props.py）。
-  {
-    // 皇城内（含广场）不放；内城墙带（墙心 ±10）也跳过，避免灯柱插在墙上
-    const ROYAL_CLEAR = CITY_GEOMETRY.royalWall + 4;
-    const INNER_LO = INNER - 10;
-    const INNER_HI = INNER + 10;
-    const GAP = 16;
-    const count = Math.floor(((OUTER - 6) * 2) / GAP) + 1;
-    const slots: [number, number][] = [];
-    for (let i = 0; i < count; i++) {
-      const z = OUTER - 6 - i * GAP;
-      for (const s of [-1, 1]) {
-        const px = s * 7.4;
-        const az = Math.abs(z);
-        if (az < ROYAL_CLEAR || (az > INNER_LO && az < INNER_HI)) continue;
-        slots.push([px, z]);
-      }
-    }
-    const poleGeo = new THREE.CylinderGeometry(0.11, 0.15, 4.6, 8);
-    poleGeo.translate(0, 2.3, 0); // 底部锚点
-    const ballGeo = new THREE.SphereGeometry(0.38, 12, 10);
-    ballGeo.scale(1, 1.28, 1); // 原点=灯球挂点（y≈4.85），GLB 同原点
-    const glowGeo = new THREE.SphereGeometry(1.15, 12, 10);
-    const poles = new THREE.InstancedMesh(poleGeo, matWood, slots.length);
-    const bodies = new THREE.InstancedMesh(ballGeo, matLantern, slots.length);
-    const glows = new THREE.InstancedMesh(glowGeo, matLanternGlow, slots.length);
-    poles.castShadow = true;
-    slots.forEach(([px, z], i) => {
-      _q.identity();
-      _v3.set(px, 0, z);
-      _s3.set(1, 1, 1);
-      _m4.compose(_v3, _q, _s3);
-      poles.setMatrixAt(i, _m4);
-      _v3.set(px, 4.85, z);
-      _m4.compose(_v3, _q, _s3);
-      bodies.setMatrixAt(i, _m4);
-      glows.setMatrixAt(i, _m4);
-    });
-    cityGroup.add(poles, bodies, glows);
-
-    // GLB 升级（low 档不换，e2e 路径零变化）：paper 件换灯体几何、wood 件补挂帽/流苏。
-    // 材质仍用共享 matLantern/matGlow——夜间点亮逻辑自动生效。
-    if (quality !== 'low') {
-      new GLTFLoader().load(
-        `${MODEL_BASE}/lantern.glb`,
-        (gltf) => {
-          const byName = new Map<string, THREE.BufferGeometry[]>();
-          gltf.scene.traverse((o) => {
-            const mesh = o as THREE.Mesh;
-            if (mesh.isMesh) {
-              const name = (mesh.material as THREE.MeshStandardMaterial).name || '';
-              const key = name.startsWith('paper') ? 'paper' : 'wood';
-              const list = byName.get(key);
-              if (list) list.push(mesh.geometry);
-              else byName.set(key, [mesh.geometry]);
-            }
-          });
-          const paper = byName.get('paper');
-          if (paper?.length) {
-            const merged = mergeGeometries(paper, false);
-            if (merged) {
-              bodies.geometry.dispose();
-              bodies.geometry = merged as THREE.SphereGeometry;
-            }
-          }
-          const wood = byName.get('wood');
-          if (wood?.length) {
-            const merged = mergeGeometries(wood, false);
-            if (merged) {
-              const caps = new THREE.InstancedMesh(merged, matWood, bodies.count);
-              caps.name = 'prop-lantern-caps'; // e2e 诊断：存在即说明 GLB 升级回调已执行
-              for (let i = 0; i < bodies.count; i++)
-                (bodies.getMatrixAt(i, _m4), caps.setMatrixAt(i, _m4));
-              caps.instanceMatrix.needsUpdate = true;
-              cityGroup.add(caps);
-            }
-          }
-        },
-        undefined,
-        () => {
-          /* 加载失败静默：程序化椭球灯体兜底 */
-        },
-      );
-    }
-  }
+  /* ---- 夜间灯柱（Blender 资产 lamp.glb：八角石座 + 收分木柱 + 托板 + 灯笼） ----
+   * 落位与实例化都在 ./night-lamps（落位规则有单测）：中轴与东西御道、环城十二坊
+   * 的坊间空档、皇城广场外圈，合计四十余盏。灯本身不发光，地面照明靠同模块的
+   * 加法光池——四十多盏真点光源，集显扛不住。 */
+  /* 灯柱的木件/石座用「灯的专用副本」材质：夜里给一点自发光。用全城共享的
+     matWood 不行——那会把所有木构都点亮；不给自发光也不行——实机上夜里只剩
+     一颗悬空的灯笼，柱子完全看不见（这一版就踩了）。 */
+  const matLampWood = matWood.clone();
+  matLampWood.emissive = new THREE.Color(0x4a2a12);
+  const matLampStone = matStone.clone();
+  matLampStone.emissive = new THREE.Color(0x2a2620);
+  const lampField = createLampField({
+    geo: {
+      outerWall: OUTER,
+      innerWall: INNER,
+      ringRoadRadius: RING_R,
+      royalWall: CITY_GEOMETRY.royalWall,
+    },
+    stone: matLampStone,
+    wood: matLampWood,
+    paper: matLantern,
+    glow: matLanternGlow,
+    useModel: quality !== 'low',
+    modelBase: MODEL_BASE,
+  });
+  /* 直接挂场景而不是 cityGroup：光池是加法混合的独立实例，不参与静态合批 */
+  scene.add(lampField.root);
+  cleanups.push(lampField.dispose);
 
   /* ---- 传送门 ----
    * P7：12 座 × 4 mesh = 48 DC → 4 DC。石台（共用 matStone）与地面辉光
@@ -3267,6 +3205,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 灯笼夜间点亮
     matLantern.color.copy(LANTERN_BASE).lerp(LANTERN_LIT, f.lanternOn);
     matLanternGlow.opacity = 0.05 + f.lanternOn * 0.2;
+    /* 灯脚下的地面光池：强度跟灯笼同步（白天全灭），整城一次 draw call */
+    lampField.setNight(f.lanternOn);
+    /* 灯柱本体跟着亮：不给自发光，夜里就只剩一颗悬空的灯笼 */
+    matLampWood.emissiveIntensity = 0.15 + f.lanternOn * 0.85;
+    matLampStone.emissiveIntensity = 0.1 + f.lanternOn * 0.45;
 
     /* 门楼檐灯的照明：一盏点光跟到最近的门楼外侧，50m 内才点（超出即熄灭）。
      * 灯位取门楼中轴外 7m、高 13m——城台立面、匾额、门洞上沿都在照射角内。 */

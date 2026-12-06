@@ -30,7 +30,7 @@ describe('climate', () => {
     expect(frame.sunIntensity).toBeCloseTo(0.05, 6);
     expect(frame.starsOpacity).toBeCloseTo(0.95, 6);
     expect(frame.lanternOn).toBeCloseTo(1, 6);
-    expect(frame.moonIntensity).toBeCloseTo(0.55, 6);
+    expect(frame.moonIntensity).toBeCloseTo(0.78, 6);
     // 夜间 env 换月亮方向：与太阳（在地下）反向，才能在天空里看到月盘
     expect(frame.envSunDir.y).toBeGreaterThan(0.9);
     expect(frame.envSunIntensity).toBeCloseTo(0.15, 6);

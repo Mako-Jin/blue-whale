@@ -60,10 +60,11 @@ const median = (xs) => {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* 期望资产清单：直接读磁盘模型目录，加资产忘更新脚本也不会漏判。
-   例外：tree.glb / lantern.glb 走「几何换装进既有 InstancedMesh」路径，
+   例外：tree.glb / lantern.glb / lamp.glb 走「几何换装进既有 InstancedMesh」路径，
    场景里不会出现以文件名命名的网格——它们的证据是换装成功后打的
-   prop-tree-* / prop-lantern-caps 标记（见 city.ts），单独断言。 */
-const PROP_EVIDENCE = ['tree.glb', 'lantern.glb'];
+   prop-tree-* / prop-lamp-* 标记（见 night-lamps.ts），单独断言。
+   注：lantern.glb 的灯笼件已经被整根灯柱的 lamp.glb 吸收，前者只留作历史资产。 */
+const PROP_EVIDENCE = ['tree.glb', 'lantern.glb', 'lamp.glb'];
 const expectedGlbs = existsSync(MODELS_DIR)
   ? readdirSync(MODELS_DIR).filter((f) => f.endsWith('.glb') && !PROP_EVIDENCE.includes(f))
   : [];
@@ -77,7 +78,10 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errs = [];
 page.on('pageerror', (e) => errs.push(e.message));
 await page.addInitScript(() => {
-  localStorage.setItem('bww.avatar.v1', JSON.stringify({ name: '门禁', robe: '#3f8fce', beard: false }));
+  localStorage.setItem(
+    'bww.avatar.v1',
+    JSON.stringify({ name: '门禁', robe: '#3f8fce', beard: false }),
+  );
 });
 await page.goto(BASE, { waitUntil: 'load' });
 
@@ -105,13 +109,23 @@ for (let i = 0; i < 10; i++) {
   if (scene && expectedGlbs.every((f) => scene.assets[`${f}`])) break;
 }
 const missing = expectedGlbs.filter((f) => !scene?.assets?.[f]);
-ok(missing.length === 0,
-  `模型资产 ${expectedGlbs.length} 个全部上屏${missing.length ? `（缺 ${missing.join(',')}）` : ''}`);
+ok(
+  missing.length === 0,
+  `模型资产 ${expectedGlbs.length} 个全部上屏${missing.length ? `（缺 ${missing.join(',')}）` : ''}`,
+);
 const propKeys = Object.keys(scene?.assets ?? {}).filter((k) => k.startsWith('prop-'));
-ok(propKeys.includes('prop-tree-trunk') && propKeys.includes('prop-tree-leaf'),
-  `树形 GLB 换装成功（${propKeys.filter((k) => k.startsWith('prop-tree')).join(', ') || '无'}）`);
-ok(propKeys.includes('prop-lantern-caps'),
-  `灯笼 GLB 换装成功（${propKeys.includes('prop-lantern-caps') ? 'prop-lantern-caps' : '无'}）`);
+ok(
+  propKeys.includes('prop-tree-trunk') && propKeys.includes('prop-tree-leaf'),
+  `树形 GLB 换装成功（${propKeys.filter((k) => k.startsWith('prop-tree')).join(', ') || '无'}）`,
+);
+/* 路灯整根（八角石座 + 收分木柱 + 托板 + 灯笼）由 lamp.glb 换进来：三份材质各一个
+   InstancedMesh。少一份就说明换装回调没跑或几何按材质分桶失败——那时柱子只剩
+   兜底圆柱、灯笼摊在柱底（实机就这样漏过一版）。 */
+
+const lampParts = ['prop-lamp-stone', 'prop-lamp-wood', 'prop-lamp-paper'].filter((k) =>
+  propKeys.includes(k),
+);
+ok(lampParts.length === 3, `路灯 GLB 换装成功（${lampParts.join(',') || '无'}）`);
 
 /* 2. 静止采样：出生点静置后连采多轮取中位数
    静置 26s 而不是 9s：autoTune 渐进降档到稳态（P6 后 ~20s 落满四档），
@@ -129,7 +143,10 @@ const fps = pick('fps');
 const dc = pick('drawCalls');
 const tri = pick('triangles');
 const lvl = rounds[0].tuneLevel;
-console.log('SAMPLE:', JSON.stringify({ fps, dc, tri, lvl, quality: rounds[0].quality, dpr: rounds[0].dpr }));
+console.log(
+  'SAMPLE:',
+  JSON.stringify({ fps, dc, tri, lvl, quality: rounds[0].quality, dpr: rounds[0].dpr }),
+);
 
 /* 3. 硬指标 */
 ok(tri <= TRI_MAX, `tri ≤ ${TRI_MAX.toLocaleString()}（实际 ${Math.round(tri).toLocaleString()}）`);
@@ -138,20 +155,34 @@ ok(dc <= DC_MAX, `DC ≤ 预算 ${DC_MAX}（实际 ${Math.round(dc)}）`);
 const baseline = existsSync(BASELINE_FILE) ? JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) : null;
 if (RECORD || !baseline) {
   if (!baseline) console.log('无基线文件，本轮采样写入基线（--record 可强制重采）');
-  writeFileSync(BASELINE_FILE, JSON.stringify({
-    gpu: gpu.renderer,
-    viewport: '1440x900',
-    fps, dc: Math.round(dc), tri: Math.round(tri),
-    tuneLevel: lvl,
-    recordedAt: new Date().toISOString(),
-  }, null, 2) + '\n');
+  writeFileSync(
+    BASELINE_FILE,
+    JSON.stringify(
+      {
+        gpu: gpu.renderer,
+        viewport: '1440x900',
+        fps,
+        dc: Math.round(dc),
+        tri: Math.round(tri),
+        tuneLevel: lvl,
+        recordedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    ) + '\n',
+  );
   console.log(`基线已写入 ${BASELINE_FILE}`);
-  console.log(`  fps=${fps.toFixed(1)} dc=${Math.round(dc)} tri=${Math.round(tri)}（此后门禁按此对比）`);
+  console.log(
+    `  fps=${fps.toFixed(1)} dc=${Math.round(dc)} tri=${Math.round(tri)}（此后门禁按此对比）`,
+  );
 } else {
   const dcMax = baseline.dc * DC_HEADROOM;
   const fpsFloor = Math.max(FPS_MIN, baseline.fps * FPS_HEADROOM);
   ok(dc <= dcMax, `DC ≤ 基线 ${baseline.dc}×1.08=${Math.round(dcMax)}（实际 ${Math.round(dc)}）`);
-  ok(fps >= fpsFloor, `fps ≥ ${fpsFloor.toFixed(1)}（基线 ${baseline.fps.toFixed(1)}，实际 ${fps.toFixed(1)}，档位 lvl${lvl}）`);
+  ok(
+    fps >= fpsFloor,
+    `fps ≥ ${fpsFloor.toFixed(1)}（基线 ${baseline.fps.toFixed(1)}，实际 ${fps.toFixed(1)}，档位 lvl${lvl}）`,
+  );
 }
 
 /* 4. 加载期无未捕获异常 */
