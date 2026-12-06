@@ -50,6 +50,8 @@ export const INTERIOR_SIZE = { w: 18, d: 14, h: 7 };
 /** 门洞（南墙中央）：宽 3.6、高 4.2，够第三人称相机跟着进出 */
 const DOOR_W = 3.6;
 const DOOR_H = 4.2;
+/** 门扇全开时的内摆角（弧度，约 77°） */
+const DOOR_SWING = 1.35;
 
 /** 墙厚（米）。薄墙省顶点，但太薄会让相机贴墙时穿帮，0.4 是能挡住的最小值 */
 const WALL_T = 0.4;
@@ -66,6 +68,20 @@ const COURT_COLORS: Record<
 
 /** 主屏风落位（局部坐标）：公案之后、后墙之前 */
 export const INTERIOR_SCREEN = { x: 0, y: 1.9, z: -5.2 };
+
+/**
+ * 角色离殿门的距离 → 门扇开度（P4.1「门自动开合」）。
+ *
+ * <p>5 米内全开、9 米外全关，中间线性；写死两档距离而不是按帧判定，
+ * 是为了让测试能直接验证，也避免玩家在门槛来回走时门扇抖动。</p>
+ */
+export function doorOpenAmount(distance: number): number {
+  const OPEN_AT = 5;
+  const CLOSE_AT = 9;
+  if (distance <= OPEN_AT) return 1;
+  if (distance >= CLOSE_AT) return 0;
+  return (CLOSE_AT - distance) / (CLOSE_AT - OPEN_AT);
+}
 
 /**
  * 东耳房（P4.2 多房间首批）：主厅东墙外一间 6×5 米小屋，经 2.4 米门洞相通。
@@ -125,6 +141,10 @@ export interface InteriorHandle {
   setIncense: (on: boolean) => void;
   /** 香炉前的交互点（世界坐标） */
   incenseSpot: () => { x: number; z: number; radius: number };
+  /** 殿门开度：0 关 / 1 全开（P4.1 门自动开合） */
+  setDoorOpen: (open: number) => void;
+  /** 殿门中心（世界坐标；按玩家距离决定开合） */
+  doorSpot: () => { x: number; z: number };
   dispose: () => void;
 }
 
@@ -468,6 +488,29 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   put(matPillar, box(0.34, DOOR_H, 0.5, -DOOR_W / 2 - 0.1, DOOR_H / 2, D / 2));
   put(matPillar, box(0.34, DOOR_H, 0.5, DOOR_W / 2 + 0.1, DOOR_H / 2, D / 2));
   put(matPillar, box(DOOR_W + 0.9, 0.4, 0.5, 0, DOOR_H + 0.1, D / 2));
+
+  /* ---------------------------------------------------------------- 门扇（P4.1） */
+  // 两扇木门挂在门洞两侧；玩家靠近向内开，走远再合上
+  const doorLeaves: Array<{ pivot: THREE.Group; dir: number }> = [];
+  {
+    const leafW = DOOR_W / 2;
+    const leafH = DOOR_H - 0.1;
+    for (const sx of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(sx * (DOOR_W / 2), 0, D / 2);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW, leafH, 0.12), matWoodDark);
+      // 门扇自门框向门洞中央展开；pivot 转动时整扇向内摆
+      leaf.position.set(-sx * (leafW / 2), leafH / 2, 0);
+      leaf.castShadow = true;
+      leaf.receiveShadow = true;
+      pivot.add(leaf);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 12), matGold);
+      ring.position.set(-sx * (leafW - 0.45), 2.3, 0.08);
+      pivot.add(ring);
+      group.add(pivot);
+      doorLeaves.push({ pivot, dir: sx });
+    }
+  }
 
   /* ---------------------------------------------------------------- 东耳房（P4.2） */
   {
@@ -933,6 +976,15 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     incenseSpot() {
       const spot = world(incenseX, incenseZ);
       return { x: spot.x, z: spot.z, radius: 2 };
+    },
+    setDoorOpen(open: number) {
+      const t = Math.max(0, Math.min(1, open));
+      for (const leaf of doorLeaves) {
+        leaf.pivot.rotation.y = -leaf.dir * t * DOOR_SWING;
+      }
+    },
+    doorSpot() {
+      return world(0, D / 2);
     },
     spawn() {
       /* 门内 6 米、面朝殿内（-z）。

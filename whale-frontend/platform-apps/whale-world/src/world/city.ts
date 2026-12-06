@@ -28,7 +28,7 @@ import { mountNpcChat } from './npcchat';
 import { createGlyphs } from './glyphs';
 import { createWorldMetrics, type GlyphCard, type GlyphTone } from './metrics';
 import { createDataHall, type HallData } from './datahall';
-import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
+import { createInterior, doorOpenAmount, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createHallOverview } from './halls';
 import { OVERVIEW_HALLS } from './halls';
 import { createSpeech } from './speech';
@@ -520,6 +520,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearbyIncense = false;
   /** 每帧算出的"茶楼二层茶桌是否在交互范围内"（P3.4） */
   let nearbyTea = false;
+  /** 殿门当前开度（P4.1 门自动开合，按玩家距离平滑） */
+  let doorOpen = 0;
   /** 南御道灯会：当晚是否已经提示过起灯（P4.5） */
   let lanternFairSeen = false;
   /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
@@ -4005,6 +4007,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const incense = interior.incenseSpot();
       nearbyIncense =
         Math.hypot(incense.x - player.pos.x, incense.z - player.pos.z) <= incense.radius;
+      // 殿门随距离自动开合：5 米内全开、9 米外全关，平滑过渡
+      const door = interior.doorSpot();
+      const doorDist = Math.hypot(door.x - player.pos.x, door.z - player.pos.z);
+      doorOpen += (doorOpenAmount(doorDist) - doorOpen) * Math.min(1, clock.dt * 6);
+      interior.setDoorOpen(doorOpen);
       nearbyHallEntry = null;
       nearbyGate = null;
       nearbyClassic = false;
