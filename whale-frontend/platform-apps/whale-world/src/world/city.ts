@@ -79,7 +79,8 @@ import {
 } from './climate';
 import { createWeatherFx } from './weather-fx';
 import { buildPortals, type PortalSpec } from './portals';
-import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hud-text';
+import { SEASONS, WEATHER } from './hud-text';
+import { createCityHud } from './city-hud';
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './city-wall';
 import { dayFractionOf, nextWorldTime } from './world-clock';
@@ -167,6 +168,7 @@ import {
   updateAutoWalkGuard as updateAutoWalkGuardImpl,
   type DirSink,
 } from './autowalk';
+import { createWalkMarker } from './walk-marker';
 import {
   MODEL_BASE,
   createSwapBatch,
@@ -3014,28 +3016,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 13. HUD
    * ========================================================================== */
-  const hudTime = document.getElementById('bww-hud-time')!;
-  const hudDate = document.getElementById('bww-hud-date')!;
-  const petBubble = document.getElementById('bww-pet-bubble')!;
-  const petText = document.getElementById('bww-pet-text')!;
   const portalHint = document.getElementById('bww-portal-hint')!;
   const portalPanel = document.getElementById('bww-portal-panel')!;
   const portalList = document.getElementById('bww-portal-list')!;
-  const toast = document.getElementById('bww-toast')!;
-  const toastTitle = document.getElementById('bww-toast-title')!;
-  const toastSub = document.getElementById('bww-toast-sub')!;
-  const hudOnline = document.getElementById('bww-hud-online');
   const guideHud = document.getElementById('bww-guide');
 
-  /* 时辰 / 季候 / 天象词表与 HUD 文案见 hud-text.ts */
+  /* 时辰 / 季候 / 天象词表与 HUD 文案见 hud-text.ts；
+     HUD 三槽位、toast 与小鲸宝气泡已拆到 city-hud.ts（P5.2） */
+  // 与拆分前一致按 id 全局查（HUD 在页面根、3D 宿主之外），避免宿主作用域漏查
+  const cityHud = createCityHud(document);
 
-  let toastTimer = 0;
   function showToast(title: string, sub = '') {
-    toastTitle.textContent = title;
-    toastSub.textContent = sub;
-    toast.classList.add('bww-show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('bww-show'), 2600);
+    cityHud.showToast(title, sub);
   }
 
   const WHALE_LINES = [
@@ -3049,12 +3041,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     '主公，走累了就在石阶上坐一会儿吧。',
   ];
   let whaleTimer = 6;
-  let whaleSayTimer = 0;
   function whaleSay(text: string) {
-    petText.textContent = text;
-    petBubble.classList.add('bww-show');
-    clearTimeout(whaleSayTimer);
-    whaleSayTimer = setTimeout(() => petBubble.classList.remove('bww-show'), 5200);
+    cityHud.petSay(text);
   }
 
   /* ---- 带路导览：小鲸宝领着绕八方宫署走一圈，最后进数枢殿 ---- */
@@ -3650,49 +3638,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const nav = createNavGrid(BLOCKERS, { bound: OUTER - 4 });
   const autoWalk = createAutoWalkState();
 
-  /* ---- 目的地光环：落地一圈脉冲 + 一道淡光柱，让"点哪儿"有回执 ----
-   * 尺寸是实机截图调出来的：最初 0.82~1.06 米、纯青色 0.9 的半透明环，
-   * 在草地上几乎看不见（颜色被地面吃掉），等于没有反馈。现在做成"厚环 + 外发光"，
-   * 外圈用 additive 混出光晕，远一点也认得出落点在哪。 */
-  const markerMats: THREE.MeshBasicMaterial[] = [];
-  const markerRoot = new THREE.Group();
-  markerRoot.visible = false;
-  /** 造标记材质：基础透明度记在 userData 上，淡入淡出时按比例缩放（各层不同） */
-  const mkMat = (baseOpacity: number, additive = false) => {
-    const m = new THREE.MeshBasicMaterial({
-      color: 0x9ff0ff,
-      transparent: true,
-      opacity: baseOpacity,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    });
-    m.userData.baseOpacity = baseOpacity;
-    markerMats.push(m);
-    return m;
-  };
-  const markerRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.26, 56), mkMat(0.9));
-  markerRing.rotation.x = -Math.PI / 2;
-  const markerHalo = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.46, 56), mkMat(0.55, true));
-  markerHalo.rotation.x = -Math.PI / 2;
-  markerHalo.position.y = 0.01;
-  const markerCore = new THREE.Mesh(new THREE.CircleGeometry(0.34, 28), mkMat(0.4));
-  markerCore.rotation.x = -Math.PI / 2;
-  markerCore.position.y = 0.02;
-  const markerBeam = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.44, 6, 16, 1, true),
-    mkMat(0.2, true),
-  );
-  markerBeam.position.y = 3;
-  markerRoot.add(markerRing, markerHalo, markerCore, markerBeam);
+  /* ---- 目的地水波纹：落地一汪水，让"点哪儿"有回执 ----
+   * 早先是「厚环 + 一道淡光柱」，光柱在草地上像根柱子戳着，俯视还盖住落点，夜里尤其扎眼。
+   * 现在换成水波纹（中心亮斑 + 驻水圈 + 三层外扩涟漪，全在 walk-marker.ts 的一个
+   * shader 平面里算，1 个 draw call）。这里只留定位与淡入淡出。 */
+  const marker = createWalkMarker();
+  const markerRoot = marker.root;
   scene.add(markerRoot);
 
   /** 标记透明度：出发淡入，抵达/取消淡出 */
   let markerFade = 0;
+  /** 调试/截图用：把标记钉在场上不随自动行走淡出（`__bwwMarkerShow` 置位） */
+  let markerHold = false;
 
   function showMarker(x: number, z: number) {
-    markerRoot.position.set(x, terrainHeight(x, z) + 0.04, z);
-    markerRoot.visible = true;
+    // 抬 6cm：贴太近会和地砖 z-fighting，抬太高又会"浮着"
+    marker.show(x, terrainHeight(x, z) + 0.06, z);
     markerFade = 0.001;
   }
 
@@ -3700,20 +3661,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (!markerRoot.visible) {
       return;
     }
-    const target = autoWalk.active ? 1 : 0;
+    const target = autoWalk.active || markerHold ? 1 : 0;
     markerFade += (target - markerFade) * Math.min(1, dt * 6);
-    if (!autoWalk.active && markerFade < 0.02) {
+    if (target === 0 && markerFade < 0.02) {
       markerRoot.visible = false;
       return;
     }
-    const pulse = 1 + Math.sin(clock.t * 5) * 0.07;
-    // 环是绕 x 轴躺平的，局部 x/y 就对应世界 x/z，所以缩 x/y 才是"绕地扩大"
-    markerRing.scale.set(pulse, pulse, 1);
-    markerHalo.scale.set(pulse, pulse, 1);
-    markerRing.rotation.z += dt * 0.7;
-    for (const m of markerMats) {
-      m.opacity = m.userData.baseOpacity * markerFade;
-    }
+    marker.update(clock.t, markerFade);
   }
 
   /* 自动行走状态机见 autowalk.ts（太近不起步 / 提前转向 / 按位移判卡住都有单测）；
@@ -4096,37 +4050,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  /* ---- HUD 三槽位缓存（S8 性能批）：时间串每模拟分钟才变一次，天气/季候只在天象
-     切换时变，在线人数只在人手进出时变——每帧拼串再写 textContent 纯属浪费。
-     语言切换会改 ct()/ctf() 的输出，缓存自然失效，无需另接 relabel。 */
-  let hudTimeCache = '';
-  let hudDateCache = '';
-  let hudOnlineCache = '';
-  let hudOnlineModeCache = '';
-
   function updateHUD() {
-    const timeText = hudClockText(world.time);
-    if (timeText !== hudTimeCache) {
-      hudTime.textContent = timeText;
-      hudTimeCache = timeText;
-    }
-    const dateText = hudDateText(world.season, world.weather);
-    if (dateText !== hudDateCache) {
-      hudDate.textContent = dateText;
-      hudDateCache = dateText;
-    }
-    if (hudOnline) {
-      const onlineText = hudOnlineText(channel.peers.length + 1, npcs.list.length, channel.mode);
-      if (onlineText !== hudOnlineCache) {
-        hudOnline.textContent = onlineText;
-        hudOnlineCache = onlineText;
-      }
-      // 模式切换要单独跟：人数不变（如 1 人）时单机↔联机也得变色
-      if (channel.mode !== hudOnlineModeCache) {
-        hudOnline.classList.toggle('is-online', channel.mode === 'ws');
-        hudOnlineModeCache = channel.mode;
-      }
-    }
+    cityHud.update({
+      time: world.time,
+      season: world.season,
+      weather: world.weather,
+      online: channel.peers.length + 1,
+      npcCount: npcs.list.length,
+      mode: channel.mode,
+    });
   }
 
   function updateWeather(dt: number) {
@@ -4806,8 +4738,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       x: Number(markerRoot.position.x.toFixed(2)),
       z: Number(markerRoot.position.z.toFixed(2)),
       fade: Number(markerFade.toFixed(2)),
-      opacity: Number((markerMats[0]?.opacity ?? 0).toFixed(2)),
+      // 水波纹的实绘透明度（uniform），等于 fade；旧字段名保留给已有断言
+      opacity: Number(marker.material.uniforms.uFade.value.toFixed(2)),
     });
+    /* 把标记钉在指定点：外观走查/截图用（正常玩要它随抵达淡出，所以只在 debug 下开） */
+    window.__bwwMarkerShow = (x: number, z: number) => {
+      showMarker(x, z);
+      markerHold = true;
+      return true;
+    };
+    window.__bwwMarkerRelease = () => {
+      markerHold = false;
+      return true;
+    };
     /* 世界点 → 屏幕像素：e2e 要用真正的鼠标右键（而不是直接调函数）验证事件绑定 */
     window.__bwwScreenOf = (x: number, z: number) => {
       const v = new THREE.Vector3(x, terrainHeight(x, z), z).project(camera);
@@ -5118,6 +5061,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     peerRigs.clear();
     minimap?.dispose();
+    cityHud.dispose();
     screens.dispose();
     /* 天气粒子：几何/材质/贴图由它自己持有，先收再走 scene.traverse */
     weatherFx.dispose();
