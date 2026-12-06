@@ -599,6 +599,11 @@ export const CITY_TERMS: Record<string, string> = {
   香已熄灭: 'Incense out',
   '按 E 再点一次': 'Press E to light again',
 
+  // ---- 殿内小地图（P4.2）----
+  殿内: 'Hall',
+  公案: 'Desk',
+  门: 'Door',
+
   // ---- 外城茶楼（P3.4）----
   茶楼: 'Tea House',
   茶桌: 'Tea Table',

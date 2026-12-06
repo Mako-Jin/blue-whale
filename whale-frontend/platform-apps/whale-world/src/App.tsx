@@ -118,7 +118,8 @@ export default function App({ getToken, getPermissions }: AppProps) {
 
       <div className="bww-map-panel" id="bww-map-panel">
         <div className="bww-map-head">
-          <span>{ct('城图')}</span>
+          <span className="bww-map-title-outdoor">{ct('城图')}</span>
+          <span className="bww-map-title-indoor">{ct('殿内')}</span>
           <i>BLUEWHALE CITY</i>
         </div>
         <canvas className="bww-minimap" id="bww-minimap" width="180" height="180" />

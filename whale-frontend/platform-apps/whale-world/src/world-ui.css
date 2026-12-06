@@ -43,6 +43,10 @@
   letter-spacing: 1px;
   color: rgba(216, 180, 90, 0.45);
 }
+/* 进殿后同一块城图改为厅堂平面，标题与图例跟着换 */
+.bww-map-title-indoor {
+  display: none;
+}
 .bww-minimap {
   display: block;
   width: 170px;
@@ -1199,15 +1203,23 @@
 /* ==========================================================================
  * 殿内（S9）：走进殿里以后，城里的面板一律收起来
  *
- * 城图、委托、小鲸宝气泡、导览进度、工具栏与帮助条都是"在城里"的信息：
- * 站在厅里还挂着"按 E 打开传送门"或一张跑出边框的城图，只会让人以为坏了。
- * 殿内该出现的只有一条：走近公案按 E 阅卷 / Esc 出殿（由 city.ts 写提示条）。
+ * 委托、小鲸宝气泡、导览进度、工具栏与帮助条都是"在城里"的信息：
+ * 站在厅里还挂着"按 E 打开传送门"只会让人以为坏了。殿内保留城图面板，
+ * 但改成厅堂平面（indoor-map.ts）：标题换「殿内」，图例（城民 / 在线）收起。
  * ========================================================================== */
-body.bww-indoor .bww-map-panel,
 body.bww-indoor .bww-quest,
 body.bww-indoor .bww-pet-bubble,
 body.bww-indoor .bww-guide,
 body.bww-indoor .bww-toolbar,
 body.bww-indoor .bww-help {
   display: none !important;
+}
+body.bww-indoor .bww-map-title-outdoor {
+  display: none;
+}
+body.bww-indoor .bww-map-title-indoor {
+  display: inline;
+}
+body.bww-indoor .bww-map-legend {
+  display: none;
 }

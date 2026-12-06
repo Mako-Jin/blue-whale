@@ -21,6 +21,7 @@ import { loadProfile, saveProfile } from './profile';
 import { PET_PERSONA, createNpcs, npcPersona } from './npc';
 import { createWorldChannel } from './net';
 import { createMinimap } from './minimap';
+import { createIndoorMap } from './indoor-map';
 import { mountCharPanel } from './charpanel';
 import { createWorldBrain } from './brain';
 import { mountNpcChat } from './npcchat';
@@ -2170,6 +2171,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ---- 城图 ---- */
   const minimapCanvas = document.getElementById('bww-minimap');
   const minimap = minimapCanvas ? createMinimap(minimapCanvas as HTMLCanvasElement) : null;
+  /* 殿内小地图（P4.2）：与城图共用一块 canvas，进殿后换画 18×14 米的厅堂平面 */
+  const indoorMap = minimapCanvas ? createIndoorMap(minimapCanvas as HTMLCanvasElement) : null;
   const mapPanel = document.getElementById('bww-map-panel');
   let mapVisible = true;
 
@@ -2188,18 +2191,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let mapTick = 0;
 
   function updateMinimap() {
-    if (!minimap || !mapVisible) {
-      return;
-    }
-    /* 殿内不画城图：玩家坐标在城池外 600 米，画出来只会是一个跑到边框外的点 */
-    if (indoorActive) {
+    if ((!minimap && !indoorMap) || !mapVisible) {
       return;
     }
     mapTick++;
     if (mapTick % 3 !== 0) {
       return;
     }
-    minimap.render({
+    /* 殿内画厅堂平面：玩家坐标在城池外 600 米，城图只会画出边框外的点 */
+    if (indoorActive) {
+      indoorMap?.render({
+        player: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
+        lamp: interior.lampSpot(),
+        incense: interior.incenseSpot(),
+      });
+      return;
+    }
+    minimap?.render({
       player: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
       portals: minimapPortals,
       palaces: minimapPalaces,
@@ -4371,6 +4379,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       refreshToolbarLabels();
       updateHUD();
       minimap?.redraw();
+      indoorMap?.redraw();
       cityScreens.state.yutuGround?.relabel();
       showToast(language === 'en-US' ? 'Language · English' : ct('语言 · 中文'));
       relabelScreenPages();
