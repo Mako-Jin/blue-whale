@@ -37,8 +37,9 @@
 > 仪仗换守；戌时起灯、亥时末收灯，走近灯会当晚只提示一次。
 > P4.2 首批「可上楼」随 P3.4 茶楼落地（2026-12-06）：外挂楼梯、露台高度与
 > 带高度区间的碰撞盒，为后续藏书阁等二层空间复用同一套 `heightAt` 口径；
-> 殿内小地图同批落地（2026-12-06）：进殿后城图换成 18×14 米厅堂平面，
-> 标出门洞、公案、灯架、香炉与玩家箭头。
+> 殿内小地图同批落地（2026-12-06）：进殿后城图换成厅堂平面，
+> 标出门洞、公案、灯架、香炉与玩家箭头；多房间首批（2026-12-06）：
+> 主厅东墙外接一间 8×6.5 米东耳房，门洞相通，小地图同步画出。
 > 原计划中的 `ADR-003` 编号已被 CRM 边界 ADR 占用，本计划统一改用 `ADR-004`。
 
 | 已落地 | 文件 | 说明 |
@@ -88,8 +89,9 @@
 | NPC 昼夜作息 | `src/world/npc.ts` + `city.ts` | 四名城民按时辰换班：更夫老栾白天守更楼、入夜提灯巡城（18–5 时）；货郎陈九入夜收摊（19–6 时）；仪仗周戈、郑戟入夜从殿前撤到皇城门（18–6 时）。站桩 NPC 到点直接落位，巡游 NPC 从当前位置走向新航点；对话中暂不换班 |
 | 南御道灯会 | `src/world/lantern-fair.ts` + `city.ts` | 内城墙外南御道两侧 10 根灯杆（5 对，z −100…−62），戌时（18 时）灯罩自发光与两盏路灯同时亮起，亥时末（23 时）收灯；灯杆随外城装饰合批，10 盏灯罩合成一条 InstancedMesh；玩家走近时当晚只提示一次「灯会起灯」 |
 | 外城茶楼与可上楼 | `src/world/tea-house.ts` + `collision.ts` + `city.ts` | 清议堂与邮驿之间的外城空档（r≈94、−37.5°）补两层茶楼：一层开敞茶座、柜台与茶旗，右侧外挂 12 级石阶上二层露台，露台四周围栏、檐下茶桌与两只鼓凳；`heightAt` 按楼梯坡面与露台高度抬人，`Blocker` 新增 `yMin/yMax`，楼身与柜台只在地面层挡人、露台栏杆只在二层生效；茶桌前按 E 喝一盏茶，柜台前立茶博士陆茶（`npc.ts`）可搭话 |
-| 殿内小地图 | `src/world/indoor-map.ts` + `city.ts` + `App.tsx` | 进殿后同一块城图 canvas 改画 18×14 米厅堂平面：南墙门洞、北墙公案、右侧灯架、左侧香炉与玩家箭头；标题换「殿内」，城民 / 在线图例收起；尺寸取自 `INTERIOR_SIZE` / `INTERIOR_SCREEN`，灯架与香炉取实时交互点，出殿自动恢复城图 |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`district-market.test.ts`、`outer-zone.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`shadow-play.test.ts`、`observatory.test.ts`、`academy.test.ts`、`classic.test.ts`、`post-station.test.ts`、`mail.test.ts`、`codex.test.ts`、`lantern-fair.test.ts`、`tea-house.test.ts`、`indoor-map.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/坊内前庭/坊市氛围件/外城四区地块/护城河/环路/接驳路/门灯/影戏台/观星台星象台/学园落位范围、典籍中英正文与已阅去重、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级、茶楼落位与楼梯高度单调、露台按脚高抬升、碰撞盒高度区间、殿内小地图尺寸与灯炉分列 |
+| 殿内小地图 | `src/world/indoor-map.ts` + `city.ts` + `App.tsx` | 进殿后同一块城图 canvas 改画厅堂平面：南墙门洞、北墙公案、右侧灯架、左侧香炉、东耳房与玩家箭头；标题换「殿内」，城民 / 在线图例收起；几何取自 `INTERIOR_SIZE` / `INTERIOR_SCREEN` / `INTERIOR_EAST_ROOM`，灯架与香炉取实时交互点，出殿自动恢复城图 |
+| 东耳房（多房间首批） | `src/world/interior.ts` + `indoor-map.ts` | 主厅东墙开 2.4 米门洞，接一间 8×6.5 米、与主厅同高的耳房：台明、金砖地、三面墙、平顶、东墙格扇窗与一张小案；东侧中点柱与格扇北移让位；碰撞盒同步留门洞、补耳房三面墙，殿内小地图按总范围自适应缩放并画出耳房 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`district-market.test.ts`、`outer-zone.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`shadow-play.test.ts`、`observatory.test.ts`、`academy.test.ts`、`classic.test.ts`、`post-station.test.ts`、`mail.test.ts`、`codex.test.ts`、`lantern-fair.test.ts`、`tea-house.test.ts`、`indoor-map.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/坊内前庭/坊市氛围件/外城四区地块/护城河/环路/接驳路/门灯/影戏台/观星台星象台/学园落位范围、典籍中英正文与已阅去重、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级、茶楼落位与楼梯高度单调、露台按脚高抬升、碰撞盒高度区间、殿内小地图尺寸与灯炉分列、东耳房与主厅共墙门洞 |
 
 **尚未落地**：真正的室内外坐标互通（P0-2）、
 城外郊野（P3.8，可选，需先放开城墙外移动边界）、移动端触控（P2-1）。
@@ -397,7 +399,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 编号 | 任务 | 产出 | 验收 | 依赖 |
 |---|---|---|---|---|
 | P4.1 | 门与过渡 | 门自动开合、门槛提示、进出遮罩与预加载 | 进出 30 座均 ≤800ms | P1/P2 |
-| P4.2 | 室内行走增强 | ✅ 首批：`Blocker` 增加 `yMin/yMax`，`tea-house.heightAt` 按楼梯坡面与露台高度抬人，玩家可沿外梯上茶楼二层；殿内小地图（`indoor-map.ts`）随进殿切换；多房间布局待后续（2026-12-06） | 可上二楼（茶楼已落地，藏书阁待接） | P3.4 |
+| P4.2 | 室内行走增强 | ✅ 首批：`Blocker` 增加 `yMin/yMax`，`tea-house.heightAt` 按楼梯坡面与露台高度抬人，玩家可沿外梯上茶楼二层；殿内小地图（`indoor-map.ts`）随进殿切换；多房间首批：主厅东墙外接可走进去的东耳房（2026-12-06） | 可上二楼（茶楼已落地，藏书阁待接）；殿内可进耳房 | P3.4 |
 | P4.3 | 任务 2.0 | ✅ `quests.ts` 目标扩为 `visit / enter / talk / screen` 四类（进殿即视为「在殿内」），共用 `advance()` 状态迁移；`quest-ui.ts` 新增 `applyEvents()` 统一回执；`city.ts` 在进殿、殿内开屏、与 NPC 交谈三处推事件；新增「殿里那一页」委托（钱衡 → 数枢殿进殿 → 开屏 → 问卫临 → 回禀），中文词条同步（2026-12-06） | 任务能要求「进殿找到某物」；`quests.test.ts` 5 例 | P2.6 |
 | P4.4 | 图鉴与印章 | ✅ `codex.ts` + `charpanel.ts`：32 枚城印（皇城 11 / 内城 12 / 外城 9），首次进殿自动收印并弹「得印」，角色面板按分区显示进度，集齐弹「城印集齐」；本地存档损坏静默降级（2026-12-06） | 集齐有反馈；`codex.test.ts` 4 例 | P4.3 |
 | P4.5 | NPC 作息与节庆 | ✅ 更夫 / 货郎 / 两名仪仗按 0–24 时换班（跨夜时段支持），换班时站桩者落位、巡游者走向新航点，对话中暂缓；南御道 10 根灯杆入夜起灯、亥时末收灯（2026-12-06） | 至少 3 名 NPC 有昼夜行为；`npc.test.ts` 7 例、`lantern-fair.test.ts` 4 例 | P4.1 |

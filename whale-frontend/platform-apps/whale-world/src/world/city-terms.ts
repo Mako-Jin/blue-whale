@@ -603,6 +603,7 @@ export const CITY_TERMS: Record<string, string> = {
   殿内: 'Hall',
   公案: 'Desk',
   门: 'Door',
+  耳房: 'Side Room',
 
   // ---- 外城茶楼（P3.4）----
   茶楼: 'Tea House',

@@ -12,6 +12,15 @@ describe('indoor-map 殿内小地图', () => {
     expect(g.screen.z).toBeLessThan(-g.d / 2 + 2);
   });
 
+  it('东耳房接在主厅东墙外，门洞与主厅相通', () => {
+    const g = indoorMapGeometry();
+    expect(g.eastRoom.x0).toBe(g.w / 2);
+    expect(g.eastRoom.x1).toBeGreaterThan(g.eastRoom.x0);
+    expect(g.eastRoom.doorW).toBeGreaterThan(1);
+    expect(g.bounds.maxX).toBe(g.eastRoom.x1);
+    expect(g.bounds.maxX).toBeGreaterThan(g.w / 2);
+  });
+
   it('灯架与香炉分列左右、都在厅内且不重叠', () => {
     const g = indoorMapGeometry();
     for (const p of [g.lamp, g.incense]) {

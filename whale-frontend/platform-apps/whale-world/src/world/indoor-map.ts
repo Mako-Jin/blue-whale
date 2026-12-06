@@ -11,7 +11,7 @@
  * 传入（世界坐标），这里统一减驻地转成局部坐标；玩家位置同理。</p>
  */
 
-import { INTERIOR_ORIGIN, INTERIOR_SCREEN, INTERIOR_SIZE } from './interior';
+import { INTERIOR_EAST_ROOM, INTERIOR_ORIGIN, INTERIOR_SCREEN, INTERIOR_SIZE } from './interior';
 import { ct } from './city-terms';
 
 export interface IndoorMapState {
@@ -34,6 +34,10 @@ export interface IndoorMapGeometry {
   /** 灯架与香炉（局部坐标） */
   lamp: { x: number; z: number };
   incense: { x: number; z: number };
+  /** 东耳房（局部坐标） */
+  eastRoom: { x0: number; x1: number; z0: number; z1: number; doorW: number };
+  /** 俯视图要覆盖的总范围（主厅 + 耳房） */
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
 
 const MAP_BG = '#08121a';
@@ -51,6 +55,19 @@ export function indoorMapGeometry(): IndoorMapGeometry {
     screen: { x: INTERIOR_SCREEN.x, z: INTERIOR_SCREEN.z },
     lamp: { x: W / 2 - 3.4, z: -1.2 },
     incense: { x: -W / 2 + 3.4, z: 1.2 },
+    eastRoom: {
+      x0: INTERIOR_EAST_ROOM.x0,
+      x1: INTERIOR_EAST_ROOM.x1,
+      z0: INTERIOR_EAST_ROOM.z0,
+      z1: INTERIOR_EAST_ROOM.z1,
+      doorW: INTERIOR_EAST_ROOM.doorW,
+    },
+    bounds: {
+      minX: -W / 2,
+      maxX: INTERIOR_EAST_ROOM.x1,
+      minZ: -D / 2,
+      maxZ: D / 2,
+    },
   };
 }
 
@@ -93,11 +110,13 @@ export function createIndoorMap(canvas: HTMLCanvasElement): IndoorMapHandle {
     const G = indoorMapGeometry();
     const s = size;
     const pad = Math.max(12, s * 0.1);
-    const scale = Math.min((s - pad * 2) / G.w, (s - pad * 2) / G.d);
-    const cx = s / 2;
-    const cy = s / 2;
-    const toX = (lx: number): number => cx + lx * scale;
-    const toY = (lz: number): number => cy + lz * scale;
+    const bw = G.bounds.maxX - G.bounds.minX;
+    const bh = G.bounds.maxZ - G.bounds.minZ;
+    const scale = Math.min((s - pad * 2) / bw, (s - pad * 2) / bh);
+    const centerX = (G.bounds.minX + G.bounds.maxX) / 2;
+    const centerZ = (G.bounds.minZ + G.bounds.maxZ) / 2;
+    const toX = (lx: number): number => s / 2 + (lx - centerX) * scale;
+    const toY = (lz: number): number => s / 2 + (lz - centerZ) * scale;
 
     ctx.clearRect(0, 0, s, s);
     ctx.fillStyle = MAP_BG;
@@ -114,10 +133,22 @@ export function createIndoorMap(canvas: HTMLCanvasElement): IndoorMapHandle {
     ctx.lineWidth = 1.4;
     ctx.strokeRect(left, top, w, h);
 
+    // 东耳房：与主厅共墙，东墙外一间小屋
+    const room = G.eastRoom;
+    const roomX = toX(room.x0);
+    const roomY = toY(room.z0);
+    const roomW = (room.x1 - room.x0) * scale;
+    const roomH = (room.z1 - room.z0) * scale;
+    ctx.fillStyle = 'rgba(216, 180, 90, 0.045)';
+    ctx.fillRect(roomX, roomY, roomW, roomH);
+    ctx.strokeRect(roomX, roomY, roomW, roomH);
+
     // 南墙门洞：把墙线擦开，再在两侧点一小截门槛
     const doorPx = G.doorW * scale;
     ctx.fillStyle = MAP_BG;
     ctx.fillRect(toX(-G.doorW / 2), toY(G.d / 2) - 2, doorPx, 4);
+    // 东墙耳房门洞：擦开共墙中段
+    ctx.fillRect(toX(room.x0) - 2, toY(-room.doorW / 2), 4, room.doorW * scale);
     ctx.fillStyle = 'rgba(216, 180, 90, 0.9)';
     ctx.fillRect(toX(-G.doorW / 2) - 1, toY(G.d / 2) - 2, 2, 4);
     ctx.fillRect(toX(G.doorW / 2) - 1, toY(G.d / 2) - 2, 2, 4);
@@ -176,6 +207,8 @@ export function createIndoorMap(canvas: HTMLCanvasElement): IndoorMapHandle {
     ctx.fillText(ct('灯架'), toX(lamp.x) - 9, toY(lamp.z) - 5);
     ctx.fillStyle = 'rgba(232, 220, 192, 0.75)';
     ctx.fillText(ct('香炉'), toX(incense.x) - 9, toY(incense.z) - 5);
+    ctx.fillStyle = 'rgba(232, 220, 192, 0.6)';
+    ctx.fillText(ct('耳房'), toX((room.x0 + room.x1) / 2) - 9, toY(0) + 3);
   };
 
   return {

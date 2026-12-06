@@ -67,6 +67,27 @@ const COURT_COLORS: Record<
 /** 主屏风落位（局部坐标）：公案之后、后墙之前 */
 export const INTERIOR_SCREEN = { x: 0, y: 1.9, z: -5.2 };
 
+/**
+ * 东耳房（P4.2 多房间首批）：主厅东墙外一间 6×5 米小屋，经 2.4 米门洞相通。
+ *
+ * <p>只增加一间小房，不重排主厅：玩家仍从南门进、到公案看屏风，愿意多走两步
+ * 可以拐进耳房小坐。尺寸同时供几何、碰撞与殿内小地图使用，改一处三处同步。</p>
+ */
+export const INTERIOR_EAST_ROOM = {
+  /** 与主厅东墙共面 */
+  x0: INTERIOR_SIZE.w / 2,
+  /** 耳房东墙 */
+  x1: INTERIOR_SIZE.w / 2 + 8,
+  w: 8,
+  d: 6.5,
+  z0: -3.25,
+  z1: 3.25,
+  /** 与主厅同高：第三人称相机在主厅是按 7 米净高调的，压矮会穿顶 */
+  h: INTERIOR_SIZE.h,
+  doorW: 2.4,
+  doorH: 3,
+} as const;
+
 /** 一殿的室内身份：只换匾额、色彩与案上陈设，几何复用 */
 export interface InteriorSpec {
   nodeKey: string;
@@ -422,9 +443,17 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   /* ---------------------------------------------------------------- 四壁 */
   // 后墙
   put(matWall, box(W, H, WALL_T, 0, H / 2, -D / 2));
-  // 东西山墙
+  // 西山墙
   put(matWall, box(WALL_T, H, D, -W / 2, H / 2, 0));
-  put(matWall, box(WALL_T, H, D, W / 2, H / 2, 0));
+  // 东山墙：留出耳房门洞（P4.2 多房间首批）
+  {
+    const R = INTERIOR_EAST_ROOM;
+    const sideD = (D - R.doorW) / 2;
+    const sideZ = R.doorW / 2 + sideD / 2;
+    put(matWall, box(WALL_T, H, sideD, W / 2, H / 2, -sideZ));
+    put(matWall, box(WALL_T, H, sideD, W / 2, H / 2, sideZ));
+    put(matWall, box(WALL_T, H - R.doorH, R.doorW, W / 2, R.doorH + (H - R.doorH) / 2, 0));
+  }
   // 前墙（南）：留门洞，左右各一段 + 门上过梁
   {
     const sideW = (W - DOOR_W) / 2;
@@ -440,6 +469,37 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   put(matPillar, box(0.34, DOOR_H, 0.5, DOOR_W / 2 + 0.1, DOOR_H / 2, D / 2));
   put(matPillar, box(DOOR_W + 0.9, 0.4, 0.5, 0, DOOR_H + 0.1, D / 2));
 
+  /* ---------------------------------------------------------------- 东耳房（P4.2） */
+  {
+    const R = INTERIOR_EAST_ROOM;
+    const sideCx = (R.x0 + R.x1) / 2;
+    // 耳房门框：与南门同色，朝主厅开
+    put(matPillar, box(0.5, R.doorH, 0.34, R.x0, R.doorH / 2, -R.doorW / 2 - 0.1));
+    put(matPillar, box(0.5, R.doorH, 0.34, R.x0, R.doorH / 2, R.doorW / 2 + 0.1));
+    put(matPillar, box(0.5, 0.4, R.doorW + 0.9, R.x0, R.doorH + 0.1, 0));
+    // 台明与金砖地
+    put(matStone, box(R.w + 0.8, 1.0, R.d + 0.8, sideCx, -0.9, 0));
+    put(matFloor, box(R.w, 0.3, R.d, sideCx, -0.15, 0));
+    // 三面墙 + 平顶：比主厅矮，是附属房不是第二座正殿
+    put(matWall, box(WALL_T, R.h, R.d, R.x1, R.h / 2, 0));
+    for (const sz of [-1, 1]) {
+      put(matWall, box(R.w, R.h, WALL_T, sideCx, R.h / 2, (sz * R.d) / 2));
+    }
+    put(matBeam, box(R.w + 0.4, 0.2, R.d + 0.4, sideCx, R.h + 0.1, 0));
+    // 东墙格扇窗：给耳房一点光
+    const lat = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.8), matLattice);
+    lat.position.set(R.x1 - 0.22, 1.7, 0);
+    lat.rotation.y = -Math.PI / 2;
+    group.add(lat);
+    // 一张小案：耳房是候见 / 小坐之处
+    put(matWood, box(1.4, 0.1, 0.8, sideCx, 0.82, R.z0 + 0.9));
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        put(matWoodDark, box(0.08, 0.78, 0.08, sideCx + sx * 0.55, 0.4, R.z0 + 0.9 + sz * 0.25));
+      }
+    }
+  }
+
   /* ---------------------------------------------------------------- 柱与梁 */
   // 檐柱 8 根：四角 + 每边中点。柱础石鼓另配
   const colX = W / 2 - 1.7;
@@ -450,7 +510,8 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       columns.push([sx * colX, sz * colZ]);
     }
   }
-  columns.push([-colX, 0], [colX, 0]);
+  // 东侧中点让给耳房门洞，只保留西侧中点柱
+  columns.push([-colX, 0]);
   for (const [x, z] of columns) {
     put(matPillar, cyl(0.27, 0.31, H - 0.2, 12, x, (H - 0.2) / 2, z));
     put(matStone, cyl(0.42, 0.46, 0.26, 12, x, 0.13, z));
@@ -746,7 +807,8 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   /* ---------------------------------------------------------------- 格扇（山墙内侧） */
   for (const sx of [-1, 1]) {
     const lat = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.8), matLattice);
-    lat.position.set(sx * (W / 2 - 0.22), 3.0, -0.4);
+    // 东侧格扇北移，给耳房门洞让位
+    lat.position.set(sx * (W / 2 - 0.22), 3.0, sx > 0 ? -4.0 : -0.4);
     lat.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
     group.add(lat);
   }
@@ -763,9 +825,20 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     const halfT = WALL_T / 2 + 0.05;
     // 后墙
     push(0, -D / 2, W / 2, halfT);
-    // 东西山墙
+    // 西山墙
     push(-W / 2, 0, halfT, D / 2);
-    push(W / 2, 0, halfT, D / 2);
+    // 东山墙：留耳房门洞，并补耳房三面墙与小案
+    {
+      const R = INTERIOR_EAST_ROOM;
+      const sideD = (D - R.doorW) / 2;
+      const sideZ = R.doorW / 2 + sideD / 2;
+      push(W / 2, -sideZ, halfT, sideD / 2);
+      push(W / 2, sideZ, halfT, sideD / 2);
+      push(R.x1, 0, halfT, R.d / 2);
+      push((R.x0 + R.x1) / 2, R.z0, R.w / 2, halfT);
+      push((R.x0 + R.x1) / 2, R.z1, R.w / 2, halfT);
+      push((R.x0 + R.x1) / 2, R.z0 + 0.9, 0.8, 0.5);
+    }
     // 前墙两段（留门洞）
     {
       const sideW = (W - DOOR_W) / 2;
