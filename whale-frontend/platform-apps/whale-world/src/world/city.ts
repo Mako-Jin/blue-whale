@@ -93,10 +93,11 @@ import {
   weatherOf,
   weatherSlotOf,
 } from './world-calendar';
-import { LIVE_REFRESH_MS, fetchLiveWeather } from './weather-live';
-
-/** 真实天象偏好（localStorage）：开过一次就记住，`?weather=auto` 关掉。 */
-const LIVE_WEATHER_PREF = 'bww.weather.live';
+import {
+  createCalendarController,
+  readLiveWeatherPref,
+  writeLiveWeatherPref,
+} from './city-calendar';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -3240,12 +3241,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         const cur = world.weatherPin;
         if (cur !== null && cur >= WEATHER.length - 1) {
           world.weatherPin = null;
-          resyncWeatherAuto();
+          calendar.resyncAuto();
           showToast(ct('天象 · 自动'));
         } else {
           const next = cur === null ? 0 : cur + 1;
           world.weatherPin = next;
-          setWeatherValue(next);
+          calendar.setWeather(next);
           showToast(ctf('天象 · {weather}', { weather: ct(WEATHER[next]) }));
         }
         refreshToolbarLabels();
@@ -3255,12 +3256,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         const cur = world.seasonPin;
         if (cur !== null && cur >= SEASONS.length - 1) {
           world.seasonPin = null;
-          setSeasonValue(seasonOf(new Date()));
+          calendar.setSeason(seasonOf(new Date()));
           showToast(ct('时节 · 自动'));
         } else {
           const next = cur === null ? 0 : cur + 1;
           world.seasonPin = next;
-          setSeasonValue(next);
+          calendar.setSeason(next);
           showToast(ctf('时节 · {season}', { season: ct(SEASONS[next]) }));
         }
         refreshToolbarLabels();
@@ -3356,106 +3357,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 但**起手那次不弹**（`weatherSlot` 已在初始化时对齐当前时段）。</p>
    */
 
-  /** 换季（含重刷树冠与地面）。传进来的值必须已归一化到 0..3。 */
-  function setSeasonValue(next: number): void {
-    if (world.season !== next) {
-      world.season = next;
-      applySeason();
-    }
-    refreshToolbarLabels();
-  }
-
-  /** 换天象（渐变由 updateWeather 逐帧收敛，这里只改目标档）。 */
-  function setWeatherValue(next: number): void {
-    if (world.weather !== next) {
-      world.weather = next;
-      audio.setWeather(next);
-    }
-    refreshToolbarLabels();
-  }
-
-  /** 交还给自动：重抽当前时段的天象（自动源 = 离线季节模型或联网真实天气）。 */
-  function resyncWeatherAuto(): void {
-    const now = new Date();
-    world.weatherSlot = weatherSlotOf(now);
-    if (world.weatherLive) {
-      /* 开着实时档时「回到自动」应该是回到真实天气，而不是先给一档离线值再等
-         15 分钟刷新。拉取失败时 refreshLiveWeather 自己会回落季节模型。 */
-      void refreshLiveWeather();
-      return;
-    }
-    setWeatherValue(weatherOf(now, world.season));
-  }
-
-  function readLiveWeatherPref(): boolean {
-    try {
-      return window.localStorage.getItem(LIVE_WEATHER_PREF) === '1';
-    } catch {
-      // 隐私模式/localStorage 被禁：当成没开过，回落离线模型
-      return false;
-    }
-  }
-
-  function writeLiveWeatherPref(on: boolean): void {
-    try {
-      if (on) {
-        window.localStorage.setItem(LIVE_WEATHER_PREF, '1');
-      } else {
-        window.localStorage.removeItem(LIVE_WEATHER_PREF);
-      }
-    } catch {
-      /* 存不下不影响本次会话：内存里的 world.weatherLive 才是当前真源 */
-    }
-  }
-
-  /* 拉取真实天气（仅 weatherLive 时）。失败**不是错误**——断网/被墙就回落季节模型，
-     这条路径必须安静：它在每 15 分钟的后台刷新里，刷红会淹没真正的异常。 */
-  let liveInFlight = false;
-  async function refreshLiveWeather(): Promise<void> {
-    if (liveInFlight) {
-      return;
-    }
-    liveInFlight = true;
-    try {
-      const live = await fetchLiveWeather();
-      /* 请求期间用户可能已点成手动、或关掉了实时档：只认「仍是实时且没被钉住」 */
-      if (world.weatherLive && world.weatherPin === null) {
-        setWeatherValue(live ?? weatherOf(new Date(), world.season));
-      }
-    } finally {
-      liveInFlight = false;
-    }
-  }
-
+  /* 历法控制器（P5.2：季候 / 天象自动档与实时轮询已拆到 city-calendar.ts） */
+  const calendar = createCalendarController({
+    world,
+    applySeason,
+    onWeatherChange: (next) => audio.setWeather(next),
+    refreshLabels: refreshToolbarLabels,
+    notify: (title, sub = '') => showToast(title, sub),
+  });
   let calendarPoll = 0;
-  let livePoll = 0;
-  function syncCalendar(now: Date): void {
-    if (world.seasonPin === null) {
-      const season = seasonOf(now);
-      if (season !== world.season) {
-        setSeasonValue(season);
-        showToast(ctf('时节 · {season}', { season: ct(SEASONS[season]) }));
-      }
-    }
-    if (world.weatherPin === null && !world.weatherLive) {
-      const slot = weatherSlotOf(now);
-      if (slot !== world.weatherSlot) {
-        world.weatherSlot = slot;
-        const weather = weatherOf(now, world.season);
-        if (weather !== world.weather) {
-          setWeatherValue(weather);
-          showToast(ctf('天象 · {weather}', { weather: ct(WEATHER[weather]) }));
-        }
-      }
-    }
-    if (world.weatherLive) {
-      livePoll += 1;
-      if (livePoll * 1000 >= LIVE_REFRESH_MS) {
-        livePoll = 0;
-        void refreshLiveWeather();
-      }
-    }
-  }
 
   /* ==========================================================================
    * 14. 昼夜与天气
@@ -4180,7 +4090,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     calendarPoll += dt;
     if (calendarPoll >= 1) {
       calendarPoll = 0;
-      syncCalendar(new Date());
+      calendar.sync(new Date());
     }
     waterUniforms.uTime.value = clock.t;
 
@@ -4426,7 +4336,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   world.time = dayFractionOf(new Date());
   /* 实时天气（可选）：进城后台拉一次，不阻塞首帧；失败静默回落季节模型。 */
   if (world.weatherLive) {
-    void refreshLiveWeather();
+    void calendar.refreshLive();
   }
   animate();
   setTimeout(() => {
@@ -4919,13 +4829,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwClimate = climateProbe;
     window.__bwwSetSeason = (season: number | null) => {
       world.seasonPin = season;
-      setSeasonValue(season === null ? seasonOf(new Date()) : season);
+      calendar.setSeason(season === null ? seasonOf(new Date()) : season);
       return climateProbe();
     };
     window.__bwwSetWeather = (kind: number | null) => {
       world.weatherPin = kind;
       if (kind === null) {
-        resyncWeatherAuto();
+        calendar.resyncAuto();
       } else {
         world.weather = kind;
         audio.setWeather(kind);
@@ -4941,9 +4851,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       world.weatherLive = on;
       writeLiveWeatherPref(on);
       if (on) {
-        await refreshLiveWeather();
+        await calendar.refreshLive();
       } else if (world.weatherPin === null) {
-        resyncWeatherAuto();
+        calendar.resyncAuto();
       }
       return climateProbe();
     };
