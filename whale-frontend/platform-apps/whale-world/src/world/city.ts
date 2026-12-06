@@ -98,6 +98,7 @@ import {
   readLiveWeatherPref,
   writeLiveWeatherPref,
 } from './city-calendar';
+import { createClimateActions } from './city-climate-toolbar';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -3234,38 +3235,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         // 切换只写共享偏好并广播；刷新统一由下面的订阅完成，避免两处重复拉接口
         setUiLanguage(getUiLanguage() === 'en-US' ? 'zh-CN' : 'en-US');
       }
-      if (a === 'weather') {
-        /* 循环：自动 → 晴 → 雨 → 雪 → 雾 → 自动。
-           第一下即接管成手动（值给晴），最后一下交还给自动——自动源可能是离线的
-           季节模型，也可能是真实天气；不设这一档，玩家点过之后再也回不到「跟随现实」。 */
-        const cur = world.weatherPin;
-        if (cur !== null && cur >= WEATHER.length - 1) {
-          world.weatherPin = null;
-          calendar.resyncAuto();
-          showToast(ct('天象 · 自动'));
-        } else {
-          const next = cur === null ? 0 : cur + 1;
-          world.weatherPin = next;
-          calendar.setWeather(next);
-          showToast(ctf('天象 · {weather}', { weather: ct(WEATHER[next]) }));
-        }
-        refreshToolbarLabels();
-      }
-      if (a === 'season') {
-        /* 同天象：自动 → 春 → 夏 → 秋 → 冬 → 自动 */
-        const cur = world.seasonPin;
-        if (cur !== null && cur >= SEASONS.length - 1) {
-          world.seasonPin = null;
-          calendar.setSeason(seasonOf(new Date()));
-          showToast(ct('时节 · 自动'));
-        } else {
-          const next = cur === null ? 0 : cur + 1;
-          world.seasonPin = next;
-          calendar.setSeason(next);
-          showToast(ctf('时节 · {season}', { season: ct(SEASONS[next]) }));
-        }
-        refreshToolbarLabels();
-      }
+      if (a === 'weather') climateActions.cycleWeather();
+      if (a === 'season') climateActions.cycleSeason();
       if (a === 'speed') {
         /* 实时 ↔ 疾行。默认实时（与现实时钟同步）；疾行给需要快速看昼夜的人，
            切档时清掉探针钉的相位，否则表停在那儿不动。 */
@@ -3364,6 +3335,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     onWeatherChange: (next) => audio.setWeather(next),
     refreshLabels: refreshToolbarLabels,
     notify: (title, sub = '') => showToast(title, sub),
+  });
+  /* 工具栏季候 / 天象循环（P5.2：两条循环规则已拆到 city-climate-toolbar.ts） */
+  const climateActions = createClimateActions({
+    world,
+    calendar,
+    notify: (title) => showToast(title),
+    refreshLabels: refreshToolbarLabels,
   });
   let calendarPoll = 0;
 
