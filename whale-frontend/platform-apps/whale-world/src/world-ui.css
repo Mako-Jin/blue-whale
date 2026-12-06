@@ -427,6 +427,38 @@
   border-color: rgba(216, 180, 90, 0.6);
 }
 
+/* 城印图鉴：进过的殿亮一枚小印 */
+.bww-cp-codex-sum {
+  margin-bottom: 6px;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  color: rgba(216, 180, 90, 0.66);
+}
+.bww-cp-codex-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+.bww-cp-seal {
+  padding: 3px 5px;
+  overflow: hidden;
+  font-size: 9.5px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(236, 223, 196, 0.3);
+  background: rgba(216, 180, 90, 0.04);
+  border: 1px solid rgba(216, 180, 90, 0.14);
+  border-radius: 2px;
+}
+.bww-cp-seal.is-on {
+  color: #f0dfb8;
+  background: rgba(216, 180, 90, 0.16);
+  border-color: rgba(216, 180, 90, 0.5);
+  box-shadow: inset 0 0 8px rgba(216, 180, 90, 0.12);
+}
+
 @media (max-width: 760px) {
   .bww-map-panel {
     display: none;

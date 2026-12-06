@@ -581,6 +581,11 @@ export const CITY_TERMS: Record<string, string> = {
   草稿: 'Draft',
   信已寄出: 'Letter sent',
   驿信已回: 'Reply arrived',
+
+  // ---- 城印图鉴（P4.4）----
+  城印: 'City Seals',
+  得印: 'Seal obtained',
+  城印集齐: 'All city seals collected',
 };
 
 /** 参数化整句（中文模板即键，`{name}` 为占位符） */
@@ -649,6 +654,12 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '已寄 {count} 封': '{count} sent',
   '{name} 的回信会随驿马送到': 'A reply from {name} will arrive by post horse',
   '{name}：{reply}': '{name}: {reply}',
+  // ---- 城印图鉴（P4.4）----
+  '得印 · {name}': 'Seal obtained · {name}',
+  '已收 {count}/{total} 枚': '{count}/{total} seals collected',
+  '{total} 殿城印已尽收': 'All {total} hall seals collected',
+  '皇城 {royal}/{royalTotal} · 内城 {inner}/{innerTotal} · 外城 {outer}/{outerTotal}':
+    'Royal {royal}/{royalTotal} · Inner {inner}/{innerTotal} · Outer {outer}/{outerTotal}',
 };
 
 /**

@@ -101,6 +101,7 @@ import { mountClassicPanel } from './classic-panel';
 import { createPostStation } from './post-station';
 import { mountMailPanel } from './mail-panel';
 import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
+import { CODEX_STAMPS, markStamp, stampCount } from './codex';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -2810,10 +2811,26 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       whale.visible = false;
       document.body.classList.add('bww-indoor');
       snapCamera();
-      showToast(
-        ctf('已入殿 · {name}', { name: cityName(entry.nodeKey, entry.name) }),
-        screen ? ct('走近公案按 E 阅卷 · Esc 出殿') : ct('本殿暂无内页 · 四处看看 · Esc 出殿'),
-      );
+      /* 城印（P4.4）：第一次进这座殿，用「得印」替换普通的入殿提示；
+         回访或厢房等不成印的入口，仍走原来的入殿提示。 */
+      const storage = souvenirStorage;
+      const newStamp = storage ? markStamp(storage, entry.nodeKey) : false;
+      if (newStamp && storage) {
+        const count = stampCount(storage);
+        if (count >= CODEX_STAMPS.length) {
+          showToast(ct('城印集齐'), ctf('{total} 殿城印已尽收', { total: CODEX_STAMPS.length }));
+        } else {
+          showToast(
+            ctf('得印 · {name}', { name: cityName(entry.nodeKey, entry.name) }),
+            ctf('已收 {count}/{total} 枚', { count, total: CODEX_STAMPS.length }),
+          );
+        }
+      } else {
+        showToast(
+          ctf('已入殿 · {name}', { name: cityName(entry.nodeKey, entry.name) }),
+          screen ? ct('走近公案按 E 阅卷 · Esc 出殿') : ct('本殿暂无内页 · 四处看看 · Esc 出殿'),
+        );
+      }
       fadeEl.style.opacity = '0';
       setTimeout(() => {
         indoorBusy = false;

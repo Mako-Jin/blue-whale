@@ -18,6 +18,7 @@ import {
 import type { AvatarParams, AvatarPreview } from './avatar';
 import { analyzePhoto } from './profile';
 import { SOUVENIRS, readSouvenirs } from './souvenirs';
+import { CODEX_STAMPS, readStamps } from './codex';
 import { ct, ctf } from './city-terms';
 
 export interface CharPanelOptions {
@@ -123,6 +124,14 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
           <div class="bww-cp-songbook"></div>
         </div>
 
+        <div class="bww-cp-group">
+          <div class="bww-cp-label" data-cp-text="城印">城印</div>
+          <div class="bww-cp-codex">
+            <div class="bww-cp-codex-sum"></div>
+            <div class="bww-cp-codex-grid"></div>
+          </div>
+        </div>
+
         <div class="bww-cp-photo">
           <input type="file" accept="image/*" class="bww-cp-file" hidden />
           <button type="button" class="bww-cp-photo-btn" data-cp-text="照片取色">照片取色</button>
@@ -157,6 +166,49 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
   };
 
   /**
+   * 城印图鉴：把已进过的殿列成一排小印，未收的压暗。
+   * 每枚印都带 title，英文名过长时靠省略号收住，不撑破面板。
+   */
+  const refreshCodex = () => {
+    const sumEl = container.querySelector<HTMLElement>('.bww-cp-codex-sum');
+    const gridEl = container.querySelector<HTMLElement>('.bww-cp-codex-grid');
+    if (!sumEl || !gridEl) return;
+    let owned = new Set<string>();
+    try {
+      owned = new Set(readStamps(window.localStorage));
+    } catch {
+      owned = new Set();
+    }
+    const counts = {
+      royal: { got: 0, total: 0 },
+      inner: { got: 0, total: 0 },
+      outer: { got: 0, total: 0 },
+    };
+    gridEl.textContent = '';
+    for (const stamp of CODEX_STAMPS) {
+      counts[stamp.zone].total += 1;
+      if (owned.has(stamp.nodeKey)) counts[stamp.zone].got += 1;
+      const seal = document.createElement('span');
+      seal.className = 'bww-cp-seal';
+      seal.classList.toggle('is-on', owned.has(stamp.nodeKey));
+      seal.textContent = ct(stamp.name);
+      seal.title = ct(stamp.name);
+      gridEl.appendChild(seal);
+    }
+    sumEl.textContent = ctf(
+      '皇城 {royal}/{royalTotal} · 内城 {inner}/{innerTotal} · 外城 {outer}/{outerTotal}',
+      {
+        royal: counts.royal.got,
+        royalTotal: counts.royal.total,
+        inner: counts.inner.got,
+        innerTotal: counts.inner.total,
+        outer: counts.outer.got,
+        outerTotal: counts.outer.total,
+      },
+    );
+  };
+
+  /**
    * 静态文案按当前语言重写。
    *
    * <p>原文挂在 `data-cp-text` 上，切语言只改 textContent——不重建 innerHTML，
@@ -168,6 +220,7 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
     }
     container.querySelector('.bww-cp-close')?.setAttribute('aria-label', ct('关闭'));
     refreshSongbook();
+    refreshCodex();
   };
   applyLabels();
 
@@ -323,8 +376,9 @@ export function mountCharPanel(container: HTMLElement, opts: CharPanelOptions): 
       }
       opened = true;
       container.classList.add('bww-open');
-      // 面板可能在世界里听过曲之后才打开：每次打开重读收藏
+      // 面板可能在世界里听过曲、进过殿之后才打开：每次打开重读收藏
       refreshSongbook();
+      refreshCodex();
       if (!preview) {
         preview = createAvatarPreview(canvas, params);
       }
