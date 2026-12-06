@@ -35,12 +35,38 @@ export interface CameraPullInOptions {
   blocked: (x: number, z: number) => boolean;
 }
 
-/** 每帧最多收缩几次、每次收缩比例（实测 16 次 ×0.8 足够贴到墙前） */
+/** 每帧最多收缩几次、每次收缩比例（实机截图调的：16 次 ×0.8 足够贴到墙前） */
 const PULL_IN_STEPS = 16;
 const PULL_IN_FACTOR = 0.8;
 
 /**
+ * 殿内沿视线采样的步长（米）与最近机位。
+ *
+ * <p>殿内空间窄：主厅 18×14、耳房只有 8×6.5，默认机距 8~9 米必然探出墙外，
+ * 所以殿内必须逐步采样，不能只判端点。0.25 米一步在主厅（18 米）是 40 次判定、
+ * 墙盒又是 20 来个，一帧几百次 AABB，比原来 16 次收缩略贵但可控。</p>
+ */
+const INDOOR_STEP = 0.25;
+const INDOOR_MIN_DIST = 0.55;
+
+/**
+ * 殿内净高上限（interior 的 H=7 米，梁底约 7.0）：相机不许高过它。
+ *
+ * <p>墙面避让只管 XZ，管不到头顶——按到最大俯角时 9 米机距能把机位抬到 8 米，
+ * 穿出平顶就看见屋顶背面和天空，跟"贴地穿墙"是同一类故障。</p>
+ */
+const INDOOR_CEILING = 6.5;
+
+/**
  * 求这一帧实际可用的相机距离。
+ *
+ * <p>殿内与城外用两套判定，理由不同：</p>
+ * <ul>
+ *   <li>城外：建筑是"实心块"，端点落进去就等于穿墙，16 次收缩足够；</li>
+ *   <li>殿内：厅堂是几个墙盒围出来的，<b>只判端点会把"视线穿墙、端点落在墙盒之间
+ *       的空地"判成通畅</b>——耳房朝北取景时相机能跑到殿后空地，画面里只剩台基背面，
+ *       角色被切掉半截。所以殿内改沿视线步进采样，第一个被挡的位置就是上限。</li>
+ * </ul>
  *
  * @returns 收缩后的距离（未被挡时原样返回 `dist`）
  */
@@ -52,12 +78,28 @@ export function pullInCameraDistance(opts: CameraPullInOptions): number {
   if (!targetInside) return opts.dist;
 
   const cp = Math.cos(pitch);
+  const at = (d: number) => ({
+    x: target.x + Math.sin(yaw) * d * cp,
+    z: target.z + Math.cos(yaw) * d * cp,
+  });
+
+  if (indoor) {
+    const near = at(INDOOR_MIN_DIST);
+    if (opts.blocked(near.x, near.z)) return INDOOR_MIN_DIST;
+    let d = INDOOR_MIN_DIST;
+    for (let nd = INDOOR_MIN_DIST + INDOOR_STEP; nd <= opts.dist; nd += INDOOR_STEP) {
+      const p = at(nd);
+      if (opts.blocked(p.x, p.z)) return d;
+      d = nd;
+    }
+    return opts.dist;
+  }
+
   let d = opts.dist;
   for (let k = 0; k < PULL_IN_STEPS; k++) {
-    const px = target.x + Math.sin(yaw) * d * cp;
-    const pz = target.z + Math.cos(yaw) * d * cp;
-    const outOfCity = indoor ? false : Math.max(Math.abs(px), Math.abs(pz)) >= outer - 2.5;
-    if (!opts.blocked(px, pz) && !outOfCity) break;
+    const p = at(d);
+    const outOfCity = Math.max(Math.abs(p.x), Math.abs(p.z)) >= outer - 2.5;
+    if (!opts.blocked(p.x, p.z) && !outOfCity) break;
     d *= PULL_IN_FACTOR;
   }
   return d;
@@ -91,13 +133,25 @@ export interface FollowCameraOptions {
  */
 export function stepFollowCamera(opts: FollowCameraOptions): void {
   const { camera, player, cam, dt, pos, targetPos } = opts;
-  targetPos.set(player.x, player.y + cameraEyeHeight(opts.indoor, cam.rise), player.z);
+  const eye = cameraEyeHeight(opts.indoor, cam.rise);
+  targetPos.set(player.x, player.y + eye, player.z);
   const cp = Math.cos(cam.pitch);
+
+  /* 殿内先按天花板压机距，再交给墙面避让：顺序反了会先按 9 米判一遍墙、
+     再把机位抬出屋顶。俯角接近 0 时不受这条限制（`sinP` 太小时除出来是几公里）。 */
+  let dist = cam.dist;
+  if (opts.indoor) {
+    const sinP = Math.sin(cam.pitch);
+    if (sinP > 0.02) {
+      dist = Math.min(dist, Math.max(1.2, (INDOOR_CEILING - eye) / sinP));
+    }
+  }
+
   const d = pullInCameraDistance({
     target: targetPos,
     yaw: cam.yaw,
     pitch: cam.pitch,
-    dist: cam.dist,
+    dist,
     indoor: opts.indoor,
     outer: opts.outer,
     blocked: opts.blocked,

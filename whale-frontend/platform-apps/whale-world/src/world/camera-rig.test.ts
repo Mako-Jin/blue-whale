@@ -50,6 +50,37 @@ describe('camera-rig', () => {
     expect(d).toBeCloseTo(18, 6);
   });
 
+  it('殿内视线穿墙、端点落在墙盒之间的空地时也必须收近', () => {
+    // 耳房(z 596.75~603.25)朝北取景：墙在 |Δz|>3.25 处，再往北是殿后空地
+    const blocked = (_x: number, z: number) => z < 596.75;
+    const d = pullInCameraDistance({
+      ...BASE,
+      target: { x: 13, z: 600 },
+      yaw: Math.PI, // 朝 -z
+      pitch: 0.4,
+      dist: 9,
+      indoor: true,
+      blocked,
+    });
+    const cp = Math.cos(0.4);
+    // 不能停在墙外（z<596.75 是空地，端点判定会误判"通畅"）
+    expect(600 - d * cp).toBeGreaterThan(596.75 - 1e-6);
+    // 也不能一路收到贴脸
+    expect(d).toBeGreaterThan(1);
+  });
+
+  it('殿内最近机位有下限（贴墙时不钻到角色身体里）', () => {
+    const d = pullInCameraDistance({
+      ...BASE,
+      target: { x: 0, z: 600 },
+      dist: 9,
+      indoor: true,
+      blocked: () => true,
+    });
+    expect(d).toBeGreaterThan(0.5);
+    expect(d).toBeLessThan(1);
+  });
+
   it('注视点在城外时不做收缩（自由取景不硬拉）', () => {
     const d = pullInCameraDistance({
       ...BASE,
@@ -97,6 +128,31 @@ describe('stepFollowCamera', () => {
     const opts = makeOpts({ indoor: true, outer: 0, blocked: () => false });
     stepFollowCamera(opts);
     expect(opts.targetPos.y).toBeCloseTo(2 + 1.95, 6);
+  });
+
+  it('殿内俯视时机位不许穿出平顶（墙面避让管不到头顶）', () => {
+    const opts = makeOpts({
+      indoor: true,
+      outer: 0,
+      blocked: () => false,
+      player: { x: 0, y: 400, z: 600 },
+      cam: { yaw: 0, pitch: 1.15, dist: 18, rise: 0 },
+    });
+    stepFollowCamera(opts);
+    // 眼睛 1.95 + 抬升，机位必须留在厅净高 6.5 以下
+    expect(opts.pos.y).toBeLessThanOrEqual(400 + 6.5 + 1e-6);
+  });
+
+  it('殿内平视时机距不被天花板那条限制误伤', () => {
+    const opts = makeOpts({
+      indoor: true,
+      outer: 0,
+      blocked: () => false,
+      player: { x: 0, y: 400, z: 600 },
+      cam: { yaw: 0, pitch: 0.3, dist: 9, rise: 0 },
+    });
+    stepFollowCamera(opts);
+    expect(opts.pos.z).toBeCloseTo(600 + 9 * Math.cos(0.3), 6);
   });
 
   it('机位低于地形时被抬到地面以上 1.6 米（不入地）', () => {
