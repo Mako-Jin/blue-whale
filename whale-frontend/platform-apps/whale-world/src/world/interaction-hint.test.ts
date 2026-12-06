@@ -9,6 +9,7 @@ const EMPTY: InteractionHintInput = {
   classicTitle: null,
   mailTitle: null,
   teaTitle: null,
+  deskTitle: null,
   lampTitle: null,
   incenseTitle: null,
   hallName: null,
@@ -177,6 +178,21 @@ describe('interaction-hint', () => {
     });
     expect(screenWins.html).toContain('河工图');
     expect(screenWins.html).not.toContain('驿馆信匣');
+  });
+
+  it('殿内耳房小案提示翻档；屏风仍然优先', () => {
+    const desk = pickInteractionHint({ ...EMPTY, deskTitle: '耳房旧档' });
+    expect(desk.show).toBe(true);
+    expect(desk.html).toContain('翻档');
+    expect(desk.html).toContain('耳房旧档');
+
+    const screenWins = pickInteractionHint({
+      ...EMPTY,
+      deskTitle: '耳房旧档',
+      screenTitle: '河工图',
+    });
+    expect(screenWins.html).toContain('河工图');
+    expect(screenWins.html).not.toContain('耳房旧档');
   });
 
   it('茶楼二层茶桌提示喝茶；信匣与屏风仍然优先', () => {

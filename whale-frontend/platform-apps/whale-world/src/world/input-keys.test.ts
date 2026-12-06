@@ -148,6 +148,24 @@ describe('E / Enter 的目标选择', () => {
     ]);
   });
 
+  it('殿内耳房小案前按 E 翻档；屏风优先，殿外不触发', () => {
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyDesk: true, indoor: true }), 'KeyE'))).toEqual([
+      'walk',
+      'read-desk',
+    ]);
+    expect(
+      kinds(
+        resolveKeyIntents(
+          ctx({ hasNearbyDesk: true, indoor: true, hasNearbyScreen: true }),
+          'KeyE',
+        ),
+      ),
+    ).toEqual(['walk', 'enter-screen']);
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyDesk: true }), 'KeyE'))).not.toContain(
+      'read-desk',
+    );
+  });
+
   it('殿内灯架前按 E 拨灯；屏风优先，殿外不触发', () => {
     expect(kinds(resolveKeyIntents(ctx({ indoor: true, hasNearbyLamp: true }), 'KeyE'))).toEqual([
       'walk',

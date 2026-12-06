@@ -604,6 +604,9 @@ export const CITY_TERMS: Record<string, string> = {
   公案: 'Desk',
   门: 'Door',
   耳房: 'Side Room',
+  耳房旧档: 'Old Records',
+  '案上摊着一册未归档的旧抄，翻两页又合上。':
+    'An unfiled old copy lies open; you leaf through two pages and close it.',
 
   // ---- 外城茶楼（P3.4）----
   茶楼: 'Tea House',
@@ -704,6 +707,8 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '按 <b>E</b> 熄香 · {title}': 'Press <b>E</b> to put out incense · {title}',
   // ---- 外城茶楼（P3.4）----
   '按 <b>E</b> 喝茶 · {title}': 'Press <b>E</b> for tea · {title}',
+  // ---- 殿内耳房（P4.2）----
+  '按 <b>E</b> 翻档 · {title}': 'Press <b>E</b> to browse records · {title}',
 };
 
 /**

@@ -33,6 +33,8 @@ export interface InteractionHintInput {
   mailOpen?: boolean;
   /** 外城茶楼二层茶桌的题名（已过词表） */
   teaTitle: string | null;
+  /** 殿内耳房小案的题名（已过词表） */
+  deskTitle: string | null;
   /** 殿内灯架题名（已过词表） */
   lampTitle: string | null;
   /** 殿内灯是否亮着（决定提示「拨暗」还是「拨亮」） */
@@ -137,6 +139,16 @@ export function pickInteractionHint(input: InteractionHintInput): InteractionHin
         : ctf('按 <b>E</b> 寄信 · {title}', {
             title: `<span>${input.mailTitle}</span>`,
           }),
+    };
+  }
+
+  /* 殿内耳房小案：屏风优先；灯架 / 香炉在另一侧，不会同点。 */
+  if (input.deskTitle) {
+    return {
+      show: true,
+      html: ctf('按 <b>E</b> 翻档 · {title}', {
+        title: `<span>${input.deskTitle}</span>`,
+      }),
     };
   }
 

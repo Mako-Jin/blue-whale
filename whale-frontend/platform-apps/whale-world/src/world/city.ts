@@ -522,6 +522,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearbyTea = false;
   /** 殿门当前开度（P4.1 门自动开合，按玩家距离平滑） */
   let doorOpen = 0;
+  /** 殿内耳房小案是否在交互范围内（P4.2） */
+  let nearbyDesk = false;
   /** 南御道灯会：当晚是否已经提示过起灯（P4.5） */
   let lanternFairSeen = false;
   /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
@@ -2717,6 +2719,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     drinkTea: () => {
       showToast(ct('一盏新茶'), ct('临风坐下，看半城檐角'));
     },
+    readDesk: () => {
+      showToast(ct('耳房旧档'), ct('案上摊着一册未归档的旧抄，翻两页又合上。'));
+    },
     toggleLamp: () => {
       indoorLightsOn = !indoorLightsOn;
       interior.setLights(indoorLightsOn);
@@ -2795,6 +2800,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         hasNearbyClassic: nearbyClassic,
         hasNearbyMail: nearbyMail,
         hasNearbyTea: nearbyTea,
+        hasNearbyDesk: nearbyDesk,
         hasNearbyLamp: nearbyLamp,
         hasNearbyIncense: nearbyIncense,
         hasNearbyGate: Boolean(nearbyGate),
@@ -3994,6 +4000,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyTea = false;
       nearbyLamp = false;
       nearbyIncense = false;
+      nearbyDesk = false;
       setPortalHint(false, '');
       return;
     }
@@ -4012,6 +4019,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const doorDist = Math.hypot(door.x - player.pos.x, door.z - player.pos.z);
       doorOpen += (doorOpenAmount(doorDist) - doorOpen) * Math.min(1, clock.dt * 6);
       interior.setDoorOpen(doorOpen);
+      const desk = interior.deskSpot();
+      nearbyDesk = Math.hypot(desk.x - player.pos.x, desk.z - player.pos.z) <= desk.radius;
       nearbyHallEntry = null;
       nearbyGate = null;
       nearbyClassic = false;
@@ -4020,6 +4029,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     } else {
       nearbyLamp = false;
       nearbyIncense = false;
+      nearbyDesk = false;
       nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
       // 面板已打开时也算"在阅读案前"，E 用来合上；否则按距离判定
@@ -4050,6 +4060,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       mailTitle: nearbyMail ? ct('驿馆信匣') : null,
       mailOpen: nearbyMail && mailPanel.isOpen(),
       teaTitle: nearbyTea ? ct('茶桌') : null,
+      deskTitle: nearbyDesk ? ct('耳房旧档') : null,
       lampTitle: nearbyLamp ? ct('灯架') : null,
       lampOn: indoorLightsOn,
       incenseTitle: nearbyIncense ? ct('香炉') : null,

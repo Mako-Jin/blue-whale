@@ -35,6 +35,8 @@ export type KeyIntent =
   | { type: 'compose-mail' }
   /** 外城茶楼二层茶桌前喝一盏茶（E，信匣之后、传送门之前） */
   | { type: 'drink-tea' }
+  /** 殿内耳房小案前翻旧档（E，屏风之后、灯架之前） */
+  | { type: 'read-desk' }
   /** 殿内灯架前拨亮 / 拨暗（E，屏风之后） */
   | { type: 'toggle-lamp' }
   /** 殿内香炉前添香 / 熄香（E，灯架之后） */
@@ -80,6 +82,8 @@ export interface KeyContext {
   hasNearbyMail?: boolean;
   /** 站在茶楼二层茶桌前（E 用来喝一盏茶） */
   hasNearbyTea?: boolean;
+  /** 站在殿内耳房小案前（E 用来翻旧档） */
+  hasNearbyDesk?: boolean;
   /** 站在殿内灯架前（E 用来拨亮 / 拨暗） */
   hasNearbyLamp?: boolean;
   /** 站在殿内香炉前（E 用来添香 / 熄香） */
@@ -149,6 +153,9 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
     } else if (!ctx.indoor && ctx.hasNearbyTea) {
       // 茶楼二层茶桌：喝一盏茶；与信匣分处两区，仍然让位给屏风与典籍
       intents.push({ type: 'drink-tea' });
+    } else if (ctx.indoor && ctx.hasNearbyDesk) {
+      // 耳房小案：翻看旧档；与灯架 / 香炉分处一室，不会同点
+      intents.push({ type: 'read-desk' });
     } else if (ctx.indoor && ctx.hasNearbyLamp) {
       // 殿内灯架：拨亮/拨暗；屏风在前，站到公案前仍先开屏风
       intents.push({ type: 'toggle-lamp' });
@@ -198,7 +205,7 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
 }
 
 /**
- * 意图的执行入口：调用方只需按名字提供 26 个动作，判定与分发都在本模块。
+ * 意图的执行入口：调用方只需按名字提供 27 个动作，判定与分发都在本模块。
  *
  * <p>之所以把 switch 也搬过来：这段分发原本是 city.ts 里 100 多行的内联处理器，
  * 它唯一的价值就是「意图名 → 某个调用」，留在城里既占篇幅又容易被顺手改动；
@@ -216,6 +223,7 @@ export interface KeyHandlers {
   readClassic(): void;
   openMail(): void;
   drinkTea(): void;
+  readDesk(): void;
   toggleLamp(): void;
   toggleIncense(): void;
   gateToastAndPortalPanel(): void;
@@ -279,6 +287,9 @@ export function dispatchKeyIntents(
         break;
       case 'drink-tea':
         handlers.drinkTea();
+        break;
+      case 'read-desk':
+        handlers.readDesk();
         break;
       case 'toggle-lamp':
         handlers.toggleLamp();

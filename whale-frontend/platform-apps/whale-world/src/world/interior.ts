@@ -104,6 +104,12 @@ export const INTERIOR_EAST_ROOM = {
   doorH: 3,
 } as const;
 
+/** 耳房小案的交互点（局部坐标）：案上摊着旧档，可按 E 翻看 */
+export const INTERIOR_SIDE_DESK = {
+  x: (INTERIOR_EAST_ROOM.x0 + INTERIOR_EAST_ROOM.x1) / 2,
+  z: INTERIOR_EAST_ROOM.z0 + 0.9,
+};
+
 /** 一殿的室内身份：只换匾额、色彩与案上陈设，几何复用 */
 export interface InteriorSpec {
   nodeKey: string;
@@ -145,6 +151,8 @@ export interface InteriorHandle {
   setDoorOpen: (open: number) => void;
   /** 殿门中心（世界坐标；按玩家距离决定开合） */
   doorSpot: () => { x: number; z: number };
+  /** 耳房小案前的交互点（世界坐标） */
+  deskSpot: () => { x: number; z: number; radius: number };
   dispose: () => void;
 }
 
@@ -534,11 +542,21 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     lat.position.set(R.x1 - 0.22, 1.7, 0);
     lat.rotation.y = -Math.PI / 2;
     group.add(lat);
-    // 一张小案：耳房是候见 / 小坐之处
-    put(matWood, box(1.4, 0.1, 0.8, sideCx, 0.82, R.z0 + 0.9));
+    // 一张小案：耳房是候见 / 小坐之处，案上摊着旧档
+    put(matWood, box(1.4, 0.1, 0.8, INTERIOR_SIDE_DESK.x, 0.82, INTERIOR_SIDE_DESK.z));
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
-        put(matWoodDark, box(0.08, 0.78, 0.08, sideCx + sx * 0.55, 0.4, R.z0 + 0.9 + sz * 0.25));
+        put(
+          matWoodDark,
+          box(
+            0.08,
+            0.78,
+            0.08,
+            INTERIOR_SIDE_DESK.x + sx * 0.55,
+            0.4,
+            INTERIOR_SIDE_DESK.z + sz * 0.25,
+          ),
+        );
       }
     }
   }
@@ -880,7 +898,7 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       push(R.x1, 0, halfT, R.d / 2);
       push((R.x0 + R.x1) / 2, R.z0, R.w / 2, halfT);
       push((R.x0 + R.x1) / 2, R.z1, R.w / 2, halfT);
-      push((R.x0 + R.x1) / 2, R.z0 + 0.9, 0.8, 0.5);
+      push(INTERIOR_SIDE_DESK.x, INTERIOR_SIDE_DESK.z, 0.8, 0.5);
     }
     // 前墙两段（留门洞）
     {
@@ -985,6 +1003,10 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     },
     doorSpot() {
       return world(0, D / 2);
+    },
+    deskSpot() {
+      const spot = world(INTERIOR_SIDE_DESK.x, INTERIOR_SIDE_DESK.z);
+      return { x: spot.x, z: spot.z, radius: 2 };
     },
     spawn() {
       /* 门内 6 米、面朝殿内（-z）。
