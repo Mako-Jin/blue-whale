@@ -81,6 +81,7 @@ import { buildPortals, type PortalSpec } from './portals';
 import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hud-text';
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './city-wall';
+import { dayFractionOf, nextWorldTime } from './world-clock';
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
 import { createRoyalAxis } from './royal-axis';
@@ -224,8 +225,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ------------------------------------------------------------------ 世界状态 */
   const world = {
-    time: 0.3, // 0..1 一天（0=子夜 0.5=正午）
-    daySpeed: 1 / 150, // 一整天 150 秒
+    /* 0..1 一天（0=子夜 0.5=正午）。初值直接取本地墙钟——进游戏就是「此刻」，
+       不再是写死的 0.3/0.34。推进入口在 world-clock.ts，那里解释了为什么
+       实时档必须直取墙钟而不能累加 dt。 */
+    time: dayFractionOf(new Date()),
+    realTime: true, // true = 与现实时钟同步（默认）；false = 疾行（150 秒一天）
+    pin: null as number | null, // 调试探针钉住的相位，钉住期间冻结时钟
     paused: false,
     season: 2, // 0 春 1 夏 2 秋 3 冬
     weather: 0, // 0 晴 1 雨 2 雪 3 雾
@@ -3084,8 +3089,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         applySeason();
       }
       if (a === 'speed') {
-        world.daySpeed = world.daySpeed > 1 / 100 ? 1 / 900 : 1 / 150;
-        showToast(ct(world.daySpeed > 1 / 300 ? '时辰 · 常速' : '时辰 · 疾行'));
+        /* 实时 ↔ 疾行。默认实时（与现实时钟同步）；疾行给需要快速看昼夜的人，
+           切档时清掉探针钉的相位，否则表停在那儿不动。 */
+        world.realTime = !world.realTime;
+        world.pin = null;
+        showToast(ct(world.realTime ? '时辰 · 实时' : '时辰 · 疾行'));
         refreshToolbarLabels();
       }
       if (a === 'portal') togglePortalPanel();
@@ -3126,7 +3134,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       b.textContent = ctf('时节：{season}', { season: ct(SEASONS[world.season]) });
     });
     uiRoot.querySelectorAll('[data-action="speed"]').forEach((b) => {
-      b.textContent = ct(world.daySpeed > 1 / 300 ? '时辰：常速' : '时辰：疾行');
+      b.textContent = ct(world.realTime ? '时辰：实时' : '时辰：疾行');
     });
     uiRoot.querySelectorAll('[data-action="sound"]').forEach((b) => {
       b.textContent = ct(audio.isMuted() ? '声：静' : '声：开');
@@ -3861,7 +3869,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     clock.t += dt;
     renderer.info.reset();
 
-    if (!world.paused) world.time = (world.time + dt * world.daySpeed) % 1;
+    if (!world.paused) world.time = nextWorldTime(world, dt, new Date());
     waterUniforms.uTime.value = clock.t;
 
     updateSky();
@@ -4095,7 +4103,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     batchStaticContainer(outerDecorGroup, 'outer-decor'),
   ];
   console.info('[world] static batch:', JSON.stringify(batchStats));
-  world.time = 0.34;
+  /* 起手相位 = 此刻的本地时间（原先写死 0.34≈08:10）。世界状态初始化时已取过一次，
+     这里在建城（可能耗时一两秒）后再取一次，避免表在加载期就落后。 */
+  world.time = dayFractionOf(new Date());
   animate();
   setTimeout(() => {
     document.getElementById('bww-loading')!.classList.add('bww-done');
@@ -4308,9 +4318,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
     };
     /* 时段探针（视觉合并批3）：直接设 world.time（0..1，0.5=正午 0.25=日出 0.75=日落）。
-     * e2e 与截图评审需要确定的昼夜相位，靠等 150s 一天的真实周期不可靠。 */
-    window.__bwwSetTime = (t: number) => {
-      world.time = t;
+     * e2e 与截图评审需要确定的昼夜相位。传数值 = **钉住**该相位（实时档每帧
+     * 都取墙钟，不钉的话设完下一帧就被现实时间覆盖回去）；传 null = 解除，
+     * 时钟回到现实同步。 */
+    window.__bwwSetTime = (t: number | null) => {
+      world.pin = t;
+      if (t !== null) world.time = t;
     };
     /* 出城探针（视觉合并批4）：门楼外立面/城外河道的机位都被 OUTER-4 的钳位
      * 挡住，截图脚本必须先开这个。只在 ?debug=1 下存在。 */
