@@ -17,6 +17,8 @@
  * 每次切换天气重建节点会在切歌瞬间爆一声"咔"。
  * ========================================================================== */
 
+import type { CityZoneMix } from './city-soundscape';
+
 /** 地面材质决定脚步音色：城内铺装脆，城外土坡闷 */
 export type GroundKind = 'stone' | 'grass';
 
@@ -49,6 +51,10 @@ export interface WorldAudio {
   setStageProximity(dist: number, bearing: number): void;
   /** 乐坊琴音当前目标增益（0~MUSIC_LEVEL）：e2e 无法听，只能读状态确认距离衰减接线 */
   stageGain(): number;
+  /** 皇城 / 内城 / 外城声景权重（0..1，和为 1）：由玩家半径连续给出 */
+  setCityZone(mix: CityZoneMix): void;
+  /** 当前三区权重：e2e 无法听，只能读状态确认分区接线 */
+  zoneGain(): CityZoneMix;
   /** 每帧推进：脚步节流 + 环境床平滑 */
   update(dt: number, speed: number, ground: GroundKind): void;
   dispose(): void;
@@ -68,6 +74,8 @@ const silentAudio: WorldAudio = {
   setWeather: () => {},
   setStageProximity: () => {},
   stageGain: () => 0,
+  setCityZone: () => {},
+  zoneGain: () => ({ royal: 0, inner: 0, outer: 0 }),
   update: () => {},
   dispose: () => {},
 };
@@ -122,6 +130,18 @@ export function createWorldAudio(): WorldAudio {
   let windGain: GainNode | null = null;
   let rainTarget = 0;
   let windTarget = 0;
+
+  /** 城区声景：皇城低频宫风、内城坊市人声、外城开阔街声，三路交叉淡化 */
+  let royalBed: GainNode | null = null;
+  let innerBed: GainNode | null = null;
+  let outerBed: GainNode | null = null;
+  let zoneTarget: CityZoneMix = { royal: 0, inner: 0, outer: 0 };
+  let zoneMix: CityZoneMix = { royal: 0, inner: 0, outer: 0 };
+
+  /** 三区声景的满量电平：皇城最克制，避免低频长时间压着耳朵 */
+  const ROYAL_LEVEL = 0.05;
+  const INNER_LEVEL = 0.032;
+  const OUTER_LEVEL = 0.02;
 
   /** 乐坊琴音链：拨弦 → 音量门 → 立体声场 → 主链；距离/方位每帧平滑 */
   let musicGain: GainNode | null = null;
@@ -225,6 +245,45 @@ export function createWorldAudio(): WorldAudio {
       windLfoGain.connect(windGain.gain);
       windSrc.start();
       windLfo.start();
+
+      /* 城区声景三路：共用同一段噪声，靠滤波、播放速率与慢速 LFO 区分
+         ——皇城最暗（240Hz 低通，像高墙里的风），内城居中（950Hz 带通，
+         像坊市人声的模糊轮廓），外城最开（700Hz 宽频，像街口的风）。 */
+      const noiseBuf = noise;
+      const bed = (
+        rate: number,
+        type: BiquadFilterType,
+        freq: number,
+        q: number,
+        lfoHz: number,
+        depth: number,
+      ): GainNode => {
+        const src = ctx!.createBufferSource();
+        src.buffer = noiseBuf;
+        src.loop = true;
+        src.playbackRate.value = rate;
+        const filter = ctx!.createBiquadFilter();
+        filter.type = type;
+        filter.frequency.value = freq;
+        filter.Q.value = q;
+        const gain = ctx!.createGain();
+        gain.gain.value = 0;
+        const lfo = ctx!.createOscillator();
+        lfo.frequency.value = lfoHz;
+        const lfoGain = ctx!.createGain();
+        lfoGain.gain.value = depth;
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(comp);
+        lfo.connect(lfoGain);
+        lfoGain.connect(gain.gain);
+        src.start();
+        lfo.start();
+        return gain;
+      };
+      royalBed = bed(0.55, 'lowpass', 240, 0.7, 0.07, 0.012);
+      innerBed = bed(0.82, 'bandpass', 950, 0.9, 0.21, 0.008);
+      outerBed = bed(0.68, 'bandpass', 700, 0.45, 0.11, 0.006);
 
       return true;
     } catch {
@@ -413,6 +472,17 @@ export function createWorldAudio(): WorldAudio {
       }
     },
 
+    setCityZone(mix) {
+      zoneMix = mix;
+      zoneTarget = {
+        royal: mix.royal * ROYAL_LEVEL,
+        inner: mix.inner * INNER_LEVEL,
+        outer: mix.outer * OUTER_LEVEL,
+      };
+    },
+
+    zoneGain: () => zoneMix,
+
     update(dt, speed, ground) {
       if (!ready || muted) return;
 
@@ -420,6 +490,13 @@ export function createWorldAudio(): WorldAudio {
       if (ctx && rainGain && windGain) {
         rainGain.gain.setTargetAtTime(rainTarget, ctx.currentTime, 0.8);
         windGain.gain.setTargetAtTime(windTarget, ctx.currentTime, 1.2);
+      }
+
+      // 城区声景：1.1 秒交叉淡化，跨过城墙时不至于"啪"地换一片声音
+      if (ctx && royalBed && innerBed && outerBed) {
+        royalBed.gain.setTargetAtTime(zoneTarget.royal, ctx.currentTime, 1.1);
+        innerBed.gain.setTargetAtTime(zoneTarget.inner, ctx.currentTime, 1.1);
+        outerBed.gain.setTargetAtTime(zoneTarget.outer, ctx.currentTime, 1.1);
       }
 
       // 乐坊琴音：音量门/声场平滑 + lookahead 音序调度。
@@ -475,6 +552,9 @@ export function createWorldAudio(): WorldAudio {
       windGain = null;
       musicGain = null;
       musicPan = null;
+      royalBed = null;
+      innerBed = null;
+      outerBed = null;
     },
   };
 }

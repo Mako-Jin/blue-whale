@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { NPCS, createNpcs } from './npc';
 
+describe('皇城仪仗与侍卫站位（P1.9）', () => {
+  it('御道两侍卫、殿前两仪仗均为单点站位，且落在皇城墙内', () => {
+    const ids = ['guard-lu', 'guard-bai', 'banner-zhou', 'banner-zheng'];
+    for (const id of ids) {
+      const def = NPCS.find((n) => n.id === id);
+      expect(def, id).toBeDefined();
+      if (!def) continue;
+      expect(def.route).toHaveLength(1);
+      expect(def.speed).toBe(0);
+      const [x, z] = def.route[0];
+      expect(Math.hypot(x, z)).toBeLessThan(30);
+    }
+  });
+
+  it('新增 NPC 的 id 与姓名不与既有 NPC 重复', () => {
+    const ids = NPCS.map((n) => n.id);
+    const names = NPCS.map((n) => n.name);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
 describe('乐坊琴师 NPC', () => {
   it('单点站位，补足台面高度并朝向看台外', () => {
     const def = NPCS.find((n) => n.id === 'musician-yue');

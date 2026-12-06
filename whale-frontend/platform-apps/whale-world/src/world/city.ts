@@ -33,6 +33,7 @@ import { OVERVIEW_HALLS } from './halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
 import { createWorldAudio } from './audio';
+import { dominantCityZone, cityZoneMix, type CityZone } from './city-soundscape';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { NORTH_RIVER, TRIBS, groundAt, riverDist, smooth, terrainHeight } from './terrain';
@@ -1780,6 +1781,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 天气环境床先按当前天气设好目标值，解锁那一刻起就在正确音量上。 */
   const audio = createWorldAudio();
   audio.setWeather(world.weather);
+  /** 上一位主分区：跨进皇城时敲一声钟，只在过渡沿触发一次 */
+  let soundZone: CityZone = 'outer';
 
   /** 首次交互：解锁音频并敲一声入城钟。
    *  浏览器要求手势后才能出声，这声钟就是“开城门”；之后再按键不再响。 */
@@ -3660,6 +3663,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 殿内统一按"金砖地"（stone）：厅在 z=600，按城外地形取样会拿到草地，
     // 屋里踩着草地声是明显的错。
     audio.update(dt, player.speed, indoorActive ? 'stone' : groundAt(player.pos.x, player.pos.z));
+    // 城区声景（P1.9）：按玩家到城心的半径给皇城/内城/外城三路权重；
+    // 进殿后保持进殿前的主分区，不在室内被算成外城。
+    if (!indoorActive) {
+      const mix = cityZoneMix(player.pos.x, player.pos.z);
+      audio.setCityZone(mix);
+      const zone = dominantCityZone(mix);
+      if (zone === 'royal' && soundZone !== 'royal') audio.toll();
+      soundZone = zone;
+    }
     /* 乐坊戏台开演：坐进看台 8 米内，台口灯柱亮起；第一次亮过半时弹一次提示。
        琴音声源同步改到戏台——坐得越近越响，绕到乐坊殿后自然减弱。 */
     const stageStarted = stageShow.update(dt, player.pos.x, player.pos.z);

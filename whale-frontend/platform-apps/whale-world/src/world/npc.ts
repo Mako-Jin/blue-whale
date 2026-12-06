@@ -218,6 +218,87 @@ export const NPCS: NpcDef[] = [
       build: 0.94,
     },
   },
+  /* ---- 皇城仪仗与侍卫（P1.9）：御道两侧值守，面朝南来的玩家 ---- */
+  {
+    id: 'guard-lu',
+    name: '陆青',
+    role: '御前侍卫',
+    place: '皇城·御道',
+    brief:
+      '数枢殿门前当值：宫门开闭、御道巡防与告警处置都归他管；能查门禁、告警相关接口与值班制度。',
+    route: [[-4.3, 26.5]],
+    yaw: 0,
+    speed: 0,
+    lines: ['御道禁驰，主公请缓行。', '华表以北便是数枢殿。', '今夜是我当值，有事唤一声。'],
+    appearance: {
+      robe: '#3f5f78',
+      hairStyle: 2,
+      accessory: 2,
+      beard: true,
+      height: 1.05,
+      build: 1.04,
+    },
+  },
+  {
+    id: 'guard-bai',
+    name: '白砚',
+    role: '御前侍卫',
+    place: '皇城·御道',
+    brief:
+      '与陆青轮值御道东侧：掌仪门与值宿，熟记皇城各门的开闭时辰与巡逻路线；能查门禁与排班。',
+    route: [[4.3, 26.5]],
+    yaw: 0,
+    speed: 0,
+    lines: ['东侧御道已清。', '主公若要入殿，我先去通传。', '鼓声一响，宫门就该落了。'],
+    appearance: {
+      robe: '#35526b',
+      hairStyle: 2,
+      accessory: 2,
+      beard: false,
+      height: 1.02,
+      build: 1.02,
+    },
+  },
+  {
+    id: 'banner-zhou',
+    name: '周戈',
+    role: '仪仗校尉',
+    place: '皇城·殿前',
+    brief:
+      '掌殿前仪仗与大朝排班：礼制、会议与日程的规矩都在他这本册子上；能查会议、日程与礼制文档。',
+    route: [[-8.5, 5.2]],
+    yaw: Math.PI,
+    speed: 0,
+    lines: ['仪仗已列，主公可从中间过。', '殿前不得喧哗，脚步也轻些。', '大朝排在辰时，主公莫误了。'],
+    appearance: {
+      robe: '#7a2f3a',
+      hairStyle: 0,
+      accessory: 1,
+      beard: true,
+      height: 1.03,
+      build: 1.03,
+    },
+  },
+  {
+    id: 'banner-zheng',
+    name: '郑戟',
+    role: '仪仗校尉',
+    place: '皇城·殿前',
+    brief:
+      '掌卤簿与旗帜：组织、角色与权限的展示次序由他排定；能查组织架构、角色与权限相关文档。',
+    route: [[8.5, 5.2]],
+    yaw: Math.PI,
+    speed: 0,
+    lines: ['旗号按品级排，错不得。', '主公今日要见哪一殿的主事？', '殿前的位次，我替主公记着。'],
+    appearance: {
+      robe: '#6b2a33',
+      hairStyle: 0,
+      accessory: 1,
+      beard: false,
+      height: 1.0,
+      build: 1.0,
+    },
+  },
 ];
 
 /**
