@@ -57,8 +57,8 @@ export function createCityHud(root: ParentNode): CityHudHandle {
   let dateCache = '';
   let onlineCache = '';
   let modeCache: 'local' | 'ws' | '' = '';
-  let toastTimer = 0;
-  let petTimer = 0;
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+  let petTimer: ReturnType<typeof setTimeout> | undefined;
 
   const showToast = (title: string, sub = ''): void => {
     if (!toast || !toastTitle || !toastSub) {
@@ -68,7 +68,7 @@ export function createCityHud(root: ParentNode): CityHudHandle {
     toastSub.textContent = sub;
     toast.classList.add('bww-show');
     clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove('bww-show'), TOAST_MS);
+    toastTimer = setTimeout(() => toast.classList.remove('bww-show'), TOAST_MS);
   };
 
   const petSay = (text: string): void => {
@@ -78,7 +78,7 @@ export function createCityHud(root: ParentNode): CityHudHandle {
     petText.textContent = text;
     petBubble.classList.add('bww-show');
     clearTimeout(petTimer);
-    petTimer = window.setTimeout(() => petBubble.classList.remove('bww-show'), PET_MS);
+    petTimer = setTimeout(() => petBubble.classList.remove('bww-show'), PET_MS);
   };
 
   const update = (state: HudState): void => {
