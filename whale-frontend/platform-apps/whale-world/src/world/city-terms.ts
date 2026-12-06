@@ -592,6 +592,11 @@ export const CITY_TERMS: Record<string, string> = {
   灯已拨亮: 'Lamp lit',
   灯已拨暗: 'Lamp dimmed',
   '按 E 再拨一次': 'Press E to switch again',
+
+  // ---- 南御道灯会（P4.5）----
+  灯会起灯: 'Lantern Fair Begins',
+  南御道: 'South Imperial Way',
+  灯笼次第亮起: 'Lanterns Light Up',
 };
 
 /** 参数化整句（中文模板即键，`{name}` 为占位符） */

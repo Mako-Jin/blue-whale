@@ -32,7 +32,8 @@
 > **Phase 4 已启动**：P4.4 城印图鉴完成（2026-12-06），首次进殿即收一枚本地城印；
 > P4.3 任务 2.0 完成（2026-12-06），委托目标新增进殿 / 开屏 / 交谈三类事件；
 > P4.6 首批可互动家具完成（2026-12-06），每殿右侧灯架可按 E 拨亮 / 拨暗；
-> P4.5 首批 NPC 作息完成（2026-12-06），更夫入夜巡城、货郎收摊、仪仗换守。
+> P4.5 NPC 作息与南御道灯会完成（2026-12-06）：更夫入夜巡城、货郎收摊、
+> 仪仗换守；戌时起灯、亥时末收灯，走近灯会当晚只提示一次。
 > 原计划中的 `ADR-003` 编号已被 CRM 边界 ADR 占用，本计划统一改用 `ADR-004`。
 
 | 已落地 | 文件 | 说明 |
@@ -80,10 +81,11 @@
 | 任务 2.0 事件目标 | `src/world/quests.ts` + `quest-ui.ts` + `city.ts` | 委托目标从「走到某处」扩为 `visit / enter / talk / screen` 四类：进殿、殿内开屏、与指定 NPC 交谈都能推进；新增「殿里那一页」委托（钱衡发布：进数枢殿 → 开公案屏风 → 问御道卫临），四类目标共用同一条状态迁移与回执 |
 | 殿内灯架 | `src/world/interior.ts` + `city.ts` | 每殿右侧灯架前按 E 拨亮 / 拨暗：两盏点光、洗墙灯、环境光与灯罩自发光一起切换；进殿默认拨亮，屏风仍优先占用 E；提示与 toast 中英同步 |
 | NPC 昼夜作息 | `src/world/npc.ts` + `city.ts` | 四名城民按时辰换班：更夫老栾白天守更楼、入夜提灯巡城（18–5 时）；货郎陈九入夜收摊（19–6 时）；仪仗周戈、郑戟入夜从殿前撤到皇城门（18–6 时）。站桩 NPC 到点直接落位，巡游 NPC 从当前位置走向新航点；对话中暂不换班 |
-| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`district-market.test.ts`、`outer-zone.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`shadow-play.test.ts`、`observatory.test.ts`、`academy.test.ts`、`classic.test.ts`、`post-station.test.ts`、`mail.test.ts`、`codex.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/坊内前庭/坊市氛围件/外城四区地块/护城河/环路/接驳路/门灯/影戏台/观星台星象台/学园落位范围、典籍中英正文与已阅去重、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级 |
+| 南御道灯会 | `src/world/lantern-fair.ts` + `city.ts` | 内城墙外南御道两侧 10 根灯杆（5 对，z −100…−62），戌时（18 时）灯罩自发光与两盏路灯同时亮起，亥时末（23 时）收灯；灯杆随外城装饰合批，10 盏灯罩合成一条 InstancedMesh；玩家走近时当晚只提示一次「灯会起灯」 |
+| 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`district-market.test.ts`、`outer-zone.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`shadow-play.test.ts`、`observatory.test.ts`、`academy.test.ts`、`classic.test.ts`、`post-station.test.ts`、`mail.test.ts`、`codex.test.ts`、`lantern-fair.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/坊内前庭/坊市氛围件/外城四区地块/护城河/环路/接驳路/门灯/影戏台/观星台星象台/学园落位范围、典籍中英正文与已阅去重、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级 |
 
 **尚未落地**：真正的室内外坐标互通（P0-2）、外城茶楼（P3.4，待 P4.2）、
-城外郊野（P3.8，可选，需先放开城墙外移动边界）、P4.5 余下的节庆灯会、
+城外郊野（P3.8，可选，需先放开城墙外移动边界）、
 P4.6 余下的可坐公案椅与案上小件、移动端触控（P2-1）。
 P1.8 后门外已有一进可走出的 3D 庭院（铺地 / 对面廊庑 / 两侧连廊），但庭院之外
 仍是 Canvas 远景幕，尚未与城池真实坐标对齐；P2.1/P2.3/P2.6/P2.7 后坊内已有主巷、
@@ -93,7 +95,8 @@ P3.1 后外城九处已按四区铺地块、立矮栏与区旗；P3.6 后观星�
 P3.5 后邮驿侧翼已有驿亭、信匣与驿马，走近可按 E 寄信、等回信；P4.4 后首次进殿
 会收一枚城印，角色面板可查 32 枚图鉴进度；P4.3 后委托目标已能要求玩家推门进殿、
 在殿内开屏、再找指定城民说话；P4.6 首批后殿内右侧灯架可按 E 拨亮 / 拨暗；
-P4.5 首批后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的站位会变。
+P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的站位会变；入夜后
+南御道两侧灯笼次第亮起，走近可遇上一场小灯会。
 
 ---
 
@@ -110,7 +113,7 @@ P4.5 首批后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城
 | 待做项 | Phase 1 皇城紫禁城化（中轴序列 + 九殿差异化内景） | 已完成（P1.1–P1.9 全部落地，2026-12-06） |
 | 待做项 | Phase 2 内城十二坊宅邸化 | 已完成（P2.1–P2.7 全部落地，2026-12-06） |
 | 待做项 | Phase 3 外城娱乐区与小玩法 | 接近收口（P3.1/P3.2/P3.3/P3.5/P3.6/P3.7/P3.9 完成；P3.4 待 P4.2，P3.8 可选暂缓，2026-12-06） |
-| 待做项 | Phase 4 游戏化系统（任务 2.0、图鉴、NPC 作息） | 进行中（P4.3 任务 2.0、P4.4 城印图鉴、P4.5 首批作息、P4.6 首批灯架完成，2026-12-06） |
+| 待做项 | Phase 4 游戏化系统（任务 2.0、图鉴、NPC 作息） | 进行中（P4.3 任务 2.0、P4.4 城印图鉴、P4.5 NPC 作息与灯会、P4.6 首批灯架完成，2026-12-06） |
 | 待做项 | Phase 5 技术重构与性能（数据驱动、拆分、懒加载） | 未开始 |
 | 待做项 | Phase 6 验收清单、e2e、性能门禁 | 未开始 |
 | 已修正问题项 | 「内城像紫禁城」的表述纠正为「皇城像紫禁城，内城是坊市」 | 已澄清 |
@@ -390,7 +393,7 @@ P4.5 首批后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城
 | P4.2 | 室内行走增强 | 多房间、楼梯、室内小地图 | 可上二楼（茶楼/藏书阁） | P3.4 |
 | P4.3 | 任务 2.0 | ✅ `quests.ts` 目标扩为 `visit / enter / talk / screen` 四类（进殿即视为「在殿内」），共用 `advance()` 状态迁移；`quest-ui.ts` 新增 `applyEvents()` 统一回执；`city.ts` 在进殿、殿内开屏、与 NPC 交谈三处推事件；新增「殿里那一页」委托（钱衡 → 数枢殿进殿 → 开屏 → 问卫临 → 回禀），中文词条同步（2026-12-06） | 任务能要求「进殿找到某物」；`quests.test.ts` 5 例 | P2.6 |
 | P4.4 | 图鉴与印章 | ✅ `codex.ts` + `charpanel.ts`：32 枚城印（皇城 11 / 内城 12 / 外城 9），首次进殿自动收印并弹「得印」，角色面板按分区显示进度，集齐弹「城印集齐」；本地存档损坏静默降级（2026-12-06） | 集齐有反馈；`codex.test.ts` 4 例 | P4.3 |
-| P4.5 | NPC 作息与节庆 | 🔶 首批完成：更夫 / 货郎 / 两名仪仗按 0–24 时换班（跨夜时段支持），换班时站桩者落位、巡游者走向新航点，对话中暂缓；余下节日灯会待做（2026-12-06） | 至少 3 名 NPC 有昼夜行为；`npc.test.ts` 7 例（含跨夜判定与换班落位） | P4.1 |
+| P4.5 | NPC 作息与节庆 | ✅ 更夫 / 货郎 / 两名仪仗按 0–24 时换班（跨夜时段支持），换班时站桩者落位、巡游者走向新航点，对话中暂缓；南御道 10 根灯杆入夜起灯、亥时末收灯（2026-12-06） | 至少 3 名 NPC 有昼夜行为；`npc.test.ts` 7 例、`lantern-fair.test.ts` 4 例 | P4.1 |
 | P4.6 | 可互动家具 | 🔶 首批完成：每殿右侧灯架可按 E 拨亮 / 拨暗（两盏点光 + 洗墙灯 + 环境光 + 灯罩自发光），进殿默认亮，屏风优先；余下可坐公案椅、案上小件待做（2026-12-06） | 每殿至少 2 件；`input-keys.test.ts` + `interaction-hint.test.ts` 覆盖灯架优先级 | P1.7 |
 
 **M4 验收**：玩家有「为什么进这座建筑」的理由，不只是看数据。

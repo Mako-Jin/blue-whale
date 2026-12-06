@@ -103,6 +103,7 @@ import { createPostStation } from './post-station';
 import { mountMailPanel } from './mail-panel';
 import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
+import { createLanternFair } from './lantern-fair';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -468,6 +469,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearbyMail = false;
   /** 每帧算出的"殿内灯架是否在交互范围内"（P4.6） */
   let nearbyLamp = false;
+  /** 南御道灯会：当晚是否已经提示过起灯（P4.5） */
+  let lanternFairSeen = false;
   /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
   let mailPoll = 0;
   /** 上一帧跟随相机的位姿：退出屏风时插值回这里，不用重算一遍避让逻辑 */
@@ -1537,6 +1540,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     },
   });
   cleanups.push(mailPanel.dispose);
+
+  /* ---- 南御道灯会（P4.5）：入夜后道路两侧的灯笼次第亮起 ---- */
+  const lanternFair = createLanternFair({
+    stoneDark: matWallDark,
+    wood: matWoodDark,
+  });
+  outerDecorGroup.add(lanternFair.statics);
+  scene.add(lanternFair.glow);
+  cleanups.push(lanternFair.dispose);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
@@ -3935,6 +3947,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     classicPanel.tick(player.pos.x, player.pos.z);
     // 寄信面板同样走远合上；回信每秒查一次到期，避免每帧读本地存档
     mailPanel.tick(player.pos.x, player.pos.z);
+    // 灯会：入夜起灯，走近时当晚只提示一次；天亮收灯后重置
+    const fairOn = lanternFair.setTime(world.time);
+    if (!fairOn) {
+      lanternFairSeen = false;
+    } else if (!lanternFairSeen && Math.hypot(player.pos.x, player.pos.z + 81) <= 45) {
+      lanternFairSeen = true;
+      showToast(ct('灯会起灯'), ct('南御道 · 灯笼次第亮起'));
+    }
     if (souvenirStorage) {
       mailPoll += dt;
       if (mailPoll >= 1) {
