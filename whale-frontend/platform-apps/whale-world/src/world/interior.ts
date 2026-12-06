@@ -29,9 +29,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Blocker } from './collision';
-import { interiorTheme, type InteriorTheme } from './interior-themes';
+import { interiorTheme, type InteriorTheme, type InteriorZone } from './interior-themes';
 import { buildThemeProps, type PropMaterials } from './interior-props';
 import { BACKDROP_SIZE, paintInteriorBackdrop } from './interior-backdrop';
+import { createInteriorCourt } from './interior-court';
+import { getUiLanguage } from './uiLang';
 
 /**
  * 厅堂驻地：城池上空、且水平方向远离所有碰撞盒。
@@ -51,6 +53,16 @@ const DOOR_H = 4.2;
 
 /** 墙厚（米）。薄墙省顶点，但太薄会让相机贴墙时穿帮，0.4 是能挡住的最小值 */
 const WALL_T = 0.4;
+
+/** 门外庭院的分区配色：皇城红墙黄瓦、内城灰墙灰瓦、外城木构店招 */
+const COURT_COLORS: Record<
+  InteriorZone,
+  { stone: number; wall: number; roof: number; wood: number }
+> = {
+  royal: { stone: 0xb9b09b, wall: 0x8f3a2c, roof: 0x9c7426, wood: 0x76291f },
+  district: { stone: 0x9a9384, wall: 0x8f8a7e, roof: 0x3a3b40, wood: 0x5d3a25 },
+  outer: { stone: 0x7f786a, wall: 0x4a3524, roof: 0x8a5a2e, wood: 0x3f2a1c },
+};
 
 /** 主屏风落位（局部坐标）：公案之后、后墙之前 */
 export const INTERIOR_SCREEN = { x: 0, y: 1.9, z: -5.2 };
@@ -168,6 +180,60 @@ function plaqueTexture(name: string, sub: string): THREE.CanvasTexture {
       ctx.font = '600 44px "Segoe UI", Arial, sans-serif';
       ctx.fillText(sub.slice(0, 28).toUpperCase(), W / 2, H / 2 + 118);
     }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** 分区门额：进门回头就能看到「自己在皇城 / 内城 / 外城」 */
+const ZONE_LABELS: Record<InteriorZone, { zh: string; en: string }> = {
+  royal: { zh: '皇城', en: 'ROYAL CITY' },
+  district: { zh: '内城', en: 'INNER CITY' },
+  outer: { zh: '外城', en: 'OUTER CITY' },
+};
+
+/**
+ * 分区门额纹理：深底描金，主文按当前语言、副文另一种语言。
+ *
+ * @param zone 室内分区
+ * @returns Canvas 纹理（调用方负责 dispose）
+ */
+function zonePlaqueTexture(zone: InteriorZone): THREE.CanvasTexture {
+  const W = 768;
+  const H = 240;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#33251a');
+    grad.addColorStop(1, '#1f1711');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = '#c9a24a';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(14, 14, W - 28, H - 28);
+    ctx.strokeStyle = 'rgba(201,162,74,0.42)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(28, 28, W - 56, H - 56);
+
+    const label = ZONE_LABELS[zone];
+    const english = getUiLanguage() === 'en-US';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#e8c877';
+    ctx.font =
+      english
+        ? '600 66px "Segoe UI", Arial, sans-serif'
+        : '600 96px "Songti SC", "STSong", "SimSun", serif';
+    ctx.fillText(english ? label.en : label.zh, W / 2, H / 2 - 16);
+    ctx.fillStyle = 'rgba(201,162,74,0.72)';
+    ctx.font = '600 30px "Segoe UI", Arial, sans-serif';
+    ctx.fillText(english ? label.zh : label.en, W / 2, H / 2 + 62);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -298,6 +364,16 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   const scrollColors = [0xb08d3e, 0x8a5a34, 0x4a6b5a, 0x6b3a3a].map(
     (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 }),
   );
+  /* 殿外庭院专用材质：按分区换色，不能复用壳材质（否则会把厅内墙柱一起染了） */
+  const matCourtStone = new THREE.MeshStandardMaterial({ color: 0xb9b09b, roughness: 0.9 });
+  const matCourtWall = new THREE.MeshStandardMaterial({ color: 0x8f3a2c, roughness: 0.94 });
+  const matCourtRoof = new THREE.MeshStandardMaterial({
+    color: 0x9c7426,
+    roughness: 0.55,
+    metalness: 0.18,
+  });
+  const matCourtWood = new THREE.MeshStandardMaterial({ color: 0x76291f, roughness: 0.8 });
+
   /** 主题陈设共用材质包（与壳同源，换殿只重建几何、不重建材质） */
   const propMaterials: PropMaterials = {
     wood: matWood,
@@ -565,10 +641,17 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     blockerCache = null;
   }
 
-  /* ---------------------------------------------------------------- 门外庭院背景 */
+  /* ---------------------------------------------------------------- 门外庭院 */
   /* 厅悬在城池上空 400 米：门洞若敞着，玩家回头会直接看到天空盒与脚下的城，
-     "殿内"当场穿帮。这里在门外 3 米处立一块 Canvas 幕：按主题画红墙金瓦 /
-     灰瓦院墙 / 外城店招，门内看出去就是"门外是哪个区"，且零 GLB 体积。 */
+     "殿内"当场穿帮。P1.8 起门外先是<b>真实几何</b>：铺地、对面廊庑与两侧连廊，
+     玩家站在门内就能看见对面廊庑；再往外才是 Canvas 幕（红墙金瓦 / 灰瓦院墙 /
+     外城店招），负责补足远景与分区辨识，零 GLB 体积。 */
+  const court = createInteriorCourt(
+    { stone: matCourtStone, wall: matCourtWall, roof: matCourtRoof, wood: matCourtWood },
+    { doorZ: D / 2 },
+  );
+  group.add(court);
+
   const backdropCanvas = document.createElement('canvas');
   backdropCanvas.width = BACKDROP_SIZE.w;
   backdropCanvas.height = BACKDROP_SIZE.h;
@@ -576,8 +659,8 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   const backdropTex = new THREE.CanvasTexture(backdropCanvas);
   backdropTex.colorSpace = THREE.SRGBColorSpace;
   const curtainMat = new THREE.MeshBasicMaterial({ map: backdropTex, toneMapped: false });
-  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(28, 16), curtainMat);
-  curtain.position.set(0, 6.2, D / 2 + 3.4);
+  const curtain = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), curtainMat);
+  curtain.position.set(0, 7.2, D / 2 + 24);
   curtain.rotation.y = Math.PI;
   group.add(curtain);
 
@@ -600,6 +683,17 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   plaque.position.set(0, 4.6, -D / 2 + 0.26);
   group.add(plaque);
   let plaqueTex: THREE.CanvasTexture | null = null;
+
+  /* ---------------------------------------------------------------- 分区门额 */
+  /* 门洞上方、朝向厅内：回头即可读到「皇城 / 内城 / 外城」，与门外庭院一起
+     回答「我现在在哪」。 */
+  const zonePlaqueMat = new THREE.MeshBasicMaterial({ toneMapped: false });
+  const zonePlaque = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.0), zonePlaqueMat);
+  zonePlaque.position.set(0, DOOR_H + 0.9, D / 2 - 0.24);
+  zonePlaque.rotation.y = Math.PI;
+  group.add(zonePlaque);
+  let zonePlaqueTex: THREE.CanvasTexture | null = null;
+  let currentZone: InteriorZone | null = null;
 
   /* ---------------------------------------------------------------- 格扇（山墙内侧） */
   for (const sx of [-1, 1]) {
@@ -664,6 +758,21 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
         currentTheme = theme;
       }
       paintBackdrop(theme);
+
+      // 门外庭院与分区门额：同一座厅，靠墙色 / 瓦色 / 门额回答「这是哪一区」
+      const court = COURT_COLORS[theme.zone];
+      matCourtStone.color.setHex(court.stone);
+      matCourtWall.color.setHex(court.wall);
+      matCourtRoof.color.setHex(court.roof);
+      matCourtWood.color.setHex(court.wood);
+      if (currentZone !== theme.zone) {
+        zonePlaqueTex?.dispose();
+        zonePlaqueTex = zonePlaqueTexture(theme.zone);
+        zonePlaqueMat.map = zonePlaqueTex;
+        zonePlaqueMat.needsUpdate = true;
+        currentZone = theme.zone;
+      }
+
       matLattice.color.setHex(
         theme.zone === 'royal' ? 0xffefcf : theme.zone === 'district' ? 0xe9f0e2 : 0xd8e6ff,
       );
@@ -718,6 +827,10 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
         matRedDark,
         matEmber,
         lampMat,
+        matCourtStone,
+        matCourtWall,
+        matCourtRoof,
+        matCourtWood,
       ]) {
         mat.dispose();
       }
@@ -728,9 +841,16 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       backdropTex.dispose();
       curtainMat.dispose();
       curtain.geometry.dispose();
+      court.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.isMesh) mesh.geometry.dispose();
+      });
       plaqueTex?.dispose();
       (plaque.material as THREE.Material).dispose();
       plaque.geometry.dispose();
+      zonePlaqueTex?.dispose();
+      zonePlaqueMat.dispose();
+      zonePlaque.geometry.dispose();
       scene.remove(group);
     },
   };
