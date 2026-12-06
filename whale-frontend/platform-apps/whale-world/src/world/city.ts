@@ -2401,6 +2401,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ---- 每帧推进 NPC 与其他玩家 ---- */
   function updateActors(dt: number) {
     npcs.setViewer(player.pos.x, player.pos.z);
+    // NPC 作息：更夫入夜巡城、货郎收摊、仪仗换守（P4.5）
+    npcs.setTime(world.time);
     npcs.update(dt, terrainHeight);
     channel.update(dt);
     syncPeerRigs(dt);

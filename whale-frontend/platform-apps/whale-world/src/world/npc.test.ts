@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DISTRICTS } from './layout';
-import { NPCS, createNpcs } from './npc';
+import { NPCS, createNpcs, withinHours } from './npc';
 
 describe('皇城仪仗与侍卫站位（P1.9）', () => {
   it('御道两侍卫、殿前两仪仗均为单点站位，且落在皇城墙内', () => {
@@ -52,6 +52,49 @@ describe('十二坊掌柜/书吏（P2.6）', () => {
       npcs.setViewer(200, 200);
       npcs.update(0.16, () => 0);
       expect(npcs.list[0].handle.group.visible).toBe(false);
+    } finally {
+      npcs.dispose();
+    }
+  });
+});
+
+describe('NPC 昼夜作息（P4.5）', () => {
+  it('时段判定支持跨夜，from === to 视为全天', () => {
+    expect(withinHours(22, 18, 5)).toBe(true);
+    expect(withinHours(2, 18, 5)).toBe(true);
+    expect(withinHours(6, 18, 5)).toBe(false);
+    expect(withinHours(12, 6, 18)).toBe(true);
+    expect(withinHours(19, 6, 18)).toBe(false);
+    expect(withinHours(3, 8, 8)).toBe(true);
+  });
+
+  it('更夫入夜巡城、货郎入夜收摊、仪仗入夜换守', () => {
+    const peddler = NPCS.find((n) => n.id === 'peddler-chen');
+    const watcher = NPCS.find((n) => n.id === 'watcher-luan');
+    const zhou = NPCS.find((n) => n.id === 'banner-zhou');
+    expect(peddler?.schedule?.route).toHaveLength(1);
+    expect(watcher?.route).toHaveLength(1);
+    expect(watcher?.schedule?.route).toHaveLength(4);
+    expect(zhou?.schedule?.route).toEqual([[-4.2, 22]]);
+
+    const npcs = createNpcs([peddler!, watcher!, zhou!]);
+    const routeOf = (id: string) => npcs.list.find((n) => n.def.id === id)?.route;
+    try {
+      // 白天：货郎走御道，更夫在更楼，仪仗守殿前
+      npcs.setTime(12 / 24);
+      expect(routeOf('peddler-chen')).toHaveLength(2);
+      expect(routeOf('watcher-luan')).toHaveLength(1);
+      expect(routeOf('banner-zhou')).toEqual([[-8.5, 5.2]]);
+
+      // 夜里：货郎收摊、更夫巡城、仪仗换守皇城门
+      npcs.setTime(22 / 24);
+      expect(routeOf('peddler-chen')).toHaveLength(1);
+      expect(routeOf('watcher-luan')).toHaveLength(4);
+      expect(routeOf('banner-zhou')).toEqual([[-4.2, 22]]);
+      const zhouRt = npcs.list.find((n) => n.def.id === 'banner-zhou');
+      npcs.update(0.016, () => 0);
+      expect(zhouRt?.pos.x).toBeCloseTo(-4.2, 3);
+      expect(zhouRt?.pos.z).toBeCloseTo(22, 3);
     } finally {
       npcs.dispose();
     }

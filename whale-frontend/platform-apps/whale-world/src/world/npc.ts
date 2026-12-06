@@ -22,6 +22,15 @@ export interface NpcDef {
   brief: string;
   /** 巡逻航点（世界坐标 x,z），循环 */
   route: Array<[number, number]>;
+  /** 作息：在 from..to（0–24 时）改走另一组航点；不填则昼夜同一条路线 */
+  schedule?: {
+    /** 起始小时（含） */
+    from: number;
+    /** 结束小时（不含），可小于 from 表示跨夜 */
+    to: number;
+    /** 该时段的航点：单点时原地当值 */
+    route: Array<[number, number]>;
+  };
   /** 初始朝向（弧度，绕 Y）；缺省 0（朝南），站位型 NPC 用得到 */
   yaw?: number;
   /** 离地高度：站在台基/看台这类抬高的面上时补上，缺省贴地 */
@@ -40,6 +49,10 @@ export interface NpcRuntime {
   speed: number;
   waypoint: number;
   wait: number;
+  /** 当前生效的航点（作息换班时切到 schedule.route） */
+  route: Array<[number, number]>;
+  /** 当前是否处于 schedule 时段 */
+  scheduleOn: boolean;
   /** 与玩家对话中：停步，不再推进航点（否则气泡跟着人跑） */
   hold: boolean;
 }
@@ -53,6 +66,8 @@ export interface NpcSystem {
   wetOpacity: () => number;
   /** 玩家位置：58 米外的 NPC 整组隐藏，避免 23 个 NPC 的 draw call 常驻 */
   setViewer: (x: number, z: number) => void;
+  /** 昼夜作息：按一天中的 0..1 时刻切换值班航点（P4.5） */
+  setTime: (time: number) => void;
   update: (dt: number, groundAt: (x: number, z: number) => number) => void;
   dispose: () => void;
 }
@@ -119,6 +134,8 @@ const BASE_NPCS: NpcDef[] = [
       [2.8, -32],
       [2.8, -72],
     ],
+    // 入夜收摊：戌时（19 时）后不再沿御道叫卖，回到南市口歇担
+    schedule: { from: 19, to: 6, route: [[2.8, -32]] },
     speed: 1.9,
     lines: [
       '南城来的绢，摸一摸就知道好坏。',
@@ -160,12 +177,18 @@ const BASE_NPCS: NpcDef[] = [
     role: '更夫',
     place: '外城·更楼',
     brief: '掌时辰更鼓：定时任务、值班与系统运行；能查任务清单、调度配置与服务端口。',
-    route: [
-      [40, 0],
-      [0, 40],
-      [-40, 0],
-      [0, -40],
-    ],
+    // 白天在更楼当值，入夜才提灯巡城
+    route: [[0, 40]],
+    schedule: {
+      from: 18,
+      to: 5,
+      route: [
+        [40, 0],
+        [0, 40],
+        [-40, 0],
+        [0, -40],
+      ],
+    },
     speed: 1.3,
     lines: ['天干物燥，小心火烛。', '更鼓敲过三巡，主公早些歇息。', '冬夜风硬，城头的旗都冻住了。'],
     appearance: {
@@ -247,8 +270,7 @@ const BASE_NPCS: NpcDef[] = [
     name: '白砚',
     role: '御前侍卫',
     place: '皇城·御道',
-    brief:
-      '与陆青轮值御道东侧：掌仪门与值宿，熟记皇城各门的开闭时辰与巡逻路线；能查门禁与排班。',
+    brief: '与陆青轮值御道东侧：掌仪门与值宿，熟记皇城各门的开闭时辰与巡逻路线；能查门禁与排班。',
     route: [[4.3, 26.5]],
     yaw: 0,
     speed: 0,
@@ -270,9 +292,15 @@ const BASE_NPCS: NpcDef[] = [
     brief:
       '掌殿前仪仗与大朝排班：礼制、会议与日程的规矩都在他这本册子上；能查会议、日程与礼制文档。',
     route: [[-8.5, 5.2]],
+    // 入夜撤仪仗，转守皇城门
+    schedule: { from: 18, to: 6, route: [[-4.2, 22]] },
     yaw: Math.PI,
     speed: 0,
-    lines: ['仪仗已列，主公可从中间过。', '殿前不得喧哗，脚步也轻些。', '大朝排在辰时，主公莫误了。'],
+    lines: [
+      '仪仗已列，主公可从中间过。',
+      '殿前不得喧哗，脚步也轻些。',
+      '大朝排在辰时，主公莫误了。',
+    ],
     appearance: {
       robe: '#7a2f3a',
       hairStyle: 0,
@@ -287,9 +315,10 @@ const BASE_NPCS: NpcDef[] = [
     name: '郑戟',
     role: '仪仗校尉',
     place: '皇城·殿前',
-    brief:
-      '掌卤簿与旗帜：组织、角色与权限的展示次序由他排定；能查组织架构、角色与权限相关文档。',
+    brief: '掌卤簿与旗帜：组织、角色与权限的展示次序由他排定；能查组织架构、角色与权限相关文档。',
     route: [[8.5, 5.2]],
+    // 入夜撤仪仗，转守皇城门
+    schedule: { from: 18, to: 6, route: [[4.2, 22]] },
     yaw: Math.PI,
     speed: 0,
     lines: ['旗号按品级排，错不得。', '主公今日要见哪一殿的主事？', '殿前的位次，我替主公记着。'],
@@ -312,9 +341,12 @@ const STEWARDS: Record<
   'hubu-hall': {
     name: '钱衡',
     role: '户部主事',
-    brief:
-      '掌钱粮出入与经营总账：成本、库存、利润口径都归他；能查 ERP 经营看板、单据与库存。',
-    lines: ['粮仓今日刚盘过，主公要看哪一本账？', '钱粮的事，差一升一合都得记。', '仓廪实，心里才不慌。'],
+    brief: '掌钱粮出入与经营总账：成本、库存、利润口径都归他；能查 ERP 经营看板、单据与库存。',
+    lines: [
+      '粮仓今日刚盘过，主公要看哪一本账？',
+      '钱粮的事，差一升一合都得记。',
+      '仓廪实，心里才不慌。',
+    ],
     robe: '#7a5a2f',
   },
   'jiangzuo-bureau': {
@@ -328,7 +360,11 @@ const STEWARDS: Record<
     name: '墨规',
     role: '营造主事',
     brief: '掌在建项目与工期：哪处脚手架该拆、哪段逾期，都记在他的册上；能查 PM 项目与迭代。',
-    lines: ['东边那段工期紧，主公得空去看看。', '脚手架搭起来容易，拆下来要稳。', '逾期一日，账上就多一笔。'],
+    lines: [
+      '东边那段工期紧，主公得空去看看。',
+      '脚手架搭起来容易，拆下来要稳。',
+      '逾期一日，账上就多一笔。',
+    ],
     robe: '#5b4a38',
   },
   'mengfu-hall': {
@@ -342,21 +378,33 @@ const STEWARDS: Record<
     name: '周宁',
     role: '宣抚主事',
     brief: '掌宣抚与党建指标：各坊的宣讲、民情与指标都汇到他这里；能查党建指标与宣抚记录。',
-    lines: ['各坊的民情，今日刚汇总。', '宣抚不是传话，是把事办成。', '指标好看不好看，都要如实报。'],
+    lines: [
+      '各坊的民情，今日刚汇总。',
+      '宣抚不是传话，是把事办成。',
+      '指标好看不好看，都要如实报。',
+    ],
     robe: '#3f5a4a',
   },
   'gongbu-hall': {
     name: '铁山',
     role: '工部主事',
     brief: '掌生产、质量与设备：今日哪条线在跑、哪台设备停了，他最先知道；能查 MES 看板。',
-    lines: ['炉火正旺，主公来得巧。', '设备停一盏灯，我这儿就少一炉。', '质量的事，不能等明天再说。'],
+    lines: [
+      '炉火正旺，主公来得巧。',
+      '设备停一盏灯，我这儿就少一炉。',
+      '质量的事，不能等明天再说。',
+    ],
     robe: '#6b4a2f',
   },
   'libu-hall': {
     name: '陆简',
     role: '吏部主事',
     brief: '掌在册、考勤与调动：谁没来、谁该升，都从他这本册子过；能查 OA 考勤与人事档案。',
-    lines: ['今日缺卡的名单，我还没合上。', '考勤是小事，人心是大事。', '调动一纸文书，得走完才算。'],
+    lines: [
+      '今日缺卡的名单，我还没合上。',
+      '考勤是小事，人心是大事。',
+      '调动一纸文书，得走完才算。',
+    ],
     robe: '#3f5570',
   },
   'libu-ritual-hall': {
@@ -472,6 +520,13 @@ function makeUmbrella(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[
   return { group, mats: [canopyMat, shaftMat] };
 }
 
+/** hour（0–24）是否落在 [from,to)；from > to 表示跨夜，from === to 视为全天。 */
+export function withinHours(hour: number, from: number, to: number): boolean {
+  if (from === to) return true;
+  if (from < to) return hour >= from && hour < to;
+  return hour >= from || hour < to;
+}
+
 export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
   const group = new THREE.Group();
   const runtimes: NpcRuntime[] = [];
@@ -504,6 +559,8 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
       speed: 0,
       waypoint: 1 % def.route.length,
       wait: Math.random() * 1.5,
+      route: def.route,
+      scheduleOn: false,
       hold: false,
     });
   }
@@ -529,6 +586,30 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
       viewerZ = z;
       viewerSet = true;
     },
+    setTime(time) {
+      const hour = ((((time % 1) + 1) % 1) * 24) % 24;
+      for (const npc of runtimes) {
+        const schedule = npc.def.schedule;
+        // 对话中先不换班：等这段问话结束，下一帧再按当前时辰落位
+        if (!schedule || npc.hold) continue;
+        const on = withinHours(hour, schedule.from, schedule.to);
+        if (on === npc.scheduleOn) continue;
+        npc.scheduleOn = on;
+        npc.route = on ? schedule.route : npc.def.route;
+        npc.waypoint = 0;
+        npc.wait = 0;
+        npc.speed = 0;
+        // 站桩型（speed 0）换班直接落位；巡游型从当前点走向新航点
+        if (npc.def.speed === 0) {
+          const [x, z] = npc.route[0];
+          npc.pos.x = x;
+          npc.pos.z = z;
+          npc.yaw = npc.def.yaw ?? npc.yaw;
+          npc.handle.group.position.copy(npc.pos);
+          npc.handle.group.rotation.y = npc.yaw;
+        }
+      }
+    },
     update(dt, groundAt) {
       for (const npc of runtimes) {
         if (viewerSet) {
@@ -546,7 +627,7 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
           npc.handle.update(dt, npc.speed);
           continue;
         }
-        const target = npc.def.route[npc.waypoint];
+        const target = npc.route[npc.waypoint];
 
         if (npc.wait > 0) {
           npc.wait -= dt;
@@ -556,7 +637,7 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
           const dz = target[1] - npc.pos.z;
           const dist = Math.hypot(dx, dz);
           if (dist < 0.7) {
-            npc.waypoint = (npc.waypoint + 1) % npc.def.route.length;
+            npc.waypoint = (npc.waypoint + 1) % npc.route.length;
             npc.wait = 0.8 + Math.random() * 2.4;
             npc.speed = 0;
           } else {
