@@ -3641,33 +3641,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ---- 目的地水波纹：落地一汪水，让"点哪儿"有回执 ----
    * 早先是「厚环 + 一道淡光柱」，光柱在草地上像根柱子戳着，俯视还盖住落点，夜里尤其扎眼。
    * 现在换成水波纹（中心亮斑 + 驻水圈 + 三层外扩涟漪，全在 walk-marker.ts 的一个
-   * shader 平面里算，1 个 draw call）。这里只留定位与淡入淡出。 */
+   * shader 平面里算，1 个 draw call）。这里只留定位，淡入淡出也在那个模块里。 */
   const marker = createWalkMarker();
-  const markerRoot = marker.root;
-  scene.add(markerRoot);
-
-  /** 标记透明度：出发淡入，抵达/取消淡出 */
-  let markerFade = 0;
-  /** 调试/截图用：把标记钉在场上不随自动行走淡出（`__bwwMarkerShow` 置位） */
-  let markerHold = false;
+  scene.add(marker.root);
 
   function showMarker(x: number, z: number) {
     // 抬 6cm：贴太近会和地砖 z-fighting，抬太高又会"浮着"
     marker.show(x, terrainHeight(x, z) + 0.06, z);
-    markerFade = 0.001;
-  }
-
-  function updateWalkMarker(dt: number) {
-    if (!markerRoot.visible) {
-      return;
-    }
-    const target = autoWalk.active || markerHold ? 1 : 0;
-    markerFade += (target - markerFade) * Math.min(1, dt * 6);
-    if (target === 0 && markerFade < 0.02) {
-      markerRoot.visible = false;
-      return;
-    }
-    marker.update(clock.t, markerFade);
   }
 
   /* 自动行走状态机见 autowalk.ts（太近不起步 / 提前转向 / 按位移判卡住都有单测）；
@@ -4185,7 +4165,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
     if (!indoorActive) {
       questUi.update(dt);
-      updateWalkMarker(dt);
+      marker.update(dt, clock.t, autoWalk.active);
     }
     // 脚步声跟速度走：静止时 update 内部会自己归零，不必在外面判。
     // 殿内统一按"金砖地"（stone）：厅在 z=600，按城外地形取样会拿到草地，
@@ -4731,26 +4711,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return true;
     };
     window.__bwwExitHall = () => exitHall();
-    /* 目的地光环探针：e2e 断言"点了有回执、到了就消失"。视觉对不对仍需人眼，但
+    /* 目的地水波纹探针：e2e 断言"点了有回执、到了就消失"。视觉对不对仍需人眼，但
        "根本没画出来"这种失败必须能被自动抓到。 */
-    window.__bwwMarker = () => ({
-      visible: markerRoot.visible,
-      x: Number(markerRoot.position.x.toFixed(2)),
-      z: Number(markerRoot.position.z.toFixed(2)),
-      fade: Number(markerFade.toFixed(2)),
-      // 水波纹的实绘透明度（uniform），等于 fade；旧字段名保留给已有断言
-      opacity: Number(marker.material.uniforms.uFade.value.toFixed(2)),
-    });
+    window.__bwwMarker = () => marker.state();
     /* 把标记钉在指定点：外观走查/截图用（正常玩要它随抵达淡出，所以只在 debug 下开） */
     window.__bwwMarkerShow = (x: number, z: number) => {
       showMarker(x, z);
-      markerHold = true;
+      marker.hold(true);
       return true;
     };
-    window.__bwwMarkerRelease = () => {
-      markerHold = false;
-      return true;
-    };
+    window.__bwwMarkerRelease = () => marker.hold(false);
     /* 世界点 → 屏幕像素：e2e 要用真正的鼠标右键（而不是直接调函数）验证事件绑定 */
     window.__bwwScreenOf = (x: number, z: number) => {
       const v = new THREE.Vector3(x, terrainHeight(x, z), z).project(camera);
