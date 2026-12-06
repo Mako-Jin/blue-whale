@@ -28,7 +28,7 @@ import { mountNpcChat } from './npcchat';
 import { createGlyphs } from './glyphs';
 import { createWorldMetrics, type GlyphCard, type GlyphTone } from './metrics';
 import { createDataHall, type HallData } from './datahall';
-import { createInterior, doorOpenAmount, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
+import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createHallOverview } from './halls';
 import { OVERVIEW_HALLS } from './halls';
 import { createSpeech } from './speech';
@@ -101,6 +101,7 @@ import {
 import { createClimateActions } from './city-climate-toolbar';
 import { createNpcLabels } from './city-npc-labels';
 import { createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
+import { crossedHallDoor, findIndoorFocus, stepDoorOpen } from './city-indoor-session';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -3552,11 +3553,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 从殿门走出去 = 出殿。门洞必须没有碰撞盒（否则进不了殿），于是它是厅墙上
        唯一的开口；厅悬在 400 米高空，走出去不接住就是"在空气里跑"。
        按门线兜住：越过门线即走正常的出殿流程（淡出 → 回到进殿前的位置）。 */
-    if (indoorActive) {
-      const door = interior.doorSpot();
-      if (player.pos.z > door.z - 0.3 && Math.abs(player.pos.x - door.x) < 1.7) {
-        exitHall();
-      }
+    if (indoorActive && crossedHallDoor(player.pos, interior.doorSpot())) {
+      exitHall();
     }
 
     // 走不动了就重算/放弃（必须在移动之后再判，否则第一帧就会被误判为卡住）
@@ -3761,18 +3759,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        同层次命中就合并成一条，所以这里只负责"找最近"，不判顺序。 */
     if (indoorActive) {
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
-      const lamp = interior.lampSpot();
-      nearbyLamp = Math.hypot(lamp.x - player.pos.x, lamp.z - player.pos.z) <= lamp.radius;
-      const incense = interior.incenseSpot();
-      nearbyIncense =
-        Math.hypot(incense.x - player.pos.x, incense.z - player.pos.z) <= incense.radius;
+      // 灯架 / 香炉 / 耳房小案的接近判定（P5.2：已拆到 city-indoor-session.ts）
+      const focus = findIndoorFocus(player.pos, {
+        lamp: interior.lampSpot(),
+        incense: interior.incenseSpot(),
+        desk: interior.deskSpot(),
+      });
+      nearbyLamp = focus.lamp;
+      nearbyIncense = focus.incense;
+      nearbyDesk = focus.desk;
       // 殿门随距离自动开合：5 米内全开、9 米外全关，平滑过渡
       const door = interior.doorSpot();
       const doorDist = Math.hypot(door.x - player.pos.x, door.z - player.pos.z);
-      doorOpen += (doorOpenAmount(doorDist) - doorOpen) * Math.min(1, clock.dt * 6);
+      doorOpen = stepDoorOpen(doorOpen, doorDist, clock.dt);
       interior.setDoorOpen(doorOpen);
-      const desk = interior.deskSpot();
-      nearbyDesk = Math.hypot(desk.x - player.pos.x, desk.z - player.pos.z) <= desk.radius;
       nearbyHallEntry = null;
       nearbyGate = null;
       nearbyClassic = false;

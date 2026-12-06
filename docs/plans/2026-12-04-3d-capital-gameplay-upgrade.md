@@ -47,8 +47,9 @@
 > 到 `city-portal-labels.ts`，季候 / 天象自动档与实时天气轮询到 `city-calendar.ts`，
 > 工具栏季候 / 天象循环到 `city-climate-toolbar.ts`，城民头顶名牌到
 > `city-npc-labels.ts`，其他玩家 / 城民搭话气泡 / 按 F 交谈提示到 `city-actors.ts`，
+> 殿门开合 / 出殿门线 / 家具接近判定到 `city-indoor-session.ts`，
 > 新模块均不使用 `@ts-nocheck`；后续按
-> 「进殿会话 → 移动相机 → 城景搭建」推进。
+> 「进出殿编排 → 移动相机 → 城景搭建」推进。
 > 原计划中的 `ADR-003` 编号已被 CRM 边界 ADR 占用，本计划统一改用 `ADR-004`。
 
 | 已落地 | 文件 | 说明 |
@@ -440,7 +441,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 5 | `city-climate-toolbar.ts` | 工具栏天象 / 季候循环（自动 ↔ 手动） | ✅ 已拆（含 2 例单测） |
 | 6 | `city-npc-labels.ts` | 城民头顶名牌：创建、语言重写、每帧投影、释放 | ✅ 已拆 |
 | 7 | `city-actors.ts` | 对话气泡、接近提示、其他玩家标签（名牌已移出） | ✅ 已拆（含 `city-actors.test.ts` 4 例） |
-| 8 | `city-indoor-session.ts` | 进殿 / 出殿、相机过渡、殿内交互判定 | 待做 |
+| 8 | `city-indoor-session.ts` | 进殿 / 出殿、相机过渡、殿内交互判定 | 进行中：纯判定已拆（门开合 / 出殿门线 / 家具接近，含 6 例单测），进出殿编排待拆 |
 | 9 | `city-movement.ts` | 玩家移动、碰撞、相机跟随 | 待做 |
 | 10 | `city-build.ts` | 一次性城景搭建（地形 / 城墙 / 宫殿 / 装饰） | 待做 |
 
