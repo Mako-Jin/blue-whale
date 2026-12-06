@@ -23,17 +23,44 @@ import { DISTRICTS } from './layout';
 
 export type QuestState = 'available' | 'active' | 'ready' | 'done';
 
-/** 一步目标：走到 (x,z) 的 radius 米内 */
-export interface QuestStep {
-  kind: 'visit';
-  /** 目标世界坐标 */
+/** 目标共有的字段：都带一个世界坐标，HUD 才能显示「还差多少米」 */
+interface QuestStepBase {
+  /** 目标世界坐标（事件型目标用它算距离，不参与判定） */
   x: number;
   z: number;
-  /** 判定半径（米）：牌坊/殿前用 10~13，门洞用 7，别做太紧 */
-  radius: number;
   /** HUD 上显示的这一句（动词开头，带地点，不说"任务目标 1"） */
   label: string;
 }
+
+/** 走到 (x,z) 的 radius 米内 */
+export interface QuestVisitStep extends QuestStepBase {
+  kind: 'visit';
+  /** 判定半径（米）：牌坊/殿前用 10~13，门洞用 7，别做太紧 */
+  radius: number;
+}
+
+/** 推门进入某座殿（进殿事件） */
+export interface QuestEnterStep extends QuestStepBase {
+  kind: 'enter';
+  /** 目标殿的 nodeKey，与 HALL_ENTRIES 同口径 */
+  nodeKey: string;
+}
+
+/** 与某位城民搭上话（交谈事件） */
+export interface QuestTalkStep extends QuestStepBase {
+  kind: 'talk';
+  /** 目标 NPC 的 id */
+  npc: string;
+}
+
+/** 在某座殿里翻开公案屏风（屏风打开事件；进殿本身不算） */
+export interface QuestScreenStep extends QuestStepBase {
+  kind: 'screen';
+  /** 目标殿的 nodeKey */
+  nodeKey: string;
+}
+
+export type QuestStep = QuestVisitStep | QuestEnterStep | QuestTalkStep | QuestScreenStep;
 
 export interface QuestDef {
   id: string;
@@ -156,6 +183,22 @@ export const QUESTS: QuestDef[] = [
       },
     ],
   },
+  {
+    id: 'qian-hall-page',
+    title: '殿里那一页',
+    giver: 'steward-hubu-hall',
+    offer:
+      '主公若只在坊门口看，账永远是一张纸。去数枢殿推门进去，走近公案把屏风翻开；出来再到御道问卫临一句，今夜殿门何时落锁。两样都看过，回来告诉我。',
+    remind: '数枢殿的门、殿里的屏风、御道的卫临——还差着。',
+    report: '殿里那一页看过了，卫临也问过了？那主公看的就不是一张纸了。',
+    done: '好。往后主公进任何一殿，都知道该先看哪一页。',
+    reward: '户部的对账簿 · 殿内屏风与账册可对照',
+    steps: [
+      { kind: 'enter', x: 0, z: -2, nodeKey: 'shushu-hall', label: '推门进数枢殿' },
+      { kind: 'screen', x: 0, z: -2, nodeKey: 'shushu-hall', label: '在数枢殿内翻开公案屏风' },
+      { kind: 'talk', x: -3.2, z: 34, npc: 'guard-wei', label: '到御道问卫临今夜门禁' },
+    ],
+  },
 ];
 
 const SAVE_KEY = 'bww.quests.v1';
@@ -196,6 +239,12 @@ export interface QuestSystem {
   complete: (id: string) => void;
   /** 每帧喂玩家位置：返回本帧新达成的事件（可能多步同时满足） */
   tick: (x: number, z: number) => QuestEvent[];
+  /** 进殿事件：推进所有 target.nodeKey 相同的 enter 步骤 */
+  enter: (nodeKey: string) => QuestEvent[];
+  /** 交谈事件：推进所有 target.npc 相同的 talk 步骤 */
+  talk: (npcId: string) => QuestEvent[];
+  /** 屏风事件：推进所有 target.nodeKey 相同的 screen 步骤 */
+  screen: (nodeKey: string) => QuestEvent[];
   /** 清空进度（调试 / 重置用） */
   reset: () => void;
   /** 供 e2e 断言的状态快照 */
@@ -290,6 +339,42 @@ export function createQuestSystem(defs: QuestDef[] = QUESTS): QuestSystem {
     };
   };
 
+  /**
+   * 内部：把满足条件的所有未完成步骤一起推进。
+   *
+   * <p>位置目标与事件目标共用这一段，避免「走到/进殿/开屏/交谈」各写一份
+   * 状态迁移，出现某一类忘了改 ready 的情况。</p>
+   */
+  const advance = (match: (step: QuestStep) => boolean): QuestEvent[] => {
+    const events: QuestEvent[] = [];
+    for (const def of defs) {
+      const p = progress.get(def.id);
+      if (!p || p.state !== 'active') continue;
+      let changed = false;
+      for (let i = 0; i < def.steps.length; i += 1) {
+        if (p.steps[i]) continue;
+        const step = def.steps[i];
+        if (!match(step)) continue;
+        p.steps[i] = true;
+        changed = true;
+        events.push({ kind: 'step', quest: def, stepIndex: i, label: step.label });
+      }
+      if (changed && p.steps.every(Boolean)) {
+        p.state = 'ready';
+        events.push({
+          kind: 'ready',
+          quest: def,
+          stepIndex: def.steps.length - 1,
+          label: def.report,
+        });
+      }
+    }
+    if (events.length > 0) {
+      save();
+    }
+    return events;
+  };
+
   return {
     defs,
     stateOf,
@@ -322,33 +407,18 @@ export function createQuestSystem(defs: QuestDef[] = QUESTS): QuestSystem {
       save();
     },
     tick(x, z) {
-      const events: QuestEvent[] = [];
-      for (const def of defs) {
-        const p = progress.get(def.id);
-        if (!p || p.state !== 'active') continue;
-        let changed = false;
-        for (let i = 0; i < def.steps.length; i += 1) {
-          if (p.steps[i]) continue;
-          const step = def.steps[i];
-          if (Math.hypot(x - step.x, z - step.z) > step.radius) continue;
-          p.steps[i] = true;
-          changed = true;
-          events.push({ kind: 'step', quest: def, stepIndex: i, label: step.label });
-        }
-        if (changed && p.steps.every(Boolean)) {
-          p.state = 'ready';
-          events.push({
-            kind: 'ready',
-            quest: def,
-            stepIndex: def.steps.length - 1,
-            label: def.report,
-          });
-        }
-      }
-      if (events.length > 0) {
-        save();
-      }
-      return events;
+      return advance(
+        (step) => step.kind === 'visit' && Math.hypot(x - step.x, z - step.z) <= step.radius,
+      );
+    },
+    enter(nodeKey) {
+      return advance((step) => step.kind === 'enter' && step.nodeKey === nodeKey);
+    },
+    talk(npcId) {
+      return advance((step) => step.kind === 'talk' && step.npc === npcId);
+    },
+    screen(nodeKey) {
+      return advance((step) => step.kind === 'screen' && step.nodeKey === nodeKey);
     },
     reset() {
       for (const def of defs) {

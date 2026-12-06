@@ -2331,6 +2331,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       showToast(ct('四下无人'), ct('走近城民再按 F 交谈'));
       return;
     }
+    /* 交谈事件：可能把「回来找某人说话」这一步推进，必须先于开场白判定，
+       否则这次回来仍显示催问句，得再按一次 F 才看到「回禀」。 */
+    questUi.applyEvents(quests.talk(npc.def.id));
     const persona = npcPersona(npc.def);
     // 他手上有事交代时，开场白不能还是那句寒暄：
     // 可回禀就说交付那句，进行中就说催问那句——否则玩家得自己在面板里找按钮
@@ -2598,7 +2601,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     dataHallKey: (code) => dataHall?.handleKey(code),
     exitHall: () => exitHall(),
     openDataHall: () => openNearestDataHall(),
-    enterScreen: () => nearbyScreen?.enter(),
+    enterScreen: () => {
+      // 殿内开屏：推进「在某殿翻开公案屏风」这类事件型委托目标
+      if (indoorActive && indoorNodeKey) {
+        questUi.applyEvents(quests.screen(indoorNodeKey));
+      }
+      nearbyScreen?.enter();
+    },
     readClassic: () => {
       closePortalPanel();
       charPanel?.close();
@@ -2816,6 +2825,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       whale.visible = false;
       document.body.classList.add('bww-indoor');
       snapCamera();
+      /* 事件型委托目标：进殿这一步在这里推进；回执先弹，城印提示随后覆盖 */
+      questUi.applyEvents(quests.enter(entry.nodeKey));
       /* 城印（P4.4）：第一次进这座殿，用「得印」替换普通的入殿提示；
          回访或厢房等不成印的入口，仍走原来的入殿提示。 */
       const storage = souvenirStorage;

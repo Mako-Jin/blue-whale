@@ -9,7 +9,7 @@
  * 一个 NPC 同时挂多件事时只画最高的那个——标记不带数字，远处也要一眼认得出。</p>
  */
 import { ct, ctf } from './city-terms';
-import type { QuestSystem, QuestView } from './quests';
+import type { QuestEvent, QuestSystem, QuestView } from './quests';
 import { questCards, questHudRows, questRowHint } from './quest-view';
 import type { QuestCard } from './quest-view';
 
@@ -70,6 +70,8 @@ export interface QuestUi {
   cardsFor(npcId: string): QuestCard[];
   /** 面板上的接取 / 回禀 */
   handleAction(npcId: string, questId: string, action: string): void;
+  /** 外部事件（进殿 / 开屏 / 交谈）达成后：弹回执并刷新标记与面板 */
+  applyEvents(events: QuestEvent[]): void;
   /** 每帧推进：喂位置、回执、刷新 */
   update(dt: number): void;
 }
@@ -222,10 +224,11 @@ export function createQuestUi(deps: QuestUiDeps): QuestUi {
     sync();
   }
 
-  /** 推进：每帧喂位置，达成一步给一次回执 */
-  function update(dt: number): void {
-    const pos = playerPos();
-    const events = quests.tick(pos.x, pos.z);
+  /**
+   * 事件回执：位置、进殿、开屏、交谈达成都走这一条，
+   * 避免四类目标各弹一套提示、各刷一次面板。
+   */
+  function applyEvents(events: QuestEvent[]): void {
     for (const ev of events) {
       if (ev.kind === 'step') {
         toast(ctf('委托 · {title}', { title: ct(ev.quest.title) }), `${ct(ev.label)} ✓`);
@@ -239,8 +242,14 @@ export function createQuestUi(deps: QuestUiDeps): QuestUi {
     if (events.length > 0) {
       sync();
     }
+  }
+
+  /** 推进：每帧喂位置，达成一步给一次回执 */
+  function update(dt: number): void {
+    const pos = playerPos();
+    applyEvents(quests.tick(pos.x, pos.z));
     updateHud(dt);
   }
 
-  return { paintMarks, renderHud, sync, cardsFor, handleAction, update };
+  return { paintMarks, renderHud, sync, cardsFor, handleAction, applyEvents, update };
 }

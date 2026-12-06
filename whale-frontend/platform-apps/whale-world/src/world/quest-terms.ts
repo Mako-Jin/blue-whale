@@ -72,6 +72,22 @@ export const QUEST_TERMS: Record<string, string> = {
     'A bronze plectrum from the Music Hall · early seat before the show',
   到乐坊戏台的看台坐下听一曲: 'Sit on the Music Hall stand and hear a tune',
 
+  // ---- 五 · 殿里那一页（户部主事钱衡） ----
+  殿里那一页: 'The Page Inside',
+  '主公若只在坊门口看，账永远是一张纸。去数枢殿推门进去，走近公案把屏风翻开；出来再到御道问卫临一句，今夜殿门何时落锁。两样都看过，回来告诉我。':
+    'If you only look from the district gate, the ledger is always just paper. Go to the Hall of the Pivot, push the door open, and turn the screen by the desk. Then ask Wei Lin on the Imperial Way when the hall gates are locked tonight. See both, then come back and tell me.',
+  '数枢殿的门、殿里的屏风、御道的卫临——还差着。':
+    'The Hall of the Pivot, the screen inside, and Wei Lin on the Imperial Way — all still to do.',
+  '殿里那一页看过了，卫临也问过了？那主公看的就不是一张纸了。':
+    'You have seen the page inside and asked Wei Lin? Then what you saw is no longer just paper.',
+  '好。往后主公进任何一殿，都知道该先看哪一页。':
+    'Good. From now on, whenever you enter any hall, you will know which page to read first.',
+  '户部的对账簿 · 殿内屏风与账册可对照':
+    'A Revenue reconciliation ledger · compare it with the screens inside halls',
+  推门进数枢殿: 'Push open the Hall of the Pivot',
+  在数枢殿内翻开公案屏风: 'Open the screen by the desk inside the Hall of the Pivot',
+  到御道问卫临今夜门禁: 'Ask Wei Lin on the Imperial Way about tonight’s gate curfew',
+
   // ---- 界面用词（委托卡、追踪面板、按钮） ----
   委托: 'Quest',
   可回禀: 'Ready',

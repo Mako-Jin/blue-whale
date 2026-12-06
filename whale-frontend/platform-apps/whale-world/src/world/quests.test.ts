@@ -1,7 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DISTRICTS } from './layout';
 import { NPCS } from './npc';
-import { QUESTS } from './quests';
+import { QUESTS, createQuestSystem } from './quests';
+
+/** 状态机用 window.localStorage 存档：node 环境里桩一个最小实现 */
+function memoryWindow(): void {
+  const map = new Map<string, string>();
+  vi.stubGlobal('window', {
+    localStorage: {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => map.set(key, value),
+      removeItem: (key: string) => map.delete(key),
+    },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe('委托与 NPC 的对应关系', () => {
   it('每个委托人都能在 NPC 表里找到', () => {
@@ -18,7 +34,7 @@ describe('委托与 NPC 的对应关系', () => {
     expect(quest).toBeDefined();
     expect(step).toBeDefined();
     expect(hubu).toBeDefined();
-    if (!quest || !step || !hubu) return;
+    if (!quest || !step || !hubu || step.kind !== 'visit') return;
 
     const distToCenter = Math.hypot(step.x - hubu.x, step.z - hubu.z);
     // 坊域对角线约 17 米：目标必须在坊内，且不在门口（门口距坊心约 10 米）
@@ -45,5 +61,53 @@ describe('委托与 NPC 的对应关系', () => {
     const [gx, gz] = npc!.route[0];
     // 站在琴师旁边接取时不应已经在目标半径内，否则一接就完成
     expect(Math.hypot(gx - step.x, gz - step.z)).toBeGreaterThan(step.radius + 2);
+  });
+
+  it('殿里那一页覆盖进殿 / 开屏 / 交谈三种目标', () => {
+    const quest = QUESTS.find((q) => q.id === 'qian-hall-page');
+    expect(quest?.giver).toBe('steward-hubu-hall');
+    expect(quest?.steps.map((step) => step.kind)).toEqual(['enter', 'screen', 'talk']);
+    const ids = new Set(NPCS.map((n) => n.id));
+    expect(ids.has('steward-hubu-hall')).toBe(true);
+    expect(ids.has('guard-wei')).toBe(true);
+    for (const step of quest?.steps ?? []) {
+      expect(typeof step.x).toBe('number');
+      expect(typeof step.z).toBe('number');
+      expect(step.label.trim()).not.toBe('');
+    }
+  });
+});
+
+describe('事件型委托目标', () => {
+  it('进殿 / 开屏 / 交谈按 nodeKey 与 npc 精确推进，最后一步推进后转可回禀', () => {
+    memoryWindow();
+    const quests = createQuestSystem();
+    quests.accept('qian-hall-page');
+
+    // 不匹配的事件不推进，位置 tick 也不会误判事件型目标
+    expect(quests.enter('hubu-hall')).toEqual([]);
+    expect(quests.screen('hubu-hall')).toEqual([]);
+    expect(quests.talk('guard-han')).toEqual([]);
+    expect(quests.tick(0, -2)).toEqual([]);
+    expect(quests.snapshot().find((q) => q.id === 'qian-hall-page')?.steps).toEqual([
+      false,
+      false,
+      false,
+    ]);
+
+    const enterEvents = quests.enter('shushu-hall');
+    expect(enterEvents.map((event) => event.kind)).toEqual(['step']);
+    expect(enterEvents[0].label).toBe('推门进数枢殿');
+    expect(quests.stateOf('qian-hall-page')).toBe('active');
+
+    const screenEvents = quests.screen('shushu-hall');
+    expect(screenEvents[0].label).toBe('在数枢殿内翻开公案屏风');
+
+    const talkEvents = quests.talk('guard-wei');
+    expect(talkEvents.map((event) => event.kind)).toEqual(['step', 'ready']);
+    expect(quests.stateOf('qian-hall-page')).toBe('ready');
+
+    // 可回禀之后不再重复推进
+    expect(quests.enter('shushu-hall')).toEqual([]);
   });
 });
