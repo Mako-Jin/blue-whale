@@ -144,8 +144,10 @@ export const WORLD_BOUND = CITY_GEOMETRY.outerWall - 1.5;
  * @param pos      待修正的位置（就地修改 x/z）
  * @param y        角色脚高（米）：带 {@link Blocker.yMin}/{@link Blocker.yMax} 的盒
  *                 只在该高度区间内生效，用于可上楼建筑的楼身与露台栏杆
+ * @param pad      角色半身宽（米）：按"盒外扩 pad"来推挤，让人停在墙面之前而不是
+ *                 停在墙中心线上。**不要给相机用**（相机是点，外扩会让它提前收镜）
  */
-export function collide(blockers: Blocker[], pos: { x: number; z: number }, y = 0): void {
+export function collide(blockers: Blocker[], pos: { x: number; z: number }, y = 0, pad = 0): void {
   for (let iter = 0; iter < 2; iter += 1) {
     let moved = false;
     for (const b of blockers) {
@@ -160,16 +162,18 @@ export function collide(blockers: Blocker[], pos: { x: number; z: number }, y = 
       const lx = dx * cos + dz * sin;
       const lz = -dx * sin + dz * cos;
 
-      const px = Math.abs(lx) - b.hx;
-      const pz = Math.abs(lz) - b.hz;
+      const hx = b.hx + pad;
+      const hz = b.hz + pad;
+      const px = Math.abs(lx) - hx;
+      const pz = Math.abs(lz) - hz;
       if (px < 0 && pz < 0) {
         // 沿最小穿透方向推出（在局部坐标里推，再旋回世界）
         let nlx = lx;
         let nlz = lz;
         if (px > pz) {
-          nlx = Math.sign(lx || 1) * b.hx;
+          nlx = Math.sign(lx || 1) * hx;
         } else {
-          nlz = Math.sign(lz || 1) * b.hz;
+          nlz = Math.sign(lz || 1) * hz;
         }
         pos.x = b.x + nlx * cos - nlz * sin;
         pos.z = b.z + nlx * sin + nlz * cos;

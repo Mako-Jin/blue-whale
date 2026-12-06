@@ -136,6 +136,56 @@ await page.waitForTimeout(1600);
 st = await indoor();
 ok(st?.active === false, '工部坊出殿正常');
 
+// 7.5) 厅悬在 400 米高空：走出殿门必须"出殿"，薄墙不许穿
+await page.evaluate(() => window.__bwwEnterHall?.('hubu-hall'));
+await page.waitForTimeout(1600);
+st = await indoor();
+ok(st?.active === true, '回户部殿复测墙与门');
+
+// 朝殿门（+z）走 3 秒：越过门线应走正常出殿流程，而不是在殿外半空里跑
+await page.evaluate(() => window.__bwwLook?.(Math.PI, 0.4, 6));
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(3000);
+await page.keyboard.up('KeyW');
+await page.waitForTimeout(1800);
+st = await indoor();
+ok(st?.active === false, '走出殿门自动出殿（不会悬在 400 米高空）');
+ok(Math.abs(st?.player?.y ?? 99) < 1, `出殿后落回地面（y=${st?.player?.y}）`);
+
+// 再进殿，定点到主厅东墙南段前（避开东耳房门洞），朝东疾走 2 秒：
+// 墙只有 0.4 米厚，掉了帧也不能跨过去（墙体中心 x=9，带半身宽应停在 8.41 附近）
+await page.evaluate(() => window.__bwwEnterHall?.('hubu-hall'));
+await page.waitForTimeout(1600);
+await page.evaluate(() => window.__bwwIndoorWarp?.(8, 603));
+await page.waitForTimeout(250);
+await page.evaluate(() => window.__bwwLook?.(-Math.PI / 2, 0.4, 6));
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(2000);
+await page.keyboard.up('KeyW');
+await page.waitForTimeout(300);
+st = await indoor();
+ok(
+  (st?.player?.x ?? 99) < 8.8 && (st?.player?.x ?? 0) > 7.9,
+  `东向疾走被主厅东墙挡住（x=${st?.player?.x}）`,
+);
+ok((st?.player?.y ?? 0) > 390, `撞墙后仍在厅内（y=${st?.player?.y}）`);
+
+// 耳房同样验一次（耳房东墙 x=17，中间隔着耳房门洞与家具）
+await page.evaluate(() => window.__bwwIndoorWarp?.(10, 600.4));
+await page.waitForTimeout(250);
+await page.evaluate(() => window.__bwwLook?.(-Math.PI / 2, 0.4, 6));
+await page.keyboard.down('KeyW');
+await page.waitForTimeout(2000);
+await page.keyboard.up('KeyW');
+await page.waitForTimeout(300);
+st = await indoor();
+ok(
+  (st?.player?.x ?? 99) < 16.8 && (st?.player?.x ?? 0) > 15.8,
+  `东向疾走被耳房东墙挡住（x=${st?.player?.x}）`,
+);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(1600);
+
 // 8) JS 异常
 ok(errors.length === 0, `无 JS 异常（${errors.length}）`);
 if (errors.length) {

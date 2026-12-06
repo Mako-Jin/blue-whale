@@ -150,3 +150,43 @@ describe('WORLD_BOUND', () => {
     expect(WORLD_BOUND).toBeCloseTo(CITY_GEOMETRY.outerWall - 1.5, 6);
   });
 });
+
+describe('薄墙防穿模（首帧位移大于墙半厚时不许跨到另一侧）', () => {
+  /** 室内墙：0.4 米厚，半厚 0.25（与 interior.ts 的 WALL_T 同口径） */
+  const thinWall = [box(5, 0, 0.25, 4)];
+
+  /** 按子步走一段：dx 为每帧位移，返回最终位置 */
+  const walk = (perFrame: number, steps: number, pad: number) => {
+    const pos = { x: 0, z: 0 };
+    for (let i = 0; i < steps; i += 1) {
+      const dx = perFrame;
+      const sub = Math.min(24, Math.max(1, Math.ceil(Math.abs(dx) / 0.1)));
+      for (let k = 0; k < sub; k += 1) {
+        pos.x += dx / sub;
+        collide(thinWall, pos, 0, pad);
+      }
+    }
+    return pos;
+  };
+
+  it('疾行掉帧（单帧 0.8 米）也不会穿过去', () => {
+    const pos = walk(0.8, 20, 0);
+    // 停在墙的西面（4.75），没有跨过中心线 5
+    expect(pos.x).toBeCloseTo(4.75, 2);
+  });
+
+  it('不带子步时确实会穿到另一侧（证明子步不是摆设）', () => {
+    const pos = { x: 0, z: 0 };
+    for (let i = 0; i < 20; i += 1) {
+      pos.x += 0.8;
+      collide(thinWall, pos, 0, 0);
+    }
+    expect(pos.x).toBeGreaterThan(5);
+  });
+
+  it('带半身宽时停在墙面之前，不埋在墙里', () => {
+    const pos = walk(0.1, 120, 0.34);
+    // 墙西面在 4.75，半身宽 0.34 → 中心最远 4.41
+    expect(pos.x).toBeCloseTo(4.41, 2);
+  });
+});

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   forwardOf,
   isRunning,
+  MAX_SUBSTEP,
   maxSpeedFor,
   readMoveInput,
   rightOf,
   RUN_SPEED,
+  substepsFor,
   turnTowardYaw,
   WALK_SPEED,
 } from './movement';
@@ -74,5 +76,21 @@ describe('movement', () => {
     const next = turnTowardYaw(yaw, 1, 0, 1 / 120);
     expect(next).toBeGreaterThan(0);
     expect(next).toBeLessThan(Math.PI / 2);
+  });
+});
+
+describe('子步（薄墙防穿模）', () => {
+  it('单帧位移 0.1 米以内不拆步', () => {
+    expect(substepsFor(0.08, 0.05)).toBe(1);
+  });
+
+  it('疾行 + 掉帧（16 米/秒 × 0.05 秒 = 0.8 米）至少拆 8 步', () => {
+    expect(substepsFor(0.8, 0)).toBe(8);
+    // 每步都不超过上限，才不会跨过室内墙的半厚 0.25
+    expect(0.8 / substepsFor(0.8, 0)).toBeLessThanOrEqual(MAX_SUBSTEP);
+  });
+
+  it('极端掉帧也有上限，不会把一帧拆成几百次推挤', () => {
+    expect(substepsFor(50, 0)).toBe(24);
   });
 });

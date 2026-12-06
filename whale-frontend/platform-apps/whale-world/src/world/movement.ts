@@ -18,6 +18,35 @@ import type { XZ } from './proximity';
 export const WALK_SPEED = 7.5;
 export const RUN_SPEED = 16;
 
+/**
+ * 角色半身宽（米）。
+ *
+ * <p>贴墙推挤按这个值外扩碰撞盒：玩家位置是"脚底中心点"，只按点推挤的话
+ * 人会停在墙中心线上——半个身子埋进墙里，看着像"能穿墙"。</p>
+ */
+export const PLAYER_RADIUS = 0.34;
+
+/**
+ * 单帧位移的子步上限（米）。
+ *
+ * <p>必须明显小于室内墙的半厚（0.25 米）。走 7.5 米/秒、疾行 16 米/秒，帧率一掉到
+ * 20 以下，单帧位移就有 0.4~0.8 米——一步跨过墙体中心线。推挤是"离哪边近往哪边推"，
+ * 跨过中线后它反而把人推到墙的另一侧，于是墙"能穿"、人跑出殿外悬在 400 米高空。</p>
+ */
+export const MAX_SUBSTEP = 0.1;
+
+/**
+ * 一帧位移要拆成几个子步。
+ *
+ * @param dx 本帧 x 位移（米）
+ * @param dz 本帧 z 位移（米）
+ * @returns 子步数：至少 1，至多 24（16 米/秒 × 0.05 秒只要 8 步，24 是兜底上限）
+ */
+export function substepsFor(dx: number, dz: number): number {
+  const longest = Math.max(Math.abs(dx), Math.abs(dz));
+  return Math.min(24, Math.max(1, Math.ceil(longest / MAX_SUBSTEP)));
+}
+
 /** 输入来源：只依赖 has()，键盘集合与测试桩都满足。 */
 export interface KeySource {
   has(code: string): boolean;

@@ -144,7 +144,14 @@ import { projectLabelToScreen } from './label-projection';
 import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
 import { createQuestUi } from './quest-ui';
 import { pickInteractionHint } from './interaction-hint';
-import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
+import {
+  isRunning,
+  maxSpeedFor,
+  PLAYER_RADIUS,
+  readMoveInput,
+  substepsFor,
+  turnTowardYaw,
+} from './movement';
 import { stepQualityTune } from './quality-tune';
 import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
@@ -3783,24 +3790,49 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
 
     const step = player.speed * dt;
-    player.pos.x += Math.sin(player.yaw) * step;
-    player.pos.z += Math.cos(player.yaw) * step;
+    const dx = Math.sin(player.yaw) * step;
+    const dz = Math.cos(player.yaw) * step;
 
-    // 城墙与建筑边界（简单推挤；freeRoam 为截图/探针用，正常玩法恒为城内钳位）
+    /* 一帧位移拆成 ≤0.1 米的子步再推挤。
+     *
+     * <p>殿内墙只有 0.4 米厚（半厚 0.25）。走路 7.5 米/秒、疾行 16 米/秒，
+     * 帧率一掉到 20 以下（集显实测 14），单帧位移就有 0.4~0.8 米——直接跨过
+     * 墙体中心线。推挤是"离哪边近往哪边推"，跨过中线后它反而把人推到墙的
+     * <b>另一侧</b>，于是墙"能穿"、人跑出殿外悬在 400 米高空里——两件事是同一个根因。
+     * 子步上限 0.1 米（小于半厚的 40%），再怎么掉帧也不会跨过中线。</p>
+     */
+    const sub = substepsFor(dx, dz);
+    for (let i = 0; i < sub; i += 1) {
+      player.pos.x += dx / sub;
+      player.pos.z += dz / sub;
+
+      // 城墙与建筑边界（简单推挤；freeRoam 为截图/探针用，正常玩法恒为城内钳位）
+      if (indoorActive) {
+        /* 殿内不套城池钳位（厅在 z=600，套上会被一帧拖回城外），
+           改用室内墙盒推挤。地板高度是厅的局部 0，即驻地 y。 */
+        // 带半身宽推挤：只按点推挤会停在墙中心线上，半个身子埋进墙里
+        resolveCollide(interior.blockers(), player.pos, INTERIOR_ORIGIN.y, PLAYER_RADIUS);
+        player.pos.y = INTERIOR_ORIGIN.y;
+      } else {
+        const lim = freeRoam ? 1e4 : OUTER - 4;
+        player.pos.x = clamp(player.pos.x, -lim, lim);
+        player.pos.z = clamp(player.pos.z, -lim, lim);
+        collide(player.pos, player.pos.y);
+        /* 茶楼台阶 / 露台优先，范围外回退地形高度（P4.2 可上楼） */
+        player.pos.y =
+          teaHouseHeightAt(player.pos.x, player.pos.z, player.pos.y) ??
+          terrainHeight(player.pos.x, player.pos.z);
+      }
+    }
+
+    /* 从殿门走出去 = 出殿。门洞必须没有碰撞盒（否则进不了殿），于是它是厅墙上
+       唯一的开口；厅悬在 400 米高空，走出去不接住就是"在空气里跑"。
+       按门线兜住：越过门线即走正常的出殿流程（淡出 → 回到进殿前的位置）。 */
     if (indoorActive) {
-      /* 殿内不套城池钳位（厅在 z=600，套上会被一帧拖回城外），
-         改用室内墙盒推挤。地板高度是厅的局部 0，即驻地 y。 */
-      resolveCollide(interior.blockers(), player.pos);
-      player.pos.y = INTERIOR_ORIGIN.y;
-    } else {
-      const lim = freeRoam ? 1e4 : OUTER - 4;
-      player.pos.x = clamp(player.pos.x, -lim, lim);
-      player.pos.z = clamp(player.pos.z, -lim, lim);
-      collide(player.pos, player.pos.y);
-      /* 茶楼台阶 / 露台优先，范围外回退地形高度（P4.2 可上楼） */
-      player.pos.y =
-        teaHouseHeightAt(player.pos.x, player.pos.z, player.pos.y) ??
-        terrainHeight(player.pos.x, player.pos.z);
+      const door = interior.doorSpot();
+      if (player.pos.z > door.z - 0.3 && Math.abs(player.pos.x - door.x) < 1.7) {
+        exitHall();
+      }
     }
 
     // 走不动了就重算/放弃（必须在移动之后再判，否则第一帧就会被误判为卡住）
@@ -4745,6 +4777,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         z: Number(player.pos.z.toFixed(2)),
       },
     });
+    /* 殿内定点（世界坐标，仅供走查/e2e）：厅悬在 400 米高空，城内探针 warp 用不了。
+       墙与门的边界断言要先站到墙前，否则会被家具挡在半路，测不到真正的墙。 */
+    window.__bwwIndoorWarp = (x: number, z: number) => {
+      if (!indoorActive) {
+        return false;
+      }
+      player.pos.set(x, INTERIOR_ORIGIN.y, z);
+      player.speed = 0;
+      snapCamera();
+      return true;
+    };
     window.__bwwEnterHall = (nodeKey?: string) => {
       const byKey = nodeKey ? HALL_ENTRIES.find((e) => e.nodeKey === nodeKey) : null;
       const target = byKey ?? entryNear(player.pos.x, player.pos.z, 9999) ?? HALL_ENTRIES[0];
