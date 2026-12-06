@@ -110,6 +110,54 @@ export function cameraEyeHeight(indoor: boolean, rise: number): number {
   return (indoor ? 1.95 : 2.4) + rise;
 }
 
+/**
+ * 第一人称眼高（米）。
+ *
+ * <p>比第三人称的"取景高度"（2.4）低 0.78 米：那是为了把匾额/屏心顶进画面上沿
+ * 而故意抬高的机位；第一人称要的是"主角眼睛在哪儿"，抬到 2.4 就成俯视了。</p>
+ */
+export const FIRST_PERSON_EYE = 1.62;
+
+export function firstPersonEyeHeight(rise: number): number {
+  return FIRST_PERSON_EYE + rise;
+}
+
+export interface FirstPersonOptions {
+  camera: THREE.PerspectiveCamera;
+  /** 玩家脚下位置 */
+  player: { x: number; y: number; z: number };
+  /** 环绕角（视角朝向）/ 俯仰角（正 = 低头）/ 取景抬升 */
+  cam: { yaw: number; pitch: number; rise: number };
+  /** 复用的机位与注视点（退出屏风时还要读这两份位姿，故由调用方持有） */
+  pos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+}
+
+/**
+ * 第一人称一帧：机位钉在眼睛上，朝向由 yaw/pitch 直接给。
+ *
+ * <p>两点不能改：</p>
+ * <ul>
+ *   <li><b>不做阻尼</b>：第三人称的机位阻尼是"镜头跟着角色走"，第一人称若也阻尼，
+ *       转身与起步都会拖出半米，像镜头穿在墙里晃；</li>
+ *   <li><b>朝向用 yaw 的负向</b>：与 movement.ts 的 forwardOf 同一套口径
+ *       （前 = (-sin, -cos)），否则按 W 会朝背后走。</li>
+ * </ul>
+ */
+export function stepFirstPersonCamera(opts: FirstPersonOptions): void {
+  const { camera, player, cam, pos, targetPos } = opts;
+  pos.set(player.x, player.y + firstPersonEyeHeight(cam.rise), player.z);
+  const cp = Math.cos(cam.pitch);
+  // 注视点放 10 米外：lookAt 只取方向，远一点就不会被 0.4 米的近裁剪吃掉
+  targetPos.set(
+    pos.x - Math.sin(cam.yaw) * cp * 10,
+    pos.y - Math.sin(cam.pitch) * 10,
+    pos.z - Math.cos(cam.yaw) * cp * 10,
+  );
+  camera.position.copy(pos);
+  camera.lookAt(targetPos);
+}
+
 export interface FollowCameraOptions {
   camera: THREE.PerspectiveCamera;
   /** 玩家脚下位置 */

@@ -1,6 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { cameraEyeHeight, pullInCameraDistance, stepFollowCamera } from './camera-rig';
+import {
+  cameraEyeHeight,
+  FIRST_PERSON_EYE,
+  firstPersonEyeHeight,
+  pullInCameraDistance,
+  stepFirstPersonCamera,
+  stepFollowCamera,
+} from './camera-rig';
 
 const BASE = {
   target: { x: 0, z: 0 },
@@ -163,5 +170,51 @@ describe('stepFollowCamera', () => {
     stepFollowCamera(opts);
     expect(opts.pos.y).toBeGreaterThanOrEqual(51.6 - 1e-9);
     expect(opts.camera.position.y).toBeGreaterThanOrEqual(51.6 - 1e-6);
+  });
+});
+
+describe('stepFirstPersonCamera', () => {
+  const makeOpts = (over: Partial<Parameters<typeof stepFirstPersonCamera>[0]> = {}) => ({
+    camera: new THREE.PerspectiveCamera(52, 1.6, 0.4, 4000),
+    player: { x: 4, y: 2, z: -6 },
+    cam: { yaw: 0, pitch: 0, rise: 0 },
+    pos: new THREE.Vector3(),
+    targetPos: new THREE.Vector3(),
+    ...over,
+  });
+
+  it('机位钉在眼睛高度，不做阻尼（dt 再大也不该滞后）', () => {
+    const opts = makeOpts();
+    stepFirstPersonCamera(opts);
+    expect(opts.pos.toArray()).toEqual([4, 2 + FIRST_PERSON_EYE, -6]);
+    expect(opts.camera.position.toArray()).toEqual([4, 2 + FIRST_PERSON_EYE, -6]);
+  });
+
+  it('yaw=0 时朝 -Z 看（与 movement 的 forwardOf 同一套口径）', () => {
+    const opts = makeOpts();
+    stepFirstPersonCamera(opts);
+    expect(opts.targetPos.z).toBeLessThan(opts.pos.z);
+    expect(opts.targetPos.x).toBeCloseTo(4, 6);
+  });
+
+  it('正俯仰是低头、负俯仰是抬头（第一人称要能看到檐角）', () => {
+    const down = makeOpts({ cam: { yaw: 0, pitch: 0.5, rise: 0 } });
+    stepFirstPersonCamera(down);
+    expect(down.targetPos.y).toBeLessThan(down.pos.y);
+    const up = makeOpts({ cam: { yaw: 0, pitch: -0.5, rise: 0 } });
+    stepFirstPersonCamera(up);
+    expect(up.targetPos.y).toBeGreaterThan(up.pos.y);
+  });
+
+  it('眼睛高度低于第三人称取景高度（2.4 是上移过的机位，不是眼高）', () => {
+    expect(firstPersonEyeHeight(0)).toBeCloseTo(1.62, 6);
+    expect(firstPersonEyeHeight(0.2)).toBeCloseTo(1.82, 6);
+    expect(firstPersonEyeHeight(0)).toBeLessThan(cameraEyeHeight(false, 0));
+  });
+
+  it('殿内也不额外抬高：First-person 在屋里同样贴着眼高', () => {
+    const opts = makeOpts({ player: { x: 0, y: 400, z: 600 } });
+    stepFirstPersonCamera(opts);
+    expect(opts.pos.y).toBeCloseTo(401.62, 6);
   });
 });

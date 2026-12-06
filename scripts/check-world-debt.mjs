@@ -39,7 +39,10 @@ const rows = walk(SRC)
     return {
       file: rel,
       lines: text.split('\n').length,
-      tsNocheck: /@ts-nocheck/.test(text),
+      /* 只认**指令本身**（行首的 `// @ts-nocheck` 或 `/* @ts-nocheck *\/`）。
+         按整文件搜索会把正文里"移除了 @ts-nocheck"这类说明也算成豁免——
+         city-hud.ts / walk-marker.ts 就是这么被误报的，误报会逼人把注释写含糊。 */
+      tsNocheck: /^[ \t]*(?:\/\/|\/\*+)[ \t]*@ts-nocheck\b/m.test(text),
       eslintDisable: /^\s*\/\*\s*eslint-disable\s*\*\/\s*$/m.test(text),
     };
   });

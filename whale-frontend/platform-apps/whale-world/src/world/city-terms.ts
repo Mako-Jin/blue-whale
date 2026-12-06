@@ -159,6 +159,14 @@ export const CITY_TERMS: Record<string, string> = {
   你: 'You',
   小鲸宝: 'Little Whale',
   传送门: 'Portals',
+  '视角：第一人称 · X': 'View: First person · X',
+  '视角：第三人称 · X': 'View: Third person · X',
+  第一人称: 'First person',
+  第三人称: 'Third person',
+  切视角: 'toggle view',
+  '拖拽转头 · 滚轮后退回第三人称': 'Drag to look · scroll out to return to third person',
+  '拖拽环视 360° · 滚轮远近 · X 切第一人称':
+    'Drag to orbit 360° · wheel to zoom · X for first person',
   '点卡片城内瞬移 · 点「进入」前往对应 2D 宫殿 · 也可按数字键 1–9':
     'Tap a card to move inside the city · tap Enter to open the 2D hall · or press 1–9',
   '录名入城 · C': 'Set name · C',

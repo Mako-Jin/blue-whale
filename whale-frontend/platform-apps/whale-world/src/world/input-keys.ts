@@ -54,6 +54,8 @@ export type KeyIntent =
   /** 通用 Esc：收所有面板 + 停步 + 停导览 */
   | { type: 'close-panels' }
   | { type: 'reset-view' }
+  /** 第一人称 / 第三人称切换（X） */
+  | { type: 'toggle-view' }
   | { type: 'toggle-char' }
   | { type: 'toggle-map' }
   | { type: 'toggle-sound' }
@@ -188,6 +190,7 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
   if (code === 'KeyQ' && !ctx.indoor) intents.push({ type: 'toggle-say' });
   if (code === 'Escape') intents.push({ type: 'close-panels' });
   if (code === 'KeyR') intents.push({ type: 'reset-view' });
+  if (code === 'KeyX') intents.push({ type: 'toggle-view' });
   if (code === 'KeyC') intents.push({ type: 'toggle-char' });
   if (code === 'KeyM') intents.push({ type: 'toggle-map' });
   if (code === 'KeyN') intents.push({ type: 'toggle-sound' });
@@ -235,6 +238,7 @@ export interface KeyHandlers {
   toggleSay(): void;
   closePanels(): void;
   resetView(): void;
+  toggleView(): void;
   toggleChar(): void;
   toggleMap(): void;
   toggleSound(): void;
@@ -323,6 +327,9 @@ export function dispatchKeyIntents(
         break;
       case 'reset-view':
         handlers.resetView();
+        break;
+      case 'toggle-view':
+        handlers.toggleView();
         break;
       case 'toggle-char':
         handlers.toggleChar();

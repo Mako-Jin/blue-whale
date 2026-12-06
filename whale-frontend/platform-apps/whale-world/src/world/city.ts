@@ -128,7 +128,7 @@ import { createSeatController } from './seat';
 import { mountShowHud } from './show-hud';
 import { SOUVENIR_PINGSHA, addSouvenir, hasSouvenir, type SouvenirStorage } from './souvenirs';
 import { isTypingTarget, nearestBy } from './proximity';
-import { stepFollowCamera } from './camera-rig';
+import { stepFirstPersonCamera, stepFollowCamera } from './camera-rig';
 import {
   countFrame,
   createFrameStats,
@@ -144,7 +144,13 @@ import { createQuestUi } from './quest-ui';
 import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
 import { stepQualityTune } from './quality-tune';
-import { orbitDrag, orbitZoom, resetView } from './orbit';
+import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
+import {
+  cameraForModeSwitch,
+  oppositeView,
+  readStoredViewMode,
+  storeViewMode,
+} from './view-mode';
 import { PeerRegistry, peerAppearance } from './peers';
 import { batchStaticContainer } from './static-batch';
 import { dumpSubtree, sceneStats } from './scene-probe';
@@ -2595,24 +2601,64 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     rise: 0,
     target: new THREE.Vector3(),
   };
+  /* ---- 视角模式：第三人称环绕 / 第一人称 ----
+   *
+   * <p>原先只有第三人称，而且是"绕着角色往下看"：俯仰下限 0.05、最近机距 8 米，
+   * 永远看不到主角眼前那条水平线，进窄殿后镜头还会被墙收到贴脸。X 键（或工具栏
+   * 「视角」）切换。"存哪里、切过去朝向怎么对齐"在 ./view-mode（有单测）。</p> */
+  let viewMode: CameraMode = readStoredViewMode();
+
+  /** 把视角模式落到可见状态上（角色只在第三人称画：第一人称会看到自己后脑勺内壁） */
+  function applyViewMode(): void {
+    avatar.visible = viewMode === 'third';
+    refreshToolbarLabels();
+  }
+
+  function toggleView(): void {
+    viewMode = oppositeView(viewMode);
+    storeViewMode(viewMode);
+    Object.assign(cam, cameraForModeSwitch(viewMode, player.yaw, cam));
+    applyViewMode();
+    showToast(
+      ct(viewMode === 'first' ? '第一人称' : '第三人称'),
+      ct(
+        viewMode === 'first'
+          ? '拖拽转头 · 滚轮后退回第三人称'
+          : '拖拽环视 360° · 滚轮远近 · X 切第一人称',
+      ),
+    );
+  }
+
   const keys = new Set();
   let dragging = false;
+  /** 本次按下的是哪个键：右键"按下不动"仍然是点地寻路，拖起来才是转视角 */
+  let dragButton = -1;
+  /** 本次拖拽累计位移（像素）：小于 6 像素按"点击"算 */
+  let dragTravel = 0;
   let lastPointer = { x: 0, y: 0 };
 
-  /** 焦点在输入类控件上时，键盘事件不参与世界操作 */
+  /* 左键与右键都能拖动转视角，两个键的差别只在"松手时"：
+     右键按下没怎么动 = 点地寻路（沿用老习惯），动了就是转视角不再寻路。
+     这样两种直觉都照顾到——只会右键拖的人也能转镜头，只会右键点地的人照旧。 */
   renderer.domElement.addEventListener('pointerdown', (e) => {
     // 拖拽本身也是用户手势，顺手解锁音频（否则第一次听到声音要等到按键）
     kickAudio();
-    // 右键是"设目的地"，不参与转视角；否则右键一按就顺手把镜头也拖歪了
-    if (e.button === 2) {
-      return;
-    }
+    if (e.button !== 0 && e.button !== 2) return;
     dragging = true;
+    dragButton = e.button;
+    dragTravel = 0;
     lastPointer = { x: e.clientX, y: e.clientY };
     renderer.domElement.setPointerCapture(e.pointerId);
   });
   renderer.domElement.addEventListener('pointerup', (e) => {
+    /* 右键"点了没拖"才设目的地：拖动之后的松手是在转视角，不能顺手把角色派出去。
+       6 像素是实机手抖的容差，比它更小的位移人眼也看不出镜头动过。 */
+    if (e.button === 2 && dragButton === 2 && dragTravel < 6) {
+      pickWalkTarget(e.clientX, e.clientY);
+    }
     dragging = false;
+    dragButton = -1;
+    dragTravel = 0;
     if (renderer.domElement.hasPointerCapture(e.pointerId)) {
       renderer.domElement.releasePointerCapture(e.pointerId);
     }
@@ -2622,7 +2668,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const dx = e.clientX - lastPointer.x;
     const dy = e.clientY - lastPointer.y;
     lastPointer = { x: e.clientX, y: e.clientY };
-    Object.assign(cam, orbitDrag(cam, dx, dy));
+    dragTravel += Math.hypot(dx, dy);
+    Object.assign(cam, orbitDrag(cam, dx, dy, viewMode));
   });
   renderer.domElement.addEventListener(
     'wheel',
@@ -2631,12 +2678,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       /* 屏风接管相机期间不准变焦：屏风铺满视野时，用户在纸面外滚两下
          会把 cam.dist 改掉，退出屏风的瞬间镜头突然弹到另一个距离。 */
       if (screens.isControlling()) return;
-      cam.dist = orbitZoom(cam, e.deltaY).dist;
+      /* 第一人称没有"距离"这回事：往里滚是无操作（不是坏了），往外滚就是退回
+         第三人称——这是玩家想"拉远看看自己"时最自然的一下。 */
+      if (viewMode === 'first') {
+        if (e.deltaY > 0) toggleView();
+        return;
+      }
+      cam.dist = orbitZoom(cam, e.deltaY, viewMode).dist;
     },
     { passive: false },
   );
 
-  /* 右键 = 设目的地。
+  /* 右键点地 = 设目的地。
    * 落点用射线与 y=0 平面求交：城内 terrainHeight 恒为 0（缓坡权重从 96 米外才起），
    * 所以这个平面在可达范围内就是地面本身；点在牌坊/宫殿顶上也能落到它脚下的广场。 */
   const pickRay = new THREE.Raycaster();
@@ -2644,13 +2697,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const pickNdc = new THREE.Vector2();
   const pickHit = new THREE.Vector3();
 
-  renderer.domElement.addEventListener('contextmenu', (e) => {
-    // 不拦就会弹浏览器菜单——游戏里右键变成"另存为图片"，等于这个功能不存在
-    e.preventDefault();
-    kickAudio();
+  function pickWalkTarget(clientX: number, clientY: number): void {
     /* 殿内不做点地寻路：射线打的是城外 y=0 的地面，落点在几百米外，
        寻路网格与室内墙盒也不是同一套，算出来的路一定走不通。 */
-    if (indoorActive) {
+    if (indoorActive || screens.isControlling()) {
       return;
     }
     const rect = renderer.domElement.getBoundingClientRect();
@@ -2658,8 +2708,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return;
     }
     pickNdc.set(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1,
     );
     pickRay.setFromCamera(pickNdc, camera);
     if (!pickRay.ray.intersectPlane(groundPlane, pickHit)) {
@@ -2667,6 +2717,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return;
     }
     setWalkTarget(pickHit.x, pickHit.z);
+  }
+
+  renderer.domElement.addEventListener('contextmenu', (e) => {
+    // 不拦就会弹浏览器菜单——游戏里右键变成"另存为图片"，等于这个功能不存在
+    e.preventDefault();
+    kickAudio();
   });
 
   /** 开数据厅：默认开第一厅；玩家站在某殿坊前时优先开那一厅（已开卡且最近的） */
@@ -2775,7 +2831,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         renderGuideHud();
       }
     },
-    resetView: () => Object.assign(cam, resetView(indoorActive, player.yaw)),
+    resetView: () => Object.assign(cam, resetView(indoorActive, player.yaw, viewMode)),
+    toggleView: () => toggleView(),
     toggleChar: () => {
       closePortalPanel();
       charPanel?.toggle();
@@ -3250,11 +3307,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         charPanel?.toggle();
       }
       if (a === 'map') toggleMap();
-      if (a === 'reset') {
-        cam.yaw = 0;
-        cam.pitch = 0.44;
-        cam.dist = 16;
-      }
+      if (a === 'reset') Object.assign(cam, resetView(indoorActive, player.yaw, viewMode));
+      if (a === 'view') toggleView();
       if (a === 'sound') toggleSound();
     });
   });
@@ -3289,8 +3343,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     uiRoot.querySelectorAll('[data-action="sound"]').forEach((b) => {
       b.textContent = ct(audio.isMuted() ? '声：静' : '声：开');
     });
+    uiRoot.querySelectorAll('[data-action="view"]').forEach((b) => {
+      b.textContent = ct(viewMode === 'first' ? '视角：第一人称 · X' : '视角：第三人称 · X');
+    });
   }
   refreshToolbarLabels();
+  /* 上次退出去时是第一人称的话，进来就还站在第一人称：偏好存在本地，
+     但不弹 toast（进场景第一秒就浮一块提示是噪音）。 */
+  applyViewMode();
 
   const seasonScratch = new THREE.Color();
   function applySeason() {
@@ -3736,7 +3796,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const targetSpeed = moving ? maxSpeed : 0;
     player.speed = lerp(player.speed, targetSpeed, 1 - Math.exp(-dt * 9));
 
-    if (moving) {
+    if (viewMode === 'first') {
+      /* 第一人称：身体朝向对齐视线。角色是隐藏的，但这个值还要用于转身上报、
+         切回第三人称时的站姿——缓动会让刚切回来的一瞬间看到角色慢慢转过肩膀，
+         所以这里直接赋值。 */
+      player.yaw = wrapYaw(cam.yaw + Math.PI);
+    } else if (moving) {
       player.yaw = turnTowardYaw(player.yaw, moveDir.x, moveDir.z, dt);
     }
 
@@ -3796,6 +3861,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   function updateCamera(dt: number) {
     if (freeCam) return;
+    if (viewMode === 'first') {
+      /* 第一人称：机位钉在眼睛上、朝向由 yaw/pitch 给（不做阻尼，见 camera-rig）。
+         入座取景那套（抬高机位看戏台）只管第三人称：第一人称里坐着的人就是眼睛的高度。 */
+      stepFirstPersonCamera({
+        camera,
+        player: player.pos,
+        cam: { yaw: cam.yaw, pitch: cam.pitch, rise: cam.rise },
+        pos: camPos,
+        targetPos: camTarget,
+      });
+      followPos.copy(camera.position);
+      followTarget.copy(camTarget);
+      return;
+    }
     seatBlend += ((seat.isSeated() ? 1 : 0) - seatBlend) * (1 - Math.exp(-dt * 4));
     camView.yaw = cam.yaw;
     camView.pitch = lerp(cam.pitch, 0.14, seatBlend);
@@ -3861,6 +3940,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     whale.rotation.z = idle.roll;
     whale.rotation.x = idle.pitch;
     whaleTail.rotation.x = idle.tail;
+
+    /* 第一人称里鲸宝会糊在眼前：它的跟随点就在角色肩侧，一颗蓝色大球占掉半个屏幕。
+       导览时它飞到前面带路，那时留着——"跟着鲸宝走"总得有个参照物。 */
+    whale.visible = viewMode === 'third' || guiding;
 
     // 定时说话：导览中闭嘴，否则闲聊会把讲解词顶掉
     if (guiding) {
@@ -4947,13 +5030,28 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     };
     window.__bwwLook = (yaw: number, pitch: number, dist: number) => {
       cam.rise = 0;
-      cam.yaw = yaw;
+      cam.yaw = wrapYaw(yaw);
       if (typeof pitch === 'number') {
-        cam.pitch = clamp(pitch, 0.08, 1.15);
+        // 夹到当前模式的范围：第一人称允许负俯仰（抬头），第三人称不许钻地
+        cam.pitch = clampPitch(pitch, viewMode);
       }
       if (typeof dist === 'number') {
         cam.dist = Math.max(3, dist);
       }
+    };
+    /* 视角模式探针：外观走查与 e2e 都在用——"切换后到底是第几人称"不该靠猜 */
+    window.__bwwView = () => ({
+      mode: viewMode,
+      yaw: Number(cam.yaw.toFixed(3)),
+      pitch: Number(cam.pitch.toFixed(3)),
+      dist: Number(cam.dist.toFixed(2)),
+      avatarVisible: avatar.visible,
+      cameraY: Number(camera.position.y.toFixed(2)),
+      playerY: Number(player.pos.y.toFixed(2)),
+    });
+    window.__bwwSetView = (mode: CameraMode) => {
+      if (mode !== viewMode) toggleView();
+      return viewMode;
     };
     /* 问话链路探针：定位到某个 NPC 身旁（真实走 F 键的邻近判定），或直接点名要问谁 */
     window.__bwwNpcAt = (id: string) => {
@@ -5005,8 +5103,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     interior.dispose();
     cleanups.forEach((fn) => fn());
     cleanups.length = 0;
-    clearTimeout(toastTimer);
-    clearTimeout(whaleSayTimer);
+    /* toast / 鲸宝说话的定时器现在归 cityHud（它自己的 dispose 里清），
+       这里原先留着 `clearTimeout(toastTimer)` 两个已迁走的变量——运行到这一行
+       就是 ReferenceError，后面 charPanel/audio/cityScreens/npcs 的 dispose 全被跳过。 */
     npcSayTimers.forEach((timer) => clearTimeout(timer));
     npcSayTimers.clear();
     charPanel?.destroy();
