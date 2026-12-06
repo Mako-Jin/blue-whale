@@ -193,6 +193,28 @@ export const DISTRICT_FOOTPRINT = { halfW: 13, halfD: 11 };
  */
 export const DISTRICT_WALL = { height: 3.0, thick: 0.6, gateHalf: 4.5 };
 
+/**
+ * 坊内厢房（P2.3 宅邸模板）：正房台基两侧各一间，夹出一条支巷。
+ *
+ * <p>坊内可用宽度只有 26 米，正房台基已占 17.1 米（w=9、d=7、scale=0.95），
+ * 两侧各剩 4.45 米。厢房取 2.2 米进深、1.1 米半宽，靠墙摆放后仍留出
+ * 1.85 米支巷；厢房外缘 12.6 米、屋檐 12.7 米，都压在坊墙内皮以内。</p>
+ */
+export const DISTRICT_WING = {
+  /** 厢房中心到坊中心的横向距离 */
+  centerX: 11.5,
+  /** 厢房半宽（进深方向） */
+  halfW: 1.1,
+  /** 厢房半深（沿巷方向） */
+  halfD: 2.7,
+  /** 厢房中心在坊内的 z */
+  centerZ: -0.3,
+  /** 台明高 */
+  baseH: 0.3,
+  /** 墙身高 */
+  bodyH: 2.4,
+};
+
 /** 坊（街区）定义：供坊墙、坊门、匾额与坊内落位使用 */
 export interface DistrictSpec {
   nodeKey: string;

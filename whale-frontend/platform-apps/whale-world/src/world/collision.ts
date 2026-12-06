@@ -16,6 +16,7 @@ import {
   CITY_GEOMETRY,
   DISTRICTS,
   DISTRICT_WALL,
+  DISTRICT_WING,
   HALL_COLLIDERS,
   PALACE_COLLIDERS,
   SCENERY_COLLIDERS,
@@ -26,7 +27,7 @@ import {
 /** 碰撞盒（hx/hz 为半长；带 yaw 时为绕中心旋转的盒，否则轴对齐） */
 export interface Blocker extends ColliderSpec {
   /** 语义标签，便于调试与后续按区域裁剪 */
-  kind: 'wall' | 'hall' | 'palace' | 'district' | 'scenery';
+  kind: 'wall' | 'hall' | 'palace' | 'district' | 'wing' | 'scenery';
   /** 绕 Y 轴旋转（弧度），缺省 0 表示轴对齐 */
   yaw?: number;
 }
@@ -97,6 +98,19 @@ export function createBlockers(): Blocker[] {
         hx: sideW / 2,
         hz: t,
         kind: 'district',
+        yaw: d.yaw,
+      });
+    }
+
+    // P2.3 厢房：正房两侧各一间，与 district-lane.ts 的几何同源
+    for (const sx of [-1, 1]) {
+      const wingPos = toWorld(sx * DISTRICT_WING.centerX, DISTRICT_WING.centerZ);
+      blockers.push({
+        x: wingPos.x,
+        z: wingPos.z,
+        hx: DISTRICT_WING.halfW,
+        hz: DISTRICT_WING.halfD,
+        kind: 'wing',
         yaw: d.yaw,
       });
     }

@@ -86,6 +86,7 @@ import { createRoyalAxis } from './royal-axis';
 import { createRoyalHallRanks } from './royal-hall-rank';
 import { createDistrictDecor } from './district-decor';
 import { createDistrictCourt } from './district-court';
+import { createDistrictLanes } from './district-lane';
 import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
@@ -1488,6 +1489,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         createDistrictCourt(
           { stone: matStone, stoneDark: matWallDark, wood: matWood, leaf: matLeaf },
           { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W },
+        ),
+      );
+
+      /* 坊内街巷与厢房（P2.1/P2.3）：正房两侧各一间厢房，夹出支巷并接后院横巷 */
+      g.add(
+        createDistrictLanes(
+          { stone: matStone, stoneDark: matWallDark, wood: matWood, roof: matWoodDark },
+          { halfW: HW, halfD: HD },
+          { detail: quality !== 'low' },
         ),
       );
 

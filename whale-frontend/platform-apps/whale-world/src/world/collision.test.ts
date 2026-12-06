@@ -114,6 +114,12 @@ describe('createBlockers 城墙按门洞切段', () => {
     expect(districts.every((b) => typeof b.yaw === 'number')).toBe(true);
   });
 
+  it('每坊两间厢房各一个旋转碰撞盒（P2.3）', () => {
+    const wings = createBlockers().filter((b) => b.kind === 'wing');
+    expect(wings).toHaveLength(DISTRICTS.length * 2);
+    expect(wings.every((b) => typeof b.yaw === 'number')).toBe(true);
+  });
+
   it('内城门洞中心可通行，贴墙点被推到墙外', () => {
     const blockers = createBlockers();
     const inner = CITY_GEOMETRY.innerWall;
