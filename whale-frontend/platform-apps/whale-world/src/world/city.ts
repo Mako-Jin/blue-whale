@@ -466,6 +466,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearbyClassic = false;
   /** 每帧算出的"驿馆信匣是否在交互范围内"（P3.5） */
   let nearbyMail = false;
+  /** 每帧算出的"殿内灯架是否在交互范围内"（P4.6） */
+  let nearbyLamp = false;
   /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
   let mailPoll = 0;
   /** 上一帧跟随相机的位姿：退出屏风时插值回这里，不用重算一遍避让逻辑 */
@@ -2590,7 +2592,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     dataHall?.open(idx);
   }
 
-  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 23 个动作接到具体对象上 */
+  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 24 个动作接到具体对象上 */
   const keyHandlers: KeyHandlers = {
     walk: (code) => keys.add(code),
     blur: (target) => {
@@ -2623,6 +2625,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       sayPanel?.close();
       classicPanel.close();
       mailPanel.toggle();
+    },
+    toggleLamp: () => {
+      indoorLightsOn = !indoorLightsOn;
+      interior.setLights(indoorLightsOn);
+      showToast(indoorLightsOn ? ct('灯已拨亮') : ct('灯已拨暗'), ct('按 E 再拨一次'));
     },
     gateToastAndPortalPanel: () => {
       /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
@@ -2691,6 +2698,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         hasNearbyScreen: Boolean(nearbyScreen),
         hasNearbyClassic: nearbyClassic,
         hasNearbyMail: nearbyMail,
+        hasNearbyLamp: nearbyLamp,
         hasNearbyGate: Boolean(nearbyGate),
         hasNearbyHallEntry: Boolean(nearbyHallEntry),
         portalCount: portals.length,
@@ -2801,6 +2809,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       });
       interior.group.visible = true;
 
+      // 新殿新气象：灯默认拨亮（present 里也会复位一次）
+      indoorLightsOn = true;
       const pose = hallSpawnPose(interior.spawn(), INTERIOR_ORIGIN.y);
       player.pos.set(pose.player.x, pose.player.y, pose.player.z);
       player.yaw = pose.player.yaw;
@@ -3296,6 +3306,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const interior = createInterior(scene);
   /** 是否正在殿内（决定玩家碰撞、相机、天气、提示走哪一套） */
   let indoorActive = false;
+  /** 殿内灯是否亮着：进殿默认亮，可在灯架前按 E 拨暗 */
+  let indoorLightsOn = true;
   /** 进出殿过场中：过场期间吞掉再次触发，避免连按 Enter 把状态打乱 */
   let indoorBusy = false;
   /** 进殿前的落脚点：出殿要回到原处，而不是回到"殿门前的某个默认点" */
@@ -3727,6 +3739,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyHallEntry = null;
       nearbyClassic = false;
       nearbyMail = false;
+      nearbyLamp = false;
       setPortalHint(false, '');
       return;
     }
@@ -3735,11 +3748,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        同层次命中就合并成一条，所以这里只负责"找最近"，不判顺序。 */
     if (indoorActive) {
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
+      const lamp = interior.lampSpot();
+      nearbyLamp = Math.hypot(lamp.x - player.pos.x, lamp.z - player.pos.z) <= lamp.radius;
       nearbyHallEntry = null;
       nearbyGate = null;
       nearbyClassic = false;
       nearbyMail = false;
     } else {
+      nearbyLamp = false;
       nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
       // 面板已打开时也算"在阅读案前"，E 用来合上；否则按距离判定
@@ -3765,6 +3781,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       classicOpen: nearbyClassic && classicPanel.isOpen(),
       mailTitle: nearbyMail ? ct('驿馆信匣') : null,
       mailOpen: nearbyMail && mailPanel.isOpen(),
+      lampTitle: nearbyLamp ? ct('灯架') : null,
+      lampOn: indoorLightsOn,
       hallName:
         nearbyHallEntry && !indoorActive
           ? cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)

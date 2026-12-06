@@ -96,6 +96,10 @@ export interface InteriorHandle {
   blockers: () => Blocker[];
   /** 厅中心（调试与相机用） */
   center: () => { x: number; y: number; z: number };
+  /** 殿内灯：拨亮 / 拨暗（P4.6 可互动家具） */
+  setLights: (on: boolean) => void;
+  /** 右侧灯架前的交互点（世界坐标） */
+  lampSpot: () => { x: number; z: number; radius: number };
   dispose: () => void;
 }
 
@@ -226,10 +230,9 @@ function zonePlaqueTexture(zone: InteriorZone): THREE.CanvasTexture {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#e8c877';
-    ctx.font =
-      english
-        ? '600 66px "Segoe UI", Arial, sans-serif'
-        : '600 96px "Songti SC", "STSong", "SimSun", serif';
+    ctx.font = english
+      ? '600 66px "Segoe UI", Arial, sans-serif'
+      : '600 96px "Songti SC", "STSong", "SimSun", serif';
     ctx.fillText(english ? label.en : label.zh, W / 2, H / 2 - 16);
     ctx.fillStyle = 'rgba(201,162,74,0.72)';
     ctx.font = '600 30px "Segoe UI", Arial, sans-serif';
@@ -737,6 +740,16 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     return list;
   }
 
+  /** 拨亮 / 拨暗：只动两盏灯架点光、洗墙灯、环境光与灯罩自发光 */
+  function setLights(on: boolean): void {
+    for (const light of lampLights) {
+      light.intensity = on ? 92 : 0;
+    }
+    wash.intensity = on ? 72 : 0;
+    ambient.intensity = on ? 0.85 : 0.3;
+    lampMat.emissiveIntensity = on ? 1.5 : 0.08;
+  }
+
   return {
     group,
     present(spec: InteriorSpec) {
@@ -782,6 +795,17 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       for (const light of lampLights) {
         light.color.setHex(theme.lamp);
       }
+      // 每次进殿都先把灯拨亮：上一次可能被玩家拨暗了，新殿不该摸黑
+      setLights(true);
+    },
+
+    setLights,
+
+    lampSpot() {
+      // 右侧灯架（lampPositions[1]）：站到灯柱旁按 E 拨灯
+      const [lx, lz] = lampPositions[1];
+      const spot = world(lx, lz);
+      return { x: spot.x, z: spot.z, radius: 2 };
     },
     spawn() {
       /* 门内 6 米、面朝殿内（-z）。

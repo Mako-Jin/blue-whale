@@ -132,6 +132,26 @@ describe('E / Enter 的目标选择', () => {
     ]);
   });
 
+  it('殿内灯架前按 E 拨灯；屏风优先，殿外不触发', () => {
+    expect(kinds(resolveKeyIntents(ctx({ indoor: true, hasNearbyLamp: true }), 'KeyE'))).toEqual([
+      'walk',
+      'toggle-lamp',
+    ]);
+    expect(
+      kinds(
+        resolveKeyIntents(
+          ctx({ indoor: true, hasNearbyLamp: true, hasNearbyScreen: true }),
+          'KeyE',
+        ),
+      ),
+    ).toEqual(['walk', 'enter-screen']);
+    // 殿外同样带灯架标记也不该拨灯，仍走传送门
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyLamp: true }), 'KeyE'))).toEqual([
+      'walk',
+      'toggle-portal-panel',
+    ]);
+  });
+
   it('殿内没有屏风时按 E 什么都不做（不弹传送门）', () => {
     expect(kinds(resolveKeyIntents(ctx({ indoor: true }), 'KeyE'))).toEqual(['walk']);
   });

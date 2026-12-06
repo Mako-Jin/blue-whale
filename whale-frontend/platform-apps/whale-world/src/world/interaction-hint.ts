@@ -31,6 +31,10 @@ export interface InteractionHintInput {
   mailTitle: string | null;
   /** 寄信面板是否已打开（提示改为「收起」） */
   mailOpen?: boolean;
+  /** 殿内灯架题名（已过词表） */
+  lampTitle: string | null;
+  /** 殿内灯是否亮着（决定提示「拨暗」还是「拨亮」） */
+  lampOn?: boolean;
   /** 6.5 米内殿门的显示名（已过 cityName） */
   hallName: string | null;
   /** 7 米内传送门的显示名（已过 cityName） */
@@ -55,12 +59,24 @@ const HIDDEN: InteractionHint = { show: false, html: '' };
 export function pickInteractionHint(input: InteractionHintInput): InteractionHint {
   if (input.controlling) return HIDDEN;
 
-  /* 殿内：只剩两条提示——阅卷 / 出殿。 */
+  /* 殿内：阅卷 / 拨灯 / 出殿。屏风优先于灯架。 */
   if (input.indoor) {
     if (input.screenTitle) {
       return {
         show: true,
         html: ctf('按 <b>E</b> 阅卷 · {title}', { title: `<span>${input.screenTitle}</span>` }),
+      };
+    }
+    if (input.lampTitle) {
+      return {
+        show: true,
+        html: input.lampOn
+          ? ctf('按 <b>E</b> 拨暗 · {title}', {
+              title: `<span>${input.lampTitle}</span>`,
+            })
+          : ctf('按 <b>E</b> 拨亮 · {title}', {
+              title: `<span>${input.lampTitle}</span>`,
+            }),
       };
     }
     return { show: true, html: ct('WASD 游览 · 走近公案按 <b>E</b> 阅卷 · <b>Esc</b> 出殿') };

@@ -33,6 +33,8 @@ export type KeyIntent =
   | { type: 'read-classic' }
   /** 驿馆信匣前展开寄信面板（E，典籍之后、传送门之前） */
   | { type: 'compose-mail' }
+  /** 殿内灯架前拨亮 / 拨暗（E，屏风之后） */
+  | { type: 'toggle-lamp' }
   /** 城门楼里按 E：先解释「这是通道」再开传送门列表 */
   | { type: 'gate-toast-and-portal-panel' }
   | { type: 'toggle-portal-panel' }
@@ -72,6 +74,8 @@ export interface KeyContext {
   hasNearbyClassic?: boolean;
   /** 站在驿馆信匣前（或寄信面板已打开，E 用来合上） */
   hasNearbyMail?: boolean;
+  /** 站在殿内灯架前（E 用来拨亮 / 拨暗） */
+  hasNearbyLamp?: boolean;
   hasNearbyGate: boolean;
   hasNearbyHallEntry: boolean;
   /** 城内传送门数量（数字键 1-9 的合法上限） */
@@ -134,6 +138,9 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
     } else if (!ctx.indoor && ctx.hasNearbyMail) {
       // 驿馆信匣：展开/合上寄信面板；排在典籍之后，两者不会同处一区
       intents.push({ type: 'compose-mail' });
+    } else if (ctx.indoor && ctx.hasNearbyLamp) {
+      // 殿内灯架：拨亮/拨暗；屏风在前，站到公案前仍先开屏风
+      intents.push({ type: 'toggle-lamp' });
     } else if (!ctx.indoor) {
       // 城门楼里按 E 是"过门"（开传送门列表），但先补一句解释，
       // 否则站在门洞里弹出一张殿宇清单，会被读成"门楼里还藏着一座殿"
@@ -177,7 +184,7 @@ export function resolveKeyIntents(ctx: KeyContext, code: string): KeyIntent[] {
 }
 
 /**
- * 意图的执行入口：调用方只需按名字提供 23 个动作，判定与分发都在本模块。
+ * 意图的执行入口：调用方只需按名字提供 24 个动作，判定与分发都在本模块。
  *
  * <p>之所以把 switch 也搬过来：这段分发原本是 city.ts 里 100 多行的内联处理器，
  * 它唯一的价值就是「意图名 → 某个调用」，留在城里既占篇幅又容易被顺手改动；
@@ -194,6 +201,7 @@ export interface KeyHandlers {
   enterScreen(): void;
   readClassic(): void;
   openMail(): void;
+  toggleLamp(): void;
   gateToastAndPortalPanel(): void;
   togglePortalPanel(): void;
   enterHall(): void;
@@ -252,6 +260,9 @@ export function dispatchKeyIntents(
         break;
       case 'compose-mail':
         handlers.openMail();
+        break;
+      case 'toggle-lamp':
+        handlers.toggleLamp();
         break;
       case 'gate-toast-and-portal-panel':
         handlers.gateToastAndPortalPanel();

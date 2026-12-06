@@ -8,6 +8,7 @@ const EMPTY: InteractionHintInput = {
   screenTitle: null,
   classicTitle: null,
   mailTitle: null,
+  lampTitle: null,
   hallName: null,
   portalName: null,
   gate: null,
@@ -92,6 +93,25 @@ describe('interaction-hint', () => {
     });
     expect(screenWins.html).toContain('河工图');
     expect(screenWins.html).not.toContain('蓝鲸城志');
+  });
+
+  it('殿内灯架按当前灯态提示拨暗/拨亮，屏风仍然优先', () => {
+    const dim = pickInteractionHint({ ...EMPTY, indoor: true, lampTitle: '灯架', lampOn: true });
+    expect(dim.show).toBe(true);
+    expect(dim.html).toContain('拨暗');
+    expect(dim.html).toContain('灯架');
+
+    const light = pickInteractionHint({ ...EMPTY, indoor: true, lampTitle: '灯架', lampOn: false });
+    expect(light.html).toContain('拨亮');
+
+    const screenWins = pickInteractionHint({
+      ...EMPTY,
+      indoor: true,
+      lampTitle: '灯架',
+      screenTitle: '河工图',
+    });
+    expect(screenWins.html).toContain('河工图');
+    expect(screenWins.html).not.toContain('灯架');
   });
 
   it('驿馆信匣提示寄信，面板打开后改为收起；典籍与屏风仍然优先', () => {
