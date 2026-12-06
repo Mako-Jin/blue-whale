@@ -11,6 +11,7 @@ import { DEFAULT_AVATAR, createAvatar } from './avatar';
 import type { AvatarHandle, AvatarParams } from './avatar';
 import type { NpcChatPersona } from './npcchat';
 import { DISTRICTS } from './layout';
+import { teaHousePoint } from './tea-house';
 
 export interface NpcDef {
   id: string;
@@ -64,13 +65,16 @@ export interface NpcSystem {
   setWet: (amount: number) => void;
   /** 当前伞的透明度（0 = 收着）：给探针断言用，正常逻辑不该读它 */
   wetOpacity: () => number;
-  /** 玩家位置：58 米外的 NPC 整组隐藏，避免 23 个 NPC 的 draw call 常驻 */
+  /** 玩家位置：58 米外的 NPC 整组隐藏，避免 24 个 NPC 的 draw call 常驻 */
   setViewer: (x: number, z: number) => void;
   /** 昼夜作息：按一天中的 0..1 时刻切换值班航点（P4.5） */
   setTime: (time: number) => void;
   update: (dt: number, groundAt: (x: number, z: number) => number) => void;
   dispose: () => void;
 }
+
+/** 茶博士站位：柜台前、面向一层茶座（茶楼局部 (0, 1.6)） */
+const TEA_KEEPER_SPOT = teaHousePoint(0, 1.6);
 
 const BASE_NPCS: NpcDef[] = [
   {
@@ -329,6 +333,30 @@ const BASE_NPCS: NpcDef[] = [
       beard: false,
       height: 1.0,
       build: 1.0,
+    },
+  },
+  {
+    id: 'keeper-tea',
+    name: '陆茶',
+    role: '茶博士',
+    place: '外城·茶楼',
+    brief:
+      '守外城茶楼的炉火与茶点：茶谱、待客规矩与楼里旧事都清楚；能查商城、订单与门店服务相关文档。',
+    route: [[TEA_KEEPER_SPOT.x, TEA_KEEPER_SPOT.z]],
+    yaw: 0,
+    speed: 0,
+    lines: [
+      '客官楼上请，临窗那桌看得最远。',
+      '一盏新茶，配两块桂花糕正好。',
+      '这楼添了露台以后，城里人都爱来坐。',
+    ],
+    appearance: {
+      robe: '#5b6b4a',
+      hairStyle: 1,
+      accessory: 1,
+      beard: true,
+      height: 1.0,
+      build: 0.98,
     },
   },
 ];

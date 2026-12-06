@@ -87,7 +87,7 @@
 | 殿内灯架与香炉 | `src/world/interior.ts` + `city.ts` | 每殿两件可互动家具：右侧灯架按 E 拨亮 / 拨暗（两盏点光、洗墙灯、环境光与灯罩自发光一起切换，进殿默认亮）；左侧香炉按 E 添香 / 熄香（炉火、香烟与一盏小点光，进殿默认未点）。E 优先级 屏风 > 灯架 > 香炉；提示与 toast 中英同步 |
 | NPC 昼夜作息 | `src/world/npc.ts` + `city.ts` | 四名城民按时辰换班：更夫老栾白天守更楼、入夜提灯巡城（18–5 时）；货郎陈九入夜收摊（19–6 时）；仪仗周戈、郑戟入夜从殿前撤到皇城门（18–6 时）。站桩 NPC 到点直接落位，巡游 NPC 从当前位置走向新航点；对话中暂不换班 |
 | 南御道灯会 | `src/world/lantern-fair.ts` + `city.ts` | 内城墙外南御道两侧 10 根灯杆（5 对，z −100…−62），戌时（18 时）灯罩自发光与两盏路灯同时亮起，亥时末（23 时）收灯；灯杆随外城装饰合批，10 盏灯罩合成一条 InstancedMesh；玩家走近时当晚只提示一次「灯会起灯」 |
-| 外城茶楼与可上楼 | `src/world/tea-house.ts` + `collision.ts` + `city.ts` | 清议堂与邮驿之间的外城空档（r≈94、−37.5°）补两层茶楼：一层开敞茶座、柜台与茶旗，右侧外挂 12 级石阶上二层露台，露台四周围栏、檐下茶桌与两只鼓凳；`heightAt` 按楼梯坡面与露台高度抬人，`Blocker` 新增 `yMin/yMax`，楼身与柜台只在地面层挡人、露台栏杆只在二层生效；茶桌前按 E 喝一盏茶 |
+| 外城茶楼与可上楼 | `src/world/tea-house.ts` + `collision.ts` + `city.ts` | 清议堂与邮驿之间的外城空档（r≈94、−37.5°）补两层茶楼：一层开敞茶座、柜台与茶旗，右侧外挂 12 级石阶上二层露台，露台四周围栏、檐下茶桌与两只鼓凳；`heightAt` 按楼梯坡面与露台高度抬人，`Blocker` 新增 `yMin/yMax`，楼身与柜台只在地面层挡人、露台栏杆只在二层生效；茶桌前按 E 喝一盏茶，柜台前立茶博士陆茶（`npc.ts`）可搭话 |
 | 殿内小地图 | `src/world/indoor-map.ts` + `city.ts` + `App.tsx` | 进殿后同一块城图 canvas 改画 18×14 米厅堂平面：南墙门洞、北墙公案、右侧灯架、左侧香炉与玩家箭头；标题换「殿内」，城民 / 在线图例收起；尺寸取自 `INTERIOR_SIZE` / `INTERIOR_SCREEN`，灯架与香炉取实时交互点，出殿自动恢复城图 |
 | 门禁 | `interior-themes.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`district-market.test.ts`、`outer-zone.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`shadow-play.test.ts`、`observatory.test.ts`、`academy.test.ts`、`classic.test.ts`、`post-station.test.ts`、`mail.test.ts`、`codex.test.ts`、`lantern-fair.test.ts`、`tea-house.test.ts`、`indoor-map.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、顶点有限与城墙/殿前庭/坊内前庭/坊市氛围件/外城四区地块/护城河/环路/接驳路/门灯/影戏台/观星台星象台/学园落位范围、典籍中英正文与已阅去重、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级、茶楼落位与楼梯高度单调、露台按脚高抬升、碰撞盒高度区间、殿内小地图尺寸与灯炉分列 |
 
@@ -383,7 +383,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | P3.1 | 外城分区 | ✅ `outer-zone.ts`：九处外城按娱乐 / 驿传 / 观象 / 学园归区，铺四色地块、两侧矮栏与界石，前缘立一对区旗（牌面写区名）；前后留空不切断环路动线（2026-12-06） | 四区可辨；`outer-zone.test.ts` 5 例 | P0.2 |
 | P3.2 | 乐坊戏台 | 戏台 + 看台 + 灯笼 + 乐师 NPC | 可坐下听曲，声景切换 | P3.1 |
 | P3.3 | 影戏院 | 幕布 + 观众席 + 放映机 | 可触发一段短片纹理 | P3.1 |
-| P3.4 | 清议堂茶楼 | ✅ `tea-house.ts`：清议堂与邮驿之间的外城空档（r≈94、−37.5°）补两层茶楼，一层开敞茶座与柜台，右侧外挂 12 级石阶上二层露台，露台有围栏、檐下茶桌与鼓凳；茶桌前按 E 喝一盏茶（2026-12-06） | 可沿楼梯上二层；`tea-house.test.ts` 5 例 | P3.1 |
+| P3.4 | 清议堂茶楼 | ✅ `tea-house.ts`：清议堂与邮驿之间的外城空档（r≈94、−37.5°）补两层茶楼，一层开敞茶座与柜台，右侧外挂 12 级石阶上二层露台，露台有围栏、檐下茶桌与鼓凳；茶桌前按 E 喝一盏茶，柜台前立茶博士陆茶可搭话（2026-12-06） | 可沿楼梯上二层；`tea-house.test.ts` 5 例、`npc.test.ts` 8 例 | P3.1 |
 | P3.5 | 邮驿/传信司 | ✅ `post-station.ts` + `mail.ts` + `mail-panel.ts`：邮驿右前方 22 米补驿亭、信匣、驿马与拴马桩；信匣前按 E 展开寄信面板，三枚名签任选一位寄出，25 秒后驿马送回回信并弹提示；本地存档记已寄与已回（2026-12-06） | 可寄一封游戏内信；`post-station.test.ts` 4 例 + `mail.test.ts` 6 例 | P3.1 |
 | P3.6 | 观星台/舆图司 | ✅ `observatory.ts`：观星台 +z 侧 0.55 米石台（三面石栏 + 三级踏跺 + 星图石案 + 灯柱），台上空 96 颗星点（低画质 48）日落后渐亮、随夜缓转；浑天仪由 S7/T7.7 `orrery.ts` 提供，地图案由舆图司地面舆图提供（2026-12-06） | 夜间可看星象；星点 14 米内满亮、30 米外淡出；`observatory.test.ts` 7 例 | P3.1 |
 | P3.7 | 智囊院/文库 | ✅ `academy.ts` + `classic.ts` + `classic-panel.ts`：两院之间 r≈98 的学园前庭（铺地、三级讲台与讲案、三块背屏、九只蒲团、三层书格、石碑、阅读案）；案前按 E 翻开六页双语《蓝鲸城志》，Esc/走远合上，读完记入本地存档并弹提示（2026-12-06） | 可翻阅一册游戏内典籍；`academy.test.ts` 4 例 + `classic.test.ts` 5 例 | P3.1 |

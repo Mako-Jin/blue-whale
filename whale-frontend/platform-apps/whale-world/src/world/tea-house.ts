@@ -102,6 +102,11 @@ function toLocal(x: number, z: number): { lx: number; lz: number } {
   return { lx: dx * cos - dz * sin, lz: dx * sin + dz * cos };
 }
 
+/** 茶楼局部坐标 → 世界坐标（站桩 NPC 等外部落位也用它） */
+export function teaHousePoint(lx: number, lz: number): { x: number; z: number } {
+  return toWorld(lx, lz);
+}
+
 /** 茶楼局部坐标 → 世界坐标 */
 function toWorld(lx: number, lz: number): { x: number; z: number } {
   const cos = Math.cos(TEA_HOUSE.yaw);

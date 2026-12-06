@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DISTRICTS } from './layout';
 import { NPCS, createNpcs, withinHours } from './npc';
+import { TEA_HOUSE } from './tea-house';
 
 describe('皇城仪仗与侍卫站位（P1.9）', () => {
   it('御道两侍卫、殿前两仪仗均为单点站位，且落在皇城墙内', () => {
@@ -95,6 +96,30 @@ describe('NPC 昼夜作息（P4.5）', () => {
       npcs.update(0.016, () => 0);
       expect(zhouRt?.pos.x).toBeCloseTo(-4.2, 3);
       expect(zhouRt?.pos.z).toBeCloseTo(22, 3);
+    } finally {
+      npcs.dispose();
+    }
+  });
+});
+
+describe('外城茶楼茶博士（P3.4）', () => {
+  it('单点站在柜台前，面向一层茶座', () => {
+    const def = NPCS.find((n) => n.id === 'keeper-tea');
+    expect(def).toBeDefined();
+    if (!def) return;
+
+    expect(def.route).toHaveLength(1);
+    expect(def.speed).toBe(0);
+    expect(def.yaw).toBe(0);
+    const [x, z] = def.route[0];
+    // 茶楼局部 (0, 1.6)：在柜台前、台基范围内
+    expect(Math.hypot(x - TEA_HOUSE.x, z - TEA_HOUSE.z)).toBeLessThan(6);
+
+    const npcs = createNpcs([def]);
+    try {
+      npcs.update(0.2, () => 0);
+      expect(npcs.list[0].pos.y).toBeCloseTo(0, 5);
+      expect(npcs.list[0].handle.group.rotation.y).toBeCloseTo(0, 5);
     } finally {
       npcs.dispose();
     }
