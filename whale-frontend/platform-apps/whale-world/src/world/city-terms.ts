@@ -605,6 +605,7 @@ export const CITY_TERMS: Record<string, string> = {
   门: 'Door',
   耳房: 'Side Room',
   耳房旧档: 'Old Records',
+  茶: 'Tea',
   '案上摊着一册未归档的旧抄，翻两页又合上。':
     'An unfiled old copy lies open; you leaf through two pages and close it.',
 

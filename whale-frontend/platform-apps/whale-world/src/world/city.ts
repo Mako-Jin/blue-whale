@@ -117,7 +117,7 @@ import { mountMailPanel } from './mail-panel';
 import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
 import { createLanternFair } from './lantern-fair';
-import { createTeaHouse, heightAt as teaHouseHeightAt, teaSpot } from './tea-house';
+import { createTeaHouse, heightAt as teaHouseHeightAt, TEA_HOUSE, teaSpot } from './tea-house';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -2213,6 +2213,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     minimap?.render({
       player: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
+      // 茶楼没有传送门，补一枚地标，玩家才知道外城还有这处可去
+      landmarks: [{ x: TEA_HOUSE.x, z: TEA_HOUSE.z, label: ct('茶') }],
       portals: minimapPortals,
       palaces: minimapPalaces,
       npcs: npcs.list.map((n) => ({ x: n.pos.x, z: n.pos.z })),

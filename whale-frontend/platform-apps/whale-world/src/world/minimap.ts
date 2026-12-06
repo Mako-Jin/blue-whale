@@ -24,6 +24,8 @@ export interface MinimapState {
   palaces: Array<{ x: number; z: number }>;
   npcs: Array<{ x: number; z: number }>;
   peers: Array<{ x: number; z: number }>;
+  /** 静态地标（茶楼等没有传送门的去处），label 已过词表 */
+  landmarks?: Array<{ x: number; z: number; label: string }>;
 }
 
 export interface MinimapHandle {
@@ -219,6 +221,25 @@ export function createMinimap(canvas: HTMLCanvasElement): MinimapHandle {
       // 其他玩家
       for (const p of state.peers) {
         dot(p.x, p.z, 2, 'rgba(127, 216, 255, 0.95)');
+      }
+
+      // 静态地标：茶楼等没有传送门的去处
+      for (const lm of state.landmarks ?? []) {
+        const lx = toX(lm.x, s);
+        const ly = toY(lm.z, s);
+        ctx.beginPath();
+        ctx.moveTo(lx, ly - 3.6);
+        ctx.lineTo(lx + 3.6, ly);
+        ctx.lineTo(lx, ly + 3.6);
+        ctx.lineTo(lx - 3.6, ly);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.9)';
+        ctx.fill();
+        ctx.fillStyle = 'rgba(232, 220, 192, 0.8)';
+        ctx.font = '8px "Songti SC", "SimSun", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(lm.label, lx, ly - 6);
+        ctx.textAlign = 'left';
       }
 
       // 玩家（箭头）
