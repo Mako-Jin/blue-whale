@@ -99,6 +99,7 @@ import {
   writeLiveWeatherPref,
 } from './city-calendar';
 import { createClimateActions } from './city-climate-toolbar';
+import { createNpcLabels } from './city-npc-labels';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -2021,24 +2022,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   npcs.group.name = 'bww-npcs';
   scene.add(npcs.group);
 
-  const npcLabels = new Map();
-  /** 名牌写的是人，语言一换就得重写；元素留着，只改文本 */
+  /* 城民头顶名牌（P5.2：创建 / 重写 / 投影已拆到 city-npc-labels.ts） */
+  const npcLabels = createNpcLabels({
+    root: labelsRoot,
+    npcs: npcs.list,
+    labelFor: (n) => `<b>${ct(n.def.name)}</b><span>${ct(n.def.role)}</span>`,
+    project: (el, n) => projectLabel(el, n.pos.x, n.pos.y + 2.95, n.pos.z),
+  });
   function paintNpcLabels(): void {
-    for (const n of npcs.list) {
-      const el = npcLabels.get(n.def.id);
-      if (!el) {
-        continue;
-      }
-      el.innerHTML = `<b>${ct(n.def.name)}</b><span>${ct(n.def.role)}</span>`;
-    }
+    npcLabels.paint();
   }
-  for (const n of npcs.list) {
-    const el = document.createElement('div');
-    el.className = 'bww-nlabel';
-    labelsRoot.appendChild(el);
-    npcLabels.set(n.def.id, el);
-  }
-  paintNpcLabels();
 
   /* ---- 城民委托 ----
    * 状态机自己管存档（localStorage）；头顶标记、追踪面板、距离节流的实现
@@ -2480,7 +2473,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       if (d > 5.2) {
         continue;
       }
-      const el = npcLabels.get(n.def.id);
+      const el = npcLabels.els.get(n.def.id);
       if (el) {
         let say = el.querySelector('.bww-nlabel-say');
         if (!say) {
@@ -2571,12 +2564,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   function updateNameLabels() {
-    for (const n of npcs.list) {
-      const el = npcLabels.get(n.def.id);
-      if (el) {
-        projectLabel(el, n.pos.x, n.pos.y + 2.95, n.pos.z);
-      }
-    }
+    npcLabels.update();
     for (const item of peerRigs.values()) {
       const gh = terrainHeight(item.peer.x, item.peer.z);
       projectLabel(item.el, item.peer.x, gh + 2.95, item.peer.z, 50);
@@ -4845,8 +4833,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwQuestMarks = () =>
       npcs.list.map((n) => ({
         id: n.def.id,
-        mark: npcLabels.get(n.def.id)?.dataset.quest ?? null,
-        text: npcLabels.get(n.def.id)?.querySelector('.bww-nlabel-quest')?.textContent ?? '',
+        mark: npcLabels.els.get(n.def.id)?.dataset.quest ?? null,
+        text: npcLabels.els.get(n.def.id)?.querySelector('.bww-nlabel-quest')?.textContent ?? '',
       }));
     window.__bwwQuestAccept = (id: string) => {
       quests.accept(id);
@@ -5025,6 +5013,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     minimap?.dispose();
     cityHud.dispose();
     portalLabels.dispose();
+    npcLabels.dispose();
     screens.dispose();
     /* 天气粒子：几何/材质/贴图由它自己持有，先收再走 scene.traverse */
     weatherFx.dispose();
