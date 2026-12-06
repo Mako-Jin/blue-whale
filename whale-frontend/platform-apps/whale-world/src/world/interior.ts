@@ -100,6 +100,10 @@ export interface InteriorHandle {
   setLights: (on: boolean) => void;
   /** 右侧灯架前的交互点（世界坐标） */
   lampSpot: () => { x: number; z: number; radius: number };
+  /** 香炉：添香 / 熄香（P4.6 第二件可互动家具） */
+  setIncense: (on: boolean) => void;
+  /** 香炉前的交互点（世界坐标） */
+  incenseSpot: () => { x: number; z: number; radius: number };
   dispose: () => void;
 }
 
@@ -556,6 +560,47 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     put(matWood, cyl(0.34, 0.42, 0.2, 10, lx, 0.1, lz));
   }
 
+  /* ---------------------------------------------------------------- 香炉 */
+  /* 左侧灯架靠门一侧再立一只三足香炉：炉身随壳合批，炉火与香烟单独成 mesh，
+     按 E 添香时点起。与灯架错开 2.4 米，两个交互点不会完全重叠。 */
+  const incensePos: [number, number] = [-W / 2 + 3.4, 1.2];
+  const [incenseX, incenseZ] = incensePos;
+  put(matWood, cyl(0.32, 0.4, 0.86, 10, incenseX, 0.43, incenseZ));
+  put(matGold, cyl(0.44, 0.3, 0.26, 12, incenseX, 0.99, incenseZ));
+  put(matGold, cyl(0.16, 0.12, 0.08, 8, incenseX, 1.16, incenseZ));
+
+  const incenseEmberMat = new THREE.MeshStandardMaterial({
+    color: 0xff8a3a,
+    emissive: 0xff5a10,
+    emissiveIntensity: 0.06,
+    roughness: 0.7,
+  });
+  const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.1, 10), incenseEmberMat);
+  ember.position.set(incenseX, 1.2, incenseZ);
+  group.add(ember);
+
+  const smokeMat = new THREE.MeshBasicMaterial({
+    color: 0xd8d0c2,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+  });
+  const smoke = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.1, 10, 1, true), smokeMat);
+  smoke.position.set(incenseX, 1.95, incenseZ);
+  smoke.visible = false;
+  group.add(smoke);
+
+  const incenseLight = new THREE.PointLight(0xff9a4a, 0, 3.6, 2);
+  incenseLight.position.set(incenseX, 1.6, incenseZ);
+  group.add(incenseLight);
+
+  function setIncense(on: boolean): void {
+    incenseEmberMat.emissiveIntensity = on ? 1.7 : 0.06;
+    smoke.visible = on;
+    smokeMat.opacity = on ? 0.26 : 0;
+    incenseLight.intensity = on ? 4 : 0;
+  }
+
   /* ---------------------------------------------------------------- 合批写场景 */
   const merged: THREE.Mesh[] = [];
   for (const [mat, list] of buckets) {
@@ -797,6 +842,8 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       }
       // 每次进殿都先把灯拨亮：上一次可能被玩家拨暗了，新殿不该摸黑
       setLights(true);
+      // 香炉也复位：新殿默认未点香
+      setIncense(false);
     },
 
     setLights,
@@ -805,6 +852,13 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       // 右侧灯架（lampPositions[1]）：站到灯柱旁按 E 拨灯
       const [lx, lz] = lampPositions[1];
       const spot = world(lx, lz);
+      return { x: spot.x, z: spot.z, radius: 2 };
+    },
+
+    setIncense,
+
+    incenseSpot() {
+      const spot = world(incenseX, incenseZ);
       return { x: spot.x, z: spot.z, radius: 2 };
     },
     spawn() {
@@ -862,6 +916,10 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
         mat.dispose();
       }
       matLattice.map?.dispose();
+      incenseEmberMat.dispose();
+      smokeMat.dispose();
+      ember.geometry.dispose();
+      smoke.geometry.dispose();
       backdropTex.dispose();
       curtainMat.dispose();
       curtain.geometry.dispose();

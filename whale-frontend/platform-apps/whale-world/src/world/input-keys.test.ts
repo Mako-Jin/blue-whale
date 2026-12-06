@@ -152,6 +152,33 @@ describe('E / Enter 的目标选择', () => {
     ]);
   });
 
+  it('殿内香炉前按 E 添香；灯架与屏风优先，殿外不触发', () => {
+    expect(kinds(resolveKeyIntents(ctx({ indoor: true, hasNearbyIncense: true }), 'KeyE'))).toEqual(
+      ['walk', 'toggle-incense'],
+    );
+    expect(
+      kinds(
+        resolveKeyIntents(
+          ctx({ indoor: true, hasNearbyIncense: true, hasNearbyLamp: true }),
+          'KeyE',
+        ),
+      ),
+    ).toEqual(['walk', 'toggle-lamp']);
+    expect(
+      kinds(
+        resolveKeyIntents(
+          ctx({ indoor: true, hasNearbyIncense: true, hasNearbyScreen: true }),
+          'KeyE',
+        ),
+      ),
+    ).toEqual(['walk', 'enter-screen']);
+    // 殿外同样带香炉标记也不该添香
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyIncense: true }), 'KeyE'))).toEqual([
+      'walk',
+      'toggle-portal-panel',
+    ]);
+  });
+
   it('殿内没有屏风时按 E 什么都不做（不弹传送门）', () => {
     expect(kinds(resolveKeyIntents(ctx({ indoor: true }), 'KeyE'))).toEqual(['walk']);
   });

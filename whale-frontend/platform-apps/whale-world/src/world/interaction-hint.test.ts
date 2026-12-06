@@ -9,6 +9,7 @@ const EMPTY: InteractionHintInput = {
   classicTitle: null,
   mailTitle: null,
   lampTitle: null,
+  incenseTitle: null,
   hallName: null,
   portalName: null,
   gate: null,
@@ -112,6 +113,43 @@ describe('interaction-hint', () => {
     });
     expect(screenWins.html).toContain('河工图');
     expect(screenWins.html).not.toContain('灯架');
+  });
+
+  it('殿内香炉按香态提示添香/熄香，灯架与屏风仍然优先', () => {
+    const light = pickInteractionHint({
+      ...EMPTY,
+      indoor: true,
+      incenseTitle: '香炉',
+      incenseOn: false,
+    });
+    expect(light.html).toContain('添香');
+    expect(light.html).toContain('香炉');
+
+    const out = pickInteractionHint({
+      ...EMPTY,
+      indoor: true,
+      incenseTitle: '香炉',
+      incenseOn: true,
+    });
+    expect(out.html).toContain('熄香');
+
+    const lampWins = pickInteractionHint({
+      ...EMPTY,
+      indoor: true,
+      incenseTitle: '香炉',
+      lampTitle: '灯架',
+    });
+    expect(lampWins.html).toContain('灯架');
+    expect(lampWins.html).not.toContain('香炉');
+
+    const screenWins = pickInteractionHint({
+      ...EMPTY,
+      indoor: true,
+      incenseTitle: '香炉',
+      screenTitle: '河工图',
+    });
+    expect(screenWins.html).toContain('河工图');
+    expect(screenWins.html).not.toContain('香炉');
   });
 
   it('驿馆信匣提示寄信，面板打开后改为收起；典籍与屏风仍然优先', () => {

@@ -35,6 +35,10 @@ export interface InteractionHintInput {
   lampTitle: string | null;
   /** 殿内灯是否亮着（决定提示「拨暗」还是「拨亮」） */
   lampOn?: boolean;
+  /** 殿内香炉题名（已过词表） */
+  incenseTitle: string | null;
+  /** 殿内香是否点着（决定提示「熄香」还是「添香」） */
+  incenseOn?: boolean;
   /** 6.5 米内殿门的显示名（已过 cityName） */
   hallName: string | null;
   /** 7 米内传送门的显示名（已过 cityName） */
@@ -59,7 +63,7 @@ const HIDDEN: InteractionHint = { show: false, html: '' };
 export function pickInteractionHint(input: InteractionHintInput): InteractionHint {
   if (input.controlling) return HIDDEN;
 
-  /* 殿内：阅卷 / 拨灯 / 出殿。屏风优先于灯架。 */
+  /* 殿内：阅卷 / 拨灯 / 添香 / 出殿。屏风 > 灯架 > 香炉。 */
   if (input.indoor) {
     if (input.screenTitle) {
       return {
@@ -76,6 +80,18 @@ export function pickInteractionHint(input: InteractionHintInput): InteractionHin
             })
           : ctf('按 <b>E</b> 拨亮 · {title}', {
               title: `<span>${input.lampTitle}</span>`,
+            }),
+      };
+    }
+    if (input.incenseTitle) {
+      return {
+        show: true,
+        html: input.incenseOn
+          ? ctf('按 <b>E</b> 熄香 · {title}', {
+              title: `<span>${input.incenseTitle}</span>`,
+            })
+          : ctf('按 <b>E</b> 添香 · {title}', {
+              title: `<span>${input.incenseTitle}</span>`,
             }),
       };
     }

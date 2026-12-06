@@ -469,6 +469,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearbyMail = false;
   /** 每帧算出的"殿内灯架是否在交互范围内"（P4.6） */
   let nearbyLamp = false;
+  /** 每帧算出的"殿内香炉是否在交互范围内"（P4.6） */
+  let nearbyIncense = false;
   /** 南御道灯会：当晚是否已经提示过起灯（P4.5） */
   let lanternFairSeen = false;
   /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
@@ -2606,7 +2608,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     dataHall?.open(idx);
   }
 
-  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 24 个动作接到具体对象上 */
+  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 25 个动作接到具体对象上 */
   const keyHandlers: KeyHandlers = {
     walk: (code) => keys.add(code),
     blur: (target) => {
@@ -2644,6 +2646,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       indoorLightsOn = !indoorLightsOn;
       interior.setLights(indoorLightsOn);
       showToast(indoorLightsOn ? ct('灯已拨亮') : ct('灯已拨暗'), ct('按 E 再拨一次'));
+    },
+    toggleIncense: () => {
+      indoorIncenseOn = !indoorIncenseOn;
+      interior.setIncense(indoorIncenseOn);
+      showToast(indoorIncenseOn ? ct('香已添上') : ct('香已熄灭'), ct('按 E 再点一次'));
     },
     gateToastAndPortalPanel: () => {
       /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
@@ -2713,6 +2720,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         hasNearbyClassic: nearbyClassic,
         hasNearbyMail: nearbyMail,
         hasNearbyLamp: nearbyLamp,
+        hasNearbyIncense: nearbyIncense,
         hasNearbyGate: Boolean(nearbyGate),
         hasNearbyHallEntry: Boolean(nearbyHallEntry),
         portalCount: portals.length,
@@ -2823,8 +2831,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       });
       interior.group.visible = true;
 
-      // 新殿新气象：灯默认拨亮（present 里也会复位一次）
+      // 新殿新气象：灯默认拨亮、香默认未点（present 里也会复位一次）
       indoorLightsOn = true;
+      indoorIncenseOn = false;
       const pose = hallSpawnPose(interior.spawn(), INTERIOR_ORIGIN.y);
       player.pos.set(pose.player.x, pose.player.y, pose.player.z);
       player.yaw = pose.player.yaw;
@@ -3322,6 +3331,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let indoorActive = false;
   /** 殿内灯是否亮着：进殿默认亮，可在灯架前按 E 拨暗 */
   let indoorLightsOn = true;
+  /** 殿内香是否点着：进殿默认未点，可在香炉前按 E 添香 */
+  let indoorIncenseOn = false;
   /** 进出殿过场中：过场期间吞掉再次触发，避免连按 Enter 把状态打乱 */
   let indoorBusy = false;
   /** 进殿前的落脚点：出殿要回到原处，而不是回到"殿门前的某个默认点" */
@@ -3754,6 +3765,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyClassic = false;
       nearbyMail = false;
       nearbyLamp = false;
+      nearbyIncense = false;
       setPortalHint(false, '');
       return;
     }
@@ -3764,12 +3776,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
       const lamp = interior.lampSpot();
       nearbyLamp = Math.hypot(lamp.x - player.pos.x, lamp.z - player.pos.z) <= lamp.radius;
+      const incense = interior.incenseSpot();
+      nearbyIncense =
+        Math.hypot(incense.x - player.pos.x, incense.z - player.pos.z) <= incense.radius;
       nearbyHallEntry = null;
       nearbyGate = null;
       nearbyClassic = false;
       nearbyMail = false;
     } else {
       nearbyLamp = false;
+      nearbyIncense = false;
       nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
       // 面板已打开时也算"在阅读案前"，E 用来合上；否则按距离判定
@@ -3797,6 +3813,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       mailOpen: nearbyMail && mailPanel.isOpen(),
       lampTitle: nearbyLamp ? ct('灯架') : null,
       lampOn: indoorLightsOn,
+      incenseTitle: nearbyIncense ? ct('香炉') : null,
+      incenseOn: indoorIncenseOn,
       hallName:
         nearbyHallEntry && !indoorActive
           ? cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)
