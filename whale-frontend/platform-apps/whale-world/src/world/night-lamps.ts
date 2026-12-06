@@ -163,6 +163,45 @@ void main() {
 }
 `;
 
+/* 灯晕：面向相机的公告板。
+   原先用一颗半径 1.15 的实心溢光球，近距离看就是一张硬边红圆片（贴脸截图里
+   最明显的就是屏幕边上那半张橙盘），远处则是一排悬空的圆圈。改成公告板 +
+   三次方衰减：圆心在视空间铺开，任何角度都是柔边光晕。 */
+const HALO_VERT = /* glsl */ `
+uniform float uSize;
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  /* 实例的位移只取 translated 部分（灯笼中心已写进实例矩阵），
+     在模型空间先落到圆心，再进视空间铺开——否则公告板会被拉成斜的。 */
+  vec4 center = vec4(0.0, 0.0, 0.0, 1.0);
+  #ifdef USE_INSTANCING
+    center = instanceMatrix * center;
+  #endif
+  vec4 mv = modelViewMatrix * center;
+  mv.xy += position.xy * uSize;
+  /* 往镜头方向前移 0.35m：光晕是空气里的散射，本该压在柱身/托板前面。
+     照原位画会被自己的柱子切出一道黑缝（实测就是这样）。 */
+  mv.z += 0.35;
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const HALO_FRAG = /* glsl */ `
+uniform float uStrength;
+uniform vec3 uColor;
+varying vec2 vUv;
+void main() {
+  float r = length(vUv * 2.0 - 1.0);
+  if (r > 1.0) discard;
+  float k = 1.0 - r;
+  gl_FragColor = vec4(uColor, k * k * k * uStrength * 0.55);
+}
+`;
+
+/** 灯晕直径（米）：灯笼纸罩宽 0.6，光晕铺到 2.2 才有「纸后面透着光」的味道 */
+const HALO_SIZE = 2.2;
+
 /**
  * 造一片地面光池（一个 InstancedMesh、一次 draw call）。
  *
@@ -231,8 +270,6 @@ export interface LampFieldDeps {
   wood: THREE.Material;
   /** 灯笼纸罩材质（matLantern）：昼夜变色就改这一份 */
   paper: THREE.Material;
-  /** 溢光球材质（matLanternGlow） */
-  glow: THREE.Material;
   /** low 档不换 GLB，用程序化兜底几何 */
   useModel: boolean;
   /** 模型基址（MODEL_BASE）：真实路径是 `${modelBase}/lamp.glb` */
@@ -270,23 +307,35 @@ export function createLampField(deps: LampFieldDeps): LampField {
   const paperGeo = new THREE.SphereGeometry(0.38, 12, 10);
   paperGeo.scale(1, 1.28, 1);
   paperGeo.translate(0, LAMP_HEIGHT, 0);
-  const glowGeo = new THREE.SphereGeometry(1.15, 12, 10);
-  glowGeo.translate(0, LAMP_HEIGHT, 0);
+  const glowGeo = new THREE.PlaneGeometry(1, 1);
+  const glowMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uStrength: { value: 0 },
+      uSize: { value: HALO_SIZE },
+      uColor: { value: new THREE.Color(0xffb070) },
+    },
+    vertexShader: HALO_VERT,
+    fragmentShader: HALO_FRAG,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
 
   const stones = new THREE.InstancedMesh(stoneGeo, deps.stone, count);
   const woods = new THREE.InstancedMesh(woodGeo, deps.wood, count);
   const papers = new THREE.InstancedMesh(paperGeo, deps.paper, count);
-  const glows = new THREE.InstancedMesh(glowGeo, deps.glow, count);
+  const glows = new THREE.InstancedMesh(glowGeo, glowMat, count);
   stones.name = 'prop-lamp-stone';
   woods.name = 'prop-lamp-wood';
   papers.name = 'prop-lamp-paper';
-  glows.name = 'lamp-glows';
-  const meshes = [stones, woods, papers, glows];
-  for (const m of meshes) {
+  glows.name = 'lamp-halos';
+  const meshes = [stones, woods, papers];
+  for (const m of [...meshes, glows]) {
     m.count = slots.length;
     /* 实例散布全城：单实例包围球算不准，直接关剔除（四个 mesh，省不了 DC） */
     m.frustumCulled = false;
   }
+  glows.renderOrder = 3;
   woods.castShadow = true;
   stones.receiveShadow = true;
 
@@ -300,9 +349,13 @@ export function createLampField(deps: LampFieldDeps): LampField {
     v3.set(slot.x, 0, slot.z);
     m4.compose(v3, q, s3);
     for (const m of meshes) m.setMatrixAt(i, m4);
+    /* 灯晕的圆心在灯笼中心：公告板顶点着色器只取实例的位移这一块 */
+    v3.set(slot.x, LAMP_HEIGHT, slot.z);
+    m4.compose(v3, q, s3);
+    glows.setMatrixAt(i, m4);
   });
-  for (const m of meshes) m.instanceMatrix.needsUpdate = true;
-  root.add(...meshes);
+  for (const m of [...meshes, glows]) m.instanceMatrix.needsUpdate = true;
+  root.add(...meshes, glows);
 
   /* GLB 换装：按材质名把几何拆成石座/木件/纸罩三份，分别换进对应的 InstancedMesh。
      材质仍是共享的那三份，昼夜变色、季候染色这些「按材质改」的逻辑自动生效。 */
@@ -353,10 +406,14 @@ export function createLampField(deps: LampFieldDeps): LampField {
     root,
     setNight(amount: number) {
       pools.setStrength(amount);
+      const a = Math.max(0, Math.min(1, amount));
+      glowMat.uniforms.uStrength.value = a;
+      glows.visible = a > 0.01;
     },
     dispose() {
       pools.dispose();
-      for (const m of meshes) m.geometry.dispose();
+      for (const m of [...meshes, glows]) m.geometry.dispose();
+      glowMat.dispose();
     },
   };
 }

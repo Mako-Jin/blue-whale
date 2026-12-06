@@ -1856,7 +1856,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     stone: matLampStone,
     wood: matLampWood,
     paper: matLantern,
-    glow: matLanternGlow,
     useModel: quality !== 'low',
     modelBase: MODEL_BASE,
   });
