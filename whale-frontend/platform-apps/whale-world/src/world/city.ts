@@ -82,6 +82,7 @@ import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
 import { createRoyalAxis } from './royal-axis';
+import { createRoyalHallRanks } from './royal-hall-rank';
 import { createDistrictDecor } from './district-decor';
 import { createDistrictCourt } from './district-court';
 import { createOuterDecor } from './outer-decor';
@@ -536,6 +537,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const matLeaf = M(0x3f6b45, { roughness: 0.95 });
   /* 皇城中轴专用：黄琉璃瓦与金水河水面。只在皇城序列里用，避免污染其他殿的配色 */
   const matRoyalRoof = M(0x9c7426, { roughness: 0.58, metalness: 0.18 });
+  /** 皇城配殿绿琉璃：等级腰檐与配殿 GLB 同色 */
+  const matSideRoof = M(0x3c6b5a, { roughness: 0.55, metalness: 0.18 });
   const matWater = M(0x2f5a66, {
     roughness: 0.16,
     metalness: 0.08,
@@ -1273,6 +1276,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     palaceGroup.add(g);
     swap(hall.nodeKey, hall.yaw, hall.x, hall.z, g);
   });
+
+  /* ---- 八中枢殿外立面分级（P1.5）：北四殿补高台基 / 五间前廊 / 腰檐，
+     南四殿保持原样；纯装饰不进碰撞，按材质合批约 5 个 draw call。 ---- */
+  palaceGroup.add(
+    createRoyalHallRanks(
+      SIDE_HALLS,
+      {
+        stone: matStone,
+        red: matRed,
+        redDark: matRedDark,
+        gold: matGold,
+        roof: matSideRoof,
+      },
+      { detail: quality !== 'low' },
+    ),
+  );
 
   /* ---- 内城十二坊（对应业务子系统，坐标与配色来自 city-layout.json） ---- */
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
