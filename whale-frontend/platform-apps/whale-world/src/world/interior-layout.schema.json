@@ -69,6 +69,7 @@
     "backdrop": {
       "enum": [
         "royal-court",
+        "royal-axis",
         "royal-garden",
         "district-yard",
         "district-lane",

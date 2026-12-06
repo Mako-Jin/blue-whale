@@ -42,6 +42,7 @@ const DISTRICT_KEYS = new Set([
 
 const BACKDROPS = new Set<InteriorBackdrop>([
   'royal-court',
+  'royal-axis',
   'royal-garden',
   'district-yard',
   'district-lane',

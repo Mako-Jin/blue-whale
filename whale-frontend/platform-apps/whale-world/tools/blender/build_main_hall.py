@@ -305,9 +305,10 @@ def build_scene(W, D, K, roof_hex, body_hex, col_n):
     M_DOOR = _mat('door_dark', (0.148, 0.098, 0.070), 0.72)
     M_GOLD = _mat('gold', (0.788, 0.631, 0.227), 0.42, 0.58)
 
-    # ---- 台基：两层，上收一档（对应程序化 (w+9)s×(d+9)s×2.6s）----
-    _box('base_lower', w + 9 * S, d + 9 * S, 1.5 * S, 0, 0, 0.75 * S, M_STONE)
-    _box('base_upper', w + 7 * S, d + 7 * S, 1.1 * S, 0, 0, 2.05 * S, M_STONE)
+    # ---- 台基：三层逐级收进（S 级主殿；总高仍为 2.6S，对应程序化 baseTiers=3）----
+    _box('base_lower', w + 9 * S, d + 9 * S, 0.91 * S, 0, 0, 0.455 * S, M_STONE)
+    _box('base_middle', w + 8 * S, d + 8 * S, 0.91 * S, 0, 0, 1.365 * S, M_STONE)
+    _box('base_upper', w + 7 * S, d + 7 * S, 0.78 * S, 0, 0, 2.21 * S, M_STONE)
 
     # ---- 汉白玉栏杆：立在台基顶面外缘内缩 0.32s，南面按台阶宽度留缺口 ----
     _balustrade(scene, (w + 7 * S) / 2 - 0.34 * S, (d + 7 * S) / 2 - 0.34 * S,

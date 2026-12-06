@@ -1246,6 +1246,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     body: MAIN_HALL.body,
     scale: MAIN_HALL.scale,
     yaw: MAIN_HALL.yaw,
+    baseTiers: 3,
   });
   palaceGroup.add(mainHall);
 

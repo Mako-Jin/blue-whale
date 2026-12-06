@@ -21,6 +21,14 @@ export interface PalaceConfigLike {
   body?: number;
   yaw?: number;
   scale?: number;
+  /**
+   * 台基层级：缺省 1 层（配殿/坊殿）；S 级主殿传 3。
+   *
+   * <p>三层的总高仍为 {@link baseH}，只是把同一块台基拆成逐层收进的须弥座，
+   * 让主殿与配殿在台基轮廓上就能分出等级；GLB 版 `main-hall.glb` 按同一组
+   * 尺寸建，low 档与换模失败时才不会与高模对不上。</p>
+   */
+  baseTiers?: 1 | 3;
 }
 
 /** 城里注入的几何/材质/贴图工厂。 */
@@ -65,16 +73,44 @@ export function createPalace(cfg: PalaceConfigLike, deps: PalaceDeps): THREE.Gro
   const stone = deps.stone;
   const gold = deps.gold;
 
-  // 台基
-  const base = deps.box((w + 9) * scale, baseH, (d + 9) * scale, stone);
-  base.position.y = baseH / 2;
-  g.add(base);
+  // 台基：S 级主殿三层逐级收进，其余一层次
+  if (cfg.baseTiers === 3) {
+    const tiers: Array<[number, number, number]> = [
+      [w + 9, d + 9, baseH * 0.35],
+      [w + 8, d + 8, baseH * 0.35],
+      [w + 7, d + 7, baseH * 0.3],
+    ];
+    let top = 0;
+    for (const [tierW, tierD, tierH] of tiers) {
+      const tier = deps.box(tierW * scale, tierH, tierD * scale, stone);
+      tier.position.y = top + tierH / 2;
+      g.add(tier);
+      top += tierH;
+    }
+    // 八级台阶：与 Blender `build_main_hall.py` 同口径（rise=baseH/8、tread=0.26）
+    const steps = 8;
+    const rise = baseH / steps;
+    const tread = 0.26 * scale;
+    for (let i = 0; i < steps; i++) {
+      const st = deps.box(w * 0.42 * scale, rise + 0.06 * scale, tread * 0.95, stone);
+      st.position.set(
+        0,
+        rise / 2 + i * rise,
+        ((d + 9) / 2) * scale + 0.45 * scale + (steps - 1 - i) * tread,
+      );
+      g.add(st);
+    }
+  } else {
+    const base = deps.box((w + 9) * scale, baseH, (d + 9) * scale, stone);
+    base.position.y = baseH / 2;
+    g.add(base);
 
-  // 台阶（南向）
-  for (let i = 0; i < 4; i++) {
-    const st = deps.box(w * 0.42 * scale, 0.5 * scale, (1.5 - i * 0.18) * scale, stone);
-    st.position.set(0, 0.25 + i * 0.55 * scale, ((d + 9) / 2) * scale + (0.75 + i * 0.3) * scale);
-    g.add(st);
+    // 台阶（南向）
+    for (let i = 0; i < 4; i++) {
+      const st = deps.box(w * 0.42 * scale, 0.5 * scale, (1.5 - i * 0.18) * scale, stone);
+      st.position.set(0, 0.25 + i * 0.55 * scale, ((d + 9) / 2) * scale + (0.75 + i * 0.3) * scale);
+      g.add(st);
+    }
   }
 
   // 殿身

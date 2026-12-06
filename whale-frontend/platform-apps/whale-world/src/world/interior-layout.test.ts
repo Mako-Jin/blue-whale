@@ -57,6 +57,15 @@ describe('interior-layout schema', () => {
     expect([...schemaKinds].sort()).toEqual([...INTERIOR_PROP_KINDS].sort());
   });
 
+  it('数枢殿为 S 级：前厅 / 公案 / 后室 / 耳房齐全，门外是皇城中轴', () => {
+    expect(sample.grade).toBe('S');
+    const kinds = sample.rooms.map((room) => room.kind);
+    for (const kind of ['front-hall', 'office', 'back-room', 'side-room'] as const) {
+      expect(kinds).toContain(kind);
+    }
+    expect(sample.backdrop).toBe('royal-axis');
+  });
+
   it('皇城九中枢殿内景齐全，且每殿 3 个记忆点', () => {
     const royalHalls = layouts
       .map(({ data }) => data as InteriorLayout)

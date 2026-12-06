@@ -18,6 +18,8 @@ export type InteriorZone = 'royal' | 'district' | 'outer';
 /** 门外庭院背景（Canvas 直接画，不占 GLB 体积） */
 export type InteriorBackdrop =
   | 'royal-court'
+  /** S 级主殿：门外直接是皇城中轴（广场 + 御道 + 金水桥 + 太和门） */
+  | 'royal-axis'
   | 'royal-garden'
   | 'district-yard'
   | 'district-lane'
@@ -104,9 +106,9 @@ export const INTERIOR_THEMES: Record<string, InteriorTheme> = {
   'shushu-hall': make(
     'shushu-hall',
     'royal',
-    '总控中枢 · 浑天仪',
+    '总控中枢 · 中轴御道',
     ['orrery', 'documentRacks'],
-    'royal-court',
+    'royal-axis',
   ),
   'shumi-hall': make('shumi-hall', 'royal', '印信重地 · 符印架', ['seal'], 'royal-court'),
   'duzhi-hall': make('duzhi-hall', 'royal', '钱柜账房 · 算盘', ['coffer'], 'royal-court'),

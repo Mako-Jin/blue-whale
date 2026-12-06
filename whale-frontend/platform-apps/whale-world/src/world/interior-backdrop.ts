@@ -147,6 +147,116 @@ function drawRoyalCourt(ctx: Ctx): void {
   lantern(ctx, 724, 300, 16);
 }
 
+/**
+ * S 级主殿门外：皇城中轴。
+ *
+ * <p>数枢殿是唯一一座站在殿内回头就能读出「自己在宫城哪里」的建筑：门洞正对
+ * 广场，御道从脚下一直收到太和门，中间跨金水三桥，两侧是廊庑与华表。这张幕
+ * 与 `royal-axis.ts` 的礼制序列同构，但只画在门内 3 米处，不增加任何 draw call。</p>
+ */
+function drawRoyalAxis(ctx: Ctx): void {
+  const cx = BACKDROP_SIZE.w / 2;
+  sky(ctx, '#243349', '#7a5940');
+
+  // 远处宫墙：留出中央门洞，墙顶压黄琉璃
+  redWall(ctx, 236, 314, true);
+
+  // 太和门：三开间门殿，重檐压在宫墙之上
+  ctx.fillStyle = '#7c2b22';
+  ctx.fillRect(cx - 132, 178, 264, 70);
+  ctx.fillStyle = '#b98a2e';
+  ctx.beginPath();
+  ctx.moveTo(cx - 164, 184);
+  ctx.lineTo(cx, 112);
+  ctx.lineTo(cx + 164, 184);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#8d6520';
+  ctx.fillRect(cx - 26, 100, 52, 14);
+  // 门殿三门洞
+  ctx.fillStyle = '#160f0c';
+  for (const dx of [-88, 0, 88]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx - 30, 248);
+    ctx.lineTo(cx + dx - 30, 214);
+    ctx.quadraticCurveTo(cx + dx, 188, cx + dx + 30, 214);
+    ctx.lineTo(cx + dx + 30, 248);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 两侧廊庑：靠院墙、向广场深处收
+  for (const x of [0, BACKDROP_SIZE.w - 276]) {
+    ctx.fillStyle = '#6f261f';
+    ctx.fillRect(x, 286, 276, 62);
+    ctx.fillStyle = '#b98a2e';
+    ctx.fillRect(x, 270, 276, 18);
+    ctx.fillStyle = '#4d1d17';
+    for (let i = 0; i < 5; i += 1) ctx.fillRect(x + 16 + i * 58, 286, 9, 62);
+  }
+
+  // 广场铺地
+  paving(ctx, '#9a9384', 'rgba(70,64,54,0.30)', 312);
+
+  // 御道：从殿门（画面底部）向太和门收束
+  ctx.fillStyle = '#c6bda8';
+  ctx.beginPath();
+  ctx.moveTo(cx - 64, BACKDROP_SIZE.h);
+  ctx.lineTo(cx + 64, BACKDROP_SIZE.h);
+  ctx.lineTo(cx + 150, 322);
+  ctx.lineTo(cx - 150, 322);
+  ctx.closePath();
+  ctx.fill();
+  // 御道两侧牙石
+  ctx.strokeStyle = '#8d8574';
+  ctx.lineWidth = 6;
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(cx + s * 150, 322);
+    ctx.lineTo(cx + s * 64, BACKDROP_SIZE.h);
+    ctx.stroke();
+  }
+
+  // 金水河 + 三桥（中桥宽、侧桥窄）
+  ctx.fillStyle = '#2f4d58';
+  ctx.fillRect(0, 386, BACKDROP_SIZE.w, 20);
+  for (const [dx, bw] of [
+    [0, 178],
+    [-196, 82],
+    [196, 82],
+  ] as Array<[number, number]>) {
+    const bx = cx + dx;
+    ctx.fillStyle = '#d8d2c2';
+    ctx.fillRect(bx - bw / 2, 386, bw, 20);
+    ctx.fillStyle = '#cfc7b4';
+    ctx.fillRect(bx - bw / 2, 366, bw, 6);
+    for (let x = bx - bw / 2; x <= bx + bw / 2; x += 24) {
+      ctx.fillRect(x, 370, 7, 20);
+    }
+  }
+
+  // 华表：一对，立在御道两侧
+  for (const sx of [-1, 1]) {
+    const hx = cx + sx * 292;
+    ctx.fillStyle = '#d8d2c2';
+    ctx.fillRect(hx - 7, 250, 14, 138);
+    ctx.fillRect(hx - 26, 244, 52, 9);
+    ctx.beginPath();
+    ctx.arc(hx, 240, 12, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 御道灯柱与广场灯笼
+  for (const sx of [-1, 1]) {
+    for (const y of [352, 462]) {
+      const x = cx + sx * (110 + (y - 352) * 0.28);
+      ctx.fillStyle = '#3d2a1c';
+      ctx.fillRect(x - 3, y - 58, 6, 58);
+      lantern(ctx, x, y - 64, 9, '#ff8a4a');
+    }
+  }
+}
+
 function drawRoyalGarden(ctx: Ctx): void {
   sky(ctx, '#1f2a3c', '#5e4634');
   redWall(ctx, 270, 392, false);
@@ -321,6 +431,9 @@ export function paintInteriorBackdrop(ctx: Ctx, backdrop: InteriorBackdrop): voi
   switch (backdrop) {
     case 'royal-court':
       drawRoyalCourt(ctx);
+      break;
+    case 'royal-axis':
+      drawRoyalAxis(ctx);
       break;
     case 'royal-garden':
       drawRoyalGarden(ctx);

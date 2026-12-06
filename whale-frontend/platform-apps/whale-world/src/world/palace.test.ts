@@ -47,6 +47,29 @@ describe('palace', () => {
     expect(gold).toHaveLength(3);
   });
 
+  it('S 级三层台基：逐层收进、总高不变、南向八级台阶', () => {
+    const g = createPalace(
+      { x: 0, z: 0, w: 27, d: 16, name: '数枢殿', baseTiers: 3 },
+      deps(),
+    );
+    const meshes = g.children as THREE.Mesh[];
+    const tiers = meshes.filter(
+      (m) => m.geometry.type === 'BoxGeometry' && boxParams(m).width >= 27 + 7,
+    );
+    expect(tiers).toHaveLength(3);
+    const sorted = [...tiers].sort((a, b) => a.position.y - b.position.y);
+    expect(boxParams(sorted[0]).width).toBeCloseTo(27 + 9, 6);
+    expect(boxParams(sorted[1]).width).toBeCloseTo(27 + 8, 6);
+    expect(boxParams(sorted[2]).width).toBeCloseTo(27 + 7, 6);
+    const top = Math.max(...tiers.map((t) => t.position.y + boxParams(t).height / 2));
+    expect(top).toBeCloseTo(2.6, 6);
+
+    const stairs = meshes.filter(
+      (m) => m.geometry.type === 'BoxGeometry' && Math.abs(boxParams(m).width - 27 * 0.42) < 1e-6,
+    );
+    expect(stairs).toHaveLength(8);
+  });
+
   it('廊柱数按面宽推出，前后两面成对', () => {
     const g = createPalace({ x: 0, z: 0, w: 27, d: 16, name: '太和殿' }, deps());
     const cols = (g.children as THREE.Mesh[]).filter(

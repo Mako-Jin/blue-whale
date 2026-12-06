@@ -27,7 +27,7 @@
     { "name": "door_dark", "part": "wood", "textureMaxPx": 1024 },
     { "name": "roof", "part": "roof", "textureMaxPx": 1024 }
   ],
-  "lods": [{ "level": 0, "file": "main-hall.glb", "triangles": 6084 }],
+  "lods": [{ "level": 0, "file": "main-hall.glb", "triangles": 6096 }],
   "collision": {
     "mode": "procedural",
     "footprintM": { "width": 14, "depth": 11 },
