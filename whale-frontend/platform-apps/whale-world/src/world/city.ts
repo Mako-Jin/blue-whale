@@ -91,6 +91,7 @@ import { createDistrictLanes } from './district-lane';
 import { createDistrictMarket } from './district-market';
 import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
+import { createOuterZone } from './outer-zone';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
 import { createShadowPlay } from './shadow-play';
 import { createMoat } from './moat';
@@ -539,6 +540,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const matWoodDark = M(0x3f2a1c, { roughness: 0.92 });
   /** 坊内前庭的树冠：只给院中小树用，别拿去刷山体植被 */
   const matLeaf = M(0x3f6b45, { roughness: 0.95 });
+  /* 外城四区地块（P3.1）：暖褐娱乐 / 青灰驿传 / 夜蓝观象 / 墨绿学园 */
+  const matZoneEntertain = M(0x7a4a3c, { roughness: 0.96 });
+  const matZoneCourier = M(0x4d5c66, { roughness: 0.96 });
+  const matZoneObserve = M(0x3f4c63, { roughness: 0.96 });
+  const matZoneAcademy = M(0x4f5d47, { roughness: 0.96 });
   /* 皇城中轴专用：黄琉璃瓦与金水河水面。只在皇城序列里用，避免污染其他殿的配色 */
   const matRoyalRoof = M(0x9c7426, { roughness: 0.58, metalness: 0.18 });
   /** 皇城配殿绿琉璃：等级腰檐与配殿 GLB 同色 */
@@ -1301,6 +1307,26 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
   // 有坊墙的才是内城；其余 PALACES 即外城九处，需要入口氛围件
   const innerKeys = new Set(DISTRICTS.map((d) => d.nodeKey));
+  /* 外城四区（P3.1）：同区复用一块区名牌材质，合批后九处只多 4 个网格 */
+  const zoneSigns = new Map<string, THREE.Material>();
+  const zoneSign = (name: string): THREE.Material => {
+    const cached = zoneSigns.get(name);
+    if (cached) return cached;
+    const mat = new THREE.MeshBasicMaterial({ map: plaqueTexture(name), toneMapped: false });
+    zoneSigns.set(name, mat);
+    return mat;
+  };
+  const zoneMats = {
+    zone: {
+      entertainment: matZoneEntertain,
+      courier: matZoneCourier,
+      observatory: matZoneObserve,
+      academy: matZoneAcademy,
+    },
+    edge: matWallDark,
+    wood: matWood,
+    gold: matGold,
+  };
   const palaces: Array<(typeof PALACES)[number] & { group: THREE.Object3D }> = [];
   PALACES.forEach((p) => {
     const g = createPalace({
@@ -1335,6 +1361,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
             lamp: matLantern,
           },
           { nodeKey: p.nodeKey, w: p.w, d: p.d, scale: p.scale },
+        ),
+      );
+      /* 外城四区（P3.1）：地面色块 + 两侧矮栏 + 区旗，前后留空不切断环路 */
+      decor.add(
+        createOuterZone(
+          zoneMats,
+          {
+            nodeKey: p.nodeKey,
+            halfW: ((p.w + 9) / 2) * p.scale,
+            halfD: ((p.d + 9) / 2) * p.scale,
+          },
+          { sign: zoneSign },
         ),
       );
       outerDecorGroup.add(decor);
