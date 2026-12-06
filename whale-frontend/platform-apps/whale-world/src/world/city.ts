@@ -42,6 +42,7 @@ import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './land
 import {
   CITY_GEOMETRY,
   DISTRICT_WALL,
+  DISTRICT_WING_ENTRIES,
   DISTRICTS,
   GATE_HALF,
   MAIN_HALL,
@@ -3064,7 +3065,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /** 殿门槛（位姿算法见 hall-transition.ts） */
   type HallEntry = HallEntryPoint;
 
-  const HALL_ENTRIES: HallEntry[] = buildHallEntries([...PALACES, MAIN_HALL, ...SIDE_HALLS]);
+  const HALL_ENTRIES: HallEntry[] = [
+    ...buildHallEntries([...PALACES, MAIN_HALL, ...SIDE_HALLS]),
+    ...DISTRICT_WING_ENTRIES,
+  ];
 
   const interior = createInterior(scene);
   /** 是否正在殿内（决定玩家碰撞、相机、天气、提示走哪一套） */

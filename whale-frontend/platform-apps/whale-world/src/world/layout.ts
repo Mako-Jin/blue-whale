@@ -255,6 +255,39 @@ export const DISTRICTS: DistrictSpec[] = PALACES.filter((p) => {
 }));
 
 /**
+ * 十二坊东厢房的可进入门槛（P2.7）。
+ *
+ * <p>厢房门朝支巷（局部 -x），玩家站在支巷里按 Enter 即入。入口点取厢房
+ * 内缘外 1 米（局部 9.4），朝 +x 看门；出殿后回到支巷原位。内景走
+ * `interiorTheme` 的兜底「庶务厅堂」，不额外造十二套厢房布局。</p>
+ */
+export interface DistrictWingEntry {
+  nodeKey: string;
+  name: string;
+  sub: string;
+  x: number;
+  z: number;
+  yaw: number;
+  accent: number;
+}
+
+export const DISTRICT_WING_ENTRIES: DistrictWingEntry[] = DISTRICTS.map((d) => {
+  const lx = DISTRICT_WING.centerX - DISTRICT_WING.halfW - 1.0;
+  const lz = DISTRICT_WING.centerZ + 0.2;
+  const cos = Math.cos(d.yaw);
+  const sin = Math.sin(d.yaw);
+  return {
+    nodeKey: `${d.nodeKey}-east-wing`,
+    name: `${d.name}东厢`,
+    sub: '厢房 · 耳房',
+    x: d.x + lx * cos + lz * sin,
+    z: d.z - lx * sin + lz * cos,
+    yaw: d.yaw + Math.PI / 2,
+    accent: 0x6b7076,
+  };
+});
+
+/**
  * 皇城内不带传送门的建筑：8 座中枢配殿（枢密 / 度支 / 藏书 / 时辰 / 政事 / 考功 /
  * 通政 / 起居）与南广场两角的典籍阁、玉衡阁。
  *
