@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "nodeKey": "gongbu-hall",
+  "zone": "inner",
+  "grade": "B",
+  "dimensions": {
+    "widthM": 6.6,
+    "depthM": 4.8,
+    "heightM": 5
+  },
+  "entrance": {
+    "side": "south",
+    "roomId": "front-hall"
+  },
+  "rooms": [
+    {
+      "id": "front-hall",
+      "name": "前厅",
+      "kind": "front-hall",
+      "widthM": 5.2,
+      "depthM": 1.8,
+      "heightM": 4.2,
+      "xM": 0,
+      "zM": -1.5
+    },
+    {
+      "id": "office",
+      "name": "公案",
+      "kind": "office",
+      "widthM": 4,
+      "depthM": 1.6,
+      "heightM": 3.8,
+      "xM": 0,
+      "zM": 0.2
+    },
+    {
+      "id": "back-room",
+      "name": "后室",
+      "kind": "back-room",
+      "widthM": 3.2,
+      "depthM": 1.1,
+      "heightM": 3.3,
+      "xM": 0,
+      "zM": 1.7
+    },
+    {
+      "id": "east-side-room",
+      "name": "东耳房",
+      "kind": "side-room",
+      "widthM": 1.5,
+      "depthM": 1.1,
+      "heightM": 3,
+      "xM": 2.4,
+      "zM": 1.7
+    }
+  ],
+  "props": [
+    {
+      "kind": "toolRack",
+      "roomId": "office",
+      "xM": 0,
+      "zM": 0.2
+    },
+    {
+      "kind": "forge",
+      "roomId": "east-side-room",
+      "xM": 2.4,
+      "zM": 1.7
+    }
+  ],
+  "backdrop": "district-yard",
+  "lighting": {
+    "dayColor": "#fff3d6",
+    "nightColor": "#ffb066",
+    "intensity": 1.1
+  },
+  "screen": {
+    "roomId": "office",
+    "screenId": "gongbu"
+  },
+  "memoryPoints": [
+    "炉火与铁砧",
+    "工具架",
+    "工部屏风"
+  ]
+}

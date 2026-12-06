@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "nodeKey": "shibosi-hall",
+  "zone": "inner",
+  "grade": "B",
+  "dimensions": {
+    "widthM": 6.6,
+    "depthM": 4.8,
+    "heightM": 5
+  },
+  "entrance": {
+    "side": "south",
+    "roomId": "front-hall"
+  },
+  "rooms": [
+    {
+      "id": "front-hall",
+      "name": "前厅",
+      "kind": "front-hall",
+      "widthM": 5.2,
+      "depthM": 1.8,
+      "heightM": 4.2,
+      "xM": 0,
+      "zM": -1.5
+    },
+    {
+      "id": "office",
+      "name": "公案",
+      "kind": "office",
+      "widthM": 4,
+      "depthM": 1.6,
+      "heightM": 3.8,
+      "xM": 0,
+      "zM": 0.2
+    },
+    {
+      "id": "back-room",
+      "name": "后室",
+      "kind": "back-room",
+      "widthM": 3.2,
+      "depthM": 1.1,
+      "heightM": 3.3,
+      "xM": 0,
+      "zM": 1.7
+    },
+    {
+      "id": "east-side-room",
+      "name": "东耳房",
+      "kind": "side-room",
+      "widthM": 1.5,
+      "depthM": 1.1,
+      "heightM": 3,
+      "xM": 2.4,
+      "zM": 1.7
+    }
+  ],
+  "props": [
+    {
+      "kind": "goodsShelf",
+      "roomId": "back-room",
+      "xM": 0,
+      "zM": 1.7
+    }
+  ],
+  "backdrop": "district-lane",
+  "lighting": {
+    "dayColor": "#fff3d6",
+    "nightColor": "#ffb066",
+    "intensity": 1.1
+  },
+  "screen": {
+    "roomId": "office",
+    "screenId": "shibosi"
+  },
+  "memoryPoints": [
+    "货架与样货",
+    "订单簿",
+    "市舶屏风"
+  ]
+}

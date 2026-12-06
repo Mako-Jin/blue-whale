@@ -87,6 +87,35 @@ describe('interior-layout schema', () => {
       expect(layout.memoryPoints, `${layout.nodeKey} 记忆点`).toHaveLength(3);
     }
   });
+
+  it('内城十二坊主宅内景齐全：B 级、前厅入口、公案屏风、3 个记忆点', () => {
+    const districtHalls = layouts
+      .map(({ data }) => data as InteriorLayout)
+      .filter((layout) => layout.zone === 'inner');
+    expect(districtHalls.map((layout) => layout.nodeKey).sort()).toEqual(
+      [
+        'bingbu-hall',
+        'gongbu-hall',
+        'hanlin-academy',
+        'hubu-hall',
+        'jiangzuo-bureau',
+        'libu-hall',
+        'libu-ritual-hall',
+        'mengfu-hall',
+        'shibosi-hall',
+        'xingtan-hall',
+        'xuanfu-court',
+        'yingzao-bureau',
+      ].sort(),
+    );
+    for (const layout of districtHalls) {
+      expect(layout.grade, layout.nodeKey).toBe('B');
+      expect(layout.entrance.roomId, layout.nodeKey).toBe('front-hall');
+      expect(layout.screen?.roomId, layout.nodeKey).toBe('office');
+      expect(layout.memoryPoints, layout.nodeKey).toHaveLength(3);
+      expect(layout.props.length, layout.nodeKey).toBeGreaterThanOrEqual(1);
+    }
+  });
 });
 
 describe('interior-layout 非法配置', () => {
