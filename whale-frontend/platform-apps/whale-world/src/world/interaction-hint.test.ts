@@ -6,6 +6,7 @@ const EMPTY: InteractionHintInput = {
   controlling: false,
   indoor: false,
   screenTitle: null,
+  classicTitle: null,
   hallName: null,
   portalName: null,
   gate: null,
@@ -68,5 +69,27 @@ describe('interaction-hint', () => {
     expect(onlyGate.html).toContain('望江門');
 
     expect(pickInteractionHint(EMPTY)).toEqual({ show: false, html: '' });
+  });
+
+  it('学园阅读案提示翻阅，面板打开后改为收起；屏风仍然优先', () => {
+    const read = pickInteractionHint({ ...EMPTY, classicTitle: '蓝鲸城志' });
+    expect(read.show).toBe(true);
+    expect(read.html).toContain('翻阅');
+    expect(read.html).toContain('蓝鲸城志');
+
+    const close = pickInteractionHint({
+      ...EMPTY,
+      classicTitle: '蓝鲸城志',
+      classicOpen: true,
+    });
+    expect(close.html).toContain('收起');
+
+    const screenWins = pickInteractionHint({
+      ...EMPTY,
+      screenTitle: '河工图',
+      classicTitle: '蓝鲸城志',
+    });
+    expect(screenWins.html).toContain('河工图');
+    expect(screenWins.html).not.toContain('蓝鲸城志');
   });
 });

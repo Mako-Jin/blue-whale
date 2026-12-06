@@ -95,6 +95,9 @@ import { createOuterZone } from './outer-zone';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
 import { createShadowPlay } from './shadow-play';
 import { createObservatory } from './observatory';
+import { createAcademy } from './academy';
+import { BLUE_WHALE_CHRONICLE, hasClassicRead, markClassicRead } from './classic';
+import { mountClassicPanel } from './classic-panel';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -435,8 +438,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /** 屏风接管相机期间，DOM 里有输入框聚焦时玩家不该继续走 */
   let domFocused = false;
   type PortalEntry = PortalSpec & {
-    nodeKey: string; name: string; sub: string; route: string; main?: boolean;
-    palace?: (typeof PALACES)[number] & { group: THREE.Object3D }; near?: boolean;
+    nodeKey: string;
+    name: string;
+    sub: string;
+    route: string;
+    main?: boolean;
+    palace?: (typeof PALACES)[number] & { group: THREE.Object3D };
+    near?: boolean;
   };
   /** 每帧算出的"脚下最近的屏风"，供 E 键与提示条复用 */
   let nearbyScreen: ScreenHandle | null = null;
@@ -445,6 +453,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearestPortalDist = Infinity;
   /** 每帧算出的"脚下最近的城门楼"（S5/T5.10）：只有地标，没有内页 */
   let nearbyGate: NearestGate | null = null;
+  /** 每帧算出的"学园阅读案是否在交互范围内"（P3.7） */
+  let nearbyClassic = false;
   /** 上一帧跟随相机的位姿：退出屏风时插值回这里，不用重算一遍避让逻辑 */
   const followPos = new THREE.Vector3();
   const followTarget = new THREE.Vector3();
@@ -816,7 +826,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 沿河道中线铺水面条带（替代整块水平面：北江有江湾、支流走向各异）。
    *  centerAt(t) 返回中线点 {x,z}；条带顶点沿切向法线左右展开，恒定高度 y。 */
-  function riverRibbon(centerAt: (t: number) => { x: number; z: number }, t0: number, t1: number, halfWidth: number, y: number, steps = 90) {
+  function riverRibbon(
+    centerAt: (t: number) => { x: number; z: number },
+    t0: number,
+    t1: number,
+    halfWidth: number,
+    y: number,
+    steps = 90,
+  ) {
     const posArr = [];
     const idx = [];
     for (let i = 0; i <= steps; i++) {
@@ -918,7 +935,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     anchors: gateAnchors,
     modelEntries: gateModelEntries,
   };
-  const buildGateTower = (x: number, z: number, yaw: number, scale: number, roofBucket: 'roofOuter' | 'roofInner', name: string | null) =>
+  const buildGateTower = (
+    x: number,
+    z: number,
+    yaw: number,
+    scale: number,
+    roofBucket: 'roofOuter' | 'roofInner',
+    name: string | null,
+  ) =>
     buildGateTowerImpl(
       gateSink,
       { quality, modelAssets: GATE_MODEL_ASSETS },
@@ -943,7 +967,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const cityWallBatch = createWallBatch(cityWallMats);
   /* 城墙三段（外城/内城/皇城）共用同一条装配口径：位置参数顺序固定在
      city-wall.ts 的 WallSideOptions，这里只补材质桶与垛口桶的默认值。 */
-  const buildWall = (half: number, height: number, thick: number, along: 'x' | 'z', sign: number, gateW: number, gateH: number, batch: WallBatch, frame = true, sink: THREE.Matrix4[] = merlonMatrices) =>
+  const buildWall = (
+    half: number,
+    height: number,
+    thick: number,
+    along: 'x' | 'z',
+    sign: number,
+    gateW: number,
+    gateH: number,
+    batch: WallBatch,
+    frame = true,
+    sink: THREE.Matrix4[] = merlonMatrices,
+  ) =>
     buildWallSide({
       half,
       height,
@@ -1434,6 +1469,29 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   outerDecorGroup.add(observatory.statics);
   // 星点是动态材质，不能进静态合批
   scene.add(observatory.dynamic);
+
+  /* ---- 学园（P3.7）：智囊院与文库之间的讲席、书库与阅读案 ----
+   * 阅读案前按 E 翻开《蓝鲸城志》，读完记入本地典籍存档。 */
+  const academy = createAcademy({
+    stone: matStone,
+    stoneDark: matWallDark,
+    wood: matWood,
+    woodDark: matWoodDark,
+    gold: matGold,
+  });
+  outerDecorGroup.add(academy.statics);
+  const classicPanel = mountClassicPanel(host, BLUE_WHALE_CHRONICLE, {
+    x: academy.reading.x,
+    z: academy.reading.z,
+    read: souvenirStorage ? hasClassicRead(souvenirStorage, BLUE_WHALE_CHRONICLE.id) : false,
+    onFinish: () => {
+      if (!souvenirStorage) return;
+      if (!markClassicRead(souvenirStorage, BLUE_WHALE_CHRONICLE.id)) return;
+      classicPanel.setRead(true);
+      showToast(ct('阅毕典籍'), ct('《蓝鲸城志》已收入案头'));
+    },
+  });
+  cleanups.push(classicPanel.dispose);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
@@ -2486,7 +2544,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     dataHall?.open(idx);
   }
 
-  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 21 个动作接到具体对象上 */
+  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 22 个动作接到具体对象上 */
   const keyHandlers: KeyHandlers = {
     walk: (code) => keys.add(code),
     blur: (target) => {
@@ -2498,6 +2556,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     exitHall: () => exitHall(),
     openDataHall: () => openNearestDataHall(),
     enterScreen: () => nearbyScreen?.enter(),
+    readClassic: () => {
+      closePortalPanel();
+      charPanel?.close();
+      npcChat?.close();
+      sayPanel?.close();
+      classicPanel.toggle();
+    },
     gateToastAndPortalPanel: () => {
       /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
          否则站在门洞里按 E 弹出一张殿宇清单，会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
@@ -2527,6 +2592,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       charPanel?.close();
       npcChat?.close();
       sayPanel?.close();
+      classicPanel.close();
       // Esc 也是"停步"：自动寻路中按一下就停在原地（标记会跟着淡出）
       cancelAutoWalk('已停止寻路');
       // 导览中按 Esc 直接收工（不弹提示，HUD 消失本身就是反馈）
@@ -2561,6 +2627,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         indoorBusy,
         screensControlling: screens.isControlling(),
         hasNearbyScreen: Boolean(nearbyScreen),
+        hasNearbyClassic: nearbyClassic,
         hasNearbyGate: Boolean(nearbyGate),
         hasNearbyHallEntry: Boolean(nearbyHallEntry),
         portalCount: portals.length,
@@ -3307,8 +3374,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     showMarker,
   };
   const setWalkTarget = (x: number, z: number) => setWalkTargetImpl(autoWalkDeps, autoWalk, x, z);
-  const cancelAutoWalk = (reason?: string | null) => cancelAutoWalkImpl(autoWalkDeps, autoWalk, reason ?? undefined);
-  const steerAutoWalk = (dt: number, dir: DirSink) => steerAutoWalkImpl(autoWalkDeps, autoWalk, dt, dir);
+  const cancelAutoWalk = (reason?: string | null) =>
+    cancelAutoWalkImpl(autoWalkDeps, autoWalk, reason ?? undefined);
+  const steerAutoWalk = (dt: number, dir: DirSink) =>
+    steerAutoWalkImpl(autoWalkDeps, autoWalk, dt, dir);
   const updateAutoWalkGuard = (dt: number) => updateAutoWalkGuardImpl(autoWalkDeps, autoWalk, dt);
 
   /* ==========================================================================
@@ -3572,6 +3641,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyScreen = null;
       nearbyGate = null;
       nearbyHallEntry = null;
+      nearbyClassic = false;
       setPortalHint(false, '');
       return;
     }
@@ -3582,9 +3652,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
       nearbyHallEntry = null;
       nearbyGate = null;
+      nearbyClassic = false;
     } else {
       nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
+      // 面板已打开时也算"在阅读案前"，E 用来合上；否则按距离判定
+      nearbyClassic =
+        classicPanel.isOpen() ||
+        Math.hypot(academy.reading.x - player.pos.x, academy.reading.z - player.pos.z) <=
+          academy.reading.radius;
     }
     const portal = !indoorActive && nearestPortal && nearestPortalDist < 7 ? nearestPortal : null;
     if (!indoorActive && !nearbyScreen && !nearbyHallEntry && !portal) {
@@ -3595,6 +3671,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       controlling: false,
       indoor: indoorActive,
       screenTitle: screenTitleOf(nearbyScreen),
+      classicTitle: nearbyClassic ? ct(BLUE_WHALE_CHRONICLE.title.zh) : null,
+      classicOpen: nearbyClassic && classicPanel.isOpen(),
       hallName:
         nearbyHallEntry && !indoorActive
           ? cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)
@@ -3741,6 +3819,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     // 入座后浮出曲牌与进度；起身、进殿或切到别的场景时自动收起
     showHud.tick(dt, seat.isSeated() && !indoorActive);
+    // 典籍面板：走远 34 米自动合上（进殿后坐标远在 400 米外，同样会收起）
+    classicPanel.tick(player.pos.x, player.pos.z);
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
     if (!indoorActive) {
       questUi.update(dt);

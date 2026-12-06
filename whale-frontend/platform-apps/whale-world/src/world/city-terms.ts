@@ -564,6 +564,15 @@ export const CITY_TERMS: Record<string, string> = {
   画面已恢复: 'Rendering resumed',
   '显卡上下文丢失，正在自动恢复…': 'Graphics context lost, recovering automatically…',
   '若仍异常，刷新页面即可': 'Refresh the page if it stays broken',
+
+  // ---- 学园典籍面板（P3.7）----
+  蓝鲸城志: 'Annals of the Blue Whale City',
+  上一页: 'Previous',
+  下一页: 'Next',
+  合上: 'Close',
+  已阅: 'Read',
+  阅毕典籍: 'Classic finished',
+  '《蓝鲸城志》已收入案头': '“Annals of the Blue Whale City” added to your desk',
 };
 
 /** 参数化整句（中文模板即键，`{name}` 为占位符） */
@@ -622,6 +631,10 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '峰值 {max}': 'Peak {max}',
   '已取色：肤 {skin} · 衣 {robe}': 'Colors picked — skin {skin} · robe {robe}',
   问答中断: 'Chat interrupted',
+  // ---- 学园典籍面板（P3.7）----
+  '按 <b>E</b> 翻阅 · {title}': 'Press <b>E</b> to read · {title}',
+  '按 <b>E</b> 收起 · {title}': 'Press <b>E</b> to close · {title}',
+  '第 {page} / {total} 页': 'Page {page} / {total}',
 };
 
 /**

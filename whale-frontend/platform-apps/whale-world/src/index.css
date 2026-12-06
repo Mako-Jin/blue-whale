@@ -366,6 +366,105 @@
   color: rgba(236, 223, 196, 0.4);
 }
 
+/* 典籍面板：学园阅读案前翻开的城内读物 */
+.bww-classic-panel {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  width: min(420px, calc(100vw - 48px));
+  transform: translate(-50%, 12px);
+  z-index: 14;
+  padding: 16px 20px 12px;
+  background: linear-gradient(180deg, rgba(24, 20, 14, 0.94), rgba(12, 10, 8, 0.94));
+  border: 1px solid rgba(216, 180, 90, 0.34);
+  border-radius: 6px;
+  box-shadow:
+    0 14px 48px rgba(0, 0, 0, 0.55),
+    inset 0 0 32px rgba(216, 180, 90, 0.05);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.28s,
+    transform 0.28s;
+  backdrop-filter: blur(8px);
+}
+.bww-classic-panel.bww-open {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+.bww-classic-title {
+  margin: 0 44px;
+  font-size: 16px;
+  letter-spacing: 5px;
+  text-align: center;
+  color: #f6ecd4;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+}
+.bww-classic-body {
+  min-height: 104px;
+  margin: 12px 2px 10px;
+  font-size: 12.5px;
+  line-height: 2;
+  letter-spacing: 0.8px;
+  text-align: justify;
+  color: rgba(236, 227, 208, 0.88);
+}
+.bww-classic-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bww-classic-prev,
+.bww-classic-next {
+  padding: 3px 12px;
+  font-size: 10.5px;
+  letter-spacing: 1.5px;
+  color: rgba(236, 223, 196, 0.8);
+  background: rgba(216, 180, 90, 0.08);
+  border: 1px solid rgba(216, 180, 90, 0.3);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.bww-classic-prev:disabled,
+.bww-classic-next:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.bww-classic-page {
+  font-size: 10.5px;
+  letter-spacing: 1.4px;
+  color: rgba(216, 180, 90, 0.72);
+}
+.bww-classic-badge {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  padding: 1px 6px;
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #1b2228;
+  background: var(--bww-gold);
+  border-radius: 3px;
+}
+.bww-classic-badge[hidden] {
+  display: none;
+}
+.bww-classic-close {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  padding: 2px 8px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: rgba(236, 223, 196, 0.55);
+  background: transparent;
+  border: 1px solid rgba(216, 180, 90, 0.2);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
 /* 角色面板·琴谱：本地收藏的曲牌名录 */
 .bww-cp-songbook {
   padding: 5px 9px;

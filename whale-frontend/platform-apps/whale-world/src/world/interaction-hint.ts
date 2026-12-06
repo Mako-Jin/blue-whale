@@ -23,6 +23,10 @@ export interface InteractionHintInput {
   indoor: boolean;
   /** 4.6 米内屏风的题头（已过词表） */
   screenTitle: string | null;
+  /** 学园阅读案前的典籍题名（已过词表） */
+  classicTitle: string | null;
+  /** 典籍面板是否已打开（提示改为「收起」） */
+  classicOpen?: boolean;
   /** 6.5 米内殿门的显示名（已过 cityName） */
   hallName: string | null;
   /** 7 米内传送门的显示名（已过 cityName） */
@@ -67,6 +71,20 @@ export function pickInteractionHint(input: InteractionHintInput): InteractionHin
     return {
       show: true,
       html: input.hallName ? `${base} &nbsp;·&nbsp; ${ct('按 <b>Enter</b> 入殿')}` : base,
+    };
+  }
+
+  /* 学园阅读案：屏风之后、殿门槛之前。面板开着时同一条位置改为「收起」。 */
+  if (input.classicTitle) {
+    return {
+      show: true,
+      html: input.classicOpen
+        ? ctf('按 <b>E</b> 收起 · {title}', {
+            title: `<span>${input.classicTitle}</span>`,
+          })
+        : ctf('按 <b>E</b> 翻阅 · {title}', {
+            title: `<span>${input.classicTitle}</span>`,
+          }),
     };
   }
 

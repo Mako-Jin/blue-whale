@@ -103,6 +103,19 @@ describe('E / Enter 的目标选择', () => {
     expect(kinds(resolveKeyIntents(ctx(), 'KeyE'))).toEqual(['walk', 'toggle-portal-panel']);
   });
 
+  it('学园阅读案前按 E 翻阅典籍；屏风优先，殿内不触发', () => {
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyClassic: true }), 'KeyE'))).toEqual([
+      'walk',
+      'read-classic',
+    ]);
+    expect(
+      kinds(resolveKeyIntents(ctx({ hasNearbyClassic: true, hasNearbyScreen: true }), 'KeyE')),
+    ).toEqual(['walk', 'enter-screen']);
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyClassic: true, indoor: true }), 'KeyE'))).toEqual(
+      ['walk'],
+    );
+  });
+
   it('殿内没有屏风时按 E 什么都不做（不弹传送门）', () => {
     expect(kinds(resolveKeyIntents(ctx({ indoor: true }), 'KeyE'))).toEqual(['walk']);
   });
