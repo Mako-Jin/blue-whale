@@ -491,6 +491,8 @@ export const CITY_TERMS: Record<string, string> = {
   // 本地模拟的假路人：名字是系统起的，随语言换；真人昵称查不到词条就原样保留
   云中客: 'Cloudfarer',
   阿箬: 'Aruo',
+  钱衡: 'Qian Heng',
+  陆青: 'Lu Qing',
   南风: 'Southwind',
   长乐: 'Changle',
   行者: 'Wanderer',
@@ -573,6 +575,12 @@ export const CITY_TERMS: Record<string, string> = {
   已阅: 'Read',
   阅毕典籍: 'Classic finished',
   '《蓝鲸城志》已收入案头': '“Annals of the Blue Whale City” added to your desk',
+
+  // ---- 驿馆信匣（P3.5）----
+  驿馆信匣: 'Post Station Mailbox',
+  草稿: 'Draft',
+  信已寄出: 'Letter sent',
+  驿信已回: 'Reply arrived',
 };
 
 /** 参数化整句（中文模板即键，`{name}` 为占位符） */
@@ -635,6 +643,12 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '按 <b>E</b> 翻阅 · {title}': 'Press <b>E</b> to read · {title}',
   '按 <b>E</b> 收起 · {title}': 'Press <b>E</b> to close · {title}',
   '第 {page} / {total} 页': 'Page {page} / {total}',
+  // ---- 驿馆信匣（P3.5）----
+  '按 <b>E</b> 寄信 · {title}': 'Press <b>E</b> to send · {title}',
+  '寄给 {name}': 'Send to {name}',
+  '已寄 {count} 封': '{count} sent',
+  '{name} 的回信会随驿马送到': 'A reply from {name} will arrive by post horse',
+  '{name}：{reply}': '{name}: {reply}',
 };
 
 /**

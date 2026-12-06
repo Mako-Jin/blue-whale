@@ -27,6 +27,10 @@ export interface InteractionHintInput {
   classicTitle: string | null;
   /** 典籍面板是否已打开（提示改为「收起」） */
   classicOpen?: boolean;
+  /** 驿馆信匣的题名（已过词表） */
+  mailTitle: string | null;
+  /** 寄信面板是否已打开（提示改为「收起」） */
+  mailOpen?: boolean;
   /** 6.5 米内殿门的显示名（已过 cityName） */
   hallName: string | null;
   /** 7 米内传送门的显示名（已过 cityName） */
@@ -84,6 +88,20 @@ export function pickInteractionHint(input: InteractionHintInput): InteractionHin
           })
         : ctf('按 <b>E</b> 翻阅 · {title}', {
             title: `<span>${input.classicTitle}</span>`,
+          }),
+    };
+  }
+
+  /* 驿馆信匣：典籍之后、殿门槛之前。面板开着时同一条位置改为「收起」。 */
+  if (input.mailTitle) {
+    return {
+      show: true,
+      html: input.mailOpen
+        ? ctf('按 <b>E</b> 收起 · {title}', {
+            title: `<span>${input.mailTitle}</span>`,
+          })
+        : ctf('按 <b>E</b> 寄信 · {title}', {
+            title: `<span>${input.mailTitle}</span>`,
           }),
     };
   }

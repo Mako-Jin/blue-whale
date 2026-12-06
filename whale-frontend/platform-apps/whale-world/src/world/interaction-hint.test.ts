@@ -7,6 +7,7 @@ const EMPTY: InteractionHintInput = {
   indoor: false,
   screenTitle: null,
   classicTitle: null,
+  mailTitle: null,
   hallName: null,
   portalName: null,
   gate: null,
@@ -91,5 +92,31 @@ describe('interaction-hint', () => {
     });
     expect(screenWins.html).toContain('河工图');
     expect(screenWins.html).not.toContain('蓝鲸城志');
+  });
+
+  it('驿馆信匣提示寄信，面板打开后改为收起；典籍与屏风仍然优先', () => {
+    const send = pickInteractionHint({ ...EMPTY, mailTitle: '驿馆信匣' });
+    expect(send.show).toBe(true);
+    expect(send.html).toContain('寄信');
+    expect(send.html).toContain('驿馆信匣');
+
+    const close = pickInteractionHint({ ...EMPTY, mailTitle: '驿馆信匣', mailOpen: true });
+    expect(close.html).toContain('收起');
+
+    const classicWins = pickInteractionHint({
+      ...EMPTY,
+      mailTitle: '驿馆信匣',
+      classicTitle: '蓝鲸城志',
+    });
+    expect(classicWins.html).toContain('蓝鲸城志');
+    expect(classicWins.html).not.toContain('驿馆信匣');
+
+    const screenWins = pickInteractionHint({
+      ...EMPTY,
+      mailTitle: '驿馆信匣',
+      screenTitle: '河工图',
+    });
+    expect(screenWins.html).toContain('河工图');
+    expect(screenWins.html).not.toContain('驿馆信匣');
   });
 });

@@ -116,6 +116,22 @@ describe('E / Enter 的目标选择', () => {
     );
   });
 
+  it('驿馆信匣前按 E 展开寄信面板；典籍优先，屏风最优先', () => {
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyMail: true }), 'KeyE'))).toEqual([
+      'walk',
+      'compose-mail',
+    ]);
+    expect(
+      kinds(resolveKeyIntents(ctx({ hasNearbyMail: true, hasNearbyClassic: true }), 'KeyE')),
+    ).toEqual(['walk', 'read-classic']);
+    expect(
+      kinds(resolveKeyIntents(ctx({ hasNearbyMail: true, hasNearbyScreen: true }), 'KeyE')),
+    ).toEqual(['walk', 'enter-screen']);
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyMail: true, indoor: true }), 'KeyE'))).toEqual([
+      'walk',
+    ]);
+  });
+
   it('殿内没有屏风时按 E 什么都不做（不弹传送门）', () => {
     expect(kinds(resolveKeyIntents(ctx({ indoor: true }), 'KeyE'))).toEqual(['walk']);
   });

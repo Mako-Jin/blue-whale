@@ -98,6 +98,9 @@ import { createObservatory } from './observatory';
 import { createAcademy } from './academy';
 import { BLUE_WHALE_CHRONICLE, hasClassicRead, markClassicRead } from './classic';
 import { mountClassicPanel } from './classic-panel';
+import { createPostStation } from './post-station';
+import { mountMailPanel } from './mail-panel';
+import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -455,6 +458,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearbyGate: NearestGate | null = null;
   /** 每帧算出的"学园阅读案是否在交互范围内"（P3.7） */
   let nearbyClassic = false;
+  /** 每帧算出的"驿馆信匣是否在交互范围内"（P3.5） */
+  let nearbyMail = false;
+  /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
+  let mailPoll = 0;
   /** 上一帧跟随相机的位姿：退出屏风时插值回这里，不用重算一遍避让逻辑 */
   const followPos = new THREE.Vector3();
   const followTarget = new THREE.Vector3();
@@ -1492,6 +1499,36 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     },
   });
   cleanups.push(classicPanel.dispose);
+
+  /* ---- 驿馆信匣（P3.5）：邮驿侧翼的驿亭、信匣与驿马 ----
+   * 走到信匣前按 E 选一位收信人寄信；驿马过一会儿送回回信。 */
+  const postStation = createPostStation({
+    stone: matStone,
+    stoneDark: matWallDark,
+    wood: matWood,
+    woodDark: matWoodDark,
+    gold: matGold,
+    red: matRed,
+  });
+  outerDecorGroup.add(postStation.statics);
+  const mailPanel = mountMailPanel(host, {
+    x: postStation.mail.x,
+    z: postStation.mail.z,
+    sent: souvenirStorage ? readMailbox(souvenirStorage).length : 0,
+    onSend: (to) => {
+      if (!souvenirStorage) return;
+      if (!sendLetter(souvenirStorage, to)) return;
+      mailPanel.setSent(readMailbox(souvenirStorage).length);
+      const recipient = mailRecipient(to);
+      showToast(
+        ct('信已寄出'),
+        ctf('{name} 的回信会随驿马送到', {
+          name: recipient ? ct(recipient.name) : ct('驿馆信匣'),
+        }),
+      );
+    },
+  });
+  cleanups.push(mailPanel.dispose);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
@@ -2544,7 +2581,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     dataHall?.open(idx);
   }
 
-  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 22 个动作接到具体对象上 */
+  /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 23 个动作接到具体对象上 */
   const keyHandlers: KeyHandlers = {
     walk: (code) => keys.add(code),
     blur: (target) => {
@@ -2561,7 +2598,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       charPanel?.close();
       npcChat?.close();
       sayPanel?.close();
+      mailPanel.close();
       classicPanel.toggle();
+    },
+    openMail: () => {
+      closePortalPanel();
+      charPanel?.close();
+      npcChat?.close();
+      sayPanel?.close();
+      classicPanel.close();
+      mailPanel.toggle();
     },
     gateToastAndPortalPanel: () => {
       /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
@@ -2593,6 +2639,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       npcChat?.close();
       sayPanel?.close();
       classicPanel.close();
+      mailPanel.close();
       // Esc 也是"停步"：自动寻路中按一下就停在原地（标记会跟着淡出）
       cancelAutoWalk('已停止寻路');
       // 导览中按 Esc 直接收工（不弹提示，HUD 消失本身就是反馈）
@@ -2628,6 +2675,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         screensControlling: screens.isControlling(),
         hasNearbyScreen: Boolean(nearbyScreen),
         hasNearbyClassic: nearbyClassic,
+        hasNearbyMail: nearbyMail,
         hasNearbyGate: Boolean(nearbyGate),
         hasNearbyHallEntry: Boolean(nearbyHallEntry),
         portalCount: portals.length,
@@ -3642,6 +3690,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyGate = null;
       nearbyHallEntry = null;
       nearbyClassic = false;
+      nearbyMail = false;
       setPortalHint(false, '');
       return;
     }
@@ -3653,6 +3702,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyHallEntry = null;
       nearbyGate = null;
       nearbyClassic = false;
+      nearbyMail = false;
     } else {
       nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
@@ -3661,6 +3711,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         classicPanel.isOpen() ||
         Math.hypot(academy.reading.x - player.pos.x, academy.reading.z - player.pos.z) <=
           academy.reading.radius;
+      nearbyMail =
+        mailPanel.isOpen() ||
+        Math.hypot(postStation.mail.x - player.pos.x, postStation.mail.z - player.pos.z) <=
+          postStation.mail.radius;
     }
     const portal = !indoorActive && nearestPortal && nearestPortalDist < 7 ? nearestPortal : null;
     if (!indoorActive && !nearbyScreen && !nearbyHallEntry && !portal) {
@@ -3673,6 +3727,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       screenTitle: screenTitleOf(nearbyScreen),
       classicTitle: nearbyClassic ? ct(BLUE_WHALE_CHRONICLE.title.zh) : null,
       classicOpen: nearbyClassic && classicPanel.isOpen(),
+      mailTitle: nearbyMail ? ct('驿馆信匣') : null,
+      mailOpen: nearbyMail && mailPanel.isOpen(),
       hallName:
         nearbyHallEntry && !indoorActive
           ? cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)
@@ -3821,6 +3877,26 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     showHud.tick(dt, seat.isSeated() && !indoorActive);
     // 典籍面板：走远 34 米自动合上（进殿后坐标远在 400 米外，同样会收起）
     classicPanel.tick(player.pos.x, player.pos.z);
+    // 寄信面板同样走远合上；回信每秒查一次到期，避免每帧读本地存档
+    mailPanel.tick(player.pos.x, player.pos.z);
+    if (souvenirStorage) {
+      mailPoll += dt;
+      if (mailPoll >= 1) {
+        mailPoll = 0;
+        for (const letter of dueReplies(souvenirStorage)) {
+          if (!markReplied(souvenirStorage, letter.id)) continue;
+          const recipient = mailRecipient(letter.to);
+          if (!recipient) continue;
+          showToast(
+            ct('驿信已回'),
+            ctf('{name}：{reply}', {
+              name: ct(recipient.name),
+              reply: replyText(recipient, getUiLanguage() === 'en-US' ? 'en' : 'zh'),
+            }),
+          );
+        }
+      }
+    }
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
     if (!indoorActive) {
       questUi.update(dt);
