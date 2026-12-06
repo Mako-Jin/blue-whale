@@ -81,6 +81,7 @@ import { createWeatherFx } from './weather-fx';
 import { buildPortals, type PortalSpec } from './portals';
 import { SEASONS, WEATHER } from './hud-text';
 import { createCityHud } from './city-hud';
+import { createPortalUi } from './city-portal-ui';
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './city-wall';
 import { dayFractionOf, nextWorldTime } from './world-clock';
@@ -145,12 +146,7 @@ import { pickInteractionHint } from './interaction-hint';
 import { isRunning, maxSpeedFor, readMoveInput, turnTowardYaw } from './movement';
 import { stepQualityTune } from './quality-tune';
 import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
-import {
-  cameraForModeSwitch,
-  oppositeView,
-  readStoredViewMode,
-  storeViewMode,
-} from './view-mode';
+import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { PeerRegistry, peerAppearance } from './peers';
 import { batchStaticContainer } from './static-batch';
 import { dumpSubtree, sceneStats } from './scene-probe';
@@ -3189,40 +3185,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     renderGuideHud();
   }
 
-  // 传送面板
-  function buildPortalList() {
-    portalList.innerHTML = '';
-    portals.forEach((p, i) => {
-      const btn = document.createElement('button');
-      btn.className = 'bww-portal-item';
-      btn.innerHTML = `<span class="bww-pi-idx">${i + 1}</span>
-      <span class="bww-pi-name">${cityName(p.nodeKey, p.name)}</span>
-      <span class="bww-pi-sub">${citySub(p.nodeKey, p.sub)}</span>
-      <button type="button" class="bww-pi-enter">${ct('进入 ›')}</button>`;
-      btn.style.setProperty('--pc', `#${new THREE.Color(p.color).getHexString()}`);
-      btn.addEventListener('click', () => teleportTo(p));
-      const enterBtn = btn.querySelector('.bww-pi-enter');
-      if (enterBtn) {
-        enterBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          closePortalPanel();
-          if (opts.poweredByQiankun) {
-            opts.navigate(p.route);
-          } else {
-            showToast(ct('独立运行模式'), ct('2D 宫殿跳转需在平台基座内访问 /world'));
-          }
-        });
-      }
-      portalList.appendChild(btn);
-    });
-  }
-  buildPortalList();
-
+  // 传送面板（P5.2：列表与开合已拆到 city-portal-ui.ts）
+  const portalUi = createPortalUi({
+    panel: portalPanel,
+    list: portalList,
+    portals,
+    teleport: (p) => teleportTo(p),
+    navigate: (route) => opts.navigate(route),
+    poweredByQiankun: opts.poweredByQiankun,
+    notify: (title, sub) => showToast(title, sub),
+  });
   function togglePortalPanel() {
-    portalPanel.classList.toggle('bww-open');
+    portalUi.toggle();
   }
   function closePortalPanel() {
-    portalPanel.classList.remove('bww-open');
+    portalUi.close();
   }
 
   // 传送门世界坐标标签
@@ -4380,7 +4357,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         item.name = cityName(item.nodeKey, item.zhName);
         item.el.textContent = item.name;
       });
-      buildPortalList();
+      portalUi.rebuild();
       relabelGuideStops();
       renderGuideHud();
       paintNpcLabels();
