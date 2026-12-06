@@ -82,6 +82,7 @@ import { buildPortals, type PortalSpec } from './portals';
 import { SEASONS, WEATHER } from './hud-text';
 import { createCityHud } from './city-hud';
 import { createPortalUi } from './city-portal-ui';
+import { createPortalLabels } from './city-portal-labels';
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './city-wall';
 import { dayFractionOf, nextWorldTime } from './world-clock';
@@ -3202,20 +3203,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     portalUi.close();
   }
 
-  // 传送门世界坐标标签
-  const portalLabels = portals.map((p) => {
-    const el = document.createElement('div');
-    el.className = 'bww-plabel';
-    const label = cityName(p.nodeKey, p.name);
-    el.textContent = label;
-    document.getElementById('bww-labels')!.appendChild(el);
-    return {
-      el,
-      pos: new THREE.Vector3(p.x, 7.4, p.z),
-      nodeKey: p.nodeKey,
-      zhName: p.name,
-      name: label,
-    };
+  // 传送门世界坐标标签（P5.2：投影与 DOM 已拆到 city-portal-labels.ts）
+  const portalLabels = createPortalLabels({
+    layer: document.getElementById('bww-labels')!,
+    portals,
+    labelFor: (p) => cityName(p.nodeKey, p.name),
+    project: (pos, o) =>
+      projectLabelToScreen(
+        pos,
+        camera,
+        renderer.domElement.clientWidth,
+        renderer.domElement.clientHeight,
+        o,
+      ),
   });
 
   /* 工具栏 */
@@ -4072,22 +4072,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   function updateLabels() {
-    const w = renderer.domElement.clientWidth;
-    const h = renderer.domElement.clientHeight;
-    for (const l of portalLabels) {
-      // 传送门标签收到 42 米内（26 米起淡出）：远处的会在屏幕顶聚成一排遮住 HUD
-      const p = projectLabelToScreen(l.pos, camera, w, h, {
-        maxDist: 42,
-        fadeStart: 26,
-        fadeSpan: 16,
-      });
-      if (!p.visible) {
-        setLabelOpacity(l.el, '0');
-        continue;
-      }
-      l.el.style.transform = `translate(-50%,-50%) translate(${p.x}px,${p.y}px)`;
-      setLabelOpacity(l.el, String(p.opacity));
-    }
+    portalLabels.update();
   }
 
   function updateHUD() {
@@ -4353,10 +4338,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
          全部是纯文本替换，不碰几何、不重建 CSS3DObject（重建会让落点与
          transform 缓存一起失效）。 */
       screens.relabelTitles(ct);
-      portalLabels.forEach((item) => {
-        item.name = cityName(item.nodeKey, item.zhName);
-        item.el.textContent = item.name;
-      });
+      portalLabels.relabel((nodeKey, zhName) => cityName(nodeKey, zhName));
       portalUi.rebuild();
       relabelGuideStops();
       renderGuideHud();
@@ -5108,6 +5090,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     peerRigs.clear();
     minimap?.dispose();
     cityHud.dispose();
+    portalLabels.dispose();
     screens.dispose();
     /* 天气粒子：几何/材质/贴图由它自己持有，先收再走 scene.traverse */
     weatherFx.dispose();
