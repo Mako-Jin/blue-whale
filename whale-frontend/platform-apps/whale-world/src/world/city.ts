@@ -94,6 +94,7 @@ import { createOuterPaths } from './outer-paths';
 import { createOuterZone } from './outer-zone';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
 import { createShadowPlay } from './shadow-play';
+import { createObservatory } from './observatory';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -1418,6 +1419,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   outerDecorGroup.add(shadowPlay.statics);
   scene.add(shadowPlay.dynamic);
+
+  /* ---- 观星台露天星象台（P3.6）：殿侧石台 + 星图石案 + 夜间星点 ----
+   * 浑天仪（S7/T7.7）演的是孪生场景星标，这里补的是天空本身。 */
+  const observatory = createObservatory(
+    {
+      stone: matStone,
+      stoneDark: matWallDark,
+      wood: matWood,
+      gold: matGold,
+    },
+    { starCount: quality === 'low' ? 48 : 96 },
+  );
+  outerDecorGroup.add(observatory.statics);
+  // 星点是动态材质，不能进静态合批
+  scene.add(observatory.dynamic);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
@@ -3757,6 +3773,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     );
     if (shadowStarted) {
       showToast(ct('影戏开演'), ct('幕布亮了，到长凳前看一会儿'));
+    }
+    // 观星台星象台：日落后走近，台上星点渐显并随夜缓转
+    const starsShown = observatory.update(
+      dt,
+      player.pos.x,
+      player.pos.z,
+      gateNightFactor(world.sunDir.y),
+    );
+    if (starsShown) {
+      showToast(ct('星象渐显'), ct('夜里登上观星台，抬头看一会儿'));
     }
     if (stageStarted && !indoorActive) {
       showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
