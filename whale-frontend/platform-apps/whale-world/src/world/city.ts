@@ -82,6 +82,18 @@ import { SEASONS, WEATHER, hudClockText, hudDateText, hudOnlineText } from './hu
 import { createVegetation } from './vegetation';
 import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './city-wall';
 import { dayFractionOf, nextWorldTime } from './world-clock';
+import {
+  parseSeasonParam,
+  parseWeatherParam,
+  seasonOf,
+  weatherOf,
+  weatherSlotOf,
+} from './world-calendar';
+import { LIVE_REFRESH_MS, fetchLiveWeather } from './weather-live';
+
+/** 真实天象偏好（localStorage）：开过一次就记住，`?weather=auto` 关掉。 */
+const LIVE_WEATHER_PREF = 'bww.weather.live';
+
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
 import { createRoyalAxis } from './royal-axis';
@@ -225,19 +237,52 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
   /* ------------------------------------------------------------------ 世界状态 */
+  /* 季候与天象默认**跟随现实**（算法在 world-calendar.ts，纯函数可单测）：
+     · 季候按节气分界从日期推——12 月进城就是冬，不用再手动点；
+     · 天象按「季节权重 + 日期/时段哈希」抽——同一天同一时段稳定，换时段才换，
+       所以不是每帧乱跳，也不像 Math.random 那样每次进游戏都不一样；
+     · `?season=冬` / `?weather=雪` 直接钉住当前值 = 调试场景（截图、回归都用它）；
+     · `?weather=live` 才走联网真实天气（weather-live.ts），默认关闭：
+       上线不该带外网依赖，断网也不该卡住进城。 */
+  const bootQuery = new URLSearchParams(window.location.search);
+  const bootSeasonPin = parseSeasonParam(bootQuery.get('season'));
+  const bootWeatherRaw = bootQuery.get('weather');
+  const bootWeatherFlag = (bootWeatherRaw ?? '').trim().toLowerCase();
+  const bootWeatherPin = parseWeatherParam(bootWeatherRaw);
+  /* 实时档偏好粘在本地：开过一次之后每次进城都还是实时，直到 ?weather=auto 关掉。 */
+  const bootLiveWeather =
+    bootWeatherFlag === 'live' || (bootWeatherFlag === '' && readLiveWeatherPref());
+  if (bootWeatherFlag === 'live') {
+    writeLiveWeatherPref(true);
+  } else if (bootWeatherFlag === 'auto') {
+    writeLiveWeatherPref(false);
+  }
+  const bootNow = new Date();
+  const bootSeason = bootSeasonPin ?? seasonOf(bootNow);
+
   const world = {
     /* 0..1 一天（0=子夜 0.5=正午）。初值直接取本地墙钟——进游戏就是「此刻」，
        不再是写死的 0.3/0.34。推进入口在 world-clock.ts，那里解释了为什么
        实时档必须直取墙钟而不能累加 dt。 */
-    time: dayFractionOf(new Date()),
+    time: dayFractionOf(bootNow),
     realTime: true, // true = 与现实时钟同步（默认）；false = 疾行（150 秒一天）
     pin: null as number | null, // 调试探针钉住的相位，钉住期间冻结时钟
     paused: false,
-    season: 2, // 0 春 1 夏 2 秋 3 冬
-    weather: 0, // 0 晴 1 雨 2 雪 3 雾
-    weatherMix: [1, 0, 0, 0],
+    season: bootSeason, // 0 春 1 夏 2 秋 3 冬
+    /* 非 null = 季候被手动/调试钉住（工具栏点过或 __bwwSetSeason），自动档不再覆盖 */
+    seasonPin: bootSeasonPin,
+    weather: 0, // 0 晴 1 雨 2 雪 3 雾（下面按日期算初值）
+    /* 非 null = 天象被手动/调试钉住；null 时按 model/live 自动走 */
+    weatherPin: bootWeatherPin,
+    weatherLive: bootLiveWeather,
+    /* 当前天象时段序号（每 3 小时一班）：换班才重抽，避免每帧抖动 */
+    weatherSlot: weatherSlotOf(bootNow),
+    weatherMix: [0, 0, 0, 0],
     sunDir: new THREE.Vector3(0, 1, 0),
   };
+  world.weather = bootWeatherPin ?? weatherOf(bootNow, bootSeason);
+  /* 起手就落在目标天象上：默认 [1,0,0,0] 会让进城先看 1.4 秒晴天再渐变成雨雪 */
+  world.weatherMix[world.weather] = 1;
 
   /* ------------------------------------------------------------------ 渲染基础 */
   const scene = new THREE.Scene();
@@ -3121,16 +3166,36 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         setUiLanguage(getUiLanguage() === 'en-US' ? 'zh-CN' : 'en-US');
       }
       if (a === 'weather') {
-        world.weather = (world.weather + 1) % 4;
-        audio.setWeather(world.weather);
-        showToast(ctf('天象 · {weather}', { weather: ct(WEATHER[world.weather]) }));
+        /* 循环：自动 → 晴 → 雨 → 雪 → 雾 → 自动。
+           第一下即接管成手动（值给晴），最后一下交还给自动——自动源可能是离线的
+           季节模型，也可能是真实天气；不设这一档，玩家点过之后再也回不到「跟随现实」。 */
+        const cur = world.weatherPin;
+        if (cur !== null && cur >= WEATHER.length - 1) {
+          world.weatherPin = null;
+          resyncWeatherAuto();
+          showToast(ct('天象 · 自动'));
+        } else {
+          const next = cur === null ? 0 : cur + 1;
+          world.weatherPin = next;
+          setWeatherValue(next);
+          showToast(ctf('天象 · {weather}', { weather: ct(WEATHER[next]) }));
+        }
         refreshToolbarLabels();
       }
       if (a === 'season') {
-        world.season = (world.season + 1) % 4;
-        showToast(ctf('时节 · {season}', { season: ct(SEASONS[world.season]) }));
+        /* 同天象：自动 → 春 → 夏 → 秋 → 冬 → 自动 */
+        const cur = world.seasonPin;
+        if (cur !== null && cur >= SEASONS.length - 1) {
+          world.seasonPin = null;
+          setSeasonValue(seasonOf(new Date()));
+          showToast(ct('时节 · 自动'));
+        } else {
+          const next = cur === null ? 0 : cur + 1;
+          world.seasonPin = next;
+          setSeasonValue(next);
+          showToast(ctf('时节 · {season}', { season: ct(SEASONS[next]) }));
+        }
         refreshToolbarLabels();
-        applySeason();
       }
       if (a === 'speed') {
         /* 实时 ↔ 疾行。默认实时（与现实时钟同步）；疾行给需要快速看昼夜的人，
@@ -3172,10 +3237,24 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      静音偏好存在 localStorage，重进页面时按钮也得跟上，否则写着"声：开"其实还是静音。 */
   function refreshToolbarLabels(): void {
     uiRoot.querySelectorAll('[data-action="weather"]').forEach((b) => {
-      b.textContent = ctf('天象：{weather}', { weather: ct(WEATHER[world.weather]) });
+      const value = ct(WEATHER[world.weather]);
+      /* 自动/实时档必须标在牌子上：不标的话「天象：雪」到底是在跟随现实、
+         还是我刚手动点出来的，玩家与截图脚本都分不清。 */
+      if (world.weatherPin !== null) {
+        b.textContent = ctf('天象：{weather}', { weather: value });
+      } else {
+        b.textContent = ctf(
+          world.weatherLive ? '天象：{weather}（实时）' : '天象：{weather}（自动）',
+          { weather: value },
+        );
+      }
     });
     uiRoot.querySelectorAll('[data-action="season"]').forEach((b) => {
-      b.textContent = ctf('时节：{season}', { season: ct(SEASONS[world.season]) });
+      const value = ct(SEASONS[world.season]);
+      b.textContent =
+        world.seasonPin === null
+          ? ctf('时节：{season}（自动）', { season: value })
+          : ctf('时节：{season}', { season: value });
     });
     uiRoot.querySelectorAll('[data-action="speed"]').forEach((b) => {
       b.textContent = ct(world.realTime ? '时辰：实时' : '时辰：疾行');
@@ -3195,6 +3274,116 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     if (vegetation.crowns.instanceColor) vegetation.crowns.instanceColor.needsUpdate = true;
     groundMat.color.setHex(SEASON_GROUND_TINT[world.season]);
+  }
+
+  /* ------------------------------------------------------ 历法：季候与天象
+   *
+   * <p>自动档每秒对一次现实：跨节气换季、天象换班（每 3 小时一班）。手动点过
+   * 或被探针钉住之后，自动档不再覆盖——「我就要看雪景」不能被时间偷改。</p>
+   *
+   * <p>换季换天象都要弹 toast：天色变了却没有任何解释，会被当成 bug；
+   * 但**起手那次不弹**（`weatherSlot` 已在初始化时对齐当前时段）。</p>
+   */
+
+  /** 换季（含重刷树冠与地面）。传进来的值必须已归一化到 0..3。 */
+  function setSeasonValue(next: number): void {
+    if (world.season !== next) {
+      world.season = next;
+      applySeason();
+    }
+    refreshToolbarLabels();
+  }
+
+  /** 换天象（渐变由 updateWeather 逐帧收敛，这里只改目标档）。 */
+  function setWeatherValue(next: number): void {
+    if (world.weather !== next) {
+      world.weather = next;
+      audio.setWeather(next);
+    }
+    refreshToolbarLabels();
+  }
+
+  /** 交还给自动：重抽当前时段的天象（自动源 = 离线季节模型或联网真实天气）。 */
+  function resyncWeatherAuto(): void {
+    const now = new Date();
+    world.weatherSlot = weatherSlotOf(now);
+    if (world.weatherLive) {
+      /* 开着实时档时「回到自动」应该是回到真实天气，而不是先给一档离线值再等
+         15 分钟刷新。拉取失败时 refreshLiveWeather 自己会回落季节模型。 */
+      void refreshLiveWeather();
+      return;
+    }
+    setWeatherValue(weatherOf(now, world.season));
+  }
+
+  function readLiveWeatherPref(): boolean {
+    try {
+      return window.localStorage.getItem(LIVE_WEATHER_PREF) === '1';
+    } catch {
+      // 隐私模式/localStorage 被禁：当成没开过，回落离线模型
+      return false;
+    }
+  }
+
+  function writeLiveWeatherPref(on: boolean): void {
+    try {
+      if (on) {
+        window.localStorage.setItem(LIVE_WEATHER_PREF, '1');
+      } else {
+        window.localStorage.removeItem(LIVE_WEATHER_PREF);
+      }
+    } catch {
+      /* 存不下不影响本次会话：内存里的 world.weatherLive 才是当前真源 */
+    }
+  }
+
+  /* 拉取真实天气（仅 weatherLive 时）。失败**不是错误**——断网/被墙就回落季节模型，
+     这条路径必须安静：它在每 15 分钟的后台刷新里，刷红会淹没真正的异常。 */
+  let liveInFlight = false;
+  async function refreshLiveWeather(): Promise<void> {
+    if (liveInFlight) {
+      return;
+    }
+    liveInFlight = true;
+    try {
+      const live = await fetchLiveWeather();
+      /* 请求期间用户可能已点成手动、或关掉了实时档：只认「仍是实时且没被钉住」 */
+      if (world.weatherLive && world.weatherPin === null) {
+        setWeatherValue(live ?? weatherOf(new Date(), world.season));
+      }
+    } finally {
+      liveInFlight = false;
+    }
+  }
+
+  let calendarPoll = 0;
+  let livePoll = 0;
+  function syncCalendar(now: Date): void {
+    if (world.seasonPin === null) {
+      const season = seasonOf(now);
+      if (season !== world.season) {
+        setSeasonValue(season);
+        showToast(ctf('时节 · {season}', { season: ct(SEASONS[season]) }));
+      }
+    }
+    if (world.weatherPin === null && !world.weatherLive) {
+      const slot = weatherSlotOf(now);
+      if (slot !== world.weatherSlot) {
+        world.weatherSlot = slot;
+        const weather = weatherOf(now, world.season);
+        if (weather !== world.weather) {
+          setWeatherValue(weather);
+          showToast(ctf('天象 · {weather}', { weather: ct(WEATHER[weather]) }));
+        }
+      }
+    }
+    if (world.weatherLive) {
+      livePoll += 1;
+      if (livePoll * 1000 >= LIVE_REFRESH_MS) {
+        livePoll = 0;
+        void refreshLiveWeather();
+      }
+    }
   }
 
   /* ==========================================================================
@@ -3931,6 +4120,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     renderer.info.reset();
 
     if (!world.paused) world.time = nextWorldTime(world, dt, new Date());
+    /* 历法对齐（每秒一次）：紧跟在时钟推进之后，保证同一帧里「表、季候、天象」
+       同源——否则截图可能出现「钟面已 12 月、树还是秋色」。 */
+    calendarPoll += dt;
+    if (calendarPoll >= 1) {
+      calendarPoll = 0;
+      syncCalendar(new Date());
+    }
     waterUniforms.uTime.value = clock.t;
 
     updateSky();
@@ -4175,6 +4371,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* 起手相位 = 此刻的本地时间（原先写死 0.34≈08:10）。世界状态初始化时已取过一次，
      这里在建城（可能耗时一两秒）后再取一次，避免表在加载期就落后。 */
   world.time = dayFractionOf(new Date());
+  /* 实时天气（可选）：进城后台拉一次，不阻塞首帧；失败静默回落季节模型。 */
+  if (world.weatherLive) {
+    void refreshLiveWeather();
+  }
   animate();
   setTimeout(() => {
     document.getElementById('bww-loading')!.classList.add('bww-done');
@@ -4640,15 +4840,47 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         umbrella: Number(npcs.wetOpacity().toFixed(3)),
       };
     };
-    window.__bwwSetWeather = (kind: number) => {
-      world.weather = kind;
-      audio.setWeather(kind);
-      uiRoot.querySelectorAll('[data-action="weather"]').forEach((b) => {
-        b.textContent = `天象：${WEATHER[kind]}`;
-      });
-      // 渐变是逐帧插值的，e2e 不必等 3 秒：直接把目标值顶到位
-      world.weatherMix = [0, 0, 0, 0];
-      world.weatherMix[kind] = 1;
+    /* 历法探针（季候 / 天象）：e2e 与截图脚本用。
+       传数字 = 钉住（之后自动档不再覆盖），传 null = 交还自动。
+       返回值里带 **来源**（auto / live / manual），断言不用猜当前是哪个档。 */
+    const climateProbe = () => ({
+      season: world.season,
+      seasonSource: world.seasonPin === null ? 'auto' : 'manual',
+      weather: world.weather,
+      weatherSource: world.weatherPin !== null ? 'manual' : world.weatherLive ? 'live' : 'auto',
+      live: world.weatherLive,
+      slot: world.weatherSlot,
+    });
+    window.__bwwClimate = climateProbe;
+    window.__bwwSetSeason = (season: number | null) => {
+      world.seasonPin = season;
+      setSeasonValue(season === null ? seasonOf(new Date()) : season);
+      return climateProbe();
+    };
+    window.__bwwSetWeather = (kind: number | null) => {
+      world.weatherPin = kind;
+      if (kind === null) {
+        resyncWeatherAuto();
+      } else {
+        world.weather = kind;
+        audio.setWeather(kind);
+        // 渐变是逐帧插值的，e2e 不必等 3 秒：直接把目标值顶到位
+        world.weatherMix = [0, 0, 0, 0];
+        world.weatherMix[kind] = 1;
+        refreshToolbarLabels();
+      }
+      return climateProbe();
+    };
+    /* 真实天气开关（默认关）：开了会联网拉一次，失败回落季节模型。 */
+    window.__bwwLiveWeather = async (on = true) => {
+      world.weatherLive = on;
+      writeLiveWeatherPref(on);
+      if (on) {
+        await refreshLiveWeather();
+      } else if (world.weatherPin === null) {
+        resyncWeatherAuto();
+      }
+      return climateProbe();
     };
     /* 委托探针：状态快照 + 面板文字，e2e 据此断言"接了才推进、交付才清零" */
     window.__bwwQuests = () => quests.snapshot();

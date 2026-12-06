@@ -127,14 +127,20 @@ ok(snowy.wet < 0.01, `雨强归零（wet=${snowy.wet}）`);
 ok(snowy.splashVisible === false, '雪天没有水花（雪不溅水）');
 ok(snowy.umbrella < 0.05, `雪天没人撑伞（opacity=${snowy.umbrella}）`);
 
-/* ------------------------------------------------------- [5] 循环回晴 */
-console.log('\n[5] 按钮再点两下（雪→雾→晴）回到晴天');
+/* ------------------------------------------------------- [5] 循环回自动 */
+console.log('\n[5] 按钮再点两下（雪→雾→自动）把天象交还给现实');
 await clickWeatherBtn();
 await page.waitForTimeout(200);
 ok((await weather()).weather === 3, '切到雾');
 await clickWeatherBtn();
 await page.waitForTimeout(200);
-ok((await weather()).weather === 0, '切回晴');
+/* 牌子循环是「自动 → 晴 → 雨 → 雪 → 雾 → 自动」：雾之后交还给自动档，
+   自动档下天象由日期+季节模型（或实时天气）决定，所以这里只能断言**来源**，
+   不能再写死"回到晴"——写死就把一条真实天气/季节模型的用例判成回归。
+   来源为 auto 时值必须与模型算出来的一致，交给 world-calendar 的单测兜住。 */
+const backAuto = await page.evaluate(() => window.__bwwClimate());
+ok(backAuto.weatherSource === 'auto', `雾之后再点一下交还给自动（来源=${backAuto.weatherSource}）`);
+ok(backAuto.seasonSource === 'auto', '手动档没有把季候一起钉住');
 await page.evaluate(() => window.__bwwSetWeather(0));
 await page.waitForTimeout(600);
 const backClear = await weather();

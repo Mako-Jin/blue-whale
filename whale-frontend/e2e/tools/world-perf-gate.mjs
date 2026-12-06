@@ -27,7 +27,12 @@ import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
-const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1';
+/* 天象钉成晴天：默认天象现在跟随现实（季节权重 + 日期哈希），雨雪会额外加
+   粒子、抬雾浓度，fps/DC 就会随「今天几号」漂移，基线失去可比性。
+   门禁测的是场景本身，所以显式钉住。
+   `guest=1`：没有后端令牌时也能进场景——门禁量的是 GPU，不是鉴权。 */
+const BASE =
+  (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1&weather=clear';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODELS_DIR = join(HERE, '../../platform-apps/whale-world/public/assets/models');
 const BASELINE_FILE = join(HERE, 'world-perf-gate-baseline.json');

@@ -610,9 +610,16 @@ export const CITY_TEMPLATES: Record<string, string> = {
   '{chen}时 · {time}': '{chen} hour · {time}',
   '同屏 {count} 人 · NPC {npc} · {net}': '{count} on screen · NPC {npc} · {net}',
   '天象：{weather}': 'Sky: {weather}',
+  /* 自动 / 实时档的牌子：牌子上的值来自现实，必须标出来是哪一档
+     （自动 = 季节模型，实时 = 联网真实天气） */
+  '天象：{weather}（自动）': 'Sky: {weather} (auto)',
+  '天象：{weather}（实时）': 'Sky: {weather} (live)',
   '时节：{season}': 'Season: {season}',
+  '时节：{season}（自动）': 'Season: {season} (auto)',
   '天象 · {weather}': 'Sky · {weather}',
   '时节 · {season}': 'Season · {season}',
+  '天象 · 自动': 'Sky · Auto',
+  '时节 · 自动': 'Season · Auto',
   '时辰 · 实时': 'Time · Real',
   '时辰 · 疾行': 'Time · Fast',
   '导览 {step}/{total}': 'Tour {step}/{total}',
