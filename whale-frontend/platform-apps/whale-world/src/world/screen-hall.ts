@@ -26,11 +26,21 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export const HALL_BASE_W = 3.4;
 /** 石台高度（米）：屏风底边插进台面 6cm，见 screen.ts 的 SCREEN_FOOT_LIFT */
 export const HALL_BASE_H = 0.22;
+/**
+ * 上枋底面高度（米，基准尺寸下）。
+ *
+ * <p>屏风顶必须正好顶到这条线：低一点会把屏风顶压进去，高一点会在板上沿
+ * 留一条"洞里能看见背景"的缝，两者都很难看。screen.ts 按它反算亭子的
+ * 竖向缩放（见 placeHall），所以这里必须是导出常量，不能在几何里写死。</p>
+ */
+export const HALL_BEAM_BOTTOM = 2.26;
 
 /** 木构件颜色：柱、枋。不能太深——殿前常年背光，深胡桃在暗背景上会整根消失 */
 const WOOD = 0x8a5a34;
-/** 石台颜色：与城里汉白玉台基同一族，比木色亮，剪影上才分得开"石头"和"木头" */
-const STONE = 0xada596;
+/** 石台颜色：与城里汉白玉台基同一族，比木色亮，剪影上才分得开"石头"和"木头"。
+ *  原来 0xada596 在正午直射下几乎泛白，正面看像一块水泥板；压到 0x9c9484
+ *  仍比木构件亮一档，但不再抢屏风纸面的注意力。 */
+const STONE = 0x9c9484;
 /** 瓦顶颜色：青灰。第一版 0x5a6570 太深——亭子多立在城墙根，本来就在阴影里，
  *  再乘上天空 IBL 的冷蓝，整片屋顶退成深藏青，和背后的青砖墙糊成一块。
  *  提到 0x7b8284 后仍偏冷（瓦该是青的），但亮度足以从暗墙前浮出来。 */
@@ -78,8 +88,8 @@ function buildWoodGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [
     // 下枋：屏风下沿那根横档，挡住"板插进台子"的接缝
     box(halfSpan * 2, 0.12, 0.24, 0, 0.28, 0),
-    // 上枋：柱头之间，顶下面那道梁；底边 2.26 = 屏风顶
-    box(halfSpan * 2, 0.17, 0.28, 0, 2.345, 0),
+    // 上枋：柱头之间，顶下面那道梁；底边 = 屏风顶
+    box(halfSpan * 2, 0.17, 0.28, 0, HALL_BEAM_BOTTOM + 0.085, 0),
   ];
   for (const sx of [-1, 1]) {
     parts.push(
@@ -89,6 +99,23 @@ function buildWoodGeometry(): THREE.BufferGeometry {
       box(colW, 2.04, colW, sx * colX, 1.24, 0),
     );
   }
+
+  /* 抱框：贴着屏风两侧立起来的一对窄木框，前后进深 0.16。
+     屏风是 CSS3D 平面，厚度为零——侧面看永远是一张纸挑在两根柱子之间。
+     加这一对之后，斜看能看见木料的进深，屏风才像"嵌在板框里的纸面"。
+     只做左右、不做上下：上枋与下枋本来就压在屏风的顶边和底边（各遮
+     5~18cm），再加横框就变成把内容裁掉一圈。框料 5cm 宽也是同理——
+     屏风自身的 DOM 木框已有 9cm 视觉边，3D 框再宽就是"框套框"。 */
+  const FRAME_W = 0.05;
+  const FRAME_D = 0.16;
+  const panelHalf = HALL_BASE_W / 2;
+  const panelH = HALL_BEAM_BOTTOM - 0.16;
+  for (const sx of [-1, 1]) {
+    parts.push(
+      box(FRAME_W, panelH, FRAME_D, sx * (panelHalf + FRAME_W / 2), 0.16 + panelH / 2, 0),
+    );
+  }
+
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
   if (!merged) {
@@ -163,8 +190,8 @@ export interface ScreenHalls {
   wood: THREE.InstancedMesh;
   /** 瓦顶批（坡面/脊/封檐） */
   tile: THREE.InstancedMesh;
-  /** 写一个实例（index 由调用方分配） */
-  set: (index: number, matrix: THREE.Matrix4) => void;
+  /** 写一个实例（index 由调用方分配）。stoneMatrix 可单独给，见 set 注释 */
+  set: (index: number, matrix: THREE.Matrix4, stoneMatrix?: THREE.Matrix4) => void;
   /** 隐藏一个实例（屏风收起时） */
   hide: (index: number) => void;
   dispose: () => void;
@@ -223,11 +250,17 @@ export function createScreenHalls(scene: THREE.Scene, capacity: number): ScreenH
     stone,
     wood,
     tile,
-    set: (index, matrix) => {
-      for (const m of [stone, wood, tile]) {
-        m.setMatrixAt(index, matrix);
-        m.instanceMatrix.needsUpdate = true;
-      }
+    /* 石台可以独立给矩阵：亭子按屏风高度做了竖向缩放（小屏的亭子更矮），
+       而石台的高度必须是**绝对** 0.22 米——屏风底边固定在 0.16 米，
+       台面若跟着缩到 0.15，小屏的板就悬空 1cm，露出下面那道缝。
+       不传 stoneMatrix 时退回与木构件同一套矩阵。 */
+    set: (index, matrix, stoneMatrix) => {
+      stone.setMatrixAt(index, stoneMatrix ?? matrix);
+      wood.setMatrixAt(index, matrix);
+      tile.setMatrixAt(index, matrix);
+      stone.instanceMatrix.needsUpdate = true;
+      wood.instanceMatrix.needsUpdate = true;
+      tile.instanceMatrix.needsUpdate = true;
     },
     hide: (index) => {
       for (const m of [stone, wood, tile]) {

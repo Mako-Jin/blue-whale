@@ -10,7 +10,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-const OUT = 'D:/BlueWhale/BlueWhale/.toolchains/tmp/s2-shots';
+const OUT = process.env.OUT ?? 'F:/blue-whale/.toolchains/tmp/s2-shots';
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({
@@ -25,7 +25,10 @@ await page.addInitScript(() => {
     /* 隐私模式下 localStorage 可能抛错，忽略即可 */
   }
 });
-await page.goto('http://127.0.0.1:8124/world/?debug=1', { waitUntil: 'load', timeout: 60000 });
+/* BASE 默认用 8125 的预览服；`?debug=1&guest=1` 让脚本在没有后端的机器上
+   也能进场景（它比的是像素，不是鉴权）。 */
+const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/';
+await page.goto(BASE + '?debug=1&guest=1&weather=clear', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(8000);
 
 await page.evaluate(() => {

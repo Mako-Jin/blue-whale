@@ -91,6 +91,31 @@ if (!solid) {
      阈值取 1000，中间留足重构余量，但丢瓦垄必然跌破。 */
   const tv = solid.hallDebug?.tileVerts ?? -1;
   check(tv >= 1000, '瓦顶保留瓦垄细节（几何顶点数）', `tileVerts=${tv}，期望 ≥ 1000（无瓦垄版本为 252）`);
+
+  /* 遮挡 pass 真的接上了没有。
+     这条是补上的门禁：`setOccluders()` 从 S0 写好后**一次都没被调用**，
+     于是遮挡画布全透明、亭子的柱子和瓦顶永远切不掉屏风一条边——画卷里的
+     屏风就是"贴在亭子照片上的一张纸"。而它不会报错、不影响任何业务断言，
+     只有人眼看截图才发现。现在钉死三件事：
+       ① 注册了遮挡实体（亭子三批，≥3）；
+       ② 深度替身数量 == 屏风数（少一块，那块就会被遮罩整块劈黑或不被裁切）；
+       ③ 遮罩画布有尺寸（0 尺寸时 pass 静默不画）。 */
+  const occ = solid.occluderDebug;
+  check(
+    (occ?.objects ?? 0) >= 3,
+    '遮挡 pass 注册了亭子实体',
+    `objects=${occ?.objects}，期望 ≥ 3（石台/木构件/瓦顶）`,
+  );
+  check(
+    occ?.depth === solid.screens,
+    '每面屏风都有深度替身',
+    `depth=${occ?.depth} screens=${solid.screens}`,
+  );
+  check(
+    (occ?.canvasW ?? 0) > 0 && (occ?.canvasH ?? 0) > 0,
+    '遮挡画布有尺寸',
+    `${occ?.canvasW}x${occ?.canvasH}`,
+  );
 }
 
 /* ---------- 3/4. 走到某面屏风的正前 / 正后，验翻面 ---------- */

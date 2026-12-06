@@ -717,6 +717,64 @@ body[data-screen-engaged] .bww-speech-layer {
   text-align: center;
 }
 
+/* ---------- 空态卡片 ----------
+   一块"短牍"：封记 + 一句状态 + 一句怎么办。空态原本只有一行居中文字，
+   在 3D 里被放大到两三米宽，像页面没加载完；有边框和封记之后它才像
+   "告示上贴了一张便条"，而不是系统白屏。 */
+.bwsp-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55em;
+  padding: 1.3em 2.4em 1.35em;
+  min-width: 13em;
+  max-width: 30em;
+  background: rgba(255, 252, 242, 0.42);
+  border: 1px solid rgba(150, 118, 68, 0.28);
+  /* 双层描边：外胡一根细线、内退 3px 再一根更淡的，像裱过的纸边 */
+  box-shadow:
+    inset 0 0 0 3px rgba(255, 252, 240, 0.5),
+    inset 0 0 0 4px rgba(150, 118, 68, 0.16),
+    0 0.4em 1.2em rgba(90, 66, 32, 0.08);
+}
+
+/* 封记：空心方印 + 一道横线。纯 CSS，不写字——屏风是中英双语，
+   印面若要写字就得进词表，而"凭/空"这种单字翻成英文更怪。 */
+.bwsp-empty-mark {
+  position: relative;
+  width: 1.9em;
+  height: 1.9em;
+  border: 0.14em solid rgba(150, 58, 44, 0.55);
+  box-shadow: inset 0 0 0 0.14em rgba(255, 250, 240, 0.5);
+  transform: rotate(-5deg);
+}
+.bwsp-empty-mark::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 50%;
+  height: 0.12em;
+  background: rgba(150, 58, 44, 0.5);
+}
+
+/* 字号偏大是刻意的：屏风布局 1000×620，投到屏幕只剩三四百像素宽，
+   18px 的"未登录"在 3D 里只有 6px 高，糊成一小团灰点。 */
+.bwsp-empty-title {
+  font-size: 1.5em;
+  letter-spacing: 0.16em;
+  color: #4a3823;
+}
+
+.bwsp-empty-hint {
+  font-size: 0.92em;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  color: rgba(110, 88, 52, 0.72);
+  white-space: nowrap;
+}
+
+
 .bwsp-detail {
   flex: 1 1 auto;
   min-height: 0;

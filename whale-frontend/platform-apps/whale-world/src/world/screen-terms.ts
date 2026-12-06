@@ -485,6 +485,10 @@ export const SCREEN_TERMS: Record<string, string> = {
   尚未接入或缺少权限: 'Not connected or missing permission',
   无此殿凭据: 'No credential',
   未登录: 'Not signed in',
+  /* 空态卡片的两句"怎么办"：一句给未登录/无凭据，一句给接口失败。
+     告示纸不能只甩一句状态就完事。 */
+  登名入城后即可查阅此殿台账: "Sign in to read this hall's records",
+  '稍后再试，或刷新此屏': 'Try again shortly, or refresh this screen',
   演示数据: 'Demo data',
   件: 'pcs',
   营收: 'Revenue',

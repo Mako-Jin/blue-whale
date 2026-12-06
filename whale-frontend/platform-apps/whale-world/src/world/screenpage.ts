@@ -941,14 +941,7 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         tableWrap.style.display = 'none';
         pager.style.display = 'none';
         emptyBox.style.display = '';
-        emptyBox.replaceChildren();
-        emptyBox.appendChild(h('div', '', emptyText(denied)));
-        if (listState === 'error' || listState === 'denied') {
-          const retry = h('button', 'bwsp-btn', t('重试'));
-          retry.type = 'button';
-          retry.addEventListener('click', () => void loadList());
-          emptyBox.appendChild(retry);
-        }
+        emptyBox.replaceChildren(emptyCard(denied));
       } else {
         emptyBox.style.display = 'none';
         emptyBox.replaceChildren();
@@ -962,6 +955,37 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
     } else {
       paintDetail();
     }
+  }
+
+  /**
+   * 空态卡片。
+   *
+   * <p>以前这里只有一个居中的字符串加一个按钮，占着整块纸面却只有一行字——
+   * 在 3D 里被放大到两三米宽，"未登录"三个小字飘在大白板中间，看着就像
+   * 页面没加载完。告示纸的规矩是：先说为什么，再说怎么办。所以做成一张
+   * 有封记、有标题、有一句说明的短牍。</p>
+   *
+   * <p>封记用纯 CSS 画（一个空心方印加一道横线），不放汉字——屏风支持中英
+   * 双语，印面若要写字就得进词表，而"凭/空"这种单字翻成英文反而更怪。</p>
+   */
+  function emptyCard(denied: boolean): HTMLElement {
+    const card = h('div', 'bwsp-empty-card');
+    card.appendChild(h('div', 'bwsp-empty-mark'));
+    card.appendChild(h('div', 'bwsp-empty-title', emptyText(denied)));
+    if (listState === 'error' || listState === 'denied') {
+      card.appendChild(
+        h(
+          'div',
+          'bwsp-empty-hint',
+          denied ? t('登名入城后即可查阅此殿台账') : t('稍后再试，或刷新此屏'),
+        ),
+      );
+      const retry = h('button', 'bwsp-btn', t('重试'));
+      retry.type = 'button';
+      retry.addEventListener('click', () => void loadList());
+      card.appendChild(retry);
+    }
+    return card;
   }
 
   function emptyText(denied: boolean): string {

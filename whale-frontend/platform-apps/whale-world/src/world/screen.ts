@@ -23,7 +23,7 @@
 
 import * as THREE from 'three';
 import { CSS3DObject, CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
-import { createScreenHalls, HALL_BASE_W } from './screen-hall';
+import { createScreenHalls, HALL_BASE_W, HALL_BEAM_BOTTOM } from './screen-hall';
 
 /**
  * 每世界单位对应的屏风像素数。
@@ -511,6 +511,12 @@ class Screen {
   /** 这座亭子的实例矩阵（世界坐标已烘进去）：显隐切换时按它写回 */
   readonly hallMatrix = new THREE.Matrix4();
 
+  /** 屏风深度替身的矩阵（与屏风同中心同朝向，尺寸 = 屏风宽高） */
+  readonly depthMatrix = new THREE.Matrix4();
+
+  /** 石台矩阵：竖向不缩放，台面恒定 0.22 米，与亭子木构件的矩阵分开存 */
+  readonly stoneMatrix = new THREE.Matrix4();
+
   /** 接触阴影在 InstancedMesh 里的实例序号；-1 = 没分到（超上限） */
   shadowIndex = -1;
 
@@ -691,6 +697,40 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   const hallDummy = new THREE.Object3D();
 
   /**
+   * 屏风的「深度替身」：一个和屏风同尺寸、只写深度不写颜色的平面。
+   *
+   * <p><b>为什么遮挡遮罩需要它：</b>遮罩层是独立 WebGL 画布，叠在 CSS3D 层
+   * 之上、<b>不做任何深度比较</b>——它只会"把注册的实体全画出来"。于是亭子的
+   * 柱、枋、瓦顶无论站在屏风前面还是后面，都会在屏风上留下一块剪影，正面看
+   * 整块板直接被柱子劈黑。</p>
+   *
+   * <p>解法是先把每块屏风的平面写进遮挡画布的深度缓冲（colorWrite=false，
+   * 只留深度），随后遮挡实体按 depthTest 正常绘制：比屏风远的被深度测试剔掉，
+   * 只有真正挡在镜头与屏风之间的实体才留下剪影。屏风于是真的"嵌"进亭子——
+   * 柱子从它前面过时切掉一条，绕到后面时亭子完整。</p>
+   *
+   * <p>平面法线朝 +Z、与屏风同朝向，双面可见：背面看屏风时深度替身照样要写，
+   * 否则背面那一侧的亭子构件又会把 DOM 背板劈穿。</p>
+   */
+  const depthGeo = new THREE.PlaneGeometry(1, 1);
+  const depthMat = new THREE.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: true,
+    depthTest: true,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const screenDepth = new THREE.InstancedMesh(depthGeo, depthMat, HALL_MAX);
+  screenDepth.name = 'bww-screen-depth';
+  screenDepth.count = 0;
+  screenDepth.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  /* 实例矩阵在"屏风位置"和"地下 500 米"之间跳，包围球算不准 —— 同阴影的坑 */
+  screenDepth.frustumCulled = false;
+  screenDepth.layers.enable(OCCLUDER_LAYER);
+  const depthScene = new THREE.Scene();
+  depthScene.add(screenDepth);
+
+  /**
    * 屏风脚下的接触阴影：一块贴地的柔和暗斑。
    *
    * <p>屏风本体是 CSS3D，WebGL 里一个三角形都没有，所以它<b>不投影</b>——
@@ -796,20 +836,40 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     const { w, h } = screen.sizeWorld();
     const center = screen.center();
     const groundY = center.y - h / 2 - SCREEN_FOOT_LIFT;
-    const s = w / HALL_BASE_W;
+    /* 横竖分开缩放。亭子是按中屏（3.4 × 2.1）建的，三档屏风的宽高比并不真正
+       等比——小屏 2.2×1.4 = 1.57、中屏 1.62、大屏 1.61。以前只按宽度统一缩放，
+       小屏（1.4 高）套进按中屏 2.1 建的亭子后，屏风顶会比上枋底高出 10cm，
+       正好戳进瓦檐——远看就是"板子从屋顶里长出来"。
+       竖向按「屏风顶（0.16 + h）对上枋底（2.26）」反算，三档都严丝合缝。 */
+    const sx = w / HALL_BASE_W;
+    const sy = (SCREEN_FOOT_LIFT + h) / HALL_BEAM_BOTTOM;
     hallDummy.position.set(center.x, groundY, center.z);
     hallDummy.rotation.set(0, screen.facing(), 0);
-    hallDummy.scale.setScalar(s);
+    hallDummy.scale.set(sx, sy, sx);
     hallDummy.updateMatrix();
     screen.hallIndex = halls.wood.count;
     screen.hallMatrix.copy(hallDummy.matrix);
-    halls.set(halls.wood.count, hallDummy.matrix);
+    /* 石台不跟竖向缩放：台面高必须恒为 0.22 米，否则小屏的板会悬空（见
+       ScreenHalls.set 的注释）。 */
+    hallDummy.scale.set(sx, 1, sx);
+    hallDummy.updateMatrix();
+    screen.stoneMatrix.copy(hallDummy.matrix);
+    halls.set(halls.wood.count, screen.hallMatrix, screen.stoneMatrix);
     /* 三批共用同一个实例序号：count 必须一起推进，否则只有 wood 会画出来
        （stone / tile 停在 0，看着就是"只剩一副空架子"）。 */
     for (const mesh of [halls.stone, halls.wood, halls.tile]) {
       mesh.count += 1;
       mesh.computeBoundingSphere();
     }
+    /* 深度替身与屏风同尺寸、同朝向、同中心（不是亭子的 groundY 基准：
+       深度比的是屏风这块板本身，不是它的底座）。 */
+    hallDummy.position.set(center.x, center.y, center.z);
+    hallDummy.scale.set(w, h, 1);
+    hallDummy.updateMatrix();
+    screenDepth.setMatrixAt(screen.hallIndex, hallDummy.matrix);
+    screen.depthMatrix.copy(hallDummy.matrix);
+    screenDepth.count = Math.max(screenDepth.count, screen.hallIndex + 1);
+    screenDepth.instanceMatrix.needsUpdate = true;
   }
 
   /**
@@ -828,10 +888,15 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
       return;
     }
     if (screen.fade > 0) {
-      halls.set(index, screen.hallMatrix);
+      halls.set(index, screen.hallMatrix, screen.stoneMatrix);
+      screenDepth.setMatrixAt(index, screen.depthMatrix);
     } else {
       halls.hide(index);
+      /* 深度替身也要一起撤：一份隐形但仍在写深度的平面会继续挡掉
+         它后面那些亭子的剪影，远处的柱子就会莫名其妙地穿不过去。 */
+      screenDepth.setMatrixAt(index, hiddenMatrix);
     }
+    screenDepth.instanceMatrix.needsUpdate = true;
   }
 
   /** 题头解析函数（语言切换时整体换掉，新加的屏风也用它） */
@@ -856,6 +921,19 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
   let disposed = false;
   /** 进入期间被临时改过层的灯，退出时还原 */
   const occluderObjects: THREE.Object3D[] = [];
+
+  /**
+   * 永远参与遮挡的实体：屏风自己的亭子（石台 / 木构件 / 瓦顶）。
+   *
+   * <p>不注册它们，遮挡 pass 就永远是空的——屏风是 CSS3D 元素，画在一切 WebGL
+   * 之上，柱子和上枋再真也切不掉它一条边，绕到侧面看就是"一块板贴在亭子照片上"。
+   * 城池其它实体（城墙、殿身）要按需追加，见 {@link setOccluders}。</p>
+   */
+  const baseOccluders: THREE.Object3D[] = [halls.stone, halls.wood, halls.tile];
+
+  /* 立刻跑一次：setOccluders 负责把光源补进遮挡层。漏了这步，遮挡实体在
+     camera.layers.set(1) 的 pass 里没有灯，会全部退化成纯黑剪影。 */
+  setOccluders([]);
 
   const width = () => host.clientWidth || window.innerWidth;
   const height = () => host.clientHeight || window.innerHeight;
@@ -1144,25 +1222,38 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
     }
   }
 
-  function setOccluders(objects: THREE.Object3D[]): void {
-    for (const obj of occluderObjects) {
-      obj.traverse((child) => child.layers.disable(OCCLUDER_LAYER));
-    }
-    occluderObjects.length = 0;
-    for (const obj of objects) {
-      obj.traverse((child) => {
-        child.layers.enable(OCCLUDER_LAYER);
-      });
-      occluderObjects.push(obj);
-    }
-    /* 遮挡 pass 用 camera.layers.set(1) 过滤，会把层 0 的光源一起滤掉，
-       结果是所有遮挡实体变成纯黑剪影（S0 踩过）。这里把所有灯都补上层 1。 */
+  /** 是否已把场景里的灯补进遮挡层（见 tagLights） */
+  let lightsTagged = false;
+
+  /**
+   * 把场景里所有灯补上遮挡层。
+   *
+   * <p>遮挡 pass 用 {@code camera.layers.set(1)} 过滤，会把层 0 的光源一起滤掉，
+   * 结果所有遮挡实体变成纯黑剪影（S0 踩过）。灯是在 createScreenLayer 之后才加进
+   * 场景的（city.ts 先建屏风层、再建光照），所以这步不能只在构造时做一次——
+   * 首帧渲染前还要再补一次。</p>
+   */
+  function tagLights(): void {
     scene.traverse((child) => {
       const light = child as THREE.Light;
       if (light.isLight) {
         light.layers.enable(OCCLUDER_LAYER);
       }
     });
+  }
+
+  function setOccluders(objects: THREE.Object3D[]): void {
+    for (const obj of occluderObjects) {
+      obj.traverse((child) => child.layers.disable(OCCLUDER_LAYER));
+    }
+    occluderObjects.length = 0;
+    for (const obj of [...baseOccluders, ...objects]) {
+      obj.traverse((child) => {
+        child.layers.enable(OCCLUDER_LAYER);
+      });
+      occluderObjects.push(obj);
+    }
+    tagLights();
   }
 
   /**
@@ -1259,10 +1350,23 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
       const bg = scene.background;
       const mask = camera.layers.mask;
       try {
+        if (!lightsTagged) {
+          tagLights();
+          lightsTagged = true;
+        }
         scene.background = null;
         camera.layers.set(OCCLUDER_LAYER);
+        /* autoClear 关掉，手动清一次：两趟 render 共用一份深度缓冲，
+           第一趟写进去的屏风深度不能被第二趟清掉。 */
+        occluder.autoClear = false;
+        occluder.clear();
+        /* 第一趟只写深度：每块屏风一张同尺寸平面（colorWrite=false）。
+           第二趟画遮挡实体，depthTest 会把"比屏风远"的实体剔掉——
+           于是柱子挡在屏风前时切掉它一条边，绕到屏风后面时亭子完整。 */
+        occluder.render(depthScene, camera);
         occluder.render(scene, camera);
       } finally {
+        occluder.autoClear = true;
         camera.layers.mask = mask;
         scene.background = bg;
       }
@@ -1310,8 +1414,7 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
         return { id: s.id, x: c.x, z: c.z, facing: s.facing(), front: s.isFront() };
       }),
       /* 亭子批的渲染状态：可见性、包围球、第一个实例的世界位置。
-         亭子看不见时，先看这三项就知道是"没写进去"还是"被剔除了"。 */
-      hallDebug: {
+         亭子看不见时，先看这三项就知道是"没写进去"还是"被剔除了"。 */      hallDebug: {
         visible: halls.wood.visible,
         count: halls.wood.count,
         verts: halls.wood.geometry.attributes.position?.count ?? -1,
@@ -1335,6 +1438,15 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
           const sc = new THREE.Vector3().setFromMatrixScale(m);
           return { x: p.x, y: p.y, z: p.z, s: sc.x };
         })(),
+      },
+      /* 遮挡 pass 状态：注册了多少实体、深度替身画了几块、遮罩画布尺寸。
+         "屏风被柱子穿透"时，先看这三项——objects 为 0 就是没注册，
+         depth 为 0 就是深度替身没写进去（遮罩会把屏风整块劈黑）。 */
+      occluderDebug: {
+        objects: occluderObjects.length,
+        depth: screenDepth.count,
+        canvasW: occluder.domElement.width,
+        canvasH: occluder.domElement.height,
       },
     }),
     relabelTitles,
@@ -1367,6 +1479,10 @@ export function createScreenLayer(options: ScreenLayerOptions): ScreenLayerHandl
       }
       screens.clear();
       halls.dispose();
+      depthScene.remove(screenDepth);
+      screenDepth.dispose();
+      depthGeo.dispose();
+      depthMat.dispose();
       scene.remove(screenShadows);
       screenShadows.dispose();
       shadowGeo.dispose();
