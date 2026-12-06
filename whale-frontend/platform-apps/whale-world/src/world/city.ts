@@ -88,6 +88,7 @@ import { createRoyalHallRanks } from './royal-hall-rank';
 import { createDistrictDecor } from './district-decor';
 import { createDistrictCourt } from './district-court';
 import { createDistrictLanes } from './district-lane';
+import { createDistrictMarket } from './district-market';
 import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
@@ -1419,7 +1420,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const postGeo = new THREE.BoxGeometry(0.9, 6.2, 0.9);
     const lintelGeo = new THREE.BoxGeometry(1, 1, 1); // 下面按坊宽缩放
 
-    DISTRICTS.forEach((dst) => {
+    DISTRICTS.forEach((dst, districtIndex) => {
       const g = new THREE.Group();
       g.position.set(dst.x, 0, dst.z);
       g.rotation.y = dst.yaw;
@@ -1499,6 +1500,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
           { stone: matStone, stoneDark: matWallDark, wood: matWood, roof: matWoodDark },
           { halfW: HW, halfD: HD },
           { detail: quality !== 'low' },
+        ),
+      );
+
+      /* 坊市氛围件（P2.5）：正房前补牌坊、摊棚、幌子、灯笼与拴马桩，
+         让主巷两侧不再是一大片空地。 */
+      g.add(
+        createDistrictMarket(
+          {
+            stone: matStone,
+            stoneDark: matWallDark,
+            wood: matWood,
+            woodDark: matWoodDark,
+            red: matRed,
+            gold: matGold,
+            lamp: matLantern,
+          },
+          { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W, variant: districtIndex },
         ),
       );
 
