@@ -132,6 +132,22 @@ describe('E / Enter 的目标选择', () => {
     ]);
   });
 
+  it('茶楼二层茶桌前按 E 喝茶；信匣、典籍与屏风依次优先', () => {
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyTea: true }), 'KeyE'))).toEqual([
+      'walk',
+      'drink-tea',
+    ]);
+    expect(
+      kinds(resolveKeyIntents(ctx({ hasNearbyTea: true, hasNearbyMail: true }), 'KeyE')),
+    ).toEqual(['walk', 'compose-mail']);
+    expect(
+      kinds(resolveKeyIntents(ctx({ hasNearbyTea: true, hasNearbyClassic: true }), 'KeyE')),
+    ).toEqual(['walk', 'read-classic']);
+    expect(kinds(resolveKeyIntents(ctx({ hasNearbyTea: true, indoor: true }), 'KeyE'))).toEqual([
+      'walk',
+    ]);
+  });
+
   it('殿内灯架前按 E 拨灯；屏风优先，殿外不触发', () => {
     expect(kinds(resolveKeyIntents(ctx({ indoor: true, hasNearbyLamp: true }), 'KeyE'))).toEqual([
       'walk',

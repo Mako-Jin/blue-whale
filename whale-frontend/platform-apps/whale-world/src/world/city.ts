@@ -116,6 +116,7 @@ import { mountMailPanel } from './mail-panel';
 import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
 import { createLanternFair } from './lantern-fair';
+import { createTeaHouse, heightAt as teaHouseHeightAt, teaSpot } from './tea-house';
 import { createMoat } from './moat';
 import { createWallDecor } from './wall-corner';
 import { createRingMarket } from './ring-market';
@@ -516,6 +517,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let nearbyLamp = false;
   /** 每帧算出的"殿内香炉是否在交互范围内"（P4.6） */
   let nearbyIncense = false;
+  /** 每帧算出的"茶楼二层茶桌是否在交互范围内"（P3.4） */
+  let nearbyTea = false;
   /** 南御道灯会：当晚是否已经提示过起灯（P4.5） */
   let lanternFairSeen = false;
   /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
@@ -1596,6 +1599,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   outerDecorGroup.add(lanternFair.statics);
   scene.add(lanternFair.glow);
   cleanups.push(lanternFair.dispose);
+
+  /* ---- 外城茶楼（P3.4 / P4.2 首批）：两层茶楼，外楼梯可上二层露台 ----
+   * 楼身与柜台只在地面层挡人，露台栏杆只在二层生效；heightAt 让玩家能真的上楼。 */
+  const teaHouse = createTeaHouse({
+    stone: matStone,
+    stoneDark: matWallDark,
+    wood: matWood,
+    woodDark: matWoodDark,
+    red: matRed,
+    gold: matGold,
+    roof: matRoyalRoof,
+    lamp: matLantern,
+  });
+  outerDecorGroup.add(teaHouse.statics);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
@@ -2687,6 +2704,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       classicPanel.close();
       mailPanel.toggle();
     },
+    drinkTea: () => {
+      showToast(ct('一盏新茶'), ct('临风坐下，看半城檐角'));
+    },
     toggleLamp: () => {
       indoorLightsOn = !indoorLightsOn;
       interior.setLights(indoorLightsOn);
@@ -2764,6 +2784,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         hasNearbyScreen: Boolean(nearbyScreen),
         hasNearbyClassic: nearbyClassic,
         hasNearbyMail: nearbyMail,
+        hasNearbyTea: nearbyTea,
         hasNearbyLamp: nearbyLamp,
         hasNearbyIncense: nearbyIncense,
         hasNearbyGate: Boolean(nearbyGate),
@@ -3493,6 +3514,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 是"看得见却走不过去"的经典来源。</p>
    * ========================================================================== */
   const BLOCKERS = createBlockers();
+  /* 茶楼楼身 / 柜台 / 露台栏杆 / 楼梯扶手：带高度区间，二层玩家可跨过楼身。
+     寻路网格建在 BLOCKERS 之后，地面层的茶楼仍会被当成障碍绕开。 */
+  BLOCKERS.push(...teaHouse.blockers);
 
   /* ==========================================================================
    * 14.5 殿内（S9）：每座殿都能走进去
@@ -3736,7 +3760,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const lim = OUTER - 4;
       player.pos.x = clamp(player.pos.x, -lim, lim);
       player.pos.z = clamp(player.pos.z, -lim, lim);
-      collide(player.pos);
+      collide(player.pos, player.pos.y);
 
       channel.report(player.pos.x, player.pos.z, player.yaw, player.speed);
       avatar.position.copy(player.pos);
@@ -3778,8 +3802,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       const lim = freeRoam ? 1e4 : OUTER - 4;
       player.pos.x = clamp(player.pos.x, -lim, lim);
       player.pos.z = clamp(player.pos.z, -lim, lim);
-      collide(player.pos);
-      player.pos.y = terrainHeight(player.pos.x, player.pos.z);
+      collide(player.pos, player.pos.y);
+      /* 茶楼台阶 / 露台优先，范围外回退地形高度（P4.2 可上楼） */
+      player.pos.y =
+        teaHouseHeightAt(player.pos.x, player.pos.z, player.pos.y) ??
+        terrainHeight(player.pos.x, player.pos.z);
     }
 
     // 走不动了就重算/放弃（必须在移动之后再判，否则第一帧就会被误判为卡住）
@@ -3798,8 +3825,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   /** 建筑碰撞：几何全部由 collision 模块按布局生成，这里只保留调用点 */
-  function collide(pos: { x: number; z: number }) {
-    resolveCollide(indoorActive ? interior.blockers() : BLOCKERS, pos);
+  function collide(pos: { x: number; z: number }, y = player.pos.y) {
+    resolveCollide(indoorActive ? interior.blockers() : BLOCKERS, pos, y);
   }
 
   /** 相机避让：落入墙体/建筑缓冲区则视为阻挡（殿内换成室内墙盒，缓冲收到 0.4 米） */
@@ -3830,7 +3857,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       indoor: indoorActive,
       outer: OUTER,
       blocked: camBlocked,
-      terrainHeight,
+      // 相机同样站上茶楼露台，避免机位穿进二层楼板
+      terrainHeight: (x, z) => teaHouseHeightAt(x, z, player.pos.y) ?? terrainHeight(x, z),
       dt,
       pos: camPos,
       targetPos: camTarget,
@@ -3953,6 +3981,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyHallEntry = null;
       nearbyClassic = false;
       nearbyMail = false;
+      nearbyTea = false;
       nearbyLamp = false;
       nearbyIncense = false;
       setPortalHint(false, '');
@@ -3972,6 +4001,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyGate = null;
       nearbyClassic = false;
       nearbyMail = false;
+      nearbyTea = false;
     } else {
       nearbyLamp = false;
       nearbyIncense = false;
@@ -3986,6 +4016,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         mailPanel.isOpen() ||
         Math.hypot(postStation.mail.x - player.pos.x, postStation.mail.z - player.pos.z) <=
           postStation.mail.radius;
+      // 茶桌在二层：脚高接近露台才算，站在楼下不会误触发
+      const tea = teaSpot();
+      nearbyTea =
+        player.pos.y > 2.6 && Math.hypot(tea.x - player.pos.x, tea.z - player.pos.z) <= tea.radius;
     }
     const portal = !indoorActive && nearestPortal && nearestPortalDist < 7 ? nearestPortal : null;
     if (!indoorActive && !nearbyScreen && !nearbyHallEntry && !portal) {
@@ -4000,6 +4034,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       classicOpen: nearbyClassic && classicPanel.isOpen(),
       mailTitle: nearbyMail ? ct('驿馆信匣') : null,
       mailOpen: nearbyMail && mailPanel.isOpen(),
+      teaTitle: nearbyTea ? ct('茶桌') : null,
       lampTitle: nearbyLamp ? ct('灯架') : null,
       lampOn: indoorLightsOn,
       incenseTitle: nearbyIncense ? ct('香炉') : null,

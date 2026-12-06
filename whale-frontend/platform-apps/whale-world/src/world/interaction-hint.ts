@@ -31,6 +31,8 @@ export interface InteractionHintInput {
   mailTitle: string | null;
   /** 寄信面板是否已打开（提示改为「收起」） */
   mailOpen?: boolean;
+  /** 外城茶楼二层茶桌的题名（已过词表） */
+  teaTitle: string | null;
   /** 殿内灯架题名（已过词表） */
   lampTitle: string | null;
   /** 殿内灯是否亮着（决定提示「拨暗」还是「拨亮」） */
@@ -135,6 +137,16 @@ export function pickInteractionHint(input: InteractionHintInput): InteractionHin
         : ctf('按 <b>E</b> 寄信 · {title}', {
             title: `<span>${input.mailTitle}</span>`,
           }),
+    };
+  }
+
+  /* 茶楼二层茶桌：信匣之后、殿门槛之前。茶楼在外城空档，不会与殿门槛同处一区。 */
+  if (input.teaTitle) {
+    return {
+      show: true,
+      html: ctf('按 <b>E</b> 喝茶 · {title}', {
+        title: `<span>${input.teaTitle}</span>`,
+      }),
     };
   }
 

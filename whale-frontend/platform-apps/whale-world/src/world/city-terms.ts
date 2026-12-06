@@ -599,6 +599,12 @@ export const CITY_TERMS: Record<string, string> = {
   香已熄灭: 'Incense out',
   '按 E 再点一次': 'Press E to light again',
 
+  // ---- 外城茶楼（P3.4）----
+  茶楼: 'Tea House',
+  茶桌: 'Tea Table',
+  一盏新茶: 'A Fresh Cup',
+  '临风坐下，看半城檐角': 'Sit a while and watch the rooftops.',
+
   // ---- 南御道灯会（P4.5）----
   灯会起灯: 'Lantern Fair Begins',
   南御道: 'South Imperial Way',
@@ -690,6 +696,8 @@ export const CITY_TEMPLATES: Record<string, string> = {
   // ---- 殿内香炉（P4.6）----
   '按 <b>E</b> 添香 · {title}': 'Press <b>E</b> to light incense · {title}',
   '按 <b>E</b> 熄香 · {title}': 'Press <b>E</b> to put out incense · {title}',
+  // ---- 外城茶楼（P3.4）----
+  '按 <b>E</b> 喝茶 · {title}': 'Press <b>E</b> for tea · {title}',
 };
 
 /**

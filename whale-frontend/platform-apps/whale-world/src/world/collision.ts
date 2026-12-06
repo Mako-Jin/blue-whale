@@ -27,9 +27,18 @@ import {
 /** 碰撞盒（hx/hz 为半长；带 yaw 时为绕中心旋转的盒，否则轴对齐） */
 export interface Blocker extends ColliderSpec {
   /** 语义标签，便于调试与后续按区域裁剪 */
-  kind: 'wall' | 'hall' | 'palace' | 'district' | 'wing' | 'scenery';
+  kind: 'wall' | 'hall' | 'palace' | 'district' | 'wing' | 'scenery' | 'tea';
   /** 绕 Y 轴旋转（弧度），缺省 0 表示轴对齐 */
   yaw?: number;
+  /**
+   * 生效高度区间（米，含端点）；缺省表示全高都挡。
+   *
+   * <p>可上楼建筑需要它：楼身只在地面层挡人，二层玩家可以跨过；露台栏杆
+   * 只在二层生效，不会拦住一层茶座。推挤与相机避让共用同一套盒，所以这里
+   * 只影响 {@link collide}（相机仍按全高避让，宁可多收镜也不穿墙）。</p>
+   */
+  yMin?: number;
+  yMax?: number;
 }
 
 /** 相机避让缓冲（米）：进入该范围即视为遮挡 */
@@ -133,11 +142,15 @@ export const WORLD_BOUND = CITY_GEOMETRY.outerWall - 1.5;
  *
  * @param blockers 碰撞盒
  * @param pos      待修正的位置（就地修改 x/z）
+ * @param y        角色脚高（米）：带 {@link Blocker.yMin}/{@link Blocker.yMax} 的盒
+ *                 只在该高度区间内生效，用于可上楼建筑的楼身与露台栏杆
  */
-export function collide(blockers: Blocker[], pos: { x: number; z: number }): void {
+export function collide(blockers: Blocker[], pos: { x: number; z: number }, y = 0): void {
   for (let iter = 0; iter < 2; iter += 1) {
     let moved = false;
     for (const b of blockers) {
+      if (b.yMin !== undefined && y < b.yMin) continue;
+      if (b.yMax !== undefined && y > b.yMax) continue;
       const dx = pos.x - b.x;
       const dz = pos.z - b.z;
 
