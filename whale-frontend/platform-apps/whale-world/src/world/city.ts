@@ -2221,6 +2221,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- 每帧推进 NPC 与其他玩家 ---- */
   function updateActors(dt: number) {
+    npcs.setViewer(player.pos.x, player.pos.z);
     npcs.update(dt, terrainHeight);
     channel.update(dt);
     syncPeerRigs(dt);

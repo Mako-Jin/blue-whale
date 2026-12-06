@@ -27,7 +27,8 @@ export const QUEST_TERMS: Record<string, string> = {
   '这便对了。往后主公进城，不必我引路。':
     'That is right. From now on you need no guide to enter the city.',
   '门吏的腰牌 · 过正门不必再验': 'Gatekeeper pass · no inspection at the main gate',
-  去户部牌坊下看一眼钱粮: 'Look at money and grain under the Revenue archway',
+  '进户部坊，绕到正房后院看粮道':
+    'Enter the Revenue district and walk round to the grain lane behind the main hall',
   去市舶司牌坊看市面上的买卖: 'See the market trade at the Maritime Trade archway',
   去礼部牌坊看仪典名册: 'Read the ceremony rolls at the Rites archway',
 

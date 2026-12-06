@@ -93,7 +93,9 @@ describe('ct 吃委托词表', () => {
   it('英文界面查表：标题、目标句、界面词', () => {
     stubLanguage('en-US');
     expect(ct('认得这城')).toBe('Know This City');
-    expect(ct('去户部牌坊下看一眼钱粮')).toBe('Look at money and grain under the Revenue archway');
+    expect(ct('进户部坊，绕到正房后院看粮道')).toBe(
+      'Enter the Revenue district and walk round to the grain lane behind the main hall',
+    );
     expect(ct('接下此事')).toBe('Accept');
   });
 

@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { DEFAULT_AVATAR, createAvatar } from './avatar';
 import type { AvatarHandle, AvatarParams } from './avatar';
 import type { NpcChatPersona } from './npcchat';
+import { DISTRICTS } from './layout';
 
 export interface NpcDef {
   id: string;
@@ -50,11 +51,13 @@ export interface NpcSystem {
   setWet: (amount: number) => void;
   /** 当前伞的透明度（0 = 收着）：给探针断言用，正常逻辑不该读它 */
   wetOpacity: () => number;
+  /** 玩家位置：58 米外的 NPC 整组隐藏，避免 23 个 NPC 的 draw call 常驻 */
+  setViewer: (x: number, z: number) => void;
   update: (dt: number, groundAt: (x: number, z: number) => number) => void;
   dispose: () => void;
 }
 
-export const NPCS: NpcDef[] = [
+const BASE_NPCS: NpcDef[] = [
   {
     id: 'guard-wei',
     name: '卫临',
@@ -301,6 +304,139 @@ export const NPCS: NpcDef[] = [
   },
 ];
 
+/** 十二坊掌柜/书吏：一坊一人，站在坊门内前庭，负责把本坊业务说清楚 */
+const STEWARDS: Record<
+  string,
+  { name: string; role: string; brief: string; lines: string[]; robe: string }
+> = {
+  'hubu-hall': {
+    name: '钱衡',
+    role: '户部主事',
+    brief:
+      '掌钱粮出入与经营总账：成本、库存、利润口径都归他；能查 ERP 经营看板、单据与库存。',
+    lines: ['粮仓今日刚盘过，主公要看哪一本账？', '钱粮的事，差一升一合都得记。', '仓廪实，心里才不慌。'],
+    robe: '#7a5a2f',
+  },
+  'jiangzuo-bureau': {
+    name: '鲁墨',
+    role: '匠作主事',
+    brief: '掌物料、BOM 与图纸版本：城里的匠作都按他的图下料；能查 PDM 物料、BOM 与图纸。',
+    lines: ['这张图是第三版，主公别看旧的那张。', '墨斗一弹，线就直了。', '料没到齐，工就开不了。'],
+    robe: '#4f5f6b',
+  },
+  'yingzao-bureau': {
+    name: '墨规',
+    role: '营造主事',
+    brief: '掌在建项目与工期：哪处脚手架该拆、哪段逾期，都记在他的册上；能查 PM 项目与迭代。',
+    lines: ['东边那段工期紧，主公得空去看看。', '脚手架搭起来容易，拆下来要稳。', '逾期一日，账上就多一笔。'],
+    robe: '#5b4a38',
+  },
+  'mengfu-hall': {
+    name: '唐固',
+    role: '盟府主事',
+    brief: '掌契约与盟誓：条款、履约与到期日由他核对；能查合同台账、履约与到期提醒。',
+    lines: ['盟书在此，主公要核哪一条？', '白纸黑字，落印才算数。', '快到期的约，我都提前记着。'],
+    robe: '#6b3a3a',
+  },
+  'xuanfu-court': {
+    name: '周宁',
+    role: '宣抚主事',
+    brief: '掌宣抚与党建指标：各坊的宣讲、民情与指标都汇到他这里；能查党建指标与宣抚记录。',
+    lines: ['各坊的民情，今日刚汇总。', '宣抚不是传话，是把事办成。', '指标好看不好看，都要如实报。'],
+    robe: '#3f5a4a',
+  },
+  'gongbu-hall': {
+    name: '铁山',
+    role: '工部主事',
+    brief: '掌生产、质量与设备：今日哪条线在跑、哪台设备停了，他最先知道；能查 MES 看板。',
+    lines: ['炉火正旺，主公来得巧。', '设备停一盏灯，我这儿就少一炉。', '质量的事，不能等明天再说。'],
+    robe: '#6b4a2f',
+  },
+  'libu-hall': {
+    name: '陆简',
+    role: '吏部主事',
+    brief: '掌在册、考勤与调动：谁没来、谁该升，都从他这本册子过；能查 OA 考勤与人事档案。',
+    lines: ['今日缺卡的名单，我还没合上。', '考勤是小事，人心是大事。', '调动一纸文书，得走完才算。'],
+    robe: '#3f5570',
+  },
+  'libu-ritual-hall': {
+    name: '季常',
+    role: '礼部主事',
+    brief: '掌仪典、商机与客户：大朝排班与本月赢单都在他手里；能查 CRM 销售看板与商机。',
+    lines: ['大朝的位次已排好。', '礼数到了，生意才好谈。', '本月赢单，还差最后两笔。'],
+    robe: '#7a3a48',
+  },
+  'bingbu-hall': {
+    name: '韩锋',
+    role: '兵部主事',
+    brief: '掌设备与哨探：在线率、遥测断流与待回指令都报到他这里；能查 IoT 设备与告警。',
+    lines: ['北面两台哨探昨夜断过一回。', '设备在线，心里才踏实。', '待回的指令，我压着没敢忘。'],
+    robe: '#4a4f5a',
+  },
+  'hanlin-academy': {
+    name: '苏墨',
+    role: '翰林学士',
+    brief: '掌文书、空间与审批：城里写出来的每一页都从他案头过；能查文档空间、审批与回收站。',
+    lines: ['这一稿还在等批。', '好文章是改出来的，不是急出来的。', '回收站里的东西，也要有人管。'],
+    robe: '#5a4a6b',
+  },
+  'xingtan-hall': {
+    name: '颜开',
+    role: '杏坛祭酒',
+    brief: '掌学宫与课业：在册学员、课程覆盖与考试通过率都由他统计；能查 LMS 学习看板。',
+    lines: ['讲堂鼓一响，学生就该到了。', '课开了，还得有人真学。', '考试不是目的，学会才是。'],
+    robe: '#3f5f5a',
+  },
+  'shibosi-hall': {
+    name: '海生',
+    role: '市舶主事',
+    brief: '掌订单、商品与商城运营：哪条船来货、哪笔订单未发，他都清楚；能查商城订单与商品。',
+    lines: ['南边的船今日靠岸。', '货好，客自然回头。', '订单未发，我比客人还急。'],
+    robe: '#3a5a6b',
+  },
+};
+
+/**
+ * 十二坊掌柜/书吏的世界站位：坊门内前庭左侧，面朝坊门。
+ *
+ * <p>坊的局部坐标 +z 朝城心（坊门方向），x 为切向；站位取 (-3.0, 9.8)，
+ * 避开右侧 +2.04 米的业务屏风与 ±5.6 米的石槽小树。世界坐标按坊的
+ * `rotation.y` 旋转，与 `city.ts` 的坊组变换同口径。</p>
+ */
+const DISTRICT_NPCS: NpcDef[] = DISTRICTS.flatMap((d) => {
+  const steward = STEWARDS[d.nodeKey];
+  if (!steward) return [];
+  const lx = -3.0;
+  const lz = 9.8;
+  const cos = Math.cos(d.yaw);
+  const sin = Math.sin(d.yaw);
+  const x = d.x + lx * cos + lz * sin;
+  const z = d.z - lx * sin + lz * cos;
+  return [
+    {
+      id: `steward-${d.nodeKey}`,
+      name: steward.name,
+      role: steward.role,
+      place: `${d.name}·前庭`,
+      brief: steward.brief,
+      route: [[x, z]] as Array<[number, number]>,
+      yaw: d.yaw,
+      speed: 0,
+      lines: steward.lines,
+      appearance: {
+        robe: steward.robe,
+        hairStyle: 1,
+        accessory: 1,
+        beard: true,
+        height: 1.0,
+        build: 1.0,
+      },
+    },
+  ];
+});
+
+export const NPCS: NpcDef[] = [...BASE_NPCS, ...DISTRICT_NPCS];
+
 /**
  * 造一把伞。
  *
@@ -342,6 +478,11 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
   const umbrellas: Array<{ group: THREE.Group; mats: THREE.MeshStandardMaterial[] }> = [];
   /** 最近一次 setWet 的值；探针读它，避免去翻场景图判断"伞有没有撑开" */
   let wetAmount = 0;
+  /** 玩家位置：58 米外的 NPC 不绘制也不推进，和名牌淡出口径一致 */
+  let viewerX = 0;
+  let viewerZ = 0;
+  let viewerSet = false;
+  const CULL_SQ = 58 * 58;
 
   for (const def of list) {
     const params: AvatarParams = { ...DEFAULT_AVATAR, name: def.name, ...def.appearance };
@@ -383,8 +524,20 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
       }
     },
     wetOpacity: () => wetAmount,
+    setViewer(x, z) {
+      viewerX = x;
+      viewerZ = z;
+      viewerSet = true;
+    },
     update(dt, groundAt) {
       for (const npc of runtimes) {
+        if (viewerSet) {
+          const dx = npc.pos.x - viewerX;
+          const dz = npc.pos.z - viewerZ;
+          const visible = dx * dx + dz * dz <= CULL_SQ;
+          npc.handle.group.visible = visible;
+          if (!visible) continue;
+        }
         // 对话中：原地停步（仍要贴地），否则玩家一路追着气泡跑
         if (npc.hold) {
           npc.speed = Math.max(0, npc.speed - dt * 8);

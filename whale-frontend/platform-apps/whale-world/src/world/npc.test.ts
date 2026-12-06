@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DISTRICTS } from './layout';
 import { NPCS, createNpcs } from './npc';
 
 describe('皇城仪仗与侍卫站位（P1.9）', () => {
@@ -20,6 +21,40 @@ describe('皇城仪仗与侍卫站位（P1.9）', () => {
     const names = NPCS.map((n) => n.name);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(names).size).toBe(names.length);
+  });
+});
+
+describe('十二坊掌柜/书吏（P2.6）', () => {
+  it('每坊一名单点站位的掌柜，落在坊门内前庭', () => {
+    const stewards = NPCS.filter((n) => n.id.startsWith('steward-'));
+    expect(stewards).toHaveLength(DISTRICTS.length);
+    for (const district of DISTRICTS) {
+      const def = NPCS.find((n) => n.id === `steward-${district.nodeKey}`);
+      expect(def, district.nodeKey).toBeDefined();
+      if (!def) continue;
+      expect(def.route).toHaveLength(1);
+      expect(def.speed).toBe(0);
+      const [x, z] = def.route[0];
+      // 局部站位 (-3.0, 9.8) 距坊心 10.25 米，必须在坊域内
+      expect(Math.hypot(x - district.x, z - district.z)).toBeLessThan(12);
+    }
+  });
+
+  it('58 米外的 NPC 整组隐藏，走近后恢复', () => {
+    const def = NPCS.find((n) => n.id === 'guard-lu');
+    expect(def).toBeDefined();
+    if (!def) return;
+    const npcs = createNpcs([def]);
+    try {
+      npcs.setViewer(0, 0);
+      npcs.update(0.16, () => 0);
+      expect(npcs.list[0].handle.group.visible).toBe(true);
+      npcs.setViewer(200, 200);
+      npcs.update(0.16, () => 0);
+      expect(npcs.list[0].handle.group.visible).toBe(false);
+    } finally {
+      npcs.dispose();
+    }
   });
 });
 

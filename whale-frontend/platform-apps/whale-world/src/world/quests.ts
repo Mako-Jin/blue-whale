@@ -19,6 +19,8 @@
  * </ul>
  * ========================================================================== */
 
+import { DISTRICTS } from './layout';
+
 export type QuestState = 'available' | 'active' | 'ready' | 'done';
 
 /** 一步目标：走到 (x,z) 的 radius 米内 */
@@ -52,11 +54,31 @@ export interface QuestDef {
 }
 
 /**
+ * 坊内局部坐标 → 世界坐标（与 city.ts 的坊组 rotation.y 同口径）。
+ *
+ * @param nodeKey 坊的节点 key
+ * @param lx 切向偏移
+ * @param lz 朝坊门方向偏移
+ * @returns 世界坐标；找不到该坊时退回原点
+ */
+function districtPoint(nodeKey: string, lx: number, lz: number): { x: number; z: number } {
+  const d = DISTRICTS.find((item) => item.nodeKey === nodeKey);
+  if (!d) return { x: 0, z: 0 };
+  const cos = Math.cos(d.yaw);
+  const sin = Math.sin(d.yaw);
+  return { x: d.x + lx * cos + lz * sin, z: d.z - lx * sin + lz * cos };
+}
+
+/** 户部坊后院粮道：从坊门进去要绕过正房才能到，不能站在门口一接就完成 */
+const HUBU_BACK = districtPoint('hubu-hall', 0, -8.8);
+
+/**
  * 四件委托，各占一块城。
  *
  * <p>坐标直接取自 city-layout：户部 (26, 62.8)、市舶司 (-26, 62.8)、礼部 (26, -62.8)、
  * 兵部 (-26, -62.8)、数枢殿 (0, -2)、三道门洞都在御道 x≈0 上（皇城 22 / 内城 48 / 外城 92）。
- * 乐坊戏台坐标取自 yuefang-stage.ts 的 YUEFANG_STAGE（75°, r=92）。</p>
+ * 乐坊戏台坐标取自 yuefang-stage.ts 的 YUEFANG_STAGE（75°, r=92）。
+ * P2.6 起「认得这城」的户部一处落到坊内后院，玩家必须穿坊门、绕正房。</p>
  */
 export const QUESTS: QuestDef[] = [
   {
@@ -70,7 +92,13 @@ export const QUESTS: QuestDef[] = [
     done: '这便对了。往后主公进城，不必我引路。',
     reward: '门吏的腰牌 · 过正门不必再验',
     steps: [
-      { kind: 'visit', x: 26.02, z: 62.82, radius: 11, label: '去户部牌坊下看一眼钱粮' },
+      {
+        kind: 'visit',
+        x: HUBU_BACK.x,
+        z: HUBU_BACK.z,
+        radius: 3.5,
+        label: '进户部坊，绕到正房后院看粮道',
+      },
       { kind: 'visit', x: -26.02, z: 62.82, radius: 11, label: '去市舶司牌坊看市面上的买卖' },
       { kind: 'visit', x: 26.02, z: -62.82, radius: 11, label: '去礼部牌坊看仪典名册' },
     ],
