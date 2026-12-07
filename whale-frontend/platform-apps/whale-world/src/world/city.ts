@@ -61,7 +61,7 @@ import { createSky } from './env-sky';
 import { SEASON_GROUND_TINT, crownColor } from './climate';
 import { createWeatherFx } from './weather-fx';
 import { createCityDayNight } from './city-daynight';
-import { createCityPortals, type PortalEntry } from './city-portals';
+import { createCityPortals, createPortalFocus, type PortalEntry } from './city-portals';
 import { SEASONS, WEATHER } from './hud-text';
 import { createCityHud } from './city-hud';
 import { createPortalUi } from './city-portal-ui';
@@ -448,9 +448,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let domFocused = false;
   /** 每帧算出的"脚下最近的屏风"，供 E 键与提示条复用 */
   let nearbyScreen: ScreenHandle | null = null;
-  /** 每帧算出的"脚下最近的传送门"与距离（提示条按优先级裁决，见 updateInteractionHint） */
-  let nearestPortal: PortalEntry | null = null;
-  let nearestPortalDist = Infinity;
   /** 每帧算出的"脚下最近的城门楼"（S5/T5.10）：只有地标，没有内页 */
   let nearbyGate: NearestGate | null = null;
   /** 每帧算出的"学园阅读案是否在交互范围内"（P3.7） */
@@ -2374,33 +2371,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  const _pulseMat = new THREE.Matrix4();
-  const _pulseVec = new THREE.Vector3();
-  function updatePortals(dt: number) {
-    let nearest = null;
-    let nearestDist = 1e9;
-    portalDiscUTime.value += dt * 1.6;
-    for (let i = 0; i < portals.length; i++) {
-      const p = portals[i];
-      // 脉动只写实例矩阵：原逐 mesh scale/rotation 降为 1 次 draw call 内的矩阵更新
-      const s = 1 + Math.sin(clock.t * 2 + i) * 0.03;
-      _pulseVec.setScalar(s);
-      _pulseMat.copy(portalRingBase[i]).scale(_pulseVec);
-      portalRingMesh.setMatrixAt(i, _pulseMat);
-
-      const d = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-      if (d < nearestDist) {
-        nearestDist = d;
-        nearest = p;
-      }
-      p.near = d < 9;
-    }
-    portalRingMesh.instanceMatrix.needsUpdate = true;
-    /* 这里只记"最近的传送门是谁"，不再直接写提示条：
-       提示条只有一条，谁该占它由 updateInteractionHint 统一裁决。 */
-    nearestPortal = nearest;
-    nearestPortalDist = nearestDist;
-  }
+  /* 传送门脉动与「最近门 / 9 米标记」收口到 city-portals.ts 的 createPortalFocus
+     （P5.2 第二十六片）：矩阵回写、纹盘 uTime、距离判定必须同一帧算，
+     否则会出现"光环亮着但按 E 没反应"。 */
+  const portalFocus = createPortalFocus({
+    portals,
+    ringMesh: portalRingMesh,
+    ringBase: portalRingBase,
+    discUTime: portalDiscUTime,
+    playerPos: () => player.pos,
+    time: () => clock.t,
+  });
 
   /* 交互提示条的唯一裁决者（S5/T5.10 收口）。
      优先级：屏风（4.6m）> 传送门（7m）> 城门楼（11m）。
@@ -2484,7 +2465,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyTea =
         player.pos.y > 2.6 && Math.hypot(tea.x - player.pos.x, tea.z - player.pos.z) <= tea.radius;
     }
-    const portal = !indoorSession.active() && nearestPortal && nearestPortalDist < 7 ? nearestPortal : null;
+    /* 最近门与 9 米标记由 portalFocus 每帧算好（见 createPortalFocus）；
+       这里只按提示条的 7 米口径取用。 */
+    const nearPortal = portalFocus.nearest();
+    const portal =
+      !indoorSession.active() && nearPortal && portalFocus.nearestDist() < 7 ? nearPortal : null;
     if (!indoorSession.active() && !nearbyScreen && !nearbyHallEntry && !portal) {
       nearbyGate = nearestGate(player.pos.x, player.pos.z);
     }
@@ -2691,7 +2676,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (!screenBusy && !hallActive) updateCamera(dt);
     if (!indoorSession.active()) {
       updateWhale(dt);
-      updatePortals(dt);
+      portalFocus.update(dt);
     }
     updateInteractionHint();
     updateHUD();

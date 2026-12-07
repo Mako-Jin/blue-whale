@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createCityPortals } from './city-portals';
+import {
+  DISC_TIME_RATE,
+  PORTAL_NEAR,
+  RING_PULSE,
+  createCityPortals,
+  createPortalFocus,
+} from './city-portals';
 import type { PlacedPalace } from './city-palaces';
 import { MAIN_PORTAL } from './layout';
 
@@ -72,5 +78,75 @@ describe('传送门数据与装配（P5.2 第十九片）', () => {
       stone: new THREE.MeshBasicMaterial(),
     });
     expect(scene.children).toHaveLength(4);
+  });
+});
+
+describe('传送门逐帧焦点（P5.2 第二十六片）', () => {
+  function build() {
+    const { portals, ringMesh, ringBase, discUTime } = createCityPortals({
+      scene: new THREE.Scene(),
+      palaces: [palace(10, 20, 0x33ccff, 0.5)],
+      stone: new THREE.MeshBasicMaterial(),
+    });
+    const clockRef = { t: 0 };
+    const pos = { x: 10, z: 20 };
+    const focus = createPortalFocus({
+      portals,
+      ringMesh,
+      ringBase,
+      discUTime,
+      playerPos: () => pos,
+      time: () => clockRef.t,
+    });
+    return { portals, ringMesh, ringBase, discUTime, focus, pos, clockRef };
+  }
+
+  it('最近的按距离选，9 米内才打 near 标记', () => {
+    const { portals, focus, pos } = build();
+    pos.x = 10;
+    pos.z = 20;
+    focus.update(0.016);
+    expect(focus.nearest()).toBe(portals[1]);
+    expect(focus.nearestDist()).toBeCloseTo(0, 9);
+    expect(portals[1].near).toBe(true);
+
+    /* 往宫殿门东侧挪 8.5 米：仍在 9 米内，但不再是 0 距离 */
+    pos.x = 18.5;
+    focus.update(0.016);
+    expect(portals[1].near).toBe(true);
+    expect(focus.nearestDist()).toBeCloseTo(8.5, 9);
+
+    /* 再挪 1 米就出圈；主门在城北，两座都不该被误标 */
+    pos.x = 19.5;
+    focus.update(0.016);
+    expect(portals[1].near).toBe(false);
+    expect(PORTAL_NEAR).toBe(9);
+  });
+
+  it('脉动写进实例矩阵，相位按门序号错开', () => {
+    const { focus, ringMesh, ringBase, clockRef } = build();
+    clockRef.t = 1;
+    focus.update(0.25);
+
+    const actual = new THREE.Matrix4();
+    const scale = new THREE.Vector3();
+    const expected = [1 + Math.sin(2) * RING_PULSE, 1 + Math.sin(3) * RING_PULSE];
+    for (let i = 0; i < 2; i++) {
+      ringMesh.getMatrixAt(i, actual);
+      scale.setFromMatrixScale(actual);
+      expect(scale.x).toBeCloseTo(expected[i], 6);
+      // 与「基准矩阵 × 脉动」逐元素一致：位置不能被脉动带跑
+      const want = ringBase[i].clone().scale(new THREE.Vector3().setScalar(expected[i]));
+      expect(actual.elements[12]).toBeCloseTo(want.elements[12], 6);
+      expect(actual.elements[13]).toBeCloseTo(want.elements[13], 6);
+      expect(actual.elements[14]).toBeCloseTo(want.elements[14], 6);
+    }
+  });
+
+  it('纹盘时间按倍率推进', () => {
+    const { focus, discUTime } = build();
+    discUTime.value = 1;
+    focus.update(0.5);
+    expect(discUTime.value).toBeCloseTo(1 + 0.5 * DISC_TIME_RATE, 9);
   });
 });

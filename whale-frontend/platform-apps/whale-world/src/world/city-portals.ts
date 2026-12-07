@@ -87,3 +87,78 @@ export function createCityPortals(options: CityPortalsOptions): CityPortalsHandl
   const { ringMesh, discUTime, ringBase } = buildPortals(scene, portals, stone);
   return { portals, ringMesh, discUTime, ringBase };
 }
+
+/** 光环脉动幅度（±3%）：再大门环会撞到门柱，再小看不出"门是活着的" */
+export const RING_PULSE = 0.03;
+
+/** 「站在这座门跟前」的半径（米）：门上给 E 键与高亮用，比提示条的 7 米宽 */
+export const PORTAL_NEAR = 9;
+
+/** 纹盘 uTime 的推进速率（每秒）：略快于真实时间，水纹才看得出在流 */
+export const DISC_TIME_RATE = 1.6;
+
+export interface PortalFocusDeps {
+  portals: PortalEntry[];
+  /** 光环实例：每帧写脉动矩阵（同一次 draw call，比逐 mesh scale 便宜得多） */
+  ringMesh: {
+    instanceMatrix: { needsUpdate: boolean };
+    setMatrixAt(index: number, matrix: THREE.Matrix4): unknown;
+  };
+  /** 每座门光环的基准矩阵（含位置与基础缩放） */
+  ringBase: THREE.Matrix4[];
+  discUTime: { value: number };
+  /** 玩家位置（每帧读） */
+  playerPos: () => { x: number; z: number };
+  /** 世界时间（秒）：脉动相位按门序号错开，12 座门才不会同频呼吸 */
+  time: () => number;
+}
+
+export interface PortalFocus {
+  /** 每帧推进：写脉动矩阵、纹盘时间，并重算最近门与 `near` 标记 */
+  update(dt: number): void;
+  /** 最近的门（可能是几十米外那座，是否可用由提示条按 7 米再判） */
+  nearest(): PortalEntry | null;
+  nearestDist(): number;
+}
+
+/**
+ * 传送门的逐帧焦点（Phase 5.2 第二十六片，自 city.ts 主循环抽出）。
+ *
+ * <p>三件事挤在一段循环里：回写实例矩阵（脉动）、推进纹盘 uTime、以及"最近的是
+ * 哪座门 / 哪几座在 9 米内"。后者是提示条与 E 键共用的输入，必须与脉动同一帧算，
+ * 否则会出现"光环亮着但按 E 没反应"。抽出来之后这三件在单测里都能用真实
+ * InstancedMesh 验，不必起整个城。</p>
+ */
+export function createPortalFocus(deps: PortalFocusDeps): PortalFocus {
+  let near: PortalEntry | null = null;
+  let nearDist = Infinity;
+  const pulseMat = new THREE.Matrix4();
+  const pulseVec = new THREE.Vector3();
+
+  const update = (dt: number): void => {
+    const pos = deps.playerPos();
+    const t = deps.time();
+    let best: PortalEntry | null = null;
+    let bestDist = 1e9;
+    deps.discUTime.value += dt * DISC_TIME_RATE;
+
+    for (let i = 0; i < deps.portals.length; i++) {
+      const p = deps.portals[i];
+      pulseVec.setScalar(1 + Math.sin(t * 2 + i) * RING_PULSE);
+      pulseMat.copy(deps.ringBase[i]).scale(pulseVec);
+      deps.ringMesh.setMatrixAt(i, pulseMat);
+
+      const d = Math.hypot(pos.x - p.x, pos.z - p.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = p;
+      }
+      p.near = d < PORTAL_NEAR;
+    }
+    deps.ringMesh.instanceMatrix.needsUpdate = true;
+    near = best;
+    nearDist = bestDist;
+  };
+
+  return { update, nearest: () => near, nearestDist: () => nearDist };
+}
