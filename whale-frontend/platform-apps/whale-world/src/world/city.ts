@@ -105,17 +105,15 @@ import { createCityMovement } from './city-movement';
 import { createCityWater } from './city-water';
 import { createCityGround } from './city-ground';
 import { createCityFortifications } from './city-fortifications';
+import { createCityPalaces } from './city-palaces';
 
-import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
+import { faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
-import { createRoyalHallRanks } from './royal-hall-rank';
 import { createDistrictDecor } from './district-decor';
 import { createDistrictCourt } from './district-court';
 import { createDistrictLanes } from './district-lane';
 import { createDistrictMarket } from './district-market';
-import { createOuterDecor } from './outer-decor';
 import { createOuterPaths } from './outer-paths';
-import { createOuterZone } from './outer-zone';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
 import { createShadowPlay } from './shadow-play';
 import { createObservatory } from './observatory';
@@ -165,13 +163,7 @@ import {
 } from './autowalk';
 import { createWalkMarker } from './walk-marker';
 import { createLampField } from './night-lamps';
-import {
-  MODEL_BASE,
-  createSwapBatch,
-  loadModelBatch,
-  mountSwapBatch,
-  regSwap,
-} from './city-assets';
+import { MODEL_BASE, loadModelBatch, mountSwapBatch } from './city-assets';
 import {
   createWhalePet,
   whaleChatDelay,
@@ -815,21 +807,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      reprojectBoxUV / loadModelBatch / regSwap / mountSwapBatch。换皮不换骨——
      碰撞、寻路、屏风锚点仍走 city-layout.json，匾额（i18n 动态纹理）不烘进模型。 */
 
-  /**
-   * 建造一座宫殿。
-   * @param cfg 坐标、面宽/进深、配色、朝向与缩放（取自 city-layout.json）
-   */
-  /* 殿宇几何见 palace.ts（换模失败与 low 档的兜底形态）；这里只固定工厂口径：
-     盒体与材质必须走城里的 box()/M()，否则砖石纹与相邻建筑对不上。 */
-  const createPalace = (cfg: PalaceConfigLike & { nodeKey?: string }) =>
-    createPalaceImpl(cfg, {
-      box,
-      material: M,
-      plaqueTexture,
-      stone: matStone,
-      gold: matGold,
-    });
-
   /* ---- 皇城 ---- */
   const palaceGroup = new THREE.Group();
   palaceGroup.name = 'static-palace';
@@ -889,137 +866,31 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     ),
   );
 
-  // 主殿：数枢殿 → 核心数据（参数来自 city-layout.json）
-  const mainHall = createPalace({
-    nodeKey: MAIN_HALL.nodeKey,
-    x: MAIN_HALL.x,
-    z: MAIN_HALL.z,
-    w: MAIN_HALL.w,
-    d: MAIN_HALL.d,
-    name: MAIN_HALL.name,
-    roof: MAIN_HALL.roof,
-    body: MAIN_HALL.body,
-    scale: MAIN_HALL.scale,
-    yaw: MAIN_HALL.yaw,
-    baseTiers: 3,
-  });
-  palaceGroup.add(mainHall);
-
-  // S9/P2 资产换模登记：全部殿宇按 nodeKey 查注册表，同文件实例合并成一批
-  const swapByUrl = createSwapBatch();
-  const swap = (nodeKey: string | undefined, yaw: number, x: number, z: number, g: THREE.Group) =>
-    regSwap(swapByUrl, nodeKey, yaw, x, z, g);
-  swap(MAIN_HALL.nodeKey, MAIN_HALL.yaw, MAIN_HALL.x, MAIN_HALL.z, mainHall);
-
-  // 皇城内配殿
-  SIDE_HALLS.forEach((hall) => {
-    const g = createPalace({
-      nodeKey: hall.nodeKey,
-      x: hall.x,
-      z: hall.z,
-      w: hall.w,
-      d: hall.d,
-      name: hall.name,
-      roof: hall.roof,
-      body: hall.body,
-      scale: hall.scale,
-      yaw: hall.yaw,
-    });
-    palaceGroup.add(g);
-    swap(hall.nodeKey, hall.yaw, hall.x, hall.z, g);
-  });
-
-  /* ---- 八中枢殿外立面分级（P1.5）：北四殿补高台基 / 五间前廊 / 腰檐，
-     南四殿保持原样；纯装饰不进碰撞，按材质合批约 5 个 draw call。 ---- */
-  palaceGroup.add(
-    createRoyalHallRanks(
-      SIDE_HALLS,
-      {
-        stone: matStone,
-        red: matRed,
-        redDark: matRedDark,
-        gold: matGold,
-        roof: matSideRoof,
-      },
-      { detail: quality !== 'low' },
-    ),
-  );
-
-  /* ---- 内城十二坊（对应业务子系统，坐标与配色来自 city-layout.json） ---- */
-  const RING_R = CITY_GEOMETRY.ringRoadRadius;
-  // 有坊墙的才是内城；其余 PALACES 即外城九处，需要入口氛围件
-  const innerKeys = new Set(DISTRICTS.map((d) => d.nodeKey));
-  /* 外城四区（P3.1）：同区复用一块区名牌材质，合批后九处只多 4 个网格 */
-  const zoneSigns = new Map<string, THREE.Material>();
-  const zoneSign = (name: string): THREE.Material => {
-    const cached = zoneSigns.get(name);
-    if (cached) return cached;
-    const mat = new THREE.MeshBasicMaterial({ map: plaqueTexture(name), toneMapped: false });
-    zoneSigns.set(name, mat);
-    return mat;
-  };
-  const zoneMats = {
-    zone: {
-      entertainment: matZoneEntertain,
-      courier: matZoneCourier,
-      observatory: matZoneObserve,
-      academy: matZoneAcademy,
+  /* ---- 宫殿放置（P5.2 第十三片）：主殿 / 皇城配殿 / 八中枢分级 / 内城十二坊
+     与外城九处入口氛围件，一次性落位并登记换模，实现在 city-palaces.ts。 ---- */
+  const { palaces, swapByUrl } = createCityPalaces({
+    palaceGroup,
+    outerDecorGroup,
+    box,
+    material: M,
+    plaqueTexture,
+    materials: {
+      stone: matStone,
+      gold: matGold,
+      red: matRed,
+      redDark: matRedDark,
+      wood: matWood,
+      lamp: matLantern,
+      wallDark: matWallDark,
+      sideRoof: matSideRoof,
+      zoneEntertain: matZoneEntertain,
+      zoneCourier: matZoneCourier,
+      zoneObserve: matZoneObserve,
+      zoneAcademy: matZoneAcademy,
     },
-    edge: matWallDark,
-    wood: matWood,
-    gold: matGold,
-  };
-  const palaces: Array<(typeof PALACES)[number] & { group: THREE.Object3D }> = [];
-  PALACES.forEach((p) => {
-    const g = createPalace({
-      nodeKey: p.nodeKey,
-      x: p.x,
-      z: p.z,
-      w: p.w,
-      d: p.d,
-      name: p.name,
-      roof: p.roof,
-      body: p.body,
-      scale: p.scale,
-      yaw: p.yaw,
-    });
-    palaceGroup.add(g);
-    palaces.push({ ...p, group: g });
-    swap(p.nodeKey, p.yaw, p.x, p.z, g);
-
-    if (!innerKeys.has(p.nodeKey)) {
-      // 外城入口氛围件按殿的同一位姿落世界坐标，单独成组等末尾合批
-      const decor = new THREE.Group();
-      decor.position.set(p.x, 0, p.z);
-      decor.rotation.y = p.yaw;
-      decor.add(
-        createOuterDecor(
-          {
-            stone: matStone,
-            stoneDark: matWallDark,
-            wood: matWood,
-            red: matRed,
-            gold: matGold,
-            lamp: matLantern,
-          },
-          { nodeKey: p.nodeKey, w: p.w, d: p.d, scale: p.scale },
-        ),
-      );
-      /* 外城四区（P3.1）：地面色块 + 两侧矮栏 + 区旗，前后留空不切断环路 */
-      decor.add(
-        createOuterZone(
-          zoneMats,
-          {
-            nodeKey: p.nodeKey,
-            halfW: ((p.w + 9) / 2) * p.scale,
-            halfD: ((p.d + 9) / 2) * p.scale,
-          },
-          { sign: zoneSign },
-        ),
-      );
-      outerDecorGroup.add(decor);
-    }
+    detail: quality !== 'low',
   });
+  const RING_R = CITY_GEOMETRY.ringRoadRadius;
 
   /* ---- 外城接驳路：入口石 → 殿前台基，靠城心一侧立指路牌 ---- */
   outerDecorGroup.add(
