@@ -1,13 +1,28 @@
 /**
- * 殿内会话（Phase 5.2 第八片，先抽纯判定部分）。
+ * 殿内会话（Phase 5.2 第八片）。
  *
- * <p>进出殿的编排（遮罩、搬屏风、委托与城印回调）仍留在 `city.ts`；
- * 这里先接走三件「只看坐标就能算」的事：殿门按距离平滑开合、玩家是否越过
- * 殿门线、以及灯架 / 香炉 / 耳房小案的接近判定。它们最容易因数值改动
- * 出现「门不开」「在空气里跑」「贴脸没反应」，值得单独钉住。</p>
+ * <p>进出殿是 400 米的瞬移：遮罩只黑 420ms，遮罩背后换的是另一套世界
+ * （室内厅堂、室内碰撞、被搬进来的屏风）。这一片把<b>进出殿的编排</b>从
+ * `city.ts` 接走——门禁判定、记落脚点、摆位姿、搬屏风、显隐小鲸宝、
+ * 抬遮罩，以及灯架 / 香炉的开关状态；入殿提示、委托事件与城印仍由调用方
+ * 在 {@link IndoorSessionOptions.onEntered} 里做。</p>
+ *
+ * <p>只认坐标的纯判定（门开合、出殿门线、家具接近）在本文件后半段，
+ * 与本片共用同一批数值口径。</p>
  */
 
+import {
+  FADE_MS,
+  canEnterHall,
+  canExitHall,
+  hallSpawnPose,
+  rememberHallReturn,
+  restoreHallPose,
+  type CamPose,
+  type HallReturnPose,
+} from './hall-transition';
 import { doorOpenAmount } from './interior';
+import type { ScreenHandle } from './screen';
 
 /** 门开度每秒逼近目标值的速率（乘以 dt 后截到 1，掉帧时也不会过冲） */
 const DOOR_APPROACH_RATE = 6;
@@ -68,5 +83,236 @@ export function findIndoorFocus(pos: PlanPoint, spots: IndoorSpots): IndoorFocus
     lamp: near(spots.lamp),
     incense: near(spots.incense),
     desk: near(spots.desk),
+  };
+}
+
+/** 一殿的入殿身份（名称与副题由调用方按当前语言解析好） */
+export interface IndoorEntry {
+  nodeKey: string;
+  /** 殿名（已按当前语言解析） */
+  name: string;
+  /** 副题（已按当前语言解析） */
+  sub: string;
+  /** 殿顶色调：殿内匾额取同一色 */
+  accent: number;
+}
+
+/** 进出殿需要触碰的世界对象（都按「读写一处」列出，便于替身测试） */
+export interface IndoorSessionOptions {
+  interior: {
+    present: (spec: { nodeKey: string; name: string; sub: string; accent: number }) => void;
+    group: { visible: boolean };
+    spawn: () => { x: number; y: number; z: number; yaw: number };
+  };
+  player: {
+    pos: { x: number; y: number; z: number; set: (x: number, y: number, z: number) => void };
+    yaw: number;
+    speed: number;
+  };
+  cam: CamPose;
+  /** 过场遮罩（只写 opacity） */
+  fadeEl: { style: { opacity: string } };
+  audio: { portal: () => void };
+  screens: { isControlling: () => boolean; exit: () => void };
+  /** 按殿挑出该殿那块屏风；厢房等无内页入口返回 null */
+  screenFor: (entry: IndoorEntry) => ScreenHandle | null;
+  /** 关掉可能压在世界上的浮层（传送门面板 / 角色面板 / 问话 / 自动寻路） */
+  dismissOverlays: () => void;
+  /** 进出殿后把相机直接摆到应有位置：遮罩只黑 420ms，不能 lerp */
+  snapCamera: () => void;
+  /** 小鲸宝是「城里头顶那条鲸」，跟到殿内会穿墙 */
+  setWhaleVisible: (visible: boolean) => void;
+  /** 殿内样式钩子（雨雪粒子、提示等按 body class 走） */
+  setIndoorClass: (on: boolean) => void;
+  /** 出殿落点的高度：殿外地面不平，不能一律归零 */
+  groundHeight: (x: number, z: number) => number;
+  /** 传送中不接 Enter：传送与进殿共用同一层遮罩 */
+  teleporting: () => boolean;
+  /** 屏风落点（相对厅驻地） */
+  screenAnchor: { x: number; y: number; z: number };
+  /** 厅在世界里的驻地（悬在城池上空 400 米） */
+  origin: { x: number; y: number; z: number };
+  /** 落座与搬屏风完成后的回调（入殿提示、委托事件、城印） */
+  onEntered: (entry: IndoorEntry, hasScreen: boolean) => void;
+}
+
+/** 被搬进殿内的那面屏风与原位（出殿要搬回去，含朝向） */
+interface MovedScreen {
+  handle: ScreenHandle;
+  pos: [number, number, number];
+  facing: number;
+}
+
+export interface IndoorSessionHandle {
+  active: () => boolean;
+  busy: () => boolean;
+  nodeKey: () => string | null;
+  /** 殿内灯是否亮着：进殿默认亮，可在灯架前按 E 拨暗 */
+  lightsOn: () => boolean;
+  /** 殿内香是否点着：进殿默认未点，可在香炉前按 E 添香 */
+  incenseOn: () => boolean;
+  /** 被搬进殿内的屏风（探针用）；未进殿为 null */
+  screen: () => ScreenHandle | null;
+  enter: (entry: IndoorEntry) => void;
+  exit: () => void;
+  /** 拨灯：只翻状态并返回新值，渲染与提示仍由调用方做 */
+  toggleLights: () => boolean;
+  /** 点香：只翻状态并返回新值 */
+  toggleIncense: () => boolean;
+}
+
+/**
+ * 进出殿编排。
+ *
+ * <p>屏风是<b>搬</b>进来的：同一面屏风、同一份页面与鉴权，只是换了个立处；
+ * 出殿按进殿前记下的坐标搬回去，玩家看到的就是「刚才那块屏风还在原处」。</p>
+ */
+export function createIndoorSession(options: IndoorSessionOptions): IndoorSessionHandle {
+  const {
+    interior,
+    player,
+    cam,
+    fadeEl,
+    audio,
+    screens,
+    screenFor,
+    dismissOverlays,
+    snapCamera,
+    setWhaleVisible,
+    setIndoorClass,
+    groundHeight,
+    teleporting,
+    screenAnchor,
+    origin,
+    onEntered,
+  } = options;
+
+  let active = false;
+  let busy = false;
+  let lightsOn = true;
+  let incenseOn = false;
+  let nodeKey: string | null = null;
+  let returnPose: HallReturnPose | null = null;
+  let movedScreen: MovedScreen | null = null;
+
+  function enter(entry: IndoorEntry): void {
+    if (
+      !canEnterHall({
+        active,
+        busy,
+        teleporting: teleporting(),
+        screenControlling: screens.isControlling(),
+      })
+    ) {
+      return;
+    }
+    busy = true;
+    dismissOverlays();
+
+    returnPose = rememberHallReturn(player, cam);
+    const screen = screenFor(entry);
+
+    fadeEl.style.opacity = '1';
+    audio.portal();
+    setTimeout(() => {
+      active = true;
+      nodeKey = entry.nodeKey;
+
+      /* 匾额按当前语言重画；色调取该殿屋顶色（殿外殿内是同一座殿，不该判若两处） */
+      interior.present({
+        nodeKey: entry.nodeKey,
+        name: entry.name,
+        sub: entry.sub,
+        accent: entry.accent,
+      });
+      interior.group.visible = true;
+
+      // 新殿新气象：灯默认拨亮、香默认未点（present 里也会复位一次）
+      lightsOn = true;
+      incenseOn = false;
+      const pose = hallSpawnPose(interior.spawn(), origin.y);
+      player.pos.set(pose.player.x, pose.player.y, pose.player.z);
+      player.yaw = pose.player.yaw;
+      player.speed = 0;
+      Object.assign(cam, pose.cam);
+
+      if (screen) {
+        const c = screen.center();
+        movedScreen = { handle: screen, pos: [c.x, c.y, c.z], facing: screen.facing() };
+        screen.move(
+          [origin.x + screenAnchor.x, origin.y + screenAnchor.y, origin.z + screenAnchor.z],
+          0,
+        );
+      }
+
+      /* 小鲸宝是「城里头顶那条鲸」，跟着进殿会穿墙；天象粒子（雨雪）也会跟着相机
+         在室内生成。两者都只在城内有意义，进殿先隐掉。 */
+      setWhaleVisible(false);
+      setIndoorClass(true);
+      snapCamera();
+      onEntered(entry, Boolean(screen));
+      fadeEl.style.opacity = '0';
+      setTimeout(() => {
+        busy = false;
+      }, FADE_MS);
+    }, FADE_MS);
+  }
+
+  function exit(): void {
+    if (!canExitHall({ active, busy })) {
+      return;
+    }
+    busy = true;
+    /* 若正贴脸看屏风，先退回厅内，否则出殿后屏风还挂在平面化层上 */
+    if (screens.isControlling()) {
+      screens.exit();
+    }
+    fadeEl.style.opacity = '1';
+    audio.portal();
+    setTimeout(() => {
+      active = false;
+      nodeKey = null;
+      interior.group.visible = false;
+
+      if (returnPose) {
+        const pose = restoreHallPose(returnPose, groundHeight(returnPose.x, returnPose.z));
+        player.pos.set(pose.player.x, pose.player.y, pose.player.z);
+        player.yaw = pose.player.yaw;
+        Object.assign(cam, pose.cam);
+        returnPose = null;
+      }
+
+      if (movedScreen) {
+        movedScreen.handle.move(movedScreen.pos, movedScreen.facing);
+        movedScreen = null;
+      }
+
+      setWhaleVisible(true);
+      setIndoorClass(false);
+      snapCamera();
+      fadeEl.style.opacity = '0';
+      setTimeout(() => {
+        busy = false;
+      }, FADE_MS);
+    }, FADE_MS);
+  }
+
+  return {
+    active: () => active,
+    busy: () => busy,
+    nodeKey: () => nodeKey,
+    lightsOn: () => lightsOn,
+    incenseOn: () => incenseOn,
+    screen: () => movedScreen?.handle ?? null,
+    enter,
+    exit,
+    toggleLights: () => {
+      lightsOn = !lightsOn;
+      return lightsOn;
+    },
+    toggleIncense: () => {
+      incenseOn = !incenseOn;
+      return incenseOn;
+    },
   };
 }

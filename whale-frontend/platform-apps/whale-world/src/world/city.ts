@@ -101,7 +101,12 @@ import {
 import { createClimateActions } from './city-climate-toolbar';
 import { createNpcLabels } from './city-npc-labels';
 import { createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
-import { crossedHallDoor, findIndoorFocus, stepDoorOpen } from './city-indoor-session';
+import {
+  createIndoorSession,
+  crossedHallDoor,
+  findIndoorFocus,
+  stepDoorOpen,
+} from './city-indoor-session';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -165,11 +170,6 @@ import { dumpSubtree, sceneStats } from './scene-probe';
 import {
   FADE_MS,
   buildHallEntries,
-  canEnterHall,
-  canExitHall,
-  hallSpawnPose,
-  rememberHallReturn,
-  restoreHallPose,
   snapCameraPose,
   type HallEntryPoint,
 } from './hall-transition';
@@ -2093,7 +2093,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return;
     }
     /* 殿内画厅堂平面：玩家坐标在城池外 600 米，城图只会画出边框外的点 */
-    if (indoorActive) {
+    if (indoorSession.active()) {
       indoorMap?.render({
         player: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
         lamp: interior.lampSpot(),
@@ -2535,7 +2535,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   function pickWalkTarget(clientX: number, clientY: number): void {
     /* 殿内不做点地寻路：射线打的是城外 y=0 的地面，落点在几百米外，
        寻路网格与室内墙盒也不是同一套，算出来的路一定走不通。 */
-    if (indoorActive || screens.isControlling()) {
+    if (indoorSession.active() || screens.isControlling()) {
       return;
     }
     const rect = renderer.domElement.getBoundingClientRect();
@@ -2590,8 +2590,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     openDataHall: () => openNearestDataHall(),
     enterScreen: () => {
       // 殿内开屏：推进「在某殿翻开公案屏风」这类事件型委托目标
-      if (indoorActive && indoorNodeKey) {
-        questUi.applyEvents(quests.screen(indoorNodeKey));
+      if (indoorSession.active() && indoorSession.nodeKey()) {
+        questUi.applyEvents(quests.screen(indoorSession.nodeKey()));
       }
       nearbyScreen?.enter();
     },
@@ -2618,14 +2618,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       showToast(ct('耳房旧档'), ct('案上摊着一册未归档的旧抄，翻两页又合上。'));
     },
     toggleLamp: () => {
-      indoorLightsOn = !indoorLightsOn;
-      interior.setLights(indoorLightsOn);
-      showToast(indoorLightsOn ? ct('灯已拨亮') : ct('灯已拨暗'), ct('按 E 再拨一次'));
+      const on = indoorSession.toggleLights();
+      interior.setLights(on);
+      showToast(on ? ct('灯已拨亮') : ct('灯已拨暗'), ct('按 E 再拨一次'));
     },
     toggleIncense: () => {
-      indoorIncenseOn = !indoorIncenseOn;
-      interior.setIncense(indoorIncenseOn);
-      showToast(indoorIncenseOn ? ct('香已添上') : ct('香已熄灭'), ct('按 E 再点一次'));
+      const on = indoorSession.toggleIncense();
+      interior.setIncense(on);
+      showToast(on ? ct('香已添上') : ct('香已熄灭'), ct('按 E 再点一次'));
     },
     gateToastAndPortalPanel: () => {
       /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
@@ -2666,7 +2666,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         renderGuideHud();
       }
     },
-    resetView: () => Object.assign(cam, resetView(indoorActive, player.yaw, viewMode)),
+    resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
     toggleView: () => toggleView(),
     toggleChar: () => {
       closePortalPanel();
@@ -2689,8 +2689,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         npcChatOpen: Boolean(npcChat?.isOpen()),
         sayPanelOpen: Boolean(sayPanel?.isOpen()),
         typing: isTypingTarget(ke.target),
-        indoor: indoorActive,
-        indoorBusy,
+        indoor: indoorSession.active(),
+        indoorBusy: indoorSession.busy(),
         screensControlling: screens.isControlling(),
         hasNearbyScreen: Boolean(nearbyScreen),
         hasNearbyClassic: nearbyClassic,
@@ -2770,139 +2770,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /**
    * 入殿：遮罩 → 换一套世界（室内厅堂 + 室内碰撞 + 把该殿屏风搬进来）→ 落座 → 开遮罩。
    *
-   * <p>屏风是<b>搬</b>进来的：同一面屏风、同一份页面与鉴权，只是换了个立处。
-   * 出殿时按进殿前记下的坐标搬回去，玩家看到的就是"刚才那块屏风还在原处"。</p>
+   * <p>编排本身在 `city-indoor-session`（P5.2 第八片）；这里只把门槛翻译成
+   * 已本地化的殿名与副题——殿内匾额要跟当前语言走。</p>
    */
   function enterHall(entry: HallEntry) {
-    if (
-      !canEnterHall({
-        active: indoorActive,
-        busy: indoorBusy,
-        teleporting,
-        screenControlling: screens.isControlling(),
-      })
-    ) {
-      return;
-    }
-    indoorBusy = true;
-    closePortalPanel();
-    charPanel?.close();
-    npcChat?.close();
-    sayPanel?.close();
-    cancelAutoWalk('入殿');
-
-    indoorReturn = rememberHallReturn(player, cam);
-    const screen = screenForHall(entry);
-
-    fadeEl.style.opacity = '1';
-    audio.portal();
-    setTimeout(() => {
-      indoorActive = true;
-      indoorNodeKey = entry.nodeKey;
-
-      /* 匾额按当前语言重画；色调取该殿屋顶色（殿外殿内是同一座殿，不该判若两处） */
-      interior.present({
-        nodeKey: entry.nodeKey,
-        name: cityName(entry.nodeKey, entry.name),
-        sub: citySub(entry.nodeKey, entry.sub),
-        accent: entry.accent,
-      });
-      interior.group.visible = true;
-
-      // 新殿新气象：灯默认拨亮、香默认未点（present 里也会复位一次）
-      indoorLightsOn = true;
-      indoorIncenseOn = false;
-      const pose = hallSpawnPose(interior.spawn(), INTERIOR_ORIGIN.y);
-      player.pos.set(pose.player.x, pose.player.y, pose.player.z);
-      player.yaw = pose.player.yaw;
-      player.speed = 0;
-      Object.assign(cam, pose.cam);
-
-      if (screen) {
-        const c = screen.center();
-        indoorScreen = { handle: screen, pos: [c.x, c.y, c.z], facing: screen.facing() };
-        screen.move(
-          [
-            INTERIOR_ORIGIN.x + INTERIOR_SCREEN.x,
-            INTERIOR_ORIGIN.y + INTERIOR_SCREEN.y,
-            INTERIOR_ORIGIN.z + INTERIOR_SCREEN.z,
-          ],
-          0,
-        );
-      }
-
-      /* 小鲸宝是"城里头顶那条鲸"，跟着进殿会穿墙；天象粒子（雨雪）也会跟着相机
-         在室内生成。两者都只在城内有意义，进殿先隐掉。 */
-      whale.visible = false;
-      document.body.classList.add('bww-indoor');
-      snapCamera();
-      /* 事件型委托目标：进殿这一步在这里推进；回执先弹，城印提示随后覆盖 */
-      questUi.applyEvents(quests.enter(entry.nodeKey));
-      /* 城印（P4.4）：第一次进这座殿，用「得印」替换普通的入殿提示；
-         回访或厢房等不成印的入口，仍走原来的入殿提示。 */
-      const storage = souvenirStorage;
-      const newStamp = storage ? markStamp(storage, entry.nodeKey) : false;
-      if (newStamp && storage) {
-        const count = stampCount(storage);
-        if (count >= CODEX_STAMPS.length) {
-          showToast(ct('城印集齐'), ctf('{total} 殿城印已尽收', { total: CODEX_STAMPS.length }));
-        } else {
-          showToast(
-            ctf('得印 · {name}', { name: cityName(entry.nodeKey, entry.name) }),
-            ctf('已收 {count}/{total} 枚', { count, total: CODEX_STAMPS.length }),
-          );
-        }
-      } else {
-        showToast(
-          ctf('已入殿 · {name}', { name: cityName(entry.nodeKey, entry.name) }),
-          screen ? ct('走近公案按 E 阅卷 · Esc 出殿') : ct('本殿暂无内页 · 四处看看 · Esc 出殿'),
-        );
-      }
-      fadeEl.style.opacity = '0';
-      setTimeout(() => {
-        indoorBusy = false;
-      }, FADE_MS);
-    }, FADE_MS);
+    indoorSession.enter({
+      nodeKey: entry.nodeKey,
+      name: cityName(entry.nodeKey, entry.name),
+      sub: citySub(entry.nodeKey, entry.sub),
+      accent: entry.accent,
+    });
   }
 
   /** 出殿：遮罩 → 回到进殿前的落脚点 → 屏风搬回原位 → 开遮罩 */
   function exitHall() {
-    if (!canExitHall({ active: indoorActive, busy: indoorBusy })) {
-      return;
-    }
-    indoorBusy = true;
-    /* 若正贴脸看屏风，先退回厅内，否则出殿后屏风还挂在平面化层上 */
-    if (screens.isControlling()) {
-      screens.exit();
-    }
-    fadeEl.style.opacity = '1';
-    audio.portal();
-    setTimeout(() => {
-      indoorActive = false;
-      indoorNodeKey = null;
-      interior.group.visible = false;
-
-      if (indoorReturn) {
-        const pose = restoreHallPose(indoorReturn, terrainHeight(indoorReturn.x, indoorReturn.z));
-        player.pos.set(pose.player.x, pose.player.y, pose.player.z);
-        player.yaw = pose.player.yaw;
-        Object.assign(cam, pose.cam);
-        indoorReturn = null;
-      }
-
-      if (indoorScreen) {
-        indoorScreen.handle.move(indoorScreen.pos, indoorScreen.facing);
-        indoorScreen = null;
-      }
-
-      whale.visible = true;
-      document.body.classList.remove('bww-indoor');
-      snapCamera();
-      fadeEl.style.opacity = '0';
-      setTimeout(() => {
-        indoorBusy = false;
-      }, FADE_MS);
-    }, FADE_MS);
+    indoorSession.exit();
   }
 
   /* ==========================================================================
@@ -3092,7 +2974,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         charPanel?.toggle();
       }
       if (a === 'map') toggleMap();
-      if (a === 'reset') Object.assign(cam, resetView(indoorActive, player.yaw, viewMode));
+      if (a === 'reset') Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode));
       if (a === 'view') toggleView();
       if (a === 'sound') toggleSound();
     });
@@ -3312,31 +3194,63 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   ];
 
   const interior = createInterior(scene);
-  /** 是否正在殿内（决定玩家碰撞、相机、天气、提示走哪一套） */
-  let indoorActive = false;
-  /** 殿内灯是否亮着：进殿默认亮，可在灯架前按 E 拨暗 */
-  let indoorLightsOn = true;
-  /** 殿内香是否点着：进殿默认未点，可在香炉前按 E 添香 */
-  let indoorIncenseOn = false;
-  /** 进出殿过场中：过场期间吞掉再次触发，避免连按 Enter 把状态打乱 */
-  let indoorBusy = false;
-  /** 进殿前的落脚点：出殿要回到原处，而不是回到"殿门前的某个默认点" */
-  let indoorReturn: {
-    x: number;
-    z: number;
-    yaw: number;
-    camYaw: number;
-    camPitch: number;
-    camDist: number;
-  } | null = null;
-  /** 被搬进殿内的那面屏风与原位（出殿要搬回去，含朝向） */
-  let indoorScreen: {
-    handle: ScreenHandle;
-    pos: [number, number, number];
-    facing: number;
-  } | null = null;
-  /** 当前所处的殿（探针与出殿提示用） */
-  let indoorNodeKey: string | null = null;
+  /**
+   * 进出殿编排（P5.2 第八片）：状态、遮罩节拍、位姿与屏风搬运都在
+   * `city-indoor-session`；这里只接玩法的三段回执——委托事件、城印与入殿提示。
+   */
+  const indoorSession = createIndoorSession({
+    interior,
+    player,
+    cam,
+    fadeEl,
+    audio,
+    screens,
+    screenFor: (entry) => screenForHall(entry),
+    dismissOverlays: () => {
+      closePortalPanel();
+      charPanel?.close();
+      npcChat?.close();
+      sayPanel?.close();
+      cancelAutoWalk('入殿');
+    },
+    snapCamera: () => snapCamera(),
+    setWhaleVisible: (visible) => {
+      whale.visible = visible;
+    },
+    setIndoorClass: (on) => {
+      document.body.classList.toggle('bww-indoor', on);
+    },
+    groundHeight: (x, z) => terrainHeight(x, z),
+    teleporting: () => teleporting,
+    screenAnchor: INTERIOR_SCREEN,
+    origin: INTERIOR_ORIGIN,
+    onEntered: (entry, hasScreen) => {
+      /* 事件型委托目标：进殿这一步在这里推进；回执先弹，城印提示随后覆盖 */
+      questUi.applyEvents(quests.enter(entry.nodeKey));
+      /* 城印（P4.4）：第一次进这座殿，用「得印」替换普通的入殿提示；
+         回访或厢房等不成印的入口，仍走原来的入殿提示。 */
+      const storage = souvenirStorage;
+      const newStamp = storage ? markStamp(storage, entry.nodeKey) : false;
+      if (newStamp && storage) {
+        const count = stampCount(storage);
+        if (count >= CODEX_STAMPS.length) {
+          showToast(ct('城印集齐'), ctf('{total} 殿城印已尽收', { total: CODEX_STAMPS.length }));
+        } else {
+          showToast(
+            ctf('得印 · {name}', { name: entry.name }),
+            ctf('已收 {count}/{total} 枚', { count, total: CODEX_STAMPS.length }),
+          );
+        }
+      } else {
+        showToast(
+          ctf('已入殿 · {name}', { name: entry.name }),
+          hasScreen
+            ? ct('走近公案按 E 阅卷 · Esc 出殿')
+            : ct('本殿暂无内页 · 四处看看 · Esc 出殿'),
+        );
+      }
+    },
+  });
   /** 每帧算出的"脚下最近的殿门槛"，供 Enter 与提示条用 */
   let nearbyHallEntry: HallEntry | null = null;
 
@@ -3383,7 +3297,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   };
 
   /** 取某殿的业务屏风；没有登记（如典籍阁、玉衡阁）返回 null */
-  function screenForHall(entry: HallEntry): ScreenHandle | null {
+  function screenForHall(entry: { nodeKey: string }): ScreenHandle | null {
     for (const [screenId, nodeKey] of Object.entries(SCREEN_HALL)) {
       if (nodeKey === entry.nodeKey) {
         return screens.get(screenId);
@@ -3447,9 +3361,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const manualMoving = input.dir.x * input.dir.x + input.dir.z * input.dir.z > 0.001; // dir 是普通 {x,z}，不是 Vector3
 
     // 进殿 / 截图模式：立刻起身，别让入座状态跨场景残留
-    if ((indoorActive || freeRoam) && seat.isSeated()) seat.stand();
+    if ((indoorSession.active() || freeRoam) && seat.isSeated()) seat.stand();
     const seatEvent =
-      indoorActive || freeRoam
+      indoorSession.active() || freeRoam
         ? null
         : seat.update(dt, player.pos.x, player.pos.z, manualMoving || player.speed > 0.25);
     if (seatEvent === 'sit') {
@@ -3532,7 +3446,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       player.pos.z += dz / sub;
 
       // 城墙与建筑边界（简单推挤；freeRoam 为截图/探针用，正常玩法恒为城内钳位）
-      if (indoorActive) {
+      if (indoorSession.active()) {
         /* 殿内不套城池钳位（厅在 z=600，套上会被一帧拖回城外），
            改用室内墙盒推挤。地板高度是厅的局部 0，即驻地 y。 */
         // 带半身宽推挤：只按点推挤会停在墙中心线上，半个身子埋进墙里
@@ -3553,7 +3467,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 从殿门走出去 = 出殿。门洞必须没有碰撞盒（否则进不了殿），于是它是厅墙上
        唯一的开口；厅悬在 400 米高空，走出去不接住就是"在空气里跑"。
        按门线兜住：越过门线即走正常的出殿流程（淡出 → 回到进殿前的位置）。 */
-    if (indoorActive && crossedHallDoor(player.pos, interior.doorSpot())) {
+    if (indoorSession.active() && crossedHallDoor(player.pos, interior.doorSpot())) {
       exitHall();
     }
 
@@ -3574,12 +3488,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 建筑碰撞：几何全部由 collision 模块按布局生成，这里只保留调用点 */
   function collide(pos: { x: number; z: number }, y = player.pos.y) {
-    resolveCollide(indoorActive ? interior.blockers() : BLOCKERS, pos, y);
+    resolveCollide(indoorSession.active() ? interior.blockers() : BLOCKERS, pos, y);
   }
 
   /** 相机避让：落入墙体/建筑缓冲区则视为阻挡（殿内换成室内墙盒，缓冲收到 0.4 米） */
   function camBlocked(x: number, z: number) {
-    return indoorActive
+    return indoorSession.active()
       ? isCamBlocked(interior.blockers(), x, z, 0.4)
       : isCamBlocked(BLOCKERS, x, z);
   }
@@ -3616,7 +3530,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       camera,
       player: player.pos,
       cam: camView,
-      indoor: indoorActive,
+      indoor: indoorSession.active(),
       outer: OUTER,
       blocked: camBlocked,
       // 相机同样站上茶楼露台，避免机位穿进二层楼板
@@ -3757,7 +3671,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
     /* 优先级表见 interaction-hint.ts：屏风 > 殿门槛 > 传送门 > 城门楼，
        同层次命中就合并成一条，所以这里只负责"找最近"，不判顺序。 */
-    if (indoorActive) {
+    if (indoorSession.active()) {
       nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
       // 灯架 / 香炉 / 耳房小案的接近判定（P5.2：已拆到 city-indoor-session.ts）
       const focus = findIndoorFocus(player.pos, {
@@ -3798,14 +3712,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       nearbyTea =
         player.pos.y > 2.6 && Math.hypot(tea.x - player.pos.x, tea.z - player.pos.z) <= tea.radius;
     }
-    const portal = !indoorActive && nearestPortal && nearestPortalDist < 7 ? nearestPortal : null;
-    if (!indoorActive && !nearbyScreen && !nearbyHallEntry && !portal) {
+    const portal = !indoorSession.active() && nearestPortal && nearestPortalDist < 7 ? nearestPortal : null;
+    if (!indoorSession.active() && !nearbyScreen && !nearbyHallEntry && !portal) {
       nearbyGate = nearestGate(player.pos.x, player.pos.z);
     }
 
     const hint = pickInteractionHint({
       controlling: false,
-      indoor: indoorActive,
+      indoor: indoorSession.active(),
       screenTitle: screenTitleOf(nearbyScreen),
       classicTitle: nearbyClassic ? ct(BLUE_WHALE_CHRONICLE.title.zh) : null,
       classicOpen: nearbyClassic && classicPanel.isOpen(),
@@ -3814,11 +3728,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       teaTitle: nearbyTea ? ct('茶桌') : null,
       deskTitle: nearbyDesk ? ct('耳房旧档') : null,
       lampTitle: nearbyLamp ? ct('灯架') : null,
-      lampOn: indoorLightsOn,
+      lampOn: indoorSession.lightsOn(),
       incenseTitle: nearbyIncense ? ct('香炉') : null,
-      incenseOn: indoorIncenseOn,
+      incenseOn: indoorSession.incenseOn(),
       hallName:
-        nearbyHallEntry && !indoorActive
+        nearbyHallEntry && !indoorSession.active()
           ? cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)
           : null,
       portalName: portal ? cityName(portal.nodeKey, portal.name) : null,
@@ -3915,7 +3829,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       renderer.shadowMap.needsUpdate = true;
     }
     // 天气粒子跟着相机生成：殿内会直接下在屋里，所以进殿后停更
-    if (!indoorActive) {
+    if (!indoorSession.active()) {
       updateWeather(dt);
     }
     /* 屏风接管相机时（过场中或已进殿），玩家停步、跟随镜头让位。
@@ -3932,7 +3846,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       updatePlayer(dt);
     }
     // 入座后浮出曲牌与进度；起身、进殿或切到别的场景时自动收起
-    showHud.tick(dt, seat.isSeated() && !indoorActive);
+    showHud.tick(dt, seat.isSeated() && !indoorSession.active());
     // 典籍面板：走远 34 米自动合上（进殿后坐标远在 400 米外，同样会收起）
     classicPanel.tick(player.pos.x, player.pos.z);
     // 寄信面板同样走远合上；回信每秒查一次到期，避免每帧读本地存档
@@ -3964,17 +3878,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
     }
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
-    if (!indoorActive) {
+    if (!indoorSession.active()) {
       questUi.update(dt);
       marker.update(dt, clock.t, autoWalk.active);
     }
     // 脚步声跟速度走：静止时 update 内部会自己归零，不必在外面判。
     // 殿内统一按"金砖地"（stone）：厅在 z=600，按城外地形取样会拿到草地，
     // 屋里踩着草地声是明显的错。
-    audio.update(dt, player.speed, indoorActive ? 'stone' : groundAt(player.pos.x, player.pos.z));
+    audio.update(dt, player.speed, indoorSession.active() ? 'stone' : groundAt(player.pos.x, player.pos.z));
     // 城区声景（P1.9）：按玩家到城心的半径给皇城/内城/外城三路权重；
     // 进殿后保持进殿前的主分区，不在室内被算成外城。
-    if (!indoorActive) {
+    if (!indoorSession.active()) {
       const mix = cityZoneMix(player.pos.x, player.pos.z);
       audio.setCityZone(mix);
       const zone = dominantCityZone(mix);
@@ -4006,7 +3920,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (starsShown) {
       showToast(ct('星象渐显'), ct('夜里登上观星台，抬头看一会儿'));
     }
-    if (stageStarted && !indoorActive) {
+    if (stageStarted && !indoorSession.active()) {
       showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
     }
     {
@@ -4027,11 +3941,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     cityScreens.state.guanxingOrrery?.update(dt);
     /* 城里的人与物在殿内一律停更：NPC 会走到厅的坐标上来、小鲸宝会从墙里游过、
        传送门的光环会在脚下闪。厅里只留玩家与那面屏风。 */
-    if (!indoorActive) {
+    if (!indoorSession.active()) {
       updateActors(dt);
     }
     if (!screenBusy && !hallActive) updateCamera(dt);
-    if (!indoorActive) {
+    if (!indoorSession.active()) {
       updateWhale(dt);
       updatePortals(dt);
     }
@@ -4469,16 +4383,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 殿内探针（S9）：进出殿是 400 米瞬移，截图与 e2e 都靠它定位与断言。
        不带 nodeKey 时按"离玩家最近的殿"入殿，方便脚本用 warp 定位后直接进。 */
     window.__bwwIndoor = () => ({
-      active: indoorActive,
-      busy: indoorBusy,
-      nodeKey: indoorNodeKey,
+      active: indoorSession.active(),
+      busy: indoorSession.busy(),
+      nodeKey: indoorSession.nodeKey(),
       entries: HALL_ENTRIES.length,
-      screenId: indoorScreen ? indoorScreen.handle.id : null,
+      screenId: indoorSession.screen()?.id ?? null,
       /* 屏风落点与 DOM 实际矩形：搬进室内后若"看不见"，先看这三个数——
          rect 在屏幕外 = transform 没更新；opacity 0 = 距离淡入没恢复；
          face=back = 正反面判错。 */
       screenDetail: (() => {
-        const handle = indoorScreen?.handle;
+        const handle = indoorSession.screen();
         if (!handle) return null;
         const stat = screens.stats().list.find((item) => item.id === handle.id) ?? null;
         const rect = handle.el.getBoundingClientRect();
@@ -4504,7 +4418,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     /* 殿内定点（世界坐标，仅供走查/e2e）：厅悬在 400 米高空，城内探针 warp 用不了。
        墙与门的边界断言要先站到墙前，否则会被家具挡在半路，测不到真正的墙。 */
     window.__bwwIndoorWarp = (x: number, z: number) => {
-      if (!indoorActive) {
+      if (!indoorSession.active()) {
         return false;
       }
       player.pos.set(x, INTERIOR_ORIGIN.y, z);
