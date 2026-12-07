@@ -110,14 +110,12 @@ import { createRoyalAxis } from './royal-axis';
 import { createDistrictWalls } from './district-wall';
 import { createOuterBuild } from './city-build';
 import { gateNightFactor } from './gate-lamps';
-import { createAcademy } from './academy';
+import { createOuterLife } from './outer-life';
 import { BLUE_WHALE_CHRONICLE, hasClassicRead, markClassicRead } from './classic';
 import { mountClassicPanel } from './classic-panel';
-import { createPostStation } from './post-station';
 import { mountMailPanel } from './mail-panel';
 import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
-import { createLanternFair } from './lantern-fair';
 import { heightAt as teaHouseHeightAt, TEA_HOUSE, teaSpot } from './tea-house';
 
 import { createRingMarket } from './ring-market';
@@ -903,16 +901,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     plaqueTexture,
   });
 
-  /* ---- 学园（P3.7）：智囊院与文库之间的讲席、书库与阅读案 ----
-   * 阅读案前按 E 翻开《蓝鲸城志》，读完记入本地典籍存档。 */
-  const academy = createAcademy({
-    stone: matStone,
-    stoneDark: matWallDark,
-    wood: matWood,
-    woodDark: matWoodDark,
-    gold: matGold,
+  /* ---- 学园 / 驿馆 / 灯会（P5.2 第十六片）：几何在 outer-life.ts，
+     面板仍在这里挂——面板要 host 与本地存档，挂进模块就验不了组结构了。 ---- */
+  const { academy, postStation, lanternFair } = createOuterLife({
+    scene,
+    outerDecorGroup,
+    materials: {
+      stone: matStone,
+      stoneDark: matWallDark,
+      wood: matWood,
+      woodDark: matWoodDark,
+      gold: matGold,
+      red: matRed,
+    },
   });
-  outerDecorGroup.add(academy.statics);
+  cleanups.push(lanternFair.dispose);
+
+  /* 阅读案前按 E 翻开《蓝鲸城志》，读完记入本地典籍存档。 */
   const classicPanel = mountClassicPanel(host, BLUE_WHALE_CHRONICLE, {
     x: academy.reading.x,
     z: academy.reading.z,
@@ -926,17 +931,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   cleanups.push(classicPanel.dispose);
 
-  /* ---- 驿馆信匣（P3.5）：邮驿侧翼的驿亭、信匣与驿马 ----
-   * 走到信匣前按 E 选一位收信人寄信；驿马过一会儿送回回信。 */
-  const postStation = createPostStation({
-    stone: matStone,
-    stoneDark: matWallDark,
-    wood: matWood,
-    woodDark: matWoodDark,
-    gold: matGold,
-    red: matRed,
-  });
-  outerDecorGroup.add(postStation.statics);
+  /* ---- 驿馆信匣（P3.5）：走到信匣前按 E 选一位收信人寄信；驿马过一会儿送回回信 ---- */
   const mailPanel = mountMailPanel(host, {
     x: postStation.mail.x,
     z: postStation.mail.z,
@@ -955,15 +950,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     },
   });
   cleanups.push(mailPanel.dispose);
-
-  /* ---- 南御道灯会（P4.5）：入夜后道路两侧的灯笼次第亮起 ---- */
-  const lanternFair = createLanternFair({
-    stoneDark: matWallDark,
-    wood: matWoodDark,
-  });
-  outerDecorGroup.add(lanternFair.statics);
-  scene.add(lanternFair.glow);
-  cleanups.push(lanternFair.dispose);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
