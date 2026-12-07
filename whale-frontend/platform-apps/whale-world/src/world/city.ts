@@ -38,7 +38,7 @@ import { dominantCityZone, cityZoneMix, type CityZone } from './city-soundscape'
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { groundAt, terrainHeight } from './terrain';
-import { TEX_METERS, scaleBoxUV } from './city-geometry';
+import { scaleBoxUV } from './city-geometry';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
@@ -79,7 +79,7 @@ import { createCityHud } from './city-hud';
 import { createPortalUi } from './city-portal-ui';
 import { createPortalLabels } from './city-portal-labels';
 import { createVegetation } from './vegetation';
-import { buildWallSide, createWallBatch, flushMerlons, type WallBatch } from './city-wall';
+import { buildWallSide, createWallBatch, flushMerlons } from './city-wall';
 import { dayFractionOf, nextWorldTime } from './world-clock';
 import {
   parseSeasonParam,
@@ -104,8 +104,8 @@ import {
 import { createCityMovement } from './city-movement';
 import { createCityWater } from './city-water';
 import { createCityGround } from './city-ground';
+import { createCityFortifications } from './city-fortifications';
 
-import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createRoyalHallRanks } from './royal-hall-rank';
@@ -128,8 +128,7 @@ import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLet
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
 import { createLanternFair } from './lantern-fair';
 import { createTeaHouse, heightAt as teaHouseHeightAt, TEA_HOUSE, teaSpot } from './tea-house';
-import { createMoat } from './moat';
-import { createWallDecor } from './wall-corner';
+
 import { createRingMarket } from './ring-market';
 import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
 import { createStageShow } from './stage-show';
@@ -183,7 +182,6 @@ import {
   WHALE_GUIDE_HEIGHT,
 } from './whale-pet';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
@@ -697,158 +695,33 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   scene.add(visibleSky.mesh);
 
   /* ==========================================================================
-   * 4. 城墙
+   * 4. 城墙与门楼（P5.2 第十二片：外城 / 内城城防与门楼合批在 city-fortifications.ts）
+   *
+   * <p>四面墙（券门 / 券脸 / 压顶 / 女墙）、六座门楼、角楼马面、护城河与门楼换模
+   * 一次性搭完；皇城墙仍在下文与皇城中轴同组建（复用返回的 wallMats 收口垛口）。</p>
    * ========================================================================== */
-  const merlonMatrices: THREE.Matrix4[] = [];
-
-  /* ==========================================================================
-   * 城门楼合批设施（视觉合并批4）
-   *
-   * <p>六个门楼 × 数十个构件，逐个 mesh add 会白吃上百 draw call；构件几何乘上
-   * 门楼世界矩阵后按材质入桶，末尾每桶 mergeGeometries 成 1 个 mesh（8 桶）。
-   * 门洞与城墙几何一律不动——collision.ts 的穿门/挡墙断言依赖它们。</p>
-   * ========================================================================== */
-  const gateGeo = createGateBuckets();
-  /** 匾额面片（每面一张独立贴图，合不了批）与檐灯世界坐标 */
-  const gateSigns: THREE.Mesh[] = [];
-  const gateLanternPos: THREE.Vector3[] = [];
-  /** 有门名的门楼锚点（x/z + 门外朝向），供"最近门楼"那盏点光逐帧就位 */
-  const gateAnchors: { x: number; z: number; yaw: number }[] = [];
-  /**
-   * 门楼檐灯的实际照明（只此一盏，逐帧移到最近的门楼）。
-   *
-   * <p>檐灯本身是 MeshBasicMaterial + 溢光壳，只"看着亮"不照别人；四个门外各挂
-   * 一盏点光会让所有材质的灯数常量翻倍（实测吃 3~4fps），而四门外相距 180m，
-   * 同一时刻只可能靠近一座——一盏跟着最近门楼走，视觉等价、开销一份。</p>
-   */
-  const gateLight = new THREE.PointLight(0xffa060, 0, 34, 2);
-  gateLight.name = 'gate-light';
-  scene.add(gateLight);
-
-  /* ---- S9/P1 门楼资产：四座外城门楼用 Blender 模型（城台→两坡顶→鸱吻整塔）。
-   * 匾额（i18n 金字）与檐下灯笼仍走程序化合批。low 档不换模，结构照建。 ---- */
-  const GATE_MODEL_ASSETS: Record<string, { url: string }> = {
-    南薰門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
-    望江門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
-    朝陽門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
-    鯨津門: { url: `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/assets/models/gate-tower.glb` },
-  };
-  const gateModelEntries: { matrix: THREE.Matrix4 }[] = [];
-  /* 门楼装配的产出全部落到同一个 sink 上（几何桶 / 匾额 / 檐灯 / 锚点 / 换模待办），
-     实现在 city-gate.ts，末尾统一合批。 */
-  const gateSink = {
-    buckets: gateGeo,
-    signs: gateSigns,
-    lanternPos: gateLanternPos,
-    anchors: gateAnchors,
-    modelEntries: gateModelEntries,
-  };
-  const buildGateTower = (
-    x: number,
-    z: number,
-    yaw: number,
-    scale: number,
-    roofBucket: 'roofOuter' | 'roofInner',
-    name: string | null,
-  ) =>
-    buildGateTowerImpl(
-      gateSink,
-      { quality, modelAssets: GATE_MODEL_ASSETS },
-      x,
-      z,
-      yaw,
-      scale,
-      roofBucket,
-      name,
-    );
-
-  const cityGroup = new THREE.Group();
-  cityGroup.name = 'static-city';
-  scene.add(cityGroup);
-
-  // 外城（尺度来自 city-layout.json）
-  // gateW 取 GATE_HALF × 2：视觉门洞与 collision.ts 的门洞分段必须同宽，
-  // 否则会出现「看得见门、走不过去」的经典静默缺陷。
-  const OUTER = CITY_GEOMETRY.outerWall;
-  /* 城墙合批的两种材质：砖面与整石面（外城/内城/皇城共用） */
-  const cityWallMats = { wall: matWall, ashlar: matAshlar };
-  const cityWallBatch = createWallBatch(cityWallMats);
-  /* 城墙三段（外城/内城/皇城）共用同一条装配口径：位置参数顺序固定在
-     city-wall.ts 的 WallSideOptions，这里只补材质桶与垛口桶的默认值。 */
-  const buildWall = (
-    half: number,
-    height: number,
-    thick: number,
-    along: 'x' | 'z',
-    sign: number,
-    gateW: number,
-    gateH: number,
-    batch: WallBatch,
-    frame = true,
-    sink: THREE.Matrix4[] = merlonMatrices,
-  ) =>
-    buildWallSide({
-      half,
-      height,
-      thick,
-      along,
-      sign,
-      gateW,
-      gateH,
-      batch,
-      frame,
-      merlonSink: sink,
-    });
-  buildWall(OUTER, 10, 3.2, 'x', -1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
-  buildWall(OUTER, 10, 3.2, 'x', 1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
-  buildWall(OUTER, 10, 3.2, 'z', -1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
-  buildWall(OUTER, 10, 3.2, 'z', 1, GATE_HALF.outer * 2, 9.2, cityWallBatch);
-  /* 四座外城门：指北针以 -Z 为北（小地图口径），故南 +Z、北 -Z、东 +X、西 -X。
-   * yaw 必须把门楼局部 +Z 转到"门外"，匾额与檐灯才朝向城外。
-   *
-   * 匾额题字**刻意不随界面语言变**：繁体门名是建筑本体的一部分，就像故宫的匾额
-   * 不会因为导览语言换成英文而改写；英文名走提示条、传送门面板与城图（见
-   * city-terms 的『南薰門 → Nanxun Gate』）。四字竖排改横向英文会撑破匾面。 */
-  buildGateTower(0, OUTER, 0, 1.0, 'roofOuter', '南薰門');
-  buildGateTower(0, -OUTER, Math.PI, 1.0, 'roofOuter', '望江門');
-  buildGateTower(OUTER, 0, Math.PI / 2, 1.0, 'roofOuter', '朝陽門');
-  buildGateTower(-OUTER, 0, -Math.PI / 2, 1.0, 'roofOuter', '鯨津門');
-
-  // 内城
-  const INNER = CITY_GEOMETRY.innerWall;
-  buildWall(INNER, 8, 2.4, 'x', -1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
-  buildWall(INNER, 8, 2.4, 'x', 1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
-  buildWall(INNER, 8, 2.4, 'z', -1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
-  buildWall(INNER, 8, 2.4, 'z', 1, GATE_HALF.inner * 2, 7.2, cityWallBatch);
-  cityWallBatch.flush(cityGroup);
-  buildGateTower(0, INNER, 0, 0.78, 'roofInner', null);
-  buildGateTower(0, -INNER, Math.PI, 0.78, 'roofInner', null);
-
-  /* ---- 外墙角楼与马面（纯装饰，贴住护城河内岸，随 cityGroup 合批） ---- */
-  cityGroup.add(
-    createWallDecor({
+  const fortifications = createCityFortifications({
+    scene,
+    quality,
+    modelBase: import.meta.env.BASE_URL.replace(/\/+$/, ''),
+    materials: {
+      wall: matWall,
       ashlar: matAshlar,
       wallDark: matWallDark,
-      red: matRed,
-      gold: matGold,
-      roof: matRoyalRoof,
-    }),
-  );
-
-  /* ---- 护城河：外墙外方形水濠 + 四座门桥（纯装饰，玩家被限制在墙内） ---- */
-  {
-    const moat = createMoat({
-      water: matWater,
-      ashlar: matAshlar,
       stone: matStone,
-      stoneDark: matWallDark,
+      red: matRed,
+      redDark: matRedDark,
+      wood: matWood,
       gold: matGold,
-      lamp: matLantern,
-    });
-    // 水面是半透明材质，不进静态合批（排序会乱），单独挂场景
-    scene.add(moat.water);
-    cityGroup.add(moat.statics);
-  }
+      royalRoof: matRoyalRoof,
+      water: matWater,
+      lantern: matLantern,
+      lanternGlow: matLanternGlow,
+    },
+    material: M,
+  });
+  const { cityGroup, gateLight, gateAnchors } = fortifications;
+  const cityWallMats = fortifications.wallMats;
 
   /* ---- 外城装饰组：戏台、入口氛围件、接驳路等按世界位姿单独成组 ----
    * 外城殿宇会被 GLB 换模整组 strip（只保留匾额），若挂在殿组里，
@@ -928,81 +801,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   cleanups.push(showHud.dispose);
 
-  // 四座外城门楼批量换模：GLB 到达后按材质并成 ~7 个大 mesh（4 塔 × 7 材质只占 7 DC）
-  if (gateModelEntries.length) {
-    /* 材质换名：GLB 里的 wall/ashlar/red… 直接换成城里的共享材质。
-       城台墙身因此和两侧城墙共用 matWall（同一张砖纹、同一个颜色），
-       不再是一块浅灰纯色板；压顶、台明换 matAshlar。
-       UV 按世界坐标重铺（每 4 米一循环），砖缝才和两侧墙接得上。 */
-    const gateModelMats = {
-      wall: matWall,
-      ashlar: matAshlar,
-      red: matRed,
-      red_dark: matRedDark,
-      wood: matWood,
-      gold: matGold,
-      roof: M(0x2f6b5f, { roughness: 0.55, metalness: 0.18 }),
-    };
-    loadModelBatch(
-      GATE_MODEL_ASSETS['南薰門'].url,
-      gateModelEntries,
-      cityGroup,
-      gateModelMats,
-      TEX_METERS,
-    );
-  }
-
-  /* ---- 门楼合批收口（批4）：每材质桶并成 1 个 mesh ---- */
-  {
-    const gateMats = {
-      wall: matWall,
-      ashlar: matAshlar,
-      stone: matStone,
-      red: matRed,
-      redDark: matRedDark,
-      wood: matWood,
-      gold: matGold,
-      board: M(0x2b1f19, { roughness: 0.52, metalness: 0.05 }),
-      roofOuter: M(0x2f6b5f, { roughness: 0.55, metalness: 0.18 }),
-      roofInner: M(0x3f5f78, { roughness: 0.55, metalness: 0.18 }),
-    };
-    for (const [key, list] of Object.entries(gateGeo)) {
-      if (!list.length) continue;
-      const merged = mergeGeometries(list, false);
-      list.forEach((geo) => geo.dispose());
-      const mesh = new THREE.Mesh(merged, gateMats[key as keyof typeof gateMats]);
-      mesh.name = `gate-${key}`;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      cityGroup.add(mesh);
-    }
-    gateSigns.forEach((sign) => cityGroup.add(sign));
-
-    /* 檐下灯笼：24 盏两个 InstancedMesh（灯体 + 溢光壳）。材质复用御道灯笼的
-     * matLantern/matLanternGlow——它们每帧按昼夜改色与不透明度，门楼灯自动跟着亮。 */
-    if (gateLanternPos.length) {
-      const bodyGeo = new THREE.SphereGeometry(0.44, 10, 8);
-      bodyGeo.scale(1, 1.18, 1);
-      const glowGeo = new THREE.SphereGeometry(1.35, 8, 6);
-      const bodies = new THREE.InstancedMesh(bodyGeo, matLantern, gateLanternPos.length);
-      const glows = new THREE.InstancedMesh(glowGeo, matLanternGlow, gateLanternPos.length);
-      const lanternMat = new THREE.Matrix4();
-      gateLanternPos.forEach((p, i) => {
-        lanternMat.makeTranslation(p.x, p.y, p.z);
-        bodies.setMatrixAt(i, lanternMat);
-        glows.setMatrixAt(i, lanternMat);
-      });
-      bodies.instanceMatrix.needsUpdate = true;
-      glows.instanceMatrix.needsUpdate = true;
-      bodies.name = 'gate-lanterns';
-      glows.name = 'gate-lantern-glows';
-      cityGroup.add(bodies, glows);
-    }
-  }
-
-  // 垛口合批（外城 + 内城；皇城的在皇城墙建完后单独 flush，见 §5）
-  flushMerlons(merlonMatrices, cityGroup, cityWallMats);
-
   /* ==========================================================================
    * 5. 宫殿
    * ========================================================================== */
@@ -1053,18 +851,18 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       ['z', -1],
       ['z', 1],
     ] as Array<['x' | 'z', number]>) {
-      buildWall(
-        R,
-        12,
-        2.6,
+      buildWallSide({
+        half: R,
+        height: 12,
+        thick: 2.6,
         along,
         sign,
-        GATE_HALF.royal * 2,
-        8.5,
-        royalWallBatch,
-        true,
-        royalMerlons,
-      );
+        gateW: GATE_HALF.royal * 2,
+        gateH: 8.5,
+        batch: royalWallBatch,
+        frame: true,
+        merlonSink: royalMerlons,
+      });
     }
     royalWallBatch.flush(palaceGroup);
     flushMerlons(royalMerlons, palaceGroup, cityWallMats);
