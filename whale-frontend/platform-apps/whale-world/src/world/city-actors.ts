@@ -249,3 +249,69 @@ export function createTalkHint(options: TalkHintOptions): TalkHintHandle {
     },
   };
 }
+
+/** 城民 / 他人 / 气泡的逐帧顺序（Phase 5.2 第三十片，自 city.ts 主循环抽出） */
+export interface ActorStepDeps {
+  npcs: {
+    setViewer(x: number, z: number): void;
+    setTime(time: number): void;
+    update(dt: number, heightAt: (x: number, z: number) => number): void;
+    list: readonly {
+      def: { id: string };
+      pos: { x: number; z: number };
+      yaw: number;
+      handle: { group: { rotation: { y: number } } };
+    }[];
+  };
+  channel: { update(dt: number): void; peers: readonly PeerState[] };
+  peerActors: { sync(peers: readonly PeerState[], dt: number): void };
+  npcTalk: { update(dt: number): void };
+  talkHint: TalkHintHandle;
+  player: { pos: { x: number; z: number } };
+  worldTime: () => number;
+  heightAt: (x: number, z: number) => number;
+  /** 正在对话的城民 id；null 表示没在谈 */
+  talkingId: () => string | null;
+}
+
+export interface ActorStep {
+  update(dt: number): void;
+}
+
+/**
+ * 建城民逐帧推进器。
+ *
+ * <p>顺序是踩过的：先 `setViewer` / `setTime` 再 `update`，否则本帧的作息与
+ * LOD 用的是上一帧的玩家位置；气泡与名牌在 NPC 之后推，不然气泡会慢半拍跟
+ * 在后脑勺上。</p>
+ *
+ * <p>「对话对象转身面向玩家」放在最后：`hold` 状态下 `npc.update` 不再改朝向，
+ * 这里接管，玩家绕到侧面时对方会跟着转过来。</p>
+ */
+export function createActorStep(deps: ActorStepDeps): ActorStep {
+  return {
+    update(dt: number) {
+      deps.npcs.setViewer(deps.player.pos.x, deps.player.pos.z);
+      // NPC 作息：更夫入夜巡城、货郎收摊、仪仗换守（P4.5）
+      deps.npcs.setTime(deps.worldTime());
+      deps.npcs.update(dt, deps.heightAt);
+      deps.channel.update(dt);
+      deps.peerActors.sync(deps.channel.peers, dt);
+      deps.npcTalk.update(dt);
+
+      const id = deps.talkingId();
+      if (id) {
+        const npc = deps.npcs.list.find((n) => n.def.id === id);
+        if (npc) {
+          const yaw = Math.atan2(
+            deps.player.pos.x - npc.pos.x,
+            deps.player.pos.z - npc.pos.z,
+          );
+          npc.yaw = yaw;
+          npc.handle.group.rotation.y = yaw;
+        }
+      }
+      deps.talkHint.update();
+    },
+  };
+}

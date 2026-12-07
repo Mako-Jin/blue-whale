@@ -83,7 +83,7 @@ import {
 } from './city-calendar';
 import { createClimateActions } from './city-climate-toolbar';
 import { createNpcLabels } from './city-npc-labels';
-import { createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
+import { createActorStep, createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
 import { createIndoorSession } from './city-indoor-session';
 import { createCityMovement } from './city-movement';
 import { createCityWater } from './city-water';
@@ -1403,23 +1403,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ---- 每帧推进 NPC 与其他玩家 ---- */
   function updateActors(dt: number) {
-    npcs.setViewer(player.pos.x, player.pos.z);
-    // NPC 作息：更夫入夜巡城、货郎收摊、仪仗换守（P4.5）
-    npcs.setTime(world.time);
-    npcs.update(dt, terrainHeight);
-    channel.update(dt);
-    peerActors.sync(channel.peers, dt);
-    npcTalk.update(dt);
-    // 对话对象转身面向玩家（hold 状态下 npc.update 不再改朝向，这里接管）
-    if (talkingId) {
-      const npc = npcs.list.find((n) => n.def.id === talkingId);
-      if (npc) {
-        const yaw = Math.atan2(player.pos.x - npc.pos.x, player.pos.z - npc.pos.z);
-        npc.yaw = yaw;
-        npc.handle.group.rotation.y = yaw;
-      }
-    }
-    talkHint.update();
+    actorStep.update(dt);
   }
 
   /* ---- 走近提示：按 F 交谈（P5.2：已拆到 city-actors.ts） ---- */
@@ -1427,6 +1411,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     el: document.getElementById('bww-talk-hint'),
     nearestNpc,
     isChatOpen: () => Boolean(npcChat?.isOpen()),
+  });
+
+  /* 城民 / 他人 / 气泡的逐帧顺序收口到 city-actors.ts 的 createActorStep
+     （P5.2 第三十片）：先 setViewer / setTime 再 update，否则作息与 LOD 用的是
+     上一帧的玩家位置；「对话对象转身」放在最后，hold 状态下由这里接管朝向。 */
+  const actorStep = createActorStep({
+    npcs,
+    channel,
+    peerActors,
+    npcTalk,
+    talkHint,
+    player,
+    worldTime: () => world.time,
+    heightAt: terrainHeight,
+    talkingId: () => talkingId,
   });
 
   /* ---- 名字标签投影（剔除与淡出口径见 label-projection.ts） ---- */
