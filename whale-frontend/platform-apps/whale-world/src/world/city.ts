@@ -96,7 +96,6 @@ import { createCityFortifications } from './city-fortifications';
 import { createCityPalaces } from './city-palaces';
 import { createCityRoads } from './city-roads';
 
-import { faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createDistrictWalls } from './district-wall';
 import { createOuterBuild } from './city-build';
@@ -135,7 +134,6 @@ import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode }
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
 import { dumpSubtree, sceneStats } from './scene-probe';
-import { FADE_MS } from './hall-transition';
 import {
   HALL_ENTRIES,
   entryNear,
@@ -143,6 +141,7 @@ import {
   type HallEntry,
 } from './city-hall-entries';
 import { createCityWalk } from './city-walk';
+import { createCityTeleport } from './city-teleport';
 import { createCityLampField } from './night-lamps';
 import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import {
@@ -1802,41 +1801,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 12. 传送
    * ========================================================================== */
   const fadeEl = document.getElementById('bww-fade')!;
-  let teleporting = false;
-
-  function teleportTo(portal: PortalEntry) {
-    if (teleporting) return;
-    teleporting = true;
-    closePortalPanel();
-    fadeEl.style.opacity = '1';
-    audio.portal();
-    setTimeout(() => {
-      // 主门（数枢殿）落在门南侧、面朝北进皇城；宫殿门面向宫殿
-      const yaw = portal.palace ? faceCenter(portal.x, portal.z) : Math.PI;
-      // 落在传送门外侧
-      const out = portal.palace
-        ? {
-            x: portal.x + Math.sin(portal.palace.yaw) * 6.5,
-            z: portal.z + Math.cos(portal.palace.yaw) * 6.5,
-          }
-        : { x: portal.x, z: portal.z + 7 };
-      player.pos.set(out.x, 0, out.z);
-      player.yaw = yaw;
-      player.speed = 0;
-      cam.yaw = yaw + Math.PI;
-      whale.position.set(out.x + 4, 4, out.z + 3);
-      cam.dist = 13;
-      cam.pitch = 0.55;
-      showToast(
-        ctf('已传送至 · {name}', { name: cityName(portal.nodeKey, portal.name) }),
-        citySub(portal.nodeKey, portal.sub),
-      );
-      fadeEl.style.opacity = '0';
-      setTimeout(() => {
-        teleporting = false;
-      }, FADE_MS);
-    }, FADE_MS);
-  }
+  /* 落地编排在 city-teleport.ts（P5.2 第二十四片）：落点公式、两拍遮罩节拍与
+     「传送中不接 Enter」的锁都在那边，这里只给句柄。 */
+  const teleport = createCityTeleport({
+    fadeEl,
+    player,
+    cam,
+    whale,
+    closePanel: () => closePortalPanel(),
+    portalSound: () => audio.portal(),
+    toast: showToast,
+    nameOf: (nodeKey, name) => cityName(nodeKey, name),
+    subOf: (nodeKey, sub) => citySub(nodeKey, sub),
+  });
+  const teleportTo = (portal: PortalEntry) => teleport.teleport(portal);
 
   /* ==========================================================================
    * 12.5 进出殿（S9）
@@ -2231,7 +2209,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       document.body.classList.toggle('bww-indoor', on);
     },
     groundHeight: (x, z) => terrainHeight(x, z),
-    teleporting: () => teleporting,
+    teleporting: () => teleport.active(),
     screenAnchor: INTERIOR_SCREEN,
     origin: INTERIOR_ORIGIN,
     onEntered: (entry, hasScreen) => {
