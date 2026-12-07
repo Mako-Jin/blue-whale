@@ -1,7 +1,8 @@
 # ============================================================
 # 蓝鲸城 3D 冒烟（P3-3）：构建产物 + preview + Playwright 软渲染
 # 覆盖：无 pageerror、首访面板、形象落地、NPC/其他玩家、城图、
-#       22 传送门、门洞通行/城墙碰撞、问话链路、埋点出境
+#       22 传送门、门洞通行/城墙碰撞、问话链路、埋点出境、
+#       进出殿与数据厅开合（主循环门控出画证据）
 # 说明：world-perf-gate.mjs 需要真实 GPU（检测到软渲染直接失败），
 #       不能在 CI runner 上跑，仍由集显真机手工执行。
 # ============================================================
@@ -90,6 +91,16 @@ jobs:
           BASE: http://127.0.0.1:8125/world/
           PW_CHANNEL: chromium
         run: node tools/world-city-smoke.mjs
+
+      # 主循环门控（P5.2 第 34 片）：进/出殿与数据厅开合。
+      # 页面带 @ts-nocheck，门控写错（整帧跳过）不会报错，只表现为「进殿后画面冻住」，
+      # 所以这里用「入殿后绘制数变了」做出画证据，不看帧数（帧数在提前返回之前就已累加）。
+      - name: World Indoor Smoke
+        working-directory: whale-frontend/e2e
+        env:
+          BASE: http://127.0.0.1:8125/world/
+          PW_CHANNEL: chromium
+        run: node tools/world-indoor-smoke.mjs
 
       - name: Dump preview log on failure
         if: failure()

@@ -31,7 +31,8 @@ import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
 import { createWorldAudio } from './audio';
-import { dominantCityZone, cityZoneMix, type CityZone } from './city-soundscape';
+import { createCityAudioZone } from './city-audio-zone';
+import { frameGates } from './city-frame-gate';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { groundAt, terrainHeight } from './terrain';
@@ -1035,8 +1036,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 天气环境床先按当前天气设好目标值，解锁那一刻起就在正确音量上。 */
   const audio = createWorldAudio();
   audio.setWeather(world.weather);
-  /** 上一位主分区：跨进皇城时敲一声钟，只在过渡沿触发一次 */
-  let soundZone: CityZone = 'outer';
+  /* 城区声景与「进皇城敲钟」的边沿判定见 city-audio-zone.ts（P5.2 第 34 片） */
+  const audioZone = createCityAudioZone(audio, () => ({ x: player.pos.x, z: player.pos.z }));
 
   /** 首次交互：解锁音频并敲一声入城钟。
    *  浏览器要求手势后才能出声，这声钟就是“开城门”；之后再按键不再响。 */
@@ -2244,6 +2245,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const dt = Math.min(rawDt, 0.05);
     clock.t += dt;
     renderer.info.reset();
+    /* 本帧门控一次算清（city-frame-gate.ts）：这些状态在本帧内不会变 */
+    const gates = frameGates({
+      indoor: indoorSession.active(),
+      screenBusy: screens.isControlling() || domFocused,
+      hallActive: Boolean(dataHall?.isActive()),
+    });
 
     if (!world.paused) world.time = nextWorldTime(world, dt, new Date());
     /* 历法对齐（每秒一次）：紧跟在时钟推进之后，保证同一帧里「表、季候、天象」
@@ -2266,19 +2273,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     // 天气粒子跟着相机生成：殿内会直接下在屋里，所以进殿后停更。
     // 雨权重回到这里交给 NPC——城里的人不是纸片，雨天自己撑伞（雪天暂不撑，雪不湿衣）。
-    if (!indoorSession.active()) {
+    if (gates.cityRunning) {
       npcs.setWet(dayNight.updateWeather(dt));
     }
     /* 屏风接管相机时（过场中或已进殿），玩家停步、跟随镜头让位。
        只冻结"输入与相机"，NPC、天气、昼夜、传送门照常跑——城里不该因为
-       有人站在屏风前看数就静止。 */
-    /* 数据厅（S3）激活时同样冻结输入与跟随相机：厅在 y=400，相机 snap 到固定机位
-       后若还跑 updateCamera 会立刻被拉回玩家身上，展厅直接穿帮。 */
-    const hallActive = Boolean(dataHall?.isActive());
-    const screenBusy = screens.isControlling() || domFocused;
-    if (hallActive || screenBusy) {
+       有人站在屏风前看数就静止。门控语义见 city-frame-gate.ts。 */
+    if (gates.overlayOwnsFrame) {
       player.speed = 0;
-      if (!hallActive) screens.updateCamera();
+      if (gates.screenOwnsCamera) screens.updateCamera();
     } else {
       updatePlayer(dt);
     }
@@ -2292,7 +2295,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 回信每秒查一次，两条时间口径与中心点半径都在那边。
     ambient.update(dt);
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
-    if (!indoorSession.active()) {
+    if (gates.cityRunning) {
       questUi.update(dt);
       marker.update(dt, clock.t, autoWalk.active);
     }
@@ -2302,23 +2305,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     audio.update(dt, player.speed, indoorSession.active() ? 'stone' : groundAt(player.pos.x, player.pos.z));
     // 城区声景（P1.9）：按玩家到城心的半径给皇城/内城/外城三路权重；
     // 进殿后保持进殿前的主分区，不在室内被算成外城。
-    if (!indoorSession.active()) {
-      const mix = cityZoneMix(player.pos.x, player.pos.z);
-      audio.setCityZone(mix);
-      const zone = dominantCityZone(mix);
-      if (zone === 'royal' && soundZone !== 'royal') audio.toll();
-      soundZone = zone;
+    if (gates.cityRunning) {
+      audioZone.update();
     }
     /* 入夜后的四处演出：乐坊戏台 / 外城门灯 / 影戏院幕布 / 观星台星象
        （顺序与提示时机见 city-night-shows.ts）。 */
     nightShows.update(dt);
     /* 城里的人与物在殿内一律停更：NPC 会走到厅的坐标上来、小鲸宝会从墙里游过、
        传送门的光环会在脚下闪。厅里只留玩家与那面屏风。 */
-    if (!indoorSession.active()) {
+    if (gates.cityRunning) {
       updateActors(dt);
     }
-    if (!screenBusy && !hallActive) updateCamera(dt);
-    if (!indoorSession.active()) {
+    if (!gates.overlayOwnsFrame) updateCamera(dt);
+    if (gates.cityRunning) {
       updateWhale(dt);
       portalFocus.update(dt);
     }
