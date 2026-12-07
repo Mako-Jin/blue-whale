@@ -51,12 +51,7 @@ import {
   PALACES,
   SIDE_HALLS,
 } from './layout';
-import {
-  camBlocked as isCamBlocked,
-  collide as resolveCollide,
-  createBlockers,
-  segmentBlocked,
-} from './collision';
+import { createBlockers, segmentBlocked } from './collision';
 import { getGlobalLogSdk } from '@bluewhale/whale-log-sdk';
 import { createNavGrid } from './path';
 import { createQuestSystem } from './quests';
@@ -103,10 +98,10 @@ import { createNpcLabels } from './city-npc-labels';
 import { createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
 import {
   createIndoorSession,
-  crossedHallDoor,
   findIndoorFocus,
   stepDoorOpen,
 } from './city-indoor-session';
+import { createCityMovement } from './city-movement';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -140,7 +135,6 @@ import { createSeatController } from './seat';
 import { mountShowHud } from './show-hud';
 import { SOUVENIR_PINGSHA, addSouvenir, hasSouvenir, type SouvenirStorage } from './souvenirs';
 import { isTypingTarget, nearestBy } from './proximity';
-import { stepFirstPersonCamera, stepFollowCamera } from './camera-rig';
 import {
   countFrame,
   createFrameStats,
@@ -154,27 +148,13 @@ import { projectLabelToScreen } from './label-projection';
 import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
 import { createQuestUi } from './quest-ui';
 import { pickInteractionHint } from './interaction-hint';
-import {
-  isRunning,
-  maxSpeedFor,
-  PLAYER_RADIUS,
-  readMoveInput,
-  substepsFor,
-  turnTowardYaw,
-} from './movement';
 import { stepQualityTune } from './quality-tune';
 import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
 import { dumpSubtree, sceneStats } from './scene-probe';
+import { FADE_MS, buildHallEntries, type HallEntryPoint } from './hall-transition';
 import {
-  FADE_MS,
-  buildHallEntries,
-  snapCameraPose,
-  type HallEntryPoint,
-} from './hall-transition';
-import {
-  AUTO_SPEED,
   cancelAutoWalk as cancelAutoWalkImpl,
   createAutoWalkState,
   setWalkTarget as setWalkTargetImpl,
@@ -2762,9 +2742,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * 而 lerp 收敛要 1 秒以上，遮罩退去时画面还在半空。所以瞬移必须配 snap。</p>
    */
   function snapCamera() {
-    const pose = snapCameraPose(player.pos, cam);
-    camera.position.set(pose.eye.x, pose.eye.y, pose.eye.z);
-    camera.lookAt(pose.lookAt.x, pose.lookAt.y, pose.lookAt.z);
+    movement.snapCamera();
   }
 
   /**
@@ -3352,21 +3330,39 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 15. 主循环
    * ========================================================================== */
-  const moveDir = new THREE.Vector3();
-  const camPos = new THREE.Vector3();
-  const camTarget = new THREE.Vector3();
+  /** 自由相机（截图评审用）：为真时 updateCamera 不再接管相机 */
+  let freeCam = false;
 
-  function updatePlayer(dt: number) {
-    const input = readMoveInput(keys, cam.yaw);
-    const manualMoving = input.dir.x * input.dir.x + input.dir.z * input.dir.z > 0.001; // dir 是普通 {x,z}，不是 Vector3
-
-    // 进殿 / 截图模式：立刻起身，别让入座状态跨场景残留
-    if ((indoorSession.active() || freeRoam) && seat.isSeated()) seat.stand();
-    const seatEvent =
-      indoorSession.active() || freeRoam
-        ? null
-        : seat.update(dt, player.pos.x, player.pos.z, manualMoving || player.speed > 0.25);
-    if (seatEvent === 'sit') {
+  /* 移动 / 碰撞 / 相机（P5.2 第九片，见 city-movement.ts）。这里只把场景句柄接进去；
+     入座边沿的副作用（摆镜、停寻路、曲牌 HUD）仍留在原处，它们要读收藏与 HUD。 */
+  const movement = createCityMovement({
+    keys,
+    camera,
+    player,
+    cam,
+    avatar,
+    rig: playerRig,
+    seat,
+    seatFace,
+    seatY: SEAT_Y,
+    indoor: {
+      active: () => indoorSession.active(),
+      blockers: () => interior.blockers(),
+      doorSpot: () => interior.doorSpot(),
+    },
+    interiorOriginY: INTERIOR_ORIGIN.y,
+    outer: OUTER,
+    freeRoam: () => freeRoam,
+    viewMode: () => viewMode,
+    freeCam: () => freeCam,
+    groundHeight: (x, z) => teaHouseHeightAt(x, z, player.pos.y) ?? terrainHeight(x, z),
+    blockers: () => BLOCKERS,
+    report: (x, z, yaw, speed) => channel.report(x, z, yaw, speed),
+    steerAutoWalk: (dt, dir) => steerAutoWalk(dt, dir),
+    cancelAutoWalk: (reason) => cancelAutoWalk(reason),
+    updateAutoWalkGuard,
+    exitHall,
+    onSit: () => {
       // 镜头转到戏台一侧；camera.position 的阻尼会把这一下摆镜磨平
       cam.yaw = YUEFANG_STAGE.yaw;
       cancelAutoWalk('入座观戏');
@@ -3379,171 +3375,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       );
       showRewarded = false;
       showToast(ct('入座观戏'), ct('按方向键起身'));
-    }
+    },
+    followPos,
+    followTarget,
+  });
 
-    if (seat.isSeated()) {
-      /* 入座：锁步、身体往座位移、转身朝台口，脚抬到第三级台面。
-         角色是参数化拼装，没有坐姿骨骼，所以用低机位取景表达"坐下来听"，
-         而不是硬掰一个坐姿把腿插进石阶里。 */
-      player.speed = 0;
-      const settle = 1 - Math.exp(-dt * 4);
-      player.pos.x = lerp(player.pos.x, seat.spec.x, settle);
-      player.pos.z = lerp(player.pos.z, seat.spec.z, settle);
-      player.yaw = turnTowardYaw(player.yaw, seatFace.x, seatFace.z, dt);
-      player.pos.y = lerp(player.pos.y, SEAT_Y, 1 - Math.exp(-dt * 6));
-
-      const lim = OUTER - 4;
-      player.pos.x = clamp(player.pos.x, -lim, lim);
-      player.pos.z = clamp(player.pos.z, -lim, lim);
-      collide(player.pos, player.pos.y);
-
-      channel.report(player.pos.x, player.pos.z, player.yaw, player.speed);
-      avatar.position.copy(player.pos);
-      avatar.rotation.y = player.yaw;
-      playerRig.update(dt, 0);
-      return;
-    }
-
-    moveDir.set(input.dir.x, 0, input.dir.z);
-
-    // 一按方向键就交还控制权：自动寻路是"省手"，不是"接管"
-    if (input.manual) {
-      cancelAutoWalk('已切回手动');
-    }
-    const auto = !input.manual && steerAutoWalk(dt, moveDir);
-
-    const maxSpeed = auto ? AUTO_SPEED : maxSpeedFor(isRunning(keys));
-    const moving = moveDir.lengthSq() > 0.001;
-    if (moving) moveDir.normalize();
-
-    const targetSpeed = moving ? maxSpeed : 0;
-    player.speed = lerp(player.speed, targetSpeed, 1 - Math.exp(-dt * 9));
-
-    if (viewMode === 'first') {
-      /* 第一人称：身体朝向对齐视线。角色是隐藏的，但这个值还要用于转身上报、
-         切回第三人称时的站姿——缓动会让刚切回来的一瞬间看到角色慢慢转过肩膀，
-         所以这里直接赋值。 */
-      player.yaw = wrapYaw(cam.yaw + Math.PI);
-    } else if (moving) {
-      player.yaw = turnTowardYaw(player.yaw, moveDir.x, moveDir.z, dt);
-    }
-
-    const step = player.speed * dt;
-    const dx = Math.sin(player.yaw) * step;
-    const dz = Math.cos(player.yaw) * step;
-
-    /* 一帧位移拆成 ≤0.1 米的子步再推挤。
-     *
-     * <p>殿内墙只有 0.4 米厚（半厚 0.25）。走路 7.5 米/秒、疾行 16 米/秒，
-     * 帧率一掉到 20 以下（集显实测 14），单帧位移就有 0.4~0.8 米——直接跨过
-     * 墙体中心线。推挤是"离哪边近往哪边推"，跨过中线后它反而把人推到墙的
-     * <b>另一侧</b>，于是墙"能穿"、人跑出殿外悬在 400 米高空里——两件事是同一个根因。
-     * 子步上限 0.1 米（小于半厚的 40%），再怎么掉帧也不会跨过中线。</p>
-     */
-    const sub = substepsFor(dx, dz);
-    for (let i = 0; i < sub; i += 1) {
-      player.pos.x += dx / sub;
-      player.pos.z += dz / sub;
-
-      // 城墙与建筑边界（简单推挤；freeRoam 为截图/探针用，正常玩法恒为城内钳位）
-      if (indoorSession.active()) {
-        /* 殿内不套城池钳位（厅在 z=600，套上会被一帧拖回城外），
-           改用室内墙盒推挤。地板高度是厅的局部 0，即驻地 y。 */
-        // 带半身宽推挤：只按点推挤会停在墙中心线上，半个身子埋进墙里
-        resolveCollide(interior.blockers(), player.pos, INTERIOR_ORIGIN.y, PLAYER_RADIUS);
-        player.pos.y = INTERIOR_ORIGIN.y;
-      } else {
-        const lim = freeRoam ? 1e4 : OUTER - 4;
-        player.pos.x = clamp(player.pos.x, -lim, lim);
-        player.pos.z = clamp(player.pos.z, -lim, lim);
-        collide(player.pos, player.pos.y);
-        /* 茶楼台阶 / 露台优先，范围外回退地形高度（P4.2 可上楼） */
-        player.pos.y =
-          teaHouseHeightAt(player.pos.x, player.pos.z, player.pos.y) ??
-          terrainHeight(player.pos.x, player.pos.z);
-      }
-    }
-
-    /* 从殿门走出去 = 出殿。门洞必须没有碰撞盒（否则进不了殿），于是它是厅墙上
-       唯一的开口；厅悬在 400 米高空，走出去不接住就是"在空气里跑"。
-       按门线兜住：越过门线即走正常的出殿流程（淡出 → 回到进殿前的位置）。 */
-    if (indoorSession.active() && crossedHallDoor(player.pos, interior.doorSpot())) {
-      exitHall();
-    }
-
-    // 走不动了就重算/放弃（必须在移动之后再判，否则第一帧就会被误判为卡住）
-    if (auto) {
-      updateAutoWalkGuard(dt);
-    }
-
-    // 世界频道上报（内部按 10Hz 节流；单机模式下只更新本地缓存）
-    channel.report(player.pos.x, player.pos.z, player.yaw, player.speed);
-
-    avatar.position.copy(player.pos);
-    avatar.rotation.y = player.yaw;
-
-    // 行走动画（姿态由 avatar 模块托管，含呼吸与静止张望）
-    playerRig.update(dt, player.speed);
+  function updatePlayer(dt: number) {
+    movement.updatePlayer(dt);
   }
-
-  /** 建筑碰撞：几何全部由 collision 模块按布局生成，这里只保留调用点 */
-  function collide(pos: { x: number; z: number }, y = player.pos.y) {
-    resolveCollide(indoorSession.active() ? interior.blockers() : BLOCKERS, pos, y);
-  }
-
-  /** 相机避让：落入墙体/建筑缓冲区则视为阻挡（殿内换成室内墙盒，缓冲收到 0.4 米） */
-  function camBlocked(x: number, z: number) {
-    return indoorSession.active()
-      ? isCamBlocked(interior.blockers(), x, z, 0.4)
-      : isCamBlocked(BLOCKERS, x, z);
-  }
-
-  /** 自由相机（截图评审用）：为真时 updateCamera 不再接管相机 */
-  let freeCam = false;
-  /** 入座取景混合：0 站立、1 入座；相机参数在两者之间插值，避免硬切 */
-  let seatBlend = 0;
-  const camView = { yaw: 0, pitch: 0, dist: 0, rise: 0 };
 
   function updateCamera(dt: number) {
-    if (freeCam) return;
-    if (viewMode === 'first') {
-      /* 第一人称：机位钉在眼睛上、朝向由 yaw/pitch 给（不做阻尼，见 camera-rig）。
-         入座取景那套（抬高机位看戏台）只管第三人称：第一人称里坐着的人就是眼睛的高度。 */
-      stepFirstPersonCamera({
-        camera,
-        player: player.pos,
-        cam: { yaw: cam.yaw, pitch: cam.pitch, rise: cam.rise },
-        pos: camPos,
-        targetPos: camTarget,
-      });
-      followPos.copy(camera.position);
-      followTarget.copy(camTarget);
-      return;
-    }
-    seatBlend += ((seat.isSeated() ? 1 : 0) - seatBlend) * (1 - Math.exp(-dt * 4));
-    camView.yaw = cam.yaw;
-    camView.pitch = lerp(cam.pitch, 0.14, seatBlend);
-    camView.dist = lerp(cam.dist, 8.5, seatBlend);
-    camView.rise = cam.rise - 0.55 * seatBlend;
-    /* 注视点高度、避让、阻尼逼近与不穿地在 camera-rig.ts（纯计算，有单测）。 */
-    stepFollowCamera({
-      camera,
-      player: player.pos,
-      cam: camView,
-      indoor: indoorSession.active(),
-      outer: OUTER,
-      blocked: camBlocked,
-      // 相机同样站上茶楼露台，避免机位穿进二层楼板
-      terrainHeight: (x, z) => teaHouseHeightAt(x, z, player.pos.y) ?? terrainHeight(x, z),
-      dt,
-      pos: camPos,
-      targetPos: camTarget,
-    });
-    /* 记下这一帧的跟随位姿：退出屏风时按它插值回去。
-       不重算一遍是因为 updateCamera 里有一整套相机避让（不穿墙、不入地），
-       复刻一份必然出现"两处算法不一致"的经典故障。 */
-    followPos.copy(camera.position);
-    followTarget.copy(camTarget);
+    movement.updateCamera(dt);
   }
 
   function updateWhale(dt: number) {
