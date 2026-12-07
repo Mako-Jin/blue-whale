@@ -141,15 +141,8 @@ import { createCityTeleport } from './city-teleport';
 import { createCityNightShows } from './city-night-shows';
 import { createCityLampField } from './night-lamps';
 import { MODEL_BASE, mountSwapBatch } from './city-assets';
-import {
-  createWhalePet,
-  whaleChatDelay,
-  whaleFacingYaw,
-  whaleFollowTarget,
-  whaleIdlePose,
-  whaleStepToward,
-  WHALE_GUIDE_HEIGHT,
-} from './whale-pet';
+import { createWhalePet } from './whale-pet';
+import { createCityWhale } from './city-whale';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
@@ -1843,17 +1836,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     cityHud.showToast(title, sub);
   }
 
-  const WHALE_LINES = [
-    '主公，皇城里的「数枢殿」今日灯火通明。',
-    '户部那边账目已平，要不要去看看？',
-    '我闻到河风了……城北的水面在发光呢。',
-    '这里的四季，是我游过最好的风景。',
-    '跨过传送门就能到别的宫殿，我帮你看着风向。',
-    '若是找不到路，跟着我背上的光就行。',
-    '城外的山，冬天会披上一层白。',
-    '主公，走累了就在石阶上坐一会儿吧。',
-  ];
-  let whaleTimer = 6;
   function whaleSay(text: string) {
     cityHud.petSay(text);
   }
@@ -2290,60 +2272,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     movement.updateCamera(dt);
   }
 
+  /* 小鲸宝的跟随 / 带路 / 闲聊收口到 city-whale.ts（P5.2 第二十八片）：导览信号、
+     第一人称隐身、闲聊计时与 0.7 命中率都在那边，随机源也注入（便于单测复现）。 */
+  const whaleLayer = createCityWhale({
+    guide,
+    whaleSay,
+    renderGuideHud,
+    toast: showToast,
+    player,
+    whale,
+    tail: whaleTail,
+    viewMode: () => viewMode,
+    time: () => clock.t,
+    random: Math.random,
+  });
+
   function updateWhale(dt: number) {
-    const t = clock.t;
-    const idle = whaleIdlePose(t);
-    const guiding = guide.isActive();
-
-    // 导览时鲸鱼不再是"跟着玩家"，而是"领着玩家"：先飞到该站等，主公到了再讲解、再走下一站
-    let tick = null;
-    if (guiding) {
-      tick = guide.update(player.pos.x, player.pos.z, whale.position.x, whale.position.z);
-      if (tick.signal) {
-        whaleSay(tick.signal.stop.line);
-        renderGuideHud();
-        if (tick.signal.kind === 'done') {
-          showToast(ct('导览结束'), ct('八方宫署走完，往后主公自己认路'));
-        }
-      }
-    }
-
-    /* 跟随/领路的取位与转身见 whale-pet.ts：偏移随玩家朝向旋转、导览时
-       直接飞向该站、转身按最短弧且比玩家慢（笨重感）。 */
-    const stop = guiding && tick?.target ? tick.target : null;
-    const guideTarget = stop
-      ? { x: stop.x, y: terrainHeight(stop.x, stop.z) + WHALE_GUIDE_HEIGHT, z: stop.z }
-      : null;
-    const target = whaleFollowTarget(player.pos, player.yaw, guideTarget, idle.bob);
-    const next = whaleStepToward(whale.position, target, dt);
-    whale.position.set(next.x, next.y, next.z);
-
-    // 朝向：领路时朝目标飞，平时的朝向仍看着主公
-    whale.rotation.y = whaleFacingYaw(
-      whale.rotation.y,
-      whale.position,
-      guideTarget ?? player.pos,
-      dt,
-    );
-
-    whale.rotation.z = idle.roll;
-    whale.rotation.x = idle.pitch;
-    whaleTail.rotation.x = idle.tail;
-
-    /* 第一人称里鲸宝会糊在眼前：它的跟随点就在角色肩侧，一颗蓝色大球占掉半个屏幕。
-       导览时它飞到前面带路，那时留着——"跟着鲸宝走"总得有个参照物。 */
-    whale.visible = viewMode === 'third' || guiding;
-
-    // 定时说话：导览中闭嘴，否则闲聊会把讲解词顶掉
-    if (guiding) {
-      return;
-    }
-    whaleTimer -= dt;
-    if (whaleTimer <= 0) {
-      whaleTimer = whaleChatDelay(Math.random());
-      if (Math.random() < 0.7)
-        whaleSay(ct(WHALE_LINES[Math.floor(Math.random() * WHALE_LINES.length)]));
-    }
+    whaleLayer.update(dt);
   }
 
   /* 传送门脉动与「最近门 / 9 米标记」收口到 city-portals.ts 的 createPortalFocus
