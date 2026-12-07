@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -105,6 +106,22 @@ class ImNotifyServiceTest {
 
         assertEquals(1, delivered);
         verify(messageService, times(1)).sendAsBot(eq(22L), anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("送达回执失败：不影响投递计数与后续接收人")
+    void receiptFailureDoesNotAffectDelivery() {
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(botService.openDefault(1L)).thenReturn(conversation(11L));
+        when(botService.openDefault(2L)).thenReturn(conversation(22L));
+        doThrow(new IllegalStateException("receipt down"))
+                .when(receiptClient).reportDelivered(any(), anyString(), eq(1L));
+
+        int delivered = service.notify(request(List.of(1L, 2L), "正文"));
+
+        assertEquals(2, delivered);
+        verify(messageService, times(2)).sendAsBot(anyLong(), anyLong(), anyString(), anyString());
+        verify(receiptClient).reportDelivered(any(), anyString(), eq(2L));
     }
 
     @Test

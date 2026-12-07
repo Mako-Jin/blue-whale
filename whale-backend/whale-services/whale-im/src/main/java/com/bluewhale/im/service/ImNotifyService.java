@@ -56,11 +56,19 @@ public class ImNotifyService {
                 Long conversationId = Long.valueOf(conversation.getId());
                 messageService.sendAsBot(conversationId, botService.botUserId(), content, clientMsgId);
                 delivered++;
-                // 消息服务来源的通知（msg-<消息ID>-<用户ID>）回传送达回执，失败不影响投递
-                receiptClient.reportDelivered(request.getTenantId(), clientMsgId, userId);
             } catch (RuntimeException e) {
                 log.warn("站内通知投递失败: userId={}, bizType={}, bizId={}, error={}",
                         userId, request.getBizType(), request.getBizId(), e.getMessage());
+                continue;
+            }
+            /* 回执与投递分开兜底：回执失败时消息其实已经投递，混在投递 try 里会把日志写成
+               「站内通知投递失败」，排查时会误判成丢消息 */
+            try {
+                // 消息服务来源的通知（msg-<消息ID>-<用户ID>）回传送达回执，失败不影响投递
+                receiptClient.reportDelivered(request.getTenantId(), clientMsgId, userId);
+            } catch (RuntimeException e) {
+                log.warn("送达回执上报失败（消息已投递）: userId={}, clientMsgId={}, error={}",
+                        userId, clientMsgId, e.getMessage());
             }
         }
         log.info("站内通知已投递: bizType={}, bizId={}, total={}, delivered={}",

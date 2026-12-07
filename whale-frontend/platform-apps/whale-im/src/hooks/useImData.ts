@@ -21,6 +21,9 @@ const logger = createLogger('whale-im › data');
 
 const PAGE_SIZE = 30;
 const STREAM_REPLACE_FALLBACK_MS = 3000;
+/** 重连补拉单页条数与最多页数（后端 history 的上限是 100） */
+const RECONNECT_PAGE_SIZE = 100;
+const RECONNECT_MAX_PAGES = 20;
 
 /** 机器人流式占位 */
 export interface StreamEntry {
@@ -126,6 +129,11 @@ export function useImData() {
           imApi.listMessages(id, { limit: PAGE_SIZE }),
           imApi.listMembers(id).catch(() => [] as MemberVO[]),
         ]);
+        /* 请求期间用户可能已经切到别的会话：旧响应不能覆盖新会话的消息与成员
+           （否则会出现「点开 B、列表里却是 A 的消息」） */
+        if (activeIdRef.current !== id) {
+          return;
+        }
         setMessages(page.records);
         setHasMore(page.hasMore);
         setMembers(memberList);
@@ -135,10 +143,16 @@ export function useImData() {
           clearUnread(id);
         }
       } catch (error) {
+        if (activeIdRef.current !== id) {
+          return;
+        }
         logger.warn(tt('rt.messages.log'), error);
         message.error(tt('rt.messages.failed'));
       } finally {
-        setLoadingMessages(false);
+        /* 已切走时不动 loading：新会话的请求正等着它 */
+        if (activeIdRef.current === id) {
+          setLoadingMessages(false);
+        }
       }
     },
     [clearUnread, message],
@@ -154,12 +168,18 @@ export function useImData() {
     setLoadingMessages(true);
     try {
       const page = await imApi.listMessages(id, { beforeSeq: oldest, limit: PAGE_SIZE });
+      /* 同上：翻页期间切走会话时，旧页不能拼进新会话 */
+      if (activeIdRef.current !== id) {
+        return;
+      }
       setMessages((prev) => mergeMessages(page.records, prev));
       setHasMore(page.hasMore);
     } catch (error) {
       logger.warn(tt('rt.history.log'), error);
     } finally {
-      setLoadingMessages(false);
+      if (activeIdRef.current === id) {
+        setLoadingMessages(false);
+      }
     }
   }, [hasMore, loadingMessages]);
 
@@ -542,19 +562,32 @@ export function useImData() {
     return undefined;
   }, []);
 
-  /** 重连后：刷新会话列表 + 按 lastSeq 补拉当前会话 */
+  /** 重连后：刷新会话列表 + 按 lastSeq 补拉当前会话（可能不止一页） */
   const refreshAfterReconnect = useCallback(async () => {
     await loadConversations();
     const id = activeIdRef.current;
     if (!id) {
       return;
     }
-    const lastSeq = messagesRef.current[messagesRef.current.length - 1]?.seq ?? 0;
+    let cursor = messagesRef.current[messagesRef.current.length - 1]?.seq ?? 0;
     try {
-      const page = await imApi.listMessages(id, { afterSeq: lastSeq, limit: 100 });
-      if (page.records.length > 0) {
-        setMessages((prev) => mergeMessages(prev, page.records));
+      /* 离线久时缺失的可能超过一页：只拉 100 条会让中间一段永远补不回来，
+         而客户端又不会再次触发补拉（seq 已前进到最新可见位置之后） */
+      for (let page = 0; page < RECONNECT_MAX_PAGES; page++) {
+        const result = await imApi.listMessages(id, { afterSeq: cursor, limit: RECONNECT_PAGE_SIZE });
+        if (activeIdRef.current !== id) {
+          return;
+        }
+        if (result.records.length === 0) {
+          return;
+        }
+        setMessages((prev) => mergeMessages(prev, result.records));
+        cursor = result.records[result.records.length - 1].seq;
+        if (!result.hasMore) {
+          return;
+        }
       }
+      logger.warn(tt('rt.reconnect.log'), { reason: 'max-pages', conversationId: id });
     } catch (error) {
       logger.warn(tt('rt.reconnect.log'), error);
     }

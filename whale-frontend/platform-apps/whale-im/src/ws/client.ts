@@ -10,6 +10,14 @@ const logger = createLogger('whale-im › ws');
 const BASE_BACKOFF_MS = 1000;
 const MAX_BACKOFF_MS = 30000;
 const DEFAULT_HEARTBEAT_SECONDS = 30;
+/**
+ * 连续多少个心跳间隔没收到任何帧就判定连接已死。
+ *
+ * <p>半开连接（网络切换、代理静默断链）时浏览器不会派发 `onclose`，
+ * 只发 ping 而不看回帧会一直"假装在线"——用户发消息也在发、但收不到任何新消息。
+ * 服务端每个 ping 都会回 `pong`，所以正常连接每半格心跳就会有帧。</p>
+ */
+const HEARTBEAT_MISS_LIMIT = 3;
 
 /** 服务端帧（type 为帧类型，其余字段随类型变化） */
 export interface ImFrame {
@@ -44,6 +52,9 @@ export class ImSocket {
   private closedByUser = false;
 
   private connectedOnce = false;
+
+  /** 最近一次收到服务端帧的时间（半开连接检测） */
+  private lastFrameAt = 0;
 
   constructor(options: ImSocketOptions) {
     this.options = options;
@@ -99,15 +110,31 @@ export class ImSocket {
     }
     this.ws = socket;
 
-    socket.onmessage = (event) => this.handleMessage(event.data);
+    /* 所有回调都先确认自己还是「当前连接」：主动 close 后旧 socket 的 onclose 是异步派发的，
+       若此时已经建了新连接，旧回调会把 this.ws 置空并再排一次重连（双连接/漏连接） */
+    socket.onmessage = (event) => {
+      if (this.ws !== socket) {
+        return;
+      }
+      this.handleMessage(event.data);
+    };
     socket.onopen = () => {
+      if (this.ws !== socket) {
+        return;
+      }
       this.attempts = 0;
       this.options.onStateChange?.('open');
     };
     socket.onerror = () => {
+      if (this.ws !== socket) {
+        return;
+      }
       logger.warn(tt('rt.ws.transfer'));
     };
     socket.onclose = () => {
+      if (this.ws !== socket) {
+        return;
+      }
       this.ws = null;
       this.clearHeartbeat();
       this.options.onStateChange?.('closed');
@@ -129,6 +156,7 @@ export class ImSocket {
       logger.warn(tt('rt.ws.parse'));
       return;
     }
+    this.lastFrameAt = Date.now();
     if (frame.type === 'ready') {
       const heartbeatSeconds =
         typeof frame.heartbeatSeconds === 'number' && frame.heartbeatSeconds > 0
@@ -143,14 +171,24 @@ export class ImSocket {
     this.options.onFrame(frame);
   }
 
-  /** 按服务端建议间隔发送 ping */
+  /** 按服务端建议间隔发送 ping，并在连续多个间隔没有回帧时判定连接已死 */
   private startHeartbeat(intervalSeconds: number): void {
     this.clearHeartbeat();
+    this.lastFrameAt = Date.now();
+    const intervalMs = intervalSeconds * 1000;
     this.heartbeatTimer = setInterval(() => {
-      if (this.ws?.readyState === WebSocket.OPEN) {
-        this.ws.send(JSON.stringify({ type: 'ping' }));
+      const socket = this.ws;
+      if (!socket || socket.readyState !== WebSocket.OPEN) {
+        return;
       }
-    }, intervalSeconds * 1000);
+      if (Date.now() - this.lastFrameAt > intervalMs * HEARTBEAT_MISS_LIMIT) {
+        /* 半开连接：浏览器不派发 onclose，主动 close 才会走 onclose → scheduleReconnect */
+        logger.warn(tt('rt.ws.stalled'));
+        socket.close();
+        return;
+      }
+      socket.send(JSON.stringify({ type: 'ping' }));
+    }, intervalMs);
   }
 
   /** 退避重连：1s、2s、4s…最大 30s */
