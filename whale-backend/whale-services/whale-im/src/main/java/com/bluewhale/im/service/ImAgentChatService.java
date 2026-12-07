@@ -306,30 +306,51 @@ public class ImAgentChatService {
     /**
      * 限流提示：落一条 BOT 文本消息并广播，不创建运行记录。
      *
+     * <p>提示落库失败也必须吞掉：此时用户消息已经落库并广播，若让异常冒泡到发送接口，
+     * 客户端会收到 500 并重发——观感是「消息发成功了却报错」。</p>
+     *
      * @param conversationId 会话ID
      */
     private void notifyRateLimited(Long conversationId) {
-        ImMessage hint = appendMessage(conversationId, botService.botUserId(), SENDER_BOT,
-                CONTENT_TEXT, RATE_LIMIT_HINT);
-        broadcaster.broadcast(conversationId, ImMessageService.toVo(hint));
         log.info("提问触发限流: conversationId={}", conversationId);
+        notifyHint(conversationId, SENDER_BOT, RATE_LIMIT_HINT);
     }
 
     /**
      * 繁忙提示：线程池饱和时落一条系统提示并广播。
      *
-     * <p>提示落库失败也不能让发送接口失败——发送本身已经成功，提示只是可用性补偿，
-     * 故整体兜底吞掉异常。</p>
-     *
      * @param conversationId 会话ID
      */
     private void notifyBusy(Long conversationId) {
+        notifyHint(conversationId, SENDER_SYSTEM, BUSY_HINT);
+    }
+
+    /**
+     * 回答无法开始时的系统提示（运行记录都建不起来，或 `botUserId` 读不到）。
+     *
+     * @param conversationId 会话ID
+     */
+    private void notifyUnavailable(Long conversationId) {
+        notifyHint(conversationId, SENDER_SYSTEM, DEGRADED_HINT);
+    }
+
+    /**
+     * 落一条提示消息并广播；任何失败都只记日志。
+     *
+     * <p>提示是可用性补偿而非业务事实，落库失败不能让调用方（发送接口线程或线程池任务）
+     * 抛出异常——前者会让「消息已落库」的请求返回 500，后者会被线程池静默吞掉。</p>
+     *
+     * @param conversationId 会话ID
+     * @param senderType     发送者类型（BOT/SYSTEM）
+     * @param hint           提示文案
+     */
+    private void notifyHint(Long conversationId, String senderType, String hint) {
         try {
-            ImMessage hint = appendMessage(conversationId, botService.botUserId(), SENDER_SYSTEM,
-                    CONTENT_TEXT, BUSY_HINT);
-            broadcaster.broadcast(conversationId, ImMessageService.toVo(hint));
+            ImMessage message = appendMessage(conversationId, botService.botUserId(), senderType,
+                    CONTENT_TEXT, hint);
+            broadcaster.broadcast(conversationId, ImMessageService.toVo(message));
         } catch (RuntimeException e) {
-            log.warn("繁忙提示落库失败（忽略）: conversationId={}", conversationId, e);
+            log.warn("提示消息落库失败（忽略）: conversationId={}, hint={}", conversationId, hint, e);
         }
     }
 
@@ -401,10 +422,26 @@ public class ImAgentChatService {
      */
     private void execute(Long conversationId, Long requestMessageId, Long userId, String question,
                          ImAgentBinding binding, String permissionCodes) {
-        ImAgentRun run = startRun(conversationId, requestMessageId);
         RunState state = new RunState();
         long started = System.currentTimeMillis();
-        Long botUserId = botService.botUserId();
+        Long botUserId;
+        try {
+            botUserId = botService.botUserId();
+        } catch (RuntimeException e) {
+            log.error("机器人账号读取失败，本轮无法回答: conversationId={}", conversationId, e);
+            notifyUnavailable(conversationId);
+            return;
+        }
+        ImAgentRun run;
+        try {
+            run = startRun(conversationId, requestMessageId);
+        } catch (RuntimeException e) {
+            /* 运行记录建不起来：本线程没有任何可回写的 run，至少让用户看到一条提示，
+               否则表现为「消息发出去了，永远没有回答」——线程池会把这里的异常静默吞掉 */
+            log.error("机器人运行记录创建失败: conversationId={}, messageId={}", conversationId, requestMessageId, e);
+            notifyUnavailable(conversationId);
+            return;
+        }
         try {
             agentStreamClient.stream(requestBody(binding, question), userId, permissionCodes,
                     (event, data) -> handleEvent(run, conversationId, binding, event, data, state));
@@ -416,7 +453,13 @@ public class ImAgentChatService {
             }
             ImMessage reply = persistReply(conversationId, botUserId, SENDER_BOT, CONTENT_MARKDOWN,
                     state.answer.toString());
-            finishRun(run, STATUS_SUCCESS, state, reply.getId());
+            /* 回答已经落库：运行记录收尾失败不能再走 degrade，否则用户会同时看到答案和
+               「智能体暂时不可用」，还会被推一条 agent.error 把流式占位判失败 */
+            try {
+                finishRun(run, STATUS_SUCCESS, state, reply.getId());
+            } catch (RuntimeException e) {
+                log.warn("运行记录收尾失败（回答已落库，不影响用户可见结果）: runId={}", run.getId(), e);
+            }
             broadcaster.broadcast(conversationId, ImMessageService.toVo(reply));
             broadcaster.broadcastFrame(conversationId, WsFrames.agentDone(conversationId, run.getId(), reply.getId(),
                     state.tokens, System.currentTimeMillis() - started, state.degraded));
@@ -441,10 +484,23 @@ public class ImAgentChatService {
     private void degrade(Long conversationId, ImAgentRun run, RunState state, Long botUserId,
                          String hint, Exception cause) {
         log.warn("智能体回答失败: conversationId={}, runId={}", conversationId, run.getId(), cause);
-        ImMessage reply = persistReply(conversationId, botUserId, SENDER_SYSTEM, CONTENT_TEXT, hint);
-        finishRun(run, STATUS_FAILED, state, reply.getId());
+        try {
+            ImMessage reply = persistReply(conversationId, botUserId, SENDER_SYSTEM, CONTENT_TEXT, hint);
+            finishRun(run, STATUS_FAILED, state, reply.getId());
+            broadcaster.broadcast(conversationId, ImMessageService.toVo(reply));
+        } catch (RuntimeException persistFailure) {
+            /* 失败提示本身落不了库（库不可用）：仍要把运行记录收尾，否则 run 永久 RUNNING，
+               前端按 runId 查轨迹会一直显示「进行中」 */
+            log.error("失败提示落库失败，运行记录改为无回复收尾: conversationId={}, runId={}",
+                    conversationId, run.getId(), persistFailure);
+            try {
+                finishRun(run, STATUS_FAILED, state, null);
+            } catch (RuntimeException finishFailure) {
+                log.error("运行记录收尾失败: runId={}", run.getId(), finishFailure);
+            }
+        }
+        /* 帧不依赖落库结果：前端靠 agent.error 结束流式占位 */
         broadcaster.broadcastFrame(conversationId, WsFrames.agentError(conversationId, run.getId(), hint));
-        broadcaster.broadcast(conversationId, ImMessageService.toVo(reply));
     }
 
     /**
@@ -685,7 +741,9 @@ public class ImAgentChatService {
         for (int attempt = 0; attempt < MAX_SEQ_ATTEMPTS; attempt++) {
             ImConversation conversation = conversationMapper.selectById(conversationId);
             long lastSeq = conversation == null || conversation.getLastSeq() == null ? 0L : conversation.getLastSeq();
-            long seq = seqAllocator.next(conversationId, lastSeq);
+            /* 重试时基数必须一起前进：Redis 不可用时 seqAllocator 直接返回 lastSeq + 1，
+               基数不动会让三次重试撞同一个序号，永远失败 */
+            long seq = seqAllocator.next(conversationId, lastSeq + attempt);
             ImMessage message = new ImMessage();
             message.setConversationId(conversationId);
             message.setSeq(seq);

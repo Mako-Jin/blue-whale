@@ -38,10 +38,16 @@ public class MessageSeqAllocator {
         try {
             redisTemplate.opsForValue().setIfAbsent(key, String.valueOf(databaseLastSeq));
             Long seq = redisTemplate.opsForValue().increment(key);
-            if (seq != null && seq > 0L) {
+            if (seq != null && seq > databaseLastSeq) {
                 return seq;
             }
-            log.warn("Redis INCR 未返回有效序号，降级为库内序号: conversationId={}", conversationId);
+            /* 计数器落后于库内游标（Redis 丢过数据、或库从备份回滚）时，INCR 会吐出已被占用的序号，
+               继续用下去就是三次重试全撞唯一索引。这里把计数器校正到库内游标之后再用。 */
+            long corrected = databaseLastSeq + 1L;
+            redisTemplate.opsForValue().set(key, String.valueOf(corrected));
+            log.warn("消息序号计数器落后于库内游标，已校正: conversationId={}, dbLastSeq={}, redisSeq={}",
+                    conversationId, databaseLastSeq, seq);
+            return corrected;
         } catch (RuntimeException e) {
             log.warn("Redis 不可用，消息序号降级为库内分配: conversationId={}", conversationId, e);
         }

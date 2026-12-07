@@ -8,7 +8,9 @@ import org.springframework.data.redis.core.ValueOperations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -52,5 +54,16 @@ class MessageSeqAllocatorTest {
         when(valueOperations.increment(anyString())).thenThrow(new RedisConnectionFailureException("down"));
 
         assertEquals(4L, allocator.next(CONVERSATION_ID, 3L));
+    }
+
+    @Test
+    @DisplayName("next：计数器落后于库内游标时校正到游标之后，不吐出已占用序号")
+    void shouldCorrectLaggingCounter() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        /* Redis 丢过数据或库从备份回滚：INCR 拿到的是已被占用的 2 */
+        when(valueOperations.increment(anyString())).thenReturn(2L);
+
+        assertEquals(4L, allocator.next(CONVERSATION_ID, 3L));
+        verify(valueOperations).set(anyString(), eq("4"));
     }
 }

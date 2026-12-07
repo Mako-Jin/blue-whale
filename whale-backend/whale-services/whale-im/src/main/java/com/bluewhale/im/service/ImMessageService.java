@@ -306,8 +306,12 @@ public class ImMessageService {
      * @return 落库消息
      */
     private ImMessage insertWithRetry(ImConversation conversation, Long userId, SendMessageRequest request) {
+        /* last_seq 在新建会话上可能为空：直接装箱传参会 NPE，且这里没有兜底 */
+        long baseSeq = conversation.getLastSeq() == null ? 0L : conversation.getLastSeq();
         for (int attempt = 0; attempt < MAX_SEQ_ATTEMPTS; attempt++) {
-            long seq = seqAllocator.next(conversation.getId(), conversation.getLastSeq());
+            /* 重试基数一起前进：Redis 不可用时 seqAllocator 回落到 baseSeq + 1，
+               基数不动会让三次尝试撞同一个序号，必然全部失败 */
+            long seq = seqAllocator.next(conversation.getId(), baseSeq + attempt);
             ImMessage message = buildMessage(conversation.getId(), userId, request, seq);
             try {
                 messageMapper.insert(message);
@@ -351,7 +355,8 @@ public class ImMessageService {
                                          String clientMsgId) {
         long baseSeq = conversation.getLastSeq() == null ? 0L : conversation.getLastSeq();
         for (int attempt = 0; attempt < MAX_SEQ_ATTEMPTS; attempt++) {
-            long seq = seqAllocator.next(conversation.getId(), baseSeq);
+            /* 与 insertWithRetry 同口径：重试基数前进，避免降级路径反复撞同一序号 */
+            long seq = seqAllocator.next(conversation.getId(), baseSeq + attempt);
             ImMessage message = buildMessage(conversation.getId(), botUserId, SENDER_BOT, CONTENT_TYPE_TEXT,
                     content, clientMsgId, null, seq);
             try {
