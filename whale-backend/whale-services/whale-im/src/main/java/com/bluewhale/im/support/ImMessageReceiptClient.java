@@ -20,7 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,6 +36,9 @@ import java.util.regex.Pattern;
  * <p><b>可用性优先</b>：上报在单线程异步执行，任何异常只记日志，不影响 IM 主流程；
  * 关闭开关、缺少租户、未找到实例时静默跳过。只上报符合 {@code msg-<数字>-<数字>} 形态的
  * 标识，避免把其它调用方的通知误报为消息服务的回执。</p>
+ *
+ * <p><b>容量受控</b>：队列有界（{@value #RECEIPT_QUEUE_CAPACITY}），满时丢弃最旧回执，
+ * 消息服务长时间不可用不会把堆内存拖死。</p>
  *
  * @author BlueWhale
  */
@@ -72,12 +77,14 @@ public class ImMessageReceiptClient {
 
     private final boolean enabled;
 
+    /** 回执排队上限：消息服务长时间不可用时丢弃最旧回执，避免无界队列堆积 OOM */
+    static final int RECEIPT_QUEUE_CAPACITY = 1000;
+
+    /** 回执异步上报线程名 */
+    private static final String EXECUTOR_THREAD_NAME = "im-message-receipt";
+
     /** 单线程异步上报，避免消息服务抖动拖慢 IM 主流程 */
-    private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "im-message-receipt");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ExecutorService executor = newReceiptExecutor(RECEIPT_QUEUE_CAPACITY);
 
     /**
      * 构造回执上报客户端。
@@ -246,6 +253,29 @@ public class ImMessageReceiptClient {
             return "";
         }
         return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+    }
+
+    /**
+     * 构造回执上报线程池：单线程 + 有界队列 + 丢弃最旧。
+     *
+     * <p>回执是「尽力而为」的低优先级任务，消息服务长时间不可用时不能无限堆积：
+     * 队列满即丢弃最旧回执（{@link ThreadPoolExecutor.DiscardOldestPolicy}），
+     * 丢弃不影响消息本身的送达与已读状态（数据库为事实源，客户端按 {@code afterSeq} 补拉）。</p>
+     *
+     * @param capacity 队列容量
+     * @return 有界回执线程池
+     */
+    static ThreadPoolExecutor newReceiptExecutor(int capacity) {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS,
+                new LinkedBlockingQueue<>(Math.max(1, capacity)),
+                runnable -> {
+                    Thread thread = new Thread(runnable, EXECUTOR_THREAD_NAME);
+                    thread.setDaemon(true);
+                    return thread;
+                },
+                new ThreadPoolExecutor.DiscardOldestPolicy());
+        pool.allowCoreThreadTimeOut(false);
+        return pool;
     }
 
     /**

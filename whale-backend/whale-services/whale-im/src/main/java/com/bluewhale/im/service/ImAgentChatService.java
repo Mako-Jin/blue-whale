@@ -32,6 +32,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * 机器人回答编排：机器人会话收到用户消息后，调用 {@code whale-agent} 的 SSE 流式接口，
@@ -64,6 +65,9 @@ public class ImAgentChatService {
 
     /** 限流提示文案 */
     private static final String RATE_LIMIT_HINT = "提问过于频繁，请稍后再试";
+
+    /** 线程池饱和提示文案（消息已落库，仅本轮回答被降级） */
+    private static final String BUSY_HINT = "助手繁忙，本次回答未能开始，请稍后重试";
 
     /** 每分钟毫秒数（限流窗口） */
     private static final long MILLIS_PER_MINUTE = 60_000L;
@@ -212,7 +216,53 @@ public class ImAgentChatService {
             notifyRateLimited(conversationId);
             return;
         }
-        executor.execute(() -> execute(conversationId, requestMessageId, userId, question, binding, permissionCodes));
+        dispatch(conversationId, requestMessageId, userId, question, binding, permissionCodes);
+    }
+
+    /**
+     * 提交流式回答任务：线程池饱和时降级为提示，不向上抛异常。
+     *
+     * <p>队列打满时 {@code AbortPolicy} 抛 {@link RejectedExecutionException}；此时用户消息
+     * 已经落库并广播，若让异常冒泡到 Controller，客户端会收到 500 并重试——观感是
+     * 「消息发出去了却报错」。这里统一捕获：释放触发占位（允许重发再次触发）、
+     * 落一条系统提示并正常返回。</p>
+     *
+     * @param conversationId   会话ID
+     * @param requestMessageId 触发消息ID
+     * @param userId           提问用户ID
+     * @param question         问题文本
+     * @param binding          机器人绑定
+     * @param permissionCodes  网关注入的权限码
+     */
+    private void dispatch(Long conversationId, Long requestMessageId, Long userId, String question,
+                          ImAgentBinding binding, String permissionCodes) {
+        try {
+            executor.execute(() -> execute(conversationId, requestMessageId, userId, question, binding,
+                    permissionCodes));
+        } catch (RejectedExecutionException e) {
+            releaseTrigger(requestMessageId);
+            notifyBusy(conversationId);
+            log.warn("机器人线程池饱和，本轮降级为繁忙提示: conversationId={}, messageId={}",
+                    conversationId, requestMessageId);
+        }
+    }
+
+    /**
+     * 释放触发占位：线程池拒绝后允许重发消息再次触发（占位只防重复投递，不防失败重试）。
+     *
+     * <p>Redis 不可用时忽略——占位未写入时本就没有可释放的键。</p>
+     *
+     * @param messageId 触发消息ID
+     */
+    private void releaseTrigger(Long messageId) {
+        if (messageId == null) {
+            return;
+        }
+        try {
+            redisTemplate.delete(TRIGGER_KEY_PREFIX + messageId);
+        } catch (RuntimeException e) {
+            log.warn("机器人触发占位释放失败（忽略）: messageId={}", messageId, e);
+        }
     }
 
     /**
@@ -263,6 +313,24 @@ public class ImAgentChatService {
                 CONTENT_TEXT, RATE_LIMIT_HINT);
         broadcaster.broadcast(conversationId, ImMessageService.toVo(hint));
         log.info("提问触发限流: conversationId={}", conversationId);
+    }
+
+    /**
+     * 繁忙提示：线程池饱和时落一条系统提示并广播。
+     *
+     * <p>提示落库失败也不能让发送接口失败——发送本身已经成功，提示只是可用性补偿，
+     * 故整体兜底吞掉异常。</p>
+     *
+     * @param conversationId 会话ID
+     */
+    private void notifyBusy(Long conversationId) {
+        try {
+            ImMessage hint = appendMessage(conversationId, botService.botUserId(), SENDER_SYSTEM,
+                    CONTENT_TEXT, BUSY_HINT);
+            broadcaster.broadcast(conversationId, ImMessageService.toVo(hint));
+        } catch (RuntimeException e) {
+            log.warn("繁忙提示落库失败（忽略）: conversationId={}", conversationId, e);
+        }
     }
 
     /**

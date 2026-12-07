@@ -26,7 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.RejectedExecutionException;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -172,6 +175,31 @@ class ImAgentChatServiceTest {
         assertEquals("TEXT", messageCaptor.getValue().getContentType());
         assertTrue(messageCaptor.getValue().getContent().contains("过于频繁"));
         verify(broadcaster).broadcast(eq(CONVERSATION_ID), any());
+    }
+
+    @Test
+    @DisplayName("线程池饱和：拒绝异常不外抛，落系统繁忙提示并释放触发占位")
+    void shouldDegradeWhenExecutorRejected() throws Exception {
+        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
+        when(bindingMapper.selectOne(any())).thenReturn(binding());
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
+        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
+            return 1;
+        });
+        doThrow(new RejectedExecutionException("queue full")).when(executor).execute(any(Runnable.class));
+
+        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
+
+        ArgumentCaptor<ImMessage> messageCaptor = ArgumentCaptor.forClass(ImMessage.class);
+        verify(messageMapper).insert(messageCaptor.capture());
+        assertEquals("SYSTEM", messageCaptor.getValue().getSenderType());
+        assertTrue(messageCaptor.getValue().getContent().contains("繁忙"));
+        verify(broadcaster).broadcast(eq(CONVERSATION_ID), any());
+        /* 占位被释放，用户重发才能再次触发 */
+        verify(redisTemplate).delete(anyString());
+        verify(client, never()).stream(anyString(), any(), any(), any());
     }
 
     @Test

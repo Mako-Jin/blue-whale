@@ -3,11 +3,17 @@ package com.bluewhale.im.support;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link ImMessageReceiptClient} 标识识别单元测试。
+ * {@link ImMessageReceiptClient} 单元测试：标识识别与回执队列容量。
  *
  * @author BlueWhale
  */
@@ -29,5 +35,38 @@ class ImMessageReceiptClientTest {
         assertFalse(ImMessageReceiptClient.matchesUser("msg-1-900", 901L));
         assertFalse(ImMessageReceiptClient.matchesUser("msg-1-900", null));
         assertFalse(ImMessageReceiptClient.matchesUser(null, 900L));
+    }
+
+    @Test
+    @DisplayName("回执队列有界：饱和后丢弃最旧回执，不抛异常也不增长")
+    void shouldDiscardOldestWhenQueueSaturated() throws InterruptedException {
+        ThreadPoolExecutor pool = ImMessageReceiptClient.newReceiptExecutor(2);
+        CountDownLatch release = new CountDownLatch(1);
+        try {
+            /* 占住唯一工作线程，让后续任务只能排队 */
+            pool.execute(() -> awaitQuietly(release));
+            pool.execute(() -> { });
+            pool.execute(() -> { });
+            assertDoesNotThrow(() -> pool.execute(() -> { }),
+                    "队列满时应丢弃最旧回执，而不是抛 RejectedExecutionException");
+            assertEquals(2, pool.getQueue().size(), "队列长度不得超过容量");
+            assertEquals(1, pool.getCorePoolSize());
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * 阻塞等待测试放行信号。
+     *
+     * @param latch 放行信号
+     */
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }
