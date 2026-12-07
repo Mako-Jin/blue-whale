@@ -71,7 +71,7 @@ import {
   stepWeatherMix,
 } from './climate';
 import { createWeatherFx } from './weather-fx';
-import { buildPortals, type PortalSpec } from './portals';
+import { createCityPortals, type PortalEntry } from './city-portals';
 import { SEASONS, WEATHER } from './hud-text';
 import { createCityHud } from './city-hud';
 import { createPortalUi } from './city-portal-ui';
@@ -475,15 +475,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 屏风接管相机期间，DOM 里有输入框聚焦时玩家不该继续走 */
   let domFocused = false;
-  type PortalEntry = PortalSpec & {
-    nodeKey: string;
-    name: string;
-    sub: string;
-    route: string;
-    main?: boolean;
-    palace?: (typeof PALACES)[number] & { group: THREE.Object3D };
-    near?: boolean;
-  };
   /** 每帧算出的"脚下最近的屏风"，供 E 键与提示条复用 */
   let nearbyScreen: ScreenHandle | null = null;
   /** 每帧算出的"脚下最近的传送门"与距离（提示条按优先级裁决，见 updateInteractionHint） */
@@ -1032,50 +1023,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   scene.add(lampField.root);
   cleanups.push(lampField.dispose);
 
-  /* ---- 传送门 ----
-   * P7：12 座 × 4 mesh = 48 DC → 4 DC。石台（共用 matStone）与地面辉光
-   * （逐门色 → 顶点色）烘世界矩阵后各合并成 1 个 mesh；光环与旋转纹盘实例化
-   * —— ring 每帧只写实例矩阵（脉动），disc 用 instanceColor 传色、aPhase 传
-   * 相位，全局只剩一个 uTime uniform。原实现里 ring.rotation.z 转的是圆环
-   * 对称轴、material.opacity 每帧写同值，都是死代码，不再保留。 */
-  function createPortal(x: number, z: number, color: number, yaw: number) {
-    return { x, z, color, yaw };
-  }
-
-  const portals: PortalEntry[] = [];
-
-  // 皇城传送门（数枢殿前，坐标来自 city-layout.json 的 portal.main）
-  {
-    const p = createPortal(MAIN_PORTAL.x, MAIN_PORTAL.z, MAIN_PORTAL.color, 0);
-    portals.push({
-      nodeKey: MAIN_PORTAL.nodeKey,
-      name: MAIN_PORTAL.name,
-      sub: MAIN_PORTAL.sub,
-      route: MAIN_PORTAL.route,
-      ...p,
-      main: true,
-    });
-  }
-
-  // 八方宫殿传送门（位置与光色在库里对应 sc_node_world.portal_*）
-  palaces.forEach((pal) => {
-    const p = createPortal(pal.portal.x, pal.portal.z, pal.portal.color, pal.yaw);
-    portals.push({
-      nodeKey: pal.nodeKey,
-      name: pal.name,
-      sub: pal.sub,
-      route: pal.route,
-      palace: pal,
-      ...p,
-    });
-  });
-
-  /* 传送门 mesh 装配：portal 数据收集完再建，48 DC → 4 DC（几何见 portals.ts） */
+  /* ---- 传送门（P5.2 第十九片）：数据拼齐与 48 DC → 4 DC 的合批装配在
+     city-portals.ts。门条目上的 palace 供出殿传送取朝向，主门没有宫殿。 ---- */
   const {
+    portals,
     ringMesh: portalRingMesh,
     discUTime: portalDiscUTime,
     ringBase: portalRingBase,
-  } = buildPortals(scene, portals, matStone);
+  } = createCityPortals({ scene, palaces, stone: matStone });
 
   /* ==========================================================================
    * 7. 植被（城外树林 + 城内草丛）
