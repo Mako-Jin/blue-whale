@@ -39,7 +39,7 @@ import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { groundAt, terrainHeight } from './terrain';
 import { scaleBoxUV } from './city-geometry';
-import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
+import { GATE_TOWERS, nearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
   GATE_HALF,
@@ -84,11 +84,7 @@ import {
 import { createClimateActions } from './city-climate-toolbar';
 import { createNpcLabels } from './city-npc-labels';
 import { createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
-import {
-  createIndoorSession,
-  findIndoorFocus,
-  stepDoorOpen,
-} from './city-indoor-session';
+import { createIndoorSession } from './city-indoor-session';
 import { createCityMovement } from './city-movement';
 import { createCityWater } from './city-water';
 import { createCityGround } from './city-ground';
@@ -128,7 +124,7 @@ import {
 import { projectLabelToScreen } from './label-projection';
 import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
 import { createQuestUi } from './quest-ui';
-import { pickInteractionHint } from './interaction-hint';
+import { createCityHint } from './city-hint';
 import { stepQualityTune } from './quality-tune';
 import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
@@ -446,24 +442,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 屏风接管相机期间，DOM 里有输入框聚焦时玩家不该继续走 */
   let domFocused = false;
-  /** 每帧算出的"脚下最近的屏风"，供 E 键与提示条复用 */
-  let nearbyScreen: ScreenHandle | null = null;
-  /** 每帧算出的"脚下最近的城门楼"（S5/T5.10）：只有地标，没有内页 */
-  let nearbyGate: NearestGate | null = null;
-  /** 每帧算出的"学园阅读案是否在交互范围内"（P3.7） */
-  let nearbyClassic = false;
-  /** 每帧算出的"驿馆信匣是否在交互范围内"（P3.5） */
-  let nearbyMail = false;
-  /** 每帧算出的"殿内灯架是否在交互范围内"（P4.6） */
-  let nearbyLamp = false;
-  /** 每帧算出的"殿内香炉是否在交互范围内"（P4.6） */
-  let nearbyIncense = false;
-  /** 每帧算出的"茶楼二层茶桌是否在交互范围内"（P3.4） */
-  let nearbyTea = false;
-  /** 殿门当前开度（P4.1 门自动开合，按玩家距离平滑） */
-  let doorOpen = 0;
-  /** 殿内耳房小案是否在交互范围内（P4.2） */
-  let nearbyDesk = false;
   /** 南御道灯会：当晚是否已经提示过起灯（P4.5） */
   let lanternFairSeen = false;
   /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
@@ -1677,7 +1655,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       if (indoorSession.active() && indoorSession.nodeKey()) {
         questUi.applyEvents(quests.screen(indoorSession.nodeKey()));
       }
-      nearbyScreen?.enter();
+      hint.state().screen?.enter();
     },
     readClassic: () => {
       closePortalPanel();
@@ -1714,17 +1692,16 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     gateToastAndPortalPanel: () => {
       /* 城门楼（S5/T5.10）：E 在这里是"过门"（开传送门列表），但先补一句解释——
          否则站在门洞里按 E 弹出一张殿宇清单，会被读成"门楼里还藏着一座殿"，而它其实只是通道。 */
-      if (nearbyGate) {
-        showToast(
-          ctf('城门楼 · {name}', { name: ct(nearbyGate.spec.name) }),
-          ct(nearbyGate.spec.duty),
-        );
+      const gate = hint.state().gate;
+      if (gate) {
+        showToast(ctf('城门楼 · {name}', { name: ct(gate.spec.name) }), ct(gate.spec.duty));
       }
       togglePortalPanel();
     },
     togglePortalPanel: () => togglePortalPanel(),
     enterHall: () => {
-      if (nearbyHallEntry) enterHall(nearbyHallEntry);
+      const entry = hint.state().hallEntry;
+      if (entry) enterHall(entry);
     },
     talkNpc: () => talkToNearestNpc(),
     talkPet: () => talkToPet(),
@@ -1768,6 +1745,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 任何按键都算用户手势，顺手解锁音频（否则第一次听到声音要等到拖拽）
     kickAudio();
     /* 状态全部现取：这里每读一次都是"此刻"的值，缓存成常量会让殿内外的互斥判定过期 */
+    const near = hint.state();
     const intents = resolveKeyIntents(
       {
         npcChatOpen: Boolean(npcChat?.isOpen()),
@@ -1776,15 +1754,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         indoor: indoorSession.active(),
         indoorBusy: indoorSession.busy(),
         screensControlling: screens.isControlling(),
-        hasNearbyScreen: Boolean(nearbyScreen),
-        hasNearbyClassic: nearbyClassic,
-        hasNearbyMail: nearbyMail,
-        hasNearbyTea: nearbyTea,
-        hasNearbyDesk: nearbyDesk,
-        hasNearbyLamp: nearbyLamp,
-        hasNearbyIncense: nearbyIncense,
-        hasNearbyGate: Boolean(nearbyGate),
-        hasNearbyHallEntry: Boolean(nearbyHallEntry),
+        hasNearbyScreen: Boolean(near.screen),
+        hasNearbyClassic: near.classic,
+        hasNearbyMail: near.mail,
+        hasNearbyTea: near.tea,
+        hasNearbyDesk: near.desk,
+        hasNearbyLamp: near.lamp,
+        hasNearbyIncense: near.incense,
+        hasNearbyGate: Boolean(near.gate),
+        hasNearbyHallEntry: Boolean(near.hallEntry),
         portalCount: portals.length,
         dataHallHandlesKey: (code) => Boolean(dataHall?.isActive() && dataHall.handleKey(code)),
       },
@@ -2237,9 +2215,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
     },
   });
-  /** 每帧算出的"脚下最近的殿门槛"，供 Enter 与提示条用 */
-  let nearbyHallEntry: HallEntry | null = null;
-
   /* 自动寻路的场景侧装配见 city-walk.ts（寻路边界必须与 updatePlayer 的 clamp
      取同一个数 OUTER - 4；落点水膜抬 12cm 才压得过三层路面——两条理由写在那儿）。
      这里只注入玩家、提示与场景句柄，行走状态机与算路各自有单测。 */
@@ -2383,120 +2358,29 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     time: () => clock.t,
   });
 
-  /* 交互提示条的唯一裁决者（S5/T5.10 收口）。
-     优先级：屏风（4.6m）> 传送门（7m）> 城门楼（11m）。
-     三条都写同一块 #bww-portal-hint，各自 if 就写会在同一帧里互相覆盖——
-     旧写法靠"后调用的赢"，加第三条时必然打起来，索性一次算完。 */
-  /* 提示条的唯一写入口（S8 性能批）：四条分支全走这里，状态与 HTML 都不变就
-     不碰 DOM——以前贴近屏风时每帧重写 innerHTML，等于每帧一次重解析。 */
-  let hintShownCache: boolean | null = null;
-  let hintHtmlCache = '';
-
-  function setPortalHint(show: boolean, html: string) {
-    if (show !== hintShownCache) {
-      portalHint.classList.toggle('bww-show', show);
-      hintShownCache = show;
-    }
-    if (show && html !== hintHtmlCache) {
-      portalHint.innerHTML = html;
-      hintHtmlCache = html;
-    }
-  }
-
   /** 屏风题头：题头文字是屏风页写的，取不到就退回通名 */
   const screenTitleOf = (screen: ScreenHandle | null) =>
     screen ? (screen.el.querySelector('.bws-title')?.textContent ?? ct('屏风')) : null;
 
-  function updateInteractionHint() {
-    if (screens.isControlling()) {
-      nearbyScreen = null;
-      nearbyGate = null;
-      nearbyHallEntry = null;
-      nearbyClassic = false;
-      nearbyMail = false;
-      nearbyTea = false;
-      nearbyLamp = false;
-      nearbyIncense = false;
-      nearbyDesk = false;
-      setPortalHint(false, '');
-      return;
-    }
-
-    /* 优先级表见 interaction-hint.ts：屏风 > 殿门槛 > 传送门 > 城门楼，
-       同层次命中就合并成一条，所以这里只负责"找最近"，不判顺序。 */
-    if (indoorSession.active()) {
-      nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
-      // 灯架 / 香炉 / 耳房小案的接近判定（P5.2：已拆到 city-indoor-session.ts）
-      const focus = findIndoorFocus(player.pos, {
-        lamp: interior.lampSpot(),
-        incense: interior.incenseSpot(),
-        desk: interior.deskSpot(),
-      });
-      nearbyLamp = focus.lamp;
-      nearbyIncense = focus.incense;
-      nearbyDesk = focus.desk;
-      // 殿门随距离自动开合：5 米内全开、9 米外全关，平滑过渡
-      const door = interior.doorSpot();
-      const doorDist = Math.hypot(door.x - player.pos.x, door.z - player.pos.z);
-      doorOpen = stepDoorOpen(doorOpen, doorDist, clock.dt);
-      interior.setDoorOpen(doorOpen);
-      nearbyHallEntry = null;
-      nearbyGate = null;
-      nearbyClassic = false;
-      nearbyMail = false;
-      nearbyTea = false;
-    } else {
-      nearbyLamp = false;
-      nearbyIncense = false;
-      nearbyDesk = false;
-      nearbyHallEntry = entryNear(player.pos.x, player.pos.z, 6.5);
-      nearbyScreen = screens.nearest(player.pos.x, player.pos.z, 4.6);
-      // 面板已打开时也算"在阅读案前"，E 用来合上；否则按距离判定
-      nearbyClassic =
-        classicPanel.isOpen() ||
-        Math.hypot(academy.reading.x - player.pos.x, academy.reading.z - player.pos.z) <=
-          academy.reading.radius;
-      nearbyMail =
-        mailPanel.isOpen() ||
-        Math.hypot(postStation.mail.x - player.pos.x, postStation.mail.z - player.pos.z) <=
-          postStation.mail.radius;
-      // 茶桌在二层：脚高接近露台才算，站在楼下不会误触发
-      const tea = teaSpot();
-      nearbyTea =
-        player.pos.y > 2.6 && Math.hypot(tea.x - player.pos.x, tea.z - player.pos.z) <= tea.radius;
-    }
-    /* 最近门与 9 米标记由 portalFocus 每帧算好（见 createPortalFocus）；
-       这里只按提示条的 7 米口径取用。 */
-    const nearPortal = portalFocus.nearest();
-    const portal =
-      !indoorSession.active() && nearPortal && portalFocus.nearestDist() < 7 ? nearPortal : null;
-    if (!indoorSession.active() && !nearbyScreen && !nearbyHallEntry && !portal) {
-      nearbyGate = nearestGate(player.pos.x, player.pos.z);
-    }
-
-    const hint = pickInteractionHint({
-      controlling: false,
-      indoor: indoorSession.active(),
-      screenTitle: screenTitleOf(nearbyScreen),
-      classicTitle: nearbyClassic ? ct(BLUE_WHALE_CHRONICLE.title.zh) : null,
-      classicOpen: nearbyClassic && classicPanel.isOpen(),
-      mailTitle: nearbyMail ? ct('驿馆信匣') : null,
-      mailOpen: nearbyMail && mailPanel.isOpen(),
-      teaTitle: nearbyTea ? ct('茶桌') : null,
-      deskTitle: nearbyDesk ? ct('耳房旧档') : null,
-      lampTitle: nearbyLamp ? ct('灯架') : null,
-      lampOn: indoorSession.lightsOn(),
-      incenseTitle: nearbyIncense ? ct('香炉') : null,
-      incenseOn: indoorSession.incenseOn(),
-      hallName:
-        nearbyHallEntry && !indoorSession.active()
-          ? cityName(nearbyHallEntry.nodeKey, nearbyHallEntry.name)
-          : null,
-      portalName: portal ? cityName(portal.nodeKey, portal.name) : null,
-      gate: nearbyGate ? gateHintText(nearbyGate.spec) : null,
-    });
-    setPortalHint(hint.show, hint.html);
-  }
+  /* 交互提示条的唯一裁决者与「脚下最近件」状态收口到 city-hint.ts（P5.2 第二十七片）：
+     屏风 / 殿门槛 / 传送门 / 城门楼 / 阅读案 / 信匣 / 茶桌 / 灯架 / 香炉 / 耳房旧档
+     争的是同一块提示条，优先级在 interaction-hint.ts；E 与 Enter 键改读 hint.state()，
+     不再各自持有 nearby* 变量。殿门开度也留在那边（只有它会消费）。 */
+  const hint = createCityHint({
+    hintEl: portalHint,
+    player,
+    screens,
+    interior,
+    indoor: () => indoorSession.active(),
+    lightsOn: () => indoorSession.lightsOn(),
+    incenseOn: () => indoorSession.incenseOn(),
+    classicOpen: () => classicPanel.isOpen(),
+    mailOpen: () => mailPanel.isOpen(),
+    academyReading: () => academy.reading,
+    postMail: () => postStation.mail,
+    portal: () => ({ entry: portalFocus.nearest(), dist: portalFocus.nearestDist() }),
+    screenTitleOf,
+  });
 
   function updateLabels() {
     portalLabels.update();
@@ -2678,7 +2562,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       updateWhale(dt);
       portalFocus.update(dt);
     }
-    updateInteractionHint();
+    hint.update(clock.dt);
     updateHUD();
 
     // low 档直渲（软渲染 e2e 路径）；mid/high 走后处理链（Bloom→Output→Grade→SMAA）
