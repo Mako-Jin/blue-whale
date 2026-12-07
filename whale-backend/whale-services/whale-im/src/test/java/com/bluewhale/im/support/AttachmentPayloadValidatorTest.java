@@ -56,6 +56,35 @@ class AttachmentPayloadValidatorTest {
     }
 
     @Test
+    @DisplayName("图片消息：MIME 走白名单，SVG 等脚本载体拒绝")
+    void shouldRejectNonBitmapImageMime() {
+        assertThrows(BizException.class, () -> validator.validateAndNormalize("IMAGE",
+                "{\"fileId\":\"9\",\"contentType\":\"image/svg+xml\"}"));
+        assertThrows(BizException.class, () -> validator.validateAndNormalize("IMAGE",
+                "{\"fileId\":\"9\",\"contentType\":\"text/html\"}"));
+    }
+
+    @Test
+    @DisplayName("图片消息：大写 MIME 与不带 MIME 都放行")
+    void shouldAcceptBitmapImageMimeCaseInsensitive() {
+        String normalized = validator.validateAndNormalize("IMAGE",
+                "{\"fileId\":\"9\",\"contentType\":\"IMAGE/WEBP\"}");
+        assertTrue(normalized.contains("IMAGE/WEBP"));
+
+        String withoutMime = validator.validateAndNormalize("IMAGE", "{\"fileId\":\"9\"}");
+        assertTrue(!withoutMime.contains("contentType"), "未填 MIME 时不应凭空补一个");
+    }
+
+    @Test
+    @DisplayName("文件消息不限 MIME：pdf 等任意类型照常通过")
+    void shouldAllowAnyMimeForFileMessages() {
+        String normalized = validator.validateAndNormalize("FILE",
+                "{\"fileId\":\"9\",\"contentType\":\"application/pdf\"}");
+
+        assertTrue(normalized.contains("application/pdf"));
+    }
+
+    @Test
     @DisplayName("附件大小为负数时拒绝")
     void shouldRejectNegativeFileSize() {
         assertThrows(BizException.class,

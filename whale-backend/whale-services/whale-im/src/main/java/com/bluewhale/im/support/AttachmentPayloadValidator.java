@@ -9,6 +9,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+import java.util.Locale;
+import java.util.Set;
+
 /**
  * 附件消息内容校验与归一化。
  *
@@ -37,6 +40,16 @@ public class AttachmentPayloadValidator {
     /** MIME 类型最大长度 */
     private static final int MAX_MIME_LENGTH = 128;
 
+    /**
+     * 图片消息允许的 MIME 白名单。
+     *
+     * <p><b>为什么不用 {@code image/*}</b>：{@code image/svg+xml} 是脚本载体（可内嵌
+     * {@code <script>}），前端若按 MIME 直接内联渲染就成了存储型 XSS 入口。这里只放行
+     * 位图格式，SVG 一律拒绝——要传矢量图请走 FILE 附件下载。</p>
+     */
+    private static final Set<String> IMAGE_MIME_WHITELIST = Set.of(
+            "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp");
+
     private final ObjectMapper objectMapper;
 
     /**
@@ -61,7 +74,9 @@ public class AttachmentPayloadValidator {
         ObjectNode normalized = objectMapper.createObjectNode();
         normalized.put("fileId", fileId);
         putText(normalized, "fileName", text(node, "fileName"), MAX_FILE_NAME_LENGTH);
-        putText(normalized, "contentType", text(node, "contentType"), MAX_MIME_LENGTH);
+        String mime = text(node, "contentType");
+        assertAllowedMime(contentType, mime);
+        putText(normalized, "contentType", mime, MAX_MIME_LENGTH);
         Long fileSize = number(node, "fileSize");
         if (fileSize != null) {
             if (fileSize < 0) {
@@ -78,6 +93,24 @@ public class AttachmentPayloadValidator {
             normalized.put("height", height);
         }
         return objectMapper.writeValueAsString(normalized);
+    }
+
+    /**
+     * 图片消息的 MIME 白名单校验；未填 {@code contentType} 时放行（客户端可不带）。
+     *
+     * <p>文件消息不限 MIME：附件只做下载，不按 MIME 内联渲染。</p>
+     *
+     * @param contentType 内容类型（IMAGE / FILE）
+     * @param mime        MIME（可空）
+     */
+    private static void assertAllowedMime(String contentType, String mime) {
+        if (!TYPE_IMAGE.equals(contentType) || mime == null) {
+            return;
+        }
+        if (!IMAGE_MIME_WHITELIST.contains(mime.toLowerCase(Locale.ROOT))) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "im.attachment.image-type-invalid",
+                    "图片附件的 contentType 不受支持");
+        }
     }
 
     /**

@@ -19,8 +19,14 @@ import java.util.regex.Pattern;
 @Configuration(proxyBeanMethods = false)
 public class ApiVersionConfig {
 
-    /** 版本路径段：im 前缀之后的 v+数字段，可选后续路径 */
-    private static final Pattern VERSIONED_PATH = Pattern.compile("^/im/v\\d+(/.*)?$");
+    /**
+     * 版本路径段：im 前缀之后的 v+数字段，可选后续路径。
+     *
+     * <p>刻意不加 {@code ^} 锚定：{@code pathWithinApplication()} 已去掉 context-path，
+     * 现在拿到 {@code /im/v1/...}；若以后改了 context-path 或前面多挂一段前缀，
+     * 锚定会让正则整体失配、版本解析静默失效（表现为所有请求都当成无版本）。</p>
+     */
+    private static final Pattern VERSIONED_PATH = Pattern.compile("/im/v\\d+(/.*)?$");
 
     /**
      * 注册路径段版本解析器。
