@@ -44,6 +44,7 @@ export const runtimeMessages = defineMessages(
     'rt.ws.parse': 'WS 帧解析失败',
     'rt.ws.reconnect': 'WS 断开，{delay}ms 后重连（第 {attempt} 次）',
     'rt.ws.stalled': 'WS 连接已失联（长时间无回帧），正在重连',
+    'rt.ws.ticketExpired': '登录态已失效，WS 已停止重连；重新登录后会自动恢复',
   },
   {
     'rt.unauthorized': 'Session expired; please re-enter from the platform shell',
@@ -82,5 +83,7 @@ export const runtimeMessages = defineMessages(
     'rt.ws.parse': 'Failed to parse the WebSocket frame',
     'rt.ws.reconnect': 'WS disconnected; reconnecting in {delay}ms (attempt {attempt})',
     'rt.ws.stalled': 'WebSocket connection is dead (no frames received); reconnecting',
+    'rt.ws.ticketExpired':
+      'Session expired; WebSocket reconnection stopped and will resume after you sign in again',
   },
 );

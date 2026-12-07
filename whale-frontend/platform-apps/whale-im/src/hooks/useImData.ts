@@ -21,6 +21,14 @@ const logger = createLogger('whale-im › data');
 
 const PAGE_SIZE = 30;
 const STREAM_REPLACE_FALLBACK_MS = 3000;
+/**
+ * 已读上报合并窗口（毫秒）。
+ *
+ * <p>活跃群里每条他人消息都上报一次 `markRead`：服务端按 max(seq) 幂等，但请求量
+ * 与消息量线性相关——刷屏时几十条消息就是几十次 REST。同一会话在窗口内只提交
+ * 最大 seq，一次请求覆盖一整段。</p>
+ */
+const MARK_READ_COALESCE_MS = 200;
 /** 重连补拉单页条数与最多页数（后端 history 的上限是 100） */
 const RECONNECT_PAGE_SIZE = 100;
 const RECONNECT_MAX_PAGES = 20;
@@ -71,6 +79,9 @@ export function useImData() {
   const runByMessageIdRef = useRef<Record<string, string>>({});
   /** 兜底定时器登记表：卸载时统一清理，避免卸载后仍触发 setStreaming（审计修复） */
   const fallbackTimersRef = useRef<Set<number>>(new Set());
+  /** 待上报的已读游标：会话 → 最大 seq（合并窗口内的多次上报压成一次） */
+  const pendingReadRef = useRef<Map<string, number>>(new Map());
+  const readTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     activeIdRef.current = activeId;
@@ -88,14 +99,53 @@ export function useImData() {
     runByMessageIdRef.current = runByMessageId;
   }, [runByMessageId]);
 
-  // 卸载时清理所有未触发的兜底定时器
+  /** 立即提交所有挂起的已读游标（按会话分别上报，单个失败不影响其他会话） */
+  const flushRead = useCallback(() => {
+    if (readTimerRef.current !== null) {
+      window.clearTimeout(readTimerRef.current);
+      readTimerRef.current = null;
+    }
+    const pending = pendingReadRef.current;
+    if (pending.size === 0) {
+      return;
+    }
+    pendingReadRef.current = new Map();
+    pending.forEach((seq, conversationId) => {
+      /* 上报失败只会让未读角标不准，不给用户弹提示；下次消息到达会带更大的 seq 重报 */
+      imApi.markRead(conversationId, seq).catch((error) => {
+        logger.warn(tt('rt.markRead.log'), error);
+      });
+    });
+  }, []);
+
+  /** flushRead 的稳定引用：卸载清理只跑一次，不能把它写进依赖数组 */
+  const flushReadRef = useRef(flushRead);
+  useEffect(() => {
+    flushReadRef.current = flushRead;
+  }, [flushRead]);
+
+  // 卸载时清理所有未触发的兜底定时器，并把窗口内还没提交的已读补上
   useEffect(() => {
     const timers = fallbackTimersRef.current;
     return () => {
       timers.forEach((id) => window.clearTimeout(id));
       timers.clear();
+      flushReadRef.current();
     };
   }, []);
+
+  /** 合并上报已读：同一会话只保留最大 seq，窗口结束后一次提交 */
+  const scheduleMarkRead = useCallback(
+    (conversationId: string, seq: number) => {
+      const prev = pendingReadRef.current.get(conversationId) ?? 0;
+      pendingReadRef.current.set(conversationId, Math.max(prev, seq));
+      if (readTimerRef.current !== null) {
+        return;
+      }
+      readTimerRef.current = window.setTimeout(flushRead, MARK_READ_COALESCE_MS);
+    },
+    [flushRead],
+  );
 
   /** 会话列表加载（按最后活跃时间倒序） */
   const loadConversations = useCallback(async () => {
@@ -139,7 +189,8 @@ export function useImData() {
         setMembers(memberList);
         const conversation = conversationsRef.current.find((item) => item.id === id);
         if (conversation && conversation.lastSeq > 0) {
-          await imApi.markRead(id, conversation.lastSeq);
+          /* 走合并窗口而不是直报：紧接着到达的 WS 消息会带上更大的 seq，压成一次请求 */
+          scheduleMarkRead(id, conversation.lastSeq);
           clearUnread(id);
         }
       } catch (error) {
@@ -155,7 +206,7 @@ export function useImData() {
         }
       }
     },
-    [clearUnread, message],
+    [clearUnread, message, scheduleMarkRead],
   );
 
   /** 上滑加载更早消息（beforeSeq 游标） */
@@ -361,9 +412,7 @@ export function useImData() {
       if (incoming.conversationId === active) {
         setMessages((prev) => mergeMessages(prev, [incoming]));
         if (incoming.senderId !== currentUserId) {
-          imApi.markRead(incoming.conversationId, incoming.seq).catch((error) => {
-            logger.warn(tt('rt.markRead.log'), error);
-          });
+          scheduleMarkRead(incoming.conversationId, incoming.seq);
         }
       }
       if (!conversationsRef.current.some((item) => item.id === incoming.conversationId)) {
@@ -389,7 +438,7 @@ export function useImData() {
         ),
       );
     },
-    [currentUserId, loadConversations],
+    [currentUserId, loadConversations, scheduleMarkRead],
   );
 
   /** WS 帧入口 */

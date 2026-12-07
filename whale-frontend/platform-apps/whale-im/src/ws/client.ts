@@ -25,7 +25,18 @@ export interface ImFrame {
   [key: string]: unknown;
 }
 
-export type SocketState = 'connecting' | 'open' | 'closed';
+export type SocketState = 'connecting' | 'open' | 'closed' | 'unauthorized';
+
+/**
+ * 是否为「凭证失效」类错误（登录态过期/被踢）。
+ *
+ * <p>用鸭子类型判 `code`，传输层不依赖具体 HTTP 客户端实现。</p>
+ */
+function isCredentialError(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 401
+  );
+}
 
 export interface ImSocketOptions {
   /** 换取一次性 ticket */
@@ -53,6 +64,14 @@ export class ImSocket {
 
   private connectedOnce = false;
 
+  /**
+   * 凭证已失效：ticket 接口返回 401 时停止自动重连。
+   *
+   * <p>退避重连在这种场景下是纯空转——每秒打一次必然 401 的接口，用户还看不到
+   * 「请重新登录」，只在控制台刷日志。恢复登录态后由 `retry()` 重新开始。</p>
+   */
+  private authFailed = false;
+
   /** 最近一次收到服务端帧的时间（半开连接检测） */
   private lastFrameAt = 0;
 
@@ -66,12 +85,32 @@ export class ImSocket {
       return;
     }
     this.closedByUser = false;
+    this.authFailed = false;
+    void this.open();
+  }
+
+  /**
+   * 凭证恢复后手动重试（用户重新登录、页面重新可见）。
+   *
+   * <p>仅在「因 401 停连」时有意义：其他状态下自动重连仍在跑，重复拨号没有好处。</p>
+   */
+  retry(): void {
+    if (this.ws || !this.authFailed) {
+      return;
+    }
+    this.authFailed = false;
+    this.closedByUser = false;
+    this.attempts = 0;
+    this.clearReconnect();
     void this.open();
   }
 
   /** 主动关闭：不再自动重连 */
   close(): void {
     this.closedByUser = true;
+    /* 关掉后 retry() 必须变成空操作：否则「401 停连 → 卸载」之后一次迟到的
+       retry 会把 closedByUser 清掉，重新拨号建连 */
+    this.authFailed = false;
     this.clearHeartbeat();
     this.clearReconnect();
     const socket = this.ws;
@@ -80,9 +119,9 @@ export class ImSocket {
     this.options.onStateChange?.('closed');
   }
 
-  /** 发送文本帧（心跳） */
+  /** 换取 ticket 并建连；ticket 401 直接停连，其他失败走退避重连 */
   private async open(): Promise<void> {
-    if (this.closedByUser) {
+    if (this.closedByUser || this.authFailed) {
       return;
     }
     this.options.onStateChange?.('connecting');
@@ -90,6 +129,13 @@ export class ImSocket {
     try {
       ticket = await this.options.getTicket();
     } catch (error) {
+      if (isCredentialError(error)) {
+        this.authFailed = true;
+        this.clearReconnect();
+        logger.warn(tt('rt.ws.ticketExpired'));
+        this.options.onStateChange?.('unauthorized');
+        return;
+      }
       logger.warn(tt('rt.ws.ticket'), error);
       this.scheduleReconnect();
       return;

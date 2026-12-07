@@ -154,4 +154,79 @@ describe('ImSocket', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(FakeWebSocket.instances).toHaveLength(1);
   });
+
+  it('ticket 返回 401 时停止重连并置为 unauthorized', async () => {
+    const states: string[] = [];
+    const socket = new ImSocket({
+      getTicket: () => Promise.reject(Object.assign(new Error('unauthorized'), { code: 401 })),
+      onFrame: () => undefined,
+      onStateChange: (state) => states.push(state),
+    });
+    socket.connect();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(states).toEqual(['connecting', 'unauthorized']);
+    expect(FakeWebSocket.instances).toHaveLength(0);
+
+    /* 401 是终态：60s 内一次都不许再拨号，否则就是无限退避打 401 */
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(FakeWebSocket.instances).toHaveLength(0);
+    expect(states).toEqual(['connecting', 'unauthorized']);
+  });
+
+  it('ticket 非 401 失败仍按退避重连', async () => {
+    let calls = 0;
+    const socket = new ImSocket({
+      getTicket: () => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(Object.assign(new Error('boom'), { code: 500 }))
+          : Promise.resolve('ticket-2');
+      },
+      onFrame: () => undefined,
+    });
+    socket.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeWebSocket.instances).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(FakeWebSocket.instances[0].url).toContain('ticket=ticket-2');
+  });
+
+  it('登录态恢复后可 retry 重新建连', async () => {
+    let authorized = false;
+    const socket = new ImSocket({
+      getTicket: () =>
+        authorized
+          ? Promise.resolve('ticket-2')
+          : Promise.reject(Object.assign(new Error('unauthorized'), { code: 401 })),
+      onFrame: () => undefined,
+    });
+    socket.connect();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeWebSocket.instances).toHaveLength(0);
+
+    authorized = true;
+    socket.retry();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(FakeWebSocket.instances).toHaveLength(1);
+    expect(FakeWebSocket.instances[0].url).toContain('ticket=ticket-2');
+  });
+
+  it('主动 close 之后 retry 不建连（卸载后迟到的重试不能复活连接）', async () => {
+    const socket = new ImSocket({
+      getTicket: () => Promise.reject(Object.assign(new Error('unauthorized'), { code: 401 })),
+      onFrame: () => undefined,
+    });
+    socket.connect();
+    await vi.advanceTimersByTimeAsync(0);
+
+    socket.close();
+    socket.retry();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(FakeWebSocket.instances).toHaveLength(0);
+  });
 });

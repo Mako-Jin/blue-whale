@@ -36,5 +36,20 @@ export function useImSocket(
     };
   }, [handleFrame, refreshAfterReconnect]);
 
+  /* 因 401 停止重连后，用户往往在别处（另一个标签页/基座）重新登录再切回来：
+     页面重新可见时试一次，失败就继续停着，不会退回退避空转 */
+  useEffect(() => {
+    if (state !== 'unauthorized') {
+      return;
+    }
+    const retryWhenVisible = () => {
+      if (document.visibilityState === 'visible') {
+        socketRef.current?.retry();
+      }
+    };
+    document.addEventListener('visibilitychange', retryWhenVisible);
+    return () => document.removeEventListener('visibilitychange', retryWhenVisible);
+  }, [state]);
+
   return state;
 }

@@ -28,6 +28,7 @@ const SOCKET_LABEL: Record<string, { color: string; textKey: MessageKey }> = {
   connecting: { color: 'orange', textKey: 'socket.connecting' },
   open: { color: 'green', textKey: 'socket.open' },
   closed: { color: 'red', textKey: 'socket.closed' },
+  unauthorized: { color: 'red', textKey: 'socket.unauthorized' },
 };
 
 export default function App() {

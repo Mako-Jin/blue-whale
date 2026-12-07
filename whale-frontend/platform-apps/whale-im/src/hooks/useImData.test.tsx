@@ -135,4 +135,64 @@ describe('useImData', () => {
       .map((params) => params.afterSeq);
     expect(afterSeqCalls).toEqual([0, 2]);
   });
+
+  it('连续多条消息的已读上报合并为一次，且取最大 seq', async () => {
+    listMessages.mockResolvedValue({ records: [], hasMore: false } as never);
+
+    const { result } = renderHook(() => useImData(), { wrapper });
+    await act(async () => {
+      await result.current.openConversation('A');
+    });
+    markRead.mockClear();
+
+    act(() => {
+      for (let seq = 1; seq <= 5; seq++) {
+        result.current.handleFrame({
+          type: 'message.new',
+          message: message(`m${seq}`, 'A', seq),
+        });
+      }
+    });
+    /* 窗口内一条都不报：刷屏 5 条只应产生 1 次请求 */
+    expect(markRead).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(markRead).toHaveBeenCalledTimes(1));
+    expect(markRead).toHaveBeenCalledWith('A', 5);
+  });
+
+  it('切走会话后挂起的已读仍然提交（不因切走而丢）', async () => {
+    listMessages.mockResolvedValue({ records: [], hasMore: false } as never);
+
+    const { result } = renderHook(() => useImData(), { wrapper });
+    await act(async () => {
+      await result.current.openConversation('A');
+    });
+    markRead.mockClear();
+
+    act(() => {
+      result.current.handleFrame({ type: 'message.new', message: message('m1', 'A', 1) });
+    });
+    await act(async () => {
+      await result.current.openConversation('B');
+    });
+
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith('A', 1));
+  });
+
+  it('卸载时补交窗口内未提交的已读', async () => {
+    listMessages.mockResolvedValue({ records: [], hasMore: false } as never);
+
+    const { result, unmount } = renderHook(() => useImData(), { wrapper });
+    await act(async () => {
+      await result.current.openConversation('A');
+    });
+    markRead.mockClear();
+
+    act(() => {
+      result.current.handleFrame({ type: 'message.new', message: message('m1', 'A', 2) });
+    });
+    unmount();
+
+    expect(markRead).toHaveBeenCalledWith('A', 2);
+  });
 });
