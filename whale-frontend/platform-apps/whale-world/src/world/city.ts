@@ -104,6 +104,7 @@ import { createCityWater } from './city-water';
 import { createCityGround } from './city-ground';
 import { createCityFortifications } from './city-fortifications';
 import { createCityPalaces } from './city-palaces';
+import { createCityRoads } from './city-roads';
 
 import { faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
@@ -881,6 +882,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     detail: quality !== 'low',
   });
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
+  /* 外 / 内城墙半边长（米）：寻路钳位、灯柱落位与导览共用同一份数据。
+     第 12 片抽城防时把这两行连同城墙代码一起删掉，但四处引用还留着——
+     `@ts-nocheck` 让 tsc 看不见，运行到灯柱那行才会抛 ReferenceError。 */
+  const OUTER = CITY_GEOMETRY.outerWall;
+  const INNER = CITY_GEOMETRY.innerWall;
 
   /* ---- 外城装饰装配（P5.2 第十五片）：接驳路 / 门灯 / 影戏 / 观星 / 茶楼，
      实现在 city-build.ts。静态件进外城装饰组合批，动态件（灯头 / 幕布 / 星点）
@@ -983,53 +989,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 6. 道路 / 灯笼 / 传送门
    * ========================================================================== */
-  // 环形路：12 坊落在 r=76 的环上，环带宽 22（相邻坊巷约 21m），
-  // 路面压在坊台基之下，只露出坊间与坊门前的那一截。
-  {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(RING_R - 11, RING_R + 11, 96), matRoad);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.06;
-    ring.receiveShadow = true;
-    scene.add(ring);
-
-    // 皇城外的一圈前广场环路（贴皇城墙起 8m 宽）
-    const plaza = CITY_GEOMETRY.royalWall;
-    const innerRing = new THREE.Mesh(new THREE.RingGeometry(plaza + 8, plaza + 16, 72), matRoad);
-    innerRing.rotation.x = -Math.PI / 2;
-    innerRing.position.y = 0.06;
-    innerRing.receiveShadow = true;
-    scene.add(innerRing);
-  }
-
-  // 中轴御道：Stone 贴图独立材质（matRoad 本体不挂图，环路 RingGeometry UV 是
-  // 圆盘映射会拉花）；长度随外城墙数据化（扩容后不能再用硬编码 176），UV 按比例平铺
-  {
-    const roadLen = (OUTER - 4) * 2;
-    const matRoadTex = matRoad.clone();
-    if (quality !== 'low') applyStoneMap(matRoadTex);
-    const axisGeo = new THREE.PlaneGeometry(13, roadLen);
-    const auv = axisGeo.attributes.uv;
-    for (let i = 0; i < auv.count; i++) {
-      auv.setXY(i, auv.getX(i) * (13 / 4), auv.getY(i) * (roadLen / 4));
-    }
-    const axis = new THREE.Mesh(axisGeo, matRoadTex);
-    axis.rotation.x = -Math.PI / 2;
-    axis.position.set(0, 0.07, 4);
-    axis.receiveShadow = true;
-    scene.add(axis);
-
-    const crossGeo = new THREE.PlaneGeometry(13, roadLen);
-    const cuv = crossGeo.attributes.uv;
-    for (let i = 0; i < cuv.count; i++) {
-      cuv.setXY(i, cuv.getX(i) * (13 / 4), cuv.getY(i) * (roadLen / 4));
-    }
-    const cross = new THREE.Mesh(crossGeo, matRoadTex);
-    cross.rotation.x = -Math.PI / 2;
-    cross.rotation.z = Math.PI / 2;
-    cross.position.set(0, 0.065, 0);
-    cross.receiveShadow = true;
-    scene.add(cross);
-  }
+  /* ---- 路面（P5.2 第十八片）：环城路 / 前广场环路 / 中轴御道 / 横街，
+     铺装与 UV 平铺在 city-roads.ts。 ---- */
+  createCityRoads({ scene, quality, road: matRoad });
 
   /* ---- 环城市集：十二坊之间的空档内外各一只摊棚（四个正方位让给御道） ---- */
   cityGroup.add(
