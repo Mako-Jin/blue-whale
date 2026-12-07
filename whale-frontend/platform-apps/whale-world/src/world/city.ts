@@ -49,7 +49,6 @@ import {
 } from './layout';
 import { createBlockers, segmentBlocked } from './collision';
 import { getGlobalLogSdk } from '@bluewhale/whale-log-sdk';
-import { createNavGrid } from './path';
 import { createQuestSystem } from './quests';
 import { createScreenLayer } from './screen';
 import type { ScreenHandle } from './screen';
@@ -143,15 +142,7 @@ import {
   screenForHall,
   type HallEntry,
 } from './city-hall-entries';
-import {
-  cancelAutoWalk as cancelAutoWalkImpl,
-  createAutoWalkState,
-  setWalkTarget as setWalkTargetImpl,
-  steerAutoWalk as steerAutoWalkImpl,
-  updateAutoWalkGuard as updateAutoWalkGuardImpl,
-  type DirSink,
-} from './autowalk';
-import { createWalkMarker } from './walk-marker';
+import { createCityWalk } from './city-walk';
 import { createCityLampField } from './night-lamps';
 import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import {
@@ -2273,43 +2264,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /** 每帧算出的"脚下最近的殿门槛"，供 Enter 与提示条用 */
   let nearbyHallEntry: HallEntry | null = null;
 
-  /**
-   * 寻路边界与 updatePlayer 里的 clamp 取同一个数（OUTER - 4）。
-   * 若用更大的 WORLD_BOUND，A* 会把落点安排在贴墙外侧，玩家看着有标记却永远走不到。
-   */
-  const nav = createNavGrid(BLOCKERS, { bound: OUTER - 4 });
-  const autoWalk = createAutoWalkState();
-
-  /* ---- 目的地水波纹：落地一汪水，让"点哪儿"有回执 ----
-   * 早先是「厚环 + 一道淡光柱」，光柱在草地上像根柱子戳着，俯视还盖住落点，夜里尤其扎眼。
-   * 现在换成水波纹（中心亮斑 + 驻水圈 + 三层外扩涟漪，全在 walk-marker.ts 的一个
-   * shader 平面里算，1 个 draw call）。这里只留定位，淡入淡出也在那个模块里。 */
-  const marker = createWalkMarker();
-  scene.add(marker.root);
-
-  function showMarker(x: number, z: number) {
-    /* 抬 12cm：城内路面分三层——环路 0.06、横向御道 0.065、中轴御道 0.07。
-       原先按 6cm 抬，正好与环路共面、又被御道压住，于是"点了没反应"（水膜整片
-       埋在路面下，连 z-fighting 都看不见）。12cm 是压过最高一层路面再留 5cm；
-       walk-marker 的材质另挂了 polygon offset，远机位深度精度不够时也压得住。 */
-    marker.show(x, terrainHeight(x, z) + 0.12, z);
-  }
-
-  /* 自动行走状态机见 autowalk.ts（太近不起步 / 提前转向 / 按位移判卡住都有单测）；
-     这里只把场景侧的玩家、导航、提示与落点光环绑定进去。 */
-  const autoWalkDeps = {
-    nav,
+  /* 自动寻路的场景侧装配见 city-walk.ts（寻路边界必须与 updatePlayer 的 clamp
+     取同一个数 OUTER - 4；落点水膜抬 12cm 才压得过三层路面——两条理由写在那儿）。
+     这里只注入玩家、提示与场景句柄，行走状态机与算路各自有单测。 */
+  const walk = createCityWalk({
+    scene,
+    blockers: BLOCKERS,
+    bound: OUTER - 4,
     toast: showToast,
     playerPos: () => ({ x: player.pos.x, z: player.pos.z }),
     playerSpeed: () => player.speed,
-    showMarker,
-  };
-  const setWalkTarget = (x: number, z: number) => setWalkTargetImpl(autoWalkDeps, autoWalk, x, z);
-  const cancelAutoWalk = (reason?: string | null) =>
-    cancelAutoWalkImpl(autoWalkDeps, autoWalk, reason ?? undefined);
-  const steerAutoWalk = (dt: number, dir: DirSink) =>
-    steerAutoWalkImpl(autoWalkDeps, autoWalk, dt, dir);
-  const updateAutoWalkGuard = (dt: number) => updateAutoWalkGuardImpl(autoWalkDeps, autoWalk, dt);
+  });
+  const { nav, autoWalk, marker } = walk;
+  const { showMarker, setWalkTarget, cancelAutoWalk, steerAutoWalk, updateAutoWalkGuard } = walk;
 
   /* ==========================================================================
    * 15. 主循环
