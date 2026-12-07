@@ -276,6 +276,8 @@ export function createCityWater(options: CityWaterOptions): CityWaterHandle {
     steps: number,
   ): THREE.Mesh => {
     const mesh = new THREE.Mesh(riverRibbonGeometry(centerAt, t0, t1, halfWidth, WATER_Y, steps), material);
+    /* 命名是殿内剔除的契约（city-render-scope.ts）：主河与支流都是城市侧水面 */
+    mesh.name = 'city-water';
     mesh.renderOrder = 1;
     return mesh;
   };

@@ -33,6 +33,8 @@ export interface FrameGates {
   screenOwnsCamera: boolean;
   /** 城市侧逐帧系统是否推进（殿内全停） */
   cityRunning: boolean;
+  /** 城市侧几何是否需要提交（殿内与数据厅都在 y=400，整城不在画面里） */
+  cityVisible: boolean;
 }
 
 /**
@@ -47,5 +49,8 @@ export function frameGates(input: FrameGateInput): FrameGates {
     overlayOwnsFrame: screenBusy || hallActive,
     screenOwnsCamera: screenBusy && !hallActive,
     cityRunning: !indoor,
+    /* 「停更」与「停画」是两件事：殿内城市侧不推进，但几何仍每帧提交，实测
+       tri 753k→847k、DC 614→1001（集显 30→18.6fps）。剔除动作见 city-render-scope.ts。 */
+    cityVisible: !(indoor || hallActive),
   };
 }

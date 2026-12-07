@@ -32,6 +32,7 @@ import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
 import { createWorldAudio } from './audio';
 import { createCityAudioZone } from './city-audio-zone';
+import { CITY_SIDE_NAMES, createCityRenderScope } from './city-render-scope';
 import { frameGates } from './city-frame-gate';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
@@ -1038,6 +1039,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   audio.setWeather(world.weather);
   /* 城区声景与「进皇城敲钟」的边沿判定见 city-audio-zone.ts（P5.2 第 34 片） */
   const audioZone = createCityAudioZone(audio, () => ({ x: player.pos.x, z: player.pos.z }));
+  /* 城市侧渲染剔除（P5.2 第 35 片），名单与理由见 city-render-scope.ts */
+  const renderScope = createCityRenderScope({
+    resolve: () => scene.children.filter((child) => CITY_SIDE_NAMES.includes(child.name)),
+  });
 
   /** 首次交互：解锁音频并敲一声入城钟。
    *  浏览器要求手势后才能出声，这声钟就是“开城门”；之后再按键不再响。 */
@@ -1973,16 +1978,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* ==========================================================================
    * 14.5 殿内（S9）：每座殿都能走进去
-   *
-   * <p>原来每殿只有"殿前一面屏风"——玩家永远站在院子里看数，殿只是一个
-   * 挡路的实心体块。这里补上另一半：殿正面、屏风更外侧设一处门槛，
-   * 按 <b>Enter</b> 进殿；殿内是一间可自由行走的厅堂（{@link createInterior}），
-   * 该殿业务屏风被搬进公案之后，走近按 E 仍是同一块屏风、同一份鉴权，
-   * 只是这次是"在殿里阅卷"。Esc 出殿，落回进殿前的位置。</p>
-   *
-   * <p><b>为什么门槛在屏风外侧：</b>屏风立在台基前 2 米，入殿点若与它重合，
-   * E 键（阅卷）与 Enter（入殿）会互相抢；把门槛退到屏风外 7.5 米，
-   * 玩家从御道走来先看到"可入殿"，再走近才切到"可阅卷"，两条动线不打架。</p>
+   * <p>殿正面 Enter 进殿（厅堂见 {@link createInterior}，该殿屏风被搬进公案之后），
+   * Esc 出殿。门槛退到屏风外 7.5 米：与屏风重合会让 E（阅卷）/ Enter（入殿）互抢。</p>
    * ========================================================================== */
   /* 门槛目录、屏风归属与「最近的殿」查询都在 city-hall-entries.ts（P5.2 第二十二片）：
      静态数据 + 纯查询，放这里既没法单测，也容易被后续拆块顺手删掉。 */
@@ -2251,6 +2248,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       screenBusy: screens.isControlling() || domFocused,
       hallActive: Boolean(dataHall?.isActive()),
     });
+    /* 停更之外还要停画：殿内/数据厅里整座城不在画面上（见 city-render-scope.ts） */
+    renderScope.apply(gates.cityVisible);
 
     if (!world.paused) world.time = nextWorldTime(world, dt, new Date());
     /* 历法对齐（每秒一次）：紧跟在时钟推进之后，保证同一帧里「表、季候、天象」
@@ -2496,6 +2495,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       brainReason: brain.reason,
       chat: { open: Boolean(npcChat?.isOpen()), persona: npcChat?.personaId() ?? null },
       online: channel.mode,
+      renderScope: renderScope.report(), /* 殿内剔除状态，e2e 用 */
     });
     /* 画质档探针（视觉合并批1）：读当前档位 / 手动切换（low 直渲，mid/high 走后处理）。
        手动切档即退出集显自适应（S8/B9）；__bwwAutoTune 可重新打开。 */

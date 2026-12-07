@@ -13,9 +13,14 @@
  *   BASE=http://127.0.0.1:8125/world/ node world-indoor-smoke.mjs
  * </pre>
  *
- * <p>断言清单：加载无水印错误 → 入殿后 `bww-indoor` 类生效 → 殿内 rAF 仍在推进
- * （城市侧系统停了但渲染没停）→ 无 pageerror → 出殿后类移除 → 数据厅开合不炸。
- * 断言条数为 0 直接判失败，避免「什么都没测也是绿的」。</p>
+ * <p>断言清单：加载无 pageerror → 入殿后 `bww-indoor` 类生效 → 殿内主循环仍在推进
+ * （城市侧系统停了但渲染没停）→ **殿内城市侧几何确实被剔除**（DC / tri 相对城中
+ * 大幅下降，且 `__bwwDebug().renderScope` 隐去的容器名对得上）→ 无 pageerror →
+ * 出殿后类移除、城市侧恢复 → 数据厅开合不炸。断言条数为 0 直接判失败，避免
+ * 「什么都没测也是绿的」。</p>
+ *
+ * <p>剔除那几条（P5.2 第 35 片）不能只看「DC 变少了」：容器名单写漏一个，
+ * 画面照样是对的，只有性能悄悄退回去。所以既比数量，也核对具体名字。</p>
  */
 import { chromium } from '@playwright/test';
 
@@ -65,6 +70,12 @@ const load = () =>
   page.evaluate(() => {
     const perf = window.__bwwPerf?.() ?? {};
     return { dc: perf.drawCalls ?? 0, tri: perf.triangles ?? 0 };
+  });
+/** 殿内剔除状态：被隐去的容器个数 / 名字（名单写漏会在这里露出来） */
+const renderScope = () =>
+  page.evaluate(() => {
+    const scope = window.__bwwDebug?.().renderScope ?? { hidden: 0, restored: 0, names: [] };
+    return { hidden: scope.hidden, names: scope.names };
   });
 
 /**
@@ -116,6 +127,25 @@ ok(
   indoorLoad.dc > 0 && indoorLoad.dc !== outdoorLoad.dc,
   `殿内绘制数与城中不同（入殿后确实换了一帧画面：${outdoorLoad.dc} → ${indoorLoad.dc}）`,
 );
+
+/* 4. 城市侧渲染剔除：厅悬在城池上空 400 米，整城不在画面上却每帧都要提交。
+      只断「DC 少了」不够——名单写漏一个容器画面照样对，性能悄悄退回去；
+      所以同时核对被隐去的容器名。阈值留一倍余量（实测 DC≈1/7、tri≈2/5）。 */
+const scopeIndoor = await renderScope();
+ok(
+  indoorLoad.dc < outdoorLoad.dc * 0.5,
+  `殿内 DC 显著低于城中（${outdoorLoad.dc} → ${indoorLoad.dc}，需 < 50%）`,
+);
+ok(
+  indoorLoad.tri < outdoorLoad.tri * 0.65,
+  `殿内 tri 显著低于城中（${outdoorLoad.tri} → ${indoorLoad.tri}，需 < 65%）`,
+);
+const mustHide = ['static-palace', 'static-city', 'static-district', 'bww-npcs', 'city-ground'];
+const missing = mustHide.filter((n) => !scopeIndoor.names.includes(n));
+ok(
+  scopeIndoor.hidden >= 10 && missing.length === 0,
+  `殿内隐去 ${scopeIndoor.hidden} 个城市侧容器（缺 ${missing.join(',') || '无'}）`,
+);
 ok(errs.length === 0, `殿内无 pageerror（实际 ${errs.length} 条）`);
 
 /* 4. 出殿 */
@@ -123,6 +153,14 @@ await page.evaluate(() => window.__bwwExitHall?.());
 await sleep(HALL_TRANSITION_MS);
 ok(!(await indoor()), '出殿后 body.bww-indoor 已移除');
 ok((await frameAdvance()) > 10, '出殿后：主循环继续推进');
+/* 剔除必须是可逆的：出殿后城池要回来，否则玩家走出殿门看见空场 */
+const scopeOutdoor = await renderScope();
+const exitLoad = await load();
+ok(scopeOutdoor.hidden === 0, `出殿后剔除记录清空（残留 ${scopeOutdoor.hidden} 个）`);
+ok(
+  exitLoad.dc > indoorLoad.dc * 2,
+  `出殿后城市侧恢复提交（殿内 ${indoorLoad.dc} → 出殿 ${exitLoad.dc}）`,
+);
 
 /* 5. 数据厅（y=400 固定机位）：开合不炸，且相机不被跟随逻辑抢走 */
 await page.evaluate(() => window.__bwwHallOpen?.());

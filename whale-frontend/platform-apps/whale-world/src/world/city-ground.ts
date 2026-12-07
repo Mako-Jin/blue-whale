@@ -98,6 +98,9 @@ export function createCityGround(options: CityGroundOptions): CityGroundHandle {
   material.vertexColors = true;
 
   const mesh = new THREE.Mesh(geo, material);
+  /* 命名是殿内剔除的契约（city-render-scope.ts）：地面 760×760 站在殿里看不见，
+     但每帧都要光栅化整张顶点色地形。 */
+  mesh.name = 'city-ground';
   mesh.receiveShadow = true;
   options.scene.add(mesh);
 
