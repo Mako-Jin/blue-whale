@@ -101,7 +101,7 @@ import { mountPalaceLions } from './palace-lions';
 import { BLUE_WHALE_CHRONICLE, hasClassicRead, markClassicRead } from './classic';
 import { mountClassicPanel } from './classic-panel';
 import { mountMailPanel } from './mail-panel';
-import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
+import { readMailbox, sendLetter, mailRecipient } from './mail';
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
 import { heightAt as teaHouseHeightAt, TEA_HOUSE, teaSpot } from './tea-house';
 
@@ -142,6 +142,7 @@ import { createCityNightShows } from './city-night-shows';
 import { createCityLampField } from './night-lamps';
 import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import { createWhalePet } from './whale-pet';
+import { createCityAmbient } from './city-ambient';
 import { createCityWhale } from './city-whale';
 import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
 import type { CharPanelHandle } from './charpanel';
@@ -435,10 +436,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 屏风接管相机期间，DOM 里有输入框聚焦时玩家不该继续走 */
   let domFocused = false;
-  /** 南御道灯会：当晚是否已经提示过起灯（P4.5） */
-  let lanternFairSeen = false;
-  /** 回信轮询计时（秒）：到期判定不必每帧读一次本地存档 */
-  let mailPoll = 0;
   /** 上一帧跟随相机的位姿：退出屏风时插值回这里，不用重算一遍避让逻辑 */
   const followPos = new THREE.Vector3();
   const followTarget = new THREE.Vector3();
@@ -2364,6 +2361,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     toast: showToast,
   });
 
+  /* 灯会起灯与驿信回信收口到 city-ambient.ts（P5.2 第二十九片）：
+     灯会当晚只提示一次（天亮复位）、回信每秒查一次，避免每帧反序列化存档。 */
+  const ambient = createCityAmbient({
+    lanternFair,
+    worldTime: () => world.time,
+    player,
+    storage: () => souvenirStorage,
+    language: getUiLanguage,
+    toast: showToast,
+  });
+
   /* 帧诊断与阴影节流的策略在 frame-policy.ts（有单测）：这里只持有状态并接线。 */
   const frameStats = createFrameStats();
   const shadowRefresh = createShadowRefresh(0, 0, 66);
@@ -2450,32 +2458,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     classicPanel.tick(player.pos.x, player.pos.z);
     // 寄信面板同样走远合上；回信每秒查一次到期，避免每帧读本地存档
     mailPanel.tick(player.pos.x, player.pos.z);
-    // 灯会：入夜起灯，走近时当晚只提示一次；天亮收灯后重置
-    const fairOn = lanternFair.setTime(world.time);
-    if (!fairOn) {
-      lanternFairSeen = false;
-    } else if (!lanternFairSeen && Math.hypot(player.pos.x, player.pos.z + 81) <= 45) {
-      lanternFairSeen = true;
-      showToast(ct('灯会起灯'), ct('南御道 · 灯笼次第亮起'));
-    }
-    if (souvenirStorage) {
-      mailPoll += dt;
-      if (mailPoll >= 1) {
-        mailPoll = 0;
-        for (const letter of dueReplies(souvenirStorage)) {
-          if (!markReplied(souvenirStorage, letter.id)) continue;
-          const recipient = mailRecipient(letter.to);
-          if (!recipient) continue;
-          showToast(
-            ct('驿信已回'),
-            ctf('{name}：{reply}', {
-              name: ct(recipient.name),
-              reply: replyText(recipient, getUiLanguage() === 'en-US' ? 'en' : 'zh'),
-            }),
-          );
-        }
-      }
-    }
+    // 灯会起灯与驿信回信收口到 city-ambient.ts（P5.2 第二十九片）：当晚只提示一次、
+    // 回信每秒查一次，两条时间口径与中心点半径都在那边。
+    ambient.update(dt);
     // 位置更新之后才判达成：这一帧走到门口就该这一帧算数
     if (!indoorSession.active()) {
       questUi.update(dt);
