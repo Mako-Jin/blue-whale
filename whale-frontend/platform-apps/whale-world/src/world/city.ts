@@ -108,10 +108,8 @@ import { createCityPalaces } from './city-palaces';
 import { faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
 import { createDistrictWalls } from './district-wall';
-import { createOuterPaths } from './outer-paths';
-import { createGateLamps, gateNightFactor } from './gate-lamps';
-import { createShadowPlay } from './shadow-play';
-import { createObservatory } from './observatory';
+import { createOuterBuild } from './city-build';
+import { gateNightFactor } from './gate-lamps';
 import { createAcademy } from './academy';
 import { BLUE_WHALE_CHRONICLE, hasClassicRead, markClassicRead } from './classic';
 import { mountClassicPanel } from './classic-panel';
@@ -120,7 +118,7 @@ import { mountMailPanel } from './mail-panel';
 import { dueReplies, mailRecipient, markReplied, readMailbox, replyText, sendLetter } from './mail';
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
 import { createLanternFair } from './lantern-fair';
-import { createTeaHouse, heightAt as teaHouseHeightAt, TEA_HOUSE, teaSpot } from './tea-house';
+import { heightAt as teaHouseHeightAt, TEA_HOUSE, teaSpot } from './tea-house';
 
 import { createRingMarket } from './ring-market';
 import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
@@ -623,8 +621,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     opacity: 0.74,
   });
   const matLantern = new THREE.MeshBasicMaterial({ color: 0xff5a3c });
-  /** 影戏剪影：不参与光照，始终是纸人般的深色 */
-  const matSilhouette = new THREE.MeshBasicMaterial({ color: 0x14100c });
   const matLanternGlow = new THREE.MeshBasicMaterial({
     color: 0xff6a3c,
     transparent: true,
@@ -887,60 +883,25 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
 
-  /* ---- 外城接驳路：入口石 → 殿前台基，靠城心一侧立指路牌 ---- */
-  outerDecorGroup.add(
-    createOuterPaths(
-      {
-        stone: matStone,
-        stoneDark: matWallDark,
-        wood: matWood,
-        gold: matGold,
-      },
-      {
-        // 牌面写字要 DOM canvas，由这里生成；单测走注入的纯色材质
-        plaque: (name) =>
-          new THREE.MeshBasicMaterial({ map: plaqueTexture(name), toneMapped: false }),
-      },
-    ),
-  );
-
-  /* ---- 外城门灯：九处入口各一对，走近亮、走远灭 ---- */
-  const gateLamps = createGateLamps({
-    stone: matStone,
-    wood: matWood,
-    gold: matGold,
-    dimColor: 0x2a2118,
-    litColor: 0xffb45a,
-  });
-  outerDecorGroup.add(gateLamps.statics);
-  // 灯头是动态材质，不能进静态合批
-  scene.add(gateLamps.glow);
-
-  /* ---- 影戏院影戏台：木框白幕 + 两个剪影 + 三排长凳，走近亮、走远灭 ---- */
-  const shadowPlay = createShadowPlay({
-    wood: matWood,
-    woodDark: matWoodDark,
-    screenDim: 0x4a453c,
-    screenLit: 0xfff2cf,
-    silhouette: matSilhouette,
-  });
-  outerDecorGroup.add(shadowPlay.statics);
-  scene.add(shadowPlay.dynamic);
-
-  /* ---- 观星台露天星象台（P3.6）：殿侧石台 + 星图石案 + 夜间星点 ----
-   * 浑天仪（S7/T7.7）演的是孪生场景星标，这里补的是天空本身。 */
-  const observatory = createObservatory(
-    {
+  /* ---- 外城装饰装配（P5.2 第十五片）：接驳路 / 门灯 / 影戏 / 观星 / 茶楼，
+     实现在 city-build.ts。静态件进外城装饰组合批，动态件（灯头 / 幕布 / 星点）
+     在各模块内部单独挂场景——合批后的几何改不动颜色，这个分界不能混。 ---- */
+  const { gateLamps, shadowPlay, observatory, teaHouse } = createOuterBuild({
+    scene,
+    outerDecorGroup,
+    quality,
+    materials: {
       stone: matStone,
       stoneDark: matWallDark,
       wood: matWood,
+      woodDark: matWoodDark,
       gold: matGold,
+      red: matRed,
+      roof: matRoyalRoof,
+      lamp: matLantern,
     },
-    { starCount: quality === 'low' ? 48 : 96 },
-  );
-  outerDecorGroup.add(observatory.statics);
-  // 星点是动态材质，不能进静态合批
-  scene.add(observatory.dynamic);
+    plaqueTexture,
+  });
 
   /* ---- 学园（P3.7）：智囊院与文库之间的讲席、书库与阅读案 ----
    * 阅读案前按 E 翻开《蓝鲸城志》，读完记入本地典籍存档。 */
@@ -1003,20 +964,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   outerDecorGroup.add(lanternFair.statics);
   scene.add(lanternFair.glow);
   cleanups.push(lanternFair.dispose);
-
-  /* ---- 外城茶楼（P3.4 / P4.2 首批）：两层茶楼，外楼梯可上二层露台 ----
-   * 楼身与柜台只在地面层挡人，露台栏杆只在二层生效；heightAt 让玩家能真的上楼。 */
-  const teaHouse = createTeaHouse({
-    stone: matStone,
-    stoneDark: matWallDark,
-    wood: matWood,
-    woodDark: matWoodDark,
-    red: matRed,
-    gold: matGold,
-    roof: matRoyalRoof,
-    lamp: matLantern,
-  });
-  outerDecorGroup.add(teaHouse.statics);
 
   // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
   // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
