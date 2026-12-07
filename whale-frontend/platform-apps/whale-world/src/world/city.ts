@@ -42,12 +42,10 @@ import { scaleBoxUV } from './city-geometry';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
-  DISTRICT_WING_ENTRIES,
   GATE_HALF,
   MAIN_HALL,
   MAIN_PORTAL,
   PALACES,
-  SIDE_HALLS,
 } from './layout';
 import { createBlockers, segmentBlocked } from './collision';
 import { getGlobalLogSdk } from '@bluewhale/whale-log-sdk';
@@ -138,7 +136,13 @@ import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode }
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
 import { dumpSubtree, sceneStats } from './scene-probe';
-import { FADE_MS, buildHallEntries, type HallEntryPoint } from './hall-transition';
+import { FADE_MS } from './hall-transition';
+import {
+  HALL_ENTRIES,
+  entryNear,
+  screenForHall,
+  type HallEntry,
+} from './city-hall-entries';
 import {
   cancelAutoWalk as cancelAutoWalkImpl,
   createAutoWalkState,
@@ -2205,13 +2209,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * E 键（阅卷）与 Enter（入殿）会互相抢；把门槛退到屏风外 7.5 米，
    * 玩家从御道走来先看到"可入殿"，再走近才切到"可阅卷"，两条动线不打架。</p>
    * ========================================================================== */
-  /** 殿门槛（位姿算法见 hall-transition.ts） */
-  type HallEntry = HallEntryPoint;
-
-  const HALL_ENTRIES: HallEntry[] = [
-    ...buildHallEntries([...PALACES, MAIN_HALL, ...SIDE_HALLS]),
-    ...DISTRICT_WING_ENTRIES,
-  ];
+  /* 门槛目录、屏风归属与「最近的殿」查询都在 city-hall-entries.ts（P5.2 第二十二片）：
+     静态数据 + 纯查询，放这里既没法单测，也容易被后续拆块顺手删掉。 */
 
   const interior = createInterior(scene);
   /**
@@ -2225,7 +2224,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     fadeEl,
     audio,
     screens,
-    screenFor: (entry) => screenForHall(entry),
+    screenFor: (entry) => screenForHall(screens, entry),
     dismissOverlays: () => {
       closePortalPanel();
       charPanel?.close();
@@ -2273,63 +2272,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   /** 每帧算出的"脚下最近的殿门槛"，供 Enter 与提示条用 */
   let nearbyHallEntry: HallEntry | null = null;
-
-  /**
-   * 屏风 id → 殿 nodeKey。
-   *
-   * <p><b>为什么不按"离入口最近"猜：</b>出生点两侧同时立着「入城须知」与
-   * 「数枢殿总控」两块屏，二者到数枢殿门槛的距离相近；而内城坊的屏风与
-   * 相邻坊的门槛也可能只差几米。位置猜测在单殿时永远是对的，在密集布局里
-   * 会随机认错——而认错的后果是"进了户部，屏风上写的是兵部"。
-   * 这里显式登记，新增一殿时在 setupScreens 里加一块屏风、在这张表里加一行。</p>
-   */
-  const SCREEN_HALL: Record<string, string> = {
-    shushu: 'shushu-hall',
-    'hubu-erp': 'hubu-hall',
-    gongbu: 'gongbu-hall',
-    libu: 'libu-hall',
-    'libu-ritual': 'libu-ritual-hall',
-    bingbu: 'bingbu-hall',
-    xingtan: 'xingtan-hall',
-    jiangzuo: 'jiangzuo-bureau',
-    yingzao: 'yingzao-bureau',
-    mengfu: 'mengfu-hall',
-    xuanfu: 'xuanfu-court',
-    hanlin: 'hanlin-academy',
-    shibo: 'shibosi-hall',
-    yuefang: 'yuefang-stage',
-    yingxi: 'yingxi-stage',
-    qingyi: 'qingyi-stage',
-    youyi: 'youyi-stage',
-    chuanxin: 'chuanxin-stage',
-    yutu: 'yutu-stage',
-    guanxing: 'guanxing-stage',
-    zhinang: 'zhinang-stage',
-    wenku: 'wenku-stage',
-    shumi: 'shumi-hall',
-    duzhi: 'duzhi-hall',
-    cangshu: 'cangshu-hall',
-    shichen: 'shichen-hall',
-    zhengshi: 'zhengshi-hall',
-    kaogong: 'kaogong-hall',
-    tongzheng: 'tongzheng-hall',
-    qiju: 'qiju-hall',
-  };
-
-  /** 取某殿的业务屏风；没有登记（如典籍阁、玉衡阁）返回 null */
-  function screenForHall(entry: { nodeKey: string }): ScreenHandle | null {
-    for (const [screenId, nodeKey] of Object.entries(SCREEN_HALL)) {
-      if (nodeKey === entry.nodeKey) {
-        return screens.get(screenId);
-      }
-    }
-    return null;
-  }
-
-  /** 找离玩家最近的殿门槛（半径内） */
-  function entryNear(x: number, z: number, radius: number): HallEntry | null {
-    return nearestBy(HALL_ENTRIES, { x, z }, radius, (e) => e);
-  }
 
   /**
    * 寻路边界与 updatePlayer 里的 clamp 取同一个数（OUTER - 4）。
