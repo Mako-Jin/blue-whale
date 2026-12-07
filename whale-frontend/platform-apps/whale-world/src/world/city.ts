@@ -37,7 +37,7 @@ import { createWorldAudio } from './audio';
 import { dominantCityZone, cityZoneMix, type CityZone } from './city-soundscape';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
-import { groundAt, riverDist, smooth, terrainHeight } from './terrain';
+import { groundAt, terrainHeight } from './terrain';
 import { TEX_METERS, scaleBoxUV } from './city-geometry';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
@@ -103,6 +103,7 @@ import {
 } from './city-indoor-session';
 import { createCityMovement } from './city-movement';
 import { createCityWater } from './city-water';
+import { createCityGround } from './city-ground';
 
 import { buildGateTower as buildGateTowerImpl, createGateBuckets } from './city-gate';
 import { createPalace as createPalaceImpl, faceCenter, type PalaceConfigLike } from './palace';
@@ -674,57 +675,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* 地形与河道已抽到 ./terrain（terrainHeight / riverDist / smooth / groundAt），纳入类型检查。 */
 
-  const GROUND_SIZE = 760;
-  const groundGeo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, 200, 200);
-  groundGeo.rotateX(-Math.PI / 2);
-  {
-    const pos = groundGeo.attributes.position;
-    const colors = new Float32Array(pos.count * 3);
-    const cGrassA = new THREE.Color(0x47632f);
-    const cGrassB = new THREE.Color(0x577039);
-    const cRock = new THREE.Color(0x6c665a);
-    const cRockHi = new THREE.Color(0x8c8578);
-    const cSnow = new THREE.Color(0xdfe6ea);
-    const cMud = new THREE.Color(0x6d6247);
-    const cWet = new THREE.Color(0x4f5a38); // 滩湿地
-    const cFarmA = new THREE.Color(0x8a9448); // 平原草地农田·两种田块色
-    const cFarmB = new THREE.Color(0x6e7d3c);
-    const tmpC = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i);
-      const z = pos.getZ(i);
-      const h = terrainHeight(x, z);
-      pos.setY(i, h);
-      const noise = (Math.sin(x * 0.21) * Math.cos(z * 0.19) + 1) * 0.5;
-      tmpC.copy(cGrassA).lerp(cGrassB, noise);
-      // ④ 植被遮罩：平原田块（16m 网格伪随机取色，只在离河较远的低地）
-      const field =
-        Math.sin(Math.floor(x / 16) * 12.9898 + Math.floor(z / 16) * 78.233) * 43758.5453;
-      const fpatch = field - Math.floor(field);
-      if (h > -3 && h < 6 && riverDist(x, z) > 40) {
-        tmpC.lerp(fpatch > 0.5 ? cFarmA : cFarmB, 0.55 * (1 - smooth(h, 4, 8)));
-      }
-      // 滩湿地：河道两侧的低洼带
-      if (h < 0.6 && riverDist(x, z) < 46) {
-        tmpC.lerp(cWet, (1 - smooth(riverDist(x, z), 30, 46)) * smooth(-h + 0.6, 0, 2.5) * 0.8);
-      }
-      if (h < -2) tmpC.lerp(cMud, smooth(-h, 2, 9));
-      if (h > 8) tmpC.lerp(cRock, smooth(h, 8, 24));
-      if (h > 24) tmpC.lerp(cRockHi, smooth(h, 24, 34));
-      if (h > 34) tmpC.lerp(cRockHi, smooth(h, 34, 44));
-      if (h > 38) tmpC.lerp(cSnow, smooth(h, 38, 46)); // 南岭雪线（仅最高峰）
-      colors[i * 3] = tmpC.r;
-      colors[i * 3 + 1] = tmpC.g;
-      colors[i * 3 + 2] = tmpC.b;
-    }
-    groundGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    groundGeo.computeVertexNormals();
-  }
-  const groundMat = M(0xffffff, { roughness: 0.97 });
-  groundMat.vertexColors = true;
-  const ground = new THREE.Mesh(groundGeo, groundMat);
-  ground.receiveShadow = true;
-  scene.add(ground);
+  /* ==========================================================================
+   * 1. 地形地面（P5.2 第十一片：顶点色与地面网格在 city-ground.ts）
+   * ========================================================================== */
+  const ground = createCityGround({ scene });
 
   /* ==========================================================================
    * 2. 水系（P5.2 第十片：条带几何与水面着色器在 city-water.ts）
@@ -2794,7 +2748,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       vegetation.crowns.setColorAt(i, seasonScratch);
     }
     if (vegetation.crowns.instanceColor) vegetation.crowns.instanceColor.needsUpdate = true;
-    groundMat.color.setHex(SEASON_GROUND_TINT[world.season]);
+    ground.material.color.setHex(SEASON_GROUND_TINT[world.season]);
   }
 
   /* ------------------------------------------------------ 历法：季候与天象
