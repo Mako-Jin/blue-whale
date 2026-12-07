@@ -24,12 +24,10 @@ import { createCityMinimap } from './city-minimap';
 import { mountCharPanel } from './charpanel';
 import { createWorldBrain } from './brain';
 import { mountNpcChat } from './npcchat';
-import { createGlyphs } from './glyphs';
-import { createWorldMetrics, type GlyphCard, type GlyphTone } from './metrics';
-import { createDataHall, type HallData } from './datahall';
+import type { HallData } from './datahall';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
-import { createHallOverview } from './halls';
 import { OVERVIEW_HALLS } from './halls';
+import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
 import { createWorldAudio } from './audio';
@@ -1152,129 +1150,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const debugToken = () =>
     debugMode && !opts.poweredByQiankun ? window.sessionStorage.getItem('bww.debug.token') : null;
 
-  /* ---- 殿前牌坊：八殿各挂一块，写该殿所辖系统的实况 ---- */
-  const glyphs = createGlyphs(PALACES, terrainHeight);
-  scene.add(glyphs.group);
-
-  /* ---- 数据厅（S3）：只读数据走 WebGL 层，数据全部来自上面这套 metrics 采集 ----
-     把 GlyphCard 映射成厅配置。tone 取该牌所有指标里最"严重"的一档（bad>warn>good>flat），
-     没有指标时跟状态走——这样厅名匾下的状态灯与该殿牌坊永远同色。 */
-  let dataHall: ReturnType<typeof createDataHall> | null = null;
-  const hallTone = (card: GlyphCard): GlyphTone => {
-    const order = { flat: 0, good: 1, warn: 2, bad: 3 };
-    let tone: GlyphTone = 'flat';
-    for (const m of card.metrics) {
-      if (order[m.tone ?? 'flat'] > order[tone]) tone = m.tone ?? 'flat';
-    }
-    if (card.metrics.length === 0) {
-      if (card.state === 'unreachable') tone = 'bad';
-      else if (card.state === 'stale' || card.state === 'denied') tone = 'warn';
-    }
-    return tone;
-  };
-  const palaceName = (nodeKey: string) => {
-    const palace = PALACES.find((p) => p.nodeKey === nodeKey);
-    return cityName(nodeKey, palace?.name ?? nodeKey);
-  };
-  /* 契约概览（S4）覆盖：只替换登记在 OVERVIEW_HALLS 里的殿，其余仍是 S3 的 metrics 口径。
-     概览没数时不覆盖——回落 metrics，而不是把厅变成空壳（宁可显示旧口径的真数）。 */
-  const overviewHallData = new Map();
-  const mapHallData = () => {
-    const rows = [...metrics.cards.values()].map((card) => {
-      const row = {
-        nodeKey: card.nodeKey,
-        name: palaceName(card.nodeKey),
-        sub: PALACES.find((p) => p.nodeKey === card.nodeKey)?.sub ?? card.nodeKey,
-        state: card.state,
-        tone: hallTone(card),
-        metrics: card.metrics,
-        note: card.note,
-        updatedAt: card.updatedAt,
-      };
-      const overview = overviewHallData.get(card.nodeKey);
-      return overview && overview.metrics.length > 0 ? overview : row;
-    });
-    // 已接入契约但 metrics 里没有对应探针的殿：补进去，否则那座厅永远打不开
-    const known = new Set(rows.map((row) => row.nodeKey));
-    overviewHallData.forEach((hall, nodeKey) => {
-      if (!known.has(nodeKey) && hall.metrics.length > 0) {
-        rows.push(hall);
-      }
-    });
-    return rows;
-  };
-
-  /** 进出厅的操作提示：用现成 toast，不新增 DOM（守住 bww-* 契约） */
-  const renderHallHint = (nodeKey: string | null) => {
-    if (nodeKey === null) return;
-    const hallName = palaceName(nodeKey);
-    showToast(`${hallName} · ${ct('数据厅')}`, ct('← → 切厅 · Esc 出厅 · 30s 自动刷新'));
-  };
-
-  const metrics = createWorldMetrics(PALACES, {
-    // 与问话共用同一套令牌/权限来源；debug 注入的令牌也让牌坊受益
-    getToken: () => debugToken() ?? opts.getToken?.() ?? null,
-    getPermissions: opts.getPermissions,
-    onChange: (cards) => {
-      glyphs.update(cards);
-      // 厅开着时同步它的数据；没开也喂，省得进厅那一刻才第一次画
-      dataHall?.setData(mapHallData());
-    },
-  });
-  // 先把"问询中/上次 xx:xx"的初始态画上去：牌子一开始就该是块牌子，而不是空白木板
-  glyphs.update(metrics.cards);
-
-  /* 数据厅刷新调度（T3.6）：进厅停掉城池那套 60s 定时器，改由这里 30s 刷一次；
-     离厅恢复城池采集。两套定时器不能同时跑，否则 8 路接口被刷两遍。 */
-  let hallRefreshTimer: number | null = null;
-  const stopHallRefresh = () => {
-    if (hallRefreshTimer !== null) {
-      window.clearInterval(hallRefreshTimer);
-      hallRefreshTimer = null;
-    }
-  };
-  const startHallRefresh = () => {
-    stopHallRefresh();
-    void metrics.refresh();
-    hallRefreshTimer = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      void metrics.refresh();
-    }, 30_000);
-  };
-  const onHallEngaged = (nodeKey: string | null) => {
-    if (nodeKey === null) {
-      stopHallRefresh();
-      hallOverview?.stop(); // 出厅：契约概览不再轮询（它的数据只在厅里用）
-      metrics.start(); // 回城恢复 60s 城情采集
-    } else {
-      metrics.stop(); // 进厅：城池采集让位
-      hallOverview?.start(); // 进厅：契约概览接管已接入的殿
-      startHallRefresh();
-    }
-    renderHallHint(nodeKey);
-  };
-
-  dataHall = createDataHall({
+  /* ---- 殿前牌坊 / 数据厅 / 契约概览：刷新口径统一由 city-halls 管理 ---- */
+  const halls = createCityHalls({
     scene,
     camera,
     domElement: renderer.domElement,
     getFollowPose: () => ({ position: followPos.clone(), target: followTarget.clone() }),
-    onEngagedChange: onHallEngaged,
-  });
-  dataHall.setData(mapHallData());
-
-  /* 契约概览采集（S4）：与城池采集共用令牌/权限来源，只覆盖已接入的殿。
-     进出厅时与 metrics 交替启停，避免同一批数字被刷两遍。 */
-  const hallOverview = createHallOverview({
     palaces: PALACES,
     mainHall: { nodeKey: MAIN_HALL.nodeKey, name: MAIN_HALL.name, sub: '总控' },
+    terrainHeight,
+    cityName,
+    toast: showToast,
+    ct,
+    // 与问话共用同一套令牌/权限来源；debug 注入的令牌也让牌坊受益
     getToken: () => debugToken() ?? opts.getToken?.() ?? null,
     getPermissions: opts.getPermissions,
-    onChange: (halls) => {
-      halls.forEach((hall, nodeKey) => overviewHallData.set(nodeKey, hall));
-      dataHall?.setData(mapHallData());
-    },
   });
+  const { glyphs, metrics, dataHall, hallOverview, palaceName } = halls;
 
   const brain = createWorldBrain({
     getToken: () => debugToken() ?? opts.getToken?.() ?? null,
@@ -2702,12 +2594,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       current: dataHall?.current() ?? null,
       hallCount: metrics.cards.size,
       refreshing: metrics.isRunning(),
-      hallRefresh: hallRefreshTimer !== null,
+      hallRefresh: halls.hallRefreshing(),
       cameraY: Number(camera.position.y.toFixed(1)),
       // S4 契约概览：接了哪些节点、采集器是否在跑（e2e 断言"离厅即停"）
       overviewNodes: OVERVIEW_HALLS.length,
       overviewRunning: hallOverview?.isRunning() ?? false,
-      overviewHalls: [...overviewHallData.keys()],
+      overviewHalls: halls.overviewKeys(),
     });
     window.__bwwHallOpen = (index?: number) => dataHall?.open(index ?? 0);
     window.__bwwHallClose = () => dataHall?.close();
@@ -3210,12 +3102,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(rafId);
-    if (hallRefreshTimer !== null) {
-      window.clearInterval(hallRefreshTimer);
-      hallRefreshTimer = null;
-    }
-    dataHall?.dispose();
-    dataHall = null;
+    /* 牌坊 / 数据厅 / 契约概览与 30s 厅刷新定时器一起收 */
+    halls.dispose();
     /* 殿内厅堂：几何是按材质合批出来的，scene.traverse 逐个 dispose 会把共享材质
        释放多次。交给它自己的 dispose（各材质只放一次）。 */
     interior.dispose();
@@ -3228,9 +3116,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     charPanel = null;
     npcChat?.destroy();
     brain.dispose();
-    metrics.dispose();
-    hallOverview?.dispose();
-    glyphs.dispose();
     sayPanel?.destroy();
     speech?.dispose();
     audio.dispose();
