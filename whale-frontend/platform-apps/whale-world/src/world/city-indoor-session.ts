@@ -102,7 +102,7 @@ export interface IndoorSessionOptions {
   interior: {
     present: (spec: { nodeKey: string; name: string; sub: string; accent: number }) => void;
     group: { visible: boolean };
-    spawn: () => { x: number; y: number; z: number; yaw: number };
+    spawn: () => { x: number; z: number; yaw: number };
   };
   player: {
     pos: { x: number; y: number; z: number; set: (x: number, y: number, z: number) => void };

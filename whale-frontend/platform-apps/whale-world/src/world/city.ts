@@ -103,7 +103,7 @@ import { mountClassicPanel } from './classic-panel';
 import { mountMailPanel } from './mail-panel';
 import { readMailbox, sendLetter, mailRecipient } from './mail';
 import { CODEX_STAMPS, markStamp, stampCount } from './codex';
-import { heightAt as teaHouseHeightAt, TEA_HOUSE, teaSpot } from './tea-house';
+import { heightAt as teaHouseHeightAt, TEA_HOUSE } from './tea-house';
 
 import { createRingMarket } from './ring-market';
 import { createYuefangStage, YUEFANG_STAGE } from './yuefang-stage';
@@ -125,7 +125,7 @@ import { projectLabelToScreen } from './label-projection';
 import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input-keys';
 import { createQuestUi } from './quest-ui';
 import { createCityHint } from './city-hint';
-import { stepQualityTune } from './quality-tune';
+import { TUNE_LEVELS, createCityTune } from './city-tune';
 import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
@@ -195,7 +195,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   };
   const clock = { t: 0, dt: 0, last: performance.now() };
   const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
   /* ------------------------------------------------------------------ 世界状态 */
   /* 季候与天象默认**跟随现实**（算法在 world-calendar.ts，纯函数可单测）：
@@ -369,30 +368,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * EWMA 每 2.5s 评一次：fps<17 降档，连续两个窗 >26 升档，改档后 6s 真实时间冷却
    * （P6：原 8s 模拟时钟在低帧率下实际要 ~12s，真机降满四档要 36s）。
    * 手动 __bwwSetQuality 即退出自动；__bwwAutoTune 可重新打开。 */
-  const TUNE_LEVELS = [
-    { scale: 1, env: 6, shadow: 1024, bloom: true },
-    { scale: 0.85, env: 10, shadow: 1024, bloom: true },
-    { scale: 0.75, env: 12, shadow: 512, bloom: false },
-    { scale: 0.65, env: 18, shadow: 512, bloom: false },
-  ];
-  let tuneLevel = 0;
-  let autoTune = quality === 'mid';
-  let renderScale = TUNE_LEVELS[tuneLevel].scale;
-  let envIntervalSec = TUNE_LEVELS[tuneLevel].env;
-  let tuneWatch = 0;
-  /* P6：降档冷却改真实时间基准（performance.now/1000）。原先用 clock.t，但低帧率
-     下 dt 截顶 0.05s 让 clock.t 每真实秒只走 ~0.65s，8s 冷却实际要 ~12s——真机实测
-     从 lvl0 爬到 lvl3 要 36s，入城头半分钟全是顿挫。初始值 0：首评在真实第 8s，
-     恰好跳过入城加载尖峰（EWMA 也已收敛）。 */
-  let tuneAt = 0;
-  let upStreak = 0;
+  /* 档位表与自适应控制器在 city-tune.ts（P5.2 第三十一片）：自动开关 / 累计窗口 /
+     上次变档时刻 / 连升计数四样状态只在那边，这里只给落地函数与真实时钟。 */
+  const tune = createCityTune({
+    quality: () => quality,
+    hidden: () => document.hidden,
+    now: () => performance.now() / 1000,
+    apply: (level) => applyTune(level),
+  });
+  let renderScale = TUNE_LEVELS[0].scale;
+  let envIntervalSec = TUNE_LEVELS[0].env;
 
   function applyBloom() {
-    postfx.setBloomEnabled(TUNE_LEVELS[tuneLevel].bloom);
+    postfx.setBloomEnabled(tune.config().bloom);
   }
 
   function applyTune(level: number) {
-    tuneLevel = level;
     const cfg = TUNE_LEVELS[level];
     renderScale = cfg.scale;
     applyPixelRatio();
@@ -1641,8 +1632,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     openDataHall: () => openNearestDataHall(),
     enterScreen: () => {
       // 殿内开屏：推进「在某殿翻开公案屏风」这类事件型委托目标
-      if (indoorSession.active() && indoorSession.nodeKey()) {
-        questUi.applyEvents(quests.screen(indoorSession.nodeKey()));
+      const hallKey = indoorSession.nodeKey();
+      if (indoorSession.active() && hallKey) {
+        questUi.applyEvents(quests.screen(hallKey));
       }
       hint.state().screen?.enter();
     },
@@ -2387,29 +2379,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        clock.last 已在上面刷新，所以恢复的第一帧 dt 是正常量级。 */
     if (contextLost) return;
     stepFrameDt(frameStats, rawDt);
-    /* 集显自适应调档（S8/B9，P6 改真实时间冷却）：帧间隔 EWMA 每 2.5s 评一次。
-       <17fps 降档压 GPU 成本（renderScale→env 间隔→阴影 512→关 bloom 渐进），
-       连续两窗 >26fps 才升档（防抖动）。降/升档后 6s 真实时间冷却给 EWMA
-       收敛留时间（改档后 renderScale 立即生效，~60 帧 EWMA 即收敛）；
-       刚入城的加载尖峰由首评延迟（tuneAt 初始 0，第 8s 才可能首次降档）挡住。 */
-    if (autoTune && quality === 'mid' && !document.hidden) {
-      const decision = stepQualityTune(
-        {
-          level: tuneLevel,
-          watch: tuneWatch,
-          at: tuneAt,
-          upStreak,
-          maxLevel: TUNE_LEVELS.length - 1,
-        },
-        rawDt,
-        fpsOf(frameStats),
-        now / 1000,
-      );
-      tuneWatch = decision.state.watch;
-      tuneAt = decision.state.at;
-      upStreak = decision.state.upStreak;
-      if (decision.change !== 0) applyTune(decision.state.level);
-    }
+    /* 集显自适应调档（S8/B9）：帧率窗口、冷却与升档去抖都在 city-tune.ts /
+       quality-tune.ts，这里只把未截顶的帧间隔与 EWMA 帧率递进去。 */
+    tune.step(rawDt, fpsOf(frameStats));
     const dt = Math.min(rawDt, 0.05);
     clock.t += dt;
     renderer.info.reset();
@@ -2672,21 +2644,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
        手动切档即退出集显自适应（S8/B9）；__bwwAutoTune 可重新打开。 */
     window.__bwwQuality = () => quality;
     window.__bwwSetQuality = (q: 'high' | 'mid' | 'low') => {
-      autoTune = false;
+      tune.setAutoTune(false);
       setQuality(q);
-      return { quality, autoTune };
+      return { quality, autoTune: tune.autoTune() };
     };
     window.__bwwAutoTune = (on = true) => {
-      autoTune = on;
-      tuneAt = clock.t;
-      tuneWatch = 0;
+      tune.setAutoTune(on);
       return {
-        autoTune,
-        tuneLevel,
+        autoTune: tune.autoTune(),
+        tuneLevel: tune.level(),
         renderScale,
         envSec: envIntervalSec,
         shadow: sunLight.shadow.mapSize.x,
-        bloom: TUNE_LEVELS[tuneLevel].bloom,
+        bloom: tune.config().bloom,
       };
     };
     /* 性能基线探针（S8/B8）：真机采帧率与渲染负载用。fps 为指数滑动平均（约一秒半
@@ -2702,12 +2672,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       programs: renderer.info.programs?.length ?? 0,
       quality,
       dpr: renderer.getPixelRatio(),
-      autoTune,
-      tuneLevel,
+      autoTune: tune.autoTune(),
+      tuneLevel: tune.level(),
       renderScale,
       envSec: envIntervalSec,
       shadow: sunLight.shadow.mapSize.x,
-      bloomOn: TUNE_LEVELS[tuneLevel].bloom,
+      bloomOn: tune.config().bloom,
       hidden: document.hidden,
       // 累计帧数（e2e 按帧判停滞，不按墙钟）
       frames: frameStats.frames,

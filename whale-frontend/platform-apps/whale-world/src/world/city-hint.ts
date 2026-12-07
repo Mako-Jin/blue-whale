@@ -64,7 +64,7 @@ export interface CityHintDeps {
     lampSpot(): IndoorSpot;
     incenseSpot(): IndoorSpot;
     deskSpot(): IndoorSpot;
-    doorSpot(): IndoorSpot;
+    doorSpot(): { x: number; z: number };
     setDoorOpen(open: number): void;
   };
   indoor: () => boolean;
