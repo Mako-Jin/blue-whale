@@ -142,6 +142,7 @@ import {
 } from './city-hall-entries';
 import { createCityWalk } from './city-walk';
 import { createCityTeleport } from './city-teleport';
+import { createCityNightShows } from './city-night-shows';
 import { createCityLampField } from './night-lamps';
 import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import {
@@ -2531,6 +2532,24 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /** 乐坊戏台（S7/T7.1 + P3.9）：静态数据，落位由 yuefang-stage.ts 提供 */
 
+  /* 乐坊戏台开演、外城门灯、影戏院幕布与观星台星象收口到 city-night-shows.ts（P5.2 第二十五片）：
+     四处共用同一个夜幕系数，提示时机与调用顺序也在那边。幕布与浑天仪由屏风层晚到
+     注册，所以要用 getter 读，建场这一刻它们还是 null。 */
+  const nightShows = createCityNightShows({
+    stageShow,
+    gateLamps,
+    shadowPlay,
+    observatory,
+    stageScreen: () => cityScreens.state.stageScreen,
+    orrery: () => cityScreens.state.guanxingOrrery,
+    audio,
+    player,
+    stage: YUEFANG_STAGE,
+    nightFactor: () => gateNightFactor(world.sunDir.y),
+    indoor: () => indoorSession.active(),
+    toast: showToast,
+  });
+
   /* 帧诊断与阴影节流的策略在 frame-policy.ts（有单测）：这里只持有状态并接线。 */
   const frameStats = createFrameStats();
   const shadowRefresh = createShadowRefresh(0, 0, 66);
@@ -2661,50 +2680,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       if (zone === 'royal' && soundZone !== 'royal') audio.toll();
       soundZone = zone;
     }
-    /* 乐坊戏台开演：坐进看台 8 米内，台口灯柱亮起；第一次亮过半时弹一次提示。
-       琴音声源同步改到戏台——坐得越近越响，绕到乐坊殿后自然减弱。 */
-    const stageStarted = stageShow.update(dt, player.pos.x, player.pos.z);
-    // 外城门灯：只按距离调一块共享材质，18 个灯头一张网格；白天不点
-    gateLamps.update(dt, player.pos.x, player.pos.z, gateNightFactor(world.sunDir.y));
-    // 影戏台：走近亮幕、剪影走动；同样只在日落后开演
-    const shadowStarted = shadowPlay.update(
-      dt,
-      player.pos.x,
-      player.pos.z,
-      gateNightFactor(world.sunDir.y),
-    );
-    if (shadowStarted) {
-      showToast(ct('影戏开演'), ct('幕布亮了，到长凳前看一会儿'));
-    }
-    // 观星台星象台：日落后走近，台上星点渐显并随夜缓转
-    const starsShown = observatory.update(
-      dt,
-      player.pos.x,
-      player.pos.z,
-      gateNightFactor(world.sunDir.y),
-    );
-    if (starsShown) {
-      showToast(ct('星象渐显'), ct('夜里登上观星台，抬头看一会儿'));
-    }
-    if (stageStarted && !indoorSession.active()) {
-      showToast(ct('乐坊开演'), ct('台口灯笼亮了，坐下听一曲'));
-    }
-    {
-      const dx = YUEFANG_STAGE.x - player.pos.x;
-      const dz = YUEFANG_STAGE.z - player.pos.z;
-      const bearing = Math.atan2(dx, dz) - player.yaw;
-      audio.setStageProximity(Math.hypot(dx, dz), bearing);
-    }
-    // 影戏院幕布（S7/T7.2 视频纹理）：按玩家距离决定放不放映。
-    // 与乐坊同一处置：不进 update 签名，只有这一坊需要距离参数。
-    const stageScreen = cityScreens.state.stageScreen;
-    if (stageScreen) {
-      const stagePos = stageScreen.group.position;
-      stageScreen.update(dt, Math.hypot(stagePos.x - player.pos.x, stagePos.z - player.pos.z));
-    }
-    /* 浑天仪（S7/T7.7 3D 场景嵌入）：三环与星点慢转。与乐坊/影戏院同一处置——
-       只有这一坊需要逐帧，别为九分之一的需求改所有人的调用签名。 */
-    cityScreens.state.guanxingOrrery?.update(dt);
+    /* 入夜后的四处演出：乐坊戏台 / 外城门灯 / 影戏院幕布 / 观星台星象
+       （顺序与提示时机见 city-night-shows.ts）。 */
+    nightShows.update(dt);
     /* 城里的人与物在殿内一律停更：NPC 会走到厅的坐标上来、小鲸宝会从墙里游过、
        传送门的光环会在脚下闪。厅里只留玩家与那面屏风。 */
     if (!indoorSession.active()) {
