@@ -42,9 +42,7 @@ import { scaleBoxUV } from './city-geometry';
 import { GATE_TOWERS, gateHintText, nearestGate, type NearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
-  DISTRICT_WALL,
   DISTRICT_WING_ENTRIES,
-  DISTRICTS,
   GATE_HALF,
   MAIN_HALL,
   MAIN_PORTAL,
@@ -109,10 +107,7 @@ import { createCityPalaces } from './city-palaces';
 
 import { faceCenter } from './palace';
 import { createRoyalAxis } from './royal-axis';
-import { createDistrictDecor } from './district-decor';
-import { createDistrictCourt } from './district-court';
-import { createDistrictLanes } from './district-lane';
-import { createDistrictMarket } from './district-market';
+import { createDistrictWalls } from './district-wall';
 import { createOuterPaths } from './outer-paths';
 import { createGateLamps, gateNightFactor } from './gate-lamps';
 import { createShadowPlay } from './shadow-play';
@@ -1049,122 +1044,25 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     mountSwapBatch(swapByUrl, palaceGroup);
   }
 
-  /* ---- 坊墙 + 坊门（十二坊各一圈矮墙，朝圆心一侧开坊门挂匾额） ----
-   *
-   * 坊门只开朝圆心那一面：四个正方位是御道，坊若四面开口，站在环路上看不出
-   * 「这是一坊」；只留一个正门，绕城一周时每坊都是"墙—门—墙"的节奏，才有街区感。
-   * 墙高 3m 低于宫殿台基（2.6m）+ 殿身，不挡视线，只做分界。
-   */
-  {
-    const WALL_H = DISTRICT_WALL.height;
-    const WALL_T = DISTRICT_WALL.thick;
-    const GATE_HALF_W = DISTRICT_WALL.gateHalf; // 坊门洞半宽
-    const postGeo = new THREE.BoxGeometry(0.9, 6.2, 0.9);
-    const lintelGeo = new THREE.BoxGeometry(1, 1, 1); // 下面按坊宽缩放
-
-    DISTRICTS.forEach((dst, districtIndex) => {
-      const g = new THREE.Group();
-      g.position.set(dst.x, 0, dst.z);
-      g.rotation.y = dst.yaw;
-
-      const HW = dst.halfW;
-      const HD = dst.halfD;
-      const sideW = HW - GATE_HALF_W; // 南面门洞两侧墙段的宽度
-
-      // 北 / 西 / 东 三面整段，南面按门洞切两段
-      const segs = [
-        { x: 0, z: -HD, w: HW * 2, d: WALL_T },
-        { x: -HW, z: 0, w: WALL_T, d: HD * 2 },
-        { x: HW, z: 0, w: WALL_T, d: HD * 2 },
-        { x: -(GATE_HALF_W + sideW / 2), z: HD, w: sideW, d: WALL_T },
-        { x: GATE_HALF_W + sideW / 2, z: HD, w: sideW, d: WALL_T },
-      ];
-      for (const s of segs) {
-        const seg = box(s.w, WALL_H, s.d, matWall);
-        seg.position.set(s.x, WALL_H / 2, s.z);
-        g.add(seg);
-        // 压顶：一道深色薄檐，远看能读出"这是墙不是方块"
-        const cap = box(s.w + 0.35, 0.28, s.d + 0.35, matWallDark, false);
-        cap.position.set(s.x, WALL_H + 0.14, s.z);
-        g.add(cap);
-      }
-
-      // 坊门：两根门柱 + 门楣
-      for (const sx of [-1, 1]) {
-        const post = new THREE.Mesh(postGeo, matStone);
-        post.position.set(sx * GATE_HALF_W, 3.1, HD);
-        post.castShadow = true;
-        post.receiveShadow = true;
-        g.add(post);
-      }
-      const lintel = new THREE.Mesh(lintelGeo, matStone);
-      lintel.scale.set(GATE_HALF_W * 2 + 2.0, 0.9, 1.1);
-      lintel.position.set(0, 6.75, HD);
-      lintel.castShadow = true;
-      lintel.receiveShadow = true;
-      g.add(lintel);
-
-      // 匾额：挂在门楣下方，朝圆心
-      const plaque = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.6, 1.7),
-        new THREE.MeshBasicMaterial({ map: plaqueTexture(dst.name), transparent: true }),
-      );
-      plaque.position.set(0, 5.85, HD - 0.6);
-      g.add(plaque);
-
-      /* 坊门氛围件：门墩石、三级门阶、灯笼、拴马桩、旗幡、挂铃。
-         全部是静态几何，最后随 districtGroup 一起合批。 */
-      g.add(
-        createDistrictDecor(
-          {
-            stone: matStone,
-            stoneDark: matWallDark,
-            wood: matWood,
-            red: matRed,
-            gold: matGold,
-            lamp: matLantern,
-          },
-          { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W },
-        ),
-      );
-
-      /* 坊内前庭：门内甬路与两侧石槽小树，穿门后先见院子再见殿身 */
-      g.add(
-        createDistrictCourt(
-          { stone: matStone, stoneDark: matWallDark, wood: matWood, leaf: matLeaf },
-          { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W },
-        ),
-      );
-
-      /* 坊内街巷与厢房（P2.1/P2.3）：正房两侧各一间厢房，夹出支巷并接后院横巷 */
-      g.add(
-        createDistrictLanes(
-          { stone: matStone, stoneDark: matWallDark, wood: matWood, roof: matWoodDark },
-          { halfW: HW, halfD: HD },
-          { detail: quality !== 'low' },
-        ),
-      );
-
-      /* 坊市氛围件（P2.5）：正房前补牌坊、摊棚、幌子、灯笼与拴马桩，
-         让主巷两侧不再是一大片空地。 */
-      g.add(
-        createDistrictMarket(
-          {
-            stone: matStone,
-            stoneDark: matWallDark,
-            wood: matWood,
-            woodDark: matWoodDark,
-            red: matRed,
-            gold: matGold,
-            lamp: matLantern,
-          },
-          { halfW: HW, halfD: HD, gateHalf: GATE_HALF_W, variant: districtIndex },
-        ),
-      );
-
-      districtGroup.add(g);
-    });
-  }
+  /* ---- 坊墙 + 坊门（P5.2 第十四片：坊墙 / 坊门 / 坊内氛围件在 district-wall.ts） ---- */
+  districtGroup.add(
+    createDistrictWalls({
+      box,
+      plaqueTexture,
+      materials: {
+        wall: matWall,
+        wallDark: matWallDark,
+        stone: matStone,
+        wood: matWood,
+        woodDark: matWoodDark,
+        red: matRed,
+        gold: matGold,
+        lamp: matLantern,
+        leaf: matLeaf,
+      },
+      detail: quality !== 'low',
+    }),
+  );
 
   /* ==========================================================================
    * 6. 道路 / 灯笼 / 传送门
