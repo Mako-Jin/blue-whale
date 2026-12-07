@@ -5,7 +5,14 @@
  * ——一排灯里混进一盏插在墙里的，夜里只会少一格亮。</p>
  */
 import { describe, expect, it } from 'vitest';
-import { LAMP_OFFSET, collectLampSlots } from './night-lamps';
+import * as THREE from 'three';
+import {
+  LAMP_OFFSET,
+  LAMP_STONE_EMISSIVE,
+  LAMP_WOOD_EMISSIVE,
+  collectLampSlots,
+  createCityLampField,
+} from './night-lamps';
 
 const GEO = { outerWall: 110, innerWall: 58, ringRoadRadius: 76, royalWall: 30 };
 const slots = collectLampSlots(GEO);
@@ -63,5 +70,88 @@ describe('night-lamps 落位', () => {
 
   it('总量够密：全城 40 盏以上（改前只有中轴 14 盏）', () => {
     expect(slots.length).toBeGreaterThanOrEqual(40);
+  });
+});
+
+/** 造一套场景侧输入：共享材质由「场景」给，灯场只许克隆不许改原件 */
+function buildField() {
+  const host = new THREE.Scene();
+  const stone = new THREE.MeshStandardMaterial();
+  const wood = new THREE.MeshStandardMaterial();
+  const paper = new THREE.MeshBasicMaterial();
+  const field = createCityLampField({
+    host,
+    geo: GEO,
+    stone,
+    wood,
+    paper,
+    useModel: false,
+    modelBase: '/models',
+  });
+  return { host, stone, wood, paper, field };
+}
+
+function named(root: THREE.Object3D, key: string): THREE.Object3D | undefined {
+  return root.getObjectByName(key);
+}
+
+describe('night-lamps 城市场景装配（P5.2 第二十片）', () => {
+  it('灯场直接挂到场景（光池加法混合，不进静态合批）', () => {
+    const { host, field } = buildField();
+    expect(field.root.parent).toBe(host);
+    expect(field.root.name).toBe('bww-lamps');
+    expect(named(field.root, 'prop-lamp-pools')).toBeTruthy();
+  });
+
+  it('木件/石座是灯的专用副本，带夜间自发光；共享材质不被污染', () => {
+    const { stone, wood, field } = buildField();
+
+    const woodMesh = named(field.root, 'prop-lamp-wood') as THREE.InstancedMesh;
+    const stoneMesh = named(field.root, 'prop-lamp-stone') as THREE.InstancedMesh;
+    expect(woodMesh.material).not.toBe(wood);
+    expect(stoneMesh.material).not.toBe(stone);
+
+    /* 没自发光时只看得见悬空的灯笼，柱子全黑；这两份颜色就是那一版的修正 */
+    expect((woodMesh.material as THREE.MeshStandardMaterial).emissive.getHex()).toBe(
+      LAMP_WOOD_EMISSIVE,
+    );
+    expect((stoneMesh.material as THREE.MeshStandardMaterial).emissive.getHex()).toBe(
+      LAMP_STONE_EMISSIVE,
+    );
+    /* 原件必须保持纯黑：共享 matWood 一旦点亮，全城木构一起发光 */
+    expect(wood.emissive.getHex()).toBe(0x000000);
+    expect(stone.emissive.getHex()).toBe(0x000000);
+  });
+
+  it('纸罩共享同一份材质（昼夜变色只改这一处）', () => {
+    const { paper, field } = buildField();
+    const paperMesh = named(field.root, 'prop-lamp-paper') as THREE.InstancedMesh;
+    expect(paperMesh.material).toBe(paper);
+  });
+
+  it('setNight 控制光池与灯晕显隐、柱身自发光强度，dispose 可重复调用不抛', () => {
+    const { field } = buildField();
+    /* 显隐开关在光池的组节点上（mesh 自己恒可见），关灯时整组一起收 */
+    const pools = (named(field.root, 'prop-lamp-pools') as THREE.Object3D).parent as THREE.Object3D;
+    const halos = named(field.root, 'lamp-halos') as THREE.Object3D;
+    const woodMat = (named(field.root, 'prop-lamp-wood') as THREE.InstancedMesh)
+      .material as THREE.MeshStandardMaterial;
+    const stoneMat = (named(field.root, 'prop-lamp-stone') as THREE.InstancedMesh)
+      .material as THREE.MeshStandardMaterial;
+
+    field.setNight(0);
+    expect(pools.visible).toBe(false);
+    expect(halos.visible).toBe(false);
+    /* 白天仍留一点底色：全灭会让柱身变成一根纯黑剪影 */
+    expect(woodMat.emissiveIntensity).toBeCloseTo(0.15, 6);
+    expect(stoneMat.emissiveIntensity).toBeCloseTo(0.1, 6);
+
+    field.setNight(1);
+    expect(pools.visible).toBe(true);
+    expect(halos.visible).toBe(true);
+    expect(woodMat.emissiveIntensity).toBeCloseTo(1.0, 6);
+    expect(stoneMat.emissiveIntensity).toBeCloseTo(0.55, 6);
+
+    expect(() => field.dispose()).not.toThrow();
   });
 });

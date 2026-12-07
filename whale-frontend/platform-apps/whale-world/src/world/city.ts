@@ -155,7 +155,7 @@ import {
   type DirSink,
 } from './autowalk';
 import { createWalkMarker } from './walk-marker';
-import { createLampField } from './night-lamps';
+import { createCityLampField } from './night-lamps';
 import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import {
   createWhalePet,
@@ -995,32 +995,25 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }),
   );
 
-  /* ---- 夜间灯柱（Blender 资产 lamp.glb：八角石座 + 收分木柱 + 托板 + 灯笼） ----
+  /* ---- 夜间灯柱（Phase 5.2 第二十片：装配收口到 night-lamps.ts） ----
    * 落位与实例化都在 ./night-lamps（落位规则有单测）：中轴与东西御道、环城十二坊
    * 的坊间空档、皇城广场外圈，合计四十余盏。灯本身不发光，地面照明靠同模块的
-   * 加法光池——四十多盏真点光源，集显扛不住。 */
-  /* 灯柱的木件/石座用「灯的专用副本」材质：夜里给一点自发光。用全城共享的
-     matWood 不行——那会把所有木构都点亮；不给自发光也不行——实机上夜里只剩
-     一颗悬空的灯笼，柱子完全看不见（这一版就踩了）。 */
-  const matLampWood = matWood.clone();
-  matLampWood.emissive = new THREE.Color(0x4a2a12);
-  const matLampStone = matStone.clone();
-  matLampStone.emissive = new THREE.Color(0x2a2620);
-  const lampField = createLampField({
+   * 加法光池——四十多盏真点光源，集显扛不住。灯柱专用的自发光副本材质也在那边
+   * 克隆（共享 matWood 会把全城木构点亮），这里只交共享材质与句柄。 */
+  const lampField = createCityLampField({
+    host: scene,
     geo: {
       outerWall: OUTER,
       innerWall: INNER,
       ringRoadRadius: RING_R,
       royalWall: CITY_GEOMETRY.royalWall,
     },
-    stone: matLampStone,
-    wood: matLampWood,
+    stone: matStone,
+    wood: matWood,
     paper: matLantern,
     useModel: quality !== 'low',
     modelBase: MODEL_BASE,
   });
-  /* 直接挂场景而不是 cityGroup：光池是加法混合的独立实例，不参与静态合批 */
-  scene.add(lampField.root);
   cleanups.push(lampField.dispose);
 
   /* ---- 传送门（P5.2 第十九片）：数据拼齐与 48 DC → 4 DC 的合批装配在
@@ -2208,11 +2201,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     // 灯笼夜间点亮
     matLantern.color.copy(LANTERN_BASE).lerp(LANTERN_LIT, f.lanternOn);
     matLanternGlow.opacity = 0.05 + f.lanternOn * 0.2;
-    /* 灯脚下的地面光池：强度跟灯笼同步（白天全灭），整城一次 draw call */
+    /* 灯脚下的地面光池 + 灯柱自发光：强度跟灯笼同步（白天全灭），整城一次 draw call */
     lampField.setNight(f.lanternOn);
-    /* 灯柱本体跟着亮：不给自发光，夜里就只剩一颗悬空的灯笼 */
-    matLampWood.emissiveIntensity = 0.15 + f.lanternOn * 0.85;
-    matLampStone.emissiveIntensity = 0.1 + f.lanternOn * 0.45;
 
     /* 门楼檐灯的照明：一盏点光跟到最近的门楼外侧，50m 内才点（超出即熄灭）。
      * 灯位取门楼中轴外 7m、高 13m——城台立面、匾额、门洞上沿都在照射角内。 */

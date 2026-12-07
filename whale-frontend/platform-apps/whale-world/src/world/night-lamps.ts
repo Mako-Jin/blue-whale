@@ -417,3 +417,65 @@ export function createLampField(deps: LampFieldDeps): LampField {
     },
   };
 }
+
+/** 灯柱木件的夜间自发光（暖棕）：只点亮灯柱，不能动全城共享的木构材质 */
+export const LAMP_WOOD_EMISSIVE = 0x4a2a12;
+
+/** 灯柱石座的夜间自发光（冷灰）：石作夜里只剩一点轮廓，别做得跟灯笼一样亮 */
+export const LAMP_STONE_EMISSIVE = 0x2a2620;
+
+/** 城市场景侧入参：共享材质由场景给，克隆与自发光只在灯柱自己身上生效 */
+export interface CityLampFieldDeps {
+  /** 灯场根节点挂哪儿（直接 `scene`）：光池是加法混合实例，不参与静态合批 */
+  host: THREE.Object3D;
+  geo: LampGeometry;
+  /** 石座共享材质（matStone）：内部克隆，不动原件 */
+  stone: THREE.Material;
+  /** 木件共享材质（matWood）：内部克隆，不动原件 */
+  wood: THREE.Material;
+  /** 灯笼纸罩材质（matLantern）：昼夜变色改的就是这一份，必须共享 */
+  paper: THREE.Material;
+  useModel: boolean;
+  modelBase: string;
+}
+
+/**
+ * 造城市夜景灯场：克隆灯柱专用材质（带自发光）→ {@link createLampField} → 挂场景。
+ *
+ * <p>木件/石座必须是「灯的专用副本」：用全城共享的 matWood 会把所有木构一起点亮；
+ * 完全不给自发光，实机上夜里只剩一颗悬空的灯笼，柱子看不见。纸罩则相反，
+ * 必须共享 matLantern——昼夜变色只改那一份。克隆件随灯场一起回收，共享件不动。</p>
+ */
+export function createCityLampField(deps: CityLampFieldDeps): LampField {
+  const wood = deps.wood.clone() as THREE.MeshStandardMaterial;
+  wood.emissive = new THREE.Color(LAMP_WOOD_EMISSIVE);
+  const stone = deps.stone.clone() as THREE.MeshStandardMaterial;
+  stone.emissive = new THREE.Color(LAMP_STONE_EMISSIVE);
+
+  const field = createLampField({
+    geo: deps.geo,
+    stone,
+    wood,
+    paper: deps.paper,
+    useModel: deps.useModel,
+    modelBase: deps.modelBase,
+  });
+  deps.host.add(field.root);
+
+  return {
+    root: field.root,
+    setNight(amount: number) {
+      field.setNight(amount);
+      /* 灯柱本体跟着亮：只给自发光颜色不调强度，白天柱身也还是亮的 */
+      const a = Math.max(0, Math.min(1, amount));
+      wood.emissiveIntensity = 0.15 + a * 0.85;
+      stone.emissiveIntensity = 0.1 + a * 0.45;
+    },
+    dispose() {
+      field.dispose();
+      /* 只回收克隆件；matStone / matWood 是全城共享的，不能在这里 dispose */
+      wood.dispose();
+      stone.dispose();
+    },
+  };
+}
