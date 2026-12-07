@@ -20,8 +20,7 @@ import { createAvatar } from './avatar';
 import { loadProfile, saveProfile } from './profile';
 import { PET_PERSONA, createNpcs, npcPersona } from './npc';
 import { createWorldChannel } from './net';
-import { createMinimap } from './minimap';
-import { createIndoorMap } from './indoor-map';
+import { createCityMinimap } from './city-minimap';
 import { mountCharPanel } from './charpanel';
 import { createWorldBrain } from './brain';
 import { mountNpcChat } from './npcchat';
@@ -1106,54 +1105,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const peerActors = createPeerActors({ scene, labelsRoot, heightAt: terrainHeight });
 
   /* ---- 城图 ---- */
-  const minimapCanvas = document.getElementById('bww-minimap');
-  const minimap = minimapCanvas ? createMinimap(minimapCanvas as HTMLCanvasElement) : null;
-  /* 殿内小地图（P4.2）：与城图共用一块 canvas，进殿后换画 18×14 米的厅堂平面 */
-  const indoorMap = minimapCanvas ? createIndoorMap(minimapCanvas as HTMLCanvasElement) : null;
-  const mapPanel = document.getElementById('bww-map-panel');
-  let mapVisible = true;
-
-  function toggleMap() {
-    mapVisible = !mapVisible;
-    if (mapPanel) {
-      mapPanel.classList.toggle('bww-hidden', !mapVisible);
-    }
-    if (mapVisible) {
-      requestAnimationFrame(() => minimap?.resize());
-    }
-  }
-
-  const minimapPortals = portals.map((p) => ({ x: p.x, z: p.z, color: p.color }));
-  const minimapPalaces = palaces.map((p) => ({ x: p.x, z: p.z }));
-  let mapTick = 0;
-
-  function updateMinimap() {
-    if ((!minimap && !indoorMap) || !mapVisible) {
-      return;
-    }
-    mapTick++;
-    if (mapTick % 3 !== 0) {
-      return;
-    }
-    /* 殿内画厅堂平面：玩家坐标在城池外 600 米，城图只会画出边框外的点 */
-    if (indoorSession.active()) {
-      indoorMap?.render({
-        player: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
-        lamp: interior.lampSpot(),
-        incense: interior.incenseSpot(),
-      });
-      return;
-    }
-    minimap?.render({
-      player: { x: player.pos.x, z: player.pos.z, yaw: player.yaw },
-      // 茶楼没有传送门，补一枚地标，玩家才知道外城还有这处可去
-      landmarks: [{ x: TEA_HOUSE.x, z: TEA_HOUSE.z, label: ct('茶') }],
-      portals: minimapPortals,
-      palaces: minimapPalaces,
-      npcs: npcs.list.map((n) => ({ x: n.pos.x, z: n.pos.z })),
-      peers: channel.peers.map((p) => ({ x: p.x, z: p.z })),
-    });
-  }
+  /* 城图与殿内小地图的接线收到 city-minimap.ts（P5.2 第三十二片）：
+     3 帧节流、面板收起跳过、重新展开补 resize 都在那边，数据走 getter 现取。 */
+  const minimap = createCityMinimap({
+    canvas: document.getElementById('bww-minimap') as HTMLCanvasElement | null,
+    panel: document.getElementById('bww-map-panel'),
+    indoor: () => indoorSession.active(),
+    player: () => ({ x: player.pos.x, z: player.pos.z, yaw: player.yaw }),
+    lamp: () => interior.lampSpot(),
+    incense: () => interior.incenseSpot(),
+    teaHouse: TEA_HOUSE,
+    text: ct,
+    portals: portals.map((p) => ({ x: p.x, z: p.z, color: p.color })),
+    palaces: palaces.map((p) => ({ x: p.x, z: p.z })),
+    npcs: () => npcs.list.map((n) => ({ x: n.pos.x, z: n.pos.z })),
+    peers: () => channel.peers.map((p) => ({ x: p.x, z: p.z })),
+  });
 
   /* ---- 角色面板（录名入城） ---- */
   const charPanelEl = document.getElementById('bww-char-panel');
@@ -1714,7 +1681,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       closePortalPanel();
       charPanel?.toggle();
     },
-    toggleMap: () => toggleMap(),
+    toggleMap: () => minimap.toggle(),
     toggleSound: () => toggleSound(),
     teleport: (idx) => {
       if (portals[idx]) teleportTo(portals[idx]);
@@ -1982,7 +1949,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         sayPanel?.close();
         charPanel?.toggle();
       }
-      if (a === 'map') toggleMap();
+      if (a === 'map') minimap.toggle();
       if (a === 'reset') Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode));
       if (a === 'view') toggleView();
       if (a === 'sound') toggleSound();
@@ -2487,7 +2454,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     updateNameLabels();
     // 气泡要在 render 之后投影：此时相机矩阵已是最新
     speech?.update();
-    updateMinimap();
+    minimap.update();
     // JS 段结束——后面的 rAF 等待时间归入 GPU/合成，不混入 jsMs
     stepJsMs(frameStats, performance.now() - frameStart);
   }
@@ -2536,8 +2503,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       glyphs.relabel();
       refreshToolbarLabels();
       updateHUD();
-      minimap?.redraw();
-      indoorMap?.redraw();
+      minimap.redraw();
       cityScreens.state.yutuGround?.relabel();
       showToast(language === 'en-US' ? 'Language · English' : ct('语言 · 中文'));
       relabelScreenPages();
@@ -2850,8 +2816,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
     /* 城图派生尺度：断言"城图 = 布局数据"，不去读画布像素（软渲染下像素不可靠） */
     window.__bwwMinimap = () => ({
-      ...(minimap ? minimap.geometry() : null),
-      visible: mapVisible,
+      ...(minimap.geometry() ?? {}),
+      visible: minimap.visible(),
     });
     /* 导航探针：某个世界坐标"格网说能走"与"实际会被推出"是不是一致的。
 
@@ -3276,7 +3242,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     npcs.dispose();
     channel.dispose();
     peerActors.dispose();
-    minimap?.dispose();
+    minimap.dispose();
     cityHud.dispose();
     portalLabels.dispose();
     npcLabels.dispose();
