@@ -60,17 +60,10 @@ import { setupCityScreens } from './city-screens';
 import { getUiLanguage, languageButtonText, setUiLanguage, subscribeUiLanguage } from './uiLang';
 import { createSceneEnv, type SceneEnv } from './env';
 import { createPostFx, type PostFx } from './postfx';
-import { createSky, type SkyState } from './env-sky';
-import {
-  LANTERN_BASE_COLOR,
-  LANTERN_LIT_COLOR,
-  SEASON_GROUND_TINT,
-  computeSky,
-  createSkyFrame,
-  crownColor,
-  stepWeatherMix,
-} from './climate';
+import { createSky } from './env-sky';
+import { SEASON_GROUND_TINT, crownColor } from './climate';
 import { createWeatherFx } from './weather-fx';
+import { createCityDayNight } from './city-daynight';
 import { createCityPortals, type PortalEntry } from './city-portals';
 import { SEASONS, WEATHER } from './hud-text';
 import { createCityHud } from './city-hud';
@@ -430,25 +423,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     applyBloom();
   }
 
-  /* 后处理昼夜风味：值在 updateSky 末尾逐帧写入（复用预分配对象，避免每帧 new） */
-  const gradeShadowTint = new THREE.Color(0x1a2440);
-  const gradeHighTint = new THREE.Color(0xffd2a0);
-
-  /* env 烘焙节流：连续昼夜 150s/天，PMREM 每帧烘不可能——mid 档每 6s 一次（一天 25 次），
-   * 太阳走约 14°，环境光随昼夜平滑过渡足够；集显自适应降档后拉长到 10-18s（PMREM
-   * fromScene 是 GPU 瞬时尖峰，集显上每次都能顶掉好几帧）。SkyState 对象复用不重建。
-   * 间隔值由上方 TUNE_LEVELS.envIntervalSec 接管，此处不再存常量。 */
-  let lastEnvAt = -1e9;
-  const envState: SkyState = {
-    top: new THREE.Color(),
-    horizon: new THREE.Color(),
-    ground: new THREE.Color(),
-    sunDir: new THREE.Vector3(),
-    sunColor: new THREE.Color(),
-    sunIntensity: 1,
-    haze: 0,
-    stars: 0,
-  };
+  /* 后处理昼夜风味、env 烘焙节流与天空快照都随 §14 的应用层搬进
+     city-daynight.ts：那里整场只建一份预分配对象，逐帧 new Color 会掉帧。 */
 
   /* 工具栏、HUD、各种面板都是 #bww-scene 的**兄弟节点**（React 里同一层渲染），
    * 不在 host 里面。所有按 data-action 找按钮的代码必须从页面根查，
@@ -662,8 +638,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    *
    * 渐变天空、地平线雾带、日盘（limb darkening）、月盘+月海、星空、云层
    * 全在 env-sky 这一个 shader 里——原来的独立 sunMesh/moonMesh/星空 Points
-   * 全部下线。与 PMREM env 烘焙共用 skyState（updateSky 里逐帧填），
-   * 天空和反射环境光永远同源；月盘出现条件 uSunIntensity<1 与水面月路同判据。
+   * 全部下线。与 PMREM env 烘焙共用 skyState（city-daynight.ts 的 updateSky
+   * 逐帧填），天空和反射环境光永远同源；月盘出现条件 uSunIntensity<1 与水面月路同判据。
    * ========================================================================== */
   const visibleSky = createSky(1600);
   scene.add(visibleSky.mesh);
@@ -2173,99 +2149,34 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ==========================================================================
    * 14. 昼夜与天气
    *
-   * <p>日角、天光色、雾浓度、云量、星空强度的数学全在 climate.ts（纯函数，
-   * 有单测）；这里只负责把一帧快照 copy 到灯光 / 雾 / envState / postfx 上。
+   * <p>日角、天光色、雾浓度、云量、星空强度的数学在 climate.ts（纯函数，有单测）；
+   * 把一帧快照搬到灯光 / 雾 / 灯笼 / 水面 / 天空 / 后处理 / PMREM env 的活全在
+   * city-daynight.ts（P5.2 第二十一片）。这里只留句柄与依赖注入：主循环每帧调
+   * 一次，重烘间隔走 getter（集显自适应会当场改档）。</p>
    * ========================================================================== */
-  const skyFrame = createSkyFrame();
-  const LANTERN_BASE = new THREE.Color(LANTERN_BASE_COLOR);
-  const LANTERN_LIT = new THREE.Color(LANTERN_LIT_COLOR);
-
-  function updateSky() {
-    const f = computeSky(skyFrame, world);
-    world.sunDir.copy(f.sunDir);
-
-    /* 平行光方向由 position→target 决定：位置只在阴影更新帧同步（见 animate
-       的节流块）——若每帧移动灯光却不重渲阴影贴图，贴图内容会与灯位错位。 */
-    sunLight.intensity = f.sunIntensity;
-    sunLight.color.copy(f.sunColor);
-    moonLight.position.copy(f.sunDir).multiplyScalar(-220);
-    moonLight.intensity = f.moonIntensity;
-
-    hemi.intensity = f.hemiIntensity;
-    hemi.color.copy(f.hemiColor);
-
-    const fog = scene.fog as THREE.FogExp2;
-    fog.color.copy(f.fogColor);
-    fog.density = f.fogDensity;
-
-    // 灯笼夜间点亮
-    matLantern.color.copy(LANTERN_BASE).lerp(LANTERN_LIT, f.lanternOn);
-    matLanternGlow.opacity = 0.05 + f.lanternOn * 0.2;
-    /* 灯脚下的地面光池 + 灯柱自发光：强度跟灯笼同步（白天全灭），整城一次 draw call */
-    lampField.setNight(f.lanternOn);
-
-    /* 门楼檐灯的照明：一盏点光跟到最近的门楼外侧，50m 内才点（超出即熄灭）。
-     * 灯位取门楼中轴外 7m、高 13m——城台立面、匾额、门洞上沿都在照射角内。 */
-    if (gateAnchors.length) {
-      let bestD2 = Infinity;
-      let best = null;
-      for (const a of gateAnchors) {
-        const d2 = (a.x - player.pos.x) ** 2 + (a.z - player.pos.z) ** 2;
-        if (d2 < bestD2) {
-          bestD2 = d2;
-          best = a;
-        }
-      }
-      const d = Math.sqrt(bestD2);
-      if (best && d < 50) {
-        gateLight.position.set(
-          best.x + Math.sin(best.yaw) * 7,
-          13,
-          best.z + Math.cos(best.yaw) * 7,
-        );
-        gateLight.intensity = f.lanternOn * 120 * clamp(1 - d / 50, 0, 1);
-      } else {
-        gateLight.intensity = 0;
-      }
-    }
-
-    water.setHorizon(f.horizon);
-    visibleSky.mesh.position.copy(camera.position);
-
-    /* ---------------------------------------------------------------- 渲染增强同步
-     * 后处理昼夜风味 + IBL 节流重烘。IBL 接管漫射后 hemi 只补死角（上面已压到 0.06~0.2）。 */
-    postfx.setBloom(f.bloom);
-    postfx.setVignette(f.vignette);
-    gradeShadowTint.copy(f.shadowTint);
-    postfx.setTint(gradeShadowTint, gradeHighTint, f.tintBlend);
-
-    /* ---------------------------------------------------- envState（批3 合并）
-     * 可见天空与 PMREM env 共用一份快照：白天太阳方向烘日景，夜里换月亮方向——
-     * env-sky 的 moonK 判据 uSunIntensity<1 会自动带月盘月海与星空，环境光与
-     * 主天空永远同源。visibleSky 每帧 update（uniform 拷贝，开销可忽略）。 */
-    envState.top.copy(f.top);
-    envState.horizon.copy(f.horizon);
-    envState.ground.copy(f.horizon).multiplyScalar(0.3);
-    envState.sunDir.copy(f.envSunDir);
-    envState.sunColor.copy(f.envSunColor);
-    envState.sunIntensity = f.envSunIntensity;
-    envState.stars = f.envStars;
-    envState.haze = f.haze;
-    envState.cloud = f.cloud;
-    envState.cloudLight = f.cloudLight.getHex();
-    envState.cloudShade = f.cloudShade.getHex();
-    visibleSky.update(envState);
-    visibleSky.tick(clock.t);
-
-    /* 水面碎金/月路与天空同源：夜里 uSunIntensity 0.15 + 月色，碎金自动变月路 */
-    water.setSun(envState.sunDir, envState.sunColor, envState.sunIntensity);
-
-    if (env && clock.t - lastEnvAt > envIntervalSec) {
-      lastEnvAt = clock.t;
-      scene.environment = env.update(envState);
-      scene.environmentIntensity = f.environmentIntensity;
-    }
-  }
+  const dayNight = createCityDayNight({
+    input: world,
+    sunDir: world.sunDir,
+    scene,
+    fog: scene.fog as THREE.FogExp2,
+    camera,
+    playerPos: player.pos,
+    sunLight,
+    moonLight,
+    hemi,
+    lantern: matLantern,
+    lanternGlow: matLanternGlow,
+    lamps: lampField,
+    gateAnchors,
+    gateLight,
+    water,
+    sky: visibleSky,
+    postfx,
+    env,
+    envIntervalSec: () => envIntervalSec,
+    now: () => clock.t,
+    weatherFx,
+  });
 
   /* ==========================================================================
    * 14.6 自动寻路（鼠标右键设目的地）
@@ -2729,13 +2640,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
   }
 
-  function updateWeather(dt: number) {
-    stepWeatherMix(world.weatherMix, world.weather, dt);
-    const wet = world.weatherMix[1];
-    weatherFx.update(dt, wet, world.weatherMix[2], camera, clock.t);
-    // 城里的人不是纸片：雨天自己撑伞（雪天暂不撑，雪不湿衣）
-    npcs.setWet(wet);
-  }
+  /* 雨雪粒子推进在 city-daynight.ts（与昼夜同一应用层），雨权重回到这里交给 NPC。 */
 
   /** 乐坊戏台（S7/T7.1 + P3.9）：静态数据，落位由 yuefang-stage.ts 提供 */
 
@@ -2792,7 +2697,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
     water.tick(clock.t);
 
-    updateSky();
+    dayNight.updateSky();
     // 阴影节流（S8/B8）：2048→1024 + 每 0.5s / 玩家每走 3m 才重渲一次。
     // 灯位只在更新帧同步，否则贴图内容与灯位错位（updateSky 已不再逐帧挪灯）。
     if (shadowRefreshDue(shadowRefresh, player.pos.x, player.pos.y, player.pos.z, dt)) {
@@ -2801,9 +2706,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       sunLight.target.updateMatrixWorld();
       renderer.shadowMap.needsUpdate = true;
     }
-    // 天气粒子跟着相机生成：殿内会直接下在屋里，所以进殿后停更
+    // 天气粒子跟着相机生成：殿内会直接下在屋里，所以进殿后停更。
+    // 雨权重回到这里交给 NPC——城里的人不是纸片，雨天自己撑伞（雪天暂不撑，雪不湿衣）。
     if (!indoorSession.active()) {
-      updateWeather(dt);
+      npcs.setWet(dayNight.updateWeather(dt));
     }
     /* 屏风接管相机时（过场中或已进殿），玩家停步、跟随镜头让位。
        只冻结"输入与相机"，NPC、天气、昼夜、传送门照常跑——城里不该因为
