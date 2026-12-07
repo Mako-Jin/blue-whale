@@ -42,27 +42,37 @@ public class WsSessionRegistry {
     /**
      * 注册会话。
      *
+     * <p>「取集合 + 判上限 + 加入」必须在同一次 {@code compute} 内完成：分开写会留下
+     * 一个孤儿窗口——注册线程拿到集合引用后，最后一个连接恰好断开、`unregister`
+     * 把空集合从表里移除，注册线程再把会话加进这个已经不在表里的集合。结果是会话
+     * 一直开着、却再也收不到任何推送，表现为「连上了但一条消息都不来」。</p>
+     *
      * @param userId  用户ID
      * @param session WebSocket 会话
      * @return 是否注册成功；超过单用户连接上限返回 {@code false}
      */
     public boolean register(Long userId, WebSocketSession session) {
-        Set<WebSocketSession> userSessions = sessions.computeIfAbsent(userId, key -> ConcurrentHashMap.newKeySet());
-        synchronized (userSessions) {
+        AtomicBoolean accepted = new AtomicBoolean(false);
+        sessions.compute(userId, (key, existing) -> {
+            Set<WebSocketSession> userSessions = existing == null
+                    ? ConcurrentHashMap.newKeySet() : existing;
             if (userSessions.size() >= MAX_SESSIONS_PER_USER) {
                 log.warn("WS 连接数超过上限，拒绝新连接: userId={}", userId);
-                return false;
+                return userSessions;
             }
-            return userSessions.add(session);
-        }
+            userSessions.add(session);
+            accepted.set(true);
+            return userSessions;
+        });
+        return accepted.get();
     }
 
     /**
-     * 摘除会话。
+     * 摘除会话；空集合随表项一起移除（与 {@link #register} 同属一次 key 原子操作）。
      *
      * @param userId  用户ID
      * @param session WebSocket 会话
-     * @return 该用户是否已无任何在线会话
+     * @return 该用户是否已无任何在线会话；会话根本不在表里时返回 {@code false}
      */
     public boolean unregister(Long userId, WebSocketSession session) {
         AtomicBoolean lastSession = new AtomicBoolean(false);

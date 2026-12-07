@@ -10,10 +10,18 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -89,5 +97,59 @@ class WsSessionRegistryTest {
         registry.send(USER_ID, WsFrames.pong());
 
         verify(session, times(1)).sendMessage(any(TextMessage.class));
+    }
+
+    @Test
+    @DisplayName("并发注册/注销：注册成功的会话一定还挂在表上，能收到推送")
+    void registerConcurrentWithUnregisterShouldNotOrphanSession() throws Exception {
+        /* 竞态窗口：最后一个连接断开时 unregister 把空集合摘掉，同时新连接正在注册。
+           旧写法「computeIfAbsent 拿引用 + 单独 add」会把新会话放进已被摘除的集合，
+           连接开着却永远收不到推送。这里反复对打，钉住「注册成功即可达」这一不变量 */
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int round = 0; round < 300; round++) {
+                WebSocketSession leaving = openSession();
+                registry.register(USER_ID, leaving);
+
+                WebSocketSession joining = openSession();
+                AtomicInteger delivered = new AtomicInteger();
+                doAnswer(invocation -> {
+                    delivered.incrementAndGet();
+                    return null;
+                }).when(joining).sendMessage(any(TextMessage.class));
+
+                CountDownLatch start = new CountDownLatch(1);
+                Future<Boolean> closed = pool.submit(() -> {
+                    start.await();
+                    return registry.unregister(USER_ID, leaving);
+                });
+                Future<Boolean> opened = pool.submit(() -> {
+                    start.await();
+                    return registry.register(USER_ID, joining);
+                });
+                start.countDown();
+                closed.get(5, TimeUnit.SECONDS);
+                boolean accepted = opened.get(5, TimeUnit.SECONDS);
+
+                if (accepted) {
+                    registry.send(USER_ID, WsFrames.pong());
+                    assertEquals(1, delivered.get(), "注册成功的会话必须能收到推送（第 " + round + " 轮）");
+                }
+                registry.unregister(USER_ID, joining);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * 构造处于打开状态的会话桩
+     *
+     * @return 会话桩
+     */
+    private static WebSocketSession openSession() {
+        WebSocketSession stub = mock(WebSocketSession.class);
+        when(stub.isOpen()).thenReturn(true);
+        return stub;
     }
 }

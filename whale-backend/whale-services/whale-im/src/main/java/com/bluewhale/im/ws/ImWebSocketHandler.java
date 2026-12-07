@@ -35,6 +35,16 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
     /** 会话属性键：握手阶段写入的认证用户ID */
     public static final String ATTR_USER_ID = "whale.im.ws.userId";
 
+    /**
+     * 单帧最大长度（字符）。
+     *
+     * <p>上行只有 {@code ping} 这种几十字节的帧，消息发送走 REST。此前没有任何上限，
+     * 客户端可以推一个大几 MB 的 JSON 进来，{@code readTree} 直接按内存膨胀解析
+     * （容器虽然会在缓冲上限处拒绝，但那是无提示的 1009 断开，用户只看到「连接断了」）。
+     * 与世界频道同一口径：超长给错误帧再关闭。</p>
+     */
+    private static final int MAX_PAYLOAD_CHARS = 4096;
+
     private final WsSessionRegistry registry;
 
     private final PresenceService presenceService;
@@ -96,7 +106,15 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
                 return;
             }
             presenceService.touch(userId);
-            String type = parseType(message.getPayload());
+            String payload = message.getPayload();
+            if (payload != null && payload.length() > MAX_PAYLOAD_CHARS) {
+                log.warn("WS 帧过大，拒绝并关闭: userId={}, chars={}", userId, payload.length());
+                registry.send(userId, WsFrames.error(
+                        ResultMessages.text("ws.frame.too-large", "帧过大")));
+                closeQuietly(session, CloseStatus.TOO_BIG_TO_PROCESS);
+                return;
+            }
+            String type = parseType(payload);
             if (WsFrames.TYPE_PING.equals(type)) {
                 registry.send(userId, WsFrames.pong());
                 return;

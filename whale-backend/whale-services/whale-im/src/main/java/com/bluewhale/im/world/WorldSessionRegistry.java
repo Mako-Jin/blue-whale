@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 世界频道专用会话注册表。
@@ -42,19 +43,28 @@ public class WorldSessionRegistry {
     /**
      * 注册连接。
      *
+     * <p>「取集合 + 判上限 + 加入」放在同一次 {@code compute} 内：否则最后一个连接
+     * 断开的瞬间（{@code unregister} 把空集合摘掉）恰好有新连接注册，新会话会挂到
+     * 一个已经不在表里的孤儿集合上——连接开着，却永远收不到任何世界频道帧。</p>
+     *
      * @param userId  用户ID
      * @param session WebSocket 会话
      * @return 超过单用户上限返回 {@code false}
      */
     public boolean register(long userId, WebSocketSession session) {
-        Set<WebSocketSession> userSessions = sessions.computeIfAbsent(userId, key -> ConcurrentHashMap.newKeySet());
-        synchronized (userSessions) {
+        AtomicBoolean accepted = new AtomicBoolean(false);
+        sessions.compute(userId, (key, existing) -> {
+            Set<WebSocketSession> userSessions = existing == null
+                    ? ConcurrentHashMap.newKeySet() : existing;
             if (userSessions.size() >= MAX_SESSIONS_PER_USER) {
                 log.warn("世界频道连接数超过上限，拒绝新连接: userId={}", userId);
-                return false;
+                return userSessions;
             }
-            return userSessions.add(session);
-        }
+            userSessions.add(session);
+            accepted.set(true);
+            return userSessions;
+        });
+        return accepted.get();
     }
 
     /**
@@ -65,16 +75,16 @@ public class WorldSessionRegistry {
      * @return 该用户是否已无世界频道连接
      */
     public boolean unregister(long userId, WebSocketSession session) {
-        boolean[] last = {false};
+        AtomicBoolean last = new AtomicBoolean(false);
         sessions.computeIfPresent(userId, (key, userSessions) -> {
             userSessions.remove(session);
             if (userSessions.isEmpty()) {
-                last[0] = true;
+                last.set(true);
                 return null;
             }
             return userSessions;
         });
-        return last[0];
+        return last.get();
     }
 
     /**

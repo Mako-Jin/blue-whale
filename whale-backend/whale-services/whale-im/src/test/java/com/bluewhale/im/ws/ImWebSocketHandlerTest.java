@@ -112,6 +112,19 @@ class ImWebSocketHandlerTest {
     }
 
     @Test
+    @DisplayName("帧超过长度上限：回错误帧并关闭连接（不进 JSON 解析）")
+    void oversizedFrameShouldBeRejected() throws Exception {
+        String payload = "{\"type\":\"ping\",\"pad\":\"" + "x".repeat(5000) + "\"}";
+
+        handler.handleMessage(session, new TextMessage(payload));
+
+        ArgumentCaptor<Map<String, Object>> captor = frameCaptor();
+        verify(registry).send(eq(USER_ID), captor.capture());
+        assertEquals(WsFrames.TYPE_ERROR, captor.getValue().get("type"));
+        verify(session).close(CloseStatus.TOO_BIG_TO_PROCESS);
+    }
+
+    @Test
     @DisplayName("会话缺少认证信息：直接关闭连接且不注册")
     void unauthenticatedSessionShouldBeClosed() throws Exception {
         when(session.getAttributes()).thenReturn(new HashMap<>());
