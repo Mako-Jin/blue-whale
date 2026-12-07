@@ -47,15 +47,13 @@ import {
   pushMockBatches,
 } from './screenmock';
 import { t, tf } from './screen-terms';
+import { emptyCard, type ListState } from './screen-empty';
 import { worldDelete, worldGet, worldPost, worldPut } from './worldApi';
 
 /* ---------------------------------------------------------------- 类型 */
 
 /** 一行业务数据（字段由后端决定，前端只按列配置取值） */
 type Row = Record<string, unknown>;
-
-/** 列表状态：ready 与 empty 分开，是为了区分"没查到"与"没数据" */
-type ListState = 'idle' | 'loading' | 'ready' | 'empty' | 'denied' | 'error';
 
 /** 屏风页选项 */
 export interface ScreenPageOptions {
@@ -941,7 +939,17 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
         tableWrap.style.display = 'none';
         pager.style.display = 'none';
         emptyBox.style.display = '';
-        emptyBox.replaceChildren(emptyCard(denied));
+        emptyBox.replaceChildren(
+          emptyCard({
+            state: listState,
+            denied,
+            error: listError,
+            retry: () => void loadList(),
+            create: h,
+            t,
+            tf,
+          }),
+        );
       } else {
         emptyBox.style.display = 'none';
         emptyBox.replaceChildren();
@@ -954,53 +962,6 @@ export function mountScreenPage(body: HTMLElement, options: ScreenPageOptions): 
       pageEl.hidden = false;
     } else {
       paintDetail();
-    }
-  }
-
-  /**
-   * 空态卡片。
-   *
-   * <p>以前这里只有一个居中的字符串加一个按钮，占着整块纸面却只有一行字——
-   * 在 3D 里被放大到两三米宽，"未登录"三个小字飘在大白板中间，看着就像
-   * 页面没加载完。告示纸的规矩是：先说为什么，再说怎么办。所以做成一张
-   * 有封记、有标题、有一句说明的短牍。</p>
-   *
-   * <p>封记用纯 CSS 画（一个空心方印加一道横线），不放汉字——屏风支持中英
-   * 双语，印面若要写字就得进词表，而"凭/空"这种单字翻成英文反而更怪。</p>
-   */
-  function emptyCard(denied: boolean): HTMLElement {
-    const card = h('div', 'bwsp-empty-card');
-    card.appendChild(h('div', 'bwsp-empty-mark'));
-    card.appendChild(h('div', 'bwsp-empty-title', emptyText(denied)));
-    if (listState === 'error' || listState === 'denied') {
-      card.appendChild(
-        h(
-          'div',
-          'bwsp-empty-hint',
-          denied ? t('登名入城后即可查阅此殿台账') : t('稍后再试，或刷新此屏'),
-        ),
-      );
-      const retry = h('button', 'bwsp-btn', t('重试'));
-      retry.type = 'button';
-      retry.addEventListener('click', () => void loadList());
-      card.appendChild(retry);
-    }
-    return card;
-  }
-
-  function emptyText(denied: boolean): string {
-    if (denied) return t('无此殿凭据 · 请联系主事申请权限');
-    switch (listState) {
-      case 'loading':
-        return t('问询中…');
-      case 'error':
-        return tf('未能取到列表：{reason}', { reason: t(listError) });
-      case 'denied':
-        return listError ? t(listError) : t('无此殿凭据');
-      case 'empty':
-        return t('没有符合条件的记录');
-      default:
-        return t('暂无数据');
     }
   }
 
