@@ -111,6 +111,7 @@ import { createDistrictWalls } from './district-wall';
 import { createOuterBuild } from './city-build';
 import { gateNightFactor } from './gate-lamps';
 import { createOuterLife } from './outer-life';
+import { mountPalaceLions } from './palace-lions';
 import { BLUE_WHALE_CHRONICLE, hasClassicRead, markClassicRead } from './classic';
 import { mountClassicPanel } from './classic-panel';
 import { mountMailPanel } from './mail-panel';
@@ -154,7 +155,7 @@ import {
 } from './autowalk';
 import { createWalkMarker } from './walk-marker';
 import { createLampField } from './night-lamps';
-import { MODEL_BASE, loadModelBatch, mountSwapBatch } from './city-assets';
+import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import {
   createWhalePet,
   whaleChatDelay,
@@ -951,29 +952,11 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   cleanups.push(mailPanel.dispose);
 
-  // S9/P3：殿前石狮——皇城主殿 + 八中枢配殿门前成对摆放（纯装饰，不进碰撞；
-  // 18 尊 ×364 tris 按 stone/mane 两材质合批只占 2 DC；low 档不摆）。
+  /* S9/P2/P3：换模与殿前石狮都只在非 low 档挂载（软渲染 e2e 路径零变化；
+     GLB 失败各自静默兜底，程序化殿宇与城景不受影响）。
+     石狮落位见 palace-lions.ts，换模批次由 city-palaces.ts 登记。 */
   if (quality !== 'low') {
-    const lionEntries: { matrix: THREE.Matrix4 }[] = [];
-    const addLions = (x: number, z: number, yaw: number, scale: number, d: number, w: number) => {
-      const door = (d / 2) * scale + 1.5;
-      for (const sx of [-1, 1]) {
-        // y=2.6*scale：殿前台基高度——狮子原点在地面，不放台基面上会整尊埋进台基
-        const local = new THREE.Matrix4()
-          .makeScale(scale, scale, scale)
-          .setPosition(sx * (w * 0.28 * scale + 0.6), 2.6 * scale, door); // 2.6=台基高（与 createPalace baseH 同构）
-        lionEntries.push({
-          matrix: new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z).multiply(local),
-        });
-      }
-    };
-    addLions(MAIN_HALL.x, MAIN_HALL.z, MAIN_HALL.yaw, MAIN_HALL.scale, MAIN_HALL.d, MAIN_HALL.w);
-    SIDE_HALLS.forEach((h) => addLions(h.x, h.z, h.yaw, h.scale, h.d, h.w));
-    loadModelBatch(`${MODEL_BASE}/lion.glb`, lionEntries, palaceGroup);
-  }
-
-  // S9/P2：全城殿宇批量换模（low 档不加载，e2e 路径零变化；失败静默兑底）
-  if (quality !== 'low') {
+    mountPalaceLions({ palaceGroup, modelBase: MODEL_BASE });
     mountSwapBatch(swapByUrl, palaceGroup);
   }
 
