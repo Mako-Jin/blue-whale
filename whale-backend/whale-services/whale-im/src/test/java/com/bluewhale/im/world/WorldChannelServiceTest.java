@@ -186,6 +186,32 @@ class WorldChannelServiceTest {
     }
 
     @Test
+    @DisplayName("全员超时后场景被回收，定时扫描不再看到它")
+    void allStaleShouldRecycleScene() {
+        WorldChannelService service = service();
+        service.join("city", 1L, "甲", "#112233", 0D, 0D, 0D);
+        assertEquals(List.of("city"), service.sceneKeys());
+
+        now.addAndGet(31_000L);
+        WorldChannelService.Broadcast swept = service.sweepStale("city");
+
+        assertNotNull(swept, "应广播离场");
+        assertTrue(swept.recipients().isEmpty(), "无人留在场景时接收者为空");
+        assertTrue(service.sceneKeys().isEmpty(), "空场景应被回收，避免僵尸场景常驻");
+    }
+
+    @Test
+    @DisplayName("sceneKeys 返回所有活跃场景")
+    void sceneKeysShouldListAllActiveScenes() {
+        WorldChannelService service = service();
+        service.join("city", 1L, "甲", "#112233", 0D, 0D, 0D);
+        service.join("suburb", 2L, "乙", "#112233", 0D, 0D, 0D);
+
+        assertEquals(2, service.sceneKeys().size());
+        assertTrue(service.sceneKeys().containsAll(List.of("city", "suburb")));
+    }
+
+    @Test
     @DisplayName("喊话广播给兴趣区内的人，也回显给自己")
     void sayShouldReachAoiAndSelf() {
         WorldChannelService service = service();

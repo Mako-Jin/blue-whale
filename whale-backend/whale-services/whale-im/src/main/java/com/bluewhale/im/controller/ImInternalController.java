@@ -16,6 +16,11 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>服务内路径前缀 {@code /im/internal}，供其他微服务（如 whale-pm）投递系统提醒；
  * 网关 {@code internal-deny} 对 {@code /im/internal/**} 统一返回 403，外部不可达，故不加权限码注解。</p>
  *
+ * <p><b>纵深防御已由公共组件提供</b>：{@code whale-spring-boot-starter} 自动注册的
+ * {@code InternalTokenFilter} 默认保护 {@code /**&#47;internal/**}，本路径必须携带
+ * {@code X-Internal-Token}（共享令牌或 {@code <服务ID>.<密钥>}）才放行——绕过网关直连
+ * 业务端口同样被拦。本条只作为阅读提示，不需要在此再写一遍校验。</p>
+ *
  * @author BlueWhale
  */
 @RestController

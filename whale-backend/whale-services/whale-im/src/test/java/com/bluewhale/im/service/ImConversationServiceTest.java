@@ -8,8 +8,7 @@ import com.bluewhale.im.entity.ImConversation;
 import com.bluewhale.im.entity.ImConversationMember;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
-import com.bluewhale.im.mapper.ImMessageMapper;
-import com.bluewhale.im.support.ImMessageReceiptClient;
+import com.bluewhale.im.support.ImReadReceiptReporter;
 import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.ConversationVO;
 import com.bluewhale.im.vo.MessageVO;
@@ -30,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -71,13 +71,11 @@ class ImConversationServiceTest {
 
     private final UserDirectoryClient userDirectoryClient = mock(UserDirectoryClient.class);
 
-    private final ImMessageMapper messageMapper = mock(ImMessageMapper.class);
-
-    private final ImMessageReceiptClient receiptClient = mock(ImMessageReceiptClient.class);
+    private final ImReadReceiptReporter readReceiptReporter = mock(ImReadReceiptReporter.class);
 
     private final ImConversationService service =
             new ImConversationService(conversationMapper, memberMapper, guard, messageService, broadcaster,
-                    userDirectoryClient, messageMapper, receiptClient);
+                    userDirectoryClient, readReceiptReporter);
 
     /**
      * 默认放行成员合法性校验，具体用例按需覆盖。
@@ -274,6 +272,38 @@ class ImConversationServiceTest {
         service.markRead(CONVERSATION_ID, USER_ID, 7L);
 
         verify(broadcaster).broadcastUnread(USER_ID, CONVERSATION_ID, 3L);
+    }
+
+    @Test
+    @DisplayName("markRead：游标前进时把回执补传交给后台（不占请求线程）")
+    void markReadShouldSubmitReceiptBackfill() {
+        ImConversation conversation = new ImConversation();
+        conversation.setId(CONVERSATION_ID);
+        conversation.setLastSeq(10L);
+        ImConversationMember stored = member(USER_ID, "MEMBER");
+        stored.setLastReadSeq(7L);
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation);
+        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(stored);
+
+        service.markRead(CONVERSATION_ID, USER_ID, 9L);
+
+        verify(readReceiptReporter).reportAfterRead(CONVERSATION_ID, 7L, 9L);
+    }
+
+    @Test
+    @DisplayName("markRead：游标未前进时不提交回执补传")
+    void markReadShouldSkipReceiptWhenCursorUnchanged() {
+        ImConversation conversation = new ImConversation();
+        conversation.setId(CONVERSATION_ID);
+        conversation.setLastSeq(10L);
+        ImConversationMember stored = member(USER_ID, "MEMBER");
+        stored.setLastReadSeq(7L);
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation);
+        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(stored);
+
+        service.markRead(CONVERSATION_ID, USER_ID, 7L);
+
+        verify(readReceiptReporter, never()).reportAfterRead(any(), anyLong(), anyLong());
     }
 
     @Test

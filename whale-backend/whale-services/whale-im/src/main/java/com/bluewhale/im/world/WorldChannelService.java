@@ -337,11 +337,24 @@ public class WorldChannelService {
                 stale.add(String.valueOf(peer.getUserId()));
             }
         }
+        /* 全员超时后场景已空：顺手回收，避免「无人 ping 的僵尸场景」一直占着 map */
+        if (state.peers.isEmpty()) {
+            scenes.remove(sceneKey);
+        }
         if (stale.isEmpty()) {
             return null;
         }
         log.info("世界频道摘除超时玩家: scene={}, count={}", sceneKey, stale.size());
         return new Broadcast(new ArrayList<>(state.peers.keySet()), WorldFrames.leave(stale));
+    }
+
+    /**
+     * 当前所有场景标识（供定时兜底扫描遍历）。
+     *
+     * @return 场景标识快照
+     */
+    public List<String> sceneKeys() {
+        return new ArrayList<>(scenes.keySet());
     }
 
     /**

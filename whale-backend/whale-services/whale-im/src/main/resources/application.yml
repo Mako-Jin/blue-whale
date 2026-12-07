@@ -119,6 +119,17 @@ whale:
       pool-size: ${WHALE_IM_AGENT_POOL_SIZE:4}
       # 单用户每分钟提问上限（Redis 计数；超限落提示消息，不触发智能体）
       rate-limit-per-minute: ${WHALE_IM_AGENT_RATE_LIMIT_PER_MINUTE:20}
+    # 世界频道（3D 王城同屏转发）：以下默认值原先只写在 @Value 里，运维看不到可调项
+    world:
+      # 兴趣区半径（米）：超出该距离的人不进包
+      aoi-radius: ${WHALE_IM_WORLD_AOI_RADIUS:120}
+      # 单场景人数上限
+      max-peers: ${WHALE_IM_WORLD_MAX_PEERS:120}
+      # 下行聚合间隔（毫秒）：200 ≈ 5Hz，客户端 10Hz 上报被收敛
+      delta-interval-ms: ${WHALE_IM_WORLD_DELTA_INTERVAL_MS:200}
+      # 超时清理兜底：全员掉线（不再有帧）时由定时任务主动摘除半开连接
+      sweep-enabled: ${WHALE_IM_WORLD_SWEEP_ENABLED:true}
+      sweep-cron: ${WHALE_IM_WORLD_SWEEP_CRON:0/30 * * * * ?}
 
 mybatis-plus:
   configuration:
