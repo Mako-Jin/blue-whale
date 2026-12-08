@@ -165,31 +165,67 @@ function ownerName(object: THREE.Object3D, fallback: string): string {
   return fallback;
 }
 
-/**
- * 估算整棵场景的资产体量。
- *
- * @param scene 根对象（殿内就传 `interior.group`，可以只量一间屋）
- */
-export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
-  const geometries = new Map<string, { bytes: number; label: string }>();
-  const textures = new Map<string, { bytes: number; label: string }>();
-  const materials = new Set<string>();
-  const instanceBytes: Array<[string, number]> = [];
-  let drawables = 0;
-  let geometryBytes = 0;
+/** 资产的三种来路：几何属性、纹理像素、实例矩阵（挂在 mesh 上而不在几何里） */
+export type AssetKind = 'geometry' | 'texture' | 'instances';
 
-  scene.traverse((object) => {
+/** 清单里的一项：`label` 已经是「名字@归属」或「宽×高@归属」 */
+export interface AssetEntry {
+  label: string;
+  owner: string;
+  kind: AssetKind;
+  bytes: number;
+}
+
+/** 全量清单：`top` 只给前 8 名，砍掉一刀之后下一刀该砍谁就看不出来了 */
+export interface AssetListing {
+  totalBytes: number;
+  byKind: Record<AssetKind, number>;
+  /** 按归属聚合：一座殿 / 一个 GLB 的几何与贴图合起来看，才知道"是谁在占地方" */
+  byOwner: Array<{ owner: string; bytes: number; items: number }>;
+  /** 全部条目，按字节降序（`limit` 只截断这里，不影响上面的合计） */
+  items: AssetEntry[];
+}
+
+interface Collected {
+  drawables: number;
+  geometries: Map<string, AssetEntry>;
+  textures: Map<string, AssetEntry>;
+  materials: Set<string>;
+  instances: AssetEntry[];
+  geometryBytes: number;
+}
+
+/**
+ * 走一遍场景，把几何 / 纹理 / 实例矩阵都收成带归属的条目。
+ *
+ * <p>合计与清单共用这一遍：`estimateSceneBudget` 只要合计与前 8 名，`listSceneAssets`
+ * 要全量，两者分别再遍历一次毫无必要，而且口径会慢慢漂开。</p>
+ */
+function collectAssets(root: THREE.Object3D): Collected {
+  const collected: Collected = {
+    drawables: 0,
+    geometries: new Map(),
+    textures: new Map(),
+    materials: new Set(),
+    instances: [],
+    geometryBytes: 0,
+  };
+
+  root.traverse((object) => {
     if (!DRAWABLE(object)) return;
-    drawables++;
+    collected.drawables++;
     const mesh = object as THREE.Mesh;
     const geometry = mesh.geometry as THREE.BufferGeometry | undefined;
     const owner = ownerName(object, geometry?.type ?? object.type);
-    if (geometry) {
-      if (!geometries.has(geometry.uuid)) {
-        const bytes = estimateGeometryBytes(geometry);
-        geometries.set(geometry.uuid, { bytes, label: geometryLabel(geometry, owner) });
-        geometryBytes += bytes;
-      }
+    if (geometry && !collected.geometries.has(geometry.uuid)) {
+      const bytes = estimateGeometryBytes(geometry);
+      collected.geometries.set(geometry.uuid, {
+        label: geometryLabel(geometry, owner),
+        owner,
+        kind: 'geometry',
+        bytes,
+      });
+      collected.geometryBytes += bytes;
     }
     /* 实例数据挂在 mesh 上而不是几何上：按几何去重必然漏掉，得单独记一笔 */
     if (object instanceof THREE.InstancedMesh) {
@@ -197,8 +233,13 @@ export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
         (object.instanceMatrix?.array?.byteLength ?? 0) +
         (object.instanceColor?.array?.byteLength ?? 0);
       if (bytes > 0) {
-        instanceBytes.push([`${object.name || object.type}×${object.count}`, bytes]);
-        geometryBytes += bytes;
+        collected.instances.push({
+          label: `${object.name || object.type}×${object.count}`,
+          owner: ownerName(object, object.type),
+          kind: 'instances',
+          bytes,
+        });
+        collected.geometryBytes += bytes;
       }
     }
     const list = Array.isArray(mesh.material)
@@ -207,41 +248,92 @@ export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
         ? [mesh.material as THREE.Material]
         : [];
     for (const material of list) {
-      if (!materials.has(material.uuid)) materials.add(material.uuid);
+      collected.materials.add(material.uuid);
+      const textureOwner = material.name || owner;
       texturesOf(material, (texture) => {
-        if (textures.has(texture.uuid)) return;
-        textures.set(texture.uuid, {
+        if (collected.textures.has(texture.uuid)) return;
+        collected.textures.set(texture.uuid, {
+          label: textureLabel(texture, textureOwner),
+          owner: textureOwner,
+          kind: 'texture',
           bytes: estimateTextureBytes(texture),
-          label: textureLabel(texture, material.name || owner),
         });
       });
     }
   });
 
+  return collected;
+}
+
+/**
+ * 估算整棵场景的资产体量。
+ *
+ * @param scene 根对象（殿内就传 `interior.group`，可以只量一间屋）
+ */
+export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
+  const collected = collectAssets(scene);
   let textureBytes = 0;
-  const top: Array<[string, number]> = [...instanceBytes];
-  for (const entry of textures.values()) {
+  const top: Array<[string, number]> = collected.instances.map((e) => [e.label, e.bytes]);
+  for (const entry of collected.textures.values()) {
     textureBytes += entry.bytes;
     if (entry.bytes > 0) top.push([entry.label, entry.bytes]);
   }
-  for (const entry of geometries.values()) {
+  for (const entry of collected.geometries.values()) {
     if (entry.bytes > 0) top.push([entry.label, entry.bytes]);
   }
 
   return {
-    drawables,
-    geometries: geometries.size,
-    textures: textures.size,
-    materials: materials.size,
-    geometryBytes,
+    drawables: collected.drawables,
+    geometries: collected.geometries.size,
+    textures: collected.textures.size,
+    materials: collected.materials.size,
+    geometryBytes: collected.geometryBytes,
     textureBytes,
-    totalBytes: geometryBytes + textureBytes,
+    totalBytes: collected.geometryBytes + textureBytes,
     top: Object.fromEntries(
       top
         .sort((a, b) => b[1] - a[1])
         .slice(0, 8)
         .map(([name, bytes]) => [name, bytes]),
     ),
+  };
+}
+
+/**
+ * 全量资产清单（P5.3 第五片）。
+ *
+ * <p>`estimateSceneBudget().top` 只给前 8 名，够判「有没有超标」，不够判「下一刀砍谁」：
+ * 砍掉地面与匾额之后，表里剩下的名字会换一批，而总量还可能不动。这里给全量条目 +
+ * 按归属聚合，回答的是另一个问题：**这 80 多兆到底是谁在占**。</p>
+ *
+ * @param root 根对象（整场传 `scene`，殿内传 `interior.group`）
+ * @param limit 只截断 `items`，合计与聚合始终是全量
+ */
+export function listSceneAssets(root: THREE.Object3D, limit = Number.POSITIVE_INFINITY): AssetListing {
+  const collected = collectAssets(root);
+  const items: AssetEntry[] = [
+    ...collected.instances,
+    ...collected.textures.values(),
+    ...collected.geometries.values(),
+  ].sort((a, b) => b.bytes - a.bytes);
+
+  const byKind: Record<AssetKind, number> = { geometry: 0, texture: 0, instances: 0 };
+  const owners = new Map<string, { bytes: number; items: number }>();
+  for (const entry of items) {
+    byKind[entry.kind] += entry.bytes;
+    const slot = owners.get(entry.owner) ?? { bytes: 0, items: 0 };
+    slot.bytes += entry.bytes;
+    slot.items += 1;
+    owners.set(entry.owner, slot);
+  }
+
+  return {
+    totalBytes: byKind.geometry + byKind.texture + byKind.instances,
+    byKind,
+    byOwner: [...owners.entries()]
+      .map(([owner, slot]) => ({ owner, ...slot }))
+      .sort((a, b) => b.bytes - a.bytes),
+    items: items.slice(0, limit === Number.POSITIVE_INFINITY ? items.length : limit),
   };
 }
 

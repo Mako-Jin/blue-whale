@@ -23,6 +23,7 @@ const PROBE_NAMES = [
   '__bwwDump',
   '__bwwTex',
   '__bwwScene',
+  '__bwwAssets',
   '__bwwBudget',
 ];
 
@@ -120,7 +121,7 @@ function harness() {
 }
 
 describe('渲染探针安装', () => {
-  it('挂齐十二支探针，名字不变，且不动目标上已有的键', () => {
+  it('挂齐十三支探针，名字不变，且不动目标上已有的键', () => {
     const { target, names } = harness();
     expect(names).toEqual(PROBE_NAMES);
     for (const name of PROBE_NAMES) {
@@ -329,6 +330,58 @@ describe('__bwwBudget（P5.3 预算基线）', () => {
     const typo = h.target.__bwwBudget('bww-interoir') as Record<string, number>;
     expect(typo.geometryBytes).toBe(whole.geometryBytes);
     expect(typo.geometryBytes).toBeGreaterThan(0);
+  });
+});
+
+describe('__bwwAssets（全量清单不再只给前 8 名）', () => {
+  it('回执给全量条目、按 kind 合计、按归属聚合，且合计等于预算读数', () => {
+    const h = harness();
+    const group = new THREE.Group();
+    group.name = 'static-city';
+    for (let i = 0; i < 10; i++) {
+      const material = new THREE.MeshBasicMaterial({ name: `mat${i}` });
+      const tex = new THREE.Texture();
+      tex.image = { width: 8 + i, height: 8 } as unknown as HTMLImageElement;
+      tex.generateMipmaps = false;
+      material.map = tex;
+      group.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), material));
+    }
+    h.scene.add(group);
+
+    const assets = h.target.__bwwAssets() as {
+      totalBytes: number;
+      byKind: Record<string, number>;
+      byOwner: Array<{ owner: string; bytes: number; items: number }>;
+      items: Array<{ label: string; kind: string; bytes: number }>;
+    };
+    const budget = h.target.__bwwBudget() as Record<string, number>;
+    /* 10 张纹理 + 10 个几何：top 只能装 8 条，这里必须 20 条全在 */
+    expect(assets.items).toHaveLength(20);
+    expect(assets.items[0].bytes).toBeGreaterThanOrEqual(assets.items[1].bytes);
+    expect(assets.totalBytes).toBe(budget.totalBytes);
+    expect(assets.byKind.texture).toBe(budget.textureBytes);
+    expect(assets.byKind.geometry).toBe(budget.geometryBytes);
+    /* 10 个材质名各一行 + 几何全归到 static-city 一行 */
+    expect(assets.byOwner).toHaveLength(11);
+    const city = assets.byOwner.find((o) => o.owner === 'static-city');
+    expect(city?.items).toBe(10);
+    expect(city?.bytes).toBe(budget.geometryBytes);
+  });
+
+  it('limit 只截断 items，合计不变；namePart 不匹配时退回整场', () => {
+    const h = harness();
+    const group = new THREE.Group();
+    group.name = 'static-city';
+    group.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()));
+    h.scene.add(group);
+
+    const cut = h.target.__bwwAssets(undefined, 1) as { totalBytes: number; items: unknown[] };
+    const full = h.target.__bwwAssets() as { totalBytes: number; items: unknown[] };
+    expect(cut.items).toHaveLength(1);
+    expect(cut.totalBytes).toBe(full.totalBytes);
+
+    const typo = h.target.__bwwAssets('static-citty') as { totalBytes: number };
+    expect(typo.totalBytes).toBe(full.totalBytes);
   });
 });
 

@@ -22,7 +22,7 @@
 import type * as THREE from 'three';
 import type { CityTune } from './city-tune';
 import { fpsOf, type FrameStats } from './frame-policy';
-import { estimateSceneBudget, type SceneBudget } from './scene-budget';
+import { estimateSceneBudget, listSceneAssets, type AssetListing, type SceneBudget } from './scene-budget';
 import { dumpSubtree, sceneStats } from './scene-probe';
 
 /** 画质档：与 `city.ts` 里的同名联合类型一致（low 直渲，mid/high 走后处理链） */
@@ -238,6 +238,22 @@ export function installRenderProbes(target: ProbeTarget, deps: RenderProbeDeps):
      * <p>传顶层组名匹配串可只量一棵子树（殿内传 `'bww-interior'`），不传量整场。
      * 找不匹配时退回整场——宁可给大数，不要给 0，否则预算表会把「量错了」读成「很轻」。</p>
      */
+    /**
+     * P5.3 资产清单：全量条目 + 按归属聚合，回答「这 80 多兆是谁在占」。
+     *
+     * <p>`__bwwBudget().top` 只给前 8 名：判「有没有超标」够用，判「下一刀砍谁」不够——
+     * 砍掉地面之后粉墨登场的又是另一批名字，而总量可能只动 1%。这里给全量，
+     * 并且把同一归属（一座殿、一个 GLB、一根材质）的几何与贴图合起来算一行。</p>
+     *
+     * @param namePart 顶层组名匹配串（殿内传 `'bww-interior'`）；不传量整场
+     * @param limit 只截断 `items`，合计与聚合始终是全量
+     */
+    __bwwAssets: (namePart?: string, limit = 40): AssetListing => {
+      const root = namePart
+        ? (deps.scene.children.find((c) => (c.name || '').includes(namePart)) ?? deps.scene)
+        : deps.scene;
+      return listSceneAssets(root, limit);
+    },
     __bwwBudget: (namePart?: string): BudgetReply => {
       const root = namePart
         ? (deps.scene.children.find((c) => (c.name || '').includes(namePart)) ?? deps.scene)

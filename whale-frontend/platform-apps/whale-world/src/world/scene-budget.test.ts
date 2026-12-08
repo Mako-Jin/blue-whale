@@ -13,6 +13,7 @@ import {
   estimateSceneBudget,
   estimateTextureBytes,
   formatBytes,
+  listSceneAssets,
 } from './scene-budget';
 
 /** 顶点数可控的最小几何：position 每个 float 4 字节，索引按 Uint16 记 2 字节 */
@@ -239,6 +240,74 @@ describe('estimateSceneBudget', () => {
     expect(keys.length).toBe(8);
     expect(keys[0]).toBe('t11');
     expect(keys.at(-1)).toBe('t4');
+  });
+});
+
+describe('listSceneAssets（全量清单 + 按归属聚合）', () => {
+  /* 三个归属各挂一点东西：一座殿两张贴图 + 一个几何、一个 GLB 组、一个实例网格 */
+  function scene3() {
+    const scene = new THREE.Scene();
+    const hall = new THREE.Group();
+    hall.name = 'bww-interior';
+    for (const [w, name] of [
+      [64, 'plaque'],
+      [32, 'backdrop'],
+    ] as const) {
+      const material = new THREE.MeshBasicMaterial({ name: `${name}-mat` });
+      material.map = texture(w, w, { generateMipmaps: false });
+      hall.add(new THREE.Mesh(triangle(), material));
+    }
+    const gate = new THREE.Group();
+    gate.name = 'jinwu-gate.glb';
+    const geo = triangle();
+    geo.name = 'gate-slab';
+    gate.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+    const lamps = new THREE.InstancedMesh(triangle(), new THREE.MeshBasicMaterial(), 4);
+    lamps.name = 'lamps';
+    scene.add(hall, gate, lamps);
+    return scene;
+  }
+
+  it('不给 limit 时给全量，合计与 kind 分项对得上', () => {
+    const listing = listSceneAssets(scene3());
+    /* 2 张贴图 + 4 个几何（两个 mesh 各一个 + 门楼 + 实例网格自带）+ 1 个实例矩阵 */
+    expect(listing.items).toHaveLength(7);
+    expect(listing.byKind.texture).toBe(64 * 64 * 4 + 32 * 32 * 4);
+    expect(listing.byKind.instances).toBe(4 * 16 * 4);
+    /* 四个几何：两张贴图各挂一个 triangle（42B）、门楼一个、实例网格自带一个 */
+    expect(listing.byKind.geometry).toBe(4 * 42);
+    expect(listing.totalBytes).toBe(
+      listing.byKind.geometry + listing.byKind.texture + listing.byKind.instances,
+    );
+  });
+
+  it('按归属聚合：同一归属的贴图 + 几何合起来算一行', () => {
+    const listing = listSceneAssets(scene3());
+    const byOwner = Object.fromEntries(listing.byOwner.map((o) => [o.owner, o]));
+    /* 纹理归属取材质名，几何归属取最近的具名祖先 —— 两者口径不同，正好一测 */
+    expect(byOwner['plaque-mat'].bytes).toBe(64 * 64 * 4);
+    expect(byOwner['bww-interior'].bytes).toBe(2 * 42);
+    expect(byOwner['jinwu-gate.glb'].bytes).toBe(42);
+    expect(byOwner.lamps).toEqual({ owner: 'lamps', bytes: 4 * 16 * 4 + 42, items: 2 });
+    /* 聚合按字节降序：贴图归属在最前 */
+    expect(listing.byOwner[0].owner).toBe('plaque-mat');
+  });
+
+  it('limit 只截断 items，合计与聚合仍是全量（截断不该让总量变轻）', () => {
+    const full = listSceneAssets(scene3());
+    const cut = listSceneAssets(scene3(), 2);
+    expect(cut.items).toHaveLength(2);
+    expect(cut.totalBytes).toBe(full.totalBytes);
+    expect(cut.byOwner).toHaveLength(full.byOwner.length);
+    expect(cut.items[0].bytes).toBe(full.items[0].bytes);
+  });
+
+  it('与 estimateSceneBudget 同源：两边的几何/纹理合计逐位相同', () => {
+    const scene = scene3();
+    const budget = estimateSceneBudget(scene);
+    const listing = listSceneAssets(scene);
+    expect(listing.byKind.texture).toBe(budget.textureBytes);
+    expect(listing.totalBytes).toBe(budget.totalBytes);
   });
 });
 
