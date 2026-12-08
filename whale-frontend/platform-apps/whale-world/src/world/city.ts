@@ -132,6 +132,7 @@ import { installScreenProbes } from './city-debug-screens';
 import { installHallProbes } from './city-debug-halls';
 import { installClimateProbes } from './city-debug-climate';
 import { installRoamProbes } from './city-debug-roam';
+import { installIndoorProbes } from './city-debug-indoor';
 import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
@@ -2561,6 +2562,20 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       marker,
       showMarker,
     });
+    /* 殿内进出探针（P5.2 第四十三片）：搬进 city-debug-indoor.ts。
+       「不见屏风」的排障三件套（rect / opacity / face）与入殿默认值留在模块里。 */
+    installIndoorProbes(window as unknown as Record<string, unknown>, {
+      session: indoorSession,
+      hallEntries: HALL_ENTRIES,
+      interiorOriginY: INTERIOR_ORIGIN.y,
+      screenStats: () => screens.stats(),
+      player,
+      snapCamera,
+      enterHall,
+      exitHall,
+      entryNear,
+      computedDisplay: (el) => getComputedStyle(el).display,
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2580,60 +2595,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwSay = (text: string) => channel.say(text);
     window.__bwwSpeeches = () =>
       [...document.querySelectorAll('#bww-speech .bww-speech')].map((el) => el.textContent ?? '');
-    /* 殿内探针（S9）：进出殿是 400 米瞬移，截图与 e2e 都靠它定位与断言。
-       不带 nodeKey 时按"离玩家最近的殿"入殿，方便脚本用 warp 定位后直接进。 */
-    window.__bwwIndoor = () => ({
-      active: indoorSession.active(),
-      busy: indoorSession.busy(),
-      nodeKey: indoorSession.nodeKey(),
-      entries: HALL_ENTRIES.length,
-      screenId: indoorSession.screen()?.id ?? null,
-      /* 屏风落点与 DOM 实际矩形：搬进室内后若"看不见"，先看这三个数——
-         rect 在屏幕外 = transform 没更新；opacity 0 = 距离淡入没恢复；
-         face=back = 正反面判错。 */
-      screenDetail: (() => {
-        const handle = indoorSession.screen();
-        if (!handle) return null;
-        const stat = screens.stats().list.find((item) => item.id === handle.id) ?? null;
-        const rect = handle.el.getBoundingClientRect();
-        return {
-          stat,
-          opacity: handle.el.style.opacity,
-          face: handle.el.dataset.face ?? null,
-          display: getComputedStyle(handle.el).display,
-          rect: {
-            x: Math.round(rect.x),
-            y: Math.round(rect.y),
-            w: Math.round(rect.width),
-            h: Math.round(rect.height),
-          },
-        };
-      })(),
-      player: {
-        x: Number(player.pos.x.toFixed(2)),
-        y: Number(player.pos.y.toFixed(2)),
-        z: Number(player.pos.z.toFixed(2)),
-      },
-    });
-    /* 殿内定点（世界坐标，仅供走查/e2e）：厅悬在 400 米高空，城内探针 warp 用不了。
-       墙与门的边界断言要先站到墙前，否则会被家具挡在半路，测不到真正的墙。 */
-    window.__bwwIndoorWarp = (x: number, z: number) => {
-      if (!indoorSession.active()) {
-        return false;
-      }
-      player.pos.set(x, INTERIOR_ORIGIN.y, z);
-      player.speed = 0;
-      snapCamera();
-      return true;
-    };
-    window.__bwwEnterHall = (nodeKey?: string) => {
-      const byKey = nodeKey ? HALL_ENTRIES.find((e) => e.nodeKey === nodeKey) : null;
-      const target = byKey ?? entryNear(player.pos.x, player.pos.z, 9999) ?? HALL_ENTRIES[0];
-      if (!target) return false;
-      enterHall(target);
-      return true;
-    };
-    window.__bwwExitHall = () => exitHall();
     /* 声景探针：e2e 无法"听"，只能读状态（是否解锁、是否静音）与脚下地面判定 */
     window.__bwwAudio = () => ({
       ready: audio.isReady(),
