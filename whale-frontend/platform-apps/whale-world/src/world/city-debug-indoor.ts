@@ -21,8 +21,8 @@ import type { IndoorSessionHandle } from './city-indoor-session';
 import type { ProbeTarget } from './city-debug-render';
 
 export interface IndoorProbeDeps {
-  /** 殿内会话（只读四件事：是否在殿内 / 过场中 / 哪座殿 / 搬进来的那块屏风） */
-  session: Pick<IndoorSessionHandle, 'active' | 'busy' | 'nodeKey' | 'screen'>;
+  /** 殿内会话（只读五件事：是否在殿内 / 过场中 / 哪座殿 / 搬进来的那块屏风 / 进殿分段计时） */
+  session: Pick<IndoorSessionHandle, 'active' | 'busy' | 'nodeKey' | 'screen' | 'timing'>;
   hallEntries: readonly HallEntry[];
   /** 厅的地面高度（`INTERIOR_ORIGIN.y`）：殿内定点必须落在这一层 */
   interiorOriginY: number;
@@ -49,13 +49,17 @@ function screenIdOfHall(nodeKey: string): string | null {
   return null;
 }
 
-export function installIndoorProbes(target: ProbeTarget, deps: IndoorProbeDeps): string[] {  const probes: Record<string, unknown> = {
+export function installIndoorProbes(target: ProbeTarget, deps: IndoorProbeDeps): string[] {
+  const probes: Record<string, unknown> = {
     __bwwIndoor: () => ({
       active: deps.session.active(),
       busy: deps.session.busy(),
       nodeKey: deps.session.nodeKey(),
       entries: deps.hallEntries.length,
       screenId: deps.session.screen()?.id ?? null,
+      /* 进殿分段：`fadeMs` 是遮罩（设计值 ≈420ms，不是卡顿），`presentMs` 才是预热
+         想省掉的活；`totalMs = fadeMs + workMs`，门线只该盯 `presentMs`。 */
+      timing: deps.session.timing(),
       /* 屏风落点与 DOM 实际矩形：搬进室内后若"看不见"，先看这三个数——
          rect 在屏幕外 = transform 没更新；opacity 0 = 距离淡入没恢复；
          face=back = 正反面判错。 */

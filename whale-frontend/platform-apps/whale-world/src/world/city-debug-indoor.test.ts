@@ -45,12 +45,22 @@ function harness(given: HallEntry[] = [entry('hall-main', 0, 0), entry('hall-sid
   let active = true;
   let screen: ScreenHandle | null = null;
 
+  const timing = {
+    nodeKey: 'hall-main',
+    fadeMs: 420,
+    presentMs: 12,
+    screenMs: 4,
+    workMs: 16,
+    totalMs: 436,
+  };
+
   const session = {
     active: () => active,
     busy: () => false,
     nodeKey: () => (active ? 'hall-main' : null),
     screen: () => screen,
-  } as Pick<IndoorSessionHandle, 'active' | 'busy' | 'nodeKey' | 'screen'>;
+    timing: () => timing,
+  } as Pick<IndoorSessionHandle, 'active' | 'busy' | 'nodeKey' | 'screen' | 'timing'>;
 
   const target: Record<string, unknown> = { keepMe: true };
   const names = installIndoorProbes(target, {
@@ -118,6 +128,15 @@ describe('__bwwIndoor', () => {
       nodeKey: 'hall-main',
       entries: 2,
       screenId: null,
+      /* 进殿分段原样转发：e2e 靠它区分「遮罩 420ms」与「真活」（P5.3 第十三片） */
+      timing: {
+        nodeKey: 'hall-main',
+        fadeMs: 420,
+        presentMs: 12,
+        screenMs: 4,
+        workMs: 16,
+        totalMs: 436,
+      },
       screenDetail: null,
       player: { x: 12.35, y: 400, z: -6.79 },
     });

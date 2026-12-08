@@ -6,8 +6,8 @@
  * <ul>
  *   <li><b>首屏</b>（`firstFrameMs` / `interactiveMs`）：模块求值到第一帧出画 / 遮罩收起；
  *   <li><b>城中</b>（DC / tri / 资产字节）：稳态驻留成本，优化 LOD 与图集主要动这里；
- *   <li><b>进殿</b>（`enterMs`，以及扣掉淡出常量的 `presentMs`）：换殿要重建陈设，
- *       这是"点一下卡一下"的来源；
+ *   <li><b>进殿</b>（`enterMs`，以及页面自己记的 `fadeMs`/`presentMs`/`workMs` 分段）：
+ *       换殿要重建陈设，这是"点一下卡一下"的来源；遮罩 420ms 是设计值，不算成本；
  *   <li><b>殿内</b>（DC / tri / 资产字节）：一间屋自己的成本，P5.4 按需构建的分母。
  * </ul>
  *
@@ -131,7 +131,7 @@ if (hallSpot) {
     .catch(() => false);
   console.log(`预热  走到门槛 10 米 → ${warmed ? '已预热' : '未预热（下面这条会明显偏高）'}`);
 }
-const enterMs = await page.evaluate(async () => {
+const entered = await page.evaluate(async () => {
   const t0 = performance.now();
   window.__bwwEnterHall?.('shushu-hall');
   await new Promise((resolve) => {
@@ -141,35 +141,25 @@ const enterMs = await page.evaluate(async () => {
     };
     check();
   });
-  return performance.now() - t0;
+  return { ms: performance.now() - t0, timing: window.__bwwIndoor?.()?.timing ?? null };
 });
-/* 门禁量的必须是「我们能改的那部分」：软渲染下一帧就要 0.5–2s（随机器负载浮动），
-   把它算进「进殿」等于让门禁考机器今天有多忙。扣掉淡出常量与**一帧渲染**后的
-   可控成本（建陈设 + 贴图上传 + 着色器编译）才是这次改动真正影响的东西。
-   实测依据：同一份代码在本机 1.1s/帧 时进殿 1.5s、1.7s/帧时 2.2s，可控成本都在 60ms 内。 */
-const frameMs = await page.evaluate(
-  async () =>
-    new Promise((resolve) => {
-      /* 真量当前帧周期：`__bwwPerf().fps` 是 EWMA，进殿那一帧比城里的帧慢一截，
-         它会严重滞后（本轮实测 fps 报 6.1、实际 0.6fps，扣错 1.5 秒）。 */
-      const t = [];
-      const tick = (ts) => {
-        t.push(ts);
-        if (t.length >= 4) resolve((t[t.length - 1] - t[0]) / (t.length - 1));
-        else requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    }),
-);
-const workMs = Math.max(0, enterMs - FADE_MS - frameMs);
+const enterMs = entered.ms;
+/* 分段由页面自己记（`hall-enter-timing.ts`）：`fadeMs` 是遮罩、`workMs` 才是真活。
+   之前这里靠「扣掉淡出常量与一帧实测」倒推可控成本，而一帧周期在软渲染下要从
+   rAF 现量（`__bwwPerf().fps` 是 EWMA，进殿那帧比城里慢一截，会扣错 1.5 秒）——
+   两个估算叠加，读数只能当参考。现在直接读真实打点，不再倒推。 */
+const split = entered.timing;
+const workMs = split ? split.workMs : Math.max(0, enterMs - FADE_MS);
 console.log(
-  `进殿  ${enterMs.toFixed(0)}ms（淡出 ${FADE_MS} + 一帧实测 ${frameMs.toFixed(0)}ms` +
-    ` → 可控成本 ${workMs.toFixed(0)}ms）`,
+  split
+    ? `进殿  ${enterMs.toFixed(0)}ms（遮罩 ${split.fadeMs} + 建陈设 ${split.presentMs}` +
+        ` + 搬屏风 ${split.screenMs} → 工作量 ${workMs.toFixed(0)}ms）`
+    : `进殿  ${enterMs.toFixed(0)}ms（无分段计时，按扣淡出 ${FADE_MS} 估工作量 ${workMs.toFixed(0)}ms）`,
 );
-/* 门线仍是原来的 2000ms（含淡出与一帧渲染，机器越忙越红）。`workMs` 只打数：
+/* 门线仍是原来的 2000ms（含淡出，机器越忙越红）。`workMs` 只打数：
    这一版起进殿走的是「走到门口 → 预热 → Enter」的真实路径，主板卡不再量一次性编译。 */
 check(enterMs <= BUDGET.enterMs, `进殿（预热后）≤ ${BUDGET.enterMs}ms`);
-console.log(`      可控成本 ${workMs.toFixed(0)}ms（扣淡出 ${FADE_MS} 与一帧渲染）`);
+console.log(`      工作量 ${workMs.toFixed(0)}ms（遮罩 ${split?.fadeMs ?? FADE_MS}ms 是设计值，不算成本）`);
 
 /* 4. 殿内：等一帧真出画再取数（入殿那帧还可能带着城里的后处理状态） */
 await page.waitForFunction(() => document.body.classList.contains('bww-indoor'), null, { timeout: 60_000 });

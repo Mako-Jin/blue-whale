@@ -22,6 +22,7 @@ import {
   type HallReturnPose,
 } from './hall-transition';
 import { doorOpenAmount } from './interior';
+import { createEnterTiming, type HallEnterTiming } from './hall-enter-timing';
 import type { ScreenHandle } from './screen';
 
 /** 门开度每秒逼近目标值的速率（乘以 dt 后截到 1，掉帧时也不会过冲） */
@@ -153,6 +154,13 @@ export interface IndoorSessionHandle {
   incenseOn: () => boolean;
   /** 被搬进殿内的屏风（探针用）；未进殿为 null */
   screen: () => ScreenHandle | null;
+  /**
+   * 最近一次**走完**的进殿分段计时（`fadeMs` 是遮罩、`workMs` 才是真活）。
+   *
+   * <p>拆开是为了不再把「遮罩 420ms」当成「进殿还慢」：只调门线不看成分，
+   * 慢机器上必然假红，而真有机会省的只有 `presentMs`。</p>
+   */
+  timing: () => HallEnterTiming | null;
   enter: (entry: IndoorEntry) => void;
   exit: () => void;
   /** 拨灯：只翻状态并返回新值，渲染与提示仍由调用方做 */
@@ -194,6 +202,8 @@ export function createIndoorSession(options: IndoorSessionOptions): IndoorSessio
   let nodeKey: string | null = null;
   let returnPose: HallReturnPose | null = null;
   let movedScreen: MovedScreen | null = null;
+  /* 分段计时：遮罩一拍、换世界一拍各自成账（见 hall-enter-timing.ts 的口径图） */
+  const enterTiming = createEnterTiming();
 
   function enter(entry: IndoorEntry): void {
     if (
@@ -207,6 +217,7 @@ export function createIndoorSession(options: IndoorSessionOptions): IndoorSessio
       return;
     }
     busy = true;
+    enterTiming.begin(entry.nodeKey);
     dismissOverlays();
 
     returnPose = rememberHallReturn(player, cam);
@@ -215,6 +226,7 @@ export function createIndoorSession(options: IndoorSessionOptions): IndoorSessio
     fadeEl.style.opacity = '1';
     audio.portal();
     setTimeout(() => {
+      enterTiming.mark('fade');
       active = true;
       nodeKey = entry.nodeKey;
 
@@ -226,6 +238,7 @@ export function createIndoorSession(options: IndoorSessionOptions): IndoorSessio
         accent: entry.accent,
       });
       interior.group.visible = true;
+      enterTiming.mark('present');
 
       // 新殿新气象：灯默认拨亮、香默认未点（present 里也会复位一次）
       lightsOn = true;
@@ -244,11 +257,14 @@ export function createIndoorSession(options: IndoorSessionOptions): IndoorSessio
           0,
         );
       }
+      enterTiming.mark('screen');
 
       /* 小鲸宝是「城里头顶那条鲸」，跟着进殿会穿墙；天象粒子（雨雪）也会跟着相机
          在室内生成。两者都只在城内有意义，进殿先隐掉。 */
       setWhaleVisible(false);
       setIndoorClass(true);
+      /* 类一生效玩家就看见殿内了——这之后的 snapCamera / onEntered 都算在遮罩落下那一拍里 */
+      enterTiming.mark('class');
       snapCamera();
       onEntered(entry, Boolean(screen));
       fadeEl.style.opacity = '0';
@@ -304,6 +320,7 @@ export function createIndoorSession(options: IndoorSessionOptions): IndoorSessio
     lightsOn: () => lightsOn,
     incenseOn: () => incenseOn,
     screen: () => movedScreen?.handle ?? null,
+    timing: () => enterTiming.last(),
     enter,
     exit,
     toggleLights: () => {
