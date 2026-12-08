@@ -128,7 +128,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
     }
 
     /**
-     * 连接关闭：摘除会话，最后一个连接断开时清除在线状态。
+     * 连接关闭：摘除会话；最后一个连接断开时由注册表清除在线状态。
      *
      * @param session WebSocket 会话
      * @param status  关闭状态
@@ -139,9 +139,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
         if (userId == null) {
             return;
         }
-        if (registry.unregister(userId, session)) {
-            presenceService.offline(userId);
-        }
+        registry.unregister(userId, session);
         log.info("WS 已断开: userId={}, status={}", userId, status);
     }
 

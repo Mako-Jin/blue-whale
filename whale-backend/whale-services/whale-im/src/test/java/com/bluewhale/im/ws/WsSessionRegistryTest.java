@@ -1,5 +1,6 @@
 package com.bluewhale.im.ws;
 
+import com.bluewhale.im.service.PresenceService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,7 +44,9 @@ class WsSessionRegistryTest {
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
-    private final WsSessionRegistry registry = new WsSessionRegistry(objectMapper);
+    private final PresenceService presenceService = mock(PresenceService.class);
+
+    private final WsSessionRegistry registry = new WsSessionRegistry(objectMapper, presenceService);
 
     private final WebSocketSession session = mock(WebSocketSession.class);
 
@@ -97,6 +101,30 @@ class WsSessionRegistryTest {
         registry.send(USER_ID, WsFrames.pong());
 
         verify(session, times(1)).sendMessage(any(TextMessage.class));
+    }
+
+    @Test
+    @DisplayName("send：最后一个连接推送失败时清除在线状态")
+    void sendFailureOnLastSessionShouldClearPresence() throws IOException {
+        registry.register(USER_ID, session);
+        doThrow(new IOException("broken")).when(session).sendMessage(any(TextMessage.class));
+
+        registry.send(USER_ID, WsFrames.pong());
+
+        verify(presenceService).offline(USER_ID);
+    }
+
+    @Test
+    @DisplayName("send：仍有其他端在线时推送失败不清除在线状态")
+    void sendFailureWithOtherSessionShouldKeepPresence() throws IOException {
+        WebSocketSession second = openSession();
+        registry.register(USER_ID, session);
+        registry.register(USER_ID, second);
+        doThrow(new IOException("broken")).when(session).sendMessage(any(TextMessage.class));
+
+        registry.send(USER_ID, WsFrames.pong());
+
+        verify(presenceService, never()).offline(USER_ID);
     }
 
     @Test

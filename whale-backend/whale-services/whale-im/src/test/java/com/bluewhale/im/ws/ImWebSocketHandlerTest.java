@@ -92,22 +92,11 @@ class ImWebSocketHandlerTest {
     }
 
     @Test
-    @DisplayName("连接关闭：最后一个连接断开时清除在线状态")
-    void closeShouldClearPresenceWhenLastSession() {
-        when(registry.unregister(USER_ID, session)).thenReturn(true);
-
+    @DisplayName("连接关闭：摘除会话，在线状态由注册表统一清理")
+    void closeShouldUnregisterSession() {
         handler.afterConnectionClosed(session, CloseStatus.NORMAL);
 
-        verify(presenceService).offline(USER_ID);
-    }
-
-    @Test
-    @DisplayName("连接关闭：仍有其他端在线时保留在线状态")
-    void closeShouldKeepPresenceWhenOtherSessionsRemain() {
-        when(registry.unregister(USER_ID, session)).thenReturn(false);
-
-        handler.afterConnectionClosed(session, CloseStatus.NORMAL);
-
+        verify(registry).unregister(USER_ID, session);
         verify(presenceService, never()).offline(USER_ID);
     }
 

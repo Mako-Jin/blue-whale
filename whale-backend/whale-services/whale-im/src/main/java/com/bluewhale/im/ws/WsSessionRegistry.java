@@ -1,5 +1,6 @@
 package com.bluewhale.im.ws;
 
+import com.bluewhale.im.service.PresenceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -20,7 +21,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * 在线 WebSocket 会话注册表。
  *
  * <p>以用户ID为维度维护连接集合，支持一个用户多端同时在线；推送时对单个会话加锁，
- * 发送失败或半开连接直接摘除，避免脏会话堆积。一期单实例内存注册；
+ * 发送失败或半开连接直接摘除，避免脏会话堆积。摘除最后一个连接时同步清除在线状态——
+ * 推送失败路径不会触发 {@code afterConnectionClosed}，若只在该回调里清 presence，
+ * 连接已死但用户会一直显示在线直到 Redis TTL 到期。一期单实例内存注册；
  * 多实例部署时以 Redis Pub/Sub 广播（规划 §5.3 二期）。</p>
  *
  * @author BlueWhale
@@ -32,6 +35,9 @@ public class WsSessionRegistry {
 
     /** Jackson 序列化器（Spring 管理的 Jackson 3 实例） */
     private final ObjectMapper objectMapper;
+
+    /** 在线状态服务：最后一个连接摘除时清除在线标记 */
+    private final PresenceService presenceService;
 
     /** 单用户最大并行连接数（多端登录上限） */
     private static final int MAX_SESSIONS_PER_USER = 5;
@@ -70,6 +76,10 @@ public class WsSessionRegistry {
     /**
      * 摘除会话；空集合随表项一起移除（与 {@link #register} 同属一次 key 原子操作）。
      *
+     * <p>最后一个连接被摘除时在这里统一清除在线状态：正常断开走
+     * {@code afterConnectionClosed}，推送失败/半开连接走发送路径，两条路径都经过本方法，
+     * 不会出现「连接已摘除、presence 还在」的幽灵在线。</p>
+     *
      * @param userId  用户ID
      * @param session WebSocket 会话
      * @return 该用户是否已无任何在线会话；会话根本不在表里时返回 {@code false}
@@ -84,6 +94,9 @@ public class WsSessionRegistry {
             }
             return userSessions;
         });
+        if (lastSession.get()) {
+            presenceService.offline(userId);
+        }
         return lastSession.get();
     }
 
