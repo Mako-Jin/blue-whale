@@ -135,6 +135,7 @@ import { installRoamProbes } from './city-debug-roam';
 import { installIndoorProbes } from './city-debug-indoor';
 import { installQuestProbes } from './city-debug-quests';
 import { installActorProbes } from './city-debug-actors';
+import { installWorldProbes } from './city-debug-world';
 import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
@@ -2598,34 +2599,26 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       npcPersona,
       chatPanel: () => document,
     });
-    window.__bwwDebug = () => ({
-      x: Number(player.pos.x.toFixed(2)),
-      z: Number(player.pos.z.toFixed(2)),
-      yaw: Number(player.yaw.toFixed(2)),
-      npcs: npcs.list.length,
-      peers: channel.peers.length,
-      profile: { ...profile },
-      brainMode: brain.mode,
-      brainReason: brain.reason,
-      chat: { open: Boolean(npcChat?.isOpen()), persona: npcChat?.personaId() ?? null },
-      online: channel.mode,
-      renderScope: renderScope.report(), /* 殿内剔除状态，e2e 用 */
+    /* 总状态 / 喊话 / 声景探针（P5.2 第四十六片）：搬进 city-debug-world.ts。
+       这是探针大搬迁的最后一块——搬完 city.ts 里不再有内联调试口。 */
+    installWorldProbes(window as unknown as Record<string, unknown>, {
+      player,
+      npcCount: () => npcs.list.length,
+      peerCount: () => channel.peers.length,
+      profile: () => profile,
+      brainMode: () => brain.mode,
+      brainReason: () => brain.reason,
+      chat: () => ({ open: Boolean(npcChat?.isOpen()), persona: npcChat?.personaId() ?? null }),
+      onlineMode: () => channel.mode,
+      renderScopeReport: () => renderScope.report(),
+      say: (text) => channel.say(text),
+      speechRoot: () => document,
+      audio,
+      groundAt,
+      toggleSound,
     });
     /* 画质档 / 性能 / 阴影 / 场景构成十支探针已在上面 installRenderProbes 挂好
        （P5.2 第三十六片，实现见 city-debug-render.ts）。 */
-    /* 喊话探针：不经过 UI 直接发一句（验证通道），以及读当前屏幕上的气泡 */
-    window.__bwwSay = (text: string) => channel.say(text);
-    window.__bwwSpeeches = () =>
-      [...document.querySelectorAll('#bww-speech .bww-speech')].map((el) => el.textContent ?? '');
-    /* 声景探针：e2e 无法"听"，只能读状态（是否解锁、是否静音）与脚下地面判定 */
-    window.__bwwAudio = () => ({
-      ready: audio.isReady(),
-      muted: audio.isMuted(),
-      ground: groundAt(player.pos.x, player.pos.z),
-      /* 乐坊琴音目标增益：走到乐坊跟前 > 0，走远归 0（e2e 无法听，只能读状态） */
-      stageGain: audio.stageGain(),
-    });
-    window.__bwwSound = () => toggleSound();
   }
 
   function dispose() {

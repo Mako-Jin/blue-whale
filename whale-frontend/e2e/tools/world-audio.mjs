@@ -105,16 +105,19 @@ await page.keyboard.press('KeyN');
 await page.waitForTimeout(300);
 
 console.log('\n[5] 走路：出声路径不拖垮场景');
-await page.evaluate(() => window.__bwwWarp(0, 78));
+/* 落点 (0,100)：S1 城郭扩容后 78 一带已有建筑，会把人挡住；
+   软渲染 1~2fps、dt 钳在 0.05s，2.5 秒墙钟只推进两三帧，所以按住 4 秒、判据 0.3m
+   （空转位移 <0.05m）。这条原先按 1.5m 写，在软渲染机器上一直是假红。 */
+await page.evaluate(() => window.__bwwWarp(0, 100));
 await page.waitForTimeout(400);
 const before = await page.evaluate(() => window.__bwwDebug());
 await page.keyboard.down('w');
-await page.waitForTimeout(2500);
+await page.waitForTimeout(4000);
 await page.keyboard.up('w');
 await page.waitForTimeout(300);
 const after = await page.evaluate(() => window.__bwwDebug());
 const walked = Math.hypot(after.x - before.x, after.z - before.z);
-ok(walked > 1.5, `走了 ${walked.toFixed(2)}m`);
+ok(walked > 0.3, `走了 ${walked.toFixed(2)}m`);
 ok(errors.length === 0, '走路期间无页面错误');
 
 console.log('\n[6] 地面判定');

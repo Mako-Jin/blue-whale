@@ -188,7 +188,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 待做项 | Phase 2 内城十二坊宅邸化 | 已完成（P2.1–P2.7 全部落地，2026-12-06） |
 | 待做项 | Phase 3 外城娱乐区与小玩法 | 接近收口（P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P3.7/P3.9 完成；P3.8 可选暂缓，2026-12-06） |
 | 待做项 | Phase 4 游戏化系统（任务 2.0、图鉴、NPC 作息、可上楼、殿内小地图） | 进行中（P4.1 殿门自动开合、P4.2 可上楼 / 殿内小地图 / 东耳房、P4.3 任务 2.0、P4.4 城印图鉴、P4.5 NPC 作息与灯会、P4.6 灯架与香炉完成，2026-12-06） |
-| 待做项 | Phase 5 技术重构与性能（数据驱动、拆分、懒加载） | 进行中（P5.2 已拆 45 片，`city.ts` 4,794 → 2,688；技术债门禁已转绿：`screenpage.ts` 空态卡片拆到 `screen-empty.ts` 后 2,564 → 2,525，基线同步收缩；新增真页面进出殿冒烟并接入 CI；殿内城市侧渲染剔除后 DC 1001→116、fps 32→49；渲染/性能十支探针拆到 `city-debug-render.ts`、工具栏分派与牌子文案拆到 `city-toolbar.ts`、取景/相机/射线九支探针拆到 `city-debug-camera.ts`、屏风页与屏上内容十支探针拆到 `city-debug-screens.ts`、数据厅与牌坊九支探针拆到 `city-debug-halls.ts`、历法天象六支探针拆到 `city-debug-climate.ts`、走位与地标十支探针拆到 `city-debug-roam.ts`、殿内进出四支探针拆到 `city-debug-indoor.ts`、委托六支探针拆到 `city-debug-quests.ts`、NPC/导览/问话七支探针拆到 `city-debug-actors.ts`，2026-12-08） |
+| 待做项 | Phase 5 技术重构与性能（数据驱动、拆分、懒加载） | 进行中（P5.2 已拆 46 片，`city.ts` 4,794 → 2,681，探针搬迁收官；技术债门禁已转绿：`screenpage.ts` 空态卡片拆到 `screen-empty.ts` 后 2,564 → 2,525，基线同步收缩；新增真页面进出殿冒烟并接入 CI；殿内城市侧渲染剔除后 DC 1001→116、fps 32→49；渲染/性能十支探针拆到 `city-debug-render.ts`、工具栏分派与牌子文案拆到 `city-toolbar.ts`、取景/相机/射线九支探针拆到 `city-debug-camera.ts`、屏风页与屏上内容十支探针拆到 `city-debug-screens.ts`、数据厅与牌坊九支探针拆到 `city-debug-halls.ts`、历法天象六支探针拆到 `city-debug-climate.ts`、走位与地标十支探针拆到 `city-debug-roam.ts`、殿内进出四支探针拆到 `city-debug-indoor.ts`、委托六支探针拆到 `city-debug-quests.ts`、NPC/导览/问话七支探针拆到 `city-debug-actors.ts`、总状态与声景五支探针拆到 `city-debug-world.ts`，2026-12-08） |
 | 待做项 | Phase 6 验收清单、e2e、性能门禁 | 未开始 |
 | 已修正问题项 | 「内城像紫禁城」的表述纠正为「皇城像紫禁城，内城是坊市」 | 已澄清 |
 | 已修正问题项 | 「每座都能进去」不是待做项，代码已支持 31 个门槛 | 已澄清 |
@@ -532,6 +532,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 43 | `city-debug-indoor.ts` | 殿内四支探针：殿内状态与「屏风看不见」排障三件套（rect/opacity/face）、殿内定点（仅殿内）、入殿默认链、出殿 | ✅ 已拆（含 `city-debug-indoor.test.ts` 9 例；`city.ts` 2,786 → 2,747；`world-indoor-smoke` 19 项全过；2026-12-08） |
 | 44 | `city-debug-quests.ts` | 委托六支探针：快照 / 追踪面板 / 头顶标记（读 DOM 而非状态机）/ 接取·交付·重置（各带界面同步） | ✅ 已拆（含 `city-debug-quests.test.ts` 6 例；`city.ts` 2,747 → 2,732；顺带修好自 P2.6 起漂移的 `world-quest`：44/44 全过；2026-12-08） |
 | 45 | `city-debug-actors.ts` | NPC 坐标与点名（共用字段口径）、导览进度与站点表、问话三入口（打开 / 发问 / 读记录） | ✅ 已拆（含 `city-debug-actors.test.ts` 9 例；`city.ts` 2,732 → 2,688；顺带修好 `world-guide` 陈旧站数与软渲染位移窗口，20/20 全过；2026-12-08） |
+| 46 | `city-debug-world.ts` | 总状态 `__bwwDebug`（十个字段聚合五个模块）+ 喊话两支 + 声景两支；档案以拷贝返回 | ✅ 已拆（含 `city-debug-world.test.ts` 8 例；`city.ts` 2,688 → 2,681；**探针搬迁收官**，`city.ts` 内已无内联调试口；`world-say` 11/11、`world-audio` 21/21；2026-12-08） |
 
 每拆一块都以「新模块无 `@ts-nocheck` + 全量 test/build/lint 通过」为收口；
 `city.ts` 目标仍是 <2,000 行，拆分期间不改变玩法与视觉。

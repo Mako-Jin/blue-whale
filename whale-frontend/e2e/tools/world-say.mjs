@@ -97,17 +97,20 @@ await page.waitForTimeout(350);
 ok(!(await panelOpen()), 'Esc 收起喊话面板');
 await page.screenshot({ path: 'tmp/shot-say-bubble.png' });
 
-// 挪到御道上再测：初始出身点在外城外，朝前走两步就撞外墙，量不出"能不能走"
-await page.evaluate(() => window.__bwwWarp(0, 78));
+// 挪到御道上再测：初始出身点在外城外，朝前走两步就撞外墙，量不出"能不能走"。
+// 落点用 (0,100)：S1 城郭扩容后 78 那一带已有建筑，会把人挡住（world-guide 同款坑）。
+await page.evaluate(() => window.__bwwWarp(0, 100));
 await page.waitForTimeout(400);
 const beforeWalk = await position();
 await page.keyboard.down('w');
-await page.waitForTimeout(2500);
+/* 软渲染 1~2fps，dt 被主循环钳在 0.05s：2.5 秒墙钟只推进两三帧。按住 4 秒、
+   判据放到 0.3m——空转时位移 <0.05m，0.3m 已经足够区分"能走"与"走不动"。 */
+await page.waitForTimeout(4000);
 await page.keyboard.up('w');
 await page.waitForTimeout(300);
 const afterWalk = await position();
 const walkDist = Math.hypot(afterWalk.x - beforeWalk.x, afterWalk.z - beforeWalk.z);
-ok(walkDist > 1.5, `收起后 WASD 恢复行走（位移 ${walkDist.toFixed(2)}m）`);
+ok(walkDist > 0.3, `收起后 WASD 恢复行走（位移 ${walkDist.toFixed(2)}m）`);
 
 /* ---- 气泡过期 ---- */
 await page.waitForTimeout(7200);
