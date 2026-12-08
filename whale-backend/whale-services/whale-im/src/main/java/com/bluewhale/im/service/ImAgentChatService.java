@@ -431,7 +431,7 @@ public class ImAgentChatService {
         long started = System.currentTimeMillis();
         Long botUserId;
         try {
-            botUserId = botService.botUserId();
+            botUserId = binding.getBotUserId() == null ? botService.botUserId() : binding.getBotUserId();
         } catch (RuntimeException e) {
             log.error("机器人账号读取失败，本轮无法回答: conversationId={}", conversationId, e);
             notifyUnavailable(conversationId);
@@ -560,7 +560,18 @@ public class ImAgentChatService {
         }
         broadcaster.broadcastFrame(conversationId,
                 WsFrames.agentMeta(conversationId, run.getId(), agentConversationId,
-                        text(node, "intent", null), state.degraded));
+                        text(node, "intent", null), state.degraded, suggestions(node)));
+    }
+
+    /**
+     * 提取 meta 事件中的推荐追问列表。
+     *
+     * @param node 事件 JSON
+     * @return 推荐追问；缺失时为空列表
+     */
+    private Object suggestions(JsonNode node) {
+        JsonNode value = node.get("suggestions");
+        return value == null || value.isNull() ? List.of() : copyValue(value);
     }
 
     /**

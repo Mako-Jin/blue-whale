@@ -8,6 +8,7 @@ import com.bluewhale.im.dto.AgentConfirmRequest;
 import com.bluewhale.im.dto.FeedbackRequest;
 import com.bluewhale.im.service.ImAgentRunService;
 import com.bluewhale.im.support.web.UserContext;
+import com.bluewhale.im.vo.AgentRunPageVO;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
@@ -35,6 +37,40 @@ import java.util.Map;
 public class ImAgentRunController {
 
     private final ImAgentRunService runService;
+
+    /**
+     * 会话内运行记录分页（会话成员可见）。
+     *
+     * @param conversationId 会话ID
+     * @param status         状态过滤（可空）
+     * @param page           页码（从 1 开始）
+     * @param size           每页条数
+     * @param httpRequest    当前请求（读取网关 {@code X-User-Id}）
+     * @return 分页视图
+     */
+    @GetMapping
+    public Result<AgentRunPageVO> list(@RequestParam Long conversationId,
+                                       @RequestParam(required = false) String status,
+                                       @RequestParam(defaultValue = "1") int page,
+                                       @RequestParam(defaultValue = "20") int size,
+                                       HttpServletRequest httpRequest) {
+        return Result.ok(runService.list(conversationId, status, page, size,
+                UserContext.requireUserId(httpRequest)));
+    }
+
+    /**
+     * 跨会话待确认运行记录分页（管理员权限）。
+     *
+     * @param page 页码（从 1 开始）
+     * @param size 每页条数
+     * @return 分页视图
+     */
+    @RequirePermission("sys:im:admin")
+    @GetMapping("/pending")
+    public Result<AgentRunPageVO> pending(@RequestParam(defaultValue = "1") int page,
+                                          @RequestParam(defaultValue = "20") int size) {
+        return Result.ok(runService.pending(page, size));
+    }
 
     /**
      * 确认或拒绝一次待确认的写操作。

@@ -3,6 +3,7 @@ package com.bluewhale.im.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.im.config.ImBotsProperties;
 import com.bluewhale.im.po.ImAgentBindingPo;
 import com.bluewhale.im.po.ImConversationPo;
 import com.bluewhale.im.po.ImConversationMemberPo;
@@ -71,7 +72,23 @@ class ImBotServiceTest {
     private final PlatformTransactionManager txManager = mock(PlatformTransactionManager.class);
 
     private final ImBotService service = new ImBotService(conversationMapper, memberMapper, bindingMapper,
-            guard, txManager, "蓝鲸助手", BOT_USER_ID, "DEFAULT");
+            guard, txManager, botsProperties());
+
+    /**
+     * 默认机器人配置（与内置兜底一致）。
+     *
+     * @return 机器人配置
+     */
+    private static ImBotsProperties botsProperties() {
+        ImBotsProperties properties = new ImBotsProperties();
+        ImBotsProperties.Bot bot = new ImBotsProperties.Bot();
+        bot.setId("default");
+        bot.setName("蓝鲸助手");
+        bot.setUserId(BOT_USER_ID);
+        bot.setScenario("DEFAULT");
+        properties.setBots(List.of(bot));
+        return properties;
+    }
 
     /**
      * 恢复读走真实 {@code TransactionTemplate}，mock 事务管理器直接放行。
@@ -170,6 +187,40 @@ class ImBotServiceTest {
     @DisplayName("botName：返回配置的机器人展示名")
     void shouldExposeBotName() {
         assertEquals("蓝鲸助手", service.botName());
+    }
+
+    @Test
+    @DisplayName("openBot：按 botId 创建独立会话并写入对应场景")
+    void shouldOpenNamedBotConversation() {
+        ImBotsProperties properties = new ImBotsProperties();
+        ImBotsProperties.Bot assistant = new ImBotsProperties.Bot();
+        assistant.setId("assistant");
+        assistant.setName("流程助手");
+        assistant.setUserId(900000000000000002L);
+        assistant.setScenario("WORKFLOW");
+        properties.setBots(List.of(assistant));
+        ImBotService multi = new ImBotService(conversationMapper, memberMapper, bindingMapper,
+                guard, txManager, properties);
+        when(conversationMapper.selectOne(any())).thenReturn(null);
+        when(memberMapper.selectOne(any())).thenReturn(null);
+
+        ConversationVO vo = multi.openBot(USER_ID, "assistant");
+
+        assertEquals("流程助手", vo.getTitle());
+        ArgumentCaptor<ImConversationPo> conversationCaptor = ArgumentCaptor.forClass(ImConversationPo.class);
+        verify(conversationMapper).insert(conversationCaptor.capture());
+        assertEquals("B:assistant:10", conversationCaptor.getValue().getPairKey());
+        ArgumentCaptor<ImAgentBindingPo> bindingCaptor = ArgumentCaptor.forClass(ImAgentBindingPo.class);
+        verify(bindingMapper).insert(bindingCaptor.capture());
+        assertEquals(Long.valueOf(900000000000000002L), bindingCaptor.getValue().getBotUserId());
+        assertEquals("WORKFLOW", bindingCaptor.getValue().getAgentScenario());
+    }
+
+    @Test
+    @DisplayName("openBot：未知 botId 抛出业务异常")
+    void shouldRejectUnknownBot() {
+        assertThrows(BizException.class, () -> service.openBot(USER_ID, "missing"));
+        verify(conversationMapper, never()).insert(any(ImConversationPo.class));
     }
 
     @Test

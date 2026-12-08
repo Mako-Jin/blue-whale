@@ -21,9 +21,9 @@ public class SendMessageRequest {
     @Size(max = 64)
     private String clientMsgId;
 
-    /** 内容类型：TEXT / MARKDOWN / IMAGE / FILE / CARD */
+    /** 内容类型：TEXT / MARKDOWN / IMAGE / FILE / CARD / AUDIO / VIDEO / LOCATION / MERGE */
     @NotBlank
-    @Pattern(regexp = "TEXT|MARKDOWN|IMAGE|FILE|CARD")
+    @Pattern(regexp = "TEXT|MARKDOWN|IMAGE|FILE|CARD|AUDIO|VIDEO|LOCATION|MERGE")
     private String contentType;
 
     /** 消息内容（文本原文，或附件/卡片 JSON 引用，最长 16000 字） */

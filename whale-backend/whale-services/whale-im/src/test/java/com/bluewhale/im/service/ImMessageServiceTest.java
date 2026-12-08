@@ -11,10 +11,10 @@ import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
-import com.bluewhale.im.support.AttachmentPayloadValidator;
 import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.support.ImRateLimiter;
 import com.bluewhale.im.support.SensitiveWordFilter;
+import com.bluewhale.im.support.content.MessageContentValidator;
 import com.bluewhale.im.vo.MessagePageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -79,7 +79,7 @@ class ImMessageServiceTest {
 
     private final ImMessageBroadcaster broadcaster = mock(ImMessageBroadcaster.class);
 
-    private final AttachmentPayloadValidator attachmentValidator = mock(AttachmentPayloadValidator.class);
+    private final MessageContentValidator contentValidator = mock(MessageContentValidator.class);
 
     private final ImRateLimiter rateLimiter = mock(ImRateLimiter.class);
 
@@ -91,14 +91,14 @@ class ImMessageServiceTest {
 
     private final ImMessageService service = new ImMessageService(
             messageMapper, conversationMapper, memberMapper, guard, seqAllocator, broadcaster,
-            attachmentValidator, rateLimiter, metrics, rateLimitProperties, sensitiveWordFilter, 120L);
+            contentValidator, rateLimiter, metrics, rateLimitProperties, sensitiveWordFilter, 120L);
 
     /**
-     * 附件校验默认原样放行，避免影响非附件用例的断言。
+     * 内容校验默认原样放行，避免影响非附件用例的断言。
      */
     @BeforeEach
     void setUp() {
-        when(attachmentValidator.validateAndNormalize(anyString(), anyString()))
+        when(contentValidator.normalizeForClient(anyString(), anyString()))
                 .thenAnswer(invocation -> invocation.getArgument(1));
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation(9L));
         when(rateLimiter.tryAcquire(anyString(), anyString(), anyString(), anyInt(), any(Duration.class)))

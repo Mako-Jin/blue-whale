@@ -2,13 +2,16 @@ package com.bluewhale.im.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.im.po.ImAgentRunPo;
 import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
+import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AgentStreamClient;
 import com.bluewhale.im.support.ImMetrics;
+import com.bluewhale.im.vo.AgentRunPageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import com.bluewhale.im.ws.WsFrames;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +24,13 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 智能体写操作确认：校验会话成员与运行状态，代理到 whale-agent 一次性令牌接口，
@@ -53,7 +61,15 @@ public class ImAgentRunService {
     /** 内容类型：文本 */
     private static final String CONTENT_TEXT = "TEXT";
 
+    /** 单页最大条数 */
+    private static final int MAX_PAGE_SIZE = 100;
+
+    /** 问题摘要最大长度 */
+    private static final int QUESTION_PREVIEW_LENGTH = 120;
+
     private final ImAgentRunMapper runMapper;
+
+    private final ImMessageMapper messageMapper;
 
     private final ImConversationGuard guard;
 
@@ -195,6 +211,136 @@ public class ImAgentRunService {
     }
 
     /**
+     * 会话内运行记录分页（仅会话成员可见）。
+     *
+     * @param conversationId 会话ID
+     * @param status         状态过滤（可空）
+     * @param page           页码（从 1 开始）
+     * @param size           每页条数
+     * @param userId         当前用户ID
+     * @return 分页视图
+     */
+    public AgentRunPageVO list(Long conversationId, String status, int page, int size, Long userId) {
+        guard.requireMember(conversationId, userId);
+        return query(conversationId, status, page, size, false);
+    }
+
+    /**
+     * 跨会话待确认运行记录分页（管理员权限由接口层校验）。
+     *
+     * @param page 页码（从 1 开始）
+     * @param size 每页条数
+     * @return 分页视图
+     */
+    public AgentRunPageVO pending(int page, int size) {
+        return query(null, STATUS_WAITING_CONFIRM, page, size, true);
+    }
+
+    /**
+     * 分页查询运行记录并装配问题摘要。
+     *
+     * @param conversationId 会话ID（可空）
+     * @param status         状态过滤（可空）
+     * @param page           页码
+     * @param size           每页条数
+     * @param oldestFirst    {@code true} 按 ID 升序，{@code false} 按 ID 降序
+     * @return 分页视图
+     */
+    private AgentRunPageVO query(Long conversationId, String status, int page, int size, boolean oldestFirst) {
+        int current = Math.max(1, page);
+        int limit = Math.min(MAX_PAGE_SIZE, Math.max(1, size));
+        LambdaQueryWrapper<ImAgentRunPo> wrapper = new LambdaQueryWrapper<>();
+        if (conversationId != null) {
+            wrapper.eq(ImAgentRunPo::getConversationId, conversationId);
+        }
+        if (StringUtils.hasText(status)) {
+            wrapper.eq(ImAgentRunPo::getStatus, status);
+        }
+        if (oldestFirst) {
+            wrapper.orderByAsc(ImAgentRunPo::getId);
+        } else {
+            wrapper.orderByDesc(ImAgentRunPo::getId);
+        }
+        Page<ImAgentRunPo> result = runMapper.selectPage(new Page<>(current, limit), wrapper);
+        List<ImAgentRunPo> runs = result.getRecords() == null ? List.of() : result.getRecords();
+        Map<Long, String> questions = questionSummaries(runs);
+        List<AgentRunPageVO.Item> items = new ArrayList<>(runs.size());
+        for (ImAgentRunPo run : runs) {
+            items.add(toItem(run, questions));
+        }
+        long total = result.getTotal();
+        return AgentRunPageVO.builder()
+                .records(items)
+                .total(total)
+                .page(current)
+                .size(limit)
+                .hasMore((long) current * limit < total)
+                .build();
+    }
+
+    /**
+     * 装配单条运行记录摘要。
+     *
+     * @param run       运行记录
+     * @param questions 触发消息ID → 问题摘要
+     * @return 记录摘要
+     */
+    private static AgentRunPageVO.Item toItem(ImAgentRunPo run, Map<Long, String> questions) {
+        return AgentRunPageVO.Item.builder()
+                .runId(String.valueOf(run.getId()))
+                .conversationId(asString(run.getConversationId()))
+                .status(run.getStatus())
+                .requestMessageId(asString(run.getRequestMessageId()))
+                .responseMessageId(asString(run.getResponseMessageId()))
+                .question(run.getRequestMessageId() == null ? null : questions.get(run.getRequestMessageId()))
+                .startedAt(run.getStartedAt() == null ? null : run.getStartedAt().toString())
+                .finishedAt(run.getFinishedAt() == null ? null : run.getFinishedAt().toString())
+                .durationMs(durationMs(run))
+                .build();
+    }
+
+    /**
+     * 批量读取触发消息并生成问题摘要。
+     *
+     * @param runs 运行记录
+     * @return 触发消息ID → 问题摘要
+     */
+    private Map<Long, String> questionSummaries(List<ImAgentRunPo> runs) {
+        Set<Long> ids = new LinkedHashSet<>();
+        for (ImAgentRunPo run : runs) {
+            if (run.getRequestMessageId() != null) {
+                ids.add(run.getRequestMessageId());
+            }
+        }
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, String> summaries = new HashMap<>();
+        List<ImMessagePo> messages = messageMapper.selectBatchIds(ids);
+        if (messages != null) {
+            for (ImMessagePo message : messages) {
+                summaries.put(message.getId(), preview(message.getContent()));
+            }
+        }
+        return summaries;
+    }
+
+    /**
+     * 截断问题原文作为摘要。
+     *
+     * @param content 原文
+     * @return 摘要；空内容返回 {@code null}
+     */
+    private static String preview(String content) {
+        if (!StringUtils.hasText(content)) {
+            return null;
+        }
+        String text = content.trim();
+        return text.length() > QUESTION_PREVIEW_LENGTH
+                ? text.substring(0, QUESTION_PREVIEW_LENGTH) + "…" : text;
+    }
+
+    /**
      * 读取工具轨迹中的某个字段。
      *
      * @param json 轨迹 JSON
@@ -278,8 +424,8 @@ public class ImAgentRunService {
      */
     private Map<String, Object> complete(ImAgentRunPo run, String status, String content) {
         Long conversationId = run.getConversationId();
-        ImMessagePo message = chatService.appendMessage(conversationId, botService.botUserId(),
-                SENDER_BOT, CONTENT_TEXT, content);
+        ImMessagePo message = chatService.appendMessage(conversationId,
+                botService.botUserIdOf(conversationId), SENDER_BOT, CONTENT_TEXT, content);
         LambdaUpdateWrapper<ImAgentRunPo> wrapper = new LambdaUpdateWrapper<>();
         wrapper.eq(ImAgentRunPo::getId, run.getId());
         wrapper.set(ImAgentRunPo::getStatus, status);

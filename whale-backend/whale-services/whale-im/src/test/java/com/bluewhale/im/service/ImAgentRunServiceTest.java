@@ -2,12 +2,15 @@ package com.bluewhale.im.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.im.po.ImAgentRunPo;
 import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
+import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AgentStreamClient;
 import com.bluewhale.im.support.ImMetrics;
+import com.bluewhale.im.vo.AgentRunPageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,6 +63,8 @@ class ImAgentRunServiceTest {
 
     private final ImAgentRunMapper runMapper = mock(ImAgentRunMapper.class);
 
+    private final ImMessageMapper messageMapper = mock(ImMessageMapper.class);
+
     private final ImConversationGuard guard = mock(ImConversationGuard.class);
 
     private final AgentStreamClient client = mock(AgentStreamClient.class);
@@ -73,12 +79,12 @@ class ImAgentRunServiceTest {
 
     private final ImMetrics metrics = mock(ImMetrics.class);
 
-    private final ImAgentRunService service = new ImAgentRunService(runMapper, guard, client,
+    private final ImAgentRunService service = new ImAgentRunService(runMapper, messageMapper, guard, client,
             chatService, botService, broadcaster, metrics, objectMapper);
 
     @BeforeEach
     void setUp() {
-        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(botService.botUserIdOf(CONVERSATION_ID)).thenReturn(BOT_USER_ID);
         when(chatService.appendMessage(anyLong(), anyLong(), anyString(), anyString(), anyString()))
                 .thenAnswer(invocation -> {
                     ImMessagePo message = new ImMessagePo();
@@ -195,6 +201,43 @@ class ImAgentRunServiceTest {
         assertThatThrownBy(() -> service.detail(RUN_ID, USER_ID))
                 .isInstanceOf(BizException.class)
                 .hasMessageContaining("无权访问");
+    }
+
+    @Test
+    @DisplayName("列表：会话成员可分页查看并回填问题摘要")
+    void shouldListRunsWithQuestionSummary() {
+        ImAgentRunPo run = waitingRun();
+        run.setRequestMessageId(300L);
+        Page<ImAgentRunPo> page = new Page<>(1, 20);
+        page.setRecords(List.of(run));
+        page.setTotal(1L);
+        when(runMapper.selectPage(any(), any())).thenReturn(page);
+        ImMessagePo message = new ImMessagePo();
+        message.setId(300L);
+        message.setContent("如何配置审批流？");
+        when(messageMapper.selectBatchIds(any())).thenReturn(List.of(message));
+
+        AgentRunPageVO result = service.list(CONVERSATION_ID, null, 1, 20, USER_ID);
+
+        assertThat(result.getRecords()).hasSize(1);
+        assertThat(result.getRecords().get(0).getQuestion()).isEqualTo("如何配置审批流？");
+        assertThat(result.getTotal()).isEqualTo(1L);
+        verify(guard).requireMember(CONVERSATION_ID, USER_ID);
+    }
+
+    @Test
+    @DisplayName("待确认列表：跨会话查询 WAITING_CONFIRM，不校验单个会话成员")
+    void shouldListPendingRunsWithoutConversationGuard() {
+        Page<ImAgentRunPo> page = new Page<>(1, 20);
+        page.setRecords(List.of(waitingRun()));
+        page.setTotal(1L);
+        when(runMapper.selectPage(any(), any())).thenReturn(page);
+
+        AgentRunPageVO result = service.pending(1, 20);
+
+        assertThat(result.getRecords()).hasSize(1);
+        assertThat(result.getRecords().get(0).getStatus()).isEqualTo("WAITING_CONFIRM");
+        verify(guard, never()).requireMember(anyLong(), anyLong());
     }
 
     /**

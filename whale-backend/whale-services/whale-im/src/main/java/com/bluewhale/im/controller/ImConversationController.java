@@ -194,7 +194,7 @@ public class ImConversationController {
     }
 
     /**
-     * 获取或初始化「当前用户 × 蓝鲸助手」的机器人会话（幂等）。
+     * 获取或初始化「当前用户 × 默认机器人」的会话（幂等）。
      *
      * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
      * @return 机器人会话
@@ -202,6 +202,19 @@ public class ImConversationController {
     @PostMapping("/bot")
     public Result<ConversationVO> openBotConversation(HttpServletRequest httpRequest) {
         return Result.ok(botService.openDefault(UserContext.requireUserId(httpRequest)));
+    }
+
+    /**
+     * 获取或初始化「当前用户 × 指定机器人」的会话（幂等）。
+     *
+     * @param botId       机器人标识
+     * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
+     * @return 机器人会话
+     */
+    @PostMapping("/bot/{botId}")
+    public Result<ConversationVO> openBotConversation(@PathVariable String botId,
+                                                      HttpServletRequest httpRequest) {
+        return Result.ok(botService.openBot(UserContext.requireUserId(httpRequest), botId));
     }
 
     /**

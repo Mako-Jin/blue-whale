@@ -4,6 +4,7 @@ import com.bluewhale.im.vo.MessageVO;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -210,16 +211,18 @@ public final class WsFrames {
      * @param agentConversationId  智能体会话ID（可空）
      * @param intent               意图（可空）
      * @param degraded             是否降级回答
+     * @param suggestions          推荐追问（可空）
      * @return 帧对象
      */
     public static Map<String, Object> agentMeta(Long conversationId, Long runId, String agentConversationId,
-                                                String intent, boolean degraded) {
+                                                String intent, boolean degraded, Object suggestions) {
         Map<String, Object> frame = frame(TYPE_AGENT_META);
         frame.put("conversationId", String.valueOf(conversationId));
         frame.put("runId", String.valueOf(runId));
         frame.put("agentConversationId", agentConversationId);
         frame.put("intent", intent);
         frame.put("degraded", degraded);
+        frame.put("suggestions", suggestions == null ? Collections.emptyList() : suggestions);
         return frame;
     }
 

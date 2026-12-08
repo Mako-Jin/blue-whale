@@ -12,7 +12,7 @@ import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
-import com.bluewhale.im.support.AttachmentPayloadValidator;
+import com.bluewhale.im.support.content.MessageContentValidator;
 import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.support.ImRateLimiter;
 import com.bluewhale.im.support.SensitiveWordFilter;
@@ -100,7 +100,7 @@ public class ImMessageService {
 
     private final ImMessageBroadcaster broadcaster;
 
-    private final AttachmentPayloadValidator attachmentValidator;
+    private final MessageContentValidator contentValidator;
 
     private final ImRateLimiter rateLimiter;
 
@@ -122,7 +122,7 @@ public class ImMessageService {
      * @param guard               成员校验
      * @param seqAllocator        序号分配器
      * @param broadcaster         WS 广播器
-     * @param attachmentValidator 附件内容校验
+     * @param contentValidator    消息内容校验（按内容类型分派）
      * @param rateLimiter         限流器
      * @param metrics             业务指标
      * @param rateLimitProperties 限流配置
@@ -132,7 +132,7 @@ public class ImMessageService {
     public ImMessageService(ImMessageMapper messageMapper, ImConversationMapper conversationMapper,
                             ImConversationMemberMapper memberMapper, ImConversationGuard guard,
                             MessageSeqAllocator seqAllocator, ImMessageBroadcaster broadcaster,
-                            AttachmentPayloadValidator attachmentValidator, ImRateLimiter rateLimiter,
+                            MessageContentValidator contentValidator, ImRateLimiter rateLimiter,
                             ImMetrics metrics, ImRateLimitProperties rateLimitProperties,
                             SensitiveWordFilter sensitiveWordFilter,
                             @Value("${whale.im.recall-window-seconds:120}") long recallWindowSeconds) {
@@ -142,7 +142,7 @@ public class ImMessageService {
         this.guard = guard;
         this.seqAllocator = seqAllocator;
         this.broadcaster = broadcaster;
-        this.attachmentValidator = attachmentValidator;
+        this.contentValidator = contentValidator;
         this.rateLimiter = rateLimiter;
         this.metrics = metrics;
         this.rateLimitProperties = rateLimitProperties;
@@ -434,7 +434,7 @@ public class ImMessageService {
      */
     private ImMessagePo buildMessage(Long conversationId, Long userId, SendMessageRequest request, long seq) {
         return buildMessage(conversationId, userId, SENDER_USER, request.getContentType(),
-                attachmentValidator.validateAndNormalize(request.getContentType(), request.getContent()),
+                contentValidator.normalizeForClient(request.getContentType(), request.getContent()),
                 request.getClientMsgId(), request.getReplyTo(), seq);
     }
 
