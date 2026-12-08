@@ -53,7 +53,20 @@ check(
 /* 挪到中轴御道上的一段空路：起点附近有坊台基与鲸鱼水池，水面是青色的，
    落在裁剪区里会让"有没有波纹"分不清。x=0,z=140 是御道直段，两侧只有灯柱。 */
 await page.evaluate(() => window.__bwwWarp(0, 140));
-await page.waitForTimeout(1200);
+/* 等位姿稳定再选点：软渲染只有 1~2fps，warp 之后角色还会被主循环按残留速度推几帧，
+   这几帧足以让"最近画面中心的那块空地"换成另一个候选点，判据里的数字就跟着漂。 */
+let lastPose = null;
+for (let i = 0; i < 30; i += 1) {
+  await page.waitForTimeout(200);
+  const pose = await page.evaluate(() => {
+    const d = window.__bwwDebug();
+    return { x: d.x, z: d.z, yaw: d.yaw };
+  });
+  if (lastPose && Math.abs(pose.x - lastPose.x) < 0.05 && Math.abs(pose.z - lastPose.z) < 0.05) {
+    break;
+  }
+  lastPose = pose;
+}
 /* 切第一人称：第三人称时机位在角色后上方，角色本体正好盖住脚下那块地，
    裁剪区会全被脑袋占满（这条门禁第一版就是这么假红的）。第一人称没有角色遮挡。 */
 await page.keyboard.press('KeyX');
@@ -101,13 +114,20 @@ const countCyan = async (clip) => {
     g2.drawImage(img, 0, 0);
     const d = g2.getImageData(0, 0, c.width, c.height).data;
     let hit = 0;
+    /* 除了"像青绿"的像素数，再算一个与底色无关的量：全区域平均 (b - r)。
+       水膜是加法叠加，压上去之后蓝通道相对红通道整体抬升——这条对
+       "落在亮御道上被叠成近白色"和"落在暗土上明显发青"都成立。 */
+    let bias = 0;
+    let n = 0;
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i];
       const g = d[i + 1];
       const b = d[i + 2];
       if (g > 90 && g > r + 25 && b > r + 15) hit++;
+      bias += b - r;
+      n += 1;
     }
-    return hit;
+    return { hit, bias: bias / n };
   }, b64);
 };
 
@@ -118,23 +138,34 @@ const clip = {
   height: 160,
 };
 
-// 1) 钉住水波纹
+// 1) 钉住水波纹。先在同一裁剪区量一次"没有水膜"的基线：
+//    水膜是加法叠加，落在亮御道上会被叠成近白色（青绿像素反而很少），
+//    所以判据用**相对基线的增量**，而不是一个写死的绝对像素数。
+const base = await countCyan(clip);
 await page.evaluate(([x, z]) => window.__bwwMarkerShow(x, z), [spot.x, spot.z]);
 await page.waitForTimeout(800);
 let st = await page.evaluate(() => window.__bwwMarker());
 check(st.visible === true && st.opacity >= 0.9, `水波纹已出示（opacity=${st.opacity}）`);
 const on = await countCyan(clip);
 await page.screenshot({ path: `${OUT}/on.png` });
-check(on >= 300, `落点处确实画出了水膜（青绿像素 ${on} ≥ 300）`);
+check(
+  on.hit - base.hit >= 60 && on.bias - base.bias >= 2,
+  `落点处确实画出了水膜（青绿 ${base.hit}→${on.hit}，蓝红偏移 ${base.bias.toFixed(
+    1,
+  )}→${on.bias.toFixed(1)}）`,
+);
 
-// 2) 淡出后同一区域回落
+// 2) 淡出后同一区域回落（回到基线）
 await page.evaluate(() => window.__bwwMarkerRelease());
 await page.waitForTimeout(1600);
 st = await page.evaluate(() => window.__bwwMarker());
 const off = await countCyan(clip);
 await page.screenshot({ path: `${OUT}/off.png` });
-check(off <= 20, `淡出后同一区域不再有青色（${off} ≤ 20）`);
-check(on >= off * 8, `青色来自水波纹本身而不是场景（${on} vs ${off}）`);
+check(
+  Math.abs(off.bias - base.bias) <= Math.abs(on.bias - base.bias) / 2,
+  `淡出后同一区域回到底色（蓝红偏移 ${off.bias.toFixed(1)} vs 基线 ${base.bias.toFixed(1)}）`,
+);
+check(on.hit - off.hit >= 60, `青色来自水波纹本身而不是场景（${on.hit} vs ${off.hit}）`);
 
 // 3) 真正的右键路径：点画面中下方空地，必须出示水波纹且那块地真的被染青
 await page.mouse.click(640, 480, { button: 'right' });
@@ -156,7 +187,10 @@ const clickClip = onScreen
   : { x: 530, y: 240, width: 220, height: 160 };
 const clicked = await countCyan(clickClip);
 await page.screenshot({ path: `${OUT}/clicked.png` });
-check(clicked >= 300, `右键落点处确实染成了水面（青绿像素 ${clicked} ≥ 300）`);
+check(
+  clicked.hit >= 120 || clicked.bias - base.bias >= 3,
+  `右键落点处确实染成了水面（青绿 ${clicked.hit}，蓝红偏移 ${clicked.bias.toFixed(1)}）`,
+);
 
 check(pageErrors.length === 0, `全程无页面错误（${pageErrors.join(' / ') || 'none'}）`);
 

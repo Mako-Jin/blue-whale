@@ -26,6 +26,7 @@ import { mountNpcChat } from './npcchat';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createCityMaterials, makeBox, makeMaterial } from './city-materials';
 import { disposeCity } from './city-dispose';
+import { installPointerControls } from './city-pointer';
 import { buildGuideStopSources, createGuideHud } from './city-guide-hud';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
@@ -123,7 +124,7 @@ import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input
 import { createQuestUi } from './quest-ui';
 import { createCityHint } from './city-hint';
 import { TUNE_LEVELS, createCityTune } from './city-tune';
-import { orbitDrag, orbitZoom, resetView, type CameraMode } from './orbit';
+import { resetView, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
@@ -1325,100 +1326,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   }
 
   const keys = new Set();
-  let dragging = false;
-  /** 本次按下的是哪个键：右键"按下不动"仍然是点地寻路，拖起来才是转视角 */
-  let dragButton = -1;
-  /** 本次拖拽累计位移（像素）：小于 6 像素按"点击"算 */
-  let dragTravel = 0;
-  let lastPointer = { x: 0, y: 0 };
-
-  /* 左键与右键都能拖动转视角，两个键的差别只在"松手时"：
-     右键按下没怎么动 = 点地寻路（沿用老习惯），动了就是转视角不再寻路。
-     这样两种直觉都照顾到——只会右键拖的人也能转镜头，只会右键点地的人照旧。 */
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    // 拖拽本身也是用户手势，顺手解锁音频（否则第一次听到声音要等到按键）
-    kickAudio();
-    if (e.button !== 0 && e.button !== 2) return;
-    dragging = true;
-    dragButton = e.button;
-    dragTravel = 0;
-    lastPointer = { x: e.clientX, y: e.clientY };
-    renderer.domElement.setPointerCapture(e.pointerId);
-  });
-  renderer.domElement.addEventListener('pointerup', (e) => {
-    /* 右键"点了没拖"才设目的地：拖动之后的松手是在转视角，不能顺手把角色派出去。
-       6 像素是实机手抖的容差，比它更小的位移人眼也看不出镜头动过。 */
-    if (e.button === 2 && dragButton === 2 && dragTravel < 6) {
-      pickWalkTarget(e.clientX, e.clientY);
-    }
-    dragging = false;
-    dragButton = -1;
-    dragTravel = 0;
-    if (renderer.domElement.hasPointerCapture(e.pointerId)) {
-      renderer.domElement.releasePointerCapture(e.pointerId);
-    }
-  });
-  renderer.domElement.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastPointer.x;
-    const dy = e.clientY - lastPointer.y;
-    lastPointer = { x: e.clientX, y: e.clientY };
-    dragTravel += Math.hypot(dx, dy);
-    Object.assign(cam, orbitDrag(cam, dx, dy, viewMode));
-  });
-  renderer.domElement.addEventListener(
-    'wheel',
-    (e) => {
-      e.preventDefault();
-      /* 屏风接管相机期间不准变焦：屏风铺满视野时，用户在纸面外滚两下
-         会把 cam.dist 改掉，退出屏风的瞬间镜头突然弹到另一个距离。 */
-      if (screens.isControlling()) return;
-      /* 第一人称没有"距离"这回事：往里滚是无操作（不是坏了），往外滚就是退回
-         第三人称——这是玩家想"拉远看看自己"时最自然的一下。 */
-      if (viewMode === 'first') {
-        if (e.deltaY > 0) toggleView();
-        return;
-      }
-      cam.dist = orbitZoom(cam, e.deltaY, viewMode).dist;
-    },
-    { passive: false },
-  );
-
-  /* 右键点地 = 设目的地。
-   * 落点用射线与 y=0 平面求交：城内 terrainHeight 恒为 0（缓坡权重从 96 米外才起），
-   * 所以这个平面在可达范围内就是地面本身；点在牌坊/宫殿顶上也能落到它脚下的广场。 */
-  const pickRay = new THREE.Raycaster();
-  const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const pickNdc = new THREE.Vector2();
-  const pickHit = new THREE.Vector3();
-
-  function pickWalkTarget(clientX: number, clientY: number): void {
-    /* 殿内不做点地寻路：射线打的是城外 y=0 的地面，落点在几百米外，
-       寻路网格与室内墙盒也不是同一套，算出来的路一定走不通。 */
-    if (indoorSession.active() || screens.isControlling()) {
-      return;
-    }
-    const rect = renderer.domElement.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
-      return;
-    }
-    pickNdc.set(
-      ((clientX - rect.left) / rect.width) * 2 - 1,
-      -((clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    pickRay.setFromCamera(pickNdc, camera);
-    if (!pickRay.ray.intersectPlane(groundPlane, pickHit)) {
-      // 视线打不到地面（相机接近平视且点在上半屏）：不动，别把落点算到身后去
-      return;
-    }
-    setWalkTarget(pickHit.x, pickHit.z);
-  }
-
-  renderer.domElement.addEventListener('contextmenu', (e) => {
-    // 不拦就会弹浏览器菜单——游戏里右键变成"另存为图片"，等于这个功能不存在
-    e.preventDefault();
-    kickAudio();
-  });
 
   /** 开数据厅：默认开第一厅；玩家站在某殿坊前时优先开那一厅（已开卡且最近的） */
   function openNearestDataHall() {
@@ -1975,6 +1882,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     followPos,
     followTarget,
   });
+
+  /* 鼠标手势要 setWalkTarget 与 indoorSession 的实体，所以等它们就位后再装；
+     监听注册本身仍是同步完成的，第一帧之前就已生效。 */
+  const pointer = installPointerControls({
+    host: renderer.domElement,
+    camera,
+    cam,
+    viewMode: () => viewMode,
+    toggleView,
+    screenControlling: () => screens.isControlling(),
+    indoorActive: () => indoorSession.active(),
+    setWalkTarget,
+    onGesture: kickAudio,
+  });
+  cleanups.push(pointer.dispose);
 
   function updatePlayer(dt: number) {
     movement.updatePlayer(dt);
