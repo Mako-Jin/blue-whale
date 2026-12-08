@@ -476,7 +476,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 
 | 编号 | 任务 | 产出 | 验收 | 依赖 |
 |---|---|---|---|---|
-| P5.1 | 内景数据驱动 | `src/world/interior/` 目录：schema、builder、props、lights | 新增一殿只加配置，不改渲染器 | P0.3 |
+| P5.1 | 内景数据驱动 | `interior-schema.ts` 已立（分区风格 + 配色合成 + 七类校验，2026-12-08）；余下：灯位/亮度收进配置、`interior/` 目录形态（shell / lights） | 主题与分区样式已数据化；几何参数仍待 | P0.3 |
 | P5.2 | 拆分 `city.ts` | 目标 <2,000 行（现 2,437，判断面已收官），`@ts-nocheck` 与文件级 `eslint-disable` 已移除（2026-12-08） | ✅ tsc/eslint 已覆盖全部渲染代码 | — |
 | P5.3 | 资产加载优化 | 进门 15m 预加载、LOD、Draco/meshopt、纹理图集 | 首屏与进殿预算达标 | P0.4 |
 | P5.4 | 室内按需构建/销毁 | 单室内驻留 + LRU 缓存 2 间 | 反复进出 20 次显存回基线 | P5.3 |
@@ -541,6 +541,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 52 | `city-npc-talk.ts` | 按 F 问话：最近城民（`TALK_RANGE` 与走近提示同源）、交谈事件先行、开场白优先序（可交 → 进行中 → 琴师彩蛋 → 默认）、开场白写在人格拷贝上 | ✅ 已拆（含 `city-npc-talk.test.ts` 24 例，逐项比对「回执 → 换词 → 开面板」顺序；`city.ts` 2,462 → 2,445；`world-city-smoke` 全过、`world-quest` 44/44；2026-12-08） |
 | 53 | `city-hall-focus.ts` | 进厅选厅：只认已开卡的殿（没开卡跳过而不是回第一厅）、返回**卡片序号**（不是宫殿序号，前提是 `mapHallData` 保序）、卡片键名与位置都现取 | ✅ 已拆（含 `city-hall-focus.test.ts` 11 例；`city.ts` 2,445 → 2,439；`world-datahall-smoke` ALL PASS，另验三坊各开对厅；2026-12-08） |
 | 54 | `city-season-tint.ts` | 换季染色：逐棵重染树冠 + **显式置脏**（漏了 GPU 不重传、树冠永远停在旧季色）+ `instanceColor` 首次为 null 不抛 + 地面换季色；临时色由调用方常驻复用 | ✅ 已拆（含 `city-season-tint.test.ts` 9 例，事件序 `set:0→set:1→dirty:true` 逐项比对；`city.ts` 2,439 → 2,437；`world-calendar-sync` 全过 + 春/冬像素统计确认染色生效；2026-12-08） |
+| 55 | `interior-schema.ts`（P5.1 第一片） | 内景契约层：`ZONE_STYLES` 分区风格（庭院四色 + 格扇色）、`interiorLook()` 合成完整配色、七类配置校验（key/表键一致、陈设白名单与去重、颜色合法…） | ✅ 已拆（含 `interior-schema.test.ts` 22 例；`interior.ts` 删掉 `COURT_COLORS` 与三元表达式，1,086 → 1,077，视觉零变化；`world-indoor-smoke` 19 项全过；2026-12-08） |
 
 每拆一块都以「新模块无 `@ts-nocheck` + 全量 test/build/lint 通过」为收口；
 `city.ts` 的类型开关已全部摘除（第 47 片），**余下的目标是 <2,000 行**：下一批拆「建城装配段」

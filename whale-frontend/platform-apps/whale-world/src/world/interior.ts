@@ -34,6 +34,7 @@ import { buildThemeProps, type PropMaterials } from './interior-props';
 import { BACKDROP_SIZE, paintInteriorBackdrop } from './interior-backdrop';
 import { createInteriorCourt } from './interior-court';
 import { getUiLanguage } from './uiLang';
+import { interiorLook } from './interior-schema';
 
 /**
  * 厅堂驻地：城池上空、且水平方向远离所有碰撞盒。
@@ -55,16 +56,6 @@ const DOOR_SWING = 1.35;
 
 /** 墙厚（米）。薄墙省顶点，但太薄会让相机贴墙时穿帮，0.4 是能挡住的最小值 */
 const WALL_T = 0.4;
-
-/** 门外庭院的分区配色：皇城红墙黄瓦、内城灰墙灰瓦、外城木构店招 */
-const COURT_COLORS: Record<
-  InteriorZone,
-  { stone: number; wall: number; roof: number; wood: number }
-> = {
-  royal: { stone: 0xb9b09b, wall: 0x8f3a2c, roof: 0x9c7426, wood: 0x76291f },
-  district: { stone: 0x9a9384, wall: 0x8f8a7e, roof: 0x3a3b40, wood: 0x5d3a25 },
-  outer: { stone: 0x7f786a, wall: 0x4a3524, roof: 0x8a5a2e, wood: 0x3f2a1c },
-};
 
 /** 主屏风落位（局部坐标）：公案之后、后墙之前 */
 export const INTERIOR_SCREEN = { x: 0, y: 1.9, z: -5.2 };
@@ -951,12 +942,14 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       }
       paintBackdrop(theme);
 
-      // 门外庭院与分区门额：同一座厅，靠墙色 / 瓦色 / 门额回答「这是哪一区」
-      const court = COURT_COLORS[theme.zone];
-      matCourtStone.color.setHex(court.stone);
-      matCourtWall.color.setHex(court.wall);
-      matCourtRoof.color.setHex(court.roof);
-      matCourtWood.color.setHex(court.wood);
+      /* 门外庭院与分区门额：同一座厅，靠墙色 / 瓦色 / 门额回答「这是哪一区」。
+         分区四色与格扇色在 interior-schema.ts 的 ZONE_STYLES 里（P5.1 第一片），
+         渲染器不再自己记配色——改皇城院墙颜色只需动那张表。 */
+      const look = interiorLook(theme);
+      matCourtStone.color.setHex(look.court.stone);
+      matCourtWall.color.setHex(look.court.wall);
+      matCourtRoof.color.setHex(look.court.roof);
+      matCourtWood.color.setHex(look.court.wood);
       if (currentZone !== theme.zone) {
         zonePlaqueTex?.dispose();
         zonePlaqueTex = zonePlaqueTexture(theme.zone);
@@ -965,14 +958,12 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
         currentZone = theme.zone;
       }
 
-      matLattice.color.setHex(
-        theme.zone === 'royal' ? 0xffefcf : theme.zone === 'district' ? 0xe9f0e2 : 0xd8e6ff,
-      );
-      ambient.color.setHex(theme.ambient);
-      lampMat.color.setHex(theme.lamp);
-      lampMat.emissive.setHex(theme.lamp);
+      matLattice.color.setHex(look.lattice);
+      ambient.color.setHex(look.ambient);
+      lampMat.color.setHex(look.lamp);
+      lampMat.emissive.setHex(look.lamp);
       for (const light of lampLights) {
-        light.color.setHex(theme.lamp);
+        light.color.setHex(look.lamp);
       }
       // 每次进殿都先把灯拨亮：上一次可能被玩家拨暗了，新殿不该摸黑
       setLights(true);
