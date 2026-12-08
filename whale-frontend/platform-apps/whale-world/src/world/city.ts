@@ -24,9 +24,7 @@ import { createCityMinimap } from './city-minimap';
 import { mountCharPanel } from './charpanel';
 import { createWorldBrain } from './brain';
 import { mountNpcChat } from './npcchat';
-import type { HallData } from './datahall';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
-import { OVERVIEW_HALLS } from './halls';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
@@ -131,6 +129,8 @@ import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
 import { installCameraProbes } from './city-debug-camera';
 import { installScreenProbes } from './city-debug-screens';
+import { installHallProbes } from './city-debug-halls';
+import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
   entryNear,
@@ -2511,6 +2511,21 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       mapGround: () => cityScreens.state.yutuGround,
       orrery: () => cityScreens.state.guanxingOrrery,
     });
+    /* 数据厅与牌坊探针（P5.2 第四十片）：搬进 city-debug-halls.ts。
+       演示数据只喂数据厅，不碰牌坊与正常路径；时间戳与语言都从外面注入。 */
+    installHallProbes(window as unknown as Record<string, unknown>, {
+      dataHall: () => dataHall,
+      metrics,
+      halls,
+      hallOverview: () => hallOverview,
+      overviewNodes: OVERVIEW_HALLS.length,
+      cameraY: () => camera.position.y,
+      glyphs,
+      palaceName,
+      palaces: PALACES,
+      uiLanguage: getUiLanguage,
+      now: () => Date.now(),
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2526,62 +2541,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
     /* 画质档 / 性能 / 阴影 / 场景构成十支探针已在上面 installRenderProbes 挂好
        （P5.2 第三十六片，实现见 city-debug-render.ts）。 */
-    /* 数据厅探针（S3）：读厅状态 / 开关 / 切厅 / 导出卡面位图（e2e 与截图评审用） */
-    window.__bwwDataHall = () => ({
-      active: Boolean(dataHall?.isActive()),
-      current: dataHall?.current() ?? null,
-      hallCount: metrics.cards.size,
-      refreshing: metrics.isRunning(),
-      hallRefresh: halls.hallRefreshing(),
-      cameraY: Number(camera.position.y.toFixed(1)),
-      // S4 契约概览：接了哪些节点、采集器是否在跑（e2e 断言"离厅即停"）
-      overviewNodes: OVERVIEW_HALLS.length,
-      overviewRunning: hallOverview?.isRunning() ?? false,
-      overviewHalls: halls.overviewKeys(),
-    });
-    window.__bwwHallOpen = (index?: number) => dataHall?.open(index ?? 0);
-    window.__bwwHallClose = () => dataHall?.close();
-    window.__bwwHallNext = () => dataHall?.next();
-    window.__bwwHallPrev = () => dataHall?.prev();
-    window.__bwwHallFace = (kind: string, index?: number) => dataHall?.faceOf(kind, index) ?? null;
-    /* 演示数据探针：无后端/无权限时图表全是"无可比数据"，评审看不到真出图。
-       这里注入一份确定的假数据（只在 ?debug=1 下存在、只喂数据厅、不碰牌坊与正常路径），
-       连喂 5 次让折线积累 5 个采样点，便于截图评审 KPI/曲线/柱/环在"有数"时的样子。 */
-    window.__bwwHallMock = () => {
-      const keys = [...metrics.cards.keys()];
-      // 连喂 5 次，每次微增主指标，让折线积累 5 个真实采样点
-      for (let k = 0; k < 5; k++) {
-        const demo: HallData[] = [];
-        for (let n = 0; n < keys.length; n++) {
-          const key = keys[n];
-          const revenue = 12.4 + n * 0.7 + k * 0.3;
-          demo.push({
-            nodeKey: key,
-            name: palaceName(key),
-            sub: PALACES.find((p) => p.nodeKey === key)?.sub ?? key,
-            state: 'live',
-            tone: n === 2 ? 'warn' : 'good',
-            note: '演示数据',
-            updatedAt: Date.now(),
-            metrics: [
-              // 演示值也按语言给单位：截图评审时「13.6万」会让英文界面显得没收口
-              {
-                label: '营收',
-                value:
-                  getUiLanguage() === 'en-US'
-                    ? `${Math.round(revenue * 10)}K`
-                    : `${revenue.toFixed(1)}万`,
-                tone: 'good',
-              },
-              { label: '订单', value: `${2840 + n * 137}`, tone: 'flat' },
-              { label: '预警', value: `${n % 3}`, tone: n % 3 > 0 ? 'warn' : 'good' },
-              { label: '达成', value: `${(88 + n).toFixed(1)}%`, tone: 'good' },
-            ],
-          });
-        }
-        dataHall?.setData(demo);
-      }
-    };
     /* 时段探针（视觉合并批3）：直接设 world.time（0..1，0.5=正午 0.25=日出 0.75=日落）。
      * e2e 与截图评审需要确定的昼夜相位。传数值 = **钉住**该相位（实时档每帧
      * 都取墙钟，不钉的话设完下一帧就被现实时间覆盖回去）；传 null = 解除，
@@ -2595,16 +2554,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwFreeRoam = (v: boolean) => {
       freeRoam = Boolean(v);
     };
-    /* 牌坊状态探针：给 e2e 断言"哪个殿拿到了真数、哪个殿降级了" */
-    window.__bwwGlyphs = () =>
-      [...metrics.cards.values()].map((card) => ({
-        nodeKey: card.nodeKey,
-        state: card.state,
-        note: card.note,
-        metrics: card.metrics.map((m) => `${m.label}=${m.value}`),
-      }));
-    /* 导出牌面位图：牌立着但远处读不清时，直接看画出来的那张图 */
-    window.__bwwGlyphFace = (nodeKey: string) => glyphs.faceOf(nodeKey);
     /* 喊话探针：不经过 UI 直接发一句（验证通道），以及读当前屏幕上的气泡 */
     window.__bwwSay = (text: string) => channel.say(text);
     window.__bwwSpeeches = () =>
