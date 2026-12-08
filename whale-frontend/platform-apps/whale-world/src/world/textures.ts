@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { scaleTexPixels, textTextureScale } from './texture-quality';
 
 /* ---- 噪声工具（自 whale-showcase util.ts 内联，whale-world 无共享 util 模块） ---- */
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -425,22 +426,31 @@ export function tuneSurfaces(root: THREE.Object3D): void {
   });
 }
 
+/** 匾额贴图的**设计坐标**（绘制代码一律按它写，实际像素按贴图档位缩） */
+export const PLAQUE_DESIGN = { w: 512, h: 200 } as const;
+
 /**
  * 生成匾额贴图（自 city.ts 抽出）。
  *
- * <p>黑底金字 + 一圈描边，512×200 的 canvas 纹理；文字由调用方传入，
+ * <p>黑底金字 + 一圈描边，设计尺寸 {@link PLAQUE_DESIGN}；文字由调用方传入，
  * 换语言时重新生成即可，不烘进 GLB。</p>
+ *
+ * <p>这张贴图是全城复用最广的一张（外城路牌、宫门匾、外城装饰共十余处），
+ * 所以它是"贴图档位"第一个该接的地方：低画质档按 0.75 出图（带字面板保底），
+ * 绘制坐标一个不用改——开头 `setTransform` 把整幅画缩下去即可。</p>
  */
 export function plaqueTexture(text: string, bg = '#221a15', fg = '#d8b45a'): THREE.CanvasTexture {
+  const { w, h } = scaleTexPixels(PLAQUE_DESIGN.w, PLAQUE_DESIGN.h, textTextureScale());
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 200;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d');
   if (!ctx) {
     throw new Error('plaqueTexture: 无法获取 2D 画布上下文');
   }
+  ctx.setTransform(w / PLAQUE_DESIGN.w, 0, 0, h / PLAQUE_DESIGN.h, 0, 0);
   ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, 512, 200);
+  ctx.fillRect(0, 0, PLAQUE_DESIGN.w, PLAQUE_DESIGN.h);
   ctx.strokeStyle = fg;
   ctx.lineWidth = 8;
   ctx.strokeRect(12, 12, 488, 176);

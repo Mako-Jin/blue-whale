@@ -19,6 +19,7 @@
  */
 
 import * as THREE from 'three';
+import { scaleTexPixels, textTextureScale } from './texture-quality';
 import type { GlyphMetric, GlyphState, GlyphTone } from './metrics';
 import { ct, ctf } from './city-terms';
 
@@ -206,6 +207,7 @@ const TEX_ALERT_H = 512;
 function paintKpi(slot: CardSlot, hall: HallData, index: number): void {
   const ctx = slot.canvas.getContext('2d');
   if (!ctx) return;
+  ctx.setTransform(slot.canvas.width / TEX_KPI_W, 0, 0, slot.canvas.height / TEX_KPI_H, 0, 0);
   const metric = hall.metrics[index];
   const tone: GlyphTone = metric?.tone ?? hall.tone;
   const accent = TONE_COLOR[tone];
@@ -259,6 +261,7 @@ function paintLine(slot: CardSlot, values: number[], tone: GlyphTone, label: str
   if (!ctx) return;
   const W = TEX_CHART_W;
   const H = TEX_CHART_H;
+  ctx.setTransform(slot.canvas.width / W, 0, 0, slot.canvas.height / H, 0, 0);
   panelBase(ctx, W, H, 'rgba(216, 180, 90, 0.42)');
 
   ctx.textAlign = 'left';
@@ -341,6 +344,7 @@ function paintBar(slot: CardSlot, metrics: GlyphMetric[]): void {
   if (!ctx) return;
   const W = TEX_CHART_W;
   const H = TEX_CHART_H;
+  ctx.setTransform(slot.canvas.width / W, 0, 0, slot.canvas.height / H, 0, 0);
   panelBase(ctx, W, H, 'rgba(216, 180, 90, 0.42)');
 
   ctx.textAlign = 'left';
@@ -402,6 +406,7 @@ function paintDonut(slot: CardSlot, metrics: GlyphMetric[]): void {
   if (!ctx) return;
   const W = TEX_CHART_W;
   const H = TEX_CHART_H;
+  ctx.setTransform(slot.canvas.width / W, 0, 0, slot.canvas.height / H, 0, 0);
   panelBase(ctx, W, H, 'rgba(216, 180, 90, 0.42)');
 
   ctx.textAlign = 'left';
@@ -504,6 +509,7 @@ function paintPlaque(slot: CardSlot, name: string, sub: string): void {
   if (!ctx) return;
   const W = TEX_PLAQUE_W;
   const H = TEX_PLAQUE_H;
+  ctx.setTransform(slot.canvas.width / W, 0, 0, slot.canvas.height / H, 0, 0);
   ctx.clearRect(0, 0, W, H);
   roundRect(ctx, 10, 10, W - 20, H - 20, 16);
   const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -544,6 +550,7 @@ function paintAlert(slot: CardSlot, hall: HallData): void {
   if (!ctx) return;
   const W = TEX_ALERT_W;
   const H = TEX_ALERT_H;
+  ctx.setTransform(slot.canvas.width / W, 0, 0, slot.canvas.height / H, 0, 0);
   panelBase(ctx, W, H, 'rgba(216, 180, 90, 0.4)');
 
   const alarming = hall.metrics.filter((m) => m.tone === 'bad' || m.tone === 'warn');
@@ -667,8 +674,11 @@ export function createDataHall(options: DataHallOptions): DataHallHandle {
     ry = 0,
   ): CardSlot => {
     const canvas = document.createElement('canvas');
-    canvas.width = texW;
-    canvas.height = texH;
+    /* 设计尺寸（texW×texH）照旧，实际像素按贴图档位缩：低画质档 0.75。
+       下面每个 paint 开头都 setTransform 回设计坐标，绘制代码一行不用改 */
+    const pixels = scaleTexPixels(texW, texH, textTextureScale());
+    canvas.width = pixels.w;
+    canvas.height = pixels.h;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
@@ -799,6 +809,7 @@ export function createDataHall(options: DataHallOptions): DataHallHandle {
   const paintDoor = (slot: CardSlot, kind: 'prev' | 'next'): void => {
     const ctx = slot.canvas.getContext('2d');
     if (!ctx) return;
+    ctx.setTransform(slot.canvas.width / 256, 0, 0, slot.canvas.height / 384, 0, 0);
     panelBase(ctx, 256, 384, 'rgba(216, 180, 90, 0.6)');
     ctx.textAlign = 'center';
     ctx.font = `600 96px ${SANS}`;
