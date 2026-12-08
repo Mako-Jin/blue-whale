@@ -128,7 +128,7 @@ import { TUNE_LEVELS, createCityTune } from './city-tune';
 import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
-import { dumpSubtree, sceneStats } from './scene-probe';
+import { installRenderProbes } from './city-debug-render';
 import {
   HALL_ENTRIES,
   entryNear,
@@ -2484,6 +2484,23 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* 仅 ?debug=1 时暴露最小调试接口：给 e2e 断言玩家坐标用，不影响正常路径 */
   if (new URLSearchParams(window.location.search).has('debug')) {
+    /* 渲染 / 性能 / 场景探针（P5.2 第三十六片）：十支探针搬进 city-debug-render.ts，
+       每个可变状态都走 getter（拿到的一定是此刻的值），名字与返回字段一字未改。 */
+    installRenderProbes(window as unknown as Record<string, unknown>, {
+      renderer,
+      scene,
+      sunLight,
+      tune,
+      frameStats,
+      quality: () => quality,
+      setQuality: (next) => setQuality(next),
+      renderScale: () => renderScale,
+      envSec: () => envIntervalSec,
+      firstFrameMs: () => firstFrameMs,
+      interactiveMs: () => interactiveMs,
+      contextLost: () => contextLost,
+      pageHidden: () => document.hidden,
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2497,96 +2514,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       online: channel.mode,
       renderScope: renderScope.report(), /* 殿内剔除状态，e2e 用 */
     });
-    /* 画质档探针（视觉合并批1）：读当前档位 / 手动切换（low 直渲，mid/high 走后处理）。
-       手动切档即退出集显自适应（S8/B9）；__bwwAutoTune 可重新打开。 */
-    window.__bwwQuality = () => quality;
-    window.__bwwSetQuality = (q: 'high' | 'mid' | 'low') => {
-      tune.setAutoTune(false);
-      setQuality(q);
-      return { quality, autoTune: tune.autoTune() };
-    };
-    window.__bwwAutoTune = (on = true) => {
-      tune.setAutoTune(on);
-      return {
-        autoTune: tune.autoTune(),
-        tuneLevel: tune.level(),
-        renderScale,
-        envSec: envIntervalSec,
-        shadow: sunLight.shadow.mapSize.x,
-        bloom: tune.config().bloom,
-      };
-    };
-    /* 性能基线探针（S8/B8）：真机采帧率与渲染负载用。fps 为指数滑动平均（约一秒半
-       收敛）；drawCalls/triangles 读 three 内建统计——采数时先跑动十几秒再读，
-       别拿刚入城的第一帧当基线。hidden 用于识别后台节流（rAF 停跑，fps 不可信）。 */
-    window.__bwwPerf = () => ({
-      fps: Number(fpsOf(frameStats).toFixed(1)),
-      jsMs: Number(frameStats.jsMsEma.toFixed(1)),
-      drawCalls: renderer.info.render.calls,
-      triangles: renderer.info.render.triangles,
-      geometries: renderer.info.memory.geometries,
-      textures: renderer.info.memory.textures,
-      programs: renderer.info.programs?.length ?? 0,
-      quality,
-      dpr: renderer.getPixelRatio(),
-      autoTune: tune.autoTune(),
-      tuneLevel: tune.level(),
-      renderScale,
-      envSec: envIntervalSec,
-      shadow: sunLight.shadow.mapSize.x,
-      bloomOn: tune.config().bloom,
-      hidden: document.hidden,
-      // 累计帧数（e2e 按帧判停滞，不按墙钟）
-      frames: frameStats.frames,
-      // T8.5 首屏：模块求值→首个出画帧 / 遮罩收起（用户可操作）
-      firstFrameMs: firstFrameMs === null ? null : Math.round(firstFrameMs),
-      interactiveMs: interactiveMs === null ? null : Math.round(interactiveMs),
-      // T8.8：显卡上下文丢失中（true 时整帧跳过，等 restored）
-      contextLost,
-    });
-    /* 阴影调参探针（S8 真机 A/B）：auto=false 定格阴影贴图，省掉 324 个 casters
-       的每帧重绘；size(n) 改分辨率并强制重建 FBO。仅 ?debug=1 暴露。 */
-    window.__bwwShadow = (auto: boolean, once = false) => {
-      renderer.shadowMap.autoUpdate = auto;
-      if (once) renderer.shadowMap.needsUpdate = true;
-      return { auto, enabled: renderer.shadowMap.enabled, size: sunLight.shadow.mapSize.x };
-    };
-    window.__bwwShadowSize = (size: number) => {
-      sunLight.shadow.mapSize.set(size, size);
-      sunLight.shadow.map?.dispose();
-      sunLight.shadow.map = null;
-      renderer.shadowMap.needsUpdate = true;
-      return sunLight.shadow.mapSize.x;
-    };
-    /* P5 A/B 探针：按名显隐顶层组、整体开关阴影贴图——量化各块 DC/fps 贡献，
-       先测再改，别凭猜下刀。开关联动材质重编译（shadowMap.enabled 变更要
-       material.needsUpdate），首帧会顿一下，采样窗口要跳过它。 */
-    window.__bwwSetVisible = (namePart: string, visible: boolean) => {
-      const hits: string[] = [];
-      scene.children.forEach((c) => {
-        if ((c.name || '').includes(namePart)) {
-          c.visible = visible;
-          hits.push(c.name);
-        }
-      });
-      return hits;
-    };
-    window.__bwwShadowMap = (enabled: boolean) => {
-      renderer.shadowMap.enabled = enabled;
-      renderer.shadowMap.needsUpdate = true;
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          const mats = Array.isArray(m.material) ? m.material : [m.material];
-          for (const mm of mats) mm.needsUpdate = true;
-        }
-      });
-      return enabled;
-    };
-    /* P7：子树明细下钻（实现见 scene-probe.ts） */
-    window.__bwwDump = (namePart: string) => dumpSubtree(scene, namePart);
-    /* 场景构成探针（S8，实现见 scene-probe.ts） */
-    window.__bwwScene = () => sceneStats(scene);
+    /* 画质档 / 性能 / 阴影 / 场景构成十支探针已在上面 installRenderProbes 挂好
+       （P5.2 第三十六片，实现见 city-debug-render.ts）。 */
     /* 数据厅探针（S3）：读厅状态 / 开关 / 切厅 / 导出卡面位图（e2e 与截图评审用） */
     window.__bwwDataHall = () => ({
       active: Boolean(dataHall?.isActive()),
