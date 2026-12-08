@@ -12,6 +12,8 @@
 import { buildHallEntries, type HallEntryPoint } from './hall-transition';
 import { DISTRICT_WING_ENTRIES, MAIN_HALL, PALACES, SIDE_HALLS } from './layout';
 import { nearestBy } from './proximity';
+import { cityName, citySub } from './city-terms';
+import type { IndoorEntry } from './city-indoor-session';
 import type { ScreenHandle } from './screen';
 
 /** 殿门槛（位姿算法见 hall-transition.ts） */
@@ -96,4 +98,21 @@ export function entryNear(
   entries: readonly HallEntry[] = HALL_ENTRIES,
 ): HallEntry | null {
   return nearestBy(entries, { x, z }, radius, (e) => e);
+}
+
+/**
+ * 门槛 → 殿内身份（殿名与副题按当前语言解析）。
+ *
+ * <p>入殿（`city.ts`）与殿内预热（`city-hall-warm.ts`）共用这一份。两处各自解析
+ * 一次是最容易出错的地方：只要有一处口径不同（比如少一次 `citySub`、或 accent
+ * 取错），预热画好的匾额与进殿时 present 的 key 就对不上，幂等判断当场失效——
+ * 结果就是「预热看起来跑了，进殿照样重画」，而且没有任何报错。</p>
+ */
+export function entryToIndoor(entry: HallEntry): IndoorEntry {
+  return {
+    nodeKey: entry.nodeKey,
+    name: cityName(entry.nodeKey, entry.name),
+    sub: citySub(entry.nodeKey, entry.sub),
+    accent: entry.accent,
+  };
 }

@@ -151,26 +151,34 @@ function world(lx: number, lz: number): { x: number; z: number } {
  * 所以底色更亮一档、字更亮，否则站在案前看过去是一块黑洞。</p>
  */
 function plaqueTexture(name: string, sub: string): THREE.CanvasTexture {
-  const W = 1024;
-  const H = 384;
+  /* 设计稿按 1024×384 画，实际出图 640×240（0.625×）：这块匾 5.2×1.95 米，
+     站到案前 3–4 米看，屏幕高度约 440px——640×240 已是 145 px/m，与城里匾额
+     同一密度（那批是 736×192 / 5.4 米 ≈ 136 px/m）。原先的 1024×384 是 197 px/m，
+     多出来的像素在屏幕上根本落不到，却在殿内预热后一直常驻（2.00MB → 0.82MB）。 */
+  const W = 640;
+  const H = 240;
+  const DW = 1024;
+  const DH = 384;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    // 之后所有坐标/字号仍按设计稿写，统一缩到实际像素
+    ctx.setTransform(W / DW, 0, 0, H / DH, 0, 0);
+    const grad = ctx.createLinearGradient(0, 0, 0, DH);
     grad.addColorStop(0, '#3a2a1c');
     grad.addColorStop(1, '#241a11');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, DW, DH);
 
     // 双层描金边框
     ctx.strokeStyle = '#c9a24a';
     ctx.lineWidth = 8;
-    ctx.strokeRect(20, 20, W - 40, H - 40);
+    ctx.strokeRect(20, 20, DW - 40, DH - 40);
     ctx.strokeStyle = 'rgba(201,162,74,0.45)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(38, 38, W - 76, H - 76);
+    ctx.strokeRect(38, 38, DW - 76, DH - 76);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -180,13 +188,13 @@ function plaqueTexture(name: string, sub: string): THREE.CanvasTexture {
     // 殿名可能 2–5 字，按字数收字号，最长的一档（如"数枢殿"）也能撑满
     const size = Math.min(190, Math.floor(760 / Math.max(name.length, 1)));
     ctx.font = `600 ${size}px "Songti SC", "STSong", "SimSun", serif`;
-    ctx.fillText(name, W / 2, H / 2 - (sub ? 18 : 0));
+    ctx.fillText(name, DW / 2, DH / 2 - (sub ? 18 : 0));
 
     if (sub) {
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(201,162,74,0.72)';
       ctx.font = '600 44px "Segoe UI", Arial, sans-serif';
-      ctx.fillText(sub.slice(0, 28).toUpperCase(), W / 2, H / 2 + 118);
+      ctx.fillText(sub.slice(0, 28).toUpperCase(), DW / 2, DH / 2 + 118);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -209,25 +217,30 @@ const ZONE_LABELS: Record<InteriorZone, { zh: string; en: string }> = {
  * @returns Canvas 纹理（调用方负责 dispose）
  */
 function zonePlaqueTexture(zone: InteriorZone): THREE.CanvasTexture {
-  const W = 768;
-  const H = 240;
+  /* 同匾额那一档：设计稿 768×240、出图 512×160（0.667×）。门额 3.2×1.0 米，
+     按 512 宽算是 160 px/m——比城里匾额还密，降下来只为省常驻（960KB → 0.43MB）。 */
+  const W = 512;
+  const H = 160;
+  const DW = 768;
+  const DH = 240;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    ctx.setTransform(W / DW, 0, 0, H / DH, 0, 0);
+    const grad = ctx.createLinearGradient(0, 0, 0, DH);
     grad.addColorStop(0, '#33251a');
     grad.addColorStop(1, '#1f1711');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, DW, DH);
 
     ctx.strokeStyle = '#c9a24a';
     ctx.lineWidth = 6;
-    ctx.strokeRect(14, 14, W - 28, H - 28);
+    ctx.strokeRect(14, 14, DW - 28, DH - 28);
     ctx.strokeStyle = 'rgba(201,162,74,0.42)';
     ctx.lineWidth = 2;
-    ctx.strokeRect(28, 28, W - 56, H - 56);
+    ctx.strokeRect(28, 28, DW - 56, DH - 56);
 
     const label = ZONE_LABELS[zone];
     const english = getUiLanguage() === 'en-US';
@@ -237,10 +250,10 @@ function zonePlaqueTexture(zone: InteriorZone): THREE.CanvasTexture {
     ctx.font = english
       ? '600 66px "Segoe UI", Arial, sans-serif'
       : '600 96px "Songti SC", "STSong", "SimSun", serif';
-    ctx.fillText(english ? label.en : label.zh, W / 2, H / 2 - 16);
+    ctx.fillText(english ? label.en : label.zh, DW / 2, DH / 2 - 16);
     ctx.fillStyle = 'rgba(201,162,74,0.72)';
     ctx.font = '600 30px "Segoe UI", Arial, sans-serif';
-    ctx.fillText(english ? label.zh : label.en, W / 2, H / 2 + 62);
+    ctx.fillText(english ? label.zh : label.en, DW / 2, DH / 2 + 62);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -354,6 +367,15 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   plaque.position.set(0, 4.6, -D / 2 + 0.26);
   group.add(plaque);
   let plaqueTex: THREE.CanvasTexture | null = null;
+  /**
+   * 已应用的殿（`present` 的幂等键）。
+   *
+   * <p>走到殿前 15 米时 `city-hall-warm` 会先 `present` 一次（把陈设、匾额、幕布
+   * 都画好并送上 GPU），进殿时同一个 spec 再调一次——**必须直接跳过**。否则进殿
+   * 那一下重画贴图：旧纹理被 dispose、新纹理等下一次渲染才上传，预热的成果当场
+   * 作废，还会白卡一下。</p>
+   */
+  let appliedKey: string | null = null;
 
   /* ---------------------------------------------------------------- 分区门额 */
   /* 门洞上方、朝向厅内：回头即可读到「皇城 / 内城 / 外城」，与门外庭院一起
@@ -416,6 +438,19 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   return {
     group,
     present(spec: InteriorSpec) {
+      /* 幂等：同一座殿再 present 只复位灯与香（玩家上次可能把灯拨暗了、把香点上了），
+         重活——重画匾额/门额贴图、重建陈设、重绘门外幕布、换分区配色——全部跳过。
+         「按 spec 判等」而不是「按 nodeKey」：换语言后匾额上的字要跟着变。 */
+      const key = `${spec.nodeKey}|${spec.name}|${spec.sub ?? ''}|${spec.accent ?? 0}`;
+      const theme = interiorTheme(spec.nodeKey);
+      const look = interiorLook(theme);
+      if (key === appliedKey) {
+        lights.applyLook(look);
+        setIncense(false);
+        return;
+      }
+      appliedKey = key;
+
       // 匾额：换殿就重画一张，旧纹理显式 dispose（CanvasTexture 不会自己回收）
       plaqueTex?.dispose();
       plaqueTex = plaqueTexture(spec.name, spec.sub ?? '');
@@ -428,7 +463,6 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       M.textile.color.setHex(0x6e2a24).lerp(new THREE.Color(accent), 0.25);
 
       // 主题：同一间厅换「内脏」——陈设、庭院背景、光色、格扇透光色
-      const theme = interiorTheme(spec.nodeKey);
       if (!currentTheme || currentTheme.key !== theme.key) {
         rebuildProps(theme);
         currentTheme = theme;
@@ -438,7 +472,6 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       /* 门外庭院与分区门额：同一座厅，靠墙色 / 瓦色 / 门额回答「这是哪一区」。
          分区四色与格扇色在 interior-schema.ts 的 ZONE_STYLES 里（P5.1 第一片），
          渲染器不再自己记配色——改皇城院墙颜色只需动那张表。 */
-      const look = interiorLook(theme);
       M.court.stone.color.setHex(look.court.stone);
       M.court.wall.color.setHex(look.court.wall);
       M.court.roof.color.setHex(look.court.roof);

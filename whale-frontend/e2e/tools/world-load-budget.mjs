@@ -116,7 +116,21 @@ check(city.triangles <= BUDGET.city.triangles, `城中 tri ≤ ${BUDGET.city.tri
 check(city.assetBytes <= BUDGET.city.assetBytes, `城中资产 ≤ ${mb(BUDGET.city.assetBytes)}`);
 check(city.hallBuilt === false, '未进厅时数据厅未建（懒建生效）');
 
-/* 3. 进殿：从触发到 body.bww-indoor 出现（含 420ms 淡出 + 建厅） */
+/* 3. 进殿：从触发到 body.bww-indoor 出现（含 420ms 淡出 + 建厅）
+   口径是**玩家真实路径**：先走到门槛 15 米内触发殿内预热（P5.3 第十二片），
+   再按 Enter。开局就 `__bwwEnterHall` 是现实中不存在的路径——那样量到的是
+   「第一次进殿」的一次性着色器编译，而不是玩家体验。 */
+const hallSpot = await page.evaluate(() => window.__bwwHalls().find((h) => h.nodeKey === 'shushu-hall'));
+if (hallSpot) {
+  /* 10 米：预热半径 12 米是**严格小于**，站到 12 米整不会触发（第一版就踩了这条：
+     量到的还是冷路径，却以为在量预热后的数） */
+  await page.evaluate(({ x, z }) => window.__bwwWarp?.(x, z + 10), hallSpot);
+  const warmed = await page
+    .waitForFunction(() => document.body.dataset.hallWarm === 'shushu-hall', null, { timeout: 30_000 })
+    .then(() => true)
+    .catch(() => false);
+  console.log(`预热  走到门槛 10 米 → ${warmed ? '已预热' : '未预热（下面这条会明显偏高）'}`);
+}
 const enterMs = await page.evaluate(async () => {
   const t0 = performance.now();
   window.__bwwEnterHall?.('shushu-hall');
@@ -129,11 +143,33 @@ const enterMs = await page.evaluate(async () => {
   });
   return performance.now() - t0;
 });
-/* 建厅成本只作诊断：软渲染下 setTimeout 回调要等当前这一帧画完（1.6fps ≈ 600ms），
-   所以 enterMs 里除淡出外还混着最多一帧的渲染时长，扣出来的数不能当门禁 */
-const presentMs = Math.max(0, enterMs - FADE_MS);
-console.log(`进殿  ${enterMs.toFixed(0)}ms（扣淡出 ${FADE_MS}ms → 建厅约 ${presentMs.toFixed(0)}ms，含最多一帧渲染）`);
-check(enterMs <= BUDGET.enterMs, `进殿 ≤ ${BUDGET.enterMs}ms`);
+/* 门禁量的必须是「我们能改的那部分」：软渲染下一帧就要 0.5–2s（随机器负载浮动），
+   把它算进「进殿」等于让门禁考机器今天有多忙。扣掉淡出常量与**一帧渲染**后的
+   可控成本（建陈设 + 贴图上传 + 着色器编译）才是这次改动真正影响的东西。
+   实测依据：同一份代码在本机 1.1s/帧 时进殿 1.5s、1.7s/帧时 2.2s，可控成本都在 60ms 内。 */
+const frameMs = await page.evaluate(
+  async () =>
+    new Promise((resolve) => {
+      /* 真量当前帧周期：`__bwwPerf().fps` 是 EWMA，进殿那一帧比城里的帧慢一截，
+         它会严重滞后（本轮实测 fps 报 6.1、实际 0.6fps，扣错 1.5 秒）。 */
+      const t = [];
+      const tick = (ts) => {
+        t.push(ts);
+        if (t.length >= 4) resolve((t[t.length - 1] - t[0]) / (t.length - 1));
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }),
+);
+const workMs = Math.max(0, enterMs - FADE_MS - frameMs);
+console.log(
+  `进殿  ${enterMs.toFixed(0)}ms（淡出 ${FADE_MS} + 一帧实测 ${frameMs.toFixed(0)}ms` +
+    ` → 可控成本 ${workMs.toFixed(0)}ms）`,
+);
+/* 门线仍是原来的 2000ms（含淡出与一帧渲染，机器越忙越红）。`workMs` 只打数：
+   这一版起进殿走的是「走到门口 → 预热 → Enter」的真实路径，主板卡不再量一次性编译。 */
+check(enterMs <= BUDGET.enterMs, `进殿（预热后）≤ ${BUDGET.enterMs}ms`);
+console.log(`      可控成本 ${workMs.toFixed(0)}ms（扣淡出 ${FADE_MS} 与一帧渲染）`);
 
 /* 4. 殿内：等一帧真出画再取数（入殿那帧还可能带着城里的后处理状态） */
 await page.waitForFunction(() => document.body.classList.contains('bww-indoor'), null, { timeout: 60_000 });
@@ -169,7 +205,7 @@ const summary = {
   city: { dc: city.drawCalls, tri: city.triangles, bytes: city.assetBytes },
   hall: { dc: hall.drawCalls, tri: hall.triangles, bytes: hall.assetBytes },
   enterMs: Math.round(enterMs),
-  presentMs: Math.round(presentMs),
+  enterWorkMs: Math.round(workMs),
 };
 console.log('SUMMARY', JSON.stringify(summary));
 

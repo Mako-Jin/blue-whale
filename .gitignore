@@ -103,6 +103,8 @@ docker-compose.override.yml
 /whale-frontend/tmp/
 # e2e 工具里 OUT 是 cwd 相对的 tmp/xxx，从 e2e/ 目录跑就落在 e2e/tmp/
 /whale-frontend/e2e/tmp/
+# 直接从 e2e/tools 跑脚本时 OUT 会落在 e2e/tools/tmp/（下面三种跑法都合法，产物一律不入库）
+/whale-frontend/e2e/tools/tmp/
 /whale-frontend/.toolchains/tmp/
 # Derby 运行日志（*.log 已覆盖，显式登记避免规则调整后遗漏）
 derby.log

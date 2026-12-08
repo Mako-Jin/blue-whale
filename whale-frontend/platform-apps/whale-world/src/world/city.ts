@@ -144,9 +144,11 @@ import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
   entryNear,
+  entryToIndoor,
   screenForHall,
   type HallEntry,
 } from './city-hall-entries';
+import { createHallWarm } from './city-hall-warm';
 import { createCityWalk } from './city-walk';
 import { createCityTeleport } from './city-teleport';
 import { createCityNightShows } from './city-night-shows';
@@ -1504,19 +1506,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
    * <p>编排本身在 `city-indoor-session`（P5.2 第八片）；这里只把门槛翻译成
    * 已本地化的殿名与副题——殿内匾额要跟当前语言走。</p>
    */
-  function enterHall(entry: HallEntry) {
-    indoorSession.enter({
-      nodeKey: entry.nodeKey,
-      name: cityName(entry.nodeKey, entry.name),
-      sub: citySub(entry.nodeKey, entry.sub),
-      accent: entry.accent,
-    });
-  }
+  const enterHall = (entry: HallEntry) => indoorSession.enter(entryToIndoor(entry));
 
   /** 出殿：遮罩 → 回到进殿前的落脚点 → 屏风搬回原位 → 开遮罩 */
-  function exitHall() {
-    indoorSession.exit();
-  }
+  const exitHall = () => indoorSession.exit();
 
   /* ==========================================================================
    * 13. HUD
@@ -1800,6 +1793,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       }
     },
   });
+  const hallWarm = createHallWarm({
+    interior,
+    renderer,
+    scene,
+    renderScope,
+    player,
+    indoor: () => indoorSession.active(),
+  });
   /* 自动寻路的场景侧装配见 city-walk.ts（寻路边界必须与 updatePlayer 的 clamp
      取同一个数 OUTER - 4；落点水膜抬 12cm 才压得过三层路面——两条理由写在那儿）。
      这里只注入玩家、提示与场景句柄，行走状态机与算路各自有单测。 */
@@ -1945,9 +1946,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     screenTitleOf,
   });
 
-  function updateLabels() {
-    portalLabels.update();
-  }
+  const updateLabels = () => portalLabels.update();
 
   function updateHUD() {
     cityHud.update({
@@ -2015,6 +2014,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const dt = Math.min(rawDt, 0.05);
     clock.t += dt;
     renderer.info.reset();
+    hallWarm.tick(); // 殿内预热：门槛 12 米内先把该殿陈设与着色器备好（预热帧自还会计数）
     /* 本帧门控一次算清（city-frame-gate.ts）：这些状态在本帧内不会变 */
     const gates = frameGates({
       indoor: indoorSession.active(),
