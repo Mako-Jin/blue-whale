@@ -143,6 +143,16 @@ whale:
       heartbeat-seconds: ${WHALE_IM_WS_HEARTBEAT_SECONDS:30}
       # 在线状态 TTL（秒）
       presence-ttl-seconds: ${WHALE_IM_WS_PRESENCE_TTL_SECONDS:90}
+    # 内容安全：敏感词命中即拒绝发送；词库为空表示不拦截
+    security:
+      sensitive-word-enabled: ${WHALE_IM_SECURITY_SENSITIVE_WORD_ENABLED:true}
+      sensitive-words: ${WHALE_IM_SECURITY_SENSITIVE_WORDS:}
+    # 热表归档：默认关闭，打开前需确认历史消息保留期
+    archive:
+      enabled: ${WHALE_IM_ARCHIVE_ENABLED:false}
+      retention-days: ${WHALE_IM_ARCHIVE_RETENTION_DAYS:90}
+      batch-size: ${WHALE_IM_ARCHIVE_BATCH_SIZE:500}
+      cron: ${WHALE_IM_ARCHIVE_CRON:0 30 3 * * ?}
     # 世界频道（3D 王城同屏转发）：以下默认值原先只写在 @Value 里，运维看不到可调项
     world:
       # 兴趣区半径（米）：超出该距离的人不进包

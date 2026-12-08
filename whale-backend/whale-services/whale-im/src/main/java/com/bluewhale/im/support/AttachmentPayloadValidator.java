@@ -50,6 +50,26 @@ public class AttachmentPayloadValidator {
     private static final Set<String> IMAGE_MIME_WHITELIST = Set.of(
             "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp");
 
+    /**
+     * 文件消息允许的 MIME 白名单。
+     *
+     * <p>文件只做下载、不按 MIME 内联渲染，但客户端传来的 {@code contentType} 不可信，
+     * 这里做纵深防御：只放行常见文档、压缩包与位图，HTML/SVG/可执行文件一律拒绝。
+     * 真实 MIME 由 {@code whale-file} 上传时校验，本层是第二道闸。</p>
+     */
+    private static final Set<String> FILE_MIME_WHITELIST = Set.of(
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-powerpoint",
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            "text/plain", "text/csv", "text/markdown",
+            "application/zip", "application/x-zip-compressed",
+            "application/vnd.rar", "application/x-7z-compressed", "application/gzip",
+            "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp");
+
     private final ObjectMapper objectMapper;
 
     /**
@@ -96,20 +116,25 @@ public class AttachmentPayloadValidator {
     }
 
     /**
-     * 图片消息的 MIME 白名单校验；未填 {@code contentType} 时放行（客户端可不带）。
+     * 附件 MIME 白名单校验；未填 {@code contentType} 时放行（客户端可不带）。
      *
-     * <p>文件消息不限 MIME：附件只做下载，不按 MIME 内联渲染。</p>
+     * <p>图片与文件各有一张白名单：图片额外拒绝 SVG 等脚本载体，文件只放行常见文档类型。</p>
      *
      * @param contentType 内容类型（IMAGE / FILE）
      * @param mime        MIME（可空）
      */
     private static void assertAllowedMime(String contentType, String mime) {
-        if (!TYPE_IMAGE.equals(contentType) || mime == null) {
+        if (mime == null) {
             return;
         }
-        if (!IMAGE_MIME_WHITELIST.contains(mime.toLowerCase(Locale.ROOT))) {
+        String normalized = mime.toLowerCase(Locale.ROOT);
+        if (TYPE_IMAGE.equals(contentType) && !IMAGE_MIME_WHITELIST.contains(normalized)) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.attachment.image-type-invalid",
                     "图片附件的 contentType 不受支持");
+        }
+        if (TYPE_FILE.equals(contentType) && !FILE_MIME_WHITELIST.contains(normalized)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "im.attachment.file-type-invalid",
+                    "文件附件的 contentType 不受支持");
         }
     }
 

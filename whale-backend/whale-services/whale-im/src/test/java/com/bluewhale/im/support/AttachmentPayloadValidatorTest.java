@@ -76,12 +76,31 @@ class AttachmentPayloadValidatorTest {
     }
 
     @Test
-    @DisplayName("文件消息不限 MIME：pdf 等任意类型照常通过")
-    void shouldAllowAnyMimeForFileMessages() {
+    @DisplayName("文件消息：常见文档类型放行")
+    void shouldAllowWhitelistedMimeForFileMessages() {
         String normalized = validator.validateAndNormalize("FILE",
                 "{\"fileId\":\"9\",\"contentType\":\"application/pdf\"}");
 
         assertTrue(normalized.contains("application/pdf"));
+    }
+
+    @Test
+    @DisplayName("文件消息：可执行文件/HTML 等非白名单 MIME 拒绝")
+    void shouldRejectDangerousFileMime() {
+        assertThrows(BizException.class, () -> validator.validateAndNormalize("FILE",
+                "{\"fileId\":\"9\",\"contentType\":\"application/x-msdownload\"}"));
+        assertThrows(BizException.class, () -> validator.validateAndNormalize("FILE",
+                "{\"fileId\":\"9\",\"contentType\":\"text/html\"}"));
+        assertThrows(BizException.class, () -> validator.validateAndNormalize("FILE",
+                "{\"fileId\":\"9\",\"contentType\":\"image/svg+xml\"}"));
+    }
+
+    @Test
+    @DisplayName("文件消息：未填 MIME 时不做白名单判定")
+    void shouldAllowFileWithoutMime() {
+        String normalized = validator.validateAndNormalize("FILE", "{\"fileId\":\"9\"}");
+
+        assertTrue(!normalized.contains("contentType"));
     }
 
     @Test

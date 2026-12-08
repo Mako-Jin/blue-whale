@@ -15,6 +15,7 @@ import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AttachmentPayloadValidator;
 import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.support.ImRateLimiter;
+import com.bluewhale.im.support.SensitiveWordFilter;
 import com.bluewhale.im.vo.MessagePageVO;
 import com.bluewhale.im.vo.MessageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
@@ -107,6 +108,8 @@ public class ImMessageService {
 
     private final ImRateLimitProperties rateLimitProperties;
 
+    private final SensitiveWordFilter sensitiveWordFilter;
+
     /** 允许撤回的时间窗口（秒），自消息落库起算 */
     private final long recallWindowSeconds;
 
@@ -123,6 +126,7 @@ public class ImMessageService {
      * @param rateLimiter         限流器
      * @param metrics             业务指标
      * @param rateLimitProperties 限流配置
+     * @param sensitiveWordFilter 敏感词校验
      * @param recallWindowSeconds 撤回时限（秒）
      */
     public ImMessageService(ImMessageMapper messageMapper, ImConversationMapper conversationMapper,
@@ -130,6 +134,7 @@ public class ImMessageService {
                             MessageSeqAllocator seqAllocator, ImMessageBroadcaster broadcaster,
                             AttachmentPayloadValidator attachmentValidator, ImRateLimiter rateLimiter,
                             ImMetrics metrics, ImRateLimitProperties rateLimitProperties,
+                            SensitiveWordFilter sensitiveWordFilter,
                             @Value("${whale.im.recall-window-seconds:120}") long recallWindowSeconds) {
         this.messageMapper = messageMapper;
         this.conversationMapper = conversationMapper;
@@ -141,6 +146,7 @@ public class ImMessageService {
         this.rateLimiter = rateLimiter;
         this.metrics = metrics;
         this.rateLimitProperties = rateLimitProperties;
+        this.sensitiveWordFilter = sensitiveWordFilter;
         this.recallWindowSeconds = recallWindowSeconds;
     }
 
@@ -180,6 +186,7 @@ public class ImMessageService {
         if (existing != null) {
             return existing;
         }
+        sensitiveWordFilter.check(request.getContentType(), request.getContent());
         requireWithinRateLimit(conversationId, userId);
         ImMessagePo message = insertWithRetry(conversation, userId, request);
         touchConversation(conversationId, message.getSeq(), message.getId());

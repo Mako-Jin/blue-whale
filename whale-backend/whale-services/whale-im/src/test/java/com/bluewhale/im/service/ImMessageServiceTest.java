@@ -14,6 +14,7 @@ import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AttachmentPayloadValidator;
 import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.support.ImRateLimiter;
+import com.bluewhale.im.support.SensitiveWordFilter;
 import com.bluewhale.im.vo.MessagePageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -86,9 +87,11 @@ class ImMessageServiceTest {
 
     private final ImRateLimitProperties rateLimitProperties = new ImRateLimitProperties();
 
+    private final SensitiveWordFilter sensitiveWordFilter = mock(SensitiveWordFilter.class);
+
     private final ImMessageService service = new ImMessageService(
             messageMapper, conversationMapper, memberMapper, guard, seqAllocator, broadcaster,
-            attachmentValidator, rateLimiter, metrics, rateLimitProperties, 120L);
+            attachmentValidator, rateLimiter, metrics, rateLimitProperties, sensitiveWordFilter, 120L);
 
     /**
      * 附件校验默认原样放行，避免影响非附件用例的断言。

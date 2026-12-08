@@ -1,6 +1,8 @@
 package com.bluewhale.im.controller;
 
 import com.bluewhale.auth.sdk.annotation.RequirePermission;
+import com.bluewhale.common.audit.annotation.AuditLog;
+import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.im.dto.AddMembersRequest;
@@ -141,6 +143,8 @@ public class ImConversationController {
      * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
      * @return 空结果
      */
+    @AuditLog(module = "whale-im", operation = "撤回消息", type = OperateType.DELETE,
+            targetType = "im_message", targetId = "#messageId")
     @PostMapping("/{id}/messages/{messageId}/recall")
     public Result<Void> recall(@PathVariable Long id,
                                @PathVariable Long messageId,
@@ -195,6 +199,8 @@ public class ImConversationController {
      * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
      * @return 空结果
      */
+    @AuditLog(module = "whale-im", operation = "移除群成员", type = OperateType.DELETE,
+            targetType = "im_conversation_member", targetId = "#userId")
     @DeleteMapping("/{id}/members/{userId}")
     public Result<Void> removeMember(@PathVariable Long id,
                                      @PathVariable Long userId,
@@ -224,6 +230,8 @@ public class ImConversationController {
      * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
      * @return 空结果
      */
+    @AuditLog(module = "whale-im", operation = "转让群主", type = OperateType.UPDATE,
+            targetType = "im_conversation", targetId = "#id")
     @PostMapping("/{id}/transfer")
     public Result<Void> transfer(@PathVariable Long id,
                                  @Valid @RequestBody TransferOwnerRequest request,
@@ -239,6 +247,8 @@ public class ImConversationController {
      * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
      * @return 空结果
      */
+    @AuditLog(module = "whale-im", operation = "解散群聊", type = OperateType.DELETE,
+            targetType = "im_conversation", targetId = "#id")
     @DeleteMapping("/{id}")
     public Result<Void> dissolve(@PathVariable Long id, HttpServletRequest httpRequest) {
         conversationService.dissolve(id, UserContext.requireUserId(httpRequest));
@@ -253,6 +263,8 @@ public class ImConversationController {
      * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
      * @return 空结果
      */
+    @AuditLog(module = "whale-im", operation = "切换群机器人", type = OperateType.UPDATE,
+            targetType = "im_conversation", targetId = "#id")
     @PostMapping("/{id}/bot")
     public Result<Void> toggleBot(@PathVariable Long id,
                                   @Valid @RequestBody BotToggleRequest request,
