@@ -28,6 +28,7 @@ import { createCityMaterials, makeBox, makeMaterial } from './city-materials';
 import { disposeCity } from './city-dispose';
 import { installPointerControls } from './city-pointer';
 import { TALK_RANGE, createTalkAction, findNearestNpc } from './city-npc-talk';
+import { createHallOpener } from './city-hall-focus';
 import { buildGuideStopSources, createGuideHud } from './city-guide-hud';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
@@ -1310,22 +1311,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   const keys = new Set();
 
-  /** 开数据厅：默认开第一厅；玩家站在某殿坊前时优先开那一厅（已开卡且最近的） */
-  function openNearestDataHall() {
-    let idx = 0;
-    const cards = [...metrics.cards.keys()];
-    let best = Infinity;
-    for (const p of PALACES) {
-      const at = cards.indexOf(p.nodeKey);
-      if (at < 0) continue;
-      const dist = Math.hypot(player.pos.x - p.x, player.pos.z - p.z);
-      if (dist < best) {
-        best = dist;
-        idx = at;
-      }
-    }
-    dataHall?.open(idx);
-  }
+  /** 开数据厅：默认第一厅；站在某殿坊前时优先开那一厅（已开卡且最近的）。
+      选厅口径（返回的是卡片序号、不是宫殿序号；没开卡的殿要跳过而不是回第一厅）
+      全在 city-hall-focus.ts（有单测）。卡片键名每次现取——它会随权限与刷新变。 */
+  const openNearestDataHall = createHallOpener({
+    cardKeys: () => [...metrics.cards.keys()],
+    palaces: PALACES,
+    playerPos: () => player.pos,
+    open: (index) => dataHall?.open(index),
+  });
 
   /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 25 个动作接到具体对象上 */
   const keyHandlers: KeyHandlers = {
