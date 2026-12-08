@@ -476,7 +476,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 
 | 编号 | 任务 | 产出 | 验收 | 依赖 |
 |---|---|---|---|---|
-| P5.1 | 内景数据驱动 | ✅ `interior-schema.ts`（主题校验 + 分区样式 + 灯架 + `INTERIOR_SHELL` 几何参数）、`interior-shell.ts`（壳几何/材质/碰撞盒）、`interior-lights.ts`（灯罩/光源/拨灯）（2026-12-08） | ✅ 主题/分区样式/灯架/几何参数全部数据化；`interior.ts` 1,086 → 524 行，新增一殿只加一条主题记录 | P0.3 |
+| P5.1 | 内景数据驱动 | ✅ `interior-schema.ts`（主题校验 + 分区样式 + 灯架 + `INTERIOR_SHELL` 几何参数）、`interior-shell.ts`（壳几何/材质/碰撞盒）、`interior-lights.ts`（灯罩/光源/拨灯）；三座殿已用上 `brightness`（藏书 0.8 / 典籍 0.8 / 观星 0.7）（2026-12-08） | ✅ 主题/分区样式/灯架/几何/亮度五件全在数据层；`interior.ts` 1,086 → 524 行，新增一殿只加一条主题记录 | P0.3 |
 | P5.2 | 拆分 `city.ts` | 目标 <2,000 行（现 2,437，判断面已收官），`@ts-nocheck` 与文件级 `eslint-disable` 已移除（2026-12-08） | ✅ tsc/eslint 已覆盖全部渲染代码 | — |
 | P5.3 | 资产加载优化 | 进门 15m 预加载、LOD、Draco/meshopt、纹理图集 | 首屏与进殿预算达标 | P0.4 |
 | P5.4 | 室内按需构建/销毁 | 单室内驻留 + LRU 缓存 2 间 | 反复进出 20 次显存回基线 | P5.3 |
@@ -545,6 +545,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 56 | `interior-schema` 灯架（P5.1 第二片） | `DEFAULT_LIGHT_RIG` 两档灯架 + `interiorLightRig()` 按主题 `brightness` 缩放拨亮档（拨暗不缩放）+ 系数夹紧与校验 | ✅ 已完成（单测补到 30 例；32 条主题一条未改、视觉不变；`interior.ts` 三处光源与 `setLights()` 改吃灯架；`world-indoor-smoke` 19 项全过；2026-12-08） |
 | 57 | `interior-shell.ts`（P5.1 第三片） | 把建厅段整体搬出：材质 + 合批几何（10 个静态 mesh）+ 门扇 + 耳房 + 碰撞盒 18 个；几何参数收进 `INTERIOR_SHELL` + `validateInteriorShell` + `eastRoomRect`/`sideDeskRect` | ✅ 已拆（14 例壳单测 + schema 补 7 例，共 131 文件 / 992 例；`interior.ts` 1,081 → 578；顺带修掉门扇/格扇几何从不 dispose 的泄漏；`world-indoor-smoke` 19 项全过，殿内 DC 114 / tri 371,119 与改前一字不差；目录形态改为平铺命名，理由记在 devlog；2026-12-08） |
 | 58 | `interior-lights.ts`（P5.1 第四片） | 灯罩 + 两盏灯架点光 + 屏风洗墙灯 + 环境光 + `setLights()` 整体搬出；灯架以 getter 传入（换殿不必复制两档数值），`applyLook()` 一次落色并拨亮 | ✅ 已拆（9 例单测，共 132 文件 / 1001 例；`interior.ts` 578 → 524；`world-indoor-smoke` 19 项全过、DC 114 / tri 371,119 不变；新增 `world-indoor-lamp.mjs` 真页面走查：按 E 画面亮度 118.03 → 46.29 → 101.35；2026-12-08） |
+| 59 | 亮度分级定值（P5.1 收尾） | 藏书阁 0.8 / 典籍阁 0.8 / 观星台 0.7；其余 29 条不动，名单登记进单测 | ✅ 已完成（`interior-themes.test.ts` 新增登记断言，共 1002 例；新增 `world-indoor-brightness.mjs` 走查：数枢 113.70 / 藏书 96.15 / 典籍 96.14，比值 0.846；`world-indoor-smoke` 19 项全过、DC/tri 不变；2026-12-08） |
 
 每拆一块都以「新模块无 `@ts-nocheck` + 全量 test/build/lint 通过」为收口；
 `city.ts` 的类型开关已全部摘除（第 47 片），**余下的目标是 <2,000 行**：下一批拆「建城装配段」

@@ -138,6 +138,8 @@ export const INTERIOR_THEMES: Record<string, InteriorTheme> = {
     '藏书万卷 · 书格',
     ['archiveScrolls', 'bookStacks', 'documentRacks'],
     'royal-court',
+    /* 藏书阁避光：纸墨怕晒，进来该比别的殿暗一档，眼睛要"适应"一下才看得清书格 */
+    { brightness: 0.8 },
   ),
   'shichen-hall': make(
     'shichen-hall',
@@ -180,6 +182,8 @@ export const INTERIOR_THEMES: Record<string, InteriorTheme> = {
     '典籍存档 · 卷轴',
     ['archiveScrolls', 'bookStacks'],
     'royal-garden',
+    /* 与藏书阁同口径：都是纸墨库房，暗一档 */
+    { brightness: 0.8 },
   ),
   'yuheng-pavilion': make(
     'yuheng-pavilion',
@@ -309,6 +313,8 @@ export const INTERIOR_THEMES: Record<string, InteriorTheme> = {
     {
       ambient: 0xcfe0ff,
       lamp: 0xffd9a0,
+      /* 观星要暗适应：灯全开就看不见星象盘了，比别的殿暗三成 */
+      brightness: 0.7,
     },
   ),
   'zhinang-stage': make('zhinang-stage', 'outer', '智囊院 · 讲席', ['lectern'], 'outer-street'),

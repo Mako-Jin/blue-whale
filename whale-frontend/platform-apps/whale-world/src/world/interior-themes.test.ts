@@ -105,6 +105,23 @@ describe('INTERIOR_THEMES 主题表', () => {
     }
   });
 
+  /* brightness 是"这殿该更暗"的唯一入口（P5.1）。钉两条：
+     ① 谁该暗是**登记在案**的，不能靠某次手滑给全城调暗；
+     ② 其余殿必须没有 brightness —— 默认 1 等于改造前的视觉，不该悄悄漂移。 */
+  it('该更暗的殿是登记在案的三座（藏书 / 典籍 / 观星），其余殿一律不写 brightness', () => {
+    const dim = Object.entries(INTERIOR_THEMES)
+      .filter(([, theme]) => theme.brightness !== undefined)
+      .map(([key]) => key)
+      .sort();
+    expect(dim).toEqual(['cangshu-hall', 'dianji-pavilion', 'guanxing-stage']);
+    for (const key of ['cangshu-hall', 'dianji-pavilion']) {
+      // 纸墨库房：暗一档就够，别暗到看不见书格
+      expect(INTERIOR_THEMES[key].brightness).toBe(0.8);
+    }
+    // 观星台最暗：灯全开看不见星象盘
+    expect(INTERIOR_THEMES['guanxing-stage'].brightness).toBe(0.7);
+  });
+
   it('未登记的 nodeKey 兜底为庶务厅，不抛异常也不空白', () => {
     const theme = interiorTheme('no-such-hall');
     expect(theme.key).toBe('fallback');
