@@ -101,6 +101,9 @@ const city = await page.evaluate(() => {
     textureBytes: budget.textureBytes,
     textures: budget.textures,
     top: budget.top,
+    /* 数据厅是懒建的（P5.3 第八片）：此刻玩家还在城里，厅本该**根本没建**。
+       若这条红了，说明有人把懒建改回"建城就建"，那 7.90MB（低画质 4.46MB）会悄悄回到首屏 */
+    hallBuilt: window.__bwwDataHall?.().hallBuilt ?? null,
   };
 });
 console.log(
@@ -111,6 +114,7 @@ console.log(`      体量前几名：${Object.entries(city.top).slice(0, 6).map(
 check(city.drawCalls <= BUDGET.city.drawCalls, `城中 DC ≤ ${BUDGET.city.drawCalls}`);
 check(city.triangles <= BUDGET.city.triangles, `城中 tri ≤ ${BUDGET.city.triangles.toLocaleString()}`);
 check(city.assetBytes <= BUDGET.city.assetBytes, `城中资产 ≤ ${mb(BUDGET.city.assetBytes)}`);
+check(city.hallBuilt === false, '未进厅时数据厅未建（懒建生效）');
 
 /* 3. 进殿：从触发到 body.bww-indoor 出现（含 420ms 淡出 + 建厅） */
 const enterMs = await page.evaluate(async () => {
