@@ -15,7 +15,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1';
+const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1&guest=1';
 const OUT = 'tmp/s5-shots';
 mkdirSync(OUT, { recursive: true });
 

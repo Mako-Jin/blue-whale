@@ -155,7 +155,8 @@ import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import { createWhalePet } from './whale-pet';
 import { createCityAmbient } from './city-ambient';
 import { createCityWhale } from './city-whale';
-import { plaqueTexture } from './textures';
+import { plaqueTexture, setPlaqueLazy } from './textures';
+import { createPlaqueLazy, type PlaqueLazyHandle } from './plaque-lazy';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
@@ -339,6 +340,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* 贴图档位（P5.3 第六片）：跟渲染档走，`?debug=1&tex=` 可覆盖（规则与单测在 texture-quality） */
   applyTextureQuality(quality, location.search);
+
+  /* 匾额懒建（P5.3 第九片）：规则与账目见 ./plaque-lazy。`?plaque=all` 关掉——
+     截图对照与需要确定性画面的既有 e2e 都靠这个开关，玩家路径默认开着。 */
+  setPlaqueLazy(new URLSearchParams(location.search).get('plaque') !== 'all');
 
   /* 调试自由漫游（仅 ?debug=1 暴露）：默认玩家被钳在 OUTER-4 城内 —— 城外河道、
    * 门楼外侧的机位拍不到。截图评审 / 探针需要出城时必须显式打开，否则会被
@@ -2052,6 +2057,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     } else {
       updatePlayer(dt);
     }
+    /* 匾额懒建（P5.3 第九片）：相机位置本帧已定，60 米内占位换真图；
+       进殿/屏风接管时也照跑——屏风前看完数回到街上，身边的匾不该还是深色板 */
+    plaqueLazy.update(camera);
     // 入座后浮出曲牌与进度；起身、进殿或切到别的场景时自动收起
     showHud.tick(dt, seat.isSeated() && !indoorSession.active());
     // 典籍面板：走远 34 米自动合上（进殿后坐标远在 400 米外，同样会收起）
@@ -2195,6 +2203,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   ];
   // 合批统计是排障信息：只在 ?debug=1 时打，正常进城不刷屏
   if (debugMode) console.warn('[world] static batch:', JSON.stringify(batchStats));
+  /* 匾额懒建驱动（P5.3 第九片）：必须在合批之后收集——合批会把同材质的网格并掉，
+     先收集会拿到一批已经不在场景里的 mesh，距离更新与换图都落不到实物上。 */
+  const plaqueLazy: PlaqueLazyHandle = createPlaqueLazy([palaceGroup, outerDecorGroup, districtGroup]);
   /* 起手相位 = 此刻的本地时间（原先写死 0.34≈08:10）。世界状态初始化时已取过一次，
      这里在建城（可能耗时一两秒）后再取一次，避免表在加载期就落后。 */
   world.time = dayFractionOf(new Date());
@@ -2269,6 +2280,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       interactiveMs: () => interactiveMs,
       contextLost: () => contextLost,
       pageHidden: () => document.hidden,
+      plaqueLazy: () => plaqueLazy.stats(),
     });
     /* 取景 / 相机 / 视角 / 射线探针（P5.2 第三十八片）：搬进 city-debug-camera.ts。
        `cam` 是同一个对象（改它就是改镜头），其余可变状态走 getter。 */

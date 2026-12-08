@@ -14,7 +14,7 @@
 
 import { chromium } from '@playwright/test';
 
-const BASE = process.env.BASE || 'http://127.0.0.1:8124/world/?debug=1';
+const BASE = process.env.BASE || 'http://127.0.0.1:8125/world/?debug=1&guest=1';
 const SCOPE = '[data-screen-id="hubu-erp"] ';
 
 const browser = await chromium.launch({

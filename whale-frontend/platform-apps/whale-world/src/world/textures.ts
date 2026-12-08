@@ -429,6 +429,75 @@ export function tuneSurfaces(root: THREE.Object3D): void {
 /** 匾额贴图的**设计坐标**（绘制代码一律按它写，实际像素按贴图档位缩） */
 export const PLAQUE_DESIGN = { w: 512, h: 200 } as const;
 
+/* ==========================================================================
+ * 匾额贴图懒建（P5.3 第九片）
+ *
+ * 为什么要懒：全城 32 块匾各一张 512×200（含 mip 533KB），合计 17.07MB，
+ * 是 `static-palace` 归属 16.67MB 的全部来源、也是整场单一归属里最大的一笔。
+ * 而匾额只有 5.4×2.1 米，FOV 52° 下屏幕高度约 `2324/d` 像素：
+ * 90 米外只有 26px、60 米外 39px —— **那个距离上字根本看不清**，
+ * 花 512px 去画它纯属浪费。懒建就是"看不清时先给占位，走近再画"。
+ *
+ * 为什么发占位而不是留空 map：`MeshBasicMaterial` 的 map 从无到有会改变
+ * program 的 cacheKey，触发 shader 重编译（首次靠近会明显卡一下）。占位
+ * 纹理让 map 始终存在，升级时只是换一张图，代价仅一次上传。
+ *
+ * 占位图不是纯色：8×4 里涂一条暗金横带，把"深底 + 金字"的平均亮度近似出来，
+ * 远景（60 米外）整城匾额的平均色因此与真图接近，升级那一下不容易被看出来。
+ * ========================================================================== */
+
+/** 懒建时占位图的近似色（与 {@link paintPlaqueTexture} 的底色/字色同源） */
+const PLAQUE_PLACEHOLDER = { w: 8, h: 4 } as const;
+
+/** 一张待画的匾：材质里挂的是占位图，真图等玩家走近再画 */
+export interface PlaquePending {
+  text: string;
+  bg: string;
+  fg: string;
+}
+
+/** 占位纹理 → 待画信息。懒建关着时这张表恒空 */
+const plaquePending = new Map<THREE.Texture, PlaquePending>();
+let plaqueLazy = false;
+
+/**
+ * 开/关匾额懒建。
+ *
+ * <p>必须在**建城之前**调，只影响之后 `plaqueTexture()` 返回什么：开着发占位，
+ * 关着照旧直接画。`?plaque=all` 走的就是关（截图对照 / 既有 e2e 要确定性画面）。</p>
+ */
+export function setPlaqueLazy(on: boolean): void {
+  plaqueLazy = on;
+}
+
+/**
+ * 清空待画登记表。
+ *
+ * <p>登记表是模块级单例，一局跑完（或单测换用例、热重建）不清就是旧账：
+ * 上一局的占位纹理留在表里，下一局的驱动会读到错位的 total。运行时只有一局
+ * 建一次城，所以只有测试与重建需要它。</p>
+ */
+export function resetPlaques(): void {
+  plaquePending.clear();
+}
+
+/** 待画清单。懒建驱动按 `mesh.material.map` 反查它 —— 纹理对象本身就是索引 */
+export function pendingPlaques(): ReadonlyMap<THREE.Texture, PlaquePending> {
+  return plaquePending;
+}
+
+/**
+ * 取走一块待画匾（取走即从清单移除，防重复画）。
+ *
+ * <p>驱动升级时用它而不是先 `get` 再 `delete`：登记表是模块级单例，读写必须
+ * 收口在同一处，两条驱动（或多开一局）才不会互相踩。</p>
+ */
+export function takePlaque(tex: THREE.Texture): PlaquePending | undefined {
+  const info = plaquePending.get(tex);
+  if (info) plaquePending.delete(tex);
+  return info;
+}
+
 /**
  * 生成匾额贴图（自 city.ts 抽出）。
  *
@@ -440,6 +509,43 @@ export const PLAQUE_DESIGN = { w: 512, h: 200 } as const;
  * 绘制坐标一个不用改——开头 `setTransform` 把整幅画缩下去即可。</p>
  */
 export function plaqueTexture(text: string, bg = '#221a15', fg = '#d8b45a'): THREE.CanvasTexture {
+  if (plaqueLazy) {
+    const tex = new THREE.CanvasTexture(plaquePlaceholderCanvas(bg, fg));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    plaquePending.set(tex, { text, bg, fg });
+    return tex;
+  }
+  return paintPlaqueTexture(text, bg, fg);
+}
+
+/** 8×4 占位：深底 + 中间两条暗金横带，近似真匾的平均亮度 */
+function plaquePlaceholderCanvas(bg: string, fg: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = PLAQUE_PLACEHOLDER.w;
+  c.height = PLAQUE_PLACEHOLDER.h;
+  const ctx = c.getContext('2d');
+  if (!ctx) return c; // 拿不到上下文就只能给纯透明占位，不至于抛错
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, PLAQUE_PLACEHOLDER.w, PLAQUE_PLACEHOLDER.h);
+  // 字色压到三成亮度再混进去：真匾的金字只占画面一小部分，直接铺满会过亮
+  ctx.globalAlpha = 0.3;
+  ctx.fillStyle = fg;
+  ctx.fillRect(0, 1, PLAQUE_PLACEHOLDER.w, 2);
+  return c;
+}
+
+/**
+ * 画一张真匾（设计尺寸 × 当前贴图档位）。
+ *
+ * <p>懒建驱动在玩家走近时调它，把结果换到材质的 `map` 上；`plaqueTexture()`
+ * 在懒建关着时也走这里。绘制坐标全按 {@link PLAQUE_DESIGN} 写，开头
+ * `setTransform` 把整幅画缩到实际像素。</p>
+ */
+export function paintPlaqueTexture(
+  text: string,
+  bg = '#221a15',
+  fg = '#d8b45a',
+): THREE.CanvasTexture {
   const { w, h } = scaleTexPixels(PLAQUE_DESIGN.w, PLAQUE_DESIGN.h, textTextureScale());
   const c = document.createElement('canvas');
   c.width = w;

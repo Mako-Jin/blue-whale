@@ -24,6 +24,7 @@ const PROBE_NAMES = [
   '__bwwTex',
   '__bwwScene',
   '__bwwAssets',
+  '__bwwPlaques',
   '__bwwBudget',
 ];
 
@@ -91,6 +92,7 @@ function harness() {
     interactiveMs: () => interactiveMs,
     contextLost: () => contextLost,
     pageHidden: () => false,
+    plaqueLazy: () => ({ total: 4, built: 1, pending: 3, unmatched: 0, lastBuildMs: 2 }),
   });
 
   return {

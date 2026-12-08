@@ -24,6 +24,7 @@ import type { CityTune } from './city-tune';
 import { fpsOf, type FrameStats } from './frame-policy';
 import { estimateSceneBudget, listSceneAssets, type AssetListing, type SceneBudget } from './scene-budget';
 import { dumpSubtree, sceneStats } from './scene-probe';
+import type { PlaqueLazyStats } from './plaque-lazy';
 
 /** 画质档：与 `city.ts` 里的同名联合类型一致（low 直渲，mid/high 走后处理链） */
 export type RenderQuality = 'high' | 'mid' | 'low';
@@ -48,6 +49,13 @@ export interface RenderProbeDeps {
   contextLost: () => boolean;
   /** 页面是否在后台（rAF 停跑时 fps 不可信，探针要把这件事带出去） */
   pageHidden: () => boolean;
+  /**
+   * 匾额懒建读数（P5.3 第九片）。开场建城就存在，`?plaque=all` 时 `total` 为 0。
+   *
+   * <p>为什么不在这里直接读 `pendingPlaques()`：待画表是模块级单例，多开一局就会
+   * 串味；驱动句柄是每局的，读数跟着这一局走。</p>
+   */
+  plaqueLazy: () => PlaqueLazyStats;
 }
 
 /**
@@ -254,6 +262,15 @@ export function installRenderProbes(target: ProbeTarget, deps: RenderProbeDeps):
         : deps.scene;
       return listSceneAssets(root, limit);
     },
+    /**
+     * P5.3 第九片：匾额懒建读数。判「这一局开局时有没有真的只发占位」，
+     * 以及「走过之后还剩几块没画」。
+     *
+     * <p>三个数配着看：`total` 是开场登记的块数（`?plaque=all` 时为 0）、
+     * `built` 是已换真图、`pending` 是仍挂占位。`unmatched` 恒应为 0——非 0 说明
+     * 有匾的占位图没挂到任何网格上（合批吃掉或材质没进场景），那块匾会一直空着。</p>
+     */
+    __bwwPlaques: (): PlaqueLazyStats => deps.plaqueLazy(),
     __bwwBudget: (namePart?: string): BudgetReply => {
       const root = namePart
         ? (deps.scene.children.find((c) => (c.name || '').includes(namePart)) ?? deps.scene)

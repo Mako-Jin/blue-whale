@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs';
 const OUT = 'D:/BlueWhale/BlueWhale/.toolchains/tmp/s3-datahall';
 mkdirSync(OUT, { recursive: true });
 
-const BASE = process.env.BASE || 'http://127.0.0.1:8124/world/?debug=1';
+const BASE = process.env.BASE || 'http://127.0.0.1:8125/world/?debug=1&guest=1';
 const browser = await chromium.launch({
   channel: 'msedge',
   args: ['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
@@ -41,7 +41,9 @@ await page.addInitScript(() => {
 });
 
 await page.goto(BASE, { waitUntil: 'load', timeout: 60000 });
-await page.waitForTimeout(4000);
+/* 等探针装上：固定 sleep 在慢机上会抢跑（`__bwwDataHall is not a function`
+   不是数据厅坏了，是页面还没走到装探针那一步） */
+await page.waitForFunction(() => window.__bwwPerf?.().frames > 20, null, { timeout: 120000 });
 
 // 1) 探针齐备
 const probes = await page.evaluate(() => ({
