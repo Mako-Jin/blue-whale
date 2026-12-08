@@ -3,8 +3,8 @@ package com.bluewhale.im.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
-import com.bluewhale.im.entity.ImAgentRun;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImAgentRunPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.support.AgentStreamClient;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
@@ -53,7 +53,7 @@ class ImAgentRunServiceTest {
      */
     static {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, ImAgentRun.class);
+        TableInfoHelper.initTableInfo(assistant, ImAgentRunPo.class);
     }
 
     private final ImAgentRunMapper runMapper = mock(ImAgentRunMapper.class);
@@ -78,7 +78,7 @@ class ImAgentRunServiceTest {
         when(botService.botUserId()).thenReturn(BOT_USER_ID);
         when(chatService.appendMessage(anyLong(), anyLong(), anyString(), anyString(), anyString()))
                 .thenAnswer(invocation -> {
-                    ImMessage message = new ImMessage();
+                    ImMessagePo message = new ImMessagePo();
                     message.setId(MESSAGE_ID);
                     message.setConversationId(CONVERSATION_ID);
                     message.setContent(invocation.getArgument(4));
@@ -129,7 +129,7 @@ class ImAgentRunServiceTest {
     @Test
     @DisplayName("状态校验：不在待确认状态或非成员时拒绝")
     void shouldRejectWhenNotWaitingConfirmOrNotMember() throws Exception {
-        ImAgentRun running = waitingRun();
+        ImAgentRunPo running = waitingRun();
         running.setStatus("RUNNING");
         when(runMapper.selectById(RUN_ID)).thenReturn(running);
 
@@ -166,7 +166,7 @@ class ImAgentRunServiceTest {
     @Test
     @DisplayName("轨迹查询：轨迹缺失或损坏时降级为空集合")
     void shouldDegradeTraceWhenMalformed() {
-        ImAgentRun run = finishedRun();
+        ImAgentRunPo run = finishedRun();
         run.setToolTraceJson("not-json");
         when(runMapper.selectById(RUN_ID)).thenReturn(run);
 
@@ -199,8 +199,8 @@ class ImAgentRunServiceTest {
      *
      * @return 运行记录
      */
-    private static ImAgentRun finishedRun() {
-        ImAgentRun run = waitingRun();
+    private static ImAgentRunPo finishedRun() {
+        ImAgentRunPo run = waitingRun();
         run.setStatus("SUCCESS");
         run.setToolTraceJson("{\"tools\":[{\"name\":\"knowledge_search\",\"status\":\"ok\"}],"
                 + "\"citations\":[{\"path\":\"docs/a.md\",\"line\":3}]}");
@@ -214,8 +214,8 @@ class ImAgentRunServiceTest {
      *
      * @return 运行记录
      */
-    private static ImAgentRun waitingRun() {
-        ImAgentRun run = new ImAgentRun();
+    private static ImAgentRunPo waitingRun() {
+        ImAgentRunPo run = new ImAgentRunPo();
         run.setId(RUN_ID);
         run.setConversationId(CONVERSATION_ID);
         run.setStatus("WAITING_CONFIRM");

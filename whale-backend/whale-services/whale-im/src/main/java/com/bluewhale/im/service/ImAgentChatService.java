@@ -2,10 +2,10 @@ package com.bluewhale.im.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.bluewhale.im.entity.ImAgentBinding;
-import com.bluewhale.im.entity.ImAgentRun;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImAgentBindingPo;
+import com.bluewhale.im.po.ImAgentRunPo;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentBindingMapper;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.mapper.ImConversationMapper;
@@ -32,7 +32,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.RejectedExecutionException;
 
 /**
  * 机器人回答编排：机器人会话收到用户消息后，调用 {@code whale-agent} 的 SSE 流式接口，
@@ -65,9 +64,6 @@ public class ImAgentChatService {
 
     /** 限流提示文案 */
     private static final String RATE_LIMIT_HINT = "提问过于频繁，请稍后再试";
-
-    /** 线程池饱和提示文案（消息已落库，仅本轮回答被降级） */
-    private static final String BUSY_HINT = "助手繁忙，本次回答未能开始，请稍后重试";
 
     /** 每分钟毫秒数（限流窗口） */
     private static final long MILLIS_PER_MINUTE = 60_000L;
@@ -188,7 +184,7 @@ public class ImAgentChatService {
      * @param message         已落库的用户消息
      * @param permissionCodes 当前用户权限码（透传智能体做权限校验）
      */
-    public void onUserMessage(ImMessage message, String permissionCodes) {
+    public void onUserMessage(ImMessagePo message, String permissionCodes) {
         if (message == null || !ImMessageService.SENDER_USER.equals(message.getSenderType())) {
             return;
         }
@@ -196,11 +192,11 @@ public class ImAgentChatService {
         if (!StringUtils.hasText(content)) {
             return;
         }
-        ImConversation conversation = conversationMapper.selectById(message.getConversationId());
+        ImConversationPo conversation = conversationMapper.selectById(message.getConversationId());
         if (conversation == null) {
             return;
         }
-        ImAgentBinding binding = resolveBinding(conversation, content);
+        ImAgentBindingPo binding = resolveBinding(conversation, content);
         if (binding == null) {
             return;
         }
@@ -216,53 +212,7 @@ public class ImAgentChatService {
             notifyRateLimited(conversationId);
             return;
         }
-        dispatch(conversationId, requestMessageId, userId, question, binding, permissionCodes);
-    }
-
-    /**
-     * 提交流式回答任务：线程池饱和时降级为提示，不向上抛异常。
-     *
-     * <p>队列打满时 {@code AbortPolicy} 抛 {@link RejectedExecutionException}；此时用户消息
-     * 已经落库并广播，若让异常冒泡到 Controller，客户端会收到 500 并重试——观感是
-     * 「消息发出去了却报错」。这里统一捕获：释放触发占位（允许重发再次触发）、
-     * 落一条系统提示并正常返回。</p>
-     *
-     * @param conversationId   会话ID
-     * @param requestMessageId 触发消息ID
-     * @param userId           提问用户ID
-     * @param question         问题文本
-     * @param binding          机器人绑定
-     * @param permissionCodes  网关注入的权限码
-     */
-    private void dispatch(Long conversationId, Long requestMessageId, Long userId, String question,
-                          ImAgentBinding binding, String permissionCodes) {
-        try {
-            executor.execute(() -> execute(conversationId, requestMessageId, userId, question, binding,
-                    permissionCodes));
-        } catch (RejectedExecutionException e) {
-            releaseTrigger(requestMessageId);
-            notifyBusy(conversationId);
-            log.warn("机器人线程池饱和，本轮降级为繁忙提示: conversationId={}, messageId={}",
-                    conversationId, requestMessageId);
-        }
-    }
-
-    /**
-     * 释放触发占位：线程池拒绝后允许重发消息再次触发（占位只防重复投递，不防失败重试）。
-     *
-     * <p>Redis 不可用时忽略——占位未写入时本就没有可释放的键。</p>
-     *
-     * @param messageId 触发消息ID
-     */
-    private void releaseTrigger(Long messageId) {
-        if (messageId == null) {
-            return;
-        }
-        try {
-            redisTemplate.delete(TRIGGER_KEY_PREFIX + messageId);
-        } catch (RuntimeException e) {
-            log.warn("机器人触发占位释放失败（忽略）: messageId={}", messageId, e);
-        }
+        executor.execute(() -> execute(conversationId, requestMessageId, userId, question, binding, permissionCodes));
     }
 
     /**
@@ -306,52 +256,13 @@ public class ImAgentChatService {
     /**
      * 限流提示：落一条 BOT 文本消息并广播，不创建运行记录。
      *
-     * <p>提示落库失败也必须吞掉：此时用户消息已经落库并广播，若让异常冒泡到发送接口，
-     * 客户端会收到 500 并重发——观感是「消息发成功了却报错」。</p>
-     *
      * @param conversationId 会话ID
      */
     private void notifyRateLimited(Long conversationId) {
+        ImMessagePo hint = appendMessage(conversationId, botService.botUserId(), SENDER_BOT,
+                CONTENT_TEXT, RATE_LIMIT_HINT);
+        broadcaster.broadcast(conversationId, ImMessageService.toVo(hint));
         log.info("提问触发限流: conversationId={}", conversationId);
-        notifyHint(conversationId, SENDER_BOT, RATE_LIMIT_HINT);
-    }
-
-    /**
-     * 繁忙提示：线程池饱和时落一条系统提示并广播。
-     *
-     * @param conversationId 会话ID
-     */
-    private void notifyBusy(Long conversationId) {
-        notifyHint(conversationId, SENDER_SYSTEM, BUSY_HINT);
-    }
-
-    /**
-     * 回答无法开始时的系统提示（运行记录都建不起来，或 `botUserId` 读不到）。
-     *
-     * @param conversationId 会话ID
-     */
-    private void notifyUnavailable(Long conversationId) {
-        notifyHint(conversationId, SENDER_SYSTEM, DEGRADED_HINT);
-    }
-
-    /**
-     * 落一条提示消息并广播；任何失败都只记日志。
-     *
-     * <p>提示是可用性补偿而非业务事实，落库失败不能让调用方（发送接口线程或线程池任务）
-     * 抛出异常——前者会让「消息已落库」的请求返回 500，后者会被线程池静默吞掉。</p>
-     *
-     * @param conversationId 会话ID
-     * @param senderType     发送者类型（BOT/SYSTEM）
-     * @param hint           提示文案
-     */
-    private void notifyHint(Long conversationId, String senderType, String hint) {
-        try {
-            ImMessage message = appendMessage(conversationId, botService.botUserId(), senderType,
-                    CONTENT_TEXT, hint);
-            broadcaster.broadcast(conversationId, ImMessageService.toVo(message));
-        } catch (RuntimeException e) {
-            log.warn("提示消息落库失败（忽略）: conversationId={}, hint={}", conversationId, hint, e);
-        }
     }
 
     /**
@@ -362,18 +273,18 @@ public class ImAgentChatService {
      * @param content      用户消息内容
      * @return 绑定；不满足触发条件返回 {@code null}
      */
-    private ImAgentBinding resolveBinding(ImConversation conversation, String content) {
+    private ImAgentBindingPo resolveBinding(ImConversationPo conversation, String content) {
         if (TYPE_BOT.equals(conversation.getType())) {
             return enabledBinding(conversation.getId());
         }
         if (!ImConversationService.TYPE_GROUP.equals(conversation.getType()) || !mentionsBot(content)) {
             return null;
         }
-        ImAgentBinding binding = enabledBinding(conversation.getId());
+        ImAgentBindingPo binding = enabledBinding(conversation.getId());
         if (binding != null) {
             return binding;
         }
-        ImAgentBinding ensured = botService.ensureGroupBinding(conversation.getId());
+        ImAgentBindingPo ensured = botService.ensureGroupBinding(conversation.getId());
         return ensured != null && Integer.valueOf(BINDING_ENABLED).equals(ensured.getEnabled()) ? ensured : null;
     }
 
@@ -421,27 +332,11 @@ public class ImAgentChatService {
      * @param permissionCodes  权限码
      */
     private void execute(Long conversationId, Long requestMessageId, Long userId, String question,
-                         ImAgentBinding binding, String permissionCodes) {
+                         ImAgentBindingPo binding, String permissionCodes) {
+        ImAgentRunPo run = startRun(conversationId, requestMessageId);
         RunState state = new RunState();
         long started = System.currentTimeMillis();
-        Long botUserId;
-        try {
-            botUserId = botService.botUserId();
-        } catch (RuntimeException e) {
-            log.error("机器人账号读取失败，本轮无法回答: conversationId={}", conversationId, e);
-            notifyUnavailable(conversationId);
-            return;
-        }
-        ImAgentRun run;
-        try {
-            run = startRun(conversationId, requestMessageId);
-        } catch (RuntimeException e) {
-            /* 运行记录建不起来：本线程没有任何可回写的 run，至少让用户看到一条提示，
-               否则表现为「消息发出去了，永远没有回答」——线程池会把这里的异常静默吞掉 */
-            log.error("机器人运行记录创建失败: conversationId={}, messageId={}", conversationId, requestMessageId, e);
-            notifyUnavailable(conversationId);
-            return;
-        }
+        Long botUserId = botService.botUserId();
         try {
             agentStreamClient.stream(requestBody(binding, question), userId, permissionCodes,
                     (event, data) -> handleEvent(run, conversationId, binding, event, data, state));
@@ -451,15 +346,9 @@ public class ImAgentChatService {
             if (!state.done) {
                 throw new IOException("智能体未返回完成事件");
             }
-            ImMessage reply = persistReply(conversationId, botUserId, SENDER_BOT, CONTENT_MARKDOWN,
+            ImMessagePo reply = persistReply(conversationId, botUserId, SENDER_BOT, CONTENT_MARKDOWN,
                     state.answer.toString());
-            /* 回答已经落库：运行记录收尾失败不能再走 degrade，否则用户会同时看到答案和
-               「智能体暂时不可用」，还会被推一条 agent.error 把流式占位判失败 */
-            try {
-                finishRun(run, STATUS_SUCCESS, state, reply.getId());
-            } catch (RuntimeException e) {
-                log.warn("运行记录收尾失败（回答已落库，不影响用户可见结果）: runId={}", run.getId(), e);
-            }
+            finishRun(run, STATUS_SUCCESS, state, reply.getId());
             broadcaster.broadcast(conversationId, ImMessageService.toVo(reply));
             broadcaster.broadcastFrame(conversationId, WsFrames.agentDone(conversationId, run.getId(), reply.getId(),
                     state.tokens, System.currentTimeMillis() - started, state.degraded));
@@ -481,26 +370,13 @@ public class ImAgentChatService {
      * @param hint           提示文案
      * @param cause          原始异常
      */
-    private void degrade(Long conversationId, ImAgentRun run, RunState state, Long botUserId,
+    private void degrade(Long conversationId, ImAgentRunPo run, RunState state, Long botUserId,
                          String hint, Exception cause) {
         log.warn("智能体回答失败: conversationId={}, runId={}", conversationId, run.getId(), cause);
-        try {
-            ImMessage reply = persistReply(conversationId, botUserId, SENDER_SYSTEM, CONTENT_TEXT, hint);
-            finishRun(run, STATUS_FAILED, state, reply.getId());
-            broadcaster.broadcast(conversationId, ImMessageService.toVo(reply));
-        } catch (RuntimeException persistFailure) {
-            /* 失败提示本身落不了库（库不可用）：仍要把运行记录收尾，否则 run 永久 RUNNING，
-               前端按 runId 查轨迹会一直显示「进行中」 */
-            log.error("失败提示落库失败，运行记录改为无回复收尾: conversationId={}, runId={}",
-                    conversationId, run.getId(), persistFailure);
-            try {
-                finishRun(run, STATUS_FAILED, state, null);
-            } catch (RuntimeException finishFailure) {
-                log.error("运行记录收尾失败: runId={}", run.getId(), finishFailure);
-            }
-        }
-        /* 帧不依赖落库结果：前端靠 agent.error 结束流式占位 */
+        ImMessagePo reply = persistReply(conversationId, botUserId, SENDER_SYSTEM, CONTENT_TEXT, hint);
+        finishRun(run, STATUS_FAILED, state, reply.getId());
         broadcaster.broadcastFrame(conversationId, WsFrames.agentError(conversationId, run.getId(), hint));
+        broadcaster.broadcast(conversationId, ImMessageService.toVo(reply));
     }
 
     /**
@@ -514,7 +390,7 @@ public class ImAgentChatService {
      * @param state          运行状态
      * @throws IOException 事件不合法或智能体返回错误
      */
-    private void handleEvent(ImAgentRun run, Long conversationId, ImAgentBinding binding,
+    private void handleEvent(ImAgentRunPo run, Long conversationId, ImAgentBindingPo binding,
                              String event, String data, RunState state) throws IOException {
         JsonNode node;
         try {
@@ -542,15 +418,15 @@ public class ImAgentChatService {
      * @param node           事件 JSON
      * @param state          运行状态
      */
-    private void handleMeta(ImAgentRun run, Long conversationId, ImAgentBinding binding,
+    private void handleMeta(ImAgentRunPo run, Long conversationId, ImAgentBindingPo binding,
                             JsonNode node, RunState state) {
         String agentConversationId = text(node, "conversationId", null);
         state.degraded = boolValue(node, "degraded");
         if (StringUtils.hasText(agentConversationId)
                 && !agentConversationId.equals(binding.getAgentConversationId())) {
-            LambdaUpdateWrapper<ImAgentBinding> wrapper = new LambdaUpdateWrapper<>();
-            wrapper.eq(ImAgentBinding::getId, binding.getId());
-            wrapper.set(ImAgentBinding::getAgentConversationId, agentConversationId);
+            LambdaUpdateWrapper<ImAgentBindingPo> wrapper = new LambdaUpdateWrapper<>();
+            wrapper.eq(ImAgentBindingPo::getId, binding.getId());
+            wrapper.set(ImAgentBindingPo::getAgentConversationId, agentConversationId);
             bindingMapper.update(null, wrapper);
         }
         broadcaster.broadcastFrame(conversationId,
@@ -566,7 +442,7 @@ public class ImAgentChatService {
      * @param node           事件 JSON
      * @param state          运行状态
      */
-    private void handleDelta(ImAgentRun run, Long conversationId, JsonNode node, RunState state) {
+    private void handleDelta(ImAgentRunPo run, Long conversationId, JsonNode node, RunState state) {
         String chunk = text(node, "text", "");
         if (!StringUtils.hasText(chunk)) {
             return;
@@ -583,7 +459,7 @@ public class ImAgentChatService {
      * @param node           事件 JSON
      * @param state          运行状态
      */
-    private void handleTool(ImAgentRun run, Long conversationId, JsonNode node, RunState state) {
+    private void handleTool(ImAgentRunPo run, Long conversationId, JsonNode node, RunState state) {
         Object masked = AgentTraceMasker.mask(copyValue(node));
         state.tools.add(masked);
         broadcaster.broadcastFrame(conversationId, WsFrames.agentTool(conversationId, run.getId(), masked));
@@ -600,7 +476,7 @@ public class ImAgentChatService {
      * @param node           事件 JSON
      * @param state          运行状态
      */
-    private void handleConfirm(ImAgentRun run, Long conversationId, JsonNode node, RunState state) {
+    private void handleConfirm(ImAgentRunPo run, Long conversationId, JsonNode node, RunState state) {
         String confirmationId = text(node, "confirmationId", null);
         if (!StringUtils.hasText(confirmationId)) {
             log.warn("确认事件缺少 confirmationId，忽略: runId={}", run.getId());
@@ -625,11 +501,11 @@ public class ImAgentChatService {
         } catch (RuntimeException e) {
             throw new IllegalStateException("确认卡片序列化失败", e);
         }
-        ImMessage message = appendMessage(conversationId, botService.botUserId(), SENDER_BOT, CONTENT_CARD, cardJson);
-        LambdaUpdateWrapper<ImAgentRun> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImAgentRun::getId, run.getId());
-        wrapper.set(ImAgentRun::getStatus, STATUS_WAITING_CONFIRM);
-        wrapper.set(ImAgentRun::getConfirmationJson, cardJson);
+        ImMessagePo message = appendMessage(conversationId, botService.botUserId(), SENDER_BOT, CONTENT_CARD, cardJson);
+        LambdaUpdateWrapper<ImAgentRunPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImAgentRunPo::getId, run.getId());
+        wrapper.set(ImAgentRunPo::getStatus, STATUS_WAITING_CONFIRM);
+        wrapper.set(ImAgentRunPo::getConfirmationJson, cardJson);
         runMapper.update(null, wrapper);
         broadcaster.broadcast(conversationId, ImMessageService.toVo(message));
         broadcaster.broadcastFrame(conversationId, WsFrames.agentConfirm(conversationId, run.getId(), message.getId(),
@@ -648,8 +524,8 @@ public class ImAgentChatService {
      * @param content        消息内容
      * @return 已落库消息
      */
-    public ImMessage appendMessage(Long conversationId, Long senderId, String senderType,
-                                   String contentType, String content) {
+    public ImMessagePo appendMessage(Long conversationId, Long senderId, String senderType,
+                                     String contentType, String content) {
         return persistReply(conversationId, senderId, senderType, contentType, content);
     }
 
@@ -680,8 +556,8 @@ public class ImAgentChatService {
      * @param requestMessageId 触发消息ID
      * @return 运行记录
      */
-    private ImAgentRun startRun(Long conversationId, Long requestMessageId) {
-        ImAgentRun run = new ImAgentRun();
+    private ImAgentRunPo startRun(Long conversationId, Long requestMessageId) {
+        ImAgentRunPo run = new ImAgentRunPo();
         run.setConversationId(conversationId);
         run.setRequestMessageId(requestMessageId);
         run.setStatus(STATUS_RUNNING);
@@ -698,13 +574,13 @@ public class ImAgentChatService {
      * @param state          运行状态
      * @param responseMessageId 回复消息ID
      */
-    private void finishRun(ImAgentRun run, String status, RunState state, Long responseMessageId) {
-        LambdaUpdateWrapper<ImAgentRun> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImAgentRun::getId, run.getId());
-        wrapper.set(ImAgentRun::getStatus, status);
-        wrapper.set(ImAgentRun::getResponseMessageId, responseMessageId);
-        wrapper.set(ImAgentRun::getFinishedAt, LocalDateTime.now());
-        wrapper.set(ImAgentRun::getToolTraceJson, traceJson(state));
+    private void finishRun(ImAgentRunPo run, String status, RunState state, Long responseMessageId) {
+        LambdaUpdateWrapper<ImAgentRunPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImAgentRunPo::getId, run.getId());
+        wrapper.set(ImAgentRunPo::getStatus, status);
+        wrapper.set(ImAgentRunPo::getResponseMessageId, responseMessageId);
+        wrapper.set(ImAgentRunPo::getFinishedAt, LocalDateTime.now());
+        wrapper.set(ImAgentRunPo::getToolTraceJson, traceJson(state));
         runMapper.update(null, wrapper);
     }
 
@@ -736,15 +612,13 @@ public class ImAgentChatService {
      * @param content        回答内容
      * @return 已落库消息
      */
-    private ImMessage persistReply(Long conversationId, Long senderId, String senderType,
-                                   String contentType, String content) {
+    private ImMessagePo persistReply(Long conversationId, Long senderId, String senderType,
+                                     String contentType, String content) {
         for (int attempt = 0; attempt < MAX_SEQ_ATTEMPTS; attempt++) {
-            ImConversation conversation = conversationMapper.selectById(conversationId);
+            ImConversationPo conversation = conversationMapper.selectById(conversationId);
             long lastSeq = conversation == null || conversation.getLastSeq() == null ? 0L : conversation.getLastSeq();
-            /* 重试时基数必须一起前进：Redis 不可用时 seqAllocator 直接返回 lastSeq + 1，
-               基数不动会让三次重试撞同一个序号，永远失败 */
-            long seq = seqAllocator.next(conversationId, lastSeq + attempt);
-            ImMessage message = new ImMessage();
+            long seq = seqAllocator.next(conversationId, lastSeq);
+            ImMessagePo message = new ImMessagePo();
             message.setConversationId(conversationId);
             message.setSeq(seq);
             message.setSenderId(senderId);
@@ -771,12 +645,12 @@ public class ImAgentChatService {
      * @param messageId      消息ID
      */
     private void touchConversation(Long conversationId, Long seq, Long messageId) {
-        LambdaUpdateWrapper<ImConversation> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImConversation::getId, conversationId);
-        wrapper.lt(ImConversation::getLastSeq, seq);
-        wrapper.set(ImConversation::getLastSeq, seq);
-        wrapper.set(ImConversation::getLastMessageId, messageId);
-        wrapper.set(ImConversation::getLastActiveAt, LocalDateTime.now());
+        LambdaUpdateWrapper<ImConversationPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationPo::getId, conversationId);
+        wrapper.lt(ImConversationPo::getLastSeq, seq);
+        wrapper.set(ImConversationPo::getLastSeq, seq);
+        wrapper.set(ImConversationPo::getLastMessageId, messageId);
+        wrapper.set(ImConversationPo::getLastActiveAt, LocalDateTime.now());
         conversationMapper.update(null, wrapper);
     }
 
@@ -786,10 +660,10 @@ public class ImAgentChatService {
      * @param conversationId 会话ID
      * @return 绑定；不存在返回 {@code null}
      */
-    private ImAgentBinding enabledBinding(Long conversationId) {
-        LambdaQueryWrapper<ImAgentBinding> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImAgentBinding::getConversationId, conversationId);
-        wrapper.eq(ImAgentBinding::getEnabled, BINDING_ENABLED);
+    private ImAgentBindingPo enabledBinding(Long conversationId) {
+        LambdaQueryWrapper<ImAgentBindingPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImAgentBindingPo::getConversationId, conversationId);
+        wrapper.eq(ImAgentBindingPo::getEnabled, BINDING_ENABLED);
         wrapper.last("LIMIT 1");
         return bindingMapper.selectOne(wrapper);
     }
@@ -801,7 +675,7 @@ public class ImAgentChatService {
      * @param question 问题文本
      * @return JSON 文本
      */
-    private String requestBody(ImAgentBinding binding, String question) {
+    private String requestBody(ImAgentBindingPo binding, String question) {
         Map<String, Object> body = new LinkedHashMap<>();
         Long agentConversationId = parseId(binding.getAgentConversationId());
         if (agentConversationId != null) {

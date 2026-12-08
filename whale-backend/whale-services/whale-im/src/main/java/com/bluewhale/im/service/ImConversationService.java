@@ -1,15 +1,18 @@
 package com.bluewhale.im.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.im.dto.CreateConversationRequest;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
-import com.bluewhale.im.support.ImReadReceiptReporter;
+import com.bluewhale.im.mapper.ImMessageMapper;
+import com.bluewhale.im.support.ImMessageReceiptClient;
 import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.ConversationVO;
 import com.bluewhale.im.vo.MessageVO;
@@ -78,7 +81,9 @@ public class ImConversationService {
 
     private final UserDirectoryClient userDirectoryClient;
 
-    private final ImReadReceiptReporter readReceiptReporter;
+    private final ImMessageMapper messageMapper;
+
+    private final ImMessageReceiptClient receiptClient;
 
     /**
      * 创建会话。
@@ -91,7 +96,7 @@ public class ImConversationService {
      * @return 新会话
      */
     @Transactional
-    public ImConversation create(Long userId, CreateConversationRequest request) {
+    public ImConversationPo create(Long userId, CreateConversationRequest request) {
         String type = request.getType();
         List<Long> others = normalizeMembers(request.getMemberIds(), userId);
         if (TYPE_SINGLE.equals(type) && others.size() != 1) {
@@ -108,12 +113,12 @@ public class ImConversationService {
         requireExistingUsers(others);
         String pairKey = TYPE_SINGLE.equals(type) ? singlePairKey(userId, others.get(0)) : null;
         if (pairKey != null) {
-            ImConversation existing = findByPairKey(pairKey);
+            ImConversationPo existing = findByPairKey(pairKey);
             if (existing != null) {
                 return existing;
             }
         }
-        ImConversation conversation = new ImConversation();
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setType(type);
         conversation.setTitle(TYPE_SINGLE.equals(type) ? null : request.getTitle().trim());
         conversation.setOwnerId(userId);
@@ -124,7 +129,7 @@ public class ImConversationService {
             conversationMapper.insert(conversation);
         } catch (DuplicateKeyException e) {
             // 并发重复创建：唯一索引兜底，返回先落库的会话
-            ImConversation existing = pairKey == null ? null : findByPairKey(pairKey);
+            ImConversationPo existing = pairKey == null ? null : findByPairKey(pairKey);
             if (existing == null) {
                 throw e;
             }
@@ -146,22 +151,22 @@ public class ImConversationService {
      */
     @Transactional
     public void transfer(Long conversationId, Long operatorId, Long targetUserId) {
-        ImConversation conversation = guard.requireMember(conversationId, operatorId);
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
         requireGroup(conversation);
-        ImConversationMember operator = guard.requireMemberRecord(conversationId, operatorId);
+        ImConversationMemberPo operator = guard.requireMemberRecord(conversationId, operatorId);
         if (operator == null || !ROLE_OWNER.equals(operator.getRole())) {
             throw new BizException(ErrorCode.FORBIDDEN, "im.conversation.transfer-owner-only", "仅群主可以转让群聊");
         }
         if (Objects.equals(operatorId, targetUserId)) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.conversation.transfer-to-self", "不能转让给自己");
         }
-        ImConversationMember target = guard.requireMemberRecord(conversationId, targetUserId);
+        ImConversationMemberPo target = guard.requireMemberRecord(conversationId, targetUserId);
         if (target == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.member.not-member", "该用户不是群成员");
         }
-        LambdaUpdateWrapper<ImConversation> ownerWrapper = new LambdaUpdateWrapper<>();
-        ownerWrapper.eq(ImConversation::getId, conversationId);
-        ownerWrapper.set(ImConversation::getOwnerId, targetUserId);
+        LambdaUpdateWrapper<ImConversationPo> ownerWrapper = new LambdaUpdateWrapper<>();
+        ownerWrapper.eq(ImConversationPo::getId, conversationId);
+        ownerWrapper.set(ImConversationPo::getOwnerId, targetUserId);
         conversationMapper.update(null, ownerWrapper);
         updateRole(conversationId, operatorId, ROLE_MEMBER);
         updateRole(conversationId, targetUserId, ROLE_OWNER);
@@ -176,9 +181,9 @@ public class ImConversationService {
      */
     @Transactional
     public void dissolve(Long conversationId, Long operatorId) {
-        ImConversation conversation = guard.requireMember(conversationId, operatorId);
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
         requireGroup(conversation);
-        ImConversationMember operator = guard.requireMemberRecord(conversationId, operatorId);
+        ImConversationMemberPo operator = guard.requireMemberRecord(conversationId, operatorId);
         if (operator == null || !ROLE_OWNER.equals(operator.getRole())) {
             throw new BizException(ErrorCode.FORBIDDEN, "im.conversation.dissolve-owner-only", "仅群主可以解散群聊");
         }
@@ -193,32 +198,32 @@ public class ImConversationService {
      * @return 会话列表
      */
     public List<ConversationVO> list(Long userId) {
-        LambdaQueryWrapper<ImConversationMember> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImConversationMember::getUserId, userId);
-        wrapper.orderByDesc(ImConversationMember::getId);
+        LambdaQueryWrapper<ImConversationMemberPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getUserId, userId);
+        wrapper.orderByDesc(ImConversationMemberPo::getId);
         wrapper.last("LIMIT " + MAX_CONVERSATIONS);
-        List<ImConversationMember> members = memberMapper.selectList(wrapper);
+        List<ImConversationMemberPo> members = memberMapper.selectList(wrapper);
         if (members.isEmpty()) {
             return List.of();
         }
         List<Long> conversationIds = new ArrayList<>(members.size());
-        for (ImConversationMember member : members) {
+        for (ImConversationMemberPo member : members) {
             conversationIds.add(member.getConversationId());
         }
-        Map<Long, ImConversation> conversationById = new HashMap<>(conversationIds.size());
-        for (ImConversation conversation : conversationMapper.selectBatchIds(conversationIds)) {
+        Map<Long, ImConversationPo> conversationById = new HashMap<>(conversationIds.size());
+        for (ImConversationPo conversation : conversationMapper.selectBatchIds(conversationIds)) {
             conversationById.put(conversation.getId(), conversation);
         }
         Set<Long> lastMessageIds = new LinkedHashSet<>();
-        for (ImConversation conversation : conversationById.values()) {
+        for (ImConversationPo conversation : conversationById.values()) {
             if (conversation.getLastMessageId() != null) {
                 lastMessageIds.add(conversation.getLastMessageId());
             }
         }
         Map<Long, MessageVO> summaries = messageService.summaries(lastMessageIds);
         List<ConversationVO> result = new ArrayList<>(members.size());
-        for (ImConversationMember member : members) {
-            ImConversation conversation = conversationById.get(member.getConversationId());
+        for (ImConversationMemberPo member : members) {
+            ImConversationPo conversation = conversationById.get(member.getConversationId());
             if (conversation == null) {
                 continue;
             }
@@ -238,26 +243,57 @@ public class ImConversationService {
      * @param seq            客户端已读到的最大序号
      */
     public void markRead(Long conversationId, Long userId, long seq) {
-        ImConversation conversation = guard.requireMember(conversationId, userId);
+        ImConversationPo conversation = guard.requireMember(conversationId, userId);
         long lastSeq = nvl(conversation.getLastSeq());
         long target = Math.min(Math.max(seq, 0L), lastSeq);
         if (target <= 0L) {
             return;
         }
-        ImConversationMember member = guard.requireMemberRecord(conversationId, userId);
+        ImConversationMemberPo member = guard.requireMemberRecord(conversationId, userId);
         long previousRead = member == null ? 0L : nvl(member.getLastReadSeq());
-        LambdaUpdateWrapper<ImConversationMember> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImConversationMember::getConversationId, conversationId);
-        wrapper.eq(ImConversationMember::getUserId, userId);
-        wrapper.lt(ImConversationMember::getLastReadSeq, target);
-        wrapper.set(ImConversationMember::getLastReadSeq, target);
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.eq(ImConversationMemberPo::getUserId, userId);
+        wrapper.lt(ImConversationMemberPo::getLastReadSeq, target);
+        wrapper.set(ImConversationMemberPo::getLastReadSeq, target);
         memberMapper.update(null, wrapper);
-        // 游标前进时把本次实际读到的通知回执交给后台补传（游标不前进则不重复上报）；
-        // 补传在独立有界线程执行，查询与上报都不占用本次请求线程
+        // 游标前进时把本次实际读到的通知回执上报给消息服务（游标不前进则不重复上报）
         if (target > previousRead) {
-            readReceiptReporter.reportAfterRead(conversationId, previousRead, target);
+            reportReadReceipts(conversationId, previousRead, target);
         }
         broadcaster.broadcastUnread(userId, conversationId, remainingUnread(conversationId, userId, lastSeq));
+    }
+
+    /**
+     * 上报已读回执：取本次游标区间内由消息服务投递的通知，按租户批量回传。
+     *
+     * @param conversationId 会话ID
+     * @param fromExclusive  上次已读序号（不含）
+     * @param toInclusive    本次已读序号（含）
+     */
+    private void reportReadReceipts(Long conversationId, long fromExclusive, long toInclusive) {
+        // im_message 实体不含 tenant_id（由租户插件统一维护），这里显式投影列
+        QueryWrapper<ImMessagePo> wrapper = new QueryWrapper<>();
+        wrapper.select("tenant_id", "client_msg_id")
+                .eq("conversation_id", conversationId)
+                .gt("seq", fromExclusive)
+                .le("seq", toInclusive)
+                .likeRight("client_msg_id", "msg-");
+        List<Map<String, Object>> rows = messageMapper.selectMaps(wrapper);
+        if (rows.isEmpty()) {
+            return;
+        }
+        Map<Long, List<String>> idsByTenant = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            Object tenant = row.get("tenant_id");
+            Object clientMsgId = row.get("client_msg_id");
+            if (tenant == null || clientMsgId == null) {
+                continue;
+            }
+            idsByTenant.computeIfAbsent(((Number) tenant).longValue(), key -> new ArrayList<>())
+                    .add(String.valueOf(clientMsgId));
+        }
+        idsByTenant.forEach(receiptClient::reportRead);
     }
 
     /**
@@ -269,7 +305,7 @@ public class ImConversationService {
      * @return 未读数（不小于 0）
      */
     private long remainingUnread(Long conversationId, Long userId, long lastSeq) {
-        ImConversationMember member = guard.requireMemberRecord(conversationId, userId);
+        ImConversationMemberPo member = guard.requireMemberRecord(conversationId, userId);
         long readSeq = member == null ? 0L : nvl(member.getLastReadSeq());
         return Math.max(0L, lastSeq - readSeq);
     }
@@ -293,7 +329,7 @@ public class ImConversationService {
      * @param lastMessage  最后一条消息摘要
      * @return 视图对象
      */
-    public static ConversationVO toVo(ImConversation conversation, long unread, MessageVO lastMessage) {
+    public static ConversationVO toVo(ImConversationPo conversation, long unread, MessageVO lastMessage) {
         return ConversationVO.builder()
                 .id(String.valueOf(conversation.getId()))
                 .type(conversation.getType())
@@ -312,9 +348,9 @@ public class ImConversationService {
      * @param pairKey 幂等键
      * @return 会话；不存在返回 {@code null}
      */
-    private ImConversation findByPairKey(String pairKey) {
-        LambdaQueryWrapper<ImConversation> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImConversation::getPairKey, pairKey);
+    private ImConversationPo findByPairKey(String pairKey) {
+        LambdaQueryWrapper<ImConversationPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImConversationPo::getPairKey, pairKey);
         wrapper.last("LIMIT 1");
         return conversationMapper.selectOne(wrapper);
     }
@@ -337,7 +373,7 @@ public class ImConversationService {
      *
      * @param conversation 会话
      */
-    private static void requireGroup(ImConversation conversation) {
+    private static void requireGroup(ImConversationPo conversation) {
         if (!TYPE_GROUP.equals(conversation.getType())) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.conversation.group-only", "仅群聊支持该操作");
         }
@@ -370,10 +406,10 @@ public class ImConversationService {
      * @param role           新角色
      */
     private void updateRole(Long conversationId, Long userId, String role) {
-        LambdaUpdateWrapper<ImConversationMember> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImConversationMember::getConversationId, conversationId);
-        wrapper.eq(ImConversationMember::getUserId, userId);
-        wrapper.set(ImConversationMember::getRole, role);
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.eq(ImConversationMemberPo::getUserId, userId);
+        wrapper.set(ImConversationMemberPo::getRole, role);
         memberMapper.update(null, wrapper);
     }
 
@@ -402,7 +438,7 @@ public class ImConversationService {
      * @param role           会话角色
      */
     private void addMember(Long conversationId, Long userId, String role) {
-        ImConversationMember member = new ImConversationMember();
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(conversationId);
         member.setUserId(userId);
         member.setMemberType(MEMBER_USER);

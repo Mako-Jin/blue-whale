@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
-import com.bluewhale.im.entity.ImAgentRun;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImAgentRunPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.support.AgentStreamClient;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
@@ -76,13 +76,13 @@ public class ImAgentRunService {
      * @return 运行ID、最终状态与结果消息ID
      */
     public Map<String, Object> confirm(Long runId, boolean approved, Long userId, String permissionCodes) {
-        ImAgentRun run = runMapper.selectById(runId);
+        ImAgentRunPo run = runMapper.selectById(runId);
         if (run == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.agent-run.not-found", "运行记录不存在");
         }
         guard.requireMember(run.getConversationId(), userId);
         if (!STATUS_WAITING_CONFIRM.equals(run.getStatus())) {
-            throw new BizException(ErrorCode.REPEAT_SUBMIT.getCode(), "biz.im.service.run-in-pending-confirmation-status", "该运行不在待确认状态");
+            throw new BizException(ErrorCode.REPEAT_SUBMIT.getCode(), "该运行不在待确认状态");
         }
         JsonNode card = readCard(run.getConfirmationJson());
         String confirmationId = card.path("confirmationId").asText("");
@@ -113,14 +113,14 @@ public class ImAgentRunService {
      * @param rating 评价：UP / DOWN
      */
     public void feedback(Long runId, Long userId, String rating) {
-        ImAgentRun run = runMapper.selectById(runId);
+        ImAgentRunPo run = runMapper.selectById(runId);
         if (run == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.agent-run.not-found", "运行记录不存在");
         }
         guard.requireMember(run.getConversationId(), userId);
-        LambdaUpdateWrapper<ImAgentRun> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImAgentRun::getId, runId);
-        wrapper.set(ImAgentRun::getFeedback, rating);
+        LambdaUpdateWrapper<ImAgentRunPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImAgentRunPo::getId, runId);
+        wrapper.set(ImAgentRunPo::getFeedback, rating);
         runMapper.update(null, wrapper);
     }
 
@@ -132,11 +132,11 @@ public class ImAgentRunService {
      * @return 运行记录ID
      */
     public Long runIdByMessage(Long messageId, Long userId) {
-        LambdaQueryWrapper<ImAgentRun> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImAgentRun::getResponseMessageId, messageId);
-        wrapper.orderByDesc(ImAgentRun::getId);
+        LambdaQueryWrapper<ImAgentRunPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImAgentRunPo::getResponseMessageId, messageId);
+        wrapper.orderByDesc(ImAgentRunPo::getId);
         wrapper.last("LIMIT 1");
-        ImAgentRun run = runMapper.selectOne(wrapper);
+        ImAgentRunPo run = runMapper.selectOne(wrapper);
         if (run == null) {
             run = runByRequestMessage(messageId);
         }
@@ -153,10 +153,10 @@ public class ImAgentRunService {
      * @param messageId 触发消息ID
      * @return 运行记录；不存在返回 {@code null}
      */
-    private ImAgentRun runByRequestMessage(Long messageId) {
-        LambdaQueryWrapper<ImAgentRun> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImAgentRun::getRequestMessageId, messageId);
-        wrapper.orderByDesc(ImAgentRun::getId);
+    private ImAgentRunPo runByRequestMessage(Long messageId) {
+        LambdaQueryWrapper<ImAgentRunPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImAgentRunPo::getRequestMessageId, messageId);
+        wrapper.orderByDesc(ImAgentRunPo::getId);
         wrapper.last("LIMIT 1");
         return runMapper.selectOne(wrapper);
     }
@@ -171,7 +171,7 @@ public class ImAgentRunService {
      * @return 轨迹视图
      */
     public Map<String, Object> detail(Long runId, Long userId) {
-        ImAgentRun run = runMapper.selectById(runId);
+        ImAgentRunPo run = runMapper.selectById(runId);
         if (run == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.agent-run.not-found", "运行记录不存在");
         }
@@ -231,7 +231,7 @@ public class ImAgentRunService {
      * @param run 运行记录
      * @return 耗时毫秒；缺少起止时间时为 {@code null}
      */
-    private static Long durationMs(ImAgentRun run) {
+    private static Long durationMs(ImAgentRunPo run) {
         if (run.getStartedAt() == null || run.getFinishedAt() == null) {
             return null;
         }
@@ -273,15 +273,15 @@ public class ImAgentRunService {
      * @param content 结果消息内容
      * @return 运行ID、状态与消息ID
      */
-    private Map<String, Object> complete(ImAgentRun run, String status, String content) {
+    private Map<String, Object> complete(ImAgentRunPo run, String status, String content) {
         Long conversationId = run.getConversationId();
-        ImMessage message = chatService.appendMessage(conversationId, botService.botUserId(),
+        ImMessagePo message = chatService.appendMessage(conversationId, botService.botUserId(),
                 SENDER_BOT, CONTENT_TEXT, content);
-        LambdaUpdateWrapper<ImAgentRun> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImAgentRun::getId, run.getId());
-        wrapper.set(ImAgentRun::getStatus, status);
-        wrapper.set(ImAgentRun::getResponseMessageId, message.getId());
-        wrapper.set(ImAgentRun::getFinishedAt, LocalDateTime.now());
+        LambdaUpdateWrapper<ImAgentRunPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImAgentRunPo::getId, run.getId());
+        wrapper.set(ImAgentRunPo::getStatus, status);
+        wrapper.set(ImAgentRunPo::getResponseMessageId, message.getId());
+        wrapper.set(ImAgentRunPo::getFinishedAt, LocalDateTime.now());
         runMapper.update(null, wrapper);
         broadcaster.broadcast(conversationId, ImMessageService.toVo(message));
         broadcaster.broadcastFrame(conversationId, WsFrames.agentDone(conversationId, run.getId(), message.getId(),

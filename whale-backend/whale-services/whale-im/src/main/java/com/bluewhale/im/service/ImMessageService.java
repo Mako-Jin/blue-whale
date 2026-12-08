@@ -5,9 +5,9 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.im.dto.SendMessageRequest;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
@@ -134,13 +134,13 @@ public class ImMessageService {
      * @return 已落库消息；重复提交时返回首次落库的消息
      */
     @Transactional
-    public ImMessage send(Long conversationId, Long userId, SendMessageRequest request) {
-        ImConversation conversation = guard.requireMember(conversationId, userId);
-        ImMessage existing = findByClientMsgId(conversationId, request.getClientMsgId());
+    public ImMessagePo send(Long conversationId, Long userId, SendMessageRequest request) {
+        ImConversationPo conversation = guard.requireMember(conversationId, userId);
+        ImMessagePo existing = findByClientMsgId(conversationId, request.getClientMsgId());
         if (existing != null) {
             return existing;
         }
-        ImMessage message = insertWithRetry(conversation, userId, request);
+        ImMessagePo message = insertWithRetry(conversation, userId, request);
         touchConversation(conversationId, message.getSeq(), message.getId());
         markSenderRead(conversationId, userId, message.getSeq());
         pushAfterCommit(message);
@@ -159,16 +159,16 @@ public class ImMessageService {
      * @return 已落库消息；重复提交时返回首次落库的消息
      */
     @Transactional
-    public ImMessage sendAsBot(Long conversationId, Long botUserId, String content, String clientMsgId) {
-        ImConversation conversation = conversationMapper.selectById(conversationId);
+    public ImMessagePo sendAsBot(Long conversationId, Long botUserId, String content, String clientMsgId) {
+        ImConversationPo conversation = conversationMapper.selectById(conversationId);
         if (conversation == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.conversation.not-found", "会话不存在");
         }
-        ImMessage existing = findByClientMsgId(conversationId, clientMsgId);
+        ImMessagePo existing = findByClientMsgId(conversationId, clientMsgId);
         if (existing != null) {
             return existing;
         }
-        ImMessage message = insertBotWithRetry(conversation, botUserId, content, clientMsgId);
+        ImMessagePo message = insertBotWithRetry(conversation, botUserId, content, clientMsgId);
         touchConversation(conversationId, message.getSeq(), message.getId());
         pushAfterCommit(message);
         return message;
@@ -191,18 +191,18 @@ public class ImMessageService {
         guard.requireMember(conversationId, userId);
         int size = normalizeLimit(limit);
         boolean ascending = afterSeq != null;
-        LambdaQueryWrapper<ImMessage> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImMessage::getConversationId, conversationId);
+        LambdaQueryWrapper<ImMessagePo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImMessagePo::getConversationId, conversationId);
         if (ascending) {
-            wrapper.gt(ImMessage::getSeq, afterSeq).orderByAsc(ImMessage::getSeq);
+            wrapper.gt(ImMessagePo::getSeq, afterSeq).orderByAsc(ImMessagePo::getSeq);
         } else {
             if (beforeSeq != null) {
-                wrapper.lt(ImMessage::getSeq, beforeSeq);
+                wrapper.lt(ImMessagePo::getSeq, beforeSeq);
             }
-            wrapper.orderByDesc(ImMessage::getSeq);
+            wrapper.orderByDesc(ImMessagePo::getSeq);
         }
         wrapper.last("LIMIT " + (size + 1));
-        List<ImMessage> messages = new ArrayList<>(messageMapper.selectList(wrapper));
+        List<ImMessagePo> messages = new ArrayList<>(messageMapper.selectList(wrapper));
         boolean hasMore = messages.size() > size;
         if (hasMore) {
             messages = new ArrayList<>(messages.subList(0, size));
@@ -211,7 +211,7 @@ public class ImMessageService {
             Collections.reverse(messages);
         }
         List<MessageVO> records = new ArrayList<>(messages.size());
-        for (ImMessage message : messages) {
+        for (ImMessagePo message : messages) {
             records.add(toVo(message));
         }
         return MessagePageVO.builder().records(records).hasMore(hasMore).build();
@@ -229,12 +229,12 @@ public class ImMessageService {
      */
     @Transactional
     public void recall(Long conversationId, Long userId, Long messageId) {
-        ImConversation conversation = guard.requireMember(conversationId, userId);
-        ImMessage message = messageMapper.selectById(messageId);
+        ImConversationPo conversation = guard.requireMember(conversationId, userId);
+        ImMessagePo message = messageMapper.selectById(messageId);
         if (message == null || !Objects.equals(message.getConversationId(), conversationId)) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.message.recall-not-found", "消息不存在或无权撤回");
         }
-        ImConversationMember operator = guard.requireMemberRecord(conversationId, userId);
+        ImConversationMemberPo operator = guard.requireMemberRecord(conversationId, userId);
         boolean self = Objects.equals(message.getSenderId(), userId);
         boolean manager = TYPE_GROUP.equals(conversation.getType())
                 && operator != null
@@ -248,11 +248,11 @@ public class ImMessageService {
         if (self && isRecallExpired(message)) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.message.recall-expired", "超过撤回时限");
         }
-        LambdaUpdateWrapper<ImMessage> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImMessage::getId, messageId);
-        wrapper.eq(ImMessage::getStatus, STATUS_NORMAL);
-        wrapper.set(ImMessage::getStatus, STATUS_RECALLED);
-        wrapper.set(ImMessage::getContent, null);
+        LambdaUpdateWrapper<ImMessagePo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImMessagePo::getId, messageId);
+        wrapper.eq(ImMessagePo::getStatus, STATUS_NORMAL);
+        wrapper.set(ImMessagePo::getStatus, STATUS_RECALLED);
+        wrapper.set(ImMessagePo::getContent, null);
         messageMapper.update(null, wrapper);
         pushRecalledAfterCommit(conversationId, messageId, message.getSeq(), userId);
     }
@@ -267,9 +267,9 @@ public class ImMessageService {
         if (messageIds == null || messageIds.isEmpty()) {
             return Map.of();
         }
-        List<ImMessage> messages = messageMapper.selectBatchIds(messageIds);
+        List<ImMessagePo> messages = messageMapper.selectBatchIds(messageIds);
         Map<Long, MessageVO> result = new HashMap<>(messages.size());
-        for (ImMessage message : messages) {
+        for (ImMessagePo message : messages) {
             result.put(message.getId(), toVo(message));
         }
         return result;
@@ -281,7 +281,7 @@ public class ImMessageService {
      * @param message 消息实体
      * @return 视图对象
      */
-    public static MessageVO toVo(ImMessage message) {
+    public static MessageVO toVo(ImMessagePo message) {
         return MessageVO.builder()
                 .id(String.valueOf(message.getId()))
                 .conversationId(String.valueOf(message.getConversationId()))
@@ -305,19 +305,15 @@ public class ImMessageService {
      * @param request      发送请求
      * @return 落库消息
      */
-    private ImMessage insertWithRetry(ImConversation conversation, Long userId, SendMessageRequest request) {
-        /* last_seq 在新建会话上可能为空：直接装箱传参会 NPE，且这里没有兜底 */
-        long baseSeq = conversation.getLastSeq() == null ? 0L : conversation.getLastSeq();
+    private ImMessagePo insertWithRetry(ImConversationPo conversation, Long userId, SendMessageRequest request) {
         for (int attempt = 0; attempt < MAX_SEQ_ATTEMPTS; attempt++) {
-            /* 重试基数一起前进：Redis 不可用时 seqAllocator 回落到 baseSeq + 1，
-               基数不动会让三次尝试撞同一个序号，必然全部失败 */
-            long seq = seqAllocator.next(conversation.getId(), baseSeq + attempt);
-            ImMessage message = buildMessage(conversation.getId(), userId, request, seq);
+            long seq = seqAllocator.next(conversation.getId(), conversation.getLastSeq());
+            ImMessagePo message = buildMessage(conversation.getId(), userId, request, seq);
             try {
                 messageMapper.insert(message);
                 return message;
             } catch (DuplicateKeyException e) {
-                ImMessage existing = findByClientMsgId(conversation.getId(), request.getClientMsgId());
+                ImMessagePo existing = findByClientMsgId(conversation.getId(), request.getClientMsgId());
                 if (existing != null) {
                     return existing;
                 }
@@ -336,7 +332,7 @@ public class ImMessageService {
      * @param seq            已分配序号
      * @return 消息实体
      */
-    private ImMessage buildMessage(Long conversationId, Long userId, SendMessageRequest request, long seq) {
+    private ImMessagePo buildMessage(Long conversationId, Long userId, SendMessageRequest request, long seq) {
         return buildMessage(conversationId, userId, SENDER_USER, request.getContentType(),
                 attachmentValidator.validateAndNormalize(request.getContentType(), request.getContent()),
                 request.getClientMsgId(), request.getReplyTo(), seq);
@@ -351,19 +347,18 @@ public class ImMessageService {
      * @param clientMsgId  幂等键
      * @return 落库消息
      */
-    private ImMessage insertBotWithRetry(ImConversation conversation, Long botUserId, String content,
-                                         String clientMsgId) {
+    private ImMessagePo insertBotWithRetry(ImConversationPo conversation, Long botUserId, String content,
+                                           String clientMsgId) {
         long baseSeq = conversation.getLastSeq() == null ? 0L : conversation.getLastSeq();
         for (int attempt = 0; attempt < MAX_SEQ_ATTEMPTS; attempt++) {
-            /* 与 insertWithRetry 同口径：重试基数前进，避免降级路径反复撞同一序号 */
-            long seq = seqAllocator.next(conversation.getId(), baseSeq + attempt);
-            ImMessage message = buildMessage(conversation.getId(), botUserId, SENDER_BOT, CONTENT_TYPE_TEXT,
+            long seq = seqAllocator.next(conversation.getId(), baseSeq);
+            ImMessagePo message = buildMessage(conversation.getId(), botUserId, SENDER_BOT, CONTENT_TYPE_TEXT,
                     content, clientMsgId, null, seq);
             try {
                 messageMapper.insert(message);
                 return message;
             } catch (DuplicateKeyException e) {
-                ImMessage existing = findByClientMsgId(conversation.getId(), clientMsgId);
+                ImMessagePo existing = findByClientMsgId(conversation.getId(), clientMsgId);
                 if (existing != null) {
                     return existing;
                 }
@@ -386,9 +381,9 @@ public class ImMessageService {
      * @param seq            已分配序号
      * @return 消息实体
      */
-    private ImMessage buildMessage(Long conversationId, Long senderId, String senderType, String contentType,
-                                   String content, String clientMsgId, Long replyTo, long seq) {
-        ImMessage message = new ImMessage();
+    private ImMessagePo buildMessage(Long conversationId, Long senderId, String senderType, String contentType,
+                                     String content, String clientMsgId, Long replyTo, long seq) {
+        ImMessagePo message = new ImMessagePo();
         message.setConversationId(conversationId);
         message.setSeq(seq);
         message.setSenderId(senderId);
@@ -408,10 +403,10 @@ public class ImMessageService {
      * @param clientMsgId    客户端消息ID
      * @return 已存在消息；不存在返回 {@code null}
      */
-    private ImMessage findByClientMsgId(Long conversationId, String clientMsgId) {
-        LambdaQueryWrapper<ImMessage> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImMessage::getConversationId, conversationId);
-        wrapper.eq(ImMessage::getClientMsgId, clientMsgId);
+    private ImMessagePo findByClientMsgId(Long conversationId, String clientMsgId) {
+        LambdaQueryWrapper<ImMessagePo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImMessagePo::getConversationId, conversationId);
+        wrapper.eq(ImMessagePo::getClientMsgId, clientMsgId);
         return messageMapper.selectOne(wrapper);
     }
 
@@ -423,12 +418,12 @@ public class ImMessageService {
      * @param messageId      消息ID
      */
     private void touchConversation(Long conversationId, Long seq, Long messageId) {
-        LambdaUpdateWrapper<ImConversation> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImConversation::getId, conversationId);
-        wrapper.lt(ImConversation::getLastSeq, seq);
-        wrapper.set(ImConversation::getLastSeq, seq);
-        wrapper.set(ImConversation::getLastMessageId, messageId);
-        wrapper.set(ImConversation::getLastActiveAt, LocalDateTime.now());
+        LambdaUpdateWrapper<ImConversationPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationPo::getId, conversationId);
+        wrapper.lt(ImConversationPo::getLastSeq, seq);
+        wrapper.set(ImConversationPo::getLastSeq, seq);
+        wrapper.set(ImConversationPo::getLastMessageId, messageId);
+        wrapper.set(ImConversationPo::getLastActiveAt, LocalDateTime.now());
         conversationMapper.update(null, wrapper);
     }
 
@@ -440,11 +435,11 @@ public class ImMessageService {
      * @param seq            消息序号
      */
     private void markSenderRead(Long conversationId, Long userId, Long seq) {
-        LambdaUpdateWrapper<ImConversationMember> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImConversationMember::getConversationId, conversationId);
-        wrapper.eq(ImConversationMember::getUserId, userId);
-        wrapper.lt(ImConversationMember::getLastReadSeq, seq);
-        wrapper.set(ImConversationMember::getLastReadSeq, seq);
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.eq(ImConversationMemberPo::getUserId, userId);
+        wrapper.lt(ImConversationMemberPo::getLastReadSeq, seq);
+        wrapper.set(ImConversationMemberPo::getLastReadSeq, seq);
         memberMapper.update(null, wrapper);
     }
 
@@ -455,7 +450,7 @@ public class ImMessageService {
      *
      * @param message 已落库消息
      */
-    private void pushAfterCommit(ImMessage message) {
+    private void pushAfterCommit(ImMessagePo message) {
         MessageVO vo = toVo(message);
         Long conversationId = message.getConversationId();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -476,7 +471,7 @@ public class ImMessageService {
      * @param message 消息实体
      * @return 是否已超时
      */
-    private boolean isRecallExpired(ImMessage message) {
+    private boolean isRecallExpired(ImMessagePo message) {
         LocalDateTime createTime = message.getCreateTime();
         if (createTime == null) {
             return false;

@@ -1,4 +1,4 @@
-package com.bluewhale.im.entity;
+package com.bluewhale.im.po;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
@@ -16,7 +16,7 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("im_agent_binding")
-public class ImAgentBinding extends BaseEntity {
+public class ImAgentBindingPo extends BaseEntity {
 
     /** 会话ID */
     private Long conversationId;

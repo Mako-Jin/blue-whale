@@ -1,4 +1,4 @@
-package com.bluewhale.im.entity;
+package com.bluewhale.im.po;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
@@ -16,7 +16,7 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("im_message")
-public class ImMessage extends BaseEntity {
+public class ImMessagePo extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
 

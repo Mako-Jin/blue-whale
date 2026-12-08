@@ -3,8 +3,8 @@ package com.bluewhale.im.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.MemberVO;
@@ -45,7 +45,7 @@ class ImMemberServiceTest {
      */
     static {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, ImConversationMember.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationMemberPo.class);
     }
 
     private final ImConversationMemberMapper memberMapper = mock(ImConversationMemberMapper.class);
@@ -91,7 +91,7 @@ class ImMemberServiceTest {
         when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "MEMBER"));
 
         assertThrows(BizException.class, () -> service.add(CONVERSATION_ID, OPERATOR_ID, List.of(MEMBER_ID)));
-        verify(memberMapper, never()).insert(any(ImConversationMember.class));
+        verify(memberMapper, never()).insert(any(ImConversationMemberPo.class));
     }
 
     @Test
@@ -105,7 +105,7 @@ class ImMemberServiceTest {
 
         assertEquals(1, added.size());
         assertEquals("12", added.get(0).getUserId());
-        ArgumentCaptor<ImConversationMember> captor = ArgumentCaptor.forClass(ImConversationMember.class);
+        ArgumentCaptor<ImConversationMemberPo> captor = ArgumentCaptor.forClass(ImConversationMemberPo.class);
         verify(memberMapper, times(1)).insert(captor.capture());
         assertEquals("MEMBER", captor.getValue().getRole());
         assertEquals(0L, captor.getValue().getLastReadSeq());
@@ -116,7 +116,7 @@ class ImMemberServiceTest {
     void addShouldRejectWhenOverLimit() {
         when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(group());
         when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "OWNER"));
-        ImConversationMember[] existing = new ImConversationMember[200];
+        ImConversationMemberPo[] existing = new ImConversationMemberPo[200];
         for (int i = 0; i < existing.length; i++) {
             existing[i] = member(1000L + i, "MEMBER");
         }
@@ -128,7 +128,7 @@ class ImMemberServiceTest {
     @Test
     @DisplayName("add：单聊不支持成员管理")
     void addShouldRejectSingleConversation() {
-        ImConversation single = new ImConversation();
+        ImConversationPo single = new ImConversationPo();
         single.setId(CONVERSATION_ID);
         single.setType("SINGLE");
         when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(single);
@@ -206,8 +206,8 @@ class ImMemberServiceTest {
      *
      * @return 会话实体
      */
-    private static ImConversation group() {
-        ImConversation conversation = new ImConversation();
+    private static ImConversationPo group() {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setType("GROUP");
         return conversation;
@@ -220,8 +220,8 @@ class ImMemberServiceTest {
      * @param role   角色
      * @return 成员实体
      */
-    private static ImConversationMember member(long userId, String role) {
-        ImConversationMember member = new ImConversationMember();
+    private static ImConversationMemberPo member(long userId, String role) {
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(CONVERSATION_ID);
         member.setUserId(userId);
         member.setMemberType("USER");

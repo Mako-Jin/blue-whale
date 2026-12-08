@@ -1,7 +1,7 @@
 package com.bluewhale.im.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Param;
 
@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Param;
  *
  * @author BlueWhale
  */
-public interface ImConversationMemberMapper extends BaseMapper<ImConversationMember> {
+public interface ImConversationMemberMapper extends BaseMapper<ImConversationMemberPo> {
 
     /**
      * 物理删除成员记录（退群 / 被移出群聊）。

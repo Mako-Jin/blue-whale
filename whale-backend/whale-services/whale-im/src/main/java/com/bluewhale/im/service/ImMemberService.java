@@ -3,8 +3,8 @@ package com.bluewhale.im.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.MemberVO;
@@ -72,13 +72,13 @@ public class ImMemberService {
      */
     public List<MemberVO> list(Long conversationId, Long userId) {
         guard.requireMember(conversationId, userId);
-        LambdaQueryWrapper<ImConversationMember> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImConversationMember::getConversationId, conversationId);
-        wrapper.orderByAsc(ImConversationMember::getId);
-        List<ImConversationMember> members = new ArrayList<>(memberMapper.selectList(wrapper));
+        LambdaQueryWrapper<ImConversationMemberPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.orderByAsc(ImConversationMemberPo::getId);
+        List<ImConversationMemberPo> members = new ArrayList<>(memberMapper.selectList(wrapper));
         members.sort((left, right) -> Integer.compare(roleRank(left.getRole()), roleRank(right.getRole())));
         List<MemberVO> result = new ArrayList<>(members.size());
-        for (ImConversationMember member : members) {
+        for (ImConversationMemberPo member : members) {
             result.add(toVo(member));
         }
         return result;
@@ -96,7 +96,7 @@ public class ImMemberService {
      */
     @Transactional
     public List<MemberVO> add(Long conversationId, Long operatorId, List<Long> memberIds) {
-        ImConversation conversation = guard.requireMember(conversationId, operatorId);
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
         requireGroup(conversation);
         requireManager(conversationId, operatorId);
         Set<Long> candidates = normalizeMembers(memberIds, operatorId);
@@ -120,7 +120,7 @@ public class ImMemberService {
         }
         List<MemberVO> added = new ArrayList<>(toInsert.size());
         for (Long candidate : toInsert) {
-            ImConversationMember member = newMember(conversationId, candidate);
+            ImConversationMemberPo member = newMember(conversationId, candidate);
             try {
                 memberMapper.insert(member);
                 added.add(toVo(member));
@@ -143,13 +143,13 @@ public class ImMemberService {
      */
     @Transactional
     public void remove(Long conversationId, Long operatorId, Long targetUserId) {
-        ImConversation conversation = guard.requireMember(conversationId, operatorId);
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
         requireGroup(conversation);
-        ImConversationMember operator = requireManager(conversationId, operatorId);
+        ImConversationMemberPo operator = requireManager(conversationId, operatorId);
         if (Objects.equals(operatorId, targetUserId)) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.member.leave-self", "请使用退群操作移除自己");
         }
-        ImConversationMember target = guard.requireMemberRecord(conversationId, targetUserId);
+        ImConversationMemberPo target = guard.requireMemberRecord(conversationId, targetUserId);
         if (target == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.member.not-member", "该用户不是群成员");
         }
@@ -171,9 +171,9 @@ public class ImMemberService {
      */
     @Transactional
     public void quit(Long conversationId, Long userId) {
-        ImConversation conversation = guard.requireMember(conversationId, userId);
+        ImConversationPo conversation = guard.requireMember(conversationId, userId);
         requireGroup(conversation);
-        ImConversationMember self = guard.requireMemberRecord(conversationId, userId);
+        ImConversationMemberPo self = guard.requireMemberRecord(conversationId, userId);
         if (self != null && ROLE_OWNER.equals(self.getRole())) {
             throw new BizException(ErrorCode.FORBIDDEN, "im.member.owner-cannot-leave", "群主不能退群");
         }
@@ -187,7 +187,7 @@ public class ImMemberService {
      * @param member 成员实体
      * @return 视图对象
      */
-    public static MemberVO toVo(ImConversationMember member) {
+    public static MemberVO toVo(ImConversationMemberPo member) {
         return MemberVO.builder()
                 .userId(String.valueOf(member.getUserId()))
                 .memberType(member.getMemberType())
@@ -216,7 +216,7 @@ public class ImMemberService {
      *
      * @param conversation 会话
      */
-    private static void requireGroup(ImConversation conversation) {
+    private static void requireGroup(ImConversationPo conversation) {
         if (!TYPE_GROUP.equals(conversation.getType())) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.member.group-only", "仅群聊支持成员管理");
         }
@@ -229,8 +229,8 @@ public class ImMemberService {
      * @param operatorId     操作人ID
      * @return 操作人成员记录
      */
-    private ImConversationMember requireManager(Long conversationId, Long operatorId) {
-        ImConversationMember operator = guard.requireMemberRecord(conversationId, operatorId);
+    private ImConversationMemberPo requireManager(Long conversationId, Long operatorId) {
+        ImConversationMemberPo operator = guard.requireMemberRecord(conversationId, operatorId);
         if (operator == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "im.conversation.not-accessible", "会话不存在或无权访问");
         }
@@ -247,12 +247,12 @@ public class ImMemberService {
      * @return 用户ID列表
      */
     private List<Long> existingUserIds(Long conversationId) {
-        LambdaQueryWrapper<ImConversationMember> wrapper = new LambdaQueryWrapper<>();
-        wrapper.select(ImConversationMember::getUserId);
-        wrapper.eq(ImConversationMember::getConversationId, conversationId);
-        List<ImConversationMember> members = memberMapper.selectList(wrapper);
+        LambdaQueryWrapper<ImConversationMemberPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.select(ImConversationMemberPo::getUserId);
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        List<ImConversationMemberPo> members = memberMapper.selectList(wrapper);
         List<Long> userIds = new ArrayList<>(members.size());
-        for (ImConversationMember member : members) {
+        for (ImConversationMemberPo member : members) {
             userIds.add(member.getUserId());
         }
         return userIds;
@@ -285,8 +285,8 @@ public class ImMemberService {
      * @param userId         用户ID
      * @return 成员实体
      */
-    private static ImConversationMember newMember(Long conversationId, Long userId) {
-        ImConversationMember member = new ImConversationMember();
+    private static ImConversationMemberPo newMember(Long conversationId, Long userId) {
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(conversationId);
         member.setUserId(userId);
         member.setMemberType(MEMBER_USER);

@@ -2,7 +2,7 @@ package com.bluewhale.im.ws;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.vo.MessageVO;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -33,7 +33,7 @@ class ImMessageBroadcasterTest {
      */
     static {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, ImConversationMember.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationMemberPo.class);
     }
 
     private final ImConversationMemberMapper memberMapper = mock(ImConversationMemberMapper.class);
@@ -78,8 +78,8 @@ class ImMessageBroadcasterTest {
      * @param userId 成员用户ID
      * @return 成员实体
      */
-    private static ImConversationMember member(long userId) {
-        ImConversationMember member = new ImConversationMember();
+    private static ImConversationMemberPo member(long userId) {
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(CONVERSATION_ID);
         member.setUserId(userId);
         return member;

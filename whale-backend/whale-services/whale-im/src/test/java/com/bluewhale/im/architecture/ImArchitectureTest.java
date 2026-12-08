@@ -10,14 +10,14 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 /**
  * IM 服务分层依赖守护（T-18 扩展）。
  *
- * <p>本服务采用单模块分包结构（{@code controller / service / mapper / entity / ws}），
- * 依赖方向固化如下：{@code controller → service → mapper → entity}，反向依赖一律禁止。
+ * <p>本服务采用单模块分包结构（{@code controller / service / mapper / po / ws}），
+ * 依赖方向固化如下：{@code controller → service → mapper → po}，反向依赖一律禁止。
  * 规则只扫描生产类（{@link ImportOption.DoNotIncludeTests}），避免测试替身触发误报。</p>
  *
  * <p><b>越层治理进展</b>：{@code ImConversationController} 的创建响应装配已下沉到
  * {@code ImConversationService#createVo}；发送链路的「落库 + 机器人钩子 + 响应装配」
- * 已收敛到 {@code ImMessageSendService#send}，controller 不再依赖 {@code ImMessage} 实体，
- * controller→entity 门禁全量开启。</p>
+ * 已收敛到 {@code ImMessageSendService#send}，controller 不再依赖 {@code ImMessagePo} 实体，
+ * controller→po 门禁全量开启。</p>
  *
  * @author BlueWhale
  */
@@ -36,7 +36,7 @@ class ImArchitectureTest {
     static final ArchRule controller_must_not_depend_on_entity = noClasses()
             .that().resideInAPackage("com.bluewhale.im.controller..")
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "com.bluewhale.im.entity..");
+                    "com.bluewhale.im.po..");
 
     /** Mapper 只依赖实体与框架，不得反向依赖控制器或业务服务 */
     @ArchTest
@@ -49,7 +49,7 @@ class ImArchitectureTest {
     /** 实体为纯持久化模型，不得依赖控制器、业务服务或 Mapper */
     @ArchTest
     static final ArchRule entity_must_not_depend_on_outer_layers = noClasses()
-            .that().resideInAPackage("com.bluewhale.im.entity..")
+            .that().resideInAPackage("com.bluewhale.im.po..")
             .should().dependOnClassesThat().resideInAnyPackage(
                     "com.bluewhale.im.controller..",
                     "com.bluewhale.im.service..",

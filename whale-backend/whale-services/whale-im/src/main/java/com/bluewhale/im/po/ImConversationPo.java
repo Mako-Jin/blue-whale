@@ -1,6 +1,5 @@
-package com.bluewhale.im.entity;
+package com.bluewhale.im.po;
 
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
 import lombok.Data;
@@ -19,19 +18,9 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("im_conversation")
-public class ImConversation extends BaseEntity {
+public class ImConversationPo extends BaseEntity {
 
     private static final long serialVersionUID = 1L;
-
-    /**
-     * 租户ID（行级隔离列）。
-     *
-     * <p>不参与 MyBatis-Plus 自动读写：写入由租户插件追加，普通查询按插件条件过滤。
-     * 本字段仅供 {@code ImConversationMapper#selectByIdWithTenant} 投影读取，
-     * 用于成员校验时显式比对「会话归属租户」与当前租户（防止插件被关闭/忽略时静默跨租户）。</p>
-     */
-    @TableField(exist = false)
-    private Long tenantId;
 
     /** 会话类型：SINGLE / GROUP / BOT */
     private String type;

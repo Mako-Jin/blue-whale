@@ -4,9 +4,9 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
-import com.bluewhale.im.entity.ImAgentBinding;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImAgentBindingPo;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImAgentBindingMapper;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
@@ -119,7 +119,7 @@ public class ImBotService {
      */
     @Transactional
     public ConversationVO openDefault(Long userId) {
-        ImConversation conversation = findExisting(userId);
+        ImConversationPo conversation = findExisting(userId);
         if (conversation == null) {
             try {
                 conversation = createConversation(userId);
@@ -129,7 +129,7 @@ public class ImBotService {
                 // （REPEATABLE READ）的快照已在首次 findExisting 建立，同事务重读
                 // 看不到并发事务已提交的行，会误判为 null 而重复抛出。
                 conversation = recoveryReadTemplate.execute(status -> {
-                    ImConversation found = findExisting(userId);
+                    ImConversationPo found = findExisting(userId);
                     if (found != null) {
                         ensureMember(found.getId(), userId, MEMBER_USER, ROLE_OWNER);
                         ensureBinding(found.getId());
@@ -144,7 +144,7 @@ public class ImBotService {
             ensureMember(conversation.getId(), userId, MEMBER_USER, ROLE_OWNER);
             ensureBinding(conversation.getId());
         }
-        ImConversationMember member = memberMapper.selectOne(memberWrapper(conversation.getId(), userId));
+        ImConversationMemberPo member = memberMapper.selectOne(memberWrapper(conversation.getId(), userId));
         long lastReadSeq = member == null || member.getLastReadSeq() == null ? 0L : member.getLastReadSeq();
         long lastSeq = conversation.getLastSeq() == null ? 0L : conversation.getLastSeq();
         return ImConversationService.toVo(conversation, Math.max(0L, lastSeq - lastReadSeq), null);
@@ -161,24 +161,24 @@ public class ImBotService {
      */
     @Transactional
     public void setGroupBotEnabled(Long conversationId, Long operatorId, boolean enabled) {
-        ImConversation conversation = guard.requireMember(conversationId, operatorId);
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
         if (!TYPE_GROUP.equals(conversation.getType())) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.bot.group-only", "仅群聊支持机器人开关");
         }
-        ImConversationMember operator = guard.requireMemberRecord(conversationId, operatorId);
+        ImConversationMemberPo operator = guard.requireMemberRecord(conversationId, operatorId);
         if (operator == null || (!ROLE_OWNER.equals(operator.getRole()) && !ROLE_ADMIN.equals(operator.getRole()))) {
             throw new BizException(ErrorCode.FORBIDDEN, "im.bot.permission-denied", "仅群主或管理员可管理机器人");
         }
-        ImAgentBinding binding = findBinding(conversationId);
+        ImAgentBindingPo binding = findBinding(conversationId);
         if (binding == null) {
             binding = ensureGroupBinding(conversationId);
         }
         if (binding == null) {
             throw new BizException(ErrorCode.SYSTEM_ERROR, "im.bot.binding-init-failed", "机器人绑定初始化失败");
         }
-        LambdaUpdateWrapper<ImAgentBinding> wrapper = new LambdaUpdateWrapper<>();
-        wrapper.eq(ImAgentBinding::getId, binding.getId());
-        wrapper.set(ImAgentBinding::getEnabled, enabled ? BINDING_ENABLED : 0);
+        LambdaUpdateWrapper<ImAgentBindingPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImAgentBindingPo::getId, binding.getId());
+        wrapper.set(ImAgentBindingPo::getEnabled, enabled ? BINDING_ENABLED : 0);
         bindingMapper.update(null, wrapper);
     }
 
@@ -210,12 +210,12 @@ public class ImBotService {
      * @return 绑定关系；查询不到返回 {@code null}
      */
     @Transactional
-    public ImAgentBinding ensureGroupBinding(Long conversationId) {
+    public ImAgentBindingPo ensureGroupBinding(Long conversationId) {
         ensureMember(conversationId, botUserId, MEMBER_BOT, ROLE_MEMBER);
         ensureBinding(conversationId);
-        LambdaQueryWrapper<ImAgentBinding> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImAgentBinding::getConversationId, conversationId);
-        wrapper.eq(ImAgentBinding::getBotUserId, botUserId);
+        LambdaQueryWrapper<ImAgentBindingPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImAgentBindingPo::getConversationId, conversationId);
+        wrapper.eq(ImAgentBindingPo::getBotUserId, botUserId);
         wrapper.last("LIMIT 1");
         return bindingMapper.selectOne(wrapper);
     }
@@ -226,18 +226,18 @@ public class ImBotService {
      * @param userId 当前用户ID
      * @return 会话实体；不存在返回 {@code null}
      */
-    private ImConversation findExisting(Long userId) {
-        LambdaQueryWrapper<ImConversation> byPairKey = new LambdaQueryWrapper<>();
-        byPairKey.eq(ImConversation::getPairKey, "B:" + userId);
+    private ImConversationPo findExisting(Long userId) {
+        LambdaQueryWrapper<ImConversationPo> byPairKey = new LambdaQueryWrapper<>();
+        byPairKey.eq(ImConversationPo::getPairKey, "B:" + userId);
         byPairKey.last("LIMIT 1");
-        ImConversation existing = conversationMapper.selectOne(byPairKey);
+        ImConversationPo existing = conversationMapper.selectOne(byPairKey);
         if (existing != null) {
             return existing;
         }
-        LambdaQueryWrapper<ImConversation> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImConversation::getType, TYPE_BOT);
-        wrapper.eq(ImConversation::getOwnerId, userId);
-        wrapper.orderByAsc(ImConversation::getId);
+        LambdaQueryWrapper<ImConversationPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImConversationPo::getType, TYPE_BOT);
+        wrapper.eq(ImConversationPo::getOwnerId, userId);
+        wrapper.orderByAsc(ImConversationPo::getId);
         wrapper.last("LIMIT 1");
         return conversationMapper.selectOne(wrapper);
     }
@@ -248,8 +248,8 @@ public class ImBotService {
      * @param userId 当前用户ID
      * @return 新建会话
      */
-    private ImConversation createConversation(Long userId) {
-        ImConversation conversation = new ImConversation();
+    private ImConversationPo createConversation(Long userId) {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setType(TYPE_BOT);
         conversation.setTitle(botName);
         conversation.setOwnerId(userId);
@@ -275,7 +275,7 @@ public class ImBotService {
         if (memberMapper.selectCount(memberWrapper(conversationId, userId)) > 0) {
             return;
         }
-        ImConversationMember member = new ImConversationMember();
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(conversationId);
         member.setUserId(userId);
         member.setMemberType(memberType);
@@ -291,13 +291,13 @@ public class ImBotService {
      * @param conversationId 会话ID
      */
     private void ensureBinding(Long conversationId) {
-        LambdaQueryWrapper<ImAgentBinding> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImAgentBinding::getConversationId, conversationId);
-        wrapper.eq(ImAgentBinding::getBotUserId, botUserId);
+        LambdaQueryWrapper<ImAgentBindingPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImAgentBindingPo::getConversationId, conversationId);
+        wrapper.eq(ImAgentBindingPo::getBotUserId, botUserId);
         if (bindingMapper.selectCount(wrapper) > 0) {
             return;
         }
-        ImAgentBinding binding = new ImAgentBinding();
+        ImAgentBindingPo binding = new ImAgentBindingPo();
         binding.setConversationId(conversationId);
         binding.setBotUserId(botUserId);
         binding.setAgentScenario(botScenario);
@@ -311,10 +311,10 @@ public class ImBotService {
      * @param conversationId 会话ID
      * @return 绑定；不存在返回 {@code null}
      */
-    private ImAgentBinding findBinding(Long conversationId) {
-        LambdaQueryWrapper<ImAgentBinding> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImAgentBinding::getConversationId, conversationId);
-        wrapper.eq(ImAgentBinding::getBotUserId, botUserId);
+    private ImAgentBindingPo findBinding(Long conversationId) {
+        LambdaQueryWrapper<ImAgentBindingPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImAgentBindingPo::getConversationId, conversationId);
+        wrapper.eq(ImAgentBindingPo::getBotUserId, botUserId);
         wrapper.last("LIMIT 1");
         return bindingMapper.selectOne(wrapper);
     }
@@ -326,10 +326,10 @@ public class ImBotService {
      * @param userId         用户ID
      * @return 查询条件
      */
-    private static LambdaQueryWrapper<ImConversationMember> memberWrapper(Long conversationId, Long userId) {
-        LambdaQueryWrapper<ImConversationMember> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(ImConversationMember::getConversationId, conversationId);
-        wrapper.eq(ImConversationMember::getUserId, userId);
+    private static LambdaQueryWrapper<ImConversationMemberPo> memberWrapper(Long conversationId, Long userId) {
+        LambdaQueryWrapper<ImConversationMemberPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.eq(ImConversationMemberPo::getUserId, userId);
         return wrapper;
     }
 }

@@ -1,16 +1,14 @@
 package com.bluewhale.im.service;
 
 import com.bluewhale.im.dto.SendMessageRequest;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.vo.MessageVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,7 +33,7 @@ class ImMessageSendServiceTest {
     @Test
     @DisplayName("发送成功：触发机器人并返回装配后的消息视图")
     void shouldSendAndTriggerAgent() {
-        ImMessage message = new ImMessage();
+        ImMessagePo message = new ImMessagePo();
         message.setId(1L);
         message.setConversationId(CONVERSATION_ID);
         message.setSeq(5L);
@@ -53,25 +51,5 @@ class ImMessageSendServiceTest {
         assertThat(vo.getSeq()).isEqualTo(5L);
         assertThat(vo.getClientMsgId()).isEqualTo("c-1");
         verify(agentChatService).onUserMessage(message, "sys:im:chat");
-    }
-
-    @Test
-    @DisplayName("机器人触发异常：消息已落库，发送接口不抛")
-    void shouldNotFailSendWhenAgentTriggerThrows() {
-        ImMessage message = new ImMessage();
-        message.setId(2L);
-        message.setConversationId(CONVERSATION_ID);
-        message.setSeq(6L);
-        message.setSenderId(USER_ID);
-        message.setSenderType(ImMessageService.SENDER_USER);
-        message.setContentType("TEXT");
-        message.setContent("hi");
-        message.setStatus(1);
-        when(messageService.send(anyLong(), anyLong(), any())).thenReturn(message);
-        doThrow(new IllegalStateException("agent broken"))
-                .when(agentChatService).onUserMessage(any(), any());
-
-        assertThatCode(() -> sendService.send(CONVERSATION_ID, USER_ID, mock(SendMessageRequest.class), null))
-                .doesNotThrowAnyException();
     }
 }

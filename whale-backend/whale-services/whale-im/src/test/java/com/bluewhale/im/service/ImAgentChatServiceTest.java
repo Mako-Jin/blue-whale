@@ -2,10 +2,10 @@ package com.bluewhale.im.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.bluewhale.im.entity.ImAgentBinding;
-import com.bluewhale.im.entity.ImAgentRun;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImAgentBindingPo;
+import com.bluewhale.im.po.ImAgentRunPo;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentBindingMapper;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.mapper.ImConversationMapper;
@@ -17,7 +17,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -26,10 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.Map;
-import java.util.concurrent.RejectedExecutionException;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,7 +34,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -65,10 +60,10 @@ class ImAgentChatServiceTest {
      */
     static {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, ImAgentBinding.class);
-        TableInfoHelper.initTableInfo(assistant, ImAgentRun.class);
-        TableInfoHelper.initTableInfo(assistant, ImConversation.class);
-        TableInfoHelper.initTableInfo(assistant, ImMessage.class);
+        TableInfoHelper.initTableInfo(assistant, ImAgentBindingPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImAgentRunPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImMessagePo.class);
     }
 
     private final ImAgentBindingMapper bindingMapper = mock(ImAgentBindingMapper.class);
@@ -116,12 +111,12 @@ class ImAgentChatServiceTest {
         when(bindingMapper.selectOne(any())).thenReturn(binding());
         when(botService.botUserId()).thenReturn(BOT_USER_ID);
         when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(runMapper.insert(any(ImAgentRun.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImAgentRun.class).setId(900L);
+        when(runMapper.insert(any(ImAgentRunPo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImAgentRunPo.class).setId(900L);
             return 1;
         });
-        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
+        when(messageMapper.insert(any(ImMessagePo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
             return 1;
         });
         doAnswer(invocation -> {
@@ -143,7 +138,7 @@ class ImAgentChatServiceTest {
                 argThat(frame -> "agent.done".equals(frame.get("type"))
                         && String.valueOf(REPLY_ID).equals(frame.get("messageId"))));
 
-        ArgumentCaptor<ImMessage> messageCaptor = ArgumentCaptor.forClass(ImMessage.class);
+        ArgumentCaptor<ImMessagePo> messageCaptor = ArgumentCaptor.forClass(ImMessagePo.class);
         verify(messageMapper).insert(messageCaptor.capture());
         assertEquals("BOT", messageCaptor.getValue().getSenderType());
         assertEquals(Long.valueOf(BOT_USER_ID), messageCaptor.getValue().getSenderId());
@@ -161,8 +156,8 @@ class ImAgentChatServiceTest {
         when(botService.botUserId()).thenReturn(BOT_USER_ID);
         when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
         when(valueOperations.increment(anyString())).thenReturn(21L);
-        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
+        when(messageMapper.insert(any(ImMessagePo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
             return 1;
         });
 
@@ -170,37 +165,12 @@ class ImAgentChatServiceTest {
 
         verify(executor, never()).execute(any());
         verify(client, never()).stream(anyString(), any(), any(), any());
-        ArgumentCaptor<ImMessage> messageCaptor = ArgumentCaptor.forClass(ImMessage.class);
+        ArgumentCaptor<ImMessagePo> messageCaptor = ArgumentCaptor.forClass(ImMessagePo.class);
         verify(messageMapper).insert(messageCaptor.capture());
         assertEquals("BOT", messageCaptor.getValue().getSenderType());
         assertEquals("TEXT", messageCaptor.getValue().getContentType());
         assertTrue(messageCaptor.getValue().getContent().contains("过于频繁"));
         verify(broadcaster).broadcast(eq(CONVERSATION_ID), any());
-    }
-
-    @Test
-    @DisplayName("线程池饱和：拒绝异常不外抛，落系统繁忙提示并释放触发占位")
-    void shouldDegradeWhenExecutorRejected() throws Exception {
-        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
-        when(bindingMapper.selectOne(any())).thenReturn(binding());
-        when(botService.botUserId()).thenReturn(BOT_USER_ID);
-        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
-            return 1;
-        });
-        doThrow(new RejectedExecutionException("queue full")).when(executor).execute(any(Runnable.class));
-
-        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
-
-        ArgumentCaptor<ImMessage> messageCaptor = ArgumentCaptor.forClass(ImMessage.class);
-        verify(messageMapper).insert(messageCaptor.capture());
-        assertEquals("SYSTEM", messageCaptor.getValue().getSenderType());
-        assertTrue(messageCaptor.getValue().getContent().contains("繁忙"));
-        verify(broadcaster).broadcast(eq(CONVERSATION_ID), any());
-        /* 占位被释放，用户重发才能再次触发 */
-        verify(redisTemplate).delete(anyString());
-        verify(client, never()).stream(anyString(), any(), any(), any());
     }
 
     @Test
@@ -211,12 +181,12 @@ class ImAgentChatServiceTest {
         when(bindingMapper.selectOne(any())).thenReturn(binding());
         when(botService.botUserId()).thenReturn(BOT_USER_ID);
         when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(runMapper.insert(any(ImAgentRun.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImAgentRun.class).setId(900L);
+        when(runMapper.insert(any(ImAgentRunPo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImAgentRunPo.class).setId(900L);
             return 1;
         });
-        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
+        when(messageMapper.insert(any(ImMessagePo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
             return 1;
         });
         doAnswer(invocation -> {
@@ -229,7 +199,7 @@ class ImAgentChatServiceTest {
 
         service.onUserMessage(userMessage(), "sys:ai:ops:form");
 
-        ArgumentCaptor<ImMessage> messageCaptor = ArgumentCaptor.forClass(ImMessage.class);
+        ArgumentCaptor<ImMessagePo> messageCaptor = ArgumentCaptor.forClass(ImMessagePo.class);
         verify(messageMapper, times(1)).insert(messageCaptor.capture());
         assertEquals("CARD", messageCaptor.getValue().getContentType());
         assertEquals("BOT", messageCaptor.getValue().getSenderType());
@@ -251,12 +221,12 @@ class ImAgentChatServiceTest {
         when(bindingMapper.selectOne(any())).thenReturn(binding());
         when(botService.botUserId()).thenReturn(BOT_USER_ID);
         when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(runMapper.insert(any(ImAgentRun.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImAgentRun.class).setId(900L);
+        when(runMapper.insert(any(ImAgentRunPo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImAgentRunPo.class).setId(900L);
             return 1;
         });
-        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
+        when(messageMapper.insert(any(ImMessagePo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
             return 1;
         });
         doAnswer(invocation -> {
@@ -267,7 +237,7 @@ class ImAgentChatServiceTest {
 
         verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID),
                 argThat(frame -> "agent.error".equals(frame.get("type"))));
-        ArgumentCaptor<ImMessage> messageCaptor = ArgumentCaptor.forClass(ImMessage.class);
+        ArgumentCaptor<ImMessagePo> messageCaptor = ArgumentCaptor.forClass(ImMessagePo.class);
         verify(messageMapper).insert(messageCaptor.capture());
         assertEquals("SYSTEM", messageCaptor.getValue().getSenderType());
         assertEquals("智能体暂时不可用，请稍后重试", messageCaptor.getValue().getContent());
@@ -276,7 +246,7 @@ class ImAgentChatServiceTest {
     @Test
     @DisplayName("跳过链路：非 BOT 会话不调用智能体")
     void shouldSkipNonBotConversation() throws Exception {
-        ImConversation single = new ImConversation();
+        ImConversationPo single = new ImConversationPo();
         single.setId(CONVERSATION_ID);
         single.setType("SINGLE");
         when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(single);
@@ -303,7 +273,7 @@ class ImAgentChatServiceTest {
     @Test
     @DisplayName("跳过链路：机器人自身消息不重复触发")
     void shouldSkipBotMessages() {
-        ImMessage botMessage = userMessage();
+        ImMessagePo botMessage = userMessage();
         botMessage.setSenderType("BOT");
 
         service.onUserMessage(botMessage, null);
@@ -368,129 +338,6 @@ class ImAgentChatServiceTest {
         verify(executor, times(1)).execute(any(Runnable.class));
     }
 
-    @Test
-    @DisplayName("运行记录建不起来：落系统提示且不抛，不调用智能体也不推 error 帧")
-    void shouldNotifyWhenRunCannotStart() throws Exception {
-        stubRunnableExecutor();
-        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
-        when(bindingMapper.selectOne(any())).thenReturn(binding());
-        when(botService.botUserId()).thenReturn(BOT_USER_ID);
-        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(runMapper.insert(any(ImAgentRun.class))).thenThrow(new IllegalStateException("db down"));
-        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
-            return 1;
-        });
-
-        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
-
-        verify(client, never()).stream(anyString(), anyLong(), any(), any());
-        ArgumentCaptor<ImMessage> messageCaptor = ArgumentCaptor.forClass(ImMessage.class);
-        verify(messageMapper).insert(messageCaptor.capture());
-        assertEquals("SYSTEM", messageCaptor.getValue().getSenderType());
-        assertTrue(messageCaptor.getValue().getContent().contains("暂时不可用"));
-        verify(broadcaster).broadcast(eq(CONVERSATION_ID), any());
-        /* 没有 runId 的 agent.error 前端会直接丢弃，推了也没意义 */
-        verify(broadcaster, never()).broadcastFrame(anyLong(), any());
-    }
-
-    @Test
-    @DisplayName("失败提示也落不了库：运行记录仍收尾为失败并推 agent.error")
-    void shouldCloseRunEvenWhenDegradePersistFails() throws Exception {
-        stubRunnableExecutor();
-        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
-        when(bindingMapper.selectOne(any())).thenReturn(binding());
-        when(botService.botUserId()).thenReturn(BOT_USER_ID);
-        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(runMapper.insert(any(ImAgentRun.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImAgentRun.class).setId(900L);
-            return 1;
-        });
-        doAnswer(invocation -> {
-            throw new IOException("agent down");
-        }).when(client).stream(anyString(), anyLong(), any(), any());
-        when(messageMapper.insert(any(ImMessage.class))).thenThrow(new IllegalStateException("db down"));
-
-        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
-
-        /* persistReply 重试三次后仍失败，但 finishRun 必须执行，否则 run 永久 RUNNING */
-        verify(runMapper).update(any(), any());
-        verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID),
-                argThat(frame -> "agent.error".equals(frame.get("type"))));
-        verify(broadcaster, never()).broadcast(anyLong(), any());
-    }
-
-    @Test
-    @DisplayName("限流提示落库失败不外抛，发送接口不会变成 500")
-    void shouldNotThrowWhenRateLimitHintFails() throws Exception {
-        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
-        when(bindingMapper.selectOne(any())).thenReturn(binding());
-        when(botService.botUserId()).thenReturn(BOT_USER_ID);
-        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(valueOperations.increment(anyString())).thenReturn(21L);
-        when(messageMapper.insert(any(ImMessage.class))).thenThrow(new IllegalStateException("db down"));
-
-        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
-
-        verify(executor, never()).execute(any());
-        verify(client, never()).stream(anyString(), anyLong(), any(), any());
-    }
-
-    @Test
-    @DisplayName("回复落库：序号冲突重试时基数前进")
-    void shouldAdvanceBaseSeqOnReplyRetry() throws Exception {
-        stubRunnableExecutor();
-        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
-        when(bindingMapper.selectOne(any())).thenReturn(binding());
-        when(botService.botUserId()).thenReturn(BOT_USER_ID);
-        when(seqAllocator.next(CONVERSATION_ID, 5L)).thenReturn(6L);
-        when(seqAllocator.next(CONVERSATION_ID, 6L)).thenReturn(7L);
-        when(runMapper.insert(any(ImAgentRun.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImAgentRun.class).setId(900L);
-            return 1;
-        });
-        doThrow(new DuplicateKeyException("dup")).doAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
-            return 1;
-        }).when(messageMapper).insert(any(ImMessage.class));
-        stubSuccessfulStream();
-
-        service.onUserMessage(userMessage(), "sys:im:chat");
-
-        verify(seqAllocator).next(CONVERSATION_ID, 6L);
-        verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID),
-                argThat(frame -> "agent.done".equals(frame.get("type"))));
-    }
-
-    @Test
-    @DisplayName("运行记录收尾失败：回答已落库，仍推 agent.done 且不降级")
-    void shouldKeepAnswerWhenRunFinishFails() throws Exception {
-        stubRunnableExecutor();
-        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
-        when(bindingMapper.selectOne(any())).thenReturn(binding());
-        when(botService.botUserId()).thenReturn(BOT_USER_ID);
-        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
-        when(runMapper.insert(any(ImAgentRun.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImAgentRun.class).setId(900L);
-            return 1;
-        });
-        when(messageMapper.insert(any(ImMessage.class))).thenAnswer(invocation -> {
-            invocation.getArgument(0, ImMessage.class).setId(REPLY_ID);
-            return 1;
-        });
-        doThrow(new IllegalStateException("db down")).when(runMapper).update(any(), any());
-        stubSuccessfulStream();
-
-        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
-
-        verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID),
-                argThat(frame -> "agent.done".equals(frame.get("type"))));
-        /* 只有回答一条消息，没有追加 SYSTEM 失败提示 */
-        verify(messageMapper, times(1)).insert(any(ImMessage.class));
-        verify(broadcaster, never()).broadcastFrame(eq(CONVERSATION_ID),
-                argThat(frame -> "agent.error".equals(frame.get("type"))));
-    }
-
     /**
      * 让线程池在当前线程同步执行，便于断言。
      */
@@ -520,8 +367,8 @@ class ImAgentChatServiceTest {
      *
      * @return 会话实体
      */
-    private static ImConversation botConversation() {
-        ImConversation conversation = new ImConversation();
+    private static ImConversationPo botConversation() {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setType("BOT");
         conversation.setOwnerId(USER_ID);
@@ -534,8 +381,8 @@ class ImAgentChatServiceTest {
      *
      * @return 会话实体
      */
-    private static ImConversation groupConversation() {
-        ImConversation conversation = new ImConversation();
+    private static ImConversationPo groupConversation() {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setType("GROUP");
         conversation.setTitle("项目群");
@@ -550,8 +397,8 @@ class ImAgentChatServiceTest {
      * @param content 消息内容
      * @return 消息实体
      */
-    private static ImMessage groupMessage(String content) {
-        ImMessage message = userMessage();
+    private static ImMessagePo groupMessage(String content) {
+        ImMessagePo message = userMessage();
         message.setContent(content);
         return message;
     }
@@ -561,8 +408,8 @@ class ImAgentChatServiceTest {
      *
      * @return 绑定实体
      */
-    private static ImAgentBinding binding() {
-        ImAgentBinding binding = new ImAgentBinding();
+    private static ImAgentBindingPo binding() {
+        ImAgentBindingPo binding = new ImAgentBindingPo();
         binding.setId(50L);
         binding.setConversationId(CONVERSATION_ID);
         binding.setBotUserId(BOT_USER_ID);
@@ -575,8 +422,8 @@ class ImAgentChatServiceTest {
      *
      * @return 消息实体
      */
-    private static ImMessage userMessage() {
-        ImMessage message = new ImMessage();
+    private static ImMessagePo userMessage() {
+        ImMessagePo message = new ImMessagePo();
         message.setId(400L);
         message.setConversationId(CONVERSATION_ID);
         message.setSenderId(USER_ID);

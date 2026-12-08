@@ -3,9 +3,9 @@ package com.bluewhale.im.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
-import com.bluewhale.im.entity.ImAgentBinding;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImAgentBindingPo;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImAgentBindingMapper;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
@@ -55,9 +55,9 @@ class ImBotServiceTest {
      */
     static {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, ImConversation.class);
-        TableInfoHelper.initTableInfo(assistant, ImConversationMember.class);
-        TableInfoHelper.initTableInfo(assistant, ImAgentBinding.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationMemberPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImAgentBindingPo.class);
     }
 
     private final ImConversationMapper conversationMapper = mock(ImConversationMapper.class);
@@ -93,20 +93,20 @@ class ImBotServiceTest {
         assertEquals("10", vo.getOwnerId());
         assertEquals(0L, vo.getUnread());
 
-        ArgumentCaptor<ImConversation> conversationCaptor = ArgumentCaptor.forClass(ImConversation.class);
+        ArgumentCaptor<ImConversationPo> conversationCaptor = ArgumentCaptor.forClass(ImConversationPo.class);
         verify(conversationMapper).insert(conversationCaptor.capture());
         assertEquals("BOT", conversationCaptor.getValue().getType());
 
-        ArgumentCaptor<ImConversationMember> memberCaptor = ArgumentCaptor.forClass(ImConversationMember.class);
+        ArgumentCaptor<ImConversationMemberPo> memberCaptor = ArgumentCaptor.forClass(ImConversationMemberPo.class);
         verify(memberMapper, times(2)).insert(memberCaptor.capture());
-        List<ImConversationMember> members = memberCaptor.getAllValues();
+        List<ImConversationMemberPo> members = memberCaptor.getAllValues();
         assertEquals(Long.valueOf(USER_ID), members.get(0).getUserId());
         assertEquals("USER", members.get(0).getMemberType());
         assertEquals("OWNER", members.get(0).getRole());
         assertEquals(Long.valueOf(BOT_USER_ID), members.get(1).getUserId());
         assertEquals("BOT", members.get(1).getMemberType());
 
-        ArgumentCaptor<ImAgentBinding> bindingCaptor = ArgumentCaptor.forClass(ImAgentBinding.class);
+        ArgumentCaptor<ImAgentBindingPo> bindingCaptor = ArgumentCaptor.forClass(ImAgentBindingPo.class);
         verify(bindingMapper).insert(bindingCaptor.capture());
         assertEquals(Long.valueOf(BOT_USER_ID), bindingCaptor.getValue().getBotUserId());
         assertEquals("DEFAULT", bindingCaptor.getValue().getAgentScenario());
@@ -116,9 +116,9 @@ class ImBotServiceTest {
     @Test
     @DisplayName("openDefault：已存在会话时返回既有会话及未读数，不重复创建")
     void shouldReturnExistingConversation() {
-        ImConversation conversation = conversation(5L);
+        ImConversationPo conversation = conversation(5L);
         when(conversationMapper.selectOne(any())).thenReturn(conversation);
-        ImConversationMember member = new ImConversationMember();
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setLastReadSeq(2L);
         when(memberMapper.selectOne(any())).thenReturn(member);
         when(memberMapper.selectCount(any())).thenReturn(1L);
@@ -128,9 +128,9 @@ class ImBotServiceTest {
 
         assertEquals("100", vo.getId());
         assertEquals(3L, vo.getUnread());
-        verify(conversationMapper, never()).insert(any(ImConversation.class));
-        verify(memberMapper, never()).insert(any(ImConversationMember.class));
-        verify(bindingMapper, never()).insert(any(ImAgentBinding.class));
+        verify(conversationMapper, never()).insert(any(ImConversationPo.class));
+        verify(memberMapper, never()).insert(any(ImConversationMemberPo.class));
+        verify(bindingMapper, never()).insert(any(ImAgentBindingPo.class));
     }
 
     @Test
@@ -143,8 +143,8 @@ class ImBotServiceTest {
 
         service.openDefault(USER_ID);
 
-        verify(bindingMapper).insert(any(ImAgentBinding.class));
-        verify(conversationMapper, never()).insert(any(ImConversation.class));
+        verify(bindingMapper).insert(any(ImAgentBindingPo.class));
+        verify(conversationMapper, never()).insert(any(ImConversationPo.class));
     }
 
     @Test
@@ -163,7 +163,7 @@ class ImBotServiceTest {
 
         service.openDefault(USER_ID);
 
-        verify(memberMapper, times(1)).insert(any(ImConversationMember.class));
+        verify(memberMapper, times(1)).insert(any(ImConversationMemberPo.class));
     }
 
     @Test
@@ -175,7 +175,7 @@ class ImBotServiceTest {
     @Test
     @DisplayName("ensureGroupBinding：补齐机器人成员与绑定并返回启用绑定")
     void shouldEnsureGroupBinding() {
-        ImAgentBinding existing = new ImAgentBinding();
+        ImAgentBindingPo existing = new ImAgentBindingPo();
         existing.setId(50L);
         existing.setConversationId(CONVERSATION_ID);
         existing.setBotUserId(BOT_USER_ID);
@@ -184,30 +184,30 @@ class ImBotServiceTest {
         when(bindingMapper.selectCount(any())).thenReturn(0L);
         when(bindingMapper.selectOne(any())).thenReturn(existing);
 
-        ImAgentBinding result = service.ensureGroupBinding(CONVERSATION_ID);
+        ImAgentBindingPo result = service.ensureGroupBinding(CONVERSATION_ID);
 
         assertEquals(existing, result);
-        ArgumentCaptor<ImConversationMember> memberCaptor = ArgumentCaptor.forClass(ImConversationMember.class);
+        ArgumentCaptor<ImConversationMemberPo> memberCaptor = ArgumentCaptor.forClass(ImConversationMemberPo.class);
         verify(memberMapper).insert(memberCaptor.capture());
         assertEquals(Long.valueOf(BOT_USER_ID), memberCaptor.getValue().getUserId());
         assertEquals("BOT", memberCaptor.getValue().getMemberType());
-        verify(bindingMapper).insert(any(ImAgentBinding.class));
+        verify(bindingMapper).insert(any(ImAgentBindingPo.class));
     }
 
     @Test
     @DisplayName("ensureGroupBinding：已被停用的绑定不重复启用")
     void shouldKeepDisabledGroupBinding() {
-        ImAgentBinding disabled = new ImAgentBinding();
+        ImAgentBindingPo disabled = new ImAgentBindingPo();
         disabled.setId(50L);
         disabled.setEnabled(0);
         when(memberMapper.selectCount(any())).thenReturn(1L);
         when(bindingMapper.selectCount(any())).thenReturn(1L);
         when(bindingMapper.selectOne(any())).thenReturn(disabled);
 
-        ImAgentBinding result = service.ensureGroupBinding(CONVERSATION_ID);
+        ImAgentBindingPo result = service.ensureGroupBinding(CONVERSATION_ID);
 
         assertEquals(0, result.getEnabled());
-        verify(bindingMapper, never()).insert(any(ImAgentBinding.class));
+        verify(bindingMapper, never()).insert(any(ImAgentBindingPo.class));
     }
 
     @Test
@@ -217,7 +217,7 @@ class ImBotServiceTest {
                 .thenReturn(null)
                 .thenReturn(null)
                 .thenReturn(conversation(0L));
-        when(conversationMapper.insert(any(ImConversation.class)))
+        when(conversationMapper.insert(any(ImConversationPo.class)))
                 .thenThrow(new DuplicateKeyException("dup"));
         when(memberMapper.selectCount(any())).thenReturn(1L);
         when(bindingMapper.selectCount(any())).thenReturn(1L);
@@ -225,8 +225,8 @@ class ImBotServiceTest {
         ConversationVO vo = service.openDefault(USER_ID);
 
         assertEquals("100", vo.getId());
-        verify(conversationMapper, times(1)).insert(any(ImConversation.class));
-        verify(bindingMapper, never()).insert(any(ImAgentBinding.class));
+        verify(conversationMapper, times(1)).insert(any(ImConversationPo.class));
+        verify(bindingMapper, never()).insert(any(ImAgentBindingPo.class));
 
         // 恢复读必须跳出外层 REPEATABLE READ 快照：REQUIRES_NEW + READ_COMMITTED
         ArgumentCaptor<TransactionDefinition> txCaptor = ArgumentCaptor.forClass(TransactionDefinition.class);
@@ -241,13 +241,13 @@ class ImBotServiceTest {
     @DisplayName("openDefault：双线程并发首建，仅一方落库，双方均拿到会话")
     void shouldSucceedForBothThreadsOnConcurrentFirstCreate() throws Exception {
         AtomicBoolean committed = new AtomicBoolean(false);
-        ImConversation stored = conversation(0L);
+        ImConversationPo stored = conversation(0L);
         when(conversationMapper.selectOne(any()))
                 .thenAnswer(invocation -> committed.get() ? stored : null);
-        when(conversationMapper.insert(any(ImConversation.class))).thenAnswer(invocation -> {
+        when(conversationMapper.insert(any(ImConversationPo.class))).thenAnswer(invocation -> {
             if (committed.compareAndSet(false, true)) {
                 // 模拟 MyBatis-Plus 主键回填
-                invocation.getArgument(0, ImConversation.class).setId(CONVERSATION_ID);
+                invocation.getArgument(0, ImConversationPo.class).setId(CONVERSATION_ID);
                 return 1;
             }
             throw new DuplicateKeyException("dup");
@@ -276,7 +276,7 @@ class ImBotServiceTest {
     void shouldToggleGroupBotForAdmin() {
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(groupConversation());
         when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(operator("ADMIN"));
-        ImAgentBinding binding = new ImAgentBinding();
+        ImAgentBindingPo binding = new ImAgentBindingPo();
         binding.setId(50L);
         when(bindingMapper.selectOne(any())).thenReturn(binding);
 
@@ -300,8 +300,8 @@ class ImBotServiceTest {
      *
      * @return 会话实体
      */
-    private static ImConversation groupConversation() {
-        ImConversation conversation = new ImConversation();
+    private static ImConversationPo groupConversation() {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setType("GROUP");
         conversation.setOwnerId(USER_ID);
@@ -314,8 +314,8 @@ class ImBotServiceTest {
      * @param role 角色
      * @return 成员实体
      */
-    private static ImConversationMember operator(String role) {
-        ImConversationMember member = new ImConversationMember();
+    private static ImConversationMemberPo operator(String role) {
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(CONVERSATION_ID);
         member.setUserId(USER_ID);
         member.setMemberType("USER");
@@ -329,8 +329,8 @@ class ImBotServiceTest {
      * @param lastSeq 最大序号
      * @return 会话实体
      */
-    private static ImConversation conversation(long lastSeq) {
-        ImConversation conversation = new ImConversation();
+    private static ImConversationPo conversation(long lastSeq) {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setType("BOT");
         conversation.setTitle("蓝鲸助手");

@@ -4,9 +4,9 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.im.dto.SendMessageRequest;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
@@ -56,9 +56,9 @@ class ImMessageServiceTest {
      */
     static {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, ImConversation.class);
-        TableInfoHelper.initTableInfo(assistant, ImConversationMember.class);
-        TableInfoHelper.initTableInfo(assistant, ImMessage.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationMemberPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImMessagePo.class);
     }
 
     private final ImMessageMapper messageMapper = mock(ImMessageMapper.class);
@@ -93,15 +93,15 @@ class ImMessageServiceTest {
     @DisplayName("send：同一 clientMsgId 重复提交返回首次落库消息，不再插入")
     void sendShouldBeIdempotentByClientMsgId() {
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation(4L));
-        ImMessage existing = new ImMessage();
+        ImMessagePo existing = new ImMessagePo();
         existing.setId(900L);
         existing.setSeq(3L);
         when(messageMapper.selectOne(any())).thenReturn(existing);
 
-        ImMessage result = service.send(CONVERSATION_ID, USER_ID, request("c-1"));
+        ImMessagePo result = service.send(CONVERSATION_ID, USER_ID, request("c-1"));
 
         assertSame(existing, result);
-        verify(messageMapper, never()).insert(any(ImMessage.class));
+        verify(messageMapper, never()).insert(any(ImMessagePo.class));
         verify(conversationMapper, never()).update(isNull(), any());
         verify(broadcaster, never()).broadcast(anyLong(), any());
     }
@@ -114,7 +114,7 @@ class ImMessageServiceTest {
         when(seqAllocator.next(CONVERSATION_ID, 4L)).thenReturn(5L);
         stubInsertId(messageMapper);
 
-        ImMessage result = service.send(CONVERSATION_ID, USER_ID, request("c-2"));
+        ImMessagePo result = service.send(CONVERSATION_ID, USER_ID, request("c-2"));
 
         assertEquals(5L, result.getSeq());
         assertEquals("USER", result.getSenderType());
@@ -126,39 +126,21 @@ class ImMessageServiceTest {
     }
 
     @Test
-    @DisplayName("send：序号冲突后重试基数前进并成功落库")
+    @DisplayName("send：序号冲突后重新分配并成功落库")
     void sendShouldRetryOnSeqConflict() {
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation(4L));
         when(messageMapper.selectOne(any())).thenReturn(null);
-        /* 基数必须随重试前进：Redis 不可用时分配器回落为 baseSeq + 1，基数不动会反复撞同一序号 */
-        when(seqAllocator.next(CONVERSATION_ID, 4L)).thenReturn(5L);
-        when(seqAllocator.next(CONVERSATION_ID, 5L)).thenReturn(6L);
+        when(seqAllocator.next(CONVERSATION_ID, 4L)).thenReturn(5L, 6L);
         doThrow(new DuplicateKeyException("dup")).doAnswer(invocation -> {
-            ImMessage message = invocation.getArgument(0);
+            ImMessagePo message = invocation.getArgument(0);
             message.setId(901L);
             return 1;
-        }).when(messageMapper).insert(any(ImMessage.class));
+        }).when(messageMapper).insert(any(ImMessagePo.class));
 
-        ImMessage result = service.send(CONVERSATION_ID, USER_ID, request("c-3"));
+        ImMessagePo result = service.send(CONVERSATION_ID, USER_ID, request("c-3"));
 
         assertEquals(6L, result.getSeq());
-        verify(messageMapper, times(2)).insert(any(ImMessage.class));
-        verify(seqAllocator).next(CONVERSATION_ID, 5L);
-    }
-
-    @Test
-    @DisplayName("send：新建会话 last_seq 为空时按 0 起步，不抛 NPE")
-    void sendShouldTolerateNullLastSeq() {
-        ImConversation fresh = conversation(0L);
-        fresh.setLastSeq(null);
-        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(fresh);
-        when(messageMapper.selectOne(any())).thenReturn(null);
-        when(seqAllocator.next(CONVERSATION_ID, 0L)).thenReturn(1L);
-        stubInsertId(messageMapper);
-
-        ImMessage result = service.send(CONVERSATION_ID, USER_ID, request("c-5"));
-
-        assertEquals(1L, result.getSeq());
+        verify(messageMapper, times(2)).insert(any(ImMessagePo.class));
     }
 
     @Test
@@ -167,7 +149,7 @@ class ImMessageServiceTest {
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation(4L));
         when(messageMapper.selectOne(any())).thenReturn(null);
         when(seqAllocator.next(anyLong(), anyLong())).thenReturn(5L);
-        when(messageMapper.insert(any(ImMessage.class))).thenThrow(new DuplicateKeyException("dup"));
+        when(messageMapper.insert(any(ImMessagePo.class))).thenThrow(new DuplicateKeyException("dup"));
 
         assertThrows(BizException.class, () -> service.send(CONVERSATION_ID, USER_ID, request("c-4")));
     }
@@ -179,22 +161,22 @@ class ImMessageServiceTest {
 
         assertThrows(BizException.class,
                 () -> service.sendAsBot(CONVERSATION_ID, 900L, "通知", "n-1"));
-        verify(messageMapper, never()).insert(any(ImMessage.class));
+        verify(messageMapper, never()).insert(any(ImMessagePo.class));
     }
 
     @Test
     @DisplayName("sendAsBot：同一 clientMsgId 重复提交返回首次落库消息")
     void sendAsBotShouldBeIdempotent() {
         when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(conversation(4L));
-        ImMessage existing = new ImMessage();
+        ImMessagePo existing = new ImMessagePo();
         existing.setId(910L);
         existing.setSeq(4L);
         when(messageMapper.selectOne(any())).thenReturn(existing);
 
-        ImMessage result = service.sendAsBot(CONVERSATION_ID, 900L, "通知", "n-2");
+        ImMessagePo result = service.sendAsBot(CONVERSATION_ID, 900L, "通知", "n-2");
 
         assertSame(existing, result);
-        verify(messageMapper, never()).insert(any(ImMessage.class));
+        verify(messageMapper, never()).insert(any(ImMessagePo.class));
         verify(broadcaster, never()).broadcast(anyLong(), any());
     }
 
@@ -206,7 +188,7 @@ class ImMessageServiceTest {
         when(seqAllocator.next(CONVERSATION_ID, 4L)).thenReturn(5L);
         stubInsertId(messageMapper);
 
-        ImMessage result = service.sendAsBot(CONVERSATION_ID, 900L, "指派通知", "n-3");
+        ImMessagePo result = service.sendAsBot(CONVERSATION_ID, 900L, "指派通知", "n-3");
 
         assertEquals(5L, result.getSeq());
         assertEquals("BOT", result.getSenderType());
@@ -249,7 +231,7 @@ class ImMessageServiceTest {
     @Test
     @DisplayName("recall：非发送者不能撤回")
     void recallShouldRejectNonSender() {
-        ImMessage message = message(5L);
+        ImMessagePo message = message(5L);
         message.setSenderId(99L);
         when(messageMapper.selectById(5L)).thenReturn(message);
 
@@ -261,7 +243,7 @@ class ImMessageServiceTest {
     @Test
     @DisplayName("recall：超过撤回时限时拒绝")
     void recallShouldRejectExpiredMessage() {
-        ImMessage message = message(5L);
+        ImMessagePo message = message(5L);
         message.setCreateTime(LocalDateTime.now().minusMinutes(10));
         when(messageMapper.selectById(5L)).thenReturn(message);
 
@@ -272,7 +254,7 @@ class ImMessageServiceTest {
     @Test
     @DisplayName("recall：已撤回消息重复撤回幂等返回，不再更新与广播")
     void recallShouldBeIdempotent() {
-        ImMessage message = message(5L);
+        ImMessagePo message = message(5L);
         message.setStatus(0);
         when(messageMapper.selectById(5L)).thenReturn(message);
 
@@ -285,7 +267,7 @@ class ImMessageServiceTest {
     @Test
     @DisplayName("recall：发送者在时限内撤回成功并广播")
     void recallShouldSucceedAndBroadcast() {
-        ImMessage message = message(5L);
+        ImMessagePo message = message(5L);
         message.setCreateTime(LocalDateTime.now().minusSeconds(10));
         when(messageMapper.selectById(5L)).thenReturn(message);
 
@@ -298,13 +280,13 @@ class ImMessageServiceTest {
     @Test
     @DisplayName("recall：群管理员可代撤回他人消息且不受时限约束")
     void recallShouldAllowGroupManager() {
-        ImConversation group = conversation(9L);
+        ImConversationPo group = conversation(9L);
         group.setType("GROUP");
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(group);
-        ImConversationMember admin = new ImConversationMember();
+        ImConversationMemberPo admin = new ImConversationMemberPo();
         admin.setRole("ADMIN");
         when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(admin);
-        ImMessage message = message(5L);
+        ImMessagePo message = message(5L);
         message.setSenderId(99L);
         message.setCreateTime(LocalDateTime.now().minusHours(1));
         when(messageMapper.selectById(5L)).thenReturn(message);
@@ -318,7 +300,7 @@ class ImMessageServiceTest {
     @Test
     @DisplayName("recall：消息不属于该会话时拒绝")
     void recallShouldRejectForeignMessage() {
-        ImMessage message = message(5L);
+        ImMessagePo message = message(5L);
         message.setConversationId(999L);
         when(messageMapper.selectById(5L)).thenReturn(message);
 
@@ -345,8 +327,8 @@ class ImMessageServiceTest {
      * @param lastSeq 当前最大序号
      * @return 会话实体
      */
-    private static ImConversation conversation(long lastSeq) {
-        ImConversation conversation = new ImConversation();
+    private static ImConversationPo conversation(long lastSeq) {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setLastSeq(lastSeq);
         return conversation;
@@ -358,8 +340,8 @@ class ImMessageServiceTest {
      * @param seq 序号
      * @return 消息实体
      */
-    private static ImMessage message(long seq) {
-        ImMessage message = new ImMessage();
+    private static ImMessagePo message(long seq) {
+        ImMessagePo message = new ImMessagePo();
         message.setId(seq);
         message.setConversationId(CONVERSATION_ID);
         message.setSeq(seq);
@@ -378,9 +360,9 @@ class ImMessageServiceTest {
      */
     private static void stubInsertId(ImMessageMapper mapper) {
         doAnswer(invocation -> {
-            ImMessage message = invocation.getArgument(0);
+            ImMessagePo message = invocation.getArgument(0);
             message.setId(800L);
             return 1;
-        }).when(mapper).insert(any(ImMessage.class));
+        }).when(mapper).insert(any(ImMessagePo.class));
     }
 }

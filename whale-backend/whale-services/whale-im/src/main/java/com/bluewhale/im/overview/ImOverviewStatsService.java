@@ -1,10 +1,10 @@
 package com.bluewhale.im.overview;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.bluewhale.im.entity.ImAgentBinding;
-import com.bluewhale.im.entity.ImAgentRun;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImAgentBindingPo;
+import com.bluewhale.im.po.ImAgentRunPo;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentBindingMapper;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.mapper.ImConversationMapper;
@@ -107,30 +107,30 @@ public class ImOverviewStatsService {
         LocalDateTime idleSince = now.minusDays(IDLE_WINDOW_DAYS);
         LocalDateTime trendSince = now.minusDays(TREND_WINDOW_DAYS);
 
-        long total = count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversation>()));
+        long total = count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversationPo>()));
         long single = countByType(TYPE_SINGLE);
         long group = countByType(TYPE_GROUP);
         long bot = countByType(TYPE_BOT);
-        long activeToday = count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversation>()
-                .isNotNull(ImConversation::getLastActiveAt)
-                .ge(ImConversation::getLastActiveAt, todayStart)));
+        long activeToday = count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversationPo>()
+                .isNotNull(ImConversationPo::getLastActiveAt)
+                .ge(ImConversationPo::getLastActiveAt, todayStart)));
         /* 静默只数"动过又停了"的会话：{@code last_active_at} 为空的会话是建了还没
            说过话的空壳，混进来会把"刚建的群"和"散了的群"显示成同一个数。 */
-        long idle7d = count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversation>()
-                .isNotNull(ImConversation::getLastActiveAt)
-                .lt(ImConversation::getLastActiveAt, idleSince)));
+        long idle7d = count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversationPo>()
+                .isNotNull(ImConversationPo::getLastActiveAt)
+                .lt(ImConversationPo::getLastActiveAt, idleSince)));
 
         long messageToday = countMessages(todayStart, todayStart.plusDays(1));
         long message7d = countMessages(trendSince, null);
         List<ImOverviewStats.DailyCount> recentDays = dailyCounts(now.toLocalDate());
 
-        long botEnabled = count(bindingMapper.selectCount(new LambdaQueryWrapper<ImAgentBinding>()
-                .eq(ImAgentBinding::getEnabled, BINDING_ENABLED)));
-        long pendingConfirm = count(runMapper.selectCount(new LambdaQueryWrapper<ImAgentRun>()
-                .eq(ImAgentRun::getStatus, RUN_WAITING_CONFIRM)));
-        long runFailed7d = count(runMapper.selectCount(new LambdaQueryWrapper<ImAgentRun>()
-                .eq(ImAgentRun::getStatus, RUN_FAILED)
-                .ge(ImAgentRun::getCreateTime, trendSince)));
+        long botEnabled = count(bindingMapper.selectCount(new LambdaQueryWrapper<ImAgentBindingPo>()
+                .eq(ImAgentBindingPo::getEnabled, BINDING_ENABLED)));
+        long pendingConfirm = count(runMapper.selectCount(new LambdaQueryWrapper<ImAgentRunPo>()
+                .eq(ImAgentRunPo::getStatus, RUN_WAITING_CONFIRM)));
+        long runFailed7d = count(runMapper.selectCount(new LambdaQueryWrapper<ImAgentRunPo>()
+                .eq(ImAgentRunPo::getStatus, RUN_FAILED)
+                .ge(ImAgentRunPo::getCreateTime, trendSince)));
 
         return new ImOverviewStats(total, single, group, bot, activeToday, idle7d,
                 messageToday, message7d, botEnabled, pendingConfirm, runFailed7d, recentDays);
@@ -143,8 +143,8 @@ public class ImOverviewStatsService {
      * @return 该类型的会话数
      */
     private long countByType(String type) {
-        return count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversation>()
-                .eq(ImConversation::getType, type)));
+        return count(conversationMapper.selectCount(new LambdaQueryWrapper<ImConversationPo>()
+                .eq(ImConversationPo::getType, type)));
     }
 
     /**
@@ -155,11 +155,11 @@ public class ImOverviewStatsService {
      * @return 消息数
      */
     private long countMessages(LocalDateTime from, LocalDateTime to) {
-        LambdaQueryWrapper<ImMessage> wrapper = new LambdaQueryWrapper<ImMessage>()
-                .eq(ImMessage::getStatus, MESSAGE_STATUS_NORMAL)
-                .ge(ImMessage::getCreateTime, from);
+        LambdaQueryWrapper<ImMessagePo> wrapper = new LambdaQueryWrapper<ImMessagePo>()
+                .eq(ImMessagePo::getStatus, MESSAGE_STATUS_NORMAL)
+                .ge(ImMessagePo::getCreateTime, from);
         if (to != null) {
-            wrapper.lt(ImMessage::getCreateTime, to);
+            wrapper.lt(ImMessagePo::getCreateTime, to);
         }
         return count(messageMapper.selectCount(wrapper));
     }

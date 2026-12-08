@@ -2,7 +2,7 @@ package com.bluewhale.im.support;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.bluewhale.common.tenant.TenantContext;
-import com.bluewhale.im.entity.ImMessage;
+import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImMessageMapper;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
@@ -131,7 +131,7 @@ public class ImReadReceiptReporter {
      */
     private void backfill(Long conversationId, long fromExclusive, long toInclusive) {
         // im_message 实体不含 tenant_id（由租户插件统一维护），这里显式投影列
-        QueryWrapper<ImMessage> wrapper = new QueryWrapper<>();
+        QueryWrapper<ImMessagePo> wrapper = new QueryWrapper<>();
         wrapper.select("tenant_id", "client_msg_id")
                 .eq("conversation_id", conversationId)
                 .gt("seq", fromExclusive)

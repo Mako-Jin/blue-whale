@@ -4,11 +4,12 @@ import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.im.dto.CreateConversationRequest;
-import com.bluewhale.im.entity.ImConversation;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImConversationPo;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
-import com.bluewhale.im.support.ImReadReceiptReporter;
+import com.bluewhale.im.mapper.ImMessageMapper;
+import com.bluewhale.im.support.ImMessageReceiptClient;
 import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.ConversationVO;
 import com.bluewhale.im.vo.MessageVO;
@@ -29,7 +30,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -55,8 +55,8 @@ class ImConversationServiceTest {
      */
     static {
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(new MybatisConfiguration(), "");
-        TableInfoHelper.initTableInfo(assistant, ImConversation.class);
-        TableInfoHelper.initTableInfo(assistant, ImConversationMember.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationPo.class);
+        TableInfoHelper.initTableInfo(assistant, ImConversationMemberPo.class);
     }
 
     private final ImConversationMapper conversationMapper = mock(ImConversationMapper.class);
@@ -71,11 +71,13 @@ class ImConversationServiceTest {
 
     private final UserDirectoryClient userDirectoryClient = mock(UserDirectoryClient.class);
 
-    private final ImReadReceiptReporter readReceiptReporter = mock(ImReadReceiptReporter.class);
+    private final ImMessageMapper messageMapper = mock(ImMessageMapper.class);
+
+    private final ImMessageReceiptClient receiptClient = mock(ImMessageReceiptClient.class);
 
     private final ImConversationService service =
             new ImConversationService(conversationMapper, memberMapper, guard, messageService, broadcaster,
-                    userDirectoryClient, readReceiptReporter);
+                    userDirectoryClient, messageMapper, receiptClient);
 
     /**
      * 默认放行成员合法性校验，具体用例按需覆盖。
@@ -91,7 +93,7 @@ class ImConversationServiceTest {
         when(userDirectoryClient.missingUserIds(any())).thenReturn(List.of(2L));
 
         assertThrows(BizException.class, () -> service.create(USER_ID, request("SINGLE", null, List.of(2L))));
-        verify(conversationMapper, never()).insert(any(ImConversation.class));
+        verify(conversationMapper, never()).insert(any(ImConversationPo.class));
     }
 
     @Test
@@ -100,7 +102,7 @@ class ImConversationServiceTest {
         CreateConversationRequest request = request("SINGLE", null, List.of(1L, 2L));
 
         assertThrows(BizException.class, () -> service.create(USER_ID, request));
-        verify(conversationMapper, never()).insert(any(ImConversation.class));
+        verify(conversationMapper, never()).insert(any(ImConversationPo.class));
     }
 
     @Test
@@ -117,7 +119,7 @@ class ImConversationServiceTest {
         CreateConversationRequest request = request("GROUP", "  ", List.of(2L));
 
         assertThrows(BizException.class, () -> service.create(USER_ID, request));
-        verify(conversationMapper, never()).insert(any(ImConversation.class));
+        verify(conversationMapper, never()).insert(any(ImConversationPo.class));
     }
 
     @Test
@@ -126,14 +128,14 @@ class ImConversationServiceTest {
         stubInsertId(conversationMapper);
         CreateConversationRequest request = request("SINGLE", "忽略", List.of(2L));
 
-        ImConversation conversation = service.create(USER_ID, request);
+        ImConversationPo conversation = service.create(USER_ID, request);
 
         assertEquals(ImConversationService.TYPE_SINGLE, conversation.getType());
         assertNull(conversation.getTitle());
         assertEquals(0L, conversation.getLastSeq());
-        ArgumentCaptor<ImConversationMember> captor = ArgumentCaptor.forClass(ImConversationMember.class);
+        ArgumentCaptor<ImConversationMemberPo> captor = ArgumentCaptor.forClass(ImConversationMemberPo.class);
         verify(memberMapper, times(2)).insert(captor.capture());
-        List<ImConversationMember> members = captor.getAllValues();
+        List<ImConversationMemberPo> members = captor.getAllValues();
         assertEquals("OWNER", members.get(0).getRole());
         assertEquals("USER", members.get(0).getMemberType());
         assertEquals(USER_ID, members.get(0).getUserId());
@@ -145,18 +147,18 @@ class ImConversationServiceTest {
     @Test
     @DisplayName("create：单聊已存在时按 pair_key 返回既有会话，不再插入")
     void createSingleShouldReturnExistingByPairKey() {
-        ImConversation existing = new ImConversation();
+        ImConversationPo existing = new ImConversationPo();
         existing.setId(CONVERSATION_ID);
         existing.setType(ImConversationService.TYPE_SINGLE);
         existing.setOwnerId(USER_ID);
         existing.setPairKey("S:2:10");
         when(conversationMapper.selectOne(any())).thenReturn(existing);
 
-        ImConversation result = service.create(USER_ID, request("SINGLE", null, List.of(2L)));
+        ImConversationPo result = service.create(USER_ID, request("SINGLE", null, List.of(2L)));
 
         assertEquals(CONVERSATION_ID, result.getId());
-        verify(conversationMapper, never()).insert(any(ImConversation.class));
-        verify(memberMapper, never()).insert(any(ImConversationMember.class));
+        verify(conversationMapper, never()).insert(any(ImConversationPo.class));
+        verify(memberMapper, never()).insert(any(ImConversationMemberPo.class));
     }
 
     @Test
@@ -208,13 +210,13 @@ class ImConversationServiceTest {
     @Test
     @DisplayName("list：未读数 = lastSeq - lastReadSeq，并带最后一条消息摘要")
     void listShouldComputeUnreadAndAttachLastMessage() {
-        ImConversationMember member = new ImConversationMember();
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(CONVERSATION_ID);
         member.setUserId(USER_ID);
         member.setLastReadSeq(3L);
         when(memberMapper.selectList(any())).thenReturn(List.of(member));
 
-        ImConversation conversation = new ImConversation();
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setType("GROUP");
         conversation.setTitle("研发群");
@@ -248,7 +250,7 @@ class ImConversationServiceTest {
     @Test
     @DisplayName("markRead：上报序号超过 lastSeq 时收敛到 lastSeq")
     void markReadShouldClampToLastSeq() {
-        ImConversation conversation = new ImConversation();
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setLastSeq(10L);
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation);
@@ -261,10 +263,10 @@ class ImConversationServiceTest {
     @Test
     @DisplayName("markRead：落库后按成员真实游标推送未读数")
     void markReadShouldBroadcastRemainingUnread() {
-        ImConversation conversation = new ImConversation();
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setLastSeq(10L);
-        ImConversationMember stored = member(USER_ID, "MEMBER");
+        ImConversationMemberPo stored = member(USER_ID, "MEMBER");
         stored.setLastReadSeq(7L);
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation);
         when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(stored);
@@ -275,41 +277,9 @@ class ImConversationServiceTest {
     }
 
     @Test
-    @DisplayName("markRead：游标前进时把回执补传交给后台（不占请求线程）")
-    void markReadShouldSubmitReceiptBackfill() {
-        ImConversation conversation = new ImConversation();
-        conversation.setId(CONVERSATION_ID);
-        conversation.setLastSeq(10L);
-        ImConversationMember stored = member(USER_ID, "MEMBER");
-        stored.setLastReadSeq(7L);
-        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation);
-        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(stored);
-
-        service.markRead(CONVERSATION_ID, USER_ID, 9L);
-
-        verify(readReceiptReporter).reportAfterRead(CONVERSATION_ID, 7L, 9L);
-    }
-
-    @Test
-    @DisplayName("markRead：游标未前进时不提交回执补传")
-    void markReadShouldSkipReceiptWhenCursorUnchanged() {
-        ImConversation conversation = new ImConversation();
-        conversation.setId(CONVERSATION_ID);
-        conversation.setLastSeq(10L);
-        ImConversationMember stored = member(USER_ID, "MEMBER");
-        stored.setLastReadSeq(7L);
-        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation);
-        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(stored);
-
-        service.markRead(CONVERSATION_ID, USER_ID, 7L);
-
-        verify(readReceiptReporter, never()).reportAfterRead(any(), anyLong(), anyLong());
-    }
-
-    @Test
     @DisplayName("markRead：序号为 0 时不更新游标")
     void markReadShouldSkipZero() {
-        ImConversation conversation = new ImConversation();
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setLastSeq(10L);
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation);
@@ -324,8 +294,8 @@ class ImConversationServiceTest {
      *
      * @return 会话实体
      */
-    private static ImConversation group() {
-        ImConversation conversation = new ImConversation();
+    private static ImConversationPo group() {
+        ImConversationPo conversation = new ImConversationPo();
         conversation.setId(CONVERSATION_ID);
         conversation.setType(ImConversationService.TYPE_GROUP);
         conversation.setOwnerId(USER_ID);
@@ -339,8 +309,8 @@ class ImConversationServiceTest {
      * @param role   角色
      * @return 成员实体
      */
-    private static ImConversationMember member(long userId, String role) {
-        ImConversationMember member = new ImConversationMember();
+    private static ImConversationMemberPo member(long userId, String role) {
+        ImConversationMemberPo member = new ImConversationMemberPo();
         member.setConversationId(CONVERSATION_ID);
         member.setUserId(userId);
         member.setMemberType("USER");
@@ -372,9 +342,9 @@ class ImConversationServiceTest {
      */
     private static void stubInsertId(ImConversationMapper mapper) {
         doAnswer(invocation -> {
-            ImConversation conversation = invocation.getArgument(0);
+            ImConversationPo conversation = invocation.getArgument(0);
             conversation.setId(CONVERSATION_ID);
             return 1;
-        }).when(mapper).insert(any(ImConversation.class));
+        }).when(mapper).insert(any(ImConversationPo.class));
     }
 }

@@ -1,4 +1,4 @@
-package com.bluewhale.im.entity;
+package com.bluewhale.im.po;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.bluewhale.common.entity.BaseEntity;
@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 @Data
 @EqualsAndHashCode(callSuper = true)
 @TableName("im_agent_run")
-public class ImAgentRun extends BaseEntity {
+public class ImAgentRunPo extends BaseEntity {
 
     /** 会话ID */
     private Long conversationId;

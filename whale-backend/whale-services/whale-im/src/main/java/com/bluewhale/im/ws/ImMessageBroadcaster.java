@@ -1,7 +1,7 @@
 package com.bluewhale.im.ws;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.bluewhale.im.entity.ImConversationMember;
+import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.vo.MessageVO;
 import lombok.RequiredArgsConstructor;
@@ -132,12 +132,12 @@ public class ImMessageBroadcaster {
      * @return 成员用户ID列表
      */
     private List<Long> memberIds(Long conversationId) {
-        LambdaQueryWrapper<ImConversationMember> wrapper = new LambdaQueryWrapper<>();
-        wrapper.select(ImConversationMember::getUserId);
-        wrapper.eq(ImConversationMember::getConversationId, conversationId);
-        List<ImConversationMember> members = memberMapper.selectList(wrapper);
+        LambdaQueryWrapper<ImConversationMemberPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.select(ImConversationMemberPo::getUserId);
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        List<ImConversationMemberPo> members = memberMapper.selectList(wrapper);
         List<Long> userIds = new ArrayList<>(members.size());
-        for (ImConversationMember member : members) {
+        for (ImConversationMemberPo member : members) {
             userIds.add(member.getUserId());
         }
         return userIds;
