@@ -688,7 +688,9 @@ VALUES
 INSERT INTO sys_permission
     (id, parent_id, perm_code, perm_name, perm_type, path, method, sort_no, status)
 VALUES
-    (120, 0, 'sys:im:chat', 'IM 会话与消息', 'API', '/im/**', 'GET,POST', 120, 1);
+    (120, 0, 'sys:im:chat', 'IM 会话与消息', 'API', '/im/**', 'GET,POST', 120, 1),
+    (121, 0, 'sys:im:admin', 'IM 运行记录管理（待确认列表）', 'API',
+     '/im/v1/agent-runs/pending', 'GET', 121, 1);
 
 -- Wave 5.53 档案服务权限点：与 whale-archive 接口 @RequirePermission("sys:archive:*") 对应
 -- 段位约定：档案预留 140–159（admin 菜单随档案管理前端页面落地后再登记）
