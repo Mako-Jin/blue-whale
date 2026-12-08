@@ -23,6 +23,11 @@ export const commonMessages = defineMessages(
     'common.preview.card': '[确认请求]',
     'common.preview.image': '[图片]',
     'common.preview.file': '[文件]',
+    'common.preview.audio': '[语音]',
+    'common.preview.video': '[视频]',
+    'common.preview.location': '[位置]',
+    'common.preview.merge': '[聊天记录]',
+    'common.preview.systemTip': '[系统提示]',
     'common.preview.default': '[消息]',
   },
   {
@@ -42,6 +47,11 @@ export const commonMessages = defineMessages(
     'common.preview.card': '[Confirmation request]',
     'common.preview.image': '[Image]',
     'common.preview.file': '[File]',
+    'common.preview.audio': '[Audio]',
+    'common.preview.video': '[Video]',
+    'common.preview.location': '[Location]',
+    'common.preview.merge': '[Chat history]',
+    'common.preview.systemTip': '[System tip]',
     'common.preview.default': '[Message]',
   },
 );

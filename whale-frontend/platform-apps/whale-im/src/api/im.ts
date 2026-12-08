@@ -11,7 +11,17 @@ export type ConversationType = 'SINGLE' | 'GROUP' | 'BOT';
 export type SenderType = 'USER' | 'BOT' | 'SYSTEM';
 
 /** 消息内容类型 */
-export type MessageContentType = 'TEXT' | 'MARKDOWN' | 'IMAGE' | 'FILE' | 'CARD';
+export type MessageContentType =
+  | 'TEXT'
+  | 'MARKDOWN'
+  | 'IMAGE'
+  | 'FILE'
+  | 'CARD'
+  | 'AUDIO'
+  | 'VIDEO'
+  | 'LOCATION'
+  | 'MERGE'
+  | 'SYSTEM_TIP';
 
 /** 成员角色 */
 export type MemberRole = 'OWNER' | 'ADMIN' | 'MEMBER';
@@ -71,12 +81,49 @@ export interface ConfirmationCardData {
   runId?: string;
 }
 
-/** 附件消息 content（IMAGE / FILE 的 JSON） */
+/** 附件消息 content（IMAGE / FILE 的 JSON；字段与后端 AttachmentPayloadValidator 对齐） */
 export interface AttachmentData {
   fileId: number | string;
-  name: string;
-  size: number;
+  fileName?: string;
+  fileSize?: number;
   contentType?: string;
+  width?: number;
+  height?: number;
+  /** 兼容早期落库的旧字段 */
+  name?: string;
+  /** 兼容早期落库的旧字段 */
+  size?: number;
+}
+
+/** 音视频消息 content（AUDIO / VIDEO 的 JSON） */
+export interface MediaData {
+  fileId: number | string;
+  fileName?: string;
+  contentType?: string;
+  fileSize?: number;
+  /** 时长（秒，可带小数） */
+  duration?: number;
+}
+
+/** 位置消息 content（LOCATION 的 JSON） */
+export interface LocationData {
+  latitude: number;
+  longitude: number;
+  name?: string;
+  address?: string;
+}
+
+/** 合并转发消息 content（MERGE 的 JSON） */
+export interface MergeData {
+  title: string;
+  /** 被合并消息ID，后端统一以字符串存储 */
+  messageIds: string[];
+}
+
+/** 系统提示消息 content（SYSTEM_TIP，仅服务端/机器人写入） */
+export interface SystemTipData {
+  action: string;
+  params?: Record<string, unknown>;
 }
 
 /** 工具调用轨迹（后端原样透传，字段按实际返回兜底展示） */
@@ -111,6 +158,29 @@ export interface AgentRunDetail {
   confirmation?: ConfirmationCardData | null;
 }
 
+/** 运行记录分页条目（GET /im/v1/agent-runs） */
+export interface AgentRunItem {
+  runId: string;
+  conversationId: string;
+  status: string;
+  requestMessageId?: string | null;
+  responseMessageId?: string | null;
+  /** 触发消息内容摘要 */
+  question?: string | null;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+  durationMs?: number | null;
+}
+
+/** 运行记录分页视图 */
+export interface AgentRunPageVO {
+  records: AgentRunItem[];
+  total: number;
+  page: number;
+  size: number;
+  hasMore: boolean;
+}
+
 export interface CreateConversationPayload {
   type: 'SINGLE' | 'GROUP';
   title?: string;
@@ -128,7 +198,10 @@ export const imApi = {
   listConversations: () => get<ConversationVO[]>('/im/v1/conversations'),
   createConversation: (payload: CreateConversationPayload) =>
     post<ConversationVO>('/im/v1/conversations', payload),
-  openBotConversation: () => post<ConversationVO>('/im/v1/conversations/bot'),
+  openBotConversation: (botId?: string) =>
+    post<ConversationVO>(
+      botId ? `/im/v1/conversations/bot/${encodeURIComponent(botId)}` : '/im/v1/conversations/bot',
+    ),
   listMessages: (id: string, query: { beforeSeq?: number; afterSeq?: number; limit?: number }) =>
     get<MessagePageVO>(`/im/v1/conversations/${id}/messages`, query),
   sendMessage: (id: string, payload: SendMessagePayload) =>
@@ -144,6 +217,12 @@ export const imApi = {
   quit: (id: string) => post<void>(`/im/v1/conversations/${id}/quit`),
   wsTicket: () => post<WsTicketVO>('/im/v1/ws-ticket'),
   getRun: (id: string) => get<AgentRunDetail>(`/im/v1/agent-runs/${id}`),
+  /** 会话内运行记录分页（会话成员可见） */
+  listAgentRuns: (query: { conversationId: string; status?: string; page?: number; size?: number }) =>
+    get<AgentRunPageVO>('/im/v1/agent-runs', query),
+  /** 跨会话待确认运行记录（需要 sys:im:admin） */
+  pendingAgentRuns: (query: { page?: number; size?: number } = {}) =>
+    get<AgentRunPageVO>('/im/v1/agent-runs/pending', query),
   /** 按机器人回复消息ID定位运行记录（历史消息轨迹入口） */
   getRunByMessage: (messageId: string) =>
     get<{ runId: string }>(`/im/v1/agent-runs/by-message/${messageId}`),

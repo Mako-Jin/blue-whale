@@ -126,6 +126,9 @@ export default function App() {
                 onRecall={(messageId) => {
                   void im.recallMessage(messageId);
                 }}
+                onSendSuggestion={(text) => {
+                  void im.sendMessage('TEXT', text);
+                }}
               />
               <Composer
                 disabled={false}

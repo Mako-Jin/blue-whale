@@ -71,7 +71,7 @@ function parseCard(content: string): ConfirmationCardData | null {
 }
 
 /** 图片消息：携带鉴权头拉取字节流后生成 objectURL */
-function AttachmentImage({ fileId, name }: { fileId: string; name: string }) {
+function AttachmentImage({ fileId, name }: { fileId: string; name?: string }) {
   const { t } = useI18n();
   const [url, setUrl] = useState<string | null>(null);
 
@@ -123,7 +123,7 @@ function AttachmentFile({ data }: { data: AttachmentData }) {
       const url = URL.createObjectURL(result.blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = result.filename || data.name;
+      anchor.download = result.filename || data.fileName || data.name || String(data.fileId);
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -137,9 +137,9 @@ function AttachmentFile({ data }: { data: AttachmentData }) {
   return (
     <div className="im-file-card">
       <Space size={6} wrap>
-        <Text>{data.name || t('msg.file.unnamed')}</Text>
+        <Text>{data.fileName || data.name || t('msg.file.unnamed')}</Text>
         <Text type="secondary" style={{ fontSize: 12 }}>
-          {formatSize(data.size)}
+          {formatSize(data.fileSize ?? data.size)}
         </Text>
       </Space>
       <Button
@@ -236,7 +236,7 @@ function MessageContent({ message, runId }: { message: MessageVO; runId?: string
   if (message.contentType === 'IMAGE') {
     const data = parseAttachment(message.content);
     return data ? (
-      <AttachmentImage fileId={String(data.fileId)} name={data.name} />
+      <AttachmentImage fileId={String(data.fileId)} name={data.fileName ?? data.name} />
     ) : (
       <Text>{message.content}</Text>
     );

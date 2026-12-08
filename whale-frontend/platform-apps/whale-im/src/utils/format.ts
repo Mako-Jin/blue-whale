@@ -59,6 +59,16 @@ export function messageSummary(message?: MessageVO | null): string {
       return tt('common.preview.image');
     case 'FILE':
       return tt('common.preview.file');
+    case 'AUDIO':
+      return tt('common.preview.audio');
+    case 'VIDEO':
+      return tt('common.preview.video');
+    case 'LOCATION':
+      return tt('common.preview.location');
+    case 'MERGE':
+      return tt('common.preview.merge');
+    case 'SYSTEM_TIP':
+      return tt('common.preview.systemTip');
     case 'MARKDOWN':
     case 'TEXT':
       return message.content.replace(/\s+/g, ' ').slice(0, 60);

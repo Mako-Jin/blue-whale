@@ -45,6 +45,8 @@ export interface StreamEntry {
   messageId?: string;
   tokens?: number;
   elapsedMillis?: number;
+  /** 推荐追问（来自 agent.meta） */
+  suggestions?: string[];
 }
 
 function sortConversations(list: ConversationVO[]): ConversationVO[] {
@@ -477,6 +479,11 @@ export function useImData() {
             intent: typeof frame.intent === 'string' ? frame.intent : undefined,
             degraded: Boolean(frame.degraded),
             done: false,
+            suggestions: Array.isArray(frame.suggestions)
+              ? frame.suggestions.filter(
+                  (item): item is string => typeof item === 'string' && item.trim().length > 0,
+                )
+              : undefined,
           };
           setStreaming((prev) =>
             prev.some((item) => item.runId === runId) ? prev : [...prev, entry],

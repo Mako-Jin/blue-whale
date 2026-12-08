@@ -24,8 +24,8 @@ interface ComposerProps {
 function toAttachmentContent(file: UploadedFile): string {
   return JSON.stringify({
     fileId: file.id,
-    name: file.originalName,
-    size: file.fileSize,
+    fileName: file.originalName,
+    fileSize: file.fileSize,
     contentType: file.contentType,
   });
 }

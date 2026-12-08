@@ -1,7 +1,7 @@
 // 消息流：日期分隔、引用跳转、上滑加载更早、机器人流式占位
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Avatar, Empty, Spin, Tag, Typography } from 'antd';
+import { Avatar, Empty, Space, Spin, Tag, Typography } from 'antd';
 import { RobotOutlined } from '@ant-design/icons';
 import type { ConversationVO, MessageVO } from '../api/im';
 import type { StreamEntry } from '../hooks/useImData';
@@ -24,6 +24,7 @@ interface MessageListProps {
   onResolveRunId: (messageId: string) => Promise<string | undefined>;
   onLoadMore: () => void;
   onRecall: (messageId: string) => void;
+  onSendSuggestion: (text: string) => void;
 }
 
 /** 发送者显示名：机器人/系统固定，其余按用户ID兜底 */
@@ -55,6 +56,7 @@ export default function MessageList({
   onResolveRunId,
   onLoadMore,
   onRecall,
+  onSendSuggestion,
 }: MessageListProps) {
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -161,6 +163,20 @@ export default function MessageList({
                   elapsed: entry.elapsedMillis ?? 0,
                 })}
               </Text>
+            )}
+            {entry.done && !entry.error && entry.suggestions && entry.suggestions.length > 0 && (
+              <Space size={4} wrap style={{ marginTop: 6 }}>
+                {entry.suggestions.map((suggestion) => (
+                  <Tag
+                    key={suggestion}
+                    color="blue"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => onSendSuggestion(suggestion)}
+                  >
+                    {suggestion}
+                  </Tag>
+                ))}
+              </Space>
             )}
           </div>
         </div>
