@@ -29,6 +29,7 @@ import { disposeCity } from './city-dispose';
 import { installPointerControls } from './city-pointer';
 import { TALK_RANGE, createTalkAction, findNearestNpc } from './city-npc-talk';
 import { createHallOpener } from './city-hall-focus';
+import { createSeasonTint } from './city-season-tint';
 import { buildGuideStopSources, createGuideHud } from './city-guide-hud';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
@@ -58,7 +59,6 @@ import { getUiLanguage, languageButtonText, setUiLanguage, subscribeUiLanguage }
 import { createSceneEnv, type SceneEnv } from './env';
 import { createPostFx, type PostFx } from './postfx';
 import { createSky } from './env-sky';
-import { SEASON_GROUND_TINT, crownColor } from './climate';
 import { createWeatherFx } from './weather-fx';
 import { createCityDayNight } from './city-daynight';
 import { createCityPortals, createPortalFocus, type PortalEntry } from './city-portals';
@@ -1644,16 +1644,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
      但不弹 toast（进场景第一秒就浮一块提示是噪音）。 */
   applyViewMode();
 
-  const seasonScratch = new THREE.Color();
-  function applySeason() {
-    const c = vegetation.colorSeason[world.season];
-    for (let i = 0; i < vegetation.crowns.count; i++) {
-      crownColor(c, i, seasonScratch);
-      vegetation.crowns.setColorAt(i, seasonScratch);
-    }
-    if (vegetation.crowns.instanceColor) vegetation.crowns.instanceColor.needsUpdate = true;
-    ground.material.color.setHex(SEASON_GROUND_TINT[world.season]);
-  }
+  /* 换季染色（P5.2 第五十四片）：树冠逐棵重染 + 记着告诉 GPU + 地面换色
+     全在 city-season-tint.ts（有单测）。这里只递植被、地面与一个复用的临时色。 */
+  const applySeason = createSeasonTint({
+    season: () => world.season,
+    gardens: vegetation,
+    ground,
+    scratch: new THREE.Color(),
+  });
 
   /* ------------------------------------------------------ 历法：季候与天象
    *

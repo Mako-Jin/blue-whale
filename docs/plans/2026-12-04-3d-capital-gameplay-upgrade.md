@@ -188,7 +188,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 待做项 | Phase 2 内城十二坊宅邸化 | 已完成（P2.1–P2.7 全部落地，2026-12-06） |
 | 待做项 | Phase 3 外城娱乐区与小玩法 | 接近收口（P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P3.7/P3.9 完成；P3.8 可选暂缓，2026-12-06） |
 | 待做项 | Phase 4 游戏化系统（任务 2.0、图鉴、NPC 作息、可上楼、殿内小地图） | 进行中（P4.1 殿门自动开合、P4.2 可上楼 / 殿内小地图 / 东耳房、P4.3 任务 2.0、P4.4 城印图鉴、P4.5 NPC 作息与灯会、P4.6 灯架与香炉完成，2026-12-06） |
-| 待做项 | Phase 5 技术重构与性能（数据驱动、拆分、懒加载） | 进行中（P5.2 已拆 53 片，`city.ts` 4,794 → 2,439，探针搬迁收官，**`@ts-nocheck` 与文件级 `eslint-disable` 已摘除、纳入 `tsc --strict` 与 eslint 全量检查**；技术债门禁已转绿：`screenpage.ts` 空态卡片拆到 `screen-empty.ts` 后 2,564 → 2,525，基线同步收缩；新增真页面进出殿冒烟并接入 CI；殿内城市侧渲染剔除后 DC 1001→116、fps 32→49；渲染/性能十支探针拆到 `city-debug-render.ts`、工具栏分派与牌子文案拆到 `city-toolbar.ts`、取景/相机/射线九支探针拆到 `city-debug-camera.ts`、屏风页与屏上内容十支探针拆到 `city-debug-screens.ts`、数据厅与牌坊九支探针拆到 `city-debug-halls.ts`、历法天象六支探针拆到 `city-debug-climate.ts`、走位与地标十支探针拆到 `city-debug-roam.ts`、殿内进出四支探针拆到 `city-debug-indoor.ts`、委托六支探针拆到 `city-debug-quests.ts`、NPC/导览/问话七支探针拆到 `city-debug-actors.ts`、总状态与声景五支探针拆到 `city-debug-world.ts`，2026-12-08） |
+| 待做项 | Phase 5 技术重构与性能（数据驱动、拆分、懒加载） | 进行中（P5.2 已拆 54 片，`city.ts` 4,794 → 2,437，**判断面收官**（余下均为接线），探针搬迁收官，**`@ts-nocheck` 与文件级 `eslint-disable` 已摘除、纳入 `tsc --strict` 与 eslint 全量检查**；技术债门禁已转绿：`screenpage.ts` 空态卡片拆到 `screen-empty.ts` 后 2,564 → 2,525，基线同步收缩；新增真页面进出殿冒烟并接入 CI；殿内城市侧渲染剔除后 DC 1001→116、fps 32→49；渲染/性能十支探针拆到 `city-debug-render.ts`、工具栏分派与牌子文案拆到 `city-toolbar.ts`、取景/相机/射线九支探针拆到 `city-debug-camera.ts`、屏风页与屏上内容十支探针拆到 `city-debug-screens.ts`、数据厅与牌坊九支探针拆到 `city-debug-halls.ts`、历法天象六支探针拆到 `city-debug-climate.ts`、走位与地标十支探针拆到 `city-debug-roam.ts`、殿内进出四支探针拆到 `city-debug-indoor.ts`、委托六支探针拆到 `city-debug-quests.ts`、NPC/导览/问话七支探针拆到 `city-debug-actors.ts`、总状态与声景五支探针拆到 `city-debug-world.ts`，2026-12-08） |
 | 待做项 | Phase 6 验收清单、e2e、性能门禁 | 未开始 |
 | 已修正问题项 | 「内城像紫禁城」的表述纠正为「皇城像紫禁城，内城是坊市」 | 已澄清 |
 | 已修正问题项 | 「每座都能进去」不是待做项，代码已支持 31 个门槛 | 已澄清 |
@@ -477,7 +477,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 编号 | 任务 | 产出 | 验收 | 依赖 |
 |---|---|---|---|---|
 | P5.1 | 内景数据驱动 | `src/world/interior/` 目录：schema、builder、props、lights | 新增一殿只加配置，不改渲染器 | P0.3 |
-| P5.2 | 拆分 `city.ts` | 目标 <2,000 行（现 2,439），`@ts-nocheck` 与文件级 `eslint-disable` 已移除（2026-12-08） | ✅ tsc/eslint 已覆盖全部渲染代码 | — |
+| P5.2 | 拆分 `city.ts` | 目标 <2,000 行（现 2,437，判断面已收官），`@ts-nocheck` 与文件级 `eslint-disable` 已移除（2026-12-08） | ✅ tsc/eslint 已覆盖全部渲染代码 | — |
 | P5.3 | 资产加载优化 | 进门 15m 预加载、LOD、Draco/meshopt、纹理图集 | 首屏与进殿预算达标 | P0.4 |
 | P5.4 | 室内按需构建/销毁 | 单室内驻留 + LRU 缓存 2 间 | 反复进出 20 次显存回基线 | P5.3 |
 | P5.5 | 室内相机与碰撞 | 室内第三人称相机、门洞碰撞、家具碰撞 | 无穿墙、无贴脸 | P5.1 |
@@ -540,6 +540,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 51 | `city-pointer.ts` | 鼠标手势：拖动转视角 / 滚轮变焦 / 右键点地寻路，含「右键 6 像素内算点击」「屏风接管不准变焦」「第一人称外滚退第三人称」「殿内不点地」四条打断规则 | ✅ 已拆（含 `city-pointer.test.ts` 28 例；监听器可摘、滚轮 passive:false；`city.ts` 2,540 → 2,462；`world-marker-ripple` 与 `world-view-modes` 均 ALL PASS；2026-12-08） |
 | 52 | `city-npc-talk.ts` | 按 F 问话：最近城民（`TALK_RANGE` 与走近提示同源）、交谈事件先行、开场白优先序（可交 → 进行中 → 琴师彩蛋 → 默认）、开场白写在人格拷贝上 | ✅ 已拆（含 `city-npc-talk.test.ts` 24 例，逐项比对「回执 → 换词 → 开面板」顺序；`city.ts` 2,462 → 2,445；`world-city-smoke` 全过、`world-quest` 44/44；2026-12-08） |
 | 53 | `city-hall-focus.ts` | 进厅选厅：只认已开卡的殿（没开卡跳过而不是回第一厅）、返回**卡片序号**（不是宫殿序号，前提是 `mapHallData` 保序）、卡片键名与位置都现取 | ✅ 已拆（含 `city-hall-focus.test.ts` 11 例；`city.ts` 2,445 → 2,439；`world-datahall-smoke` ALL PASS，另验三坊各开对厅；2026-12-08） |
+| 54 | `city-season-tint.ts` | 换季染色：逐棵重染树冠 + **显式置脏**（漏了 GPU 不重传、树冠永远停在旧季色）+ `instanceColor` 首次为 null 不抛 + 地面换季色；临时色由调用方常驻复用 | ✅ 已拆（含 `city-season-tint.test.ts` 9 例，事件序 `set:0→set:1→dirty:true` 逐项比对；`city.ts` 2,439 → 2,437；`world-calendar-sync` 全过 + 春/冬像素统计确认染色生效；2026-12-08） |
 
 每拆一块都以「新模块无 `@ts-nocheck` + 全量 test/build/lint 通过」为收口；
 `city.ts` 的类型开关已全部摘除（第 47 片），**余下的目标是 <2,000 行**：下一批拆「建城装配段」
