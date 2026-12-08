@@ -10,7 +10,7 @@
  *   1. 加载期无 pageerror（白屏类问题直接失败）
  *   2. 首次入城自动弹面板；预览画布有尺寸
  *   3. 保存后 localStorage 落地，姓名与配色一致
- *   4. 6 个 NPC + 4 个「其他玩家」注入
+ *   4. 城民名册（BASE + 十二坊）+ 4 个「其他玩家」注入
  *   5. 城图 canvas 真的画出了东西（非空白像素）
  *   6. 传送门面板能开且全部卡片可见（T7.9 后 22 项）
  *   7. 门洞可通行（正）+ 城墙挡人（负）——缺负向对照就分不清"门通了"和"碰撞全废了"
@@ -87,7 +87,16 @@ ok(savedObj.robe === '#5a4a7a' && savedObj.beard === true, '形象写入 localSt
 
 /* 4. NPC 与联机骨架 */
 const world = await page.evaluate(() => window.__bwwDebug());
-ok(world && world.npcs === 7, `注入 7 名 NPC（含乐坊琴师阿箬，实际 ${world?.npcs}）`);
+/* 名册 = BASE_NPCS（13）+ 十二坊各一名（见 npc.ts 的 NPCS），会随坊数增长，
+   所以不再硬编码总数：只钉「探针与调试口同源、id 全唯一、至少铺满基础名册」。 */
+const roster = await page.evaluate(() => window.__bwwNpcs());
+ok(
+  world &&
+    world.npcs === roster.length &&
+    roster.length >= 13 &&
+    new Set(roster.map((n) => n.id)).size === roster.length,
+  `注入城民名册（${roster.length} 名，id 唯一）`,
+);
 ok(world && world.peers === 4, `注入 4 名其他玩家（实际 ${world?.peers}）`);
 
 /* 5. 城图真的画了东西 */
