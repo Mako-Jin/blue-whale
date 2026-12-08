@@ -25,6 +25,7 @@ import { createWorldBrain } from './brain';
 import { mountNpcChat } from './npcchat';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createCityMaterials, makeBox, makeMaterial } from './city-materials';
+import { disposeCity } from './city-dispose';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
@@ -2571,55 +2572,38 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (disposed) return;
     disposed = true;
     cancelAnimationFrame(rafId);
-    /* 牌坊 / 数据厅 / 契约概览与 30s 厅刷新定时器一起收 */
-    halls.dispose();
-    /* 殿内厅堂：几何是按材质合批出来的，scene.traverse 逐个 dispose 会把共享材质
-       释放多次。交给它自己的 dispose（各材质只放一次）。 */
-    interior.dispose();
-    cleanups.forEach((fn) => fn());
-    cleanups.length = 0;
-    /* toast / 鲸宝说话的定时器现在归 cityHud（它自己的 dispose 里清）；
-       NPC 搭话气泡的定时器随 city-actors 一起收。 */
-    npcTalk.dispose();
-    charPanel?.destroy();
-    charPanel = null;
-    npcChat?.destroy();
-    brain.dispose();
-    sayPanel?.destroy();
-    speech?.dispose();
-    audio.dispose();
-    /* 幕布 / 地面舆图 / 浑天仪连同它们的重试定时器，交给屏风模块自己收：
-       幕布的 MediaStream 与 <video> 不在场景图里，scene.traverse 回收不到，
-       漏了就是 qiankun 卸载后还在放、还在解码。 */
-    cityScreens.dispose();
-    playerRig.dispose();
-    npcs.dispose();
-    channel.dispose();
-    peerActors.dispose();
-    minimap.dispose();
-    cityHud.dispose();
-    portalLabels.dispose();
-    npcLabels.dispose();
-    screens.dispose();
-    /* 天气粒子：几何/材质/贴图由它自己持有，先收再走 scene.traverse */
-    weatherFx.dispose();
-    scene.traverse((obj) => {
-      const o = obj as THREE.Mesh;
-      if (o.geometry) o.geometry.dispose();
-      const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-      for (const mat of mats) {
-        for (const v of Object.values(mat)) {
-          const tex = v as THREE.Texture;
-          if (tex && tex.isTexture) tex.dispose();
-        }
-        mat.dispose();
-      }
+    /* 拆除顺序与「为什么这么排」全在 city-dispose.ts 的台账里（P5.2 第四十九片）：
+       外部资源 → 场景图 sweep → 后处理 / env → 渲染器。这里只把句柄递进去。 */
+    disposeCity({
+      halls,
+      interior,
+      cleanups,
+      npcTalk,
+      destroyCharPanel: () => {
+        charPanel?.destroy();
+        charPanel = null;
+      },
+      npcChat,
+      brain,
+      sayPanel,
+      speech,
+      audio,
+      cityScreens,
+      playerRig,
+      npcs,
+      channel,
+      peerActors,
+      minimap,
+      cityHud,
+      portalLabels,
+      npcLabels,
+      screens,
+      weatherFx,
+      scene,
+      postfx,
+      env,
+      renderer,
     });
-    scene.clear();
-    postfx.dispose();
-    env?.dispose();
-    renderer.dispose();
-    renderer.domElement.remove();
   }
 
   return { dispose };
