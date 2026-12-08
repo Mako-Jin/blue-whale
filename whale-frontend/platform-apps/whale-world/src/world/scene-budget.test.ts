@@ -183,12 +183,32 @@ describe('estimateSceneBudget', () => {
     expect(hallBudget.geometryBytes).toBe(gunIndexedBytes());
   });
 
-  it('匿名纹理用宽×高当标签（格式号对"这是谁占的"毫无用处）', () => {
+  it('匿名纹理用「宽×高@归属」当标签：光有尺寸不知道是谁挂的，等于没法动刀', () => {
     const scene = new THREE.Scene();
+    const holder = new THREE.Group();
+    holder.name = 'mapground';
     const material = new THREE.MeshBasicMaterial();
     material.map = texture(1024, 512, { generateMipmaps: false });
-    scene.add(new THREE.Mesh(triangle(), material));
-    expect(Object.keys(estimateSceneBudget(scene).top)).toContain('1024×512');
+    holder.add(new THREE.Mesh(triangle(), material));
+    scene.add(holder);
+    expect(Object.keys(estimateSceneBudget(scene).top)).toContain('1024×512@mapground');
+  });
+
+  it('归属优先取材质名（比祖先组名更精确），没有才退回最近的具名组', () => {
+    const scene = new THREE.Scene();
+    const named = new THREE.Group();
+    named.name = 'bww-interior';
+    const byMaterial = new THREE.MeshBasicMaterial();
+    byMaterial.name = 'backdrop-mat';
+    byMaterial.map = texture(4, 4, { generateMipmaps: false });
+    named.add(new THREE.Mesh(triangle(), byMaterial));
+    const byGroup = new THREE.MeshBasicMaterial();
+    byGroup.map = texture(8, 8, { generateMipmaps: false });
+    named.add(new THREE.Mesh(triangle(), byGroup));
+    scene.add(named);
+    const keys = Object.keys(estimateSceneBudget(scene).top);
+    expect(keys).toContain('4×4@backdrop-mat');
+    expect(keys).toContain('8×8@bww-interior');
   });
 
   it('top 按字节降序，最多 8 条，超标时能直接看到是谁', () => {

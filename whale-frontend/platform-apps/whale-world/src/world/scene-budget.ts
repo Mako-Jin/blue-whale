@@ -130,12 +130,28 @@ function texturesOf(material: THREE.Material, sink: (t: THREE.Texture) => void):
   }
 }
 
-/** 纹理标签：有名字用名字，没有就用宽×高——匿名纹理最要紧的信息就是它多大 */
-function textureLabel(texture: THREE.Texture): string {
+/**
+ * 纹理标签：有名字用名字，没有就用 `宽×高@归属`。
+ *
+ * <p>带归属是必须的：报表里一行 `1024×512 = 2.67MB` 无法行动——不知道是谁挂的，
+ * 就只能一层层 `__bwwDump` 挖。归属取"最近的具名祖先"，因为真正有意义的容器名
+ * （`bww-interior`、`mapground`）挂在组上，单个 mesh 往往没有名字。</p>
+ */
+function textureLabel(texture: THREE.Texture, owner: string): string {
   if (texture.name) return texture.name;
   const image = texture.image as { width?: number; height?: number } | null;
-  if (image?.width && image?.height) return `${image.width}×${image.height}`;
-  return `anon:${texture.uuid.slice(0, 6)}`;
+  if (image?.width && image?.height) return `${image.width}×${image.height}@${owner}`;
+  return `anon:${texture.uuid.slice(0, 6)}@${owner}`;
+}
+
+/** 最近的具名祖先（含自身）：容器名比 mesh 名更有信息量 */
+function ownerName(object: THREE.Object3D, fallback: string): string {
+  let node: THREE.Object3D | null = object;
+  while (node) {
+    if (node.name) return node.name;
+    node = node.parent;
+  }
+  return fallback;
 }
 
 /**
@@ -181,13 +197,14 @@ export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
       : mesh.material
         ? [mesh.material as THREE.Material]
         : [];
+    const owner = ownerName(object, mesh.geometry?.type ?? object.type);
     for (const material of list) {
       if (!materials.has(material.uuid)) materials.add(material.uuid);
       texturesOf(material, (texture) => {
         if (textures.has(texture.uuid)) return;
         textures.set(texture.uuid, {
           bytes: estimateTextureBytes(texture),
-          label: textureLabel(texture),
+          label: textureLabel(texture, material.name || owner),
         });
       });
     }
