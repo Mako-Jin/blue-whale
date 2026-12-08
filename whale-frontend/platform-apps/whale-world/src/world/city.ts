@@ -1,5 +1,3 @@
-/* eslint-disable */
-// @ts-nocheck
 /* ==========================================================================
  * 蓝鲸城 BlueWhale City — 3D 主场景（P0）
  * 由 tmp/preview-3d/app.js 原型机械转换而来：
@@ -13,7 +11,8 @@
  *  - 城图小地图（minimap.ts）
  * P2 地形：城外按「虚拟都城（圣京）分层制作参考」规格重塑 —— 南岭主脉 / 东山丘陵
  * （东关垭口）/ 冲积平原田块 / 北江江湾 / 三条北向支流 / 滩湿地（详见 §1 注释）。
- * TODO(P2)：拆分本文件的城墙/宫殿/天气等子系统为独立模块并补全类型。
+ * P5.2 拆分收官（2026-12-08）：子系统已分片抽到 city-*.ts，本文件只剩「装配 + 主循环」；
+ * `@ts-nocheck` 与文件级 `eslint-disable` 已摘，纳入 `tsc --strict` 与 eslint 全量检查。
  * ========================================================================== */
 import * as THREE from 'three';
 import { createAvatar } from './avatar';
@@ -299,7 +298,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   renderer.domElement.addEventListener('webglcontextrestored', () => {
     contextLost = false;
-    console.info('[world] WebGL 上下文已恢复');
+    // 与「上下文丢失」成对，统一走 warn 通道（本项目 no-console 只放行 warn/error）
+    console.warn('[world] WebGL 上下文已恢复');
     showToast(ct('画面已恢复'), ct('若仍异常，刷新页面即可'));
     reportScene('world.context_restored', {
       downtimeMs: Math.round(performance.now() - contextLostAt),
@@ -341,7 +341,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   postfx.setAntialias(QUALITY[quality].aa);
 
   let env: SceneEnv | null = null;
-  let envIntensity = 0.85;
+  const envIntensity = 0.85;
   if (quality !== 'low') {
     env = createSceneEnv(renderer);
     scene.environment = env.texture;
@@ -808,7 +808,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const RING_R = CITY_GEOMETRY.ringRoadRadius;
   /* 外 / 内城墙半边长（米）：寻路钳位、灯柱落位与导览共用同一份数据。
      第 12 片抽城防时把这两行连同城墙代码一起删掉，但四处引用还留着——
-     `@ts-nocheck` 让 tsc 看不见，运行到灯柱那行才会抛 ReferenceError。 */
+     当时 `@ts-nocheck` 让 tsc 看不见，运行到灯柱那行才会抛 ReferenceError。
+     （开关已摘：同类「搬走后漏删引用」现在由 tsc 直接报错，不会再漏到运行时。） */
   const OUTER = CITY_GEOMETRY.outerWall;
   const INNER = CITY_GEOMETRY.innerWall;
 
@@ -2416,7 +2417,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     batchStaticContainer(districtGroup, 'district'),
     batchStaticContainer(outerDecorGroup, 'outer-decor'),
   ];
-  console.info('[world] static batch:', JSON.stringify(batchStats));
+  // 合批统计是排障信息：只在 ?debug=1 时打，正常进城不刷屏
+  if (debugMode) console.warn('[world] static batch:', JSON.stringify(batchStats));
   /* 起手相位 = 此刻的本地时间（原先写死 0.34≈08:10）。世界状态初始化时已取过一次，
      这里在建城（可能耗时一两秒）后再取一次，避免表在加载期就落后。 */
   world.time = dayFractionOf(new Date());
