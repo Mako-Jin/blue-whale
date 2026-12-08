@@ -1,0 +1,97 @@
+/**
+ * draw call 归因（P5.3 第十四片）。
+ *
+ * <p>目标是把城中 585 个 draw call 降到 400。下刀之前先要能**可信地量**，而上一版
+ * 的量法（隐藏一个顶层容器、读 `renderer.info.render.calls` 的差值）实测不能用：
+ * 隐藏 `bww-npcs` 只少 7、隐藏 `bww-peer` 反而多 151——`renderer.info` 只反映
+ * **最后一次 render**，而这一帧里 render 不止一次，叠加城民走位引起的视锥进出，
+ * 噪声比信号大。</p>
+ *
+ * <p>本工具改用 `__bwwDrawCalls()`（`dc-attribution.ts`）：按 three 的剔除逻辑
+ * 自己数（可见链 / layers / 视锥 / 多重材质分组），是确定量。四条断言：</p>
+ * <ol>
+ *   <li><b>确定性</b>：连读两次 `total` 必须相同（同一帧相位、不推进时间）；</li>
+ *   <li><b>对账</b>：`total` 与 `renderer.info.render.calls` 的差要稳定且小——
+ *       这个差是本模型没算的那几趟（天空/后处理全屏 pass），差得多了说明模型漏了东西，
+ *       读数就不能当真；</li>
+ *   <li><b>回归门线</b>：`total` 不得超过 {@link DC_CEILING}（当前实测 570~600，
+ *       留一档余量；城民走位会让它在 585±15 内浮动）；</li>
+ *   <li><b>可归因</b>：条目之和必须等于 `total`（内部自洽），否则表不能用来下刀。</li>
+ * </ol>
+ *
+ * <p>前置：`vite preview --port 8125`（先 `pnpm --filter whale-world build`）。</p>
+ */
+import { chromium } from '@playwright/test';
+
+const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1&weather=clear';
+/** 回归门线：实测 570~600（城民走位浮动），留余量到 620。`DC_CEILING=` 可覆盖（负向验证用） */
+const DC_CEILING = Number(process.env.DC_CEILING || 620);
+/** 与 `renderer.info` 的允许差额：天空球 + 后处理全屏 pass 是模型外的固定几趟 */
+const RECONCILE_TOLERANCE = 30;
+
+const failures = [];
+function ok(cond, label) {
+  if (!cond) failures.push(label);
+  console.log(`${cond ? '  ok ' : 'FAIL '} ${label}`);
+}
+
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'msedge' });
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+await page.addInitScript(() => {
+  localStorage.setItem('bww.avatar.v1', JSON.stringify({ name: '账', robe: '#3f8fce', beard: false }));
+});
+await page.goto(BASE, { waitUntil: 'load', timeout: 120_000 });
+await page.waitForFunction(() => window.__bwwPerf?.().frames > 25, null, { timeout: 180_000 });
+await page.waitForFunction(
+  () => document.getElementById('bww-loading')?.classList.contains('bww-done'),
+  null,
+  { timeout: 60_000 },
+);
+await page.waitForTimeout(1000);
+/* 关掉画质自动档：一边测一边切档会让读数在 585/616/646 之间跳（实测） */
+await page.evaluate(() => window.__bwwAutoTune(false));
+
+const read = () =>
+  page.evaluate(() => {
+    const a = window.__bwwDrawCalls();
+    return { ...a, renderer: window.__bwwPerf().drawCalls };
+  });
+
+const a1 = await read();
+const a2 = await read();
+
+console.log(`归因合计 ${a1.total} 次绘制 / ${a1.tris} 三角形（renderer.info ${a1.renderer}）`);
+const TOP = 12;
+console.log(`  谁出的（前 ${TOP} 个顶层容器）：`);
+for (const e of a1.entries.slice(0, TOP)) {
+  const extra = e.instanced ? ` / 实例 ${e.instances}` : '';
+  console.log(`    ${String(e.draws).padStart(4)}  ${e.name}（mesh ${e.meshes}${extra}）`);
+}
+const rest = a1.entries.slice(TOP);
+if (rest.length) {
+  const restDraws = rest.reduce((s, e) => s + e.draws, 0);
+  console.log(`    其余 ${rest.length} 个容器合计 ${restDraws} 次`);
+}
+
+const sum = a1.entries.reduce((s, e) => s + e.draws, 0);
+ok(a1.culled, '按相机视锥剔除（不是把整座城都算成要画）');
+ok(a1.total === a2.total, `连读两次读数一致（${a1.total} / ${a2.total}，确定性）`);
+ok(
+  Math.abs(a1.total - a1.renderer) <= RECONCILE_TOLERANCE,
+  `归因与 renderer.info 对账（差 ${a1.total - a1.renderer}，容差 ${RECONCILE_TOLERANCE}）`,
+);
+ok(sum === a1.total, `条目之和等于总数（${sum} = ${a1.total}，表可用来下刀）`);
+ok(a1.total <= DC_CEILING, `城中绘制数 ${a1.total} ≤ ${DC_CEILING}`);
+ok(errors.length === 0, `无 pageerror（实际 ${errors.length} 条）`);
+
+console.log(
+  failures.length === 0
+    ? `归因验收 全部通过（城中 ${a1.total} 次绘制，人物三类 ${(a1.entries
+        .filter((e) => e.name.startsWith('bww-npc') || e.name.startsWith('bww-avatar') || e.name.startsWith('bww-peer'))
+        .reduce((s, e) => s + e.draws, 0))} 次）`
+    : `FAIL ${failures.length} 项：${failures.join(' | ')}`,
+);
+await browser.close();
+if (failures.length > 0) process.exit(1);

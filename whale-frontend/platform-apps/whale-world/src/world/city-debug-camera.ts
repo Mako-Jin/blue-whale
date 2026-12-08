@@ -22,6 +22,7 @@
 
 import * as THREE from 'three';
 import { clampPitch, wrapYaw, type CameraMode, type OrbitCam } from './orbit';
+import { attributeDrawCalls } from './dc-attribution';
 import type { ProbeTarget } from './city-debug-render';
 
 /** 第三人称轨道参数 + 取景抬升（`rise` 只有截图评审用，正常玩法恒为 0） */
@@ -138,6 +139,26 @@ export function installCameraProbes(target: ProbeTarget, deps: CameraProbeDeps):
     __bwwSetView: (mode: CameraMode) => {
       if (mode !== deps.viewMode()) deps.toggleView();
       return deps.viewMode();
+    },
+    /**
+     * draw call 归因（P5.3 第十四片）：按 three 的剔除逻辑把本帧要画的东西数到
+     * 各顶层容器头上。**为什么挂在相机探针里**：判定要真相机的投影矩阵与世界矩阵，
+     * 而渲染探针的依赖里没有相机；给 `RenderProbeDeps` 加一个参数就得动 `city.ts`
+     * （2454 行预算，加一行要删一行），而这里 scene 与 camera 恰好都在手边。
+     *
+     * <p>不读 `renderer.info` 的原因见 `dc-attribution.ts`：那是"最后一次 render"的
+     * 数，本帧 render 不止一次，隐藏容器读差值的量法会给出「隐藏 npcs 只少 7」这种结果。</p>
+     */
+    __bwwDrawCalls: () => {
+      const res = attributeDrawCalls(deps.scene, deps.camera);
+      /* 条目**不截断**：截了之后 `sum(entries) !== total`，而"表能用来下刀"的前提
+         正是两者相等。多少条由调用方（e2e）决定打印几个。 */
+      return {
+        total: res.total,
+        tris: res.tris,
+        culled: res.culled,
+        entries: res.entries,
+      };
     },
   };
 

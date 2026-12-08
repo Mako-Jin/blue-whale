@@ -25,6 +25,7 @@ const PROBE_NAMES = [
   '__bwwLook',
   '__bwwView',
   '__bwwSetView',
+  '__bwwDrawCalls',
 ];
 
 /** 画布替身：只给矩形，探针只需要它把 NDC 换回像素 */
@@ -89,7 +90,7 @@ function harness(overrides: Partial<CameraProbeDeps> = {}) {
 }
 
 describe('相机探针安装', () => {
-  it('挂齐九支探针，名字不变，且不动目标上已有的键', () => {
+  it('挂齐十支探针，名字不变，且不动目标上已有的键', () => {
     const h = harness();
     expect(h.names).toEqual(PROBE_NAMES);
     for (const name of PROBE_NAMES) {
@@ -238,5 +239,30 @@ describe('__bwwRaycast', () => {
   it('没命中就返回空数组（不是 null，脚本会直接 .length）', () => {
     const h = harness();
     expect(h.target.__bwwRaycast(0, 0, -50)).toEqual([]);
+  });
+});
+
+describe('__bwwDrawCalls', () => {
+  it('把绘制数归到顶层容器，并带出视锥外的 mesh 数（可和场景总量对账）', () => {
+    const h = harness();
+    const group = new THREE.Group();
+    group.name = 'static-city';
+    const near = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    const far = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    /* 相机在原点、near=0.4、far=4000：放在相机背后 50 米的一定在视锥外 */
+    far.position.set(0, 0, 50);
+    group.add(near, far);
+    h.scene.add(group);
+
+    const res = h.target.__bwwDrawCalls() as {
+      total: number;
+      culled: boolean;
+      entries: { name: string; draws: number; meshes: number }[];
+    };
+    expect(res.culled).toBe(true);
+    expect(res.total).toBe(1);
+    expect(res.entries[0].name).toBe('static-city');
+    expect(res.entries[0].draws).toBe(1);
+    expect(res.entries[0].meshes).toBe(2);
   });
 });
