@@ -156,7 +156,7 @@
 | 城图茶楼地标 | `src/world/minimap.ts` + `city.ts` | 小地图新增静态地标图层：茶楼位置画一枚金色菱形与「茶」字，解决新去处没有传送门、在城图上找不到的问题；地标随语言切换走词表 |
 | 殿门自动开合 | `src/world/interior.ts` + `city.ts` | 主厅南门挂两扇木门与铜环：玩家 5 米内门扇向内全开、9 米外合上，中间按距离平滑；`doorOpenAmount` 为纯函数，`interior-door.test.ts` 直接验证开度；关门不参与碰撞，不会把玩家夹在门里 |
 | 东耳房（多房间首批） | `src/world/interior.ts` + `indoor-map.ts` | 主厅东墙开 2.4 米门洞，接一间 8×6.5 米、与主厅同高的耳房：台明、金砖地、三面墙、平顶、东墙格扇窗与一张小案；东侧中点柱与格扇北移让位；碰撞盒同步留门洞、补耳房三面墙，殿内小地图按总范围自适应缩放并画出耳房；案前按 E 翻「耳房旧档」，E 优先级排在屏风之后 |
-| 门禁 | `interior-themes.test.ts`、`interior-shell.test.ts`、`interior-lights.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`district-market.test.ts`、`outer-zone.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`shadow-play.test.ts`、`observatory.test.ts`、`academy.test.ts`、`classic.test.ts`、`post-station.test.ts`、`mail.test.ts`、`codex.test.ts`、`lantern-fair.test.ts`、`tea-house.test.ts`、`indoor-map.test.ts`、`interior-door.test.ts`、`city-hud.test.ts`、`city-calendar.test.ts`、`city-climate-toolbar.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、壳的合批数与碰撞盒随配置变化、灯架两档与换殿落色、顶点有限与城墙/殿前庭/坊内前庭/坊市氛围件/外城四区地块/护城河/环路/接驳路/门灯/影戏台/观星台星象台/学园落位范围、典籍中英正文与已阅去重、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级、茶楼落位与楼梯高度单调、露台按脚高抬升、碰撞盒高度区间、殿内小地图尺寸与灯炉分列、东耳房与主厅共墙门洞、耳房小案落位与翻档提示、殿门按距离开合 |
+| 门禁 | `interior-themes.test.ts`、`interior-shell.test.ts`、`interior-lights.test.ts`、`scene-budget.test.ts`、`royal-axis.test.ts`、`district-decor.test.ts`、`district-court.test.ts`、`district-market.test.ts`、`outer-zone.test.ts`、`outer-decor.test.ts`、`outer-paths.test.ts`、`gate-lamps.test.ts`、`shadow-play.test.ts`、`observatory.test.ts`、`academy.test.ts`、`classic.test.ts`、`post-station.test.ts`、`mail.test.ts`、`codex.test.ts`、`lantern-fair.test.ts`、`tea-house.test.ts`、`indoor-map.test.ts`、`interior-door.test.ts`、`city-hud.test.ts`、`city-calendar.test.ts`、`city-climate-toolbar.test.ts`、`wall-corner.test.ts`、`moat.test.ts`、`ring-market.test.ts`、`yuefang-stage.test.ts`、`stage-show.test.ts`、`quest-terms.test.ts`、`quests.test.ts`、`npc.test.ts`、`seat.test.ts`、`show-hud.test.ts`、`souvenirs.test.ts` | 主题覆盖率、陈设/背景白名单、合批数量、壳的合批数与碰撞盒随配置变化、灯架两档与换殿落色、资产体量去重与实例矩阵口径、顶点有限与城墙/殿前庭/坊内前庭/坊市氛围件/外城四区地块/护城河/环路/接驳路/门灯/影戏台/观星台星象台/学园落位范围、典籍中英正文与已阅去重、委托词条覆盖与委托人存在性、NPC 站位高度、入座边沿与自动起身、曲牌进度与时间格式、收藏去重与损坏降级、茶楼落位与楼梯高度单调、露台按脚高抬升、碰撞盒高度区间、殿内小地图尺寸与灯炉分列、东耳房与主厅共墙门洞、耳房小案落位与翻档提示、殿门按距离开合 |
 
 **尚未落地**：真正的室内外坐标互通（P0-2）、
 城外郊野（P3.8，可选，需先放开城墙外移动边界）、移动端触控（P2-1）。
@@ -478,7 +478,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 |---|---|---|---|---|
 | P5.1 | 内景数据驱动 | ✅ `interior-schema.ts`（主题校验 + 分区样式 + 灯架 + `INTERIOR_SHELL` 几何参数）、`interior-shell.ts`（壳几何/材质/碰撞盒）、`interior-lights.ts`（灯罩/光源/拨灯）；三座殿已用上 `brightness`（藏书 0.8 / 典籍 0.8 / 观星 0.7）（2026-12-08） | ✅ 主题/分区样式/灯架/几何/亮度五件全在数据层；`interior.ts` 1,086 → 524 行，新增一殿只加一条主题记录 | P0.3 |
 | P5.2 | 拆分 `city.ts` | 目标 <2,000 行（现 2,437，判断面已收官），`@ts-nocheck` 与文件级 `eslint-disable` 已移除（2026-12-08） | ✅ tsc/eslint 已覆盖全部渲染代码 | — |
-| P5.3 | 资产加载优化 | 进门 15m 预加载、LOD、Draco/meshopt、纹理图集 | 首屏与进殿预算达标 | P0.4 |
+| P5.3 | 资产加载优化 | 预算基线已立（`scene-budget.ts` + `__bwwBudget` + `world-load-budget.mjs`，2026-12-08）：城中 105MB / DC 523、殿内 8.17MB / DC 118；余下：匾额与幕布降尺寸/图集 → 进门 15m 预加载、LOD、Draco/meshopt | 回归门线已绿（DC ≤600 / tri ≤850k / 城中资产 ≤118MB）；目标线：城中 ≤60MB、DC ≤400、殿内 ≤2.5MB、首屏 interactive ≤3,000ms | P0.4 |
 | P5.4 | 室内按需构建/销毁 | 单室内驻留 + LRU 缓存 2 间 | 反复进出 20 次显存回基线 | P5.3 |
 | P5.5 | 室内相机与碰撞 | 室内第三人称相机、门洞碰撞、家具碰撞 | 无穿墙、无贴脸 | P5.1 |
 | P5.6 | 测试补齐 | 内景 schema、布局、过渡、显存回归单测/ e2e | 进行中：104 文件 / 687 例通过；e2e 待补 | P5.1–P5.5 |
@@ -546,6 +546,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 57 | `interior-shell.ts`（P5.1 第三片） | 把建厅段整体搬出：材质 + 合批几何（10 个静态 mesh）+ 门扇 + 耳房 + 碰撞盒 18 个；几何参数收进 `INTERIOR_SHELL` + `validateInteriorShell` + `eastRoomRect`/`sideDeskRect` | ✅ 已拆（14 例壳单测 + schema 补 7 例，共 131 文件 / 992 例；`interior.ts` 1,081 → 578；顺带修掉门扇/格扇几何从不 dispose 的泄漏；`world-indoor-smoke` 19 项全过，殿内 DC 114 / tri 371,119 与改前一字不差；目录形态改为平铺命名，理由记在 devlog；2026-12-08） |
 | 58 | `interior-lights.ts`（P5.1 第四片） | 灯罩 + 两盏灯架点光 + 屏风洗墙灯 + 环境光 + `setLights()` 整体搬出；灯架以 getter 传入（换殿不必复制两档数值），`applyLook()` 一次落色并拨亮 | ✅ 已拆（9 例单测，共 132 文件 / 1001 例；`interior.ts` 578 → 524；`world-indoor-smoke` 19 项全过、DC 114 / tri 371,119 不变；新增 `world-indoor-lamp.mjs` 真页面走查：按 E 画面亮度 118.03 → 46.29 → 101.35；2026-12-08） |
 | 59 | 亮度分级定值（P5.1 收尾） | 藏书阁 0.8 / 典籍阁 0.8 / 观星台 0.7；其余 29 条不动，名单登记进单测 | ✅ 已完成（`interior-themes.test.ts` 新增登记断言，共 1002 例；新增 `world-indoor-brightness.mjs` 走查：数枢 113.70 / 藏书 96.15 / 典籍 96.14，比值 0.846；`world-indoor-smoke` 19 项全过、DC/tri 不变；2026-12-08） |
+| 60 | 加载预算基线（P5.3 第一片） | `scene-budget.ts` 资产体量估算（按对象去重 / 实例矩阵单记 / 不可见也计入 / 纹理按格式×type 算每像素字节 + mip 4/3）、`__bwwBudget(namePart?)` 探针（资产 + 阴影 + 渲染器计数同一帧取）、`world-load-budget.mjs` 四读数一次跑完 | ✅ 已完成（133 文件 / 1,024 例；实测城中 DC 523 / tri 737,515 / 105.15MB、殿内 DC 118 / tri 372,247 / 8.17MB；两次运行结构量逐位相同；`world-indoor-smoke` 19 项全过；2026-12-08） |
 
 每拆一块都以「新模块无 `@ts-nocheck` + 全量 test/build/lint 通过」为收口；
 `city.ts` 的类型开关已全部摘除（第 47 片），**余下的目标是 <2,000 行**：下一批拆「建城装配段」

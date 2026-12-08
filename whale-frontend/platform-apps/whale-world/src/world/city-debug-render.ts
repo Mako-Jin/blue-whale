@@ -22,6 +22,7 @@
 import type * as THREE from 'three';
 import type { CityTune } from './city-tune';
 import { fpsOf, type FrameStats } from './frame-policy';
+import { estimateSceneBudget, type SceneBudget } from './scene-budget';
 import { dumpSubtree, sceneStats } from './scene-probe';
 
 /** 画质档：与 `city.ts` 里的同名联合类型一致（low 直渲，mid/high 走后处理链） */
@@ -66,6 +67,26 @@ interface TuneSnapshot {
 /** `__bwwAutoTune` 的完整回执：档位四数 + 当前档是否开 bloom */
 interface TuneReply extends TuneSnapshot {
   bloom: boolean;
+}
+
+/**
+ * `__bwwBudget` 的回执：场景资产体量 + 阴影贴图 + 渲染器计数。
+ *
+ * <p>三者放一份回执里，是为了让「预算」这件事只有一个读数来源：几何/纹理字节来自
+ * 场景遍历（`scene-budget.ts`），阴影贴图按 `mapSize² × 4` 估，DC/tri 直接抄
+ * `renderer.info`——e2e 不必分三次取样，也就不会取到三个不同帧的数。</p>
+ */
+export interface BudgetReply extends SceneBudget {
+  /** 太阳阴影贴图的估算字节（PCF 用 RGBA8 深度，一像素 4 字节） */
+  shadowBytes: number;
+  /** 本帧提交的绘制数 / 三角形数（抄 `renderer.info.render`） */
+  drawCalls: number;
+  triangles: number;
+  /** 渲染器登记在案的几何 / 纹理张数（含未被场景引用的残留） */
+  rendererGeometries: number;
+  rendererTextures: number;
+  /** 着色器程序数：串味（同材质反复 needsUpdate）会让它一路涨 */
+  programs: number;
 }
 
 /**
@@ -168,6 +189,28 @@ export function installRenderProbes(target: ProbeTarget, deps: RenderProbeDeps):
     __bwwDump: (namePart: string) => dumpSubtree(deps.scene, namePart),
     /* 场景构成（S8，实现见 scene-probe.ts） */
     __bwwScene: () => sceneStats(deps.scene),
+    /**
+     * P5.3 加载预算：资产字节 + 阴影贴图 + 渲染器计数，**同一帧取**。
+     *
+     * <p>传顶层组名匹配串可只量一棵子树（殿内传 `'bww-interior'`），不传量整场。
+     * 找不匹配时退回整场——宁可给大数，不要给 0，否则预算表会把「量错了」读成「很轻」。</p>
+     */
+    __bwwBudget: (namePart?: string): BudgetReply => {
+      const root = namePart
+        ? (deps.scene.children.find((c) => (c.name || '').includes(namePart)) ?? deps.scene)
+        : deps.scene;
+      const budget = estimateSceneBudget(root);
+      const side = deps.sunLight.shadow.mapSize.x;
+      return {
+        ...budget,
+        shadowBytes: deps.sunLight.shadow.map ? side * side * 4 : 0,
+        drawCalls: deps.renderer.info.render.calls,
+        triangles: deps.renderer.info.render.triangles,
+        rendererGeometries: deps.renderer.info.memory.geometries,
+        rendererTextures: deps.renderer.info.memory.textures,
+        programs: deps.renderer.info.programs?.length ?? 0,
+      };
+    },
   };
 
   for (const [name, probe] of Object.entries(probes)) {

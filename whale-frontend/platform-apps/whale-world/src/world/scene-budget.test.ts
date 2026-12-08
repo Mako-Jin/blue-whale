@@ -1,0 +1,221 @@
+/**
+ * 场景资产体量估算（P5.3 第一片）。
+ *
+ * <p>这个模块的价值全在**口径**：算错一倍不会让页面报错，只会让预算表失去意义。
+ * 所以用例只钉五件容易被写错的事——去重（几何/纹理都不能按 mesh 累加）、
+ * 实例矩阵（挂在 mesh 上，按几何去重必漏）、mip 系数与压缩纹理的两套算法、
+ * 不可见对象照样计入驻留、以及「量不到就给大数不给 0」。</p>
+ */
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import {
+  estimateGeometryBytes,
+  estimateSceneBudget,
+  estimateTextureBytes,
+  formatBytes,
+} from './scene-budget';
+
+/** 顶点数可控的最小几何：position 每个 float 4 字节，索引按 Uint16 记 2 字节 */
+function triangle(vertices = 3, indexed = true): THREE.BufferGeometry {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array(vertices * 3), 3),
+  );
+  if (indexed) geometry.setIndex([0, 1, 2]);
+  return geometry;
+}
+
+/** 造一张「有像素」的纹理：node 环境没有 Image，宽高对象就够（估算只读宽高） */
+function texture(width: number, height: number, patch: Partial<THREE.Texture> = {}): THREE.Texture {
+  const tex = new THREE.Texture();
+  tex.image = { width, height } as unknown as HTMLImageElement;
+  Object.assign(tex, patch);
+  return tex;
+}
+
+describe('estimateGeometryBytes', () => {
+  it('顶点 + 索引逐个累加（3 顶点 Float32 = 36B，索引 Uint16 = 6B）', () => {
+    expect(estimateGeometryBytes(triangle(3, true))).toBe(42);
+    expect(estimateGeometryBytes(triangle(3, false))).toBe(36);
+  });
+
+  it('交错属性读 data.array（它与几何不共享缓冲区，按 attribute.array 会算成 0）', () => {
+    const geometry = new THREE.BufferGeometry();
+    const interleaved = new THREE.InterleavedBuffer(new Float32Array(24), 2);
+    geometry.setAttribute('position', new THREE.InterleavedBufferAttribute(interleaved, 3, 0));
+    expect(estimateGeometryBytes(geometry)).toBe(96);
+  });
+});
+
+describe('estimateTextureBytes', () => {
+  it('RGBA8 按 4 字节/像素算，默认生成 mip 再乘 4/3', () => {
+    // 4×4×4 = 64，mip 链约 1.33 倍 → 85
+    expect(estimateTextureBytes(texture(4, 4))).toBe(85);
+  });
+
+  it('关掉 mip（generateMipmaps=false 或用 LinearFilter）就不乘 4/3', () => {
+    expect(estimateTextureBytes(texture(4, 4, { generateMipmaps: false }))).toBe(64);
+    expect(estimateTextureBytes(texture(4, 4, { minFilter: THREE.LinearFilter }))).toBe(64);
+  });
+
+  it('格式决定分量数：Red 是 1 字节/像素，Float RGBA 是 16 字节/像素', () => {
+    expect(
+      estimateTextureBytes(texture(10, 10, { format: THREE.RedFormat, generateMipmaps: false })),
+    ).toBe(100);
+    expect(
+      estimateTextureBytes(texture(10, 10, { type: THREE.FloatType, generateMipmaps: false })),
+    ).toBe(1600);
+  });
+
+  it('压缩纹理：image 是逐级 mip 数组，直接累加 data.byteLength', () => {
+    const compressed = new THREE.Texture();
+    compressed.image = [
+      { width: 64, height: 64, data: { byteLength: 2048 } },
+      { width: 32, height: 32, data: { byteLength: 512 } },
+    ] as unknown as HTMLImageElement;
+    expect(estimateTextureBytes(compressed)).toBe(2560);
+  });
+
+  it('没有像素的纹理记 0（还没解码的 CanvasTexture 不该算成若干 MB）', () => {
+    expect(estimateTextureBytes(new THREE.Texture())).toBe(0);
+  });
+});
+
+describe('estimateSceneBudget', () => {
+  it('空场景全 0，不抛', () => {
+    expect(estimateSceneBudget(new THREE.Scene())).toEqual({
+      drawables: 0,
+      geometries: 0,
+      textures: 0,
+      materials: 0,
+      geometryBytes: 0,
+      textureBytes: 0,
+      totalBytes: 0,
+      top: {},
+    });
+  });
+
+  it('同一几何被三个 mesh 共用：只算一次（按 mesh 累加会放大三倍）', () => {
+    const scene = new THREE.Scene();
+    const geometry = triangle();
+    const material = new THREE.MeshBasicMaterial();
+    for (let i = 0; i < 3; i++) scene.add(new THREE.Mesh(geometry, material));
+    const budget = estimateSceneBudget(scene);
+    expect(budget.drawables).toBe(3);
+    expect(budget.geometries).toBe(1);
+    expect(budget.geometryBytes).toBe(42);
+  });
+
+  it('同一纹理被两个材质引用：只算一次，材质各算一个', () => {
+    const scene = new THREE.Scene();
+    const geometry = triangle();
+    const shared = texture(8, 8, { name: 'wall.png', generateMipmaps: false });
+    const a = new THREE.MeshBasicMaterial();
+    const b = new THREE.MeshBasicMaterial();
+    a.map = shared;
+    b.map = shared;
+    a.color.setHex(0xffffff);
+    scene.add(new THREE.Mesh(geometry, a));
+    scene.add(new THREE.Mesh(geometry, b));
+    const budget = estimateSceneBudget(scene);
+    expect(budget.materials).toBe(2);
+    expect(budget.textures).toBe(1);
+    expect(budget.textureBytes).toBe(8 * 8 * 4);
+  });
+
+  it('多材质数组：每个材质的纹理都算，别只看 material[0]', () => {
+    const scene = new THREE.Scene();
+    const face = new THREE.MeshBasicMaterial();
+    face.map = texture(4, 4, { name: 'face', generateMipmaps: false });
+    const side = new THREE.MeshBasicMaterial();
+    side.map = texture(2, 2, { name: 'side', generateMipmaps: false });
+    scene.add(new THREE.Mesh(triangle(), [face, side]));
+    const budget = estimateSceneBudget(scene);
+    expect(budget.materials).toBe(2);
+    expect(budget.textureBytes).toBe(16 * 4 + 4 * 4);
+  });
+
+  it('ShaderMaterial.uniforms 里的纹理也算（自定义材质不走 map 槽位）', () => {
+    const scene = new THREE.Scene();
+    const shader = new THREE.ShaderMaterial({
+      uniforms: { uMap: { value: texture(4, 4, { name: 'u', generateMipmaps: false }) } },
+    });
+    scene.add(new THREE.Mesh(triangle(), shader));
+    expect(estimateSceneBudget(scene).textureBytes).toBe(64);
+  });
+
+  it('InstancedMesh 的实例矩阵计入体量，且不污染几何计数', () => {
+    const scene = new THREE.Scene();
+    const mesh = new THREE.InstancedMesh(triangle(), new THREE.MeshBasicMaterial(), 8);
+    mesh.name = 'lamps';
+    scene.add(mesh);
+    const budget = estimateSceneBudget(scene);
+    expect(budget.geometries).toBe(1);
+    // 8 个 4×4 矩阵 × 4 字节 = 512
+    expect(budget.geometryBytes).toBe(42 + 8 * 16 * 4);
+    expect(Object.keys(budget.top)).toContain('lamps×8');
+  });
+
+  it('不可见对象照样计入（预算是驻留成本，不是本帧成本）', () => {
+    const scene = new THREE.Scene();
+    const hidden = new THREE.Mesh(triangle(), new THREE.MeshBasicMaterial());
+    hidden.visible = false;
+    scene.add(hidden);
+    const budget = estimateSceneBudget(scene);
+    expect(budget.drawables).toBe(1);
+    expect(budget.geometryBytes).toBe(42);
+  });
+
+  it('可以只量子树（殿内挂载点是 bww-interior 组）', () => {
+    const scene = new THREE.Scene();
+    const city = new THREE.Group();
+    city.name = 'bww-city';
+    city.add(new THREE.Mesh(triangle(), new THREE.MeshBasicMaterial()));
+    const hall = new THREE.Group();
+    hall.name = 'bww-interior';
+    const big = triangle(30);
+    hall.add(new THREE.Mesh(big, new THREE.MeshBasicMaterial()));
+    scene.add(city, hall);
+    expect(estimateSceneBudget(scene).geometryBytes).toBe(42 + 366);
+    const hallBudget = estimateSceneBudget(hall);
+    expect(hallBudget.drawables).toBe(1);
+    expect(hallBudget.geometryBytes).toBe(gunIndexedBytes());
+  });
+
+  it('匿名纹理用宽×高当标签（格式号对"这是谁占的"毫无用处）', () => {
+    const scene = new THREE.Scene();
+    const material = new THREE.MeshBasicMaterial();
+    material.map = texture(1024, 512, { generateMipmaps: false });
+    scene.add(new THREE.Mesh(triangle(), material));
+    expect(Object.keys(estimateSceneBudget(scene).top)).toContain('1024×512');
+  });
+
+  it('top 按字节降序，最多 8 条，超标时能直接看到是谁', () => {
+    const scene = new THREE.Scene();
+    for (let i = 0; i < 12; i++) {
+      const material = new THREE.MeshBasicMaterial();
+      material.map = texture(4 * (i + 1), 4, { name: `t${i}`, generateMipmaps: false });
+      scene.add(new THREE.Mesh(triangle(), material));
+    }
+    const keys = Object.keys(estimateSceneBudget(scene).top);
+    expect(keys.length).toBe(8);
+    expect(keys[0]).toBe('t11');
+    expect(keys.at(-1)).toBe('t4');
+  });
+});
+
+describe('formatBytes', () => {
+  it('三档单位（B / KB / MB），0 与非法值给 0', () => {
+    expect(formatBytes(0)).toBe('0');
+    expect(formatBytes(-1)).toBe('0');
+    expect(formatBytes(512)).toBe('512B');
+    expect(formatBytes(2048)).toBe('2.0KB');
+    expect(formatBytes(3 * 1024 * 1024)).toBe('3.00MB');
+  });
+});
+
+/** 30 顶点 + 索引的字节数（`triangle(30)` 用），写死以免断言跟着实现漂 */
+function gunIndexedBytes(): number {
+  return 30 * 3 * 4 + 3 * 2;
+}

@@ -22,6 +22,7 @@ const PROBE_NAMES = [
   '__bwwShadowMap',
   '__bwwDump',
   '__bwwScene',
+  '__bwwBudget',
 ];
 
 /** 替身渲染器：只实现探针读到的字段，避免起真的 WebGL 上下文 */
@@ -118,7 +119,7 @@ function harness() {
 }
 
 describe('渲染探针安装', () => {
-  it('挂齐十支探针，名字不变，且不动目标上已有的键', () => {
+  it('挂齐十一支探针，名字不变，且不动目标上已有的键', () => {
     const { target, names } = harness();
     expect(names).toEqual(PROBE_NAMES);
     for (const name of PROBE_NAMES) {
@@ -259,5 +260,73 @@ describe('场景构成', () => {
 
     const stats = h.target.__bwwScene() as Record<string, unknown>;
     expect(Object.keys(stats).length).toBeGreaterThan(0);
+  });
+});
+
+describe('__bwwBudget（P5.3 预算基线）', () => {
+  /** 一棵带纹理的子树：几何 42 字节、纹理 4×4 无 mip = 64 字节 */
+  function addGroup(scene: THREE.Object3D, name: string, geometry: THREE.BufferGeometry) {
+    const group = new THREE.Group();
+    group.name = name;
+    const material = new THREE.MeshBasicMaterial();
+    const tex = new THREE.Texture();
+    tex.image = { width: 4, height: 4 } as unknown as HTMLImageElement;
+    tex.generateMipmaps = false;
+    material.map = tex;
+    group.add(new THREE.Mesh(geometry, material));
+    scene.add(group);
+    return group;
+  }
+
+  it('资产字节、渲染器计数、阴影贴图在同一份回执里', () => {
+    const h = harness();
+    addGroup(h.scene, 'static-city', new THREE.BoxGeometry(1, 1, 1));
+    h.renderer.info.render.calls = 116;
+    h.renderer.info.render.triangles = 371_000;
+    h.renderer.info.memory.geometries = 210;
+    h.renderer.info.memory.textures = 44;
+    h.renderer.info.programs = [1, 2, 3] as unknown as THREE.WebGLProgram[];
+    // 阴影未渲染过时 map 为 null，此时不该按 mapSize² 虚报
+    expect(h.sunLight.shadow.map).toBeNull();
+
+    const budget = h.target.__bwwBudget() as Record<string, number>;
+    expect(budget.drawCalls).toBe(116);
+    expect(budget.triangles).toBe(371_000);
+    expect(budget.rendererGeometries).toBe(210);
+    expect(budget.rendererTextures).toBe(44);
+    expect(budget.programs).toBe(3);
+    expect(budget.shadowBytes).toBe(0);
+    expect(budget.textureBytes).toBe(64);
+    expect(budget.geometryBytes).toBeGreaterThan(0);
+    expect(budget.totalBytes).toBe(budget.geometryBytes + budget.textureBytes);
+  });
+
+  it('阴影贴图已建时按 mapSize² × 4 计入', () => {
+    const h = harness();
+    h.sunLight.shadow.map = { dispose: () => undefined } as unknown as THREE.WebGLRenderTarget;
+    expect((h.target.__bwwBudget() as Record<string, number>).shadowBytes).toBe(1024 * 1024 * 4);
+  });
+
+  it('传组名只量子树（殿内量 bww-interior），DC/tri 仍取整帧', () => {
+    const h = harness();
+    addGroup(h.scene, 'static-city', new THREE.BoxGeometry(1, 1, 1));
+    const hall = addGroup(h.scene, 'bww-interior', new THREE.BoxGeometry(2, 2, 2));
+    h.renderer.info.render.calls = 114;
+
+    const whole = h.target.__bwwBudget() as Record<string, number>;
+    const indoor = h.target.__bwwBudget('bww-interior') as Record<string, number>;
+    expect(indoor.geometryBytes).toBeLessThan(whole.geometryBytes);
+    expect(indoor.drawables).toBe(1);
+    expect(hall.children.length).toBe(1);
+    expect(indoor.drawCalls).toBe(114);
+  });
+
+  it('组名不匹配时退回整场——宁可给大数，不要给 0', () => {
+    const h = harness();
+    addGroup(h.scene, 'static-city', new THREE.BoxGeometry(1, 1, 1));
+    const whole = h.target.__bwwBudget() as Record<string, number>;
+    const typo = h.target.__bwwBudget('bww-interoir') as Record<string, number>;
+    expect(typo.geometryBytes).toBe(whole.geometryBytes);
+    expect(typo.geometryBytes).toBeGreaterThan(0);
   });
 });
