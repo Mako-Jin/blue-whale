@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -25,7 +26,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.concurrent.RejectedExecutionException;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,6 +37,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -336,6 +340,154 @@ class ImAgentChatServiceTest {
         service.onUserMessage(userMessage(), null);
 
         verify(executor, times(1)).execute(any(Runnable.class));
+    }
+
+    @Test
+    @DisplayName("线程池饱和：拒绝异常不外抛，落系统繁忙提示并释放触发占位")
+    void shouldDegradeWhenExecutorRejected() throws Exception {
+        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
+        when(bindingMapper.selectOne(any())).thenReturn(binding());
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
+        when(messageMapper.insert(any(ImMessagePo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
+            return 1;
+        });
+        doThrow(new RejectedExecutionException("queue full")).when(executor).execute(any(Runnable.class));
+
+        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
+
+        ArgumentCaptor<ImMessagePo> messageCaptor = ArgumentCaptor.forClass(ImMessagePo.class);
+        verify(messageMapper).insert(messageCaptor.capture());
+        assertEquals("SYSTEM", messageCaptor.getValue().getSenderType());
+        assertTrue(messageCaptor.getValue().getContent().contains("繁忙"));
+        verify(broadcaster).broadcast(eq(CONVERSATION_ID), any());
+        /* 占位被释放，用户重发才能再次触发 */
+        verify(redisTemplate).delete(anyString());
+        verify(client, never()).stream(anyString(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("运行记录建不起来：落系统提示且不抛，不调用智能体也不推 error 帧")
+    void shouldNotifyWhenRunCannotStart() throws Exception {
+        stubRunnableExecutor();
+        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
+        when(bindingMapper.selectOne(any())).thenReturn(binding());
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
+        when(runMapper.insert(any(ImAgentRunPo.class))).thenThrow(new IllegalStateException("db down"));
+        when(messageMapper.insert(any(ImMessagePo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
+            return 1;
+        });
+
+        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
+
+        verify(client, never()).stream(anyString(), anyLong(), any(), any());
+        ArgumentCaptor<ImMessagePo> messageCaptor = ArgumentCaptor.forClass(ImMessagePo.class);
+        verify(messageMapper).insert(messageCaptor.capture());
+        assertEquals("SYSTEM", messageCaptor.getValue().getSenderType());
+        assertTrue(messageCaptor.getValue().getContent().contains("暂时不可用"));
+        verify(broadcaster).broadcast(eq(CONVERSATION_ID), any());
+        /* 没有 runId 的 agent.error 前端会直接丢弃，推了也没意义 */
+        verify(broadcaster, never()).broadcastFrame(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("失败提示也落不了库：运行记录仍收尾为失败并推 agent.error")
+    void shouldCloseRunEvenWhenDegradePersistFails() throws Exception {
+        stubRunnableExecutor();
+        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
+        when(bindingMapper.selectOne(any())).thenReturn(binding());
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
+        when(runMapper.insert(any(ImAgentRunPo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImAgentRunPo.class).setId(900L);
+            return 1;
+        });
+        doAnswer(invocation -> {
+            throw new IOException("agent down");
+        }).when(client).stream(anyString(), anyLong(), any(), any());
+        when(messageMapper.insert(any(ImMessagePo.class))).thenThrow(new IllegalStateException("db down"));
+
+        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
+
+        /* persistReply 重试三次后仍失败，但 finishRun 必须执行，否则 run 永久 RUNNING */
+        verify(runMapper).update(any(), any());
+        verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID),
+                argThat(frame -> "agent.error".equals(frame.get("type"))));
+        verify(broadcaster, never()).broadcast(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("限流提示落库失败不外抛，发送接口不会变成 500")
+    void shouldNotThrowWhenRateLimitHintFails() throws Exception {
+        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
+        when(bindingMapper.selectOne(any())).thenReturn(binding());
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
+        when(valueOperations.increment(anyString())).thenReturn(21L);
+        when(messageMapper.insert(any(ImMessagePo.class))).thenThrow(new IllegalStateException("db down"));
+
+        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
+
+        verify(executor, never()).execute(any());
+        verify(client, never()).stream(anyString(), anyLong(), any(), any());
+    }
+
+    @Test
+    @DisplayName("回复落库：序号冲突重试时基数前进")
+    void shouldAdvanceBaseSeqOnReplyRetry() throws Exception {
+        stubRunnableExecutor();
+        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
+        when(bindingMapper.selectOne(any())).thenReturn(binding());
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(seqAllocator.next(CONVERSATION_ID, 5L)).thenReturn(6L);
+        when(seqAllocator.next(CONVERSATION_ID, 6L)).thenReturn(7L);
+        when(runMapper.insert(any(ImAgentRunPo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImAgentRunPo.class).setId(900L);
+            return 1;
+        });
+        doThrow(new DuplicateKeyException("dup")).doAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
+            return 1;
+        }).when(messageMapper).insert(any(ImMessagePo.class));
+        stubSuccessfulStream();
+
+        service.onUserMessage(userMessage(), "sys:im:chat");
+
+        verify(seqAllocator).next(CONVERSATION_ID, 6L);
+        verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID),
+                argThat(frame -> "agent.done".equals(frame.get("type"))));
+    }
+
+    @Test
+    @DisplayName("运行记录收尾失败：回答已落库，仍推 agent.done 且不降级")
+    void shouldKeepAnswerWhenRunFinishFails() throws Exception {
+        stubRunnableExecutor();
+        when(conversationMapper.selectById(CONVERSATION_ID)).thenReturn(botConversation());
+        when(bindingMapper.selectOne(any())).thenReturn(binding());
+        when(botService.botUserId()).thenReturn(BOT_USER_ID);
+        when(seqAllocator.next(eq(CONVERSATION_ID), anyLong())).thenReturn(6L);
+        when(runMapper.insert(any(ImAgentRunPo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImAgentRunPo.class).setId(900L);
+            return 1;
+        });
+        when(messageMapper.insert(any(ImMessagePo.class))).thenAnswer(invocation -> {
+            invocation.getArgument(0, ImMessagePo.class).setId(REPLY_ID);
+            return 1;
+        });
+        doThrow(new IllegalStateException("db down")).when(runMapper).update(any(), any());
+        stubSuccessfulStream();
+
+        assertDoesNotThrow(() -> service.onUserMessage(userMessage(), "sys:im:chat"));
+
+        verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID),
+                argThat(frame -> "agent.done".equals(frame.get("type"))));
+        /* 只有回答一条消息，没有追加 SYSTEM 失败提示 */
+        verify(messageMapper, times(1)).insert(any(ImMessagePo.class));
+        verify(broadcaster, never()).broadcastFrame(eq(CONVERSATION_ID),
+                argThat(frame -> "agent.error".equals(frame.get("type"))));
     }
 
     /**

@@ -126,11 +126,13 @@ class ImMessageServiceTest {
     }
 
     @Test
-    @DisplayName("send：序号冲突后重新分配并成功落库")
+    @DisplayName("send：序号冲突后重试基数前进并成功落库")
     void sendShouldRetryOnSeqConflict() {
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation(4L));
         when(messageMapper.selectOne(any())).thenReturn(null);
-        when(seqAllocator.next(CONVERSATION_ID, 4L)).thenReturn(5L, 6L);
+        /* 基数必须随重试前进：Redis 不可用时分配器回落为 baseSeq + 1，基数不动会反复撞同一序号 */
+        when(seqAllocator.next(CONVERSATION_ID, 4L)).thenReturn(5L);
+        when(seqAllocator.next(CONVERSATION_ID, 5L)).thenReturn(6L);
         doThrow(new DuplicateKeyException("dup")).doAnswer(invocation -> {
             ImMessagePo message = invocation.getArgument(0);
             message.setId(901L);
@@ -141,6 +143,22 @@ class ImMessageServiceTest {
 
         assertEquals(6L, result.getSeq());
         verify(messageMapper, times(2)).insert(any(ImMessagePo.class));
+        verify(seqAllocator).next(CONVERSATION_ID, 5L);
+    }
+
+    @Test
+    @DisplayName("send：新建会话 last_seq 为空时按 0 起步，不抛 NPE")
+    void sendShouldTolerateNullLastSeq() {
+        ImConversationPo fresh = conversation(0L);
+        fresh.setLastSeq(null);
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(fresh);
+        when(messageMapper.selectOne(any())).thenReturn(null);
+        when(seqAllocator.next(CONVERSATION_ID, 0L)).thenReturn(1L);
+        stubInsertId(messageMapper);
+
+        ImMessagePo result = service.send(CONVERSATION_ID, USER_ID, request("c-5"));
+
+        assertEquals(1L, result.getSeq());
     }
 
     @Test
