@@ -18,7 +18,7 @@
 import { chromium } from '@playwright/test';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8124/world/?debug=1';
-const OUT = process.env.OUT ?? 'F:/blue-whale/tmp/screen-fade';
+const OUT = process.env.OUT ?? 'tmp/screen-fade';
 const MAX_VISIBLE = Number(process.env.MAX_VISIBLE ?? 4);
 
 const browser = await chromium.launch({

@@ -26,7 +26,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8124/world/?debug=1';
-const OUT = process.env.OUT ?? 'F:/blue-whale/tmp/screen-solid';
+const OUT = process.env.OUT ?? 'tmp/screen-solid';
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({

@@ -1,7 +1,7 @@
 /** 城池化重做（S9/P9）上屏验收：多机位拍主殿 + 出生点全景 */
 import { chromium } from '@playwright/test';
 const BASE = (process.env.BASE || 'http://127.0.0.1:8124/world/') + '?debug=1';
-const OUT = process.env.OUT || 'F:/blue-whale/tmp/palace';
+const OUT = process.env.OUT || 'tmp/palace';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const browser = await chromium.launch({ channel: 'msedge' });

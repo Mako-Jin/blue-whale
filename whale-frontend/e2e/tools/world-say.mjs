@@ -89,13 +89,13 @@ const selfMarked = await page.evaluate(
 ok(selfMarked === 1, `自己的话被标记为自己的（is-me ${selfMarked} 个）`);
 
 // 面板与气泡同时在场时截图
-await page.screenshot({ path: 'F:/blue-whale/tmp/shot-say-panel.png' });
+await page.screenshot({ path: 'tmp/shot-say-panel.png' });
 
 /* ---- Esc 收起，且收起后能正常走路 ---- */
 await page.keyboard.press('Escape');
 await page.waitForTimeout(350);
 ok(!(await panelOpen()), 'Esc 收起喊话面板');
-await page.screenshot({ path: 'F:/blue-whale/tmp/shot-say-bubble.png' });
+await page.screenshot({ path: 'tmp/shot-say-bubble.png' });
 
 // 挪到御道上再测：初始出身点在外城外，朝前走两步就撞外墙，量不出"能不能走"
 await page.evaluate(() => window.__bwwWarp(0, 78));

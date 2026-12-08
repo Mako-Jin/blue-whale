@@ -14,13 +14,13 @@ await page.waitForTimeout(4000);
 await page.evaluate(() => window.__bwwWarp(0, 34));
 await page.evaluate(() => window.__bwwLookAt(0, -0.72, 46, 26));
 await sleep(3500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p2-aerial.png' });
+await page.screenshot({ path: 'tmp/model-review/p2-aerial.png' });
 
 // 站内城 NORTH (0,-45) 俯瞰北半环 + 外城北侧
 await page.evaluate(() => window.__bwwWarp(0, -45));
 await page.evaluate(() => window.__bwwLookAt(0, 0.72, 46, 26));
 await sleep(3500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p2-aerial-north.png' });
+await page.screenshot({ path: 'tmp/model-review/p2-aerial-north.png' });
 
 await browser.close();
 console.log('done');

@@ -26,7 +26,7 @@ import { mkdirSync } from 'node:fs';
 const SCOPE = '[data-screen-id="yuefang"] ';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1';
-const OUT = 'F:/blue-whale/.toolchains/tmp/s7-shots';
+const OUT = 'tmp/s7-shots';
 mkdirSync(OUT, { recursive: true });
 
 let pass = 0;

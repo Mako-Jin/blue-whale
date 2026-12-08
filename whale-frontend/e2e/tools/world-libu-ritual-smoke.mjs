@@ -20,7 +20,7 @@ import { mkdirSync } from 'node:fs';
 const SCOPE = '[data-screen-id="libu-ritual"] ';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?debug=1';
-const OUT = 'F:/blue-whale/.toolchains/tmp/s6-shots';
+const OUT = 'tmp/s6-shots';
 mkdirSync(OUT, { recursive: true });
 
 let pass = 0;

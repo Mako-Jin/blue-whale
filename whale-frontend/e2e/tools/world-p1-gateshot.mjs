@@ -19,13 +19,13 @@ await page.waitForTimeout(4000);
 await page.evaluate(() => window.__bwwWarp(0, 128));
 await page.evaluate(() => window.__bwwLookAt(0, -0.18, 20, 14));
 await sleep(3500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p1-gate-v2.png' });
+await page.screenshot({ path: 'tmp/model-review/p1-gate-v2.png' });
 
 // 换东门朝阳門侧视：站 (128, 0)，yaw 朝西
 await page.evaluate(() => window.__bwwWarp(128, 0));
 await page.evaluate(() => window.__bwwLookAt(1.55, -0.15, 22, 14));
 await sleep(3000);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p1-gate-east.png' });
+await page.screenshot({ path: 'tmp/model-review/p1-gate-east.png' });
 
 await browser.close();
 console.log('done');

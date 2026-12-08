@@ -16,19 +16,19 @@ await page.waitForTimeout(8000);
 await page.evaluate(() => window.__bwwWarp(16, 30));
 await page.evaluate(() => window.__bwwLookAt(-0.5, -0.1, 7, 2));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p5-glyph.png' });
+await page.screenshot({ path: 'tmp/model-review/p5-glyph.png' });
 
 // 白天街景（出生点视角，看角色+阴影+柱影）
 await page.evaluate(() => window.__bwwWarp(0, 66));
 await page.evaluate(() => window.__bwwLookAt(0, -0.1, 12, 2));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p5-street.png' });
+await page.screenshot({ path: 'tmp/model-review/p5-street.png' });
 
 // 内城环路俯瞰（牌坊全列）
 await page.evaluate(() => window.__bwwWarp(0, -45));
 await page.evaluate(() => window.__bwwLookAt(0, 0.72, 46, 26));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p5-halls.png' });
+await page.screenshot({ path: 'tmp/model-review/p5-halls.png' });
 
 console.log('ERRORS:', errors.length ? errors.join(' | ') : 'none');
 await browser.close();

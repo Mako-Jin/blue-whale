@@ -25,7 +25,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8124/world/';
-const OUT = process.env.OUT ?? 'F:/blue-whale/tmp/view-modes';
+const OUT = process.env.OUT ?? 'tmp/view-modes';
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({

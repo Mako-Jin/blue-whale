@@ -100,7 +100,7 @@ for (let i = 0; i < stops.length; i += 1) {
   }
   // 中途留一张图：站在殿前、进度条与讲解同时在场的状态
   if (i === 4) {
-    await page.screenshot({ path: 'F:/blue-whale/tmp/shot-guide-mid.png' });
+    await page.screenshot({ path: 'tmp/shot-guide-mid.png' });
   }
 }
 ok(progressOk, '九站逐站推进，每站只推进一次');
@@ -113,13 +113,13 @@ ok(finished.active === false, '走完自动结束');
 ok(!(await hudVisible()), '走完进度条收起');
 ok((await bubbleText()).includes('数枢殿'), `收尾讲的是数枢殿（${await bubbleText()}）`);
 
-await page.screenshot({ path: 'F:/blue-whale/tmp/shot-guide-done.png' });
+await page.screenshot({ path: 'tmp/shot-guide-done.png' });
 
 /* ---- 重开 + Esc 中止 ---- */
 await page.keyboard.press('KeyG');
 await page.waitForTimeout(300);
 ok((await guideState()).index === 0, '再按 G 从头开始');
-await page.screenshot({ path: 'F:/blue-whale/tmp/shot-guide-start.png' });
+await page.screenshot({ path: 'tmp/shot-guide-start.png' });
 
 await page.keyboard.press('Escape');
 await page.waitForTimeout(300);

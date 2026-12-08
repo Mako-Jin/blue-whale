@@ -16,25 +16,25 @@ await page.waitForTimeout(8000);
 await page.evaluate(() => window.__bwwWarp(4.6, 42));
 await page.evaluate(() => window.__bwwLookAt(-1.17, -0.2, 3.6, 1));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p3f-lantern.png' });
+await page.screenshot({ path: 'tmp/model-review/p3f-lantern.png' });
 
 // 门楼：站南门外更远处 (0,138)，dist 26 rise 6
 await page.evaluate(() => window.__bwwWarp(0, 138));
 await page.evaluate(() => window.__bwwLookAt(0, -0.12, 26, 6));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p3f-gate.png' });
+await page.screenshot({ path: 'tmp/model-review/p3f-gate.png' });
 
 // 内城环路坊殿俯瞰
 await page.evaluate(() => window.__bwwWarp(0, -45));
 await page.evaluate(() => window.__bwwLookAt(0, 0.72, 46, 26));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p3f-halls.png' });
+await page.screenshot({ path: 'tmp/model-review/p3f-halls.png' });
 
 // 外城乐坊俯瞰（乐坊 47,81.41）
 await page.evaluate(() => window.__bwwWarp(40, 70));
 await page.evaluate(() => window.__bwwLookAt(0.6, 0.6, 40, 22));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p3f-outer.png' });
+await page.screenshot({ path: 'tmp/model-review/p3f-outer.png' });
 
 console.log('ERRORS:', errors.length ? errors.join(' | ') : 'none');
 await browser.close();

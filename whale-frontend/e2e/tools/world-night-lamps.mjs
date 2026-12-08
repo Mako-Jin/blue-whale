@@ -21,7 +21,7 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8124/world/';
-const OUT = process.env.OUT ?? 'F:/blue-whale/tmp/night-gate';
+const OUT = process.env.OUT ?? 'tmp/night-gate';
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch({

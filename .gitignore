@@ -99,6 +99,8 @@ docker-compose.override.yml
 # 根目录截图产物
 /.screenshots/
 # e2e 截图产物（跑用例时生成，不入库；曾误提过 4 张市舶司截图，已从索引移除）
+# 脚本里的 OUT 默认值是 cwd 相对的 tmp/xxx，CI 与文档都在 whale-frontend 下跑用例
+/whale-frontend/tmp/
 /whale-frontend/.toolchains/tmp/
 # Derby 运行日志（*.log 已覆盖，显式登记避免规则调整后遗漏）
 derby.log

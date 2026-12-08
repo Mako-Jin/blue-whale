@@ -31,18 +31,18 @@ console.log('ASSETS:', JSON.stringify(assets));
 // 南门（南薰門）外看门楼：外墙 110，站 (0, 126) 朝北
 await page.evaluate(() => window.__bwwWarp(0, 126));
 await sleep(3500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p1-gate-front.png' });
+await page.screenshot({ path: 'tmp/model-review/p1-gate-front.png' });
 
 // 城内看皇城配殿群（八配殿在皇城内两列）：站皇城南门内
 await page.evaluate(() => window.__bwwWarp(0, 30));
 await sleep(3000);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p1-sidehalls.png' });
+await page.screenshot({ path: 'tmp/model-review/p1-sidehalls.png' });
 
 // 主殿屋顶机位（沿用 roofshot 口径）
 await page.evaluate(() => window.__bwwWarp(0, 20));
 await page.evaluate(() => window.__bwwLookAt(0, -0.3, 12, 6));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p1-mainhall.png' });
+await page.screenshot({ path: 'tmp/model-review/p1-mainhall.png' });
 
 const perf = await page.evaluate(() => window.__bwwPerf());
 console.log('PERF:', JSON.stringify(perf));

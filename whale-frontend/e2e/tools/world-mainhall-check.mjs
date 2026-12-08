@@ -37,17 +37,17 @@ const asset = await page.evaluate(() => {
 console.log('ASSET:', JSON.stringify(asset));
 
 await sleep(1000);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/in-game-front.png' });
+await page.screenshot({ path: 'tmp/model-review/in-game-front.png' });
 
 // 贴近看檐口斗拱
 await page.evaluate(() => window.__bwwWarp(0, 2));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/in-game-close.png' });
+await page.screenshot({ path: 'tmp/model-review/in-game-close.png' });
 
 // 环视看侧立面
 await page.evaluate(() => window.__bwwWarp(16, -8));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/in-game-side.png' });
+await page.screenshot({ path: 'tmp/model-review/in-game-side.png' });
 
 console.log('pageerrors:', errs.length, errs.slice(0, 3));
 await browser.close();

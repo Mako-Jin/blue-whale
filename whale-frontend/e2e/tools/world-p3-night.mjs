@@ -13,6 +13,6 @@ await page.evaluate(() => window.__bwwSetTime(0)); // 深夜
 await page.evaluate(() => window.__bwwWarp(4.6, 42));
 await page.evaluate(() => window.__bwwLookAt(-1.17, -0.18, 4.2, 1));
 await sleep(3500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p3f-lantern-night.png' });
+await page.screenshot({ path: 'tmp/model-review/p3f-lantern-night.png' });
 await browser.close();
 console.log('done');

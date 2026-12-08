@@ -28,13 +28,13 @@ console.log('ASSETS:', JSON.stringify(assets));
 await page.evaluate(() => window.__bwwWarp(0, 27));
 await page.evaluate(() => window.__bwwLookAt(0, -0.25, 14, 5));
 await sleep(3000);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p2-pavilions.png' });
+await page.screenshot({ path: 'tmp/model-review/p2-pavilions.png' });
 
 // 环路看坊殿（户部在 (19.67, 73.41)，站环内 (0,60) 朝东南）
 await page.evaluate(() => window.__bwwWarp(0, 60));
 await page.evaluate(() => window.__bwwLookAt(0.5, -0.2, 18, 6));
 await sleep(3000);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p2-ringhall.png' });
+await page.screenshot({ path: 'tmp/model-review/p2-ringhall.png' });
 
 const perf = await page.evaluate(() => window.__bwwPerf());
 console.log('PERF:', JSON.stringify(perf));

@@ -14,6 +14,6 @@ await page.waitForTimeout(9000);
 await page.evaluate(() => window.__bwwWarp(16, 69));
 await page.evaluate(() => window.__bwwLookAt(0, -0.22, 9, 2.2));
 await sleep(2500);
-await page.screenshot({ path: 'F:/blue-whale/tmp/model-review/p7-portal3.png' });
+await page.screenshot({ path: 'tmp/model-review/p7-portal3.png' });
 console.log('ERRORS:', errors.length ? errors.join(' | ') : 'none');
 await browser.close();
