@@ -38,8 +38,8 @@ const FADE_MS = 420;
  */
 const BUDGET = {
   firstScreen: { interactiveMs: 5000, firstFrameMs: 4500 },
-  city: { drawCalls: 600, triangles: 850_000, assetBytes: 100 * 1024 * 1024 },
-  hall: { drawCalls: 160, triangles: 500_000, assetBytes: 9 * 1024 * 1024 },
+  city: { drawCalls: 600, triangles: 850_000, assetBytes: 95 * 1024 * 1024 },
+  hall: { drawCalls: 160, triangles: 500_000, assetBytes: 8 * 1024 * 1024 },
   enterMs: 2000,
 };
 
@@ -199,4 +199,16 @@ console.log('PASS 四条读数都在预算内');
  *   DC 523 / tri 737,515 / 殿内 118 / 372,247 全部未变——贴图只换尺寸，不动几何
  * 纹理仍是城中资产的大头（66.6 / 90.8MB ≈ 73%），下一位是 `1000×700`（殿外庭院幕布，
  * 3.56MB）与 `1024×512`（2.67MB）。
+ */
+
+/*
+ * 同日晚（P5.3 第三片）：庭院幕布 1024×512 → 512×256 后的复采：
+ *   城中  资产 90.76MB → **88.76MB**（纹理 66.62 → 64.62MB）
+ *   殿内  资产  8.17MB →  **6.17MB**（纹理  7.60 →  5.60MB）
+ *   DC 523 / tri 737,515 / 殿内 118 / 372,247 全部未变——只换贴图尺寸，不动几何
+ * 两道门线同步收紧：城中 100 → 95MB、殿内 9 → 8MB。
+ *
+ * 幕布剩余的大头是 `1000×700@yutu-map-ground`（3.56MB，舆图司地面舆图，**欠采样不能降**）
+ * 与 `512×768@bww-interior`（2.00MB，格扇透光，降尺寸会让 lineWidth=6 的木条相对变粗）。
+ * 纹理总量已从 81.01MB 降到 64.62MB，再往下就要动几何（PlaneGeometry 2.15MB）了。
  */

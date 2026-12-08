@@ -21,6 +21,7 @@ const PROBE_NAMES = [
   '__bwwSetVisible',
   '__bwwShadowMap',
   '__bwwDump',
+  '__bwwTex',
   '__bwwScene',
   '__bwwBudget',
 ];
@@ -119,7 +120,7 @@ function harness() {
 }
 
 describe('渲染探针安装', () => {
-  it('挂齐十一支探针，名字不变，且不动目标上已有的键', () => {
+  it('挂齐十二支探针，名字不变，且不动目标上已有的键', () => {
     const { target, names } = harness();
     expect(names).toEqual(PROBE_NAMES);
     for (const name of PROBE_NAMES) {
@@ -328,5 +329,44 @@ describe('__bwwBudget（P5.3 预算基线）', () => {
     const typo = h.target.__bwwBudget('bww-interoir') as Record<string, number>;
     expect(typo.geometryBytes).toBe(whole.geometryBytes);
     expect(typo.geometryBytes).toBeGreaterThan(0);
+  });
+});
+
+describe('__bwwTex（导出脱离 DOM 的 Canvas 贴图）', () => {
+  /** 造一张"像 canvas 的东西"：探针只要求 `toDataURL`，不要求真的能画 */
+  function canvasLike(w: number, h: number, url = 'data:image/png;base64,AAAA') {
+    return { width: w, height: h, toDataURL: () => url };
+  }
+
+  function addTextured(scene: THREE.Object3D, meshName: string, image: unknown) {
+    const group = new THREE.Group();
+    group.name = 'bww-interior';
+    const material = new THREE.MeshBasicMaterial();
+    material.map = new THREE.Texture(image as HTMLCanvasElement);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), material);
+    mesh.name = meshName;
+    group.add(mesh);
+    scene.add(group);
+  }
+
+  it('按 mesh 名找到贴图并原样导出：尺寸是贴图像素，不是它在场景里的米数', () => {
+    const h = harness();
+    addTextured(h.scene, 'bww-interior-backdrop', canvasLike(512, 256));
+    const out = h.target.__bwwTex('bww-interior-backdrop') as Array<Record<string, unknown>>;
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ mesh: 'bww-interior-backdrop', w: 512, h: 256 });
+    expect(out[0].url).toBe('data:image/png;base64,AAAA');
+  });
+
+  it('普通图片纹理（没有 toDataURL）直接跳过：压缩纹理的 mip 数组导出不了', () => {
+    const h = harness();
+    addTextured(h.scene, 'bww-wall', { width: 8, height: 8 });
+    expect(h.target.__bwwTex('bww-wall')).toEqual([]);
+  });
+
+  it('名字不匹配返回空数组，不抛错（传错的组名不该让调试页崩）', () => {
+    const h = harness();
+    addTextured(h.scene, 'bww-interior-backdrop', canvasLike(512, 256));
+    expect(h.target.__bwwTex('bww-interoir')).toEqual([]);
   });
 });

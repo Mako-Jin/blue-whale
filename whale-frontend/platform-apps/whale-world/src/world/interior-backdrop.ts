@@ -10,7 +10,27 @@
 
 import type { InteriorBackdrop } from './interior-themes';
 
-export const BACKDROP_SIZE = { w: 1024, h: 512 } as const;
+/**
+ * 绘制坐标系（设计尺寸）：下面所有 `draw*()` 里的坐标、线宽、字号都是这套单位下的数。
+ *
+ * <p>与 {@link BACKDROP_SIZE} 分开，是因为这两个数**不该绑在一起**：坐标是"画在哪里"，
+ * 分辨率是"画多少像素"。以前它们是一个常量，于是"想省显存"就等于"要把几百处
+ * 坐标全部按比例改一遍"——没人敢动，只能一直挂着 1024×512（2.67MB）。</p>
+ */
+export const BACKDROP_DESIGN = { w: 1024, h: 512 } as const;
+
+/**
+ * 实际画布像素（= 贴图尺寸）。
+ *
+ * <p>取值依据（P5.3 第三片）：玩家只能站在厅内，门外那面 40×20 米的幕挂在 25 米外，
+ * 一屏高约 15.3 米、视口 900px → **59 px/m**；而 512px 宽铺 40 米等于 12.8 px/m，
+ * 本来就是 4.6 倍放大。可见区域还是"天空渐变 + 被廊庑挡掉的墙脚"这种大色块，
+ * 像素密度已经不是画质的瓶颈。降一半省 2MB（殿内 7.60 → 5.60MB 纹理）。</p>
+ */
+export const BACKDROP_SIZE = { w: 512, h: 256 } as const;
+
+/** 设计坐标 → 实际像素的缩放：线宽、字号跟着一起缩，不会出现"分辨率变了线却不变" */
+const SCALE = BACKDROP_SIZE.w / BACKDROP_DESIGN.w;
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -19,26 +39,26 @@ function sky(ctx: Ctx, top: string, horizon: string): void {
   g.addColorStop(0, top);
   g.addColorStop(1, horizon);
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, BACKDROP_SIZE.w, BACKDROP_SIZE.h);
+  ctx.fillRect(0, 0, BACKDROP_DESIGN.w, BACKDROP_DESIGN.h);
 }
 
 function paving(ctx: Ctx, base: string, line: string, y0 = 330): void {
   ctx.fillStyle = base;
-  ctx.fillRect(0, y0, BACKDROP_SIZE.w, BACKDROP_SIZE.h - y0);
+  ctx.fillRect(0, y0, BACKDROP_DESIGN.w, BACKDROP_DESIGN.h - y0);
   ctx.strokeStyle = line;
   ctx.lineWidth = 2;
   for (let i = 0; i < 14; i += 1) {
     const y = y0 + 10 + i * 14;
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(BACKDROP_SIZE.w, y);
+    ctx.lineTo(BACKDROP_DESIGN.w, y);
     ctx.stroke();
   }
   for (let i = 0; i <= 16; i += 1) {
-    const x = (i / 16) * BACKDROP_SIZE.w;
+    const x = (i / 16) * BACKDROP_DESIGN.w;
     ctx.beginPath();
     ctx.moveTo(x, y0);
-    ctx.lineTo(BACKDROP_SIZE.w / 2 + (x - BACKDROP_SIZE.w / 2) * 1.7, BACKDROP_SIZE.h);
+    ctx.lineTo(BACKDROP_DESIGN.w / 2 + (x - BACKDROP_DESIGN.w / 2) * 1.7, BACKDROP_DESIGN.h);
     ctx.stroke();
   }
 }
@@ -78,18 +98,18 @@ function tree(ctx: Ctx, x: number, y: number, s: number): void {
 /** 红墙 + 黄琉璃瓦压顶；centralGate=true 时中央开一座门洞 */
 function redWall(ctx: Ctx, top: number, bottom: number, centralGate: boolean): void {
   ctx.fillStyle = '#7c2b22';
-  ctx.fillRect(0, top, BACKDROP_SIZE.w, bottom - top);
+  ctx.fillRect(0, top, BACKDROP_DESIGN.w, bottom - top);
   // 瓦顶：黄琉璃 + 檐口
   ctx.fillStyle = '#b98a2e';
-  ctx.fillRect(0, top - 26, BACKDROP_SIZE.w, 30);
+  ctx.fillRect(0, top - 26, BACKDROP_DESIGN.w, 30);
   ctx.fillStyle = '#8d6520';
-  for (let x = 0; x < BACKDROP_SIZE.w; x += 26) {
+  for (let x = 0; x < BACKDROP_DESIGN.w; x += 26) {
     ctx.fillRect(x, top - 26, 12, 30);
   }
   ctx.fillStyle = '#4d1d17';
-  ctx.fillRect(0, top + 4, BACKDROP_SIZE.w, 8);
+  ctx.fillRect(0, top + 4, BACKDROP_DESIGN.w, 8);
   if (centralGate) {
-    const cx = BACKDROP_SIZE.w / 2;
+    const cx = BACKDROP_DESIGN.w / 2;
     ctx.fillStyle = '#160f0c';
     ctx.beginPath();
     ctx.moveTo(cx - 90, bottom);
@@ -106,16 +126,16 @@ function redWall(ctx: Ctx, top: number, bottom: number, centralGate: boolean): v
 
 function greyWall(ctx: Ctx, top: number, bottom: number): void {
   ctx.fillStyle = '#8f8a7e';
-  ctx.fillRect(0, top, BACKDROP_SIZE.w, bottom - top);
+  ctx.fillRect(0, top, BACKDROP_DESIGN.w, bottom - top);
   ctx.fillStyle = '#33343a';
-  ctx.fillRect(0, top - 22, BACKDROP_SIZE.w, 26);
-  for (let x = 0; x < BACKDROP_SIZE.w; x += 30) {
+  ctx.fillRect(0, top - 22, BACKDROP_DESIGN.w, 26);
+  for (let x = 0; x < BACKDROP_DESIGN.w; x += 30) {
     ctx.fillStyle = x % 60 === 0 ? '#3c3e45' : '#2b2c32';
     ctx.fillRect(x, top - 22, 14, 26);
   }
   // 墙裙
   ctx.fillStyle = '#6e6a60';
-  ctx.fillRect(0, bottom - 24, BACKDROP_SIZE.w, 24);
+  ctx.fillRect(0, bottom - 24, BACKDROP_DESIGN.w, 24);
 }
 
 function drawRoyalCourt(ctx: Ctx): void {
@@ -137,11 +157,11 @@ function drawRoyalCourt(ctx: Ctx): void {
   redWall(ctx, 250, 400, true);
   // 汉白玉栏杆
   ctx.fillStyle = '#d8d2c2';
-  ctx.fillRect(0, 396, BACKDROP_SIZE.w, 16);
-  for (let x = 20; x < BACKDROP_SIZE.w; x += 80) {
+  ctx.fillRect(0, 396, BACKDROP_DESIGN.w, 16);
+  for (let x = 20; x < BACKDROP_DESIGN.w; x += 80) {
     ctx.fillRect(x, 372, 12, 34);
   }
-  ctx.fillRect(0, 364, BACKDROP_SIZE.w, 8);
+  ctx.fillRect(0, 364, BACKDROP_DESIGN.w, 8);
   paving(ctx, '#9a9384', 'rgba(70,64,54,0.35)', 420);
   lantern(ctx, 300, 300, 16);
   lantern(ctx, 724, 300, 16);
@@ -155,7 +175,7 @@ function drawRoyalCourt(ctx: Ctx): void {
  * 与 `royal-axis.ts` 的礼制序列同构，但只画在门内 3 米处，不增加任何 draw call。</p>
  */
 function drawRoyalAxis(ctx: Ctx): void {
-  const cx = BACKDROP_SIZE.w / 2;
+  const cx = BACKDROP_DESIGN.w / 2;
   sky(ctx, '#243349', '#7a5940');
 
   // 远处宫墙：留出中央门洞，墙顶压黄琉璃
@@ -186,7 +206,7 @@ function drawRoyalAxis(ctx: Ctx): void {
   }
 
   // 两侧廊庑：靠院墙、向广场深处收
-  for (const x of [0, BACKDROP_SIZE.w - 276]) {
+  for (const x of [0, BACKDROP_DESIGN.w - 276]) {
     ctx.fillStyle = '#6f261f';
     ctx.fillRect(x, 286, 276, 62);
     ctx.fillStyle = '#b98a2e';
@@ -201,8 +221,8 @@ function drawRoyalAxis(ctx: Ctx): void {
   // 御道：从殿门（画面底部）向太和门收束
   ctx.fillStyle = '#c6bda8';
   ctx.beginPath();
-  ctx.moveTo(cx - 64, BACKDROP_SIZE.h);
-  ctx.lineTo(cx + 64, BACKDROP_SIZE.h);
+  ctx.moveTo(cx - 64, BACKDROP_DESIGN.h);
+  ctx.lineTo(cx + 64, BACKDROP_DESIGN.h);
   ctx.lineTo(cx + 150, 322);
   ctx.lineTo(cx - 150, 322);
   ctx.closePath();
@@ -213,13 +233,13 @@ function drawRoyalAxis(ctx: Ctx): void {
   for (const s of [-1, 1]) {
     ctx.beginPath();
     ctx.moveTo(cx + s * 150, 322);
-    ctx.lineTo(cx + s * 64, BACKDROP_SIZE.h);
+    ctx.lineTo(cx + s * 64, BACKDROP_DESIGN.h);
     ctx.stroke();
   }
 
   // 金水河 + 三桥（中桥宽、侧桥窄）
   ctx.fillStyle = '#2f4d58';
-  ctx.fillRect(0, 386, BACKDROP_SIZE.w, 20);
+  ctx.fillRect(0, 386, BACKDROP_DESIGN.w, 20);
   for (const [dx, bw] of [
     [0, 178],
     [-196, 82],
@@ -270,7 +290,7 @@ function drawRoyalGarden(ctx: Ctx): void {
     tree(ctx, x, 410, s);
   }
   // 月洞门
-  const cx = BACKDROP_SIZE.w / 2;
+  const cx = BACKDROP_DESIGN.w / 2;
   ctx.fillStyle = '#cfc7b4';
   ctx.beginPath();
   ctx.arc(cx, 360, 112, Math.PI, 0);
@@ -293,7 +313,7 @@ function drawDistrictYard(ctx: Ctx): void {
   sky(ctx, '#243244', '#6d5842');
   greyWall(ctx, 258, 402);
   // 院门
-  const cx = BACKDROP_SIZE.w / 2;
+  const cx = BACKDROP_DESIGN.w / 2;
   ctx.fillStyle = '#3a2418';
   ctx.fillRect(cx - 96, 300, 192, 112);
   ctx.fillStyle = '#241610';
@@ -316,7 +336,7 @@ function drawDistrictLane(ctx: Ctx): void {
   greyWall(ctx, 250, 400);
   // 两侧铺面
   for (const side of [0, 1]) {
-    const x = side === 0 ? 0 : BACKDROP_SIZE.w - 220;
+    const x = side === 0 ? 0 : BACKDROP_DESIGN.w - 220;
     ctx.fillStyle = '#4a3524';
     ctx.fillRect(x, 300, 220, 112);
     ctx.fillStyle = '#2f2117';
@@ -396,7 +416,7 @@ function drawOuterObservatory(ctx: Ctx): void {
   sky(ctx, '#0c1526', '#1d2b40');
   // 星
   for (let i = 0; i < 90; i += 1) {
-    const x = (i * 97) % BACKDROP_SIZE.w;
+    const x = (i * 97) % BACKDROP_DESIGN.w;
     const y = (i * 53) % 260;
     const a = 0.25 + ((i * 17) % 50) / 100;
     ctx.fillStyle = `rgba(220,235,255,${a})`;
@@ -425,9 +445,17 @@ function drawOuterObservatory(ctx: Ctx): void {
   paving(ctx, '#3a3f47', 'rgba(20,22,26,0.45)', 408);
 }
 
-/** 按背景类型重画整张幕布 */
+/**
+ * 按背景类型重画整张幕布。
+ *
+ * <p>**坐标单位是设计尺寸**（`BACKDROP_DESIGN`），实际落在 `BACKDROP_SIZE` 像素的画布上：
+ * 进函数先按实际像素清干净，再切到设计坐标系，出口复位。这样线宽、字号、半径全都
+ * 跟着 `SCALE` 一起缩——不会出现"分辨率砍半、线却没变细"的不一致。</p>
+ */
 export function paintInteriorBackdrop(ctx: Ctx, backdrop: InteriorBackdrop): void {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, BACKDROP_SIZE.w, BACKDROP_SIZE.h);
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   switch (backdrop) {
     case 'royal-court':
       drawRoyalCourt(ctx);
@@ -454,4 +482,6 @@ export function paintInteriorBackdrop(ctx: Ctx, backdrop: InteriorBackdrop): voi
       drawOuterObservatory(ctx);
       break;
   }
+  /* 复位：调用方（以及测试里的替身 ctx）不该被我们的缩放污染 */
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
 }

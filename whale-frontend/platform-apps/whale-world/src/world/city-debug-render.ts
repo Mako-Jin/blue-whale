@@ -89,6 +89,18 @@ export interface BudgetReply extends SceneBudget {
   programs: number;
 }
 
+/** `__bwwTex` 的一项：一张 Canvas 贴图的原样导出 */
+export interface TextureDumpEntry {
+  /** 挂着这张贴图的 mesh 名（在场景里能直接搜到） */
+  mesh: string;
+  material: string;
+  /** 贴图像素尺寸（**不是**它在场景里的米数） */
+  w: number;
+  h: number;
+  /** PNG dataURL：评审"降分辨率会不会糊"时看的是这个，不是截图 */
+  url: string;
+}
+
 /**
  * 安装渲染类探针，返回实际挂上去的名字（按注册顺序）。
  *
@@ -187,6 +199,37 @@ export function installRenderProbes(target: ProbeTarget, deps: RenderProbeDeps):
     },
     /* P7：子树明细下钻（实现见 scene-probe.ts） */
     __bwwDump: (namePart: string) => dumpSubtree(deps.scene, namePart),
+    /**
+     * 导出一棵子树上挂的 Canvas 贴图（P5.3：评审"该不该降分辨率"的唯一硬证据）。
+     *
+     * <p>贴图是 `document.createElement('canvas')` 造的、从不挂进 DOM，所以
+     * `querySelectorAll('canvas')` 一条都拿不到——只看渲染结果的话，"贴图没画"
+     * 和"贴图被挡住了"在截图里长得一模一样。这里让 canvas 自己吐出 dataURL，
+     * 该看的是画本身，不是它碰巧被摆在哪。</p>
+     *
+     * <p>只收 Canvas 贴图：压缩纹理（KTX 等）的 `image` 是 mip 数组，没有 `toDataURL`。</p>
+     */
+    __bwwTex: (namePart: string): TextureDumpEntry[] => {
+      const out: TextureDumpEntry[] = [];
+      deps.scene.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (!mesh.isMesh || !(mesh.name || '').includes(namePart)) return;
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const material of materials) {
+          const map = (material as THREE.MeshBasicMaterial).map;
+          const image = map?.image as (HTMLCanvasElement & { toDataURL?: () => string }) | null;
+          if (!image?.toDataURL) continue;
+          out.push({
+            mesh: mesh.name,
+            material: material.name || material.type,
+            w: image.width,
+            h: image.height,
+            url: image.toDataURL('image/png'),
+          });
+        }
+      });
+      return out;
+    },
     /* 场景构成（S8，实现见 scene-probe.ts） */
     __bwwScene: () => sceneStats(deps.scene),
     /**

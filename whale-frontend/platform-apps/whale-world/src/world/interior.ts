@@ -334,6 +334,9 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   const curtainMat = new THREE.MeshBasicMaterial({ map: backdropTex, toneMapped: false });
   const curtainGeo = new THREE.PlaneGeometry(40, 20);
   const curtain = new THREE.Mesh(curtainGeo, curtainMat);
+  /* 命名是为了能被 `__bwwTex('bww-interior-backdrop')` 找到：贴图是脱离 DOM 的
+     canvas，只看渲染结果的话"没画"和"被挡住"长得一模一样（P5.3）。 */
+  curtain.name = 'bww-interior-backdrop';
   curtain.position.set(0, 7.2, D / 2 + 24);
   curtain.rotation.y = Math.PI;
   group.add(curtain);
@@ -347,6 +350,7 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   /* ---------------------------------------------------------------- 匾额 */
   const plaqueGeo = new THREE.PlaneGeometry(5.2, 1.95);
   const plaque = new THREE.Mesh(plaqueGeo, new THREE.MeshBasicMaterial({ toneMapped: false }));
+  plaque.name = 'bww-interior-plaque';
   plaque.position.set(0, 4.6, -D / 2 + 0.26);
   group.add(plaque);
   let plaqueTex: THREE.CanvasTexture | null = null;
