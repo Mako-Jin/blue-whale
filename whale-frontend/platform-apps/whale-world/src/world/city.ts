@@ -126,6 +126,7 @@ import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input
 import { createQuestUi } from './quest-ui';
 import { createCityHint } from './city-hint';
 import { TUNE_LEVELS, createCityTune } from './city-tune';
+import { setTextureQuality, setTextureScale } from './texture-quality';
 import { resetView, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
@@ -336,6 +337,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const isSoftwareGpu = /swiftshader|llvmpipe|softpipe|software/i.test(gpuName);
   let quality: Quality = isSoftwareGpu ? 'low' : 'mid';
 
+  /* 贴图档位（P5.3 第六片）：跟渲染档走——high/mid 不动（真机画面一分不变），low 减半。
+   * 这些贴图的像素密度都是按屏幕等效密度算的，中高档不浪费；能省的只有"本来就该让一让"
+   * 的兜底档。`?debug=1&tex=1` 可单独覆盖纹理档：本机是 SwiftShader 永远 low，
+   * 没有这个开关就拍不到真机所见的纹理质量（所有视觉验收都得靠它）。 */
+  const query = new URLSearchParams(location.search);
+  const texOverride = Number(query.get('tex'));
+  setTextureQuality(quality);
+  if (query.get('debug') === '1' && Number.isFinite(texOverride) && texOverride > 0) {
+    setTextureScale(texOverride);
+  }
+
   /* 调试自由漫游（仅 ?debug=1 暴露）：默认玩家被钳在 OUTER-4 城内 —— 城外河道、
    * 门楼外侧的机位拍不到。截图评审 / 探针需要出城时必须显式打开，否则会被
    * 每帧 clamp 拖回城里（批3 踩过）。 */
@@ -357,6 +369,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, QUALITY[quality].dpr) * renderScale);
   }
 
+  /* 运行时切档（`__bwwSetQuality` 调试口）：只换渲染倍率与后处理，**不重建已有贴图**——
+     贴图是建城时按档画好的，重采样一次要重画 100 多张 Canvas，不值得为调试口做 */
   function setQuality(q: Quality) {
     quality = q;
     applyPixelRatio();

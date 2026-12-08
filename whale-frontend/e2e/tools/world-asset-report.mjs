@@ -7,11 +7,15 @@
  * 的全量清单，按**归属**聚合打表——"谁的几何 + 贴图合起来多少"，才是能落刀的粒度。</p>
  *
  * <p>用法（先起 preview）：`node tools/world-asset-report.mjs`；
- * 殿内加 `SCOPE=bww-interior`；表格行数用 `LIMIT=60` 调。</p>
+ * 殿内加 `SCOPE=bww-interior`；表格行数 `LIMIT=60`；纹理档 `TEX=0.5`（低画质档省多少）。</p>
  */
 import { chromium } from '@playwright/test';
 
-const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1&weather=clear';
+/* `TEX` 拿来切纹理档（1 / 0.75 / 0.5）：本机是 mid 档，默认纹理不缩放，
+   要比"低画质档省多少"必须显式覆盖 */
+const TEX = process.env.TEX ? `&tex=${process.env.TEX}` : '';
+const BASE =
+  (process.env.BASE || 'http://127.0.0.1:8125/world/') + `?debug=1&guest=1&weather=clear${TEX}`;
 const SCOPE = process.env.SCOPE || '';
 const LIMIT = Number(process.env.LIMIT || 40);
 

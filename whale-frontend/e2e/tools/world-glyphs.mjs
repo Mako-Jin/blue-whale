@@ -17,7 +17,9 @@
 
 import { chromium } from '@playwright/test';
 
-const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/';
+/* 默认带 `?guest=1`：不带就停在入口登录页，`__bwwGlyphs` 一条探针都挂不上，
+   表现成 "window.__bwwGlyphs is not a function" —— 和 world-path 踩过的是同一个坑 */
+const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?guest=1';
 /** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
     否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
 const SEP = BASE.includes('?') ? '&' : '?';
@@ -82,7 +84,13 @@ console.log('\n[无令牌] 未登录时牌坊应判 denied，且不得向业务�
 {
   const { page, hits } = await open(browser, '');
   const cards = await page.evaluate(() => window.__bwwGlyphs());
-  ok(Array.isArray(cards) && cards.length === 8, `八块牌全部就位（${cards.length}）`);
+  /* 不写死 8：城池扩容后殿数会涨（2026-12-08 实测 15 块），写死就是一条会自己过期的假红。
+     改判"不少于八块 + 每块对应不同殿"，殿数变化不再需要改测试 */
+  ok(Array.isArray(cards) && cards.length >= 8, `殿前牌不少于八块（实际 ${cards?.length}）`);
+  ok(
+    new Set((cards ?? []).map((c) => c.nodeKey)).size === (cards ?? []).length,
+    '每块牌对应不同的殿（nodeKey 不重复）',
+  );
   ok(cards.every((c) => c.state === 'denied'), '全部判定为 denied');
   ok(cards.every((c) => c.metrics.length === 0), '未登录时牌面不带任何数字');
   // 负向：这是最关键的一条
@@ -99,7 +107,7 @@ if (!TOKEN) {
   const cards = await page.evaluate(() => window.__bwwGlyphs());
   const states = cards.map((c) => c.state);
 
-  ok(cards.length === 8, `八块牌全部就位（${cards.length}）`);
+  ok(cards.length >= 8, `殿前牌不少于八块（实际 ${cards.length}）`);
   ok(!states.includes('loading'), '没有牌停在 loading（刷新已收敛）');
   const live = cards.filter((c) => c.state === 'live');
   ok(live.every((c) => c.metrics.length > 0), `live 的牌都带指标（${live.length} 块 live）`);

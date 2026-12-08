@@ -15,13 +15,28 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { GlyphCard, GlyphState, GlyphTone } from './metrics';
 import type { PalaceSpec } from './layout';
 import { ct } from './city-terms';
+import { scaleTexPixels, textTextureScale } from './texture-quality';
 
 /** 牌面世界尺寸（米） */
 const PANEL_W = 5.2;
 const PANEL_H = 2.9;
-/** 位图分辨率：约 100 px/米，走近两米内仍清晰 */
+/** 位图分辨率：约 100 px/米，走近两米内仍清晰 —— 这是**设计坐标**，实际像素按档位缩放 */
 const TEX_W = 512;
 const TEX_H = 296;
+
+/**
+ * 实际位图像素：设计坐标 512×296 乘当前贴图档位（低画质 0.5）。
+ *
+ * <p>绘制代码一律按 512×296 的设计坐标写，{@link paint} 开头用 `setTransform` 整体缩放——
+ * 和殿内幕布同一个解法。这样加档位不用把每个坐标重算一遍，也是当初幕布那张贴图
+ * "没人敢动 1024×512"的解药。</p>
+ *
+ * <p>走 {@link textTextureScale} 而不是裸 `textureScale`：这块牌的功能就是"走近读字"，
+ * 低画质档实测减半后底部状态说明（11.5px → 5.75px）已经糊掉，所以保底 0.75。</p>
+ */
+export function glyphCanvasSize(): { w: number; h: number } {
+  return scaleTexPixels(TEX_W, TEX_H, textTextureScale());
+}
 
 const STATE_COLOR: Record<GlyphState, string> = {
   idle: '#66707c',
@@ -109,6 +124,9 @@ function paint(canvas: HTMLCanvasElement, palace: PalaceSpec, card: GlyphCard | 
   const accent = STATE_COLOR[state];
   const metrics = card?.metrics ?? [];
 
+  /* 下面所有坐标都是 512×296 的设计坐标：低画质档位下 canvas 只有 256×148，
+     靠这一行把整幅画缩下去。漏掉它会出现「只画了左上四分之一」 */
+  ctx.setTransform(canvas.width / TEX_W, 0, 0, canvas.height / TEX_H, 0, 0);
   ctx.clearRect(0, 0, TEX_W, TEX_H);
 
   // 牌底：深色漆木 + 内描边，远处也不糊成一团黑
@@ -252,8 +270,9 @@ export function createGlyphs(
 
     // 牌面：Basic 材质，不受光照影响（夜里也要看得清，它是告示不是装饰）
     const canvas = document.createElement('canvas');
-    canvas.width = TEX_W;
-    canvas.height = TEX_H;
+    const size = glyphCanvasSize();
+    canvas.width = size.w;
+    canvas.height = size.h;
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = 4;
