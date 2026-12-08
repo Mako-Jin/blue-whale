@@ -4,16 +4,21 @@ import type { InteriorTheme } from './interior-themes';
 import {
   BRIGHTNESS_RANGE,
   DEFAULT_LIGHT_RIG,
+  eastRoomRect,
   INTERIOR_BACKDROPS,
+  INTERIOR_SHELL,
   interiorLightRig,
   interiorLook,
   resolveBrightness,
   isHexColor,
+  sideDeskRect,
+  validateInteriorShell,
   validateInteriorTable,
   validateInteriorTheme,
   ZONE_STYLES,
   zoneStyle,
 } from './interior-schema';
+import type { InteriorShellConfig } from './interior-schema';
 
 /** 取一条真实主题做"合法样本"，避免用编造的字段测校验（那样测的是替身不是真表） */
 function realTheme(): InteriorTheme {
@@ -244,5 +249,102 @@ describe('灯架（P5.1 第二片）', () => {
 
   it('brightness 合法时不报', () => {
     expect(validateInteriorTheme('shushu-hall', broken({ brightness: 0.8 }))).toEqual([]);
+  });
+});
+
+describe('INTERIOR_SHELL 几何参数', () => {
+  /** 在真实壳配置上改一处，用来造反例（与主题用例同口径：测真表不测替身） */
+  function shellBroken(overrides: Partial<InteriorShellConfig>): InteriorShellConfig {
+    return { ...INTERIOR_SHELL, ...overrides };
+  }
+
+  it('当前这间厅自洽（门洞、屏风、公案、耳房、灯架、香炉互不打架）', () => {
+    expect(validateInteriorShell(INTERIOR_SHELL)).toEqual([]);
+  });
+
+  it('尺寸与 schema 里记录的一致（小地图/相机/碰撞盒都读这一份）', () => {
+    expect(INTERIOR_SHELL.size).toEqual({ w: 18, d: 14, h: 7 });
+    expect(INTERIOR_SHELL.door).toEqual({ w: 3.6, h: 4.2, swing: 1.35 });
+    expect(INTERIOR_SHELL.screen).toEqual({ x: 0, y: 1.9, z: -5.2 });
+  });
+
+  it('门洞宽过面阔 / 高过檐高都报', () => {
+    const wide = shellBroken({ door: { ...INTERIOR_SHELL.door, w: 18 } });
+    expect(validateInteriorShell(wide).join('\n')).toContain('door.w');
+    const tall = shellBroken({ door: { ...INTERIOR_SHELL.door, h: 7 } });
+    expect(validateInteriorShell(tall).join('\n')).toContain('door.h');
+  });
+
+  it('门扇摆角超过 90° 报（会摆进墙里）', () => {
+    const cfg = shellBroken({ door: { ...INTERIOR_SHELL.door, swing: Math.PI } });
+    expect(validateInteriorShell(cfg).join('\n')).toContain('door.swing');
+  });
+
+  it('墙厚太薄或太厚都报', () => {
+    expect(validateInteriorShell(shellBroken({ wallT: 0 })).join('\n')).toContain('wallT');
+    expect(validateInteriorShell(shellBroken({ wallT: 2 })).join('\n')).toContain('wallT');
+  });
+
+  it('屏风穿出侧墙、嵌进后墙、跑到公案前面，各报一条', () => {
+    expect(
+      validateInteriorShell(shellBroken({ screen: { ...INTERIOR_SHELL.screen, x: 8 } })).join('\n'),
+    ).toContain('screen.x');
+    expect(
+      validateInteriorShell(shellBroken({ screen: { ...INTERIOR_SHELL.screen, z: -6.9 } })).join(
+        '\n',
+      ),
+    ).toContain('screen.z');
+    // 屏风跑到公案前面（z 更大）
+    expect(
+      validateInteriorShell(shellBroken({ screen: { ...INTERIOR_SHELL.screen, z: -2 } })).join('\n'),
+    ).toContain('必须在公案');
+    // 屏风在对半线以南
+    expect(
+      validateInteriorShell(shellBroken({ screen: { ...INTERIOR_SHELL.screen, z: 1 } })).join('\n'),
+    ).toContain('screen.z');
+  });
+
+  it('公案跑到门厅或贴到后墙都报', () => {
+    expect(validateInteriorShell(shellBroken({ deskZ: 0.5 })).join('\n')).toContain('deskZ');
+    expect(validateInteriorShell(shellBroken({ deskZ: -6.5 })).join('\n')).toContain('deskZ');
+  });
+
+  it('耳房压矮（相机穿顶）与门洞超进深都报', () => {
+    const lower = shellBroken({ eastRoom: { ...INTERIOR_SHELL.eastRoom, h: 4 } });
+    expect(validateInteriorShell(lower).join('\n')).toContain('eastRoom.h');
+    const deepDoor = shellBroken({ eastRoom: { ...INTERIOR_SHELL.eastRoom, doorW: 8 } });
+    expect(validateInteriorShell(deepDoor).join('\n')).toContain('eastRoom.doorW');
+  });
+
+  it('灯架贴着墙角、两座重叠、香炉挤在灯架脚下，各报一条', () => {
+    expect(validateInteriorShell(shellBroken({ lamps: [[8.8, 0], [5.6, -1.2]] })).join('\n')).toContain(
+      '贴着或穿出了墙',
+    );
+    expect(validateInteriorShell(shellBroken({ lamps: [[-5.6, -1.2], [-5.6, -1.2]] })).join('\n')).toContain(
+      '重复',
+    );
+    expect(
+      validateInteriorShell(shellBroken({ incense: [-5.6, -0.8] })).join('\n'),
+    ).toContain('两个交互点会重叠');
+    // 少于两座（lampSpot 会取到 undefined）
+    expect(validateInteriorShell(shellBroken({ lamps: [[-5.6, -1.2]] })).join('\n')).toContain(
+      '至少两座',
+    );
+  });
+
+  it('eastRoomRect 的 x0 与主厅东墙共面（几何/碰撞/小地图三处同源）', () => {
+    const rect = eastRoomRect(INTERIOR_SHELL);
+    expect(rect.x0).toBe(INTERIOR_SHELL.size.w / 2);
+    expect(rect.x1).toBe(rect.x0 + INTERIOR_SHELL.eastRoom.w);
+    expect(rect.z0).toBe(-INTERIOR_SHELL.eastRoom.d / 2);
+    expect(rect.z1).toBe(INTERIOR_SHELL.eastRoom.d / 2);
+  });
+
+  it('sideDeskRect 落在耳房内、靠北墙', () => {
+    const rect = eastRoomRect(INTERIOR_SHELL);
+    const desk = sideDeskRect(INTERIOR_SHELL);
+    expect(desk.x).toBe((rect.x0 + rect.x1) / 2);
+    expect(desk.z).toBe(rect.z0 + INTERIOR_SHELL.sideDeskInset);
+    expect(desk.z).toBeLessThan(0);
   });
 });

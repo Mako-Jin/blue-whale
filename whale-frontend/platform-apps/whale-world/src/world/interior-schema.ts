@@ -170,6 +170,206 @@ export function validateInteriorTable(table: Record<string, InteriorTheme>): str
   return issues;
 }
 
+/* ------------------------------------------------------------------ 壳 */
+
+/**
+ * 壳的几何参数（米，局部坐标原点在地面中心）。
+ *
+ * <p>「一殿一份配置」的最后一块：颜色早就是数据了，但**尺寸**还散在 `interior.ts`
+ * 一千行的几何里——门洞多宽、耳房多深、灯架摆哪，只有跑起来才知道。收进这里有两个
+ * 直接好处：单测能在不建 three 场景的前提下读它们；P5.4「按需构建」也能先按这份
+ * 参数算预算（顶点数、碰撞盒数量），不必等几何建出来。</p>
+ *
+ * <p>**改这里等于改整间厅**：三十座殿共用一间壳，尺寸漂移会让殿内小地图、
+ * 碰撞盒与第三人称相机同时错位——所以 {@link validateInteriorShell} 会把这些
+ * 互相牵制的量（门洞不得宽过墙、屏风不得穿出后墙、灯架不得立在墙上）逐条钉住。</p>
+ */
+export interface InteriorShellConfig {
+  /** 主厅净尺寸：面阔 / 进深 / 檐高 */
+  size: { w: number; d: number; h: number };
+  /** 墙厚（米） */
+  wallT: number;
+  /** 南墙门洞：宽 / 高 / 门扇全开内摆角（弧度） */
+  door: { w: number; h: number; swing: number };
+  /** 主屏风落位（局部坐标） */
+  screen: { x: number; y: number; z: number };
+  /** 公案中心 z */
+  deskZ: number;
+  /**
+   * 东耳房：与主厅东墙共面（x0 = size.w / 2），进深沿 z 居中。
+   *
+   * <p>高度必须等于主厅：第三人称相机在主厅按 7 米净高调过，压矮会穿顶，
+   * `validateInteriorShell` 会拒绝不等高的配置。</p>
+   */
+  eastRoom: { w: number; d: number; h: number; doorW: number; doorH: number };
+  /** 耳房小案离耳房北墙（z0）的距离 */
+  sideDeskInset: number;
+  /** 落地灯架（局部坐标）：至少两座，`lamps[1]` 是可按 E 拨灯的那座 */
+  lamps: ReadonlyArray<readonly [number, number]>;
+  /** 三足香炉（局部坐标）；必须与灯架错开，否则两个交互点重合 */
+  incense: readonly [number, number];
+}
+
+/** 当前这间厅：18×14×7 米，东耳房 8×6.5 米 */
+export const INTERIOR_SHELL: InteriorShellConfig = {
+  size: { w: 18, d: 14, h: 7 },
+  wallT: 0.4,
+  door: { w: 3.6, h: 4.2, swing: 1.35 },
+  screen: { x: 0, y: 1.9, z: -5.2 },
+  deskZ: -4,
+  eastRoom: { w: 8, d: 6.5, h: 7, doorW: 2.4, doorH: 3 },
+  sideDeskInset: 0.9,
+  lamps: [
+    [-5.6, -1.2],
+    [5.6, -1.2],
+  ],
+  incense: [-5.6, 1.2],
+};
+
+/** 耳房在局部坐标里的矩形（x0 与主厅东墙共面） */
+export interface EastRoomRect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+  w: number;
+  d: number;
+  h: number;
+  doorW: number;
+  doorH: number;
+}
+
+/**
+ * 由壳配置算出耳房矩形。
+ *
+ * <p>几何、碰撞盒、殿内小地图都读这一份：三处各写一套坐标，就是「看着有墙却走得过去」
+ * 这类 bug 的来源。</p>
+ */
+export function eastRoomRect(cfg: InteriorShellConfig): EastRoomRect {
+  const { size, eastRoom } = cfg;
+  const x0 = size.w / 2;
+  return {
+    x0,
+    x1: x0 + eastRoom.w,
+    z0: -eastRoom.d / 2,
+    z1: eastRoom.d / 2,
+    w: eastRoom.w,
+    d: eastRoom.d,
+    h: eastRoom.h,
+    doorW: eastRoom.doorW,
+    doorH: eastRoom.doorH,
+  };
+}
+
+/** 交互点与灯架之间至少留出的距离：重合会让「按 E 到底拨灯还是添香」变成掷硬币 */
+const MIN_FIXTURE_GAP = 1;
+
+/**
+ * 耳房小案的落位（局部坐标）。
+ *
+ * <p>几何、碰撞盒、`deskSpot()` 三处都要它：各算一遍就会有一处算错。</p>
+ */
+export function sideDeskRect(cfg: InteriorShellConfig): { x: number; z: number } {
+  const rect = eastRoomRect(cfg);
+  return { x: (rect.x0 + rect.x1) / 2, z: rect.z0 + cfg.sideDeskInset };
+}
+
+/**
+ * 校验壳的几何参数。
+ *
+ * <p>这类错误不会抛异常：墙薄到 0 只是墙消失，屏风写到后墙外只是屏风嵌进墙里，
+ * 灯架立在墙中心线上只是灯从墙里长出来。所以逐条钉死，让它在单测里红。</p>
+ *
+ * @param cfg 待校验配置
+ * @returns 问题清单；空数组表示通过
+ */
+export function validateInteriorShell(cfg: InteriorShellConfig): string[] {
+  const issues: string[] = [];
+  const { size, wallT, door, screen, deskZ, eastRoom, sideDeskInset, lamps, incense } = cfg;
+
+  for (const field of ['w', 'd', 'h'] as const) {
+    if (!Number.isFinite(size[field]) || size[field] <= 0) {
+      issues.push(`size.${field}=${String(size[field])} 必须是正数（米）`);
+    }
+  }
+  const halfW = size.w / 2;
+  const halfD = size.d / 2;
+
+  // 墙厚：0 会让墙消失，>= 0.3 才挡得住贴墙的相机；超过 1 米则是城墙不是隔墙
+  if (!Number.isFinite(wallT) || wallT < 0.3 || wallT > 1) {
+    issues.push(`wallT=${String(wallT)} 应在 0.3–1.0 米（太薄相机贴墙会穿帮）`);
+  }
+  // 门洞必须真的开在墙上，且门扇摆角不能超过 90°（超过会摆进墙里）
+  if (door.w <= 0 || door.w >= size.w) {
+    issues.push(`door.w=${String(door.w)} 必须大于 0 且小于面阔 ${size.w}`);
+  }
+  if (door.h <= 0 || door.h >= size.h) {
+    issues.push(`door.h=${String(door.h)} 必须大于 0 且小于檐高 ${size.h}`);
+  }
+  if (!(door.swing > 0 && door.swing <= Math.PI / 2)) {
+    issues.push(`door.swing=${String(door.swing)} 应在 (0, π/2]，否则门扇会摆进墙里`);
+  }
+  // 屏风与公案：都得在厅内，且屏风在公案之后（z 更小）
+  if (Math.abs(screen.x) + 3.4 > halfW) {
+    issues.push(`screen.x=${String(screen.x)} 会让 5.6 米宽的屏座穿出侧墙`);
+  }
+  if (screen.z >= 0 || screen.z < -halfD + 0.5) {
+    issues.push(
+      `screen.z=${String(screen.z)} 应落在后半场、且离后墙不近于 0.5 米（${-halfD + 0.5} ≤ screen.z < 0）`,
+    );
+  }
+  if (deskZ >= 0 || deskZ < -halfD + 1.5) {
+    issues.push(`deskZ=${String(deskZ)} 应在前半场靠后（${-halfD + 1.5} ≤ deskZ < 0）`);
+  }
+  if (screen.z >= deskZ) {
+    issues.push(`screen.z=${String(screen.z)} 必须在公案（z=${deskZ}）之后`);
+  }
+  // 耳房：与主厅同高，门洞开得进它的进深里
+  if (eastRoom.h !== size.h) {
+    issues.push(`eastRoom.h=${String(eastRoom.h)} 必须等于主厅檐高 ${size.h}（压矮会穿顶）`);
+  }
+  if (eastRoom.w <= 0 || eastRoom.d <= 0) {
+    issues.push('eastRoom.w / eastRoom.d 必须是正数');
+  }
+  if (eastRoom.d > size.d) {
+    issues.push(`eastRoom.d=${String(eastRoom.d)} 深过主厅进深 ${size.d}（耳房会从南北墙穿出）`);
+  }
+  if (eastRoom.doorW <= 0 || eastRoom.doorW >= eastRoom.d) {
+    issues.push(`eastRoom.doorW=${String(eastRoom.doorW)} 必须大于 0 且小于耳房进深`);
+  }
+  if (eastRoom.doorH <= 0 || eastRoom.doorH >= eastRoom.h) {
+    issues.push(`eastRoom.doorH=${String(eastRoom.doorH)} 必须大于 0 且小于耳房净高`);
+  }
+  const rect = eastRoomRect(cfg);
+  if (sideDeskInset <= 0 || sideDeskInset >= rect.d) {
+    issues.push(`sideDeskInset=${String(sideDeskInset)} 应落在耳房进深内（0, ${rect.d}）`);
+  }
+  // 灯架与香炉：在厅内、不重复、彼此错开
+  if (lamps.length < 2) {
+    issues.push(`lamps 至少两座（当前 ${lamps.length} 座），lampSpot 取 lamps[1]`);
+  }
+  const seen = new Set<string>();
+  for (const [lx, lz] of lamps) {
+    if (Math.abs(lx) > halfW - 0.5 || Math.abs(lz) > halfD - 0.5) {
+      issues.push(`灯架 (${lx}, ${lz}) 贴着或穿出了墙（厅内可用范围 ±${halfW - 0.5} / ±${halfD - 0.5}）`);
+    }
+    const tag = `${lx},${lz}`;
+    if (seen.has(tag)) {
+      issues.push(`灯架 (${tag}) 重复（两盏灯叠在一处会双倍曝光）`);
+    }
+    seen.add(tag);
+  }
+  for (const [lx, lz] of lamps) {
+    const gap = Math.hypot(lx - incense[0], lz - incense[1]);
+    if (gap < MIN_FIXTURE_GAP) {
+      issues.push(
+        `香炉 (${incense[0]}, ${incense[1]}) 距灯架 (${lx}, ${lz}) 仅 ${gap.toFixed(2)} 米，两个交互点会重叠`,
+      );
+    }
+  }
+  return issues;
+}
+
 /* ------------------------------------------------------------------ 灯 */
 
 /**
