@@ -130,6 +130,7 @@ import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } 
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
 import { installCameraProbes } from './city-debug-camera';
+import { installScreenProbes } from './city-debug-screens';
 import {
   HALL_ENTRIES,
   entryNear,
@@ -2501,6 +2502,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
         freeCam = on;
       },
     });
+    /* 屏风页与屏上内容探针（P5.2 第三十九片）：搬进 city-debug-screens.ts。
+       业务页分派仍在 city-screens（同一张 switch），这里只把句柄读法接进去。 */
+    installScreenProbes(window as unknown as Record<string, unknown>, {
+      pageOf: cityScreens.pageOf,
+      screens,
+      stageScreen: () => cityScreens.state.stageScreen,
+      mapGround: () => cityScreens.state.yutuGround,
+      orrery: () => cityScreens.state.guanxingOrrery,
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2742,30 +2752,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return true;
     };
     window.__bwwMarkerRelease = () => marker.hold(false);
-    /* 屏风页探针（S4 / T4.5）：读业务页状态（概览/标签/列表/详情），
-       以及"进屏风 / 注入演示数据"两个动作。只在 ?debug=1 下存在，
-       正常路径既不暴露业务字段，也不会注入任何假数据。
-
-       S5 收尾时皇城共十块业务屏风（户部 / 数枢殿 / 枢密殿 / 度支殿 / 藏书殿 / 时辰殿 /
-       政事殿 / 考功殿 / 通政殿 / 起居殿），S6 起逐坊增加内城坊（工部 / 吏部 / 礼部 / 兵部 / 杏坛 …），
-       按 id 分派；不给 id 时仍落到户部（S4 的老脚本靠这个默认）。 */
-    /* 屏风 id → 业务页句柄。默认给户部：老脚本不带 id 调探针时的历史行为。 */
-    /* 屏风 id → 业务页句柄的分派在 ./city-screens（同一张 switch，只是搬了家） */
-    const pageOf = cityScreens.pageOf;
-    /* 老脚本不带 id 调探针时落到户部；这条默认值在模块里维护。 */
-    window.__bwwScreenPage = (id?: string) => pageOf(id)?.probe() ?? null;
-    window.__bwwScreenOpen = (id: string) => screens.get(id)?.enter();
-    window.__bwwScreenExit = () => screens.exit();
-    /* 关掉屏风距离/视线收放：单殿 e2e 加载后直接点屏风读内容，不先走位；
-       收放会把 30m 外的屏风设成 pointer-events:none，点不动。收放本身由
-       world-screen-fade.mjs 专门验收，这里只是给内容类用例一个开关。 */
-    window.__bwwScreenFadeOff = () => screens.setFadeEnabled(false);
-    /* 屏风实体感计数（P9 问题④）：正反面切换与脚下接触阴影都不在 DOM 尺寸上，
-       e2e 只能读计数——shadows 少于 screens 就是有屏风浮在地上。 */
-    window.__bwwScreenSolid = () => screens.stats();
-    /* 只留一面屏风（连它的亭子），用于给某座告示亭拍干净的特写 */
-    window.__bwwScreenSolo = (id: string | null) => screens.debugSolo(id);
-    window.__bwwScreenMock = (id?: string) => pageOf(id)?.mock();
     /* 声景探针：e2e 无法"听"，只能读状态（是否解锁、是否静音）与脚下地面判定 */
     window.__bwwAudio = () => ({
       ready: audio.isReady(),
@@ -2774,38 +2760,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       /* 乐坊琴音目标增益：走到乐坊跟前 > 0，走远归 0（e2e 无法听，只能读状态） */
       stageGain: audio.stageGain(),
     });
-    /* 影戏院幕布探针：e2e 无法"看"，读帧计数（在涨=真的在放）、
-       放映方式（video=VideoTexture / canvas=降级）与走远是否已停。 */
-    window.__bwwStageScreen = () => {
-      const stageScreen = cityScreens.state.stageScreen;
-      if (!stageScreen) {
-        return null;
-      }
-      return {
-        ...stageScreen.probe(),
-        x: stageScreen.group.position.x,
-        z: stageScreen.group.position.z,
-      };
-    };
     window.__bwwSound = () => toggleSound();
-    /* 舆图司地面舆图探针：e2e 无法"看"，读模式（live/empty/denied/error）、
-       围栏与形状数、画布亮度标准差（纯纸底约 2~3，画了围栏明显更高）。 */
-    window.__bwwMapGround = () => {
-      const yutuGround = cityScreens.state.yutuGround;
-      if (!yutuGround) {
-        return null;
-      }
-      /* 世界坐标要从父组取：mesh 自己被摆平（rotation.x = -90°），位置留在组上；
-         直接读 mesh.position 永远是 (0,0,0)，e2e 会以为舆图铺在皇城正中。 */
-      const world = new THREE.Vector3();
-      yutuGround.mesh.getWorldPosition(world);
-      return {
-        ...yutuGround.probe(),
-        x: Number(world.x.toFixed(2)),
-        z: Number(world.z.toFixed(2)),
-      };
-    };
-    window.__bwwOrrery = () => cityScreens.state.guanxingOrrery?.probe() ?? null;
     /* 天象探针：e2e 无法"看"，只能读强度与可见性——真好不好看仍需人眼 */
     window.__bwwWeather = () => {
       const fx = weatherFx.probe();
