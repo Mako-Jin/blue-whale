@@ -101,6 +101,7 @@ function harness(initialCards: GlyphCard[] = []) {
 
   let metricsOptions: WorldMetricsOptions | null = null;
   let dataHallOptions: DataHallOptions | null = null;
+  let dataHallBuilds = 0;
   let overviewOptions: HallOverviewOptions | null = null;
 
   const glyphs: GlyphsHandle = {
@@ -196,6 +197,7 @@ function harness(initialCards: GlyphCard[] = []) {
         return metricsHandle;
       },
       dataHall: (options) => {
+        dataHallBuilds++;
         dataHallOptions = options;
         return hall;
       },
@@ -222,18 +224,25 @@ function harness(initialCards: GlyphCard[] = []) {
     refreshes: () => refreshes,
     metricsOptions: () => metricsOptions,
     dataHallOptions: () => dataHallOptions,
+    dataHallBuilds: () => dataHallBuilds,
     overviewOptions: () => overviewOptions,
   };
 }
 
 describe('city-halls 接线', () => {
-  it('创建即把 metrics 快照同时喂给牌坊与数据厅，殿名走注入的翻译', () => {
+  it('创建不建厅：快照先攒着，首次开厅才重放给数据厅（殿名走注入的翻译）', () => {
     const c = card({ nodeKey: 'a', metrics: [{ label: '订单', value: '1', tone: 'warn' }] });
     const h = harness([c]);
 
     expect(h.added).toEqual([h.halls.glyphs.group]);
     expect(h.glyphUpdates).toHaveLength(1);
     expect(h.glyphUpdates[0]).toBe(h.cards);
+    /* 懒建：建城那一刻一张面板都没画，那份快照只在重放队列里躺着 */
+    expect(h.hallPushes).toHaveLength(0);
+    expect(h.halls.hallLazy()).toMatchObject({ built: false, pending: 1 });
+
+    h.halls.dataHall.open(0);
+    expect(h.halls.hallLazy()).toMatchObject({ built: true, pending: 0 });
     expect(h.hallPushes).toHaveLength(1);
     expect(h.hallPushes[0]).toEqual([
       {
@@ -251,6 +260,7 @@ describe('city-halls 接线', () => {
 
   it('没有指标时 tone 跟状态兜底，metrics 更新会重画牌坊并同步数据厅', () => {
     const h = harness([card({ nodeKey: 'a' })]);
+    h.halls.dataHall.open(0); // 先建厅：未建时 setData 只进重放队列，测不到同步
     const onChange = h.metricsOptions()?.onChange;
     expect(onChange).toBeTypeOf('function');
 
@@ -270,6 +280,7 @@ describe('city-halls 接线', () => {
 
   it('契约概览有数才覆盖同 key 行；独有殿补进行；没数回落 metrics', () => {
     const h = harness([card({ nodeKey: 'a', metrics: [{ label: '订单', value: '1' }] })]);
+    h.halls.dataHall.open(0);
     const onChange = h.overviewOptions()?.onChange;
     expect(onChange).toBeTypeOf('function');
 
@@ -288,6 +299,7 @@ describe('city-halls 接线', () => {
 
   it('进厅停城池采集并起 30s 刷新（不可见跳过），出厅原路恢复', () => {
     const h = harness([card({ nodeKey: 'a' })]);
+    h.halls.dataHall.open(0); // 建厅的那次调用顺带把 options 交出来
     const engaged = h.dataHallOptions()?.onEngagedChange;
     expect(engaged).toBeTypeOf('function');
 
@@ -322,6 +334,7 @@ describe('city-halls 接线', () => {
 
   it('dispose 收掉定时器与四个句柄', () => {
     const h = harness([card({ nodeKey: 'a' })]);
+    h.halls.dataHall.open(0);
     h.dataHallOptions()?.onEngagedChange?.('a');
     expect(h.timers.size).toBe(1);
 
@@ -337,5 +350,71 @@ describe('city-halls 接线', () => {
     ]) {
       expect(h.log).toContain(name);
     }
+  });
+});
+
+describe('数据厅懒建', () => {
+  const rowOf = (nodeKey: string, value: string): HallData => ({
+    nodeKey,
+    name: nodeKey,
+    sub: nodeKey,
+    state: 'live',
+    tone: 'flat',
+    metrics: [{ label: '订单', value }],
+    note: '',
+    updatedAt: 0,
+  });
+
+  it('未建时除了 open 全是安全空操作：不抛、不建、不回假真值', () => {
+    const h = harness([card({ nodeKey: 'a' })]);
+    expect(h.dataHallBuilds()).toBe(0);
+
+    expect(h.halls.dataHall.close()).toBeUndefined();
+    expect(h.halls.dataHall.prev()).toBeUndefined();
+    expect(h.halls.dataHall.next()).toBeUndefined();
+    expect(h.halls.dataHall.relabel()).toBeUndefined();
+    expect(h.halls.dataHall.isActive()).toBe(false);
+    expect(h.halls.dataHall.current()).toBeNull();
+    expect(h.halls.dataHall.handleKey('KeyE')).toBe(false);
+    expect(h.halls.dataHall.faceOf('kpi', 0)).toBeNull();
+    expect(h.dataHallBuilds()).toBe(0);
+  });
+
+  it('只建一次：重复 open / 读 group 都不会重建', () => {
+    const h = harness([card({ nodeKey: 'a' })]);
+    h.halls.dataHall.open(0);
+    h.halls.dataHall.open(1);
+    void h.halls.dataHall.group;
+    expect(h.dataHallBuilds()).toBe(1);
+  });
+
+  it('读 group 会建厅（场景里本没有这个组，要它就是要用厅）', () => {
+    const h = harness([card({ nodeKey: 'a' })]);
+    expect(h.dataHallBuilds()).toBe(0);
+    void h.halls.dataHall.group;
+    expect(h.dataHallBuilds()).toBe(1);
+    expect(h.halls.hallLazy().built).toBe(true);
+  });
+
+  it('重放有上限：逛很久才进厅时只重放最近 8 份，但折线仍有多点', () => {
+    const h = harness([card({ nodeKey: 'a' })]);
+    for (let i = 0; i < 12; i++) {
+      h.cards.set('a', card({ nodeKey: 'a' }));
+      h.metricsOptions()?.onChange?.(h.cards);
+    }
+    expect(h.halls.hallLazy()).toMatchObject({ built: false, pending: 8 });
+    h.halls.dataHall.open(0);
+    expect(h.hallPushes).toHaveLength(8);
+    expect(h.halls.hallLazy()).toMatchObject({ built: true, pending: 0 });
+  });
+
+  it('dispose 之后再 open 会重新建（句柄不留在半死状态）', () => {
+    const h = harness([card({ nodeKey: 'a' })]);
+    h.halls.dataHall.setData([rowOf('a', '1')]);
+    h.halls.dataHall.open(0);
+    expect(h.dataHallBuilds()).toBe(1);
+    h.halls.dispose();
+    h.halls.dataHall.open(0);
+    expect(h.dataHallBuilds()).toBe(2);
   });
 });

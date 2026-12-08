@@ -64,12 +64,17 @@ function harness() {
 
   let overviewRunning = true;
   let language = 'zh-CN';
+  let hallBuilt = true;
 
   const target: Record<string, unknown> = { keepMe: true };
   const names = installHallProbes(target, {
     dataHall: () => dataHall,
     metrics: { cards, isRunning: () => true },
-    halls: { hallRefreshing: () => false, overviewKeys: () => ['hubu', 'shumi'] },
+    halls: {
+      hallRefreshing: () => false,
+      overviewKeys: () => ['hubu', 'shumi'],
+      hallLazy: () => ({ built: hallBuilt, ms: 12, pending: 0 }),
+    },
     hallOverview: () => ({ isRunning: () => overviewRunning }),
     overviewNodes: 3,
     cameraY: () => 6.24,
@@ -87,6 +92,9 @@ function harness() {
     cards,
     get hallData() {
       return hallData;
+    },
+    setHallBuilt: (v: boolean) => {
+      hallBuilt = v;
     },
     setOverviewRunning: (value: boolean) => {
       overviewRunning = value;
@@ -119,9 +127,17 @@ describe('数据厅探针安装', () => {
       overviewNodes: 3,
       overviewRunning: true,
       overviewHalls: ['hubu', 'shumi'],
+      hallBuilt: true,
+      hallBuildMs: 12,
+      hallPending: 0,
     });
     h.setOverviewRunning(false);
     expect((h.target.__bwwDataHall() as { overviewRunning: boolean }).overviewRunning).toBe(false);
+    /* 懒建要被看见：三层读数一起进回执，e2e 才能断言"没进厅就没建" */
+    h.setHallBuilt(false);
+    const lazy = h.target.__bwwDataHall() as { hallBuilt: boolean; hallPending: number };
+    expect(lazy.hallBuilt).toBe(false);
+    expect(lazy.hallPending).toBe(0);
   });
 });
 

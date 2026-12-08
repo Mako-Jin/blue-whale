@@ -67,6 +67,34 @@ export function setTextureScale(value: number): void {
   scale = Number.isFinite(value) && value > 0 ? value : 1;
 }
 
+/** {@link applyTextureQuality} 的回执：e2e 与首屏日志要能说清"这一局用的是哪一档" */
+export interface TextureQualityApplied {
+  quality: TextureQuality;
+  /** 最终生效的系数 */
+  scale: number;
+  /** 是否走了 `?tex=` 覆盖（调试用，玩家路径恒 false） */
+  overridden: boolean;
+}
+
+/**
+ * 建城时落档：先跟渲染档，再允许 `?debug=1&tex=` 覆盖（P5.3 第八片从 `city.ts` 搬来）。
+ *
+ * <p>搬家的理由不只是行数：`?tex=` **必须同时带 `?debug=1`** 才生效，这条口径原先
+ * 只写在 `city.ts` 一行注释里，既没单测也没别处引用。收进本模块后它跟档位表住在一起，
+ * 谁改覆盖规则都得改这里的单测。</p>
+ *
+ * @param quality 渲染档（`high` / `mid` / `low`）
+ * @param search  `location.search`（传进来而不是读全局，单测能直接喂字符串）
+ */
+export function applyTextureQuality(quality: TextureQuality, search: string): TextureQualityApplied {
+  setTextureQuality(quality);
+  const query = new URLSearchParams(search);
+  const tex = Number(query.get('tex'));
+  const overridden = query.get('debug') === '1' && Number.isFinite(tex) && tex > 0;
+  if (overridden) setTextureScale(tex);
+  return { quality, scale, overridden };
+}
+
 /**
  * 按缩放算贴图像素尺寸。
  *

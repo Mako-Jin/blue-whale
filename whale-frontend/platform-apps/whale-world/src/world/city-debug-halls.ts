@@ -27,7 +27,12 @@ export interface HallProbeDeps {
   /** 城情采集器：牌坊与数据厅共用同一批卡 */
   metrics: { cards: Map<string, GlyphCard>; isRunning: () => boolean };
   /** 厅刷新与契约概览的调度器 */
-  halls: { hallRefreshing: () => boolean; overviewKeys: () => string[] };
+  halls: {
+    hallRefreshing: () => boolean;
+    overviewKeys: () => string[];
+    /** 数据厅懒建状态（P5.3 第八片）：e2e 要断言"没进厅就没建" */
+    hallLazy: () => { built: boolean; ms: number; pending: number };
+  };
   /** 契约概览采集器（未接入时为 null） */
   hallOverview: () => { isRunning: () => boolean } | null;
   /** 契约概览接了几个节点（e2e 断言"离厅即停"要知道基数） */
@@ -55,6 +60,7 @@ export function installHallProbes(target: ProbeTarget, deps: HallProbeDeps): str
     /* 数据厅状态（S3）：读厅状态 / 开关 / 切厅 / 导出卡面位图（e2e 与截图评审用） */
     __bwwDataHall: () => {
       const dataHall = deps.dataHall();
+      const lazy = deps.halls.hallLazy();
       return {
         active: Boolean(dataHall?.isActive()),
         current: dataHall?.current() ?? null,
@@ -66,6 +72,11 @@ export function installHallProbes(target: ProbeTarget, deps: HallProbeDeps): str
         overviewNodes: deps.overviewNodes,
         overviewRunning: deps.hallOverview()?.isRunning() ?? false,
         overviewHalls: deps.halls.overviewKeys(),
+        /* 懒建（P5.3 第八片）：`hallBuilt=false` 时场景里没有 `bww-datahall` 这个组，
+           资产报表也因此读不到那几兆。`hallBuildMs` 是进厅那一刻付出的同步建造成本。 */
+        hallBuilt: lazy.built,
+        hallBuildMs: lazy.ms,
+        hallPending: lazy.pending,
       };
     },
     __bwwHallOpen: (index?: number) => deps.dataHall()?.open(index ?? 0),

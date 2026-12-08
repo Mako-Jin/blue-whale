@@ -75,6 +75,8 @@ export interface CityHallsHandle {
   hallData: () => HallData[];
   /** 30 秒厅刷新是否在跑 */
   hallRefreshing: () => boolean;
+  /** 数据厅懒建状态：建了没 / 建一次多久 / 还攒着几份数据（e2e 与预算诊断用） */
+  hallLazy: () => LazyHallStats;
   /** 契约概览已采集到的 nodeKey */
   overviewKeys: () => string[];
   dispose: () => void;
@@ -82,6 +84,93 @@ export interface CityHallsHandle {
 
 /** 厅刷新间隔：进厅后城池那套 60 秒定时器必须让位，同一批接口不能刷两遍 */
 const HALL_REFRESH_MS = 30_000;
+
+/**
+ * 未建厅时最多攒几份数据（P5.3 第八片）。
+ *
+ * <p>为什么不是"只留最后一份"：`setData` 不只是刷数值，它还在内部累积折线的时间序列
+ * （`history`，上限 24 点）。只留最后一份等于把折线压成单点，进厅看到的曲线是平的。
+ * 为什么又要有上限：玩家可能逛半小时才进厅，攒下三十几份数据，建厅时要重放三十几次
+ * 全量重绘，纯属自找卡顿。8 份已经够折线有形状，也与 `__bwwHallMock` 连喂 5 次的口径相容。</p>
+ */
+const HALL_REPLAY_LIMIT = 8;
+
+export interface LazyHallStats {
+  /** 是否已经真的建出来了 */
+  built: boolean;
+  /** 建一次花了多少毫秒（同步建，会计入进厅那一刻的掉帧） */
+  ms: number;
+  /** 攒着还没重放的份数（建好之后恒为 0） */
+  pending: number;
+}
+/**
+ * 数据厅懒建包装。
+ *
+ * <p>数据厅是「驻留在 y=400、`visible=false` 的自包含厅堂」，建它要画 7 张 Canvas 面板
+ * （每张都是一次 2D 绘制 + 一次上传）并造几十个 box——**玩家不按 E 就永远看不到**。
+ * 每天城主进来头一件事也不是看数据厅，所以这部分建模时间与 4.46MB 纹理本来就不该
+ * 花在首屏上（`interactiveMs` 的目标线是 3,000ms）。</p>
+ *
+ * <p>三条口径别破：</p>
+ * <ol>
+ *   <li>`setData` **不触发**构建——它是 60 秒一次的定时刷新，若它一建厅，懒建就白做了；</li>
+ *   <li>除 `open()` 外的操作在未建时都是**安全的空操作**，调用方不必先问"建了没"；</li>
+ *   <li>`group` 是 getter：真读它才建厅。数据厅自己 `scene.add(group)`，所以场景里
+ *       不会出现"占位空组"这种东西，未建时场景里干脆没有这个组。</li>
+ * </ol>
+ */
+function createLazyDataHall(
+  build: (options: DataHallOptions) => DataHallHandle,
+  options: DataHallOptions,
+): { handle: DataHallHandle; stats: () => LazyHallStats } {
+  let inner: DataHallHandle | null = null;
+  let buildMs = 0;
+  const replay: HallData[][] = [];
+
+  const ensure = (): DataHallHandle => {
+    if (inner) return inner;
+    const started = performance.now();
+    inner = build(options);
+    buildMs = performance.now() - started;
+    // 攒下的数据按序重放：折线的历史采样点是靠"被喂了几次"攒出来的，少喂就没走势
+    for (const rows of replay) inner.setData(rows);
+    replay.length = 0;
+    return inner;
+  };
+
+  const handle: DataHallHandle = {
+    get group() {
+      return ensure().group;
+    },
+    open: (index) => ensure().open(index),
+    close: () => inner?.close(),
+    prev: () => inner?.prev(),
+    next: () => inner?.next(),
+    isActive: () => inner?.isActive() ?? false,
+    current: () => inner?.current() ?? null,
+    setData: (rows) => {
+      if (inner) {
+        inner.setData(rows);
+        return;
+      }
+      replay.push(rows);
+      if (replay.length > HALL_REPLAY_LIMIT) replay.shift();
+    },
+    handleKey: (code) => inner?.handleKey(code) ?? false,
+    relabel: () => inner?.relabel(),
+    faceOf: (kind, index) => inner?.faceOf(kind, index) ?? null,
+    dispose: () => {
+      inner?.dispose();
+      inner = null;
+      replay.length = 0;
+    },
+  };
+
+  return {
+    handle,
+    stats: () => ({ built: inner !== null, ms: Math.round(buildMs), pending: replay.length }),
+  };
+}
 
 export function createCityHalls(deps: CityHallsDeps): CityHallsHandle {
   const buildGlyphs = deps.factories?.glyphs ?? createGlyphs;
@@ -195,13 +284,17 @@ export function createCityHalls(deps: CityHallsDeps): CityHallsHandle {
     renderHallHint(nodeKey);
   };
 
-  const hall = buildDataHall({
+  /* 懒建（P5.3 第八片）：这里只拿一个代理，真正的厅等第一次 `open()` 才建。
+     首屏因此少画 7 张面板、少上传 4.46MB 纹理，`bww-datahall` 也不在场景里。
+     `setData` 只进重放队列，不会把懒建变成"定时刷新顺手建厅"。 */
+  const lazyHall = createLazyDataHall(buildDataHall, {
     scene: deps.scene,
     camera: deps.camera,
     domElement: deps.domElement,
     getFollowPose: deps.getFollowPose,
     onEngagedChange: onHallEngaged,
   });
+  const hall = lazyHall.handle;
   dataHall = hall;
   hall.setData(mapHallData());
 
@@ -226,6 +319,7 @@ export function createCityHalls(deps: CityHallsDeps): CityHallsHandle {
     palaceName,
     hallData: mapHallData,
     hallRefreshing: () => hallRefreshTimer !== null,
+    hallLazy: lazyHall.stats,
     overviewKeys: () => [...overviewHallData.keys()],
     dispose() {
       stopHallRefresh();

@@ -10,6 +10,7 @@ import {
   MIN_TEX_PX,
   TEXTURE_SCALE,
   TEXT_SCALE_FLOOR,
+  applyTextureQuality,
   scaleTexPixels,
   setTextureQuality,
   setTextureScale,
@@ -95,5 +96,39 @@ describe('scaleTexPixels', () => {
 
   it('取整不吃掉奇数尺寸：向上取整到整数即可，不会出现 0', () => {
     expect(scaleTexPixels(101, 99, 0.5)).toEqual({ w: 51, h: 50 });
+  });
+});
+
+describe('applyTextureQuality（建城时落档 + ?tex= 覆盖）', () => {
+  it('不带覆盖时严格跟渲染档：高/中档系数 1，低档 0.5', () => {
+    expect(applyTextureQuality('mid', '')).toEqual({ quality: 'mid', scale: 1, overridden: false });
+    expect(applyTextureQuality('high', '')).toEqual({ quality: 'high', scale: 1, overridden: false });
+    expect(applyTextureQuality('low', '')).toEqual({ quality: 'low', scale: 0.5, overridden: false });
+    expect(textureScale()).toBe(0.5);
+  });
+
+  it('?tex= 必须同时带 ?debug=1 才生效——这条口径是本模块唯一的"权限"', () => {
+    expect(applyTextureQuality('low', '?tex=1').overridden).toBe(false);
+    expect(textureScale()).toBe(0.5);
+    expect(applyTextureQuality('low', '?debug=1&tex=1')).toEqual({
+      quality: 'low',
+      scale: 1,
+      overridden: true,
+    });
+  });
+
+  it('非法覆盖值（0 / 负数 / 非数字 / 空）一律当作没给，退回档位系数', () => {
+    for (const search of ['?debug=1&tex=0', '?debug=1&tex=-2', '?debug=1&tex=abc', '?debug=1&tex=']) {
+      expect(applyTextureQuality('low', search)).toEqual({
+        quality: 'low',
+        scale: 0.5,
+        overridden: false,
+      });
+    }
+  });
+
+  it('覆盖值可以比档位高：本机 low 档拍真机画质（tex=1）走的正是这条路', () => {
+    expect(applyTextureQuality('low', '?debug=1&tex=1&weather=clear').scale).toBe(1);
+    expect(applyTextureQuality('low', '?debug=1&tex=0.75').scale).toBe(0.75);
   });
 });
