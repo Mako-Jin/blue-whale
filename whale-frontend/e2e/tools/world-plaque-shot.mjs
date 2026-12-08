@@ -9,8 +9,8 @@
  * 贴脸能看出差别，但玩家永远到不了那个位置，拿它当判据只会挡住本来该做的优化。</p>
  *
  * <p>用法（先起 preview）：`OUT=tmp/plaque/before node tools/world-plaque-shot.mjs`
- * 产出 `before-d12.png` / `before-d20.png`。时辰钉在 12:00、天气 clear，
- * 否则昼夜推进会让两张图自然不同。</p>
+ * 产出 `before-d12.png` / `before-d20.png`。时辰钉在**正午**（`__bwwSetTime` 收的是
+ * 0..1 的日相位，0.5 = 正午）、天气 clear，否则昼夜推进会让两张图自然不同。</p>
  */
 import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
@@ -33,7 +33,10 @@ await page.addInitScript(() => {
 
 await page.goto(BASE, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__bwwPerf?.().frames > 20, null, { timeout: 120_000 });
-await page.evaluate(() => window.__bwwSetTime?.(12));
+/* 这里原来写的是 12（当成小时数）。实际语义是日相位：12 → 取模到 0 = 子夜，
+ * 拍出来的匾是夜里的黑匾，"降分辨率前后可比"虽然仍成立，但玩家看到的是白天的字。
+ * 0.5 = 正午，与 `world-terrain-shot.mjs` / `world-plaque-lazy.mjs` 同口径。 */
+await page.evaluate(() => window.__bwwSetTime?.(0.5));
 await page.waitForTimeout(1500);
 
 /* 南薰門（正南御道入口）：匾面朝 ±Z，从城南侧抬头看得到字 */

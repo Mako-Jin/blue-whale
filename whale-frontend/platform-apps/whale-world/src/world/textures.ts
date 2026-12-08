@@ -430,7 +430,7 @@ export function tuneSurfaces(root: THREE.Object3D): void {
 export const PLAQUE_DESIGN = { w: 512, h: 200 } as const;
 
 /* ==========================================================================
- * 匾额贴图懒建（P5.3 第九片）
+ * 匾额贴图懒建（P5.3 第九片；第十片把城门匾也接进同一本账）
  *
  * 为什么要懒：全城 32 块匾各一张 512×200（含 mip 533KB），合计 17.07MB，
  * 是 `static-palace` 归属 16.67MB 的全部来源、也是整场单一归属里最大的一笔。
@@ -449,16 +449,51 @@ export const PLAQUE_DESIGN = { w: 512, h: 200 } as const;
 /** 懒建时占位图的近似色（与 {@link paintPlaqueTexture} 的底色/字色同源） */
 const PLAQUE_PLACEHOLDER = { w: 8, h: 4 } as const;
 
-/** 一张待画的匾：材质里挂的是占位图，真图等玩家走近再画 */
+/**
+ * 匾额的两条绘制链。
+ *
+ * <p>`plaque` 是本模块的漆地金字匾（外城路牌 / 宫门匾 / 外城装饰，10 余处共用）；
+ * `gate` 是 `plaque.ts` 那条城门楼金字面片（4 座外城门各一块，金漆 + alphaTest 镂空）。</p>
+ *
+ * <p>两条链的参数与占位图都不一样，但**懒建的账必须是一本**：分开记会让 `total`
+ * 取决于看哪本账，e2e 的「账要平」立刻失效。</p>
+ */
+export type PlaqueKind = 'plaque' | 'gate';
+
+/**
+ * 一张待画的匾：材质里挂的是占位图，真图等玩家走近再画。
+ *
+ * <p>存的是**绘制闭包**而不是绘制参数：两条链的入参完全不同（漆匾是文字+两色，
+ * 城门匾是文字+尺寸+字高+渐变），驱动不该也不需要知道区别。</p>
+ */
 export interface PlaquePending {
+  kind: PlaqueKind;
+  /** 题字，只用于诊断与日志（占位失主时能报出是哪块匾） */
   text: string;
-  bg: string;
-  fg: string;
+  /** 真图绘制闭包 */
+  paint: () => THREE.CanvasTexture;
 }
 
 /** 占位纹理 → 待画信息。懒建关着时这张表恒空 */
 const plaquePending = new Map<THREE.Texture, PlaquePending>();
 let plaqueLazy = false;
+
+/** 懒建是否开启（各绘制链在建城前查一次，决定发占位还是直接画） */
+export function plaqueLazyEnabled(): boolean {
+  return plaqueLazy;
+}
+
+/**
+ * 登记一张待画匾并原样返回占位纹理。
+ *
+ * <p>收口在这里而不是让各链自己写表：登记表是模块级单例，写入方一多就容易
+ * 各写各的键；而驱动只认 `material.map` 这个键，一旦某条链把键写成"画布"，
+ * 那块匾就永远停在占位图（`unmatched` 会报警，但能不出错就别出错）。</p>
+ */
+export function registerPendingPlaque<T extends THREE.Texture>(tex: T, info: PlaquePending): T {
+  plaquePending.set(tex, info);
+  return tex;
+}
 
 /**
  * 开/关匾额懒建。
@@ -512,8 +547,12 @@ export function plaqueTexture(text: string, bg = '#221a15', fg = '#d8b45a'): THR
   if (plaqueLazy) {
     const tex = new THREE.CanvasTexture(plaquePlaceholderCanvas(bg, fg));
     tex.colorSpace = THREE.SRGBColorSpace;
-    plaquePending.set(tex, { text, bg, fg });
-    return tex;
+    // 真图闭包带着此刻的贴图档位：低画质档升级时按 0.75 出图，与直接画逐位一致
+    return registerPendingPlaque(tex, {
+      kind: 'plaque',
+      text,
+      paint: () => paintPlaqueTexture(text, bg, fg),
+    });
   }
   return paintPlaqueTexture(text, bg, fg);
 }

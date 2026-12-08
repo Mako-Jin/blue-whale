@@ -92,7 +92,14 @@ function harness() {
     interactiveMs: () => interactiveMs,
     contextLost: () => contextLost,
     pageHidden: () => false,
-    plaqueLazy: () => ({ total: 4, built: 1, pending: 3, unmatched: 0, lastBuildMs: 2 }),
+    plaqueLazy: () => ({
+      total: 4,
+      built: 1,
+      pending: 3,
+      unmatched: 0,
+      lastBuildMs: 2,
+      gate: { total: 0, built: 0, pending: 0 },
+    }),
   });
 
   return {

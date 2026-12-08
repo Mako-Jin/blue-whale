@@ -9,15 +9,24 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPlaqueLazy, PLAQUE_NEAR_METERS } from './plaque-lazy';
+import { drawGoldPlaqueTexture, GATE_PREVIEW_PX_PER_M, plaqueCanvasSize } from './plaque';
 import { paintPlaqueTexture, pendingPlaques, plaqueTexture, resetPlaques, setPlaqueLazy } from './textures';
 
-/** node 环境没有 2D 画布：给一个方法全空的替身，够 paintPlaqueTexture 跑通 */
+/** node 环境没有 2D 画布：给一个方法全空的替身，够两条绘制链跑通 */
 function stubCanvas() {
   const ctx = {
     setTransform: () => undefined,
     fillRect: () => undefined,
     strokeRect: () => undefined,
     fillText: () => undefined,
+    strokeText: () => undefined,
+    createLinearGradient: () => ({ addColorStop: () => undefined }),
+    font: '',
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    textAlign: '',
+    textBaseline: '',
   };
   const canvas: { width: number; height: number; getContext: () => unknown } = {
     width: 0,
@@ -54,7 +63,12 @@ describe('懒建开关（textures.ts）', () => {
     expect(image.height).toBe(4);
     const pending = pendingPlaques();
     expect(pending.size).toBe(1);
-    expect(pending.get(tex)).toEqual({ text: '户部', bg: '#221a15', fg: '#d8b45a' });
+    // 登记的是绘制闭包而不是绘制参数：两条绘制链的入参不同，驱动只认闭包
+    expect(pending.get(tex)).toMatchObject({
+      kind: 'plaque',
+      text: '户部',
+      paint: expect.any(Function),
+    });
   });
 
   it('同名匾各发各的占位：不共享纹理对象，升级时互不影响', () => {
@@ -143,7 +157,81 @@ describe('直接画路径（paintPlaqueTexture）', () => {
     setPlaqueLazy(true);
     const tex = plaqueTexture('杏坛');
     const [info] = pendingPlaques().values()!;
-    const painted = paintPlaqueTexture(info.text, info.bg, info.fg);
+    const painted = info.paint();
     expect((painted.image as { width: number }).width).toBe((tex.image as { width: number }).width * 64);
+  });
+});
+
+describe('城门匾懒建（plaque.ts 链，P5.3 第十片）', () => {
+  /** 城门匾的真实尺寸与字高（`city-gate.ts`：4.2×1.15 漆地各让 0.1/0.08、字高 0.74） */
+  const SIGN_W = 4.1;
+  const SIGN_H = 1.07;
+  const CHAR_H = 0.74;
+
+  /** 建一座门楼的两面匾（共用同一个材质，与 city-gate.ts 一致），返回驱动 */
+  function buildGatePlaque(text: string, distance: number) {
+    setPlaqueLazy(true);
+    const tex = drawGoldPlaqueTexture(text, SIGN_W, SIGN_H, CHAR_H);
+    const material = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex });
+    const group = new THREE.Group();
+    group.position.set(distance, 0, 0);
+    for (const sz of [-1, 1]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(SIGN_W, SIGN_H), material);
+      side.position.set(0, 18.6, sz * 4.2);
+      group.add(side);
+    }
+    group.updateMatrixWorld(true);
+    return { tex, material, handle: createPlaqueLazy([group]) };
+  }
+
+  it('懒建关着（?plaque=all）：直接按 px/m 出真图，登记表恒空', () => {
+    setPlaqueLazy(false);
+    const tex = drawGoldPlaqueTexture('南薰門', SIGN_W, SIGN_H, CHAR_H);
+    expect(pendingPlaques().size).toBe(0);
+    const image = tex.image as { width: number; height: number };
+    const { w, h } = plaqueCanvasSize(SIGN_W, SIGN_H);
+    expect([image.width, image.height]).toEqual([w, h]);
+  });
+
+  it('懒建开着：按 16 px/m 重画一张小图当占位，并登记 kind=gate（与漆匾同一本账）', () => {
+    setPlaqueLazy(true);
+    const tex = drawGoldPlaqueTexture('望江門', SIGN_W, SIGN_H, CHAR_H);
+    const image = tex.image as { width: number; height: number };
+    const { w, h } = plaqueCanvasSize(SIGN_W, SIGN_H, GATE_PREVIEW_PX_PER_M);
+    // 占位不是色带、也不是原尺寸：同一套绘制代码按屏幕密度重画（88 米处约 15 px/m）
+    expect([image.width, image.height]).toEqual([w, h]);
+    expect(w).toBeLessThan(plaqueCanvasSize(SIGN_W, SIGN_H).w / 8);
+    expect(pendingPlaques().get(tex)).toMatchObject({ kind: 'gate', text: '望江門' });
+  });
+
+  it('升级时 map 与 emissiveMap 一起换：夜里不能还挂着占位图那条暗金带', () => {
+    const { tex, material, handle } = buildGatePlaque('朝陽門', 10);
+    expect(handle.stats().gate).toEqual({ total: 1, built: 0, pending: 1 });
+    handle.update(new THREE.Camera());
+    expect(material.map).not.toBe(tex);
+    expect(material.map).toBeInstanceOf(THREE.CanvasTexture);
+    expect(material.emissiveMap).toBe(material.map);
+    const image = material.map!.image as { width: number; height: number };
+    expect(image.width).toBe(plaqueCanvasSize(SIGN_W, SIGN_H).w);
+    expect(handle.stats().gate).toEqual({ total: 1, built: 1, pending: 0 });
+  });
+
+  it('两面共用一张贴图只记一条账：按材质去重，pending 能归零', () => {
+    const { handle } = buildGatePlaque('鯨津門', 10);
+    // 不去重会记成 2 条（两条 mesh），且第二条 takePlaque 拿不到货 → 永远 pending
+    expect(handle.stats()).toMatchObject({ total: 1, pending: 1, unmatched: 0 });
+    handle.update(new THREE.Camera());
+    expect(handle.stats()).toMatchObject({ built: 1, pending: 0, unmatched: 0 });
+    // 账要平：total = built + pending + unmatched
+    const s = handle.stats();
+    expect(s.built + s.pending + s.unmatched).toBe(s.total);
+  });
+
+  it('超远（100 米）留占位：城门匾同样不白画', () => {
+    const { material, handle } = buildGatePlaque('南薰門', 100);
+    handle.update(new THREE.Camera());
+    expect(handle.stats().gate).toEqual({ total: 1, built: 0, pending: 1 });
+    const image = material.map!.image as { width: number };
+    expect(image.width).toBe(plaqueCanvasSize(SIGN_W, SIGN_H, GATE_PREVIEW_PX_PER_M).w);
   });
 });

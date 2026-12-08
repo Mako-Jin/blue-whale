@@ -2203,9 +2203,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   ];
   // 合批统计是排障信息：只在 ?debug=1 时打，正常进城不刷屏
   if (debugMode) console.warn('[world] static batch:', JSON.stringify(batchStats));
-  /* 匾额懒建驱动（P5.3 第九片）：必须在合批之后收集——合批会把同材质的网格并掉，
-     先收集会拿到一批已经不在场景里的 mesh，距离更新与换图都落不到实物上。 */
-  const plaqueLazy: PlaqueLazyHandle = createPlaqueLazy([palaceGroup, outerDecorGroup, districtGroup]);
+  /* 匾额懒建驱动（P5.3 第九/十片）：必须在合批之后收集——合批会并掉同材质网格，先收集
+     会拿到不在场景里的 mesh。`cityGroup` 带 4 座外城门的金字面片（`plaque.ts` 那条链）。 */
+  const plaqueLazy: PlaqueLazyHandle = createPlaqueLazy([cityGroup, palaceGroup, outerDecorGroup, districtGroup]);
   /* 起手相位 = 此刻的本地时间（原先写死 0.34≈08:10）。世界状态初始化时已取过一次，
      这里在建城（可能耗时一两秒）后再取一次，避免表在加载期就落后。 */
   world.time = dayFractionOf(new Date());

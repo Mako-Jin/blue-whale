@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { plaqueLazyEnabled, registerPendingPlaque } from './textures';
 
 /**
  * 城门楼匾额（自 whale-showcase 的 plaque.ts 移植，视觉合并批4）。
@@ -40,10 +41,14 @@ export const SIGN_PROUD = 0.004;
 export const PLAQUE_PX_PER_M = 180;
 
 /** 匾额画布像素尺寸：贴图、材质、`__bwwBudget` 与单测共用同一份算法 */
-export function plaqueCanvasSize(signW: number, signH: number): { w: number; h: number } {
+export function plaqueCanvasSize(
+  signW: number,
+  signH: number,
+  pxPerM = PLAQUE_PX_PER_M,
+): { w: number; h: number } {
   return {
-    w: Math.max(1, Math.round(signW * PLAQUE_PX_PER_M)),
-    h: Math.max(1, Math.round(signH * PLAQUE_PX_PER_M)),
+    w: Math.max(1, Math.round(signW * pxPerM)),
+    h: Math.max(1, Math.round(signH * pxPerM)),
   };
 }
 
@@ -52,16 +57,26 @@ export function plaqueCanvasSize(signW: number, signH: number): { w: number; h: 
  *
  * <p>字距 = 字高 × 1.185（净距 0.185 字高）。showcase 在牌坊上实测的比例，
  * "匾额的字距要松"——按比例走，任意尺寸都不破这条惯例。</p>
+ *
+ * <p>这是**直接画**的那一半。对外入口是 {@link drawGoldPlaqueTexture}：懒建开着
+ * 时它先发占位图，等玩家走到 60 米内再由 `plaque-lazy` 回调本函数补真图。</p>
+ *
+ * @param pxPerM 像素密度（默认 {@link PLAQUE_PX_PER_M}）；占位图用同一套绘制代码
+ *   只降密度出图，见 {@link GATE_PREVIEW_PX_PER_M}
+ * @param dim 字的整体不透明度（默认 1）。占位图要压到 0.6：12px 的字一笔一像素，
+ *   笔画连成实心块，等比缩小后比真图（细笔画）明显更亮；压暗后平均亮度才对得上
  */
-export function drawGoldPlaqueTexture(
+export function paintGoldPlaqueTexture(
   text: string,
   signW: number,
   signH: number,
   charH: number,
   /** 金漆渐变：檐下阴影里的匾用提亮版（默认），见调用处 */
   grad: [string, string, string] = ['#fae7ae', '#ecc97c', '#d1a752'],
+  pxPerM = PLAQUE_PX_PER_M,
+  dim = 1,
 ): THREE.CanvasTexture {
-  const { w, h } = plaqueCanvasSize(signW, signH);
+  const { w, h } = plaqueCanvasSize(signW, signH, pxPerM);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -106,8 +121,11 @@ export function drawGoldPlaqueTexture(
       ctx.strokeStyle = 'rgba(43,31,25,0.75)';
       ctx.lineWidth = Math.max(2, size * 0.012);
       ctx.strokeText(ch, px, py);
+      // 占位图压暗：眼睛读的是平均亮度，12px 的实心笔画必须比细笔画暗才等价
+      ctx.globalAlpha = dim;
       ctx.fillStyle = gold;
       ctx.fillText(ch, px, py);
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -116,6 +134,82 @@ export function drawGoldPlaqueTexture(
   tex.anisotropy = 4;
   tex.name = `plaque-gold-${text}`;
   return tex;
+}
+
+/* ==========================================================================
+ * 城门匾懒建（P5.3 第十片）
+ *
+ * 第九片把 `textures.ts` 的漆地金字匾接进了懒建，但**城门匾是另一条绘制链**：
+ * `drawGoldPlaqueTexture` 出的是透明底 + 描金字的 alphaTest 面片，五座城门楼
+ * （南薰/望江/朝陽/鯨津 各一块，两面共用一张贴图）合计 5 × 0.72MB = 3.6MB。
+ * 它同样是"看不清时白画"：匾面 4.2×1.15 米挂在 18.6 米高，60 米外屏幕高度只有
+ * 28px，字笔画彻底糊成一团。
+ *
+ * 占位图的做法与漆匾那边**不一样**：不调一组"平均色带"，而是**同一套绘制代码
+ * 按 16 px/m 重画一遍**。原因是实拍——第一版用"字行色带"近似平均亮度，88 米外
+ * 占位是一块实心棕色横板，真图是暗底上三个金字，放大 8 倍一眼看穿（而像素 RMSE
+ * 只差 6.4%："平均对得上"和"结构对得上"不是一件事）。"按屏幕密度重画"则与真图
+ * 同构：贴图 66×17 正好对上屏幕上的 61×16，字还是那几个字，只是更糊。
+ *
+ * 顺带解决两件事：① 不用再猜"字墨覆盖率"，也就不会因为字形/字距改动而失准；
+ * ② 占位图自带 alphaTest 需要的透明底，不会像色带那样被 alpha 语义左右。
+ * 代价只有一次 66×17 的 fillText（微秒级），上传 4.5KB。
+ * ========================================================================== */
+
+/**
+ * 占位图的像素密度（px/m）。
+ *
+ * <p>取 16 的依据：60 米升级阈值处的屏幕密度 ≈ 1308px 焦距 / 60 米 ≈ 22 px/m，
+ * 88 米处 ≈ 15 px/m。取 16 让占位在"最远还能看清匾"的那段距离上恰好一比一，
+ * 更远只是被缩小采样（模糊但不失真），更近就已经换真图了。</p>
+ */
+export const GATE_PREVIEW_PX_PER_M = 16;
+
+/**
+ * 占位图字的压暗系数（0.6）。
+ *
+ * <p>12 px 的字一笔就是一像素，"描边 + 渐变"在这个尺寸上连成实心块，按原亮度
+ * 出图比真图（细笔画 + 大面积留空）明显更亮。压到 0.6 后 88 米处占位与真图的
+ * 匾额局部（40×20 像素）RMSE 从 8.6% 降到 5.5%。剩下的 5.5% 是"笔画粗细"的
+ * 下限差，不是"有没有字"：占位图上三个金字仍然读得出来，这正是远景观感要的。</p>
+ */
+export const GATE_PREVIEW_DIM = 0.6;
+
+/**
+ * 城门楼匾额贴图入口（懒建感知）。
+ *
+ * <p>懒建开着（默认）时发占位图并登记真图闭包，玩家走近 60 米由 `plaque-lazy`
+ * 换上真图；`?plaque=all` 关掉懒建后本函数与以前逐位一致（直接画）。</p>
+ *
+ * <p>登记的是**闭包**：`grad` 是檐下/檐外两套渐变，闭包里带着调用方给的那一套，
+ * 驱动不必知道城门匾有几个绘制参数。</p>
+ */
+export function drawGoldPlaqueTexture(
+  text: string,
+  signW: number,
+  signH: number,
+  charH: number,
+  /** 金漆渐变：檐下阴影里的匾用提亮版（默认），见调用处 */
+  grad: [string, string, string] = ['#fae7ae', '#ecc97c', '#d1a752'],
+): THREE.CanvasTexture {
+  if (!plaqueLazyEnabled()) {
+    return paintGoldPlaqueTexture(text, signW, signH, charH, grad);
+  }
+  const preview = paintGoldPlaqueTexture(
+    text,
+    signW,
+    signH,
+    charH,
+    grad,
+    GATE_PREVIEW_PX_PER_M,
+    GATE_PREVIEW_DIM,
+  );
+  preview.name = `plaque-gold-lazy-${text}`;
+  return registerPendingPlaque(preview, {
+    kind: 'gate',
+    text,
+    paint: () => paintGoldPlaqueTexture(text, signW, signH, charH, grad),
+  });
 }
 
 /**
