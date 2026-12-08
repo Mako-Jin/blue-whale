@@ -1,5 +1,6 @@
 package com.bluewhale.im.world;
 
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -145,6 +146,46 @@ public class WorldSessionRegistry {
             log.warn("世界频道推送失败，摘除会话: userId={}", userId, e);
             unregister(userId, session);
             closeQuietly(session);
+        }
+    }
+
+    /**
+     * 当前世界频道连接总数（供指标采集）。
+     *
+     * @return 连接数
+     */
+    public long activeConnections() {
+        return sessions.values().stream().mapToLong(Set::size).sum();
+    }
+
+    /**
+     * 应用停机时主动关闭全部世界频道连接。
+     *
+     * <p>与聊天注册表同理：不主动关闭会留下半开连接，场景内其他人会看到「停在原地」
+     * 的幽灵玩家，直到 30 秒超时清理才消失。</p>
+     */
+    @PreDestroy
+    public void shutdown() {
+        for (Set<WebSocketSession> userSessions : sessions.values()) {
+            for (WebSocketSession session : userSessions) {
+                closeWith(session, CloseStatus.SERVICE_RESTARTED);
+            }
+        }
+        sessions.clear();
+        log.info("世界频道注册表已关闭全部连接");
+    }
+
+    /**
+     * 以指定状态关闭会话（停机路径，失败只记日志）。
+     *
+     * @param session WebSocket 会话
+     * @param status  关闭状态
+     */
+    private static void closeWith(WebSocketSession session, CloseStatus status) {
+        try {
+            session.close(status);
+        } catch (IOException | RuntimeException e) {
+            log.debug("世界频道会话关闭失败: sessionId={}", session.getId(), e);
         }
     }
 

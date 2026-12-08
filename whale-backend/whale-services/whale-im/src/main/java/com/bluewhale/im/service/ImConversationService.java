@@ -4,12 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.im.config.ImRateLimitProperties;
 import com.bluewhale.im.dto.CreateConversationRequest;
 import com.bluewhale.im.po.ImConversationPo;
 import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.support.ImReadReceiptReporter;
+import com.bluewhale.im.support.ImRateLimiter;
 import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.ConversationVO;
 import com.bluewhale.im.vo.MessageVO;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -63,6 +66,9 @@ public class ImConversationService {
     /** 会话列表单次上限 */
     private static final int MAX_CONVERSATIONS = 200;
 
+    /** 建群限流日窗口（毫秒） */
+    private static final long DAY_MILLIS = 86_400_000L;
+
     /** 时间格式 */
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
@@ -79,6 +85,10 @@ public class ImConversationService {
     private final UserDirectoryClient userDirectoryClient;
 
     private final ImReadReceiptReporter readReceiptReporter;
+
+    private final ImRateLimiter rateLimiter;
+
+    private final ImRateLimitProperties rateLimitProperties;
 
     /**
      * 创建会话。
@@ -104,6 +114,7 @@ public class ImConversationService {
             if (others.size() > MAX_MEMBERS - 1) {
                 throw new BizException(ErrorCode.PARAM_ERROR, "im.member.limit-exceeded", "群成员上限 200 人");
             }
+            requireGroupCreateQuota(userId);
         }
         requireExistingUsers(others);
         String pairKey = TYPE_SINGLE.equals(type) ? singlePairKey(userId, others.get(0)) : null;
@@ -330,6 +341,21 @@ public class ImConversationService {
         long min = Math.min(left, right);
         long max = Math.max(left, right);
         return "S:" + min + ":" + max;
+    }
+
+    /**
+     * 建群配额：单用户每天最多创建配置数量的群聊。
+     *
+     * @param userId 当前用户ID
+     */
+    private void requireGroupCreateQuota(long userId) {
+        long day = System.currentTimeMillis() / DAY_MILLIS;
+        boolean allowed = rateLimiter.tryAcquire("group-create", String.valueOf(userId),
+                String.valueOf(day), rateLimitProperties.getGroupCreatePerDay(), Duration.ofDays(1));
+        if (!allowed) {
+            throw new BizException(ErrorCode.LOCK_ACQUIRE_FAILED,
+                    "im.conversation.create-too-frequent", "建群过于频繁，请稍后再试");
+        }
     }
 
     /**

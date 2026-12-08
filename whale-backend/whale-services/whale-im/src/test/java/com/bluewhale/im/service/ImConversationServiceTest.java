@@ -3,12 +3,14 @@ package com.bluewhale.im.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.im.config.ImRateLimitProperties;
 import com.bluewhale.im.dto.CreateConversationRequest;
 import com.bluewhale.im.po.ImConversationPo;
 import com.bluewhale.im.po.ImConversationMemberPo;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.support.ImReadReceiptReporter;
+import com.bluewhale.im.support.ImRateLimiter;
 import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.ConversationVO;
 import com.bluewhale.im.vo.MessageVO;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +32,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -73,16 +78,22 @@ class ImConversationServiceTest {
 
     private final ImReadReceiptReporter readReceiptReporter = mock(ImReadReceiptReporter.class);
 
+    private final ImRateLimiter rateLimiter = mock(ImRateLimiter.class);
+
+    private final ImRateLimitProperties rateLimitProperties = new ImRateLimitProperties();
+
     private final ImConversationService service =
             new ImConversationService(conversationMapper, memberMapper, guard, messageService, broadcaster,
-                    userDirectoryClient, readReceiptReporter);
+                    userDirectoryClient, readReceiptReporter, rateLimiter, rateLimitProperties);
 
     /**
-     * 默认放行成员合法性校验，具体用例按需覆盖。
+     * 默认放行成员合法性校验与建群配额，具体用例按需覆盖。
      */
     @BeforeEach
     void setUp() {
         when(userDirectoryClient.missingUserIds(any())).thenReturn(List.of());
+        when(rateLimiter.tryAcquire(anyString(), anyString(), anyString(), anyInt(), any(Duration.class)))
+                .thenReturn(true);
     }
 
     @Test

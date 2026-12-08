@@ -11,6 +11,7 @@ import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AgentStreamClient;
+import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -94,9 +95,11 @@ class ImAgentChatServiceTest {
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
+    private final ImMetrics metrics = mock(ImMetrics.class);
+
     private final ImAgentChatService service = new ImAgentChatService(bindingMapper, runMapper,
             conversationMapper, messageMapper, seqAllocator, broadcaster, client, botService,
-            redisTemplate, objectMapper, executor, 20);
+            redisTemplate, objectMapper, metrics, executor, 20);
 
     /**
      * 绑定 Redis 值操作桩，默认允许首次触发。

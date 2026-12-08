@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
+import com.bluewhale.im.config.ImRateLimitProperties;
 import com.bluewhale.im.dto.SendMessageRequest;
 import com.bluewhale.im.po.ImConversationPo;
 import com.bluewhale.im.po.ImConversationMemberPo;
@@ -12,6 +13,8 @@ import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AttachmentPayloadValidator;
+import com.bluewhale.im.support.ImMetrics;
+import com.bluewhale.im.support.ImRateLimiter;
 import com.bluewhale.im.vo.MessagePageVO;
 import com.bluewhale.im.vo.MessageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
@@ -78,6 +81,9 @@ public class ImMessageService {
     /** 序号冲突重试次数 */
     private static final int MAX_SEQ_ATTEMPTS = 3;
 
+    /** 消息限流窗口（秒） */
+    private static final long RATE_WINDOW_SECONDS = 2L;
+
     /** 时间格式 */
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
@@ -95,6 +101,12 @@ public class ImMessageService {
 
     private final AttachmentPayloadValidator attachmentValidator;
 
+    private final ImRateLimiter rateLimiter;
+
+    private final ImMetrics metrics;
+
+    private final ImRateLimitProperties rateLimitProperties;
+
     /** 允许撤回的时间窗口（秒），自消息落库起算 */
     private final long recallWindowSeconds;
 
@@ -108,12 +120,16 @@ public class ImMessageService {
      * @param seqAllocator        序号分配器
      * @param broadcaster         WS 广播器
      * @param attachmentValidator 附件内容校验
+     * @param rateLimiter         限流器
+     * @param metrics             业务指标
+     * @param rateLimitProperties 限流配置
      * @param recallWindowSeconds 撤回时限（秒）
      */
     public ImMessageService(ImMessageMapper messageMapper, ImConversationMapper conversationMapper,
                             ImConversationMemberMapper memberMapper, ImConversationGuard guard,
                             MessageSeqAllocator seqAllocator, ImMessageBroadcaster broadcaster,
-                            AttachmentPayloadValidator attachmentValidator,
+                            AttachmentPayloadValidator attachmentValidator, ImRateLimiter rateLimiter,
+                            ImMetrics metrics, ImRateLimitProperties rateLimitProperties,
                             @Value("${whale.im.recall-window-seconds:120}") long recallWindowSeconds) {
         this.messageMapper = messageMapper;
         this.conversationMapper = conversationMapper;
@@ -122,6 +138,9 @@ public class ImMessageService {
         this.seqAllocator = seqAllocator;
         this.broadcaster = broadcaster;
         this.attachmentValidator = attachmentValidator;
+        this.rateLimiter = rateLimiter;
+        this.metrics = metrics;
+        this.rateLimitProperties = rateLimitProperties;
         this.recallWindowSeconds = recallWindowSeconds;
     }
 
@@ -135,16 +154,62 @@ public class ImMessageService {
      */
     @Transactional
     public ImMessagePo send(Long conversationId, Long userId, SendMessageRequest request) {
+        long started = System.nanoTime();
+        boolean success = false;
+        try {
+            ImMessagePo message = doSend(conversationId, userId, request);
+            success = true;
+            return message;
+        } finally {
+            /* 成功与失败都记一次，失败率才有分母；幂等命中同样算一次成功请求 */
+            metrics.recordMessageSend(request.getContentType(), success, System.nanoTime() - started);
+        }
+    }
+
+    /**
+     * 发送消息主体：成员校验、幂等查询、限流、落库与游标推进。
+     *
+     * @param conversationId 会话ID
+     * @param userId         当前用户ID
+     * @param request        发送请求
+     * @return 已落库消息；重复提交时返回首次落库的消息
+     */
+    private ImMessagePo doSend(Long conversationId, Long userId, SendMessageRequest request) {
         ImConversationPo conversation = guard.requireMember(conversationId, userId);
         ImMessagePo existing = findByClientMsgId(conversationId, request.getClientMsgId());
         if (existing != null) {
             return existing;
         }
+        requireWithinRateLimit(conversationId, userId);
         ImMessagePo message = insertWithRetry(conversation, userId, request);
         touchConversation(conversationId, message.getSeq(), message.getId());
         markSenderRead(conversationId, userId, message.getSeq());
         pushAfterCommit(message);
         return message;
+    }
+
+    /**
+     * 发送限流：先按「单用户单会话」、再按「单用户全局」两个维度判定。
+     *
+     * <p>放在幂等查询之后：客户端重发同一 {@code clientMsgId} 不应消耗额外配额。</p>
+     *
+     * @param conversationId 会话ID
+     * @param userId         当前用户ID
+     */
+    private void requireWithinRateLimit(long conversationId, long userId) {
+        long second = System.currentTimeMillis() / 1000L;
+        Duration ttl = Duration.ofSeconds(RATE_WINDOW_SECONDS);
+        boolean conversationAllowed = rateLimiter.tryAcquire("message:conv",
+                conversationId + ":" + userId, String.valueOf(second),
+                rateLimitProperties.getMessagePerConversationPerSecond(), ttl);
+        if (!conversationAllowed) {
+            throw new BizException(ErrorCode.LOCK_ACQUIRE_FAILED, "im.message.rate-limited", "发送过于频繁，请稍后重试");
+        }
+        boolean userAllowed = rateLimiter.tryAcquire("message:user", String.valueOf(userId),
+                String.valueOf(second), rateLimitProperties.getMessagePerUserPerSecond(), ttl);
+        if (!userAllowed) {
+            throw new BizException(ErrorCode.LOCK_ACQUIRE_FAILED, "im.message.rate-limited", "发送过于频繁，请稍后重试");
+        }
     }
 
     /**

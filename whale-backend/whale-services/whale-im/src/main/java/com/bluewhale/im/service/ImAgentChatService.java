@@ -12,6 +12,7 @@ import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AgentStreamClient;
 import com.bluewhale.im.support.AgentTraceMasker;
+import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import com.bluewhale.im.ws.WsFrames;
 import lombok.extern.slf4j.Slf4j;
@@ -134,6 +135,8 @@ public class ImAgentChatService {
 
     private final ObjectMapper objectMapper;
 
+    private final ImMetrics metrics;
+
     private final ThreadPoolTaskExecutor executor;
 
     /** 单用户每分钟提问上限 */
@@ -152,6 +155,7 @@ public class ImAgentChatService {
      * @param botService        机器人会话服务（提供机器人ID）
      * @param redisTemplate     Redis 模板（触发去重/限流）
      * @param objectMapper      JSON 序列化器
+     * @param metrics           业务指标
      * @param executor          流式调用线程池
      * @param rateLimitPerMinute 单用户每分钟提问上限
      */
@@ -160,6 +164,7 @@ public class ImAgentChatService {
                               MessageSeqAllocator seqAllocator, ImMessageBroadcaster broadcaster,
                               AgentStreamClient agentStreamClient, ImBotService botService,
                               StringRedisTemplate redisTemplate, ObjectMapper objectMapper,
+                              ImMetrics metrics,
                               @Qualifier("imAgentExecutor") ThreadPoolTaskExecutor executor,
                               @Value("${whale.im.agent.rate-limit-per-minute:20}") int rateLimitPerMinute) {
         this.bindingMapper = bindingMapper;
@@ -172,6 +177,7 @@ public class ImAgentChatService {
         this.botService = botService;
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
+        this.metrics = metrics;
         this.executor = executor;
         this.rateLimitPerMinute = Math.max(1, rateLimitPerMinute);
     }
@@ -630,6 +636,7 @@ public class ImAgentChatService {
         wrapper.set(ImAgentRunPo::getStatus, STATUS_WAITING_CONFIRM);
         wrapper.set(ImAgentRunPo::getConfirmationJson, cardJson);
         runMapper.update(null, wrapper);
+        metrics.recordAgentRun(STATUS_WAITING_CONFIRM);
         broadcaster.broadcast(conversationId, ImMessageService.toVo(message));
         broadcaster.broadcastFrame(conversationId, WsFrames.agentConfirm(conversationId, run.getId(), message.getId(),
                 confirmationId, operation, summary, permission, expiresAt));
@@ -705,6 +712,7 @@ public class ImAgentChatService {
         wrapper.set(ImAgentRunPo::getFinishedAt, LocalDateTime.now());
         wrapper.set(ImAgentRunPo::getToolTraceJson, traceJson(state));
         runMapper.update(null, wrapper);
+        metrics.recordAgentRun(status);
     }
 
     /**

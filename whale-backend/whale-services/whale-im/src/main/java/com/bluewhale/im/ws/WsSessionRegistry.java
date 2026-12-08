@@ -1,6 +1,7 @@
 package com.bluewhale.im.ws;
 
 import com.bluewhale.im.service.PresenceService;
+import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -177,6 +178,48 @@ public class WsSessionRegistry {
             log.warn("WS 推送失败，摘除会话: userId={}", userId, e);
             unregister(userId, session);
             closeQuietly(session);
+        }
+    }
+
+    /**
+     * 当前在线连接总数（供指标采集）。
+     *
+     * @return 连接数
+     */
+    public long activeConnections() {
+        return sessions.values().stream().mapToLong(Set::size).sum();
+    }
+
+    /**
+     * 应用停机时主动关闭全部连接。
+     *
+     * <p>不主动关闭时，客户端只会收到 TCP RST，不会触发 {@code afterConnectionClosed}，
+     * 在线状态要等到 Redis TTL 到期才消失，表现为「服务已停、用户仍显示在线」。
+     * 这里以 {@link CloseStatus#SERVICE_RESTARTED} 正常关闭，并同步清除在线标记。</p>
+     */
+    @PreDestroy
+    public void shutdown() {
+        for (Map.Entry<Long, Set<WebSocketSession>> entry : sessions.entrySet()) {
+            for (WebSocketSession session : entry.getValue()) {
+                closeWith(session, CloseStatus.SERVICE_RESTARTED);
+            }
+            presenceService.offline(entry.getKey());
+        }
+        sessions.clear();
+        log.info("WS 注册表已关闭全部连接");
+    }
+
+    /**
+     * 以指定状态关闭会话（停机路径，失败只记日志）。
+     *
+     * @param session WebSocket 会话
+     * @param status  关闭状态
+     */
+    private static void closeWith(WebSocketSession session, CloseStatus status) {
+        try {
+            session.close(status);
+        } catch (IOException | RuntimeException e) {
+            log.debug("WS 会话关闭失败: sessionId={}", session.getId(), e);
         }
     }
 

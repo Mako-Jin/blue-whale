@@ -106,6 +106,22 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- 生产韧性：真 MySQL 容器 + 真 Flyway 的发送/已读集成回归，Docker 缺失时自动跳过 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- 分层依赖守护（T-18 扩展）：与试点 pay 同一 ArchUnit 版本 -->
         <dependency>
             <groupId>com.tngtech.archunit</groupId>

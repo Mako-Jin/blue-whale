@@ -50,7 +50,9 @@ public class ImAgentExecutorConfig {
         /* 显式声明，不依赖 ThreadPoolTaskExecutor 的默认值（易随版本变化） */
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(true);
-        executor.setAwaitTerminationSeconds(5);
+        /* 流式回答最长 120s，但停机只等 30s：再长会拖过 K8s 优雅终止窗口，
+           未完成的回答由客户端重试，数据库仍是事实源 */
+        executor.setAwaitTerminationSeconds(30);
         executor.initialize();
         return executor;
     }

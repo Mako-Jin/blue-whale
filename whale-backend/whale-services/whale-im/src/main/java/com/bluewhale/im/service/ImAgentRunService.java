@@ -8,6 +8,7 @@ import com.bluewhale.im.po.ImAgentRunPo;
 import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.support.AgentStreamClient;
+import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import com.bluewhale.im.ws.WsFrames;
 import lombok.RequiredArgsConstructor;
@@ -63,6 +64,8 @@ public class ImAgentRunService {
     private final ImBotService botService;
 
     private final ImMessageBroadcaster broadcaster;
+
+    private final ImMetrics metrics;
 
     private final ObjectMapper objectMapper;
 
@@ -283,6 +286,7 @@ public class ImAgentRunService {
         wrapper.set(ImAgentRunPo::getResponseMessageId, message.getId());
         wrapper.set(ImAgentRunPo::getFinishedAt, LocalDateTime.now());
         runMapper.update(null, wrapper);
+        metrics.recordAgentRun(status);
         broadcaster.broadcast(conversationId, ImMessageService.toVo(message));
         broadcaster.broadcastFrame(conversationId, WsFrames.agentDone(conversationId, run.getId(), message.getId(),
                 0, 0L, false));

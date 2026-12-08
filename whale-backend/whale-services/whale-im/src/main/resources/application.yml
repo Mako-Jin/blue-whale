@@ -119,6 +119,18 @@ whale:
       pool-size: ${WHALE_IM_AGENT_POOL_SIZE:4}
       # 单用户每分钟提问上限（Redis 计数；超限落提示消息，不触发智能体）
       rate-limit-per-minute: ${WHALE_IM_AGENT_RATE_LIMIT_PER_MINUTE:20}
+    # 业务限流（Redis 固定窗口计数；Redis 不可用时放行，不阻断主链路）
+    rate-limit:
+      # 单用户单会话每秒最多发送消息数
+      message-per-conversation-per-second: ${WHALE_IM_RATE_MESSAGE_PER_CONVERSATION:10}
+      # 单用户全局每秒最多发送消息数
+      message-per-user-per-second: ${WHALE_IM_RATE_MESSAGE_PER_USER:50}
+      # 单用户每天最多创建群聊数
+      group-create-per-day: ${WHALE_IM_RATE_GROUP_CREATE_PER_DAY:20}
+    # 数据一致性巡检：只读告警，不跨租户修数据
+    consistency:
+      enabled: ${WHALE_IM_CONSISTENCY_ENABLED:true}
+      cron: ${WHALE_IM_CONSISTENCY_CRON:0 0 3 * * ?}
     # 世界频道（3D 王城同屏转发）：以下默认值原先只写在 @Value 里，运维看不到可调项
     world:
       # 兴趣区半径（米）：超出该距离的人不进包

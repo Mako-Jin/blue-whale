@@ -3,6 +3,7 @@ package com.bluewhale.im.world;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.ObjectMapper;
@@ -126,6 +127,20 @@ class WorldSessionRegistryTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    @DisplayName("shutdown：停机时主动关闭全部世界频道连接并清空注册表")
+    void shutdownShouldCloseAllSessions() throws IOException {
+        WebSocketSession second = openSession();
+        registry.register(USER_ID, session);
+        registry.register(USER_ID, second);
+
+        registry.shutdown();
+
+        verify(session).close(CloseStatus.SERVICE_RESTARTED);
+        verify(second).close(CloseStatus.SERVICE_RESTARTED);
+        assertEquals(0L, registry.activeConnections());
     }
 
     /**

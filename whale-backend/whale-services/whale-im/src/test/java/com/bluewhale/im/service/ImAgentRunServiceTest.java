@@ -7,6 +7,7 @@ import com.bluewhale.im.po.ImAgentRunPo;
 import com.bluewhale.im.po.ImMessagePo;
 import com.bluewhale.im.mapper.ImAgentRunMapper;
 import com.bluewhale.im.support.AgentStreamClient;
+import com.bluewhale.im.support.ImMetrics;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,8 +71,10 @@ class ImAgentRunServiceTest {
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
+    private final ImMetrics metrics = mock(ImMetrics.class);
+
     private final ImAgentRunService service = new ImAgentRunService(runMapper, guard, client,
-            chatService, botService, broadcaster, objectMapper);
+            chatService, botService, broadcaster, metrics, objectMapper);
 
     @BeforeEach
     void setUp() {

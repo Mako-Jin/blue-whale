@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import tools.jackson.databind.ObjectMapper;
@@ -168,6 +169,21 @@ class WsSessionRegistryTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    @DisplayName("shutdown：停机时主动关闭全部连接、清除在线状态并清空注册表")
+    void shutdownShouldCloseAllSessionsAndClearPresence() throws IOException {
+        WebSocketSession second = openSession();
+        registry.register(USER_ID, session);
+        registry.register(USER_ID, second);
+
+        registry.shutdown();
+
+        verify(session).close(CloseStatus.SERVICE_RESTARTED);
+        verify(second).close(CloseStatus.SERVICE_RESTARTED);
+        verify(presenceService).offline(USER_ID);
+        assertEquals(0L, registry.activeConnections());
     }
 
     /**

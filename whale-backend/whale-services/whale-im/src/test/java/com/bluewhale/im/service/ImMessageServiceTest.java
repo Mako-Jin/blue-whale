@@ -3,6 +3,7 @@ package com.bluewhale.im.service;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.bluewhale.common.core.exception.BizException;
+import com.bluewhale.im.config.ImRateLimitProperties;
 import com.bluewhale.im.dto.SendMessageRequest;
 import com.bluewhale.im.po.ImConversationPo;
 import com.bluewhale.im.po.ImConversationMemberPo;
@@ -11,6 +12,8 @@ import com.bluewhale.im.mapper.ImConversationMapper;
 import com.bluewhale.im.mapper.ImConversationMemberMapper;
 import com.bluewhale.im.mapper.ImMessageMapper;
 import com.bluewhale.im.support.AttachmentPayloadValidator;
+import com.bluewhale.im.support.ImMetrics;
+import com.bluewhale.im.support.ImRateLimiter;
 import com.bluewhale.im.vo.MessagePageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -19,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -27,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -75,9 +80,15 @@ class ImMessageServiceTest {
 
     private final AttachmentPayloadValidator attachmentValidator = mock(AttachmentPayloadValidator.class);
 
+    private final ImRateLimiter rateLimiter = mock(ImRateLimiter.class);
+
+    private final ImMetrics metrics = mock(ImMetrics.class);
+
+    private final ImRateLimitProperties rateLimitProperties = new ImRateLimitProperties();
+
     private final ImMessageService service = new ImMessageService(
             messageMapper, conversationMapper, memberMapper, guard, seqAllocator, broadcaster,
-            attachmentValidator, 120L);
+            attachmentValidator, rateLimiter, metrics, rateLimitProperties, 120L);
 
     /**
      * 附件校验默认原样放行，避免影响非附件用例的断言。
@@ -87,6 +98,8 @@ class ImMessageServiceTest {
         when(attachmentValidator.validateAndNormalize(anyString(), anyString()))
                 .thenAnswer(invocation -> invocation.getArgument(1));
         when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(conversation(9L));
+        when(rateLimiter.tryAcquire(anyString(), anyString(), anyString(), anyInt(), any(Duration.class)))
+                .thenReturn(true);
     }
 
     @Test
