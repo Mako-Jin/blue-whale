@@ -211,6 +211,23 @@ describe('estimateSceneBudget', () => {
     expect(keys).toContain('8×8@bww-interior');
   });
 
+  it('几何标签也带归属：`类型@归属` 才能判断该降分段还是该合批', () => {
+    const scene = new THREE.Scene();
+    const ground = new THREE.Mesh(triangle(20), new THREE.MeshBasicMaterial());
+    ground.name = 'city-ground';
+    scene.add(ground);
+    const keys = Object.keys(estimateSceneBudget(scene).top);
+    expect(keys).toContain('BufferGeometry@city-ground');
+  });
+
+  it('几何有名字时优先用名字（一个 mesh 挂了无数匿名几何时仍可分）', () => {
+    const scene = new THREE.Scene();
+    const geo = triangle();
+    geo.name = 'ground-grid';
+    scene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+    expect(Object.keys(estimateSceneBudget(scene).top)).toContain('ground-grid@BufferGeometry');
+  });
+
   it('top 按字节降序，最多 8 条，超标时能直接看到是谁', () => {
     const scene = new THREE.Scene();
     for (let i = 0; i < 12; i++) {

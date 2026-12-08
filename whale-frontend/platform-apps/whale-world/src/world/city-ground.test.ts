@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { GROUND_SIZE, createCityGround, groundColorAt } from './city-ground';
+import {
+  GROUND_SEGMENTS,
+  GROUND_SIZE,
+  createCityGround,
+  groundColorAt,
+} from './city-ground';
+import { estimateGeometryBytes } from './scene-budget';
 import { NORTH_RIVER, terrainHeight } from './terrain';
 
 describe('地面顶点色（P5.2 第十一片）', () => {
@@ -63,8 +69,8 @@ describe('地面装配（P5.2 第十一片）', () => {
 
     const geo = ground.mesh.geometry;
     const pos = geo.getAttribute('position');
-    // 200 段 → 201×201 顶点
-    expect(pos.count).toBe(201 * 201);
+    // GROUND_SEGMENTS 段 → (n+1)² 顶点
+    expect(pos.count).toBe((GROUND_SEGMENTS + 1) * (GROUND_SEGMENTS + 1));
     expect(geo.getAttribute('color').count).toBe(pos.count);
     expect(ground.material.vertexColors).toBe(true);
 
@@ -84,5 +90,29 @@ describe('地面装配（P5.2 第十一片）', () => {
       expect(colors.getY(i)).toBeCloseTo(expected.g, 5);
       expect(colors.getZ(i)).toBeCloseTo(expected.b, 5);
     }
+  });
+
+  it('几何不带 uv：材质没有 map，这份 316KB 的 uv 从头到尾没人读', () => {
+    const { scene } = fakeScene();
+    const geo = createCityGround({ scene }).mesh.geometry;
+    expect(geo.getAttribute('uv')).toBeUndefined();
+    // 地面唯一用得到的属性是 position / normal / color 三份
+    expect(Object.keys(geo.attributes).sort()).toEqual(['color', 'normal', 'position']);
+  });
+
+  it('几何有名有姓：体量报表里能认出这是地面网格', () => {
+    const { scene } = fakeScene();
+    expect(createCityGround({ scene }).mesh.geometry.name).toBe('city-ground-grid');
+  });
+
+  it('体量账钉死：顶点 3×311KB + 索引 307KB = 1.18MB、三角 5.12 万（P5.3 第四片）', () => {
+    const { scene } = fakeScene();
+    const geo = createCityGround({ scene }).mesh.geometry;
+    const verts = (GROUND_SEGMENTS + 1) ** 2;
+    /* 属性：position / normal / color 各 3 float；索引：段² × 2 三角 × 3 顶点，Uint16 */
+    expect(verts).toBe(161 * 161);
+    expect(estimateGeometryBytes(geo)).toBe(verts * 3 * 4 * 3 + GROUND_SEGMENTS ** 2 * 6 * 2);
+    expect(estimateGeometryBytes(geo)).toBe(1_240_356);
+    expect(geo.index!.count / 3).toBe(51_200);
   });
 });

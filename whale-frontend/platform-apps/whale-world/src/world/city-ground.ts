@@ -15,8 +15,19 @@ import { riverDist, smooth, terrainHeight } from './terrain';
 
 /** 地面边长（米）：比外墙 92 米与城外保护区都大一圈，边缘不露底 */
 export const GROUND_SIZE = 760;
-/** 网格分段：200 段 ≈ 3.8 米一格，够托住南岭起伏又不至于顶点过密 */
-const GROUND_SEGMENTS = 200;
+/**
+ * 网格分段：160 段 ≈ 4.75 米一格（P5.3 第四片，原 200 段 ≈ 3.8 米）。
+ *
+ * <p>这个数不是"随手降一档"，是按顶点色噪声的最短波长定的：{@link groundColorAt} 里
+ * 最快的项是 `sin(x*0.21)·cos(z*0.19)`，波长约 30 米，4.75 米采样 = 6.3 次/周期；
+ * 再稀（120 段 = 6.3 米）就掉到 4.75 次/周期，色块开始混叠成斑。高度那边最细的
+ * 特征属于南岭山脊，波长 150 米往上，4.75 米远在奈奎斯特线上方，轮廓不受影响。</p>
+ *
+ * <p>200 段多出来的采样每周期只多 1.8 次，却要多付 40% 的顶点与索引（几何 2.15 → 1.18MB，
+ * 三角 8 万 → 5.12 万）。刀落在这里是因为**地面是场景里唯一按规格生成、能直接砍的几何**，
+ * GLB 资产要动得走 Draco，不在这一片。</p>
+ */
+export const GROUND_SEGMENTS = 160;
 
 const C_GRASS_A = new THREE.Color(0x47632f);
 const C_GRASS_B = new THREE.Color(0x577039);
@@ -74,10 +85,18 @@ export interface CityGroundHandle {
 
 /**
  * 建整张地面：抬顶点 → 刷顶点色 → 法线重算 → 单张白色标准材质（颜色全来自顶点色）。
+ *
+ * <p>几何里有一份 `uv` 是 `PlaneGeometry` 白送的：这张地面的材质没有 `map`，颜色全在
+ * 顶点色里，`uv` 从头到尾没人读。40,401 个顶点 × 2 分量 × 4 字节 = 316KB 的纯浪费，
+ * 直接删掉——它不改变任何一个像素。</p>
  */
 export function createCityGround(options: CityGroundOptions): CityGroundHandle {
   const geo = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE, GROUND_SEGMENTS, GROUND_SEGMENTS);
   geo.rotateX(-Math.PI / 2);
+  geo.deleteAttribute('uv');
+  /* 命名进体量报表（`scene-budget` 的几何标签取 `名字@归属`），否则一行 `PlaneGeometry`
+     看不出是地面还是幕布 */
+  geo.name = 'city-ground-grid';
 
   const pos = geo.attributes.position;
   const colors = new Float32Array(pos.count * 3);

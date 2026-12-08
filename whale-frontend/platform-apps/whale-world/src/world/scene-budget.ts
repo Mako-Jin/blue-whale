@@ -41,7 +41,7 @@ export interface SceneBudget {
   textureBytes: number;
   /** 上述两项之和 */
   totalBytes: number;
-  /** 体量前 8 名，形如 `'wall.glb: 1.2MB'`——预算超标时直接指出是谁 */
+  /** 体量前 8 名，形如 `'1000×700@yutu-map-ground'` / `'PlaneGeometry@city-ground'`——超标时直接指出是谁 */
   top: Record<string, number>;
 }
 
@@ -144,6 +144,17 @@ function textureLabel(texture: THREE.Texture, owner: string): string {
   return `anon:${texture.uuid.slice(0, 6)}@${owner}`;
 }
 
+/**
+ * 几何标签：有名字用名字，没有用 `类型@归属`。
+ *
+ * <p>和纹理同理，几何也必须带归属：`PlaneGeometry:1a2b3c` 这种标签只能告诉你
+ * "有个平面几何挺大"，无法判断该降分段、该 LOD 还是该合批。归到 `city-ground`
+ * 就是一句话——地面网格。</p>
+ */
+function geometryLabel(geometry: THREE.BufferGeometry, owner: string): string {
+  return `${geometry.name || geometry.type}@${owner}`;
+}
+
 /** 最近的具名祖先（含自身）：容器名比 mesh 名更有信息量 */
 function ownerName(object: THREE.Object3D, fallback: string): string {
   let node: THREE.Object3D | null = object;
@@ -172,13 +183,11 @@ export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
     drawables++;
     const mesh = object as THREE.Mesh;
     const geometry = mesh.geometry as THREE.BufferGeometry | undefined;
+    const owner = ownerName(object, geometry?.type ?? object.type);
     if (geometry) {
       if (!geometries.has(geometry.uuid)) {
         const bytes = estimateGeometryBytes(geometry);
-        geometries.set(geometry.uuid, {
-          bytes,
-          label: `${geometry.name || geometry.type}:${geometry.uuid.slice(0, 6)}`,
-        });
+        geometries.set(geometry.uuid, { bytes, label: geometryLabel(geometry, owner) });
         geometryBytes += bytes;
       }
     }
@@ -197,7 +206,6 @@ export function estimateSceneBudget(scene: THREE.Object3D): SceneBudget {
       : mesh.material
         ? [mesh.material as THREE.Material]
         : [];
-    const owner = ownerName(object, mesh.geometry?.type ?? object.type);
     for (const material of list) {
       if (!materials.has(material.uuid)) materials.add(material.uuid);
       texturesOf(material, (texture) => {
