@@ -69,6 +69,21 @@ describe('sceneStats', () => {
     expect(stats.assets).toEqual({ 'gate-tower.glb': 1, 'prop-lantern': 1 });
   });
 
+  it('跨文件合批的网格按 userData.sources 展开计入 assets（名字已不等于文件名）', () => {
+    const { scene } = buildScene();
+    const merged = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+    merged.name = 'glb-stone';
+    merged.userData.sources = ['hall-hubu.glb', 'main-hall.glb'];
+    scene.add(merged);
+
+    const stats = sceneStats(scene);
+    // 不展开的话 world-perf-gate 的「每份资产都上屏」会把合并网格判成资产缺失
+    expect(stats.assets['glb-stone']).toBeUndefined();
+    expect(stats.assets['hall-hubu.glb']).toBe(1);
+    expect(stats.assets['main-hall.glb']).toBe(1);
+    expect(stats.assets['gate-tower.glb']).toBe(1);
+  });
+
   it('几何/材质复用：墙几何被 28 个 mesh 共享，墙材质被 29 个用（含实例网格）', () => {
     const { scene } = buildScene();
     const stats = sceneStats(scene);

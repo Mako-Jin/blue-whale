@@ -84,6 +84,21 @@ ok(
 );
 ok(sum === a1.total, `条目之和等于总数（${sum} = ${a1.total}，表可用来下刀）`);
 ok(a1.total <= DC_CEILING, `城中绘制数 ${a1.total} ≤ ${DC_CEILING}`);
+/* 皇城是**静态**容器：读数不受城民走位与联机人数影响，比总数更适合设死线。
+   P5.3 第十五片把 20 个 GLB × 6 材质跨文件合并（134 → 84），这两条钉住那次收益：
+   draws 涨回 100 以上或 mesh 涨回 150 以上，都说明跨文件合批退化了（例如合批池
+   被提前 flush，后到的几何逐个独立挂——实测每类材质会变成 32 个网格）。 */
+const palace = a1.entries.find((e) => e.name === 'static-palace');
+const PALACE_DC_CEILING = Number(process.env.PALACE_DC_CEILING || 100);
+const PALACE_MESH_CEILING = Number(process.env.PALACE_MESH_CEILING || 150);
+ok(
+  Boolean(palace) && palace.draws <= PALACE_DC_CEILING,
+  `皇城绘制数 ${palace?.draws ?? '—'} ≤ ${PALACE_DC_CEILING}（跨文件合批未退化）`,
+);
+ok(
+  Boolean(palace) && palace.meshes <= PALACE_MESH_CEILING,
+  `皇城网格数 ${palace?.meshes ?? '—'} ≤ ${PALACE_MESH_CEILING}（20 文件已跨文件合并）`,
+);
 ok(errors.length === 0, `无 pageerror（实际 ${errors.length} 条）`);
 
 console.log(

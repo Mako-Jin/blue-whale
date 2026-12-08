@@ -6,7 +6,12 @@ import { describe, expect, it } from 'vitest';
 import {
   HALL_MODEL_FILES,
   MODEL_BASE,
+  createMergePool,
   createSwapBatch,
+  flushMergePool,
+  geometrySignature,
+  materialSignature,
+  pushMergeGeometry,
   regSwap,
   reprojectBoxUV,
 } from './city-assets';
@@ -116,5 +121,145 @@ describe('regSwap', () => {
     strip.userData.plaque = plaque;
     regSwap(batch, 'hubu-hall', 0, 0, 0, strip);
     expect(batch.get('hall-hubu.glb')![0].keep).toBe(plaque);
+  });
+});
+
+/* ---------------------------------------------------------------------------
+ * 跨文件合批池（P5.3 第十五片）：皇城 134 次绘制里约 120 次来自
+ * 「20 个 GLB × 6 材质，每个文件各自 new 一套材质、按材质对象永远合不到一起」。
+ * 池子按「外观签名 + 几何形态签名」跨文件分桶。
+ * ------------------------------------------------------------------------- */
+
+/** 造材质：同参数不同对象——GLTFLoader 每次 load 就是这个样子 */
+const mat = (name: string, color: number) =>
+  new THREE.MeshBasicMaterial({ name, color, side: THREE.DoubleSide });
+
+const box = () => new THREE.BoxGeometry(1, 1, 1);
+
+describe('materialSignature', () => {
+  it('同参数不同对象签名相同（这才是能跨文件并的前提）', () => {
+    expect(materialSignature(mat('stone', 0xffffff))).toBe(
+      materialSignature(mat('stone', 0xffffff)),
+    );
+  });
+
+  it('同名不同色必须拆开（body_red / roof 每殿各染一色，按名字并会全城一个色）', () => {
+    const a = materialSignature(mat('body_red', 0x8a2a2a));
+    const b = materialSignature(mat('body_red', 0x6a3a30));
+    expect(a).not.toBe(b);
+  });
+
+  it('贴图不同必须拆开（否则两套贴图会互相顶掉）', () => {
+    const a = mat('wall', 0xffffff);
+    const b = mat('wall', 0xffffff);
+    a.map = new THREE.Texture();
+    expect(materialSignature(a)).not.toBe(materialSignature(b));
+  });
+});
+
+describe('geometrySignature', () => {
+  it('属性集合不同即不同桶（mergeGeometries 要求属性一致）', () => {
+    const withUv = box();
+    const noUv = box();
+    noUv.deleteAttribute('uv');
+    expect(geometrySignature(withUv)).not.toBe(geometrySignature(noUv));
+  });
+
+  it('有索引与无索引不同桶', () => {
+    const indexed = box();
+    const plain = box().toNonIndexed();
+    expect(geometrySignature(indexed)).not.toBe(geometrySignature(plain));
+  });
+});
+
+describe('MergePool 跨文件合批', () => {
+  it('同材质同形态跨文件并成 1 个 mesh，来源全部记在 userData.sources', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'hall-hubu.glb');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'main-hall.glb');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'side-hall.glb');
+    const stats = flushMergePool(pool);
+
+    expect(root.children).toHaveLength(1);
+    expect(stats.meshes).toBe(1);
+    expect(stats.before).toBe(3);
+    expect(stats.saved).toBe(2);
+    const mesh = root.children[0] as THREE.Mesh;
+    expect(mesh.userData.sources).toEqual(
+      expect.arrayContaining(['hall-hubu.glb', 'main-hall.glb', 'side-hall.glb']),
+    );
+    // 合并后顶点数应当是三份之和
+    expect(mesh.geometry.attributes.position.count).toBe(3 * box().attributes.position.count);
+  });
+
+  it('不同色拆桶（每个殿的墙色 / 瓦色各自保留）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    pushMergeGeometry(pool, mat('body_red', 0x8a2a2a), box(), 'hall-libu.glb');
+    pushMergeGeometry(pool, mat('body_red', 0x6a3a30), box(), 'hall-hubu.glb');
+    pushMergeGeometry(pool, mat('body_red', 0x9a4a40), box(), 'hall-xingtan.glb');
+    const stats = flushMergePool(pool);
+    expect(stats.meshes).toBe(3);
+    expect(stats.saved).toBe(0);
+  });
+
+  it('同材质下几何形态不同：二次分组后各自合并，不硬并（硬并会返回 null 丢可见性）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    const noUvA = box();
+    noUvA.deleteAttribute('uv');
+    const noUvB = box();
+    noUvB.deleteAttribute('uv');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'a.glb');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), noUvA, 'b.glb');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), noUvB, 'c.glb');
+    const stats = flushMergePool(pool);
+    expect(stats.meshes).toBe(2); // 带 uv 的 1 个 + 不带 uv 的 2 个并成 1 个
+    expect(root.children).toHaveLength(2);
+  });
+
+  it('单元素桶不合并（省下的那次拷贝比一次 draw call 贵）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    pushMergeGeometry(pool, mat('gold', 0xffcc33), box(), 'pavilion.glb');
+    const stats = flushMergePool(pool);
+    expect(root.children).toHaveLength(1);
+    expect(stats.meshes).toBe(1);
+    expect(stats.saved).toBe(0);
+  });
+
+  it('flush 幂等：重复调用不再挂第二遍', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'a.glb');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'b.glb');
+    flushMergePool(pool);
+    const before = root.children.length;
+    expect(flushMergePool(pool)).toEqual({ meshes: 0, before: 0, saved: 0 });
+    expect(root.children).toHaveLength(before);
+  });
+
+  it('flush 之后才到的几何独立挂上（兜底超时后的殿必须可见）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'a.glb');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'b.glb');
+    flushMergePool(pool);
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'late.glb');
+    expect(root.children).toHaveLength(2);
+    const late = root.children[1] as THREE.Mesh;
+    expect(late.userData.sources).toEqual(['late.glb']);
+  });
+
+  it('合并网格带上投影与接收阴影（与逐文件合批口径一致）', () => {
+    const root = new THREE.Group();
+    const pool = createMergePool(root);
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'a.glb');
+    pushMergeGeometry(pool, mat('stone', 0xffffff), box(), 'b.glb');
+    flushMergePool(pool);
+    const mesh = root.children[0] as THREE.Mesh;
+    expect(mesh.castShadow).toBe(true);
+    expect(mesh.receiveShadow).toBe(true);
   });
 });

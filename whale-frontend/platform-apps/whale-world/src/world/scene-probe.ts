@@ -151,6 +151,13 @@ export function sceneStats(scene: THREE.Object3D): SceneStats {
     if (mesh.name.endsWith('.glb') || mesh.name.startsWith('prop-')) {
       assets[mesh.name] = (assets[mesh.name] ?? 0) + 1;
     }
+    /* 跨文件合批后（city-assets 的 MergePool）一个网格来自多份资产，名字不再等于
+       文件名，来源记在 userData.sources。不在这里展开的话，「每份资产都上屏」这类
+       门禁会把合并网格判成资产缺失——而它其实是被合了，不是没加载。 */
+    const sources = mesh.userData?.sources as string[] | undefined;
+    if (sources) {
+      for (const s of sources) assets[s] = (assets[s] ?? 0) + 1;
+    }
     if (mesh.geometry) geomUsers.set(mesh.geometry, (geomUsers.get(mesh.geometry) ?? 0) + 1);
     if (mesh.material) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];

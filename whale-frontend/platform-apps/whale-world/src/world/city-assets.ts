@@ -8,6 +8,13 @@
  * <p>同资产多实例只 load 一次，几何按实例矩阵烘进世界坐标、再按材质合并——
  * N 实例 × M 材质只占 M 个 draw call。加载失败静默保留程序化几何：首帧即有
  * 形，不白屏不弹窗（但换模验收必须看 `__bwwScene().assets` 的证据，不能靠截图）。</p>
+ *
+ * <p><b>跨文件合批</b>（P5.3 第十五片）：上面这条只在**一个文件内**成立，而
+ * GLTFLoader 每 load 一次就 new 一套材质——20 个殿文件各持一份 stone/gold/
+ * column_red/door_dark，按「材质对象」分桶永远合不到一起。皇城 134 次绘制里
+ * 约 120 次就来自这里（20 文件 × 6 材质）。改为按**外观签名 + 几何形态签名**
+ * 跨文件分桶后，四类逐位相同的材质并成 4 个 mesh；`body_red` / `roof` 是每殿
+ * 各染一色，签名不同自然拆桶（按名字并会把全城抹成一个色，且不报错）。</p>
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -160,6 +167,172 @@ function stripGroup(strip: THREE.Group, keep?: THREE.Object3D): void {
   }
 }
 
+/* ==========================================================================
+ * 跨文件合批池
+ *
+ * <p>「一个文件内按材质对象合批」不足以覆盖皇城：GLTFLoader 每次 load 都 new
+ * 一套材质，20 个殿文件各持一份 stone/gold/column_red/door_dark，材质对象互不
+ * 相同。实测这四类材质在 20 个文件里**参数逐位相同**（纯色、无贴图），按外观
+ * 签名跨文件分桶可并成 4 个 mesh；`body_red` / `roof` 每殿各染一色，签名不同
+ * 会自然拆桶。</p>
+ *
+ * <p>代价是必须等整批文件到齐才合并（跨文件合并无法边到边合），所以
+ * {@link mountSwapBatch} 留了兜底超时：某个 GLB 404 或挂住时，已到齐的殿不能
+ * 跟着一起不显示。flush 之后到达的几何各自独立挂——多几次 draw call，但一定可见。</p>
+ * ========================================================================== */
+
+interface MergeBucket {
+  material: THREE.Material;
+  /** 每个几何带自己的来源文件名：合并后要按子组分别记 userData.sources */
+  parts: { geo: THREE.BufferGeometry; source: string }[];
+}
+
+/** 跨文件合批池。一个 `parent` 一个池：不同容器的 mesh 不能并到一起。 */
+export interface MergePool {
+  parent: THREE.Object3D;
+  buckets: Map<string, MergeBucket>;
+  /** flush 之后到达的几何各自独立挂 */
+  flushed: boolean;
+}
+
+export interface MergePoolStats {
+  /** 合并出来的网格数（≈ 这批资产的 draw call） */
+  meshes: number;
+  /** 合并前的网格数（≈ 逐文件合批时的 draw call） */
+  before: number;
+  /** 省下的 draw call */
+  saved: number;
+}
+
+const textureKey = (t?: THREE.Texture | null): string => (t ? t.uuid : '');
+
+/**
+ * 材质外观签名：**参数不同就拆桶**。
+ *
+ * <p>不能拿材质名当键：`body_red` / `roof` 在每个殿文件里同名但颜色各异，按名字
+ * 并会把十二坊的墙色抹成同一种——不报错、不告警，只是"忽然全城一个色"。</p>
+ */
+export function materialSignature(m: THREE.Material): string {
+  const s = m as THREE.MeshStandardMaterial;
+  return [
+    m.type,
+    m.name,
+    s.color ? `#${s.color.getHexString()}` : '',
+    s.roughness ?? '',
+    s.metalness ?? '',
+    s.emissive ? `#${s.emissive.getHexString()}` : '',
+    m.transparent ? 't' : 'o',
+    m.opacity,
+    m.side,
+    m.alphaTest,
+    m.depthWrite ? 'w' : '',
+    textureKey(s.map),
+    textureKey(s.normalMap),
+    textureKey(s.emissiveMap),
+  ].join('|');
+}
+
+/**
+ * 几何形态签名：只用于 flush 时的**二次分组**，不是分桶主键。
+ *
+ * <p>主键只按材质签名——先按几何签名拆桶会把同一个材质拆成好几份（实测皇城
+ * 从 134 涨到 188，比不合还差）。而 `mergeGeometries` 的真实约束比"属性集合
+ * 一致"更细（索引、itemSize、交错都要一致），任何猜窄猜宽都有代价，所以这里
+ * 用粗签名分组、由 `mergeGeometries` 返回 null 兜底原样上屏。</p>
+ */
+export function geometrySignature(g: THREE.BufferGeometry): string {
+  return `${Object.keys(g.attributes).sort().join(',')}|${g.index ? 'i' : 'n'}`;
+}
+
+export function createMergePool(parent: THREE.Object3D): MergePool {
+  return { parent, buckets: new Map(), flushed: false };
+}
+
+/** 挂一个网格（合并与单体共用一套标志位，避免"合并后不投影"这类不对称）。 */
+function mount(pool: MergePool, geo: THREE.BufferGeometry, mat: THREE.Material, sources: string[]): void {
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  // 名字不再等于文件名（一个网格来自多个文件），来源记在 userData 供
+  // __bwwScene().assets 展开——world-perf-gate 的「每份资产都上屏」靠它
+  mesh.name = `glb-${mat.name || 'mat'}`;
+  mesh.userData.sources = sources;
+  mesh.matrixAutoUpdate = false;
+  mesh.updateMatrix();
+  pool.parent.add(mesh);
+}
+
+/**
+ * 把一个实例的几何塞进池子：flush 之前收集，flush 之后独立挂。
+ *
+ * <p>导出是为了单测能直接喂几何——`mountSwapBatch` 走 GLTFLoader，node 里跑不起来。</p>
+ */
+export function pushMergeGeometry(
+  pool: MergePool,
+  mat: THREE.Material,
+  geo: THREE.BufferGeometry,
+  source: string,
+): void {
+  if (pool.flushed) {
+    mount(pool, geo, mat, [source]);
+    return;
+  }
+  const key = materialSignature(mat);
+  const bucket = pool.buckets.get(key);
+  if (bucket) {
+    bucket.parts.push({ geo, source });
+    return;
+  }
+  pool.buckets.set(key, { material: mat, parts: [{ geo, source }] });
+}
+
+/** 把池子里的几何按桶合并上屏。幂等：重复调用不再挂第二遍。 */
+export function flushMergePool(pool: MergePool): MergePoolStats {
+  const stats: MergePoolStats = { meshes: 0, before: 0, saved: 0 };
+  if (pool.flushed) {
+    return stats;
+  }
+  pool.flushed = true;
+  for (const [, bucket] of pool.buckets) {
+    stats.before += bucket.parts.length;
+    // 同一材质下可能有属性形态不同的几何：按粗签名二次分组，再逐组合并
+    const groups = new Map<string, { geo: THREE.BufferGeometry; source: string }[]>();
+    for (const part of bucket.parts) {
+      const k = geometrySignature(part.geo);
+      const list = groups.get(k);
+      if (list) list.push(part);
+      else groups.set(k, [part]);
+    }
+    for (const [, list] of groups) {
+      const sources = [...new Set(list.map((p) => p.source))];
+      const geos = list.map((p) => p.geo);
+      if (geos.length < 2) {
+        // 单个不值得再拷一份合并
+        mount(pool, geos[0], bucket.material, sources);
+        stats.meshes++;
+        continue;
+      }
+      let merged: THREE.BufferGeometry | null = null;
+      try {
+        merged = mergeGeometries(geos, false);
+      } catch {
+        merged = null;
+      }
+      if (!merged) {
+        // 属性差异导致并失败：原样逐个挂，绝不丢可见性（`continue` 那种写法会静默消失）
+        for (const g of geos) mount(pool, g, bucket.material, sources);
+        stats.meshes += geos.length;
+        continue;
+      }
+      geos.forEach((g) => g.dispose());
+      mount(pool, merged, bucket.material, sources);
+      stats.meshes++;
+    }
+  }
+  stats.saved = stats.before - stats.meshes;
+  return stats;
+}
+
 /**
  * 批量换模入口：同一资产多实例只 load 一次，加载后把各实例几何按实例矩阵烘进
  * 世界坐标、按材质合并成大 mesh 挂到 `parent`。`strip` 组中除 `keep`（匾额）外
@@ -169,6 +342,9 @@ function stripGroup(strip: THREE.Group, keep?: THREE.Object3D): void {
  *        门楼必须给——否则城台用 GLB 自带的浅灰纯色，和两侧砖纹城墙站在一起
  *        就是「一块白板堵在门洞上」。
  * @param uvMeters 可选：给换上来的材质重铺世界坐标 UV（砖纹按米）。
+ * @param pool 可选：跨文件合批池。给了就只往池子里收集、不直接上屏，等
+ *        {@link flushMergePool} 一次性合并（见文件头「跨文件合批」）。
+ * @param onDone 可选：本文件处理完毕（成功或失败）回调，供池主计到齐。
  */
 export function loadModelBatch(
   url: string,
@@ -176,15 +352,22 @@ export function loadModelBatch(
   parent: THREE.Object3D,
   matMap?: Record<string, THREE.Material>,
   uvMeters = 0,
+  pool?: MergePool,
+  onDone?: () => void,
 ): void {
   if (entries.length === 0) {
+    onDone?.();
     return;
   }
   new GLTFLoader().load(
     url,
     (gltf) => {
-      const src: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
-      gltf.scene.updateMatrixWorld(true);
+      /* try/finally：中途中抛异常（几何异常、材质缺失、贴图坏）时也必须回调
+         onDone——否则池子的 pending 永不归零，只能等静默窗口兜底，而那时
+         同批其它文件已经被合过了，这一份会被单独挂上去。 */
+      try {
+        const src: { geo: THREE.BufferGeometry; mat: THREE.Material }[] = [];
+        gltf.scene.updateMatrixWorld(true);
       gltf.scene.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) {
@@ -198,6 +381,7 @@ export function loadModelBatch(
         });
       });
       if (src.length === 0) {
+        // 空资产：没有可换的皮，程序化几何原样留着（finally 里会回调 onDone）
         return;
       }
       for (const e of entries) {
@@ -205,7 +389,7 @@ export function loadModelBatch(
           stripGroup(e.strip, e.keep);
         }
       }
-      const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+      const fileName = url.slice(url.lastIndexOf('/') + 1);
       const pick = (m: THREE.Material) => {
         if (!matMap) {
           return m;
@@ -214,6 +398,7 @@ export function loadModelBatch(
         const key = (m.name || '').split('.')[0].toLowerCase();
         return matMap[key] ?? m;
       };
+      const byMat = pool ? null : new Map<THREE.Material, THREE.BufferGeometry[]>();
       for (const e of entries) {
         for (const s of src) {
           const g = s.geo.clone().applyMatrix4(e.matrix);
@@ -221,36 +406,89 @@ export function loadModelBatch(
             reprojectBoxUV(g, uvMeters);
           }
           const mat = pick(s.mat);
-          const list = byMat.get(mat);
+          if (pool) {
+            pushMergeGeometry(pool, mat, g, fileName);
+            continue;
+          }
+          const list = byMat!.get(mat);
           if (list) list.push(g);
-          else byMat.set(mat, [g]);
+          else byMat!.set(mat, [g]);
         }
       }
-      const fileName = url.slice(url.lastIndexOf('/') + 1);
-      for (const [mat, geos] of byMat) {
-        const merged = mergeGeometries(geos, false);
-        geos.forEach((g) => g.dispose());
-        if (!merged) {
-          continue;
+      // src 里的 geo 是 copy（每个实例又 clone 一次），没人再用——不释放就是泄漏
+      src.forEach((s) => s.geo.dispose());
+      if (byMat) {
+        for (const [mat, geos] of byMat) {
+          const merged = mergeGeometries(geos, false);
+          geos.forEach((g) => g.dispose());
+          if (!merged) {
+            continue;
+          }
+          const mesh = new THREE.Mesh(merged, mat);
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          // e2e 诊断：能认出合并网格来自哪个资产
+          mesh.name = fileName;
+          mesh.userData.sources = [fileName];
+          parent.add(mesh);
         }
-        const mesh = new THREE.Mesh(merged, mat);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        // e2e 诊断：能认出合并网格来自哪个资产
-        mesh.name = fileName;
-        parent.add(mesh);
+      }
+      } finally {
+        onDone?.();
       }
     },
     undefined,
     () => {
       /* 加载失败静默保留程序化几何兜底：首帧即有形，不白屏不报错弹窗 */
+      onDone?.();
     },
   );
 }
 
-/** 按文件把整批待换模清单打完（low 档由调用方决定要不要调）。 */
+/**
+ * 合批的「静默窗口」：**只在有文件到达时才开始计时**，之后每次到达都重置。
+ *
+ * <p>两个坑都要避开：① 从启动算固定 N 秒——软渲染首帧要 3–4 秒，加载是首帧
+ * 之后才发起的，固定超时会在文件还在路上时把池子关掉；② 发请求前就 arm——
+ * 计时会在「一个文件都没到」时先到点，空池被标记 flushed，之后到达的几何
+ * 全部独立挂（实测每类材质变成 32 个网格，比不合批还差）。</p>
+ *
+ * <p>没有到达就永远不 flush 也是安全的：`strip`（剥程序化几何）只在该文件
+ * 加载成功时执行，所以「一个都没到」等价于「全都没换模」，画面是程序化兜底。</p>
+ */
+export const SWAP_FLUSH_QUIET_MS = 1200;
+
+/** 按文件把整批待换模清单打完（low 档由调用方决定要不要调），跨文件合并成一批。 */
 export function mountSwapBatch(batch: SwapBatch, parent: THREE.Object3D): void {
+  if (batch.size === 0) {
+    return;
+  }
+  const pool = createMergePool(parent);
+  let pending = batch.size;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const flush = () => {
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    flushMergePool(pool);
+  };
+  const settle = () => {
+    if (--pending === 0) {
+      flush();
+      return;
+    }
+    if (timer !== null) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(() => {
+      timer = null;
+      /* 还有文件没回来：先合并已到的（它们的程序化几何已被剥掉，必须上屏），
+         后到的各自独立挂——一定可见，只是多几次 draw call。 */
+      flushMergePool(pool);
+    }, SWAP_FLUSH_QUIET_MS);
+  };
   for (const [file, entries] of batch) {
-    loadModelBatch(`${MODEL_BASE}/${file}`, entries, parent);
+    loadModelBatch(`${MODEL_BASE}/${file}`, entries, parent, undefined, 0, pool, settle);
   }
 }
