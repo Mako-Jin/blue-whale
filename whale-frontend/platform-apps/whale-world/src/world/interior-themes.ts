@@ -76,6 +76,13 @@ export interface InteriorTheme {
   lamp: number;
   /** 环境光色 */
   ambient: number;
+  /**
+   * 灯的亮度系数（缺省 1 = 与全城一致）。
+   *
+   * <p>留给"这殿该更暗一点"的殿（观星台、书库深处）：改一个数，不必动几何或加灯。
+   * 只缩放拨亮那一档，拨暗仍是"暂时不要光"。合法区间 0.4–2，越界在校验里报。</p>
+   */
+  brightness?: number;
 }
 
 const ZONE_DEFAULTS: Record<InteriorZone, Pick<InteriorTheme, 'carpet' | 'lamp' | 'ambient'>> = {
@@ -90,7 +97,7 @@ function make(
   hint: string,
   props: InteriorPropKind[],
   backdrop: InteriorBackdrop,
-  overrides: Partial<Pick<InteriorTheme, 'carpet' | 'lamp' | 'ambient'>> = {},
+  overrides: Partial<Pick<InteriorTheme, 'carpet' | 'lamp' | 'ambient' | 'brightness'>> = {},
 ): InteriorTheme {
   return { key, zone, hint, props, backdrop, ...ZONE_DEFAULTS[zone], ...overrides };
 }

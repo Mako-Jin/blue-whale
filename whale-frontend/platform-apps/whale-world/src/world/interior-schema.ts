@@ -145,6 +145,14 @@ export function validateInteriorTheme(tableKey: string, theme: InteriorTheme): s
   if (!BACKDROPS.has(theme.backdrop)) {
     issues.push(`${tableKey}: 未登记的门外背景「${theme.backdrop}」`);
   }
+  if (theme.brightness !== undefined) {
+    const b = theme.brightness;
+    if (!Number.isFinite(b) || b < BRIGHTNESS_RANGE.min || b > BRIGHTNESS_RANGE.max) {
+      issues.push(
+        `${tableKey}: brightness=${String(b)} 超出 ${BRIGHTNESS_RANGE.min}–${BRIGHTNESS_RANGE.max}`,
+      );
+    }
+  }
   for (const field of ['carpet', 'lamp', 'ambient'] as const) {
     if (!isHexColor(theme[field])) {
       issues.push(`${tableKey}: ${field}=${String(theme[field])} 不是合法颜色（应为 0x000000–0xffffff 的整数）`);
@@ -160,4 +168,58 @@ export function validateInteriorTable(table: Record<string, InteriorTheme>): str
     issues.push(...validateInteriorTheme(key, theme));
   }
   return issues;
+}
+
+/* ------------------------------------------------------------------ 灯 */
+
+/**
+ * 灯架：两档（拨亮 / 拨暗）各三个亮度 + 灯罩自发光。
+ *
+ * <p>数值是 P4.6「可互动家具」定下来的：灯架点光 92、屏风洗墙 72、环境光 0.85；
+ * 拨暗时点光与洗墙归零、环境光降到 0.3——不是全黑，暗下来仍要看得见路。</p>
+ */
+export interface LightRig {
+  on: { lamp: number; wash: number; ambient: number; shade: number };
+  off: { lamp: number; wash: number; ambient: number; shade: number };
+}
+
+/**
+ * 默认灯架 = 所有殿共用的那套亮度。
+ *
+ * <p>「这殿该更暗」不该靠改几何或加灯，而该改主题里的 `brightness`：这里把它乘上去，
+ * 得到这一殿真正要用的两档。</p>
+ */
+export const DEFAULT_LIGHT_RIG: LightRig = {
+  on: { lamp: 92, wash: 72, ambient: 0.85, shade: 1.5 },
+  off: { lamp: 0, wash: 0, ambient: 0.3, shade: 0.08 },
+};
+
+/** 亮度系数的合法区间：低于 0.4 会看不见家具，高于 2 会把墙照爆 */
+export const BRIGHTNESS_RANGE = { min: 0.4, max: 2 } as const;
+
+/** 把主题里的亮度系数夹进合法区间；缺省 / 非法一律按 1（= 与今天完全一致） */
+export function resolveBrightness(theme: InteriorTheme): number {
+  const raw = theme.brightness;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return 1;
+  return Math.min(BRIGHTNESS_RANGE.max, Math.max(BRIGHTNESS_RANGE.min, raw));
+}
+
+/**
+ * 这一殿真正要用的灯架。
+ *
+ * <p>只缩放**拨亮**那一档：拨暗是"我暂时不要光"，不该因为某殿更亮就跟着变亮。
+ * 灯罩自发光同乘，否则灯罩会亮着但照不亮东西，看着像贴纸。</p>
+ */
+export function interiorLightRig(theme: InteriorTheme): LightRig {
+  const k = resolveBrightness(theme);
+  if (k === 1) return DEFAULT_LIGHT_RIG;
+  return {
+    on: {
+      lamp: DEFAULT_LIGHT_RIG.on.lamp * k,
+      wash: DEFAULT_LIGHT_RIG.on.wash * k,
+      ambient: DEFAULT_LIGHT_RIG.on.ambient * k,
+      shade: DEFAULT_LIGHT_RIG.on.shade * k,
+    },
+    off: DEFAULT_LIGHT_RIG.off,
+  };
 }

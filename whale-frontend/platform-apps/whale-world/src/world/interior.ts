@@ -34,7 +34,7 @@ import { buildThemeProps, type PropMaterials } from './interior-props';
 import { BACKDROP_SIZE, paintInteriorBackdrop } from './interior-backdrop';
 import { createInteriorCourt } from './interior-court';
 import { getUiLanguage } from './uiLang';
-import { interiorLook } from './interior-schema';
+import { DEFAULT_LIGHT_RIG, interiorLightRig, interiorLook } from './interior-schema';
 
 /**
  * 厅堂驻地：城池上空、且水平方向远离所有碰撞盒。
@@ -741,18 +741,18 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
     shade.position.set(lx, 3.6, lz);
     group.add(shade);
 
-    const light = new THREE.PointLight(0xffc07a, 92, 20, 1.7);
+    const light = new THREE.PointLight(0xffc07a, DEFAULT_LIGHT_RIG.on.lamp, 20, 1.7);
     light.position.set(lx, 3.6, lz);
     group.add(light);
     lampLights.push(light);
   }
   /* 屏风洗墙灯：从上方偏前打向屏面。不开阴影——室内一盏阴影灯就够贵，
      而屏面是 CSS3D（不参与光照），照亮的是它背后的墙与座。 */
-  const wash = new THREE.PointLight(0xffd7a8, 72, 18, 1.8);
+  const wash = new THREE.PointLight(0xffd7a8, DEFAULT_LIGHT_RIG.on.wash, 18, 1.8);
   wash.position.set(0, 5.2, INTERIOR_SCREEN.z + 1.6);
   group.add(wash);
   /* 环境光：把暗部抬起来。室内没有天光，纯点光会让梁下与墙角全黑 */
-  const ambient = new THREE.AmbientLight(0xffe7c8, 0.85);
+  const ambient = new THREE.AmbientLight(0xffe7c8, DEFAULT_LIGHT_RIG.on.ambient);
   group.add(ambient);
 
   /* ---------------------------------------------------------------- 主题陈设组 */
@@ -911,13 +911,17 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   }
 
   /** 拨亮 / 拨暗：只动两盏灯架点光、洗墙灯、环境光与灯罩自发光 */
+  /* 两档亮度取自当前殿的灯架（interior-schema.ts，P5.1 第二片）：主题里写 brightness
+     就能让某殿整体更暗，不必改几何或加灯。还没 present 过时按兜底殿 = 默认灯架。 */
   function setLights(on: boolean): void {
+    const rig = interiorLightRig(currentTheme ?? interiorTheme(''));
+    const level = on ? rig.on : rig.off;
     for (const light of lampLights) {
-      light.intensity = on ? 92 : 0;
+      light.intensity = level.lamp;
     }
-    wash.intensity = on ? 72 : 0;
-    ambient.intensity = on ? 0.85 : 0.3;
-    lampMat.emissiveIntensity = on ? 1.5 : 0.08;
+    wash.intensity = level.wash;
+    ambient.intensity = level.ambient;
+    lampMat.emissiveIntensity = level.shade;
   }
 
   return {

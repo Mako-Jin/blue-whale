@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { INTERIOR_THEMES, interiorTheme } from './interior-themes';
 import type { InteriorTheme } from './interior-themes';
 import {
+  BRIGHTNESS_RANGE,
+  DEFAULT_LIGHT_RIG,
   INTERIOR_BACKDROPS,
+  interiorLightRig,
   interiorLook,
+  resolveBrightness,
   isHexColor,
   validateInteriorTable,
   validateInteriorTheme,
@@ -185,5 +189,60 @@ describe('validateInteriorTable', () => {
   it('背景白名单与类型同源：8 种，无重复', () => {
     expect(INTERIOR_BACKDROPS).toHaveLength(8);
     expect(new Set(INTERIOR_BACKDROPS).size).toBe(8);
+  });
+});
+
+describe('灯架（P5.1 第二片）', () => {
+  it('默认灯架就是今天在用的那套数字', () => {
+    // 这几个数是 P4.6「可互动家具」定的：改它等于改全城的殿内亮度
+    expect(DEFAULT_LIGHT_RIG.on).toEqual({ lamp: 92, wash: 72, ambient: 0.85, shade: 1.5 });
+    expect(DEFAULT_LIGHT_RIG.off).toEqual({ lamp: 0, wash: 0, ambient: 0.3, shade: 0.08 });
+  });
+
+  it('没写 brightness 的殿拿到的就是默认灯架本体（不是等价副本）', () => {
+    const theme = realTheme();
+    expect(theme.brightness).toBeUndefined();
+    expect(interiorLightRig(theme)).toBe(DEFAULT_LIGHT_RIG);
+  });
+
+  it('写了 brightness 就按系数缩放拨亮那一档', () => {
+    const rig = interiorLightRig({ ...realTheme(), brightness: 0.5 });
+    expect(rig.on.lamp).toBe(46);
+    expect(rig.on.wash).toBe(36);
+    expect(rig.on.ambient).toBeCloseTo(0.425, 5);
+    // 灯罩自发光同乘：否则灯罩亮着却照不亮东西，看着像贴纸
+    expect(rig.on.shade).toBeCloseTo(0.75, 5);
+  });
+
+  it('拨暗那一档不跟着缩放（"暂时不要光"不该因为某殿更亮而变亮）', () => {
+    const rig = interiorLightRig({ ...realTheme(), brightness: 1.6 });
+    expect(rig.off).toBe(DEFAULT_LIGHT_RIG.off);
+  });
+
+  it('亮度系数夹进合法区间，越界与非法值按 1 处理', () => {
+    expect(resolveBrightness({ ...realTheme(), brightness: 5 })).toBe(BRIGHTNESS_RANGE.max);
+    expect(resolveBrightness({ ...realTheme(), brightness: 0.01 })).toBe(BRIGHTNESS_RANGE.min);
+    expect(resolveBrightness({ ...realTheme(), brightness: Number.NaN })).toBe(1);
+    expect(resolveBrightness(realTheme())).toBe(1);
+  });
+
+  it('32 座殿都能解析出两档灯架，且拨暗时点光与洗墙一定是 0', () => {
+    for (const [key, theme] of Object.entries(INTERIOR_THEMES)) {
+      const rig = interiorLightRig(theme);
+      expect(rig.on.lamp, key).toBeGreaterThan(0);
+      expect(rig.off.lamp, key).toBe(0);
+      expect(rig.off.wash, key).toBe(0);
+      // 拨暗不是全黑：环境光留一点，仍要看得见路
+      expect(rig.off.ambient, key).toBeGreaterThan(0);
+    }
+  });
+
+  it('brightness 越界在校验里报（而不是等到 dial 出来一块黑）', () => {
+    const issues = validateInteriorTheme('shushu-hall', broken({ brightness: 3 }));
+    expect(issues.join('\n')).toContain('brightness');
+  });
+
+  it('brightness 合法时不报', () => {
+    expect(validateInteriorTheme('shushu-hall', broken({ brightness: 0.8 }))).toEqual([]);
   });
 });

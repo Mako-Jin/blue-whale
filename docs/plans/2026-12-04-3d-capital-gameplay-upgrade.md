@@ -542,6 +542,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 53 | `city-hall-focus.ts` | 进厅选厅：只认已开卡的殿（没开卡跳过而不是回第一厅）、返回**卡片序号**（不是宫殿序号，前提是 `mapHallData` 保序）、卡片键名与位置都现取 | ✅ 已拆（含 `city-hall-focus.test.ts` 11 例；`city.ts` 2,445 → 2,439；`world-datahall-smoke` ALL PASS，另验三坊各开对厅；2026-12-08） |
 | 54 | `city-season-tint.ts` | 换季染色：逐棵重染树冠 + **显式置脏**（漏了 GPU 不重传、树冠永远停在旧季色）+ `instanceColor` 首次为 null 不抛 + 地面换季色；临时色由调用方常驻复用 | ✅ 已拆（含 `city-season-tint.test.ts` 9 例，事件序 `set:0→set:1→dirty:true` 逐项比对；`city.ts` 2,439 → 2,437；`world-calendar-sync` 全过 + 春/冬像素统计确认染色生效；2026-12-08） |
 | 55 | `interior-schema.ts`（P5.1 第一片） | 内景契约层：`ZONE_STYLES` 分区风格（庭院四色 + 格扇色）、`interiorLook()` 合成完整配色、七类配置校验（key/表键一致、陈设白名单与去重、颜色合法…） | ✅ 已拆（含 `interior-schema.test.ts` 22 例；`interior.ts` 删掉 `COURT_COLORS` 与三元表达式，1,086 → 1,077，视觉零变化；`world-indoor-smoke` 19 项全过；2026-12-08） |
+| 56 | `interior-schema` 灯架（P5.1 第二片） | `DEFAULT_LIGHT_RIG` 两档灯架 + `interiorLightRig()` 按主题 `brightness` 缩放拨亮档（拨暗不缩放）+ 系数夹紧与校验 | ✅ 已完成（单测补到 30 例；32 条主题一条未改、视觉不变；`interior.ts` 三处光源与 `setLights()` 改吃灯架；`world-indoor-smoke` 19 项全过；2026-12-08） |
 
 每拆一块都以「新模块无 `@ts-nocheck` + 全量 test/build/lint 通过」为收口；
 `city.ts` 的类型开关已全部摘除（第 47 片），**余下的目标是 <2,000 行**：下一批拆「建城装配段」
