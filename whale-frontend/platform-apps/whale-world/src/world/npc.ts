@@ -520,8 +520,14 @@ export const NPCS: NpcDef[] = [...BASE_NPCS, ...DISTRICT_NPCS];
  * 这个距离下没人会盯伞骨。真正要避免的是"雨天城里七个人全在淋雨"。</p>
  *
  * <p>高度按 avatar 的头部位置定（头顶约 2.9m，伞面中心 2.62m 正好罩住肩以上）。</p>
+ *
+ * @param geos 伞面与伞杆的几何。全城 25 把伞同形，由 {@link createNpcs} 建一次
+ *   传进来共用——每把伞各建一份的话就是 50 份同样形状（P5.3 第十一片收的）
  */
-function makeUmbrella(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[] } {
+function makeUmbrella(geos: { canopy: THREE.BufferGeometry; shaft: THREE.BufferGeometry }): {
+  group: THREE.Group;
+  mats: THREE.MeshStandardMaterial[];
+} {
   const group = new THREE.Group();
   const canopyMat = new THREE.MeshStandardMaterial({
     color: 0x24313d,
@@ -539,9 +545,9 @@ function makeUmbrella(): { group: THREE.Group; mats: THREE.MeshStandardMaterial[
     opacity: 0,
     depthWrite: false,
   });
-  const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.04, 0.46, 14, 1, true), canopyMat);
+  const canopy = new THREE.Mesh(geos.canopy, canopyMat);
   canopy.position.y = 2.62;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.5, 6), shaftMat);
+  const shaft = new THREE.Mesh(geos.shaft, shaftMat);
   shaft.position.y = 1.92;
   group.add(canopy, shaft);
   group.visible = false;
@@ -567,6 +573,13 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
   let viewerSet = false;
   const CULL_SQ = 58 * 58;
 
+  /* 伞面/伞杆全城同形：建两份给 25 把伞共用，随本系统一起销毁。
+     不放到模块顶层——那会跨 qiankun 卸载泄漏（模块不重载，几何却已被 sweep 释放）。 */
+  const umbrellaGeos = {
+    canopy: new THREE.ConeGeometry(1.04, 0.46, 14, 1, true),
+    shaft: new THREE.CylinderGeometry(0.028, 0.028, 1.5, 6),
+  };
+
   for (const def of list) {
     const params: AvatarParams = { ...DEFAULT_AVATAR, name: def.name, ...def.appearance };
     const handle = createAvatar(params);
@@ -575,7 +588,7 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
     handle.group.position.copy(pos);
     handle.group.rotation.y = def.yaw ?? 0;
     // 伞挂在人物 group 上：人物转身、走路，伞跟着，不必单独维护朝向
-    const umbrella = makeUmbrella();
+    const umbrella = makeUmbrella(umbrellaGeos);
     handle.group.add(umbrella.group);
     umbrellas.push(umbrella);
     group.add(handle.group);
@@ -696,12 +709,10 @@ export function createNpcs(list: NpcDef[] = NPCS): NpcSystem {
         for (const mat of umbrella.mats) {
           mat.dispose();
         }
-        for (const child of [...umbrella.group.children]) {
-          if (child instanceof THREE.Mesh) {
-            child.geometry.dispose();
-          }
-        }
       }
+      /* 伞面/伞杆是 25 把伞共用的那两份（`umbrellaGeos`），整系统销毁时才收 */
+      umbrellaGeos.canopy.dispose();
+      umbrellaGeos.shaft.dispose();
       umbrellas.length = 0;
       runtimes.length = 0;
     },

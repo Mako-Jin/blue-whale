@@ -18,6 +18,7 @@
  * （`city.ts` 的 `disposed` 标记）负责。</p>
  */
 import * as THREE from 'three';
+import { isPooledAvatarGeometry, releaseAvatarGeometryPool } from './avatar';
 
 /** 任何带 `dispose()` 的子模块。 */
 export interface Disposable {
@@ -102,6 +103,9 @@ export function disposeCity(t: CityTeardown): void {
 
   // ② 场景图 sweep：几何 / 材质 / 贴图逐个释放，然后清空子节点
   sweepScene(t.scene);
+  // 人物几何是全城共用的池（avatar.ts），sweep 故意跳过它——这里统一收，
+  // 否则「退出再进」会拿到一批已释放的球体，表现是人物只剩一层壳
+  releaseAvatarGeometryPool();
 
   // ③ 后处理与烘焙环境贴图，最后才是渲染器
   t.postfx.dispose();
@@ -137,6 +141,9 @@ export function sweepScene(scene: THREE.Scene): void {
 
   for (const tex of texs) tex.dispose();
   for (const mat of mats) mat.dispose();
-  for (const geo of geos) geo.dispose();
+  for (const geo of geos) {
+    // 人物几何来自共享池（avatar.ts）：它不归场景图所有，由 disposeCity 收池
+    if (!isPooledAvatarGeometry(geo)) geo.dispose();
+  }
   scene.clear();
 }
