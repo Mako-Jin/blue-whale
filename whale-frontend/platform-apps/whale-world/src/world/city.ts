@@ -134,6 +134,7 @@ import { installClimateProbes } from './city-debug-climate';
 import { installRoamProbes } from './city-debug-roam';
 import { installIndoorProbes } from './city-debug-indoor';
 import { installQuestProbes } from './city-debug-quests';
+import { installActorProbes } from './city-debug-actors';
 import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
@@ -2586,6 +2587,17 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       labels: () => npcLabels.els,
       syncUi: () => questUi.sync(),
     });
+    /* NPC / 导览 / 问话探针（P5.2 第四十五片）：搬进 city-debug-actors.ts。
+       NPC 是巡逻的，坐标必须现问；两条坐标探针共用同一份字段口径。 */
+    installActorProbes(window as unknown as Record<string, unknown>, {
+      npcs,
+      guide,
+      guideStops: GUIDE_STOPS,
+      talkToPet,
+      npcChat: () => npcChat,
+      npcPersona,
+      chatPanel: () => document,
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2614,62 +2626,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       stageGain: audio.stageGain(),
     });
     window.__bwwSound = () => toggleSound();
-    /* NPC 坐标：e2e 要"走到韩五身边按 F"，而他是巡逻的，位置不固定 */
-    window.__bwwNpcs = () =>
-      npcs.list.map((n) => ({
-        id: n.def.id,
-        name: n.def.name,
-        x: Number(n.pos.x.toFixed(2)),
-        z: Number(n.pos.z.toFixed(2)),
-      }));
-    /* 导览探针：读进度与当前目标，以及不按键直接开始（e2e 走完整条路线用） */
-    window.__bwwGuide = () => {
-      const s = guide.status();
-      return {
-        active: s.active,
-        index: s.index,
-        total: s.total,
-        name: s.name,
-        targetX: Number(s.targetX.toFixed(2)),
-        targetZ: Number(s.targetZ.toFixed(2)),
-        done: s.done,
-      };
-    };
-    window.__bwwGuideStops = () =>
-      GUIDE_STOPS.map((s) => ({ nodeKey: s.nodeKey, name: s.name, x: s.x, z: s.z }));
-    /* 问话链路探针：定位到某个 NPC 身旁（真实走 F 键的邻近判定），或直接点名要问谁 */
-    window.__bwwNpcAt = (id: string) => {
-      const npc = npcs.list.find((n) => n.def.id === id) ?? null;
-      if (!npc) {
-        return null;
-      }
-      return {
-        id: npc.def.id,
-        name: npc.def.name,
-        x: Number(npc.pos.x.toFixed(2)),
-        z: Number(npc.pos.z.toFixed(2)),
-      };
-    };
-    window.__bwwTalk = (id: string) => {
-      if (id === 'pet-whale') {
-        talkToPet();
-        return true;
-      }
-      const npc = npcs.list.find((n) => n.def.id === id);
-      if (!npc) {
-        return false;
-      }
-      npcChat?.open(npcPersona(npc.def));
-      return true;
-    };
-    window.__bwwAsk = (text: string) => {
-      npcChat?.ask(text);
-    };
-    window.__bwwChatLog = () =>
-      Array.from(document.querySelectorAll('#bww-chat-panel .bww-chat-msg')).map((el) => ({
-        who: el.className.includes('is-me') ? 'me' : 'npc',
-        text: el.textContent ?? '',
-      }));
   }
 
   function dispose() {

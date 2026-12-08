@@ -58,9 +58,14 @@ const hudVisible = () => page.evaluate(
 
 /* ---- 站点表 ---- */
 const stops = await page.evaluate(() => window.__bwwGuideStops());
-// S1 城郭扩容后站点表 = 十二坊 + 数枢殿 = 13 站；判据改成"末站是数枢殿"，
-// 而不是写死第 9 站——写死下标的那版在扩容后一直在报"最后一站是将作监"。
-ok(stops.length === 13, `站点共 13 站（十二坊 + 数枢殿，实际 ${stops.length}）`);
+// 站点表随城郭扩容在长（十二坊 → 内城坊 → 数枢殿收尾），所以**不写死站数**：
+// 钉"末站是数枢殿""站名不重复""至少覆盖十二坊"这三条不变量。
+// （写死第 9 站的那版曾在扩容后一直报"最后一站是将作监"。）
+ok(stops.length >= 13, `站点覆盖十二坊 + 数枢殿（实际 ${stops.length} 站）`);
+ok(
+  new Set(stops.map((s) => s.nodeKey)).size === stops.length,
+  `站点不重复（${stops.length} 个 nodeKey 全唯一）`,
+);
 const lastStop = stops[stops.length - 1];
 ok(lastStop?.nodeKey === 'shushu-hall', `最后一站是数枢殿（${lastStop?.name}）`);
 
@@ -134,7 +139,9 @@ await page.evaluate(() => window.__bwwWarp(0, 100));
 await page.waitForTimeout(300);
 const beforeWalk = await page.evaluate(() => window.__bwwDebug());
 await page.keyboard.down('w');
-await page.waitForTimeout(2500);
+/* 按住 6 秒而不是 2.5 秒：软渲染 1~2fps，dt 又被主循环钳在 0.05s，
+   2.5 秒墙钟只推进两三帧、位移 0.4m 上下，正好压在判据线上来回跳。 */
+await page.waitForTimeout(6000);
 await page.keyboard.up('w');
 await page.waitForTimeout(250);
 const afterWalk = await page.evaluate(() => window.__bwwDebug());
