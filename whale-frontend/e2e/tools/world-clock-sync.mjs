@@ -13,6 +13,9 @@
 import { chromium } from '@playwright/test';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8125/world/';
+/** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
+    否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
+const SEP = BASE.includes('?') ? '&' : '?';
 
 const readClock = (page) => page.locator('#bww-hud-time').innerText();
 /** "午时 · 12:34" -> 754 分钟（0..1439） */
@@ -39,7 +42,7 @@ const ok = (cond, msg) => {
 };
 
 try {
-  await page.goto(`${BASE}?debug=1&guest=1`, { waitUntil: 'load' });
+  await page.goto(`${BASE}${SEP}debug=1&guest=1`, { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.__bwwPerf === 'function', { timeout: 60000 });
   await page.waitForTimeout(3000);
 

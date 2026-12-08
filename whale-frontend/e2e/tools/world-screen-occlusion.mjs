@@ -28,7 +28,10 @@ await page.addInitScript(() => {
 /* BASE 默认用 8125 的预览服；`?debug=1&guest=1` 让脚本在没有后端的机器上
    也能进场景（它比的是像素，不是鉴权）。 */
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/';
-await page.goto(BASE + '?debug=1&guest=1&weather=clear', { waitUntil: 'load', timeout: 60000 });
+/** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
+    否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
+const SEP = BASE.includes('?') ? '&' : '?';
+await page.goto(BASE + SEP + 'debug=1&guest=1&weather=clear', { waitUntil: 'load', timeout: 60000 });
 await page.waitForTimeout(8000);
 
 await page.evaluate(() => {

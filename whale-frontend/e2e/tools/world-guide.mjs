@@ -14,6 +14,9 @@
 import { chromium } from '@playwright/test';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/';
+/** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
+    否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
+const SEP = BASE.includes('?') ? '&' : '?';
 
 let passed = 0;
 let failed = 0;
@@ -46,7 +49,7 @@ await page.addInitScript(() => {
   );
 });
 
-await page.goto(`${BASE}?debug=1`, { waitUntil: 'load' });
+await page.goto(`${BASE}${SEP}debug=1`, { waitUntil: 'load' });
 await page.waitForTimeout(5000);
 
 const guideState = () => page.evaluate(() => window.__bwwGuide());

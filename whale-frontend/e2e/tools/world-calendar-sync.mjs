@@ -16,6 +16,9 @@
 import { chromium } from '@playwright/test';
 
 const BASE = process.env.BASE || 'http://127.0.0.1:8125/world/';
+/** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
+    否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
+const SEP = BASE.includes('?') ? '&' : '?';
 const SEASONS = ['春', '夏', '秋', '冬'];
 const WEATHER = ['晴', '雨', '雪', '雾'];
 
@@ -53,7 +56,7 @@ const clickPlaque = async (action) => {
 try {
   /* ---------------------------------------------------------- [1] 进城即现实 */
   console.log('\n[1] 进城：季候与天象跟随现实');
-  await page.goto(`${BASE}?debug=1&guest=1`, { waitUntil: 'load' });
+  await page.goto(`${BASE}${SEP}debug=1&guest=1`, { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.__bwwClimate === 'function', { timeout: 60000 });
   await page.waitForTimeout(2600);
 
@@ -129,7 +132,7 @@ try {
 
   /* ------------------------------------------- [6] URL 参数 = 确定的调试场景 */
   console.log('\n[6] ?season=冬&weather=雪：直接钉住，调试场景可复现');
-  await page.goto(`${BASE}?debug=1&guest=1&season=%E5%86%AC&weather=%E9%9B%AA`, {
+  await page.goto(`${BASE}${SEP}debug=1&guest=1&season=%E5%86%AC&weather=%E9%9B%AA`, {
     waitUntil: 'load',
   });
   await page.waitForFunction(() => typeof window.__bwwClimate === 'function', { timeout: 60000 });

@@ -18,6 +18,9 @@
 import { chromium } from '@playwright/test';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/';
+/** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
+    否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
+const SEP = BASE.includes('?') ? '&' : '?';
 const TOKEN = process.env.TOKEN ?? '';
 /** 八个业务系统的一级前缀 */
 const BUSINESS = /^\/(erp|mes|oa|crm|lms|mall|doc|alert|monitor)(\/|$)/;
@@ -63,7 +66,7 @@ async function open(browser, token) {
     }
     localStorage.setItem('bww.avatar.v1', JSON.stringify(avatar));
   }, [token, AVATAR]);
-  await page.goto(`${BASE}?debug=1`, { waitUntil: 'load' });
+  await page.goto(`${BASE}${SEP}debug=1`, { waitUntil: 'load' });
   // 等 3D 起来 + 一轮刷新收敛（每路独立 8 秒超时，留足余量）
   await page.waitForTimeout(15000);
   return { page, hits };

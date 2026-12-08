@@ -25,6 +25,9 @@ import { chromium } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8124/world/';
+/** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
+    否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
+const SEP = BASE.includes('?') ? '&' : '?';
 const OUT = process.env.OUT ?? 'tmp/view-modes';
 mkdirSync(OUT, { recursive: true });
 
@@ -48,7 +51,7 @@ const check = (cond, label) => {
   if (!cond) fails.push(label);
 };
 
-await page.goto(`${BASE}?debug=1&guest=1&weather=clear`, { waitUntil: 'domcontentloaded' });
+await page.goto(`${BASE}${SEP}debug=1&guest=1&weather=clear`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => typeof window.__bwwView === 'function', { timeout: 30000 });
 await page.waitForTimeout(2200);
 /* 「录名入城」面板在首次进场景默认打开，且是全屏 pointer-events:auto：
