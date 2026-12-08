@@ -131,6 +131,7 @@ import { installCameraProbes } from './city-debug-camera';
 import { installScreenProbes } from './city-debug-screens';
 import { installHallProbes } from './city-debug-halls';
 import { installClimateProbes } from './city-debug-climate';
+import { installRoamProbes } from './city-debug-roam';
 import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
@@ -2540,6 +2541,26 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       refreshToolbarLabels,
       writeLiveWeatherPref,
     });
+    /* 走位 / 地标 / 城图 / 寻路探针（P5.2 第四十二片）：搬进 city-debug-roam.ts。
+       传送先掐自动行走、最近门楼用真实坐标现算这两条口径写进模块。 */
+    installRoamProbes(window as unknown as Record<string, unknown>, {
+      player,
+      cancelAutoWalk: () => cancelAutoWalk(null),
+      freeRoam: (on) => {
+        freeRoam = on;
+      },
+      gates: GATE_TOWERS,
+      nearestGate,
+      hintEl: () => portalHint,
+      panelEl: () => portalPanel,
+      minimap,
+      nav,
+      blockers: BLOCKERS,
+      autoWalk,
+      setWalkTarget,
+      marker,
+      showMarker,
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2555,94 +2576,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
     /* 画质档 / 性能 / 阴影 / 场景构成十支探针已在上面 installRenderProbes 挂好
        （P5.2 第三十六片，实现见 city-debug-render.ts）。 */
-    /* 出城探针（视觉合并批4）：门楼外立面/城外河道的机位都被 OUTER-4 的钳位
-     * 挡住，截图脚本必须先开这个。只在 ?debug=1 下存在。 */
-    window.__bwwFreeRoam = (v: boolean) => {
-      freeRoam = Boolean(v);
-    };
     /* 喊话探针：不经过 UI 直接发一句（验证通道），以及读当前屏幕上的气泡 */
     window.__bwwSay = (text: string) => channel.say(text);
     window.__bwwSpeeches = () =>
       [...document.querySelectorAll('#bww-speech .bww-speech')].map((el) => el.textContent ?? '');
-    window.__bwwWarp = (x: number, z: number) => {
-      // 传送式挪位会作废现有路径，先停掉自动行走，否则会朝旧目标倒着走回去
-      cancelAutoWalk(null);
-      player.speed = 0;
-      player.pos.set(x, 0, z);
-    };
-    /* 城门楼地标探针（S5/T5.10）：地标表、脚下最近的门楼、以及提示条当前文案。
-       门楼没有内页，能自动验的只有"认得出 + 说明没骗人"这两件事。 */
-    window.__bwwLandmarks = () => ({
-      gates: GATE_TOWERS.map((gate) => ({
-        nodeKey: gate.nodeKey,
-        name: gate.name,
-        tier: gate.tier,
-        landmark: gate.landmark,
-        x: gate.x,
-        z: gate.z,
-        gateHalf: gate.gateHalf,
-      })),
-      // 用玩家真实坐标算，而不是复用每帧缓存：e2e 的 warp 与下一帧之间可能还没跑
-      near: (() => {
-        const hit = nearestGate(player.pos.x, player.pos.z);
-        return hit
-          ? {
-              nodeKey: hit.spec.nodeKey,
-              name: hit.spec.name,
-              distance: Number(hit.distance.toFixed(2)),
-            }
-          : null;
-      })(),
-      hint: {
-        shown: portalHint.classList.contains('bww-show'),
-        text: (portalHint.textContent ?? '').replace(/\s+/g, ' ').trim(),
-      },
-      panelOpen: portalPanel.classList.contains('bww-open'),
-    });
-    /* 城图派生尺度：断言"城图 = 布局数据"，不去读画布像素（软渲染下像素不可靠） */
-    window.__bwwMinimap = () => ({
-      ...(minimap.geometry() ?? {}),
-      visible: minimap.visible(),
-    });
-    /* 导航探针：某个世界坐标"格网说能走"与"实际会被推出"是不是一致的。
-
-       这两个判断用的是同一批碰撞盒，但**格网是轴对齐近似、碰撞按真实旋转盒**，
-       所以角落上可能出现"格网放行、人却被顶住"的格子——A* 会把路走到那种格上，
-       角色顶着墙推不进去，最后放弃在路中间。跑长距离走位失败时先问这个探针：
-       `grid:true` 且 `hits` 非空就是这类格子。 */
-    window.__bwwNav = (x: number, z: number) => {
-      const hits: string[] = [];
-      for (const [index, box] of BLOCKERS.entries()) {
-        const yaw = (box as { yaw?: number }).yaw ?? 0;
-        const dx = x - box.x;
-        const dz = z - box.z;
-        const cos = Math.cos(-yaw);
-        const sin = Math.sin(-yaw);
-        const lx = dx * cos - dz * sin;
-        const lz = dx * sin + dz * cos;
-        if (Math.abs(lx) <= box.hx + 0.55 && Math.abs(lz) <= box.hz + 0.55) {
-          hits.push(
-            `${index}:${(box as { kind?: string }).kind ?? '?'}@${box.x.toFixed(1)},${box.z.toFixed(1)}`,
-          );
-        }
-      }
-      return { x, z, grid: nav.walkable(x, z), hits };
-    };
-    /* 自动寻路探针：读状态，以及不经鼠标直接设目标（单独验算路） */
-    window.__bwwPath = () => ({
-      active: autoWalk.active,
-      index: autoWalk.index,
-      total: autoWalk.points.length,
-      goalX: Number(autoWalk.goal.x.toFixed(2)),
-      goalZ: Number(autoWalk.goal.z.toFixed(2)),
-      nextX: autoWalk.points[autoWalk.index]
-        ? Number(autoWalk.points[autoWalk.index].x.toFixed(2))
-        : null,
-      nextZ: autoWalk.points[autoWalk.index]
-        ? Number(autoWalk.points[autoWalk.index].z.toFixed(2))
-        : null,
-    });
-    window.__bwwWalkTo = (x: number, z: number) => setWalkTarget(x, z);
     /* 殿内探针（S9）：进出殿是 400 米瞬移，截图与 e2e 都靠它定位与断言。
        不带 nodeKey 时按"离玩家最近的殿"入殿，方便脚本用 warp 定位后直接进。 */
     window.__bwwIndoor = () => ({
@@ -2697,16 +2634,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return true;
     };
     window.__bwwExitHall = () => exitHall();
-    /* 目的地水波纹探针：e2e 断言"点了有回执、到了就消失"。视觉对不对仍需人眼，但
-       "根本没画出来"这种失败必须能被自动抓到。 */
-    window.__bwwMarker = () => marker.state();
-    /* 把标记钉在指定点：外观走查/截图用（正常玩要它随抵达淡出，所以只在 debug 下开） */
-    window.__bwwMarkerShow = (x: number, z: number) => {
-      showMarker(x, z);
-      marker.hold(true);
-      return true;
-    };
-    window.__bwwMarkerRelease = () => marker.hold(false);
     /* 声景探针：e2e 无法"听"，只能读状态（是否解锁、是否静音）与脚下地面判定 */
     window.__bwwAudio = () => ({
       ready: audio.isReady(),

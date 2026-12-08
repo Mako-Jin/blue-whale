@@ -188,7 +188,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 待做项 | Phase 2 内城十二坊宅邸化 | 已完成（P2.1–P2.7 全部落地，2026-12-06） |
 | 待做项 | Phase 3 外城娱乐区与小玩法 | 接近收口（P3.1/P3.2/P3.3/P3.4/P3.5/P3.6/P3.7/P3.9 完成；P3.8 可选暂缓，2026-12-06） |
 | 待做项 | Phase 4 游戏化系统（任务 2.0、图鉴、NPC 作息、可上楼、殿内小地图） | 进行中（P4.1 殿门自动开合、P4.2 可上楼 / 殿内小地图 / 东耳房、P4.3 任务 2.0、P4.4 城印图鉴、P4.5 NPC 作息与灯会、P4.6 灯架与香炉完成，2026-12-06） |
-| 待做项 | Phase 5 技术重构与性能（数据驱动、拆分、懒加载） | 进行中（P5.2 已拆 41 片，`city.ts` 4,794 → 2,859；技术债门禁已转绿：`screenpage.ts` 空态卡片拆到 `screen-empty.ts` 后 2,564 → 2,525，基线同步收缩；新增真页面进出殿冒烟并接入 CI；殿内城市侧渲染剔除后 DC 1001→116、fps 32→49；渲染/性能十支探针拆到 `city-debug-render.ts`、工具栏分派与牌子文案拆到 `city-toolbar.ts`、取景/相机/射线九支探针拆到 `city-debug-camera.ts`、屏风页与屏上内容十支探针拆到 `city-debug-screens.ts`、数据厅与牌坊九支探针拆到 `city-debug-halls.ts`、历法天象六支探针拆到 `city-debug-climate.ts`，2026-12-08） |
+| 待做项 | Phase 5 技术重构与性能（数据驱动、拆分、懒加载） | 进行中（P5.2 已拆 42 片，`city.ts` 4,794 → 2,786；技术债门禁已转绿：`screenpage.ts` 空态卡片拆到 `screen-empty.ts` 后 2,564 → 2,525，基线同步收缩；新增真页面进出殿冒烟并接入 CI；殿内城市侧渲染剔除后 DC 1001→116、fps 32→49；渲染/性能十支探针拆到 `city-debug-render.ts`、工具栏分派与牌子文案拆到 `city-toolbar.ts`、取景/相机/射线九支探针拆到 `city-debug-camera.ts`、屏风页与屏上内容十支探针拆到 `city-debug-screens.ts`、数据厅与牌坊九支探针拆到 `city-debug-halls.ts`、历法天象六支探针拆到 `city-debug-climate.ts`、走位与地标十支探针拆到 `city-debug-roam.ts`，2026-12-08） |
 | 待做项 | Phase 6 验收清单、e2e、性能门禁 | 未开始 |
 | 已修正问题项 | 「内城像紫禁城」的表述纠正为「皇城像紫禁城，内城是坊市」 | 已澄清 |
 | 已修正问题项 | 「每座都能进去」不是待做项，代码已支持 31 个门槛 | 已澄清 |
@@ -528,6 +528,7 @@ P4.5 后更夫入夜巡城、货郎收摊、仪仗换守，不同时辰城里的
 | 39 | `city-debug-screens.ts` | 屏风页七支探针（读页状态 / 进出屏风 / 关收放 / 实体感计数 / 只留一面 / 注入演示数据）+ 屏上内容三支（影戏幕布 / 地面舆图 / 浑天仪） | ✅ 已拆（含 `city-debug-screens.test.ts` 9 例；`city.ts` 3,004 → 2,960；舆图坐标统一走世界坐标并有回归用例；`world-screen-solid` ALL PASS；2026-12-08） |
 | 40 | `city-debug-halls.ts` | 数据厅七支探针（厅状态 / 开关 / 切厅 / 导出卡面位图 / 演示数据）+ 牌坊两支（状态 / 面位图）；演示数据份数与单位口径入单测 | ✅ 已拆（含 `city-debug-halls.test.ts` 8 例；`city.ts` 2,960 → 2,909；`world-datahall-smoke` ALL PASS；2026-12-08） |
 | 41 | `city-debug-climate.ts` | 历法 / 天象 / 时段六支探针：来源三档（manual/live/auto）、钉季候与钉天象、真实天气开关、相位钉住 | ✅ 已拆（含 `city-debug-climate.test.ts` 12 例；`city.ts` 2,909 → 2,859；`world-clock-sync` 全过、`world-weather` 25 项全过；2026-12-08） |
+| 42 | `city-debug-roam.ts` | 走位十支探针：传送与出城钳位、门楼地标与提示条、城图派生尺度、格网 vs 碰撞一致性、寻路进度、目的地水波纹 | ✅ 已拆（含 `city-debug-roam.test.ts` 12 例；`city.ts` 2,859 → 2,786；`world-gate-smoke` 26 项、`world-marker-ripple` 全过；2026-12-08） |
 
 每拆一块都以「新模块无 `@ts-nocheck` + 全量 test/build/lint 通过」为收口；
 `city.ts` 目标仍是 <2,000 行，拆分期间不改变玩法与视觉。
