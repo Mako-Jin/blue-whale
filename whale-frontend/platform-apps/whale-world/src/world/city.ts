@@ -24,6 +24,7 @@ import { mountCharPanel } from './charpanel';
 import { createWorldBrain } from './brain';
 import { mountNpcChat } from './npcchat';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
+import { createCityMaterials, makeBox, makeMaterial } from './city-materials';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
@@ -34,7 +35,6 @@ import { frameGates } from './city-frame-gate';
 import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { groundAt, terrainHeight } from './terrain';
-import { scaleBoxUV } from './city-geometry';
 import { GATE_TOWERS, nearestGate } from './landmarks';
 import {
   CITY_GEOMETRY,
@@ -150,7 +150,7 @@ import { MODEL_BASE, mountSwapBatch } from './city-assets';
 import { createWhalePet } from './whale-pet';
 import { createCityAmbient } from './city-ambient';
 import { createCityWhale } from './city-whale';
-import { applyBrickMap, applyStoneMap, applyPlasterMap, plaqueTexture } from './textures';
+import { plaqueTexture } from './textures';
 import type { CharPanelHandle } from './charpanel';
 import type { AvatarParams } from './avatar';
 import type { NpcChatHandle } from './npcchat';
@@ -490,93 +490,37 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   const moonLight = new THREE.DirectionalLight(0x88a6ff, 0.0);
   scene.add(moonLight);
 
-  /* ------------------------------------------------------------------ 材质工厂 */
-  interface MatOptions {
-    roughness?: number;
-    metalness?: number;
-    emissive?: THREE.ColorRepresentation;
-    emissiveIntensity?: number;
-    transparent?: boolean;
-    opacity?: number;
-    side?: THREE.Side;
-    flat?: boolean;
-  }
-  const M = (color: number, opts: MatOptions = {}) =>
-    new THREE.MeshStandardMaterial({
-      color,
-      roughness: opts.roughness ?? 0.88,
-      metalness: opts.metalness ?? 0.02,
-      emissive: opts.emissive ?? 0x000000,
-      emissiveIntensity: opts.emissiveIntensity ?? 1,
-      transparent: opts.transparent ?? false,
-      opacity: opts.opacity ?? 1,
-      side: opts.side ?? THREE.FrontSide,
-      flatShading: opts.flat ?? false,
-    });
-
-  const matWall = M(0x8b8478, { roughness: 0.95 });
-  const matWallDark = M(0x6f695f, { roughness: 0.95 });
-  const matStone = M(0xd6cfbd, { roughness: 0.85 });
-  /* 门洞抱框/台明用的整石：比 matStone 暗两档。matStone 是给压顶、栏板这类小
-   * 构件做高光用的，整面用它在正午 IBL 下白得刺眼（批4 首轮实拍）。 */
-  const matAshlar = M(0xb9b09b, { roughness: 0.9 });
-  const matRoad = M(0x9a9384, { roughness: 0.98 });
-  const matRed = M(0x8f3a2c, { roughness: 0.8 });
-  const matRedDark = M(0x6b2a20, { roughness: 0.85 });
-  const matGold = M(0xc9a13a, { roughness: 0.45, metalness: 0.55 });
-  const matWood = M(0x5d3a25, { roughness: 0.9 });
-  /** 深色木作：长凳腿、影戏台框这类小件 */
-  const matWoodDark = M(0x3f2a1c, { roughness: 0.92 });
-  /** 坊内前庭的树冠：只给院中小树用，别拿去刷山体植被 */
-  const matLeaf = M(0x3f6b45, { roughness: 0.95 });
-  /* 外城四区地块（P3.1）：暖褐娱乐 / 青灰驿传 / 夜蓝观象 / 墨绿学园 */
-  const matZoneEntertain = M(0x7a4a3c, { roughness: 0.96 });
-  const matZoneCourier = M(0x4d5c66, { roughness: 0.96 });
-  const matZoneObserve = M(0x3f4c63, { roughness: 0.96 });
-  const matZoneAcademy = M(0x4f5d47, { roughness: 0.96 });
-  /* 皇城中轴专用：黄琉璃瓦与金水河水面。只在皇城序列里用，避免污染其他殿的配色 */
-  const matRoyalRoof = M(0x9c7426, { roughness: 0.58, metalness: 0.18 });
-  /** 皇城配殿绿琉璃：等级腰檐与配殿 GLB 同色 */
-  const matSideRoof = M(0x3c6b5a, { roughness: 0.55, metalness: 0.18 });
-  const matWater = M(0x2f5a66, {
-    roughness: 0.16,
-    metalness: 0.08,
-    transparent: true,
-    opacity: 0.74,
-  });
-  const matLantern = new THREE.MeshBasicMaterial({ color: 0xff5a3c });
-  const matLanternGlow = new THREE.MeshBasicMaterial({
-    color: 0xff6a3c,
-    transparent: true,
-    opacity: 0.16,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-
-  /* ---- 材质贴图（视觉合并批2，自 showcase 移植）----
-   * 纯色 MeshStandardMaterial 在 IBL+ACES 下大面积墙面是一块发光板：图不承担
-   * 颜色，只做 ±8% 的雨痕/霉斑/颗粒调制，颜色仍由材质 baseColor 给。
-   * matRoad 不挂图：环路 RingGeometry 的 UV 是圆盘映射，贴上去成放射状拉花。
-   * low 档（软渲染 e2e）不挂：512²×3 张 anisotropy=8 的贴图在 SwiftShader 下
-   * 拖帧率，寻路/导览按帧推进会卡——e2e 断言不依赖像素，无图不影响冒烟。 */
-  if (quality !== 'low') {
-    applyBrickMap(matWall);
-    applyBrickMap(matWallDark);
-    applyStoneMap(matStone);
-    applyPlasterMap(matRed);
-    applyPlasterMap(matRedDark);
-  }
+  /* ---- 材质表（P5.2 第四十八片）----
+   * 工厂、二十种材质、盒体工厂，以及「贴图只调 ±8% 不承担颜色 / matRoad 不挂图 /
+   * low 档一律不挂」三条口径全在 city-materials.ts。这里把键名接回既有变量名
+   * （matWall…）与 `box`，下游一处不用改。 */
+  const {
+    wall: matWall,
+    wallDark: matWallDark,
+    stone: matStone,
+    ashlar: matAshlar,
+    road: matRoad,
+    red: matRed,
+    redDark: matRedDark,
+    gold: matGold,
+    wood: matWood,
+    woodDark: matWoodDark,
+    leaf: matLeaf,
+    zoneEntertain: matZoneEntertain,
+    zoneCourier: matZoneCourier,
+    zoneObserve: matZoneObserve,
+    zoneAcademy: matZoneAcademy,
+    royalRoof: matRoyalRoof,
+    sideRoof: matSideRoof,
+    water: matWater,
+    lantern: matLantern,
+    lanternGlow: matLanternGlow,
+  } = createCityMaterials(quality);
+  /** 材质工厂与盒体工厂的别名：`M(...)` / `box(...)` 仍是建城段的主写法，与搬出前逐字一致。 */
+  const M = makeMaterial;
+  const box = makeBox;
 
   /* 盒体 UV 与券门几何已抽到 ./city-geometry（TEX_METERS / scaleBoxUV / boxGeo / batter / arch*）。 */
-
-  function box(w: number, h: number, d: number, mat: THREE.Material, cast = true) {
-    const geo = new THREE.BoxGeometry(w, h, d);
-    scaleBoxUV(geo, w, h, d);
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = cast;
-    m.receiveShadow = true;
-    return m;
-  }
 
   /* 地形与河道已抽到 ./terrain（terrainHeight / riverDist / smooth / groundAt），纳入类型检查。 */
 
