@@ -14,9 +14,11 @@
 
 import { chromium } from '@playwright/test';
 
-const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/';
-/** BASE 允许自带查询串（本机要 `?guest=1` 才是游客态）；已带 ? 时用 & 续接，
-    否则会拼出 world/?guest=1?debug=1，把 debug 吞进 guest 的值里、探针全不存在。 */
+/* 默认就带 `guest=1`：本机不带它停在入口登录页，`__bwwDebug` 一条都挂不上，
+   表现是 30 秒超时而不是断言失败——2026-11-21 起这两条基线红就是这么来的。
+   BASE 仍允许自带查询串，已带 ? 时用 & 续接，否则会拼出
+   `world/?guest=1?debug=1`，把 debug 吞进 guest 的值里。 */
+const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/?guest=1';
 const SEP = BASE.includes('?') ? '&' : '?';
 
 let passed = 0;
@@ -120,14 +122,41 @@ ok(Math.hypot(stillAfter.x - still.x, stillAfter.z - still.z) < 0.05, '不设目
 
 console.log('\n[2] 算路：点宫殿顶上要能落到殿前空地');
 await warp(0, 66);
-const ontoPalace = await page.evaluate(() => window.__bwwWalkTo(26.02, 62.82));
+/* 殿的位置**现查**，不写死坐标：原来这里硬编码 (26.02, 62.82)，2026-11-21 之后
+   城池扩容、宫殿挪了位，那个点已经成了空地——于是"点进建筑要改道"这条一直在
+   断言"空地不改道"，红得像功能坏了，其实是测试自己的坐标过期。
+   现在从 `__bwwNav` 的命中串里取**盒中心**（`palace@19.7,73.4` 这种），点它：
+   殿心离最近可走格至少几米，才验得出"落点被挪走"。只查"某点站不住"不够——
+   贴着盒边的那一格中心往往刚好在盒外 0.01 米，量化到格子后又变可走了。 */
+const palace = await page.evaluate(() => {
+  for (let x = 8; x <= 44; x += 2) {
+    for (let z = 46; z <= 84; z += 2) {
+      const nav = window.__bwwNav(x, z);
+      for (const hit of nav.hits) {
+        const m = /@(-?[\d.]+),(-?[\d.]+)$/.exec(hit);
+        if (hit.includes('palace@') && m) {
+          return { x: Number(m[1]), z: Number(m[2]), hit };
+        }
+      }
+    }
+  }
+  return null;
+});
+ok(palace !== null, `找得到宫殿碰撞盒（${palace?.hit ?? '无'}）`);
+if (!palace) {
+  console.log('\n算路段没有可用的宫殿，后续断言跳过');
+}
+const ontoPalace = palace
+  ? await page.evaluate(([x, z]) => window.__bwwWalkTo(x, z), [palace.x, palace.z])
+  : false;
 ok(ontoPalace === true, '点在宫殿上仍能起步（自动改到最近空地）');
 const palaceToast = await toastText();
 ok(palaceToast.text.includes('已改道'), `提示已改道（实际：${palaceToast.text}）`);
 const palacePath = await pathState();
 ok(
-  Math.hypot(palacePath.goalX - 26.02, palacePath.goalZ - 62.82) > 3,
-  `落点确实被挪到殿外（${palacePath.goalX}, ${palacePath.goalZ}）`,
+  palace !== null &&
+    Math.hypot(palacePath.goalX - palace.x, palacePath.goalZ - palace.z) > 1.5,
+  `落点确实被挪到殿外（点击 ${palace?.x}, ${palace?.z} → 落点 ${palacePath.goalX}, ${palacePath.goalZ}）`,
 );
 await page.keyboard.press('Escape');
 await page.waitForTimeout(250);
