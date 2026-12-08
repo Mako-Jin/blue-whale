@@ -130,6 +130,7 @@ import { installRenderProbes } from './city-debug-render';
 import { installCameraProbes } from './city-debug-camera';
 import { installScreenProbes } from './city-debug-screens';
 import { installHallProbes } from './city-debug-halls';
+import { installClimateProbes } from './city-debug-climate';
 import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
@@ -2526,6 +2527,19 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       uiLanguage: getUiLanguage,
       now: () => Date.now(),
     });
+    /* 历法 / 天象 / 时段探针（P5.2 第四十一片）：搬进 city-debug-climate.ts。
+       钉住（pin）优先于自动档、天象渐变直接顶到位这两条口径写进模块。 */
+    installClimateProbes(window as unknown as Record<string, unknown>, {
+      world,
+      weatherFx,
+      wetOpacity: () => npcs.wetOpacity(),
+      calendar,
+      seasonOf,
+      now: () => new Date(),
+      setWeatherAudio: (kind) => audio.setWeather(kind),
+      refreshToolbarLabels,
+      writeLiveWeatherPref,
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2541,14 +2555,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     });
     /* 画质档 / 性能 / 阴影 / 场景构成十支探针已在上面 installRenderProbes 挂好
        （P5.2 第三十六片，实现见 city-debug-render.ts）。 */
-    /* 时段探针（视觉合并批3）：直接设 world.time（0..1，0.5=正午 0.25=日出 0.75=日落）。
-     * e2e 与截图评审需要确定的昼夜相位。传数值 = **钉住**该相位（实时档每帧
-     * 都取墙钟，不钉的话设完下一帧就被现实时间覆盖回去）；传 null = 解除，
-     * 时钟回到现实同步。 */
-    window.__bwwSetTime = (t: number | null) => {
-      world.pin = t;
-      if (t !== null) world.time = t;
-    };
     /* 出城探针（视觉合并批4）：门楼外立面/城外河道的机位都被 OUTER-4 的钳位
      * 挡住，截图脚本必须先开这个。只在 ?debug=1 下存在。 */
     window.__bwwFreeRoam = (v: boolean) => {
@@ -2710,62 +2716,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       stageGain: audio.stageGain(),
     });
     window.__bwwSound = () => toggleSound();
-    /* 天象探针：e2e 无法"看"，只能读强度与可见性——真好不好看仍需人眼 */
-    window.__bwwWeather = () => {
-      const fx = weatherFx.probe();
-      return {
-        weather: world.weather,
-        wet: Number(world.weatherMix[1].toFixed(3)),
-        snow: Number(world.weatherMix[2].toFixed(3)),
-        splashes: fx.active,
-        splashVisible: fx.visible,
-        /* 第一个活跃水花的实际状态：看不见时用来分辨"没画"还是"太淡" */
-        splashSample: fx.sample,
-        umbrella: Number(npcs.wetOpacity().toFixed(3)),
-      };
-    };
-    /* 历法探针（季候 / 天象）：e2e 与截图脚本用。
-       传数字 = 钉住（之后自动档不再覆盖），传 null = 交还自动。
-       返回值里带 **来源**（auto / live / manual），断言不用猜当前是哪个档。 */
-    const climateProbe = () => ({
-      season: world.season,
-      seasonSource: world.seasonPin === null ? 'auto' : 'manual',
-      weather: world.weather,
-      weatherSource: world.weatherPin !== null ? 'manual' : world.weatherLive ? 'live' : 'auto',
-      live: world.weatherLive,
-      slot: world.weatherSlot,
-    });
-    window.__bwwClimate = climateProbe;
-    window.__bwwSetSeason = (season: number | null) => {
-      world.seasonPin = season;
-      calendar.setSeason(season === null ? seasonOf(new Date()) : season);
-      return climateProbe();
-    };
-    window.__bwwSetWeather = (kind: number | null) => {
-      world.weatherPin = kind;
-      if (kind === null) {
-        calendar.resyncAuto();
-      } else {
-        world.weather = kind;
-        audio.setWeather(kind);
-        // 渐变是逐帧插值的，e2e 不必等 3 秒：直接把目标值顶到位
-        world.weatherMix = [0, 0, 0, 0];
-        world.weatherMix[kind] = 1;
-        refreshToolbarLabels();
-      }
-      return climateProbe();
-    };
-    /* 真实天气开关（默认关）：开了会联网拉一次，失败回落季节模型。 */
-    window.__bwwLiveWeather = async (on = true) => {
-      world.weatherLive = on;
-      writeLiveWeatherPref(on);
-      if (on) {
-        await calendar.refreshLive();
-      } else if (world.weatherPin === null) {
-        calendar.resyncAuto();
-      }
-      return climateProbe();
-    };
     /* 委托探针：状态快照 + 面板文字，e2e 据此断言"接了才推进、交付才清零" */
     window.__bwwQuests = () => quests.snapshot();
     window.__bwwQuestHud = () => ({
