@@ -149,7 +149,7 @@ try {
   await page.keyboard.press('Escape');
   await page.evaluate(() => window.__bwwSetTime(0.42));
   await page.waitForTimeout(1800);
-  await page.screenshot({ path: process.env.SHOT || 'world-calendar-sync.png' });
+  await page.screenshot({ path: process.env.SHOT || 'tmp/world-calendar-sync.png' });
 } catch (e) {
   console.error('EXCEPTION', String(e));
   fails.push(String(e));

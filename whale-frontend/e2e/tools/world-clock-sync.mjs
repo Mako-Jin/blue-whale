@@ -92,7 +92,7 @@ try {
   const tUnpin = await readClock(page);
   ok(diffMin(toMinutes(tUnpin), nowMinutes()) <= 1, `解钉后回到现实（${tUnpin}）`);
 
-  await page.screenshot({ path: process.env.SHOT || 'world-clock-sync.png' });
+  await page.screenshot({ path: process.env.SHOT || 'tmp/world-clock-sync.png' });
 } catch (e) {
   console.error('EXCEPTION', String(e));
   fails.push(String(e));
