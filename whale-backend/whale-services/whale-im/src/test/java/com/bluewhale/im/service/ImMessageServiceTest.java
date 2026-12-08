@@ -341,6 +341,41 @@ class ImMessageServiceTest {
         assertThrows(BizException.class, () -> service.recall(CONVERSATION_ID, USER_ID, 5L));
     }
 
+    @Test
+    @DisplayName("send：群聊被禁言的普通成员拒绝发送")
+    void sendShouldRejectMutedGroupMember() {
+        ImConversationPo group = conversation(4L);
+        group.setType("GROUP");
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(group);
+        when(messageMapper.selectOne(any())).thenReturn(null);
+        ImConversationMemberPo muted = new ImConversationMemberPo();
+        muted.setRole("MEMBER");
+        muted.setMuteUntil(LocalDateTime.now().plusHours(1));
+        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(muted);
+
+        assertThrows(BizException.class, () -> service.send(CONVERSATION_ID, USER_ID, request("c-mute")));
+        verify(messageMapper, never()).insert(any(ImMessagePo.class));
+    }
+
+    @Test
+    @DisplayName("send：群主/管理员不受禁言约束")
+    void sendShouldAllowMutedGroupAdmin() {
+        ImConversationPo group = conversation(4L);
+        group.setType("GROUP");
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(group);
+        when(messageMapper.selectOne(any())).thenReturn(null);
+        ImConversationMemberPo admin = new ImConversationMemberPo();
+        admin.setRole("ADMIN");
+        admin.setMuteUntil(LocalDateTime.now().plusHours(1));
+        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(admin);
+        when(seqAllocator.next(CONVERSATION_ID, 4L)).thenReturn(5L);
+        stubInsertId(messageMapper);
+
+        ImMessagePo result = service.send(CONVERSATION_ID, USER_ID, request("c-admin"));
+
+        assertEquals(5L, result.getSeq());
+    }
+
     /**
      * 构造发送请求
      *

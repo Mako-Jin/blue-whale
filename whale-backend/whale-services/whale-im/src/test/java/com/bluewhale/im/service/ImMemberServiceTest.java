@@ -15,12 +15,14 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -199,6 +201,77 @@ class ImMemberServiceTest {
         when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "OWNER"));
 
         assertTrue(service.add(CONVERSATION_ID, OPERATOR_ID, List.of()).isEmpty());
+    }
+
+    @Test
+    @DisplayName("changeRole：群主设置管理员并广播")
+    void changeRoleShouldPromoteByOwner() {
+        when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "OWNER"));
+        when(guard.requireMemberRecord(CONVERSATION_ID, MEMBER_ID)).thenReturn(member(MEMBER_ID, "MEMBER"));
+
+        service.changeRole(CONVERSATION_ID, OPERATOR_ID, MEMBER_ID, "ADMIN");
+
+        verify(memberMapper).update(isNull(), any());
+        verify(broadcaster).broadcastMemberChanged(CONVERSATION_ID, "ROLE", MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("changeRole：非群主拒绝设置管理员")
+    void changeRoleShouldRejectNonOwner() {
+        when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "ADMIN"));
+
+        assertThrows(BizException.class,
+                () -> service.changeRole(CONVERSATION_ID, OPERATOR_ID, MEMBER_ID, "ADMIN"));
+        verify(memberMapper, never()).update(isNull(), any());
+    }
+
+    @Test
+    @DisplayName("changeRole：不能直接修改群主角色")
+    void changeRoleShouldRejectOwnerTarget() {
+        when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "OWNER"));
+        when(guard.requireMemberRecord(CONVERSATION_ID, MEMBER_ID)).thenReturn(member(MEMBER_ID, "OWNER"));
+
+        assertThrows(BizException.class,
+                () -> service.changeRole(CONVERSATION_ID, OPERATOR_ID, MEMBER_ID, "MEMBER"));
+    }
+
+    @Test
+    @DisplayName("mute：群主禁言普通成员并广播")
+    void muteShouldSetDeadlineByOwner() {
+        when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "OWNER"));
+        when(guard.requireMemberRecord(CONVERSATION_ID, MEMBER_ID)).thenReturn(member(MEMBER_ID, "MEMBER"));
+
+        service.mute(CONVERSATION_ID, OPERATOR_ID, MEMBER_ID, LocalDateTime.now().plusHours(1));
+
+        verify(memberMapper).update(isNull(), any());
+        verify(broadcaster).broadcastMemberChanged(CONVERSATION_ID, "MUTE", MEMBER_ID);
+    }
+
+    @Test
+    @DisplayName("mute：管理员不能禁言管理员")
+    void muteShouldRejectAdminMutingAdmin() {
+        when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "ADMIN"));
+        when(guard.requireMemberRecord(CONVERSATION_ID, MEMBER_ID)).thenReturn(member(MEMBER_ID, "ADMIN"));
+
+        assertThrows(BizException.class, () -> service.mute(CONVERSATION_ID, OPERATOR_ID, MEMBER_ID,
+                LocalDateTime.now().plusHours(1)));
+        verify(memberMapper, never()).update(isNull(), any());
+    }
+
+    @Test
+    @DisplayName("mute：不能禁言群主")
+    void muteShouldRejectOwnerTarget() {
+        when(guard.requireMember(CONVERSATION_ID, OPERATOR_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, OPERATOR_ID)).thenReturn(member(OPERATOR_ID, "OWNER"));
+        when(guard.requireMemberRecord(CONVERSATION_ID, MEMBER_ID)).thenReturn(member(MEMBER_ID, "OWNER"));
+
+        assertThrows(BizException.class, () -> service.mute(CONVERSATION_ID, OPERATOR_ID, MEMBER_ID,
+                LocalDateTime.now().plusHours(1)));
     }
 
     /**

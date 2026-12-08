@@ -37,15 +37,48 @@ public class ImMessageBroadcaster {
      */
     public void broadcast(Long conversationId, MessageVO message) {
         try {
-            List<Long> memberIds = memberIds(conversationId);
-            if (memberIds.isEmpty()) {
+            List<ImConversationMemberPo> members = members(conversationId);
+            if (members.isEmpty()) {
                 return;
             }
+            List<Long> memberIds = new ArrayList<>(members.size());
+            for (ImConversationMemberPo member : members) {
+                memberIds.add(member.getUserId());
+            }
             dispatcher.send(memberIds, WsFrames.messageNew(message));
+            broadcastUnreadAfterMessage(conversationId, message.getSeq(), members);
             log.debug("消息已推送: conversationId={}, seq={}, onlineMembers={}",
                     conversationId, message.getSeq(), memberIds.size());
         } catch (RuntimeException e) {
             log.warn("消息推送失败（已落库，不影响发送）: conversationId={}", conversationId, e);
+        }
+    }
+
+    /**
+     * 新消息落库后向非免打扰成员推送未读角标。
+     *
+     * <p>免打扰会话仍收 {@code message.new}（消息必须同步），但不推
+     * {@code unread.changed}；数据库未读仍随 {@code lastReadSeq} 自然累加，
+     * 用户打开会话后由已读上报收敛。</p>
+     *
+     * @param conversationId 会话ID
+     * @param seq            新消息序号
+     * @param members        会话成员
+     */
+    private void broadcastUnreadAfterMessage(Long conversationId, Long seq, List<ImConversationMemberPo> members) {
+        if (seq == null) {
+            return;
+        }
+        for (ImConversationMemberPo member : members) {
+            if (Integer.valueOf(1).equals(member.getMuted())) {
+                continue;
+            }
+            long readSeq = member.getLastReadSeq() == null ? 0L : member.getLastReadSeq();
+            long unread = Math.max(0L, seq - readSeq);
+            if (unread <= 0L) {
+                continue;
+            }
+            dispatcher.send(member.getUserId(), WsFrames.unreadChanged(conversationId, unread));
         }
     }
 
@@ -132,14 +165,23 @@ public class ImMessageBroadcaster {
      * @return 成员用户ID列表
      */
     private List<Long> memberIds(Long conversationId) {
-        LambdaQueryWrapper<ImConversationMemberPo> wrapper = new LambdaQueryWrapper<>();
-        wrapper.select(ImConversationMemberPo::getUserId);
-        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
-        List<ImConversationMemberPo> members = memberMapper.selectList(wrapper);
+        List<ImConversationMemberPo> members = members(conversationId);
         List<Long> userIds = new ArrayList<>(members.size());
         for (ImConversationMemberPo member : members) {
             userIds.add(member.getUserId());
         }
         return userIds;
+    }
+
+    /**
+     * 查询会话成员完整记录（含免打扰与已读游标）。
+     *
+     * @param conversationId 会话ID
+     * @return 成员记录
+     */
+    private List<ImConversationMemberPo> members(Long conversationId) {
+        LambdaQueryWrapper<ImConversationMemberPo> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        return memberMapper.selectList(wrapper);
     }
 }

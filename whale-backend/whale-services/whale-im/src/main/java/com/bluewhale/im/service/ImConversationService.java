@@ -16,6 +16,7 @@ import com.bluewhale.im.support.UserDirectoryClient;
 import com.bluewhale.im.vo.ConversationVO;
 import com.bluewhale.im.vo.MessageVO;
 import com.bluewhale.im.ws.ImMessageBroadcaster;
+import com.bluewhale.im.ws.WsFrames;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -56,6 +57,9 @@ public class ImConversationService {
 
     /** 会话角色：群主 */
     private static final String ROLE_OWNER = "OWNER";
+
+    /** 会话角色：管理员 */
+    private static final String ROLE_ADMIN = "ADMIN";
 
     /** 会话角色：成员 */
     private static final String ROLE_MEMBER = "MEMBER";
@@ -198,7 +202,97 @@ public class ImConversationService {
     }
 
     /**
-     * 我的会话列表（按最后活跃时间倒序，含未读数与最后一条消息摘要）。
+     * 更新会话个人设置（置顶 / 免打扰）。
+     *
+     * <p>设置属于用户维度，不广播给会话其他成员；客户端以接口返回或本地状态为准。</p>
+     *
+     * @param conversationId 会话ID
+     * @param userId         当前用户ID
+     * @param pinned         是否置顶（可空表示不修改）
+     * @param muted          是否免打扰（可空表示不修改）
+     */
+    @Transactional
+    public void updateSettings(Long conversationId, Long userId, Boolean pinned, Boolean muted) {
+        if (pinned == null && muted == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "im.conversation.settings-empty",
+                    "置顶/免打扰至少需要设置一项");
+        }
+        guard.requireMember(conversationId, userId);
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = memberWrapper(conversationId, userId);
+        if (pinned != null) {
+            wrapper.set(ImConversationMemberPo::getPinned, pinned ? 1 : 0);
+        }
+        if (muted != null) {
+            wrapper.set(ImConversationMemberPo::getMuted, muted ? 1 : 0);
+        }
+        memberMapper.update(null, wrapper);
+    }
+
+    /**
+     * 保存会话草稿（跨端同步，空串表示清除）。
+     *
+     * @param conversationId 会话ID
+     * @param userId         当前用户ID
+     * @param draft          草稿文本
+     */
+    @Transactional
+    public void updateDraft(Long conversationId, Long userId, String draft) {
+        guard.requireMember(conversationId, userId);
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = memberWrapper(conversationId, userId);
+        wrapper.set(ImConversationMemberPo::getDraft, StringUtils.hasText(draft) ? draft : null);
+        memberMapper.update(null, wrapper);
+    }
+
+    /**
+     * 更新群公告（群主 / 管理员，空串表示清除）。
+     *
+     * @param conversationId 会话ID
+     * @param operatorId     操作人ID
+     * @param announcement   公告内容
+     */
+    @Transactional
+    public void updateAnnouncement(Long conversationId, Long operatorId, String announcement) {
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
+        requireGroup(conversation);
+        requireManager(conversationId, operatorId);
+        LambdaUpdateWrapper<ImConversationPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationPo::getId, conversationId);
+        wrapper.set(ImConversationPo::getAnnouncement, StringUtils.hasText(announcement) ? announcement : null);
+        conversationMapper.update(null, wrapper);
+        broadcaster.broadcastFrame(conversationId, WsFrames.conversationUpdated(conversationId, "ANNOUNCEMENT"));
+    }
+
+    /**
+     * 更新群资料（群主 / 管理员；字段为空表示不修改，空串表示清除）。
+     *
+     * @param conversationId 会话ID
+     * @param operatorId     操作人ID
+     * @param avatarFileId   群头像文件ID
+     * @param description    群简介
+     */
+    @Transactional
+    public void updateProfile(Long conversationId, Long operatorId, String avatarFileId, String description) {
+        if (avatarFileId == null && description == null) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "im.conversation.profile-empty",
+                    "群头像/群简介至少需要设置一项");
+        }
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
+        requireGroup(conversation);
+        requireManager(conversationId, operatorId);
+        LambdaUpdateWrapper<ImConversationPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationPo::getId, conversationId);
+        if (avatarFileId != null) {
+            wrapper.set(ImConversationPo::getAvatarFileId, StringUtils.hasText(avatarFileId) ? avatarFileId : null);
+        }
+        if (description != null) {
+            wrapper.set(ImConversationPo::getDescription, StringUtils.hasText(description) ? description : null);
+        }
+        conversationMapper.update(null, wrapper);
+        broadcaster.broadcastFrame(conversationId, WsFrames.conversationUpdated(conversationId, "PROFILE"));
+    }
+
+    /**
+     * 我的会话列表（置顶优先，其次按最后活跃时间倒序，含未读数与最后一条消息摘要）。
      *
      * @param userId 当前用户ID
      * @return 会话列表
@@ -234,10 +328,18 @@ public class ImConversationService {
                 continue;
             }
             long unread = Math.max(0L, nvl(conversation.getLastSeq()) - nvl(member.getLastReadSeq()));
-            result.add(toVo(conversation, unread, summaries.get(conversation.getLastMessageId())));
+            result.add(toVo(conversation, member, unread, summaries.get(conversation.getLastMessageId())));
         }
-        result.sort(Comparator.comparing(ConversationVO::getLastActiveAt,
-                Comparator.nullsLast(Comparator.<String>reverseOrder())));
+        /* 置顶优先，其次按最后活跃时间倒序 */
+        result.sort((left, right) -> {
+            int pinnedCompare = Boolean.compare(Boolean.TRUE.equals(right.getPinned()),
+                    Boolean.TRUE.equals(left.getPinned()));
+            if (pinnedCompare != 0) {
+                return pinnedCompare;
+            }
+            return Comparator.nullsLast(Comparator.<String>reverseOrder())
+                    .compare(left.getLastActiveAt(), right.getLastActiveAt());
+        });
         return result;
     }
 
@@ -305,6 +407,20 @@ public class ImConversationService {
      * @return 视图对象
      */
     public static ConversationVO toVo(ImConversationPo conversation, long unread, MessageVO lastMessage) {
+        return toVo(conversation, null, unread, lastMessage);
+    }
+
+    /**
+     * 会话实体转视图对象（会话列表复用，附带当前成员的个性化设置）。
+     *
+     * @param conversation 会话实体
+     * @param member       当前成员记录（可空）
+     * @param unread       未读数
+     * @param lastMessage  最后一条消息摘要
+     * @return 视图对象
+     */
+    public static ConversationVO toVo(ImConversationPo conversation, ImConversationMemberPo member, long unread,
+                                      MessageVO lastMessage) {
         return ConversationVO.builder()
                 .id(String.valueOf(conversation.getId()))
                 .type(conversation.getType())
@@ -314,6 +430,12 @@ public class ImConversationService {
                 .unread(unread)
                 .lastActiveAt(format(conversation.getLastActiveAt()))
                 .lastMessage(lastMessage)
+                .pinned(member != null && Integer.valueOf(1).equals(member.getPinned()))
+                .muted(member != null && Integer.valueOf(1).equals(member.getMuted()))
+                .draft(member == null ? null : member.getDraft())
+                .announcement(conversation.getAnnouncement())
+                .avatarFileId(conversation.getAvatarFileId())
+                .description(conversation.getDescription())
                 .build();
     }
 
@@ -367,6 +489,38 @@ public class ImConversationService {
         if (!TYPE_GROUP.equals(conversation.getType())) {
             throw new BizException(ErrorCode.PARAM_ERROR, "im.conversation.group-only", "仅群聊支持该操作");
         }
+    }
+
+    /**
+     * 校验操作人为群主或管理员。
+     *
+     * @param conversationId 会话ID
+     * @param operatorId     操作人ID
+     * @return 操作人成员记录
+     */
+    private ImConversationMemberPo requireManager(Long conversationId, Long operatorId) {
+        ImConversationMemberPo operator = guard.requireMemberRecord(conversationId, operatorId);
+        if (operator == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "im.conversation.not-accessible", "会话不存在或无权访问");
+        }
+        if (!ROLE_OWNER.equals(operator.getRole()) && !ROLE_ADMIN.equals(operator.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "im.member.permission-denied", "仅群主或管理员可执行该操作");
+        }
+        return operator;
+    }
+
+    /**
+     * 构造「当前会话 + 当前用户」的成员更新条件。
+     *
+     * @param conversationId 会话ID
+     * @param userId         当前用户ID
+     * @return 更新条件
+     */
+    private static LambdaUpdateWrapper<ImConversationMemberPo> memberWrapper(Long conversationId, Long userId) {
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.eq(ImConversationMemberPo::getUserId, userId);
+        return wrapper;
     }
 
     /**

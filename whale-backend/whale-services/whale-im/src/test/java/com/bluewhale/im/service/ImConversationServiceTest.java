@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -330,16 +331,119 @@ class ImConversationServiceTest {
         verify(memberMapper, never()).update(isNull(), any());
     }
 
+    @Test
+    @DisplayName("list：置顶会话优先，并回填免打扰/草稿/群资料")
+    void listShouldSortPinnedFirstAndFillSettings() {
+        ImConversationMemberPo pinnedMember = member(USER_ID, "MEMBER");
+        pinnedMember.setConversationId(101L);
+        pinnedMember.setPinned(1);
+        pinnedMember.setMuted(1);
+        pinnedMember.setDraft("未发送的草稿");
+        ImConversationMemberPo normalMember = member(USER_ID, "MEMBER");
+        normalMember.setConversationId(102L);
+        when(memberMapper.selectList(any())).thenReturn(List.of(normalMember, pinnedMember));
+
+        ImConversationPo pinnedConversation = conversation(101L);
+        pinnedConversation.setLastActiveAt(LocalDateTime.now().minusDays(1));
+        pinnedConversation.setAnnouncement("群公告");
+        pinnedConversation.setLastMessageId(1L);
+        ImConversationPo normalConversation = conversation(102L);
+        normalConversation.setLastActiveAt(LocalDateTime.now());
+        normalConversation.setLastMessageId(2L);
+        when(conversationMapper.selectBatchIds(any()))
+                .thenReturn(List.of(pinnedConversation, normalConversation));
+        when(messageService.summaries(any())).thenReturn(Map.of());
+
+        List<ConversationVO> result = service.list(USER_ID);
+
+        assertEquals("101", result.get(0).getId());
+        assertEquals(Boolean.TRUE, result.get(0).getPinned());
+        assertEquals(Boolean.TRUE, result.get(0).getMuted());
+        assertEquals("未发送的草稿", result.get(0).getDraft());
+        assertEquals("群公告", result.get(0).getAnnouncement());
+        assertEquals("102", result.get(1).getId());
+        assertEquals(Boolean.FALSE, result.get(1).getPinned());
+    }
+
+    @Test
+    @DisplayName("updateSettings：同时更新置顶与免打扰")
+    void updateSettingsShouldPersistFlags() {
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(group());
+
+        service.updateSettings(CONVERSATION_ID, USER_ID, true, true);
+
+        verify(memberMapper).update(isNull(), any());
+    }
+
+    @Test
+    @DisplayName("updateSettings：两项都为空时拒绝")
+    void updateSettingsShouldRejectEmpty() {
+        assertThrows(BizException.class, () -> service.updateSettings(CONVERSATION_ID, USER_ID, null, null));
+
+        verify(memberMapper, never()).update(isNull(), any());
+    }
+
+    @Test
+    @DisplayName("updateDraft：保存草稿")
+    void updateDraftShouldPersist() {
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(group());
+
+        service.updateDraft(CONVERSATION_ID, USER_ID, "草稿");
+
+        verify(memberMapper).update(isNull(), any());
+    }
+
+    @Test
+    @DisplayName("updateAnnouncement：普通成员拒绝")
+    void updateAnnouncementShouldRejectMember() {
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(member(USER_ID, "MEMBER"));
+
+        assertThrows(BizException.class, () -> service.updateAnnouncement(CONVERSATION_ID, USER_ID, "公告"));
+        verify(conversationMapper, never()).update(isNull(), any());
+    }
+
+    @Test
+    @DisplayName("updateAnnouncement：群主更新并广播 conversation.updated")
+    void updateAnnouncementShouldUpdateAndBroadcast() {
+        when(guard.requireMember(CONVERSATION_ID, USER_ID)).thenReturn(group());
+        when(guard.requireMemberRecord(CONVERSATION_ID, USER_ID)).thenReturn(member(USER_ID, "OWNER"));
+
+        service.updateAnnouncement(CONVERSATION_ID, USER_ID, "新公告");
+
+        verify(conversationMapper).update(isNull(), any());
+        verify(broadcaster).broadcastFrame(eq(CONVERSATION_ID), any());
+    }
+
+    @Test
+    @DisplayName("updateProfile：头像与简介都为空时拒绝")
+    void updateProfileShouldRejectEmpty() {
+        assertThrows(BizException.class, () -> service.updateProfile(CONVERSATION_ID, USER_ID, null, null));
+
+        verify(conversationMapper, never()).update(isNull(), any());
+    }
+
     /**
      * 构造群聊会话
      *
      * @return 会话实体
      */
     private static ImConversationPo group() {
+        return conversation(CONVERSATION_ID);
+    }
+
+    /**
+     * 构造指定ID的群聊会话
+     *
+     * @param conversationId 会话ID
+     * @return 会话实体
+     */
+    private static ImConversationPo conversation(long conversationId) {
         ImConversationPo conversation = new ImConversationPo();
-        conversation.setId(CONVERSATION_ID);
+        conversation.setId(conversationId);
         conversation.setType(ImConversationService.TYPE_GROUP);
         conversation.setOwnerId(USER_ID);
+        conversation.setLastSeq(0L);
         return conversation;
     }
 

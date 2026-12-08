@@ -35,4 +35,22 @@ public class ConversationVO {
 
     /** 最后一条消息摘要（无消息时为 {@code null}） */
     private MessageVO lastMessage;
+
+    /** 当前用户是否置顶该会话 */
+    private Boolean pinned;
+
+    /** 当前用户是否免打扰该会话 */
+    private Boolean muted;
+
+    /** 当前用户的草稿文本（无草稿时为 {@code null}） */
+    private String draft;
+
+    /** 群公告（非群聊为 {@code null}） */
+    private String announcement;
+
+    /** 群头像文件ID（非群聊为 {@code null}） */
+    private String avatarFileId;
+
+    /** 群简介（非群聊为 {@code null}） */
+    private String description;
 }

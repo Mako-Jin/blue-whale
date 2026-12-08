@@ -53,4 +53,13 @@ public class ImConversationPo extends BaseEntity {
 
     /** 最后活跃时间 */
     private LocalDateTime lastActiveAt;
+
+    /** 群公告（群主/管理员可编辑） */
+    private String announcement;
+
+    /** 群头像文件ID（逻辑关联 whale-file） */
+    private String avatarFileId;
+
+    /** 群简介 */
+    private String description;
 }

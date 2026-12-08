@@ -1,6 +1,7 @@
 package com.bluewhale.im.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.bluewhale.common.core.exception.BizException;
 import com.bluewhale.common.core.exception.ErrorCode;
 import com.bluewhale.im.po.ImConversationPo;
@@ -179,6 +180,77 @@ public class ImMemberService {
         }
         memberMapper.deleteMember(conversationId, userId);
         broadcaster.broadcastMemberChanged(conversationId, "QUIT", userId);
+    }
+
+    /**
+     * 变更成员角色（仅群主，可设置/撤销管理员）。
+     *
+     * @param conversationId 会话ID
+     * @param operatorId     操作人ID
+     * @param targetUserId   目标用户ID
+     * @param role           目标角色：ADMIN / MEMBER
+     */
+    @Transactional
+    public void changeRole(Long conversationId, Long operatorId, Long targetUserId, String role) {
+        if (!ROLE_ADMIN.equals(role) && !ROLE_MEMBER.equals(role)) {
+            throw new BizException(ErrorCode.PARAM_ERROR, "im.member.role-invalid", "角色只能设置为 ADMIN 或 MEMBER");
+        }
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
+        requireGroup(conversation);
+        ImConversationMemberPo operator = requireManager(conversationId, operatorId);
+        if (!ROLE_OWNER.equals(operator.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "im.member.role-owner-only", "仅群主可以设置管理员");
+        }
+        ImConversationMemberPo target = guard.requireMemberRecord(conversationId, targetUserId);
+        if (target == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "im.member.not-member", "该用户不是群成员");
+        }
+        if (ROLE_OWNER.equals(target.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "im.member.owner-role-locked", "不能直接修改群主角色");
+        }
+        if (role.equals(target.getRole())) {
+            return;
+        }
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.eq(ImConversationMemberPo::getUserId, targetUserId);
+        wrapper.set(ImConversationMemberPo::getRole, role);
+        memberMapper.update(null, wrapper);
+        broadcaster.broadcastMemberChanged(conversationId, "ROLE", targetUserId);
+    }
+
+    /**
+     * 禁言成员（群主 / 管理员；截止时间为空或已过期表示解除禁言）。
+     *
+     * <p>群主不可被禁言；管理员不能禁言管理员（仅群主可以）。</p>
+     *
+     * @param conversationId 会话ID
+     * @param operatorId     操作人ID
+     * @param targetUserId   目标用户ID
+     * @param muteUntil      禁言截止时间
+     */
+    @Transactional
+    public void mute(Long conversationId, Long operatorId, Long targetUserId, LocalDateTime muteUntil) {
+        ImConversationPo conversation = guard.requireMember(conversationId, operatorId);
+        requireGroup(conversation);
+        ImConversationMemberPo operator = requireManager(conversationId, operatorId);
+        ImConversationMemberPo target = guard.requireMemberRecord(conversationId, targetUserId);
+        if (target == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "im.member.not-member", "该用户不是群成员");
+        }
+        if (ROLE_OWNER.equals(target.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "im.member.owner-not-mutable", "不能禁言群主");
+        }
+        if (ROLE_ADMIN.equals(target.getRole()) && !ROLE_OWNER.equals(operator.getRole())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "im.member.admin-mute-owner-only", "只有群主可以禁言管理员");
+        }
+        LocalDateTime deadline = muteUntil != null && muteUntil.isAfter(LocalDateTime.now()) ? muteUntil : null;
+        LambdaUpdateWrapper<ImConversationMemberPo> wrapper = new LambdaUpdateWrapper<>();
+        wrapper.eq(ImConversationMemberPo::getConversationId, conversationId);
+        wrapper.eq(ImConversationMemberPo::getUserId, targetUserId);
+        wrapper.set(ImConversationMemberPo::getMuteUntil, deadline);
+        memberMapper.update(null, wrapper);
+        broadcaster.broadcastMemberChanged(conversationId, "MUTE", targetUserId);
     }
 
     /**

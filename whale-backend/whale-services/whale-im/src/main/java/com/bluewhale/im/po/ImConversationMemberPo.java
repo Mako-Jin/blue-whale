@@ -40,6 +40,15 @@ public class ImConversationMemberPo extends BaseEntity {
     /** 禁言截止时间（NULL 表示未禁言） */
     private LocalDateTime muteUntil;
 
+    /** 是否置顶：1 置顶 / 0 普通 */
+    private Integer pinned;
+
+    /** 是否免打扰：1 免打扰 / 0 普通 */
+    private Integer muted;
+
+    /** 草稿文本（跨端同步） */
+    private String draft;
+
     /** 加入时间 */
     private LocalDateTime joinTime;
 }

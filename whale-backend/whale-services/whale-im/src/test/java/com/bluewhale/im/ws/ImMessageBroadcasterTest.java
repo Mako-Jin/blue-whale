@@ -13,8 +13,10 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -60,6 +62,23 @@ class ImMessageBroadcasterTest {
         MessageVO message = MessageVO.builder().id("1").seq(5L).build();
 
         assertDoesNotThrow(() -> broadcaster.broadcast(CONVERSATION_ID, message));
+    }
+
+    @Test
+    @DisplayName("broadcast：免打扰成员收消息帧但不推未读角标")
+    void broadcastShouldSkipUnreadForMutedMember() {
+        ImConversationMemberPo muted = member(10L);
+        muted.setMuted(1);
+        ImConversationMemberPo normal = member(11L);
+        normal.setLastReadSeq(4L);
+        when(memberMapper.selectList(any())).thenReturn(List.of(muted, normal));
+        MessageVO message = MessageVO.builder().id("1").seq(5L).content("hi").build();
+
+        broadcaster.broadcast(CONVERSATION_ID, message);
+
+        verify(dispatcher).send(eq(List.of(10L, 11L)), any());
+        verify(dispatcher).send(eq(11L), argThat(frame -> "unread.changed".equals(frame.get("type"))));
+        verify(dispatcher, never()).send(eq(10L), any());
     }
 
     @Test

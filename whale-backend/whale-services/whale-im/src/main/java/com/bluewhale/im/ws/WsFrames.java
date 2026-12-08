@@ -17,6 +17,8 @@ import java.util.Map;
  *   <li>{@code ping} / {@code pong}：客户端心跳与服务端应答</li>
  *   <li>{@code message.new}：新消息推送（载荷为 REST 同构的 {@link MessageVO}）</li>
  *   <li>{@code message.recalled}：消息撤回通知</li>
+ *   <li>{@code member.changed}：群成员变更通知</li>
+ *   <li>{@code conversation.updated}：群公告/群资料变更通知</li>
  *   <li>{@code unread.changed}：当前用户某会话未读数变更（仅推送给本人，供基座角标使用）</li>
  *   <li>{@code agent.meta} / {@code agent.delta} / {@code agent.done} / {@code agent.error} / {@code agent.confirm}：机器人流式回答与写操作确认</li>
  *   <li>{@code error}：协议错误提示</li>
@@ -43,6 +45,9 @@ public final class WsFrames {
 
     /** 群成员变更通知帧 */
     public static final String TYPE_MEMBER_CHANGED = "member.changed";
+
+    /** 群公告/群资料变更通知帧 */
+    public static final String TYPE_CONVERSATION_UPDATED = "conversation.updated";
 
     /** 未读数变更帧（仅推送本人） */
     public static final String TYPE_UNREAD_CHANGED = "unread.changed";
@@ -146,6 +151,21 @@ public final class WsFrames {
         frame.put("conversationId", String.valueOf(conversationId));
         frame.put("action", action);
         frame.put("userId", userId == null ? null : String.valueOf(userId));
+        return frame;
+    }
+
+    /**
+     * 构造群公告/群资料变更通知帧。
+     *
+     * @param conversationId 会话ID
+     * @param action         动作：ANNOUNCEMENT / PROFILE
+     * @return 帧对象
+     */
+    public static Map<String, Object> conversationUpdated(Long conversationId, String action) {
+        Map<String, Object> frame = frame(TYPE_CONVERSATION_UPDATED);
+        frame.put("conversationId", String.valueOf(conversationId));
+        frame.put("action", action);
+        frame.put("serverTime", now());
         return frame;
     }
 

@@ -6,8 +6,14 @@ import com.bluewhale.common.audit.enums.OperateType;
 import com.bluewhale.common.core.result.Result;
 import com.bluewhale.common.web.WebHeaders;
 import com.bluewhale.im.dto.AddMembersRequest;
+import com.bluewhale.im.dto.AnnouncementRequest;
 import com.bluewhale.im.dto.BotToggleRequest;
+import com.bluewhale.im.dto.ConversationSettingsRequest;
 import com.bluewhale.im.dto.CreateConversationRequest;
+import com.bluewhale.im.dto.DraftRequest;
+import com.bluewhale.im.dto.GroupProfileRequest;
+import com.bluewhale.im.dto.MemberMuteRequest;
+import com.bluewhale.im.dto.MemberRoleRequest;
 import com.bluewhale.im.dto.ReadRequest;
 import com.bluewhale.im.dto.SendMessageRequest;
 import com.bluewhale.im.dto.TransferOwnerRequest;
@@ -28,6 +34,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -132,6 +139,39 @@ public class ImConversationController {
                              @Valid @RequestBody ReadRequest request,
                              HttpServletRequest httpRequest) {
         conversationService.markRead(id, UserContext.requireUserId(httpRequest), request.getSeq());
+        return Result.ok();
+    }
+
+    /**
+     * 更新会话个人设置（置顶 / 免打扰）。
+     *
+     * @param id          会话ID
+     * @param request     设置请求
+     * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
+     * @return 空结果
+     */
+    @PutMapping("/{id}/settings")
+    public Result<Void> updateSettings(@PathVariable Long id,
+                                       @RequestBody ConversationSettingsRequest request,
+                                       HttpServletRequest httpRequest) {
+        conversationService.updateSettings(id, UserContext.requireUserId(httpRequest),
+                request.getPinned(), request.getMuted());
+        return Result.ok();
+    }
+
+    /**
+     * 保存会话草稿（跨端同步）。
+     *
+     * @param id          会话ID
+     * @param request     草稿请求
+     * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
+     * @return 空结果
+     */
+    @PutMapping("/{id}/draft")
+    public Result<Void> updateDraft(@PathVariable Long id,
+                                    @Valid @RequestBody DraftRequest request,
+                                    HttpServletRequest httpRequest) {
+        conversationService.updateDraft(id, UserContext.requireUserId(httpRequest), request.getDraft());
         return Result.ok();
     }
 
@@ -271,6 +311,84 @@ public class ImConversationController {
                                   HttpServletRequest httpRequest) {
         botService.setGroupBotEnabled(id, UserContext.requireUserId(httpRequest),
                 Boolean.TRUE.equals(request.getEnabled()));
+        return Result.ok();
+    }
+
+    /**
+     * 变更成员角色（仅群主；ADMIN 设置管理员 / MEMBER 撤销管理员）。
+     *
+     * @param id          会话ID
+     * @param userId      目标用户ID
+     * @param request     角色请求
+     * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
+     * @return 空结果
+     */
+    @AuditLog(module = "whale-im", operation = "设置成员角色", type = OperateType.GRANT,
+            targetType = "im_conversation_member", targetId = "#userId")
+    @PutMapping("/{id}/members/{userId}/role")
+    public Result<Void> changeMemberRole(@PathVariable Long id,
+                                         @PathVariable Long userId,
+                                         @Valid @RequestBody MemberRoleRequest request,
+                                         HttpServletRequest httpRequest) {
+        memberService.changeRole(id, UserContext.requireUserId(httpRequest), userId, request.getRole());
+        return Result.ok();
+    }
+
+    /**
+     * 禁言成员（群主 / 管理员；截止时间为空表示解除禁言）。
+     *
+     * @param id          会话ID
+     * @param userId      目标用户ID
+     * @param request     禁言请求
+     * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
+     * @return 空结果
+     */
+    @AuditLog(module = "whale-im", operation = "禁言成员", type = OperateType.UPDATE,
+            targetType = "im_conversation_member", targetId = "#userId")
+    @PutMapping("/{id}/members/{userId}/mute")
+    public Result<Void> muteMember(@PathVariable Long id,
+                                   @PathVariable Long userId,
+                                   @RequestBody MemberMuteRequest request,
+                                   HttpServletRequest httpRequest) {
+        memberService.mute(id, UserContext.requireUserId(httpRequest), userId, request.getMuteUntil());
+        return Result.ok();
+    }
+
+    /**
+     * 更新群公告（群主 / 管理员，空串清除）。
+     *
+     * @param id          会话ID
+     * @param request     公告请求
+     * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
+     * @return 空结果
+     */
+    @AuditLog(module = "whale-im", operation = "更新群公告", type = OperateType.UPDATE,
+            targetType = "im_conversation", targetId = "#id")
+    @PutMapping("/{id}/announcement")
+    public Result<Void> updateAnnouncement(@PathVariable Long id,
+                                           @Valid @RequestBody AnnouncementRequest request,
+                                           HttpServletRequest httpRequest) {
+        conversationService.updateAnnouncement(id, UserContext.requireUserId(httpRequest),
+                request.getAnnouncement());
+        return Result.ok();
+    }
+
+    /**
+     * 更新群资料（群主 / 管理员；头像与简介）。
+     *
+     * @param id          会话ID
+     * @param request     群资料请求
+     * @param httpRequest 当前请求（读取网关 {@code X-User-Id}）
+     * @return 空结果
+     */
+    @AuditLog(module = "whale-im", operation = "更新群资料", type = OperateType.UPDATE,
+            targetType = "im_conversation", targetId = "#id")
+    @PutMapping("/{id}/profile")
+    public Result<Void> updateProfile(@PathVariable Long id,
+                                      @Valid @RequestBody GroupProfileRequest request,
+                                      HttpServletRequest httpRequest) {
+        conversationService.updateProfile(id, UserContext.requireUserId(httpRequest),
+                request.getAvatarFileId(), request.getDescription());
         return Result.ok();
     }
 }

@@ -186,6 +186,7 @@ public class ImMessageService {
         if (existing != null) {
             return existing;
         }
+        requireNotMuted(conversation, userId);
         sensitiveWordFilter.check(request.getContentType(), request.getContent());
         requireWithinRateLimit(conversationId, userId);
         ImMessagePo message = insertWithRetry(conversation, userId, request);
@@ -193,6 +194,29 @@ public class ImMessageService {
         markSenderRead(conversationId, userId, message.getSeq());
         pushAfterCommit(message);
         return message;
+    }
+
+    /**
+     * 群聊禁言校验：被禁言的普通成员不能发送消息，群主/管理员豁免。
+     *
+     * <p>仅在群聊生效；单聊与机器人会话没有禁言语义。</p>
+     *
+     * @param conversation 会话
+     * @param userId       当前用户ID
+     */
+    private void requireNotMuted(ImConversationPo conversation, Long userId) {
+        if (!TYPE_GROUP.equals(conversation.getType())) {
+            return;
+        }
+        ImConversationMemberPo member = guard.requireMemberRecord(conversation.getId(), userId);
+        if (member == null
+                || ROLE_OWNER.equals(member.getRole())
+                || ROLE_ADMIN.equals(member.getRole())) {
+            return;
+        }
+        if (member.getMuteUntil() != null && member.getMuteUntil().isAfter(LocalDateTime.now())) {
+            throw new BizException(ErrorCode.FORBIDDEN, "im.message.muted", "你已被禁言，暂时无法发送消息");
+        }
     }
 
     /**

@@ -31,6 +31,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -238,5 +239,41 @@ class ImConversationControllerTest {
                 .andExpect(status().isOk());
 
         verify(memberService).quit(CONVERSATION_ID, USER_ID);
+    }
+
+    @Test
+    @DisplayName("PUT /im/v1/conversations/{id}/settings：透传置顶与免打扰")
+    void updateSettingsShouldDelegate() throws Exception {
+        mockMvc.perform(put("/im/v1/conversations/{id}/settings", CONVERSATION_ID)
+                        .header(WebHeaders.USER_ID, String.valueOf(USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pinned\":true,\"muted\":false}"))
+                .andExpect(status().isOk());
+
+        verify(conversationService).updateSettings(CONVERSATION_ID, USER_ID, true, false);
+    }
+
+    @Test
+    @DisplayName("PUT /im/v1/conversations/{id}/members/{userId}/role：透传角色变更")
+    void changeMemberRoleShouldDelegate() throws Exception {
+        mockMvc.perform(put("/im/v1/conversations/{id}/members/{userId}/role", CONVERSATION_ID, 9L)
+                        .header(WebHeaders.USER_ID, String.valueOf(USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"role\":\"ADMIN\"}"))
+                .andExpect(status().isOk());
+
+        verify(memberService).changeRole(CONVERSATION_ID, USER_ID, 9L, "ADMIN");
+    }
+
+    @Test
+    @DisplayName("PUT /im/v1/conversations/{id}/announcement：透传公告更新")
+    void updateAnnouncementShouldDelegate() throws Exception {
+        mockMvc.perform(put("/im/v1/conversations/{id}/announcement", CONVERSATION_ID)
+                        .header(WebHeaders.USER_ID, String.valueOf(USER_ID))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"announcement\":\"新公告\"}"))
+                .andExpect(status().isOk());
+
+        verify(conversationService).updateAnnouncement(CONVERSATION_ID, USER_ID, "新公告");
     }
 }

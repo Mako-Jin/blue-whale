@@ -34,7 +34,7 @@ public interface ImConversationMapper extends BaseMapper<ImConversationPo> {
      */
     @InterceptorIgnore(tenantLine = "true")
     @Select("SELECT id, tenant_id, type, title, owner_id, pair_key, last_seq, last_message_id, "
-            + "last_active_at, create_time, update_time, deleted "
+            + "last_active_at, announcement, avatar_file_id, description, create_time, update_time, deleted "
             + "FROM im_conversation WHERE id = #{id} AND deleted = 0")
     ImConversationPo selectByIdWithTenant(@Param("id") Long id);
 
