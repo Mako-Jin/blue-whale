@@ -26,6 +26,7 @@ import { mountNpcChat } from './npcchat';
 import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createCityMaterials, makeBox, makeMaterial } from './city-materials';
 import { disposeCity } from './city-dispose';
+import { buildGuideStopSources, createGuideHud } from './city-guide-hud';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
 import { mountSayPanel } from './saypanel';
@@ -33,7 +34,6 @@ import { createWorldAudio } from './audio';
 import { createCityAudioZone } from './city-audio-zone';
 import { CITY_SIDE_NAMES, createCityRenderScope } from './city-render-scope';
 import { frameGates } from './city-frame-gate';
-import { GUIDE_LINES, createGuide, fallbackLine } from './guide';
 import { cityName, citySub, ct, ctf, guideLine } from './city-terms';
 import { groundAt, terrainHeight } from './terrain';
 import { GATE_TOWERS, nearestGate } from './landmarks';
@@ -1646,92 +1646,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     cityHud.petSay(text);
   }
 
-  /* ---- 带路导览：小鲸宝领着绕八方宫署走一圈，最后进数枢殿 ---- */
-  // 站点顺序直接用 PALACES 的既有顺序（就是传送门数字键 2–9 的顺序，天然是绕环一圈），
-  // 末尾补数枢殿：八殿是并列的业务入口，先走完再看总账才讲得通。
-  //
-  // 站点表存**原文**（中文），显示用的 name/line 每次按当前语言现算：
-  // 语言切换只改这两项，导览进度（第几站、走没走完）不受影响。
-  const GUIDE_STOPS_ZH = [
-    ...PALACES.map((p) => ({
-      nodeKey: p.nodeKey,
-      zhName: p.name,
-      zhSub: p.sub,
-      zhLine: GUIDE_LINES[p.nodeKey] ?? fallbackLine(p.name, p.sub),
-      x: p.portal.x,
-      z: p.portal.z,
-    })),
-    {
-      nodeKey: MAIN_PORTAL.nodeKey,
-      zhName: MAIN_PORTAL.name,
-      zhSub: MAIN_PORTAL.sub,
-      zhLine: GUIDE_LINES[MAIN_PORTAL.nodeKey] ?? fallbackLine(MAIN_PORTAL.name, MAIN_PORTAL.sub),
-      x: MAIN_PORTAL.x,
-      z: MAIN_PORTAL.z,
-    },
-  ];
-  const GUIDE_STOPS = GUIDE_STOPS_ZH.map((stop) => ({
-    nodeKey: stop.nodeKey,
-    name: cityName(stop.nodeKey, stop.zhName),
-    line: guideLine(
-      stop.nodeKey,
-      stop.zhLine,
-      cityName(stop.nodeKey, stop.zhName),
-      citySub(stop.nodeKey, stop.zhSub),
-    ),
-    x: stop.x,
-    z: stop.z,
-  }));
-
-  /** 按当前语言重写站点名与讲解词（就地改，导览进度不动） */
-  function relabelGuideStops() {
-    GUIDE_STOPS_ZH.forEach((stop, i) => {
-      const target = GUIDE_STOPS[i];
-      target.name = cityName(stop.nodeKey, stop.zhName);
-      target.line = guideLine(
-        stop.nodeKey,
-        stop.zhLine,
-        target.name,
-        citySub(stop.nodeKey, stop.zhSub),
-      );
-    });
-  }
-
-  const guide = createGuide(GUIDE_STOPS);
-
-  function renderGuideHud() {
-    if (!guideHud) {
-      return;
-    }
-    const s = guide.status();
-    if (!s.active) {
-      guideHud.classList.remove('bww-show');
-      return;
-    }
-    // 走完最后一站会立刻 done，index 已等于 total，夹一下避免显示「10/9」。
-    // 文案写「下一站」而不是只写站名：到站瞬间进度已经指向下一站，而鲸鱼还在讲这一站，
-    // 只写站名会出现「鲸鱼讲兵部、面板写翰林院」的错位，加个动词就不会误读了。
-    const step = Math.min(s.index + 1, s.total);
-    guideHud.innerHTML = `<b>${ctf('导览 {step}/{total}', { step, total: s.total })}</b><span>${ctf(
-      '下一站 · {name}',
-      { name: s.name },
-    )}</span><i>${ct('按 G 结束')}</i>`;
-    guideHud.classList.add('bww-show');
-  }
-
-  function toggleGuide() {
-    if (guide.isActive()) {
-      guide.stop();
-      renderGuideHud();
-      whaleSay(ct('那就先到这儿。主公想再走，按 G 唤我。'));
-      return;
-    }
-    const intro = guide.start();
-    if (intro) {
-      whaleSay(ct(intro));
-    }
-    renderGuideHud();
-  }
+  /* ---- 带路导览（P5.2 第五十片）：站点表构建、按语言重写、HUD 文案与 G 键开合
+     全在 city-guide-hud.ts（有单测）。这里只递三样东西进去：站点原文、HUD 容器、
+     说话通道——路线顺序（八方宫署 → 数枢殿）与「切语言只改文本不动进度」的口径
+     在那边注释里。 ---- */
+  const guideLayer = createGuideHud({
+    stopsZh: buildGuideStopSources(PALACES, MAIN_PORTAL),
+    hud: guideHud,
+    i18n: { name: cityName, sub: citySub, line: guideLine, t: ct, tf: ctf },
+    say: whaleSay,
+  });
+  const guide = guideLayer.guide;
+  /** 站点表本体：鲸鱼层与 e2e 探针拿的是同一个数组，切语言就地改 */
+  const GUIDE_STOPS = guideLayer.stops;
+  const relabelGuideStops = guideLayer.relabel;
+  const renderGuideHud = guideLayer.render;
+  const toggleGuide = guideLayer.toggle;
 
   // 传送面板（P5.2：列表与开合已拆到 city-portal-ui.ts）
   const portalUi = createPortalUi({
