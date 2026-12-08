@@ -39,7 +39,6 @@ import { BACKDROP_SIZE, paintInteriorBackdrop } from './interior-backdrop';
 import { createInteriorCourt } from './interior-court';
 import { getUiLanguage } from './uiLang';
 import {
-  DEFAULT_LIGHT_RIG,
   eastRoomRect,
   interiorLightRig,
   interiorLook,
@@ -47,6 +46,7 @@ import {
   sideDeskRect,
 } from './interior-schema';
 import { buildInteriorShell, localToWorld } from './interior-shell';
+import { buildInteriorLights } from './interior-lights';
 
 /**
  * 厅堂驻地：城池上空、且水平方向远离所有碰撞盒。
@@ -400,50 +400,14 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
   }
 
   /* ---------------------------------------------------------------- 灯罩与光源 */
-  /* 灯罩材质与点光都留引用：换殿时按主题改色（皇城暖黄、内城米白、外城偏橙）。
-     灯柱与灯托在壳里（随壳合批），这里只有会亮的灯罩和光源。 */
-  const lampMat = new THREE.MeshStandardMaterial({
-    color: 0xffd9a0,
-    emissive: 0xffb45e,
-    emissiveIntensity: 1.5,
-    roughness: 0.6,
+  /* 灯罩、两盏点光、洗墙灯、环境光与"拨亮/拨暗"都在 interior-lights.ts（P5.1 第四片）：
+     灯柱与灯托在壳里（随壳合批），这里只把它接起来，并把"当前殿的灯架"作为 getter 交给它，
+     换殿时不必把两档数值复制到光源上。 */
+  const lights = buildInteriorLights({
+    group,
+    cfg: INTERIOR_SHELL,
+    rig: () => interiorLightRig(currentTheme ?? interiorTheme('')),
   });
-  const lampLights: THREE.PointLight[] = [];
-  for (const [lx, lz] of INTERIOR_SHELL.lamps) {
-    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 0.52, 12), lampMat);
-    shade.position.set(lx, 3.6, lz);
-    group.add(shade);
-
-    const light = new THREE.PointLight(0xffc07a, DEFAULT_LIGHT_RIG.on.lamp, 20, 1.7);
-    light.position.set(lx, 3.6, lz);
-    group.add(light);
-    lampLights.push(light);
-  }
-  /* 屏风洗墙灯：从上方偏前打向屏面。不开阴影——室内一盏阴影灯就够贵，
-     而屏面是 CSS3D（不参与光照），照亮的是它背后的墙与座。 */
-  const wash = new THREE.PointLight(0xffd7a8, DEFAULT_LIGHT_RIG.on.wash, 18, 1.8);
-  wash.position.set(0, 5.2, INTERIOR_SCREEN.z + 1.6);
-  group.add(wash);
-  /* 环境光：把暗部抬起来。室内没有天光，纯点光会让梁下与墙角全黑 */
-  const ambient = new THREE.AmbientLight(0xffe7c8, DEFAULT_LIGHT_RIG.on.ambient);
-  group.add(ambient);
-
-  /**
-   * 拨亮 / 拨暗：只动两盏灯架点光、洗墙灯、环境光与灯罩自发光。
-   *
-   * <p>两档亮度取自当前殿的灯架（interior-schema.ts，P5.1 第二片）：主题里写
-   * brightness 就能让某殿整体更暗，不必改几何或加灯。还没 present 过时按兜底殿 = 默认灯架。</p>
-   */
-  function setLights(on: boolean): void {
-    const rig = interiorLightRig(currentTheme ?? interiorTheme(''));
-    const level = on ? rig.on : rig.off;
-    for (const light of lampLights) {
-      light.intensity = level.lamp;
-    }
-    wash.intensity = level.wash;
-    ambient.intensity = level.ambient;
-    lampMat.emissiveIntensity = level.shade;
-  }
 
   return {
     group,
@@ -484,19 +448,13 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       }
 
       M.lattice.color.setHex(look.lattice);
-      ambient.color.setHex(look.ambient);
-      lampMat.color.setHex(look.lamp);
-      lampMat.emissive.setHex(look.lamp);
-      for (const light of lampLights) {
-        light.color.setHex(look.lamp);
-      }
-      // 每次进殿都先把灯拨亮：上一次可能被玩家拨暗了，新殿不该摸黑
-      setLights(true);
+      // 灯色 / 环境光色落下去，并拨亮（上一次可能被玩家拨暗了，新殿不该摸黑）
+      lights.applyLook(look);
       // 香炉也复位：新殿默认未点香
       setIncense(false);
     },
 
-    setLights,
+    setLights: lights.setLights,
 
     lampSpot() {
       // 右侧灯架（lamps[1]）：站到灯柱旁按 E 拨灯
@@ -543,6 +501,7 @@ export function createInterior(scene: THREE.Scene): InteriorHandle {
       /* 壳只拆自己造的东西（合批几何、门扇/格扇/门廊几何、材质、格扇贴图）并把自己
          从场景摘掉；这里补壳之外的那几件：庭院、幕布、两块匾、香火。 */
       shell.dispose();
+      lights.dispose();
       backdropTex.dispose();
       curtainMat.dispose();
       curtainGeo.dispose();
