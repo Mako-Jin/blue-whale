@@ -20,8 +20,32 @@ export const BOARD_D = 0.14;
 /** 面片比地子面出头多少：贴死了会 z-fight，出多了侧看是悬空的 */
 export const SIGN_PROUD = 0.004;
 
-/** 贴图分辨率（px/m）：匾面 4m 宽时单字约 300px，街景与门洞机位都够 */
-const PX_PER_M = 440;
+/**
+ * 贴图分辨率（px/m）。
+ *
+ * <p>取值不是"越高越清楚"，而是**按玩家真能看到的屏幕密度定**，因为这是全城资产的大头：
+ * 匾面 4.2×1.15 米，440 px/m 时一张是 1804×471 = 4.32MB（含 mip），五座城门 21.6MB。</p>
+ *
+ * <p>实测与推导（2026-12-08，P5.3 第二片）：</p>
+ * <ul>
+ *   <li>城门匾额挂在 18.6 米高，玩家最近只能站在门洞下抬头，视线距约 17.5 米；</li>
+ *   <li>城市相机竖直 FOV 34°、视口 900px 高 → 该距离屏幕密度 ≈ **83 px/m**，
+ *       DPR=2 的屏上是 166 px/m（12 米机位同样实测：匾面 4.2 米占 507px ≈ 121 px/m）；</li>
+ *   <li>取 180 px/m：约等于"视网膜屏下、最近机位"的 1.1 倍，DPR=1 时是 2.2 倍。</li>
+ * </ul>
+ *
+ * <p>原来的 440 是 2.6–5.3 倍过采样——多出来的像素玩家永远看不到，只占显存。
+ * 改小后单张 736×192 ≈ 0.72MB（-83%），视觉由 `world-plaque-shot.mjs` 前后实拍比对。</p>
+ */
+export const PLAQUE_PX_PER_M = 180;
+
+/** 匾额画布像素尺寸：贴图、材质、`__bwwBudget` 与单测共用同一份算法 */
+export function plaqueCanvasSize(signW: number, signH: number): { w: number; h: number } {
+  return {
+    w: Math.max(1, Math.round(signW * PLAQUE_PX_PER_M)),
+    h: Math.max(1, Math.round(signH * PLAQUE_PX_PER_M)),
+  };
+}
 
 /**
  * 金字漆匾贴图：描金边框 + 金漆渐变楷体题字。
@@ -37,8 +61,7 @@ export function drawGoldPlaqueTexture(
   /** 金漆渐变：檐下阴影里的匾用提亮版（默认），见调用处 */
   grad: [string, string, string] = ['#fae7ae', '#ecc97c', '#d1a752'],
 ): THREE.CanvasTexture {
-  const w = Math.round(signW * PX_PER_M);
-  const h = Math.round(signH * PX_PER_M);
+  const { w, h } = plaqueCanvasSize(signW, signH);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -53,10 +76,16 @@ export function drawGoldPlaqueTexture(
     // 沿匾横向均布，中心间距 = 字高 × 1.185
     const cxm = [...text].map((_, i) => (i - (text.length - 1) / 2) * charH * 1.185);
 
-    // 描金边框：漆地四周一道 6mm 细金线。没有它深漆地就是一块"黑板"；
-    // 太粗会变镜框，3~4px 正好是"线"不是"框"
+    // 描金边框：漆地四周一道细金线。没有它深漆地就是一块"黑板"；
+    // 太粗会变镜框。
+    //
+    // 宽度按米算（不设绝对像素下限）：这里原来是 `Math.max(3, 0.006*m)`，3px 的
+    // 绝对下限在 440 px/m 的画布上等于 6.8mm，缩到屏幕上不足 1 像素——**边框其实
+    // 一直被采样吞着，玩家没看见过**。降到 180 px/m 后同一个 3px 变成了 16.7mm，
+    // 突然显形且比设计粗 2.8 倍。改成 9mm 并按分辨率换算：最近机位约 1.1 屏幕像素，
+    // 是一道"线"而不是"框"，也不会再随贴图分辨率漂移。
     ctx.strokeStyle = 'rgba(216,181,102,0.62)';
-    ctx.lineWidth = Math.max(3, Math.round(0.006 * m));
+    ctx.lineWidth = Math.max(1, Math.round(0.009 * m));
     const inset = Math.round(0.055 * m);
     ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
 

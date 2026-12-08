@@ -38,7 +38,7 @@ const FADE_MS = 420;
  */
 const BUDGET = {
   firstScreen: { interactiveMs: 5000, firstFrameMs: 4500 },
-  city: { drawCalls: 600, triangles: 850_000, assetBytes: 118 * 1024 * 1024 },
+  city: { drawCalls: 600, triangles: 850_000, assetBytes: 100 * 1024 * 1024 },
   hall: { drawCalls: 160, triangles: 500_000, assetBytes: 9 * 1024 * 1024 },
   enterMs: 2000,
 };
@@ -179,7 +179,8 @@ if (failures.length > 0) {
 console.log('PASS 四条读数都在预算内');
 
 /*
- * 2026-12-08 首次实测（swiftshader 软渲染，1280×800，weather=clear，guest 态）：
+ * 2026-12-08 首次实测（swiftshader 软渲染，1280×800，weather=clear，guest 态）——
+ * 这是**匾额降分辨率之前**的数，留作对照：
  *   首屏  firstFrame 3526ms / interactive 4074ms
  *   城中  DC 523 / tri 737,515 / 资产 105.15MB（几何 24.14MB + 105 张纹理 81.01MB）
  *   进殿  1681ms（含淡出 420ms）
@@ -189,4 +190,13 @@ console.log('PASS 四条读数都在预算内');
  * 五座城门就是 21.6MB——匾额只是几十个字的金色浮雕，却按 1024² RGBA + mip 存。
  * 殿内 4 张纹理 7.60MB 同理（匾额 + 幕布 Canvas）。所以下一片的第一刀不是 LOD，
  * 是**匾额与幕布的分辨率/图集**：改一张贴图的尺寸，比改一百个几何省得多。
+ */
+
+/*
+ * 同日晚：城门匾额贴图 440 → 180 px/m（P5.3 第二片）后的复采：
+ *   城中  资产 105.15MB → **90.76MB**（纹理 81.01 → 66.62MB）
+ *   四座城门匾额各 4.32MB → 0.72MB，合计 -14.4MB（实测 -14.39MB，账对得上）
+ *   DC 523 / tri 737,515 / 殿内 118 / 372,247 全部未变——贴图只换尺寸，不动几何
+ * 纹理仍是城中资产的大头（66.6 / 90.8MB ≈ 73%），下一位是 `1000×700`（殿外庭院幕布，
+ * 3.56MB）与 `1024×512`（2.67MB）。
  */
