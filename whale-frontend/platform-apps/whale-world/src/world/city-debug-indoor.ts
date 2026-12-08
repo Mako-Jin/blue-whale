@@ -16,7 +16,7 @@
  * <p><b>不改口径</b>：函数名、参数、返回字段与搬出前逐字一致。</p>
  */
 
-import type { HallEntry } from './city-hall-entries';
+import { SCREEN_HALL, type HallEntry } from './city-hall-entries';
 import type { IndoorSessionHandle } from './city-indoor-session';
 import type { ProbeTarget } from './city-debug-render';
 
@@ -41,8 +41,15 @@ export interface IndoorProbeDeps {
   computedDisplay: (el: HTMLElement) => string;
 }
 
-export function installIndoorProbes(target: ProbeTarget, deps: IndoorProbeDeps): string[] {
-  const probes: Record<string, unknown> = {
+/** 某殿在屏风登记表里的屏风 id（没登记返回 null） */
+function screenIdOfHall(nodeKey: string): string | null {
+  for (const [screenId, key] of Object.entries(SCREEN_HALL)) {
+    if (key === nodeKey) return screenId;
+  }
+  return null;
+}
+
+export function installIndoorProbes(target: ProbeTarget, deps: IndoorProbeDeps): string[] {  const probes: Record<string, unknown> = {
     __bwwIndoor: () => ({
       active: deps.session.active(),
       busy: deps.session.busy(),
@@ -87,6 +94,17 @@ export function installIndoorProbes(target: ProbeTarget, deps: IndoorProbeDeps):
       deps.snapCamera();
       return true;
     },
+    /* 殿门槛目录（P5.6：进殿巡检要"逐殿走一遍"，而 nodeKey 不能硬编码在 e2e 脚本里——
+       加一座殿就得改脚本的清单，迟早漏。这里给页面自己的那一份。
+       带上屏风列：入殿后"屏风出现没出现"要跟这张表对，而不是跟"猜哪座殿有屏风"对。 */
+    __bwwHalls: () =>
+      deps.hallEntries.map((entry) => ({
+        nodeKey: entry.nodeKey,
+        name: entry.name,
+        x: Number(entry.x.toFixed(2)),
+        z: Number(entry.z.toFixed(2)),
+        screenId: screenIdOfHall(entry.nodeKey),
+      })),
     __bwwEnterHall: (nodeKey?: string) => {
       const byKey = nodeKey ? deps.hallEntries.find((entry) => entry.nodeKey === nodeKey) : null;
       const entry =

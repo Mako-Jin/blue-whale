@@ -11,15 +11,21 @@ import type { HallEntry } from './city-hall-entries';
 import type { IndoorSessionHandle } from './city-indoor-session';
 import type { ScreenHandle } from './screen';
 
-const PROBE_NAMES = ['__bwwIndoor', '__bwwIndoorWarp', '__bwwEnterHall', '__bwwExitHall'];
+const PROBE_NAMES = [
+  '__bwwIndoor',
+  '__bwwIndoorWarp',
+  '__bwwHalls',
+  '__bwwEnterHall',
+  '__bwwExitHall',
+];
 
 function entry(nodeKey: string, x = 0, z = 0): HallEntry {
   return { nodeKey, name: nodeKey, x, z } as HallEntry;
 }
 
-function harness() {
+function harness(given: HallEntry[] = [entry('hall-main', 0, 0), entry('hall-side', 40, 40)]) {
   const calls: string[] = [];
-  const entries = [entry('hall-main', 0, 0), entry('hall-side', 40, 40)];
+  const entries = given;
 
   const player = {
     pos: {
@@ -90,7 +96,7 @@ function fakeScreen(id: string, face: string): ScreenHandle {
 }
 
 describe('殿内探针安装', () => {
-  it('挂齐四支探针，名字不变，且不动目标上已有的键', () => {
+  it('挂齐五支探针，名字不变，且不动目标上已有的键', () => {
     const h = harness();
     expect(h.names).toEqual(PROBE_NAMES);
     for (const name of PROBE_NAMES) {
@@ -137,6 +143,18 @@ describe('__bwwIndoor', () => {
     h.setScreen(fakeScreen('ghost', 'front'));
     const detail = (h.target.__bwwIndoor() as { screenDetail: { stat: unknown } }).screenDetail;
     expect(detail.stat).toBeNull();
+  });
+});
+
+describe('__bwwHalls', () => {
+  it('给出殿门槛目录：nodeKey / 站位 / 屏风（e2e 逐殿巡检靠它，不硬编码清单）', () => {
+    const h = harness([entry('hubu-hall', 12.345, -6.789), entry('hall-side', 40, 40)]);
+    expect(h.target.__bwwHalls()).toEqual([
+      // 屏风列读的是登记表（SCREEN_HALL）而不是"这座殿有没有真建屏风"：
+      // 登记了却没建出来，正是 e2e 要抓的那条（期望 X，实际 null）
+      { nodeKey: 'hubu-hall', name: 'hubu-hall', x: 12.35, z: -6.79, screenId: 'hubu-erp' },
+      { nodeKey: 'hall-side', name: 'hall-side', x: 40, z: 40, screenId: null },
+    ]);
   });
 });
 
