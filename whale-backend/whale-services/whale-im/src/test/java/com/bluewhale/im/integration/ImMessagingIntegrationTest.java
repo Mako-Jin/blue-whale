@@ -57,6 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
         "whale.i18n.enabled=false",
         "whale.im.member.validation-enabled=false",
         "whale.im.message.receipt-enabled=false",
+        "whale.im.ws.relay-enabled=false",
         "logging.level.com.bluewhale=warn"
 })
 @Testcontainers(disabledWithoutDocker = true)

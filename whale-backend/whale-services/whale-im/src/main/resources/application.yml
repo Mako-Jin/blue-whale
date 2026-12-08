@@ -131,6 +131,18 @@ whale:
     consistency:
       enabled: ${WHALE_IM_CONSISTENCY_ENABLED:true}
       cron: ${WHALE_IM_CONSISTENCY_CRON:0 0 3 * * ?}
+    # 实例标识：多实例部署时用于 WS 定向推送；K8s 建议注入 Pod 名
+    instance-id: ${WHALE_IM_INSTANCE_ID:${random.uuid}}
+    # WebSocket 连接管理
+    ws:
+      # 跨实例定向推送开关：单实例部署可关闭，省掉一次 Redis 订阅
+      relay-enabled: ${WHALE_IM_WS_RELAY_ENABLED:true}
+      # 用户 → 实例路由有效期（秒），必须大于客户端心跳间隔
+      route-ttl-seconds: ${WHALE_IM_WS_ROUTE_TTL_SECONDS:120}
+      # 建议客户端心跳间隔（秒）
+      heartbeat-seconds: ${WHALE_IM_WS_HEARTBEAT_SECONDS:30}
+      # 在线状态 TTL（秒）
+      presence-ttl-seconds: ${WHALE_IM_WS_PRESENCE_TTL_SECONDS:90}
     # 世界频道（3D 王城同屏转发）：以下默认值原先只写在 @Value 里，运维看不到可调项
     world:
       # 兴趣区半径（米）：超出该距离的人不进包

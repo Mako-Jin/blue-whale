@@ -36,12 +36,14 @@ class ImWebSocketHandlerTest {
 
     private final WsSessionRegistry registry = mock(WsSessionRegistry.class);
 
+    private final WsRouteTable routeTable = mock(WsRouteTable.class);
+
     private final PresenceService presenceService = mock(PresenceService.class);
 
     private final ObjectMapper objectMapper = JsonMapper.builder().build();
 
     private final ImWebSocketHandler handler =
-            new ImWebSocketHandler(registry, presenceService, objectMapper, HEARTBEAT_SECONDS);
+            new ImWebSocketHandler(registry, routeTable, presenceService, objectMapper, HEARTBEAT_SECONDS);
 
     private final WebSocketSession session = mock(WebSocketSession.class);
 
@@ -63,6 +65,7 @@ class ImWebSocketHandlerTest {
 
         verify(registry).register(USER_ID, session);
         verify(presenceService).touch(USER_ID);
+        verify(routeTable).register(USER_ID);
         ArgumentCaptor<Map<String, Object>> captor = frameCaptor();
         verify(registry).send(eq(USER_ID), captor.capture());
         assertEquals(WsFrames.TYPE_READY, captor.getValue().get("type"));
@@ -94,10 +97,23 @@ class ImWebSocketHandlerTest {
     @Test
     @DisplayName("连接关闭：摘除会话，在线状态由注册表统一清理")
     void closeShouldUnregisterSession() {
+        when(registry.hasSessions(USER_ID)).thenReturn(true);
+
         handler.afterConnectionClosed(session, CloseStatus.NORMAL);
 
         verify(registry).unregister(USER_ID, session);
         verify(presenceService, never()).offline(USER_ID);
+        verify(routeTable, never()).unregister(USER_ID);
+    }
+
+    @Test
+    @DisplayName("最后一个连接关闭：同步删除跨实例路由")
+    void closeLastSessionShouldReleaseRoute() {
+        when(registry.hasSessions(USER_ID)).thenReturn(false);
+
+        handler.afterConnectionClosed(session, CloseStatus.NORMAL);
+
+        verify(routeTable).unregister(USER_ID);
     }
 
     @Test
@@ -123,6 +139,7 @@ class ImWebSocketHandlerTest {
         verify(session).close(CloseStatus.POLICY_VIOLATION);
         verifyNoInteractions(registry);
         verifyNoInteractions(presenceService);
+        verifyNoInteractions(routeTable);
     }
 
     /**

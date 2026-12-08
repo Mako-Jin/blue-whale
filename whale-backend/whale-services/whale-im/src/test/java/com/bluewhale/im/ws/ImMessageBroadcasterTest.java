@@ -38,9 +38,9 @@ class ImMessageBroadcasterTest {
 
     private final ImConversationMemberMapper memberMapper = mock(ImConversationMemberMapper.class);
 
-    private final WsSessionRegistry registry = mock(WsSessionRegistry.class);
+    private final ImPushDispatcher dispatcher = mock(ImPushDispatcher.class);
 
-    private final ImMessageBroadcaster broadcaster = new ImMessageBroadcaster(memberMapper, registry);
+    private final ImMessageBroadcaster broadcaster = new ImMessageBroadcaster(memberMapper, dispatcher);
 
     @Test
     @DisplayName("broadcast：向会话全部成员推送 message.new 帧")
@@ -50,7 +50,7 @@ class ImMessageBroadcasterTest {
 
         broadcaster.broadcast(CONVERSATION_ID, message);
 
-        verify(registry).send(eq(List.of(10L, 11L)), any());
+        verify(dispatcher).send(eq(List.of(10L, 11L)), any());
     }
 
     @Test
@@ -69,7 +69,7 @@ class ImMessageBroadcasterTest {
 
         broadcaster.broadcastRecalled(CONVERSATION_ID, 9L, 5L, 10L);
 
-        verify(registry).send(eq(List.of(10L, 11L)), any());
+        verify(dispatcher).send(eq(List.of(10L, 11L)), any());
     }
 
     /**

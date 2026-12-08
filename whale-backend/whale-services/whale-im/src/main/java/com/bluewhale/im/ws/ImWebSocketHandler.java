@@ -47,6 +47,8 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
 
     private final WsSessionRegistry registry;
 
+    private final WsRouteTable routeTable;
+
     private final PresenceService presenceService;
 
     private final ObjectMapper objectMapper;
@@ -57,14 +59,16 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
      * 构造 WebSocket 处理器。
      *
      * @param registry        会话注册表
+     * @param routeTable      跨实例路由表
      * @param presenceService 在线状态服务
      * @param objectMapper    Jackson 序列化器
      * @param heartbeatSeconds 建议心跳间隔（秒）
      */
-    public ImWebSocketHandler(WsSessionRegistry registry, PresenceService presenceService,
-                              ObjectMapper objectMapper,
+    public ImWebSocketHandler(WsSessionRegistry registry, WsRouteTable routeTable,
+                              PresenceService presenceService, ObjectMapper objectMapper,
                               @Value("${whale.im.ws.heartbeat-seconds:30}") long heartbeatSeconds) {
         this.registry = registry;
+        this.routeTable = routeTable;
         this.presenceService = presenceService;
         this.objectMapper = objectMapper;
         this.heartbeatSeconds = heartbeatSeconds;
@@ -87,6 +91,8 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         presenceService.touch(userId);
+        /* 登记「用户 → 本实例」路由，其他实例广播时才能定向找到这条连接 */
+        routeTable.register(userId);
         registry.send(userId, WsFrames.ready(userId, heartbeatSeconds));
         log.info("WS 已连接: userId={}, sessionId={}", userId, session.getId());
     }
@@ -106,6 +112,8 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
                 return;
             }
             presenceService.touch(userId);
+            /* 心跳同时给路由续期：用户静默期不产生业务帧，只靠 ping 维持路由 TTL */
+            routeTable.register(userId);
             String payload = message.getPayload();
             if (payload != null && payload.length() > MAX_PAYLOAD_CHARS) {
                 log.warn("WS 帧过大，拒绝并关闭: userId={}, chars={}", userId, payload.length());
@@ -140,6 +148,10 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         registry.unregister(userId, session);
+        /* 只有最后一个连接断开才删路由；多端在线时删掉会让其他实例的推送找不到入口 */
+        if (!registry.hasSessions(userId)) {
+            routeTable.unregister(userId);
+        }
         log.info("WS 已断开: userId={}, status={}", userId, status);
     }
 

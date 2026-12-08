@@ -27,7 +27,7 @@ public class ImMessageBroadcaster {
 
     private final ImConversationMemberMapper memberMapper;
 
-    private final WsSessionRegistry registry;
+    private final ImPushDispatcher dispatcher;
 
     /**
      * 向会话全部成员推送新消息。
@@ -41,7 +41,7 @@ public class ImMessageBroadcaster {
             if (memberIds.isEmpty()) {
                 return;
             }
-            registry.send(memberIds, WsFrames.messageNew(message));
+            dispatcher.send(memberIds, WsFrames.messageNew(message));
             log.debug("消息已推送: conversationId={}, seq={}, onlineMembers={}",
                     conversationId, message.getSeq(), memberIds.size());
         } catch (RuntimeException e) {
@@ -61,7 +61,7 @@ public class ImMessageBroadcaster {
             if (memberIds.isEmpty()) {
                 return;
             }
-            registry.send(memberIds, frame);
+            dispatcher.send(memberIds, frame);
         } catch (RuntimeException e) {
             log.warn("帧推送失败: conversationId={}, type={}", conversationId, frame.get("type"), e);
         }
@@ -81,7 +81,7 @@ public class ImMessageBroadcaster {
             if (memberIds.isEmpty()) {
                 return;
             }
-            registry.send(memberIds, WsFrames.messageRecalled(conversationId, messageId, seq, operatorId));
+            dispatcher.send(memberIds, WsFrames.messageRecalled(conversationId, messageId, seq, operatorId));
             log.debug("撤回通知已推送: conversationId={}, messageId={}", conversationId, messageId);
         } catch (RuntimeException e) {
             log.warn("撤回通知推送失败（撤回已生效，客户端补拉可见）: conversationId={}", conversationId, e);
@@ -101,7 +101,7 @@ public class ImMessageBroadcaster {
             if (memberIds.isEmpty()) {
                 return;
             }
-            registry.send(memberIds, WsFrames.memberChanged(conversationId, action, userId));
+            dispatcher.send(memberIds, WsFrames.memberChanged(conversationId, action, userId));
         } catch (RuntimeException e) {
             log.warn("成员变更通知推送失败: conversationId={}, action={}", conversationId, action, e);
         }
@@ -119,7 +119,7 @@ public class ImMessageBroadcaster {
             return;
         }
         try {
-            registry.send(userId, WsFrames.unreadChanged(conversationId, unread));
+            dispatcher.send(userId, WsFrames.unreadChanged(conversationId, unread));
         } catch (RuntimeException e) {
             log.warn("未读数推送失败（不影响已读落库）: conversationId={}, userId={}", conversationId, userId, e);
         }

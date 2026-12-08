@@ -112,6 +112,26 @@ public class WsSessionRegistry {
     }
 
     /**
+     * 判断用户在当前实例是否有在线会话。
+     *
+     * @param userId 用户ID
+     * @return 有连接返回 {@code true}
+     */
+    public boolean hasSessions(Long userId) {
+        Set<WebSocketSession> userSessions = sessions.get(userId);
+        return userSessions != null && !userSessions.isEmpty();
+    }
+
+    /**
+     * 当前在线用户ID集合（供停机时清理路由）。
+     *
+     * @return 用户ID集合（快照）
+     */
+    public Set<Long> activeUserIds() {
+        return Set.copyOf(sessions.keySet());
+    }
+
+    /**
      * 向多个用户推送同一帧（序列化一次）。
      *
      * @param userIds 用户ID集合
@@ -145,10 +165,12 @@ public class WsSessionRegistry {
     /**
      * 向单个用户的全部会话发送已序列化载荷。
      *
+     * <p>供跨实例中继复用：远端实例把已序列化的帧原样投递到本地，不需要二次序列化。</p>
+     *
      * @param userId  用户ID
      * @param payload JSON 文本
      */
-    private void sendPayload(Long userId, String payload) {
+    public void sendPayload(Long userId, String payload) {
         Set<WebSocketSession> userSessions = sessions.get(userId);
         if (userSessions == null || userSessions.isEmpty()) {
             return;
