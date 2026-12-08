@@ -61,7 +61,6 @@ import { SEASON_GROUND_TINT, crownColor } from './climate';
 import { createWeatherFx } from './weather-fx';
 import { createCityDayNight } from './city-daynight';
 import { createCityPortals, createPortalFocus, type PortalEntry } from './city-portals';
-import { SEASONS, WEATHER } from './hud-text';
 import { createCityHud } from './city-hud';
 import { createPortalUi } from './city-portal-ui';
 import { createPortalLabels } from './city-portal-labels';
@@ -81,6 +80,7 @@ import {
   writeLiveWeatherPref,
 } from './city-calendar';
 import { createClimateActions } from './city-climate-toolbar';
+import { createCityToolbar } from './city-toolbar';
 import { createNpcLabels } from './city-npc-labels';
 import { createActorStep, createNpcTalkBubbles, createPeerActors, createTalkHint } from './city-actors';
 import { createIndoorSession } from './city-indoor-session';
@@ -1812,81 +1812,65 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       ),
   });
 
-  /* 工具栏 */
-  uiRoot.querySelectorAll<HTMLElement>('[data-action]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const a = btn.dataset.action;
-      if (a === 'lang') {
-        // 切换只写共享偏好并广播；刷新统一由下面的订阅完成，避免两处重复拉接口
-        setUiLanguage(getUiLanguage() === 'en-US' ? 'zh-CN' : 'en-US');
-      }
-      if (a === 'weather') climateActions.cycleWeather();
-      if (a === 'season') climateActions.cycleSeason();
-      if (a === 'speed') {
-        /* 实时 ↔ 疾行。默认实时（与现实时钟同步）；疾行给需要快速看昼夜的人，
-           切档时清掉探针钉的相位，否则表停在那儿不动。 */
+  /* 工具栏（P5.2 第三十七片）：点击分派与四块牌子 / 视角牌的文案规则都在 city-toolbar.ts。
+     面板互斥写在各动作里——模块只保证「点谁调谁」，谁先关谁由这里决定。 */
+  const toolbar = createCityToolbar({
+    root: uiRoot,
+    state: () => ({
+      weather: world.weather,
+      weatherPin: world.weatherPin,
+      weatherLive: world.weatherLive,
+      season: world.season,
+      seasonPin: world.seasonPin,
+      realTime: world.realTime,
+      muted: audio.isMuted(),
+      viewMode,
+    }),
+    actions: {
+      /* 切换只写共享偏好并广播；刷新统一由语言订阅完成，避免两处重复拉接口 */
+      toggleLanguage: () => setUiLanguage(getUiLanguage() === 'en-US' ? 'zh-CN' : 'en-US'),
+      cycleWeather: () => climateActions.cycleWeather(),
+      cycleSeason: () => climateActions.cycleSeason(),
+      /* 实时 ↔ 疾行。默认实时（与现实时钟同步）；疾行给需要快速看昼夜的人，
+         切档时清掉探针钉的相位，否则表停在那儿不动。 */
+      toggleTimeMode: () => {
         world.realTime = !world.realTime;
         world.pin = null;
         showToast(ct(world.realTime ? '时辰 · 实时' : '时辰 · 疾行'));
         refreshToolbarLabels();
-      }
-      if (a === 'portal') togglePortalPanel();
-      if (a === 'pet') talkToPet();
-      if (a === 'guide') {
+      },
+      togglePortal: () => togglePortalPanel(),
+      callPet: () => talkToPet(),
+      toggleGuide: () => {
         closePortalPanel();
         toggleGuide();
-      }
-      if (a === 'say') {
+      },
+      toggleSay: () => {
         closePortalPanel();
         charPanel?.close();
         npcChat?.close();
         sayPanel?.toggle();
-      }
-      if (a === 'char') {
+      },
+      toggleChar: () => {
         closePortalPanel();
         sayPanel?.close();
         charPanel?.toggle();
-      }
-      if (a === 'map') minimap.toggle();
-      if (a === 'reset') Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode));
-      if (a === 'view') toggleView();
-      if (a === 'sound') toggleSound();
-    });
+      },
+      toggleMap: () => minimap.toggle(),
+      resetView: () => Object.assign(cam, resetView(indoorSession.active(), player.yaw, viewMode)),
+      toggleView: () => toggleView(),
+      toggleSound: () => toggleSound(),
+    },
+    text: ct,
+    format: ctf,
   });
+  toolbar.bind();
 
   /* 工具栏四块牌子（天象 / 时节 / 时辰 / 声音）的状态文案由城里托管：
      React 只留空按钮，避免语言切换重渲染时把"天象：雨"刷回 JSX 里的"天象：晴"。
      静音偏好存在 localStorage，重进页面时按钮也得跟上，否则写着"声：开"其实还是静音。 */
   function refreshToolbarLabels(): void {
-    uiRoot.querySelectorAll('[data-action="weather"]').forEach((b) => {
-      const value = ct(WEATHER[world.weather]);
-      /* 自动/实时档必须标在牌子上：不标的话「天象：雪」到底是在跟随现实、
-         还是我刚手动点出来的，玩家与截图脚本都分不清。 */
-      if (world.weatherPin !== null) {
-        b.textContent = ctf('天象：{weather}', { weather: value });
-      } else {
-        b.textContent = ctf(
-          world.weatherLive ? '天象：{weather}（实时）' : '天象：{weather}（自动）',
-          { weather: value },
-        );
-      }
-    });
-    uiRoot.querySelectorAll('[data-action="season"]').forEach((b) => {
-      const value = ct(SEASONS[world.season]);
-      b.textContent =
-        world.seasonPin === null
-          ? ctf('时节：{season}（自动）', { season: value })
-          : ctf('时节：{season}', { season: value });
-    });
-    uiRoot.querySelectorAll('[data-action="speed"]').forEach((b) => {
-      b.textContent = ct(world.realTime ? '时辰：实时' : '时辰：疾行');
-    });
-    uiRoot.querySelectorAll('[data-action="sound"]').forEach((b) => {
-      b.textContent = ct(audio.isMuted() ? '声：静' : '声：开');
-    });
-    uiRoot.querySelectorAll('[data-action="view"]').forEach((b) => {
-      b.textContent = ct(viewMode === 'first' ? '视角：第一人称 · X' : '视角：第三人称 · X');
-    });
+    toolbar.refresh();
   }
   refreshToolbarLabels();
   /* 上次退出去时是第一人称的话，进来就还站在第一人称：偏好存在本地，
