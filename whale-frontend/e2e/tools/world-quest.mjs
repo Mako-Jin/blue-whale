@@ -9,11 +9,15 @@
  * "tick 对所有任务无条件生效"这种 bug 会被绿色测试完全掩盖。</p>
  *
  * 用法：BASE=http://127.0.0.1:8125/world/ node tools/world-quest.mjs
+ *      本机独立入口建议 BASE='http://127.0.0.1:8125/world/?guest=1'（游客态才装得上探针）
  */
 
 import { chromium } from '@playwright/test';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:8125/world/';
+/* BASE 允许自带查询串（本机必须带 guest=1 才是游客态，否则停在入口登录页）：
+   已经带 ? 时用 & 续接，别拼出 world/?guest=1?debug=1 这种把 debug 吞掉的地址。 */
+const SEP = BASE.includes('?') ? '&' : '?';
 
 let passed = 0;
 let failed = 0;
@@ -54,7 +58,7 @@ await page.addInitScript(() => {
 });
 
 async function goto() {
-  await page.goto(`${BASE}?debug=1`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${BASE}${SEP}debug=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => typeof window.__bwwQuests === 'function', { timeout: 30000 });
   // 开场 loading 1.6s 才退场，太早点屏幕会点到遮罩上
   await page.waitForTimeout(2200);

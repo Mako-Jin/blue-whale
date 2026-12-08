@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { createAvatar } from './avatar';
 import { loadProfile, saveProfile } from './profile';
-import { PET_PERSONA, createNpcs, npcPersona } from './npc';
+import { createNpcs, npcPersona } from './npc';
 import { createWorldChannel } from './net';
 import { createCityMinimap } from './city-minimap';
 import { mountCharPanel } from './charpanel';
@@ -27,6 +27,7 @@ import { createInterior, INTERIOR_ORIGIN, INTERIOR_SCREEN } from './interior';
 import { createCityMaterials, makeBox, makeMaterial } from './city-materials';
 import { disposeCity } from './city-dispose';
 import { installPointerControls } from './city-pointer';
+import { TALK_RANGE, createTalkAction, findNearestNpc } from './city-npc-talk';
 import { buildGuideStopSources, createGuideHud } from './city-guide-hud';
 import { createCityHalls } from './city-halls';
 import { createSpeech } from './speech';
@@ -109,7 +110,7 @@ import { createStageShow } from './stage-show';
 import { createSeatController } from './seat';
 import { mountShowHud } from './show-hud';
 import { SOUVENIR_PINGSHA, addSouvenir, hasSouvenir, type SouvenirStorage } from './souvenirs';
-import { isTypingTarget, nearestBy } from './proximity';
+import { isTypingTarget } from './proximity';
 import {
   countFrame,
   createFrameStats,
@@ -1162,45 +1163,27 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   }
 
-  function nearestNpc(maxDist = 5.2) {
-    return nearestBy(npcs.list, player.pos, maxDist, (n) => n.pos);
-  }
+  /* ---- 问话动作（P5.2 第五十二片）：最近城民 / 交谈事件先行 / 开场白优先序全在
+     city-npc-talk.ts（有单测）。这里只递面板、委托状态机、人格工厂与文案。 ---- */
+  const talkAction = createTalkAction({
+    npcs: npcs.list,
+    playerPos: () => player.pos,
+    chat: npcChat,
+    persona: npcPersona,
+    quests,
+    applyEvents: (events) => questUi.applyEvents(events),
+    toast: showToast,
+    t: ct,
+    // 纪念品的读法留在场景侧：它要知道 localStorage 可不可用
+    pingshaCollected: () =>
+      Boolean(souvenirStorage && hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA)),
+  });
+  const talkToNearestNpc = talkAction.talkToNearestNpc;
+  const talkToPet = talkAction.talkToPet;
 
-  function talkToNearestNpc() {
-    if (!npcChat) {
-      return;
-    }
-    const npc = nearestNpc();
-    if (!npc) {
-      showToast(ct('四下无人'), ct('走近城民再按 F 交谈'));
-      return;
-    }
-    /* 交谈事件：可能把「回来找某人说话」这一步推进，必须先于开场白判定，
-       否则这次回来仍显示催问句，得再按一次 F 才看到「回禀」。 */
-    questUi.applyEvents(quests.talk(npc.def.id));
-    const persona = npcPersona(npc.def);
-    // 他手上有事交代时，开场白不能还是那句寒暄：
-    // 可回禀就说交付那句，进行中就说催问那句——否则玩家得自己在面板里找按钮
-    const mine = quests.forGiver(npc.def.id);
-    const ready = mine.find((q) => quests.stateOf(q.id) === 'ready');
-    const active = mine.find((q) => quests.stateOf(q.id) === 'active');
-    if (ready) {
-      persona.greeting = ready.report;
-    } else if (active) {
-      persona.greeting = active.remind;
-    } else if (
-      npc.def.id === 'musician-yue' &&
-      souvenirStorage &&
-      hasSouvenir(souvenirStorage, SOUVENIR_PINGSHA)
-    ) {
-      // 曲牌已收：琴师记得这位听过全曲的客人，寒暄换一句
-      persona.greeting = ct('曲牌已收进琴谱了。往后夜里开台，主公只管来坐，台前第一位仍是主公的。');
-    }
-    npcChat.open(persona);
-  }
-
-  function talkToPet() {
-    npcChat?.open(PET_PERSONA);
+  /** 走近提示与问话共用「多近算近」这一个口径（`TALK_RANGE`） */
+  function nearestNpc(maxDist = TALK_RANGE) {
+    return findNearestNpc(npcs.list, player.pos, maxDist);
   }
 
   /* ---- NPC 搭话：走近时自说自话（P5.2：已拆到 city-actors.ts） ---- */
