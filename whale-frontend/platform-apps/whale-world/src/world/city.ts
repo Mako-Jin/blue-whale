@@ -133,6 +133,7 @@ import { installHallProbes } from './city-debug-halls';
 import { installClimateProbes } from './city-debug-climate';
 import { installRoamProbes } from './city-debug-roam';
 import { installIndoorProbes } from './city-debug-indoor';
+import { installQuestProbes } from './city-debug-quests';
 import { OVERVIEW_HALLS } from './halls';
 import {
   HALL_ENTRIES,
@@ -2576,6 +2577,15 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       entryNear,
       computedDisplay: (el) => getComputedStyle(el).display,
     });
+    /* 委托探针（P5.2 第四十四片）：搬进 city-debug-quests.ts。
+       三个动作都带一次界面同步，否则状态变了头标与追踪面板还是旧的。 */
+    installQuestProbes(window as unknown as Record<string, unknown>, {
+      quests,
+      questHud: () => questHud,
+      npcs,
+      labels: () => npcLabels.els,
+      syncUi: () => questUi.sync(),
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2604,31 +2614,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       stageGain: audio.stageGain(),
     });
     window.__bwwSound = () => toggleSound();
-    /* 委托探针：状态快照 + 面板文字，e2e 据此断言"接了才推进、交付才清零" */
-    window.__bwwQuests = () => quests.snapshot();
-    window.__bwwQuestHud = () => ({
-      visible: Boolean(questHud?.classList.contains('bww-show')),
-      text: (questHud?.textContent ?? '').replace(/\s+/g, ' ').trim(),
-    });
-    /* 头顶标记：读 name/role 标签上的 data-quest，验证"可接/可交"是否真的画到人头上 */
-    window.__bwwQuestMarks = () =>
-      npcs.list.map((n) => ({
-        id: n.def.id,
-        mark: npcLabels.els.get(n.def.id)?.dataset.quest ?? null,
-        text: npcLabels.els.get(n.def.id)?.querySelector('.bww-nlabel-quest')?.textContent ?? '',
-      }));
-    window.__bwwQuestAccept = (id: string) => {
-      quests.accept(id);
-      questUi.sync();
-    };
-    window.__bwwQuestComplete = (id: string) => {
-      quests.complete(id);
-      questUi.sync();
-    };
-    window.__bwwQuestReset = () => {
-      quests.reset();
-      questUi.sync();
-    };
     /* NPC 坐标：e2e 要"走到韩五身边按 F"，而他是巡逻的，位置不固定 */
     window.__bwwNpcs = () =>
       npcs.list.map((n) => ({

@@ -72,6 +72,23 @@ const toast = () =>
       : { shown: false, text: '' };
   });
 const byId = async (id) => (await snap()).find((q) => q.id === id);
+
+/**
+ * 轮询提示条：追一条可能被后续提示顶掉的 toast。
+ *
+ * <p>达成回执与"入座观戏"这类环境提示会抢同一块 toast——站到后院目标点上时旁边
+ * 就是座位，晚读 600ms 只剩座位提示。所以这里在一段时间窗口内采样，命中即可。</p>
+ */
+async function toastSaid(fragment, budgetMs = 2500) {
+  const until = Date.now() + budgetMs;
+  let last = { shown: false, text: '' };
+  while (Date.now() < until) {
+    last = await toast();
+    if (last.text.includes(fragment)) return last;
+    await page.waitForTimeout(120);
+  }
+  return last;
+}
 const npcPos = async (id) => (await page.evaluate(() => window.__bwwNpcs())).find((n) => n.id === id);
 
 const warp = async (x, z) => {
@@ -120,7 +137,13 @@ await page.evaluate(() => window.__bwwQuestReset());
 await page.waitForTimeout(200);
 
 const init = await snap();
-ok(init.length === 3, `城里挂着三件委托（${init.length}）`);
+/* 委托是数据（第十二坊与内城坊陆续加过），别写死件数：钉"每一件都挂得出去"这条不变量 */
+const givers = [...new Set(init.map((q) => q.giver))];
+ok(init.length >= 3, `城里挂着至少三件委托（${init.length}）`);
+ok(
+  givers.length === init.length,
+  `一件委托对应一位委托人（${init.length} 件 / ${givers.length} 位）`,
+);
 ok(
   init.every((q) => q.state === 'available'),
   '初始都是可接状态',
@@ -135,9 +158,15 @@ const markOf = (list, id) => list.find((m) => m.id === id);
 ok(markOf(marks0, 'guard-han')?.text === '!', '韩五头顶挂金色叹号');
 ok(markOf(marks0, 'clerk-shen')?.text === '!', '沈文昭头顶也挂叹号');
 ok(markOf(marks0, 'guard-wei')?.text === '!', '卫临头顶也挂叹号');
+/* 头顶标记要跟"谁挂着委托"对齐，而不是跟写死的 3 对齐：
+   多一位委托人却没人挂叹号，玩家就找不到他。 */
 ok(
-  marks0.filter((m) => m.mark !== null).length === 3,
-  `只有三位委托人挂标记（实际 ${marks0.filter((m) => m.mark !== null).length} 位）`,
+  givers.every((id) => markOf(marks0, id)?.text === '!'),
+  `每位委托人头顶都挂叹号（${givers.length} 位）`,
+);
+ok(
+  marks0.filter((m) => m.mark !== null).length === givers.length,
+  `非委托人一个标记也不挂（挂标记 ${marks0.filter((m) => m.mark !== null).length} 位 / 委托人 ${givers.length} 位）`,
 );
 
 /* -------------------------------------------------- [3] 打开面板见到委托卡 */
@@ -153,10 +182,10 @@ ok(card1.btn === '接下此事', `按钮是「接下此事」（实际「${card1
 console.log('\n[4] 负向：没接的委托走到地方也不推进');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(220);
-await warp(26.02, 62.82);
+await warp(21.95, 81.91);
 await page.waitForTimeout(500);
 const idle = await byId('han-city-tour');
-ok(idle.state === 'available', '走到户部牌坊，未接的委托仍是可接状态');
+ok(idle.state === 'available', '走到户部坊后院，未接的委托仍是可接状态');
 ok(idle.steps.every((s) => s === false), '三步一步都没被记上');
 const hudIdle = await hud();
 ok(hudIdle.visible === false, '追踪面板仍不显示（没接活就不该有面板）');
@@ -172,7 +201,7 @@ ok(accepted.state === 'active', '接下后状态变「进行中」');
 const hud1 = await hud();
 ok(hud1.visible === true, '追踪面板出现了');
 ok(hud1.text.includes('认得这城'), '面板写着任务名');
-ok(hud1.text.includes('户部'), `面板写着第一处该去哪儿（${hud1.text}）`);
+ok(hud1.text.includes('户部坊'), `面板写着第一处该去哪儿（${hud1.text}）`);
 const marks1 = await marks();
 ok(markOf(marks1, 'guard-han')?.mark === 'active', '韩五头顶改挂进行中标记');
 const toast1 = await toast();
@@ -182,14 +211,16 @@ ok(toast1.text.includes('接下委托'), `接取有明确回执（${toast1.text}
 console.log('\n[6] 走到第一处目标');
 await page.keyboard.press('Escape');
 await page.waitForTimeout(220);
-await warp(26.02, 62.82);
+/* 提示条可能在达成后立刻被环境提示（"入座观戏"）顶掉，所以在传送**之前**就开始采样 */
+const receiptPoll = toastSaid('户部', 3000);
+await warp(21.95, 81.91);
 await page.waitForTimeout(600);
 const step1 = await byId('han-city-tour');
-ok(step1.steps[0] === true, '走到户部牌坊，第一处达成');
+ok(step1.steps[0] === true, '走进户部坊后院，第一处达成');
 ok(step1.steps.filter(Boolean).length === 1, '只记了这一处（没有被顺带刷满）');
 const hud2 = await hud();
 ok(hud2.text.includes('1/3'), `面板进度 1/3（${hud2.text}）`);
-const toast2 = await toast();
+const toast2 = await receiptPoll;
 ok(toast2.text.includes('户部'), `达成回执说清了是哪一处（${toast2.text}）`);
 
 /* -------------------------------------- [7] 走完剩下两处 → 可回禀 */
