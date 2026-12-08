@@ -125,10 +125,11 @@ import { dispatchKeyIntents, resolveKeyIntents, type KeyHandlers } from './input
 import { createQuestUi } from './quest-ui';
 import { createCityHint } from './city-hint';
 import { TUNE_LEVELS, createCityTune } from './city-tune';
-import { clampPitch, orbitDrag, orbitZoom, resetView, wrapYaw, type CameraMode } from './orbit';
+import { orbitDrag, orbitZoom, resetView, type CameraMode } from './orbit';
 import { cameraForModeSwitch, oppositeView, readStoredViewMode, storeViewMode } from './view-mode';
 import { batchStaticContainer } from './static-batch';
 import { installRenderProbes } from './city-debug-render';
+import { installCameraProbes } from './city-debug-camera';
 import {
   HALL_ENTRIES,
   entryNear,
@@ -193,7 +194,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     }
   };
   const clock = { t: 0, dt: 0, last: performance.now() };
-  const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
   /* ------------------------------------------------------------------ 世界状态 */
   /* 季候与天象默认**跟随现实**（算法在 world-calendar.ts，纯函数可单测）：
@@ -2485,6 +2485,22 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       contextLost: () => contextLost,
       pageHidden: () => document.hidden,
     });
+    /* 取景 / 相机 / 视角 / 射线探针（P5.2 第三十八片）：搬进 city-debug-camera.ts。
+       `cam` 是同一个对象（改它就是改镜头），其余可变状态走 getter。 */
+    installCameraProbes(window as unknown as Record<string, unknown>, {
+      camera,
+      canvas: renderer.domElement,
+      scene,
+      cam,
+      playerY: () => player.pos.y,
+      terrainHeight,
+      viewMode: () => viewMode,
+      toggleView,
+      avatarVisible: () => avatar.visible,
+      setFreeCam: (on) => {
+        freeCam = on;
+      },
+    });
     window.__bwwDebug = () => ({
       x: Number(player.pos.x.toFixed(2)),
       z: Number(player.pos.z.toFixed(2)),
@@ -2726,16 +2742,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       return true;
     };
     window.__bwwMarkerRelease = () => marker.hold(false);
-    /* 世界点 → 屏幕像素：e2e 要用真正的鼠标右键（而不是直接调函数）验证事件绑定 */
-    window.__bwwScreenOf = (x: number, z: number) => {
-      const v = new THREE.Vector3(x, terrainHeight(x, z), z).project(camera);
-      const rect = renderer.domElement.getBoundingClientRect();
-      return {
-        x: rect.left + ((v.x + 1) / 2) * rect.width,
-        y: rect.top + ((1 - v.y) / 2) * rect.height,
-        front: v.z < 1,
-      };
-    };
     /* 屏风页探针（S4 / T4.5）：读业务页状态（概览/标签/列表/详情），
        以及"进屏风 / 注入演示数据"两个动作。只在 ?debug=1 下存在，
        正常路径既不暴露业务字段，也不会注入任何假数据。
@@ -2759,14 +2765,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     window.__bwwScreenSolid = () => screens.stats();
     /* 只留一面屏风（连它的亭子），用于给某座告示亭拍干净的特写 */
     window.__bwwScreenSolo = (id: string | null) => screens.debugSolo(id);
-    /* 相机世界坐标：屏风翻面是按"相机在法线哪一侧"判的，e2e 要拿它独立复算。
-       第三人称相机在殿前会被建筑碰撞拉近，靠 warp 角色绕不到屏风背面，
-       只能读相机实际位置来验。 */
-    window.__bwwCamera = () => ({
-      x: camera.position.x,
-      y: camera.position.y,
-      z: camera.position.z,
-    });
     window.__bwwScreenMock = (id?: string) => pageOf(id)?.mock();
     /* 声景探针：e2e 无法"听"，只能读状态（是否解锁、是否静音）与脚下地面判定 */
     window.__bwwAudio = () => ({
@@ -2912,69 +2910,6 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     };
     window.__bwwGuideStops = () =>
       GUIDE_STOPS.map((s) => ({ nodeKey: s.nodeKey, name: s.name, x: s.x, z: s.z }));
-    /* 直接定轨道相机：e2e 需要"站在某点、朝某处看"的确定视角，靠拖拽估算角度不可靠。
-       注意这里的 yaw 是**相机**绕玩家的方位（cam.yaw），不是角色朝向（player.yaw） */
-    /* 取景探针（视觉合并批4）：把相机环绕点抬到 rise 米，用于评审匾额/屋顶。
-     * 正常操作里的 pitch 是俯角且不许为负，抬高处的构件只能靠这个看。 */
-    window.__bwwLookAt = (yaw: number, pitch: number, dist: number, rise = 0) => {
-      cam.yaw = yaw;
-      cam.pitch = clamp(pitch, -0.6, 1.15);
-      cam.dist = Math.max(3, dist);
-      cam.rise = rise;
-    };
-    /* 自由相机：第三人称相机永远把角色放在画面中心，给某座亭子拍特写时
-       角色会把屏风整个挡住；截图评审需要"相机就在那里"的能力。
-       __bwwFreeCamOff() 交还给跟随逻辑。 */
-    window.__bwwFreeCam = (x: number, y: number, z: number, tx: number, ty: number, tz: number) => {
-      freeCam = true;
-      camera.position.set(x, y, z);
-      camera.lookAt(tx, ty, tz);
-      camera.updateMatrixWorld();
-    };
-    window.__bwwFreeCamOff = () => {
-      freeCam = false;
-    };
-    /* 射线探针：从相机朝某点打一条线，列出前几个命中物。
-       用来回答"这东西到底在不在画面里、被谁挡着"——比看截图快得多。 */
-    window.__bwwRaycast = (x: number, y: number, z: number) => {
-      const dir = new THREE.Vector3(x, y, z).sub(camera.position).normalize();
-      const rc = new THREE.Raycaster(camera.position.clone(), dir);
-      /* 只对 Mesh 求交：Sprite / CSS3DObject 的 raycast 会踩到未初始化的
-         matrixWorld（Sprite.raycast 读 worldPosition），整个调用直接抛错。 */
-      const meshes: THREE.Object3D[] = [];
-      scene.traverse((o) => {
-        if ((o as THREE.Mesh).isMesh) meshes.push(o);
-      });
-      return rc
-        .intersectObjects(meshes, false)
-        .slice(0, 6)
-        .map((h) => `${h.object.name || h.object.type}@${h.distance.toFixed(2)}`);
-    };
-    window.__bwwLook = (yaw: number, pitch: number, dist: number) => {
-      cam.rise = 0;
-      cam.yaw = wrapYaw(yaw);
-      if (typeof pitch === 'number') {
-        // 夹到当前模式的范围：第一人称允许负俯仰（抬头），第三人称不许钻地
-        cam.pitch = clampPitch(pitch, viewMode);
-      }
-      if (typeof dist === 'number') {
-        cam.dist = Math.max(3, dist);
-      }
-    };
-    /* 视角模式探针：外观走查与 e2e 都在用——"切换后到底是第几人称"不该靠猜 */
-    window.__bwwView = () => ({
-      mode: viewMode,
-      yaw: Number(cam.yaw.toFixed(3)),
-      pitch: Number(cam.pitch.toFixed(3)),
-      dist: Number(cam.dist.toFixed(2)),
-      avatarVisible: avatar.visible,
-      cameraY: Number(camera.position.y.toFixed(2)),
-      playerY: Number(player.pos.y.toFixed(2)),
-    });
-    window.__bwwSetView = (mode: CameraMode) => {
-      if (mode !== viewMode) toggleView();
-      return viewMode;
-    };
     /* 问话链路探针：定位到某个 NPC 身旁（真实走 F 键的邻近判定），或直接点名要问谁 */
     window.__bwwNpcAt = (id: string) => {
       const npc = npcs.list.find((n) => n.def.id === id) ?? null;
