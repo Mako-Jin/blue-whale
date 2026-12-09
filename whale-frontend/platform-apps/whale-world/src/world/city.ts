@@ -1383,37 +1383,44 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     const now = Date.now();
     const action = plotActionOf(plot, now, world.season);
     let done: 'plant' | 'water' | 'harvest' | null = null;
+    /* 农事回执先攒着，等委托事件推完再弹：否则「委托 · …」会把
+       「收获萝卜 ×2」这类直接结果顶掉，玩家看不到自己刚收了多少。 */
+    let feedback: { title: string; sub: string } | null = null;
     if (action === 'plant') {
       const crop = cropForSeason(world.season);
       farmStore.plots[index] = plantPlot(plot, crop.id, now);
-      showToast(ctf('播下{crop}', { crop: ct(crop.zh) }), ct('按 E 浇水，会早一点熟'));
+      feedback = {
+        title: ctf('播下{crop}', { crop: ct(crop.zh) }),
+        sub: ct('按 E 浇水，会早一点熟'),
+      };
       done = 'plant';
     } else if (action === 'water') {
       farmStore.plots[index] = waterPlot(plot, now, world.season);
-      showToast(ct('浇过水了'), ct('这一畦会早一点熟'));
+      feedback = { title: ct('浇过水了'), sub: ct('这一畦会早一点熟') };
       done = 'water';
     } else if (action === 'harvest') {
       const result = harvestPlot(plot, now, world.season);
       if (!result) return;
       farmStore.plots[index] = result.plot;
       const first = recordHarvest(farmStore, result.crop.id, result.amount);
-      showToast(
-        ctf('收获{crop} ×{n}', { crop: ct(result.crop.zh), n: result.amount }),
-        first ? ct('新作物已记入农事册') : ct('已收入农庄粮仓'),
-      );
+      feedback = {
+        title: ctf('收获{crop} ×{n}', { crop: ct(result.crop.zh), n: result.amount }),
+        sub: first ? ct('新作物已记入农事册') : ct('已收入农庄粮仓'),
+      };
       done = 'harvest';
     } else {
       const crop = cropOf(plot.cropId);
       const growth = growthOf(plot, now, world.season);
-      showToast(
-        crop ? ct(crop.zh) : ct('菜畦'),
-        growth.paused ? ct('这一季不长，等换季吧') : ct('还在长，等它熟'),
-      );
+      feedback = {
+        title: crop ? ct(crop.zh) : ct('菜畦'),
+        sub: growth.paused ? ct('这一季不长，等换季吧') : ct('还在长，等它熟'),
+      };
     }
     saveFarm(souvenirStorage, farmStore);
     farm.update(farmStore.plots, now, world.season);
     // 农事事件推进委托链（播种 → 浇水 → 收获）；未接委托时状态机不动
     if (done) questUi.applyEvents(quests.farm(done));
+    if (feedback) showToast(feedback.title, feedback.sub);
   }
 
   /** 农事册木牌：粮仓有货就报清单，没开张就明说还空着 */
