@@ -43,9 +43,7 @@ function makeShell(cfg: InteriorShellConfig = INTERIOR_SHELL) {
 /** 碰撞盒是否覆盖某个局部坐标点（局部 → 世界后再判） */
 function covers(shell: ReturnType<typeof makeShell>['shell'], lx: number, lz: number): boolean {
   const p = localToWorld(ORIGIN, lx, lz);
-  return shell.blockers.some(
-    (b) => Math.abs(p.x - b.x) <= b.hx && Math.abs(p.z - b.z) <= b.hz,
-  );
+  return shell.blockers.some((b) => Math.abs(p.x - b.x) <= b.hx && Math.abs(p.z - b.z) <= b.hz);
 }
 
 afterEach(() => {
@@ -61,10 +59,11 @@ describe('buildInteriorShell 装配', () => {
     expect(scene.children).toContain(shell.group);
   });
 
-  it('合批后静态 mesh 数 = 用到的材质种数（11 个，不随房间变大而涨）', () => {
+  it('合批后静态 mesh 数 = 用到的材质种数（12 个，不随房间变大而涨）', () => {
     const { shell } = makeShell();
-    // stone / floor / wall / pillar / beam / wood / gold / textile / paper / woodDark / lattice
-    expect(shell.staticMeshes).toHaveLength(11);
+    // stone / floor / wall / pillar / beam / wood / gold / textile / paper / woodDark
+    // + lattice（纸面）/ latticeBar（格条）
+    expect(shell.staticMeshes).toHaveLength(12);
     for (const mesh of shell.staticMeshes) {
       expect(mesh.castShadow).toBe(false);
       expect(mesh.receiveShadow).toBe(false);
@@ -149,7 +148,10 @@ describe('壳的几何参数来自配置', () => {
   });
 
   it('门扇摆角来自配置的 swing', () => {
-    const cfg: InteriorShellConfig = { ...INTERIOR_SHELL, door: { ...INTERIOR_SHELL.door, swing: 0.5 } };
+    const cfg: InteriorShellConfig = {
+      ...INTERIOR_SHELL,
+      door: { ...INTERIOR_SHELL.door, swing: 0.5 },
+    };
     const { shell } = makeShell(cfg);
     const pivots = shell.group.children.filter((c) => c instanceof THREE.Group);
     expect(pivots).toHaveLength(2);
@@ -241,6 +243,7 @@ describe('拆除', () => {
     const { scene, shell } = makeShell();
     const wallSpy = vi.spyOn(shell.materials.wall, 'dispose');
     const latticeSpy = vi.spyOn(shell.materials.lattice, 'dispose');
+    const barSpy = vi.spyOn(shell.materials.latticeBar, 'dispose');
     const mapSpy = shell.materials.lattice.map
       ? vi.spyOn(shell.materials.lattice.map, 'dispose')
       : null;
@@ -250,8 +253,9 @@ describe('拆除', () => {
     expect(scene.children).not.toContain(shell.group);
     expect(wallSpy).toHaveBeenCalledTimes(1);
     expect(latticeSpy).toHaveBeenCalledTimes(1);
+    expect(barSpy).toHaveBeenCalledTimes(1);
     expect(mapSpy?.mock.calls).toHaveLength(1);
-    // 11 个合批 mesh + 2 门扇 + 2 门环 + 1 门廊（格扇面与木条都进合批了）
+    // 12 个合批 mesh + 2 门扇 + 2 门环 + 1 门廊（格扇面与木条都进合批了）
     expect(geometrySpy.mock.calls.length).toBe(shell.staticMeshes.length + 5);
   });
 });

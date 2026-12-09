@@ -50,6 +50,8 @@ export interface ShellMaterials {
   textile: THREE.MeshStandardMaterial;
   /** 格扇：自发光，模拟天光透纸（`map` 是运行时画的 Canvas） */
   lattice: THREE.MeshBasicMaterial;
+  /** 格扇木条：与纸面同一条"不受光"的路子（纸是自发光的，木条受光就会亮出一档） */
+  latticeBar: THREE.MeshBasicMaterial;
   paper: THREE.MeshStandardMaterial;
   woodDark: THREE.MeshStandardMaterial;
   metal: THREE.MeshStandardMaterial;
@@ -134,8 +136,8 @@ function cyl(
  * 一次。但木格条是高频线稿、渐变是低频背景，两者的分辨率需求差两个数量级：
  * 渐变在 64×96 上双线性放大到 4.4 米墙面，误差来自曲率（径向渐变的二阶导极小），
  * 肉眼不可见；木条则永远是"欠采样就糊、过采样就吃显存"。所以把木条交给**几何**
- * （见 {@link latticeBars}）——它在任何距离都锐利，顶点数只有几百，还能进 `matWood`
- * 的静态合批、零额外 draw call。64×96 是 24KB，比原来省 1.98MB。</p>
+ * （见 {@link latticeBars}）——它在任何距离都锐利，三块格扇的木条合计只有几百个
+ * 顶点、并成一个静态 mesh（多 1 次 draw call）。64×96 是 24KB，比原来省 1.98MB。</p>
  */
 export const LATTICE_GLOW_SIZE = { w: 64, h: 96 } as const;
 
@@ -162,17 +164,18 @@ function latticeGlowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * 一格扇的木条：竖档 + 横档 + 外框，烘成几个盒子。
+ * 一格扇的木条：竖档 + 横档 + 外框。
  *
- * <p>尺寸按原来贴图上的像素比例走（6px 档条 / 18px 外框 ÷ 512px 宽），所以换到几何
- * 之后格子还是原来那个疏密。</p>
+ * <p>尺寸按原来贴图上的像素比例走（外框 15px、档条 5px ÷ 512px 宽），所以格子疏密
+ * 与原来一致。档条没有沿用原来的 6px：贴图上的线经 mip 与双线性采样后两侧各有
+ * 1–2px 软边，"实心"部分只有 4px 上下；几何是硬边，按 6px 做出来近景实测比原版
+ * 粗约四成，按 5px 才落在同一档观感（同理外框 18px → 15px）。</p>
  *
  * <p><b>为什么是"面"不是"盒子"</b>：第一版做成 3cm 厚的盒子，结果外侧面的投影
- * 让档条看起来粗了一圈（实测近景约 1.5 倍），侧面的明暗交界又在每个交叉点画出
- * 一道脏点——而原来的木条只是漆在纸上的线。改成贴在纸前 4/6/8mm 的三层面片后，
- * 档条宽度与贴图版逐像素一致，锐利度则来自几何本身（不采样、不吃 mip）。三层
- * 面片各自错开 2mm 是为了躲开交叉点的 z-fighting（共面必然打架，2mm 在 3 米
- * 观距下看不出来）。</p>
+ * 让档条又粗一圈，侧面的明暗交界还在每个交叉点画出一道脏点——而原来的木条只是
+ * 漆在纸上的线。改成贴在纸前 4/6/8mm 的三层面片后，档条只剩"宽度 + 颜色"两个
+ * 变量可调。三层面片各错开 2mm 是为了躲开交叉点的 z-fighting（共面必然打架，
+ * 2mm 在 3 米观距下看不出来）。</p>
  *
  * @returns 面片几何（已烘进格扇局部坐标；旋转与落位由调用方做）
  *
@@ -186,8 +189,8 @@ export function latticeBars(
   cols: number,
   rows: number,
 ): THREE.BufferGeometry[] {
-  const barW = w * (6 / 512);
-  const frameW = w * (18 / 512);
+  const barW = w * (5 / 512);
+  const frameW = w * (15 / 512);
   /** 三层各自的凸出量（米）：纸面在 z=0，越小越像漆上去的 */
   const Z = { vertical: 0.004, horizontal: 0.006, frame: 0.008 };
   const out: THREE.BufferGeometry[] = [];
@@ -271,6 +274,18 @@ export function buildInteriorShell(options: {
   const matTextile = new THREE.MeshStandardMaterial({ color: 0x7a2f28, roughness: 0.95 });
   /** 格扇（自发光，模拟天光透纸） */
   const matLattice = new THREE.MeshBasicMaterial({ map: latticeGlowTexture(), toneMapped: false });
+  /**
+   * 格扇木条：`#63401f` 是按"画面上与原来那条漆线同深浅"逐档试出来的。
+   *
+   * <p>三个锚点（近景 1:1 采样同一根竖档）：原版漆线 `(115,90,58)`；`#482c12`
+   * 压到 `(72,44,18)` 偏黑；受光木料 `matWoodDark` 抬到 `(125,78,43)` 偏亮。
+   * `#63401f` 落在 `(139,106,71)`，与硬边带来的对比度提升搭配最接近原版观感。</p>
+   *
+   * <p>为什么必须走 `MeshBasicMaterial`：纸是自发光的（不参与光照），木条若用
+   * 木料材质受光，同一盏檐灯会把整块格扇从"暗格剪影"变成"浅棕格子"——不是色差
+   * 几个灰阶的问题，是观感换了一种。与纸面同一条不受光的路子才对得上。</p>
+   */
+  const matLatticeBar = new THREE.MeshBasicMaterial({ color: 0x63401f, toneMapped: false });
   /** 案上摊开的卷宗：米色纸 */
   const matPaper = new THREE.MeshStandardMaterial({ color: 0xd9cbaa, roughness: 0.95 });
   /** 深栗木：柜体背板、抽屉、桌椅腿 */
@@ -326,6 +341,7 @@ export function buildInteriorShell(options: {
     gold: matGold,
     textile: matTextile,
     lattice: matLattice,
+    latticeBar: matLatticeBar,
     paper: matPaper,
     woodDark: matWoodDark,
     metal: matMetal,
@@ -612,9 +628,9 @@ export function buildInteriorShell(options: {
     for (const geo of latticeBars(panel.w, panel.h, LATTICE.cols, LATTICE.rows)) {
       geo.rotateY(panel.ry);
       geo.translate(panel.x, panel.y, panel.z);
-      /* 深栗木比 `matWood` 更接近原来那条漆线的观感（0x4a2e1c 压在半透明里）：
-         格条是背光纸面上的剪影，用受光的浅栗会显得"亮一档" */
-      put(matWoodDark, geo);
+      /* 木条与纸面同一批静态 mesh（各自按材质合一）：三块格扇共 36 根档条，
+         合计 216 个三角形、1 次绘制，比原来那张 2MB 贴图便宜两个数量级 */
+      put(matLatticeBar, geo);
     }
   }
 
@@ -714,6 +730,7 @@ export function buildInteriorShell(options: {
       matGold,
       matTextile,
       matLattice,
+      matLatticeBar,
       matPaper,
       matWoodDark,
       matMetal,
