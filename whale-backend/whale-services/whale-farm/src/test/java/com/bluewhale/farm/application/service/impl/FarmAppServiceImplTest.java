@@ -6,6 +6,7 @@ import com.bluewhale.farm.application.command.ImportPlotCommand;
 import com.bluewhale.farm.application.command.LegacyImportCommand;
 import com.bluewhale.farm.application.command.PlotActionCommand;
 import com.bluewhale.farm.application.command.PlotPlantCommand;
+import com.bluewhale.farm.application.event.FarmEventPublisher;
 import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
@@ -53,6 +54,8 @@ class FarmAppServiceImplTest {
 
     private PlayerFarmRepository farmRepository;
 
+    private FarmEventPublisher eventPublisher;
+
     private FarmAppServiceImpl service;
 
     /**
@@ -62,7 +65,8 @@ class FarmAppServiceImplTest {
     void setUp() {
         cropRepository = Mockito.mock(CropRepository.class);
         farmRepository = Mockito.mock(PlayerFarmRepository.class);
-        service = new FarmAppServiceImpl(cropRepository, farmRepository);
+        eventPublisher = Mockito.mock(FarmEventPublisher.class);
+        service = new FarmAppServiceImpl(cropRepository, farmRepository, eventPublisher);
     }
 
     @Test
@@ -105,6 +109,8 @@ class FarmAppServiceImplTest {
         assertEquals(2, state.getStateVersion());
         assertEquals(crop.getCropCode(), state.getPlots().get(0).getCropCode());
         verify(farmRepository).save(farm, 1L);
+        // 写成功后推送新版本，供登录态其他端实时重拉
+        verify(eventPublisher).publish(7L, 2L);
     }
 
     @Test

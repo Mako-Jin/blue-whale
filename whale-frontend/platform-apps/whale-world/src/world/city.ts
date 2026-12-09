@@ -168,6 +168,7 @@ import {
   harvestPlotRemote,
   importFarmState,
   plantCrop as plantCropRemote,
+  streamFarmEvents,
   toFarmStore,
   waterPlotRemote,
   type FarmImportPayload,
@@ -842,6 +843,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   let farmSeason = world.season;
   let farmSyncBusy = false;
   let farmPollTicks = 0;
+  /** SSE 长连接中止器：登录态下同一时刻只保留一条 */
+  let farmEventsAbort: AbortController | null = null;
   const farm = createFarm({
     sign: (name) =>
       new THREE.MeshBasicMaterial({
@@ -853,6 +856,10 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   scene.add(farm.group);
   farm.update(farmStore.plots, Date.now(), world.season);
   cleanups.push(farm.dispose);
+  cleanups.push(() => {
+    farmEventsAbort?.abort();
+    farmEventsAbort = null;
+  });
   // 有登录令牌就异步拉一次服务端农场；失败时静默回退本地存档
   void syncFarmFromServer(true);
 
@@ -1400,6 +1407,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     farmStore.granary = next.granary;
     farmStore.album = next.album;
     farm.update(farmStore.plots, Date.now(), currentSeason());
+    // 首次拿到服务端状态后建立 SSE；重连/失败由轮询兜底
+    startFarmEvents();
   }
 
   /** 服务端农场是否仍是一张白纸（可接收本地旧存档） */
@@ -1485,6 +1494,38 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     } finally {
       farmSyncBusy = false;
     }
+  }
+
+  /**
+   * 建立农庄 SSE 长连接：事件版本领先时重拉最新状态。
+   *
+   * <p>断线（或后端未启用 SSE）3 秒后重连；15 秒轮询与聚焦补拉仍然保留，
+   * 长连接只是把「别人改了农场」的感知延迟从最多 15 秒降到一次推送。</p>
+   */
+  function startFarmEvents(): void {
+    if (farmEventsAbort) return;
+    const token = opts.getToken?.() ?? null;
+    if (!token) return;
+    const controller = new AbortController();
+    farmEventsAbort = controller;
+    void (async () => {
+      while (!controller.signal.aborted) {
+        try {
+          await streamFarmEvents(
+            token,
+            (version) => {
+              if (version > farmVersion) void syncFarmFromServer(true);
+            },
+            controller.signal,
+          );
+        } catch {
+          // 断线或服务端未开 SSE：交给退避重连，轮询继续兜底
+        }
+        if (controller.signal.aborted) break;
+        await new Promise((resolve) => setTimeout(resolve, 3_000));
+      }
+      if (farmEventsAbort === controller) farmEventsAbort = null;
+    })();
   }
 
   /** 菜畦提示：题名用作物名，动作按当前状态取（空地播种 / 未浇浇水 / 熟收获） */

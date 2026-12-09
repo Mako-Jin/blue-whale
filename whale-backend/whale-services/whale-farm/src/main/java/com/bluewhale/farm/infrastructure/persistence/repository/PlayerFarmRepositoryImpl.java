@@ -139,10 +139,21 @@ public class PlayerFarmRepositoryImpl implements PlayerFarmRepository {
     /**
      * 插入一块已种菜畦并回填主键。
      *
+     * <p>同一槽位可能留有上一季的逻辑删除行（唯一键不含 deleted），先找回并恢复，
+     * 避免 {@code Duplicate entry} 把再次播种打成 500。</p>
+     *
      * @param userId 用户 ID
      * @param plot 菜畦
      */
     private void insertPlot(Long userId, Plot plot) {
+        FarmPlotEntity existing = plotMapper.findAnyBySlot(userId, plot.getIndex());
+        if (existing != null) {
+            FarmPlotEntity entity = toEntity(userId, plot);
+            entity.setId(existing.getId());
+            plotMapper.restore(entity);
+            plot.setId(existing.getId());
+            return;
+        }
         FarmPlotEntity entity = toEntity(userId, plot);
         plotMapper.insert(entity);
         plot.setId(entity.getId());

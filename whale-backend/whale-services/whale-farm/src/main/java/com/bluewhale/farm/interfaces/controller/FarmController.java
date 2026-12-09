@@ -9,9 +9,11 @@ import com.bluewhale.farm.application.view.CropView;
 import com.bluewhale.farm.application.view.FarmStateView;
 import com.bluewhale.farm.application.view.HarvestResultView;
 import com.bluewhale.farm.interfaces.support.FarmUserContext;
+import com.bluewhale.farm.interfaces.sse.SseFarmEventPublisher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -36,6 +39,22 @@ import java.util.List;
 public class FarmController {
 
     private final FarmAppService farmAppService;
+
+    private final SseFarmEventPublisher eventPublisher;
+
+    /**
+     * 订阅当前用户的农场状态变更（SSE）。
+     *
+     * <p>写操作成功后服务端推 {@code state-changed}，客户端按版本号决定是否重拉；
+     * 只推版本号，避免长连接里传完整状态。断线由客户端重连，轮询作为兜底。</p>
+     *
+     * @param request 当前请求
+     * @return SSE 连接
+     */
+    @GetMapping(path = "/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter events(HttpServletRequest request) {
+        return eventPublisher.subscribe(FarmUserContext.requireUser(request));
+    }
 
     /**
      * 已启用作物目录。

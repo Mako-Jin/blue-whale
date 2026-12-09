@@ -5,6 +5,7 @@ import com.bluewhale.farm.application.command.ImportPlotCommand;
 import com.bluewhale.farm.application.command.LegacyImportCommand;
 import com.bluewhale.farm.application.command.PlotActionCommand;
 import com.bluewhale.farm.application.command.PlotPlantCommand;
+import com.bluewhale.farm.application.event.FarmEventPublisher;
 import com.bluewhale.farm.application.service.FarmAppService;
 import com.bluewhale.farm.application.support.FarmViewAssembler;
 import com.bluewhale.farm.application.view.CropView;
@@ -48,6 +49,8 @@ public class FarmAppServiceImpl implements FarmAppService {
 
     private final PlayerFarmRepository farmRepository;
 
+    private final FarmEventPublisher eventPublisher;
+
     @Override
     public List<CropView> playerCrops(Integer season) {
         return cropRepository.listEnabled().stream()
@@ -81,6 +84,7 @@ public class FarmAppServiceImpl implements FarmAppService {
         farm.refresh(now, season);
         farm.plant(index, command.getCropCode(), now, season);
         persist(farm, expected);
+        eventPublisher.publish(userId, farm.getVersion());
         return FarmViewAssembler.toStateView(farm, crops, now, season);
     }
 
@@ -96,6 +100,7 @@ public class FarmAppServiceImpl implements FarmAppService {
         farm.refresh(now, season);
         farm.water(index, now);
         persist(farm, expected);
+        eventPublisher.publish(userId, farm.getVersion());
         return FarmViewAssembler.toStateView(farm, crops, now, season);
     }
 
@@ -111,6 +116,7 @@ public class FarmAppServiceImpl implements FarmAppService {
         farm.refresh(now, season);
         Harvest harvest = farm.harvest(index);
         persist(farm, expected);
+        eventPublisher.publish(userId, farm.getVersion());
         HarvestResultView view = new HarvestResultView();
         view.setPlotIndex(harvest.getPlotIndex());
         view.setCropCode(harvest.getCropCode());
@@ -132,6 +138,7 @@ public class FarmAppServiceImpl implements FarmAppService {
         farm.importLegacy(toLegacyPlots(command.getPlots()), command.getGranary(),
                 command.getAlbum(), now, season);
         persist(farm, expected);
+        eventPublisher.publish(userId, farm.getVersion());
         return FarmViewAssembler.toStateView(farm, crops, now, season);
     }
 

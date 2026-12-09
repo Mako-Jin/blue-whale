@@ -174,6 +174,67 @@ export async function importFarmState(
   return parse<FarmServerState>(response);
 }
 
+/** 从一帧 SSE 的 data 里取出版本号；心跳/坏帧返回 null */
+function stateVersionOf(data: string): number | null {
+  try {
+    const payload = JSON.parse(data) as { stateVersion?: unknown };
+    const version = Number(payload.stateVersion);
+    return Number.isFinite(version) && version > 0 ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 订阅农场状态变更（SSE over fetch）。
+ *
+ * <p>不用 `EventSource`：它无法携带 `Authorization` 头，而农庄接口依赖 Bearer
+ * token（网关注入身份头）。这里用 fetch 流式读取，断线时以 reject 结束，
+ * 由调用方退避重连。事件只含版本号，收到后自行决定是否重拉完整状态。</p>
+ *
+ * @param token 登录令牌
+ * @param onVersion 收到新版本号时回调
+ * @param signal 取消信号（页面卸载/重新登录时中止）
+ * @returns 流正常结束（服务端关闭）时 resolve；网络错误时 reject
+ */
+export async function streamFarmEvents(
+  token: string,
+  onVersion: (version: number) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${BASE}/events`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+    signal,
+  });
+  if (!response.ok || !response.body) {
+    throw new FarmApiError(response.status, `HTTP ${response.status}`);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf('\n\n');
+    while (boundary >= 0) {
+      const frame = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const data = frame
+        .split('\n')
+        .filter((line) => line.startsWith('data:'))
+        .map((line) => line.slice(5).trim())
+        .join('\n');
+      if (data) {
+        const version = stateVersionOf(data);
+        if (version !== null) onVersion(version);
+      }
+      boundary = buffer.indexOf('\n\n');
+    }
+  }
+}
+
 /** 收获 */
 export async function harvestPlotRemote(
   token: string,

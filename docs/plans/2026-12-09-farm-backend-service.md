@@ -13,7 +13,7 @@
 
 1. 农场状态以**服务端为权威**：作物目录、32 块菜畦、粮仓、农事册都落库。
 2. 生长由**服务端时间**判定，客户端只做表现；改本地时间/改存档不能催熟。
-3. 为联机做准备：状态带版本号、动作幂等/冲突可恢复；本轮先 HTTP + 轮询，预留 WS 事件。
+3. 为联机做准备：状态带版本号、动作幂等/冲突可恢复；写操作经 SSE 推送版本号，轮询兜底。
 4. 管理员可新增/编辑/上下架作物，玩家端动态读取新作物，无需发版。
 
 ### 本轮不做
@@ -171,6 +171,7 @@ infrastructure(persistence/client) 实现 domain.repository
 | POST | `/farm/v1/plots/{index}/water` | body `{expectedVersion}` |
 | POST | `/farm/v1/plots/{index}/harvest` | body `{expectedVersion}`，返回 `{cropCode, amount, firstTime, state}` |
 | POST | `/farm/v1/state/import` | 一次性导入本地旧存档（仅空白农场可用，版本须为 1） |
+| GET | `/farm/v1/events` | SSE：`ready` + 写操作后的 `state-changed {stateVersion, serverTime}` |
 
 错误码：
 - `FARM_PLOT_NOT_EMPTY` / `FARM_CROP_UNKNOWN` / `FARM_CROP_DISABLED` / `FARM_CROP_OUT_OF_SEASON`
@@ -195,6 +196,7 @@ infrastructure(persistence/client) 实现 domain.repository
 - 无 token（游客）→ 保持现有 `bww-farm` 本地模式，功能不退化。
 - 有 token → 启动时拉 `/farm/v1/crops` + `/farm/v1/state`；动作改调后端，409 自动重拉。
 - 轮询：15 秒 + `visibilitychange`/`focus` 时刷新；页面隐藏不轮询。
+- 实时：登录后建立 `/farm/v1/events` SSE（fetch 流式读取，带 Bearer token），收到高于本地版本的 `state-changed` 才重拉；断线 3 秒退避重连，轮询继续兜底。
 - 作物目录动态合并：服务端 `cropCode` 取代本地 `FARM_CROPS`，颜色/名称/生长参数/形态参数来自服务端；未知旧作物回退本地表。
 - 参数化 3D：`farm.ts` 按 `plantHeight/stemWidth/leafCount/leafWidth/leafLength` 生成每作物一份几何并各自实例化，`fruitSize>0` 的作物成熟时挂共享果实实例；新增作物无需发版。
 - 本地区块状态仅作离线降级，登录后不再作为权威。
@@ -247,6 +249,7 @@ infrastructure(persistence/client) 实现 domain.repository
 
 - [x] `farm-api.ts` + 游客回退
 - [x] `city.ts` 动作改服务端、409 重拉、轮询
+- [x] 写操作 SSE 推送 `stateVersion`：登录态建立长连接、断线退避重连，轮询兜底
 - [x] 动态作物目录渲染
 - [x] e2e：登录态播种→刷新仍在；换浏览器仍读到同一农场
 
