@@ -207,5 +207,8 @@ function addGrass(
   }
   grass.count = n;
   grass.instanceMatrix.needsUpdate = true;
+  /* 名字给归因表用：2600 株草是「一份几何 × 实例数」，不看名字只会看到一行
+     `(anon)` 带着一万个面，认不出是什么。 */
+  grass.name = 'bww-grass';
   scene.add(grass);
 }

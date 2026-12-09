@@ -191,6 +191,7 @@ export function createWeatherFx(scene: THREE.Scene): WeatherFx {
   // 1×1 的方片贴图，靠 scale 控制水花直径（0.5 → 1.9 米）
   const splashGeom = new THREE.PlaneGeometry(1, 1);
   const splashRoot = new THREE.Group();
+  splashRoot.name = 'bww-weather-splash';
   splashRoot.visible = false;
   const splashes: Splash[] = [];
   for (let i = 0; i < SPLASH_COUNT; i += 1) {
@@ -355,6 +356,7 @@ function createPrecipitation(
     color: kind === 'rain' ? 0xbdd8f0 : 0xffffff,
   });
   const pts = new THREE.Points(geo, mat);
+  pts.name = `bww-weather-particles-${kind}`;
   pts.frustumCulled = false;
   scene.add(pts);
   return { state: { pos, vel, area, height, kind }, pts, mat, tex };

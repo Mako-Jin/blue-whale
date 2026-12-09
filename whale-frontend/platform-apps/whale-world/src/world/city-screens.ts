@@ -1134,6 +1134,7 @@ export function setupCityScreens(deps: CityScreensDeps): CityScreens {
       const yutuFrontZ = Math.cos(yutuPalace.yaw);
       const ground = createMapGround(MAP_GROUND_W, MAP_GROUND_D);
       const groundGroup = new THREE.Group();
+      groundGroup.name = 'bww-yutu-ground';
       groundGroup.add(ground.mesh);
       groundGroup.position.set(
         yutuPalace.x + 10.5 * yutuFrontX,
@@ -1729,6 +1730,7 @@ export function setupCityScreens(deps: CityScreensDeps): CityScreens {
        从出生点看过去，桩子应该切掉屏风的一角——这是 S0 T0.3 在真实场景、真实
        几何、真实光照下的复核。只有这一根进遮挡层，遮挡 pass 的开销可以忽略。 */
     const post = new THREE.Group();
+    post.name = 'bww-occluder-post';
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 2.4, 10), mats.stone);
     shaft.position.y = 1.2;
     shaft.castShadow = true;

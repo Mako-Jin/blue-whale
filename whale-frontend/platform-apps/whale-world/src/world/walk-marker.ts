@@ -138,6 +138,8 @@ export interface WalkMarker {
  */
 export function createWalkMarker(): WalkMarker {
   const root = new THREE.Group();
+  /* 归因表要认得出「这一片水波纹是寻路落点」，不是某个漏了名字的匿名组 */
+  root.name = 'bww-walk-marker';
   root.visible = false;
 
   const material = new THREE.ShaderMaterial({

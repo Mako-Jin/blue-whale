@@ -22,6 +22,8 @@ export interface WhalePet {
 /** 小鲸宝的静态几何。 */
 export function createWhalePet(makeMat: PetMatFactory): WhalePet {
   const group = new THREE.Group();
+  /* 归因表里这 13 个球/锥原本是一行 `(anon)`——3456 面、13 次绘制，认不出来是谁 */
+  group.name = 'bww-whale-pet';
   const flukes: THREE.Mesh[] = [];
 
   const bodyMat = makeMat(0x3f8fce, {

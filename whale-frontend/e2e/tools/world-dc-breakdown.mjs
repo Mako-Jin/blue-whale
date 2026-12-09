@@ -42,6 +42,11 @@ const BASE =
 const DC_CEILING = Number(process.env.DC_CEILING || 620);
 /** 与 `renderer.info` 的允许差额：天空球 + 后处理全屏 pass 是模型外的固定几趟 */
 const RECONCILE_TOLERANCE = 30;
+/** 对账采样帧数：见下方「为什么取最小值」 */
+const RECONCILE_SAMPLES = 8;
+/** 匿名容器绘制合计上限：**必须为 0**。表里每一行都要能对上号，散着挂的
+    （`scene.add(mesh)` 不命名）先起个 `bww-*` 名字再说。`ANON_DRAW_CEILING=` 可覆盖 */
+const ANON_DRAW_CEILING = Number(process.env.ANON_DRAW_CEILING || 0);
 
 const failures = [];
 function ok(cond, label) {
@@ -76,10 +81,33 @@ const read = () =>
     return { ...a, renderer: window.__bwwPerf().drawCalls };
   });
 
-const a1 = await read();
-const a2 = await read();
+/* 对账为什么要采一串帧取最小值（P5.3 第二十片）：`renderer.info.autoReset = false`
+   （city.ts：后处理连渲多趟，自动清零会让读数只剩最后一个全屏 quad），所以一帧里
+   **所有** pass 都累加进 info。阴影贴图那趟（`shadowMap.autoUpdate = false`，按位移
+   节流）会把全部投影体再画一遍，屏风页重画纹理那帧也会补齐——实测同一份产物上
+   归因 392 撞到过 info 609（差 -217），而相邻帧只差 16。拿「某一帧」硬对账，红的是
+   采样时机，不是模型漏了什么。最小值那一帧必然只有主 render，才是可比的对象。 */
+const samples = [];
+for (let i = 0; i < RECONCILE_SAMPLES; i += 1) {
+  samples.push(await read());
+  if (i < RECONCILE_SAMPLES - 1) await page.waitForTimeout(70);
+}
+const a1 = samples.reduce((min, s) => (s.renderer < min.renderer ? s : min));
+const spread = Math.max(...samples.map((s) => s.renderer)) - Math.min(...samples.map((s) => s.renderer));
+/* 确定性：**同一个 evaluate 里**连读两次必须逐位相同。这不是形式主义——旧量法
+   （隐藏一个容器读 `renderer.info` 的差值）之所以被废掉，就是因为同一帧里 render
+   不止一次、城民走位还会让视锥进出，差值噪声比信号大。在本机（软渲染 ~1.6fps）
+   两次 `page.evaluate` 之间隔了一整帧，城民会走进画面，拿它判确定性只会假红。 */
+const det = await page.evaluate(() => {
+  const a = window.__bwwDrawCalls();
+  const b = window.__bwwDrawCalls();
+  return { a: a.total, b: b.total, trisA: a.tris, trisB: b.tris };
+});
 
-console.log(`归因合计 ${a1.total} 次绘制 / ${a1.tris} 三角形（renderer.info ${a1.renderer}）`);
+console.log(
+  `归因合计 ${a1.total} 次绘制 / ${a1.tris} 三角形` +
+    `（renderer.info ${a1.renderer}，${RECONCILE_SAMPLES} 帧最小值；极差 ${spread}）`,
+);
 const TOP = 12;
 console.log(`  谁出的（前 ${TOP} 个顶层容器）：`);
 for (const e of a1.entries.slice(0, TOP)) {
@@ -103,13 +131,32 @@ for (const e of byTri) {
 }
 
 const sum = a1.entries.reduce((s, e) => s + e.draws, 0);
+
+/* 匿名容器：表里每一行都该能对上号——"下一刀砍谁"要求知道它是什么。散着挂
+   （`scene.add(mesh)` 不命名）在表里就是一行 `(anon)`，26k 面的石台也能伪装成
+   无关紧要的零头。这条是**硬门线**：一个都不能有。 */
+const anon = a1.entries.filter((e) => e.name === '(anon)' && e.draws > 0);
+const anonDraws = anon.reduce((s, e) => s + e.draws, 0);
+if (anon.length) {
+  console.log(`  匿名容器（${anon.length} 个，合计 ${anonDraws} 次绘制）：`);
+  for (const e of anon) {
+    console.log(`    ${String(e.draws).padStart(4)} 次  mesh ${e.meshes} / tri ${Math.round(e.tris)}`);
+  }
+}
 ok(a1.culled, '按相机视锥剔除（不是把整座城都算成要画）');
-ok(a1.total === a2.total, `连读两次读数一致（${a1.total} / ${a2.total}，确定性）`);
+ok(
+  det.a === det.b && det.trisA === det.trisB,
+  `同一帧连读两次读数一致（${det.a} / ${det.b}，确定性）`,
+);
 ok(
   Math.abs(a1.total - a1.renderer) <= RECONCILE_TOLERANCE,
   `归因与 renderer.info 对账（差 ${a1.total - a1.renderer}，容差 ${RECONCILE_TOLERANCE}）`,
 );
 ok(sum === a1.total, `条目之和等于总数（${sum} = ${a1.total}，表可用来下刀）`);
+ok(
+  anonDraws <= ANON_DRAW_CEILING,
+  `匿名容器绘制合计 ${anonDraws} ≤ ${ANON_DRAW_CEILING}（散着挂的容器必须命名）`,
+);
 ok(a1.total <= DC_CEILING, `城中绘制数 ${a1.total} ≤ ${DC_CEILING}`);
 ok(a1.tris <= TRI_CEILING, `城中三角面 ${a1.tris} ≤ ${TRI_CEILING}（预算 JSON）`);
 /* 皇城是**静态**容器：读数不受城民走位与联机人数影响，比总数更适合设死线。

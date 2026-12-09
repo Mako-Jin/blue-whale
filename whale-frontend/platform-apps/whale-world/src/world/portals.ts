@@ -161,6 +161,12 @@ export function buildPortals(
     discMesh.setMatrixAt(i, m);
   });
 
-  scene.add(stoneMesh, glowMesh, ringMesh, discMesh);
+  /* 四件挂进一个**有名**的组：归因表按顶层容器分行，散着挂就是四行 `(anon)`——
+     石台 26k 面（22 座 × 148 顶点）谁也认不出来。组名带 `bww-` 前缀，与
+     `bww-lamps` / `bww-npcs` 一套口径。 */
+  const group = new THREE.Group();
+  group.name = 'bww-portals';
+  group.add(stoneMesh, glowMesh, ringMesh, discMesh);
+  scene.add(group);
   return { ringMesh, discUTime, ringBase };
 }

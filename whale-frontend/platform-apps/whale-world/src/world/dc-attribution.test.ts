@@ -133,6 +133,23 @@ describe('attributeDrawCalls', () => {
     expect(res.entries.reduce((s, e) => s + e.meshes, 0)).toBe(2);
   });
 
+  it('没有可绘对象的容器不进表（灯光与空组不占行）', () => {
+    const scene = new THREE.Scene();
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x222222, 1);
+    const sun = new THREE.DirectionalLight(0xffffff, 1);
+    const empty = new THREE.Group();
+    const real = new THREE.Group();
+    real.name = 'bww-lamps';
+    real.add(mesh());
+    scene.add(hemi, sun, sun.target, empty, real);
+
+    const res = attributeDrawCalls(scene);
+    /* 只留真正会产生 draw call 的那一行；灯光/空组各自 draws=0，只会稀释「谁出的」 */
+    expect(res.entries.map((e) => e.name)).toEqual(['bww-lamps']);
+    expect(res.total).toBe(1);
+    expect(res.entries.reduce((s, e) => s + e.draws, 0)).toBe(1);
+  });
+
   it('容器级 visible=false 时，视锥内的也不画', () => {
     const scene = new THREE.Scene();
     const cam = camera();

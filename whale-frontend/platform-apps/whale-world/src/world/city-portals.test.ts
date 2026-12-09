@@ -77,7 +77,11 @@ describe('传送门数据与装配（P5.2 第十九片）', () => {
       palaces: [palace(10, 20, 0x33ccff, 0.5)],
       stone: new THREE.MeshBasicMaterial(),
     });
-    expect(scene.children).toHaveLength(4);
+    /* 四件收在一个有名容器里（归因表按顶层容器分行，不命名就是四行 `(anon)`） */
+    expect(scene.children).toHaveLength(1);
+    const group = scene.children[0] as THREE.Group;
+    expect(group.name).toBe('bww-portals');
+    expect(group.children).toHaveLength(4);
   });
 });
 

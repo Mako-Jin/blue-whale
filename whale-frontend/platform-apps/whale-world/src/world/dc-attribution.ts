@@ -138,7 +138,11 @@ export function attributeDrawCalls(
       o.children.forEach((c) => walk(c, vis));
     };
     walk(child, true);
-    entries.push(acc);
+    /* 没有可绘对象的容器不进表：灯光（`HemisphereLight` / `DirectionalLight` /
+       阴影目标 `Object3D`）与空组本身不产生 draw call，但按顶层容器分行就会各占
+       一行——表里四行 `(anon)` 全是灯，「谁出的」这件事被噪声稀释。它们的
+       `draws` 恒为 0，去掉不影响 `sum(entries) === total`。 */
+    if (acc.meshes > 0) entries.push(acc);
   });
 
   entries.sort((a, b) => b.draws - a.draws);

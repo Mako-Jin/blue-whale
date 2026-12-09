@@ -191,6 +191,7 @@ export function createStageScreen(width: number, height: number): StageScreenHan
   drawFrame(ctx, 0);
 
   const group = new THREE.Group();
+  group.name = 'bww-stage-screen';
 
   // 幕布本体：先挂 canvas 纹理，captureStream 成功后再升级成 VideoTexture
   const fallback = new THREE.CanvasTexture(canvas);

@@ -21,8 +21,12 @@ describe('portals', () => {
     expect(ringMesh.count).toBe(3);
     expect(ringBase).toHaveLength(3);
     expect(discUTime.value).toBe(0);
-    // 4 个 mesh（石台 / 地面辉光 / 光环 / 纹盘）都挂进了场景
-    expect(scene.children).toHaveLength(4);
+    /* 四件（石台 / 地面辉光 / 光环 / 纹盘）挂进**一个有名容器**：归因表按顶层容器
+       分行，散着挂就是四行 `(anon)`（石台 26k 面那个也认不出来是谁） */
+    expect(scene.children).toHaveLength(1);
+    const group = scene.children[0] as THREE.Group;
+    expect(group.name).toBe('bww-portals');
+    expect(group.children).toHaveLength(4);
 
     expect(ringBase[0].elements[12]).toBeCloseTo(0, 6);
     expect(ringBase[0].elements[13]).toBeCloseTo(3.2, 6);
@@ -34,8 +38,9 @@ describe('portals', () => {
     const scene = new THREE.Scene();
     const { ringMesh } = buildPortals(scene, makePortals(), new THREE.MeshStandardMaterial());
 
-    const stone = scene.children[0] as THREE.Mesh;
-    const glow = scene.children[1] as THREE.Mesh;
+    const group = scene.children[0] as THREE.Group;
+    const stone = group.children[0] as THREE.Mesh;
+    const glow = group.children[1] as THREE.Mesh;
     expect(stone).toBeInstanceOf(THREE.Mesh);
     // 三门合并：每门一个 24 段圆柱（约 24×2 三角面的顶点量级），位置数远大于单门
     expect(stone.geometry.getAttribute('position').count).toBeGreaterThan(100);
@@ -59,6 +64,7 @@ describe('portals', () => {
     );
     expect(ringMesh.count).toBe(1);
     expect(ringBase).toHaveLength(1);
-    expect(scene.children).toHaveLength(4);
+    expect(scene.children).toHaveLength(1);
+    expect((scene.children[0] as THREE.Group).children).toHaveLength(4);
   });
 });
