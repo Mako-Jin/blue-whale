@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * IM 渠道适配器：调用 {@code whale-im} 内网站内通知入口 {@code POST /im/internal/notify}。
+ * IM 渠道适配器：调用 {@code whale-im} 内网站内通知入口 {@code POST /im/v1/internal/notify}。
  *
  * <p>只负责“把通知送进 IM”，不拥有会话历史与已读状态。</p>
  *
@@ -96,7 +96,7 @@ public class ImChannelSender implements MessageChannelSender {
         }
         int timeout = im.getTimeoutMillis() <= 0 ? 3000 : im.getTimeoutMillis();
         try {
-            String url = trimTrailingSlash(im.getBaseUrl()) + "/im/internal/notify";
+            String url = trimTrailingSlash(im.getBaseUrl()) + "/im/v1/internal/notify";
             String body = objectMapper.writeValueAsString(buildPayload(message));
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofMillis(timeout))

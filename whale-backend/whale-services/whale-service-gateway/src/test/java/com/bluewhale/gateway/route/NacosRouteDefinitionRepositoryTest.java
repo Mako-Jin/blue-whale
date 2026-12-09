@@ -395,7 +395,7 @@ class NacosRouteDefinitionRepositoryTest {
 
         List<RouteDefinition> routes = repository.convert(content);
 
-        assertEquals(55, routes.size());
+        assertEquals(56, routes.size());
         assertTrue(RouteDefinitionValidator.validateAll(routes).isEmpty());
     }
 

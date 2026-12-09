@@ -10,7 +10,7 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 /**
  * WebSocket 端点配置。
  *
- * <p>注册升级路径 {@code /im/ws}（网关 {@code lb:ws://whale-im} 原样转发，不剥离 {@code /im} 前缀），
+ * <p>注册升级路径 {@code /im/ws}（网关 {@code lb:ws://whale-service-im} 原样转发，不剥离 {@code /im} 前缀），
  * 握手必须经过 {@link ImWsHandshakeInterceptor} 的一次性 ticket 校验。</p>
  *
  * @author BlueWhale

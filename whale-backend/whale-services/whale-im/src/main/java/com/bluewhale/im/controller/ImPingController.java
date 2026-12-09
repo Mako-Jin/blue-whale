@@ -18,12 +18,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class ImPingController {
 
     /**
-     * 返回服务名，证明请求已到达 whale-im。
+     * 返回服务名，证明请求已到达 whale-service-im。
      *
      * @return 服务标识
      */
     @GetMapping("/ping")
     public Result<String> ping() {
-        return Result.ok("whale-im");
+        return Result.ok("whale-service-im");
     }
 }

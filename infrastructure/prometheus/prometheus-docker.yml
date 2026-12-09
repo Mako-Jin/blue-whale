@@ -52,7 +52,7 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['host.docker.internal:8090']
-  - job_name: whale-im
+  - job_name: whale-service-im
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['host.docker.internal:8091']

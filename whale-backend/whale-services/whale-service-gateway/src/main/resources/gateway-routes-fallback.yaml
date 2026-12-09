@@ -242,7 +242,7 @@ whale:
       # 显式走 ws 路由而不是让 /im/** 的 http 路由兜底转协议，避免以后改 http 路由时误伤。
       # 同样一条路由只能挂一个 pattern（见文件头说明）。
       - id: whale-im-ws
-        uri: lb:ws://whale-im
+        uri: lb:ws://whale-service-im
         order: -1
         predicates:
           - name: Path
@@ -250,7 +250,7 @@ whale:
               patterns: /im/ws
         filters: []
       - id: whale-im-world-ws
-        uri: lb:ws://whale-im
+        uri: lb:ws://whale-service-im
         order: -1
         predicates:
           - name: Path
@@ -258,7 +258,7 @@ whale:
               patterns: /im/world
         filters: []
       - id: whale-im
-        uri: lb://whale-im
+        uri: lb://whale-service-im
         predicates:
           - name: Path
             args:

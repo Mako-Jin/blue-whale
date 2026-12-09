@@ -16,7 +16,7 @@ import java.util.Map;
 /**
  * whale-im 内网站内通知客户端。
  *
- * <p>直连 {@code /im/internal/notify}（不经网关、无权限码头）；租户上下文存在时透传
+ * <p>直连 {@code /im/v1/internal/notify}（不经网关、无权限码头）；租户上下文存在时透传
  * {@code X-Tenant-Id}，由 IM 侧按租户隔离投递。</p>
  *
  * @author BlueWhale
@@ -25,7 +25,7 @@ import java.util.Map;
 public class ImNotifyClient {
 
     /** 内网通知路径 */
-    private static final String NOTIFY_PATH = "/im/internal/notify";
+    private static final String NOTIFY_PATH = "/im/v1/internal/notify";
 
     private final RestClient restClient;
 

@@ -38,7 +38,7 @@ class ImApplicationYamlTest {
                 .load("application", new ClassPathResource("application.yml"));
         assertFalse(sources.isEmpty(), "application.yml 应能读入至少一个文档");
         PropertySource<?> yaml = sources.get(0);
-        assertEquals("whale-im", yaml.getProperty("spring.application.name"));
+        assertEquals("whale-service-im", yaml.getProperty("spring.application.name"));
         /* 握手三键（原第一段 ws） */
         assertNotNull(yaml.getProperty("whale.im.ws.allowed-origins"));
         assertNotNull(yaml.getProperty("whale.im.ws.ticket-ttl-seconds"));

@@ -26,7 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * IM 渠道适配器集成测试：用本地 HTTP 服务模拟 whale-im 内网入口，校验投递协议与回执标识绑定。
  *
- * <p>覆盖链路起点：消息服务 → whale-im 的 {@code /im/internal/notify} 请求体
+ * <p>覆盖链路起点：消息服务 → whale-im 的 {@code /im/v1/internal/notify} 请求体
  * （{@code clientMsgId}、{@code tenantId}）与 {@code providerMessageId} 回写。</p>
  *
  * @author BlueWhale
@@ -49,7 +49,7 @@ class ImChannelSenderIntegrationTest {
     @BeforeEach
     void setUp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/im/internal/notify", exchange -> {
+        server.createContext("/im/v1/internal/notify", exchange -> {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             captured.add(new CapturedRequest(exchange.getRequestMethod(),
                     exchange.getRequestURI().getPath(), body));
@@ -82,7 +82,7 @@ class ImChannelSenderIntegrationTest {
         assertEquals(1, captured.size());
         CapturedRequest request = captured.get(0);
         assertEquals("POST", request.method());
-        assertEquals("/im/internal/notify", request.path());
+        assertEquals("/im/v1/internal/notify", request.path());
         JsonNode payload = MAPPER.readTree(request.body());
         assertEquals("msg-9001-456", payload.path("clientMsgId").asText());
         assertEquals(7L, payload.path("tenantId").asLong());

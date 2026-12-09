@@ -7,7 +7,7 @@ server:
 
 spring:
   application:
-    name: whale-im
+    name: whale-service-im
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
   # Spring Framework 7 的 ApiVersionStrategy：只注册解析器、不设 default 时 required 默认为 true，
