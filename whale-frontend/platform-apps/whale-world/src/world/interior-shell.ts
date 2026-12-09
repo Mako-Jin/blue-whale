@@ -77,7 +77,7 @@ export interface InteriorShell {
   setDoorOpen: (open: number) => void;
   /** 静态碰撞盒（世界坐标）：四壁 / 耳房 / 公案 / 书格 / 檐柱 */
   blockers: Blocker[];
-  /** 只拆壳自己造的东西（合批几何、门扇与格扇几何、材质、格扇贴图） */
+  /** 只拆壳自己造的东西（合批几何、门扇与门廊几何、材质、格扇纸面贴图） */
   dispose: () => void;
 }
 
@@ -123,52 +123,94 @@ function cyl(
 }
 
 /**
- * 格扇纹理：木格 + 糊纸的暖光。
+ * 格扇的**糊纸暖光**（只有渐变，没有木条）。
  *
  * <p>室内不能真开窗（一开就看见天空盒和城池），但四壁全封闭会闷得像地窖。
- * 做法是在侧墙上贴一块自发光的面：格心透出暮色般的暖光，看起来像"外面天还亮着"，
+ * 做法是在侧墙上立一块自发光的面：格心透出暮色般的暖光，看起来像"外面天还亮着"，
  * 实际一点光都没透进来。</p>
+ *
+ * <p><b>为什么只剩渐变（P5.3 第十八片）</b>：这张图原来是 512×768 的"渐变 + 木格条"，
+ * 一张就 2.00MB——占殿内资产（4.43MB）的 45%，而且是**每进一次殿都要重画+重传**
+ * 一次。但木格条是高频线稿、渐变是低频背景，两者的分辨率需求差两个数量级：
+ * 渐变在 64×96 上双线性放大到 4.4 米墙面，误差来自曲率（径向渐变的二阶导极小），
+ * 肉眼不可见；木条则永远是"欠采样就糊、过采样就吃显存"。所以把木条交给**几何**
+ * （见 {@link latticeBars}）——它在任何距离都锐利，顶点数只有几百，还能进 `matWood`
+ * 的静态合批、零额外 draw call。64×96 是 24KB，比原来省 1.98MB。</p>
  */
-function latticeTexture(): THREE.CanvasTexture {
-  const W = 512;
-  const H = 768;
+export const LATTICE_GLOW_SIZE = { w: 64, h: 96 } as const;
+
+function latticeGlowTexture(): THREE.CanvasTexture {
+  const { w: W, h: H } = LATTICE_GLOW_SIZE;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const glow = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, H * 0.7);
+    /* 半径与内径都按高度取比例（原有 512×768 上的 40 / 0.7×768），
+       缩到 64×96 后渐变形状与原来逐点对应，不是"重新调了一个感觉像的" */
+    const glow = ctx.createRadialGradient(W / 2, H / 2, 40 * (H / 768), W / 2, H / 2, H * 0.7);
     glow.addColorStop(0, '#f6e3bd');
     glow.addColorStop(0.6, '#dcc094');
     glow.addColorStop(1, '#8f7554');
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, W, H);
-
-    // 格心：细木条切成小方格
-    ctx.strokeStyle = 'rgba(74,46,28,0.85)';
-    ctx.lineWidth = 6;
-    const cols = 4;
-    const rows = 6;
-    for (let i = 1; i < cols; i++) {
-      ctx.beginPath();
-      ctx.moveTo((W / cols) * i, 0);
-      ctx.lineTo((W / cols) * i, H);
-      ctx.stroke();
-    }
-    for (let i = 1; i < rows; i++) {
-      ctx.beginPath();
-      ctx.moveTo(0, (H / rows) * i);
-      ctx.lineTo(W, (H / rows) * i);
-      ctx.stroke();
-    }
-    // 外框加粗
-    ctx.lineWidth = 18;
-    ctx.strokeRect(9, 9, W - 18, H - 18);
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
+}
+
+/**
+ * 一格扇的木条：竖档 + 横档 + 外框，烘成几个盒子。
+ *
+ * <p>尺寸按原来贴图上的像素比例走（6px 档条 / 18px 外框 ÷ 512px 宽），所以换到几何
+ * 之后格子还是原来那个疏密。</p>
+ *
+ * <p><b>为什么是"面"不是"盒子"</b>：第一版做成 3cm 厚的盒子，结果外侧面的投影
+ * 让档条看起来粗了一圈（实测近景约 1.5 倍），侧面的明暗交界又在每个交叉点画出
+ * 一道脏点——而原来的木条只是漆在纸上的线。改成贴在纸前 4/6/8mm 的三层面片后，
+ * 档条宽度与贴图版逐像素一致，锐利度则来自几何本身（不采样、不吃 mip）。三层
+ * 面片各自错开 2mm 是为了躲开交叉点的 z-fighting（共面必然打架，2mm 在 3 米
+ * 观距下看不出来）。</p>
+ *
+ * @returns 面片几何（已烘进格扇局部坐标；旋转与落位由调用方做）
+ *
+ * <p>导出供单测（{@link interior-shell.test.ts}）：格条数、凸出量与共面关系是
+ * "贴图换几何"这一片唯一会写错又看不出来的地方——少一根横档、横竖共面打架，
+ * 单看截图都像"就这样"。</p>
+ */
+export function latticeBars(
+  w: number,
+  h: number,
+  cols: number,
+  rows: number,
+): THREE.BufferGeometry[] {
+  const barW = w * (6 / 512);
+  const frameW = w * (18 / 512);
+  /** 三层各自的凸出量（米）：纸面在 z=0，越小越像漆上去的 */
+  const Z = { vertical: 0.004, horizontal: 0.006, frame: 0.008 };
+  const out: THREE.BufferGeometry[] = [];
+  const bar = (bw: number, bh: number, lx: number, ly: number, z: number) => {
+    const g = new THREE.PlaneGeometry(bw, bh);
+    g.translate(lx, ly, z);
+    out.push(g.toNonIndexed());
+  };
+  // 竖档：整根通高
+  for (let i = 1; i < cols; i++) {
+    bar(barW, h, -w / 2 + (w / cols) * i, 0, Z.vertical);
+  }
+  // 横档：整根通宽
+  for (let i = 1; i < rows; i++) {
+    bar(w, barW, 0, -h / 2 + (h / rows) * i, Z.horizontal);
+  }
+  // 外框：左右两根夹在上下两根之间，四角不重叠
+  bar(w, frameW, 0, h / 2 - frameW / 2, Z.frame);
+  bar(w, frameW, 0, -h / 2 + frameW / 2, Z.frame);
+  const innerH = h - frameW * 2;
+  bar(frameW, innerH, -w / 2 + frameW / 2, 0, Z.frame);
+  bar(frameW, innerH, w / 2 - frameW / 2, 0, Z.frame);
+  return out;
 }
 
 /**
@@ -228,7 +270,7 @@ export function buildInteriorShell(options: {
   /** 坐垫/地毯：随殿换色 */
   const matTextile = new THREE.MeshStandardMaterial({ color: 0x7a2f28, roughness: 0.95 });
   /** 格扇（自发光，模拟天光透纸） */
-  const matLattice = new THREE.MeshBasicMaterial({ map: latticeTexture(), toneMapped: false });
+  const matLattice = new THREE.MeshBasicMaterial({ map: latticeGlowTexture(), toneMapped: false });
   /** 案上摊开的卷宗：米色纸 */
   const matPaper = new THREE.MeshStandardMaterial({ color: 0xd9cbaa, roughness: 0.95 });
   /** 深栗木：柜体背板、抽屉、桌椅腿 */
@@ -332,7 +374,7 @@ export function buildInteriorShell(options: {
     }
   };
 
-  /** 没进合批的几何（门扇、门环、格扇面）：壳自己拆，别指望合并批次会带上它们 */
+  /** 没进合批的几何（门扇、门环、门廊地面）：壳自己拆，别指望合并批次会带上它们 */
   const extraGeometries: THREE.BufferGeometry[] = [];
 
   /* ---------------------------------------------------------------- 地面与台明 */
@@ -411,13 +453,7 @@ export function buildInteriorShell(options: {
       put(matWall, box(R.w, R.h, WALL_T, sideCx, R.h / 2, (sz * R.d) / 2));
     }
     put(matBeam, box(R.w + 0.4, 0.2, R.d + 0.4, sideCx, R.h + 0.1, 0));
-    // 东墙格扇窗：给耳房一点光
-    const latGeo = new THREE.PlaneGeometry(2.4, 1.8);
-    const lat = new THREE.Mesh(latGeo, matLattice);
-    lat.position.set(R.x1 - 0.22, 1.7, 0);
-    lat.rotation.y = -Math.PI / 2;
-    group.add(lat);
-    extraGeometries.push(latGeo);
+    // 东墙的格扇窗统一在下面的「格扇」一片里建（纸面 + 木条要一起算坐标）
     // 一张小案：耳房是候见 / 小坐之处，案上摊着旧档
     put(matWood, box(1.4, 0.1, 0.8, SIDE_DESK.x, 0.82, SIDE_DESK.z));
     for (const sx of [-1, 1]) {
@@ -548,6 +584,40 @@ export function buildInteriorShell(options: {
   put(matGold, cyl(0.44, 0.3, 0.26, 12, incenseX, 0.99, incenseZ));
   put(matGold, cyl(0.16, 0.12, 0.08, 8, incenseX, 1.16, incenseZ));
 
+  /* ---------------------------------------------------------------- 格扇（P5.3 第十八片） */
+  /* 三块格扇：两山墙内侧各一块，耳房东墙一扇小窗。
+     纸面（自发光暖光）按材质合批，木条进 `matWood` 批次——**木条不做贴图**：
+     它是高频线稿，画在贴图里就得为 4.4 米宽的板子存 512 像素才不糊（2MB），
+     做成几何则任何观距都锐利，代价只有几百个顶点。 */
+  const LATTICE = { cols: 4, rows: 6 };
+  const latticePanels: Array<{
+    w: number;
+    h: number;
+    x: number;
+    y: number;
+    z: number;
+    ry: number;
+  }> = [
+    // 山墙内侧：东侧北移，给耳房门洞让位
+    { w: 4.4, h: 4.8, x: -(W / 2 - 0.22), y: 3.0, z: -0.4, ry: Math.PI / 2 },
+    { w: 4.4, h: 4.8, x: W / 2 - 0.22, y: 3.0, z: -4.0, ry: -Math.PI / 2 },
+    // 耳房东墙：给耳房一点光
+    { w: 2.4, h: 1.8, x: R.x1 - 0.22, y: 1.7, z: 0, ry: -Math.PI / 2 },
+  ];
+  for (const panel of latticePanels) {
+    const paper = new THREE.PlaneGeometry(panel.w, panel.h);
+    paper.rotateY(panel.ry);
+    paper.translate(panel.x, panel.y, panel.z);
+    put(matLattice, paper);
+    for (const geo of latticeBars(panel.w, panel.h, LATTICE.cols, LATTICE.rows)) {
+      geo.rotateY(panel.ry);
+      geo.translate(panel.x, panel.y, panel.z);
+      /* 深栗木比 `matWood` 更接近原来那条漆线的观感（0x4a2e1c 压在半透明里）：
+         格条是背光纸面上的剪影，用受光的浅栗会显得"亮一档" */
+      put(matWoodDark, geo);
+    }
+  }
+
   /* ---------------------------------------------------------------- 合批写场景 */
   const staticMeshes: THREE.Mesh[] = [];
   for (const [mat, list] of buckets) {
@@ -565,17 +635,6 @@ export function buildInteriorShell(options: {
     mesh.updateMatrix();
     group.add(mesh);
     staticMeshes.push(mesh);
-  }
-
-  /* ---------------------------------------------------------------- 格扇（山墙内侧） */
-  for (const sx of [-1, 1]) {
-    const latGeo = new THREE.PlaneGeometry(4.4, 4.8);
-    const lat = new THREE.Mesh(latGeo, matLattice);
-    // 东侧格扇北移，给耳房门洞让位
-    lat.position.set(sx * (W / 2 - 0.22), 3.0, sx > 0 ? -4.0 : -0.4);
-    lat.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-    group.add(lat);
-    extraGeometries.push(latGeo);
   }
 
   /* ---------------------------------------------------------------- 室内碰撞 */

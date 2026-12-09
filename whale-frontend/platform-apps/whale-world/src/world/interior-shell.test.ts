@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildInteriorShell, localToWorld } from './interior-shell';
+import { LATTICE_GLOW_SIZE, buildInteriorShell, latticeBars, localToWorld } from './interior-shell';
 import { INTERIOR_SHELL, validateInteriorShell, type InteriorShellConfig } from './interior-schema';
 
 const ORIGIN = { x: 0, y: 400, z: 600 };
@@ -61,10 +61,10 @@ describe('buildInteriorShell 装配', () => {
     expect(scene.children).toContain(shell.group);
   });
 
-  it('合批后静态 mesh 数 = 用到的材质种数（10 个，不随房间变大而涨）', () => {
+  it('合批后静态 mesh 数 = 用到的材质种数（11 个，不随房间变大而涨）', () => {
     const { shell } = makeShell();
-    // stone / floor / wall / pillar / beam / wood / gold / textile / paper / woodDark
-    expect(shell.staticMeshes).toHaveLength(10);
+    // stone / floor / wall / pillar / beam / wood / gold / textile / paper / woodDark / lattice
+    expect(shell.staticMeshes).toHaveLength(11);
     for (const mesh of shell.staticMeshes) {
       expect(mesh.castShadow).toBe(false);
       expect(mesh.receiveShadow).toBe(false);
@@ -82,6 +82,46 @@ describe('buildInteriorShell 装配', () => {
     expect(materials.props.scrolls).toHaveLength(4);
     // 庭院材质不能复用厅内材质：复用会把墙柱一起染成院墙色
     expect(materials.court.wall).not.toBe(materials.wall);
+  });
+});
+
+describe('格扇：木条走几何、贴图只剩暖光（P5.3 第十八片）', () => {
+  it('贴图只有 64×96 的渐变——原来那张"渐变 + 木格条"是 512×768 / 2.00MB', () => {
+    const { shell } = makeShell();
+    const image = shell.materials.lattice.map?.image as { width: number; height: number };
+    expect(image.width).toBe(LATTICE_GLOW_SIZE.w);
+    expect(image.height).toBe(LATTICE_GLOW_SIZE.h);
+    // 相比 512×768 省下的像素就是这一片的全部收益，掉了要立刻知道
+    expect((512 * 768) / (image.width * image.height)).toBeGreaterThan(60);
+  });
+
+  it('三块格扇的纸面并成一个 mesh（2 个三角 × 3 块 = 6），木条不在纸面里', () => {
+    const { shell } = makeShell();
+    const paper = shell.staticMeshes.find((m) => m.material === shell.materials.lattice);
+    expect(paper).toBeDefined();
+    const pos = paper!.geometry.attributes.position;
+    const tris = (paper!.geometry.index?.count ?? pos.count) / 3;
+    expect(tris).toBe(6);
+    // 并成一份之后仍要罩住两山墙与耳房（顶点没被合并吃错位置）
+    paper!.geometry.computeBoundingBox();
+    const box = paper!.geometry.boundingBox!;
+    expect(box.min.x).toBeCloseTo(-(INTERIOR_SHELL.size.w / 2 - 0.22), 3);
+    expect(box.max.x).toBeCloseTo(INTERIOR_SHELL.size.w / 2 + INTERIOR_SHELL.eastRoom.w - 0.22, 3);
+  });
+
+  it('木条：竖 cols-1 + 横 rows-1 + 外框 4 根；三层不共面（共面会在交叉点 z-fighting）', () => {
+    const bars = latticeBars(4.4, 4.8, 4, 6);
+    expect(bars).toHaveLength(3 + 5 + 4);
+    const frontZ = bars.map((g) => {
+      g.computeBoundingBox();
+      return g.boundingBox!.max.z;
+    });
+    // 竖档一层、横档一层、外框一层：互相错开 2mm
+    expect(new Set(frontZ.map((z) => z.toFixed(4))).size).toBe(3);
+    // 档条就在纸面前几毫米（像漆上去的线），而不是浮在 3 米开外的一排柱子
+    expect(Math.min(...frontZ)).toBeGreaterThan(0.003);
+    expect(Math.max(...frontZ)).toBeLessThan(0.01);
+    for (const bar of bars) bar.dispose();
   });
 });
 
@@ -211,7 +251,7 @@ describe('拆除', () => {
     expect(wallSpy).toHaveBeenCalledTimes(1);
     expect(latticeSpy).toHaveBeenCalledTimes(1);
     expect(mapSpy?.mock.calls).toHaveLength(1);
-    // 10 个合批 mesh + 2 门扇 + 2 门环 + 1 耳房格扇 + 2 主厅格扇 + 1 门廊
-    expect(geometrySpy.mock.calls.length).toBe(shell.staticMeshes.length + 8);
+    // 11 个合批 mesh + 2 门扇 + 2 门环 + 1 门廊（格扇面与木条都进合批了）
+    expect(geometrySpy.mock.calls.length).toBe(shell.staticMeshes.length + 5);
   });
 });
