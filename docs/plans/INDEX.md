@@ -59,7 +59,9 @@
 | 文档 | 主题 |
 |---|---|
 | [2026-11-18-3d-showcase-scene.md](2026-11-18-3d-showcase-scene.md) | `whale-showcase` 美术样板间（河谷渡口，S0–S23 视觉迭代，不接后端） |
-| [2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md) | **三维王城总纲 v2（3D 全量承载）**：31 个服务空间映射（皇城 9 殿 / 内城 12 坊 / 外城 9 处）+ WebGL/CSS3D/HUD 三层渲染 + 120 个细分任务（S0 验证 → S8 打磨）+ M0–M5 里程碑。**进度：S0/S1/S2/S3/S4 已完成；S5 已全部完成（T5.1 数枢殿总控 + T5.2 枢密殿 + T5.3 度支殿 + T5.4 藏书殿 + T5.5 时辰殿 + T5.6 政事殿 + T5.7 考功殿 + T5.8 通政殿 + T5.9 起居殿 + T5.10 城门楼地标）；S6 进行中（T6.1–T6.3 户部坊属 S4 标杆，T6.4–T6.6 工部坊/mes、T6.7–T6.9 吏部坊/oa、T6.10–T6.12 礼部坊/crm、T6.13–T6.15 兵部坊/iot、T6.16–T6.18 杏坛/lms 已完成；折线图已改为拉伸铺满）；**下一步 T6.19 将作（pdm）** |
+| [2026-11-19-3d-capital-master-plan.md](2026-11-19-3d-capital-master-plan.md) | **三维王城总纲 v2（3D 全量承载）**：31 个服务空间映射（皇城 9 殿 / 内城 12 坊 / 外城 9 处）+ WebGL/CSS3D/HUD 三层渲染 + 120 个细分任务（S0 验证 → S8 打磨）+ M0–M5 里程碑。**进度以 [工作空间待办总账 §1.1](2026-11-22-workspace-open-items.md) 为准：S0–S9 已全部收官（2026-12-02 补收 T8.5 真机首屏 1677ms 与 T8.7 全城 22 处走查）**；本行此前的「S6 进行中 / 下一步 T6.19」是 2026-11 快照，已过期 |
+| [2026-12-04-3d-capital-gameplay-upgrade.md](2026-12-04-3d-capital-gameplay-upgrade.md) | **3D 城池「可进入 · 游戏化」改造计划**：皇城紫禁城化 / 内城十二坊宅邸化 / 外城娱乐区 / 游戏化系统（任务 2.0、城印、NPC 作息、可上楼）/ 技术重构与性能。**Phase 0–6 全部落地（2026-12-09 验收收官）**，验收单见 [2026-12-09-city-acceptance-matrix](../reviews/2026-12-09-city-acceptance-matrix.md) |
+| [2026-12-09-outside-farm-game.md](2026-12-09-outside-farm-game.md) | **城外农场（首个游戏类玩法）**：南薰門外 32 块菜畦 + 四季作物 + 老农委托 + 农事册，F0–F5 全部落地（2026-12-09）；服务端权威见 [farm-backend-service](2026-12-09-farm-backend-service.md) |
 | [2026-11-19-s0-spike-report.md](2026-11-19-s0-spike-report.md) | **S0 技术验证报告**：两层零漂移（0.00px）、深度遮挡可行、antd 页面可复用（弹层需全局 `getPopupContainer`）；IME 与性能待真机 |
 
 ## 三、服务台账（backlog，与 roadmap 互补）
