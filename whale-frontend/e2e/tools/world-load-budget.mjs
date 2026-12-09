@@ -22,7 +22,26 @@
  * <p>前置：`vite preview --port 8125` 已起。用法：`node tools/world-load-budget.mjs`，
  * 想看纯数不判红加 `GATE=0`。</p>
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { chromium } from '@playwright/test';
+
+/** 城池两条硬线的唯一口径是预算 JSON（`docs/specs/performance-budget.md` §1：
+ *  「预算值只在本文与 JSON 中维护，代码与 e2e 不允许再写死数字」）。
+ *
+ *  以前这里写死 850,000 / 600，而 `performance-budget.json` 是 600,000 / 500——两个
+ *  工具各说一套，谁也说不清门禁到底卡在哪条（P5.3 第十九片对账时才发现：perf-gate
+ *  一直在报红，load-budget 一直是绿的）。三角面统一到 JSON 后实测 640k，JSON 同步
+ *  校正到 700k（依据见该文件 §3.1）。 */
+const CITY_GATE = JSON.parse(
+  readFileSync(
+    fileURLToPath(
+      new URL('../../platform-apps/whale-world/src/world/performance-budget.json', import.meta.url),
+    ),
+    'utf8',
+  ),
+).city.gate;
 
 const BASE = (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1&weather=clear';
 const GATE = process.env.GATE !== '0';
@@ -32,13 +51,22 @@ const FADE_MS = 420;
 /**
  * 预算线：卡的是"不许悄悄变重"，不是"必须多快"。
  *
- * <p>取值方式：2026-12-08 首次实测（见文件尾注释）留约 10% 余量。
- * 有人给场景加了重资产、或换殿时忘了释放，这里会先红，而不是等玩家手机发烫才发现。
- * **注意这是回归门线，不是 P5.3 的目标线**：目标见 devlog（城中资产 ≤ 60MB、DC ≤ 400）。</p>
+ * <p>城池的 DC / 三角面读预算 JSON（见 {@link CITY_GATE}）；其余几条（首屏、殿内
+ * 整棵子树、进殿耗时、资产字节）是本脚本自己的回归线，取值方式是 2026-12-08 首次
+ * 实测留约 10% 余量。有人给场景加了重资产、或换殿时忘了释放，这里会先红，而不是
+ * 等玩家手机发烫才发现。**注意这是回归门线，不是 P5.3 的目标线**：目标见 devlog
+ * （城中资产 ≤ 60MB、DC ≤ 400、殿内 ≤ 2.5MB）。</p>
  */
 const BUDGET = {
   firstScreen: { interactiveMs: 5000, firstFrameMs: 4500 },
-  city: { drawCalls: 600, triangles: 850_000, assetBytes: 95 * 1024 * 1024 },
+  city: {
+    drawCalls: CITY_GATE.drawCallsMax,
+    triangles: CITY_GATE.trianglesMax,
+    assetBytes: 95 * 1024 * 1024,
+  },
+  /* 殿内这两条留本地：本脚本量的是「内景整棵子树（含陈设与屏风）」，而预算 JSON 的
+     `interior` 是单殿基线口径（60 DC / 150k tri，由 world-indoor-tour 断言），两者
+     分母不同，硬套会把 115 / 269k 误判成超线。 */
   hall: { drawCalls: 160, triangles: 500_000, assetBytes: 8 * 1024 * 1024 },
   enterMs: 2000,
 };

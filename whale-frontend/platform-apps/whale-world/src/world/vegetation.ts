@@ -172,7 +172,11 @@ function upgradeTreeModels(
   );
 }
 
-/** 城内草丛：四棱锥做草簇，任意角度都不会变成「绿卡片」。 */
+/** 城内草丛：四棱锥做草簇，任意角度都不会变成「绿卡片」。
+ *
+ * <p>锥体**不封底**（`openEnded`）：底盖贴地、永远朝下，2600 簇白拿 10,400 个三角面
+ * （每簇 8 → 4）——实例化的账要按「单件面数 × 实例数」算，藏在土里的面一点都不便宜。</p>
+ */
 function addGrass(
   scene: THREE.Scene,
   material: VegetationOptions['material'],
@@ -181,7 +185,7 @@ function addGrass(
   scale: THREE.Vector3,
   matrix: THREE.Matrix4,
 ): void {
-  const geo = new THREE.ConeGeometry(0.13, 0.55, 4);
+  const geo = new THREE.ConeGeometry(0.13, 0.55, 4, 1, true);
   geo.translate(0, 0.27, 0);
   const grass = new THREE.InstancedMesh(geo, material(0x5d7a38, { roughness: 1 }), GRASS_COUNT);
   grass.receiveShadow = true;

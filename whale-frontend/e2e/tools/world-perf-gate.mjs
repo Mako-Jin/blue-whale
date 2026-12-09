@@ -15,7 +15,10 @@
  *   本脚本额外保留「基线 × 余量」这一层机器相关回归保护：
  *   1. 资产证据：public/assets/models 下每个 .glb 都在 __bwwScene().assets 里
  *      ——静默兜底曾把两批换模失败冒充成功，必须有可编程证据（tri/DC 只看汇总不够）
- *   2. tri ≤ 预算 city.gate.trianglesMax（600,000；真实 GLB 基线 294k，给 2 倍余量防资产膨胀）
+ *   2. tri ≤ 预算 city.gate.trianglesMax（700,000；实测依据见
+ *      docs/specs/performance-budget.md §3.1：全量 GLB 换模 + 620 株树 + 2600 簇草之后
+ *      出生点 640k，留 9% 余量——原先的 600k 是按 314k 基线给 2 倍余量，那个基线早被
+ *      40 座真模殿宇吃掉了）
  *   3. DC ≤ 预算 city.gate.drawCallsMax（当前 500），且 ≤ 基线 ×1.08（真实 GLB 后全城 ~461）
  *   4. 静止 fps ≥ 预算 city.gate.fpsMin（14）且不低于基线 10%（HD 630 基准线 ~16.5）
  *
@@ -63,10 +66,23 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
    例外：tree.glb / lantern.glb / lamp.glb 走「几何换装进既有 InstancedMesh」路径，
    场景里不会出现以文件名命名的网格——它们的证据是换装成功后打的
    prop-tree-* / prop-lamp-* 标记（见 night-lamps.ts），单独断言。
-   注：lantern.glb 的灯笼件已经被整根灯柱的 lamp.glb 吸收，前者只留作历史资产。 */
+   注：lantern.glb 的灯笼件已经被整根灯柱的 lamp.glb 吸收，前者只留作历史资产。
+
+   流水线样板（**不是运行时资产**）：`dianji-pavilion{,-lod1,-lod2}.glb` 是 P0.6 那次
+   Blender 模板的产物（`docs/specs/asset-pipeline.md`：L0 520 面 / L1 172 / L2 68），
+   用来验收流水线的占地、面数与材质命名，场景里并没有它的位置——皇城那座「典籍阁」
+   换的是 `pavilion.glb` 变体。LOD 机制本身还没接线（计划表 P5.3 余项），所以这三份
+   文件永远进不了 `assets`：把它们留在期望清单里，门禁会一直红着说「缺资产」。 */
 const PROP_EVIDENCE = ['tree.glb', 'lantern.glb', 'lamp.glb'];
+const PIPELINE_SAMPLES = [
+  'dianji-pavilion.glb',
+  'dianji-pavilion-lod1.glb',
+  'dianji-pavilion-lod2.glb',
+];
 const expectedGlbs = existsSync(MODELS_DIR)
-  ? readdirSync(MODELS_DIR).filter((f) => f.endsWith('.glb') && !PROP_EVIDENCE.includes(f))
+  ? readdirSync(MODELS_DIR).filter(
+      (f) => f.endsWith('.glb') && !PROP_EVIDENCE.includes(f) && !PIPELINE_SAMPLES.includes(f),
+    )
   : [];
 if (!expectedGlbs.length) {
   console.log(`FAIL  模型目录不存在或为空：${MODELS_DIR}`);

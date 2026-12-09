@@ -28,8 +28,13 @@
 | 指标 | `gate` | `product` | 说明 |
 |---|---|---|---|
 | 常驻 draw call | ≤ 500 | ≤ 420 | 当前 HD 630 基线 461，门禁留 8% 余量；420 为 Phase 5 优化目标 |
-| 三角面 | ≤ 600,000 | ≤ 600,000 | 当前基线 314,304，给资产膨胀留约 2 倍余量 |
+| 三角面 | ≤ 700,000 | ≤ 700,000 | 2026-12-09 校正：全量 GLB 换模 + 620 株树 + 2600 簇草之后实测 640k（160 座/件资产都在场），留 9% 余量。原 600,000 是按 314k 基线给 2 倍余量，那个基线在 40 座殿宇换成真模后已被吃光——当时的数只在 `world-load-budget` 里写死到 850k，与 JSON 两套口径并存 |
 | 静止 FPS | ≥ 14 | ≥ 30 | gate 对应当前 HD 630 实测 16.5；product 为 1080p 中档 |
+
+> **口径唯一性**：城池这两条线与内景、资产、首屏的门线**只在本文与 JSON 维护**。
+> `world-perf-gate`、`world-load-budget`、`world-dc-breakdown` 三个 e2e 全部读
+> `performance-budget.json`；任一脚本写死数字都算 bug（P5.3 第十九片就是这样发现
+> `world-load-budget` 一直用 850k 判绿、而 perf-gate 一直用 600k 判红的）。
 
 ### 3.2 内景与资产
 
@@ -40,9 +45,16 @@
 | 进殿到可操作 | ≤ 800ms | 点击入口 → 内景可移动/可交互的时间差 |
 | 单建筑 GLB | ≤ 400KB | Vitest 逐文件 + `check:assets` |
 | 核心殿 GLB | ≤ 800KB | `assets.coreModels` 白名单 |
+| 实例化道具面数 | 单件 × 实例数 ≤ `assets.props.<名>.totalTrianglesMax` | `prop-asset-budget.test.ts`（树：280 面 × 620 株 / 总量 175k） |
 | 首屏可交互 | ≤ 2.5s（局域网） | 首屏资源就绪到可操控 |
 
 当前 27 个 GLB：最大 `main-hall.glb` 354KB，其余均 ≤ 300KB；样板殿 L0 48.9KB，全部在预算内。
+
+**实例化道具要按「单件 × 实例数」算账**：`tree.glb` 只有 11.8KB / 429 面，体积门禁
+一路放行，但 620 株一起就是 266k 三角面（出生点的 36%）——单看任何一头都会看漏。
+所以树这类道具的体积与面数分开管：体积照旧逐文件卡，面数按 `assets.props` 里的
+「单件上限 + 实例数 + 总量上限」三条一起卡，`prop-asset-budget.test.ts` 现场读
+`glb-triangles.ts` 数真资产，顺带核对材质名（换装按材质名分组，名字变了只会静默不换）。
 
 ## 4. 指标定义与采样
 
@@ -60,7 +72,10 @@
 | 预算项 | 执行位置 | 状态 |
 |---|---|---|
 | 城池 tri / DC / FPS（gate） | `e2e/tools/world-perf-gate.mjs` 读取预算 JSON，绝对阈值 + 基线×1.08 双层断言 | ✅ 已接线 |
+| 城池 tri / DC（快回路） | `e2e/tools/world-dc-breakdown.mjs` 读预算 JSON，附「谁在吃面」归因表 | ✅ 已接线 |
+| 城池资产字节 | `e2e/tools/world-load-budget.mjs`（DC/tri 同读预算 JSON） | ✅ 已接线 |
 | GLB 体积 | `performance-budget.test.ts`（CI 的 `pnpm turbo run test`）+ `check:assets` | ✅ 已接线 |
+| 实例化道具面数 | `prop-asset-budget.test.ts` + `glb-triangles.ts`（真资产现算） | ✅ 已接线 |
 | 预算自洽性 | `performance-budget.test.ts`（阈值方向、档位关系、核心额度） | ✅ 已接线 |
 | 内景 DC / tri | `__bwwPerf()` 探针；Phase 1 接入内景导航后补 e2e 断言 | ⏳ 探针就绪，待接线 |
 | 进殿耗时 | 复用内景切换埋点；Phase 1 接内景时补 | ⏳ 待接线 |

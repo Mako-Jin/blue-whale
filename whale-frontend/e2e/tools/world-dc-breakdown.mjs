@@ -16,12 +16,25 @@
  *       读数就不能当真；</li>
  *   <li><b>回归门线</b>：`total` 不得超过 {@link DC_CEILING}（出生点视角实测 405~430，
  *       站在人多的街口会更高——城民走位与联机人数都算在内，所以门线留到 620）；</li>
- *   <li><b>可归因</b>：条目之和必须等于 `total`（内部自洽），否则表不能用来下刀。</li>
+ *   <li><b>可归因</b>：条目之和必须等于 `total`（内部自洽），否则表不能用来下刀；</li>
+ *   <li><b>三角面</b>：`tris` 不得超过预算 `city.gate.trianglesMax`（P5.3 第十九片补，
+ *       DC 之外的另一半账——620 株树 × 429 面这种「单件不高、总量吓人」的项只有这里
+ *       量得到）。</li>
  * </ol>
  *
  * <p>前置：`vite preview --port 8125`（先 `pnpm --filter whale-world build`）。</p>
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 import { chromium } from '@playwright/test';
+
+const BUDGET_FILE = fileURLToPath(
+  new URL('../../platform-apps/whale-world/src/world/performance-budget.json', import.meta.url),
+);
+const budget = JSON.parse(readFileSync(BUDGET_FILE, 'utf8'));
+/** 三角面门线：与 world-perf-gate 同源（预算 JSON），不在这里另写数字 */
+const TRI_CEILING = Number(process.env.TRI_CEILING || budget.city.gate.trianglesMax);
 
 const BASE =
   (process.env.BASE || 'http://127.0.0.1:8125/world/') + '?debug=1&guest=1&weather=clear';
@@ -79,6 +92,16 @@ if (rest.length) {
   console.log(`    其余 ${rest.length} 个容器合计 ${restDraws} 次`);
 }
 
+/* 三角面同表看：DC 只有 400 上下，面数却有六位数，"谁在吃面"必须跟 DC 一起摊开——
+   620 株树（一份几何 × 实例数）就是靠这张表从 266k 揪出来的。 */
+const byTri = [...a1.entries].sort((x, y) => y.tris - x.tris).slice(0, TOP);
+console.log(`  谁在吃面（前 ${TOP} 个顶层容器，合计 ${a1.tris} 三角形）：`);
+for (const e of byTri) {
+  const pct = a1.tris ? ((e.tris / a1.tris) * 100).toFixed(1) : '0.0';
+  const extra = e.instanced ? ` × ${e.instances} 实例` : '';
+  console.log(`    ${String(Math.round(e.tris)).padStart(7)}  ${pct.padStart(5)}%  ${e.name}${extra}`);
+}
+
 const sum = a1.entries.reduce((s, e) => s + e.draws, 0);
 ok(a1.culled, '按相机视锥剔除（不是把整座城都算成要画）');
 ok(a1.total === a2.total, `连读两次读数一致（${a1.total} / ${a2.total}，确定性）`);
@@ -88,6 +111,7 @@ ok(
 );
 ok(sum === a1.total, `条目之和等于总数（${sum} = ${a1.total}，表可用来下刀）`);
 ok(a1.total <= DC_CEILING, `城中绘制数 ${a1.total} ≤ ${DC_CEILING}`);
+ok(a1.tris <= TRI_CEILING, `城中三角面 ${a1.tris} ≤ ${TRI_CEILING}（预算 JSON）`);
 /* 皇城是**静态**容器：读数不受城民走位与联机人数影响，比总数更适合设死线。
    P5.3 第十五片把 20 个 GLB × 6 材质跨文件合并（134 → 84），这两条钉住那次收益：
    draws 涨回 100 以上或 mesh 涨回 150 以上，都说明跨文件合批退化了（例如合批池

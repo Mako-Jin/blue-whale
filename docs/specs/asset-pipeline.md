@@ -50,6 +50,33 @@ P0.6 的验收物是一座样板殿：`dianji-pavilion`（皇城典籍阁，D �
 - L0 含檐柱、斗拱、门框；L1 四角柱；L2 墙体 + 屋顶；三角面依次递减。
 - 屋顶为四坡顶近似（矩形檐口 + 正脊），可按建筑类型替换为庑殿/歇山。
 
+## 3.1 无 Blender 环境下的道具降面（tree.glb）
+
+建筑走上面这套 Blender 模板；但**实例化道具**（树、灯）在装配机上是纯几何，且这台
+开发机当前没有 Blender（`D:\blender` 已不在），所以 `tree.glb` 的降面由
+`whale-frontend/platform-apps/whale-world/tools/build_tree_prop.py` 完成——纯标准库、
+自带 glTF 2.0 二进制写出，不依赖 Blender / numpy：
+
+```powershell
+cd whale-frontend/platform-apps/whale-world
+python tools/build_tree_prop.py --dry-run          # 只打面数
+python tools/build_tree_prop.py                    # 就地重写 public/assets/models/tree.glb
+python tools/build_tree_prop.py --crown-sub 1,0,0  # 调参：三团冠各自的细分级别
+```
+
+- 外形参数是从原资产顶点上**量出来**再写进脚本常量的（3 团冠的中心/半径来自 k-means，
+  树干 5 环锥度来自逐环半径），不是拍脑袋；材质表 `["trunk","leaf"]` 原样照抄——
+  前端换装按**材质名**分组，名字变了只会静默不换。
+- 降面口径：429 → 272 面/株（冠 334→240、干 56→32、埋在冠下的 3 根枝桩 39→0）。
+  0 级细分能到 92 面（−172k），但近景实拍已见棱，不值当——依据见
+  `docs/devlog/2026-12-09.md`。
+- 为什么不能只靠体积门禁：11.8KB 的体积一路放行，620 株 × 429 面却是 266k 三角面。
+  面数现在由 `assets.props.tree` 三条上限 + `prop-asset-budget.test.ts` 把关。
+
+将来若重新拿到 Blender，可直接改 `tools/blender/build_props.py` 的
+`blobs = [...]`（把主团 `subdivisions` 从 2 调到 1、去掉枝桩、树干环数降到 3）重导出，
+再把本脚本当对照口径；两条路径的几何参数是同一套。
+
 ## 4. 写资产清单
 
 按 `ASSET-TEMPLATE-SUMMARY` 新建

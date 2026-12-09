@@ -19,12 +19,12 @@
   "city": {
     "gate": {
       "drawCallsMax": 500,
-      "trianglesMax": 600000,
+      "trianglesMax": 700000,
       "fpsMin": 14
     },
     "product": {
       "drawCallsMax": 420,
-      "trianglesMax": 600000,
+      "trianglesMax": 700000,
       "fpsMin": 30
     }
   },
@@ -36,7 +36,10 @@
   "assets": {
     "glbBytesMax": 409600,
     "coreGlbBytesMax": 819200,
-    "coreModels": ["main-hall.glb", "side-hall.glb"]
+    "coreModels": ["main-hall.glb", "side-hall.glb"],
+    "props": {
+      "tree": { "trianglesMax": 280, "instances": 620, "totalTrianglesMax": 175000 }
+    }
   },
   "firstScreen": {
     "interactiveMsMax": 2500

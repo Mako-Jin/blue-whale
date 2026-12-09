@@ -38,11 +38,23 @@ export interface InteriorBudget {
   enterToInteractiveMsMax: number;
 }
 
+/** 实例化道具的面数预算：单件 × 实例数 */
+export interface PropBudget {
+  /** 单件 GLB 三角面上限 */
+  trianglesMax: number;
+  /** 期望实例数（与代码常量一致；测试会核对实物数量） */
+  instances: number;
+  /** 单件 × 实例数的总量上限 */
+  totalTrianglesMax: number;
+}
+
 /** GLB 资产体积上限 */
 export interface AssetBudget {
   glbBytesMax: number;
   coreGlbBytesMax: number;
   coreModels: string[];
+  /** 实例化道具（树 / 灯等）的面数预算，键是道具名（`tree` 对应 tree.glb） */
+  props: Record<string, PropBudget>;
 }
 
 /** 首屏可交互上限 */
@@ -134,6 +146,23 @@ export function validatePerformanceBudget(data: unknown): string[] {
     }
     if (!Array.isArray(value.assets.coreModels) || value.assets.coreModels.length === 0) {
       errors.push('assets.coreModels: 至少列出一个核心资产');
+    }
+    for (const [name, prop] of Object.entries(value.assets.props ?? {})) {
+      if (!isPositive(prop?.trianglesMax)) {
+        errors.push(`assets.props.${name}.trianglesMax: 必须为正数`);
+      }
+      if (!isPositive(prop?.instances)) {
+        errors.push(`assets.props.${name}.instances: 必须为正数`);
+      }
+      if (!isPositive(prop?.totalTrianglesMax)) {
+        errors.push(`assets.props.${name}.totalTrianglesMax: 必须为正数`);
+      }
+      if (prop && prop.trianglesMax * prop.instances > prop.totalTrianglesMax) {
+        errors.push(
+          `assets.props.${name}: 单件上限 × 实例数（${prop.trianglesMax * prop.instances}）超过总量 ` +
+            `totalTrianglesMax（${prop.totalTrianglesMax}），两个上限互相矛盾`,
+        );
+      }
     }
   }
   if (!isPositive(value.firstScreen?.interactiveMsMax)) {
