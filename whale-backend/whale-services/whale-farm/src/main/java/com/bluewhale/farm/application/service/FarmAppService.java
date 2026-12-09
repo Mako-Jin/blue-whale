@@ -1,0 +1,104 @@
+package com.bluewhale.farm.application.service;
+
+import com.bluewhale.farm.application.command.CropSaveCommand;
+import com.bluewhale.farm.application.command.PlotActionCommand;
+import com.bluewhale.farm.application.command.PlotPlantCommand;
+import com.bluewhale.farm.application.view.CropView;
+import com.bluewhale.farm.application.view.FarmStateView;
+import com.bluewhale.farm.application.view.HarvestResultView;
+
+import java.util.List;
+
+/**
+ * 农庄应用服务：玩家农场用例与管理端作物用例。
+ *
+ * @author BlueWhale
+ */
+public interface FarmAppService {
+
+    /**
+     * 查询已启用作物目录。
+     *
+     * @param season 可选季节过滤；{@code null} 返回全部
+     * @return 作物视图列表
+     */
+    List<CropView> playerCrops(Integer season);
+
+    /**
+     * 查询当前用户农场状态。
+     *
+     * @param userId 用户 ID
+     * @return 农场状态
+     */
+    FarmStateView state(Long userId);
+
+    /**
+     * 播种。
+     *
+     * @param userId 用户 ID
+     * @param index 菜畦下标
+     * @param command 播种命令
+     * @return 播种后的农场状态
+     */
+    FarmStateView plant(Long userId, int index, PlotPlantCommand command);
+
+    /**
+     * 浇水。
+     *
+     * @param userId 用户 ID
+     * @param index 菜畦下标
+     * @param command 浇水命令
+     * @return 浇水后的农场状态
+     */
+    FarmStateView water(Long userId, int index, PlotActionCommand command);
+
+    /**
+     * 收获。
+     *
+     * @param userId 用户 ID
+     * @param index 菜畦下标
+     * @param command 收获命令
+     * @return 收获结果与最新状态
+     */
+    HarvestResultView harvest(Long userId, int index, PlotActionCommand command);
+
+    /**
+     * 管理端查询全部作物。
+     *
+     * @return 作物视图列表
+     */
+    List<CropView> adminCrops();
+
+    /**
+     * 新增作物。
+     *
+     * @param command 作物命令
+     * @return 新建的作物
+     */
+    CropView createCrop(CropSaveCommand command);
+
+    /**
+     * 编辑作物。
+     *
+     * @param id 作物主键
+     * @param command 作物命令
+     * @return 更新后的作物
+     */
+    CropView updateCrop(Long id, CropSaveCommand command);
+
+    /**
+     * 上下架作物。
+     *
+     * @param id 作物主键
+     * @param enabled 是否启用
+     * @return 更新后的作物
+     */
+    CropView changeEnabled(Long id, boolean enabled);
+
+    /**
+     * 逻辑删除作物。
+     *
+     * @param id 作物主键
+     */
+    void deleteCrop(Long id);
+}

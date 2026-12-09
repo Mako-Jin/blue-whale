@@ -45,6 +45,7 @@ SERVICE_JAR_DIRS=(
   "pdm:whale-backend/whale-apps/whale-pdm"
   "form:whale-backend/whale-services/whale-service-form"
   "file:whale-backend/whale-services/whale-service-file/whale-service-file-web"
+  "farm:whale-backend/whale-services/whale-farm"
   "contract:whale-backend/whale-apps/whale-contract"
   "mall:whale-backend/whale-apps/whale-mall"
   "pm:whale-backend/whale-apps/whale-pm"

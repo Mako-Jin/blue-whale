@@ -106,6 +106,11 @@ CREATE DATABASE IF NOT EXISTS bluewhale_scene
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_unicode_ci;
 
+-- ---- 南郊农庄（whale-farm：表由服务启动时 Flyway 建立） ----
+CREATE DATABASE IF NOT EXISTS bluewhale_farm
+  DEFAULT CHARACTER SET utf8mb4
+  DEFAULT COLLATE utf8mb4_unicode_ci;
+
 -- ---- 客户关系（Wave 5.77 门禁骨架，门禁通过前仅 /crm/meta） ----
 CREATE DATABASE IF NOT EXISTS bluewhale_crm
   DEFAULT CHARACTER SET utf8mb4

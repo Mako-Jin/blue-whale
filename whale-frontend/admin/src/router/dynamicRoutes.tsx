@@ -17,6 +17,7 @@ import AssistantUsageBoard from '../pages/assistant/UsageBoard';
 import ConfigItemList from '../pages/config/ItemList';
 import BrandList from '../pages/system/brand/BrandList';
 import DeptList from '../pages/dept/DeptList';
+import CropList from '../pages/farm/CropList';
 import FileList from '../pages/file/FileList';
 import FileQuota from '../pages/file/FileQuota';
 import MyFileList from '../pages/file/MyFileList';
@@ -76,6 +77,7 @@ const COMPONENT_MAP: Record<
   | 'file/quota'
   | 'gateway/access'
   | 'map/provider'
+  | 'farm/crops'
   | 'message/template'
   | 'message/announce'
   | 'pay/order'
@@ -122,6 +124,7 @@ const COMPONENT_MAP: Record<
   'file/quota': FileQuota,
   'gateway/access': GatewayAccessList,
   'map/provider': MapProviderSettings,
+  'farm/crops': CropList,
   'message/template': TemplateList,
   'message/announce': AnnouncementList,
   'pay/order': OrderList,

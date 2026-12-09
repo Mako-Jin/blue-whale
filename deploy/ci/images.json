@@ -16,6 +16,7 @@
     { "service": "whale-scene", "module": "whale-services/whale-scene", "match": "whale-services/whale-scene/", "port": 8097 },
     { "service": "whale-video", "module": "whale-services/whale-video", "match": "whale-services/whale-video/", "port": 8098 },
     { "service": "whale-mail", "module": "whale-services/whale-mail", "match": "whale-services/whale-mail/", "port": 8099 },
+    { "service": "whale-farm", "module": "whale-services/whale-farm", "match": "whale-services/whale-farm/", "port": 9012 },
     { "service": "whale-erp", "module": "whale-apps/whale-erp", "match": "whale-apps/whale-erp/", "port": 9001 },
     { "service": "whale-mes", "module": "whale-apps/whale-mes", "match": "whale-apps/whale-mes/", "port": 9002 },
     { "service": "whale-pdm", "module": "whale-apps/whale-pdm", "match": "whale-apps/whale-pdm/", "port": 9003 },

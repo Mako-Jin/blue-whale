@@ -17,6 +17,12 @@ export interface PlotState {
   plantedAt: number;
   /** 浇水时间戳（ms）；未浇水为 null */
   wateredAt: number | null;
+  /** 服务端模式下直接给出的苗情阶段（优先于本地时间推算） */
+  serverStage?: PlotStage;
+  /** 服务端模式下直接给出的生长进度 0..1 */
+  serverProgress?: number;
+  /** 服务端模式下是否因非当季停长 */
+  serverPaused?: boolean;
 }
 
 export type PlotStage = 'empty' | 'seed' | 'sprout' | 'ripe';
@@ -68,6 +74,13 @@ export function normalizePlots(raw: unknown): PlotState[] {
 export function growthOf(plot: PlotState, now: number, season: number): PlotGrowth {
   const crop = cropOf(plot.cropId);
   if (!crop) return { stage: 'empty', progress: 0, paused: false };
+  if (plot.serverStage) {
+    return {
+      stage: plot.serverStage,
+      progress: Math.max(0, Math.min(1, plot.serverProgress ?? 0)),
+      paused: plot.serverPaused ?? false,
+    };
+  }
   const factor = seasonFactor(crop, season);
   const growMs = crop.growMs * (plot.wateredAt ? 1 - crop.waterBoost : 1);
   const elapsed = Math.max(0, now - plot.plantedAt) * factor;

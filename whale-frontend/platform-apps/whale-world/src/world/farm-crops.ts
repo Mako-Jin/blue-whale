@@ -25,6 +25,8 @@ export interface CropDef {
   leaf: number;
   /** 成熟颜色 */
   ripe: number;
+  /** 管理端上传的图标地址（可空；3D 端本轮仍按颜色渲染） */
+  iconUrl?: string | null;
 }
 
 export const FARM_CROPS: readonly CropDef[] = [
@@ -74,16 +76,32 @@ export const FARM_CROPS: readonly CropDef[] = [
   },
 ];
 
-const CROP_BY_ID = new Map(FARM_CROPS.map((crop) => [crop.id, crop]));
+let activeCrops: readonly CropDef[] = FARM_CROPS;
+let cropById = new Map(activeCrops.map((crop) => [crop.id, crop]));
+
+/**
+ * 注入服务端作物目录；传空表示回退内置四季表（游客/离线）。
+ *
+ * @param list 服务端已启用作物（字段已映射为 CropDef）
+ */
+export function setCropCatalog(list: readonly CropDef[] | null): void {
+  activeCrops = list && list.length > 0 ? [...list] : FARM_CROPS;
+  cropById = new Map(activeCrops.map((crop) => [crop.id, crop]));
+}
+
+/** 当前生效的作物目录（服务端优先，游客回退内置表） */
+export function allCrops(): readonly CropDef[] {
+  return activeCrops;
+}
 
 /** 按 id 取作物；非法 id 返回 null */
 export function cropOf(id: string | null): CropDef | null {
-  return id ? (CROP_BY_ID.get(id) ?? null) : null;
+  return id ? (cropById.get(id) ?? null) : null;
 }
 
 /** 当前季候的推荐作物 */
 export function cropForSeason(season: number): CropDef {
-  return FARM_CROPS.find((crop) => crop.season === season) ?? FARM_CROPS[0];
+  return activeCrops.find((crop) => crop.season === season) ?? activeCrops[0] ?? FARM_CROPS[0];
 }
 
 /**

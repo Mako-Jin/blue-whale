@@ -18,6 +18,8 @@ const API_PROXY = {
   '^/auth(/|$)': { target: GATEWAY, changeOrigin: true },
   // 城民问话
   '^/agent(/|$)': { target: GATEWAY, changeOrigin: true },
+  // 南郊农庄：服务端权威农场（作物目录 / 32 块菜畦 / 粮仓）
+  '^/farm(/|$)': { target: GATEWAY, changeOrigin: true },
   // 同城频道：/im/ws-ticket 换票 + /im/world 升级长连接。
   // ws:true 必须显式打开，否则握手请求被当成普通 HTTP 回退页处理，
   // 表现为「连不上就退回单机」，画面里其他玩家全是本地模拟出来的。

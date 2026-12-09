@@ -37,6 +37,7 @@
         <module>whale-music</module>
         <module>whale-video</module>
         <module>whale-scene</module>
+        <module>whale-farm</module>
         <module>whale-map</module>
         <module>whale-forum</module>
     </modules>

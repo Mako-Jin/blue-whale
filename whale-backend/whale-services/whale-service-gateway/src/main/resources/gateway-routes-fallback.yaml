@@ -328,6 +328,13 @@ whale:
             args:
               patterns: /scene/**
         filters: []
+      - id: whale-farm
+        uri: lb://whale-farm
+        predicates:
+          - name: Path
+            args:
+              patterns: /farm/**
+        filters: []
       - id: whale-erp
         uri: lb://whale-erp
         predicates:

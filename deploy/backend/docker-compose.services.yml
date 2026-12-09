@@ -1214,6 +1214,33 @@ services:
       retries: 12
       start_period: 90s
 
+  # ---------------- 南郊农庄（服务端权威农场，aiot 组） ----------------
+  farm:
+    <<: *common
+    image: bluewhale/whale-farm:dev
+    container_name: bw-farm
+    profiles: ["aiot", "ext"]
+    mem_limit: 600m
+    environment:
+      JAVA_OPTS: "-Xms128m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+ExitOnOutOfMemoryError"
+      SERVER_PORT: "9012"
+      # starter 传递引入 spring-data-redis；不注入则 /actuator/health 的 Redis 探活回落 localhost 恒 DOWN
+      SPRING_DATA_REDIS_HOST: ${REDIS_HOST}
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT}
+      NACOS_SERVER: ${NACOS_SERVER}
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "127.0.0.1:9012:9012"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9012/actuator/health || exit 1"]
+      interval: 20s
+      timeout: 8s
+      retries: 12
+      start_period: 90s
+
   # ---------------- 数字孪生（Wave 6.03+，aiot 组） ----------------
   # 依赖 whale-iot 内网实时态（绑定轮询）、whale-assistant 开放 API（AI 解读）、
   # whale-message 内网发送（告警站内信）。三者均按容器名直连，不写跨 profile depends_on。

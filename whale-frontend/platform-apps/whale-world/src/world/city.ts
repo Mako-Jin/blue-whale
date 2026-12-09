@@ -151,10 +151,20 @@ import {
 import { createHallWarm } from './city-hall-warm';
 import { createCityWalk } from './city-walk';
 import { createFarm } from './farm';
-import { FARM_CROPS, cropOf, cropForSeason } from './farm-crops';
+import { allCrops, cropOf, cropForSeason } from './farm-crops';
 import { FARM, nearestFarmPlot } from './farm-layout';
-import { growthOf, harvestPlot, plantPlot, plotActionOf, waterPlot } from './farm-plots';
+import { growthOf, harvestPlot, plantPlot, plotActionOf, waterPlot, type PlotState } from './farm-plots';
 import { loadFarm, recordHarvest, saveFarm } from './farm-save';
+import {
+  FarmApiError,
+  applyCropCatalog,
+  fetchFarmState,
+  harvestPlotRemote,
+  plantCrop as plantCropRemote,
+  toFarmStore,
+  waterPlotRemote,
+  type FarmServerState,
+} from './farm-api';
 import { NAV_BOUND, isWalkable } from './walkable';
 import { createCityTeleport } from './city-teleport';
 import { createCityNightShows } from './city-night-shows';
@@ -817,6 +827,12 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   /* ---- 南郊农庄（城外第一个游戏类）：静态件在 farm.ts 合并成 1 个 mesh，
      32 块菜畦的苗情用 1 个 InstancedMesh；状态机与存档各自独立。 ---- */
   const farmStore = loadFarm(souvenirStorage);
+  /* 登录态下农场以服务端为权威；游客/离线继续走本地存档，功能不退化。 */
+  let farmOnline = false;
+  let farmVersion = 1;
+  let farmSeason = world.season;
+  let farmSyncBusy = false;
+  let farmPollTicks = 0;
   const farm = createFarm({
     sign: (name) =>
       new THREE.MeshBasicMaterial({
@@ -828,6 +844,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   scene.add(farm.group);
   farm.update(farmStore.plots, Date.now(), world.season);
   cleanups.push(farm.dispose);
+  // 有登录令牌就异步拉一次服务端农场；失败时静默回退本地存档
+  void syncFarmFromServer(true);
 
   /* 阅读案前按 E 翻开《蓝鲸城志》，读完记入本地典籍存档。 */
   const classicPanel = mountClassicPanel(host, BLUE_WHALE_CHRONICLE, {
@@ -1356,12 +1374,46 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
 
   /* 键盘意图的执行端：判定（优先级 / 互斥）与分发都在 ./input-keys，这里只把 26 个动作接到具体对象上 */
 
+  /** 当前生效季节：登录态用服务端季节，游客用世界季节 */
+  function currentSeason(): number {
+    return farmOnline ? farmSeason : world.season;
+  }
+
+  /** 把服务端状态套用到渲染与本地缓存（登录后服务端是唯一权威） */
+  function applyServerFarm(state: FarmServerState): void {
+    farmOnline = true;
+    // 后端 Long 序列化为字符串，版本号显式转 number 后再参与请求
+    farmVersion = Number(state.stateVersion);
+    farmSeason = Number(state.season);
+    applyCropCatalog(state.crops);
+    const next = toFarmStore(state);
+    farmStore.plots = next.plots;
+    farmStore.granary = next.granary;
+    farmStore.album = next.album;
+    farm.update(farmStore.plots, Date.now(), currentSeason());
+  }
+
+  /** 拉取服务端农场；无令牌或正在拉取时跳过，失败静默回退本地存档 */
+  async function syncFarmFromServer(quiet: boolean): Promise<void> {
+    const token = opts.getToken?.() ?? null;
+    if (!token || farmSyncBusy) return;
+    farmSyncBusy = true;
+    try {
+      const state = await fetchFarmState(token);
+      applyServerFarm(state);
+    } catch {
+      if (!quiet) showToast(ct('农庄'), ct('暂时连不上农庄服务，先按本地存档继续'));
+    } finally {
+      farmSyncBusy = false;
+    }
+  }
+
   /** 菜畦提示：题名用作物名，动作按当前状态取（空地播种 / 未浇浇水 / 熟收获） */
   function farmHintOf(index: number): { title: string; action: string } | null {
     const plot = farmStore.plots[index];
     if (!plot) return null;
     const now = Date.now();
-    const action = plotActionOf(plot, now, world.season);
+    const action = plotActionOf(plot, now, currentSeason());
     const crop = cropOf(plot.cropId);
     const verb =
       action === 'plant'
@@ -1374,12 +1426,8 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     return { title: crop ? ct(crop.zh) : ct('菜畦'), action: verb };
   }
 
-  /** 农事 E：空地播当季作物、未浇浇水、成熟收获；其余只给一句状态 */
-  function handleFarmAct(): void {
-    const index = hint.state().farm;
-    if (index === null) return;
-    const plot = farmStore.plots[index];
-    if (!plot) return;
+  /** 本地存档模式下的农事动作（游客 / 离线） */
+  function handleFarmActLocal(index: number, plot: PlotState): void {
     const now = Date.now();
     const action = plotActionOf(plot, now, world.season);
     let done: 'plant' | 'water' | 'harvest' | null = null;
@@ -1423,10 +1471,77 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     if (feedback) showToast(feedback.title, feedback.sub);
   }
 
+  /** 农事 E：登录态走服务端权威，游客/离线走本地存档 */
+  async function handleFarmAct(): Promise<void> {
+    const index = hint.state().farm;
+    if (index === null) return;
+    const plot = farmStore.plots[index];
+    if (!plot) return;
+    const token = opts.getToken?.() ?? null;
+    if (!token || !farmOnline) {
+      handleFarmActLocal(index, plot);
+      return;
+    }
+    const season = currentSeason();
+    const now = Date.now();
+    const action = plotActionOf(plot, now, season);
+    let done: 'plant' | 'water' | 'harvest' | null = null;
+    let feedback: { title: string; sub: string } | null = null;
+    try {
+      if (action === 'plant') {
+        const crop = cropForSeason(season);
+        const state = await plantCropRemote(token, index, crop.id, farmVersion);
+        applyServerFarm(state);
+        feedback = {
+          title: ctf('播下{crop}', { crop: ct(crop.zh) }),
+          sub: ct('按 E 浇水，会早一点熟'),
+        };
+        done = 'plant';
+      } else if (action === 'water') {
+        const state = await waterPlotRemote(token, index, farmVersion);
+        applyServerFarm(state);
+        feedback = { title: ct('浇过水了'), sub: ct('这一畦会早一点熟') };
+        done = 'water';
+      } else if (action === 'harvest') {
+        const result = await harvestPlotRemote(token, index, farmVersion);
+        applyServerFarm(result.state);
+        const crop = cropOf(result.cropCode);
+        feedback = {
+          title: ctf('收获{crop} ×{n}', {
+            crop: crop ? ct(crop.zh) : ct(result.cropCode),
+            n: result.amount,
+          }),
+          sub: result.firstTime ? ct('新作物已记入农事册') : ct('已收入农庄粮仓'),
+        };
+        done = 'harvest';
+      } else {
+        const crop = cropOf(plot.cropId);
+        const growth = growthOf(plot, now, season);
+        feedback = {
+          title: crop ? ct(crop.zh) : ct('菜畦'),
+          sub: growth.paused ? ct('这一季不长，等换季吧') : ct('还在长，等它熟'),
+        };
+      }
+    } catch (error) {
+      if (error instanceof FarmApiError && error.code === 41901) {
+        await syncFarmFromServer(true);
+        showToast(ct('这块地刚被更新过'), ct('已为你刷新农庄，再按一次 E'));
+        return;
+      }
+      const message = error instanceof FarmApiError ? error.message : ct('农庄服务暂时不可用');
+      showToast(ct('农事未成'), message);
+      return;
+    }
+    // 农事事件推进委托链（播种 → 浇水 → 收获）；未接委托时状态机不动
+    if (done) questUi.applyEvents(quests.farm(done));
+    if (feedback) showToast(feedback.title, feedback.sub);
+  }
+
   /** 农事册木牌：粮仓有货就报清单，没开张就明说还空着 */
   function showFarmLedger(): void {
     const parts: string[] = [];
-    for (const crop of FARM_CROPS) {
+    const crops = allCrops();
+    for (const crop of crops) {
       const count = farmStore.granary[crop.id] ?? 0;
       if (count > 0) parts.push(`${ct(crop.zh)} ×${count}`);
     }
@@ -1439,7 +1554,7 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
       ctf('粮仓：{list} · 农事册 {n}/{total}', {
         list: parts.join(' · '),
         n: farmStore.album.length,
-        total: FARM_CROPS.length,
+        total: crops.length,
       }),
     );
   }
@@ -1481,7 +1596,9 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     drinkTea: () => {
       showToast(ct('一盏新茶'), ct('临风坐下，看半城檐角'));
     },
-    farmAct: () => handleFarmAct(),
+    farmAct: () => {
+      void handleFarmAct();
+    },
     readFarmLedger: () => showFarmLedger(),
     readDesk: () => {
       showToast(ct('耳房旧档'), ct('案上摊着一册未归档的旧抄，翻两页又合上。'));
@@ -1581,6 +1698,13 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
   });
   on(window, 'keyup', (e) => keys.delete((e as KeyboardEvent).code));
   on(window, 'blur', () => keys.clear());
+  // 回到前台/窗口获得焦点时补拉一次农庄，避免隐藏期间错过作物成熟
+  on(document, 'visibilitychange', () => {
+    if (!document.hidden) void syncFarmFromServer(true);
+  });
+  on(window, 'focus', () => {
+    void syncFarmFromServer(true);
+  });
 
   /* ==========================================================================
    * 12. 传送
@@ -2193,7 +2317,14 @@ export function createWorld(host: HTMLElement, opts: WorldOptions): WorldHandle 
     farmTick += dt;
     if (farmTick >= 1) {
       farmTick = 0;
-      farm.update(farmStore.plots, Date.now(), world.season);
+      farm.update(farmStore.plots, Date.now(), currentSeason());
+      // 每 15 秒尝试与服务端对一次状态（无令牌时自动跳过）；
+      // 这样用户中途登录也能在下一轮自动切到服务端权威
+      farmPollTicks += 1;
+      if (farmPollTicks >= 15) {
+        farmPollTicks = 0;
+        void syncFarmFromServer(true);
+      }
     }
     // 灯会起灯与驿信回信收口到 city-ambient.ts（P5.2 第二十九片）：当晚只提示一次、
     // 回信每秒查一次，两条时间口径与中心点半径都在那边。

@@ -86,7 +86,7 @@ foreach ($entry in $manifest.backend) {
     Assert-Contract "后端模块路径存在 $($entry.service)" (Test-Path -LiteralPath $pom) "path=$($entry.module)"
 }
 
-Assert-Contract '后端镜像 28 项' ($backendServices.Count -eq 28) "count=$($backendServices.Count)"
+Assert-Contract '后端镜像 29 项' ($backendServices.Count -eq 29) "count=$($backendServices.Count)"
 Assert-Contract '前端镜像 20 项' ($frontendImages.Count -eq 20) "count=$($frontendImages.Count)"
 Assert-Contract '前端按冲突项使用 whale-frontend/ 命名空间' `
     ($workflow.Contains("matrix.namespace == 'frontend'") -and $workflow.Contains("'whale-frontend/'"))
